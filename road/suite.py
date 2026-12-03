@@ -2,7 +2,7 @@
 """road/suite.py: the Python suite as the road runs it: found by program, dealt by measured seconds, run in groups.
 
     suite.py list    --tree T [--no-database] [--job K/N]   the module names, one per line
-    suite.py run     --tree T --job K/N [--workers W]       job K of N: W processes at once, every module timed
+    suite.py run     --tree T --job K/N [--workers W] [--receipt-dir DIR]   time every module, optionally record outer test failures
     suite.py fixed   --tree T                               the oracle's own rows that need a database, once
     suite.py image   --tree T                               the test database's image, as the test helper names it
     suite.py weights [--tree T] FILE...                     rewrite road/suite_weights.tsv from runs' output
@@ -21,6 +21,9 @@ Any change to that module restores normal whole-module discovery until the split
 Its two successive minute-long waits stay together; its sibling cadence runs with the other cases.
 `run` prints one ROAD-SECONDS line per selection with elapsed seconds and tests. `weights` combines the two
 parts of a split module when both are supplied and rewrites the per-module file from the saved output.
+A receipt uses a new directory with one metadata file per worker. The human log shows typed
+outer test results and failure locations, and names interrupted tests on POSIX.
+Raw test output stays out of the receipt and log.
 
 `image`: a job that runs database tests pulls that image once before any test. One module
 (`test_migration_release`) only inspects the image and fails when no earlier module of its job has pulled it.
@@ -28,8 +31,17 @@ parts of a split module when both are supplied and rewrites the per-module file 
 The programs are main's; the tree under check is data to `list` and code only to the test processes `run` and
 `fixed` start. Standard library only. The required suite and fixed jobs use the shipping runtimes."""
 import argparse, ast, concurrent.futures, hashlib, json, os, re, runpy, shlex, statistics, subprocess, sys, time
+from contextlib import ExitStack, nullcontext
+from pathlib import Path
+from tempfile import TemporaryFile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+if __package__:
+    from . import unittest_receipt
+else:
+    if HERE not in sys.path:
+        sys.path.append(HERE)
+    import unittest_receipt
 TESTS, PKG = "packages/spine/tests", "packages.spine.tests"
 HELPER = "db_util"
 WEIGHTS = os.path.join(HERE, "suite_weights.tsv")
@@ -154,12 +166,27 @@ def job(text):
     return int(k), int(n)
 
 
+def _selection_module(selection):
+    return HANDOFF if selection in (LADDER, REMAINDER) else selection
+
+
 def run_remaining(names):
     """Use unittest's full discovery in the test process, with only the separately scheduled case removed."""
     import unittest
-    sys.path.insert(0, os.getcwd())  # the checkout under test, as for python -m unittest
+    receipt_path = None
+    active_fd = None
+    args = list(names)
+    if args[:1] == ["--receipt"]:
+        receipt_path = args[1]
+        args = args[2:]
+        if args[:1] == ["--active-test-fd"]:
+            active_fd = int(args[1])
+            args = args[2:]
 
     class Loader(unittest.TestLoader):
+        def _receipt_name(self, name):
+            return f"{PKG}.{HANDOFF}" if name == f"{PKG}.{REMAINDER}" else name
+
         def loadTestsFromName(self, name, module=None):
             if name != f"{PKG}.{REMAINDER}":
                 return super().loadTestsFromName(name, module)
@@ -171,7 +198,7 @@ def run_remaining(names):
             def cases(item):
                 if isinstance(item, unittest.TestCase):
                     yield item
-                elif type(item) is unittest.TestSuite:
+                elif type(item) is self.suiteClass:
                     for child in item:
                         yield from cases(child)
                 else:
@@ -183,48 +210,105 @@ def run_remaining(names):
                 raise ValueError("the ladder partition requires one matching case and a nonempty remainder")
             return self.suiteClass(keep)
 
-    unittest.main(module=None, argv=["unittest", "-v", *names], testLoader=Loader())
+    if receipt_path is not None:
+        activity = nullcontext()
+        if active_fd is not None:
+            os.set_inheritable(active_fd, False)
+            activity = os.fdopen(active_fd, "wb")
+        with activity as active:
+            unittest_receipt.run(receipt_path, args, active=active, loader_base=Loader)
+        return
+    sys.path.insert(0, os.getcwd())  # the checkout under test, as for python -m unittest
+    unittest.main(module=None, argv=["unittest", "-v", *args], testLoader=Loader())
 
 
-def run_group(tree, modules, worker=1, echo=""):
+def run_group(tree, modules, worker=1, echo="", receipt_dir=None):
     """One process runs the group. -> (exit code, tests run, {module: [seconds, tests]}, the lines that matter).
     Seconds: the time before a line that names a module is that module's (its class set-up and its test).
-    echo: what to print before each of its lines, or None to print none."""
+    echo: what to print before each human log line, or None to print none.
+    receipt_dir: a Path to the job's receipt directory."""
     env = dict(os.environ, SPINE_TEST_WORKER=str(worker), PYTHONUNBUFFERED="1")
+    names = [f"{PKG}.{m}" for m in modules]
+    receipt_modules = [f"{PKG}.{_selection_module(m)}" for m in modules]
+    args = ["-v", *names]
     runner = [os.path.abspath(__file__), "_remaining"] if REMAINDER in modules else ["-m", "unittest", "-v"]
-    proc = subprocess.Popen([sys.executable, *runner, *(f"{PKG}.{m}" for m in modules)], cwd=tree,
-                            env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
-    per, current, last, ran, kept = {m: [0.0, 0] for m in modules}, None, time.monotonic(), 0, []
-    labels = {HANDOFF if m in (LADDER, REMAINDER) else m: m for m in modules}
-    for line in (stream := proc.stdout):
-        now = time.monotonic()
-        if (named := _NAMED.search(line)) and named.group(1) in labels:
-            current = labels[named.group(1)]
-            per[current][1] += bool(_STARTS.match(line))
-        if current:
-            per[current][0] += now - last
-        last = now
-        if found := _RAN.match(line):
-            ran = int(found.group(1))
-        if echo is not None:
-            sys.stdout.write(echo + line)
-        if line.startswith(("FAIL: ", "ERROR: ", "Ran ", "FAILED", "OK")):
-            kept.append(line.rstrip("\n"))
-    stream.close()
-    return proc.wait(), ran, per, kept
+    command = [sys.executable, *runner, *names]
+    receipt = None
+    with ExitStack() as resources:
+        progress = active = None
+        active_fd = None
+        if receipt_dir is not None:
+            receipt = receipt_dir / f"worker-{worker}.jsonl"
+            unittest_receipt.begin(receipt, worker, receipt_modules)
+            if echo is not None:
+                progress = resources.enter_context(receipt.open("rb"))
+                if os.name == "posix":
+                    # The worker receives its own anonymous file, outside the receipt manifest.
+                    try:
+                        active = resources.enter_context(TemporaryFile(dir=receipt_dir.parent))
+                    except OSError:
+                        pass
+            if active is not None:
+                active_fd = active.fileno()
+            if REMAINDER in modules:
+                activity = [] if active_fd is None else ["--active-test-fd", str(active_fd)]
+                command = [sys.executable, "-c", unittest_receipt._BOOTSTRAP, os.path.abspath(__file__),
+                           "_remaining", "--receipt", str(receipt), *activity, *args]
+            else:
+                command = unittest_receipt.command(receipt, args, active_fd=active_fd)
+        proc = subprocess.Popen(command, cwd=tree, env=env, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True, errors="replace",
+                                pass_fds=() if active_fd is None else (active_fd,))
+        per, current, last, ran, kept = {m: [0.0, 0] for m in modules}, None, time.monotonic(), 0, []
+        labels = {_selection_module(m): m for m in modules}
+        for line in (stream := proc.stdout):
+            now = time.monotonic()
+            if (named := _NAMED.search(line)) and named.group(1) in labels:
+                current = labels[named.group(1)]
+                per[current][1] += bool(_STARTS.match(line))
+            if current:
+                per[current][0] += now - last
+            last = now
+            if found := _RAN.match(line):
+                ran = int(found.group(1))
+            if echo is not None:
+                if progress is not None:
+                    for observed in unittest_receipt.log_lines(progress):
+                        print(echo + observed, flush=True)
+                else:
+                    sys.stdout.write(echo + line)
+            if line.startswith(("FAIL: ", "ERROR: ", "Ran ", "FAILED", "OK")):
+                kept.append(line.rstrip("\n"))
+        stream.close()
+        code = proc.wait()
+        if progress is not None:
+            for observed in unittest_receipt.log_lines(progress):
+                print(echo + observed, flush=True)
+        if receipt is not None:
+            report = (lambda line: print(echo + line, flush=True)) if active is not None else None
+            ran = unittest_receipt.finish(receipt, code, active=active, report_interruption=report)
+    return code, ran, per, kept
 
 
-def cmd_run(tree, text, workers=1):
+def cmd_run(tree, text, workers=1, receipt_dir=None):
+    started_at = int(time.time())
     k, n = job(text)
     mine = [g for g in job_groups(discover(tree), read_weights(), k, n, workers, tree=tree) if g]
     if not mine:
         raise SystemExit(f"suite: job {k} of {n} is empty: more groups than modules")
+    if receipt_dir is not None:
+        receipt_dir = Path(receipt_dir).resolve()
+        lanes = [(w, [f"{PKG}.{_selection_module(m)}" for m in group]) for w, group in enumerate(mine, 1)]
+        unittest_receipt.prepare(receipt_dir, lanes, started_at)
     for w, g in enumerate(mine, 1):
         label = "selections" if LADDER in g or REMAINDER in g else "modules"
         print(f"suite: job {k} of {n}, process {w} of {len(mine)}: {len(g)} {label}: {' '.join(g)}", flush=True)
     started = time.monotonic()
     with concurrent.futures.ThreadPoolExecutor(len(mine)) as pool:
-        done = list(pool.map(lambda wg: run_group(tree, wg[1], worker=wg[0], echo=f"[{wg[0]}] "), enumerate(mine, 1)))
+        done = list(pool.map(
+            lambda wg: run_group(tree, wg[1], worker=wg[0], echo=f"[{wg[0]}] ", receipt_dir=receipt_dir),
+            enumerate(mine, 1),
+        ))
     for g, (_code, _ran, per, _kept) in zip(mine, done):
         for m in g:
             print(f"{MARK}\t{m}\t{per[m][0]:.1f}\t{per[m][1]}")
@@ -316,8 +400,11 @@ def main(argv=None):
     ap.add_argument("verb", choices=("list", "run", "fixed", "image", "weights"))
     ap.add_argument("--tree"); ap.add_argument("--job"); ap.add_argument("--no-database", action="store_true")
     ap.add_argument("--workers", type=int, default=1)
+    ap.add_argument("--receipt-dir", help="new directory for outer unittest failure receipts (run only)")
     ap.add_argument("files", nargs="*")
     a = ap.parse_args(argv)
+    if a.receipt_dir is not None and a.verb != "run":
+        ap.error("--receipt-dir is for run")
     if a.verb == "weights":
         return cmd_weights(a.tree, a.files)
     if not a.tree:
@@ -325,7 +412,7 @@ def main(argv=None):
     if a.verb == "run":
         if a.workers < 1:
             ap.error("--workers is 1 or more")
-        return cmd_run(a.tree, a.job or "1/1", a.workers)
+        return cmd_run(a.tree, a.job or "1/1", a.workers, a.receipt_dir)
     if a.verb == "image":
         print(image(a.tree))
         return 0

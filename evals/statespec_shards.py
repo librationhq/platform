@@ -84,6 +84,10 @@ Knobs:
   SPINE_SHARD_INDEX run ONLY shard K (1-based) of the SPINE_SHARDS-wide
                     partition, in this process. The knob the CI matrix
                     drives; unset, every shard runs here as before.
+  SPINE_TEST_RECEIPT_DIR
+                    new directory for the optional outer unittest receipts.
+                    Each started shard uses its own index in the filename.
+                    Ordinary runner output and the oracle deadline still apply.
 """
 from __future__ import annotations
 
@@ -99,6 +103,7 @@ import statistics
 import subprocess
 import sys
 import time
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
@@ -453,7 +458,7 @@ def take_the_lock() -> None:
     _LOCK_FH = fh
 
 
-def run_shard(worker: int, modules: list[str]):
+def run_shard(worker: int, modules: list[str], receipt_dir: pathlib.Path | None = None):
     """One worker: its own process, its own container, its own port — and
     its own SESSION, so `killpg` reaches everything it spawned (unittest,
     psql, the docker CLI) and not only its first child.
@@ -468,9 +473,18 @@ def run_shard(worker: int, modules: list[str]):
             "every test of the tree. The deal must give every shard a module.")
     env = dict(os.environ, SPINE_TEST_WORKER=str(worker))
     started = time.monotonic()
+    names = [f"{PKG}.{m}" for m in modules]
+    command = [sys.executable, "-m", "unittest", *names]
+    receipt = None
+    if receipt_dir is not None:
+        from road import unittest_receipt
+
+        env.pop("SPINE_TEST_RECEIPT_DIR", None)
+        receipt = receipt_dir / f"worker-{worker}.jsonl"
+        unittest_receipt.begin(receipt, worker, names)
+        command = unittest_receipt.command(receipt, names)
     proc = subprocess.Popen(
-        [sys.executable, "-m", "unittest", *(f"{PKG}.{m}" for m in modules)],
-        cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        command, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         text=True, start_new_session=True)
     _STARTED.add(worker)
     _CHILD_PIDS.add(proc.pid)          # session leader ⇒ pgid == pid
@@ -478,8 +492,18 @@ def run_shard(worker: int, modules: list[str]):
         out, err = proc.communicate()
     finally:
         _CHILD_PIDS.discard(proc.pid)
+    seconds = time.monotonic() - started
+    if receipt is None:
+        count = sum(int(m) for m in _RAN.findall(out + err))
+    else:
+        count = unittest_receipt.finish(receipt, proc.returncode)
+        out, err = "", ""
+        if proc.returncode:
+            with receipt.open("rb") as stream:
+                tail = deque(unittest_receipt.log_lines(stream, failures_only=True), maxlen=25)
+            err = "\n".join(tail) if tail else "No outer failure was recorded before the worker exited."
     done = subprocess.CompletedProcess(proc.args, proc.returncode, out, err)
-    return worker, modules, done, time.monotonic() - started
+    return worker, modules, done, seconds, count
 
 
 def sweep() -> None:
@@ -542,7 +566,7 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         prog=None if __name__ == "__main__" else pathlib.Path(__file__).name,
         description="Run the state-spec suite in sharded processes.",
-        epilog="Environment: SPINE_SHARDS, SPINE_TESTS_ROOT, SPINE_SHARD_LOCK, SPINE_SHARD_INDEX.",
+        epilog="Environment: SPINE_SHARDS, SPINE_TESTS_ROOT, SPINE_SHARD_LOCK, SPINE_SHARD_INDEX, SPINE_TEST_RECEIPT_DIR.",
         add_help=False, allow_abbrev=False,
     )
     parser.add_argument("-h", "--help", action="store_true",
@@ -551,6 +575,7 @@ def main(argv=None) -> int:
         parser.print_help()
         return 0
 
+    started_at = int(time.time())
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, _die)
 
@@ -647,6 +672,15 @@ def main(argv=None) -> int:
     if REAL_SUITE:
         take_the_lock()
 
+    receipt_dir = None
+    if directory := os.environ.get("SPINE_TEST_RECEIPT_DIR"):
+        receipt_dir = pathlib.Path(directory).resolve()
+        sys.path.insert(0, str(REPO))
+        from road import unittest_receipt
+
+        lanes = [(worker, [f"{PKG}.{m}" for m in shard]) for worker, shard in chosen]
+        unittest_receipt.prepare(receipt_dir, lanes, started_at)
+
     print(f"statespec-shards: {len(modules)} modules across {n} workers "
           f"(containers spine-intake-test-pg-1..{n}, ports 5502..{5501 + n})")
     each = weigh(modules, weights)
@@ -671,11 +705,10 @@ def main(argv=None) -> int:
     # idempotent second `docker rm -f`, which is harmless).
     try:
         with ThreadPoolExecutor(max_workers=len(chosen)) as pool:
-            futures = [pool.submit(run_shard, worker, shard)
+            futures = [pool.submit(run_shard, worker, shard, receipt_dir)
                        for worker, shard in chosen]
             for future in as_completed(futures):
-                worker, mods, proc, seconds = future.result()
-                ran = sum(int(m) for m in _RAN.findall(proc.stdout + proc.stderr))
+                worker, mods, proc, seconds, ran = future.result()
                 ok = proc.returncode == 0
                 print(f"• shard {worker}/{n}: {len(mods):>2} modules  "
                       f"{ran:>4} tests  {seconds:7.1f}s  "
