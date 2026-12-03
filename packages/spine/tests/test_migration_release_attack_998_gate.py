@@ -119,17 +119,10 @@ class BundleGateAttack998(_MigrationReleaseFixture):
                 self.assertTrue(all(ch.isprintable() for ch in err.rstrip('\n')),
                                 'a refusal echoes control characters a bundle entry name chose: ' + ascii(err))
 
-    @unittest.expectedFailure
     def test_bootstrap_code_changed_after_the_check_does_not_run(self):
-        """EXPECTED_FAILURE: #556, The bundled runner runs only the bytes of db/__init__.py and db/bootstrap.py that
+        """The bundled runner runs only the bytes of db/__init__.py and db/bootstrap.py that
         check_release() hashed (loaded from those bytes, or refused when the file read again differs before any of
-        its code runs). Today `_bootstrap()` in infra/migrate.py imports both files again after the check, so a
-        writer who changes db/bootstrap.py between the check and the import runs code under an accepted bundle.
-        It waits for the design's race slice of issue 556 (interruption, race and downgrade witnesses): the
-        condition is a concurrent writer to the bundle during a run, which no slice has yet said it resists, and
-        such a writer can already change infra/migrate.py before the run (the declared limit), so nobody is worse
-        off than on main.
-        EXPECTED_FAILURE_PATH: infra/migrate.py
+        its code runs).
         """
         bundle, named = self.bundle('held-bootstrap')
         marker = self.scratch / f'{self.db}-planted-bootstrap-ran'
@@ -141,19 +134,9 @@ class BundleGateAttack998(_MigrationReleaseFixture):
             out, err = proc.communicate(timeout=90)
         self.assertFalse(marker.exists(), 'a line planted in db/bootstrap.py after the check ran: ' + out + err)
 
-    @unittest.expectedFailure
     def test_bridge_sql_changed_after_the_check_never_reaches_psql(self):
-        """EXPECTED_FAILURE: #556, The bundled runner sends psql only bridge SQL whose SHA-256 is the manifest's digest
-        for db/bootstrap/pre0046_ri_always_v1.sql, or refuses before psql starts. Today db/bootstrap.py reads the
-        bridge file again after check_release() (the declared limit) and infra/migrate.py sends those bytes to
-        psql with no comparison and no lexing, so a statement, or a psql meta-command such as a shell escape,
-        written into the bridge after the check runs as the schema owner under an accepted bundle. The cure can
-        stay in infra/migrate.py: db/bootstrap.py already exposes the bridge's artifact digest. It waits for the
-        design's race slice of issue 556 (interruption, race and downgrade witnesses): the condition is a
-        concurrent writer to the bundle during a run, which no slice has yet said it resists, and such a writer
-        can already change infra/migrate.py before the run (the declared limit), so nobody is worse off than on
-        main.
-        EXPECTED_FAILURE_PATH: infra/migrate.py
+        """The bundled runner sends psql only bridge SQL whose SHA-256 is the manifest's digest
+        for db/bootstrap/pre0046_ri_always_v1.sql, or refuses before psql starts.
         """
         bundle, named = self.bundle('held-bridge', corpus=ROOT)
         bridge = bundle / 'db/bootstrap/pre0046_ri_always_v1.sql'

@@ -187,8 +187,13 @@ Before an authorized release act, the host needs:
   before connecting a bundle whose manifest digest or version differs from
   the named one, whose tree holds an unlisted, missing or linked path, whose
   listed files or migrations differ from the manifest, or whose
-  `MIGRATIONS_DIR` is not its own corpus. The repository's runner pointed at
-  a bundle's corpus checks none of this. Take the manifest digest from a
+  `MIGRATIONS_DIR` is not its own corpus. An unbundled runner pointed at a
+  `MIGRATIONS_DIR` inside a release bundle (a tree carrying
+  `RELEASE_MANIFEST.json`) refuses before connecting; run the bundle's own
+  `infra/migrate.sh` with `RELEASE_BUNDLE` set instead. In a bundled run, the
+  runner loads `db/__init__.py` and `db/bootstrap.py` from the bytes verified
+  by `check_release()` and verifies the bridge SQL's SHA-256 against the
+  manifest before starting `psql`. Take the manifest digest from a
   rebuild at the reviewed commit, with that commit's own
   `infra/release_bundle.py` and the same `--version`, never from the bundle
   being checked. The runner's check of its own files, `infra/migrate.sh` and

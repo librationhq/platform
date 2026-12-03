@@ -69,30 +69,9 @@ class RepositoryRunnerPointedAtABundle(release._MigrationReleaseFixture):
 
     bundle = release.ReleaseBundleRefusals.bundle
 
-    @unittest.expectedFailure
     def test_a_bundle_corpus_run_by_another_runner_without_its_name_is_not_applied_unchecked(self):
-        """OPEN (attack on #998, round one): a real defect that leaves nobody
-        worse off than main, where every run is unchecked. The README's
-        prerequisites tell her to "point `MIGRATIONS_DIR` at that release's
-        corpus", then to build the release as a bundle, and say that "runs
-        without `RELEASE_BUNDLE` and without a manifest are unchanged". She
-        builds a bundle and runs the runner she already has, the
-        repository's `infra/migrate.sh`, with `MIGRATIONS_DIR` at the
-        bundle's `db/migrations` and no `RELEASE_BUNDLE`. A manifest stands
-        at the root of the bundle she is applying, but the runner looks for
-        one only at its own root (`main()` in infra/migrate.py), so the
-        bundle's corpus is applied with no check and the output never
-        mentions the bundle: no `checked before connecting` line, no
-        refusal. The change's own safety net, a bundle run without its name
-        is refused, is bypassed on the road the README itself names. With
-        `RELEASE_BUNDLE` set on the same road the run is refused, but with
-        `RELEASE_BUNDLE is set but no RELEASE_MANIFEST.json stands at the
-        bundle root`, while one does stand at the root of the bundle she
-        named; the README never says that the bundle's own
-        `infra/migrate.sh` must run it.
-        EXPECTED_FAILURE: issue 556, a run whose MIGRATIONS_DIR is a release bundle's corpus is refused before psql starts unless that bundle's own runner runs it, named and checked (or the bundle is made mandatory, slice five)
-        EXPECTED_FAILURE_PATH: infra/migrate.py
-        EXPECTED_FAILURE_PATH: infra/README.md
+        """A run whose MIGRATIONS_DIR is a release bundle's corpus is refused before psql starts
+        unless that bundle's own runner runs it, named and checked.
         """
         bundle, _ = self.bundle('beside-the-repository')
         proc, _, trace = self.start(migrations_dir=bundle / 'db/migrations')
