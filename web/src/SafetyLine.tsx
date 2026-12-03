@@ -38,6 +38,20 @@ export function SafetyLine({ nativeHelp = false }: { nativeHelp?: boolean }) {
 // DRAFT under the reviewed-language/seating mechanism; no receipt claim here.
 const OPENING_HELP = 'Opening emergency guidance. If it does not open, use this link again to open it as a page. Unsaved report text may be lost.'
 const UNCONFIRMED_HELP = 'Emergency guidance has not opened here. Use this link to open it as a page. Unsaved report text may be lost.'
+export const EMERGENCY_HELP_TITLE = 'If someone may be in danger · Libration (dev)'
+
+export function focusPrimaryTarget(scope: ParentNode): HTMLElement | null {
+  // Never pull a person off a dialable phone link if focus moved there during navigation.
+  if (document.activeElement?.closest('a[href^="tel:"]')) return null
+  const main = scope instanceof HTMLElement && scope.matches('main')
+    ? scope
+    : scope.querySelector<HTMLElement>('main')
+  if (!main) return null
+  const target = main.querySelector<HTMLElement>('h1') ?? main
+  if (!target.hasAttribute('tabindex')) target.tabIndex = -1
+  if (document.activeElement !== target) target.focus()
+  return target
+}
 
 export function StandingHelpEnhancement({ router }: { router: typeof appRouter }) {
   useEffect(() => {
@@ -70,11 +84,21 @@ export function StandingHelpEnhancement({ router }: { router: typeof appRouter }
           && match.status === 'success')
         && root.querySelector('main[data-emergency-help]') !== null
     }
+    const completeCommit = () => {
+      attempt = null
+      writeStatus('')
+      const helpMain = root.querySelector<HTMLElement>('main[data-emergency-help]')
+      if (helpMain) {
+        document.title = EMERGENCY_HELP_TITLE
+        if (!helpMain.contains(document.activeElement)) {
+          focusPrimaryTarget(helpMain)
+        }
+      }
+    }
     const inspect = (destinationSettled: boolean) => {
       if (!active || !attempt) return
       if (helpCommitted()) {
-        attempt = null
-        writeStatus('')
+        completeCommit()
       } else if (destinationSettled && router.state.status === 'idle'
         && !router.state.isLoading) {
         writeStatus(UNCONFIRMED_HELP)
@@ -91,8 +115,7 @@ export function StandingHelpEnhancement({ router }: { router: typeof appRouter }
     const rejectAttempt = (id: number) => {
       if (!active || attempt?.id !== id) return
       if (helpCommitted()) {
-        attempt = null
-        writeStatus('')
+        completeCommit()
       } else {
         writeStatus(UNCONFIRMED_HELP)
       }

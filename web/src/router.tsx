@@ -3,26 +3,64 @@
 // have rebuilt an equivalent router — a copy that happens to
 // agree, which is exactly what §IX.10 forbids. The artifact is
 // here; the mount stays there.
+import { useEffect, useRef } from 'react'
 import {
   Outlet,
   createRootRoute,
   createRoute,
   createRouter,
+  useRouterState,
 } from '@tanstack/react-router'
 import './tokens.css'
 import { ReportPage } from './ReportPage'
 import { EmergencyHelp } from './EmergencyHelp'
-import { SafetyFrame } from './SafetyLine'
+import { EMERGENCY_HELP_TITLE, SafetyFrame, focusPrimaryTarget } from './SafetyLine'
 import { ConsoleShell } from './console/ConsoleShell'
+
+const TITLE_SUFFIX = ' · Libration (dev)'
+const ROUTE_TITLES: Record<string, string> = {
+  '/': `Report a campus issue${TITLE_SUFFIX}`,
+  '/emergency-help': EMERGENCY_HELP_TITLE,
+  '/console': `Operator console${TITLE_SUFFIX}`,
+}
+
+function titleForRoute(pathname: string, scope: ParentNode = document): string {
+  const fallback = scope.querySelector('main[data-standing-safety-fallback] h1')?.textContent?.trim()
+  if (fallback) return `${fallback}${TITLE_SUFFIX}`
+  const named = ROUTE_TITLES[pathname]
+  if (named) return named
+  const heading = scope.querySelector('main h1')?.textContent?.trim()
+  return heading ? `${heading}${TITLE_SUFFIX}` : 'Libration (dev)'
+}
+
+function RouteFocus() {
+  const pathname = useRouterState({ select: (state) => state.location.pathname })
+  const settled = useRouterState({
+    select: (state) => state.status === 'idle' && !state.isLoading,
+  })
+  const previousPath = useRef(pathname)
+  useEffect(() => {
+    if (!settled) return
+    const scope = document.getElementById('root') ?? document
+    document.title = titleForRoute(pathname, scope)
+    if (previousPath.current === pathname) return
+    previousPath.current = pathname
+    focusPrimaryTarget(scope)
+  }, [pathname, settled])
+  return null
+}
 
 // The permanent document banner survives startup and route failures. A frame
 // supplies one native banner when this actual router is rendered standalone.
 function Stranded({ what }: { what: string }) {
+  useEffect(() => {
+    document.title = `${what}${TITLE_SUFFIX}`
+  }, [what])
   return (
     <SafetyFrame>
       {/* PR284: render failure need not change a loader match's status. */}
       <main data-standing-safety-fallback>
-        <h1>{what}</h1>
+        <h1 tabIndex={-1}>{what}</h1>
         <p>
           The page you asked for is not here — but the numbers above are,
           and a person answers them.
@@ -34,7 +72,7 @@ function Stranded({ what }: { what: string }) {
 }
 
 const rootRoute = createRootRoute({
-  component: () => <SafetyFrame><Outlet /></SafetyFrame>,
+  component: () => <SafetyFrame><RouteFocus /><Outlet /></SafetyFrame>,
   notFoundComponent: () => <Stranded what="That page does not exist" />,
   errorComponent: () => <Stranded what="Something went wrong here" />,
 })

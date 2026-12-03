@@ -5,7 +5,7 @@ import { Link } from '@tanstack/react-router'
 export function EmergencyHelp() {
   return (
     <main data-emergency-help>
-      <h1>If someone may be in danger</h1>
+      <h1 tabIndex={-1}>If someone may be in danger</h1>
       <p>
         <strong>Call <a href="tel:911">911</a> now.</strong> Then, if you can, tell Campus
         Safety: <strong><a href="tel:555-0199">555-0199 (demo)</a></strong> — they coordinate with
