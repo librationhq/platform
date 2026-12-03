@@ -3040,11 +3040,11 @@ class BareAppealCardEndsByANamedHumansOwnAttempt(unittest.TestCase):
         """W-BA-7 — the anchored control. Failure mode: the third kind reaches
         a card J6 and ruling 126 already set. Legs: the young web card
         refuses the attempt with its moment, as J6 sets; the holds read opens
-        no act; render, confirmation and not-campus end it; `bare_appeal` false. Past the confirmation an anchored
-        repeat answers with the first appeal's id, no new card, the overlay
-        unmoved (σ9: `report_id is None` dropped from `_same_words`' clause →
-        its `assertEqual`).
-        (Red before the build at the import alone: its legs are main's.)"""
+        no act; render, confirmation and not-campus end it; `bare_appeal` false. Past the confirmation (under
+        founder ruling Q1 A and Sitting 3 S3-B2-4, issue #678), an anchored
+        repeat opens a new appeal and births its own engaged emergency card,
+        leaving her report card's overlay at `handoff_confirmed`.
+        (Aligned under S3-B1-2 / R6 A; red before the build at the import alone: its legs are main's.)"""
         gh.handoff_isolated_store_fixture(self)
         filed = self.client.post("/api/reports", json={
             "content_text": "The fictional annex door sticks " + _label()})
@@ -3073,9 +3073,22 @@ class BareAppealCardEndsByANamedHumansOwnAttempt(unittest.TestCase):
         repeat = self.client.post("/api/reports", json={
             "content_text": words, "appeal": {"receipt": mine["receipt"]}})
         self.assertEqual(repeat.status_code, 200, "the anchored repeat was refused")
-        self.assertEqual((repeat.json()["appeal_id"], repeat.json()["card_id"]),
-                         (contest.json()["appeal_id"], card),
-                         "an anchored repeat past its ended hold opened a new appeal")
+        self.assertNotEqual(
+            repeat.json()["appeal_id"], contest.json()["appeal_id"],
+            "an anchored repeat past its ended hold did not open a new appeal")
+        self.assertEqual(repeat.json()["card_id"], card)
+        self.assertIs(repeat.json()["emergency_redirect"], True)
+        pair = repeat.json().get("emergency_report")
+        self.assertIsInstance(
+            pair, dict,
+            "an anchored repeat past its ended hold birthed no emergency card")
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT card_id::text FROM spine.reports WHERE tenant_id = %s "
+                "AND report_id = %s", (db_util.TENANT, pair["report_id"]))
+            [(born,)] = cur.fetchall()
+        self.assertNotEqual(born, card)
+        self.assertEqual(self._overlay_of(born), "engaged")
         self.assertEqual(self._overlay_of(card), "handoff_confirmed")
         self.assertEqual(self._not_campus(card).status_code, 200)
         # last, so the legs above show the control's behaviour before the build

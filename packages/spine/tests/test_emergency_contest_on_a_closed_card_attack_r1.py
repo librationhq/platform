@@ -401,24 +401,56 @@ class EmergencyContestAttackR1(unittest.TestCase):
 
     def test_W2_a_refused_seal_on_her_own_card_is_said_at_error(self):
         """M2 survived: a refused seal said only where a card was born. Her
-        first alarm held her open card; a seat recorded the attempt and
-        confirmed the handoff; she sends the same words inside the burst.
-        The repeat folds into her appeal (no card is born), the seal on her
-        released card is refused, and the door says so at ERROR, naming
-        her card and 409, never her words or her receipt."""
+        emergency contest commits on her open card (`engaged`), and a wait
+        injected on `_seal_deflection` pauses before the seal runs; during
+        that pause a named human records an attempt and confirms the
+        handoff, releasing her own card. The seal then runs on her released
+        card, is refused 409, and the door says so at ERROR, naming her
+        card and 409, never her words or her receipt (no card is born)."""
+        from packages.spine.api import app as api
+
         report, tag = self._report()
         words = _alarm(tag)
-        self._told_911(self._contest(report["receipt"], words))
-        self._release(report["card_id"])
-        self._burst_live(report["report_id"], words)
-        with self.assertLogs("packages.spine.api.app", "ERROR") as said:
-            self._told_911(self._contest(report["receipt"], words))
+        real = api._seal_deflection
+        entered = threading.Event()
+        go = threading.Event()
+        calls = 0
+
+        def pause(*args, **kwargs):
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                entered.set()
+                if not go.wait(BOUND):
+                    raise AssertionError("fixture: the pause was never released")
+            return real(*args, **kwargs)
+
+        hers = self._new_client()
+        self.addCleanup(hers.close)
+        with mock.patch.object(api, "_seal_deflection", pause), \
+                self.assertLogs("packages.spine.api.app", "ERROR") as said:
+            thread, box = _run(
+                lambda: self._contest(report["receipt"], words, hers))
+            try:
+                self.assertTrue(
+                    entered.wait(BOUND),
+                    "fixture: her contest never reached _seal_deflection")
+                self._release(report["card_id"])
+            finally:
+                go.set()
+            thread.join(BOUND)
+        self.assertFalse(thread.is_alive(), "fixture: her contest hung")
+        if "error" in box:
+            raise box["error"]
+        self._told_911(box["result"])
         [line] = said.output
         self.assertIn(report["card_id"], line)
         self.assertIn("409", line)
         self.assertNotIn(words, line)
         self.assertNotIn(report["receipt"], line)
         self.assertEqual(self._queue_cards(words), [])
+        self.assertEqual(self._card(report["card_id"]),
+                         ("handoff_confirmed", "received"))
 
     def test_W3_an_open_cards_hit_appeal_is_served_flagged(self):
         """M3 survived: the indicator read from her appeal naming a born

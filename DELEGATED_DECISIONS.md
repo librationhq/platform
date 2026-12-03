@@ -1599,3 +1599,17 @@ emergency is the founder's (the docket's question "Repeat alarm", issue 678) and
 it on `handoff_confirmed` too.
 
 **Built under** issue 690 (mark 39).
+
+## DD-056 · Her same words after a named human's release open a new emergency on its own card, paged once per release (amending DD-009) — 3 December 2026
+
+**Question.** After a named human reaches a member in danger and releases her emergency hold (`handoff_confirmed`), she repeats the same alarm words within the 60-second content burst. DD-009 recorded that "her repeat of the same words is one emergency and one page", and issue 1063 extended born emergency cards to released cards for new words, but identical words inside the burst still folded into the released act so nothing was held and nobody was paged (issue 678, mark 40). How does the platform treat her same words after a release?
+
+**Decision.** Records the founder's Q1 A ruling of 2 December 2026 (the 2 December 2026 Q1 A record on issue 1277) amending DD-009, and records issue 1063's extension of DD-009's born card to a released card: after a named human releases her hold, her same words open a new emergency, held on its own card linked to her report, and the on-call is paged once per release. Her further repeats inside the burst join that hold until a human releases it. In `_same_words`, an anchored true alarm folds only into a matching true act whose emergency is held now (`_HELD_NOW`, passing over released acts); when no act qualifies, main's born-card arm opens the new emergency. DD-055's lock rule (`none` and `handoff_confirmed` keep the card lock) is unchanged. Two remaining edges — whether identical words after a 60-second silence join a live born card (D2, where the cost sentence shown on 2 December was narrower than main's post-burst behaviour) and whether a repeat passes over a released born card when her own card is held now (D4) — are carried explicitly for the founder; the cure opens as a draft pull request until settled.
+
+**Reasons.** A person in renewed danger after a human released an earlier hold who types the same alarm words within a minute must never receive a 911 screen while nobody is paged. Using DD-009's born card linked to her report keeps one handoff episode per card without a schema migration, preserves earlier acts and released episodes unchanged, and honors ruling 127 ("A false alarm costs a page; a miss costs far more") and ruling 129.
+
+**Who it protects.** The member in renewed danger after a named human released her earlier hold, who now gets a live emergency hold and an on-call page on her same words instead of silent folding; and the on-call seat, who gets at most one born card and one page per human release inside the burst.
+
+**To undo.** Revert the `_same_words` live-hold predicate in `packages/spine/appeal.py` (restoring the pre-678 fold over released acts) and re-mark mark 40; or, if the founder later selects `overlay_reengage` or a post-burst bound under D2, supersede this entry with that ruling.
+
+**Built under** issue 678 (mark 40).
