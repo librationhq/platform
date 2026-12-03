@@ -872,6 +872,13 @@ SQL_HUMAN_ACTOR_SITES = {
     # `redirect.handoff_progress`, which is pinned under 0127 above.
     "0146_a_callback_ahead_of_the_clock_is_handed_to_a_human.sql": (
         2, 0, frozenset()),
+    # (issue #1550, 2026-12-03) 0153 restates 0127's `eh_page_fact` whole,
+    # one branch (`page.stale_escalated` cascade) changed, so it carries
+    # that function's one check of `'human'` on `page.acknowledged`. It
+    # stages and seals nothing itself and introduces no new human-actor
+    # literal.
+    "0153_an_overdue_emergency_page_reaches_the_backup.sql": (
+        1, 0, frozenset()),
 }
 SQL_HUMAN_LITERALS = frozenset().union(
     *(lits for _h, _s, lits in SQL_HUMAN_ACTOR_SITES.values()))
