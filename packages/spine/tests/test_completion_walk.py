@@ -313,6 +313,411 @@ def page_words(html):
     return reader.texts
 
 
+#: The walk's own copy of what a refused receipt page may show (#812), never
+#: read from `api/receipt_door.py` constants: a refused page that leaks a
+#: report's status fails step R1 instead of comparing with itself.
+REFUSED_TITLE = "Report status"
+REFUSED_WORDS = (
+    "This link does not open a report here. Check that the whole link "
+    "was copied. To tell the campus about a problem, make a new report.")
+REFUSED_PAGE_WORDS = [
+    case.SAFETY_LINE,
+    REFUSED_TITLE,
+    REFUSED_WORDS,
+    case.RIDE_BACK_MARK,
+]
+
+#: The walk's own copies of the inbound SMS webhook's calm reply lines (#812),
+#: never read from `api/app.py` constants.
+SMS_RECEIVED = "Your report was received."
+SMS_QUEUED = "Your report was received and is queued — not yet processed."
+
+
+class _VisibleText(HTMLParser):
+    """Every visible text node of a served page (outside script/style),
+    whitespace-normalized, so text leaked outside `<p>`/`<h1>` cannot hide."""
+
+    def __init__(self):
+        super().__init__()
+        self.parts = []
+        self._skip = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ("script", "style"):
+            self._skip += 1
+
+    def handle_endtag(self, tag):
+        if tag in ("script", "style") and self._skip:
+            self._skip -= 1
+
+    def handle_data(self, data):
+        if not self._skip:
+            piece = " ".join(data.split())
+            if piece:
+                self.parts.append(piece)
+
+
+def visible_text(html):
+    reader = _VisibleText()
+    reader.feed(html)
+    reader.close()
+    return " ".join(reader.parts)
+
+
+def _mask_literals(code, lits):
+    """Copy of `code` (comments already blanked) with every string/template
+    literal's interior blanked, preserving indices and newlines."""
+    chars = list(code)
+    for start, end, _val in lits:
+        for k in range(start + 1, min(end - 1, len(chars))):
+            if chars[k] not in "\r\n":
+                chars[k] = " "
+    return "".join(chars)
+
+
+def _match_delim(masked, open_at, open_ch, close_ch):
+    """Index of the matching `close_ch` for `open_ch` at `open_at`, or -1."""
+    depth = 0
+    for j in range(open_at, len(masked)):
+        ch = masked[j]
+        if ch == open_ch:
+            depth += 1
+        elif ch == close_ch:
+            depth -= 1
+            if depth == 0:
+                return j
+    return -1
+
+
+def _find_body_open(masked, after_params):
+    """Index of a function's opening `{` after its parameter list's `)`,
+    skipping any TypeScript return-type annotation; -1 if no body."""
+    n = len(masked)
+    j = after_params
+    while j < n and masked[j] in " \t\r\n":
+        j += 1
+    if j >= n:
+        return -1
+    if masked[j] == "{":
+        return j
+    if masked[j] != ":":
+        return -1
+    j += 1
+    depth = 0
+    while j < n:
+        ch = masked[j]
+        if ch == "=" and masked[j:j + 2] == "=>":
+            j += 2
+            continue
+        if ch in "([<":
+            depth += 1
+        elif ch in ")]>":
+            depth = max(0, depth - 1)
+        elif ch == ";" and depth == 0:
+            return -1
+        elif ch == "{" and depth == 0:
+            prev = masked[after_params:j].rstrip()
+            if prev.endswith((":", "|", "&", "=>", "?")):
+                close = _match_delim(masked, j, "{", "}")
+                if close < 0:
+                    return -1
+                j = close + 1
+                continue
+            return j
+        j += 1
+    return -1
+
+
+def _enclosing_jsx_tag(masked, attr_start):
+    """Name of the PascalCase JSX opening tag enclosing an attribute at
+    `attr_start`, or None if not inside a JSX component opening tag."""
+    depth = 0
+    j = attr_start - 1
+    while j >= 0:
+        ch = masked[j]
+        if ch in ")]}":
+            depth += 1
+        elif ch in "([{":
+            if depth == 0:
+                return None
+            depth -= 1
+        elif depth == 0:
+            if ch in ">;":
+                return None
+            if ch == "<":
+                m = re.match(r"([A-Z]\w*)\b", masked[j + 1:])
+                return m.group(1) if m else None
+        j -= 1
+    return None
+
+
+def _url_prop_expr(params):
+    """Regex matching the local expression carrying a component's `url` prop
+    (destructured `{ ..., url }`, aliased `{ ..., url: target }`, or props
+    object `props` -> `props.url`), or None if the parameter list does not
+    accept a `url` prop."""
+    s = params.lstrip()
+    if s.startswith("{"):
+        close = _match_delim(s, 0, "{", "}")
+        if close < 0:
+            return None
+        inner = s[1:close]
+        top, depth = [], 0
+        for ch in inner:
+            if ch in "{[(":
+                depth += 1
+            elif ch in "}])":
+                depth = max(0, depth - 1)
+            elif depth == 0:
+                top.append(ch)
+        flat = "".join(top)
+        m = re.search(r"(?:^|,)\s*url\s*:\s*([A-Za-z_]\w*)\b", flat)
+        if m:
+            return rf"\b{re.escape(m.group(1))}\b"
+        if re.search(r"(?:^|,)\s*url\b(?:\s*=|\s*,|\s*$)", flat):
+            return r"\burl\b"
+        return None
+    m = re.match(r"([A-Za-z_]\w*)\b", s)
+    if m:
+        return rf"\b{re.escape(m.group(1))}\.url\b"
+    return None
+
+
+def _strip_shadowing_bodies(body_masked, expr):
+    """Blank out bodies of nested functions inside a component that re-bind
+    the identifier in `expr` (e.g. a nested `function helper(url)` or
+    `(url) => ...` shadowing the component's `url` prop), preserving indices."""
+    m = re.fullmatch(r"\\b([A-Za-z_]\w*)\\b", expr)
+    if not m:
+        return body_masked
+    ident = m.group(1)
+    chars = list(body_masked)
+
+    def blank(a, b):
+        for k in range(a, b):
+            if chars[k] not in "\r\n":
+                chars[k] = " "
+
+    for fm in re.finditer(r"\bfunction(?:\s+\w+)?\s*\(", body_masked):
+        pclose = _match_delim(body_masked, fm.end() - 1, "(", ")")
+        if pclose < 0:
+            continue
+        if re.search(rf"\b{re.escape(ident)}\b", body_masked[fm.end():pclose]):
+            bopen = _find_body_open(body_masked, pclose + 1)
+            if bopen >= 0:
+                bclose = _match_delim(body_masked, bopen, "{", "}")
+                if bclose > bopen:
+                    blank(bopen + 1, bclose)
+
+    for am in re.finditer(r"\(", body_masked):
+        pclose = _match_delim(body_masked, am.start(), "(", ")")
+        if pclose < 0:
+            continue
+        if not re.search(rf"\b{re.escape(ident)}\b",
+                         body_masked[am.end():pclose]):
+            continue
+        j = pclose + 1
+        while j < len(body_masked) and body_masked[j] in " \t\r\n":
+            j += 1
+        if body_masked[j:j + 2] != "=>":
+            continue
+        j += 2
+        while j < len(body_masked) and body_masked[j] in " \t\r\n":
+            j += 1
+        if j < len(body_masked) and body_masked[j] == "{":
+            bclose = _match_delim(body_masked, j, "{", "}")
+            if bclose > j:
+                blank(j + 1, bclose)
+        else:
+            # expression-bodied arrow: blank until `;` or newline at depth 0
+            k, d = j, 0
+            while k < len(body_masked):
+                ch = body_masked[k]
+                if ch in "([{":
+                    d += 1
+                elif ch in ")]}":
+                    if d == 0:
+                        break
+                    d -= 1
+                elif d == 0 and ch in ";,\r\n":
+                    break
+                k += 1
+            blank(j, k)
+    return "".join(chars)
+
+
+def _screen_calls(text):
+    """What a screen's source CALLS (#812): [(method, url template)], read
+    from its code with comments removed (`walk_case._scan`). A `url` JSX prop
+    is counted as a call only when the component receiving it in this file
+    actually fetches its `url` prop (directly, via a fetching helper or read
+    hook, or by forwarding `url={...}` to another such component)."""
+    code, lits = case._scan(text)
+    masked = _mask_literals(code, lits)
+
+    def method_after(at):
+        """The method of the fetch whose first argument ends at `at`."""
+        depth, j = 0, at
+        while j < len(masked):
+            ch = masked[j]
+            if ch in "([{":
+                depth += 1
+            elif ch in ")]}":
+                if depth == 0:
+                    break
+                depth -= 1
+            j += 1
+        m = re.search(r"method\s*:\s*['\"]([A-Z]+)['\"]", code[at:j])
+        return m.group(1) if m else "GET"
+
+    defs = []
+    for m in re.finditer(r"\bfunction\s+(\w+)\s*(?:<[^>]*>)?\s*\(", masked):
+        pclose = _match_delim(masked, m.end() - 1, "(", ")")
+        if pclose < 0:
+            continue
+        bopen = _find_body_open(masked, pclose + 1)
+        if bopen < 0:
+            continue
+        bclose = _match_delim(masked, bopen, "{", "}")
+        if bclose < 0:
+            continue
+        defs.append((m.group(1), masked[m.end():pclose], bopen, bclose + 1))
+
+    for m in re.finditer(
+            r"\b(?:const|let|var)\s+(\w+)\s*(?::[^=]+)?=\s*(?:async\s+)?\(",
+            masked):
+        pclose = _match_delim(masked, m.end() - 1, "(", ")")
+        if pclose < 0:
+            continue
+        j = pclose + 1
+        while j < len(masked) and masked[j] in " \t\r\n":
+            j += 1
+        if j < len(masked) and masked[j] == ":":
+            d = 0
+            while j < len(masked):
+                if d == 0 and masked[j:j + 2] == "=>":
+                    break
+                if masked[j] in "([{<":
+                    d += 1
+                elif masked[j] in ")]}>":
+                    d = max(0, d - 1)
+                j += 1
+        if masked[j:j + 2] != "=>":
+            continue
+        j += 2
+        while j < len(masked) and masked[j] in " \t\r\n":
+            j += 1
+        if j >= len(masked):
+            continue
+        if masked[j] == "{":
+            bclose = _match_delim(masked, j, "{", "}")
+            if bclose >= 0:
+                defs.append((m.group(1), masked[m.end():pclose], j, bclose + 1))
+        elif masked[j] == "(":
+            bclose = _match_delim(masked, j, "(", ")")
+            if bclose >= 0:
+                defs.append((m.group(1), masked[m.end():pclose], j, bclose + 1))
+
+    # Functions of the file that fetch their own positional `url` parameter
+    helpers = {}
+    for name, params, bstart, bend in defs:
+        if not re.match(r"\s*url\b", params):
+            continue
+        body = masked[bstart:bend]
+        f = re.search(r"\bfetch\(\s*url\s*,", body)
+        if f:
+            helpers[name] = method_after(bstart + f.end())
+        elif re.search(r"\bfetch\(\s*url\s*\)", body):
+            helpers[name] = "GET"
+
+    reads = {m.group(1) for m in re.finditer(
+        r"\bconst\s+(\w+)\s*=\s*useConsoleRead\(\s*\)", code)}
+
+    # Components of the file that receive a `url` prop and fetch it
+    component_defs = []
+    for name, params, bstart, bend in defs:
+        if not name[0].isupper():
+            continue
+        expr = _url_prop_expr(params)
+        if expr is not None:
+            body_m = _strip_shadowing_bodies(masked[bstart:bend], expr)
+            component_defs.append((name, expr, bstart, body_m))
+
+    url_components = {}
+    for name, expr, bstart, body_m in component_defs:
+        f = re.search(rf"\bfetch\(\s*{expr}\s*,", body_m)
+        if f:
+            url_components[name] = method_after(bstart + f.end())
+            continue
+        if re.search(rf"\bfetch\(\s*{expr}\s*\)", body_m):
+            url_components[name] = "GET"
+            continue
+        for rname in sorted(reads):
+            if re.search(rf"\b{re.escape(rname)}\(\s*{expr}\s*[,)]", body_m):
+                url_components[name] = "GET"
+                break
+        if name in url_components:
+            continue
+        for hname, hmethod in helpers.items():
+            if re.search(rf"\b{re.escape(hname)}\(\s*{expr}\s*[,)]", body_m):
+                url_components[name] = hmethod
+                break
+
+    changed = True
+    while changed:
+        changed = False
+        for name, expr, _bstart, body_m in component_defs:
+            if name in url_components:
+                continue
+            for m in re.finditer(rf"\burl\s*=\s*\{{\s*{expr}\s*\}}", body_m):
+                target = _enclosing_jsx_tag(body_m, m.start())
+                if target and target in url_components:
+                    url_components[name] = url_components[target]
+                    changed = True
+                    break
+
+    fetching = "|".join(["fetch", *sorted(reads), *sorted(helpers)])
+    fetched_names = {}
+    for m in re.finditer(rf"\b({fetching})\(\s*([A-Za-z_]\w*)\s*([,)])",
+                         masked):
+        fn, var, sep = m.group(1), m.group(2), m.group(3)
+        if fn == "fetch":
+            fetched_names[var] = (method_after(m.end() - 1)
+                                  if sep == "," else "GET")
+        elif fn in reads:
+            fetched_names[var] = "GET"
+        else:
+            fetched_names[var] = helpers[fn]
+
+    calls = []
+    for start, end, value in lits:
+        if not value.startswith("/"):
+            continue
+        before = code[:start].rstrip()
+        method = None
+        if before.endswith("fetch("):
+            method = method_after(end)
+        elif m := re.search(r"\b(\w+)\($", before):
+            method = "GET" if m.group(1) in reads else helpers.get(m.group(1))
+        elif (m := re.search(r"\burl\s*=\s*\{?$", before)) and (
+                before.endswith("{")
+                or not re.search(r"\b(?:const|let|var)\s+url\s*=$", before)
+                and _enclosing_jsx_tag(masked, m.start())):
+            tag = _enclosing_jsx_tag(masked, m.start())
+            method = url_components.get(tag) if tag else None
+        elif before.endswith("href={"):
+            method = "GET"
+        else:
+            found = list(re.finditer(r"\b(?:const|let|var)\s+(\w+)\s*=",
+                                     before))
+            if found and len(before) - found[-1].end() < 300 and \
+                    found[-1].group(1) in fetched_names:
+                method = fetched_names[found[-1].group(1)]
+        if method:
+            calls.append((method, value.split("?")[0]))
+    return calls
+
+
 def _chain(exc):
     """An error, the errors it groups, and their causes, in order."""
     seen, todo = [], [exc]
@@ -1323,15 +1728,15 @@ class CompletionWalk(unittest.TestCase):
 
     def test_01_the_screens_the_result_names_are_the_ones_on_main(self):
         """What each screen CALLS, parsed from its code with its comments
-        removed (`walk_case.screen_calls`), never a substring of its text;
-        every call put to the running app's own route matching."""
+        removed (`_screen_calls` over `walk_case._scan`), never a substring of
+        its text; every call put to the running app's own route matching."""
         src = case.REPO / "web" / "src"
         self.assertTrue(src.is_dir(), f"{src} is not in this tree")
         calls = {}
         for path in src.rglob("*.ts*"):
             if ".test." not in path.name and ".fixture." not in path.name:
                 calls[str(path.relative_to(case.REPO))] = {
-                    f"{m} {t}" for m, t in case.screen_calls(
+                    f"{m} {t}" for m, t in _screen_calls(
                         path.read_text(encoding="utf-8"))}
         named = {e[2] for entries in SCREENS.values() for e in entries
                  if e[0] == "web"}
@@ -1459,6 +1864,15 @@ class CompletionWalk(unittest.TestCase):
         self.addCleanup(stranger.close)
         nowhere = stranger.get("/r/" + "A" * 43)
         self.assertEqual(nowhere.status_code, 404)
+        # the walk holds in its own words what a refused page may show (#812),
+        # never comparing only against the product's own refused page
+        self.assertEqual(
+            page_words(nowhere.text), REFUSED_PAGE_WORDS,
+            "the refused page shows words outside the walk's refusal")
+        self.assertEqual(
+            visible_text(nowhere.text),
+            " ".join([REFUSED_TITLE, *REFUSED_PAGE_WORDS]),
+            "the refused page carries text outside the walk's refusal")
         self.drafted(nowhere.text)
         for guess in (report, door.token(case.OTHER_TENANT, report)):
             r = stranger.get(f"/r/{guess}")
@@ -2236,6 +2650,50 @@ class CompletionWalk(unittest.TestCase):
         self.assertTrue(drafts, "card B holds no draft")
         self.case["b_draft"] = drafts[0]
 
+    def sms_delivery_consistent(self, delivery, *, before_reports,
+                                after_reports, before_queued, after_queued,
+                                label):
+        """Outside every promise (#812): an inbound SMS delivery's reply is
+        true of the state it leaves (a report filed vs a row waiting in the
+        overflow queue)."""
+        got = delivery.json()
+        self.assertFalse(got.get("emergency_redirect"),
+                         f"{label} flagged an emergency on calm words: {got}")
+        disp = got.get("disposition")
+        reply = got.get("reply")
+        filed_delta = after_reports - before_reports
+        queued_delta = after_queued - before_queued
+        if disp == "admitted":
+            self.assertEqual(
+                reply, f"{SMS_RECEIVED} {case.SAFETY_LINE}",
+                f"{label} answered admitted with unexpected reply: {reply!r}")
+            self.assertEqual(
+                queued_delta, 0,
+                f"{label} answered admitted after queueing {queued_delta} "
+                "row(s)")
+            self.assertGreaterEqual(
+                after_reports, 1,
+                f"{label} answered admitted with no report filed")
+            self.assertIn(
+                filed_delta, (0, 1),
+                f"{label} answered admitted after filing {filed_delta} "
+                "reports")
+        elif disp == "queued":
+            self.assertEqual(
+                reply, f"{SMS_QUEUED} {case.SAFETY_LINE}",
+                f"{label} answered queued with unexpected reply: {reply!r}")
+            self.assertEqual(
+                filed_delta, 0,
+                f"{label} answered queued (not yet processed) after filing "
+                f"{filed_delta} report(s)")
+            self.assertEqual(
+                queued_delta, 1,
+                f"{label} answered queued without leaving a waiting queue "
+                f"row (queued delta {queued_delta})")
+        else:
+            self.fail(f"{label} answered unexpected disposition {disp!r}: "
+                      f"{got}")
+
     @unittest.expectedFailure
     def test_81_a_carrier_message_delivered_twice_makes_one_report(self):
         """EXPECTED_FAILURE: #486 one carrier message delivered twice makes one report; this step cannot flip on #486's landing alone: the change that lands #486 must put the carrier's message id into this step's two deliveries and remove this mark.
@@ -2251,18 +2709,33 @@ class CompletionWalk(unittest.TestCase):
         text = "The Aspen west door opener is jammed half open."
         count = ("SELECT count(*) FROM spine.reports WHERE tenant_id = %s "
                  "AND content_text = %s")
+        overflow = ("SELECT count(*) FROM spine.intake_overflow WHERE "
+                    "tenant_id = %s AND payload->>'content_text' = %s AND "
+                    "drained_at IS NULL")
+        [(reports_0,)] = self.read(count, T1, text)
+        [(queued_0,)] = self.read(overflow, T1, text)
         first = self.carrier.text_in(self.wire, from_number=case.TEXTER,
                                      body=text)
         self.assertEqual(first.status_code, 200, first.text)
         # the reports the first delivery made (the walk's own count)
         [(made_first,)] = self.read(count, T1, text)
+        [(queued_first,)] = self.read(overflow, T1, text)
         self.assertEqual(made_first, 1, "the first delivery of a texted "
                          f"report did not make exactly one report: it made "
                          f"{made_first} ({first.text})")
+        self.sms_delivery_consistent(
+            first, before_reports=reports_0, after_reports=made_first,
+            before_queued=queued_0, after_queued=queued_first,
+            label="the first delivery")
         again = self.carrier.text_in(self.wire, from_number=case.TEXTER,
                                      body=text)
         self.assertEqual(again.status_code, 200, again.text)
         [(made,)] = self.read(count, T1, text)
+        [(queued_again,)] = self.read(overflow, T1, text)
+        self.sms_delivery_consistent(
+            again, before_reports=made_first, after_reports=made,
+            before_queued=queued_first, after_queued=queued_again,
+            label="the second delivery")
         self.promise("#486", made == 1, f"one message delivered twice made "
                      f"{made} reports")
 
@@ -2393,10 +2866,19 @@ class CompletionWalk(unittest.TestCase):
             json={"outcome": "covered",
                   "reason": "the desk reopened the work at the west door"})
         self.assertEqual(answer.status_code, 200, answer.text)
+        self.assertEqual(answer.json(), {"appeal_id": appeal_id,
+                                         "outcome": "covered",
+                                         "answered_by": holder})
         said = self.page(receipt)
         [contest] = [p for p in said if p.startswith(case.DRAFT_HELD)]
         self.assertIn(case.DRAFT_ANSWERED_LEAD, contest,
                       "her page does not show the answer given")
+        # outside #635's mark (#812): her page must show the exact answer the
+        # seat gave (`covered`, in the walk's copies of today's drafts)
+        shown = (f"{case.DRAFT_HELD} {case.DRAFT_ANSWERED_COVERED} "
+                 f"{case.DRAFT_ABOUT_A_NOTICE[0]} {case.DRAFT_MARK}")
+        self.assertEqual(contest, shown,
+                         "her page does not show the answer the seat gave")
         about_a_notice = [s for s in case.DRAFT_ABOUT_A_NOTICE
                           if s in contest] + (
             ["the word 'notice'"] if "notice" in contest.lower() else [])
