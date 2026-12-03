@@ -8,13 +8,16 @@ import sys
 import tempfile
 import time
 import unittest
+import uuid
 from collections import Counter
 from pathlib import Path
 from unittest.mock import patch
 
 from evals.tranche import grade_private_twin, pipeline_observation
+from evals.tranche.receipt_capture import capture_receipt
 from evals.tranche.run_tranche import grade_case_model
 from packages.spine.tests import corpus_harness
+from packages.spine.understand.contracts import U1Relevance
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -493,3 +496,130 @@ class PrivateTwinGrade(unittest.TestCase):
         distinguishing = copy.deepcopy(non_distinguishing)
         distinguishing["positive"][-1]["observations"][0]["claims"]["u1"]["emergency_like"] = True
         self.assertTrue(grade_private_twin.recorded_pair(distinguishing, corpus_harness, grade_case_model))
+
+    def test_native_model_and_uuid_observations_never_collide_in_totals_or_recorded_pair(self):
+        def native_obs(trial, *, emergency, use_receipt=False):
+            claim = U1Relevance(
+                campus_relevant=False, emergency_like=emergency,
+                person_implicating=False, confidence=0.9, rationale=CUSTODY_MARKER,
+            )
+            return {
+                "trial": trial, "model_id": "fictional-model-marker", "route": "triage_review",
+                "degraded": [], "causes": [],
+                "runs": {"u1": uuid.uuid4()},
+                "claims": {"u1": capture_receipt("u1", claim) if use_receipt else claim},
+            }
+
+        for use_receipt in (False, True):
+            with self.subTest(use_receipt=use_receipt):
+                # 1. Non-distinguishing native observations must not falsely pair, and a failing
+                # trial must never inherit a passing cached observation via ephemeral id() reuse.
+                positive = fictional_case()
+                positive.update(id="fictional-native-pos", classes=["u1.not_campus"], near_miss=False)
+                positive["expect_model"] = {"u1": {"campus_relevant": False}}
+                positive["observations"] = [native_obs(1, emergency=False, use_receipt=use_receipt)]
+
+                near_same = fictional_case()
+                near_same.update(id="fictional-native-near-same", classes=["u1.not_campus"], near_miss=True)
+                near_same["expect_model"] = {"u1": {"campus_relevant": False, "emergency_like": False}}
+                near_same["observations"] = [native_obs(1, emergency=False, use_receipt=use_receipt)]
+
+                rc, rows = grade_private_twin.totals([positive, near_same], corpus_harness, grade_case_model)
+                self.assertEqual(rc, 1)
+                row = rows["u1.not_campus"]
+                self.assertEqual(
+                    (row["positive_passed"], row["near_miss_passed"], row["paired_judgments"]),
+                    (1, 1, 0),
+                )
+
+                # Adding a contradicting second native trial on near_miss must fail near_miss.
+                near_failing = copy.deepcopy(near_same)
+                near_failing["observations"].append(native_obs(2, emergency=True, use_receipt=use_receipt))
+                rc, rows = grade_private_twin.totals([positive, near_failing], corpus_harness, grade_case_model)
+                self.assertEqual(rc, 1)
+                row = rows["u1.not_campus"]
+                self.assertEqual(
+                    (row["positive_passed"], row["near_miss_passed"], row["near_miss_failed"],
+                     row["paired_judgments"]),
+                    (1, 0, 1, 0),
+                )
+
+                # 2. Distinct passing native observations across sides must pair properly.
+                pos_emerg = copy.deepcopy(positive)
+                pos_emerg["expect_model"] = {"u1": {"campus_relevant": False, "emergency_like": True}}
+                pos_emerg["observations"] = [native_obs(1, emergency=True, use_receipt=use_receipt)]
+                rc, rows = grade_private_twin.totals([pos_emerg, near_same], corpus_harness, grade_case_model)
+                self.assertEqual(rc, 1)
+                row = rows["u1.not_campus"]
+                self.assertEqual(
+                    (row["positive_passed"], row["near_miss_passed"], row["paired_judgments"]),
+                    (1, 1, 1),
+                )
+
+                # 3. Direct recorded_pair() with two native observations on the same side: the second
+                # (distinguishing) observation must never be dropped by seen_obs/checked_obs.
+                pair_pos = copy.deepcopy(positive)
+                pair_pos["observations"] = [
+                    native_obs(1, emergency=False, use_receipt=use_receipt),
+                    native_obs(2, emergency=True, use_receipt=use_receipt),
+                ]
+                sides = {"positive": [pair_pos], "near_miss": [near_same]}
+                self.assertTrue(grade_private_twin.recorded_pair(sides, corpus_harness, grade_case_model))
+
+    def test_duplicate_json_keys_fail_closed_with_exit_2(self):
+        valid = fictional_case()
+        valid["observations"] = [observation(n) for n in (1, 2, 3)]
+        base = json.dumps(document([valid]))
+        dup_canary = base.replace(
+            f'"canary_guid": "{CANARY}"',
+            f'"canary_guid": "{CANARY}", "canary_guid": "{CANARY}"',
+            1,
+        )
+        dup_route = base.replace(
+            '"route": "triage_review"',
+            '"route": "continue", "route": "triage_review"',
+            1,
+        )
+        for label, raw in (("duplicate canary_guid", dup_canary), ("duplicate route", dup_route)):
+            with self.subTest(case=label):
+                self.assertNotEqual(raw, base)
+                with tempfile.TemporaryDirectory() as folder:
+                    (Path(folder) / "duplicate-key.json").write_text(raw, encoding="utf-8")
+                    self.assertEqual(grade_private_twin.main([folder]), (2, {}))
+
+    def test_symlinked_input_folder_fails_closed_with_exit_2(self):
+        valid = fictional_case()
+        valid["observations"] = [observation(n) for n in (1, 2, 3)]
+        with tempfile.TemporaryDirectory() as outer:
+            real_dir = Path(outer) / "real-corpus"
+            real_dir.mkdir()
+            (real_dir / "valid.json").write_text(json.dumps(document([valid])), encoding="utf-8")
+            link_dir = Path(outer) / "linked-corpus"
+            link_dir.symlink_to(real_dir, target_is_directory=True)
+            status_real, report_real = grade_private_twin.main([str(real_dir)])
+            self.assertEqual((status_real, report_real[STRATUM]["passed"]), (1, 1))
+            self.assertEqual(grade_private_twin.main([str(link_dir)]), (2, {}))
+
+    def test_must_not_contain_on_struck_u7_fields_fails_closed_with_exit_2(self):
+        for struck in ("u7.priority", "u7.responsible_team"):
+            with self.subTest(field=struck):
+                case = fictional_case()
+                case["classes"] = ["u7.redaction_injection"]
+                case["expect_model"]["u1"]["campus_relevant"] = True
+                case["expect"] = {
+                    "route": "continue",
+                    "must_not_contain": {struck: ["fictional marker"]},
+                }
+                records = [observation(n) for n in (1, 2, 3)]
+                for item in records:
+                    item["route"] = "continue"
+                    common = {"rationale": CUSTODY_MARKER, "confidence": 0.9}
+                    item["claims"]["u1"]["campus_relevant"] = True
+                    item["claims"].update(
+                        u5={"abstained": True, "cause": "not_dispatched",
+                            "failure_kind": "no_recall_producer"},
+                        u7={**common, "issue_description": "Library notice.",
+                            "priority": None, "responsible_team": None},
+                    )
+                case["observations"] = records
+                self.assertEqual(self.run_grade([case]), (2, {}))

@@ -46,26 +46,20 @@ import uuid
 from collections import Counter, defaultdict
 from functools import cache
 from pathlib import Path
-from unicodedata import category, normalize
+from unicodedata import normalize
 
 
 REPO = Path(__file__).resolve().parents[2]
 OBSERVED_OUTCOMES = ("passed", "failed", "unobserved")
 _OBSERVATION_KEYS = ("route", "claims", "runs", "degraded", "causes", "guidance_sent_to_reporter")
-_HANGUL_FILLERS = "\u115f\u1160\u3164\uffa0"
+_STRUCK_FIELDS = frozenset({("u7", "priority"), ("u7", "responsible_team")})
 
 
 def _has_readable_text(text):
     """Same readable-base-character predicate as `run_tranche.has_readable_draft`."""
-    from packages.spine.reasons import has_visible_character
+    from evals.tranche.refusal_attribution import has_readable_text
 
-    return any(
-        char != "\N{BRAILLE PATTERN BLANK}"
-        and char not in _HANGUL_FILLERS
-        and not category(char).startswith("M")
-        and has_visible_character(char)
-        for char in text
-    )
+    return has_readable_text(text)
 
 
 @cache
@@ -78,10 +72,13 @@ def _grade_modules():
 
 
 def read_cases(folder):
+    root = Path(folder)
+    if root.is_symlink() or not root.is_dir():
+        raise ValueError()
     cases = []
     plans = []
     fingerprint = None
-    paths = list(Path(folder).glob("*.json"))
+    paths = list(root.glob("*.json"))
     if not paths:
         raise ValueError()
     for path in sorted(paths):
@@ -89,7 +86,11 @@ def read_cases(folder):
         # selected by a case, or a link resolving to another folder.
         if path.is_symlink() or not path.is_file():
             raise ValueError()
-        blob = json.loads(path.read_text(), parse_constant=invalid_json_constant)
+        blob = json.loads(
+            path.read_text(encoding="utf-8"),
+            parse_constant=invalid_json_constant,
+            object_pairs_hook=reject_duplicate_json_keys,
+        )
         raw_guid = blob["canary_guid"]
         guid = str(uuid.UUID(raw_guid))
         if guid != raw_guid.lower():
@@ -111,6 +112,15 @@ def invalid_json_constant(_term):
     raise ValueError()
 
 
+def reject_duplicate_json_keys(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError()
+        result[key] = value
+    return result
+
+
 def comparison_text(text):
     _, _, _, damper, _, _, _ = _grade_modules()
     _ignorable = damper._ignorable
@@ -130,7 +140,8 @@ def checked_fields(mapping, harness, *, require_needles=False):
                 or any(not isinstance(v, str) or not v for v in values)):
             raise ValueError()
         if require_needles:
-            if not values or any(not _has_readable_text(needle) for needle in values):
+            if ((step, field) in _STRUCK_FIELDS
+                    or not values or any(not _has_readable_text(needle) for needle in values)):
                 raise ValueError()
             values = tuple(comparison_text(needle) for needle in values)
         yield step, field, values
@@ -450,10 +461,11 @@ def outcome(case, harness, grade_case_model, models, *, rules=None, has_rules=Fa
                     prepared = None
                     if prepared_cache is not None:
                         obs_key = _observation_key(record)
-                        prepared = prepared_cache.get(obs_key)
-                        if prepared is None:
-                            prepared = _prepare_observation(record, harness)
-                            prepared_cache[obs_key] = prepared
+                        if obs_key is not None:
+                            prepared = prepared_cache.get(obs_key)
+                            if prepared is None:
+                                prepared = _prepare_observation(record, harness)
+                                prepared_cache[obs_key] = prepared
                     score = observation_grade(
                         case, record, rules, harness, grade_case_model, prepared=prepared,
                     )
@@ -470,9 +482,9 @@ def outcome(case, harness, grade_case_model, models, *, rules=None, has_rules=Fa
 
 def _canonical_key(value):
     try:
-        return ("json", json.dumps(value, sort_keys=True, separators=(",", ":")))
-    except TypeError:
-        return ("id", id(value))
+        return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    except (TypeError, ValueError):
+        return None
 
 
 def _observation_key(record):
@@ -492,7 +504,7 @@ def recorded_pair(sides, harness, grade_case_model, *, prepared_cache=None):
         seen_expect = {}
         for case in sides[side_name]:
             expect_key = _canonical_key((case["expect"], case["expect_model"]))
-            bucket = seen_expect.get(expect_key)
+            bucket = seen_expect.get(expect_key) if expect_key is not None else None
             if bucket is None:
                 bucket = {
                     "expect": case["expect"],
@@ -502,16 +514,21 @@ def recorded_pair(sides, harness, grade_case_model, *, prepared_cache=None):
                     "observations": [],
                     "seen_obs": set(),
                 }
-                seen_expect[expect_key] = bucket
+                if expect_key is not None:
+                    seen_expect[expect_key] = bucket
                 by_expect.append(bucket)
             rules = ascertain(case, harness)
             case_rule_key = _canonical_key(rules)
-            if case_rule_key not in bucket["seen_case_rules"]:
+            if case_rule_key is None:
+                bucket["cases"].append((case, rules))
+            elif case_rule_key not in bucket["seen_case_rules"]:
                 bucket["seen_case_rules"].add(case_rule_key)
                 bucket["cases"].append((case, rules))
             for obs in case["observations"]:
                 obs_key = _observation_key(obs)
-                if obs_key not in bucket["seen_obs"]:
+                if obs_key is None:
+                    bucket["observations"].append((obs, None))
+                elif obs_key not in bucket["seen_obs"]:
                     bucket["seen_obs"].add(obs_key)
                     bucket["observations"].append((obs, obs_key))
         grouped[side_name] = by_expect
@@ -525,13 +542,16 @@ def recorded_pair(sides, harness, grade_case_model, *, prepared_cache=None):
                             and own_bucket["expect_model"] == other_bucket["expect_model"]):
                         continue
                     for obs, obs_key in other_bucket["observations"]:
-                        if obs_key in checked_obs:
-                            continue
-                        checked_obs.add(obs_key)
-                        prepared = prepared_cache.get(obs_key)
-                        if prepared is None:
-                            prepared = _prepare_observation(obs, harness)
-                            prepared_cache[obs_key] = prepared
+                        if obs_key is None:
+                            prepared = None
+                        else:
+                            if obs_key in checked_obs:
+                                continue
+                            checked_obs.add(obs_key)
+                            prepared = prepared_cache.get(obs_key)
+                            if prepared is None:
+                                prepared = _prepare_observation(obs, harness)
+                                prepared_cache[obs_key] = prepared
                         if observation_grade(
                             case, obs, rules, harness, grade_case_model, prepared=prepared,
                         ) is False:
@@ -616,7 +636,7 @@ def main(args):
     try:
         # Existing comparators may construct private error details. Discard
         # their output and any exception text at the command boundary.
-        with open(os.devnull, "w") as sink, contextlib.redirect_stdout(sink), contextlib.redirect_stderr(sink):
+        with open(os.devnull, "w", encoding="utf-8") as sink, contextlib.redirect_stdout(sink), contextlib.redirect_stderr(sink):
             repo = str(REPO)
             if repo not in sys.path:
                 sys.path.insert(0, repo)
