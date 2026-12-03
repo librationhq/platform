@@ -448,8 +448,8 @@ class SameWordsAfterReleaseNewEmergency(unittest.TestCase):
             self.assertIn(born_card, self._queue_cards(words))
         else:
             qrows = self._rows(
-                "SELECT card_id::text FROM console.queue WHERE "
-                "tenant_id = %s AND card_id = %s", db_util.TENANT, born_card)
+                "SELECT card_id::text FROM console.queue WHERE card_id = %s",
+                born_card)
             self.assertEqual(qrows, [(born_card,)])
 
     def _counts(self, tenant):
@@ -1289,66 +1289,73 @@ class SameWordsAfterReleaseNewEmergency(unittest.TestCase):
         identical words fold into it at any interval (past both the 60s
         content burst and the 24h `APPEAL_BURST` window) with no second born
         card and no second page; once released, same words birth a new card."""
-        report, tag = self._report()
-        words = _alarm(tag)
-        card, receipt = report["card_id"], report["receipt"]
-        self._json_contest(receipt, words)
-        self._release(card)
+        with mock.patch.dict(damper.ADMISSION,
+                             {"unverified_per_window": 5000}):
+            report, tag = self._report()
+            words = _alarm(tag)
+            card, receipt = report["card_id"], report["receipt"]
+            self.assertEqual(self._json_contest(receipt, words).status_code,
+                             200)
+            self._release(card)
 
-        self._burst_live(report["report_id"], words)
-        a1 = self._json_contest(receipt, words).json()
-        born1 = self._born_card(a1)
-        self.assertEqual(self._card(born1)[0], "engaged")
+            self._burst_live(report["report_id"], words)
+            a1 = self._json_contest(receipt, words).json()
+            born1 = self._born_card(a1)
+            self.assertEqual(self._card(born1)[0], "engaged")
 
-        # 1. 60s content burst expires while born1 is `engaged`: still folds.
-        self._rows(
-            "UPDATE intake_meta.content_keys SET expires_at = now() - "
-            "interval '1 minute' WHERE tenant_id = %s AND source_channel = %s "
-            "AND content_key = %s RETURNING seen_count",
-            db_util.TENANT, f"appeal:{report['report_id']}",
-            content_key(words))
-        r_after_60s = self._json_contest(receipt, words).json()
-        self.assertEqual(r_after_60s["appeal_id"], a1["appeal_id"])
-        self.assertIsNone(r_after_60s.get("emergency_report"))
+            # 1. 60s content burst expires while born1 is `engaged`: folds.
+            self._rows(
+                "UPDATE intake_meta.content_keys SET expires_at = now() - "
+                "interval '1 minute' WHERE tenant_id = %s "
+                "AND source_channel = %s AND content_key = %s "
+                "RETURNING seen_count",
+                db_util.TENANT, f"appeal:{report['report_id']}",
+                content_key(words))
+            r_after_60s = self._json_contest(receipt, words).json()
+            self.assertEqual(r_after_60s["appeal_id"], a1["appeal_id"])
+            self.assertIsNone(r_after_60s.get("emergency_report"))
 
-        # 2. Confirm render (`contact_attempted`), expire 60s burst AND age a1
-        # past 24h (`APPEAL_BURST`): still folds while born1 is live.
-        self.assertEqual(self._page_confirms(report, a1).status_code, 200)
-        self.assertEqual(self._card(born1)[0], "contact_attempted")
-        self._rows(
-            "UPDATE intake_meta.content_keys SET expires_at = now() - "
-            "interval '1 minute' WHERE tenant_id = %s AND source_channel = %s "
-            "AND content_key = %s RETURNING seen_count",
-            db_util.TENANT, f"appeal:{report['report_id']}",
-            content_key(words))
-        self._rows(
-            "UPDATE spine.appeals SET created_at = now() - interval '25 hours' "
-            "WHERE tenant_id = %s AND appeal_id = %s RETURNING appeal_id",
-            db_util.TENANT, a1["appeal_id"])
-        r_after_24h = self._json_contest(receipt, words).json()
-        self.assertEqual(r_after_24h["appeal_id"], a1["appeal_id"])
-        self.assertIsNone(r_after_24h.get("emergency_report"))
-        self._age(born1)
-        self._sweep_to_idle()
-        self.assertEqual(len(self._sent_for(born1)), 1)
+            # 2. Confirm render (`contact_attempted`), expire 60s burst AND age
+            # a1 past 24h (`APPEAL_BURST`): still folds while born1 is live.
+            self.assertEqual(self._page_confirms(report, a1).status_code, 200)
+            self.assertEqual(self._card(born1)[0], "contact_attempted")
+            self._rows(
+                "UPDATE intake_meta.content_keys SET expires_at = now() - "
+                "interval '1 minute' WHERE tenant_id = %s "
+                "AND source_channel = %s AND content_key = %s "
+                "RETURNING seen_count",
+                db_util.TENANT, f"appeal:{report['report_id']}",
+                content_key(words))
+            self._rows(
+                "UPDATE spine.appeals SET created_at = now() - interval "
+                "'25 hours' WHERE tenant_id = %s AND appeal_id = %s "
+                "RETURNING appeal_id",
+                db_util.TENANT, a1["appeal_id"])
+            r_after_24h = self._json_contest(receipt, words).json()
+            self.assertEqual(r_after_24h["appeal_id"], a1["appeal_id"])
+            self.assertIsNone(r_after_24h.get("emergency_report"))
+            self._age(born1)
+            self._sweep_to_idle()
+            self.assertEqual(len(self._sent_for(born1)), 1)
 
-        # 3. Release born1 and expire burst again -> births new born card.
-        self._release(born1)
-        self._rows(
-            "UPDATE intake_meta.content_keys SET expires_at = now() - "
-            "interval '1 minute' WHERE tenant_id = %s AND source_channel = %s "
-            "AND content_key = %s RETURNING seen_count",
-            db_util.TENANT, f"appeal:{report['report_id']}",
-            content_key(words))
-        a2 = self._json_contest(receipt, words).json()
-        self.assertNotEqual(a2["appeal_id"], a1["appeal_id"])
-        born2 = self._born_card(a2)
-        self.assertNotIn(born2, (card, born1))
-        self._assert_born_links(born2, report["report_id"], a2["appeal_id"],
-                                words, check_queue=False)
-        self._age(born2)
-        self._sweep_to_idle()
-        self.assertEqual(len(self._sent_for(born2)), 1)
+            # 3. Release born1 and expire burst again -> births new born card.
+            self._release(born1)
+            self._rows(
+                "UPDATE intake_meta.content_keys SET expires_at = now() - "
+                "interval '1 minute' WHERE tenant_id = %s "
+                "AND source_channel = %s AND content_key = %s "
+                "RETURNING seen_count",
+                db_util.TENANT, f"appeal:{report['report_id']}",
+                content_key(words))
+            a2 = self._json_contest(receipt, words).json()
+            self.assertNotEqual(a2["appeal_id"], a1["appeal_id"])
+            born2 = self._born_card(a2)
+            self.assertNotIn(born2, (card, born1))
+            self._assert_born_links(born2, report["report_id"],
+                                    a2["appeal_id"], words, check_queue=False)
+            self._age(born2)
+            self._sweep_to_idle()
+            self.assertEqual(len(self._sent_for(born2)), 1)
 
 
 class ReceivingSideAfterReleaseAsSpineApp(unittest.TestCase):
