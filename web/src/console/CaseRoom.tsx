@@ -4,6 +4,7 @@ import { Entry } from './Entry'
 import { sentence } from './lexicon'
 import { hasVisibleCharacter } from './reason'
 import { useAct, useConsoleRead, useDraft, useInFlight } from './session'
+import { WithdrawPanel } from './WithdrawPanel'
 
 // THE CASE-ROOM — SCREEN 3, the notice/case READ half (DESIGN.md §5.6).
 //
@@ -694,6 +695,11 @@ function SignPanel(
  *  edge buys a button that answers 409. */
 const REFUSABLE = ['draft', 'pending_approval']
 
+/** The one state an approved notice may be recalled from before dispatch
+ *  begins (`withdraw_from_approved_notice`'s CAS in `lifecycle.py`, safety
+ *  fork #1): `approved` alone. */
+const WITHDRAWABLE = ['approved']
+
 /** **THE OTHER EXIT — the named human's NO, with the signature's own weight**
  *  (founder ruling D-078, THE SIXTH COUNCIL 2026-08-14: *"refusal is signing's
  *  EQUAL: same 900ms hold weight, typed reason REQUIRED, sealed to the chain
@@ -977,6 +983,9 @@ export function CaseRoom(
               local patch claiming a refusal that may not have landed. */}
           {REFUSABLE.includes(n.state) && (
             <RefusePanel n={n} seat={seat} onRefused={reload} />
+          )}
+          {WITHDRAWABLE.includes(n.state) && (
+            <WithdrawPanel n={n} seat={seat} onWithdrawn={reload} />
           )}
         </article>
       ))}

@@ -625,7 +625,10 @@ describe('§5.6 — only a DRAFT is offered a signature', () => {
     for (const state of ['approved', 'dispatching', 'notice_active',
                          'withdrawn']) {
       const { container, unmount } = await withAct(draft({ state }))
-      expect(container.querySelector('.signhold')).toBeNull()
+      // Scoped to the signature panel: an `approved` notice offers its recall
+      // panel (`WithdrawPanel`), never a second signature.
+      expect(container.querySelector('.theact:not(.refuseact):not(.withdrawact) .signhold'))
+        .toBeNull()
       expect(container.textContent).not.toContain('Hold to sign')
       unmount()
     }
