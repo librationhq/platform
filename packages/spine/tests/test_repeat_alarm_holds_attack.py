@@ -163,34 +163,157 @@ class RepeatAlarmHoldsAttack(unittest.TestCase):
             "web door, waited on a lock behind the session holding her "
             "already-held card's row")
 
-    # ── finding 2: a released hold is never held again ───────────────────
+    # ── finding 2: her same words after a release are a new emergency ────
     @unittest.expectedFailure
     def test_OPEN_her_new_alarm_after_her_hold_was_released_holds_her_again(self):
-        """OPEN (attack on #683, round one; owned by #678). Her first alarm
-        held her card; a named human recorded an attempt and confirmed the
-        handoff, so the hold released (`handoff_confirmed`). She is in
-        danger again and sends a new alarm. It is sealed true on its own
-        act and she is told 911 and that a named human holds her contest,
-        but nothing is engaged: `_CAN_ENGAGE` (overlay `none`) refuses a
-        released card, `overlay_reengage` has no performer, and each
-        discovery pass of the handoff sweep takes one episode per card, so
-        no sweep takes her to a human and no one is paged. Main does the
-        same; this change keeps it (its D4 pins the fold), so it is OPEN.
-        EXPECTED_FAILURE: #678, a new true alarm on a card whose hold was released engages it again (`overlay_reengage`, with its own sealed act) and the handoff sweep takes it to a named human
+        """OPEN (attack on #683, round one; owned by #678, re-aimed to
+        founder Q1 A). Her first alarm held her card; a named human recorded
+        an attempt and confirmed the handoff, so the hold released
+        (`handoff_confirmed`). New alarm words after that release already
+        open an engaged born emergency card linked to her report. When she
+        sends her same words inside the burst after her card's release
+        (with no other hold of hers live), main folds them into her
+        released first alarm instead of opening a new emergency, so nothing
+        is held and nobody is paged.
+        EXPECTED_FAILURE: #678, after a named human releases her hold, her same words open a new emergency, held on its own card linked to her report, and the on-call is paged once
         EXPECTED_FAILURE_PATH: packages/spine/appeal.py
         EXPECTED_FAILURE_PATH: packages/spine/triage/handoff.py
         """
+        from packages.spine import page_delivery, worker
+        from packages.spine.tests import test_page_delivery as pd
+
+        def get_json(path, handle=made.SEAT):
+            self._sign_in(handle=handle)
+            try:
+                got = self.client.get(path)
+            finally:
+                self.client.cookies.clear()
+            self.assertEqual(got.status_code, 200, got.text)
+            return got.json()
+
+        def assert_born_emergency(reply, report_row, words):
+            self.assertTrue(reply["emergency_redirect"])
+            pair = reply.get("emergency_report")
+            self.assertIsInstance(
+                pair, dict,
+                "her alarm after a released hold birthed no emergency card")
+            self.assertEqual(sorted(pair), ["render_token", "report_id"])
+            queue = get_json("/api/console/queue")
+            self.assertFalse(queue.get("truncated"),
+                             "fixture: the queue was cut")
+            matches = [r for r in queue["rows"]
+                       if r["report_id"] == pair["report_id"]
+                       and r.get("content_text") == words]
+            self.assertEqual(
+                len(matches), 1,
+                "her new emergency is not on the operator's queue once")
+            born = matches[0]["card_id"]
+            self.assertNotEqual(born, report_row["card_id"])
+            self.assertEqual(self._card(born)[0], "engaged",
+                             "her born emergency card is not held (`engaged`)")
+            self.assertEqual(
+                self._card(report_row["card_id"])[0], "handoff_confirmed",
+                "her released card did not stay `handoff_confirmed`")
+            mine = [a for a in get_json("/api/console/appeals",
+                                        made.ONCALL)["appeals"]
+                    if a["appeal_id"] == reply["appeal_id"]]
+            self.assertEqual(len(mine), 1,
+                             "her new appeal is not listed once")
+            [appeal_row] = mine
+            self.assertEqual(appeal_row["concerns"].get("report_id"),
+                             report_row["report_id"])
+            self.assertEqual(
+                appeal_row["concerns"].get("emergency"),
+                {"card_id": born, "report_id": pair["report_id"]},
+                "her new appeal does not link to her born emergency card")
+            [(received,)] = self._rows(
+                "SELECT payload FROM spine.event_staging WHERE tenant_id = %s "
+                "AND card_id = %s AND literal = 'report.received'",
+                db_util.TENANT, born)
+            self.assertEqual(
+                received.get("provenance", {}).get("contest"),
+                {"appeal_id": reply["appeal_id"],
+                 "report_id": report_row["report_id"]},
+                "her born emergency card does not link to her appeal/report")
+            return born, pair
+
+        self._sign_in()
+        try:
+            roster = self.client.put("/api/console/oncall/roster", json={
+                "primary_ref": made.ONCALL,
+                "primary_endpoint": made.EP_ONCALL})
+        finally:
+            self.client.cookies.clear()
+        self.assertEqual(roster.status_code, 200, roster.text)
+
+        # New alarm words after a named human's release already open a new
+        # engaged emergency card linked to her report (green on main).
+        other, _, _ = self._held()
+        self._release(other["card_id"])
+        before_other = self._opened_on(other["card_id"])
+        new_words = "There is a fire in the fictional east annex."
+        new_reply = self._contest(other["receipt"], new_words)
+        self.assertEqual(self._opened_on(other["card_id"]), before_other + 1,
+                         "fixture: her new alarm sealed no act of its own")
+        new_born, _ = assert_born_emergency(new_reply, other, new_words)
+        self._release(new_born)
+
+        # Same alarm words inside the burst after her own card's release,
+        # with no other hold of hers live (fails on main: folds into first).
         report, alarm, first = self._held()
         self._release(report["card_id"])
+        self._burst_live(report["report_id"], alarm)
         before = self._opened_on(report["card_id"])
-        again = self._contest(report["receipt"],
-                              "There is a fire in the fictional east annex.")
-        self.assertTrue(again["emergency_redirect"])
+        again = self._contest(report["receipt"], alarm)
+        self.assertNotEqual(
+            again["appeal_id"], first,
+            "her same words inside the burst after release folded into her "
+            "released first alarm: no new emergency card, no page")
         self.assertEqual(self._opened_on(report["card_id"]), before + 1,
-                         "fixture: her new alarm sealed no act of its own")
-        self.assertEqual(self._card(report["card_id"])[0], "engaged",
-                         "her new alarm after a released hold held nothing: "
-                         "told 911, no sweep, no page")
+                         "her same-words alarm after release sealed no act")
+        born, pair = assert_born_emergency(again, report, alarm)
+
+        # Confirm the deflection render through the public door, then run
+        # the worker beat: the fictional pager is paged once for that card.
+        confirmed = self.client.post(
+            f"/api/reports/{pair['report_id']}/deflection-rendered",
+            json={"render_token": pair["render_token"]})
+        self.assertEqual((confirmed.status_code,
+                          confirmed.json().get("sealed")), (200, True),
+                         confirmed.text)
+        self.assertEqual(self._card(born), ("contact_attempted", "received"))
+
+        wires = []
+        for _ in range(3):
+            [(now,)] = self._rows("SELECT clock_timestamp()")
+            wire = pd.FakeWire()
+            wires.append(wire)
+            out = worker.beat(self.conn, tenant_id=db_util.TENANT,
+                              adapter=wire, now=now, claimant="fictional-678")
+            self.assertEqual(out["errors"], {}, out)
+
+        episode = get_json(
+            f"/api/console/cards/{born}/emergency-handoff"
+        ).get("episode") or {}
+        pages = [r[0] for r in self._rows(
+            "SELECT page_id::text FROM spine.pages WHERE tenant_id = %s "
+            "AND card_id = %s", db_util.TENANT, born)]
+        self.assertIsNotNone(episode.get("episode_id"),
+                             "no emergency handoff opened on her born card")
+        self.assertEqual(len(pages), 1,
+                         "the on-call was not paged once for her born card")
+        self.assertEqual(episode.get("page_id"), pages[0],
+                         "the handoff does not name the born card's page")
+        body = page_delivery.PAGE_BODY.format(page_id=pages[0])
+        sent = [(endpoint, msg) for w in wires
+                for endpoint, msg, _ in w.sent if msg == body]
+        self.assertEqual(sent, [(made.EP_ONCALL, body)],
+                         "the fictional pager did not carry her page once")
+        self.assertEqual(
+            self._rows(
+                "SELECT page_id::text FROM spine.pages WHERE tenant_id = %s "
+                "AND card_id = %s", db_util.TENANT, report["card_id"]),
+            [], "her released first card was paged instead of the born card")
 
 
 if __name__ == "__main__":
