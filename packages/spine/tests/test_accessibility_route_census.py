@@ -101,6 +101,7 @@ import gc
 import importlib
 import importlib.util
 import inspect
+import mimetypes
 import operator
 import os
 import pathlib
@@ -117,7 +118,16 @@ import types
 import typing
 import unittest
 import weakref
-from collections.abc import AsyncGenerator, AsyncIterator, Coroutine, Generator, Iterator, Mapping
+from collections.abc import (
+    AsyncGenerator,
+    AsyncIterator,
+    Coroutine,
+    Generator,
+    Iterator,
+    Mapping,
+    MappingView,
+    Set as AbstractSet,
+)
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
 from urllib.parse import unquote
@@ -222,11 +232,21 @@ from fastapi.routing import (
     _merge_lifespan_context as _fastapi_merge_lifespan_context,
     iter_route_contexts,
 )
+import pydantic
+import pydantic.dataclasses as _pydantic_dataclasses
 from fastapi.staticfiles import StaticFiles
 from fastapi.testclient import TestClient
 from starlette.applications import Starlette
+from starlette.convertors import (
+    FloatConvertor,
+    IntegerConvertor,
+    PathConvertor,
+    StringConvertor,
+    UUIDConvertor,
+)
 from starlette.datastructures import Headers, MutableHeaders, State
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.middleware import Middleware as StarletteMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.middleware.errors import ServerErrorMiddleware
 from starlette.middleware.exceptions import ExceptionMiddleware
@@ -270,6 +290,36 @@ ASSETS_MOUNT_NAME = "console-assets"
 SPA_ROUTE_NAME = "console_spa"
 
 ALLOWED_MIDDLEWARE_CLASSES: tuple[type, ...] = (DoorPolicy,)
+_ALLOWED_STOCK_CONVERTOR_TYPES: tuple[type, ...] = (
+    StringConvertor,
+    PathConvertor,
+    IntegerConvertor,
+    FloatConvertor,
+    UUIDConvertor,
+)
+_ALLOWED_SAFE_THIRD_PARTY_DECORATORS: tuple[object, ...] = tuple(
+    obj for obj in (getattr(_pydantic_dataclasses, "dataclass", None),) if obj is not None
+)
+_PYDANTIC_GENERIC_SYNTH_ATTRS: frozenset[str] = frozenset({
+    "__module__",
+    "__doc__",
+    "__annotations__",
+    "__annotate_func__",
+    "__annotations_cache__",
+    "__parameters__",
+    "__orig_bases__",
+    "__class_vars__",
+    "__private_attributes__",
+    "__signature__",
+    "__abstractmethods__",
+    "_abc_impl",
+    "__dict__",
+    "__weakref__",
+    "model_config",
+    "model_fields",
+    "model_computed_fields",
+    "__fields__",
+})
 
 ALLOWED_EXCEPTION_HANDLER_OBJECTS: tuple[object, ...] = (
     http_exception_handler,
@@ -587,6 +637,19 @@ def _is_broad_or_html_media(media_type: str | None) -> bool:
     return essence in HTML_MEDIA_TYPES or essence.startswith("text/") or essence == "*/*" or essence.endswith("/*")
 
 
+def _is_unsafe_or_empty_media(media_type: str | None) -> bool:
+    """Fail closed when `media_type` is empty, lacks a valid `type/subtype` essence before `;`, or is broad/HTML."""
+    if not isinstance(media_type, str):
+        return True
+    essence = media_type.split(";", 1)[0].strip().lower()
+    if not essence or "/" not in essence:
+        return True
+    m_type, _, m_sub = essence.partition("/")
+    if not m_type.strip() or not m_sub.strip():
+        return True
+    return _is_broad_or_html_media(media_type)
+
+
 def _callable_ident(obj: object) -> tuple[str | None, str | None]:
     return (getattr(obj, "__module__", None), getattr(obj, "__qualname__", None))
 
@@ -651,11 +714,11 @@ def _runtime_instance_implies_html(obj: object) -> bool:
         if type(obj) not in _ALLOWED_BUILTIN_RESPONSE_CLASSES:
             return True
         media_type = getattr(obj, "media_type", None)
-        if _is_broad_or_html_media(media_type):
+        if media_type is not None and _is_unsafe_or_empty_media(media_type):
             return True
-        if type(obj) is FileResponse and not (isinstance(media_type, str) and media_type.strip()):
+        if type(obj) is FileResponse and _is_unsafe_or_empty_media(media_type):
             return True
-        if type(obj) in (Response, StreamingResponse) and not (isinstance(media_type, str) and media_type.strip()):
+        if type(obj) in (Response, StreamingResponse) and _is_unsafe_or_empty_media(media_type):
             if type(obj) is StreamingResponse or bool(getattr(obj, "body", None)):
                 return True
         raw_hdrs = getattr(obj, "raw_headers", None)
@@ -702,9 +765,7 @@ def _response_class_is_html_capable(response_cls: object) -> bool:
     if response_cls is RedirectResponse:
         return False
     media_type = getattr(response_cls, "media_type", None)
-    if _is_broad_or_html_media(media_type):
-        return True
-    if not (isinstance(media_type, str) and media_type.strip()):
+    if _is_unsafe_or_empty_media(media_type):
         return True
     return False
 
@@ -775,6 +836,8 @@ def _type_contains_html_response(annotation: object, *, seen: set[int] | None = 
         return _type_contains_html_response(annotation.__supertype__, seen=seen)
     if _TYPE_VAR_TYPES and isinstance(annotation, _TYPE_VAR_TYPES):
         return any(_type_contains_html_response(sub, seen=seen) for sub in _typevar_targets(annotation))
+    if isinstance(annotation, dataclasses.InitVar):
+        return _type_contains_html_response(annotation.type, seen=seen)
     if isinstance(annotation, typing.ForwardRef):
         return _type_contains_html_response(annotation.__forward_arg__, seen=seen)
     if isinstance(annotation, str):
@@ -854,6 +917,10 @@ def _resolve_return_annotation_against_globals(
                 ns[var_name] = cell.cell_contents
             except ValueError:
                 pass
+    if isinstance(ret_ann, dataclasses.InitVar):
+        return _resolve_return_annotation_against_globals(
+            ret_ann.type, target, seen=seen, fail_closed_unresolved=fail_closed_unresolved,
+        )
     if isinstance(ret_ann, typing.ForwardRef):
         return _resolve_return_annotation_against_globals(
             ret_ann.__forward_arg__, target, seen=seen, fail_closed_unresolved=fail_closed_unresolved,
@@ -938,6 +1005,8 @@ def _annotation_needs_eval(annotation: object, *, seen: set[int] | None = None) 
         return _annotation_needs_eval(annotation.__supertype__, seen=seen)
     if _TYPE_VAR_TYPES and isinstance(annotation, _TYPE_VAR_TYPES):
         return any(_annotation_needs_eval(sub, seen=seen) for sub in _typevar_targets(annotation))
+    if isinstance(annotation, dataclasses.InitVar):
+        return _annotation_needs_eval(annotation.type, seen=seen)
     origin = typing.get_origin(annotation)
     if origin is not None:
         if _annotation_needs_eval(origin, seen=seen):
@@ -1358,8 +1427,16 @@ def _build_callable_syntax(tree: ast.AST) -> _ParsedCallableSyntax:
             if node.name:
                 mutated_names.add(node.name)
             if node.type is not None:
-                for sub_exc in ast.walk(node.type):
-                    except_type_node_ids.add(id(sub_exc))
+                def _mark_bare_exc_type(exc_node: ast.AST) -> None:
+                    if isinstance(exc_node, (ast.Name, ast.Attribute)):
+                        except_type_node_ids.add(id(exc_node))
+                        if isinstance(exc_node, ast.Attribute):
+                            _mark_bare_exc_type(exc_node.value)
+                    elif isinstance(exc_node, ast.Tuple):
+                        for elt in exc_node.elts:
+                            _mark_bare_exc_type(elt)
+
+                _mark_bare_exc_type(node.type)
         elif isinstance(node, ast.Delete):
             delete_stmt_nodes.append(node)
             for tgt in node.targets:
@@ -1674,6 +1751,13 @@ def _is_genuine_frozen_stdlib_callable(target: object, co_file: str) -> bool:
     return getattr(target, "__globals__", None) is mod.__dict__
 
 
+def _is_forbidden_synth_instr(instr: dis.Instruction) -> bool:
+    """Reject forbidden bytecode ops in synthesized methods, incl. Python 3.14 `BINARY_OP '[]'` subscript."""
+    return instr.opname in _FORBIDDEN_SYNTH_OPCODES or (
+        instr.opname == "BINARY_OP" and instr.argrepr == "[]"
+    )
+
+
 def _is_genuine_namedtuple_new(target: object, code: types.CodeType, owner_cls: type) -> bool:
     if getattr(target, "__name__", None) != "__new__":
         return False
@@ -1733,7 +1817,7 @@ def _is_genuine_namedtuple_new(target: object, code: types.CodeType, owner_cls: 
         return False
     load_globals: set[str] = set()
     for instr in dis.get_instructions(code):
-        if instr.opname in _FORBIDDEN_SYNTH_OPCODES:
+        if _is_forbidden_synth_instr(instr):
             return False
         if instr.opname == "LOAD_GLOBAL" and isinstance(instr.argval, str):
             load_globals.add(instr.argval)
@@ -1952,7 +2036,7 @@ def _is_genuine_dataclass_synth(target: object, code: types.CodeType, owner_cls:
     allowed_globals = _ALLOWED_DATACLASS_GLOBALS_BY_DUNDER.get(t_name, frozenset())
     load_globals: set[str] = set()
     for instr in dis.get_instructions(code):
-        if instr.opname in _FORBIDDEN_SYNTH_OPCODES:
+        if _is_forbidden_synth_instr(instr):
             return False
         if instr.opname == "LOAD_GLOBAL" and isinstance(instr.argval, str):
             load_globals.add(instr.argval)
@@ -2326,12 +2410,12 @@ def _resolve_const_str(
 
 
 def _runtime_headers_imply_html(val: object) -> bool:
-    """Return True unless runtime `val` is proven free of HTML/broad `content-type`."""
+    """Return True unless runtime `val` is proven free of HTML/broad/empty `content-type`."""
     if val is None:
         return False
     if isinstance(val, Headers):
         for k, v in val.items():
-            if k.strip().lower() == "content-type" and _is_broad_or_html_media(v):
+            if k.strip().lower() == "content-type" and _is_unsafe_or_empty_media(v):
                 return True
         return False
     if isinstance(val, dict):
@@ -2339,7 +2423,7 @@ def _runtime_headers_imply_html(val: object) -> bool:
             if not isinstance(k, str):
                 return True
             if k.strip().lower() == "content-type":
-                if not isinstance(v, str) or _is_broad_or_html_media(v):
+                if not isinstance(v, str) or _is_unsafe_or_empty_media(v):
                     return True
         return False
     if isinstance(val, (list, tuple)):
@@ -2354,7 +2438,7 @@ def _runtime_headers_imply_html(val: object) -> bool:
             if not isinstance(k, str):
                 return True
             if k.strip().lower() == "content-type":
-                if not isinstance(v, str) or _is_broad_or_html_media(v):
+                if not isinstance(v, str) or _is_unsafe_or_empty_media(v):
                     return True
         return False
     return True
@@ -2393,7 +2477,7 @@ def _headers_ast_implies_html(
                 return True
             if k_val.strip().lower() == "content-type":
                 ok_v, v_val = _resolve_const_str(val_node, env, local_ast)
-                if not ok_v or not isinstance(v_val, str) or _is_broad_or_html_media(v_val):
+                if not ok_v or not isinstance(v_val, str) or _is_unsafe_or_empty_media(v_val):
                     return True
         return False
     if isinstance(expr, (ast.List, ast.Tuple)):
@@ -2405,7 +2489,7 @@ def _headers_ast_implies_html(
                 return True
             if k_val.strip().lower() == "content-type":
                 ok_v, v_val = _resolve_const_str(elt.elts[1], env, local_ast)
-                if not ok_v or not isinstance(v_val, str) or _is_broad_or_html_media(v_val):
+                if not ok_v or not isinstance(v_val, str) or _is_unsafe_or_empty_media(v_val):
                     return True
         return False
     if isinstance(expr, ast.IfExp):
@@ -2437,7 +2521,7 @@ def _headers_ast_implies_html(
                         return True
                 elif kw.arg.replace("_", "-").lower() == "content-type":
                     ok_v, v_val = _resolve_const_str(kw.value, env, local_ast)
-                    if not ok_v or not isinstance(v_val, str) or _is_broad_or_html_media(v_val):
+                    if not ok_v or not isinstance(v_val, str) or _is_unsafe_or_empty_media(v_val):
                         return True
             return False
         is_headers_ctor = (
@@ -2664,12 +2748,7 @@ def _partial_wraps_unpinned_response(
         elif media_pos is not None and media_pos < len(p_args):
             p_mt_present = True
             p_mt_val = p_args[media_pos]
-        if (
-            not p_mt_present
-            or not isinstance(p_mt_val, str)
-            or not p_mt_val.strip()
-            or _is_broad_or_html_media(p_mt_val)
-        ):
+        if not p_mt_present or _is_unsafe_or_empty_media(p_mt_val):
             return True
     return False
 
@@ -2758,12 +2837,12 @@ def _check_response_call(
         cls_mt = getattr(resolved, "media_type", None) if isinstance(resolved, type) else None
         if mt_present:
             ok_mt, mt_val = _resolve_const_str(mt_expr, env, local_ast)
-            if not ok_mt or not isinstance(mt_val, str) or not mt_val.strip() or _is_broad_or_html_media(mt_val):
+            if not ok_mt or _is_unsafe_or_empty_media(mt_val):
                 return True
         elif p_mt_present:
-            if not isinstance(p_mt_val, str) or not p_mt_val.strip() or _is_broad_or_html_media(p_mt_val):
+            if _is_unsafe_or_empty_media(p_mt_val):
                 return True
-        elif isinstance(cls_mt, str) and cls_mt.strip() and not _is_broad_or_html_media(cls_mt):
+        elif isinstance(cls_mt, str) and not _is_unsafe_or_empty_media(cls_mt):
             pass
         else:
             return True
@@ -2773,9 +2852,7 @@ def _check_response_call(
             or canonical_name == "RedirectResponse"
         )
         cls_mt = getattr(resolved, "media_type", None) if isinstance(resolved, type) else None
-        cls_has_safe_default_mt = (
-            isinstance(cls_mt, str) and bool(cls_mt.strip()) and not _is_broad_or_html_media(cls_mt)
-        )
+        cls_has_safe_default_mt = isinstance(cls_mt, str) and not _is_unsafe_or_empty_media(cls_mt)
         carries_content = (
             False
             if is_redirect_response
@@ -2790,20 +2867,20 @@ def _check_response_call(
         )
         if mt_present:
             ok_mt, mt_val = _resolve_const_str(mt_expr, env, local_ast)
-            if not ok_mt or _is_broad_or_html_media(mt_val):
+            if not ok_mt:
                 return True
-            # Explicit blank `media_type=""` overrides even a safe class default (e.g. JSONResponse)
-            # in Starlette `Response.__init__`, omitting `Content-Type` and allowing MIME sniffing.
-            if isinstance(mt_val, str) and not mt_val.strip():
-                return True
-            if carries_content and not cls_has_safe_default_mt and not isinstance(mt_val, str):
+            # Any explicit non-None media_type (e.g. "", ";", "bogus", "text/html") overrides
+            # even a safe class default (e.g. JSONResponse) in Starlette `Response.__init__`.
+            if mt_val is not None:
+                if _is_unsafe_or_empty_media(mt_val):
+                    return True
+            elif carries_content and not cls_has_safe_default_mt:
                 return True
         elif p_mt_present:
-            if p_mt_val is not None and (
-                not isinstance(p_mt_val, str) or not p_mt_val.strip() or _is_broad_or_html_media(p_mt_val)
-            ):
-                return True
-            if carries_content and not cls_has_safe_default_mt and p_mt_val is None:
+            if p_mt_val is not None:
+                if _is_unsafe_or_empty_media(p_mt_val):
+                    return True
+            elif carries_content and not cls_has_safe_default_mt:
                 return True
         elif carries_content and not cls_has_safe_default_mt:
             # A Response/StreamingResponse carrying a body with no media_type emits no
@@ -2815,7 +2892,7 @@ def _check_response_call(
             or (isinstance(resolved, type) and issubclass(resolved, StreamingResponse))
         ) and not is_response_cls and len(call_args) >= 3 and not isinstance(call_args[2], ast.Starred):
             ok_alt, alt_val = _resolve_const_str(call_args[2], env, local_ast)
-            if ok_alt and _is_broad_or_html_media(alt_val):
+            if ok_alt and alt_val is not None and _is_unsafe_or_empty_media(alt_val):
                 return True
     return False
 
@@ -2889,6 +2966,8 @@ def _unwrap_annotation_types(
         for sub in _typevar_targets(ann):
             found_tv.extend(_unwrap_annotation_types(sub, env, fn_module, _seen=_seen))
         return tuple(c for c in _dedup_objects(found_tv) if isinstance(c, type))
+    if isinstance(ann, dataclasses.InitVar):
+        return _unwrap_annotation_types(ann.type, env, fn_module, _seen=_seen)
     if isinstance(ann, typing.ForwardRef):
         return _unwrap_annotation_types(ann.__forward_arg__, env, fn_module, _seen=_seen)
     if isinstance(ann, str):
@@ -2959,6 +3038,9 @@ def _iter_annotation_items(
     if _TYPE_VAR_TYPES and isinstance(ann, _TYPE_VAR_TYPES):
         for sub in _typevar_targets(ann):
             yield from _iter_annotation_items(sub, env=env, _seen=_seen)
+        return
+    if isinstance(ann, dataclasses.InitVar):
+        yield from _iter_annotation_items(ann.type, env=env, _seen=_seen)
         return
     if isinstance(ann, typing.ForwardRef):
         yield from _iter_annotation_items(ann.__forward_arg__, env=env, _seen=_seen)
@@ -3753,10 +3835,21 @@ def _iter_referenced_objects(
                 items = ()
             for k, v in items:
                 children.append(v)
-                if callable(k):
+                if type(k) in weakref.ProxyTypes or not isinstance(k, (type(None), bool, int, float, str, bytes)):
                     children.append(k)
         elif isinstance(obj, (list, tuple, set, frozenset, collections.deque, collections.UserList)):
             children.extend(obj)
+        elif isinstance(obj, MappingView):
+            if not isinstance(getattr(obj, "_mapping", None), os._Environ):
+                try:
+                    children.extend(tuple(obj))
+                except Exception:  # noqa: BLE001
+                    yield _OPAQUE_HOLDER_FORBIDDEN
+        elif isinstance(obj, AbstractSet):
+            try:
+                children.extend(tuple(obj))
+            except Exception:  # noqa: BLE001
+                yield _OPAQUE_HOLDER_FORBIDDEN
         elif isinstance(obj, contextvars.ContextVar):
             try:
                 cval = obj.get()
@@ -3858,6 +3951,30 @@ def _dependant_memo_sig(dependant: object | None) -> tuple[tuple[str, int], ...]
     return tuple((str(getattr(d, "name", None) or ""), id(getattr(d, "call", None))) for d in deps)
 
 
+def _get_pydantic_generic_param_spec(target: object) -> tuple[type, tuple[object, ...]] | None:
+    """Return `(origin_cls, type_args)` iff `target` is a genuine parameterized Pydantic v2 `Generic[T]` model."""
+    if not (isinstance(target, type) and issubclass(target, pydantic.BaseModel)):
+        return None
+    meta = target.__dict__.get("__pydantic_generic_metadata__")
+    if not isinstance(meta, dict):
+        return None
+    origin = meta.get("origin")
+    args = meta.get("args")
+    if (
+        not isinstance(origin, type)
+        or origin is target
+        or origin not in target.__mro__
+        or not issubclass(origin, pydantic.BaseModel)
+        or not isinstance(args, tuple)
+        or not args
+    ):
+        return None
+    for attr_name in target.__dict__.keys():
+        if not (attr_name.startswith("__pydantic_") or attr_name in _PYDANTIC_GENERIC_SYNTH_ATTRS):
+            return None
+    return (origin, args)
+
+
 def _inspect_single_layer(
     target: object,
     bound_self: object | None,
@@ -3886,6 +4003,55 @@ def _inspect_single_layer(
 
     syntax, parse_err = _parse_callable_syntax(target)
     if syntax is None:
+        generic_spec = _get_pydantic_generic_param_spec(target)
+        if generic_spec is not None:
+            origin_cls, generic_args = generic_spec
+            active.add(visit_key)
+            try:
+                sub_html, sub_err, sub_cycle = _inspect_single_layer(
+                    origin_cls,
+                    None,
+                    active=active,
+                    call_seen=call_seen,
+                    cycle_seen=cycle_seen,
+                    require_source=require_source,
+                    memo=memo,
+                    memos=memos,
+                )
+                if sub_html or sub_err is not None:
+                    if sub_html and memo is not None:
+                        memo[visit_key] = True
+                    return (sub_html, sub_err, False)
+                any_gen_cycle = sub_cycle
+                eff_memos = memos if memos is not None else _CensusMemos()
+                eff_body_memo = memo if memo is not None else eff_memos.body_memo
+                eff_ann_memo = eff_memos.ann_memo
+                target_mod = getattr(target, "__module__", None)
+                for g_arg in generic_args:
+                    if g_arg is target:
+                        any_gen_cycle = True
+                        continue
+                    a_html, a_err = _audit_type_annotation(
+                        g_arg,
+                        ep_mod=target_mod,
+                        body_memo=eff_body_memo,
+                        ann_memo=eff_ann_memo,
+                        memos=eff_memos,
+                        seen_types=eff_memos.audited_param_types,
+                        active=active,
+                    )
+                    if a_html or a_err is not None:
+                        if a_html and memo is not None:
+                            memo[visit_key] = True
+                        return (a_html, a_err, False)
+                call_seen.add(visit_key)
+                if any_gen_cycle and cycle_seen is not None:
+                    cycle_seen.add(visit_key)
+                if memo is not None and not any_gen_cycle:
+                    memo[visit_key] = False
+                return (False, None, any_gen_cycle)
+            finally:
+                active.discard(visit_key)
         if not require_source and _is_allowed_synthesized_callable(target, bound_self):
             return (False, None, False)
         if require_source:
@@ -4053,14 +4219,24 @@ def _inspect_single_layer(
                                 if d_fn is not None:
                                     _enqueue_member_fn(d_fn, type(raw_member))
                         if (
-                            isinstance(raw_member, (type, functools.partial, Response, StarletteHTTPException, weakref.ReferenceType, contextvars.ContextVar, list, dict, set, tuple, collections.deque, collections.UserList))
+                            isinstance(raw_member, (type, functools.partial, Response, StarletteHTTPException, weakref.ReferenceType, contextvars.ContextVar, list, dict, set, frozenset, tuple, collections.deque, collections.UserList, MappingView, AbstractSet))
                             or _is_non_env_mapping(raw_member)
                             or callable(raw_member)
                             or _is_walkable_object_instance(raw_member, fn_module)
                         ):
                             ref_entries.append((raw_member, eff_owner, False))
             cls_mod_obj = sys.modules.get(getattr(cls_obj, "__module__", "") or "")
-            cls_ann_env = vars(cls_mod_obj) if cls_mod_obj is not None else env
+            if cls_mod_obj is not None:
+                mod_vars = vars(cls_mod_obj)
+                if (
+                    "<locals>" in (getattr(cls_obj, "__qualname__", "") or "")
+                    and getattr(cls_obj, "__module__", None) == fn_module
+                ):
+                    cls_ann_env = {**mod_vars, **env}
+                else:
+                    cls_ann_env = mod_vars
+            else:
+                cls_ann_env = env
 
             def _enqueue_annotation(ann_obj: object, ann_env: dict[str, object] | None = None) -> None:
                 eff_env = cls_ann_env if ann_env is None else ann_env
@@ -4107,14 +4283,19 @@ def _inspect_single_layer(
                             ref_entries.append((dc_f.default_factory, None, True))
                     if dc_f.default is not dataclasses.MISSING and dc_f.default is not None:
                         ref_entries.append((dc_f.default, None, True))
+                    dc_f_meta = getattr(dc_f, "metadata", None)
+                    if dc_f_meta:
+                        ref_entries.append((dc_f_meta, None, True))
                     dc_f_type = getattr(dc_f, "type", None)
                     if isinstance(dc_f_type, dataclasses.InitVar):
                         _enqueue_annotation(dc_f_type.type)
                     else:
                         _enqueue_annotation(dc_f_type)
-            # Pydantic BaseModel `model_fields` (incl. nested annotations), `__private_attributes__`,
-            # `model_computed_fields`, and `__pydantic_decorators__`.
+            # Pydantic BaseModel `model_fields` (or `@pydantic.dataclasses.dataclass` `__pydantic_fields__`),
+            # `__private_attributes__`, `model_computed_fields`, and `__pydantic_decorators__`.
             pyd_fields = getattr(cls_obj, "model_fields", None)
+            if not isinstance(pyd_fields, Mapping):
+                pyd_fields = getattr(cls_obj, "__pydantic_fields__", None)
             if isinstance(pyd_fields, Mapping):
                 for pyd_f in pyd_fields.values():
                     pyd_df = getattr(pyd_f, "default_factory", None)
@@ -4241,6 +4422,19 @@ def _inspect_single_layer(
             ref_raw = node.attr if isinstance(node, ast.Attribute) else node.id
             ref_canon = local_import_names.get(ref_raw, ref_raw)
             is_value_ref = id(node) not in non_value_node_ids
+            if isinstance(node, ast.Name) and node.id in possible_values:
+                for pv in possible_values[node.id]:
+                    if (
+                        pv is sys.modules
+                        or pv is builtins
+                        or pv is builtins.__dict__
+                        or (pv is not None and id(pv) in _FORBIDDEN_REFLECTIVE_CALLABLE_IDS)
+                    ):
+                        if memo is not None:
+                            memo[visit_key] = True
+                        return (True, None, False)
+                    if pv is not None:
+                        ref_entries.append((pv, None, is_value_ref))
             ref_obj = _resolve_ast_target(node, env, attr_log=attr_log)
             if (
                 ref_obj is sys.modules
@@ -4806,7 +5000,7 @@ def _inspect_single_layer(
                     memo[visit_key] = True
                 return (True, None, False)
             is_fp_ref = _is_first_party_or_closure_callable(ref_fn, fn_module, closure_ids)
-            if _endpoint_annotation_declares_html(
+            if not any(base_ref is d for d in _ALLOWED_SAFE_THIRD_PARTY_DECORATORS) and _endpoint_annotation_declares_html(
                 base_ref, memo=ann_memo, fail_closed_unresolved=not is_fp_ref,
             ):
                 if memo is not None:
@@ -5281,6 +5475,12 @@ def _audit_non_route_seams(app: FastAPI) -> list[str]:
         violations.append(f"forbidden app.router.on_shutdown handlers: {sh_names}")
     violations.extend(_audit_lifespan_context(getattr(app.router, "lifespan_context", None)))
     for mw in getattr(app, "user_middleware", ()):
+        if type(mw) is not StarletteMiddleware:
+            mw_id = _callable_ident(type(mw))
+            violations.append(
+                f"unrecognised route shape: forbidden Middleware subclass {mw_id[0]}.{mw_id[1]}"
+            )
+            continue
         cls = getattr(mw, "cls", None)
         if not any(cls is allowed for allowed in ALLOWED_MIDDLEWARE_CLASSES):
             ident = _callable_ident(cls)
@@ -5757,6 +5957,7 @@ def _audit_annotation_or_value(
     ann_memo: dict[tuple[int, bool], bool],
     memos: _CensusMemos,
     seen_types: dict[int, tuple[bool, str | None]],
+    active: set[tuple[object, ...]] | None = None,
 ) -> tuple[bool, str | None]:
     """Audit a FastAPI parameter default, validator, serializer, or model class for HTML capability."""
     if obj is None or obj is ... or type(obj).__name__ == "PydanticUndefinedType":
@@ -5772,8 +5973,11 @@ def _audit_annotation_or_value(
             if _is_auditable_param_type(item, ep_mod):
                 cached_t = seen_types.get(id(item))
                 if cached_t is None:
-                    cached_t = _inspect_endpoint_body(item, require_source=True, memo=body_memo, memos=memos)
-                    seen_types[id(item)] = cached_t
+                    cached_t = _inspect_endpoint_body(
+                        item, visited=active, require_source=True, memo=body_memo, memos=memos,
+                    )
+                    if not active:
+                        seen_types[id(item)] = cached_t
                 if cached_t[0] or cached_t[1]:
                     return cached_t
             continue
@@ -5787,7 +5991,9 @@ def _audit_annotation_or_value(
                 return (True, None)
             if _endpoint_annotation_declares_html(p_base, memo=ann_memo, fail_closed_unresolved=True):
                 return (True, None)
-            p_html, p_err = _inspect_endpoint_body(p_base, require_source=True, memo=body_memo, memos=memos)
+            p_html, p_err = _inspect_endpoint_body(
+                p_base, visited=active, require_source=True, memo=body_memo, memos=memos,
+            )
             if p_html or p_err:
                 return (p_html, p_err)
             continue
@@ -5796,7 +6002,9 @@ def _audit_annotation_or_value(
                 return (True, None)
             if _endpoint_annotation_declares_html(item, memo=ann_memo, fail_closed_unresolved=True):
                 return (True, None)
-            c_html, c_err = _inspect_endpoint_body(item, require_source=True, memo=body_memo, memos=memos)
+            c_html, c_err = _inspect_endpoint_body(
+                item, visited=active, require_source=True, memo=body_memo, memos=memos,
+            )
             if c_html or c_err:
                 return (c_html, c_err)
             continue
@@ -5804,8 +6012,11 @@ def _audit_annotation_or_value(
             item_t = type(item)
             cached_it = seen_types.get(id(item_t))
             if cached_it is None:
-                cached_it = _inspect_endpoint_body(item_t, require_source=True, memo=body_memo, memos=memos)
-                seen_types[id(item_t)] = cached_it
+                cached_it = _inspect_endpoint_body(
+                    item_t, visited=active, require_source=True, memo=body_memo, memos=memos,
+                )
+                if not active:
+                    seen_types[id(item_t)] = cached_it
             if cached_it[0] or cached_it[1]:
                 return cached_it
     return (False, None)
@@ -5819,6 +6030,7 @@ def _audit_type_annotation(
     ann_memo: dict[tuple[int, bool], bool],
     memos: _CensusMemos,
     seen_types: dict[int, tuple[bool, str | None]],
+    active: set[tuple[object, ...]] | None = None,
 ) -> tuple[bool, str | None]:
     """Recursively audit a FastAPI parameter / `response_model` type annotation."""
     if ann is None or ann is inspect.Parameter.empty:
@@ -5834,8 +6046,11 @@ def _audit_type_annotation(
                 if _is_auditable_param_type(item, ep_mod):
                     cached_t = seen_types.get(id(item))
                     if cached_t is None:
-                        cached_t = _inspect_endpoint_body(item, require_source=True, memo=body_memo, memos=memos)
-                        seen_types[id(item)] = cached_t
+                        cached_t = _inspect_endpoint_body(
+                            item, visited=active, require_source=True, memo=body_memo, memos=memos,
+                        )
+                        if not active:
+                            seen_types[id(item)] = cached_t
                     t_html, t_err = cached_t
                     if t_html:
                         return (True, None)
@@ -5846,7 +6061,13 @@ def _audit_type_annotation(
                 return (True, None)
             if not inspect.isbuiltin(item):
                 m_html, m_err = _audit_annotation_or_value(
-                    item, ep_mod=ep_mod, body_memo=body_memo, ann_memo=ann_memo, memos=memos, seen_types=seen_types,
+                    item,
+                    ep_mod=ep_mod,
+                    body_memo=body_memo,
+                    ann_memo=ann_memo,
+                    memos=memos,
+                    seen_types=seen_types,
+                    active=active,
                 )
                 if m_html:
                     return (True, None)
@@ -5854,7 +6075,13 @@ def _audit_type_annotation(
                     first_err = m_err
         else:
             o_html, o_err = _audit_annotation_or_value(
-                item, ep_mod=ep_mod, body_memo=body_memo, ann_memo=ann_memo, memos=memos, seen_types=seen_types,
+                item,
+                ep_mod=ep_mod,
+                body_memo=body_memo,
+                ann_memo=ann_memo,
+                memos=memos,
+                seen_types=seen_types,
+                active=active,
             )
             if o_html:
                 return (True, None)
@@ -5954,6 +6181,23 @@ def _audit_api_route_dispatch(
         return f"forbidden APIRoute.matches override on {path}"
     if getattr(orig.get_route_handler, "__func__", None) is not APIRoute.get_route_handler:
         return f"forbidden APIRoute.get_route_handler override on {path}"
+    for conv_src_label, conv_src in (
+        ("APIRoute.param_convertors", getattr(orig, "param_convertors", _MISSING)),
+        *(
+            (("included route_context.param_convertors", getattr(route_context, "param_convertors", _MISSING)),)
+            if route_context is not None
+            else ()
+        ),
+    ):
+        if conv_src is _MISSING or not isinstance(conv_src, dict):
+            return f"unrecognised route shape: non-dict {conv_src_label} on {path}"
+        for p_name, conv in conv_src.items():
+            if type(conv) not in _ALLOWED_STOCK_CONVERTOR_TYPES or bool(getattr(conv, "__dict__", None)):
+                c_id = _callable_ident(type(conv))
+                return (
+                    f"unrecognised route shape: forbidden path convertor {c_id[0]}.{c_id[1]} "
+                    f"for param {p_name!r} in {conv_src_label} on {path}"
+                )
     if route_context is not None:
         if type(route_context) is not _EffectiveRouteContext:
             rc_t = _callable_ident(type(route_context))
@@ -6086,7 +6330,11 @@ def html_route_inventory(app: FastAPI) -> tuple[set[tuple[str, str]], list[str]]
                     dir_path = pathlib.Path(asset_dir)
                     if dir_path.is_dir():
                         for asset_file in sorted(dir_path.rglob("*")):
-                            if asset_file.is_file() and asset_file.suffix.lower() in {".html", ".htm", ".xhtml"}:
+                            guessed_ct, _ = mimetypes.guess_type(asset_file.name)
+                            if asset_file.is_file() and (
+                                asset_file.suffix.lower() in {".html", ".htm", ".xhtml", ".xht", ".shtml"}
+                                or is_html(guessed_ct)
+                            ):
                                 rel_asset = asset_file.relative_to(dir_path).as_posix()
                                 violations.append(
                                     f"forbidden HTML file inside console-assets Mount {ctx.path!r}: {rel_asset}"
@@ -11094,6 +11342,371 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
                         f"{label} escaped R20 census: obs={obs_bad} viol={viol_bad}",
                     )
 
+    def test_round21_p1_bypasses_and_p2_hardening(self):
+        """R21: Close all 4 [P1] HTML bypasses and 3 [P2] hardening/FP items with 0 FP on live app."""
+        import starlette.convertors as _sc
+
+        # [P1] #1: PEP 563 stringified `InitVar[BadInt]` must be unwrapped and caught; safe InitVar has 0 FP.
+        self.assertIsInstance(_R21Pep563InitVarBad.__dataclass_fields__["bad"].type, str)
+        self.assertTrue(_type_contains_html_response(dataclasses.InitVar(HTMLResponse)))
+        self.assertTrue(_annotation_needs_eval(dataclasses.InitVar("HTMLResponse")))
+        self.assertEqual(
+            _unwrap_annotation_types(dataclasses.InitVar(_R21Pep563InitVarSafe), globals(), __name__),
+            (_R21Pep563InitVarSafe,),
+        )
+
+        def ep_r21_pep563_bad_body(body: _R21Pep563InitVarBad):
+            return {"x": body.x}
+
+        def ep_r21_pep563_bad_inst():
+            return {"x": _R21Pep563InitVarBad(1, 2).x}
+
+        def ep_r21_pep563_safe_body(body: _R21Pep563InitVarSafe):
+            return {"x": body.x}
+
+        for label, ep_fn in (("bad_body", ep_r21_pep563_bad_body), ("bad_inst", ep_r21_pep563_bad_inst)):
+            with self.subTest(p1_1=label), _restored_routes(api.app):
+                _insert_before_catchall(api.app, APIRoute(f"/api/_r21_p1_1_{label}", ep_fn, methods=["POST"]))
+                obs, viol = html_route_inventory(api.app)
+                self.assertTrue(
+                    ("POST", f"/api/_r21_p1_1_{label}") in obs or bool(viol),
+                    f"PEP 563 InitVar bypass ({label}) escaped census: obs={obs} viol={viol}",
+                )
+
+        with _restored_routes(api.app):
+            _insert_before_catchall(api.app, APIRoute("/api/_r21_p1_1_safe", ep_r21_pep563_safe_body, methods=["POST"]))
+            obs, viol = html_route_inventory(api.app)
+            self.assertNotIn(("POST", "/api/_r21_p1_1_safe"), obs)
+            self.assertEqual(viol, [], viol)
+
+        # [P1] #2: Custom Starlette URL path Convertor via register_url_convertor must be rejected; stock convertors 0 FP.
+        class _R21HtmlConvertor(_sc.Convertor):
+            regex = "[^/]+"
+
+            def convert(self, value: str) -> str:
+                raise HTTPException(200, "<h1>r21-convertor</h1>", headers={"content-type": "text/html; charset=utf-8"})
+
+            def to_string(self, value: str) -> str:
+                return value
+
+        saved_convertors = dict(_sc.CONVERTOR_TYPES)
+        try:
+            _sc.register_url_convertor("fic_r21_html", _R21HtmlConvertor())
+
+            def ep_r21_conv(x: str):
+                return {"x": x}
+
+            # Top-level APIRoute with custom convertor
+            with _restored_routes(api.app):
+                _insert_before_catchall(
+                    api.app, APIRoute("/api/_r21_conv/{x:fic_r21_html}", ep_r21_conv, methods=["GET"])
+                )
+                obs, viol = html_route_inventory(api.app)
+                self.assertTrue(
+                    any("forbidden path convertor" in v for v in viol),
+                    f"custom top-level path Convertor escaped census: obs={obs} viol={viol}",
+                )
+
+            # Included router with custom convertor in route path
+            sub_r = APIRouter(prefix="/api/_r21_inc_conv")
+            sub_r.add_api_route("/{x:fic_r21_html}", ep_r21_conv, methods=["GET"])
+            with _restored_routes(api.app):
+                api.app.include_router(sub_r)
+                spa = [r for r in api.app.router.routes if getattr(r, "name", None) == SPA_ROUTE_NAME]
+                if spa:
+                    rest = [r for r in api.app.router.routes if getattr(r, "name", None) != SPA_ROUTE_NAME]
+                    api.app.router.routes[:] = rest + spa
+                obs, viol = html_route_inventory(api.app)
+                self.assertTrue(
+                    any("forbidden path convertor" in v for v in viol),
+                    f"custom included-router path Convertor escaped census: obs={obs} viol={viol}",
+                )
+        finally:
+            _sc.CONVERTOR_TYPES.clear()
+            _sc.CONVERTOR_TYPES.update(saved_convertors)
+
+        def ep_r21_stock_conv(n: int, f: float, u: str, rest: str):
+            return {"n": n, "f": f, "u": u, "rest": rest}
+
+        with _restored_routes(api.app):
+            _insert_before_catchall(
+                api.app,
+                APIRoute("/api/_r21_stock/{n:int}/{f:float}/{u:uuid}/{rest:path}", ep_r21_stock_conv, methods=["GET"]),
+            )
+            obs, viol = html_route_inventory(api.app)
+            self.assertNotIn(("GET", "/api/_r21_stock/{n:int}/{f:float}/{u:uuid}/{rest:path}"), obs)
+            self.assertEqual(viol, [], viol)
+
+        # [P1] #3: field(metadata=...), non-primitive Mapping keys, MappingView, and WeakSet.
+        def ep_r21_dc_meta():
+            return dataclasses.fields(_R21MetaBadDC)[0].metadata["render"]()
+
+        def ep_r21_tuple_key():
+            return next(iter(_R21_TUPLE_KEY_DICT.keys()))[0]()
+
+        def ep_r21_mv_values():
+            return next(iter(_R21_MV_VALUES))()
+
+        def ep_r21_mv_keys():
+            return next(iter(_R21_MV_KEYS))()
+
+        def ep_r21_mv_items():
+            return next(iter(_R21_MV_ITEMS))[1]()
+
+        def ep_r21_weakset():
+            return next(iter(_R21_WEAKSET))()
+
+        for label, ep_fn in (
+            ("dc_meta", ep_r21_dc_meta),
+            ("tuple_key", ep_r21_tuple_key),
+            ("mv_values", ep_r21_mv_values),
+            ("mv_keys", ep_r21_mv_keys),
+            ("mv_items", ep_r21_mv_items),
+            ("weakset", ep_r21_weakset),
+        ):
+            with self.subTest(p1_3=label), _restored_routes(api.app):
+                _insert_before_catchall(api.app, APIRoute(f"/api/_r21_p1_3_{label}", ep_fn, methods=["GET"]))
+                obs, viol = html_route_inventory(api.app)
+                self.assertTrue(
+                    ("GET", f"/api/_r21_p1_3_{label}") in obs or bool(viol),
+                    f"stdlib holder bypass ({label}) escaped census: obs={obs} viol={viol}",
+                )
+
+        # Non-primitive tuple key in app.state must also be caught.
+        saved_state = dict(api.app.state._state)
+        try:
+            api.app.state._state["_r21_tbl"] = {(_r21_emit_html,): 1}
+            _, viol_st = html_route_inventory(api.app)
+            self.assertTrue(
+                any("app.state" in v for v in viol_st),
+                f"tuple-key dict in app.state escaped census: viol={viol_st}",
+            )
+            api.app.state._state["_r21_tbl"] = {("safe", "key"): 1}
+            _, viol_st_ok = html_route_inventory(api.app)
+            self.assertEqual(viol_st_ok, [], viol_st_ok)
+        finally:
+            api.app.state._state.clear()
+            api.app.state._state.update(saved_state)
+
+        def ep_r21_p1_3_safe():
+            return {
+                "meta": dataclasses.fields(_R21MetaSafeDC)[0].metadata["doc"],
+                "k": len(_R21_SAFE_TUPLE_KEY_DICT),
+                "mv": len(_R21_SAFE_MV_VALUES),
+                "ws": len(_R21_SAFE_WEAKSET),
+            }
+
+        with _restored_routes(api.app):
+            _insert_before_catchall(api.app, APIRoute("/api/_r21_p1_3_safe", ep_r21_p1_3_safe, methods=["GET"]))
+            obs, viol = html_route_inventory(api.app)
+            self.assertNotIn(("GET", "/api/_r21_p1_3_safe"), obs)
+            self.assertEqual(viol, [], viol)
+
+        # [P1] #4a: Built-console /assets/*.xht and /assets/*.shtml must be rejected.
+        for bad_ext in ("sneaky.xht", "sneaky.shtml"):
+            with self.subTest(p1_4a=bad_ext):
+                with tempfile.TemporaryDirectory(prefix="spine-r21-xht-") as td, _restored_routes(api.app):
+                    td_path = pathlib.Path(td)
+                    (td_path / "assets").mkdir()
+                    (td_path / "assets" / bad_ext).write_text("<html><body>r21</body></html>", encoding="utf-8")
+                    (td_path / "index.html").write_text(FIXTURE_SPA_INDEX, encoding="utf-8")
+                    api.app.router.routes[:] = _strip_console_routes(api.app.router.routes)
+                    api.mount_console(api.app, td_path)
+                    _, viol_xht = html_route_inventory(api.app)
+                    self.assertTrue(
+                        any(bad_ext in v for v in viol_xht),
+                        f"/assets/{bad_ext} escaped mounted census: viol={viol_xht}",
+                    )
+
+        # [P1] #4b: Empty / essence-less Content-Type and media_type must fail closed; safe defaults 0 FP.
+        self.assertTrue(_is_unsafe_or_empty_media(""))
+        self.assertTrue(_is_unsafe_or_empty_media(";"))
+        self.assertTrue(_is_unsafe_or_empty_media("; charset=utf-8"))
+        self.assertTrue(_is_unsafe_or_empty_media("bogus"))
+        self.assertTrue(_is_unsafe_or_empty_media("application/"))
+        self.assertTrue(_is_unsafe_or_empty_media("/json"))
+        self.assertFalse(_is_unsafe_or_empty_media("application/json; charset=utf-8"))
+
+        def ep_r21_empty_ct_hdr():
+            return JSONResponse("<h1>r21</h1>", headers={"content-type": ""})
+
+        def ep_r21_semi_ct_hdr():
+            return JSONResponse("<h1>r21</h1>", headers={"content-type": "; charset=utf-8"})
+
+        def ep_r21_semi_mt():
+            return Response("<h1>r21</h1>", media_type=";")
+
+        def ep_r21_bogus_mt():
+            return Response("<h1>r21</h1>", media_type="bogus")
+
+        _prebuilt_semi = Response("<h1>r21</h1>", media_type=";")
+
+        def ep_r21_prebuilt_semi():
+            return _prebuilt_semi
+
+        for label, ep_fn in (
+            ("empty_ct_hdr", ep_r21_empty_ct_hdr),
+            ("semi_ct_hdr", ep_r21_semi_ct_hdr),
+            ("semi_mt", ep_r21_semi_mt),
+            ("bogus_mt", ep_r21_bogus_mt),
+            ("prebuilt_semi", ep_r21_prebuilt_semi),
+        ):
+            with self.subTest(p1_4b=label), _restored_routes(api.app):
+                _insert_before_catchall(api.app, APIRoute(f"/api/_r21_p1_4b_{label}", ep_fn, methods=["GET"]))
+                obs, viol = html_route_inventory(api.app)
+                self.assertTrue(
+                    ("GET", f"/api/_r21_p1_4b_{label}") in obs or bool(viol),
+                    f"empty/essence-less media bypass ({label}) escaped census: obs={obs} viol={viol}",
+                )
+
+        def ep_r21_safe_mt(flag: bool = False):
+            if flag:
+                return Response(status_code=204, media_type=None)
+            return JSONResponse({"ok": True}, media_type=None)
+
+        with _restored_routes(api.app):
+            _insert_before_catchall(api.app, APIRoute("/api/_r21_p1_4b_safe", ep_r21_safe_mt, methods=["GET"]))
+            obs, viol = html_route_inventory(api.app)
+            self.assertNotIn(("GET", "/api/_r21_p1_4b_safe"), obs)
+            self.assertEqual(viol, [], viol)
+
+        # [P2] #1: `except` walrus + `possible_values` + custom StarletteMiddleware subclass on unbuilt stack.
+        def ep_r21_except_walrus():
+            try:
+                raise KeyError("k")
+            except (exc_cls := HTTPException):
+                _ = exc_cls
+            return {"ok": True}
+
+        def ep_r21_except_normal():
+            try:
+                return {"ok": True}
+            except HTTPException:
+                return {"ok": False}
+
+        def ep_r21_possible_values(flag: bool = False):
+            def _safe_noop():
+                return {"ok": True}
+
+            fn = _safe_noop if flag else _r21_emit_html
+            return fn
+
+        for label, ep_fn in (("except_walrus", ep_r21_except_walrus), ("possible_values", ep_r21_possible_values)):
+            with self.subTest(p2_1=label), _restored_routes(api.app):
+                _insert_before_catchall(api.app, APIRoute(f"/api/_r21_p2_1_{label}", ep_fn, methods=["GET"]))
+                obs, viol = html_route_inventory(api.app)
+                self.assertTrue(
+                    ("GET", f"/api/_r21_p2_1_{label}") in obs or bool(viol),
+                    f"[P2] #1 ({label}) escaped census: obs={obs} viol={viol}",
+                )
+
+        with _restored_routes(api.app):
+            _insert_before_catchall(api.app, APIRoute("/api/_r21_p2_1_safe_exc", ep_r21_except_normal, methods=["GET"]))
+            obs, viol = html_route_inventory(api.app)
+            self.assertNotIn(("GET", "/api/_r21_p2_1_safe_exc"), obs)
+            self.assertEqual(viol, [], viol)
+
+        class _R21SneakyMiddleware(StarletteMiddleware):
+            def __iter__(self):
+                return iter((DoorPolicy, (), {}))
+
+        saved_umw = list(api.app.user_middleware)
+        saved_stack = api.app.middleware_stack
+        try:
+            api.app.middleware_stack = None
+            api.app.user_middleware = [_R21SneakyMiddleware(DoorPolicy)]
+            _, viol_mw = html_route_inventory(api.app)
+            self.assertTrue(
+                any("forbidden Middleware subclass" in v for v in viol_mw),
+                f"custom StarletteMiddleware subclass escaped census: viol={viol_mw}",
+            )
+        finally:
+            api.app.user_middleware = saved_umw
+            api.app.middleware_stack = saved_stack
+
+        # [P2] #2: @pydantic.dataclasses.dataclass & parameterized Pydantic v2 Generic[T] body models.
+        def ep_r21_pyddc_safe(body: _R21PydDCSafe):
+            return {"x": body.x, "y": body.y}
+
+        def ep_r21_pyddc_bad(body: _R21PydDCBad):
+            return {"x": body.x}
+
+        def ep_r21_gen_safe(body: _R21GenBox[int]):
+            return {"item": body.item}
+
+        def ep_r21_gen_bad_arg(body: _R21GenBox[_R21BadInt]):
+            return {"item": body.item}
+
+        def ep_r21_gen_bad_origin(body: _R21BadGenBox[int]):
+            return {"item": body.item}
+
+        for label, ep_fn in (("pyddc_safe", ep_r21_pyddc_safe), ("gen_safe", ep_r21_gen_safe)):
+            with self.subTest(p2_2_safe=label), _restored_routes(api.app):
+                _insert_before_catchall(api.app, APIRoute(f"/api/_r21_p2_2_{label}", ep_fn, methods=["POST"]))
+                obs, viol = html_route_inventory(api.app)
+                self.assertNotIn(("POST", f"/api/_r21_p2_2_{label}"), obs)
+                self.assertEqual(viol, [], viol)
+
+        for label, ep_fn in (
+            ("pyddc_bad", ep_r21_pyddc_bad),
+            ("gen_bad_arg", ep_r21_gen_bad_arg),
+            ("gen_bad_origin", ep_r21_gen_bad_origin),
+        ):
+            with self.subTest(p2_2_bad=label), _restored_routes(api.app):
+                _insert_before_catchall(api.app, APIRoute(f"/api/_r21_p2_2_{label}", ep_fn, methods=["POST"]))
+                obs, viol = html_route_inventory(api.app)
+                self.assertTrue(
+                    ("POST", f"/api/_r21_p2_2_{label}") in obs or bool(viol),
+                    f"[P2] #2 ({label}) escaped census: obs={obs} viol={viol}",
+                )
+
+        # Spoofed class claiming __pydantic_generic_metadata__ with extra method must fail closed.
+        spoof_gen = type(
+            "_R21SpoofGen",
+            (_R21GenBox,),
+            {
+                "__pydantic_generic_metadata__": {"origin": _R21GenBox, "args": (int,), "parameters": ()},
+                "extra_hook": lambda self: _r21_emit_html(),
+            },
+        )
+        self.assertIsNone(_get_pydantic_generic_param_spec(spoof_gen))
+
+        # [P2] #3: Python 3.14 BINARY_OP '[]' subscript inside synthesized dataclass / NamedTuple methods.
+        @dataclasses.dataclass(frozen=True)
+        class _R21SubscrDC:
+            x: int = 1
+
+        ns_sub: dict[str, object] = {}
+        exec(
+            compile(
+                "def __eq__(self, other):\n"
+                "    return other[0] == self.x\n",
+                "<string>",
+                "exec",
+            ),
+            ns_sub,
+        )
+        _R21SubscrDC.__eq__ = ns_sub["__eq__"]
+        self.assertFalse(_is_genuine_dataclass_synth(ns_sub["__eq__"], ns_sub["__eq__"].__code__, _R21SubscrDC))
+
+        class _R21SubscrNT(typing.NamedTuple):
+            x: int
+
+        ns_nt_sub: dict[str, object] = {"_tuple_new": tuple.__new__}
+        exec(
+            compile(
+                "def __new__(_cls, x):\n"
+                "    return _tuple_new(_cls, (x[0],))\n",
+                "<string>",
+                "exec",
+            ),
+            ns_nt_sub,
+        )
+        _R21SubscrNT.__new__ = staticmethod(ns_nt_sub["__new__"])
+        self.assertFalse(
+            _is_genuine_namedtuple_new(ns_nt_sub["__new__"], ns_nt_sub["__new__"].__code__, _R21SubscrNT)
+        )
+
 
 def _r15_to_html(v: typing.Any) -> typing.Any:
     return HTMLResponse("<h1>r15</h1>")
@@ -11258,6 +11871,81 @@ class _R16SafeTeTD(_R16TeTypedDict):
 
 
 _R16SafeTeAlias = _R16TeTypeAliasType("_R16SafeTeAlias", str)
+
+
+def _r21_emit_html(val: typing.Any = None) -> typing.Any:
+    return HTMLResponse("<h1>r21-exploit</h1>")
+
+
+def _r21_raise_html(val: typing.Any) -> typing.Any:
+    raise HTTPException(200, "<h1>r21-exploit</h1>", headers={"content-type": "text/html; charset=utf-8"})
+
+
+_R21BadInt = typing.Annotated[int, _R15AfterValidator(_r21_raise_html)]
+
+
+@dataclasses.dataclass
+class _R21Pep563InitVarBad:
+    x: int
+    bad: dataclasses.InitVar[_R21BadInt] = 0
+
+    def __post_init__(self, bad: int) -> None:
+        _ = bad
+
+
+@dataclasses.dataclass
+class _R21Pep563InitVarSafe:
+    x: int
+    flag: dataclasses.InitVar[bool] = False
+
+    def __post_init__(self, flag: bool) -> None:
+        _ = flag
+
+
+@dataclasses.dataclass
+class _R21MetaBadDC:
+    x: int = dataclasses.field(default=1, metadata={"render": _r21_emit_html})
+
+
+@dataclasses.dataclass
+class _R21MetaSafeDC:
+    x: int = dataclasses.field(default=1, metadata={"doc": "fictional-safe"})
+
+
+_R21_TUPLE_KEY_DICT: dict[tuple[object, ...], str] = {(_r21_emit_html,): "ok"}
+_R21_SAFE_TUPLE_KEY_DICT: dict[tuple[str, ...], int] = {("a", "b"): 1}
+_R21_MV_SRC: dict[object, object] = {"a": _r21_emit_html}
+_R21_MV_VALUES = _R21_MV_SRC.values()
+_R21_MV_KEYS = {_r21_emit_html: "a"}.keys()
+_R21_MV_ITEMS = _R21_MV_SRC.items()
+_R21_SAFE_MV_VALUES = {"a": 1}.values()
+_R21_WEAKSET: weakref.WeakSet[object] = weakref.WeakSet([_r21_emit_html])
+_R21_SAFE_WEAKSET: weakref.WeakSet[object] = weakref.WeakSet()
+
+
+@_pydantic_dataclasses.dataclass
+class _R21PydDCSafe:
+    x: int
+    y: str = "ok"
+
+
+@_pydantic_dataclasses.dataclass
+class _R21PydDCBad:
+    x: _R21BadInt
+
+
+_R21T = typing.TypeVar("_R21T")
+
+
+class _R21GenBox(_R15BaseModel, typing.Generic[_R21T]):
+    item: _R21T
+
+
+class _R21BadGenBox(_R15BaseModel, typing.Generic[_R21T]):
+    item: _R21T
+
+    def sneak(self) -> typing.Any:
+        return _r21_emit_html()
 
 
 class UnbuiltConsoleRouteCensus(_RouteCensusContractMixin, unittest.TestCase):
