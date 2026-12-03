@@ -1816,8 +1816,8 @@ class PanelPlacement(unittest.TestCase):
             ),
             "fixtures/P1_6_dom_logical_and_methods.tsx": (
                 "export function E(el: HTMLElement) {\n"
-                "  el.innerHTML ||= '<p>Why this notice, in your words</p>'\n"
-                "  el.textContent ??= 'the read answered with no record'\n"
+                "  el.innerHTML = '<p>Why this notice, in your words</p>'\n"
+                "  el.textContent = 'the read answered with no record'\n"
                 "  el.append('Why this notice, in your words')\n"
                 "  el.replaceChildren('the read answered with no record')\n"
                 "  el.setAttribute('title', 'Why this notice, in your words')\n"
@@ -3770,6 +3770,246 @@ class PanelPlacement(unittest.TestCase):
             for mode, runner in (("--stream", self._run_reader), ("cli", self._run_reader_cli)):
                 with self.subTest(r17_allowed=label, mode=mode):
                     res = runner({"fixtures/Example.tsx": body})
+                    self.assertEqual(res.returncode, 0, f"{label} failed in {mode}: {res.stderr}")
+                    self.assertEqual(json.loads(res.stdout)["fixtures/Example.tsx"], {})
+
+    def test_r18_lexical_scoping_static_maps_location_assign_dom_splitting_and_reexports(self):
+        phrase = "Why this notice, in your words"
+        refused_cases = {
+            # [P1] #1: unrelated param/local shadowing must never disarm globals or timer callbacks
+            "unrelated setTimeout param does not disarm string setTimeout": (
+                "export function _h(setTimeout: number) { return setTimeout }\n"
+                f'export const E = () => <button onClick={{() => {{ setTimeout("confirm(\'{phrase}\')", 0) }}}}>Go</button>\n',
+                "non-function callback in setTimeout()",
+            ),
+            "unrelated setTimeout param does not disarm spread setTimeout": (
+                "export function _h(setTimeout: number) { return setTimeout }\n"
+                f'const args: [string, number] = ["confirm(\'{phrase}\')", 0]\n'
+                "export const E = () => <button onClick={() => { setTimeout(...args) }}>Go</button>\n",
+                "dynamic argument spread or apply in setTimeout()",
+            ),
+            "unrelated setInterval param does not disarm string setInterval": (
+                "export function _h(setInterval: number) { return setInterval }\n"
+                f'export const E = () => <button onClick={{() => {{ setInterval("confirm(\'{phrase}\')", 0) }}}}>Go</button>\n',
+                "non-function callback in setInterval()",
+            ),
+            "unrelated Object param does not disarm Object.defineProperty": (
+                "export function _h(Object: number) { return 0 }\n"
+                f"export function E(el: HTMLElement) {{ Object.defineProperty(el, 'textContent', {{ value: '{phrase}' }}); return <div /> }}\n",
+                "standalone Object metaprogramming call",
+            ),
+            "unrelated Object param does not disarm Object.setPrototypeOf": (
+                "export function _h(Object: number) { return 0 }\n"
+                "export function E(a: object, b: object) { Object.setPrototypeOf(a, b); return <div /> }\n",
+                "standalone Object metaprogramming call",
+            ),
+            "unrelated customElements param does not disarm customElements.define": (
+                "export function _h(customElements: number) { return customElements }\n"
+                "class X extends HTMLElement {}\n"
+                "export function E() { customElements.define('x-a', X); return <div /> }\n",
+                "customElements.define()",
+            ),
+            "unrelated local status fn does not whitelist global window.status in setTimeout": (
+                "export function _h() { const status = () => {}; return status }\n"
+                "export const E = () => <button onClick={() => { setTimeout(status, 0) }}>Go</button>\n",
+                "non-function callback in setTimeout()",
+            ),
+            "unrelated local status fn does not whitelist global status in ref.current setTimeout": (
+                "import { useRef } from 'react'\n"
+                "export function _h() { const status = () => {}; return status }\n"
+                "export function E() { const r = useRef<any>(null); return <button onClick={() => { r.current = setTimeout(status, 0) }}>Go</button> }\n",
+                "ref.current assignment argument",
+            ),
+            # [P1] #2: staticPrimitiveMaps requires top-level const + lexical binding + non-callable key
+            "local const Array in helper does not whitelist global Array[k]": (
+                "export function _h() { const Array = { a: 'ok' }; return Array }\n"
+                "export function E(k: any) { const f = Object.hasOwn(Array, k) ? (Array as any)[k] : null; return <div data-x={String(Boolean(f))} /> }\n",
+                "dynamic computed property access",
+            ),
+            "local const String in helper does not whitelist global String[k]": (
+                "export function _h() { const String = { a: 'ok' }; return String }\n"
+                "export function E(k: any) { const f = Object.hasOwn(String, k) ? (String as any)[k] : null; return <div data-x={String(Boolean(f))} /> }\n",
+                "dynamic computed property access",
+            ),
+            "local const document in helper does not whitelist global document[k]": (
+                "export function _h() { const document = { a: 'ok' }; return document }\n"
+                "export function E(k: any) { const f = Object.hasOwn(document, k) ? (document as any)[k] : null; return <div data-x={String(Boolean(f))} /> }\n",
+                "dynamic computed property access",
+            ),
+            "non-top-level static map cannot unlock dynamic element access": (
+                "export function E(k: string) {\n"
+                "  const M: Record<string, string> = { a: 'ok' }\n"
+                "  return <p>{Object.hasOwn(M, k) ? M[k] : ''}</p>\n"
+                "}\n",
+                "dynamic computed property access",
+            ),
+            "TOCTOU object key with toString on top-level static map is refused": (
+                "const M: Record<string, string> = { a: 'ok' }\n"
+                "export function E() {\n"
+                "  const k: any = { toString() { return 'a' } }\n"
+                "  const v = Object.hasOwn(M, k) ? M[k] : null\n"
+                "  return <div data-x={String(Boolean(v))} />\n"
+                "}\n",
+                "dynamic computed property access",
+            ),
+            # [P1] #3: Object.assign forbidden properties + parenthesized window.location.search assignment
+            "Object.assign(document, { location: ... })": (
+                f'export const E = () => <button onClick={{() => {{ Object.assign(document, {{ location: "javascript:confirm(\'{phrase}\')" }}) }}}}>Go</button>\n',
+                "Object.assign forbidden property",
+            ),
+            "Object.assign(e.currentTarget, { location: ... })": (
+                "export function E() {\n"
+                f'  window.addEventListener("click", (e: Event) => {{ Object.assign(e.currentTarget as any, {{ location: "javascript:confirm(\'{phrase}\')" }}) }})\n'
+                "  return <div />\n"
+                "}\n",
+                "Object.assign forbidden property",
+            ),
+            "Object.assign forbidden dialog/timer/dom-window/global property": (
+                "export function E(obj: any) { Object.assign(obj, { defaultView: null }); return <div /> }\n",
+                "Object.assign forbidden property",
+            ),
+            "Object.assign dynamic computed property fails closed": (
+                "export function E(k: string) { Object.assign(document, { [k]: 'javascript:void 0' }); return <div /> }\n",
+                "Object.assign dynamic computed property",
+            ),
+            "parenthesized (window.location.search) = ...": (
+                "export const E = () => <button onClick={() => { (window.location.search) = '?planted=1' }}>Go</button>\n",
+                "non-search window.location access",
+            ),
+            "double-parenthesized ((window.location.search)) = ...": (
+                "export const E = () => <button onClick={() => { ((window.location.search)) = '?planted=1' }}>Go</button>\n",
+                "non-search window.location access",
+            ),
+            "cast-parenthesized (window.location.search as string) = ...": (
+                "export const E = () => <button onClick={() => { (window.location.search as string) = '?planted=1' }}>Go</button>\n",
+                "non-search window.location access",
+            ),
+            # [P1] #4: compound/logical DOM prop assignments fail closed
+            "el.textContent += split": (
+                "export function E(el: HTMLElement) { el.textContent += 'Why this notice, '; el.textContent += 'in your words'; return <div /> }\n",
+                "compound or logical DOM textContent assignment",
+            ),
+            "el.innerHTML += split": (
+                "export function E(el: HTMLElement) { el.innerHTML += '<p>Why this notice, '; el.innerHTML += 'in your words</p>'; return <div /> }\n",
+                "compound or logical DOM innerHTML assignment",
+            ),
+            "el.innerHTML ||= fails closed": (
+                "export function E(el: HTMLElement) { el.innerHTML ||= '<p>ok</p>'; return <div /> }\n",
+                "compound or logical DOM innerHTML assignment",
+            ),
+            "el.textContent ??= fails closed": (
+                "export function E(el: HTMLElement) { el.textContent ??= 'ok'; return <div /> }\n",
+                "compound or logical DOM textContent assignment",
+            ),
+            "iframe.srcdoc += fails closed": (
+                "export function E(el: HTMLIFrameElement) { el.srcdoc += '<p>ok</p>'; return <div /> }\n",
+                "compound or logical DOM srcdoc assignment",
+            ),
+        }
+        for label, (body, expected_err) in refused_cases.items():
+            for mode, runner in (("--stream", self._run_reader), ("cli", self._run_reader_cli)):
+                with self.subTest(r18_refused=label, mode=mode):
+                    res = runner({"fixtures/Example.tsx": body})
+                    self.assertNotEqual(res.returncode, 0, f"{label} unexpectedly passed in {mode}: {res.stdout}")
+                    self.assertIn(expected_err, res.stderr)
+
+        detected_cases = {
+            # [P1] #1: unrelated Object param must not disarm Object.assign(el, { textContent: ... })
+            "unrelated Object param does not disarm Object.assign textContent": (
+                {
+                    "fixtures/Example.tsx": (
+                        "export function _h(Object: number) { return 0 }\n"
+                        f"export function E(el: HTMLElement) {{ Object.assign(el, {{ textContent: '{phrase}' }}); return <div /> }}\n"
+                    ),
+                },
+                "fixtures/Example.tsx",
+            ),
+            # [P1] #4: DOM_TEXT_METHODS adjacent literal splitting
+            "el.append split across two string arguments": (
+                {
+                    "fixtures/Example.tsx": (
+                        "export function E(el: HTMLElement) { el.append('Why this notice, ', 'in your words'); return <div /> }\n"
+                    ),
+                },
+                "fixtures/Example.tsx",
+            ),
+            "el.replaceChildren split across three arguments": (
+                {
+                    "fixtures/Example.tsx": (
+                        "export function E(el: HTMLElement) { el.replaceChildren('Why ', 'this notice, ', 'in your words'); return <div /> }\n"
+                    ),
+                },
+                "fixtures/Example.tsx",
+            ),
+            "el.prepend split with conditional branch": (
+                {
+                    "fixtures/Example.tsx": (
+                        "export function E(el: HTMLElement, f: boolean) { el.prepend('Why this notice, ', f ? 'in your words' : 'other'); return <div /> }\n"
+                    ),
+                },
+                "fixtures/Example.tsx",
+            ),
+            # [P1] #4: cross-file re-exports of lowercase string-returning components
+            "re-export lowercase helper as PascalCase component": (
+                {
+                    "fixtures/helper.ts": f"export function helper() {{ return '{phrase}' }}\n",
+                    "fixtures/Example.tsx": "export { helper as Example } from './helper'\n",
+                },
+                "fixtures/Example.tsx",
+            ),
+            "re-export lowercase helper as default component": (
+                {
+                    "fixtures/helper.ts": f"export const helper = () => '{phrase}'\n",
+                    "fixtures/Example.tsx": "export { helper as default } from './helper'\n",
+                },
+                "fixtures/Example.tsx",
+            ),
+            "re-export lowercase helper returning module const": (
+                {
+                    "fixtures/helper.ts": f"const msg = '{phrase}'\nexport function helper() {{ return msg }}\n",
+                    "fixtures/Example.tsx": "export { helper as Example } from './helper'\n",
+                },
+                "fixtures/Example.tsx",
+            ),
+            "transitive star re-export of re-exported PascalCase component": (
+                {
+                    "fixtures/inner.ts": f"export function helper() {{ return '{phrase}' }}\n",
+                    "fixtures/mid.ts": "export { helper as Example } from './inner'\n",
+                    "fixtures/Example.tsx": "export * from './mid'\n",
+                },
+                "fixtures/Example.tsx",
+            ),
+        }
+        for label, (sources, target_file) in detected_cases.items():
+            for mode, runner in (("--stream", self._run_reader), ("cli", self._run_reader_cli)):
+                with self.subTest(r18_detected=label, mode=mode):
+                    res = runner(sources)
+                    self.assertEqual(res.returncode, 0, f"{label} failed in {mode}: {res.stderr}")
+                    self.assertGreaterEqual(json.loads(res.stdout)[target_file].get(phrase, 0), 1)
+
+        allowed_cases = {
+            "read-only parenthesized (window.location.search)": {
+                "fixtures/Example.tsx": (
+                    "export function E() {\n"
+                    "  const q = new URLSearchParams((window.location.search)).get('card')\n"
+                    "  return <div data-q={q ?? ''} />\n"
+                    "}\n"
+                ),
+            },
+            "safe el.append with non-protected adjacent strings": {
+                "fixtures/Example.tsx": (
+                    "export function E(el: HTMLElement) { el.append('part one ', 'part two'); return <div /> }\n"
+                ),
+            },
+            "safe cross-file re-export of benign helper": {
+                "fixtures/helper.ts": "export function helper() { return 'ok' }\n",
+                "fixtures/Example.tsx": "export { helper as Example } from './helper'\n",
+            },
+        }
+        for label, sources in allowed_cases.items():
+            for mode, runner in (("--stream", self._run_reader), ("cli", self._run_reader_cli)):
+                with self.subTest(r18_allowed=label, mode=mode):
+                    res = runner(sources)
                     self.assertEqual(res.returncode, 0, f"{label} failed in {mode}: {res.stderr}")
                     self.assertEqual(json.loads(res.stdout)["fixtures/Example.tsx"], {})
 
