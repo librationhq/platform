@@ -47,8 +47,11 @@ import importlib
 import json
 import pathlib
 import re
+import shutil
+import tempfile
 import threading
 import unittest
+from unittest import mock
 from uuid import uuid4
 
 import psycopg
@@ -1020,8 +1023,251 @@ ARM_WIDENED = (
     "    IF moment>=OLD.last_observed_at\n"
     "      AND NOT (OLD.origin_basis='callback_stage' AND OLD.origin_at>moment)\n"
     "      THEN PERFORM spine.eh_refuse('eh_episode_transition'); END IF;\n")
-_DEFINES_GUARD = re.compile(
-    r"CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+spine\.eh_episode_guard\s*\(")
+_DOLLAR_TAG = re.compile(r"\$(?:[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*)?\$")
+_IDENT_CONT = re.compile(r"[A-Za-z0-9_$\x80-\xff]*")
+_HEX4 = re.compile(r"[0-9A-Fa-f]{4}")
+_HEX6 = re.compile(r"[0-9A-Fa-f]{6}")
+
+
+def _decode_unicode_escape(text: str, escape: str = "\\") -> str:
+    """Decode PostgreSQL U&"..." / U&'...' Unicode escapes."""
+    out = []
+    i, n = 0, len(text)
+    while i < n:
+        if text[i] == escape:
+            if i + 1 < n and text[i + 1] == escape:
+                out.append(escape)
+                i += 2
+                continue
+            if i + 2 < n and text[i + 1] == "+" and _HEX6.match(text, i + 2):
+                cp = int(text[i + 2:i + 8], 16)
+                if 0 <= cp <= 0x10FFFF:
+                    out.append(chr(cp))
+                    i += 8
+                    continue
+            if i + 1 < n and _HEX4.match(text, i + 1):
+                out.append(chr(int(text[i + 1:i + 5], 16)))
+                i += 5
+                continue
+        out.append(text[i])
+        i += 1
+    return "".join(out)
+
+
+def _sql_tokens(sql: str):
+    """Lex PostgreSQL SQL into `(kind, value)` tokens, stripping whitespace
+    and comments (`--` line comments and nestable `/* ... */` block comments).
+    Unquoted words fold to lowercase; double-quoted identifiers keep case."""
+    tokens = []
+    i, n = 0, len(sql)
+    while i < n:
+        ch = sql[i]
+        if ch.isspace():
+            i += 1
+            continue
+        if ch == "-" and i + 1 < n and sql[i + 1] == "-":
+            nl = sql.find("\n", i + 2)
+            i = n if nl == -1 else nl + 1
+            continue
+        if ch == "/" and i + 1 < n and sql[i + 1] == "*":
+            depth = 1
+            i += 2
+            while i < n and depth > 0:
+                if sql[i] == "/" and i + 1 < n and sql[i + 1] == "*":
+                    depth += 1
+                    i += 2
+                elif sql[i] == "*" and i + 1 < n and sql[i + 1] == "/":
+                    depth -= 1
+                    i += 2
+                else:
+                    i += 1
+            continue
+        if ch in "Uu" and i + 2 < n and sql[i + 1] == "&" and sql[i + 2] in "\"'":
+            quote = sql[i + 2]
+            i += 3
+            buf = []
+            while i < n:
+                if sql[i] == quote:
+                    if i + 1 < n and sql[i + 1] == quote:
+                        buf.append(quote)
+                        i += 2
+                    else:
+                        i += 1
+                        break
+                else:
+                    buf.append(sql[i])
+                    i += 1
+            tokens.append(("uqident" if quote == '"' else "ustring", "".join(buf)))
+            continue
+        if ch in "Ee" and i + 1 < n and sql[i + 1] == "'":
+            i += 2
+            buf = []
+            while i < n:
+                if sql[i] == "\\" and i + 1 < n:
+                    buf.append(sql[i + 1])
+                    i += 2
+                elif sql[i] == "'":
+                    if i + 1 < n and sql[i + 1] == "'":
+                        buf.append("'")
+                        i += 2
+                    else:
+                        i += 1
+                        break
+                else:
+                    buf.append(sql[i])
+                    i += 1
+            tokens.append(("string", "".join(buf)))
+            continue
+        if ch == "'":
+            i += 1
+            buf = []
+            while i < n:
+                if sql[i] == "'":
+                    if i + 1 < n and sql[i + 1] == "'":
+                        buf.append("'")
+                        i += 2
+                    else:
+                        i += 1
+                        break
+                else:
+                    buf.append(sql[i])
+                    i += 1
+            tokens.append(("string", "".join(buf)))
+            continue
+        if ch == '"':
+            i += 1
+            buf = []
+            while i < n:
+                if sql[i] == '"':
+                    if i + 1 < n and sql[i + 1] == '"':
+                        buf.append('"')
+                        i += 2
+                    else:
+                        i += 1
+                        break
+                else:
+                    buf.append(sql[i])
+                    i += 1
+            tokens.append(("qident", "".join(buf)))
+            continue
+        if ch == "$":
+            m = _DOLLAR_TAG.match(sql, i)
+            if m:
+                tag = m.group(0)
+                start = m.end()
+                end = sql.find(tag, start)
+                if end == -1:
+                    tokens.append(("string", sql[start:]))
+                    i = n
+                else:
+                    tokens.append(("string", sql[start:end]))
+                    i = end + len(tag)
+                continue
+        if ch.isalpha() or ch == "_" or ord(ch) >= 0x80:
+            end = _IDENT_CONT.match(sql, i + 1).end()
+            tokens.append(("word", sql[i:end].lower()))
+            i = end
+            continue
+        tokens.append(("punct", ch))
+        i += 1
+
+    resolved = []
+    j, m = 0, len(tokens)
+    while j < m:
+        kind, val = tokens[j]
+        if kind in ("uqident", "ustring"):
+            esc = "\\"
+            if (j + 2 < m and tokens[j + 1] == ("word", "uescape")
+                    and tokens[j + 2][0] == "string" and len(tokens[j + 2][1]) == 1):
+                esc = tokens[j + 2][1]
+                j += 3
+            else:
+                j += 1
+            resolved.append(("qident" if kind == "uqident" else "string",
+                             _decode_unicode_escape(val, esc)))
+        else:
+            resolved.append((kind, val))
+            j += 1
+    return resolved
+
+
+def _ident_name(tok):
+    kind, val = tok
+    return val if kind in ("word", "qident") else None
+
+
+def _defines_episode_guard(sql: str, active_schema=None) -> bool:
+    """Return True if PostgreSQL SQL defines `spine.eh_episode_guard(...)` via
+    `CREATE [OR REPLACE] FUNCTION`, honoring SQL comments, string literals,
+    keyword case, identifier quoting/folding, spacing, session `search_path`,
+    and `DO` blocks."""
+    tokens = _sql_tokens(sql)
+    n = len(tokens)
+    stmt_start = True
+    i = 0
+    while i < n:
+        tok = tokens[i]
+        if stmt_start and tok == ("word", "set"):
+            j = i + 1
+            if j < n and tokens[j] in (("word", "local"), ("word", "session")):
+                j += 1
+            if (j + 1 < n and tokens[j] == ("word", "search_path")
+                    and tokens[j + 1] in (("word", "to"), ("punct", "="))):
+                j += 2
+                if j < n and tokens[j] == ("word", "default"):
+                    active_schema = None
+                else:
+                    schemas = []
+                    while j < n and tokens[j] != ("punct", ";"):
+                        k, v = tokens[j]
+                        if k in ("word", "qident", "string"):
+                            schemas.append(v)
+                        j += 1
+                    active_schema = next(
+                        (s for s in schemas if s not in ("$user", "pg_catalog")),
+                        None,
+                    )
+        elif stmt_start and tok == ("word", "reset"):
+            if i + 1 < n and tokens[i + 1] in (("word", "search_path"), ("word", "all")):
+                active_schema = None
+
+        if (stmt_start or (i > 0 and tokens[i - 1] in (
+                ("word", "begin"), ("word", "then"),
+                ("word", "else"), ("word", "loop")))) and tok == ("word", "do"):
+            j = i + 1
+            if (j + 1 < n and tokens[j] == ("word", "language")
+                    and _ident_name(tokens[j + 1]) is not None):
+                j += 2
+            if j < n and tokens[j][0] == "string":
+                if _defines_episode_guard(tokens[j][1], active_schema=active_schema):
+                    return True
+
+        if tok == ("word", "create"):
+            j = i + 1
+            if (j + 1 < n and tokens[j] == ("word", "or")
+                    and tokens[j + 1] == ("word", "replace")):
+                j += 2
+            if j < n and tokens[j] == ("word", "function"):
+                j += 1
+                parts = []
+                if j < n and _ident_name(tokens[j]) is not None:
+                    parts.append(_ident_name(tokens[j]))
+                    j += 1
+                    while (j + 1 < n and tokens[j] == ("punct", ".")
+                           and _ident_name(tokens[j + 1]) is not None):
+                        parts.append(_ident_name(tokens[j + 1]))
+                        j += 2
+                if j < n and tokens[j] == ("punct", "("):
+                    if (len(parts) in (2, 3) and parts[-2] == "spine"
+                            and parts[-1] == "eh_episode_guard"):
+                        return True
+                    if (len(parts) == 1 and parts[0] == "eh_episode_guard"
+                            and active_schema == "spine"):
+                        return True
+
+        stmt_start = tok == ("punct", ";")
+        i += 1
+    return False
 
 
 class TheRestatedGuard(unittest.TestCase):
@@ -1065,10 +1311,161 @@ class TheRestatedGuard(unittest.TestCase):
         self.assertEqual(restated, old, f"{mine.name}'s guard differs from "
                          f"{theirs.name}'s beyond its one arm:\n{drift[:4000]}")
         definers = sorted(p.name for p in MIGRATIONS.glob("*.sql")
-                          if _DEFINES_GUARD.search(p.read_text(encoding="utf-8")))
+                          if _defines_episode_guard(p.read_text(encoding="utf-8")))
         self.assertEqual(definers, sorted([theirs.name, mine.name]),
                          "another migration defines spine.eh_episode_guard(), so "
                          f"restating 0127's text would undo it: {definers}")
+
+    def _run_t1_with_extra_migration(self, folder, sql):
+        extra = folder / "9998_fictional_guard_case.sql"
+        if sql is None:
+            extra.unlink(missing_ok=True)
+        else:
+            extra.write_text(sql, encoding="utf-8")
+        with mock.patch.object(
+                importlib.import_module(__name__), "MIGRATIONS", folder):
+            result = unittest.TestResult()
+            self.__class__(
+                "test_T1_the_migration_s_guard_is_0127_s_text_but_one_arm"
+            ).run(result)
+        return result.testsRun, len(result.failures) + len(result.errors)
+
+    def test_T1_catches_third_migration_in_any_sql_spelling(self):
+        """PROPERTY: T1 fails whenever a third migration defines
+        `spine.eh_episode_guard(...)`, regardless of SQL keyword case,
+        identifier quoting/case-folding, spacing, inline comments, Unicode
+        escapes, session search_path, or DO blocks."""
+        body = "RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$;"
+        cases = {
+            "lowercase": (
+                "create or replace function spine.eh_episode_guard() "
+                + body.lower()
+            ),
+            "mixed_case_unquoted": (
+                "Create Or Replace Function SPINE.EH_EPISODE_GUARD () " + body
+            ),
+            "double_quoted": (
+                'CREATE FUNCTION "spine"."eh_episode_guard"() ' + body
+            ),
+            "mixed_quoting_tabs_newlines_spaced_dot": (
+                'CREATE\n\tOR\n  REPLACE\tFUNCTION\n  "spine" . '
+                'eh_episode_guard\n  ( ) ' + body
+            ),
+            "inline_and_nested_comments": (
+                "CREATE /* a /* nested */ b */ OR -- line comment\n"
+                "REPLACE /* c */ FUNCTION /* d */ spine /* e */ . /* f */ "
+                '"eh_episode_guard" /* g */ () ' + body
+            ),
+            "unicode_escaped_identifier": (
+                "CREATE FUNCTION U&\"!0073pine\" /* c */ UESCAPE '!' "
+                '. "eh_episode_guard"() ' + body
+            ),
+            "search_path_unqualified": (
+                "SET search_path TO spine, public;\n"
+                "create or replace function eh_episode_guard() " + body
+            ),
+            "search_path_after_user": (
+                'SET LOCAL search_path = "$user", "spine";\n'
+                'CREATE FUNCTION "eh_episode_guard"() ' + body
+            ),
+            "do_block_definition": (
+                "DO $$ BEGIN "
+                "CREATE OR REPLACE FUNCTION spine.eh_episode_guard() "
+                "RETURNS trigger LANGUAGE plpgsql AS $f$ "
+                "BEGIN RETURN NEW; END $f$; END $$;"
+            ),
+            "after_c_escape_trailing_backslash": (
+                "SELECT E'\\\\';\n"
+                "CREATE OR REPLACE FUNCTION spine.eh_episode_guard() " + body
+            ),
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = pathlib.Path(tmp) / "migrations"
+            shutil.copytree(MIGRATIONS, folder)
+            self.assertEqual(self._run_t1_with_extra_migration(folder, None),
+                             (1, 0))
+            for name, sql in cases.items():
+                with self.subTest(case=name):
+                    self.assertEqual(
+                        self._run_t1_with_extra_migration(folder, sql),
+                        (1, 1),
+                        f"T1 missed third guard definition ({name})",
+                    )
+
+    def test_T1_ignores_comments_strings_and_non_matching_definitions(self):
+        """PROPERTY: T1 stays green when another migration only mentions
+        `CREATE FUNCTION spine.eh_episode_guard` in comments or string
+        literals, or defines a different schema/function."""
+        body = "RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$;"
+        cases = {
+            "line_comment": (
+                "-- CREATE OR REPLACE FUNCTION spine.eh_episode_guard()\n"
+                "SELECT 1;\n"
+            ),
+            "block_comment": (
+                "/* CREATE FUNCTION spine.eh_episode_guard() */\nSELECT 1;\n"
+            ),
+            "nested_block_comment": (
+                "/* outer /* inner */ CREATE FUNCTION spine.eh_episode_guard() */\n"
+                "SELECT 1;\n"
+            ),
+            "single_quoted_string": (
+                "SELECT 'CREATE FUNCTION spine.eh_episode_guard()';\n"
+            ),
+            "c_escape_string": (
+                "SELECT E'escaped \\' CREATE FUNCTION spine.eh_episode_guard()';\n"
+            ),
+            "dollar_quoted_other_function_body": (
+                "CREATE FUNCTION spine.fictional_other_fn() RETURNS text "
+                "LANGUAGE sql AS $$ SELECT 'CREATE FUNCTION "
+                "spine.eh_episode_guard()'; $$;\n"
+            ),
+            "do_block_comment_and_string_only": (
+                "DO $$ BEGIN\n"
+                "-- CREATE FUNCTION spine.eh_episode_guard()\n"
+                "RAISE NOTICE 'CREATE FUNCTION spine.eh_episode_guard()';\n"
+                "END $$;\n"
+            ),
+            "other_schema": (
+                "CREATE FUNCTION other_schema.eh_episode_guard() " + body
+            ),
+            "quoted_uppercase_schema": (
+                'CREATE FUNCTION "SPINE"."eh_episode_guard"() ' + body
+            ),
+            "quoted_uppercase_function": (
+                'CREATE FUNCTION spine."EH_EPISODE_GUARD"() ' + body
+            ),
+            "different_function_prefix": (
+                "CREATE FUNCTION spine.eh_episode_guard_extra() " + body
+            ),
+            "execute_function_trigger": (
+                "CREATE TRIGGER fictional_t BEFORE INSERT ON "
+                "spine.emergency_handoffs FOR EACH ROW "
+                "EXECUTE FUNCTION spine.eh_episode_guard();\n"
+            ),
+            "unqualified_default_search_path": (
+                "CREATE FUNCTION eh_episode_guard() " + body
+            ),
+            "search_path_reset_before_unqualified": (
+                "SET search_path TO spine;\nRESET search_path;\n"
+                "CREATE FUNCTION eh_episode_guard() " + body
+            ),
+            "function_clause_search_path_not_session": (
+                "CREATE FUNCTION public.fictional_helper() RETURNS void "
+                "LANGUAGE sql SET search_path = spine AS $$ SELECT 1; $$;\n"
+                "CREATE FUNCTION eh_episode_guard() " + body
+            ),
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = pathlib.Path(tmp) / "migrations"
+            shutil.copytree(MIGRATIONS, folder)
+            for name, sql in cases.items():
+                with self.subTest(case=name):
+                    self.assertEqual(
+                        self._run_t1_with_extra_migration(folder, sql),
+                        (1, 0),
+                        f"T1 falsely flagged non-defining SQL ({name})",
+                    )
 
 
 if __name__ == "__main__":
