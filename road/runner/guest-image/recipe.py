@@ -416,7 +416,7 @@ def filesystem_preflight(stage, execute=run):
 
 def build_root(kind, stage, inputs, output, pins, execute):
     extra = ("bash,git,openssl,perl,findutils,procps,tar,gzip,util-linux,libatomic1" if kind == "workload" else
-             "systemd-sysv,udev,dbus-user-session,uidmap,initramfs-tools,busybox,kmod,iproute2,slirp4netns,iptables,e2fsprogs")
+             "git,procps,systemd-sysv,udev,dbus-user-session,uidmap,initramfs-tools,busybox,kmod,iproute2,slirp4netns,iptables,e2fsprogs")
     include = ",".join((COMMON, extra))
     transfer = "/var/tmp/libration-transfer"
     sources = [HERE / "build-root.sh", stage / kind, inputs / "python-prefix.tar.gz"]
