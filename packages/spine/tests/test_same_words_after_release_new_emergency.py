@@ -1313,7 +1313,9 @@ class SameWordsAfterReleaseNewEmergency(unittest.TestCase):
                 content_key(words))
             r_after_60s = self._json_contest(receipt, words).json()
             self.assertEqual(r_after_60s["appeal_id"], a1["appeal_id"])
-            self.assertIsNone(r_after_60s.get("emergency_report"))
+            self.assertEqual(r_after_60s["emergency_report"]["report_id"],
+                             a1["emergency_report"]["report_id"])
+            self.assertEqual(self._born_card(r_after_60s), born1)
 
             # 2. Confirm render (`contact_attempted`), expire 60s burst AND age
             # a1 past 24h (`APPEAL_BURST`): still folds while born1 is live.
@@ -1333,7 +1335,9 @@ class SameWordsAfterReleaseNewEmergency(unittest.TestCase):
                 db_util.TENANT, a1["appeal_id"])
             r_after_24h = self._json_contest(receipt, words).json()
             self.assertEqual(r_after_24h["appeal_id"], a1["appeal_id"])
-            self.assertIsNone(r_after_24h.get("emergency_report"))
+            self.assertEqual(r_after_24h["emergency_report"]["report_id"],
+                             a1["emergency_report"]["report_id"])
+            self.assertEqual(self._born_card(r_after_24h), born1)
             self._age(born1)
             self._sweep_to_idle()
             self.assertEqual(len(self._sent_for(born1)), 1)
