@@ -164,7 +164,6 @@ class RepeatAlarmHoldsAttack(unittest.TestCase):
             "already-held card's row")
 
     # ── finding 2: her same words after a release are a new emergency ────
-    @unittest.expectedFailure
     def test_OPEN_her_new_alarm_after_her_hold_was_released_holds_her_again(self):
         """OPEN (attack on #683, round one; owned by #678, re-aimed to
         founder Q1 A). Her first alarm held her card; a named human recorded
@@ -175,9 +174,6 @@ class RepeatAlarmHoldsAttack(unittest.TestCase):
         (with no other hold of hers live), main folds them into her
         released first alarm instead of opening a new emergency, so nothing
         is held and nobody is paged.
-        EXPECTED_FAILURE: #678, after a named human releases her hold, her same words open a new emergency, held on its own card linked to her report, and the on-call is paged once
-        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
-        EXPECTED_FAILURE_PATH: packages/spine/triage/handoff.py
         """
         from packages.spine import page_delivery, worker
         from packages.spine.tests import test_page_delivery as pd
