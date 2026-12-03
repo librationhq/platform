@@ -41,7 +41,8 @@ def read_publication(path):
                 or not isinstance(row.get("id"), str)
                 or not isinstance(row.get("classes"), list)
                 or not all(isinstance(label, str) for label in row["classes"])
-                or not isinstance(row.get("passed"), bool)
+                or "passed" not in row
+                or (row["passed"] is not None and not isinstance(row["passed"], bool))
                 or "spend_total_usd" not in row):
             raise ValueError("checkpoint contains an unreadable result row")
     return contents, record
