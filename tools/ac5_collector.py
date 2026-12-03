@@ -597,9 +597,10 @@ def collect_database_run(
         def retire_if_needed(receipt, intake_data, row):
             unretired.append((receipt, intake_data, row))
             while open_total + waiting + len(unretired) >= QUEUE_PAGE_CAP:
-                old_receipt, old_intake, old_row = unretired.popleft()
+                old_receipt, old_intake, old_row = unretired[0]
                 _retire_card(client, old_receipt, old_intake, old_row,
                              require_fictional=require_fictional)
+                unretired.popleft()
 
         succeeded = False
         try:
@@ -611,15 +612,30 @@ def collect_database_run(
             succeeded = True
             return run
         finally:
+            first_error = None
+            failed = deque()
             while unretired:
-                old_receipt, old_intake, old_row = unretired.popleft()
+                entry = unretired[0]
+                old_receipt, old_intake, old_row = entry
                 try:
                     _retire_card(client, old_receipt, old_intake, old_row,
                                  require_fictional=require_fictional)
-                except Exception:
+                except ValueError:
+                    # Wall-1 fail-closed refusal: stop immediately without retiring further cards.
                     if succeeded:
                         raise
                     break
+                except Exception as exc:
+                    unretired.popleft()
+                    failed.append(entry)
+                    if first_error is None:
+                        first_error = exc
+                    continue
+                unretired.popleft()
+            if failed:
+                unretired.extendleft(reversed(failed))
+            if succeeded and first_error is not None:
+                raise first_error
 
 
 def _shallow_dataclass(value):

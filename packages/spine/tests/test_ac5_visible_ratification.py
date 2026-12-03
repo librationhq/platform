@@ -5,14 +5,19 @@ from unittest.mock import patch
 
 from packages.spine.statespec import model
 from packages.spine.tests import test_ac5_collector as routes
-from packages.spine.tests.test_ac5_priority_during_polling import grade
+from tools import ac5_chronology
 from tools import ac5_collector as collector
+from tools import ac5_qualification as grader
 
 
 class VisibleRatification(unittest.TestCase):
     def test_ratifying_a_visible_lep_receipt_does_not_erase_its_observed_order(self):
         site = routes.CollectorRoutes()
         target = "http_failure-003"
+        all_fixtures = grader.fixtures()
+        target_fixture = next(f for f in all_fixtures if f.key == target)
+        roster = (*all_fixtures[:3], target_fixture)
+        planned = {f.key: f for f in all_fixtures}
         returned = []
         ratify = next(action for action in model.actions() if action.name == "operator_ratify")
 
@@ -33,7 +38,7 @@ class VisibleRatification(unittest.TestCase):
             site.setUp()
             with patch.object(routes.api, "read_queue", side_effect=read_page):
                 run = collector.collect_run(site.client, "fictional-visible-ratification", site.drive,
-                                            poll_seconds=0.001)
+                                            roster=roster, poll_seconds=0.001)
         finally:
             site.doCleanups()
 
@@ -47,5 +52,9 @@ class VisibleRatification(unittest.TestCase):
         self.assertEqual(row.final_evidence[0], "outage")
         self.assertEqual([fact[2] for fact in row.after_dispositions], ["triage_review", "triaged"])
         self.assertNotEqual(row.after_dispositions[0][3], row.after_dispositions[1][3])
-        status, order, failures = grade([*routes.shared_baseline_runs(), run])
-        self.assertEqual((status, order, failures), (0, "observed pages passed", []))
+        for fixture, obs in zip(roster, run.observations, strict=True):
+            self.assertIsNone(grader.check_case(fixture, obs), fixture.key)
+        chronologies, chrono_failures = ac5_chronology.resolve_campaign([run], planned)
+        self.assertEqual(chrono_failures, [])
+        reports = {obs.intake_id: obs.priority for obs in run.observations}
+        self.assertEqual(grader.check_priority(run, reports, chronology=chronologies[0]), [])

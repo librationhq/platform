@@ -4,14 +4,18 @@ import unittest
 from contextlib import contextmanager
 
 from packages.spine.tests import test_ac5_collector as routes
-from packages.spine.tests.test_ac5_priority_during_polling import grade
+from tools import ac5_chronology
 from tools import ac5_collector as collector
+from tools import ac5_qualification as grader
 
 
 class BetweenPublicPages(unittest.TestCase):
     def test_two_correct_public_pages_survive_a_retry_on_either_side_of_the_private_sample(self):
-        baseline = list(routes.shared_baseline_runs())
         target = "http_failure-003"
+        all_fixtures = grader.fixtures()
+        target_fixture = next(f for f in all_fixtures if f.key == target)
+        roster = (*all_fixtures[:3], target_fixture)
+        planned = {f.key: f for f in all_fixtures}
         for retry_first in (False, True):
             with self.subTest(retry_first=retry_first):
                 site = routes.CollectorRoutes()
@@ -41,7 +45,7 @@ class BetweenPublicPages(unittest.TestCase):
                 try:
                     site.setUp()
                     run = collector.collect_run(site.client, "fictional-between-pages", site.drive,
-                                                evidence_window=source, poll_seconds=0.001)
+                                                roster=roster, evidence_window=source, poll_seconds=0.001)
                 finally:
                     site.doCleanups()
 
@@ -57,4 +61,9 @@ class BetweenPublicPages(unittest.TestCase):
                 self.assertEqual(dict(row.after_pass)[row.intake_id], 1)
                 self.assertEqual({rank for _, rank in row.after_pass}, {1, 2, 3})
                 self.assertEqual(row.final_evidence, refusal if retry_first else outage)
-                self.assertEqual(grade([*baseline, run]), (0, "observed pages passed", []))
+                for fixture, obs in zip(roster, run.observations, strict=True):
+                    self.assertIsNone(grader.check_case(fixture, obs), fixture.key)
+                chronologies, chrono_failures = ac5_chronology.resolve_campaign([run], planned)
+                self.assertEqual(chrono_failures, [])
+                reports = {obs.intake_id: obs.priority for obs in run.observations}
+                self.assertEqual(grader.check_priority(run, reports, chronology=chronologies[0]), [])

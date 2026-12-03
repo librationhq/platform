@@ -65,19 +65,26 @@ class PollingPages(unittest.TestCase):
         try:
             site.setUp()
             with patch.object(collector, "_sample_page", side_effect=observe):
-                run = collector.collect_run(site.client, "fictional-poll", drive, poll_seconds=0.001)
+                run = collector.collect_run(site.client, "fictional-poll", drive,
+                                            roster=grader.fixtures()[:4], poll_seconds=0.001)
         finally:
             site.doCleanups()
         self.assertEqual(witness, [("received", True)])
         row = next(r for r in run.observations if r.fixture_key == "first_failure-004")
         self.assertEqual(dict(zip(row.observed_queue, row.observed_ranks))[waiting[0]], 1)
-        status, order, failures = grade([*self.other_runs, run])
-        self.assertNotEqual(status, 0, f"Graded {order!r} after serving a stale rank: {failures}")
+        reports = {r.intake_id: r.priority for r in run.observations}
+        failures = grader.check_priority(run, reports)
+        self.assertTrue(failures, "Accepted a stale waiting rank without failure")
+        self.assertTrue(
+            any(f"expected effective rank 1 for {waiting[0]}, observed 3" in msg for msg in failures),
+            failures,
+        )
 
     def test_case_handled_after_a_correct_actionable_landing(self):
         target = "AC-5 http_failure-003."
         captured = []
         site = routes.CollectorRoutes()
+        site.completed_window = 10
         original = collector._operator_landing
 
         def observe(*args):

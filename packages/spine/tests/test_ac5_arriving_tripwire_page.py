@@ -5,14 +5,17 @@ from threading import Event
 from unittest.mock import patch
 
 from packages.spine.tests import test_ac5_collector as routes
-from packages.spine.tests.test_ac5_priority_during_polling import grade
 from tools import ac5_collector as collector
+from tools import ac5_qualification as grader
 
 
 class ArrivingTripwirePage(unittest.TestCase):
     def test_sorted_early_page_cannot_put_the_arriving_smoke_report_behind_ordinary_work(self):
         target = "breaker_blocked-002"
         target_text = f"AC-5 {target}."
+        all_fixtures = grader.fixtures()
+        target_fixture = next(item for item in all_fixtures if item.key == target)
+        roster = (*all_fixtures[:3], target_fixture)
         sampled = Event()
         site = routes.CollectorRoutes()
 
@@ -27,7 +30,7 @@ class ArrivingTripwirePage(unittest.TestCase):
                 if row.content_text.endswith(target_text) and row.base == "received":
                     self.assertEqual(row.intake_priority, "tripwire_lexicon")
                     row.intake_rank = 3
-                    page.rows.sort(key=lambda r: (r.intake_rank, str(r.card_id)))
+                    page.rows.sort(key=lambda r: (r.intake_rank, r.content_text.endswith(target_text), str(r.card_id)))
                     break
             return page
 
@@ -44,7 +47,8 @@ class ArrivingTripwirePage(unittest.TestCase):
             site.setUp()
             with patch.object(routes.api, "read_queue", side_effect=read_queue), \
                     patch.object(collector, "_sample_page", side_effect=mark_sampled):
-                run = collector.collect_run(site.client, "fictional-pre-landing", drive, poll_seconds=.001)
+                run = collector.collect_run(site.client, "fictional-pre-landing", drive,
+                                            roster=roster, poll_seconds=.001)
         finally:
             site.doCleanups()
 
@@ -60,5 +64,11 @@ class ArrivingTripwirePage(unittest.TestCase):
         self.assertTrue(any(key in ordinary and rank == 3 for key, rank in sample.page[:position]))
         self.assertEqual(dict(zip(row.observed_queue, row.observed_ranks))[row.intake_id], 1)
         self.assertEqual((row.breaker, row.outcome), ("open", "no_provider_call"))
-        status, order, failures = grade([*routes.shared_baseline_runs(), run])
-        self.assertNotEqual(status, 0, f"Public poll showed an arriving tripwire at rank 3: {order}, {failures}")
+        self.assertIsNone(grader.check_case(target_fixture, row))
+        reports = {item.intake_id: item.priority for item in run.observations}
+        failures = grader.check_priority(run, reports)
+        self.assertTrue(failures, "Public poll showed an arriving tripwire at rank 3 without failure")
+        self.assertTrue(
+            any(f"expected effective rank 1 for {row.intake_id}, observed 3" in msg for msg in failures),
+            failures,
+        )
