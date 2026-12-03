@@ -813,9 +813,16 @@ def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, 
                 "       'submitting', %s, now() + %s "
                 "FROM spine.pages p WHERE p.tenant_id = %s "
                 "  AND p.page_id = %s AND p.acked_at IS NULL "
-                "  AND ((%s = 'primary' AND (NOT EXISTS ("
+                "  AND ((%s = 'primary' AND ((NOT EXISTS ("
                 "    SELECT 1 FROM spine.page_deliveries d WHERE "
                 "    d.tenant_id = p.tenant_id AND d.page_id = p.page_id) "
+                # Issue #730: `_lock_page` holds FOR UPDATE on `p` above, so
+                # checking the opposite slot here serializes concurrent
+                # workers racing across a roster rotation.
+                "    AND NOT EXISTS ("
+                "    SELECT 1 FROM spine.page_delivery_attempts a WHERE "
+                "    a.tenant_id = p.tenant_id AND a.page_id = p.page_id "
+                "    AND a.slot = 'backup')) "
                 "    OR (%s = 2 AND EXISTS ("
                 "    SELECT 1 FROM spine.page_deliveries d WHERE "
                 "    d.tenant_id = p.tenant_id AND d.page_id = p.page_id "
@@ -830,6 +837,10 @@ def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, 
                 "    OR (p.subject_kind = 'appeal_unanswered' AND NOT EXISTS ("
                 "    SELECT 1 FROM spine.page_deliveries d WHERE "
                 "    d.tenant_id = p.tenant_id AND d.page_id = p.page_id) "
+                "    AND NOT EXISTS ("
+                "    SELECT 1 FROM spine.page_delivery_attempts a WHERE "
+                "    a.tenant_id = p.tenant_id AND a.page_id = p.page_id "
+                "    AND a.slot = 'primary') "
                 "    AND EXISTS (SELECT 1 FROM spine.oncall_roster r WHERE "
                 "    r.tenant_id = p.tenant_id AND r.revision = %s "
                 "    AND r.slot = 'backup' AND r.seat_ref = p.contact_ref))))) "

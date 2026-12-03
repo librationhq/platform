@@ -97,7 +97,7 @@ class _FakeConn:
 def _campus_state(*, default_contact=OPS, roster=None, operators=None,
                   campus_wide=None, shields=None, contested=None,
                   appeals=None, tasks=None, overdue_pages=None,
-                  existing_attempts=None, pages=None):
+                  existing_attempts=None, pages=None, deliveries=None):
     """Build an in-memory campus state that faithfully evaluates the SQL
     predicates used by `paging.sweep_pages` and `page_delivery.deliver_due`."""
     roster = dict(roster) if roster is not None else {
@@ -117,6 +117,7 @@ def _campus_state(*, default_contact=OPS, roster=None, operators=None,
     overdue_pages = list(overdue_pages or ())
     existing_attempts = list(existing_attempts or ())
     pages = list(pages or ())
+    deliveries = list(deliveries or ())
 
     state = {
         "queries": [],
@@ -240,7 +241,41 @@ def _campus_state(*, default_contact=OPS, roster=None, operators=None,
         if "FROM spine.page_delivery_attempts a WHERE a.tenant_id = %s AND a.state = 'submitting'" in sql:
             return []
         if "FROM spine.page_delivery_attempts a JOIN spine.pages p" in sql:
-            return []
+            out_resends = []
+            for a in existing_attempts:
+                if a.get("try_no", 1) != 1 or a.get("state") != "unknown":
+                    continue
+                if any(b["page_id"] == a["page_id"] and b["slot"] == a["slot"]
+                       and b.get("try_no") == 2
+                       for b in existing_attempts + state["attempts_written"]):
+                    continue
+                page = next((p for p in pages if p["page_id"] == a["page_id"]),
+                            None)
+                if page is None:
+                    continue
+                d = next((x for x in deliveries
+                          if x["page_id"] == a["page_id"]), None)
+                if a["slot"] == "primary":
+                    ok = (d is None or d["phase"] == "backup")
+                else:
+                    # Only honor SQL guards actually present in `sql`.
+                    bound_ok = (
+                        d is not None
+                        and d["phase"] in ("backup", "manual_required")
+                        and ("d.roster_revision = a.roster_revision" not in sql
+                             or d.get("roster_revision") == a.get("roster_revision", 1))
+                    )
+                    un_esc_ok = (
+                        "p.subject_kind = 'appeal_unanswered'" in sql
+                        and page["subject_kind"] == APPEAL_KIND
+                        and d is None
+                    )
+                    ok = bound_ok or un_esc_ok
+                if ok and a["slot"] in roster:
+                    out_resends.append((
+                        a["page_id"], a["slot"], a.get("roster_revision", 1),
+                        a["attempt_id"], roster[a["slot"]][1]))
+            return out_resends
         if "FROM spine.page_deliveries d JOIN spine.pages p" in sql:
             return []
         if "FROM spine.oncall_roster r WHERE r.tenant_id = %s AND r.slot = 'primary'" in sql:
@@ -254,7 +289,10 @@ def _campus_state(*, default_contact=OPS, roster=None, operators=None,
         if "FROM spine.pages p WHERE p.tenant_id = %s AND p.acked_at IS NULL" in sql and "page_delivery_attempts" in sql:
             if "p.subject_kind" in sql:
                 return [(p["page_id"], p["subject_kind"], p["contact_ref"])
-                        for p in pages]
+                        for p in pages
+                        if not any(a["page_id"] == p["page_id"]
+                                   and a.get("try_no", 1) == 1
+                                   for a in existing_attempts)]
             return [(p["page_id"],) for p in pages]
         if "SELECT acked_at, stale_sealed_at FROM spine.pages" in sql:
             return [(None, None)]
@@ -264,13 +302,38 @@ def _campus_state(*, default_contact=OPS, roster=None, operators=None,
             page = next((p for p in pages if p["page_id"] == page_id), None)
             if page is None:
                 return []
-            # Enforce the SQL admission gate on backup direct-first-try.
-            if slot == "backup":
-                if "p.subject_kind = 'appeal_unanswered'" not in sql:
+            d = next((x for x in deliveries if x["page_id"] == page_id), None)
+            all_attempts = existing_attempts + state["attempts_written"]
+            if any(a["page_id"] == page_id and a["slot"] == slot
+                   and a.get("try_no", 1) == try_no for a in all_attempts):
+                return []
+            # Enforce the exact SQL admission gates present in `sql`.
+            if slot == "primary":
+                un_esc = d is None
+                if un_esc and "a.slot = 'backup'" in sql:
+                    if any(a["page_id"] == page_id and a["slot"] == "backup"
+                           for a in all_attempts):
+                        un_esc = False
+                esc_retry = (try_no == 2 and d is not None
+                             and d["phase"] == "backup")
+                if not (un_esc or esc_retry):
                     return []
-                if page["subject_kind"] != APPEAL_KIND:
-                    return []
-                if "backup" not in roster or roster["backup"][0] != page["contact_ref"]:
+            elif slot == "backup":
+                esc_ok = (d is not None
+                          and d["phase"] in ("backup", "manual_required")
+                          and d.get("roster_revision") == revision)
+                un_esc_ok = (
+                    "p.subject_kind = 'appeal_unanswered'" in sql
+                    and page["subject_kind"] == APPEAL_KIND
+                    and d is None
+                    and "backup" in roster
+                    and roster["backup"][0] == page["contact_ref"]
+                )
+                if un_esc_ok and "a.slot = 'primary'" in sql:
+                    if any(a["page_id"] == page_id and a["slot"] == "primary"
+                           for a in all_attempts):
+                        un_esc_ok = False
+                if not (esc_ok or un_esc_ok):
                     return []
             state["attempts_written"].append({
                 "attempt_id": attempt_id, "page_id": page_id,
@@ -558,6 +621,150 @@ class AppealPageSeatSelectionTest(unittest.TestCase):
         self.assertEqual(params["non_contested"], appeal._NON_CONTESTED_ACTS)
         for read_act in appeal.READ_ACCESS_ACTS:
             self.assertIn(read_act, params["non_contested"])
+
+    def test_opposite_slot_attempt_blocks_concurrent_un_escalated_insert_in_both_directions(self):
+        # Direction 1: Worker 1 already committed try_no=1 on slot='backup' for an
+        # un-escalated appeal_unanswered page; racing Worker 2 trying slot='primary'
+        # (e.g., after a roster rotation) must acquire FOR UPDATE on spine.pages first
+        # and then be blocked by the opposite-slot NOT EXISTS guard (0 sends).
+        page_id = str(uuid.uuid4())
+        page = {
+            "page_id": page_id, "subject_kind": APPEAL_KIND,
+            "subject_id": str(uuid.uuid4()), "card_id": str(uuid.uuid4()),
+            "contact_ref": OKAFOR, "ack_deadline": FIXED_NOW + timedelta(minutes=30),
+        }
+        conn1, state1 = _campus_state(
+            default_contact=OPS,
+            roster={"primary": (OPS, EP_PRIMARY),
+                    "backup": (OKAFOR, EP_BACKUP)},
+            pages=[page],
+            existing_attempts=[{
+                "attempt_id": str(uuid.uuid4()), "page_id": page_id,
+                "slot": "backup", "try_no": 1, "state": "accepted",
+                "roster_revision": 1,
+            }],
+        )
+        wire1 = _FakeWire()
+        out1 = page_delivery._counts()
+        page_delivery._attempt(
+            conn1, out1, tenant_id=T1, wire=wire1, wire_name="fake",
+            page_id=page_id, slot="primary", try_no=1, revision=2,
+            client_ref=uuid.uuid4(), endpoint=EP_PRIMARY,
+            judgment=page_delivery.Judgment(clock=lambda: 0.0),
+        )
+        self.assertEqual(wire1.sent, [],
+                         "racing primary try sent SMS despite existing backup attempt")
+        self.assertEqual(state1["attempts_written"], [])
+        q1 = [sql for sql, _ in state1["queries"]]
+        lock_idx = next(i for i, s in enumerate(q1)
+                        if "FROM spine.pages" in s and "FOR UPDATE" in s)
+        ins_idx = next(i for i, s in enumerate(q1)
+                       if s.startswith("INSERT INTO spine.page_delivery_attempts "))
+        self.assertLess(lock_idx, ins_idx,
+                        "page row FOR UPDATE lock must precede attempt INSERT")
+        self.assertIn("a.slot = 'backup'", q1[ins_idx])
+        self.assertIn("a.slot = 'primary'", q1[ins_idx])
+
+        # Direction 2: Worker 1 already committed try_no=1 on slot='primary';
+        # racing Worker 2 trying slot='backup' on the same un-escalated appeal page
+        # must be blocked by the opposite-slot NOT EXISTS guard (0 sends).
+        conn2, state2 = _campus_state(
+            default_contact=OPS,
+            roster={"primary": (OPS, EP_PRIMARY),
+                    "backup": (OKAFOR, EP_BACKUP)},
+            pages=[page],
+            existing_attempts=[{
+                "attempt_id": str(uuid.uuid4()), "page_id": page_id,
+                "slot": "primary", "try_no": 1, "state": "accepted",
+                "roster_revision": 1,
+            }],
+        )
+        wire2 = _FakeWire()
+        out2 = page_delivery._counts()
+        page_delivery._attempt(
+            conn2, out2, tenant_id=T1, wire=wire2, wire_name="fake",
+            page_id=page_id, slot="backup", try_no=1, revision=1,
+            client_ref=uuid.uuid4(), endpoint=EP_BACKUP,
+            judgment=page_delivery.Judgment(clock=lambda: 0.0),
+        )
+        self.assertEqual(wire2.sent, [],
+                         "racing backup try sent SMS despite existing primary attempt")
+        self.assertEqual(state2["attempts_written"], [])
+
+    def test_step6_backup_unknown_resend_admits_un_escalated_appeal_and_guards_roster_revision(self):
+        page_id = str(uuid.uuid4())
+        first_attempt = uuid.uuid4()
+        page = {
+            "page_id": page_id, "subject_kind": APPEAL_KIND,
+            "subject_id": str(uuid.uuid4()), "card_id": str(uuid.uuid4()),
+            "contact_ref": OKAFOR, "ack_deadline": FIXED_NOW + timedelta(minutes=30),
+        }
+        unknown_backup_try1 = {
+            "attempt_id": first_attempt, "page_id": page_id,
+            "slot": "backup", "try_no": 1, "state": "unknown",
+            "roster_revision": 1,
+        }
+
+        # 1. Un-escalated backup-started appeal page with unknown try 1 ->
+        #    step 6 resends try 2 to backup with client_ref = first_attempt.
+        conn1, state1 = _campus_state(
+            default_contact=OPS,
+            roster={"primary": (OPS, EP_PRIMARY),
+                    "backup": (OKAFOR, EP_BACKUP)},
+            pages=[page],
+            existing_attempts=[unknown_backup_try1],
+            deliveries=[],
+        )
+        wire1 = _FakeWire()
+        out1 = page_delivery.deliver_due(
+            conn1, tenant_id=T1, wire=wire1,
+            judgment=page_delivery.Judgment(clock=lambda: 0.0))
+        self.assertEqual(out1["accepted"], 1)
+        self.assertEqual([(m[0], m[2]) for m in wire1.sent],
+                         [(EP_BACKUP, str(first_attempt))])
+        self.assertEqual(
+            (state1["attempts_written"][0]["slot"],
+             state1["attempts_written"][0]["try_no"]),
+            ("backup", 2))
+
+        # 2. Direct-to-manual escalation (roster_revision=None) after a
+        #    backup-started appeal page -> d.roster_revision = a.roster_revision
+        #    prevents opening the wire for a stale resend.
+        conn2, state2 = _campus_state(
+            default_contact=OPS,
+            roster={"primary": (OPS, EP_PRIMARY),
+                    "backup": (OKAFOR, EP_BACKUP)},
+            pages=[page],
+            existing_attempts=[unknown_backup_try1],
+            deliveries=[{"page_id": page_id, "phase": "manual_required",
+                         "roster_revision": None}],
+        )
+        wire2 = _FakeWire()
+        out2 = page_delivery.deliver_due(
+            conn2, tenant_id=T1, wire=wire2,
+            judgment=page_delivery.Judgment(clock=lambda: 0.0))
+        self.assertEqual(out2["sent"], 0)
+        self.assertEqual(wire2.sent, [])
+        self.assertEqual(state2["attempts_written"], [])
+
+        # 3. Normal PG-2 expired backup phase (manual_required with matching
+        #    bound roster_revision=1) -> step 6 STILL permits the bound backup retry.
+        conn3, state3 = _campus_state(
+            default_contact=OPS,
+            roster={"primary": (OPS, EP_PRIMARY),
+                    "backup": (OKAFOR, EP_BACKUP)},
+            pages=[page],
+            existing_attempts=[unknown_backup_try1],
+            deliveries=[{"page_id": page_id, "phase": "manual_required",
+                         "roster_revision": 1}],
+        )
+        wire3 = _FakeWire()
+        out3 = page_delivery.deliver_due(
+            conn3, tenant_id=T1, wire=wire3,
+            judgment=page_delivery.Judgment(clock=lambda: 0.0))
+        self.assertEqual(out3["accepted"], 1)
+        self.assertEqual([(m[0], m[2]) for m in wire3.sent],
+                         [(EP_BACKUP, str(first_attempt))])
 
 
 if __name__ == "__main__":
