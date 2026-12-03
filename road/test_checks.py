@@ -2343,8 +2343,92 @@ class Sample(unittest.TestCase):
         for name in ("test_road.py", "test_x.py", "x_test.py", "test_y.txt", "helper.py"):
             put(tree, "road/" + name)
         self.assertEqual(fast.road_tests(tree), ["road/test_road.py", "road/test_x.py"])
-        with open(os.path.join(HERE, "check-fast"), encoding="utf-8") as fh:
-            self.assertIn("for name in road_tests(tree):", fh.read())
+
+        # Executing check-fast runs every module returned by road_tests(tree), including newly added modules,
+        # and fails if any one module fails.
+        made = self.made_tree()
+        put(made, "road/test_added_probe.py", "import sys\nprint('added probe ran')\nsys.exit(1)\n")
+        with patch.dict(os.environ, {k: v for k, v in os.environ.items() if k != "CHECK_FAST_WORKERS"}, clear=True):
+            code, checks, last = self.run_fast(made)
+        self.assertEqual(code, 1)
+        self.assertIn("road/test_added_probe.py", checks)
+        self.assertEqual(checks["road/test_added_probe.py"], "FAIL")
+        self.assertEqual(checks["road/test_checks.py"], "ok")
+        self.assertEqual(checks["road/test_road.py"], "ok")
+        self.assertIn("check-fast: FAIL", last)
+
+    def test_parallel_road_tests_and_worker_budgets(self):
+        self.assertEqual(fast.worker_budgets(cpus=10, env={}), (4, 6, True))
+        self.assertEqual(fast.worker_budgets(cpus=8, env={}), (4, 4, True))
+        self.assertEqual(fast.worker_budgets(cpus=4, env={}), (2, 2, True))
+        self.assertEqual(fast.worker_budgets(cpus=2, env={}), (2, 2, False))
+        self.assertEqual(fast.worker_budgets(cpus=1, env={}), (1, 1, False))
+        self.assertEqual(fast.worker_budgets(cpus=10, env={"CHECK_FAST_WORKERS": "1"}), (1, 1, False))
+        self.assertEqual(fast.worker_budgets(cpus=10, env={"CHECK_FAST_WORKERS": "3"}), (2, 1, True))
+
+        # Longest modules are scheduled first, yet results are returned in deterministic sorted order.
+        tree = self.made_tree()
+        put(tree, "road/test_alpha_slow.py", "import time\ntime.sleep(0.15)\nprint('alpha')\n")
+        put(tree, "road/test_zeta_fast.py", "print('zeta')\n")
+        mods = fast.road_tests(tree)
+        self.assertEqual(mods, ["road/test_alpha_slow.py", "road/test_checks.py", "road/test_road.py", "road/test_zeta_fast.py"])
+        scheduled = fast.schedule_road_tests(tree, mods)
+        self.assertEqual(set(scheduled), set(mods))
+        self.assertEqual(scheduled[0], "road/test_checks.py")
+        results = fast.run_road_tests(tree, mods, workers=4)
+        self.assertEqual([name for name, _verdict, _words, _elapsed in results], mods)
+        self.assertTrue(all(verdict == "ok" for _n, verdict, _w, _e in results))
+        self.assertEqual(
+            fast.schedule_road_tests(ROOT, ["road/test_road.py", "road/test_what_lands.py", "road/test_what_lands_attack_c.py", "road/test_checks.py"]),
+            ["road/test_what_lands.py", "road/test_what_lands_attack_c.py", "road/test_checks.py", "road/test_road.py"],
+        )
+
+    def test_local_flag_is_refused_in_ci(self):
+        tree = self.made_tree()
+        for env_patch in ({"CI": "true"}, {"CI": "1"}, {"GITHUB_ACTIONS": "true"}):
+            with self.subTest(env=env_patch):
+                base_env = {k: v for k, v in os.environ.items() if k not in ("CI", "GITHUB_ACTIONS")}
+                base_env.update(env_patch)
+                err = io.StringIO()
+                with patch.dict(os.environ, base_env, clear=True), contextlib.redirect_stderr(err):
+                    code = fast.main(["--tree", tree, "--local"])
+                self.assertEqual(code, 2)
+                self.assertIn("--local is forbidden in CI", err.getvalue())
+
+    def test_local_flag_skips_unchanged_road_tests_but_runs_when_road_or_law_changed(self):
+        tree = self.made_tree()
+        base_env = {k: v for k, v in os.environ.items() if k not in ("CI", "GITHUB_ACTIONS", "CHECK_FAST_WORKERS")}
+        # Plant a failing road test so we prove whether road/test_*.py actually ran or was skipped.
+        put(tree, "road/test_road.py", "raise SystemExit(1)\n")
+        git(tree, "add", "road/test_road.py")
+        git(tree, "commit", "-qm", "commit failing road test as main")
+        git(tree, "update-ref", "refs/remotes/origin/main", "HEAD")
+
+        # Only a product file changed -> --local skips road/test_*.py and prints loud banner, still running tests()
+        put(tree, "packages/spine/plain.py", "x = 1\n")
+        out = io.StringIO()
+        with patch.dict(os.environ, base_env, clear=True), contextlib.redirect_stdout(out):
+            code = fast.main(["--tree", tree, "--local"])
+        stdout = out.getvalue()
+        self.assertEqual(code, 0, stdout)
+        self.assertIn("LOCAL-FAST: skips unchanged road/test_*.py; NOT VALID FOR PRE-PUSH OR REVIEWER PASS RECEIPTS", stdout)
+        self.assertIn("road tests:", stdout)
+        self.assertNotIn("road/test_road.py:", stdout)
+        self.assertIn("tests:", stdout)
+
+        # Touching REVIEW.md or road/ forces all road/test_*.py to run even under --local
+        for trigger_path, text in (("REVIEW.md", "# review\n"), ("road/helper.py", "y = 2\n")):
+            with self.subTest(trigger_path=trigger_path):
+                put(tree, trigger_path, text)
+                out2 = io.StringIO()
+                with patch.dict(os.environ, base_env, clear=True), contextlib.redirect_stdout(out2):
+                    code2 = fast.main(["--tree", tree, "--local"])
+                self.assertEqual(code2, 1, out2.getvalue())
+                self.assertIn("road/test_road.py:", out2.getvalue())
+                os.remove(os.path.join(tree, trigger_path))
+        for trigger in ("road/x.py", ".github/x.yml", "AGENTS.md", "CLAUDE.md", "3_Engineering.md", "REVIEW.md", "OPERATIONS.md", "evals/x.py"):
+            self.assertTrue(fast._triggers_road_tests([("M", trigger)]), trigger)
+        self.assertFalse(fast._triggers_road_tests([("M", "packages/spine/walk.py"), ("M", "docs/note.md")]))
 
     def test_the_code_owner_file_must_be_the_generators_output_for_the_trees_own_map(self):
         with open(os.path.join(HERE, "path_map.toml"), encoding="utf-8") as fh:
