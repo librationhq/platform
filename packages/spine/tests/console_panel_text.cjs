@@ -80,7 +80,17 @@ const ERROR_NAMES = new Set([
 const SETTER_NAMES = new Set(['setRefused', 'setRefusal', 'setRetired', 'setInputError', 'setSaid'])
 const FORBIDDEN_JSX_HTML_TAGS = new Set(['style', 'script'])
 const HTML_URL_ATTRS = new Set(['href', 'src', 'action', 'formaction', 'xlink:href', 'data'])
-const JSX_URL_ATTRS = new Set(['href', 'src', 'action', 'formaction', 'xlink:href', 'xlinkhref', 'data'])
+const JSX_URL_ATTR_TAGS = new Map([
+  ['href', new Set(['a', 'area', 'link', 'base', 'image', 'use'])],
+  ['xlink:href', new Set(['a', 'area', 'link', 'base', 'image', 'use'])],
+  ['xlinkhref', new Set(['a', 'area', 'link', 'base', 'image', 'use'])],
+  ['src', new Set(['audio', 'embed', 'iframe', 'img', 'input', 'script', 'source', 'track', 'video', 'image', 'feimage'])],
+  ['action', new Set(['form'])],
+  ['formaction', new Set(['button', 'input'])],
+  ['data', new Set(['object'])],
+])
+const JSX_ALL_URL_TAGS = new Set([...JSX_URL_ATTR_TAGS.values()].flatMap((s) => [...s]))
+const JSX_REACT_ACTION_ATTRS = new Set(['action', 'formaction'])
 const DOM_URL_PROPS = new Set(['href', 'src', 'action', 'formAction', 'xlinkHref'])
 const ITERATOR_THISARG_METHODS = new Set([
   'forEach',
@@ -606,6 +616,7 @@ function transpileConsoleFile(file, text) {
       jsxFactory: element,
       jsxFragmentFactory: fragment,
       target: ts.ScriptTarget.ESNext,
+      module: ts.ModuleKind.ESNext,
       allowJs: true,
       removeComments: true,
     },
@@ -1917,6 +1928,7 @@ function scan(file, text) {
     const u = unwrapExpression(expr)
     if (seen.has(u)) return false
     seen.add(u)
+    if (ts.isFunctionDeclaration(u) || ts.isClassDeclaration(u)) return true
     if (!modCtx && exprMayBeCallable(u)) return true
     if (modCtx && (isFunctionExpr(u) || ts.isClassExpression(u))) return true
     if (ts.isIdentifier(u)) {
@@ -1924,7 +1936,7 @@ function scan(file, text) {
         if (
           modCtx.localImports?.has(u.text) ||
           modCtx.namespaceImports?.has(u.text) ||
-          (modCtx.localDefs?.get(u.text) ?? []).some((d) => ts.isFunctionDeclaration(d) || isFunctionExpr(unwrapExpression(d)))
+          (modCtx.localDefs?.get(u.text) ?? []).some((d) => exprContainsCallable(d, seen, modCtx))
         ) {
           return true
         }
@@ -2032,7 +2044,12 @@ function scan(file, text) {
   }
 
   function isStaticPrimitiveMapLiteral(expr) {
-    const u = unwrapExpression(expr)
+    let u = unwrapExpression(expr)
+    while (ts.isCallExpression(u)) {
+      const freezeArgs = objectStaticCall(u, 'freeze')
+      if (!freezeArgs || freezeArgs.length !== 1 || !freezeArgs[0]) break
+      u = unwrapExpression(freezeArgs[0])
+    }
     if (!ts.isObjectLiteralExpression(u)) return false
     for (const prop of u.properties) {
       if (!ts.isPropertyAssignment(prop)) return false
@@ -3480,39 +3497,126 @@ function scan(file, text) {
     if (strict) failUnsupported(node, 'dangerouslySetInnerHTML expression')
   }
 
-  function resolveUrlBranches(valExpr) {
+  function isJsxUrlAttrForTag(lowerKey, propOpts) {
+    const allowedTags = JSX_URL_ATTR_TAGS.get(lowerKey)
+    if (!allowedTags) return false
+    const tagNames = propOpts?.tagLowerNames
+    if (!tagNames || !tagNames.length) return false
+    return tagNames.some((t) => allowedTags.has(t))
+  }
+
+  function isActionFunctionValue(expr) {
+    if (!expr) return false
+    const u = unwrapExpression(expr)
+    if (isFunctionExpr(u) || Boolean(isReactHookCall(u, 'useCallback'))) return true
+    if (isSafeTimerCallbackName(u)) return true
+    if (ts.isCallExpression(u)) {
+      const callee = unwrapExpression(u.expression)
+      if (
+        (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee)) &&
+        memberName(callee) === 'bind' &&
+        isActionFunctionValue(callee.expression)
+      ) {
+        return true
+      }
+    }
+    if (ts.isConditionalExpression(u)) {
+      return (
+        (isActionFunctionValue(u.whenTrue) || isNullishLiteral(u.whenTrue)) &&
+        (isActionFunctionValue(u.whenFalse) || isNullishLiteral(u.whenFalse))
+      )
+    }
+    if (ts.isBinaryExpression(u) && u.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) {
+      return isActionFunctionValue(u.right)
+    }
+    return false
+  }
+
+  function resolveUrlBranches(valExpr, strict = true) {
     const u = unwrapExpression(valExpr)
+    if (isNullishLiteral(u)) return []
     if (ts.isIdentifier(u) && immutableConstStrings.has(u.text) && !unsafeConstStringNames.has(u.text)) {
       return [[immutableConstStrings.get(u.text)]]
     }
+    if (ts.isTemplateExpression(u)) {
+      let branches = u.head.text ? [[u.head.text]] : [[]]
+      for (const span of u.templateSpans) {
+        const inner = resolveUrlBranches(span.expression, strict)
+        if (inner !== undefined && inner.length > 0) {
+          branches = concatBranches(branches, inner, u)
+        } else {
+          if (strict && !isBenignEmbeddedHole(span.expression)) {
+            failUnsupported(span.expression, 'embedded template expression')
+          }
+          branches = concatBranches(branches, [[null]], u)
+        }
+        if (span.literal.text) {
+          branches = concatBranches(branches, [[span.literal.text]], u)
+        }
+      }
+      return branches.some((branch) => branch.length) ? branches : [[null]]
+    }
     if (ts.isConditionalExpression(u)) {
-      const a = resolveUrlBranches(u.whenTrue)
-      const b = resolveUrlBranches(u.whenFalse)
-      if (a && b) return unionBranches([a, b], u)
+      const a = resolveUrlBranches(u.whenTrue, strict)
+      const b = resolveUrlBranches(u.whenFalse, strict)
+      if (a !== undefined && b !== undefined) {
+        if (!a.length && !b.length) return []
+        if (!a.length) return b
+        if (!b.length) return a
+        return unionBranches([a, b], u)
+      }
       return undefined
     }
     if (ts.isBinaryExpression(u)) {
       const op = u.operatorToken.kind
-      if (op === ts.SyntaxKind.AmpersandAmpersandToken) return resolveUrlBranches(u.right)
+      if (op === ts.SyntaxKind.PlusToken) {
+        const left = resolveUrlBranches(u.left, strict)
+        const right = resolveUrlBranches(u.right, strict)
+        if (left === undefined && right === undefined) return undefined
+        let leftBranches
+        if (left !== undefined && left.length > 0) leftBranches = left
+        else {
+          if (strict && !isBenignEmbeddedHole(u.left)) {
+            failUnsupported(u.left, 'string concatenation operand')
+          }
+          leftBranches = [[null]]
+        }
+        let rightBranches
+        if (right !== undefined && right.length > 0) rightBranches = right
+        else {
+          if (strict && !isBenignEmbeddedHole(u.right)) {
+            failUnsupported(u.right, 'string concatenation operand')
+          }
+          rightBranches = [[null]]
+        }
+        return concatBranches(leftBranches, rightBranches, u)
+      }
+      if (op === ts.SyntaxKind.AmpersandAmpersandToken) return resolveUrlBranches(u.right, strict)
       if (op === ts.SyntaxKind.BarBarToken || op === ts.SyntaxKind.QuestionQuestionToken) {
-        const a = resolveUrlBranches(u.left)
-        const b = resolveUrlBranches(u.right)
-        if (a && b) return unionBranches([a, b], u)
+        const a = resolveUrlBranches(u.left, strict)
+        const b = resolveUrlBranches(u.right, strict)
+        if (a !== undefined && b !== undefined) {
+          if (!a.length && !b.length) return []
+          if (!a.length) return b
+          if (!b.length) return a
+          return unionBranches([a, b], u)
+        }
         return undefined
       }
     }
-    return stringBranches(valExpr, undefined, true)
+    return stringBranches(valExpr, undefined, strict)
   }
 
   function checkJsxUrlValue(valExpr, attrKey, strict) {
     if (!valExpr || isNullishLiteral(valExpr)) return
-    const branches = resolveUrlBranches(valExpr)
-    if (branches === undefined || branches.length === 0) {
+    const branches = resolveUrlBranches(valExpr, strict)
+    if (branches === undefined) {
       if (strict) {
         failUnsupported(valExpr, `dynamic/unresolvable URL in JSX '${attrKey}' attribute`)
       }
       return
     }
+    if (branches.length === 0) return
     for (const branch of branches) {
       let prefix = ''
       let hasHole = false
@@ -3542,6 +3646,7 @@ function scan(file, text) {
   function recordPropValues(names, dynamic, values, propChildren, propHtmlBranches, propOpts = null) {
     const isTextarea = Boolean(propOpts?.isTextarea)
     const isContextProvider = Boolean(propOpts?.isContextProvider)
+    const hasUrlAttrTag = Boolean(propOpts?.tagLowerNames?.some((t) => JSX_ALL_URL_TAGS.has(t)))
     let handledText = false
     let handledChild = false
     let handledHtml = false
@@ -3561,9 +3666,11 @@ function scan(file, text) {
             failUnsupported(valExpr, `text attribute '${key}'`)
           }
         }
-      } else if (JSX_URL_ATTRS.has(lowerKey) && !handledUrl) {
+      } else if (isJsxUrlAttrForTag(lowerKey, propOpts) && !handledUrl) {
         handledUrl = true
+        const allowActionFn = JSX_REACT_ACTION_ATTRS.has(lowerKey)
         for (const valExpr of values) {
+          if (allowActionFn && isActionFunctionValue(valExpr)) continue
           checkJsxUrlValue(valExpr, key, true)
         }
       } else if (isContextProvider && key === 'value' && !handledProviderValue) {
@@ -3595,7 +3702,7 @@ function scan(file, text) {
         if (isContextProvider && !handledProviderValue) {
           checkStateValue(valExpr, 'dynamic Context.Provider value', false)
         }
-        if (!handledUrl) {
+        if (!handledUrl && hasUrlAttrTag) {
           checkJsxUrlValue(valExpr, 'dynamic', false)
         }
         if (!handledChild) propChildren.push(valExpr)
@@ -3630,7 +3737,7 @@ function scan(file, text) {
             names.some(
               (k) =>
                 textAttributesLower.has(k.toLowerCase()) ||
-                JSX_URL_ATTRS.has(k.toLowerCase()) ||
+                isJsxUrlAttrForTag(k.toLowerCase(), propOpts) ||
                 (propOpts?.isTextarea && k.toLowerCase() === 'value') ||
                 (propOpts?.isContextProvider && k === 'value') ||
                 k === 'children' ||
@@ -3787,7 +3894,7 @@ function scan(file, text) {
 
   function tagInfo(tags) {
     const list = Array.isArray(tags) ? tags : tags ? [tags] : []
-    if (!list.length) return { isInline: false, hasForbiddenTag: false, isBr: false, isTextarea: false }
+    if (!list.length) return { isInline: false, hasForbiddenTag: false, isBr: false, isTextarea: false, lowerNames: [] }
     const lowerNames = []
     let hasDynamic = false
     function collectTagName(tagExpr, seenIds, curModCtx = null) {
@@ -3897,14 +4004,14 @@ function scan(file, text) {
       collectTagName(tag, new Set())
     }
     if (!lowerNames.length) {
-      return { isInline: false, hasForbiddenTag: false, isBr: false, isTextarea: false }
+      return { isInline: false, hasForbiddenTag: false, isBr: false, isTextarea: false, lowerNames: [] }
     }
     const displaysForTags = lowerNames.map((name) => displayOf(name))
     const isInline = displaysForTags.some((d) => isInlineDisplay(d))
     const hasForbiddenTag = lowerNames.some((name) => FORBIDDEN_JSX_HTML_TAGS.has(name))
     const isBr = !hasDynamic && lowerNames.every((name) => name === 'br')
     const isTextarea = lowerNames.includes('textarea')
-    return { isInline, hasForbiddenTag, isBr, isTextarea }
+    return { isInline, hasForbiddenTag, isBr, isTextarea, lowerNames }
   }
 
   function checkMapParamDefaults(fnNode) {
@@ -4789,7 +4896,7 @@ function scan(file, text) {
       }
       visit(tag)
     }
-    const { isInline, hasForbiddenTag, isBr, isTextarea } = tagInfo(resolvedTags)
+    const { isInline, hasForbiddenTag, isBr, isTextarea, lowerNames: tagLowerNames } = tagInfo(resolvedTags)
     const isContextProvider = resolvedTags.some((t) => isContextProviderTag(t))
     if (hasForbiddenTag) {
       failUnsupported(node, 'unsupported <style>/<script> JSX element')
@@ -4801,7 +4908,7 @@ function scan(file, text) {
     }
     const propChildren = []
     const propHtmlBranches = []
-    if (props) collectProps(props, propChildren, propHtmlBranches, { isTextarea, isContextProvider })
+    if (props) collectProps(props, propChildren, propHtmlBranches, { isTextarea, isContextProvider, tagLowerNames })
     const propChildBranches = []
     for (const propChild of propChildren) {
       const unwrappedChild = ts.skipOuterExpressions(propChild)
@@ -5822,6 +5929,31 @@ function scan(file, text) {
     return false
   }
 
+  function isClassListRemoveAccess(memberNode) {
+    if (memberName(memberNode) !== 'remove') return false
+    const recv = unwrapExpression(memberNode.expression)
+    return (
+      (ts.isPropertyAccessExpression(recv) || ts.isElementAccessExpression(recv)) &&
+      memberName(recv) === 'classList'
+    )
+  }
+
+  function isJsxElementPropsObj(objLit) {
+    if (!objLit || !ts.isObjectLiteralExpression(objLit)) return false
+    const p = objLit.parent
+    if (!p) return false
+    if (ts.isCallExpression(p) && factoryKindOfExpr(p.expression) && p.arguments[1] === objLit) {
+      return true
+    }
+    if (ts.isCallExpression(p) && isObjectAssignCall(p)) {
+      const gp = p.parent
+      if (gp && ts.isCallExpression(gp) && factoryKindOfExpr(gp.expression) && gp.arguments[1] === p) {
+        return true
+      }
+    }
+    return false
+  }
+
   function isSafeBooleanOpenRead(exprNode, allowVarInit = true) {
     let cur = exprNode
     while (
@@ -5838,24 +5970,51 @@ function scan(file, text) {
     if (!p) return false
     if (allowVarInit && ts.isVariableDeclaration(p) && p.initializer === cur && ts.isIdentifier(p.name)) return true
     if (ts.isConditionalExpression(p) && p.condition === cur) return true
+    if (ts.isConditionalExpression(p) && (p.whenTrue === cur || p.whenFalse === cur)) {
+      return isSafeBooleanOpenRead(p, false)
+    }
     if (ts.isIfStatement(p) && p.expression === cur) return true
     if (ts.isWhileStatement(p) && p.expression === cur) return true
     if (ts.isDoStatement(p) && p.expression === cur) return true
     if (ts.isForStatement(p) && p.condition === cur) return true
     if (ts.isPrefixUnaryExpression(p) && p.operator === ts.SyntaxKind.ExclamationToken) return true
     if (ts.isTypeOfExpression(p) && p.expression === cur) return true
+    if (ts.isTemplateSpan(p) && p.expression === cur) return true
+    if (ts.isCallExpression(p) && factoryKindOfExpr(p.expression) && p.arguments.indexOf(cur) >= 2) return true
+    if (ts.isPropertyAssignment(p) && p.initializer === cur && isJsxElementPropsObj(p.parent)) {
+      const propKey =
+        ts.isIdentifier(p.name) || ts.isStringLiteralLike(p.name) ? p.name.text : undefined
+      const isCallbackProp =
+        !propKey ||
+        propKey === 'ref' ||
+        /^on[A-Z]/.test(propKey) ||
+        propKey.toLowerCase() === 'action' ||
+        propKey.toLowerCase() === 'formaction'
+      if (!isCallbackProp) return true
+    }
+    if (ts.isPropertyAccessExpression(p) && p.expression === cur && memberName(p) === 'length') return true
     if (ts.isBinaryExpression(p)) {
       const op = p.operatorToken.kind
       if (
         op === ts.SyntaxKind.EqualsEqualsEqualsToken ||
         op === ts.SyntaxKind.ExclamationEqualsEqualsToken ||
         op === ts.SyntaxKind.EqualsEqualsToken ||
-        op === ts.SyntaxKind.ExclamationEqualsToken
+        op === ts.SyntaxKind.ExclamationEqualsToken ||
+        op === ts.SyntaxKind.PlusToken ||
+        op === ts.SyntaxKind.MinusToken ||
+        op === ts.SyntaxKind.LessThanToken ||
+        op === ts.SyntaxKind.LessThanEqualsToken ||
+        op === ts.SyntaxKind.GreaterThanToken ||
+        op === ts.SyntaxKind.GreaterThanEqualsToken
       ) {
         return true
       }
       if (op === ts.SyntaxKind.AmpersandAmpersandToken && p.left === cur) return true
-      if (op === ts.SyntaxKind.BarBarToken || op === ts.SyntaxKind.AmpersandAmpersandToken) {
+      if (
+        op === ts.SyntaxKind.BarBarToken ||
+        op === ts.SyntaxKind.AmpersandAmpersandToken ||
+        op === ts.SyntaxKind.QuestionQuestionToken
+      ) {
         return isSafeBooleanOpenRead(p, false)
       }
     }
@@ -6079,11 +6238,22 @@ function scan(file, text) {
       }
       if (prop && DOM_FORBIDDEN_METHODS.has(prop)) {
         const isReactCreateEl = prop === 'createElement' && ts.isIdentifier(obj) && reactNamespaces.has(obj.text)
+        const isClassListRemove =
+          prop === 'remove' &&
+          isClassListRemoveAccess(node) &&
+          ts.isCallExpression(node.parent) &&
+          node.parent.expression === node
+        const isGlobalOrDocRecv =
+          ts.isIdentifier(obj) && (GLOBAL_OBJECT_NAMES.has(obj.text) || obj.text === 'document')
         if (prop === 'open') {
-          if (!isSafeBooleanOpenRead(node)) {
+          if (isGlobalOrDocRecv || !isSafeBooleanOpenRead(node, true)) {
             failUnsupported(node, 'escaped .open callable member access', prop)
           }
-        } else if (!isReactCreateEl) {
+        } else if (
+          !isReactCreateEl &&
+          !isClassListRemove &&
+          (isGlobalOrDocRecv || !isSafeBooleanOpenRead(node, false))
+        ) {
           failUnsupported(node, 'DOM mutation/creation member access', prop)
         }
       }
@@ -6205,8 +6375,18 @@ function scan(file, text) {
           }
         }
         if (dynamic) {
-          verifyNoEscapedFactories(node.name)
-          failUnsupported(node, 'dynamic computed property/method/accessor definition')
+          const isMethodOrAccessor =
+            ts.isMethodDeclaration(node) ||
+            ts.isGetAccessorDeclaration(node) ||
+            ts.isSetAccessorDeclaration(node)
+          const hasCallableValue =
+            (ts.isPropertyAssignment(node) || ts.isPropertyDeclaration(node)) &&
+            Boolean(node.initializer) &&
+            exprContainsCallable(node.initializer)
+          if (isMethodOrAccessor || hasCallableValue) {
+            verifyNoEscapedFactories(node.name)
+            failUnsupported(node, 'dynamic computed property/method/accessor definition')
+          }
         }
       }
     } else if (ts.isBinaryExpression(node) && isAssignmentOp(node.operatorToken.kind)) {
@@ -6562,7 +6742,9 @@ function scan(file, text) {
             }
           }
           if (m && DOM_FORBIDDEN_METHODS.has(m)) {
-            failUnsupported(node, `DOM mutation/creation method ${m}()`)
+            if (!(m === 'remove' && isClassListRemoveAccess(branch))) {
+              failUnsupported(node, `DOM mutation/creation method ${m}()`)
+            }
           }
           if (m && ITERATOR_THISARG_METHODS.has(m) && (hasDynamicArgs || args.length >= 2)) {
             failUnsupported(node, `collection iterator .${m}() with thisArg or spread arguments`)
@@ -6796,20 +6978,24 @@ function scan(file, text) {
       if (inspectedNamespaceMods.has(nsKey)) return
       inspectedNamespaceMods.add(nsKey)
       for (const modExpName of collectModuleExportNames(targetMod)) {
+        const isPascalModExp = /^[A-Z]/.test(modExpName)
         const resolved = resolveModuleExportExpr(targetMod.relFile, modExpName, new Set())
         if (!resolved) continue
         if (resolved.namespaceMod) {
           inspectModuleNamespace(
             resolved.namespaceMod,
             `${labelPrefix}.${modExpName}`,
-            onlyPascalOrCallable && !/^[A-Z]/.test(modExpName),
+            onlyPascalOrCallable && !isPascalModExp,
           )
         } else if (resolved.node && !resolved.node.unresolvedExport) {
+          if (!isPascalModExp && !exprContainsCallable(resolved.node, new Set(), resolved.modCtx)) {
+            continue
+          }
           inspectExportedNode(
             resolved.node,
             false,
             `${labelPrefix}.${modExpName}`,
-            onlyPascalOrCallable && !/^[A-Z]/.test(modExpName),
+            onlyPascalOrCallable || !isPascalModExp,
             resolved.modCtx,
           )
         }
@@ -7125,7 +7311,7 @@ function scan(file, text) {
         ) {
           return
         }
-        if (onlyPascalOrCallable && !exprContainsCallable(u)) return
+        if (onlyPascalOrCallable && !exprContainsCallable(u, new Set(), modCtx)) return
         for (const ret of componentReturnExprsFromExpr(u, new Set(), modCtx, true)) {
           inspectComponentReturn(ret, modCtx)
         }
@@ -7171,6 +7357,27 @@ function scan(file, text) {
         localRefName = expEntry.localRef
         for (const d of modRecord.localDefs.get(localRefName) ?? []) targets.add(d)
         for (const d of componentDefs.get(localRefName) ?? []) targets.add(d)
+        if (!targets.size && importedConsoleNamespaces.has(localRefName)) {
+          const targetMod = parsedModules.get(importedConsoleNamespaces.get(localRefName))
+          if (targetMod) {
+            inspectModuleNamespace(targetMod, expName, false)
+            continue
+          }
+        }
+        if (!targets.size && importedConsoleComponents.has(localRefName)) {
+          const { targetRelFile, exportName } = importedConsoleComponents.get(localRefName)
+          const resolved = resolveModuleExportExpr(targetRelFile, exportName, new Set())
+          if (resolved?.namespaceMod) {
+            inspectModuleNamespace(resolved.namespaceMod, expName, false)
+            continue
+          }
+          if (resolved?.node && !resolved.node.unresolvedExport) {
+            if (isPascalExport || exprContainsCallable(resolved.node, new Set(), resolved.modCtx)) {
+              inspectExportedNode(resolved.node, false, expName, !isPascalExport, resolved.modCtx)
+            }
+            continue
+          }
+        }
         if (isPascalExport && !targets.size) {
           failUnsupported(source, 'unresolved exported component reference', expName)
         }
@@ -7273,15 +7480,18 @@ function scan(file, text) {
           continue
         }
         for (const expName of collectModuleExportNames(targetMod)) {
-          if (!/^[A-Z]/.test(expName)) continue
+          const isPascalStar = /^[A-Z]/.test(expName)
           const resolved = resolveModuleExportExpr(targetMod.relFile, expName, new Set())
           if (!resolved || resolved.node?.unresolvedExport) {
-            failUnsupported(source, 'unresolved star re-exported component', expName)
+            if (isPascalStar) {
+              failUnsupported(source, 'unresolved star re-exported component', expName)
+            }
+            continue
           }
           if (resolved.namespaceMod) {
-            inspectModuleNamespace(resolved.namespaceMod, expName, false)
-          } else {
-            inspectExportedNode(resolved.node, false, expName, false, resolved.modCtx)
+            inspectModuleNamespace(resolved.namespaceMod, expName, !isPascalStar)
+          } else if (isPascalStar || exprContainsCallable(resolved.node, new Set(), resolved.modCtx)) {
+            inspectExportedNode(resolved.node, false, expName, !isPascalStar, resolved.modCtx)
           }
         }
         continue
@@ -7299,22 +7509,30 @@ function scan(file, text) {
       }
       const isDefaultReExport = reExp.exported === 'default'
       const isPascalReExport = /^[A-Z]/.test(reExp.exported)
-      if (!isDefaultReExport && !isPascalReExport) continue
       const targetMod = resolveParsedModule(relFile, reExp.mod)
       if (!targetMod) {
-        if (reExp.mod.startsWith('.')) {
+        if ((isDefaultReExport || isPascalReExport) && reExp.mod.startsWith('.')) {
           failUnsupported(source, 'unresolved re-exported component module', reExp.mod)
         }
         continue
       }
       const resolved = resolveModuleExportExpr(targetMod.relFile, reExp.imported, new Set())
       if (!resolved || resolved.node?.unresolvedExport) {
-        failUnsupported(source, 'unresolved re-exported component', reExp.exported)
+        if (isDefaultReExport || isPascalReExport) {
+          failUnsupported(source, 'unresolved re-exported component', reExp.exported)
+        }
+        continue
       }
       if (resolved.namespaceMod) {
         inspectModuleNamespace(resolved.namespaceMod, reExp.exported, false)
-      } else {
-        inspectExportedNode(resolved.node, isDefaultReExport, reExp.exported, false, resolved.modCtx)
+      } else if (isDefaultReExport || isPascalReExport || exprContainsCallable(resolved.node, new Set(), resolved.modCtx)) {
+        inspectExportedNode(
+          resolved.node,
+          isDefaultReExport,
+          reExp.exported,
+          !isDefaultReExport && !isPascalReExport,
+          resolved.modCtx,
+        )
       }
     }
   }

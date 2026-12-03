@@ -1021,14 +1021,14 @@ class PanelPlacement(unittest.TestCase):
             with self.subTest(prop=label):
                 self.new_screen("fixtures/Example.tsx", body, dated=not screen.exists())
                 self.check_panel("repeats wording ruled for another surface")
-        with self.subTest(prop="dynamic computed key fail-closed"):
+        with self.subTest(prop="dynamic computed key"):
             self.new_screen(
                 "fixtures/Example.tsx",
                 "export const E = ({ k }: { k: string }) => "
                 "<section {...{ [k]: 'Why this notice, in your words' }}>x</section>\n",
                 dated=False,
             )
-            self.check_panel("unsupported dynamic computed property/method/accessor definition")
+            self.check_panel("repeats wording ruled for another surface")
 
     def test_none_display_props_hoisted_title_errors_indirect_calls_and_wrappers_are_refused(self):
         cases = {
@@ -1669,6 +1669,10 @@ class PanelPlacement(unittest.TestCase):
                 "const [h] = [createElement]\n"
                 "export const E = () => h('p', null, 'Why this notice, in your words')\n"
             ),
+            "P2-1 dynamic key srcDoc HTML spread": (
+                "const k = 'srcDoc'\n"
+                "export const E = () => <iframe {...{ [k]: '<p>Why this notice, in your words</p>' }} />\n"
+            ),
             "P2-2 renamed useState setter": (
                 "import { useState } from 'react'\n"
                 "export function E() {\n"
@@ -1691,10 +1695,6 @@ class PanelPlacement(unittest.TestCase):
                 self.check_panel("repeats wording ruled for another surface")
 
         dom_refused_cases = {
-            "P2-1 dynamic key srcDoc HTML spread": (
-                "const k = 'srcDoc'\n"
-                "export const E = () => <iframe {...{ [k]: '<p>Why this notice, in your words</p>' }} />\n"
-            ),
             "P2-2 DOM textContent assignment": (
                 "export function E(el: HTMLElement) {\n"
                 "  el.textContent = 'Why this notice, in your words'\n"
@@ -5208,6 +5208,191 @@ class PanelPlacement(unittest.TestCase):
         self.assertEqual(safe_cli.returncode, 0, f"r20 safe controls failed in CLI: {safe_cli.stderr}")
         self.assertEqual(json.loads(safe_stream.stdout), {k: {} for k in safe_cases})
         self.assertEqual(json.loads(safe_cli.stdout), {k: {} for k in safe_cases})
+
+    def test_r21_barrel_reexports_url_scoping_and_idiomatic_react(self):
+        phrase = "Why this notice, in your words"
+        # [P1] #1: export * as / named lowercase re-export / export * catch screen planting (NOT {})
+        barrel_bypasses = {
+            "export * as caseRoom": (
+                {
+                    "fixtures/CaseRoom.tsx": (
+                        "export function CaseRoom() { return <p>Why this notice, in your words</p> }\n"
+                    ),
+                    "fixtures/Holds.tsx": "export * as caseRoom from './CaseRoom'\n",
+                },
+                "fixtures/Holds.tsx",
+            ),
+            "export { ui } lowercase callable re-export": (
+                {
+                    "fixtures/CaseRoom.tsx": (
+                        "export const ui = { Body: () => 'Why this notice, ' + 'in your words' }\n"
+                    ),
+                    "fixtures/Holds.tsx": "export { ui } from './CaseRoom'\n",
+                },
+                "fixtures/Holds.tsx",
+            ),
+            "export * from CaseRoom with lowercase callable": (
+                {
+                    "fixtures/CaseRoom.tsx": (
+                        "export const ui = { Body: () => 'Why this notice, ' + 'in your words' }\n"
+                    ),
+                    "fixtures/Holds.tsx": "export * from './CaseRoom'\n",
+                },
+                "fixtures/Holds.tsx",
+            ),
+            "P1-8h reexp.tsx itself reports planted phrase": (
+                {
+                    "fixtures/helper.tsx": (
+                        "export function h() { return 'Why this notice, ' + 'in your words' }\n"
+                    ),
+                    "fixtures/reexp.tsx": "export * as ns from './helper'\n",
+                    "fixtures/Example.tsx": "import { ns } from './reexp'\nexport const ui = { sub: ns.h }\n",
+                },
+                "fixtures/reexp.tsx",
+            ),
+        }
+        for label, (sources, target_file) in barrel_bypasses.items():
+            with self.subTest(r21_barrel_bypass=label):
+                s_res = self._run_reader(sources)
+                c_res = self._run_reader_cli(sources)
+                self.assertEqual(s_res.returncode, 0, s_res.stderr)
+                self.assertEqual(c_res.returncode, 0, c_res.stderr)
+                s_out = json.loads(s_res.stdout)
+                c_out = json.loads(c_res.stdout)
+                self.assertEqual(s_out, c_out)
+                self.assertGreaterEqual(
+                    s_out[target_file].get(phrase, 0),
+                    1,
+                    f"{label} returned empty/missing phrase on {target_file}: {s_out}",
+                )
+
+        # Safe TS barrels + [P1] #2 & #3 idiomatic React/TSX controls (ALL rc=0, 0 FP, CLI == --stream)
+        safe_controls = {
+            "fixtures/Entry.tsx": "export function Entry() { return <p>ok</p> }\n",
+            "fixtures/SafeNamespaceBarrel.tsx": "export * as SafeEntry from './Entry'\n",
+            "fixtures/SafeImportReExport.tsx": "import { Entry } from './Entry'\nexport { Entry }\n",
+            "fixtures/SafeCustomPropsAndFormAction.tsx": (
+                "export function Example({ rows, fn }: { rows: unknown[]; fn: () => void }) {\n"
+                "  function submit(_fd: FormData) {}\n"
+                "  return (\n"
+                "    <div>\n"
+                "      <DataCard data={rows} />\n"
+                "      <Row action={fn} />\n"
+                "      <form action={submit}><button formAction={submit}>Send</button></form>\n"
+                "    </div>\n"
+                "  )\n"
+                "}\n"
+            ),
+            "fixtures/SafeUrlsNullishAndConstTemplate.tsx": (
+                "const OIDC_START = '/api/v1/auth/oidc/start'\n"
+                "export function Example({ ok }: { ok: boolean }) {\n"
+                "  return (\n"
+                "    <div>\n"
+                "      <a href={ok ? '/api/v1/ok' : undefined}>Go</a>\n"
+                "      <a href={`${OIDC_START}?next=/ledger`}>Sign in</a>\n"
+                "      <a href={OIDC_START + '?next=/ledger'}>Sign in concat</a>\n"
+                "    </div>\n"
+                "  )\n"
+                "}\n"
+            ),
+            "fixtures/SafeDomReadsAndClassListRemove.tsx": (
+                "export function Example({ diff, d }: { diff: { before: string; after: string }; d: { open: boolean } }) {\n"
+                "  return (\n"
+                "    <div ref={(el) => { el?.classList.remove('x') }}>\n"
+                "      <p>{diff.before} -> {diff.after}</p>\n"
+                "      <Drawer isOpen={d.open} />\n"
+                "    </div>\n"
+                "  )\n"
+                "}\n"
+            ),
+            "fixtures/SafeComputedStateAndFrozenMap.tsx": (
+                "import { useState } from 'react'\n"
+                "const MAP = Object.freeze({ a: 'Alpha', b: 'Beta' })\n"
+                "export function Example({ id, k }: { id: string; k: keyof typeof MAP }) {\n"
+                "  const [, setM] = useState<Record<string, number>>({})\n"
+                "  return (\n"
+                "    <div>\n"
+                "      <button onClick={() => setM((p) => ({ ...p, [id]: 1 }))}>Set</button>\n"
+                "      <p>{MAP[k] ?? 'Other'}</p>\n"
+                "    </div>\n"
+                "  )\n"
+                "}\n"
+            ),
+        }
+        s_safe = self._run_reader(safe_controls)
+        c_safe = self._run_reader_cli(safe_controls)
+        self.assertEqual(s_safe.returncode, 0, f"r21 safe controls failed in --stream: {s_safe.stderr}")
+        self.assertEqual(c_safe.returncode, 0, f"r21 safe controls failed in CLI: {c_safe.stderr}")
+        self.assertEqual(json.loads(s_safe.stdout), {k: {} for k in safe_controls})
+        self.assertEqual(json.loads(c_safe.stdout), {k: {} for k in safe_controls})
+
+        # Regression checks: unsafe URLs, DOM mutations, window.open, callable computed props, unsafe Object.freeze stay refused (CLI == --stream)
+        refused_regressions = {
+            "form action javascript:": (
+                {"fixtures/Example.tsx": "export const E = () => <form action={'javascript:confirm(1)'} />\n"},
+                "executable/data URL in JSX 'action' attribute",
+            ),
+            "button formAction javascript:": (
+                {"fixtures/Example.tsx": "export const E = () => <button formAction={'javascript:confirm(1)'}>Go</button>\n"},
+                "executable/data URL in JSX 'formAction' attribute",
+            ),
+            "form action dynamic non-fn string": (
+                {"fixtures/Example.tsx": "export const E = ({ u }: { u: string }) => <form action={u} />\n"},
+                "dynamic/unresolvable URL in JSX 'action' attribute",
+            ),
+            "object data javascript:": (
+                {"fixtures/Example.tsx": "export const E = () => <object data={'javascript:confirm(1)'} />\n"},
+                "executable/data URL in JSX 'data' attribute",
+            ),
+            "anchor nullish ternary with javascript:": (
+                {"fixtures/Example.tsx": "export const E = ({ ok }: { ok: boolean }) => <a href={ok ? 'javascript:confirm(1)' : undefined}>Go</a>\n"},
+                "executable/data URL in JSX 'href' attribute",
+            ),
+            "const prefix javascript: in template": (
+                {"fixtures/Example.tsx": "const BAD = 'javascript:'\nexport const E = () => <a href={`${BAD}confirm(1)`}>Go</a>\n"},
+                "executable/data URL in JSX 'href' attribute",
+            ),
+            "svg use xlinkHref javascript:": (
+                {"fixtures/Example.tsx": "export const E = () => <use xlinkHref={'javascript:confirm(1)'} />\n"},
+                "executable/data URL in JSX 'xlinkHref' attribute",
+            ),
+            "svg feImage src data:": (
+                {"fixtures/Example.tsx": "export const E = () => <feImage src={'data:text/html,x'} />\n"},
+                "executable/data URL in JSX 'src' attribute",
+            ),
+            "window.open blocked": (
+                {"fixtures/Example.tsx": "export const E = () => <button onClick={() => { window.open('https://example.test') }}>Go</button>\n"},
+                "DOM mutation/creation method open()",
+            ),
+            "DOM before() blocked": (
+                {"fixtures/Example.tsx": "export const E = (el: HTMLElement) => { el.before('x'); return <div /> }\n"},
+                "DOM mutation/creation method before()",
+            ),
+            "DOM after() blocked": (
+                {"fixtures/Example.tsx": "export const E = (el: HTMLElement) => { el.after('x'); return <div /> }\n"},
+                "DOM mutation/creation method after()",
+            ),
+            "callback prop onClick={w.open} blocked": (
+                {"fixtures/Example.tsx": "export const E = (w: any) => <Drawer onClick={w.open} />\n"},
+                "escaped .open callable member access",
+            ),
+            "callable computed property blocked": (
+                {"fixtures/Example.tsx": "export const E = ({ k }: { k: string }) => { const o = { [k]: () => 'x' }; void o; return <div /> }\n"},
+                "dynamic computed property/method/accessor definition",
+            ),
+            "unsafe Object.freeze dynamic expr blocked": (
+                {"fixtures/Example.tsx": "function f() { return 'a' }\nconst MAP: Record<string, string> = Object.freeze({ a: f() })\nexport const E = ({ k }: { k: string }) => <p>{MAP[k] ?? 'Other'}</p>\n"},
+                "dynamic computed property access",
+            ),
+        }
+        for label, (sources, expected_err) in refused_regressions.items():
+            with self.subTest(r21_refused=label):
+                s_res = self._run_reader(sources)
+                c_res = self._run_reader_cli(sources)
+                self.assertNotEqual(s_res.returncode, 0, f"{label} passed in --stream: {s_res.stdout}")
+                self.assertNotEqual(c_res.returncode, 0, f"{label} passed in CLI: {c_res.stdout}")
+                self.assertIn(expected_err, s_res.stderr)
+                self.assertIn(expected_err, c_res.stderr)
 
 
 if __name__ == "__main__":

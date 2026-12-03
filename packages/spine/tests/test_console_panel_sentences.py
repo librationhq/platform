@@ -115,6 +115,7 @@
 # No container or network. The placement check uses the installed web
 # toolchain to read JSX. This module uses the normal test discovery.
 from collections import Counter
+import functools
 import html
 import json
 import pathlib
@@ -1248,27 +1249,17 @@ def _is_pure_condition(expr: str, *, allow_top_or: bool = False) -> bool:
     return parse_expr(allow_or=allow_top_or) and idx == len(tokens)
 
 
-def routine_docket_view(name: str, text: str) -> str:
-    """Name only the editable positions from #447's ruling on #575.
-
-    The panel table, cross-panel checks and rendered tests keep the real
-    source. This view is only for the two legacy source-string dockets.
-    Adjacent mixed text, interpolated facts and additional JSX remain
-    visible. A different layout must still account for its protected rows.
-    """
-    if name not in (SHELL, "LateDisposition.tsx"):
-        return text
-    # Strip comments before locating components, sections, or released slots so
-    # comments mentioning `function SignIn` or `<section ...>` can neither crash
-    # nor unscope component bounds.
-    text = _COMMENTS.sub(" ", text)
-    # The release applies to routine copy. A label cannot claim a seated
-    # sentence or a still-held docket entry even when it occupies a routine
-    # position. This comparison happens before substituting the position.
-    registered = set().union(*surface_fragments().values())
-    for entry in SHELL_DOCKET | set(LATE_DISPOSITION_PENDING):
-        if not entry.startswith(("routine ", "routine_", "{routine === ")) and "'routine " not in entry:
-            registered.add(entry)
+@functools.lru_cache(maxsize=4)
+def _held_lookup_sets(
+    registered: frozenset[str],
+) -> tuple[
+    frozenset[str],
+    frozenset[str],
+    frozenset[str],
+    frozenset[str],
+    frozenset[str],
+    frozenset[str],
+]:
     held: set[str] = set()
     held_multi: set[str] = set()
     held_norm: set[str] = set()
@@ -1297,6 +1288,45 @@ def routine_docket_view(name: str, text: str) -> str:
                 held_compact.add(compact)
                 if is_multi:
                     held_compact_multi.add(compact)
+    return (
+        frozenset(held),
+        frozenset(held_multi),
+        frozenset(held_norm),
+        frozenset(held_norm_multi),
+        frozenset(held_compact),
+        frozenset(held_compact_multi),
+    )
+
+
+def routine_docket_view(name: str, text: str) -> str:
+    """Name only the editable positions from #447's ruling on #575.
+
+    The panel table, cross-panel checks and rendered tests keep the real
+    source. This view is only for the two legacy source-string dockets.
+    Adjacent mixed text, interpolated facts and additional JSX remain
+    visible. A different layout must still account for its protected rows.
+    """
+    if name not in (SHELL, "LateDisposition.tsx"):
+        return text
+    # Strip comments before locating components, sections, or released slots so
+    # comments mentioning `function SignIn` or `<section ...>` can neither crash
+    # nor unscope component bounds.
+    text = _COMMENTS.sub(" ", text)
+    # The release applies to routine copy. A label cannot claim a seated
+    # sentence or a still-held docket entry even when it occupies a routine
+    # position. This comparison happens before substituting the position.
+    registered = set().union(*surface_fragments().values())
+    for entry in SHELL_DOCKET | set(LATE_DISPOSITION_PENDING):
+        if not entry.startswith(("routine ", "routine_", "{routine === ")) and "'routine " not in entry:
+            registered.add(entry)
+    (
+        held,
+        held_multi,
+        held_norm,
+        held_norm_multi,
+        held_compact,
+        held_compact_multi,
+    ) = _held_lookup_sets(frozenset(registered))
 
     def repeats_held(word: str, allow_live: frozenset[str]) -> bool:
         keys = _held_keys(word)
