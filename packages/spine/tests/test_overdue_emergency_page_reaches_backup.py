@@ -25,6 +25,7 @@ import os
 import pathlib
 import re
 import shutil
+import string
 import subprocess
 import sys
 import tempfile
@@ -164,7 +165,7 @@ def _create_isolated_campus(conn, seed_tenant: str, *, slug_prefix: str,
                             seats=()) -> str:
     """Create a fresh synthetic campus copying the graph from `seed_tenant`."""
     tenant = str(uuid.uuid4())
-    label = uuid.uuid4().hex.translate(str.maketrans("0123456789", "ghijklmnop"))
+    label = uuid.uuid4().hex.translate(str.maketrans(string.digits, "ghijklmnop"))
     conn.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant,))
     conn.execute(
         "INSERT INTO spine.tenants (tenant_id, slug, display_name, synthetic, "
@@ -323,7 +324,7 @@ class _Helpers(unittest.TestCase):
         worker beats until its `emergency_handoff` page is created and its
         primary try 1 is sent. Returns (card_id, episode_id, page_id, wire)."""
         label = uuid.uuid4().hex.translate(
-            str.maketrans("0123456789", "ghijklmnop")
+            str.maketrans(string.digits, "ghijklmnop")
         )
         with self._tenant_env(tenant_id, dsn=dsn):
             r = self.client.post("/api/reports", json={
@@ -1046,12 +1047,35 @@ class EmergencyPageRacesAndGuardsTest(_Helpers):
                            cls.c7_backup, EP_A_BACKUP)
         _, _, cls.c7_page_guard, _ = helper._create_emergency_page(cls.conn, cls.c7)
 
+        # C9: concurrent acknowledgment race between `_stale_arm` SELECT and UPDATE.
+        cls.c9_oncall, cls.c9_backup = "c9-oncall", "c9-backup"
+        cls.c9 = _create_isolated_campus(
+            cls.conn, loop.T1, slug_prefix="c9-ack-race",
+            seats=(cls.c9_oncall, cls.c9_backup),
+        )
+        helper._put_roster(cls.c9, cls.c9_oncall, EP_MOVE_ONCALL,
+                           cls.c9_backup, EP_MOVE_BACKUP)
+        cls.c9_p0 = helper._create_escalation_task_page(cls.conn, cls.c9)
+        c9_em_card, cls.c9_ep, cls.c9_p1_em, _ = helper._create_emergency_page(
+            cls.conn, cls.c9
+        )
+        # Settle the emergency card off `received` before creating `c9_p2_esc`
+        # so understanding on `c9_p2_esc` adds no unrelated `escalation_task`.
+        out_c9_pre = helper._beat(
+            cls.conn, cls.c9, adapter=pd.FakeWire(),
+            understanding=_understanding(), window_at=BUSINESS_HOURS, now=NOW,
+        )
+        helper.assertEqual(out_c9_pre["errors"], {}, out_c9_pre)
+        helper._settle_routed_cards(cls.conn, cls.c9, (c9_em_card,))
+        cls.c9_p2_esc = helper._create_escalation_task_page(cls.conn, cls.c9)
+
         all_pages = (
             cls.c1_page_b, cls.c1_page_p, cls.c2_page, cls.c3_page,
             cls.c4_em_page, cls.c4_hn_page, cls.c4_esc_page, cls.c5_page,
             cls.c6_page_beat, cls.c6g_page_guard, cls.c7_page_guard,
+            cls.c9_p0, cls.c9_p1_em, cls.c9_p2_esc,
         )
-        tenants = (cls.c1, cls.c2, cls.c3, cls.c4, cls.c5, cls.c6, cls.c6g, cls.c7)
+        tenants = (cls.c1, cls.c2, cls.c3, cls.c4, cls.c5, cls.c6, cls.c6g, cls.c7, cls.c9)
         # Confirm C2's backup drop happened before the deadline passed.
         _set_tenant(cls.conn, cls.c2)
         still_open = cls.conn.execute(
@@ -1519,6 +1543,136 @@ class EmergencyPageRacesAndGuardsTest(_Helpers):
         stage_probe(app_conn, self.c7, self.c7_page_guard,
                     mk_payload(self.c7_page_guard, cascade="backup",
                                extra={"extra": 1}), True)
+
+    def test_concurrent_ack_during_stale_arm_skips_quietly_for_both_subjects(self):
+        _set_tenant(self.conn, self.c9)
+        d0, d1, d2 = [
+            self.conn.execute(
+                "SELECT ack_deadline FROM spine.pages "
+                "WHERE tenant_id = %s AND page_id = %s",
+                (self.c9, pid),
+            ).fetchone()[0]
+            for pid in (self.c9_p0, self.c9_p1_em, self.c9_p2_esc)
+        ]
+        self.assertLess(d0, d1)
+        self.assertLess(d1, d2)
+
+        locker_ep = psycopg.connect(db_util.DSN, autocommit=False)
+        self.addCleanup(locker_ep.close)
+        self.addCleanup(locker_ep.rollback)
+        locker_ep.execute("SELECT set_config('app.tenant_id', %s, false)", (self.c9,))
+        locker_ep.execute(
+            "SELECT 1 FROM spine.emergency_handoffs "
+            "WHERE tenant_id = %s AND episode_id = %s FOR UPDATE",
+            (self.c9, self.c9_ep),
+        )
+
+        locker_p0 = psycopg.connect(db_util.DSN, autocommit=False)
+        self.addCleanup(locker_p0.close)
+        self.addCleanup(locker_p0.rollback)
+        locker_p0.execute("SELECT set_config('app.tenant_id', %s, false)", (self.c9,))
+        locker_p0.execute(
+            "SELECT 1 FROM spine.pages WHERE tenant_id = %s AND page_id = %s "
+            "FOR UPDATE",
+            (self.c9, self.c9_p0),
+        )
+
+        beat_conn = psycopg.connect(db_util.DSN, autocommit=True)
+        self.addCleanup(beat_conn.close)
+        _set_tenant(beat_conn, self.c9)
+        beat_pid = beat_conn.info.backend_pid
+        wire = pd.FakeWire()
+        box = {}
+
+        def run_beat():
+            try:
+                box["out"] = self._beat(
+                    beat_conn, self.c9, adapter=wire,
+                    window_at=AFTER_HOURS, now=NOW,
+                )
+            except BaseException as exc:  # noqa: BLE001
+                box["exc"] = exc
+
+        t = threading.Thread(target=run_beat, daemon=True)
+        t.start()
+        try:
+            deadline = time.monotonic() + 15.0
+            paused = False
+            while time.monotonic() < deadline:
+                row = self.conn.execute(
+                    "SELECT wait_event_type, query FROM pg_stat_activity "
+                    "WHERE pid = %s AND state = 'active'",
+                    (beat_pid,),
+                ).fetchone()
+                if (row and row[0] == "Lock"
+                        and "UPDATE spine.pages" in (row[1] or "")):
+                    paused = True
+                    break
+                time.sleep(0.02)
+            self.assertTrue(
+                paused,
+                "_stale_arm did not pause on locked c9_p0 after emergency handoff pass",
+            )
+            locker_ep.rollback()
+
+            with self._tenant_env(self.c9):
+                self._sign_in(self.c9_oncall)
+                r1 = self.client.post(
+                    f"/api/console/pages/{self.c9_p1_em}/acknowledge", json={}
+                )
+                self.assertEqual(r1.status_code, 200, r1.text)
+                r2 = self.client.post(
+                    f"/api/console/pages/{self.c9_p2_esc}/acknowledge", json={}
+                )
+                self.assertEqual(r2.status_code, 200, r2.text)
+        finally:
+            locker_ep.rollback()
+            locker_p0.rollback()
+            t.join(timeout=30)
+
+        self.assertNotIn("exc", box, f"beat raised after concurrent ack: {box.get('exc')!r}")
+        out = box["out"]
+        self.assertEqual(out["errors"], {}, out)
+        self.assertGreaterEqual(out["emergency_handoff"]["contention"], 1, out)
+        self.assertEqual(out["emergency_handoff"]["pages"]["stale"], 0, out)
+        self.assertEqual(out["page"]["stale_pages"], 1, out)
+
+        _set_tenant(self.conn, self.c9)
+        for pid in (self.c9_p1_em, self.c9_p2_esc):
+            state_row = self.conn.execute(
+                "SELECT acked_at IS NOT NULL, stale_sealed_at IS NOT NULL "
+                "FROM spine.pages WHERE tenant_id = %s AND page_id = %s",
+                (self.c9, pid),
+            ).fetchone()
+            self.assertEqual(state_row, (True, False), (pid, state_row))
+            events = [
+                r[0] for r in self.conn.execute(
+                    "SELECT literal FROM spine.event_staging "
+                    "WHERE tenant_id = %s AND payload->>'page_id' = %s "
+                    "ORDER BY staging_seq",
+                    (self.c9, pid),
+                ).fetchall()
+            ]
+            self.assertIn("page.acknowledged", events, (pid, events))
+            self.assertNotIn("page.stale_escalated", events, (pid, events))
+
+        p0_sealed = self.conn.execute(
+            "SELECT stale_sealed_at IS NOT NULL FROM spine.pages "
+            "WHERE tenant_id = %s AND page_id = %s",
+            (self.c9, self.c9_p0),
+        ).fetchone()[0]
+        self.assertTrue(p0_sealed)
+        [(att_id,)] = self.conn.execute(
+            "SELECT attempt_id::text FROM spine.page_delivery_attempts "
+            "WHERE tenant_id = %s AND page_id = %s AND slot = 'backup'",
+            (self.c9, self.c9_p0),
+        ).fetchall()
+        self.assertEqual(
+            wire.sent,
+            [(EP_MOVE_BACKUP,
+              page_delivery.BACKUP_BODY.format(page_id=self.c9_p0),
+              att_id)],
+        )
 
 
 if __name__ == "__main__":

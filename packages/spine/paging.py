@@ -26,10 +26,11 @@ salt, never its id; the lane, its words and its idempotence are
 unchanged.)*
 *(Corrected 2026-12-03, issue #1550: `_stale_arm` reads overdue rows in
 `ack_deadline, page_id` order and isolates each row's transaction so one
-refused row never holds up the pages behind it; a closed connection still
-re-raises out of the arm, and other refusals raise one summary after the
-loop naming each `<page_id>: <TypeName>` and constraint name, never the
-exception text.)*
+refused row never holds up the pages behind it; each row's UPDATE also
+re-checks `acked_at IS NULL` so an acknowledgment arriving before the lock
+skips sealing silently; a closed connection still re-raises out of the arm,
+and other refusals raise one summary after the loop naming each
+`<page_id>: <TypeName>` and constraint name, never the exception text.)*
 
 The charter, from the ruling itself: after hours the machine does ALL
 the work and holds NONE of the authority; urgent breaches page the
@@ -198,7 +199,7 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
                         cur.execute(
                             "UPDATE spine.pages SET stale_sealed_at = now() "
                             "WHERE tenant_id = %s AND page_id = %s "
-                            "  AND stale_sealed_at IS NULL "
+                            "  AND acked_at IS NULL AND stale_sealed_at IS NULL "
                             "RETURNING page_id",
                             (tenant_id, page_id))
                         if cur.fetchone() is None:
