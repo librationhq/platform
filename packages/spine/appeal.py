@@ -141,6 +141,13 @@ un-anchored.
     naming its cause; a card that once held never returns to `none`, so a
     receipt gains at most one such appeal per card. A collapse names the
     newest such appeal, and never one a seat has answered.)
+    (2026-12-03, issue #678: ~~"collapses only while her card cannot take
+    `overlay_engage` ... A collapse names the newest such appeal"~~:
+    an anchored true alarm folds only into a matching true act whose
+    emergency card (`concerns.emergency`, else the act's card) or whose
+    own report card is held now (`_HELD_NOW`), passing over released acts
+    to the newest qualifying act; once all matching acts' holds have been
+    released, her same words birth a new emergency card.)
     What bounds a flood is the web door's cap (door 5050's B1,
     `submit_appeal`): every appeal counts against it, and an un-anchored
     appeal or an anchored alarm is gated by it.
@@ -199,7 +206,11 @@ un-anchored.
     reopened, which can hold, it opens its own act and engages it. A card
     whose hold already ran stays unheld on a repeat too: re-engaging it
     would hold a card the handoff sweep never pages, since each of its
-    discovery passes takes one episode per card.) And a bare engaged card
+    discovery passes takes one episode per card.) (2026-12-03, issue
+    #678: ~~"A card whose hold already ran stays unheld on a repeat too"~~:
+    once her hold has been released by a named human, her same words pass
+    over released acts and open a new emergency on its own born card.) And
+    a bare engaged card
     has no report, so no render can seal its deflection and no handoff can
     release it — the seat sees it first on `GET /api/console/appeals`.
     ~~its release is owed with the J-1.distress lane.~~ — door 5049's A3: it is DISCOVERED by the governed
@@ -251,8 +262,12 @@ un-anchored.
     report's card, in her appeal's own transaction (`_born_emergency`): the
     door seals her render on it, the handoff sweep pages the on-call, the
     queue lists it, and the appeals read lists her appeal after the live
-    holds and before every calm one. Her repeat of the same words inside
-    the burst folds into her appeal, as #669 has it, and births nothing.)
+    holds and before every calm one. ~~Her repeat of the same words inside
+    the burst folds into her appeal, as #669 has it, and births nothing.~~
+    (2026-12-03, issue #678: her repeat inside the burst folds only while
+    that act's emergency card or her report's card is held now
+    (`_HELD_NOW`); once released by a named human, her same words are a
+    new emergency on its own born card.))
   * ANCHORED APPEALS NEED A RECEIPT ~~TOKEN~~ — since round 5b, MB-1's,
     which only an admitted web report on a fictional campus is handed — so
     a report that was given none — texted, queued past the cap, drained, or
@@ -854,7 +869,15 @@ def _same_words(cur, tenant_id, key, report_id=None, hit=False,
     the contest she was just folded into, so her alarm rides an answered
     contest until her next alarm, which opens its own. Her card is the same
     either way: a held card stays held, and a card that cannot hold is not
-    held.)"""
+    held.)
+    (2026-12-03, issue #678: ~~"Where a fold is left, it names the NEWEST
+    such appeal ... a card that cannot hold is not held"~~: an anchored
+    `hit` folds only into a matching true act whose emergency card
+    (`concerns.emergency`, else `a.card_id`) or whose own card (`a.card_id`)
+    is held now (`_HELD_NOW`), read inside this `SELECT ... FOR SHARE OF a`
+    without locking any card or re-reading after `_recorded_appeal_hit`.
+    Released acts are passed over to the newest qualifying act; an
+    un-anchored `hit` reads the same `_HELD_NOW` predicate.)"""
     namespace = "appeal" if report_id is None else f"appeal:{report_id}"
     if damper.record_content_key(cur.connection, tenant_id=tenant_id,
                                  source_channel=namespace, key=key) < 2:
@@ -868,9 +891,12 @@ def _same_words(cur, tenant_id, key, report_id=None, hit=False,
     # while that seat is active, as her page does)
     cur.execute(
         "SELECT a.appeal_id, a.card_id, " + _HOLDER_SQL + ", a.concerns, "
-        "c.overlay, a.opened_by "
-        "FROM spine.appeals a JOIN spine.cards c "
-        "ON c.tenant_id = a.tenant_id AND c.card_id = a.card_id "
+        "EXISTS (SELECT 1 FROM spine.cards WHERE tenant_id = %s "
+        "AND card_id IN (a.card_id, "
+        "COALESCE((a.concerns->'emergency'->>'card_id')::uuid, a.card_id)) "
+        "AND " + _HELD_NOW + "), "
+        "a.opened_by "
+        "FROM spine.appeals a "
         "WHERE a.tenant_id = %s AND a.state <> 'answered' "
         "AND a.concerns->>'report_id' IS NOT DISTINCT FROM %s "
         "AND a.created_at > now() - make_interval(secs => %s) "
@@ -878,14 +904,13 @@ def _same_words(cur, tenant_id, key, report_id=None, hit=False,
         # #669: a seat's answer not yet committed is waited for, and an
         # appeal it answered drops out when the row is re-read
         + (" FOR SHARE OF a" if anchored_hit else ""),
-        (tenant_id, str(report_id) if report_id else None,
+        (tenant_id, tenant_id, str(report_id) if report_id else None,
          APPEAL_BURST["window_seconds"]))
     rows = cur.fetchall()
-    # #669: an anchored hit folds into the newest true act (see above)
-    for appeal_id, card, held_by, concerns, overlay, opened_by in (
+    # #669 / #678: an anchored hit folds into the newest qualifying true act
+    for appeal_id, card, held_by, concerns, held_now, opened_by in (
             reversed(rows) if anchored_hit else rows):
-        if (hit and report_id is None
-                and overlay not in ("engaged", "contact_attempted")):
+        if hit and not held_now:
             continue
         said = concerns.get("uncovered_claim", concerns)
         parts = (said.get("description"), said.get("where"), said.get("when"))
@@ -1020,6 +1045,10 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             # terminal. A card that can hold is never answered by this
             # return, which comes before the compare-and-swap; the hit opens
             # its own appeal below and that act engages the card.)
+            # (2026-12-03, issue #678: ~~"and only while her card cannot take
+            # `overlay_engage`"~~: and only while the act's emergency card or
+            # her card is held now (`_HELD_NOW`), checked in `_same_words`;
+            # released acts are passed over.)
             # (2026-11-30, issue 1063: and the emergency card the contest
             # it folds into was born on, if any, so the door seals the
             # render on that card: one emergency, one card, one page.)

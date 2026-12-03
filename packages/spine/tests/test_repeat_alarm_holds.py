@@ -770,10 +770,11 @@ class RepeatAlarmHolds(unittest.TestCase):
     def test_D4_A5_a_released_hold_and_a_card_that_flips_bound_her_appeals(self):
         """A-5 and D-4. Her first alarm meets a closed card; the card is
         reopened and her repeat holds it (her second appeal); a named human
-        then releases the hold. From here the card is released for good
-        (the overlay never returns to `none`; no performer re-engages it),
-        so every repeat folds into the act that held it, and closing and
-        reopening the card again and again adds no appeal and no act.
+        then releases her own card's hold (`own`). `first`'s born emergency
+        card was not released, so after `_release(card)` every repeat
+        passes over `own` (released) and folds into `first` (whose born
+        card is still held), and closing and reopening her card again and
+        again adds no appeal and no act (issue #678).
 
         Red on the base at the first `_holds_on_its_own`."""
         report, alarm, first = self._first_alarm_on_a_closed_card(
@@ -783,7 +784,7 @@ class RepeatAlarmHolds(unittest.TestCase):
         own = self._holds_on_its_own(report, alarm, [first])["appeal_id"]
         self._release(card)
         both = [first, own]
-        self._folds_into(report, alarm, own, appeals=both)
+        self._folds_into(report, alarm, first, appeals=both)
         for _ in range(3):
             # FIXTURE: a reopened card returns to its terminal by the
             # terminal organ (`reterminalize`), which needs a pinned
@@ -794,11 +795,11 @@ class RepeatAlarmHolds(unittest.TestCase):
                        "card_id = %s RETURNING card_id", db_util.TENANT, card)
             self.assertEqual(self._card(card),
                              ("handoff_confirmed", "closed_not_campus"))
-            self._folds_into(report, alarm, own, appeals=both)
+            self._folds_into(report, alarm, first, appeals=both)
             self.assertEqual(self._reopen(card).status_code, 200)
             self.assertEqual(self._card(card),
                              ("handoff_confirmed", "reopened_for_correction"))
-            self._folds_into(report, alarm, own, appeals=both)
+            self._folds_into(report, alarm, first, appeals=both)
         self.assertEqual(self._opened_on(card), 2)
 
 

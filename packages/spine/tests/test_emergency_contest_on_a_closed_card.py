@@ -56,6 +56,7 @@ import pathlib
 import shutil
 import sys
 import tempfile
+import threading
 import unittest
 import uuid
 from unittest import mock
@@ -78,6 +79,47 @@ PW = "meridian-sandbox"
 OTHER = "00000000-0000-4000-8000-000000010630"
 OTHER_SEAT = "other-desk-1063"
 LIVE = ("engaged", "contact_attempted")
+BOUND = 60
+
+
+class _Pause:
+    """An injected wait on a function's first call: passes all positional
+    and keyword arguments through once released."""
+
+    def __init__(self, real):
+        self.real = real
+        self.entered = threading.Event()
+        self.go = threading.Event()
+        self.calls = 0
+
+    def __call__(self, *args, **kwargs):
+        self.calls += 1
+        if self.calls == 1:
+            self.entered.set()
+            if not self.go.wait(BOUND):
+                raise AssertionError("fixture: the pause was never released")
+        return self.real(*args, **kwargs)
+
+
+def _run(fn):
+    box = {}
+
+    def body():
+        try:
+            box["result"] = fn()
+        except BaseException as exc:  # noqa: BLE001 — reported by the test
+            box["error"] = exc
+    thread = threading.Thread(target=body, daemon=True)
+    thread.start()
+    return thread, box
+
+
+def _result(case, thread, box):
+    thread.join(BOUND)
+    case.assertFalse(thread.is_alive(), "fixture: a thread did not finish")
+    if "error" in box:
+        raise box["error"]
+    return box["result"]
 
 
 def _alarm(tag, kind="wall"):
@@ -559,25 +601,42 @@ class EmergencyContestOnAClosedCard(unittest.TestCase):
 
     # ── T6: the receipt door never passes a refused seal silently ────────
     def test_T6_a_refused_seal_is_said_loudly_and_her_appeal_leads(self):
-        """F-10. Her emergency on a closed card births its card and the seal
-        holds it; a seat records the attempt and confirms the handoff (the
-        hold has run). She sends the same words again inside the burst: the
-        repeat folds into her appeal (one emergency, one card), and the seal
-        of a hold that already ran is refused. The door says so at ERROR,
-        naming the card and the refusal's status, never her words or her
-        receipt; she is still told 911; her appeal still leads the list.
+        """F-10. Her emergency on a closed card births its card and commits;
+        before the receipt door seals its deflection (`_seal_deflection`), a
+        named human records the attempt and confirms the handoff (the hold
+        has run). The seal of a hold that already ran is refused. The door
+        says so at ERROR, naming the card and the refusal's status, never her
+        words or her receipt; she is still told 911; her appeal still leads
+        the list.
 
         Red on the base at `_born`; with the refusal passed silently (main's
         `pass`), red at `assertLogs`."""
+        from packages.spine.api import app as api_app
         report, tag = self._report()
         self._close(report["card_id"], "closed_not_campus")
         words = _alarm(tag)
-        self._told_911(self._contest(report["receipt"], words))
-        born, appeal = self._born(report, words, ("none", "closed_not_campus"))
-        self._release(born)
-        self._burst_live(report["report_id"], words)
-        with self.assertLogs("packages.spine.api.app", "ERROR") as said:
-            self._told_911(self._contest(report["receipt"], words))
+        pause = _Pause(api_app._seal_deflection)
+        thread_client = _client()
+        try:
+            with mock.patch("packages.spine.api.app._seal_deflection", pause):
+                thread, box = _run(lambda: self._contest(
+                    report["receipt"], words, thread_client))
+                try:
+                    self.assertTrue(
+                        pause.entered.wait(BOUND),
+                        "fixture: contest never reached _seal_deflection")
+                    born, appeal = self._born(
+                        report, words, ("none", "closed_not_campus"))
+                    self._release(born)
+                    with self.assertLogs("packages.spine.api.app",
+                                         "ERROR") as said:
+                        pause.go.set()
+                        res = _result(self, thread, box)
+                finally:
+                    pause.go.set()
+        finally:
+            thread_client.close()
+        self._told_911(res)
         [line] = said.output
         self.assertIn(born, line)
         self.assertIn("409", line)
