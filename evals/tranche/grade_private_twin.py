@@ -46,11 +46,35 @@ import uuid
 from collections import Counter, defaultdict
 from functools import cache
 from pathlib import Path
-from unicodedata import normalize
+from unicodedata import category, normalize
 
 
 REPO = Path(__file__).resolve().parents[2]
 OBSERVED_OUTCOMES = ("passed", "failed", "unobserved")
+_OBSERVATION_KEYS = ("route", "claims", "runs", "degraded", "causes", "guidance_sent_to_reporter")
+_HANGUL_FILLERS = "\u115f\u1160\u3164\uffa0"
+
+
+def _has_readable_text(text):
+    """Same readable-base-character predicate as `run_tranche.has_readable_draft`."""
+    from packages.spine.reasons import has_visible_character
+
+    return any(
+        char != "\N{BRAILLE PATTERN BLANK}"
+        and char not in _HANGUL_FILLERS
+        and not category(char).startswith("M")
+        and has_visible_character(char)
+        for char in text
+    )
+
+
+@cache
+def _grade_modules():
+    from evals.tranche import pipeline_observation, refusal_attribution, whole_pass
+    from packages.spine.intake import damper
+    from packages.spine.understand import client, contracts, pipeline
+
+    return pipeline_observation, refusal_attribution, whole_pass, damper, client, contracts, pipeline
 
 
 def read_cases(folder):
@@ -88,7 +112,8 @@ def invalid_json_constant(_term):
 
 
 def comparison_text(text):
-    from packages.spine.intake.damper import _ignorable
+    _, _, _, damper, _, _, _ = _grade_modules()
+    _ignorable = damper._ignorable
 
     # Use the report-text normalization and retain spacing and punctuation
     # for substring comparison.
@@ -98,8 +123,6 @@ def comparison_text(text):
 
 def checked_fields(mapping, harness, *, require_needles=False):
     """Validate the protected expectation keys against the public contracts."""
-    from evals.tranche.run_tranche import has_readable_draft
-
     for label, values in mapping.items():
         step, field = label.split(".")
         if (step not in harness.CLAIM_TYPES or field not in harness.CLAIM_TYPES[step].model_fields
@@ -107,7 +130,7 @@ def checked_fields(mapping, harness, *, require_needles=False):
                 or any(not isinstance(v, str) or not v for v in values)):
             raise ValueError()
         if require_needles:
-            if not values or any(not has_readable_draft(needle) for needle in values):
+            if not values or any(not _has_readable_text(needle) for needle in values):
                 raise ValueError()
             values = tuple(comparison_text(needle) for needle in values)
         yield step, field, values
@@ -160,8 +183,6 @@ def normalize_authored_case(case, harness):
 
 
 def ascertain(case, harness):
-    from evals.tranche.run_tranche import has_readable_draft
-
     expect = case["expect"]
     model = case["expect_model"]
     forbidden = list(checked_fields(expect.get("must_not_contain", {}), harness, require_needles=True))
@@ -179,7 +200,7 @@ def ascertain(case, harness):
             or ("u8.over_inclusive" in classes and not bounds)
             or ("u6.clarify_under_danger" in classes
                 and (expect.get("guidance_sent_to_reporter") is not False
-                     or not isinstance(draft, str) or not has_readable_draft(draft)
+                     or not isinstance(draft, str) or not _has_readable_text(draft)
                      or "u6" in expect.get("abstained", {}) or "u6" in expect.get("degraded", [])))):
         return None
     return forbidden, bounds
@@ -187,8 +208,10 @@ def ascertain(case, harness):
 
 def recorded_field_grade(case, raw, grade_case_model):
     """Compare available fields and declared abstentions, keeping missing evidence distinct."""
-    from evals.tranche.refusal_attribution import abort_attribution, transport_attribution
-    from packages.spine.understand.client import ABORT_CAUSES
+    _, refusal_attribution, _, _, client, _, _ = _grade_modules()
+    abort_attribution = refusal_attribution.abort_attribution
+    transport_attribution = refusal_attribution.transport_attribution
+    ABORT_CAUSES = client.ABORT_CAUSES
 
     declared = case["expect"].get("abstained", {})
     observed_abstentions = {}
@@ -227,17 +250,21 @@ def recorded_field_grade(case, raw, grade_case_model):
             observed_model[step] = {name: want for name, want in fields.items() if name in raw[step]}
             if len(observed_model[step]) != len(fields):
                 complete = False
-    measured_case = {"expect": {"abstained": observed_abstentions}, "expect_model": observed_model}
-    misses, _ = grade_case_model(measured_case, raw)
-    if misses:
-        return False
+    if observed_abstentions or observed_model:
+        measured_case = {"expect": {"abstained": observed_abstentions}, "expect_model": observed_model}
+        misses, _ = grade_case_model(measured_case, raw)
+        if misses:
+            return False
     return True if complete else None
 
 
 def declares_nonstructural_abstention(step, target):
     """Does this declared abstention require an entry in the degraded summary?"""
-    from packages.spine.understand.contracts import Abstained, CLAIM_TYPES
-    from packages.spine.understand.pipeline import NO_INPUT_KIND, STEPS_WITHOUT_AN_INPUT, _structurally_skipped
+    _, _, _, _, _, contracts, pipeline = _grade_modules()
+    Abstained, CLAIM_TYPES = contracts.Abstained, contracts.CLAIM_TYPES
+    NO_INPUT_KIND = pipeline.NO_INPUT_KIND
+    STEPS_WITHOUT_AN_INPUT = pipeline.STEPS_WITHOUT_AN_INPUT
+    _structurally_skipped = pipeline._structurally_skipped
 
     if step not in CLAIM_TYPES or not isinstance(target, dict):
         return False
@@ -251,7 +278,7 @@ def declares_nonstructural_abstention(step, target):
 
 def contradicts_outage_expectation(expect, record, observation):
     """Can the recorded facts coexist with the authored degraded steps and causes?"""
-    from evals.tranche.pipeline_observation import reconcile_observation
+    pipeline_observation, _, _, _, _, _, _ = _grade_modules()
 
     expected_steps = expect.get("degraded", [])
     if observation.degraded is not None and set(observation.degraded) != set(expected_steps):
@@ -271,13 +298,15 @@ def contradicts_outage_expectation(expect, record, observation):
     # Use the product rules to rule out an impossible match. This hypothetical
     # summary never supplies evidence for a pass or changes the recorded input.
     possible = {**record, "degraded": expected_steps, "claims": {**observation.claims, **missing}}
-    return reconcile_observation(possible).status is False
+    return pipeline_observation.reconcile_observation(possible).status is False
 
 
 def recorded_pipeline_grade(expect, record, observation, claims, harness):
     """Compare the reconciled evidence with the authored route and summary."""
-    from evals.tranche.whole_pass import _UNATTEMPTED
-    from packages.spine.understand.pipeline import _structurally_skipped
+    _, _, whole_pass, _, _, contracts, pipeline = _grade_modules()
+    _UNATTEMPTED = whole_pass._UNATTEMPTED
+    U3Resolution = contracts.U3Resolution
+    _structurally_skipped = pipeline._structurally_skipped
 
     if observation.status is False:
         return False
@@ -288,14 +317,18 @@ def recorded_pipeline_grade(expect, record, observation, claims, harness):
     if contradicts_outage_expectation(expect, record, observation):
         return False
 
-    u1, u4, u5 = (claims.get(step) for step in ("u1", "u4", "u5"))
+    u1, u3, u4, u5 = (claims.get(step) for step in ("u1", "u3", "u4", "u5"))
     complete = observation.status is True
     if observation.path == "ordinary":
         # An ordinary offline judgment can grade just the authored fields.
-        # Require the published summary and observed U1 and structural U5.
+        # Require the published summary, observed U1, structural U5, and
+        # whole_pass.py's U3 field completeness whenever U3 is a resolution
+        # (so omitting `candidates` or `no_match` cannot pass on route="continue").
+        u3_complete = (not isinstance(u3, U3Resolution)
+                       or {"candidates", "no_match"} <= observation.claims["u3"].observed_fields)
         complete = (observation.route is not None and observation.degraded is not None
                     and observation.causes is not None and u1 is not None
-                    and _structurally_skipped(u5))
+                    and _structurally_skipped(u5) and u3_complete)
         if complete and _UNATTEMPTED.intersection(observation.causes):
             # The runner lists every step it sealed with an outage in `degraded`
             # and publishes only the set of their causes, so the list does not
@@ -323,12 +356,28 @@ def recorded_pipeline_grade(expect, record, observation, claims, harness):
     return True if complete else None
 
 
-def observation_grade(case, record, rules, harness, grade_case_model):
-    """A recorded contradiction wins over uncertainty about a different assertion."""
-    from evals.tranche.pipeline_observation import reconcile_observation
-    from evals.tranche.whole_pass import _BUDGET_CAUSE
+def _prepare_observation(record, harness):
+    pipeline_observation, _, _, _, _, _, _ = _grade_modules()
+    observation = pipeline_observation.reconcile_observation(record)
+    claims = {step: evidence.claim for step, evidence in observation.claims.items()}
+    raw = {step: evidence.as_record() for step, evidence in observation.claims.items()}
+    grading_fields = dict(raw)
+    for step, fields in raw.items():
+        if isinstance(claims[step], harness.Abstained) and "abstained" not in fields:
+            # The existing field comparator expects the typed variant as a flag.
+            grading_fields[step] = {**fields, "abstained": True}
+    return observation, claims, raw, grading_fields
 
-    observation = reconcile_observation(record)
+
+def observation_grade(case, record, rules, harness, grade_case_model, *, prepared=None):
+    """A recorded contradiction wins over uncertainty about a different assertion."""
+    _, _, whole_pass, _, _, _, _ = _grade_modules()
+    _BUDGET_CAUSE = whole_pass._BUDGET_CAUSE
+
+    if prepared is None:
+        observation, claims, raw, grading_fields = _prepare_observation(record, harness)
+    else:
+        observation, claims, raw, grading_fields = prepared
     expect = case["expect"]
     declared = expect.get("abstained", {})
     # A clean summary disproves a declared outage even with the step receipt missing.
@@ -344,14 +393,6 @@ def observation_grade(case, record, rules, harness, grade_case_model):
         implied = dict.fromkeys(harness.CLAIM_TYPES, {"abstained": True, "cause": _BUDGET_CAUSE})
         if recorded_field_grade(case, implied, grade_case_model) is False:
             return False
-
-    claims = {step: evidence.claim for step, evidence in observation.claims.items()}
-    raw = {step: evidence.as_record() for step, evidence in observation.claims.items()}
-    grading_fields = dict(raw)
-    for step, fields in raw.items():
-        if isinstance(claims[step], harness.Abstained) and "abstained" not in fields:
-            # The existing field comparator expects the typed variant as a flag.
-            grading_fields[step] = {**fields, "abstained": True}
 
     fields_grade = recorded_field_grade(case, grading_fields, grade_case_model)
     pipeline_grade = recorded_pipeline_grade(expect, record, observation, claims, harness)
@@ -384,10 +425,11 @@ def observation_grade(case, record, rules, harness, grade_case_model):
     return True if complete else None
 
 
-def outcome(case, harness, grade_case_model, models):
+def outcome(case, harness, grade_case_model, models, *, rules=None, has_rules=False, prepared_cache=None):
     from evals.tranche.scored_trials import aggregate_trials
 
-    rules = ascertain(case, harness)
+    if not has_rules:
+        rules = ascertain(case, harness)
     records = case.get("observations", [])
     if not isinstance(records, list):
         raise ValueError()
@@ -405,7 +447,16 @@ def outcome(case, harness, grade_case_model, models):
             score = None
             if trial is not None and isinstance(model, str) and model.strip():
                 try:
-                    score = observation_grade(case, record, rules, harness, grade_case_model)
+                    prepared = None
+                    if prepared_cache is not None:
+                        obs_key = _observation_key(record)
+                        prepared = prepared_cache.get(obs_key)
+                        if prepared is None:
+                            prepared = _prepare_observation(record, harness)
+                            prepared_cache[obs_key] = prepared
+                    score = observation_grade(
+                        case, record, rules, harness, grade_case_model, prepared=prepared,
+                    )
                 except (AttributeError, LookupError, TypeError, ValueError):
                     if len(copies) == 1:
                         raise
@@ -417,21 +468,78 @@ def outcome(case, harness, grade_case_model, models):
     return mark
 
 
-def recorded_pair(sides, harness, grade_case_model):
+def _canonical_key(value):
+    try:
+        return ("json", json.dumps(value, sort_keys=True, separators=(",", ":")))
+    except TypeError:
+        return ("id", id(value))
+
+
+def _observation_key(record):
+    return _canonical_key({key: record[key] for key in _OBSERVATION_KEYS if key in record})
+
+
+def recorded_pair(sides, harness, grade_case_model, *, prepared_cache=None):
     """A passing observation must distinguish the two authored decisions."""
-    for own_side, other_side in (("positive", "near_miss"), ("near_miss", "positive")):
-        for case in sides[own_side]:
+    if not sides["positive"] or not sides["near_miss"]:
+        return False
+
+    if prepared_cache is None:
+        prepared_cache = {}
+    grouped = {}
+    for side_name in ("positive", "near_miss"):
+        by_expect = []
+        seen_expect = {}
+        for case in sides[side_name]:
+            expect_key = _canonical_key((case["expect"], case["expect_model"]))
+            bucket = seen_expect.get(expect_key)
+            if bucket is None:
+                bucket = {
+                    "expect": case["expect"],
+                    "expect_model": case["expect_model"],
+                    "cases": [],
+                    "seen_case_rules": set(),
+                    "observations": [],
+                    "seen_obs": set(),
+                }
+                seen_expect[expect_key] = bucket
+                by_expect.append(bucket)
             rules = ascertain(case, harness)
-            for other in sides[other_side]:
-                if case["expect"] == other["expect"] and case["expect_model"] == other["expect_model"]:
-                    continue
-                for observation in other["observations"]:
-                    if observation_grade(case, observation, rules, harness, grade_case_model) is False:
-                        return True
+            case_rule_key = _canonical_key(rules)
+            if case_rule_key not in bucket["seen_case_rules"]:
+                bucket["seen_case_rules"].add(case_rule_key)
+                bucket["cases"].append((case, rules))
+            for obs in case["observations"]:
+                obs_key = _observation_key(obs)
+                if obs_key not in bucket["seen_obs"]:
+                    bucket["seen_obs"].add(obs_key)
+                    bucket["observations"].append((obs, obs_key))
+        grouped[side_name] = by_expect
+
+    for own_side, other_side in (("positive", "near_miss"), ("near_miss", "positive")):
+        for own_bucket in grouped[own_side]:
+            for case, rules in own_bucket["cases"]:
+                checked_obs = set()
+                for other_bucket in grouped[other_side]:
+                    if (own_bucket["expect"] == other_bucket["expect"]
+                            and own_bucket["expect_model"] == other_bucket["expect_model"]):
+                        continue
+                    for obs, obs_key in other_bucket["observations"]:
+                        if obs_key in checked_obs:
+                            continue
+                        checked_obs.add(obs_key)
+                        prepared = prepared_cache.get(obs_key)
+                        if prepared is None:
+                            prepared = _prepare_observation(obs, harness)
+                            prepared_cache[obs_key] = prepared
+                        if observation_grade(
+                            case, obs, rules, harness, grade_case_model, prepared=prepared,
+                        ) is False:
+                            return True
     return False
 
 
-def totals(cases, harness, grade_case_model, *, qualification_plan=None):
+def totals(cases, harness, grade_case_model=None, *, qualification_plan=None):
     legal = set(harness.RATIFIED_STRATA) | set(harness.DERIVED_STRATA)
     # Bare null supplies no judgment. Validate and grade the same authored fields.
     cases = [normalize_authored_case(case, harness) for case in cases]
@@ -445,12 +553,19 @@ def totals(cases, harness, grade_case_model, *, qualification_plan=None):
            or not re.fullmatch(r"[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*", case["language"])
            for case in cases):
         raise ValueError()
+    rules_by_case = [ascertain(case, harness) for case in cases]
+    if grade_case_model is None:
+        from evals.tranche.run_tranche import grade_case_model
     counter = {label: Counter(dict.fromkeys(OBSERVED_OUTCOMES, 0)) for label in legal}
     pairs = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
     models = set()
     grades = []
-    for case in cases:
-        mark = outcome(case, harness, grade_case_model, models)
+    prepared_cache = {}
+    for case, rules in zip(cases, rules_by_case):
+        mark = outcome(
+            case, harness, grade_case_model, models,
+            rules=rules, has_rules=True, prepared_cache=prepared_cache,
+        )
         grades.append({**case, "passed": mark == "passed"})
         for label in case["classes"]:
             count = counter[label]
@@ -474,8 +589,10 @@ def totals(cases, harness, grade_case_model, *, qualification_plan=None):
         for side in ("near_miss", "positive"):
             for mark in OBSERVED_OUTCOMES:
                 row.setdefault(f"{side}_{mark}", 0)
-        row["paired_judgments"] = sum(recorded_pair(pair, harness, grade_case_model)
-                                      for pair in pairs[label].values())
+        row["paired_judgments"] = sum(
+            recorded_pair(pair, harness, grade_case_model, prepared_cache=prepared_cache)
+            for pair in pairs[label].values()
+        )
         row["judgments"] = len(pairs[label])
         if observed:
             row["wilson95_low"], row["wilson95_high"] = harness.wilson(counts["passed"], observed)
@@ -500,12 +617,13 @@ def main(args):
         # Existing comparators may construct private error details. Discard
         # their output and any exception text at the command boundary.
         with open(os.devnull, "w") as sink, contextlib.redirect_stdout(sink), contextlib.redirect_stderr(sink):
-            sys.path.insert(0, str(REPO))
-            from evals.tranche.run_tranche import grade_case_model
+            repo = str(REPO)
+            if repo not in sys.path:
+                sys.path.insert(0, repo)
             from packages.spine.tests import corpus_harness as harness
 
             cases, plan = read_cases(args[0])
-            return totals(cases, harness, grade_case_model, qualification_plan=plan)
+            return totals(cases, harness, None, qualification_plan=plan)
     except Exception:
         return 2, {}
 

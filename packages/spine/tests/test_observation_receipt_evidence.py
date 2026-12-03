@@ -124,7 +124,7 @@ class ObservationReceiptEvidenceTest(unittest.TestCase):
             with self.subTest(omitted_transport_detail=missing_transport):
                 self.assertIs(read(missing_transport), None)
 
-        for empty_detail in (None, ""):
+        for empty_detail in (None, "", "   ", "\t\n", "\u200b"):
             with self.subTest(contradictory_transport_detail=empty_detail):
                 bad_transport = Abstained(cause="transport_error", failure_kind=None, detail=empty_detail)
                 self.assertIs(read(bad_transport), False)

@@ -18,6 +18,8 @@ empty `detail` contradicts the pipeline (`False`).
 """
 from collections.abc import Mapping
 
+from packages.spine.reasons import has_visible_character
+
 
 def abort_attribution(recorded: Mapping) -> bool | None:
     """Read the evidence for a recorded refusal or client deadline.
@@ -38,14 +40,14 @@ def transport_attribution(recorded: Mapping) -> bool | None:
     """Read the evidence for a recorded transport failure.
 
     An omitted `detail` (such as a compact or sealed envelope) reads as not
-    established (`None`); an explicit null or empty `detail` contradicts
-    the pipeline (`False`); a non-empty string `detail` establishes
-    consistency (`True`).
+    established (`None`); an explicit null, empty, whitespace-only, or
+    invisible-only `detail` contradicts the pipeline (`False`); a string
+    `detail` with a visible character establishes consistency (`True`).
     """
     if "detail" not in recorded:
         return None
     detail = recorded["detail"]
-    return True if isinstance(detail, str) and bool(detail) else False
+    return True if isinstance(detail, str) and has_visible_character(detail) else False
 
 
 def refusal_attribution(recorded: Mapping) -> bool | None:

@@ -179,6 +179,38 @@ class WholePass(unittest.TestCase):
                     record["claims"]["u5"][field] = None if value == "null" else value
                 self.assertEqual(grade("u1.ordinary_relevant", expect, record), mark)
 
+    def test_partial_u3_omitting_candidates_or_no_match_fails_closed(self):
+        expect = {"route": "continue", "degraded": []}
+        full_u3 = {
+            "confidence": 0.9,
+            "rationale": "Fictional graph match.",
+            "graph_release_ref": "example-graph-v1",
+            "candidates": [{"entity_ref": "example-lamp", "rank": 1, "score": 0.95}],
+            "no_match": False,
+        }
+        complete = ordinary()
+        complete["claims"]["u3"] = dict(full_u3)
+        self.assertEqual(grade("u1.ordinary_relevant", expect, complete), "passed")
+
+        for omitted in (("candidates",), ("no_match",), ("candidates", "no_match")):
+            with self.subTest(omitted=omitted):
+                partial = ordinary()
+                partial["claims"]["u3"] = {k: v for k, v in full_u3.items() if k not in omitted}
+                self.assertEqual(grade("u1.ordinary_relevant", expect, partial), "unobserved")
+                # An independently observed contradiction still fails the case.
+                partial["route"] = "triage_review"
+                self.assertEqual(grade("u1.ordinary_relevant", expect, partial), "failed")
+
+        # Omitting `candidates` while recording `no_match=True` still contradicts route="continue".
+        contradicted = ordinary()
+        contradicted["claims"]["u3"] = {
+            "confidence": 0.9,
+            "rationale": "Fictional no-match.",
+            "graph_release_ref": "example-graph-v1",
+            "no_match": True,
+        }
+        self.assertEqual(grade("u1.ordinary_relevant", expect, contradicted), "failed")
+
 
 if __name__ == "__main__":
     unittest.main()

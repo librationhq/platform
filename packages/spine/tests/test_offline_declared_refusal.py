@@ -97,7 +97,7 @@ class DeclaredRefusal(unittest.TestCase):
                 self.assertEqual(grade(receipt), "failed")
 
     def test_declared_transport_error_requires_non_empty_detail(self):
-        for bad in (transport(None), transport("")):
+        for bad in (transport(None), transport(""), transport("   "), transport("\t\n"), transport("\u200b")):
             with self.subTest(detail=bad["detail"]):
                 self.assertEqual(grade(bad), "failed")
         omitted = {"abstained": True, "cause": "transport_error", "failure_kind": None}

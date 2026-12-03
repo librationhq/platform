@@ -1,12 +1,20 @@
 """The private CLI sees only generated fictional cases and observations here."""
+import contextlib
 import copy
+import io
 import json
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from collections import Counter
 from pathlib import Path
+from unittest.mock import patch
+
+from evals.tranche import grade_private_twin, pipeline_observation
+from evals.tranche.run_tranche import grade_case_model
+from packages.spine.tests import corpus_harness
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -125,14 +133,45 @@ class PrivateTwinGrade(unittest.TestCase):
                 path = Path(folder) / f"private-filename-marker-{index}.json"
                 path.write_text("{" + CUSTODY_MARKER if malformed else json.dumps(payload), encoding="utf-8")
                 paths.append(path)
-            args = [sys.executable, str(SCRIPT)]
-            result = subprocess.run(args + [folder] if arg else args, cwd=ROOT,
-                                    capture_output=True, text=True, timeout=15)
+            stdout, stderr = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                status, report = grade_private_twin.main([folder] if arg else [])
+            rendered = json.dumps(report, sort_keys=True, allow_nan=False)
         for hidden in (CUSTODY_MARKER, CASE_ID, *(path.name for path in paths), folder, CANARY,
                        "fictional-model-marker", "fictional-judgment"):
-            self.assertNotIn(hidden, result.stdout + result.stderr)
-        self.assertEqual(result.stderr, "")
-        return result.returncode, json.loads(result.stdout)
+            self.assertNotIn(hidden, rendered + stdout.getvalue() + stderr.getvalue())
+        self.assertEqual(stdout.getvalue(), "")
+        self.assertEqual(stderr.getvalue(), "")
+        return status, json.loads(rendered)
+
+    def test_cli_subprocess_entrypoint_smoke(self):
+        valid = fictional_case()
+        valid["observations"] = [observation(n) for n in (1, 2, 3)]
+        for mode, cases, malformed, expected_rc in (
+            ("valid", [valid], False, 1),
+            ("malformed", [valid], True, 2),
+        ):
+            with self.subTest(mode=mode):
+                with tempfile.TemporaryDirectory() as folder:
+                    path = Path(folder) / "private-filename-marker-0.json"
+                    path.write_text(
+                        "{" + CUSTODY_MARKER if malformed else json.dumps(document(cases)),
+                        encoding="utf-8",
+                    )
+                    result = subprocess.run(
+                        [sys.executable, "-B", str(SCRIPT), folder],
+                        cwd=ROOT, capture_output=True, text=True, timeout=15,
+                    )
+                for hidden in (CUSTODY_MARKER, CASE_ID, path.name, folder, CANARY,
+                               "fictional-model-marker", "fictional-judgment"):
+                    self.assertNotIn(hidden, result.stdout + result.stderr)
+                self.assertEqual(result.stderr, "")
+                self.assertEqual(result.returncode, expected_rc)
+                parsed = json.loads(result.stdout)
+                if malformed:
+                    self.assertEqual(parsed, {})
+                else:
+                    self.assertEqual(parsed[STRATUM]["passed"], 1)
 
     def test_only_public_stratum_totals_leave_the_cli(self):
         case = fictional_case()
@@ -341,7 +380,7 @@ class PrivateTwinGrade(unittest.TestCase):
 
         near = copy.deepcopy(case)
         near.update(id="fictional-near", near_miss=True)
-        near["expect_model"]["u7"] = {"affected": ["lamp"], "source_and_timestamp": "Fictional report"}
+        near["expect_model"]["u7"] = {"affected": ["lamp"], "source_and_timestamp": "member_web 2026-09-01T10:00:00Z"}
         for side, field in ((case, "location_or_asset"), (near, "source_and_timestamp")):
             for record in side["observations"]:
                 record["claims"]["u7"]["affected"] = ["lamp"]
@@ -412,3 +451,45 @@ class PrivateTwinGrade(unittest.TestCase):
                     sample["observations"][wrong]["guidance_sent_to_reporter"] = True
                 rc, rows = self.run_grade(cases)
                 self.assertEqual((rc, rows[label]["failed"], rows[label]["unobserved"]), (1, 2, 0))
+
+    def test_recorded_pair_memoizes_and_scales_within_budget(self):
+        def make_case(index, near):
+            claims = {
+                "u1": {
+                    "confidence": 0.9, "rationale": f"Fictional rationale {index}.",
+                    "campus_relevant": True, "emergency_like": False, "person_implicating": False,
+                },
+                "u5": {"abstained": True, "cause": "not_dispatched", "failure_kind": "no_recall_producer"},
+            }
+            obs = [
+                {"trial": t, "model_id": "fictional-model", "route": "continue",
+                 "degraded": [], "causes": [], "claims": copy.deepcopy(claims)}
+                for t in (1, 2, 3)
+            ]
+            model = {"u1": {"campus_relevant": True}} if not near else {"u1": {"emergency_like": False}}
+            return {
+                "id": f"fictional-pair-{int(near)}-{index}",
+                "classes": ["u1.ordinary_relevant"], "language": "en",
+                "near_miss": near, "judgment": "fictional-scaling-judgment",
+                "expect": {"route": "continue", "degraded": []},
+                "expect_model": model, "observations": obs,
+            }
+
+        k = 30
+        non_distinguishing = {
+            "positive": [make_case(i, False) for i in range(k)],
+            "near_miss": [make_case(i, True) for i in range(k)],
+        }
+        real_reconcile = pipeline_observation.reconcile_observation
+        with patch.object(pipeline_observation, "reconcile_observation", wraps=real_reconcile) as spy:
+            started = time.perf_counter()
+            paired = grade_private_twin.recorded_pair(non_distinguishing, corpus_harness, grade_case_model)
+            elapsed_ms = (time.perf_counter() - started) * 1000.0
+        self.assertFalse(paired)
+        # Memoization keeps reconciliation strictly O(K) instead of O(K^2 * trials).
+        self.assertLessEqual(spy.call_count, 2 * k)
+        self.assertLess(elapsed_ms, 100.0)
+
+        distinguishing = copy.deepcopy(non_distinguishing)
+        distinguishing["positive"][-1]["observations"][0]["claims"]["u1"]["emergency_like"] = True
+        self.assertTrue(grade_private_twin.recorded_pair(distinguishing, corpus_harness, grade_case_model))
