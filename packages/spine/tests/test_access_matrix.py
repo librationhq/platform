@@ -251,9 +251,17 @@ class AccessMatrixTest(unittest.TestCase):
         printing a diff, because the rubber-stamp failure mode is the
         one this file most has to survive."""
         self.assertEqual(
-            len(self.surfaces), 95,
+            len(self.surfaces), 96,
             f"the surface count moved to {len(self.surfaces)}. A table or "
-            "view entered or left the system. (94→95 on 2026-12-01, measured "
+            "view entered or left the system. (95→96 on 2026-12-03, for "
+            "issue #486's carrier_sms_inbound_dedup (0153): "
+            "intake_meta.sms_inbound_dedup, per-tenant carrier SMS "
+            "message-ID dedup cache, tenant-scoped, RLS-ENABLED and "
+            "RLS-FORCED, no explicit GRANT to any matrix role, spine_app "
+            "S/I/U/D via 0116 DEFAULT PRIVILEGES. Holds message_sid, "
+            "disposition, reply, emergency_redirect, and expiry only — "
+            "never a phone number, member ref, or message body. Before: "
+            "94→95 on 2026-12-01, measured "
             "on the merge of main 2045cc62 for issues #1041/#560's "
             "a_follow_up_names_the_seat_that_holds_it: "
             "spine.last_inch_holders, which seat holds a last-inch "
