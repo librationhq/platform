@@ -3440,6 +3440,133 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
             )
         self.assertGreaterEqual(trials_run, 3000)
 
+    def test_r23_quadratic_dos_claim_barriers_monotonicity_fw_xml_and_html_safe_controls(self):
+        refused = {"coverage": "partial", "channels": [], "instants": [], "invalid": False}
+
+        def recognize_uncapped(value, *, clocks_only=False):
+            receipt = u7_receipt._Receipt(CHANNELS)
+            receipt.text(value, clocks_only=clocks_only)
+            return receipt.result("partial" if receipt.partial else "complete")
+
+        # Side-Kick R22 [P1-1]: Three O(N^2) algorithmic DoS cures (XML unwind, angle has_barrier, fullwidth has_barrier).
+        r23_dos_vectors = (
+            ("p1_1_xml_tz_ut_300", "at 20260814T02Z " + "<tz><ut>" * 300 + "</tz>" * 300),
+            ("p1_1_xml_tz_ut_600", "at 20260814T02Z " + "<tz><ut>" * 600 + "</tz>" * 600),
+            ("p1_1_xml_tz_a_300", "at 20260814T02Z " + "<tz><a>" * 300 + "</tz>" * 300),
+            ("p1_1_xml_nstz_x_300", "at 20260814T02Z " + "<ns:tz><x>" * 300 + "</ns:tz>" * 300),
+            ("p1_1_xml_quoted_tz_ut_300", 'at 20260814T02Z "' + "<tz><ut>" * 300 + "</tz>" * 300 + '"'),
+            ("p1_1_angle_empty_obj_160", ("at 20260814T02Z < {} " * 160) + (" > " * 160)),
+            ("p1_1_angle_nested_160", ("at 20260814T02Z < " * 160) + (" > " * 160)),
+            ("p1_1_angle_obj_clock_160", ('{"at":"20260814T02Z"} < ' * 160) + (" > " * 160)),
+            ("p1_1_angle_in_tz_160", '<tz value="-05:00">' + ("at 20260814T02Z < {} " * 160) + (" > " * 160) + "</tz>"),
+            ("p1_1_fw_180", ("at 20260814T02Z \uff3b " * 180) + (" \uff3d " * 180)),
+            ("p1_1_fw_600_15kb", ("at 20260814T02Z \uff3b " * 600) + (" \uff3d " * 600)),
+            ("p1_1_fw_in_tz_180", '<tz value="-05:00">' + ("at 20260814T02Z \uff3b " * 180) + (" \uff3d " * 180) + "</tz>"),
+        )
+        for name, payload in r23_dos_vectors:
+            with self.subTest(dos=name):
+                t0 = time.perf_counter()
+                obs = recognize_uncapped(payload)
+                elapsed_ms = (time.perf_counter() - t0) * 1000.0
+                self.assertIn(obs["coverage"], ("complete", "partial"))
+                self.assertLess(elapsed_ms, 50.0, f"slow {name} ({elapsed_ms:.2f} ms)")
+
+        # Side-Kick R22 [P1-2]: Pure-ASCII & fullwidth claim-swallowing + invalid: True -> False preservation.
+        for p1_2_tail, exp_channels, exp_invalid in (
+            ('<tz> -05:00 </tz><tz> "channel: member_web" </tz>', ["member_sms", "member_web"], False),
+            ('<tz> -05:00 </tz><tz> "channel: bogus" </tz>', ["member_sms"], True),
+            ('<tz> -05:00 </tz><tz> "source: member_web" </tz>', ["member_sms", "member_web"], False),
+            ('<tz> -05:00 </tz><tz> "source: bogus" </tz>', ["member_sms"], True),
+            ('<tz> -05:00 </tz><tz> "source_channel: member_web" </tz>', ["member_sms", "member_web"], False),
+            ('<tz> -05:00 </tz><tz> "source_channel: bogus" </tz>', ["member_sms"], True),
+            ('\uff1ctz\uff1e -05:00 \uff1c/tz\uff1e\uff1ctz\uff1e "channel: member_web" \uff1c/tz\uff1e', ["member_sms", "member_web"], False),
+            ('\uff1ctz\uff1e -05:00 \uff1c/tz\uff1e\uff1ctz\uff1e "channel: bogus" \uff1c/tz\uff1e', ["member_sms"], True),
+            ('\uff1ctz channel="member_web" value="-05:00"/\uff1e', ["member_sms", "member_web"], False),
+            ('\uff1ctz channel="bogus" value="-05:00"/\uff1e', ["member_sms"], True),
+        ):
+            with self.subTest(p1_2=p1_2_tail):
+                r_tail = u7_receipt.recognize(p1_2_tail, CHANNELS)
+                r_full = u7_receipt.recognize(f"channel: member_sms, received: {STAMP} {p1_2_tail}", CHANNELS)
+                self.assertEqual(r_full["instants"], [], r_full)
+                self.assertEqual(r_full["channels"], exp_channels, (r_full, r_tail))
+                self.assertEqual(r_full["invalid"], exp_invalid, (r_full, r_tail))
+                self.assertEqual(r_full["invalid"], r_tail["invalid"], (r_full, r_tail))
+                self.assertEqual(sorted(set(r_tail["channels"]) | {"member_sms"}), r_full["channels"])
+
+        # Side-Kick R22 [P1-2] clocks_only Phase 2 empty-quote invalid=True preservation.
+        for co_tail in (
+            '"" -05:00 received: 2026-08-14T03:15:00Z',
+            '"" -05:00 2026-08-14T03:15:00Z',
+            '/ "" -05:00 received: 2026-08-14T03:15:00Z',
+            ', "" -05:00 received: 2026-08-14T03:15:00Z',
+            '"" EST received: 2026-08-14T03:15:00Z',
+            '"" tz: -05:00 received: 2026-08-14T03:15:00Z',
+            '"  " -05:00 received: 2026-08-14T03:15:00Z',
+        ):
+            with self.subTest(p1_2_clocks_only=co_tail):
+                r_solo = recognize_uncapped(co_tail, clocks_only=True)
+                r_full = recognize_uncapped(f"{STAMP} {co_tail}", clocks_only=True)
+                self.assertTrue(r_solo["invalid"], r_solo)
+                self.assertTrue(r_full["invalid"], (r_solo, r_full))
+                self.assertEqual(r_full["instants"], r_solo["instants"], (r_solo, r_full))
+                r_json = u7_receipt.recognize(json.dumps({"received": f"{STAMP} {co_tail}"}), CHANNELS)
+                self.assertTrue(r_json["invalid"], r_json)
+                self.assertEqual(r_json["instants"], r_solo["instants"], r_json)
+
+        # Side-Kick R22 [P1-3]: Pure-ASCII prefix-monotonicity regressions (ALL MUST REFUSE).
+        for p1_3_tail in (
+            "tz: 0500.",
+            "tz: 05:00;",
+            "tz: 0500!",
+            "tz: 05:00?",
+            '/ (<tz value="-05:00"/>)>',
+            'tz: (<tz value="-05:00"/>)>',
+            '"(<tz value=\\"-05:00\\"/>)>"',
+            '/ (<tz value="-05:00"/>)x',
+            '"(<tz value=\\"-05:00\\"/>)x"',
+            'tz: (<tz value="-05:00"/>)x',
+            "[]<ns:tz>-05:00</ns:tz>",
+            "{}<ns:tz>-05:00</ns:tz>",
+            '""<ns:tz>-05:00</ns:tz>',
+            "()<ns:tz>-05:00</ns:tz>",
+            '/ []<tz value="-05:00"/>',
+            '<+04>-4',
+            '<-03>3',
+            '<EST>5',
+            '<tz>0001</tz>',
+            '<tz>0500</tz>',
+            '<td>-05:00</td>',
+        ):
+            case = f"received: {STAMP} {p1_3_tail}"
+            with self.subTest(p1_3=p1_3_tail):
+                self.assertEqual(u7_receipt.recognize(case, CHANNELS), refused)
+                self.assertEqual(recognize_uncapped(case), refused)
+
+        # Side-Kick R22 [P1-4] & [P2]: Fullwidth element-form XML & common lowercase HTML numeric tag safe controls.
+        for safe_r23 in (
+            "\uff1ctz\uff1e\uff1cid\uff1e1234\uff1c/id\uff1e\uff1c/tz\uff1e",
+            "\uff1ctz\uff1e\uff1ccode\uff1e0001\uff1c/code\uff1e\uff1c/tz\uff1e",
+            "tz: \uff1ctz\uff1e\uff1cid\uff1e1234\uff1c/id\uff1e\uff1c/tz\uff1e",
+            "\uff1ccode\uff1e0001\uff1c/code\uff1e",
+            "\uff1ctd\uff1e0001\uff1c/td\uff1e",
+            "<td>0001</td>",
+            "<div>2026</div>",
+            "<h1>2026</h1>",
+            "<span>1234</span>",
+            "<code>0001</code>",
+            '"<td>0001</td>"',
+            '"<code>0001</code>"',
+            '"(<tz id=\\"1234\\"/>)>"',
+            '"(<tz id=\\"1234\\"/>)x"',
+            "[]<ns:tz><id>1234</id></ns:tz>",
+        ):
+            case = f"received: {STAMP} {safe_r23}"
+            with self.subTest(safe_r23=safe_r23):
+                obs = u7_receipt.recognize(case, CHANNELS)
+                self.assertEqual(obs["instants"], [STAMP], obs)
+                self.assertFalse(obs["invalid"], obs)
+                self.assertEqual(recognize_uncapped(case), obs)
+
     def test_deterministic_fuzz_never_raises_unhandled_exceptions(self):
         rng = random.Random(773)
         atoms = [
