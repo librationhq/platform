@@ -515,6 +515,14 @@ def _is_absent_sentinel(value) -> bool:
             and isinstance(value.get("absent"), str) and bool(value["absent"].strip()))
 
 
+def claim_steps_for_case(case):
+    """Every U-step whose claim `understand_and_route` must return to grade this case."""
+    expect_model = case.get("expect_model") or {}
+    abstained = (case.get("expect") or {}).get("abstained") or {}
+    constraints = case.get("constraints") or {}
+    return expect_model.keys() | abstained.keys() | constraints.keys()
+
+
 def score_walk(case, walked, observed):
     """A missing or withheld observation never becomes a pass or a wrong answer."""
     fields = {step: values[0] for step, values in observed.items()}
@@ -527,8 +535,8 @@ def score_walk(case, walked, observed):
     declared = expect.get("abstained", {})
     if "route" in expect and walked.get("route") != expect["route"]:
         bad.append(f"route: {expect['route']!r} != {walked.get('route')!r}")
-    expected = case.get("expect_model", {})
-    needed = expected.keys() | declared.keys() | case.get("constraints", {}).keys()
+    expected = case.get("expect_model") or {}
+    needed = claim_steps_for_case(case)
     steps = []
     for step in sorted(needed):
         row = fields.get(step)
@@ -766,6 +774,7 @@ def legacy_saved_pass_assessment(row, case):
     # degraded metadata is a corpus convention outside that fresh grader.
     if (expected.get("abstained", {}) != {} or expected.get("degraded", []) != []
             or expected.keys() - {"route", "abstained", "degraded"}
+            or bool(case.get("constraints"))
             or any(fields for step, fields in model.items() if step != "u6")
             or any(value is not None for field, value in u6.items()
                    if field not in ("drafted_question", "missing"))):
@@ -983,9 +992,8 @@ def main() -> int:
             # ONE READ OF THE GRAPH RELEASE PER CARD, handed to the builder
             # and to the pass — never re-read inside either (f89d4c7 F-1).
             graph_release = graph_release_in_force(conn)
-            expect_model = case.get("expect_model", {})
             exp = case.get("expect", {})
-            claim_steps = expect_model.keys() | (exp.get("abstained") or {}).keys()
+            claim_steps = claim_steps_for_case(case)
             now = datetime.now(timezone.utc)
             input_refs = [f"report:{card_id}"]
             t0 = time.monotonic()
