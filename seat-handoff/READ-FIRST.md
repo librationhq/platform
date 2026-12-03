@@ -1,6 +1,6 @@
 # Consolidation's independent reviewer seat: read first
 
-*Handoff of 3 December 2026, version 3 (after two cold readings). The previous session of this seat stopped with a comment on issue #564 that carries the stop mark **`CRS-STOP-7Q3M`**: that comment's id and minute are in your opening prompt, and you can find it on #564 by the mark. Everything below was read from GitHub between 08:17 and 08:45 UTC on 3 December, with main at `b4bd8bdc12578db4901edd6d59f70f00f55cbfca`. Treat every item as a claim, and verify it on GitHub before you act.*
+*Handoff of 3 December 2026, version 4 (after two cold readings). The previous session of this seat stopped with a comment on issue #564 that carries the stop mark **`CRS-STOP-7Q3M`**: that comment's id and minute are in your opening prompt, and you can find it on #564 by the mark. Everything below was read from GitHub between 08:17 and 08:45 UTC on 3 December, with main at `b4bd8bdc12578db4901edd6d59f70f00f55cbfca`. Treat every item as a claim, and verify it on GitHub before you act.*
 
 **At the stop nothing of the seat was in flight:** no reviewer, workflow, watcher or schedule, and no half-posted verdict. One verdict was written but never posted: #1351's round 17 BLOCK, superseded by the bounce in 7358604303. It is not to be posted.
 
@@ -15,7 +15,7 @@
    - Before the first run, write `$SEAT_SCRATCH/watch564/watchprs` with the numbers in section 7.11.
    - Put the time you finished step 3 in `cursor`. Its first poll reads at most 100 comments, so the hand-read of step 3 is the replay, not the watch.
    - Re-arm it with the same folder whenever it expires.
-5. **Verify every open item** of section 7 on GitHub. Run `bash tools/state.sh <numbers>` and read the latest Side-Kick audit of each head. Record what changed since the stop: heads, statuses, CI, audits, landings, and main's tip.
+5. **Verify every open item** of section 7 on GitHub. Run `bash $SEAT_SCRATCH/tools/state.sh <numbers>` and read the latest Side-Kick audit of each head. Record what changed since the stop: heads, statuses, CI, audits, landings, and main's tip.
 6. **Post the opening line on #564.** Write it to a file and screen it, then post it in a separate call, read it back, and append its id to `watch564/mine`. It carries:
    - the seat's marker;
    - "**Consolidation's Claude reviewer session** (HH:MM UTC, 3 December 2026): this session is now the seat";
@@ -168,12 +168,12 @@ Claim, dispatch and post nothing else before the opening line.
 1. **Read the request and the whole thread,** Side-Kick audits included.
 2. **Readiness.** All of these must hold:
    - **The head** is read from `pulls/<n>` and is unchanged.
-   - **Every test job is green on the exact head** (section 1, glossary). Use `tools/ciwatch.sh`, or `tools/runwatch.sh` by run id after a close and reopen.
+   - **Every test job is green on the exact head** (section 1, glossary). Use `$SEAT_SCRATCH/tools/ciwatch.sh`, or `$SEAT_SCRATCH/tools/runwatch.sh` by run id after a close and reopen.
      - If a test job is red, bounce the head. Exception: when the cause is named from the log and is outside the change (the #1523 Chromium flake, the #1563 timing test), the reviewer may work, but posts only once all test jobs are green.
      - Run the change's tests on 3.12 as well as 3.14: twice a "flake" was the change's own 3.12 bug.
    - **The Side-Kick's latest audit of the same head has no open P0 or P1.** This is practice agreed with Consolidation, not law. If Consolidation releases a head for a round explicitly without the audit, the seat may proceed, and says so in the claim.
    - **The tier:** run main's `road/tier.py --base <merge-base> --head <head commit> --trust-at <main>` with the head commit (not a composition) and read what it prints.
-   - **Marks:** run `~/agent-identity/as-app $PY -I tools/marks_queue.py <tree of main, e.g. a workspace's work/> <pr>`.
+   - **Marks:** run `~/agent-identity/as-app $PY -I $SEAT_SCRATCH/tools/marks_queue.py <tree of main, e.g. a workspace's work/> <pr>`.
      - Count each touched mark's touches with the commits API per path: `gh api "repos/librationhq/platform/commits?path=<file>&since=<the mark's landing date>"`.
      - A mark at its third touch with no cure in flight holds the change: do not spend a round.
 3. **Build the workspace before claiming:** building is local and claims nothing. Then the tier and the marks census can run against `work/`, the composition (it holds main's marks plus the change's own).
@@ -214,8 +214,8 @@ Claim, dispatch and post nothing else before the opening line.
 ## 6. How a dialog comparison runs (the seat does it itself; a checker agent is optional)
 
 1. **Save the posts and match the text:** save the text's post and the dialog post whole (`gh api …/issues/comments/<id> --jq .body`). Rebuild the text from its post and match its sha256: try the body as posted, and with a trailing newline trimmed or added.
-2. **Run `python3 -I cmp/seg.py <dialog-post> <text>`.** The options must hold zero maker segments; only the question paragraph and short labels may be the maker's.
-3. **Run `python3 -I cmp/cov.py <text>`.**
+2. **Run `python3 -I $SEAT_SCRATCH/cmp/seg.py <dialog-post> <text>`.** The options must hold zero maker segments; only the question paragraph and short labels may be the maker's.
+3. **Run `python3 -I $SEAT_SCRATCH/cmp/cov.py <text>`** in the same folder.
    - Every missing block must be copied, or named in the post's left-out list with its lines and an agreed reason (`briefs/dialog-check-form.md`).
    - A block holding a cost, a loss, a trade, a later page or a caveat must be copied, unless the option copies the same words elsewhere.
    - Kept question sentences keep their qualifiers.
