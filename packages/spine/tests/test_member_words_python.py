@@ -180,7 +180,7 @@ class MemberWordsPython(unittest.TestCase):
         client = TestClient(api.app, base_url="http://example.edu")
         endpoint = "/webhooks/sms/inbound"
         def post(body):
-            result = client.post(endpoint, json={"from_number": "+15555550101", "body": body})
+            result = client.post(endpoint, json={"from_number": "+12025550101", "body": body})
             self.assertEqual(result.status_code, 200)
             return result.json()["reply"]
 
@@ -399,7 +399,7 @@ class MemberWordsPython(unittest.TestCase):
                     page_delivery._attempt(
                         conn, {"sent": 0, "accepted": 0}, tenant_id=TENANT,
                         wire=wire, wire_name="fictional", page_id=TOKEN, slot=slot,
-                        try_no=1, revision=1, client_ref=TOKEN, endpoint="+15555550101",
+                        try_no=1, revision=1, client_ref=TOKEN, endpoint="+12025550101",
                         judgment=page_delivery.Judgment(),
                     )
                     self.assertEqual(wire.send.call_args.kwargs["body"], words[key].format(page_id=TOKEN))
@@ -467,7 +467,7 @@ class MemberWordsPython(unittest.TestCase):
         sms_delivery = "00000000-0000-4000-8000-000000000003"
         cursor.fetchall.return_value = [
             (TOKEN, receiver, "member@example.edu", TOKEN, "email", APPROVED),
-            (sms_delivery, receiver, "+15555550101", TOKEN, "sms", APPROVED),
+            (sms_delivery, receiver, "+12025550101", TOKEN, "sms", APPROVED),
         ]
 
         def record_move(_conn, *, wire, to, **_fields):
@@ -508,7 +508,7 @@ class MemberWordsPython(unittest.TestCase):
         wire = _CapturedWire("fictional_sms", events)
         text = words["SMS"].format(place=PLACE)
         approval = (ride_back._hash(text),)
-        reporter = ("+15555550101",)
+        reporter = ("+12025550101",)
         cursor.fetchone.side_effect = [
             approval, reporter,  # Initial check before opening.
             approval, reporter,  # Recheck after opening.
