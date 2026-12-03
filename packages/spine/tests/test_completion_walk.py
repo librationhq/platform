@@ -333,35 +333,61 @@ SMS_RECEIVED = "Your report was received."
 SMS_QUEUED = "Your report was received and is queued — not yet processed."
 
 
-class _VisibleText(HTMLParser):
-    """Every visible text node of a served page (outside script/style),
-    whitespace-normalized, so text leaked outside `<p>`/`<h1>` cannot hide."""
+#: The exact HTML shell attributes `ride_back._html` emits on a refused page;
+#: any other attribute (such as `value`, `title`, `alt`, `placeholder`,
+#: `aria-label`, `data-*`, or an extra `<meta content=...>`) is flagged so no
+#: report status can hide outside text nodes.
+REFUSED_SAFE_ATTRS = frozenset({
+    ("html", "lang", "en"),
+    ("meta", "charset", "utf-8"),
+    ("meta", "name", "viewport"),
+    ("meta", "content", "width=device-width,initial-scale=1"),
+    ("body", "style", "font:16px/1.5 system-ui;margin:2rem auto;"
+                      "max-width:34rem;overflow-wrap:anywhere"),
+})
+
+
+class _RefusedSurface(HTMLParser):
+    """Audits every channel of a refused HTML page: all text nodes (including
+    inside script/style, never skipped), disallowed tags (`script`/`style`),
+    HTML comments, processing instructions, declarations, and any attribute
+    outside `REFUSED_SAFE_ATTRS`."""
 
     def __init__(self):
         super().__init__()
         self.parts = []
-        self._skip = 0
+        self.extras = []
 
     def handle_starttag(self, tag, attrs):
-        if tag in ("script", "style"):
-            self._skip += 1
-
-    def handle_endtag(self, tag):
-        if tag in ("script", "style") and self._skip:
-            self._skip -= 1
+        t = tag.lower()
+        if t in ("script", "style"):
+            self.extras.append(f"disallowed tag <{t}>")
+        for name, value in attrs:
+            key = (t, name.lower(), "" if value is None else value)
+            if key not in REFUSED_SAFE_ATTRS:
+                self.extras.append(f"unexpected attr {t}@{name}={value!r}")
 
     def handle_data(self, data):
-        if not self._skip:
-            piece = " ".join(data.split())
-            if piece:
-                self.parts.append(piece)
+        piece = " ".join(data.split())
+        if piece:
+            self.parts.append(piece)
+
+    def handle_comment(self, data):
+        self.extras.append(f"html comment {data!r}")
+
+    def handle_pi(self, data):
+        self.extras.append(f"processing instruction {data!r}")
+
+    def handle_decl(self, decl):
+        if " ".join(decl.split()).lower() != "doctype html":
+            self.extras.append(f"unexpected decl {decl!r}")
 
 
-def visible_text(html):
-    reader = _VisibleText()
+def refused_surface(html):
+    reader = _RefusedSurface()
     reader.feed(html)
     reader.close()
-    return " ".join(reader.parts)
+    return " ".join(reader.parts), reader.extras
 
 
 def _mask_literals(code, lits):
@@ -483,14 +509,102 @@ def _url_prop_expr(params):
     return None
 
 
+def _skip_arrow_return_type(masked, after_paren):
+    """Return the index of `=>` following an arrow parameter list's `)` (after
+    an optional TypeScript `: ReturnType` annotation), or -1 if not an arrow."""
+    n = len(masked)
+    j = after_paren
+    while j < n and masked[j] in " \t\r\n":
+        j += 1
+    if masked[j:j + 2] == "=>":
+        return j
+    if j >= n or masked[j] != ":":
+        return -1
+    j += 1
+    d = 0
+    while j < n:
+        if d == 0 and masked[j:j + 2] == "=>":
+            return j
+        ch = masked[j]
+        if ch in "([{<":
+            d += 1
+        elif ch in ")]}>":
+            if d == 0:
+                return -1
+            d -= 1
+        elif d == 0 and ch == ";":
+            return -1
+        j += 1
+    return -1
+
+
+def _arrow_body_end(masked, start):
+    """End index (exclusive) of an arrow function's body starting at `start`
+    (block `{...}`, parenthesized `(...)`, JSX `<Tag .../>`/`<Tag>...</Tag>`,
+    or single expression)."""
+    n = len(masked)
+    if start >= n:
+        return start
+    ch0 = masked[start]
+    if ch0 == "{":
+        close = _match_delim(masked, start, "{", "}")
+        return close + 1 if close >= 0 else n
+    if ch0 == "(":
+        close = _match_delim(masked, start, "(", ")")
+        return close + 1 if close >= 0 else n
+    if ch0 == "<":
+        k, d, tags = start, 0, 0
+        while k < n:
+            ch = masked[k]
+            if ch in "([{":
+                d += 1
+            elif ch in ")]}":
+                if d == 0:
+                    break
+                d -= 1
+            elif d == 0:
+                if masked[k:k + 2] == "/>":
+                    tags -= 1
+                    k += 2
+                    if tags <= 0:
+                        return k
+                    continue
+                if masked[k:k + 2] == "</":
+                    close_gt = masked.find(">", k + 2)
+                    tags -= 1
+                    k = (close_gt + 1) if close_gt >= 0 else n
+                    if tags <= 0:
+                        return k
+                    continue
+                if ch == "<":
+                    tags += 1
+            k += 1
+        return k
+    k, d = start, 0
+    while k < n:
+        ch = masked[k]
+        if ch in "([{":
+            d += 1
+        elif ch in ")]}":
+            if d == 0:
+                break
+            d -= 1
+        elif d == 0 and ch in ";,\r\n":
+            break
+        k += 1
+    return k
+
+
 def _strip_shadowing_bodies(body_masked, expr):
-    """Blank out bodies of nested functions inside a component that re-bind
-    the identifier in `expr` (e.g. a nested `function helper(url)` or
-    `(url) => ...` shadowing the component's `url` prop), preserving indices."""
+    """Blank out scopes inside a component that re-bind the identifier in
+    `expr` (nested `function`, parenthesized or unparenthesized arrows with
+    optional return types, and block-scoped `const`/`let`/`var` declarations),
+    preserving indices."""
     m = re.fullmatch(r"\\b([A-Za-z_]\w*)\\b", expr)
     if not m:
         return body_masked
     ident = m.group(1)
+    id_re = re.compile(rf"\b{re.escape(ident)}\b")
     chars = list(body_masked)
 
     def blank(a, b):
@@ -498,51 +612,70 @@ def _strip_shadowing_bodies(body_masked, expr):
             if chars[k] not in "\r\n":
                 chars[k] = " "
 
+    # 1) Nested `function` declarations/expressions re-binding `ident`
     for fm in re.finditer(r"\bfunction(?:\s+\w+)?\s*\(", body_masked):
         pclose = _match_delim(body_masked, fm.end() - 1, "(", ")")
         if pclose < 0:
             continue
-        if re.search(rf"\b{re.escape(ident)}\b", body_masked[fm.end():pclose]):
+        if id_re.search(body_masked[fm.end():pclose]):
             bopen = _find_body_open(body_masked, pclose + 1)
             if bopen >= 0:
                 bclose = _match_delim(body_masked, bopen, "{", "}")
                 if bclose > bopen:
                     blank(bopen + 1, bclose)
 
+    # 2) Nested parenthesized arrows `(..., ident, ...)(: ReturnType)? => body`
     for am in re.finditer(r"\(", body_masked):
         pclose = _match_delim(body_masked, am.start(), "(", ")")
-        if pclose < 0:
+        if pclose < 0 or not id_re.search(body_masked[am.end():pclose]):
             continue
-        if not re.search(rf"\b{re.escape(ident)}\b",
-                         body_masked[am.end():pclose]):
+        arrow = _skip_arrow_return_type(body_masked, pclose + 1)
+        if arrow < 0:
             continue
-        j = pclose + 1
+        j = arrow + 2
         while j < len(body_masked) and body_masked[j] in " \t\r\n":
             j += 1
-        if body_masked[j:j + 2] != "=>":
-            continue
-        j += 2
-        while j < len(body_masked) and body_masked[j] in " \t\r\n":
-            j += 1
+        end = _arrow_body_end(body_masked, j)
         if j < len(body_masked) and body_masked[j] == "{":
-            bclose = _match_delim(body_masked, j, "{", "}")
-            if bclose > j:
-                blank(j + 1, bclose)
+            blank(j + 1, max(j + 1, end - 1))
         else:
-            # expression-bodied arrow: blank until `;` or newline at depth 0
-            k, d = j, 0
-            while k < len(body_masked):
-                ch = body_masked[k]
-                if ch in "([{":
-                    d += 1
-                elif ch in ")]}":
-                    if d == 0:
-                        break
-                    d -= 1
-                elif d == 0 and ch in ";,\r\n":
+            blank(j, end)
+
+    # 3) Nested unparenthesized single-param arrows `ident => body`
+    for um in re.finditer(rf"\b{re.escape(ident)}\s*=>", body_masked):
+        prev = body_masked[:um.start()].rstrip()
+        if prev.endswith((".", ":")):
+            continue
+        j = um.end()
+        while j < len(body_masked) and body_masked[j] in " \t\r\n":
+            j += 1
+        end = _arrow_body_end(body_masked, j)
+        if j < len(body_masked) and body_masked[j] == "{":
+            blank(j + 1, max(j + 1, end - 1))
+        else:
+            blank(j, end)
+
+    # 4) Block-scoped `const`/`let`/`var` shadowing `ident` (plain or destructured)
+    decl_re = re.compile(
+        rf"\b(?:const|let|var)\s+(?:{re.escape(ident)}\b"
+        rf"|\{{[^}}]*\b{re.escape(ident)}\b(?:\s*=|\s*,|\s*\}}))")
+    for dm in decl_re.finditer(body_masked):
+        # Find nearest enclosing `{ ... }` block
+        d, pos, bopen = 0, dm.start() - 1, -1
+        while pos >= 0:
+            ch = body_masked[pos]
+            if ch == "}":
+                d += 1
+            elif ch == "{":
+                if d == 0:
+                    bopen = pos
                     break
-                k += 1
-            blank(j, k)
+                d -= 1
+            pos -= 1
+        if bopen >= 0:
+            bclose = _match_delim(body_masked, bopen, "{", "}")
+            if bclose > dm.start():
+                blank(dm.start(), bclose)
     return "".join(chars)
 
 
@@ -589,34 +722,17 @@ def _screen_calls(text):
         pclose = _match_delim(masked, m.end() - 1, "(", ")")
         if pclose < 0:
             continue
-        j = pclose + 1
-        while j < len(masked) and masked[j] in " \t\r\n":
-            j += 1
-        if j < len(masked) and masked[j] == ":":
-            d = 0
-            while j < len(masked):
-                if d == 0 and masked[j:j + 2] == "=>":
-                    break
-                if masked[j] in "([{<":
-                    d += 1
-                elif masked[j] in ")]}>":
-                    d = max(0, d - 1)
-                j += 1
-        if masked[j:j + 2] != "=>":
+        arrow = _skip_arrow_return_type(masked, pclose + 1)
+        if arrow < 0:
             continue
-        j += 2
+        j = arrow + 2
         while j < len(masked) and masked[j] in " \t\r\n":
             j += 1
         if j >= len(masked):
             continue
-        if masked[j] == "{":
-            bclose = _match_delim(masked, j, "{", "}")
-            if bclose >= 0:
-                defs.append((m.group(1), masked[m.end():pclose], j, bclose + 1))
-        elif masked[j] == "(":
-            bclose = _match_delim(masked, j, "(", ")")
-            if bclose >= 0:
-                defs.append((m.group(1), masked[m.end():pclose], j, bclose + 1))
+        end = _arrow_body_end(masked, j)
+        if end > j:
+            defs.append((m.group(1), masked[m.end():pclose], j, end))
 
     # Functions of the file that fetch their own positional `url` parameter
     helpers = {}
@@ -1869,10 +1985,13 @@ class CompletionWalk(unittest.TestCase):
         self.assertEqual(
             page_words(nowhere.text), REFUSED_PAGE_WORDS,
             "the refused page shows words outside the walk's refusal")
+        surface, extras = refused_surface(nowhere.text)
         self.assertEqual(
-            visible_text(nowhere.text),
-            " ".join([REFUSED_TITLE, *REFUSED_PAGE_WORDS]),
+            surface, " ".join([REFUSED_TITLE, *REFUSED_PAGE_WORDS]),
             "the refused page carries text outside the walk's refusal")
+        self.assertEqual(
+            extras, [],
+            "the refused page carries unexpected tags, comments, or attributes")
         self.drafted(nowhere.text)
         for guess in (report, door.token(case.OTHER_TENANT, report)):
             r = stranger.get(f"/r/{guess}")
