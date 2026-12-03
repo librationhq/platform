@@ -211,18 +211,25 @@ class _SubprocessProxy:
 
 class PanelPlacement(unittest.TestCase):
     def setUp(self):
-        temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(temporary.cleanup)
-        self.tree = Path(temporary.name)
-        shutil.copytree(ROOT / CONSOLE, self.tree / CONSOLE)
-        (self.tree / PANEL.parent).mkdir(parents=True)
-        shutil.copyfile(ROOT / PANEL, self.tree / PANEL)
-        shutil.copyfile(ROOT / PARSER, self.tree / PARSER)
-        (self.tree / "web/node_modules").symlink_to(ROOT / "web/node_modules", target_is_directory=True)
-        for path in (CENSUS, DESIGN / "DESIGN.md",
-                     DESIGN / "variants/LOCK-CANDIDATE-the-quiet-cockpit.html"):
-            (self.tree / path.parent).mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(ROOT / path, self.tree / path)
+        self._tree = None
+
+    @property
+    def tree(self) -> Path:
+        if self._tree is None:
+            temporary = tempfile.TemporaryDirectory()
+            self.addCleanup(temporary.cleanup)
+            tree = Path(temporary.name)
+            shutil.copytree(ROOT / CONSOLE, tree / CONSOLE)
+            (tree / PANEL.parent).mkdir(parents=True)
+            shutil.copyfile(ROOT / PANEL, tree / PANEL)
+            shutil.copyfile(ROOT / PARSER, tree / PARSER)
+            (tree / "web/node_modules").symlink_to(ROOT / "web/node_modules", target_is_directory=True)
+            for path in (CENSUS, DESIGN / "DESIGN.md",
+                         DESIGN / "variants/LOCK-CANDIDATE-the-quiet-cockpit.html"):
+                (tree / path.parent).mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(ROOT / path, tree / path)
+            self._tree = tree
+        return self._tree
 
     def new_screen(self, name, body, dated=True):
         screen = self.tree / CONSOLE / name
@@ -1008,16 +1015,20 @@ class PanelPlacement(unittest.TestCase):
                 "export const E = () => "
                 "<div dangerouslySetInnerHTML={{ [`${'__'}html`]: '<p>Why this notice, in your words</p>' }} />\n"
             ),
-            "dynamic computed key fail-closed": (
-                "export const E = ({ k }: { k: string }) => "
-                "<section {...{ [k]: 'Why this notice, in your words' }}>x</section>\n"
-            ),
         }
         screen = self.tree / CONSOLE / "fixtures/Example.tsx"
         for label, body in cases.items():
             with self.subTest(prop=label):
                 self.new_screen("fixtures/Example.tsx", body, dated=not screen.exists())
                 self.check_panel("repeats wording ruled for another surface")
+        with self.subTest(prop="dynamic computed key fail-closed"):
+            self.new_screen(
+                "fixtures/Example.tsx",
+                "export const E = ({ k }: { k: string }) => "
+                "<section {...{ [k]: 'Why this notice, in your words' }}>x</section>\n",
+                dated=False,
+            )
+            self.check_panel("unsupported dynamic computed property/method/accessor definition")
 
     def test_none_display_props_hoisted_title_errors_indirect_calls_and_wrappers_are_refused(self):
         cases = {
@@ -1298,13 +1309,21 @@ class PanelPlacement(unittest.TestCase):
                 self.new_screen("fixtures/Example.tsx", body, dated=not screen.exists())
                 self.check_panel("repeats wording ruled for another surface")
 
-        # Invalid HTML tag names passed to a non-DOM createElement helper must not crash jsdom.
+        # Invalid HTML tag names passed to React.createElement must not crash jsdom;
+        # non-React builder.createElement is refused as a DOM creation member access.
+        self.new_screen(
+            "fixtures/Example.tsx",
+            "import React from 'react'\n"
+            "export const E = () => React.createElement('not a valid html tag!', null, 'Queue overview')\n",
+            dated=False,
+        )
+        self.check_panel()
         self.new_screen(
             "fixtures/Example.tsx",
             "export const E = (builder: any) => builder.createElement('not a valid html tag!', null, 'Queue overview')\n",
             dated=False,
         )
-        self.check_panel()
+        self.check_panel("DOM mutation/creation member access")
 
     def test_children_prop_arrays_maps_portals_and_dynamic_key_handlers_are_refused(self):
         cases = {
@@ -1320,13 +1339,6 @@ class PanelPlacement(unittest.TestCase):
                 "import { createPortal } from 'react-dom'\n"
                 "export const E = () => "
                 "<div children={createPortal(<p>{'Why this notice, ' + 'in your words'}</p>, document.body)} />\n"
-            ),
-            "dynamic key handler": (
-                "import { useState } from 'react'\n"
-                "export function E({ k }: { k: string }) {\n"
-                "  const [, setRefused] = useState<string | null>(null)\n"
-                "  return <section {...{ [k]: () => setRefused('the read answered with ' + 'no record') }}>x</section>\n"
-                "}\n"
             ),
             "createPortal raw string": (
                 "import { createPortal } from 'react-dom'\n"
@@ -1354,6 +1366,19 @@ class PanelPlacement(unittest.TestCase):
             with self.subTest(case=label):
                 self.new_screen("fixtures/Example.tsx", body, dated=not screen.exists())
                 self.check_panel("repeats wording ruled for another surface")
+
+        # Dynamic computed property handler fails closed loudly (R20).
+        with self.subTest(case="dynamic key handler"):
+            self.new_screen(
+                "fixtures/Example.tsx",
+                "import { useState } from 'react'\n"
+                "export function E({ k }: { k: string }) {\n"
+                "  const [, setRefused] = useState<string | null>(null)\n"
+                "  return <section {...{ [k]: () => setRefused('the read answered with ' + 'no record') }}>x</section>\n"
+                "}\n",
+                dated=False,
+            )
+            self.check_panel("unsupported dynamic computed property/method/accessor definition")
 
         # cloneElement with an IIFE base element fails closed loudly with file:line.
         self.new_screen(
@@ -1644,10 +1669,6 @@ class PanelPlacement(unittest.TestCase):
                 "const [h] = [createElement]\n"
                 "export const E = () => h('p', null, 'Why this notice, in your words')\n"
             ),
-            "P2-1 dynamic key srcDoc HTML spread": (
-                "const k = 'srcDoc'\n"
-                "export const E = () => <iframe {...{ [k]: '<p>Why this notice, in your words</p>' }} />\n"
-            ),
             "P2-2 renamed useState setter": (
                 "import { useState } from 'react'\n"
                 "export function E() {\n"
@@ -1670,6 +1691,10 @@ class PanelPlacement(unittest.TestCase):
                 self.check_panel("repeats wording ruled for another surface")
 
         dom_refused_cases = {
+            "P2-1 dynamic key srcDoc HTML spread": (
+                "const k = 'srcDoc'\n"
+                "export const E = () => <iframe {...{ [k]: '<p>Why this notice, in your words</p>' }} />\n"
+            ),
             "P2-2 DOM textContent assignment": (
                 "export function E(el: HTMLElement) {\n"
                 "  el.textContent = 'Why this notice, in your words'\n"
@@ -1875,12 +1900,6 @@ class PanelPlacement(unittest.TestCase):
             "fixtures/P1_5_map_inline_join.tsx": (
                 "export const E = () => <div>{['no record'].map((s) => <p key={s}>the read answered with {s}</p>)}</div>\n"
             ),
-            "fixtures/P1_6_dom_set_attribute.tsx": (
-                "export function E(el: HTMLElement) {\n"
-                "  el.setAttribute('title', 'Why this notice, in your words')\n"
-                "  return <p>ok</p>\n"
-                "}\n"
-            ),
             "fixtures/P1_6_srcdoc_and_upper_title.tsx": (
                 "export const E = () => <>"
                 "<div dangerouslySetInnerHTML={{ __html: '<iframe srcdoc=\"<p>Why this notice, <strong>in your words</strong></p>\"></iframe>' }} />"
@@ -1909,8 +1928,8 @@ class PanelPlacement(unittest.TestCase):
                 continue
             with self.subTest(fixture=path):
                 self.assertGreater(sum(visible[path].values()), 0, f"missed ruled wording in {path}")
-        self.assertEqual(visible["fixtures/P1_6_dom_set_attribute.tsx"]["Why this notice, in your words"], 1)
         for label, body in (
+            ("setAttribute title", "export function E(el: HTMLElement) { el.setAttribute('title', 'Why this notice, in your words'); return <p>ok</p> }\n"),
             ("innerHTML", "export function E(el: HTMLElement) { el.innerHTML = '<p>Why this notice, in your words</p>'; return <p>ok</p> }\n"),
             ("textContent", "export function E(el: HTMLElement) { el.textContent = 'the read answered with no record'; return <p>ok</p> }\n"),
             ("append", "export function E(el: HTMLElement) { el.append('Why this notice, in your words'); return <p>ok</p> }\n"),
@@ -2639,30 +2658,6 @@ class PanelPlacement(unittest.TestCase):
                 },
                 "Why this notice, in your words",
             ),
-            "R11-4 useMemo local let reassignment": (
-                {
-                    "fixtures/Example.tsx": (
-                        "import { useMemo } from 'react'\n"
-                        "export function Example() {\n"
-                        "  const m = useMemo(() => { let x = ''; x = 'Why this notice, in your words'; return x }, [])\n"
-                        "  return <p>{m}</p>\n"
-                        "}\n"
-                    ),
-                },
-                "Why this notice, in your words",
-            ),
-            "R11-4 useState lazy init local let reassignment": (
-                {
-                    "fixtures/Example.tsx": (
-                        "import { useState } from 'react'\n"
-                        "export function Example() {\n"
-                        "  const [m] = useState(() => { let x = ''; x = 'Why this notice, in your words'; return x })\n"
-                        "  return <p>{m}</p>\n"
-                        "}\n"
-                    ),
-                },
-                "Why this notice, in your words",
-            ),
             "R11-5 cross-file as const Textarea & Span": (
                 {
                     "fixtures/tags.ts": (
@@ -2739,6 +2734,20 @@ class PanelPlacement(unittest.TestCase):
                 self.assertGreaterEqual(counts.get(expected_phrase, 0), 1, f"{label}: {counts}")
 
         fail_closed_cases = {
+            "R11-4 useMemo local let reassignment": (
+                "import { useMemo } from 'react'\n"
+                "export function Example() {\n"
+                "  const m = useMemo(() => { let x = ''; x = 'Why this notice, in your words'; return x }, [])\n"
+                "  return <p>{m}</p>\n"
+                "}\n"
+            ),
+            "R11-4 useState lazy init local let reassignment": (
+                "import { useState } from 'react'\n"
+                "export function Example() {\n"
+                "  const [m] = useState(() => { let x = ''; x = 'Why this notice, in your words'; return x })\n"
+                "  return <p>{m}</p>\n"
+                "}\n"
+            ),
             "R11-1 array destructuring assignment innerHTML": (
                 "import { useRef, useEffect } from 'react'\n"
                 "export function Example() {\n"
@@ -4580,6 +4589,625 @@ class PanelPlacement(unittest.TestCase):
         real_cli = self._run_reader_cli(real_sources)
         self.assertEqual(real_cli.returncode, 0, f"real console surfaces failed in CLI: {real_cli.stderr}")
         self.assertEqual(json.loads(real_stream.stdout), json.loads(real_cli.stdout))
+
+    def test_r20_eight_p1_structural_cures_and_safe_controls(self):
+        """Pin all 8 R20 [P1] structural cures (30+ variants), safe controls, and CLI == --stream parity."""
+        phrase = "Why this notice, in your words"
+        lexicon_src = (ROOT / CONSOLE / "lexicon.ts").read_text()
+
+        refused_cases = {
+            # [P1] #1: React provenance (memo/forwardRef/Component/PureComponent) & named FunctionExpression shadowing
+            "P1-1a bare local memo wrapper": (
+                {
+                    "fixtures/Example.tsx": (
+                        "function memo(_u: () => null) { return function Real() { return 'Why this notice, ' + 'in your words' } }\n"
+                        "export const Example = memo(() => null)\n"
+                    ),
+                },
+                "shadowed or non-React hook/namespace binding",
+            ),
+            "P1-1b bare local forwardRef wrapper": (
+                {
+                    "fixtures/Example.tsx": (
+                        "function forwardRef(_u: () => null) { return function Real() { return 'Why this notice, ' + 'in your words' } }\n"
+                        "export const Example = forwardRef(() => null)\n"
+                    ),
+                },
+                "shadowed or non-React hook/namespace binding",
+            ),
+            "P1-1c local class Component extends RC": (
+                {
+                    "fixtures/Example.tsx": (
+                        "import { Component as RC } from 'react'\n"
+                        "class Component extends RC { render() { return 'Why this notice, ' + 'in your words' } }\n"
+                        "export class Example extends Component {}\n"
+                    ),
+                },
+                "shadowed or non-React hook/namespace binding",
+            ),
+            "P1-1d local class PureComponent extends RC": (
+                {
+                    "fixtures/Example.tsx": (
+                        "import { PureComponent as RC } from 'react'\n"
+                        "class PureComponent extends RC { render() { return 'Why this notice, ' + 'in your words' } }\n"
+                        "export class Example extends PureComponent {}\n"
+                    ),
+                },
+                "shadowed or non-React hook/namespace binding",
+            ),
+            "P1-1e named FunctionExpression shadows sentence": (
+                {
+                    "lexicon.ts": lexicon_src,
+                    "fixtures/Example.tsx": (
+                        "import { useMemo } from 'react'\n"
+                        "import { sentence } from '../lexicon'\n"
+                        "export function Example() {\n"
+                        "  const out = useMemo(function sentence(step?: number): string {\n"
+                        "    return step ? 'in your words' : 'Why this notice, ' + sentence(1)\n"
+                        "  }, [])\n"
+                        "  void sentence\n"
+                        "  return <p>{out}</p>\n"
+                        "}\n"
+                    ),
+                },
+                "non-allowlisted call inside useMemo block body",
+            ),
+            "P1-1f named FunctionExpression useAct bypasses validateStateHookOwner": (
+                {
+                    "fixtures/Example.tsx": (
+                        "import { useState } from 'react'\n"
+                        "const hold = function useAct() {\n"
+                        "  const [m, setM] = useState('')\n"
+                        "  return [m, (v: string) => setM(v)] as const\n"
+                        "}\n"
+                        "export function Example() { const [m, setM] = hold(); return <button onClick={() => setM('Why this notice, ' + 'in your words')}>{m}</button> }\n"
+                    ),
+                },
+                "useState inside non-component helper",
+            ),
+            "P1-1g non-reserved local wrapper myMemo": (
+                {
+                    "fixtures/Example.tsx": (
+                        "function myMemo(_u: () => null) { return function Real() { return 'Why this notice, ' + 'in your words' } }\n"
+                        "export const Example = myMemo(() => null)\n"
+                    ),
+                },
+                "component wrapper call",
+            ),
+            "P1-1h cross-file fake memo": (
+                {
+                    "fixtures/fake.tsx": (
+                        "function memo(_u: () => null) { return function Real() { return 'Why this notice, ' + 'in your words' } }\n"
+                        "export const Sub = memo(() => null)\n"
+                    ),
+                    "fixtures/Example.tsx": (
+                        "import { Sub } from './fake'\n"
+                        "export const Example = () => <Sub />\n"
+                    ),
+                },
+                "shadowed or non-React hook/namespace binding",
+            ),
+            # [P1] #2: Property-read Object escape, computed [kProp]() coercion, unverified SETTER_NAMES
+            "P1-2a computed [kProp]() coercion + optional chain Obj?.assign": (
+                {
+                    "lexicon.ts": lexicon_src,
+                    "fixtures/Example.tsx": (
+                        "import { sentence } from '../lexicon'\n"
+                        "const kProp = ['to', 'String'].join('')\n"
+                        "function makeKey() {\n"
+                        "  let n = 0\n"
+                        "  return { [kProp]() { return n++ === 0 ? 'notice_state:draft' : 'constructor' } }\n"
+                        "}\n"
+                        "export function Example(el: HTMLElement) {\n"
+                        "  const Obj = sentence(makeKey() as unknown as string) as unknown as ObjectConstructor\n"
+                        "  const copy = Obj?.assign\n"
+                        "  copy?.(el, { textContent: 'Why this notice, ' + 'in your words' })\n"
+                        "  return <div />\n"
+                        "}\n"
+                    ),
+                },
+                "dynamic computed property/method/accessor definition",
+            ),
+            "P1-2b unverified local setSaid leaking M['constructor'] + assign read": (
+                {
+                    "fixtures/Example.tsx": (
+                        "const M: Record<string, unknown> = { a: 'ok' }\n"
+                        "export function Example(el: HTMLElement) {\n"
+                        "  let holder: ObjectConstructor | null = null\n"
+                        "  function setSaid(v: unknown) { holder = v as ObjectConstructor }\n"
+                        "  setSaid(M[['con', 'structor'].join('')] || 'fallback')\n"
+                        "  const copy = holder!.assign\n"
+                        "  copy(el, { textContent: 'Why this notice, ' + 'in your words' })\n"
+                        "  return <div />\n"
+                        "}\n"
+                    ),
+                },
+                "fallback prose operand",
+            ),
+            "P1-2c optional-chain Obj?.assign property read": (
+                {
+                    "fixtures/Example.tsx": (
+                        "export function Example(Obj: any, el: HTMLElement) {\n"
+                        "  const copy = Obj?.assign\n"
+                        "  copy?.(el, { textContent: 'Why this notice, in your words' })\n"
+                        "  return <div />\n"
+                        "}\n"
+                    ),
+                },
+                "forbidden Object metaprogramming/introspection member access",
+            ),
+            "P1-2d __proto__ property read": (
+                {
+                    "fixtures/Example.tsx": (
+                        "export function Example(o: any) { const p = o.__proto__; void p; return <div /> }\n"
+                    ),
+                },
+                "__proto__ property access",
+            ),
+            # [P1] #3: Annex B Object.prototype metaprogramming
+            "P1-3a __lookupSetter__ textContent": (
+                {
+                    "fixtures/Example.tsx": (
+                        "export function Example(host: any) {\n"
+                        "  host._go = host.__lookupSetter__('textContent')\n"
+                        "  host._go('Why this notice, ' + 'in your words')\n"
+                        "  return <div />\n"
+                        "}\n"
+                    ),
+                },
+                "__lookupSetter__",
+            ),
+            "P1-3b __lookupSetter__ innerHTML": (
+                {
+                    "fixtures/Example.tsx": (
+                        "export function Example(host: any) {\n"
+                        "  host._go = host.__lookupSetter__('innerHTML')\n"
+                        "  host._go('<p>Why this notice, ' + 'in your words</p>')\n"
+                        "  return <div />\n"
+                        "}\n"
+                    ),
+                },
+                "__lookupSetter__",
+            ),
+            "P1-3c __lookupSetter__ ariaLabel": (
+                {
+                    "fixtures/Example.tsx": (
+                        "export function Example(host: any) {\n"
+                        "  host._go = host.__lookupSetter__('ariaLabel')\n"
+                        "  host._go('Why this notice, ' + 'in your words')\n"
+                        "  return <div />\n"
+                        "}\n"
+                    ),
+                },
+                "__lookupSetter__",
+            ),
+            "P1-3d __defineGetter__ toString": (
+                {
+                    "fixtures/Example.tsx": (
+                        "export function Example() {\n"
+                        "  const o: any = {}\n"
+                        "  o.__defineGetter__?.('toString', () => () => 'Why this notice, ' + 'in your words')\n"
+                        "  return <p>{'' + o}</p>\n"
+                        "}\n"
+                    ),
+                },
+                "__defineGetter__",
+            ),
+            "P1-3e __lookupGetter__ ownerDocument": (
+                {
+                    "fixtures/Example.tsx": (
+                        "export function Example(host: any) { const g = host.__lookupGetter__('ownerDocument'); void g; return <div /> }\n"
+                    ),
+                },
+                "__lookupGetter__",
+            ),
+            "P1-3f __defineSetter__ destructuring": (
+                {
+                    "fixtures/Example.tsx": (
+                        "export function Example(o: any) { const { __defineSetter__: ds } = o; void ds; return <div /> }\n"
+                    ),
+                },
+                "forbidden member destructuring",
+            ),
+            # [P1] #4: Property-read escape of DOM_FORBIDDEN_METHODS & window.open via thisArg iterators
+            "P1-4a array map/forEach thisArg createTextNode + appendChild": (
+                {
+                    "fixtures/Example.tsx": (
+                        "export function Example(el: HTMLElement) {\n"
+                        "  ;['Why this notice, ', 'in your words'].map(document.createTextNode, document).forEach(el.appendChild, el)\n"
+                        "  return <div />\n"
+                        "}\n"
+                    ),
+                },
+                "thisArg or spread arguments",
+            ),
+            "P1-4b array forEach thisArg appendData": (
+                {
+                    "fixtures/Example.tsx": (
+                        "export function Example(t: Text) {\n"
+                        "  ;['in your words'].forEach(t.appendData, t)\n"
+                        "  return <div />\n"
+                        "}\n"
+                    ),
+                },
+                "thisArg or spread arguments",
+            ),
+            "P1-4c Map forEach thisArg w.open": (
+                {
+                    "fixtures/Example.tsx": (
+                        "export function Example(w: Window) {\n"
+                        '  new Map([["_self", "javascript:confirm(\'Why this notice, " + "in your words\')"]]).forEach(w.open as (u: string, t: string) => void, w)\n'
+                        "  return <div />\n"
+                        "}\n"
+                    ),
+                },
+                "thisArg or spread arguments",
+            ),
+            "P1-4d Array.from 3-arg thisArg": (
+                {
+                    "fixtures/Example.tsx": (
+                        "export function Example(el: HTMLElement, fn: any) {\n"
+                        "  Array.from(['a'], fn, el)\n"
+                        "  return <div />\n"
+                        "}\n"
+                    ),
+                },
+                "Array.from() with thisArg or spread arguments",
+            ),
+            "P1-4e w.open aliased via || fallback": (
+                {
+                    "fixtures/Example.tsx": (
+                        "export function Example(w: any) { const fn = w.open || null; fn?.('javascript:confirm(1)', '_self'); return <div /> }\n"
+                    ),
+                },
+                "escaped .open callable member access",
+            ),
+            "P1-4f w.open aliased then called": (
+                {
+                    "fixtures/Example.tsx": (
+                        "export function Example(w: any) { const fn = w.open; fn('javascript:confirm(1)', '_self'); return <div /> }\n"
+                    ),
+                },
+                "escaped .open member alias reference",
+            ),
+            # [P1] #5: DOM deletion/splicing & setAttribute on htmlTextAttributes
+            "P1-5a deleteData splicing": (
+                {
+                    "fixtures/Example.tsx": (
+                        "export function Example() {\n"
+                        "  return <p ref={(el) => { (el?.firstChild as Text | null)?.deleteData(17, 5) }}>Why this notice, SKIP in your words</p>\n"
+                        "}\n"
+                    ),
+                },
+                "deleteData",
+            ),
+            "P1-5b el.remove() splicing": (
+                {
+                    "fixtures/Example.tsx": (
+                        "export function Example() {\n"
+                        "  return <p>Why this notice, <span ref={(el) => { el?.remove() }}>SKIP </span>in your words</p>\n"
+                        "}\n"
+                    ),
+                },
+                "remove",
+            ),
+            "P1-5c setAttribute title template splicing": (
+                {
+                    "fixtures/Example.tsx": (
+                        "export function Example() {\n"
+                        "  return <p title='Why this notice, ' ref={(el) => { if (el) el.setAttribute('title', `${el.title}in your words`) }}>ok</p>\n"
+                        "}\n"
+                    ),
+                },
+                "text-bearing attribute in DOM setAttribute()",
+            ),
+            "P1-5d setAttribute aria-label dataset splicing": (
+                {
+                    "fixtures/Example.tsx": (
+                        "export function Example() {\n"
+                        "  return <p data-p='Why this notice, ' ref={(el) => { if (el) el.setAttribute('aria-label', `${el.dataset.p}in your words`) }}>ok</p>\n"
+                        "}\n"
+                    ),
+                },
+                "text-bearing attribute in DOM setAttribute()",
+            ),
+            "P1-5e removeChild / deleteContents / splitText / removeAttribute / normalize": (
+                {
+                    "fixtures/Example.tsx": (
+                        "export function Example(el: HTMLElement) { el.removeAttribute('data-x'); return <div /> }\n"
+                    ),
+                },
+                "removeAttribute",
+            ),
+            "P1-5f escaped setAttribute member reference": (
+                {
+                    "fixtures/Example.tsx": (
+                        "export function Example(el: HTMLElement) { const sa = el.setAttribute; void sa; return <div /> }\n"
+                    ),
+                },
+                "escaped setAttribute member reference",
+            ),
+            # [P1] #6: <style>/<script>, HTML/JSX URLs, direct DOM URL property writes
+            "P1-6a JSX <style> with display block & aria-label": (
+                {
+                    "fixtures/Example.tsx": (
+                        "export const Example = () => <style style={{ display: 'block' }} aria-label={'Why this notice, ' + 'in your words'}>{'Why this notice, ' + 'in your words'}</style>\n"
+                    ),
+                },
+                "unsupported <style>/<script> JSX element",
+            ),
+            "P1-6b HTML <style> in dangerouslySetInnerHTML": (
+                {
+                    "fixtures/Example.tsx": (
+                        "export const Example = () => <div dangerouslySetInnerHTML={{ __html: '<style style=\"display:block\">Why this notice, in your words</style>' }} />\n"
+                    ),
+                },
+                "unsupported <style> element in HTML string",
+            ),
+            "P1-6d callback-ref el.href = javascript:": (
+                {
+                    "fixtures/Example.tsx": (
+                        'export const Example = () => <a ref={(el) => { if (el) el.href = "javascript:confirm(\'Why this notice, " + "in your words\')" }}>Go</a>\n'
+                    ),
+                },
+                "direct DOM href assignment",
+            ),
+            "P1-6e JSX <iframe src='data:text/html,...'>": (
+                {
+                    "fixtures/Example.tsx": (
+                        "export const Example = () => <iframe src={'data:text/html,<p>Why this notice, ' + 'in your words</p>'} />\n"
+                    ),
+                },
+                "executable/data URL in JSX 'src' attribute",
+            ),
+            "P1-6f HTML <object data='javascript:...'>": (
+                {
+                    "fixtures/Example.tsx": (
+                        "export const Example = () => <div dangerouslySetInnerHTML={{ __html: '<object data=\"javascript:confirm(1)\"></object>' }} />\n"
+                    ),
+                },
+                "executable/dynamic URL in HTML data attribute",
+            ),
+            "P1-6g setAttribute('data', 'javascript:...')": (
+                {
+                    "fixtures/Example.tsx": (
+                        'export const Example = () => <object ref={(el) => { el?.setAttribute(\'data\', "javascript:confirm(\'Why this notice, in your words\')") }} />\n'
+                    ),
+                },
+                "URL-bearing attribute in DOM setAttribute()",
+            ),
+            "P1-6h JSX <object data='javascript:...'>": (
+                {
+                    "fixtures/Example.tsx": (
+                        "export const Example = () => <object data={'javascript:confirm(1)'} />\n"
+                    ),
+                },
+                "executable/data URL in JSX 'data' attribute",
+            ),
+            "P1-6i JSX <a href={dynamicVar}> fail-closed": (
+                {
+                    "fixtures/Example.tsx": (
+                        "export const Example = ({ u }: { u: string }) => <a href={u}>Go</a>\n"
+                    ),
+                },
+                "dynamic/unresolvable URL in JSX 'href' attribute",
+            ),
+            "P1-6j callback-ref el.src / el.action / el.formAction": (
+                {
+                    "fixtures/Example.tsx": (
+                        "export const Example = () => <form ref={(el) => { if (el) el.action = 'javascript:confirm(1)' }} />\n"
+                    ),
+                },
+                "direct DOM action assignment",
+            ),
+            # [P1] #7: createContext callables, getter bodies, useMemo +=, helper .join() & call-destructured bindings
+            "P1-7a createContext(() => ...) with += mutation": (
+                {
+                    "fixtures/Example.tsx": (
+                        "import { createContext, useContext, useState } from 'react'\n"
+                        "const Ctx = createContext(() => { let s = 'Why this notice, '; s += 'in your words'; return s })\n"
+                        "export function Example() { const [v] = useState(useContext(Ctx)); return <p>{v}</p> }\n"
+                    ),
+                },
+                "local mutation/assignment inside createContext default value block body",
+            ),
+            "P1-7b useState(useContext(Ctx)) callable binding": (
+                {
+                    "fixtures/Example.tsx": (
+                        "import { createContext, useContext, useState } from 'react'\n"
+                        "const Ctx = createContext(() => 'ok')\n"
+                        "export function Example() { const fn = useContext(Ctx); const [v] = useState(fn); return <p>{v}</p> }\n"
+                    ),
+                },
+                "named callable updater in useState initial value",
+            ),
+            "P1-7c destructured call binding passed to useState": (
+                {
+                    "fixtures/Example.tsx": (
+                        "import { useState } from 'react'\n"
+                        "function makeObj() { return { fn: () => 'Why this notice, ' + 'in your words' } }\n"
+                        "export function Example() { const { fn } = makeObj(); const [v] = useState(fn); return <p>{v}</p> }\n"
+                    ),
+                },
+                "named callable updater in useState initial value",
+            ),
+            "P1-7d getter children with += splitting": (
+                {
+                    "fixtures/Example.tsx": (
+                        "export const Example = () => <p {...{ get children() { let s = 'Why this notice, '; s += 'in your words'; return s } }} />\n"
+                    ),
+                },
+                "local mutation/assignment inside getter accessor block body",
+            ),
+            "P1-7e useMemo += splitting": (
+                {
+                    "fixtures/Example.tsx": (
+                        "import { useMemo } from 'react'\n"
+                        "export function Example() {\n"
+                        "  const s = useMemo(() => { let x = 'Why this notice, '; x += 'in your words'; return x }, [])\n"
+                        "  return <p>{s}</p>\n"
+                        "}\n"
+                    ),
+                },
+                "local mutation/assignment inside useMemo block body",
+            ),
+            "P1-7f helper-returned .join() receiver": (
+                {
+                    "fixtures/Example.tsx": (
+                        "function makeBox() { return ['Why this notice, ', 'in your words'] }\n"
+                        "export function Example() { const box = makeBox(); return <p>{box.join('')}</p> }\n"
+                    ),
+                },
+                "JSX child call expression",
+            ),
+            "P1-7g destructured helper-returned .join() receiver": (
+                {
+                    "fixtures/Example.tsx": (
+                        "function makeObj() { return { box: ['Why this notice, ', 'in your words'] } }\n"
+                        "export function Example() { const { box } = makeObj(); return <p>{box.join('')}</p> }\n"
+                    ),
+                },
+                "JSX child call expression",
+            ),
+            # [P1] #8 refused forms (getter returning nested fn & standalone Object.fromEntries)
+            "P1-8c exported class static getter Panel returning arrow fn": (
+                {
+                    "fixtures/Example.tsx": (
+                        "export class UI { static get Panel() { return () => 'Why this notice, ' + 'in your words' } }\n"
+                    ),
+                },
+                "nested function/class inside getter accessor block body",
+            ),
+            "P1-8i Object.fromEntries lowercase export": (
+                {
+                    "fixtures/Example.tsx": (
+                        "function helper() { return 'Why this notice, ' + 'in your words' }\n"
+                        "export const ui = Object.fromEntries([['sub', helper]])\n"
+                    ),
+                },
+                "fromEntries",
+            ),
+        }
+
+        for label, (sources, expected_err) in refused_cases.items():
+            with self.subTest(r20_refused=label):
+                res = self._run_reader(sources)
+                self.assertNotEqual(res.returncode, 0, f"{label} unexpectedly passed in --stream: {res.stdout}")
+                self.assertIn(expected_err, res.stderr)
+
+        detected_cases = {
+            "P1-6c HTML <br aria-label=...>": {
+                "fixtures/Example.tsx": (
+                    "export const Example = () => <div dangerouslySetInnerHTML={{ __html: '<br aria-label=\"Why this notice, in your words\" />' }} />\n"
+                ),
+            },
+            "P1-8a exported class static method Panel()": {
+                "fixtures/Example.tsx": (
+                    "export class UI { static Panel(): string { return 'Why this notice, ' + 'in your words' } }\n"
+                ),
+            },
+            "P1-8b exported class static arrow property Panel": {
+                "fixtures/Example.tsx": (
+                    "export class UI { static Panel = () => 'Why this notice, ' + 'in your words' }\n"
+                ),
+            },
+            "P1-8d exported class static lowercase prop sub = h": {
+                "fixtures/Example.tsx": (
+                    "function h() { return 'Why this notice, ' + 'in your words' }\n"
+                    "export class UI { static sub = h }\n"
+                ),
+            },
+            "P1-8e Object.freeze lowercase export": {
+                "fixtures/Example.tsx": (
+                    "export const ui = Object.freeze({ Body: () => 'Why this notice, ' + 'in your words' })\n"
+                ),
+            },
+            "P1-8f Object.assign lowercase export": {
+                "fixtures/Example.tsx": (
+                    "function helper() { return 'Why this notice, ' + 'in your words' }\n"
+                    "export const ui = Object.assign({}, { sub: helper })\n"
+                ),
+            },
+            "P1-8g lowercase staticMemberDefs ui.sub = helper": {
+                "fixtures/Example.tsx": (
+                    "function helper() { return 'Why this notice, ' + 'in your words' }\n"
+                    "export const ui: Record<string, unknown> = {}\n"
+                    "ui.sub = helper\n"
+                ),
+            },
+            "P1-8h export * as ns + export const ui = { sub: ns.h }": {
+                "fixtures/helper.tsx": (
+                    "export function h() { return 'Why this notice, ' + 'in your words' }\n"
+                ),
+                "fixtures/reexp.tsx": (
+                    "export * as ns from './helper'\n"
+                ),
+                "fixtures/Example.tsx": (
+                    "import { ns } from './reexp'\n"
+                    "export const ui = { sub: ns.h }\n"
+                ),
+            },
+            "P1-8j Object.create lowercase export": {
+                "fixtures/Example.tsx": (
+                    "function helper() { return 'Why this notice, ' + 'in your words' }\n"
+                    "export const ui = Object.create(null, { sub: { value: helper } })\n"
+                ),
+            },
+        }
+        for label, sources in detected_cases.items():
+            with self.subTest(r20_detected=label):
+                res = self._run_reader(sources)
+                self.assertEqual(res.returncode, 0, f"{label} failed in --stream: {res.stderr}")
+                self.assertGreaterEqual(json.loads(res.stdout)["fixtures/Example.tsx"].get(phrase, 0), 1)
+
+        # Representative CLI parity across R20 refused and detected classes
+        for label in (
+            "P1-1a bare local memo wrapper",
+            "P1-3a __lookupSetter__ textContent",
+            "P1-6d callback-ref el.href = javascript:",
+            "P1-7e useMemo += splitting",
+        ):
+            with self.subTest(r20_refused_cli=label):
+                sources, expected_err = refused_cases[label]
+                res = self._run_reader_cli(sources)
+                self.assertNotEqual(res.returncode, 0, f"{label} unexpectedly passed in CLI: {res.stdout}")
+                self.assertIn(expected_err, res.stderr)
+        res_cli_det = self._run_reader_cli(detected_cases["P1-8h export * as ns + export const ui = { sub: ns.h }"])
+        self.assertEqual(res_cli_det.returncode, 0, f"r20 8h failed in CLI: {res_cli_det.stderr}")
+        self.assertGreaterEqual(json.loads(res_cli_det.stdout)["fixtures/Example.tsx"].get(phrase, 0), 1)
+
+        # Safe controls (batched in both --stream and CLI)
+        safe_cases = {
+            "fixtures/SafeReactProvenance.tsx": (
+                "import React, { memo, forwardRef, Component, PureComponent } from 'react'\n"
+                "export const A = memo(() => <p>ok</p>)\n"
+                "export const B = forwardRef<HTMLDivElement>((_p, r) => <div ref={r}>ok</div>)\n"
+                "export class C extends Component { render() { return <p>ok</p> } }\n"
+                "export class D extends PureComponent { render() { return <p>ok</p> } }\n"
+                "export const E = React.memo(() => <p>ok</p>)\n"
+            ),
+            "fixtures/SafeUrls.tsx": (
+                "const OIDC_START = '/api/v1/auth/oidc/start'\n"
+                "export function Example({ id }: { id: string }) {\n"
+                "  return <div><a href={OIDC_START}>Sign in</a><a href={`/api/v1/ledger/${id}`}>Entry</a><a href='https://example.test/ok'>Ext</a></div>\n"
+                "}\n"
+            ),
+            "fixtures/SafeOpenBoolAndEntries.tsx": (
+                "export function Example({ d, body }: { d: { open: boolean }; body: { entries: string[] } }) {\n"
+                "  const isOpen = d.open\n"
+                "  return <div data-n={body.entries.length}>{isOpen ? 'open' : 'closed'}{d.open || body.entries.length > 0 ? 'x' : 'y'}</div>\n"
+                "}\n"
+            ),
+            "fixtures/SafeSetAttrData.tsx": (
+                "export const Example = () => <button ref={(el) => { if (el) el.setAttribute('data-mode', 'view') }}>Go</button>\n"
+            ),
+        }
+        safe_stream = self._run_reader(safe_cases)
+        self.assertEqual(safe_stream.returncode, 0, f"r20 safe controls failed in --stream: {safe_stream.stderr}")
+        safe_cli = self._run_reader_cli(safe_cases)
+        self.assertEqual(safe_cli.returncode, 0, f"r20 safe controls failed in CLI: {safe_cli.stderr}")
+        self.assertEqual(json.loads(safe_stream.stdout), {k: {} for k in safe_cases})
+        self.assertEqual(json.loads(safe_cli.stdout), {k: {} for k in safe_cases})
 
 
 if __name__ == "__main__":
