@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 
 TOOL = Path(__file__).with_name("runner_observation.py")
 REPO = {"full_name": "librationhq/platform", "id": 1315624832, "private": True}
@@ -51,6 +52,7 @@ class Window(unittest.TestCase):
         self.git("add", ".")
         self.base = self.commit()
         self.landings = []
+        self.supplement_args = []
 
     def git(self, *words):
         return subprocess.check_output(["git", "-C", str(self.repo), "-c", "user.name=Fictional",
@@ -86,12 +88,21 @@ class Window(unittest.TestCase):
                           runner_id=job_id, runner_name=f"GitHub Actions {job_id}", runner_group_id=0,
                           runner_group_name="GitHub Actions", labels=["ubuntu-latest"])
             skipped = name in {"suite ${{ matrix.group }} of 8", "fixed"} and "suite ${{ matrix.group }} of 8" in roles
+            start, end = 20, 80
+            if "suite ${{ matrix.group }} of 8" in roles and not skipped:
+                start = {"tier": 12, "fast": 25, "checks": 40}[name]
+                end = start + 8
+            if name == "hosted supplement admission":
+                start, end = 12, 18
             steps = []
             if not skipped:
                 names = [CHECKOUT, SUITE] if name.startswith("suite ") else [CHECKOUT, ORACLE, VITEST] if name == "fixed" else [
                     "Record skipped hosted attempt" if name == "hosted supplement admission" else "Did every needed job pass?"
                 ]
-                steps = [{"number": i, "name": step, "status": "completed", "conclusion": "success"}
+                if name == "checks":
+                    names = ["Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262", *names]
+                steps = [{"number": i, "name": step, "status": "completed", "conclusion": "success",
+                          "started_at": sec(start + i), "completed_at": sec(start + i)}
                          for i, step in enumerate(names, 1)]
             if skipped:
                 runner = dict(runner_id=None, runner_name=None, runner_group_id=None, runner_group_name=None,
@@ -99,10 +110,15 @@ class Window(unittest.TestCase):
             result.append(dict(runner, id=job_id, run_id=run_id, run_attempt=1,
                                name=f"shadow / {name}" if local else name, head_branch="main", head_sha=sha,
                                status="completed", conclusion="skipped" if skipped else "success",
-                               created_at=sec(10), started_at=sec(20), completed_at=sec(80), steps=steps))
+                               created_at=sec(10), started_at=sec(start), completed_at=sec(end), steps=steps))
         return run, result
 
     def make(self, count, *, supplemental=(), span=None):
+        if supplemental:
+            (self.repo / SUPPLEMENT).write_text("# fictional reviewed hosted supplement\n")
+            self.git("add", SUPPLEMENT)
+            self.supplement_args = ["--supplement-workflow-id", "422382548", "--supplement-workflow-blob",
+                                    self.git("hash-object", SUPPLEMENT)]
         for i in range(count):
             parent = self.landings[-1] if self.landings else self.base
             sha = self.commit()
@@ -117,6 +133,15 @@ class Window(unittest.TestCase):
                 deciding, deciding_jobs = self.jobs(sha, merged, "hosted", [*normal_roles, "suite ${{ matrix.group }} of 8", "fixed"], 12 + i * 10)
                 hosted, hosted_jobs = self.jobs(sha, merged, "supplement", [*TEST_ROLES, "hosted supplement admission"], 10 + i * 10)
                 extra = {"deciding": {"run_id": deciding["id"], "attempt": 1}}
+                folder = self.evidence / sha / "hosted"
+                folder.mkdir()
+                with zipfile.ZipFile(folder / f"logs-{hosted['id']}-1.zip", "w") as archive:
+                    for index, job in enumerate(hosted_jobs):
+                        archive.writestr(f"{index}_{job['name']}.txt", "ordinary fictional summary\n")
+                    step = hosted_jobs[-1]["steps"][0]
+                    archive.writestr(f"hosted supplement admission/1_{step['name']}.txt",
+                                     f"{step['started_at']} RUNNER-SHADOW-HOSTED source_run_id={deciding['id']} "
+                                     f"source_attempt=1 sha={sha}\n")
                 self.write(f"{sha}/deciding/run.json", deciding)
                 self.write(f"{sha}/deciding/jobs.json", {"total_count": len(deciding_jobs), "jobs": deciding_jobs})
             else:
@@ -142,14 +167,25 @@ class Window(unittest.TestCase):
                                                         "queue_seconds": 10, "elapsed_seconds": 60} for j in timed}}
             self.write(f"{sha}/comparison.json", pair)
 
-    def observe(self, installation=INSTALL, workflow=WORKFLOW):
-        result = subprocess.run([sys.executable, str(TOOL), "--base", self.base, "--tip", self.landings[-1],
+    def observe(self, installation=INSTALL, workflow=WORKFLOW, *, tool=TOOL):
+        result = subprocess.run([sys.executable, str(tool), "--base", self.base, "--tip", self.landings[-1],
                                  "--repo-tree", str(self.repo), "--caller-sha256", hashlib.sha256(workflow.encode()).hexdigest(),
                                  "--callee-sha", CALLEE, "--installation-config-sha256", installation, "--shadow-runner", "23:fictional-mac",
                                  "--shadow-group", "42", "--shadow-label", "fictional-shadow", "--shadow-prefix", "shadow / ",
-                                 str(self.evidence)], capture_output=True, text=True)
+                                 *self.supplement_args, str(self.evidence)], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         return json.loads(result.stdout)
+
+    def test_two_file_operator_counts_normal_landings_without_the_supplement_reader(self):
+        self.make(2, supplemental=(0,))
+        operator = self.repo.parent / "operator"
+        operator.mkdir()
+        for script in (TOOL, TOOL.with_name("runner_shadow.py")):
+            shutil.copyfile(script, operator / script.name)
+        report = self.observe(tool=operator / TOOL.name)
+        self.assertEqual([row["matched"] for row in report["landings"]], [False, True])
+        self.assertIn("supplemental admission reader", report["landings"][0]["reason"])
+        self.assertEqual(report["current_streak"]["landings"], 1)
 
     def test_twenty_consecutive_landings_and_exact_seven_day_boundary(self):
         self.make(20, supplemental=(0,), span=168*3600 - 1)

@@ -181,8 +181,8 @@ class Supplement(unittest.TestCase):
         self.assertEqual(got.stdout, "")
         self.assertIn(reason, got.stderr)
 
-    def change_zip(self, fn):
-        path = self.folders["hosted"] / "logs-3-1.zip"
+    def change_zip(self, fn, *, path=None):
+        path = path or self.folders["hosted"] / "logs-3-1.zip"
         with zipfile.ZipFile(path) as z:
             entries = [(i.filename, z.read(i)) for i in z.infolist()]
         with zipfile.ZipFile(path, "w") as z:
@@ -217,38 +217,60 @@ class Supplement(unittest.TestCase):
                 base={"ref": "main", "repo": window.REPO, "sha": self.base},
             ),
         )
-        observe = subprocess.run(
-            [
-                sys.executable,
-                str(window.TOOL),
-                "--base",
-                self.base,
-                "--tip",
-                self.sha,
-                "--repo-tree",
-                str(self.data.tree),
-                "--caller-sha256",
-                hashlib.sha256(window.WORKFLOW.encode()).hexdigest(),
-                "--callee-sha",
-                window.CALLEE,
-                "--installation-config-sha256",
-                window.INSTALL,
-                "--shadow-group",
-                "42",
-                "--shadow-label",
-                "fictional-shadow",
-                "--shadow-prefix",
-                "qualify / ",
-                "--shadow-runner",
-                "23:fictional-runner",
-                str(root),
-            ],
-            capture_output=True,
-            text=True,
-        )
-        self.assertEqual(observe.returncode, 0, observe.stderr)
-        self.assertEqual(json.loads(observe.stdout)["current_streak"]["landings"], 1)
-        self.assertFalse(json.loads(observe.stdout)["eligible"])
+
+        def observe(*pins):
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    str(window.TOOL),
+                    "--base",
+                    self.base,
+                    "--tip",
+                    self.sha,
+                    "--repo-tree",
+                    str(self.data.tree),
+                    "--caller-sha256",
+                    hashlib.sha256(window.WORKFLOW.encode()).hexdigest(),
+                    "--callee-sha",
+                    window.CALLEE,
+                    "--installation-config-sha256",
+                    window.INSTALL,
+                    "--shadow-group",
+                    "42",
+                    "--shadow-label",
+                    "fictional-shadow",
+                    "--shadow-prefix",
+                    "qualify / ",
+                    "--shadow-runner",
+                    "23:fictional-runner",
+                    *pins,
+                    str(root),
+                ], capture_output=True, text=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return json.loads(result.stdout)
+
+        self.assertFalse(observe()["landings"][0]["matched"])
+        identity = ("--supplement-workflow-id", "98")
+        workflow = ("--supplement-workflow-blob", self.blob)
+        tip = ("--supplement-protected-tip", self.tip)
+        self.assertFalse(observe(*identity, *workflow, *tip)["landings"][0]["matched"])
+        archive = self.folders["hosted"] / "logs-3-1.zip"
+        saved = landing / "hosted" / archive.name
+        saved.write_bytes(archive.read_bytes())
+        for omitted in (identity, workflow):
+            self.assertFalse(observe(*omitted, *tip)["landings"][0]["matched"])
+        shadow_id = json.loads((self.folders["shadow"] / "run.json").read_text())["workflow_id"]
+        self.assertFalse(observe("--supplement-workflow-id", str(shadow_id), *workflow, *tip)["landings"][0]["matched"])
+        accepted = observe(*identity, *workflow, *tip)
+        self.assertEqual(accepted["current_streak"]["landings"], 1)
+        self.assertFalse(accepted["eligible"])
+        source = accepted["landings"][0]["hosted_comparison"]
+        self.assertEqual((source["workflow_id"], source["workflow_blob"], source["caller_sha"]),
+                         (98, self.blob, self.tip))
+        self.change_zip(lambda name, body: None if name.endswith("_Record skipped hosted attempt.txt") else body,
+                        path=saved)
+        self.assertFalse(observe(*identity, *workflow, *tip)["landings"][0]["matched"])
 
     def test_original_slot_reader_pin(self):
         reader = TOOL.with_name("runner_shadow.py").read_bytes()
