@@ -80,7 +80,7 @@ import time
 
 import psycopg
 
-from packages.spine.intake import damper
+from packages.spine.intake import damper, sms_dedup
 
 # ponytail: the tick interval is NOT a rate limit and must never be
 # mistaken for one — the WINDOW is, and it is enforced per row under the
@@ -146,6 +146,7 @@ def drain_tick(conn, *, tenant_id: str) -> dict:
     # digests forever. This is where "expires with the burst" becomes
     # true of the STORE and not just of the counter.
     expired = damper.sweep_expired_keys(conn, tenant_id=tenant_id)
+    expired_sms_dedup = sms_dedup.sweep_expired(conn, tenant_id=tenant_id)
     drained = []
     for channel in _queued_channels(conn, tenant_id=tenant_id):
         for _ in range(MAX_ROWS_PER_CHANNEL):
@@ -188,6 +189,7 @@ def drain_tick(conn, *, tenant_id: str) -> dict:
             drained += got
     return {"drained": len(drained), "swept": swept,
             "expired_keys": expired,
+            "expired_sms_dedup": expired_sms_dedup,
             "age_seconds": damper.overflow_age_seconds(
                 conn, tenant_id=tenant_id)}
 

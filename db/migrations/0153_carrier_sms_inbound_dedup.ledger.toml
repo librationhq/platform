@@ -1,0 +1,11 @@
+# Issue #486 (Sitting 3 S3-B2-6, R9 D+E): carrier SMS webhook deduplication
+# strictly by per-tenant carrier message identity (`message_sid`). One new
+# table, `intake_meta.sms_inbound_dedup`, keyed `(tenant_id, message_sid)`,
+# tenant-scoped with ROW LEVEL SECURITY enabled and forced: one
+# `ENABLE ROW LEVEL SECURITY`. Adds no `ENABLE ALWAYS TRIGGER`, and drops,
+# replaces, and widens nothing. Provisional number 0153: re-key SQL filename,
+# `schema_migrations` row, and this ledger filename together if another
+# migration lands first.
+weakenings = []
+always_triggers = 0
+enable_rls = 1
