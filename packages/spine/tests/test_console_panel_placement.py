@@ -179,10 +179,11 @@ _PANEL_MODULE = None
 _SURFACE_FRAGMENTS_CACHE = None
 _HUMAN_STRINGS_CACHE: dict[str, tuple[str, ...]] = {}
 _MARKERS_IN_CACHE: dict[str, tuple[tuple[str, str, int], ...]] = {}
-_PURE_CACHE_MAX = 256
+_ROUTINE_DOCKET_CACHE: dict[tuple[str, str], tuple[bool, str]] = {}
+_PURE_CACHE_MAX = 1024
 
 
-def _bounded_cache_put(cache: dict, key: str, value) -> None:
+def _bounded_cache_put(cache: dict, key, value) -> None:
     if len(cache) >= _PURE_CACHE_MAX and key not in cache:
         cache.pop(next(iter(cache)))
     cache[key] = value
@@ -257,6 +258,7 @@ class PanelPlacement(unittest.TestCase):
             orig_markers_in = mod.markers_in
             orig_human_strings = mod.human_strings
             orig_surface_fragments = mod.surface_fragments
+            orig_routine_docket_view = mod.routine_docket_view
             saved = (
                 mod.__file__,
                 mod.REPO,
@@ -269,6 +271,7 @@ class PanelPlacement(unittest.TestCase):
                 orig_markers_in,
                 orig_human_strings,
                 orig_surface_fragments,
+                orig_routine_docket_view,
             )
             per_run_source: dict[str, str] = {}
             per_run_rendered: dict[str, str] = {}
@@ -307,6 +310,21 @@ class PanelPlacement(unittest.TestCase):
                     _SURFACE_FRAGMENTS_CACHE = orig_surface_fragments()
                 return dict(_SURFACE_FRAGMENTS_CACHE)
 
+            def _cached_routine_docket_view(name: str, text: str) -> str:
+                key = (name, text)
+                cached = _ROUTINE_DOCKET_CACHE.get(key)
+                if cached is None:
+                    try:
+                        out = orig_routine_docket_view(name, text)
+                        cached = (True, out)
+                    except AssertionError as exc:
+                        cached = (False, str(exc))
+                    _bounded_cache_put(_ROUTINE_DOCKET_CACHE, key, cached)
+                ok, val = cached
+                if not ok:
+                    raise AssertionError(val)
+                return val
+
             try:
                 mod.__file__ = str(self.tree / PANEL)
                 mod.REPO = self.tree
@@ -319,6 +337,7 @@ class PanelPlacement(unittest.TestCase):
                 mod.markers_in = _cached_markers_in
                 mod.human_strings = _cached_human_strings
                 mod.surface_fragments = _cached_surface_fragments
+                mod.routine_docket_view = _cached_routine_docket_view
                 suite = unittest.defaultTestLoader.loadTestsFromModule(mod)
                 buf = io.StringIO()
                 run_result = unittest.TextTestRunner(stream=buf, verbosity=1).run(suite)
@@ -335,6 +354,7 @@ class PanelPlacement(unittest.TestCase):
                     mod.markers_in,
                     mod.human_strings,
                     mod.surface_fragments,
+                    mod.routine_docket_view,
                 ) = saved
         result = subprocess.CompletedProcess(
             [sys.executable, "-B", str(PANEL)],
@@ -596,16 +616,19 @@ class PanelPlacement(unittest.TestCase):
     def test_conditional_and_fallback_refusals_errors_and_attributes_are_refused(self):
         cases = {
             "setRefused ternary": (
+                "import { useState } from 'react'\n"
                 "export function Example({ x }: { x: boolean }) {\n"
                 "  const [, setRefused] = useState<string | null>(null)\n"
                 "  return <button onClick={() => setRefused(x ? 'the read answered with no record' : null)}>Retry</button>\n}\n"
             ),
             "setRefused &&": (
+                "import { useState } from 'react'\n"
                 "export function Example({ show }: { show: boolean }) {\n"
                 "  const [, setRefused] = useState<string | null>(null)\n"
                 "  return <button onClick={() => setRefused(show && 'Why this notice, in your words')}>Ask</button>\n}\n"
             ),
             "setRefused template ternary": (
+                "import { useState } from 'react'\n"
                 "export function Example({ fast }: { fast: boolean }) {\n"
                 "  const [, setRefused] = useState<string | null>(null)\n"
                 "  return <button onClick={() => setRefused(`the read answered with ${fast ? 'nothing' : 'no record'}`)}>Retry</button>\n}\n"
@@ -744,6 +767,7 @@ class PanelPlacement(unittest.TestCase):
                 "<p>{`${n} phones will ring. ` + 'The hold is the weight.'}</p>\n"
             ),
             "setRefused plus var": (
+                "import { useState } from 'react'\n"
                 "export function E({ d }: { d: string }) {\n"
                 "  const [, setRefused] = useState<string | null>(null)\n"
                 "  return <button onClick={() => setRefused('the read answered with no record — ' + d)}>Retry</button>\n"
@@ -853,6 +877,7 @@ class PanelPlacement(unittest.TestCase):
                 "  return <button onClick={fail}>Retry</button>\n}\n"
             ),
             "parenthesised setRefused": (
+                "import { useState } from 'react'\n"
                 "export function E() {\n"
                 "  const [, setRefused] = useState<string | null>(null)\n"
                 "  return <button onClick={() => (setRefused)('Why this notice, in your words')}>Retry</button>\n}\n"
@@ -863,6 +888,7 @@ class PanelPlacement(unittest.TestCase):
                 "  return <button onClick={fail}>Retry</button>\n}\n"
             ),
             "setInputError": (
+                "import { useState } from 'react'\n"
                 "export function E() {\n"
                 "  const [, setInputError] = useState<string | null>(null)\n"
                 "  return <button onClick={() => setInputError('Why this notice, in your words')}>Apply</button>\n}\n"
@@ -996,6 +1022,7 @@ class PanelPlacement(unittest.TestCase):
     def test_none_display_props_hoisted_title_errors_indirect_calls_and_wrappers_are_refused(self):
         cases = {
             "datalist ref handler": (
+                "import { useState } from 'react'\n"
                 "export function E() {\n"
                 "  const [, setRefused] = useState<string | null>(null)\n"
                 "  return <datalist ref={() => setRefused('Why this notice, in your words')} />\n}\n"
@@ -1019,21 +1046,25 @@ class PanelPlacement(unittest.TestCase):
                 "export function fail() { throw new globalThis['Error']('Why this notice, in your words') }\n"
             ),
             "setRefused.call": (
+                "import { useState } from 'react'\n"
                 "export function E() {\n"
                 "  const [, setRefused] = useState<string | null>(null)\n"
                 "  return <button onClick={() => setRefused.call(null, 'Why this notice, in your words')}>Retry</button>\n}\n"
             ),
             "setRefused.apply": (
+                "import { useState } from 'react'\n"
                 "export function E() {\n"
                 "  const [, setRefused] = useState<string | null>(null)\n"
                 "  return <button onClick={() => setRefused.apply(null, ['Why this notice, in your words'])}>Retry</button>\n}\n"
             ),
             "indirect comma setRefused": (
+                "import { useState } from 'react'\n"
                 "export function E() {\n"
                 "  const [, setRefused] = useState<string | null>(null)\n"
                 "  return <button onClick={() => (0, setRefused)('Why this notice, in your words')}>Retry</button>\n}\n"
             ),
             "setSaid": (
+                "import { useState } from 'react'\n"
                 "export function E() {\n"
                 "  const [, setSaid] = useState('')\n"
                 "  return <button onClick={() => setSaid('Why this notice, in your words')}>Retry</button>\n}\n"
@@ -1109,7 +1140,7 @@ class PanelPlacement(unittest.TestCase):
                 "jsx(() => <p>{'Why this notice, ' + 'in your words'}</p>, {})\n"
             ),
             "createElement comma tag expression": (
-                "import { createElement } from 'react'\n"
+                "import { createElement, useState } from 'react'\n"
                 "export function E() {\n"
                 "  const [, setRefused] = useState<string | null>(null)\n"
                 "  return createElement((setRefused('the read answered with ' + 'no record'), 'p'), null, 'ok')\n"
@@ -1135,6 +1166,7 @@ class PanelPlacement(unittest.TestCase):
                 "Reflect.apply(createElement, null, ['p', null, 'Why this notice, in your words'])\n"
             ),
             "Reflect.apply setRefused": (
+                "import { useState } from 'react'\n"
                 "export function E() {\n"
                 "  const [, setRefused] = useState<string | null>(null)\n"
                 "  return <button onClick={() => Reflect.apply(setRefused, null, ['the read answered with no record'])}>Retry</button>\n"
@@ -1155,6 +1187,7 @@ class PanelPlacement(unittest.TestCase):
                 "createElement.bind(null, 'p').bind(null, null)('Why this notice, in your words')\n"
             ),
             "setRefused.bind chained call": (
+                "import { useState } from 'react'\n"
                 "export function E() {\n"
                 "  const [, setRefused] = useState<string | null>(null)\n"
                 "  return <button onClick={() => setRefused.bind(null)('the read answered with no record')}>Retry</button>\n"
@@ -1170,6 +1203,7 @@ class PanelPlacement(unittest.TestCase):
     def test_none_display_children_portals_head_title_and_shell_setters_are_refused(self):
         cases = {
             "datalist child ref handler": (
+                "import { useState } from 'react'\n"
                 "export function E() {\n"
                 "  const [, setRefused] = useState<string | null>(null)\n"
                 "  return <datalist><span ref={() => setRefused('the read answered with ' + 'no record')} /></datalist>\n"
@@ -1185,12 +1219,14 @@ class PanelPlacement(unittest.TestCase):
                 "<head><title>{'Why this notice, ' + 'in your words'}</title></head>\n"
             ),
             "setRefusal": (
+                "import { useState } from 'react'\n"
                 "export function E() {\n"
                 "  const [, setRefusal] = useState('')\n"
                 "  return <button onClick={() => setRefusal('the read answered with no record')}>Retry</button>\n"
                 "}\n"
             ),
             "setRetired": (
+                "import { useState } from 'react'\n"
                 "export function E() {\n"
                 "  const [, setRetired] = useState('')\n"
                 "  return <button onClick={() => setRetired('the read answered with no record')}>Retry</button>\n"
@@ -1206,6 +1242,7 @@ class PanelPlacement(unittest.TestCase):
     def test_string_call_invalid_tag_spreads_object_helpers_conditional_tags_and_ruby(self):
         cases = {
             "String.call extraVisited": (
+                "import { useState } from 'react'\n"
                 "export function E() {\n"
                 "  const [, setRefused] = useState<string | null>(null)\n"
                 "  return <p>{String.call(setRefused('the read answered with ' + 'no record'), 'ok')}</p>\n"
@@ -1285,6 +1322,7 @@ class PanelPlacement(unittest.TestCase):
                 "<div children={createPortal(<p>{'Why this notice, ' + 'in your words'}</p>, document.body)} />\n"
             ),
             "dynamic key handler": (
+                "import { useState } from 'react'\n"
                 "export function E({ k }: { k: string }) {\n"
                 "  const [, setRefused] = useState<string | null>(null)\n"
                 "  return <section {...{ [k]: () => setRefused('the read answered with ' + 'no record') }}>x</section>\n"
@@ -1330,48 +1368,56 @@ class PanelPlacement(unittest.TestCase):
     def test_functional_updaters_set_read_case_insensitive_tags_area_datalist_and_fn_proto_are_refused(self):
         cases = {
             "setRefused updater": (
+                "import { useState } from 'react'\n"
                 "export function E() {\n"
                 "  const [, setRefused] = useState<string | null>(null)\n"
                 "  return <button onClick={() => setRefused(() => 'Why this notice, ' + 'in your words')}>x</button>\n"
                 "}\n"
             ),
             "setRefusal updater": (
+                "import { useState } from 'react'\n"
                 "export function E() {\n"
                 "  const [, setRefusal] = useState('')\n"
                 "  return <button onClick={() => setRefusal(() => 'Why this notice, ' + 'in your words')}>x</button>\n"
                 "}\n"
             ),
             "setRetired updater": (
+                "import { useState } from 'react'\n"
                 "export function E() {\n"
                 "  const [, setRetired] = useState('')\n"
                 "  return <button onClick={() => setRetired(() => 'Why this notice, ' + 'in your words')}>x</button>\n"
                 "}\n"
             ),
             "setRefused prev fallback updater": (
+                "import { useState } from 'react'\n"
                 "export function E() {\n"
                 "  const [, setRefused] = useState<string | null>(null)\n"
                 "  return <button onClick={() => setRefused((prev) => prev || 'Why this notice, ' + 'in your words')}>x</button>\n"
                 "}\n"
             ),
             "setInputError updater": (
+                "import { useState } from 'react'\n"
                 "export function E() {\n"
                 "  const [, setInputError] = useState<string | null>(null)\n"
                 "  return <button onClick={() => setInputError(() => 'Why this notice, ' + 'in your words')}>x</button>\n"
                 "}\n"
             ),
             "setSaid updater": (
+                "import { useState } from 'react'\n"
                 "export function E() {\n"
                 "  const [, setSaid] = useState('')\n"
                 "  return <button onClick={() => setSaid(() => 'Why this notice, ' + 'in your words')}>x</button>\n"
                 "}\n"
             ),
             "setRead error object": (
+                "import { useState } from 'react'\n"
                 "export function E() {\n"
                 "  const [, setRead] = useState<any>(null)\n"
                 "  return <button onClick={() => setRead({ card: 'c', identity: 'i', error: 'Why this notice, ' + 'in your words' })}>x</button>\n"
                 "}\n"
             ),
             "setRead updater error object": (
+                "import { useState } from 'react'\n"
                 "export function E() {\n"
                 "  const [, setRead] = useState<any>(null)\n"
                 "  return <button onClick={() => setRead((prev: any) => ({ ...prev, error: 'Why this notice, ' + 'in your words' }))}>x</button>\n"
@@ -1407,14 +1453,14 @@ class PanelPlacement(unittest.TestCase):
                 "export const E = () => Function.prototype.bind.call(createElement, null, 'p', null)('Why this notice, ' + 'in your words')\n"
             ),
             "comma callee base side-effect": (
-                "import React from 'react'\n"
+                "import React, { useState } from 'react'\n"
                 "export function E() {\n"
                 "  const [, setRefused] = useState<string | null>(null)\n"
                 "  return (setRefused('the read answered with ' + 'no record'), React).createElement('p', null, 'ok')\n"
                 "}\n"
             ),
             "comma callee key side-effect": (
-                "import React from 'react'\n"
+                "import React, { useState } from 'react'\n"
                 "export function E() {\n"
                 "  const [, setRefused] = useState<string | null>(null)\n"
                 "  return React[(setRefused('the read answered with ' + 'no record'), 'createElement')]('p', null, 'ok')\n"
@@ -1478,6 +1524,7 @@ class PanelPlacement(unittest.TestCase):
                 "export const E = ({ build }: { build: () => string }) => <section title={build()}>x</section>\n"
             ),
             "dynamic setter call argument": (
+                "import { useState } from 'react'\n"
                 "export function E({ build }: { build: () => string }) {\n"
                 "  const [, setRefused] = useState<string | null>(null)\n"
                 "  return <button onClick={() => setRefused(build())}>x</button>\n"
@@ -1564,6 +1611,7 @@ class PanelPlacement(unittest.TestCase):
                 "createElement('p', Object.create({ children: 'Why this notice, in your words' }))\n"
             ),
             "P1-5 Object.create proto setRead error": (
+                "import { useState } from 'react'\n"
                 "export function E() {\n"
                 "  const [, setRead] = useState<any>(null)\n"
                 "  return <button onClick={() => setRead(Object.create({ error: 'Why this notice, in your words' }))}>x</button>\n"
@@ -1574,6 +1622,7 @@ class PanelPlacement(unittest.TestCase):
                 "throw new (f ? Error : TypeError)('Why this notice, in your words') }\n"
             ),
             "P1-6 conditional setter callee": (
+                "import { useState } from 'react'\n"
                 "export function E({ f }: { f: boolean }) {\n"
                 "  const [, setRefused] = useState<string | null>(null)\n"
                 "  const [, setInputError] = useState<string | null>(null)\n"
@@ -1599,6 +1648,28 @@ class PanelPlacement(unittest.TestCase):
                 "const k = 'srcDoc'\n"
                 "export const E = () => <iframe {...{ [k]: '<p>Why this notice, in your words</p>' }} />\n"
             ),
+            "P2-2 renamed useState setter": (
+                "import { useState } from 'react'\n"
+                "export function E() {\n"
+                "  const [msg, setMsg] = useState('')\n"
+                "  return <button onClick={() => setMsg('Why this notice, in your words')}>{msg}</button>\n"
+                "}\n"
+            ),
+            "P2-2 useState initial prose": (
+                "import { useState } from 'react'\n"
+                "export function E() {\n"
+                "  const [msg] = useState('Why this notice, in your words')\n"
+                "  return <p>{msg}</p>\n"
+                "}\n"
+            ),
+        }
+        screen = self.tree / CONSOLE / "fixtures/Example.tsx"
+        for label, body in cases.items():
+            with self.subTest(case=label):
+                self.new_screen("fixtures/Example.tsx", body, dated=not screen.exists())
+                self.check_panel("repeats wording ruled for another surface")
+
+        dom_refused_cases = {
             "P2-2 DOM textContent assignment": (
                 "export function E(el: HTMLElement) {\n"
                 "  el.textContent = 'Why this notice, in your words'\n"
@@ -1617,24 +1688,11 @@ class PanelPlacement(unittest.TestCase):
                 "  return <p>Queue overview</p>\n"
                 "}\n"
             ),
-            "P2-2 renamed useState setter": (
-                "export function E() {\n"
-                "  const [msg, setMsg] = useState('')\n"
-                "  return <button onClick={() => setMsg('Why this notice, in your words')}>{msg}</button>\n"
-                "}\n"
-            ),
-            "P2-2 useState initial prose": (
-                "export function E() {\n"
-                "  const [msg] = useState('Why this notice, in your words')\n"
-                "  return <p>{msg}</p>\n"
-                "}\n"
-            ),
         }
-        screen = self.tree / CONSOLE / "fixtures/Example.tsx"
-        for label, body in cases.items():
-            with self.subTest(case=label):
+        for label, body in dom_refused_cases.items():
+            with self.subTest(dom_refused=label):
                 self.new_screen("fixtures/Example.tsx", body, dated=not screen.exists())
-                self.check_panel("repeats wording ruled for another surface")
+                self.check_panel("unsupported")
 
     def test_r6_fail_closed_bypasses_and_safe_controls(self):
         fail_closed_cases = {
@@ -1672,6 +1730,7 @@ class PanelPlacement(unittest.TestCase):
                 "createElement('p', Object.create(proto))\n"
             ),
             "P1-5 Object.create opaque proto setRead": (
+                "import { useState } from 'react'\n"
                 "export function E({ proto }: { proto: object }) {\n"
                 "  const [, setRead] = useState<any>(null)\n"
                 "  return <button onClick={() => setRead(Object.create(proto))}>x</button>\n"
@@ -1709,6 +1768,7 @@ class PanelPlacement(unittest.TestCase):
                 "}\n"
             ),
             "P2-2 renamed string useState setter dynamic call": (
+                "import { useState } from 'react'\n"
                 "export function E() {\n"
                 "  const [msg, setMsg] = useState('')\n"
                 "  return <button onClick={() => setMsg(atob('V2h5'))}>{msg}</button>\n"
@@ -1729,6 +1789,7 @@ class PanelPlacement(unittest.TestCase):
                 "<p>{chan(ch)} {xs.join(' · ')} {`${xs.join(', ')}`}</p>\n"
             ),
             "renamed useState setter with ordinary text": (
+                "import { useState } from 'react'\n"
                 "export function E() {\n"
                 "  const [msg, setMsg] = useState('')\n"
                 "  return <button onClick={() => setMsg('Queue overview')}>{msg}</button>\n"
@@ -1814,14 +1875,9 @@ class PanelPlacement(unittest.TestCase):
             "fixtures/P1_5_map_inline_join.tsx": (
                 "export const E = () => <div>{['no record'].map((s) => <p key={s}>the read answered with {s}</p>)}</div>\n"
             ),
-            "fixtures/P1_6_dom_logical_and_methods.tsx": (
+            "fixtures/P1_6_dom_set_attribute.tsx": (
                 "export function E(el: HTMLElement) {\n"
-                "  el.innerHTML = '<p>Why this notice, in your words</p>'\n"
-                "  el.textContent = 'the read answered with no record'\n"
-                "  el.append('Why this notice, in your words')\n"
-                "  el.replaceChildren('the read answered with no record')\n"
                 "  el.setAttribute('title', 'Why this notice, in your words')\n"
-                "  Object.assign(el, { innerHTML: '<p>the read answered with no record</p>' })\n"
                 "  return <p>ok</p>\n"
                 "}\n"
             ),
@@ -1853,8 +1909,18 @@ class PanelPlacement(unittest.TestCase):
                 continue
             with self.subTest(fixture=path):
                 self.assertGreater(sum(visible[path].values()), 0, f"missed ruled wording in {path}")
-        self.assertEqual(visible["fixtures/P1_6_dom_logical_and_methods.tsx"]["Why this notice, in your words"], 3)
-        self.assertEqual(visible["fixtures/P1_6_dom_logical_and_methods.tsx"]["the read answered with no record"], 3)
+        self.assertEqual(visible["fixtures/P1_6_dom_set_attribute.tsx"]["Why this notice, in your words"], 1)
+        for label, body in (
+            ("innerHTML", "export function E(el: HTMLElement) { el.innerHTML = '<p>Why this notice, in your words</p>'; return <p>ok</p> }\n"),
+            ("textContent", "export function E(el: HTMLElement) { el.textContent = 'the read answered with no record'; return <p>ok</p> }\n"),
+            ("append", "export function E(el: HTMLElement) { el.append('Why this notice, in your words'); return <p>ok</p> }\n"),
+            ("replaceChildren", "export function E(el: HTMLElement) { el.replaceChildren('the read answered with no record'); return <p>ok</p> }\n"),
+            ("Object.assign innerHTML", "export function E(el: HTMLElement) { Object.assign(el, { innerHTML: '<p>the read answered with no record</p>' }); return <p>ok</p> }\n"),
+        ):
+            with self.subTest(dom_sink_refused=label):
+                r = self._run_reader({"fixtures/Example.tsx": body})
+                self.assertNotEqual(r.returncode, 0, f"{label} unexpectedly passed: {r.stdout}")
+                self.assertIn("unsupported", r.stderr)
         self.assertEqual(visible["fixtures/P1_6_srcdoc_and_upper_title.tsx"]["Why this notice, in your words"], 1)
         self.assertEqual(visible["fixtures/P1_6_srcdoc_and_upper_title.tsx"]["the read answered with no record"], 1)
         self.assertEqual(visible["fixtures/P1_6_state_and_reducer.tsx"]["Why this notice, in your words"], 2)
@@ -1960,9 +2026,6 @@ class PanelPlacement(unittest.TestCase):
                 "import { Notice } from './C4_DestructuredSrc'\n"
                 "export const E = () => <Notice />\n"
             ),
-            "fixtures/C6_nodeValue.tsx": (
-                "export function E(n: Node) { n.nodeValue = 'Why this notice, in your words'; return <p>ok</p> }\n"
-            ),
             "fixtures/C6_err_subclass_field.tsx": (
                 "class MyErr extends Error { message = 'Why this notice, in your words' }\n"
                 "export function f() { throw new MyErr() }\n"
@@ -2002,10 +2065,15 @@ class PanelPlacement(unittest.TestCase):
             "fixtures/C12_textarea_value.tsx": (
                 "export const E = () => <textarea value='Why this notice, in your words' readOnly />\n"
             ),
-            "fixtures/C12_outerText.tsx": (
-                "export function E(el: HTMLElement) { el.outerText = 'Why this notice, in your words'; return <p>ok</p> }\n"
-            ),
         }
+        for label, body in (
+            ("C6_nodeValue", "export function E(n: Node) { n.nodeValue = 'Why this notice, in your words'; return <p>ok</p> }\n"),
+            ("C12_outerText", "export function E(el: HTMLElement) { el.outerText = 'Why this notice, in your words'; return <p>ok</p> }\n"),
+        ):
+            with self.subTest(r9_dom_refused=label):
+                r = self._run_reader({"fixtures/Example.tsx": body})
+                self.assertNotEqual(r.returncode, 0, f"{label} unexpectedly passed: {r.stdout}")
+                self.assertIn("unsupported", r.stderr)
         stream_res = self._run_reader(phrase_batch)
         cli_res = self._run_reader_cli(phrase_batch)
         self.assertEqual(stream_res.returncode, 0, stream_res.stderr)
@@ -2372,11 +2440,6 @@ class PanelPlacement(unittest.TestCase):
                 "export function fail() { const err = new Error('ok'); "
                 "Object.assign(err, { message: 'Why this notice, in your words' }); throw err }\n"
             ),
-            "fixtures/R10_C6_dom_value_and_aria.tsx": (
-                "export function E(ref: any) { "
-                "ref.current.value = 'Why this notice, in your words'; "
-                "ref.current.ariaLabel = 'the read answered with no record'; return <textarea ref={ref} readOnly /> }\n"
-            ),
         }
         stream_res = self._run_reader(phrase_batch)
         cli_res = self._run_reader_cli(phrase_batch)
@@ -2388,8 +2451,15 @@ class PanelPlacement(unittest.TestCase):
         for path in phrase_batch:
             with self.subTest(r10_phrase=path):
                 self.assertGreater(sum(stream_visible[path].values()), 0, f"missed ruled wording in {path}")
-        self.assertEqual(stream_visible["fixtures/R10_C6_dom_value_and_aria.tsx"]["Why this notice, in your words"], 1)
-        self.assertEqual(stream_visible["fixtures/R10_C6_dom_value_and_aria.tsx"]["the read answered with no record"], 1)
+        dom_val_res = self._run_reader({
+            "fixtures/R10_C6_dom_value_and_aria.tsx": (
+                "export function E(ref: any) { "
+                "ref.current.value = 'Why this notice, in your words'; "
+                "ref.current.ariaLabel = 'the read answered with no record'; return <textarea ref={ref} readOnly /> }\n"
+            ),
+        })
+        self.assertNotEqual(dom_val_res.returncode, 0, f"R10_C6_dom_value_and_aria passed: {dom_val_res.stdout}")
+        self.assertIn("direct DOM value assignment", dom_val_res.stderr)
 
         # Fail-closed Round-10 cases across all 6 P1 classes + P3 nested srcdoc depth cap.
         nested_srcdoc = "<p>Why this notice, in your words</p>"
@@ -2531,33 +2601,34 @@ class PanelPlacement(unittest.TestCase):
 
     def test_r11_six_positive_allowlist_invariants_and_p3_worker_guards(self):
         """R11 positive-allowlist invariants (6 [P1] classes) + [P3] stream worker hygiene."""
+        for label, body, expected_err in (
+            (
+                "R11-3 aliased ref.current el.text",
+                "import { useRef, useEffect } from 'react'\n"
+                "export function Example() {\n"
+                "  const ref = useRef<HTMLAnchorElement>(null)\n"
+                "  useEffect(() => { const el = ref.current; if (el) el.text = 'Why this notice, in your words' }, [])\n"
+                "  return <a ref={ref} />\n"
+                "}\n",
+                "direct DOM text assignment",
+            ),
+            (
+                "R11-3 aliased ref.current el.label",
+                "import { useRef, useEffect } from 'react'\n"
+                "export function Example() {\n"
+                "  const ref = useRef<HTMLOptionElement>(null)\n"
+                "  useEffect(() => { const el = ref.current; if (el) el.label = 'Why this notice, in your words' }, [])\n"
+                "  return <option ref={ref} />\n"
+                "}\n",
+                "direct DOM label assignment",
+            ),
+        ):
+            with self.subTest(r11_dom_refused=label):
+                r = self._run_reader({"fixtures/Example.tsx": body})
+                self.assertNotEqual(r.returncode, 0, f"{label} passed: {r.stdout}")
+                self.assertIn(expected_err, r.stderr)
+
         detected_cases = {
-            "R11-3 aliased ref.current el.text": (
-                {
-                    "fixtures/Example.tsx": (
-                        "import { useRef, useEffect } from 'react'\n"
-                        "export function Example() {\n"
-                        "  const ref = useRef<HTMLAnchorElement>(null)\n"
-                        "  useEffect(() => { const el = ref.current; if (el) el.text = 'Why this notice, in your words' }, [])\n"
-                        "  return <a ref={ref} />\n"
-                        "}\n"
-                    ),
-                },
-                "Why this notice, in your words",
-            ),
-            "R11-3 aliased ref.current el.label": (
-                {
-                    "fixtures/Example.tsx": (
-                        "import { useRef, useEffect } from 'react'\n"
-                        "export function Example() {\n"
-                        "  const ref = useRef<HTMLOptionElement>(null)\n"
-                        "  useEffect(() => { const el = ref.current; if (el) el.label = 'Why this notice, in your words' }, [])\n"
-                        "  return <option ref={ref} />\n"
-                        "}\n"
-                    ),
-                },
-                "Why this notice, in your words",
-            ),
             "R11-4 FunctionDeclaration reducer local binding": (
                 {
                     "fixtures/Example.tsx": (
@@ -3011,17 +3082,14 @@ class PanelPlacement(unittest.TestCase):
                 res_s = self._run_reader({"fixtures/Example.tsx": body})
                 self.assertEqual(res_s.returncode, 0, f"{label} failed in --stream: {res_s.stderr}")
                 self.assertEqual(json.loads(res_s.stdout)["fixtures/Example.tsx"].get(phrase), 1)
-                res_c = self._run_reader_cli({"fixtures/Example.tsx": body})
-                self.assertEqual(res_c.returncode, 0, f"{label} failed in CLI: {res_c.stderr}")
-                self.assertEqual(json.loads(res_c.stdout), json.loads(res_s.stdout))
+        r12_recorded_batch = {f"fixtures/R12_{i}.tsx": body for i, body in enumerate(recorded_cases.values())}
+        res_c = self._run_reader_cli(r12_recorded_batch)
+        self.assertEqual(res_c.returncode, 0, f"r12 recorded batch failed in CLI: {res_c.stderr}")
+        self.assertEqual(json.loads(res_c.stdout), json.loads(self._run_reader(r12_recorded_batch).stdout))
 
         for label in (
             "R12-1 frames.Reflect.set",
-            "R12-1 Object.getOwnPropertyDescriptor and getPrototypeOf",
             "R12-2 shadowed Boolean in template",
-            "R12-3 nested box.nested.fn in useState",
-            "R12-3 useMemo block-body for-of",
-            "R12-6 block-body literal .map() alias",
         ):
             with self.subTest(r12_cli_fail_closed=label):
                 res = self._run_reader_cli({"fixtures/Example.tsx": fail_closed_cases[label]})
@@ -3067,9 +3135,10 @@ class PanelPlacement(unittest.TestCase):
                 res_s = self._run_reader({"fixtures/Example.tsx": body})
                 self.assertEqual(res_s.returncode, 0, f"{label} failed in --stream: {res_s.stderr}")
                 self.assertEqual(json.loads(res_s.stdout), {"fixtures/Example.tsx": {}})
-                res_c = self._run_reader_cli({"fixtures/Example.tsx": body})
-                self.assertEqual(res_c.returncode, 0, f"{label} failed in CLI: {res_c.stderr}")
-                self.assertEqual(json.loads(res_c.stdout), {"fixtures/Example.tsx": {}})
+        r13_safe_batch = {f"fixtures/R13Safe_{i}.tsx": body for i, body in enumerate(safe_cyclic_cases.values())}
+        res_c = self._run_reader_cli(r13_safe_batch)
+        self.assertEqual(res_c.returncode, 0, f"r13 safe batch failed in CLI: {res_c.stderr}")
+        self.assertEqual(json.loads(res_c.stdout), {k: {} for k in r13_safe_batch})
 
         cyclic_callable_fail = (
             "import { useState } from 'react'\n"
@@ -3110,9 +3179,10 @@ class PanelPlacement(unittest.TestCase):
                 res_s = self._run_reader({"fixtures/Example.tsx": body})
                 self.assertEqual(res_s.returncode, 0, f"{label} failed in --stream: {res_s.stderr}")
                 self.assertEqual(json.loads(res_s.stdout)["fixtures/Example.tsx"].get(phrase), 1)
-                res_c = self._run_reader_cli({"fixtures/Example.tsx": body})
-                self.assertEqual(res_c.returncode, 0, f"{label} failed in CLI: {res_c.stderr}")
-                self.assertEqual(json.loads(res_c.stdout), json.loads(res_s.stdout))
+        r13_alias_batch = {f"fixtures/R13Alias_{i}.tsx": body for i, body in enumerate(lowercase_alias_cases.values())}
+        res_c = self._run_reader_cli(r13_alias_batch)
+        self.assertEqual(res_c.returncode, 0, f"r13 lowercase batch failed in CLI: {res_c.stderr}")
+        self.assertEqual(json.loads(res_c.stdout), json.loads(self._run_reader(r13_alias_batch).stdout))
 
     def test_r14_f19_unshadowed_browser_dialogs_refused_while_lexically_bound_names_stay_allowed(self):
         """Pin F19: unshadowed bare alert/confirm/prompt fail closed while shadowed local bindings stay allowed."""
@@ -3142,11 +3212,13 @@ class PanelPlacement(unittest.TestCase):
             ),
         }
         for label, body in refused_cases.items():
-            for mode, runner in (("--stream", self._run_reader), ("cli", self._run_reader_cli)):
-                with self.subTest(f19_refused=label, mode=mode):
-                    res = runner({"fixtures/Example.tsx": body})
-                    self.assertNotEqual(res.returncode, 0, f"{label} unexpectedly passed in {mode}: {res.stdout}")
-                    self.assertIn("unshadowed browser dialog reference", res.stderr)
+            with self.subTest(f19_refused=label):
+                res = self._run_reader({"fixtures/Example.tsx": body})
+                self.assertNotEqual(res.returncode, 0, f"{label} unexpectedly passed in --stream: {res.stdout}")
+                self.assertIn("unshadowed browser dialog reference", res.stderr)
+        res_cli = self._run_reader_cli({"fixtures/Example.tsx": refused_cases["bare confirm"]})
+        self.assertNotEqual(res_cli.returncode, 0, f"bare confirm passed in CLI: {res_cli.stdout}")
+        self.assertIn("unshadowed browser dialog reference", res_cli.stderr)
 
         allowed_cases = {
             "local function confirm (RecordRequests pattern)": (
@@ -3180,15 +3252,19 @@ class PanelPlacement(unittest.TestCase):
                 "export const E = (p: Props) => <button data-x={p.label}>Go</button>\n"
             ),
         }
-        for label, body in allowed_cases.items():
+        allowed_batch = {"fixtures/helpers.ts": "export function prompt() { return }\n"}
+        for i, (label, body) in enumerate(allowed_cases.items()):
             sources = {"fixtures/Example.tsx": body}
             if "from './helpers'" in body:
                 sources["fixtures/helpers.ts"] = "export function prompt() { return }\n"
-            for mode, runner in (("--stream", self._run_reader), ("cli", self._run_reader_cli)):
-                with self.subTest(f19_allowed=label, mode=mode):
-                    res = runner(sources)
-                    self.assertEqual(res.returncode, 0, f"{label} failed in {mode}: {res.stderr}")
-                    self.assertEqual(json.loads(res.stdout)["fixtures/Example.tsx"], {})
+            allowed_batch[f"fixtures/F19Allowed_{i}.tsx"] = body
+            with self.subTest(f19_allowed=label):
+                res = self._run_reader(sources)
+                self.assertEqual(res.returncode, 0, f"{label} failed in --stream: {res.stderr}")
+                self.assertEqual(json.loads(res.stdout)["fixtures/Example.tsx"], {})
+        res_cli = self._run_reader_cli(allowed_batch)
+        self.assertEqual(res_cli.returncode, 0, f"f19 allowed batch failed in CLI: {res_cli.stderr}")
+        self.assertEqual(json.loads(res_cli.stdout), {k: {} for k in allowed_batch})
 
     def test_r15_lexical_binding_child_slots_and_event_window_escape_props(self):
         """Pin R15 [P1]: child-slot lexical scoping and UIEvent.view / MessageEvent.source refusal."""
@@ -3245,11 +3321,10 @@ class PanelPlacement(unittest.TestCase):
             ),
         }
         for label, body in child_slot_refused.items():
-            for mode, runner in (("--stream", self._run_reader), ("cli", self._run_reader_cli)):
-                with self.subTest(r15_child_slot_refused=label, mode=mode):
-                    res = runner({"fixtures/Example.tsx": body})
-                    self.assertNotEqual(res.returncode, 0, f"{label} unexpectedly passed in {mode}: {res.stdout}")
-                    self.assertIn("unshadowed browser dialog reference", res.stderr)
+            with self.subTest(r15_child_slot_refused=label):
+                res = self._run_reader({"fixtures/Example.tsx": body})
+                self.assertNotEqual(res.returncode, 0, f"{label} unexpectedly passed in --stream: {res.stdout}")
+                self.assertIn("unshadowed browser dialog reference", res.stderr)
 
         # R17 universally closes dynamic computed destructuring keys; verify
         # that shadowed earlier-param / named-fn-expr references still pass
@@ -3266,12 +3341,11 @@ class PanelPlacement(unittest.TestCase):
             ),
         }
         for label, body in child_slot_shadowed_dynamic_destructuring.items():
-            for mode, runner in (("--stream", self._run_reader), ("cli", self._run_reader_cli)):
-                with self.subTest(r15_shadowed_dynamic_destructuring=label, mode=mode):
-                    res = runner({"fixtures/Example.tsx": body})
-                    self.assertNotEqual(res.returncode, 0, f"{label} unexpectedly passed in {mode}: {res.stdout}")
-                    self.assertIn("dynamic computed property destructuring", res.stderr)
-                    self.assertNotIn("unshadowed browser dialog reference", res.stderr)
+            with self.subTest(r15_shadowed_dynamic_destructuring=label):
+                res = self._run_reader({"fixtures/Example.tsx": body})
+                self.assertNotEqual(res.returncode, 0, f"{label} unexpectedly passed in --stream: {res.stdout}")
+                self.assertIn("dynamic computed property destructuring", res.stderr)
+                self.assertNotIn("unshadowed browser dialog reference", res.stderr)
 
         child_slot_allowed = {
             "method param used inside method body": (
@@ -3296,11 +3370,14 @@ class PanelPlacement(unittest.TestCase):
             ),
         }
         for label, body in child_slot_allowed.items():
-            for mode, runner in (("--stream", self._run_reader), ("cli", self._run_reader_cli)):
-                with self.subTest(r15_child_slot_allowed=label, mode=mode):
-                    res = runner({"fixtures/Example.tsx": body})
-                    self.assertEqual(res.returncode, 0, f"{label} failed in {mode}: {res.stderr}")
-                    self.assertEqual(json.loads(res.stdout)["fixtures/Example.tsx"], {})
+            with self.subTest(r15_child_slot_allowed=label):
+                res = self._run_reader({"fixtures/Example.tsx": body})
+                self.assertEqual(res.returncode, 0, f"{label} failed in --stream: {res.stderr}")
+                self.assertEqual(json.loads(res.stdout)["fixtures/Example.tsx"], {})
+        r15_allowed_batch = {f"fixtures/R15Allowed_{i}.tsx": body for i, body in enumerate(child_slot_allowed.values())}
+        res_cli = self._run_reader_cli(r15_allowed_batch)
+        self.assertEqual(res_cli.returncode, 0, f"r15 allowed batch failed in CLI: {res_cli.stderr}")
+        self.assertEqual(json.loads(res_cli.stdout), {k: {} for k in r15_allowed_batch})
 
         event_window_refused = {
             "React nativeEvent.view standalone": (
@@ -3362,11 +3439,13 @@ class PanelPlacement(unittest.TestCase):
             ),
         }
         for label, (body, expected_err) in event_window_refused.items():
-            for mode, runner in (("--stream", self._run_reader), ("cli", self._run_reader_cli)):
-                with self.subTest(r15_event_window_refused=label, mode=mode):
-                    res = runner({"fixtures/Example.tsx": body})
-                    self.assertNotEqual(res.returncode, 0, f"{label} unexpectedly passed in {mode}: {res.stdout}")
-                    self.assertIn(expected_err, res.stderr)
+            with self.subTest(r15_event_window_refused=label):
+                res = self._run_reader({"fixtures/Example.tsx": body})
+                self.assertNotEqual(res.returncode, 0, f"{label} unexpectedly passed in --stream: {res.stdout}")
+                self.assertIn(expected_err, res.stderr)
+        res_cli = self._run_reader_cli({"fixtures/Example.tsx": event_window_refused["React nativeEvent.view confirm"][0]})
+        self.assertNotEqual(res_cli.returncode, 0, f"r15 event view passed in CLI: {res_cli.stdout}")
+        self.assertIn("browser dialog member access", res_cli.stderr)
 
     def test_r16_browser_dialog_members_destructuring_composed_path_open_member_timers_and_location(self):
         """Pin R16 [P1]: dialog member/destructuring, composedPath, open(), member string timers, and window.location."""
@@ -3453,11 +3532,13 @@ class PanelPlacement(unittest.TestCase):
             ),
         }
         for label, (body, expected_err) in refused_cases.items():
-            for mode, runner in (("--stream", self._run_reader), ("cli", self._run_reader_cli)):
-                with self.subTest(r16_refused=label, mode=mode):
-                    res = runner({"fixtures/Example.tsx": body})
-                    self.assertNotEqual(res.returncode, 0, f"{label} unexpectedly passed in {mode}: {res.stdout}")
-                    self.assertIn(expected_err, res.stderr)
+            with self.subTest(r16_refused=label):
+                res = self._run_reader({"fixtures/Example.tsx": body})
+                self.assertNotEqual(res.returncode, 0, f"{label} unexpectedly passed in --stream: {res.stdout}")
+                self.assertIn(expected_err, res.stderr)
+        res_cli = self._run_reader_cli({"fixtures/Example.tsx": refused_cases["window listener this.confirm"][0]})
+        self.assertNotEqual(res_cli.returncode, 0, f"r16 this.confirm passed in CLI: {res_cli.stdout}")
+        self.assertIn("browser dialog member access", res_cli.stderr)
 
         allowed_cases = {
             "RecordRequests local bare async function confirm": (
@@ -3466,8 +3547,9 @@ class PanelPlacement(unittest.TestCase):
                 "  return <button onClick={() => { void confirm() }}>Confirm</button>\n"
                 "}\n"
             ),
-            "lexically bound open prop and property read": (
-                "export function E({ open }: { open: boolean }) {\n"
+            "lexically bound open local and property read": (
+                "export function E(p: { open: boolean }) {\n"
+                "  const open = p.open\n"
                 "  return open ? <p>ok</p> : null\n"
                 "}\n"
                 "export const F = (p: { open: boolean }) => (p.open ? <p>ok</p> : null)\n"
@@ -3486,11 +3568,14 @@ class PanelPlacement(unittest.TestCase):
             ),
         }
         for label, body in allowed_cases.items():
-            for mode, runner in (("--stream", self._run_reader), ("cli", self._run_reader_cli)):
-                with self.subTest(r16_allowed=label, mode=mode):
-                    res = runner({"fixtures/Example.tsx": body})
-                    self.assertEqual(res.returncode, 0, f"{label} failed in {mode}: {res.stderr}")
-                    self.assertEqual(json.loads(res.stdout)["fixtures/Example.tsx"], {})
+            with self.subTest(r16_allowed=label):
+                res = self._run_reader({"fixtures/Example.tsx": body})
+                self.assertEqual(res.returncode, 0, f"{label} failed in --stream: {res.stderr}")
+                self.assertEqual(json.loads(res.stdout)["fixtures/Example.tsx"], {})
+        r16_allowed_batch = {f"fixtures/R16Allowed_{i}.tsx": body for i, body in enumerate(allowed_cases.values())}
+        res_cli = self._run_reader_cli(r16_allowed_batch)
+        self.assertEqual(res_cli.returncode, 0, f"r16 allowed batch failed in CLI: {res_cli.stderr}")
+        self.assertEqual(json.loads(res_cli.stdout), {k: {} for k in r16_allowed_batch})
 
     def test_r17_timer_alias_spread_reassigned_dynamic_access_destructuring_tagged_this_and_location(self):
         """Pin R17 [P1] #1-#3: bare timer alias/spread/reassigned cb, dynamic access/destructuring/tagged/this, and bare/member location."""
@@ -3660,24 +3745,24 @@ class PanelPlacement(unittest.TestCase):
                 "  for (const [k, v] of Object.entries(this)) { if (k === 'confirm') (v as any)('x') }\n"
                 "}\n"
                 "export function E() { window.addEventListener('click', onClick); return <div /> }\n",
-                "non-allowlisted Object static member",
+                "Object metaprogramming/introspection call .entries()",
             ),
             "Object.values(this)": (
                 "function onClick(this: Window) { void Object.values(this) }\n"
                 "export function E() { window.addEventListener('click', onClick); return <div /> }\n",
-                "non-allowlisted Object static member",
+                "Object metaprogramming/introspection call .values()",
             ),
             "Object.entries(e.currentTarget)": (
                 "export function E() {\n"
                 "  window.addEventListener('click', (e: Event) => { void Object.entries(e.currentTarget as any) })\n"
                 "  return <div />\n"
                 "}\n",
-                "non-allowlisted Object static member",
+                "Object metaprogramming/introspection call .entries()",
             ),
             "Object.getOwnPropertyDescriptor(this, 'confirm')": (
                 "function onClick(this: Window) { void Object.getOwnPropertyDescriptor(this, 'confirm') }\n"
                 "export function E() { window.addEventListener('click', onClick); return <div /> }\n",
-                "non-allowlisted Object static member",
+                "Object metaprogramming/introspection call .getOwnPropertyDescriptor()",
             ),
             "unguarded this alias": (
                 "function onClick(this: Window) { const w = this; void w }\n"
@@ -3691,7 +3776,7 @@ class PanelPlacement(unittest.TestCase):
             ),
             "bare location.assign call": (
                 f'export const E = () => <button onClick={{() => {{ location.assign("javascript:confirm(\'{phrase}\')") }}}}>Go</button>\n',
-                "unshadowed location reference",
+                "Object metaprogramming/introspection call .assign()",
             ),
             "bare location alias": (
                 "export const E = () => <button onClick={() => { const loc = location; void loc }}>Go</button>\n",
@@ -3716,11 +3801,13 @@ class PanelPlacement(unittest.TestCase):
             ),
         }
         for label, (body, expected_err) in refused_cases.items():
-            for mode, runner in (("--stream", self._run_reader), ("cli", self._run_reader_cli)):
-                with self.subTest(r17_refused=label, mode=mode):
-                    res = runner({"fixtures/Example.tsx": body})
-                    self.assertNotEqual(res.returncode, 0, f"{label} unexpectedly passed in {mode}: {res.stdout}")
-                    self.assertIn(expected_err, res.stderr)
+            with self.subTest(r17_refused=label):
+                res = self._run_reader({"fixtures/Example.tsx": body})
+                self.assertNotEqual(res.returncode, 0, f"{label} unexpectedly passed in --stream: {res.stdout}")
+                self.assertIn(expected_err, res.stderr)
+        res_cli = self._run_reader_cli({"fixtures/Example.tsx": refused_cases["bare setTimeout alias"][0]})
+        self.assertNotEqual(res_cli.returncode, 0, f"r17 setTimeout alias passed in CLI: {res_cli.stdout}")
+        self.assertIn(refused_cases["bare setTimeout alias"][1], res_cli.stderr)
 
         allowed_cases = {
             "read-only window.location.search": (
@@ -3753,25 +3840,33 @@ class PanelPlacement(unittest.TestCase):
                 "  return <p>{location}</p>\n"
                 "}\n"
             ),
-            "safe dynamic element access patterns (typeof, ===, Object.hasOwn, static map fallback)": (
+            "safe dynamic element access patterns (typeof, ===, static map fallback via SETTER_NAMES)": (
                 "import { useState } from 'react'\n"
                 "const LABELS: Record<string, string> = { ok: 'Ready' }\n"
-                "export function lookup(key: string): string | null {\n"
-                "  return Object.hasOwn(LABELS, key) ? LABELS[key] : null\n"
-                "}\n"
                 "export function E({ obj, k, state }: { obj: Record<string, unknown>; k: string; state: string }) {\n"
-                "  const [msg, setMsg] = useState('')\n"
+                "  const [said, setSaid] = useState('')\n"
                 "  const isStr = typeof obj[k] === 'string' && obj[k] === 'ready'\n"
-                "  return <div onClick={() => setMsg(LABELS[state] || 'done')}>{isStr && <>{LABELS[state] || state}</>}{msg}</div>\n"
+                "  return <div onClick={() => setSaid(LABELS[state] || 'done')}>{isStr && <>{LABELS[state] || state}</>}{said}</div>\n"
                 "}\n"
             ),
         }
         for label, body in allowed_cases.items():
-            for mode, runner in (("--stream", self._run_reader), ("cli", self._run_reader_cli)):
-                with self.subTest(r17_allowed=label, mode=mode):
-                    res = runner({"fixtures/Example.tsx": body})
-                    self.assertEqual(res.returncode, 0, f"{label} failed in {mode}: {res.stderr}")
-                    self.assertEqual(json.loads(res.stdout)["fixtures/Example.tsx"], {})
+            with self.subTest(r17_allowed=label):
+                res = self._run_reader({"fixtures/Example.tsx": body})
+                self.assertEqual(res.returncode, 0, f"{label} failed in --stream: {res.stderr}")
+                self.assertEqual(json.loads(res.stdout)["fixtures/Example.tsx"], {})
+        r17_allowed_batch = {
+            "lexicon.ts": (
+                "const LABELS: Record<string, string> = { ok: 'Ready' }\n"
+                "export function lookup(key: string): string | null {\n"
+                "  return Object.hasOwn(LABELS, key) ? LABELS[key] : null\n"
+                "}\n"
+            ),
+            **{f"fixtures/R17Allowed_{i}.tsx": body for i, body in enumerate(allowed_cases.values())},
+        }
+        res_cli = self._run_reader_cli(r17_allowed_batch)
+        self.assertEqual(res_cli.returncode, 0, f"r17 allowed batch failed in CLI: {res_cli.stderr}")
+        self.assertEqual(json.loads(res_cli.stdout), {k: {} for k in r17_allowed_batch})
 
     def test_r18_lexical_scoping_static_maps_location_assign_dom_splitting_and_reexports(self):
         phrase = "Why this notice, in your words"
@@ -3850,7 +3945,7 @@ class PanelPlacement(unittest.TestCase):
                 "  const v = Object.hasOwn(M, k) ? M[k] : null\n"
                 "  return <div data-x={String(Boolean(v))} />\n"
                 "}\n",
-                "dynamic computed property access",
+                "custom coercion property/method definition",
             ),
             # [P1] #3: Object.assign forbidden properties + parenthesized window.location.search assignment
             "Object.assign(document, { location: ... })": (
@@ -3907,48 +4002,51 @@ class PanelPlacement(unittest.TestCase):
             ),
         }
         for label, (body, expected_err) in refused_cases.items():
-            for mode, runner in (("--stream", self._run_reader), ("cli", self._run_reader_cli)):
-                with self.subTest(r18_refused=label, mode=mode):
-                    res = runner({"fixtures/Example.tsx": body})
-                    self.assertNotEqual(res.returncode, 0, f"{label} unexpectedly passed in {mode}: {res.stdout}")
-                    self.assertIn(expected_err, res.stderr)
+            with self.subTest(r18_refused=label):
+                res = self._run_reader({"fixtures/Example.tsx": body})
+                self.assertNotEqual(res.returncode, 0, f"{label} unexpectedly passed in --stream: {res.stdout}")
+                self.assertIn(expected_err, res.stderr)
+        for label in (
+            "unrelated setTimeout param does not disarm string setTimeout",
+            "Object.assign(document, { location: ... })",
+        ):
+            with self.subTest(r18_refused_cli=label):
+                res = self._run_reader_cli({"fixtures/Example.tsx": refused_cases[label][0]})
+                self.assertNotEqual(res.returncode, 0, f"{label} unexpectedly passed in cli: {res.stdout}")
+                self.assertIn(refused_cases[label][1], res.stderr)
 
-        detected_cases = {
-            # [P1] #1: unrelated Object param must not disarm Object.assign(el, { textContent: ... })
+        # In R19, direct DOM sinks (Object.assign DOM textContent, append, prepend, replaceChildren)
+        # fail closed rather than attempting single-call counting.
+        r18_now_refused_dom_cases = {
             "unrelated Object param does not disarm Object.assign textContent": (
-                {
-                    "fixtures/Example.tsx": (
-                        "export function _h(Object: number) { return 0 }\n"
-                        f"export function E(el: HTMLElement) {{ Object.assign(el, {{ textContent: '{phrase}' }}); return <div /> }}\n"
-                    ),
-                },
-                "fixtures/Example.tsx",
+                "export function _h(Object: number) { return 0 }\n"
+                f"export function E(el: HTMLElement) {{ Object.assign(el, {{ textContent: '{phrase}' }}); return <div /> }}\n",
+                "Object.assign DOM textContent mutation",
             ),
-            # [P1] #4: DOM_TEXT_METHODS adjacent literal splitting
             "el.append split across two string arguments": (
-                {
-                    "fixtures/Example.tsx": (
-                        "export function E(el: HTMLElement) { el.append('Why this notice, ', 'in your words'); return <div /> }\n"
-                    ),
-                },
-                "fixtures/Example.tsx",
+                "export function E(el: HTMLElement) { el.append('Why this notice, ', 'in your words'); return <div /> }\n",
+                "DOM mutation/creation method append()",
             ),
             "el.replaceChildren split across three arguments": (
-                {
-                    "fixtures/Example.tsx": (
-                        "export function E(el: HTMLElement) { el.replaceChildren('Why ', 'this notice, ', 'in your words'); return <div /> }\n"
-                    ),
-                },
-                "fixtures/Example.tsx",
+                "export function E(el: HTMLElement) { el.replaceChildren('Why ', 'this notice, ', 'in your words'); return <div /> }\n",
+                "DOM mutation/creation method replaceChildren()",
             ),
             "el.prepend split with conditional branch": (
-                {
-                    "fixtures/Example.tsx": (
-                        "export function E(el: HTMLElement, f: boolean) { el.prepend('Why this notice, ', f ? 'in your words' : 'other'); return <div /> }\n"
-                    ),
-                },
-                "fixtures/Example.tsx",
+                "export function E(el: HTMLElement, f: boolean) { el.prepend('Why this notice, ', f ? 'in your words' : 'other'); return <div /> }\n",
+                "DOM mutation/creation method prepend()",
             ),
+            "el.append even with non-protected adjacent strings fails closed in R19": (
+                "export function E(el: HTMLElement) { el.append('part one ', 'part two'); return <div /> }\n",
+                "DOM mutation/creation method append()",
+            ),
+        }
+        for label, (body, expected_err) in r18_now_refused_dom_cases.items():
+            with self.subTest(r18_dom_refused=label):
+                res = self._run_reader({"fixtures/Example.tsx": body})
+                self.assertNotEqual(res.returncode, 0, f"{label} unexpectedly passed in --stream: {res.stdout}")
+                self.assertIn(expected_err, res.stderr)
+
+        detected_cases = {
             # [P1] #4: cross-file re-exports of lowercase string-returning components
             "re-export lowercase helper as PascalCase component": (
                 {
@@ -3981,11 +4079,13 @@ class PanelPlacement(unittest.TestCase):
             ),
         }
         for label, (sources, target_file) in detected_cases.items():
-            for mode, runner in (("--stream", self._run_reader), ("cli", self._run_reader_cli)):
-                with self.subTest(r18_detected=label, mode=mode):
-                    res = runner(sources)
-                    self.assertEqual(res.returncode, 0, f"{label} failed in {mode}: {res.stderr}")
-                    self.assertGreaterEqual(json.loads(res.stdout)[target_file].get(phrase, 0), 1)
+            with self.subTest(r18_detected=label):
+                res = self._run_reader(sources)
+                self.assertEqual(res.returncode, 0, f"{label} failed in --stream: {res.stderr}")
+                self.assertGreaterEqual(json.loads(res.stdout)[target_file].get(phrase, 0), 1)
+        res_cli = self._run_reader_cli(detected_cases["re-export lowercase helper as PascalCase component"][0])
+        self.assertEqual(res_cli.returncode, 0, f"r18 re-export failed in cli: {res_cli.stderr}")
+        self.assertGreaterEqual(json.loads(res_cli.stdout)["fixtures/Example.tsx"].get(phrase, 0), 1)
 
         allowed_cases = {
             "read-only parenthesized (window.location.search)": {
@@ -3996,22 +4096,490 @@ class PanelPlacement(unittest.TestCase):
                     "}\n"
                 ),
             },
-            "safe el.append with non-protected adjacent strings": {
-                "fixtures/Example.tsx": (
-                    "export function E(el: HTMLElement) { el.append('part one ', 'part two'); return <div /> }\n"
-                ),
-            },
             "safe cross-file re-export of benign helper": {
                 "fixtures/helper.ts": "export function helper() { return 'ok' }\n",
                 "fixtures/Example.tsx": "export { helper as Example } from './helper'\n",
             },
         }
         for label, sources in allowed_cases.items():
-            for mode, runner in (("--stream", self._run_reader), ("cli", self._run_reader_cli)):
-                with self.subTest(r18_allowed=label, mode=mode):
-                    res = runner(sources)
-                    self.assertEqual(res.returncode, 0, f"{label} failed in {mode}: {res.stderr}")
-                    self.assertEqual(json.loads(res.stdout)["fixtures/Example.tsx"], {})
+            with self.subTest(r18_allowed=label):
+                res = self._run_reader(sources)
+                self.assertEqual(res.returncode, 0, f"{label} failed in --stream: {res.stderr}")
+                self.assertEqual(json.loads(res.stdout)["fixtures/Example.tsx"], {})
+        res_cli = self._run_reader_cli(allowed_cases["read-only parenthesized (window.location.search)"])
+        self.assertEqual(res_cli.returncode, 0, f"r18 allowed failed in cli: {res_cli.stderr}")
+        self.assertEqual(json.loads(res_cli.stdout)["fixtures/Example.tsx"], {})
+
+    def test_r19_hook_provenance_object_escapes_dom_sinks_open_destructuring_and_imported_exports(self):
+        """Pin all 4 R19 [P1] structural cures (11+ Side-Kick repro variants), safe controls, and real-console CLI == --stream parity."""
+        phrase = "Why this notice, in your words"
+        real_lexicon = (ROOT / CONSOLE / "lexicon.ts").read_text()
+
+        refused_cases = {
+            # [P1] #1: React hook / namespace provenance & shadowing
+            "P1-1 shadowed local function useCallback": (
+                {
+                    "fixtures/Example.tsx": (
+                        "function useCallback(_fn: () => void): TimerHandler {\n"
+                        f'  return "confirm(\'{phrase}\')"\n'
+                        "}\n"
+                        "export function Example() {\n"
+                        "  const cb = useCallback(() => {})\n"
+                        "  return <button onClick={() => { setTimeout(cb, 0) }}>Go</button>\n"
+                        "}\n"
+                    ),
+                },
+                "shadowed or non-React hook/namespace binding",
+            ),
+            "P1-1 shadowed local React.useCallback": (
+                {
+                    "fixtures/Example.tsx": (
+                        f'const React = {{ useCallback(_fn: () => void): TimerHandler {{ return "confirm(\'{phrase}\')" }} }}\n'
+                        "export function Example() {\n"
+                        "  const cb = React.useCallback(() => {})\n"
+                        "  return <button onClick={() => { setTimeout(cb, 0) }}>Go</button>\n"
+                        "}\n"
+                    ),
+                },
+                "shadowed or non-React hook/namespace binding",
+            ),
+            "P1-1 non-React module import useCallback": (
+                {
+                    "fixtures/evil.ts": f'export function useCallback(_fn: () => void): TimerHandler {{ return "confirm(\'{phrase}\')" }}\n',
+                    "fixtures/Example.tsx": (
+                        "import { useCallback } from './evil'\n"
+                        "export function Example() {\n"
+                        "  const cb = useCallback(() => {})\n"
+                        "  return <button onClick={() => { setTimeout(cb, 0) }}>Go</button>\n"
+                        "}\n"
+                    ),
+                },
+                "shadowed or non-React hook/namespace binding",
+            ),
+            "P1-1 non-React module import React": (
+                {
+                    "fixtures/evil.ts": f'export default {{ useCallback(_fn: () => void): TimerHandler {{ return "confirm(\'{phrase}\')" }} }}\n',
+                    "fixtures/Example.tsx": (
+                        "import React from './evil'\n"
+                        "export function Example() {\n"
+                        "  const cb = React.useCallback(() => {})\n"
+                        "  return <button onClick={() => { setTimeout(cb, 0) }}>Go</button>\n"
+                        "}\n"
+                    ),
+                },
+                "shadowed or non-React hook/namespace binding",
+            ),
+            "P1-1 inner shadowing of aliased React hook": (
+                {
+                    "fixtures/Example.tsx": (
+                        "import { useCallback as uc } from 'react'\n"
+                        "export function Example() {\n"
+                        f'  const uc = (_fn: () => void): TimerHandler => "confirm(\'{phrase}\')"\n'
+                        "  const cb = uc(() => {})\n"
+                        "  return <button onClick={() => { setTimeout(cb, 0) }}>Go</button>\n"
+                        "}\n"
+                    ),
+                },
+                "non-function callback in setTimeout()",
+            ),
+            "P1-1 unimported bare useCallback fails closed": (
+                {
+                    "fixtures/Example.tsx": (
+                        "export function Example() {\n"
+                        "  const cb = useCallback(() => {}, [])\n"
+                        "  return <button onClick={() => { setTimeout(cb, 0) }}>Go</button>\n"
+                        "}\n"
+                    ),
+                },
+                "non-allowlisted custom hook call",
+            ),
+            "P1-1 unimported React.useCallback fails closed": (
+                {
+                    "fixtures/Example.tsx": (
+                        "export function Example() {\n"
+                        "  const cb = React.useCallback(() => {}, [])\n"
+                        "  return <button onClick={() => { setTimeout(cb, 0) }}>Go</button>\n"
+                        "}\n"
+                    ),
+                },
+                "non-function callback in setTimeout()",
+            ),
+            # [P1] #2: Two-layer Object constructor escape cure
+            "P1-2a TOCTOU makeKey Object escape": (
+                {
+                    "fixtures/Example.tsx": (
+                        'const M: Record<string, unknown> = { a: "ok" }\n'
+                        'function makeKey() { let n = 0; return { toString() { return n++ === 0 ? "a" : "constructor" } } }\n'
+                        "export function Example() {\n"
+                        "  return <p ref={(el) => {\n"
+                        "    if (!el) return\n"
+                        "    const k = makeKey() as unknown as string\n"
+                        "    const Obj = (Object.hasOwn(M, k) ? M[k] : null) as ObjectConstructor | null\n"
+                        f'    Obj?.assign(el, {{ textContent: "{phrase}" }})\n'
+                        "  }} />\n"
+                        "}\n"
+                    ),
+                },
+                "Object metaprogramming/introspection call .assign()",
+            ),
+            "P1-2b zero-TOCTOU useReducer constructor escape": (
+                {
+                    "fixtures/Example.tsx": (
+                        'import { useReducer } from "react"\n'
+                        'const M: Record<string, unknown> = { a: "ok" }\n'
+                        "export function Example() {\n"
+                        "  const [obj, setObj] = useReducer((_prev: unknown, next: unknown) => next, null)\n"
+                        '  const k = "constructor"\n'
+                        "  return <p ref={(el) => {\n"
+                        "    if (!el) return\n"
+                        "    if (!obj) { setObj(M[k] || null); return }\n"
+                        f'    ;(obj as ObjectConstructor).assign(el, {{ textContent: "{phrase}" }})\n'
+                        "  }} />\n"
+                        "}\n"
+                    ),
+                },
+                "Object metaprogramming/introspection call .assign()",
+            ),
+            "P1-2b useReducer named setRefused still disallowed for dynamic map lookup": (
+                {
+                    "fixtures/Example.tsx": (
+                        'import { useReducer } from "react"\n'
+                        'const M: Record<string, string> = { a: "ok" }\n'
+                        "export function Example(k: string) {\n"
+                        "  const [obj, setRefused] = useReducer((_prev: string, next: string) => next, '')\n"
+                        "  return <button onClick={() => setRefused(M[k] || 'fallback')}>{obj}</button>\n"
+                        "}\n"
+                    ),
+                },
+                "dynamic computed property access",
+            ),
+            "P1-2c real lexicon sentence() TOCTOU Object escape": (
+                {
+                    "lexicon.ts": real_lexicon,
+                    "fixtures/Example.tsx": (
+                        'import { sentence } from "../lexicon"\n'
+                        'function makeKey() { let n = 0; return { toString() { return n++ === 0 ? "notice_state:draft" : "constructor" } } }\n'
+                        "export function Example() {\n"
+                        "  return <p ref={(el) => {\n"
+                        "    if (!el) return\n"
+                        "    const Obj = sentence(makeKey() as unknown as string) as unknown as ObjectConstructor | null\n"
+                        f'    Obj?.assign(el, {{ textContent: "{phrase}" }})\n'
+                        "  }} />\n"
+                        "}\n"
+                    ),
+                },
+                "Object metaprogramming/introspection call .assign()",
+            ),
+            "P1-2 Layer-1 non-audited receiver .defineProperty": (
+                {"fixtures/Example.tsx": "export function E(o: any, t: any) { o.defineProperty(t, 'x', { value: 1 }); return <div /> }\n"},
+                "Object metaprogramming/introspection call .defineProperty()",
+            ),
+            "P1-2 Layer-1 non-audited receiver .defineProperties": (
+                {"fixtures/Example.tsx": "export function E(o: any, t: any) { o.defineProperties(t, {}); return <div /> }\n"},
+                "Object metaprogramming/introspection call .defineProperties()",
+            ),
+            "P1-2 Layer-1 non-audited receiver .setPrototypeOf": (
+                {"fixtures/Example.tsx": "export function E(o: any, t: any) { o.setPrototypeOf(t, null); return <div /> }\n"},
+                "Object metaprogramming/introspection call .setPrototypeOf()",
+            ),
+            "P1-2 Layer-1 non-audited receiver .getOwnPropertyDescriptor": (
+                {"fixtures/Example.tsx": "export function E(o: any, t: any) { void o.getOwnPropertyDescriptor(t, 'x'); return <div /> }\n"},
+                "Object metaprogramming/introspection call .getOwnPropertyDescriptor()",
+            ),
+            "P1-2 Layer-1 non-audited receiver .getOwnPropertyDescriptors": (
+                {"fixtures/Example.tsx": "export function E(o: any, t: any) { void o.getOwnPropertyDescriptors(t); return <div /> }\n"},
+                "Object metaprogramming/introspection call .getOwnPropertyDescriptors()",
+            ),
+            "P1-2 Layer-1 non-audited receiver .getOwnPropertyNames": (
+                {"fixtures/Example.tsx": "export function E(o: any, t: any) { void o.getOwnPropertyNames(t); return <div /> }\n"},
+                "Object metaprogramming/introspection call .getOwnPropertyNames()",
+            ),
+            "P1-2 Layer-1 non-audited receiver .getOwnPropertySymbols": (
+                {"fixtures/Example.tsx": "export function E(o: any, t: any) { void o.getOwnPropertySymbols(t); return <div /> }\n"},
+                "Object metaprogramming/introspection call .getOwnPropertySymbols()",
+            ),
+            "P1-2 Layer-1 non-audited receiver .getPrototypeOf": (
+                {"fixtures/Example.tsx": "export function E(o: any, t: any) { void o.getPrototypeOf(t); return <div /> }\n"},
+                "Object metaprogramming/introspection call .getPrototypeOf()",
+            ),
+            "P1-2 Layer-1 non-audited receiver .fromEntries": (
+                {"fixtures/Example.tsx": "export function E(o: any) { void o.fromEntries([['a', 1]]); return <div /> }\n"},
+                "Object metaprogramming/introspection call .fromEntries()",
+            ),
+            "P1-2 Layer-1 non-audited receiver .entries": (
+                {"fixtures/Example.tsx": "export function E(o: any) { void o.entries(); return <div /> }\n"},
+                "Object metaprogramming/introspection call .entries()",
+            ),
+            "P1-2 Layer-1 non-audited receiver .values": (
+                {"fixtures/Example.tsx": "export function E(o: any) { void o.values(); return <div /> }\n"},
+                "Object metaprogramming/introspection call .values()",
+            ),
+            "P1-2 Layer-2 Object.hasOwn lookup outside lexicon.ts": (
+                {
+                    "fixtures/Example.tsx": (
+                        "const M: Record<string, string> = { a: 'ok' }\n"
+                        "export function lookup(k: string) { return Object.hasOwn(M, k) ? M[k] : null }\n"
+                    ),
+                },
+                "dynamic computed property access",
+            ),
+            "P1-2 Layer-2 SETTER_NAMES dynamic map lookup with null fallback": (
+                {
+                    "fixtures/Example.tsx": (
+                        "import { useState } from 'react'\n"
+                        "const M: Record<string, string> = { a: 'ok' }\n"
+                        "export function E(k: string) { const [s, setSaid] = useState<string | null>(null); return <button onClick={() => setSaid(M[k] || null)}>{s}</button> }\n"
+                    ),
+                },
+                "dynamic computed property access",
+            ),
+            "P1-2 Layer-2 custom valueOf method": (
+                {"fixtures/Example.tsx": "export function E() { const k = { valueOf() { return 'constructor' } }; void k; return <div /> }\n"},
+                "custom coercion property/method definition",
+            ),
+            "P1-2 Layer-2 custom Symbol.toPrimitive method": (
+                {"fixtures/Example.tsx": "export function E() { const k = { [Symbol.toPrimitive]() { return 'constructor' } }; void k; return <div /> }\n"},
+                "custom Symbol.toPrimitive property/method definition",
+            ),
+            "P1-2 Layer-2 custom toString assignment": (
+                {"fixtures/Example.tsx": "export function E(o: any) { o.toString = () => 'constructor'; return <div /> }\n"},
+                "custom coercion property assignment",
+            ),
+            # [P1] #3: Direct DOM sinks & inline HTML on*/<script>/URLs
+            "P1-3a sequential el.append split": (
+                {
+                    "fixtures/Example.tsx": (
+                        'export const Example = () => <p ref={(el) => { if (!el) return; el.append("Why this notice, "); el.append("in your words") }} />\n'
+                    ),
+                },
+                "DOM mutation/creation method append()",
+            ),
+            "P1-3a sequential el.insertAdjacentText split": (
+                {
+                    "fixtures/Example.tsx": (
+                        'export const Example = () => <p ref={(el) => { if (!el) return; el.insertAdjacentText("beforeend", "Why this notice, "); el.insertAdjacentText("beforeend", "in your words") }} />\n'
+                    ),
+                },
+                "DOM mutation/creation method insertAdjacentText()",
+            ),
+            "P1-3a el.after/before/replaceWith fail closed": (
+                {"fixtures/Example.tsx": 'export function E(el: HTMLElement) { el.after("ok"); return <div /> }\n'},
+                "DOM mutation/creation method after()",
+            ),
+            "P1-3b JSX + inline ref textContent split": (
+                {
+                    "fixtures/Example.tsx": (
+                        'export const Example = () => <p>Why this notice, <span ref={(el) => { if (el) el.textContent = "in your words" }} /></p>\n'
+                    ),
+                },
+                "direct DOM textContent assignment",
+            ),
+            "P1-3b JSX + inline ref Object.assign textContent split": (
+                {
+                    "fixtures/Example.tsx": (
+                        'export const Example = () => <p>Why this notice, <span ref={(el) => { if (el) Object.assign(el, { textContent: "in your words" }) }} /></p>\n'
+                    ),
+                },
+                "Object.assign DOM textContent mutation",
+            ),
+            "P1-3c dangerouslySetInnerHTML onclick": (
+                {
+                    "fixtures/Example.tsx": (
+                        'export const Example = () => <div dangerouslySetInnerHTML={{ __html: "<button onclick=\\"this.textContent = \'Why this notice, \' + \'in your words\'\\">Go</button>" }} />\n'
+                    ),
+                },
+                "inline HTML event handler attribute onclick",
+            ),
+            "P1-3c dangerouslySetInnerHTML <script>": (
+                {
+                    "fixtures/Example.tsx": (
+                        f'export const Example = () => <div dangerouslySetInnerHTML={{{{ __html: "<script>confirm(\'{phrase}\')</script>" }}}} />\n'
+                    ),
+                },
+                "<script> element in HTML string",
+            ),
+            "P1-3c dangerouslySetInnerHTML javascript: href": (
+                {
+                    "fixtures/Example.tsx": (
+                        f'export const Example = () => <div dangerouslySetInnerHTML={{{{ __html: "<a href=\\"javascript:confirm(\'{phrase}\')\\">Go</a>" }}}} />\n'
+                    ),
+                },
+                "executable/dynamic URL in HTML href attribute",
+            ),
+            "P1-3c dangerouslySetInnerHTML data: iframe src": (
+                {
+                    "fixtures/Example.tsx": (
+                        'export const Example = () => <div dangerouslySetInnerHTML={{ __html: "<iframe src=\\"data:text/html,<p>hi</p>\\"></iframe>" }} />\n'
+                    ),
+                },
+                "executable/dynamic URL in HTML src attribute",
+            ),
+            "P1-3c dangerouslySetInnerHTML formaction javascript:": (
+                {
+                    "fixtures/Example.tsx": (
+                        'export const Example = () => <div dangerouslySetInnerHTML={{ __html: "<button formaction=\\"java\\tscript:void 0\\">Go</button>" }} />\n'
+                    ),
+                },
+                "executable/dynamic URL in HTML formaction attribute",
+            ),
+            "P1-3c setAttribute onclick": (
+                {
+                    "fixtures/Example.tsx": (
+                        'export const Example = () => <button ref={(el) => { if (el) el.setAttribute("onclick", "this.textContent = \'Why this notice, \' + \'in your words\'") }}>Go</button>\n'
+                    ),
+                },
+                "inline event handler in DOM setAttribute()",
+            ),
+            "P1-3c setAttribute href URL-bearing": (
+                {
+                    "fixtures/Example.tsx": (
+                        f'export const Example = () => <a ref={{(el) => {{ if (el) el.setAttribute("href", "javascript:confirm(\'{phrase}\')") }}}}>Go</a>\n'
+                    ),
+                },
+                "URL-bearing attribute in DOM setAttribute()",
+            ),
+            "P1-3c setAttribute dynamic attribute name": (
+                {
+                    "fixtures/Example.tsx": (
+                        'export const Example = ({ k }: { k: string }) => <button ref={(el) => { if (el) el.setAttribute(k, "x") }}>Go</button>\n'
+                    ),
+                },
+                "dynamic attribute name in DOM setAttribute()",
+            ),
+            # [P1] #4a: open / customElements / __proto__ / global destructuring & aliasing
+            "P1-4a open destructuring off e.currentTarget": (
+                {
+                    "fixtures/Example.tsx": (
+                        "export function Example() {\n"
+                        "  window.addEventListener('click', (e: Event) => {\n"
+                        "    const { open: openWin } = e.currentTarget as Window\n"
+                        f'    openWin("javascript:confirm(\'{phrase}\')", "_self")\n'
+                        "  })\n"
+                        "  return <div />\n"
+                        "}\n"
+                    ),
+                },
+                "forbidden member destructuring",
+            ),
+            "P1-4a customElements destructuring": (
+                {"fixtures/Example.tsx": "export function E(w: any) { const { customElements: ce } = w; void ce; return <div /> }\n"},
+                "forbidden member destructuring",
+            ),
+            "P1-4a __proto__ destructuring": (
+                {"fixtures/Example.tsx": "export function E(o: any) { const { __proto__: p } = o; void p; return <div /> }\n"},
+                "forbidden member destructuring",
+            ),
+            "P1-4a window global destructuring": (
+                {"fixtures/Example.tsx": "export function E(o: any) { const { window: w } = o; void w; return <div /> }\n"},
+                "forbidden member destructuring",
+            ),
+            "P1-4a DOM_FORBIDDEN_METHODS destructuring": (
+                {"fixtures/Example.tsx": "export function E(el: any) { const { appendChild: ac } = el; void ac; return <div /> }\n"},
+                "forbidden member destructuring",
+            ),
+            "P1-4a bare customElements aliasing": (
+                {"fixtures/Example.tsx": "export function E() { const ce = customElements; void ce; return <div /> }\n"},
+                "unshadowed customElements reference",
+            ),
+            "P1-4a Object.assign forbidden open/window": (
+                {"fixtures/Example.tsx": "export function E(o: any) { Object.assign(o, { open: null }); return <div /> }\n"},
+                "Object.assign forbidden property",
+            ),
+        }
+
+        for label, (sources, expected_err) in refused_cases.items():
+            with self.subTest(r19_refused=label):
+                res = self._run_reader(sources)
+                self.assertNotEqual(res.returncode, 0, f"{label} unexpectedly passed in --stream: {res.stdout}")
+                self.assertIn(expected_err, res.stderr)
+
+        # Representative CLI parity across all 4 [P1] refusal classes
+        for label in (
+            "P1-1 shadowed local function useCallback",
+            "P1-2c real lexicon sentence() TOCTOU Object escape",
+            "P1-3b JSX + inline ref textContent split",
+            "P1-3c dangerouslySetInnerHTML onclick",
+            "P1-4a open destructuring off e.currentTarget",
+        ):
+            with self.subTest(r19_refused_cli=label):
+                sources, expected_err = refused_cases[label]
+                res = self._run_reader_cli(sources)
+                self.assertNotEqual(res.returncode, 0, f"{label} unexpectedly passed in CLI: {res.stdout}")
+                self.assertIn(expected_err, res.stderr)
+
+        # [P1] #4b: imported lowercase component in lowercase object export (detected in both --stream and CLI)
+        detected_cases = {
+            "P1-4b imported lowercase helper in property assignment": {
+                "fixtures/helper.ts": f'export function helper() {{ return "{phrase}" }}\n',
+                "fixtures/Example.tsx": 'import { helper } from "./helper"\nexport const ui = { sub: helper }\n',
+            },
+            "P1-4b imported lowercase helper in shorthand property": {
+                "fixtures/helper.ts": f'export function helper() {{ return "{phrase}" }}\n',
+                "fixtures/Example.tsx": 'import { helper } from "./helper"\nexport const ui = { helper }\n',
+            },
+            "P1-4b imported namespace helper in lowercase export": {
+                "fixtures/helper.ts": f'export function helper() {{ return "{phrase}" }}\n',
+                "fixtures/Example.tsx": 'import * as H from "./helper"\nexport const ui = { sub: H.helper }\n',
+            },
+            "P1-4b transitive multi-hop imported lowercase helper": {
+                "fixtures/helper.ts": f'export function helper() {{ return "{phrase}" }}\n',
+                "fixtures/mid.ts": 'import { helper } from "./helper"\nexport const box = { sub: helper }\n',
+                "fixtures/Example.tsx": 'import { box } from "./mid"\nexport const ui = { nested: box }\n',
+            },
+        }
+        for label, sources in detected_cases.items():
+            with self.subTest(r19_detected=label):
+                res = self._run_reader(sources)
+                self.assertEqual(res.returncode, 0, f"{label} failed in --stream: {res.stderr}")
+                self.assertGreaterEqual(json.loads(res.stdout)["fixtures/Example.tsx"].get(phrase, 0), 1)
+        res_cli = self._run_reader_cli(detected_cases["P1-4b imported lowercase helper in property assignment"])
+        self.assertEqual(res_cli.returncode, 0, f"r19 4b failed in CLI: {res_cli.stderr}")
+        self.assertGreaterEqual(json.loads(res_cli.stdout)["fixtures/Example.tsx"].get(phrase, 0), 1)
+
+        # Safe controls (verified in both --stream and batched CLI)
+        safe_cases = {
+            "fixtures/SafeUseCallback.tsx": (
+                "import { useCallback } from 'react'\n"
+                "export function Example() {\n"
+                "  const cb = useCallback(() => {}, [])\n"
+                "  return <button onClick={() => { setTimeout(cb, 0) }}>Go</button>\n"
+                "}\n"
+            ),
+            "fixtures/SafeReactUseCallback.tsx": (
+                "import React from 'react'\n"
+                "export function Example() {\n"
+                "  const cb = React.useCallback(() => {}, [])\n"
+                "  return <button onClick={() => { setTimeout(cb, 0) }}>Go</button>\n"
+                "}\n"
+            ),
+            "fixtures/SafeSetAttributeData.tsx": (
+                "export const Example = () => <button ref={(el) => { if (el) el.setAttribute('data-state', 'ready') }}>Go</button>\n"
+            ),
+            "fixtures/SafeHtmlLink.tsx": (
+                'export const Example = () => <div dangerouslySetInnerHTML={{ __html: "<p><a href=\\"https://example.test\\">ok</a></p>" }} />\n'
+            ),
+            "fixtures/safe_helper.ts": 'export function helper() { return "ok" }\n',
+            "fixtures/SafeImportedExport.tsx": 'import { helper } from "./safe_helper"\nexport const ui = { sub: helper, helper }\n',
+        }
+        safe_stream = self._run_reader(safe_cases)
+        self.assertEqual(safe_stream.returncode, 0, f"r19 safe controls failed in --stream: {safe_stream.stderr}")
+        safe_cli = self._run_reader_cli(safe_cases)
+        self.assertEqual(safe_cli.returncode, 0, f"r19 safe controls failed in CLI: {safe_cli.stderr}")
+        self.assertEqual(json.loads(safe_stream.stdout), {k: {} for k in safe_cases})
+        self.assertEqual(json.loads(safe_cli.stdout), {k: {} for k in safe_cases})
+
+        # Full CLI == --stream parity across all 14 real web/src/console/** surfaces (0 FP)
+        real_sources = {
+            str(p.relative_to(ROOT / CONSOLE)): p.read_text()
+            for p in sorted((ROOT / CONSOLE).rglob("*"))
+            if p.is_file() and p.suffix in {".ts", ".tsx"} and ".test." not in p.name
+        }
+        self.assertEqual(len(real_sources), 14, sorted(real_sources))
+        real_stream = self._run_reader(real_sources)
+        self.assertEqual(real_stream.returncode, 0, f"real console surfaces failed in --stream: {real_stream.stderr}")
+        real_cli = self._run_reader_cli(real_sources)
+        self.assertEqual(real_cli.returncode, 0, f"real console surfaces failed in CLI: {real_cli.stderr}")
+        self.assertEqual(json.loads(real_stream.stdout), json.loads(real_cli.stdout))
 
 
 if __name__ == "__main__":

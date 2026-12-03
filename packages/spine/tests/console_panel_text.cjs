@@ -78,7 +78,34 @@ const ERROR_NAMES = new Set([
   'DOMException',
 ])
 const SETTER_NAMES = new Set(['setRefused', 'setRefusal', 'setRetired', 'setInputError', 'setSaid'])
-const NON_PROSE_TAGS = new Set(['script', 'style'])
+const NON_PROSE_TAGS = new Set(['style'])
+const HTML_URL_ATTRS = new Set(['href', 'src', 'action', 'formaction', 'xlink:href'])
+const FORBIDDEN_ANY_RECEIVER_OBJECT_METHODS = new Set([
+  'assign',
+  'defineProperty',
+  'defineProperties',
+  'setPrototypeOf',
+  'getOwnPropertyDescriptor',
+  'getOwnPropertyDescriptors',
+  'getOwnPropertyNames',
+  'getOwnPropertySymbols',
+  'getPrototypeOf',
+  'fromEntries',
+  'entries',
+  'values',
+])
+const FORBIDDEN_OBJECT_META_DESTRUCTURE = new Set([
+  'assign',
+  'defineProperty',
+  'defineProperties',
+  'setPrototypeOf',
+  'getOwnPropertyDescriptor',
+  'getOwnPropertyDescriptors',
+  'getOwnPropertyNames',
+  'getOwnPropertySymbols',
+  'getPrototypeOf',
+  'fromEntries',
+])
 // Bounded list of pure display-formatting helpers permitted in web/src/console/**,
 // keyed by allowed symbol origin (imported module basename or audited home screen).
 // Any shadowed or out-of-origin call fails closed, and all arguments are inspected
@@ -136,8 +163,16 @@ const FORBIDDEN_DOM_WINDOW_PROPS = new Set([
   'source',
   'composedPath',
 ])
-const DOM_TEXT_METHODS = new Set(['append', 'prepend', 'after', 'before', 'replaceChildren', 'replaceWith'])
+const DOM_TEXT_METHODS = new Set()
 const DOM_FORBIDDEN_METHODS = new Set([
+  'append',
+  'prepend',
+  'after',
+  'before',
+  'replaceChildren',
+  'replaceWith',
+  'insertAdjacentText',
+  'insertAdjacentHTML',
   'appendChild',
   'insertBefore',
   'replaceChild',
@@ -206,6 +241,7 @@ const ALLOWED_REACT_HOOKS = new Set([
   'useId',
   'useSyncExternalStore',
 ])
+const REACT_RESERVED_NAMES = new Set([...ALLOWED_REACT_HOOKS, 'createContext', 'React', 'ReactDOM'])
 const ALLOWED_REACT_IMPORTS = new Set([
   'default',
   ...FACTORY_KINDS.keys(),
@@ -534,6 +570,8 @@ function indexModuleExports(sourceFile) {
   const namedExports = new Map()
   const reExports = []
   const importSpecifiers = []
+  const localImports = new Map()
+  const namespaceImports = new Map()
   let defaultExport
   function addLocal(name, decl) {
     const list = localDefs.get(name) ?? []
@@ -618,7 +656,23 @@ function indexModuleExports(sourceFile) {
   }
   for (const stmt of sourceFile.statements) {
     if (ts.isImportDeclaration(stmt) && stmt.moduleSpecifier && ts.isStringLiteral(stmt.moduleSpecifier)) {
-      importSpecifiers.push(stmt.moduleSpecifier.text)
+      const mod = stmt.moduleSpecifier.text
+      importSpecifiers.push(mod)
+      if (!stmt.importClause?.isTypeOnly) {
+        if (stmt.importClause?.name) {
+          localImports.set(stmt.importClause.name.text, { mod, imported: 'default' })
+        }
+        const bindings = stmt.importClause?.namedBindings
+        if (bindings && ts.isNamespaceImport(bindings)) {
+          namespaceImports.set(bindings.name.text, mod)
+        } else if (bindings && ts.isNamedImports(bindings)) {
+          for (const spec of bindings.elements) {
+            if (spec.isTypeOnly) continue
+            const imported = (spec.propertyName ?? spec.name).text
+            localImports.set(spec.name.text, { mod, imported })
+          }
+        }
+      }
     }
     const mods = ts.canHaveModifiers(stmt) ? ts.getModifiers(stmt) : undefined
     const isExported = Boolean(mods?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword))
@@ -673,7 +727,7 @@ function indexModuleExports(sourceFile) {
       }
     }
   }
-  return { localDefs, namedExports, reExports, defaultExport, importSpecifiers }
+  return { localDefs, namedExports, reExports, defaultExport, importSpecifiers, localImports, namespaceImports }
 }
 
 const STREAM_PARSE_CACHE_MAX = 256
@@ -720,6 +774,12 @@ function analyze(payload, caches = null) {
       }
       if (domNode.nodeType !== 1) return
       const tag = domNode.tagName.toLowerCase()
+      if (tag === 'script') {
+        throw new Error(
+          'console_panel_text.cjs: unsupported <script> element in HTML string; ' +
+            'placement reader fails closed on unrecognized prose-bearing shapes',
+        )
+      }
       if (NON_PROSE_TAGS.has(tag)) return
       if (tag === 'br') {
         chunks.push(' ')
@@ -728,6 +788,22 @@ function analyze(payload, caches = null) {
       const display = displayOf(tag)
       for (const attr of domNode.attributes) {
         const attrLower = attr.name.toLowerCase()
+        if (attrLower.startsWith('on')) {
+          throw new Error(
+            `console_panel_text.cjs: unsupported inline HTML event handler attribute ${attr.name}; ` +
+              'placement reader fails closed on unrecognized prose-bearing shapes',
+          )
+        }
+        if (HTML_URL_ATTRS.has(attrLower)) {
+          const rawUrl = attr.value ?? ''
+          const normalizedUrl = rawUrl.replace(/[\u0000-\u0020]+/g, '')
+          if (rawUrl.includes(HTML_HOLE) || /^(?:javascript|data|vbscript):/i.test(normalizedUrl)) {
+            throw new Error(
+              `console_panel_text.cjs: unsupported executable/dynamic URL in HTML ${attr.name} attribute; ` +
+                'placement reader fails closed on unrecognized prose-bearing shapes',
+            )
+          }
+        }
         if (!htmlTextAttributes.has(attrLower)) continue
         if (attrLower === 'srcdoc') {
           if (depth >= 8) {
@@ -807,7 +883,8 @@ function scan(file, text) {
   const factoryAliases = new Map()
   const boundFactoryAliases = new Map()
   const allowedFactoryNodes = new Set()
-  const reactNamespaces = new Set(['React', 'ReactDOM'])
+  const reactNamespaces = new Set()
+  const nonReactDecls = new Map()
   const importedReactBuiltins = new Set()
   const importedFormatters = new Map()
   const formatterLocalDecls = new Map()
@@ -823,6 +900,7 @@ function scan(file, text) {
   const errorClasses = new Set(ERROR_NAMES)
   const classDecls = []
   const allStateSetters = new Set()
+  const useReducerSetters = new Set()
   const stateTupleVars = new Set()
   const reactHookAliases = new Map()
   const allowedHookNodes = new Set()
@@ -1629,11 +1707,14 @@ function scan(file, text) {
     return false
   }
 
+  function recordNonReactDecl(name, declNode) {
+    if (!nonReactDecls.has(name)) nonReactDecls.set(name, declNode)
+  }
+
   function canonicalReactHook(expr) {
     const node = unwrapExpression(expr)
     if (ts.isIdentifier(node)) {
       if (reactHookAliases.has(node.text)) return reactHookAliases.get(node.text)
-      if (ALLOWED_REACT_HOOKS.has(node.text) || node.text === 'createContext') return node.text
       return undefined
     }
     if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) {
@@ -1707,14 +1788,32 @@ function scan(file, text) {
     return false
   }
 
-  function exprContainsCallable(expr, seen = new Set()) {
+  function exprContainsCallable(expr, seen = new Set(), modCtx = null) {
     if (!expr) return false
     const u = unwrapExpression(expr)
     if (seen.has(u)) return false
     seen.add(u)
-    if (exprMayBeCallable(u)) return true
+    if (!modCtx && exprMayBeCallable(u)) return true
+    if (modCtx && (isFunctionExpr(u) || ts.isClassExpression(u))) return true
     if (ts.isIdentifier(u)) {
-      if (localCallableNames.has(u.text) || localCallableContainers.has(u.text)) return true
+      if (modCtx) {
+        if (
+          modCtx.localImports?.has(u.text) ||
+          modCtx.namespaceImports?.has(u.text) ||
+          (modCtx.localDefs?.get(u.text) ?? []).some((d) => ts.isFunctionDeclaration(d) || isFunctionExpr(unwrapExpression(d)))
+        ) {
+          return true
+        }
+        return false
+      }
+      if (
+        localCallableNames.has(u.text) ||
+        localCallableContainers.has(u.text) ||
+        importedConsoleComponents.has(u.text) ||
+        importedConsoleNamespaces.has(u.text)
+      ) {
+        return true
+      }
       return false
     }
     if (ts.isObjectLiteralExpression(u)) {
@@ -1722,34 +1821,34 @@ function scan(file, text) {
         if (ts.isMethodDeclaration(prop) || ts.isGetAccessorDeclaration(prop) || ts.isSetAccessorDeclaration(prop)) {
           return true
         }
-        if (ts.isPropertyAssignment(prop) && exprContainsCallable(prop.initializer, seen)) return true
-        if (ts.isShorthandPropertyAssignment(prop) && exprContainsCallable(prop.name, seen)) return true
-        if (ts.isSpreadAssignment(prop) && exprContainsCallable(prop.expression, seen)) return true
+        if (ts.isPropertyAssignment(prop) && exprContainsCallable(prop.initializer, seen, modCtx)) return true
+        if (ts.isShorthandPropertyAssignment(prop) && exprContainsCallable(prop.name, seen, modCtx)) return true
+        if (ts.isSpreadAssignment(prop) && exprContainsCallable(prop.expression, seen, modCtx)) return true
       }
       return false
     }
     if (ts.isArrayLiteralExpression(u)) {
       for (const el of u.elements) {
         if (ts.isSpreadElement(el)) {
-          if (exprContainsCallable(el.expression, seen)) return true
-        } else if (exprContainsCallable(el, seen)) {
+          if (exprContainsCallable(el.expression, seen, modCtx)) return true
+        } else if (exprContainsCallable(el, seen, modCtx)) {
           return true
         }
       }
       return false
     }
     if (ts.isConditionalExpression(u)) {
-      return exprContainsCallable(u.whenTrue, seen) || exprContainsCallable(u.whenFalse, seen)
+      return exprContainsCallable(u.whenTrue, seen, modCtx) || exprContainsCallable(u.whenFalse, seen, modCtx)
     }
     if (ts.isBinaryExpression(u)) {
       const op = u.operatorToken.kind
-      if (op === ts.SyntaxKind.AmpersandAmpersandToken) return exprContainsCallable(u.right, seen)
+      if (op === ts.SyntaxKind.AmpersandAmpersandToken) return exprContainsCallable(u.right, seen, modCtx)
       if (op === ts.SyntaxKind.BarBarToken || op === ts.SyntaxKind.QuestionQuestionToken) {
-        return exprContainsCallable(u.left, seen) || exprContainsCallable(u.right, seen)
+        return exprContainsCallable(u.left, seen, modCtx) || exprContainsCallable(u.right, seen, modCtx)
       }
     }
     if (ts.isPropertyAccessExpression(u) || ts.isElementAccessExpression(u)) {
-      return exprContainsCallable(u.expression, seen)
+      return exprContainsCallable(u.expression, seen, modCtx)
     }
     return false
   }
@@ -1849,10 +1948,17 @@ function scan(file, text) {
         if (
           propKey &&
           (FORBIDDEN_GLOBAL_MEMBERS.has(propKey) ||
+            GLOBAL_OBJECT_NAMES.has(propKey) ||
+            (DOM_FORBIDDEN_METHODS.has(propKey) && !(isReactInit && ALLOWED_REACT_IMPORTS.has(propKey))) ||
+            FORBIDDEN_OBJECT_META_DESTRUCTURE.has(propKey) ||
             propKey === 'Object' ||
             propKey === 'constructor' ||
             propKey === 'prototype' ||
+            propKey === '__proto__' ||
             propKey === 'location' ||
+            propKey === 'open' ||
+            propKey === 'customElements' ||
+            propKey === 'toPrimitive' ||
             FORBIDDEN_DOM_WINDOW_PROPS.has(propKey) ||
             FORBIDDEN_BROWSER_DIALOGS.has(propKey) ||
             FORBIDDEN_TIMER_FUNCS.has(propKey))
@@ -1896,8 +2002,13 @@ function scan(file, text) {
             }
             const hookAlias = canonicalReactHook(rhs)
             if (hookAlias) {
+              if (REACT_RESERVED_NAMES.has(binding.name.text)) {
+                recordNonReactDecl(binding.name.text, binding)
+              }
               markAllowedHookRef(rhs)
               reactHookAliases.set(binding.name.text, hookAlias)
+            } else {
+              recordNonReactDecl(binding.name.text, binding)
             }
             if (exprMayBeCallable(rhs)) {
               localCallableNames.add(binding.name.text)
@@ -1910,6 +2021,7 @@ function scan(file, text) {
             componentDefs.set(binding.name.text, list)
             if (isCreateContextCall(rhs)) contextBindings.add(binding.name.text)
           } else {
+            recordNonReactDecl(binding.name.text, binding)
             const kind = propKey && !initObj?.kind ? undefined : propKey ? FACTORY_KINDS.get(propKey) : undefined
             if (kind) {
               factoryAliases.set(binding.name.text, kind)
@@ -1948,6 +2060,9 @@ function scan(file, text) {
           const setterEl = pattern.elements[1]
           if (ts.isBindingElement(setterEl) && ts.isIdentifier(setterEl.name)) {
             allStateSetters.add(setterEl.name.text)
+            if (initObj && isUseReducerCall(initObj)) {
+              useReducerSetters.add(setterEl.name.text)
+            }
           }
         }
       }
@@ -1972,8 +2087,13 @@ function scan(file, text) {
               }
               const hookAlias = canonicalReactHook(rhs)
               if (hookAlias) {
+                if (REACT_RESERVED_NAMES.has(el.name.text)) {
+                  recordNonReactDecl(el.name.text, el)
+                }
                 markAllowedHookRef(rhs)
                 reactHookAliases.set(el.name.text, hookAlias)
+              } else {
+                recordNonReactDecl(el.name.text, el)
               }
               if (exprMayBeCallable(rhs)) {
                 localCallableNames.add(el.name.text)
@@ -1989,6 +2109,7 @@ function scan(file, text) {
               componentDefs.set(el.name.text, list)
               if (isCreateContextCall(rhs)) contextBindings.add(el.name.text)
             } else {
+              recordNonReactDecl(el.name.text, el)
               unresolvedComponentBindings.add(el.name.text)
             }
           } else if (ts.isObjectBindingPattern(el.name) || ts.isArrayBindingPattern(el.name)) {
@@ -2000,6 +2121,7 @@ function scan(file, text) {
           if (!ts.isBindingElement(el)) continue
           if (ts.isIdentifier(el.name)) {
             recordFormatterLocalDecl(el.name.text, isTopLevel)
+            recordNonReactDecl(el.name.text, el)
             unsafeTimerBindingNames.add(el.name.text)
             unsafeStaticMapNames.add(el.name.text)
             if (!hookCall) unresolvedComponentBindings.add(el.name.text)
@@ -2077,6 +2199,7 @@ function scan(file, text) {
         if (node.importClause?.name) {
           const localName = node.importClause.name.text
           localDeclaredNames.add(localName)
+          recordNonReactDecl(localName, node.importClause)
           unsafeTimerBindingNames.add(localName)
           unsafeStaticMapNames.add(localName)
           if (localName === 'checkedLedger') checkedLedgerDecls.shadowed = true
@@ -2089,6 +2212,7 @@ function scan(file, text) {
         const bindings = node.importClause?.namedBindings
         if (bindings && ts.isNamespaceImport(bindings)) {
           localDeclaredNames.add(bindings.name.text)
+          recordNonReactDecl(bindings.name.text, bindings)
           unsafeTimerBindingNames.add(bindings.name.text)
           unsafeStaticMapNames.add(bindings.name.text)
           if (targetMod) {
@@ -2101,6 +2225,7 @@ function scan(file, text) {
             const imported = (spec.propertyName ?? spec.name).text
             const localName = spec.name.text
             localDeclaredNames.add(localName)
+            recordNonReactDecl(localName, spec)
             unsafeTimerBindingNames.add(localName)
             unsafeStaticMapNames.add(localName)
             if (localName === 'checkedLedger') checkedLedgerDecls.shadowed = true
@@ -2129,6 +2254,7 @@ function scan(file, text) {
       }
     } else if (ts.isFunctionDeclaration(node) && node.name) {
       recordFormatterLocalDecl(node.name.text, isTopLevel)
+      recordNonReactDecl(node.name.text, node)
       localCallableNames.add(node.name.text)
       guaranteedFnBindings.add(node.name.text)
       unsafeStaticMapNames.add(node.name.text)
@@ -2137,6 +2263,7 @@ function scan(file, text) {
       componentDefs.set(node.name.text, list)
     } else if (ts.isClassDeclaration(node) && node.name) {
       recordFormatterLocalDecl(node.name.text, isTopLevel)
+      recordNonReactDecl(node.name.text, node)
       localCallableNames.add(node.name.text)
       unsafeTimerBindingNames.add(node.name.text)
       unsafeStaticMapNames.add(node.name.text)
@@ -2147,6 +2274,7 @@ function scan(file, text) {
     } else if (ts.isParameter(node)) {
       if (ts.isIdentifier(node.name)) {
         recordFormatterLocalDecl(node.name.text, false)
+        recordNonReactDecl(node.name.text, node)
         unresolvedComponentBindings.add(node.name.text)
         unsafeTimerBindingNames.add(node.name.text)
         unsafeStaticMapNames.add(node.name.text)
@@ -2176,6 +2304,10 @@ function scan(file, text) {
         } else {
           unsafeStaticMapNames.add(node.name.text)
         }
+        const hookAliasForDecl = node.initializer ? canonicalReactHook(node.initializer) : undefined
+        if (!hookAliasForDecl || !isConstDecl || REACT_RESERVED_NAMES.has(node.name.text)) {
+          recordNonReactDecl(node.name.text, node)
+        }
         if (node.initializer) {
           const unwrappedInit = unwrapExpression(node.initializer)
           const kind = factoryKindOfExpr(node.initializer)
@@ -2186,10 +2318,9 @@ function scan(file, text) {
             const bound = resolveBoundFactoryInit(node.initializer)
             if (bound) boundFactoryAliases.set(node.name.text, bound)
           }
-          const hookAlias = canonicalReactHook(node.initializer)
-          if (hookAlias) {
+          if (hookAliasForDecl) {
             markAllowedHookRef(node.initializer)
-            reactHookAliases.set(node.name.text, hookAlias)
+            reactHookAliases.set(node.name.text, hookAliasForDecl)
           }
           const stateHookCall = isUseStateCall(unwrappedInit) || isUseReducerCall(unwrappedInit)
           if (stateHookCall) {
@@ -2997,11 +3128,13 @@ function scan(file, text) {
     }
     const assignArgs = isObjectAssignCall(node)
     if (assignArgs) {
+      checkedObjectHelperNodes.add(node)
       for (const arg of assignArgs) if (arg) collectHtmlProp(arg, propHtmlBranches, strict)
       return
     }
     const fromEntriesArgs = objectStaticCall(node, 'fromEntries')
     if (fromEntriesArgs && fromEntriesArgs[0]) {
+      checkedObjectHelperNodes.add(node)
       const entries = extractFromEntriesList(fromEntriesArgs[0], strict)
       if (entries) {
         for (const entry of entries) {
@@ -4896,6 +5029,11 @@ function scan(file, text) {
       for (const k of names) {
         if (
           k === 'location' ||
+          k === 'open' ||
+          k === 'customElements' ||
+          k === 'toString' ||
+          k === 'valueOf' ||
+          GLOBAL_OBJECT_NAMES.has(k) ||
           FORBIDDEN_BROWSER_DIALOGS.has(k) ||
           FORBIDDEN_TIMER_FUNCS.has(k) ||
           FORBIDDEN_DOM_WINDOW_PROPS.has(k) ||
@@ -4904,19 +5042,11 @@ function scan(file, text) {
           failUnsupported(node, 'Object.assign forbidden property', k)
         }
         if (checkDom && DOM_HTML_PROPS.has(k)) {
-          for (const v of values) {
-            const htmlBranches = []
-            recordHtmlStringValue(v, htmlBranches, true, `Object.assign DOM ${k}`)
-            for (const b of htmlBranches) recordBranches(b)
-          }
-        } else if (checkDom && DOM_TEXT_PROPS.has(k)) {
-          for (const v of values) checkProseArg(v, `Object.assign DOM ${k}`, false)
+          failUnsupported(node, `Object.assign DOM ${k} mutation`)
+        } else if (checkDom && DOM_TEXT_PROPS.has(k) && k !== 'message') {
+          failUnsupported(node, `Object.assign DOM ${k} mutation`)
         } else if (checkDom && k.toLowerCase() === 'srcdoc') {
-          for (const v of values) {
-            const htmlBranches = []
-            recordHtmlStringValue(v, htmlBranches, true, 'Object.assign DOM srcdoc')
-            for (const b of htmlBranches) recordBranches(b)
-          }
+          failUnsupported(node, 'Object.assign DOM srcdoc mutation')
         } else if (checkMessage && k === 'message') {
           for (const v of values) checkProseArg(v, 'Object.assign Error.message', false)
         }
@@ -5245,7 +5375,7 @@ function scan(file, text) {
       if (isPrimitiveLiteralExpr(other)) return true
     }
     if (ts.isIdentifier(obj) && isLexicallyBound(obj, obj.text) && isImmutableStaticPrimitiveMap(obj.text)) {
-      if (ts.isConditionalExpression(p) && p.whenTrue === node) {
+      if (ts.isConditionalExpression(p) && p.whenTrue === node && relFile === 'lexicon.ts') {
         const cond = unwrapExpression(p.condition)
         const hasOwnArgs = objectStaticCall(cond, 'hasOwn')
         if (hasOwnArgs && hasOwnArgs.length >= 2) {
@@ -5277,9 +5407,16 @@ function scan(file, text) {
           if (elementCall(gp) && gp.arguments.indexOf(p) >= 2) return true
           if (gp.arguments?.[0] === p) {
             const callee = unwrapExpression(gp.expression)
+            const fallback = unwrapExpression(p.right)
+            const isStringFallback =
+              ts.isStringLiteralLike(fallback) ||
+              ts.isNoSubstitutionTemplateLiteral(fallback) ||
+              ts.isTemplateExpression(fallback)
             if (
               ts.isIdentifier(callee) &&
-              (allStateSetters.has(callee.text) || SETTER_NAMES.has(callee.text))
+              SETTER_NAMES.has(callee.text) &&
+              !useReducerSetters.has(callee.text) &&
+              isStringFallback
             ) {
               return true
             }
@@ -5429,6 +5566,13 @@ function scan(file, text) {
         ) {
           failUnsupported(node, 'unshadowed location reference', node.text)
         }
+        if (
+          node.text === 'customElements' &&
+          !isNonValueIdentifierPosition(node) &&
+          !isLexicallyBound(node, node.text)
+        ) {
+          failUnsupported(node, 'unshadowed customElements reference', node.text)
+        }
         if (node.text === 'Object') {
           const isDirectMember =
             (ts.isPropertyAccessExpression(parent) || ts.isElementAccessExpression(parent)) &&
@@ -5466,6 +5610,9 @@ function scan(file, text) {
       }
       if (prop && FORBIDDEN_DOM_WINDOW_PROPS.has(prop)) {
         failUnsupported(node, 'DOM window/document escape property access', prop)
+      }
+      if (prop === 'customElements' || prop === 'toPrimitive') {
+        failUnsupported(node, 'forbidden member access', prop)
       }
       if (prop && FORBIDDEN_BROWSER_DIALOGS.has(prop)) {
         failUnsupported(node, 'browser dialog member access', prop)
@@ -5561,6 +5708,33 @@ function scan(file, text) {
       if (ts.isElementAccessExpression(node) && prop === undefined) {
         if (!isAllowedDynamicElementAccess(node, obj)) {
           failUnsupported(node, 'dynamic computed property access')
+        }
+      }
+    } else if (
+      ts.isPropertyAssignment(node) ||
+      ts.isShorthandPropertyAssignment(node) ||
+      ts.isMethodDeclaration(node) ||
+      ts.isGetAccessorDeclaration(node) ||
+      ts.isSetAccessorDeclaration(node) ||
+      ts.isPropertyDeclaration(node)
+    ) {
+      if (node.name) {
+        const { names } = propertyNames(node.name)
+        if (names.includes('toString') || names.includes('valueOf')) {
+          failUnsupported(
+            node,
+            'custom coercion property/method definition',
+            names.includes('toString') ? 'toString' : 'valueOf',
+          )
+        }
+        if (ts.isComputedPropertyName(node.name)) {
+          const compExpr = unwrapExpression(node.name.expression)
+          if (
+            (ts.isPropertyAccessExpression(compExpr) || ts.isElementAccessExpression(compExpr)) &&
+            memberName(compExpr) === 'toPrimitive'
+          ) {
+            failUnsupported(node, 'custom Symbol.toPrimitive property/method definition')
+          }
         }
       }
     } else if (
@@ -5710,33 +5884,44 @@ function scan(file, text) {
       if (ts.isIdentifier(lhs) && paramScope.has(lhs.text)) {
         failUnsupported(node, 'parameter reassignment', lhs.text)
       }
+      if (
+        ts.isIdentifier(lhs) &&
+        (REACT_RESERVED_NAMES.has(lhs.text) || reactHookAliases.has(lhs.text) || reactNamespaces.has(lhs.text))
+      ) {
+        failUnsupported(node, 'reassignment of React hook or namespace', lhs.text)
+      }
       if (ts.isPropertyAccessExpression(lhs) || ts.isElementAccessExpression(lhs)) {
         const prop = memberName(lhs)
         if (ts.isElementAccessExpression(lhs) && prop === undefined) {
           failUnsupported(node, 'dynamic computed property assignment')
+        }
+        if (prop === 'toString' || prop === 'valueOf') {
+          failUnsupported(node, 'custom coercion property assignment', prop)
         }
         if (prop && DOM_HTML_PROPS.has(prop)) {
           handledDomAssign = true
           if (node.operatorToken.kind !== ts.SyntaxKind.EqualsToken) {
             failUnsupported(node, `compound or logical DOM ${prop} assignment`)
           }
-          const htmlBranches = []
-          recordHtmlStringValue(node.right, htmlBranches, true, `DOM ${prop} assignment`)
-          for (const b of htmlBranches) recordBranches(b)
+          failUnsupported(node, `direct DOM ${prop} assignment`)
+        } else if (prop && prop === 'message') {
+          handledDomAssign = true
+          if (node.operatorToken.kind !== ts.SyntaxKind.EqualsToken) {
+            failUnsupported(node, 'compound or logical DOM message assignment')
+          }
+          checkProseArg(node.right, 'DOM message assignment', false)
         } else if (prop && DOM_TEXT_PROPS.has(prop)) {
           handledDomAssign = true
           if (node.operatorToken.kind !== ts.SyntaxKind.EqualsToken) {
             failUnsupported(node, `compound or logical DOM ${prop} assignment`)
           }
-          checkProseArg(node.right, `DOM ${prop} assignment`, false)
+          failUnsupported(node, `direct DOM ${prop} assignment`)
         } else if (prop && prop.toLowerCase() === 'srcdoc') {
           handledDomAssign = true
           if (node.operatorToken.kind !== ts.SyntaxKind.EqualsToken) {
             failUnsupported(node, 'compound or logical DOM srcdoc assignment')
           }
-          const htmlBranches = []
-          recordHtmlStringValue(node.right, htmlBranches, true, 'DOM srcdoc assignment')
-          for (const b of htmlBranches) recordBranches(b)
+          failUnsupported(node, 'direct DOM srcdoc assignment')
         } else if (prop === 'current') {
           if (!isBenignRefAssignExpr(node.right)) {
             checkStateValue(node.right, 'ref.current assignment', false)
@@ -5778,18 +5963,22 @@ function scan(file, text) {
       let matchedSpecial = false
       if (ts.isCallExpression(node)) {
         const assignArgs = isObjectAssignCall(node)
-        if (assignArgs && assignArgs.length >= 2) {
-          matchedSpecial = true
-          const isRefTarget = Boolean(assignArgs[0] && lhsContainsCurrentProp(assignArgs[0]))
-          for (const src of assignArgs.slice(1)) {
-            if (src) {
-              inspectAssignedObject(src, {
-                checkDom: true,
-                checkMessage: true,
-                strict: true,
-              })
-              if (isRefTarget) {
-                checkStateValue(src, 'Object.assign(ref.current, ...)', false)
+        if (assignArgs) {
+          const alreadyAudited = checkedObjectHelperNodes.has(node)
+          checkedObjectHelperNodes.add(node)
+          if (!alreadyAudited && assignArgs.length >= 2) {
+            matchedSpecial = true
+            const isRefTarget = Boolean(assignArgs[0] && lhsContainsCurrentProp(assignArgs[0]))
+            for (const src of assignArgs.slice(1)) {
+              if (src) {
+                inspectAssignedObject(src, {
+                  checkDom: true,
+                  checkMessage: true,
+                  strict: true,
+                })
+                if (isRefTarget) {
+                  checkStateValue(src, 'Object.assign(ref.current, ...)', false)
+                }
               }
             }
           }
@@ -5877,79 +6066,37 @@ function scan(file, text) {
           (ts.isPropertyAccessExpression(branch) || ts.isElementAccessExpression(branch))
         ) {
           const m = memberName(branch)
+          if (m && FORBIDDEN_ANY_RECEIVER_OBJECT_METHODS.has(m)) {
+            const isAuditedObjectCall =
+              isGlobalNamed(branch.expression, 'Object') && checkedObjectHelperNodes.has(node)
+            if (!isAuditedObjectCall) {
+              failUnsupported(node, `Object metaprogramming/introspection call .${m}() on non-audited receiver`)
+            }
+          }
           if (m && DOM_FORBIDDEN_METHODS.has(m)) {
             failUnsupported(node, `DOM mutation/creation method ${m}()`)
           }
           if (m === 'define' && isGlobalNamed(branch.expression, 'customElements')) {
             failUnsupported(node, 'customElements.define()')
           }
-          if (m === 'insertAdjacentHTML' || m === 'insertAdjacentText') {
-            matchedSpecial = true
-            if (hasDynamicArgs) failUnsupported(node, `dynamic argument spread in ${m}()`)
-            if (args.length >= 2 && args[1]) {
-              if (m === 'insertAdjacentHTML') {
-                const htmlBranches = []
-                recordHtmlStringValue(args[1], htmlBranches, true, `DOM ${m}() HTML argument`)
-                for (const b of htmlBranches) recordBranches(b)
-              } else {
-                checkProseArg(args[1], `DOM ${m}() text argument`, false)
-              }
-            }
-            continue
-          }
-          if (m && DOM_TEXT_METHODS.has(m)) {
-            matchedSpecial = true
-            if (hasDynamicArgs) failUnsupported(node, `dynamic argument spread in ${m}()`)
-            let combined = [[]]
-            for (const arg of args) {
-              if (!arg) continue
-              const argNode = ts.skipOuterExpressions(arg)
-              if (isNullishLiteral(argNode)) {
-                combined = concatBranches(combined, [[null]], node)
-                continue
-              }
-              const argBranches = stringBranches(argNode, undefined, true)
-              if (argBranches !== undefined) {
-                combined = concatBranches(combined, argBranches, node)
-                continue
-              }
-              if (isBenignRuntimeLeaf(argNode)) {
-                combined = concatBranches(combined, [[null]], node)
-                continue
-              }
-              if (ts.isCallExpression(argNode)) {
-                const argInv = unwrapInvocation(argNode)
-                if (
-                  isGlobalNamed(argInv.callee, 'String') &&
-                  !argInv.hasDynamicArgs &&
-                  argInv.args.length >= 1 &&
-                  argInv.args[0]
-                ) {
-                  markAllowedIndirect(argInv, argNode)
-                  const innerNode = ts.skipOuterExpressions(argInv.args[0])
-                  const innerBranches = stringBranches(innerNode, undefined, true)
-                  if (innerBranches !== undefined) {
-                    combined = concatBranches(combined, innerBranches, node)
-                    continue
-                  }
-                  if (isNullishLiteral(innerNode) || isBenignRuntimeLeaf(innerNode)) {
-                    combined = concatBranches(combined, [[null]], node)
-                    continue
-                  }
-                }
-              }
-              failUnsupported(argNode, `DOM ${m}() argument`)
-            }
-            recordBranches(combined)
-            continue
-          }
           if (m === 'setAttribute') {
             matchedSpecial = true
             if (hasDynamicArgs) failUnsupported(node, 'dynamic argument spread in setAttribute()')
             if (args.length >= 2 && args[0] && args[1]) {
               const { names, dynamic } = keyExprNames(args[0])
+              if (dynamic || !names.length) {
+                failUnsupported(node, 'dynamic attribute name in DOM setAttribute()')
+              }
               const lowers = names.map((n) => n.toLowerCase())
-              if (dynamic || lowers.some((k) => htmlTextAttributes.has(k))) {
+              const eventAttr = lowers.find((k) => k.startsWith('on'))
+              if (eventAttr) {
+                failUnsupported(node, 'inline event handler in DOM setAttribute()', eventAttr)
+              }
+              const urlAttr = lowers.find((k) => HTML_URL_ATTRS.has(k))
+              if (urlAttr) {
+                failUnsupported(node, 'URL-bearing attribute in DOM setAttribute()', urlAttr)
+              }
+              if (lowers.some((k) => htmlTextAttributes.has(k))) {
                 if (lowers.includes('srcdoc')) {
                   const htmlBranches = []
                   recordHtmlStringValue(args[1], htmlBranches, true, "DOM setAttribute('srcdoc')")
@@ -6162,20 +6309,32 @@ function scan(file, text) {
           const { names } = propertyNames(prop.name)
           const hasPascalKey = names.some((n) => /^[A-Z]/.test(n))
           const val = unwrapExpression(prop.initializer)
-          if (onlyPascalOrCallable && !hasPascalKey && !exprContainsCallable(val)) {
+          if (onlyPascalOrCallable && !hasPascalKey && !exprContainsCallable(val, new Set(), modCtx)) {
             if (!ts.isObjectLiteralExpression(val) && !ts.isArrayLiteralExpression(val)) continue
           }
           inspectExportedNode(val, false, undefined, onlyPascalOrCallable && !hasPascalKey, modCtx)
         } else if (ts.isShorthandPropertyAssignment(prop)) {
           const hasPascalKey = /^[A-Z]/.test(prop.name.text)
+          const isImported =
+            !modCtx &&
+            (importedConsoleComponents.has(prop.name.text) || importedConsoleNamespaces.has(prop.name.text))
+          const isModCtxImported =
+            Boolean(modCtx) &&
+            (modCtx.localImports?.has(prop.name.text) || modCtx.namespaceImports?.has(prop.name.text))
           if (
             modCtx ||
             localCallableNames.has(prop.name.text) ||
             localCallableContainers.has(prop.name.text) ||
+            isImported ||
             hasPascalKey
           ) {
+            let inspectedAny = false
             for (const def of defsMap.get(prop.name.text) ?? []) {
+              inspectedAny = true
               inspectExportedNode(def, false, prop.name.text, onlyPascalOrCallable && !hasPascalKey, modCtx)
+            }
+            if (!inspectedAny && (isImported || isModCtxImported)) {
+              inspectExportedNode(prop.name, false, prop.name.text, onlyPascalOrCallable && !hasPascalKey, modCtx)
             }
           }
         } else if (ts.isMethodDeclaration(prop)) {
@@ -6256,12 +6415,118 @@ function scan(file, text) {
           }
           return
         }
+        if (!modCtx && importedConsoleComponents.has(u.text)) {
+          const { targetRelFile, exportName } = importedConsoleComponents.get(u.text)
+          const resolved = resolveModuleExportExpr(targetRelFile, exportName, new Set())
+          if (resolved?.node && !resolved.node.unresolvedExport) {
+            inspectExportedNode(resolved.node, false, expName || u.text, onlyPascalOrCallable, resolved.modCtx)
+          }
+          return
+        }
+        if (!modCtx && importedConsoleNamespaces.has(u.text)) {
+          const targetRelFile = importedConsoleNamespaces.get(u.text)
+          const targetMod = parsedModules.get(targetRelFile)
+          if (targetMod) {
+            for (const modExpName of collectModuleExportNames(targetMod)) {
+              const resolved = resolveModuleExportExpr(targetRelFile, modExpName, new Set())
+              if (resolved?.node && !resolved.node.unresolvedExport) {
+                inspectExportedNode(
+                  resolved.node,
+                  false,
+                  `${u.text}.${modExpName}`,
+                  onlyPascalOrCallable && !/^[A-Z]/.test(modExpName),
+                  resolved.modCtx,
+                )
+              }
+            }
+            if (targetMod.defaultExport) {
+              inspectExportedNode(targetMod.defaultExport, true, `${u.text}.default`, false, targetMod)
+            }
+          }
+          return
+        }
+        if (modCtx && modCtx.localImports?.has(u.text)) {
+          const { mod, imported } = modCtx.localImports.get(u.text)
+          const targetMod = resolveParsedModule(modCtx.relFile, mod)
+          if (targetMod) {
+            const resolved = resolveModuleExportExpr(targetMod.relFile, imported, new Set())
+            if (resolved?.node && !resolved.node.unresolvedExport) {
+              inspectExportedNode(resolved.node, false, expName || u.text, onlyPascalOrCallable, resolved.modCtx)
+            }
+          }
+          return
+        }
+        if (modCtx && modCtx.namespaceImports?.has(u.text)) {
+          const mod = modCtx.namespaceImports.get(u.text)
+          const targetMod = resolveParsedModule(modCtx.relFile, mod)
+          if (targetMod) {
+            for (const modExpName of collectModuleExportNames(targetMod)) {
+              const resolved = resolveModuleExportExpr(targetMod.relFile, modExpName, new Set())
+              if (resolved?.node && !resolved.node.unresolvedExport) {
+                inspectExportedNode(
+                  resolved.node,
+                  false,
+                  `${u.text}.${modExpName}`,
+                  onlyPascalOrCallable && !/^[A-Z]/.test(modExpName),
+                  resolved.modCtx,
+                )
+              }
+            }
+            if (targetMod.defaultExport) {
+              inspectExportedNode(targetMod.defaultExport, true, `${u.text}.default`, false, targetMod)
+            }
+          }
+          return
+        }
         if (onlyPascalOrCallable) return
       }
       if (ts.isPropertyAccessExpression(u) || ts.isElementAccessExpression(u)) {
         const base = unwrapExpression(u.expression)
         const prop = memberName(u)
         if (ts.isIdentifier(base) && prop) {
+          if (!modCtx && importedConsoleNamespaces.has(base.text)) {
+            const targetRelFile = importedConsoleNamespaces.get(base.text)
+            const resolved = resolveModuleExportExpr(targetRelFile, prop, new Set())
+            if (resolved?.node && !resolved.node.unresolvedExport) {
+              inspectExportedNode(resolved.node, false, `${base.text}.${prop}`, onlyPascalOrCallable, resolved.modCtx)
+              return
+            }
+          }
+          if (!modCtx && importedConsoleComponents.has(base.text)) {
+            const { targetRelFile, exportName } = importedConsoleComponents.get(base.text)
+            const resolved = resolveModuleExportExpr(targetRelFile, exportName, new Set())
+            if (resolved?.node && !resolved.node.unresolvedExport) {
+              const mem = resolveStaticMemberOnDef(unwrapExpression(resolved.node), prop)
+              if (mem) {
+                inspectExportedNode(mem, false, `${base.text}.${prop}`, onlyPascalOrCallable, resolved.modCtx)
+                return
+              }
+            }
+          }
+          if (modCtx && modCtx.namespaceImports?.has(base.text)) {
+            const targetMod = resolveParsedModule(modCtx.relFile, modCtx.namespaceImports.get(base.text))
+            if (targetMod) {
+              const resolved = resolveModuleExportExpr(targetMod.relFile, prop, new Set())
+              if (resolved?.node && !resolved.node.unresolvedExport) {
+                inspectExportedNode(resolved.node, false, `${base.text}.${prop}`, onlyPascalOrCallable, resolved.modCtx)
+                return
+              }
+            }
+          }
+          if (modCtx && modCtx.localImports?.has(base.text)) {
+            const { mod, imported } = modCtx.localImports.get(base.text)
+            const targetMod = resolveParsedModule(modCtx.relFile, mod)
+            if (targetMod) {
+              const resolved = resolveModuleExportExpr(targetMod.relFile, imported, new Set())
+              if (resolved?.node && !resolved.node.unresolvedExport) {
+                const mem = resolveStaticMemberOnDef(unwrapExpression(resolved.node), prop)
+                if (mem) {
+                  inspectExportedNode(mem, false, `${base.text}.${prop}`, onlyPascalOrCallable, resolved.modCtx)
+                  return
+                }
+              }
+            }
+          }
           const defsMap = modCtx ? modCtx.localDefs : componentDefs
           let resolvedAny = false
           for (const def of defsMap.get(base.text) ?? []) {
@@ -6371,6 +6636,9 @@ function scan(file, text) {
             for (const def of componentDefs.get(uT.text) ?? []) {
               inspectLowercaseExportTarget(def, seenTargets)
             }
+            if (importedConsoleComponents.has(uT.text) || importedConsoleNamespaces.has(uT.text)) {
+              inspectExportedNode(uT, false, expName, true)
+            }
             return
           }
           if (ts.isConditionalExpression(uT)) {
@@ -6466,7 +6734,16 @@ function scan(file, text) {
     }
   }
 
+  function verifyNoShadowedReactBindings() {
+    for (const [name, declNode] of nonReactDecls.entries()) {
+      if (REACT_RESERVED_NAMES.has(name) || reactHookAliases.has(name) || reactNamespaces.has(name)) {
+        failUnsupported(declNode, 'shadowed or non-React hook/namespace binding', name)
+      }
+    }
+  }
+
   collectFactoryAliases(source)
+  verifyNoShadowedReactBindings()
   resolveErrorSubclasses()
   visit(source)
   inspectExportedComponents()
