@@ -2169,5 +2169,300 @@ class Stranger(_Campus):
               "outcome": "should_have_been"})])
 
 
+#: a fifth fictional campus, one human deep, isolated for #809 tests
+SOLO_809 = "00000000-0000-4000-8000-000000008090"
+SOLO_809_SEAT, SOLO_809_RELIEF = "solo809-desk", "solo809-relief"
+
+
+class LaterContestAfterSeatAct(_Campus):
+    """Issue #809 (Sitting 3 D1 Option A + D2 Option (a)): a later calm
+    contest after a campus directory seat acted on her report keeps her new
+    words and routes past every acting seat; without an intervening seat act,
+    new words still fold (F4)."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.conn.execute(
+            "INSERT INTO spine.tenants (tenant_id, slug, display_name, "
+            "synthetic) VALUES (%s, 'appeal-solo-809', "
+            "'Appeal Solo 809 College', true)", (SOLO_809,))
+        cls.conn.execute("SELECT set_config('app.tenant_id', %s, false)",
+                         (SOLO_809,))
+        cls.conn.execute(
+            "INSERT INTO spine.operators (tenant_id, handle, display_name, "
+            "password_hash) VALUES (%s, %s, 'Solo 809 Desk', "
+            "crypt(%s, gen_salt('bf')))", (SOLO_809, SOLO_809_SEAT, PW))
+        cls.conn.execute("INSERT INTO spine.oncall_contacts (tenant_id, "
+                         "contact_ref) VALUES (%s, %s)",
+                         (SOLO_809, SOLO_809_SEAT))
+        cls.conn.execute("SELECT set_config('app.tenant_id', %s, false)",
+                         (T1,))
+
+    def _post_form(self, receipt, why):
+        self.client.cookies.clear()
+        r = self.client.post(f"/r/{receipt}", data={"why": why})
+        self.assertEqual(r.status_code, 200, r.text)
+        return r.text
+
+    def test_M1_later_calm_contest_after_holder_close_keeps_words_and_routes_past_holder(self):  # noqa: E501
+        self._on_call(OPS)
+        mine = self._report("m1-809")
+        w1 = "Nobody told me about the outage."
+        w2 = "Closing my report as not the campus's is wrong."
+        first = self._contest(mine, w1)
+        aid1 = first["appeal_id"]
+        self.assertEqual(self._row(aid1)[:2], ("routed", OPS))
+        self._not_campus(OPS, mine["card_id"])
+        # Her receipt page points to the form again once a seat closed it.
+        page = self._her_page(mine["receipt"])
+        self.assertIn("say why in the form below", page)
+        self._post_form(mine["receipt"], w2)
+        rows = self._q(
+            "SELECT appeal_id::text, state, routed_to, "
+            "concerns->>'description' FROM spine.appeals WHERE tenant_id = %s "
+            "AND concerns->>'report_id' = %s ORDER BY created_at, appeal_id",
+            T1, mine["report_id"])
+        self.assertEqual(len(rows), 2, f"second contest folded: {rows}")
+        aid2, state2, held2, desc2 = rows[1]
+        self.assertEqual((aid2 != aid1, state2, held2, desc2),
+                         (True, "routed", OKAFOR, w2))
+        # Once the new contest is open, her page stops pointing to the form
+        # and lists both contests in received order.
+        page = self._her_page(mine["receipt"])
+        self.assertNotIn("say why in the form below", page)
+        self.assertIn("Contest 1:", page)
+        self.assertIn("Contest 2:", page)
+        before = self._written()
+        self._refused(self._answer(OPS, aid2, "correctly_not_covered"),
+                      403, "contested", OKAFOR, False)
+        self._refused(self._take(OPS, aid2),
+                      403, "contested", OKAFOR, False)
+        self.assertEqual(self._written(), before, "a refusal wrote")
+        self.assertEqual(self._her_page(mine["receipt"]), page)
+        listed_ops = self._listed(OPS, aid2)
+        self.assertEqual(listed_ops["concerns"]["description"], w2)
+        self.assertEqual(
+            (listed_ops["this_seat"]["code"],
+             listed_ops["this_seat"]["may_answer"],
+             listed_ops["this_seat"]["may_take_over"]),
+            ("contested", False, False))
+        listed_okafor = self._listed(OKAFOR, aid2)
+        self.assertEqual(
+            (listed_okafor["held_by"], listed_okafor["this_seat"]["may_answer"]),
+            (OKAFOR, True))
+        self.assertEqual(
+            self._answer(OKAFOR, aid2, "correctly_not_covered").status_code,
+            200)
+        after_page = self._her_page(mine["receipt"])
+        self.assertIn("Contest 1: You said this was wrong. A named human "
+                      "holds that.", after_page)
+        self.assertIn("Contest 2: You said this was wrong. A named human "
+                      "holds that. Answered:", after_page)
+
+    def test_M2_option_a_folds_when_no_seat_acted_and_never_back_into_pre_act_appeal(self):  # noqa: E501
+        self._on_call(OPS)
+        mine = self._report("m2-option-a")
+        first = self._contest(mine, "Initial calm contest.")
+        aid1 = first["appeal_id"]
+        # Read-only access seal does not count as a seat act on her card.
+        self._stage_act(mine["card_id"], "access.member_view",
+                        {"route": "GET /api/console/cards/{card_id}/ledger"},
+                        {"type": "human", "ref": OPS})
+        folded_first = self._contest(mine, "New words before any seat acted.")
+        self.assertEqual(folded_first["appeal_id"], aid1,
+                         "Option A: new words without a seat act did not fold")
+        # Now OPS acts on her report -> next calm contest opens aid2 (OKAFOR).
+        self._not_campus(OPS, mine["card_id"])
+        second = self._contest(mine, "Objecting to that not-campus close.")
+        aid2 = second["appeal_id"]
+        self.assertNotEqual(aid2, aid1)
+        self.assertEqual(self._row(aid2)[:2], ("routed", OKAFOR))
+        # A subsequent calm contest with no intervening seat act folds into
+        # aid2 (held by OKAFOR), NEVER back into aid1 (held by OPS)!
+        folded_second = self._contest(mine, "Follow-up before second look.")
+        self.assertEqual(folded_second["appeal_id"], aid2,
+                         "folded back into pre-close appeal held by OPS")
+        self.assertEqual(self._row(aid2)[:2], ("routed", OKAFOR))
+        self._refused(self._answer(OPS, aid2), 403, "contested", OKAFOR, False)
+
+    def test_M3_identical_calm_words_after_holder_act_never_fold_to_holder(self):  # noqa: E501
+        self._on_call(OPS)
+        mine = self._report("m3-identical")
+        same = "This handling was wrong; nobody checked."
+        first = self._contest(mine, same)
+        aid1 = first["appeal_id"]
+        self.assertEqual(self._row(aid1)[:2], ("routed", OPS))
+        self._not_campus(OPS, mine["card_id"])
+        second = self._contest(mine, same)
+        aid2 = second["appeal_id"]
+        self.assertNotEqual(aid2, aid1,
+                            "identical calm words after holder close folded "
+                            "into the holder's open appeal")
+        self.assertEqual(self._row(aid2)[:2], ("routed", OKAFOR))
+        self._refused(self._answer(OPS, aid2), 403, "contested", OKAFOR, False)
+        self._refused(self._take(OPS, aid2), 403, "contested", OKAFOR, False)
+        # Another repeat with no seat act folds into aid2 (OKAFOR), not a 3rd.
+        third = self._contest(mine, same)
+        self.assertEqual(third["appeal_id"], aid2)
+
+    def test_M4_row_only_acts_and_all_seats_acting_open_unheld_contest(self):
+        from packages.spine import escalation
+        self._on_call(OPS)
+        mine = self._report("m4-multi")
+        a1 = self._contest(mine, "First calm contest.")["appeal_id"]
+        self.assertEqual(self._row(a1)[:2], ("routed", OPS))
+        # Seat 1 (OPS) acts via close -> a2 routes to OKAFOR.
+        self._not_campus(OPS, mine["card_id"])
+        a2 = self._contest(mine, "Second calm contest.")["appeal_id"]
+        self.assertNotEqual(a2, a1)
+        self.assertEqual(self._row(a2)[:2], ("routed", OKAFOR))
+        # Seat 2 (OKAFOR) acts via row-only escalation resolution -> a3 to DEAN.
+        with self.conn.transaction(), self.conn.cursor() as cur:
+            task = escalation.open_task(
+                cur, tenant_id=T1, card_id=mine["card_id"],
+                kind="card_waiting_owner_assigned")
+        r = self._as(OKAFOR, "POST", f"/api/console/stale/{task}/resolve",
+                     {"reason": "Fictional: checked row-only act."})
+        self.assertEqual(r.status_code, 200, r.text)
+        a3 = self._contest(mine, "Third calm contest.")["appeal_id"]
+        self.assertNotIn(a3, (a1, a2))
+        self.assertEqual(self._row(a3)[:2], ("routed", DEAN))
+        for seat in (OPS, OKAFOR):
+            self._refused(self._answer(seat, a3), 403, "contested", DEAN,
+                          False)
+            self._refused(self._take(seat, a3), 403, "contested", DEAN, False)
+        # Seat 3 (DEAN) acts via notice approval -> a4 stays unheld (opened).
+        self._stage_act(mine["card_id"], "notice.approved",
+                        {"notice_id": str(uuid.uuid4())},
+                        {"type": "human", "ref": DEAN})
+        a4 = self._contest(mine, "Fourth calm contest.")
+        aid4 = a4["appeal_id"]
+        self.assertNotIn(aid4, (a1, a2, a3))
+        self.assertEqual((a4["words"], self._row(aid4)[:2]),
+                         (UNHELD, ("opened", None)))
+        for seat in (OPS, OKAFOR, DEAN):
+            self._refused(self._answer(seat, aid4), 403, "contested", None,
+                          False)
+            self._refused(self._take(seat, aid4), 403, "contested", None,
+                          False)
+
+        # Solo 1-seat campus: LONE holds first, closes report -> second opens
+        # unheld; LONE refused answer/take-over until relief seat joins.
+        os.environ["SPINE_TENANT_ID"] = SOLO_809
+        self.addCleanup(os.environ.__setitem__, "SPINE_TENANT_ID", T1)
+        solo_mine = self._report("m4-solo809")
+        solo1 = self._contest(solo_mine, "First on solo.")["appeal_id"]
+        self.assertEqual(self._row(solo1, SOLO_809)[:2],
+                         ("routed", SOLO_809_SEAT))
+        self._not_campus(SOLO_809_SEAT, solo_mine["card_id"])
+        solo2 = self._contest(solo_mine, "Second on solo after close.")
+        solo2_id = solo2["appeal_id"]
+        self.assertNotEqual(solo2_id, solo1)
+        self.assertEqual((solo2["words"], self._row(solo2_id, SOLO_809)[:2]),
+                         (UNHELD, ("opened", None)))
+        self._refused(self._answer(SOLO_809_SEAT, solo2_id), 403, "contested",
+                      None, False)
+        self._refused(self._take(SOLO_809_SEAT, solo2_id), 403, "contested",
+                      None, False)
+        self._q("INSERT INTO spine.operators (tenant_id, handle, display_name, "
+                "password_hash) VALUES (%s, %s, 'Solo 809 Relief', "
+                "crypt(%s, gen_salt('bf')))",
+                SOLO_809, SOLO_809_RELIEF, PW, tenant=SOLO_809)
+        self.assertEqual(self._take(SOLO_809_RELIEF, solo2_id).status_code,
+                         200)
+        self.assertEqual(self._answer(SOLO_809_RELIEF, solo2_id).status_code,
+                         200)
+
+    def test_M5_export_verifies_green_with_first_close_and_second_contest_in_order(self):  # noqa: E501
+        from packages.spine import worker
+        from packages.spine.tests.local_tsa import _generate_local_tsa
+        tsa = tempfile.mkdtemp(prefix="libration-809-tsa-")
+        self.addCleanup(shutil.rmtree, tsa, True)
+        _generate_local_tsa(tsa)
+        sign, _ = worker.assemble_signer({"SPINE_LOCAL_TSA_DIR": tsa})
+        ca_path = os.path.join(tsa, "ca.crt")
+        self._on_call(OPS)
+        mine = self._report("m5-export")
+        a1 = self._contest(mine, "Initial contest before close.")["appeal_id"]
+        self._not_campus(OPS, mine["card_id"])
+        a2 = self._contest(mine, "Second contest about close.")["appeal_id"]
+        self.assertNotEqual(a2, a1)
+        self.assertEqual(self._row(a2)[:2], ("routed", OKAFOR))
+        self.assertEqual(self._answer(OKAFOR, a2, "correctly_not_covered")
+                         .status_code, 200)
+        out = worker.beat(self.conn, tenant_id=T1, adapter=FakeWire(),
+                          window_at=lambda now: "after_hours", sign=sign)
+        self.assertEqual(out["errors"], {}, out)
+        [(head_seq, head_hash)] = self._q(
+            "SELECT head_seq, head_hash FROM spine.chain_state "
+            "WHERE tenant_id = %s", T1)
+        served = self._as(DEAN, "GET",
+                          f"/api/console/cards/{mine['card_id']}/export")
+        self.assertEqual(served.status_code, 200, served.text)
+        work = tempfile.mkdtemp(prefix="libration-809-proof-")
+        self.addCleanup(shutil.rmtree, work, True)
+        path = os.path.join(work, "proof.json")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(served.text)
+        r = subprocess.run(
+            [sys.executable, VERIFIER, path, "--ca", ca_path,
+             "--head", f"{head_seq}:{bytes(head_hash).hex()}"],
+            capture_output=True, text=True, timeout=600)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("GREEN", r.stdout)
+        events = sorted(served.json()["events"], key=lambda e: e["seq"])
+        story = [(e["literal"], e["actor_type"], e["actor_ref"],
+                  e["payload"].get("appeal_id"))
+                 for e in events
+                 if e["literal"] in ("report.dispositioned", "appeal.opened",
+                                     "appeal.routed", "appeal.answered")]
+        self.assertEqual(story, [
+            ("appeal.opened", "human", f"reporter-of:{mine['report_id']}", a1),
+            ("appeal.routed", "system_job", "appeal.route", a1),
+            ("report.dispositioned", "human", OPS, None),
+            ("appeal.opened", "human", f"reporter-of:{mine['report_id']}", a2),
+            ("appeal.routed", "system_job", "appeal.route", a2),
+            ("appeal.answered", "human", OKAFOR, a2)])
+
+    def test_M6_quarantined_act_ignored_and_app_role_enforces_refusals(self):
+        self._on_call(OPS)
+        mine_q = self._report("m6-quarantined")
+        a_q = self._contest(mine_q, "First contest.")["appeal_id"]
+        # Quarantined stage row is never sealed and does not prevent folding.
+        self._stage_act(mine_q["card_id"], "notice.approved",
+                        {"notice_id": str(uuid.uuid4())},
+                        {"type": "human", "ref": OPS, "extra": "bad"})
+        self.assertEqual(self._fold()["quarantined"], 1)
+        self.assertEqual(
+            self._contest(mine_q, "New words after quarantined act.")[
+                "appeal_id"], a_q)
+
+        # Now run the full #809 sequence under the application role (spine_app).
+        self._q("ALTER ROLE spine_app LOGIN PASSWORD 'holder-809-app-test'")
+        self.addCleanup(self._q, "ALTER ROLE spine_app NOLOGIN PASSWORD NULL")
+        app_dsn = (f"postgresql://spine_app:holder-809-app-test@127.0.0.1:"
+                   f"{db_util.PORT}/postgres")
+        mine = self._report("m6-app-role")
+        self.enterContext(mock.patch.dict(
+            os.environ, {"SPINE_DATABASE_URL": app_dsn}))
+        a1 = self._contest(mine, "Initial contest under app role.")[
+            "appeal_id"]
+        self._not_campus(OPS, mine["card_id"])
+        page_before = self._her_page(mine["receipt"])
+        self.assertIn("say why in the form below", page_before)
+        a2 = self._contest(mine, "Second contest under app role.")[
+            "appeal_id"]
+        self.assertNotEqual(a2, a1)
+        self.assertEqual(self._row(a2)[:2], ("routed", OKAFOR))
+        before = self._written()
+        self._refused(self._answer(OPS, a2), 403, "contested", OKAFOR, False)
+        self._refused(self._take(OPS, a2), 403, "contested", OKAFOR, False)
+        self.assertEqual(self._written(), before, "a refusal wrote")
+        self.assertEqual(
+            self._answer(OKAFOR, a2, "correctly_not_covered").status_code,
+            200)
+
+
 if __name__ == "__main__":
     unittest.main()
