@@ -2625,6 +2625,226 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
                 self.assertFalse(obs["invalid"], obs)
                 self.assertEqual(recognize_uncapped(safe_r18), obs)
 
+    def test_round19_angle_dos_flat_wrappers_meta_punct_escapes_xml_ut_full_unicode_and_p2(self):
+        refused = {"coverage": "partial", "channels": [], "instants": [], "invalid": False}
+
+        def recognize_uncapped(text):
+            receipt = u7_receipt._Receipt(CHANNELS)
+            receipt.text(text)
+            return receipt.result("partial" if receipt.partial else "complete")
+
+        # Side-Kick R18 [P1] #1: eliminate Theta(2^d) hang on unclosed `<` across _is_zone_text and _zone_like_tail_end.
+        angle_dos_refuse = (
+            f"received: {STAMP} " + "<- " * 55 + "x " + ">" * 55,
+            f"received: {STAMP} " + "<+ " * 55 + "x " + ">" * 55,
+            f"received: {STAMP} " + "<Z " * 55 + "x " + ">" * 55,
+            f"received: {STAMP} " + "<-: " * 44 + "x " + ">" * 44,
+            '{"received": "' + STAMP + ' ' + '<- ' * 50 + 'x ' + '>' * 50 + '"}',
+        )
+        for p1_1_case in angle_dos_refuse:
+            with self.subTest(p1_1=p1_1_case[:64]):
+                self.assertLessEqual(len(p1_1_case), 256)
+                t0 = time.perf_counter()
+                obs = u7_receipt.recognize(p1_1_case, CHANNELS)
+                elapsed_ms = (time.perf_counter() - t0) * 1000
+                self.assertEqual(obs, refused)
+                self.assertEqual(recognize_uncapped(p1_1_case), refused)
+                self.assertLess(elapsed_ms, 25.0, f"slow angle-DoS ({elapsed_ms:.2f} ms)")
+
+        quoted_angle_dos_uncap = f'received: {STAMP} "' + "<-5 " * 50 + "x " + "> " * 50 + '"'
+        t0 = time.perf_counter()
+        obs_q = recognize_uncapped(quoted_angle_dos_uncap)
+        q_ms = (time.perf_counter() - t0) * 1000
+        self.assertEqual(obs_q["instants"], [STAMP])
+        self.assertFalse(obs_q["invalid"])
+        self.assertLess(q_ms, 25.0, f"slow quoted angle-DoS ({q_ms:.2f} ms)")
+
+        # Adversarial non-word `@` barrier inside unclosed `<` span.
+        at_angle_dos = f"received: {STAMP} " + "<- " * 55 + "@ " + "> " * 55
+        t0 = time.perf_counter()
+        self.assertEqual(recognize_uncapped(at_angle_dos), refused)
+        self.assertLess((time.perf_counter() - t0) * 1000, 25.0)
+
+        # Side-Kick R18 [P1] #2: eliminate balanced-wrapper depth-64 cliff & latency blowup.
+        for p1_2_case in (
+            f"received: {STAMP} / " + "(a" * 65 + "(-05)" + ")" * 65,
+            f"received: {STAMP} / " + "a(" * 65 + "(-05)" + ")" * 65,
+            f"received: {STAMP} / " + "[a" * 65 + "(-05)" + "]" * 65,
+            f"received: {STAMP} / " + "{a" * 65 + "(-05)" + "}" * 65,
+            f"received: {STAMP} TZ: " + "(a" * 65 + "(-05)" + ")" * 65,
+        ):
+            with self.subTest(p1_2=p1_2_case[:48]):
+                self.assertLessEqual(len(p1_2_case), 256)
+                t0 = time.perf_counter()
+                obs = u7_receipt.recognize(p1_2_case, CHANNELS)
+                elapsed_ms = (time.perf_counter() - t0) * 1000
+                self.assertEqual(obs, refused)
+                self.assertEqual(recognize_uncapped(p1_2_case), refused)
+                self.assertLess(elapsed_ms, 25.0, f"slow balanced-wrapper ({elapsed_ms:.2f} ms)")
+
+        safe_k74 = f"received: {STAMP} / " + "(a" * 74 + "x" + ")" * 74
+        self.assertEqual(len(safe_k74), 256)
+        t0 = time.perf_counter()
+        obs_k74 = u7_receipt.recognize(safe_k74, CHANNELS)
+        k74_ms = (time.perf_counter() - t0) * 1000
+        self.assertEqual(obs_k74["instants"], [STAMP])
+        self.assertFalse(obs_k74["invalid"])
+        self.assertEqual(recognize_uncapped(safe_k74), obs_k74)
+        self.assertLess(k74_ms, 25.0, f"slow k=74 safe control ({k74_ms:.2f} ms)")
+
+        # Side-Kick R18 [P1] #3: quoted/wrapped/JSON meta-keys with punctuation, escaped JSON/Unicode, unquoted TZ[0500].
+        for p1_3_case in (
+            f'received: {STAMP} "TZ:" -05:00',
+            f'received: {STAMP} "TZ=" -05:00',
+            f"received: {STAMP} 'TZ:' -05:00",
+            f'received: {STAMP} "timezone:" -05:00',
+            f'received: {STAMP} ["TZ:"] -05:00',
+            f'received: {STAMP} ["TZ"]: -05:00',
+            f'received: {STAMP} {{"tz:": "-05:00"}}',
+            f'received: {STAMP} {{"tz=": "-05:00"}}',
+            f'received: {STAMP} {{"tz:": -5}}',
+            f'received: {STAMP} {{"<tz>": "-05:00"}}',
+            f'received: {STAMP} "{{\\"tz\\": \\"05:00\\"}}"',
+            f'received: {STAMP} "[\\"-05:00\\"]"',
+            f'received: {STAMP} "\\u002d05:00"',
+            f'received: {STAMP} "\\u0055TC-05:00"',
+            f"received: {STAMP} / TZ[0500]",
+            f"received: {STAMP} TZ[0500]",
+        ):
+            with self.subTest(p1_3=p1_3_case):
+                self.assertEqual(u7_receipt.recognize(p1_3_case, CHANNELS), refused)
+                self.assertEqual(recognize_uncapped(p1_3_case), refused)
+
+        # Side-Kick R18 [P1] #4: unclosed `<TZ...>`, XML `<tz>...</tz>`, `+`-signed compound `tz`, `tz.0500`, bound `UT`.
+        for p1_4_case in (
+            f"received: {STAMP} <TZ: -05:00",
+            f"received: {STAMP} <TZ=EST",
+            f"received: {STAMP} <TZ -05:00",
+            f"received: {STAMP} <TZ> -05:00",
+            f"received: {STAMP} <TZ>: -05:00",
+            f"received: {STAMP} <timezone>: -05:00",
+            f"received: {STAMP} <tz>EST</tz>",
+            f"received: {STAMP} <tz>UTC-05:00</tz>",
+            f"received: {STAMP} <tz>05:00</tz>",
+            f"received: {STAMP} <tz>America/New_York</tz>",
+            f'received: {STAMP} "<tz>EST</tz>"',
+            f"received: {STAMP} tz+05:00",
+            f"received: {STAMP} timezone+05:00",
+            f"received: {STAMP} tz.0500",
+            f"received: {STAMP} UT: -05:00",
+            f"received: {STAMP} UT=-05:00",
+            f"received: {STAMP} UT: 05:00",
+            f"received: {STAMP} UT (-05:00)",
+            f'received: {STAMP} {{"UT": "-05:00"}}',
+            f"received: {STAMP} <UT: -05:00>",
+            f'received: {STAMP} UT["-05:00"]',
+        ):
+            with self.subTest(p1_4=p1_4_case):
+                self.assertEqual(u7_receipt.recognize(p1_4_case, CHANNELS), refused)
+                self.assertEqual(recognize_uncapped(p1_4_case), refused)
+
+        # Side-Kick R18 [P1] #5 & [P2] #3: fullwidth meta-keys/brackets/IANA, non-BMP Cf/Pd, variation selectors,
+        # Braille blank U+2800, and additional Unicode sign homoglyphs.
+        for p1_5_case in (
+            f"received: {STAMP} \uff34\uff3a\uff1a -05:00",
+            f"received: {STAMP} \uff34\uff3a\uff1d -05:00",
+            f"received: {STAMP} TZ\uff1a -05:00",
+            f"received: {STAMP} \uff1cTZ: -05:00\uff1e",
+            f"received: {STAMP} \uff08TZ: -05:00\uff09",
+            f"received: {STAMP} \uff1cTZ: 05:00\uff1e",
+            f"received: {STAMP} \uff08TZ: 05:00\uff09",
+            f"received: {STAMP} \uff21\uff4d\uff45\uff52\uff49\uff43\uff41/New_York",
+            f"received: {STAMP} \U000e0001-05:00",
+            f"received: {STAMP} \U0001bca0-05:00",
+            f"received: {STAMP} \U0001d173-05:00",
+            f"received: {STAMP} America\U000e0001/New_York",
+            f"received: {STAMP} \ufe00-05:00",
+            f"received: {STAMP} \u180b-05:00",
+            f"received: {STAMP} \u2800-05:00",
+            f"received: {STAMP} \U00010d6e05:00",
+            f"received: {STAMP} \U00010ead05:00",
+            f"received: {STAMP} \u208a05:00",
+            f"received: {STAMP} \u208b05:00",
+            f"received: {STAMP} \u02d605:00",
+            f"received: {STAMP} \u02d705:00",
+            f"received: {STAMP} \u279505:00",
+            f"received: {STAMP} \u279605:00",
+            f"received: {STAMP} \u205205:00",
+            f"received: {STAMP} \u223805:00",
+        ):
+            with self.subTest(p1_5=p1_5_case):
+                self.assertEqual(u7_receipt.recognize(p1_5_case, CHANNELS), refused)
+                self.assertEqual(recognize_uncapped(p1_5_case), refused)
+
+        # Side-Kick R18 [P2] #1: iterative `_dump_json_value` at depth 600+ (no RecursionError),
+        # linear `_skip_unclosed_prefix` on `(` * 2000, and single-pass `_clock` on 2000 annotations.
+        nested_obj = "x"
+        nested_arr = "x"
+        for _ in range(600):
+            nested_obj = [("k", nested_obj)]
+            nested_arr = [nested_arr]
+        dumped_obj = u7_receipt._dump_json_value(nested_obj)
+        dumped_arr = u7_receipt._dump_json_value(nested_arr)
+        self.assertTrue(dumped_obj.startswith('{"k": ') and dumped_obj.endswith("}"))
+        self.assertEqual(dumped_arr, "[" * 600 + '"x"' + "]" * 600)
+
+        t0 = time.perf_counter()
+        obs_2000_paren = recognize_uncapped(f"received: {STAMP} / a" + "(" * 2000 + "x" + ")" * 2000)
+        paren_ms = (time.perf_counter() - t0) * 1000
+        self.assertEqual(obs_2000_paren["instants"], [STAMP])
+        self.assertLess(paren_ms, 100.0, f"slow 2000-paren ({paren_ms:.2f} ms)")
+
+        t0 = time.perf_counter()
+        obs_2000_ann = u7_receipt._clock(f'"{STAMP}"' + " (UTC+00:00)" * 2000)
+        ann_ms = (time.perf_counter() - t0) * 1000
+        self.assertEqual(obs_2000_ann, ({STAMP}, False))
+        self.assertLess(ann_ms, 100.0, f"slow 2000-ann _clock ({ann_ms:.2f} ms)")
+
+        # Safe controls preserved verbatim (both cap=True and cap=False).
+        for safe_r19 in (
+            f'received: {STAMP} {{"tz:": "member_web"}}',
+            f'received: {STAMP} {{"<tz>": "member_web"}}',
+            f'received: {STAMP} {{"UT": "member_web"}}',
+            f"received: {STAMP} tz[0]: member_web",
+            f"received: {STAMP} tz.05: member_web",
+            f"received: {STAMP} UT",
+            f"received: {STAMP} UT: member_web",
+            f"received: {STAMP} UT=member_web",
+            f"received: {STAMP} UT (via)",
+            f"received: {STAMP} <UT: member_web>",
+            f"received: {STAMP} <TZ: member_web",
+            f"received: {STAMP} <TZ> member_web",
+            f"received: {STAMP} <TZ>: member_web",
+            f"received: {STAMP} <tz>member_web</tz>",
+            f'received: {STAMP} "<tz>member_web</tz>"',
+            f'received: {STAMP} "TZ:" member_web',
+            f'received: {STAMP} ["TZ:"] member_web',
+            f'received: {STAMP} ["TZ"]: member_web',
+            f'received: {STAMP} "{{\\"tz\\": \\"member_web\\"}}"',
+            f'received: {STAMP} "[\\"member_web\\"]"',
+            f'received: {STAMP} "\\u006dember_web"',
+            f"received: {STAMP} \uff34\uff3a\uff1a member_web",
+            f"received: {STAMP} \uff1cTZ: member_web\uff1e",
+            f"received: {STAMP} \uff08TZ: member_web\uff09",
+            f"received: {STAMP} / " + "(a" * 65 + "(b (-05))" + ")" * 65,
+            f"received: {STAMP} / " + "(a" * 60 + "(UTC: (member_web))" + ")" * 60,
+            f"received: {STAMP} \u208a member_web",
+            f"received: {STAMP} \u208b member_web",
+            f"received: {STAMP} \u02d6 member_web",
+            f"received: {STAMP} \u02d7 member_web",
+            f"received: {STAMP} \u2795 member_web",
+            f"received: {STAMP} \u2796 member_web",
+            f"received: {STAMP} \u2052 member_web",
+            f"received: {STAMP} \u2238 member_web",
+            f"received: {STAMP} \U00010d6e member_web",
+            f"received: {STAMP} \U00010ead member_web",
+        ):
+            with self.subTest(safe_r19=safe_r19[:64]):
+                obs = u7_receipt.recognize(safe_r19, CHANNELS)
+                self.assertEqual(obs["instants"], [STAMP], obs)
+                self.assertFalse(obs["invalid"], obs)
+                self.assertEqual(recognize_uncapped(safe_r19), obs)
+
     def test_deterministic_fuzz_never_raises_unhandled_exceptions(self):
         rng = random.Random(773)
         atoms = [

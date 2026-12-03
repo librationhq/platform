@@ -1,4 +1,5 @@
 """Recognize the assertions in an already retained fictional U7 source field."""
+import bisect
 import json
 import re
 import unicodedata
@@ -21,7 +22,9 @@ def _char_class_from_chars(chars):
             return f"\\x{cp:02x}"
         if cp < 0x100:
             return f"\\x{cp:02x}" if cp >= 0x80 else ch
-        return f"\\u{cp:04x}"
+        if cp < 0x10000:
+            return f"\\u{cp:04x}"
+        return f"\\U{cp:08x}"
 
     for cp in cps[1:]:
         if cp == prev + 1:
@@ -37,28 +40,37 @@ _CHANNEL_LABELS = {"channel", "source_channel", "source"}
 _CLOCK_LABELS = {"received", "at"}
 _LABELS = _CHANNEL_LABELS | _CLOCK_LABELS
 _ASCII_SPACE = " \t\n\r\f\v"
-_DEFAULT_IGNORABLE_EXTRAS = frozenset({"\u034f", "\u115f", "\u1160", "\u3164", "\uffa0"})
-_ZSPACE_NON_ASCII_CHARS = "".join(
-    ch
-    for cp in range(0x10000)
-    for ch in (chr(cp),)
-    if ch not in _ASCII_SPACE
-    and (
-        unicodedata.category(ch) in ("Cc", "Cf", "Zs", "Zl", "Zp")
-        or ch in _DEFAULT_IGNORABLE_EXTRAS
-    )
+_DEFAULT_IGNORABLE_EXTRAS = frozenset(
+    {"\u034f", "\u115f", "\u1160", "\u2800", "\u3164", "\uffa0"}
+    | {chr(cp) for cp in range(0x180B, 0x1810)}
+    | {chr(cp) for cp in range(0xFE00, 0xFE10)}
+    | {chr(cp) for cp in range(0xE0100, 0xE01F0)}
 )
+_SIGN_UNAMBIG_CHARS = "+\uff0b\ufe62−\uff0d\ufe63-"
+_DASH_BEFORE_DIGIT_EXTRAS = frozenset(
+    "\u00b1\u207a\u207b\u2213\u208a\u208b\u02d6\u02d7\u2795\u2796\u2052\u2238\U00010d6e"
+)
+
+
+def _build_unicode_char_tables():
+    zspace_chars = []
+    dash_chars = []
+    for cp in range(0x110000):
+        if 0xD800 <= cp <= 0xDFFF:
+            continue
+        ch = chr(cp)
+        cat = unicodedata.category(ch)
+        if ch not in _ASCII_SPACE and (cat in ("Cc", "Cf", "Zs", "Zl", "Zp") or ch in _DEFAULT_IGNORABLE_EXTRAS):
+            zspace_chars.append(ch)
+        if ch not in _SIGN_UNAMBIG_CHARS and (cat == "Pd" or ch in _DASH_BEFORE_DIGIT_EXTRAS):
+            dash_chars.append(ch)
+    return "".join(zspace_chars), "".join(dash_chars)
+
+
+_ZSPACE_NON_ASCII_CHARS, _DASH_BEFORE_DIGIT_CHARS = _build_unicode_char_tables()
 _ZSPACE_NON_ASCII_BODY = _char_class_from_chars(_ZSPACE_NON_ASCII_CHARS)
 _ZSPACE_NON_ASCII = rf"[{_ZSPACE_NON_ASCII_BODY}]"
 _ZSPACE = rf"[\s{_ZSPACE_NON_ASCII_BODY}]"
-_SIGN_UNAMBIG_CHARS = "+\uff0b\ufe62−\uff0d\ufe63-"
-_DASH_BEFORE_DIGIT_CHARS = "".join(
-    ch
-    for cp in range(0x10000)
-    for ch in (chr(cp),)
-    if ch not in _SIGN_UNAMBIG_CHARS
-    and (unicodedata.category(ch) == "Pd" or ch in "\u00b1\u207a\u207b\u2213")
-)
 _SIGN_UNAMBIG = rf"[{_char_class_from_chars(_SIGN_UNAMBIG_CHARS)}]"
 _DASH_BEFORE_DIGIT = rf"[{_char_class_from_chars(_DASH_BEFORE_DIGIT_CHARS)}]"
 _SIGN = rf"[{_char_class_from_chars(_SIGN_UNAMBIG_CHARS + _DASH_BEFORE_DIGIT_CHARS)}]"
@@ -117,7 +129,7 @@ _BAD_ZONE = (
     rf"(?=$|[\s,/=({{[\'\"]|:(?!\d))|{_TZ_SIGNED_OFFSET}|{_POSIX_TZ_COLON}|{_POSIX_ANGLE_TZ})"
 )
 _ZONE_OTHER_PREFIX = (
-    rf"(?:{_ZSPACE}*[.)\]}}]*(?:{_SIGN_UNAMBIG}|{_DASH_BEFORE_DIGIT}(?=\d)|(?:UTC|GMT|Z)\.+|UT{_ZSPACE}*{_SIGN}|{_POSIX_ANGLE_TZ_BODY})"
+    rf"(?:{_ZSPACE}*[.)\]}}]*(?:{_SIGN_UNAMBIG}|{_DASH_BEFORE_DIGIT}(?=\d)|(?:UTC|GMT|Z)\.+|(?:UT|tz|timezone){_ZSPACE}*{_SIGN}(?={_ZSPACE}*\d)|UT{_ZSPACE}*{_SIGN}|{_POSIX_ANGLE_TZ_BODY})"
     rf"|(?:{_ZSPACE}+[.)\]}}]*|[.)\]}}]+)(?:UTC|GMT|Z|{_ZONE_ABBREV_ALT}|(?-i:[A-Z]{{2,4}}T)))"
 )
 _CLOCK_LABEL = re.compile(r"\b(?:received|at)\b(?:\s*[:=]\s*|\s+)(?=\S)", re.I | re.ASCII)
@@ -143,6 +155,17 @@ _JSON = json.JSONDecoder(object_pairs_hook=list)  # preserves duplicate keys
 
 
 _ZSPACE_CHARS = _ASCII_SPACE + _ZSPACE_NON_ASCII_CHARS
+_ZSPACE_ASCII_CHARS = "".join(ch for ch in _ZSPACE_CHARS if ord(ch) < 128)
+_ZSPACE_SET = frozenset(_ZSPACE_CHARS)
+
+
+def _zstrip(text):
+    """Strip `_ZSPACE_CHARS` using the 1-byte ASCII fast path whenever `text.isascii()`."""
+    return text.strip(_ZSPACE_ASCII_CHARS) if text.isascii() else text.strip(_ZSPACE_CHARS)
+
+
+def _zlstrip(text):
+    return text.lstrip(_ZSPACE_ASCII_CHARS) if text.isascii() else text.lstrip(_ZSPACE_CHARS)
 
 
 def _is_delim(ch):
@@ -229,7 +252,7 @@ def _consume_paren_group(text, pos):
 _NO_GLUE_PREV = ("assign", "separator", "key", "opaque_key")
 
 
-def _tokens(text):
+def _tokens_with_starts(text):
     tokens = []
     starts = []
     pos = 0
@@ -350,7 +373,11 @@ def _tokens(text):
                 pos = match.end()
             else:
                 pos = match.end()
-    return tokens
+    return tokens, starts
+
+
+def _tokens(text):
+    return _tokens_with_starts(text)[0]
 
 
 def _is_full_quoted(text):
@@ -454,22 +481,25 @@ def _clock(text):
             text = text[label.end():].strip()
             continue
         end = len(text)
-        match = None
+        stripped = []
+        unquoted_next = False
         while end > 0:
             while end > 0 and text[end - 1].isspace():
                 end -= 1
             if end == 0:
                 break
-            if text[0] in ("'", '"') and _is_full_quoted(text[:end]):
+            if text[0] in ("'", '"') and text[end - 1] == text[0] and _is_full_quoted(text[:end]):
+                for _, g1, g2 in stripped:
+                    if g2 and g2.upper() in ("UTC", "Z"):
+                        saw_bare_utc_z = True
+                    annotations.add(_offset(g1 or g2))
+                    annotation_count += 1
                 text = _unquote(text[:end])
-                end = -1
-                break
-            match = _INSTANT.fullmatch(text, 0, end)
-            if match:
+                unquoted_next = True
                 break
             extra = _match_trailing_annotation(text, end)
             if not extra:
-                return None
+                break
             prefix_end = extra.start()
             if (
                 extra[2]
@@ -477,16 +507,26 @@ def _clock(text):
                 and _BARE_UTC_Z_END.search(text, max(0, prefix_end - 3), prefix_end)
             ):
                 return None
-            if extra[2] and extra[2].upper() in ("UTC", "Z"):
-                saw_bare_utc_z = True
-            annotations.add(_offset(extra[1] or extra[2]))
-            annotation_count += 1
+            stripped.append((end, extra[1], extra[2]))
             end = prefix_end
-        if end == -1:
+        if unquoted_next:
             continue
+        match = None
+        if stripped:
+            last_end = stripped[-1][0]
+            match = _INSTANT.fullmatch(text, 0, last_end)
+            if match:
+                stripped.pop()
+        if match is None and end > 0:
+            match = _INSTANT.fullmatch(text, 0, end)
+        for _, g1, g2 in stripped:
+            if g2 and g2.upper() in ("UTC", "Z"):
+                saw_bare_utc_z = True
+            annotations.add(_offset(g1 or g2))
+            annotation_count += 1
         if match:
             break
-        return None if annotations else (set(), True)
+        return None if (annotations or end > 0) else (set(), True)
     offsets = {_offset(match["zone"])} if match["zone"] else annotations
     try:
         zones = offsets | annotations
@@ -503,7 +543,7 @@ _IANA_AREAS = frozenset({
     "australia", "brazil", "canada", "chile", "etc", "europe",
     "indian", "mexico", "pacific", "systemv", "us",
 })
-_ZONE_META_KEYS = frozenset({"tz", "timezone"})
+_ZONE_META_KEYS = frozenset({"tz", "timezone", "ut"})
 _UPPER_TZ_ABBREV = re.compile(r"^[A-Z]{2,4}T$")
 _POSIX_TZ = re.compile(
     rf"^(?:(?i:UTC|GMT|UT|Z|{_ZONE_ABBREV_ALT})|[A-Z]{{2,4}}T)"
@@ -518,10 +558,13 @@ _POSIX_TZ_RULED = re.compile(
     rf"(?:(?:<[A-Za-z0-9+\uff0b\ufe62−\uff0d\ufe63-]{{2,8}}>|[A-Za-z]{{1,5}})(?:{_SIGN}?\d+(?::\d+){{0,2}})?)?)"
     rf"(?:,{_POSIX_RULE}){{1,2}}$"
 )
+_POSIX_ANGLE_TZ_BODY_RE = re.compile(_POSIX_ANGLE_TZ_BODY, re.I | re.ASCII)
+_XML_META_TAG_OPEN = re.compile(r"^<\s*(tz|timezone|ut)\s*>", re.I | re.ASCII)
 _ZONE_LIKE_OTHER = re.compile(
     rf"^{_ZSPACE}*[.)\]}}]*(?:{_SIGN_UNAMBIG}|{_DASH_BEFORE_DIGIT}\d|{_POSIX_ANGLE_TZ_BODY}"
     rf"|(?:UTC|GMT|Z|{_ZONE_ABBREV_ALT})(?![A-Za-z_])"
     rf"|UT(?={_ZSPACE}*{_SIGN}|\d)"
+    rf"|(?:tz|timezone)(?={_ZSPACE}*{_SIGN}{_ZSPACE}*\d)"
     rf"|(?-i:[A-Z]{{2,4}}T)(?={_ZSPACE}*{_SIGN}|\d|$))",
     re.I | re.ASCII,
 )
@@ -586,7 +629,7 @@ def _parse_compound_zone_name(raw, vocabulary_lower=frozenset(), *, _depth=0):
             if _is_zone_base_stem(seg, vocabulary_lower):
                 saw_explicit_zone = True
             elif seg.isdigit():
-                if dot == "-":
+                if dot == "-" or len(seg) == 4:
                     saw_explicit_zone = True
             else:
                 return None
@@ -595,7 +638,7 @@ def _parse_compound_zone_name(raw, vocabulary_lower=frozenset(), *, _depth=0):
             is_quoted_sub = _is_full_quoted(sub)
             sub_unq = _strip_quotes(sub).strip(_ZSPACE_CHARS) if is_quoted_sub else sub
             sub_lower = sub_unq.lower()
-            if is_quoted_sub and len(sub_unq) == 4 and sub_unq.isdigit():
+            if len(sub_unq) == 4 and sub_unq.isdigit():
                 saw_explicit_zone = True
                 pos = m.end()
                 continue
@@ -723,14 +766,20 @@ def _is_full_json_object(text, lo, hi):
 
 _WRAPPER_NOISE_CHARS = _ZSPACE_CHARS + ".;!?)]}<>,/:="
 _WRAPPER_TRAILING_NOISE = _ZSPACE_CHARS + ".;!?,/:=<>"
+_WRAPPER_NOISE_SET = frozenset(_WRAPPER_NOISE_CHARS)
+_WRAPPER_TRAILING_NOISE_SET = frozenset(_WRAPPER_TRAILING_NOISE)
+_WRAPPER_START_SET = _WRAPPER_NOISE_SET | frozenset("([{\"'")
+_EMPTY_WRAPPER_ASCII = _ZSPACE_ASCII_CHARS + "'\"()[]{}<>.;!?,/:="
+_EMPTY_WRAPPER_ALL = _ZSPACE_CHARS + "'\"()[]{}<>.;!?,/:="
 
 
 def _peel_outer_wrappers(text):
     """Strip all consecutive full-span balanced `(...)`, `[...]`, and non-JSON `{...}` wrappers in O(n)."""
-    text = text.strip(_ZSPACE_CHARS)
+    text = _zstrip(text)
     if (
         len(text) < 2
-        or text[-1] not in _WRAPPER_NOISE_CHARS
+        or text[0] not in _WRAPPER_START_SET
+        or text[-1] not in _WRAPPER_NOISE_SET
         or ("(" not in text and "[" not in text and "{" not in text)
     ):
         return text
@@ -743,7 +792,7 @@ def _peel_outer_wrappers(text):
     json_fail_pos = -1
     while lo < hi:
         while lo <= hi:
-            if text[lo] in _WRAPPER_NOISE_CHARS:
+            if text[lo] in _WRAPPER_NOISE_SET:
                 lo += 1
                 continue
             qend = empty_q_end.get(lo)
@@ -756,7 +805,7 @@ def _peel_outer_wrappers(text):
                 continue
             break
         while lo <= hi:
-            if text[hi] in _WRAPPER_TRAILING_NOISE or (text[hi] in ")]}" and hi not in open_for_close):
+            if text[hi] in _WRAPPER_TRAILING_NOISE_SET or (text[hi] in ")]}" and hi not in open_for_close):
                 hi -= 1
                 continue
             qstart = empty_q_start.get(hi)
@@ -787,6 +836,20 @@ def _peel_meta_wrappers(text, vocabulary_lower=frozenset()):
     """Peel consecutive leading `TZ`/`timezone`/zone-key + full-span/unclosed wrapper layers in a single O(n) pass."""
     if len(text) < 4 or ("(" not in text and "[" not in text and "{" not in text):
         return text, False, False
+    if text[0] not in _WRAPPER_START_SET:
+        m0 = _NAME_HEAD.match(text, 0)
+        if not m0:
+            return text, False, False
+        w0 = m0.group(0)
+        w0_low = w0.lower()
+        if not (
+            (w0_low in _ZONE_META_KEYS and w0_low not in vocabulary_lower)
+            or (
+                w0_low not in (_LABELS | vocabulary_lower)
+                and (w0.upper() in ("UTC", "GMT", "Z") or _is_tz_abbrev(w0))
+            )
+        ):
+            return text, False, False
     pairs, empty_q_end, empty_q_start = _compute_wrapper_spans(text)
     open_for_close = {c: o for o, c in pairs.items()}
     lo, hi = 0, len(text) - 1
@@ -796,7 +859,7 @@ def _peel_meta_wrappers(text, vocabulary_lower=frozenset()):
     json_fail_pos = -1
     while lo < hi:
         while lo <= hi:
-            if text[lo] in _WRAPPER_NOISE_CHARS:
+            if text[lo] in _WRAPPER_NOISE_SET:
                 lo += 1
                 continue
             qend = empty_q_end.get(lo)
@@ -809,7 +872,7 @@ def _peel_meta_wrappers(text, vocabulary_lower=frozenset()):
                 continue
             break
         while lo <= hi:
-            if text[hi] in _WRAPPER_TRAILING_NOISE or (text[hi] in ")]}" and hi not in open_for_close):
+            if text[hi] in _WRAPPER_TRAILING_NOISE_SET or (text[hi] in ")]}" and hi not in open_for_close):
                 hi -= 1
                 continue
             qstart = empty_q_start.get(hi)
@@ -839,7 +902,7 @@ def _peel_meta_wrappers(text, vocabulary_lower=frozenset()):
             qend, closed = _skip_quoted_checked(text, lo)
             if not closed or qend > hi:
                 break
-            word_raw = _peel_quotes_and_wrappers(text[lo:qend])
+            word_raw = _clean_meta_key(text[lo:qend])
             word_end = qend
         else:
             m = _NAME_HEAD.match(text, lo, hi + 1)
@@ -912,13 +975,13 @@ def _peel_meta_wrappers(text, vocabulary_lower=frozenset()):
 
 def _peel_quotes_and_wrappers(text):
     """Iteratively peel outer quotes and full-span balanced `(...)`/`[...]`/non-JSON `{...}` wrappers in O(n)."""
-    inner = text.strip(_ZSPACE_CHARS)
+    inner = _zstrip(text)
     while inner:
-        unquoted = _strip_quotes(inner).strip(_ZSPACE_CHARS)
+        unquoted = _zstrip(_strip_quotes(inner))
         if unquoted != inner:
             inner = unquoted
             continue
-        peeled = _peel_outer_wrappers(inner).strip(_ZSPACE_CHARS)
+        peeled = _zstrip(_peel_outer_wrappers(inner))
         if peeled != inner:
             inner = peeled
             continue
@@ -927,7 +990,9 @@ def _peel_quotes_and_wrappers(text):
 
 
 def _is_empty_wrapper(text):
-    return not _fold_fullwidth_ascii(text).strip(_ZSPACE_CHARS + "'\"()[]{}<>.;!?,/:=")
+    if text.isascii():
+        return not text.strip(_EMPTY_WRAPPER_ASCII)
+    return not _fold_fullwidth_ascii(text).strip(_EMPTY_WRAPPER_ALL)
 
 
 def _is_empty_json_container(val):
@@ -991,13 +1056,149 @@ def _is_empty_wrapper_token(tok):
     return False
 
 
+def _decode_json_escaped_string(text):
+    """If `text` is a single valid JSON double-quoted string containing `\\`, decode it once."""
+    s = _zstrip(text)
+    if len(s) >= 4 and s[0] == '"' and s[-1] == '"' and "\\" in s and _is_full_quoted(s):
+        try:
+            decoded = json.loads(s)
+        except ValueError:
+            return None
+        if isinstance(decoded, str):
+            return decoded
+    return None
+
+
+def _clean_meta_key(raw):
+    """Fold fullwidth ASCII, decode JSON escapes once, peel quotes/wrappers, and strip `:`/`=` and `<`/`(`."""
+    if raw.isascii() and raw.isalnum():
+        return raw
+    s = _zstrip(_fold_fullwidth_ascii(raw))
+    s = _peel_outer_wrappers(s)
+    decoded = _decode_json_escaped_string(s)
+    if decoded is not None:
+        s = _fold_fullwidth_ascii(decoded)
+    while s:
+        prev = s
+        s = _peel_quotes_and_wrappers(s)
+        s = _zstrip(_TRAILING_ASSIGN_OPS.sub("", s))
+        while len(s) >= 2 and s[0] == "<" and s[-1] == ">":
+            s = _zstrip(s[1:-1])
+        s = _zstrip(s.lstrip("<("))
+        if s == prev:
+            break
+    return s
+
+
+def _extract_wrapped_array_string(arr):
+    """Unwrap nested single-element JSON arrays (ignoring empty wrappers) to a single string, or None."""
+    cur = arr
+    while isinstance(cur, list):
+        if cur and isinstance(cur[0], tuple):
+            return None
+        non_empty = []
+        for elt in cur:
+            if elt is None:
+                continue
+            if isinstance(elt, str) and _is_empty_wrapper(elt):
+                continue
+            if isinstance(elt, list) and _is_empty_json_container(elt):
+                continue
+            non_empty.append(elt)
+            if len(non_empty) > 1:
+                return None
+        if len(non_empty) != 1:
+            return None
+        cur = non_empty[0]
+    return cur if isinstance(cur, str) else None
+
+
+def _peel_xml_meta_tags(text, vocabulary_lower=frozenset()):
+    """Peel matching outer `<tz>...</tz>` / `<timezone>...</timezone>` / `<ut>...</ut>` XML tags in O(n)."""
+    if "<" not in text:
+        return text, False
+    s = _zstrip(text)
+    peeled = False
+    while True:
+        m = _XML_META_TAG_OPEN.match(s)
+        if not m:
+            break
+        tag = m.group(1).lower()
+        if tag in vocabulary_lower:
+            break
+        close_tag = f"</{tag}>"
+        low = s.lower()
+        if not low.endswith(close_tag):
+            break
+        open_pat = f"<{tag}>"
+        depth = 0
+        pos = 0
+        end_limit = len(s) - len(close_tag)
+        matched_outer = True
+        while pos < end_limit:
+            o_idx = low.find(open_pat, pos, end_limit)
+            c_idx = low.find(close_tag, pos, end_limit)
+            if o_idx == -1 and c_idx == -1:
+                break
+            if o_idx != -1 and (c_idx == -1 or o_idx < c_idx):
+                depth += 1
+                pos = o_idx + len(open_pat)
+            else:
+                depth -= 1
+                if depth <= 0:
+                    matched_outer = False
+                    break
+                pos = c_idx + len(close_tag)
+        if not matched_outer:
+            break
+        s = _zstrip(s[m.end():end_limit])
+        peeled = True
+    return s, peeled
+
+
+def _flatten_matched_angles(text):
+    """Replace matched non-quoted `<` and `>` outside POSIX `<...>offset` tokens with spaces in a single O(n) pass."""
+    if "<" not in text or ">" not in text:
+        return text
+    n = len(text)
+    stack = []
+    matched = []
+    pos = 0
+    while pos < n:
+        ch = text[pos]
+        if ch in ("'", '"'):
+            pos = _skip_quoted(text, pos)
+            continue
+        if ch == "<":
+            if _POSIX_ANGLE_TZ_BODY_RE.match(text, pos):
+                gt = text.find(">", pos + 1)
+                if gt != -1 and gt + 1 < n and text[gt + 1] not in _ZSPACE_CHARS + ">.;!?)]}":
+                    pos = gt + 1
+                    continue
+            stack.append(pos)
+        elif ch == ">" and stack:
+            matched.append(stack.pop())
+            matched.append(pos)
+        pos += 1
+    if not matched:
+        return text
+    chars = list(text)
+    for idx in matched:
+        chars[idx] = " "
+    return "".join(chars)
+
+
 _UNSIGNED_OFFSET_CLOCK = re.compile(
     rf"^{_ZSPACE_NON_ASCII}*(?:\d+:\d+(?::\d+)*|\d{{4}}){_ZSPACE_NON_ASCII}*$"
 )
 
 
 def _is_unsigned_clock_text(text):
-    inner = _peel_quotes_and_wrappers(_fold_fullwidth_ascii(text))
+    s = _peel_outer_wrappers(_fold_fullwidth_ascii(text))
+    decoded = _decode_json_escaped_string(s)
+    if decoded is not None:
+        s = _fold_fullwidth_ascii(decoded)
+    inner = _zstrip(_peel_quotes_and_wrappers(s).rstrip(")]}>"))
     return bool(inner) and bool(_UNSIGNED_OFFSET_CLOCK.match(inner))
 
 
@@ -1014,11 +1215,33 @@ def _is_unsigned_clock_offset(tok, vocabulary_lower=frozenset(), *, _depth=0):
 
 def _dump_json_value(val):
     """Serialize decoded `_JSON` pairs/arrays back to JSON text iteratively (preserving duplicate keys)."""
-    if isinstance(val, list):
-        if val and isinstance(val[0], tuple):
-            return "{" + ", ".join(f"{json.dumps(k)}: {_dump_json_value(v)}" for k, v in val) + "}"
-        return "[" + ", ".join(_dump_json_value(elt) for elt in val) + "]"
-    return json.dumps(val)
+    out = []
+    stack = [(False, val)]
+    while stack:
+        is_raw, item = stack.pop()
+        if is_raw:
+            out.append(item)
+            continue
+        if isinstance(item, list):
+            if item and isinstance(item[0], tuple):
+                out.append("{")
+                stack.append((True, "}"))
+                for idx in range(len(item) - 1, -1, -1):
+                    k, v = item[idx]
+                    stack.append((False, v))
+                    stack.append((True, f"{json.dumps(k)}: "))
+                    if idx > 0:
+                        stack.append((True, ", "))
+            else:
+                out.append("[")
+                stack.append((True, "]"))
+                for idx in range(len(item) - 1, -1, -1):
+                    stack.append((False, item[idx]))
+                    if idx > 0:
+                        stack.append((True, ", "))
+        else:
+            out.append(json.dumps(item))
+    return "".join(out)
 
 
 def _compute_angle_closes(text):
@@ -1032,12 +1255,14 @@ def _compute_angle_closes(text):
     return pairs
 
 
-def _is_angle_zone(raw, vocabulary_lower=frozenset(), *, _depth=0):
+def _is_angle_zone_checked(raw, vocabulary_lower=frozenset(), *, _depth=0):
+    """Return `(is_zone, fail_char_offset)` for an angle-bracketed zone token/span."""
     if _depth > 64:
-        return False
+        return False, 0
+    lead = len(raw) - len(raw.lstrip(_ZSPACE_CHARS))
     s = raw.strip(_ZSPACE_CHARS)
     if not s.startswith("<") or ">" not in s:
-        return False
+        return False, lead
     pairs = _compute_angle_closes(s)
     lo, hi = 0, len(s) - 1
     peeled = False
@@ -1053,20 +1278,120 @@ def _is_angle_zone(raw, vocabulary_lower=frozenset(), *, _depth=0):
             continue
         break
     if peeled:
-        inside = s[lo:hi + 1].strip(_ZSPACE_CHARS)
-        return bool(inside) and _is_zone_text(inside, vocabulary_lower, _depth=_depth + 1)
+        slice_str = s[lo:hi + 1]
+        in_lead = len(slice_str) - len(slice_str.lstrip(_ZSPACE_CHARS))
+        inside = slice_str.strip(_ZSPACE_CHARS)
+        if not inside:
+            return False, lead + lo
+        fail_out = []
+        if _is_zone_text(inside, vocabulary_lower, _depth=_depth + 1, _fail_out=fail_out):
+            return True, -1
+        rel_fail = fail_out[0] if fail_out else 0
+        return False, lead + lo + in_lead + rel_fail
     gt = pairs.get(0)
     if gt is None or gt <= 1:
-        return False
-    inside = s[1:gt].strip(_ZSPACE_CHARS)
-    if not inside or not _is_zone_text(inside, vocabulary_lower, _depth=_depth + 1):
-        return False
+        return False, lead
+    inside_slice = s[1:gt]
+    in_lead = len(inside_slice) - len(inside_slice.lstrip(_ZSPACE_CHARS))
+    inside = inside_slice.strip(_ZSPACE_CHARS)
+    if not inside:
+        return False, lead + 1
+    inside_meta = _clean_meta_key(inside).lower()
+    if inside_meta in _ZONE_META_KEYS and inside_meta not in vocabulary_lower:
+        rest = s[gt + 1:].strip(_ZSPACE_CHARS + ".;!?)]}><")
+        if not rest:
+            return False, lead + gt + 1
+        if _is_unsigned_clock_text(rest):
+            return True, -1
+        fail_out = []
+        if _is_zone_text(rest, vocabulary_lower, _depth=_depth + 1, _fail_out=fail_out):
+            return True, -1
+        return False, lead + gt + 1 + (fail_out[0] if fail_out else 0)
+    fail_out = []
+    if not _is_zone_text(inside, vocabulary_lower, _depth=_depth + 1, _fail_out=fail_out):
+        return False, lead + 1 + in_lead + (fail_out[0] if fail_out else 0)
     rest = s[gt + 1:].strip(_ZSPACE_CHARS + ".;!?)]}>")
     if not rest:
-        return True
+        return True, -1
     if re.fullmatch(rf"{_SIGN}?\d+(?::\d+)*", rest):
-        return True
-    return _is_zone_text(rest, vocabulary_lower, _depth=_depth + 1)
+        return True, -1
+    fail_out2 = []
+    if _is_zone_text(rest, vocabulary_lower, _depth=_depth + 1, _fail_out=fail_out2):
+        return True, -1
+    return False, lead + gt + 1 + (fail_out2[0] if fail_out2 else 0)
+
+
+def _is_angle_zone(raw, vocabulary_lower=frozenset(), *, _depth=0):
+    return _is_angle_zone_checked(raw, vocabulary_lower, _depth=_depth)[0]
+
+
+def _compute_token_angle_ends(tokens, start):
+    """Map each multi-token unclosed-`<` opener token index >= `start` to its matching closing `end` index in O(n)."""
+    ends = {}
+    stack = []
+    for t in range(start, len(tokens)):
+        tk, tr = tokens[t]
+        if tk == "unclosed":
+            stack.clear()
+            continue
+        if tk in ("object", "array", "key", "quoted"):
+            continue
+        if not isinstance(tr, str) or ("<" not in tr and ">" not in tr):
+            continue
+        first = tr.lstrip(_ZSPACE_CHARS)
+        if tk in ("other", "opaque_key") and first.startswith("<"):
+            local_depth = 0
+            closed_inside = False
+            for ch in first:
+                if ch == "<":
+                    local_depth += 1
+                elif ch == ">":
+                    local_depth -= 1
+                    if local_depth == 0:
+                        closed_inside = True
+                        break
+            if not closed_inside and local_depth > 0:
+                for i_ch in range(local_depth):
+                    stack.append((t, i_ch == 0))
+                continue
+        for ch in tr:
+            if ch == "<":
+                stack.append((-1, False))
+            elif ch == ">" and stack:
+                opener_t, is_first = stack.pop()
+                if is_first and opener_t >= 0:
+                    ends[opener_t] = t + 1
+    return ends
+
+
+def _angle_zone_span_validate(tokens, idx, end, vocabulary_lower=frozenset(), *, _depth=0):
+    """Validate multi-token angle span `tokens[idx:end]`, returning `(ok, fail_tok_idx)`."""
+    parts = []
+    tok_ends = []
+    joined_len = 0
+    for t in range(idx, end):
+        ek, er = tokens[t]
+        if ek == "unclosed":
+            return False, t
+        if ek in ("object", "array"):
+            p = _dump_json_value(er)
+        elif ek == "key":
+            p = (json.dumps(er) if any(c in er for c in _ASCII_SPACE + ",/:=") else er) + ":"
+        else:
+            p = er.lstrip(_ZSPACE_CHARS) if t == idx else er
+        if parts and p != "/" and not parts[-1].endswith("/"):
+            parts.append(" ")
+            joined_len += 1
+        parts.append(p)
+        joined_len += len(p)
+        tok_ends.append(joined_len)
+    joined = "".join(parts)
+    ok, fail_char = _is_angle_zone_checked(joined, vocabulary_lower, _depth=_depth + 1)
+    if ok:
+        return True, -1
+    pos = bisect.bisect_right(tok_ends, max(0, fail_char))
+    fail_t = idx + min(pos, end - idx - 1)
+    return False, fail_t
 
 
 def _angle_zone_span_end(tokens, idx, vocabulary_lower=frozenset(), *, _depth=0):
@@ -1089,22 +1414,12 @@ def _angle_zone_span_end(tokens, idx, vocabulary_lower=frozenset(), *, _depth=0)
                 return None
     if depth <= 0:
         return None
-    parts = [first]
     end = idx + 1
     while end < len(tokens) and depth > 0:
         ek, er = tokens[end]
         if ek == "unclosed":
             return None
-        if ek in ("object", "array"):
-            parts.append(_dump_json_value(er))
-            end += 1
-            continue
-        if ek == "key":
-            parts.append((json.dumps(er) if any(c in er for c in _ASCII_SPACE + ",/:=") else er) + ":")
-            end += 1
-            continue
-        parts.append(er)
-        if ek != "quoted":
+        if ek not in ("object", "array", "key", "quoted"):
             for ch in er:
                 if ch == "<":
                     depth += 1
@@ -1115,28 +1430,21 @@ def _angle_zone_span_end(tokens, idx, vocabulary_lower=frozenset(), *, _depth=0)
         end += 1
     if depth != 0:
         return None
-    joined = ""
-    for p in parts:
-        if not joined or p == "/" or joined.endswith("/"):
-            joined += p
-        else:
-            joined += " " + p
-    if not _is_angle_zone(joined, vocabulary_lower, _depth=_depth + 1):
-        return None
-    return end
+    ok, _ = _angle_zone_span_validate(tokens, idx, end, vocabulary_lower, _depth=_depth)
+    return end if ok else None
 
 
 def _is_zone_other(raw, vocabulary_lower=frozenset(), *, _depth=0):
-    core = raw.strip(_ZSPACE_CHARS + "<>").lower()
+    core = (_zstrip(raw).strip("<>")).lower()
     if core and core in (_LABELS | vocabulary_lower):
         return False
     if _ZONE_LIKE_OTHER.match(raw):
         return True
     if _is_angle_zone(raw, vocabulary_lower, _depth=_depth):
         return True
-    s = raw.lstrip(_ZSPACE_CHARS)
+    s = _zlstrip(raw)
     if s.startswith("<"):
-        unclosed_inner = s.lstrip("<").lstrip(_ZSPACE_CHARS)
+        unclosed_inner = _zlstrip(s.lstrip("<"))
         if unclosed_inner and _ZONE_LIKE_OTHER.match(unclosed_inner):
             return True
     folded = _fold_fullwidth_ascii(raw)
@@ -1150,7 +1458,7 @@ def _skip_unclosed_prefix(text, pos, pairs, limit=None):
     n = len(text) if limit is None else min(len(text), limit)
     while pos < n:
         ch = text[pos]
-        if ch in _WRAPPER_NOISE_CHARS:
+        if ch in _WRAPPER_NOISE_SET:
             pos += 1
             continue
         if ch == "\\" and pos + 1 < n:
@@ -1163,6 +1471,9 @@ def _skip_unclosed_prefix(text, pos, pairs, limit=None):
                 if inner_close is None or inner_close >= n:
                     pos += 2
                     continue
+                if inner_close == n - 1:
+                    pos += 1
+                    break
                 if _is_empty_wrapper(text[pos + 2:inner_close]):
                     pos = inner_close + 1
                     continue
@@ -1171,6 +1482,8 @@ def _skip_unclosed_prefix(text, pos, pairs, limit=None):
             if inner_close is None or inner_close >= n:
                 pos += 1
                 continue
+            if inner_close == n - 1:
+                break
             if _is_empty_wrapper(text[pos + 1:inner_close]):
                 pos = inner_close + 1
                 continue
@@ -1179,6 +1492,8 @@ def _skip_unclosed_prefix(text, pos, pairs, limit=None):
             if not closed or qend > n:
                 pos += 1
                 continue
+            if qend == n:
+                break
             if _is_empty_wrapper(text[pos + 1:qend - 1]):
                 pos = qend
                 continue
@@ -1186,88 +1501,146 @@ def _skip_unclosed_prefix(text, pos, pairs, limit=None):
     return pos
 
 
+def _scan_wrap_interior(text, lo, hi, pairs):
+    """Return `(has_nested_opener, has_top_level_delim)` for `text[lo:hi + 1]` in O(top-level tokens)."""
+    has_nested = False
+    p = lo
+    while p <= hi:
+        ch = text[p]
+        if ch in ("'", '"'):
+            qend, closed = _skip_quoted_checked(text, p)
+            if closed and qend <= hi + 1:
+                p = qend
+                continue
+            p += 1
+            continue
+        if ch in ("(", "[", "{"):
+            has_nested = True
+            close = pairs.get(p)
+            if close is not None and close <= hi:
+                p = close + 1
+                continue
+            p += 1
+            continue
+        if _is_delim(ch):
+            if not (
+                ch == ":"
+                and p > lo
+                and p < hi
+                and "0" <= text[p - 1] <= "9"
+                and "0" <= text[p + 1] <= "9"
+            ):
+                return has_nested, True
+        p += 1
+    return has_nested, False
+
+
 def _split_glued_segments(text):
-    """Split a glued opaque token at quote, paren, bracket, and brace boundaries in a single flat O(n) pass."""
+    """Split a glued opaque token at quote/wrapper boundaries, iteratively flattening nested non-JSON wrappers in O(n)."""
     pairs, empty_q_end, empty_q_start = _compute_wrapper_spans(text)
     open_for_close = {c: o for o, c in pairs.items()}
     segs = []
-    pos = 0
-    n = len(text)
     json_fail_pos = -1
-    while pos < n:
-        ch = text[pos]
-        if ch in ("(", "[", "{"):
-            close = pairs.get(pos)
-            if close is not None:
-                lo_in, hi_in = pos + 1, close - 1
-                while lo_in <= hi_in:
-                    lo_in = _skip_unclosed_prefix(text, lo_in, pairs, hi_in + 1)
+    worklist = [(0, len(text))]
+    while worklist:
+        pos, n = worklist.pop()
+        while pos < n:
+            ch = text[pos]
+            if ch in ("(", "[", "{"):
+                close = pairs.get(pos)
+                if close is not None and close < n:
+                    if ch in ("{", "["):
+                        if not (pos <= json_fail_pos <= close):
+                            is_json, fpos = _is_full_json_value_checked(text, pos, close)
+                            if is_json:
+                                segs.append(("wrap", text[pos:close + 1]))
+                                pos = close + 1
+                                continue
+                            if fpos >= 0:
+                                json_fail_pos = fpos
+                    lo_in, hi_in = pos + 1, close - 1
+                    kept_json = False
                     while lo_in <= hi_in:
-                        if text[hi_in] in _WRAPPER_TRAILING_NOISE or (
-                            text[hi_in] in ")]}" and hi_in not in open_for_close
-                        ):
+                        lo_in = _skip_unclosed_prefix(text, lo_in, pairs, hi_in + 1)
+                        while lo_in <= hi_in:
+                            if text[hi_in] in _WRAPPER_TRAILING_NOISE_SET or (
+                                text[hi_in] in ")]}" and hi_in not in open_for_close
+                            ):
+                                hi_in -= 1
+                                continue
+                            qstart = empty_q_start.get(hi_in)
+                            if qstart is not None and qstart > lo_in:
+                                hi_in = qstart - 1
+                                continue
+                            op = open_for_close.get(hi_in)
+                            if op is not None and op > lo_in and _is_empty_wrapper(text[op + 1:hi_in]):
+                                hi_in = op - 1
+                                continue
+                            break
+                        if lo_in < hi_in and pairs.get(lo_in) == hi_in:
+                            if text[lo_in] in ("{", "["):
+                                if not (lo_in <= json_fail_pos <= hi_in):
+                                    is_json, fpos = _is_full_json_value_checked(text, lo_in, hi_in)
+                                    if is_json:
+                                        kept_json = True
+                                        break
+                                    if fpos >= 0:
+                                        json_fail_pos = fpos
+                            lo_in += 1
                             hi_in -= 1
                             continue
-                        qstart = empty_q_start.get(hi_in)
-                        if qstart is not None and qstart > lo_in:
-                            hi_in = qstart - 1
-                            continue
-                        op = open_for_close.get(hi_in)
-                        if op is not None and op > lo_in and _is_empty_wrapper(text[op + 1:hi_in]):
-                            hi_in = op - 1
-                            continue
                         break
-                    if lo_in < hi_in and pairs.get(lo_in) == hi_in:
-                        if text[lo_in] == "{":
-                            if not (lo_in <= json_fail_pos <= hi_in):
-                                is_json, fpos = _is_full_json_object_checked(text, lo_in, hi_in)
-                                if is_json:
-                                    break
-                                if fpos >= 0:
-                                    json_fail_pos = fpos
-                        lo_in += 1
-                        hi_in -= 1
-                        continue
-                    break
-                segs.append(("wrap", text[lo_in:hi_in + 1].strip(_ZSPACE_CHARS)))
-                pos = close + 1
-            else:
-                pos = _skip_unclosed_prefix(text, pos + 1, pairs)
-                if pos >= n:
-                    break
-                if text[pos] not in ("(", "[", "{", '"', "'"):
-                    end = pos + 1
-                    while end < n and text[end] not in ("(", "[", "{", '"', "'"):
-                        end += 1
-                    if end == n:
-                        segs.append(("unclosed", text[pos:].strip(_ZSPACE_CHARS)))
+                    if lo_in <= hi_in:
+                        if kept_json:
+                            segs.append(("wrap", text[lo_in:hi_in + 1]))
+                        else:
+                            has_nested, has_delim = _scan_wrap_interior(text, lo_in, hi_in, pairs)
+                            if has_nested and not has_delim:
+                                if close + 1 < n:
+                                    worklist.append((close + 1, n))
+                                worklist.append((lo_in, hi_in + 1))
+                                break
+                            segs.append(("wrap", _zstrip(text[lo_in:hi_in + 1])))
+                    else:
+                        segs.append(("wrap", ""))
+                    pos = close + 1
+                else:
+                    pos = _skip_unclosed_prefix(text, pos + 1, pairs, n)
+                    if pos >= n:
                         break
-                    segs.append(("plain", text[pos:end].strip(_ZSPACE_CHARS)))
+                    if text[pos] not in ("(", "[", "{", '"', "'"):
+                        end = pos + 1
+                        while end < n and text[end] not in ("(", "[", "{", '"', "'"):
+                            end += 1
+                        if end == n:
+                            segs.append(("unclosed", _zstrip(text[pos:n])))
+                            break
+                        segs.append(("plain", _zstrip(text[pos:end])))
+                        pos = end
+            elif ch in ('"', "'"):
+                end, closed = _skip_quoted_checked(text, pos)
+                if closed and end <= n:
+                    segs.append(("quote", text[pos:end]))
                     pos = end
-        elif ch in ('"', "'"):
-            end, closed = _skip_quoted_checked(text, pos)
-            if closed:
-                segs.append(("quote", text[pos:end]))
-                pos = end
-            else:
-                pos = _skip_unclosed_prefix(text, pos + 1, pairs)
-                if pos >= n:
-                    break
-                if text[pos] not in ("(", "[", "{", '"', "'"):
-                    end2 = pos + 1
-                    while end2 < n and text[end2] not in ("(", "[", "{", '"', "'"):
-                        end2 += 1
-                    if end2 == n:
-                        segs.append(("unclosed", text[pos:].strip(_ZSPACE_CHARS)))
+                else:
+                    pos = _skip_unclosed_prefix(text, pos + 1, pairs, n)
+                    if pos >= n:
                         break
-                    segs.append(("plain", text[pos:end2].strip(_ZSPACE_CHARS)))
-                    pos = end2
-        else:
-            end = pos + 1
-            while end < n and text[end] not in ("(", "[", "{", '"', "'"):
-                end += 1
-            segs.append(("plain", text[pos:end].strip(_ZSPACE_CHARS)))
-            pos = end
+                    if text[pos] not in ("(", "[", "{", '"', "'"):
+                        end2 = pos + 1
+                        while end2 < n and text[end2] not in ("(", "[", "{", '"', "'"):
+                            end2 += 1
+                        if end2 == n:
+                            segs.append(("unclosed", _zstrip(text[pos:n])))
+                            break
+                        segs.append(("plain", _zstrip(text[pos:end2])))
+                        pos = end2
+            else:
+                end = pos + 1
+                while end < n and text[end] not in ("(", "[", "{", '"', "'"):
+                    end += 1
+                segs.append(("plain", _zstrip(text[pos:end])))
+                pos = end
     return segs
 
 
@@ -1289,7 +1662,8 @@ def _is_zone_glued(r, vocabulary_lower, _depth, *, allow_unsigned_clock=False, a
     allow_d = allow_digit_tail
     for kind, content in segs:
         if kind == "quote":
-            inner = _strip_quotes(content).strip(_ZSPACE_CHARS)
+            decoded = _decode_json_escaped_string(content)
+            inner = _zstrip(decoded if decoded is not None else _strip_quotes(content))
             if _is_empty_wrapper(inner):
                 continue
             if (allow_u and _is_unsigned_clock_text(inner)) or (
@@ -1299,13 +1673,13 @@ def _is_zone_glued(r, vocabulary_lower, _depth, *, allow_unsigned_clock=False, a
                 allow_u = False
                 allow_d = False
                 continue
-            inner_meta = _peel_quotes_and_wrappers(_fold_fullwidth_ascii(inner)).lower()
-            if inner_meta in _ZONE_META_KEYS and inner_meta not in vocabulary_lower:
-                allow_u = True
-                allow_d = False
-                continue
             if inner in seen_false:
                 allow_u = False
+                allow_d = False
+                continue
+            inner_meta = _clean_meta_key(inner).lower()
+            if inner_meta in _ZONE_META_KEYS and inner_meta not in vocabulary_lower:
+                allow_u = True
                 allow_d = False
                 continue
             if _is_zone_text(inner, vocabulary_lower, _depth=_depth + 1):
@@ -1333,21 +1707,26 @@ def _is_zone_glued(r, vocabulary_lower, _depth, *, allow_unsigned_clock=False, a
             allow_u = False
             allow_d = False
         else:
-            if not content or all(ch in _WRAPPER_NOISE_CHARS for ch in content):
+            if not content or all(ch in _WRAPPER_NOISE_SET for ch in content):
                 continue
             if (allow_u and _is_unsigned_clock_text(content)) or (
                 allow_d and _is_digit_tail_text(content, vocabulary_lower, _depth=_depth + 1)
             ):
                 return True
-            stripped_meta = _TRAILING_ASSIGN_OPS.sub("", content).strip(_WRAPPER_NOISE_CHARS).lower()
+            if content in seen_false:
+                allow_u = False
+                allow_d = False
+                if saw_quote_zone:
+                    saw_nonzone_plain_after_quote = True
+                continue
+            stripped_meta = _clean_meta_key(content).lower()
             if stripped_meta in _ZONE_META_KEYS and stripped_meta not in vocabulary_lower:
                 allow_u = True
                 allow_d = False
                 continue
-            if content not in seen_false:
-                if _is_zone_text(content, vocabulary_lower, _depth=_depth + 1):
-                    return True
-                seen_false.add(content)
+            if _is_zone_text(content, vocabulary_lower, _depth=_depth + 1):
+                return True
+            seen_false.add(content)
             allow_u = False
             allow_d = False
             if saw_quote_zone:
@@ -1367,7 +1746,7 @@ def _meta_key_next_idx(tokens, idx, vocabulary_lower=frozenset(), *, _depth=0):
     """If `tokens[idx]` is a `_ZONE_META_KEYS` or compound meta-key, return `(next_idx, allow_digit_tail)` else None."""
     tk, tr = tokens[idx]
     if tk == "key":
-        peeled = _peel_quotes_and_wrappers(_fold_fullwidth_ascii(tr))
+        peeled = _clean_meta_key(tr)
         lowered = peeled.lower()
         if lowered in _ZONE_META_KEYS and lowered not in vocabulary_lower:
             return idx + 1, False
@@ -1376,15 +1755,29 @@ def _meta_key_next_idx(tokens, idx, vocabulary_lower=frozenset(), *, _depth=0):
         return None
     if tk == "opaque_key":
         lhs = _TRAILING_ASSIGN_OPS.sub("", tr.strip(_ZSPACE_CHARS)).strip(_ZSPACE_CHARS)
-        peeled = _peel_quotes_and_wrappers(_fold_fullwidth_ascii(lhs))
+        peeled = _clean_meta_key(lhs)
         lowered = peeled.lower()
         if lowered in _ZONE_META_KEYS and lowered not in vocabulary_lower:
             return idx + 1, False
         if _is_compound_meta_key(peeled, vocabulary_lower, _depth=_depth):
             return idx + 1, _zone_key_takes_digit_tail(peeled)
         return None
+    if tk == "array":
+        arr_str = _extract_wrapped_array_string(tr)
+        if arr_str is None:
+            return None
+        peeled = _clean_meta_key(arr_str)
+        lowered = peeled.lower()
+        has_assign = idx + 1 < len(tokens) and tokens[idx + 1][0] == "assign"
+        if lowered in _ZONE_META_KEYS and lowered not in vocabulary_lower:
+            return (idx + 2 if has_assign else idx + 1), False
+        if has_assign and _is_compound_meta_key(peeled, vocabulary_lower, _depth=_depth):
+            return idx + 2, _zone_key_takes_digit_tail(peeled)
+        return None
     if tk in ("word", "quoted", "other", "unknown"):
-        peeled = _peel_quotes_and_wrappers(_fold_fullwidth_ascii(tr))
+        if tk == "other" and tr and tr[0] in "+-0123456789":
+            return None
+        peeled = _clean_meta_key(tr)
         lowered = peeled.lower()
         has_assign = idx + 1 < len(tokens) and tokens[idx + 1][0] == "assign"
         if lowered in _ZONE_META_KEYS and lowered not in vocabulary_lower:
@@ -1394,28 +1787,37 @@ def _meta_key_next_idx(tokens, idx, vocabulary_lower=frozenset(), *, _depth=0):
     return None
 
 
-def _is_zone_text(text, vocabulary_lower=frozenset(), *, _depth=0):
+def _is_zone_text(text, vocabulary_lower=frozenset(), *, _depth=0, _fail_out=None):
     """Return True iff `text` (after peeling outer quotes/wrappers) tokenizes into non-empty zone-like tokens only."""
     if _depth > 64:
         return False
-    inner = _peel_quotes_and_wrappers(_fold_fullwidth_ascii(text))
+    s = _peel_outer_wrappers(_fold_fullwidth_ascii(text))
+    decoded = _decode_json_escaped_string(s)
+    if decoded is not None:
+        s = _fold_fullwidth_ascii(decoded)
+    inner = _peel_quotes_and_wrappers(s)
     if not inner:
         return False
     inner, peeled_meta, peeled_zone_key = _peel_meta_wrappers(inner, vocabulary_lower)
     inner = _peel_quotes_and_wrappers(inner)
+    inner, peeled_xml_meta = _peel_xml_meta_tags(inner, vocabulary_lower)
+    if peeled_xml_meta:
+        peeled_meta = True
     if not inner:
         return peeled_zone_key and not peeled_meta
     if _CLOCK_LABEL.match(inner):
         return False
     if _POSIX_TZ_RULED.fullmatch(inner):
         return True
-    sub = _tokens(inner)
+    flat_inner = _flatten_matched_angles(inner)
+    sub, sub_starts = _tokens_with_starts(flat_inner)
     if not sub:
         return False
     saw_zone = peeled_zone_key
     need_meta_value = peeled_meta
     allow_unsigned_next = peeled_meta or peeled_zone_key
     allow_digit_tail_next = False
+    last_meta_start = 0
     idx = 0
     while idx < len(sub):
         iana_end = _iana_zone_end(sub, idx, vocabulary_lower, _depth=_depth)
@@ -1437,14 +1839,6 @@ def _is_zone_text(text, vocabulary_lower=frozenset(), *, _depth=0):
                 allow_unsigned_next = False
                 allow_digit_tail_next = False
             idx = iana_end
-            continue
-        angle_end = _angle_zone_span_end(sub, idx, vocabulary_lower, _depth=_depth)
-        if angle_end is not None:
-            saw_zone = True
-            need_meta_value = False
-            allow_unsigned_next = False
-            allow_digit_tail_next = False
-            idx = angle_end
             continue
         if _is_bad_zone_pair(sub, idx):
             saw_zone = True
@@ -1468,20 +1862,32 @@ def _is_zone_text(text, vocabulary_lower=frozenset(), *, _depth=0):
             idx += 1
             continue
         if k in ("array", "object"):
-            if not _is_zone_json_container(
+            if _is_zone_json_container(
                 r,
                 vocabulary_lower,
                 allow_unsigned_clock=allow_unsigned_next,
                 allow_digit_tail=allow_digit_tail_next,
                 _depth=_depth,
             ):
-                return False
-            saw_zone = True
-            need_meta_value = False
-            allow_unsigned_next = False
-            allow_digit_tail_next = False
-            idx += 1
-            continue
+                saw_zone = True
+                need_meta_value = False
+                allow_unsigned_next = False
+                allow_digit_tail_next = False
+                idx += 1
+                continue
+            if k == "array":
+                meta_info = _meta_key_next_idx(sub, idx, vocabulary_lower, _depth=_depth + 1)
+                if meta_info is not None:
+                    meta_next, meta_digit_tail = meta_info
+                    need_meta_value = True
+                    allow_unsigned_next = True
+                    allow_digit_tail_next = meta_digit_tail
+                    last_meta_start = sub_starts[idx]
+                    idx = meta_next
+                    continue
+            if _fail_out is not None:
+                _fail_out.append(sub_starts[idx])
+            return False
         if allow_unsigned_next and _is_unsigned_clock_offset(sub[idx], vocabulary_lower, _depth=_depth):
             saw_zone = True
             need_meta_value = False
@@ -1502,6 +1908,7 @@ def _is_zone_text(text, vocabulary_lower=frozenset(), *, _depth=0):
             need_meta_value = True
             allow_unsigned_next = True
             allow_digit_tail_next = meta_digit_tail
+            last_meta_start = sub_starts[idx]
             idx = meta_next
             continue
         if k == "annotation":
@@ -1519,6 +1926,8 @@ def _is_zone_text(text, vocabulary_lower=frozenset(), *, _depth=0):
                 allow_unsigned_clock=allow_unsigned_next,
                 allow_digit_tail=allow_digit_tail_next,
             ):
+                if _fail_out is not None:
+                    _fail_out.append(sub_starts[idx])
                 return False
             saw_zone = True
             need_meta_value = False
@@ -1586,8 +1995,14 @@ def _is_zone_text(text, vocabulary_lower=frozenset(), *, _depth=0):
             allow_digit_tail_next = False
             idx += 1
             continue
+        if _fail_out is not None:
+            _fail_out.append(sub_starts[idx])
         return False
-    return saw_zone and not need_meta_value
+    if saw_zone and not need_meta_value:
+        return True
+    if _fail_out is not None:
+        _fail_out.append(last_meta_start if need_meta_value else (sub_starts[-1] if sub_starts else 0))
+    return False
 
 
 def _is_quoted_zone_token(raw, vocabulary_lower=frozenset()):
@@ -1639,7 +2054,7 @@ def _is_zone_json_container(
                     if not isinstance(k, str):
                         return False
                     k_clean = _fold_fullwidth_ascii(k).strip(_ZSPACE_CHARS)
-                    k_peeled = _peel_quotes_and_wrappers(k_clean)
+                    k_peeled = _clean_meta_key(k_clean)
                     k_lower = k_peeled.lower()
                     if k_clean.lower() in (_LABELS | vocabulary_lower) or k_lower in (_LABELS | vocabulary_lower):
                         return False
@@ -1672,7 +2087,11 @@ def _is_zone_array(arr, vocabulary_lower=frozenset(), *, _depth=0):
 
 
 def _is_digit_tail_text(text, vocabulary_lower=frozenset(), *, _depth=0):
-    inner = _peel_quotes_and_wrappers(_fold_fullwidth_ascii(text))
+    s = _peel_outer_wrappers(_fold_fullwidth_ascii(text))
+    decoded = _decode_json_escaped_string(s)
+    if decoded is not None:
+        s = _fold_fullwidth_ascii(decoded)
+    inner = _peel_quotes_and_wrappers(s)
     m = _IANA_OFFSET_DIGITS.match(inner)
     if not m:
         return False
@@ -1697,27 +2116,33 @@ def _is_iana_offset_tail(tok, vocabulary_lower=frozenset(), *, _depth=0):
 
 def _iana_zone_end(tokens, idx, vocabulary_lower=frozenset(), *, _depth=0):
     """Return the index past an IANA timezone sequence like `America/New_York` or `\"America\"/New_York`, or None."""
-    if idx + 2 >= len(tokens):
+    if idx + 2 >= len(tokens) or tokens[idx + 1] != ("separator", "/"):
         return None
     first_kind, first_raw = tokens[idx]
     if first_kind not in ("word", "other", "quoted"):
         return None
-    area_raw = _unquote(first_raw).strip(_ZSPACE_CHARS) if first_kind == "quoted" else first_raw.strip(_ZSPACE_CHARS)
+    area_raw = _zstrip(_unquote(first_raw)) if first_kind == "quoted" else _zstrip(first_raw)
+    area_raw = _zstrip(_fold_fullwidth_ascii(area_raw))
+    xml_m = _XML_META_TAG_OPEN.match(area_raw)
+    if xml_m and xml_m.group(1).lower() not in vocabulary_lower:
+        area_raw = _zstrip(area_raw[xml_m.end():])
     angle_wrapped = first_kind == "other" and area_raw.startswith("<")
-    area_name = area_raw.lstrip("<").strip(_ZSPACE_CHARS) if angle_wrapped else area_raw
+    area_name = _zstrip(area_raw.lstrip("<")) if angle_wrapped else area_raw
     if area_name.lower() not in _IANA_AREAS:
-        return None
-    if tokens[idx + 1] != ("separator", "/"):
         return None
     city_kind, city_raw = tokens[idx + 2]
     if city_kind not in ("word", "other", "unknown", "annotation", "key", "opaque_key", "quoted"):
         return None
     if city_kind == "quoted":
-        city_unq = _unquote(city_raw).strip(_ZSPACE_CHARS)
+        city_unq = _fold_fullwidth_ascii(_unquote(city_raw)).strip(_ZSPACE_CHARS)
         if not city_unq or city_unq.lower() in (_LABELS | vocabulary_lower):
             return None
     elif city_kind in ("word", "key"):
-        if city_raw.strip(_ZSPACE_CHARS).lower() in (_LABELS | vocabulary_lower):
+        if _fold_fullwidth_ascii(city_raw).strip(_ZSPACE_CHARS).lower() in (_LABELS | vocabulary_lower):
+            return None
+    elif city_kind == "other":
+        city_folded = _fold_fullwidth_ascii(city_raw).strip(_ZSPACE_CHARS + "<>").lower()
+        if not city_folded or city_folded in (_LABELS | vocabulary_lower):
             return None
     end = idx + 3
     if (
@@ -1733,10 +2158,10 @@ def _iana_zone_end(tokens, idx, vocabulary_lower=frozenset(), *, _depth=0):
                 and _unquote(tokens[end + 1][1]).strip(_ZSPACE_CHARS).lower() not in (_LABELS | vocabulary_lower)
             )
             or tokens[end + 1][0] in ("other", "unknown", "annotation")
-            or (tokens[end + 1][0] == "key" and bool(_IANA_OFFSET_STEM.search(tokens[end + 1][1])))
+            or (tokens[end + 1][0] == "key" and bool(_IANA_OFFSET_STEM.search(_fold_fullwidth_ascii(tokens[end + 1][1]))))
             or (
                 tokens[end + 1][0] == "opaque_key"
-                and bool(_IANA_OFFSET_STEM.search(_TRAILING_ASSIGN_OPS.sub("", tokens[end + 1][1].strip()).strip()))
+                and bool(_IANA_OFFSET_STEM.search(_TRAILING_ASSIGN_OPS.sub("", _fold_fullwidth_ascii(tokens[end + 1][1]).strip()).strip()))
             )
         )
     ):
@@ -1744,21 +2169,21 @@ def _iana_zone_end(tokens, idx, vocabulary_lower=frozenset(), *, _depth=0):
     last_kind, last_raw = tokens[end - 1]
     if (
         last_kind == "key"
-        and _IANA_OFFSET_STEM.search(last_raw)
+        and _IANA_OFFSET_STEM.search(_fold_fullwidth_ascii(last_raw))
         and end < len(tokens)
         and _is_iana_offset_tail(tokens[end], vocabulary_lower, _depth=_depth)
     ):
         end += 1
     elif (
         last_kind == "opaque_key"
-        and _IANA_OFFSET_STEM.search(_TRAILING_ASSIGN_OPS.sub("", last_raw.strip()).strip())
+        and _IANA_OFFSET_STEM.search(_TRAILING_ASSIGN_OPS.sub("", _fold_fullwidth_ascii(last_raw).strip()).strip())
         and end < len(tokens)
         and _is_iana_offset_tail(tokens[end], vocabulary_lower, _depth=_depth)
     ):
         end += 1
     elif (
         last_kind in ("other", "word", "unknown", "quoted")
-        and _IANA_OFFSET_STEM.search(_unquote(last_raw) if last_kind == "quoted" else last_raw)
+        and _IANA_OFFSET_STEM.search(_fold_fullwidth_ascii(_unquote(last_raw) if last_kind == "quoted" else last_raw))
         and end + 1 < len(tokens)
         and tokens[end][0] == "assign"
         and tokens[end][1].strip() == ":"
@@ -1779,13 +2204,17 @@ def _is_bad_zone_continuation(tok):
 
 
 def _is_bad_zone_pair(tokens, idx):
-    return (
-        idx + 1 < len(tokens)
-        and tokens[idx][0] == "word"
-        and tokens[idx][1].upper() in ("UTC", "GMT", "UT", "Z")
-        and _is_bad_zone_continuation(tokens[idx + 1])
-        and not _is_real_assignment(tokens, idx + 1)
-    )
+    if idx + 1 >= len(tokens) or tokens[idx][0] != "word":
+        return False
+    word_up = tokens[idx][1].upper()
+    if word_up not in ("UTC", "GMT", "UT", "Z"):
+        return False
+    if _is_real_assignment(tokens, idx + 1):
+        return False
+    nxt = tokens[idx + 1]
+    if word_up == "UT":
+        return nxt[0] == "other" and _is_bad_zone_continuation(nxt)
+    return _is_bad_zone_continuation(nxt)
 
 
 def _would_set_in_unsupported(tokens, idx, vocabulary_lower):
@@ -1952,6 +2381,8 @@ def _zone_like_tail_end(tokens, start, vocabulary_lower=frozenset(), *, clocks_o
     # Phase 1: consume pure non-unsupported zone tokens only.
     j = start
     saw_bad = False
+    angle_end_map = None
+    angle_barriers = []
     while j < len(tokens):
         if _would_set_in_unsupported(tokens, j, vocabulary_lower):
             break
@@ -1959,14 +2390,30 @@ def _zone_like_tail_end(tokens, start, vocabulary_lower=frozenset(), *, clocks_o
             saw_bad = True
             j += 2
             continue
-        ang_end = _angle_zone_span_end(tokens, j, vocabulary_lower)
-        if ang_end is not None and not any(
-            _would_set_in_unsupported(tokens, t, vocabulary_lower) for t in range(j, ang_end)
-        ):
-            saw_bad = True
-            j = ang_end
-            continue
         tok_kind, tok_raw = tokens[j]
+        if tok_kind in ("other", "opaque_key") and "<" in tok_raw:
+            if angle_end_map is None:
+                angle_end_map = _compute_token_angle_ends(tokens, start)
+            ang_end = angle_end_map.get(j)
+            if ang_end is not None:
+                b_pos = bisect.bisect_right(angle_barriers, j)
+                if not (b_pos < len(angle_barriers) and angle_barriers[b_pos] < ang_end):
+                    unsupported_t = -1
+                    for t in range(j, ang_end):
+                        if _would_set_in_unsupported(tokens, t, vocabulary_lower):
+                            unsupported_t = t
+                            break
+                    if unsupported_t >= 0:
+                        if unsupported_t > j:
+                            bisect.insort(angle_barriers, unsupported_t)
+                    else:
+                        ok, fail_t = _angle_zone_span_validate(tokens, j, ang_end, vocabulary_lower)
+                        if ok:
+                            saw_bad = True
+                            j = ang_end
+                            continue
+                        if fail_t > j:
+                            bisect.insort(angle_barriers, fail_t)
         if (
             (tok_kind == "unknown" and (not _after_sep or _is_zone_text(tok_raw, vocabulary_lower)))
             or (tok_kind == "other" and _is_zone_other(tok_raw, vocabulary_lower))
@@ -2059,7 +2506,7 @@ def _zone_like_tail_end(tokens, start, vocabulary_lower=frozenset(), *, clocks_o
     if tok_kind == "key":
         if _is_empty_wrapper(tok_raw):
             return start if _is_zone_value_at(tokens, start + 1, vocabulary_lower) else None
-        key_peeled = _peel_quotes_and_wrappers(_fold_fullwidth_ascii(tok_raw))
+        key_peeled = _clean_meta_key(tok_raw)
         key_clean = key_peeled.lower()
         if key_clean in _ZONE_META_KEYS and key_clean not in vocabulary_lower:
             if _is_zone_value_at(tokens, start + 1, vocabulary_lower, allow_unsigned_clock=True):
@@ -2093,7 +2540,7 @@ def _zone_like_tail_end(tokens, start, vocabulary_lower=frozenset(), *, clocks_o
         lhs = _TRAILING_ASSIGN_OPS.sub("", tok_raw.strip(_ZSPACE_CHARS)).strip(_ZSPACE_CHARS)
         if lhs and _is_empty_wrapper(lhs):
             return start if _is_zone_value_at(tokens, start + 1, vocabulary_lower) else None
-        lhs_peeled = _peel_quotes_and_wrappers(_fold_fullwidth_ascii(lhs))
+        lhs_peeled = _clean_meta_key(lhs)
         lhs_clean = lhs_peeled.lower()
         if lhs_clean in _ZONE_META_KEYS and lhs_clean not in vocabulary_lower:
             if _is_zone_value_at(tokens, start + 1, vocabulary_lower, allow_unsigned_clock=True):
@@ -2126,8 +2573,13 @@ def _zone_like_tail_end(tokens, start, vocabulary_lower=frozenset(), *, clocks_o
     if start + 1 < len(tokens) and tokens[start + 1][0] == "assign":
         if _is_empty_key(tok_raw) or _is_empty_wrapper_token(tokens[start]):
             return start if _is_zone_value_at(tokens, start + 2, vocabulary_lower) else None
+        meta_cand = None
         if tok_kind in ("word", "quoted", "other", "unknown"):
-            key_peeled = _peel_quotes_and_wrappers(_fold_fullwidth_ascii(tok_raw))
+            meta_cand = tok_raw
+        elif tok_kind == "array":
+            meta_cand = _extract_wrapped_array_string(tok_raw)
+        if meta_cand is not None:
+            key_peeled = _clean_meta_key(meta_cand)
             key_name = key_peeled.lower()
             if key_name in _ZONE_META_KEYS and key_name not in vocabulary_lower:
                 if _is_zone_value_at(tokens, start + 2, vocabulary_lower, allow_unsigned_clock=True):
@@ -2176,8 +2628,13 @@ def _zone_like_tail_end(tokens, start, vocabulary_lower=frozenset(), *, clocks_o
         ):
             return None
         return start
+    meta_cand = None
     if tok_kind in ("word", "quoted", "other", "unknown"):
-        meta_name = _peel_quotes_and_wrappers(_fold_fullwidth_ascii(tok_raw)).lower()
+        meta_cand = tok_raw
+    elif tok_kind == "array":
+        meta_cand = _extract_wrapped_array_string(tok_raw)
+    if meta_cand is not None:
+        meta_name = _clean_meta_key(meta_cand).lower()
         if meta_name in _ZONE_META_KEYS and meta_name not in vocabulary_lower:
             if _is_zone_value_at(tokens, start + 1, vocabulary_lower, allow_unsigned_clock=True):
                 return start
@@ -2188,8 +2645,14 @@ def _zone_like_tail_end(tokens, start, vocabulary_lower=frozenset(), *, clocks_o
             _is_tz_abbrev(tok_raw)
             or _is_compound_zone_name(tok_raw, vocabulary_lower)
             or (
-                tok_raw.upper() in ("UTC", "GMT", "UT", "Z")
+                tok_raw.upper() in ("UTC", "GMT", "Z")
                 and start + 1 < len(tokens)
+                and _is_bad_zone_continuation(tokens[start + 1])
+            )
+            or (
+                tok_raw.upper() == "UT"
+                and start + 1 < len(tokens)
+                and tokens[start + 1][0] == "other"
                 and _is_bad_zone_continuation(tokens[start + 1])
             )
         )
