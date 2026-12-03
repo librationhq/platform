@@ -141,13 +141,15 @@ un-anchored.
     naming its cause; a card that once held never returns to `none`, so a
     receipt gains at most one such appeal per card. A collapse names the
     newest such appeal, and never one a seat has answered.)
-    (2026-12-03, issue #678: ~~"collapses only while her card cannot take
+    (2026-12-03, issue #678, founder Q1 A & S3-B2-4 (D2 Option B + D4
+    Option A): ~~"collapses only while her card cannot take
     `overlay_engage` ... A collapse names the newest such appeal"~~:
-    an anchored true alarm folds only into a matching true act whose
-    emergency card (`concerns.emergency`, else the act's card) or whose
-    own report card is held now (`_HELD_NOW`), passing over released acts
-    to the newest qualifying act; once all matching acts' holds have been
-    released, her same words birth a new emergency card.)
+    an anchored true alarm folds — inside or past the 60s content burst —
+    into the newest matching true act whose emergency card
+    (`concerns.emergency`, else the act's card) or whose own report card
+    is held now (`_HELD_NOW`), passing over released acts; once all
+    matching acts' holds have been released, her same words birth a new
+    emergency card.)
     What bounds a flood is the web door's cap (door 5050's B1,
     `submit_appeal`): every appeal counts against it, and an un-anchored
     appeal or an anchored alarm is gated by it.
@@ -207,9 +209,12 @@ un-anchored.
     whose hold already ran stays unheld on a repeat too: re-engaging it
     would hold a card the handoff sweep never pages, since each of its
     discovery passes takes one episode per card.) (2026-12-03, issue
-    #678: ~~"A card whose hold already ran stays unheld on a repeat too"~~:
-    once her hold has been released by a named human, her same words pass
-    over released acts and open a new emergency on its own born card.) And
+    #678, S3-B2-4: ~~"A card whose hold already ran stays unheld on a
+    repeat too"~~: while a matching act's emergency or her own card is
+    held now (`_HELD_NOW`), her same words join that hold at any interval;
+    once her holds have been released by named humans, her same words
+    pass over released acts and open a new emergency on its own born
+    card.) And
     a bare engaged card
     has no report, so no render can seal its deflection and no handoff can
     release it — the seat sees it first on `GET /api/console/appeals`.
@@ -264,10 +269,10 @@ un-anchored.
     queue lists it, and the appeals read lists her appeal after the live
     holds and before every calm one. ~~Her repeat of the same words inside
     the burst folds into her appeal, as #669 has it, and births nothing.~~
-    (2026-12-03, issue #678: her repeat inside the burst folds only while
-    that act's emergency card or her report's card is held now
-    (`_HELD_NOW`); once released by a named human, her same words are a
-    new emergency on its own born card.))
+    (2026-12-03, issue #678, S3-B2-4: her identical words fold — inside
+    or past the burst — while that act's emergency card or her report's
+    card is held now (`_HELD_NOW`); once released by a named human, her
+    same words are a new emergency on its own born card.))
   * ANCHORED APPEALS NEED A RECEIPT ~~TOKEN~~ — since round 5b, MB-1's,
     which only an admitted web report on a fictional campus is handed — so
     a report that was given none — texted, queued past the cap, drained, or
@@ -870,19 +875,22 @@ def _same_words(cur, tenant_id, key, report_id=None, hit=False,
     contest until her next alarm, which opens its own. Her card is the same
     either way: a held card stays held, and a card that cannot hold is not
     held.)
-    (2026-12-03, issue #678: ~~"Where a fold is left, it names the NEWEST
-    such appeal ... a card that cannot hold is not held"~~: an anchored
-    `hit` folds only into a matching true act whose emergency card
+    (2026-12-03, issue #678, founder Q1 A & S3-B2-4 (D2 Option B + D4
+    Option A): ~~"Where a fold is left, it names the NEWEST such appeal ...
+    a card that cannot hold is not held"~~: an anchored `hit` folds at any
+    interval (inside or past the 60s content burst and `APPEAL_BURST`)
+    only into a matching true act whose emergency card
     (`concerns.emergency`, else `a.card_id`) or whose own card (`a.card_id`)
     is held now (`_HELD_NOW`), read inside this `SELECT ... FOR SHARE OF a`
     without locking any card or re-reading after `_recorded_appeal_hit`.
     Released acts are passed over to the newest qualifying act; an
-    un-anchored `hit` reads the same `_HELD_NOW` predicate.)"""
+    un-anchored `hit` stays burst-bound and reads `_HELD_NOW`.)"""
     namespace = "appeal" if report_id is None else f"appeal:{report_id}"
-    if damper.record_content_key(cur.connection, tenant_id=tenant_id,
-                                 source_channel=namespace, key=key) < 2:
-        return None
+    seen = damper.record_content_key(
+        cur.connection, tenant_id=tenant_id, source_channel=namespace, key=key)
     anchored_hit = hit and report_id is not None
+    if not anchored_hit and seen < 2:
+        return None
     if anchored_hit and can_engage:
         # #669: a card that can hold is held by a sealed act of her own
         return None
@@ -899,13 +907,13 @@ def _same_words(cur, tenant_id, key, report_id=None, hit=False,
         "FROM spine.appeals a "
         "WHERE a.tenant_id = %s AND a.state <> 'answered' "
         "AND a.concerns->>'report_id' IS NOT DISTINCT FROM %s "
-        "AND a.created_at > now() - make_interval(secs => %s) "
+        "AND (%s OR a.created_at > now() - make_interval(secs => %s)) "
         "ORDER BY a.created_at, a.appeal_id"
         # #669: a seat's answer not yet committed is waited for, and an
         # appeal it answered drops out when the row is re-read
         + (" FOR SHARE OF a" if anchored_hit else ""),
         (tenant_id, tenant_id, str(report_id) if report_id else None,
-         APPEAL_BURST["window_seconds"]))
+         anchored_hit, APPEAL_BURST["window_seconds"]))
     rows = cur.fetchall()
     # #669 / #678: an anchored hit folds into the newest qualifying true act
     for appeal_id, card, held_by, concerns, held_now, opened_by in (

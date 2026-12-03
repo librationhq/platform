@@ -412,15 +412,17 @@ class SameWordsAfterReleaseNewEmergency(unittest.TestCase):
         self.assertEqual(out["errors"], {}, out)
         return out
 
-    def _sweep_to_idle(self, wires=None, *, max_beats=40):
+    def _sweep_to_idle(self, wires=None, *, max_beats=80):
         for _ in range(max_beats):
             out = self._beat(wires)
-            h = out["organs"].get("emergency_handoff", {})
+            h = out.get("emergency_handoff") or {}
+            pd_out = out.get("page_delivery") or {}
             pages = (h.get("pages") or {}).get("sent", 0)
             discovered = h.get("discovered", 0)
             moved = (h.get("bound", 0)
                      + sum((h.get("manual") or {}).values()))
-            if discovered == 0 and moved == 0 and pages == 0:
+            pd_sent = pd_out.get("sent", 0) + pd_out.get("accepted", 0)
+            if discovered == 0 and moved == 0 and pages == 0 and pd_sent == 0:
                 return
         raise AssertionError("fixture: handoff sweep did not go idle")
 
@@ -798,21 +800,57 @@ class SameWordsAfterReleaseNewEmergency(unittest.TestCase):
                 seat_conn.execute(
                     "SELECT set_config('app.tenant_id', %s, false)",
                     (db_util.TENANT,))
-                with seat_conn.transaction():
-                    triage_release.confirm_handoff(
-                        seat_conn, tenant_id=db_util.TENANT, card_id=born1,
-                        actor_ref=ONCALL, reason="Fictional: releasing born.")
-                    t, box = _run(
-                        lambda d=door, r=report, w=words, c=hc:
-                        self._fire_door(d, r, w, c))
-                    waited = _waiting_or_done(self.conn, t)
-                    self.assertFalse(
-                        waited, "repeat waited on born card's release")
-                    # Reply finishes while release is still open in flight.
-                    out = _result(self, t, box)
-                    self.assertEqual(self._appeals(report["report_id"]),
-                                     [first["appeal_id"]])
-                    if out is not None:
+                if door == "receipt":
+                    from packages.spine.api import app as api_app
+                    seal_pause = _Pause(api_app._seal_deflection)
+                    with mock.patch.object(api_app, "_seal_deflection",
+                                           seal_pause),                             self.assertLogs("packages.spine.api.app",
+                                            "ERROR") as logs:
+                        with seat_conn.transaction():
+                            triage_release.confirm_handoff(
+                                seat_conn, tenant_id=db_util.TENANT,
+                                card_id=born1, actor_ref=ONCALL,
+                                reason="Fictional: releasing born.")
+                            t, box = _run(
+                                lambda r=report, w=words, c=hc:
+                                self._fire_door("receipt", r, w, c))
+                            try:
+                                # submit_appeal/fold must reach _seal_deflection
+                                # without waiting on born1's row lock.
+                                self.assertTrue(
+                                    seal_pause.entered.wait(BOUND),
+                                    "repeat fold waited on born card's release")
+                                self.assertEqual(
+                                    self._appeals(report["report_id"]),
+                                    [first["appeal_id"]])
+                                # Once released, _seal_deflection locks FOR
+                                # UPDATE on born1 and waits behind confirm.
+                                seal_pause.go.set()
+                                self.assertTrue(
+                                    _waiting_or_done(self.conn, t),
+                                    "_seal_deflection did not lock born1")
+                            finally:
+                                seal_pause.go.set()
+                        _result(self, t, box)
+                        self.assertEqual(len(logs.output), 1)
+                        self.assertIn(born1, logs.output[0])
+                        self.assertEqual(self._appeals(report["report_id"]),
+                                         [first["appeal_id"]])
+                else:
+                    with seat_conn.transaction():
+                        triage_release.confirm_handoff(
+                            seat_conn, tenant_id=db_util.TENANT, card_id=born1,
+                            actor_ref=ONCALL, reason="Fictional: releasing born.")
+                        t, box = _run(
+                            lambda d=door, r=report, w=words, c=hc:
+                            self._fire_door(d, r, w, c))
+                        waited = _waiting_or_done(self.conn, t)
+                        self.assertFalse(
+                            waited, "repeat waited on born card's release")
+                        # Reply finishes while release is still open in flight.
+                        out = _result(self, t, box)
+                        self.assertEqual(self._appeals(report["report_id"]),
+                                         [first["appeal_id"]])
                         self.assertEqual(out["appeal_id"], first["appeal_id"])
                 # Release committed: next repeat births a new born card.
                 self._burst_live(report["report_id"], words)
@@ -1046,10 +1084,12 @@ class SameWordsAfterReleaseNewEmergency(unittest.TestCase):
         rep2 = self._json_contest(report2["receipt"], words2).json()
         a2 = rep2["appeal_id"]
         e_a2 = self._born_card(rep2)
+        [a2_row] = [a for a in self._her_appeals(report2["report_id"])
+                    if a["appeal_id"] == a2]
         ans = self._seat(
             f"/api/console/appeals/{a2}/answer",
             {"outcome": "covered", "reason": "Fictional: answered."},
-            handle=ONCALL)
+            handle=a2_row["held_by"])
         self.assertEqual(ans.status_code, 200, ans.text)
         self.assertEqual(self._card(e_a2)[0], "engaged")
         self._burst_live(report2["report_id"], words2)
@@ -1151,6 +1191,7 @@ class SameWordsAfterReleaseNewEmergency(unittest.TestCase):
                               if born_ov is not None else None)
                         if e1 is not None and born_ov is not Overlay.ENGAGED:
                             if born_ov is Overlay.CONTACT_ATTEMPTED:
+                                self._age(e1)
                                 self.assertEqual(self._seat(
                                     f"/api/console/cards/{e1}/contact-attempted",
                                     {"reason": "Fictional: attempt."},
@@ -1240,6 +1281,74 @@ class SameWordsAfterReleaseNewEmergency(unittest.TestCase):
                         if tr["e1"] is not None:
                             self.assertEqual(
                                 self._sent_for(tr["e1"], post_wires), [])
+
+
+    def test_10_d2_option_b_post_burst_bind_while_live_and_birth_after_release(self):
+        """S3-B2-4 (D2 Option B): while an earlier matching appeal's born
+        emergency card is still live (`engaged` or `contact_attempted`),
+        identical words fold into it at any interval (past both the 60s
+        content burst and the 24h `APPEAL_BURST` window) with no second born
+        card and no second page; once released, same words birth a new card."""
+        report, tag = self._report()
+        words = _alarm(tag)
+        card, receipt = report["card_id"], report["receipt"]
+        self._json_contest(receipt, words)
+        self._release(card)
+
+        self._burst_live(report["report_id"], words)
+        a1 = self._json_contest(receipt, words).json()
+        born1 = self._born_card(a1)
+        self.assertEqual(self._card(born1)[0], "engaged")
+
+        # 1. 60s content burst expires while born1 is `engaged`: still folds.
+        self._rows(
+            "UPDATE intake_meta.content_keys SET expires_at = now() - "
+            "interval '1 minute' WHERE tenant_id = %s AND source_channel = %s "
+            "AND content_key = %s RETURNING seen_count",
+            db_util.TENANT, f"appeal:{report['report_id']}",
+            content_key(words))
+        r_after_60s = self._json_contest(receipt, words).json()
+        self.assertEqual(r_after_60s["appeal_id"], a1["appeal_id"])
+        self.assertIsNone(r_after_60s.get("emergency_report"))
+
+        # 2. Confirm render (`contact_attempted`), expire 60s burst AND age a1
+        # past 24h (`APPEAL_BURST`): still folds while born1 is live.
+        self.assertEqual(self._page_confirms(report, a1).status_code, 200)
+        self.assertEqual(self._card(born1)[0], "contact_attempted")
+        self._rows(
+            "UPDATE intake_meta.content_keys SET expires_at = now() - "
+            "interval '1 minute' WHERE tenant_id = %s AND source_channel = %s "
+            "AND content_key = %s RETURNING seen_count",
+            db_util.TENANT, f"appeal:{report['report_id']}",
+            content_key(words))
+        self._rows(
+            "UPDATE spine.appeals SET created_at = now() - interval '25 hours' "
+            "WHERE tenant_id = %s AND appeal_id = %s RETURNING appeal_id",
+            db_util.TENANT, a1["appeal_id"])
+        r_after_24h = self._json_contest(receipt, words).json()
+        self.assertEqual(r_after_24h["appeal_id"], a1["appeal_id"])
+        self.assertIsNone(r_after_24h.get("emergency_report"))
+        self._age(born1)
+        self._sweep_to_idle()
+        self.assertEqual(len(self._sent_for(born1)), 1)
+
+        # 3. Release born1 and expire burst again -> births new born card.
+        self._release(born1)
+        self._rows(
+            "UPDATE intake_meta.content_keys SET expires_at = now() - "
+            "interval '1 minute' WHERE tenant_id = %s AND source_channel = %s "
+            "AND content_key = %s RETURNING seen_count",
+            db_util.TENANT, f"appeal:{report['report_id']}",
+            content_key(words))
+        a2 = self._json_contest(receipt, words).json()
+        self.assertNotEqual(a2["appeal_id"], a1["appeal_id"])
+        born2 = self._born_card(a2)
+        self.assertNotIn(born2, (card, born1))
+        self._assert_born_links(born2, report["report_id"], a2["appeal_id"],
+                                words, check_queue=False)
+        self._age(born2)
+        self._sweep_to_idle()
+        self.assertEqual(len(self._sent_for(born2)), 1)
 
 
 class ReceivingSideAfterReleaseAsSpineApp(unittest.TestCase):
@@ -1429,8 +1538,10 @@ class ReceivingSideAfterReleaseAsSpineApp(unittest.TestCase):
             [(p1,)])
 
         # 7. Both cards' exports GREEN in published verifier subprocess.
-        events1 = self._verify_export(card, ca_path)
-        events2 = self._verify_export(born, ca_path)
+        events1 = [e for e in self._verify_export(card, ca_path)
+                   if e["card_id"] == card]
+        events2 = [e for e in self._verify_export(born, ca_path)
+                   if e["card_id"] == born]
         opened1 = [e for e in events1 if e["literal"] == "appeal.opened"]
         self.assertEqual(
             [e["payload"]["appeal_id"] for e in opened1],
