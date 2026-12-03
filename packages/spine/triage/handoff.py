@@ -27,7 +27,7 @@ import psycopg
 from packages.spine.api.session import WitnessedOperator
 # Pass 5 writes pages with paging's own page writer and clock read, reused
 # byte-identical (E-5); paging never imports this module (PR-125 R2).
-from packages.spine.paging import _ack_minutes, _page
+from packages.spine.paging import _ack_minutes, _cascade, _page
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.triage.release import UNRENDERED_MINUTES
@@ -1532,8 +1532,11 @@ def _page_stale(conn, t, page, ep, pages):
     """Pass 5, one overdue emergency page (PR-125 R2): under PRE(t) and
     ROWS(ep) for the page's subject episode, seal it stale exactly once —
     the UPDATE re-reads that it is still unacknowledged, unsealed and past
-    its deadline — and stage `page.stale_escalated`, whose honesty is the
-    incumbent's: no second on-call, no cascade."""
+    its deadline — and stage `page.stale_escalated`, ~~whose honesty is the
+    incumbent's: no second on-call, no cascade.~~ *(Corrected 2026-12-03,
+    issue #1550: from PG-2, `cascade` is read from `_cascade(cur, t)` —
+    `backup` when the campus's current roster revision names a backup seat,
+    `none_configured` otherwise.)*"""
     with conn.transaction(), conn.cursor() as cur:
         _pre(cur, t)
         _rows(cur, t, ep)
@@ -1542,10 +1545,11 @@ def _page_stale(conn, t, page, ep, pages):
                           " AND ack_deadline<now() RETURNING card_id,ack_deadline", (t, page)).fetchone()
         if row is None:
             return None
+        cascade = _cascade(cur, t)
         cur.execute("INSERT INTO spine.event_staging(tenant_id,card_id,literal,payload) VALUES(%s,%s,%s,%s)",
                     (t, row[0], "page.stale_escalated", json.dumps({
                         "page_id": page, "subject_kind": "emergency_handoff", "subject_id": ep,
-                        "ack_deadline": row[1].isoformat(), "cascade": "none_configured",
+                        "ack_deadline": row[1].isoformat(), "cascade": cascade,
                         "_actor": {"type": "system_job", "ref": "paging.sweep"}})))
         pages["stale"] += 1
 

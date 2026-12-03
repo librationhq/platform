@@ -1,0 +1,22 @@
+# Issue #1550 (an_overdue_emergency_page_reaches_the_backup): its ONE
+# weakening shape is CREATE OR REPLACE FUNCTION, replacing
+# `spine.eh_page_fact(spine.pages, text, jsonb)` from 0127:1467-1486 (NOT
+# SECURITY DEFINER; runs as caller, using `spine_app`'s existing SELECT
+# grant on `spine.oncall_roster` from 0116). Why it is lawful: ruling 302
+# and ruling 15 govern every page of the alert loop; the admitted
+# `page.stale_escalated` cascade set gains `'backup'` only where the page's
+# campus has named a backup slot at any revision of insert-only
+# `spine.oncall_roster` (`EXISTS (SELECT 1 FROM spine.oncall_roster r WHERE
+# r.tenant_id = p.tenant_id AND r.slot = 'backup')`), and nothing else moves
+# (missing keys, extra keys, non-allowlisted cascade values, and `'backup'` on
+# a campus that never named one remain refused as `eh_page_binding`, and
+# once admitted, later roster revisions never break `zz_eh_page_complete` on
+# acknowledgment). Re-witnessed by
+# `packages/spine/tests/test_overdue_emergency_page_reaches_backup.py`'s
+# `EmergencyPageRacesAndGuardsTest.test_database_guard_eh_page_fact_as_spine_app_and_owner`
+# and `test_another_campus_without_backup_seals_none_configured`. The number
+# is taken at the landing; re-key with the migration.
+# 0153 adds no ENABLE ALWAYS TRIGGER and no ENABLE ROW LEVEL SECURITY.
+weakenings = ["CREATE OR REPLACE FUNCTION"]
+always_triggers = 0
+enable_rls = 0
