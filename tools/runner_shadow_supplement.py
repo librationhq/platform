@@ -397,9 +397,15 @@ def compare(args, stack):
             all(completed(local["admission"]) <= begins(local[k]) for k in base.TEST_JOBS),
             "heavy job predates Mac admission",
         )
+    # The separately pinned observation reader needs only the admission functions.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "road/runner/host-job"))
+    try:
+        from shadow_compare import observe
+    except ImportError:
+        raise base.EvidenceError("current protected fixed-result reader is unavailable") from None
     inventory = base.module_inventory(args.repo_tree, args.sha)
-    suite, fixed, host_times = base.observe(jobs, args.sha, inventory, None)
-    other_suite, other_fixed, mac_times = base.observe(local, args.sha, inventory, None)
+    suite, fixed, host_times = observe(jobs, args.sha, inventory, None)
+    other_suite, other_fixed, mac_times = observe(local, args.sha, inventory, None)
     require(
         suite == other_suite and fixed == other_fixed,
         "suite or fixed counts, selections or verdicts differ",
