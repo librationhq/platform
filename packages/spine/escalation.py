@@ -62,7 +62,10 @@ import json
 from datetime import datetime, timezone
 
 from packages.spine.reasons import has_visible_character
+from packages.spine.statespec.model import TERMINALS
 from packages.spine.tenancy import assert_session_tenant
+
+_TERMINAL_BASES = frozenset(b.value for b in TERMINALS)
 
 #: The waiting classes this sweep clocks, and the literal each seals.
 #: `notice_draft` rides `notice.stale_escalated` (floor 4's approval
@@ -268,12 +271,16 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
             (tenant_id,))
         unacked = cur.fetchall()
     for card_id, assignment_id, assignee, deadline in unacked:
+        cid = str(card_id)
+        aid = str(assignment_id)
         opened_acks += _open(
-            conn, tenant_id=tenant_id, card_id=str(card_id),
+            conn, tenant_id=tenant_id, card_id=cid,
             kind="assignment_ack", literal="assign.stale_escalated",
-            payload={"assignment_id": str(assignment_id),
+            payload={"assignment_id": aid,
                      "assignee": assignee,
-                     "ack_deadline": deadline.isoformat()})
+                     "ack_deadline": deadline.isoformat()},
+            guard=lambda cur, c=cid, a=aid: _ack_is_still_due(
+                cur, tenant_id=tenant_id, card_id=c, assignment_id=a))
     # ── the ROUTED-UNASSIGNED clock: a card at (active, owner_assigned)
     # that no dispatcher assigns — Journey 2's G2, FOUNDER RULING 74 of
     # 2026-09-24 (`exchange/RULINGS_2026-09-24.md`; design
@@ -439,14 +446,46 @@ def open_task(cur, *, tenant_id: str, card_id: str, kind: str) -> str | None:
     return str(row[0])
 
 
-def _open(conn, *, tenant_id, card_id, kind, literal, payload) -> int:
+def _ack_is_still_due(cur, *, tenant_id: str, card_id: str,
+                      assignment_id: str) -> bool:
+    """Re-verify an overdue assignment under the card's `FOR UPDATE` lock.
+
+    Acquires `FOR UPDATE` on `spine.cards` first to match `assign/store.py`'s
+    card-first lock order (`acknowledge`, `acknowledge_on_behalf`, `reassign`,
+    `assign_card`) so concurrent acts commit before the re-read runs without
+    deadlocking, then checks the card is still non-terminal and the named
+    assignment is still `'assigned'` past `ack_deadline < now()`."""
+    cur.execute(
+        "SELECT base FROM spine.cards "
+        "WHERE tenant_id = %s AND card_id = %s FOR UPDATE",
+        (tenant_id, card_id))
+    card = cur.fetchone()
+    if card is None or card[0] in _TERMINAL_BASES:
+        return False
+    cur.execute(
+        "SELECT state, ack_deadline < now() "
+        "FROM spine.assignment_states "
+        "WHERE tenant_id = %s AND assignment_id = %s AND card_id = %s",
+        (tenant_id, assignment_id, card_id))
+    row = cur.fetchone()
+    if row is None:
+        return False
+    state, overdue = row
+    return state == "assigned" and bool(overdue)
+
+
+def _open(conn, *, tenant_id, card_id, kind, literal, payload,
+          guard=None) -> int:
     """Q-18's three writes, one transaction: the task, the seal, the
     axis. Returns 1 if a task was OPENED, 0 if one was already open (the
     seal and the axis then stay untouched — an open task means the campus
     was already told, and telling it again every beat would bury the
-    telling that mattered). The task and the axis are `open_task`'s."""
+    telling that mattered) or if `guard(cur)` declines inside the
+    transaction before any write. The task and the axis are `open_task`'s."""
     with conn.transaction():
         with conn.cursor() as cur:
+            if guard is not None and not guard(cur):
+                return 0
             task_id = open_task(cur, tenant_id=tenant_id, card_id=card_id,
                                 kind=kind)
             if task_id is None:
