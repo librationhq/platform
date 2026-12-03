@@ -3241,6 +3241,205 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
                 self.assertEqual(r_full["instants"], [], r_full)
                 self.assertEqual(r_full["channels"], r_tail["channels"], (r_full, r_tail))
 
+    def test_r22_claim_barriers_dos_monotonicity_wrappers_fw_safe_controls_and_p2(self):
+        refused = {"coverage": "partial", "channels": [], "instants": [], "invalid": False}
+
+        def recognize_uncapped(value):
+            receipt = u7_receipt._Receipt(CHANNELS)
+            receipt.text(value)
+            return receipt.result("partial" if receipt.partial else "complete")
+
+        # Side-Kick R21 [P1-1]: Claim-swallowing & order-invariance barriers across XML/angle spans.
+        for p1_1_tail, exp_channels, exp_invalid in (
+            ('<tz channel="member_web" source="-05:00"/>', ["member_sms", "member_web"], True),
+            ('<tz source="-05:00"> received: 2026-08-14T24:01:00Z </tz>', ["member_sms"], True),
+            ('< <tz channel="member_web" source="-05:00"/> >', ["member_sms", "member_web"], True),
+        ):
+            with self.subTest(p1_1=p1_1_tail):
+                r_tail = u7_receipt.recognize(p1_1_tail, CHANNELS)
+                r_full = u7_receipt.recognize(f"channel: member_sms, received: {STAMP} {p1_1_tail}", CHANNELS)
+                self.assertEqual(r_full["instants"], [], r_full)
+                self.assertEqual(r_full["channels"], exp_channels, (r_full, r_tail))
+                self.assertEqual(r_full["invalid"], exp_invalid, (r_full, r_tail))
+                self.assertEqual(r_full["invalid"], r_tail["invalid"], (r_full, r_tail))
+                self.assertEqual(sorted(set(r_tail["channels"]) | {"member_sms"}), r_full["channels"])
+
+        # Side-Kick R21 [P1-2] & [P2-2]: Cubic/quadratic DoS & POSIX angle ReDoS cures (all strictly O(n)).
+        dos_plain = ("at 20260814T02Z \uff1c " * 74) + "<tz>" * 296 + "</ut>" * 296
+        dos_q4 = dos_plain
+        for _ in range(4):
+            dos_q4 = json.dumps(dos_q4)
+        dos_q_nested = ', \', "' + dos_plain + '"\''
+        dos_nested_ut = ('<ut -> at="(x)" ') * 150 + "</ut>" * 150
+        dos_fw_220 = "at 20260814T02Z \uff3b " * 220
+        dos_posix_angle = f"received: {STAMP} <-05>" + ":1" * 500 + "!"
+        for name, payload in (
+            ("p1_2_plain_tz_ut_296", dos_plain),
+            ("p1_2_4x_quoted", dos_q4),
+            ("p1_2_nested_subq", dos_q_nested),
+            ("p1_2_nested_ut_at", dos_nested_ut),
+            ("p1_2_fw_open_220", dos_fw_220),
+            ("p2_2_posix_angle_redos", dos_posix_angle),
+        ):
+            with self.subTest(dos=name):
+                t0 = time.perf_counter()
+                obs = recognize_uncapped(payload)
+                elapsed_ms = (time.perf_counter() - t0) * 1000.0
+                self.assertIn(obs["coverage"], ("complete", "partial"))
+                self.assertLess(elapsed_ms, 50.0, f"slow {name} ({elapsed_ms:.2f} ms)")
+
+        # Side-Kick R21 [P1-3] + R22 glued-suffix matrix: ALL 26 glued-suffix leaks + leading punct + wrappers + meta RHS + ns XML.
+        glued_suffixes = (")", "]", "}", '"', "'", "x", ") ok", "].", "}<x>", "<a>", "\uff09", "\u3011")
+        p1_3_leaks = (
+            [f'<tz value="-05:00"/>{suf}' for suf in glued_suffixes]
+            + [f'<tz value="-05:00" />{suf}' for suf in glued_suffixes]
+            + [
+                "\uff3b\uff02tz\uff02\uff0c \uff02-05:00\uff02\uff3d}<x>",
+                "\uff3b\uff02tz\uff02\uff0c \uff02-05:00\uff02\uff3d<a>",
+                '.<tz value="-05:00"/>',
+                ".\uff3b\uff02tz\uff02\uff0c \uff02-05:00\uff02\uff3d",
+                ')<tz value="-05:00"/>',
+                ']<tz value="-05:00"/>',
+                '"(<tz value=\\"-05:00\\"/>)"',
+                "\uff3b<tz>-05:00</tz>\uff3d",
+                'tz: <tz value="-05:00"/>',
+                'tz: <tz value="-05:00"/>)',
+                "tz: \uff3b\uff02tz\uff02, \uff02-05:00\uff02\uff3d",
+                "tz: \uff3b\uff02tz\uff02\uff0c \uff02-05:00\uff02\uff3d",
+                "tz: \uff3b\uff02tz\uff02\uff0c \uff02-05:00\uff02\uff3d<a>",
+                'tz: ["tz", "-05:00"]<a>',
+                '/ ["tz", "-05:00"]<a>',
+                '/ {"tz": "-05:00"}<a>',
+                "<ns:tz>-05:00</ns:tz>",
+                '<x:timezone value="-05:00"/>',
+                "<ns:ut>0500</ns:ut>",
+                '<ns:tz value="-05:00"/>)',
+                ".<ns:tz>-05:00</ns:tz>",
+                "<tz><span>-05:00</span></tz><tz>member_web</tz>",
+                "<tz>0500</tz>",
+                "<tz><offset>0500</offset></tz>",
+                "<tz><value>0500</value></tz>",
+                "<tz><id>05:00</id></tz>",
+                "<tz><id>-05:00</id></tz>",
+            ]
+        )
+        for p1_3_tail in p1_3_leaks:
+            case = f"received: {STAMP} {p1_3_tail}"
+            with self.subTest(p1_3=p1_3_tail):
+                self.assertEqual(u7_receipt.recognize(case, CHANNELS), refused)
+                self.assertEqual(recognize_uncapped(case), refused)
+
+        # Side-Kick R21 [P1-4] & [P2-1]: Fullwidth safe controls & element-form benign 4-digit XML tags (ACCEPTED).
+        for safe_r22 in (
+            "\uff3b\uff02UTC\uff02\uff0c \uff02member_web\uff02\uff3d",
+            "\uff5b\uff02UTC\uff02\uff1a \uff02member_web\uff02\uff5d",
+            "\uff5b\uff02UTC\uff02: \uff02member_web\uff02\uff5d",
+            "\uff3b\uff02EST\uff02\uff0c \uff02member_web\uff02\uff3d",
+            ".\uff3b\uff02UTC\uff02\uff0c \uff02member_web\uff02\uff3d",
+            "tz: \uff3b\uff02UTC\uff02\uff0c \uff02member_web\uff02\uff3d",
+            "\uff3b\uff02tz\uff02\uff0c \uff02member_web\uff02\uff3d",
+            "<tz><id>1234</id></tz>",
+            "<tz><code>0001</code></tz>",
+            '<ns:tz id="1234"/>',
+            "<ns:tz><id>1234</id></ns:tz>",
+            '"(<tz id=\\"1234\\"/>)"',
+            '<tz id="1234"/>',
+            '<tz id="1234"/>)',
+            '.<tz id="1234"/>',
+            '<tz id="2026" value="member_web"/>',
+            '<tz code="0001"/>',
+            '<tz id="1000" name="member_web"/>',
+            '<tz id="1"/>',
+            '["UTC", "member_web"]',
+        ):
+            case = f"received: {STAMP} {safe_r22}"
+            with self.subTest(safe_r22=safe_r22):
+                obs = u7_receipt.recognize(case, CHANNELS)
+                self.assertEqual(obs["instants"], [STAMP], obs)
+                self.assertFalse(obs["invalid"], obs)
+                self.assertEqual(recognize_uncapped(case), obs)
+
+        # Prefix-monotonicity channel preservation after glued-suffix tails.
+        for mono_tail in (
+            '<tz value="-05:00"/>), channel: member_web',
+            '<tz value="-05:00" /><a>, channel: member_web',
+            "\uff3b\uff02tz\uff02\uff0c \uff02-05:00\uff02\uff3d}<x>, channel: member_web",
+            "\uff3b\uff02tz\uff02\uff0c \uff02-05:00\uff02\uff3d<a>, channel: member_web",
+        ):
+            with self.subTest(mono_r22=mono_tail):
+                r_full = u7_receipt.recognize(f"received: {STAMP} {mono_tail}", CHANNELS)
+                r_tail = u7_receipt.recognize(mono_tail, CHANNELS)
+                self.assertEqual(r_full["instants"], [], r_full)
+                self.assertEqual(r_full["channels"], r_tail["channels"], (r_full, r_tail))
+
+        # [P2-3]: clocks_only re.ASCII handles non-ASCII whitespace cleanly without raising.
+        obs_nbsp = u7_receipt.recognize('{"received": "\\u00a0"}', CHANNELS)
+        self.assertEqual(obs_nbsp["instants"], [], obs_nbsp)
+
+        # Randomized prefix-monotonicity fuzz (>= 3,000 trials across XML, fullwidth, JSON, and text fixtures).
+        fuzz_bases = (
+            '<tz value="-05:00"/>',
+            '<tz value="-05:00" />',
+            '<tz value="-05:00" /><tz>EST</tz>',
+            '<tz xml:tz="-05:00"/>',
+            "<tz value=America/New_York/>",
+            '<tz value="-05:00">member_web</tz>',
+            "<tz><span>-05:00</span></tz>",
+            "<tz><span><i>-05:00</i></span></tz>",
+            '<tz value="0500"/>',
+            "<ns:tz>-05:00</ns:tz>",
+            '<x:timezone value="-05:00"/>',
+            '"<tz value=\\"-05:00\\"/>"',
+            '\ufe64tz value="-05:00"/\ufe65',
+            "\uff1ctz value=\uff02-05:00\uff02/\uff1e",
+            '/ <tz value="-05:00"/>',
+            "\uff3b\uff02tz\uff02\uff0c \uff02-05:00\uff02\uff3d",
+            "\uff3b\uff02UTC\uff02\uff0c \uff0205:00\uff02\uff3d",
+            "\uff5b\uff02tz\uff02\uff1a \uff02-05:00\uff02\uff5d",
+            "\u3014\uff02tz\uff02\uff0c \uff02-05:00\uff02\u3015",
+            "\ufe5d\uff02tz\uff02\ufe50 \uff02-05:00\uff02\ufe5e",
+            "\uff08\uff02tz\uff02\uff0c \uff02-05:00\uff02\uff09",
+            "\u3010\uff02tz\uff02\uff0c \uff02-05:00\uff02\u3011",
+            "/ \uff3b\uff02tz\uff02\uff0c \uff02-05:00\uff02\uff3d",
+            '["tz", "-05:00"]',
+            '["UTC", "05:00"]',
+            '["UTC", 5]',
+            '{"tz": "-05:00"}',
+            '{"UTC": "05:00"}',
+            '/ ["tz", "-05:00"]',
+            '/ {"tz": "-05:00"}',
+            "-05:00",
+            "America/New_York",
+            "TZ: -05:00",
+            "tz=-05:00",
+            r"'\u002d05:00'",
+            r"'\u0054Z' -05:00",
+            '"-05:00"',
+            "(-05:00)",
+            "<-05:00>",
+            "/ -05:00",
+        )
+        fuzz_suffixes = (
+            ")", "]", "}", '"', "'", "x", ") ok", "].", "}<x>", "<a>", "\uff09", "\u3011",
+            "(x)", "[x]", "{x}", '"x', "'x", "<b/>", " ok", ", ok", "/ ok", "member_web",
+            "!", "?", ".", ";", "\u300d", "\uff5d", "<tz>member_web</tz>",
+        )
+        rng = random.Random(141922)
+        trials_run = 0
+        for _ in range(3200):
+            base = rng.choice(fuzz_bases)
+            suf = "".join(rng.choices(fuzz_suffixes, k=rng.randint(1, 3)))
+            sample = f"received: {STAMP} {base}{suf}"
+            if len(sample) > 256:
+                continue
+            trials_run += 1
+            obs = u7_receipt.recognize(sample, CHANNELS)
+            self.assertTrue(
+                not obs["instants"] or obs["invalid"],
+                f"prefix-monotonicity leak on base={base!r} suf={suf!r}: {obs}",
+            )
+        self.assertGreaterEqual(trials_run, 3000)
+
     def test_deterministic_fuzz_never_raises_unhandled_exceptions(self):
         rng = random.Random(773)
         atoms = [
