@@ -1317,8 +1317,10 @@ class SameWordsAfterReleaseNewEmergency(unittest.TestCase):
                              a1["emergency_report"]["report_id"])
             self.assertEqual(self._born_card(r_after_60s), born1)
 
-            # 2. Confirm render (`contact_attempted`), expire 60s burst AND age
-            # a1 past 24h (`APPEAL_BURST`): still folds while born1 is live.
+            # 2. Confirm render (`contact_attempted`), expire 60s burst AND let
+            # the DB clock pass a 1s `APPEAL_BURST` window (never rewriting
+            # `spine.appeals.created_at`, E5.3 floor 3): still folds while live.
+            from packages.spine import appeal
             self.assertEqual(self._page_confirms(report, a1).status_code, 200)
             self.assertEqual(self._card(born1)[0], "contact_attempted")
             self._rows(
@@ -1328,12 +1330,22 @@ class SameWordsAfterReleaseNewEmergency(unittest.TestCase):
                 "RETURNING seen_count",
                 db_util.TENANT, f"appeal:{report['report_id']}",
                 content_key(words))
-            self._rows(
-                "UPDATE spine.appeals SET created_at = now() - interval "
-                "'25 hours' WHERE tenant_id = %s AND appeal_id = %s "
-                "RETURNING appeal_id",
-                db_util.TENANT, a1["appeal_id"])
-            r_after_24h = self._json_contest(receipt, words).json()
+            with mock.patch.dict(appeal.APPEAL_BURST, {"window_seconds": 1}):
+                deadline = time.monotonic() + BOUND
+                while time.monotonic() < deadline:
+                    [(young,)] = self._rows(
+                        "SELECT count(*) FROM spine.appeals "
+                        "WHERE tenant_id = %s AND appeal_id = %s "
+                        "AND created_at > clock_timestamp() - "
+                        "make_interval(secs => %s)",
+                        db_util.TENANT, a1["appeal_id"], 1)
+                    if young == 0:
+                        break
+                    time.sleep(0.05)
+                else:
+                    raise AssertionError(
+                        "fixture: database clock never passed 1s")
+                r_after_24h = self._json_contest(receipt, words).json()
             self.assertEqual(r_after_24h["appeal_id"], a1["appeal_id"])
             self.assertEqual(r_after_24h["emergency_report"]["report_id"],
                              a1["emergency_report"]["report_id"])
