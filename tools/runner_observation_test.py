@@ -179,6 +179,22 @@ class Window(unittest.TestCase):
         self.assertEqual(out["current_streak"]["landings"], 20)
         self.assertEqual(out["current_streak"]["first_sha"], self.landings[3])
 
+    def test_vitest_expected_failures_are_distinct_successful_test_counts(self):
+        self.make(5)
+        for sha, label, counts in zip(self.landings[1:],
+                                     ("Tests", "Test Files", "Tests", "Tests"),
+                                     ({"passed": 1, "expected fail": 1, "skipped": 1, "todo": 1},
+                                      {"passed": 1, "expected fail": 1},
+                                      {"passed": 1, "expected fail": True},
+                                      {"passed": 1, "expected fail": 1, "failed": 1}), strict=True):
+            path = f"{sha}/comparison.json"
+            pair = self.read(path)
+            pair["fixed"]["Vitest"][label] = counts
+            self.write(path, pair)
+        out = self.observe()
+        self.assertEqual([entry["matched"] for entry in out["landings"]], [True, True, False, False, False])
+        self.assertFalse(out["eligible"])
+
     def test_metadata_and_replay_cannot_turn_flags_into_eligibility(self):
         self.make(4)
         a, b, c, d = self.landings
