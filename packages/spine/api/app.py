@@ -18,22 +18,28 @@ import json
 import logging
 import os
 import pathlib
+import re
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from http import HTTPStatus
+from pathlib import Path
 from typing import Literal, NamedTuple
 from urllib.parse import parse_qs
+from urllib.request import parse_http_list
 
 import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import (BaseModel, ConfigDict, Field, ValidationError,
                       field_validator, model_serializer, model_validator)
 from starlette.concurrency import run_in_threadpool
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from packages.spine import appeal, ride_back
+from packages.spine import access, appeal, ride_back
 from packages.spine import consent_commands
 from packages.spine.api import receipt_door, session
 from packages.spine.console.queue import (
@@ -93,6 +99,102 @@ async def validation_refused(request: Request, exc: RequestValidationError):
         {"type": e["type"], "loc": e["loc"][:1],
          "msg": e["msg"] if e["type"] == "value_error" else "Invalid input."}
         for e in exc.errors()]})
+
+
+def _prefers_html(request: Request, default_media: str) -> bool:
+    """Require an explicit HTML range and honour the quality of each offered type."""
+    weights: dict[tuple[str, str | None], float] = {}
+    for header in request.headers.getlist("accept"):
+        for item in parse_http_list(header):
+            media, *parameters = (part.strip(" \t").lower() for part in item.split(";"))
+            quality = 1.0
+            charset = None
+            seen = set()
+            for parameter in parameters:
+                if not parameter:
+                    continue
+                name, _, value = parameter.partition("=")
+                if name in seen:
+                    break
+                seen.add(name)
+                if name == "q" and re.fullmatch(r"0(?:\.[0-9]{0,3})?|1(?:\.0{0,3})?", value):
+                    quality = float(value)
+                elif name == "charset" and value in ("utf-8", '"utf-8"'):
+                    charset = "utf-8"
+                else:
+                    break  # Unsupported parameter or malformed weight.
+            else:
+                key = (media, charset)
+                weights[key] = max(weights.get(key, 0), quality)
+
+    def quality_for(media: str) -> float:
+        for pattern in (media, media.split("/")[0] + "/*", "*/*"):
+            if media.startswith("text/") and (pattern, "utf-8") in weights:
+                return weights[pattern, "utf-8"]
+            if (pattern, None) in weights:
+                return weights[pattern, None]
+        return 0
+
+    html = quality_for("text/html")
+    explicit = ("text/html", None) in weights or ("text/html", "utf-8") in weights
+    return explicit and html > 0 and html >= quality_for(default_media)
+
+
+def _app_root_path(request: Request) -> str:
+    return request.scope.get("app_root_path", request.scope.get("root_path", "")).rstrip("/")
+
+
+def _mounted_console_index(target: FastAPI) -> Path | None:
+    for route in reversed(target.routes):
+        index = getattr(getattr(route, "endpoint", None), "_console_index", None)
+        if index is not None:
+            return index
+    return None
+
+
+def _wants_member_error_page(request: Request, default_media: str) -> bool:
+    path = request.scope["path"]
+    root = _app_root_path(request)
+    if root and (path == root or path.startswith(f"{root}/")):
+        path = path[len(root):]
+    segment = next((piece.casefold() for piece in path.split("/") if piece), "")
+    if segment in (*_MACHINE_PREFIXES, "ask", "assets", "console", "docs", "redoc",
+                   "openapi.json", "healthz"):
+        return False
+    return _prefers_html(request, default_media)
+
+
+def _report_form_available(request: Request) -> bool:
+    # The bundled router and asset URLs are configured for the origin root.
+    index = _mounted_console_index(request.app)
+    return not _app_root_path(request) and index is not None and index.is_file()
+
+
+@app.exception_handler(StarletteHTTPException)
+async def browser_http_error(request: Request, exc: StarletteHTTPException):
+    headlines = {
+        HTTPStatus.NOT_FOUND: "That page does not exist",
+        HTTPStatus.METHOD_NOT_ALLOWED: "This page does not support that action",
+    }
+    if (exc.status_code in headlines and exc.detail == HTTPStatus(exc.status_code).phrase
+            and _wants_member_error_page(request, "application/json")):
+        return HTMLResponse(
+            receipt_door.browser_error_page(headlines[exc.status_code],
+                                            report_form=_report_form_available(request)),
+            status_code=exc.status_code, headers={**_PAGE_HEADERS, **(exc.headers or {})},
+        )
+    return await http_exception_handler(request, exc)
+
+
+@app.exception_handler(Exception)
+async def browser_server_error(request: Request, _exc: Exception):
+    if _wants_member_error_page(request, "text/plain"):
+        return HTMLResponse(
+            receipt_door.browser_error_page("Something went wrong here", unavailable=True,
+                                            report_form=_report_form_available(request)),
+            status_code=500, headers=_PAGE_HEADERS,
+        )
+    return PlainTextResponse(HTTPStatus.INTERNAL_SERVER_ERROR.phrase, status_code=500)
 
 
 def _openapi() -> dict:
@@ -665,6 +767,14 @@ def _seal_deflection(tenant_id: str, report_id: uuid.UUID) -> DeflectionSealOut:
     return DeflectionSealOut(sealed=True)
 
 
+def _served_receipt_page(html: str, *, route: str, tenant_id: str,
+                         subjects: dict, status_code: int = 200) -> HTMLResponse:
+    """Account for the status actually served, separately from the form result."""
+    page = HTMLResponse(html, status_code=status_code, headers=dict(_PAGE_HEADERS))
+    access.seal_page(route, tenant_id=tenant_id, subjects=subjects)
+    return page
+
+
 @app.get("/r/{receipt}", response_class=HTMLResponse, include_in_schema=False)
 def report_read(receipt: str) -> HTMLResponse:
     """THE RECEIPT'S DOOR — the reporter's read (ruling 144): her receipt
@@ -678,7 +788,9 @@ def report_read(receipt: str) -> HTMLResponse:
     connection opens; a signed one over no report here, or on a campus that
     is not fictional, gets the same bytes after asking. A database that
     cannot answer gets the outage page, and its log line names neither the
-    receipt nor the report. It writes nothing. Out of the OpenAPI document:
+    receipt nor the report. A successful status or appeal page stages one
+    card-free `access.member_view` (E10.2). The page stays available if
+    that write fails. Out of the OpenAPI document:
     a person's page, not the typed API, and its parameter can never 422.
     The words and what the page never shows: `api/receipt_door.py`."""
     tenant_id = os.environ["SPINE_TENANT_ID"]
@@ -708,11 +820,13 @@ def report_read(receipt: str) -> HTMLResponse:
     if report_id is None:
         if said is None:
             return refused
-        return HTMLResponse(receipt_door.render_appeal(said),
-                            headers=dict(_PAGE_HEADERS))
+        return _served_receipt_page(receipt_door.render_appeal(said),
+                                    route="GET /r/{receipt}", tenant_id=tenant_id,
+                                    subjects={"appeal": [appeal_id]})
     if st is None:
         return refused
-    return HTMLResponse(receipt_door.render(st), headers=dict(_PAGE_HEADERS))
+    return _served_receipt_page(receipt_door.render(st), route="GET /r/{receipt}",
+                                tenant_id=tenant_id, subjects={"report": [report_id]})
 
 
 @app.post("/r/{receipt}", response_class=HTMLResponse, include_in_schema=False)
@@ -727,8 +841,9 @@ async def report_contest(receipt: str, request: Request) -> HTMLResponse:
     refusal byte for byte (a receipt no key signed is refused before any
     connection opens; one over no report here, or on a campus that is not
     fictional, after asking); or the outage page. Words the report door
-    would refuse (`ReportIn`) leave her page unchanged with status 422,
-    nothing written. Out of the OpenAPI document, as the read is.
+    would refuse (`ReportIn`) leave her page unchanged with status 422.
+    Her contest is not filed. Serving her existing status records its read.
+    Out of the OpenAPI document, as the read is.
 
     **An emergency** (round 8; doors 5063 and 5064, B1): when the contest's
     words trip the wire, the answer is the §5.8 deflection page
@@ -826,14 +941,15 @@ def _contest_from_page(receipt: str, why: str) -> HTMLResponse:
                     "receipt door: the seal failed (%s) on card %s",
                     type(exc).__name__, born["card_id"] if born else st.card_id)
         return HTMLResponse(page, headers=dict(_PAGE_HEADERS))
-    return HTMLResponse(receipt_door.render(st),
-                        status_code=200 if body is not None else 422,
-                        headers=dict(_PAGE_HEADERS))
+    return _served_receipt_page(receipt_door.render(st), route="POST /r/{receipt}",
+                                tenant_id=tenant_id, subjects={"report": [report_id]},
+                                status_code=200 if out is not None else 422)
 
 
-@app.get("/api/console/queue", response_model=QueuePage,
-         dependencies=[Depends(session.require_operator)])
-def console_queue() -> QueuePage:
+@app.get("/api/console/queue", response_model=QueuePage)
+def console_queue(
+    operator: session.WitnessedOperator = Depends(session.require_operator),
+) -> QueuePage:
     """The operator's queue — this system's FIRST read path.
 
     **BEHIND `require_operator`** since ruling 213 (2026-10-01, landed
@@ -861,13 +977,24 @@ def console_queue() -> QueuePage:
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
-        return read_queue(conn, tenant_id=tenant_id)
+        served = read_queue(conn, tenant_id=tenant_id)
+        # E10.2: sealed after `read_queue`'s own transaction has ended (its
+        # reduced role cannot write staging), before the page leaves, with the
+        # witnessed operator from `require_operator` (#534/#920, D7).
+        with conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (tenant_id,))
+            access.seal(cur, "GET /api/console/queue", tenant_id=tenant_id,
+                        seat=operator, served=served)
+        return served
 
 
 @app.get("/api/console/cards/{card_id}/evidence",
-         response_model=list[EvidenceRow],
-         dependencies=[Depends(session.require_operator)])
-def console_card_evidence(card_id: uuid.UUID) -> list[EvidenceRow]:
+         response_model=list[EvidenceRow])
+def console_card_evidence(
+    card_id: uuid.UUID,
+    operator: session.WitnessedOperator = Depends(session.require_operator),
+) -> list[EvidenceRow]:
     """WHY the system concluded what it did, for one card.
 
     **The evidence existed for a whole piece with nothing able to read
@@ -896,8 +1023,15 @@ def console_card_evidence(card_id: uuid.UUID) -> list[EvidenceRow]:
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
-        return read_evidence(conn, tenant_id=tenant_id,
-                             card_id=str(card_id))
+        served = read_evidence(conn, tenant_id=tenant_id,
+                               card_id=str(card_id))
+        with conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (tenant_id,))
+            access.seal(cur, "GET /api/console/cards/{card_id}/evidence",
+                        tenant_id=tenant_id, seat=operator,
+                        subjects={"card": [str(card_id)]})
+        return served
 
 
 def _safety_line_elevated_on(conn: psycopg.Connection) -> bool:
@@ -2371,6 +2505,7 @@ def mount_console(target: FastAPI, dist: pathlib.Path) -> None:
     # directory, and this module is imported by every API test and both
     # workers. A build that shipped no `assets/` must 404 its assets, never
     # take the whole process down at import.
+    index = dist / "index.html"
     target.mount("/assets",
                  StaticFiles(directory=dist / "assets", check_dir=False),
                  name="console-assets")
@@ -2399,12 +2534,13 @@ def mount_console(target: FastAPI, dist: pathlib.Path) -> None:
         segments = [seg for seg in spa_path.split("/") if seg]
         if segments and segments[0].casefold() in _MACHINE_PREFIXES:
             raise HTTPException(status_code=404)
-        index = dist / "index.html"
         if not index.is_file():
             # No build shipped. 404 is the honest answer; an empty page or a
             # placeholder would be this process pretending to have a console.
             raise HTTPException(status_code=404)
         return FileResponse(index)
+
+    console_spa._console_index = index
 
 
 # **THE LAST STATEMENT IN THIS MODULE, BY LAW OF THE PARAGRAPH ABOVE.** Adding

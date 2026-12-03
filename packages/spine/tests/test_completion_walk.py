@@ -13,8 +13,8 @@ the mark. The result never says so: a marked step that passes prints FAILED,
 "passed without its issue's change: find out why", because a pass the walk
 did not expect may have another cause (a login that can become the owner
 passes #464's step, and passed #510's before it landed). A step that fails with no owning issue is
-not marked. Four marks cannot
-flip on their issue's landing alone (R4 #486, R5 #619, 4c #635, F #461):
+not marked. Three marks cannot
+flip on their issue's landing alone (R4 #486, R5 #619, 4c #635):
 each says so in its mark and its row, and names what the change that lands
 its issue must update in the step.
 
@@ -593,10 +593,8 @@ STEPS = {
         "dead-lettered. The operator's queue itself, under the "
         "application's login, is #464's (step 1.3)"),
     "test_95_the_floor_rows_come_from_their_program": (
-        "F", "the sixteen acceptance floors' rows, printed by the program "
-        "#461 owns. This step cannot flip on #461's landing alone: it runs "
-        "a guessed entry (road/floors.py), and the change that lands #461 "
-        "must point it at the program it lands"),
+        "F", "the sixteen acceptance floors' rows, printed by "
+        "tools/acceptance_coverage.py (#461)"),
     "test_99_every_connection_the_product_opened_was_the_app_login": (
         "0 (end)", "who connects as what, to the end: every connection the "
         "product opened in the whole walk, the processes it started "
@@ -2162,6 +2160,13 @@ class CompletionWalk(unittest.TestCase):
             self):
         card, = self.need("a_card")
         self.beat()
+        # the export is the card's WHOLE record: nothing the product staged
+        # for card A waits unfolded before the export itself is requested
+        self.assertEqual(self.read(
+            "SELECT count(*) FROM spine.event_staging WHERE tenant_id = %s "
+            "AND card_id = %s AND NOT folded", T1, card)[0][0], 0,
+            "card A's record is not all folded into the chain the stranger "
+            "verifies")
         served = self.seat(case.APPROVER).get(
             f"/api/console/cards/{card}/export")
         self.assertEqual(served.status_code, 200, served.text)
@@ -2186,14 +2191,14 @@ class CompletionWalk(unittest.TestCase):
                     if e["card_id"] == card]
         print(f"\n--- step 7: card A's literals in the export: {literals}",
               file=sys.stderr)
-        # the export is the card's WHOLE record: nothing the product staged
-        # for card A waits unfolded (the walk's own read), and every act the
-        # walk did on card A is in it
-        self.assertEqual(self.read(
-            "SELECT count(*) FROM spine.event_staging WHERE tenant_id = %s "
-            "AND card_id = %s AND NOT folded", T1, card)[0][0], 0,
-            "card A's record is not all folded into the chain the stranger "
-            "verifies")
+        # the only unfolded row on card A after the export is the E10.2 seal
+        # of this very export, and every act the walk did on card A is in it
+        self.assertEqual(
+            [lit for (lit,) in self.read(
+                "SELECT literal FROM spine.event_staging WHERE tenant_id = %s "
+                "AND card_id = %s AND NOT folded", T1, card)],
+            ["access.export_generated"],
+            "unexpected unfolded rows on card A after the export")
         acts = [lit for lit in WALKED_ON_A if lit not in literals]
         self.assertEqual(acts, [], "the export lacks acts the walk did on "
                          "card A")
@@ -2786,27 +2791,31 @@ class CompletionWalk(unittest.TestCase):
         self.assertEqual(filed, [("member", None)], "her card's ledger does "
                          "not hold her filing once, her contact withheld")
 
-    @unittest.expectedFailure
     def test_95_the_floor_rows_come_from_their_program(self):
-        """EXPECTED_FAILURE: #461 a program prints the sixteen floors' rows; this step cannot flip on #461's landing alone: the change that lands #461 must point this step at the program it lands and remove this mark.
-        (Pins a guessed entry, road/floors.py: no program on main prints
-        them. #461's change points this step at the program it lands; the
-        floors are read from exchange/MERGED_FLOORS_PROPOSAL.md.)
-        EXPECTED_FAILURE_PATH: road/floors.py
+        """#461: tools/acceptance_coverage.py prints all sixteen acceptance
+        floors' rows offline against a fictional issue snapshot; the floors are
+        read from exchange/MERGED_FLOORS_PROPOSAL.md.
         """
         gates = [g for g, _line in case.floors()]
         self.assertEqual(len(gates), 16, f"the floors' file names {gates}")
-        program = case.REPO / "road" / "floors.py"
-        printed = ""
-        if program.exists():
-            done = subprocess.run([sys.executable, str(program)],
-                                  cwd=case.REPO, capture_output=True,
-                                  text=True, timeout=300)
-            printed = done.stdout
+        program = case.REPO / "tools" / "acceptance_coverage.py"
+        self.assertTrue(program.is_file(), f"missing floor program {program}")
+        tracked = (576, 587, 588, 589, 577, 581, 590, 591,
+                   582, 583, 584, 592, 593, 594, 595, 596)
+        with tempfile.TemporaryDirectory() as tmp:
+            issues = os.path.join(tmp, "issues.json")
+            with open(issues, "w", encoding="utf-8") as fh:
+                json.dump([{"number": n, "state": "open"} for n in tracked], fh)
+            done = subprocess.run(
+                [sys.executable, str(program), "--tree", str(case.REPO),
+                 "--issues", issues],
+                cwd=case.REPO, capture_output=True, text=True, timeout=300)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        printed = done.stdout
         missing = [g for g in gates if not re.search(
             rf"\b{re.escape(g)}\b", printed)]
-        self.promise("#461", not missing, f"no program printed a row for "
-                     f"{len(missing)} of the {len(gates)} floors")
+        self.assertEqual(missing, [], f"no program printed a row for "
+                         f"{len(missing)} of the {len(gates)} floors")
 
     def test_99_every_connection_the_product_opened_was_the_app_login(self):
         # the database's own count of logins, against the two lists, exactly

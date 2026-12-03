@@ -523,7 +523,7 @@ class RoundTwo(base._Campus):
                     (base.FAR,))
         aid = self._contest(mine)["appeal_id"]
         self.assertEqual(self._row(aid)[:2], ("routed", OPS))
-        before, page = self._written(), self._her_page(mine["receipt"])
+        page, before = self._her_page(mine["receipt"]), self._written()
         r = self._answer(OPS, aid)
         took = self._take(OKAFOR, aid)
         self.assertEqual(self._written(), before, "a busy refusal wrote")

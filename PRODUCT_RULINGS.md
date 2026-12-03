@@ -1562,3 +1562,72 @@ Asked whether a future signed export should let its reader verify exactly which 
 
 kept by: `test_attestation_source.py`, `AttestationSource.test_machine_attestation_names_and_verifies_the_source_with_either_fold_timing` and `RideBackSource.test_ride_back_approval_records_and_verifies_the_machine_leaf_source`.
 
+# Rulings of the sitting of 1 December 2026 (given in Buildout's session; recorded on issue 563)
+
+**Ending a notice that is still being sent · 2026-12-01 UTC · issue 563**
+
+Asked: "Today a notice that is still being sent cannot be ended by anyone: the console answers that the honest answer is to wait, and only a campus-wide freeze stops the wire (it ends nothing and opens no follow-up). If the notice is wrong, people keep being texted wrong guidance. This sits beside your safety ruling on ending notices, so it is yours. What should be possible?"
+
+He selected: **"A named human may end it (Recommended)"**: "A signed-in seat may end a notice that is still being sent, with a typed reason. The texts not yet sent are withdrawn as never sent; everyone not proven reached is owed a named human's follow-up, exactly as when a notice's clock ends; the record says who ended it and why. A correction to those already texted is the existing confession path. Cost: a seat can cut off guidance some people still needed, so the follow-up for everyone unreached is not optional."
+
+Not selected: "Only to correct harm"; "Keep waiting".
+
+Correction to the question as shown (independent premise audit, 1 December 2026): the description of "Only to correct harm", an option he did not select, said that "a notice that is merely stale or sent to the wrong audience cannot be stopped until its clock ends". That was untrue: a campus freeze stops its sending at any moment, and once sending has ended a named human can end the notice by resolving it.
+
+To be built under issue 1181.
+
+OWED: no test yet.
+
+**Who may close a follow-up · 2026-12-01 UTC · issue 563**
+
+Asked: "Today any signed-in operator can close any person's follow-up (a ruling of yours names 'a signed-in operator' as the gate, and an open issue says closing stays that way), although each follow-up now names one seat that holds it. An audit closed another seat's follow-up with a seat that had no part in it. Who may close a follow-up?"
+
+He selected: **"Holder, or recorded take-over (Recommended)"**: "Only the seat that holds the follow-up closes it. Any other seat must first record taking it over, with a reason, which names the new holder in the record; then it may close. A seat that does neither is refused and nothing is written. Same pattern as pages (only a seat the page was sent to may acknowledge it). Cost: one more step when a colleague covers, and a follow-up nobody holds needs a take-over before it can be closed."
+
+Not selected: "Anyone, but said plainly"; "As today".
+
+Correction to the question as shown (independent premise audit, 1 December 2026): the question put "a signed-in operator" in quotation marks as words of a ruling of his; they are not its words. The ruling meant (R4a, 12 August 2026) is not in this record; its words stand in a code comment of a database migration: "(a) the RESOLVE act behind require_operator (named human closes the last inch, reasoned, sealed — the withdraw precedent)." They say nothing of which seat holds a follow-up, so the description of "As today", an option he did not select, which said "Your ruling stands unchanged.", gave that option an advantage it did not have: a holder check changes none of those words.
+
+To be built under issue 1182.
+
+OWED: no test yet.
+
+**A held notice when the roster replaced her number · 2026-12-01 UTC · issue 563**
+
+Asked: "Corrected question. A notice is waiting to be sent to a member and the roster replaces her phone number meanwhile. Your ruling of 2 September says: at the moment of sending, look up her current contact and send there; if the roster has none, withhold and open the human follow-up. Main today does not do this (it sends to the old number). This morning, on my wrong statement of that ruling, you chose 'emergency notices only'. What should stand?"
+
+He selected: **"Ruling 7, plus a check (Recommended)"**: "Every held notice, in every band, goes to her current contact on the roster at the moment of sending, as you ruled on 2 September; nothing goes to the replaced number. Added beside it: for an emergency notice the named human's follow-up still opens so that someone confirms she was reached (what you selected this morning), and the record says the address changed while the notice waited. Cost: a roster mistake sends her notice and its link to a wrong number, which is the same exposure every notice written after the change already has."
+
+Not selected: "Keep this morning's answer"; "Ruling 7 exactly".
+
+This replaces the answer he gave earlier the same day to a question that misstated ruling 7; both answers are in Buildout's comments of that day on issue 563.
+
+To be built under issue 1086.
+
+OWED: no test yet.
+
+**Her words on a contest of an elevated report · 2026-12-01 UTC · issue 563**
+
+Asked: "The appeals screen for staff is the next journey step. When a member reports something that implicates someone inside the campus's own chain, the report's content is hidden from every staff seat in the queue. But if she then contests a decision on it, her contest's own words are today readable by every seat. On such a contest, who may read her words?"
+
+He selected: **"Only the seat that answers (Recommended)"**: "Her words are shown only to the one seat that holds the contest and must answer it. Every other seat sees only that a contest is waiting, for how long, and who holds it. A seat in the implicated chain is shown nothing and is never made its holder. A seat that takes it over sees her words once it has recorded the take-over with its reason. Her words get nearly the protection of the report they are about, and someone can still read what she says is wrong. Cost: a seat deciding whether to take over cannot read the contest first."
+
+Not selected: "Any seat outside the chain"; "No seat reads them".
+
+To be built under issue 652.
+
+OWED: no test yet.
+
+**The freeze switch · 2026-12-01 UTC · issue 563**
+
+Asked: "The freeze switch (your ruling R2: a named human stops every send on a campus, and lifting is the same ceremony reversed). Two known defects stand on it: an operator types a reason, a colleague freezes or lifts meanwhile, and her screen still sends her act with the old reason. So her lift, written for freeze one, can lift a colleague's newer freeze two. The cure makes the server refuse such an act, which narrows R2, so it is yours. What should happen?"
+
+He selected: **"Refuse the lift, never the stop (Recommended)"**: "A lift names the freeze it was typed for; if another freeze now stands, the server refuses it and shows her the newer freeze and its reason, so a colleague's stop is never lifted by mistake. A stop is never refused: it always freezes at once, and when the situation changed since her reason was typed, the record says so and her screen asks her to confirm or replace the reason afterwards. The stop keeps working under every condition; only the dangerous direction gains a refusal. Cost: a stop can carry a reason typed moments before a colleague's freeze and lift, marked as such in the record."
+
+Not selected: "Refuse both when stale"; "Leave both as they are".
+
+Correction to the question as shown (independent premise audit, 1 December 2026): the question said the cure "narrows R2". That holds only for refusing a stop. Refusing a lift typed for an earlier freeze keeps sending stopped, so it tightens the act, and the option he selected refuses only the lift. That option also says "A stop is never refused"; today the server refuses a stop on a campus that is already frozen and names who froze it, which leaves sending stopped. The words of R2 stand in code comments, not in this record.
+
+To be built under issue 1180.
+
+OWED: no test yet.
