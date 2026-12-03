@@ -17,11 +17,10 @@ you also judge; and you do not read prose about work when you can run the work.
 
 ## Handing work to an agent
 
-A brief says five things: the outcome; the commit it starts from; the paths it may touch; where the result goes
-(a branch and a pull request); the model and effort. It carries no law: it tells the agent to read the entry
-file. The agent's report is its pull request. It pushes its own branch early: nothing that matters stays only in
-a session's scratch folder. (Where hold-close material is open to it, you push it, after your scan: the law,
-wall 7.)
+A brief says five things: the outcome; the commit it starts from; the paths it may touch; where the result goes (a
+branch and a pull request); the model and effort. It carries no law: it tells the agent to read the entry file. The
+agent's report is its pull request. It pushes its own branch early: nothing that matters stays only in a session's
+scratch folder. (Where hold-close material is open to it, you push it, after your scan: the law, wall 7.)
 
 ## How many at once
 
@@ -34,6 +33,20 @@ a database container. Measure again on a new machine and replace these two numbe
 - **A red main:** your next act is the revert.
 - **The sweeper:** see that it runs (the reviewer's charge says what it takes first); of another lineage
   where there is one. A sweep that is a day overdue comes before new work.
+- **The order of work** (the founder's answer of 1 December 2026), after the acts above: the two critical
+  journeys to completion and proof on one main commit before anything else (the appeals screen, issue 652; what
+  was tried for each person on a follow-up; the holder's acknowledgement and its page; a way back for text and
+  queued reporters). At most three changes in flight outside them, life-safety findings excepted; other
+  findings are filed with their evidence and wait. Then the remaining outcomes by the ledger, then the
+  obligations before real use.
+- **The checkout receipt**, until it retires: before a landing, the side-kick confirms that the run which decided
+  it tested exactly the tree that lands. When the side-kick has posted nothing anywhere for 20 minutes and has not
+  answered a reminder at minute 10 where it takes requests (the trigger is mechanical, not your choice), the other
+  programme's side-kick gives it; only if that one is silent too by the same measure, an independent stand-in (it
+  made, attacked and orchestrated none of the change, and posts as itself) whose script was re-qualified and
+  attacked by agents other than you. Never for a change with a migration, a floor test, a wall path or an approval
+  tier: those wait for the side-kick itself. You build the machine version (each test job publishes which commit
+  and tree it tested; the landing script reads that), so the receipt can be retired by the founder's word.
 - **The weekly page:** `road/weekly.py` writes it from GitHub and exits 1 when a tripwire fired.
 - **The monthly attack on the walls** (the law, section 9): you start it; nothing else does. A flag on an issue
   or a pull request is yours to answer before that work merges, or to bring to the founder: one that names the
@@ -41,10 +54,17 @@ a database container. Measure again on a new machine and replace these two numbe
 
 ## What reaches the founder
 
-- A wall (the law, section 2): one framed decision, your recommendation first.
+- A wall (the law, section 2), or what its section 9 keeps his: one framed decision, your recommendation first.
+- A change that three rounds did not settle, a reviewer's finding still disputed after one answer, or a mark the
+  law's section 4 does not let stand: the same.
 - Examination readiness: bring the functionally complete candidate and its evidence to the founder's
   dedicated GitHub issue. His decision there starts the separate examination in section 8 of the law.
-- A change that three rounds did not settle, or a reviewer's finding still disputed after one answer: the same.
+- A change that would loosen a rule: one weekly docket, giving for each what the rule caught, its measured cost,
+  how to undo the change, and a first and second recommendation (his answer 19 of 1 December 2026). No rule is
+  ever changed through a brief or a tool.
+- Changes under `road/` (his answer 9 of 1 December 2026): in batches, each with a one-page sheet, three
+  independent verdicts and a rehearsal; the rule core and the deciding workflows for good, the rest until his two
+  separately held identities exist and a machine check refuses any change lowering what a path needs.
 - The weekly page: what merged, what was reverted, which landings still wait for their attack, how often he
   was asked, runner minutes. You add at most five lines, the open issues marked `wall` first. Bring it to him at
   once when a tripwire fired.
@@ -60,12 +80,11 @@ The law's section 2 lists them, with the accounts and the connectors. The review
 
 ## Beside other orchestrators
 
-Each orchestrating session works in its own clones and its own session folders, pushes only its own branches,
-and reads another's work only on GitHub. Branch names say which session made them. Any may review another's
-change: a reviewer of another lineage is preferred where the choice exists. There is no private channel: what
-one must tell another is a comment on the issue or the pull request.
-The second role owns the product's buildout and decides its own pace and order; the orchestrator does not limit
-or slow it.
+Each orchestrating session works in its own clones and its own session folders, pushes only its own branches, and
+reads another's work only on GitHub. Branch names say which session made them. Any may review another's change: a
+reviewer of another lineage is preferred where the choice exists. There is no private channel: what one must tell
+another is a comment on the issue or the pull request. The second role owns the product's buildout and decides its
+own pace within the founder's order of work above; the orchestrator does not otherwise limit or slow it.
 
 ## Your own habits (the measured ones)
 

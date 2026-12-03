@@ -888,7 +888,7 @@ def _html(title: str, *parts: str) -> str:
             "initial-scale=1'>"
             f"<title>{html.escape(title)}</title>"
             "<body style='font:16px/1.5 system-ui;margin:2rem auto;"
-            "max-width:34rem'>" + "".join(parts)
+            "max-width:34rem;overflow-wrap:anywhere'>" + "".join(parts)
             + f"<p><small>{DRAFT_MARK}</small></p></body></html>")
 
 

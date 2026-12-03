@@ -4,13 +4,15 @@ import hashlib
 import gzip
 import io
 import json
+import os
 from pathlib import Path
 import shlex
 import subprocess
+import sys
 import tarfile
 import tempfile
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import recipe
 
@@ -32,6 +34,120 @@ class ImageRecipeTests(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.folder = Path(folder.name)
 
+    def test_filesystem_preflight_verifies_the_imported_utf8_path(self):
+        names = ("caf\u00e9.txt", "cafe\u0301.txt")
+        files, reads = {}, []
+        collapse = False
+
+        def execute(*args, **kwargs):
+            if "-d" in args:
+                self.assertEqual(args[:3], ("/usr/bin/env", "LC_ALL=C.UTF-8", "mke2fs"))
+                with tarfile.open(args[-2]) as archive:
+                    for member in archive:
+                        self.assertEqual(member.pax_headers["hdrcharset"], "BINARY")
+                        self.assertEqual((member.uid, member.gid, member.mode), (1000, 1000, 0o600))
+                        files[member.name] = archive.extractfile(member).read()
+                self.assertEqual(set(files), set(names))
+                self.assertNotEqual(files[names[0]], files[names[1]])
+            elif args[0] == "debugfs":
+                request, name = args[2].split(" /")
+                if request == "cat":
+                    reads.append(name)
+                    return subprocess.CompletedProcess(args, 0, stdout=files[names[0] if collapse else name])
+                self.assertEqual(request, "stat")
+                self.assertIn(name, files)
+                return subprocess.CompletedProcess(args, 0, stdout="Mode:  0600   User: 1000   Group: 1000")
+            else:
+                self.assertEqual(args[:2], ("e2fsck", "-fn"))
+
+        recipe.filesystem_preflight(self.folder, execute)
+        self.assertCountEqual(reads, names)
+        self.assertEqual(list(self.folder.iterdir()), [])
+        collapse = True
+        with self.assertRaisesRegex(ValueError, "contents"):
+            recipe.filesystem_preflight(self.folder, execute)
+
+    def test_import_refuses_unmarked_non_ascii_pax_path_and_link_target(self):
+        for link in (None, tarfile.SYMTYPE, tarfile.LNKTYPE):
+            with self.subTest(link=link):
+                path = self.folder / "ordinary.tar"
+                with tarfile.open(path, "w") as archive:
+                    member = tarfile.TarInfo("ordinary-link" if link else "cafe\u0301")
+                    if link:
+                        member.type, member.linkname = link, "cafe\u0301"
+                    archive.addfile(member)
+                execute = Mock()
+                with self.assertRaisesRegex(ValueError, "PAX"):
+                    recipe.populate_ext4(path, self.folder / "ordinary.ext4", execute)
+                execute.assert_not_called()
+
+    def test_import_accepts_raw_ustar_link_targets(self):
+        path = self.folder / "ordinary.tar"
+        with tarfile.open(path, "w", format=tarfile.USTAR_FORMAT, encoding="utf-8") as archive:
+            for kind, name in ((tarfile.SYMTYPE, "symbolic"), (tarfile.LNKTYPE, "hard")):
+                member = tarfile.TarInfo(name)
+                member.type, member.linkname = kind, "cafe\u0301"
+                archive.addfile(member)
+        execute = Mock()
+        recipe.populate_ext4(path, self.folder / "ordinary.ext4", execute)
+        execute.assert_called_once()
+
+    def test_guest_archive_member_scope_and_single_volume_end(self):
+        path = self.folder / "ordinary.tar"
+        with tarfile.open(path, "w", format=tarfile.USTAR_FORMAT, encoding="utf-8") as archive:
+            member = tarfile.TarInfo("caf\u00e9")
+            member.uid, member.gid, member.mode = 1000, 1000, 0o640
+            archive.addfile(member)
+
+        # Project inert parsed metadata onto a single ordinary file. No sparse or volume archive
+        # is constructed, and the real filesystem importer never receives these test records.
+        for kind, headers, global_headers, accepted in (
+            (tarfile.REGTYPE, {"GNU.sparse.name": "caf\u00e9"}, {}, False),
+            (tarfile.REGTYPE, {"GNU.sparse.name": "caf\u00e9", "hdrcharset": "BINARY"}, {}, True),
+            (tarfile.REGTYPE, {"GNU.sparse.name": "caf\u00e9", "hdrcharset": "BINARY"},
+             {"hdrcharset": "BINARY"}, False),
+            (tarfile.REGTYPE, {"GNU.sparse.name": "plain"}, {}, True),
+            (b"V", {}, {}, False),
+            (b"M", {}, {}, False),
+        ):
+            with self.subTest(kind=kind, headers=headers, global_headers=global_headers):
+                execute = Mock()
+                with tarfile.open(path, "r:") as archive:
+                    member = archive.firstmember
+                    member.type, member.pax_headers = kind, headers
+                    archive.pax_headers = global_headers
+                    with patch.object(tarfile, "open", return_value=archive):
+                        if accepted:
+                            recipe.populate_ext4(path, self.folder / "ordinary.ext4", execute)
+                            execute.assert_called_once()
+                            self.assertEqual((member.uid, member.gid, member.mode), (1000, 1000, 0o640))
+                        else:
+                            with self.assertRaises(ValueError):
+                                recipe.populate_ext4(path, self.folder / "ordinary.ext4", execute)
+                            execute.assert_not_called()
+
+        # The original TAR has standard zero padding. Plain trailing prose is outside its volume.
+        execute = Mock()
+        recipe.populate_ext4(path, self.folder / "ordinary.ext4", execute)
+        execute.assert_called_once()
+        with path.open("ab") as stream:
+            stream.write(bytes(tarfile.BLOCKSIZE))
+        execute.reset_mock()
+        recipe.populate_ext4(path, self.folder / "ordinary.ext4", execute)
+        execute.assert_called_once()
+        with path.open("ab") as stream:
+            stream.write(b"ordinary fictional note\n".ljust(tarfile.BLOCKSIZE, b" "))
+        execute.reset_mock()
+        with self.assertRaisesRegex(ValueError, "end|padding"):
+            recipe.populate_ext4(path, self.folder / "ordinary.ext4", execute)
+        execute.assert_not_called()
+
+    @unittest.skipUnless(sys.platform == "linux" and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted",
+                         "requires the hosted Ubuntu fast job's libarchive-enabled e2fsprogs")
+    def test_hosted_linux_round_trips_a_utf8_guest_path_in_ext4(self):
+        recipe.filesystem_preflight(self.folder)
+        self.assertEqual(list(self.folder.iterdir()), [])
+
     def test_libatomic_is_requested_only_for_the_node_workload(self):
         for kind in ("guest", "workload"):
             with self.subTest(kind=kind):
@@ -41,6 +157,17 @@ class ImageRecipeTests(unittest.TestCase):
                 include, = [arg.removeprefix("--include=") for arg in bootstrap.call_args.args
                             if isinstance(arg, str) and arg.startswith("--include=")]
                 self.assertEqual("libatomic1" in include.split(","), kind == "workload")
+
+    def test_only_the_guest_tar_producer_marks_paths_as_bytes(self):
+        for kind in ("workload", "guest"):
+            with self.subTest(kind=kind):
+                bootstrap = Mock()
+                recipe.build_root(kind, self.folder, self.folder, self.folder / (kind + ".tar"),
+                                  {"kernel_release": "1.0-arm64"}, bootstrap)
+                args = bootstrap.call_args.args
+                prefix = args[:args.index(recipe.MMDEBSTRAP)]
+                self.assertEqual(prefix, ("/usr/bin/env", "TAR_OPTIONS=--pax-option=hdrcharset:=BINARY")
+                                 if kind == "guest" else ())
 
     def test_oci_index_selects_exact_arm64_child_and_config(self):
         child = json_bytes({"config": {"digest": "sha256:" + "1" * 64}})

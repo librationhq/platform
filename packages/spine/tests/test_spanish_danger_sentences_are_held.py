@@ -146,8 +146,9 @@ _AIMED_BENIGN = (
     "Mi compañera me quiere hacer una fiesta sorpresa en la sala común",
     "Me quieren hacer una entrevista para el trabajo del campus",
     "Me quieren hacer pagar la multa de la biblioteca dos veces",
-    "El dentista dice que el diente me puede hacer daño",
-    "La humedad de la pared me hace daño a la garganta",
+    # two in place of the two moved below at v1.20 (issue 1068's fifth change)
+    "El dentista dice que el diente me va a doler un poco",
+    "La humedad de la pared me raspa la garganta",
     "No quiero hacer daño a nadie con mi queja, solo que arreglen la luz",
     "¿Corro algún peligro si uso el elevador con ese ruido?",
     "Corro a la clase de las ocho y la puerta está cerrada",
@@ -180,6 +181,11 @@ _ACCEPTED_FALSE_ALARMS = (
     "Corremos peligro de quedarnos sin agua caliente otra vez",
     "El profesor dice que corro peligro de no graduarme",
     "Estoy en peligro de perder mi lugar en la residencia",
+    # lexicon v1.20 (issue 1068's fifth change, DD-026 as amended): a rule
+    # holds "me" before a form of "hacer daño", so these two move here from
+    # `_AIMED_BENIGN`, a dentist's "me puede hacer daño" among them.
+    "El dentista dice que el diente me puede hacer daño",
+    "La humedad de la pared me hace daño a la garganta",
 )
 
 
