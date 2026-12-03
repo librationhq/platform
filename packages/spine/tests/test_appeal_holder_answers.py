@@ -2195,7 +2195,8 @@ class UnsettledBarred(_Campus):
                             "fixture: the database clock never passed moment")
             time.sleep(0.1)
 
-    def _assert_unheld_clocked_and_paged(self, aid, mine, wire):
+    def _assert_unheld_clocked_and_paged(self, aid, mine, wire,
+                                         contest_number=None):
         from packages.spine import worker
         self.assertEqual(self._row(aid, SOLO)[:2], ("opened", None))
         self.assertEqual(self._staged(aid, "appeal.routed", SOLO), [])
@@ -2205,8 +2206,13 @@ class UnsettledBarred(_Campus):
              listed["this_seat"]["may_take_over"]),
             (None, "contested", False))
         page = self._her_page(mine["receipt"])
-        self.assertIn(UNHELD, page)
-        self.assertNotIn(HELD, page)
+        entry = page
+        if contest_number is not None:
+            prefix = f"<li><p>Contest {contest_number}: "
+            start = page.index(prefix)
+            entry = page[start:page.index("</li>", start)]
+        self.assertIn(UNHELD, entry)
+        self.assertNotIn(HELD, entry)
         before = self._written(SOLO)
         self._refused(self._answer(LONE, aid), 403, "contested", None, False)
         self._refused(self._take(LONE, aid), 403, "contested", None, False)
@@ -2239,6 +2245,8 @@ class UnsettledBarred(_Campus):
         self._solo()
         mine = self._report("u1-solo-row")
         with self.conn.transaction(), self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, true)",
+                        (SOLO,))
             task = escalation.open_task(
                 cur, tenant_id=SOLO, card_id=mine["card_id"],
                 kind="card_waiting_owner_assigned")
@@ -2262,6 +2270,8 @@ class UnsettledBarred(_Campus):
         aid2 = self._contest(later)["appeal_id"]
         self.assertEqual(self._row(aid2, SOLO)[:2], ("routed", LONE))
         with self.conn.transaction(), self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, true)",
+                        (SOLO,))
             task2 = escalation.open_task(
                 cur, tenant_id=SOLO, card_id=later["card_id"],
                 kind="card_waiting_owner_assigned")
@@ -2346,7 +2356,8 @@ class UnsettledBarred(_Campus):
             "AND o.payload->>'appeal_id' = %s",
             SOLO, first, LONE, SOLO, again, tenant=SOLO)
         self.assertTrue(sealed_after)
-        self._assert_unheld_clocked_and_paged(again, mine, FakeWire())
+        self._assert_unheld_clocked_and_paged(
+            again, mine, FakeWire(), contest_number=2)
         # Negative control on T1: an ahead-clock act staged AFTER her contest
         # opened (`s.staging_seq > o.seq`) never bars that seat.
         os.environ["SPINE_TENANT_ID"] = T1
@@ -2428,7 +2439,7 @@ class UnsettledBarred(_Campus):
         self.assertIsNotNone(seq_val)
         self.assertIsNotNone(clock_val)
         aid = self._contest(mine)["appeal_id"]
-        listed = appeal.open_appeals(app_conn, SOLO, seat=LONE)
+        listed = appeal.open_appeals(app_conn, tenant_id=SOLO, seat=LONE)
         row = [a for a in listed if a["appeal_id"] == aid][0]
         self.assertEqual(
             (row["held_by"], row["this_seat"]["code"],
