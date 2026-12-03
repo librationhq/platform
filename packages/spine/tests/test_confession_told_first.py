@@ -1501,7 +1501,10 @@ class ConfessionToldFirst(unittest.TestCase):
 
     # ── W15 · the controls: equal at the unit's base and at its head ────
     def test_w15_an_ORDINARY_notices_lost_row_at_its_end_opens_nothing(self):
-        """F14: the confinement. The same road, on guidance, not a confession."""
+        """Ruling 131 (#872): widened from HR-2's confession-only confinement.
+        On an ended ordinary notice, an `outcome_ambiguous` row that nothing
+        will resend closes under ruling 131's word (`outcome_unknown`) and
+        opens a last-inch follow-up for the person."""
         (p,) = self._people("ordinary-lost")
         phone = _phone(1)
         self._member(p, sms=phone)
@@ -1519,7 +1522,11 @@ class ConfessionToldFirst(unittest.TestCase):
         mine = [u for u in open_restore_reach_tasks(
             self.conn, tenant_id=T, notice_id=notice)
             if u["member_ref"] == p]
-        self.assertEqual(mine, [], "an ordinary notice's person was tasked")
+        self.assertEqual(
+            [(u["reason"], u["high_need"], u["opened"]) for u in mine],
+            [("outcome_unknown", False, True)],
+            "an ended ordinary notice's lost row must open an outcome_unknown "
+            "follow-up under ruling 131 (#872)")
 
     def test_w15_a_LIVE_confessions_ambiguous_row_opens_nothing(self):
         """F14: inside its window, on a confession not ended, the reconcile

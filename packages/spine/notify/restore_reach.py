@@ -443,31 +443,42 @@ def reached_only_after_end(conn, *, tenant_id: str, notice_id: str) -> set[str]:
 
 
 _NOTICE_ENDED = "cn.state NOT IN ('dispatching', 'notice_active')"
-_CONFESSION_ENDED = "(cn.harm_correction AND " + _NOTICE_ENDED + ")"
 #: `coalesce`: these sit under `bool_and`, which skips a NULL, and a NULL
 #: `detail` must not read as a closed leg.
 _WITHDRAWN_AT_END = ("(d.state = 'endpoint_suppressed' "
                      "AND coalesce(d.detail, '') LIKE ANY(%(ending)s))")
-_ENDED_UNKNOWN = ("(" + _CONFESSION_ENDED + " AND (d.state = 'outcome_ambiguous'"
-                  " OR (" + _WITHDRAWN_AT_END + " AND " + _RESEND_SEALED + ")))")
 #: **AND ON ANY NOTICE THAT HAS ENDED, THE LEG ITS END WITHDREW (#868,
-#: 2026-11-24).** A resolve or an expiry withdraws every still-queued row
-#: (`lifecycle.py`, "notice resolved: never sent"), so nothing will ever send
-#: it. Until #868 that leg held an ordinary person's clock open for ever: her
-#: SMS failed (or, after #512, its window closed below the bar), her held
-#: email was withdrawn, and no human was asked to reach her, while a
-#: high-need person in the same shape, or an ordinary one who had only the
-#: SMS, was tasked. This leg is not live; it is not CLOSED either, so it
-#: opens no task by itself (`any_closed` is untouched: a person for whom
-#: nothing was attempted stays untasked) and changes no reason word. It reads
-#: only the end's own mark, never " delivered first" (the sibling cancel,
-#: which `_WITHDRAWN_AT_END` also takes for a confession) and never a mint or
-#: drive suppression's exact words. `_ENDED_UNKNOWN` stays confession-only.
+#: 2026-11-24) AND ANY UNKNOWN LEG (#872, ruling 131).** A resolve or an
+#: expiry withdraws every still-queued row (`lifecycle.py`, "notice resolved:
+#: never sent"), so nothing will ever send it, and `reconcile_ambiguous`
+#: stops resending any `outcome_ambiguous` row on an ended notice.
+#:
+#:   * `_ENDED_UNKNOWN` closes under ruling 131's word (`outcome_unknown`)
+#:     on EVERY ended notice: an `outcome_ambiguous` row at any attempt, or
+#:     a leg withdrawn by its end whose resend seal (`_RESEND_SEALED`) stands
+#:     (keeping `_WITHDRAWN_AT_END` on confessions for HR-2 compatibility).
+#:   * `_ENDED_STOPPED` is not live: the above, or a row withdrawn by the
+#:     end with no resend seal. That unsent withdrawal earns no word and
+#:     opens no task of its own (`any_closed` is untouched: a person for whom
+#:     nothing was attempted stays untasked), while letting an ordinary
+#:     person's clock finish beside a leg that did close.
+#:   * `_UNSENT_BY_ITS_END` (#904): a leg withdrawn unsent by its notice's
+#:     end (no resend seal). On a non-confession ended notice, when every leg
+#:     is either `_UNSENT_BY_ITS_END` or `_NEVER_SENDS` (with at least one
+#:     `_UNSENT_BY_ITS_END`), nothing was ever sent to that person, so her
+#:     mint's `no_endpoint`/`opted_out` does not outlive the end that
+#:     withdrew her only sendable leg (#868's M5). Confessions keep R1.
 _WITHDRAWN_BY_ITS_END = ("(d.state = 'endpoint_suppressed' "
                          "AND coalesce(d.detail, '') LIKE %(its_end)s)")
-_ENDED_STOPPED = ("((" + _CONFESSION_ENDED + " AND (d.state = 'outcome_ambiguous'"
-                  " OR " + _WITHDRAWN_AT_END + ")) OR (" + _NOTICE_ENDED
-                  + " AND " + _WITHDRAWN_BY_ITS_END + "))")
+_ENDED_UNKNOWN = ("(" + _NOTICE_ENDED + " AND (d.state = 'outcome_ambiguous'"
+                  " OR ((" + _WITHDRAWN_BY_ITS_END
+                  + " OR (cn.harm_correction AND " + _WITHDRAWN_AT_END + "))"
+                  " AND " + _RESEND_SEALED + ")))")
+_ENDED_STOPPED = ("(" + _NOTICE_ENDED + " AND (d.state = 'outcome_ambiguous'"
+                  " OR " + _WITHDRAWN_BY_ITS_END
+                  + " OR (cn.harm_correction AND " + _WITHDRAWN_AT_END + ")))")
+_UNSENT_BY_ITS_END = ("(" + _NOTICE_ENDED + " AND " + _WITHDRAWN_BY_ITS_END
+                      + " AND NOT " + _RESEND_SEALED + ")")
 
 #: `endpoint_suppressed` IS OVERLOADED and this module is the reader the
 #: repo's own docket warned would have to tell the meanings apart
@@ -541,8 +552,9 @@ _ENDING_MARKS = (": never sent", " delivered first")
 #: keeps its immediate task (ruling R1, and the R1 NOTE in this module's
 #: docstring): neither term moves on a `harm_correction` notice.
 #: An ambiguous row on a notice that has ended is not live: the reconcile
-#: counts it `ended` and resends nothing (#868's S1, whose Abe and Hugo, with
-#: no email on file, stay followed up as before; #872 owns the rest).
+#: counts it `ended` and resends nothing, and since #872 `_ENDED_UNKNOWN` /
+#: `_ENDED_STOPPED` close it under ruling 131's word (`outcome_unknown`) on
+#: every ended notice.
 _NEVER_SENDS = ("(NOT cn.harm_correction AND d.state = 'endpoint_suppressed' "
                 "AND coalesce(d.detail, '') = ANY(%(survives)s))")
 #: **THE MISSING PHONE IS ITSELF THE LAPSE (the founder, 24 November 2026,
@@ -727,7 +739,13 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
             + "), "
             # …and whether her missing phone is itself the lapse, which
             # tasks a HIGH-NEED person at the send (the founder, 24 Nov).
-            f"  bool_or({_NO_PHONE_AT_THE_SEND}) "
+            f"  bool_or({_NO_PHONE_AT_THE_SEND}), "
+            # …and whether, on an ended non-confession notice, nothing was
+            # ever sent to her because the end withdrew her sendable leg(s)
+            # beside a surviving suppression (#904).
+            "  (NOT bool_or(cn.harm_correction) "
+            f"   AND bool_or({_UNSENT_BY_ITS_END}) "
+            f"   AND bool_and({_UNSENT_BY_ITS_END} OR {_NEVER_SENDS})) "
             "FROM spine.delivery_projections d "
             "JOIN spine.notices cn ON cn.tenant_id = d.tenant_id "
             "  AND cn.notice_id = d.notice_id "
@@ -826,11 +844,12 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
         suppression_by_person = {
             (str(nid), member_ref): suppressions
             for (nid, member_ref, _, _, _, _, _, suppressions, _, _live,
-                 _no_phone) in rows
+                 _no_phone, _ended_unsent) in rows
         }
         candidates = []
         for (nid, member_ref, reached, any_closed, all_closed, any_dead,
-             any_unknown, suppressions, unknown, live, no_phone) in rows:
+             any_unknown, suppressions, unknown, live, no_phone,
+             ended_unsent) in rows:
             if str(nid) in terminal_unreadable or \
                     (str(nid), member_ref) in terminal_withdrawn:
                 continue
@@ -866,12 +885,12 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
                 continue
             candidates.append((str(nid), member_ref, any_closed, all_closed,
                                any_dead, any_unknown, suppressions, live,
-                               False))
+                               False, ended_unsent, no_phone))
         # a clock-ended notice's people (#483) carry no live channel: the
         # notice has ended, and design A owes each of them now
         candidates.extend(
             (nid, ref, False, False, False, False,
-             suppression_by_person.get((nid, ref)), False, True)
+             suppression_by_person.get((nid, ref)), False, True, False, False)
             for nid, ref in sorted(terminal_set))
         if not candidates:
             return []
@@ -884,7 +903,7 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
         # direct/named-notice call still raises the typed ValueError below.
         suppression_survives: dict[tuple[str, str], bool] = {}
         suppression_bad = set()
-        for (nid, member_ref, _, _, _, _, suppressions, _, _) in candidates:
+        for (nid, member_ref, _, _, _, _, suppressions, _, _, _, _) in candidates:
             if not suppressions:
                 continue
             try:
@@ -980,7 +999,8 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
                     f"({type(exc).__name__}); no task was opened")
     unreached = []
     for (nid, member_ref, any_closed, all_closed, any_dead, any_unknown,
-         suppressions, live, dispatch_ended) in candidates:
+         suppressions, live, dispatch_ended, ended_unsent,
+         no_phone) in candidates:
         if nid in refused:
             # **THE REFUSAL SURFACES ITS PEOPLE, AND ALL OF THEM.** Not the
             # named ghost alone: with `_high_need` refused there is no
@@ -1015,11 +1035,16 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
             reason = ("channel_failed" if any_dead else
                       "outcome_unknown" if any_unknown else
                       "unreached_timeout")
-        elif (suppressions and (mark or not live)
+        elif (suppressions and (not ended_unsent or (mark and no_phone))
+              and (mark or not live)
               and suppression_survives[(nid, member_ref)]):
             # beside a live channel only for the high-need person whose
             # missing phone is the lapse (the founder, 24 Nov); otherwise
-            # only when nothing of hers is live (#512, round one's F1)
+            # only when nothing of hers is live (#512, round one's F1), and
+            # never when an ended non-confession notice withdrew every
+            # sendable leg unsent beside a mint suppression (#904), unless
+            # that missing phone on an overriding notice is itself the lapse
+            # for a high-need person (#937)
             reason = "endpoint_suppressed"
         else:
             continue
