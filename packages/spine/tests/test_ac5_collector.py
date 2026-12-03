@@ -349,6 +349,13 @@ class CollectorRoutes(unittest.TestCase):
         self.assertIs(got, sentinel_run)
         mock_collect.assert_called_once()
 
+    def test_completed_native_refusal_handles_one_shot_iterators_and_empty_or_invalid_inputs(self):
+        self.assertTrue(ac5_collector._completed_native_refusal(iter(ac5_collector.REFUSAL)))
+        self.assertTrue(ac5_collector._completed_native_refusal(frame for frame in ac5_collector.REFUSAL))
+        for bad in (iter(()), (frame for frame in ()), None, "not-a-stream", {"events": ac5_collector.REFUSAL}):
+            with self.subTest(bad=bad):
+                self.assertFalse(ac5_collector._completed_native_refusal(bad))
+
 
 _BASELINE_CAMPAIGN_PAIR = None
 

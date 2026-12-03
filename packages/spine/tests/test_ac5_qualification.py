@@ -347,3 +347,36 @@ class AC5Qualification(unittest.TestCase):
         )
         self.assertEqual(outcome, "inconsistent")
         self.assertIn("probe_reopened", problem)
+
+    def test_check_campaign_handles_one_shot_iterators_and_empty_or_invalid_runs(self):
+        expected_stats, expected_failures = ac5.check_campaign(self.runs)
+        self.assertEqual(expected_failures, [])
+
+        # Multi-run one-shot iterator and generator match list input identically.
+        for label, iterable in (
+            ("iterator", iter(self.runs)),
+            ("generator", (r for r in self.runs)),
+        ):
+            with self.subTest(multi=label):
+                stats, failures = ac5.check_campaign(iterable)
+                self.assertEqual(failures, [])
+                self.assertEqual(stats, expected_stats)
+
+        # Single-element generator evaluates the run and still reports missing runs.
+        single_stats, single_failures = ac5.check_campaign(r for r in self.runs[:1])
+        self.assertEqual(len(single_stats), 5)
+        self.assertEqual(sum(g["timed"] for g in single_stats), 260)
+        self.assertTrue(any("Expected 3 distinct named executions" in f for f in single_failures), single_failures)
+
+        # Empty one-shot iterator / generator and invalid inputs fail closed.
+        for label, bad_runs in (
+            ("empty_iterator", iter(())),
+            ("empty_generator", (r for r in ())),
+            ("none", None),
+            ("str", "fictional-run"),
+            ("dict", {"runs": self.runs}),
+        ):
+            with self.subTest(bad=label):
+                stats, failures = ac5.check_campaign(bad_runs)
+                self.assertEqual(stats, [])
+                self.assertTrue(any("Expected 3 distinct named executions" in f for f in failures), failures)

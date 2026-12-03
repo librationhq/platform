@@ -580,6 +580,78 @@ class SourceChronology(unittest.TestCase):
                 self.assertEqual((b.minimum, b.maximum, b.missing_read), (outage_level, refusal_level, True))
                 self.assertEqual(res.summary(half_run, earlier.fixture_key)["status"], "incomplete or inconsistent")
 
+    def test_resolve_campaign_handles_one_shot_iterators_and_empty_or_invalid_runs(self):
+        run_a, planned = _make_valid_run("fictional-iter-a", count=2, base_ns=1_000)
+        run_b, _ = _make_valid_run("fictional-iter-b", count=2, base_ns=50_000)
+
+        # Empty tuple / empty one-shot iterator / empty generator fail closed.
+        for label, empty_runs in (
+            ("empty_tuple", ()),
+            ("empty_iterator", iter(())),
+            ("empty_generator", (r for r in ())),
+        ):
+            with self.subTest(empty=label):
+                chronos, failures = chronology.resolve_campaign(empty_runs, planned)
+                self.assertEqual(chronos, [])
+                self.assertTrue(failures, f"{label} must fail closed")
+
+        # Invalid non-sequence or unordered inputs fail closed without raising.
+        for label, bad_runs in (
+            ("none", None),
+            ("int", 42),
+            ("str", "fictional-run"),
+            ("bytes", b"fictional-run"),
+            ("dict", {"runs": [run_a]}),
+            ("set", frozenset({"fictional-run"})),
+        ):
+            with self.subTest(invalid=label):
+                chronos, failures = chronology.resolve_campaign(bad_runs, planned)
+                self.assertEqual(chronos, [])
+                self.assertTrue(failures, f"{label} must fail closed")
+
+        # Single-element generator matches tuple resolution for both valid and broken runs.
+        tuple_ok = chronology.resolve_campaign((run_a,), planned)
+        gen_ok = chronology.resolve_campaign((r for r in (run_a,)), planned)
+        self.assertEqual(gen_ok, tuple_ok)
+        self.assertEqual(len(gen_ok[0]), 1)
+        self.assertEqual(gen_ok[1], [])
+
+        broken = replace(
+            run_a,
+            observations=(replace(run_a.observations[0], fixture_key="fictional-unplanned"), run_a.observations[1]),
+        )
+        tuple_bad = chronology.resolve_campaign((broken,), planned)
+        gen_bad = chronology.resolve_campaign((r for r in (broken,)), planned)
+        self.assertEqual(gen_bad, tuple_bad)
+        self.assertEqual(len(gen_bad[0]), 1)
+        self.assertTrue(gen_bad[1])
+
+        # Multi-run generator preserves both passes (cross-run future receipt, duplicate run_id, replay).
+        tuple_multi = chronology.resolve_campaign((run_a, run_b), planned)
+        gen_multi = chronology.resolve_campaign((r for r in (run_a, run_b)), planned)
+        self.assertEqual(gen_multi, tuple_multi)
+        self.assertEqual(len(gen_multi[0]), 2)
+        self.assertEqual(gen_multi[1], [])
+
+        future_on_a = replace(
+            run_a,
+            observations=(
+                replace(
+                    run_a.observations[0],
+                    observed_queue=(*run_a.observations[0].observed_queue, run_b.observations[0].intake_id),
+                ),
+                run_a.observations[1],
+            ),
+        )
+        chronos_fut, failures_fut = chronology.resolve_campaign((r for r in (future_on_a, run_b)), planned)
+        self.assertEqual(len(chronos_fut), 2)
+        self.assertTrue(any("before its intake" in f for f in failures_fut), failures_fut)
+
+        cloned = replace(run_a, run_id="fictional-iter-clone")
+        chronos_replay, failures_replay = chronology.resolve_campaign(iter((run_a, cloned)), planned)
+        self.assertEqual(len(chronos_replay), 2)
+        self.assertTrue(any("replayed intake receipt across runs" in f for f in failures_replay), failures_replay)
+
 
 if __name__ == "__main__":
     unittest.main()

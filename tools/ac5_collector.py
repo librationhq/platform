@@ -11,11 +11,11 @@ from __future__ import annotations
 import json
 import os
 import time
+from collections.abc import Callable, Iterable, Mapping, Set as AbstractSet
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, fields, is_dataclass
 from functools import partial
 from threading import Event, Lock
-from typing import Callable, Iterable
 
 from fastapi.testclient import TestClient
 
@@ -49,8 +49,14 @@ class Receipt:
 
 def _completed_native_refusal(events):
     """The fictional no-content refusal must be a complete Messages stream."""
+    if (
+        isinstance(events, (str, bytes, bytearray, memoryview, Mapping, AbstractSet))
+        or not isinstance(events, Iterable)
+    ):
+        return False
+    raw_events = tuple(events)
     try:
-        frames = [json.loads(raw) for raw in events]
+        frames = [json.loads(raw) for raw in raw_events]
     except (ValueError, TypeError):
         return False
     if (not all(isinstance(frame, dict) for frame in frames)
@@ -58,7 +64,7 @@ def _completed_native_refusal(events):
         return False
     message = frames[0].get("message")
     return (isinstance(message, dict) and message.get("content") == []
-            and _anthropic_refused(events))
+            and _anthropic_refused(raw_events))
 
 
 class Fault:

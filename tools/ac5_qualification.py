@@ -7,6 +7,7 @@ import argparse
 import json
 import math
 from collections import Counter
+from collections.abc import Iterable, Mapping, Set as AbstractSet
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -220,6 +221,12 @@ def check_case(fixture, observation):
 
 def check_campaign(runs):
     """Return separate per-condition statistics and every transcript failure."""
+    if (
+        isinstance(runs, (str, bytes, bytearray, memoryview, Mapping, AbstractSet))
+        or not isinstance(runs, Iterable)
+    ):
+        return [], [f"Expected {RUN_COUNT} distinct named executions"]
+    runs = tuple(runs)
     planned = {fixture.key: fixture for fixture in fixtures()}
     bad_run_ids = any(
         not isinstance(run.run_id, str) or not run.run_id.strip() or run.run_id != run.run_id.strip()

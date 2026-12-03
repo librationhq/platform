@@ -566,6 +566,14 @@ def load_transcript(path: Path) -> tuple[ChronologyRun, ...]:
 
 def resolve_campaign(runs, planned) -> tuple[list[Chronology], list[str]]:
     """Resolve all runs in a transcript, enforcing cross-run receipt and event uniqueness."""
+    if (
+        isinstance(runs, (str, bytes, bytearray, memoryview, Mapping, AbstractSet))
+        or not isinstance(runs, Iterable)
+    ):
+        return [], ["unknown order, missing or invalid runs sequence"]
+    runs = tuple(runs)
+    if not runs:
+        return [], ["unknown order, missing or empty runs sequence"]
     all_receipts_ci = {
         row.intake_id.casefold()
         for run in runs
