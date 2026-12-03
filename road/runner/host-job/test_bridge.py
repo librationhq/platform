@@ -147,6 +147,30 @@ sys.stdout.buffer.write(header + payload)
         with self.assertRaises(Refusal):
             project("vitest", 0, vitest.encode(), None, self.comparator)
 
+    def test_vitest_preserves_expected_failures_and_ordinary_failures(self):
+        from evidence import Refusal, project
+        green = "Test Files  1 passed (1)\nTests  1 passed | 1 expected fail | 1 skipped | 1 todo (4)\n"
+        red = "Test Files  1 failed (1)\nTests  1 failed | 1 passed | 1 expected fail | 1 skipped | 1 todo (5)\n"
+        for status, receipt in ((0, green), (1, red)):
+            with self.subTest(status=status):
+                projected = project("vitest", status, receipt.encode(), None, self.comparator)
+                self.assertEqual(projected, [" " + row for row in receipt.splitlines()])
+                with self.assertRaises(Refusal):
+                    project("vitest", 1 - status, receipt.encode(), None, self.comparator)
+
+    def test_vitest_expected_failure_category_requires_its_own_exact_tests_count(self):
+        from evidence import Refusal, project
+        for files, tests in (
+            ("1 passed | 1 expected fail (2)", "1 passed | 1 expected fail (2)"),
+            ("1 passed (1)", "1 passed | 1 expected fail | 1 expected fail (3)"),
+            ("1 passed (1)", "1 passed | 1 expected fail (3)"),
+            ("1 passed (1)", "1 passed | 1 expected failure (2)"),
+            ("1 passed (1)", "2 expected fail (2)"),
+        ):
+            with self.subTest(files=files, tests=tests), self.assertRaises(Refusal):
+                receipt = f"Test Files  {files}\nTests  {tests}\n"
+                project("vitest", 0, receipt.encode(), None, self.comparator)
+
     def test_shape_screen_and_overflow_are_refused(self):
         from evidence import MAX_PAYLOAD, Refusal, project, unpack
         code, payload = self.suite_payload()
