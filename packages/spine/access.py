@@ -66,7 +66,8 @@ import psycopg
 from pydantic import BaseModel
 
 from packages.spine.pii import non_fictional_pii
-from packages.spine.tenancy import assert_session_tenant
+from packages.spine.tenancy import (
+    _canonical as _canonical_tenant, assert_session_tenant)
 
 MEMBER_VIEW = "access.member_view"
 EXPORT = "access.export_generated"
@@ -413,7 +414,7 @@ def seal(cur, route: str, *, tenant_id: str, seat, served=None,
 #: at most `PUBLIC_READ_SEAL_LIMIT` staged rows per `(tenant_id, route, subjects)`
 #: within `PUBLIC_READ_SEAL_WINDOW`, so a fetch loop on one public link cannot
 #: grow the append-only chain unboundedly while ordinary reads still seal.
-PUBLIC_READ_SEAL_LIMIT = 5
+PUBLIC_READ_SEAL_LIMIT = 10
 PUBLIC_READ_SEAL_WINDOW = "1 hour"
 
 
@@ -440,7 +441,7 @@ def seal_page(route: str, *, tenant_id: str, subjects: dict) -> None:
         canonical = _canonical_subjects(subjects)
         subjects_json = json.dumps(canonical, sort_keys=True,
                                    separators=(",", ":"))
-        lock_scope = f"access_seal:{str(tenant_id).lower()}:{route}"
+        lock_scope = f"access_seal:{_canonical_tenant(tenant_id)}:{route}"
         with psycopg.connect(os.environ["SPINE_DATABASE_URL"],
                              autocommit=True) as conn:
             with conn.transaction():

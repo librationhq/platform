@@ -19,6 +19,7 @@ from fastapi.testclient import TestClient
 
 from packages.spine import access, record_requests
 from packages.spine.api import ask_door, receipt_door
+from packages.spine.tenancy import _canonical as _canonical_tenant
 from packages.spine.tests import test_tenancy_guard
 
 api = import_module("packages.spine.api.app")
@@ -150,7 +151,7 @@ class _FakeCursor:
             visible = self.conn.store.rows + self.conn._tx_rows
             matched = [
                 row for row in visible
-                if row["tenant_id"].lower() == tenant_id.lower()
+                if _canonical_tenant(row["tenant_id"]) == _canonical_tenant(tenant_id)
                 and row["literal"] == literal
                 and row["card_id"] is None
                 and row["created_at"] >= cutoff
@@ -200,8 +201,11 @@ class PublicDoorSealRestraintTest(unittest.TestCase):
         self.client = self.enterContext(
             TestClient(api.app, raise_server_exceptions=False))
 
-    def test_public_doors_cap_repeated_fetches_under_fifty_and_keep_second_fetch_sealed(self):
-        self.assertGreaterEqual(access.PUBLIC_READ_SEAL_LIMIT, 2)
+    def test_public_doors_cap_repeated_fetches_under_fifty_and_keep_lifecycle_fetches_sealed(self):
+        # Must stay >= 7 so a reporter's 7-step report-to-close receipt
+        # lifecycle (test_member_door) seals every step, and < 50 so a
+        # 50-fetch loop (test_access_seal_attack_1105::test_7) is bounded.
+        self.assertGreaterEqual(access.PUBLIC_READ_SEAL_LIMIT, 7)
         self.assertLess(access.PUBLIC_READ_SEAL_LIMIT, 50)
         receipt = receipt_door.token(TENANT_A, REPORT_1)
         status = receipt_door.Status("received", CARD_A, None, None)
@@ -235,6 +239,37 @@ class PublicDoorSealRestraintTest(unittest.TestCase):
         self.assertEqual(len(self.store.locks), 100)
         self.assertTrue(all(is_local for _t, is_local in self.store.set_config_calls),
                         "set_config must be transaction-local (true)")
+
+    def test_seven_step_lifecycle_seals_every_fetch_and_eleventh_fetch_skips(self):
+        receipt = receipt_door.token(TENANT_A, REPORT_1)
+        status = receipt_door.Status("received", CARD_A, None, None)
+        with (patch.object(api, "_conn") as receipt_conn,
+              patch.object(receipt_door, "status", return_value=status)):
+            receipt_conn.return_value.__enter__.return_value = self.read_conn
+            for step in range(1, 11):
+                before = len(self.store.rows)
+                resp = self.client.get(f"/r/{receipt}")
+                self.assertEqual(resp.status_code, 200)
+                self.assertEqual(len(self.store.rows) - before, 1,
+                                 f"fetch #{step} should still stage one access seal")
+            before_eleventh = len(self.store.rows)
+            resp = self.client.get(f"/r/{receipt}")
+            self.assertEqual(resp.status_code, 200)
+            self.assertEqual(len(self.store.rows), before_eleventh,
+                             "fetch #11 should skip staging after reaching limit 10")
+
+    def test_canonical_tenant_uuid_forms_share_one_advisory_lock_and_cap(self):
+        hyphenated = TENANT_A
+        uppercase = TENANT_A.upper()
+        hyphenless = TENANT_A.replace("-", "")
+        variants = (hyphenated, uppercase, hyphenless)
+        for idx in range(access.PUBLIC_READ_SEAL_LIMIT + 3):
+            access.seal_page("GET /r/{receipt}",
+                             tenant_id=variants[idx % len(variants)],
+                             subjects={"report": [REPORT_1]})
+        self.assertEqual(len(self.store.rows), access.PUBLIC_READ_SEAL_LIMIT)
+        self.assertEqual(len(set(self.store.locks)), 1,
+                         f"UUID format variants produced distinct locks: {self.store.locks}")
 
     def test_second_fetch_still_reaches_stage_and_fails_open_like_W11(self):
         receipt = receipt_door.token(TENANT_A, REPORT_1)
