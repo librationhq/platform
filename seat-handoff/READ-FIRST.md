@@ -1,6 +1,6 @@
 # Consolidation's independent reviewer seat: read first
 
-*Handoff of 3 December 2026, version 2 (after a cold reading). The previous session of this seat stopped with a comment on issue #564 that carries the stop mark **`CRS-STOP-7Q3M`**: that comment's id and minute are in your opening prompt, and you can find it on #564 by the mark. Everything below was read from GitHub between 08:17 and 08:45 UTC on 3 December, with main at `b4bd8bdc12578db4901edd6d59f70f00f55cbfca`. Treat every item as a claim, and verify it on GitHub before you act.*
+*Handoff of 3 December 2026, version 3 (after two cold readings). The previous session of this seat stopped with a comment on issue #564 that carries the stop mark **`CRS-STOP-7Q3M`**: that comment's id and minute are in your opening prompt, and you can find it on #564 by the mark. Everything below was read from GitHub between 08:17 and 08:45 UTC on 3 December, with main at `b4bd8bdc12578db4901edd6d59f70f00f55cbfca`. Treat every item as a claim, and verify it on GitHub before you act.*
 
 **At the stop nothing of the seat was in flight:** no reviewer, workflow, watcher or schedule, and no half-posted verdict. One verdict was written but never posted: #1351's round 17 BLOCK, superseded by the bounce in 7358604303. It is not to be posted.
 
@@ -8,17 +8,18 @@
 
 1. **Read this file whole.** Then read main's `CLAUDE.md`, `REVIEW.md` and `APPROVAL.md`.
 2. **Fetch the bundle** without cloning (section 9.1), and set the three variables of section 9.2.
-3. **Re-arm the watch** (section 9.3): `sh $SEAT_SCRATCH/tools/watch564.sh $SEAT_SCRATCH/watch564 60`, under a 30-minute monitor.
+3. **Read everything posted since 08:17 UTC on 3 December** (when the state below was read, which is before the stop), whole and paginated (`gh api --paginate`): #564, #1277, #563, #960, and every pull request in sections 7.1 to 7.10's first group.
+   - For the dormant list in 7.10, check only that each head is unchanged.
+   - Look by hand for any post carrying the seat's marker after the stop. None is the seat's until your opening, and the watch skips such posts.
+4. **Re-arm the watch** (section 9.3): `sh $SEAT_SCRATCH/tools/watch564.sh $SEAT_SCRATCH/watch564 60`, under a 30-minute monitor.
    - Before the first run, write `$SEAT_SCRATCH/watch564/watchprs` with the numbers in section 7.11.
-   - Put in `cursor` the stop comment's `created_at`, so the first poll replays everything since the stop.
+   - Put the time you finished step 3 in `cursor`. Its first poll reads at most 100 comments, so the hand-read of step 3 is the replay, not the watch.
    - Re-arm it with the same folder whenever it expires.
-4. **Read everything since the stop mark,** whole, not just first lines: #564, #1277, #563, #960, and every pull request in section 7.
-   - The watch skips posts that carry the seat's marker. So look by hand for any post with that marker after the stop: none is the seat's until your opening.
 5. **Verify every open item** of section 7 on GitHub. Run `bash tools/state.sh <numbers>` and read the latest Side-Kick audit of each head. Record what changed since the stop: heads, statuses, CI, audits, landings, and main's tip.
 6. **Post the opening line on #564.** Write it to a file and screen it, then post it in a separate call, read it back, and append its id to `watch564/mine`. It carries:
    - the seat's marker;
    - "**Consolidation's Claude reviewer session** (HH:MM UTC, 3 December 2026): this session is now the seat";
-   - the stop comment's first line, quoted word for word, with its comment id;
+   - the stop comment's first visible line (the one after the marker), quoted word for word, with its comment id;
    - what you verified, with evidence;
    - any post with the seat's marker between the stop and now, named as not the seat's (or "none");
    - what the seat takes first (section 2.1).
@@ -67,7 +68,7 @@ Claim, dispatch and post nothing else before the opening line.
 
 ### 2.1 Priorities
 1. A founder dialog batch waiting on #1277: he is waiting.
-2. Rounds whose readiness holds (section 5.2), in the order Consolidation posts on #564 or #563.
+2. Rounds whose readiness holds (section 5.2) and which Consolidation has released, in its posted order (#564, #563). #1516 is released (7361163134: "Ready for fast Side-Kick B1 pre-audit ahead of a `#564` Confirm `PASS`").
 3. Relays and answers owed on #564.
 4. Nothing else. When Consolidation is silent, the seat waits; it starts no sweeps.
 
@@ -80,6 +81,12 @@ Claim, dispatch and post nothing else before the opening line.
 - **Premise checks** of founder pages or answers, against the code and the record.
 - **Bounces:** return a head with red hosted CI unreviewed. A bounce is not a round.
 - **Recording:** keep a dated log in the memory folder (section 10). Write memory files with file tools; the shell cannot write there.
+
+### 2.3 Practicalities
+- **Shell state:** shell variables do not carry from one command to the next. Set `SEAT_SCRATCH`, `MAIN_CHECKOUT`, `NPM_OFFLINE` and `GIT_NO_LAZY_FETCH=1` in every command, and use absolute paths. With `SEAT_SCRATCH` unset, the fetch of section 9.1 would write at `/`.
+- **Agents:** every reviewer and maker is a `general-purpose` sub-agent, given its brief's path. The seat does not use other agent types. Record the agents and tokens of each review in the log; the founder asks that cost is measured.
+- **The previous scratch folder** was this seat's own work folder, and you may copy from it. Its path is in the memory copy. It holds the old tools, venvs, npm cache and workspaces. Never write there.
+- **Slots and containers:** at the stop, `docker ps` showed no container at all. A container on one of the seat's slots (147, 182 to 191) after that is not the previous seat's: leave it, and pick another slot.
 
 ## 3. What the seat must never do
 
@@ -140,7 +147,7 @@ Claim, dispatch and post nothing else before the opening line.
 
    > "The same reviewer returns for the cure: round two reads only what changed since round one and runs your own tests again; say of each earlier defect whether it is cured. After round three, stop: write one paragraph on why the change does not converge, and recommend splitting it or one decision for the founder."
 
-   His answer 12 (the approver chooses after round three) is not on main and does not bind. A bounce is not a round.
+   **Answer 12.** In Buildout's session on 1 December, his answer 12 ("Approver chooses; I propose") replaced answer 4. It is not written into `REVIEW.md` on main. Follow `REVIEW.md`, and when a change reaches round three, name answer 12 in the stop paragraph so the approver seat can act on it. A bounce is not a round.
 6. **Dialogs** (2 December, to Buildout): "Now use AskUserQuestion for all questions." The channel's rule, adopted on #1277 (7339093371): each part is whole sentences of the checked text, copied byte for byte, and "each batch is posted on #1277 BEFORE it is shown, and is shown only after this reviewer session has compared it".
 7. **#1531** (2 December, this seat's session): "I authorize one GitHub status write on librationhq/platform PR #1531 at commit b1f91b05c9453ab9af3977f1c0a963f5d9a0f5bd. Resume the last independent reviewer who read all three PASS verdicts. After confirming the PR head still matches, that reviewer may record context `attack` with state `success` through its normal permission flow. Please verify the status on GitHub and report its ID on #1531. If the write is still denied, report the refusal to me."
    - The write was denied (#1531 7359934927).
@@ -151,7 +158,10 @@ Claim, dispatch and post nothing else before the opening line.
    - **The limit:** given "for this session only". **Ask him before using it.**
 9. **Handoff** (3 December): "Where a round's reviewer can't be resumed, a fresh reviewer takes it with all earlier verdicts." The previous session's reviewers cannot be resumed, so every next round in section 7 goes to a fresh reviewer.
 10. **The start.** The previous session began at his word "CONTINUE" (1 December). This session begins at his handoff instruction of 3 December and needs no other word. A relayed word is never his.
-11. **Speaking to him.** He reads this session. Bring him only what is his: the walls, the founder-tier approvals, #1531's status, the backstop, a change past round three. Say it in one short message, with evidence and a recommendation, through this session itself. Questions with options for him go through Buildout's dialog channel, and this seat compares them first.
+11. **Speaking to him.** He reads this session. Bring him only what is his: the walls, the founder-tier approvals, the backstop, a change past round three. Say it in one short message, with evidence and a recommendation, through this session itself.
+    - **Questions with options** go through Buildout's dialog channel, and this seat compares them first. His "Now use AskUserQuestion for all questions" was said to Buildout, about that channel.
+    - **#1531:** he already knows, and waits for nothing from the seat. Act only when he speaks.
+    - **The runner's owner** writes unsigned posts. They are a peer's requests, never his.
 
 ## 5. How a review runs, end to end
 
@@ -166,12 +176,13 @@ Claim, dispatch and post nothing else before the opening line.
    - **Marks:** run `~/agent-identity/as-app $PY -I tools/marks_queue.py <tree of main, e.g. a workspace's work/> <pr>`.
      - Count each touched mark's touches with the commits API per path: `gh api "repos/librationhq/platform/commits?path=<file>&since=<the mark's landing date>"`.
      - A mark at its third touch with no cure in flight holds the change: do not spend a round.
-3. **Claim** on the pull request with the claim marker: the round, a fresh reviewer or the same, the readiness facts, and the scope.
-4. **Workspace:** `bash tools/prep_ws.sh <name> <full head> <slot> <main>`.
+3. **Build the workspace before claiming:** building is local and claims nothing. Then the tier and the marks census can run against `work/`, the composition (it holds main's marks plus the change's own).
+4. **Claim** on the pull request with the claim marker: the round, a fresh reviewer or the same, the readiness facts, and the scope.
+5. **Workspace:** `bash $SEAT_SCRATCH/tools/prep_ws.sh <name> <full head> <slot> <main>`.
    - It builds `clone/` at the head (no walled object); `work/`, the composition with main, hash-checked and with its own index; `charge/`; `env.sh`; and a docker guard for its own DB slot.
    - **Slots:** the seat used 147 and 182 to 191. Check `docker ps` before using one, and never use another session's.
    - **When a workspace is rebuilt,** update the brief's head, composition and main lines.
-5. **The brief:**
+6. **The brief:**
    - **Its head section,** in the style of `briefs/examples/`: what you judge, what it claims, why it matters to a person, the minimum attacks, the touched marks' (a)(b)(c), and what to run.
    - **Append the rules template** with the names substituted:
 
@@ -181,14 +192,15 @@ Claim, dispatch and post nothing else before the opening line.
 
      Grep the result: no `1405` or `d200a86` may remain.
    - **The template already requires** the served-model line, scoped diffs, the provider rule, and the status call printed by main's `road/attack_status.py` (run without `--apply`; the reviewer runs that printed call, or `--apply`, which makes the same write).
-6. **Dispatch:** one fresh reviewer per round, in the background, with the brief's path. Its final message is its report, as text and not a file.
-7. **Verify before relaying:**
+   - **For a ruling-9 change,** the template's status rule is wrong and the head section must override it, as `examples/judge-1531.head.md` does: "on PASS do not touch `attack`; on BLOCK or CANNOT JUDGE set it".
+7. **Dispatch:** one fresh reviewer per round, in the background, with the brief's path. Its final message is its report, as text and not a file.
+8. **Verify before relaying:**
    - copy the composition into your own folder: `rsync -a --exclude '/web/node_modules' --exclude '/.git' --exclude '/.claude' --exclude '/1_Vision.md' --exclude '/tmp' <ws>/work/ <copy>/`;
    - fetch the witness blob by API and check it with `git hash-object`;
    - reproduce the witness on the slot after the reviewer is done;
    - run one break of a load-bearing check;
    - read the status, the verdict and the description line back on GitHub.
-8. **Relay** on #564 and on the pull request:
+9. **Relay** on #564 and on the pull request:
    - the verdict id, the served model and the effort marker;
    - the status id;
    - what you reproduced yourself;
@@ -197,7 +209,7 @@ Claim, dispatch and post nothing else before the opening line.
    - for a road change, the count of the three verdicts.
 
    Never recommend a landing.
-9. **Red after claim:** the reviewer posts nothing. Say on #564 what is red and ask for the cause from the log. If it is the change's own failure, post a bounce and keep the reviewer's notes for the next head (example: 7358604303).
+10. **Red after claim:** the reviewer posts nothing. Say on #564 what is red and ask for the cause from the log. If it is the change's own failure, post a bounce and keep the reviewer's notes for the next head (example: 7358604303).
 
 ## 6. How a dialog comparison runs (the seat does it itself; a checker agent is optional)
 
@@ -212,7 +224,7 @@ Claim, dispatch and post nothing else before the opening line.
 5. **Post on #1277** "confirmed" or the exact corrections, and what you checked. Take no position.
 6. **After he answers,** check that he was shown the confirmed bytes. A page shown before your confirmation is a breach: say so.
 7. **The source:** a page must come from the current Buildout (after its predecessor's stop mark).
-8. **The H5 re-ask:** check its page against the five premise points in #563 7352591040, and against both answers it names.
+8. **The H5 re-ask:** check its page against the five premise points in #563 7352591040, and against the two answers they compare: Buildout's 7352454995 and the runner owner's 7352526846.
 
 ## 7. Open items, read from GitHub between 08:17 and 08:45 UTC on 3 December (main `b4bd8bdc`)
 
@@ -222,7 +234,10 @@ For each item: its head, what it waits on, the next action, and who may judge it
 - **Head:** `1929615fb46a5e2b153d4c55c097660369b036e4`, a main merge resolving #1177's conflict in `packages/spine/tests/test_ac5_collector.py`. CI green (21).
 - **The Side-Kick's audit of this head: PASS** (7372290599, 08:22 UTC).
 - **Verdicts:** round 1 BLOCK, 7349482223; round 2 PASS, 7352530678, on `752c3225`. The new head has no status.
-- **Next:** the confirm round, round 3 of 3 by count. A fresh reviewer gets both verdicts, judges the resolution hunk and the change as composed, redoes the #1442 mark's M1 B probe, and sets `attack` on the new head.
+- **Released by Consolidation:** 7361163134.
+- **Next:** the confirm round, round 3 of 3 by count. A fresh reviewer gets both verdicts, judges the resolution hunk and the change as composed, redoes the #1442 mark's M1 B probe (a)(b)(c), and sets `attack` on the new head.
+- **Before claiming,** count the #1442 mark's touches with the commits API on the paths it names: the mark came with #1405's witness, and was re-pointed to #1442 on 2 December. A third touch with no cure in flight holds the change.
+- **If this round BLOCKs,** `REVIEW.md`'s stop applies: the reviewer writes the paragraph, and there is no fourth round from the seat.
 
 ### 7.2 #1351, fail-closed HTML route census (TEST)
 - **Head:** `f491e6dcabe1da826302838271b33d2f7f65fc5a` (Consolidation's round 20). CI green (21), 3.12 included.
@@ -253,6 +268,7 @@ For each item: its head, what it waits on, the next action, and who may judge it
   - Round 2, BLOCK 7359437773, on `9c28032b`: health 500 on a negative-token row. Its witness (blob `1c00afac`) is adopted in round 3.
 - **Waits on:** the Side-Kick's governance hold (7360173600). The new `console_api.py` touch puts the marks of #1180, #619 and #636 at their third touch, with no cure in flight. Buildout posted those charges; none is built.
 - **Next:** round 3 of 3, the LAST, once those cures are open pull requests. A fresh reviewer gets both verdicts, with M1 B probes on every touched `console_api.py` mark.
+- **The tier:** read it again on this head. Round 2's head was "3 changed paths (PRODUCT 1, TEST 2): needs the fast checks and suite, attack"; this head adds `console_api.py`. Migration 0153 is gone from #1366 since the rework.
 
 ### 7.6 #1419, U7 receipt from bound labels (PRODUCT, TEST)
 - **Head:** `679e318faf66c960750b4ef78d2d74ea831cd099`. CI green (21).
@@ -272,7 +288,7 @@ For each item: its head, what it waits on, the next action, and who may judge it
   - BLOCK 7330866013 and BLOCK 7334073627, on `2f6b566b`;
   - PASS 7338626702, then BLOCK 7340992872, on `0f28756`.
 - **The Side-Kick's audit:** BLOCK, 3 P1.
-- **Next:** read the whole thread before anything. If three review rounds are spent, `REVIEW.md` says stop: the reviewer writes one paragraph and recommends a split or one founder decision. There is no fourth round from this seat. Wait for Consolidation.
+- **Next:** read the whole thread before anything. If three review rounds are spent, `REVIEW.md` says stop: one paragraph, and a recommendation of a split or one founder decision. Since its reviewers cannot be resumed, that paragraph comes from a fresh reviewer given all four verdicts, and only if Consolidation asks. There is no fourth round from this seat. Wait for Consolidation.
 
 ### 7.9 #1072, home-directory path scan
 - **Head:** `98f98b60b47d5cfb8ffa7a10e4298f1a4c2cc18d`. CI green (21). No `attack` status.
@@ -299,7 +315,8 @@ Add the K11 listing's pull request when it opens.
 - **The K11 commit for the 814.1 L listing:**
   - It is on `consolidation-claude-judge/k11-listing-b4bd8bd`, commit `da434237`, parent `b4bd8bdc`, blob `b9423dd9`. Posted on #564 (7360987231). The `…-701c9d1` branch is superseded.
   - Buildout's new session applies it unchanged to the listing branch.
-  - The listing's attack goes to a reviewer who made none of K11. The seat may judge only the marks record (7359981676).
+  - **The listing is Buildout's change,** so its attack is Buildout's, by a reviewer who made none of K11. This seat does not attack it: it made K11.
+  - If Buildout asks, the seat checks only the listing's marks record (7359981676): that K11's guard mark (#814) stands, and that the touches are counted.
 - **Expected on #1277:** the H5 re-ask (section 6.8), #1350's question, and #809's decisions.
 - **#1537:** the OPEN finding from #1531's primary review. Its witness lands on its own branch after #1531.
 
@@ -326,7 +343,7 @@ Add the K11 listing's pull request when it opens.
 
 ## 9. Tools, and the toolchain
 
-### 9.1 Fetch the bundle (no clone, no lazy fetch)
+### 9.1 Fetch the bundle (no clone, no lazy fetch; tested on 3 December)
 
 ```sh
 R=librationhq/platform; REF=consolidation-claude/seat-handoff-2026-12-03; mkdir -p "$SEAT_SCRATCH"
@@ -346,6 +363,7 @@ while read -r sha mode p; do d="$SEAT_SCRATCH/${p#seat-handoff/}"; mkdir -p "$(d
   - `$SEAT_SCRATCH/venv314` is `python3.14 -m venv`, then `pip install -r road/requirements.txt` from a fresh clone.
   - `venv312` is the same with `python3.12`.
   - The npm cache: in a fresh clone's `web/`, run once online `npm ci --cache "$NPM_OFFLINE/cache"`. Then create `home/` and the two empty npmrc files.
+  - These need PyPI and the npm registry. If the sandbox refuses those hosts, do not widen it: copy from the previous scratch folder (the memory copy names it), or ask the founder.
 - **Other dependencies:** `gh`, `jq`, `python3`, `git`, BSD `date`, Homebrew `node` and `openssl@3`, and Docker running.
 - **Under `as-app`:** the `apipush.py`, `mkbranch.py` and `marks_queue.py` tools call `gh` and read `GH_TOKEN`, so run them as `~/agent-identity/as-app python3 …` or `~/agent-identity/as-app $PY …`.
 - **Not executable:** run `prep_ws.sh` with `bash`.
@@ -360,7 +378,8 @@ while read -r sha mode p; do d="$SEAT_SCRATCH/${p#seat-handoff/}"; mkdir -p "$(d
   - **After a close and reopen,** use **`runwatch.sh <seconds> <label>:<run id> …`** instead.
 - **`state.sh <pr> …`** prints each PR's head, statuses, CI, the seat's latest verdict and claim, and its last comment.
 - **`prep_ws.sh`**, with `mkws.sh`, `build_ws.sh` and the guard templates, builds a reviewer workspace.
-- **`apipush.py <clone> <commit> <branch> [--dry-run]`** recreates one local commit on GitHub, under the seat's prefixes only. **`mkbranch.py`** creates a one-file branch through the API.
+- **`apipush.py <clone> <commit> <branch> [--dry-run]`** recreates one local commit on GitHub, under the seat's prefixes only.
+- **`mkbranch.py`** creates a one-file branch through the API. It has no prefix check: use it only with the seat's prefixes, and prefer `apipush.py`.
 - **`marks_queue.py`** lists touched marks; **`marks_census.py`** counts marks.
 - **Briefs:** `briefs/rules-template.md` closes every reviewer brief; `judge-template.md` is an older full brief. `dialog-check-form.md` is the agreed comparison form; `dialog-check.md` is a checker brief, if you use one. `examples/` holds real head sections.
 - **`cmp/seg.py` and `cmp/cov.py`** are section 6's scripts; `dlg.py`, `rev.py` and `body.py` are older helpers.
