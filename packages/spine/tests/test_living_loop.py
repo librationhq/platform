@@ -78,6 +78,7 @@ import threading
 import time
 import unittest
 
+from packages.spine.tests.test_console_approve import shown_digest  # noqa: E402,E501
 from packages.spine.tests import stranger_capture as capture
 from unittest import mock
 from datetime import datetime, timedelta, timezone
@@ -863,15 +864,21 @@ class LivingLoop(unittest.TestCase):
                         f"{NOW}, sealed {deadline}")
 
         # ── ③ SIGN — the witnessed human, through hold-to-sign's own route.
+        # #493: the body is whole (the digest her seat's read serves), so
+        # the refusal below is the missing session's alone
+        self._sign_in()
+        shown = shown_digest(self.client, notice)
         self.client.cookies.clear()
         blind = self.client.post(f"/api/console/notices/{notice}/approve",
-                                 json={"reason": "no session"})
+                                 json={"reason": "no session",
+                                       "reviewed_digest": shown})
         self.assertEqual(blind.status_code, 401,
                          "an UNWITNESSED caller approved a notice")
         self._sign_in()
         signed = self.client.post(
             f"/api/console/notices/{notice}/approve",
-            json={"reason": "the outage affects every Loop Hall resident"})
+            json={"reason": "the outage affects every Loop Hall resident",
+                  "reviewed_digest": shown_digest(self.client, notice)})
         self.assertEqual(signed.status_code, 200, signed.text)
         self.assertEqual(signed.json()["approved_by"], SEAT)
 
@@ -953,7 +960,9 @@ class LivingLoop(unittest.TestCase):
         self.assertEqual(
             self.client.post(f"/api/console/notices/{followup}/approve",
                              json={"reason": "the repair window is set and "
-                                             "the hall must be told"}
+                                             "the hall must be told",
+                                   "reviewed_digest": shown_digest(
+                                       self.client, followup)}
                              ).status_code, 200)
         thrown = self.client.post(
             "/api/console/send-posture/freeze",
@@ -1429,7 +1438,9 @@ class LivingLoop(unittest.TestCase):
         self._sign_in()
         self.assertEqual(
             self.client.post(f"/api/console/notices/{notice}/approve",
-                             json={"reason": "the annex must be told"}
+                             json={"reason": "the annex must be told",
+                                   "reviewed_digest": shown_digest(
+                                       self.client, notice)}
                              ).status_code, 200)
         # A beat to ARM · DISPATCH · FOLD: the correction below can only
         # point at a SEALED event, and the sweeper's half needs this notice
@@ -1532,7 +1543,9 @@ class LivingLoop(unittest.TestCase):
         self._sign_in()
         self.assertEqual(
             self.client.post(f"/api/console/notices/{held_notice}/approve",
-                             json={"reason": "the path is dark tonight"}
+                             json={"reason": "the path is dark tonight",
+                                   "reviewed_digest": shown_digest(
+                                       self.client, held_notice)}
                              ).status_code, 200)
         with self.conn.cursor() as cur:
             # The ratified quiet-hours window, moved to cover the present
@@ -1610,7 +1623,9 @@ class LivingLoop(unittest.TestCase):
         self._sign_in()
         self.assertEqual(
             self.client.post(f"/api/console/notices/{notice}/approve",
-                             json={"reason": "the annex must be told"}
+                             json={"reason": "the annex must be told",
+                                   "reviewed_digest": shown_digest(
+                                       self.client, notice)}
                              ).status_code, 200)
 
         # ① THE WORKER'S OWN ARM STILL WORKS — the fence must not have made
@@ -2611,8 +2626,9 @@ class LivingLoop(unittest.TestCase):
         self._sign_in()
         self.assertEqual(self.client.post(
             f"/api/console/notices/{notice}/approve",
-            json={"reason": "the east corridor must be told"}).status_code,
-            200)
+            json={"reason": "the east corridor must be told",
+                  "reviewed_digest": shown_digest(self.client, notice)}
+        ).status_code, 200)
         self.assertEqual(self._beat(wire=FakeWire())["errors"], {})
         ended = self.client.post(
             f"/api/console/notices/{notice}/resolve",

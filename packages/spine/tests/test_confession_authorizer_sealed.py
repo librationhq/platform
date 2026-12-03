@@ -51,6 +51,7 @@ from packages.spine.notify.confession import mint_correction_audience
 from packages.spine.notify.draft import assess_and_draft
 from packages.spine.notify.freeze import set_freeze
 from packages.spine.protect import discharge_audience
+from packages.spine.tests.test_console_approve import shown_digest  # noqa: E402,E501
 from packages.spine.tests import db_util
 from packages.spine.tests import test_living_loop as loop
 from packages.spine.tests import test_third_party_verifier as tpv
@@ -530,9 +531,14 @@ class ConfessionAuthorizerSealed(unittest.TestCase):
         if route:
             self._sign_in(A)
             before = (self._counts(), self._state(notice))
+            # #493: read first; where the read serves no digest (nothing
+            # an approval could seal), a well-formed one, so main's own
+            # refusal answers
             r = self.client.post(
                 f"/api/console/notices/{notice}/approve",
-                json={"reason": "a refused draft keeps its own reason"})
+                json={"reason": "a refused draft keeps its own reason",
+                      "reviewed_digest": shown_digest(self.client, notice)
+                      or "0" * 64})
             self.assertEqual(r.status_code, 409, r.text)
             self.assertIn(says, r.json()["detail"])
             self.assertNotIn(self._NA1_SAYS, r.json()["detail"])

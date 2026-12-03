@@ -516,9 +516,17 @@ class EntranceOpener(unittest.TestCase):
 
         # ── (c) PROTECT BY THE PRODUCT: approve, send, the notice ends.
         self._sign_in()
+        # #493: the seat reads the card's notices first and signs what it
+        # read (the case room's own read, through the route)
+        read = self.client.get(f"/api/console/cards/{card}/notices")
+        self.assertEqual(read.status_code, 200, read.text)
+        [shown] = [n for n in read.json()["notices"]
+                   if n["notice_id"] == notice]
         r = self.client.post(f"/api/console/notices/{notice}/approve",
                              json={"reason": "the people who use this "
-                                             "entrance must be told"})
+                                             "entrance must be told",
+                                   "reviewed_digest": shown[
+                                       "reviewed_digest"]})
         self.assertEqual(r.status_code, 200,
                          f"the seat's approval was refused: {r.text}")
         out, wire = self._beat(now=later)

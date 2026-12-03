@@ -54,6 +54,7 @@ from packages.spine.notify.provider import SendAmbiguous  # noqa: E402
 from packages.spine.notify.send import (  # noqa: E402
     RECONCILIATION_WINDOW, record_dlr)
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.test_console_approve import shown_digest  # noqa: E402,E501
 
 T1 = db_util.TENANT
 RELEASE = "roster-withdrawn/v1"
@@ -197,7 +198,9 @@ class RosterWithdrawnAtDrive(unittest.TestCase):
     def _approve(self, notice):
         self._sign_in()
         r = self.client.post(f"/api/console/notices/{notice}/approve",
-                             json={"reason": "the outage affects this hall"})
+                             json={"reason": "the outage affects this hall",
+                                   "reviewed_digest": shown_digest(
+                                       self.client, notice)})
         self.assertEqual(r.status_code, 200, r.text)
 
     def _beat(self, clock, phones=None, mail=None):

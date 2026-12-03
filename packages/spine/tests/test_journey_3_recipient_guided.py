@@ -310,11 +310,13 @@ class RecipientGuided(unittest.TestCase):
         # notices read needs a witnessed seat, so being shown them is now
         # the seat's own act, not anyone's).
         self._sign_in()
-        shown = notices().json()["notices"][0]["words"]
+        read = notices().json()["notices"][0]
+        shown = read["words"]
         self.assertEqual(shown["source"], "notice_columns")
         approve = f"/api/console/notices/{notice}/approve"
+        # #493: the approval carries the digest of what the seat was shown
         why = {"reason": "every Loop Hall resident must know the stair is "
-                         "dark"}
+                         "dark", "reviewed_digest": read["reviewed_digest"]}
         self.client.cookies.clear()
         self.assertEqual(post(approve, why).status_code, 401,
                          "an unwitnessed caller authorized a notice")

@@ -148,6 +148,7 @@ import tempfile
 import time
 import unittest
 
+from packages.spine.tests.test_console_approve import shown_digest  # noqa: E402,E501
 from packages.spine.tests import stranger_capture as capture
 from unittest import mock
 
@@ -397,7 +398,8 @@ class MaintainerRecovers(unittest.TestCase):
         self._sign_in()
         self.assertEqual(self.client.post(
             f"/api/console/notices/{notice}/approve",
-            json={"reason": "every Loop Hall resident must be told"}
+            json={"reason": "every Loop Hall resident must be told",
+                  "reviewed_digest": shown_digest(self.client, notice)}
         ).status_code, 200)
         self.assertEqual(self.client.post(
             "/api/console/send-posture/freeze",

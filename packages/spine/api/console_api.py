@@ -1943,7 +1943,7 @@ def console_resolve_notice(
 
 # ── THE COVENANT-CENTRAL ACT — hold-to-sign (the approval's named human) ─────
 class ApproveIn(BaseModel):
-    """The approve body — a REASON, and only a reason.
+    """The approve body — a REASON, and the digest of what she reviewed.
 
     **THE APPROVER IS NOT HERE AND CANNOT BE.** That is the whole point of
     this route: `record_approval` has always taken `approver_ref` as an
@@ -1954,9 +1954,15 @@ class ApproveIn(BaseModel):
     signed, quietly discarding the client's stated approver and attributing to
     someone else is the reinterpretation the covenant distrusts (`WithdrawIn`'s
     posture, and `session.py::LoginIn`'s).
+
+    **#493: `reviewed_digest` IS REQUIRED.** The case room's read serves it
+    (`CardNotice.reviewed_digest`); a body without it, or with anything but
+    64 lower-case hex digits, is refused at the model (422) like every other
+    malformed body, so a client that omits it cannot sign a stale review.
     """
     model_config = ConfigDict(extra="forbid")
     reason: str = Field(min_length=1, max_length=2000)
+    reviewed_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
     _plain = field_validator("reason")(_a_reason_is_one_plain_line)
 
 
@@ -1984,6 +1990,10 @@ def console_approve_notice(
       * a body naming an approver → 422 (`extra="forbid"`, never a silent
         re-attribution);
       * a blank/whitespace reason → 422 (a signature with nothing above it);
+      * no `reviewed_digest`, or a malformed one → 422 (#493);
+      * a `reviewed_digest` that is not the digest of the artifact the
+        approval would seal now → 409, `compose.STALE_REVIEW` (#493: the
+        notice changed after she read it; nothing is written);
       * a notice this seat cannot see (absent / cross-campus) → 404, the FLAT
         miss the sibling reads use, so the route is not an enumeration oracle
         for which notice ids exist;
@@ -2030,7 +2040,8 @@ def console_approve_notice(
         try:
             approval_id = record_approval(
                 conn, tenant_id=tenant_id, notice_id=str(notice_id),
-                approver_ref=operator.handle, reason=body.reason)
+                approver_ref=operator.handle, reason=body.reason,
+                reviewed_digest=body.reviewed_digest)
         except ValueError as e:
             raise HTTPException(status_code=409, detail=str(e)) from None
     # The witnessed name rides back so the surface can say who signed without

@@ -10,6 +10,7 @@ from unittest.mock import patch
 import psycopg
 
 from packages.spine.api import console_api
+from packages.spine.tests.test_console_approve import shown_digest  # noqa: E402,E501
 from packages.spine.tests import db_util, test_lifecycle as lifecycle
 
 
@@ -76,9 +77,11 @@ class StoreHoldAPI(unittest.TestCase):
                                      'constraint': exc.diag.constraint_name})
                 raise
 
+        shown = shown_digest(self.client, notice)  # #493: read first
         with patch.object(console_api, 'record_approval', enclosing_act):
             response = self.client.post(f'/api/console/notices/{notice}/approve',
-                                        json={'reason': 'fictional private reason'})
+                                        json={'reason': 'fictional private reason',
+                                              'reviewed_digest': shown})
         after = self._snapshot(card)
         print('STORE_API', json.dumps({'serial': serial, 'status': response.status_code,
               'body': response.text, 'database_errors': observations,

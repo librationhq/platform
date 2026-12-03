@@ -172,14 +172,17 @@ class Breaks(ReadsTheResult):
     #: walks, and 4b.2 after it.)
     SOUND = {
         "1.3": "NOT BUILT #464", "R4": "NOT BUILT #486",
-        "R5": "NOT BUILT #619", "R3": "NOT BUILT #493",
+        "R5": "NOT BUILT #619",
+        # (#493: ~~"R3": "NOT BUILT #493"~~: an approval carrying the digest
+        # of words she no longer has is refused, so a sound walk prints R3
+        # as the refusal it is)
         "1.5b": "NOT BUILT #636", "4c": "NOT BUILT #635",
         # (#483, EX1's cure: ~~"5.2": "NOT BUILT #483"~~: an expired
         # dispatch leaves its follow-ups, so a sound walk walks 5.2, which
         # is no longer marked)
         "F": "NOT BUILT #461",
         "R1": "REFUSED AS EXPECTED", "R2": "REFUSED AS EXPECTED",
-        "R5a": "REFUSED AS EXPECTED"}
+        "R5a": "REFUSED AS EXPECTED", "R3": "REFUSED AS EXPECTED"}
 
     #: The marked steps this run breaks NOT on their promise: each must
     #: print "FAILED (inside the mark of #n, not its promise)".
@@ -274,15 +277,19 @@ def _resolve_again_then_refuse(conn, *, tenant_id, task_id, actor_ref, reason):
 _approve = console_api.record_approval
 
 
-def _approve_then_refuse(conn, *, tenant_id, notice_id, approver_ref, reason):
+def _approve_then_refuse(conn, *, tenant_id, notice_id, approver_ref, reason,
+                         reviewed_digest=None):
     """1.5b and R3: the right check and the staleness check run AFTER the
-    approval is written, and the route answers a refusal."""
+    approval is written, and the route answers a refusal. (#493: at R3 the
+    write skips the digest, so the staleness refusal comes only after it.)"""
+    stale = reason == "reviewed and approved"    # the walk's R3 approval
     approval = _approve(conn, tenant_id=tenant_id, notice_id=notice_id,
-                        approver_ref=approver_ref, reason=reason)
+                        approver_ref=approver_ref, reason=reason,
+                        reviewed_digest=None if stale else reviewed_digest)
     if approver_ref == case.ASSIGNEE:
         raise HTTPException(status_code=403,
                             detail="this seat has no approval right")
-    if reason == "reviewed and approved":    # the walk's R3 approval
+    if stale:
         raise ValueError("the words changed after they were reviewed")
     return approval
 
@@ -917,7 +924,10 @@ def _filed_with_other_words(conn, **kwargs):
 
 
 def _approval_recorded_as_the_dispatcher(conn, *, approver_ref, **kwargs):
-    """R3: the approval is recorded under the dispatcher, whoever pressed."""
+    """R3: the approval is recorded under the dispatcher, whoever pressed,
+    over the words as they now stand (#493: the digest she sent is dropped,
+    so the write is reached and its name is what breaks)."""
+    kwargs.pop("reviewed_digest", None)
     return _approve(conn, approver_ref=case.DISPATCHER, **kwargs)
 
 

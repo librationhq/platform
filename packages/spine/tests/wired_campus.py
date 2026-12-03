@@ -133,7 +133,10 @@ def sign_in(client):
 
 def approve(client, notice):
     sign_in(client)
-    r = client.post(f"/api/console/notices/{notice}/approve", json={"reason": "the outage affects this hall"})
+    # #493: an approval sends the digest of what the case room's read served
+    from packages.spine.tests.test_console_approve import shown_digest
+    r = client.post(f"/api/console/notices/{notice}/approve",
+                    json={"reason": "the outage affects this hall", "reviewed_digest": shown_digest(client, notice)})
     if r.status_code != 200:
         raise AssertionError(r.text)
 

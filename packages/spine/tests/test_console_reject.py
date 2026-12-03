@@ -62,6 +62,7 @@ from packages.spine.api.console_api import (  # noqa: E402
 from packages.spine.api.session import require_operator  # noqa: E402
 from packages.spine.notify.dispatch import EpochStale, current_epoch  # noqa: E402,E501
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
+from packages.spine.tests.test_console_approve import shown_digest  # noqa: E402,E501
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.worker import _arm_approved  # noqa: E402
 
@@ -174,6 +175,11 @@ class RejectRoute(unittest.TestCase):
                                 json=body)
 
     def _approve(self, notice, **body):
+        # #493: read first, and send what was read; where the read serves
+        # none (nothing an approval could seal), a well-formed digest, so
+        # the route's own refusal answers
+        body.setdefault("reviewed_digest",
+                        shown_digest(self.client, notice) or "0" * 64)
         return self.client.post(f"/api/console/notices/{notice}/approve",
                                 json=body)
 

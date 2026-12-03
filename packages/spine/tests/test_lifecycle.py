@@ -67,6 +67,7 @@ from packages.spine.notify.send import release_deferred  # noqa: E402
 from packages.spine.protect import discharge_audience  # noqa: E402
 from packages.spine.route.apply import commit_action  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
+from packages.spine.tests.test_console_approve import shown_digest  # noqa: E402,E501
 from packages.spine.tests import db_util  # noqa: E402
 
 T1 = db_util.TENANT
@@ -1175,7 +1176,9 @@ class Lifecycle(unittest.TestCase):
         self.assertEqual(self._sign_in().status_code, 200)
         live, _, _ = self._drafted("livectl", phone="+12015550160", routed=True)
         r = self.client.post(f"/api/console/notices/{live}/approve",
-                             json={"reason": "the outage affects the hall"})
+                             json={"reason": "the outage affects the hall",
+                                   "reviewed_digest": shown_digest(
+                                       self.client, live)})
         self.assertEqual(r.status_code, 200, r.text)
         for i, base in enumerate(("resolved_pending_proof", "resolved")):
             draft, card, _ = self._drafted(
@@ -1212,7 +1215,8 @@ class Lifecycle(unittest.TestCase):
             self.assertIn(f"is {base!r}: it has left the live span", said)
             r = self.client.post(
                 f"/api/console/notices/{draft}/approve",
-                json={"reason": "the outage affects the hall"})
+                json={"reason": "the outage affects the hall",
+                      "reviewed_digest": shown_digest(self.client, draft)})
             self.assertEqual(r.status_code, 409, r.text)
             self.assertIn("it has left the live span", r.json()["detail"])
             with self.conn.cursor() as cur:
@@ -1362,7 +1366,8 @@ class Lifecycle(unittest.TestCase):
             self.assertIn("its only lawful ends are reject or withdraw", said)
             r = self.client.post(
                 f"/api/console/notices/{stale}/approve",
-                json={"reason": "the outage affects the hall"})
+                json={"reason": "the outage affects the hall",
+                      "reviewed_digest": shown_digest(self.client, stale)})
             self.assertEqual(r.status_code, 409, r.text)
             self.assertIn("only the correction's own notice",
                           r.json()["detail"])

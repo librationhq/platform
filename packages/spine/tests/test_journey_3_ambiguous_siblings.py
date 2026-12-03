@@ -49,6 +49,7 @@ from packages.spine.notify.send import (  # noqa: E402
 from packages.spine.notify.sms import SendAmbiguous  # noqa: E402
 # Modules, not classes: a TestCase imported here would be run here too.
 from packages.spine.tests import test_living_loop as loop  # noqa: E402
+from packages.spine.tests.test_console_approve import shown_digest  # noqa: E402,E501
 
 T1, SEAT, NOW = loop.T1, loop.SEAT, loop.NOW
 WREN, OKAFOR, NADIA, TAM = loop.WREN, loop.OKAFOR, loop.NADIA, loop.TAM
@@ -150,7 +151,8 @@ class AmbiguousSiblings(unittest.TestCase):
         signed = self.client.post(
             f"/api/console/notices/{notice}/approve",
             json={"reason": "every Loop Hall resident must know the stair "
-                            "is dark"})
+                            "is dark",
+                  "reviewed_digest": shown_digest(self.client, notice)})
         self.assertEqual(signed.status_code, 200, signed.text)
 
         # ── ② the wire: three texts lost in transit, Nadia's STOP honored.

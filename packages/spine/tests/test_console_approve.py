@@ -30,6 +30,8 @@ import inspect
 import os
 import pathlib
 import sys
+import threading
+import time
 import unittest
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -42,8 +44,11 @@ from packages.spine.api.console_api import (  # noqa: E402
     ApproveIn, console_approve_notice)
 from packages.spine.api.session import require_operator  # noqa: E402
 from packages.spine.console.notice_read import read_notices  # noqa: E402
+from packages.spine.notify.compose import (  # noqa: E402
+    compose_notice, reviewed_digest, signing_artifact)
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.token import issue_token, load_token  # noqa: E402
+from packages.spine.reasons import has_visible_character  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 
 T1 = db_util.TENANT
@@ -54,6 +59,22 @@ PW = "meridian-sandbox"
 #: The two seeded seats this file signs in as — both FICTIONAL (0092).
 SEAT = "dean-rivera"
 OTHER_SEAT = "ops-lead"
+#: #493's typed line: an operator's instruction, fictional.
+LINE = "Use the east entrance until the opener is fixed."
+
+
+def shown_digest(client, notice):
+    """#493: what an approval through the route sends: the `reviewed_digest`
+    the case room's read serves for this notice, read through the route
+    first by the signed-in `client` (`None` where the read serves none).
+    Shared by every module that approves through the route."""
+    with psycopg.connect(db_util.DSN, autocommit=True) as c:
+        card = c.execute("SELECT card_id::text FROM spine.notices WHERE "
+                         "notice_id = %s", (str(notice),)).fetchone()[0]
+    r = client.get(f"/api/console/cards/{card}/notices")
+    assert r.status_code == 200, r.text
+    return next(n["reviewed_digest"] for n in r.json()["notices"]
+                if n["notice_id"] == str(notice))
 
 
 class ApproveRoute(unittest.TestCase):
@@ -132,7 +153,12 @@ class ApproveRoute(unittest.TestCase):
         return self.client.post("/api/console/session/login",
                                 json={"handle": handle, "password": password})
 
-    def _approve(self, notice, **body):
+    def _approve(self, notice, card=None, **body):
+        """Approve as the case room does (#493): read the card's notices
+        first and send the digest of what was read, unless the caller names
+        one."""
+        if card is not None and "reviewed_digest" not in body:
+            body["reviewed_digest"] = self._reviewed(card, notice)
         return self.client.post(f"/api/console/notices/{notice}/approve",
                                 json=body)
 
@@ -158,7 +184,8 @@ class ApproveRoute(unittest.TestCase):
         before the route existed (404, no such path)."""
         card, notice, _ = self._drafted()
         self.assertEqual(self._sign_in().status_code, 200)
-        r = self._approve(notice, reason="the outage affects Cadwell Commons")
+        r = self._approve(notice, card,
+                          reason="the outage affects Cadwell Commons")
         self.assertEqual(r.status_code, 200, r.text)
 
         state, approval_id = self._notice_row(notice)
@@ -194,8 +221,8 @@ class ApproveRoute(unittest.TestCase):
         this one."""
         card, notice, _ = self._drafted()
         self.assertEqual(self._sign_in(handle=OTHER_SEAT).status_code, 200)
-        self.assertEqual(self._approve(notice, reason="second seat").status_code,
-                         200)
+        self.assertEqual(
+            self._approve(notice, card, reason="second seat").status_code, 200)
         self.assertEqual(self._seals(card)[0]["_actor"]["ref"], OTHER_SEAT)
 
     # ── 2 · the refusals, each its own honest answer ────────────────────────
@@ -206,7 +233,7 @@ class ApproveRoute(unittest.TestCase):
         point is WHO signed, quiet reinterpretation is the defect."""
         card, notice, _ = self._drafted()
         self.assertEqual(self._sign_in().status_code, 200)
-        r = self._approve(notice, reason="signed",
+        r = self._approve(notice, card, reason="signed",
                           approver_ref="ghost-in-the-body")
         self.assertEqual(r.status_code, 422, r.text)
         self.assertEqual(self._notice_row(notice)[0], "draft")
@@ -220,8 +247,12 @@ class ApproveRoute(unittest.TestCase):
         carries `require_operator`. The dependency is asserted STRUCTURALLY
         below, because a route that merely happens to 401 today could be
         un-guarded by an edit no behavioural test would catch."""
-        _, notice, _ = self._drafted()
-        r = self._approve(notice, reason="no session")
+        card, notice, _ = self._drafted()
+        # no session can read the case room, so the digest is read where the
+        # route reads it (#493: the body is whole; only the session is not)
+        digest = read_notices(self.conn, tenant_id=T1,
+                              card_id=card).notices[0].reviewed_digest
+        r = self._approve(notice, reason="no session", reviewed_digest=digest)
         self.assertEqual(r.status_code, 401, r.text)
         self.assertEqual(self._notice_row(notice)[0], "draft",
                          "an unwitnessed caller moved a notice")
@@ -248,8 +279,10 @@ class ApproveRoute(unittest.TestCase):
         refuses ""; this refuses the whitespace one space over."""
         card, notice, _ = self._drafted()
         self.assertEqual(self._sign_in().status_code, 200)
-        self.assertEqual(self._approve(notice, reason="   ").status_code, 422)
-        self.assertEqual(self._approve(notice, reason="").status_code, 422)
+        self.assertEqual(self._approve(notice, card, reason="   ").status_code,
+                         422)
+        self.assertEqual(self._approve(notice, card, reason="").status_code,
+                         422)
         self.assertEqual(self._notice_row(notice)[0], "draft")
         self.assertEqual(self._seals(card), [])
 
@@ -260,8 +293,11 @@ class ApproveRoute(unittest.TestCase):
         from the missing-record 404."""
         card, notice, _ = self._drafted()
         self.assertEqual(self._sign_in().status_code, 200)
-        self.assertEqual(self._approve(notice, reason="first").status_code, 200)
-        again = self._approve(notice, reason="second")
+        # the double press: both carry the digest she read before the first
+        read = self._reviewed(card, notice)
+        self.assertEqual(self._approve(notice, reason="first",
+                                       reviewed_digest=read).status_code, 200)
+        again = self._approve(notice, reason="second", reviewed_digest=read)
         self.assertEqual(again.status_code, 409, again.text)
         self.assertEqual(len(self._seals(card)), 1,
                          "a refused re-approval sealed a second ceremony")
@@ -271,7 +307,9 @@ class ApproveRoute(unittest.TestCase):
         sentence — never 409 'wrong state', which would make the route an
         enumeration oracle for which notice ids exist."""
         self.assertEqual(self._sign_in().status_code, 200)
-        r = self._approve(str(uuid.uuid4()), reason="ghost")
+        # nothing to read: a well-formed digest, so only the miss answers
+        r = self._approve(str(uuid.uuid4()), reason="ghost",
+                          reviewed_digest="0" * 64)
         self.assertEqual(r.status_code, 404, r.text)
         self.assertIn("does not say which", r.json()["detail"])
 
@@ -289,7 +327,8 @@ class ApproveRoute(unittest.TestCase):
                          "the surface would show a count the engine never "
                          "assessed")
         self.assertEqual(self._sign_in().status_code, 200)
-        self.assertEqual(self._approve(notice, reason="bound").status_code, 200)
+        self.assertEqual(self._approve(notice, card, reason="bound").status_code,
+                         200)
         with self.conn.cursor() as cur:
             cur.execute("SELECT a.artifact FROM spine.approvals a "
                         "JOIN spine.notices n ON n.approval_id = a.approval_id "
@@ -328,8 +367,8 @@ class ApproveRoute(unittest.TestCase):
                          "the approver would be shown one audience and bind "
                          "another")
         self.assertEqual(self._sign_in().status_code, 200)
-        self.assertEqual(self._approve(notice, reason="lineage").status_code,
-                         200)
+        self.assertEqual(
+            self._approve(notice, card, reason="lineage").status_code, 200)
         with self.conn.cursor() as cur:
             cur.execute("SELECT a.artifact FROM spine.approvals a "
                         "JOIN spine.notices n ON n.approval_id = a.approval_id "
@@ -366,9 +405,10 @@ class ApproveRoute(unittest.TestCase):
              `snapshot_digest`, so the wire re-verifies against the set the
              human signed and an approval cannot be replayed onto another.
         """
-        _, notice, _ = self._drafted()
+        card, notice, _ = self._drafted()
         self.assertEqual(self._sign_in().status_code, 200)
-        self.assertEqual(self._approve(notice, reason="locks").status_code, 200)
+        self.assertEqual(self._approve(notice, card, reason="locks").status_code,
+                         200)
         _, approval_id = self._notice_row(notice)
 
         # lock 1 — the type lock, over the witnessed approval.
@@ -396,6 +436,389 @@ class ApproveRoute(unittest.TestCase):
             sealed = cur.fetchone()[0]
         self.assertEqual(bytes(token.digest), bytes(sealed),
                          "the token attests a digest the human never sealed")
+
+    # ── 5 · #493: she signs the artifact she read, or nothing ───────────────
+    def _read(self, card, notice, client=None):
+        """The notice as her session's case room reads it."""
+        r = (client or self.client).get(f"/api/console/cards/{card}/notices")
+        self.assertEqual(r.status_code, 200, r.text)
+        [n] = [n for n in r.json()["notices"] if n["notice_id"] == notice]
+        return n
+
+    def _reviewed(self, card, notice, client=None):
+        digest = self._read(card, notice, client).get("reviewed_digest")
+        self.assertRegex(str(digest), r"^[0-9a-f]{64}$",
+                         "the case room's read serves no digest of the "
+                         "artifact an approval would sign")
+        return digest
+
+    def _sealed(self, card):
+        """Every approval row on the card: (rendering_hash hex, artifact)."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT rendering_hash, artifact FROM spine.approvals "
+                        "WHERE tenant_id = %s AND card_id = %s", (T1, card))
+            return [(bytes(h).hex(), a) for h, a in cur.fetchall()]
+
+    def _instruction(self, notice):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT instruction FROM spine.notices WHERE "
+                        "tenant_id = %s AND notice_id = %s", (T1, notice))
+            return cur.fetchone()[0]
+
+    def _client(self):
+        from fastapi.testclient import TestClient
+
+        from packages.spine.api.app import app
+        c = TestClient(app)
+        r = c.post("/api/console/session/login",
+                   json={"handle": SEAT, "password": PW})
+        self.assertEqual(r.status_code, 200, r.text)
+        return c
+
+    def test_a_line_typed_AFTER_HER_READ_is_refused_and_her_fresh_read_signs(
+            self):
+        """**#493, THE GAP.** She reads the draft; a line is typed into it; she
+        signs from the screen she read. The approval carries the digest of
+        what she read, so it is refused (409, nothing written, the notice stays
+        a draft). Her fresh read serves the digest of the words with the line,
+        and that approval seals exactly that digest."""
+        card, notice, _ = self._drafted()
+        self.assertEqual(self._sign_in().status_code, 200)
+        d0 = self._reviewed(card, notice)
+        typed = self.client.post(f"/api/console/notices/{notice}/instruction",
+                                 json={"line": LINE})
+        self.assertEqual(typed.status_code, 200, typed.text)
+
+        stale = self._approve(notice, reason="as I read it", reviewed_digest=d0)
+        self.assertEqual(stale.status_code, 409, stale.text)
+        self.assertTrue(has_visible_character(stale.json()["detail"]))
+        self.assertEqual(self._notice_row(notice), ("draft", None))
+        self.assertEqual(self._sealed(card), [],
+                         "a stale review was signed: an approvals row exists")
+        self.assertEqual(self._seals(card), [])
+
+        d1 = self._reviewed(card, notice)
+        self.assertNotEqual(d1, d0, "the typed line did not move the digest")
+        signed = self._approve(notice, reason="as I read it now",
+                               reviewed_digest=d1)
+        self.assertEqual(signed.status_code, 200, signed.text)
+        [(rendering_hash, artifact)] = self._sealed(card)
+        self.assertEqual(rendering_hash, d1,
+                         "the sealed rendering_hash is not the digest she sent")
+        self.assertEqual(artifact["instruction"], LINE)
+        self.assertIsNone(self._read(card, notice).get("reviewed_digest", 0),
+                          "a signed notice still serves a digest to sign")
+
+    def test_an_approval_with_NO_or_a_MALFORMED_digest_is_refused_422(self):
+        """**THE DIGEST IS REQUIRED.** A client that simply omits it must not
+        sign a stale review: refused at the model (422, the route's own
+        validation style), nothing written."""
+        card, notice, _ = self._drafted()
+        self.assertEqual(self._sign_in().status_code, 200)
+        for body in ({}, {"reviewed_digest": None},
+                     {"reviewed_digest": "abc"},
+                     {"reviewed_digest": "G" * 64},
+                     # the read serves lower-case hex; any other spelling
+                     # is a body the route never served
+                     {"reviewed_digest": "A" * 64}):
+            with self.subTest(body=body):
+                r = self._approve(notice, reason="no digest", **body)
+                self.assertEqual(r.status_code, 422, r.text)
+        self.assertEqual(self._notice_row(notice), ("draft", None))
+        self.assertEqual(self._sealed(card), [])
+        self.assertEqual(self._seals(card), [])
+
+    def test_a_digest_that_differs_in_ANY_DIGIT_from_what_she_read_is_refused(
+            self):
+        """**THE WHOLE DIGEST IS COMPARED.** Nothing changed on the notice;
+        only the digest sent differs from the one her read served, in its
+        first digit or in its last. Each is refused (409, nothing written).
+        The digest she was served then signs."""
+        card, notice, _ = self._drafted()
+        self.assertEqual(self._sign_in().status_code, 200)
+        d0 = self._reviewed(card, notice)
+        flip = {c: "1" if c == "0" else "0" for c in "0123456789abcdef"}
+        for other in (flip[d0[0]] + d0[1:], d0[:-1] + flip[d0[-1]]):
+            with self.subTest(other=other):
+                r = self._approve(notice, reason="near", reviewed_digest=other)
+                self.assertEqual(r.status_code, 409, r.text)
+        self.assertEqual(self._notice_row(notice), ("draft", None))
+        self.assertEqual(self._sealed(card), [])
+        signed = self._approve(notice, reason="as read", reviewed_digest=d0)
+        self.assertEqual(signed.status_code, 200, signed.text)
+        [(rendering_hash, _)] = self._sealed(card)
+        self.assertEqual(rendering_hash, d0)
+
+    def test_a_line_COMMITTED_WHILE_THE_APPROVAL_WAITS_for_its_locks_is_refused(
+            self):
+        """**NO RACE WINDOW.** The test holds the card's lock. Her approval
+        (with the digest she read) reads what it reads and then waits for that
+        lock; the line is typed and committed meanwhile. When the lock is
+        released the approval must see the line and refuse: the artifact it
+        would seal is recomputed under the locks, never before them."""
+        card, notice, _ = self._drafted()
+        self.assertEqual(self._sign_in().status_code, 200)
+        d0 = self._reviewed(card, notice)
+        signer, typist = self._client(), self._client()
+        holder = psycopg.connect(db_util.DSN, autocommit=True)
+        self.addCleanup(holder.close)
+        holder.execute("SET statement_timeout = '20s'")
+        out = {}
+        with holder.transaction():
+            holder.execute("SELECT 1 FROM spine.cards WHERE tenant_id = %s AND "
+                           "card_id = %s FOR NO KEY UPDATE", (T1, card))
+            t = self._in_thread(out, lambda: signer.post(
+                f"/api/console/notices/{notice}/approve",
+                json={"reason": "as I read it", "reviewed_digest": d0}))
+            self._until_waiting(1, out)
+            typed = typist.post(f"/api/console/notices/{notice}/instruction",
+                                json={"line": LINE})
+            self.assertEqual(typed.status_code, 200, typed.text)
+        t.join(30)
+        self.assertFalse(t.is_alive(), "the approval did not finish")
+        signed = out["value"]
+        self.assertEqual(signed.status_code, 409, signed.text)
+        self.assertEqual(self._notice_row(notice), ("draft", None))
+        self.assertEqual(self._sealed(card), [],
+                         "the approval sealed an artifact derived before the "
+                         "line it waited behind")
+        self.assertEqual(self._instruction(notice), LINE)
+
+    def test_the_approval_SEALS_WHAT_IT_COMPARED_under_its_locks(self):
+        """**THE SEAL IS THE COMPARED ARTIFACT, NOT AN EARLIER ONE.** She
+        reads the draft (D0). A line is typed; her approval (D0) starts,
+        reads the notice with the line, and waits for the card's lock that
+        the test holds; meanwhile the line is cleared. Under the locks the
+        notice is again what she read, so the approval signs, and what it
+        seals is that artifact (rendering_hash D0, no line): never the one
+        derived before the locks, which held a line she never read."""
+        card, notice, _ = self._drafted()
+        self.assertEqual(self._sign_in().status_code, 200)
+        d0 = self._reviewed(card, notice)
+        signer, typist = self._client(), self._client()
+        typed = typist.post(f"/api/console/notices/{notice}/instruction",
+                            json={"line": LINE})
+        self.assertEqual(typed.status_code, 200, typed.text)
+        holder = psycopg.connect(db_util.DSN, autocommit=True)
+        self.addCleanup(holder.close)
+        holder.execute("SET statement_timeout = '20s'")
+        out = {}
+        with holder.transaction():
+            holder.execute("SELECT 1 FROM spine.cards WHERE tenant_id = %s AND "
+                           "card_id = %s FOR NO KEY UPDATE", (T1, card))
+            t = self._in_thread(out, lambda: signer.post(
+                f"/api/console/notices/{notice}/approve",
+                json={"reason": "as I read it", "reviewed_digest": d0}))
+            self._until_waiting(1, out)
+            cleared = typist.post(f"/api/console/notices/{notice}/instruction",
+                                  json={"line": None})
+            self.assertEqual(cleared.status_code, 200, cleared.text)
+        t.join(30)
+        self.assertFalse(t.is_alive(), "the approval did not finish")
+        self.assertEqual(out["value"].status_code, 200, out["value"].text)
+        [(rendering_hash, artifact)] = self._sealed(card)
+        self.assertEqual(rendering_hash, d0,
+                         "the approval sealed an artifact other than the one "
+                         "it compared with her digest")
+        self.assertIsNone(artifact["instruction"],
+                          "a line she never read was sealed under her name")
+
+    def test_an_approval_QUEUED_FIRST_commits_and_the_line_after_it_is_refused(
+            self):
+        """**THE OTHER ORDER.** The test holds the notice's row; her approval
+        queues on it first, the typed line second. The approval commits with
+        the artifact she read, and the line that arrives after it is refused
+        (0106): the sealed digest is hers and the notice's words never move
+        under it."""
+        card, notice, _ = self._drafted()
+        self.assertEqual(self._sign_in().status_code, 200)
+        d0 = self._reviewed(card, notice)
+        signer, typist = self._client(), self._client()
+        holder = psycopg.connect(db_util.DSN, autocommit=True)
+        self.addCleanup(holder.close)
+        holder.execute("SET statement_timeout = '20s'")
+        signed, typed = {}, {}
+        with holder.transaction():
+            holder.execute("SELECT 1 FROM spine.notices WHERE tenant_id = %s "
+                           "AND notice_id = %s FOR NO KEY UPDATE", (T1, notice))
+            ts = self._in_thread(signed, lambda: signer.post(
+                f"/api/console/notices/{notice}/approve",
+                json={"reason": "as I read it", "reviewed_digest": d0}))
+            self._until_waiting(1, signed)
+            tt = self._in_thread(typed, lambda: typist.post(
+                f"/api/console/notices/{notice}/instruction",
+                json={"line": LINE}))
+            self._until_waiting(2, typed)
+        for t in (ts, tt):
+            t.join(30)
+            self.assertFalse(t.is_alive(), "an act did not finish")
+        self.assertEqual(signed["value"].status_code, 200, signed["value"].text)
+        self.assertEqual(typed["value"].status_code, 409, typed["value"].text)
+        [(rendering_hash, artifact)] = self._sealed(card)
+        self.assertEqual(rendering_hash, d0)
+        self.assertIsNone(artifact["instruction"])
+        self.assertIsNone(self._instruction(notice),
+                          "a line was written under a signature")
+
+    # ── 6 · #493, round three: the audience, two notices, and the tenant ─────
+    def test_a_NEWER_AUDIENCE_sealed_after_her_read_is_refused_and_her_re_read_binds_it(
+            self):
+        """**THE DIGEST BINDS THE AUDIENCE, NOT ONLY THE WORDS.** She reads
+        the draft over its assessed audience; a newer assessment of the same
+        lineage is sealed after her read (a different count). Her approval
+        with what she read is refused (409, nothing written). Her re-read
+        shows the newer count and a different digest, and that approval
+        seals the newer snapshot and its count."""
+        card, notice, assessed = self._drafted(people=3)
+        self.assertEqual(self._sign_in().status_code, 200)
+        first = self._read(card, notice)
+        self.assertEqual(first["recipient_count"], assessed)
+        with self.conn.cursor() as cur:
+            # newer than the draft's own snapshot by the record's own clock
+            cur.execute(
+                "INSERT INTO spine.impact_snapshots (tenant_id, card_id, "
+                "criteria_version, graph_release_ref, memberships_digest, "
+                "threshold_versions, recipient_count, harm_correction, "
+                "created_at) SELECT %s, %s, 'criteria/v1', %s, %s, '{}', %s, "
+                "false, max(created_at) + interval '1 second' "
+                "FROM spine.impact_snapshots WHERE tenant_id = %s AND "
+                "card_id = %s RETURNING snapshot_id",
+                (T1, card, RELEASE, b"\x00" * 32, assessed + 5, T1, card))
+            newer = str(cur.fetchone()[0])
+
+        stale = self._approve(notice, reason="as I read it",
+                              reviewed_digest=first["reviewed_digest"])
+        self.assertEqual(stale.status_code, 409, stale.text)
+        self.assertEqual(stale.json()["detail"],
+                         "This notice changed after you read it, so nothing "
+                         "was signed: read it again and sign what it says "
+                         "now.")
+        self.assertEqual(self._notice_row(notice), ("draft", None))
+        self.assertEqual(self._sealed(card), [],
+                         "an approval was sealed over an audience she was "
+                         "not shown")
+        self.assertEqual(self._seals(card), [])
+
+        again = self._read(card, notice)
+        self.assertEqual(again["recipient_count"], assessed + 5)
+        self.assertNotEqual(again["reviewed_digest"], first["reviewed_digest"],
+                            "a newer audience did not move the digest")
+        signed = self._approve(notice, reason="as I read it now",
+                               reviewed_digest=again["reviewed_digest"])
+        self.assertEqual(signed.status_code, 200, signed.text)
+        [(rendering_hash, artifact)] = self._sealed(card)
+        self.assertEqual(rendering_hash, again["reviewed_digest"])
+        self.assertEqual((artifact["snapshot_id"], artifact["recipient_count"]),
+                         (newer, assessed + 5))
+
+    def test_TWO_DRAFTS_on_one_card_are_each_served_and_sealed_their_OWN_digest(
+            self):
+        """**ONE NOTICE'S DIGEST IS NEVER ANOTHER'S.** Two ordinary drafts
+        on one card, worded differently (one elevated), are read in one
+        pass. Each is served the digest of its own artifact, and each,
+        approved through the route with what the read served for it, seals
+        exactly that digest over its own words."""
+        card, first, _ = self._drafted()
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.audiences (tenant_id, card_id, "
+                        "audience_idx) VALUES (%s,%s,1)", (T1, card))
+        second = compose_notice(self.conn, tenant_id=T1, card_id=card,
+                                audience_idx=1, owner_ref="ops-lead",
+                                entities=["space-approve-1"],
+                                urgency="elevated")
+        self.assertEqual(self._sign_in().status_code, 200)
+        served = {n: shown_digest(self.client, n) for n in (first, second)}
+        bodies = {n: self._read(card, n)["words"]["body"]
+                  for n in (first, second)}
+        self.assertNotEqual(bodies[first], bodies[second], "fixture: the two "
+                            "drafts carry the same words")
+        self.assertNotEqual(served[first], served[second],
+                            "two notices with different words were served "
+                            "one digest")
+        for n in (second, first):
+            with self.subTest(notice=n):
+                r = self._approve(n, reason="as read",
+                                  reviewed_digest=served[n])
+                self.assertEqual(r.status_code, 200, r.text)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT n.notice_id::text, a.rendering_hash, "
+                        "a.artifact->>'rendered_body' FROM spine.notices n "
+                        "JOIN spine.approvals a ON a.approval_id = "
+                        "n.approval_id WHERE n.tenant_id = %s AND "
+                        "n.card_id = %s", (T1, card))
+            sealed = {nid: (bytes(h).hex(), body)
+                      for nid, h, body in cur.fetchall()}
+        self.assertEqual(sealed, {n: (served[n], bodies[n])
+                                  for n in (first, second)})
+
+    def test_the_DIGEST_HELPERS_refuse_a_session_of_another_tenant(self):
+        """**A TENANCY REFUSAL IS RAISED, NEVER READ AS "NOTHING TO SIGN".**
+        `signing_artifact` is public and reads FORCE-RLS
+        `spine.impact_snapshots`: it proves the session's tenant itself, so a
+        call naming a tenant the session is not answers the guard's refusal,
+        not `None`. And `reviewed_digest` turns only a notice that cannot be
+        lawfully worded into `None`; the guard's refusal goes out raised. (No
+        route can show this: each sets the session's tenant before it
+        reads.)"""
+        card, notice, _ = self._drafted()
+        other = str(uuid.uuid4())
+        # the session is T1's; the work names another tenant, which has no
+        # snapshot of this card, so an unguarded read finds nothing
+        with self.assertRaisesRegex(ValueError, "the session's tenant is"):
+            signing_artifact(self.conn, tenant_id=other, card_id=card,
+                             notice_id=notice, harm_correction=False)
+        # the session is another tenant's; the work names T1's notice
+        self.conn.execute("SELECT set_config('app.tenant_id',%s,false)",
+                          (other,))
+        try:
+            with self.assertRaisesRegex(ValueError, "the session's tenant is"):
+                reviewed_digest(self.conn, tenant_id=T1, card_id=card,
+                                notice_id=notice, harm_correction=False)
+        finally:
+            self.conn.execute("SELECT set_config('app.tenant_id',%s,false)",
+                              (T1,))
+        # and in its own tenant both answer, the digest the read serves
+        self.assertEqual(
+            reviewed_digest(self.conn, tenant_id=T1, card_id=card,
+                            notice_id=notice, harm_correction=False),
+            read_notices(self.conn, tenant_id=T1,
+                         card_id=card).notices[0].reviewed_digest)
+
+    @staticmethod
+    def _in_thread(out, act):
+        def run():
+            try:
+                out["value"] = act()
+            except Exception as exc:  # surfaced by the KeyError on "value"
+                out["error"] = exc
+            finally:
+                out["done"] = True
+        t = threading.Thread(target=run)
+        t.start()
+        return t
+
+    def _until_waiting(self, n, out):
+        """Until `n` sessions wait on a lock (a held lock, never the machine's
+        speed, keeps them there). Bounded; an act that finishes first fails
+        the witness, because its order was not the one this test holds. Read
+        on the autocommit connection: inside the holder's transaction
+        `pg_stat_activity` is one snapshot and would never change."""
+        deadline = time.monotonic() + 15
+        pace = threading.Event()
+        while time.monotonic() < deadline:
+            self.assertNotIn("done", out, f"the act finished without waiting "
+                             f"for the held lock: {out}")
+            waiting = self.conn.execute(
+                "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type "
+                "= 'Lock' AND pid <> pg_backend_pid()").fetchone()[0]
+            if waiting >= n:
+                return
+            pace.wait(.01)
+        seen = self.conn.execute(
+            "SELECT state, wait_event_type, left(query, 60) FROM "
+            "pg_stat_activity WHERE pid <> pg_backend_pid() AND "
+            "backend_type = 'client backend'").fetchall()
+        self.fail(f"fixture: {n} lock waits never came; sessions: {seen}")
 
 
 if __name__ == "__main__":

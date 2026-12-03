@@ -1078,8 +1078,10 @@ class Routes(unittest.TestCase):
                         {"reason": reason}),
             "withdraw": (f"/api/console/notices/{u}/withdraw",
                          {"reason": reason}),
+            # #493: a well-formed digest (the id is invented, so there is
+            # nothing to read), so only the reason decides the 422
             "approve": (f"/api/console/notices/{u}/approve",
-                        {"reason": reason}),
+                        {"reason": reason, "reviewed_digest": "0" * 64}),
             "reject": (f"/api/console/notices/{u}/reject",
                        {"reason": reason}),
             "resolve": (f"/api/console/escalations/{u}/resolve",
@@ -1325,6 +1327,9 @@ class TheEdgeRefusesControlCharactersWithWords(unittest.TestCase):
         body = {"reason": reason}
         if cls.__name__ == "CorrectionIn":
             body["corrects_event_id"] = "00000000-0000-4000-8000-0000000000aa"
+        if cls.__name__ == "ApproveIn":
+            # #493: the digest of what she read rides every approval
+            body["reviewed_digest"] = "0" * 64
         return body
 
     def _models(self):

@@ -54,6 +54,7 @@ import psycopg  # noqa: E402
 from packages.spine import worker  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.provider import SendAmbiguous, SendRefused  # noqa: E402
+from packages.spine.tests.test_console_approve import shown_digest  # noqa: E402,E501
 from packages.spine.tests import db_util  # noqa: E402
 
 T1 = db_util.TENANT
@@ -183,12 +184,16 @@ class UnknownFirstLegAtTheEnd(unittest.TestCase):
         return drafted["notice_id"], phones
 
     @classmethod
-    def _post(cls, path, reason):
+    def _post(cls, path, reason, reviewing=None):
         cls.client.cookies.clear()
         r = cls.client.post("/api/console/session/login",
                             json={"handle": SEAT, "password": PW})
         assert r.status_code == 200, r.text
-        r = cls.client.post(path, json={"reason": reason})
+        body = {"reason": reason}
+        if reviewing is not None:
+            # #493: an approval sends the digest of what was read
+            body["reviewed_digest"] = shown_digest(cls.client, reviewing)
+        r = cls.client.post(path, json=body)
         assert r.status_code == 200, (path, r.status_code, r.text)
 
     @classmethod
@@ -226,7 +231,7 @@ class UnknownFirstLegAtTheEnd(unittest.TestCase):
             p["fay"]: {}})                                 # control: refused
         notice = cls.s1_notice
         cls._post(f"/api/console/notices/{notice}/approve",
-                  "the outage affects this hall")
+                  "the outage affects this hall", reviewing=notice)
         cls._beat(Phones(refuse={phone[p["fay"]]},
                          ambiguous={phone[p[k]] for k in
                                     ("amy", "abe", "hana", "hugo")}))
@@ -249,7 +254,7 @@ class UnknownFirstLegAtTheEnd(unittest.TestCase):
             p["ivy"]: {}, p["hal"]: {"high_need": True}})
         notice = cls.s2_notice
         cls._post(f"/api/console/notices/{notice}/approve",
-                  "the outage affects this hall")
+                  "the outage affects this hall", reviewing=notice)
         cls._beat(Phones(ambiguous={phone[p["ivy"]], phone[p["hal"]]}))
         cls._post("/api/console/send-posture/freeze", "drill: hold every send")
         cls.s2_held = cls._beat(send_clock=cls._db_now()

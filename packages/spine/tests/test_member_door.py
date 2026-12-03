@@ -56,6 +56,7 @@ from packages.spine import ride_back, worker
 from packages.spine.api import session
 from packages.spine.notify import send
 from packages.spine.statespec import model
+from packages.spine.tests.test_console_approve import shown_digest  # noqa: E402,E501
 from packages.spine.tests import db_util
 from packages.spine.tests import test_living_loop as living
 from packages.spine.tests.test_journey_1_member_reports import (
@@ -294,8 +295,9 @@ class MemberDoor(unittest.TestCase):
         self._sign_in()
         self.assertEqual(self.client.post(
             f"/api/console/notices/{notice}/approve",
-            json={"reason": "the east corridor must be told"}).status_code,
-            200)
+            json={"reason": "the east corridor must be told",
+                  "reviewed_digest": shown_digest(self.client, notice)}
+        ).status_code, 200)
         self.assertEqual(self._beat(wire=living.FakeWire())["errors"], {})
         ended = self.client.post(
             f"/api/console/notices/{notice}/resolve",

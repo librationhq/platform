@@ -93,6 +93,7 @@ from packages.spine.route.apply import (  # noqa: E402
     _actor, commit_action, override, route_card)
 from packages.spine.route.resolve import Assignment  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
+from packages.spine.tests.test_console_approve import shown_digest  # noqa: E402,E501
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.triage.ratify import (  # noqa: E402
     dispose_not_campus, ratify)
@@ -1541,7 +1542,9 @@ class RideBack(unittest.TestCase):
                 r = self.client.post(
                     f"/api/console/notices/{drafts[0][0]}/approve",
                     json={"reason": "the people who use this entrance must "
-                                    "be told"})
+                                    "be told",
+                          "reviewed_digest": shown_digest(self.client,
+                                                          drafts[0][0])})
                 self.assertEqual(r.status_code, 200, r.text)
         if notices:
             out = self._beat(self._wire())
