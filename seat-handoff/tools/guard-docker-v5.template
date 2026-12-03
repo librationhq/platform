@@ -1,0 +1,86 @@
+#!/bin/bash
+# Guard shim for docker (v5: restart on own targets; v4: --config inside the workspace; run|create without name if labelled, start, port, stop, context in a private config, --host to the session socket): slot __SLOT__ only. Logs every call; refuses everything not listed.
+REAL=/Applications/Docker.app/Contents/Resources/bin/docker
+W=__W__
+LOG="$W/out/docker-guard.log"
+IDS="$W/out/docker-own-ids.txt"
+NAME=spine-intake-test-pg-__SLOT__
+mkdir -p "$W/out"; touch "$IDS"
+log() { printf '%s pid=%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$$" "$*" >> "$LOG"; }
+ARGV="$*"
+refuse() { log "REFUSE: $* :: argv=[$ARGV]"; echo "docker-guard: refused: $*" >&2; exit 125; }
+allowed_target() {
+  [ "$1" = "$NAME" ] && return 0
+  if [[ "$1" =~ ^[0-9a-f]{64}$ ]] && grep -qx "$1" "$IDS"; then return 0; fi
+  return 1
+}
+pass() { log "PASS $1 :: argv=[$ARGV]"; shift; "$REAL" "$@"; rc=$?; log "EXIT $rc"; exit $rc; }
+[ $# -ge 1 ] || refuse "no subcommand"
+ALLOWED_SOCK="unix://__SOCK__"
+while [ $# -ge 1 ]; do
+  case "$1" in
+    --host|-H) [ "$2" = "$ALLOWED_SOCK" ] || refuse "host must be the session socket"; export DOCKER_HOST="$2"; shift 2 ;;
+    --config) cfg="$2"; case "$cfg" in "$W"/*) ;; *) refuse "config must be a directory inside the workspace" ;; esac
+              case "$cfg" in *..*) refuse "config path must not climb" ;; esac
+              export DOCKER_CONFIG="$cfg"; shift 2 ;;
+    --host=*|-H=*|--config=*) refuse "use the separated form of ${1%%=*}" ;;
+    --*) refuse "global option $1 not allowed" ;;
+    *) break ;;
+  esac
+done
+[ $# -ge 1 ] || refuse "no subcommand"
+sub="$1"; shift
+case "$sub" in
+  ps|version)
+    pass "$sub" "$sub" "$@" ;;
+  run|create)
+    out=(); seen_name=0; seen_label=0; prev=""
+    for a in "$@"; do
+      case "$prev" in
+        --name) [ "$a" = "$NAME" ] || refuse "run --name must be $NAME"; seen_name=1; out+=("$a"); prev=""; continue ;;
+        -p|--publish)
+          if [[ "$a" =~ ^([0-9]+):([0-9]+)$ ]]; then out+=("127.0.0.1:$a")
+          elif [[ "$a" =~ ^127\.0\.0\.1:[0-9]*:[0-9]+(/tcp)?$ ]]; then out+=("$a")
+          else refuse "publish must be HOST:CONT on loopback"; fi
+          prev=""; continue ;;
+        -e|--env) out+=("$a"); prev=""; continue ;;
+        --label|-l) out+=("$a"); seen_label=1; prev=""; continue ;;
+      esac
+      case "$a" in
+        -v|--volume|--volume=*|--mount|--mount=*|--network|--network=*|--net|--net=*|--privileged|--cap-add|--cap-add=*|--device|--device=*|--pid|--pid=*|--ipc|--ipc=*|--userns|--userns=*|--security-opt|--security-opt=*)
+          refuse "option $a not allowed" ;;
+        --name|-p|--publish|-e|--env|--label|-l) out+=("$a"); prev="$a" ;;
+        --name=*|--publish=*|-p=*) refuse "use the separated form of $a" ;;
+        *) out+=("$a") ;;
+      esac
+    done
+    [ $seen_name -eq 1 ] || [ $seen_label -eq 1 ] || refuse "$sub without --name $NAME or a --label"
+    log "PASS $sub :: argv=[$sub --pull=never ${out[*]}]"
+    res=$("$REAL" "$sub" --pull=never "${out[@]}"); rc=$?
+    id=$(printf '%s\n' "$res" | tail -1 | tr -d '[:space:]')
+    if [[ "$id" =~ ^[0-9a-f]{64}$ ]]; then echo "$id" >> "$IDS"; log "OWN $id"; fi
+    printf '%s\n' "$res"; log "EXIT $rc $sub"; exit $rc ;;
+  start)
+    n=0; for a in "$@"; do case "$a" in -*) refuse "start option $a not allowed" ;; *) allowed_target "$a" || refuse "start target not own"; n=$((n+1)) ;; esac; done
+    [ $n -ge 1 ] || refuse "start without target"
+    pass start start "$@" ;;
+  exec)
+    t=""; for a in "$@"; do case "$a" in -i|-t|-it|-ti) ;; -*) refuse "exec option $a not allowed" ;; *) t="$a"; break ;; esac; done
+    allowed_target "$t" || refuse "exec target not own"
+    pass exec exec "$@" ;;
+  rm)
+    n=0; for a in "$@"; do case "$a" in -f|-v|-fv|-vf) ;; -*) refuse "rm option $a not allowed" ;; *) allowed_target "$a" || refuse "rm target not own"; n=$((n+1)) ;; esac; done
+    [ $n -ge 1 ] || refuse "rm without target"
+    pass rm rm "$@" ;;
+  port|stop|restart)
+    t=""; for x in "$@"; do case "$x" in -*) refuse "$sub option $x not allowed" ;; *) t="$x"; break ;; esac; done
+    allowed_target "$t" || refuse "$sub target not own"
+    pass $sub $sub "$@" ;;
+  context)
+    case "${DOCKER_CONFIG:-}" in "$W"/*) ;; *) refuse "context needs a private DOCKER_CONFIG inside the workspace" ;; esac
+    pass context context "$@" ;;
+  inspect)
+    last="${!#}"; allowed_target "$last" || refuse "inspect target not own"
+    pass inspect inspect "$@" ;;
+  *) refuse "subcommand $sub not allowed" ;;
+esac
