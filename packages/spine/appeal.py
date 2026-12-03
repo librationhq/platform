@@ -527,33 +527,42 @@ def _before_her_sql(alias: str, since: str) -> str:
     sealed chain (`0153`'s `spine.events.staging_id`) and unsettled clocks
     (`0153`'s `staged_at`; issues #651, #813, Founder Sitting 3 `S3-B2-3`):
       - Any act carrying an ahead/impossible moment (`created_at >
-        clock_timestamp()` or `created_at > staged_at`) cannot trust its
-        moment once the wall clock passes it (`K6`, `K13`), so staging
-        sequence decides (`staging_seq < o.seq`, or wall clock `staged_at <
-        since` when no `appeal_id` was supplied).
+        clock_timestamp()`, `created_at > staged_at`, or staged before her
+        appeal with a wall clock ahead of her appeal's `o.clock` from a host
+        clock step-back) cannot trust its moment once the wall clock passes
+        it (`K6`, `K13`), so staging sequence decides (`staging_seq < o.seq`,
+        or wall clock `staged_at < since` when no `appeal_id` was supplied).
       - Once both acts are sealed in `spine.events`, the sealed chain's order
         decides (`es.seq < o.event_seq`, `O2`).
       - Once her `appeal.opened` is sealed (`o.event_seq IS NOT NULL`) while
-        the act is not yet sealed (`es.seq IS NULL`), the act can only seal
-        after her contest (`false`, `O2` before the second fold).
+        an unfolded act is not yet sealed (`es.seq IS NULL AND NOT
+        alias.folded`), the act can only seal after her contest (`false`, `O2`
+        before the second fold; pre-`0153` folded acts with `staging_id IS
+        NULL` fall through to the tuple order).
       - Conversely, once the act is sealed (`es.seq IS NOT NULL`) while her
-        staged `appeal.opened` is not yet sealed (`o.has_row AND o.event_seq
-        IS NULL`), the act stands ahead of her contest on the chain (`true`).
-      - Otherwise (neither sealed yet) the fold's tuple `(created_at,
-        staging_seq) < (since, o.seq)` decides (`O1`, `K10e`)."""
+        unfolded staged `appeal.opened` is not yet sealed (`o.has_row AND
+        o.event_seq IS NULL AND NOT o.folded`), the act stands ahead of her
+        contest on the chain (`true`).
+      - Otherwise (neither sealed with `staging_id` yet) the fold's tuple
+        `(created_at, staging_seq) < (since, o.seq)` decides (`O1`, `K10e`)."""
     return (
         f"(CASE "
         f"WHEN {alias}.created_at > clock_timestamp() "
         f"  OR ({alias}.staged_at IS NOT NULL "
         f"      AND {alias}.created_at > {alias}.staged_at) "
+        f"  OR (o.clock IS NOT NULL AND {alias}.staging_seq < o.seq "
+        f"      AND {alias}.staged_at IS NOT NULL "
+        f"      AND {alias}.staged_at > o.clock) "
         f"THEN (o.seq IS NOT NULL AND {alias}.staging_seq < o.seq) "
         f"  OR (o.seq IS NULL AND ({alias}.staged_at IS NULL "
         f"      OR {alias}.staged_at < {since})) "
         f"WHEN es.seq IS NOT NULL AND o.event_seq IS NOT NULL "
         f"THEN es.seq < o.event_seq "
         f"WHEN o.event_seq IS NOT NULL AND es.seq IS NULL "
+        f"  AND NOT {alias}.folded "
         f"THEN false "
-        f"WHEN o.has_row IS TRUE AND o.event_seq IS NULL AND es.seq IS NOT NULL "
+        f"WHEN o.has_row IS TRUE AND o.event_seq IS NULL "
+        f"  AND NOT o.folded AND es.seq IS NOT NULL "
         f"THEN true "
         f"ELSE ({alias}.created_at, {alias}.staging_seq) < ({since}, o.seq) "
         f"END)")
