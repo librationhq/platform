@@ -100,6 +100,10 @@ def _set_one_minute_page_ack_fixture(conn) -> dict:
     return original
 
 
+def _set_tenant(conn, tenant_id: str) -> None:
+    conn.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant_id,))
+
+
 def _restore_page_ack_fixture(conn, original: dict) -> None:
     if conn is not None and not conn.closed:
         conn.execute(
@@ -229,6 +233,59 @@ def _create_isolated_campus(conn, seed_tenant: str, *, slug_prefix: str,
 class _Helpers(unittest.TestCase):
     """Shared door helpers; defines no tests of its own."""
 
+    def _beat(self, conn, tenant_id: str, **kwargs):
+        _set_tenant(conn, tenant_id)
+        return worker.beat(conn, tenant_id=tenant_id, **kwargs)
+
+    def _settle_routed_cards(self, conn, tenant_id: str, card_ids) -> None:
+        """Assign, acknowledge, and resolve any stale-route tasks on cards
+        whose setup must leave no unrelated `escalation_task` page behind."""
+        if not card_ids:
+            return
+        _set_tenant(conn, tenant_id)
+        active = [
+            r[0] for r in conn.execute(
+                "SELECT c.card_id::text FROM spine.cards c "
+                "WHERE c.tenant_id = %s AND c.card_id = ANY(%s::uuid[]) "
+                "  AND c.base = 'active' AND c.resolve = 'owner_assigned' "
+                "  AND NOT EXISTS ("
+                "      SELECT 1 FROM spine.assignment_states a "
+                "      WHERE a.tenant_id = c.tenant_id AND a.card_id = c.card_id "
+                "        AND a.state IN ('assigned', 'assignee_acknowledged'))",
+                (tenant_id, sorted(card_ids)),
+            ).fetchall()
+        ]
+        if not active:
+            return
+        with self._tenant_env(tenant_id):
+            self._sign_in(SEAT)
+            for cid in active:
+                r_assign = self.client.post(
+                    f"/api/console/cards/{cid}/assign",
+                    json={"assignee_ref": SEAT, "ack_minutes": 30},
+                )
+                self.assertEqual(r_assign.status_code, 200, r_assign.text)
+                aid = r_assign.json()["assignment_id"]
+                r_ack = self.client.post(
+                    f"/api/console/assignments/{aid}/acknowledge", json={}
+                )
+                self.assertEqual(r_ack.status_code, 200, r_ack.text)
+                _set_tenant(conn, tenant_id)
+                open_tasks = [
+                    r[0] for r in conn.execute(
+                        "SELECT task_id::text FROM spine.escalation_tasks "
+                        "WHERE tenant_id = %s AND card_id = %s "
+                        "  AND resolved_at IS NULL",
+                        (tenant_id, cid),
+                    ).fetchall()
+                ]
+                for tid in open_tasks:
+                    r_res = self.client.post(
+                        f"/api/console/stale/{tid}/resolve",
+                        json={"reason": "fixture: card acknowledged before escalation window"},
+                    )
+                    self.assertEqual(r_res.status_code, 200, r_res.text)
+
     @contextmanager
     def _tenant_env(self, tenant_id: str, dsn: str | None = None):
         updates = {"SPINE_TENANT_ID": tenant_id}
@@ -287,11 +344,10 @@ class _Helpers(unittest.TestCase):
         wire = pd.FakeWire()
         page_row = None
         for _ in range(3):
-            out = worker.beat(conn, tenant_id=tenant_id, adapter=wire,
-                              sign=sign, window_at=AFTER_HOURS, now=NOW)
+            out = self._beat(conn, tenant_id, adapter=wire,
+                             sign=sign, window_at=AFTER_HOURS, now=NOW)
             self.assertEqual(out["errors"], {}, out)
-            conn.execute("SELECT set_config('app.tenant_id', %s, false)",
-                         (tenant_id,))
+            _set_tenant(conn, tenant_id)
             page_row = conn.execute(
                 "SELECT page_id::text, subject_id::text FROM spine.pages "
                 "WHERE tenant_id = %s AND subject_kind = 'emergency_handoff' "
@@ -305,6 +361,14 @@ class _Helpers(unittest.TestCase):
         return card_id, episode_id, page_id, wire
 
     def _create_high_need_page(self, conn, tenant_id: str, refuse_ep: str) -> str:
+        _set_tenant(conn, tenant_id)
+        pending_before = {
+            r[0] for r in conn.execute(
+                "SELECT card_id::text FROM spine.cards "
+                "WHERE tenant_id = %s AND base IN ('received', 'understanding')",
+                (tenant_id,),
+            ).fetchall()
+        }
         with self._tenant_env(tenant_id):
             r = self.client.post("/api/reports", json={
                 "reporter_ref": "wren@example.edu",
@@ -312,11 +376,12 @@ class _Helpers(unittest.TestCase):
             })
             self.assertEqual(r.status_code, 200, r.text)
             card_id = r.json()["card_id"]
-        out1 = worker.beat(conn, tenant_id=tenant_id, adapter=pd.FakeWire(),
-                           understanding=_understanding(),
-                           window_at=AFTER_HOURS, now=NOW)
+        # Run during daylight so only high-need paging (above window gate) fires.
+        out1 = self._beat(conn, tenant_id, adapter=pd.FakeWire(),
+                          understanding=_understanding(),
+                          window_at=BUSINESS_HOURS, now=NOW)
         self.assertEqual(out1["errors"], {}, out1)
-        conn.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant_id,))
+        _set_tenant(conn, tenant_id)
         notice_id = conn.execute(
             "SELECT notice_id::text FROM spine.notices "
             "WHERE tenant_id = %s AND card_id = %s",
@@ -326,11 +391,12 @@ class _Helpers(unittest.TestCase):
             self._sign_in(SEAT)
             _approve_notice(self.client, notice_id,
                             "residents need the safety guidance")
-        out2 = worker.beat(conn, tenant_id=tenant_id,
-                           adapter=pd.FakeWire(refuse={refuse_ep}),
-                           window_at=AFTER_HOURS, now=NOW)
+        out2 = self._beat(conn, tenant_id,
+                          adapter=pd.FakeWire(refuse={refuse_ep}),
+                          window_at=BUSINESS_HOURS, now=NOW)
         self.assertEqual(out2["errors"], {}, out2)
-        conn.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant_id,))
+        self._settle_routed_cards(conn, tenant_id, pending_before | {card_id})
+        _set_tenant(conn, tenant_id)
         row = conn.execute(
             "SELECT page_id::text FROM spine.pages WHERE tenant_id = %s "
             "  AND subject_kind = 'restore_reach_high_need' AND card_id = %s",
@@ -347,13 +413,13 @@ class _Helpers(unittest.TestCase):
             })
             self.assertEqual(r.status_code, 200, r.text)
             card_id = r.json()["card_id"]
-        out1 = worker.beat(conn, tenant_id=tenant_id, adapter=pd.FakeWire(),
-                           understanding=_understanding(),
-                           window_at=AFTER_HOURS, now=NOW)
+        out1 = self._beat(conn, tenant_id, adapter=pd.FakeWire(),
+                          understanding=_understanding(),
+                          window_at=AFTER_HOURS, now=NOW)
         self.assertEqual(out1["errors"], {}, out1)
         later = loop.past_the_sealed_ack_deadline(conn, card_id, tenant_id)
-        out2 = worker.beat(conn, tenant_id=tenant_id, adapter=pd.FakeWire(),
-                           window_at=AFTER_HOURS, now=later)
+        out2 = self._beat(conn, tenant_id, adapter=pd.FakeWire(),
+                          window_at=AFTER_HOURS, now=later)
         self.assertEqual(out2["errors"], {}, out2)
         conn.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant_id,))
         row = conn.execute(
@@ -384,10 +450,10 @@ class _Helpers(unittest.TestCase):
             "WHERE tenant_id = %s AND appeal_id = %s",
             (tenant_id, appeal_id),
         )
-        out = worker.beat(conn, tenant_id=tenant_id, adapter=pd.FakeWire(),
-                          window_at=AFTER_HOURS, now=NOW)
+        out = self._beat(conn, tenant_id, adapter=pd.FakeWire(),
+                         window_at=AFTER_HOURS, now=NOW)
         self.assertEqual(out["errors"], {}, out)
-        conn.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant_id,))
+        _set_tenant(conn, tenant_id)
         row = conn.execute(
             "SELECT page_id::text FROM spine.pages WHERE tenant_id = %s "
             "  AND subject_kind = 'appeal_unanswered' AND subject_id = %s",
@@ -416,8 +482,8 @@ class _Helpers(unittest.TestCase):
             (tenant_id,),
         )
         try:
-            out = worker.beat(conn, tenant_id=tenant_id, adapter=pd.FakeWire(),
-                              window_at=AFTER_HOURS, now=NOW)
+            out = self._beat(conn, tenant_id, adapter=pd.FakeWire(),
+                             window_at=AFTER_HOURS, now=NOW)
             self.assertEqual(out["errors"], {}, out)
         finally:
             conn.execute(
@@ -451,10 +517,10 @@ class _Helpers(unittest.TestCase):
         opener_id, salt = opener_row
         subj = page_subject(bytes(salt), tenant_id,
                             "record_request_flood", opener_id)
-        out = worker.beat(conn, tenant_id=tenant_id, adapter=pd.FakeWire(),
-                          window_at=AFTER_HOURS, now=NOW)
+        out = self._beat(conn, tenant_id, adapter=pd.FakeWire(),
+                         window_at=AFTER_HOURS, now=NOW)
         self.assertEqual(out["errors"], {}, out)
-        conn.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant_id,))
+        _set_tenant(conn, tenant_id)
         row = conn.execute(
             "SELECT page_id::text FROM spine.pages WHERE tenant_id = %s "
             "  AND subject_kind = 'record_request_flood' AND subject_id = %s",
@@ -472,10 +538,10 @@ class _Helpers(unittest.TestCase):
             "RETURNING quarantine_id",
             (tenant_id, json.dumps({"literal": "claim.ratified"})),
         ).fetchone()[0])
-        out = worker.beat(conn, tenant_id=tenant_id, adapter=pd.FakeWire(),
-                          window_at=AFTER_HOURS, now=NOW)
+        out = self._beat(conn, tenant_id, adapter=pd.FakeWire(),
+                         window_at=AFTER_HOURS, now=NOW)
         self.assertEqual(out["errors"], {}, out)
-        conn.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant_id,))
+        _set_tenant(conn, tenant_id)
         row = conn.execute(
             "SELECT page_id::text FROM spine.pages WHERE tenant_id = %s "
             "  AND subject_kind = 'fold_quarantine' AND subject_id = %s",
@@ -543,14 +609,16 @@ class PageSubjectsBackupTableTest(_Helpers):
             "fold_quarantine": lambda t, _ep:
                 self._create_fold_quarantine_page(self.conn, t),
         }
+        # Run understanding-backed subjects before `emergency_handoff` so
+        # `_understanding()` never sweeps an un-routed emergency card.
         build_order = (
-            "emergency_handoff",
             "escalation_task",
             "restore_reach_high_need",
             "appeal_unanswered",
             "record_request_unanswered",
             "record_request_flood",
             "fold_quarantine",
+            "emergency_handoff",
         )
         self.assertEqual(set(builders), declared)
         self.assertEqual(set(build_order), declared)
@@ -559,20 +627,31 @@ class PageSubjectsBackupTableTest(_Helpers):
         pages_b = {}
         for kind in build_order:
             pages_a[kind] = builders[kind](t_backup, loop.EP[loop.WREN])
+        for kind in build_order:
             pages_b[kind] = builders[kind](t_manual, EP_B_WREN)
 
         all_pages = list(pages_a.values()) + list(pages_b.values())
         self.assertEqual(len(set(all_pages)), 2 * PAGE_SUBJECT_COUNT)
+        still_open = self.conn.execute(
+            "SELECT count(*) = %s AND bool_and(clock_timestamp() < ack_deadline) "
+            "FROM spine.pages WHERE tenant_id = ANY(%s::uuid[]) "
+            "  AND page_id = ANY(%s::uuid[])",
+            (len(all_pages), [t_backup, t_manual], all_pages),
+        ).fetchone()
+        self.assertTrue(
+            still_open and still_open[0],
+            "setup exceeded 1-minute page ack fixture before deadline wait",
+        )
         _wait_db_past_deadlines(self.conn, (t_backup, t_manual), all_pages)
 
         wire_a = pd.FakeWire()
-        out_a = worker.beat(self.conn, tenant_id=t_backup, adapter=wire_a,
-                            window_at=AFTER_HOURS, now=NOW)
+        out_a = self._beat(self.conn, t_backup, adapter=wire_a,
+                           window_at=AFTER_HOURS, now=NOW)
         self.assertEqual(out_a["errors"], {}, out_a)
 
         wire_b = pd.FakeWire()
-        out_b = worker.beat(self.conn, tenant_id=t_manual, adapter=wire_b,
-                            window_at=AFTER_HOURS, now=NOW)
+        out_b = self._beat(self.conn, t_manual, adapter=wire_b,
+                           window_at=AFTER_HOURS, now=NOW)
         self.assertEqual(out_b["errors"], {}, out_b)
 
         # Verify Campus A (backup configured) for every declared subject.
@@ -736,6 +815,7 @@ class EmergencyPageEndToEndTest(_Helpers):
         card_id, _ep, page_id, wire1 = self._create_emergency_page(
             app_conn, loop.T1, dsn=app_dsn, sign=sign
         )
+        _set_tenant(self.conn, loop.T1)
         [(primary_attempt,)] = self.conn.execute(
             "SELECT attempt_id::text FROM spine.page_delivery_attempts "
             "WHERE tenant_id = %s AND page_id = %s AND slot = 'primary' AND try_no = 1",
@@ -750,8 +830,8 @@ class EmergencyPageEndToEndTest(_Helpers):
         _wait_db_past_deadlines(self.conn, (loop.T1,), (page_id,))
 
         wire2 = pd.FakeWire()
-        out2 = worker.beat(app_conn, tenant_id=loop.T1, adapter=wire2,
-                           sign=sign, window_at=AFTER_HOURS, now=NOW)
+        out2 = self._beat(app_conn, loop.T1, adapter=wire2,
+                          sign=sign, window_at=AFTER_HOURS, now=NOW)
         self.assertEqual(out2["errors"], {}, out2)
 
         em_stale = out2["emergency_handoff"]["pages"]["stale"]
@@ -807,8 +887,8 @@ class EmergencyPageEndToEndTest(_Helpers):
         # Later beats fold `page.acknowledged` and text nobody.
         for _ in range(2):
             quiet = pd.FakeWire()
-            out_q = worker.beat(app_conn, tenant_id=loop.T1, adapter=quiet,
-                                sign=sign, window_at=AFTER_HOURS, now=NOW)
+            out_q = self._beat(app_conn, loop.T1, adapter=quiet,
+                               sign=sign, window_at=AFTER_HOURS, now=NOW)
             self.assertEqual(out_q["errors"], {}, out_q)
             self.assertEqual(out_q["page_delivery"], NOTHING)
             self.assertEqual(quiet.sent, [])
@@ -938,7 +1018,9 @@ class EmergencyPageRacesAndGuardsTest(_Helpers):
                            cls.c5_backup, EP_RACE_BACKUP)
         _, _, cls.c5_page, _ = helper._create_emergency_page(cls.conn, cls.c5)
 
-        # C6 (never backup) and C7 (has backup): cross-campus + DB guard tests.
+        # C6 (never backup beat), C6g (never backup guard), and C7 (has backup guard).
+        # C6g stays unsealed by any worker beat so `stale_sealed_at` remains NULL
+        # when `test_database_guard_eh_page_fact_as_spine_app_and_owner` probes it.
         cls.c6_oncall = "c6-oncall"
         cls.c6 = _create_isolated_campus(
             cls.conn, loop.T1, slug_prefix="c6-never-backup",
@@ -946,7 +1028,14 @@ class EmergencyPageRacesAndGuardsTest(_Helpers):
         )
         helper._put_roster(cls.c6, cls.c6_oncall, EP_B_ONCALL)
         _, _, cls.c6_page_beat, _ = helper._create_emergency_page(cls.conn, cls.c6)
-        _, _, cls.c6_page_guard, _ = helper._create_emergency_page(cls.conn, cls.c6)
+
+        cls.c6g_oncall = "c6g-oncall"
+        cls.c6g = _create_isolated_campus(
+            cls.conn, loop.T1, slug_prefix="c6g-never-backup-guard",
+            seats=(cls.c6g_oncall,),
+        )
+        helper._put_roster(cls.c6g, cls.c6g_oncall, EP_B_ONCALL)
+        _, _, cls.c6g_page_guard, _ = helper._create_emergency_page(cls.conn, cls.c6g)
 
         cls.c7_oncall, cls.c7_backup = "c7-oncall", "c7-backup"
         cls.c7 = _create_isolated_campus(
@@ -960,10 +1049,11 @@ class EmergencyPageRacesAndGuardsTest(_Helpers):
         all_pages = (
             cls.c1_page_b, cls.c1_page_p, cls.c2_page, cls.c3_page,
             cls.c4_em_page, cls.c4_hn_page, cls.c4_esc_page, cls.c5_page,
-            cls.c6_page_beat, cls.c6_page_guard, cls.c7_page_guard,
+            cls.c6_page_beat, cls.c6g_page_guard, cls.c7_page_guard,
         )
-        tenants = (cls.c1, cls.c2, cls.c3, cls.c4, cls.c5, cls.c6, cls.c7)
+        tenants = (cls.c1, cls.c2, cls.c3, cls.c4, cls.c5, cls.c6, cls.c6g, cls.c7)
         # Confirm C2's backup drop happened before the deadline passed.
+        _set_tenant(cls.conn, cls.c2)
         still_open = cls.conn.execute(
             "SELECT clock_timestamp() < ack_deadline FROM spine.pages "
             "WHERE tenant_id = %s AND page_id = %s",
@@ -975,8 +1065,8 @@ class EmergencyPageRacesAndGuardsTest(_Helpers):
 
     def test_roster_moves_after_seal_keeps_bound_seats_and_refuses_new_seat(self):
         wire = pd.FakeWire()
-        out = worker.beat(self.conn, tenant_id=self.c1, adapter=wire,
-                          window_at=AFTER_HOURS, now=NOW)
+        out = self._beat(self.conn, self.c1, adapter=wire,
+                         window_at=AFTER_HOURS, now=NOW)
         self.assertEqual(out["errors"], {}, out)
         self.assertEqual(len(wire.sent), 2, wire.sent)
 
@@ -1023,16 +1113,16 @@ class EmergencyPageRacesAndGuardsTest(_Helpers):
 
         # Retry: later beat adds nothing (one-try unique, second sweep seals nothing).
         quiet = pd.FakeWire()
-        out_q = worker.beat(self.conn, tenant_id=self.c1, adapter=quiet,
-                            window_at=AFTER_HOURS, now=NOW)
+        out_q = self._beat(self.conn, self.c1, adapter=quiet,
+                           window_at=AFTER_HOURS, now=NOW)
         self.assertEqual(out_q["errors"], {}, out_q)
         self.assertEqual(out_q["page_delivery"], NOTHING)
         self.assertEqual(quiet.sent, [])
 
     def test_roster_drops_backup_before_deadline_seals_none_configured(self):
         wire = pd.FakeWire()
-        out = worker.beat(self.conn, tenant_id=self.c2, adapter=wire,
-                          window_at=AFTER_HOURS, now=NOW)
+        out = self._beat(self.conn, self.c2, adapter=wire,
+                         window_at=AFTER_HOURS, now=NOW)
         self.assertEqual(out["errors"], {}, out)
         self.assertEqual(wire.sent, [])
         self.conn.execute("SELECT set_config('app.tenant_id', %s, false)", (self.c2,))
@@ -1062,6 +1152,7 @@ class EmergencyPageRacesAndGuardsTest(_Helpers):
         )
         beat_conn = psycopg.connect(db_util.DSN, autocommit=True)
         self.addCleanup(beat_conn.close)
+        _set_tenant(beat_conn, self.c3)
         beat_pid = beat_conn.info.backend_pid
         waited_queries = []
         stop_watch = threading.Event()
@@ -1083,8 +1174,8 @@ class EmergencyPageRacesAndGuardsTest(_Helpers):
         watcher.start()
         wire = pd.FakeWire()
         try:
-            out = worker.beat(beat_conn, tenant_id=self.c3, adapter=wire,
-                              window_at=AFTER_HOURS, now=NOW)
+            out = self._beat(beat_conn, self.c3, adapter=wire,
+                             window_at=AFTER_HOURS, now=NOW)
         finally:
             stop_watch.set()
             watcher.join(timeout=5)
@@ -1157,8 +1248,8 @@ class EmergencyPageRacesAndGuardsTest(_Helpers):
         )
 
         wire = pd.FakeWire()
-        out = worker.beat(self.conn, tenant_id=self.c4, adapter=wire,
-                          window_at=AFTER_HOURS, now=NOW)
+        out = self._beat(self.conn, self.c4, adapter=wire,
+                         window_at=AFTER_HOURS, now=NOW)
 
         self.assertEqual(out["page"]["stale_pages"], 2, out)
         self.assertIn("page", out["errors"], out)
@@ -1213,8 +1304,8 @@ class EmergencyPageRacesAndGuardsTest(_Helpers):
         self.conn.execute(f"DROP TRIGGER {trig} ON spine.event_staging")
         self.conn.execute(f"DROP FUNCTION spine.{trig}()")
         wire2 = pd.FakeWire()
-        out2 = worker.beat(self.conn, tenant_id=self.c4, adapter=wire2,
-                           window_at=AFTER_HOURS, now=NOW)
+        out2 = self._beat(self.conn, self.c4, adapter=wire2,
+                          window_at=AFTER_HOURS, now=NOW)
         self.assertEqual(out2["errors"], {}, out2)
         self.assertEqual(
             out2["emergency_handoff"]["pages"]["stale"]
@@ -1249,6 +1340,8 @@ class EmergencyPageRacesAndGuardsTest(_Helpers):
         conn2 = psycopg.connect(db_util.DSN, autocommit=True)
         self.addCleanup(conn1.close)
         self.addCleanup(conn2.close)
+        _set_tenant(conn1, self.c5)
+        _set_tenant(conn2, self.c5)
         pids = (conn1.info.backend_pid, conn2.info.backend_pid)
         wire1, wire2 = pd.FakeWire(), pd.FakeWire()
         results = {}
@@ -1256,8 +1349,8 @@ class EmergencyPageRacesAndGuardsTest(_Helpers):
 
         def run_beat(key, conn, wire):
             try:
-                results[key] = worker.beat(
-                    conn, tenant_id=self.c5, adapter=wire,
+                results[key] = self._beat(
+                    conn, self.c5, adapter=wire,
                     window_at=AFTER_HOURS, now=NOW,
                 )
             except BaseException as exc:  # noqa: BLE001
@@ -1336,8 +1429,8 @@ class EmergencyPageRacesAndGuardsTest(_Helpers):
 
     def test_another_campus_without_backup_seals_none_configured(self):
         wire = pd.FakeWire()
-        out = worker.beat(self.conn, tenant_id=self.c6, adapter=wire,
-                          window_at=AFTER_HOURS, now=NOW)
+        out = self._beat(self.conn, self.c6, adapter=wire,
+                         window_at=AFTER_HOURS, now=NOW)
         self.assertEqual(out["errors"], {}, out)
         self.assertEqual(wire.sent, [])
         self.conn.execute("SELECT set_config('app.tenant_id', %s, false)", (self.c6,))
@@ -1401,15 +1494,15 @@ class EmergencyPageRacesAndGuardsTest(_Helpers):
                 return obj
             return build
 
-        # C6 never named a backup (while sibling C7 does): `backup` refused as
+        # C6g never named a backup (while sibling C7 does): `backup` refused as
         # spine_app AND as owner (postgres, bypassing RLS).
-        stage_probe(app_conn, self.c6, self.c6_page_guard,
-                    mk_payload(self.c6_page_guard, cascade="backup"), True)
-        stage_probe(self.conn, self.c6, self.c6_page_guard,
-                    mk_payload(self.c6_page_guard, cascade="backup"), True)
-        # C6 admits `none_configured`.
-        stage_probe(app_conn, self.c6, self.c6_page_guard,
-                    mk_payload(self.c6_page_guard, cascade="none_configured"),
+        stage_probe(app_conn, self.c6g, self.c6g_page_guard,
+                    mk_payload(self.c6g_page_guard, cascade="backup"), True)
+        stage_probe(self.conn, self.c6g, self.c6g_page_guard,
+                    mk_payload(self.c6g_page_guard, cascade="backup"), True)
+        # C6g admits `none_configured`.
+        stage_probe(app_conn, self.c6g, self.c6g_page_guard,
+                    mk_payload(self.c6g_page_guard, cascade="none_configured"),
                     False)
 
         # C7 named a backup: admits `backup` and `none_configured`; refuses
