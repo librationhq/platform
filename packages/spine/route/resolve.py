@@ -32,6 +32,7 @@ finding, and the design named it as this slice's most likely defect.
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
@@ -390,6 +391,20 @@ _UNGOVERNED_ACK = timedelta(minutes=5)
 _UNGOVERNED_SLA = timedelta(minutes=30)
 
 
+def _positive_minutes(value) -> timedelta | None:
+    """Convert a policy clock entry (minutes) to a positive `timedelta`, or
+    return None when absent, non-numeric, boolean, non-finite, or non-positive."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if not math.isfinite(value) or value <= 0:
+        return None
+    try:
+        td = timedelta(minutes=value)
+    except OverflowError:
+        return None
+    return td if td > timedelta(0) else None
+
+
 def _clocks(cur, release_id, policy, urgency):
     # `calendar_window` was a parameter here and never read — **my own
     # law ("an accepted-and-ignored parameter is a lie in a signature"),
@@ -401,12 +416,24 @@ def _clocks(cur, release_id, policy, urgency):
     cur.execute("SELECT attrs FROM graph.nodes WHERE release_id = %s "
                 "AND node_id = %s", (release_id, policy))
     row = cur.fetchone()
-    attrs = row[0] if row else {}
-    ack = (attrs.get("ack_minutes") or {}).get(urgency)
-    sla = (attrs.get("sla_minutes") or {}).get(urgency)
+    attrs = row[0] if row and isinstance(row[0], dict) else {}
+    ack_map = attrs.get("ack_minutes")
+    sla_map = attrs.get("sla_minutes")
+    ack = _positive_minutes(
+        ack_map.get(urgency) if isinstance(ack_map, dict) else None)
+    sla = _positive_minutes(
+        sla_map.get(urgency) if isinstance(sla_map, dict) else None)
     if ack is None or sla is None:
-        # An urgency the policy does not name is not a reason to invent a
-        # generous clock. FAIL TOWARD THE SAFE DIRECTION and say which
-        # way: the tightest.
-        return _UNGOVERNED_ACK, _UNGOVERNED_SLA
-    return timedelta(minutes=ack), timedelta(minutes=sla)
+        # An urgency the policy does not fully name is not a reason to
+        # invent a generous clock — nor to loosen a clock the policy DID
+        # name below the fallback (#1194). FAIL TOWARD THE SAFE DIRECTION:
+        # for each half, keep the tighter of the fallback and any valid
+        # named clock, and never leave acknowledgment looser than
+        # resolution.
+        sla_out = _UNGOVERNED_SLA if sla is None else min(sla, _UNGOVERNED_SLA)
+        ack_out = min(
+            _UNGOVERNED_ACK if ack is None else min(ack, _UNGOVERNED_ACK),
+            sla_out,
+        )
+        return ack_out, sla_out
+    return ack, sla
