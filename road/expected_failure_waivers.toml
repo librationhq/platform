@@ -1,0 +1,10 @@
+# Founder-approved expected-failure mark waivers (Sitting 3 Batch 1 A1).
+# Under road/** (class WALL-RULE; owned by @librationhq/keepers), so no change
+# may add a waiver without founder review and approval.
+#
+# Each entry must be added in the same change as the waived mark:
+#   [[waivers]]
+#   id = "<exact test_id as reported by road/expected_failures.py>"
+#   kind = "python" | "web"
+#   reason = "<why the net new mark was waived by the founder>"
+waivers = []

@@ -2276,8 +2276,9 @@ class Sample(unittest.TestCase):
         git(history, "remote", "set-url", "origin", "file://" + os.path.join(self.dir, "absent"))
         self.assertEqual(git(history, "rev-parse", "HEAD"), candidate)
         with contextlib.redirect_stdout(io.StringIO()) as out:
-            self.assertEqual(fast.main(["--tree", tree, "--history", history, "--base", base]), 0)
+            self.assertEqual(fast.main(["--tree", tree, "--history", history, "--base", base]), 1)
         output = out.getvalue()
+        self.assertIn("FAIL", output)
         self.assertIn("test_plain.Sample.testCurrent: The fictional writer produces a receipt.", output)
         self.assertIn(f"base test source unavailable: {path}", output)
         self.assertIn(f"base test source unavailable: {removed}", output)

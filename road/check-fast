@@ -17,7 +17,7 @@ One line per check with its seconds; exit 0 when none failed, else 1.
                   file cannot see, for two names in the tree after it that a file system folding letter case
                   or Unicode form reads as one, and for a path a cloning machine cannot write (tier.PATH_BOUND);
                   the founder's own paths, by the map, are counted and not opened
-  expected failures  deferred test marks whose declared paths changed, and mark edits when the base is available
+  expected failures  Python and web deferred test marks touched by the change, and strict base-vs-tree ceiling
   road tests      every road/test_*.py of the tree (road/test_road.py, road/test_checks.py, the attacks' own)
   card, pins      the Card's hash and the pins, as the oracle (evals/run_evals.py) runs them
   pii-lint        the oracle's row of that name, less its modules that need a database
@@ -269,40 +269,22 @@ def check_expected_failures(tree, found, history=None, base_tests=None):
     if isinstance(found, Exception):
         return "FAIL", str(found)
     start, changes, _messages = found
-    changed = {path for _status, path in changes}
     path_map = tier.load_map()
 
-    def public_test(path):
-        return expected_failures.is_test_source(path) and tier.classify(path, path_map)[0] != "WALL-FOUNDER"
+    def is_private(path):
+        return tier.classify(path, path_map)[0] == "WALL-FOUNDER"
 
-    now, before, unavailable = {}, {}, set()
-    for module in suite.discover(tree):
-        path = f"{suite.TESTS}/{module}.py"
-        source = os.path.join(tree, path)
-        if public_test(path) and not os.path.islink(source):
-            with open(source, encoding="utf-8") as fh:
-                now.update(expected_failures.read_marks(fh.read(), path))
-    for status, path in changes:
-        if status != "A" and public_test(path):
-            old = on_main(base_tests or history or tree, start, path, local_only=True)
+    def read_base(path):
+        if base_tests:
+            old = on_main(base_tests, start, path, local_only=True)
+            if old is None and history and path == expected_failures.WAIVERS_PATH:
+                old = on_main(history, start, path, local_only=True)
             if old is None:
-                if base_tests:
-                    raise RuntimeError(f"base test snapshot lacks the source at {start}: {path}")
-                unavailable.add(path)
-            else:
-                before.update(expected_failures.read_marks(old.decode("utf-8"), path))
+                raise RuntimeError(f"base test snapshot lacks the source at {start}: {path}")
+            return old
+        return on_main(history or tree, start, path, local_only=True)
 
-    marks = before | now
-    affected = {name for name, mark in marks.items() if changed.intersection(mark.paths)}
-    affected.update(name for name, mark in before.items() if mark != now.get(name))
-    comparable = changed - unavailable
-    affected.update(name for name, mark in now.items()
-                    if f"{name.rsplit('.', 2)[0].replace('.', '/')}.py" in comparable and mark != before.get(name))
-    words = [f"{name}: {marks[name].condition}" for name in sorted(affected)]
-    if not words:
-        words.append("none confirmed touched" if unavailable else "none touched")
-    words.extend(f"base test source unavailable: {path}" for path in sorted(unavailable))
-    return "note", "\n".join(words)
+    return expected_failures.evaluate_change(tree, start, changes, read_base, is_private=is_private)
 
 
 def check_tier(found):
