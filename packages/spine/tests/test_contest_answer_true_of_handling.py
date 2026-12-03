@@ -270,9 +270,9 @@ class ContestAnswerTrueOfHandling(holder._Campus):
                                "once her contest is answered")
             self._says_nothing_of_a_notice(page)
         with self.subTest(outcome="handling_was_wrong"):
-            before = self._written()
             page = self._shows(wrong["receipt"], _turned_away(HELD),
                                "before")
+            before = self._written()
             r = self._handling(wrong_by, wrong_aid, "handling_was_wrong")
             self._refused_with(r, STILL_CLOSED)
             self.assertEqual(self._written(), before, "a refusal wrote")
@@ -307,13 +307,13 @@ class ContestAnswerTrueOfHandling(holder._Campus):
         aid = asked["appeal_id"]
         seat = self._row(aid)[1]
         self.assertIsNotNone(seat, "fixture: nobody holds the question")
-        before = self._written()
         page = self._shows(asked["receipt"], [
             SAFETY, TITLE, f"{HELD} {MARK}", f"{D12_APPEAL} {MARK}", SHELL],
             "before")
         for outcome in ("handling_stands", "handling_was_wrong"):
             for extra in ({}, {"checked_cards": []}):
                 with self.subTest(outcome=outcome, body=extra):
+                    before = self._written()
                     self._refused_with(
                         self._handling(seat, aid, outcome, **extra), KIND)
                     self.assertEqual(self._written(), before,
@@ -343,8 +343,8 @@ class ContestAnswerTrueOfHandling(holder._Campus):
             with self.subTest(when=when):
                 if when == "back in triage":
                     self._beat()
-                before = self._written()
                 self._shows(mine["receipt"], texts, when)
+                before = self._written()
                 self._refused_with(
                     self._handling(seat, aid, "handling_stands"), CORRECTED)
                 self.assertEqual(self._written(), before, "a refusal wrote")
@@ -400,11 +400,12 @@ class ContestAnswerTrueOfHandling(holder._Campus):
             theirs = self._contest(self._report("h5-far"))["appeal_id"]
         finally:
             os.environ["SPINE_TENANT_ID"] = T1
-        before, far_before = self._written(), self._written(holder.FAR)
         page = self._shows(mine["receipt"], _turned_away(HELD), "before")
         question_page = self._her_page(asked["receipt"])
+        before, far_before = self._written(), self._written(holder.FAR)
 
         def unchanged(when):
+            nonlocal before, far_before
             self.assertEqual((self._written(), self._written(holder.FAR)),
                              (before, far_before), f"{when}: a refusal wrote")
             self.assertEqual(self._her_page(mine["receipt"]), page,
@@ -412,6 +413,7 @@ class ContestAnswerTrueOfHandling(holder._Campus):
             self.assertEqual(self._her_page(asked["receipt"]), question_page,
                              f"{when}: the question's page moved")
             self.assertNotIn("Answered:", page + question_page)
+            before, far_before = self._written(), self._written(holder.FAR)
 
         with self.subTest(who="no session"):
             self.client.cookies.clear()

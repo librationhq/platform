@@ -315,20 +315,20 @@ def file_request(conn, *, tenant_id: str, words: str,
 
 _HER_STATE = (
     "SELECT r.request_id, r.final_class, r.interim_class, "
-    "  r.escalated_at IS NOT NULL OR r.passed_at IS NOT NULL, r.routed_to "
+    "  r.escalated_at IS NOT NULL OR r.passed_at IS NOT NULL, r.routed_to, "
+    "  r.seal_salt "
     "FROM spine.record_requests r "
     "JOIN spine.tenants t ON t.tenant_id = r.tenant_id AND t.synthetic "
     "WHERE r.tenant_id = %s AND r.token_hash = %s")
 
 
-def her_state(conn, *, tenant_id: str, token: str) -> tuple[str, str] | None:
-    """(short reference, what her page says) for her link on this fictional
-    campus, or None for every link that opens nothing. What her page says is
-    an answer class, or what is true of who holds her question at this
-    moment: `escalated` (N-11) only while an active backup holds it,
-    `waiting` (N-10) while an active shield seat can read it, `no_seat`
-    (N-13) when none can. Only her own row is read: a request that shares
-    her words with another never reads the other's state (decision B)."""
+def her_state_with_tie(
+        conn, *, tenant_id: str,
+        token: str) -> tuple[str, str, str | None] | None:
+    """`(short reference, what her page says, seal_ref or None)` for her link
+    on this fictional campus, or None for every link that opens nothing.
+    `seal_ref` is the request's hiding HMAC commitment while unscrubbed, and
+    None after the scrub so no post-scrub read ties a seal to her request."""
     digest = hash_of(token)
     if digest is None:
         return None
@@ -338,7 +338,7 @@ def her_state(conn, *, tenant_id: str, token: str) -> tuple[str, str] | None:
         row = cur.fetchone()
     if row is None:
         return None
-    request_id, final, interim, moved, routed_to = row
+    request_id, final, interim, moved, routed_to, salt = row
     said = final or interim
     if said is None:
         officers, backups = _seats(conn, tenant_id)
@@ -348,7 +348,25 @@ def her_state(conn, *, tenant_id: str, token: str) -> tuple[str, str] | None:
             said = "escalated"
         else:
             said = "waiting"
-    return ref(request_id), said
+    return ref(request_id), said, _tie(salt, tenant_id, request_id)
+
+
+def her_state(
+        conn, *, tenant_id: str, token: str,
+        with_tie: bool = False) -> tuple[str, str] | tuple[str, str, str | None] | None:
+    """(short reference, what her page says) for her link on this fictional
+    campus, or None for every link that opens nothing. What her page says is
+    an answer class, or what is true of who holds her question at this
+    moment: `escalated` (N-11) only while an active backup holds it,
+    `waiting` (N-10) while an active shield seat can read it, `no_seat`
+    (N-13) when none can. Only her own row is read: a request that shares
+    her words with another never reads the other's state (decision B).
+    When `with_tie` is true, returns `(short reference, what her page says,
+    seal_ref or None)`."""
+    got = her_state_with_tie(conn, tenant_id=tenant_id, token=token)
+    if got is None or with_tie:
+        return got
+    return got[0], got[1]
 
 
 # ── the seat's side ─────────────────────────────────────────────────────────

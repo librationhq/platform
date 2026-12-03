@@ -38,7 +38,12 @@ class SignedExport:
     def _export(self, card, *, failure=None):
         fixture = self.fixture
         self.assertEqual(fold_staging(fixture.conn, tenant_id=fixtures.T)["quarantined"], 0)
-        checkpoint_card(fixture.conn, tenant_id=fixtures.T, card_id=card, sign=self.signer)
+        # Match production worker._seal(): anchor every card with newly folded events
+        # (including prior exported cards that received E10.2 access.export_generated)
+        # before signing the tenant checkpoint.
+        unanchored = worker._unanchored_cards(fixture.conn, tenant_id=fixtures.T)
+        for cid in (unanchored if card in unanchored else [*unanchored, card]):
+            checkpoint_card(fixture.conn, tenant_id=fixtures.T, card_id=cid, sign=self.signer)
         checkpoint_tenant(fixture.conn, tenant_id=fixtures.T, sign=self.signer)
         seq, digest = fixture._q(
             "SELECT head_seq, head_hash FROM spine.chain_state WHERE tenant_id=%s", fixtures.T,
