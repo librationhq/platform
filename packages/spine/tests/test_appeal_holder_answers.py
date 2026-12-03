@@ -2285,6 +2285,29 @@ class LaterContestAfterSeatAct(_Campus):
                          "folded back into pre-close appeal held by OPS")
         self.assertEqual(self._row(aid2)[:2], ("routed", OKAFOR))
         self._refused(self._answer(OPS, aid2), 403, "contested", OKAFOR, False)
+        # Taking over aid2 itself leaves her page without a new-contest form
+        # and keeps folding into aid2 until someone acts on her report.
+        self.assertEqual(self._take(DEAN, aid2).status_code, 200)
+        self.assertNotIn("say why in the form below",
+                         self._her_page(mine["receipt"]))
+        self.assertEqual(
+            self._contest(mine, "Follow-up while Dean holds aid2.")[
+                "appeal_id"], aid2)
+        # Once DEAN approves a notice on the report, the page points to the
+        # form again and the next calm contest opens aid3 routed past OPS and
+        # DEAN (OKAFOR never acted, only held aid2 via initial system route).
+        self._stage_act(mine["card_id"], "notice.approved",
+                        {"notice_id": str(uuid.uuid4())},
+                        {"type": "human", "ref": DEAN})
+        self.assertIn("say why in the form below",
+                      self._her_page(mine["receipt"]))
+        third = self._contest(mine, "Follow-up after Dean notice approval.")
+        aid3 = third["appeal_id"]
+        self.assertNotIn(aid3, (aid1, aid2))
+        self.assertEqual(self._row(aid3)[:2], ("routed", OKAFOR))
+        for seat in (OPS, DEAN):
+            self._refused(self._answer(seat, aid3), 403, "contested", OKAFOR,
+                          False)
 
     def test_M3_identical_calm_words_after_holder_act_never_fold_to_holder(self):  # noqa: E501
         self._on_call(OPS)
@@ -2312,19 +2335,20 @@ class LaterContestAfterSeatAct(_Campus):
         mine = self._report("m4-multi")
         a1 = self._contest(mine, "First calm contest.")["appeal_id"]
         self.assertEqual(self._row(a1)[:2], ("routed", OPS))
-        # Seat 1 (OPS) acts via close -> a2 routes to OKAFOR.
-        self._not_campus(OPS, mine["card_id"])
-        a2 = self._contest(mine, "Second calm contest.")["appeal_id"]
-        self.assertNotEqual(a2, a1)
-        self.assertEqual(self._row(a2)[:2], ("routed", OKAFOR))
-        # Seat 2 (OKAFOR) acts via row-only escalation resolution -> a3 to DEAN.
+        # Seat 1 (OPS) acts via row-only escalation resolution while card is
+        # still non-terminal -> a2 routes to OKAFOR.
         with self.conn.transaction(), self.conn.cursor() as cur:
             task = escalation.open_task(
                 cur, tenant_id=T1, card_id=mine["card_id"],
                 kind="card_waiting_owner_assigned")
-        r = self._as(OKAFOR, "POST", f"/api/console/stale/{task}/resolve",
+        r = self._as(OPS, "POST", f"/api/console/stale/{task}/resolve",
                      {"reason": "Fictional: checked row-only act."})
         self.assertEqual(r.status_code, 200, r.text)
+        a2 = self._contest(mine, "Second calm contest.")["appeal_id"]
+        self.assertNotEqual(a2, a1)
+        self.assertEqual(self._row(a2)[:2], ("routed", OKAFOR))
+        # Seat 2 (OKAFOR) acts via close -> a3 routes to DEAN.
+        self._not_campus(OKAFOR, mine["card_id"])
         a3 = self._contest(mine, "Third calm contest.")["appeal_id"]
         self.assertNotIn(a3, (a1, a2))
         self.assertEqual(self._row(a3)[:2], ("routed", DEAN))
@@ -2415,7 +2439,8 @@ class LaterContestAfterSeatAct(_Campus):
         story = [(e["literal"], e["actor_type"], e["actor_ref"],
                   e["payload"].get("appeal_id"))
                  for e in events
-                 if e["literal"] in ("report.dispositioned", "appeal.opened",
+                 if e.get("card_id") == mine["card_id"]
+                 and e["literal"] in ("report.dispositioned", "appeal.opened",
                                      "appeal.routed", "appeal.answered")]
         self.assertEqual(story, [
             ("appeal.opened", "human", f"reporter-of:{mine['report_id']}", a1),

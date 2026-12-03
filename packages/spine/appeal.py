@@ -561,11 +561,15 @@ def _after_her_sql(moment: str, row_seq: str, since: str, seq: str) -> str:
             f"COALESCE({seq}, {_BEFORE_ANY_SEQ})) END)")
 
 
-def _seat_acts_sql(card: str, since: str, seq: str, *, after: bool) -> str:
+def _seat_acts_sql(card: str, since: str, seq: str, *, after: bool,
+                   skip_own_takeover: str | None = None) -> str:
     """Every seat act on `card` before (`after=False`) or since (`after=True`)
     the appeal at `(since, seq)` opened, across all four schema sources
     (`event_staging` human actors, `assign.assigned` assignees, mirrored
-    `assignment_states`, and `escalation_tasks.resolved_by`)."""
+    `assignment_states`, and `escalation_tasks.resolved_by`). When
+    `skip_own_takeover` is an appeal id SQL expression, a take-over of that
+    open appeal itself (`appeal.routed` carrying its `appeal_id`) is not
+    counted as an act on the report."""
     staged_order = (_after_her_sql if after else _before_her_sql)(
         "s.created_at", "s.staging_seq", since, seq)
     row_v_order = (
@@ -579,6 +583,10 @@ def _seat_acts_sql(card: str, since: str, seq: str, *, after: bool) -> str:
         "AND NOT EXISTS (SELECT 1 FROM spine.staging_quarantine q "
         "  WHERE q.tenant_id = %(t)s "
         "  AND q.staging_row->>'staging_id' = s.staging_id::text) ")
+    own_takeover = (
+        f"AND (s.literal <> 'appeal.routed' "
+        f"OR s.payload->>'appeal_id' IS DISTINCT FROM {skip_own_takeover}) "
+        if skip_own_takeover is not None else "")
     return (
         "SELECT s.payload->'_actor'->>'ref' AS handle "
         "FROM spine.event_staging s WHERE s.tenant_id = %(t)s "
@@ -586,6 +594,7 @@ def _seat_acts_sql(card: str, since: str, seq: str, *, after: bool) -> str:
         f"AND {staged_order} "
         "AND s.payload->'_actor'->>'type' = 'human' "
         "AND s.literal <> ALL(%(non_contested)s) "
+        + own_takeover
         + not_quarantined
         + "UNION SELECT s.payload->>'assignee' FROM spine.event_staging s "
         f"WHERE s.tenant_id = %(t)s AND s.card_id = {card} "
@@ -666,10 +675,11 @@ def _contested_sql(card: str, since: str, seq: str) -> str:
     return _seat_acts_sql(card, since, seq, after=False)
 
 
-def _seat_acted_since_sql(card: str, since: str, seq: str,
-                          *, skip_contested: bool = False) -> str:
+def _seat_acted_since_sql(card: str, since: str, seq: str, *, appeal: str,
+                          skip_contested: bool = False) -> str:
     """Whether a campus directory seat (`spine.operators`) acted on `card`
-    since the appeal at `(since, seq)` opened (issue #809, D1 Option A).
+    since `appeal` at `(since, seq)` opened (issue #809, D1 Option A),
+    ignoring a take-over of `appeal` itself (`appeal.routed` for `appeal`).
     When `skip_contested`, acts by seats already contested on that appeal are
     ignored (used by `_same_words` so a contested seat's reopen still folds
     identical calm words while a fresh seat act opens a new appeal)."""
@@ -680,7 +690,8 @@ def _seat_acted_since_sql(card: str, since: str, seq: str,
         if skip_contested else "")
     return (
         "EXISTS (SELECT 1 FROM ("
-        + _seat_acts_sql(card, since, seq, after=True)
+        + _seat_acts_sql(card, since, seq, after=True,
+                         skip_own_takeover=appeal)
         + ") k WHERE EXISTS (SELECT 1 FROM spine.operators o "
         "WHERE o.tenant_id = %(t)s AND o.handle = k.handle)"
         + extra + ")")
@@ -939,7 +950,8 @@ def _same_words(cur, tenant_id, key, report_id=None, hit=False,
         "AND a.created_at > now() - make_interval(secs => %(window)s) "
         + ("AND NOT " + _seat_acted_since_sql(
             "a.card_id", "a.created_at",
-            _opened_seq_sql("a.appeal_id::text"), skip_contested=True)
+            _opened_seq_sql("a.appeal_id::text"),
+            appeal="a.appeal_id::text", skip_contested=True)
            + " " if report_id is not None and not hit else "")
         + "ORDER BY a.created_at, a.appeal_id"
         # #669: a seat's answer not yet committed is waited for, and an
@@ -986,7 +998,8 @@ _SAME_IDENTITY_OPEN = (
     "AND a.created_at > now() - make_interval(secs => %(window)s) "
     "AND (NOT (a.concerns ? 'report_id') OR NOT "
     + _seat_acted_since_sql("a.card_id", "a.created_at",
-                            _opened_seq_sql("a.appeal_id::text"))
+                            _opened_seq_sql("a.appeal_id::text"),
+                            appeal="a.appeal_id::text")
     + ") ")
 
 
