@@ -1745,3 +1745,44 @@ Asked: "6. Issue #486 (carrier SMS dedup — blocks #1160, #1332, #1283/#1378): 
 He selected: **"(Recommended) 1st best (4-way consensus): Authorize Buildout to proceed on #486 now using the safe non-narrowing default under R9 D+E (dedup strictly by carrier message ID across STOP/START/report, keep distinct messages with same words separate, verify against walled rulings 196 / 3 of 2 Sep (c) / 186 (c) before real use)"**.
 
 Releases: Building and landing `#486`'s carrier SMS dedup cure on the safe non-narrowing `R9 D+E` default (unblocking `#1160`, `#1332`, and Consolidation's `#1283`/`#1378` -> `#1069`), with verification against founder-only walled rulings `196`, `3 of 2 Sep (c)`, and `186 (c)` tracked explicitly as a before-real-use gate.
+
+### 2026-12-03 — Sitting 4 (Velocity-Unlock Consensus, S4-1 through S4-6)
+
+Provenance: converged 3-session consensus recommendations (Buildout, Consolidation, and Buildout Side-Kick on `#960`, independently premise-checked against `main` `93c6aeac72799549111c17b0acf2029167d3a497`), all ruled **1st Best (Recommended)** by the founder at `~16:39 UTC` on 3 December 2026 (`16:41 UTC` Buildout record, issue `1277`). Bare ten-digit GitHub comment identifiers are omitted to satisfy the fictional-register lint; full comment identifiers stand on issue `1277`. Appended to existing DRAFT PR `#1678` (`buildout/record-rulings-3-december-sitting3`) under the `H7 C` 1-hour `PRODUCT_RULINGS.md` clock (`< 17:39 UTC`) so all 3 December 2026 rulings (Sittings 3 + 4) land in one conflict-free founder-approved PR.
+
+**S4-1. Review Throughput Unlock (`REVIEW.md:56-62`) · 2026-12-03 UTC · issue 1277**
+
+He selected: **1st Best (Recommended)** — Authorize **BOTH** Cross-Session Reviewer Equivalence AND deterministic `road/verify_reviewer_model.py` transcript-model attestation, **strictly bounded to non-`WALL-*`, non-`FLOOR`, non-migration (`db/migrations/`), non-life-safety `PRODUCT`/`TEST` PRs**.
+
+Requirements:
+  - Cross-session independent reviewers (distinct orchestrating session) may record qualifying `attack=success` upon `VERDICT: PASS` within that bounded scope.
+  - Deterministic `road/verify_reviewer_model.py` reads harness-owned read-only transcript JSONL outside reviewer write scope, enforcing distinct `conversationId` (`reviewer != maker != orchestrator`), fresh non-forked context, **every model-response step** served at the required top-tier model (zero silent fallback), exact candidate head SHA + non-empty test-execution evidence, transcript SHA-256, and strict path rejection outside the bounded scope.
+  - Mandatory separate-session / dedicated-queue independent attack remains **100% required** on every `WALL-*`, `FLOOR`, schema migration (`db/migrations/`), and all life-safety / member-harm / proof-chain core surfaces (`packages/spine/{triage,notify,intake,console,api,proof,store}/`, `packages/spine/{appeal,paging,page_delivery,escalation,access,protect,consent_commands,ride_back,worker}.py`, and web life-safety pages `web/src/{EmergencyHelp,SafetyLine,ReportPage}.tsx`, `web/src/console/{Holds,Dispatch,Escalations,ConsoleShell}.tsx`).
+  - Durable-file text must fit `REVIEW.md`'s 120-line cap and name roles/functions only (`OPERATIONS.md:98-100`).
+
+**S4-2. Hard 3-Round Stop & Scoped Threat-Model Boundary for Internal Static-Lint Guards (`REVIEW.md:77-78` & `:100`) · 2026-12-03 UTC · issue 1277**
+
+He selected: **1st Best (Recommended)** — Enforce `REVIEW.md:77-78`'s hard 3-round stop everywhere (including pre-audits, escalating unresolved non-converging PRs to a founder split/waiver decision, never auto-passing failing PRs) AND adopt the **Threat-Model Bright Line** for internal static-lint / AST guard PRs (`#1351`, `#1288`, `#1419` after its real `<tz value="-05:00"/>` prefix-monotonicity cure).
+
+Requirements:
+  - **Always BLOCK (unlimited depth):** ANY defect in member-facing / operator-facing runtime code, life-safety, auth/tenancy, send caps/freezes, proof-chain integrity, migrations, or `WALL-*` mechanisms; AND on internal static-lint guards: real CI/test failures, false positives/refusals on real repo files or documented safe controls, algorithmic DoS (`> 20 ms` on bounded inputs), Py `3.14`/`3.12` parity divergence, weakening any existing witness/floor, prefix-monotonicity regressions, and accidental/natural developer mistakes.
+  - **Deferred to tracked Phase-3 hardening issues (non-blocking on internal repo static-lint guards):** Deliberate hostile-author metaprogramming/sandbox-escape gadgets inside our own independently reviewed repo (e.g., JS Annex B `__lookupSetter__`, `thisArg` iterator extraction, Python PEP 649 `__annotate_func__` bytecode smuggling, `ctypes.py_object`, obscure Unicode Small-Form siblings).
+
+**S4-3. Delta-Only Mechanical Confirm for Pure Conflict Rebases & Migration Re-Keys (`REVIEW.md`) · 2026-12-03 UTC · issue 1277**
+
+He selected: **1st Best (Recommended)** — Authorize a 5-minute independent **Delta-Only Mechanical Confirm** carrying forward `attack=success` across pure conflict-resolution rebases and migration-number re-keys (`0153 -> 0154`), provided an independent reviewer verifies via `git range-diff <old_base>..<attacked_head> <new_base>..<new_head>` (base-relative patch diff) that edits are strictly mechanical conflict-resolution or migration re-keys, checks newly landed `main` commits for semantic/schema conflicts (`REVIEW.md:31,98`), confirms fresh `12/12` green hosted CI on `<new_head>`, and records both heads.
+
+**S4-4. `road/check-fast` Parallelization, Merge Queue Activation, & `NO-QUEUE` Bridge · 2026-12-03 UTC · issue 1277**
+
+He selected: **1st Best (Recommended)** —
+  - Parallelize the `10` `road/test_*.py` modules CPU-budgeted alongside `85` no-DB `tests()` (`~380 s -> ~130 s` locally, 2-CPU-safe on GitHub runners, updating `road/test_checks.py:2347`), plus opt-in `--local` dev flag that skips unchanged `road/test_*.py`, hard-refuses non-zero when `CI=true` or `GITHUB_ACTIONS=true`, prints a loud `LOCAL-FAST` banner, and is forbidden in pre-push or reviewer `PASS` receipts.
+  - Activate GitHub Merge Queue + approve the 1-line `.github/workflows/checks.yml:40` `ROAD_MODE: QUEUE` follow-up PR once Consolidation lands `#1108`–`#1110` green.
+  - Amend `OPERATIONS.md:43-50` so a deterministic local pre-land checkout check (verifying `main` push `checks` green + `checks` workflow's actual merge commit has `parent1 == current origin/main` + `git cat-file -t == commit` + `road=success`) replaces manual `#960` chat receipts on non-`WALL-*` single-PR landings during the short `NO-QUEUE` bridge (keeping manual cross-session receipts mandatory for `WALL-*` and conflict landings).
+
+**S4-5. `road/suite_weights.tsv` · 2026-12-03 UTC · issue 1277**
+
+He selected: **1st Best (Recommended)** — Keep `road/suite_weights.tsv` as `WALL-RULE` (preserving `road/**` founder ownership, `.github/CODEOWNERS:37`, `road/test_road.py`, and `3_Engineering.md:79` cleanly) and batch rare timing rebalances into the daily 10-minute Founder Click-List on `#829`.
+
+**S4-6. Harness Sandbox Setting · 2026-12-03 UTC · issue 1277**
+
+He selected: **1st Best (Recommended)** — Enable local-only `127.0.0.1` loopback TCP for subagent sandboxes (founder IDE/harness setting; no repo PR needed), while keeping external internet, host paths outside the workspace and temporary directories, and **the raw host Docker socket strictly BLOCKED** (Postgres stays exclusively in Buildout's audited fixed `db_run.zsh` wrapper).
