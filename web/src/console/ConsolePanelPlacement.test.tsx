@@ -307,16 +307,16 @@ it('keeps read warnings out of the Ledger cutoff typing and validation states', 
 
   fireEvent.change(field, { target: { value: '2026-08-13' } })
   expectPlacement(baseElement)
-  expect(screen.queryByRole('status')).toBeNull()
+  expect(screen.getAllByRole('status').every((el) => el.textContent === '')).toBe(true)
 
   fireEvent.click(apply)
-  expect(screen.getByRole('status')).toBeTruthy()
+  expect(screen.getAllByRole('status').filter((el) => el.textContent !== '')).toHaveLength(1)
   expectPlacement(baseElement)
   expect(request).toHaveBeenCalledExactlyOnceWith(currentPath)
 
   fireEvent.change(field, { target: { value: CUTOFF } })
   expectPlacement(baseElement)
-  expect(screen.queryByRole('status')).toBeNull()
+  expect(screen.getAllByRole('status').every((el) => el.textContent === '')).toBe(true)
 
   fireEvent.click(apply)
   const notice = await warning(container, '.ledgrid > .who')

@@ -250,27 +250,57 @@ function Headline({ literal }: { literal: string }) {
  *  existing** (§5.5's law, one screen over): a clean walk is a seal chip in
  *  teal; a broken one may not wear the record's own mark, because the mark
  *  would be asserting the thing that just failed. */
-function ChainHead({ chain }: { chain: ChainCondition }) {
+function ChainHead({ chain, exportBelow = true }: { chain: ChainCondition; exportBelow?: boolean }) {
   const broken = chain.breaks > 0
   return (
-    <div className="lhead">
-      <h3>The ledger</h3>
-      <span className="verify">
-        {broken ? (
-          // NOT a `.sealchip`. Teal is the sealed record's own colour and
-          // this is the record failing to prove itself.
-          <span className="mono">
-            {`chain UNVERIFIED · ${chain.entries} entries · `}
-            {`${chain.breaks} break${chain.breaks === 1 ? '' : 's'}`}
-          </span>
-        ) : (
-          <span className="sealchip">
-            {`chain verified ${clock(chain.at)} · ${chain.entries} `}
-            {`entries · 0 breaks`}
-          </span>
-        )}
-      </span>
-    </div>
+    <>
+      <div className="lhead">
+        <h3>The ledger</h3>
+        <span className="verify">
+          {broken ? (
+            // NOT a `.sealchip`. Teal is the sealed record's own colour and
+            // this is the record failing to prove itself.
+            <span className="mono">
+              {`chain UNVERIFIED · ${chain.entries} entries · `}
+              {`${chain.breaks} break${chain.breaks === 1 ? '' : 's'}`}
+            </span>
+          ) : (
+            <span className="sealchip">
+              {`chain verified ${clock(chain.at)} · ${chain.entries} `}
+              {`entries · 0 breaks`}
+            </span>
+          )}
+        </span>
+      </div>
+
+      {/* THE ALARM REGISTER, and the only place this console spends it.
+          §7.3: a refusal is not breakage and never takes alarm; §2.3: alarm
+          is "truth-of-breakage ONLY". DON'T 5 — the count never stands
+          alone: the first break is named in its own words.
+          Rendered with role="alert" directly (never nested inside another
+          assertive live region, and never mounted empty on clean reads so
+          shell-level alert queries see only live alerts). */}
+      {broken && (
+        <div className="breakage" role="alert">
+          <b>The chain does not verify.</b>{' '}
+          {chain.first_break}
+          {' — the record cannot prove itself here.'}
+          {exportBelow && (' The export below still carries what exists; a skeptic '
+            + 'verifying it offline will reach the same conclusion, which is the alarm working.')}
+        </div>
+      )}
+
+      {/* VOICE 3 — the honest machine, on the underside of the header
+          (§4). Without this line "verified" would imply five layers where a
+          database walk can only prove two, which is DON'T 4's soft claim in
+          the one place it would matter most. */}
+      <div className="who">
+        {`this walk checked ${chain.checked.join(' + ')}, genesis-rooted, `}
+        {`over the campus's whole chain — it did not check `}
+        {`${chain.unchecked.join(', ')}, which need the export and a CA you `}
+        {`pin out of band.`}
+      </div>
+    </>
   )
 }
 
@@ -381,7 +411,7 @@ function LedgerView({ cardId, seat }: { cardId: string; seat: Seat | null }) {
           <p
             id={errorId}
             className={inputError ? 'who' : undefined}
-            role={inputError ? 'status' : undefined}
+            role="status"
             aria-live="polite"
             aria-atomic="true"
           >
@@ -398,12 +428,13 @@ function LedgerView({ cardId, seat }: { cardId: string; seat: Seat | null }) {
       {/* A QUIET MARK AND A REASON — never alarm. A read that was refused
           is the system behaving (§7.3); the alarm register belongs to the
           chain having broken, which is a different fact entirely.
-          Kept mounted as a polite live region once settled so a refused
-          cutoff or reset read updates an existing live node; class and
-          status role attach only while a refusal is shown. */}
+          Kept mounted with constant role="status" and polite live semantics
+          once settled so refused reads announce reliably without tearing
+          down the accessibility object; `.who` attaches only while a refusal
+          is shown. */}
       <div
         className={refused ? 'who' : undefined}
-        role={refused ? 'status' : undefined}
+        role="status"
         aria-live="polite"
         aria-atomic="true"
       >
@@ -415,37 +446,9 @@ function LedgerView({ cardId, seat }: { cardId: string; seat: Seat | null }) {
         )}
       </div>
 
-      {led && <ChainHead chain={led.chain} />}
-      {/* THE ALARM REGISTER, and the only place this console spends it.
-          §7.3: a refusal is not breakage and never takes alarm; §2.3: alarm
-          is "truth-of-breakage ONLY". DON'T 5 — the count never stands
-          alone: the first break is named in its own words.
-          Kept mounted as an assertive live region once settled so breakage
-          arriving on a cutoff or reset read announces reliably. */}
-      <div aria-live="assertive" aria-atomic="true">
-        {led && led.chain.breaks > 0 && (
-          <div className="breakage" role="alert">
-            <b>The chain does not verify.</b>{' '}
-            {led.chain.first_break}
-            {' — the record cannot prove itself here.'}
-            {!cutoff && (' The export below still carries what exists; a skeptic '
-              + 'verifying it offline will reach the same conclusion, which is the alarm working.')}
-          </div>
-        )}
-      </div>
-
       {led && (
         <>
-          {/* VOICE 3 — the honest machine, on the underside of the header
-              (§4). Without this line "verified" would imply five layers where a
-              database walk can only prove two, which is DON'T 4's soft claim in
-              the one place it would matter most. */}
-          <div className="who">
-            {`this walk checked ${led.chain.checked.join(' + ')}, genesis-rooted, `}
-            {`over the campus's whole chain — it did not check `}
-            {`${led.chain.unchecked.join(', ')}, which need the export and a CA you `}
-            {`pin out of band.`}
-          </div>
+          <ChainHead chain={led.chain} exportBelow={!cutoff} />
           {cutoff && <AsRecordedDetails value={cutoff} />}
 
           {/* §7.1 — a card with nothing sealed is a sentence in the calm
