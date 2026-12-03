@@ -893,6 +893,202 @@ class CollectorRoutes(unittest.TestCase):
         self.assertEqual(rows, [])
         self.assertIsNone(page)
 
+    def test_collect_database_run_retires_with_bounded_window_and_drains_on_exit(self):
+        def fake_queue(total, waiting):
+            return QueuePage(
+                rows=[], total=total,
+                backlog={"waiting": waiting, "waiting_tripwire": 0,
+                         "waiting_deferred": 0, "oldest_enqueued_at": None},
+            )
+
+        retired = []
+
+        def record_retire(_client, receipt, _intake, _row, *, require_fictional):
+            require_fictional()
+            retired.append(receipt.card_id)
+
+        # Case 1: 0 pre-existing open cards, 3 observations stay open during the run
+        # (so joint queue rank pairs are observed) and are drained in finally:.
+        conn = _fake_conn(rows=[(True,), (OPERATOR_ID,), (True,), (True,), (True,)])
+        mid_run_retired = []
+
+        def fake_collect_3(_client, run_id, _drive, *, after_observation, **_kwargs):
+            for idx in range(3):
+                after_observation(ac5_collector.Receipt(f"c{idx}", f"r{idx}"), {}, {})
+                mid_run_retired.append(list(retired))
+            return qualifier.Run(run_id, ())
+
+        with (
+            patch.object(api, "_conn", side_effect=lambda: nullcontext(conn)),
+            patch.object(api, "read_queue", return_value=fake_queue(0, 0)),
+            patch.object(ac5_collector, "assert_session_tenant"),
+            patch.object(ac5_collector, "_retire_card", side_effect=record_retire),
+            patch.object(ac5_collector, "collect_run", side_effect=fake_collect_3),
+        ):
+            ac5_collector.collect_database_run(
+                "fictional-window-clean", taxonomy_release="issue-taxonomy/v0",
+                pace_seconds=0.0, roster=qualifier.fixtures()[:3],
+            )
+        self.assertEqual(mid_run_retired, [[], [], []])
+        self.assertEqual(retired, ["c0", "c1", "c2"])
+
+        # Case 2: 197 pre-existing open cards (3 slots below 200 cap); 4 observations
+        # retire FIFO as soon as open + unretired reaches 200, then drain remaining 2 on exit.
+        retired.clear()
+        mid_run_retired.clear()
+        conn = _fake_conn(rows=[(True,), (OPERATOR_ID,), (True,), (True,), (True,), (True,)])
+
+        def fake_collect_4(_client, run_id, _drive, *, after_observation, **_kwargs):
+            for idx in range(4):
+                after_observation(ac5_collector.Receipt(f"k{idx}", f"p{idx}"), {}, {})
+                mid_run_retired.append(list(retired))
+            return qualifier.Run(run_id, ())
+
+        with (
+            patch.object(api, "_conn", side_effect=lambda: nullcontext(conn)),
+            patch.object(api, "read_queue", return_value=fake_queue(197, 0)),
+            patch.object(ac5_collector, "assert_session_tenant"),
+            patch.object(ac5_collector, "_retire_card", side_effect=record_retire),
+            patch.object(ac5_collector, "collect_run", side_effect=fake_collect_4),
+        ):
+            ac5_collector.collect_database_run(
+                "fictional-window-cap", taxonomy_release="issue-taxonomy/v0",
+                pace_seconds=0.0, roster=qualifier.fixtures()[:4],
+            )
+        self.assertEqual(mid_run_retired, [[], [], ["k0"], ["k0", "k1"]])
+        self.assertEqual(retired, ["k0", "k1", "k2", "k3"])
+
+        # Case 3: If the campus turns non-fictional before exit retirement, fail closed
+        # and retire zero cards.
+        retired.clear()
+        conn = _fake_conn(rows=[(True,), (OPERATOR_ID,), (False,)])
+        with (
+            patch.object(api, "_conn", side_effect=lambda: nullcontext(conn)),
+            patch.object(api, "read_queue", return_value=fake_queue(0, 0)),
+            patch.object(ac5_collector, "assert_session_tenant"),
+            patch.object(ac5_collector, "_retire_card", side_effect=record_retire),
+            patch.object(ac5_collector, "collect_run", side_effect=fake_collect_3),
+        ):
+            with self.assertRaisesRegex(ValueError, "fictional test tenant"):
+                ac5_collector.collect_database_run(
+                    "fictional-window-real", taxonomy_release="issue-taxonomy/v0",
+                    pace_seconds=0.0, roster=qualifier.fixtures()[:3],
+                )
+        self.assertEqual(retired, [])
+
+    def test_collect_database_run_retire_failure_keeps_card_and_drains_past_transient_errors_until_wall1(self):
+        def fake_queue(total, waiting):
+            return QueuePage(
+                rows=[], total=total,
+                backlog={"waiting": waiting, "waiting_tripwire": 0,
+                         "waiting_deferred": 0, "oldest_enqueued_at": None},
+            )
+
+        # Case 1: Transient RuntimeError in retire_if_needed must NOT drop the card
+        # from the queue; finally: retries it and drains remaining buffered cards
+        # past a transient RuntimeError on another card.
+        attempts = []
+        retired = []
+
+        def flaky_retire(_client, receipt, _intake, _row, *, require_fictional):
+            require_fictional()
+            attempts.append(receipt.card_id)
+            if receipt.card_id == "k0" and attempts.count("k0") == 1:
+                raise RuntimeError("transient retire_if_needed failure")
+            if receipt.card_id == "k1":
+                raise RuntimeError("transient finally drain failure")
+            retired.append(receipt.card_id)
+
+        conn = _fake_conn(rows=[(True,), (OPERATOR_ID,), (True,), (True,), (True,), (True,)])
+
+        def fake_collect_3_at_cap(_client, run_id, _drive, *, after_observation, **_kwargs):
+            for idx in range(3):
+                after_observation(ac5_collector.Receipt(f"k{idx}", f"p{idx}"), {}, {})
+            return qualifier.Run(run_id, ())
+
+        with (
+            patch.object(api, "_conn", side_effect=lambda: nullcontext(conn)),
+            patch.object(api, "read_queue", return_value=fake_queue(197, 0)),
+            patch.object(ac5_collector, "assert_session_tenant"),
+            patch.object(ac5_collector, "_retire_card", side_effect=flaky_retire),
+            patch.object(ac5_collector, "collect_run", side_effect=fake_collect_3_at_cap),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "transient retire_if_needed failure"):
+                ac5_collector.collect_database_run(
+                    "fictional-transient-retry", taxonomy_release="issue-taxonomy/v0",
+                    pace_seconds=0.0, roster=qualifier.fixtures()[:3],
+                )
+        # k0 failed in retire_if_needed (index 2 hit cap=200), stayed in unretired,
+        # was retried in finally: and succeeded; k1 raised transient RuntimeError in
+        # finally: without preventing k2 from being drained.
+        self.assertEqual(attempts, ["k0", "k0", "k1", "k2"])
+        self.assertEqual(retired, ["k0", "k2"])
+
+        # Case 2: When collect_run succeeds, a transient RuntimeError during finally:
+        # still drains all remaining cards and then re-raises the RuntimeError.
+        attempts.clear()
+        retired.clear()
+        conn = _fake_conn(rows=[(True,), (OPERATOR_ID,), (True,), (True,), (True,)])
+
+        def fail_first_in_drain(_client, receipt, _intake, _row, *, require_fictional):
+            require_fictional()
+            attempts.append(receipt.card_id)
+            if receipt.card_id == "s0":
+                raise RuntimeError("transient post-success drain failure")
+            retired.append(receipt.card_id)
+
+        def fake_collect_3_clean(_client, run_id, _drive, *, after_observation, **_kwargs):
+            for idx in range(3):
+                after_observation(ac5_collector.Receipt(f"s{idx}", f"r{idx}"), {}, {})
+            return qualifier.Run(run_id, ())
+
+        with (
+            patch.object(api, "_conn", side_effect=lambda: nullcontext(conn)),
+            patch.object(api, "read_queue", return_value=fake_queue(0, 0)),
+            patch.object(ac5_collector, "assert_session_tenant"),
+            patch.object(ac5_collector, "_retire_card", side_effect=fail_first_in_drain),
+            patch.object(ac5_collector, "collect_run", side_effect=fake_collect_3_clean),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "transient post-success drain failure"):
+                ac5_collector.collect_database_run(
+                    "fictional-post-success-transient", taxonomy_release="issue-taxonomy/v0",
+                    pace_seconds=0.0, roster=qualifier.fixtures()[:3],
+                )
+        self.assertEqual(attempts, ["s0", "s1", "s2"])
+        self.assertEqual(retired, ["s1", "s2"])
+
+        # Case 3: Wall-1 non-fictional tenant ValueError aborts the finally: drain
+        # immediately without attempting remaining cards (even after an earlier failure).
+        attempts.clear()
+        retired.clear()
+        conn = _fake_conn(rows=[(True,), (OPERATOR_ID,), (True,), (False,)])
+
+        def record_before_wall1(_client, receipt, _intake, _row, *, require_fictional):
+            attempts.append(receipt.card_id)
+            require_fictional()
+            retired.append(receipt.card_id)
+
+        def fake_collect_then_fail(_client, run_id, _drive, *, after_observation, **_kwargs):
+            for idx in range(3):
+                after_observation(ac5_collector.Receipt(f"w{idx}", f"q{idx}"), {}, {})
+            raise RuntimeError("body error before drain")
+
+        with (
+            patch.object(api, "_conn", side_effect=lambda: nullcontext(conn)),
+            patch.object(api, "read_queue", return_value=fake_queue(0, 0)),
+            patch.object(ac5_collector, "assert_session_tenant"),
+            patch.object(ac5_collector, "_retire_card", side_effect=record_before_wall1),
+            patch.object(ac5_collector, "collect_run", side_effect=fake_collect_then_fail),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "body error before drain"):
+                ac5_collector.collect_database_run(
+                    "fictional-wall1-abort", taxonomy_release="issue-taxonomy/v0",
+                    pace_seconds=0.0, roster=qualifier.fixtures()[:3],
+                )
+        # w0 retired while fictional, w1 hit Wall-1 ValueError, w2 was NEVER attempted.
+        self.assertEqual(attempts, ["w0", "w1"])
+        self.assertEqual(retired, ["w0"])
+
 
 _BASELINE_CAMPAIGN_PAIR = None
 
@@ -904,6 +1100,7 @@ def shared_baseline_runs():
         runs = []
         for name in ("fictional-baseline-a", "fictional-baseline-b"):
             site = CollectorRoutes()
+            site.completed_window = 10
             try:
                 site.setUp()
                 runs.append(ac5_collector.collect_run(

@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import time
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, fields, is_dataclass
@@ -590,14 +591,51 @@ def collect_database_run(
                 f"AC-5 collection refused: fictional queue already holds {open_total} open cards "
                 f"and {waiting} waiting backlog reports (queue page cap is {QUEUE_PAGE_CAP})"
             )
-        return collect_run(
-            client, run_id, drive, roster=roster, pace_seconds=pace_seconds,
-            evidence_window=evidence_window,
-            after_observation=partial(
-                _retire_card, client,
-                require_fictional=partial(_require_fictional_tenant, _conn, tenant_id),
-            ),
-        )
+        require_fictional = partial(_require_fictional_tenant, _conn, tenant_id)
+        unretired = deque()
+
+        def retire_if_needed(receipt, intake_data, row):
+            unretired.append((receipt, intake_data, row))
+            while open_total + waiting + len(unretired) >= QUEUE_PAGE_CAP:
+                old_receipt, old_intake, old_row = unretired[0]
+                _retire_card(client, old_receipt, old_intake, old_row,
+                             require_fictional=require_fictional)
+                unretired.popleft()
+
+        succeeded = False
+        try:
+            run = collect_run(
+                client, run_id, drive, roster=roster, pace_seconds=pace_seconds,
+                evidence_window=evidence_window,
+                after_observation=retire_if_needed,
+            )
+            succeeded = True
+            return run
+        finally:
+            first_error = None
+            failed = deque()
+            while unretired:
+                entry = unretired[0]
+                old_receipt, old_intake, old_row = entry
+                try:
+                    _retire_card(client, old_receipt, old_intake, old_row,
+                                 require_fictional=require_fictional)
+                except ValueError:
+                    # Wall-1 fail-closed refusal: stop immediately without retiring further cards.
+                    if succeeded:
+                        raise
+                    break
+                except Exception as exc:
+                    unretired.popleft()
+                    failed.append(entry)
+                    if first_error is None:
+                        first_error = exc
+                    continue
+                unretired.popleft()
+            if failed:
+                unretired.extendleft(reversed(failed))
+            if succeeded and first_error is not None:
+                raise first_error
 
 
 def _shallow_dataclass(value):

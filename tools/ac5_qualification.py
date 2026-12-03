@@ -310,7 +310,10 @@ def _grade_page(page, prefix, expected, compared, rank_pairs, *,
         if 3 in ranks:
             compared.update(
                 key for key, rank in campaign.items()
-                if rank < 3 and (effective_ranks is None or rank == effective_ranks.get(key))
+                if rank < 3 and (
+                    effective_ranks is None
+                    or (effective_ranks.get(key) is not None and rank <= effective_ranks[key])
+                )
             )
         rank_pairs.update((a, b) for a in ranks for b in ranks if a < b)
     return failures

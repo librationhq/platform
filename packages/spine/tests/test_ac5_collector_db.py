@@ -107,6 +107,25 @@ class CollectorDatabase(unittest.TestCase):
         self.assertEqual(len(run.observations), len(roster))
         for fixture, row in zip(roster, run.observations, strict=True):
             self.assertIsNone(qualifier.check_case(fixture, row), (fixture.key, row))
+            expected = "native_refusal" if fixture.group == "model_refusal" else "outage"
+            self.assertEqual(row.assigned_evidence[0], expected)
+            self.assertTrue(row.assigned_evidence[1])
+            self.assertEqual(row.final_evidence[0], expected)
+            self.assertTrue(row.final_evidence[1])
+            if row.after_pass is not None:
+                for fact in row.after_evidence:
+                    self.assertEqual(fact[0], expected)
+                self.assertEqual(dict(row.after_pass)[row.intake_id], fixture.effective_rank)
+        chronology = qualifier.ac5_chronology.resolve(run, cases)
+        self.assertEqual(chronology.failures, [])
+        for index, row in enumerate(run.observations):
+            pages = chronology.by_receipt[row.intake_id]
+            self.assertIn((index, "landing"), pages)
+            if row.after_pass is not None:
+                self.assertTrue(pages[index, "after"].assigned_proven)
+        reports = {row.intake_id: row.priority for row in run.observations}
+        problems = qualifier.check_priority(run, reports)
+        self.assertTrue(all("source commit overlapped" in reason for reason in problems), problems)
         # Every observed card (ordinary, LEP, tripwire, and refusal-engaged) was retired cleanly.
         self.assertEqual(self._open_queue_total(db_util.TENANT), 0)
 
