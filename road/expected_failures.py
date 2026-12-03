@@ -336,7 +336,7 @@ def evaluate_change(tree, start, changes, read_base, *, is_private=lambda path: 
 def _git_change(tree, base, history=None):
     import subprocess
 
-    repo = history or tree
+    repo = history if history is not None else tree
 
     def git(*args):
         return subprocess.run(["git", "-C", repo, *args], capture_output=True)
@@ -349,12 +349,12 @@ def _git_change(tree, base, history=None):
     start = mb.stdout.decode().strip()
     if mb.returncode != 0 or not start:
         raise ValueError(f"no merge base between {base} and HEAD")
-    tracked = git("diff", "--name-status", "--no-renames", "-z", start, *(["HEAD"] if history else []))
+    tracked = git("diff", "--name-status", "--no-renames", "-z", start, *(["HEAD"] if history is not None else []))
     if tracked.returncode != 0:
         raise ValueError("git diff failed")
     tok = tracked.stdout.split(b"\0")
     changes = [(tok[i].decode("ascii", "replace"), os.fsdecode(tok[i + 1])) for i in range(0, len(tok) - 1, 2)]
-    if not history:
+    if history is None:
         untracked = subprocess.run(
             ["git", "-C", tree, "ls-files", "--others", "--exclude-standard", "-z"],
             capture_output=True,
@@ -388,18 +388,22 @@ def main(argv=None):
     ap.add_argument("files", nargs="*", help="test file(s) to validate")
     a = ap.parse_args(argv)
 
-    if not a.tree and not a.base and not a.history and not a.base_tests and not a.files:
+    for flag, val in (("--tree", a.tree), ("--base", a.base), ("--history", a.history), ("--base-tests", a.base_tests)):
+        if val is not None and not val.strip():
+            ap.error(f"{flag} must not be empty")
+
+    if a.tree is None and a.base is None and a.history is None and a.base_tests is None and not a.files:
         ap.error("give --tree (optionally with --base) or one or more test files")
-    if (a.base or a.history or a.base_tests) and not a.tree:
+    if (a.base is not None or a.history is not None or a.base_tests is not None) and a.tree is None:
         ap.error("--base, --history, and --base-tests require --tree")
-    if (a.history or a.base_tests) and not a.base:
+    if (a.history is not None or a.base_tests is not None) and a.base is None:
         ap.error("--history and --base-tests require --base")
-    if a.tree and a.files:
+    if a.tree is not None and a.files:
         ap.error("do not pass positional files together with --tree")
 
-    if a.tree:
+    if a.tree is not None:
         for flag, d in (("--tree", a.tree), ("--history", a.history), ("--base-tests", a.base_tests)):
-            if d and not os.path.isdir(d):
+            if d is not None and not os.path.isdir(d):
                 print(f"expected_failures.py: {flag} directory does not exist: {_safe_line(d)}", file=sys.stderr)
                 return 2
         tree = os.path.abspath(a.tree)
@@ -412,7 +416,7 @@ def main(argv=None):
                 return lambda path: tier.classify(path, _pm)[0] == "WALL-FOUNDER"
             return lambda path: False
 
-        if not a.base:
+        if a.base is None:
             try:
                 is_private = _load_is_private()
                 py_marks, _ = collect_python_marks(tree, is_private)
@@ -430,14 +434,14 @@ def main(argv=None):
             return 2
 
         def read_base(path):
-            if a.base_tests:
+            if a.base_tests is not None:
                 old = _git_show(a.base_tests, start, path)
-                if old is None and a.history and path == WAIVERS_PATH:
+                if old is None and a.history is not None and path == WAIVERS_PATH:
                     old = _git_show(a.history, start, path)
                 if old is None:
                     raise RuntimeError(f"base test snapshot lacks the source at {start}: {path}")
                 return old
-            return _git_show(a.history or tree, start, path)
+            return _git_show(a.history if a.history is not None else tree, start, path)
 
         try:
             verdict, words = evaluate_change(tree, start, changes, read_base, is_private=_load_is_private())
@@ -450,7 +454,7 @@ def main(argv=None):
 
     total = 0
     for path in a.files:
-        if not os.path.isfile(path) or os.path.islink(path):
+        if not path or not path.strip() or not os.path.isfile(path) or os.path.islink(path):
             print(f"expected_failures.py: not a regular file: {_safe_line(path)}", file=sys.stderr)
             return 2
         if not (path.endswith(".py") or path.endswith(_WEB_SCRIPT_SUFFIXES)):
@@ -458,9 +462,14 @@ def main(argv=None):
             return 2
     def _label(path):
         abs_p = os.path.abspath(path)
-        for marker in (f"{os.sep}packages{os.sep}", f"{os.sep}web{os.sep}"):
+        for marker in (
+            f"{os.sep}packages{os.sep}spine{os.sep}tests{os.sep}",
+            f"{os.sep}web{os.sep}src{os.sep}",
+            f"{os.sep}packages{os.sep}",
+            f"{os.sep}web{os.sep}",
+        ):
             if marker in abs_p:
-                return abs_p[abs_p.index(marker) + 1:].replace(os.sep, "/")
+                return abs_p[abs_p.rindex(marker) + 1:].replace(os.sep, "/")
         rel = os.path.relpath(abs_p, os.getcwd())
         if not rel.startswith(".."):
             return rel.replace(os.sep, "/")

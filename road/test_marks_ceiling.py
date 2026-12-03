@@ -536,6 +536,137 @@ class FailClosedCLITests(CeilingRepoMixin, unittest.TestCase):
         self.assertGreaterEqual(int(m.group(1)), 0)
         self.assertGreaterEqual(int(m.group(2)), 0)
 
+    def test_expected_failures_cli_rejects_empty_flag_values(self):
+        tree = self.make_repo(with_web=True)
+        _put(tree, "web/src/new.test.tsx", _web_mark_src("sneaked", "web/src/session.ts"))
+        clean = _put(self.dir, "clean_only.py", PY_PASSING)
+        link_py = os.path.join(self.dir, "link_test.py")
+        os.symlink(clean, link_py)
+        for args in (
+            ("--tree", tree, "--base", ""),
+            ("--tree", tree, "--base", "   "),
+            ("--tree", "", clean),
+            ("--tree", tree, "--base", "main", "--history", ""),
+            ("--tree", tree, "--base", "main", "--base-tests", ""),
+            ("",),
+            (link_py,),
+        ):
+            with self.subTest(args=args):
+                res = self._run_cli("expected_failures.py", *args)
+                self.assertEqual(res.returncode, 2, (args, res.returncode, res.stdout, res.stderr))
+                self.assertTrue(res.stderr.strip(), (args, res.stdout, res.stderr))
+
+    def test_expected_failures_cli_file_label_prefers_innermost_repo_root(self):
+        good_web = _put(
+            self.dir,
+            "packages/outer/web/src/good.test.tsx",
+            _web_mark_src("inner web", "web/src/session.ts"),
+        )
+        bad_web = _put(
+            self.dir,
+            "packages/outer/web/src/bad.attack.ts",
+            "// EXPECTED_FAILURE: wrong suffix\n// EXPECTED_FAILURE_PATH: web/src/session.ts\n",
+        )
+        bad_py = _put(
+            self.dir,
+            "web/outer/packages/spine/tests/test_inner_bad.py",
+            "import unittest\nclass T(unittest.TestCase):\n  def test_x(self):\n    'EXPECTED_FAILURE: missing'\n",
+        )
+        res_ok = self._run_cli("expected_failures.py", good_web)
+        self.assertEqual(res_ok.returncode, 0, res_ok.stdout + res_ok.stderr)
+
+        res_bad_web = self._run_cli("expected_failures.py", bad_web)
+        self.assertEqual(res_bad_web.returncode, 1, res_bad_web.stdout + res_bad_web.stderr)
+        self.assertIn("web/src/bad.attack.ts:", res_bad_web.stderr)
+        self.assertNotIn("packages/outer/web/src/", res_bad_web.stderr)
+
+        res_bad_py = self._run_cli("expected_failures.py", bad_py)
+        self.assertEqual(res_bad_py.returncode, 1, res_bad_py.stdout + res_bad_py.stderr)
+        self.assertIn("packages.spine.tests.test_inner_bad.T.test_x:", res_bad_py.stderr)
+        self.assertNotIn("web.outer.", res_bad_py.stderr)
+
+    def test_scan_cli_rejects_empty_flag_values(self):
+        tree = self.make_repo(with_web=False)
+        _put(tree, "leaked.txt", f"key={KEY}\n")
+        _put(tree, "clean.txt", "ok\n")
+        clean_file = _put(self.dir, "standalone_clean.txt", "ok\n")
+        for args in (
+            ("--tree", tree, "--base", "", "clean.txt"),
+            ("--tree", tree, "--base", "   ", "clean.txt"),
+            ("--tree", tree, "--changes", "", "clean.txt"),
+            ("--tree", "", clean_file),
+            ("--base", "", "--message", "clean"),
+            ("",),
+        ):
+            with self.subTest(args=args):
+                res = self._run_cli("scan.py", *args)
+                self.assertEqual(res.returncode, 2, (args, res.returncode, res.stdout, res.stderr))
+                self.assertTrue(res.stderr.strip(), (args, res.stdout, res.stderr))
+
+    def test_scan_cli_changes_scans_rename_and_copy_and_rejects_malformed(self):
+        ghp_key = "ghp_" + "A1b2C3d4E5" * 3
+        tree = self.make_repo(with_web=False)
+        _put(tree, "old_clean.txt", "ok\n")
+        _put(tree, "clean.txt", "ok\n")
+        _put(tree, "new_secret.txt", f"token={ghp_key}\n")
+        for line in ("R100\told_clean.txt\tnew_secret.txt\n", "C100\told_clean.txt\tnew_secret.txt\n"):
+            with self.subTest(line=line):
+                tsv = _put(self.dir, "rc.tsv", line)
+                res = self._run_cli("scan.py", "--tree", tree, "--changes", tsv)
+                self.assertEqual(res.returncode, 1, (res.returncode, res.stdout, res.stderr))
+                self.assertIn("new_secret.txt:1", res.stdout)
+                self.assertNotIn(ghp_key, res.stdout + res.stderr)
+
+        tsv_old_key_name = _put(self.dir, "rename_old_key.tsv", f"R100\t{ghp_key}_old.txt\tclean.txt\n")
+        res_old_key = self._run_cli("scan.py", "--tree", tree, "--changes", tsv_old_key_name)
+        self.assertEqual(res_old_key.returncode, 1, res_old_key.stdout + res_old_key.stderr)
+        self.assertIn("key shape in a path name", res_old_key.stdout)
+        self.assertNotIn(ghp_key, res_old_key.stdout + res_old_key.stderr)
+
+        tsv_numstat = _put(self.dir, "numstat.tsv", "M\tclean.txt\t1\t0\n")
+        self.assertEqual(self._run_cli("scan.py", "--tree", tree, "--changes", tsv_numstat).returncode, 0)
+
+        for bad_line in ("M\tclean.txt\textra_column\n", "R100\tclean.txt\n", "Z\tclean.txt\n"):
+            with self.subTest(bad_line=bad_line):
+                tsv_bad = _put(self.dir, "malformed3.tsv", bad_line)
+                res_bad = self._run_cli("scan.py", "--tree", tree, "--changes", tsv_bad)
+                self.assertEqual(res_bad.returncode, 2, (bad_line, res_bad.returncode, res_bad.stdout, res_bad.stderr))
+
+    def test_scan_cli_redacts_key_filenames_and_refuses_positional_symlinks(self):
+        ghp_key = "ghp_" + "A1b2C3d4E5" * 3
+        name_only = _put(self.dir, f"{ghp_key}.txt", "clean content\n")
+        res_name = self._run_cli("scan.py", name_only)
+        self.assertEqual(res_name.returncode, 1, res_name.stdout + res_name.stderr)
+        self.assertIn("key shape in a path name", res_name.stdout)
+        self.assertNotIn(ghp_key, res_name.stdout + res_name.stderr)
+
+        both = _put(self.dir, f"{ghp_key}_both.txt", f"token={KEY}\n")
+        res_both = self._run_cli("scan.py", both)
+        self.assertEqual(res_both.returncode, 1, res_both.stdout + res_both.stderr)
+        self.assertNotIn(ghp_key, res_both.stdout + res_both.stderr)
+        self.assertNotIn(KEY, res_both.stdout + res_both.stderr)
+
+        res_missing = self._run_cli("scan.py", os.path.join(self.dir, f"{ghp_key}_missing.txt"))
+        self.assertEqual(res_missing.returncode, 2, res_missing.stdout + res_missing.stderr)
+        self.assertNotIn(ghp_key, res_missing.stdout + res_missing.stderr)
+
+        tree = self.make_repo(with_web=False)
+        _put(tree, "clean.txt", "ok\n")
+        _put(tree, f"{ghp_key}_tree.txt", "clean\n")
+        res_tree_key = self._run_cli("scan.py", "--tree", tree, f"{ghp_key}_tree.txt")
+        self.assertEqual(res_tree_key.returncode, 1, res_tree_key.stdout + res_tree_key.stderr)
+        self.assertNotIn(ghp_key, res_tree_key.stdout + res_tree_key.stderr)
+
+        standalone_link = os.path.join(self.dir, "standalone_link.txt")
+        os.symlink(_put(self.dir, "target.txt", f"secret={KEY}\n"), standalone_link)
+        res_link = self._run_cli("scan.py", standalone_link)
+        self.assertEqual(res_link.returncode, 2, res_link.stdout + res_link.stderr)
+
+        tree_link = os.path.join(tree, "tree_link.txt")
+        os.symlink(os.path.join(tree, "clean.txt"), tree_link)
+        res_tree_link = self._run_cli("scan.py", "--tree", tree, "tree_link.txt")
+        self.assertEqual(res_tree_link.returncode, 2, res_tree_link.stdout + res_tree_link.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
