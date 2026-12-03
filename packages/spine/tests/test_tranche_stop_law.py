@@ -407,6 +407,7 @@ class TestTheScopeDisclosureAgainstTheReference(unittest.TestCase):
         816: ("ABSENT-sentinel", "ABSENT"),
         823: ("multiset", "multiset"),
         833: ("scalar-native", "want == got"),
+        2426: ("constraints", "constraint_failures"),
     }
     #: The adjudicated difference set. Pinned, and re-forced on any drift.
     EXPECTED_MISSING = {"degraded", "U1-gate", "U5-structural-skip",
@@ -524,8 +525,8 @@ class TestTheScopeDisclosureAgainstTheReference(unittest.TestCase):
                 f"a retired false scope claim is being ASSERTED again "
                 f"(it appears BEFORE the retirement paragraph): "
                 f"{false_claim!r}")
-        self.assertIn("THIRTEEN", self.doc)
-        self.assertIn("EIGHT", self.doc)
+        self.assertIn("FOURTEEN", self.doc)
+        self.assertIn("NINE", self.doc)
 
 
 class StopDiagnosisReadsTheShape(unittest.TestCase):
