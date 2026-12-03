@@ -859,6 +859,48 @@ class RouteSealAndStateTest(unittest.TestCase):
         self.assertEqual(payload["issue_class"], "access.entrance",
                          "the leaf is sealed whoever chose it")
 
+    def test_route_card_catches_up_already_acknowledged_assignment(self):
+        """`routing_success` opens the resolve track at `acknowledged` when
+        the card already carries an acknowledged assignment from a pre-track
+        state, and leaves an unacknowledged card at `owner_assigned`."""
+        from packages.spine.assign.store import acknowledge, assign_card
+
+        seat = "seat-route-ack-day"
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.operators (tenant_id, handle, "
+                "display_name, password_hash) VALUES (%s, %s, %s, "
+                "crypt('meridian-sandbox', gen_salt('bf'))) "
+                "ON CONFLICT DO NOTHING", (T1, seat, seat))
+
+        acked = self._triaged_card()
+        aid = assign_card(self.conn, tenant_id=T1, card_id=acked,
+                          assignee_ref=seat, assigned_by="dispatch.rivera",
+                          ack_deadline=NOW + timedelta(minutes=30), now=NOW)
+        acknowledge(self.conn, tenant_id=T1, card_id=acked,
+                    assignment_id=aid, now=NOW + timedelta(minutes=4))
+        out = route_card(self.conn, tenant_id=T1, card_id=acked,
+                         issue_class="access.entrance",
+                         entities=["asset-opener-aspen-w"], urgency="urgent",
+                         calendar_window="business_hours",
+                         now=NOW + timedelta(minutes=5))
+        self.assertIsInstance(out, Assignment)
+        self.assertEqual(self._card(acked),
+                         ("active", "acknowledged", "impact_assessing"))
+
+        unacked = self._triaged_card()
+        assign_card(self.conn, tenant_id=T1, card_id=unacked,
+                    assignee_ref=seat, assigned_by="dispatch.rivera",
+                    ack_deadline=NOW + timedelta(minutes=30), now=NOW)
+        out = route_card(self.conn, tenant_id=T1, card_id=unacked,
+                         issue_class="access.entrance",
+                         entities=["asset-opener-aspen-w"], urgency="urgent",
+                         calendar_window="business_hours",
+                         now=NOW + timedelta(minutes=5))
+        self.assertIsInstance(out, Assignment)
+        self.assertEqual(self._card(unacked),
+                         ("active", "owner_assigned", "impact_assessing"))
+
 
 if __name__ == "__main__":
     unittest.main()

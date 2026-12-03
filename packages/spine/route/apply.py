@@ -594,6 +594,91 @@ def _actor(ref: str) -> dict:
     return {"_actor": {"type": "system_job", "ref": ref}}
 
 
+def advance_resolve_from_ack(conn, tenant_id: str, card_id: str, *,
+                             commit=None) -> None:
+    """Walk an `(active, owner_assigned)` card through `resolve_ack` and any
+    already-recorded work-order progress (`status_synced` → `in_progress`,
+    their `closed` or our `done` close → `work_done`).
+
+    One body ridden by both orderings, always inside the caller's open
+    transaction and under the card's row lock:
+      * track opens first, acknowledgment arrives later
+        (`assign/store.py::_open_resolution`);
+      * acknowledgment arrived first while the card waited in a pre-track
+        state, track opens later (`route_card` / `override` below).
+
+    Every edge taken here is INTERNAL (`resolve_ack`, `resolve_start`,
+    `resolve_work_done`): no seal is minted — the acknowledgment seal
+    (`assign.acknowledged` / `assign.acknowledged_on_behalf`) and the route
+    seal (`route.resolved`) are already the record.
+    """
+    run = commit_action if commit is None else commit
+    run(conn, tenant_id, card_id, "resolve_ack", None,
+        expect_base="active", expect_resolve="owner_assigned")
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT wo_id, state FROM spine.work_orders "
+            "WHERE tenant_id = %s AND card_id = %s "
+            "ORDER BY created_at DESC LIMIT 1",
+            (tenant_id, card_id))
+        latest = cur.fetchone()
+        finished = False
+        if latest is not None and latest[1] == "closed":
+            cur.execute(
+                "SELECT payload->'_actor'->>'ref', "
+                "payload->>'cause', payload->'_actor'->>'type' "
+                "FROM spine.event_staging "
+                "WHERE tenant_id = %s AND card_id = %s "
+                "AND literal = 'workorder.closed' "
+                "AND (payload->>'wo_id')::uuid = %s "
+                "ORDER BY created_at DESC, staging_seq DESC LIMIT 1",
+                (tenant_id, card_id, latest[0]))
+            sealed = cur.fetchone()
+            # THEIR close, or OUR close typed `done` (F-008 (A)):
+            # the two closes whose seal says the work is finished.
+            # THEIR close is the POLL's — a `system_job` ref: since
+            # F-008 (A) a human's handle rides this same field, and
+            # a seat named `workorder.record_poll` releasing a lease
+            # must not read as their record closing (U11f, door
+            # 4449 A1). A human's close walks on `done` alone.
+            finished = sealed is not None and (
+                (sealed[0] == "workorder.record_poll"
+                 and sealed[2] == "system_job")
+                or sealed[1] == "done")
+    if finished or (latest is not None
+                    and latest[1] == "status_synced"):
+        run(conn, tenant_id, card_id, "resolve_start",
+            None, expect_base="active",
+            expect_resolve="acknowledged")
+    if finished:
+        run(conn, tenant_id, card_id, "resolve_work_done",
+            None, expect_base="active",
+            expect_resolve="in_progress")
+
+
+def _catch_up_if_acknowledged(conn, tenant_id: str, card_id: str) -> None:
+    """When the resolve track opens (`routing_success` or `manual_route`) on a
+    card whose assignment was ALREADY acknowledged while it waited in a
+    pre-track base, catch up `resolve_ack` (and any already-recorded work-order
+    progress) inside the same transaction and under the card lock
+    `commit_action` already holds.
+
+    A plain MVCC read of `spine.assignment_states` takes no lock on that table,
+    preserving the card-first lock order shared with `assign/store.py` and
+    `workorder/store.py` (both lock `spine.cards` `FOR UPDATE` first, which
+    serializes against `commit_action`'s `FOR NO KEY UPDATE`).
+    """
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT EXISTS (SELECT 1 FROM spine.assignment_states "
+            "WHERE tenant_id = %s AND card_id = %s "
+            "AND state = 'assignee_acknowledged')",
+            (tenant_id, card_id))
+        acked = cur.fetchone()[0]
+    if acked:
+        advance_resolve_from_ack(conn, tenant_id, card_id)
+
+
 def _card_is_elevated(conn, tenant_id, card_id) -> bool:
     """CARD-scoped, the same aggregation the queue uses. 0016 was
     written against the mixed-scope defect — a card judged by its
@@ -724,8 +809,10 @@ def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
             "unknown_entities": list(outcome.unknown_entities),
             **_actor("route.resolve"),
         }
-        commit_action(conn, tenant_id, card_id, "routing_success", payload,
-                expect_base="triaged")
+        with conn.transaction():
+            commit_action(conn, tenant_id, card_id, "routing_success", payload,
+                          expect_base="triaged")
+            _catch_up_if_acknowledged(conn, tenant_id, card_id)
     else:
         payload = {
             "reason": outcome.reason,
@@ -791,5 +878,7 @@ def override(conn, *, tenant_id: str, card_id: str, owner_ref: str,
         "overrides": "routing_exception",
         "_actor": {"type": "human", "ref": actor_ref},
     }
-    commit_action(conn, tenant_id, card_id, "manual_route", payload,
-            expect_base="routing_exception")
+    with conn.transaction():
+        commit_action(conn, tenant_id, card_id, "manual_route", payload,
+                      expect_base="routing_exception")
+        _catch_up_if_acknowledged(conn, tenant_id, card_id)
