@@ -7,8 +7,13 @@ import { delimiter, join } from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
-import { build } from 'vite'
-import axe from 'axe-core'
+
+const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa']
+
+async function loadAxeRules(tags) {
+  const { default: axe } = await import('axe-core')
+  return new Set((tags ? axe.getRules(tags) : axe.getRules()).map(rule => rule.ruleId))
+}
 
 // Only messages constructed from these driver-owned categories reach the member reporter.
 export class BrowserDiagnostic extends Error {}
@@ -311,6 +316,7 @@ export async function findChromium(env = process.env) {
 }
 
 async function bundleFixture(entryName) {
+  const { build } = await import('vite')
   const entry = fileURLToPath(new URL(entryName, import.meta.url))
   const { output: files } = await build({
     configFile: fileURLToPath(new URL('../vite.config.ts', import.meta.url)),
@@ -773,13 +779,13 @@ function serverFindings(rows, reportRules) {
 
 // The isolated renderer returns typed failures from auditDocument. An unrelated
 // page or DevTools exception never supplies text to the member reporter.
-function rendererFailure(result, reportRules) {
+async function rendererFailure(result, reportRules) {
   switch (result.auditFailure) {
     case 'page-not-rendered': return new BrowserDiagnostic('The server page did not render at the requested width.')
     case 'missing-focus-targets': return new BrowserDiagnostic('No rendered focus targets were found.')
     case 'missing-target-size': return new BrowserDiagnostic('Axe did not run target-size.')
     case 'missing-rules': {
-      const allowed = reportRules ?? new Set(axe.getRules().map(rule => rule.ruleId))
+      const allowed = reportRules ?? await loadAxeRules()
       const missing = Array.isArray(result.rules) ? [...allowed].filter(id => result.rules.includes(id)) : []
       return new BrowserDiagnostic(missing.length ? `Missing axe rules: ${missing.join(', ')}.` : 'Expected axe rules were missing.')
     }
@@ -787,33 +793,38 @@ function rendererFailure(result, reportRules) {
   }
 }
 
-async function auditServer(pages, reportRules, env = process.env) {
+async function auditServer(pages, memberReport, env = process.env) {
   if (pages === null || typeof pages !== 'object' || Array.isArray(pages)) {
-    throw reportRules
+    throw memberReport
       ? new BrowserDiagnostic('Server page input must be a JSON object.')
       : new Error('Server page input must be a JSON object.')
   }
   const commandDeadline = parsePositiveMs(env, commandDeadlineVariable, DEFAULT_COMMAND_DEADLINE_MS)
   if (commandDeadline.refused) {
-    if (!reportRules) throw new Error(`${commandDeadlineVariable} must be a whole number of milliseconds.`)
+    if (!memberReport) throw new Error(`${commandDeadlineVariable} must be a whole number of milliseconds.`)
     throw new BrowserDiagnostic('Chromium command limit was refused.')
   }
   const browser = await findChromium(env)
   if (browser.error) {
     // Only a browser that is not there at all may skip, and only where none is required.
     if (browser.unavailable && !browser.required) {
-      return { unavailable: reportRules ? 'Chromium unavailable.' : browser.error }
+      return { unavailable: memberReport ? 'Chromium unavailable.' : browser.error }
     }
-    if (!reportRules) throw new Error(browser.error)
+    if (!memberReport) throw new Error(browser.error)
     if (browser.unavailable) throw new BrowserDiagnostic('Chromium unavailable in required mode.')
     throw new AggregateError(browser.diagnostics.map(text => new BrowserDiagnostic(text)), browser.error)
   }
   const rows = []
   const names = Object.keys(pages)
+  let reportRules
   await withChromium(browser.command, async (directory, session, network) => {
     // Bundle and install the isolated tester only after Chromium attaches a
     // target session so startup/pipe failures fail fast without Vite work.
-    const { code } = await bundleFixture('./a11y.server.fixture.ts')
+    const [{ code }, loadedRules] = await Promise.all([
+      bundleFixture('./a11y.server.fixture.ts'),
+      memberReport ? loadAxeRules(WCAG_TAGS) : undefined,
+    ])
+    reportRules = loadedRules
     const worldName = 'libration-fixture-audit'
     await session('Page.enable')
     await session('Page.addScriptToEvaluateOnNewDocument', { source: code, worldName })
@@ -841,7 +852,7 @@ async function auditServer(pages, reportRules, env = process.env) {
           if (!result || typeof result !== 'object' || !result.value || typeof result.value !== 'object') {
             throw new BrowserDiagnostic('Chromium returned no audit result.')
           }
-          if (result.value.auditFailure) throw rendererFailure(result.value, reportRules)
+          if (result.value.auditFailure) throw await rendererFailure(result.value, reportRules)
           if (result.value.surface !== name || result.value.width !== width) {
             throw new BrowserDiagnostic('The server page census returned an unexpected page or width.')
           }
@@ -853,7 +864,7 @@ async function auditServer(pages, reportRules, env = process.env) {
     }
   }, { commandTimeoutMs: commandDeadline.limitMs }).catch(error => {
     const findings = serverFindings(rows, reportRules)
-    if (reportRules) {
+    if (memberReport) {
       error.findings = findings
       throw error
     }
@@ -864,7 +875,7 @@ async function auditServer(pages, reportRules, env = process.env) {
   const actual = rows.map((row) => `${row.surface} at ${row.width}`)
   if (JSON.stringify(actual) !== JSON.stringify(expected)) throw new Error('The server page census is incomplete.')
   const failures = serverFindings(rows, reportRules)
-  const version = reportRules
+  const version = memberReport
     ? browser.version.match(/(?:Google Chrome(?: for Testing)?|Chrome(?: for Testing)?|Chromium)\s+\d+(?:\.\d+){0,3}/)?.[0] ?? 'Chromium'
     : browser.version
   const diagnostics = [version, ...rows.map((row, i) =>
@@ -887,13 +898,11 @@ if (isMainModule()) {
     process.stdin.setEncoding('utf8')
     let input = ''
     for await (const chunk of process.stdin) input += chunk
-    const reportRules = process.argv[3] === '--member-report'
-      ? new Set(axe.getRules(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'])
-        .map(rule => rule.ruleId)) : undefined
+    const memberReport = process.argv[3] === '--member-report'
     try {
-      process.stdout.write(JSON.stringify(await auditServer(JSON.parse(input), reportRules)))
+      process.stdout.write(JSON.stringify(await auditServer(JSON.parse(input), memberReport)))
     } catch (error) {
-      if (reportRules) {
+      if (memberReport) {
         process.stdout.write(JSON.stringify({ browserErrors: browserDiagnostics(error), failures: error.findings ?? [] }))
       } else {
         process.stderr.write(`${error.message}\n`)

@@ -1,8 +1,10 @@
 """A shared member router can serve different forms in two FastAPI applications."""
+import concurrent.futures
 import json
 import os
 import pathlib
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -67,37 +69,63 @@ class SharedMemberRouter(unittest.TestCase):
                                  "The enrolled form must come from the application being reviewed.")
 
 
+def _run_shared_router_slow_browser_case(browser_path: str, required: str, out_path: str) -> None:
+    env = {"LIBRATION_BROWSER_SHELL": browser_path, "LIBRATION_REQUIRE_BROWSER": required}
+    with (patch.dict(os.environ, env),
+          patch.object(subprocess, "run", wraps=subprocess.run) as run_driver):
+        if required == "0":
+            os.environ.pop("CI", None)
+        os.environ.pop(pages.VERSION_DEADLINE_VARIABLE, None)
+        os.environ.pop(pages.COMMAND_DEADLINE_VARIABLE, None)
+        result = SharedMemberRouter(
+            "test_enrollment_keeps_the_app_when_two_apps_share_the_same_router").run()
+        passed_env = run_driver.call_args.kwargs["env"] if run_driver.call_args else {}
+        summary = {
+            "skipped": [(str(test), reason) for test, reason in result.skipped],
+            "issues": [(str(test), trace.splitlines()[-1]) for test, trace in result.errors + result.failures],
+            "call_count": run_driver.call_count,
+            "version_deadline": passed_env.get(pages.VERSION_DEADLINE_VARIABLE),
+            "command_deadline": passed_env.get(pages.COMMAND_DEADLINE_VARIABLE),
+        }
+    pathlib.Path(out_path).write_text(json.dumps(summary), encoding="utf-8")
+
+
 class SharedRouterWithASlowBrowser(unittest.TestCase):
     def test_the_shared_router_audit_passes_its_cold_runner_limit_to_the_version_check(self):
         """A browser that answers `--version` after 5.5 s is audited, required or not: neither failed nor skipped."""
+        repo_root = str(pages.WEB.parent)
         with tempfile.TemporaryDirectory(prefix="libration-slow-browser-") as folder:
             browser = pathlib.Path(folder) / "fictional-chromium"
             browser.write_text(pages.SLOW_FICTIONAL_AUDIT_BROWSER, encoding="utf-8")
             browser.chmod(0o700)
-            for required in ("1", "0"):
-                env = {"LIBRATION_BROWSER_SHELL": str(browser), "LIBRATION_REQUIRE_BROWSER": required}
-                with (self.subTest(required=required),
-                      patch.dict(os.environ, env),
-                      patch.object(subprocess, "run", wraps=subprocess.run) as run_driver):
-                    if required == "0":
-                        os.environ.pop("CI", None)  # put back with the rest when the patch ends
-                    os.environ.pop(pages.VERSION_DEADLINE_VARIABLE, None)
-                    os.environ.pop(pages.COMMAND_DEADLINE_VARIABLE, None)
-                    result = SharedMemberRouter(
-                        "test_enrollment_keeps_the_app_when_two_apps_share_the_same_router").run()
-                    self.assertEqual(result.skipped, [])
-                    self.assertEqual([(str(test), trace.splitlines()[-1]) for test, trace in result.errors + result.failures],
-                                     [])
-                    self.assertEqual(run_driver.call_count, 1)
-                    passed_env = run_driver.call_args.kwargs["env"]
-                    self.assertEqual(
-                        passed_env.get(pages.VERSION_DEADLINE_VARIABLE),
-                        str(pages.COLD_RUNNER_VERSION_DEADLINE_MS),
-                    )
-                    self.assertEqual(
-                        passed_env.get(pages.COMMAND_DEADLINE_VARIABLE),
-                        str(pages.COLD_RUNNER_COMMAND_DEADLINE_MS),
-                    )
+
+            def launch(required):
+                out_file = pathlib.Path(folder) / f"summary-{required}.json"
+                proc = subprocess.run(
+                    [
+                        sys.executable, "-B", "-c",
+                        "import sys; "
+                        "from packages.spine.tests.test_accessibility_shared_router_app "
+                        "import _run_shared_router_slow_browser_case; "
+                        "_run_shared_router_slow_browser_case(sys.argv[1], sys.argv[2], sys.argv[3])",
+                        str(browser), required, str(out_file),
+                    ],
+                    cwd=repo_root, capture_output=True, text=True, timeout=60,
+                )
+                return required, proc, out_file
+
+            with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+                outcomes = list(pool.map(launch, ("1", "0")))
+
+            for required, proc, out_file in outcomes:
+                with self.subTest(required=required):
+                    self.assertEqual(proc.returncode, 0, proc.stderr or proc.stdout)
+                    summary = json.loads(out_file.read_text(encoding="utf-8"))
+                    self.assertEqual(summary["skipped"], [])
+                    self.assertEqual(summary["issues"], [])
+                    self.assertEqual(summary["call_count"], 1)
+                    self.assertEqual(summary["version_deadline"], str(pages.COLD_RUNNER_VERSION_DEADLINE_MS))
+                    self.assertEqual(summary["command_deadline"], str(pages.COLD_RUNNER_COMMAND_DEADLINE_MS))
 
 
 if __name__ == "__main__":
