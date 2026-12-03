@@ -1060,12 +1060,23 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             # (2026-11-30, issue 1063: and the emergency card the contest
             # it folds into was born on, if any, so the door seals the
             # render on that card: one emergency, one card, one page.)
-            cur.execute("SELECT concerns->'emergency' FROM spine.appeals "
-                        "WHERE tenant_id = %s AND appeal_id = %s",
-                        (tenant_id, same[0]))
+            # (2026-12-03, issue #678, State S: return that born emergency
+            # card only while THAT card is still `_HELD_NOW`; if it was
+            # already released and her own card holds her now, return None
+            # so both web doors seal/confirm on her live report card
+            # without touching `appeals.concerns`.)
+            cur.execute(
+                "SELECT a.concerns->'emergency' FROM spine.appeals a "
+                "WHERE a.tenant_id = %s AND a.appeal_id = %s "
+                "AND EXISTS (SELECT 1 FROM spine.cards WHERE tenant_id = %s "
+                "AND card_id = (a.concerns->'emergency'->>'card_id')::uuid "
+                "AND " + _HELD_NOW + ")",
+                (tenant_id, same[0], tenant_id))
+            row = cur.fetchone()
             return {"appeal_id": str(same[0]), "card_id": str(same[1]),
                     "report_id": str(report_id), "held_by": same[2],
-                    "collapsed": True, "emergency": cur.fetchone()[0]}
+                    "collapsed": True,
+                    "emergency": row[0] if row else None}
         if same is not None:
             # ANOTHER person, the same words (the hand's interim on doors
             # 5050 A6 and 5049 A2; his batch item 39 pending): her own

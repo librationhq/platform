@@ -1374,6 +1374,68 @@ class SameWordsAfterReleaseNewEmergency(unittest.TestCase):
             self.assertEqual(len(self._sent_for(born2)), 1)
 
 
+    def test_11_state_s_both_doors_seal_her_live_report_card_without_409(self):
+        """State S regression: when her own card `C1` holds her (`engaged` or
+        `contact_attempted`) and her earlier same-words appeal's born card `e1`
+        was already released (`handoff_confirmed`), repeating `words_a` across
+        both web doors returns `emergency_report is None`, confirms 200 on her
+        report's card (`C1`), and emits zero 409 / ERROR seal logs on `e1`."""
+        from packages.spine.api import receipt_door
+        with mock.patch.dict(damper.ADMISSION,
+                             {"unverified_per_window": 5000}):
+            for door in ("json", "receipt"):
+                for c1_overlay in ("engaged", "contact_attempted"):
+                    with self.subTest(door=door, c1_overlay=c1_overlay):
+                        report, tag = self._report()
+                        words_a = _alarm(tag, "smoke")
+                        words_b = _alarm(tag, "fire")
+                        card, receipt = report["card_id"], report["receipt"]
+                        self._close(card, "closed_not_campus")
+                        a_a = self._json_contest(receipt, words_a).json()
+                        e1 = self._born_card(a_a)
+                        self.assertEqual(self._reopen(card).status_code, 200)
+                        a_b = self._json_contest(receipt, words_b).json()
+                        self.assertEqual(self._card(card),
+                                         ("engaged", "reopened_for_correction"))
+                        if c1_overlay == "contact_attempted":
+                            c0 = self._confirm(report["report_id"],
+                                               report["render_token"])
+                            self.assertEqual(c0.status_code, 200, c0.text)
+                        self._release(e1)
+                        self.assertEqual(self._card(card)[0], c1_overlay)
+                        self.assertEqual(self._card(e1)[0],
+                                         "handoff_confirmed")
+
+                        if door == "json":
+                            rep = self._json_contest(receipt, words_a)
+                            self.assertEqual(rep.status_code, 200, rep.text)
+                            body = rep.json()
+                            self.assertEqual(body["appeal_id"],
+                                             a_a["appeal_id"])
+                            self.assertIsNone(body.get("emergency_report"))
+                            conf = self._confirm(report["report_id"],
+                                                 report["render_token"])
+                            self.assertEqual(conf.status_code, 200, conf.text)
+                            self.assertEqual(
+                                conf.json()["already_sealed"],
+                                c1_overlay == "contact_attempted")
+                            self.assertEqual(self._card(card)[0],
+                                             "contact_attempted")
+                        else:
+                            with self.assertNoLogs("packages.spine.api.app",
+                                                   "ERROR"):
+                                page = self._page_contest(receipt, words_a)
+                            self.assertEqual(page.status_code, 200, page.text)
+                            self.assertEqual(
+                                page.text,
+                                receipt_door.deflection_page(queued=False))
+                            self.assertEqual(
+                                self._appeals(report["report_id"]),
+                                [a_a["appeal_id"], a_b["appeal_id"]])
+                            self.assertEqual(self._card(card)[0],
+                                             "contact_attempted")
+
+
 class ReceivingSideAfterReleaseAsSpineApp(unittest.TestCase):
     """End-to-end receiving side as `spine_app` (steps 1-7)."""
 
