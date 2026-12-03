@@ -130,6 +130,9 @@ class Diagnostic(unittest.TestCase):
                 self.check(receipt, 1, f"GitHub reported the scoped runner online and {state}")
 
     def test_unavailable_stale_or_wrong_inventory_means_unknown(self):
+        receipt = fixture()
+        del receipt["inventory"]
+        self.check(receipt, 1, "after at least ten minutes, and the GitHub runner state was unknown.")
         changes = [
             lambda sample: None,
             lambda sample: {**sample, "body": {"total_count": 0, "runners": []}},
