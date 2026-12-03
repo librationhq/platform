@@ -2162,6 +2162,13 @@ class CompletionWalk(unittest.TestCase):
             self):
         card, = self.need("a_card")
         self.beat()
+        # the export is the card's WHOLE record: nothing the product staged
+        # for card A waits unfolded before the export itself is requested
+        self.assertEqual(self.read(
+            "SELECT count(*) FROM spine.event_staging WHERE tenant_id = %s "
+            "AND card_id = %s AND NOT folded", T1, card)[0][0], 0,
+            "card A's record is not all folded into the chain the stranger "
+            "verifies")
         served = self.seat(case.APPROVER).get(
             f"/api/console/cards/{card}/export")
         self.assertEqual(served.status_code, 200, served.text)
@@ -2186,14 +2193,14 @@ class CompletionWalk(unittest.TestCase):
                     if e["card_id"] == card]
         print(f"\n--- step 7: card A's literals in the export: {literals}",
               file=sys.stderr)
-        # the export is the card's WHOLE record: nothing the product staged
-        # for card A waits unfolded (the walk's own read), and every act the
-        # walk did on card A is in it
-        self.assertEqual(self.read(
-            "SELECT count(*) FROM spine.event_staging WHERE tenant_id = %s "
-            "AND card_id = %s AND NOT folded", T1, card)[0][0], 0,
-            "card A's record is not all folded into the chain the stranger "
-            "verifies")
+        # the only unfolded row on card A after the export is the E10.2 seal
+        # of this very export, and every act the walk did on card A is in it
+        self.assertEqual(
+            [lit for (lit,) in self.read(
+                "SELECT literal FROM spine.event_staging WHERE tenant_id = %s "
+                "AND card_id = %s AND NOT folded", T1, card)],
+            ["access.export_generated"],
+            "unexpected unfolded rows on card A after the export")
         acts = [lit for lit in WALKED_ON_A if lit not in literals]
         self.assertEqual(acts, [], "the export lacks acts the walk did on "
                          "card A")

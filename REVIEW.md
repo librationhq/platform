@@ -42,8 +42,11 @@ real past finding):
   fictional data (the supported way of running, and whatever this change itself claims to support), a broken
   promise of the law's section 7, or a breach of a wall. OPEN: real, but under a condition nobody has said we
   support (say which: a second worker, a larger table, a provider not wired), or a fault that was there before
-  the change and that it neither touches nor makes reachable. An OPEN defect does not block: its test stays
-  marked as an expected failure, and the mark names what it waits for and the paths that would bring it about.
+  the change and that it neither touches nor makes reachable (a change that only touches a marked fault's paths
+  is judged by the law's section 4). An OPEN defect does not block: its test stays marked as an expected
+  failure, and the mark names what it waits for, the paths that would bring it about and a real open issue (a
+  `#TBD` tag is none). One you found in this change and class life-safety (in doubt, it is) is BLOCKING unless
+  the founder lets it stand.
   Your verdict is BLOCK only if at least one defect is BLOCKING.
 - A limit the change declares is context, never a shield. It is a finding when it breaks a wall, a promise, or
   what the issue says done looks like; otherwise say you saw it and go on.
@@ -95,7 +98,7 @@ what narrows trust.
 | a migration | does it apply on a database that holds the previous one's rows; is it reversible or expand-contract? | schema defects found at landing |
 | a test is changed or deleted | was an assertion weakened; does the old test still fail on the old bug? | never weaken a check to pass |
 | a guard, a scan or a parser is changed | can the input itself cause a pass, a skip or a default that admits? reach the behaviour from outside the guard | two readers once cleared a complete bypass of the checker they were reading |
-| a path named in an expected-failure mark, or a change that claims or newly reaches the condition it waits for | does that test now pass? if not, it blocks or goes to the founder | a deferred defect must not outlive its reason |
+| a path named in an expected-failure mark (search the web marks yourself, on main and on the head: the fast checks do not name them), or a change that claims or newly reaches the condition it waits for | does that test now pass? if not, it blocks or goes to the founder, unless the change neither claims nor newly reaches that condition and the law's section 4 lets the mark stand: run the marked test on the exact head of every round, quote on the pull request the command and the assertion it still fails on and say whether it is the mark's own, and probe its condition through every door that reaches what the change adds or alters, with the probe in the change or on the pull request; a probe that reaches the defect by a new road blocks; count the mark's touches (the changes on main since 1 December 2026 that touched its paths, and the open pull requests, this one included, that touch them or whose description names the mark); at its second touch, name the mark on the pull request; at a third or later touch, name the cure's open pull request, whose head changes the marked test or a path the mark names (a cure with none is not in flight), or say that the change does nothing but cure a mark (in doubt, it does not). A mark you add for an open finding of yours in this change is judged by the OPEN paragraph above, not by this row | a deferred defect must not outlive its reason |
 | the change claims "every", "all" or "never" | count it over the whole population | claims true of the sample and false of the rest |
 | words about safety, consent, rights or a promise that a member reads | is it the founder's ratified wording, unchanged? | his words are his |
 
