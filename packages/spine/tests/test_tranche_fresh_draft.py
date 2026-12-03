@@ -56,7 +56,7 @@ class TestTrancheFreshDraft(TestCase):
         conn = MagicMock()
         conn.__enter__.return_value = conn
         conn.cursor.return_value.__enter__.return_value.fetchone.side_effect = [
-            ("example-campus",), ("example-card",)]
+            ("example-campus",), ("example-card",), ("example-report",)]
         understanding = SimpleNamespace(
             call=sentinel.provider_call, prompts_for=MagicMock(),
             model_for=sentinel.model_for, taxonomy_release="example-taxonomy",
