@@ -1,6 +1,7 @@
 """Pure-Python unit tests for evals.tranche.u7_receipt.recognize (no database)."""
 import random
 import time
+import unicodedata
 import unittest
 
 from evals.tranche import u7_receipt
@@ -2402,6 +2403,227 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
                 self.assertEqual(obs["instants"], [STAMP], obs)
                 self.assertFalse(obs["invalid"], obs)
                 self.assertEqual(recognize_uncapped(safe_r17), obs)
+
+    def test_round18_linear_meta_text_flat_glued_wrappers_angle_compound_bmp_and_uncapped_perf(self):
+        def recognize_uncapped(text):
+            receipt = u7_receipt._Receipt(CHANNELS)
+            receipt.text(text)
+            return receipt.result("partial" if receipt.partial else "complete")
+
+        refused = {"coverage": "partial", "channels": [], "instants": [], "invalid": False}
+
+        # Side-Kick R17 [P1] #1: single-pass `_is_zone_text` eliminates exponential O(2^d) hang.
+        for p1_1_case in (
+            f"received: {STAMP} " + "TZ (" * 17 + "-05",
+            f"received: {STAMP} " + "TZ (" * 55 + "-05",
+            f"received: {STAMP} " + "TZ: [" * 16 + "-05" + "]" * 16,
+            f"received: {STAMP} " + "TZ: (" * 16 + "-05" + ")" * 16,
+            f"received: {STAMP} " + "TZ: {" * 16 + "-05" + "}" * 16,
+            f"received: {STAMP} " + "TZ: [" * 50 + "-05" + "]" * 50,
+            f"received: {STAMP} " + "TZ: (" * 50 + "-05" + ")" * 50,
+            f"received: {STAMP} " + "TZ: {" * 50 + "-05" + "}" * 50,
+            f"received: {STAMP} " + "UTC: [" * 50 + "-05" + "]" * 50,
+            f"received: {STAMP} " + '"TZ": [' * 50 + "-05" + "]" * 50,
+        ):
+            with self.subTest(p1_1=p1_1_case[:64]):
+                t0 = time.perf_counter()
+                obs_u = recognize_uncapped(p1_1_case)
+                dt_ms = (time.perf_counter() - t0) * 1000
+                self.assertEqual(obs_u, refused)
+                self.assertLess(dt_ms, 50.0, f"slow P1#1 case ({dt_ms:.2f} ms)")
+                if len(p1_1_case) <= 256:
+                    self.assertEqual(u7_receipt.recognize(p1_1_case, CHANNELS), refused)
+
+        # Side-Kick R17 [P1] #2: flat O(n) glued-segment scan & escaped openers (\(, \[, \{).
+        for p1_2_case in (
+            f'received: {STAMP} / "' + "\\(" * 65 + '-05"',
+            f'received: {STAMP} / "' + "\\(" * 100 + '-05"',
+            f'received: {STAMP} / "' + "\\[" * 65 + '-05"',
+            f'received: {STAMP} / "' + "\\[" * 100 + '-05"',
+            f'received: {STAMP} / "' + "\\{" * 65 + '-05"',
+            f'received: {STAMP} / "' + "\\{" * 100 + '-05"',
+            f"received: {STAMP} / " + "(a" * 64 + "(-05",
+            f"received: {STAMP} / " + "(>" * 64 + "(-05",
+            f"received: {STAMP} / " + "(<" * 64 + "(-05",
+            f"received: {STAMP} / " + '({"":' * 35 + '"-05"}' + ")" * 35,
+        ):
+            self.assertLessEqual(len(p1_2_case), 256)
+            with self.subTest(p1_2=p1_2_case[:64]):
+                t0 = time.perf_counter()
+                obs = u7_receipt.recognize(p1_2_case, CHANNELS)
+                dt_ms = (time.perf_counter() - t0) * 1000
+                self.assertEqual(obs, refused)
+                self.assertEqual(recognize_uncapped(p1_2_case), refused)
+                self.assertLess(dt_ms, 50.0, f"slow P1#2 case ({dt_ms:.2f} ms)")
+
+        # Side-Kick R17 [P1] #3: empty wrappers (,/:=<> / escaped JSON / null), chained/quoted/opaque meta-keys,
+        # 4-digit unsigned offsets, glued America/New_York5:00, and JSON zone objects.
+        for p1_3_case in (
+            f'received: {STAMP} "," -05:00',
+            f'received: {STAMP} "/" -05:00',
+            f'received: {STAMP} ":" -05:00',
+            f'received: {STAMP} "=" -05:00',
+            f'received: {STAMP} "(,)" -05:00',
+            f'received: {STAMP} "<>" -05:00',
+            f"received: {STAMP} <> -05:00",
+            f"received: {STAMP} / (,) -05:00",
+            f"received: {STAMP} TZ: (,) -05:00",
+            f"received: {STAMP} UTC: (,) -05:00",
+            f'received: {STAMP} {{",": ""}} -05:00',
+            f'received: {STAMP} [",", "-05:00"]',
+            f'received: {STAMP} {{"": null}} -05:00',
+            f'received: {STAMP} [null, "-05:00"]',
+            f'received: {STAMP} "{{\\"\\": \\"\\"}}" -05:00',
+            f"received: {STAMP} TZ: TZ: -05:00",
+            f"received: {STAMP} TZ: TZ -05:00",
+            f"received: {STAMP} TZ TZ -05:00",
+            f"received: {STAMP} UTC: TZ -05:00",
+            f'received: {STAMP} "": TZ: -05:00',
+            f"received: {STAMP} America/New_York: TZ -05:00",
+            f"received: {STAMP} TZ: TZ: 05:00",
+            f'received: {STAMP} "TZ":: -05:00',
+            f"""received: {STAMP} '"TZ"': -05:00""",
+            f"received: {STAMP} UTC: 0500",
+            f"received: {STAMP} TZ: 0500",
+            f"received: {STAMP} America/New_York5:00",
+            f'received: {STAMP} {{"UTC": "-05:00", "tz": ""}}',
+            f'received: {STAMP} {{"UTC": "-05:00", "tz": []}}',
+            f'received: {STAMP} {{"UTC": "-05:00", "tz": {{}}}}',
+            f'received: {STAMP} {{"tz": "-05:00", "tz": ""}}',
+            f'received: {STAMP} {{"(tz)": "-05:00"}}',
+            f'received: {STAMP} {{"\\"tz\\"": "-05:00"}}',
+            f'received: {STAMP} {{"UTC": null}}',
+            f'received: {STAMP} {{"UTC": -5}}',
+            f'received: {STAMP} {{"tz": -5}}',
+            f'received: {STAMP} {{"tz": -5.5}}',
+            f"received: {STAMP} [-5]",
+        ):
+            with self.subTest(p1_3=p1_3_case):
+                self.assertEqual(u7_receipt.recognize(p1_3_case, CHANNELS), refused)
+                self.assertEqual(recognize_uncapped(p1_3_case), refused)
+
+        # Side-Kick R17 [P1] #4: angle-bracket zone tails & compound tz/timezone forms.
+        for p1_4_case in (
+            f"received: {STAMP} <UTC: -05:00>",
+            f"received: {STAMP} <TZ: -05:00>",
+            f"received: {STAMP} <TZ=EST>",
+            f"received: {STAMP} <UTC=-05:00>",
+            f"received: {STAMP} <UTC, -05:00>",
+            f"received: {STAMP} <America/New_York: 05:00>",
+            f"received: {STAMP} <America/New_York = -05:00>",
+            f'received: {STAMP} < ["-05:00"] >',
+            f'received: {STAMP} < {{"UTC": "-05:00"}} >',
+            f'received: {STAMP} / <"-05:00">',
+            f'received: {STAMP} TZ: <"-05:00">',
+            f'received: {STAMP} UTC: <"-05:00">',
+            f'received: {STAMP} / "-05:00">',
+            f"received: {STAMP} <:-05:00>",
+            f"received: {STAMP} <,-05:00>",
+            f"received: {STAMP} <-05:00",
+            f"received: {STAMP} <UTC-05:00",
+            f"received: {STAMP} <America/New_York",
+            f'{{"channel": "member_sms", "received": "{STAMP}"}} <UTC: -05:00>',
+            f'received: {STAMP} tz["-05:00"]',
+            f'received: {STAMP} tz["0500"]',
+            f"received: {STAMP} tz.UTC",
+            f"received: {STAMP} tz.UTC-05:00",
+            f"received: {STAMP} tz-05:00",
+            f"received: {STAMP} timezone-05:00",
+            f"received: {STAMP} tz.05:00",
+            f"received: {STAMP} tz[0]-05:00",
+            f"received: {STAMP} UTC[tz]-05:00",
+        ):
+            with self.subTest(p1_4=p1_4_case):
+                self.assertEqual(u7_receipt.recognize(p1_4_case, CHANNELS), refused)
+                self.assertEqual(recognize_uncapped(p1_4_case), refused)
+
+        # Side-Kick R17 [P1] #5: programmatic BMP Cc/Cf/Zs/Zl/Zp + default-ignorable fillers,
+        # quoted IANA components, and UT± + SystemV.
+        for p1_5_case in (
+            f"received: {STAMP} \x00-05:00",
+            f"received: {STAMP} \x1b-05:00",
+            f"received: {STAMP} \x7f-05:00",
+            f"received: {STAMP} \x80-05:00",
+            f"received: {STAMP} \x9f-05:00",
+            f"received: {STAMP} \u2061-05:00",
+            f"received: {STAMP} \u2062-05:00",
+            f"received: {STAMP} \u2063-05:00",
+            f"received: {STAMP} \u2064-05:00",
+            f"received: {STAMP} \u034f-05:00",
+            f"received: {STAMP} America\u2061/New_York",
+            f'received: {STAMP} "America"/New_York',
+            f'received: {STAMP} America/"New_York"',
+            f'received: {STAMP} "America"/"New_York"',
+            f"received: {STAMP} UT-05:00",
+            f"received: {STAMP} UT+05:00",
+            f"received: {STAMP} SystemV/EST5EDT",
+        ):
+            with self.subTest(p1_5=p1_5_case):
+                self.assertEqual(u7_receipt.recognize(p1_5_case, CHANNELS), refused)
+                self.assertEqual(recognize_uncapped(p1_5_case), refused)
+
+        # Exhaustive BMP Cc/Cf/Zs/Zl/Zp + default-ignorable filler coverage before `-05:00`.
+        for cp in range(0x10000):
+            ch = chr(cp)
+            if ch in " \t\n\r\f\v":
+                continue
+            if unicodedata.category(ch) in ("Cc", "Cf", "Zs", "Zl", "Zp") or ch in "\u034f\u115f\u1160\u3164\uffa0":
+                self.assertEqual(u7_receipt.recognize(f"received: {STAMP} {ch}-05:00", CHANNELS), refused)
+
+        # Side-Kick R17 [P2] #3: remaining BMP Pd dashes, superscript minus, ±, and fullwidth ASCII homoglyphs.
+        for p2_3_case in (
+            f"received: {STAMP} \ufe5805:00",
+            f"received: {STAMP} \u207b05:00",
+            f"received: {STAMP} \u00b105:00",
+            f"received: {STAMP} \uff08-05:00\uff09",
+            f"received: {STAMP} \uff35\uff34\uff23-05:00",
+        ):
+            with self.subTest(p2_3=p2_3_case):
+                self.assertEqual(u7_receipt.recognize(p2_3_case, CHANNELS), refused)
+                self.assertEqual(recognize_uncapped(p2_3_case), refused)
+
+        # Side-Kick R17 [P2] #1: uncapped linear O(n) scaling in `_clock` and `_peel_outer_wrappers`.
+        t0 = time.perf_counter()
+        clock_res = u7_receipt._clock(f"{STAMP} " + "(UTC+00:00) " * 1000)
+        clock_ms = (time.perf_counter() - t0) * 1000
+        self.assertEqual(clock_res, ({STAMP}, False))
+        self.assertLess(clock_ms, 200.0, f"slow _clock ({clock_ms:.2f} ms)")
+
+        t0 = time.perf_counter()
+        peeled_res = u7_receipt._peel_outer_wrappers('{"":' * 1500 + "-05" + "}" * 1500)
+        peel_ms = (time.perf_counter() - t0) * 1000
+        self.assertEqual(peeled_res, "-05")
+        self.assertLess(peel_ms, 200.0, f"slow _peel_outer_wrappers ({peel_ms:.2f} ms)")
+
+        # Safe controls preserved verbatim (both cap=True and cap=False).
+        for safe_r18 in (
+            f"received: {STAMP} / " + "(a" * 105 + "via",
+            f"received: {STAMP} / " + '({"":' * 35 + '""}' + ")" * 35,
+            f'received: {STAMP} ","',
+            f"received: {STAMP} / (,)",
+            f'received: {STAMP} "(,)"',
+            f"received: {STAMP} <>",
+            f'received: {STAMP} {{"via": -5}}',
+            f"received: {STAMP} [5]",
+            f'received: {STAMP} {{"UTC": true}}',
+            f'received: {STAMP} {{"tz": ""}}',
+            f"received: {STAMP} <redacted>",
+            f"received: {STAMP} <redacted -05:00>",
+            f"received: {STAMP} tz.via: member_web",
+            f"received: {STAMP} tz[0]: member_web",
+            f"received: {STAMP} tz.05: member_web",
+            f"received: {STAMP} \ufe58 channel: member_sms",
+            f"received: {STAMP} \u00b1 channel: member_sms",
+            f"received: {STAMP} \uff08via\uff09",
+            f"received: {STAMP} UT",
+            f"received: {STAMP} UT: member_web",
+            f'received: {STAMP} "US" / channel: member_sms',
+        ):
+            with self.subTest(safe_r18=safe_r18[:64]):
+                obs = u7_receipt.recognize(safe_r18, CHANNELS)
+                self.assertEqual(obs["instants"], [STAMP], obs)
+                self.assertFalse(obs["invalid"], obs)
+                self.assertEqual(recognize_uncapped(safe_r18), obs)
 
     def test_deterministic_fuzz_never_raises_unhandled_exceptions(self):
         rng = random.Random(773)
