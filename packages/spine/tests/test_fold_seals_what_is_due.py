@@ -1025,8 +1025,24 @@ ARM_WIDENED = (
     "      THEN PERFORM spine.eh_refuse('eh_episode_transition'); END IF;\n")
 _DOLLAR_TAG = re.compile(r"\$(?:[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*)?\$")
 _IDENT_CONT = re.compile(r"[A-Za-z0-9_$\x80-\xff]*")
+_HEX1_2 = re.compile(r"[0-9A-Fa-f]{1,2}")
 _HEX4 = re.compile(r"[0-9A-Fa-f]{4}")
 _HEX6 = re.compile(r"[0-9A-Fa-f]{6}")
+_HEX8 = re.compile(r"[0-9A-Fa-f]{8}")
+_OCT1_3 = re.compile(r"[0-7]{1,3}")
+_C_SIMPLE_ESCAPES = {
+    "b": "\b",
+    "f": "\f",
+    "n": "\n",
+    "r": "\r",
+    "t": "\t",
+}
+_PLPGSQL_BLOCK_STARTS = frozenset({
+    ("word", "begin"),
+    ("word", "then"),
+    ("word", "else"),
+    ("word", "loop"),
+})
 
 
 def _decode_unicode_escape(text: str, escape: str = "\\") -> str:
@@ -1054,22 +1070,25 @@ def _decode_unicode_escape(text: str, escape: str = "\\") -> str:
     return "".join(out)
 
 
-def _sql_tokens(sql: str):
-    """Lex PostgreSQL SQL into `(kind, value)` tokens, stripping whitespace
-    and comments (`--` line comments and nestable `/* ... */` block comments).
-    Unquoted words fold to lowercase; double-quoted identifiers keep case."""
-    tokens = []
-    i, n = 0, len(sql)
+def _skip_ws_and_comments(sql: str, i: int):
+    """Advance past PostgreSQL whitespace, `--` line comments, and nestable
+    `/* ... */` block comments. Return `(new_index, saw_newline)`."""
+    n = len(sql)
+    saw_nl = False
     while i < n:
         ch = sql[i]
         if ch.isspace():
+            if ch in "\r\n":
+                saw_nl = True
             i += 1
-            continue
-        if ch == "-" and i + 1 < n and sql[i + 1] == "-":
+        elif ch == "-" and i + 1 < n and sql[i + 1] == "-":
             nl = sql.find("\n", i + 2)
-            i = n if nl == -1 else nl + 1
-            continue
-        if ch == "/" and i + 1 < n and sql[i + 1] == "*":
+            if nl == -1:
+                i = n
+            else:
+                saw_nl = True
+                i = nl + 1
+        elif ch == "/" and i + 1 < n and sql[i + 1] == "*":
             depth = 1
             i += 2
             while i < n and depth > 0:
@@ -1080,16 +1099,98 @@ def _sql_tokens(sql: str):
                     depth -= 1
                     i += 2
                 else:
+                    if sql[i] in "\r\n":
+                        saw_nl = True
                     i += 1
+        else:
+            break
+    return i, saw_nl
+
+
+def _read_quoted_string(sql: str, i: int, c_escape: bool = False):
+    """Read a PostgreSQL single-quoted string starting at `sql[i] == "'"`,
+    including C-style escapes (when `c_escape=True`) and newline-separated
+    continuation segments (`'a'\\n'b'`). Return `(new_index, value)`."""
+    n = len(sql)
+    buf = []
+    while i < n and sql[i] == "'":
+        i += 1
+        while i < n:
+            if c_escape and sql[i] == "\\":
+                if i + 1 >= n:
+                    buf.append("\\")
+                    i += 1
+                else:
+                    nxt = sql[i + 1]
+                    if nxt in _C_SIMPLE_ESCAPES:
+                        buf.append(_C_SIMPLE_ESCAPES[nxt])
+                        i += 2
+                    elif nxt == "x":
+                        m = _HEX1_2.match(sql, i + 2)
+                        if m:
+                            buf.append(chr(int(m.group(0), 16)))
+                            i = m.end()
+                        else:
+                            buf.append(nxt)
+                            i += 2
+                    elif nxt == "u" and _HEX4.match(sql, i + 2):
+                        buf.append(chr(int(sql[i + 2:i + 6], 16)))
+                        i += 6
+                    elif nxt == "U" and _HEX8.match(sql, i + 2):
+                        cp = int(sql[i + 2:i + 10], 16)
+                        if 0 <= cp <= 0x10FFFF:
+                            buf.append(chr(cp))
+                        i += 10
+                    elif "0" <= nxt <= "7":
+                        m = _OCT1_3.match(sql, i + 1)
+                        buf.append(chr(int(m.group(0), 8) & 0xFF))
+                        i = m.end()
+                    else:
+                        buf.append(nxt)
+                        i += 2
+            elif sql[i] == "'":
+                if i + 1 < n and sql[i + 1] == "'":
+                    buf.append("'")
+                    i += 2
+                else:
+                    i += 1
+                    break
+            else:
+                buf.append(sql[i])
+                i += 1
+        nxt, saw_nl = _skip_ws_and_comments(sql, i)
+        if saw_nl and nxt < n and sql[nxt] == "'":
+            i = nxt
+        else:
+            break
+    return i, "".join(buf)
+
+
+def _sql_tokens(sql: str):
+    """Lex PostgreSQL SQL into `(kind, value)` tokens, stripping leading BOM,
+    whitespace, and comments (`--` line comments and nestable `/* ... */`
+    block comments). Unquoted words fold to lowercase; double-quoted
+    identifiers keep case."""
+    if sql.startswith("\ufeff"):
+        sql = sql[1:]
+    tokens = []
+    i, n = 0, len(sql)
+    while i < n:
+        i, _ = _skip_ws_and_comments(sql, i)
+        if i >= n:
+            break
+        ch = sql[i]
+        if ch in "Uu" and i + 2 < n and sql[i + 1] == "&" and sql[i + 2] == "'":
+            i, val = _read_quoted_string(sql, i + 2, c_escape=False)
+            tokens.append(("ustring", val))
             continue
-        if ch in "Uu" and i + 2 < n and sql[i + 1] == "&" and sql[i + 2] in "\"'":
-            quote = sql[i + 2]
+        if ch in "Uu" and i + 2 < n and sql[i + 1] == "&" and sql[i + 2] == '"':
             i += 3
             buf = []
             while i < n:
-                if sql[i] == quote:
-                    if i + 1 < n and sql[i + 1] == quote:
-                        buf.append(quote)
+                if sql[i] == '"':
+                    if i + 1 < n and sql[i + 1] == '"':
+                        buf.append('"')
                         i += 2
                     else:
                         i += 1
@@ -1097,42 +1198,15 @@ def _sql_tokens(sql: str):
                 else:
                     buf.append(sql[i])
                     i += 1
-            tokens.append(("uqident" if quote == '"' else "ustring", "".join(buf)))
+            tokens.append(("uqident", "".join(buf)))
             continue
         if ch in "Ee" and i + 1 < n and sql[i + 1] == "'":
-            i += 2
-            buf = []
-            while i < n:
-                if sql[i] == "\\" and i + 1 < n:
-                    buf.append(sql[i + 1])
-                    i += 2
-                elif sql[i] == "'":
-                    if i + 1 < n and sql[i + 1] == "'":
-                        buf.append("'")
-                        i += 2
-                    else:
-                        i += 1
-                        break
-                else:
-                    buf.append(sql[i])
-                    i += 1
-            tokens.append(("string", "".join(buf)))
+            i, val = _read_quoted_string(sql, i + 1, c_escape=True)
+            tokens.append(("string", val))
             continue
         if ch == "'":
-            i += 1
-            buf = []
-            while i < n:
-                if sql[i] == "'":
-                    if i + 1 < n and sql[i + 1] == "'":
-                        buf.append("'")
-                        i += 2
-                    else:
-                        i += 1
-                        break
-                else:
-                    buf.append(sql[i])
-                    i += 1
-            tokens.append(("string", "".join(buf)))
+            i, val = _read_quoted_string(sql, i, c_escape=False)
+            tokens.append(("string", val))
             continue
         if ch == '"':
             i += 1
@@ -1196,77 +1270,93 @@ def _ident_name(tok):
     return val if kind in ("word", "qident") else None
 
 
-def _defines_episode_guard(sql: str, active_schema=None) -> bool:
+def _defines_episode_guard(sql: str) -> bool:
     """Return True if PostgreSQL SQL defines `spine.eh_episode_guard(...)` via
     `CREATE [OR REPLACE] FUNCTION`, honoring SQL comments, string literals,
     keyword case, identifier quoting/folding, spacing, session `search_path`,
-    and `DO` blocks."""
-    tokens = _sql_tokens(sql)
-    n = len(tokens)
-    stmt_start = True
-    i = 0
-    while i < n:
-        tok = tokens[i]
-        if stmt_start and tok == ("word", "set"):
-            j = i + 1
-            if j < n and tokens[j] in (("word", "local"), ("word", "session")):
-                j += 1
-            if (j + 1 < n and tokens[j] == ("word", "search_path")
-                    and tokens[j + 1] in (("word", "to"), ("punct", "="))):
-                j += 2
-                if j < n and tokens[j] == ("word", "default"):
-                    active_schema = None
-                else:
-                    schemas = []
-                    while j < n and tokens[j] != ("punct", ";"):
-                        k, v = tokens[j]
-                        if k in ("word", "qident", "string"):
-                            schemas.append(v)
-                        j += 1
-                    active_schema = next(
-                        (s for s in schemas if s not in ("$user", "pg_catalog")),
-                        None,
-                    )
-        elif stmt_start and tok == ("word", "reset"):
-            if i + 1 < n and tokens[i + 1] in (("word", "search_path"), ("word", "all")):
-                active_schema = None
-
-        if (stmt_start or (i > 0 and tokens[i - 1] in (
-                ("word", "begin"), ("word", "then"),
-                ("word", "else"), ("word", "loop")))) and tok == ("word", "do"):
-            j = i + 1
-            if (j + 1 < n and tokens[j] == ("word", "language")
-                    and _ident_name(tokens[j + 1]) is not None):
-                j += 2
-            if j < n and tokens[j][0] == "string":
-                if _defines_episode_guard(tokens[j][1], active_schema=active_schema):
-                    return True
-
-        if tok == ("word", "create"):
-            j = i + 1
-            if (j + 1 < n and tokens[j] == ("word", "or")
-                    and tokens[j + 1] == ("word", "replace")):
-                j += 2
-            if j < n and tokens[j] == ("word", "function"):
-                j += 1
-                parts = []
-                if j < n and _ident_name(tokens[j]) is not None:
-                    parts.append(_ident_name(tokens[j]))
+    `DO` blocks (iteratively), and constant-string `EXECUTE` inside `DO`."""
+    work = [(sql, None, False)]
+    while work:
+        chunk, active_schema, in_do = work.pop()
+        tokens = _sql_tokens(chunk)
+        n = len(tokens)
+        stmt_start = True
+        i = 0
+        while i < n:
+            tok = tokens[i]
+            at_stmt = stmt_start or (i > 0 and tokens[i - 1] in _PLPGSQL_BLOCK_STARTS)
+            if at_stmt and tok == ("word", "set"):
+                j = i + 1
+                if j < n and tokens[j] in (("word", "local"), ("word", "session")):
                     j += 1
-                    while (j + 1 < n and tokens[j] == ("punct", ".")
-                           and _ident_name(tokens[j + 1]) is not None):
-                        parts.append(_ident_name(tokens[j + 1]))
-                        j += 2
-                if j < n and tokens[j] == ("punct", "("):
-                    if (len(parts) in (2, 3) and parts[-2] == "spine"
-                            and parts[-1] == "eh_episode_guard"):
-                        return True
-                    if (len(parts) == 1 and parts[0] == "eh_episode_guard"
-                            and active_schema == "spine"):
-                        return True
+                if (j + 1 < n and (_ident_name(tokens[j]) or "").lower() == "search_path"
+                        and tokens[j + 1] in (("word", "to"), ("punct", "="))):
+                    j += 2
+                    if j < n and tokens[j] == ("word", "default"):
+                        active_schema = None
+                    else:
+                        schemas = []
+                        while j < n and tokens[j] != ("punct", ";"):
+                            k, v = tokens[j]
+                            if k in ("word", "qident", "string"):
+                                schemas.append(v)
+                            j += 1
+                        active_schema = next(
+                            (s for s in schemas if s not in ("$user", "pg_catalog")),
+                            None,
+                        )
+            elif at_stmt and tok == ("word", "reset"):
+                if i + 1 < n and (
+                        (_ident_name(tokens[i + 1]) or "").lower() == "search_path"
+                        or tokens[i + 1] == ("word", "all")):
+                    active_schema = None
 
-        stmt_start = tok == ("punct", ";")
-        i += 1
+            if at_stmt and tok == ("word", "do"):
+                j = i + 1
+                if (j + 1 < n and tokens[j] == ("word", "language")
+                        and (_ident_name(tokens[j + 1]) is not None
+                             or tokens[j + 1][0] == "string")):
+                    j += 2
+                if j < n and tokens[j][0] == "string":
+                    work.append((tokens[j][1], active_schema, True))
+
+            if in_do and at_stmt and tok == ("word", "execute"):
+                j = i + 1
+                if j < n and tokens[j][0] == "string":
+                    parts = [tokens[j][1]]
+                    j += 1
+                    while (j + 2 < n and tokens[j] == ("punct", "|")
+                           and tokens[j + 1] == ("punct", "|")
+                           and tokens[j + 2][0] == "string"):
+                        parts.append(tokens[j + 2][1])
+                        j += 3
+                    work.append(("".join(parts), active_schema, False))
+
+            if tok == ("word", "create"):
+                j = i + 1
+                if (j + 1 < n and tokens[j] == ("word", "or")
+                        and tokens[j + 1] == ("word", "replace")):
+                    j += 2
+                if j < n and tokens[j] == ("word", "function"):
+                    j += 1
+                    parts = []
+                    if j < n and _ident_name(tokens[j]) is not None:
+                        parts.append(_ident_name(tokens[j]))
+                        j += 1
+                        while (j + 1 < n and tokens[j] == ("punct", ".")
+                               and _ident_name(tokens[j + 1]) is not None):
+                            parts.append(_ident_name(tokens[j + 1]))
+                            j += 2
+                    if j < n and tokens[j] == ("punct", "("):
+                        if (len(parts) in (2, 3) and parts[-2] == "spine"
+                                and parts[-1] == "eh_episode_guard"):
+                            return True
+                        if (len(parts) == 1 and parts[0] == "eh_episode_guard"
+                                and active_schema == "spine"):
+                            return True
+
+            stmt_start = tok == ("punct", ";")
+            i += 1
     return False
 
 
@@ -1328,7 +1418,8 @@ class TheRestatedGuard(unittest.TestCase):
             self.__class__(
                 "test_T1_the_migration_s_guard_is_0127_s_text_but_one_arm"
             ).run(result)
-        return result.testsRun, len(result.failures) + len(result.errors)
+        self.assertEqual(result.errors, [], f"T1 raised unexpected error: {result.errors}")
+        return result.testsRun, len(result.failures)
 
     def test_T1_catches_third_migration_in_any_sql_spelling(self):
         """PROPERTY: T1 fails whenever a third migration defines
@@ -1377,6 +1468,65 @@ class TheRestatedGuard(unittest.TestCase):
             "after_c_escape_trailing_backslash": (
                 "SELECT E'\\\\';\n"
                 "CREATE OR REPLACE FUNCTION spine.eh_episode_guard() " + body
+            ),
+            "do_block_set_search_path_after_begin": (
+                "DO $$ BEGIN SET LOCAL search_path TO spine; "
+                "CREATE OR REPLACE FUNCTION eh_episode_guard() "
+                "RETURNS trigger LANGUAGE plpgsql AS $f$ "
+                "BEGIN RETURN NEW; END $f$; END $$;"
+            ),
+            "do_block_set_search_path_after_then": (
+                "DO $$ BEGIN IF true THEN SET search_path = spine; "
+                "CREATE FUNCTION eh_episode_guard() "
+                "RETURNS trigger LANGUAGE plpgsql AS $f$ "
+                "BEGIN RETURN NEW; END $f$; END IF; END $$;"
+            ),
+            "do_block_quoted_language_string": (
+                "DO LANGUAGE 'plpgsql' $$ BEGIN "
+                "CREATE OR REPLACE FUNCTION spine.eh_episode_guard() "
+                "RETURNS trigger LANGUAGE plpgsql AS $f$ "
+                "BEGIN RETURN NEW; END $f$; END $$;"
+            ),
+            "do_block_c_escape_string_escapes": (
+                "DO E'BEGIN\\nCREATE\\tOR\\x20REPLACE\\u0020FUNCTION"
+                "\\U00000020spine.eh_episode_guard()\\040"
+                "RETURNS trigger LANGUAGE plpgsql AS $f$ "
+                "BEGIN RETURN NEW; END $f$;\\nEND';"
+            ),
+            "quoted_set_search_path": (
+                'SET "search_path" TO spine;\n'
+                "CREATE OR REPLACE FUNCTION eh_episode_guard() " + body
+            ),
+            "do_block_newline_string_continuation": (
+                "DO 'BEGIN ' -- continue across newline\n"
+                "'CREATE OR REPLACE FUNCTION spine.eh_episode_guard() '\n"
+                "/* block\ncomment */ 'RETURNS trigger LANGUAGE plpgsql "
+                "AS $f$ BEGIN RETURN NEW; END $f$; END';"
+            ),
+            "utf8_bom_before_set_search_path": (
+                "\ufeffSET search_path TO spine;\n"
+                "CREATE FUNCTION eh_episode_guard() " + body
+            ),
+            "utf8_bom_before_do_block": (
+                "\ufeffDO $$ BEGIN "
+                "CREATE FUNCTION spine.eh_episode_guard() "
+                "RETURNS trigger LANGUAGE plpgsql AS $f$ "
+                "BEGIN RETURN NEW; END $f$; END $$;"
+            ),
+            "do_block_execute_constant_string": (
+                "DO $$ BEGIN EXECUTE 'CREATE OR REPLACE FUNCTION "
+                "spine.eh_episode_guard() RETURNS trigger LANGUAGE plpgsql "
+                "AS $f$ BEGIN RETURN NEW; END $f$;'; END $$;"
+            ),
+            "do_block_execute_concat_strings": (
+                "DO $$ BEGIN EXECUTE 'CREATE OR REPLACE FUNCTION ' || "
+                "'spine.eh_episode_guard() RETURNS trigger LANGUAGE plpgsql "
+                "AS $f$ BEGIN RETURN NEW; END $f$;'; END $$;"
+            ),
+            "deeply_nested_do_blocks": (
+                "".join(f"DO $d{k}$ " for k in range(1100))
+                + "CREATE OR REPLACE FUNCTION spine.eh_episode_guard() " + body
+                + "".join(f" $d{k}$;" for k in reversed(range(1100)))
             ),
         }
         with tempfile.TemporaryDirectory() as tmp:
@@ -1454,6 +1604,29 @@ class TheRestatedGuard(unittest.TestCase):
                 "CREATE FUNCTION public.fictional_helper() RETURNS void "
                 "LANGUAGE sql SET search_path = spine AS $$ SELECT 1; $$;\n"
                 "CREATE FUNCTION eh_episode_guard() " + body
+            ),
+            "quoted_reset_search_path": (
+                'SET "search_path" TO spine;\nRESET "search_path";\n'
+                "CREATE FUNCTION eh_episode_guard() " + body
+            ),
+            "do_block_reset_search_path_after_begin": (
+                "SET search_path TO spine;\n"
+                "DO $$ BEGIN RESET search_path; "
+                "CREATE FUNCTION eh_episode_guard() "
+                "RETURNS trigger LANGUAGE plpgsql AS $f$ "
+                "BEGIN RETURN NEW; END $f$; END $$;"
+            ),
+            "do_block_execute_comment_only": (
+                "DO $$ BEGIN EXECUTE '-- CREATE FUNCTION "
+                "spine.eh_episode_guard()'; END $$;"
+            ),
+            "same_line_strings_not_concatenated": (
+                "SELECT 'CREATE FUNCTION ' 'spine.eh_episode_guard()';\n"
+            ),
+            "deeply_nested_do_blocks_no_guard": (
+                "".join(f"DO $d{k}$ " for k in range(1100))
+                + "SELECT 1;"
+                + "".join(f" $d{k}$;" for k in reversed(range(1100)))
             ),
         }
         with tempfile.TemporaryDirectory() as tmp:
