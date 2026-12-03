@@ -55,6 +55,7 @@ class SendBudget:
         clamped = max(0.0, min(float(high_need_reserve), max(0.0, self._seconds)))
         self._base_reserve = clamped
         self._reserve = clamped
+        self._reserve_holds = 0
 
     @property
     def clock(self):
@@ -68,14 +69,18 @@ class SendBudget:
 
     def reserve_for_high_need(self, seconds: float = HIGH_NEED_RESERVE_SECONDS) -> None:
         """Reserve up to `seconds` (capped at half of this budget) inside `self._seconds` for waiting high-need
-        or harmed rows (#945)."""
+        or harmed rows (#945). Reference-counted so nested reserves do not clobber outer ones."""
         cap = max(0.0, self._seconds / 2.0)
         clamped = max(0.0, min(float(seconds), cap))
-        self._reserve = max(self._base_reserve, clamped)
+        self._reserve_holds += 1
+        self._reserve = max(self._reserve, clamped)
 
     def clear_high_need_reserve(self) -> None:
-        """Release any dynamic reserve back to the constructor's baseline once no high-need work waits behind."""
-        self._reserve = self._base_reserve
+        """Release one dynamic reserve hold, restoring the constructor's baseline once no holds remain."""
+        if self._reserve_holds > 0:
+            self._reserve_holds -= 1
+        if self._reserve_holds == 0:
+            self._reserve = self._base_reserve
 
     def spent(self, *, high_need: bool = False) -> bool:
         if self.stopped():

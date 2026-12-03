@@ -19,6 +19,8 @@ from unittest.mock import DEFAULT, MagicMock, patch
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
+import psycopg  # noqa: E402
+
 from packages.spine import page_delivery, worker  # noqa: E402
 from packages.spine.notify import budget as budget_mod  # noqa: E402
 from packages.spine.notify import send as send_mod  # noqa: E402
@@ -34,7 +36,6 @@ NOTICE_NEW = "00000000-0000-4000-8000-000000000022"
 OUTBOX_ORD = "00000000-0000-4000-8000-000000000031"
 OUTBOX_HN = "00000000-0000-4000-8000-000000000032"
 DELIV_IDS = [f"00000000-0000-4000-8000-00000000010{i}" for i in range(6)]
-REF_IDS = [f"00000000-0000-4000-8000-00000000020{i}" for i in range(6)]
 START = datetime(2026, 11, 24, 15, 0, tzinfo=timezone.utc)
 DOMAIN_NOW = datetime(2026, 11, 24, 9, 0, tzinfo=timezone.utc)
 
@@ -93,8 +94,11 @@ class NeedAwareSendBudgetTest(unittest.TestCase):
         clock2.t = 1000.0 + SEND_BUDGET_SECONDS
         self.assertTrue(budget_mod.is_spent(reserved, high_need=True))
 
-        # Clearing restores full ordinary budget.
+        # Reference-counted nested holds: clearing an inner hold keeps outer active.
         clock2.t = 1000.0 + limit_ord
+        budget_mod.reserve_high_need(reserved)
+        budget_mod.clear_high_need(reserved)
+        self.assertTrue(budget_mod.is_spent(reserved, high_need=False))
         budget_mod.clear_high_need(reserved)
         self.assertFalse(budget_mod.is_spent(reserved, high_need=False))
 
@@ -121,7 +125,10 @@ class NeedAwareSendBudgetTest(unittest.TestCase):
 
 
 class BeatDispatchFairnessTest(unittest.TestCase):
-    def _mock_beat(self, *, pending, priority_outbox, on_release=None, on_run_send=None):
+    def _mock_beat(self, *, pending, priority_outbox=(), notice_ids=None,
+                   plain_list=False, on_release=None, on_run_send=None,
+                   on_reconcile=None, on_check_sendable=None,
+                   on_record_unsendable=None):
         conn = MagicMock(closed=False)
         cur = conn.cursor.return_value.__enter__.return_value
         cur.fetchone.return_value = (TENANT,)
@@ -151,26 +158,41 @@ class BeatDispatchFairnessTest(unittest.TestCase):
 
         def fake_reconcile(*args, **kwargs):
             order.append("reconcile_ambiguous")
+            if on_reconcile is not None:
+                return on_reconcile(*args, **kwargs)
             return dict.fromkeys(
                 ("reconciled", "resent", "waiting", "exhausted",
                  "raced", "ended", "refused", "refused_other"), 0)
 
-        patches = patch.multiple(
-            worker,
+        pending_val = (list(pending) if plain_list else worker._PendingItems(
+            pending, priority=priority_outbox, notice_ids=notice_ids))
+        mocks = dict(
             _handoff=DEFAULT, _expire=DEFAULT, _sweep=DEFAULT, _seal=DEFAULT,
             _draft_work_orders=DEFAULT, sweep_stale=DEFAULT, _mark_beat=DEFAULT,
             _appeal_clock=DEFAULT, _record_request_clock=DEFAULT,
             _member_code=DEFAULT,
             _arm_approved=MagicMock(return_value=len(pending)),
-            _pending_items=MagicMock(return_value=list(pending)),
-            _priority_outbox_ids=MagicMock(return_value=set(priority_outbox)),
+            _pending_items=MagicMock(return_value=pending_val),
             _resume_stranded=MagicMock(side_effect=fake_resume),
             mark_ambiguous=MagicMock(side_effect=fake_mark),
             reconcile_ambiguous=MagicMock(side_effect=fake_reconcile),
             release_deferred=MagicMock(side_effect=fake_release),
             run_send=MagicMock(side_effect=fake_run_send),
+            check_sendable=MagicMock(side_effect=on_check_sendable),
+            record_unsendable=MagicMock(side_effect=on_record_unsendable),
         )
-        return conn, wire, order, patches
+        return conn, cur, wire, order, mocks, patch.multiple(worker, **mocks)
+
+    def test_plain_list_pending_stub_runs_zero_extra_sql_queries(self):
+        conn, cur, wire, _order, _mocks, patches = self._mock_beat(
+            pending=[OUTBOX_ORD], plain_list=True)
+        with patches, \
+                patch.object(worker.ride_back, "send_due", return_value={}), \
+                patch.object(page_delivery, "beat", return_value={}):
+            report = worker.beat(conn, tenant_id=TENANT, adapter=wire,
+                                 now=DOMAIN_NOW, send_clock=START)
+        self.assertEqual(report["errors"], {})
+        cur.execute.assert_not_called()
 
     def test_release_of_older_rows_runs_before_new_approvals_and_caps_new_on_spent_budget(self):
         clock = VirtualClock()
@@ -180,7 +202,7 @@ class BeatDispatchFairnessTest(unittest.TestCase):
             clock.t += SEND_BUDGET_SECONDS
             return [{"notice_id": NOTICE_OLD, "accepted": 3}]
 
-        conn, wire, order, patches = self._mock_beat(
+        conn, _cur, wire, order, _mocks, patches = self._mock_beat(
             pending=[OUTBOX_ORD], priority_outbox=set(),
             on_release=spend_all_in_release)
         with patches, \
@@ -217,7 +239,7 @@ class BeatDispatchFairnessTest(unittest.TestCase):
             clock.t += 10.0
             return {"notice_id": NOTICE_NEW, "accepted": 1}
 
-        conn, wire, order, patches = self._mock_beat(
+        conn, _cur, wire, order, _mocks, patches = self._mock_beat(
             pending=[OUTBOX_HN, OUTBOX_ORD], priority_outbox={OUTBOX_HN},
             on_release=ordinary_release, on_run_send=hn_run_send)
         with patches, \
@@ -246,7 +268,7 @@ class BeatDispatchFairnessTest(unittest.TestCase):
             seen["ordinary_spent_at_30s"] = budget_mod.is_spent(b, high_need=False)
             return {"notice_id": NOTICE_NEW, "accepted": 3, "over_budget": 2}
 
-        conn, wire, _order, patches = self._mock_beat(
+        conn, _cur, wire, _order, _mocks, patches = self._mock_beat(
             pending=[OUTBOX_HN], priority_outbox={OUTBOX_HN},
             on_release=lambda *a, **kw: [], on_run_send=mixed_run_send)
         with patches, \
@@ -258,17 +280,66 @@ class BeatDispatchFairnessTest(unittest.TestCase):
         self.assertEqual(report["errors"], {})
         self.assertEqual(seen, {"ordinary_spent_at_20s": False, "ordinary_spent_at_30s": True})
 
-    def test_newly_ambiguous_send_is_reported_waiting_in_reconcile(self):
-        conn, wire, _order, patches = self._mock_beat(
+    def test_newly_ambiguous_send_runs_post_send_reconcile_and_merges_without_double_counting(self):
+        # Pass 1 (pre-release): 1 pre-existing reconciled, 2 standing waiting.
+        # run_send creates 1 new ambiguous row.
+        # Pass 2 (post-send): reconciles the new row via lookup (`reconciled: 1`),
+        # standing `waiting` snapshot is still 2 (must not double-count to 4).
+        replies = [
+            {"reconciled": 1, "resent": 0, "waiting": 2, "exhausted": 0,
+             "raced": 0, "ended": 0, "refused": 0, "refused_other": 0},
+            {"reconciled": 1, "resent": 0, "waiting": 2, "exhausted": 0,
+             "raced": 0, "ended": 0, "refused": 0, "refused_other": 0},
+        ]
+        conn, _cur, wire, order, _mocks, patches = self._mock_beat(
             pending=[OUTBOX_ORD], priority_outbox=set(),
-            on_run_send=lambda *a, **kw: {"notice_id": NOTICE_NEW, "accepted": 0, "ambiguous": 1})
+            on_run_send=lambda *a, **kw: {"notice_id": NOTICE_NEW, "accepted": 0, "ambiguous": 1},
+            on_reconcile=lambda *a, **kw: replies.pop(0))
         with patches, \
                 patch.object(worker.ride_back, "send_due", return_value={}), \
                 patch.object(page_delivery, "beat", return_value={}):
             report = worker.beat(conn, tenant_id=TENANT, adapter=wire,
                                  now=DOMAIN_NOW, send_clock=START)
         self.assertEqual(report["errors"], {})
-        self.assertEqual(report["dispatch"]["reconcile"]["waiting"], 1)
+        self.assertEqual(order.count("reconcile_ambiguous"), 2)
+        self.assertEqual(report["dispatch"]["reconcile"]["reconciled"], 2)
+        self.assertEqual(report["dispatch"]["reconcile"]["waiting"], 2)
+
+    def test_beat_zero_unsendable_seal_records_and_raises_partial_alarm(self):
+        bad = send_mod.LegacySeal(f"notice {NOTICE_NEW!r}{send_mod.NO_SIGNED_WORDS}")
+        conn, _cur, wire, _order, mocks, patches = self._mock_beat(
+            pending=[OUTBOX_ORD], notice_ids={OUTBOX_ORD: NOTICE_NEW},
+            on_run_send=lambda *a, **kw: (_ for _ in ()).throw(ValueError(str(bad))),
+            on_check_sendable=lambda *a, **kw: (_ for _ in ()).throw(bad))
+        with patches, \
+                patch.object(worker.ride_back, "send_due", return_value={}), \
+                patch.object(page_delivery, "beat", return_value={}):
+            report = worker.beat(conn, tenant_id=TENANT, adapter=wire,
+                                 now=DOMAIN_NOW, send_clock=START)
+        mocks["record_unsendable"].assert_called_once_with(
+            conn, tenant_id=TENANT, notice_id=NOTICE_NEW, refused=bad)
+        self.assertIn(f"notice {NOTICE_NEW!r} (legacy)", report["errors"]["dispatch"])
+        self.assertEqual(report["dispatch"]["released"],
+                         [{"notice_id": NOTICE_NEW, "words_refused": "legacy"}])
+
+    def test_beat_zero_unsendable_record_db_error_propagates_to_dispatch_errors(self):
+        bad = send_mod.LegacySeal(f"notice {NOTICE_NEW!r}{send_mod.NO_SIGNED_WORDS}")
+
+        def db_down(*a, **kw):
+            raise psycopg.errors.OperationalError("the server closed the connection")
+
+        conn, _cur, wire, _order, _mocks, patches = self._mock_beat(
+            pending=[OUTBOX_ORD], notice_ids={OUTBOX_ORD: NOTICE_NEW},
+            on_run_send=lambda *a, **kw: (_ for _ in ()).throw(ValueError(str(bad))),
+            on_check_sendable=lambda *a, **kw: (_ for _ in ()).throw(bad),
+            on_record_unsendable=db_down)
+        with patches, \
+                patch.object(worker.ride_back, "send_due", return_value={}), \
+                patch.object(page_delivery, "beat", return_value={}):
+            report = worker.beat(conn, tenant_id=TENANT, adapter=wire,
+                                 now=DOMAIN_NOW, send_clock=START)
+        self.assertTrue(report["errors"].get("dispatch", "").startswith("OperationalError"),
+                        report["errors"])
 
 
 class DriveQueuedPriorityAndBoundTest(unittest.TestCase):
@@ -296,7 +367,13 @@ class DriveQueuedPriorityAndBoundTest(unittest.TestCase):
                 send_clock=send_clock, budget=budget)
         return counts, moves, turn_open
 
-    def test_high_need_at_alphabet_end_is_driven_before_ordinary_within_budget(self):
+    def test_recipient_order_preserved_on_fresh_budget_while_reserve_delivers_high_need_tail(self):
+        # On a mixed notice (`a0, a1, a2, zy` ordinary; `zz` high-need) with 10 s/call
+        # and a 30 s budget:
+        #   - `a0` (0..10 s) and `a1` (10..20 s) go in natural `(recipient_ref, channel)`
+        #     order while ordinary budget is unspent (preserving `test_C`'s zed-before-hugh);
+        #   - `a2` and `zy` stop at the 20 s ordinary limit;
+        #   - `zz` (high-need at alphabet end) runs on the 10 s reserve (20..30 s)!
         clock = VirtualClock()
         wire = SlowWire(clock, 10.0)
         budget = SendBudget(SEND_BUDGET_SECONDS, clock=clock)
@@ -313,8 +390,12 @@ class DriveQueuedPriorityAndBoundTest(unittest.TestCase):
         self.assertEqual(counts["accepted"], 3)
         self.assertEqual(counts["over_budget"], 2)
         self.assertEqual(counts["failed"], 0)
-        self.assertEqual(wire.sent[0], ("+14155550105", DELIV_IDS[4]),
-                         "high-need resident did not go first")
+        self.assertEqual(
+            wire.sent,
+            [("+14155550101", DELIV_IDS[0]),
+             ("+14155550102", DELIV_IDS[1]),
+             ("+14155550105", DELIV_IDS[4])],
+            "ordinary rows did not keep recipient order or high-need tail missed the reserve")
 
     def test_over_budget_past_not_attempted_bound_fails_row_without_contacting_wire(self):
         clock = VirtualClock()

@@ -133,7 +133,8 @@ from datetime import datetime, timedelta, timezone
 
 from psycopg.errors import CheckViolation, RaiseException
 
-from packages.spine.notify.budget import is_spent, is_stopped
+from packages.spine.notify.budget import (clear_high_need, is_spent,
+                                          is_stopped, reserve_high_need)
 from packages.spine.notify.cascade import plan_channels
 # **THE SEAL'S OWN ARITHMETIC, reused, never re-spelled**: the send
 # recomputes `artifact_hash` over the stored artifact and holds it to
@@ -1394,11 +1395,6 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
             urgency=urgency, safety_adjacent=safety_adjacent,
             harm_correction=harm_correction, withdrawn=set(withdrawn),
             at_drive=True)
-    # #945: high-need and harmed rows first, then recipient_ref / channel.
-    queued = sorted(
-        queued,
-        key=lambda r: (0 if (harm_correction or r[1] in high_need) else 1,
-                       r[1], r[4]))
     counts = {"accepted": 0, "failed": 0, "ambiguous": 0, "unroutable": 0,
               "withheld": 0}
     # F-A45-7 FORK (a), the ruled composition: the SIGNED body is
@@ -1421,169 +1417,202 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
     # it are not tried again (each try may wait out a connect deadline); each
     # still meets the bound below.
     unreachable = None
-    for (delivery_id, recipient_ref, endpoint, page_token, channel,
-         due_since) in queued:
-        is_priority = harm_correction or recipient_ref in high_need
-        if priority_only is not None and is_priority != priority_only:
-            continue
-        seam = adapters.get(channel)
-        if seam is None:
-            counts["unroutable"] += 1
-            continue
-        _, why = consent[(recipient_ref, channel)]
-        if why is not None:
-            # WITHHELD AT THE DRIVE: `queued → endpoint_suppressed` (the
-            # edge D6's ending and the sibling cancel already walk;
-            # 0089's trigger refuses any other), `detail` = EXACTLY the
-            # why — the word `restore_reach.py::_OBLIGATION_SURVIVES`
-            # reads — and the ratified seal in the SAME transaction
-            # (§5.7). The CAS is `state = 'queued'`: a row at the wire is
-            # never touched, and a row something else moved refuses as
-            # `_move` does, which `release_deferred` records per notice.
-            with conn.transaction(), conn.cursor() as cur:
-                cur.execute(
-                    "UPDATE spine.delivery_projections SET "
-                    "state = 'endpoint_suppressed', detail = %s, "
-                    "updated_at = %s WHERE tenant_id = %s "
-                    "AND delivery_id = %s AND state = 'queued'",
-                    (why, send_clock, tenant_id, delivery_id))
-                if cur.rowcount != 1:
-                    raise EpochStale(
-                        f"delivery {delivery_id!r} was not 'queued' — "
-                        "something else moved it (a concurrent resumer "
-                        "or sweeper), and this worker must not write "
-                        "over whatever that was")
-                _seal(cur, tenant_id, card_id,
-                      "delivery.endpoint_suppressed",
-                      {"notice_id": str(notice_id),
-                       "member_ref": recipient_ref, "channel": channel,
-                       "why": why,
-                       # #488: the withheld row itself, beside the mint's
-                       # four keys (which already are its unique key).
-                       "delivery_id": str(delivery_id)})
-            counts["withheld"] += 1
-            continue
-        body = f"{rendered}\n{base}/n/{page_token}"
-        if channel == "email":
-            # RULING 116: every email carries its own opt-out link — the
-            # first one and every later one — after the page link and,
-            # like it, outside the signed bytes (`compose.LINK_RULE`).
-            body += EMAIL_STOP_LINES.format(
-                link=f"{base}{EMAIL_STOP_PATH}"
-                     f"{email_stop_token(tenant_id, delivery_id)}")
-        said = {"wire": wires[channel], "channel": channel}
-        # **THE BUDGET (#502; need-aware + bounded since #945), ASKED BEFORE
-        # EACH ROW IS HANDED OVER.** Every move below is stamped with the
-        # organ's one send clock, so a row moved late in a long fan-out looks
-        # old to another worker's sweep before its call has ended
-        # (`budget.py`). Once the beat's budget is spent for this need class:
-        #   * on a process stop (SIGTERM), move nothing further (F9);
-        #   * under `NOT_ATTEMPTED_BOUND`, stay `queued` for the next beat;
-        #   * at or past `NOT_ATTEMPTED_BOUND`, ask the notice's turn (#483)
-        #     and fail the row so last-inch asks a human at once (R6).
-        if budget is not None and is_spent(budget, high_need=is_priority):
-            if (not is_stopped(budget)
-                    and due_since + NOT_ATTEMPTED_BOUND <= send_clock):
-                _turn_is_open(conn, tenant_id=tenant_id, notice_id=notice_id)
-                _move(conn, tenant_id=tenant_id, card_id=card_id,
-                      delivery_id=delivery_id, expect="queued", to="sending",
-                      notice_id=notice_id, send_clock=send_clock, **said)
-                _move(conn, tenant_id=tenant_id, card_id=card_id,
-                      delivery_id=delivery_id, expect="sending", to="failed",
-                      detail=OVER_BUDGET_PAST_BOUND, notice_id=notice_id,
-                      send_clock=send_clock, **said)
-                counts["failed"] += 1
+    # #945: keep `(recipient_ref, channel)` order while ordinary budget is
+    # unspent (preserving `test_dispatch_expiry_attack_r6::test_C`), and
+    # reserve high-need headroom inside `SEND_BUDGET_SECONDS` whenever this
+    # mixed notice still has drivable high-need / harmed rows behind ordinary
+    # rows so ordinary rows cannot spend the whole beat ahead of them.
+    remaining_priority = 0
+    has_ordinary = False
+    if budget is not None and priority_only is None:
+        for _, m, _, _, ch, _ in queued:
+            if adapters.get(ch) is None or consent[(m, ch)][1] is not None:
                 continue
-            counts["over_budget"] = counts.get("over_budget", 0) + 1
-            continue
-        # **ONE TRANSITION, BOTH OBLIGATIONS (#483 with #502).** The row's
-        # turn at the wire asks, in this order: is its notice still open
-        # (not ended, its expiry not reached on the database's clock)? Only
-        # then the wire (#502: opened before the row moves, a send that never
-        # left is known first), and only then the move, which asks the
-        # notice again under its parent lock. Every path that hands a row to
-        # a wire (`run_send`, `resume_send`, `release_deferred`, and the
-        # bound's own move below) comes through here.
-        _turn_is_open(conn, tenant_id=tenant_id, notice_id=notice_id)
-        # **ASK THE WIRE FIRST, THEN MOVE THE ROW (#502).** The schema has no
-        # way back out of `sending` (0144), so a send that provably never
-        # left must be known before the row moves: `opened` connects and
-        # writes nothing. Refused outright (the fictional-register wall) is
-        # recorded as every refusal is, below; not reached, or not built,
-        # leaves the row `queued` and owed.
-        kwargs = {"endpoint": endpoint, "body": body,
-                  "client_ref": str(delivery_id),
-                  **({"subject": subject} if channel == "email" else {})}
-        wire_open, refused = None, None
-        if unreachable is None:
+            if harm_correction or m in high_need:
+                remaining_priority += 1
+            else:
+                has_ordinary = True
+    local_reserved = remaining_priority > 0 and has_ordinary
+    if local_reserved:
+        reserve_high_need(budget)
+    try:
+        for (delivery_id, recipient_ref, endpoint, page_token, channel,
+             due_since) in queued:
+            is_priority = harm_correction or recipient_ref in high_need
+            if priority_only is not None and is_priority != priority_only:
+                continue
+            seam = adapters.get(channel)
+            if seam is None:
+                counts["unroutable"] += 1
+                continue
+            _, why = consent[(recipient_ref, channel)]
+            if why is not None:
+                # WITHHELD AT THE DRIVE: `queued → endpoint_suppressed` (the
+                # edge D6's ending and the sibling cancel already walk;
+                # 0089's trigger refuses any other), `detail` = EXACTLY the
+                # why — the word `restore_reach.py::_OBLIGATION_SURVIVES`
+                # reads — and the ratified seal in the SAME transaction
+                # (§5.7). The CAS is `state = 'queued'`: a row at the wire is
+                # never touched, and a row something else moved refuses as
+                # `_move` does, which `release_deferred` records per notice.
+                with conn.transaction(), conn.cursor() as cur:
+                    cur.execute(
+                        "UPDATE spine.delivery_projections SET "
+                        "state = 'endpoint_suppressed', detail = %s, "
+                        "updated_at = %s WHERE tenant_id = %s "
+                        "AND delivery_id = %s AND state = 'queued'",
+                        (why, send_clock, tenant_id, delivery_id))
+                    if cur.rowcount != 1:
+                        raise EpochStale(
+                            f"delivery {delivery_id!r} was not 'queued' — "
+                            "something else moved it (a concurrent resumer "
+                            "or sweeper), and this worker must not write "
+                            "over whatever that was")
+                    _seal(cur, tenant_id, card_id,
+                          "delivery.endpoint_suppressed",
+                          {"notice_id": str(notice_id),
+                           "member_ref": recipient_ref, "channel": channel,
+                           "why": why,
+                           # #488: the withheld row itself, beside the mint's
+                           # four keys (which already are its unique key).
+                           "delivery_id": str(delivery_id)})
+                counts["withheld"] += 1
+                continue
+            if local_reserved and is_priority:
+                remaining_priority -= 1
+                if remaining_priority == 0:
+                    clear_high_need(budget)
+                    local_reserved = False
+            body = f"{rendered}\n{base}/n/{page_token}"
+            if channel == "email":
+                # RULING 116: every email carries its own opt-out link — the
+                # first one and every later one — after the page link and,
+                # like it, outside the signed bytes (`compose.LINK_RULE`).
+                body += EMAIL_STOP_LINES.format(
+                    link=f"{base}{EMAIL_STOP_PATH}"
+                         f"{email_stop_token(tenant_id, delivery_id)}")
+            said = {"wire": wires[channel], "channel": channel}
+            # **THE BUDGET (#502; need-aware + bounded since #945), ASKED
+            # BEFORE EACH ROW IS HANDED OVER.** Every move below is stamped
+            # with the organ's one send clock, so a row moved late in a long
+            # fan-out looks old to another worker's sweep before its call has
+            # ended (`budget.py`). Once the beat's budget is spent for this
+            # need class:
+            #   * on a process stop (SIGTERM), move nothing further (F9);
+            #   * under `NOT_ATTEMPTED_BOUND`, stay `queued` for the next beat;
+            #   * at or past `NOT_ATTEMPTED_BOUND`, ask the notice's turn
+            #     (#483) and fail the row so last-inch asks a human at once
+            #     (R6).
+            if budget is not None and is_spent(budget, high_need=is_priority):
+                if (not is_stopped(budget)
+                        and due_since + NOT_ATTEMPTED_BOUND <= send_clock):
+                    _turn_is_open(conn, tenant_id=tenant_id,
+                                  notice_id=notice_id)
+                    _move(conn, tenant_id=tenant_id, card_id=card_id,
+                          delivery_id=delivery_id, expect="queued",
+                          to="sending", notice_id=notice_id,
+                          send_clock=send_clock, **said)
+                    _move(conn, tenant_id=tenant_id, card_id=card_id,
+                          delivery_id=delivery_id, expect="sending",
+                          to="failed", detail=OVER_BUDGET_PAST_BOUND,
+                          notice_id=notice_id, send_clock=send_clock, **said)
+                    counts["failed"] += 1
+                    continue
+                counts["over_budget"] = counts.get("over_budget", 0) + 1
+                continue
+            # **ONE TRANSITION, BOTH OBLIGATIONS (#483 with #502).** The
+            # row's turn at the wire asks, in this order: is its notice still
+            # open (not ended, its expiry not reached on the database's
+            # clock)? Only then the wire (#502: opened before the row moves,
+            # a send that never left is known first), and only then the move,
+            # which asks the notice again under its parent lock. Every path
+            # that hands a row to a wire (`run_send`, `resume_send`,
+            # `release_deferred`, and the bound's own move below) comes
+            # through here.
+            _turn_is_open(conn, tenant_id=tenant_id, notice_id=notice_id)
+            # **ASK THE WIRE FIRST, THEN MOVE THE ROW (#502).** The schema
+            # has no way back out of `sending` (0144), so a send that
+            # provably never left must be known before the row moves:
+            # `opened` connects and writes nothing. Refused outright (the
+            # fictional-register wall) is recorded as every refusal is,
+            # below; not reached, or not built, leaves the row `queued` and
+            # owed.
+            kwargs = {"endpoint": endpoint, "body": body,
+                      "client_ref": str(delivery_id),
+                      **({"subject": subject} if channel == "email" else {})}
+            wire_open, refused = None, None
+            if unreachable is None:
+                try:
+                    wire_open = opened(seam, **kwargs)
+                except SendRefused as exc:
+                    refused = str(exc)
+                except SendNotAttempted as exc:
+                    unreachable = str(exc)
+            if wire_open is None and refused is None:
+                if due_since + NOT_ATTEMPTED_BOUND <= send_clock:
+                    # PAST THE BOUND: a queued row holds an ordinary person's
+                    # follow-up open for as long as it waits
+                    # (restore_reach.py), so a wire that stays unreachable
+                    # fails it, by the edges the schema has, and her human is
+                    # asked at once (R6).
+                    counts["failed"] += 1
+                    _move(conn, tenant_id=tenant_id, card_id=card_id,
+                          delivery_id=delivery_id, expect="queued",
+                          to="sending", notice_id=notice_id,
+                          send_clock=send_clock, **said)
+                    _move(conn, tenant_id=tenant_id, card_id=card_id,
+                          delivery_id=delivery_id, expect="sending",
+                          to="failed", detail=NOT_ATTEMPTED_PAST_BOUND,
+                          notice_id=notice_id, send_clock=send_clock, **said)
+                    continue
+                # NOT ATTEMPTED: nothing was written. The row says why it
+                # waits (`detail` is mutable; a same-state write is lawful)
+                # and stays owed: the next pass tries it again.
+                with conn.transaction(), conn.cursor() as cur:
+                    cur.execute(
+                        "UPDATE spine.delivery_projections SET detail = %s "
+                        "WHERE tenant_id = %s AND delivery_id = %s "
+                        "AND state = 'queued'",
+                        (unreachable, tenant_id, delivery_id))
+                counts["not_attempted"] = counts.get("not_attempted", 0) + 1
+                continue
             try:
-                wire_open = opened(seam, **kwargs)
-            except SendRefused as exc:
-                refused = str(exc)
-            except SendNotAttempted as exc:
-                unreachable = str(exc)
-        if wire_open is None and refused is None:
-            if due_since + NOT_ATTEMPTED_BOUND <= send_clock:
-                # PAST THE BOUND: a queued row holds an ordinary person's
-                # follow-up open for as long as it waits (restore_reach.py),
-                # so a wire that stays unreachable fails it, by the edges the
-                # schema has, and her human is asked at once (R6).
-                counts["failed"] += 1
                 _move(conn, tenant_id=tenant_id, card_id=card_id,
                       delivery_id=delivery_id, expect="queued", to="sending",
                       notice_id=notice_id, send_clock=send_clock, **said)
+            except BaseException:
+                if wire_open is not None:
+                    wire_open.close()  # the row could not move: nothing is written
+                raise
+            try:
+                if refused is not None:
+                    raise SendRefused(refused)
+                ref = wire_open.send()
+            except SendRefused as exc:
+                counts["failed"] += 1
                 _move(conn, tenant_id=tenant_id, card_id=card_id,
                       delivery_id=delivery_id, expect="sending", to="failed",
-                      detail=NOT_ATTEMPTED_PAST_BOUND, notice_id=notice_id,
+                      detail=str(exc), notice_id=notice_id,
                       send_clock=send_clock, **said)
-                continue
-            # NOT ATTEMPTED: nothing was written. The row says why it waits
-            # (`detail` is mutable; a same-state write is lawful) and stays
-            # owed: the next pass tries it again.
-            with conn.transaction(), conn.cursor() as cur:
-                cur.execute(
-                    "UPDATE spine.delivery_projections SET detail = %s "
-                    "WHERE tenant_id = %s AND delivery_id = %s "
-                    "AND state = 'queued'",
-                    (unreachable, tenant_id, delivery_id))
-            counts["not_attempted"] = counts.get("not_attempted", 0) + 1
-            continue
-        try:
-            _move(conn, tenant_id=tenant_id, card_id=card_id,
-                  delivery_id=delivery_id, expect="queued", to="sending",
-                  notice_id=notice_id, send_clock=send_clock, **said)
-        except BaseException:
-            if wire_open is not None:
-                wire_open.close()  # the row could not move: nothing is written
-            raise
-        try:
-            if refused is not None:
-                raise SendRefused(refused)
-            ref = wire_open.send()
-        except SendRefused as exc:
-            counts["failed"] += 1
-            _move(conn, tenant_id=tenant_id, card_id=card_id,
-                  delivery_id=delivery_id, expect="sending", to="failed",
-                  detail=str(exc), notice_id=notice_id, send_clock=send_clock,
-                  **said)
-        except SendAmbiguous as exc:
-            counts["ambiguous"] += 1
-            _move(conn, tenant_id=tenant_id, card_id=card_id,
-                  delivery_id=delivery_id, expect="sending",
-                  to="outcome_ambiguous", detail=str(exc),
-                  notice_id=notice_id, send_clock=send_clock,
-                  **said)
-        else:
-            counts["accepted"] += 1
-            # THE ACCEPT LANDS ON ITS OWN CHANNEL'S RUNG (§5.6a, via
-            # `_ACCEPT_STATE`) — `accepted` counts a row DRIVEN, which is
-            # not the same fact as a row REACHED, and the two channels
-            # prove different amounts with the same API call.
-            _move(conn, tenant_id=tenant_id, card_id=card_id,
-                  delivery_id=delivery_id, expect="sending",
-                  to=_ACCEPT_STATE[channel], provider_ref=ref,
-                  notice_id=notice_id, send_clock=send_clock,
-                  **said)
+            except SendAmbiguous as exc:
+                counts["ambiguous"] += 1
+                _move(conn, tenant_id=tenant_id, card_id=card_id,
+                      delivery_id=delivery_id, expect="sending",
+                      to="outcome_ambiguous", detail=str(exc),
+                      notice_id=notice_id, send_clock=send_clock, **said)
+            else:
+                counts["accepted"] += 1
+                # THE ACCEPT LANDS ON ITS OWN CHANNEL'S RUNG (§5.6a, via
+                # `_ACCEPT_STATE`) — `accepted` counts a row DRIVEN, which is
+                # not the same fact as a row REACHED, and the two channels
+                # prove different amounts with the same API call.
+                _move(conn, tenant_id=tenant_id, card_id=card_id,
+                      delivery_id=delivery_id, expect="sending",
+                      to=_ACCEPT_STATE[channel], provider_ref=ref,
+                      notice_id=notice_id, send_clock=send_clock, **said)
+    finally:
+        if local_reserved:
+            clear_high_need(budget)
     return counts
 
 
@@ -1688,7 +1717,8 @@ def _priority_notice_ids(conn, *, tenant_id: str,
     with conn.cursor() as cur:
         cur.execute(
             "SELECT n.notice_id::text FROM spine.notices n "
-            "LEFT JOIN spine.approvals a ON a.approval_id = n.approval_id "
+            "LEFT JOIN spine.approvals a ON a.tenant_id = n.tenant_id "
+            "  AND a.approval_id = n.approval_id "
             "LEFT JOIN spine.impact_snapshots s "
             "  ON s.tenant_id = n.tenant_id "
             "  AND s.snapshot_id = CASE "
