@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { spawn } from 'node:child_process'
-import { accessSync, constants as fsConstants, readdirSync, realpathSync, statSync } from 'node:fs'
+import { accessSync, constants as fsConstants, readdirSync, realpathSync, rmSync, statSync } from 'node:fs'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { constants as osConstants, tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
@@ -85,7 +85,7 @@ function onDriverTermination(cleanup) {
       process.off(sig, handler)
       if (process.listenerCount(sig) === 0) process.kill(process.pid, sig)
     }
-    process.on(sig, handler)
+    process.prependListener(sig, handler)
     return [sig, handler]
   })
   return () => {
@@ -185,6 +185,7 @@ function probeVersion(command, limitMs, env) {
     })
 
     child.once('close', (status, signal) => {
+      killProcessGroup(child, 'SIGKILL')
       flushDecoders()
       finish({ error: undefined, status, signal, stdout, stderr })
     })
@@ -562,9 +563,18 @@ async function withChromium(command, audit, { commandTimeoutMs = DEFAULT_COMMAND
       stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'],
       detached: process.platform !== 'win32',
     })
-    detachSignals = onDriverTermination(() => killProcessGroup(child, 'SIGKILL'))
-    const closed = new Promise(resolve => child.once('close', () => resolve(true)))
+    detachSignals = onDriverTermination(() => {
+      killProcessGroup(child, 'SIGKILL')
+      try { rmSync(directory, { force: true, recursive: true, maxRetries: 5, retryDelay: 20 }) } catch {}
+    })
     const network = { requests: new Map() }
+    const closed = new Promise(resolve => child.once('close', () => {
+      for (const entry of network.requests.values()) {
+        entry.finished = true
+        for (const wake of entry.waiters.splice(0)) wake()
+      }
+      resolve(true)
+    }))
     const onEvent = (message) => {
       if (message.method === 'Network.requestWillBeSent') {
         const { requestId, loaderId, request } = message.params ?? {}
@@ -645,10 +655,17 @@ async function readDocumentBytes(session, network, { frameId, loaderId, url }) {
   // On multi-process Linux Chromium, document.readyState can reach "complete"
   // before the browser process finishes flushing Network.loadingFinished.
   if (entry && !entry.finished) {
-    await Promise.race([
-      new Promise(resolve => entry.waiters.push(resolve)),
-      delay(2000, undefined, { ref: false }),
-    ])
+    const ac = new AbortController()
+    try {
+      await Promise.race([
+        new Promise(resolve => entry.waiters.push(resolve)),
+        delay(2000, undefined, { signal: ac.signal }).catch(error => {
+          if (error?.name !== 'AbortError') throw error
+        }),
+      ])
+    } finally {
+      ac.abort()
+    }
   }
   if (requestId) {
     for (const wait of [0, 25, 50, 100]) {
@@ -706,7 +723,7 @@ async function pollPage(
     if (value) return value
     const waitMs = Math.ceil(deadline - performance.now())
     if (waitMs <= 0) break
-    await delay(Math.min(50, waitMs), undefined, { ref: false })
+    await delay(Math.min(50, waitMs))
   }
   throw new BrowserDiagnostic(timeoutMessage)
 }
@@ -771,6 +788,11 @@ function rendererFailure(result, reportRules) {
 }
 
 async function auditServer(pages, reportRules, env = process.env) {
+  if (pages === null || typeof pages !== 'object' || Array.isArray(pages)) {
+    throw reportRules
+      ? new BrowserDiagnostic('Server page input must be a JSON object.')
+      : new Error('Server page input must be a JSON object.')
+  }
   const commandDeadline = parsePositiveMs(env, commandDeadlineVariable, DEFAULT_COMMAND_DEADLINE_MS)
   if (commandDeadline.refused) {
     if (!reportRules) throw new Error(`${commandDeadlineVariable} must be a whole number of milliseconds.`)
@@ -862,6 +884,7 @@ function isMainModule() {
 
 if (isMainModule()) {
   if (process.argv[2] === '--server') {
+    process.stdin.setEncoding('utf8')
     let input = ''
     for await (const chunk of process.stdin) input += chunk
     const reportRules = process.argv[3] === '--member-report'

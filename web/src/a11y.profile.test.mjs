@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs/promises'
 import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
@@ -810,4 +810,506 @@ test('CLI main-module guard executes when invoked through a symlinked path', asy
     browserErrors: ['Chromium unavailable in required mode.'],
     failures: [],
   })
+})
+
+async function waitForFile(path, timeoutMs = 10000) {
+  const deadline = performance.now() + timeoutMs
+  while (performance.now() < deadline) {
+    try {
+      return await fs.readFile(path, 'utf8')
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error
+      await new Promise(resolve => setTimeout(resolve, 15))
+    }
+  }
+  throw new Error(`Timed out waiting for ${path}`)
+}
+
+async function waitForExit(pid, timeoutMs = 2000) {
+  const deadline = performance.now() + timeoutMs
+  while (processAlive(pid) && performance.now() < deadline) {
+    await new Promise(resolve => setTimeout(resolve, 15))
+  }
+  return !processAlive(pid)
+}
+
+test('pollPage crash on width 320 exits 1 with preserved width-1280 findings and zero leaked profiles', async t => {
+  const owned = await fs.mkdtemp(join(tmpdir(), 'libration-poll-crash-'))
+  t.after(() => fs.rm(owned, { recursive: true, force: true }))
+  const command = join(owned, 'crash-on-poll-320')
+  await fs.writeFile(command, `#!/usr/bin/env node
+const { writeSync } = require('node:fs')
+const { Socket } = require('node:net')
+if (process.argv.includes('--version')) { console.log('Chromium 159.0.0.0'); process.exit(0) }
+let width = 1280
+let input = ''
+const commands = new Socket({ fd: 3, readable: true, writable: false })
+commands.setEncoding('utf8')
+commands.on('data', chunk => {
+  input += chunk
+  let end
+  while ((end = input.indexOf('\\0')) !== -1) {
+    const { id, method, params } = JSON.parse(input.slice(0, end))
+    input = input.slice(end + 1)
+    let result = {}
+    if (method === 'Target.getTargets') result = { targetInfos: [{ targetId: 'fictional-target', type: 'page' }] }
+    if (method === 'Target.attachToTarget') result = { sessionId: 'fictional-session' }
+    if (method === 'Emulation.setDeviceMetricsOverride') width = params.width
+    if (method === 'Page.navigate') result = { frameId: 'fictional-frame', loaderId: 'fictional-loader-' + width }
+    if (method === 'Page.getResourceContent') result = { content: '<title>Fictional page</title>' }
+    if (method === 'Page.createIsolatedWorld') result = { executionContextId: 1 }
+    if (method === 'Runtime.evaluate') {
+      if (params.expression.includes('document.readyState')) {
+        if (width === 320) {
+          writeSync(4, JSON.stringify({ id, result: { result: { value: false } } }) + '\\0')
+          setTimeout(() => process.exit(139), 15)
+          continue
+        }
+        result = { result: { value: true } }
+      } else if (params.expression.startsWith('window.auditServerPage')) {
+        result = {
+          result: {
+            value: {
+              surface: 'fixture',
+              width,
+              violations: ['label: Form element has no label'],
+              incomplete: [],
+              focus: { targets: 1, failures: [] },
+              targetSize: 1,
+            },
+          },
+        }
+      }
+    }
+    writeSync(4, JSON.stringify({ id, result }) + '\\0')
+    if (method === 'Browser.close') process.exit(0)
+  }
+})
+`, { mode: 0o700 })
+
+  const driver = fileURLToPath(new URL('./a11y.chromium.mjs', import.meta.url))
+  const run = spawnSync(process.execPath, [driver, '--server', '--member-report'], {
+    env: {
+      PATH: process.env.PATH,
+      TMPDIR: owned,
+      LIBRATION_BROWSER_SHELL: command,
+      LIBRATION_REQUIRE_BROWSER: '1',
+    },
+    input: JSON.stringify({ fixture: '<!doctype html><title>Fictional page</title>' }),
+    encoding: 'utf8',
+    timeout: 15000,
+  })
+  const profiles = (await fs.readdir(owned)).filter(entry => entry.startsWith('libration-wcag-'))
+  assert.ifError(run.error)
+  assert.equal(run.status, 1, `expected exit 1 (not 13), got ${run.status}; stderr=${run.stderr}`)
+  assert.equal(run.stderr, '')
+  const report = JSON.parse(run.stdout)
+  assert.ok(Array.isArray(report.browserErrors) && report.browserErrors.length > 0, 'expected browserErrors')
+  assert.deepEqual(report.failures, [
+    { surface: 'fixture', width: 1280, kind: 'violation', detail: 'label' },
+  ])
+  assert.deepEqual(profiles, [], 'driver must not leak libration-wcag-* profiles on pollPage crash')
+})
+
+test('readDocumentBytes crash while awaiting Network.loadingFinished exits 1 fast with zero leaked profiles', async t => {
+  const owned = await fs.mkdtemp(join(tmpdir(), 'libration-readbytes-crash-'))
+  t.after(() => fs.rm(owned, { recursive: true, force: true }))
+  const command = join(owned, 'crash-on-readbytes')
+  const crashTimeFile = command + '.crashed'
+  await fs.writeFile(command, `#!/usr/bin/env node
+const { writeFileSync, writeSync } = require('node:fs')
+const { Socket } = require('node:net')
+if (process.argv.includes('--version')) { console.log('Chromium 159.0.0.0'); process.exit(0) }
+let input = ''
+const commands = new Socket({ fd: 3, readable: true, writable: false })
+commands.setEncoding('utf8')
+commands.on('data', chunk => {
+  input += chunk
+  let end
+  while ((end = input.indexOf('\\0')) !== -1) {
+    const { id, method, params } = JSON.parse(input.slice(0, end))
+    input = input.slice(end + 1)
+    let result = {}
+    if (method === 'Target.getTargets') result = { targetInfos: [{ targetId: 'fictional-target', type: 'page' }] }
+    if (method === 'Target.attachToTarget') result = { sessionId: 'fictional-session' }
+    if (method === 'Page.navigate') {
+      writeSync(4, JSON.stringify({
+        method: 'Network.requestWillBeSent',
+        params: { requestId: 'fictional-req-1', loaderId: 'fictional-loader-1', request: { url: params.url } },
+      }) + '\\0')
+      result = { frameId: 'fictional-frame', loaderId: 'fictional-loader-1' }
+    }
+    if (method === 'Runtime.evaluate' && params.expression.includes('document.readyState')) {
+      writeSync(4, JSON.stringify({ id, result: { result: { value: true } } }) + '\\0')
+      setTimeout(() => {
+        writeFileSync(${JSON.stringify(crashTimeFile)}, String(Date.now()))
+        process.exit(139)
+      }, 20)
+      continue
+    }
+    writeSync(4, JSON.stringify({ id, result }) + '\\0')
+    if (method === 'Browser.close') process.exit(0)
+  }
+})
+`, { mode: 0o700 })
+
+  const driver = fileURLToPath(new URL('./a11y.chromium.mjs', import.meta.url))
+  const run = spawnSync(process.execPath, [driver, '--server', '--member-report'], {
+    env: {
+      PATH: process.env.PATH,
+      TMPDIR: owned,
+      LIBRATION_BROWSER_SHELL: command,
+      LIBRATION_REQUIRE_BROWSER: '1',
+    },
+    input: JSON.stringify({ fixture: '<!doctype html><title>Fictional page</title>' }),
+    encoding: 'utf8',
+    timeout: 15000,
+  })
+  const finishedAt = Date.now()
+  const crashedAt = Number(await fs.readFile(crashTimeFile, 'utf8'))
+  const profiles = (await fs.readdir(owned)).filter(entry => entry.startsWith('libration-wcag-'))
+  assert.ifError(run.error)
+  assert.equal(run.status, 1, `expected exit 1 (not 13), got ${run.status}; stderr=${run.stderr}`)
+  assert.equal(run.stderr, '')
+  const report = JSON.parse(run.stdout)
+  assert.ok(Array.isArray(report.browserErrors) && report.browserErrors.length > 0, 'expected browserErrors')
+  assert.deepEqual(profiles, [], 'driver must not leak libration-wcag-* profiles on readDocumentBytes crash')
+  assert.ok(
+    finishedAt - crashedAt < 1800,
+    `expected fast wake after crash without 2s timeout, took ${finishedAt - crashedAt}ms`,
+  )
+})
+
+test('SIGTERM during hanging findChromium candidate 1 reaps PGID, skips candidate 2, and exits with SIGTERM', async t => {
+  const owned = await fs.mkdtemp(join(tmpdir(), 'libration-sigterm-find-'))
+  const binDir = join(owned, 'bin')
+  await fs.mkdir(binDir)
+  t.after(() => fs.rm(owned, { recursive: true, force: true }))
+  await fs.symlink(process.execPath, join(binDir, 'node'))
+
+  const cand1 = join(binDir, 'google-chrome')
+  const cand2 = join(binDir, 'chromium')
+  const cand1PidFile = join(owned, 'cand1.pid')
+  const cand1HelperPidFile = join(owned, 'cand1.helper.pid')
+  const cand1ReadyFile = join(owned, 'cand1.ready')
+  const cand2SpawnedFile = join(owned, 'cand2.spawned')
+
+  await fs.writeFile(cand1, `#!/usr/bin/env node
+const { spawn } = require('node:child_process')
+const { writeFileSync } = require('node:fs')
+const helper = spawn(process.execPath, [
+  '-e', "process.on('SIGTERM', () => {}); setInterval(() => {}, 1000)",
+], { stdio: 'ignore' })
+writeFileSync(${JSON.stringify(cand1PidFile)}, String(process.pid))
+writeFileSync(${JSON.stringify(cand1HelperPidFile)}, String(helper.pid))
+writeFileSync(${JSON.stringify(cand1ReadyFile)}, 'ready')
+setInterval(() => {}, 1000)
+`, { mode: 0o700 })
+
+  await fs.writeFile(cand2, `#!/usr/bin/env node
+require('node:fs').writeFileSync(${JSON.stringify(cand2SpawnedFile)}, 'spawned')
+console.log('Chromium 159.0.0.0')
+`, { mode: 0o700 })
+
+  const driver = fileURLToPath(new URL('./a11y.chromium.mjs', import.meta.url))
+  const child = spawn(process.execPath, [driver, '--server'], {
+    env: { PATH: binDir, TMPDIR: owned },
+    stdio: ['pipe', 'pipe', 'pipe'],
+  })
+  let cand1Pid = null
+  let cand1HelperPid = null
+  try {
+    child.stdin.end(JSON.stringify({ fixture: '<title>Fictional</title>' }))
+    const closed = new Promise((resolve, reject) => {
+      child.once('error', reject)
+      child.once('close', (code, signal) => resolve({ code, signal }))
+    })
+    await waitForFile(cand1ReadyFile)
+    cand1Pid = Number(await fs.readFile(cand1PidFile, 'utf8'))
+    cand1HelperPid = Number(await fs.readFile(cand1HelperPidFile, 'utf8'))
+    child.kill('SIGTERM')
+    const result = await closed
+    assert.equal(result.code, null)
+    assert.equal(result.signal, 'SIGTERM')
+    assert.equal(await waitForExit(cand1Pid), true, 'candidate 1 must be reaped on SIGTERM')
+    assert.equal(await waitForExit(cand1HelperPid), true, 'candidate 1 PGID helper must be reaped on SIGTERM')
+    await assert.rejects(fs.stat(cand2SpawnedFile), { code: 'ENOENT' }, 'candidate 2 must never be spawned')
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
+    for (const pid of [cand1Pid, cand1HelperPid]) {
+      if (pid !== null && processAlive(pid)) process.kill(pid, 'SIGKILL')
+    }
+  }
+})
+
+test('SIGTERM during pollPage exits with SIGTERM and leaves zero leaked profiles', async t => {
+  const owned = await fs.mkdtemp(join(tmpdir(), 'libration-sigterm-poll-'))
+  t.after(() => fs.rm(owned, { recursive: true, force: true }))
+  const command = join(owned, 'hang-on-poll')
+  const browserPidFile = command + '.pid'
+  const pollingReadyFile = command + '.polling'
+  await fs.writeFile(command, `#!/usr/bin/env node
+const { createReadStream, writeFileSync, writeSync } = require('node:fs')
+if (process.argv.includes('--version')) { console.log('Chromium 159.0.0.0'); process.exit(0) }
+writeFileSync(${JSON.stringify(browserPidFile)}, String(process.pid))
+let noted = false
+let input = ''
+createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
+  input += chunk
+  let end
+  while ((end = input.indexOf('\\0')) !== -1) {
+    const { id, method, params } = JSON.parse(input.slice(0, end))
+    input = input.slice(end + 1)
+    let result = {}
+    if (method === 'Target.getTargets') result = { targetInfos: [{ targetId: 'fictional-target', type: 'page' }] }
+    if (method === 'Target.attachToTarget') result = { sessionId: 'fictional-session' }
+    if (method === 'Page.navigate') result = { frameId: 'fictional-frame', loaderId: 'fictional-loader' }
+    if (method === 'Runtime.evaluate' && params.expression.includes('document.readyState')) {
+      result = { result: { value: false } }
+      writeSync(4, JSON.stringify({ id, result }) + '\\0')
+      if (!noted) {
+        noted = true
+        writeFileSync(${JSON.stringify(pollingReadyFile)}, 'polling')
+      }
+      continue
+    }
+    writeSync(4, JSON.stringify({ id, result }) + '\\0')
+    if (method === 'Browser.close') process.exit(0)
+  }
+})
+`, { mode: 0o700 })
+
+  const driver = fileURLToPath(new URL('./a11y.chromium.mjs', import.meta.url))
+  const child = spawn(process.execPath, [driver, '--server', '--member-report'], {
+    env: {
+      PATH: process.env.PATH,
+      TMPDIR: owned,
+      LIBRATION_BROWSER_SHELL: command,
+      LIBRATION_REQUIRE_BROWSER: '1',
+    },
+    stdio: ['pipe', 'pipe', 'pipe'],
+  })
+  let browserPid = null
+  try {
+    child.stdin.end(JSON.stringify({ fixture: '<!doctype html><title>Fictional poll</title>' }))
+    const closed = new Promise((resolve, reject) => {
+      child.once('error', reject)
+      child.once('close', (code, signal) => resolve({ code, signal }))
+    })
+    await waitForFile(pollingReadyFile)
+    browserPid = Number(await fs.readFile(browserPidFile, 'utf8'))
+    await new Promise(resolve => setTimeout(resolve, 15))
+    child.kill('SIGTERM')
+    const result = await closed
+    assert.equal(result.code, null)
+    assert.equal(result.signal, 'SIGTERM')
+    assert.equal(await waitForExit(browserPid), true, 'browser process must be reaped on SIGTERM')
+    const profiles = (await fs.readdir(owned)).filter(entry => entry.startsWith('libration-wcag-'))
+    assert.deepEqual(profiles, [], 'driver must not leak libration-wcag-* profiles on SIGTERM during pollPage')
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
+    if (browserPid !== null && processAlive(browserPid)) process.kill(browserPid, 'SIGKILL')
+  }
+})
+
+test('CLI --server preserves multi-byte UTF-8 codepoints straddling 64 KiB stdin boundaries', async t => {
+  const owned = await fs.mkdtemp(join(tmpdir(), 'libration-stdin-utf8-'))
+  t.after(() => fs.rm(owned, { recursive: true, force: true }))
+  const command = join(owned, 'capture-utf8-browser')
+  const capturedFile = join(owned, 'captured.html')
+  await fs.writeFile(command, `#!/usr/bin/env node
+const { createReadStream, readFileSync, writeFileSync, writeSync } = require('node:fs')
+const { fileURLToPath } = require('node:url')
+if (process.argv.includes('--version')) { console.log('Chromium 159.0.0.0'); process.exit(0) }
+let width = 1280
+let input = ''
+createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
+  input += chunk
+  let end
+  while ((end = input.indexOf('\\0')) !== -1) {
+    const { id, method, params } = JSON.parse(input.slice(0, end))
+    input = input.slice(end + 1)
+    let result = {}
+    if (method === 'Target.getTargets') result = { targetInfos: [{ targetId: 'fictional-target', type: 'page' }] }
+    if (method === 'Target.attachToTarget') result = { sessionId: 'fictional-session' }
+    if (method === 'Emulation.setDeviceMetricsOverride') width = params.width
+    if (method === 'Page.navigate') {
+      if (width === 1280) writeFileSync(${JSON.stringify(capturedFile)}, readFileSync(fileURLToPath(params.url)))
+      result = { frameId: 'fictional-frame', loaderId: 'fictional-loader-' + width }
+    }
+    if (method === 'Page.getResourceContent') result = { content: '<title>Fictional UTF-8</title>' }
+    if (method === 'Page.createIsolatedWorld') result = { executionContextId: 1 }
+    if (method === 'Runtime.evaluate') {
+      if (params.expression.includes('document.readyState')) result = { result: { value: true } }
+      else if (params.expression.startsWith('window.auditServerPage')) {
+        result = {
+          result: {
+            value: {
+              surface: 'fixture',
+              width,
+              violations: [],
+              incomplete: [],
+              focus: { targets: 1, failures: [] },
+              targetSize: 1,
+            },
+          },
+        }
+      }
+    }
+    writeSync(4, JSON.stringify({ id, result }) + '\\0')
+    if (method === 'Browser.close') process.exit(0)
+  }
+})
+`, { mode: 0o700 })
+
+  // Place 3-byte (em-dash) and 4-byte (compass emoji) codepoints right across 64 KiB offsets.
+  const prefixLen = 65536 - '{"fixture":"<!doctype html><title>'.length - 1
+  const html = `<!doctype html><title>${'a'.repeat(prefixLen)}—${'b'.repeat(65533)}🧭</title>`
+  const payload = Buffer.from(JSON.stringify({ fixture: html }), 'utf8')
+  const firstSplit = 65536
+  const secondSplit = 131072
+  assert.equal(payload[firstSplit - 1], 0xe2, 'em-dash lead byte must straddle 64 KiB boundary')
+  assert.equal(payload[secondSplit - 1], 0xf0, '4-byte emoji lead byte must straddle 128 KiB boundary')
+
+  const driver = fileURLToPath(new URL('./a11y.chromium.mjs', import.meta.url))
+  const child = spawn(process.execPath, [driver, '--server'], {
+    env: {
+      PATH: process.env.PATH,
+      TMPDIR: owned,
+      LIBRATION_BROWSER_SHELL: command,
+      LIBRATION_REQUIRE_BROWSER: '1',
+    },
+    stdio: ['pipe', 'pipe', 'pipe'],
+  })
+  let stdout = ''
+  let stderr = ''
+  child.stdout.setEncoding('utf8').on('data', chunk => { stdout += chunk })
+  child.stderr.setEncoding('utf8').on('data', chunk => { stderr += chunk })
+  const closed = new Promise((resolve, reject) => {
+    child.once('error', reject)
+    child.once('close', (code, signal) => resolve({ code, signal }))
+  })
+  // Write explicit slices splitting right across the 64 KiB and 128 KiB multi-byte codepoints.
+  child.stdin.write(payload.subarray(0, firstSplit))
+  await new Promise(resolve => setTimeout(resolve, 10))
+  child.stdin.write(payload.subarray(firstSplit, secondSplit))
+  await new Promise(resolve => setTimeout(resolve, 10))
+  child.stdin.end(payload.subarray(secondSplit))
+
+  const result = await closed
+  assert.equal(result.code, 0, stderr)
+  assert.equal(result.signal, null)
+  const report = JSON.parse(stdout)
+  assert.deepEqual(report.failures, [])
+  const captured = await fs.readFile(capturedFile, 'utf8')
+  assert.equal(captured.includes('\uFFFD'), false, 'stdin UTF-8 decoding must not produce U+FFFD')
+  assert.equal(captured, html)
+})
+
+test('probeVersion close reaps non-detached stdio:ignore helpers while leaving detached descendants alive', async t => {
+  const owned = await fs.mkdtemp(join(tmpdir(), 'libration-version-close-reap-'))
+  t.after(() => fs.rm(owned, { recursive: true, force: true }))
+
+  await t.test('non-detached stdio:ignore helper is reaped on close', async () => {
+    const command = join(owned, 'version-nondetached-ignore')
+    const helperPidFile = command + '.helper.pid'
+    await fs.writeFile(command, `#!/usr/bin/env node
+const { spawn } = require('node:child_process')
+const { writeFileSync } = require('node:fs')
+const helper = spawn(process.execPath, [
+  '-e', "process.on('SIGTERM', () => {}); setInterval(() => {}, 1000)",
+], { stdio: 'ignore' })
+writeFileSync(${JSON.stringify(helperPidFile)}, String(helper.pid))
+console.log('Chromium 159.0.0.0')
+process.exit(0)
+`, { mode: 0o700 })
+
+    let helperPid = null
+    try {
+      const result = await findChromium({
+        PATH: process.env.PATH,
+        LIBRATION_BROWSER_SHELL: command,
+        [versionDeadlineVariable]: '5000',
+      })
+      assert.equal(result.command, command)
+      assert.equal(result.version, 'Chromium 159.0.0.0')
+      helperPid = Number(await fs.readFile(helperPidFile, 'utf8'))
+      assert.ok(Number.isInteger(helperPid) && helperPid > 0)
+      assert.equal(await waitForExit(helperPid), true, 'probeVersion close must reap non-detached stdio:ignore helper')
+    } finally {
+      if (helperPid !== null && processAlive(helperPid)) process.kill(helperPid, 'SIGKILL')
+    }
+  })
+
+  await t.test('detached stdio:ignore descendant survives close', async () => {
+    const command = join(owned, 'version-detached-ignore')
+    const helperPidFile = command + '.detached.pid'
+    await fs.writeFile(command, `#!/usr/bin/env node
+const { spawn } = require('node:child_process')
+const { writeFileSync } = require('node:fs')
+const helper = spawn(process.execPath, [
+  '-e', "setInterval(() => {}, 1000)",
+], { stdio: 'ignore', detached: true })
+writeFileSync(${JSON.stringify(helperPidFile)}, String(helper.pid))
+helper.unref()
+console.log('Chromium 159.0.0.0')
+process.exit(0)
+`, { mode: 0o700 })
+
+    let helperPid = null
+    try {
+      const result = await findChromium({
+        PATH: process.env.PATH,
+        LIBRATION_BROWSER_SHELL: command,
+        [versionDeadlineVariable]: '5000',
+      })
+      assert.equal(result.command, command)
+      assert.equal(result.version, 'Chromium 159.0.0.0')
+      helperPid = Number(await fs.readFile(helperPidFile, 'utf8'))
+      assert.ok(Number.isInteger(helperPid) && helperPid > 0)
+      await new Promise(resolve => setTimeout(resolve, 60))
+      assert.equal(processAlive(helperPid), true, 'detached descendant must survive probeVersion close')
+    } finally {
+      if (helperPid !== null && processAlive(helperPid)) process.kill(helperPid, 'SIGKILL')
+    }
+  })
+})
+
+test('CLI --server refuses non-plain-object JSON inputs cleanly without probing any browser', async t => {
+  const owned = await fs.mkdtemp(join(tmpdir(), 'libration-bad-json-root-'))
+  t.after(() => fs.rm(owned, { recursive: true, force: true }))
+  const command = join(owned, 'fictional-browser')
+  await fs.writeFile(command, `#!/usr/bin/env node
+require('node:fs').writeFileSync(__filename + '.asked', '')
+console.log('Chromium 159.0.0.0')
+`, { mode: 0o700 })
+  const driver = fileURLToPath(new URL('./a11y.chromium.mjs', import.meta.url))
+
+  for (const payload of ['42', '[]', 'null', 'true', '"hello"']) {
+    const plain = spawnSync(process.execPath, [driver, '--server'], {
+      env: { PATH: process.env.PATH, TMPDIR: owned, LIBRATION_BROWSER_SHELL: command },
+      input: payload,
+      encoding: 'utf8',
+      timeout: 15000,
+    })
+    assert.ifError(plain.error)
+    assert.equal(plain.status, 1, `expected non-zero exit for ${payload}`)
+    assert.equal(plain.stdout, '')
+    assert.match(plain.stderr, /JSON object/)
+
+    const member = spawnSync(process.execPath, [driver, '--server', '--member-report'], {
+      env: { PATH: process.env.PATH, TMPDIR: owned, LIBRATION_BROWSER_SHELL: command },
+      input: payload,
+      encoding: 'utf8',
+      timeout: 15000,
+    })
+    assert.ifError(member.error)
+    assert.equal(member.status, 1, `expected non-zero exit for --member-report ${payload}`)
+    assert.equal(member.stderr, '')
+    assert.deepEqual(JSON.parse(member.stdout), {
+      browserErrors: ['Server page input must be a JSON object.'],
+      failures: [],
+    })
+  }
+  await assert.rejects(fs.stat(command + '.asked'), { code: 'ENOENT' })
 })
