@@ -45,6 +45,12 @@ class SendBudget:
         self._seconds, self._clock, self._stop = float(seconds), clock, stop
         self._started = clock()
 
+    @property
+    def clock(self):
+        """The clock this budget runs on, read-only (#946): `worker.beat` hands it to page delivery's one judgment
+        per beat, which times each page try's wire calls on it and never asks `spent()`."""
+        return self._clock
+
     def spent(self) -> bool:
         if self._stop is not None and self._stop():
             return True

@@ -245,6 +245,11 @@ HUMAN_ACT_LITERALS = frozenset({
     # `system_job/appeal.route` and still folds as declared (P-5). A take-over
     # staged with no name is refused here, never folded as the machine's.
     "appeal.routed",
+    # access.py (E10.2, 2026-10-31): the console export's seal. Its one
+    # writer stages the witnessed operator from `require_operator` and has
+    # no machine half, so a seal with nobody in it quarantines rather than
+    # sealing an export no person is accountable for.
+    "access.export_generated",
 })
 
 

@@ -342,7 +342,11 @@ class TheMap(unittest.TestCase):
         active = [r for r in M["rules"] if r["class"] == "INSTRUMENT" and not r["retired"]]
         self.assertEqual([r["glob"] for r in active], ["ROUTINE_OPERATIONS.md", "ROUTINE_OPERATIONS.md/**"])
         for rule in active:
+            self.assertTrue(rule["fold"], rule["glob"])
             self.assertTrue(rule["re"].flags & re.IGNORECASE, rule["glob"])
+        for rule in M["rules"]:
+            if rule["class"] == "INSTRUMENT" and rule["retired"]:
+                self.assertFalse(rule["fold"], rule["glob"])
 
     def test_routine_operations_always_uses_exact_head_review_and_suite(self):
         routine = "ROUTINE_OPERATIONS.md"
@@ -355,7 +359,27 @@ class TheMap(unittest.TestCase):
         for spelling in (routine.lower(), routine.upper(), routine.title()):
             self.assertEqual(tier.classify(spelling, M)[0], "INSTRUMENT")
             self.assertEqual(needs_of([("A", spelling + "/notes.md")], trust_states=widened), SA)
-        self.assertEqual(tier.classify(routine + "/AGENTS.md", M)[0], "WALL-LAW")
+        fullwidth = "\uff32\uff2f\uff35\uff34\uff29\uff2e\uff25_\uff2f\uff30\uff25\uff32\uff21\uff34\uff29\uff2f\uff2e\uff33.md"
+        for twin in (
+            "ROUTINE\u200b_OPERATIONS.md",
+            "ROUTINE_OPERATIONS\u200b.md",
+            "ROUTINE\u00ad_OPERATIONS.md",
+            "ROUTINE_OPERATIONS\u00ad.md",
+            fullwidth,
+            "ROUTINE_OPERATIONS.md./notes.md",
+            "ROUTINE_OPERATIONS.md /notes.md",
+            "ROUTINE\u200b_OPERATIONS.md/notes.md",
+        ):
+            with self.subTest(twin=twin):
+                klass, _rule, needs = tier.measure(twin, M)
+                self.assertEqual(klass, "INSTRUMENT")
+                self.assertEqual(needs, SA)
+                self.assertEqual(needs_of([("A", twin)], trust_states=widened), SA)
+        self.assertEqual(tier.measure("ROUTINE_OPERATIONS\u00ad", M)[2], SA)
+        klass, _rule, needs = tier.measure(routine + "/AGENTS.md", M)
+        self.assertEqual(klass, "WALL-LAW")
+        self.assertEqual(needs, SAF)
+        self.assertEqual(needs_of([("A", routine + "/AGENTS.md")], trust_states=widened), SAF)
         mixed = [("M", routine), ("M", "OPERATIONS.md")]
         self.assertEqual(needs_of(mixed, trust_states=widened), SAF)
         self.assertEqual(tier.classify("docs/ROUTINE_OPERATIONS.md", M)[0], "PROSE")

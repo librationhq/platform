@@ -70,6 +70,7 @@ import json
 import math
 import os
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
@@ -102,9 +103,19 @@ _SHA256_DIGEST_INFO = bytes.fromhex("3031300d060960864801650304020105000420")
 #: Redirects are not followed. A discovery or JWKS URL that answers with a 302
 #: is either misconfigured or pointing us somewhere we did not agree to go, and
 #: silently following it is how a trusted fetch becomes an untrusted one.
+#:
+#: The handler answers every redirect status ITSELF, and its answer is "not
+#: mine": the opener then raises `HTTPError` carrying the provider's answer,
+#: which `_fetch` closes. It never reads `Location`. The standard library's
+#: own handler parses `Location` before deciding anything, and one it cannot
+#: parse raises `ValueError` there with the answer still open.
+#: (`redirect_request` stays refused too, in case a status ever reaches it.)
+_REDIRECT_STATUSES = (301, 302, 303, 307, 308)
 _OPENER = urllib.request.build_opener(type(
     "_NoRedirect", (urllib.request.HTTPRedirectHandler,),
-    {"redirect_request": lambda *_a, **_kw: None})())
+    {"redirect_request": lambda *_a, **_kw: None,
+     **{f"http_error_{status}": lambda *_a, **_kw: None
+        for status in _REDIRECT_STATUSES}})())
 
 
 class IssuerMismatch(ValueError):
@@ -223,11 +234,33 @@ def _assert_reachable(url: str) -> None:
 
 def _fetch(url: str, *, data: bytes | None = None,
            headers: dict[str, str] | None = None) -> dict:
-    """One request, one JSON document, bounded and un-redirected."""
+    """One request, one JSON document, bounded and un-redirected.
+
+    **THE ANSWERS CLOSED HERE, BY THE CODE.** Left open, each was a
+    connection per failed sign-in waiting on the garbage collector.
+
+    - A 2xx: closed by the `with`, whatever its body turns out to be, one
+      over the size bound included.
+    - An error status, which includes every redirect status (301, 302, 303,
+      307, 308) whatever its `Location` says (`_OPENER` above): the opener
+      RAISES `HTTPError` carrying the provider's answer, still open. It is
+      closed here and re-raised: the caller and its log see the same type,
+      status and text as before.
+    - A timeout: no answer object exists, so there is nothing to close.
+
+    Not claimed: an exception raised inside the opener by a handler this
+    module does not own, while an answer is open. Any error other than
+    `HTTPError` passes through untouched.
+    """
     _assert_reachable(url)
     req = urllib.request.Request(url, data=data, headers=headers or {},
                                  method="POST" if data else "GET")
-    with _OPENER.open(req, timeout=HTTP_TIMEOUT_SECONDS) as resp:
+    try:
+        answer = _OPENER.open(req, timeout=HTTP_TIMEOUT_SECONDS)
+    except urllib.error.HTTPError as refused:
+        refused.close()
+        raise
+    with answer as resp:
         body = resp.read(MAX_DOCUMENT_BYTES + 1)
     if len(body) > MAX_DOCUMENT_BYTES:
         raise ValueError(f"the provider's document exceeds "

@@ -73,6 +73,13 @@ def _any_case(klass):
     return walled(klass) or klass == "FLOOR"
 
 
+def _folds(rule):
+    """Rules that match in any letter case and Unicode form a file system may fold."""
+    if "fold" in rule:
+        return bool(rule["fold"])
+    return _any_case(rule["class"]) or (rule["class"] == "INSTRUMENT" and not rule.get("retired", False))
+
+
 def _weight(klass):
     """How heavy a class is where two walls meet in one path: the founder's own first, then a class that asks for
     him (so his need is never read as an approver's), then one that asks for an approval, then the most needs."""
@@ -113,10 +120,10 @@ def load_map(path=None):
         if not set(r) <= {"glob", "class", "retired"} or r.get("class") not in NEEDS or r["class"] == "UNKNOWN":
             raise ValueError(f"path map: bad rule {r}")
         retired = r.get("retired", False) is True
-        # Active operating instructions are read from checkouts that can fold letter case.
-        fold = _any_case(r["class"]) or (r["class"] == "INSTRUMENT" and not retired)
+        # Active operating instructions are read from checkouts that can fold letter case or Unicode form.
+        fold = _folds({"class": r["class"], "retired": retired})
         rules.append({"glob": r["glob"], "class": r["class"], "retired": retired,
-                      "re": _glob_re(r["glob"], fold)})
+                      "fold": fold, "re": _glob_re(r["glob"], fold)})
     return {"rules": rules, "trust": trust}
 
 
@@ -288,12 +295,12 @@ _held = {}  # id(rules) -> (rules, [(folded-name regex, exact-name regex, rule)]
 
 
 def _folders(m):
-    """The folders an any-case rule's glob names before its last segment (`road` of `road/**`, `.claude` at any
-    depth of `**/.claude/**`): a file, link or submodule in such a folder's place replaces what the rule walls."""
+    """The folders a folding rule's glob names before its last segment (`road` of `road/**`, `.claude` at any
+    depth of `**/.claude/**`): a file, link or submodule in such a folder's place replaces what the rule guards."""
     rules = m["rules"]
     if id(rules) not in _held or _held[id(rules)][0] is not rules:
         out = []
-        for r in (r for r in rules if _any_case(r["class"])):
+        for r in (r for r in rules if _folds(r)):
             segs = r["glob"].split("/")
             deep = segs[0] == "**"
             for i in range(1 + deep, len(segs)):
@@ -306,14 +313,14 @@ def _folders(m):
 
 
 def _through(p, m):
-    """The any-case rules whose place the path `p` takes where a file system folds names, read through `fold`, in
+    """The folding rules whose place the path `p` takes where a file system folds names, read through `fold`, in
     order from the root: for each node (each folder on the way, and the path itself) the first rule its folded name
-    matches (a folder where a wall file was, or the wall path itself); and, for the path itself, each rule whose
+    matches (a folder where a guarded file was, or the guarded path itself); and, for the path itself, each rule whose
     folder its folded name is (a file, link or submodule where that folder was). A twin of a folder ON THE WAY
     takes no place: its files join the folder's, and the path itself says what they become."""
     segs, found = p.split("/"), []
     folded = [fold(s) for s in segs]
-    walls = [r for r in m["rules"] if _any_case(r["class"])]
+    walls = [r for r in m["rules"] if _folds(r)]
     for i in range(1, len(segs) + 1):
         name = "/".join(folded[:i])
         found += [r for r in walls if r["re"].fullmatch(name)][:1]  # the first, as for any path

@@ -171,7 +171,7 @@ class WhatTheChangeLeftUnpinned(keeper._Keeper):
         """The change's B1 and B2 set the login only. Red with the blind
         refusal removed (measured)."""
         mine, aid = self._held("p2-db-untracked")
-        before, page = self._written(), self._her_page(mine["receipt"])
+        page, before = self._her_page(mine["receipt"]), self._written()
         [(db,)] = self._q("SELECT current_database()::text")
         self._q(f'ALTER DATABASE "{db}" SET track_activities = off')
         self.addCleanup(self._q, f'ALTER DATABASE "{db}" RESET '
@@ -202,7 +202,7 @@ class WhatTheChangeLeftUnpinned(keeper._Keeper):
             "SELECT pg_get_triggerdef(oid) FROM pg_trigger WHERE tgrelid = "
             "'spine.event_staging'::regclass AND tgname = %s", KEEPER)
         mine, aid = self._held("p4-dropped")
-        before, page = self._written(), self._her_page(mine["receipt"])
+        page, before = self._her_page(mine["receipt"]), self._written()
         self._q(f"DROP TRIGGER {KEEPER} ON spine.event_staging")
 
         def restore():

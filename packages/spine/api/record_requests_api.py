@@ -29,7 +29,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict
 
-from packages.spine import record_requests as rr
+from packages.spine import access, record_requests as rr
 from packages.spine.api.session import (
     WitnessedOperator, _conn, require_operator)
 
@@ -90,7 +90,11 @@ def read_requests(operator: WitnessedOperator = Depends(require_operator)):
         _seat(conn, operator)
         out = rr.list_requests(conn, tenant_id=tenant_id,
                                seat=operator.handle)
-    return {**out, "reference_is": REFERENCE_IS}
+        served = {**out, "reference_is": REFERENCE_IS}
+        with conn.cursor() as cur:
+            access.seal(cur, "GET /api/console/record-requests",
+                        tenant_id=tenant_id, seat=operator, served=served)
+    return served
 
 
 @router.post("/{request_id}/answer")
