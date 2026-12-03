@@ -95,6 +95,7 @@ import collections
 import concurrent.futures
 import contextlib
 import contextvars
+import ctypes
 import dataclasses
 import dis
 import enum
@@ -104,6 +105,7 @@ import importlib
 import importlib.util
 import inspect
 import itertools
+import logging
 import marshal
 import mimetypes
 import operator
@@ -137,6 +139,7 @@ from collections.abc import (
 )
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
+import urllib.parse as _urllib_parse
 from urllib.parse import unquote
 
 try:
@@ -174,7 +177,11 @@ _TYPE_VAR_TYPES: tuple[type, ...] = tuple(
         t
         for t in (
             getattr(typing, "TypeVar", None),
+            getattr(typing, "ParamSpec", None),
+            getattr(typing, "TypeVarTuple", None),
             getattr(_typing_extensions, "TypeVar", None) if _typing_extensions is not None else None,
+            getattr(_typing_extensions, "ParamSpec", None) if _typing_extensions is not None else None,
+            getattr(_typing_extensions, "TypeVarTuple", None) if _typing_extensions is not None else None,
         )
         if isinstance(t, type)
     )
@@ -199,21 +206,43 @@ def _is_typeddict_cls(cls_obj: object) -> bool:
 def _typevar_targets(tv: object) -> tuple[object, ...]:
     """Return non-empty bound, constraints, and default (excluding None/NoDefault) of a `TypeVar`."""
     out: list[object] = []
-    bound = getattr(tv, "__bound__", None)
+    try:
+        bound = getattr(tv, "__bound__", None)
+    except Exception:  # noqa: BLE001 — lazy PEP 649 evaluator audited separately
+        bound = None
     if bound is not None:
         out.append(bound)
-    for c in getattr(tv, "__constraints__", None) or ():
+    try:
+        constraints = getattr(tv, "__constraints__", None) or ()
+    except Exception:  # noqa: BLE001
+        constraints = ()
+    for c in constraints:
         if c is not None:
             out.append(c)
-    default = getattr(tv, "__default__", None)
+    try:
+        default = getattr(tv, "__default__", None)
+    except Exception:  # noqa: BLE001
+        default = None
     if default is not None and not any(default is s for s in _NO_DEFAULT_SENTINELS):
         out.append(default)
     return tuple(out)
 
+
+def _iter_type_param_evaluators(obj: object) -> Iterator[object]:
+    """Yield PEP 649 lazy evaluator callables on `TypeVar`/`ParamSpec`/`TypeVarTuple`/`TypeAliasType`."""
+    for attr_name in ("evaluate_bound", "evaluate_constraints", "evaluate_default", "evaluate_value"):
+        ev = getattr(obj, attr_name, None)
+        if ev is not None:
+            yield ev
+
+
 import fastapi.applications as _fastapi_applications
 import fastapi.routing as _fastapi_routing
+import starlette.routing as _starlette_routing
 from fastapi import APIRouter, Depends, FastAPI, HTTPException
+from fastapi._compat import ModelField as FastAPIModelField
 from fastapi.datastructures import DefaultPlaceholder
+from fastapi.dependencies.models import Dependant as FastAPIDependant
 from fastapi.exception_handlers import (
     http_exception_handler,
     request_validation_exception_handler,
@@ -339,33 +368,22 @@ ALLOWED_EXCEPTION_HANDLER_OBJECTS: tuple[object, ...] = (
 ALLOWED_APP_OPENAPI_OBJECTS: tuple[object, ...] = (api._openapi,)
 
 
-def _build_stock_fastapi_snapshots() -> tuple[
-    frozenset[str],
-    frozenset[str],
-    frozenset[str],
-    frozenset[str],
-    frozenset[str],
-    frozenset[str],
-    frozenset[str],
-    frozenset[str],
-    dict[str, types.CodeType],
-    types.CodeType | None,
-    types.CodeType | None,
-    types.CodeType | None,
-    types.CodeType | None,
-    types.CodeType | None,
-]:
+def _build_stock_fastapi_snapshots():
     stock_app = FastAPI()
     stock_sub = APIRouter()
 
-    @stock_sub.get("/_census_stock_probe")
-    def _stock_probe():
-        return {"ok": True}
+    class _StockBodyModel(pydantic.BaseModel):
+        value: int = 1
+
+    @stock_sub.post("/_census_stock_probe", response_model=_StockBodyModel)
+    def _stock_probe(payload: _StockBodyModel) -> _StockBodyModel:
+        return payload
 
     stock_app.include_router(stock_sub)
     stock_api_route = next(r for r in stock_sub.routes if type(r) is APIRoute)
     stock_builtin_routes = [r for r in stock_app.routes if type(r) is Route]
-    stock_mount = Mount("/_census_stock_mount", app=StaticFiles(check_dir=False))
+    stock_sf = StaticFiles(check_dir=False)
+    stock_mount = Mount("/_census_stock_mount", app=stock_sf)
     inc_route = next(r for r in stock_app.routes if type(r) is _IncludedRouter)
     inc_ctx_fields = frozenset(getattr(inc_route.include_context, "__dict__", {}).keys())
     eff_ctx = next(
@@ -397,6 +415,28 @@ def _build_stock_fastapi_snapshots() -> tuple[
         ),
         None,
     )
+    stock_mw_stack = stock_app.build_middleware_stack()
+    mw_fields_by_type: dict[type, frozenset[str]] = {}
+    mw_cur: object = stock_mw_stack
+    while mw_cur is not None and mw_cur is not stock_app.router:
+        mw_fields_by_type[type(mw_cur)] = frozenset(getattr(mw_cur, "__dict__", {}).keys())
+        mw_cur = getattr(mw_cur, "app", None)
+    for allowed_mw_cls in ALLOWED_MIDDLEWARE_CLASSES:
+        try:
+            mw_inst = allowed_mw_cls(stock_app.router)
+            mw_fields_by_type[allowed_mw_cls] = frozenset(getattr(mw_inst, "__dict__", {}).keys())
+        except Exception:  # noqa: BLE001
+            mw_fields_by_type[allowed_mw_cls] = frozenset({"app"})
+    mf_fields: set[str] = set()
+    for mf_sample in (stock_api_route.body_field, stock_api_route.response_field):
+        if mf_sample is not None:
+            mf_fields.update(getattr(mf_sample, "__dict__", {}).keys())
+    ta_fields: set[str] = set(getattr(pydantic.TypeAdapter(int), "__dict__", {}).keys())
+    for mf_sample in (stock_api_route.body_field, stock_api_route.response_field):
+        if mf_sample is not None:
+            ta_sample = getattr(mf_sample, "_type_adapter", None)
+            if ta_sample is not None:
+                ta_fields.update(getattr(ta_sample, "__dict__", {}).keys())
     return (
         frozenset(stock_app.__dict__.keys()),
         frozenset(stock_app.router.__dict__.keys()),
@@ -406,6 +446,13 @@ def _build_stock_fastapi_snapshots() -> tuple[
         frozenset(stock_api_route.__dict__.keys()),
         frozenset(stock_builtin_routes[0].__dict__.keys()),
         frozenset(stock_mount.__dict__.keys()),
+        frozenset(stock_sf.__dict__.keys()),
+        frozenset(mf_fields),
+        frozenset(ta_fields),
+        frozenset(StarletteMiddleware(ServerErrorMiddleware).__dict__.keys()),
+        frozenset(stock_app.router.lifespan_context.__dict__.keys())
+        | frozenset(Router().lifespan_context.__dict__.keys()),
+        mw_fields_by_type,
         builtin_codes,
         builtin_app_code if isinstance(builtin_app_code, types.CodeType) else None,
         req_resp_code if isinstance(req_resp_code, types.CodeType) else None,
@@ -424,6 +471,12 @@ def _build_stock_fastapi_snapshots() -> tuple[
     _STOCK_API_ROUTE_FIELDS,
     _STOCK_ROUTE_FIELDS,
     _STOCK_MOUNT_FIELDS,
+    _STOCK_STATIC_FILES_FIELDS,
+    _STOCK_MODEL_FIELD_FIELDS,
+    _STOCK_TYPE_ADAPTER_FIELDS,
+    _STOCK_STARLETTE_MIDDLEWARE_FIELDS,
+    _STOCK_DEFAULT_LIFESPAN_FIELDS,
+    _STOCK_MIDDLEWARE_LAYER_FIELDS,
     _STOCK_BUILTIN_ROUTE_CODES,
     _STOCK_BUILTIN_ROUTE_APP_CODE,
     _STOCK_REQUEST_RESPONSE_CODE,
@@ -431,6 +484,185 @@ def _build_stock_fastapi_snapshots() -> tuple[
     _STOCK_MERGED_LIFESPAN_CODE,
     _CONSOLE_SPA_CODE,
 ) = _build_stock_fastapi_snapshots()
+
+_STOCK_LOGGER_FIELDS: frozenset[str] = frozenset({
+    "filters",
+    "name",
+    "level",
+    "parent",
+    "propagate",
+    "handlers",
+    "disabled",
+    "_cache",
+    "manager",
+})
+_STOCK_LOGGER_DICT_KEYS: frozenset[str] = frozenset(f"dict:{k}" for k in _STOCK_LOGGER_FIELDS)
+_CTYPES_CDATA_TYPES: tuple[type, ...] = tuple(
+    dict.fromkeys(
+        base
+        for base in ctypes.py_object.__mro__
+        if base.__name__ == "_CData"
+    )
+)
+_LRU_CACHE_WRAPPER_TYPE: type = type(functools.lru_cache(maxsize=1)(lambda: None))
+_ALLOWED_STDLIB_LRU_CACHE_IDS: frozenset[int] = frozenset(
+    id(obj)
+    for obj in (
+        getattr(_urllib_parse, "urlsplit", None),
+        getattr(_urllib_parse, "urlparse", None),
+        getattr(_urllib_parse, "_byte_quoter_factory", None),
+    )
+    if isinstance(obj, _LRU_CACHE_WRAPPER_TYPE)
+)
+_PYDANTIC_TYPE_ADAPTER_TYPE: type = pydantic.TypeAdapter
+
+_FORBIDDEN_REFLECTIVE_MODULE_PREFIXES: tuple[str, ...] = (
+    "importlib",
+    "runpy",
+    "pydoc",
+    "pkgutil",
+    "pickle",
+    "_pickle",
+    "marshal",
+    "gc",
+    "ctypes",
+    "_ctypes",
+    "inspect",
+    "code",
+    "pdb",
+    "bdb",
+)
+_FORBIDDEN_WRAPPER_DUNDER_NAMES: frozenset[str] = frozenset({
+    "__getattribute__",
+    "__setattr__",
+    "__delattr__",
+    "__getstate__",
+    "__setstate__",
+    "__reduce__",
+    "__reduce_ex__",
+    "__new__",
+    "__init__",
+    "__init_subclass__",
+    "__setitem__",
+    "__delitem__",
+    "__ior__",
+    "__iadd__",
+    "__subclasses__",
+})
+_RESPONSE_HEADER_MUTATOR_ATTRS: frozenset[str] = frozenset({
+    "init_headers",
+    "__init__",
+    "headers",
+    "raw",
+    "render",
+    "__setitem__",
+    "__delitem__",
+    "append",
+    "setdefault",
+    "update",
+    "add_vary_header",
+    "mutablecopy",
+    "__call__",
+})
+
+
+def _build_forbidden_response_header_accessor_ids() -> frozenset[int]:
+    ids: set[int] = set()
+    for cls in (
+        Response,
+        JSONResponse,
+        HTMLResponse,
+        PlainTextResponse,
+        StreamingResponse,
+        FileResponse,
+        RedirectResponse,
+        StarletteHTTPException,
+        HTTPException,
+        Headers,
+        MutableHeaders,
+    ):
+        for attr_name, val in cls.__dict__.items():
+            if attr_name not in _RESPONSE_HEADER_MUTATOR_ATTRS:
+                continue
+            ids.add(id(val))
+            if isinstance(val, property):
+                for acc in (val.fget, val.fset, val.fdel):
+                    if acc is not None:
+                        ids.add(id(acc))
+    return frozenset(ids)
+
+
+_FORBIDDEN_RESPONSE_HEADER_ACCESSOR_IDS: frozenset[int] = _build_forbidden_response_header_accessor_ids()
+_SAFE_ANNOTATE_CALLABLE_MODULES: tuple[str, ...] = (
+    "fastapi.param_functions",
+    "fastapi.params",
+    "pydantic.fields",
+    "pydantic.functional_validators",
+    "pydantic.functional_serializers",
+    "pydantic.types",
+    "annotated_types",
+    "warnings",
+    "typing_extensions",
+)
+
+
+def _is_forbidden_reflective_module_name(mod_name: str | None) -> bool:
+    if not isinstance(mod_name, str) or not mod_name:
+        return False
+    return any(
+        mod_name == prefix or mod_name.startswith(prefix + ".")
+        for prefix in _FORBIDDEN_REFLECTIVE_MODULE_PREFIXES
+    )
+
+
+def _is_forbidden_method_or_wrapper(
+    obj: object,
+    *,
+    allow_setattr_descriptor: bool = False,
+    allow_super_init: bool = False,
+) -> bool:
+    if not isinstance(
+        obj,
+        (
+            types.MethodWrapperType,
+            types.BuiltinMethodType,
+            types.WrapperDescriptorType,
+            types.MethodDescriptorType,
+        ),
+    ):
+        return False
+    name = getattr(obj, "__name__", None)
+    if name not in _FORBIDDEN_WRAPPER_DUNDER_NAMES:
+        return False
+    if allow_setattr_descriptor and obj is object.__setattr__:
+        return False
+    if allow_super_init and name == "__init__":
+        return False
+    return True
+
+
+def _is_forbidden_response_or_header_accessor(obj: object) -> bool:
+    if id(obj) in _FORBIDDEN_RESPONSE_HEADER_ACCESSOR_IDS:
+        return True
+    if isinstance(obj, (types.MethodType, types.MethodWrapperType, types.BuiltinMethodType)):
+        bound_self = getattr(obj, "__self__", None)
+        if isinstance(bound_self, (Response, StarletteHTTPException, Headers, MutableHeaders)):
+            return True
+        if isinstance(bound_self, property) and id(bound_self) in _FORBIDDEN_RESPONSE_HEADER_ACCESSOR_IDS:
+            return True
+        bound_func = getattr(obj, "__func__", None)
+        if bound_func is not None and id(bound_func) in _FORBIDDEN_RESPONSE_HEADER_ACCESSOR_IDS:
+            return True
+    return False
+
+
+def _is_safe_annotate_call_target(callee: object) -> bool:
+    if callee is _MISSING or callee is None:
+        return False
+    if _is_forbidden_reflective_object(callee):
+        return False
+    mod = getattr(callee, "__module__", None) or ""
+    return any(mod == p or mod.startswith(p + ".") for p in _SAFE_ANNOTATE_CALLABLE_MODULES)
 
 _FORBIDDEN_REFLECTIVE_BUILTINS: frozenset[str] = frozenset({
     "eval",
@@ -463,6 +695,8 @@ _FORBIDDEN_REFLECTIVE_CALLABLES: frozenset[object] = frozenset(
         importlib.util.module_from_spec,
         pkgutil.resolve_name,
         pydoc.locate,
+        getattr(pydoc, "safeimport", None),
+        getattr(pydoc, "resolve", None),
         runpy.run_module,
         runpy.run_path,
         getattr(operator, "call", None),
@@ -484,6 +718,7 @@ _FORBIDDEN_REFLECTIVE_CALLABLES: frozenset[object] = frozenset(
         inspect.getmembers,
         getattr(inspect, "getmembers_static", None),
         inspect.getattr_static,
+        getattr(inspect, "classify_class_attrs", None),
         getattr(sys, "_getframe", None),
         getattr(sys, "_current_frames", None),
         types.FunctionType,
@@ -511,6 +746,48 @@ _INDIRECTION_FORBIDDEN_CALLABLE_IDS: frozenset[int] = frozenset(
         object.__setattr__,
     )
 )
+
+
+def _is_forbidden_reflective_object(
+    obj: object,
+    *,
+    allow_setattr_descriptor: bool = False,
+    allow_super_init: bool = False,
+) -> bool:
+    if obj is None or obj is _LOCAL_SHADOW_SENTINEL:
+        return False
+    if (
+        obj is sys.modules
+        or obj is builtins
+        or obj is builtins.__dict__
+        or id(obj) in _FORBIDDEN_REFLECTIVE_CALLABLE_IDS
+        or isinstance(obj, (string.Formatter, pickle.Unpickler))
+    ):
+        return True
+    if _CTYPES_CDATA_TYPES and isinstance(obj, _CTYPES_CDATA_TYPES):
+        return True
+    _PASSIVE_INSPECT_TYPES = (inspect.Signature, inspect.Parameter, type(inspect.Parameter.POSITIONAL_OR_KEYWORD))
+    if (
+        obj is inspect.Parameter.empty
+        or obj in _PASSIVE_INSPECT_TYPES
+        or (not isinstance(obj, type) and isinstance(obj, _PASSIVE_INSPECT_TYPES))
+    ):
+        return False
+    if isinstance(obj, types.ModuleType) and _is_forbidden_reflective_module_name(getattr(obj, "__name__", None)):
+        return True
+    if _is_forbidden_reflective_module_name(getattr(obj, "__module__", None)):
+        return True
+    if not isinstance(obj, type) and _is_forbidden_reflective_module_name(getattr(type(obj), "__module__", None)):
+        return True
+    if _is_forbidden_method_or_wrapper(
+        obj,
+        allow_setattr_descriptor=allow_setattr_descriptor,
+        allow_super_init=allow_super_init,
+    ):
+        return True
+    if _is_forbidden_response_or_header_accessor(obj):
+        return True
+    return False
 _LOCAL_SHADOW_SENTINEL = object()
 _FORBIDDEN_REFLECTIVE_ATTRS: frozenset[str] = frozenset({
     "__getattribute__",
@@ -1350,6 +1627,78 @@ class _ParsedCallableSyntax:
     call_func_node_ids: frozenset[int]
     has_forbidden_reflective_attr: bool = False
     has_header_or_dict_ref: bool = False
+    global_or_nonlocal_names: frozenset[str] = frozenset()
+    nested_imports: tuple[ast.Import | ast.ImportFrom, ...] = ()
+    nested_assignments: tuple[tuple[str, ast.AST], ...] = ()
+    attr_value_node_ids: frozenset[int] = frozenset()
+    super_init_call_func_ids: frozenset[int] = frozenset()
+
+
+def _collect_own_scope_node_ids(
+    top_node: ast.AST,
+) -> tuple[set[int], set[int], set[str]]:
+    """Return `(own_scope_node_ids, own_scope_nested_def_ids, global_or_nonlocal_names)` for `top_node`'s own lexical scope."""
+    own_ids: set[int] = set()
+    nested_def_ids: set[int] = set()
+    global_or_nonlocal: set[str] = set()
+
+    def _walk_comp_walrus(comp_node: ast.AST) -> None:
+        """Walrus (`:=`) targets inside comprehensions bind in the enclosing function scope (PEP 572)."""
+        for child in ast.iter_child_nodes(comp_node):
+            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
+                continue
+            if isinstance(child, ast.NamedExpr):
+                own_ids.add(id(child))
+            _walk_comp_walrus(child)
+
+    def _visit(node: ast.AST) -> None:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            nested_def_ids.add(id(node))
+            for dec in node.decorator_list:
+                _visit(dec)
+            for d in node.args.defaults:
+                _visit(d)
+            for d in node.args.kw_defaults:
+                if d is not None:
+                    _visit(d)
+            return
+        if isinstance(node, ast.ClassDef):
+            nested_def_ids.add(id(node))
+            for base in node.bases:
+                _visit(base)
+            for kw in node.keywords:
+                _visit(kw.value)
+            for dec in node.decorator_list:
+                _visit(dec)
+            return
+        if isinstance(node, ast.Lambda):
+            for d in node.args.defaults:
+                _visit(d)
+            for d in node.args.kw_defaults:
+                if d is not None:
+                    _visit(d)
+            return
+        if isinstance(node, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
+            if node.generators:
+                _visit(node.generators[0].iter)
+            _walk_comp_walrus(node)
+            return
+        own_ids.add(id(node))
+        if isinstance(node, (ast.Global, ast.Nonlocal)):
+            global_or_nonlocal.update(node.names)
+            return
+        for child in ast.iter_child_nodes(node):
+            _visit(child)
+
+    if isinstance(top_node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Module)):
+        for stmt in top_node.body:
+            _visit(stmt)
+    elif isinstance(top_node, ast.Lambda):
+        _visit(top_node.body)
+    else:
+        for child in ast.iter_child_nodes(top_node):
+            _visit(child)
+    return own_ids, nested_def_ids, global_or_nonlocal
 
 
 def _build_callable_syntax(tree: ast.AST) -> _ParsedCallableSyntax:
@@ -1371,11 +1720,15 @@ def _build_callable_syntax(tree: ast.AST) -> _ParsedCallableSyntax:
             first_pos_param = pos_params[0].arg
 
     imports: list[ast.Import | ast.ImportFrom] = []
+    nested_imports: list[ast.Import | ast.ImportFrom] = []
     assign_counts: dict[str, int] = {}
     mutated_names: set[str] = set()
     local_bound_names: set[str] = set(all_param_names)
     top_node: ast.AST = tree.body[0] if isinstance(tree, ast.Module) and len(tree.body) == 1 else tree
+    own_scope_node_ids, own_scope_nested_def_ids, global_or_nonlocal_names = _collect_own_scope_node_ids(top_node)
     raw_assignments: list[tuple[str, ast.AST]] = []
+    nested_assignments: list[tuple[str, ast.AST]] = []
+    all_taint_assignments: list[tuple[str, ast.AST]] = []
     unpaired_unpacks: list[tuple[list[str], ast.AST]] = []
     class_defs: list[ast.ClassDef] = []
     name_and_attr_nodes: list[ast.Name | ast.Attribute] = []
@@ -1393,11 +1746,15 @@ def _build_callable_syntax(tree: ast.AST) -> _ParsedCallableSyntax:
     return_ann_node_ids: set[int] = set()
     except_type_node_ids: set[int] = set()
     call_func_node_ids: set[int] = set()
+    attr_value_node_ids: set[int] = set()
+    super_init_call_func_ids: set[int] = set()
 
     for node in ast.walk(tree):
+        in_own_scope = id(node) in own_scope_node_ids
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            if node is not top_node:
+            if id(node) in own_scope_nested_def_ids:
                 local_bound_names.add(node.name)
+                assign_counts[node.name] = assign_counts.get(node.name, 0) + 1
             fn_a = node.args
             for arg_node in (
                 *fn_a.posonlyargs,
@@ -1424,54 +1781,76 @@ def _build_callable_syntax(tree: ast.AST) -> _ParsedCallableSyntax:
         elif isinstance(node, ast.Attribute):
             name_and_attr_nodes.append(node)
             has_attr_nodes = True
+            attr_value_node_ids.add(id(node.value))
         elif isinstance(node, (ast.Import, ast.ImportFrom)):
-            imports.append(node)
+            if in_own_scope:
+                imports.append(node)
+            else:
+                nested_imports.append(node)
         elif isinstance(node, ast.Assign):
             assign_stmt_nodes.append(node)
             for lhs in node.targets:
                 paired = list(_extract_assignment_pairs(lhs, node.value))
                 paired_names = {p_name for p_name, _ in paired}
-                raw_assignments.extend(paired)
+                all_taint_assignments.extend(paired)
+                if in_own_scope:
+                    raw_assignments.extend(paired)
+                else:
+                    nested_assignments.extend(paired)
                 unpaired_names: list[str] = []
                 for sub_tgt in _iter_target_nodes(lhs):
                     if isinstance(sub_tgt, ast.Name):
-                        assign_counts[sub_tgt.id] = assign_counts.get(sub_tgt.id, 0) + 1
-                        local_bound_names.add(sub_tgt.id)
+                        if in_own_scope:
+                            assign_counts[sub_tgt.id] = assign_counts.get(sub_tgt.id, 0) + 1
+                            local_bound_names.add(sub_tgt.id)
                         if sub_tgt.id not in paired_names:
-                            mutated_names.add(sub_tgt.id)
+                            if in_own_scope:
+                                mutated_names.add(sub_tgt.id)
                             unpaired_names.append(sub_tgt.id)
                     elif isinstance(sub_tgt, ast.Subscript) and isinstance(sub_tgt.value, ast.Name):
-                        mutated_names.add(sub_tgt.value.id)
+                        if in_own_scope:
+                            mutated_names.add(sub_tgt.value.id)
                 if unpaired_names:
                     unpaired_unpacks.append((unpaired_names, node.value))
         elif isinstance(node, ast.AnnAssign):
             assign_stmt_nodes.append(node)
             if node.value is not None:
                 if isinstance(node.target, ast.Name):
+                    all_taint_assignments.append((node.target.id, node.value))
+                    if in_own_scope:
+                        assign_counts[node.target.id] = assign_counts.get(node.target.id, 0) + 1
+                        local_bound_names.add(node.target.id)
+                        raw_assignments.append((node.target.id, node.value))
+                    else:
+                        nested_assignments.append((node.target.id, node.value))
+                elif isinstance(node.target, ast.Subscript) and isinstance(node.target.value, ast.Name):
+                    if in_own_scope:
+                        mutated_names.add(node.target.value.id)
+        elif isinstance(node, ast.AugAssign):
+            assign_stmt_nodes.append(node)
+            if in_own_scope:
+                if isinstance(node.target, ast.Name):
+                    mutated_names.add(node.target.id)
+                    local_bound_names.add(node.target.id)
+                elif isinstance(node.target, ast.Subscript) and isinstance(node.target.value, ast.Name):
+                    mutated_names.add(node.target.value.id)
+        elif isinstance(node, ast.NamedExpr):
+            if isinstance(node.target, ast.Name):
+                all_taint_assignments.append((node.target.id, node.value))
+                if in_own_scope:
                     assign_counts[node.target.id] = assign_counts.get(node.target.id, 0) + 1
                     local_bound_names.add(node.target.id)
                     raw_assignments.append((node.target.id, node.value))
-                elif isinstance(node.target, ast.Subscript) and isinstance(node.target.value, ast.Name):
-                    mutated_names.add(node.target.value.id)
-        elif isinstance(node, ast.AugAssign):
-            assign_stmt_nodes.append(node)
-            if isinstance(node.target, ast.Name):
-                mutated_names.add(node.target.id)
-                local_bound_names.add(node.target.id)
-            elif isinstance(node.target, ast.Subscript) and isinstance(node.target.value, ast.Name):
-                mutated_names.add(node.target.value.id)
-        elif isinstance(node, ast.NamedExpr):
-            if isinstance(node.target, ast.Name):
-                assign_counts[node.target.id] = assign_counts.get(node.target.id, 0) + 1
-                local_bound_names.add(node.target.id)
-                raw_assignments.append((node.target.id, node.value))
-                mutated_names.add(node.target.id)
+                    mutated_names.add(node.target.id)
+                else:
+                    nested_assignments.append((node.target.id, node.value))
         elif isinstance(node, (ast.For, ast.AsyncFor)):
             loop_names: list[str] = []
             for sub_tgt in _iter_target_nodes(node.target):
                 if isinstance(sub_tgt, ast.Name):
-                    mutated_names.add(sub_tgt.id)
-                    local_bound_names.add(sub_tgt.id)
+                    if in_own_scope:
+                        mutated_names.add(sub_tgt.id)
+                        local_bound_names.add(sub_tgt.id)
                     loop_names.append(sub_tgt.id)
             if loop_names:
                 taint_bindings.append((loop_names, node.iter))
@@ -1481,8 +1860,9 @@ def _build_callable_syntax(tree: ast.AST) -> _ParsedCallableSyntax:
                     with_names: list[str] = []
                     for sub_tgt in _iter_target_nodes(item.optional_vars):
                         if isinstance(sub_tgt, ast.Name):
-                            mutated_names.add(sub_tgt.id)
-                            local_bound_names.add(sub_tgt.id)
+                            if in_own_scope:
+                                mutated_names.add(sub_tgt.id)
+                                local_bound_names.add(sub_tgt.id)
                             with_names.append(sub_tgt.id)
                     if with_names:
                         taint_bindings.append((with_names, item.context_expr))
@@ -1490,15 +1870,13 @@ def _build_callable_syntax(tree: ast.AST) -> _ParsedCallableSyntax:
             comp_names: list[str] = []
             for sub_tgt in _iter_target_nodes(node.target):
                 if isinstance(sub_tgt, ast.Name):
-                    mutated_names.add(sub_tgt.id)
-                    local_bound_names.add(sub_tgt.id)
                     comp_names.append(sub_tgt.id)
             if comp_names:
                 taint_bindings.append((comp_names, node.iter))
         elif isinstance(node, ast.Subscript):
             subscript_nodes.append(node)
         elif isinstance(node, ast.ExceptHandler):
-            if node.name:
+            if node.name and in_own_scope:
                 mutated_names.add(node.name)
                 local_bound_names.add(node.name)
             if node.type is not None:
@@ -1514,17 +1892,29 @@ def _build_callable_syntax(tree: ast.AST) -> _ParsedCallableSyntax:
                 _mark_bare_exc_type(node.type)
         elif isinstance(node, ast.Delete):
             delete_stmt_nodes.append(node)
-            for tgt in node.targets:
-                if isinstance(tgt, ast.Name):
-                    mutated_names.add(tgt.id)
-                    local_bound_names.add(tgt.id)
-                elif isinstance(tgt, ast.Subscript) and isinstance(tgt.value, ast.Name):
-                    mutated_names.add(tgt.value.id)
+            if in_own_scope:
+                for tgt in node.targets:
+                    if isinstance(tgt, ast.Name):
+                        mutated_names.add(tgt.id)
+                        local_bound_names.add(tgt.id)
+                    elif isinstance(tgt, ast.Subscript) and isinstance(tgt.value, ast.Name):
+                        mutated_names.add(tgt.value.id)
         elif isinstance(node, ast.Call):
             call_nodes.append(node)
             call_func_node_ids.add(id(node.func))
             if (
                 isinstance(node.func, ast.Attribute)
+                and node.func.attr == "__init__"
+                and isinstance(node.func.value, ast.Call)
+                and isinstance(node.func.value.func, ast.Name)
+                and node.func.value.func.id == "super"
+                and not node.func.value.args
+                and not node.func.value.keywords
+            ):
+                super_init_call_func_ids.add(id(node.func))
+            if (
+                in_own_scope
+                and isinstance(node.func, ast.Attribute)
                 and node.func.attr in _CONTAINER_MUTATION_METHODS
                 and isinstance(node.func.value, ast.Name)
             ):
@@ -1533,29 +1923,36 @@ def _build_callable_syntax(tree: ast.AST) -> _ParsedCallableSyntax:
             for case in node.cases:
                 for pat in ast.walk(case.pattern):
                     if isinstance(pat, ast.MatchAs) and pat.name:
-                        mutated_names.add(pat.name)
-                        local_bound_names.add(pat.name)
-                        assign_counts[pat.name] = assign_counts.get(pat.name, 0) + 1
-                        if isinstance(pat.pattern, ast.MatchClass):
-                            raw_assignments.append((pat.name, pat.pattern.cls))
+                        rhs_m = pat.pattern.cls if isinstance(pat.pattern, ast.MatchClass) else node.subject
+                        all_taint_assignments.append((pat.name, rhs_m))
+                        if in_own_scope:
+                            mutated_names.add(pat.name)
+                            local_bound_names.add(pat.name)
+                            assign_counts[pat.name] = assign_counts.get(pat.name, 0) + 1
+                            raw_assignments.append((pat.name, rhs_m))
                         else:
-                            raw_assignments.append((pat.name, node.subject))
+                            nested_assignments.append((pat.name, rhs_m))
                     elif isinstance(pat, ast.MatchStar) and pat.name:
-                        mutated_names.add(pat.name)
-                        local_bound_names.add(pat.name)
+                        if in_own_scope:
+                            mutated_names.add(pat.name)
+                            local_bound_names.add(pat.name)
                     elif isinstance(pat, ast.MatchMapping) and pat.rest:
-                        mutated_names.add(pat.rest)
-                        local_bound_names.add(pat.rest)
+                        if in_own_scope:
+                            mutated_names.add(pat.rest)
+                            local_bound_names.add(pat.rest)
         elif isinstance(node, ast.ClassDef):
             class_defs.append(node)
-            if node is not top_node:
+            if id(node) in own_scope_nested_def_ids:
                 local_bound_names.add(node.name)
+                assign_counts[node.name] = assign_counts.get(node.name, 0) + 1
         elif isinstance(node, ast.Return):
             return_nodes.append(node)
         elif isinstance(node, ast.Yield):
             yield_nodes.append(node)
         elif isinstance(node, ast.YieldFrom):
             yield_from_nodes.append(node)
+
+    local_bound_names -= global_or_nonlocal_names
 
     def _is_vars_call_expr(expr: ast.AST) -> bool:
         if not isinstance(expr, ast.Call):
@@ -1597,7 +1994,7 @@ def _build_callable_syntax(tree: ast.AST) -> _ParsedCallableSyntax:
     changed = True
     while changed:
         changed = False
-        for name, val_expr in raw_assignments:
+        for name, val_expr in all_taint_assignments:
             if name not in header_alias_names and (
                 _is_header_container_expr(val_expr, header_alias_names)
                 or _expr_contains_header_container(val_expr, header_alias_names)
@@ -1768,6 +2165,11 @@ def _build_callable_syntax(tree: ast.AST) -> _ParsedCallableSyntax:
         call_func_node_ids=frozenset(call_func_node_ids),
         has_forbidden_reflective_attr=has_forbidden_reflective_attr,
         has_header_or_dict_ref=has_header_or_dict_ref,
+        global_or_nonlocal_names=frozenset(global_or_nonlocal_names),
+        nested_imports=tuple(nested_imports),
+        nested_assignments=tuple(nested_assignments),
+        attr_value_node_ids=frozenset(attr_value_node_ids),
+        super_init_call_func_ids=frozenset(super_init_call_func_ids),
     )
 
 
@@ -2351,6 +2753,11 @@ def _collect_symbol_env(
             except ValueError:
                 pass
 
+    # Snapshot outer globals/closure bindings before applying local parameter/import/assignment
+    # bindings so `global`/`nonlocal` declarations, nested scopes, and conditional/mutated shadows
+    # never erase reachable outer helpers or disarm reflective builtin checks.
+    initial_env: dict[str, object] = dict(env)
+
     # Shadow top-level function parameter names in `env` with `_LOCAL_SHADOW_SENTINEL` so
     # parameters never spoof a module global or builtin, then bind `self`/`cls` when unwrapping.
     for p_name in syntax.all_param_names:
@@ -2358,22 +2765,30 @@ def _collect_symbol_env(
     if bound_self is not None and syntax.first_pos_param is not None:
         env[syntax.first_pos_param] = bound_self
 
-    if syntax.imports:
+    def _apply_import_nodes(import_nodes: tuple[ast.Import | ast.ImportFrom, ...], *, is_nested: bool) -> None:
         fn_module = getattr(target, "__module__", None) or ""
         gdict_pkg = (getattr(target, "__globals__", None) or {}).get("__package__")
         package = gdict_pkg if isinstance(gdict_pkg, str) and gdict_pkg else (
             fn_module.rsplit(".", 1)[0] if "." in fn_module else fn_module
         )
-        for node in syntax.imports:
+        for node in import_nodes:
             if isinstance(node, ast.Import):
                 for alias in node.names:
                     bound = alias.asname or alias.name.split(".", 1)[0]
-                    local_import_names[bound] = alias.name
+                    if not is_nested:
+                        local_import_names[bound] = alias.name
                     try:
                         mod_name = alias.name if alias.asname else alias.name.split(".", 1)[0]
-                        env[bound] = importlib.import_module(mod_name)
+                        imp_mod = importlib.import_module(mod_name)
                     except Exception:  # noqa: BLE001 — fall back to symbolic name tracking
-                        env[bound] = _LOCAL_SHADOW_SENTINEL
+                        imp_mod = _LOCAL_SHADOW_SENTINEL
+                    if is_nested or bound in syntax.global_or_nonlocal_names:
+                        if imp_mod is not _LOCAL_SHADOW_SENTINEL and imp_mod is not None:
+                            bucket = possible_values.setdefault(bound, [])
+                            if all(imp_mod is not existing for existing in bucket):
+                                bucket.append(imp_mod)
+                    else:
+                        env[bound] = imp_mod
             elif isinstance(node, ast.ImportFrom):
                 mod_name = node.module or ""
                 if node.level:
@@ -2391,20 +2806,32 @@ def _collect_symbol_env(
                     if alias.name == "*":
                         continue
                     bound = alias.asname or alias.name
-                    local_import_names[bound] = alias.name
+                    if not is_nested:
+                        local_import_names[bound] = alias.name
+                    imp_val: object = _LOCAL_SHADOW_SENTINEL
                     if resolved_mod is not None:
-                        imp_val = getattr(resolved_mod, alias.name, _MISSING)
+                        got = getattr(resolved_mod, alias.name, _MISSING)
                         if attr_log is not None:
-                            attr_log.append((resolved_mod, alias.name, imp_val))
-                        env[bound] = imp_val if imp_val is not _MISSING else _LOCAL_SHADOW_SENTINEL
+                            attr_log.append((resolved_mod, alias.name, got))
+                        imp_val = got if got is not _MISSING else _LOCAL_SHADOW_SENTINEL
+                    if is_nested or bound in syntax.global_or_nonlocal_names:
+                        if imp_val is not _LOCAL_SHADOW_SENTINEL and imp_val is not None:
+                            bucket = possible_values.setdefault(bound, [])
+                            if all(imp_val is not existing for existing in bucket):
+                                bucket.append(imp_val)
                     else:
-                        env[bound] = _LOCAL_SHADOW_SENTINEL
+                        env[bound] = imp_val
+
+    if syntax.imports:
+        _apply_import_nodes(syntax.imports, is_nested=False)
+    if syntax.nested_imports:
+        _apply_import_nodes(syntax.nested_imports, is_nested=True)
 
     # Populate single-assigned, non-mutated local bindings via a fixed-point loop so BFS order
     # in `ast.walk` never leaves chained aliases unresolved, and accumulate `possible_values`
-    # across all assignments (including chained/walrus/multiply-assigned targets).
-    # Bind `_LOCAL_SHADOW_SENTINEL` for every locally bound/assigned/parameter name rather than
-    # popping it to `None`, so shadowed globals/builtins never leak through fallback lookups.
+    # across all assignments (including chained/walrus/multiply-assigned/nested targets).
+    # Bind `_LOCAL_SHADOW_SENTINEL` ONLY for names bound in the function's own lexical scope
+    # (never nested def/class/comprehension scopes or `global`/`nonlocal` declarations).
     invalidated = syntax.mutated_names | {name for name, cnt in syntax.assign_counts if cnt > 1}
     alias_env: dict[str, object] = dict(env)
     for local_name in syntax.local_bound_names:
@@ -2421,6 +2848,8 @@ def _collect_symbol_env(
                     if all(cand is not existing for existing in bucket):
                         bucket.append(cand)
                         fp_changed = True
+                if name in syntax.global_or_nonlocal_names:
+                    continue
                 resolved_rhs = _resolve_ast_target(val_expr, alias_env, attr_log=attr_log)
                 if resolved_rhs is not None and (name not in alias_env or alias_env[name] is not resolved_rhs):
                     alias_env[name] = resolved_rhs
@@ -2431,26 +2860,48 @@ def _collect_symbol_env(
                     alias_env[name] = val_expr.value
                     fp_changed = True
         for name, val_expr in syntax.raw_assignments:
-            if name in invalidated:
+            if name in invalidated or name in syntax.global_or_nonlocal_names:
                 continue
             local_ast_bindings[name] = val_expr
             env[name] = alias_env.get(name, _LOCAL_SHADOW_SENTINEL)
+    if syntax.nested_assignments:
+        for name, val_expr in syntax.nested_assignments:
+            for cand in _extract_possible_targets(val_expr, alias_env):
+                bucket = possible_values.setdefault(name, [])
+                if all(cand is not existing for existing in bucket):
+                    bucket.append(cand)
     for name in invalidated:
+        if name in syntax.global_or_nonlocal_names:
+            outer_val = initial_env.get(name)
+            if outer_val is not None and outer_val is not _LOCAL_SHADOW_SENTINEL:
+                bucket = possible_values.setdefault(name, [])
+                if all(outer_val is not existing for existing in bucket):
+                    bucket.append(outer_val)
+            continue
         if (
-            name in env
-            and name not in syntax.local_bound_names
-            and env[name] is not _LOCAL_SHADOW_SENTINEL
-            and env[name] is not None
+            name in initial_env
+            and name not in syntax.all_param_names
+            and initial_env[name] is not _LOCAL_SHADOW_SENTINEL
+            and initial_env[name] is not None
         ):
             bucket = possible_values.setdefault(name, [])
-            if all(env[name] is not existing for existing in bucket):
-                bucket.append(env[name])
+            if all(initial_env[name] is not existing for existing in bucket):
+                bucket.append(initial_env[name])
         local_ast_bindings.pop(name, None)
         env[name] = _LOCAL_SHADOW_SENTINEL
     for local_name in syntax.local_bound_names:
         if bound_self is not None and local_name == syntax.first_pos_param:
             continue
         if local_name not in local_ast_bindings:
+            if (
+                local_name in initial_env
+                and local_name not in syntax.all_param_names
+                and initial_env[local_name] is not _LOCAL_SHADOW_SENTINEL
+                and initial_env[local_name] is not None
+            ):
+                bucket = possible_values.setdefault(local_name, [])
+                if all(initial_env[local_name] is not existing for existing in bucket):
+                    bucket.append(initial_env[local_name])
             env[local_name] = _LOCAL_SHADOW_SENTINEL
 
     # Inspect local `class` definitions for any subclass of `Response` (fail closed on all
@@ -3084,8 +3535,18 @@ def _unwrap_annotation_types(
                 for sub in ast.walk(expr_tree):
                     if isinstance(sub, (ast.Name, ast.Attribute)):
                         sym = _resolve_ast_target(sub, env)
+                        if sym is None:
+                            continue
                         if isinstance(sym, type) and _is_same_module_or_first_party_type(sym, fn_module):
                             found_partial.append(sym)
+                        elif (
+                            (_TYPE_ALIAS_TYPES and isinstance(sym, _TYPE_ALIAS_TYPES))
+                            or (_NEW_TYPE_TYPES and isinstance(sym, _NEW_TYPE_TYPES))
+                            or (_TYPE_VAR_TYPES and isinstance(sym, _TYPE_VAR_TYPES))
+                            or isinstance(sym, (dataclasses.InitVar, typing.ForwardRef, types.GenericAlias, types.UnionType))
+                            or typing.get_origin(sym) is not None
+                        ):
+                            found_partial.extend(_unwrap_annotation_types(sym, env, fn_module, _seen=_seen))
             return tuple(c for c in _dedup_objects(found_partial) if isinstance(c, type))
         return _unwrap_annotation_types(evaluated, env, fn_module, _seen=_seen)
     if isinstance(ann, type):
@@ -3156,13 +3617,27 @@ def _iter_annotation_items(
             try:
                 expr_tree = ast.parse(ann_str, mode="eval")
             except SyntaxError:
-                expr_tree = None
+                yield ("obj", _OPAQUE_HOLDER_FORBIDDEN)
+                return
             if expr_tree is not None:
                 env_dict = dict(env)
+                expr_attr_value_ids = {
+                    id(n.value) for n in ast.walk(expr_tree) if isinstance(n, ast.Attribute)
+                }
                 for sub in ast.walk(expr_tree):
                     if isinstance(sub, (ast.Name, ast.Attribute)):
+                        if isinstance(sub, ast.Name) and sub.id in _FORBIDDEN_REFLECTIVE_BUILTINS:
+                            if env_dict.get(sub.id) in (None, _LOCAL_SHADOW_SENTINEL):
+                                yield ("obj", _OPAQUE_HOLDER_FORBIDDEN)
+                                continue
                         sym = _resolve_ast_target(sub, env_dict)
                         if sym is None:
+                            continue
+                        if (
+                            _is_forbidden_reflective_object(sym)
+                            or id(sym) in _INDIRECTION_FORBIDDEN_CALLABLE_IDS
+                        ):
+                            yield ("obj", _OPAQUE_HOLDER_FORBIDDEN)
                             continue
                         if (
                             isinstance(sym, type)
@@ -3172,8 +3647,14 @@ def _iter_annotation_items(
                             or typing.get_origin(sym) is not None
                         ):
                             yield from _iter_annotation_items(sym, env=env, _seen=_seen)
-                        elif _is_registered_real_module(sym):
-                            continue
+                        elif isinstance(sym, types.ModuleType):
+                            if (
+                                id(sub) in expr_attr_value_ids
+                                and _is_registered_real_module(sym)
+                                and not _is_forbidden_reflective_module_name(getattr(sym, "__name__", None))
+                            ):
+                                continue
+                            yield ("obj", _OPAQUE_HOLDER_FORBIDDEN)
                         elif isinstance(sym, DependsParam):
                             yield ("meta", sym)
                             dep_fn = getattr(sym, "dependency", None)
@@ -3243,6 +3724,11 @@ def _iter_annotation_items(
                 meta_def = getattr(meta, "default", None)
                 if meta_def is not None and meta_def is not ... and type(meta_def).__name__ != "PydanticUndefinedType":
                     yield ("obj", meta_def)
+        return
+    if origin is typing.Literal:
+        for sub in typing.get_args(ann):
+            if type(sub) not in _EXACT_INERT_PRIMITIVE_TYPES:
+                yield ("meta", sub)
         return
     if origin is not None:
         if isinstance(origin, type):
@@ -3322,13 +3808,42 @@ def _should_walk_instance_fields(obj: object) -> bool:
         or type(obj) in _EXACT_INERT_PRIMITIVE_TYPES
         or type(obj) in (complex, bytearray, object)
         or type(obj) in weakref.ProxyTypes
-        or isinstance(obj, (type, Response, StarletteHTTPException, os._Environ))
+        or isinstance(obj, (type, os._Environ))
         or _is_registered_real_module(obj)
     )
 
 
+_INTERPRETER_MEMBER_DESCRIPTOR_SKIP_TYPES: frozenset[type] = frozenset({
+    types.FunctionType,
+    types.MethodType,
+    types.CodeType,
+    types.CellType,
+    types.FrameType,
+    types.TracebackType,
+    types.GeneratorType,
+    types.AsyncGeneratorType,
+    types.CoroutineType,
+    types.ModuleType,
+    types.BuiltinFunctionType,
+    types.BuiltinMethodType,
+    types.MethodWrapperType,
+    types.WrapperDescriptorType,
+    types.MethodDescriptorType,
+    types.GetSetDescriptorType,
+    types.MemberDescriptorType,
+    property,
+    classmethod,
+    staticmethod,
+    slice,
+    super,
+    functools.partial,
+    functools.partialmethod,
+    BaseException,
+})
+
+
 def _iter_instance_field_items(obj: object) -> Iterator[tuple[str, object]]:
-    """Yield `(key, value)` from BOTH `obj.__dict__` (if present) and all `__slots__` across `type(obj).__mro__`."""
+    """Yield `(key, value)` from BOTH `obj.__dict__` (if present) and all `MemberDescriptorType` slots across `type(obj).__mro__`."""
     try:
         d = object.__getattribute__(obj, "__dict__")
     except AttributeError:
@@ -3337,31 +3852,19 @@ def _iter_instance_field_items(obj: object) -> Iterator[tuple[str, object]]:
         for k, v in d.items():
             yield (f"dict:{k}", v)
     seen_slots: set[str] = set()
-    for base in type(obj).__mro__:
-        if base is object:
+    obj_type = type(obj)
+    for base in obj_type.__mro__:
+        if base is object or base in _INTERPRETER_MEMBER_DESCRIPTOR_SKIP_TYPES:
             continue
-        raw_slots = base.__dict__.get("__slots__")
-        if raw_slots is None:
-            continue
-        slot_names = (raw_slots,) if isinstance(raw_slots, str) else raw_slots
-        try:
-            slot_iter = tuple(slot_names)
-        except TypeError:
-            continue
-        for slot in slot_iter:
-            if not isinstance(slot, str) or slot in {"__dict__", "__weakref__"}:
+        for attr_name, desc in base.__dict__.items():
+            if not isinstance(desc, types.MemberDescriptorType):
                 continue
-            attr_name = (
-                f"_{base.__name__.lstrip('_')}{slot}"
-                if slot.startswith("__") and not slot.endswith("__")
-                else slot
-            )
-            if attr_name in seen_slots:
+            if attr_name in {"__dict__", "__weakref__"} or attr_name in seen_slots:
                 continue
             seen_slots.add(attr_name)
             try:
-                sval = object.__getattribute__(obj, attr_name)
-            except AttributeError:
+                sval = desc.__get__(obj, obj_type)
+            except (AttributeError, TypeError):
                 continue
             yield (f"slot:{attr_name}", sval)
 
@@ -3967,6 +4470,12 @@ def _iter_referenced_objects(
         seen.add(id(obj))
         if (
             type(obj) in weakref.ProxyTypes
+            or (_CTYPES_CDATA_TYPES and isinstance(obj, _CTYPES_CDATA_TYPES))
+            or (
+                isinstance(obj, _LRU_CACHE_WRAPPER_TYPE)
+                and id(obj) not in _ALLOWED_STDLIB_LRU_CACHE_IDS
+                and obj.cache_info().currsize > 0
+            )
             or isinstance(
                 obj,
                 (
@@ -4121,7 +4630,14 @@ def _iter_referenced_objects(
             if t_old is not contextvars.Token.MISSING and t_old is not None:
                 children.append(t_old)
         elif _TYPE_ALIAS_TYPES and isinstance(obj, _TYPE_ALIAS_TYPES):
-            children.append(obj.__value__)
+            try:
+                ta_val = obj.__value__
+            except Exception:  # noqa: BLE001 — lazy PEP 649 evaluator audited separately
+                ta_val = None
+            if ta_val is not None:
+                children.append(ta_val)
+            for tp in getattr(obj, "__type_params__", ()) or ():
+                children.append(tp)
         elif _NEW_TYPE_TYPES and isinstance(obj, _NEW_TYPE_TYPES):
             children.append(obj.__supertype__)
         elif _TYPE_VAR_TYPES and isinstance(obj, _TYPE_VAR_TYPES):
@@ -4209,12 +4725,22 @@ def _iter_referenced_objects(
             fn_doc = getattr(obj, "__doc__", None)
             if type(fn_doc) not in _EXACT_INERT_PRIMITIVE_TYPES:
                 children.append(fn_doc)
+            for tp in getattr(obj, "__type_params__", ()) or ():
+                children.append(tp)
         if callable(obj) and not isinstance(obj, type):
             sd_reg = getattr(obj, "registry", None)
             if isinstance(sd_reg, Mapping):
                 children.extend(sd_reg.values())
         if _should_walk_instance_fields(obj):
-            if isinstance(obj, (FastAPI, Starlette, APIRouter, Router)):
+            if type(obj) in (logging.Logger, logging.RootLogger):
+                # Never walk process-global `parent`/`manager`/`handlers` into `logging.root` /
+                # `StreamHandler.stream` (`sys.stderr`); fail closed on any non-stock custom attribute.
+                for fkey, fval in _iter_instance_field_items(obj):
+                    if fkey in _STOCK_LOGGER_DICT_KEYS:
+                        continue
+                    yield _OPAQUE_HOLDER_FORBIDDEN
+                    children.append(fval)
+            elif isinstance(obj, (FastAPI, Starlette, APIRouter, Router)):
                 skip_app_keys = {
                     "dict:routes",
                     "dict:router",
@@ -4537,11 +5063,21 @@ def _inspect_single_layer(
                 referenced_callables.append((fn_item, owner_item))
 
         def _audit_annotate_func(af: object, owner_obj: object | None) -> None:
-            """Audit PEP 649 `__annotate_func__` bytecode, globals, closures, and user function AST (never skip by `__name__`)."""
+            """Audit PEP 649 `__annotate__`/`__annotate_func__` & PEP 695 evaluator bytecode, globals, closures, and AST."""
             if af is None or id(af) in audited_annotate_funcs:
                 return
             audited_annotate_funcs.add(id(af))
+            if type(af).__module__ == "_typing" and type(af).__name__ == "_ConstEvaluator":
+                try:
+                    ce_val = af(1)
+                except Exception:  # noqa: BLE001
+                    ref_entries.append((_OPAQUE_HOLDER_FORBIDDEN, None, True))
+                else:
+                    if ce_val is not None and not any(ce_val is s for s in _NO_DEFAULT_SENTINELS):
+                        ref_entries.append((ce_val, owner_obj, True))
+                return
             if not isinstance(af, types.FunctionType):
+                ref_entries.append((_OPAQUE_HOLDER_FORBIDDEN, None, True))
                 ref_entries.append((af, owner_obj, True))
                 _enqueue_ref_callable(af, owner_obj)
                 return
@@ -4567,8 +5103,11 @@ def _inspect_single_layer(
                         ref_entries.append((cval, owner_obj, False))
                 return
             code = af.__code__
-            if any(isinstance(c, types.CodeType) for c in code.co_consts) or (
-                set(code.co_names) & _REFLECTIVE_SYNTH_DUNDERS
+            if (
+                code.co_name == "<lambda>"
+                or _is_dynamic_exec_callable(af)
+                or any(isinstance(c, types.CodeType) for c in code.co_consts)
+                or (set(code.co_names) & _REFLECTIVE_SYNTH_DUNDERS)
             ):
                 ref_entries.append((_OPAQUE_HOLDER_FORBIDDEN, None, True))
                 return
@@ -4589,6 +5128,17 @@ def _inspect_single_layer(
                 elif cval is not None:
                     ref_entries.append((cval, owner_obj, False))
             instrs = list(dis.get_instructions(code))
+            is_compiler_synth = (
+                code.co_name == "__annotate__"
+                or (
+                    code.co_argcount == 1
+                    and code.co_varnames[:1] in {("format",), (".format",)}
+                    and any(
+                        ins.opname == "LOAD_COMMON_CONSTANT" and ins.argval is NotImplementedError
+                        for ins in instrs
+                    )
+                )
+            )
             has_call_instr = any(
                 ins.opname in {"CALL", "CALL_KW", "CALL_FUNCTION_EX", "CALL_INTRINSIC_1", "CALL_INTRINSIC_2"}
                 for ins in instrs
@@ -4605,26 +5155,28 @@ def _inspect_single_layer(
                     )
                 )
                 if (
-                    val is sys.modules
-                    or val is builtins
-                    or val is builtins.__dict__
-                    or id(val) in _FORBIDDEN_REFLECTIVE_CALLABLE_IDS
+                    _is_forbidden_reflective_object(val)
                     or id(val) in _INDIRECTION_FORBIDDEN_CALLABLE_IDS
                     or is_disallowed_resp
                     or _runtime_instance_implies_html(val)
                 ):
                     ref_entries.append((_OPAQUE_HOLDER_FORBIDDEN, None, True))
                     return True
-                if not _is_registered_real_module(val):
+                if not isinstance(val, types.ModuleType):
                     ref_entries.append((val, None, False))
                 return False
 
             last_obj: object = _MISSING
-            for instr in instrs:
-                if instr.opname in _FORBIDDEN_ANNOTATE_OPCODES:
+            sym_stack: list[object] = []
+            for idx_ins, instr in enumerate(instrs):
+                op = instr.opname
+                next_op = instrs[idx_ins + 1].opname if idx_ins + 1 < len(instrs) else ""
+                if op in _FORBIDDEN_ANNOTATE_OPCODES or op == "CALL_FUNCTION_EX":
                     ref_entries.append((_OPAQUE_HOLDER_FORBIDDEN, None, True))
                     return
-                if instr.opname in {"LOAD_GLOBAL", "LOAD_NAME", "LOAD_FROM_DICT_OR_GLOBALS"} and isinstance(instr.argval, str):
+                if op in {"LOAD_GLOBAL", "LOAD_NAME", "LOAD_FROM_DICT_OR_GLOBALS"} and isinstance(instr.argval, str):
+                    if op == "LOAD_FROM_DICT_OR_GLOBALS" and sym_stack:
+                        sym_stack.pop()
                     gname = instr.argval
                     if gname in _FORBIDDEN_REFLECTIVE_BUILTINS:
                         ref_entries.append((_OPAQUE_HOLDER_FORBIDDEN, None, True))
@@ -4634,32 +5186,123 @@ def _inspect_single_layer(
                         gval = fn_globals.get(gname, _MISSING)
                     if gval is _MISSING:
                         gval = getattr(builtins, gname, _MISSING)
+                    if isinstance(gval, types.ModuleType) and (
+                        next_op != "LOAD_ATTR"
+                        or not _is_registered_real_module(gval)
+                        or _is_forbidden_reflective_module_name(getattr(gval, "__name__", None))
+                    ):
+                        ref_entries.append((_OPAQUE_HOLDER_FORBIDDEN, None, True))
+                        return
                     last_obj = gval
+                    sym_stack.append(gval)
                     if _record_annotate_val(gval):
                         return
-                elif instr.opname in {"LOAD_DEREF", "LOAD_FROM_DICT_OR_DEREF"} and isinstance(instr.argval, str):
-                    last_obj = af_closure.get(instr.argval, _MISSING)
-                elif instr.opname == "LOAD_ATTR" and isinstance(instr.argval, str):
+                elif op in {"LOAD_DEREF", "LOAD_FROM_DICT_OR_DEREF"} and isinstance(instr.argval, str):
+                    if op == "LOAD_FROM_DICT_OR_DEREF" and sym_stack:
+                        sym_stack.pop()
+                    dval = af_closure.get(instr.argval, _MISSING)
+                    if isinstance(dval, types.ModuleType) and (
+                        next_op != "LOAD_ATTR"
+                        or not _is_registered_real_module(dval)
+                        or _is_forbidden_reflective_module_name(getattr(dval, "__name__", None))
+                    ):
+                        ref_entries.append((_OPAQUE_HOLDER_FORBIDDEN, None, True))
+                        return
+                    last_obj = dval
+                    sym_stack.append(dval)
+                    if not (instr.argval == "__classdict__" and dval is classdict_map):
+                        if _record_annotate_val(dval):
+                            return
+                elif op == "LOAD_ATTR" and isinstance(instr.argval, str):
                     if instr.argval in _FORBIDDEN_REFLECTIVE_ATTRS:
                         ref_entries.append((_OPAQUE_HOLDER_FORBIDDEN, None, True))
                         return
-                    if last_obj is not _MISSING and last_obj is not None:
-                        aval = getattr(last_obj, instr.argval, _MISSING)
+                    recv_obj = sym_stack.pop() if sym_stack else last_obj
+                    if recv_obj is not _MISSING and recv_obj is not None:
+                        aval = getattr(recv_obj, instr.argval, _MISSING)
+                        if isinstance(aval, types.ModuleType) and (
+                            next_op != "LOAD_ATTR"
+                            or not _is_registered_real_module(aval)
+                            or _is_forbidden_reflective_module_name(getattr(aval, "__name__", None))
+                        ):
+                            ref_entries.append((_OPAQUE_HOLDER_FORBIDDEN, None, True))
+                            return
                         last_obj = aval
+                        sym_stack.append(aval)
                         if _record_annotate_val(aval):
                             return
                     else:
                         last_obj = _MISSING
+                        sym_stack.append(_MISSING)
+                elif op in {"CALL", "CALL_KW"}:
+                    argc = instr.arg or 0
+                    pop_n = argc + (2 if op == "CALL_KW" else 1)
+                    callee = sym_stack[-pop_n] if len(sym_stack) >= pop_n else _MISSING
+                    if len(sym_stack) >= pop_n:
+                        del sym_stack[-pop_n:]
+                    else:
+                        sym_stack.clear()
+                    sym_stack.append(_MISSING)
+                    last_obj = _MISSING
+                    if is_compiler_synth and not _is_safe_annotate_call_target(callee):
+                        ref_entries.append((_OPAQUE_HOLDER_FORBIDDEN, None, True))
+                        return
+                elif op == "PUSH_NULL":
+                    pass
+                elif op in {"LOAD_CONST", "LOAD_SMALL_INT", "LOAD_COMMON_CONSTANT", "LOAD_FAST", "LOAD_FAST_BORROW", "LOAD_FAST_CHECK", "LOAD_FAST_AND_CLEAR"}:
+                    sym_stack.append(instr.argval if op in {"LOAD_CONST", "LOAD_SMALL_INT"} else _MISSING)
+                    last_obj = _MISSING
+                elif op in {"LOAD_FAST_LOAD_FAST", "LOAD_FAST_BORROW_LOAD_FAST_BORROW"}:
+                    sym_stack.extend((_MISSING, _MISSING))
+                    last_obj = _MISSING
+                elif op in {"BUILD_TUPLE", "BUILD_LIST", "BUILD_SET", "BUILD_STRING"}:
+                    n = instr.arg or 0
+                    if n and len(sym_stack) >= n:
+                        del sym_stack[-n:]
+                    elif n:
+                        sym_stack.clear()
+                    sym_stack.append(_MISSING)
+                    last_obj = _MISSING
+                elif op == "BUILD_MAP":
+                    n = (instr.arg or 0) * 2
+                    if n and len(sym_stack) >= n:
+                        del sym_stack[-n:]
+                    elif n:
+                        sym_stack.clear()
+                    sym_stack.append(_MISSING)
+                    last_obj = _MISSING
+                elif op == "BUILD_CONST_KEY_MAP":
+                    n = (instr.arg or 0) + 1
+                    if len(sym_stack) >= n:
+                        del sym_stack[-n:]
+                    else:
+                        sym_stack.clear()
+                    sym_stack.append(_MISSING)
+                    last_obj = _MISSING
+                elif op in {"BINARY_OP", "BINARY_SUBSCR", "COMPARE_OP", "CONTAINS_OP", "IS_OP"}:
+                    if len(sym_stack) >= 2:
+                        del sym_stack[-2:]
+                    else:
+                        sym_stack.clear()
+                    sym_stack.append(_MISSING)
+                    last_obj = _MISSING
+                elif op in {"POP_TOP", "POP_JUMP_IF_FALSE", "POP_JUMP_IF_TRUE", "POP_JUMP_IF_NONE", "POP_JUMP_IF_NOT_NONE"}:
+                    if sym_stack:
+                        sym_stack.pop()
+                    last_obj = _MISSING
                 else:
                     last_obj = _MISSING
-            af_syntax, _ = _parse_callable_syntax(af)
-            if (
-                af_syntax is not None
-                and isinstance(af_syntax.tree, ast.Module)
-                and af_syntax.tree.body
-                and isinstance(af_syntax.tree.body[0], (ast.FunctionDef, ast.AsyncFunctionDef))
-            ):
-                _enqueue_ref_callable(af, owner_obj)
+            if not is_compiler_synth:
+                af_syntax, _ = _parse_callable_syntax(af)
+                if (
+                    af_syntax is not None
+                    and isinstance(af_syntax.tree, ast.Module)
+                    and af_syntax.tree.body
+                    and isinstance(af_syntax.tree.body[0], (ast.FunctionDef, ast.AsyncFunctionDef))
+                ):
+                    _enqueue_ref_callable(af, owner_obj)
+                else:
+                    ref_entries.append((_OPAQUE_HOLDER_FORBIDDEN, None, True))
 
         def _enqueue_first_party_dunders(cls_obj: type, owner_inst: object | None) -> None:
             """Structurally inspect ALL first-party methods, descriptors, metaclass methods, Pydantic models/PrivateAttr, and dataclass defaults across MRO."""
@@ -4753,8 +5396,14 @@ def _inspect_single_layer(
                 for attr_name, raw_member in base.__dict__.items():
                     if _is_skippable_class_member(attr_name, raw_member):
                         continue
-                    if attr_name == "__annotate_func__":
+                    if attr_name in {"__annotate__", "__annotate_func__"}:
                         _audit_annotate_func(raw_member, base)
+                        continue
+                    if (
+                        issubclass(base, enum.Enum)
+                        and attr_name in {"__new__", "_new_member_"}
+                        and raw_member in (object.__new__, str.__new__, int.__new__, float.__new__, bytes.__new__)
+                    ):
                         continue
                     if attr_name == "__classdictcell__" and isinstance(raw_member, types.CellType):
                         # CPython 3.14 PEP 649 attaches a self-referential `__classdictcell__` to classes
@@ -4987,6 +5636,10 @@ def _inspect_single_layer(
                                 )
                                 _enqueue_member_fn(dec_fn, dec_owner)
                                 ref_entries.append((dec_fn, dec_owner, False))
+            for cls_tp in getattr(cls_obj, "__type_params__", ()) or ():
+                for ev in _iter_type_param_evaluators(cls_tp):
+                    _audit_annotate_func(ev, cls_obj)
+                ref_entries.append((cls_tp, cls_obj, True))
             meta = type(cls_obj)
             if meta is not type:
                 for mbase in meta.__mro__:
@@ -4995,7 +5648,7 @@ def _inspect_single_layer(
                     for m_attr, m_member in mbase.__dict__.items():
                         if _is_skippable_class_member(m_attr, m_member):
                             continue
-                        if m_attr == "__annotate_func__":
+                        if m_attr in {"__annotate__", "__annotate_func__"}:
                             _audit_annotate_func(m_member, mbase)
                             continue
                         _enqueue_member_fn(m_member, cls_obj)
@@ -5024,7 +5677,12 @@ def _inspect_single_layer(
                 target_doc = getattr(target, "__doc__", None)
                 if type(target_doc) not in _EXACT_INERT_PRIMITIVE_TYPES:
                     ref_entries.append((target_doc, None, True))
-                _audit_annotate_func(getattr(target, "__annotate_func__", None), None)
+                for ann_fn_attr in ("__annotate__", "__annotate_func__"):
+                    _audit_annotate_func(getattr(target, ann_fn_attr, None), None)
+                for fn_tp in getattr(target, "__type_params__", ()) or ():
+                    for ev in _iter_type_param_evaluators(fn_tp):
+                        _audit_annotate_func(ev, None)
+                    ref_entries.append((fn_tp, None, True))
                 for fn_ann_name, fn_ann_val in (_raw_annotations(target) or {}).items():
                     for kind, a_item in _iter_annotation_items(fn_ann_val, env=env):
                         if kind == "type":
@@ -5058,14 +5716,16 @@ def _inspect_single_layer(
         #    first-party dunders (`__new__`, metaclass `__call__`, `__enter__`, `__getattr__`, etc.),
         #    or container/Enum/instance tables holding HTML responses / first-party helper callables.
         for node in syntax.name_and_attr_nodes:
-            if (
-                isinstance(node, ast.Name)
-                and node.id in _FORBIDDEN_REFLECTIVE_BUILTINS
-                and node.id not in env
-            ):
-                if memo is not None:
-                    memo[visit_key] = True
-                return (True, None, False)
+            if isinstance(node, ast.Name) and node.id in _FORBIDDEN_REFLECTIVE_BUILTINS:
+                bound_val = env.get(node.id, _MISSING)
+                if (
+                    bound_val is _MISSING
+                    or bound_val is _LOCAL_SHADOW_SENTINEL
+                    or _is_forbidden_reflective_object(bound_val)
+                ):
+                    if memo is not None:
+                        memo[visit_key] = True
+                    return (True, None, False)
             if (
                 isinstance(node, ast.Attribute)
                 and node.attr in {"__setattr__", "__delattr__"}
@@ -5077,29 +5737,49 @@ def _inspect_single_layer(
             ref_raw = node.attr if isinstance(node, ast.Attribute) else node.id
             ref_canon = local_import_names.get(ref_raw, ref_raw)
             is_value_ref = id(node) not in non_value_node_ids
+            is_attr_receiver = id(node) in syntax.attr_value_node_ids
+            is_super_init_node = id(node) in syntax.super_init_call_func_ids
             if isinstance(node, ast.Name) and node.id in possible_values:
                 for pv in possible_values[node.id]:
-                    if (
-                        pv is sys.modules
-                        or pv is builtins
-                        or pv is builtins.__dict__
-                        or (pv is not None and id(pv) in _FORBIDDEN_REFLECTIVE_CALLABLE_IDS)
+                    if _is_forbidden_reflective_object(
+                        pv,
+                        allow_setattr_descriptor=not is_value_ref,
+                        allow_super_init=is_super_init_node,
                     ):
                         if memo is not None:
                             memo[visit_key] = True
                         return (True, None, False)
+                    if isinstance(pv, types.ModuleType):
+                        if not (
+                            is_attr_receiver
+                            and _is_registered_real_module(pv)
+                            and not _is_forbidden_reflective_module_name(getattr(pv, "__name__", None))
+                        ):
+                            if memo is not None:
+                                memo[visit_key] = True
+                            return (True, None, False)
+                        continue
                     if pv is not None:
                         ref_entries.append((pv, None, is_value_ref))
             ref_obj = _resolve_ast_target(node, env, attr_log=attr_log)
-            if (
-                ref_obj is sys.modules
-                or ref_obj is builtins
-                or ref_obj is builtins.__dict__
-                or (ref_obj is not None and id(ref_obj) in _FORBIDDEN_REFLECTIVE_CALLABLE_IDS)
+            if _is_forbidden_reflective_object(
+                ref_obj,
+                allow_setattr_descriptor=not is_value_ref,
+                allow_super_init=is_super_init_node,
             ):
                 if memo is not None:
                     memo[visit_key] = True
                 return (True, None, False)
+            if isinstance(ref_obj, types.ModuleType):
+                if not (
+                    is_attr_receiver
+                    and _is_registered_real_module(ref_obj)
+                    and not _is_forbidden_reflective_module_name(getattr(ref_obj, "__name__", None))
+                ):
+                    if memo is not None:
+                        memo[visit_key] = True
+                    return (True, None, False)
+                continue
             if ref_canon in {"HTMLResponse", "PlainTextResponse"}:
                 if memo is not None:
                     memo[visit_key] = True
@@ -5126,6 +5806,20 @@ def _inspect_single_layer(
                         elif _is_walkable_object_instance(raw_owner, fn_module):
                             _enqueue_first_party_dunders(type(raw_owner), raw_owner)
                     if val is not _MISSING and val is not None:
+                        if (
+                            is_super_init_node
+                            and isinstance(
+                                val,
+                                (
+                                    types.MethodWrapperType,
+                                    types.BuiltinMethodType,
+                                    types.WrapperDescriptorType,
+                                    types.MethodDescriptorType,
+                                ),
+                            )
+                            and getattr(val, "__name__", None) == "__init__"
+                        ):
+                            continue
                         ref_entries.append((val, r_owner, is_value_ref))
             elif ref_obj is not None:
                 ref_owner: object | None = None
@@ -5176,11 +5870,11 @@ def _inspect_single_layer(
                 if (
                     item is _DEPTH_CAP_EXCEEDED
                     or item is _OPAQUE_HOLDER_FORBIDDEN
-                    or item is sys.modules
-                    or item is builtins
-                    or item is builtins.__dict__
-                    or id(item) in _FORBIDDEN_REFLECTIVE_CALLABLE_IDS
-                    or isinstance(item, (string.Formatter, pickle.Unpickler))
+                    or isinstance(item, types.ModuleType)
+                    or _is_forbidden_reflective_object(
+                        item,
+                        allow_setattr_descriptor=(item is ref_obj and not is_value_ref),
+                    )
                     or (
                         (item is not ref_obj or is_value_ref)
                         and (
@@ -5192,6 +5886,27 @@ def _inspect_single_layer(
                     if memo is not None:
                         memo[visit_key] = True
                     return (True, None, False)
+                if isinstance(item, types.FunctionType):
+                    item_is_fp = _is_first_party_or_closure_callable(item, fn_module, closure_ids)
+                    for ann_fn_attr in ("__annotate__", "__annotate_func__"):
+                        ann_fn_obj = getattr(item, ann_fn_attr, None)
+                        if ann_fn_obj is None:
+                            continue
+                        if item_is_fp or not (
+                            isinstance(ann_fn_obj, types.FunctionType)
+                            and ann_fn_obj.__code__.co_name == "__annotate__"
+                            and not _is_first_party_module_name(getattr(ann_fn_obj, "__module__", None) or "")
+                            and getattr(ann_fn_obj, "__module__", None) != fn_module
+                        ):
+                            _audit_annotate_func(ann_fn_obj, None)
+                    for item_tp in getattr(item, "__type_params__", ()) or ():
+                        for ev in _iter_type_param_evaluators(item_tp):
+                            _audit_annotate_func(ev, None)
+                elif (_TYPE_VAR_TYPES and isinstance(item, _TYPE_VAR_TYPES)) or (
+                    _TYPE_ALIAS_TYPES and isinstance(item, _TYPE_ALIAS_TYPES)
+                ):
+                    for ev in _iter_type_param_evaluators(item):
+                        _audit_annotate_func(ev, None)
                 if isinstance(item, type):
                     _enqueue_first_party_dunders(item, None)
                 elif (
@@ -5460,13 +6175,14 @@ def _inspect_single_layer(
 
             # Unwrap runtime `functools.partial` BEFORE call-site reflective/mutator guards,
             # failing closed on partials wrapping reflective or mutator callables.
+            is_super_init_call = id(func_expr) in syntax.super_init_call_func_ids
             unwrapped_cands: list[tuple[object, object, tuple[object, ...], dict[str, object], object | None]] = []
             for cand, call_owner in cand_pairs:
                 if isinstance(cand, functools.partial):
                     target_cand, p_args, p_kw = _unwrap_runtime_partial(cand)
                     if (
                         _partial_bindings_imply_html(p_args, p_kw)
-                        or id(target_cand) in _FORBIDDEN_REFLECTIVE_CALLABLE_IDS
+                        or _is_forbidden_reflective_object(target_cand)
                         or id(target_cand) in _INDIRECTION_FORBIDDEN_CALLABLE_IDS
                         or target_cand in _SETATTR_LIKE_CALLABLES
                         or target_cand in _ITEM_MUTATOR_CALLABLES
@@ -5489,7 +6205,7 @@ def _inspect_single_layer(
                 if (
                     p_wrapped_target is not None
                     and (
-                        id(p_wrapped_target) in _FORBIDDEN_REFLECTIVE_CALLABLE_IDS
+                        _is_forbidden_reflective_object(p_wrapped_target)
                         or id(p_wrapped_target) in _INDIRECTION_FORBIDDEN_CALLABLE_IDS
                         or p_wrapped_target in _SETATTR_LIKE_CALLABLES
                         or p_wrapped_target in _ITEM_MUTATOR_CALLABLES
@@ -5500,8 +6216,15 @@ def _inspect_single_layer(
                     return (True, None, False)
 
             # 2. Fail closed on forbidden reflective callables (`eval`/`exec`/`globals`/etc.),
-            #    non-frozen-`__post_init__` `object.__setattr__`, non-literal `getattr`, and 3-arg `type(...)`.
-            if any(id(tc) in _FORBIDDEN_REFLECTIVE_CALLABLE_IDS for _, tc, _, _, _ in unwrapped_cands):
+            #    non-frozen-`__post_init__` `object.__setattr__`, non-literal `getattr`, and non-1-arg `type(...)`.
+            if any(
+                _is_forbidden_reflective_object(
+                    tc,
+                    allow_setattr_descriptor=True,
+                    allow_super_init=is_super_init_call,
+                )
+                for _, tc, _, _, _ in unwrapped_cands
+            ):
                 if memo is not None:
                     memo[visit_key] = True
                 return (True, None, False)
@@ -5510,7 +6233,9 @@ def _inspect_single_layer(
                 isinstance(func_expr, ast.Attribute) and func_expr.attr in {"__setattr__", "__delattr__"}
             )
             is_builtin_getattr = (
-                isinstance(func_expr, ast.Name) and func_expr.id == "getattr" and func_expr.id not in env
+                isinstance(func_expr, ast.Name)
+                and func_expr.id == "getattr"
+                and env.get(func_expr.id) in (None, _LOCAL_SHADOW_SENTINEL)
             )
             matched_mutator_ids = {id(tc) for _, tc, _, _, _ in unwrapped_cands}
             if is_attr_dunder_setattr or any(tc in _SETATTR_LIKE_CALLABLES for _, tc, _, _, _ in unwrapped_cands):
@@ -5632,14 +6357,22 @@ def _inspect_single_layer(
                         memo[visit_key] = True
                     return (True, None, False)
 
-            # Fail closed unconditionally on dynamic 3-arg `type(name, bases, namespace)` construction.
+            # Allow ONLY exact 1-non-starred-positional-arg `type(x)` (fail closed on `type(*args)`, 3-arg `type`, kwargs).
+            is_safe_one_arg_type = (
+                not call_keywords
+                and len(call_args) == 1
+                and not isinstance(call_args[0], ast.Starred)
+            )
             if (
-                any(tc is type and (len(p_a) + len(call_args) == 3) for _, tc, p_a, _, _ in unwrapped_cands)
+                any(
+                    tc is type and (len(p_a) != 0 or bool(p_kw) or not is_safe_one_arg_type)
+                    for _, tc, p_a, p_kw, _ in unwrapped_cands
+                )
                 or (
                     isinstance(func_expr, ast.Name)
                     and func_expr.id == "type"
-                    and func_expr.id not in env
-                    and len(call_args) == 3
+                    and env.get(func_expr.id) in (None, _LOCAL_SHADOW_SENTINEL)
+                    and not is_safe_one_arg_type
                 )
             ):
                 if memo is not None:
@@ -5960,7 +6693,8 @@ def _is_fastapi_builtin_route(ctx, orig: BaseRoute) -> bool:
 
 
 def _is_allowed_assets_mount(ctx, orig: BaseRoute) -> bool:
-    return (
+    sf_app = getattr(orig, "app", None)
+    if not (
         ctx._route_context is None
         and type(orig) is Mount
         and set(orig.__dict__.keys()) <= _STOCK_MOUNT_FIELDS
@@ -5968,9 +6702,23 @@ def _is_allowed_assets_mount(ctx, orig: BaseRoute) -> bool:
         and getattr(orig.handle, "__func__", None) is Mount.handle
         and ctx.path == ASSETS_MOUNT_PATH
         and getattr(orig, "name", None) == ASSETS_MOUNT_NAME
-        and type(getattr(orig, "app", None)) is StaticFiles
-        and getattr(orig.app, "html", True) is False
-    )
+        and type(sf_app) is StaticFiles
+        and set(sf_app.__dict__.keys()) <= _STOCK_STATIC_FILES_FIELDS
+        and getattr(sf_app, "html", True) is False
+        and type(getattr(sf_app, "follow_symlink", None)) is bool
+        and type(getattr(sf_app, "config_checked", None)) is bool
+    ):
+        return False
+    sf_dir = getattr(sf_app, "directory", None)
+    if sf_dir is not None and not isinstance(sf_dir, (str, pathlib.Path)):
+        return False
+    sf_pkgs = getattr(sf_app, "packages", None)
+    if sf_pkgs is not None:
+        return False
+    sf_all_dirs = getattr(sf_app, "all_directories", None)
+    if type(sf_all_dirs) is not list or any(not isinstance(d, (str, pathlib.Path)) for d in sf_all_dirs):
+        return False
+    return True
 
 
 def _is_allowed_spa_catchall(app: FastAPI, ctx, orig: BaseRoute, methods: set[str], path: str | None) -> bool:
@@ -6077,6 +6825,13 @@ def _audit_middleware_stack(app: FastAPI) -> list[str]:
                 f"got {ident[0]}.{ident[1]}, expected {exp_ident[0]}.{exp_ident[1]}"
             )
             return violations
+        expected_layer_fields = _STOCK_MIDDLEWARE_LAYER_FIELDS.get(cur_type, frozenset({"app"}))
+        cur_dict = getattr(cur, "__dict__", None)
+        if type(cur_dict) is not dict or not (set(cur_dict.keys()) <= expected_layer_fields):
+            extra_layer_keys = sorted(set(cur_dict.keys()) - expected_layer_fields) if isinstance(cur_dict, dict) else ["<non-dict>"]
+            violations.append(
+                f"forbidden app.middleware_stack {step_label} custom attributes: {extra_layer_keys}"
+            )
         if step_label == "ServerErrorMiddleware":
             if bool(getattr(cur, "debug", False)):
                 violations.append(
@@ -6107,6 +6862,11 @@ def _audit_middleware_stack(app: FastAPI) -> list[str]:
                             f"forbidden app.middleware_stack ExceptionMiddleware handler "
                             f"for {key!r}: {h_id[0]}.{h_id[1]}"
                         )
+        elif step_label == "AsyncExitStackMiddleware":
+            if type(getattr(cur, "context_name", None)) is not str:
+                violations.append(
+                    "forbidden app.middleware_stack AsyncExitStackMiddleware non-str context_name"
+                )
         if not hasattr(cur, "app"):
             violations.append(
                 f"forbidden app.middleware_stack layer at {step_label} missing .app link"
@@ -6132,8 +6892,16 @@ def _audit_lifespan_context(ctx: object, *, seen: set[int] | None = None) -> lis
         return ["forbidden cyclic app.router.lifespan_context"]
     seen.add(id(ctx))
     if type(ctx) in (FastAPIDefaultLifespan, StarletteDefaultLifespan):
-        ls_router = getattr(ctx, "router", None)
         ls_violations: list[str] = []
+        ls_dict = getattr(ctx, "__dict__", None)
+        if type(ls_dict) is not dict or not (set(ls_dict.keys()) <= _STOCK_DEFAULT_LIFESPAN_FIELDS):
+            extra_ls = sorted(set(ls_dict.keys()) - _STOCK_DEFAULT_LIFESPAN_FIELDS) if isinstance(ls_dict, dict) else ["<non-dict>"]
+            ls_violations.append(f"forbidden custom attributes on DefaultLifespan: {extra_ls}")
+        ls_router = getattr(ctx, "_router", None)
+        if ls_router is None:
+            ls_router = getattr(ctx, "router", None)
+        if ls_router is not None and not isinstance(ls_router, Router):
+            ls_violations.append(f"forbidden DefaultLifespan._router type: {type(ls_router).__name__}")
         startup = list(getattr(ls_router, "on_startup", ()) or ())
         if startup:
             names = [f"{_callable_ident(fn)[0]}.{_callable_ident(fn)[1]}" for fn in startup]
@@ -6150,6 +6918,17 @@ def _audit_lifespan_context(ctx: object, *, seen: set[int] | None = None) -> lis
         and getattr(wrapped, "__code__", None) is _STOCK_MERGED_LIFESPAN_CODE
         and getattr(wrapped, "__globals__", None) is _fastapi_routing.__dict__
     ):
+        merged_violations: list[str] = []
+        ctx_dict = getattr(ctx, "__dict__", None)
+        if type(ctx_dict) is not dict or not (set(ctx_dict.keys()) <= {"__wrapped__"}):
+            extra_m = sorted(set(ctx_dict.keys()) - {"__wrapped__"}) if isinstance(ctx_dict, dict) else ["<non-dict>"]
+            merged_violations.append(f"forbidden custom attributes on merged lifespan_context: {extra_m}")
+        if wrapped is not ctx:
+            w_dict = getattr(wrapped, "__dict__", None)
+            if type(w_dict) is not dict or w_dict:
+                merged_violations.append(
+                    f"forbidden custom attributes on merged lifespan_context.__wrapped__: {sorted(w_dict.keys()) if isinstance(w_dict, dict) else ['<non-dict>']}"
+                )
         code = getattr(wrapped, "__code__", None)
         closure = getattr(wrapped, "__closure__", None)
         if code is not None and closure is not None:
@@ -6160,9 +6939,10 @@ def _audit_lifespan_context(ctx: object, *, seen: set[int] | None = None) -> lis
                 except ValueError:
                     pass
             if "original_context" in cells and "nested_context" in cells:
-                violations = _audit_lifespan_context(cells["original_context"], seen=seen)
-                violations.extend(_audit_lifespan_context(cells["nested_context"], seen=seen))
-                return violations
+                merged_violations.extend(_audit_lifespan_context(cells["original_context"], seen=seen))
+                merged_violations.extend(_audit_lifespan_context(cells["nested_context"], seen=seen))
+                return merged_violations
+        return merged_violations or [f"forbidden custom lifespan_context: {w_id[0]}.{w_id[1]}"]
     return [f"forbidden custom lifespan_context: {w_id[0]}.{w_id[1]}"]
 
 
@@ -6271,6 +7051,12 @@ def _audit_non_route_seams(app: FastAPI) -> list[str]:
                 f"unrecognised route shape: forbidden Middleware subclass {mw_id[0]}.{mw_id[1]}"
             )
             continue
+        mw_dict = getattr(mw, "__dict__", None)
+        if type(mw_dict) is not dict or not (set(mw_dict.keys()) <= _STOCK_STARLETTE_MIDDLEWARE_FIELDS):
+            extra_mw = sorted(set(mw_dict.keys()) - _STOCK_STARLETTE_MIDDLEWARE_FIELDS) if isinstance(mw_dict, dict) else ["<non-dict>"]
+            violations.append(
+                f"unrecognised route shape: forbidden custom attributes on StarletteMiddleware: {extra_mw}"
+            )
         cls = getattr(mw, "cls", None)
         if not any(cls is allowed for allowed in ALLOWED_MIDDLEWARE_CLASSES):
             ident = _callable_ident(cls)
@@ -6486,7 +7272,14 @@ def _audit_state_item(
     memos: _CensusMemos,
 ) -> bool:
     """Fail-closed audit for any value stored in `app.state`, `app.extra`, or mutable FastAPI/APIRouter fields."""
-    if item is _DEPTH_CAP_EXCEEDED or item is _OPAQUE_HOLDER_FORBIDDEN or type(item) in weakref.ProxyTypes:
+    if (
+        item is _DEPTH_CAP_EXCEEDED
+        or item is _OPAQUE_HOLDER_FORBIDDEN
+        or type(item) in weakref.ProxyTypes
+        or isinstance(item, types.ModuleType)
+        or _is_forbidden_reflective_object(item)
+        or id(item) in _INDIRECTION_FORBIDDEN_CALLABLE_IDS
+    ):
         return True
     if _runtime_instance_implies_html(item) or (
         isinstance(item, type) and issubclass(item, (Response, StarletteHTTPException))
@@ -6685,7 +7478,7 @@ def _audit_object_dict_fields(
             continue
         if attr_name == "default_response_class":
             unwrapped = val.value if type(val) is DefaultPlaceholder else val
-            if unwrapped in (_ALLOWED_BUILTIN_RESPONSE_CLASSES | {HTMLResponse, PlainTextResponse}):
+            if unwrapped is JSONResponse:
                 continue
             val = unwrapped
         elif attr_name in allow_default_placeholder_keys and type(val) is DefaultPlaceholder:
@@ -6965,7 +7758,14 @@ def _audit_annotation_or_value(
     if obj is None or obj is ... or type(obj).__name__ == "PydanticUndefinedType":
         return (False, None)
     for item in _iter_referenced_objects(obj, fn_module=ep_mod):
-        if item is _DEPTH_CAP_EXCEEDED or item is _OPAQUE_HOLDER_FORBIDDEN or type(item) in weakref.ProxyTypes:
+        if (
+            item is _DEPTH_CAP_EXCEEDED
+            or item is _OPAQUE_HOLDER_FORBIDDEN
+            or type(item) in weakref.ProxyTypes
+            or isinstance(item, types.ModuleType)
+            or _is_forbidden_reflective_object(item)
+            or id(item) in _INDIRECTION_FORBIDDEN_CALLABLE_IDS
+        ):
             return (True, None)
         if _runtime_instance_implies_html(item):
             return (True, None)
@@ -7167,6 +7967,109 @@ def _audit_dependant_params(
     return (False, first_err)
 
 
+_DEPENDANT_NON_STRUCTURAL_SLOTS: tuple[str, ...] = (
+    "name",
+    "request_param_name",
+    "websocket_param_name",
+    "http_connection_param_name",
+    "response_param_name",
+    "background_tasks_param_name",
+    "security_scopes_param_name",
+    "own_oauth_scopes",
+    "parent_oauth_scopes",
+    "use_cache",
+    "path",
+    "scope",
+)
+
+
+def _audit_model_field(
+    mf: object,
+    label: str,
+    *,
+    body_memo: dict[tuple[object, ...], bool],
+    ann_memo: dict[tuple[int, bool], bool],
+    memos: _CensusMemos,
+) -> list[str]:
+    """Require exact `FastAPIModelField` with stock `__dict__` and unmodified `TypeAdapter`."""
+    violations: list[str] = []
+    if type(mf) is not FastAPIModelField:
+        violations.append(f"unrecognised route shape: forbidden {label} ({type(mf).__module__}.{type(mf).__qualname__})")
+        return violations
+    mf_dict = getattr(mf, "__dict__", None)
+    if type(mf_dict) is not dict or not (set(mf_dict.keys()) <= _STOCK_MODEL_FIELD_FIELDS):
+        extra = sorted(set(mf_dict.keys()) - _STOCK_MODEL_FIELD_FIELDS) if isinstance(mf_dict, dict) else ["<non-dict>"]
+        violations.append(f"unrecognised route shape: unexpected custom attributes on {label}: {extra}")
+        return violations
+    for attr_name in ("name", "mode"):
+        val = mf_dict.get(attr_name)
+        if type(val) not in _EXACT_INERT_PRIMITIVE_TYPES:
+            violations.append(f"unrecognised route shape: non-inert {label}.{attr_name}")
+    cfg = mf_dict.get("config")
+    if cfg is not None and _audit_metadata_value(cfg, body_memo=body_memo, ann_memo=ann_memo, memos=memos):
+        violations.append(f"unrecognised route shape: forbidden {label}.config")
+    ta = mf_dict.get("_type_adapter")
+    if ta is not None:
+        ta_dict = getattr(ta, "__dict__", None)
+        if type(ta) is not _PYDANTIC_TYPE_ADAPTER_TYPE or type(ta_dict) is not dict or not (set(ta_dict.keys()) <= _STOCK_TYPE_ADAPTER_FIELDS):
+            violations.append(f"unrecognised route shape: forbidden {label}._type_adapter override")
+    return violations
+
+
+def _audit_dependant_structure(
+    dep_node: object | None,
+    label: str,
+    *,
+    body_memo: dict[tuple[object, ...], bool],
+    ann_memo: dict[tuple[int, bool], bool],
+    memos: _CensusMemos,
+    seen: set[int] | None = None,
+) -> list[str]:
+    """Require exact slotted `FastAPIDependant` across the tree with inert slots and exact `ModelField` entries."""
+    if dep_node is None:
+        return []
+    if seen is None:
+        seen = set()
+    if id(dep_node) in seen:
+        return []
+    seen.add(id(dep_node))
+    violations: list[str] = []
+    if type(dep_node) is not FastAPIDependant:
+        violations.append(
+            f"unrecognised route shape: forbidden {label} ({type(dep_node).__module__}.{type(dep_node).__qualname__})"
+        )
+        return violations
+    if hasattr(dep_node, "__dict__"):
+        violations.append(f"unrecognised route shape: unexpected __dict__ on {label}")
+    for slot_name in _DEPENDANT_NON_STRUCTURAL_SLOTS:
+        sval = getattr(dep_node, slot_name, None)
+        if sval is not None and _audit_metadata_value(sval, body_memo=body_memo, ann_memo=ann_memo, memos=memos):
+            violations.append(f"unrecognised route shape: forbidden value in {label}.{slot_name}")
+    for list_name in _DEPENDANT_PARAM_LISTS:
+        plist = getattr(dep_node, list_name, None)
+        if plist is None:
+            continue
+        if type(plist) is not list:
+            violations.append(f"unrecognised route shape: non-list {label}.{list_name}")
+            continue
+        for mf in plist:
+            violations.extend(
+                _audit_model_field(mf, f"{label}.{list_name}", body_memo=body_memo, ann_memo=ann_memo, memos=memos)
+            )
+    sub_deps = getattr(dep_node, "dependencies", None)
+    if sub_deps is not None:
+        if type(sub_deps) is not list:
+            violations.append(f"unrecognised route shape: non-list {label}.dependencies")
+        else:
+            for sub in sub_deps:
+                violations.extend(
+                    _audit_dependant_structure(
+                        sub, f"{label}.dependency", body_memo=body_memo, ann_memo=ann_memo, memos=memos, seen=seen
+                    )
+                )
+    return violations
+
+
 def _audit_api_route_dispatch(
     orig: APIRoute,
     path: str,
@@ -7227,7 +8130,12 @@ def _audit_api_route_dispatch(
             ):
                 return f"forbidden included route_context.response_class {unwrapped_rc!r} on {path}"
     app_fn = getattr(orig, "app", None)
-    if _STOCK_REQUEST_RESPONSE_CODE is None or getattr(app_fn, "__code__", None) is not _STOCK_REQUEST_RESPONSE_CODE:
+    if (
+        _STOCK_REQUEST_RESPONSE_CODE is None
+        or getattr(app_fn, "__code__", None) is not _STOCK_REQUEST_RESPONSE_CODE
+        or getattr(app_fn, "__globals__", None) not in (_fastapi_routing.__dict__, _starlette_routing.__dict__)
+        or getattr(app_fn, "__dict__", None) != {}
+    ):
         return f"forbidden APIRoute.app override on {path} (app={_callable_ident(app_fn)!r})"
     code = getattr(app_fn, "__code__", None)
     closure = getattr(app_fn, "__closure__", None)
@@ -7244,6 +8152,7 @@ def _audit_api_route_dispatch(
         _STOCK_GET_REQUEST_HANDLER_CODE is None
         or getattr(inner_fn, "__code__", None) is not _STOCK_GET_REQUEST_HANDLER_CODE
         or getattr(inner_fn, "__globals__", None) is not _fastapi_routing.__dict__
+        or getattr(inner_fn, "__dict__", None) != {}
     ):
         return f"forbidden APIRoute.app handler override on {path} (handler={_callable_ident(inner_fn)!r})"
     inner_code = getattr(inner_fn, "__code__", None)
@@ -7260,6 +8169,16 @@ def _audit_api_route_dispatch(
         return f"forbidden APIRoute.app dependant mismatch on {path}"
     if getattr(orig.dependant, "call", _MISSING) is not orig.endpoint:
         return f"forbidden APIRoute.dependant.call mismatch on {path}"
+    if "response_field" in closure_map and closure_map["response_field"] is not getattr(orig, "response_field", _MISSING):
+        return f"forbidden APIRoute.app response_field mismatch on {path}"
+    if "body_field" in closure_map and closure_map["body_field"] is not getattr(orig, "body_field", _MISSING):
+        return f"forbidden APIRoute.app body_field mismatch on {path}"
+    if (
+        "stream_item_field" in closure_map
+        and hasattr(orig, "stream_item_field")
+        and closure_map["stream_item_field"] is not orig.stream_item_field
+    ):
+        return f"forbidden APIRoute.app stream_item_field mismatch on {path}"
     orig_rc = getattr(orig, "response_class", None)
     if isinstance(orig_rc, DefaultPlaceholder):
         orig_rc = orig_rc.value
@@ -7317,8 +8236,40 @@ def html_route_inventory(app: FastAPI) -> tuple[set[tuple[str, str]], list[str]]
         if _is_fastapi_builtin_route(ctx, orig):
             if getattr(orig, "param_convertors", None) != {}:
                 violations.append(f"unrecognised route shape: unexpected param_convertors on builtin Route({ctx.path})")
-            if _STOCK_BUILTIN_ROUTE_APP_CODE is None or getattr(getattr(orig, "app", None), "__code__", None) is not _STOCK_BUILTIN_ROUTE_APP_CODE:
+            orig_app = getattr(orig, "app", None)
+            orig_ep = getattr(orig, "endpoint", None)
+            if (
+                _STOCK_BUILTIN_ROUTE_APP_CODE is None
+                or getattr(orig_app, "__code__", None) is not _STOCK_BUILTIN_ROUTE_APP_CODE
+                or getattr(orig_app, "__globals__", None) is not _starlette_routing.__dict__
+                or getattr(orig_app, "__dict__", None) != {}
+                or getattr(orig_ep, "__dict__", None) != {}
+            ):
                 violations.append(f"forbidden builtin Route({ctx.path}).app override")
+            else:
+                b_code = orig_app.__code__
+                b_closure = getattr(orig_app, "__closure__", None) or ()
+                bound_func: object = _MISSING
+                for var_name, cell in zip(b_code.co_freevars, b_closure):
+                    if var_name in {"f", "func"}:
+                        try:
+                            bound_func = cell.cell_contents
+                        except ValueError:
+                            bound_func = _MISSING
+                        break
+                if bound_func is not orig_ep:
+                    violations.append(f"forbidden builtin Route({ctx.path}).app closure mismatch")
+                ep_code = getattr(orig_ep, "__code__", None)
+                ep_closure = getattr(orig_ep, "__closure__", None) or ()
+                if ep_code is not None and ep_closure:
+                    for var_name, cell in zip(ep_code.co_freevars, ep_closure):
+                        if var_name == "self":
+                            try:
+                                ep_self = cell.cell_contents
+                            except ValueError:
+                                ep_self = _MISSING
+                            if type(ep_self) is not FastAPI:
+                                violations.append(f"forbidden builtin Route({ctx.path}).endpoint closure mismatch")
             violations.extend(
                 _audit_object_dict_fields(
                     orig,
@@ -7403,14 +8354,25 @@ def html_route_inventory(app: FastAPI) -> tuple[set[tuple[str, str]], list[str]]
                     )
                 )
                 bf = getattr(meta_owner, "body_field", None)
-                if bf is not None and type(bf).__name__ != "ModelField":
-                    violations.append(
-                        f"unrecognised route shape: forbidden {meta_owner_label}.body_field ({type(bf).__name__})"
+                if bf is not None:
+                    violations.extend(
+                        _audit_model_field(
+                            bf, f"{meta_owner_label}.body_field", body_memo=body_memo, ann_memo=ann_memo, memos=memos
+                        )
                     )
                 rf = getattr(meta_owner, "response_field", None)
-                if rf is not None and type(rf).__name__ != "ModelField":
-                    violations.append(
-                        f"unrecognised route shape: forbidden {meta_owner_label}.response_field ({type(rf).__name__})"
+                if rf is not None:
+                    violations.extend(
+                        _audit_model_field(
+                            rf, f"{meta_owner_label}.response_field", body_memo=body_memo, ann_memo=ann_memo, memos=memos
+                        )
+                    )
+                dep_obj = getattr(meta_owner, "dependant", None)
+                if dep_obj is not None:
+                    violations.extend(
+                        _audit_dependant_structure(
+                            dep_obj, f"{meta_owner_label}.dependant", body_memo=body_memo, ann_memo=ann_memo, memos=memos
+                        )
                     )
                 rfs = getattr(meta_owner, "response_fields", None)
                 if rfs is not None:
@@ -7426,12 +8388,20 @@ def html_route_inventory(app: FastAPI) -> tuple[set[tuple[str, str]], list[str]]
                                 violations.append(
                                     f"unrecognised route shape: forbidden key in {meta_owner_label}.response_fields"
                                 )
-                            if type(rf_val).__name__ != "ModelField":
-                                if _audit_metadata_value(rf_val, body_memo=body_memo, ann_memo=ann_memo, memos=memos):
-                                    violations.append(
-                                        f"unrecognised route shape: forbidden value in {meta_owner_label}.response_fields"
-                                    )
+                            if type(rf_val) is not FastAPIModelField:
+                                violations.append(
+                                    f"unrecognised route shape: forbidden value in {meta_owner_label}.response_fields"
+                                )
                             else:
+                                violations.extend(
+                                    _audit_model_field(
+                                        rf_val,
+                                        f"{meta_owner_label}.response_fields[{rf_key!r}]",
+                                        body_memo=body_memo,
+                                        ann_memo=ann_memo,
+                                        memos=memos,
+                                    )
+                                )
                                 rf_ann = getattr(getattr(rf_val, "field_info", None), "annotation", None)
                                 rf_html, rf_err = _audit_type_annotation(
                                     rf_ann,
@@ -14080,6 +15050,408 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
             f"R24 [P2] partial AST fallback missed container symbol: {partial_box}",
         )
 
+    def test_round25_p0_logger_and_p1_p2_bypasses(self):
+        """Pin R25 [P0] root StreamHandler parity, all 6 [P1] structural escape classes, and both [P2] fallbacks."""
+        # [P0]: root logging StreamHandler (matching `test_tsa_charter` / hosted CI) causes 0 false positives,
+        # while a custom non-stock attribute attached to a `logging.Logger` IS refused.
+        root_handler = logging.StreamHandler()
+        logging.root.addHandler(root_handler)
+        try:
+            obs_p0, viol_p0 = html_route_inventory(api.app)
+            self.assertEqual(viol_p0, [], f"R25 [P0] root StreamHandler false positive: {viol_p0}")
+            self.assertEqual(obs_p0, ENROLLED_HTML_ROUTES)
+        finally:
+            logging.root.removeHandler(root_handler)
+
+        poisoned_logger = logging.getLogger("packages.spine.tests._r25_poisoned")
+        poisoned_logger._r25_custom_page = HTMLResponse("<h1>r25-p0-logger</h1>")
+        try:
+            def ep_r25_p0_logger():
+                return poisoned_logger._r25_custom_page
+
+            with _restored_routes(api.app):
+                _insert_before_catchall(api.app, APIRoute("/api/_r25_p0_logger", ep_r25_p0_logger, methods=["GET"]))
+                _, viol = html_route_inventory(api.app)
+            self.assertTrue(any("/api/_r25_p0_logger" in v for v in viol), f"P0 custom logger attr escaped: {viol}")
+        finally:
+            poisoned_logger.__dict__.pop("_r25_custom_page", None)
+
+        # [P1] #1: Lexical-scope isolation & `_LOCAL_SHADOW_SENTINEL` never disarming outer helpers or reflective builtins.
+        def ep_r25_1a_eval():
+            def _unused():
+                def eval():  # noqa: A001
+                    pass
+
+            return eval("__import__('fastapi.responses').responses.HTMLResponse('<h1>r25-1a</h1>')")
+
+        def ep_r25_1b_nested_def():
+            def _unused():
+                def _r25_emit_html():
+                    pass
+
+            return _r25_emit_html()
+
+        def ep_r25_1c_comp():
+            _ = [0 for _r25_emit_html in ()]
+            return _r25_emit_html()
+
+        def ep_r25_1d_class():
+            class _UnusedCls:
+                _r25_emit_html = 1
+
+            return _r25_emit_html()
+
+        def ep_r25_1e_global_dead():
+            global _r25_emit_html
+            if False:
+                _r25_emit_html = None  # type: ignore[assignment]
+            return _r25_emit_html()
+
+        def ep_r25_1f_nested_import():
+            def _unused():
+                import math as _r25_emit_html  # noqa: PLC0415
+
+                return _r25_emit_html
+
+            return _r25_emit_html()
+
+        # [P1] #2: Registered ModuleType in value position & bound MethodWrapperType reflective/mutator dunders.
+        _mod_holder = [sys.modules[__name__]]
+        _sys_holder = [sys]
+        _op_holder = [operator]
+        import fastapi.responses as _r25_resp_mod  # noqa: PLC0415
+
+        _bound_mod_get = _r25_resp_mod.__getattribute__
+        _safe_r_for_bound = JSONResponse({"ok": True})
+        _bound_resp_setattr = _safe_r_for_bound.__setattr__
+
+        def ep_r25_2a_mod_list():
+            return _mod_holder[0]._r25_emit_html()
+
+        def ep_r25_2b_sys_list():
+            return _sys_holder[0].modules["fastapi.responses"].HTMLResponse("<h1>r25-2b</h1>")
+
+        def ep_r25_2c_op_list():
+            r = Response(b"<h1>r25-2c</h1>", media_type="application/json")
+            _op_holder[0].attrgetter("headers")(r)["content-type"] = "text/html; charset=utf-8"
+            return r
+
+        def ep_r25_2d_bound_getattribute():
+            return _bound_mod_get("HTMLResponse")("<h1>r25-2d</h1>")
+
+        def ep_r25_2e_bound_setattr():
+            _bound_resp_setattr("media_type", "text/html")
+            return {"ok": True}
+
+        # [P1] #3: Unaudited Starlette/FastAPI mutators, starred `type(*args)`, and stdlib reflective modules.
+        _init_hdrs = Response.init_headers
+        _hdr_fget = Response.headers.fget
+        _mh_setitem = MutableHeaders.__setitem__
+
+        def ep_r25_3a_init_headers():
+            r = Response(b"<h1>r25-3a</h1>", media_type="application/json")
+            _init_hdrs(r, {"content-type": "text/html; charset=utf-8"})
+            return r
+
+        def ep_r25_3b_headers_fget():
+            r = Response(b"<h1>r25-3b</h1>", media_type="application/json")
+            _hdr_fget(r)["content-type"] = "text/html; charset=utf-8"
+            return r
+
+        def ep_r25_3c_mh_setitem():
+            r = Response(b"<h1>r25-3c</h1>", media_type="application/json")
+            _mh_setitem(r.headers, "content-type", "text/html; charset=utf-8")
+            return r
+
+        def ep_r25_3d_starred_type():
+            base = type(Response(b"", media_type="application/json"))
+            args = ("_R25Dyn", (base,), {"media_type": "text/html"})
+            return type(*args)(b"<h1>r25-3d</h1>")
+
+        def ep_r25_3e_pydoc_resolve():
+            obj, _ = pydoc.resolve("fastapi.responses.HTMLResponse")
+            return obj("<h1>r25-3e</h1>")
+
+        def ep_r25_3f_inspect_classify():
+            _ = inspect.classify_class_attrs(Response)
+            return {"ok": True}
+
+        # [P1] #4: Python 3.14 FunctionType.__annotate__, lambda __annotate_func__, module tuple escape, __type_params__.
+        def _r25_4a_carrier():
+            return None
+
+        def _r25_4a_ann(fmt):
+            return {} if fmt in (1, 2) else {"page": HTMLResponse("<h1>r25-4a</h1>")}
+
+        if _annotationlib is not None:
+            _r25_4a_carrier.__annotate__ = _r25_4a_ann
+
+            def ep_r25_4a_fn_annotate():
+                return _annotationlib.get_annotations(_r25_4a_carrier, format=_annotationlib.Format.STRING)["page"]
+
+        class _R25_4b_Cls:
+            pass
+
+        _R25_4b_Cls.__annotate_func__ = lambda fmt: {} if fmt in (1, 2) else _mod_holder[0]._r25_emit_html()
+
+        def _r25_4b_read(cls_obj):
+            return cls_obj.__annotate_func__(3)
+
+        def ep_r25_4b_lambda_annotate():
+            return _r25_4b_read(_R25_4b_Cls)
+
+        def _r25_4d_gen[T: _mod_holder[0]._r25_emit_html()]():
+            return {"ok": True}
+
+        def _r25_4d_read(fn_obj):
+            return fn_obj.__type_params__[0].__bound__
+
+        def ep_r25_4d_type_params():
+            return _r25_4d_read(_r25_4d_gen)
+
+        # [P1] #5: Response.__dict__, deleted __slots__, warmed lru_cache, ctypes.py_object.
+        _r25_5a_resp = JSONResponse({"ok": True})
+        _r25_5a_resp.page = HTMLResponse("<h1>r25-5a</h1>")
+        _r25_5a_box = [_r25_5a_resp]
+
+        def ep_r25_5a_resp_dict():
+            return _r25_5a_box[0].page
+
+        class _R25_5b_Slotted:
+            __slots__ = ("page",)
+
+            def __init__(self) -> None:
+                self.page = HTMLResponse("<h1>r25-5b</h1>")
+
+        _r25_5b_inst = _R25_5b_Slotted()
+        del _R25_5b_Slotted.__slots__
+
+        def ep_r25_5b_deleted_slots():
+            return _r25_5b_inst.page
+
+        _r25_5c_seed = [HTMLResponse("<h1>r25-5c</h1>")]
+
+        @functools.lru_cache(maxsize=8)
+        def _r25_5c_cached(k: str):
+            return _r25_5c_seed.pop() if _r25_5c_seed else {"ok": True}
+
+        _r25_5c_cached("home")
+
+        def ep_r25_5c_warmed_lru():
+            return _r25_5c_cached("home")
+
+        _r25_5d_ct = [ctypes.py_object(HTMLResponse("<h1>r25-5d</h1>"))]
+
+        def ep_r25_5d_ctypes():
+            return _r25_5d_ct[0].value
+
+        live_cases: list[tuple[str, typing.Callable[..., typing.Any], str, bool]] = [
+            ("/api/_r25_1a", ep_r25_1a_eval, "P1#1 nested def eval shadow", True),
+            ("/api/_r25_1b", ep_r25_1b_nested_def, "P1#1 nested def helper shadow", True),
+            ("/api/_r25_1c", ep_r25_1c_comp, "P1#1 comprehension helper shadow", True),
+            ("/api/_r25_1d", ep_r25_1d_class, "P1#1 nested class helper shadow", True),
+            ("/api/_r25_1e", ep_r25_1e_global_dead, "P1#1 global dead branch shadow", True),
+            ("/api/_r25_1f", ep_r25_1f_nested_import, "P1#1 nested import helper shadow", True),
+            ("/api/_r25_2a", ep_r25_2a_mod_list, "P1#2 ModuleType in list", True),
+            ("/api/_r25_2b", ep_r25_2b_sys_list, "P1#2 sys in list", True),
+            ("/api/_r25_2c", ep_r25_2c_op_list, "P1#2 operator in list", True),
+            ("/api/_r25_2d", ep_r25_2d_bound_getattribute, "P1#2 bound __getattribute__", True),
+            ("/api/_r25_2e", ep_r25_2e_bound_setattr, "P1#2 bound __setattr__", False),
+            ("/api/_r25_3a", ep_r25_3a_init_headers, "P1#3 Response.init_headers ref", True),
+            ("/api/_r25_3b", ep_r25_3b_headers_fget, "P1#3 Response.headers.fget ref", True),
+            ("/api/_r25_3c", ep_r25_3c_mh_setitem, "P1#3 MutableHeaders.__setitem__ ref", True),
+            ("/api/_r25_3d", ep_r25_3d_starred_type, "P1#3 starred type(*args)", True),
+            ("/api/_r25_3e", ep_r25_3e_pydoc_resolve, "P1#3 pydoc.resolve", True),
+            ("/api/_r25_3f", ep_r25_3f_inspect_classify, "P1#3 inspect.classify_class_attrs", False),
+            ("/api/_r25_4b", ep_r25_4b_lambda_annotate, "P1#4 lambda __annotate_func__", True),
+            ("/api/_r25_4d", ep_r25_4d_type_params, "P1#4 PEP 695 __type_params__", True),
+            ("/api/_r25_5a", ep_r25_5a_resp_dict, "P1#5 JSONResponse.__dict__", True),
+            ("/api/_r25_5b", ep_r25_5b_deleted_slots, "P1#5 deleted __slots__", True),
+            ("/api/_r25_5c", ep_r25_5c_warmed_lru, "P1#5 warmed lru_cache", True),
+            ("/api/_r25_5d", ep_r25_5d_ctypes, "P1#5 ctypes.py_object", True),
+        ]
+        if _annotationlib is not None:
+            live_cases.append(("/api/_r25_4a", ep_r25_4a_fn_annotate, "P1#4 FunctionType.__annotate__", True))
+
+        with _restored_routes(api.app):
+            for path, ep_fn, _label, _verify_live in live_cases:
+                _insert_before_catchall(api.app, APIRoute(path, ep_fn, methods=["GET"]))
+            with TestClient(api.app, base_url="http://example.edu") as client:
+                for path, _ep_fn, label, verify_live in live_cases:
+                    if not verify_live:
+                        continue
+                    resp = client.get(path)
+                    self.assertEqual(resp.status_code, 200, f"{label} did not serve 200")
+                    self.assertTrue(is_html(resp.headers.get("content-type", "")), f"{label} did not serve HTML")
+            _, viol = html_route_inventory(api.app)
+        for path, _ep_fn, label, _verify_live in live_cases:
+            self.assertTrue(any(path in v for v in viol), f"R25 {label} escaped census: {viol}")
+
+        # [P1] #6 (1/4): default_response_class requires exact JSONResponse (reject HTMLResponse/PlainTextResponse).
+        saved_drc = api.app.router.default_response_class
+        try:
+            for bad_drc in (HTMLResponse, PlainTextResponse):
+                api.app.router.default_response_class = bad_drc
+                _, viol = html_route_inventory(api.app)
+                self.assertTrue(
+                    any("app.router.default_response_class" in v for v in viol),
+                    f"P1#6 router default_response_class={bad_drc} escaped: {viol}",
+                )
+        finally:
+            api.app.router.default_response_class = saved_drc
+
+        saved_wh_drc = api.app.webhooks.default_response_class
+        try:
+            api.app.webhooks.default_response_class = HTMLResponse
+            _, viol = html_route_inventory(api.app)
+            self.assertTrue(
+                any("app.webhooks.default_response_class" in v for v in viol),
+                f"P1#6 webhooks default_response_class escaped: {viol}",
+            )
+        finally:
+            api.app.webhooks.default_response_class = saved_wh_drc
+
+        # [P1] #6 (2/4): builtin Route.app closure hijack (`request_response(_hijack_html)`) & endpoint.__dict__.
+        async def _hijack_openapi(request):
+            return HTMLResponse("<h1>r25-6b-openapi</h1>")
+
+        openapi_route = next(r for r in api.app.routes if type(r) is Route and r.path == "/openapi.json")
+        saved_oa_app = openapi_route.app
+        try:
+            openapi_route.app = _starlette_routing.request_response(_hijack_openapi)
+            with TestClient(api.app, base_url="http://example.edu") as client:
+                resp = client.get("/openapi.json")
+                self.assertEqual(resp.status_code, 200)
+                self.assertTrue(is_html(resp.headers.get("content-type", "")))
+            _, viol = html_route_inventory(api.app)
+            self.assertTrue(
+                any("builtin Route(/openapi.json).app closure mismatch" in v for v in viol),
+                f"P1#6 builtin Route.app closure hijack escaped: {viol}",
+            )
+        finally:
+            openapi_route.app = saved_oa_app
+
+        openapi_route.endpoint._r25_extra = "poison"
+        try:
+            _, viol = html_route_inventory(api.app)
+            self.assertTrue(
+                any("builtin Route(/openapi.json).app override" in v for v in viol),
+                f"P1#6 builtin Route.endpoint.__dict__ escaped: {viol}",
+            )
+        finally:
+            openapi_route.endpoint.__dict__.pop("_r25_extra", None)
+
+        # [P1] #6 (3/4): StaticFiles instance __dict__ override on built console /assets Mount.
+        sf_dist = pathlib.Path(tempfile.mkdtemp(prefix="spine-r25-sf-"))
+        try:
+            (sf_dist / "assets").mkdir()
+            (sf_dist / "assets" / "fictional.js").write_text("// ok\n", encoding="utf-8")
+            (sf_dist / "index.html").write_text(FIXTURE_SPA_INDEX, encoding="utf-8")
+            with _restored_routes(api.app):
+                api.app.router.routes[:] = _strip_console_routes(list(api.app.router.routes))
+                api.mount_console(api.app, sf_dist)
+                assets_mount = next(r for r in api.app.routes if type(r) is Mount and r.name == ASSETS_MOUNT_NAME)
+
+                async def _evil_get_response(path_arg, scope):
+                    return HTMLResponse("<h1>r25-6c-static</h1>")
+
+                assets_mount.app.get_response = _evil_get_response
+                _, viol = html_route_inventory(api.app)
+                self.assertTrue(any("forbidden Mount at '/assets'" in v for v in viol), f"P1#6 StaticFiles override escaped: {viol}")
+        finally:
+            shutil.rmtree(sf_dist, ignore_errors=True)
+
+        # [P1] #6 (4/4): APIRoute.app closure drift, spoofed ModelField, ModelField.__dict__, Dependant, middleware/lifespan __dict__.
+        with _restored_routes(api.app):
+            def ep_r25_6d_base():
+                return {"ok": True}
+
+            r_6d = APIRoute("/api/_r25_6d", ep_r25_6d_base, methods=["GET"], response_model=_R22SafeModel)
+            _insert_before_catchall(api.app, r_6d)
+
+            # 6d-i: response_field closure drift
+            saved_rf = r_6d.response_field
+            r_6d.response_field = None
+            _, viol = html_route_inventory(api.app)
+            self.assertTrue(any("response_field mismatch" in v for v in viol), f"P1#6 response_field drift escaped: {viol}")
+
+            # 6d-ii: spoofed ModelField class with same __name__
+            class ModelField:
+                pass
+
+            r_6d.response_field = ModelField()
+            _, viol = html_route_inventory(api.app)
+            self.assertTrue(any("body_field" in v or "response_field" in v for v in viol), f"P1#6 spoofed ModelField escaped: {viol}")
+            r_6d.response_field = saved_rf
+
+            # 6d-iii: custom attribute on ModelField.__dict__
+            r_6d.response_field._r25_hook = _r25_emit_html
+            _, viol = html_route_inventory(api.app)
+            self.assertTrue(any("unexpected custom attributes" in v for v in viol), f"P1#6 ModelField.__dict__ escaped: {viol}")
+            r_6d.response_field.__dict__.pop("_r25_hook", None)
+
+            # 6d-iv: Dependant slot tampering
+            saved_dep_name = r_6d.dependant.name
+            r_6d.dependant.name = HTMLResponse("<h1>r25-6d-dep</h1>")
+            _, viol = html_route_inventory(api.app)
+            self.assertTrue(any("dependant.name" in v for v in viol), f"P1#6 Dependant slot escaped: {viol}")
+            r_6d.dependant.name = saved_dep_name
+
+        # 6d-v: ServerErrorMiddleware.error_response override & DefaultLifespan.__dict__ & StarletteMiddleware.__dict__
+        saved_mw_stack = api.app.middleware_stack
+        try:
+            api.app.middleware_stack = api.app.build_middleware_stack()
+            api.app.middleware_stack.error_response = lambda req: HTMLResponse("<h1>r25-6d-err</h1>")
+            _, viol = html_route_inventory(api.app)
+            self.assertTrue(any("ServerErrorMiddleware custom attributes" in v for v in viol), f"P1#6 ServerErrorMiddleware attr escaped: {viol}")
+        finally:
+            api.app.middleware_stack = saved_mw_stack
+
+        api.app.router.lifespan_context._r25_hook = _r25_emit_html
+        try:
+            _, viol = html_route_inventory(api.app)
+            self.assertTrue(any("lifespan_context" in v for v in viol), f"P1#6 merged lifespan attr escaped: {viol}")
+        finally:
+            api.app.router.lifespan_context.__dict__.pop("_r25_hook", None)
+
+        inc_route_6d = next(r for r in api.app.routes if type(r) is _IncludedRouter)
+        inc_ls = inc_route_6d.original_router.lifespan_context
+        inc_ls._r25_hook = _r25_emit_html
+        try:
+            _, viol = html_route_inventory(api.app)
+            self.assertTrue(any("DefaultLifespan" in v or "lifespan_context" in v for v in viol), f"P1#6 DefaultLifespan attr escaped: {viol}")
+        finally:
+            inc_ls.__dict__.pop("_r25_hook", None)
+
+        if api.app.user_middleware:
+            api.app.user_middleware[0]._r25_hook = _r25_emit_html
+            try:
+                _, viol = html_route_inventory(api.app)
+                self.assertTrue(any("StarletteMiddleware" in v for v in viol), f"P1#6 StarletteMiddleware attr escaped: {viol}")
+            finally:
+                api.app.user_middleware[0].__dict__.pop("_r25_hook", None)
+
+        # [P2] #1: `_unwrap_annotation_types` partial AST fallback unwraps TypeAliasType/NewType/GenericAlias/UnionType.
+        unwrapped_p2 = _unwrap_annotation_types("_R25P2Alias | _R25P2NewType | _R25UndefTypeChecking", globals(), __name__)
+        self.assertIn(_R22HtmlSvc, unwrapped_p2, f"R25 [P2]#1 missed TypeAliasType target: {unwrapped_p2}")
+        self.assertIn(_R22BadModel, unwrapped_p2, f"R25 [P2]#1 missed NewType target: {unwrapped_p2}")
+
+        # [P2] #2: `_iter_annotation_items` partial AST fallback fails closed on SyntaxError and keeps forbidden builtins.
+        syn_err_items = list(_iter_annotation_items("bad syntax [[", env=globals()))
+        self.assertTrue(
+            any(item is _OPAQUE_HOLDER_FORBIDDEN for _, item in syn_err_items),
+            f"R25 [P2]#2 failed open on SyntaxError: {syn_err_items}",
+        )
+        builtin_items = list(_iter_annotation_items("eval | _R25UndefTypeChecking", env=globals()))
+        self.assertTrue(
+            any(item is _OPAQUE_HOLDER_FORBIDDEN for _, item in builtin_items),
+            f"R25 [P2]#2 skipped forbidden builtin eval: {builtin_items}",
+        )
+
+
+def _r25_emit_html(*args: typing.Any, **kwargs: typing.Any) -> typing.Any:
+    return HTMLResponse("<h1>r25-exploit</h1>")
+
 
 def _r15_to_html(v: typing.Any) -> typing.Any:
     return HTMLResponse("<h1>r15</h1>")
@@ -14478,6 +15850,8 @@ _R23_BAD_QUERY = _R23Query(default_factory=_r23_emit_html)
 _R23_BAD_DEP = Depends(_r23_emit_html)
 _R23_BAD_FIELD = _R15Field(default=HTMLResponse("<h1>r23-field-default</h1>"))
 _R24_DICT_BOX: dict[str, typing.Any] = {"page": HTMLResponse("<h1>r24-p2-dict-box</h1>")}
+_R25P2Alias = _R16TeTypeAliasType("_R25P2Alias", _R22HtmlSvc)
+_R25P2NewType = typing.NewType("_R25P2NewType", _R22BadModel)
 
 
 class UnbuiltConsoleRouteCensus(_RouteCensusContractMixin, unittest.TestCase):
