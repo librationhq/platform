@@ -503,6 +503,44 @@ class CarrierSmsDedupLiveTests(unittest.TestCase):
         self.assertEqual(r3.status_code, 200, r3.text)
         self.assertEqual(self._counts()["reports"], 2)
 
+    def test_dd050_dedup_sql_failures_keep_emergency_and_stop_via_savepoint(self):
+        def abort_savepoint(cur, **_kwargs):
+            cur.execute("SELECT 1 FROM intake_meta.nonexistent_dd050_probe")
+
+        # Lookup SQL error aborts only its savepoint; 911 emergency report commits.
+        with mock.patch.object(sms_dedup, "lookup", side_effect=abort_savepoint):
+            r_911 = self._post(
+                {
+                    "from_number": PHONE_A,
+                    "body": "911 fire in west stairwell",
+                    "message_sid": "SM-dd050-live-911",
+                }
+            )
+        self.assertEqual(r_911.status_code, 200, r_911.text)
+        self.assertTrue(r_911.json()["emergency_redirect"])
+        self.assertEqual(self._counts()["reports"], 1)
+        self.assertEqual(self._counts()["dedup"], 0)
+
+        # Record SQL error aborts only its savepoint; STOP suppression still commits.
+        with mock.patch.object(sms_dedup, "record", side_effect=abort_savepoint):
+            r_stop = self._post(
+                {
+                    "from_number": PHONE_A,
+                    "body": "STOP",
+                    "message_sid": "SM-dd050-live-stop",
+                }
+            )
+        self.assertEqual(r_stop.status_code, 200, r_stop.text)
+        self.assertEqual(r_stop.json()["disposition"], "consent")
+        live_supp = self.conn.execute(
+            "SELECT suppressed, source FROM spine.channel_suppressions "
+            "WHERE tenant_id = %s AND channel = 'sms' AND endpoint = %s "
+            "AND superseded_at IS NULL",
+            (self.tenant, PHONE_A),
+        ).fetchone()
+        self.assertEqual(live_supp, (True, "sms_stop"))
+        self.assertEqual(self._counts()["dedup"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

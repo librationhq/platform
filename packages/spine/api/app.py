@@ -1246,23 +1246,47 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
                 # without asserting the session tenant reads EMPTY under an
                 # unset GUC, and "no match" would be silently false.
                 assert_session_tenant(cur, tenant_id)
-                if body.message_sid is not None:
-                    sms_dedup.lock_message(cur, tenant_id=tenant_id,
-                                           message_sid=body.message_sid)
-                    seen = sms_dedup.lookup(cur, tenant_id=tenant_id,
-                                            message_sid=body.message_sid)
+            dedup_sid = body.message_sid
+            if dedup_sid is not None:
+                seen = None
+                # DD-050: isolate replay lookup/lock in its own savepoint so
+                # any failure of the dedup table falls back to an id-less
+                # delivery rather than costing a report, STOP, or page.
+                try:
+                    with conn.transaction():
+                        with conn.cursor() as cur:
+                            sms_dedup.lock_message(
+                                cur, tenant_id=tenant_id,
+                                message_sid=dedup_sid)
+                            seen = sms_dedup.lookup(
+                                cur, tenant_id=tenant_id,
+                                message_sid=dedup_sid)
+                except psycopg.Error as exc:
+                    logging.getLogger(__name__).warning(
+                        "sms: replay lookup failed (%s); handling as "
+                        "id-less delivery", type(exc).__name__)
+                    dedup_sid = None
+                else:
                     if seen is not None:
                         return SmsInboundOut(**seen)
             out = _dispatch_sms_inbound_tx(
                 conn, tenant_id=tenant_id, body=body, keyword=keyword)
-            if body.message_sid is not None:
-                with conn.cursor() as cur:
-                    sms_dedup.record(
-                        cur, tenant_id=tenant_id,
-                        message_sid=body.message_sid,
-                        disposition=out.disposition,
-                        reply=out.reply,
-                        emergency_redirect=out.emergency_redirect)
+            if dedup_sid is not None:
+                # DD-050: isolate replay persistence in its own savepoint so a
+                # write failure never rolls back a committed report or STOP.
+                try:
+                    with conn.transaction():
+                        with conn.cursor() as cur:
+                            sms_dedup.record(
+                                cur, tenant_id=tenant_id,
+                                message_sid=dedup_sid,
+                                disposition=out.disposition,
+                                reply=out.reply,
+                                emergency_redirect=out.emergency_redirect)
+                except psycopg.Error as exc:
+                    logging.getLogger(__name__).warning(
+                        "sms: replay record failed (%s); delivery "
+                        "effect kept", type(exc).__name__)
             return out
 
 

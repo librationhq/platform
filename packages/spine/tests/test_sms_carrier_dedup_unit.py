@@ -25,8 +25,9 @@ Kill-table claims verified here:
   K6. Cross-kind replay (e.g., `STOP` ID replayed as emergency report, or
       report ID replayed as `STOP`) returns the original response with zero
       cross-kind side effect.
-  K7. Lock-before-lookup-before-write happens atomically in one transaction:
-      failure during `record()` rolls back the entire webhook transaction, and
+  K7. DD-050 savepoint isolation & ordering: `lock_message` precedes `lookup`,
+      and DB failures on dedup lookup/write roll back only their savepoint
+      and preserve reports, STOP, STOP ALL, HELP, INFO, and redirects;
       a savepoint isolates transient `ride_back._fictional` SQL errors.
   K8. Cross-tenant isolation: same `message_sid` under tenant B does not collide
       with or leak tenant A's recorded response, and unset/wrong GUC fails.
@@ -73,6 +74,8 @@ class _FakeDb:
         self.elevated = False
         self.matched = True
         self.fictional_error: Exception | None = None
+        self.lookup_error: Exception | None = None
+        self.record_error: Exception | None = None
 
     def make_conn(self) -> "_FakeConn":
         self.conn_opens += 1
@@ -80,12 +83,13 @@ class _FakeDb:
 
 
 class _FakeConn:
-    """Simulated psycopg3 autocommit connection with savepoints."""
+    """Simulated psycopg3 autocommit connection with savepoints & abort state."""
 
     def __init__(self, db: _FakeDb):
         self.db = db
         self.session_tenant: str | None = None
-        self._tx_stack: list[tuple[dict, list, list, list, list]] = []
+        self._tx_stack: list[tuple[dict, list, list, list, list, bool]] = []
+        self._aborted = False
 
     @contextmanager
     def transaction(self):
@@ -95,20 +99,24 @@ class _FakeConn:
             copy.deepcopy(self.db.consent_acts),
             copy.deepcopy(self.db.stop_all_acts),
             copy.deepcopy(self.db.lock_calls),
+            self._aborted,
         )
         self._tx_stack.append(snapshot)
         try:
             yield self
         except BaseException:
-            dedup, reports, consent, stop_all, locks = self._tx_stack.pop()
+            dedup, reports, consent, stop_all, locks, prev_aborted = self._tx_stack.pop()
             self.db.dedup = dedup
             self.db.reports = reports
             self.db.consent_acts = consent
             self.db.stop_all_acts = stop_all
             self.db.lock_calls = locks
+            self._aborted = prev_aborted
             raise
         else:
             self._tx_stack.pop()
+            if self._aborted and not self._tx_stack:
+                raise psycopg.errors.InFailedSqlTransaction("transaction aborted")
 
     @contextmanager
     def cursor(self):
@@ -134,7 +142,14 @@ class _FakeCursor:
         self._rows: list[tuple] = []
         self.rowcount = 0
 
+    def _fail_sql(self, exc: Exception):
+        if self.conn._tx_stack:
+            self.conn._aborted = True
+        raise exc
+
     def execute(self, sql: str, params=()):
+        if self.conn._tx_stack and self.conn._aborted:
+            raise psycopg.errors.InFailedSqlTransaction("transaction is aborted")
         norm = " ".join(sql.split())
         self._rows = []
         self.rowcount = 0
@@ -150,6 +165,8 @@ class _FakeCursor:
             self.db.trace.append(f"lock:{params[0]}:{params[1]}")
             return self
         if norm.startswith("SELECT disposition, reply, emergency_redirect FROM intake_meta.sms_inbound_dedup"):
+            if self.db.lookup_error is not None:
+                self._fail_sql(self.db.lookup_error)
             tenant_id, sid, clock = params
             eff = self.db.clock if clock is None else clock
             self.db.trace.append(f"lookup:{tenant_id}:{sid}")
@@ -160,6 +177,8 @@ class _FakeCursor:
                 ]
             return self
         if norm.startswith("INSERT INTO intake_meta.sms_inbound_dedup"):
+            if self.db.record_error is not None:
+                self._fail_sql(self.db.record_error)
             (
                 tenant_id,
                 sid,
@@ -605,16 +624,50 @@ class SmsCarrierDedupWebhookUnitTests(unittest.TestCase):
         self.assertEqual(len(self.db.reports), 1)
         self.assertEqual(self.db.reports[0]["tenant_id"], T2)
 
-    def test_lock_precedes_lookup_and_record_failure_rolls_back_atomically(self):
-        with mock.patch.object(sms_dedup, "record", side_effect=RuntimeError("boom")):
-            with TestClient(api.app, raise_server_exceptions=False) as strict:
-                r = strict.post(
-                    "/webhooks/sms/inbound",
-                    json={"from_number": PHONE_A, "body": "Door broken", "message_sid": "SM-rollback"},
-                )
-                self.assertEqual(r.status_code, 500)
-        self.assertEqual(self.db.reports, [])
+    def test_lock_precedes_lookup_and_dd050_savepoint_fallback(self):
+        # DD-050: lookup failure falls back to id-less delivery for 911, STOP, INFO.
+        self.db.lookup_error = psycopg.errors.UndefinedTable(
+            'relation "intake_meta.sms_inbound_dedup" does not exist'
+        )
+        r_911 = self._post(
+            {"from_number": PHONE_A, "body": "911 fire", "message_sid": "SM-dd050-l1"}
+        )
+        r_stop = self._post(
+            {"from_number": PHONE_A, "body": "STOP", "message_sid": "SM-dd050-l2"}
+        )
+        r_info = self._post(
+            {"from_number": PHONE_A, "body": "INFO", "message_sid": "SM-dd050-l3"}
+        )
+        self.assertEqual(r_911.status_code, 200)
+        self.assertTrue(r_911.json()["emergency_redirect"])
+        self.assertEqual(r_stop.status_code, 200)
+        self.assertEqual(r_info.status_code, 200)
+        self.assertEqual(r_info.json()["reply"], api.SMS_HELP_REPLY)
+        self.assertEqual(len(self.db.reports), 1)
+        self.assertEqual(len(self.db.consent_acts), 1)
+        self.db.lookup_error = None
+
+        # DD-050: write failure rolls back only its savepoint, preserving effects.
+        self.db.record_error = psycopg.errors.InsufficientPrivilege(
+            "permission denied for table sms_inbound_dedup"
+        )
+        r_rec_911 = self._post(
+            {"from_number": PHONE_A, "body": "911 gas leak", "message_sid": "SM-dd050-r1"}
+        )
+        r_rec_all = self._post(
+            {"from_number": PHONE_B, "body": "STOP ALL", "message_sid": "SM-dd050-r2"}
+        )
+        r_rec_help = self._post(
+            {"from_number": PHONE_A, "body": "HELP", "message_sid": "SM-dd050-r3"}
+        )
+        self.assertEqual(r_rec_911.status_code, 200)
+        self.assertTrue(r_rec_911.json()["emergency_redirect"])
+        self.assertEqual(r_rec_all.status_code, 200)
+        self.assertEqual(r_rec_help.status_code, 200)
+        self.assertEqual(len(self.db.reports), 3)
+        self.assertEqual(len(self.db.stop_all_acts), 1)
         self.assertEqual(self.db.dedup, {})
+        self.db.record_error = None
         self.db.trace.clear()
 
         r_ok = self._post(
