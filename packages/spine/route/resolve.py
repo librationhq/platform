@@ -396,7 +396,7 @@ def _positive_minutes(value) -> timedelta | None:
     return None when absent, non-numeric, boolean, non-finite, or non-positive."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
-    if not math.isfinite(value) or value <= 0:
+    if (isinstance(value, float) and not math.isfinite(value)) or value <= 0:
         return None
     try:
         td = timedelta(minutes=value)

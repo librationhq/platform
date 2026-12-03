@@ -191,7 +191,10 @@ class RouteClockResolutionTest(unittest.TestCase):
             self.assertFalse(any(e == "governed_by" for _s, e, _d in got.rule_path))
 
     def test_K7_non_positive_or_malformed_policy_numbers_fall_back_safely(self):
-        bad_values = (0, -2, True, False, "2", float("nan"), float("inf"), 1e20)
+        bad_values = (
+            0, -2, True, False, "2", float("nan"), float("inf"), 1e20,
+            10**400, -(10**400),
+        )
         for bad in bad_values:
             with self.subTest(bad_ack=bad):
                 got = self._resolve(
@@ -206,6 +209,14 @@ class RouteClockResolutionTest(unittest.TestCase):
                     policy_attrs={"ack_minutes": {"critical": 2},
                                   "sla_minutes": {"critical": bad}})
                 self.assertEqual(got.ack_deadline, ODD + timedelta(minutes=2))
+                self.assertEqual(got.accepted_sla, FALLBACK_SLA)
+
+            with self.subTest(bad_sla_only=bad):
+                got = self._resolve(
+                    policy_attrs={"ack_minutes": {},
+                                  "sla_minutes": {"critical": bad}})
+                self.assertGreater(got.ack_deadline, ODD)
+                self.assertEqual(got.ack_deadline, ODD + FALLBACK_ACK)
                 self.assertEqual(got.accepted_sla, FALLBACK_SLA)
 
         with self.subTest("non-dict ack_minutes still keeps tighter sla"):
