@@ -61,8 +61,24 @@ def road_tests(tree):
                   and n[5:-3].replace("_", "a").isalnum())
 
 
+GIT_STORE_ENV = (
+    "GIT_DIR",
+    "GIT_COMMON_DIR",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_WORK_TREE",
+    "GIT_REPLACE_REF_BASE",
+)
+
+
+def _git_env(**extra):
+    env = {k: v for k, v in os.environ.items() if k not in GIT_STORE_ENV}
+    env.update(extra)
+    return env
+
+
 def _git(tree, *args):
-    return subprocess.run(["git", "-C", tree, *args], capture_output=True)
+    return subprocess.run(["git", "-C", tree, *args], capture_output=True, env=_git_env())
 
 
 def change(tree, base, history=None):
@@ -103,7 +119,7 @@ def on_main(repo, start, name, *, local_only=False):
     it cannot be read (in the workflow's history checkout a file the change altered has no content there)."""
     if not start:
         return None
-    env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
+    env = _git_env(GIT_TERMINAL_PROMPT="0")
     if local_only:
         env["GIT_NO_LAZY_FETCH"] = "1"
     done = subprocess.run(["git", "-C", repo, "show", f"{start}:{name}"], capture_output=True, env=env)
@@ -149,7 +165,7 @@ def tree_after(repo, start, changes):
     """The paths of the tree after the change: the tree it starts from (names only, from git's tree objects; no
     file is read and nothing is fetched), less what it deletes, plus what it adds."""
     listed = subprocess.run(["git", "-C", repo, "ls-tree", "-r", "-z", "--name-only", "--end-of-options", start],
-                            capture_output=True, env=dict(os.environ, GIT_NO_LAZY_FETCH="1"))
+                            capture_output=True, env=_git_env(GIT_NO_LAZY_FETCH="1"))
     if listed.returncode != 0:
         raise RuntimeError("the tree the change starts from cannot be listed")
     paths = {os.fsdecode(p) for p in listed.stdout.split(b"\0") if p}
@@ -170,7 +186,7 @@ def link_targets(repo, start, history):
         _old_mode, new_mode, _old, new, _status = tok[i].decode("ascii", "replace").lstrip(":").split()
         if new_mode == "120000":
             size = subprocess.run(["git", "-C", repo, "cat-file", "-s", new], capture_output=True,
-                                  env=dict(os.environ, GIT_NO_LAZY_FETCH="1"))
+                                  env=_git_env(GIT_NO_LAZY_FETCH="1"))
             out[os.fsdecode(tok[i + 1])] = int(size.stdout) if size.returncode == 0 else None
     return out
 
@@ -354,11 +370,18 @@ def _is_git_repo(path):
         return False
     if os.path.lexists(os.path.join(path, ".git")):
         return True
-    return agent_objects.git(path, "rev-parse", "--git-dir", check=False).returncode == 0
+    proc = agent_objects.git(path, "rev-parse", "--git-dir", check=False)
+    if proc.returncode == 0:
+        return True
+    if proc.returncode == 128 and b"not a git repository (or any" in proc.stderr:
+        return False
+    raise ValueError("local Git operation refused or incomplete")
 
 
 def check_objects(tree, history=None, base_tests=None):
     try:
+        if any(name in os.environ for name in GIT_STORE_ENV):
+            raise ValueError("environment redirects Git object store")
         repos = []
         seen_stores = set()
         for candidate in (tree, history, base_tests):
@@ -366,7 +389,7 @@ def check_objects(tree, history=None, base_tests=None):
                 continue
             resolved = os.path.abspath(candidate)
             common = agent_objects.git(resolved, "rev-parse", "--path-format=absolute", "--git-common-dir")
-            store = os.path.realpath(os.fsdecode(common.stdout.rstrip(b"\n")))
+            store = os.path.realpath(os.fsdecode(common.stdout.removesuffix(b"\n")))
             if store not in seen_stores:
                 seen_stores.add(store)
                 repos.append(resolved)
@@ -379,9 +402,12 @@ def check_objects(tree, history=None, base_tests=None):
     if failures:
         return "FAIL", "; ".join(failures)
     oks = [words for status, words in results if status == "ok"]
+    notes = list(dict.fromkeys(words for status, words in results if status == "note"))
+    if oks and notes:
+        return "note", "; ".join(oks + notes)
     if oks:
         return "ok", "; ".join(oks)
-    return "note", results[0][1]
+    return "note", "; ".join(notes)
 
 
 def main(argv=None):

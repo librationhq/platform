@@ -32,11 +32,20 @@ def git(repo, *args, check=True):
     return proc
 
 
+def _no_duplicate_keys(pairs):
+    obj = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError("duplicate key in object approval")
+        obj[key] = value
+    return obj
+
+
 def approval(path, pin):
     raw = path.read_bytes()
     if not SHA256.fullmatch(pin) or hashlib.sha256(raw).hexdigest() != pin:
         raise ValueError("unverified object approval")
-    spec = json.loads(raw)
+    spec = json.loads(raw, object_pairs_hook=_no_duplicate_keys)
     if not isinstance(spec, dict) or set(spec) != {"version", "bundle_sha256", "objects", "restricted", "refs"}:
         raise ValueError("invalid object approval fields")
     if type(spec["version"]) is not int or spec["version"] != 1 or not SHA256.fullmatch(spec["bundle_sha256"]):
@@ -59,8 +68,13 @@ def approval(path, pin):
 
 def inventory(repo):
     # Include unreachable objects. The separate-file lookup is metadata only.
-    alternates = git(repo, "rev-parse", "--path-format=absolute", "--git-path", "objects/info/alternates")
-    if os.path.lexists(os.fsdecode(alternates.stdout.rstrip(b"\n"))):
+    common = git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    alternates = Path(os.fsdecode(common.stdout.removesuffix(b"\n"))) / "objects" / "info" / "alternates"
+    try:
+        os.lstat(alternates)
+    except FileNotFoundError:
+        pass
+    else:
         raise ValueError("local inventory requires a self-contained object store")
     ids = git(repo, "cat-file", "--batch-all-objects", "--unordered", "--batch-check=%(objectname)").stdout
     return set(ids.decode("ascii").splitlines())
@@ -129,7 +143,7 @@ def sweep(repo, record=None, pin=None):
     if record is None:
         local = git(repo, "config", "--local", "--get", SETTING, check=False)
         common = git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")
-        record = Path(os.fsdecode(common.stdout.rstrip(b"\n"))) / RECORD
+        record = Path(os.fsdecode(common.stdout.removesuffix(b"\n"))) / RECORD
         if local.returncode == 1 and not os.path.lexists(record):
             return "note", "no approved object inventory configured; coverage unavailable"
         if local.returncode:
