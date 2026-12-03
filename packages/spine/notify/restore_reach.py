@@ -885,12 +885,12 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
                 continue
             candidates.append((str(nid), member_ref, any_closed, all_closed,
                                any_dead, any_unknown, suppressions, live,
-                               False, ended_unsent))
+                               False, ended_unsent, no_phone))
         # a clock-ended notice's people (#483) carry no live channel: the
         # notice has ended, and design A owes each of them now
         candidates.extend(
             (nid, ref, False, False, False, False,
-             suppression_by_person.get((nid, ref)), False, True, False)
+             suppression_by_person.get((nid, ref)), False, True, False, False)
             for nid, ref in sorted(terminal_set))
         if not candidates:
             return []
@@ -903,7 +903,7 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
         # direct/named-notice call still raises the typed ValueError below.
         suppression_survives: dict[tuple[str, str], bool] = {}
         suppression_bad = set()
-        for (nid, member_ref, _, _, _, _, suppressions, _, _, _) in candidates:
+        for (nid, member_ref, _, _, _, _, suppressions, _, _, _, _) in candidates:
             if not suppressions:
                 continue
             try:
@@ -999,7 +999,8 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
                     f"({type(exc).__name__}); no task was opened")
     unreached = []
     for (nid, member_ref, any_closed, all_closed, any_dead, any_unknown,
-         suppressions, live, dispatch_ended, ended_unsent) in candidates:
+         suppressions, live, dispatch_ended, ended_unsent,
+         no_phone) in candidates:
         if nid in refused:
             # **THE REFUSAL SURFACES ITS PEOPLE, AND ALL OF THEM.** Not the
             # named ghost alone: with `_high_need` refused there is no
@@ -1034,13 +1035,16 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
             reason = ("channel_failed" if any_dead else
                       "outcome_unknown" if any_unknown else
                       "unreached_timeout")
-        elif (suppressions and not ended_unsent and (mark or not live)
+        elif (suppressions and (not ended_unsent or (mark and no_phone))
+              and (mark or not live)
               and suppression_survives[(nid, member_ref)]):
             # beside a live channel only for the high-need person whose
             # missing phone is the lapse (the founder, 24 Nov); otherwise
             # only when nothing of hers is live (#512, round one's F1), and
             # never when an ended non-confession notice withdrew every
-            # sendable leg unsent beside a mint suppression (#904)
+            # sendable leg unsent beside a mint suppression (#904), unless
+            # that missing phone on an overriding notice is itself the lapse
+            # for a high-need person (#937)
             reason = "endpoint_suppressed"
         else:
             continue

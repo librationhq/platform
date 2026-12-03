@@ -117,9 +117,10 @@ class RestoreReachEndedNoticeUnitTest(unittest.TestCase):
 
     def test_derive_selects_ended_unsent_column_and_skips_unsent_suppressions(
             self):
-        """#904: when an ended non-confession notice withdrew her sendable leg
-        unsent beside `no_endpoint`/`opted_out`, neither ordinary nor high-need
-        is tasked, even if `no_phone` is true."""
+        """#904: when an ended routine (non-overriding) non-confession notice
+        withdrew her sendable leg unsent beside `no_endpoint`/`opted_out`,
+        neither ordinary nor high-need is tasked (`no_phone` is always False
+        on a routine non-safety-adjacent notice)."""
         rows = [
             # (nid, member, reached, any_closed, all_closed, any_dead,
             #  any_unknown, suppressions, unknown, live, no_phone,
@@ -132,7 +133,7 @@ class RestoreReachEndedNoticeUnitTest(unittest.TestCase):
              None, False, False, True),
             (N1, "u-nell", False, False, True, False, False,
              ["no_endpoint", "notice resolved: never sent — done"],
-             None, False, True, True),
+             None, False, False, True),
             (N1, "u-opt", False, False, True, False, False,
              ["opted_out", "notice expired: never sent"],
              None, False, False, True),
@@ -145,6 +146,37 @@ class RestoreReachEndedNoticeUnitTest(unittest.TestCase):
         )
         self.assertIn("NOT bool_or(cn.harm_correction)", select_sql)
         self.assertIn(rr._UNSENT_BY_ITS_END, select_sql)
+
+    def test_overriding_ended_unsent_no_phone_tasks_high_need_not_ordinary(
+            self):
+        """Founder Decision #937 (`test_F2` / #868): on an overriding
+        non-confession notice (`no_phone=True`) whose immediate email stayed
+        queued and was withdrawn when the notice ended (`notice_resolved` or
+        `expired`), a high-need recipient with no phone is still tasked and
+        paged (`endpoint_suppressed`, `high_need=True`), while an ordinary
+        recipient in the same shape stays untasked."""
+        rows = [
+            # overriding notice resolved before email sent:
+            (N1, "u-hn-resolved", False, False, True, False, False,
+             ["no_endpoint", "notice resolved: never sent — done"],
+             None, False, True, True),
+            (N1, "u-ord-resolved", False, False, True, False, False,
+             ["no_endpoint", "notice resolved: never sent — done"],
+             None, False, True, True),
+            # overriding notice expired before email sent:
+            (N1, "u-hn-expired", False, False, True, False, False,
+             ["no_endpoint", "notice expired: never sent"],
+             None, False, True, True),
+            (N1, "u-ord-expired", False, False, True, False, False,
+             ["no_endpoint", "notice expired: never sent"],
+             None, False, True, True),
+        ]
+        out, _ = self._derive(rows, high={"u-hn-resolved", "u-hn-expired"})
+        got = {r["member_ref"]: (r["reason"], r["high_need"]) for r in out}
+        self.assertEqual(got, {
+            "u-hn-resolved": ("endpoint_suppressed", True),
+            "u-hn-expired": ("endpoint_suppressed", True),
+        })
 
     def test_controls_still_task_when_not_ended_unsent(self):
         """#904 controls: confession (ended_unsent=False), elevated no-phone
