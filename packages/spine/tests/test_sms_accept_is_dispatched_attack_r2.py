@@ -169,18 +169,12 @@ class SmsAcceptAttackR2(unittest.TestCase):
         self.assertEqual((self._tasks(notice), self._pages_for(notice)),
                          ({}, []))
 
-    # ── O3 · a held notice ended before it sent anything ──────────────────
-    @unittest.expectedFailure
+    # ── O3 · a held notice ended before it sent anything (#904) ───────────
     def test_O3_a_HELD_notice_RESOLVED_before_it_sends_tasks_NOBODY(self):
-        """EXPECTED_FAILURE: #904 (owner: the last inch, `restore_reach.py`; older than SMS-1): a notice a seat ends before it sent anything tasks a person with no email on file under `endpoint_suppressed`, because `_obligation_survives` reads her mint's `no_endpoint` as an obligation that outlives the end that withdrew her only sendable leg; her neighbour, to whom nothing was sent either, is untasked (#868's M5)
-        EXPECTED_FAILURE_PATH: packages/spine/notify/restore_reach.py
-
-        OPEN: a fault older than SMS-1 (before SMS-1 she was tasked even
-        earlier, at the mint); SMS-1's cure moved her task from the mint to
-        the end and neither made nor cured it. Ann has no email on file, Bo has both; a
-        routine notice is held for quiet hours and a seat resolves it before
-        anything sends. Property (#868's M2 and M5, `test_withdrawn_fallback`
-        test_c): a notice that sent nothing tasks nobody when it ends."""
+        """#904: a notice a seat ends before it sent anything tasks nobody —
+        a person with no email on file whose only sendable leg was withdrawn
+        unsent by the end stays untasked alongside her neighbour (#868's M2
+        and M5, `test_withdrawn_fallback` test_c)."""
         ann, bo = f"wf-ann-{wf._letters()}", f"wf-bo-{wf._letters()}"
         notice = self._held({ann: {"email": False}, bo: {}})
         self._resolve(notice)
