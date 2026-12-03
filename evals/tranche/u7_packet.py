@@ -25,13 +25,18 @@ def observe(output, authored):
             continue  # the receipt recognizer owns source comparison
         annotation = schema[name].annotation
         want = authored.get(name)
-        if annotation in (str, str | None) and isinstance(want, str) and isinstance(value, str):
-            fact["equals_authored"] = value == want
-        elif annotation is float and fact["kind"] == "number" and KINDS.get(type(want)) == "number":
-            fact["equals_authored"] = value == want
-        elif (annotation == list[str] and isinstance(want, list) and isinstance(value, list)
-              and all(isinstance(item, str) for item in want)
+        if want is None or isinstance(want, dict):
+            continue
+        if annotation in (str, str | None) and isinstance(value, str):
+            fact["equals_authored"] = isinstance(want, str) and value == want
+        elif annotation is float and fact["kind"] == "number":
+            fact["equals_authored"] = KINDS.get(type(want)) == "number" and value == want
+        elif (annotation == list[str] and isinstance(value, list)
               and all(isinstance(item, str) for item in value)):
             # U7's literal lists are unordered multisets; multiplicities matter.
-            fact["equals_authored"] = sorted(value) == sorted(want)
+            fact["equals_authored"] = (
+                isinstance(want, list)
+                and all(isinstance(item, str) for item in want)
+                and sorted(value) == sorted(want)
+            )
     return {"fields": fields}

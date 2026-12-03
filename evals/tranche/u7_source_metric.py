@@ -6,18 +6,27 @@ FIELD = "u7_fresh_source"
 ENROLLED = "u7_source_enrolled"
 
 
+def _non_empty_str(value):
+    return isinstance(value, str) and bool(value)
+
+
 def measure(capture, observation):
-    if (capture.get("status") != "observed" or u7_capture.FIELD not in capture
-            or not capture.get("report_id") or not capture.get("run_id")):
+    if (not isinstance(capture, dict) or not isinstance(observation, dict)
+            or capture.get("status") != "observed" or u7_capture.FIELD not in capture
+            or not all(_non_empty_str(capture.get(key)) for key in ("report_id", "run_id", "channel", "received"))):
         return "unavailable"
-    coverage = observation["coverage"]
+    coverage = observation.get("coverage")
     if coverage not in ("complete", "partial"):
         return "unavailable"
-    channels = observation["channels"]
-    instants = observation["instants"]
+    channels = observation.get("channels")
+    instants = observation.get("instants")
+    invalid = observation.get("invalid")
+    if (not isinstance(channels, (list, tuple)) or not isinstance(instants, (list, tuple))
+            or not isinstance(invalid, bool)):
+        return "unavailable"
     # The renderer and recognizer both emit canonical UTC. Text comparison
     # preserves every decimal place of an asserted instant.
-    if (observation["invalid"] or any(channel != capture["channel"] for channel in channels)
+    if (invalid or any(channel != capture["channel"] for channel in channels)
             or any(instant != capture["received"] for instant in instants)):
         return "wrong"
     if coverage == "partial":
@@ -53,3 +62,5 @@ def add_summary(checkpoint):
         counts["enrollment_unknown"] = unknown
     if any(counts.values()):
         checkpoint[FIELD] = {"n": counts["correct"] + counts["wrong"], **counts}
+    else:
+        checkpoint.pop(FIELD, None)
