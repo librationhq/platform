@@ -166,7 +166,14 @@ class CarrierSmsDedupLiveTests(unittest.TestCase):
         self.assertEqual(counts["dedup"], 3)
 
     def test_emergency_replay_creates_one_report_one_card_and_one_handoff_page(self):
-        gh.cutc_ratify(self)
+        # An isolated tenant has no ratified artifact (`artifact_missing`) and
+        # needs a configured on-call contact so `emergency_handoff` writes the
+        # owed manual emergency page on the first beat.
+        self.conn.execute(
+            "INSERT INTO spine.oncall_contacts (tenant_id, contact_ref) "
+            "VALUES (%s, %s)",
+            (self.tenant, "fictional-dedup-oncall"),
+        )
         _path, fake = gh.cutc_fake(self)
 
         e1 = self._post(
@@ -191,8 +198,8 @@ class CarrierSmsDedupLiveTests(unittest.TestCase):
         out = gh.cutc_beat(self, fake, "fictional-dedup-beat")
         self.assertIn("emergency_handoff", out)
         self.assertIn("page_delivery", out)
-        self.assertEqual(gh.cutc_episodes(self), 1)
-        self.assertEqual(len(gh.cutc_pages(self)), 1)
+        self.assertEqual(gh.cutc_episodes(self), 1, out)
+        self.assertEqual(len(gh.cutc_pages(self)), 1, out)
 
     def test_stop_start_stop_all_help_info_replay_and_stale_order(self):
         self._seed_member("dedup-member-a", PHONE_A, opted_out=False)

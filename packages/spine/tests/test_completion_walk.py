@@ -2255,8 +2255,8 @@ class CompletionWalk(unittest.TestCase):
                                      body=text, message_sid=message_sid)
         self.assertEqual(again.status_code, 200, again.text)
         [(made,)] = self.read(count, T1, text)
-        self.promise("#486", made == 1, f"one message delivered twice made "
-                     f"{made} reports")
+        self.assertEqual(made, 1, f"one message delivered twice made "
+                         f"{made} reports")
 
     def test_82_an_operator_act_sent_twice_is_applied_once(self):
         task, = self.need("r5_task")
