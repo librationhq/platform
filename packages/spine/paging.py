@@ -24,6 +24,12 @@ record request nobody answered past its clock (`record_requests`, subject
 once (`record_request_flood`), each subject a commitment under the request's
 salt, never its id; the lane, its words and its idempotence are
 unchanged.)*
+*(Corrected 2026-12-03, issue #1550: `_stale_arm` reads overdue rows in
+`ack_deadline, page_id` order and isolates each row's transaction so one
+refused row never holds up the pages behind it; a closed connection still
+re-raises out of the arm, and other refusals raise one summary after the
+loop naming each `<page_id>: <TypeName>` and constraint name, never the
+exception text.)*
 
 The charter, from the ruling itself: after hours the machine does ALL
 the work and holds NONE of the authority; urgent breaches page the
@@ -168,6 +174,9 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
             raise PageLanePartial(out, "; ".join(failed))
         return out
 
+    class StaleSealRefused(Exception):
+        """One or more overdue pages were refused a stale seal."""
+
     def _stale_arm():
         # ── the STALE arm, window-blind: overdue pages seal exactly once ──
         with conn.cursor() as cur:
@@ -176,41 +185,60 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
                 "       ack_deadline "
                 "FROM spine.pages WHERE tenant_id = %s "
                 "  AND acked_at IS NULL AND stale_sealed_at IS NULL "
-                "  AND ack_deadline < now()",
+                "  AND ack_deadline < now() "
+                "ORDER BY ack_deadline, page_id",
                 (tenant_id,))
             overdue = cur.fetchall()
+        refused: list[str] = []
         for page_id, subject_kind, subject_id, card_id, deadline in overdue:
-            with conn.transaction():
-                with conn.cursor() as cur:
-                    cur.execute(
-                        "UPDATE spine.pages SET stale_sealed_at = now() "
-                        "WHERE tenant_id = %s AND page_id = %s "
-                        "  AND stale_sealed_at IS NULL "
-                        "RETURNING page_id",
-                        (tenant_id, page_id))
-                    if cur.fetchone() is None:
-                        continue
-                    payload = {
-                        "page_id": str(page_id),
-                        "subject_kind": subject_kind,
-                        "subject_id": str(subject_id),
-                        "ack_deadline": deadline.isoformat(),
-                        # §8.4's honesty: the seal names the backup only
-                        # when the current roster names one, and says
-                        # `none_configured` otherwise; never a pretended NOC.
-                        "cascade": _cascade(cur, tenant_id),
-                        "_actor": {"type": "system_job",
-                                   "ref": "paging.sweep"}}
-                    if card_id is None:
-                        # card_scope's card-free arm (0120): a quarantine
-                        # page is the record's own machinery — system-scoped.
-                        payload["scope"] = "system"
-                    cur.execute(
-                        "INSERT INTO spine.event_staging (tenant_id, card_id, "
-                        "literal, payload) VALUES (%s, %s, %s, %s)",
-                        (tenant_id, card_id, "page.stale_escalated",
-                         json.dumps(payload)))
-            out["stale_pages"] += 1
+            try:
+                sealed = False
+                with conn.transaction():
+                    with conn.cursor() as cur:
+                        cur.execute(
+                            "UPDATE spine.pages SET stale_sealed_at = now() "
+                            "WHERE tenant_id = %s AND page_id = %s "
+                            "  AND stale_sealed_at IS NULL "
+                            "RETURNING page_id",
+                            (tenant_id, page_id))
+                        if cur.fetchone() is None:
+                            continue
+                        payload = {
+                            "page_id": str(page_id),
+                            "subject_kind": subject_kind,
+                            "subject_id": str(subject_id),
+                            "ack_deadline": deadline.isoformat(),
+                            # §8.4's honesty: the seal names the backup only
+                            # when the current roster names one, and says
+                            # `none_configured` otherwise; never a pretended NOC.
+                            "cascade": _cascade(cur, tenant_id),
+                            "_actor": {"type": "system_job",
+                                       "ref": "paging.sweep"}}
+                        if card_id is None:
+                            # card_scope's card-free arm (0120): a quarantine
+                            # page is the record's own machinery — system-scoped.
+                            payload["scope"] = "system"
+                        cur.execute(
+                            "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                            "literal, payload) VALUES (%s, %s, %s, %s)",
+                            (tenant_id, card_id, "page.stale_escalated",
+                             json.dumps(payload)))
+                        sealed = True
+                if sealed:
+                    out["stale_pages"] += 1
+            except Exception as exc:  # noqa: BLE001 — one row, never the arm
+                if conn.closed:
+                    raise
+                diag = getattr(exc, "diag", None)
+                constraint = getattr(diag, "constraint_name", None)
+                entry = f"{page_id}: {type(exc).__name__}"
+                if constraint:
+                    entry += f" ({constraint})"
+                refused.append(entry)
+        if refused:
+            raise StaleSealRefused(
+                f"{len(refused)} overdue page(s) refused stale seal: "
+                f"{', '.join(refused)}")
 
 
     _guarded('stale', _stale_arm)
