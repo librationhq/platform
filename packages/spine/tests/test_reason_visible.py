@@ -337,13 +337,22 @@ function hasDynamicScope(body) {
   return dynamic
 }
 
+function isReasonPropertyName(name) {
+  if (ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isNoSubstitutionTemplateLiteral(name)) {
+    return name.text === 'reason'
+  }
+  if (ts.isComputedPropertyName(name)) {
+    const expr = name.expression
+    return (ts.isStringLiteral(expr) || ts.isNoSubstitutionTemplateLiteral(expr)) && expr.text === 'reason'
+  }
+  return false
+}
+
 function isReasonObjectLiteral(node) {
   if (!ts.isObjectLiteralExpression(node)) return false
   return node.properties.some(prop => {
     if (ts.isShorthandPropertyAssignment(prop)) return prop.name.text === 'reason'
-    if (ts.isPropertyAssignment(prop)) {
-      return (ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name)) && prop.name.text === 'reason'
-    }
+    if (ts.isPropertyAssignment(prop)) return isReasonPropertyName(prop.name)
     return false
   })
 }
@@ -359,6 +368,11 @@ function isNetworkSink(node, symbolAt, fileFetchHelpers) {
   }
   if (ts.isPropertyAccessExpression(node)) {
     const name = node.name.text
+    if (name === 'fetch' || name === 'sendBeacon') return true
+  }
+  if (ts.isElementAccessExpression(node) && node.argumentExpression
+      && (ts.isStringLiteral(node.argumentExpression) || ts.isNoSubstitutionTemplateLiteral(node.argumentExpression))) {
+    const name = node.argumentExpression.text
     if (name === 'fetch' || name === 'sendBeacon') return true
   }
   return false
@@ -458,12 +472,23 @@ function isTimerScheduleCall(node) {
   return false
 }
 
-function isCreateElementCall(node) {
+function isCreateElementCall(node, symbolAt) {
   if (!ts.isCallExpression(node)) return false
   const expr = node.expression
-  if (ts.isIdentifier(expr) && (expr.text === 'createElement' || expr.text === 'cloneElement')) return true
+  if (ts.isIdentifier(expr)) {
+    if (expr.text === 'createElement' || expr.text === 'cloneElement') return true
+    if (namedImport(expr, symbolAt, 'react', 'createElement')
+        || namedImport(expr, symbolAt, 'react', 'cloneElement')) {
+      return true
+    }
+  }
   if (ts.isPropertyAccessExpression(expr) && (expr.name.text === 'createElement' || expr.name.text === 'cloneElement')) {
     return true
+  }
+  if (ts.isElementAccessExpression(expr) && expr.argumentExpression
+      && (ts.isStringLiteral(expr.argumentExpression) || ts.isNoSubstitutionTemplateLiteral(expr.argumentExpression))) {
+    const name = expr.argumentExpression.text
+    if (name === 'createElement' || name === 'cloneElement') return true
   }
   return false
 }
@@ -515,6 +540,9 @@ function analyzeCommitReach(componentNode, seedSymbols, symbolAt, checker, fileF
           const setSym = symbolAt(set.name)
           if (stSym && setSym) stateSetters.push([stSym, setSym])
         }
+      } else if (ts.isIdentifier(node.name) && isStateHookCall(node.initializer)) {
+        const sym = symbolAt(node.name)
+        if (sym) stateSetters.push([sym, sym])
       }
       for (const id of bindingIdentifiers(node.name)) {
         addDeps(symbolAt(id), node.initializer)
@@ -723,22 +751,17 @@ function parameterProps(component, names, symbolAt, assigned, dynamic) {
   return props
 }
 
-function checkUnreadableCommitCalls(componentNode, reach, filename, compName) {
+const DISABLEABLE_TAGS = new Set(['button', 'input', 'select', 'textarea'])
+
+function checkUnreadableCommitCalls(componentNode, reach, filename, compName, symbolAt) {
   visit(componentNode.body, node => {
-    if (isCreateElementCall(node) && node.arguments.some(arg => reach.exprReachesCommit(arg))) {
+    if (isCreateElementCall(node, symbolAt) && node.arguments.some(arg => reach.exprReachesCommit(arg))) {
       throw new Error(`${filename}: unreadable committing createElement call in ${compName}`)
     }
     if (ts.isJsxExpression(node) && node.expression
-        && (ts.isJsxElement(node.parent) || ts.isJsxFragment(node.parent))) {
-      function walkChild(n) {
-        if (ts.isJsxElement(n) || ts.isJsxSelfClosingElement(n) || ts.isJsxFragment(n)) return
-        if (ts.isFunctionLike(n)) return
-        if (ts.isCallExpression(n) && n.arguments.some(arg => reach.exprReachesCommit(arg, true))) {
-          throw new Error(`${filename}: unreadable committing render call in ${compName}`)
-        }
-        ts.forEachChild(n, walkChild)
-      }
-      walkChild(node.expression)
+        && (ts.isJsxElement(node.parent) || ts.isJsxFragment(node.parent))
+        && reach.exprReachesCommit(node.expression, true)) {
+      throw new Error(`${filename}: unreadable committing JSX expression in ${compName}`)
     }
   })
 }
@@ -787,8 +810,8 @@ function panelArming(filename, text) {
   function component(name, node, stable = true) {
     if (!node.body) return
     const names = localNames(node)
-    const assigned = assignedSymbols(node.body, symbolAt, checker)
-    const dynamic = hasDynamicScope(node.body)
+    const assigned = assignedSymbols(node, symbolAt, checker)
+    const dynamic = hasDynamicScope(node)
     const elements = jsxElements(node)
     const constants = localConstants(node, names)
     const hasDirectCommitSink = containsDirectCommitSink(node.body, symbolAt, fileFetchHelpers, new Set())
@@ -847,7 +870,7 @@ function panelArming(filename, text) {
     const nextVisited = new Set(visited)
     nextVisited.add(comp.node)
     const reach = analyzeCommitReach(comp.node, seedSymbols, symbolAt, checker, fileFetchHelpers)
-    checkUnreadableCommitCalls(comp.node, reach, filename, comp.name)
+    checkUnreadableCommitCalls(comp.node, reach, filename, comp.name, symbolAt)
     const edges = []
     for (const el of comp.elements) {
       const tagText = el.tag.getText()
@@ -857,9 +880,14 @@ function panelArming(filename, text) {
           || (!attr.spread && (/^on[A-Z]/.test(attr.name) || attr.name === 'action' || attr.name === 'formAction')
               && reach.exprReachesCommit(attr.expr))
           || (!attr.spread && attr.name === 'ref' && attr.expr
-              && [...collectReferencedSymbols(attr.expr, symbolAt, checker)].some(s => reach.commitRefs.has(s)))
+              && (reach.exprReachesCommit(attr.expr)
+                  || [...collectReferencedSymbols(attr.expr, symbolAt, checker)].some(s => reach.commitRefs.has(s))))
         )
         if (!commits) continue
+        if (!DISABLEABLE_TAGS.has(tagText)) {
+          edges.push([`${prefix}<${tagText}> (non-disableable element)`, ['atom', 'true', null]])
+          continue
+        }
         const dis = el.effective.get('disabled')
         if (!dis) {
           edges.push([`${prefix}<${tagText}> (no disabled gate)`, ['atom', 'true', null]])
@@ -880,7 +908,8 @@ function panelArming(filename, text) {
         }
         const child = ts.isIdentifier(el.tag) ? childComponents.get(symbolAt(el.tag)) : null
         const childCommitsDirectly = !!(child && !child.reason && child.hasDirectCommitSink)
-        if (!committingProps.length && !childCommitsDirectly) continue
+        const tagReachesCommit = reach.exprReachesCommit(el.tag)
+        if (!committingProps.length && !childCommitsDirectly && !tagReachesCommit) continue
         if (!child) {
           throw new Error(`${filename}: cannot inspect committing component <${tagText}> in ${comp.name}`)
         }
@@ -1417,6 +1446,119 @@ class ConsoleGateParser(unittest.TestCase):
                 "RecordRequests.tsx",
                 ("        aria-describedby={named.description} disabled={!ready || sending}\n",
                  "        aria-describedby={named.description} disabled={sending}\n"))
+
+    def test_attack_regressions_p1_and_p2_are_refused(self):
+        # P1-1: assignment or eval inside a parameter default initializer.
+        with self.subTest("P1-1: default-param assignment"):
+            with self.assertRaisesRegex(AssertionError, "ReleaseAct.*is NOT gated"):
+                self.check_edits(
+                    "Holds.tsx",
+                    ("  { ready, label, small, weightId, onCommit, children }:\n"
+                     "  { ready: boolean; label: string; small: string; weightId: string\n",
+                     "  { ready, label, small, weightId, onCommit, children, _m = (ready = true) }:\n"
+                     "  { ready: boolean; label: string; small: string; weightId: string; _m?: boolean\n"))
+        with self.subTest("P1-1: default-param eval"):
+            with self.assertRaisesRegex(AssertionError, "ReleaseAct.*is NOT gated"):
+                self.check_edits(
+                    "Holds.tsx",
+                    ("  { ready, label, small, weightId, onCommit, children }:\n"
+                     "  { ready: boolean; label: string; small: string; weightId: string\n",
+                     "  { ready, label, small, weightId, onCommit, children, _m = eval('ready = true') }:\n"
+                     "  { ready: boolean; label: string; small: string; weightId: string; _m?: unknown\n"))
+
+        anchor = ('          <span className="holdring" data-safety-motion aria-hidden="true" />\n'
+                  '        </button>\n')
+
+        # P1-2: `disabled` on a non-disableable element (<fieldset> / <div>) does not block onClick.
+        for tag in ("fieldset", "div"):
+            with self.subTest(f"P1-2: non-disableable <{tag}>"):
+                with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                    self.check_edits(
+                        "Quarantine.tsx",
+                        (anchor, anchor + f'        <{tag} disabled={{!ready}} onClick={{commit}}>Now</{tag}>\n'))
+
+        # P1-3: hoisted render helper, fetch-helper JSX call, and aliased createElement.
+        with self.subTest("P1-3: hoisted render helper"):
+            with self.assertRaisesRegex(ValueError, "unreadable committing"):
+                self.check_edits(
+                    "Quarantine.tsx",
+                    ("  const row = rowIds(q.quarantine_id)\n",
+                     "  const row = rowIds(q.quarantine_id)\n"
+                     "  const makeBtn = () => commit\n"),
+                    (anchor, anchor + "        {makeBtn() && null}\n"))
+        with self.subTest("P1-3: fetch-helper JSX call"):
+            with self.assertRaisesRegex(ValueError, "unreadable committing"):
+                self.check_edits(
+                    "Holds.tsx",
+                    ("function ReleaseAct(",
+                     "function bypassRender(url: string) { return post(url, { reason: 'x' }, '', (r) => r) }\n"
+                     "function ReleaseAct("),
+                    ("      </HoldToSign>\n",
+                     "      </HoldToSign>\n      {bypassRender(url) && null}\n"))
+        with self.subTest("P1-3: aliased createElement"):
+            with self.assertRaisesRegex(ValueError, "unreadable committing createElement"):
+                self.check_edits(
+                    "Quarantine.tsx",
+                    ("import { useCallback, useEffect, useRef, useState } from 'react'",
+                     "import { createElement as h, useCallback, useEffect, useRef, useState } from 'react'"),
+                    ("  const row = rowIds(q.quarantine_id)\n",
+                     "  const row = rowIds(q.quarantine_id)\n"
+                     "  const extra = h('button', { onClick: commit }, 'Now')\n"),
+                    (anchor, anchor + "        {extra}\n"))
+
+        # P1-4: DOM event-property assignment via ref (effect .onclick and callback ref).
+        with self.subTest("P1-4: effect ref .onclick"):
+            with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                self.check_edits(
+                    "Quarantine.tsx",
+                    ("  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)\n",
+                     "  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)\n"
+                     "  const bypassRef = useRef<HTMLButtonElement | null>(null)\n"
+                     "  useEffect(() => { if (bypassRef.current) bypassRef.current.onclick = commit }, [])\n"),
+                    (anchor, anchor + '        <button type="button" ref={bypassRef} disabled={sending}>Now</button>\n'))
+        with self.subTest("P1-4: callback ref .onclick"):
+            with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                self.check_edits(
+                    "Quarantine.tsx",
+                    (anchor, anchor + '        <button type="button" ref={(el) => { if (el) el.onclick = commit }} disabled={sending}>Now</button>\n'))
+
+        # P1-5: JSX member-expression component calling a file fetch helper.
+        with self.subTest("P1-5: JSX member-expression component"):
+            with self.assertRaisesRegex(ValueError, "cannot inspect committing component"):
+                self.check_edits(
+                    "Holds.tsx",
+                    ("function ReleaseAct(",
+                     "const UI = { Btn: () => <button type=\"button\" onClick={() => post('/x', {}, '', (r) => r)}>Now</button> }\n"
+                     "function ReleaseAct("),
+                    ("      </HoldToSign>\n",
+                     "      </HoldToSign>\n      <UI.Btn />\n"))
+
+        # P2-1: non-destructured useState + useEffect triggering commit.
+        with self.subTest("P2-1: non-destructured useState + useEffect"):
+            with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                self.check_edits(
+                    "Quarantine.tsx",
+                    ("  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)\n",
+                     "  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)\n"
+                     "  const goState = useState(false)\n"
+                     "  useEffect(() => { if (goState[0]) commit() }, [goState[0]])\n"),
+                    (anchor, anchor + '        <button type="button" disabled={sending} onClick={() => goState[1](true)}>Now</button>\n'))
+
+        # P2-2: bracket globalThis['fetch'] and computed { ['reason']: reason }.
+        with self.subTest("P2-2: bracket globalThis['fetch']"):
+            with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                self.check_edits(
+                    "Quarantine.tsx",
+                    (anchor, anchor
+                     + '        <button type="button" disabled={sending} '
+                     + 'onClick={() => globalThis["fetch"](route, { method: "POST" })}>Now</button>\n'))
+        with self.subTest("P2-2: computed { ['reason']: reason }"):
+            with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                self.check_edits(
+                    "Quarantine.tsx",
+                    (anchor, anchor
+                     + '        <button type="button" disabled={sending} '
+                     + 'onClick={() => JSON.stringify({ ["reason"]: reason })}>Now</button>\n'))
 
 
 class Acts(unittest.TestCase):
