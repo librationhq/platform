@@ -102,6 +102,17 @@ un-anchored.
         later submission's words are not kept (canon's identity collapse;
         door 5049's A7: a person's second, different claim inside the
         window is swallowed this way, said plainly);
+        (2026-12-03, issue #809, Sitting 3 D1 Option A + D2 Option (a):
+        ~~"the SAME IDENTITY collapses into her open, unanswered appeal"~~:
+        an open anchored contest no longer absorbs a later contest once a
+        campus directory seat has acted on her report's card since that
+        open contest began (`_seat_acted_since_sql`); calm new words then
+        open their own appeal, keep her words, and route by #651's rule
+        past every acting seat — and an identical calm repeat still skips
+        any open appeal where a seat not already contested on it acted
+        since it opened (`_same_words`). Where no seat acted in between,
+        calm words fold as before (F4). Same visibility on
+        `open_appeals` as first contests until #652.)
       - ANOTHER identity with the same content key (the report door
         damper's own `content_key` over the words, where and when, kept on
         0011's short clock in `intake_meta`, never in `concerns` — door
@@ -539,6 +550,91 @@ def _before_her_sql(moment: str, row_seq: str, since: str, seq: str) -> str:
             f"ELSE ({moment}, {row_seq}) < ({since}, {seq}) END)")
 
 
+def _after_her_sql(moment: str, row_seq: str, since: str, seq: str) -> str:
+    """WHETHER A STAGED ACT IS SINCE HER APPEAL OPENED (issue #809): the
+    strict complement of `_before_her_sql` in the sealed record's order,
+    `(moment, row_seq) > (since, seq)` (or `row_seq > seq` when `moment`
+    is still ahead of the database's clock)."""
+    return (f"(CASE WHEN {moment} > clock_timestamp() "
+            f"THEN {row_seq} > COALESCE({seq}, {_BEFORE_ANY_SEQ}) "
+            f"ELSE ({moment}, {row_seq}) > ({since}, "
+            f"COALESCE({seq}, {_BEFORE_ANY_SEQ})) END)")
+
+
+def _seat_acts_sql(card: str, since: str, seq: str, *, after: bool,
+                   skip_own_takeover: str | None = None,
+                   skip_contested_reopen: bool = False) -> str:
+    """Every seat act on `card` before (`after=False`) or since (`after=True`)
+    the appeal at `(since, seq)` opened, across all four schema sources
+    (`event_staging` human actors, `assign.assigned` assignees, mirrored
+    `assignment_states`, and `escalation_tasks.resolved_by`). When
+    `skip_own_takeover` is an appeal id SQL expression, a take-over of that
+    open appeal itself (`appeal.routed` carrying its `appeal_id`) is not
+    counted as an act on the report. When `skip_contested_reopen` is true,
+    a `card.reopened` by a seat already contested on that appeal is not
+    counted (`test_B2_calm_words_fold_as_before`), while every other act —
+    including `report.dispositioned`, `assign.assigned`, `notice.approved`,
+    `escalation_tasks.resolved_by`, and a reopen by an uncontested seat —
+    counts."""
+    staged_order = (_after_her_sql if after else _before_her_sql)(
+        "s.created_at", "s.staging_seq", since, seq)
+    row_v_order = (
+        f"(v.at >= {since} AND v.at <= clock_timestamp())" if after
+        else f"(v.at < {since} OR v.at > clock_timestamp())")
+    row_r_order = (
+        f"(r.resolved_at >= {since} AND r.resolved_at <= clock_timestamp())"
+        if after
+        else f"(r.resolved_at < {since} OR r.resolved_at > clock_timestamp())")
+    not_quarantined = (
+        "AND NOT EXISTS (SELECT 1 FROM spine.staging_quarantine q "
+        "  WHERE q.tenant_id = %(t)s "
+        "  AND q.staging_row->>'staging_id' = s.staging_id::text) ")
+    own_takeover = (
+        f"AND (s.literal <> 'appeal.routed' "
+        f"OR s.payload->>'appeal_id' IS DISTINCT FROM {skip_own_takeover}) "
+        if skip_own_takeover is not None else "")
+    contested_reopen = (
+        "AND (s.literal <> 'card.reopened' OR NOT EXISTS ("
+        "  SELECT 1 FROM ("
+        + _contested_sql(card, since, seq)
+        + ") b WHERE b.handle = s.payload->'_actor'->>'ref')) "
+        if skip_contested_reopen else "")
+    return (
+        "SELECT s.payload->'_actor'->>'ref' AS handle "
+        "FROM spine.event_staging s WHERE s.tenant_id = %(t)s "
+        f"AND s.card_id = {card} "
+        f"AND {staged_order} "
+        "AND s.payload->'_actor'->>'type' = 'human' "
+        "AND s.literal <> ALL(%(non_contested)s) "
+        + own_takeover
+        + contested_reopen
+        + not_quarantined
+        + "UNION SELECT s.payload->>'assignee' FROM spine.event_staging s "
+        f"WHERE s.tenant_id = %(t)s AND s.card_id = {card} "
+        "AND s.literal = 'assign.assigned' "
+        f"AND {staged_order} "
+        + not_quarantined
+        # round two's D4 and D1's class: a mirrored row's three named seats,
+        # each by its own moment (0049: an assigned row carries assigned_at;
+        # 0122: an acknowledgment carries its time with its name)
+        + "UNION SELECT v.ref FROM spine.assignment_states x "
+        "CROSS JOIN LATERAL (VALUES (x.assignee_ref, x.assigned_at), "
+        "  (x.assigned_by, x.assigned_at), "
+        "  (x.acknowledged_by, x.acknowledged_at)) v(ref, at) "
+        f"WHERE x.tenant_id = %(t)s AND x.card_id = {card} "
+        "AND v.ref IS NOT NULL "
+        f"AND {row_v_order} "
+        "AND NOT EXISTS (SELECT 1 FROM spine.event_staging ea "
+        "  WHERE ea.tenant_id = %(t)s AND ea.card_id = x.card_id "
+        "  AND ea.literal = 'assign.assigned' "
+        "  AND ea.payload->>'assignment_id' = x.assignment_id::text) "
+        # round two's D1: the clock answered on her card (ROW_ONLY_SEAT_ACTS)
+        "UNION SELECT r.resolved_by FROM spine.escalation_tasks r "
+        f"WHERE r.tenant_id = %(t)s AND r.card_id = {card} "
+        "AND r.resolved_by IS NOT NULL "
+        f"AND {row_r_order}")
+
+
 def _contested_sql(card: str, since: str, seq: str) -> str:
     """THE SEATS SHE CONTESTS ON ONE CARD, as SQL over `%(t)s` and
     `%(non_contested)s` (issue #651): `card`, `since` and `seq` are SQL expressions
@@ -589,41 +685,26 @@ def _contested_sql(card: str, since: str, seq: str) -> str:
     has the same reason). ponytail: no index reads the chain or the stage by
     card (0002); a campus with very many acts per tenant scans them, and the
     index is a migration of its own if that is ever measured to matter."""
+    return _seat_acts_sql(card, since, seq, after=False)
+
+
+def _seat_acted_since_sql(card: str, since: str, seq: str, *,
+                          appeal: str) -> str:
+    """Whether a campus directory seat (`spine.operators`) acted on `card`
+    since `appeal` at `(since, seq)` opened (issue #809, D1 Option A).
+    Ignores a take-over of `appeal` itself (`appeal.routed` for `appeal`)
+    and `card.reopened` by a seat already contested on `appeal`
+    (`test_B2_calm_words_fold_as_before`). Every other act — whether by a
+    fresh seat or an already-contested seat (`report.dispositioned`,
+    `assign.assigned`, `notice.approved`, `escalation_tasks.resolved_by`,
+    etc.) — counts identically for both `_SAME_IDENTITY_OPEN` /
+    `folds_her_next_contest` and `_same_words`."""
     return (
-        "SELECT s.payload->'_actor'->>'ref' AS handle "
-        "FROM spine.event_staging s WHERE s.tenant_id = %(t)s "
-        f"AND s.card_id = {card} "
-        "AND " + _before_her_sql("s.created_at", "s.staging_seq", since, seq)
-        + " "
-        "AND s.payload->'_actor'->>'type' = 'human' "
-        "AND s.literal <> ALL(%(non_contested)s) "
-        "AND NOT EXISTS (SELECT 1 FROM spine.staging_quarantine q "
-        "  WHERE q.tenant_id = %(t)s "
-        "  AND q.staging_row->>'staging_id' = s.staging_id::text) "
-        "UNION SELECT s.payload->>'assignee' FROM spine.event_staging s "
-        f"WHERE s.tenant_id = %(t)s AND s.card_id = {card} "
-        "AND s.literal = 'assign.assigned' "
-        "AND " + _before_her_sql("s.created_at", "s.staging_seq", since, seq)
-        + " "
-        # round two's D4 and D1's class: a mirrored row's three named seats,
-        # each by its own moment (0049: an assigned row carries assigned_at;
-        # 0122: an acknowledgment carries its time with its name)
-        "UNION SELECT v.ref FROM spine.assignment_states x "
-        "CROSS JOIN LATERAL (VALUES (x.assignee_ref, x.assigned_at), "
-        "  (x.assigned_by, x.assigned_at), "
-        "  (x.acknowledged_by, x.acknowledged_at)) v(ref, at) "
-        f"WHERE x.tenant_id = %(t)s AND x.card_id = {card} "
-        f"AND v.ref IS NOT NULL "
-        f"AND (v.at < {since} OR v.at > clock_timestamp()) "
-        "AND NOT EXISTS (SELECT 1 FROM spine.event_staging a "
-        "  WHERE a.tenant_id = %(t)s AND a.card_id = x.card_id "
-        "  AND a.literal = 'assign.assigned' "
-        "  AND a.payload->>'assignment_id' = x.assignment_id::text) "
-        # round two's D1: the clock answered on her card (ROW_ONLY_SEAT_ACTS)
-        "UNION SELECT r.resolved_by FROM spine.escalation_tasks r "
-        f"WHERE r.tenant_id = %(t)s AND r.card_id = {card} "
-        "AND r.resolved_by IS NOT NULL "
-        f"AND (r.resolved_at < {since} OR r.resolved_at > clock_timestamp())")
+        "EXISTS (SELECT 1 FROM ("
+        + _seat_acts_sql(card, since, seq, after=True,
+                         skip_own_takeover=appeal, skip_contested_reopen=True)
+        + ") k WHERE EXISTS (SELECT 1 FROM spine.operators o "
+        "WHERE o.tenant_id = %(t)s AND o.handle = k.handle))")
 
 
 def _contests(cur, tenant_id, card_id, since, seat,
@@ -866,20 +947,31 @@ def _same_words(cur, tenant_id, key, report_id=None, hit=False,
     # (round four's E4: ~~a.routed_to~~ the holder rule, `_HOLDER_SQL`:
     # the door's reply to a folded contest says a named human holds it only
     # while that seat is active, as her page does)
+    # (2026-12-03, issue #809: an identical calm anchored repeat applies
+    # the exact same `_seat_acted_since_sql` rule as `_SAME_IDENTITY_OPEN`
+    # / `folds_her_next_contest`, so a receipt form promised on `not-campus`
+    # is never swallowed here even when an already-contested seat acted)
     cur.execute(
         "SELECT a.appeal_id, a.card_id, " + _HOLDER_SQL + ", a.concerns, "
         "c.overlay, a.opened_by "
         "FROM spine.appeals a JOIN spine.cards c "
         "ON c.tenant_id = a.tenant_id AND c.card_id = a.card_id "
-        "WHERE a.tenant_id = %s AND a.state <> 'answered' "
-        "AND a.concerns->>'report_id' IS NOT DISTINCT FROM %s "
-        "AND a.created_at > now() - make_interval(secs => %s) "
-        "ORDER BY a.created_at, a.appeal_id"
+        "WHERE a.tenant_id = %(t)s AND a.state <> 'answered' "
+        "AND a.concerns->>'report_id' IS NOT DISTINCT FROM %(report_id)s "
+        "AND a.created_at > now() - make_interval(secs => %(window)s) "
+        + ("AND NOT " + _seat_acted_since_sql(
+            "a.card_id", "a.created_at",
+            _opened_seq_sql("a.appeal_id::text"),
+            appeal="a.appeal_id::text")
+           + " " if report_id is not None and not hit else "")
+        + "ORDER BY a.created_at, a.appeal_id"
         # #669: a seat's answer not yet committed is waited for, and an
         # appeal it answered drops out when the row is re-read
         + (" FOR SHARE OF a" if anchored_hit else ""),
-        (tenant_id, str(report_id) if report_id else None,
-         APPEAL_BURST["window_seconds"]))
+        {"t": tenant_id,
+         "report_id": str(report_id) if report_id else None,
+         "window": APPEAL_BURST["window_seconds"],
+         "non_contested": _NON_CONTESTED_ACTS})
     rows = cur.fetchall()
     # #669: an anchored hit folds into the newest true act (see above)
     for appeal_id, card, held_by, concerns, overlay, opened_by in (
@@ -904,16 +996,22 @@ def _same_words(cur, tenant_id, key, report_id=None, hit=False,
 
 
 #: THE IDENTITY LEG's match (`open_appeal`): an open, unanswered appeal on
-#: the same anchor, opened by the same identity, inside the burst. Spelled
-#: once, so the fold and her receipt's page (`folds_her_next_contest`,
-#: issue 1048) cannot drift apart. Parameters: tenant, report id or None,
-#: identity, window in seconds.
+#: the same anchor, opened by the same identity, inside the burst, and (when
+#: anchored on a report, #809 D1 Option A) with no campus directory seat act
+#: on its card since it opened. Spelled once, so the fold and her receipt's
+#: page (`folds_her_next_contest`, issue 1048) cannot drift apart. Named
+#: parameters: `t`, `report_id`, `by`, `window`, `non_contested`.
 _SAME_IDENTITY_OPEN = (
     "FROM spine.appeals a "
-    "WHERE a.tenant_id = %s AND a.state <> 'answered' "
-    "AND a.concerns->>'report_id' IS NOT DISTINCT FROM %s "
-    "AND a.opened_by = %s "
-    "AND a.created_at > now() - make_interval(secs => %s) ")
+    "WHERE a.tenant_id = %(t)s AND a.state <> 'answered' "
+    "AND a.concerns->>'report_id' IS NOT DISTINCT FROM %(report_id)s "
+    "AND a.opened_by = %(by)s "
+    "AND a.created_at > now() - make_interval(secs => %(window)s) "
+    "AND (NOT (a.concerns ? 'report_id') OR NOT "
+    + _seat_acted_since_sql("a.card_id", "a.created_at",
+                            _opened_seq_sql("a.appeal_id::text"),
+                            appeal="a.appeal_id::text")
+    + ") ")
 
 
 def folds_her_next_contest(cur, *, tenant_id: str, report_id: str) -> bool:
@@ -924,8 +1022,10 @@ def folds_her_next_contest(cur, *, tenant_id: str, report_id: str) -> bool:
     database's clock, as the fold's own. A contest whose words trip the
     wire steps the identity leg aside, so this says nothing of one."""
     cur.execute("SELECT EXISTS (SELECT 1 " + _SAME_IDENTITY_OPEN + ")",
-                (tenant_id, str(report_id), f"reporter-of:{report_id}",
-                 APPEAL_BURST["window_seconds"]))
+                {"t": tenant_id, "report_id": str(report_id),
+                 "by": f"reporter-of:{report_id}",
+                 "window": APPEAL_BURST["window_seconds"],
+                 "non_contested": _NON_CONTESTED_ACTS})
     return cur.fetchone()[0]
 
 
@@ -971,8 +1071,11 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                 "SELECT a.appeal_id, a.card_id, " + _HOLDER_SQL + ", "
                 "a.concerns->>'report_id' " + _SAME_IDENTITY_OPEN
                 + "ORDER BY a.created_at LIMIT 1",
-                (tenant_id, str(report_id) if report_id else None, by,
-                 APPEAL_BURST["window_seconds"]))
+                {"t": tenant_id,
+                 "report_id": str(report_id) if report_id else None,
+                 "by": by,
+                 "window": APPEAL_BURST["window_seconds"],
+                 "non_contested": _NON_CONTESTED_ACTS})
             held = cur.fetchone()
             if held is not None:
                 # the same identity: canon's collapse into her open appeal
