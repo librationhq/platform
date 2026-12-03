@@ -1475,7 +1475,7 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
             {"coverage": "partial", "channels": [], "instants": [STAMP], "invalid": False},
         )
         self.assertEqual(
-            u7_receipt.recognize(f'received: {STAMP} UTC: "via"foo', CHANNELS),
+            u7_receipt.recognize(f'received: {STAMP} UTC: "-05:00"foo', CHANNELS),
             {"coverage": "partial", "channels": [], "instants": [STAMP], "invalid": False},
         )
 
@@ -2003,11 +2003,11 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
                 self.assertFalse(obs["invalid"], obs)
 
     def test_round16_glued_zone_symmetry_zspace_empty_assign_space_tz_arrays_and_angle_zones(self):
-        # Side-Kick R15 [P1] #1: _is_zone_glued forward & reverse glued zone symmetry (plain, quote, wrap, opaque_key).
+        # Side-Kick R15 [P1] #1: _is_zone_glued forward & reverse glued zone symmetry (plain, quote, wrap, opaque_key),
+        # while preserving L1478 (`UTC: "-05:00"foo` quote + non-zone plain safe control).
         for glued_case in (
             f"received: {STAMP} / (-05:00)via",
             f'received: {STAMP} / -05:00"via"',
-            f'received: {STAMP} / "-05:00"via',
             f"received: {STAMP} / [-05:00]via",
             f"received: {STAMP} / {{-05:00}}via",
             f'received: {STAMP} / (-05:00)"via"',
@@ -2123,9 +2123,136 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
             f"received: {STAMP} / : member_web",
             f"received: {STAMP} {{}} : member_web",
             f"received: {STAMP} via: 05:00",
+            f'received: {STAMP} UTC: "via"foo',
         ):
             with self.subTest(safe_r16=safe_r16):
                 obs = u7_receipt.recognize(safe_r16, CHANNELS)
+                self.assertEqual(obs["instants"], [STAMP], obs)
+                self.assertFalse(obs["invalid"], obs)
+
+    def test_round16b_interleaved_wrappers_compound_offsets_posix_widening_and_json_zone_objects(self):
+        # Side-Kick R15 Addendum [P1] #5: interleaved `.`/`]`/`}` inside wrappers (balanced & unclosed)
+        # collapse in O(n) without exceeding `_depth > 64`.
+        for interleaved_case in (
+            f"received: {STAMP} / " + "(." * 66 + "-05" + ")" * 66,
+            "at 20260814T02Z / " + "(]" * 66 + "-05" + ")" * 66,
+            f"received: {STAMP} / " + "(}" * 66 + "-05" + ")" * 66,
+            f"received: {STAMP} / " + ".(" * 66 + "-05" + ")" * 66,
+            f"received: {STAMP} / " + "(." * 65 + "-05:00",
+            f"received: {STAMP} / " + "(]" * 65 + "-05:00",
+            f"received: {STAMP} / " + "(()" * 65 + "-05:00",
+            f'{{"received": "{STAMP}, ' + "(." * 65 + '-05:00"}',
+            f'received: {STAMP} "' + "(." * 65 + '-05:00"',
+            f'received: {STAMP} / "' + "(." * 65 + '-05:00"',
+        ):
+            self.assertLessEqual(len(interleaved_case), 256)
+            with self.subTest(interleaved=interleaved_case):
+                self.assertEqual(
+                    u7_receipt.recognize(interleaved_case, CHANNELS),
+                    {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
+                )
+
+        # Side-Kick R15 Addendum [P1] #6: compound zone names with `-<offset>` or `.<digits>` segments
+        # and `:digits` offset tails, including JSON & quoted twins.
+        for compound_offset_case in (
+            f"received: {STAMP} UTC.UTC-05:00",
+            f"received: {STAMP} UTC.UTC-05",
+            f"received: {STAMP} UTC.Z-05:00",
+            f'received: {STAMP} UTC["-05:00"]-05:00',
+            f'received: {STAMP} UTC["UTC"]-05:00',
+            f"received: {STAMP} UTC.05:00",
+            f"received: {STAMP} Z.05:00",
+            f'{{"received": "{STAMP} UTC.UTC-05:00"}}',
+            f'{{"received": "{STAMP} UTC.UTC-05"}}',
+            f'{{"received": "{STAMP} UTC.Z-05:00"}}',
+            f'{{"received": "{STAMP} UTC.05:00"}}',
+            f'{{"received": "{STAMP} Z.05:00"}}',
+            f'received: {STAMP} "UTC.UTC-05:00"',
+            f'received: {STAMP} "UTC.05:00"',
+        ):
+            with self.subTest(compound_offset=compound_offset_case):
+                self.assertEqual(
+                    u7_receipt.recognize(compound_offset_case, CHANNELS),
+                    {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
+                )
+
+        # Side-Kick R15 Addendum [P1] #7: 3+ digit POSIX hours, 1-letter DST suffixes, DST offset digits,
+        # and spaced colons after explicit zone keys.
+        for posix_wide_case in (
+            f"received: {STAMP} UTC005:00",
+            f"received: {STAMP} Z005:00",
+            f"received: {STAMP} UTC005-05:00",
+            f"received: {STAMP} UTC5Z-05:00",
+            f"received: {STAMP} UTC5UTC4-05:00",
+            f"received: {STAMP} UTC5: 00",
+            f"received: {STAMP} UTC: 05:00",
+            f"received: {STAMP} UTC: 005:00",
+            f"received: {STAMP} TZ: 005:00",
+            f"received: {STAMP} Z: 05:00",
+            f"received: {STAMP} EST5EDT4-05:00",
+            f"received: {STAMP} EST5EDT:00",
+            f"received: {STAMP} EST5EDT: 00",
+            f"received: {STAMP} UTC005: 00",
+            f'{{"received": "{STAMP} UTC005:00"}}',
+            f'{{"received": "{STAMP} UTC5: 00"}}',
+            f'{{"received": "{STAMP} UTC: 05:00"}}',
+            f'received: {STAMP} "UTC5: 00"',
+            f'received: {STAMP} "UTC: 05:00"',
+        ):
+            with self.subTest(posix_wide=posix_wide_case):
+                self.assertEqual(
+                    u7_receipt.recognize(posix_wide_case, CHANNELS),
+                    {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
+                )
+
+        # Side-Kick R15 Addendum [P1] #8: spaced stray closer/dot before offset, nested empty JSON
+        # containers before offset, and pure-zone JSON objects.
+        for p1_8_case in (
+            f"received: {STAMP} . -05:00",
+            f"received: {STAMP} ) -05:00",
+            f"received: {STAMP} ] -05:00",
+            f"received: {STAMP} }} -05:00",
+            f"received: {STAMP} / . -05:00",
+            f'{{"received": "{STAMP}, . -05:00"}}',
+            f"received: {STAMP} [[]] -05:00",
+            f'received: {STAMP} [""] -05:00',
+            f"received: {STAMP} [{{}}] -05:00",
+            f"received: {STAMP} / [[]] -05:00",
+            f'received: {STAMP} {{"UTC": "-05:00"}}',
+            f'received: {STAMP} {{"Z": "-05:00"}}',
+            f'received: {STAMP} {{"": "-05:00"}}',
+            f'received: {STAMP} {{"tz": "EST"}}',
+            f'received: {STAMP} / {{"UTC": "-05:00"}}',
+            f'received: {STAMP} [{{"UTC": "-05:00"}}]',
+            f'received: {STAMP} \'{{"UTC": "-05:00"}}\'',
+        ):
+            with self.subTest(p1_8=p1_8_case):
+                self.assertEqual(
+                    u7_receipt.recognize(p1_8_case, CHANNELS),
+                    {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
+                )
+
+        # Safe controls for Addendum [P1] #5-#8 + L1478 preservation.
+        self.assertEqual(
+            u7_receipt.recognize(f'received: {STAMP} {{"channel": "member_sms"}}', CHANNELS),
+            {"coverage": "complete", "channels": ["member_sms"], "instants": [STAMP], "invalid": False},
+        )
+        for safe_r16b in (
+            f'received: {STAMP} UTC: "-05:00"foo',
+            f"received: {STAMP} / " + "(." * 66 + "via" + ")" * 66,
+            f"received: {STAMP} / " + "(." * 65 + "via",
+            f"received: {STAMP} UTC.via: member_web",
+            f"received: {STAMP} via-1: member_web",
+            f"received: {STAMP} UTC.05: member_web",
+            f"received: {STAMP} EST5EDT: member_web",
+            f"received: {STAMP} / [[]]",
+            f"received: {STAMP} / [{{}}]",
+            f'received: {STAMP} {{"UTC": "member_web"}}',
+            f'received: {STAMP} {{"via": "member_web"}}',
+            f"received: {STAMP} .",
+        ):
+            with self.subTest(safe_r16b=safe_r16b):
+                obs = u7_receipt.recognize(safe_r16b, CHANNELS)
                 self.assertEqual(obs["instants"], [STAMP], obs)
                 self.assertFalse(obs["invalid"], obs)
 
