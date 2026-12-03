@@ -119,15 +119,11 @@ class AttackR2TheChildSessionsByAWrap(unittest.TestCase):
     def setUp(self):
         gh.handoff_isolated_store_fixture(self)
 
-    @unittest.expectedFailure
     def test_a_session_the_worker_opens_through_connect_bound_at_import_is_known(self):
         """A child process that bound `connect` by name before the wrap was
         installed (as the child imports the worker before it installs the wrap),
         then opens a session holding a row lock: the wrap must record it.
         It records nothing.
-        EXPECTED_FAILURE: #1190, cutc child sessions every path, the races module knows every session a child opens, by any path the worker may use (a name bound at import included), so a worker's style change neither empties the dead-child wait nor fails C-W14's fence check
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_governed_handoff_races.py
-        EXPECTED_FAILURE_PATH: packages/spine/worker.py
         """
         folder = tempfile.TemporaryDirectory(prefix='fictional-attack-r2-')
         self.addCleanup(folder.cleanup)
@@ -152,16 +148,12 @@ class AttackR2TheChildSessionsByAWrap(unittest.TestCase):
                       'the child opened a session, holding a row lock, that its session record does not name: the '
                       'dead-child wait does not wait for it and C-W14 does not see it')
 
-    @unittest.expectedFailure
     def test_C_W14_accepts_a_correct_worker_that_keeps_a_second_session(self):
         """C-W14 driven unchanged, its child's worker keeping one more idle
         session beside its working one (installed by a `sitecustomize` on the
         child's path only). The worker is correct: its fence is open, with
         its locks, through the callback. C-W14 must pass. Its fence check
         requires exactly one session and fails it.
-        EXPECTED_FAILURE: #1191, cutc w14 one fence session, C-W14's fence check requires exactly one of the child's sessions to be idle in transaction holding the fence's PRE lock, whatever other sessions the worker keeps
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_governed_handoff_races.py
-        EXPECTED_FAILURE_PATH: packages/spine/worker.py
         """
         folder = tempfile.TemporaryDirectory(prefix='fictional-attack-r2-site-')
         self.addCleanup(folder.cleanup)
