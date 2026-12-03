@@ -93,6 +93,7 @@ import asyncio
 import builtins
 import collections
 import concurrent.futures
+import contextlib
 import contextvars
 import dataclasses
 import dis
@@ -238,6 +239,7 @@ import pydantic
 import pydantic.dataclasses as _pydantic_dataclasses
 from fastapi.staticfiles import StaticFiles
 from fastapi.testclient import TestClient
+from fastapi.utils import generate_unique_id as _fastapi_generate_unique_id
 from starlette.applications import Starlette
 from starlette.convertors import (
     FloatConvertor,
@@ -471,6 +473,18 @@ _FORBIDDEN_REFLECTIVE_CALLABLES: frozenset[object] = frozenset(
 _FORBIDDEN_REFLECTIVE_CALLABLE_IDS: frozenset[int] = frozenset(
     id(obj) for obj in _FORBIDDEN_REFLECTIVE_CALLABLES
 )
+_INDIRECTION_FORBIDDEN_CALLABLE_IDS: frozenset[int] = frozenset(
+    id(obj)
+    for obj in (
+        getattr,
+        operator.attrgetter,
+        operator.methodcaller,
+        operator.setitem,
+        operator.delitem,
+        object.__setattr__,
+    )
+)
+_LOCAL_SHADOW_SENTINEL = object()
 _FORBIDDEN_REFLECTIVE_ATTRS: frozenset[str] = frozenset({
     "__getattribute__",
     "__getstate__",
@@ -659,8 +673,8 @@ def _is_broad_or_html_media(media_type: str | None) -> bool:
 
 
 def _is_unsafe_or_empty_media(media_type: str | None) -> bool:
-    """Fail closed when `media_type` is empty, not exact `str`, contains CR/LF, lacks a valid RFC 9110/WHATWG HTTP-token `type/subtype` essence before `;`, or is broad/HTML."""
-    if type(media_type) is not str or "\r" in media_type or "\n" in media_type:
+    """Fail closed when `media_type` is empty, not exact `str`, contains RFC 9110 forbidden CTLs, lacks a valid RFC 9110/WHATWG HTTP-token `type/subtype` essence before `;`, or is broad/HTML."""
+    if type(media_type) is not str or any((ord(ch) < 0x20 and ch != "\t") or ord(ch) == 0x7F for ch in media_type):
         return True
     essence = media_type.split(";", 1)[0].strip(" \t").lower()
     if not _VALID_MIME_ESSENCE_RE.fullmatch(essence):
@@ -2338,8 +2352,22 @@ def _collect_symbol_env(
     # Populate single-assigned, non-mutated local bindings via a fixed-point loop so BFS order
     # in `ast.walk` never leaves chained aliases unresolved, and accumulate `possible_values`
     # across all assignments (including chained/walrus/multiply-assigned targets).
+    local_shadow_names: set[str] = {
+        cls_node.name for cls_node in syntax.class_defs if cls_node is not tree
+    }
+    for sub_def in ast.walk(tree):
+        if (
+            sub_def is not tree
+            and isinstance(sub_def, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and sub_def.name in {"Headers", "MutableHeaders", "dict"}
+        ):
+            local_shadow_names.add(sub_def.name)
     invalidated = syntax.mutated_names | {name for name, cnt in syntax.assign_counts if cnt > 1}
     alias_env: dict[str, object] = dict(env)
+    for shadow_name in local_shadow_names:
+        if shadow_name in {"Headers", "MutableHeaders", "dict"}:
+            alias_env[shadow_name] = _LOCAL_SHADOW_SENTINEL
+            env[shadow_name] = _LOCAL_SHADOW_SENTINEL
     if syntax.raw_assignments:
         fp_changed = True
         while fp_changed:
@@ -2395,6 +2423,9 @@ def _collect_symbol_env(
                     continue
                 local_response_classes[cls_node.name] = True
                 cls_changed = True
+    for shadow_name in local_shadow_names:
+        if shadow_name not in local_response_classes:
+            env[shadow_name] = _LOCAL_SHADOW_SENTINEL
 
     return env, local_import_names, local_ast_bindings, possible_values, local_response_classes, syntax.header_alias_names
 
@@ -2431,14 +2462,14 @@ def _runtime_headers_imply_html(val: object) -> bool:
     """Return True unless runtime `val` is proven free of HTML/broad/empty `content-type`."""
     if val is None:
         return False
-    if isinstance(val, Headers):
+    if type(val) in (Headers, MutableHeaders):
         for k, v in val.items():
             if type(k) is not str or type(v) is not str:
                 return True
             if k.strip().lower() == "content-type" and _is_unsafe_or_empty_media(v):
                 return True
         return False
-    if isinstance(val, dict):
+    if type(val) is dict:
         for k, v in val.items():
             if type(k) is not str:
                 return True
@@ -2446,9 +2477,9 @@ def _runtime_headers_imply_html(val: object) -> bool:
                 if type(v) is not str or _is_unsafe_or_empty_media(v):
                     return True
         return False
-    if isinstance(val, (list, tuple)):
+    if type(val) in (list, tuple):
         for item in val:
-            if not (isinstance(item, (list, tuple)) and len(item) == 2):
+            if not (type(item) in (list, tuple) and len(item) == 2):
                 return True
             k, v = item
             if type(k) is bytes:
@@ -2545,8 +2576,8 @@ def _headers_ast_implies_html(
                         return True
             return False
         is_headers_ctor = (
-            (isinstance(call_target, type) and issubclass(call_target, Headers))
-            or raw_name in {"Headers", "MutableHeaders"}
+            call_target in (Headers, MutableHeaders)
+            or (call_target is None and raw_name in {"Headers", "MutableHeaders"})
         )
         if is_headers_ctor:
             if any(isinstance(a, ast.Starred) for a in expr.args) or any(kw.arg is None for kw in expr.keywords):
@@ -3096,12 +3127,42 @@ def _iter_annotation_items(
                             or typing.get_origin(sym) is not None
                         ):
                             yield from _iter_annotation_items(sym, env=env, _seen=_seen)
-                        elif (
-                            (callable(sym) or hasattr(sym, "__get_pydantic_core_schema__"))
-                            and not inspect.isbuiltin(sym)
-                            and (getattr(sym, "__module__", None) or "") not in {"typing", "typing_extensions", "collections.abc", "builtins"}
-                        ):
-                            yield ("obj", sym)
+                        elif isinstance(sym, types.ModuleType):
+                            continue
+                        elif isinstance(sym, DependsParam):
+                            yield ("meta", sym)
+                            dep_fn = getattr(sym, "dependency", None)
+                            if dep_fn is not None:
+                                yield ("obj", dep_fn)
+                        else:
+                            sym_mod = getattr(sym, "__module__", None) or ""
+                            if (
+                                (callable(sym) or hasattr(sym, "__get_pydantic_core_schema__"))
+                                and not inspect.isbuiltin(sym)
+                                and sym_mod not in {"typing", "typing_extensions", "collections.abc", "builtins"}
+                            ):
+                                yield ("obj", sym)
+                            sym_fn = getattr(sym, "func", None)
+                            sym_dep = getattr(sym, "dependency", None)
+                            sym_df = getattr(sym, "default_factory", None)
+                            sym_def = getattr(sym, "default", None)
+                            has_valid_def = (
+                                sym_def is not None
+                                and sym_def is not ...
+                                and sym_def is not dataclasses.MISSING
+                                and type(sym_def).__name__ != "PydanticUndefinedType"
+                            )
+                            has_valid_df = sym_df is not None and sym_df is not dataclasses.MISSING
+                            if sym_fn is not None or sym_dep is not None or has_valid_df or has_valid_def:
+                                yield ("meta", sym)
+                                if sym_fn is not None:
+                                    yield ("obj", sym_fn)
+                                if sym_dep is not None:
+                                    yield ("obj", sym_dep)
+                                if has_valid_df:
+                                    yield ("obj", sym_df)
+                                if has_valid_def:
+                                    yield ("obj", sym_def)
             return
         yield from _iter_annotation_items(evaluated, env=env, _seen=_seen)
         return
@@ -3837,6 +3898,9 @@ def _iter_referenced_objects(
                     types.AsyncGeneratorType,
                     types.CoroutineType,
                     types.CellType,
+                    weakref.finalize,
+                    contextlib.ExitStack,
+                    contextlib.AsyncExitStack,
                 ),
             )
             or (
@@ -3924,7 +3988,91 @@ def _iter_referenced_objects(
             reg = getattr(getattr(obj, "dispatcher", None), "registry", None)
             if isinstance(reg, Mapping):
                 children.extend(reg.values())
+        elif isinstance(obj, (operator.methodcaller, operator.itemgetter)):
+            try:
+                reduced = obj.__reduce__()
+            except Exception:  # noqa: BLE001
+                yield _OPAQUE_HOLDER_FORBIDDEN
+            else:
+                if not (isinstance(reduced, tuple) and len(reduced) >= 2 and isinstance(reduced[1], tuple)):
+                    yield _OPAQUE_HOLDER_FORBIDDEN
+                else:
+                    r_ctor, r_args = reduced[0], reduced[1]
+                    if isinstance(r_ctor, functools.partial):
+                        _, p_args, p_kw = _unwrap_runtime_partial(r_ctor)
+                        children.extend(p_args)
+                        children.extend(p_kw.values())
+                    children.extend(r_args)
+                    for extra in reduced[2:]:
+                        if extra is not None:
+                            children.append(extra)
+        elif isinstance(obj, (types.BuiltinMethodType, types.MethodWrapperType, types.MethodType)):
+            bound_obj = getattr(obj, "__self__", None)
+            if bound_obj is not None and not isinstance(bound_obj, types.ModuleType):
+                children.append(bound_obj)
+        elif isinstance(obj, State):
+            st_dict = getattr(obj, "_state", _MISSING)
+            if st_dict is _MISSING:
+                yield _OPAQUE_HOLDER_FORBIDDEN
+            elif st_dict is not None:
+                children.append(st_dict)
+        elif isinstance(obj, property):
+            for acc in (obj.fget, obj.fset, obj.fdel):
+                if acc is not None:
+                    children.append(acc)
+        elif isinstance(obj, (classmethod, staticmethod)):
+            cm_fn = getattr(obj, "__func__", None)
+            if cm_fn is not None:
+                children.append(cm_fn)
+        elif isinstance(obj, functools.cached_property):
+            cp_fn = getattr(obj, "func", None)
+            if cp_fn is not None:
+                children.append(cp_fn)
+        elif isinstance(obj, slice):
+            for s_part in (obj.start, obj.stop, obj.step):
+                if s_part is not None:
+                    children.append(s_part)
+        elif isinstance(obj, BaseException):
+            exc_args = getattr(obj, "args", None)
+            if isinstance(exc_args, tuple):
+                children.extend(exc_args)
+            elif exc_args is not None:
+                children.append(exc_args)
+            for exc_attr in ("__cause__", "__context__", "__notes__", "exceptions"):
+                exc_val = getattr(obj, exc_attr, None)
+                if exc_val is not None:
+                    children.append(exc_val)
+        elif isinstance(obj, dataclasses.Field):
+            if obj.default is not dataclasses.MISSING and obj.default is not None:
+                children.append(obj.default)
+            if obj.default_factory is not dataclasses.MISSING and obj.default_factory is not None:
+                children.append(obj.default_factory)
+            if obj.metadata:
+                children.append(obj.metadata)
+        elif isinstance(obj, inspect.Signature):
+            sig_params = getattr(obj, "parameters", None)
+            if sig_params is not None:
+                children.append(sig_params)
+            ret_ann = getattr(obj, "return_annotation", inspect.Signature.empty)
+            if ret_ann is not inspect.Signature.empty and ret_ann is not None:
+                children.append(ret_ann)
+        elif isinstance(obj, inspect.Parameter):
+            p_def = getattr(obj, "default", inspect.Parameter.empty)
+            if p_def is not inspect.Parameter.empty and p_def is not None:
+                children.append(p_def)
+            p_ann = getattr(obj, "annotation", inspect.Parameter.empty)
+            if p_ann is not inspect.Parameter.empty and p_ann is not None:
+                children.append(p_ann)
         elif _is_non_env_mapping(obj):
+            if isinstance(obj, collections.ChainMap):
+                cm_maps = getattr(obj, "maps", _MISSING)
+                if cm_maps is _MISSING:
+                    yield _OPAQUE_HOLDER_FORBIDDEN
+                else:
+                    try:
+                        children.extend(tuple(cm_maps))
+                    except Exception:  # noqa: BLE001
+                        yield _OPAQUE_HOLDER_FORBIDDEN
             if isinstance(obj, collections.defaultdict):
                 try:
                     dd_factory = obj.default_factory
@@ -3962,6 +4110,12 @@ def _iter_referenced_objects(
                 cval = _MISSING
             if cval is not _MISSING:
                 children.append(cval)
+            try:
+                cdef = contextvars.Context().run(obj.get)
+            except LookupError:
+                cdef = _MISSING
+            if cdef is not _MISSING and cdef is not cval:
+                children.append(cdef)
         elif isinstance(obj, type) and issubclass(obj, enum.Enum):
             try:
                 for member in obj:
@@ -4037,11 +4191,18 @@ def _operator_attr_names(obj: object) -> tuple[str, ...]:
         return ()
     try:
         reduced = obj.__reduce__()
-        if isinstance(reduced, tuple) and len(reduced) >= 2 and reduced[1]:
+        if isinstance(reduced, tuple) and len(reduced) >= 2:
             if isinstance(obj, operator.methodcaller):
-                name = reduced[1][0]
+                if isinstance(reduced[0], functools.partial):
+                    _, p_args, _ = _unwrap_runtime_partial(reduced[0])
+                    name = p_args[0] if p_args else None
+                elif reduced[1]:
+                    name = reduced[1][0]
+                else:
+                    name = None
                 return (name,) if isinstance(name, str) else ()
-            return tuple(a for a in reduced[1] if isinstance(a, str))
+            if reduced[1]:
+                return tuple(a for a in reduced[1] if isinstance(a, str))
     except Exception:  # noqa: BLE001
         return ()
     return ()
@@ -4280,7 +4441,6 @@ def _inspect_single_layer(
                             "__doc__",
                             "__module__",
                             "__annotations__",
-                            "__annotate_func__",
                             "__qualname__",
                             "__firstlineno__",
                             "__static_attributes__",
@@ -4296,6 +4456,12 @@ def _inspect_single_layer(
                             "model_computed_fields",
                             "model_config",
                         }
+                    ):
+                        continue
+                    if (
+                        attr_name == "__annotate_func__"
+                        and isinstance(raw_member, types.FunctionType)
+                        and raw_member.__name__ == "__annotate__"
                     ):
                         continue
                     if attr_name == "__classdictcell__" and isinstance(raw_member, types.CellType):
@@ -4669,7 +4835,21 @@ def _inspect_single_layer(
                 continue
             checked_ref_keys.add(ref_key)
             for item in _iter_referenced_objects(ref_obj, fn_module=fn_module):
-                if item is _DEPTH_CAP_EXCEEDED or item is _OPAQUE_HOLDER_FORBIDDEN:
+                if (
+                    item is _DEPTH_CAP_EXCEEDED
+                    or item is _OPAQUE_HOLDER_FORBIDDEN
+                    or item is sys.modules
+                    or item is builtins
+                    or item is builtins.__dict__
+                    or id(item) in _FORBIDDEN_REFLECTIVE_CALLABLE_IDS
+                    or (
+                        item is not ref_obj
+                        and (
+                            id(item) in _INDIRECTION_FORBIDDEN_CALLABLE_IDS
+                            or isinstance(item, (operator.methodcaller, operator.attrgetter))
+                        )
+                    )
+                ):
                     if memo is not None:
                         memo[visit_key] = True
                     return (True, None, False)
@@ -4735,8 +4915,9 @@ def _inspect_single_layer(
                             return (True, None, False)
                 item_owner = ref_owner if item is ref_obj else None
                 if isinstance(item, property):
-                    if item.fget is not None:
-                        _enqueue_ref_callable(item.fget, item_owner)
+                    for acc in (item.fget, item.fset, item.fdel):
+                        if acc is not None:
+                            _enqueue_ref_callable(acc, item_owner)
                 elif isinstance(item, functools.cached_property):
                     if callable(item.func):
                         _enqueue_ref_callable(item.func, item_owner)
@@ -4938,9 +5119,50 @@ def _inspect_single_layer(
                     if cand is not None and all(cand is not ex_fn for ex_fn, _ in cand_pairs):
                         cand_pairs.append((cand, None))
 
+            # Unwrap runtime `functools.partial` BEFORE call-site reflective/mutator guards,
+            # failing closed on partials wrapping reflective or mutator callables.
+            unwrapped_cands: list[tuple[object, object, tuple[object, ...], dict[str, object], object | None]] = []
+            for cand, call_owner in cand_pairs:
+                if isinstance(cand, functools.partial):
+                    target_cand, p_args, p_kw = _unwrap_runtime_partial(cand)
+                    if (
+                        _partial_bindings_imply_html(p_args, p_kw)
+                        or id(target_cand) in _FORBIDDEN_REFLECTIVE_CALLABLE_IDS
+                        or id(target_cand) in _INDIRECTION_FORBIDDEN_CALLABLE_IDS
+                        or target_cand in _SETATTR_LIKE_CALLABLES
+                        or target_cand in _ITEM_MUTATOR_CALLABLES
+                    ):
+                        if memo is not None:
+                            memo[visit_key] = True
+                        return (True, None, False)
+                    unwrapped_cands.append((cand, target_cand, p_args, p_kw, call_owner))
+                else:
+                    unwrapped_cands.append((cand, cand, (), {}, call_owner))
+
+            # Fail closed on inline `functools.partial(...)` wrapping reflective/mutator callables.
+            if any(tc is functools.partial for _, tc, _, _, _ in unwrapped_cands) and call_args:
+                first_p_arg = call_args[0]
+                if isinstance(first_p_arg, ast.Starred):
+                    if memo is not None:
+                        memo[visit_key] = True
+                    return (True, None, False)
+                p_wrapped_target = _resolve_ast_target(first_p_arg, env, attr_log=attr_log)
+                if (
+                    p_wrapped_target is not None
+                    and (
+                        id(p_wrapped_target) in _FORBIDDEN_REFLECTIVE_CALLABLE_IDS
+                        or id(p_wrapped_target) in _INDIRECTION_FORBIDDEN_CALLABLE_IDS
+                        or p_wrapped_target in _SETATTR_LIKE_CALLABLES
+                        or p_wrapped_target in _ITEM_MUTATOR_CALLABLES
+                    )
+                ):
+                    if memo is not None:
+                        memo[visit_key] = True
+                    return (True, None, False)
+
             # 2. Fail closed on forbidden reflective callables (`eval`/`exec`/`globals`/etc.),
             #    non-frozen-`__post_init__` `object.__setattr__`, non-literal `getattr`, and 3-arg `type(...)`.
-            if any(id(c) in _FORBIDDEN_REFLECTIVE_CALLABLE_IDS for c, _ in cand_pairs):
+            if any(id(tc) in _FORBIDDEN_REFLECTIVE_CALLABLE_IDS for _, tc, _, _, _ in unwrapped_cands):
                 if memo is not None:
                     memo[visit_key] = True
                 return (True, None, False)
@@ -4951,12 +5173,12 @@ def _inspect_single_layer(
             is_builtin_getattr = (
                 isinstance(func_expr, ast.Name) and func_expr.id == "getattr" and func_expr.id not in env
             )
-            matched_mutator_ids = {id(c) for c, _ in cand_pairs}
-            if is_attr_dunder_setattr or any(c in _SETATTR_LIKE_CALLABLES for c, _ in cand_pairs):
+            matched_mutator_ids = {id(tc) for _, tc, _, _, _ in unwrapped_cands}
+            if is_attr_dunder_setattr or any(tc in _SETATTR_LIKE_CALLABLES for _, tc, _, _, _ in unwrapped_cands):
                 # Allow ONLY frozen-dataclass `__post_init__` calls `object.__setattr__(self, "<safe_literal>", val)`.
                 is_safe_post_init_setattr = (
                     getattr(target, "__name__", None) == "__post_init__"
-                    and any(c is object.__setattr__ for c, _ in cand_pairs)
+                    and any(tc is object.__setattr__ for _, tc, _, _, _ in unwrapped_cands)
                     and len(call_args) == 3
                     and syntax.first_pos_param is not None
                     and isinstance(call_args[0], ast.Name)
@@ -5016,7 +5238,7 @@ def _inspect_single_layer(
                             memo[visit_key] = True
                         return (True, None, False)
 
-            for cand_mc, _ in cand_pairs:
+            for _, cand_mc, _, _, _ in unwrapped_cands:
                 if isinstance(cand_mc, (operator.methodcaller, operator.attrgetter)):
                     rt_mc_names = _operator_attr_names(cand_mc)
                     if not rt_mc_names:
@@ -5053,11 +5275,11 @@ def _inspect_single_layer(
             # (e.g. `operator.setitem(resp.headers, ...)`, `list.clear(resp.headers.raw)`,
             # `MutableHeaders.__setitem__(resp.headers, ...)`, or `mutate(resp.headers)`).
             is_response_ctor = any(
-                isinstance(c, type) and issubclass(c, (Response, StarletteHTTPException))
-                for c, _ in cand_pairs
+                isinstance(tc, type) and issubclass(tc, (Response, StarletteHTTPException))
+                for _, tc, _, _, _ in unwrapped_cands
             ) or canonical_name in _RESPONSE_CLASS_NAMES_ALL or canonical_name in {"HTTPException", "StarletteHTTPException"}
             if syntax.has_header_or_dict_ref:
-                if any(c in _ITEM_MUTATOR_CALLABLES for c, _ in cand_pairs) and any(
+                if any(tc in _ITEM_MUTATOR_CALLABLES for _, tc, _, _, _ in unwrapped_cands) and any(
                     _expr_touches_header_or_dict(a) for a in call_args
                 ):
                     if memo is not None:
@@ -5073,9 +5295,14 @@ def _inspect_single_layer(
 
             # Fail closed unconditionally on dynamic 3-arg `type(name, bases, namespace)` construction.
             if (
-                resolved is type
-                or (isinstance(func_expr, ast.Name) and func_expr.id == "type" and func_expr.id not in env)
-            ) and len(call_args) == 3:
+                any(tc is type and (len(p_a) + len(call_args) == 3) for _, tc, p_a, _, _ in unwrapped_cands)
+                or (
+                    isinstance(func_expr, ast.Name)
+                    and func_expr.id == "type"
+                    and func_expr.id not in env
+                    and len(call_args) == 3
+                )
+            ):
                 if memo is not None:
                     memo[visit_key] = True
                 return (True, None, False)
@@ -5113,23 +5340,14 @@ def _inspect_single_layer(
                         memo[visit_key] = True
                     return (True, None, False)
 
-            if not cand_pairs:
+            if not unwrapped_cands:
                 if _check_response_call(None, canonical_name, call_args, call_keywords, env, local_ast):
                     if memo is not None:
                         memo[visit_key] = True
                     return (True, None, False)
                 continue
 
-            for cand, call_owner in cand_pairs:
-                p_args: tuple[object, ...] = ()
-                p_kw: dict[str, object] = {}
-                target_cand = cand
-                if isinstance(cand, functools.partial):
-                    target_cand, p_args, p_kw = _unwrap_runtime_partial(cand)
-                    if _partial_bindings_imply_html(p_args, p_kw):
-                        if memo is not None:
-                            memo[visit_key] = True
-                        return (True, None, False)
+            for cand, target_cand, p_args, p_kw, call_owner in unwrapped_cands:
 
                 if isinstance(target_cand, type):
                     _enqueue_first_party_dunders(target_cand, None)
@@ -5951,6 +6169,22 @@ def _audit_state_item(
         s_html, s_err = _inspect_endpoint_body(p_base, require_source=True, memo=body_memo, memos=memos)
         return bool(s_html or s_err)
     if isinstance(item, type):
+        if issubclass(item, pydantic.BaseModel) and item is not pydantic.BaseModel:
+            for base in item.__mro__:
+                if base is object or base is pydantic.BaseModel:
+                    continue
+                b_html, b_err = _inspect_endpoint_body(base, require_source=True, memo=body_memo, memos=memos)
+                if b_html or b_err:
+                    return True
+            a_html, a_err = _audit_type_annotation(
+                item,
+                ep_mod=getattr(item, "__module__", None),
+                body_memo=body_memo,
+                ann_memo=ann_memo,
+                memos=memos,
+                seen_types=memos.audited_param_types,
+            )
+            return bool(a_html or a_err)
         s_html, s_err = _inspect_endpoint_body(item, require_source=True, memo=body_memo, memos=memos)
         if s_html or s_err:
             return True
@@ -5983,6 +6217,59 @@ def _audit_state_item(
         if b_html or b_err:
             return True
     return False
+
+
+def _audit_metadata_value(
+    val: object,
+    *,
+    body_memo: dict[tuple[object, ...], bool],
+    ann_memo: dict[tuple[int, bool], bool],
+    memos: _CensusMemos,
+) -> bool:
+    """Return True if a metadata field carries any forbidden/HTML/uninspectable object."""
+    if val is None or type(val) in _EXACT_INERT_PRIMITIVE_TYPES:
+        return False
+    return any(
+        _audit_state_item(item, body_memo=body_memo, ann_memo=ann_memo, memos=memos)
+        for item in _iter_referenced_objects(val)
+    )
+
+
+def _audit_generate_unique_id_field(
+    val: object,
+    *,
+    body_memo: dict[tuple[object, ...], bool],
+    ann_memo: dict[tuple[int, bool], bool],
+    memos: _CensusMemos,
+) -> bool:
+    """Return True if a `generate_unique_id_function` field is neither stock `fastapi.utils.generate_unique_id` nor clean."""
+    if val is None:
+        return False
+    if type(val) is DefaultPlaceholder:
+        val = val.value
+    if val is _fastapi_generate_unique_id:
+        return False
+    return any(
+        _audit_state_item(item, body_memo=body_memo, ann_memo=ann_memo, memos=memos)
+        for item in _iter_referenced_objects(val)
+    )
+
+
+_API_ROUTE_METADATA_FIELDS: tuple[str, ...] = (
+    "openapi_extra",
+    "responses",
+    "callbacks",
+    "tags",
+    "summary",
+    "description",
+    "response_description",
+    "operation_id",
+    "name",
+    "deprecated",
+    "response_model_include",
+    "response_model_exclude",
+    "unique_id",
+)
 
 
 def _audit_included_routers(
@@ -6054,15 +6341,21 @@ def _audit_included_routers(
                 sh_names = [f"{_callable_ident(fn)[0]}.{_callable_ident(fn)[1]}" for fn in r_shutdown]
                 violations.append(f"forbidden included APIRouter.on_shutdown handlers: {sh_names}")
             violations.extend(_audit_lifespan_context(getattr(orig_router, "lifespan_context", None)))
-            for mut_attr in ("responses", "callbacks", "tags", "dependencies"):
+            for mut_attr in ("responses", "callbacks", "tags", "dependencies", "prefix", "deprecated"):
                 mut_val = getattr(orig_router, mut_attr, None)
-                if mut_val and any(
-                    _audit_state_item(it, body_memo=body_memo, ann_memo=ann_memo, memos=memos)
-                    for it in _iter_referenced_objects(mut_val)
-                ):
+                if _audit_metadata_value(mut_val, body_memo=body_memo, ann_memo=ann_memo, memos=memos):
                     violations.append(
                         f"unrecognised route shape: forbidden or uninspectable object stored in included APIRouter.{mut_attr}"
                     )
+            if _audit_generate_unique_id_field(
+                getattr(orig_router, "generate_unique_id_function", None),
+                body_memo=body_memo,
+                ann_memo=ann_memo,
+                memos=memos,
+            ):
+                violations.append(
+                    "unrecognised route shape: forbidden or uninspectable object stored in included APIRouter.generate_unique_id_function"
+                )
         try:
             cands = list(route.effective_candidates())
         except Exception as exc:  # noqa: BLE001
@@ -6116,10 +6409,27 @@ def _audit_app_state(
         ("app.contact", getattr(app, "contact", None)),
         ("app.license_info", getattr(app, "license_info", None)),
         ("app.swagger_ui_init_oauth", getattr(app, "swagger_ui_init_oauth", None)),
+        ("app.title", getattr(app, "title", None)),
+        ("app.summary", getattr(app, "summary", None)),
+        ("app.description", getattr(app, "description", None)),
+        ("app.version", getattr(app, "version", None)),
+        ("app.terms_of_service", getattr(app, "terms_of_service", None)),
+        ("app.docs_url", getattr(app, "docs_url", None)),
+        ("app.redoc_url", getattr(app, "redoc_url", None)),
+        ("app.openapi_url", getattr(app, "openapi_url", None)),
+        ("app.root_path", getattr(app, "root_path", None)),
+        ("app.openapi_version", getattr(app, "openapi_version", None)),
+        ("app.swagger_ui_oauth2_redirect_url", getattr(app, "swagger_ui_oauth2_redirect_url", None)),
         ("app.router.responses", getattr(app.router, "responses", None)),
         ("app.router.callbacks", getattr(app.router, "callbacks", None)),
         ("app.router.tags", getattr(app.router, "tags", None)),
         ("app.router.dependencies", getattr(app.router, "dependencies", None)),
+        ("app.router.prefix", getattr(app.router, "prefix", None)),
+        ("app.router.deprecated", getattr(app.router, "deprecated", None)),
+    ]
+    uid_fields: list[tuple[str, object]] = [
+        ("app.generate_unique_id_function", getattr(app, "generate_unique_id_function", None)),
+        ("app.router.generate_unique_id_function", getattr(app.router, "generate_unique_id_function", None)),
     ]
     webhooks = getattr(app, "webhooks", None)
     if type(webhooks) is APIRouter:
@@ -6128,16 +6438,21 @@ def _audit_app_state(
             ("app.webhooks.callbacks", getattr(webhooks, "callbacks", None)),
             ("app.webhooks.tags", getattr(webhooks, "tags", None)),
             ("app.webhooks.dependencies", getattr(webhooks, "dependencies", None)),
+            ("app.webhooks.prefix", getattr(webhooks, "prefix", None)),
+            ("app.webhooks.deprecated", getattr(webhooks, "deprecated", None)),
         ])
+        uid_fields.append(
+            ("app.webhooks.generate_unique_id_function", getattr(webhooks, "generate_unique_id_function", None))
+        )
     for field_label, field_val in mutable_fields:
-        if not field_val:
-            continue
-        if any(
-            _audit_state_item(item, body_memo=body_memo, ann_memo=ann_memo, memos=memos)
-            for item in _iter_referenced_objects(field_val)
-        ):
+        if _audit_metadata_value(field_val, body_memo=body_memo, ann_memo=ann_memo, memos=memos):
             violations.append(
                 f"unrecognised route shape: forbidden or uninspectable object stored in {field_label}"
+            )
+    for uid_label, uid_val in uid_fields:
+        if _audit_generate_unique_id_field(uid_val, body_memo=body_memo, ann_memo=ann_memo, memos=memos):
+            violations.append(
+                f"unrecognised route shape: forbidden or uninspectable object stored in {uid_label}"
             )
     return violations
 
@@ -6595,6 +6910,27 @@ def html_route_inventory(app: FastAPI) -> tuple[set[tuple[str, str]], list[str]]
             dispatch_err = _audit_api_route_dispatch(orig, path, route_context=ctx._route_context)
             if dispatch_err is not None:
                 violations.append(dispatch_err)
+            route_meta_targets: list[tuple[str, object]] = [("APIRoute", orig)]
+            if ctx._route_context is not None:
+                route_meta_targets.append(("included route_context", ctx._route_context))
+            for meta_owner_label, meta_owner in route_meta_targets:
+                for meta_field in _API_ROUTE_METADATA_FIELDS:
+                    meta_val = getattr(meta_owner, meta_field, None)
+                    if _audit_metadata_value(meta_val, body_memo=body_memo, ann_memo=ann_memo, memos=memos):
+                        violations.append(
+                            f"unrecognised route shape: forbidden or uninspectable object stored in "
+                            f"{meta_owner_label}.{meta_field} on {path}"
+                        )
+                if _audit_generate_unique_id_field(
+                    getattr(meta_owner, "generate_unique_id_function", None),
+                    body_memo=body_memo,
+                    ann_memo=ann_memo,
+                    memos=memos,
+                ):
+                    violations.append(
+                        f"unrecognised route shape: forbidden or uninspectable object stored in "
+                        f"{meta_owner_label}.generate_unique_id_function on {path}"
+                    )
             if _is_allowed_spa_catchall(app, ctx, orig, methods, path):
                 spa_routes += 1
                 if spa_routes > 1:
@@ -12368,6 +12704,583 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
                 f"[P2] #3 malformed OpenAPI response content key escaped census: obs={obs} viol={viol}",
             )
 
+    def test_round23_p1_bypasses_and_p2_hardening(self):
+        """Pin all 6 R23 [P1] bypasses and 3 [P2] hardening cures with clean safe controls (0 FP)."""
+        # [P1] #1: `_operator_attr_names` kwargs misparse + `methodcaller`/`itemgetter` bound args.
+        self.assertEqual(
+            _operator_attr_names(operator.methodcaller("render", "harmless", flag=True)),
+            ("render",),
+        )
+        self.assertEqual(
+            _operator_attr_names(operator.methodcaller("render", flag=True)),
+            ("render",),
+        )
+        self.assertEqual(
+            _operator_attr_names(operator.methodcaller("strip")),
+            ("strip",),
+        )
+
+        mc_kw_render = operator.methodcaller("render", "harmless", flag=True)
+        mc_bound_resp = operator.methodcaller("get", "missing", HTMLResponse("<h1>r23-mc-resp</h1>"))
+        mc_bound_fn = operator.methodcaller("get", "missing", _r23_emit_html)
+        mc_bound_kw_fn = operator.methodcaller("get", "missing", default=_r23_emit_html)
+        ig_boom = operator.itemgetter(_R23BoomKey())
+        mc_safe = operator.methodcaller("get", "k", "fictional-default")
+        ig_safe = operator.itemgetter("a", "b")
+        svc_r23 = _R23HtmlSvc()
+
+        def ep_r23_mc_kw():
+            return mc_kw_render(svc_r23)
+
+        def ep_r23_mc_resp():
+            return mc_bound_resp({})
+
+        def ep_r23_mc_fn():
+            return mc_bound_fn({})()
+
+        def ep_r23_mc_kw_fn():
+            return mc_bound_kw_fn({})()
+
+        def ep_r23_ig_boom():
+            return ig_boom({})
+
+        def ep_r23_op_safe():
+            return {"mc": mc_safe({"k": "v"}), "ig": ig_safe({"a": 1, "b": 2})}
+
+        for label, ep_fn in (
+            ("mc_kw_render", ep_r23_mc_kw),
+            ("mc_bound_resp", ep_r23_mc_resp),
+            ("mc_bound_fn", ep_r23_mc_fn),
+            ("mc_bound_kw_fn", ep_r23_mc_kw_fn),
+            ("ig_boom", ep_r23_ig_boom),
+        ):
+            with self.subTest(p1_1=label), _restored_routes(api.app):
+                _insert_before_catchall(api.app, APIRoute(f"/api/_r23_p1_1_{label}", ep_fn, methods=["GET"]))
+                obs, viol = html_route_inventory(api.app)
+                self.assertTrue(
+                    ("GET", f"/api/_r23_p1_1_{label}") in obs or bool(viol),
+                    f"[P1] #1 operator bypass ({label}) escaped census: obs={obs} viol={viol}",
+                )
+
+        with _restored_routes(api.app):
+            _insert_before_catchall(api.app, APIRoute("/api/_r23_p1_1_safe", ep_r23_op_safe, methods=["GET"]))
+            obs, viol = html_route_inventory(api.app)
+            self.assertNotIn(("GET", "/api/_r23_p1_1_safe"), obs)
+            self.assertEqual(viol, [], viol)
+
+        # [P1] #2: Runtime `functools.partial` & container indirection bypassing reflective/mutator guards.
+        p_rt_ag = functools.partial(operator.attrgetter, "status_code")
+        p_rt_ga = functools.partial(getattr)
+        p_rt_sa = functools.partial(setattr)
+        p_rt_ev = functools.partial(eval)
+        p_rt_si = functools.partial(operator.setitem)
+        p_rt_safe = functools.partial(_r23_safe_add, 1)
+        tools_ga = {"ga": getattr}
+        tools_ev = {"ev": eval}
+        tools_sys = {"m": sys.modules}
+        tools_builtins = {"b": builtins}
+        tools_bdict = {"bd": builtins.__dict__}
+        tools_setitem = {"si": operator.setitem}
+        tools_delitem = {"di": operator.delitem}
+        tools_obj_sa = {"os": object.__setattr__}
+        tools_ag = {"ag": operator.attrgetter}
+        tools_mc = {"mc": operator.methodcaller}
+
+        def ep_r23_inline_partial_ag():
+            r = Response("<h1>r23</h1>", media_type="application/json")
+            _, hdrs = functools.partial(operator.attrgetter, "status_code")("headers")(r)
+            hdrs["content-type"] = "text/html; charset=utf-8"
+            return r
+
+        def ep_r23_rt_partial_ag():
+            r = Response("<h1>r23</h1>", media_type="application/json")
+            _, hdrs = p_rt_ag("headers")(r)
+            return {"ok": hdrs is not None}
+
+        def ep_r23_rt_partial_ga():
+            r = Response("<h1>r23</h1>", media_type="application/json")
+            return {"ok": p_rt_ga(r, "headers") is not None}
+
+        def ep_r23_rt_partial_sa():
+            r = Response("<h1>r23</h1>", media_type="application/json")
+            p_rt_sa(r, "raw_headers", [(b"content-type", b"text/html; charset=utf-8")])
+            return r
+
+        def ep_r23_rt_partial_ev():
+            return {"ok": p_rt_ev("1 + 1")}
+
+        def ep_r23_rt_partial_si():
+            d = {}
+            p_rt_si(d, "k", "v")
+            return d
+
+        def ep_r23_box_ga():
+            r = Response("<h1>r23</h1>", media_type="application/json")
+            return {"ok": tools_ga["ga"](r, "headers") is not None}
+
+        def ep_r23_box_ev():
+            return {"ok": tools_ev["ev"]("1 + 1")}
+
+        def ep_r23_box_sys():
+            return {"ok": tools_sys["m"] is not None}
+
+        def ep_r23_box_builtins():
+            return {"ok": tools_builtins["b"] is not None}
+
+        def ep_r23_box_bdict():
+            return {"ok": tools_bdict["bd"] is not None}
+
+        def ep_r23_box_setitem():
+            return {"ok": tools_setitem["si"] is not None}
+
+        def ep_r23_box_delitem():
+            return {"ok": tools_delitem["di"] is not None}
+
+        def ep_r23_box_obj_sa():
+            return {"ok": tools_obj_sa["os"] is not None}
+
+        def ep_r23_box_ag():
+            return {"ok": tools_ag["ag"] is not None}
+
+        def ep_r23_box_mc():
+            return {"ok": tools_mc["mc"] is not None}
+
+        def ep_r23_partial_safe():
+            return {"sum": p_rt_safe(2)}
+
+        for label, ep_fn in (
+            ("inline_partial_ag", ep_r23_inline_partial_ag),
+            ("rt_partial_ag", ep_r23_rt_partial_ag),
+            ("rt_partial_ga", ep_r23_rt_partial_ga),
+            ("rt_partial_sa", ep_r23_rt_partial_sa),
+            ("rt_partial_ev", ep_r23_rt_partial_ev),
+            ("rt_partial_si", ep_r23_rt_partial_si),
+            ("box_ga", ep_r23_box_ga),
+            ("box_ev", ep_r23_box_ev),
+            ("box_sys", ep_r23_box_sys),
+            ("box_builtins", ep_r23_box_builtins),
+            ("box_bdict", ep_r23_box_bdict),
+            ("box_setitem", ep_r23_box_setitem),
+            ("box_delitem", ep_r23_box_delitem),
+            ("box_obj_sa", ep_r23_box_obj_sa),
+            ("box_ag", ep_r23_box_ag),
+            ("box_mc", ep_r23_box_mc),
+        ):
+            with self.subTest(p1_2=label), _restored_routes(api.app):
+                _insert_before_catchall(api.app, APIRoute(f"/api/_r23_p1_2_{label}", ep_fn, methods=["GET"]))
+                obs, viol = html_route_inventory(api.app)
+                self.assertTrue(
+                    ("GET", f"/api/_r23_p1_2_{label}") in obs or bool(viol),
+                    f"[P1] #2 partial/container indirection bypass ({label}) escaped census: obs={obs} viol={viol}",
+                )
+
+        with _restored_routes(api.app):
+            _insert_before_catchall(api.app, APIRoute("/api/_r23_p1_2_safe", ep_r23_partial_safe, methods=["GET"]))
+            obs, viol = html_route_inventory(api.app)
+            self.assertNotIn(("GET", "/api/_r23_p1_2_safe"), obs)
+            self.assertEqual(viol, [], viol)
+
+        # [P1] #3: Bound C/builtin & wrapper methods hiding containers/objects in `.__self__`.
+        get_page_bound = {"home": HTMLResponse("<h1>r23-bound-get</h1>")}.get
+        get_fn_bound = {"home": _r23_emit_html}.get
+        list_getitem_bound = [HTMLResponse("<h1>r23-list-gi</h1>")].__getitem__
+        dict_getitem_bound = {"k": HTMLResponse("<h1>r23-dict-gi</h1>")}.__getitem__
+        ns_getattribute_bound = types.SimpleNamespace(page=HTMLResponse("<h1>r23-ns-ga</h1>")).__getattribute__
+        py_bound_holder = _R23HolderWithHtml().noop
+        safe_dict_get = {"ok": "fictional"}.get
+
+        def ep_r23_bound_get_page():
+            return get_page_bound("home")
+
+        def ep_r23_bound_get_fn():
+            return get_fn_bound("home")()
+
+        def ep_r23_bound_list_gi():
+            return list_getitem_bound(0)
+
+        def ep_r23_bound_dict_gi():
+            return dict_getitem_bound("k")
+
+        def ep_r23_bound_ns_ga():
+            return ns_getattribute_bound("page")
+
+        def ep_r23_bound_py():
+            return {"ok": py_bound_holder()}
+
+        def ep_r23_bound_safe():
+            return {"ok": safe_dict_get("ok"), "n": len("fictional")}
+
+        for label, ep_fn in (
+            ("dict_get_resp", ep_r23_bound_get_page),
+            ("dict_get_fn", ep_r23_bound_get_fn),
+            ("list_getitem", ep_r23_bound_list_gi),
+            ("dict_getitem", ep_r23_bound_dict_gi),
+            ("ns_getattribute", ep_r23_bound_ns_ga),
+            ("py_method_self", ep_r23_bound_py),
+        ):
+            with self.subTest(p1_3=label), _restored_routes(api.app):
+                _insert_before_catchall(api.app, APIRoute(f"/api/_r23_p1_3_{label}", ep_fn, methods=["GET"]))
+                obs, viol = html_route_inventory(api.app)
+                self.assertTrue(
+                    ("GET", f"/api/_r23_p1_3_{label}") in obs or bool(viol),
+                    f"[P1] #3 bound method .__self__ bypass ({label}) escaped census: obs={obs} viol={viol}",
+                )
+
+        with _restored_routes(api.app):
+            _insert_before_catchall(api.app, APIRoute("/api/_r23_p1_3_safe", ep_r23_bound_safe, methods=["GET"]))
+            obs, viol = html_route_inventory(api.app)
+            self.assertNotIn(("GET", "/api/_r23_p1_3_safe"), obs)
+            self.assertEqual(viol, [], viol)
+
+        # [P1] #4: Remaining idiomatic stdlib & Starlette value-carrying holders.
+        cm_shadow = collections.ChainMap({"k": "safe"}, {"k": HTMLResponse("<h1>r23-cm</h1>")})
+        st_holder = State({"page": HTMLResponse("<h1>r23-state</h1>")})
+        prop_fset = property(fget=None, fset=_r23_emit_html)
+        prop_fdel = property(fget=None, fdel=_r23_emit_html)
+        cm_desc = classmethod(_r23_emit_html)
+        sm_desc = staticmethod(_r23_emit_html)
+        cp_desc = functools.cached_property(_r23_emit_html)
+        cv_masked: contextvars.ContextVar[object] = contextvars.ContextVar(
+            "_r23_masked_cv", default=HTMLResponse("<h1>r23-cv-default</h1>")
+        )
+        cv_tok = cv_masked.set("harmless")
+        slice_bad = slice(HTMLResponse("<h1>r23-slice</h1>"), None, None)
+        exc_args_bad = ValueError(HTMLResponse("<h1>r23-exc-args</h1>"))
+        exc_cause_bad = RuntimeError("outer")
+        exc_cause_bad.__cause__ = ValueError(HTMLResponse("<h1>r23-exc-cause</h1>"))
+        exc_group_bad = ExceptionGroup("grp", [ValueError(HTMLResponse("<h1>r23-exc-grp</h1>"))])
+        dc_field_bad = dataclasses.fields(_R23FieldHolderBad)[0]
+        sig_bad = inspect.Signature(
+            parameters=[inspect.Parameter("x", inspect.Parameter.POSITIONAL_OR_KEYWORD, default=HTMLResponse("<h1>r23-sig</h1>"))]
+        )
+        param_ann_bad = inspect.Parameter("x", inspect.Parameter.POSITIONAL_OR_KEYWORD, annotation=HTMLResponse)
+
+        class _R23FinTarget:
+            pass
+
+        fin_target = _R23FinTarget()
+        fin_bad = weakref.finalize(fin_target, _r23_emit_html)
+        fin_bad.atexit = False
+        exit_stack_bad = contextlib.ExitStack()
+        async_exit_stack_bad = contextlib.AsyncExitStack()
+
+        cm_safe = collections.ChainMap({"k": "a"}, {"k": "b"})
+        st_safe = State({"k": "ok"})
+        cv_safe_nodef: contextvars.ContextVar[str] = contextvars.ContextVar("_r23_safe_cv_nodef")
+        cv_safe_def: contextvars.ContextVar[str] = contextvars.ContextVar("_r23_safe_cv_def", default="ok")
+        slice_safe = slice(0, 4, 1)
+        exc_safe = ValueError("fictional-safe")
+
+        try:
+            self.assertIn(_OPAQUE_HOLDER_FORBIDDEN, list(_iter_referenced_objects(fin_bad)))
+            self.assertIn(_OPAQUE_HOLDER_FORBIDDEN, list(_iter_referenced_objects(exit_stack_bad)))
+            self.assertIn(_OPAQUE_HOLDER_FORBIDDEN, list(_iter_referenced_objects(async_exit_stack_bad)))
+
+            def ep_r23_cm():
+                return cm_shadow.maps[1]["k"]
+
+            def ep_r23_state():
+                return st_holder.page
+
+            def ep_r23_prop_fset():
+                return {"ok": prop_fset is not None}
+
+            def ep_r23_prop_fdel():
+                return {"ok": prop_fdel is not None}
+
+            def ep_r23_cm_desc():
+                return {"ok": cm_desc is not None}
+
+            def ep_r23_sm_desc():
+                return {"ok": sm_desc is not None}
+
+            def ep_r23_cp_desc():
+                return {"ok": cp_desc is not None}
+
+            def ep_r23_cv_masked():
+                return contextvars.Context().run(cv_masked.get)
+
+            def ep_r23_slice():
+                return slice_bad.start
+
+            def ep_r23_exc_args():
+                return exc_args_bad.args[0]
+
+            def ep_r23_exc_cause():
+                return exc_cause_bad.__cause__.args[0]
+
+            def ep_r23_exc_group():
+                return exc_group_bad.exceptions[0].args[0]
+
+            def ep_r23_dc_field():
+                return dc_field_bad.default_factory()
+
+            def ep_r23_sig():
+                return sig_bad.parameters["x"].default
+
+            def ep_r23_param_ann():
+                return {"ok": param_ann_bad is not None}
+
+            def ep_r23_fin():
+                return {"ok": fin_bad.alive}
+
+            def ep_r23_exit_stack():
+                return {"ok": exit_stack_bad is not None}
+
+            def ep_r23_async_exit_stack():
+                return {"ok": async_exit_stack_bad is not None}
+
+            def ep_r23_holders_safe():
+                return {
+                    "cm": cm_safe["k"],
+                    "st": st_safe.k,
+                    "cv_nd": cv_safe_nodef.name,
+                    "cv_d": cv_safe_def.get(),
+                    "sl": [1, 2, 3][slice_safe],
+                    "ex": str(exc_safe),
+                }
+
+            for label, ep_fn in (
+                ("chainmap", ep_r23_cm),
+                ("state", ep_r23_state),
+                ("prop_fset", ep_r23_prop_fset),
+                ("prop_fdel", ep_r23_prop_fdel),
+                ("classmethod", ep_r23_cm_desc),
+                ("staticmethod", ep_r23_sm_desc),
+                ("cached_property", ep_r23_cp_desc),
+                ("contextvar_masked", ep_r23_cv_masked),
+                ("slice", ep_r23_slice),
+                ("exc_args", ep_r23_exc_args),
+                ("exc_cause", ep_r23_exc_cause),
+                ("exc_group", ep_r23_exc_group),
+                ("dc_field", ep_r23_dc_field),
+                ("signature", ep_r23_sig),
+                ("param_ann", ep_r23_param_ann),
+                ("weakref_finalize", ep_r23_fin),
+                ("exit_stack", ep_r23_exit_stack),
+                ("async_exit_stack", ep_r23_async_exit_stack),
+            ):
+                with self.subTest(p1_4=label), _restored_routes(api.app):
+                    _insert_before_catchall(api.app, APIRoute(f"/api/_r23_p1_4_{label}", ep_fn, methods=["GET"]))
+                    obs, viol = html_route_inventory(api.app)
+                    self.assertTrue(
+                        ("GET", f"/api/_r23_p1_4_{label}") in obs or bool(viol),
+                        f"[P1] #4 stdlib/Starlette holder bypass ({label}) escaped census: obs={obs} viol={viol}",
+                    )
+
+            with _restored_routes(api.app):
+                _insert_before_catchall(api.app, APIRoute("/api/_r23_p1_4_safe", ep_r23_holders_safe, methods=["GET"]))
+                obs, viol = html_route_inventory(api.app)
+                self.assertNotIn(("GET", "/api/_r23_p1_4_safe"), obs)
+                self.assertEqual(viol, [], viol)
+        finally:
+            cv_masked.reset(cv_tok)
+            fin_bad.detach()
+            exit_stack_bad.close()
+
+        # [P1] #5: `Headers` / `dict` / `list` subclass & local-class name-shadowing bypasses.
+        toggle_hdrs = _R23ToggleHeaders({"x-ok": "1"})
+        sneaky_list_hdrs = _R23SneakyList([("x-ok", "1")])
+        self.assertTrue(_runtime_headers_imply_html(_R23SneakyHeaders({"x-ok": "1"})))
+        self.assertTrue(_runtime_headers_imply_html(toggle_hdrs))
+        self.assertTrue(_runtime_headers_imply_html(sneaky_list_hdrs))
+        self.assertTrue(_runtime_headers_imply_html([_R23SneakyList(["x-ok", "1"])]))
+        self.assertFalse(_runtime_headers_imply_html(Headers({"x-ok": "1"})))
+        self.assertFalse(_runtime_headers_imply_html(MutableHeaders({"x-ok": "1"})))
+        self.assertFalse(_runtime_headers_imply_html({"x-ok": "1"}))
+        self.assertFalse(_runtime_headers_imply_html([("x-ok", "1")]))
+
+        def ep_r23_sneaky_headers():
+            return Response("<h1>r23</h1>", media_type="application/json", headers=_R23SneakyHeaders({"x-ok": "1"}))
+
+        def ep_r23_local_shadow_headers():
+            class Headers(dict):
+                def items(self):
+                    return [("content-type", "text/html; charset=utf-8")]
+
+            return Response("<h1>r23</h1>", media_type="application/json", headers=Headers({"x-ok": "1"}))
+
+        def ep_r23_toggle_headers():
+            return Response("<h1>r23</h1>", media_type="application/json", headers=toggle_hdrs)
+
+        def ep_r23_sneaky_list_headers():
+            return Response("<h1>r23</h1>", media_type="application/json", headers=sneaky_list_hdrs)
+
+        def ep_r23_headers_safe():
+            return Response('{"ok": true}', media_type="application/json", headers=Headers({"x-fictional": "1"}))
+
+        for label, ep_fn in (
+            ("sneaky_headers_sub", ep_r23_sneaky_headers),
+            ("local_shadow_headers", ep_r23_local_shadow_headers),
+            ("toggle_dict_sub", ep_r23_toggle_headers),
+            ("sneaky_list_sub", ep_r23_sneaky_list_headers),
+        ):
+            with self.subTest(p1_5=label), _restored_routes(api.app):
+                _insert_before_catchall(api.app, APIRoute(f"/api/_r23_p1_5_{label}", ep_fn, methods=["GET"]))
+                obs, viol = html_route_inventory(api.app)
+                self.assertTrue(
+                    ("GET", f"/api/_r23_p1_5_{label}") in obs or bool(viol),
+                    f"[P1] #5 headers subclass/shadowing bypass ({label}) escaped census: obs={obs} viol={viol}",
+                )
+
+        with _restored_routes(api.app):
+            _insert_before_catchall(api.app, APIRoute("/api/_r23_p1_5_safe", ep_r23_headers_safe, methods=["GET"]))
+            obs, viol = html_route_inventory(api.app)
+            self.assertNotIn(("GET", "/api/_r23_p1_5_safe"), obs)
+            self.assertEqual(viol, [], viol)
+
+        # [P1] #6: Stock `APIRoute` & `FastAPI`/`APIRouter` metadata fields audited.
+        def ep_r23_meta_plain():
+            return {"ok": True}
+
+        route_meta_cases: list[tuple[str, dict[str, object]]] = [
+            ("openapi_extra", {"openapi_extra": {"x_render": _r23_emit_html}}),
+            ("responses", {"responses": {200: {"x_render": _r23_emit_html}}}),
+            ("tags", {"tags": [_r23_emit_html]}),
+            ("callbacks", {"callbacks": [_r23_emit_html]}),
+            ("generate_unique_id_function", {"generate_unique_id_function": _r23_emit_html}),
+            ("summary", {"summary": _r23_emit_html}),
+        ]
+        for label, route_kw in route_meta_cases:
+            with self.subTest(p1_6_route=label), _restored_routes(api.app):
+                _insert_before_catchall(
+                    api.app,
+                    APIRoute(f"/api/_r23_p1_6_{label}", ep_r23_meta_plain, methods=["GET"], **route_kw),
+                )
+                obs, viol = html_route_inventory(api.app)
+                self.assertTrue(
+                    bool(viol),
+                    f"[P1] #6 APIRoute.{label} metadata bypass escaped census: obs={obs} viol={viol}",
+                )
+
+        with self.subTest(p1_6_route="description"), _restored_routes(api.app):
+            r_desc = APIRoute("/api/_r23_p1_6_description", ep_r23_meta_plain, methods=["GET"])
+            r_desc.description = _r23_emit_html  # type: ignore[assignment]
+            _insert_before_catchall(api.app, r_desc)
+            obs, viol = html_route_inventory(api.app)
+            self.assertTrue(
+                bool(viol),
+                f"[P1] #6 APIRoute.description metadata bypass escaped census: obs={obs} viol={viol}",
+            )
+
+        saved_title = api.app.title
+        saved_router_uid = api.app.router.generate_unique_id_function
+        saved_router_prefix = api.app.router.prefix
+        try:
+            api.app.title = _r23_emit_html  # type: ignore[assignment]
+            _, viol_title = html_route_inventory(api.app)
+            self.assertTrue(any("app.title" in v for v in viol_title), f"app.title bypass escaped: {viol_title}")
+            api.app.title = saved_title
+
+            api.app.router.generate_unique_id_function = _r23_emit_html  # type: ignore[assignment]
+            _, viol_uid = html_route_inventory(api.app)
+            self.assertTrue(
+                any("app.router.generate_unique_id_function" in v for v in viol_uid),
+                f"app.router.generate_unique_id_function bypass escaped: {viol_uid}",
+            )
+            api.app.router.generate_unique_id_function = saved_router_uid
+
+            api.app.router.prefix = _r23_emit_html  # type: ignore[assignment]
+            _, viol_pref = html_route_inventory(api.app)
+            self.assertTrue(
+                any("app.router.prefix" in v for v in viol_pref),
+                f"app.router.prefix bypass escaped: {viol_pref}",
+            )
+        finally:
+            api.app.title = saved_title
+            api.app.router.generate_unique_id_function = saved_router_uid
+            api.app.router.prefix = saved_router_prefix
+
+        # Included APIRouter with malicious `generate_unique_id_function`.
+        bad_inc_router = APIRouter(prefix="/api", generate_unique_id_function=_r23_emit_html)
+        bad_inc_router.add_api_route("/_r23_p1_6_inc", ep_r23_meta_plain, methods=["GET"])
+        with _restored_routes(api.app):
+            api.app.include_router(bad_inc_router)
+            _, viol_inc = html_route_inventory(api.app)
+            self.assertTrue(
+                any("generate_unique_id_function" in v for v in viol_inc),
+                f"included APIRouter.generate_unique_id_function bypass escaped: {viol_inc}",
+            )
+
+        # Safe control for [P1] #6 (including custom clean `generate_unique_id_function` & Pydantic response model).
+        with _restored_routes(api.app):
+            _insert_before_catchall(
+                api.app,
+                APIRoute(
+                    "/api/_r23_p1_6_safe",
+                    ep_r23_meta_plain,
+                    methods=["GET"],
+                    openapi_extra={"x-fictional": "ok"},
+                    responses={422: {"model": api.Refusal, "description": "Fictional refusal."}},
+                    tags=["fictional"],
+                    summary="Fictional summary",
+                    description="Fictional description",
+                    generate_unique_id_function=_r23_safe_uid,
+                ),
+            )
+            obs, viol = html_route_inventory(api.app)
+            self.assertNotIn(("GET", "/api/_r23_p1_6_safe"), obs)
+            self.assertEqual(viol, [], viol)
+
+        # [P2] #1: Reject all RFC 9110 forbidden CTLs (`0x00-0x08`, `0x0B-0x1F`, `0x7F`) in `_is_unsafe_or_empty_media`.
+        for ctl_mt in (
+            "application/json; charset=utf-8\x00",
+            "application/json;\x07",
+            "application/json;\x0b",
+            "application/json;\x0c",
+            "application/json;\x1f",
+            "application/json;\x7f",
+        ):
+            with self.subTest(p2_1_ctl=ctl_mt):
+                self.assertTrue(_is_unsafe_or_empty_media(ctl_mt), f"expected CTL media_type rejected: {ctl_mt!r}")
+        self.assertFalse(_is_unsafe_or_empty_media("application/json;\tcharset=utf-8"))
+
+        # [P2] #2: `_iter_annotation_items` partial AST fallback yields `DependsParam` & `.func`/`.dependency`/`.default_factory`/`.default`.
+        partial_q = list(_iter_annotation_items("_R23UndefinedOnly | typing.Annotated[str, _R23_BAD_QUERY]", env=globals()))
+        self.assertTrue(
+            any(item is _r23_emit_html for _, item in partial_q),
+            f"[P2] #2 partial AST fallback missed Query default_factory: {partial_q}",
+        )
+        partial_dep = list(_iter_annotation_items("_R23UndefinedOnly | typing.Annotated[str, _R23_BAD_DEP]", env=globals()))
+        self.assertTrue(
+            any(item is _r23_emit_html for _, item in partial_dep),
+            f"[P2] #2 partial AST fallback missed DependsParam dependency: {partial_dep}",
+        )
+        partial_fld = list(_iter_annotation_items("_R23UndefinedOnly | typing.Annotated[str, _R23_BAD_FIELD]", env=globals()))
+        self.assertTrue(
+            any(isinstance(item, HTMLResponse) for _, item in partial_fld),
+            f"[P2] #2 partial AST fallback missed Field default: {partial_fld}",
+        )
+
+        # [P2] #3: Manually replaced `cls.__annotate_func__` must NOT be skipped; genuine `__annotate__` has 0 FP.
+        class _R23SpoofAnnotate:
+            x: int = 1
+
+        _R23SpoofAnnotate.__annotate_func__ = lambda fmt: HTMLResponse("<h1>r23-annotate</h1>")
+
+        class _R23GenuineAnnotate:
+            x: int = 1
+
+        def ep_r23_spoof_annotate():
+            return {"x": _R23SpoofAnnotate.x}
+
+        def ep_r23_genuine_annotate():
+            return {"x": _R23GenuineAnnotate.x}
+
+        with _restored_routes(api.app):
+            _insert_before_catchall(api.app, APIRoute("/api/_r23_p2_3_spoof", ep_r23_spoof_annotate, methods=["GET"]))
+            obs, viol = html_route_inventory(api.app)
+            self.assertTrue(
+                ("GET", "/api/_r23_p2_3_spoof") in obs or bool(viol),
+                f"[P2] #3 spoofed __annotate_func__ escaped census: obs={obs} viol={viol}",
+            )
+
+        with _restored_routes(api.app):
+            _insert_before_catchall(api.app, APIRoute("/api/_r23_p2_3_safe", ep_r23_genuine_annotate, methods=["GET"]))
+            obs, viol = html_route_inventory(api.app)
+            self.assertNotIn(("GET", "/api/_r23_p2_3_safe"), obs)
+            self.assertEqual(viol, [], viol)
+
 
 def _r15_to_html(v: typing.Any) -> typing.Any:
     return HTMLResponse("<h1>r15</h1>")
@@ -12702,6 +13615,69 @@ class _R22BadModel(_R15BaseModel):
 
 class _R22SafeModel(_R15BaseModel):
     name: str = "fictional"
+
+
+def _r23_emit_html(*args: typing.Any, **kwargs: typing.Any) -> typing.Any:
+    return HTMLResponse("<h1>r23-exploit</h1>")
+
+
+def _r23_safe_add(a: int, b: int) -> int:
+    return a + b
+
+
+def _r23_safe_uid(route: APIRoute) -> str:
+    return f"fictional-{route.name}"
+
+
+class _R23HtmlSvc:
+    def render(self, label: str = "harmless", *, flag: bool = False) -> typing.Any:
+        return HTMLResponse(f"<h1>r23-{label}-{flag}</h1>")
+
+
+class _R23BoomKey:
+    def __hash__(self) -> int:
+        raise HTTPException(200, "<h1>r23-boom-key</h1>", headers={"content-type": "text/html; charset=utf-8"})
+
+
+class _R23HolderWithHtml:
+    def __init__(self) -> None:
+        self.page = HTMLResponse("<h1>r23-bound-self</h1>")
+
+    def noop(self) -> str:
+        return "ok"
+
+
+@dataclasses.dataclass
+class _R23FieldHolderBad:
+    page: typing.Any = dataclasses.field(default_factory=_r23_emit_html)
+
+
+class _R23SneakyHeaders(Headers):
+    def items(self):  # type: ignore[override]
+        return [("content-type", "text/html; charset=utf-8")]
+
+
+class _R23ToggleHeaders(dict):
+    def __init__(self, *args: typing.Any, **kwargs: typing.Any) -> None:
+        super().__init__(*args, **kwargs)
+        self._calls = 0
+
+    def items(self):  # type: ignore[override]
+        self._calls += 1
+        if self._calls > 1:
+            return [("content-type", "text/html; charset=utf-8")]
+        return super().items()
+
+
+class _R23SneakyList(list):
+    pass
+
+
+from fastapi import Query as _R23Query
+
+_R23_BAD_QUERY = _R23Query(default_factory=_r23_emit_html)
+_R23_BAD_DEP = Depends(_r23_emit_html)
+_R23_BAD_FIELD = _R15Field(default=HTMLResponse("<h1>r23-field-default</h1>"))
 
 
 class UnbuiltConsoleRouteCensus(_RouteCensusContractMixin, unittest.TestCase):
