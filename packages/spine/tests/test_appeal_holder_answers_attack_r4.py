@@ -160,19 +160,13 @@ class Unheld(_WithAFifthSeat):
         self.assertEqual(self._stale_for(aid), [],
                          "the holder's answer did not end her escalation")
 
-    @unittest.expectedFailure
     def test_R4_2_the_human_paged_for_her_unheld_contest_may_act_on_it(self):
-        """OPEN, filed already as #730 (round one of #806): with the
-        appeal clock, the page for an unanswered appeal goes to the on-call
-        contact whoever holds the appeal, including when the on-call is the
-        seat she contests and can do nothing with it. The walk's own case
-        is exactly this: walk-oncall is the on-call contact and acted on
-        card B, so the page for her unheld contest of B would reach the one
-        seat the product tells "another seat must". The paged human is told
-        why and what to do (the refusal's sentence), and the contest stays
-        listed for every seat, so it is OPEN, not blocking.
-        EXPECTED_FAILURE: #730, the page for her unanswered contest reaches a seat that may take it over or answer it, never only a seat she contests
-        EXPECTED_FAILURE_PATH: packages/spine/paging.py
+        """Filed as #730 (round one of #806): with the appeal clock, the page
+        for an unanswered appeal must reach a seat that may take it over or
+        answer it, never only a seat she contests. The walk's own case is
+        exactly this: walk-oncall is the on-call contact and acted on card B,
+        so the page for her unheld contest of B must not address only the one
+        seat the product tells "another seat must".
         """
         mine, contest = self._every_seat_in_the_order_contested("r4-paged")
         aid = contest["appeal_id"]

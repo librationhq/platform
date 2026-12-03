@@ -18,6 +18,14 @@ so the seam paragraph below stays true.)*
 open escalation of an appeal nobody has answered (`appeal_clocks`, subject
 `appeal_unanswered`, subject id the appeal's), a fourth subject beside the
 three below; the lane, its words and its idempotence are unchanged.)*
+*(Corrected 2026-12-03, issue #730, DD-019: for `appeal_unanswered`, the
+page addresses a seat that may act on that appeal — active, not a shield
+seat, and not contested on an anchored report — choosing the roster primary
+(or on-call contact), then the roster backup, then the appeal's current
+holder, then `roles.CAMPUS_WIDE_SEATS`, then any other active non-shield
+uncontested seat by handle, falling back to the on-call contact only when
+no eligible seat exists on campus; a page addressed to the backup seals
+`cascade: none_configured` when stale so the barred primary is not paged.)*
 *(Corrected 2026-11-25, issue #528: arm 1 also pages, after hours, every
 record request nobody answered past its clock (`record_requests`, subject
 `record_request_unanswered`, card-less) and each open flood episode of them
@@ -106,16 +114,93 @@ def _ack_minutes(cur) -> int:
     return row[0]["minutes"]
 
 
-def _cascade(cur, tenant_id: str) -> str:
+def _cascade(cur, tenant_id: str, *, page_id=None,
+             subject_kind: str | None = None,
+             contact_ref: str | None = None) -> str:
     """What the stale seal may truthfully say: `backup` when the campus's
-    newest on-call roster revision names a backup seat, else
+    newest on-call roster revision names a backup seat and this page has
+    not already started on the backup (issue #730, DD-019), else
     `none_configured`. A pure read on the sweep's own cursor."""
+    if page_id is not None:
+        cur.execute(
+            "SELECT 1 FROM spine.page_delivery_attempts a "
+            "WHERE a.tenant_id = %s AND a.page_id = %s "
+            "  AND a.slot = 'backup'",
+            (tenant_id, page_id))
+        if cur.fetchone() is not None:
+            return "none_configured"
     cur.execute(
-        "SELECT 1 FROM spine.oncall_roster r WHERE r.tenant_id = %s "
+        "SELECT r.seat_ref FROM spine.oncall_roster r WHERE r.tenant_id = %s "
         "  AND r.slot = 'backup' AND r.revision = (SELECT max(m.revision) "
         "    FROM spine.oncall_roster m WHERE m.tenant_id = %s)",
         (tenant_id, tenant_id))
-    return "backup" if cur.fetchone() is not None else "none_configured"
+    row = cur.fetchone()
+    if row is None:
+        return "none_configured"
+    if subject_kind == APPEAL_KIND and contact_ref == row[0]:
+        return "none_configured"
+    return "backup"
+
+
+def _appeal_page_contact(cur, *, tenant_id: str, appeal_id: str,
+                         card_id, anchored: bool, since,
+                         routed_to: str | None,
+                         default_contact: str) -> str:
+    """THE SEAT PAGED FOR AN UNANSWERED APPEAL (issue #730, DD-019).
+
+    One statement reading the appeal's contested seats (`appeal._contested_sql`,
+    the same law `appeal.open_appeals` and `appeal.answer_appeal` use, never
+    a copy), the current on-call roster, the campus-wide registry seats
+    (`roles.CAMPUS_WIDE_SEATS`) and active campus operators (`spine.operators`),
+    excluding shield seats (`roles.SHIELD_SEATS`) and contested seats.
+
+    Priority:
+      0. current roster primary
+      1. configured `oncall_contacts.contact_ref` (`default_contact`)
+      2. current roster backup
+      3. the appeal's current holder (`routed_to`)
+      4. `roles.CAMPUS_WIDE_SEATS` (`on_call` before `approver`, by handle)
+      5. any other active, non-shield, uncontested operator (by handle)
+
+    When no active non-shield uncontested seat exists anywhere on the campus
+    (e.g., a one-seat or all-contested campus), falls back to `default_contact`
+    so the unanswered contest is still paged and never goes silent."""
+    from packages.spine.appeal import (
+        _NON_CONTESTED_ACTS, _contested_sql, _opened_seq_sql)
+    from packages.spine.roles import CAMPUS_WIDE_SEATS, SHIELD_SEATS
+    cur.execute(
+        "WITH contested AS ("
+        + _contested_sql("%(contested)s", "%(since)s",
+                         _opened_seq_sql("%(appeal)s"))
+        + "), latest_roster AS ("
+        "  SELECT r.slot, r.seat_ref FROM spine.oncall_roster r "
+        "  WHERE r.tenant_id = %(t)s "
+        "    AND r.revision = (SELECT max(m.revision) "
+        "      FROM spine.oncall_roster m WHERE m.tenant_id = %(t)s)"
+        "), seat AS ("
+        "  SELECT 0 AS step, 0 AS rank, r.seat_ref AS ref "
+        "  FROM latest_roster r WHERE r.slot = 'primary' "
+        "  UNION ALL SELECT 1, 0, %(default)s::text "
+        "  UNION ALL SELECT 2, 0, r.seat_ref "
+        "  FROM latest_roster r WHERE r.slot = 'backup' "
+        "  UNION ALL SELECT 3, 0, %(routed_to)s::text "
+        "  WHERE %(routed_to)s::text IS NOT NULL "
+        "  UNION ALL SELECT 4, w.rank, w.handle FROM ("
+        + CAMPUS_WIDE_SEATS + ") w "
+        "  UNION ALL SELECT 5, 0, o2.handle FROM spine.operators o2 "
+        "  WHERE o2.tenant_id = %(t)s AND o2.active) "
+        "SELECT o.handle FROM seat JOIN spine.operators o "
+        "  ON o.tenant_id = %(t)s AND o.handle = seat.ref AND o.active "
+        "WHERE NOT EXISTS (SELECT 1 FROM contested k "
+        "  WHERE k.handle = o.handle) "
+        "AND o.handle NOT IN (" + SHIELD_SEATS + ") "
+        "ORDER BY seat.step, seat.rank, seat.ref LIMIT 1",
+        {"t": tenant_id, "contested": card_id if anchored else None,
+         "since": since, "appeal": str(appeal_id),
+         "default": default_contact, "routed_to": routed_to,
+         "non_contested": _NON_CONTESTED_ACTS})
+    row = cur.fetchone()
+    return row[0] if row is not None else default_contact
 
 
 class PageLanePartial(Exception):
@@ -173,13 +258,14 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
         with conn.cursor() as cur:
             cur.execute(
                 "SELECT page_id, subject_kind, subject_id, card_id, "
-                "       ack_deadline "
+                "       contact_ref, ack_deadline "
                 "FROM spine.pages WHERE tenant_id = %s "
                 "  AND acked_at IS NULL AND stale_sealed_at IS NULL "
                 "  AND ack_deadline < now()",
                 (tenant_id,))
             overdue = cur.fetchall()
-        for page_id, subject_kind, subject_id, card_id, deadline in overdue:
+        for (page_id, subject_kind, subject_id, card_id, page_contact,
+             deadline) in overdue:
             with conn.transaction():
                 with conn.cursor() as cur:
                     cur.execute(
@@ -198,7 +284,10 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
                         # §8.4's honesty: the seal names the backup only
                         # when the current roster names one, and says
                         # `none_configured` otherwise; never a pretended NOC.
-                        "cascade": _cascade(cur, tenant_id),
+                        "cascade": _cascade(
+                            cur, tenant_id, page_id=page_id,
+                            subject_kind=subject_kind,
+                            contact_ref=page_contact),
                         "_actor": {"type": "system_job",
                                    "ref": "paging.sweep"}}
                     if card_id is None:
@@ -454,11 +543,18 @@ def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
         with conn.cursor() as cur:
             if subject_kind == APPEAL_KIND:
                 cur.execute(
-                    "SELECT 1 FROM spine.appeals WHERE tenant_id = %s "
+                    "SELECT card_id, concerns ? 'report_id', created_at, "
+                    "routed_to FROM spine.appeals WHERE tenant_id = %s "
                     "AND appeal_id = %s AND state <> 'answered' FOR SHARE",
                     (tenant_id, subject_id))
-                if cur.fetchone() is None:
+                appeal_row = cur.fetchone()
+                if appeal_row is None:
                     return 0   # answered since the arm's read: no page
+                a_card_id, anchored, since, routed_to = appeal_row
+                contact_ref = _appeal_page_contact(
+                    cur, tenant_id=tenant_id, appeal_id=subject_id,
+                    card_id=a_card_id, anchored=anchored, since=since,
+                    routed_to=routed_to, default_contact=contact_ref)
             elif subject_kind in (RECORD_KIND, FLOOD_KIND):
                 # (issue #528) the appeal's rule for a record request: an
                 # answer (`record_requests.answer`, FOR UPDATE) or a closed
