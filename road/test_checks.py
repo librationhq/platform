@@ -323,6 +323,152 @@ class Scan(Tmp):
             self.assertEqual(scan.scan_change(self.dir, [("A", "links/macOS.link")]),
                              ["could not read link target (changed path 1 of 1)"])
 
+    def test_home_path_bypass_shapes_are_rejected_and_safe_controls_pass(self):
+        account = "fictional-home" + "-case-475"
+        runner = "libration-ci"
+        bs = chr(92)
+        cure = " (use a relative path or an environment variable)"
+        bypasses = (
+            # Dot-segmented POSIX and Windows user paths
+            ("macOS dot seg", "/".join(("", "Users", ".", account, "notes.txt"))),
+            ("macOS repeated dot seg", "/".join(("", "Users", ".", ".", account))),
+            ("Linux dot seg", "/".join(("", "home", ".", account, "notes.txt"))),
+            ("leading dot seg", "/".join(("", ".", "Users", account, "notes.txt"))),
+            ("Windows dot seg", bs.join(("C:", "Users", ".", account, "notes.txt"))),
+            ("Windows repeated dot seg", bs.join(("C:", "Users", ".", ".", account))),
+            ("Windows forward dot seg", "/".join(("C:", "Users", ".", account))),
+            ("Windows JSON dot seg", (bs * 2).join(("C:", "Users", ".", account))),
+            ("Windows leading dot seg", bs.join(("C:", ".", "Users", account))),
+            # file:// drive-letter and POSIX URIs
+            ("file drive 3-slash", "/".join(("file://", "C:", "Users", account, "notes.txt"))),
+            ("file localhost drive", "/".join(("file://localhost", "C:", "Users", account))),
+            ("file drive 2-slash", "file://" + "/".join(("C:", "Users", account))),
+            ("file pipe drive", "/".join(("file://", "C|", "Users", account))),
+            ("file localhost pipe drive", "/".join(("file://localhost", "C|", "Users", account))),
+            ("file drive backslash", "file:///" + bs.join(("C:", "Users", account))),
+            ("file drive dot seg", "/".join(("file://", "C:", "Users", ".", account))),
+            ("file drive 4-slash", "/".join(("file://", "", "C:", "Users", account))),
+            ("file loopback drive", "/".join(("file://127.0.0.1", "C:", "Users", account))),
+            ("file ipv6 loopback", "/".join(("file://[::1]", "Users", account))),
+            # Case-insensitive POSIX Users/home
+            ("lower users", "/".join(("", "users", account, "notes.txt"))),
+            ("upper USERS", "/".join(("", "USERS", account))),
+            ("upper HOME", "/".join(("", "HOME", account, "notes.txt"))),
+            ("title Home", "/".join(("", "Home", account))),
+            ("lower users runner", "/".join(("", "users", runner, "x.txt"))),
+            # Parent-traversal and double-slash POSIX prefixes
+            ("runner parent traversal", "/".join(("", "Users", runner, "..", account))),
+            ("runner dot parent traversal", "/".join(("", "Users", runner, ".", "..", account))),
+            ("runner nested parent traversal", "/".join(("", "Users", runner, "sub", "..", "..", account))),
+            ("runner trailing parent", "/".join(("", "Users", runner, ".."))),
+            ("runner backslash parent", "/".join(("", "Users", runner)) + bs.join(("", "..", account))),
+            ("relative parent Users", "/".join(("..", "Users", account, "notes.txt"))),
+            ("double relative parent Users", "/".join(("..", "..", "Users", account, "notes.txt"))),
+            ("double relative parent home", "/".join(("..", "..", "home", account, "notes.txt"))),
+            ("Windows relative parent Users", bs.join(("..", "..", "Users", account, "notes.txt"))),
+            ("double slash Users", "/".join(("", "", "Users", account, "notes.txt"))),
+            ("triple slash Users", "/".join(("", "", "", "Users", account))),
+            ("double slash home", "/".join(("", "", "home", account, "notes.txt"))),
+            ("double slash dot seg", "/".join(("", "", "Users", ".", account))),
+            ("double slash runner", "/".join(("", "", "Users", runner))),
+            ("dot seg runner", "/".join(("", "Users", ".", runner))),
+            # APFS firmlink, Windows extended-length/device, WSL mount, and scoped tilde user paths
+            ("APFS absolute Users", "/".join(("", "System", "Volumes", "Data", "Users", account, "notes.txt"))),
+            ("APFS bare Users", "/".join(("System", "Volumes", "Data", "Users", account))),
+            ("APFS absolute home", "/".join(("", "System", "Volumes", "Data", "home", account))),
+            ("APFS dot seg", "/".join(("", "System", "Volumes", "Data", "Users", ".", account))),
+            ("APFS file URI", "/".join(("file://", "System", "Volumes", "Data", "Users", account))),
+            ("Win extended-length", (bs * 2) + "?" + bs + bs.join(("C:", "Users", account, "notes.txt"))),
+            ("Win device namespace", (bs * 2) + "." + bs + bs.join(("C:", "Users", account))),
+            ("Win extended forward", "//?/" + "/".join(("C:", "Users", account))),
+            ("Win extended JSON", (bs * 4) + "?" + (bs * 2) + (bs * 2).join(("C:", "Users", account))),
+            ("Win extended dot seg", (bs * 2) + "?" + bs + bs.join(("C:", "Users", ".", account))),
+            ("WSL mount Users", "/".join(("", "mnt", "c", "Users", account, "notes.txt"))),
+            ("WSL mount lower dot seg", "/".join(("", "mnt", "d", "users", ".", account))),
+            ("WSL double slash", "/".join(("", "", "mnt", "c", "Users", account))),
+            ("WSL file URI", "/".join(("file://", "mnt", "c", "Users", account))),
+            ("tilde file ext", "~" + account + "/notes.txt"),
+            ("tilde dotfile", "~" + account + "/.bashrc"),
+            ("tilde subpath", "~" + account + "/work/repo"),
+            ("tilde dot seg subpath", "~" + account + "/./work/repo"),
+        )
+        for label, sample in bypasses:
+            with self.subTest(bypass=label):
+                self.assertTrue(scan.has_home_path(sample), sample)
+                self.assertEqual(scan.shown(sample), "[redacted home-directory path]")
+                found = scan.scan_text("notes.txt", sample)
+                self.assertEqual(found, [f"home-directory path at notes.txt:1{cure}"])
+                self.assertNotIn(account, " ".join(found))
+
+        safe_controls = (
+            "/".join(("", "Users", runner)),
+            "/".join(("", "Users", runner, "stage-macos.sh")),
+            "/".join(("", "Users", runner, ".libration-runner")),
+            "HOME=" + "/".join(("", "Users", runner)),
+            '"' + "/".join(("", "Users", runner, "a")) + '" ../other',
+            "~/Work",
+            "~/Work/repo/file.py",
+            "~/example.txt",
+            "~/",
+            "~zero",
+            "~1.2",
+            "~mask",
+            "# (~prompt/4 tokens)",
+            "[A-Za-z0-9.+~_/-]+",
+            "https://example.edu" + "/".join(("", "home", account)),
+            "https://[2001:db8::1]" + "/".join(("", "home", account)),
+            "https://" + "/".join(("home", account)),
+            "http://" + "/".join(("users", account)),
+            "https://example.edu/~" + account + "/notes.txt",
+            "/".join(("", "Users", "")),
+            "/".join(("", "Users", ".", "")),
+            "/".join(("", "home", "..", "etc")),
+            bs.join(("C:", "Users", ".", "")),
+            bs.join(("C:", "Users", "..", "Windows")),
+            (bs * 2) + "?" + bs + bs.join(("C:", "Windows", "System32")),
+            "/".join(("", "mnt", "c", "Users", "")),
+            "/".join(("", "mnt", "c", "Users", "..", "Windows")),
+            "/System/Volumes/Data",
+            "/".join(("..", "Users", "")),
+            "/".join(("..", "..", "home", "..", "etc")),
+            "/".join((".", "Users", account, "notes.txt")),
+            "/".join(("docs", "Users", account, "notes.txt")),
+        )
+        for sample in safe_controls:
+            with self.subTest(safe=sample):
+                self.assertFalse(scan.has_home_path(sample), sample)
+                self.assertEqual(scan.scan_text("notes.txt", sample), [])
+
+    def test_home_path_scan_stays_linear_on_200k_adversarial_inputs(self):
+        import time
+        runner = "/".join(("", "Users", "libration-ci"))
+        bs = chr(92)
+        payloads = (
+            ("slashes", "/" * 200_000),
+            ("users dot slashes", "/".join(("", "Users", "")) + "./" * 100_000),
+            ("users dots", "/".join(("", "Users", "")) + "." * 200_000),
+            ("windows dot backslashes", bs.join(("C:", "Users", "")) + ("." + bs) * 100_000),
+            ("backslashes", bs * 200_000),
+            ("parent traversal", "../" * 66_666),
+            ("delimited parent traversal", "!../" * 50_000),
+            ("repeated runner tokens", ("!" + runner + "/!") * 9_100),
+            ("long runner subpath", runner + "/" + "a/" * 100_000),
+            ("open double slash", "//" + "a" * 200_000),
+            ("open ipv6 bracket", "//[" + "a" * 200_000),
+            ("repeated tilde", "!~a/" * 50_000),
+            ("long tilde user", "~" + "a" * 200_000 + "/b"),
+            ("long tilde segment", "~" + "fictional/" + "a" * 200_000),
+            ("apfs dot slashes", "/System/" + "./" * 100_000),
+            ("file uri slashes", "file://" + "/" * 200_000),
+        )
+        for label, payload in payloads:
+            with self.subTest(payload=label):
+                t0 = time.perf_counter()
+                matched = scan.has_home_path(payload)
+                elapsed = time.perf_counter() - t0
+                self.assertFalse(matched)
+                self.assertLess(elapsed, 0.1, f"{label} took {elapsed:.4f}s")
+
 
 class CodeOwners(Tmp):
     def test_each_glob_form_of_the_map_has_its_pattern(self):

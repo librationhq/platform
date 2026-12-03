@@ -23,18 +23,52 @@ KEYS = re.compile(r"AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|gh[pousr
                   r"|xox[abpr]-[A-Za-z0-9-]{10,}|sk-[A-Za-z0-9]{32,}|AIza[0-9A-Za-z_-]{35}")
 # Punctuation can delimit a path unless it continues an ordinary path component or separator.
 # Consume the route separator after a bracketed URL authority, where the closing bracket is URL syntax.
-# Exclude only the exact dedicated public CI runner service account under macOS `/Users/` (`/Users/libration-ci`).
+# Exclude only the exact dedicated public CI runner service account under macOS `/Users/` (`/Users/libration-ci`)
+# when not traversing out of it via `..`. All quantifiers are linear/possessive to avoid ReDoS.
+_PSEP = r"/++(?:\./++)*+"
+_WSEP = r"[\\/]++(?:\.[\\/]++)*+"
+_FILE_AUTH = r"(?i:file://(?:localhost|127\.0\.0\.1|\[::1\])?)"
+_POSIX_ROOT = rf"(?:{_FILE_AUTH}{_PSEP}|(?<!:)/{{2,}}+(?:\./++)*+|/(?:\./++)*+)"
+_APFS_PREFIX = rf"(?i:System{_PSEP}Volumes{_PSEP}Data{_PSEP})"
+_WSL_PREFIX = rf"(?i:mnt{_PSEP}[a-z]{_PSEP})"
+_WIN_EXT = r"(?:[\\/]{2,}+[?.][\\/]++)?"
+_USER = r"\.*+[\w-]"
+_TILDE_USER = (
+    r"~[A-Za-z][A-Za-z0-9._-]{0,31}+"
+    rf"{_PSEP}(?:\.[\w.-]|[\w-]++(?:\.[A-Za-z]|/++[\w.-]))"
+)
 PATH_START = re.compile(
     r"(?<![\w./\\~-])(?:"
-    r"(?P<home>(?:(?i:file://(?:localhost)?)?/(?:Users/+(?!libration-ci(?![\w.-]))|home/+)"
-    r"|(?:(?i:file://(?:localhost)?)/)?(?i:[a-z]:[\\/]+Users[\\/]+))\.*[\w-])"
-    r"|//(?:[^@\s/?#]+@)?\[[^\s/\[\]]+\]/+)"
+    r"(?P<runner>/Users/libration-ci(?![\w.-]))"
+    rf"|(?P<home>"
+    rf"{_POSIX_ROOT}(?:(?:{_APFS_PREFIX}|{_WSL_PREFIX})?(?i:users)|(?:{_APFS_PREFIX})?(?i:home)){_PSEP}{_USER}"
+    rf"|{_APFS_PREFIX}(?i:users|home){_PSEP}{_USER}"
+    rf"|(?:\.\.{_WSEP})++(?i:users|home){_WSEP}{_USER}"
+    rf"|(?:{_FILE_AUTH}(?:[\\/]++(?:[?.][\\/]++)?)?(?i:[a-z][:|])|{_WIN_EXT}(?i:[a-z]:)){_WSEP}(?i:users){_WSEP}{_USER}"
+    rf"|{_TILDE_USER}"
+    r")"
+    r"|//(?:[^@\s/?#]++@)?\[[^\s/\[\]]++\]/++"
+    r")"
 )
+RUNNER_SUBPATH = re.compile(r'[^\s"\'<>|;,\)\]\}`]*')
+PARENT_SEG = re.compile(r"[\\/]++\.\.(?![\w.-])")
 CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
 
 def has_home_path(text):
-    return any(match.lastgroup == "home" for match in PATH_START.finditer(text))
+    checked_runner_until = 0
+    for match in PATH_START.finditer(text):
+        kind = match.lastgroup
+        if kind == "home":
+            return True
+        if kind == "runner":
+            end = match.end()
+            if end < len(text) and text[end] in "/\\" and end >= checked_runner_until:
+                token_end = RUNNER_SUBPATH.match(text, end).end()
+                if PARENT_SEG.search(text, end, token_end):
+                    return True
+                checked_runner_until = token_end
+    return False
 
 
 def shown(text, also="\\|`"):
