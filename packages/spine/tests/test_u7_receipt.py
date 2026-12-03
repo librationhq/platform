@@ -2845,6 +2845,194 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
                 self.assertFalse(obs["invalid"], obs)
                 self.assertEqual(recognize_uncapped(safe_r19), obs)
 
+    def test_round20_compound_dos_json_escapes_fullwidth_xml_scanner_pair_arrays_and_unicode(self):
+        import json as _json
+
+        refused = {"coverage": "partial", "channels": [], "instants": [], "invalid": False}
+
+        def recognize_uncapped(text):
+            receipt = u7_receipt._Receipt(CHANNELS)
+            receipt.text(text)
+            return receipt.result("partial" if receipt.partial else "complete")
+
+        # Side-Kick R19 [P1] #1: collapse Theta(3^d) compound-key DoS to O(d).
+        s_cap = "Z" + "[Z.Z]" * 15 + "[x]:"
+        for _ in range(6):
+            s_cap = f"Z[{_json.dumps(s_cap)}]:"
+        p1_1_cap = f"at 20260814T02Z Z['{s_cap}']:"
+        self.assertLessEqual(len(p1_1_cap), 256)
+        t0 = time.perf_counter()
+        obs_cap = u7_receipt.recognize(p1_1_cap, CHANNELS)
+        cap_ms = (time.perf_counter() - t0) * 1000.0
+        self.assertEqual(obs_cap, {"coverage": "partial", "channels": [], "instants": ["2026-08-14T02:00:00Z"], "invalid": False})
+        self.assertLess(cap_ms, 25.0, f"slow capped compound-key ({cap_ms:.2f} ms)")
+
+        s_uncap = "Z[x]:"
+        for _ in range(11):
+            s_uncap = f"Z[{_json.dumps(s_uncap)}]:"
+        p1_1_uncap = f"at 20260814T02Z {s_uncap}"
+        t0 = time.perf_counter()
+        obs_uncap = recognize_uncapped(p1_1_uncap)
+        uncap_ms = (time.perf_counter() - t0) * 1000.0
+        self.assertEqual(obs_uncap, {"coverage": "partial", "channels": [], "instants": ["2026-08-14T02:00:00Z"], "invalid": False})
+        self.assertLess(uncap_ms, 25.0, f"slow uncapped d=11 compound-key ({uncap_ms:.2f} ms)")
+
+        # Side-Kick R19 [P1] #2: JSON/Unicode escapes in keys, IANA areas, & wrapped/double-escaped JSON strings.
+        for p1_2_tail in (
+            r'"\u0054Z": -05:00',
+            r'"\u0054Z"=-05:00',
+            r'"\u0074imezone": "-05:00"',
+            r'"\u0055T": "-05:00"',
+            r'"\u0055TC-05:00":',
+            r'"\u002d05:00":',
+            r'"\u0041merica"/New_York',
+            r"""'"\u002d05:00"'""",
+            r"""'"{\"tz\": \"05:00\"}"'""",
+            r'"\"\\u002d05:00\""',
+            r'America/"\u004eew_York"',
+            r'"\"\\u0054Z\"": -05:00',
+        ):
+            case = f"received: {STAMP} {p1_2_tail}"
+            with self.subTest(p1_2=p1_2_tail):
+                self.assertEqual(u7_receipt.recognize(case, CHANNELS), refused)
+                self.assertEqual(recognize_uncapped(case), refused)
+
+        # Side-Kick R19 [P1] #3: fullwidth brackets, braces, and quotes around meta-keys.
+        for p1_3_tail in (
+            "\uff3bTZ: -05:00\uff3d",
+            "\uff5bTZ: -05:00\uff5d",
+            "\uff3bUT: -05:00\uff3d",
+            '\uff5b"tz": "-05:00"\uff5d',
+            "\uff5b\uff02tz\uff02\uff1a \uff02-05:00\uff02\uff5d",
+            "\uff02TZ:\uff02 -05:00",
+            "\uff3bTZ: -05:00",
+            "\uff5bTZ: -05:00",
+            '\uff5b"tz": "05:00"\uff5d',
+        ):
+            case = f"received: {STAMP} {p1_3_tail}"
+            with self.subTest(p1_3=p1_3_tail):
+                self.assertEqual(u7_receipt.recognize(case, CHANNELS), refused)
+                self.assertEqual(recognize_uncapped(case), refused)
+
+        # Side-Kick R19 [P1] #4: single-pass O(n) XML meta-tag scanner (whitespace, attributes, siblings, self-closing).
+        for p1_4_tail in (
+            '"<tz>EST</tz >"',
+            '"<tz>EST</ tz>"',
+            '"< tz ><tz>EST</tz></tz>"',
+            '"<tz>EST</tz> <tz>-05:00</tz>"',
+            '<tz id="1">EST</tz>',
+            '<tz type="iana">America/New_York</tz>',
+            '<tz value="-05:00"/>',
+            "<tz>EST</tz >",
+            "<tz>EST</ tz>",
+            "< tz ><tz>EST</tz></tz>",
+            '<tz id="1">05:00</tz>',
+            '<tz value="05:00"/>',
+            '<tz value="-05:00" />',
+        ):
+            case = f"received: {STAMP} {p1_4_tail}"
+            with self.subTest(p1_4=p1_4_tail):
+                self.assertEqual(u7_receipt.recognize(case, CHANNELS), refused)
+                self.assertEqual(recognize_uncapped(case), refused)
+
+        # Side-Kick R19 [P2] #1: linear uncapped XML*500 & empty-wrapper angle `<- `*600 + `>"" `*600.
+        xml_500 = f'received: {STAMP} "' + "<tz>" * 500 + "x" + "</tz>" * 500 + '"'
+        t0 = time.perf_counter()
+        obs_xml500 = recognize_uncapped(xml_500)
+        xml500_ms = (time.perf_counter() - t0) * 1000.0
+        self.assertEqual(obs_xml500["instants"], [STAMP])
+        self.assertLess(xml500_ms, 50.0, f"slow XML*500 ({xml500_ms:.2f} ms)")
+
+        angle_600 = f"received: {STAMP} " + "<- " * 600 + '>"" ' * 600
+        t0 = time.perf_counter()
+        obs_ang600 = recognize_uncapped(angle_600)
+        ang600_ms = (time.perf_counter() - t0) * 1000.0
+        self.assertEqual(obs_ang600, refused)
+        self.assertLess(ang600_ms, 50.0, f"slow angle_empty*600 ({ang600_ms:.2f} ms)")
+
+        # Side-Kick R19 [P1] #5: JSON pair-array meta-key tuples.
+        for p1_5_tail in (
+            '["tz", "-05:00"]',
+            '["tz", "EST"]',
+            '["timezone", "America/New_York"]',
+            '["UT", "-05:00"]',
+            '["TZ:", "05:00"]',
+            '[["tz", "-05:00"]]',
+            '["tz", -5]',
+            '["tz", ["05:00"]]',
+            '[["tz"], "-05:00"]',
+        ):
+            case = f"received: {STAMP} {p1_5_tail}"
+            with self.subTest(p1_5=p1_5_tail):
+                self.assertEqual(u7_receipt.recognize(case, CHANNELS), refused)
+                self.assertEqual(recognize_uncapped(case), refused)
+
+        # Side-Kick R19 [P2] #2: Khmer U+17B4/U+17B5 & typographic quotes/guillemets/CJK brackets.
+        for p2_2_tail in (
+            "\u17b4-05:00",
+            "\u17b5-05:00",
+            "America\u17b4/New_York",
+            "\u201c-05:00\u201d",
+            "\u2018-05:00\u2019",
+            "\u00ab-05:00\u00bb",
+            "\u2039-05:00\u203a",
+            "\u3008-05:00\u3009",
+            "\u300a-05:00\u300b",
+            "\u300c-05:00\u300d",
+            "\u3010-05:00\u3011",
+            "\u00abTZ: -05:00\u00bb",
+            "\u3010TZ: -05:00\u3011",
+            "\u201cAmerica\u201d/New_York",
+        ):
+            case = f"received: {STAMP} {p2_2_tail}"
+            with self.subTest(p2_2=p2_2_tail):
+                self.assertEqual(u7_receipt.recognize(case, CHANNELS), refused)
+                self.assertEqual(recognize_uncapped(case), refused)
+
+        # Safe controls preserved verbatim (0 FP, both cap=True and cap=False).
+        for safe_r20 in (
+            r'"\u0054Z": member_web',
+            r'"\u0074imezone": "member_web"',
+            r'"\u0055T": "member_web"',
+            r'"\u0076ia": -05:00',
+            r'"\u0063hannel": -05:00',
+            r"""'"\u006dember_web"'""",
+            r"""'"{\"tz\": \"member_web\"}"'""",
+            r'"\"\\u006dember_web\""',
+            '\uff5b"tz": "member_web"\uff5d',
+            "\uff3bTZ: member_web\uff3d",
+            "\uff5bTZ: member_web\uff5d",
+            "\uff02TZ:\uff02 member_web",
+            '<tz id="1">member_web</tz>',
+            '<tz type="iana">member_web</tz>',
+            '<tz value="member_web"/>',
+            '<tz id="1"/>',
+            '"<tz>EST</tz> <tz>member_web</tz>"',
+            '["tz", "member_web"]',
+            '["tz"]',
+            '["tz", ""]',
+            '["tz", null]',
+            '["tz", []]',
+            '["via", "-05:00"]',
+            "\u201chello\u201d",
+            "\u2018member_web\u2019",
+            "\u00abnote\u00bb",
+            "\u3010note\u3011",
+            "\u300cnote\u300d",
+            "\u300atitle\u300b",
+            "\u3008item\u3009",
+            "\u2039tag\u203a",
+            "don\u2019t worry",
+            "\u00abTZ: member_web\u00bb",
+            "\u3010TZ: member_web\u3011",
+        ):
+            case = f"received: {STAMP} {safe_r20}"
+            with self.subTest(safe_r20=safe_r20[:64]):
+                obs = u7_receipt.recognize(case, CHANNELS)
+                self.assertEqual(obs["instants"], [STAMP], obs)
+                self.assertFalse(obs["invalid"], obs)
+                self.assertEqual(recognize_uncapped(case), obs)
+
     def test_deterministic_fuzz_never_raises_unhandled_exceptions(self):
         rng = random.Random(773)
         atoms = [
