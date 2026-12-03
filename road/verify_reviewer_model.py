@@ -11,8 +11,7 @@ CLI usage:
 Served-model field discovery (checked on every model-response step; all present
 fields on a step must resolve to non-empty strings in the expected allowlist):
   - top-level: `served_model`, `servedModel`, `model`, `modelVersion`, `model_version`
-  - nested `response.*`, `metadata.*`, `message.*` (with the same field names)
-  - nested `item.model`, `payload.model`
+  - nested `response.*`, `metadata.*`, `message.*`, `item.*`, `payload.*` (same keys)
 
 Standard library only; Python 3.12+.
 """
@@ -85,45 +84,34 @@ EXCLUDED_GLOBS = (
 )
 _EXCLUDED_PATTERNS = tuple((g, tier._glob_re(g, True)) for g in EXCLUDED_GLOBS)
 
-MODEL_FIELD_PATHS = (
-    ("served_model",),
-    ("servedModel",),
-    ("model",),
-    ("modelVersion",),
-    ("model_version",),
-    ("response", "served_model"),
-    ("response", "servedModel"),
-    ("response", "model"),
-    ("response", "modelVersion"),
-    ("response", "model_version"),
-    ("metadata", "served_model"),
-    ("metadata", "servedModel"),
-    ("metadata", "model"),
-    ("metadata", "modelVersion"),
-    ("metadata", "model_version"),
-    ("message", "served_model"),
-    ("message", "model"),
-    ("message", "modelVersion"),
-    ("item", "model"),
-    ("payload", "model"),
+_MODEL_KEYS = ("served_model", "servedModel", "model", "modelVersion", "model_version")
+_MODEL_CONTAINERS = ("response", "metadata", "message", "item", "payload")
+MODEL_FIELD_PATHS = tuple((k,) for k in _MODEL_KEYS) + tuple(
+    (box, k) for box in _MODEL_CONTAINERS for k in _MODEL_KEYS
 )
 
 _SHA40_RE = re.compile(r"[0-9a-f]{40}")
 _NON_MODEL_ROLES = frozenset({"user", "human", "system", "developer", "tool", "tool_result", "function"})
 _MODEL_ROLES = frozenset({"assistant", "model"})
 _NON_MODEL_TYPES = frozenset({
-    "session_meta", "session_start", "session_init", "metadata", "user", "user_message",
-    "human", "system", "tool_result", "tool_output", "tool_execution", "command_result",
+    "session_meta", "session_start", "session_init", "session_config", "session_settings",
+    "config", "settings", "metadata", "user", "user_message", "human", "system", "prompt",
+    "llm_request", "model_request", "request", "turn.started", "response.created", "item.started",
+    "tool_result", "tool_output", "tool_execution", "command_result",
     "command_execution", "exec_result", "shell_result", "heartbeat", "ping",
 })
-_MODEL_TYPES = frozenset({
+_MODEL_RESPONSE_EXPLICIT_TYPES = frozenset({
     "assistant", "assistant_message", "model", "model_response", "model-response",
-    "llm_response", "response", "model_turn", "generation", "completion",
-    "agent_message", "turn.completed", "response.completed", "message",
+    "llm_response", "model_turn", "agent_message",
+})
+_MODEL_TYPES = _MODEL_RESPONSE_EXPLICIT_TYPES | frozenset({
+    "response", "generation", "completion", "turn.completed", "response.completed",
 })
 _FORK_BOOL_KEYS = ("is_fork", "forked", "isFork", "fork")
 _FORK_SOURCE_KEYS = (
-    "forked_from", "forkedFrom", "fork_of", "forkOf", "fork_source", "forkSource",
+    "forked_from", "forkedFrom", "forked_from_id", "forkedFromId",
+    "forked_from_session_id", "forkedFromSessionId",
+    "fork_of", "forkOf", "fork_source", "forkSource",
     "fork_parent", "parent_session_id", "parentSessionId", "parent_conversation_id",
     "parentConversationId", "source_session_id", "sourceSessionId",
     "source_conversation_id", "sourceConversationId", "origin_session_id",
@@ -138,12 +126,28 @@ _COMMAND_TOOL_NAMES = frozenset({
     "command_execution", "execute_command", "exec_command", "shell_command",
 })
 _TEST_CMD_RE = re.compile(
-    r"(?:unittest|pytest|vitest|check-fast|suite\.py|test_[A-Za-z0-9_]+\.py|\btests?/|\bnpm\s+(?:run\s+)?test\b)"
+    r"(?:^|[;&|]\s*|\s)(?:"
+    r"(?:\S*/)?python(?:\d+(?:\.\d+)*)?\s+(?:-\S+\s+)*(?:-m\s+(?:unittest|pytest)\b|(?:\S*/)?test_[A-Za-z0-9_]+\.py\b|(?:\S*/)?road/suite\.py\b)"
+    r"|(?:\S*/)?pytest\b"
+    r"|(?:npx\s+)?vitest\b"
+    r"|npm\s+(?:run\s+)?test\b"
+    r"|(?:\S*/)?check-fast\b"
+    r")"
 )
+_CMD_MASKING_RE = re.compile(r"\|\|\s*(?:true|:)\b")
 _TEST_OUT_RE = re.compile(
-    r"(?:^|\n)(?:Ran \d+ tests? in |OK\s*$|.*\b\d+\s+passed\b|check-fast:\s*PASS|Test Files\s+\d+\s+passed)"
+    r"(?:^|\n)(?:Ran [1-9]\d* tests? in |.*\b[1-9]\d*\s+passed\b|check-fast:\s*PASS|Test Files\s+[1-9]\d*\s+passed)"
 )
-_FAIL_OUT_RE = re.compile(r"(?:^|\n)(?:FAILED\b|check-fast:\s*FAIL|\d+\s+failed\b)")
+_FAIL_OUT_RE = re.compile(
+    r"(?:^|\n)\s*(?:FAILED\b|ERROR(?:\b|:)|FAIL\s{2,})"
+    r"|check-fast:\s*FAIL"
+    r"|\b[1-9]\d*\s+(?:failed|errors?)\b"
+    r"|Command exited with code [1-9]\d*"
+    r"|Ran 0 tests?\b"
+    r"|\b0 passed\b"
+    r"|AssertionError\b"
+    r"|Traceback \(most recent call last\):"
+)
 
 
 class VerificationError(ValueError):
@@ -217,7 +221,7 @@ def _check_distinct_identities(reviewer_id, maker_id, orchestrator_id):
 
 def _check_record_identity_and_fork(rec, line_no, normed_ids):
     containers = [rec]
-    for sub in ("metadata", "session", "header"):
+    for sub in ("metadata", "session", "header", "payload", "item"):
         if isinstance(rec.get(sub), dict):
             containers.append(rec[sub])
     rtype = _lower_str(rec.get("type") or rec.get("event") or rec.get("kind") or rec.get("record_type"))
@@ -231,7 +235,12 @@ def _check_record_identity_and_fork(rec, line_no, normed_ids):
             raise VerificationError("FORKED_TRANSCRIPT", f"line {line_no}: transcript mode {mode!r} indicates a fork")
         for key in _FORK_BOOL_KEYS:
             val = box.get(key)
-            if val is True or (isinstance(val, str) and val.strip().casefold() in ("true", "1", "yes")) or isinstance(val, dict) and val:
+            if (
+                val is True
+                or (isinstance(val, int) and not isinstance(val, bool) and val != 0)
+                or (isinstance(val, str) and val.strip().casefold() in ("true", "1", "yes"))
+                or (isinstance(val, (dict, list)) and bool(val))
+            ):
                 raise VerificationError("FORKED_TRANSCRIPT", f"line {line_no}: fork indicator {key!r} is set")
         for key in _FORK_SOURCE_KEYS:
             val = box.get(key)
@@ -263,35 +272,45 @@ def _check_record_identity_and_fork(rec, line_no, normed_ids):
         )
 
 
-def _is_model_response_step(rec):
-    role = _lower_str(
-        rec.get("role")
-        or _nested(rec, "message", "role")
+def _is_model_response_step(rec, line_no=0):
+    outer_role = _lower_str(rec.get("role"))
+    inner_role = _lower_str(
+        _nested(rec, "message", "role")
+        or _nested(rec, "item", "role")
+        or _nested(rec, "payload", "role")
         or _nested(rec, "author", "role")
         or rec.get("author")
         or rec.get("sender")
-        or _nested(rec, "item", "role")
-        or _nested(rec, "payload", "role")
     )
-    rtype = _lower_str(
-        rec.get("type")
-        or rec.get("event")
-        or rec.get("kind")
-        or rec.get("record_type")
-        or _nested(rec, "item", "type")
-    )
-    if role in _NON_MODEL_ROLES and rtype not in (
-        "model_response", "model-response", "llm_response", "assistant_message", "assistant", "model_turn"
+    outer_type = _lower_str(rec.get("type") or rec.get("event") or rec.get("kind") or rec.get("record_type"))
+    inner_type = _lower_str(_nested(rec, "item", "type") or _nested(rec, "payload", "type"))
+
+    if outer_role in _NON_MODEL_ROLES:
+        if inner_role in _MODEL_ROLES or outer_type in _MODEL_RESPONSE_EXPLICIT_TYPES or inner_type in _MODEL_RESPONSE_EXPLICIT_TYPES:
+            raise VerificationError(
+                "SPOOFED_ROLE",
+                f"line {line_no}: non-model role {outer_role!r} conflicts with model response markers",
+            )
+        return False
+
+    role_is_model = outer_role in _MODEL_ROLES or inner_role in _MODEL_ROLES
+    if inner_role in _NON_MODEL_ROLES and inner_type not in _MODEL_RESPONSE_EXPLICIT_TYPES:
+        return False
+    if outer_type in _NON_MODEL_TYPES and not role_is_model and inner_type not in _MODEL_TYPES:
+        return False
+    if inner_type in _NON_MODEL_TYPES and not role_is_model:
+        return False
+    if role_is_model or inner_type in _MODEL_TYPES or outer_type in _MODEL_TYPES:
+        return True
+    if outer_type == "message" and any(
+        k in rec for k in ("choices", "candidates", "response", "stop_reason", "finish_reason", "tool_calls", "output_tokens",
+                           "served_model", "servedModel", "modelVersion", "model_version")
     ):
-        return False
-    if rtype in _NON_MODEL_TYPES and role not in _MODEL_ROLES:
-        return False
-    if role in _MODEL_ROLES or rtype in _MODEL_TYPES:
         return True
     if "choices" in rec or "candidates" in rec or isinstance(rec.get("response"), dict):
         return True
     if any(k in rec for k in ("stop_reason", "finish_reason", "tool_calls", "output_tokens",
-                              "served_model", "servedModel", "modelVersion", "model_version", "model")):
+                              "served_model", "servedModel", "modelVersion", "model_version")):
         return True
     return False
 
@@ -312,7 +331,7 @@ def _discover_models(rec):
         val = cur[path[-1]]
         if isinstance(val, str) and val.strip():
             present_values.append(val.strip())
-        elif val is not None and not isinstance(val, str):
+        else:
             saw_invalid = True
     return present_values, saw_invalid
 
@@ -341,10 +360,14 @@ def _collect_tool_calls(rec, calls_by_id, ordered_calls):
                 ordered_calls.append(entry)
 
 
-def _extract_command_results(rec, calls_by_id, ordered_calls):
+def _extract_command_results(rec, calls_by_id, ordered_calls, is_model_step):
+    if is_model_step:
+        return []
     entries = []
     role = _lower_str(rec.get("role") or _nested(rec, "message", "role"))
     rtype = _lower_str(rec.get("type") or rec.get("event") or rec.get("kind") or rec.get("record_type"))
+    if role in ("user", "human", "system", "developer"):
+        return []
 
     def add_entry(name, cmd, out, exit_code):
         call_id = rec.get("tool_call_id") or rec.get("call_id")
@@ -377,29 +400,38 @@ def _extract_command_results(rec, calls_by_id, ordered_calls):
         exit_code = item.get("exit_code") if "exit_code" in item else item.get("returncode")
         add_entry(name, cmd, out, exit_code)
 
-    for list_key in ("tool_results", "tool_outputs", "commands"):
-        sub = rec.get(list_key)
-        if isinstance(sub, list):
-            for entry in sub:
-                if isinstance(entry, dict):
-                    name = _lower_str(entry.get("name") or entry.get("tool_name") or entry.get("tool") or list_key)
-                    cmd = str(entry.get("command") or entry.get("cmd") or "")
-                    out = _extract_text(entry)
-                    exit_code = entry.get("exit_code") if "exit_code" in entry else entry.get("returncode")
-                    add_entry(name, cmd, out, exit_code)
+    if role in ("tool", "tool_result", "function") or rtype in (
+        "tool_result", "tool_output", "tool_execution", "command_result",
+        "command_execution", "exec_result", "shell_result", "function_response", "tool_response",
+    ):
+        for list_key in ("tool_results", "tool_outputs", "commands"):
+            sub = rec.get(list_key)
+            if isinstance(sub, list):
+                for entry in sub:
+                    if isinstance(entry, dict):
+                        name = _lower_str(entry.get("name") or entry.get("tool_name") or entry.get("tool") or list_key)
+                        cmd = str(entry.get("command") or entry.get("cmd") or "")
+                        out = _extract_text(entry)
+                        exit_code = entry.get("exit_code") if "exit_code" in entry else entry.get("returncode")
+                        add_entry(name, cmd, out, exit_code)
     return entries
 
 
 def _is_qualifying_test_evidence(name, cmd, out, exit_code):
-    if not out.strip():
+    if not out.strip() or not cmd.strip():
         return False
     if exit_code is not None and (isinstance(exit_code, bool) or str(exit_code).strip() != "0"):
         return False
-    if not cmd.strip() and name not in _COMMAND_TOOL_NAMES:
+    if name and name not in _COMMAND_TOOL_NAMES and name not in (
+        "tool", "tool_result", "function", "tool_output", "tool_execution",
+        "command_result", "exec_result", "shell_result", "function_response", "tool_response",
+    ):
         return False
-    if exit_code is None and _FAIL_OUT_RE.search(out):
+    if _CMD_MASKING_RE.search(cmd):
         return False
-    return bool(_TEST_CMD_RE.search(cmd) or _TEST_OUT_RE.search(out))
+    if _FAIL_OUT_RE.search(out):
+        return False
+    return bool(_TEST_CMD_RE.search(cmd) and _TEST_OUT_RE.search(out))
 
 
 def check_bounded_scope(changed_paths, path_map=None):
@@ -484,9 +516,11 @@ def verify_transcript(transcript_path, reviewer_id, maker_id, orchestrator_id, e
 
         _check_record_identity_and_fork(rec, line_no, normed_ids)
 
-        for meta_container in (rec, rec.get("metadata"), rec.get("session")):
+        for meta_container in (
+            rec, rec.get("metadata"), rec.get("session"), rec.get("header"), rec.get("payload"), rec.get("item")
+        ):
             if isinstance(meta_container, dict):
-                for sha_key in ("head", "head_sha", "commit_sha"):
+                for sha_key in ("head", "head_sha", "headSha", "commit_sha", "commitSha"):
                     val = meta_container.get(sha_key)
                     if isinstance(val, str) and val.strip() and val.strip().lower() != head:
                         raise VerificationError("HEAD_SHA_MISMATCH", f"line {line_no}: {sha_key} does not match --head")
@@ -494,12 +528,13 @@ def verify_transcript(transcript_path, reviewer_id, maker_id, orchestrator_id, e
         if not saw_head and any(head_token_re.search(s) for s in _iter_strings(rec)):
             saw_head = True
 
+        is_model_step = _is_model_response_step(rec, line_no=line_no)
         _collect_tool_calls(rec, calls_by_id, ordered_calls)
-        for name, cmd, out, exit_code in _extract_command_results(rec, calls_by_id, ordered_calls):
+        for name, cmd, out, exit_code in _extract_command_results(rec, calls_by_id, ordered_calls, is_model_step):
             if _is_qualifying_test_evidence(name, cmd, out, exit_code):
                 test_evidence_steps += 1
 
-        if _is_model_response_step(rec):
+        if is_model_step:
             model_steps += 1
             models, saw_invalid = _discover_models(rec)
             if not models or saw_invalid:
@@ -571,14 +606,6 @@ def _read_paths_file(path):
         raise VerificationError("PATHS_UNREADABLE", f"cannot read changed-paths file: {exc}") from None
 
 
-def _is_git_tracked(repo, rel_path):
-    done = subprocess.run(
-        ["git", "-C", repo, "ls-files", "--error-unmatch", "--", rel_path],
-        capture_output=True,
-    )
-    return done.returncode == 0
-
-
 def _resolve_changed_paths(args):
     if args.changed_paths_file:
         return _read_paths_file(args.changed_paths_file)
@@ -597,24 +624,7 @@ def _resolve_changed_paths(args):
         if diff.returncode != 0:
             raise VerificationError("GIT_DIFF_ERROR", "git diff --name-only failed")
         return [os.fsdecode(p) for p in diff.stdout.split(b"\0") if p]
-    raw_args = args.changed_paths or []
-    if len(raw_args) == 1:
-        token = raw_args[0]
-        if token.startswith("@"):
-            return _read_paths_file(token[1:])
-        if os.path.isabs(token):
-            return _read_paths_file(token)
-        try:
-            klass = tier.classify(token, tier.load_map())[0]
-        except tier.PortableNameError:
-            return list(raw_args)
-        if klass == "WALL-FOUNDER":
-            return list(raw_args)
-        if os.path.isfile(token) and not _is_git_tracked(args.repo, token):
-            ext = os.path.splitext(token)[1].lower()
-            if ext in (".txt", ".paths", ".lst", ".list", ".changes", "") or klass == "UNKNOWN":
-                return _read_paths_file(token)
-    return list(raw_args)
+    return list(args.changed_paths or [])
 
 
 def _expand_expected_models(values):

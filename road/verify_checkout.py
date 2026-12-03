@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""road/verify_checkout.py: deterministic local verifier for non-wall single-PR
-landings when the merge queue is disabled.
+"""road/verify_checkout.py: deterministic local verifier for bounded non-wall,
+non-floor, non-migration single-PR landings when the merge queue is disabled.
 
 Verifies via git in the local clone:
-  1. `git cat-file -t <checks_tested_sha>` == `"commit"` (and `<main_sha>` is a commit)
+  1. `git cat-file -t` == `"commit"` for `checks_tested_sha`, `main_sha`, and `pr_head`
   2. `checks_tested_sha == pr_merge_sha`
-  3. `git rev-parse <checks_tested_sha>^1` == `main_sha`
-  4. `main_checks_conclusion == "success"` and `road_status == "success"`
-  5. Zero `WALL-*` (or walled approval/founder) paths in changed_paths and in the
-     git diff between `main_sha` and `checks_tested_sha`, and zero merge conflict indicators
+  3. `checks_tested_sha` is a 2-parent merge with `parent1 == main_sha` and `parent2 == pr_head`
+  4. `checks_tested_sha^{tree}` equals `git merge-tree --write-tree --no-messages main_sha pr_head`
+  5. `main_checks_conclusion == "success"` and `road_status == "success"`
+  6. Zero `WALL-*`, `FLOOR`, `FLOOR-TEST`, `INSTRUMENT`, `UNKNOWN`, `approval`-tier, or
+     `db/migrations/**` paths in `changed_paths` or `git diff main_sha..checks_tested_sha`,
+     non-empty diff, and zero merge conflict indicators
 
 Standard library only; Python 3.12+.
 """
@@ -25,6 +27,8 @@ import tier  # noqa: E402
 
 _SHA40_RE = re.compile(r"[0-9a-f]{40}")
 _CONFLICT_ENTRY_RE = re.compile(r"^(?:[UD]{2}|AU|UA|DU|UD|AA|U)\s+|CONFLICT\b|<{7}|>{7}")
+ALLOWED_CHECKOUT_CLASSES = frozenset({"PRODUCT", "TEST", "PROSE", "TOOL"})
+_MIGRATION_PATTERNS = tuple(tier._glob_re(g, True) for g in ("db/migrations", "db/migrations/**"))
 
 
 class CheckoutVerificationError(ValueError):
@@ -36,8 +40,15 @@ class CheckoutVerificationError(ValueError):
         self.message = message
 
 
-def _git(repo, *args):
-    return subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True)
+def _git(repo, *args, env=None):
+    return subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, env=env)
+
+
+def _merge_tree_env():
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_CONFIG")}
+    env["GIT_CONFIG_NOSYSTEM"] = "1"
+    env["GIT_CONFIG_GLOBAL"] = "/dev/null"
+    return env
 
 
 def _require_sha40(name, value):
@@ -53,7 +64,7 @@ def _check_paths(paths, path_map):
         if _CONFLICT_ENTRY_RE.search(raw):
             raise CheckoutVerificationError("MERGE_CONFLICT", "merge conflict indicator found in changed_paths")
         try:
-            klass, _rule, _needs = tier.measure(raw, path_map)
+            klass, _rule, needs = tier.measure(raw, path_map)
         except tier.PortableNameError:
             raise CheckoutVerificationError(
                 "WALL_PATH_FORBIDDEN",
@@ -64,10 +75,22 @@ def _check_paths(paths, path_map):
                 "WALL_PATH_FORBIDDEN",
                 "WALLED path (WALL-FOUNDER) requires manual cross-session checkout receipt",
             )
-        if klass.startswith("WALL-") or tier.walled(klass):
+        normed = tier._norm(raw)
+        if not normed:
             raise CheckoutVerificationError(
                 "WALL_PATH_FORBIDDEN",
-                f"{klass} path {raw!r} requires manual cross-session checkout receipt",
+                f"changed path {raw!r} normalizes outside repository tree; requires manual checkout receipt",
+            )
+        if klass not in ALLOWED_CHECKOUT_CLASSES or "founder" in needs or "approval" in needs:
+            raise CheckoutVerificationError(
+                "WALL_PATH_FORBIDDEN",
+                f"{klass} path {normed!r} requires manual cross-session checkout receipt",
+            )
+        folded = tier.fold(normed)
+        if any(pat.fullmatch(folded) for pat in _MIGRATION_PATTERNS):
+            raise CheckoutVerificationError(
+                "WALL_PATH_FORBIDDEN",
+                f"migration path {normed!r} requires manual cross-session checkout receipt",
             )
 
 
@@ -79,13 +102,18 @@ def verify_checkout(
     checks_tested_sha,
     road_status,
     changed_paths,
+    pr_head=None,
     has_conflict=False,
     path_map=None,
 ):
     """Verify single-PR non-wall integration and status invariants; return receipt dict."""
     if has_conflict:
         raise CheckoutVerificationError("MERGE_CONFLICT", "merge conflict indicator present")
+    if not isinstance(changed_paths, (list, tuple)):
+        raise CheckoutVerificationError("INVALID_METADATA", "changed_paths must be a list of path strings")
+
     main_sha = _require_sha40("main_sha", main_sha)
+    pr_head = _require_sha40("pr_head", pr_head)
     pr_merge_sha = _require_sha40("pr_merge_sha", pr_merge_sha)
     checks_tested_sha = _require_sha40("checks_tested_sha", checks_tested_sha)
 
@@ -95,7 +123,7 @@ def verify_checkout(
             f"checks_tested_sha {checks_tested_sha} != pr_merge_sha {pr_merge_sha}",
         )
 
-    for label, sha in (("checks_tested_sha", checks_tested_sha), ("main_sha", main_sha)):
+    for label, sha in (("checks_tested_sha", checks_tested_sha), ("main_sha", main_sha), ("pr_head", pr_head)):
         kind = _git(repo, "cat-file", "-t", sha)
         if kind.returncode != 0 or kind.stdout.strip() != "commit":
             raise CheckoutVerificationError(
@@ -105,15 +133,51 @@ def verify_checkout(
 
     parent1 = _git(repo, "rev-parse", "--verify", "--quiet", f"{checks_tested_sha}^1")
     if parent1.returncode != 0 or not _SHA40_RE.fullmatch(parent1.stdout.strip()):
-        raise CheckoutVerificationError(
-            "STALE_PARENT1",
-            f"{checks_tested_sha}^1 could not be resolved",
-        )
+        raise CheckoutVerificationError("STALE_PARENT1", f"{checks_tested_sha}^1 could not be resolved")
     parent1_sha = parent1.stdout.strip()
     if parent1_sha != main_sha:
         raise CheckoutVerificationError(
             "STALE_PARENT1",
             f"checks_tested_sha^1 {parent1_sha} != current main_sha {main_sha}",
+        )
+
+    parent2 = _git(repo, "rev-parse", "--verify", "--quiet", f"{checks_tested_sha}^2")
+    if parent2.returncode != 0 or not _SHA40_RE.fullmatch(parent2.stdout.strip()):
+        raise CheckoutVerificationError(
+            "STALE_PARENT2",
+            f"checks_tested_sha {checks_tested_sha} is not a 2-parent merge commit (missing ^2)",
+        )
+    parent2_sha = parent2.stdout.strip()
+    if parent2_sha != pr_head:
+        raise CheckoutVerificationError(
+            "STALE_PARENT2",
+            f"checks_tested_sha^2 {parent2_sha} != pr_head {pr_head}",
+        )
+    parent3 = _git(repo, "rev-parse", "--verify", "--quiet", f"{checks_tested_sha}^3")
+    if parent3.returncode == 0:
+        raise CheckoutVerificationError("STALE_PARENT2", f"checks_tested_sha {checks_tested_sha} has more than 2 parents")
+
+    checks_tree = _git(repo, "rev-parse", "--verify", "--quiet", f"{checks_tested_sha}^{{tree}}")
+    if checks_tree.returncode != 0 or not _SHA40_RE.fullmatch(checks_tree.stdout.strip()):
+        raise CheckoutVerificationError("TREE_MISMATCH", f"could not resolve tree of {checks_tested_sha}")
+    checks_tree_sha = checks_tree.stdout.strip()
+
+    merged = _git(
+        repo,
+        "-c", "merge.renames=true",
+        "-c", "merge.directoryRenames=conflict",
+        "merge-tree", "--write-tree", "--no-messages", main_sha, pr_head,
+        env=_merge_tree_env(),
+    )
+    if merged.returncode == 1:
+        raise CheckoutVerificationError("MERGE_CONFLICT", "git merge-tree reported a conflict between main_sha and pr_head")
+    if merged.returncode != 0:
+        raise CheckoutVerificationError("GIT_MERGE_TREE_ERROR", "git merge-tree --write-tree failed")
+    merge_tree_sha = (merged.stdout.splitlines()[0] if merged.stdout else "").strip()
+    if not _SHA40_RE.fullmatch(merge_tree_sha) or merge_tree_sha != checks_tree_sha:
+        raise CheckoutVerificationError(
+            "TREE_MISMATCH",
+            f"checks_tested_sha tree {checks_tree_sha} != merge-tree(main_sha, pr_head) {merge_tree_sha}",
         )
 
     if main_checks_conclusion != "success":
@@ -137,6 +201,8 @@ def verify_checkout(
     if git_diff.returncode != 0:
         raise CheckoutVerificationError("GIT_DIFF_ERROR", "could not diff main_sha..checks_tested_sha")
     git_paths = [os.fsdecode(p) for p in git_diff.stdout.split(b"\0") if p]
+    if not git_paths:
+        raise CheckoutVerificationError("EMPTY_DIFF", "git diff main_sha..checks_tested_sha produced zero changed paths")
 
     m = path_map or tier.load_map()
     combined = list(dict.fromkeys([*changed_paths, *git_paths]))
@@ -148,8 +214,11 @@ def verify_checkout(
         "main_checks_conclusion": main_checks_conclusion,
         "main_sha": main_sha,
         "parent1": parent1_sha,
+        "parent2": parent2_sha,
+        "pr_head": pr_head,
         "pr_merge_sha": pr_merge_sha,
         "road_status": road_status,
+        "tree_sha": checks_tree_sha,
         "verdict": "VERIFIED",
     }
 
@@ -176,7 +245,12 @@ def _load_inputs(args):
         except OSError as exc:
             raise CheckoutVerificationError("INVALID_METADATA", f"cannot read --changed-paths-file: {exc}") from None
     if changed is None:
-        changed = meta.get("changed_paths", [])
+        if "changed_paths" not in meta:
+            changed = []
+        else:
+            changed = meta["changed_paths"]
+            if not isinstance(changed, list):
+                raise CheckoutVerificationError("INVALID_METADATA", "changed_paths in metadata must be a JSON array")
 
     has_conflict = bool(
         args.conflict_indicator
@@ -192,6 +266,7 @@ def _load_inputs(args):
         "repo": args.repo,
         "main_sha": pick(args.main_sha, "main_sha"),
         "main_checks_conclusion": pick(args.main_checks_conclusion, "main_checks_conclusion"),
+        "pr_head": pick(args.pr_head, "pr_head"),
         "pr_merge_sha": pick(args.pr_merge_sha, "pr_merge_sha"),
         "checks_tested_sha": pick(args.checks_tested_sha, "checks_tested_sha"),
         "road_status": pick(args.road_status, "road_status"),
@@ -206,6 +281,7 @@ def main(argv=None):
     ap.add_argument("--metadata")
     ap.add_argument("--main-sha")
     ap.add_argument("--main-checks-conclusion")
+    ap.add_argument("--pr-head")
     ap.add_argument("--pr-merge-sha")
     ap.add_argument("--checks-tested-sha")
     ap.add_argument("--road-status")
@@ -227,7 +303,8 @@ def main(argv=None):
     if args.json:
         print(json.dumps(receipt, sort_keys=True, indent=2))
     else:
-        for key in ("verdict", "main_sha", "checks_tested_sha", "parent1", "road_status", "main_checks_conclusion"):
+        for key in ("verdict", "main_sha", "pr_head", "checks_tested_sha", "parent1", "parent2", "tree_sha",
+                    "road_status", "main_checks_conclusion"):
             print(f"{key}: {receipt[key]}")
     return 0
 

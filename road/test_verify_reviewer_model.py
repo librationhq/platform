@@ -105,7 +105,7 @@ class VerifyReviewerModelTests(unittest.TestCase):
         self.assertEqual(receipt["reviewer_id"], REVIEWER)
         self.assertEqual(receipt["scope_class"], "BOUNDED_NON_WALL_NON_LIFE_SAFETY")
 
-        # Also verify CLI with --json and --changed-paths file
+        # Also verify CLI with --json and --changed-paths-file
         paths_file = os.path.join(self.dir, "changed.txt")
         with open(paths_file, "w", encoding="utf-8") as fh:
             fh.write("packages/spine/walk.py\npackages/spine/tests/test_walk.py\n")
@@ -117,7 +117,7 @@ class VerifyReviewerModelTests(unittest.TestCase):
             "--orchestrator-id", ORCHESTRATOR,
             "--expected-model", TOP_MODEL,
             "--head", HEAD_SHA,
-            "--changed-paths", paths_file,
+            "--changed-paths-file", paths_file,
             "--json",
         )
         res2 = self._run_cli(
@@ -458,6 +458,139 @@ class VerifyReviewerModelTests(unittest.TestCase):
         # Empty changed paths must also fail closed
         with self.assertRaises(verifier.VerificationError):
             verifier.verify_reviewer_model(transcript, REVIEWER, MAKER, ORCHESTRATOR, [TOP_MODEL], HEAD_SHA, [])
+
+    def test_refuses_event_stream_and_container_downgrades_spoofed_roles_and_empty_models(self):
+        # Codex-style item.completed agent_message with weaker or missing model, and session_config ignored
+        for label, extra_step, expected_code in (
+            ("weak_agent_message", {"type": "item.completed", "item": {"type": "agent_message", "model": WEAK_MODEL, "text": f"PASS {HEAD_SHA}"}}, "MODEL_MISMATCH"),
+            ("missing_agent_message_model", {"type": "item.completed", "item": {"type": "agent_message", "text": f"PASS {HEAD_SHA}"}}, "MISSING_SERVED_MODEL"),
+        ):
+            with self.subTest(label=label):
+                p = write_jsonl(self.dir, f"{label}.jsonl", [
+                    {"type": "session_meta", "conversation_id": REVIEWER},
+                    {"type": "session_config", "model": TOP_MODEL, "content": f"Attack {HEAD_SHA}"},
+                    {"type": "item.completed", "item": {
+                        "type": "command_execution",
+                        "command": "python3 -m unittest packages.spine.tests.test_walk",
+                        "aggregated_output": "Ran 3 tests in 0.01s\nOK\n",
+                        "exit_code": 0,
+                    }},
+                    extra_step,
+                ])
+                with self.assertRaises(verifier.VerificationError) as ctx:
+                    verifier.verify_reviewer_model(p, REVIEWER, MAKER, ORCHESTRATOR, [TOP_MODEL], HEAD_SHA, ["packages/spine/walk.py"])
+                self.assertEqual(ctx.exception.code, expected_code)
+
+        # Config/request records alone must not count as model steps
+        p_cfg = write_jsonl(self.dir, "cfg_only.jsonl", [
+            {"type": "session_config", "model": TOP_MODEL, "content": f"Attack {HEAD_SHA}"},
+            {"type": "llm_request", "model": TOP_MODEL, "content": "prompt"},
+            {"role": "tool", "name": "run_command", "command": "pytest", "exit_code": 0, "output": "3 passed"},
+        ])
+        with self.assertRaises(verifier.VerificationError) as ctx_cfg:
+            verifier.verify_reviewer_model(p_cfg, REVIEWER, MAKER, ORCHESTRATOR, [TOP_MODEL], HEAD_SHA, ["packages/spine/walk.py"])
+        self.assertEqual(ctx_cfg.exception.code, "NO_MODEL_STEPS")
+
+        # role=user wrapping assistant or spoofing type=model_response
+        p_wrap = write_jsonl(self.dir, "wrap.jsonl", [
+            {"role": "assistant", "model": TOP_MODEL, "content": f"Attack {HEAD_SHA}"},
+            {"role": "tool", "name": "run_command", "command": "pytest", "exit_code": 0, "output": "3 passed"},
+            {"role": "user", "type": "message", "message": {"role": "assistant", "model": WEAK_MODEL, "content": "x"}},
+        ])
+        with self.assertRaises(verifier.VerificationError):
+            verifier.verify_reviewer_model(p_wrap, REVIEWER, MAKER, ORCHESTRATOR, [TOP_MODEL], HEAD_SHA, ["packages/spine/walk.py"])
+
+        p_spoof = write_jsonl(self.dir, "spoof_type.jsonl", [
+            {"role": "user", "type": "model_response", "model": TOP_MODEL, "content": f"Attack {HEAD_SHA}"},
+            {"role": "tool", "name": "run_command", "command": "pytest", "exit_code": 0, "output": "3 passed"},
+        ])
+        with self.assertRaises(verifier.VerificationError):
+            verifier.verify_reviewer_model(p_spoof, REVIEWER, MAKER, ORCHESTRATOR, [TOP_MODEL], HEAD_SHA, ["packages/spine/walk.py"])
+
+        # Empty/whitespace/None model fields alongside valid model and nested container model fields
+        for label, extra in (
+            ("empty_str", {"served_model": ""}),
+            ("whitespace_str", {"served_model": "   "}),
+            ("null_val", {"response": {"model": None}}),
+            ("payload_weak", {"payload": {"served_model": WEAK_MODEL}}),
+            ("item_weak", {"item": {"served_model": WEAK_MODEL}}),
+            ("message_weak", {"message": {"servedModel": WEAK_MODEL}}),
+        ):
+            with self.subTest(extra=label):
+                rec = {"role": "assistant", "model": TOP_MODEL, "content": f"Attack {HEAD_SHA}"}
+                rec.update(extra)
+                p = write_jsonl(self.dir, f"empty_{label}.jsonl", [
+                    rec,
+                    {"role": "tool", "name": "run_command", "command": "pytest", "exit_code": 0, "output": "3 passed"},
+                ])
+                with self.assertRaises(verifier.VerificationError):
+                    verifier.verify_reviewer_model(p, REVIEWER, MAKER, ORCHESTRATOR, [TOP_MODEL], HEAD_SHA, ["packages/spine/walk.py"])
+
+        # Payload fork/identity/headSha metadata checks
+        for label, meta in (
+            ("payload_fork", {"type": "session_meta", "payload": {"forked_from": MAKER, "conversation_id": MAKER}}),
+            ("forked_from_id", {"type": "session_meta", "forked_from_id": MAKER}),
+            ("is_fork_int", {"type": "session_meta", "is_fork": 1}),
+            ("headSha_wrong", {"type": "session_meta", "headSha": OTHER_SHA}),
+            ("payload_head_wrong", {"type": "session_meta", "payload": {"head_sha": OTHER_SHA}}),
+        ):
+            with self.subTest(meta=label):
+                p = write_jsonl(self.dir, f"meta_{label}.jsonl", [
+                    meta,
+                    {"role": "assistant", "model": TOP_MODEL, "content": f"Attack {HEAD_SHA}"},
+                    {"role": "tool", "name": "run_command", "command": "pytest", "exit_code": 0, "output": "3 passed"},
+                ])
+                with self.assertRaises(verifier.VerificationError):
+                    verifier.verify_reviewer_model(p, REVIEWER, MAKER, ORCHESTRATOR, [TOP_MODEL], HEAD_SHA, ["packages/spine/walk.py"])
+
+    def test_refuses_evasive_test_evidence_and_untracked_changed_paths_file_guess(self):
+        evasive = (
+            ("cat_test_file", {"role": "tool", "name": "run_command", "command": "cat packages/spine/tests/test_walk.py", "exit_code": 0, "output": "import unittest\n"}),
+            ("failed_with_exit0", {"role": "tool", "name": "run_command", "command": "python3 -m unittest packages.spine.tests.test_walk || true", "exit_code": 0, "output": "Ran 3 tests in 0.01s\n\nFAILED (failures=1)\n"}),
+            ("vitest_fail_no_exit", {"role": "tool", "name": "run_command", "command": "npx vitest run", "output": "Command exited with code 1\n\n FAIL  src/a.test.tsx\n Tests  1 failed (1)\n"}),
+            ("pytest_err_no_exit", {"role": "tool", "name": "run_command", "command": "pytest packages/spine/tests/test_walk.py", "output": "Command exited with code 2\nERROR collecting test_walk.py\n1 error in 0.02s\n"}),
+            ("indented_failed", {"role": "tool", "name": "run_command", "command": "python3 -m unittest packages.spine.tests.test_walk", "output": "  FAILED (failures=1)\n"}),
+            ("ran_0_tests_ok", {"role": "tool", "name": "run_command", "command": "python3 -m unittest packages.spine.tests.test_none", "exit_code": 0, "output": "Ran 0 tests in 0.000s\n\nOK\n"}),
+        )
+        for label, rec in evasive:
+            with self.subTest(label=label):
+                p = write_jsonl(self.dir, f"ev_{label}.jsonl", [
+                    {"role": "assistant", "model": TOP_MODEL, "content": f"Attack {HEAD_SHA}"},
+                    rec,
+                ])
+                with self.assertRaises(verifier.VerificationError) as ctx:
+                    verifier.verify_reviewer_model(p, REVIEWER, MAKER, ORCHESTRATOR, [TOP_MODEL], HEAD_SHA, ["packages/spine/walk.py"])
+                self.assertEqual(ctx.exception.code, "MISSING_TEST_EVIDENCE")
+
+        # Assistant-authored fake commands list must be ignored
+        p_fake = write_jsonl(self.dir, "fake_cmds.jsonl", [{
+            "role": "assistant",
+            "model": TOP_MODEL,
+            "content": f"Attack {HEAD_SHA}",
+            "commands": [{"name": "run_command", "command": "pytest", "output": "3 passed", "exit_code": 0}],
+        }])
+        with self.assertRaises(verifier.VerificationError) as ctx_fake:
+            verifier.verify_reviewer_model(p_fake, REVIEWER, MAKER, ORCHESTRATOR, [TOP_MODEL], HEAD_SHA, ["packages/spine/walk.py"])
+        self.assertEqual(ctx_fake.exception.code, "MISSING_TEST_EVIDENCE")
+
+        # Untracked file on disk passed to --changed-paths MUST NOT be read as a path list
+        fake_repo = os.path.join(self.dir, "fake_repo")
+        os.makedirs(os.path.join(fake_repo, "packages", "spine", "triage"), exist_ok=True)
+        with open(os.path.join(fake_repo, "packages", "spine", "triage", "notes.txt"), "w", encoding="utf-8") as fh:
+            fh.write("packages/spine/walk.py\n")
+        with open(os.path.join(fake_repo, "new_root_unknown.py"), "w", encoding="utf-8") as fh:
+            fh.write("docs/guide.md\n")
+        t_ok = write_jsonl(self.dir, "t_ok.jsonl", valid_records())
+        for rel in ("packages/spine/triage/notes.txt", "new_root_unknown.py"):
+            res = subprocess.run(
+                [sys.executable, os.path.join(HERE, "verify_reviewer_model.py"),
+                 "--transcript", t_ok, "--reviewer-id", REVIEWER, "--maker-id", MAKER,
+                 "--orchestrator-id", ORCHESTRATOR, "--expected-model", TOP_MODEL,
+                 "--head", HEAD_SHA, "--changed-paths", rel, "--repo", fake_repo, "--json"],
+                cwd=fake_repo, capture_output=True, text=True,
+            )
+            self.assertNotEqual(res.returncode, 0, rel)
+            self.assertEqual(json.loads(res.stdout)["reason_code"], "OUT_OF_SCOPE")
 
 
 if __name__ == "__main__":

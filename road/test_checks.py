@@ -2426,7 +2426,12 @@ class Sample(unittest.TestCase):
                 self.assertEqual(code2, 1, out2.getvalue())
                 self.assertIn("road/test_road.py:", out2.getvalue())
                 os.remove(os.path.join(tree, trigger_path))
-        for trigger in ("road/x.py", ".github/x.yml", "AGENTS.md", "CLAUDE.md", "3_Engineering.md", "REVIEW.md", "OPERATIONS.md", "evals/x.py"):
+        for trigger in (
+            "road/x.py", ".github/x.yml", "AGENTS.md", "CLAUDE.md", "3_Engineering.md",
+            "REVIEW.md", "OPERATIONS.md", "APPROVAL.md", "evals/x.py",
+            "packages/spine/AGENTS.md", "docs/CLAUDE.md",
+            "packages/spine/tests/test_marks_law_sample.py",
+        ):
             self.assertTrue(fast._triggers_road_tests([("M", trigger)]), trigger)
         self.assertFalse(fast._triggers_road_tests([("M", "packages/spine/walk.py"), ("M", "docs/note.md")]))
 

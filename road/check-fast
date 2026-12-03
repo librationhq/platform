@@ -45,7 +45,8 @@ PII_ROW, PINS_ROW = "pii-lint", "canon-pins"
 CARD = "import sys; sys.path.insert(0, 'evals'); import run_evals; sys.exit(0 if run_evals.run_card_guard() else 1)"
 LOCAL_BANNER = "LOCAL-FAST: skips unchanged road/test_*.py; NOT VALID FOR PRE-PUSH OR REVIEWER PASS RECEIPTS"
 _LOCAL_TRIGGER_DIRS = ("road", ".github", "evals")
-_LOCAL_TRIGGER_FILES = frozenset({"agents.md", "claude.md", "3_engineering.md", "review.md", "operations.md"})
+_LOCAL_TRIGGER_FILES = frozenset({"agents.md", "claude.md", "3_engineering.md", "review.md", "operations.md", "approval.md"})
+_LOCAL_ENTRY_NAMES = frozenset({"agents.md", "claude.md"})
 # Longest-first scheduling hints (measured seconds per module, Dec 2026); unknown modules sort by file size.
 ROAD_TEST_WEIGHTS = {
     "road/test_what_lands.py": 134.0,
@@ -409,14 +410,19 @@ def run_road_tests(tree, modules, workers=1, env=None):
 
 
 def _triggers_road_tests(changes):
-    """True when any changed path touches road/, .github/, evals/, or a law/entry/review file."""
+    """True when any changed path touches road/, .github/, evals/, law/entry/review/approval files, or law mark tests."""
     for _status, path in changes:
         normed = tier._norm(path) or path
         try:
             folded = tier.fold(normed)
         except tier.PortableNameError:
             return True
-        if folded in _LOCAL_TRIGGER_FILES:
+        base = folded.rsplit("/", 1)[-1]
+        if folded in _LOCAL_TRIGGER_FILES or base in _LOCAL_ENTRY_NAMES:
+            return True
+        if base.startswith(("agents.", "claude.")) and base.endswith(".md"):
+            return True
+        if folded.startswith("packages/spine/tests/test_marks_law_"):
             return True
         if any(folded == d or folded.startswith(d + "/") for d in _LOCAL_TRIGGER_DIRS):
             return True
