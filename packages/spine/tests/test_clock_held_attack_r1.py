@@ -208,10 +208,10 @@ class SpringForwardRelease(_Campus, unittest.TestCase):
 
 class FallBackLapse(_Campus, unittest.TestCase):
     QUIET = {"start": "01:30", "end": "07:00"}
-    #: 01:45 PDT on 1 November 2026: the window began at 01:30 PDT.
-    QUIET_AT = datetime(2026, 11, 1, 8, 45, tzinfo=timezone.utc)
+    #: 01:45 PDT on 7 November 2027: the window began at 01:30 PDT.
+    QUIET_AT = datetime(2027, 11, 7, 8, 45, tzinfo=timezone.utc)
     #: 01:15 PST, thirty minutes of real time later: the clock fell back.
-    LAPSE_AT = datetime(2026, 11, 1, 9, 15, tzinfo=timezone.utc)
+    LAPSE_AT = datetime(2027, 11, 7, 9, 15, tzinfo=timezone.utc)
 
     def test_quiet_hours_once_begun_do_not_lapse_when_the_clock_falls_back(self):
         """The notice composed at 01:45 PDT is held: the campus's quiet hours
