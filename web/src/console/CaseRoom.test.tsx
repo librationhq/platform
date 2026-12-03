@@ -1285,4 +1285,38 @@ describe('operator journey seam 3 — CaseRoom displays card_id in monospace <co
     expect(code).not.toBeNull()
     expect(code!.textContent).toBe(CARD)
   })
+
+  it('encodes cardId in the notices fetch URL, refuses malformed 200 payloads, and falls back to cardId when payload omits card_id', async () => {
+    const rawCard = '../escalations#'
+    const spy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ escalations: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+    const { container, unmount } = render(
+      <main className="console"><CaseRoom cardId={rawCard} /></main>,
+    )
+    await waitFor(() =>
+      expect(container.textContent).toContain('the read answered with no record'))
+    expect(spy).toHaveBeenCalledWith(
+      `/api/console/cards/${encodeURIComponent(rawCard)}/notices`,
+    )
+    expect(container.querySelector('.caseroom code.mono')?.textContent).toBe(rawCard)
+    unmount()
+
+    vi.restoreAllMocks()
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ card_id: '', notices: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+    const view2 = render(
+      <main className="console"><CaseRoom cardId={CARD} /></main>,
+    )
+    await waitFor(() =>
+      expect(view2.container.textContent).toContain('No notice has been drafted'))
+    expect(view2.container.querySelector('.caseroom code.mono')?.textContent).toBe(CARD)
+  })
 })

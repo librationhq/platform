@@ -124,6 +124,7 @@ function words(r: QueueRow): string | null {
 
 function CardLink({ cardId }: { cardId: string }) {
   const router = useRouter({ warn: false })
+  if (!cardId || !cardId.trim()) return null
   const href = `/console?card=${encodeURIComponent(cardId)}`
   function open(e: MouseEvent<HTMLAnchorElement>) {
     if (!router || e.defaultPrevented || e.button !== 0
@@ -165,8 +166,12 @@ function Row({ r }: { r: QueueRow }) {
       <div className="escwho">{r.base} · {r.assist_state}</div>
       <div className="escwhy">{words(r)}</div>
       <div className="escmeta">
-        <CardLink cardId={r.card_id} />
-        {' · '}
+        {r.card_id && r.card_id.trim() && (
+          <>
+            <CardLink cardId={r.card_id} />
+            {' · '}
+          </>
+        )}
         <span className="mono">{r.source_channel}</span>
         {r.report_count > 1 && (
           <>

@@ -259,6 +259,25 @@ describe('operator journey seam 3 — Storm rows render and link card_id', () =>
         expect(names[idx]).toContain(expectedId)
       }
     })
+
+  it('omits CardLink when card_id is empty or whitespace-only', async () => {
+    serve(page({
+      rows: [
+        row({ card_id: '', received_at: AT, card_created_at: AT }),
+        row({ card_id: '   ', received_at: AT, card_created_at: AT }),
+      ],
+      total: 2,
+    }))
+    const { container, queryAllByRole } = render(<Storm />)
+    await waitFor(() => {
+      expect(container.querySelectorAll('.esc')).toHaveLength(2)
+    })
+    expect(queryAllByRole('link')).toHaveLength(0)
+    expect(container.querySelectorAll('code.mono')).toHaveLength(0)
+    for (const meta of container.querySelectorAll('.escmeta')) {
+      expect(meta.textContent!.trim().startsWith('·')).toBe(false)
+    }
+  })
 })
 
 // ── W-1 · a LIST-shaped `detail` is no sentence (doors 4466 A5, 4472 A1) ────

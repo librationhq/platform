@@ -884,7 +884,8 @@ function RefusePanel(
 }
 
 export function CaseRoom(
-  { cardId, seat = null }: { cardId: string; seat?: Seat | null },
+  { cardId, seat = null, settled = 0, onSettled }:
+  { cardId: string; seat?: Seat | null; settled?: number; onSettled?: (cardId: string) => void },
 ) {
   const read = useConsoleRead()
   const [data, setData] = useState<CardNotices | null>(null)
@@ -894,13 +895,16 @@ export function CaseRoom(
   // RECORD's, read back from the wire. A component that painted "approved by
   // you" from its own memory would be showing a claim rather than the seal.
   const [signed, setSigned] = useState(0)
-  const reload = useCallback(() => setSigned((n) => n + 1), [])
+  const reload = useCallback(() => {
+    if (onSettled) onSettled(cardId)
+    else setSigned((n) => n + 1)
+  }, [onSettled, cardId])
 
   useEffect(() => {
     let live = true
     setData(null)
     setRefused(null)
-    read(`/api/console/cards/${cardId}/notices`)
+    read(`/api/console/cards/${encodeURIComponent(cardId)}/notices`)
       .then(async (r) => {
         if (r.ok) return r.json()
         // THE REFUSAL CARRIES THE SERVER'S OWN REASON, and the API's refusal
@@ -911,23 +915,24 @@ export function CaseRoom(
         // A44 case:readfail · A44-RAT 2026-08-16
         throw new Error(detail || `the read failed (${r.status})`)
       })
-      // A 200 that parses to a FALSY body answered nothing — the same case
-      // the rail and the ledger meet, admitted rather than left sitting blank.
+      // A 200 that parses to a FALSY or non-notices body answered nothing —
+      // the same case the rail and the ledger meet, admitted rather than
+      // crashing or sitting blank.
       .then((d) => {
         if (!live) return
-        if (d) setData(d as CardNotices)
+        if (d && Array.isArray(d.notices)) setData(d as CardNotices)
         // A44 case:norecord · A44-RAT 2026-08-16
         else setRefused('the read answered with no record')
       })
       .catch((e: Error) => { if (live) setRefused(e.message) })
     return () => { live = false }
-  }, [cardId, signed, read])
+  }, [cardId, signed, settled, read])
 
   // LOADING IS NOTHING (§7.2, DON'T 10) — the shell is painted and this
   // column materializes when the read lands. No spinner, no skeleton.
   if (!data && !refused) return null
 
-  const shownCardId = data ? data.card_id : cardId
+  const shownCardId = (data && data.card_id) || cardId
   return (
     <section className="caseroom">
       <div className="escmeta">

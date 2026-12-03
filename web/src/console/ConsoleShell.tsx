@@ -941,7 +941,7 @@ function ThisSeat(
 // `popstate`) when mounted outside a router or under a memory-history test
 // harness that seeded `window.history.replaceState` without a route query.
 function cardFromSearch(search: string): string | null {
-  const card = new URLSearchParams(search).get('card')
+  const card = new URLSearchParams(search).get('card')?.trim()
   return card || null
 }
 
@@ -983,6 +983,16 @@ function useAskedCard(): string | null {
 export function ConsoleShell() {
   const card = useAskedCard()
   const { seat, refresh, recheck } = useSeat()
+  // Shell-scoped settlement counter per card so a CaseRoom remounted after
+  // switching A -> B -> A reloads when an in-flight approve/refuse started on
+  // the earlier mount settles 200 OK.
+  const [settledCards, setSettledCards] = useState<Record<string, number>>({})
+  const noteCardSettled = useCallback((settledCardId: string) => {
+    setSettledCards((prev) => ({
+      ...prev,
+      [settledCardId]: (prev[settledCardId] || 0) + 1,
+    }))
+  }, [])
   // What a refused read or act asks: the seam, about the seat on screen when
   // it was made (a read keeps the function of the render it was made under).
   const askSeam = useCallback(() => recheck(seat, true), [recheck, seat])
@@ -1252,6 +1262,8 @@ export function ConsoleShell() {
               key={card}
               cardId={card}
               seat={who}
+              settled={settledCards[card] || 0}
+              onSettled={noteCardSettled}
             />
           )}
           {/* THE SEAT TRAVELS INTO THE LEDGER SINCE C2-3, and for a reason
