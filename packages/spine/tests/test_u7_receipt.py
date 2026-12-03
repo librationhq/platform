@@ -2256,6 +2256,153 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
                 self.assertEqual(obs["instants"], [STAMP], obs)
                 self.assertFalse(obs["invalid"], obs)
 
+    def test_round17_linear_depth_empty_wrappers_meta_unsigned_angle_zspace_and_empty_zone_keys(self):
+        def recognize_uncapped(text):
+            receipt = u7_receipt._Receipt(CHANNELS)
+            receipt.text(text)
+            return receipt.result("partial" if receipt.partial else "complete")
+
+        refused = {"coverage": "partial", "channels": [], "instants": [], "invalid": False}
+
+        # Side-Kick R16b [P1] #1: O(n) interleaved `,/:=` wrapper peeling/collapse, escaped-quote chains,
+        # and iterative worklist JSON zone object/array validation (no depth-64/32/21 evasion).
+        for p1_1_case in (
+            f"received: {STAMP} / " + "(," * 65 + "-05:00",
+            f"received: {STAMP} / " + "(/" * 65 + "-05:00",
+            f"received: {STAMP} / " + "(:" * 65 + "-05:00",
+            f"received: {STAMP} / " + "(=" * 65 + "-05:00",
+            f"received: {STAMP} / " + "(=" * 66 + "-05" + ")" * 66,
+            f"received: {STAMP} / " + "(," * 66 + "-05" + ")" * 66,
+            f"received: {STAMP} / " + "(/" * 66 + "-05" + ")" * 66,
+            f"received: {STAMP} / " + "(:" * 66 + "-05" + ")" * 66,
+            f'received: {STAMP} "' + '\\"' * 65 + '-05:00"',
+            f"received: {STAMP} '" + "\\'" * 65 + "-05:00'",
+            f'received: {STAMP} / "' + '\\"' * 105 + '-05"',
+            f"received: {STAMP} " + '{"":' * 33 + '"-05"' + "}" * 33,
+            f"received: {STAMP} " + '{"":[' * 22 + '"-05"' + "]}" * 22,
+            f"received: {STAMP} " + "<" * 70 + "-05" + ">" * 70,
+        ):
+            self.assertLessEqual(len(p1_1_case), 256)
+            with self.subTest(p1_1=p1_1_case[:64]):
+                self.assertEqual(u7_receipt.recognize(p1_1_case, CHANNELS), refused)
+                self.assertEqual(recognize_uncapped(p1_1_case), refused)
+
+        # Uncapped linear O(n) scaling on 5000 interleaved/escaped chains and deep JSON nesting.
+        for uncapped_case in (
+            f"received: {STAMP} / " + "(," * 5000 + "-05:00",
+            f"received: {STAMP} / " + "(=" * 5000 + "-05" + ")" * 5000,
+            f'received: {STAMP} / "' + '\\"' * 5000 + '-05:00"',
+            f"received: {STAMP} " + '{"":' * 200 + '"-05"' + "}" * 200,
+            f"received: {STAMP} " + '{"":[' * 100 + '"-05"' + "]}" * 100,
+        ):
+            with self.subTest(uncapped_len=len(uncapped_case)):
+                self.assertEqual(recognize_uncapped(uncapped_case), refused)
+
+        # Side-Kick R16b [P1] #2: quoted empty wrappers and empty-entry JSON objects before zones.
+        for p1_2_case in (
+            f'received: {STAMP} "()" -05:00',
+            f'received: {STAMP} "." -05:00',
+            f'received: {STAMP} ")" -05:00',
+            f'received: {STAMP} "[[]]" -05:00',
+            f'received: {STAMP} "()": -05:00',
+            f'received: {STAMP} {{"": ""}} -05:00',
+            f'received: {STAMP} {{"": []}} -05:00',
+            f'received: {STAMP} {{"": {{}}}} -05:00',
+            f'received: {STAMP} [{{"": ""}}, "-05:00"]',
+        ):
+            with self.subTest(p1_2=p1_2_case):
+                self.assertEqual(u7_receipt.recognize(p1_2_case, CHANNELS), refused)
+                self.assertEqual(recognize_uncapped(p1_2_case), refused)
+
+        # Side-Kick R16b [P1] #3: `_is_zone_value_at` standalone empty wrappers / `/` and
+        # space-separated `_ZONE_META_KEYS` / quoted / wrapped / array unsigned clock & digit-tail RHS.
+        for p1_3_case in (
+            f"received: {STAMP} TZ: () -05:00",
+            f"received: {STAMP} TZ: . -05:00",
+            f"received: {STAMP} TZ: / -05:00",
+            f"received: {STAMP} TZ () -05:00",
+            f"received: {STAMP} UTC: () -05:00",
+            f"received: {STAMP} UTC: [[]] -05:00",
+            f"received: {STAMP} America/New_York = () -05:00",
+            f"received: {STAMP} TZ 05:00",
+            f"received: {STAMP} timezone 05:00",
+            f'received: {STAMP} UTC: "05:00"',
+            f'received: {STAMP} TZ: "05:00"',
+            f"received: {STAMP} UTC: (05:00)",
+            f'received: {STAMP} UTC5: "00"',
+            f'received: {STAMP} {{"UTC": ["05:00"]}}',
+            f'received: {STAMP} {{"UTC5": ["00"]}}',
+            f'received: {STAMP} {{"tz": ["05:00"]}}',
+        ):
+            with self.subTest(p1_3=p1_3_case):
+                self.assertEqual(u7_receipt.recognize(p1_3_case, CHANNELS), refused)
+                self.assertEqual(recognize_uncapped(p1_3_case), refused)
+
+        # Side-Kick R16b [P1] #4: angle-wrapped IANA/spaced/nested zones, dotted IANA, numeric-subscript
+        # compound zones, and all remaining Python `str.isspace()` + BiDi ALM (`\u061c`) chars.
+        for p1_4_case in (
+            f"received: {STAMP} <America/New_York>-05:00",
+            f"received: {STAMP} <UTC -05:00>",
+            f"received: {STAMP} <<-05:00>>",
+            f"received: {STAMP} America/New_York.05:00",
+            f"received: {STAMP} UTC[0]-05:00",
+            f'received: {STAMP} UTC["0"]-05:00',
+            f"received: {STAMP} \x85-05:00",
+            f"received: {STAMP} \u061c-05:00",
+            f"received: {STAMP} \x1c-05:00",
+            f"received: {STAMP} \x1d-05:00",
+            f"received: {STAMP} \x1e-05:00",
+            f"received: {STAMP} \x1f-05:00",
+            f"received: {STAMP} America\x85/New_York",
+            f"received: {STAMP} America\u061c/New_York",
+            f"received: {STAMP} America\x1f/New_York",
+        ):
+            with self.subTest(p1_4=p1_4_case):
+                self.assertEqual(u7_receipt.recognize(p1_4_case, CHANNELS), refused)
+                self.assertEqual(recognize_uncapped(p1_4_case), refused)
+
+        # Side-Kick R16b [P2] #2: empty-value zone keys refused symmetrically with dangling `UTC:`.
+        for p2_2_case in (
+            f'received: {STAMP} UTC: ""',
+            f'received: {STAMP} {{"UTC": ""}}',
+            f'received: {STAMP} {{"UTC": []}}',
+            f'received: {STAMP} {{"UTC": {{}}}}',
+            f'received: {STAMP} UTC: []',
+            f'received: {STAMP} UTC: {{}}',
+            f'received: {STAMP} UTC: ()',
+            f'received: {STAMP} America/New_York: ""',
+        ):
+            with self.subTest(p2_2=p2_2_case):
+                self.assertEqual(u7_receipt.recognize(p2_2_case, CHANNELS), refused)
+                self.assertEqual(recognize_uncapped(p2_2_case), refused)
+
+        # Safe controls preserved verbatim (both cap=True and cap=False).
+        self.assertEqual(
+            u7_receipt.recognize(f'received: {STAMP} {{"channel": "member_sms"}}', CHANNELS),
+            {"coverage": "complete", "channels": ["member_sms"], "instants": [STAMP], "invalid": False},
+        )
+        for safe_r17 in (
+            f'received: {STAMP} UTC: "-05:00"foo',
+            f'received: {STAMP} {{"UTC": "member_web"}}',
+            f'received: {STAMP} "()"',
+            f'received: {STAMP} {{"": ""}}',
+            f"received: {STAMP} [[]]",
+            f"received: {STAMP} via: 05:00",
+            f"received: {STAMP} TZ: () member_web",
+            f"received: {STAMP} America/New_York.05: member_web",
+            f"received: {STAMP} UTC[0]: member_web",
+            f"received: {STAMP} <redacted>",
+            f"received: {STAMP} <redacted -05:00>",
+            f"received: {STAMP} / " + "(=" * 66 + "via" + ")" * 66,
+            f'received: {STAMP} / "' + '\\"' * 105 + 'via"',
+            f"received: {STAMP} " + '{"":' * 33 + '"via"' + "}" * 33,
+        ):
+            with self.subTest(safe_r17=safe_r17[:64]):
+                obs = u7_receipt.recognize(safe_r17, CHANNELS)
+                self.assertEqual(obs["instants"], [STAMP], obs)
+                self.assertFalse(obs["invalid"], obs)
+                self.assertEqual(recognize_uncapped(safe_r17), obs)
+
     def test_deterministic_fuzz_never_raises_unhandled_exceptions(self):
         rng = random.Random(773)
         atoms = [
