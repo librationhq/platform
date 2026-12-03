@@ -492,138 +492,150 @@ ROW_ONLY_SEAT_ACTS = (
 )
 
 
-#: Her appeal's own place in the record's sequence: the `staging_seq` of its
-#: `appeal.opened` (round three's D2), as SQL over `%(t)s` and an SQL
-#: expression for the appeal's id as text. Read by 0140's index.
-def _opened_seq_sql(appeal: str) -> str:
-    return ("(SELECT min(o.staging_seq) FROM spine.event_staging o "
-            "WHERE o.tenant_id = %(t)s AND o.literal = 'appeal.opened' "
-            f"AND o.payload->>'appeal_id' = {appeal})")
-
-
 #: At routing her appeal is not staged yet. Every act the routing read can
 #: see drew its sequence before her `appeal.opened` will draw its own, so in
 #: the fold's tie-break (equal moments, `staging_seq`) each comes first.
 _BEFORE_ANY_SEQ = "9223372036854775807"
 
 
-def _before_her_sql(moment: str, row_seq: str, since: str, seq: str) -> str:
-    """WHETHER A STAGED ACT IS BEFORE HER APPEAL, as the sealed record
-    orders them (issue #651, round four's E1 and E2; the reviewer's K10 and
-    K6), as SQL over the act's `moment` and `row_seq` and her appeal's
-    `since` and `seq`.
-
-    E1, THE RECORD'S ORDER: the fold seals a tenant's staged rows in
-    `ORDER BY created_at, staging_seq` (`store/fold.py::fold_staging`): the
-    recorded moment, and the sequence only to break a tie between equal
-    moments. This reading is that order, the tie included:
-    `(moment, row_seq) < (since, seq)`. (Round three's D2: ~~"moment
-    earlier OR sequence earlier, either counts"~~, which read an act whose
-    transaction began after hers, so dated and sealed after her contest, as
-    before it, and left a one-seat campus with nobody: K10.)
-
-    E2, AN IMPOSSIBLE MOMENT: an act whose recorded moment is still ahead
-    of the database's clock when read (`moment > clock_timestamp()`) cannot
-    be placed by its moment, so there the record's own sequence decides:
-    before her appeal exactly when `row_seq < seq` (K6: one row dated ahead
-    must not free the seat that answered her first contest). NO TOLERANCE:
-    every staged moment is `now()`, its transaction's start, or (the
-    take-over and the answer) the clock read under the appeal's lock or an
-    earlier staged moment of that appeal; each is read off the same
-    database clock before the row can be committed, and a reader sees the
-    row only after that commit, so an ordinary act's moment is never ahead
-    of a later reader's `clock_timestamp()`. Only a clock that ran ahead
-    and stepped back (or a backdated or forward-dated INSERT, 0131's
-    ceiling) leaves one."""
-    return (f"(CASE WHEN {moment} > clock_timestamp() THEN {row_seq} < {seq} "
-            f"ELSE ({moment}, {row_seq}) < ({since}, {seq}) END)")
+def _opened_join_sql(appeal: str | None) -> str:
+    """Her appeal's own `appeal.opened` row `(seq, clock, folded, has_row,
+    event_seq)` as an outer-joined relation `o` (`0140`, `0153`): at routing
+    (`appeal` is `None`) her opening is not staged yet, so every act visible
+    then comes before `_BEFORE_ANY_SEQ`; otherwise reads the earliest staged
+    `appeal.opened` for `appeal` and its sealed `spine.events` sequence."""
+    if appeal is None:
+        return (
+            "CROSS JOIN (VALUES "
+            f"({_BEFORE_ANY_SEQ}::bigint, NULL::timestamptz, false, "
+            "false, NULL::bigint)) "
+            "o(seq, clock, folded, has_row, event_seq) ")
+    return (
+        "LEFT JOIN LATERAL ("
+        "SELECT st.staging_seq AS seq, st.staged_at AS clock, "
+        "st.folded, true AS has_row, ev.seq AS event_seq "
+        "FROM spine.event_staging st "
+        "LEFT JOIN spine.events ev "
+        "  ON ev.tenant_id = st.tenant_id AND ev.staging_id = st.staging_id "
+        "WHERE st.tenant_id = %(t)s AND st.literal = 'appeal.opened' "
+        f"AND st.payload->>'appeal_id' = {appeal} "
+        "ORDER BY st.staging_seq LIMIT 1) o ON true ")
 
 
-def _contested_sql(card: str, since: str, seq: str) -> str:
+def _before_her_sql(alias: str, since: str) -> str:
+    """WHETHER A STAGED ACT IS BEFORE HER APPEAL, agreeing with both the
+    sealed chain (`0153`'s `spine.events.staging_id`) and unsettled clocks
+    (`0153`'s `staged_at`; issues #651, #813, Founder Sitting 3 `S3-B2-3`):
+      - Any act carrying an ahead/impossible moment (`created_at >
+        clock_timestamp()` or `created_at > staged_at`) cannot trust its
+        moment once the wall clock passes it (`K6`, `K13`), so staging
+        sequence decides (`staging_seq < o.seq`, or wall clock `staged_at <
+        since` when no `appeal_id` was supplied).
+      - Once both acts are sealed in `spine.events`, the sealed chain's order
+        decides (`es.seq < o.event_seq`, `O2`).
+      - Once her `appeal.opened` is sealed (`o.event_seq IS NOT NULL`) while
+        the act is not yet sealed (`es.seq IS NULL`), the act can only seal
+        after her contest (`false`, `O2` before the second fold).
+      - Conversely, once the act is sealed (`es.seq IS NOT NULL`) while her
+        staged `appeal.opened` is not yet sealed (`o.has_row AND o.event_seq
+        IS NULL`), the act stands ahead of her contest on the chain (`true`).
+      - Otherwise (neither sealed yet) the fold's tuple `(created_at,
+        staging_seq) < (since, o.seq)` decides (`O1`, `K10e`)."""
+    return (
+        f"(CASE "
+        f"WHEN {alias}.created_at > clock_timestamp() "
+        f"  OR ({alias}.staged_at IS NOT NULL "
+        f"      AND {alias}.created_at > {alias}.staged_at) "
+        f"THEN (o.seq IS NOT NULL AND {alias}.staging_seq < o.seq) "
+        f"  OR (o.seq IS NULL AND ({alias}.staged_at IS NULL "
+        f"      OR {alias}.staged_at < {since})) "
+        f"WHEN es.seq IS NOT NULL AND o.event_seq IS NOT NULL "
+        f"THEN es.seq < o.event_seq "
+        f"WHEN o.event_seq IS NOT NULL AND es.seq IS NULL "
+        f"THEN false "
+        f"WHEN o.has_row IS TRUE AND o.event_seq IS NULL AND es.seq IS NOT NULL "
+        f"THEN true "
+        f"ELSE ({alias}.created_at, {alias}.staging_seq) < ({since}, o.seq) "
+        f"END)")
+
+
+def _row_before_her_sql(at: str, row_seq: str, clock: str, since: str) -> str:
+    """Whether a row-only seat act (`ROW_ONLY_SEAT_ACTS`) counts as before
+    her appeal opened (issues #651, #813, Founder Sitting 3 `S3-B2-3`):
+      - its recorded staging-shared sequence precedes `o.seq` (or routing's
+        `_BEFORE_ANY_SEQ` ceiling), regardless of a clock running ahead or
+        later re-dating (`L6`), OR
+      - its moment is earlier than `since` (`K10d`), OR
+      - its moment is ahead of the database's clock when read or exceeded the
+        database wall clock captured when written."""
+    return (
+        f"(({row_seq} IS NOT NULL AND o.seq IS NOT NULL AND {row_seq} < o.seq) "
+        f"OR {at} < {since} "
+        f"OR {at} > clock_timestamp() "
+        f"OR ({clock} IS NOT NULL AND {at} > {clock}))")
+
+
+def _contested_sql(card: str, since: str, appeal: str | None) -> str:
     """THE SEATS SHE CONTESTS ON ONE CARD, as SQL over `%(t)s` and
-    `%(non_contested)s` (issue #651): `card`, `since` and `seq` are SQL expressions
-    (a parameter, or a column of an outer row). A ref is contested when,
-    before her appeal opened, it is the named human of an act on the
-    card that is staged, folded and sealed or not yet folded (a folded stage
-    the fold quarantined was never sealed and does not count), or it is
-    named as assignee on any of the card's assignments by the assignment's
-    own staged `assign.assigned`, or it is the seat of an act recorded on a
-    row alone (`ROW_ONLY_SEAT_ACTS`: the clock answered on her card; the
-    three seats a mirrored assignment names), by that row's moment. Every
-    kind of human decision/handling act counts, by the actor, never by a list
-    of literals, so a new human act on a card is read the day it is staged;
-    the member's own acts (`_MEMBER_ACTS`) and E10.2 read-only access seals
-    (`READ_ACCESS_ACTS`) are left out (`_NON_CONTESTED_ACTS`). The staged copy
-    is kept for good (0131) and carries the act's own moment (`created_at`,
-    its transaction's start, or for a take-over or an answer its moment under
-    the appeal's lock).
-
-    (Round two's D4: ~~"a chain row with no staged copy (older than 0131) is
-    read by its fold's moment"~~. The chain is not read: its one product
-    writer is `store/fold.py::fold_staging`, which seals a staged row and
-    keeps it (it flips `folded`, never deletes), and since 0131 no staged
-    row is rewritten, deleted or truncated (for the app role and the owner
-    alike; `spine_app` holds no DELETE, 0116), so every chain row has its
-    staged copy, with the same card, literal and actor and an earlier
-    moment, and this reading reads it there. The only other ways to a
-    chain row are 0131's named ceilings: a superuser, the owner's DISABLE
-    TRIGGER, and `spine_app`'s direct INSERT into the chain, which is a
-    forgery, not a seat's act, and which ruling 262 closes before the first
-    real campus. No campus database holds rows from before 0131: nothing is
-    deployed, and every database applies the corpus from 0001.)
-
-    "BEFORE HER APPEAL OPENED" IS WHAT THE SEALED RECORD SHOWS (round
-    four's E1 and E2, `_before_her_sql`): a staged act's recorded moment,
-    then its sequence only to break a tie, the fold's own order; the
-    sequence alone only for a moment still ahead of the database's clock.
-    (Round three's D2: ~~"read both ways, and either counts"~~.) An act
-    recorded on a row alone has only its moment: earlier than `since`
-    counts, and a moment ahead of the database's clock when read counts as
-    before her appeal too (no sequence exists to place it); a moment ahead
-    that the clock has since passed is the limit the unit states (its L6,
-    #813).
+    `%(non_contested)s` (issues #651, #813): `card`, `since` and `appeal` are
+    SQL expressions (`appeal` is `None` at routing before `appeal.opened` is
+    staged). An unsettled seat is barred even on a 1-seat campus (Founder
+    Sitting 3 `S3-B2-3`), leaving her contest unheld (`opened`, None), listed,
+    clocked and paged.
 
     READ IN ONE STATEMENT:
     under READ COMMITTED a fold that commits between two reads would show an
     act as neither staged-unfolded nor sealed (AP1's `_recorded_appeal_hit`
-    has the same reason). ponytail: no index reads the chain or the stage by
-    card (0002); a campus with very many acts per tenant scans them, and the
-    index is a migration of its own if that is ever measured to matter."""
+    has the same reason)."""
+    o_join = _opened_join_sql(appeal)
+    staged_before = _before_her_sql("s", since)
     return (
         "SELECT s.payload->'_actor'->>'ref' AS handle "
-        "FROM spine.event_staging s WHERE s.tenant_id = %(t)s "
-        f"AND s.card_id = {card} "
-        "AND " + _before_her_sql("s.created_at", "s.staging_seq", since, seq)
-        + " "
+        "FROM spine.event_staging s "
+        "LEFT JOIN spine.events es "
+        "  ON es.tenant_id = s.tenant_id AND es.staging_id = s.staging_id "
+        + o_join
+        + f"WHERE s.tenant_id = %(t)s AND s.card_id = {card} "
+        + "AND " + staged_before + " "
         "AND s.payload->'_actor'->>'type' = 'human' "
         "AND s.literal <> ALL(%(non_contested)s) "
         "AND NOT EXISTS (SELECT 1 FROM spine.staging_quarantine q "
         "  WHERE q.tenant_id = %(t)s "
         "  AND q.staging_row->>'staging_id' = s.staging_id::text) "
         "UNION SELECT s.payload->>'assignee' FROM spine.event_staging s "
-        f"WHERE s.tenant_id = %(t)s AND s.card_id = {card} "
+        "LEFT JOIN spine.events es "
+        "  ON es.tenant_id = s.tenant_id AND es.staging_id = s.staging_id "
+        + o_join
+        + f"WHERE s.tenant_id = %(t)s AND s.card_id = {card} "
         "AND s.literal = 'assign.assigned' "
-        "AND " + _before_her_sql("s.created_at", "s.staging_seq", since, seq)
-        + " "
+        "AND " + staged_before + " "
+        "AND NOT EXISTS (SELECT 1 FROM spine.staging_quarantine q "
+        "  WHERE q.tenant_id = %(t)s "
+        "  AND q.staging_row->>'staging_id' = s.staging_id::text) "
         # round two's D4 and D1's class: a mirrored row's three named seats,
-        # each by its own moment (0049: an assigned row carries assigned_at;
-        # 0122: an acknowledgment carries its time with its name)
+        # each by its own moment, write clock and staging-shared sequence
+        # (0049, 0122, 0153)
         "UNION SELECT v.ref FROM spine.assignment_states x "
-        "CROSS JOIN LATERAL (VALUES (x.assignee_ref, x.assigned_at), "
-        "  (x.assigned_by, x.assigned_at), "
-        "  (x.acknowledged_by, x.acknowledged_at)) v(ref, at) "
+        + o_join
+        + "CROSS JOIN LATERAL (VALUES "
+        "  (x.assignee_ref, x.assigned_at, x.assigned_seq, x.assigned_clock), "
+        "  (x.assigned_by, x.assigned_at, x.assigned_seq, x.assigned_clock), "
+        "  (x.acknowledged_by, x.acknowledged_at, x.acknowledged_seq, "
+        "   x.acknowledged_clock)) v(ref, at, row_seq, clock) "
         f"WHERE x.tenant_id = %(t)s AND x.card_id = {card} "
-        f"AND v.ref IS NOT NULL "
-        f"AND (v.at < {since} OR v.at > clock_timestamp()) "
-        "AND NOT EXISTS (SELECT 1 FROM spine.event_staging a "
-        "  WHERE a.tenant_id = %(t)s AND a.card_id = x.card_id "
-        "  AND a.literal = 'assign.assigned' "
-        "  AND a.payload->>'assignment_id' = x.assignment_id::text) "
-        # round two's D1: the clock answered on her card (ROW_ONLY_SEAT_ACTS)
+        "AND v.ref IS NOT NULL "
+        "AND " + _row_before_her_sql("v.at", "v.row_seq", "v.clock", since)
+        + " AND NOT EXISTS (SELECT 1 FROM spine.event_staging st_a "
+        "  WHERE st_a.tenant_id = %(t)s AND st_a.card_id = x.card_id "
+        "  AND st_a.literal = 'assign.assigned' "
+        "  AND st_a.payload->>'assignment_id' = x.assignment_id::text) "
+        # round two's D1 & 0153: the clock answered on her card (ROW_ONLY_SEAT_ACTS)
         "UNION SELECT r.resolved_by FROM spine.escalation_tasks r "
-        f"WHERE r.tenant_id = %(t)s AND r.card_id = {card} "
+        + o_join
+        + f"WHERE r.tenant_id = %(t)s AND r.card_id = {card} "
         "AND r.resolved_by IS NOT NULL "
-        f"AND (r.resolved_at < {since} OR r.resolved_at > clock_timestamp())")
+        "AND " + _row_before_her_sql(
+            "r.resolved_at", "r.resolved_seq", "r.resolved_clock", since))
 
 
 def _contests(cur, tenant_id, card_id, since, seat,
@@ -633,8 +645,7 @@ def _contests(cur, tenant_id, card_id, since, seat,
     Without `appeal_id` the staged acts are read by their moment alone."""
     cur.execute(
         "SELECT EXISTS (SELECT 1 FROM ("
-        + _contested_sql("%(c)s", "%(since)s",
-                         _opened_seq_sql("%(appeal)s"))
+        + _contested_sql("%(c)s", "%(since)s", "%(appeal)s")
         + ") k WHERE k.handle = %(seat)s)",
         {"t": tenant_id, "c": card_id, "since": since, "seat": seat,
          "appeal": None if appeal_id is None else str(appeal_id),
@@ -655,7 +666,7 @@ def _route(cur, tenant_id, card_id, *, anchored: bool) -> str | None:
     from packages.spine.roles import CAMPUS_WIDE_SEATS, SHIELD_SEATS
     cur.execute(
         "WITH contested AS ("
-        + _contested_sql("%(contested)s", "now()", _BEFORE_ANY_SEQ)
+        + _contested_sql("%(contested)s", "now()", None)
         + "), seat AS ("
         "  SELECT 0 AS step, 0 AS rank, a.assignee_ref AS ref "
         "  FROM spine.assignment_states a WHERE %(open)s "
@@ -1575,8 +1586,7 @@ def _named_cards(cur, tenant_id, cards, since, by, appeal_id):
         return
     cur.execute(
         "SELECT n.card::text, c.card_id IS NOT NULL, EXISTS (SELECT 1 FROM ("
-        + _contested_sql("n.card", "%(since)s",
-                         _opened_seq_sql("%(appeal)s"))
+        + _contested_sql("n.card", "%(since)s", "%(appeal)s")
         + ") k WHERE k.handle = %(seat)s) "
         "FROM unnest(%(cards)s::uuid[]) AS n(card) "
         "LEFT JOIN spine.cards c ON c.tenant_id = %(t)s "
@@ -1893,8 +1903,7 @@ def open_appeals(conn, *, tenant_id: str, seat: str | None = None
             "SELECT a.appeal_id::text, a.card_id::text, a.state, "
             + _HOLDER_SQL + ", a.concerns, a.created_at, c.overlay, "
             "a.concerns ? 'report_id' AND EXISTS (SELECT 1 FROM ("
-            + _contested_sql("a.card_id", "a.created_at",
-                             _opened_seq_sql("a.appeal_id::text"))
+            + _contested_sql("a.card_id", "a.created_at", "a.appeal_id::text")
             + ") k WHERE k.handle = %(seat)s), "
             "EXISTS (SELECT 1 FROM (" + SHIELD_SEATS
             + ") z WHERE z.handle = %(seat)s), e.hit "
