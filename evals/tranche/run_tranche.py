@@ -613,7 +613,7 @@ def load_cases(files):
     public_docs = []
     for name in files:
         path = CORPUS / name
-        document = json.loads(path.read_text(encoding="utf-8"))
+        document = _HARNESS.read_case_file(path)
         loaded.append((name, document))
         if path.resolve().parent == _REPO_CORPUS:
             public_docs.append((name, document))
@@ -623,6 +623,9 @@ def load_cases(files):
     for name, document in loaded:
         items = document["cases"] if isinstance(document, dict) and "cases" in document else document
         for case in items:
+            if "reports" in case:
+                print(f"structural series excluded from model grading: {case['id']}", flush=True)
+                continue
             if case.get("needs_his_ruling") or case.get("ac14_reference"):
                 continue
             expected_u7 = case.get("expect_model", {}).get("u7", {})
