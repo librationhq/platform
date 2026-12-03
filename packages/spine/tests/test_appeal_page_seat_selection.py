@@ -129,6 +129,9 @@ def _campus_state(*, default_contact=OPS, roster=None, operators=None,
 
     def _eval_appeal_contact(sql, params):
         state["contact_sql"].append((sql, params))
+        target = next((a for a in appeals
+                       if str(a["appeal_id"]) == str(params.get("appeal"))),
+                      None)
         # Only honor the SQL clauses that are actually present in `sql`.
         candidates = []
         if "FROM latest_roster r WHERE r.slot = 'primary'" in sql and "primary" in roster:
@@ -139,6 +142,8 @@ def _campus_state(*, default_contact=OPS, roster=None, operators=None,
             candidates.append((2, 0, roster["backup"][0]))
         if "%(routed_to)s" in sql and params.get("routed_to"):
             candidates.append((3, 0, params["routed_to"]))
+        elif "FROM target t WHERE t.routed_to IS NOT NULL" in sql and target and target.get("routed_to"):
+            candidates.append((3, 0, target["routed_to"]))
         if "r.role IN ('on_call', 'approver')" in sql:
             for rank, handle in campus_wide:
                 candidates.append((4, rank, handle))
@@ -147,7 +152,10 @@ def _campus_state(*, default_contact=OPS, roster=None, operators=None,
                 if active:
                     candidates.append((5, 0, handle))
 
-        anchored = params.get("contested") is not None
+        if sql.startswith("WITH target AS ("):
+            anchored = bool(target and target["anchored"])
+        else:
+            anchored = params.get("contested") is not None
         active_contested = contested if anchored else set()
         eligible = [
             (step, rank, ref)
@@ -162,7 +170,7 @@ def _campus_state(*, default_contact=OPS, roster=None, operators=None,
         return [(eligible[0][2],)]
 
     def dispatch(sql, params):
-        if sql.startswith("WITH contested AS ("):
+        if sql.startswith(("WITH contested AS (", "WITH target AS (")):
             return _eval_appeal_contact(sql, params)
         if sql == "SELECT spine.current_tenant()":
             return [(T1,)]
@@ -211,6 +219,9 @@ def _campus_state(*, default_contact=OPS, roster=None, operators=None,
             if not match:
                 return []
             a = match[0]
+            if "created_at" in sql and not isinstance(a["created_at"], datetime):
+                raise psycopg.DataError(
+                    f"timestamp {a['created_at']!r} out of range for Python datetime")
             if "concerns ? 'report_id'" in sql:
                 return [(a["card_id"], a["anchored"], a["created_at"],
                          a.get("routed_to"))]
@@ -613,8 +624,9 @@ class AppealPageSeatSelectionTest(unittest.TestCase):
         self.assertEqual(len(state["contact_sql"]), 1)
         sql, params = state["contact_sql"][0]
         expected_contested = " ".join(
-            appeal._contested_sql("%(contested)s", "%(since)s",
-                                  appeal._opened_seq_sql("%(appeal)s")).split())
+            appeal._contested_sql("CASE WHEN t.anchored THEN t.card_id END",
+                                  "t.created_at",
+                                  appeal._opened_seq_sql("t.appeal_id::text")).split())
         self.assertIn(expected_contested, sql)
         self.assertIn(" ".join(roles.CAMPUS_WIDE_SEATS.split()), sql)
         self.assertIn(" ".join(roles.SHIELD_SEATS.split()), sql)
@@ -765,6 +777,47 @@ class AppealPageSeatSelectionTest(unittest.TestCase):
         self.assertEqual(out3["accepted"], 1)
         self.assertEqual([(m[0], m[2]) for m in wire3.sent],
                          [(EP_BACKUP, str(first_attempt))])
+
+    def test_appeal_with_unrepresentable_created_at_never_loads_timestamp_into_python(self):
+        # Reproduces `test_appeal_clock.ReadersStandEachAppealAlone`:
+        # `spine.appeals.created_at` has no schema bound (0004), so the app
+        # role can store BC or `-infinity` instants that psycopg cannot decode
+        # into a Python `datetime`. Keeping `a.created_at` inside SQL ensures
+        # neither those rows nor an ordinary appeal queued behind them fails.
+        ancient = {
+            "appeal_id": str(uuid.uuid4()), "card_id": str(uuid.uuid4()),
+            "anchored": False, "created_at": "0044-03-15 00:00:00+00 BC",
+            "routed_to": None,
+        }
+        endless = {
+            "appeal_id": str(uuid.uuid4()), "card_id": str(uuid.uuid4()),
+            "anchored": False, "created_at": "-infinity",
+            "routed_to": None,
+        }
+        honest = self._appeal(anchored=True, routed_to=None)
+        conn, state = _campus_state(
+            default_contact=OPS,
+            roster={"primary": (OPS, EP_PRIMARY),
+                    "backup": (OKAFOR, EP_BACKUP)},
+            contested={OPS},
+            appeals=[ancient, endless, honest],
+        )
+        out = paging.sweep_pages(conn, tenant_id=T1, window_at=AFTER_HOURS,
+                                 now=FIXED_NOW)
+        self.assertEqual(out["pages_sent"], 3)
+        by_appeal = {p["subject_id"]: p["contact_ref"]
+                     for p in state["pages_written"]}
+        # Un-anchored ancient/endless appeals: primary is active & non-shield.
+        self.assertEqual(by_appeal[ancient["appeal_id"]], OPS)
+        self.assertEqual(by_appeal[endless["appeal_id"]], OPS)
+        # Anchored honest appeal with contested primary: pages backup.
+        self.assertEqual(by_appeal[honest["appeal_id"]], OKAFOR)
+        # Confirm no `FOR SHARE` read selected `created_at` into Python.
+        for_share = [sql for sql, _ in state["queries"]
+                     if "FROM spine.appeals" in sql and "FOR SHARE" in sql]
+        self.assertEqual(len(for_share), 3)
+        for sql in for_share:
+            self.assertNotIn("created_at", sql)
 
 
 if __name__ == "__main__":

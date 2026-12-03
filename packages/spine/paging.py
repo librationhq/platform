@@ -143,14 +143,15 @@ def _cascade(cur, tenant_id: str, *, page_id=None,
 
 
 def _appeal_page_contact(cur, *, tenant_id: str, appeal_id: str,
-                         card_id, anchored: bool, since,
-                         routed_to: str | None,
                          default_contact: str) -> str:
     """THE SEAT PAGED FOR AN UNANSWERED APPEAL (issue #730, DD-019).
 
-    One statement reading the appeal's contested seats (`appeal._contested_sql`,
-    the same law `appeal.open_appeals` and `appeal.answer_appeal` use, never
-    a copy), the current on-call roster, the campus-wide registry seats
+    One statement reading the appeal row itself inside SQL (never loading
+    `spine.appeals.created_at` into Python, so an appeal dated before year
+    one or `-infinity` never fails psycopg's datetime decode — #634 D4),
+    its contested seats (`appeal._contested_sql`, the same law
+    `appeal.open_appeals` and `appeal.answer_appeal` use, never a copy), the
+    current on-call roster, the campus-wide registry seats
     (`roles.CAMPUS_WIDE_SEATS`) and active campus operators (`spine.operators`),
     excluding shield seats (`roles.SHIELD_SEATS`) and contested seats.
 
@@ -169,10 +170,18 @@ def _appeal_page_contact(cur, *, tenant_id: str, appeal_id: str,
         _NON_CONTESTED_ACTS, _contested_sql, _opened_seq_sql)
     from packages.spine.roles import CAMPUS_WIDE_SEATS, SHIELD_SEATS
     cur.execute(
-        "WITH contested AS ("
-        + _contested_sql("%(contested)s", "%(since)s",
-                         _opened_seq_sql("%(appeal)s"))
-        + "), latest_roster AS ("
+        "WITH target AS ("
+        "  SELECT a.appeal_id, a.card_id, a.concerns ? 'report_id' AS anchored,"
+        "         a.created_at, a.routed_to "
+        "  FROM spine.appeals a "
+        "  WHERE a.tenant_id = %(t)s AND a.appeal_id = %(appeal)s"
+        "), contested AS ("
+        "  SELECT k.handle FROM target t CROSS JOIN LATERAL ("
+        + _contested_sql("CASE WHEN t.anchored THEN t.card_id END",
+                         "t.created_at",
+                         _opened_seq_sql("t.appeal_id::text"))
+        + ") k"
+        "), latest_roster AS ("
         "  SELECT r.slot, r.seat_ref FROM spine.oncall_roster r "
         "  WHERE r.tenant_id = %(t)s "
         "    AND r.revision = (SELECT max(m.revision) "
@@ -183,8 +192,8 @@ def _appeal_page_contact(cur, *, tenant_id: str, appeal_id: str,
         "  UNION ALL SELECT 1, 0, %(default)s::text "
         "  UNION ALL SELECT 2, 0, r.seat_ref "
         "  FROM latest_roster r WHERE r.slot = 'backup' "
-        "  UNION ALL SELECT 3, 0, %(routed_to)s::text "
-        "  WHERE %(routed_to)s::text IS NOT NULL "
+        "  UNION ALL SELECT 3, 0, t.routed_to "
+        "  FROM target t WHERE t.routed_to IS NOT NULL "
         "  UNION ALL SELECT 4, w.rank, w.handle FROM ("
         + CAMPUS_WIDE_SEATS + ") w "
         "  UNION ALL SELECT 5, 0, o2.handle FROM spine.operators o2 "
@@ -195,9 +204,8 @@ def _appeal_page_contact(cur, *, tenant_id: str, appeal_id: str,
         "  WHERE k.handle = o.handle) "
         "AND o.handle NOT IN (" + SHIELD_SEATS + ") "
         "ORDER BY seat.step, seat.rank, seat.ref LIMIT 1",
-        {"t": tenant_id, "contested": card_id if anchored else None,
-         "since": since, "appeal": str(appeal_id),
-         "default": default_contact, "routed_to": routed_to,
+        {"t": tenant_id, "appeal": str(appeal_id),
+         "default": default_contact,
          "non_contested": _NON_CONTESTED_ACTS})
     row = cur.fetchone()
     return row[0] if row is not None else default_contact
@@ -543,18 +551,14 @@ def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
         with conn.cursor() as cur:
             if subject_kind == APPEAL_KIND:
                 cur.execute(
-                    "SELECT card_id, concerns ? 'report_id', created_at, "
-                    "routed_to FROM spine.appeals WHERE tenant_id = %s "
+                    "SELECT 1 FROM spine.appeals WHERE tenant_id = %s "
                     "AND appeal_id = %s AND state <> 'answered' FOR SHARE",
                     (tenant_id, subject_id))
-                appeal_row = cur.fetchone()
-                if appeal_row is None:
+                if cur.fetchone() is None:
                     return 0   # answered since the arm's read: no page
-                a_card_id, anchored, since, routed_to = appeal_row
                 contact_ref = _appeal_page_contact(
                     cur, tenant_id=tenant_id, appeal_id=subject_id,
-                    card_id=a_card_id, anchored=anchored, since=since,
-                    routed_to=routed_to, default_contact=contact_ref)
+                    default_contact=contact_ref)
             elif subject_kind in (RECORD_KIND, FLOOD_KIND):
                 # (issue #528) the appeal's rule for a record request: an
                 # answer (`record_requests.answer`, FOR UPDATE) or a closed
