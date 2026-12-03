@@ -813,6 +813,103 @@ class WeightedDealTest(unittest.TestCase):
         self.assertIn("REFUSING TO RUN", str(refused.exception.code))
 
 
+class CommandLineTest(unittest.TestCase):
+    def _probe(self, *args):
+        root = _scratch(its_own_repo=True)
+        self.addCleanup(shutil.rmtree, root)
+        lock = root / "cli.lock"
+        runner = root / "evals" / RUNNER.name
+        # Exercise the file's __main__ entry with a scratch suite. Even on
+        # the old CLI, a dispatch is recorded and never launches a child.
+        probe = """
+import runpy
+import subprocess
+import sys
+
+def block_launch(*args, **kwargs):
+    print("child launch attempted", file=sys.stderr)
+    raise AssertionError("the CLI tried to dispatch")
+
+subprocess.Popen = block_launch
+sys.argv = sys.argv[1:]
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+        result = subprocess.run(
+            [sys.executable, "-c", probe, str(runner), *args],
+            cwd=root, env=_child_env(root, PATH="", SPINE_SHARD_LOCK=str(lock)),
+            capture_output=True, text=True, timeout=10,
+        )
+        return result, lock
+
+    def test_help_prints_usage_without_starting_the_suite(self):
+        for option in ("-h", "--help"):
+            with self.subTest(option=option):
+                result, lock = self._probe(option)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("usage:", result.stdout)
+                self.assertIn("SPINE_SHARD_INDEX", result.stdout)
+                self.assertNotIn("child launch attempted", result.stderr)
+                self.assertFalse(lock.exists())
+
+    def test_unknown_arguments_are_refused_without_starting_the_suite(self):
+        for options in (("--unrecognized-option",), ("extra-path",),
+                        ("--he",), ("--help", "--unrecognized-option")):
+            with self.subTest(options=options):
+                result, lock = self._probe(*options)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn("usage:", result.stderr)
+                self.assertIn(options[-1], result.stderr)
+                self.assertNotIn("child launch attempted", result.stderr)
+                self.assertFalse(lock.exists())
+
+
+class ImportedMainTest(unittest.TestCase):
+    def test_main_uses_caller_arguments_without_host_argv(self):
+        probe = """
+import sys
+
+evals, host_argv, *argv = sys.argv[1:]
+sys.path.insert(0, evals)
+import statespec_shards
+
+def refuse_child(event, _args):
+    if event == "subprocess.Popen":
+        raise AssertionError("imported help tried to launch a child")
+
+if argv == ["--help"]:
+    sys.addaudithook(refuse_child)
+if host_argv == "empty":
+    sys.argv = []
+else:
+    del sys.argv
+sys.exit(statespec_shards.main(argv))
+"""
+        failure = "the fictional shard failed"
+        passing = _scratch()
+        failing = _scratch(f"self.fail({failure!r})")
+        for root in (passing, failing):
+            self.addCleanup(shutil.rmtree, root)
+
+        cases = (
+            (["--help"], failing, 0, ("usage: statespec_shards.py",)),
+            ([], passing, 0, ("GREEN",)),
+            ([], failing, 1, ("RED", failure)),
+        )
+        for host_argv in ("empty", "absent"):
+            for argv, root, status, expected in cases:
+                with self.subTest(host_argv=host_argv, argv=argv, status=status):
+                    lock = root / "imported.lock"
+                    result = subprocess.run(
+                        [sys.executable, "-c", probe, str(RUNNER.parent), host_argv, *argv],
+                        cwd=root, env=_child_env(root, PATH="", SPINE_SHARD_LOCK=str(lock)),
+                        capture_output=True, text=True, timeout=10,
+                    )
+                    self.assertEqual(result.returncode, status, result.stderr)
+                    for text in expected:
+                        self.assertIn(text, result.stdout)
+                    self.assertFalse(lock.exists())
+
+
 class RunnerVerdictTest(unittest.TestCase):
     def test_a_FAILING_shard_makes_the_runner_exit_NONZERO(self):
         """**A RUNNER THAT DOES NOT READ ITS CHILDREN'S EXIT CODES IS A

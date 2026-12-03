@@ -139,7 +139,7 @@ class KeeperGone(_Keeper):
         contest, each refused `record_unkept`, nothing written, her page
         byte for byte unchanged, her appeal still listed."""
         mine, aid = self._held(tag)
-        before, page = self._written(), self._her_page(mine["receipt"])
+        page, before = self._her_page(mine["receipt"]), self._written()
         remove()
         self.addCleanup(restore)
         self._refused_unkept(self._answer(OPS, aid))
@@ -337,7 +337,7 @@ class BlindWait(_Keeper):
 
     def test_B1_untracked_the_answer_is_refused_with_its_own_words(self):
         mine, aid = self._held("b1-untracked")
-        before, page = self._written(), self._her_page(mine["receipt"])
+        page, before = self._her_page(mine["receipt"]), self._written()
         self._untracked()
         self._refused_untracked(self._answer(OPS, aid))
         self.assertEqual(self._written(), before, "a refusal wrote")

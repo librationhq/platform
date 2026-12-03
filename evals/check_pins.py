@@ -1,21 +1,19 @@
 #!/usr/bin/env python3
 """check_pins.py — the canon-pins gate (Build Phase 1's first testable unit; D-009/D-076).
 
-Real checks only (E3.3): the Vision pin, the ratified floors and their source pins, and
-the presence of the canonical file set. Workspace gates (tests, typecheck, lint,
-build) join GATES as D-009 items 2–4 create the surfaces they run against.
+The fast checks verify the pins and the presence of the canonical files
+(3_Engineering.md, section 3).
 """
 from __future__ import annotations
 import hashlib, os, sys
 
 # Changes ONLY when 1_Vision.md is amended through the covenant's own process;
-# re-seat here in the same act that re-seats the constitution's pin (E4.1).
+# Re-pin here in the same change under 3_Engineering.md, sections 2 and 9.
 VISION_SHA256 = "512407f882187748aefa54ac0fb413b154f8800224cfa559200f72bf0179fd21"
 
 # The ratified AC floors of record (exchange/MERGED_FLOORS_PROPOSAL.md, D-058)
-# — a START MANIFEST member (v1.20, D-078): the acceptance basis may not
-# drift; lowering any floor requires a founder-recorded amendment with
-# evidence (the artifact's own law), re-pinned here in that same act.
+# A lower floor needs the founder's approval and evidence for the change.
+# Update this pin in the same change (3_Engineering.md, sections 2 and 9).
 FLOORS_SHA256 = "b7f9a9300fb7b332dd993214688b228942e44c63d98838684ceaa495784c9850"
 
 # Exact published bytes. The first file is the kept enumeration (#476).
@@ -53,7 +51,8 @@ def main() -> int:
     )
     ok = _pin(
         "exchange/MERGED_FLOORS_PROPOSAL.md", FLOORS_SHA256, "floors pin",
-        "the ratified AC floors are a START MANIFEST member (D-058/D-078); lowering a floor requires a founder-recorded amendment with evidence, re-pinned in the same act",
+        "restore the ratified floors, or document the change and its evidence, obtain the founder's "
+        "approval under 3_Engineering.md, sections 2 and 9, and update the pin in the same change",
     ) and ok
     for path, digest in FLOOR_SOURCE_PINS.items():
         if os.path.islink(path) or not os.path.isfile(path):

@@ -360,6 +360,12 @@
 
 ---
 
+## DRAFT · Fictional database connection
+
+*(DRAFT — proposed for founder strike; not seated until accepted. This section is listed for the founder's strike.)*
+
+On your dedicated fictional PostgreSQL cluster (where no other connectable user or custom template database exists besides the named fictional database, stock `postgres`, stock `template0`/`template1`, and RDS's `rdsadmin`), first run `REVOKE CONNECT ON DATABASE postgres, template1 FROM PUBLIC` to close `PUBLIC` `CONNECT` on those two stock databases (`postgres` and `template1`), then run `python3 infra/fictional_role.py --database <database-name>` with the non-superuser `CREATEROLE NOBYPASSRLS` schema-owner connection (matching Gate A AWS RDS PostgreSQL 18 `spine_master`) in `SPINE_MIGRATE_DATABASE_URL`. Known limits: `spine_app` still retains `CONNECT` on `template0` (`datallowconn = false`) and on any database whose `datallowconn` is closed at run time (open finding tracked in issue `#1452`), so this helper assumes a dedicated fictional cluster with no other connectable databases. Set the `spine_app` password privately on your device. Seat the fictional app and worker connection as `SPINE_DATABASE_URL` for `spine_app`. Keep the schema-owner connection with the migration step. The runtime can assume the reduced console reader for its read transaction while `spine.tenants` retains `FORCE ROW LEVEL SECURITY`.
+
 ## The placeholders — filled when each unit lands
 
 | Placeholder | What it names | Filled by, when |

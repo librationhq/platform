@@ -20,3 +20,22 @@ them.
 ruled *"Accept ~10%-to-human"*; the 62 resumes at case 3 carrying cases 1–2
 (`run62.sh`'s carry block is the mechanism). The paragraph above stands as
 history; the 824 and any other paid run remain held on his word.
+
+A fictional case can opt in to U7 source capture by supplying
+`tranche_u7_received_at`, an ISO timestamp with an explicit offset. The runner
+seats that time on the report and adds `u7_source_capture` to the case result.
+Its report and run IDs identify the single report and accepted U7 seal on the
+synthetic card. During native U7 prompt construction the runner binds the
+complete rendered report block and its database ID in one read snapshot.
+Only the corresponding dispatched prompt can supply the source field. A
+substitute prompt builder has no verified report identity. The header records
+the channel and receipt time as displayed to U7. The runner checks the
+dispatched prompt against the seal's prompt hash.
+
+The capture preserves explicit JSON null and short strings containing only
+receipt vocabulary. For other strings, `string_sha256` identifies the original
+field without copying its prose. Missing fields, abstentions and ambiguous
+attribution have an unavailable reason. The existing case and stratum grades
+keep their original meaning. Previously checkpointed cases retain their original rows when resumed under
+the same authored case; adding `tranche_u7_received_at` to an earlier
+unenrolled case changes the authored case and marks the saved pass unverified.

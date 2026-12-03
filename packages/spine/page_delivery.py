@@ -52,6 +52,27 @@ THE CRASH CONTRACT (intent, act, fenced result, unknown):
      holds a try 2 as it holds a first try.
   7. At most one send per page per pass: a page whose try 1 went
      `unknown` in this pass gets its try 2 on a later pass.
+
+ONE FINDING PER ROUND (#946; the founder's answer R4 A of 2 December 2026,
+"A: Bound per round", with the addition he kept). A `Judgment` is made once
+per worker beat (`worker.beat`, inside the page organ) and handed to each of
+the beat's calls of `beat`; a direct call of `beat` or `deliver_due` makes
+its own. Every try of the three loops goes through `_attempt`, which asks it
+before the wire is opened. A try trips it when its WIRE TIME (the time inside
+`opened`, plus the time inside the open send's `send()`, on the judgment's
+clock; never the database work between or after them) reaches `WIRE_BOUND`
+and it got neither a yes nor a no: "not attempted" at the open; ambiguous at
+the send, whatever its reason; a refusal that is not a definite refusal for
+one recipient (`provider.SendRefused.for_one_recipient`, read from what
+`opened` or `send()` raised); or an open closed unwritten (answered, frozen,
+another worker's try). A returned ref, and a definite refusal for one
+recipient, never trip, however slow; nor does a try faster than the bound.
+Once tripped, or once the stop it was handed says so before an open, no page
+opens for the rest of the beat: each gets no row and is counted
+`not_attempted`, and stays owed for the next beat. Escalation and expiry run
+first, as before, and a try whose open returned is never cut (DD-020). A
+provider that answers slowly is never bounded here, and any other exception
+from the wire is still the organ's error.
 This is at-least-once on purpose: a duplicate page costs a second buzz, a
 missed page costs a person. The duplicate is disclosed by `try_no: 2`.
 
@@ -114,6 +135,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import time
 import uuid
 from datetime import timedelta
 
@@ -122,6 +144,7 @@ import psycopg
 from packages.spine.notify.freeze import send_frozen
 from packages.spine.notify.provider import (SendAmbiguous, SendNotAttempted,
                                             SendRefused, opened)
+from packages.spine.notify.twilio_shape import DEADLINE_FLOOR
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 
@@ -147,6 +170,41 @@ BACKUP_BODY = ("Libration page: you are the named backup, and an urgent "
 #: PROVISIONAL (ruling 72; PS-118): the backup's ack clock, a send-policy
 #: row read loudly as `paging._ack_minutes` reads the primary's.
 BACKUP_ACK = "oncall_backup_ack"
+
+#: ONE FINDING PER ROUND (#946, R4 A): "a page try that spends at least a
+#: quarter second inside the provider and gets neither a yes nor a no". The
+#: adapter's own deadline floor, so no deadline an adapter can be built with
+#: ends a try's wait before it.
+WIRE_BOUND = DEADLINE_FLOOR
+
+
+class Judgment:
+    """One beat's finding that the provider is down (#946; the module's ONE
+    FINDING PER ROUND). `clock` is monotonic seconds (the process's by
+    default; `worker.beat` hands in its send budget's clock); `stop` is the
+    worker's stop flag, or None. Kept by nothing past the beat."""
+
+    def __init__(self, *, clock=time.monotonic, stop=None):
+        self._clock, self._stop = clock, stop
+        self.found = False
+
+    def closed(self) -> bool:
+        """Asked before each page opens the wire: a finding, or a stop."""
+        return self.found or (self._stop is not None and bool(self._stop()))
+
+    def now(self) -> float:
+        return self._clock()
+
+    def judge(self, wire_seconds: float, answered: bool) -> None:
+        """One try's wire time, and whether it got a yes or a no."""
+        if not answered and wire_seconds >= WIRE_BOUND:
+            self.found = True
+
+
+def _a_no(exc) -> bool:
+    """A refusal that is a "no" (R4 A's addition): declared by the adapter
+    that classified it as a definite refusal for one recipient."""
+    return exc.for_one_recipient is True
 
 
 class ManualFallbackRefused(ValueError):
@@ -176,9 +234,10 @@ def _roster(conn, tenant_id: str):
         return cur.fetchone()
 
 
-def beat(conn, *, tenant_id: str, wire, now=None) -> dict:
+def beat(conn, *, tenant_id: str, wire, now=None, judgment=None) -> dict:
     """The organ: the gates, in order, then one delivery pass. Returns
-    counts and names only, never a ref or an endpoint.
+    counts and names only, never a ref or an endpoint. `judgment` is the
+    beat's one `Judgment` (#946), handed on to the pass; None makes one.
 
     ponytail: `now` is accepted; PG-1 reads only
     the database clock."""
@@ -200,7 +259,8 @@ def beat(conn, *, tenant_id: str, wire, now=None) -> dict:
         gate = {"unconfigured": "adapter (the SMS seam)"}
         moved = {k: out[k] for k in ("escalated", "manual", "failed")}
         return {**gate, **moved} if any(moved.values()) else gate
-    return deliver_due(conn, tenant_id=tenant_id, wire=wire, out=out)
+    return deliver_due(conn, tenant_id=tenant_id, wire=wire, out=out,
+                       judgment=judgment)
 
 
 #: The counts that tell events (each attempt, each escalation, each error), which two passes of one beat add up.
@@ -502,13 +562,15 @@ def _frozen(cur, tenant_id: str, out: dict) -> bool:
     return True
 
 
-def deliver_due(conn, *, tenant_id: str, wire, out=None) -> dict:
+def deliver_due(conn, *, tenant_id: str, wire, out=None, judgment=None) -> dict:
     """One delivery pass (steps 5, 6, then 2 to 4 for first tries).
 
     A freeze ends no step: the declarations run and each send holds at
     `_attempt`. Returns the four counts, plus `frozen` and `held` once a
-    freeze is read."""
+    freeze is read. Every try asks `judgment` first (ONE FINDING PER ROUND);
+    None makes one for this call."""
     out = _counts() if out is None else out
+    judgment = Judgment() if judgment is None else judgment
     wire_name = wire.wire
     touched: set = set()
     with conn.cursor() as cur:
@@ -567,7 +629,7 @@ def deliver_due(conn, *, tenant_id: str, wire, out=None) -> dict:
         _attempt(conn, out, tenant_id=tenant_id, wire=wire,
                  wire_name=wire_name, page_id=page_id, slot=slot,
                  try_no=TRIES, revision=revision, client_ref=first_attempt,
-                 endpoint=endpoint)
+                 endpoint=endpoint, judgment=judgment)
 
     # The bound backup seat gets the first try once, through the same
     # freeze-aware, one-try arbiter as the primary.
@@ -599,7 +661,7 @@ def deliver_due(conn, *, tenant_id: str, wire, out=None) -> dict:
         _attempt(conn, out, tenant_id=tenant_id, wire=wire,
                  wire_name=wire_name, page_id=page_id, slot="backup",
                  try_no=1, revision=revision, client_ref=attempt_id,
-                 endpoint=endpoint, attempt_id=attempt_id)
+                 endpoint=endpoint, attempt_id=attempt_id, judgment=judgment)
 
     # steps 2-4: a first try for every unanswered page with none, unless
     # `_attempt` holds it.
@@ -627,7 +689,7 @@ def deliver_due(conn, *, tenant_id: str, wire, out=None) -> dict:
         _attempt(conn, out, tenant_id=tenant_id, wire=wire,
                  wire_name=wire_name, page_id=page_id, slot="primary",
                  try_no=1, revision=revision, client_ref=attempt_id,
-                 endpoint=endpoint, attempt_id=attempt_id)
+                 endpoint=endpoint, attempt_id=attempt_id, judgment=judgment)
     return out
 
 
@@ -646,7 +708,7 @@ class _Refused:
 
 
 def _attempt(conn, out, *, tenant_id, wire, wire_name, page_id, slot,
-             try_no, revision, client_ref, endpoint, attempt_id=None):
+             try_no, revision, client_ref, endpoint, judgment, attempt_id=None):
     """The wire opened, the freeze read, intent (committed), act, fenced result.
 
     **THE WIRE IS ASKED FIRST (#502 slice 2).** `provider.opened` connects and writes nothing. A provider that
@@ -655,33 +717,57 @@ def _attempt(conn, out, *, tenant_id, wire, wire_name, page_id, slot,
     seal, the backup, the manual path) run on whatever the wire does. Measured by the design's attack: a one-beat
     outage classed as a refusal lost the on-call's page for good. Once the wire is open, the record is written
     and the request follows, under the crash contract above; a page that cannot be written after all (answered,
-    held by a freeze, or another worker's try) is closed unwritten."""
+    held by a freeze, or another worker's try) is closed unwritten.
+
+    **THE JUDGMENT IS ASKED FIRST (#946).** Once the beat's `judgment` has
+    found the provider down, or its stop is asked, the wire is not opened:
+    no row, counted `not_attempted`, the page still owed. The time inside
+    `opened` is this try's first wire time; a refusal there is judged by
+    what `opened` raised, never by the `_Refused` stand-in."""
+    if judgment.closed():
+        out["not_attempted"] = out.get("not_attempted", 0) + 1
+        return
     attempt_id = attempt_id or uuid.uuid4()
     lease_token = uuid.uuid4()
     body = (BACKUP_BODY if slot == "backup" else PAGE_BODY).format(page_id=page_id)
+    refusal = None
+    began = judgment.now()
     try:
         wire_open = opened(wire, endpoint=endpoint, body=body, client_ref=str(client_ref))
     except SendNotAttempted:
+        judgment.judge(judgment.now() - began, answered=False)
         out["not_attempted"] = out.get("not_attempted", 0) + 1
         return
     except SendRefused as exc:
+        refusal = exc
         wire_open = _Refused(str(exc))
     except Exception as exc:
         raise RuntimeError(f"the wire raised {type(exc).__name__}") from None
+    opened_for = judgment.now() - began
     with contextlib.closing(wire_open):
         _attempt_open(conn, out, tenant_id=tenant_id, wire_open=wire_open, wire_name=wire_name,
                       page_id=page_id, slot=slot, try_no=try_no, revision=revision, client_ref=client_ref,
-                      attempt_id=attempt_id, lease_token=lease_token)
+                      attempt_id=attempt_id, lease_token=lease_token, judgment=judgment,
+                      opened_for=opened_for, refusal=refusal)
 
 
 def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, try_no, revision, client_ref,
-                  attempt_id, lease_token):
+                  attempt_id, lease_token, judgment, opened_for, refusal):
+    """The intent and the send of one open try. `opened_for` is the wire
+    time `opened` took; `refusal` is what `opened` raised, if it refused.
+    The judgment hears this try once, at its end (#946)."""
+    def closed_unwritten():
+        judgment.judge(opened_for,
+                       answered=refusal is not None and _a_no(refusal))
+
     with conn.transaction():
         with conn.cursor() as cur:
             if _lock_page(cur, tenant_id, page_id) is None:
+                closed_unwritten()
                 return
             if _frozen(cur, tenant_id, out):
                 out["held"] += 1
+                closed_unwritten()
                 return  # no row, no wire
             cur.execute(
                 "INSERT INTO spine.page_delivery_attempts (tenant_id, "
@@ -711,16 +797,20 @@ def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, 
                  lease_token, LEASE, tenant_id, page_id, slot, try_no,
                  slot, revision))
             if cur.fetchone() is None:
+                closed_unwritten()
                 return  # answered, or another worker holds this try
+    began = judgment.now()
     try:
         provider_ref = wire_open.send()
-        outcome = "accepted"
-    except SendRefused:
+        outcome, answered = "accepted", True
+    except SendRefused as exc:
         provider_ref, outcome = None, "refused"
+        answered = _a_no(refusal if refusal is not None else exc)
     except SendAmbiguous:
-        provider_ref, outcome = None, "unknown"
+        provider_ref, outcome, answered = None, "unknown", False
     except Exception as exc:
         raise RuntimeError(f"the wire raised {type(exc).__name__}") from None
+    judgment.judge(opened_for + (judgment.now() - began), answered=answered)
     out["sent"] += 1
     if _settle(conn, tenant_id=tenant_id, attempt_id=attempt_id,
                lease_token=lease_token, outcome=outcome,
