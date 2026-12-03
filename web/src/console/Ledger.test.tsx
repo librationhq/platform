@@ -1032,3 +1032,172 @@ describe('ruling 147 — the derived cutoff control carries the DRAFT mark', () 
     expect(marks[0].closest('[aria-hidden="true"], [hidden]')).toBeNull()
   })
 })
+
+describe('Ledger accessibility — live regions, alert/status roles, and focus preservation', () => {
+  it('announces audit-chain breakage with role="alert" on initial load and never on a clean chain', async () => {
+    const clean = await withLedger(cleanLedger())
+    await waitFor(() => expect(clean.container.querySelector('.lhead')).toBeTruthy())
+    expect(screen.queryByRole('alert')).toBeNull()
+    const cleanAssertive = clean.container.querySelector('section.ledgrid > [aria-live="assertive"][aria-atomic="true"]')
+    expect(cleanAssertive).toBeTruthy()
+    expect(cleanAssertive!.textContent).toBe('')
+    clean.unmount()
+
+    vi.restoreAllMocks()
+    const broken = await withLedger(brokenLedger())
+    const alert = await screen.findByRole('alert')
+    expect(alert).toBe(broken.container.querySelector('.breakage'))
+    expect(alert.textContent).toContain('The chain does not verify.')
+    expect(alert.textContent).toContain('seq 7')
+    const brokenAssertive = broken.container.querySelector('section.ledgrid > [aria-live="assertive"][aria-atomic="true"]')
+    expect(brokenAssertive).toBeTruthy()
+    expect(brokenAssertive!.contains(alert)).toBe(true)
+  })
+
+  it('reuses a mounted assertive live region when a cutoff read reveals chain breakage', async () => {
+    const { container, request } = await cutoffView()
+    const assertiveRegion = container.querySelector('section.ledgrid > [aria-live="assertive"][aria-atomic="true"]')
+    expect(assertiveRegion).toBeTruthy()
+    expect(assertiveRegion!.textContent).toBe('')
+    expect(screen.queryByRole('alert')).toBeNull()
+
+    const pending = deferredLedgerResponse()
+    request.mockReturnValueOnce(pending.promise)
+    applyCutoff()
+    expect(assertiveRegion!.isConnected).toBe(true)
+    expect(screen.queryByRole('alert')).toBeNull()
+
+    const answer = cutoffAnswer()
+    answer.chain_at_read = { ...answer.chain_at_read, breaks: 1, first_break: 'seq 41: later tail break' }
+    await act(async () => pending.resolve(ledgerResponse(answer)))
+
+    const alert = await screen.findByRole('alert')
+    expect(assertiveRegion!.isConnected).toBe(true)
+    expect(assertiveRegion!.contains(alert)).toBe(true)
+    expect(alert).toBe(container.querySelector('.breakage'))
+    expect(alert.textContent).toContain('The chain does not verify.')
+    expect(alert.textContent).toContain('seq 41')
+
+    request.mockResolvedValueOnce(ledgerResponse(cleanLedger()))
+    fireEvent.click(screen.getByRole('button', { name: 'Return to current ledger' }))
+    await waitFor(() => expect(container.querySelectorAll('.lentry')).toHaveLength(2))
+    expect(assertiveRegion!.isConnected).toBe(true)
+    expect(assertiveRegion!.textContent).toBe('')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('announces read failure politely with role="status" (never role="alert") on initial refusal', async () => {
+    const detail = 'no sealed record is readable for that card from this seat'
+    const { container } = await withLedger({ detail }, 404)
+    const status = await screen.findByRole('status')
+    expect(status).toBe(container.querySelector('section.ledgrid > div.who'))
+    expect(status.getAttribute('aria-live')).toBe('polite')
+    expect(status.getAttribute('aria-atomic')).toBe('true')
+    expect(status.textContent).toContain('✕ no ledger')
+    expect(status.textContent).toContain(detail)
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(container.querySelector('.breakage')).toBeNull()
+
+    const result = await axe.run(container, { resultTypes: ['violations'] })
+    expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
+  })
+
+  it('reuses a mounted polite live region across cutoff read failure and recovery', async () => {
+    const { container, request } = await cutoffView()
+    const readStatus = container.querySelector('section.ledgrid > div[aria-live="polite"][aria-atomic="true"]')
+    expect(readStatus).toBeTruthy()
+    expect(readStatus!.textContent).toBe('')
+    expect(readStatus!.getAttribute('role')).toBeNull()
+    expect(screen.queryByRole('status')).toBeNull()
+
+    const pending = deferredLedgerResponse()
+    request.mockReturnValueOnce(pending.promise)
+    applyCutoff()
+    expect(readStatus!.isConnected).toBe(true)
+    expect(readStatus!.getAttribute('role')).toBeNull()
+
+    await act(async () => pending.resolve(ledgerResponse({ detail: 'the requested read is unavailable' }, 404)))
+    const status = await screen.findByRole('status')
+    expect(status).toBe(readStatus)
+    expect(readStatus!.isConnected).toBe(true)
+    expect(readStatus!.className).toBe('who')
+    expect(status.textContent).toContain('✕ no ledger')
+    expect(status.textContent).toContain('the requested read is unavailable')
+    expect(screen.queryByRole('alert')).toBeNull()
+
+    request.mockResolvedValueOnce(ledgerResponse(cleanLedger()))
+    fireEvent.click(screen.getByRole('button', { name: 'Return to current ledger' }))
+    await waitFor(() => expect(container.querySelectorAll('.lentry')).toHaveLength(2))
+    expect(readStatus!.isConnected).toBe(true)
+    expect(readStatus!.textContent).toBe('')
+    expect(readStatus!.getAttribute('role')).toBeNull()
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('reuses a mounted polite live region for cutoff validation errors', async () => {
+    const { container } = await cutoffView()
+    const form = screen.getByLabelText('Recorded on or before').closest('form')!
+    const errorLive = form.querySelector('p[aria-live="polite"][aria-atomic="true"]')
+    expect(errorLive).toBeTruthy()
+    expect(errorLive!.textContent).toBe('')
+    expect(errorLive!.getAttribute('role')).toBeNull()
+
+    applyCutoff('2026-08-12')
+    const status = screen.getByRole('status')
+    expect(status).toBe(errorLive)
+    expect(errorLive!.isConnected).toBe(true)
+    expect(status.textContent).toContain('Enter a full ISO date and time')
+
+    const result = await axe.run(container, { resultTypes: ['violations'] })
+    expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
+
+    fireEvent.change(screen.getByLabelText('Recorded on or before'), { target: { value: CUTOFF_INPUT } })
+    expect(errorLive!.isConnected).toBe(true)
+    expect(errorLive!.textContent).toBe('')
+    expect(errorLive!.getAttribute('role')).toBeNull()
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('preserves keyboard focus on cutoff controls across pending, success, breakage, and refusal re-fetches', async () => {
+    const { container, request } = await cutoffView()
+    const input = screen.getByLabelText('Recorded on or before') as HTMLInputElement
+    const applyBtn = screen.getByRole('button', { name: 'Apply cutoff' })
+    const resetBtn = screen.getByRole('button', { name: 'Return to current ledger' })
+
+    // Focus on Apply cutoff button -> pending -> broken cutoff result
+    fireEvent.change(input, { target: { value: CUTOFF_INPUT } })
+    applyBtn.focus()
+    expect(document.activeElement).toBe(applyBtn)
+    const pendingCutoff = deferredLedgerResponse()
+    request.mockReturnValueOnce(pendingCutoff.promise)
+    fireEvent.click(applyBtn)
+    expect(document.activeElement).toBe(applyBtn)
+    const brokenCutoff = cutoffAnswer()
+    brokenCutoff.chain_at_read = { ...brokenCutoff.chain_at_read, breaks: 1, first_break: 'seq 41: tail break' }
+    await act(async () => pendingCutoff.resolve(ledgerResponse(brokenCutoff)))
+    await screen.findByRole('alert')
+    expect(document.activeElement).toBe(applyBtn)
+
+    // Focus on input -> form submit -> refused read
+    input.focus()
+    expect(document.activeElement).toBe(input)
+    const pendingRefusal = deferredLedgerResponse()
+    request.mockReturnValueOnce(pendingRefusal.promise)
+    fireEvent.submit(input.closest('form')!)
+    expect(document.activeElement).toBe(input)
+    await act(async () => pendingRefusal.resolve(ledgerResponse({ detail: 'cutoff unavailable' }, 404)))
+    await screen.findByRole('status')
+    expect(document.activeElement).toBe(input)
+
+    // Focus on Return to current ledger button -> pending -> clean current ledger
+    resetBtn.focus()
+    expect(document.activeElement).toBe(resetBtn)
+    const pendingReset = deferredLedgerResponse()
+    request.mockReturnValueOnce(pendingReset.promise)
+    fireEvent.click(resetBtn)
+    expect(document.activeElement).toBe(resetBtn)
+    await act(async () => pendingReset.resolve(ledgerResponse(cleanLedger())))
+    await waitFor(() => expect(container.querySelectorAll('.lentry')).toHaveLength(2))
+    expect(document.activeElement).toBe(resetBtn)
+  })
+})
