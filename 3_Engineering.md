@@ -110,9 +110,7 @@ posted on its pull request) and only changes that touch that wall wait (the foun
 
 ## 3. The road to main
 
-Every change travels the same road: a branch, a pull request, the checks, main (through the merge queue where
-the repository has one). No other road exists, and nothing of our own making stands on it: no gate script, no
-manifest, no signing, no second record.
+Every change travels the same road: a branch, a pull request, the checks, main (through the merge queue where the repository has one). No other road exists, and nothing of our own making stands on it: no gate script, no manifest, no signing, no second record.
 
 **The tier of a change is computed from the paths it touches**, by the path map on main. It is never declared.
 
@@ -122,101 +120,38 @@ manifest, no signing, no second record.
 | PRODUCT | product code, migrations, tests and everything else in a tests folder; the architecture and its decisions | the fast checks, the full suite, and attack (section 4) |
 | WALL | a path of section 2 | an approval: the founder's, which GitHub requires, for his own paths, the law, a harness's settings, every workflow file and the files that say who must approve (all of `road/`); an approver's status, which `road` requires, for the other checks, his words as implemented and the floors' probes (`APPROVAL.md`); with it, what the path map gives its kind (a check: the suite and attack; his words: the suite; the floors' probes: the suite and attack) |
 
-- **A change cannot alter the check that judges it.** The tier and the walls are decided by main's own copy of
-  the road, which never runs the change's code. The checks that run code are main's own too, unless the change
-  touches a check path, and that is a wall. A workflow file is the founder's until the organisation rule that
-  requires the two workflow files from main exists: a workflow could answer for a required check by its name.
-- **Workflow publication.** The founder publishes workflow changes. He may also register for this repository
-  a separately held publisher and a transfer reviewer for each eligible exact workflow path. The reviewer is
-  independent of the maker and publisher. At the branch owner's request, the reviewer records on the pull
-  request the approved source tree, destination branch and expected current head. The publisher verifies
-  the approval and the active registration. It adds one commit with the approved tree and the expected head
-  as its sole parent, only while that branch still has that head and every changed path is registered.
-  Wall 7 and its scan requirement apply. The publisher records the commit and tree on the pull request.
-  The founder controls registration, installation, credentials and revocation. The publisher is held apart
-  from makers, reviewers and pull-request code. Routine transfers begin after the reviewed mechanism passes
-  a fictional qualification that the founder registers. The final candidate still needs the required checks,
-  independent verdict and the approval its tier asks for. The founder retains authority over the law,
-  promises, deciding CI, ownership and reviewer identity, repository settings, spending and going live.
-- **The full suite runs on the pull request, merged with main as main stood when the run began, and again on
-  main after the merge.** If main moved in between, the second run is the one that tells, and a red main is
-  reverted (below). Where the repository has a merge queue the first run is of the exact candidate; the run on
-  main stays until a queue has been seen to run it. Agents do not run the heavy suite on their own machine and
-  do not wait in busy loops: they ask for CI's answer.
-- **The record of a landing** is its pull request (the four statements the entry file asks for), its CI run and
-  the attacker's tests. Nothing else is kept.
+- **A change cannot alter the check that judges it.** The tier and the walls are decided by main's own copy of the road, which never runs the change's code. The checks that run code are main's own too, unless the change touches a check path, and that is a wall. A workflow file is the founder's until the organisation rule that requires the two workflow files from main exists: a workflow could answer for a required check by its name.
+- **Workflow publication.** The founder publishes workflow changes. He may also register for this repository a separately held publisher and a transfer reviewer for each eligible exact workflow path. The reviewer is independent of the maker and publisher. At the branch owner's request, the reviewer records on the pull request the approved source tree, destination branch and expected current head. The publisher verifies the approval and the active registration. It adds one commit with the approved tree and the expected head as its sole parent, only while that branch still has that head and every changed path is registered. Wall 7 and its scan requirement apply. The publisher records the commit and tree on the pull request. The founder controls registration, installation, credentials and revocation. The publisher is held apart from makers, reviewers and pull-request code. Routine transfers begin after the reviewed mechanism passes a fictional qualification that the founder registers. The final candidate still needs the required checks, independent verdict and the approval its tier asks for. The founder retains authority over the law, promises, deciding CI, ownership and reviewer identity, repository settings, spending and going live.
+- **The full suite runs on the pull request, merged with main as main stood when the run began, and again on main after the merge.** If main moved in between, the second run is the one that tells, and a red main is reverted (below). Where the repository has a merge queue the first run is of the exact candidate; the run on main stays until a queue has been seen to run it. Agents do not run the heavy suite on their own machine and do not wait in busy loops: they ask for CI's answer.
+- **The record of a landing** is its pull request (the four statements the entry file asks for), its CI run and the attacker's tests. Nothing else is kept.
 - **One concern per pull request**, landed as one commit.
-- **Undo is a revert** through the same road. A red main is reverted first and understood second: it is the
-  orchestrator's next act.
-- **Nothing is append-only by law** except what the product's own proof needs (section 7). A stale sentence is
-  deleted, not corrected by another sentence.
+- **Undo is a revert** through the same road. A red main is reverted first and understood second: it is the orchestrator's next act.
+- **Nothing is append-only by law** except what the product's own proof needs (section 7). A stale sentence is deleted, not corrected by another sentence.
 
 ## 4. Attack
 
-Review means attack: a reviewer who built none of the change builds cases against it and runs them. The
-reviewer's whole charge is `REVIEW.md`, read from main: what blocks, what is recorded and does not block, what
-it hands back, its rounds, the sweeper. This section holds what binds everyone else.
+Review means attack: a reviewer who built none of the change builds cases against it and runs them. The reviewer's whole charge is `REVIEW.md`, read from main: what blocks, what is recorded and does not block, what it hands back, its rounds, the sweeper. This section holds what binds everyone else.
 
-- **Where.** Every PRODUCT change and every change to a check, before it merges; and main itself, afterwards,
-  by a sweeper, of another lineage where there is one. Not records, not form. OWED: the sweeper's schedule.
-- **A finding is a failing test** in the change; three kinds that no run can show are written instead (the
-  charge names them). The maker's cure is to make it pass.
-- **A defect that does not block stays in the tree** as a test marked an expected failure. The mark names what it
-  waits for, the paths likely to bring it about and a real open issue (a `#TBD` tag is none; a mark without one
-  cannot stand under the decision below). A change that claims that condition, or makes it reachable by any road,
-  makes the test pass or brings the founder the decision; any other change that touches those paths may also land
-  with the mark standing under his standing decision of 1 and 2 December 2026. It lands under that decision only
-  when its independent reviewer ran the marked test on the exact head and it still fails for its own reason; the
-  reviewer added and ran a probe that drove the mark's condition through every door that reaches what the change
-  adds or alters (a probe that reaches the defect by a new road blocks); the description names the mark, and the
-  mark's issue gets a line. At a mark's second touch its cure is charged as the next change in that file, and a
-  third change touching it waits until that cure is in flight, unless that change does nothing but cure a mark and
-  each other mark it touches was run and probed as above (its reviewer decides; in doubt, it does not). A change
-  may also land with a mark for its own open finding; one its reviewer classes life-safety is cured in the change
-  or brings the founder the decision. Marks on the two critical journeys are cured first. The daily digest carries
-  the count of standing marks and a date for zero, before real use. A search for the mark lists them all; a test
-  that starts passing must lose its mark. The fast checks name the Python marks a change touches, as a note. OWED:
-  the web marks, which they do not read (#1165), and the mark readers' refusal of a mark with no real issue.
-- **The verdict is the reviewer's**, and a limit the change declares is never a shield. It is a status on the
-  exact commit, posted by the reviewer's identity (`road/attack_identity.toml`): closed until the founder names
-  it. If he allows any agent's token to post it, keeping maker and reviewer apart rests on the orchestrator,
-  and the check says so each time; if he names an identity whose key makers can read, it rests on the
-  orchestrator all the same, and only this sentence says so.
-- **Cannot judge is never a pass.** The status stays pending and the change waits: repair what kept the
-  reviewer from running, or split the change.
-- **How many.** One reviewer before the merge, and the sweeper after it. Two before every merge from the day
-  section 8 names.
+- **Where.** Every PRODUCT change and every change to a check, before it merges; and main itself, afterwards, by a sweeper, of another lineage where there is one. Not records, not form. OWED: the sweeper's schedule.
+- **A finding is a failing test** in the change; three kinds that no run can show are written instead (the charge names them). The maker's cure is to make it pass.
+- **A defect that does not block stays in the tree** as a test marked an expected failure. The mark names what it waits for, the paths likely to bring it about and a real open issue (a `#TBD` tag is none; a mark without one cannot stand under the decision below). A change that claims that condition, or makes it reachable by any road, makes the test pass or brings the founder the decision; any other change that touches those paths may also land with the mark standing under his standing decisions of 1–3 December 2026. It lands under those decisions only when its independent reviewer ran the marked test on the exact head and it still fails for its own reason (`M1 B`); the reviewer added and ran a probe that drove the mark's condition through every door that reaches what the change adds or alters (a probe that reaches the defect by a new road blocks); the description names the mark, and the mark's issue gets a line. At a mark's second touch its cure is charged as the next change in that file, and a third or later change touching it waits until that cure is in flight — except that this third-touch freeze is lifted for reviewed life-safety cures, Journey A/B cures, Consolidation recovery cures, and changes that do nothing but cure a mark, provided every touched mark passes the exact-head run and per-door probe above (its reviewer decides; in doubt, it waits) and provided that whenever a change touches the same defect surface as an active life-safety mark it does not cure, an open cure pull request for that mark is still required (`#1243`). A change may also land with a mark for its own open finding; one its reviewer classes life-safety is cured in the change or brings the founder the decision. Three ratchets enforce this rule: (a) non-increasing total Python and web marks (`56` Python + `5` web = `61` on `main` `fdcc1cfb1587`, 3 December 2026) without an explicit founder waiver; (b) the same-surface life-safety open-PR rule (`#1243`); and (c) 48-hour aging escalation in `#829` for any mark at three or more touches after 48 hours without an open cure pull request. Marks on the two critical journeys (Journeys A and B) are cured first: `0` marks on Journeys A and B before claiming journeys met, and `0` marks repo-wide before real use (section 8). The daily digest carries the count of standing marks and a date for zero, before real use. A search for the mark lists them all; a test that starts passing must lose its mark. The fast checks name the Python marks a change touches, as a note. OWED: reading web marks (`#1165`), the mark readers' refusal of a mark with no real issue, and enforcing the non-increasing Python+Web mark ceiling in `road/check-fast`.
+- **The verdict is the reviewer's**, and a limit the change declares is never a shield. It is a status on the exact commit, posted by the reviewer's identity (`road/attack_identity.toml`): closed until the founder names it. If he allows any agent's token to post it, keeping maker and reviewer apart rests on the orchestrator, and the check says so each time; if he names an identity whose key makers can read, it rests on the orchestrator all the same, and only this sentence says so.
+- **Cannot judge is never a pass.** The status stays pending and the change waits: repair what kept the reviewer from running, or split the change.
+- **How many.** One reviewer before the merge, and the sweeper after it. Two before every merge from the day section 8 names.
+- **Tiers.** Per-PR makers and attackers run on a working-tier strong model with a verbatim live-PG runner bridge; Journeys A and B and security or life-safety capstones also require top-tier whole-capability adversarial exams.
 
 ## 5. Trust
 
-Trust is a number a program computes from main's own history, per class of paths in the path map: landings, and
-defects found later (a revert; a landing that names the earlier one with `Defect-in:`). It is built to narrow by
-itself (one later defect in a class returns it to attack before the merge for a set number of landings) and to
-widen (after a set number of landings with no later defect, attack on that class moves to after the merge, by
-the sweeper within a day; no attack is skipped).
+Trust is a number a program computes from main's own history, per class of paths in the path map: landings, and defects found later (a revert; a landing that names the earlier one with `Defect-in:`). It is built to narrow by itself (one later defect in a class returns it to attack before the merge for a set number of landings) and to widen (after a set number of landings with no later defect, attack on that class moves to after the merge, by the sweeper within a day; no attack is skipped).
 
-**Widening is switched off as this law lands** (a line of the path map, a wall path): every PRODUCT and TEST
-change is attacked before the merge, whatever the count. It is turned on only by a change that brings, built
-and exercised: the sweeper's schedule; the stop that returns a class to attack before the merge while a sweep
-is overdue, for pull requests already open too; and the judging again of an open pull request at its merge, so
-that one judged before a narrowing does not keep its answer. All three are OWED. Walls are outside this ladder,
-and so are the tests that keep a promise of section 7.
+**Widening is switched off as this law lands** (a line of the path map, a wall path): every PRODUCT and TEST change is attacked before the merge, whatever the count. It is turned on only by a change that brings, built and exercised: the sweeper's schedule; the stop that returns a class to attack before the merge while a sweep is overdue, for pull requests already open too; and the judging again of an open pull request at its merge, so that one judged before a narrowing does not keep its answer. All three are OWED. Walls are outside this ladder, and so are the tests that keep a promise of section 7.
 
 ## 6. Rules: how one enters and how one leaves
 
-- **A rule enters in one of two forms only:** a machine check, which starts by watching (it logs what it would
-  have blocked) before it may block; or one line for the reviewer, with the paths or pattern that trigger it and
-  the incidents behind it. An incident that happened once is a note on its pull request, not a rule.
+- **A rule enters in one of two forms only:** a machine check, which starts by watching (it logs what it would have blocked) before it may block; or one line for the reviewer, with the paths or pattern that trigger it and the incidents behind it. An incident that happened once is a note on its pull request, not a rule.
 - **CI enforces the sizes:** an entry file 80 lines, this file 300, the reviewer's file 120.
-- **No hook, installer or instruction from outside this repository makes a tool necessary to the work.** What the
-  work needs is what this repository's road installs and runs (`road/clone-for-agents` and the toolchain it
-  prints, the workflows) and what the founder's own setup installs where agents run; he may choose another tool
-  for one task without making it a requirement (his ruling of 21 November 2026). Held, where agents run, by
-  settings a session cannot change. OWED: the path map making every file a harness reads a wall path (#567), and a
-  check that the agents' machine carries no hook, skill or instruction that makes a tool necessary.
-- **A rule comes up for removal** when it has caught nothing for 200 landings or two quarters, whichever is
-  longer: its removal goes to the founder's weekly docket (`OPERATIONS.md`). A wall, a promise and a product test
-  are not rules in this sense and do not expire. OWED: the program that lists what is due.
+- **No hook, installer or instruction from outside this repository makes a tool necessary to the work.** What the work needs is what this repository's road installs and runs (`road/clone-for-agents` and the toolchain it prints, the workflows) and what the founder's own setup installs where agents run; he may choose another tool for one task without making it a requirement (his ruling of 21 November 2026). Held, where agents run, by settings a session cannot change. OWED: the path map making every file a harness reads a wall path (#567), and a check that the agents' machine carries no hook, skill or instruction that makes a tool necessary.
+- **A rule comes up for removal** when it has caught nothing for 200 landings or two quarters, whichever is longer: its removal goes to the founder's weekly docket (`OPERATIONS.md`). A wall, a promise and a product test are not rules in this sense and do not expire. OWED: the program that lists what is due.
 
 ## 7. The product's promises, and what keeps each
 
@@ -281,20 +216,8 @@ this list (OWED: the deploy workflow checks it):
 
 ## 9. Changing this law
 
-- Sections 0, 2 and 9, and the path map's wall list, change only by the founder's own approval on the pull
-  request that changes them. The Card changes only when the Vision does.
-- Everything else here changes by an ordinary pull request under section 3; this file is a wall path, so the
-  founder approves it.
-- A promise to a person changes only by the founder's own word and is never presumed. Where a substitute he
-  names stands in for him (no agent is one), a change that only widens a protection becomes final after seven
-  silent days; one that narrows or withdraws a promise waits for his own word. Under his standing delegation the
-  role that holds it decides a change that keeps every protection a ruling gives and adds to it only after an
-  independent reader's certificate in its entry (`DELEGATED_DECISIONS.md`), for him to strike until he ratifies
-  it and never final by silence; a narrowing, a change to a sentence he seated, a trade between protected
-  people, a change the reader cannot certify, and anything in doubt are his. OWED: the path-map row that makes
-  `PRODUCT_RULINGS.md` his alone (his answer 20 of 1 December 2026).
+- Sections 0, 2 and 9, and the path map's wall list, change only by the founder's own approval on the pull request that changes them. The Card changes only when the Vision does.
+- Everything else here changes by an ordinary pull request under section 3; this file is a wall path, so the founder approves it.
+- A promise to a person changes only by the founder's own word and is never presumed. Where a substitute he names stands in for him (no agent is one), a change that only widens a protection becomes final after seven silent days; one that narrows or withdraws a promise waits for his own word. Under his standing delegation (1 and 3 December 2026), Buildout (the programme-owner role that holds it) decides ordinary non-narrowing engineering and product choices that do not trade one protected person against another, plus non-narrowing extensions in a ruled area (keeping every protection a ruling gives and adding to it only after an independent reader's certificate in `DELEGATED_DECISIONS.md`), recorded in `DELEGATED_DECISIONS.md` and `#829` for him to strike until he ratifies it and never final by silence. Under permanent `R6 A` authority, Buildout also decides promise-test and floor-test fixture edits that strictly tighten or align to a landed or ruled promise (never weakening a safeguard), subject to an independent attacker certificate proving neither test assertions nor production promise semantics were narrowed, an `APPROVAL.md` Item 7 file-by-file assertion diff recorded in both the pull request and `#829`, and `0` net new marks (for founder strike). Kept exclusively the founder's (never delegated — all section 2 and section 9 walls stay intact): any narrowing of a ruled protection, any trade between protected people, any new recipient, audience, data flow or send refusal, any change to ratified or seated member words, any change a reader or attacker cannot certify, anything in doubt, manual founder GitHub approval on `PRODUCT_RULINGS.md` (`#1583`), real people's data, going live, money/accounts/paid services, keys/tokens, `main`'s history, founder private paths, external sends in Libration's name, independent adversarial review, and human-pasted `.github/workflows/`. OWED: the path-map row that makes `PRODUCT_RULINGS.md` his alone (`#1583` / answer 20 of 1 December 2026).
 - This file has one home, this repository. Nothing is embedded in it, sealed to it or copied from it.
-- Once a month, and after any change to a wall path, an agent of another lineage attacks the walls'
-  mechanisms and nothing else. Its findings are issues marked `wall`; the orchestrator puts the open ones at the
-  head of its lines on the weekly page. OWED: nothing starts it but the orchestrator; until a schedule does, it
-  is a duty and not a mechanism.
+- Once a month, and after any change to a wall path, an agent of another lineage attacks the walls' mechanisms and nothing else. Its findings are issues marked `wall`; the orchestrator puts the open ones at the head of its lines on the weekly page. OWED: nothing starts it but the orchestrator; until a schedule does, it is a duty and not a mechanism.
