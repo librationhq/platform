@@ -111,7 +111,6 @@ class OneAnswerNamesOneFreeze(unittest.TestCase):
         self.assertEqual(len(rows), 1, f"no episode has the id {episode_id!r}")
         return rows[0]
 
-    @unittest.expectedFailure
     def test_OPEN_one_answer_never_keys_her_words_to_one_freeze_and_shows_another(self):
         """OPEN (nobody is worse off than on main, where her lift words are
         keyed by the direction alone and stand armed beside any later freeze
@@ -125,8 +124,6 @@ class OneAnswerNamesOneFreeze(unittest.TestCase):
         one 3-second hold lifts freeze two on freeze one's words, in her
         name. Fault: `packages/spine/console/posture.py`, `read_send_posture`,
         where the new statement and `_EPISODE` run in two snapshots.
-        EXPECTED_FAILURE: #1188, read_send_posture takes the campus episode and the freeze it shows from one snapshot (one REPEATABLE READ, READ ONLY transaction, or one statement), so one answer never keys her words to one freeze while it shows another.
-        EXPECTED_FAILURE_PATH: packages/spine/console/posture.py
         """
         probe = _Between(self.conn, after=0, act=lambda: None)
         read_send_posture(probe, tenant_id=self._frozen_campus())
