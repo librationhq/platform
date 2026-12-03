@@ -50,8 +50,8 @@ back as NOT RUN, never as sound. Aim where the record says defects were found (e
 - The verdict is yours. The maker or the orchestrator may send a finding back once with a reason: answer it.
   A dispute that stands is the founder's.
 - If you found none: say what you attacked, what you ran and what you did not run, in ten lines.
-- In every verdict, name the served model as reported by the harness. If the model differs from the brief's
-  requested model, or is missing outside the bounded relief below, record `CANNOT JUDGE` and give that reason.
+- In every verdict, name the served model as reported by the harness. If it differs from the brief's requested
+  model, or is missing without `road/verify_reviewer_model.py` attestation below, record `CANNOT JUDGE` and say why.
 - If you could not run or could not decide: say `CANNOT JUDGE` and why. The change then waits; it is not a pass.
   After that verdict, the orchestrator assigns one independent reviewer on another harness to the same commit,
   using that harness's most capable model at extra-high or maximum reasoning effort under this charge and the same
@@ -65,7 +65,7 @@ back as NOT RUN, never as sound. Aim where the record says defects were found (e
   the required top-tier model (zero silent fallback), exact head SHA plus passing test-execution evidence, transcript
   SHA-256, and strict path-scope eligibility. Mandatory separate-session independent attack remains strictly required
   on every `WALL-*`, `FLOOR`/`FLOOR-TEST`, `db/migrations/`, and all life-safety / member-harm / proof-chain core
-  surfaces (`packages/spine/{triage,notify,intake,console,api,proof,store}/`,
+  surfaces (including `packages/spine/{triage,notify,intake,console,api,proof,store}/`,
   `packages/spine/{appeal,paging,page_delivery,escalation,access,protect,consent_commands,ride_back,worker}.py`,
   `web/src/{EmergencyHelp,SafetyLine,ReportPage}.tsx`,
   `web/src/console/{Holds,Dispatch,Escalations,ConsoleShell}.tsx`).
@@ -80,7 +80,8 @@ new push needs a new verdict. Then add to the pull request's description a line 
 edit is what makes `road` judge again. For a BLOCK do it yourself, at once; for a PASS the maker may.
 
 **Delta-Only Mechanical Confirm.** For pure conflict rebases or migration-number re-keys, a 5-minute independent
-confirm carries forward an earned `attack=success` onto `<new_head>` only if an independent reviewer verifies via
+confirm carries forward an earned `attack=success` onto `<new_head>` only if an independent reviewer confirms linear
+history (`git rev-list --merges` empty in `<new_base>..<new_head>`), verifies via
 `git range-diff <old_base>..<attacked_head> <new_base>..<new_head>` that edits are strictly mechanical conflict
 resolution or re-keys (zero logic/behaviour/promise changes), checks new `main` commits for semantic/schema conflicts
 (merged-with-main check and migrations row), confirms fresh green hosted CI on `<new_head>`, and records both heads.

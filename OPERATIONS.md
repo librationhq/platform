@@ -37,15 +37,16 @@ and replace these numbers and their date.
   machine load `<= 15`, cleanup hygiene, and journeys-first priority (3-in-flight cap retired; other findings are
   filed with evidence and wait behind journeys). Next: remaining ledger outcomes, then pre-real-use obligations
   (`0` marks repo-wide).
-- **The checkout receipt**, until retired (once Merge Queue + `#1286` land): until Merge Queue activates,
-  deterministic local pre-land verifier `road/verify_checkout.py` (verifying `main` push checks green, `checks`'s
-  actual 2-parent merge commit has `^1 == origin/main`, `^2 == pr_head`, tree `merged_tree(main, pr_head)`, and
-  `road=success`) replaces manual cross-session checkout receipts on non-`WALL-*`, non-`FLOOR`/`FLOOR-TEST`,
-  non-`db/migrations/`, non-approval single-PR landings. Manual receipts remain mandatory for `WALL-*`, `FLOOR`,
-  `FLOOR-TEST`, `db/migrations/`, an approval tier, or a conflict landing: side-kick confirms deciding run tested
-  exact landing tree (if silent 20 min without answering a 10-min mechanical reminder, other programme's side-kick
-  gives it; if silent too, an uninvolved qualified/attacked stand-in — never for migrations, floor tests, wall
-  paths, or approval tiers: those wait for side-kick). Build machine tree receipts so founder may retire this step.
+- **The checkout receipt**, until retired (once Merge Queue + `#1286` land): once `road/verify_checkout.py` lands
+  and until Merge Queue activates, that deterministic local pre-land verifier (verifying `main` push checks green,
+  `checks=success` on the PR's actual 2-parent merge commit with `^1 == origin/main`, `^2 == pr_head`, tree
+  `merged_tree(main, pr_head)`, and `road=success`) replaces manual cross-session checkout receipts on non-`WALL-*`,
+  non-`FLOOR`/`FLOOR-TEST`, non-`db/migrations/`, non-approval single-PR landings. Manual receipts remain mandatory
+  for `WALL-*`, `FLOOR`, `FLOOR-TEST`, `db/migrations/`, an approval tier, or a conflict landing: side-kick confirms
+  deciding run tested exact landing tree (if silent 20 min without answering a 10-min mechanical reminder, other
+  programme's side-kick gives it; if silent too, an uninvolved qualified/attacked stand-in — never for migrations,
+  floor tests, wall paths, or approval tiers: those wait for side-kick). Build machine tree receipts so founder may
+  retire this step.
 - **48-hour mark aging escalation:** escalate in `#829` any >= 3-touch mark after 48 hours without an open cure PR.
 - **The weekly page:** `road/weekly.py` writes it from GitHub and exits 1 when a tripwire fired.
 - **Monthly wall attack** (`3_Engineering.md` §9): only you start it. Answer flags before merge, or escalate (flags
