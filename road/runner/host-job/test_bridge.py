@@ -184,7 +184,7 @@ def fixture_directory(path, _root):
 
 bridge.directory = fixture_directory
 
-def already_produced(args, _config, _work, comparator):
+def already_produced(args, _config, _work, comparator, _cancel):
     sha, phases = bridge.unpack(payload, args.sha, args.job, 1)
     return sha, [[name, status, bridge.project(name, status, data, args.group, comparator)]
                  for name, status, data in phases]
@@ -241,6 +241,91 @@ with fixture_directory(bridge.SLOT, None) as slot, contextlib.redirect_stdout(io
         self.assertEqual(result.returncode, 70)
         self.assertEqual(result.stdout, "")
         self.assertIn("invalid host job arguments", result.stderr)
+
+    def test_cancellation_finishes_reaping_and_scratch_cleanup(self):
+        if not sys.flags.isolated:
+            command = [sys.executable, "-I", __file__, "Fixture." + self._testMethodName]
+            result = subprocess.run(command, capture_output=True, text=True, timeout=15)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return
+
+        from contextlib import contextmanager, redirect_stderr, redirect_stdout
+        from io import StringIO
+        import signal
+        from types import SimpleNamespace
+        from unittest.mock import MagicMock, patch
+        sys.path.insert(0, str(HERE))
+        import bridge
+
+        @contextmanager
+        def directory(path, _root):
+            fd = os.open(path, bridge.DIR)
+            try:
+                yield fd
+            finally:
+                os.close(fd)
+
+        # Invoke the registered Python callbacks directly. Reaping uses a stub
+        # child and records each wait; no signals are sent to any process.
+        def request(number):
+            signal.getsignal(number)(number, None)
+
+        def run_job(args, _config, work, _reader, *control):
+            (work / "fictional.txt").touch()
+            if cause == "during cleanup":
+                return args.sha, []
+            bridge.child_output(["fictional-tool"], work, 30, *control)
+
+        def select(_seconds):
+            if cause == "cancelled":
+                request(signal.SIGINT)
+            return []  # ordinary tool timeout
+
+        def wait(timeout):
+            events.append("wait")
+            request(signal.SIGTERM)
+            if events.count("wait") == 1:
+                raise subprocess.TimeoutExpired("fictional-tool", timeout)
+            return 0
+
+        real_clear, real_idle = bridge.clear_work, bridge.require_idle
+        def clear(work):
+            if work.exists():
+                events.append("cleanup")
+                request(signal.SIGHUP)
+            real_clear(work)
+
+        def idle(slot):
+            events.append("idle")
+            real_idle(slot)
+
+        args = SimpleNamespace(attempt="1", job="suite", group=3, sha=self.sha,
+                               config_sha256="b"*64, command="prepare")
+        signals = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+        previous = [signal.getsignal(number) for number in signals]
+        child, watch = MagicMock(), MagicMock()
+        child.__enter__.return_value = child
+        child.poll.return_value = None
+        child.wait.side_effect = wait
+        watch.__enter__.return_value.select.side_effect = select
+        for number, cause in enumerate(("cancelled", "timed out", "during cleanup"), 1):
+            with self.subTest(cause=cause):
+                args.run_id = str(number)
+                events, output, error = [], StringIO(), StringIO()
+                with patch.multiple(bridge, SLOT=self.stage, options=lambda: args, installed=lambda _: {},
+                                    directory=directory, no_acl=lambda _: True, run_job=run_job,
+                                    clear_work=clear, require_idle=idle), \
+                     patch.object(subprocess, "Popen", return_value=child), \
+                     patch.object(bridge.selectors, "DefaultSelector", return_value=watch), \
+                     patch.object(os, "killpg", side_effect=lambda _pid, signum: events.append(signum)), \
+                     redirect_stdout(output), redirect_stderr(error):
+                    self.assertEqual(bridge.main(), 70)
+                self.assertEqual(output.getvalue(), "")
+                self.assertIn("timed out" if cause == "timed out" else "interrupted", error.getvalue())
+                stops = [] if cause == "during cleanup" else [signal.SIGTERM, "wait", signal.SIGKILL, "wait"]
+                self.assertEqual(events, ["idle", *stops, "idle", "cleanup"])
+                self.assertFalse((self.stage / "bridge/work").exists())
+                self.assertEqual([signal.getsignal(number) for number in signals], previous)
 
     def test_real_child_timeout_does_not_leave_an_ordinary_exit(self):
         script = r"""

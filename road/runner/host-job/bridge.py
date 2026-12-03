@@ -136,6 +136,31 @@ def installed(config_pin):
     return config
 
 
+class Cancellation:
+    """Record every request; raise immediately only while an owned tool is waiting."""
+    def __init__(self):
+        self.requested = False
+        self.waiting = False
+
+    def request(self, _signum, _frame):
+        self.requested = True
+        if self.waiting:
+            self.waiting = False
+            self.check()
+
+    def check(self):
+        require(not self.requested, "host job was interrupted")
+
+    @contextmanager
+    def tool_wait(self):
+        try:
+            self.waiting = True
+            self.check()
+            yield
+        finally:
+            self.waiting = False
+
+
 def stop_child(child):
     if child.poll() is None:
         for signum in (signal.SIGTERM, signal.SIGKILL):
@@ -145,17 +170,21 @@ def stop_child(child):
                 pass
             try:
                 child.wait(timeout=5)
-                break
+                return
             except subprocess.TimeoutExpired:
                 continue
+        raise Refusal("installed host tool did not stop")
 
 
-def child_output(argv, scratch, timeout):
+def child_output(argv, scratch, timeout, cancel=None):
+    cancel = cancel or Cancellation()
+    cancel.check()
     deadline = time.monotonic() + timeout
     env = {"PATH": "/usr/bin:/bin", "LC_ALL": "C", "HOME": str(scratch), "TMPDIR": str(scratch)}
-    with subprocess.Popen(argv, cwd=scratch, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                          stderr=subprocess.DEVNULL, start_new_session=True) as child:
-        try:
+    child = subprocess.Popen(argv, cwd=scratch, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                             stderr=subprocess.DEVNULL, start_new_session=True)
+    try:
+        with child.stdout, cancel.tool_wait():
             output = bytearray()
             with selectors.DefaultSelector() as watch:
                 watch.register(child.stdout, selectors.EVENT_READ)
@@ -167,8 +196,8 @@ def child_output(argv, scratch, timeout):
                     output.extend(chunk)
                     require(len(output) <= 4096, "installed host tool output exceeded its bound")
             return child.wait(timeout=max(0, deadline - time.monotonic())), bytes(output)
-        finally:
-            stop_child(child)
+    finally:
+        stop_child(child)
 
 
 def slot_lock(directory_fd, name, *, create):
@@ -227,7 +256,7 @@ def clear_work(work):
         shutil.rmtree(work)
 
 
-def run_job(args, config, work, reader):
+def run_job(args, config, work, reader, cancel=None):
     require(args.checkout == CHECKOUT, "checkout is outside the protected runner workspace")
     with directory(args.checkout, WORK_ROOT):
         pass
@@ -235,14 +264,14 @@ def run_job(args, config, work, reader):
         for name in ASSET_NAMES:
             with regular(name, 0, parent=parent, mode=0o444):
                 pass
-    status, _ = child_output(["/usr/bin/codesign", "--verify", "--strict", str(VM)], work, 30)
+    status, _ = child_output(["/usr/bin/codesign", "--verify", "--strict", str(VM)], work, 30, cancel)
     require(status == 0, "installed JobVM signature verification failed")
     image = work / "input.raw"
     pack = [str(PYTHON), "-I", str(PACKER), "--checkout", str(args.checkout), "--sha", args.sha, "--job", args.job,
             "--output", str(image)]
     if args.group is not None:
         pack.extend(("--group", str(args.group)))
-    code, token = child_output(pack, work, 90)
+    code, token = child_output(pack, work, 90, cancel)
     digest = token.removesuffix(b"\n").decode("ascii", errors="replace")
     require(code == 0 and token.endswith(b"\n") and re.fullmatch(DIGEST, digest), "installed input packer refused the checkout")
     actual = archive_sha(image, digest, args.sha, args.job, args.group)
@@ -251,7 +280,7 @@ def run_job(args, config, work, reader):
     seconds = 1800 if args.job == "suite" else 1200
     vm = [str(VM), "run", str(SLOT), str(ASSETS), *(config["assets"][name] for name in ASSET_NAMES), str(image), digest,
           str(result), str(seconds)]
-    code, _ = child_output(vm, work, seconds + 5)
+    code, _ = child_output(vm, work, seconds + 5, cancel)
     require(code in (0, 1), "JobVM did not complete with an ordinary guest result")
     with regular(result / "candidate.log", os.geteuid(), mode=0o600, bound=MAX_PAYLOAD) as source:
         checkout, phases = unpack(source.read(MAX_PAYLOAD + 1), actual, args.job, code)
@@ -267,7 +296,8 @@ def run_job(args, config, work, reader):
     return checkout, screened
 
 
-def job_step(args, config, reader, slot_fd):
+def job_step(args, config, reader, slot_fd, cancel=None):
+    cancel = cancel or Cancellation()
     private = SLOT / "bridge"
     private.mkdir(mode=0o700, exist_ok=True)
     with directory(private, SLOT) as fd:
@@ -281,12 +311,14 @@ def job_step(args, config, reader, slot_fd):
         require_idle(slot_fd)
         clear_work(work)
         save_state(state, {"binding": binding, "phases": None, "next": 0})
+        cancel.check()
         work.mkdir(mode=0o700)
         try:
-            checkout, phases = run_job(args, config, work, reader)
+            checkout, phases = run_job(args, config, work, reader, cancel)
         finally:
             require_idle(slot_fd)
             clear_work(work)
+        cancel.check()
         save_state(state, {"binding": binding, "phases": phases, "next": 0})
         print(checkout, flush=True)
         return 0
@@ -306,6 +338,7 @@ def job_step(args, config, reader, slot_fd):
     except Refusal:
         save_state(state, {"binding": binding, "phases": None, "next": 0})
         raise
+    cancel.check()
     old["next"] = step + 1
     save_state(state, old)
     for line in publish:
@@ -335,10 +368,6 @@ def options():
     return args
 
 
-def interrupted(_signum, _frame):
-    raise Refusal("host job was interrupted")
-
-
 def main():
     try:
         args = options()
@@ -346,15 +375,18 @@ def main():
         sys.path.insert(0, str(PACKAGE / "tools"))
         import runner_shadow
         os.umask(0o077)
-        for signum in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
-            signal.signal(signum, interrupted)
-        with directory(SLOT, SLOT) as slot:
+        cancel = Cancellation()
+        with ExitStack() as stack:
+            for signum in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+                previous = signal.signal(signum, cancel.request)
+                stack.callback(signal.signal, signum, previous)
+            slot = stack.enter_context(directory(SLOT, SLOT))
             require(stat.S_IMODE(os.fstat(slot).st_mode) == 0o700, "host slot is not private")
             lock = slot_lock(slot, ".bridge.lock", create=True)
-            try:
-                return job_step(args, config, runner_shadow, slot)
-            finally:
-                os.close(lock)
+            stack.callback(os.close, lock)
+            result = job_step(args, config, runner_shadow, slot, cancel)
+        cancel.check()
+        return result
     except Refusal as error:
         print(f"host job: {error}", file=sys.stderr)
     except (KeyError, TypeError, ValueError, OSError, ImportError, RecursionError, tarfile.TarError,
