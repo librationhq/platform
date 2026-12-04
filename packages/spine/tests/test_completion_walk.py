@@ -997,7 +997,7 @@ function analyzeFile(filePath, text) {
       const lhs = unwrap(node.left);
       if (ts.isIdentifier(lhs)) {
         const b = lookup(scope, lhs.text);
-        if (b && (b.kind === 'let' || b.kind === 'var')) {
+        if (b && (b.kind === 'let' || b.kind === 'var' || b.kind === 'param')) {
           const rhs = unwrap(node.right);
           b.aliasTargets.push({ expr: rhs, scope });
           if (ts.isObjectLiteralExpression(rhs)) {
@@ -1297,10 +1297,21 @@ function analyzeFile(filePath, text) {
     }
 
     if (ts.isTemplateExpression(e)) {
-      for (const sp of e.templateSpans) {
-        const sub = exprOrigins(sp.expression, scope, fnMeta, new Set(visited));
-        for (const i of sub.paramIndices) res.paramIndices.add(i);
-        if (sub.isComponentUrlProp) res.isComponentUrlProp = true;
+      if (e.head.text === '' && e.templateSpans.length >= 1) {
+        const tail = e.templateSpans[0].literal.text;
+        const ok = e.templateSpans.length === 1
+          ? (tail === '' || tail.startsWith('?'))
+          : tail.startsWith('?');
+        if (ok) {
+          const sub = exprOrigins(
+            e.templateSpans[0].expression,
+            scope,
+            fnMeta,
+            new Set(visited),
+          );
+          for (const i of sub.paramIndices) res.paramIndices.add(i);
+          if (sub.isComponentUrlProp) res.isComponentUrlProp = true;
+        }
       }
       return res;
     }
@@ -1318,11 +1329,20 @@ function analyzeFile(filePath, text) {
       const op = e.operatorToken.kind;
       if (
         op === ts.SyntaxKind.QuestionQuestionToken ||
-        op === ts.SyntaxKind.BarBarToken ||
-        op === ts.SyntaxKind.PlusToken
+        op === ts.SyntaxKind.BarBarToken
       ) {
         for (const branch of [e.left, e.right]) {
           const sub = exprOrigins(branch, scope, fnMeta, new Set(visited));
+          for (const i of sub.paramIndices) res.paramIndices.add(i);
+          if (sub.isComponentUrlProp) res.isComponentUrlProp = true;
+        }
+      } else if (op === ts.SyntaxKind.PlusToken) {
+        const rhsVals = evalStrings(e.right, scope, new Set(), true);
+        if (
+          rhsVals.length > 0 &&
+          rhsVals.every((s) => s === '' || s.startsWith('?'))
+        ) {
+          const sub = exprOrigins(e.left, scope, fnMeta, new Set(visited));
           for (const i of sub.paramIndices) res.paramIndices.add(i);
           if (sub.isComponentUrlProp) res.isComponentUrlProp = true;
         }
