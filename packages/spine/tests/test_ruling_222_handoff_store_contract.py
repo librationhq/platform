@@ -29,6 +29,11 @@ Declared scope limit (Ruling 223):
   damaged receipt/entry evidence; Ruling 223's distinct `backend_conflict`
   observation is not yet implemented in product code and is intentionally left
   outside this witness.
+
+Internal helper note:
+  F2 calls `hf._create_schema` once solely to synthesize an adversarial freshly
+  re-initialized SQLite store bearing the identical `store_uuid` so the
+  `(st_dev, st_ino)` substitution refusal is proven through `GovernedHandoffFake`.
 """
 from __future__ import annotations
 
@@ -49,6 +54,14 @@ from packages.spine.notify.sms import SendRefused
 from packages.spine.triage import handoff_fake as hf
 
 FAKE_LOG = "packages.spine.triage.handoff_fake"
+_EXPECTED_IMMUTABILITY_TRIGGERS = (
+    "calls_delete_refused",
+    "calls_update_refused",
+    "receipts_delete_refused",
+    "receipts_update_refused",
+    "store_delete_refused",
+    "store_update_refused",
+)
 
 
 # ── Module-level helpers (SQLite inspection/tamper stays outside TestCase) ───
@@ -285,6 +298,21 @@ class TestF1EnrollmentPlacementAndSymlinkBypass(_FixtureBase):
         self.assertEqual(list(fixture_dir.iterdir()), [])
         self.assertEqual(list(enroll_dir.iterdir()), [])
 
+        # Symlinked ancestor directory above a real enrollment parent is non-canonical.
+        outer = base / "outer-ancestor"
+        outer.mkdir()
+        nested_enroll = outer / "enroll"
+        nested_enroll.mkdir()
+        outer_link = base / "outer-ancestor-link"
+        os.symlink(outer, outer_link)
+        self.assertFalse((outer_link / "enroll").is_symlink())
+        with self.assertRaises(ValueError):
+            hf.initialize_fake_store(
+                fixture_dir, enrollment=outer_link / "enroll" / "enrollment.json"
+            )
+        self.assertEqual(list(fixture_dir.iterdir()), [])
+        self.assertEqual(list(nested_enroll.iterdir()), [])
+
     def test_refuses_overwriting_existing_enrollment_file_or_symlink(self):
         base, fixture_dir, enroll_dir = self.make_workspace()
         existing = enroll_dir / "existing.json"
@@ -338,6 +366,21 @@ class TestF1EnrollmentPlacementAndSymlinkBypass(_FixtureBase):
         with self.assertRaises(ValueError):
             hf.initialize_fake_store(fixture_link, enrollment=enrollment)
         self.assertFalse(os.path.lexists(enrollment))
+
+        # Symlinked ancestor directory above an empty real fixture directory.
+        outer = base / "outer-fixture-ancestor"
+        outer.mkdir()
+        nested_empty = outer / "empty-real"
+        nested_empty.mkdir()
+        outer_link = base / "outer-fixture-link"
+        os.symlink(outer, outer_link)
+        self.assertFalse((outer_link / "empty-real").is_symlink())
+        with self.assertRaises(ValueError):
+            hf.initialize_fake_store(
+                outer_link / "empty-real", enrollment=enrollment
+            )
+        self.assertFalse(os.path.lexists(enrollment))
+        self.assertEqual(list(nested_empty.iterdir()), [])
 
         # Relative enrollment path.
         with self.assertRaises(ValueError):
@@ -480,6 +523,160 @@ class TestF2StoreFileSubstitutionRefusal(_FixtureBase):
                     )
         self.assertEqual(_read_store_rows(path), ([], []))
 
+    def test_mismatched_store_uuid_hardlink_path_symlink_enrollment_and_noncanonical_enrollment(self):
+        # (a) Mismatched store_uuid passed to constructor AND tampered record["store_uuid"].
+        with self.subTest(binding="constructor_store_uuid_mismatch"):
+            _, _, enrollment, path, _, _ = self.make_store()
+            wrong_uuid_fake = hf.GovernedHandoffFake(
+                path, store_uuid=str(uuid4()), enrollment=enrollment
+            )
+            req = _build_request()
+            entry = _build_entry()
+            with self.assertLogs(FAKE_LOG, "WARNING"):
+                self.assertEqual(
+                    wrong_uuid_fake.lookup(
+                        tenant_id=req["tenant_id"],
+                        attempt_id=req["attempt_id"],
+                        request_sha256=_request_sha256(req),
+                    ),
+                    hf.Lookup("unavailable"),
+                )
+                self.assertEqual(
+                    wrong_uuid_fake.accept(_encode(req), entry=_encode(entry)),
+                    hf.Lookup("unavailable"),
+                )
+            self.assertEqual(_read_store_rows(path), ([], []))
+
+        with self.subTest(binding="tampered_enrollment_store_uuid"):
+            _, _, enrollment, path, _, fake = self.make_store()
+            record = json.loads(enrollment.read_text(encoding="utf-8"))
+            record["store_uuid"] = str(uuid4())
+            os.chmod(enrollment, 0o600)
+            enrollment.write_bytes(_encode(record))
+            os.chmod(enrollment, 0o400)
+            req = _build_request()
+            entry = _build_entry()
+            with self.assertLogs(FAKE_LOG, "WARNING"):
+                self.assertEqual(
+                    fake.lookup(
+                        tenant_id=req["tenant_id"],
+                        attempt_id=req["attempt_id"],
+                        request_sha256=_request_sha256(req),
+                    ),
+                    hf.Lookup("unavailable"),
+                )
+                self.assertEqual(
+                    fake.accept(_encode(req), entry=_encode(entry)),
+                    hf.Lookup("unavailable"),
+                )
+            self.assertEqual(_read_store_rows(path), ([], []))
+
+        # (b) Tampered record["path"] AND hardlinked store at alternate path (same dev/ino).
+        with self.subTest(binding="tampered_enrollment_path"):
+            _, _, enrollment, path, _, fake = self.make_store()
+            record = json.loads(enrollment.read_text(encoding="utf-8"))
+            record["path"] = str(path.parent / "different-store.sqlite3")
+            os.chmod(enrollment, 0o600)
+            enrollment.write_bytes(_encode(record))
+            os.chmod(enrollment, 0o400)
+            req = _build_request()
+            entry = _build_entry()
+            with self.assertLogs(FAKE_LOG, "WARNING"):
+                self.assertEqual(
+                    fake.lookup(
+                        tenant_id=req["tenant_id"],
+                        attempt_id=req["attempt_id"],
+                        request_sha256=_request_sha256(req),
+                    ),
+                    hf.Lookup("unavailable"),
+                )
+                self.assertEqual(
+                    fake.accept(_encode(req), entry=_encode(entry)),
+                    hf.Lookup("unavailable"),
+                )
+            self.assertEqual(_read_store_rows(path), ([], []))
+
+        with self.subTest(binding="hardlinked_store_at_different_path"):
+            base, _, enrollment, path, store_uuid, _ = self.make_store()
+            alt_dir = base / "hardlink-dir"
+            alt_dir.mkdir()
+            hardlinked = alt_dir / "handoff-receipts.sqlite3"
+            os.link(path, hardlinked)
+            self.assertEqual(
+                (os.lstat(path).st_dev, os.lstat(path).st_ino),
+                (os.lstat(hardlinked).st_dev, os.lstat(hardlinked).st_ino),
+            )
+            hardlink_fake = hf.GovernedHandoffFake(
+                hardlinked, store_uuid=store_uuid, enrollment=enrollment
+            )
+            req = _build_request()
+            entry = _build_entry()
+            with self.assertLogs(FAKE_LOG, "WARNING"):
+                self.assertEqual(
+                    hardlink_fake.lookup(
+                        tenant_id=req["tenant_id"],
+                        attempt_id=req["attempt_id"],
+                        request_sha256=_request_sha256(req),
+                    ),
+                    hf.Lookup("unavailable"),
+                )
+                self.assertEqual(
+                    hardlink_fake.accept(_encode(req), entry=_encode(entry)),
+                    hf.Lookup("unavailable"),
+                )
+            self.assertEqual(_read_store_rows(path), ([], []))
+
+        # (c) Symlink pointing to a valid enrollment file is refused (O_NOFOLLOW).
+        with self.subTest(binding="symlinked_enrollment_file"):
+            base, _, enrollment, path, store_uuid, _ = self.make_store()
+            enroll_link = base / "enrollment-symlink.json"
+            os.symlink(enrollment, enroll_link)
+            symlink_fake = hf.GovernedHandoffFake(
+                path, store_uuid=store_uuid, enrollment=enroll_link
+            )
+            req = _build_request()
+            entry = _build_entry()
+            with self.assertLogs(FAKE_LOG, "WARNING"):
+                self.assertEqual(
+                    symlink_fake.lookup(
+                        tenant_id=req["tenant_id"],
+                        attempt_id=req["attempt_id"],
+                        request_sha256=_request_sha256(req),
+                    ),
+                    hf.Lookup("unavailable"),
+                )
+                self.assertEqual(
+                    symlink_fake.accept(_encode(req), entry=_encode(entry)),
+                    hf.Lookup("unavailable"),
+                )
+            self.assertEqual(_read_store_rows(path), ([], []))
+
+        # (d) Non-canonical JSON whitespace in enrollment record is refused.
+        with self.subTest(binding="noncanonical_enrollment_whitespace"):
+            _, _, enrollment, path, _, fake = self.make_store()
+            record = json.loads(enrollment.read_text(encoding="utf-8"))
+            pretty = json.dumps(record, indent=2, sort_keys=True).encode("utf-8")
+            self.assertNotEqual(pretty, _encode(record))
+            os.chmod(enrollment, 0o600)
+            enrollment.write_bytes(pretty)
+            os.chmod(enrollment, 0o400)
+            req = _build_request()
+            entry = _build_entry()
+            with self.assertLogs(FAKE_LOG, "WARNING"):
+                self.assertEqual(
+                    fake.lookup(
+                        tenant_id=req["tenant_id"],
+                        attempt_id=req["attempt_id"],
+                        request_sha256=_request_sha256(req),
+                    ),
+                    hf.Lookup("unavailable"),
+                )
+                self.assertEqual(
+                    fake.accept(_encode(req), entry=_encode(entry)),
+                    hf.Lookup("unavailable"),
+                )
+            self.assertEqual(_read_store_rows(path), ([], []))
+
 
 # ── F3: POSIX FIFO hang refusal ──────────────────────────────────────────────
 
@@ -549,16 +746,28 @@ class TestF3PosixFifoHangRefusal(_FixtureBase):
         os.mkfifo(wal_fifo)
         req = _build_request()
         entry = _build_entry()
+        before = _read_store_rows(path)
 
-        def call_accept():
-            return fake.accept(_encode(req), entry=_encode(entry))
+        def call_both():
+            return (
+                fake.lookup(
+                    tenant_id=req["tenant_id"],
+                    attempt_id=req["attempt_id"],
+                    request_sha256=_request_sha256(req),
+                ),
+                fake.accept(_encode(req), entry=_encode(entry)),
+            )
 
-        with self.assertLogs(FAKE_LOG, "WARNING"):
-            waited, box = _run_without_blocking(call_accept, wal_fifo)
+        with self.assertLogs(FAKE_LOG, "WARNING") as logs:
+            waited, box = _run_without_blocking(call_both, wal_fifo)
 
         self.assertFalse(waited, "fake blocked on POSIX FIFO at -wal sibling")
         self.assertNotIn("error", box)
-        self.assertEqual(box["result"], hf.Lookup("unavailable"))
+        self.assertEqual(
+            box["result"], (hf.Lookup("unavailable"), hf.Lookup("unavailable"))
+        )
+        self.assertEqual(len(logs.output), 2)
+        self.assertEqual(_read_store_rows(path), before)
 
     def test_fifo_as_shm_sibling_returns_unavailable_immediately(self):
         _, _, _, path, _, fake = self.make_store()
@@ -681,6 +890,24 @@ class TestF4HostileSiblingsAndWalDowngradeRefusal(_FixtureBase):
         )
         self.assertEqual(_read_store_rows(path), ([], []))
 
+    def test_regular_file_journal_sibling_is_permitted(self):
+        # Positive control: rollback-journal mode permits a regular -journal file.
+        _, _, _, path, _, fake = self.make_store()
+        Path(f"{path}-journal").write_bytes(b"")
+        req = _build_request()
+        entry = _build_entry()
+        self.assertEqual(
+            fake.lookup(
+                tenant_id=req["tenant_id"],
+                attempt_id=req["attempt_id"],
+                request_sha256=_request_sha256(req),
+            ),
+            hf.Lookup("not_seen"),
+        )
+        accepted = fake.accept(_encode(req), entry=_encode(entry))
+        self.assertEqual(accepted.status, "accepted")
+        self.assertFalse(accepted.replay)
+
 
 # ── F5: Fictional-only egress & closed-protocol gate ─────────────────────────
 
@@ -710,6 +937,9 @@ class TestF5FictionalEgressAndClosedProtocolGate(_FixtureBase):
         # run time per test_dialable_fictional_numbers; zero 10-digit numbers).
         rejected_endpoints = (
             "555-0200",
+            "555-" + "0099",
+            "555-" + "01\u0664\u0662",
+            "555-" + "0142\n",
             "+1" + "555" + "0142",
             "555-" + "0142" + " ",
             " " + "555-" + "0142",
@@ -744,7 +974,7 @@ class TestF5FictionalEgressAndClosedProtocolGate(_FixtureBase):
             hf.Lookup("conflict"),
         )
 
-        # Altered rendered_text even with matching rendered_sha256.
+        # Altered rendered_text suffix and prefix even with matching rendered_sha256.
         card, report = str(uuid4()), str(uuid4())
         altered = (
             f"Fictional emergency handoff for card {card}; report {report}. "
@@ -755,6 +985,18 @@ class TestF5FictionalEgressAndClosedProtocolGate(_FixtureBase):
             hf.canonical_request(_encode(altered_req))
         self.assertEqual(
             fake.accept(_encode(altered_req), entry=entry_bytes),
+            hf.Lookup("conflict"),
+        )
+
+        altered_prefix = (
+            f"URGENT: Fictional emergency handoff for card {card}; "
+            f"report {report}. Use the campus manual safety protocol."
+        )
+        prefix_req = _build_request(rendered_text=altered_prefix)
+        with self.assertRaises(ValueError):
+            hf.canonical_request(_encode(prefix_req))
+        self.assertEqual(
+            fake.accept(_encode(prefix_req), entry=entry_bytes),
             hf.Lookup("conflict"),
         )
 
@@ -856,7 +1098,15 @@ class TestF5FictionalEgressAndClosedProtocolGate(_FixtureBase):
             fake.accept(valid_req_bytes, entry=deep_entry), hf.Lookup("conflict")
         )
 
-        # Extra and missing request keys.
+        # Extra, missing, and wrong-schema request shapes.
+        wrong_schema_req = dict(base_req, schema="emergency-handoff/v2")
+        with self.assertRaises(ValueError):
+            hf.canonical_request(_encode(wrong_schema_req))
+        self.assertEqual(
+            fake.accept(_encode(wrong_schema_req), entry=valid_entry_bytes),
+            hf.Lookup("conflict"),
+        )
+
         extra_req = dict(base_req, unexpected="nope")
         with self.assertRaises(ValueError):
             hf.canonical_request(_encode(extra_req))
@@ -871,6 +1121,134 @@ class TestF5FictionalEgressAndClosedProtocolGate(_FixtureBase):
             hf.canonical_request(_encode(missing_req))
         self.assertEqual(
             fake.accept(_encode(missing_req), entry=valid_entry_bytes),
+            hf.Lookup("conflict"),
+        )
+
+        # Extra and missing entry keys.
+        extra_entry = dict(base_entry, unexpected="nope")
+        with self.assertRaises(ValueError):
+            hf.canonical_entry(_encode(extra_entry))
+        self.assertEqual(
+            fake.accept(valid_req_bytes, entry=_encode(extra_entry)),
+            hf.Lookup("conflict"),
+        )
+
+        missing_entry = dict(base_entry)
+        missing_entry.pop("permit_id")
+        with self.assertRaises(ValueError):
+            hf.canonical_entry(_encode(missing_entry))
+        self.assertEqual(
+            fake.accept(valid_req_bytes, entry=_encode(missing_entry)),
+            hf.Lookup("conflict"),
+        )
+
+        # Finite float inside entry_epoch is rejected by _tree (no float scalars).
+        float_entry = _encode(_build_entry(entry_epoch={"version": 1.5}))
+        with self.assertRaises(ValueError):
+            hf.canonical_entry(float_entry)
+        self.assertEqual(
+            fake.accept(valid_req_bytes, entry=float_entry),
+            hf.Lookup("conflict"),
+        )
+
+        self.assertEqual(_read_store_rows(path), ([], []))
+
+    def test_protocol_field_validators_and_payload_size_bounds(self):
+        _, _, _, path, _, fake = self.make_store()
+        valid_req = _build_request()
+        valid_req_bytes = _encode(valid_req)
+        valid_entry = _build_entry()
+        valid_entry_bytes = _encode(valid_entry)
+
+        # Malformed UUIDs in request and entry.
+        for bad_uuid in ("not-a-uuid", str(uuid4()).upper(), 123):
+            with self.subTest(bad_request_uuid=bad_uuid):
+                req = dict(valid_req, tenant_id=bad_uuid)
+                raw = _encode(req)
+                with self.assertRaises(ValueError):
+                    hf.canonical_request(raw)
+                self.assertEqual(
+                    fake.accept(raw, entry=valid_entry_bytes), hf.Lookup("conflict")
+                )
+            with self.subTest(bad_entry_uuid=bad_uuid):
+                entry = dict(valid_entry, permit_id=bad_uuid)
+                raw = _encode(entry)
+                with self.assertRaises(ValueError):
+                    hf.canonical_entry(raw)
+                self.assertEqual(
+                    fake.accept(valid_req_bytes, entry=raw), hf.Lookup("conflict")
+                )
+
+        # Non-UTC or invalid RFC3339 timestamps in entry.
+        bad_timestamps = (
+            "2026-01-01T00:00:00+00:00",
+            "2026-01-01T00:00:00+05:30",
+            "2026-02-30T00:00:00Z",
+            "2026-01-01 00:00:00Z",
+            "not-a-timestamp",
+        )
+        for field in ("entry_at_db", "first_due_at_db"):
+            for bad_ts in bad_timestamps:
+                with self.subTest(timestamp_field=field, value=bad_ts):
+                    entry = dict(valid_entry)
+                    entry[field] = bad_ts
+                    raw = _encode(entry)
+                    with self.assertRaises(ValueError):
+                        hf.canonical_entry(raw)
+                    self.assertEqual(
+                        fake.accept(valid_req_bytes, entry=raw),
+                        hf.Lookup("conflict"),
+                    )
+
+        # Invalid artifact_sha256 (uppercase, short, non-hex).
+        for bad_sha in ("A" * 64, "a" * 63, "g" * 64):
+            with self.subTest(bad_artifact_sha256=bad_sha):
+                req = dict(valid_req, artifact_sha256=bad_sha)
+                raw = _encode(req)
+                with self.assertRaises(ValueError):
+                    hf.canonical_request(raw)
+                self.assertEqual(
+                    fake.accept(raw, entry=valid_entry_bytes), hf.Lookup("conflict")
+                )
+
+        # Invalid contact_ref (empty, whitespace, control char, >200 chars); 200 ok.
+        self.assertIsInstance(
+            hf.canonical_request(_encode(_build_request(contact_ref="a" * 200))),
+            bytes,
+        )
+        for bad_ref in ("", "fictional desk", "desk\nline", "a" * 201):
+            with self.subTest(bad_contact_ref=bad_ref):
+                req = _build_request(contact_ref=bad_ref)
+                raw = _encode(req)
+                with self.assertRaises(ValueError):
+                    hf.canonical_request(raw)
+                self.assertEqual(
+                    fake.accept(raw, entry=valid_entry_bytes), hf.Lookup("conflict")
+                )
+
+        # Oversized entry (>8192 canonical bytes, <=65536 raw bytes); <=8192 ok.
+        ok_large_entry = _encode(_build_entry(entry_epoch={"pad": "x" * 7000}))
+        self.assertLessEqual(len(ok_large_entry), 8192)
+        self.assertIsInstance(hf.canonical_entry(ok_large_entry), bytes)
+
+        oversized_entry = _encode(_build_entry(entry_epoch={"pad": "x" * 8200}))
+        self.assertGreater(len(oversized_entry), 8192)
+        self.assertLess(len(oversized_entry), 65536)
+        with self.assertRaises(ValueError):
+            hf.canonical_entry(oversized_entry)
+        self.assertEqual(
+            fake.accept(valid_req_bytes, entry=oversized_entry),
+            hf.Lookup("conflict"),
+        )
+
+        # Oversized raw request (>65536 raw bytes hits _json bound; canonical
+        # request fields themselves are bounded well below 4096 bytes).
+        oversized_raw_req = valid_req_bytes + (b" " * 65536)
+        self.assertGreater(len(oversized_raw_req), 65536)
+        with self.assertRaises(ValueError):
+            hf.canonical_request(oversized_raw_req)
+        self.assertEqual(
+            fake.accept(oversized_raw_req, entry=valid_entry_bytes),
             hf.Lookup("conflict"),
         )
 
@@ -999,6 +1377,15 @@ class TestF6IdempotentReplayVsConflict(_FixtureBase):
             hf.Lookup("conflict"),
         )
 
+        # lookup() with malformed UUIDs or invalid SHA256 returns Lookup("conflict").
+        for label, bad_kwargs in (
+            ("bad_tenant_id", {"tenant_id": "not-a-uuid", "attempt_id": req["attempt_id"], "request_sha256": original_sha}),
+            ("upper_attempt_id", {"tenant_id": req["tenant_id"], "attempt_id": req["attempt_id"].upper(), "request_sha256": original_sha}),
+            ("bad_sha256", {"tenant_id": req["tenant_id"], "attempt_id": req["attempt_id"], "request_sha256": "A" * 64}),
+        ):
+            with self.subTest(invalid_lookup=label):
+                self.assertEqual(fake.lookup(**bad_kwargs), hf.Lookup("conflict"))
+
         # Original receipt and call history remain untouched (no overwrite).
         receipts, calls = _read_store_rows(path)
         self.assertEqual(len(receipts), 1)
@@ -1089,7 +1476,7 @@ class TestF7RefusedContactRefsAndImmutabilityTamper(_FixtureBase):
         )
 
     def test_dropping_any_immutability_trigger_causes_unavailable(self):
-        for trigger in sorted(hf._TRIGGERS):
+        for trigger in _EXPECTED_IMMUTABILITY_TRIGGERS:
             with self.subTest(dropped_trigger=trigger):
                 _, _, _, path, _, fake = self.make_store()
                 _sql_exec(path, f"DROP TRIGGER {trigger}")
@@ -1106,6 +1493,27 @@ class TestF7RefusedContactRefsAndImmutabilityTamper(_FixtureBase):
                     fake.accept(_encode(req), entry=_encode(_build_entry())),
                     hf.Lookup("unavailable"),
                 )
+
+    def test_adding_extra_trigger_causes_unavailable(self):
+        _, _, _, path, _, fake = self.make_store()
+        _sql_exec(
+            path,
+            "CREATE TRIGGER rogue_insert_noop AFTER INSERT ON calls "
+            "BEGIN SELECT 1; END",
+        )
+        req = _build_request()
+        self.assertEqual(
+            fake.lookup(
+                tenant_id=req["tenant_id"],
+                attempt_id=req["attempt_id"],
+                request_sha256=_request_sha256(req),
+            ),
+            hf.Lookup("unavailable"),
+        )
+        self.assertEqual(
+            fake.accept(_encode(req), entry=_encode(_build_entry())),
+            hf.Lookup("unavailable"),
+        )
 
     def test_adding_extra_table_causes_unavailable(self):
         _, _, _, path, _, fake = self.make_store()
