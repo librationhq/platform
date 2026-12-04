@@ -932,7 +932,7 @@ export function CaseRoom(
   // column materializes when the read lands. No spinner, no skeleton.
   if (!data && !refused) return null
 
-  const shownCardId = (data && data.card_id) || cardId
+  const shownCardId = (data && typeof data.card_id === 'string' && data.card_id.trim()) || cardId
   return (
     <section className="caseroom">
       <div className="escmeta">

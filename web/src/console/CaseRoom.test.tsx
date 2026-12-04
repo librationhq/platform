@@ -1318,5 +1318,20 @@ describe('operator journey seam 3 — CaseRoom displays card_id in monospace <co
     await waitFor(() =>
       expect(view2.container.textContent).toContain('No notice has been drafted'))
     expect(view2.container.querySelector('.caseroom code.mono')?.textContent).toBe(CARD)
+    view2.unmount()
+
+    vi.restoreAllMocks()
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ card_id: '   ', notices: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+    const view3 = render(
+      <main className="console"><CaseRoom cardId={CARD} /></main>,
+    )
+    await waitFor(() =>
+      expect(view3.container.textContent).toContain('No notice has been drafted'))
+    expect(view3.container.querySelector('.caseroom code.mono')?.textContent).toBe(CARD)
   })
 })

@@ -877,7 +877,8 @@ function TaskRow(
 }
 
 export function Holds(
-  { cardId, seat = null }: { cardId: string; seat?: Seat | null },
+  { cardId, seat = null, settled = 0, onSettled }:
+  { cardId: string; seat?: Seat | null; settled?: number; onSettled?: (cardId: string) => void },
 ) {
   const read = useConsoleRead()
   const [data, setData] = useState<CardHolds | null>(null)
@@ -886,7 +887,10 @@ export function Holds(
   // precedent): what the surface then shows is the RECORD's answer to what
   // still holds, read back from the wire.
   const [acted, setActed] = useState(0)
-  const onActed = useCallback(() => setActed((n) => n + 1), [])
+  const onActed = useCallback(() => {
+    if (onSettled) onSettled(cardId)
+    else setActed((n) => n + 1)
+  }, [onSettled, cardId])
 
   useEffect(() => {
     let live = true
@@ -931,7 +935,7 @@ export function Holds(
       })
       .catch((err: Error) => { if (live) setRefused(err.message) })
     return () => { live = false }
-  }, [cardId, acted, read])
+  }, [cardId, acted, settled, read])
 
   // LOADING IS NOTHING (§7.2, DON'T 10) — the shell is painted and this
   // materializes when the read lands. No spinner, no skeleton.

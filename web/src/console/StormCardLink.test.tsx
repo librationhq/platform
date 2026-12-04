@@ -585,4 +585,276 @@ describe('Seam #3 — Storm card links and reactive ?card query in ConsoleShell'
       expect(container.querySelector('.caseroom')?.textContent).toContain(SEAT.handle)
     })
   })
+
+  it('reloads Holds(A2) when an in-flight TaskRow answer started on Holds(A1) settles 200 OK after switching A -> B -> A', async () => {
+    let taskAOpen = true
+    let resolveTask!: (r: Response) => void
+    const taskPending = new Promise<Response>((resolve) => {
+      resolveTask = resolve
+    })
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = String(input)
+      if (url.endsWith('/session/whoami')) return Promise.resolve(json(SEAT))
+      if (url.endsWith('/send-posture')) {
+        return Promise.resolve(json({
+          sends_open: true,
+          frozen_for_campus: false,
+          thrown_by: null,
+          reason: null,
+          at: null,
+          last_beat_at: null,
+          campus_episode: null,
+        }))
+      }
+      if (url.endsWith('/escalations')) return Promise.resolve(json({ escalations: [] }))
+      if (url.endsWith('/quarantine')) return Promise.resolve(json({ quarantined: [] }))
+      if (url.endsWith('/dispatch')) {
+        return Promise.resolve(json({ pages: [], assignments: [], follow_ups: [] }))
+      }
+      if (url.endsWith('/record-requests')) {
+        return Promise.resolve(json({ detail: 'no shield role' }, 403))
+      }
+      if (url.endsWith('/queue')) {
+        return Promise.resolve(json({
+          rows: [
+            queueRow(CARD_A, 'Cadwell north stairwell dark'),
+            queueRow(CARD_B, 'Hargrove east door jammed'),
+          ],
+          total: 2,
+          assist_banner: null,
+          backlog: {
+            waiting: 0,
+            waiting_tripwire: 0,
+            oldest_enqueued_at: null,
+            waiting_deferred: 0,
+          },
+        }))
+      }
+      if (init?.method === 'POST' && url === `/api/console/stale/${TASK_A}/resolve`) {
+        return taskPending
+      }
+      if (url.endsWith(`/cards/${CARD_A}/holds`)) {
+        return Promise.resolve(json({
+          card_id: CARD_A,
+          overlay: 'none',
+          live_overlays: [],
+          unserved: [],
+          in_flight: [],
+          open_tasks: taskAOpen ? [{ task_id: TASK_A, kind: 'waiting_card', opened_at: AT }] : [],
+          correction_holds: [],
+          rest_holds: [],
+        }))
+      }
+      if (url.endsWith(`/cards/${CARD_B}/holds`)) return Promise.resolve(json(holdsFor(CARD_B, TASK_B)))
+      if (url.endsWith(`/cards/${CARD_A}/notices`)) return Promise.resolve(json(noticesFor(CARD_A, NOTICE_A, 'owner-alpha')))
+      if (url.endsWith(`/cards/${CARD_B}/notices`)) return Promise.resolve(json(noticesFor(CARD_B, NOTICE_B, 'owner-beta')))
+      if (url.endsWith(`/cards/${CARD_A}/late-disposition`)) return Promise.resolve(json(lateFor(CARD_A, 'wo-alpha-1')))
+      if (url.endsWith(`/cards/${CARD_B}/late-disposition`)) return Promise.resolve(json(lateFor(CARD_B, 'wo-beta-2')))
+      if (url.includes(`/cards/${CARD_A}/ledger`)) return Promise.resolve(json(ledgerFor(CARD_A, 'ev-alpha-1')))
+      if (url.includes(`/cards/${CARD_B}/ledger`)) return Promise.resolve(json(ledgerFor(CARD_B, 'ev-beta-2')))
+      return Promise.resolve(json({ detail: `unserved ${url}` }, 404))
+    })
+
+    router.update({ history: createMemoryHistory({ initialEntries: [`/console?card=${CARD_A}`] }) })
+    await router.load()
+    const { container } = render(<RouterProvider router={router} />)
+
+    // Holds(A1) renders TASK_A with its answer input ready.
+    const taskInput = await waitFor(() => {
+      const el = container.querySelector<HTMLInputElement>(`#hold-task-${TASK_A}`)
+      expect(el).not.toBeNull()
+      return el!
+    })
+    fireEvent.change(taskInput, { target: { value: 'checked Cadwell stairwell and confirmed team on site' } })
+    const holdBtn = taskInput.closest('.escact')!.querySelector<HTMLButtonElement>('.signhold')!
+    expect(holdBtn.disabled).toBe(false)
+
+    // Hold to commit on Holds(A1); POST /stale/{TASK_A}/resolve stays in flight.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    fireEvent.pointerDown(holdBtn)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(HOLD_MS)
+    })
+    vi.useRealTimers()
+    vi.setSystemTime(NOW)
+
+    // Switch A -> B (unmounts Holds(A1)).
+    const linkB = await screen.findByRole('link', { name: CARD_B })
+    fireEvent.click(linkB)
+    await waitFor(() => {
+      expect(container.querySelector('section[aria-label="What holds this card open"]')?.textContent)
+        .toContain(TASK_B)
+    })
+
+    // Switch B -> A (mounts Holds(A2) while A1's resolve POST is still in flight).
+    const linkA = await screen.findByRole('link', { name: CARD_A })
+    fireEvent.click(linkA)
+    await waitFor(() => {
+      const inputA2 = container.querySelector<HTMLInputElement>(`#hold-task-${TASK_A}`)
+      expect(inputA2).not.toBeNull()
+      expect(inputA2!.disabled).toBe(true)
+      expect(inputA2!.closest('.escact')!.querySelector<HTMLButtonElement>('.signhold')!.disabled).toBe(true)
+    })
+
+    // A1's resolve POST settles 200 OK on the server.
+    taskAOpen = false
+    await act(async () => {
+      resolveTask(json({ task_id: TASK_A, resolved_by: SEAT.handle }, 200))
+      await Promise.resolve()
+    })
+
+    // Holds(A2) must reload immediately and stop showing TASK_A open or an unlocked input.
+    await waitFor(() => {
+      const holdsEl = container.querySelector('section[aria-label="What holds this card open"]')
+      expect(holdsEl?.textContent).toContain('Nothing holds this card open')
+      expect(container.querySelector(`#hold-task-${TASK_A}`)).toBeNull()
+    })
+  })
+
+  it('handles ?card=toString safely and isolates settlement reloads per signed-in seat', async () => {
+    const OTHER_SEAT = {
+      operator_id: '00000000-0000-4000-8000-0000000000bb',
+      handle: 'ops-lead',
+      display_name: 'Ops Lead',
+      tenant_id: '00000000-0000-4000-8000-000000000002',
+      seat: 'Northbrook College (synthetic) · Ops Lead',
+    }
+    let activeSeat = SEAT
+    let noticeState: 'pending_approval' | 'approved' = 'pending_approval'
+    let resolveApprove!: (r: Response) => void
+    const approvePending = new Promise<Response>((resolve) => {
+      resolveApprove = resolve
+    })
+    let seat2NoticeFetches = 0
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = String(input)
+      if (url.endsWith('/session/whoami')) return Promise.resolve(json(activeSeat))
+      if (url.endsWith('/send-posture')) {
+        return Promise.resolve(json({
+          sends_open: true,
+          frozen_for_campus: false,
+          thrown_by: null,
+          reason: null,
+          at: null,
+          last_beat_at: null,
+          campus_episode: null,
+        }))
+      }
+      if (url.endsWith('/escalations')) return Promise.resolve(json({ escalations: [] }))
+      if (url.endsWith('/quarantine')) return Promise.resolve(json({ quarantined: [] }))
+      if (url.endsWith('/dispatch')) {
+        return Promise.resolve(json({ pages: [], assignments: [], follow_ups: [] }))
+      }
+      if (url.endsWith('/record-requests')) {
+        return Promise.resolve(json({ detail: 'no shield role' }, 403))
+      }
+      if (url.endsWith('/queue')) {
+        return Promise.resolve(json({
+          rows: [],
+          total: 0,
+          assist_banner: null,
+          backlog: {
+            waiting: 0,
+            waiting_tripwire: 0,
+            oldest_enqueued_at: null,
+            waiting_deferred: 0,
+          },
+        }))
+      }
+      if (init?.method === 'POST' && url === `/api/console/notices/${NOTICE_A}/approve`) {
+        return approvePending
+      }
+      if (url === '/api/console/cards/toString/notices') {
+        if (activeSeat.handle === OTHER_SEAT.handle) {
+          seat2NoticeFetches += 1
+          return Promise.resolve(json({ detail: 'no notice record is readable for that card from this seat' }, 404))
+        }
+        return Promise.resolve(json({
+          card_id: 'toString',
+          notices: [{
+            notice_id: NOTICE_A,
+            state: noticeState,
+            owner_ref: 'owner-alpha',
+            urgency: 'urgent',
+            harm_correction: false,
+            expiry: '2026-12-01T20:00:00.000Z',
+            approval: null,
+            recipient_count: 12,
+            deliveries: [],
+            confession: null,
+            words: {
+              source: 'notice_columns',
+              body: 'Notice body for toString',
+              refusal: null,
+              instruction: null,
+            },
+          }],
+        }))
+      }
+      if (url === '/api/console/cards/toString/holds') {
+        return Promise.resolve(json({
+          card_id: 'toString',
+          overlay: 'none',
+          live_overlays: [],
+          unserved: [],
+          in_flight: [],
+          open_tasks: [],
+          correction_holds: [],
+          rest_holds: [],
+        }))
+      }
+      if (url === '/api/console/cards/toString/late-disposition') {
+        return Promise.resolve(json({ detail: 'not readable' }, 404))
+      }
+      if (url.includes('/api/console/cards/toString/ledger')) {
+        return Promise.resolve(json(ledgerFor('toString', 'ev-proto-1')))
+      }
+      return Promise.resolve(json({ detail: `unserved ${url}` }, 404))
+    })
+
+    router.update({ history: createMemoryHistory({ initialEntries: ['/console?card=toString'] }) })
+    await router.load()
+    const { container } = render(<RouterProvider router={router} />)
+
+    // Prototype key `toString` mounts cleanly for Seat 1 and accepts a hold-to-sign.
+    const reasonInput = await waitFor(() => {
+      const el = container.querySelector<HTMLInputElement>(`#why-${NOTICE_A}`)
+      expect(el).not.toBeNull()
+      return el!
+    })
+    expect(container.querySelector('.caseroom code.mono')?.textContent).toBe('toString')
+    fireEvent.change(reasonInput, { target: { value: 'confirmed proto-key card' } })
+    const signBtn = container.querySelector<HTMLButtonElement>('.theact:not(.refuseact) .signhold')!
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    fireEvent.pointerDown(signBtn)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(HOLD_MS)
+    })
+    vi.useRealTimers()
+    vi.setSystemTime(NOW)
+
+    // Another tab switches the cookie to OTHER_SEAT; window focus recheck swaps seats.
+    activeSeat = OTHER_SEAT
+    fireEvent(window, new Event('focus'))
+    await waitFor(() => {
+      expect(container.querySelector('.mast .meta')?.textContent).toBe(OTHER_SEAT.seat)
+      expect(container.querySelector('.caseroom')?.textContent).toContain('no notice record')
+    })
+    const fetchesBeforeSettle = seat2NoticeFetches
+    expect(fetchesBeforeSettle).toBe(1)
+
+    // Seat 1's earlier approve POST settles 200 OK; Seat 2 must NOT get a redundant 404 refetch.
+    noticeState = 'approved'
+    await act(async () => {
+      resolveApprove(json({ approval_id: 'ap-proto', state: 'approved', approved_by: SEAT.handle }, 200))
+      await Promise.resolve()
+    })
+    await waitFor(() => {
+      expect(container.querySelector('.caseroom')?.textContent).toContain('no notice record')
+    })
+    expect(seat2NoticeFetches).toBe(fetchesBeforeSettle)
+  })
 })
