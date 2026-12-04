@@ -451,19 +451,31 @@ class TestF2StoreFileSubstitutionRefusal(_FixtureBase):
             hf.Lookup("unavailable"),
         )
 
-        # Restore original file, then tamper enrollment inode (mode 0o400 -> chmod).
+        # Restore original file, then tamper enrollment inode alone and device alone.
         path.unlink()
         os.rename(original_moved, path)
-        record = json.loads(enrollment.read_text(encoding="utf-8"))
-        record["inode"] += 1
-        os.chmod(enrollment, 0o600)
-        enrollment.write_bytes(_encode(record))
-        os.chmod(enrollment, 0o400)
-        with self.assertLogs(FAKE_LOG, "WARNING"):
-            self.assertEqual(
-                fake.accept(_encode(req), entry=_encode(entry)),
-                hf.Lookup("unavailable"),
-            )
+        original_record = json.loads(enrollment.read_text(encoding="utf-8"))
+        for field in ("inode", "device"):
+            with self.subTest(tampered_field=field):
+                tampered = dict(original_record)
+                tampered[field] += 1
+                os.chmod(enrollment, 0o600)
+                enrollment.write_bytes(_encode(tampered))
+                os.chmod(enrollment, 0o400)
+                with self.assertLogs(FAKE_LOG, "WARNING"):
+                    self.assertEqual(
+                        fake.lookup(
+                            tenant_id=req["tenant_id"],
+                            attempt_id=req["attempt_id"],
+                            request_sha256=_request_sha256(req),
+                        ),
+                        hf.Lookup("unavailable"),
+                    )
+                    self.assertEqual(
+                        fake.accept(_encode(req), entry=_encode(entry)),
+                        hf.Lookup("unavailable"),
+                    )
+        self.assertEqual(_read_store_rows(path), ([], []))
 
 
 # ── F3: POSIX FIFO hang refusal ──────────────────────────────────────────────
@@ -544,6 +556,35 @@ class TestF3PosixFifoHangRefusal(_FixtureBase):
         self.assertFalse(waited, "fake blocked on POSIX FIFO at -wal sibling")
         self.assertNotIn("error", box)
         self.assertEqual(box["result"], hf.Lookup("unavailable"))
+
+    def test_fifo_as_shm_sibling_returns_unavailable_immediately(self):
+        _, _, _, path, _, fake = self.make_store()
+        shm_fifo = Path(f"{path}-shm")
+        os.mkfifo(shm_fifo)
+        req = _build_request()
+        entry = _build_entry()
+        before = _read_store_rows(path)
+
+        def call_both():
+            return (
+                fake.lookup(
+                    tenant_id=req["tenant_id"],
+                    attempt_id=req["attempt_id"],
+                    request_sha256=_request_sha256(req),
+                ),
+                fake.accept(_encode(req), entry=_encode(entry)),
+            )
+
+        with self.assertLogs(FAKE_LOG, "WARNING") as logs:
+            waited, box = _run_without_blocking(call_both, shm_fifo)
+
+        self.assertFalse(waited, "fake blocked on POSIX FIFO at -shm sibling")
+        self.assertNotIn("error", box)
+        self.assertEqual(
+            box["result"], (hf.Lookup("unavailable"), hf.Lookup("unavailable"))
+        )
+        self.assertEqual(len(logs.output), 2)
+        self.assertEqual(_read_store_rows(path), before)
 
 
 # ── F4: Hostile sibling-file injection & WAL downgrade refusal ───────────────
