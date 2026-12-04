@@ -359,14 +359,28 @@ REFUSED_SAFE_ATTRS = frozenset({
 class _RefusedSurface(HTMLParser):
     """Audits every channel of a refused HTML page: all text nodes (including
     inside script/style, never skipped), any start or end tag outside
-    `REFUSED_ALLOWED_TAGS`, HTML comments, processing instructions, unexpected
-    declarations, unknown declarations (`<![CDATA[...]]>`), and any attribute
-    outside `REFUSED_SAFE_ATTRS`."""
+    `REFUSED_ALLOWED_TAGS`, malformed end tags (carrying trailing attributes or
+    garbage, or `</>`), unclosed trailing markup at EOF, HTML comments,
+    processing instructions, unexpected declarations, unknown declarations
+    (`<`+`![CDATA[...]]>`), and any attribute outside `REFUSED_SAFE_ATTRS`."""
 
     def __init__(self):
         super().__init__()
         self.parts = []
         self.extras = []
+
+    def parse_endtag(self, i):
+        j = super().parse_endtag(i)
+        if j > 0:
+            raw = self.rawdata[i:j]
+            if not re.fullmatch(r"</[A-Za-z0-9]+>", raw):
+                self.extras.append(f"malformed end tag {raw!r}")
+        return j
+
+    def close(self):
+        if self.rawdata:
+            self.extras.append(f"unclosed markup at eof {self.rawdata!r}")
+        super().close()
 
     def handle_starttag(self, tag, attrs):
         t = tag.lower()
@@ -536,8 +550,8 @@ function analyzeFile(filePath, text) {
   );
 
   let nextBindingId = 1;
-  function makeScope(parent, isFunctionScope) {
-    return { parent, isFunctionScope, bindings: new Map() };
+  function makeScope(parent, isFunctionScope, paramScope = null) {
+    return { parent, isFunctionScope, paramScope, bindings: new Map() };
   }
   function enclosingFunctionScope(scope) {
     let cur = scope;
@@ -552,6 +566,14 @@ function analyzeFile(filePath, text) {
       cur = cur.parent;
     }
     return null;
+  }
+  function isUninitParamVar(targetScope, name, hasInit) {
+    return (
+      !hasInit &&
+      !!targetScope.paramScope &&
+      !targetScope.bindings.has(name) &&
+      targetScope.paramScope.bindings.has(name)
+    );
   }
   function registerBinding(scope, name, kind, node) {
     const b = {
@@ -569,6 +591,23 @@ function analyzeFile(filePath, text) {
     return b;
   }
 
+  function recordBindingInit(b, init, evalScope) {
+    if (!b || !init) return;
+    b.aliasTargets.push({ expr: init, scope: evalScope });
+    if (ts.isCallExpression(init)) {
+      const callee = unwrap(init.expression);
+      if (ts.isIdentifier(callee) && callee.text === 'useConsoleRead') {
+        const cb = lookup(evalScope, 'useConsoleRead');
+        if (!cb || cb.kind === 'import') {
+          b.isConsoleRead = true;
+        }
+      }
+    }
+    if (ts.isObjectLiteralExpression(init)) {
+      b.objInits.push({ expr: init, scope: evalScope });
+    }
+  }
+
   const nodeScope = new WeakMap();
   const fnMetaByNode = new Map();
 
@@ -580,9 +619,11 @@ function analyzeFile(filePath, text) {
         const flags = n.declarationList.flags;
         if (!(flags & (ts.NodeFlags.Let | ts.NodeFlags.Const))) {
           for (const d of n.declarationList.declarations) {
+            const hasInit = !!d.initializer;
             const idents = [];
             collectBindingIdents(d.name, idents);
             for (const id of idents) {
+              if (isUninitParamVar(fnScope, id.text, hasInit)) continue;
               if (!fnScope.bindings.has(id.text)) {
                 registerBinding(fnScope, id.text, 'var', d);
               }
@@ -597,10 +638,13 @@ function analyzeFile(filePath, text) {
         if (n.initializer && ts.isVariableDeclarationList(n.initializer)) {
           const flags = n.initializer.flags;
           if (!(flags & (ts.NodeFlags.Let | ts.NodeFlags.Const))) {
+            const isIter = ts.isForInStatement(n) || ts.isForOfStatement(n);
             for (const d of n.initializer.declarations) {
+              const hasInit = isIter || !!d.initializer;
               const idents = [];
               collectBindingIdents(d.name, idents);
               for (const id of idents) {
+                if (isUninitParamVar(fnScope, id.text, hasInit)) continue;
                 if (!fnScope.bindings.has(id.text)) {
                   registerBinding(fnScope, id.text, 'var', d);
                 }
@@ -624,9 +668,13 @@ function analyzeFile(filePath, text) {
         const isBlockScoped = !!(flags & (ts.NodeFlags.Let | ts.NodeFlags.Const));
         const target = isBlockScoped ? scope : enclosingFunctionScope(scope);
         for (const d of st.declarationList.declarations) {
+          const hasInit = !!d.initializer;
           const idents = [];
           collectBindingIdents(d.name, idents);
           for (const id of idents) {
+            if (!isBlockScoped && isUninitParamVar(target, id.text, hasInit)) {
+              continue;
+            }
             if (!target.bindings.has(id.text)) {
               registerBinding(target, id.text, isBlockScoped ? 'let' : 'var', d);
             }
@@ -635,6 +683,7 @@ function analyzeFile(filePath, text) {
             const b = target.bindings.get(d.name.text);
             const fnInit = unwrapComponentInit(d.initializer);
             if (
+              b &&
               fnInit &&
               (ts.isArrowFunction(fnInit) || ts.isFunctionExpression(fnInit))
             ) {
@@ -667,8 +716,19 @@ function analyzeFile(filePath, text) {
     }
   }
 
-  function bindPattern(nameNode, targetScope, evalScope, kind, declNode, initExpr) {
+  function bindPattern(
+    nameNode,
+    targetScope,
+    evalScope,
+    kind,
+    declNode,
+    initExpr,
+    hasInit = true,
+  ) {
     if (ts.isIdentifier(nameNode)) {
+      if (kind === 'var' && isUninitParamVar(targetScope, nameNode.text, hasInit)) {
+        return targetScope.paramScope.bindings.get(nameNode.text);
+      }
       let b = targetScope.bindings.get(nameNode.text);
       if (!b || kind === 'param' || kind === 'catch') {
         b = registerBinding(targetScope, nameNode.text, kind, declNode);
@@ -681,7 +741,10 @@ function analyzeFile(filePath, text) {
         const propName = el.propertyName
           ? propKeyName(el.propertyName)
           : (ts.isIdentifier(el.name) ? el.name.text : null);
-        const bound = bindPattern(el.name, targetScope, evalScope, kind, el, null);
+        const bound = bindPattern(el.name, targetScope, evalScope, kind, el, null, true);
+        if (bound && el.initializer) {
+          recordBindingInit(bound, unwrap(el.initializer), evalScope);
+        }
         if (bound && initExpr && propName) {
           bound.destructuredProp = { srcExpr: initExpr, srcScope: evalScope, propName };
         }
@@ -690,7 +753,10 @@ function analyzeFile(filePath, text) {
       for (const el of nameNode.elements) {
         if (ts.isBindingElement(el)) {
           if (el.initializer) buildScopes(el.initializer, evalScope);
-          bindPattern(el.name, targetScope, evalScope, kind, el, null);
+          const bound = bindPattern(el.name, targetScope, evalScope, kind, el, null, true);
+          if (bound && el.initializer) {
+            recordBindingInit(bound, unwrap(el.initializer), evalScope);
+          }
         }
       }
     }
@@ -704,8 +770,7 @@ function analyzeFile(filePath, text) {
       const selfB = registerBinding(fnParent, fnNode.name.text, 'function', fnNode);
       selfB.fnNode = fnNode;
     }
-    const paramScope = makeScope(fnParent, true);
-    nodeScope.set(fnNode, paramScope);
+    let paramScope = makeScope(fnParent, true);
 
     const paramBindings = [];
     const propUrlIds = new Set();
@@ -713,28 +778,50 @@ function analyzeFile(filePath, text) {
 
     for (let idx = 0; idx < fnNode.parameters.length; idx++) {
       const p = fnNode.parameters[idx];
+      // Evaluate default initializers in the scope containing only earlier params.
+      const initScope = paramScope;
       if (p.initializer) {
-        buildScopes(p.initializer, paramScope);
+        buildScopes(p.initializer, initScope);
+        paramScope = makeScope(paramScope, false);
       }
       if (ts.isIdentifier(p.name)) {
         const pb = registerBinding(paramScope, p.name.text, 'param', p);
+        if (p.initializer) {
+          recordBindingInit(pb, unwrap(p.initializer), initScope);
+        }
         paramBindings.push({ index: idx, binding: pb });
         if (idx === 0) propsObjId = pb.id;
       } else if (ts.isObjectBindingPattern(p.name)) {
         for (const el of p.name.elements) {
-          if (el.initializer) buildScopes(el.initializer, paramScope);
+          const elInitScope = paramScope;
+          if (el.initializer) {
+            buildScopes(el.initializer, elInitScope);
+            paramScope = makeScope(paramScope, false);
+          }
           const propName = el.propertyName
             ? propKeyName(el.propertyName)
             : (ts.isIdentifier(el.name) ? el.name.text : null);
-          const bound = bindPattern(el.name, paramScope, paramScope, 'param', el, null);
+          const bound = bindPattern(el.name, paramScope, elInitScope, 'param', el, null, true);
+          if (bound && el.initializer) {
+            recordBindingInit(bound, unwrap(el.initializer), elInitScope);
+          }
           if (idx === 0 && propName === 'url' && bound) {
             propUrlIds.add(bound.id);
           }
         }
       } else {
-        bindPattern(p.name, paramScope, paramScope, 'param', p, null);
+        bindPattern(p.name, paramScope, initScope, 'param', p, null, true);
       }
     }
+
+    // Collect all parameter bindings into one lookup map for `var` redecl checks.
+    const allParamScope = makeScope(paramScope, true);
+    for (let cur = paramScope; cur && cur !== fnParent; cur = cur.parent) {
+      for (const [k, v] of cur.bindings.entries()) {
+        if (!allParamScope.bindings.has(k)) allParamScope.bindings.set(k, v);
+      }
+    }
+    nodeScope.set(fnNode, allParamScope);
 
     const name = bindingForFn
       ? bindingForFn.name
@@ -743,7 +830,7 @@ function analyzeFile(filePath, text) {
     fnMetaByNode.set(fnNode, {
       name,
       binding: bindingForFn || null,
-      paramScope,
+      paramScope: allParamScope,
       paramBindings,
       propUrlIds,
       propsObjId,
@@ -752,7 +839,7 @@ function analyzeFile(filePath, text) {
 
     if (fnNode.body) {
       if (ts.isBlock(fnNode.body)) {
-        const bodyScope = makeScope(paramScope, true);
+        const bodyScope = makeScope(allParamScope, true, allParamScope);
         hoistVars(fnNode.body, bodyScope);
         prebindStatements(fnNode.body.statements, bodyScope);
         nodeScope.set(fnNode.body, bodyScope);
@@ -760,7 +847,7 @@ function analyzeFile(filePath, text) {
           buildScopes(st, bodyScope);
         }
       } else {
-        buildScopes(fnNode.body, paramScope);
+        buildScopes(fnNode.body, allParamScope);
       }
     }
   }
@@ -814,16 +901,20 @@ function analyzeFile(filePath, text) {
           const flags = node.initializer.flags;
           const isBlockScoped = !!(flags & (ts.NodeFlags.Let | ts.NodeFlags.Const));
           const target = isBlockScoped ? loopScope : enclosingFunctionScope(loopScope);
+          const isIter = ts.isForInStatement(node) || ts.isForOfStatement(node);
           for (const d of node.initializer.declarations) {
             if (d.initializer) buildScopes(d.initializer, loopScope);
-            bindPattern(
+            const init = d.initializer ? unwrap(d.initializer) : null;
+            const b = bindPattern(
               d.name,
               target,
               loopScope,
               isBlockScoped ? 'let' : 'var',
               d,
-              d.initializer ? unwrap(d.initializer) : null,
+              init,
+              isIter || !!init,
             );
+            recordBindingInit(b, init, loopScope);
           }
         } else {
           buildScopes(node.initializer, loopScope);
@@ -891,22 +982,9 @@ function analyzeFile(filePath, text) {
         isBlockScoped ? 'let' : 'var',
         node,
         init,
+        !!init,
       );
-      if (b && init) {
-        b.aliasTargets.push({ expr: init, scope });
-        if (ts.isCallExpression(init)) {
-          const callee = unwrap(init.expression);
-          if (ts.isIdentifier(callee) && callee.text === 'useConsoleRead') {
-            const cb = lookup(scope, 'useConsoleRead');
-            if (!cb || cb.kind === 'import') {
-              b.isConsoleRead = true;
-            }
-          }
-        }
-        if (ts.isObjectLiteralExpression(init)) {
-          b.objInits.push({ expr: init, scope });
-        }
-      }
+      recordBindingInit(b, init, scope);
       return;
     }
 
@@ -952,11 +1030,23 @@ function analyzeFile(filePath, text) {
       return [e.text];
     }
     if (ts.isTemplateExpression(e)) {
-      let s = e.head.text;
+      let acc = [e.head.text];
       for (const sp of e.templateSpans) {
-        s += '{}' + sp.literal.text;
+        const vals = allowIdents
+          ? evalStrings(sp.expression, scope, new Set(visited), true)
+          : [];
+        const parts = vals.length > 0 ? vals : ['{}'];
+        const next = [];
+        for (const prefix of acc) {
+          for (const part of parts) {
+            next.push(prefix + part + sp.literal.text);
+            if (next.length >= 16) break;
+          }
+          if (next.length >= 16) break;
+        }
+        acc = next;
       }
-      return [s];
+      return acc;
     }
     if (ts.isConditionalExpression(e)) {
       return [
@@ -1034,39 +1124,102 @@ function analyzeFile(filePath, text) {
     return false;
   }
 
-  function extractFetchMethods(callNode, scope) {
-    if (callNode.arguments.length < 2) return ['GET'];
-    const init = unwrap(callNode.arguments[1]);
-    const objs = [];
-    if (init && ts.isObjectLiteralExpression(init)) {
-      objs.push({ expr: init, scope });
-    } else if (init && ts.isIdentifier(init)) {
-      const b = lookup(scope, init.text);
-      if (b && b.objInits.length > 0) {
-        objs.push(...b.objInits);
+  function collectInitObjects(expr, scope, visited) {
+    const e = unwrap(expr);
+    if (!e) return [];
+    if (ts.isObjectLiteralExpression(e)) {
+      return [{ expr: e, scope }];
+    }
+    if (ts.isConditionalExpression(e)) {
+      return [
+        ...collectInitObjects(e.whenTrue, scope, new Set(visited)),
+        ...collectInitObjects(e.whenFalse, scope, new Set(visited)),
+      ];
+    }
+    if (ts.isBinaryExpression(e)) {
+      const op = e.operatorToken.kind;
+      if (
+        op === ts.SyntaxKind.QuestionQuestionToken ||
+        op === ts.SyntaxKind.BarBarToken
+      ) {
+        return [
+          ...collectInitObjects(e.left, scope, new Set(visited)),
+          ...collectInitObjects(e.right, scope, new Set(visited)),
+        ];
       }
     }
+    if (ts.isIdentifier(e) && scope) {
+      const b = lookup(scope, e.text);
+      if (!b || visited.has(b.id)) return [];
+      visited.add(b.id);
+      const out = [];
+      for (const target of b.aliasTargets) {
+        out.push(...collectInitObjects(target.expr, target.scope, visited));
+      }
+      return out;
+    }
+    return [];
+  }
+
+  function methodsFromObjectLiteral(obj, objScope, visitedNodes) {
+    if (visitedNodes.has(obj)) return null;
+    visitedNodes.add(obj);
+    let current = null;
+    for (const prop of obj.properties) {
+      if (ts.isSpreadAssignment(prop)) {
+        const spreadObjs = collectInitObjects(prop.expression, objScope, new Set());
+        const spreadMethods = new Set();
+        let allDefined = spreadObjs.length > 0;
+        for (const { expr: sObj, scope: sScope } of spreadObjs) {
+          const sub = methodsFromObjectLiteral(sObj, sScope, new Set(visitedNodes));
+          if (sub && sub.size > 0) {
+            for (const m of sub) spreadMethods.add(m);
+          } else {
+            allDefined = false;
+          }
+        }
+        if (spreadMethods.size > 0) {
+          if (allDefined || current === null) {
+            current = spreadMethods;
+          } else {
+            for (const m of spreadMethods) current.add(m);
+          }
+        }
+      } else if (
+        ts.isPropertyAssignment(prop) &&
+        propKeyName(prop.name) === 'method'
+      ) {
+        const vals = new Set();
+        for (const v of evalStrings(prop.initializer, objScope, new Set(), true)) {
+          if (/^[A-Za-z]+$/.test(v)) vals.add(v.toUpperCase());
+        }
+        current = vals.size > 0 ? vals : null;
+      } else if (
+        ts.isShorthandPropertyAssignment(prop) &&
+        prop.name.text === 'method'
+      ) {
+        const vals = new Set();
+        for (const v of evalStrings(prop.name, objScope, new Set(), true)) {
+          if (/^[A-Za-z]+$/.test(v)) vals.add(v.toUpperCase());
+        }
+        current = vals.size > 0 ? vals : null;
+      }
+    }
+    return current;
+  }
+
+  function extractFetchMethods(callNode, scope) {
+    if (callNode.arguments.length < 2) return ['GET'];
+    const objs = collectInitObjects(callNode.arguments[1], scope, new Set());
     if (objs.length === 0) return ['GET'];
     const methods = new Set();
     for (const { expr: obj, scope: objScope } of objs) {
-      let sawMethod = false;
-      for (const prop of obj.properties) {
-        if (ts.isPropertyAssignment(prop) && propKeyName(prop.name) === 'method') {
-          sawMethod = true;
-          for (const v of evalStrings(prop.initializer, objScope, new Set(), true)) {
-            if (/^[A-Za-z]+$/.test(v)) methods.add(v.toUpperCase());
-          }
-        } else if (
-          ts.isShorthandPropertyAssignment(prop) &&
-          prop.name.text === 'method'
-        ) {
-          sawMethod = true;
-          for (const v of evalStrings(prop.name, objScope, new Set(), true)) {
-            if (/^[A-Za-z]+$/.test(v)) methods.add(v.toUpperCase());
-          }
-        }
+      const found = methodsFromObjectLiteral(obj, objScope, new Set());
+      if (found && found.size > 0) {
+        for (const m of found) methods.add(m);
+      } else {
+        methods.add('GET');
       }
-      if (!sawMethod) methods.add('GET');
     }
     return methods.size > 0 ? [...methods] : ['GET'];
   }
@@ -1143,6 +1296,15 @@ function analyzeFile(filePath, text) {
       return res;
     }
 
+    if (ts.isTemplateExpression(e)) {
+      for (const sp of e.templateSpans) {
+        const sub = exprOrigins(sp.expression, scope, fnMeta, new Set(visited));
+        for (const i of sub.paramIndices) res.paramIndices.add(i);
+        if (sub.isComponentUrlProp) res.isComponentUrlProp = true;
+      }
+      return res;
+    }
+
     if (ts.isConditionalExpression(e)) {
       for (const branch of [e.whenTrue, e.whenFalse]) {
         const sub = exprOrigins(branch, scope, fnMeta, new Set(visited));
@@ -1156,7 +1318,8 @@ function analyzeFile(filePath, text) {
       const op = e.operatorToken.kind;
       if (
         op === ts.SyntaxKind.QuestionQuestionToken ||
-        op === ts.SyntaxKind.BarBarToken
+        op === ts.SyntaxKind.BarBarToken ||
+        op === ts.SyntaxKind.PlusToken
       ) {
         for (const branch of [e.left, e.right]) {
           const sub = exprOrigins(branch, scope, fnMeta, new Set(visited));
