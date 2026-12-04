@@ -917,7 +917,35 @@ function stripTsxComments(src, collapseEmptyJsx) {
   }
   flushJsxUpTo(src.length);
   out += src.slice(pos);
-  return [out, jsxTextSpans];
+
+  // Convert UTF-16 code-unit offsets in `jsxTextSpans` to Unicode code-point
+  // offsets so Python `str` indexing matches 1-for-1 across astral characters.
+  const cpSpans = [];
+  if (jsxTextSpans.length > 0) {
+    let u = 0;
+    let cp = 0;
+    function advanceTo(targetU) {
+      while (u < targetU) {
+        const c = out.charCodeAt(u);
+        if (
+          c >= 0xD800 && c <= 0xDBFF
+          && u + 1 < out.length
+          && out.charCodeAt(u + 1) >= 0xDC00
+          && out.charCodeAt(u + 1) <= 0xDFFF
+        ) {
+          u += 2;
+        } else {
+          u += 1;
+        }
+        cp += 1;
+      }
+      return cp;
+    }
+    for (const [us, ue] of jsxTextSpans) {
+      cpSpans.push([advanceTo(us), advanceTo(ue)]);
+    }
+  }
+  return [out, cpSpans];
 }
 
 const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
@@ -3135,6 +3163,29 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
             res, _ = _run_tsx_worker("const respawned = 2; // pong\n", False)
             self.assertNotIn("pong", res)
             gc.collect()
+
+        # 8. Astral-plane characters (> U+FFFF, UTF-16 surrogate pairs in Node)
+        # before or inside JsxText must keep jsx_text_spans aligned with Python
+        # code-point indices in `rendered()` and `_arrow_block()`.
+        for astral_prose in (
+            'const _i = "\U0001f600\U0001f600\U0001f600\U0001f600\U0001f600"; '
+            "function Note() { return (<p>/* ) */ Every campus has been reached.</p>); }",
+            'const _i = "\U0001f600\U0001f600\U0001f600\U0001f600\U0001f600"; '
+            "const Note = () => <p>/* ; */ Every campus has been reached.</p>;",
+            'const _i = "\U000e0100\U000e0100\U000e0100"; '
+            "function Note() { return (<p>\U000e0100/* ) */ Every campus has been reached.</p>); }",
+        ):
+            with self.subTest(astral_prose=astral_prose):
+                scanned = human_strings(astral_prose)
+                self.assertTrue(
+                    any("Every campus has been reached." in s for s in scanned),
+                    f"astral-plane offset shift hid prose: {scanned!r}",
+                )
+        astral_no_overshoot = (
+            "function A() { return (<p>\U0001f600\U0001f600\U0001f600\U0001f600\U0001f600</p>); }\n"
+            "function B() { const [x, setX] = useState<string>(null); return null; }"
+        )
+        self.assertEqual([], human_strings(astral_no_overshoot))
 
 
 if __name__ == "__main__":
