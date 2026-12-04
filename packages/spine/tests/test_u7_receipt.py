@@ -4542,6 +4542,203 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
                     self.assertEqual(obs["instants"], exp_inst, obs)
                 self.assertLess(elapsed_ms, 50.0, f"slow {name} ({elapsed_ms:.2f} ms)")
 
+    def test_r32_sidekick_r31_cures_global_regex_and_dos_budgets(self):
+        vocab = ("member_web", "ops_slack")
+        refused = {"coverage": "partial", "channels": [], "instants": [], "invalid": False}
+
+        def recognize_uncapped(text):
+            receipt = u7_receipt._Receipt(vocab)
+            receipt.text(text)
+            return {
+                "coverage": "partial" if receipt.partial else "complete",
+                "channels": sorted(receipt.channels),
+                "instants": sorted(receipt.instants),
+                "invalid": receipt.invalid,
+            }
+
+        # Side-Kick R31 [P1-6]: Quoted/unquoted empty-tag, transparent-prefix, nested-empty-tag, and zone-key RHS cures.
+        for tail in (
+            "'-05:00 <tz></tz>'",
+            "'-05:00 <tz/>'",
+            "'UTC <tz></tz>'",
+            "'UTC: <tz></tz>'",
+            '{"tz": "-05:00 <tz></tz>"}',
+            '{"tz": "UTC <tz/>"}',
+            "'<?xml version=\"1.0\"?> -05:00'",
+            "'<![CDATA[]]><tz>-05:00</tz>'",
+            "'<!DOCTYPE html> -05:00'",
+            "'<!-- c --> -05:00 <x/>'",
+            "'<div></div> -05:00'",
+            "'<div><span></span></div><tz>-05:00</tz>'",
+            "'<div><!-- c --></div><tz>-05:00</tz>'",
+            "<div><span></span></div><tz>-05:00</tz>",
+            "<div><!-- c --></div><tz>-05:00</tz>",
+            "<div><![CDATA[]]><x/><span><!-- a --></span></div><tz>-05:00</tz>",
+            "<x/>-05:00",
+            "<div></div>UTC",
+            '<?xml version="1.0"?>America/New_York',
+            "UTC: <tz></tz>",
+            "UTC: <tz/>",
+            "UTC: <!-- c -->",
+            "UTC: <div><span></span></div>",
+            "UTC: <![CDATA[]]>",
+            "UTC: <![CDATA[]]>, channel: member_web",
+            "{ <tz/> -05:00 }, channel: member_web",
+            "{ <tz></tz> 05:00 }, channel: member_web",
+        ):
+            case = f"at {STAMP} {tail}"
+            with self.subTest(p1_6_refuse=tail):
+                self.assertLessEqual(len(case), 256)
+                self.assertEqual(u7_receipt.recognize(case, vocab), refused)
+                self.assertEqual(recognize_uncapped(case), refused)
+
+        for safe_tail in (
+            "tz: <tz></tz>",
+            "'tz: <tz></tz>'",
+            "tz: <!-- c -->",
+            "'tz: <!-- c -->'",
+            "tz: <div><span></span></div>",
+            "'-05:00 <tz>foo</tz>'",
+            "'foo <tz></tz>'",
+            "'<tz></tz>'",
+            "'<!-- c -->'",
+            "'<div><span></span></div>'",
+            "'<div>foo</div> -05:00'",
+            "<div>foo</div> -05:00",
+            "'<x a=\"1\"/> -05:00'",
+            "<x/>foo",
+            "<div></div>foo",
+            "{ <tz>foo</tz> }, channel: member_web",
+        ):
+            case = f"at {STAMP} {safe_tail}"
+            with self.subTest(p1_6_safe=safe_tail):
+                obs = u7_receipt.recognize(case, vocab)
+                self.assertEqual(obs["instants"], [STAMP], obs)
+                self.assertFalse(obs["invalid"], obs)
+
+        # Side-Kick R31 [P1-7]: Prefix-monotonicity cures on glued FW/CJK IANA & wrapped <tz>/tz: forms.
+        for tail in (
+            "\uff3bAmerica/New_York foo\uff3d",
+            "tz: \uff3bAmerica/New_York foo\uff3d",
+            "\u300cAmerica/New_York foo\u300d",
+            "\uff08America/New_York foo\uff09",
+            "\uff5bAmerica/New_York foo\uff5d",
+            "<tz>( -05:00 foo )</tz>",
+            "<tz>[-05:00 foo]</tz>",
+            "<tz>{-05:00 foo}</tz>",
+            "<tz>\uff3b-05:00 foo\uff3d</tz>",
+            "<tz>(America/New_York foo)</tz>",
+            "<tz>\uff3bAmerica/New_York foo\uff3d</tz>",
+            "<tz>(UTC foo)</tz>",
+            "<tz>\uff3bUTC foo\uff3d</tz>",
+            "tz: ( -05:00 foo )",
+            "tz: [-05:00 foo]",
+            "tz: {-05:00 foo}",
+            "tz: (America/New_York foo)",
+            "tz: (05:00 foo)",
+            "<tz>(05:00 foo)</tz>",
+        ):
+            case = f"at {STAMP} {tail}"
+            with self.subTest(p1_7_refuse=tail):
+                self.assertLessEqual(len(case), 256)
+                self.assertEqual(u7_receipt.recognize(case, vocab), refused)
+                self.assertEqual(recognize_uncapped(case), refused)
+
+        for safe_tail in (
+            "tz: (foo)",
+            "<tz>(foo)</tz>",
+            "<tz>[foo]</tz>",
+            "<tz>{foo}</tz>",
+            "<tz>\uff3bfoo\uff3d</tz>",
+            "tz: [foo]",
+            "tz: {foo}",
+            "tz: (UTC: foo)",
+            "<tz>(UTC: foo)</tz>",
+            "tz: (channel: member_web)",
+            "<tz>(channel: member_web)</tz>",
+            f"tz: ({STAMP})",
+            f"<tz>({STAMP})</tz>",
+            "\uff3bfoo bar\uff3d",
+            "\u300cfoo/bar baz\u300d",
+            "\uff3bAmerica/member_web foo\uff3d",
+        ):
+            case = f"at {STAMP} {safe_tail}"
+            with self.subTest(p1_7_safe=safe_tail):
+                obs = u7_receipt.recognize(case, vocab)
+                self.assertEqual(obs["instants"], [STAMP], obs)
+                self.assertFalse(obs["invalid"], obs)
+
+        # Side-Kick R31 [P2-1]: `_parse_xml_tag_at` respects the `n` end bound strictly.
+        self.assertIsNone(u7_receipt._parse_xml_tag_at("<!-- hi -->", 0, 7))
+        self.assertIsNone(u7_receipt._parse_xml_tag_at("<![CDATA[x]]>", 0, 10))
+        self.assertIsNone(u7_receipt._parse_xml_tag_at("<?xml ?>", 0, 6))
+        self.assertIsNone(u7_receipt._parse_xml_tag_at('<tz a="1">', 0, 7))
+        self.assertIsNone(u7_receipt._parse_xml_tag_at("<tz>", 0, 3))
+
+        # Side-Kick R31 [P2-3]: Non-finite JSON object & meta-key symmetry (all fail closed).
+        for tail in (
+            '{"tz": NaN}',
+            '{"tz": Infinity}',
+            '{"tz": -Infinity}',
+            '\'{"tz": NaN}\'',
+            '\'{"tz": Infinity}\'',
+            '\'{"tz": -Infinity}\'',
+            "tz: NaN",
+            "tz: Infinity",
+            "tz: -Infinity",
+        ):
+            case = f"at {STAMP} {tail}"
+            with self.subTest(p2_3_refuse=tail):
+                self.assertEqual(u7_receipt.recognize(case, vocab), refused)
+                self.assertEqual(recognize_uncapped(case), refused)
+
+        for safe_tail in ('{"foo": NaN}', '{"foo": Infinity}', "[NaN]", "[Infinity]", '[-Infinity, "foo"]'):
+            case = f"at {STAMP} {safe_tail}"
+            with self.subTest(p2_3_safe=safe_tail):
+                obs = u7_receipt.recognize(case, vocab)
+                self.assertEqual(obs["instants"], [STAMP], obs)
+                self.assertFalse(obs["invalid"], obs)
+
+        # Side-Kick R31 [P1-1]..[P1-5] & [P2-2]: Deep untimed stress checks (correctness at large N).
+        for name, payload, exp_inst in (
+            ("p1_4_xml_json_4000", f"at {STAMP} '<tz></tz>" + "[" * 4000 + "x" + "]" * 4000 + "'", [STAMP]),
+            ("p1_5_angle_x_600", f"at {STAMP} tz: " + "< <x/> " * 600 + "foo" + " >" * 600, [STAMP]),
+            ("p1_5_fw_comment_300", f"at {STAMP} tz: " + "\uff08 <!--a--> " * 300 + "foo" + " \uff09" * 300, [STAMP]),
+            ("p1_5_fw_tz_800", f"at {STAMP} " + "\uff3b tz: " * 800 + "foo" + " \uff3d" * 800, [STAMP]),
+            ("p1_5_fw_empty_tz_600", f"at {STAMP} tz: " + "\uff3b <tz></tz> " * 600 + "foo" + " \uff3d" * 600, [STAMP]),
+        ):
+            with self.subTest(deep_r32=name):
+                obs = recognize_uncapped(payload)
+                self.assertEqual(obs["instants"], exp_inst, obs)
+
+        # Side-Kick R31 [P1-1]..[P1-5], [P2-2], & global regex audit: Strict O(n) DoS budgets (< 50.0 ms).
+        r32_dos_vectors = (
+            ("p1_1_xml_attr_8000", f"at {STAMP} <tz " + "a" * 8000 + ">foo</tz>", [STAMP]),
+            ("p1_1_xml_attr_8000_b1", f"at {STAMP} <tz " + "a" * 8000 + ' b="1">foo</tz>', [STAMP]),
+            ("p1_1_xml_simple_lead_8000", f"at {STAMP} <" + " " * 8000 + "a x>", [STAMP]),
+            ("p1_1_xml_simple_trail_8000", f"at {STAMP} <a" + " " * 8000 + "x>", [STAMP]),
+            ("p1_2_trailing_assign_8000", f'at {STAMP} "a' + ":" * 8000 + 'x":: foo', [STAMP]),
+            ("p1_3_json_vtab_1000", f"at {STAMP} tz: (" + "[\x0b" * 1000 + "1" + "]" * 1000 + ")", [STAMP]),
+            ("p1_3_json_ff_1000", f"at {STAMP} tz: (" + "[\x0c" * 1000 + "1" + "]" * 1000 + ")", [STAMP]),
+            ("p1_3_json_4301d_2000", f"at {STAMP} '(" + "[" * 2000 + "1" * 4301 + "]" * 2000 + ")'", [STAMP]),
+            ("p1_4_xml_meta_json_2000", f"at {STAMP} '<tz></tz>" + "[" * 2000 + "x" + "]" * 2000 + "'", [STAMP]),
+            ("p1_5_angle_trans_200", f"at {STAMP} tz: " + "< <x/> " * 200 + "foo" + " >" * 200, [STAMP]),
+            ("p1_5_fw_comment_150", f"at {STAMP} tz: " + "\uff08 <!--a--> " * 150 + "foo" + " \uff09" * 150, [STAMP]),
+            ("p1_5_angle_noise_xml_1000", f"at {STAMP} " + "< : " * 1000 + "<tz>foo</tz>" + " >" * 1000, [STAMP]),
+            ("p1_5_fw_tz_250", f"at {STAMP} " + "\uff3b tz: " * 250 + "foo" + " \uff3d" * 250, [STAMP]),
+            ("p1_5_fw_colon_tz_400", f"at {STAMP} " + "\uff3b : " * 400 + "tz: foo" + " \uff3d" * 400, [STAMP]),
+            ("p2_2_emoji_parens_2000", f"at {STAMP} " + "(\U0001f600) " * 2000, None),
+        )
+        for name, payload, exp_inst in r32_dos_vectors:
+            with self.subTest(dos_r32=name):
+                t0 = time.perf_counter()
+                obs = recognize_uncapped(payload)
+                elapsed_ms = (time.perf_counter() - t0) * 1000.0
+                self.assertIn(obs["coverage"], ("complete", "partial"))
+                if exp_inst is not None:
+                    self.assertEqual(obs["instants"], exp_inst, obs)
+                self.assertLess(elapsed_ms, 50.0, f"slow {name} ({elapsed_ms:.2f} ms)")
+
     def test_deterministic_fuzz_never_raises_unhandled_exceptions(self):
         rng = random.Random(773)
         atoms = [
