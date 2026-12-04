@@ -757,8 +757,14 @@ main.console {
 .console .freezebox .reasonin { max-width: 100%; margin-bottom: 10px; }
 /* THE COVER — the deliberate second step before the act is even reachable.
    `.ghost` (L72-73) is the gentle alternative and it is exactly right here:
-   the calm thing on this card must never look like the grave thing. */
-.console .freezecover { padding: 0; }
+   the calm thing on this card must never look like the grave thing.
+   WCAG 2.2 SC 2.5.8 (Ruling 347): keep horizontal padding 0 for rail alignment
+   while preserving the >= 24x24 CSS px target floor. */
+.console .freezecover {
+  padding: 4px 0;
+  min-height: 24px;
+  min-width: 24px;
+}
 
 /* THE COVER LIFTS · 180ms (L507). It is NOT marked `data-safety-motion`,
    deliberately: §7.5 names TWO safety durations — the 900ms sign-hold and the
