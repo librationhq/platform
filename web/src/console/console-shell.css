@@ -233,6 +233,7 @@ main.console {
   flex-wrap: wrap;
 }
 .console .sealbtn {
+  display: inline-block;
   background: linear-gradient(var(--seal), var(--seal-deep));
   color: var(--on-seal);
   border: none;

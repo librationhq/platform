@@ -367,8 +367,10 @@
 }
 
 /* the gentle alternative · L72–73 — WCAG 2.2 SC 2.5.8 (Ruling 347): 24x24px
-   minimum target floor (14px * 1.2 = 16.8px without vertical padding). */
+   minimum target floor (display: inline-block ensures min-height/min-width
+   hold even when .ghost is applied to an <a> element). */
 .console .ghost {
+  display: inline-block;
   background: none;
   border: none;
   color: var(--ink-soft);
@@ -414,13 +416,15 @@
 .console .sealchip::before { content: "\26D3 "; }
 
 /* FOCUS IS THE INK RING · L511–514 — 2px, offset 2px, every interactive
-   element. Never a hue. Scroll clearance keeps focus unobstructed
-   (WCAG 2.2 SC 2.4.11, Ruling 347). */
+   element. Never a hue. Scroll clearance on :focus covers both keyboard
+   :focus-visible and programmatic .focus() (WCAG 2.2 SC 2.4.11, Ruling 347). */
+.console :focus {
+  scroll-margin-top: 32px;
+  scroll-margin-bottom: 32px;
+}
 .console :focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
-  scroll-margin-top: 32px;
-  scroll-margin-bottom: 32px;
 }
 
 /* the two permanent strips · L49–55, L274–275 */
