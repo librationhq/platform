@@ -417,6 +417,18 @@ def _escalate_one(cur, tenant_id, page_id):
             (tenant_id, tenant_id))
         backup = cur.fetchone()
     if backup is not None:
+        cur.execute(
+            "SELECT p.subject_kind, p.subject_id FROM spine.pages p "
+            "WHERE p.tenant_id = %s AND p.page_id = %s",
+            (tenant_id, page_id))
+        subj = cur.fetchone()
+        if subj is not None and subj[0] == APPEAL_KIND:
+            _primary_ok, backup_ok = appeal_roster_eligibility(
+                cur, tenant_id=tenant_id, appeal_id=str(subj[1]),
+                revision=backup[0])
+            if not backup_ok:
+                backup = None
+    if backup is not None:
         minutes, version = _backup_clock(cur)
         cur.execute(
             "INSERT INTO spine.page_deliveries (tenant_id, page_id, "
@@ -629,7 +641,9 @@ def deliver_due(conn, *, tenant_id: str, wire, out=None, judgment=None) -> dict:
     with conn.cursor() as cur:
         cur.execute(
             "SELECT a.page_id, a.slot, a.roster_revision, a.attempt_id, "
-            "       r.endpoint "
+            "       r.endpoint, p.subject_kind, p.subject_id, "
+            "       EXISTS (SELECT 1 FROM spine.page_deliveries d WHERE "
+            "         d.tenant_id = a.tenant_id AND d.page_id = a.page_id) "
             "FROM spine.page_delivery_attempts a "
             "JOIN spine.pages p ON p.tenant_id = a.tenant_id "
             "  AND p.page_id = a.page_id "
@@ -661,9 +675,18 @@ def deliver_due(conn, *, tenant_id: str, wire, out=None, judgment=None) -> dict:
             "      AND b.slot = a.slot AND b.try_no = 2)",
             (tenant_id, tenant_id, tenant_id, tenant_id))
         resends = cur.fetchall()
-    for page_id, slot, revision, first_attempt, endpoint in resends:
+    for (page_id, slot, revision, first_attempt, endpoint,
+         subject_kind, subject_id, has_delivery) in resends:
         if page_id in touched:
             continue
+        if (slot == "backup" and not has_delivery
+                and subject_kind == APPEAL_KIND):
+            with conn.cursor() as cur:
+                _primary_ok, backup_ok = appeal_roster_eligibility(
+                    cur, tenant_id=tenant_id, appeal_id=str(subject_id),
+                    revision=revision)
+            if not backup_ok:
+                continue
         touched.add(page_id)
         _attempt(conn, out, tenant_id=tenant_id, wire=wire,
                  wire_name=wire_name, page_id=page_id, slot=slot,
@@ -879,12 +902,20 @@ def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, 
                 "    SELECT 1 FROM spine.page_delivery_attempts a WHERE "
                 "    a.tenant_id = p.tenant_id AND a.page_id = p.page_id "
                 "    AND a.slot = 'primary') "
-                "    AND NOT %s AND %s)))) "
+                "    AND %s "
+                "    AND ((%s = 1 AND NOT %s) "
+                "      OR (%s = 2 AND EXISTS ("
+                "        SELECT 1 FROM spine.page_delivery_attempts a1 "
+                "        WHERE a1.tenant_id = p.tenant_id "
+                "          AND a1.page_id = p.page_id "
+                "          AND a1.slot = 'backup' AND a1.try_no = 1 "
+                "          AND a1.roster_revision = %s))))))) "
                 "ON CONFLICT ON CONSTRAINT page_delivery_one_try DO NOTHING "
                 "RETURNING attempt_id",
                 (attempt_id, slot, try_no, revision, client_ref, wire_name,
                  lease_token, LEASE, tenant_id, page_id, slot, primary_ok,
-                 backup_ok, try_no, slot, revision, primary_ok, backup_ok))
+                 backup_ok, try_no, slot, revision, backup_ok, try_no,
+                 primary_ok, try_no, revision))
             if cur.fetchone() is None:
                 closed_unwritten()
                 return  # answered, or another worker holds this try

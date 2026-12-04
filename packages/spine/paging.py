@@ -146,7 +146,8 @@ def appeal_roster_eligibility(cur, *, tenant_id: str, appeal_id: str,
         "  SELECT r.slot FROM roster r JOIN spine.operators o "
         "    ON o.tenant_id = %(t)s AND o.handle = r.seat_ref "
         "   AND o.active "
-        "  WHERE NOT EXISTS (SELECT 1 FROM contested k "
+        "  WHERE EXISTS (SELECT 1 FROM target) "
+        "    AND NOT EXISTS (SELECT 1 FROM contested k "
         "    WHERE k.handle = o.handle) "
         "    AND o.handle NOT IN (" + SHIELD_SEATS + ")"
         ") "
@@ -188,7 +189,16 @@ def _cascade(cur, tenant_id: str, *, page_id=None,
     rev, backup_seat = row
     if subject_kind == APPEAL_KIND:
         if contact_ref == backup_seat:
-            return "none_configured"
+            has_primary_attempt = False
+            if page_id is not None:
+                cur.execute(
+                    "SELECT 1 FROM spine.page_delivery_attempts a "
+                    "WHERE a.tenant_id = %s AND a.page_id = %s "
+                    "  AND a.slot = 'primary'",
+                    (tenant_id, page_id))
+                has_primary_attempt = cur.fetchone() is not None
+            if not has_primary_attempt:
+                return "none_configured"
         if subject_id is not None:
             _primary_ok, backup_ok = appeal_roster_eligibility(
                 cur, tenant_id=tenant_id, appeal_id=str(subject_id),
