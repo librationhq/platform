@@ -1,21 +1,21 @@
-"""Zero-DB contract witness for §5.6 Lock 1 (`ApprovalToken` & `AdditionPolicyToken`),
-D-086 / #833 / #873 (`verified_signed_words` forgery refusal), and Rulings 163, 185,
-225, 226.
+"""Zero-DB contract witness for §5.6 Lock 1 (`ApprovalToken` & `AdditionPolicyToken`)
+and D-086 piece 2 / #833 / #873 (`verified_signed_words` forgery refusal).
 
 Named failure modes witnessed (F1-F7):
-  F1 - Legacy / null-body fallback refusal (`LegacySeal`, D-086 / Ruling 163)
+  F1 - Legacy / null-body fallback refusal (`LegacySeal`, D-086 piece 2 / #833 / #873)
   F2 - Post-approval tamper across all 13 hashed artifact fields or hash byte (`BrokenSeal`)
   F3 - Re-pointed / foreign approval belt across all 4 frozen content fields (`ForeignSeal`)
   F4 - Malformed artifact or non-bytes hash crash refusal (`MalformedSeal`, #873)
   F5 - JSONB key-order invariance, NULL-vs-empty instruction separation, & confession floor
-  F6 - `ApprovalToken` sentinel forgery, `dataclasses.replace` re-keying, repr secrecy,
-       and deep immutability of signed policy terms
+  F6 - `ApprovalToken` sentinel forgery, guard order, `dataclasses.replace` re-keying,
+       repr secrecy, and deep immutability of signed policy terms (§5.6 Lock 1)
   F7 - `AdditionPolicyToken` tagged-union bounds, non-empty digest guard, and
-       `commit_fields` / `commit_policy` framing and non-collision (Rulings 185, 225, 226)
+       `commit_fields` / `commit_policy` canonical framing & non-collision (§5.6 Lock 1)
 
 Declared scope limit: zero-DB in-memory contract witness only (no `db_util`, no `psycopg`
-in this module). Database-level persistence, RLS, concurrency locking, and role-end
-continuity lifecycles (Rulings 163, 185, 225, 226) stay with DB-backed suites.
+imported by this module). Database-backed persistence, RLS, concurrency locking, token
+issuance/loading against Postgres, and downstream approval/addition lifecycles stay with
+DB-backed suites.
 
 Fictional data only (Meridian Ridge campus, synthetic identifiers; no real people or
 dialable numbers).
@@ -173,6 +173,20 @@ class _NeverTouchConn:
         )
 
 
+class _ReachedTransaction(Exception):
+    """Sentinel raised once compose_notice clears all pure pre-DB guards."""
+
+
+class _StopAtTransactionConn:
+    """Sentinel DB connection proving valid compose_notice calls reach transaction()."""
+
+    def transaction(self):
+        raise _ReachedTransaction()
+
+    def cursor(self):
+        raise AssertionError("expected transaction() to be entered before cursor()")
+
+
 class SignedWordsContractTest(unittest.TestCase):
     """F1-F5: signed-words seal, tamper detection, foreign belt, crash refusal,
     JSONB round-trip stability, and confession urgency floor."""
@@ -227,8 +241,9 @@ class SignedWordsContractTest(unittest.TestCase):
         self.assertIn("never a generic line", NO_SIGNED_WORDS)
 
     def test_F1_legacy_and_null_body_refused_with_exact_sentence(self):
-        """F1 (D-086 / Ruling 163): non-dict, missing rendered_body, or rendered_body=None
-        raises LegacySeal with exact refusal message and never falls back or crashes."""
+        """F1 (D-086 piece 2 / #833 / #873): non-dict, missing rendered_body, or
+        rendered_body=None raises LegacySeal with exact refusal message and never falls
+        back or crashes; an empty-string rendered_body='' is NOT misclassified as legacy."""
         base = _base_artifact()
         sealed = artifact_hash(base)
         own = _own_content(base)
@@ -260,6 +275,23 @@ class SignedWordsContractTest(unittest.TestCase):
             verified_signed_words(_NOTICE_A, null_body, None, own)
         self.assertEqual(caught.exception.kind, "legacy")
         self.assertEqual(str(caught.exception), expected_msg)
+
+        # Empty string rendered_body="" is a valid str (not None): must NOT be
+        # misclassified as LegacySeal (succeeds when validly sealed; BrokenSeal otherwise).
+        empty_body = _base_artifact(rendered_body="")
+        empty_hash = artifact_hash(empty_body)
+        self.assertEqual(signed_words(empty_body), "")
+        self.assertEqual(
+            verified_signed_words(
+                _NOTICE_A, empty_body, empty_hash, _own_content(empty_body)
+            ),
+            "",
+        )
+        with self.assertRaises(BrokenSeal) as caught_broken:
+            verified_signed_words(
+                _NOTICE_A, empty_body, sealed, _own_content(empty_body)
+            )
+        self.assertEqual(caught_broken.exception.kind, "seal")
 
     def test_F2_tampering_any_of_13_hashed_fields_or_hash_byte_raises_broken_seal(self):
         """F2: mutating any 1 of the 13 hashed artifact fields or flipping 1 byte of
@@ -345,8 +377,9 @@ class SignedWordsContractTest(unittest.TestCase):
                     verified_signed_words(_NOTICE_A, base, bytes(flipped), own)
                 self.assertEqual(caught.exception.kind, "seal")
 
-        # Truncated or extended hash also fails with BrokenSeal.
+        # Empty, truncated, or extended hash also fails with BrokenSeal.
         for bad_hash_label, bad_hash in (
+            ("empty", b""),
             ("truncated", sealed[:-1]),
             ("extended", sealed + b"\x00"),
         ):
@@ -547,6 +580,34 @@ class SignedWordsContractTest(unittest.TestCase):
         )
         sealed = artifact_hash(base)
 
+        # Pin canonical 13-part encoding and exact field order (separators=(",", ":")).
+        expected_artifact_digest = commit_fields(
+            (
+                str(base["recipient_count"]).encode(),
+                base["criteria_version"].encode(),
+                base["snapshot_id"].encode(),
+                json.dumps(
+                    base["criteria_trace"], sort_keys=True, separators=(",", ":")
+                ).encode(),
+                json.dumps(base["sample"], separators=(",", ":")).encode(),
+                str(base["sample_suppressed"]).encode(),
+                str(base["k_threshold"]).encode(),
+                str(base["template_release"]).encode(),
+                str(base["template_id"]).encode(),
+                json.dumps(
+                    base["template_slots"], sort_keys=True, separators=(",", ":")
+                ).encode(),
+                json.dumps(base["instruction"]).encode(),
+                base["rendered_body"].encode(),
+                base["link_rule"].encode(),
+            )
+        )
+        self.assertEqual(
+            sealed,
+            expected_artifact_digest,
+            "artifact_hash drifted from canonical 13-field commit_fields encoding",
+        )
+
         reordered = _base_artifact(
             template_slots={
                 "meta": {"floor": "2", "zone": "A"},
@@ -648,6 +709,29 @@ class SignedWordsContractTest(unittest.TestCase):
                         urgency="urgent",
                     )
 
+        # Positive pre-DB probes: valid confessions (urgent, critical — floor is not a
+        # ceiling) and valid ordinary drafts clear all pre-DB guards and reach transaction().
+        stop_conn = _StopAtTransactionConn()
+        for label, urgency_val, is_confession in (
+            ("confession_urgent", "urgent", True),
+            ("confession_critical", "critical", True),
+            ("ordinary_unclassified", None, False),
+            ("ordinary_routine", "routine", False),
+            ("ordinary_elevated", "elevated", False),
+        ):
+            with self.subTest(valid_compose=label):
+                with self.assertRaises(_ReachedTransaction):
+                    compose_notice(
+                        stop_conn,
+                        tenant_id=_TENANT,
+                        card_id="card-meridian-001",
+                        audience_idx=1 if is_confession else 0,
+                        owner_ref=_APPROVER,
+                        entities=[],
+                        urgency=urgency_val,
+                        harm_correction=is_confession,
+                    )
+
 
 class ApprovalTokenAndPolicyContractTest(unittest.TestCase):
     """F6-F7: ApprovalToken Lock 1 forgery refusal, deep immutability, AdditionPolicyToken
@@ -709,6 +793,23 @@ class ApprovalTokenAndPolicyContractTest(unittest.TestCase):
                         policy=None,
                     )
                 self.assertIn("issued by `load_token`", str(caught.exception))
+
+        # Guard ordering: forged _issued sentinel MUST fail with the capability error
+        # BEFORE _assert_digest or _assert_union runs (even with digest=b"").
+        for forged in (object(), _AlwaysEqual()):
+            with self.subTest(guard_order_forged=type(forged).__name__):
+                with self.assertRaises(ValueError) as caught:
+                    ApprovalToken(
+                        forged,
+                        tenant_id=_TENANT,
+                        approval_id=_APPROVAL,
+                        token_id=_TOKEN,
+                        kind="case",
+                        digest=b"",
+                        policy=None,
+                    )
+                self.assertIn("issued by `load_token`", str(caught.exception))
+                self.assertNotIn("binds nothing", str(caught.exception))
 
     def test_F6_token_blocks_dataclasses_replace_vars_reconstruction_and_repr_leak(self):
         """F6: dataclasses.replace re-keying fails across Python 3.12 and 3.13+,
@@ -802,8 +903,9 @@ class ApprovalTokenAndPolicyContractTest(unittest.TestCase):
         self.assertIs(frozen["c"], False)
 
     def test_F7_union_and_addition_policy_bounds_enforcement(self):
-        """F7 (Rulings 185, 225, 226): _assert_union and ApprovalToken enforce tagged-union
-        invariants, reject empty/hollow policy terms, and accept valid 0/False scalar bounds."""
+        """F7 (§5.6 Lock 1 / 0006 policy_shape): _assert_union and ApprovalToken enforce
+        tagged-union invariants, reject empty/hollow policy terms, and accept valid 0/False
+        scalar bounds."""
         self.assertEqual(KINDS, ("case", "addition_policy"))
         self.assertEqual(
             ADDITION_POLICY_FIELDS,
@@ -949,11 +1051,15 @@ class ApprovalTokenAndPolicyContractTest(unittest.TestCase):
                         policy=None,
                     )
 
-        for good_digest in (b"\x01", b"\x02" * 32, bytearray(b"\x03" * 32)):
-            with self.subTest(good_digest_type=type(good_digest).__name__):
+        for good_digest in (b"\x01", b"\x02" * 32):
+            with self.subTest(good_digest_len=len(good_digest)):
                 _assert_digest(good_digest)
-                tok = self._make_case_token(digest=good_digest)  # type: ignore[arg-type]
-                self.assertEqual(bytes(tok.digest), bytes(good_digest))
+                tok = self._make_case_token(digest=good_digest)
+                self.assertEqual(tok.digest, good_digest)
+
+        # Non-empty bytearray is accepted by _assert_digest directly without cementing
+        # mutable bytearray as an ApprovalToken digest.
+        _assert_digest(bytearray(b"\x03" * 32))
 
     def test_F7_commit_fields_encoding_determinism_and_non_collision(self):
         """F7: commit_fields is deterministic, order-sensitive, boundary-non-colliding,
@@ -1010,6 +1116,30 @@ class ApprovalTokenAndPolicyContractTest(unittest.TestCase):
         self.assertIsInstance(base_digest, bytes)
         self.assertEqual(len(base_digest), 32)
         self.assertEqual(base_digest, commit_policy(base))
+
+        # Pin exact canonical JSON encoding (sort_keys=True, separators=(",", ":"))
+        # and exact ADDITION_POLICY_FIELDS slot order.
+        expected_policy_digest = commit_fields(
+            tuple(
+                json.dumps(base[f], sort_keys=True, separators=(",", ":")).encode()
+                for f in ADDITION_POLICY_FIELDS
+            )
+        )
+        self.assertEqual(
+            base_digest,
+            expected_policy_digest,
+            "commit_policy drifted from canonical 6-term commit_fields encoding",
+        )
+
+        # JSON type separation: scalar 0 vs "0" and False vs "false" must never collide.
+        self.assertNotEqual(
+            commit_policy(_valid_policy(tolerance_bands=0)),
+            commit_policy(_valid_policy(tolerance_bands="0")),
+        )
+        self.assertNotEqual(
+            commit_policy(_valid_policy(revocation=False)),
+            commit_policy(_valid_policy(revocation="false")),
+        )
 
         # Mutating any 1 of the 6 terms changes commit_policy.
         term_mutations = (
