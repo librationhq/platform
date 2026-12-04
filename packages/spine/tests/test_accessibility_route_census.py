@@ -34,7 +34,10 @@ Recognized route, handler, dependency, state, and response shapes (bounded list)
        fields only,
      - `app.debug is False`, empty `dependency_overrides`, exact object-identity (`is`)
        checks for middleware (`DoorPolicy`), exception handlers (FastAPI defaults +
-       `api.validation_refused` + Starlette `ExceptionMiddleware` defaults),
+       `api.validation_refused` + key-bound `#1378` member browser error handlers
+       `api.browser_http_error` on `StarletteHTTPException` and
+       `api.browser_server_error` on `Exception` / `ServerErrorMiddleware.handler` +
+       Starlette `ExceptionMiddleware` defaults),
        stock `build_middleware_stack`, `router.middleware_stack`, `router.default`,
        empty `on_startup` and `on_shutdown`, and stock lifespan.
   2. Recognized route classes (everything else fails closed):
@@ -367,6 +370,10 @@ ALLOWED_EXCEPTION_HANDLER_OBJECTS: tuple[object, ...] = (
     websocket_request_validation_exception_handler,
     api.validation_refused,
 )
+# Optional #1378 member browser error handlers, verified strictly by exact
+# object identity (`is`) and registration key in `_is_allowed_exception_handler`.
+_ALLOWED_BROWSER_HTTP_ERROR_HANDLER: object | None = getattr(api, "browser_http_error", None)
+_ALLOWED_BROWSER_SERVER_ERROR_HANDLER: object | None = getattr(api, "browser_server_error", None)
 
 ALLOWED_APP_OPENAPI_OBJECTS: tuple[object, ...] = (api._openapi,)
 
@@ -7897,8 +7904,28 @@ def _endpoint_body_returns_html(fn, *, visited: set[tuple[int, int]] | None = No
     return returns_html or bool(inspect_err)
 
 
-def _is_allowed_exception_handler(handler: object, *, exc_mw: object | None = None) -> bool:
+def _is_allowed_exception_handler(
+    handler: object,
+    *,
+    exc_mw: object | None = None,
+    key: object = _MISSING,
+    is_server_error: bool = False,
+) -> bool:
     if any(handler is allowed for allowed in ALLOWED_EXCEPTION_HANDLER_OBJECTS):
+        return True
+    if (
+        _ALLOWED_BROWSER_HTTP_ERROR_HANDLER is not None
+        and handler is _ALLOWED_BROWSER_HTTP_ERROR_HANDLER
+        and not is_server_error
+        and key is StarletteHTTPException
+    ):
+        return True
+    if (
+        _ALLOWED_BROWSER_SERVER_ERROR_HANDLER is not None
+        and handler is _ALLOWED_BROWSER_SERVER_ERROR_HANDLER
+        and exc_mw is None
+        and (key is Exception or (is_server_error is True and key is _MISSING))
+    ):
         return True
     if (
         exc_mw is not None
@@ -8072,7 +8099,9 @@ def _audit_middleware_stack(app: FastAPI) -> list[str]:
                     "forbidden app.middleware_stack ServerErrorMiddleware(debug=True) serves 500 HTML tracebacks"
                 )
             err_handler = getattr(cur, "handler", None)
-            if err_handler is not None and not _is_allowed_exception_handler(err_handler):
+            if err_handler is not None and not _is_allowed_exception_handler(
+                err_handler, is_server_error=True
+            ):
                 h_id = _callable_ident(err_handler)
                 violations.append(
                     f"forbidden app.middleware_stack ServerErrorMiddleware handler {h_id[0]}.{h_id[1]}"
@@ -8090,7 +8119,7 @@ def _audit_middleware_stack(app: FastAPI) -> list[str]:
                 )
             for map_name in ("_status_handlers", "_exception_handlers"):
                 for key, handler in (getattr(cur, map_name, None) or {}).items():
-                    if not _is_allowed_exception_handler(handler, exc_mw=cur):
+                    if not _is_allowed_exception_handler(handler, exc_mw=cur, key=key):
                         h_id = _callable_ident(handler)
                         violations.append(
                             f"forbidden app.middleware_stack ExceptionMiddleware handler "
@@ -8296,7 +8325,7 @@ def _audit_non_route_seams(app: FastAPI) -> list[str]:
             ident = _callable_ident(cls)
             violations.append(f"forbidden middleware {ident[0]}.{ident[1]}")
     for exc_or_status, handler in (getattr(app, "exception_handlers", {}) or {}).items():
-        if not _is_allowed_exception_handler(handler):
+        if not _is_allowed_exception_handler(handler, key=exc_or_status):
             ident = _callable_ident(handler)
             violations.append(
                 f"forbidden exception handler for {exc_or_status!r}: {ident[0]}.{ident[1]}"
@@ -16820,6 +16849,125 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
         finally:
             sys.modules.pop(mod_a_name, None)
             sys.modules.pop(mod_b_name, None)
+
+    def test_round27_browser_error_handler_key_binding_and_surface_pin(self):
+        """Regression test for #1378 browser error handler object-identity and key-binding pin."""
+        # 1. Spoofing `browser_http_error` / `browser_server_error` by module/qualname must be REFUSED.
+        async def spoof_http_error(request, exc):
+            return HTMLResponse("<main><h1>Spoofed HTTP error</h1></main>", status_code=404)
+
+        async def spoof_server_error(request, exc):
+            return HTMLResponse("<main><h1>Spoofed server error</h1></main>", status_code=500)
+
+        spoof_http_error.__module__ = "packages.spine.api.app"
+        spoof_http_error.__qualname__ = "browser_http_error"
+        spoof_http_error.__name__ = "browser_http_error"
+        spoof_server_error.__module__ = "packages.spine.api.app"
+        spoof_server_error.__qualname__ = "browser_server_error"
+        spoof_server_error.__name__ = "browser_server_error"
+
+        with _restored_routes(api.app):
+            api.app.exception_handlers[StarletteHTTPException] = spoof_http_error
+            api.app.middleware_stack = None
+            _, viol_spoof_http = html_route_inventory(api.app)
+        self.assertTrue(
+            any("forbidden exception handler" in v and "browser_http_error" in v for v in viol_spoof_http),
+            f"R27 spoofed browser_http_error escaped census: {viol_spoof_http}",
+        )
+
+        with _restored_routes(api.app):
+            api.app.exception_handlers[Exception] = spoof_server_error
+            api.app.middleware_stack = None
+            _, viol_spoof_srv = html_route_inventory(api.app)
+        self.assertTrue(
+            any("forbidden exception handler" in v and "browser_server_error" in v for v in viol_spoof_srv),
+            f"R27 spoofed browser_server_error escaped census: {viol_spoof_srv}",
+        )
+
+        with _restored_routes(api.app):
+            api.app.exception_handlers[StarletteHTTPException] = spoof_http_error
+            api.app.exception_handlers[Exception] = spoof_server_error
+            api.app.middleware_stack = api.app.build_middleware_stack()
+            _, viol_spoof_mw = html_route_inventory(api.app)
+        self.assertTrue(
+            any("ServerErrorMiddleware handler" in v and "browser_server_error" in v for v in viol_spoof_mw),
+            f"R27 spoofed ServerErrorMiddleware handler escaped census: {viol_spoof_mw}",
+        )
+        self.assertTrue(
+            any("ExceptionMiddleware handler" in v and "browser_http_error" in v for v in viol_spoof_mw),
+            f"R27 spoofed ExceptionMiddleware handler escaped census: {viol_spoof_mw}",
+        )
+
+        # 2. When #1378 browser error handlers exist on `api`, enforce strict key binding and live surface pin.
+        browser_http_err = getattr(api, "browser_http_error", None)
+        browser_srv_err = getattr(api, "browser_server_error", None)
+        if browser_http_err is not None and browser_srv_err is not None:
+            with _restored_routes(api.app):
+                api.app.middleware_stack = api.app.build_middleware_stack()
+                obs_built_mw, viol_built_mw = html_route_inventory(api.app)
+            self.assertEqual(viol_built_mw, [], f"R27 baseline built middleware stack failed: {viol_built_mw}")
+            self.assertEqual(obs_built_mw, ENROLLED_HTML_ROUTES)
+
+            for bad_key in (418, Exception):
+                with self.subTest(misbound="browser_http_error", key=bad_key):
+                    with _restored_routes(api.app):
+                        api.app.exception_handlers[bad_key] = browser_http_err
+                        api.app.middleware_stack = api.app.build_middleware_stack()
+                        _, viol = html_route_inventory(api.app)
+                    self.assertTrue(
+                        any("forbidden exception handler" in v and "browser_http_error" in v for v in viol),
+                        f"R27 browser_http_error misbound on {bad_key!r} escaped census: {viol}",
+                    )
+                    if bad_key is Exception:
+                        self.assertTrue(
+                            any("ServerErrorMiddleware handler" in v and "browser_http_error" in v for v in viol),
+                            f"R27 browser_http_error on ServerErrorMiddleware escaped census: {viol}",
+                        )
+
+            for bad_key in (StarletteHTTPException, 404):
+                with self.subTest(misbound="browser_server_error", key=bad_key):
+                    with _restored_routes(api.app):
+                        api.app.exception_handlers[bad_key] = browser_srv_err
+                        api.app.middleware_stack = api.app.build_middleware_stack()
+                        _, viol = html_route_inventory(api.app)
+                    self.assertTrue(
+                        any("forbidden exception handler" in v and "browser_server_error" in v for v in viol),
+                        f"R27 browser_server_error misbound on {bad_key!r} escaped census: {viol}",
+                    )
+                    self.assertTrue(
+                        any("ExceptionMiddleware handler" in v and "browser_server_error" in v for v in viol),
+                        f"R27 browser_server_error on ExceptionMiddleware escaped census: {viol}",
+                    )
+
+            with _restored_routes(api.app):
+                api.app.router.routes[:] = _strip_console_routes(api.app.router.routes)
+                api.app.middleware_stack = None
+                with TestClient(api.app, base_url="http://example.edu") as client:
+                    resp_html = client.get(
+                        "/_fictional-nonexistent-census-page",
+                        headers={"Accept": "text/html"},
+                    )
+                    self.assertEqual(resp_html.status_code, 404)
+                    self.assertTrue(
+                        is_html(resp_html.headers.get("content-type", "")),
+                        f"expected HTML 404 error page, got {resp_html.headers.get('content-type')!r}",
+                    )
+                    self.assertRegex(
+                        resp_html.text,
+                        r"<html\b[^>]*\blang=[\"']?en\b",
+                        f"expected <html lang=en> on 404 error page: {resp_html.text!r}",
+                    )
+                    for marker in ("<!doctype html>", "<title>", "<h1>", "tel:911"):
+                        self.assertIn(marker, resp_html.text)
+
+                    resp_api = client.get(
+                        "/api/_fictional-nonexistent-census-page",
+                        headers={"Accept": "text/html"},
+                    )
+                    self.assertEqual(resp_api.status_code, 404)
+                    api_ct = resp_api.headers.get("content-type", "")
+                    self.assertIn("application/json", api_ct)
+                    self.assertFalse(is_html(api_ct), f"/api 404 unexpectedly returned HTML: {api_ct!r}")
 
 
 def _r25_emit_html(*args: typing.Any, **kwargs: typing.Any) -> typing.Any:
