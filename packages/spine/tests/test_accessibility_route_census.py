@@ -1284,7 +1284,11 @@ def _type_contains_html_response(annotation: object, *, seen: set[int] | None = 
         return False
     seen.add(ann_id)
     if _TYPE_ALIAS_TYPES and isinstance(annotation, _TYPE_ALIAS_TYPES):
-        return _type_contains_html_response(annotation.__value__, seen=seen)
+        try:
+            ta_val = annotation.__value__
+        except Exception:  # noqa: BLE001 — fail closed on lazy PEP 695 TypeAliasType evaluation error
+            return True
+        return _type_contains_html_response(ta_val, seen=seen)
     if _NEW_TYPE_TYPES and isinstance(annotation, _NEW_TYPE_TYPES):
         return _type_contains_html_response(annotation.__supertype__, seen=seen)
     if _TYPE_VAR_TYPES and isinstance(annotation, _TYPE_VAR_TYPES):
@@ -1343,12 +1347,87 @@ def _module_type_checking_html_aliases(mod_file: str) -> frozenset[str]:
     return frozenset(aliases)
 
 
+def _collect_closure_ns(fn_obj: object) -> dict[str, object] | None:
+    """Extract closure freevars from `fn_obj`, its `__wrapped__` chain, and callable `__call__`."""
+    if fn_obj is None:
+        return None
+    if (
+        type(fn_obj) is types.FunctionType
+        and not fn_obj.__closure__
+        and "__wrapped__" not in fn_obj.__dict__
+    ):
+        return None
+    ns: dict[str, object] = {}
+    pending: collections.deque[object] = collections.deque((fn_obj,))
+    seen: set[int] = set()
+    while pending and len(seen) < 64:
+        cur = pending.popleft()
+        if cur is None:
+            continue
+        cur_id = id(cur)
+        if cur_id in seen:
+            continue
+        seen.add(cur_id)
+        if isinstance(cur, _C_BUILTIN_CALLABLE_TYPES) or isinstance(cur, types.MethodWrapperType):
+            continue
+        if isinstance(cur, functools.partial):
+            pending.append(cur.func)
+            continue
+        if type(cur) is types.MethodType or inspect.ismethod(cur):
+            pending.append(cur.__func__)
+            continue
+        code = getattr(cur, "__code__", None)
+        closure = getattr(cur, "__closure__", None)
+        if code is not None and closure:
+            for var_name, cell in zip(code.co_freevars, closure):
+                if var_name not in ns:
+                    try:
+                        ns[var_name] = cell.cell_contents
+                    except ValueError:
+                        pass
+        try:
+            wrapped = getattr(cur, "__wrapped__", None)
+        except Exception:  # noqa: BLE001
+            wrapped = None
+        if wrapped is not None and wrapped is not cur:
+            pending.append(wrapped)
+        if (
+            not inspect.isfunction(cur)
+            and not inspect.ismethod(cur)
+            and not isinstance(cur, type)
+            and not inspect.isbuiltin(cur)
+            and callable(cur)
+        ):
+            try:
+                cls_call = getattr(type(cur), "__call__", None)
+            except Exception:  # noqa: BLE001
+                cls_call = None
+            if (
+                cls_call is not None
+                and cls_call is not object.__call__
+                and not isinstance(cls_call, _C_BUILTIN_CALLABLE_TYPES)
+                and not isinstance(cls_call, types.MethodWrapperType)
+            ):
+                pending.append(cls_call)
+            try:
+                cur_dict = getattr(cur, "__dict__", None)
+            except Exception:  # noqa: BLE001
+                cur_dict = None
+            if isinstance(cur_dict, dict) and "__call__" in cur_dict:
+                inst_call = cur_dict["__call__"]
+                if inst_call is not None and inst_call is not cur:
+                    pending.append(inst_call)
+    return ns or None
+
+
 def _resolve_return_annotation_against_globals(
     ret_ann: object,
     target: object,
     *,
     seen: set[int] | None = None,
+    seen_strs: set[str] | None = None,
     fail_closed_unresolved: bool = False,
+    localns: Mapping[str, object] | None = None,
 ) -> bool:
     """Evaluate/resolve a return annotation in isolation against `target`'s globals/closure."""
     if ret_ann is None or ret_ann is inspect.Parameter.empty:
@@ -1357,41 +1436,77 @@ def _resolve_return_annotation_against_globals(
         return True
     if seen is None:
         seen = set()
+    if seen_strs is None:
+        seen_strs = set()
     ann_id = id(ret_ann)
     if ann_id in seen:
         return False
     seen.add(ann_id)
-    ns: dict[str, object] = dict(getattr(target, "__globals__", None) or {})
-    code = getattr(target, "__code__", None)
-    closure = getattr(target, "__closure__", None)
-    if code is not None and closure is not None:
-        for var_name, cell in zip(code.co_freevars, closure):
-            try:
-                ns[var_name] = cell.cell_contents
-            except ValueError:
-                pass
+    if isinstance(ret_ann, str):
+        norm_str = ret_ann.strip()
+        if norm_str in seen_strs:
+            return False
+        seen_strs.add(norm_str)
+    gdict = getattr(target, "__globals__", None)
+    if not isinstance(gdict, dict):
+        call_fn = getattr(type(target), "__call__", None)
+        gdict = getattr(call_fn, "__globals__", None)
+    ns: dict[str, object] = dict(gdict) if isinstance(gdict, dict) else {}
+    eff_localns = _collect_closure_ns(target) if localns is None else localns
+    if eff_localns:
+        ns.update(eff_localns)
+    rec_localns: Mapping[str, object] = eff_localns if eff_localns is not None else {}
     if _TYPE_ALIAS_TYPES and isinstance(ret_ann, _TYPE_ALIAS_TYPES):
+        try:
+            ta_val = ret_ann.__value__
+        except Exception:  # noqa: BLE001 — fail closed on lazy PEP 695 TypeAliasType evaluation error
+            return True
         return _resolve_return_annotation_against_globals(
-            ret_ann.__value__, target, seen=seen, fail_closed_unresolved=fail_closed_unresolved,
+            ta_val,
+            target,
+            seen=seen,
+            seen_strs=seen_strs,
+            fail_closed_unresolved=fail_closed_unresolved,
+            localns=rec_localns,
         )
     if _NEW_TYPE_TYPES and isinstance(ret_ann, _NEW_TYPE_TYPES):
         return _resolve_return_annotation_against_globals(
-            ret_ann.__supertype__, target, seen=seen, fail_closed_unresolved=fail_closed_unresolved,
+            ret_ann.__supertype__,
+            target,
+            seen=seen,
+            seen_strs=seen_strs,
+            fail_closed_unresolved=fail_closed_unresolved,
+            localns=rec_localns,
         )
     if _TYPE_VAR_TYPES and isinstance(ret_ann, _TYPE_VAR_TYPES):
         return any(
             _resolve_return_annotation_against_globals(
-                sub, target, seen=seen, fail_closed_unresolved=fail_closed_unresolved,
+                sub,
+                target,
+                seen=seen,
+                seen_strs=seen_strs,
+                fail_closed_unresolved=fail_closed_unresolved,
+                localns=rec_localns,
             )
             for sub in _typevar_targets(ret_ann)
         )
     if isinstance(ret_ann, dataclasses.InitVar):
         return _resolve_return_annotation_against_globals(
-            ret_ann.type, target, seen=seen, fail_closed_unresolved=fail_closed_unresolved,
+            ret_ann.type,
+            target,
+            seen=seen,
+            seen_strs=seen_strs,
+            fail_closed_unresolved=fail_closed_unresolved,
+            localns=rec_localns,
         )
     if isinstance(ret_ann, typing.ForwardRef):
         return _resolve_return_annotation_against_globals(
-            ret_ann.__forward_arg__, target, seen=seen, fail_closed_unresolved=fail_closed_unresolved,
+            ret_ann.__forward_arg__,
+            target,
+            seen=seen,
+            seen_strs=seen_strs,
+            fail_closed_unresolved=fail_closed_unresolved,
+            localns=rec_localns,
         )
     if isinstance(ret_ann, str):
         try:
@@ -1400,7 +1515,12 @@ def _resolve_return_annotation_against_globals(
                 return True
             if _annotation_needs_eval(evaluated):
                 return _resolve_return_annotation_against_globals(
-                    evaluated, target, seen=seen, fail_closed_unresolved=fail_closed_unresolved,
+                    evaluated,
+                    target,
+                    seen=seen,
+                    seen_strs=seen_strs,
+                    fail_closed_unresolved=fail_closed_unresolved,
+                    localns=rec_localns,
                 )
         except Exception:  # noqa: BLE001
             # Partial resolution when return annotation mixes an in-scope alias with a TYPE_CHECKING name.
@@ -1417,7 +1537,20 @@ def _resolve_return_annotation_against_globals(
                         return True
                     if isinstance(sub, (ast.Name, ast.Attribute)):
                         sym = _resolve_ast_target(sub, ns)
-                        if sym is not None and _type_contains_html_response(sym):
+                        if sym is not None and (
+                            _type_contains_html_response(sym)
+                            or (
+                                _annotation_needs_eval(sym)
+                                and _resolve_return_annotation_against_globals(
+                                    sym,
+                                    target,
+                                    seen=seen,
+                                    seen_strs=seen_strs,
+                                    fail_closed_unresolved=False,
+                                    localns=rec_localns,
+                                )
+                            )
+                        ):
                             return True
             if fail_closed_unresolved:
                 return True
@@ -1425,12 +1558,22 @@ def _resolve_return_annotation_against_globals(
     origin = typing.get_origin(ret_ann)
     if origin is not None:
         if _resolve_return_annotation_against_globals(
-            origin, target, seen=seen, fail_closed_unresolved=fail_closed_unresolved,
+            origin,
+            target,
+            seen=seen,
+            seen_strs=seen_strs,
+            fail_closed_unresolved=fail_closed_unresolved,
+            localns=rec_localns,
         ):
             return True
         return any(
             _resolve_return_annotation_against_globals(
-                arg, target, seen=seen, fail_closed_unresolved=fail_closed_unresolved,
+                arg,
+                target,
+                seen=seen,
+                seen_strs=seen_strs,
+                fail_closed_unresolved=fail_closed_unresolved,
+                localns=rec_localns,
             )
             for arg in typing.get_args(ret_ann)
         )
@@ -1488,7 +1631,11 @@ def _annotation_needs_eval(annotation: object, *, seen: set[int] | None = None) 
         return False
     seen.add(ann_id)
     if _TYPE_ALIAS_TYPES and isinstance(annotation, _TYPE_ALIAS_TYPES):
-        return _annotation_needs_eval(annotation.__value__, seen=seen)
+        try:
+            ta_val = annotation.__value__
+        except Exception:  # noqa: BLE001 — fail closed on lazy PEP 695 TypeAliasType evaluation error
+            return True
+        return _annotation_needs_eval(ta_val, seen=seen)
     if _NEW_TYPE_TYPES and isinstance(annotation, _NEW_TYPE_TYPES):
         return _annotation_needs_eval(annotation.__supertype__, seen=seen)
     if _TYPE_VAR_TYPES and isinstance(annotation, _TYPE_VAR_TYPES):
@@ -1570,10 +1717,11 @@ def _endpoint_annotation_declares_html(
                     and (ret_ann in _NON_FIRST_PARTY_BUILTIN_TYPES or ret_ann in _SAFE_STDLIB_ANN_TYPES)
                 ):
                     continue
+                closure_ns = _collect_closure_ns(fn_obj)
                 if (
                     isinstance(ret_ann, str)
                     and ret_ann in _SAFE_PRIMITIVE_ANN_STRS
-                    and not getattr(fn_obj, "__closure__", None)
+                    and not closure_ns
                     and ret_ann.split("[", 1)[0].split(" ", 1)[0].split(".", 1)[0]
                     not in (getattr(fn_obj, "__globals__", None) or {})
                 ):
@@ -1583,7 +1731,7 @@ def _endpoint_annotation_declares_html(
                     break
                 if _annotation_needs_eval(ret_ann):
                     resolved_ret: object = _MISSING
-                    if isinstance(ret_ann, str) and not getattr(fn_obj, "__closure__", None):
+                    if isinstance(ret_ann, str) and not closure_ns:
                         gdict = getattr(fn_obj, "__globals__", None)
                         if isinstance(gdict, dict):
                             rs = ret_ann.strip()
@@ -1612,19 +1760,25 @@ def _endpoint_annotation_declares_html(
                         break
                     if resolved_ret is _MISSING or _annotation_needs_eval(resolved_ret):
                         try:
-                            hints = typing.get_type_hints(fn_obj)
+                            hints = typing.get_type_hints(fn_obj, localns=closure_ns, include_extras=True)
                             hint_ret = hints.get("return")
                             if _type_contains_html_response(hint_ret):
                                 result = True
                                 break
                             if _annotation_needs_eval(hint_ret) and _resolve_return_annotation_against_globals(
-                                hint_ret, fn_obj, fail_closed_unresolved=fail_closed_unresolved,
+                                hint_ret,
+                                fn_obj,
+                                fail_closed_unresolved=fail_closed_unresolved,
+                                localns=closure_ns,
                             ):
                                 result = True
                                 break
                         except Exception:  # noqa: BLE001
                             if _resolve_return_annotation_against_globals(
-                                ret_ann, fn_obj, fail_closed_unresolved=fail_closed_unresolved,
+                                ret_ann,
+                                fn_obj,
+                                fail_closed_unresolved=fail_closed_unresolved,
+                                localns=closure_ns,
                             ):
                                 result = True
                                 break
@@ -1633,14 +1787,27 @@ def _endpoint_annotation_declares_html(
         if sig is not None and _type_contains_html_response(sig.return_annotation):
             result = True
             break
+        closure_ns = _collect_closure_ns(target)
         try:
-            hints = typing.get_type_hints(target)
-            if _type_contains_html_response(hints.get("return")):
+            hints = typing.get_type_hints(target, localns=closure_ns, include_extras=True)
+            hint_ret = hints.get("return")
+            if _type_contains_html_response(hint_ret):
+                result = True
+                break
+            if _annotation_needs_eval(hint_ret) and _resolve_return_annotation_against_globals(
+                hint_ret,
+                target,
+                fail_closed_unresolved=fail_closed_unresolved,
+                localns=closure_ns,
+            ):
                 result = True
                 break
         except Exception:  # noqa: BLE001
             if sig is not None and _resolve_return_annotation_against_globals(
-                sig.return_annotation, target, fail_closed_unresolved=fail_closed_unresolved,
+                sig.return_annotation,
+                target,
+                fail_closed_unresolved=fail_closed_unresolved,
+                localns=closure_ns,
             ):
                 result = True
                 break
@@ -3942,7 +4109,11 @@ def _unwrap_annotation_types(
         return ()
     _seen.add(id(ann))
     if _TYPE_ALIAS_TYPES and isinstance(ann, _TYPE_ALIAS_TYPES):
-        return _unwrap_annotation_types(ann.__value__, env, fn_module, _seen=_seen)
+        try:
+            ta_val = ann.__value__
+        except Exception:  # noqa: BLE001 — lazy PEP 695 TypeAliasType evaluation error
+            return ()
+        return _unwrap_annotation_types(ta_val, env, fn_module, _seen=_seen)
     if _NEW_TYPE_TYPES and isinstance(ann, _NEW_TYPE_TYPES):
         return _unwrap_annotation_types(ann.__supertype__, env, fn_module, _seen=_seen)
     if _TYPE_VAR_TYPES and isinstance(ann, _TYPE_VAR_TYPES):
@@ -4028,7 +4199,12 @@ def _iter_annotation_items(
         yield ("type", ann)
         return
     if _TYPE_ALIAS_TYPES and isinstance(ann, _TYPE_ALIAS_TYPES):
-        yield from _iter_annotation_items(ann.__value__, env=env, _seen=_seen, memos=memos)
+        try:
+            ta_val = ann.__value__
+        except Exception:  # noqa: BLE001 — fail closed on lazy PEP 695 TypeAliasType evaluation error
+            yield ("obj", _OPAQUE_HOLDER_FORBIDDEN)
+            return
+        yield from _iter_annotation_items(ta_val, env=env, _seen=_seen, memos=memos)
         return
     if _NEW_TYPE_TYPES and isinstance(ann, _NEW_TYPE_TYPES):
         yield from _iter_annotation_items(ann.__supertype__, env=env, _seen=_seen, memos=memos)
@@ -4550,6 +4726,7 @@ def _factory_return_types(
     found: list[object] = []
     ret_ann: object = None
     ann = _raw_annotations(dep_fn, memos=memos)
+    dep_closure_ns = _collect_closure_ns(dep_fn)
     if ann is not None:
         if "return" in ann:
             ret_ann = ann["return"]
@@ -4558,12 +4735,12 @@ def _factory_return_types(
                     ret_ann = _eval_param_annotation(ret_ann, dep_fn, getattr(dep_fn, "__globals__", None) or {}, memos=memos)
                 else:
                     try:
-                        ret_ann = typing.get_type_hints(dep_fn, include_extras=True).get("return", ret_ann)
+                        ret_ann = typing.get_type_hints(dep_fn, localns=dep_closure_ns, include_extras=True).get("return", ret_ann)
                     except Exception:  # noqa: BLE001
                         pass
     else:
         try:
-            ret_ann = typing.get_type_hints(dep_fn, include_extras=True).get("return")
+            ret_ann = typing.get_type_hints(dep_fn, localns=dep_closure_ns, include_extras=True).get("return")
         except Exception:  # noqa: BLE001
             ret_ann = None
         if ret_ann is None:
@@ -4581,6 +4758,8 @@ def _factory_return_types(
     dep_globals = getattr(dep_fn, "__globals__", None)
     if isinstance(dep_globals, dict):
         dep_env.update(dep_globals)
+    if dep_closure_ns:
+        dep_env.update(dep_closure_ns)
     found.extend(_unwrap_annotation_types(ret_ann, dep_env, dep_mod))
 
     # Always inspect ALL `return`, `yield`, and `yield from` expressions in the factory/method body
@@ -4715,18 +4894,26 @@ def _eval_param_annotation(
     src = ann.__forward_arg__ if isinstance(ann, typing.ForwardRef) else ann
     if isinstance(src, str):
         ann_str = src.strip()
-        direct = env.get(ann_str, _MISSING)
-        if direct is not _MISSING and direct is not _LOCAL_SHADOW_SENTINEL:
-            return direct
+        closure_ns = _collect_closure_ns(target)
+        if closure_ns and ann_str in closure_ns:
+            return closure_ns[ann_str]
+        if not closure_ns:
+            direct = env.get(ann_str, _MISSING)
+            if direct is not _MISSING and direct is not _LOCAL_SHADOW_SENTINEL:
+                return direct
         t_globals = getattr(target, "__globals__", None)
-        t_closure = getattr(target, "__closure__", None)
-        if isinstance(t_globals, dict):
+        if isinstance(t_globals, dict) and not closure_ns:
             g_direct = t_globals.get(ann_str, _MISSING)
-            if g_direct is not _MISSING and not t_closure:
+            if g_direct is not _MISSING:
                 return g_direct
-        if ann_str in _SAFE_BUILTIN_ANN_TYPES and ann_str not in env and not (isinstance(t_globals, dict) and ann_str in t_globals):
+        if (
+            not closure_ns
+            and ann_str in _SAFE_BUILTIN_ANN_TYPES
+            and ann_str not in env
+            and not (isinstance(t_globals, dict) and ann_str in t_globals)
+        ):
             return _SAFE_BUILTIN_ANN_TYPES[ann_str]
-        if memos is not None and isinstance(t_globals, dict) and not t_closure:
+        if memos is not None and isinstance(t_globals, dict) and not closure_ns:
             eval_key = (id(t_globals), ann_str)
             cached = memos.str_ann_eval_memo.get(eval_key, _MISSING)
             if cached is not _MISSING:
@@ -4744,13 +4931,8 @@ def _eval_param_annotation(
                     return val
         ns: dict[str, object] = dict(t_globals or {})
         ns.update(env)
-        code = getattr(target, "__code__", None)
-        if code is not None and t_closure is not None:
-            for var_name, cell in zip(code.co_freevars, t_closure):
-                try:
-                    ns[var_name] = cell.cell_contents
-                except ValueError:
-                    pass
+        if closure_ns:
+            ns.update(closure_ns)
         try:
             return eval(ann_str, ns, ns)  # noqa: S307 — trusted local annotation namespace
         except Exception:  # noqa: BLE001
@@ -4821,8 +5003,9 @@ def _extract_param_types(
             for _, ann, _ in param_items
         )
         if needs_complex_hints:
+            target_closure_ns = _collect_closure_ns(target)
             try:
-                hints = typing.get_type_hints(target, include_extras=True)
+                hints = typing.get_type_hints(target, localns=target_closure_ns, include_extras=True)
             except Exception:  # noqa: BLE001
                 hints = {}
         for pname, pann, pdef in param_items:
@@ -4834,7 +5017,10 @@ def _extract_param_types(
                 seen_ta: set[int] = set()
                 while _TYPE_ALIAS_TYPES and isinstance(ann, _TYPE_ALIAS_TYPES) and id(ann) not in seen_ta:
                     seen_ta.add(id(ann))
-                    ann = ann.__value__
+                    try:
+                        ann = ann.__value__
+                    except Exception:  # noqa: BLE001 — lazy PEP 695 TypeAliasType evaluation error
+                        break
                     if _annotation_needs_eval(ann):
                         ann = _eval_param_annotation(ann, target, env, memos=memos)
                 cands.extend(_unwrap_annotation_types(ann, env, fn_module))
@@ -4867,6 +5053,7 @@ def _extract_param_types(
             sig = _safe_signature(target, memos=memos)
         if sig is not None:
             gdict_t = getattr(target, "__globals__", None) or {}
+            target_closure_ns = _collect_closure_ns(target)
             needs_hints = (
                 raw_ann is None
                 or any(
@@ -4875,6 +5062,7 @@ def _extract_param_types(
                     and not (
                         isinstance(v, str)
                         and v in _SAFE_PRIMITIVE_ANN_STRS
+                        and not target_closure_ns
                         and v.split("[", 1)[0].split(" ", 1)[0].split(".", 1)[0] not in gdict_t
                     )
                     for k, v in raw_ann.items()
@@ -4882,7 +5070,7 @@ def _extract_param_types(
             )
             if needs_hints:
                 try:
-                    hints = typing.get_type_hints(target, include_extras=True)
+                    hints = typing.get_type_hints(target, localns=target_closure_ns, include_extras=True)
                 except Exception:  # noqa: BLE001
                     hints = raw_ann or {}
             else:
@@ -4895,7 +5083,10 @@ def _extract_param_types(
                 seen_ta = set()
                 while _TYPE_ALIAS_TYPES and isinstance(ann, _TYPE_ALIAS_TYPES) and id(ann) not in seen_ta:
                     seen_ta.add(id(ann))
-                    ann = ann.__value__
+                    try:
+                        ann = ann.__value__
+                    except Exception:  # noqa: BLE001 — lazy PEP 695 TypeAliasType evaluation error
+                        break
                     if _annotation_needs_eval(ann):
                         ann = _eval_param_annotation(ann, target, env, memos=memos)
                 cands.extend(_unwrap_annotation_types(ann, env, fn_module))
@@ -8565,7 +8756,7 @@ def _audit_state_item(
             return True
         if _is_dynamic_exec_callable(p_base):
             return True
-        if _endpoint_annotation_declares_html(p_base, memo=ann_memo, fail_closed_unresolved=True):
+        if _endpoint_annotation_declares_html(p_base, memo=ann_memo, fail_closed_unresolved=True, memos=memos):
             return True
         s_html, s_err = _inspect_endpoint_body(p_base, require_source=True, memo=body_memo, memos=memos)
         return bool(s_html or s_err)
@@ -8599,7 +8790,7 @@ def _audit_state_item(
     if callable(item):
         if _is_dynamic_exec_callable(item):
             return True
-        if _endpoint_annotation_declares_html(item, memo=ann_memo, fail_closed_unresolved=True):
+        if _endpoint_annotation_declares_html(item, memo=ann_memo, fail_closed_unresolved=True, memos=memos):
             return True
         s_html, s_err = _inspect_endpoint_body(item, require_source=True, memo=body_memo, memos=memos)
         return bool(s_html or s_err)
@@ -9773,7 +9964,7 @@ def html_route_inventory(app: FastAPI) -> tuple[set[tuple[str, str]], list[str]]
             live_html = (
                 _live_declares_html(ctx, schema, orig)
                 or _endpoint_annotation_declares_html(
-                    orig.endpoint, memo=ann_memo, fail_closed_unresolved=True,
+                    orig.endpoint, memo=ann_memo, fail_closed_unresolved=True, memos=memos,
                 )
             )
             inspect_err: str | None = None
@@ -9817,7 +10008,7 @@ def html_route_inventory(app: FastAPI) -> tuple[set[tuple[str, str]], list[str]]
                                 continue
                             dep_seen.add(d_key)
                             if _endpoint_annotation_declares_html(
-                                dep_call, memo=ann_memo, fail_closed_unresolved=True,
+                                dep_call, memo=ann_memo, fail_closed_unresolved=True, memos=memos,
                             ):
                                 dep_html = True
                                 break
@@ -16632,15 +16823,24 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
             _R26ClosurePageResp = HTMLResponse
 
             def ep_r26_p01_closure() -> "_R26ClosurePageResp":
+                _ = _R26ClosurePageResp
                 return {"ok": True}
 
             return ep_r26_p01_closure
 
         ep_r26_p01_closure = _make_r26_p01_closure()
+        self.assertIsNotNone(
+            ep_r26_p01_closure.__closure__,
+            "R26 [P0-1] ep_r26_p01_closure must capture _R26ClosurePageResp in __closure__",
+        )
 
         m_p01 = _CensusMemos()
         m_p01.str_ann_eval_memo[(id(ep_r26_p01_mixed.__globals__), "_R26UndefTC | _R26PageResp")] = _STR_ANN_EVAL_FAILED
         m_p01.str_ann_eval_memo[(id(ep_r26_p01_undef.__globals__), "_R26UndefTC | int")] = _STR_ANN_EVAL_FAILED
+        self.assertTrue(
+            _endpoint_annotation_declares_html(ep_r26_p01_closure, fail_closed_unresolved=False, memos=m_p01),
+            "R26 [P0-1] closure shadowing benign module global escaped return annotation check",
+        )
         self.assertTrue(
             _endpoint_annotation_declares_html(ep_r26_p01_mixed, memos=m_p01),
             "R26 [P0-1] _STR_ANN_EVAL_FAILED skipped fallback on mixed HTML alias union",
@@ -16968,6 +17168,320 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
                     api_ct = resp_api.headers.get("content-type", "")
                     self.assertIn("application/json", api_ct)
                     self.assertFalse(is_html(api_ct), f"/api 404 unexpectedly returned HTML: {api_ct!r}")
+
+    def test_round28_closure_shadowing_and_type_alias_hardening(self):
+        """Regression tests for R28 [P1] closure-shadowing bypass (all 7 variants) and [P2] hardening."""
+        target_app = _enrolled_census_app(api.app)
+
+        # Build a real external (non-first-party) module so body recursion is disabled (`should_recurse=False`)
+        # and ONLY `_endpoint_annotation_declares_html` can catch the 7 closure-shadowing HTML endpoints.
+        ext_dir = pathlib.Path(tempfile.mkdtemp(prefix="spine-r28-ext-"))
+        self.addCleanup(shutil.rmtree, ext_dir, True)
+        ext_mod_name = "_fictional_ext_r28_closure"
+        ext_src = (
+            "import functools\n"
+            "import typing\n"
+            "from fastapi.responses import HTMLResponse\n"
+            "\n"
+            "Resp = int\n"
+            "T = typing.TypeVar('T')\n"
+            "\n"
+            "def _make_v1_direct():\n"
+            "    Resp = HTMLResponse\n"
+            "    def fn() -> 'Resp':\n"
+            "        return Resp('<main><h1>r28-v1-direct</h1></main>')\n"
+            "    return fn\n"
+            "\n"
+            "def _make_v2_union_pipe():\n"
+            "    Resp = HTMLResponse\n"
+            "    def fn() -> 'Resp | int':\n"
+            "        return Resp('<main><h1>r28-v2-pipe</h1></main>')\n"
+            "    return fn\n"
+            "\n"
+            "def _make_v2_union_typing():\n"
+            "    Resp = HTMLResponse\n"
+            "    def fn() -> typing.Union['Resp', int]:\n"
+            "        return Resp('<main><h1>r28-v2-typing</h1></main>')\n"
+            "    return fn\n"
+            "\n"
+            "def _make_v3_annotated():\n"
+            "    Resp = HTMLResponse\n"
+            "    def fn() -> typing.Annotated['Resp', 'meta']:\n"
+            "        return Resp('<main><h1>r28-v3-annotated</h1></main>')\n"
+            "    return fn\n"
+            "\n"
+            "def _make_v4_builtin_dict():\n"
+            "    dict = HTMLResponse\n"
+            "    def fn() -> 'dict':\n"
+            "        return dict('<main><h1>r28-v4-dict</h1></main>')\n"
+            "    return fn\n"
+            "\n"
+            "def _make_v5_wraps():\n"
+            "    Resp = HTMLResponse\n"
+            "    def inner() -> 'Resp':\n"
+            "        return Resp('<main><h1>r28-v5-wraps</h1></main>')\n"
+            "    @functools.wraps(inner)\n"
+            "    def outer(*args, **kwargs):\n"
+            "        return inner(*args, **kwargs)\n"
+            "    return outer\n"
+            "\n"
+            "_v6_box = []\n"
+            "def v6_update_wrapper():\n"
+            "    return _v6_box[0]()\n"
+            "\n"
+            "def _install_v6():\n"
+            "    dict = HTMLResponse\n"
+            "    def inner() -> 'dict':\n"
+            "        return dict('<main><h1>r28-v6-update-wrapper</h1></main>')\n"
+            "    _v6_box.append(inner)\n"
+            "    functools.update_wrapper(v6_update_wrapper, inner)\n"
+            "\n"
+            "_install_v6()\n"
+            "\n"
+            "def _make_v7_callable_cls():\n"
+            "    Resp = HTMLResponse\n"
+            "    class Handler:\n"
+            "        def __call__(self) -> 'Resp':\n"
+            "            return Resp('<main><h1>r28-v7-callable</h1></main>')\n"
+            "    return Handler()\n"
+            "\n"
+            "def _make_v7_generic_callable():\n"
+            "    Resp = HTMLResponse\n"
+            "    class GenericHandler(typing.Generic[T]):\n"
+            "        def __call__(self) -> 'Resp | T':\n"
+            "            return Resp('<main><h1>r28-v7-generic</h1></main>')\n"
+            "    return GenericHandler[int]()\n"
+            "\n"
+            "def _make_v7_pep695_generic_callable():\n"
+            "    Resp = HTMLResponse\n"
+            "    class Pep695Handler[U]:\n"
+            "        def __call__(self) -> 'Resp | U':\n"
+            "            return Resp('<main><h1>r28-v7-pep695</h1></main>')\n"
+            "    return Pep695Handler[int]()\n"
+            "\n"
+            "def v_safe() -> 'Resp':\n"
+            "    return {'ok': True}\n"
+            "\n"
+            "v1_direct = _make_v1_direct()\n"
+            "v2_union_pipe = _make_v2_union_pipe()\n"
+            "v2_union_typing = _make_v2_union_typing()\n"
+            "v3_annotated = _make_v3_annotated()\n"
+            "v4_builtin_dict = _make_v4_builtin_dict()\n"
+            "v5_wraps = _make_v5_wraps()\n"
+            "v7_callable_cls = _make_v7_callable_cls()\n"
+            "v7_generic_callable = _make_v7_generic_callable()\n"
+            "v7_pep695_generic_callable = _make_v7_pep695_generic_callable()\n"
+        )
+        ext_path = ext_dir / f"{ext_mod_name}.py"
+        ext_path.write_text(ext_src, encoding="utf-8")
+        spec = importlib.util.spec_from_file_location(ext_mod_name, ext_path)
+        assert spec is not None and spec.loader is not None
+        ext_mod = importlib.util.module_from_spec(spec)
+        sys.modules[ext_mod_name] = ext_mod
+        try:
+            spec.loader.exec_module(ext_mod)
+
+            # Assert closures are genuinely captured (non-vacuous!).
+            for cname in ("v1_direct", "v2_union_pipe", "v2_union_typing", "v3_annotated", "v4_builtin_dict"):
+                self.assertIsNotNone(
+                    getattr(ext_mod, cname).__closure__,
+                    f"R28 {cname} must have a non-empty __closure__",
+                )
+            self.assertIsNone(ext_mod.v6_update_wrapper.__closure__)
+            self.assertIsNotNone(ext_mod.v6_update_wrapper.__wrapped__.__closure__)
+            self.assertIsNotNone(type(ext_mod.v7_callable_cls).__call__.__closure__)
+            self.assertIsNotNone(type(ext_mod.v7_generic_callable).__call__.__closure__)
+            self.assertIsNotNone(type(ext_mod.v7_pep695_generic_callable).__call__.__closure__)
+
+            bad_callables: list[tuple[str, object]] = [
+                ("v1_direct", ext_mod.v1_direct),
+                ("v2_union_pipe", ext_mod.v2_union_pipe),
+                ("v2_union_typing", ext_mod.v2_union_typing),
+                ("v3_annotated", ext_mod.v3_annotated),
+                ("v4_builtin_dict", ext_mod.v4_builtin_dict),
+                ("v5_wraps", ext_mod.v5_wraps),
+                ("v6_update_wrapper", ext_mod.v6_update_wrapper),
+                ("v7_callable_cls", ext_mod.v7_callable_cls),
+                ("v7_generic_callable", ext_mod.v7_generic_callable),
+                ("v7_pep695_generic_callable", ext_mod.v7_pep695_generic_callable),
+            ]
+
+            # Direct return-annotation check (even with fail_closed_unresolved=False).
+            # Also verify none of the external helpers is flagged as dynamic-exec (non-vacuous!).
+            m_r28 = _CensusMemos()
+            for label, ext_fn in bad_callables:
+                with self.subTest(r28_direct_ann=label):
+                    self.assertFalse(
+                        _is_dynamic_exec_callable(ext_fn, memos=m_r28),
+                        f"R28 external helper {label!r} unexpectedly flagged as dynamic-exec",
+                    )
+                    self.assertTrue(
+                        _endpoint_annotation_declares_html(ext_fn, fail_closed_unresolved=False, memos=m_r28),
+                        f"R28 [P1] closure variant {label!r} escaped _endpoint_annotation_declares_html",
+                    )
+            self.assertFalse(
+                _endpoint_annotation_declares_html(ext_mod.v_safe, fail_closed_unresolved=True, memos=m_r28),
+                "R28 safe control route false-positived as HTML",
+            )
+
+            # Sibling check: `_eval_param_annotation` must prefer closure over module globals and builtins.
+            self.assertIs(
+                _eval_param_annotation("Resp", ext_mod.v1_direct, {"Resp": int}, memos=m_r28),
+                HTMLResponse,
+                "R28 _eval_param_annotation let module global shadow closure freevar",
+            )
+            self.assertIs(
+                _eval_param_annotation("dict", ext_mod.v4_builtin_dict, {}, memos=m_r28),
+                HTMLResponse,
+                "R28 _eval_param_annotation let builtin shadow closure freevar",
+            )
+            self.assertIs(
+                _eval_param_annotation("dict", ext_mod.v6_update_wrapper, {}, memos=m_r28),
+                HTMLResponse,
+                "R28 _eval_param_annotation missed __wrapped__ closure freevar",
+            )
+
+            # Build first-party endpoints calling the external helpers via direct attribute calls
+            # so AST call resolution maps to `ext_mod.<name>` and only annotation audit can catch them.
+            def ep_v1():
+                return ext_mod.v1_direct()
+
+            def ep_v2_pipe():
+                return ext_mod.v2_union_pipe()
+
+            def ep_v2_typing():
+                return ext_mod.v2_union_typing()
+
+            def ep_v3():
+                return ext_mod.v3_annotated()
+
+            def ep_v4():
+                return ext_mod.v4_builtin_dict()
+
+            def ep_v5():
+                return ext_mod.v5_wraps()
+
+            def ep_v6():
+                return ext_mod.v6_update_wrapper()
+
+            def ep_v7_cls():
+                return ext_mod.v7_callable_cls()
+
+            def ep_v7_gen():
+                return ext_mod.v7_generic_callable()
+
+            def ep_v7_pep695():
+                return ext_mod.v7_pep695_generic_callable()
+
+            def ep_safe():
+                return ext_mod.v_safe()
+
+            r28_bad_routes: list[tuple[str, APIRoute]] = [
+                ("v1_direct", APIRoute("/api/_r28_v1_direct", ep_v1, methods=["GET"], response_model=None)),
+                ("v2_union_pipe", APIRoute("/api/_r28_v2_pipe", ep_v2_pipe, methods=["GET"], response_model=None)),
+                ("v2_union_typing", APIRoute("/api/_r28_v2_typing", ep_v2_typing, methods=["GET"], response_model=None)),
+                ("v3_annotated", APIRoute("/api/_r28_v3_annotated", ep_v3, methods=["GET"], response_model=None)),
+                ("v4_builtin_dict", APIRoute("/api/_r28_v4_dict", ep_v4, methods=["GET"], response_model=None)),
+                ("v5_wraps", APIRoute("/api/_r28_v5_wraps", ep_v5, methods=["GET"], response_model=None)),
+                ("v6_update_wrapper", APIRoute("/api/_r28_v6_update_wrapper", ep_v6, methods=["GET"], response_model=None)),
+                ("v7_callable_cls", APIRoute("/api/_r28_v7_callable", ep_v7_cls, methods=["GET"], response_model=None)),
+                ("v7_generic_callable", APIRoute("/api/_r28_v7_generic", ep_v7_gen, methods=["GET"], response_model=None)),
+                ("v7_pep695_generic", APIRoute("/api/_r28_v7_pep695", ep_v7_pep695, methods=["GET"], response_model=None)),
+            ]
+            r28_safe_route = APIRoute("/api/_r28_safe", ep_safe, methods=["GET"], response_model=None)
+
+            # Live HTTP 200 text/html reproduction for ALL 7+ closure-shadowing variants!
+            live_app = FastAPI(openapi_url=None)
+            for _label, route_obj in r28_bad_routes:
+                live_app.router.routes.append(route_obj)
+            live_app.router.routes.append(r28_safe_route)
+            with TestClient(live_app) as client:
+                for label, route_obj in r28_bad_routes:
+                    with self.subTest(r28_live_http=label):
+                        resp = client.get(route_obj.path)
+                        self.assertEqual(resp.status_code, 200, f"R28 live {label} status={resp.status_code}")
+                        self.assertIn(
+                            "text/html",
+                            resp.headers.get("content-type", ""),
+                            f"R28 live {label} did not serve text/html: {resp.headers!r}",
+                        )
+                safe_resp = client.get(r28_safe_route.path)
+                self.assertEqual(safe_resp.status_code, 200)
+                self.assertIn("application/json", safe_resp.headers.get("content-type", ""))
+
+            # [P2](a): Lazy PEP 695 TypeAliasType referencing a TYPE_CHECKING-only / undefined name must fail closed cleanly.
+            with self.assertRaises(NameError):
+                _ = _R28BrokenTCTypeAlias.__value__
+            self.assertTrue(_type_contains_html_response(_R28BrokenTCTypeAlias))
+            self.assertTrue(_annotation_needs_eval(_R28BrokenTCTypeAlias))
+
+            def ep_r28_broken_ta() -> "_R28BrokenTCTypeAlias":
+                return {"ok": True}
+
+            def ep_r28_broken_ta_param(x: "_R28BrokenTCTypeAlias" = None):
+                return {"ok": True}
+
+            self.assertTrue(
+                _resolve_return_annotation_against_globals(_R28BrokenTCTypeAlias, ep_r28_broken_ta, fail_closed_unresolved=False)
+            )
+            self.assertTrue(
+                _endpoint_annotation_declares_html(ep_r28_broken_ta, fail_closed_unresolved=False, memos=m_r28)
+            )
+            self.assertEqual(_unwrap_annotation_types(_R28BrokenTCTypeAlias, globals(), __name__), ())
+            self.assertIn(
+                ("obj", _OPAQUE_HOLDER_FORBIDDEN),
+                list(_iter_annotation_items(_R28BrokenTCTypeAlias, env=globals(), memos=m_r28)),
+            )
+            ta_audit_html, ta_audit_err = _audit_type_annotation(
+                _R28BrokenTCTypeAlias,
+                ep_mod=__name__,
+                body_memo={},
+                ann_memo={},
+                memos=m_r28,
+                seen_types={},
+            )
+            self.assertTrue(
+                ta_audit_html or ta_audit_err is not None,
+                f"R28 [P2a] broken TypeAliasType did not fail closed in _audit_type_annotation: {(ta_audit_html, ta_audit_err)!r}",
+            )
+            self.assertEqual(
+                _extract_param_types(ep_r28_broken_ta_param, globals(), __name__, memos=m_r28),
+                {},
+            )
+
+            # [P2](b): Cyclic string aliases in `_resolve_return_annotation_against_globals` must terminate cleanly.
+            def ep_r28_cyclic() -> "_R28CyclicA":
+                return {"ok": True}
+
+            self.assertFalse(
+                _resolve_return_annotation_against_globals("_R28CyclicA", ep_r28_cyclic, fail_closed_unresolved=False)
+            )
+            self.assertFalse(
+                _resolve_return_annotation_against_globals(_R28CyclicFR, ep_r28_cyclic, fail_closed_unresolved=False)
+            )
+
+            # Full `html_route_inventory` batch: all 7+ closure variants + broken TypeAliasType caught; safe control clean.
+            r28_ta_route = APIRoute("/api/_r28_broken_ta", ep_r28_broken_ta, methods=["GET"], response_model=None)
+            with _restored_routes(target_app):
+                _insert_before_catchall(target_app, r28_safe_route)
+                for _label, route_obj in r28_bad_routes:
+                    _insert_before_catchall(target_app, route_obj)
+                _insert_before_catchall(target_app, r28_ta_route)
+                obs_r28, viol_r28 = html_route_inventory(target_app)
+
+            self.assertNotIn(("GET", r28_safe_route.path), obs_r28)
+            self.assertFalse(
+                any(r28_safe_route.path in v for v in viol_r28),
+                f"R28 safe route false-positived: {viol_r28}",
+            )
+            for label, route_obj in (*r28_bad_routes, ("p2a_broken_type_alias", r28_ta_route)):
+                with self.subTest(r28_census=label):
+                    self.assertTrue(
+                        ("GET", route_obj.path) in obs_r28 or any(route_obj.path in v for v in viol_r28),
+                        f"R28 bypass ({label}) escaped html_route_inventory: obs={obs_r28} viol={viol_r28}",
+                    )
+        finally:
+            sys.modules.pop(ext_mod_name, None)
 
 
 def _r25_emit_html(*args: typing.Any, **kwargs: typing.Any) -> typing.Any:
@@ -17374,11 +17888,16 @@ _R24_DICT_BOX: dict[str, typing.Any] = {"page": HTMLResponse("<h1>r24-p2-dict-bo
 _R25P2Alias = _R16TeTypeAliasType("_R25P2Alias", _R22HtmlSvc)
 _R25P2NewType = typing.NewType("_R25P2NewType", _R22BadModel)
 _R26PageResp = HTMLResponse
+_R26ClosurePageResp = int
 _R26TwoHopUnion = typing.Union["_R26PageResp", int]
 _R26StrAlias = "_R26PageResp"
 _R26TypeAliasForward = _R16TeTypeAliasType("_R26TypeAliasForward", typing.Union["_R26PageResp", int])
 _R26SafeModelAlias = _R22SafeModel
 _R26SafeTwoHop = typing.Union["_R26SafeModelAlias", int]
+_R28CyclicA = " _R28CyclicB "
+_R28CyclicB = " _R28CyclicA "
+_R28CyclicFR = typing.ForwardRef("_R28CyclicFR")
+type _R28BrokenTCTypeAlias = _R28NeverDefinedTCName | int  # type: ignore[name-defined]
 
 
 class _R26SpoofClassBase:
