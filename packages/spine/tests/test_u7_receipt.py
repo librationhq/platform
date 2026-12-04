@@ -3008,7 +3008,7 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
             '<tz type="iana">member_web</tz>',
             '<tz value="member_web"/>',
             '<tz id="1"/>',
-            '"<tz>EST</tz> <tz>member_web</tz>"',
+            '"<tz>foo</tz> <tz>member_web</tz>"',
             '["tz", "member_web"]',
             '["tz"]',
             '["tz", ""]',
@@ -3716,6 +3716,153 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
         ):
             case = f"received: {STAMP} {safe_r24}"
             with self.subTest(safe_r24=safe_r24):
+                obs = u7_receipt.recognize(case, CHANNELS)
+                self.assertEqual(obs["instants"], [STAMP], obs)
+                self.assertFalse(obs["invalid"], obs)
+                self.assertEqual(recognize_uncapped(case), obs)
+
+    def test_r25_quoted_clock_dos_fw_length_cliff_and_xml_soundness_alignment(self):
+        refused = {"coverage": "partial", "channels": [], "instants": [], "invalid": False}
+
+        def recognize_uncapped(value, *, clocks_only=False):
+            receipt = u7_receipt._Receipt(CHANNELS)
+            receipt.text(value, clocks_only=clocks_only)
+            return receipt.result("partial" if receipt.partial else "complete")
+
+        # Side-Kick R25 [P1-1]: Pure-ASCII & fullwidth O(N^2) DoS via quoted clock labels & tz: <a / tz: ［a.
+        r25_dos_vectors = (
+            ("p1_1_quoted_clock_angle_400", '"at" "20260814T02Z" <a ' * 400 + " >" * 400),
+            ("p1_1_quoted_clock_xml_400", '"at" "20260814T02Z" < <tz>x</tz> ' * 400 + " >" * 400),
+            ("p1_1_quoted_clock_tz_angle_400", '"at" "20260814T02Z" tz: <a ' * 400 + " >" * 400),
+            ("p1_1_quoted_clock_tz_fw_400", '"at" "20260814T02Z" tz: \uff3ba ' * 400 + " \uff3d" * 400),
+            ("p1_1_sq_clock_angle_400", "'at' '20260814T02Z' <a " * 400 + " >" * 400),
+            ("p1_1_quoted_received_tz_angle_400", '"received" "20260814T02Z" tz: <a ' * 400 + " >" * 400),
+            ("p1_1_quoted_received_tz_fw_400", '"received" "20260814T02Z" tz: \uff3ba ' * 400 + " \uff3d" * 400),
+            ("p1_1_nested_sq_in_dq_angle_400", "\"'at' '20260814T02Z'\" <a " * 400 + " >" * 400),
+            ("p1_1_nested_dq_in_sq_angle_400", '\'"at" "20260814T02Z"\' <a ' * 400 + " >" * 400),
+            ("p1_1_nested_sq_in_dq_fw_400", "\"'at' '20260814T02Z'\" \uff3ba " * 400 + " \uff3d" * 400),
+            ("p1_1_tz_angle_bare_400", f"received: {STAMP} " + "tz: <a " * 400 + " >" * 400),
+            ("p1_1_tz_fw_bare_400", f"received: {STAMP} " + "tz: \uff3ba " * 400 + " \uff3d" * 400),
+        )
+        for name, payload in r25_dos_vectors:
+            with self.subTest(dos=name):
+                t0 = time.perf_counter()
+                obs = recognize_uncapped(payload)
+                elapsed_ms = (time.perf_counter() - t0) * 1000.0
+                self.assertIn(obs["coverage"], ("complete", "partial"))
+                self.assertLess(elapsed_ms, 50.0, f"slow {name} ({elapsed_ms:.2f} ms)")
+
+        # Quoted IANA component strings remain non-hard and still refuse as zones.
+        for iana_q_tail in (
+            '"America" / "New_York"',
+            '< "America" / "New_York" >',
+            '\uff3b "America" / "New_York" \uff3d',
+        ):
+            case = f"received: {STAMP} {iana_q_tail}"
+            with self.subTest(iana_q=iana_q_tail):
+                self.assertEqual(u7_receipt.recognize(case, CHANNELS), refused)
+
+        # Side-Kick R25 [P1-2]: 64-char fullwidth slice-guard cliff removed; strictly O(N) & sound at all lengths.
+        for name, case in (
+            ("fw_63_spaces", f"received: {STAMP} \uff3b" + " " * 63 + "\uff3d -05:00"),
+            ("fw_60_spaces_tz", f"received: {STAMP} \uff3b" + " " * 60 + "tz \uff3d -05:00"),
+            ("fw_25_parens", f"received: {STAMP} \uff3b " + "() " * 25 + "\uff3d -05:00"),
+            ("fw_paren_63_spaces", f"received: {STAMP} \uff08" + " " * 63 + "\uff09 -05:00"),
+            ("fw_brace_63_spaces", f"received: {STAMP} \uff5b" + " " * 63 + "\uff5d -05:00"),
+        ):
+            with self.subTest(p1_2_pub=name):
+                self.assertLessEqual(len(case), 256)
+                self.assertEqual(u7_receipt.recognize(case, CHANNELS), refused)
+                self.assertEqual(recognize_uncapped(case), refused)
+
+        for name, case in (
+            ("fw_500_spaces", f"received: {STAMP} \uff3b" + " " * 500 + "\uff3d -05:00"),
+            ("fw_200_parens", f"received: {STAMP} \uff3b " + "() " * 200 + "\uff3d -05:00"),
+            ("fw_500_spaces_tz", f"received: {STAMP} \uff3b" + " " * 500 + "tz \uff3d -05:00"),
+            ("fw_10kb_spaces_parens", f"received: {STAMP} \uff3b " + " " * 5000 + "() " * 1500 + "\uff3d -05:00"),
+        ):
+            with self.subTest(p1_2_uncapped=name):
+                t0 = time.perf_counter()
+                obs = recognize_uncapped(case)
+                elapsed_ms = (time.perf_counter() - t0) * 1000.0
+                self.assertEqual(obs, refused)
+                self.assertLess(elapsed_ms, 50.0, f"slow {name} ({elapsed_ms:.2f} ms)")
+
+        # Side-Kick R25 [P1-3]: Quoted / JSON array / FW / angle XML alignment & has_za/has_zl barrier preservation.
+        r25_refuse_tails = (
+            '"<tz><span>-05:00</tz>"',
+            '"<><tz>-05:00</tz>"',
+            '"<()><ns:tz>-05:00</ns:tz>"',
+            '"<tz>foo</tz><tz>-05:00</tz>"',
+            '"<tz>EST</tz> <tz>member_web</tz>"',
+            '"<tz><ut><ut>-05:00</tz>"',
+            '["<tz><span>-05:00</tz>"]',
+            '["<><tz>-05:00</tz>"]',
+            '["<tz>foo</tz><tz>-05:00</tz>"]',
+            '["<tz><ut><ut>-05:00</tz>"]',
+            "\uff3b <tz><span>-05:00</tz> \uff3d",
+            "\uff3b <><tz>-05:00</tz> \uff3d",
+            "\uff3b <tz>foo</tz><tz>-05:00</tz> \uff3d",
+            "\uff3b <tz><ut><ut>-05:00</tz> \uff3d",
+            "< <tz>foo</tz> <tz>-05:00</tz> >",
+            "< <><tz>-05:00</tz> >",
+            "< <tz><span>-05:00</tz> >",
+            '\uff3b <tz note="at: 2026-08-14T03:00:00Z" >-05:00</tz> \uff3d',
+        )
+        for p1_3_tail in r25_refuse_tails:
+            case = f"received: {STAMP} {p1_3_tail}"
+            with self.subTest(p1_3=p1_3_tail):
+                self.assertEqual(u7_receipt.recognize(case, CHANNELS), refused)
+                self.assertEqual(recognize_uncapped(case), refused)
+                for suf in (" channel: member_web", " received: 2026-08-14T03:15:00Z", " channel: bogus"):
+                    solo = u7_receipt.recognize(p1_3_tail + suf, CHANNELS)
+                    full = u7_receipt.recognize(f"received: {STAMP} {p1_3_tail}{suf}", CHANNELS)
+                    self.assertTrue(set(solo["channels"]).issubset(set(full["channels"])), (solo, full))
+                    self.assertTrue(set(solo["instants"]).issubset(set(full["instants"])), (solo, full))
+                    if solo["invalid"]:
+                        self.assertTrue(full["invalid"], (solo, full))
+
+        # FW & angle has_za/has_zl XML spans with embedded hard barrier + extra zone/claim preserve inner claims while refusing STAMP.
+        for p1_3_barrier_tail, exp_inst, exp_inv in (
+            ('\uff3b <tz value="-05:00"> at 2026-08-14T03:00:00Z </tz> -05:00 \uff3d', ["2026-08-14T03:00:00Z"], False),
+            ('< <tz value="-05:00"> at 2026-08-14T03:00:00Z </tz> -05:00 >', ["2026-08-14T03:00:00Z"], False),
+            ("\uff3b <tz>-05:00</tz> at 2026-08-14T03:00:00Z \uff3d", ["2026-08-14T03:00:00Z"], False),
+            ("\uff3b <tz>-05:00</tz> <tz> at 2026-08-14T03:00:00Z </tz> \uff3d", ["2026-08-14T03:00:00Z"], False),
+            ("\uff3b <tz>-05:00</tz> channel: bogus \uff3d", [], True),
+            ("< <tz>-05:00</tz> channel: bogus >", [], True),
+            ('\uff3b <tz value="-05:00"> at 2026-08-14T03:00:00Z </tz> -05:00 channel: bogus \uff3d', ["2026-08-14T03:00:00Z"], True),
+            ('< <tz value="-05:00"> at 2026-08-14T03:00:00Z </tz> -05:00 channel: bogus >', ["2026-08-14T03:00:00Z"], True),
+        ):
+            case = f"received: {STAMP} {p1_3_barrier_tail}"
+            with self.subTest(p1_3_barrier=p1_3_barrier_tail):
+                obs = u7_receipt.recognize(case, CHANNELS)
+                self.assertNotIn(STAMP, obs["instants"], obs)
+                self.assertEqual(obs["instants"], exp_inst, obs)
+                self.assertEqual(obs["invalid"], exp_inv, obs)
+                self.assertEqual(recognize_uncapped(case), obs)
+
+        # Safe controls for R25 [P1-2] & [P1-3] (pure non-zone XML & empty/non-zone long FW containers stay accepted).
+        for safe_r25 in (
+            "\uff3b" + " " * 63 + "\uff3d",
+            "\uff3b " + "() " * 25 + "\uff3d",
+            "\uff3b" + " " * 60 + "tz \uff3d",
+            "\uff3b" + " " * 60 + "tz \uff3d foo",
+            "\uff3b" + " " * 55 + '"UTC", "member_web"\uff3d',
+            "< <tz>foo</tz> >",
+            "< <tz><span>foo</tz> >",
+            "< <><tz>foo</tz> >",
+            "< <tz>foo</tz> <tz>bar</tz> >",
+            "\uff3b <tz>foo</tz> \uff3d",
+            "\uff3b <tz><span>foo</tz> \uff3d",
+            "\uff3b <><tz>foo</tz> \uff3d",
+            "\uff3b <tz>foo</tz> <tz>bar</tz> \uff3d",
+            '"<tz><span>foo</tz>"',
+            '"<><tz>foo</tz>"',
+            '"<tz><ut><ut>foo</tz>"',
+            '"<tz>foo</tz> <tz>bar</tz>"',
+        ):
+            case = f"received: {STAMP} {safe_r25}"
+            with self.subTest(safe_r25=safe_r25[:64]):
                 obs = u7_receipt.recognize(case, CHANNELS)
                 self.assertEqual(obs["instants"], [STAMP], obs)
                 self.assertFalse(obs["invalid"], obs)
