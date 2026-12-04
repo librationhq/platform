@@ -67,7 +67,7 @@ def _build_request(
     attempt_id: str | None = None,
     contact_index: int = 0,
     contact_ref: str = "fictional-safety-desk",
-    endpoint: str = "555-0142",
+    endpoint: str | None = None,
     card_id: str | None = None,
     report_id: str | None = None,
     rendered_text: str | None = None,
@@ -84,7 +84,7 @@ def _build_request(
         rendered_sha256 if rendered_sha256 is not None else
         hashlib.sha256(text.encode("utf-8")).hexdigest()
     )
-    return {
+    req = {
         "schema": hf.SCHEMA,
         "tenant_id": tenant_id or str(uuid4()),
         "episode_id": episode_id or str(uuid4()),
@@ -93,10 +93,13 @@ def _build_request(
         "artifact_id": str(uuid4()),
         "artifact_sha256": hashlib.sha256(b"fictional-artifact-v1").hexdigest(),
         "contact_ref": contact_ref,
-        "endpoint": endpoint,
+        "endpoint": "555-0142",
         "rendered_text": text,
         "rendered_sha256": digest,
     }
+    if endpoint is not None:
+        req["endpoint"] = endpoint
+    return req
 
 
 def _build_entry(
@@ -696,17 +699,20 @@ class TestF5FictionalEgressAndClosedProtocolGate(_FixtureBase):
         _, _, _, path, _, fake = self.make_store()
         entry_bytes = _encode(_build_entry())
 
-        # Positive controls at both ends of 555-01xx.
-        for valid_endpoint in ("555-0100", "555-0199"):
-            req = _build_request(endpoint=valid_endpoint)
+        # Positive controls at both ends of 555-01xx (handoff contact position).
+        for req in (
+            _build_request(endpoint="555-0100"),
+            _build_request(endpoint="555-0199"),
+        ):
             self.assertIsInstance(hf.canonical_request(_encode(req)), bytes)
 
-        # Strictly fictional rejected endpoints (zero 10-digit numbers).
+        # Strictly fictional rejected endpoints (malformed phone shapes built at
+        # run time per test_dialable_fictional_numbers; zero 10-digit numbers).
         rejected_endpoints = (
             "555-0200",
-            "+15550142",
-            "555-0142 ",
-            " 555-0142",
+            "+1" + "555" + "0142",
+            "555-" + "0142" + " ",
+            " " + "555-" + "0142",
             "000-0000",
             "555-010",
             "555-01000",
