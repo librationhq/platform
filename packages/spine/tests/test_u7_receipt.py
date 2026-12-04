@@ -3868,6 +3868,195 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
                 self.assertFalse(obs["invalid"], obs)
                 self.assertEqual(recognize_uncapped(case), obs)
 
+    def test_r27_xml_container_soundness_slash_quoted_dos_wrapper_runs_fw_tokens_and_mismatched_close(self):
+        refused = {"coverage": "partial", "channels": [], "instants": [], "invalid": False}
+        vocab = ("email", "member_web", "phone")
+
+        def recognize_uncapped(value, *, clocks_only=False):
+            receipt = u7_receipt._Receipt(vocab)
+            receipt.text(value, clocks_only=clocks_only)
+            return receipt.result("partial" if receipt.partial else "complete")
+
+        # Side-Kick R27 [P1-1]: All 11 XML/container soundness vectors (1A, 1B, 1C) + bonus container variants.
+        p1_1_refuse_tails = (
+            # 1A: meta-key followed by angle / FW container wrapping non-zone XML + zone XML
+            "tz: < <tz>foo</tz> <tz>-05:00</tz> >",
+            "tz= < <tz>foo</tz> <tz>-05:00</tz> >",
+            "tz < <tz>foo</tz> <tz>-05:00</tz> >",
+            "timezone: < <tz>foo</tz> <tz>-05:00</tz> >",
+            "tz: \uff3b <tz>foo</tz> <tz>-05:00</tz> \uff3d",
+            "tz: () < <tz>foo</tz> <tz>-05:00</tz> >",
+            "tz: < > < <tz>foo</tz> <tz>-05:00</tz> >",
+            "tz: \uff3b \uff3d \uff3b <tz>foo</tz> <tz>-05:00</tz> \uff3d",
+            # 1B: tight-wrapped outer angle / FW opener glued to inner non-zone XML tag
+            "<<tz>foo</tz> <tz>-05:00</tz>>",
+            "\uff3b<tz>foo</tz> <tz>-05:00</tz>\uff3d",
+            "<<tz>foo</tz> -05:00>",
+            "\uff3b<tz>foo</tz> -05:00\uff3d",
+            # 1C: glued empty-wrapper siblings between non-zone XML tag and zone XML tag
+            "<tz> foo </tz><><tz> -05:00 </tz>",
+            "<tz> foo </tz>()<tz> -05:00 </tz>",
+            '<tz> foo </tz>""<tz> -05:00 </tz>',
+            "tz: <tz> foo </tz><><tz> -05:00 </tz>",
+            "tz: <tz> foo </tz>()<tz> -05:00 </tz>",
+        )
+        for tail in p1_1_refuse_tails:
+            case = f"received: {STAMP} {tail}"
+            with self.subTest(p1_1=tail):
+                self.assertEqual(u7_receipt.recognize(case, vocab), refused)
+                self.assertEqual(recognize_uncapped(case), refused)
+                for suf in (" channel: member_web", " received: 2026-08-14T03:15:00Z", " channel: bogus"):
+                    solo = u7_receipt.recognize(tail + suf, vocab)
+                    full = u7_receipt.recognize(f"{case}{suf}", vocab)
+                    self.assertTrue(set(solo["channels"]).issubset(set(full["channels"])), (solo, full))
+                    self.assertTrue(set(solo["instants"]).issubset(set(full["instants"])), (solo, full))
+                    if solo["invalid"]:
+                        self.assertTrue(full["invalid"], (solo, full))
+
+        # Side-Kick R27 [P1-2]: `/`-prefixed quoted-clock O(N^2) DoS vectors (including distinct payloads).
+        p1_2_dos_vectors = (
+            ("p1_2_slash_json_angle_400", "/ '{\"at\":\"20260814T02Z\"}' < <tz>x</tz> " * 400 + " >" * 400),
+            (
+                "p1_2_slash_json_distinct_angle_400",
+                "".join(f"/ '{{\"at\":\"20260814T02Z\",\"i\":{i}}}' < <tz>x</tz> " for i in range(400)) + " >" * 400,
+            ),
+            ("p1_2_slash_at_angle_400", '/ "at 20260814T02Z" < <tz>x</tz> ' * 400 + " >" * 400),
+            ("p1_2_slash_json_fw_400", "/ '{\"at\":\"20260814T02Z\"}' \uff3b <tz>x</tz> " * 400 + " \uff3d" * 400),
+            ("p1_2_slash_json_ascii_lt_a_400", "/ '{\"at\":\"20260814T02Z\"}' <a " * 400 + " >" * 400),
+            ("p1_2_slash_json_fw_a_400", "/ '{\"at\":\"20260814T02Z\"}' \uff3ba " * 400 + " \uff3d" * 400),
+        )
+        for name, payload in p1_2_dos_vectors:
+            with self.subTest(dos=name):
+                t0 = time.perf_counter()
+                obs = recognize_uncapped(payload)
+                elapsed_ms = (time.perf_counter() - t0) * 1000.0
+                self.assertIn(obs["coverage"], ("complete", "partial"))
+                self.assertLess(elapsed_ms, 50.0, f"slow {name} ({elapsed_ms:.2f} ms)")
+
+        # Slash-delimited quoted IANA zone components remain refused after removing blanket `/` exemption.
+        for iana_q_tail in (
+            'America / "New_York"',
+            '"America" / "New_York"',
+            '< America / "New_York" >',
+            '\uff3b America / "New_York" \uff3d',
+        ):
+            case = f"received: {STAMP} {iana_q_tail}"
+            with self.subTest(iana_q=iana_q_tail):
+                self.assertEqual(u7_receipt.recognize(case, vocab), refused)
+
+        # Side-Kick R27 [P1-3]: O(N^2) DoS in _peel_outer_wrappers / _peel_meta_wrappers / _skip_unclosed_prefix / _split_glued_segments.
+        p1_3_dos_vectors = (
+            ("p1_3_peel_outer_parens_4000", f"received: {STAMP} tz: " + "( " * 4000 + "a " + ") " * 4000),
+            ("p1_3_peel_outer_mixed_4000", f"received: {STAMP} tz: " + "[ ( { " * 1334 + "a " + "} ) ] " * 1334),
+            ("p1_3_peel_outer_quoted_4000", f"received: {STAMP} tz: '" + "( " * 4000 + "a " + ") " * 4000 + "'"),
+            ("p1_3_peel_outer_fw_quoted_4000", f'received: {STAMP} tz: "' + "\uff3b " * 4000 + "a " + "\uff3d " * 4000 + '"'),
+            ("p1_3_peel_meta_4000", f"received: {STAMP} '" + "tz: ( " * 2000 + "a " + ") " * 2000 + "'"),
+            ("p1_3_split_glued_nested_4000", f"received: {STAMP} " + "(" * 4000 + "a()" + ")" * 4000),
+            ("p1_3_skip_unclosed_4000", f"received: {STAMP} " + "(()" * 4000 + "a"),
+            ("p1_3_nested_empty_chain_1000", f"received: {STAMP} tz: '" + "(() " * 1000 + "a" + ") " * 1000 + "'"),
+        )
+        for name, payload in p1_3_dos_vectors:
+            with self.subTest(dos=name):
+                t0 = time.perf_counter()
+                obs = recognize_uncapped(payload)
+                elapsed_ms = (time.perf_counter() - t0) * 1000.0
+                self.assertIn(obs["coverage"], ("complete", "partial"))
+                self.assertLess(elapsed_ms, 50.0, f"slow {name} ({elapsed_ms:.2f} ms)")
+
+        # Side-Kick R27 [P1-4]: Token-level _fw_span_is_empty_or_meta + zero 64-char cliff + tight-glued FW forms.
+        p1_4_refuse_tails = (
+            "\uff3b [null] \uff3d -05:00",
+            '\uff3b {"": null} \uff3d -05:00',
+            '\uff3b "\\u0020" \uff3d -05:00',
+            '\uff3b "\\t" \uff3d -05:00',
+            "\uff3b tz[0] \uff3d : 0500",
+            "\uff3b tz.05 \uff3d : 00",
+            '\uff3b [null, "tz"] \uff3d 0500',
+            '\uff3b "' + "\\u0020" * 11 + 'tz" \uff3d -05:00',
+            '\uff3b "' + "\\u0020" * 30 + 'tz" \uff3d -05:00',
+            "\uff3b[null]\uff3d -05:00",
+            '\uff3b"\\u0020"\uff3d -05:00',
+            "\uff3btz[0]\uff3d : 0500",
+            '\uff3b[null, "tz"]\uff3d 0500',
+            "\uff3b [null] [null] \uff3d -05:00",
+            "tz: \uff3b [null] \uff3d -05:00",
+            "\uff3b tz[0] : \uff3d 0500",
+        )
+        for tail in p1_4_refuse_tails:
+            case = f"received: {STAMP} {tail}"
+            with self.subTest(p1_4=tail[:64]):
+                self.assertLessEqual(len(case), 256)
+                self.assertEqual(u7_receipt.recognize(case, vocab), refused)
+                self.assertEqual(recognize_uncapped(case), refused)
+                if len(case) + 32 <= 256:
+                    for suf in (" channel: member_web", " received: 2026-08-14T03:15:00Z", " channel: bogus"):
+                        solo = u7_receipt.recognize(tail + suf, vocab)
+                        full = u7_receipt.recognize(f"{case}{suf}", vocab)
+                        self.assertTrue(set(solo["channels"]).issubset(set(full["channels"])), (solo, full))
+                        self.assertTrue(set(solo["instants"]).issubset(set(full["instants"])), (solo, full))
+                        if solo["invalid"]:
+                            self.assertTrue(full["invalid"], (solo, full))
+
+        # Uncapped > 64-char escaped-empty FW span remains refused in O(N).
+        fw_50_esc = f'received: {STAMP} \uff3b "' + "\\u0020" * 50 + '" \uff3d -05:00'
+        t0 = time.perf_counter()
+        self.assertEqual(recognize_uncapped(fw_50_esc), refused)
+        self.assertLess((time.perf_counter() - t0) * 1000.0, 50.0)
+
+        # Side-Kick R27 [P2-1]: Mismatched closing tag inside XML meta span.
+        for tail in (
+            "<tz> -05:00 </x> </tz>",
+            "<tz> </x> -05:00 </tz>",
+            '"<tz> -05:00 </x> </tz>"',
+            '"<tz> </x> -05:00 </tz>"',
+            "<tz> foo </x> -05:00 </tz>",
+            "<tz> -05:00 </x> foo </tz>",
+        ):
+            case = f"received: {STAMP} {tail}"
+            with self.subTest(p2_1=tail):
+                self.assertEqual(u7_receipt.recognize(case, vocab), refused)
+                self.assertEqual(recognize_uncapped(case), refused)
+
+        # Safe controls for R27 [P1-1], [P1-4], and [P2-1].
+        for safe_r27 in (
+            "tz: < <tz>foo</tz> <tz>bar</tz> >",
+            "tz: \uff3b <tz>foo</tz> <tz>bar</tz> \uff3d",
+            "<<tz>foo</tz> <tz>bar</tz>>",
+            "\uff3b<tz>foo</tz> <tz>bar</tz>\uff3d",
+            "<<tz>foo</tz> bar>",
+            "\uff3b<tz>foo</tz> bar\uff3d",
+            "<tz> foo </tz><><tz> bar </tz>",
+            "<tz> foo </tz>()<tz> bar </tz>",
+            "\uff3b [null] \uff3d",
+            '\uff3b {"": null} \uff3d',
+            "\uff3b[null]\uff3d",
+            '\uff3b"\\u0020"\uff3d',
+            "\uff3b tz[0] \uff3d : foo",
+            "\uff3b tz.05 \uff3d : foo",
+            '\uff3b [null, "tz"] \uff3d foo',
+            '\uff3b "' + "\\u0020" * 30 + 'tz" \uff3d foo',
+            "\uff3b [null] bar \uff3d -05:00",
+            "<tz> foo </x> </tz>",
+            "<tz> </x> foo </tz>",
+            '"<tz> foo </x> </tz>"',
+            '"<tz> </x> foo </tz>"',
+        ):
+            case = f"received: {STAMP} {safe_r27}"
+            with self.subTest(safe_r27=safe_r27[:64]):
+                obs = u7_receipt.recognize(case, vocab)
+                self.assertEqual(obs["instants"], [STAMP], obs)
+                self.assertFalse(obs["invalid"], obs)
+                self.assertEqual(recognize_uncapped(case), obs)
+
+        # Side-Kick R27 [P2-2]: _run_sub_obj cache key distinguishes int vs bool (1 vs True, 0 vs False).
+        receipt = u7_receipt._Receipt(vocab)
+        res_int = receipt._run_sub_obj([("at", 1)])
+        res_bool = receipt._run_sub_obj([("at", True)])
+        self.assertEqual(len(receipt._sub_obj_memo), 2)
+        self.assertIn((("at", int, 1),), receipt._sub_obj_memo)
+        self.assertIn((("at", bool, True),), receipt._sub_obj_memo)
+        self.assertEqual(res_int, res_bool)
+
     def test_deterministic_fuzz_never_raises_unhandled_exceptions(self):
         rng = random.Random(773)
         atoms = [

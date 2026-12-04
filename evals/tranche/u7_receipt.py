@@ -419,12 +419,6 @@ def _tokens_with_spans(text):
                 colon_ok = mend == n or text[mend] != ":" or (mend + 1 == n or not ("0" <= text[mend + 1] <= "9"))
                 if colon_ok:
                     raw_lt = mo[0]
-                    if c1 == "/":
-                        tokens_append(("other", raw_lt))
-                        starts_append(pos)
-                        ends_append(mend)
-                        pos = mend
-                        continue
                     if "a" <= c1 <= "z" or "A" <= c1 <= "Z" or c1 == "_":
                         gt = raw_lt.find(">")
                         if (
@@ -1241,6 +1235,32 @@ _NON_EMPTY_WRAPPER_RUN_RE = re.compile(rf"[^{_char_class_from_chars(_EMPTY_WRAPP
 _NON_EMPTY_WRAPPER_ASCII_RUN_RE = re.compile(rf"[^{_char_class_from_chars(_EMPTY_WRAPPER_ASCII)}]+", re.ASCII)
 
 
+def _build_non_empty_wrapper_runs(text):
+    """Precompute sorted `(run_starts, run_ends)` of non-empty-wrapper runs in `text` in O(n)."""
+    if text.isascii():
+        folded = text
+        rx = _NON_EMPTY_WRAPPER_ASCII_RUN_RE
+    else:
+        folded = _fold_fullwidth_ascii(text)
+        rx = _NON_EMPTY_WRAPPER_RUN_RE
+    run_starts = []
+    run_ends = []
+    rs_append = run_starts.append
+    re_append = run_ends.append
+    for m in rx.finditer(folded):
+        rs_append(m.start())
+        re_append(m.end())
+    return run_starts, run_ends
+
+
+def _is_empty_wrapper_span(run_starts, run_ends, a, b):
+    """Return True in O(log n) iff `text[a:b]` contains only empty-wrapper characters."""
+    if a >= b:
+        return True
+    idx = bisect.bisect_right(run_ends, a)
+    return idx >= len(run_starts) or run_starts[idx] >= b
+
+
 def _peel_outer_wrappers(text, *, preserve_json_array=False):
     """Strip all consecutive full-span balanced `(...)`, `[...]`, and non-JSON `{...}` wrappers in O(n)."""
     text = _zstrip(text)
@@ -1258,41 +1278,52 @@ def _peel_outer_wrappers(text, *, preserve_json_array=False):
     has_angles = "<" in text and ">" in text
     angle_pairs = _compute_angle_closes(text) if has_angles else None
     angle_open_for_close = {c: o for o, c in angle_pairs.items()} if angle_pairs else None
+    pairs_get = pairs.get
+    open_for_close_get = open_for_close.get
+    empty_q_end_get = empty_q_end.get
+    empty_q_start_get = empty_q_start.get
+    noise_set = _WRAPPER_NOISE_SET
+    tnoise_set = _WRAPPER_TRAILING_NOISE_SET
+    ew_runs = None
     lo, hi = 0, len(text) - 1
     peeled_any = False
     json_fail_pos = -1
     while lo < hi:
         while lo <= hi:
-            if text[lo] in _WRAPPER_NOISE_SET:
+            while lo <= hi and text[lo] in noise_set:
                 if text[lo] == "<" and angle_pairs is not None and lo in angle_pairs:
                     break
                 lo += 1
-                continue
-            qend = empty_q_end.get(lo)
-            if qend is not None and qend <= hi:
-                lo = qend
-                continue
-            close = pairs.get(lo)
-            if close is not None and close < hi and _is_empty_wrapper(text[lo + 1:close]):
-                lo = close + 1
-                continue
-            break
-        while lo <= hi:
-            if text[hi] in _WRAPPER_TRAILING_NOISE_SET or (text[hi] in ")]}" and hi not in open_for_close):
+            while lo <= hi and (text[hi] in tnoise_set or (text[hi] in ")]}" and hi not in open_for_close)):
                 if text[hi] == ">" and angle_open_for_close is not None and hi in angle_open_for_close:
                     break
                 hi -= 1
+            if lo >= hi:
+                break
+            qend = empty_q_end_get(lo)
+            if qend is not None and qend <= hi:
+                lo = qend
                 continue
-            qstart = empty_q_start.get(hi)
+            close = pairs_get(lo)
+            if close is not None and close < hi:
+                if ew_runs is None:
+                    ew_runs = _build_non_empty_wrapper_runs(text)
+                if _is_empty_wrapper_span(ew_runs[0], ew_runs[1], lo + 1, close):
+                    lo = close + 1
+                    continue
+            qstart = empty_q_start_get(hi)
             if qstart is not None and qstart > lo:
                 hi = qstart - 1
                 continue
-            op = open_for_close.get(hi)
-            if op is not None and op > lo and _is_empty_wrapper(text[op + 1:hi]):
-                hi = op - 1
-                continue
+            op = open_for_close_get(hi)
+            if op is not None and op > lo:
+                if ew_runs is None:
+                    ew_runs = _build_non_empty_wrapper_runs(text)
+                if _is_empty_wrapper_span(ew_runs[0], ew_runs[1], op + 1, hi):
+                    hi = op - 1
+                    continue
             break
-        if lo >= hi or pairs.get(lo) != hi:
+        if lo >= hi or pairs_get(lo) != hi:
             break
         if text[lo] == "{" or (preserve_json_array and text[lo] == "["):
             if not (lo <= json_fail_pos <= hi):
@@ -1330,6 +1361,7 @@ def _peel_meta_wrappers(text, vocabulary_lower=frozenset()):
     has_angles = "<" in text and ">" in text
     angle_pairs = _compute_angle_closes(text) if has_angles else None
     angle_open_for_close = {c: o for o, c in angle_pairs.items()} if angle_pairs else None
+    ew_runs = None
     lo, hi = 0, len(text) - 1
     peeled_any = False
     need_meta_value = False
@@ -1337,34 +1369,38 @@ def _peel_meta_wrappers(text, vocabulary_lower=frozenset()):
     json_fail_pos = -1
     while lo < hi:
         while lo <= hi:
-            if text[lo] in _WRAPPER_NOISE_SET:
+            while lo <= hi and text[lo] in _WRAPPER_NOISE_SET:
                 if text[lo] == "<" and angle_pairs is not None and lo in angle_pairs:
                     break
                 lo += 1
-                continue
+            while lo <= hi and (text[hi] in _WRAPPER_TRAILING_NOISE_SET or (text[hi] in ")]}" and hi not in open_for_close)):
+                if text[hi] == ">" and angle_open_for_close is not None and hi in angle_open_for_close:
+                    break
+                hi -= 1
+            if lo >= hi:
+                break
             qend = empty_q_end.get(lo)
             if qend is not None and qend <= hi:
                 lo = qend
                 continue
             close = pairs.get(lo)
-            if close is not None and close < hi and _is_empty_wrapper(text[lo + 1:close]):
-                lo = close + 1
-                continue
-            break
-        while lo <= hi:
-            if text[hi] in _WRAPPER_TRAILING_NOISE_SET or (text[hi] in ")]}" and hi not in open_for_close):
-                if text[hi] == ">" and angle_open_for_close is not None and hi in angle_open_for_close:
-                    break
-                hi -= 1
-                continue
+            if close is not None and close < hi:
+                if ew_runs is None:
+                    ew_runs = _build_non_empty_wrapper_runs(text)
+                if _is_empty_wrapper_span(ew_runs[0], ew_runs[1], lo + 1, close):
+                    lo = close + 1
+                    continue
             qstart = empty_q_start.get(hi)
             if qstart is not None and qstart > lo:
                 hi = qstart - 1
                 continue
             op = open_for_close.get(hi)
-            if op is not None and op > lo and _is_empty_wrapper(text[op + 1:hi]):
-                hi = op - 1
-                continue
+            if op is not None and op > lo:
+                if ew_runs is None:
+                    ew_runs = _build_non_empty_wrapper_runs(text)
+                if _is_empty_wrapper_span(ew_runs[0], ew_runs[1], op + 1, hi):
+                    hi = op - 1
+                    continue
             break
         if lo >= hi:
             break
@@ -1416,9 +1452,12 @@ def _peel_meta_wrappers(text, vocabulary_lower=frozenset()):
                 k = qend
                 continue
             close = pairs.get(k)
-            if close is not None and close < hi and _is_empty_wrapper(text[k + 1:close]):
-                k = close + 1
-                continue
+            if close is not None and close < hi:
+                if ew_runs is None:
+                    ew_runs = _build_non_empty_wrapper_runs(text)
+                if _is_empty_wrapper_span(ew_runs[0], ew_runs[1], k + 1, close):
+                    k = close + 1
+                    continue
             break
         if k > hi or text[k] not in ("(", "[", "{"):
             break
@@ -1542,7 +1581,10 @@ def _peel_quotes_and_wrappers(text, *, preserve_json_array=False):
 def _is_empty_wrapper(text):
     if text.isascii():
         return not text.strip(_EMPTY_WRAPPER_ASCII)
-    return not _fold_fullwidth_ascii(text).strip(_EMPTY_WRAPPER_ALL)
+    folded = _fold_fullwidth_ascii(text)
+    if folded.isascii():
+        return not folded.strip(_EMPTY_WRAPPER_ASCII)
+    return not folded.strip(_EMPTY_WRAPPER_ALL)
 
 
 def _is_empty_json_container(val):
@@ -1667,7 +1709,40 @@ def _is_empty_wrapper_token(tok):
     if tk in ("array", "object"):
         return _is_empty_json_container(tr)
     if tk in ("unknown", "other"):
-        return _is_empty_wrapper(tr)
+        if _is_empty_wrapper(tr):
+            return True
+        s = tr if tr.isascii() else _fold_fullwidth_ascii(tr)
+        if len(s) >= 2 and (s[0] in _WRAPPER_START_SET or s[-1] in _WRAPPER_NOISE_SET) and (
+            '"' in s or "\\" in s or "null" in s
+        ):
+            if s[0] in "([{" or s[-1] in ")]}":
+                pairs = _compute_matching_closes(s)
+                open_for_close = {c: o for o, c in pairs.items()}
+                lo, hi = 0, len(s) - 1
+                while lo <= hi:
+                    if s[lo] in _WRAPPER_NOISE_SET or (s[lo] in "([{" and lo not in pairs):
+                        lo += 1
+                        continue
+                    break
+                while lo <= hi:
+                    if s[hi] in _WRAPPER_TRAILING_NOISE_SET or (s[hi] in ")]}" and hi not in open_for_close):
+                        hi -= 1
+                        continue
+                    break
+                if lo > hi:
+                    return True
+                if lo > 0 or hi < len(s) - 1:
+                    s = s[lo:hi + 1]
+            inner = _peel_quotes_and_wrappers(s, preserve_json_array=True)
+            if _is_empty_wrapper(inner):
+                return True
+            if inner.startswith(("{", "[")):
+                try:
+                    val, end = _JSON.raw_decode(inner, 0)
+                except (ValueError, RecursionError):
+                    return False
+                return end == len(inner) and _is_empty_json_container(val)
+        return False
     if tk == "quoted":
         if _is_empty_wrapper(tr):
             return True
@@ -1681,6 +1756,25 @@ def _is_empty_wrapper_token(tok):
                 return False
             return end == len(inner) and _is_empty_json_container(val)
     return False
+
+
+def _extract_wrapped_array_from_text(tr):
+    """If `tr` (after fullwidth folding & wrapper peeling) is a JSON array wrapping a single string, return it."""
+    if not tr:
+        return None
+    s = tr if tr.isascii() else _fold_fullwidth_ascii(tr)
+    if "[" not in s:
+        return None
+    inner = _peel_quotes_and_wrappers(s, preserve_json_array=True)
+    if not inner.startswith("["):
+        return None
+    try:
+        val, end = _JSON.raw_decode(inner, 0)
+    except (ValueError, RecursionError):
+        return None
+    if end == len(inner) and isinstance(val, list):
+        return _extract_wrapped_array_string(val)
+    return None
 
 
 def _clean_meta_key(raw):
@@ -1816,6 +1910,8 @@ def _scan_xml_meta_tags(text, vocabulary_lower=frozenset()):
     pos = 0
     saw_any = False
     has_trailing = False
+    tail_pos = None
+    spaced_trailing = False
     while pos < n:
         if not stack:
             before_ws = pos
@@ -1852,13 +1948,17 @@ def _scan_xml_meta_tags(text, vocabulary_lower=frozenset()):
                         if saw_any:
                             break
                         return None
-                    if glued_after_tag:
+                    if saw_any:
                         has_trailing = True
+                        tail_pos = pos
+                        spaced_trailing = not glued_after_tag
                         break
                     return None
             if parsed is None:
-                if glued_after_tag:
+                if saw_any:
                     has_trailing = True
+                    tail_pos = pos
+                    spaced_trailing = not glued_after_tag
                     break
                 return None
             kind, tag, attr_str, nxt_pos = parsed
@@ -1955,11 +2055,19 @@ def _scan_xml_meta_tags(text, vocabulary_lower=frozenset()):
                     stack[-1][4] = True
                 stack[-1][1] = nxt_pos
                 pos = nxt_pos
+            elif kind == "close":
+                if lt > stack[-1][1]:
+                    chunk = _zstrip(s[stack[-1][1]:lt])
+                    if chunk:
+                        leaf_texts.append((chunk, stack[-1][1], stack[-1][0].rsplit(":", 1)[-1]))
+                        stack[-1][4] = True
+                stack[-1][1] = nxt_pos
+                pos = nxt_pos
             else:
                 pos = lt + 1
     if stack or not saw_any:
         return None
-    return leaf_texts, attr_strs, has_trailing
+    return leaf_texts, attr_strs, has_trailing, (s[tail_pos:] if tail_pos is not None else None), spaced_trailing
 
 
 def _xml_attr_is_zone(attr_name, val, vocabulary_lower, _depth, _memo):
@@ -1998,7 +2106,15 @@ def _check_xml_meta_tags(text, vocabulary_lower=frozenset(), *, _depth=0, _fail_
         if _memo is not None and _fail_out is None:
             _memo[("xml", text)] = None
         return None
-    leaf_texts, attr_strs, has_trailing = scanned
+    leaf_texts, attr_strs, has_trailing, tail_text, spaced_trailing = scanned
+    if spaced_trailing:
+        if tail_text and _is_zone_text(tail_text, vocabulary_lower, _depth=_depth + 1, _memo=_memo):
+            if _memo is not None and _fail_out is None:
+                _memo[("xml", text)] = True
+            return True
+        if _memo is not None and _fail_out is None:
+            _memo[("xml", text)] = None
+        return None
     for attr_str in attr_strs:
         for m in _XML_ATTR_RE.finditer(attr_str):
             if _xml_attr_is_zone(m.group("name"), m.group("val"), vocabulary_lower, _depth, _memo):
@@ -2020,6 +2136,10 @@ def _check_xml_meta_tags(text, vocabulary_lower=frozenset(), *, _depth=0, _fail_
             if first_fail_pos is None:
                 first_fail_pos = chunk_pos
         if has_trailing:
+            if tail_text and _is_zone_text(tail_text, vocabulary_lower, _depth=_depth + 1, _memo=_memo):
+                if _memo is not None and _fail_out is None:
+                    _memo[("xml", text)] = True
+                return True
             if _memo is not None and _fail_out is None:
                 _memo[("xml", text)] = None
             return None
@@ -2029,6 +2149,10 @@ def _check_xml_meta_tags(text, vocabulary_lower=frozenset(), *, _depth=0, _fail_
             _memo[("xml", text)] = False
         return False
     if has_trailing:
+        if tail_text and _is_zone_text(tail_text, vocabulary_lower, _depth=_depth + 1, _memo=_memo):
+            if _memo is not None and _fail_out is None:
+                _memo[("xml", text)] = True
+            return True
         if _memo is not None and _fail_out is None:
             _memo[("xml", text)] = None
         return None
@@ -2214,12 +2338,20 @@ def _compute_xml_meta_spans(
             top[4] |= has_za
             top[1] = nxt_pos
             pos = nxt_pos
+        elif kind == "close":
+            top = stack[-1]
+            if lt > top[1]:
+                _add_leaf(top, s_fold[top[1]:lt], top[8])
+            top[1] = nxt_pos
+            pos = nxt_pos
         else:
-            pos = nxt_pos if kind == "close" else lt + 1
+            pos = lt + 1
     return s_fold, span_end_by_char, span_info
 
 
-def _resolve_xml_meta_span(s_fold, span_end_by_char, span_info, tokens, starts, ends, idx):
+def _resolve_xml_meta_span(
+    s_fold, span_end_by_char, span_info, tokens, starts, ends, idx, *, src_text=None, _cache=None
+):
     """Map token `idx` to `(end_tok, is_zone, clean_end, has_zone_leaf)` in O(log n), or `None`."""
     if not span_end_by_char or idx >= len(tokens):
         return None
@@ -2237,6 +2369,7 @@ def _resolve_xml_meta_span(s_fold, span_end_by_char, span_info, tokens, starts, 
         return None
     comb_za, comb_leaf, comb_all, comb_zl = span_info[lt0]
     any_ok = comb_za or comb_zl or (comb_leaf and comb_all)
+    quote_before_lt0 = lt0 > starts[idx] and any(s_fold[p] in ('"', "'") for p in range(starts[idx], lt0))
     cur_end = first_end
     n_toks = len(tokens)
     while True:
@@ -2247,14 +2380,27 @@ def _resolve_xml_meta_span(s_fold, span_end_by_char, span_info, tokens, starts, 
             return None
         tok_hi = ends[end_t]
         if cur_end >= tok_hi:
-            return end_t + 1, any_ok or comb_za or comb_zl or (comb_leaf and comb_all), True, comb_zl
+            is_zone = any_ok or comb_za or comb_zl or (comb_leaf and comb_all)
+            clean_end = True
+            break
         rem_pos = cur_end
         while rem_pos < tok_hi and s_fold[rem_pos] in _ZSPACE_SET:
             rem_pos += 1
         if rem_pos >= tok_hi:
-            return end_t + 1, any_ok or comb_za or comb_zl or (comb_leaf and comb_all), True, comb_zl
-        if s_fold[rem_pos] == "<" and rem_pos in span_end_by_char:
-            sib_za, sib_leaf, sib_all, sib_zl = span_info[rem_pos]
+            is_zone = any_ok or comb_za or comb_zl or (comb_leaf and comb_all)
+            clean_end = True
+            break
+        orig_rem_pos = rem_pos
+        sib_pos = orig_rem_pos
+        while (
+            sib_pos < tok_hi
+            and sib_pos not in span_end_by_char
+            and s_fold[sib_pos] in _EMPTY_WRAPPER_ALL_SET
+            and not (quote_before_lt0 and s_fold[sib_pos] in ('"', "'"))
+        ):
+            sib_pos += 1
+        if sib_pos < tok_hi and s_fold[sib_pos] == "<" and sib_pos in span_end_by_char:
+            sib_za, sib_leaf, sib_all, sib_zl = span_info[sib_pos]
             if sib_za or sib_zl or (sib_leaf and sib_all):
                 any_ok = True
             comb_za |= sib_za
@@ -2262,10 +2408,34 @@ def _resolve_xml_meta_span(s_fold, span_end_by_char, span_info, tokens, starts, 
             if sib_leaf:
                 comb_leaf = True
                 comb_all &= sib_all
-            cur_end = span_end_by_char[rem_pos]
+            cur_end = span_end_by_char[sib_pos]
             continue
-        clean_end = all(ch in _WRAPPER_TRAILING_NOISE_SET or ch in ")]}" for ch in s_fold[rem_pos:tok_hi])
-        return end_t + 1, any_ok or comb_za or comb_zl or (comb_leaf and comb_all), clean_end, comb_zl
+        is_zone = any_ok or comb_za or comb_zl or (comb_leaf and comb_all)
+        clean_end = all(ch in _WRAPPER_TRAILING_NOISE_SET or ch in ")]}" for ch in s_fold[orig_rem_pos:tok_hi])
+        break
+    if lt0 > starts[idx] and clean_end and not is_zone:
+        angle_pairs = None
+        fw_pairs = None
+        for p in range(starts[idx], lt0):
+            ch = s_fold[p]
+            if ch in ('"', "'"):
+                clean_end = False
+                break
+            if ch == "<":
+                if angle_pairs is None:
+                    angle_pairs = _get_cached_unquoted_angle_closes(s_fold, _cache)
+                cp = angle_pairs.get(p)
+                if cp is not None and cp >= cur_end:
+                    clean_end = False
+                    break
+            elif ch in ("(", "[", "{") and src_text is not None and not src_text.isascii() and src_text[p] != ch:
+                if fw_pairs is None:
+                    _, fw_pairs = _get_cached_fw_spans(src_text, starts, idx, _cache)
+                cp = fw_pairs.get(p)
+                if cp is not None and cp >= cur_end:
+                    clean_end = False
+                    break
+    return end_t + 1, is_zone, clean_end, comb_zl
 
 
 def _get_cached_s_fold(src_text, _cache=None):
@@ -2867,9 +3037,11 @@ def _is_zone_other(raw, vocabulary_lower=frozenset(), *, _depth=0, _memo=None):
     return res
 
 
-def _skip_unclosed_prefix(text, pos, pairs, limit=None):
+def _skip_unclosed_prefix(text, pos, pairs, limit=None, ew_runs=None):
     """Collapse unclosed openers/quotes, escaped quotes/backslashes/openers, empty wrappers, and noise in O(n)."""
     n = len(text) if limit is None else min(len(text), limit)
+    if ew_runs is None:
+        ew_runs = [None]
     while pos < n:
         ch = text[pos]
         if ch in _WRAPPER_NOISE_SET:
@@ -2888,7 +3060,9 @@ def _skip_unclosed_prefix(text, pos, pairs, limit=None):
                 if inner_close == n - 1:
                     pos += 1
                     break
-                if _is_empty_wrapper(text[pos + 2:inner_close]):
+                if ew_runs[0] is None:
+                    ew_runs[0] = _build_non_empty_wrapper_runs(text)
+                if _is_empty_wrapper_span(ew_runs[0][0], ew_runs[0][1], pos + 2, inner_close):
                     pos = inner_close + 1
                     continue
         if ch in ("(", "[", "{"):
@@ -2898,7 +3072,9 @@ def _skip_unclosed_prefix(text, pos, pairs, limit=None):
                 continue
             if inner_close == n - 1:
                 break
-            if _is_empty_wrapper(text[pos + 1:inner_close]):
+            if ew_runs[0] is None:
+                ew_runs[0] = _build_non_empty_wrapper_runs(text)
+            if _is_empty_wrapper_span(ew_runs[0][0], ew_runs[0][1], pos + 1, inner_close):
                 pos = inner_close + 1
                 continue
         if ch in ('"', "'"):
@@ -2908,7 +3084,9 @@ def _skip_unclosed_prefix(text, pos, pairs, limit=None):
                 continue
             if qend == n:
                 break
-            if _is_empty_wrapper(text[pos + 1:qend - 1]):
+            if ew_runs[0] is None:
+                ew_runs[0] = _build_non_empty_wrapper_runs(text)
+            if _is_empty_wrapper_span(ew_runs[0][0], ew_runs[0][1], pos + 1, qend - 1):
                 pos = qend
                 continue
         break
@@ -2953,6 +3131,7 @@ def _split_glued_segments(text):
     """Split a glued opaque token at quote/wrapper boundaries, iteratively flattening nested non-JSON wrappers in O(n)."""
     pairs, empty_q_end, empty_q_start = _compute_wrapper_spans(text)
     open_for_close = {c: o for o, c in pairs.items()}
+    ew_runs = [None]
     segs = []
     json_fail_pos = -1
     unclosed_q = set()
@@ -2976,7 +3155,7 @@ def _split_glued_segments(text):
                     lo_in, hi_in = pos + 1, close - 1
                     kept_json = False
                     while lo_in <= hi_in:
-                        lo_in = _skip_unclosed_prefix(text, lo_in, pairs, hi_in + 1)
+                        lo_in = _skip_unclosed_prefix(text, lo_in, pairs, hi_in + 1, ew_runs)
                         while lo_in <= hi_in:
                             if text[hi_in] in _WRAPPER_TRAILING_NOISE_SET or (
                                 text[hi_in] in ")]}" and hi_in not in open_for_close
@@ -2988,9 +3167,12 @@ def _split_glued_segments(text):
                                 hi_in = qstart - 1
                                 continue
                             op = open_for_close.get(hi_in)
-                            if op is not None and op > lo_in and _is_empty_wrapper(text[op + 1:hi_in]):
-                                hi_in = op - 1
-                                continue
+                            if op is not None and op > lo_in:
+                                if ew_runs[0] is None:
+                                    ew_runs[0] = _build_non_empty_wrapper_runs(text)
+                                if _is_empty_wrapper_span(ew_runs[0][0], ew_runs[0][1], op + 1, hi_in):
+                                    hi_in = op - 1
+                                    continue
                             break
                         if lo_in < hi_in and pairs.get(lo_in) == hi_in:
                             if text[lo_in] in ("{", "["):
@@ -3020,7 +3202,7 @@ def _split_glued_segments(text):
                         segs.append(("wrap", ""))
                     pos = close + 1
                 else:
-                    pos = _skip_unclosed_prefix(text, pos + 1, pairs, n)
+                    pos = _skip_unclosed_prefix(text, pos + 1, pairs, n, ew_runs)
                     if pos >= n:
                         break
                     if text[pos] not in ("(", "[", "{", '"', "'"):
@@ -3043,7 +3225,7 @@ def _split_glued_segments(text):
                     segs.append(("quote", text[pos:end]))
                     pos = end
                 else:
-                    pos = _skip_unclosed_prefix(text, pos + 1, pairs, n)
+                    pos = _skip_unclosed_prefix(text, pos + 1, pairs, n, ew_runs)
                     if pos >= n:
                         break
                     if text[pos] not in ("(", "[", "{", '"', "'"):
@@ -3265,13 +3447,18 @@ def _classify_token_key(tokens, idx, vocabulary_lower=frozenset(), *, _depth=0, 
     if tk in ("word", "quoted", "other", "unknown"):
         if tk == "other" and tr and tr[0] in "+-0123456789":
             return None
-        peeled = _clean_meta_key(tr)
+        cand_raw = tr
+        if tk in ("unknown", "other"):
+            arr_s = _extract_wrapped_array_from_text(tr)
+            if arr_s is not None:
+                cand_raw = arr_s
+        peeled = _clean_meta_key(cand_raw)
         lowered = peeled.lower()
         has_assign = idx + 1 < len(tokens) and tokens[idx + 1][0] == "assign"
         if lowered in _ZONE_META_KEYS and lowered not in vocabulary_lower:
             return "meta", (idx + 2 if has_assign else idx + 1), False
         if tk == "word" or has_assign:
-            ckind = _classify_compound_text(tr, peeled, vocabulary_lower, _depth=_depth, _memo=_memo)
+            ckind = _classify_compound_text(cand_raw, peeled, vocabulary_lower, _depth=_depth, _memo=_memo)
             if ckind == "meta_compound":
                 return ("meta", idx + 2, _zone_key_takes_digit_tail(peeled)) if has_assign else ("non_zone_compound", None, False)
             if ckind in ("zone", "simple_zone"):
@@ -3986,22 +4173,21 @@ def _compute_hard_nonzone_barriers(
                 ):
                     is_hard = True
         elif tk == "quoted":
-            if t == 0 or tokens[t - 1] != ("separator", "/"):
-                cached_q = quoted_hard.get(tr)
-                if cached_q is None:
-                    unq = _zstrip(_unquote(tr))
-                    if unq.lower() in _LABELS or (unq and "0" <= unq[0] <= "9" and _INSTANT.match(unq) is not None):
-                        cached_q = True
-                    elif (
-                        ("{" in tr or _CLOCK_WORD.search(tr) is not None)
-                        and not _is_empty_wrapper_token(tok)
-                        and not _is_zone_text(tr, vocabulary_lower, _memo=_memo)
-                    ):
-                        cached_q = True
-                    else:
-                        cached_q = False
-                    quoted_hard[tr] = cached_q
-                is_hard = cached_q
+            cached_q = quoted_hard.get(tr)
+            if cached_q is None:
+                unq = _zstrip(_unquote(tr))
+                if unq.lower() in _LABELS or (unq and "0" <= unq[0] <= "9" and _INSTANT.match(unq) is not None):
+                    cached_q = True
+                elif (
+                    ("{" in tr or _CLOCK_WORD.search(tr) is not None)
+                    and not _is_empty_wrapper_token(tok)
+                    and not _is_zone_text(tr, vocabulary_lower, _memo=_memo)
+                ):
+                    cached_q = True
+                else:
+                    cached_q = False
+                quoted_hard[tr] = cached_q
+            is_hard = cached_q
         if is_hard:
             all_hard.append(t)
             sc = tok_scope[t]
@@ -4369,47 +4555,55 @@ def _fw_span_fast_xml_result(
     return None
 
 
-def _get_cached_non_empty_wrapper_idx(s_fold, _cache):
+def _get_cached_non_empty_tok_idx(tokens, _cache=None):
     if _cache is not None:
-        data = _cache.get("non_empty_wrapper_idx")
+        data = _cache.get("non_empty_tok_idx")
         if data is not None:
             return data
-    rx = _NON_EMPTY_WRAPPER_ASCII_RUN_RE if s_fold.isascii() else _NON_EMPTY_WRAPPER_RUN_RE
-    run_starts = []
-    run_ends = []
-    rs_append = run_starts.append
-    re_append = run_ends.append
-    for m in rx.finditer(s_fold):
-        rs_append(m.start())
-        re_append(m.end())
-    data = (run_starts, run_ends)
+    data = [t for t, tok in enumerate(tokens) if not _is_empty_wrapper_token(tok)]
     if _cache is not None:
-        _cache["non_empty_wrapper_idx"] = data
+        _cache["non_empty_tok_idx"] = data
     return data
 
 
-def _fw_span_is_empty_or_meta(s_fold, op_pos, close_end, _cache=None):
-    """Return True in O(1)/O(log n) iff `s_fold[op_pos:close_end]` is an empty wrapper or peels to a `_ZONE_META_KEYS` key."""
-    if op_pos >= close_end:
+def _fw_span_is_empty_or_meta(tokens, idx, fw_end, vocabulary_lower, *, _memo=None, _cache=None):
+    """Return True in O(log n) iff `tokens[idx:fw_end]` is empty wrappers or a single meta key (simple or compound)."""
+    if idx >= fw_end:
         return True
-    if close_end - op_pos > 128 and (_cache is None or "non_empty_wrapper_idx" not in _cache):
-        rx = _NON_EMPTY_WRAPPER_ASCII_RUN_RE if s_fold.isascii() else _NON_EMPTY_WRAPPER_RUN_RE
-        m1 = rx.search(s_fold, op_pos, op_pos + 64)
-        if m1 is not None:
-            m2 = rx.search(s_fold, close_end - 64, close_end)
-            if m2 is not None and m2.start() - m1.start() > 64:
-                return False
-    run_starts, run_ends = _get_cached_non_empty_wrapper_idx(s_fold, _cache)
-    idx = bisect.bisect_right(run_ends, op_pos)
-    if idx >= len(run_starts) or run_starts[idx] >= close_end:
+    non_empty = _get_cached_non_empty_tok_idx(tokens, _cache)
+    p0 = bisect.bisect_left(non_empty, idx)
+    p1 = bisect.bisect_left(non_empty, fw_end)
+    count = p1 - p0
+    if count == 0:
         return True
-    first_p = op_pos if op_pos > run_starts[idx] else run_starts[idx]
-    idx2 = bisect.bisect_left(run_starts, close_end) - 1
-    end_m1 = close_end - 1
-    last_p = end_m1 if end_m1 < run_ends[idx2] else (run_ends[idx2] - 1)
-    if last_p - first_p > 64:
+    if count > 2:
         return False
-    return _clean_meta_key(s_fold[first_p:last_p + 1]).lower() in _ZONE_META_KEYS
+    t0 = non_empty[p0]
+    if count == 2:
+        t1 = non_empty[p0 + 1]
+        if tokens[t1][0] != "assign":
+            return False
+        has_trailing_assign = True
+    else:
+        has_trailing_assign = p1 < len(non_empty) and tokens[non_empty[p1]][0] == "assign"
+    classified = _classify_token_key(tokens, t0, vocabulary_lower, _memo=_memo)
+    if classified is not None and classified[0] == "meta":
+        return True
+    if has_trailing_assign:
+        tk0, tr0 = tokens[t0]
+        meta_cand = None
+        if tk0 in ("word", "quoted", "other", "unknown"):
+            meta_cand = _extract_wrapped_array_from_text(tr0) if tk0 in ("unknown", "other") else None
+            if meta_cand is None:
+                meta_cand = tr0
+        elif tk0 == "array":
+            meta_cand = _extract_wrapped_array_string(tr0)
+        if meta_cand is not None:
+            peeled = _clean_meta_key(meta_cand)
+            ckind = _classify_compound_text(meta_cand, peeled, vocabulary_lower, _memo=_memo)
+            if ckind in ("meta_simple", "meta_compound"):
+                return True
+    return False
 
 
 def _matches_html_numeric_tag(s_fold, starts, ends, idx):
@@ -4483,8 +4677,9 @@ def _is_empty_key(raw):
     return isinstance(raw, str) and not raw.strip(_ZSPACE_CHARS + "'\"")
 
 
-def _skip_zone_value_prefix(tokens, idx):
+def _skip_zone_value_prefix(tokens, idx, *, src_text=None, starts=None, ends=None, _cache=None):
     """Advance past empty wrappers, empty keys/opaque keys, assigns, and `/` before a zone value."""
+    has_src = src_text is not None and starts is not None and ends is not None
     while idx < len(tokens):
         tk, tr = tokens[idx]
         if tk == "key" and _is_empty_wrapper(_decode_key_raw(tr)):
@@ -4495,7 +4690,17 @@ def _skip_zone_value_prefix(tokens, idx):
             if lhs and _is_empty_wrapper(lhs):
                 idx += 1
                 continue
-        if tk == "assign" or (tk == "separator" and tr == "/") or _is_empty_wrapper_token(tokens[idx]):
+        if tk == "assign" or (tk == "separator" and tr == "/"):
+            idx += 1
+            continue
+        if _is_empty_wrapper_token(tokens[idx]):
+            if has_src and tk in ("other", "opaque_key", "unknown"):
+                if tk in ("other", "opaque_key") and "<" in tr and idx in _get_cached_angle_ends(tokens, idx, _cache):
+                    break
+                if not src_text.isascii() and not tr.isascii():
+                    s_fold_fw, fw_pairs = _get_cached_fw_spans(src_text, starts, idx, _cache)
+                    if _resolve_fw_container_span(s_fold_fw, fw_pairs, tokens, starts, ends, idx) is not None:
+                        break
             idx += 1
             continue
         break
@@ -4529,7 +4734,7 @@ def _is_zone_value_at(
     classified = None
     has_src = src_text is not None and starts is not None and ends is not None
     while True:
-        idx = _skip_zone_value_prefix(tokens, idx)
+        idx = _skip_zone_value_prefix(tokens, idx, src_text=src_text, starts=starts, ends=ends, _cache=_cache)
         if idx >= len(tokens):
             return False
         if has_src and tokens[idx][0] in ("other", "opaque_key", "unknown") and (
@@ -4539,7 +4744,7 @@ def _is_zone_value_at(
                 src_text, starts, idx, vocabulary_lower, _memo=_memo, _cache=_cache
             )
             resolved_xml = _resolve_xml_meta_span(
-                s_fold_xml, xml_end_by_char, xml_span_info, tokens, starts, ends, idx
+                s_fold_xml, xml_end_by_char, xml_span_info, tokens, starts, ends, idx, src_text=src_text, _cache=_cache
             )
             if resolved_xml is not None:
                 _, ok_xml, clean_end, has_zone_leaf = resolved_xml
@@ -4558,7 +4763,9 @@ def _is_zone_value_at(
                 if fw_span_ok is not None and (idx, fw_end) in fw_span_ok:
                     if fw_span_ok[(idx, fw_end)]:
                         return True
-                    if fw_end > idx + 1 and not _fw_span_is_empty_or_meta(s_fold_fw, op_pos, close_end, _cache):
+                    if fw_end > idx + 1 and not _fw_span_is_empty_or_meta(
+                        tokens, idx, fw_end, vocabulary_lower, _memo=_memo, _cache=_cache
+                    ):
                         return False
                 else:
                     hard_data = _get_cached_hard_barriers(
@@ -4602,7 +4809,9 @@ def _is_zone_value_at(
                             blocked_fw = fb_pos < len(fw_barriers) and fw_barriers[fb_pos] < fw_end
                         if blocked_fw:
                             fw_span_ok[(idx, fw_end)] = False
-                            if fw_end > idx + 1 and not _fw_span_is_empty_or_meta(s_fold_fw, op_pos, close_end, _cache):
+                            if fw_end > idx + 1 and not _fw_span_is_empty_or_meta(
+                                tokens, idx, fw_end, vocabulary_lower, _memo=_memo, _cache=_cache
+                            ):
                                 return False
                         else:
                             fw_fail = [] if fw_barriers is not None else None
@@ -4627,7 +4836,9 @@ def _is_zone_value_at(
                                         bisect.insort(fw_barriers, fail_t)
                                 elif fw_end - 1 > idx:
                                     bisect.insort(fw_barriers, fw_end - 1)
-                            if fw_end > idx + 1 and not _fw_span_is_empty_or_meta(s_fold_fw, op_pos, close_end, _cache):
+                            if fw_end > idx + 1 and not _fw_span_is_empty_or_meta(
+                                tokens, idx, fw_end, vocabulary_lower, _memo=_memo, _cache=_cache
+                            ):
                                 return False
         if (
             _angle_zone_span_end(
@@ -4644,6 +4855,9 @@ def _is_zone_value_at(
             is not None
         ):
             return True
+        if _is_empty_wrapper_token(tokens[idx]):
+            idx += 1
+            continue
         classified = _classify_token_key(tokens, idx, vocabulary_lower, _depth=_depth, _memo=_memo)
         if classified is not None and classified[0] == "meta":
             idx, allow_digit_tail = classified[1], classified[2]
@@ -4776,7 +4990,7 @@ def _zone_like_tail_end(
                 s_fold_xml, xml_end_by_char, xml_span_info = xml_span_data
                 resolved_xml = (
                     _resolve_xml_meta_span(
-                        s_fold_xml, xml_end_by_char, xml_span_info, tokens, starts, ends, j
+                        s_fold_xml, xml_end_by_char, xml_span_info, tokens, starts, ends, j, src_text=src_text, _cache=_cache
                     )
                     if xml_end_by_char
                     else None
@@ -4951,7 +5165,7 @@ def _zone_like_tail_end(
                         fw_start_checked = True
                         fw_start_end = None
                         fw_start_nonzone = fw_end > start + 1 and not _fw_span_is_empty_or_meta(
-                            s_fold_fw, op_pos, close_end, _cache
+                            tokens, j, fw_end, vocabulary_lower, _memo=_memo, _cache=_cache
                         )
                     break
                 has_barrier = _span_has_barrier(tokens, j, fw_end, vocabulary_lower, _cache, _memo=_memo)
@@ -4963,7 +5177,7 @@ def _zone_like_tail_end(
                             fw_start_end = fw_end if ok_fw_start else None
                             if not ok_fw_start:
                                 fw_start_nonzone = fw_end > start + 1 and not _fw_span_is_empty_or_meta(
-                                    s_fold_fw, op_pos, close_end, _cache
+                                    tokens, j, fw_end, vocabulary_lower, _memo=_memo, _cache=_cache
                                 )
                         else:
                             fast_fw = _fw_span_fast_xml_result(
@@ -5003,7 +5217,7 @@ def _zone_like_tail_end(
                                 fw_start_end = fw_end if ok_fw_start else None
                                 if not ok_fw_start:
                                     fw_start_nonzone = fw_end > start + 1 and not _fw_span_is_empty_or_meta(
-                                        s_fold_fw, op_pos, close_end, _cache
+                                        tokens, j, fw_end, vocabulary_lower, _memo=_memo, _cache=_cache
                                     )
                                     if fw_fail:
                                         fail_t = bisect.bisect_right(starts, op_pos + fw_fail[0]) - 1
@@ -5023,7 +5237,7 @@ def _zone_like_tail_end(
                         continue
                     if j == start:
                         fw_start_nonzone = fw_end > start + 1 and not _fw_span_is_empty_or_meta(
-                            s_fold_fw, op_pos, close_end, _cache
+                            tokens, j, fw_end, vocabulary_lower, _memo=_memo, _cache=_cache
                         )
                     break
                 fast_fw = _fw_span_fast_xml_result(
@@ -5075,7 +5289,7 @@ def _zone_like_tail_end(
                     continue
                 if j == start:
                     fw_start_nonzone = fw_end > start + 1 and not _fw_span_is_empty_or_meta(
-                        s_fold_fw, op_pos, close_end, _cache
+                        tokens, j, fw_end, vocabulary_lower, _memo=_memo, _cache=_cache
                     )
                 if fw_fail:
                     fail_t = bisect.bisect_right(starts, op_pos + fw_fail[0]) - 1
@@ -5486,11 +5700,14 @@ def _zone_like_tail_end(
         return start
     meta_cand = None
     if tok_kind in ("word", "quoted", "other", "unknown"):
-        meta_cand = tok_raw
+        meta_cand = _extract_wrapped_array_from_text(tok_raw) if tok_kind in ("unknown", "other") else None
+        if meta_cand is None:
+            meta_cand = tok_raw
     elif tok_kind == "array":
         meta_cand = _extract_wrapped_array_string(tok_raw)
     if meta_cand is not None:
-        meta_name = _clean_meta_key(meta_cand).lower()
+        key_peeled = _clean_meta_key(meta_cand)
+        meta_name = key_peeled.lower()
         if meta_name in _ZONE_META_KEYS and meta_name not in vocabulary_lower:
             if _is_zone_value_at(
                 tokens,
@@ -5504,6 +5721,26 @@ def _zone_like_tail_end(
                 _cache=_cache,
             ):
                 return start
+        elif start + 1 < len(tokens) and _is_empty_wrapper_token(tokens[start + 1]):
+            non_empty = _get_cached_non_empty_tok_idx(tokens, _cache)
+            next_pos = bisect.bisect_right(non_empty, start)
+            if next_pos < len(non_empty):
+                next_ne = non_empty[next_pos]
+                if tokens[next_ne][0] == "assign":
+                    ckind = _classify_compound_text(meta_cand, key_peeled, vocabulary_lower, _memo=_memo)
+                    if ckind == "meta_compound" and _is_zone_value_at(
+                        tokens,
+                        next_ne + 1,
+                        vocabulary_lower,
+                        allow_unsigned_clock=True,
+                        allow_digit_tail=_zone_key_takes_digit_tail(key_peeled),
+                        src_text=src_text,
+                        starts=starts,
+                        ends=ends,
+                        _memo=_memo,
+                        _cache=_cache,
+                    ):
+                        return start
     if (
         tok_kind == "word"
         and tok_raw.lower() not in (_LABELS | vocabulary_lower)
@@ -5583,7 +5820,7 @@ class _Receipt:
                     ok_hash = False
                     break
             if ok_hash:
-                obj_key = tuple(raw)
+                obj_key = tuple((k, type(v), v) for k, v in raw)
                 cached = self._sub_obj_memo.get(obj_key)
                 if cached is not None:
                     return cached
