@@ -7,6 +7,7 @@ from pathlib import Path
 import subprocess
 import sys
 import unittest
+from unittest.mock import patch
 import zipfile
 
 import runner_observation_test as window
@@ -196,6 +197,29 @@ class Supplement(unittest.TestCase):
         self.assertEqual(got.returncode, 0, got.stderr)
         pair = json.loads(got.stdout)
         self.assertEqual(pair["deciding"], {"run_id": 1, "attempt": 1})
+        self.observer_accepts(got.stdout)
+
+    def test_expected_fail_counts_match_but_cannot_turn_into_passes(self):
+        rows = ["Test Files  1 passed (1)", "Tests  2 passed | 1 expected fail | 1 skipped | 1 todo (5)"]
+        for role, job in (("hosted", 309), ("shadow", 209)):
+            self.data.write(self.folders[role] / f"{job}-8.txt", rows)
+            self.attempt(role)
+        got = self.run_cli()
+        self.assertEqual(got.returncode, 0, got.stderr)
+        self.assertEqual(json.loads(got.stdout)["fixed"]["Vitest"]["Tests"],
+                         {"passed": 2, "expected fail": 1, "skipped": 1, "todo": 1})
+        # Operators replay the admission independently using a three-file projection.
+        projection = self.data.root / "observation-tools"
+        projection.mkdir()
+        for tool in (window.TOOL, TOOL, TOOL.with_name("runner_shadow.py")):
+            (projection / tool.name).write_bytes(tool.read_bytes())
+        with patch.object(window, "TOOL", projection / window.TOOL.name):
+            self.observer_accepts(got.stdout)
+        self.data.write(self.folders["shadow"] / "209-8.txt", [rows[0], "Tests  3 passed | 1 skipped | 1 todo (5)"])
+        self.attempt("shadow")
+        self.reject("suite or fixed counts, selections or verdicts differ")
+
+    def observer_accepts(self, comparison):
         root = self.data.root
         # The calculator consumes the exact same REST metadata and the public CLI's output.
         landing = root / self.sha
@@ -204,7 +228,7 @@ class Supplement(unittest.TestCase):
             (landing / role).mkdir()
             for file in ("run.json", "jobs.json"):
                 (landing / role / file).write_bytes((folder / file).read_bytes())
-        (landing / "comparison.json").write_text(got.stdout)
+        (landing / "comparison.json").write_text(comparison)
         self.data.save(
             landing / "pr.json",
             dict(
