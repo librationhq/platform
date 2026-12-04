@@ -65,14 +65,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { router } from './router'
 
-// Fictional 43-char base64url capabilities matching `DeflectionSealIn`
-// (`min_length=43, max_length=43`) and `receipt_door.token` framing.
-const RECEIPT_A = 'fictional_receipt_ramp_cap_token_alpha_0001'
-const RECEIPT_B = 'fictional_receipt_door_cap_token_bravo_0002'
-const RECEIPT_EMERG = 'fictional_receipt_emerg_cap_token_char_0003'
-const RENDER_A = 'fictional_render_seal_cap_token_alpha_r0001'
-const RENDER_B = 'fictional_render_seal_cap_token_bravo_r0002'
-const RENDER_EMERG = 'fictional_render_seal_cap_token_emerg_e0003'
+// Fictional 43-char canonical 32-byte base64url capabilities matching
+// `DeflectionSealIn` (`min_length=43, max_length=43`) and `receipt_door.read()`
+// canonical re-encoding (43rd char in `[AEIMQUYcgkosw048]`).
+const CANONICAL_32B_B64URL = /^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/
+const RECEIPT_A = 'fictional_receipt_ramp_cap_token_alpha_000A'
+const RECEIPT_B = 'fictional_receipt_door_cap_token_bravo_000E'
+const RECEIPT_EMERG = 'fictional_receipt_emerg_cap_token_char_000I'
+const RENDER_A = 'fictional_render_seal_cap_token_alpha_r0000'
+const RENDER_B = 'fictional_render_seal_cap_token_bravo_r0004'
+const RENDER_EMERG = 'fictional_render_seal_cap_token_emerg_e0008'
 const RENDER_BORN = 'fictional_render_seal_cap_token_born_em0004'
 
 const CARD_A = 'a1000001-b200-4c00-8d00-e1f2a3b4c501'
@@ -245,17 +247,33 @@ afterEach(() => {
 
 // ── Suite 1: Submit -> Receipt capability hygiene & return boundary ───────────
 
+function spyOnBrowserStorageWrites() {
+  // jsdom's `window.sessionStorage` (and `localStorage` when backed by jsdom)
+  // has its own Storage prototype distinct from Node's `globalThis.Storage`,
+  // so spy directly on the live prototype(s) rather than `Storage.prototype`.
+  const seenProtos = new Set<object>()
+  const spies: ReturnType<typeof vi.spyOn>[] = []
+  for (const store of [window.sessionStorage, window.localStorage]) {
+    if (!store) continue
+    const proto = Object.getPrototypeOf(store) as { setItem?: (k: string, v: string) => void } | null
+    if (proto && typeof proto.setItem === 'function' && !seenProtos.has(proto)) {
+      seenProtos.add(proto)
+      spies.push(vi.spyOn(proto as { setItem: (k: string, v: string) => void }, 'setItem'))
+    }
+  }
+  expect(spies.length).toBeGreaterThan(0)
+  return spies
+}
+
 describe('Journey A · Suite 1: submit -> receipt capability hygiene (FM-1, FM-2)', () => {
   it('FM-1: submits anonymously, confines receipt & render_token to page state, and sends receipt only in contest body', async () => {
-    for (const cap of [RECEIPT_A, RENDER_A]) {
-      expect(cap).toMatch(/^[A-Za-z0-9_-]{43}$/)
+    for (const cap of [RECEIPT_A, RECEIPT_B, RECEIPT_EMERG, RENDER_A, RENDER_B, RENDER_EMERG, RENDER_BORN]) {
+      expect(cap).toMatch(CANONICAL_32B_B64URL)
     }
 
     const posture = deferred()
     const calls: { url: string; method: string; body: Record<string, unknown> | null }[] = []
-    const storageWriteSpy = typeof Storage !== 'undefined'
-      ? vi.spyOn(Storage.prototype, 'setItem')
-      : null
+    const storageSpies = spyOnBrowserStorageWrites()
 
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input)
@@ -352,7 +370,9 @@ describe('Journey A · Suite 1: submit -> receipt capability hygiene (FM-1, FM-2
     assertCapabilityNotPersisted(RECEIPT_A)
     assertCapabilityNotPersisted(RENDER_A)
     expect(document.body.innerHTML).not.toContain(RENDER_A)
-    if (storageWriteSpy) expect(storageWriteSpy).not.toHaveBeenCalled()
+    for (const spy of storageSpies) {
+      expect(spy).not.toHaveBeenCalled()
+    }
   })
 
   it('FM-2: unmounting/remounting `/` never resurrects prior receipt, and SPA `/r/{receipt}` fails safe with standing safety banner', async () => {
@@ -625,7 +645,7 @@ describe('Journey A · Suite 2: interrupted appeal retry across a newer report (
 
 describe('Journey A · Suite 3: emergency deflection render-token seal (FM-5, FM-6)', () => {
   it('FM-5a: seals at render with exact 43-char render_token, never claims recorded early, and recovers from malformed seal reply', async () => {
-    expect(RENDER_EMERG).toMatch(/^[A-Za-z0-9_-]{43}$/)
+    expect(RENDER_EMERG).toMatch(CANONICAL_32B_B64URL)
     const sealCalls: { url: string; body: Record<string, unknown> }[] = []
     const firstSeal = deferred()
     const retrySeal = deferred()
@@ -830,7 +850,7 @@ describe('Journey A · Suite 3: emergency deflection render-token seal (FM-5, FM
   })
 
   it('FM-6: emergency-worded appeal born on a new card seals on emergency_report.report_id with its own render_token', async () => {
-    expect(RENDER_BORN).toMatch(/^[A-Za-z0-9_-]{43}$/)
+    expect(RENDER_BORN).toMatch(CANONICAL_32B_B64URL)
     const sealCalls: { url: string; body: Record<string, unknown> }[] = []
 
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
