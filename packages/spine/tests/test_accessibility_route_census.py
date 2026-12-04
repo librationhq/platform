@@ -1363,6 +1363,21 @@ def _resolve_return_annotation_against_globals(
                 ns[var_name] = cell.cell_contents
             except ValueError:
                 pass
+    if _TYPE_ALIAS_TYPES and isinstance(ret_ann, _TYPE_ALIAS_TYPES):
+        return _resolve_return_annotation_against_globals(
+            ret_ann.__value__, target, seen=seen, fail_closed_unresolved=fail_closed_unresolved,
+        )
+    if _NEW_TYPE_TYPES and isinstance(ret_ann, _NEW_TYPE_TYPES):
+        return _resolve_return_annotation_against_globals(
+            ret_ann.__supertype__, target, seen=seen, fail_closed_unresolved=fail_closed_unresolved,
+        )
+    if _TYPE_VAR_TYPES and isinstance(ret_ann, _TYPE_VAR_TYPES):
+        return any(
+            _resolve_return_annotation_against_globals(
+                sub, target, seen=seen, fail_closed_unresolved=fail_closed_unresolved,
+            )
+            for sub in _typevar_targets(ret_ann)
+        )
     if isinstance(ret_ann, dataclasses.InitVar):
         return _resolve_return_annotation_against_globals(
             ret_ann.type, target, seen=seen, fail_closed_unresolved=fail_closed_unresolved,
@@ -1376,6 +1391,10 @@ def _resolve_return_annotation_against_globals(
             evaluated = eval(ret_ann, ns, ns)  # noqa: S307 — trusted local annotation namespace only
             if _type_contains_html_response(evaluated):
                 return True
+            if _annotation_needs_eval(evaluated):
+                return _resolve_return_annotation_against_globals(
+                    evaluated, target, seen=seen, fail_closed_unresolved=fail_closed_unresolved,
+                )
         except Exception:  # noqa: BLE001
             # Partial resolution when return annotation mixes an in-scope alias with a TYPE_CHECKING name.
             mod = sys.modules.get(getattr(target, "__module__", "") or "")
@@ -1547,6 +1566,7 @@ def _endpoint_annotation_declares_html(
                 if (
                     isinstance(ret_ann, str)
                     and ret_ann in _SAFE_PRIMITIVE_ANN_STRS
+                    and not getattr(fn_obj, "__closure__", None)
                     and ret_ann.split("[", 1)[0].split(" ", 1)[0].split(".", 1)[0]
                     not in (getattr(fn_obj, "__globals__", None) or {})
                 ):
@@ -1556,7 +1576,7 @@ def _endpoint_annotation_declares_html(
                     break
                 if _annotation_needs_eval(ret_ann):
                     resolved_ret: object = _MISSING
-                    if isinstance(ret_ann, str):
+                    if isinstance(ret_ann, str) and not getattr(fn_obj, "__closure__", None):
                         gdict = getattr(fn_obj, "__globals__", None)
                         if isinstance(gdict, dict):
                             rs = ret_ann.strip()
@@ -1568,23 +1588,31 @@ def _endpoint_annotation_declares_html(
                                 ev_key = (id(gdict), rs)
                                 cached_ev = memos.str_ann_eval_memo.get(ev_key, _MISSING)
                                 if cached_ev is not _MISSING:
-                                    resolved_ret = cached_ev
+                                    if cached_ev is not _STR_ANN_EVAL_FAILED:
+                                        resolved_ret = cached_ev
                                 else:
                                     try:
                                         resolved_ret = eval(rs, gdict, gdict)  # noqa: S307
                                     except Exception:  # noqa: BLE001
                                         resolved_ret = _MISSING
+                                        memos.str_ann_eval_memo[ev_key] = _STR_ANN_EVAL_FAILED
+                                        memos._pinned.append(gdict)
                                     else:
                                         memos.str_ann_eval_memo[ev_key] = resolved_ret
                                         memos._pinned.append(gdict)
-                    if resolved_ret is not _MISSING:
-                        if _type_contains_html_response(resolved_ret):
-                            result = True
-                            break
-                    else:
+                    if resolved_ret is not _MISSING and _type_contains_html_response(resolved_ret):
+                        result = True
+                        break
+                    if resolved_ret is _MISSING or _annotation_needs_eval(resolved_ret):
                         try:
                             hints = typing.get_type_hints(fn_obj)
-                            if _type_contains_html_response(hints.get("return")):
+                            hint_ret = hints.get("return")
+                            if _type_contains_html_response(hint_ret):
+                                result = True
+                                break
+                            if _annotation_needs_eval(hint_ret) and _resolve_return_annotation_against_globals(
+                                hint_ret, fn_obj, fail_closed_unresolved=fail_closed_unresolved,
+                            ):
                                 result = True
                                 break
                         except Exception:  # noqa: BLE001
@@ -4695,16 +4723,18 @@ def _eval_param_annotation(
             eval_key = (id(t_globals), ann_str)
             cached = memos.str_ann_eval_memo.get(eval_key, _MISSING)
             if cached is not _MISSING:
-                return ann if cached is _STR_ANN_EVAL_FAILED else cached
-            try:
-                eval_ns = dict(t_globals)
-                val = eval(ann_str, eval_ns, eval_ns)  # noqa: S307 — trusted local annotation namespace
-            except Exception:  # noqa: BLE001
-                val = _STR_ANN_EVAL_FAILED
-            memos.str_ann_eval_memo[eval_key] = val
-            memos._pinned.append(t_globals)
-            if val is not _STR_ANN_EVAL_FAILED:
-                return val
+                if cached is not _STR_ANN_EVAL_FAILED:
+                    return cached
+            else:
+                try:
+                    eval_ns = dict(t_globals)
+                    val = eval(ann_str, eval_ns, eval_ns)  # noqa: S307 — trusted local annotation namespace
+                except Exception:  # noqa: BLE001
+                    val = _STR_ANN_EVAL_FAILED
+                memos.str_ann_eval_memo[eval_key] = val
+                memos._pinned.append(t_globals)
+                if val is not _STR_ANN_EVAL_FAILED:
+                    return val
         ns: dict[str, object] = dict(t_globals or {})
         ns.update(env)
         code = getattr(target, "__code__", None)
@@ -5106,6 +5136,9 @@ def _resolve_receiver_owners(
     return ()
 
 
+_OBJECT_CLASS_DESCRIPTOR = object.__dict__["__class__"]
+
+
 def _iter_referenced_objects(
     root: object,
     *,
@@ -5254,20 +5287,32 @@ def _iter_referenced_objects(
                 for ch in m_children:
                     stack.append((ch, next_d))
             continue
-        if abc_memo is not None and "__class__" not in obj_type.__dict__:
+        if abc_memo is not None:
             abc_flags = abc_memo.get(obj_type)
             if abc_flags is None:
-                abc_flags = (
-                    (1 if isinstance(obj, (Iterator, AsyncIterator)) else 0)
-                    | (2 if (isinstance(obj, Mapping) and not isinstance(obj, os._Environ)) else 0)
-                    | (4 if isinstance(obj, MappingView) else 0)
-                    | (8 if isinstance(obj, AbstractSet) else 0)
-                )
+                if (
+                    inspect.getattr_static(obj_type, "__class__", None) is _OBJECT_CLASS_DESCRIPTOR
+                    and inspect.getattr_static(obj_type, "__getattribute__", None) is object.__getattribute__
+                ):
+                    abc_flags = (
+                        (1 if isinstance(obj, (Iterator, AsyncIterator)) else 0)
+                        | (2 if (isinstance(obj, Mapping) and not isinstance(obj, os._Environ)) else 0)
+                        | (4 if isinstance(obj, MappingView) else 0)
+                        | (8 if isinstance(obj, AbstractSet) else 0)
+                    )
+                else:
+                    abc_flags = -1
                 abc_memo[obj_type] = abc_flags
-            is_iter_obj = bool(abc_flags & 1)
-            is_non_env_map = bool(abc_flags & 2)
-            is_map_view = bool(abc_flags & 4)
-            is_abs_set = bool(abc_flags & 8)
+            if abc_flags >= 0:
+                is_iter_obj = bool(abc_flags & 1)
+                is_non_env_map = bool(abc_flags & 2)
+                is_map_view = bool(abc_flags & 4)
+                is_abs_set = bool(abc_flags & 8)
+            else:
+                is_iter_obj = isinstance(obj, (Iterator, AsyncIterator))
+                is_non_env_map = _is_non_env_mapping(obj)
+                is_map_view = isinstance(obj, MappingView)
+                is_abs_set = isinstance(obj, AbstractSet)
         else:
             is_iter_obj = isinstance(obj, (Iterator, AsyncIterator))
             is_non_env_map = _is_non_env_mapping(obj)
@@ -8972,8 +9017,7 @@ def _audit_annotation_or_value(
         or type(obj) is _PYDANTIC_UNDEFINED_TYPE
     ):
         return (False, None)
-    ep_bucket = "<first_party>" if _is_first_party_module_name(ep_mod) else ep_mod
-    av_key = (id(obj), ep_bucket)
+    av_key = (id(obj), ep_mod)
     if not active:
         cached_av = memos.audited_ann_values.get(av_key)
         if cached_av is not None:
@@ -9091,8 +9135,7 @@ def _audit_type_annotation(
     if ann_type is str:
         ta_key: tuple[object, ...] = ("str", ann, ep_mod)
     else:
-        ep_bucket = "<first_party>" if _is_first_party_module_name(ep_mod) else ep_mod
-        ta_key = (id(ann), ep_bucket)
+        ta_key = (id(ann), ep_mod)
     if not active:
         cached_ta = memos.audited_type_anns.get(ta_key)
         if cached_ta is not None:
@@ -15846,10 +15889,12 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
                         f"R23 bypass ({label}) escaped census: obs={obs_bad} viol={viol_bad}",
                     )
             self.assertTrue(
-                any("included_router" in v and "generate_unique_id_function" in v for v in viol_bad)
-                or any("/api/_r23_p1_6_inc" in v and "generate_unique_id_function" in v for v in viol_bad)
-                or any("generate_unique_id_function" in v and "_r23_p1_6_generate_unique_id_function" not in v for v in viol_bad),
+                any("included APIRouter.generate_unique_id_function" in v for v in viol_bad),
                 f"included APIRouter.generate_unique_id_function bypass escaped: {viol_bad}",
+            )
+            self.assertTrue(
+                any("/api/_r23_p1_6_inc" in v and "generate_unique_id_function" in v for v in viol_bad),
+                f"included APIRouter route generate_unique_id_function bypass escaped: {viol_bad}",
             )
             self.assertTrue(any("app.title" in v for v in viol_bad), f"app.title bypass escaped: {viol_bad}")
             self.assertTrue(
@@ -16470,15 +16515,15 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
                 try:
                     api.app.middleware_stack = api.app.build_middleware_stack()
                     api.app.middleware_stack.error_response = lambda req: HTMLResponse("<h1>r25-6d-err</h1>")
-                    api.app.router.lifespan_context._r25_hook = _r25_emit_html
-                    inc_ls._r25_hook = _r25_emit_html
+                    api.app.router.lifespan_context._r25_merged_hook = _r25_emit_html
+                    inc_ls._r25_default_hook = _r25_emit_html
                     if has_umw:
                         api.app.user_middleware[0]._r25_hook = _r25_emit_html
                     _, viol_a = html_route_inventory(api.app)
                 finally:
                     api.app.middleware_stack = saved_mw_stack
-                    api.app.router.lifespan_context.__dict__.pop("_r25_hook", None)
-                    inc_ls.__dict__.pop("_r25_hook", None)
+                    api.app.router.lifespan_context.__dict__.pop("_r25_merged_hook", None)
+                    inc_ls.__dict__.pop("_r25_default_hook", None)
                     if has_umw:
                         api.app.user_middleware[0].__dict__.pop("_r25_hook", None)
 
@@ -16489,8 +16534,14 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
             self.assertTrue(any("/api/_r25_6d_3" in v and "unexpected custom attributes" in v for v in viol_a), f"P1#6 ModelField.__dict__ escaped: {viol_a}")
             self.assertTrue(any("/api/_r25_6d_4" in v and "dependant.name" in v for v in viol_a), f"P1#6 Dependant slot escaped: {viol_a}")
             self.assertTrue(any("ServerErrorMiddleware custom attributes" in v for v in viol_a), f"P1#6 ServerErrorMiddleware attr escaped: {viol_a}")
-            self.assertTrue(any("lifespan_context" in v for v in viol_a), f"P1#6 merged lifespan attr escaped: {viol_a}")
-            self.assertTrue(any("DefaultLifespan" in v or "lifespan_context" in v for v in viol_a), f"P1#6 DefaultLifespan attr escaped: {viol_a}")
+            self.assertTrue(
+                any("forbidden custom attributes on merged lifespan_context" in v and "_r25_merged_hook" in v for v in viol_a),
+                f"P1#6 merged lifespan attr escaped: {viol_a}",
+            )
+            self.assertTrue(
+                any("forbidden custom attributes on DefaultLifespan" in v and "_r25_default_hook" in v for v in viol_a),
+                f"P1#6 DefaultLifespan attr escaped: {viol_a}",
+            )
             if has_umw:
                 self.assertTrue(any("StarletteMiddleware" in v for v in viol_a), f"P1#6 StarletteMiddleware attr escaped: {viol_a}")
 
@@ -16533,6 +16584,242 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
             any(item is _OPAQUE_HOLDER_FORBIDDEN for _, item in builtin_items),
             f"R25 [P2]#2 skipped forbidden builtin eval: {builtin_items}",
         )
+
+    def test_round26_memo_soundness_and_fail_closed_regressions(self):
+        """Regression tests for R26 memoization fail-open bypasses ([P0-1], [P0-2], [P1-3], [P1-4], [P2-1])."""
+        target_app = _enrolled_census_app(api.app)
+
+        # [P0-1]: `_STR_ANN_EVAL_FAILED` cached in `str_ann_eval_memo` must NOT skip return-annotation fallback.
+        def ep_r26_p01_mixed() -> "_R26UndefTC | _R26PageResp":
+            return {"ok": True}
+
+        def ep_r26_p01_undef() -> "_R26UndefTC | int":
+            return {"ok": True}
+
+        def ep_r26_p01_prime(x: "_R26ClosurePageResp" = None):
+            return {"ok": True}
+
+        def _make_r26_p01_closure():
+            _R26ClosurePageResp = HTMLResponse
+
+            def ep_r26_p01_closure() -> "_R26ClosurePageResp":
+                return {"ok": True}
+
+            return ep_r26_p01_closure
+
+        ep_r26_p01_closure = _make_r26_p01_closure()
+
+        m_p01 = _CensusMemos()
+        m_p01.str_ann_eval_memo[(id(ep_r26_p01_mixed.__globals__), "_R26UndefTC | _R26PageResp")] = _STR_ANN_EVAL_FAILED
+        m_p01.str_ann_eval_memo[(id(ep_r26_p01_undef.__globals__), "_R26UndefTC | int")] = _STR_ANN_EVAL_FAILED
+        self.assertTrue(
+            _endpoint_annotation_declares_html(ep_r26_p01_mixed, memos=m_p01),
+            "R26 [P0-1] _STR_ANN_EVAL_FAILED skipped fallback on mixed HTML alias union",
+        )
+        self.assertTrue(
+            _endpoint_annotation_declares_html(ep_r26_p01_undef, fail_closed_unresolved=True, memos=m_p01),
+            "R26 [P0-1] _STR_ANN_EVAL_FAILED skipped fail_closed_unresolved fallback",
+        )
+
+        # [P0-2]: 2-hop / nested ForwardRef, str alias, and TypeAliasType wrapping ForwardRef must resolve.
+        def ep_r26_p02_union() -> "_R26TwoHopUnion":
+            return {"ok": True}
+
+        def ep_r26_p02_str() -> "_R26StrAlias":
+            return {"ok": True}
+
+        def ep_r26_p02_tc(x: "_R26UndefTC" = None) -> "_R26TwoHopUnion":
+            return {"ok": True}
+
+        def ep_r26_p02_ta() -> "_R26TypeAliasForward":
+            return {"ok": True}
+
+        def ep_r26_p02_safe() -> "_R26SafeTwoHop":
+            return {"ok": True}
+
+        m_p02 = _CensusMemos()
+        for label_p02, fn_p02 in (
+            ("two_hop_union", ep_r26_p02_union),
+            ("str_alias", ep_r26_p02_str),
+            ("two_hop_with_tc_param", ep_r26_p02_tc),
+            ("type_alias_forward", ep_r26_p02_ta),
+        ):
+            with self.subTest(p0_2_direct=label_p02):
+                self.assertTrue(
+                    _endpoint_annotation_declares_html(fn_p02, memos=m_p02),
+                    f"R26 [P0-2] 2-hop alias ({label_p02}) escaped return annotation check",
+                )
+        self.assertFalse(
+            _endpoint_annotation_declares_html(ep_r26_p02_safe, memos=m_p02),
+            "R26 [P0-2] safe 2-hop model alias false-positived as HTML",
+        )
+
+        # [P1-3]: Inherited `@property def __class__` and custom `__getattribute__` must NOT poison `abc_memo`.
+        decoy_cls = _R26SpoofClassChild(object)
+        evil_cls = _R26SpoofClassChild(Iterator)
+        decoy_ga = _R26SpoofGetAttr(object)
+        evil_ga = _R26SpoofGetAttr(Iterator)
+        m_p13 = _CensusMemos()
+        self.assertNotIn(_OPAQUE_HOLDER_FORBIDDEN, list(_iter_referenced_objects(decoy_cls, fn_module=__name__, memos=m_p13)))
+        self.assertIn(
+            _OPAQUE_HOLDER_FORBIDDEN,
+            list(_iter_referenced_objects(evil_cls, fn_module=__name__, memos=m_p13)),
+            "R26 [P1-3] inherited @property __class__ poisoned abc_memo",
+        )
+        self.assertNotIn(_OPAQUE_HOLDER_FORBIDDEN, list(_iter_referenced_objects(decoy_ga, fn_module=__name__, memos=m_p13)))
+        self.assertIn(
+            _OPAQUE_HOLDER_FORBIDDEN,
+            list(_iter_referenced_objects(evil_ga, fn_module=__name__, memos=m_p13)),
+            "R26 [P1-3] custom __getattribute__ poisoned abc_memo",
+        )
+
+        def ep_r26_p13_prime(x=decoy_cls, y=decoy_ga):
+            return {"ok": True}
+
+        def ep_r26_p13_evil_cls(x=evil_cls):
+            return {"ok": True}
+
+        def ep_r26_p13_evil_ga(x=evil_ga):
+            return {"ok": True}
+
+        # [P1-4]: Cross-module ForwardRef inside Optional[...] / list[...] must NOT collide under "<first_party>".
+        mod_a_name = "packages.spine._r26_p14_mod_a"
+        mod_b_name = "packages.spine._r26_p14_mod_b"
+        mod_a = types.ModuleType(mod_a_name)
+        mod_b = types.ModuleType(mod_b_name)
+        mod_a.__file__ = __file__
+        mod_b.__file__ = __file__
+        mod_a.__dict__["__builtins__"] = builtins
+        mod_b.__dict__["__builtins__"] = builtins
+        mod_a.TargetModel = _R22SafeModel  # type: ignore[attr-defined]
+        mod_b.TargetModel = _R22BadModel  # type: ignore[attr-defined]
+        shared_opt_ref = typing.Optional[typing.ForwardRef("TargetModel")]
+        shared_list_ref = list[typing.ForwardRef("TargetModel")]
+
+        def _r26_p14_opt_tmpl(payload: typing.Any = None):
+            return payload.page if payload is not None and hasattr(payload, "page") else {"ok": True}
+
+        def _r26_p14_list_tmpl(items: typing.Any = None):
+            return items[0].page if items and hasattr(items[0], "page") else {"ok": True}
+
+        ep_r26_p14_opt_a = types.FunctionType(_r26_p14_opt_tmpl.__code__, vars(mod_a), "ep_r26_p14_opt_a", (None,))
+        ep_r26_p14_opt_b = types.FunctionType(_r26_p14_opt_tmpl.__code__, vars(mod_b), "ep_r26_p14_opt_b", (None,))
+        ep_r26_p14_list_a = types.FunctionType(_r26_p14_list_tmpl.__code__, vars(mod_a), "ep_r26_p14_list_a", (None,))
+        ep_r26_p14_list_b = types.FunctionType(_r26_p14_list_tmpl.__code__, vars(mod_b), "ep_r26_p14_list_b", (None,))
+
+        ep_r26_p14_opt_a.__module__ = mod_a_name
+        ep_r26_p14_opt_b.__module__ = mod_b_name
+        ep_r26_p14_list_a.__module__ = mod_a_name
+        ep_r26_p14_list_b.__module__ = mod_b_name
+        ep_r26_p14_opt_a.__annotations__ = {"payload": shared_opt_ref}
+        ep_r26_p14_opt_b.__annotations__ = {"payload": shared_opt_ref}
+        ep_r26_p14_list_a.__annotations__ = {"items": shared_list_ref}
+        ep_r26_p14_list_b.__annotations__ = {"items": shared_list_ref}
+
+        # [P2-1]: `_eval_param_annotation` must fall through to `env` when `str_ann_eval_memo` caches `_STR_ANN_EVAL_FAILED`.
+        def ep_r26_p21(x: "_R26EnvOnlyModel | None" = None):
+            return {"ok": True}
+
+        m_p21 = _CensusMemos()
+        m_p21.str_ann_eval_memo[(id(ep_r26_p21.__globals__), "_R26EnvOnlyModel | None")] = _STR_ANN_EVAL_FAILED
+        eval_p21 = _eval_param_annotation(
+            "_R26EnvOnlyModel | None", ep_r26_p21, {"_R26EnvOnlyModel": _R22BadModel}, memos=m_p21,
+        )
+        self.assertEqual(
+            eval_p21,
+            _R22BadModel | None,
+            f"R26 [P2-1] _eval_param_annotation returned raw str on cached _STR_ANN_EVAL_FAILED: {eval_p21!r}",
+        )
+
+        sys.modules[mod_a_name] = mod_a
+        sys.modules[mod_b_name] = mod_b
+        try:
+            m_p14 = _CensusMemos()
+            bm_p14: dict[tuple[object, ...], bool] = {}
+            am_p14: dict[tuple[int, bool], bool] = {}
+            st_p14: dict[int, tuple[bool, str | None]] = {}
+            self.assertEqual(
+                _audit_type_annotation(shared_opt_ref, ep_mod=mod_a_name, body_memo=bm_p14, ann_memo=am_p14, memos=m_p14, seen_types=st_p14),
+                (False, None),
+            )
+            self.assertTrue(
+                _audit_type_annotation(shared_opt_ref, ep_mod=mod_b_name, body_memo=bm_p14, ann_memo=am_p14, memos=m_p14, seen_types=st_p14)[0],
+                "R26 [P1-4] Optional[ForwardRef] collided across first-party modules",
+            )
+            self.assertEqual(
+                _audit_type_annotation(shared_list_ref, ep_mod=mod_a_name, body_memo=bm_p14, ann_memo=am_p14, memos=m_p14, seen_types=st_p14),
+                (False, None),
+            )
+            self.assertTrue(
+                _audit_type_annotation(shared_list_ref, ep_mod=mod_b_name, body_memo=bm_p14, ann_memo=am_p14, memos=m_p14, seen_types=st_p14)[0],
+                "R26 [P1-4] list[ForwardRef] collided across first-party modules",
+            )
+
+            # Live HTTP 200 text/html verification for the P1-4 colliding route + full html_route_inventory batch.
+            import warnings
+            from fastapi import Body as _R26Body
+
+            ep_r26_p14_live_b = types.FunctionType(
+                _r26_p14_opt_tmpl.__code__, vars(mod_b), "ep_r26_p14_live_b", (_R26Body(None),),
+            )
+            ep_r26_p14_live_b.__module__ = mod_b_name
+            ep_r26_p14_live_b.__annotations__ = {"payload": shared_opt_ref}
+            live_mod_b_route = APIRoute("/api/_r26_p14_live_b", ep_r26_p14_live_b, methods=["POST"])
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                live_mod_b_route.dependant.body_params[0]._type_adapter.rebuild(
+                    force=True, _types_namespace=vars(mod_b),
+                )
+            live_app = FastAPI()
+            live_app.router.routes.append(live_mod_b_route)
+            with TestClient(live_app) as client:
+                live_resp = client.post("/api/_r26_p14_live_b", json={"page": "fictional"})
+                self.assertEqual(live_resp.status_code, 200)
+                self.assertIn("text/html", live_resp.headers.get("content-type", ""))
+
+            r26_bad_routes: list[tuple[str, str, APIRoute]] = [
+                ("p0_1:closure_after_prime", "GET", APIRoute("/api/_r26_p01_closure", ep_r26_p01_closure, methods=["GET"], response_model=None)),
+                ("p0_1:mixed_tc_return", "GET", APIRoute("/api/_r26_p01_mixed", ep_r26_p01_mixed, methods=["GET"], response_model=None)),
+                ("p0_2:two_hop_union", "GET", APIRoute("/api/_r26_p02_union", ep_r26_p02_union, methods=["GET"], response_model=None)),
+                ("p0_2:str_alias", "GET", APIRoute("/api/_r26_p02_str", ep_r26_p02_str, methods=["GET"], response_model=None)),
+                ("p0_2:two_hop_tc_param", "GET", APIRoute("/api/_r26_p02_tc", ep_r26_p02_tc, methods=["GET"], response_model=None)),
+                ("p0_2:type_alias_forward", "GET", APIRoute("/api/_r26_p02_ta", ep_r26_p02_ta, methods=["GET"], response_model=None)),
+                ("p1_3:inherited_class_prop", "GET", APIRoute("/api/_r26_p13_evil_cls", ep_r26_p13_evil_cls, methods=["GET"])),
+                ("p1_3:custom_getattribute", "GET", APIRoute("/api/_r26_p13_evil_ga", ep_r26_p13_evil_ga, methods=["GET"])),
+                ("p1_4:opt_forwardref_mod_b", "POST", APIRoute("/api/_r26_p14_opt_b", ep_r26_p14_opt_b, methods=["POST"])),
+                ("p1_4:list_forwardref_mod_b", "POST", APIRoute("/api/_r26_p14_list_b", ep_r26_p14_list_b, methods=["POST"])),
+            ]
+            r26_prime_safe_routes: list[tuple[str, APIRoute]] = [
+                ("GET", APIRoute("/api/_r26_p01_prime", ep_r26_p01_prime, methods=["GET"])),
+                ("GET", APIRoute("/api/_r26_p02_safe", ep_r26_p02_safe, methods=["GET"], response_model=None)),
+                ("GET", APIRoute("/api/_r26_p13_prime", ep_r26_p13_prime, methods=["GET"])),
+                ("POST", APIRoute("/api/_r26_p14_opt_a", ep_r26_p14_opt_a, methods=["POST"])),
+                ("POST", APIRoute("/api/_r26_p14_list_a", ep_r26_p14_list_a, methods=["POST"])),
+            ]
+            with _restored_routes(target_app):
+                # Insert priming / clean routes BEFORE evil routes so memos are populated first.
+                for _method, route_obj in r26_prime_safe_routes:
+                    _insert_before_catchall(target_app, route_obj)
+                for _label, _method, route_obj in r26_bad_routes:
+                    _insert_before_catchall(target_app, route_obj)
+                obs_r26, viol_r26 = html_route_inventory(target_app)
+
+            for method, route_obj in r26_prime_safe_routes:
+                with self.subTest(r26_safe=route_obj.path):
+                    self.assertNotIn((method, route_obj.path), obs_r26)
+                    self.assertFalse(
+                        any(route_obj.path in v for v in viol_r26),
+                        f"R26 safe priming route {route_obj.path} false-positived: {viol_r26}",
+                    )
+            for label, method, route_obj in r26_bad_routes:
+                with self.subTest(r26_bad=label):
+                    self.assertTrue(
+                        (method, route_obj.path) in obs_r26 or any(route_obj.path in v for v in viol_r26),
+                        f"R26 bypass ({label}) escaped census: obs={obs_r26} viol={viol_r26}",
+                    )
+        finally:
+            sys.modules.pop(mod_a_name, None)
+            sys.modules.pop(mod_b_name, None)
 
 
 def _r25_emit_html(*args: typing.Any, **kwargs: typing.Any) -> typing.Any:
@@ -16938,6 +17225,41 @@ _R23_BAD_FIELD = _R15Field(default=HTMLResponse("<h1>r23-field-default</h1>"))
 _R24_DICT_BOX: dict[str, typing.Any] = {"page": HTMLResponse("<h1>r24-p2-dict-box</h1>")}
 _R25P2Alias = _R16TeTypeAliasType("_R25P2Alias", _R22HtmlSvc)
 _R25P2NewType = typing.NewType("_R25P2NewType", _R22BadModel)
+_R26PageResp = HTMLResponse
+_R26TwoHopUnion = typing.Union["_R26PageResp", int]
+_R26StrAlias = "_R26PageResp"
+_R26TypeAliasForward = _R16TeTypeAliasType("_R26TypeAliasForward", typing.Union["_R26PageResp", int])
+_R26SafeModelAlias = _R22SafeModel
+_R26SafeTwoHop = typing.Union["_R26SafeModelAlias", int]
+
+
+class _R26SpoofClassBase:
+    def __init__(self, fake_cls: type) -> None:
+        self._fake_cls = fake_cls
+
+    @property
+    def __class__(self) -> type:  # type: ignore[override]
+        return self._fake_cls
+
+
+class _R26SpoofClassChild(_R26SpoofClassBase):
+    pass
+
+
+_R26SpoofClassChild.__module__ = "collections"
+
+
+class _R26SpoofGetAttr:
+    def __init__(self, fake_cls: type) -> None:
+        object.__setattr__(self, "_fake_cls", fake_cls)
+
+    def __getattribute__(self, name: str) -> typing.Any:
+        if name == "__class__":
+            return object.__getattribute__(self, "_fake_cls")
+        return object.__getattribute__(self, name)
+
+
+_R26SpoofGetAttr.__module__ = "collections"
 
 
 class UnbuiltConsoleRouteCensus(_RouteCensusContractMixin, unittest.TestCase):
