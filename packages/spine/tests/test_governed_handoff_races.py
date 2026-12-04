@@ -1097,10 +1097,10 @@ CUTC_CHILD = ('import sys; from packages.spine.tests.test_governed_handoff_races
 def cutc_child_main(spec):
     """The CHILD of the process-death witnesses: apparatus, never a test."""
     import logging
-    from packages.spine import worker
-    from packages.spine.triage.handoff_fake import GovernedHandoffFake
     args = json.loads(spec)
     cutc_record_sessions(args['sessions'])
+    from packages.spine import worker
+    from packages.spine.triage.handoff_fake import GovernedHandoffFake
     logging.basicConfig(level=logging.WARNING, stream=sys.stderr)
     mode, real_accept = args['mode'], GovernedHandoffFake.accept
     if mode == 'exit_at_lookup':
@@ -1183,29 +1183,51 @@ def cutc_child_main(spec):
     return 0
 
 
-def cutc_record_sessions(path):
-    """In the CHILD only (#912): every connection psycopg opens here (the
-    watch, the worker's own `_connect`, its reconnect, the staging holder)
-    appends to `path` its server identity, (pid, backend_start), at once, so
-    the file outlives a child that dies. That pair is the server's own: no
-    session can rename it, and a reused pid does not share its start. Read
-    with libpq's own exec, so no connection's transaction state changes."""
-    real = psycopg.Connection.__dict__['connect'].__func__
+_CUTC_SESSIONS_LOCK = threading.Lock()
 
-    def connect(cls, *args, **kwargs):
-        conn = real(cls, *args, **kwargs)
-        row = conn.pgconn.exec_(b'SELECT pid, backend_start::text FROM pg_stat_activity WHERE pid = pg_backend_pid()')
-        with open(path, 'a') as sessions:
-            sessions.write(json.dumps([int(row.get_value(0, 0)), row.get_value(0, 1).decode()]) + '\n')
-        return conn
-    psycopg.Connection.connect = classmethod(connect)  # CutCWatch.connect inherits it
-    psycopg.connect = lambda *args, **kwargs: connect(psycopg.Connection, *args, **kwargs)  # the worker's
+
+def cutc_record_sessions(path):
+    """In the CHILD only (#912, #1190): every psycopg connection constructed
+    here (through `psycopg.connect`, a `connect` bound by name at import,
+    `Connection.connect`, `AsyncConnection.connect`, a `Connection` subclass
+    such as `CutCWatch`, a pool, or `Connection(pgconn)`) appends to `path`
+    its server identity, (pid, backend_start), at once inside
+    `BaseConnection.__init__`, so the file outlives a child that dies. That
+    pair is the server's own: no session can rename it, and a reused pid does
+    not share its start. Read with libpq's own exec, so no connection's
+    transaction state changes."""
+    real = getattr(psycopg.BaseConnection.__init__, '_cutc_real', psycopg.BaseConnection.__init__)
+
+    def init(self, pgconn, *args, **kwargs):
+        real(self, pgconn, *args, **kwargs)
+        row = self.pgconn.exec_(b'SELECT pid, backend_start::text FROM pg_stat_activity WHERE pid = pg_backend_pid()')
+        if row.status != psycopg.pq.ExecStatus.TUPLES_OK or row.ntuples != 1:
+            raise RuntimeError(f'cutc_record_sessions: failed to read session identity: {row.status} {row.error_message}')
+        data = (json.dumps([int(row.get_value(0, 0)), row.get_value(0, 1).decode()]) + '\n').encode()
+        with _CUTC_SESSIONS_LOCK:
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+            try:
+                view = memoryview(data)
+                while view:
+                    view = view[os.write(fd, view):]
+            finally:
+                os.close(fd)
+    init._cutc_real = real
+    psycopg.BaseConnection.__init__ = init
 
 
 def cutc_child_sessions(path):
-    """The (pid, backend_start) of every session the child opened."""
+    """The distinct (pid, backend_start) of every session the child opened."""
     path = Path(path)
-    return [tuple(json.loads(line)) for line in path.read_text().splitlines()] if path.exists() else []
+    if not path.exists():
+        return []
+    return list(dict.fromkeys(tuple(json.loads(line)) for line in path.read_text().splitlines() if line.strip()))
+
+
+def cutc_fence_sessions(rows):
+    """The rows of C-W14's child-session snapshot that are idle in transaction
+    holding the fence's PRE lock."""
+    return [row for row in rows if row == ('idle in transaction', True)]
 
 
 def cutc_child_spec(path, fake, mode, sessions, **extra):
@@ -1483,9 +1505,10 @@ class GovernedHandoffCutCProcessDeath(unittest.TestCase):
                 release.touch()  # D has met the open fence by now; the callback may go on
         if marker.exists():  # on B the child never reaches a callback
             gh.cutc_leases_expired(self, bound=20)
-            # The database's own view: the child's one session (known by the
-            # server's own pid and backend_start), inside its callback, is in
-            # an open transaction that holds the fence's PRE lock on the heads.
+            # The database's own view (#912, #1191): among every session the
+            # child opened (known by the server's own pid and backend_start),
+            # exactly one is in an open transaction holding the fence's PRE
+            # lock on the heads, whatever other sessions the worker keeps.
             known = cutc_child_sessions(sessions)
             fence = self.conn.execute(
                 "SELECT a.state, EXISTS(SELECT 1 FROM pg_locks l WHERE l.pid=a.pid AND l.granted AND l.locktype='relation' "
@@ -1493,9 +1516,10 @@ class GovernedHandoffCutCProcessDeath(unittest.TestCase):
                 'FROM pg_stat_activity a JOIN unnest(%s::int[], %s::timestamptz[]) s(pid, started) '
                 'ON a.pid = s.pid AND a.backend_start = s.started',
                 ([p for p, _ in known], [t for _, t in known])).fetchall()
-            self.assertEqual(fence, [('idle in transaction', True)],
-                             "the child's lease expired while its callback was not inside an open fence holding "
-                             'its locks: the callback is not under the locks it must hold')
+            self.assertEqual(len(cutc_fence_sessions(fence)), 1,
+                             "the child's lease expired without exactly one child session inside an open fence "
+                             f'holding its locks (sessions seen: {fence}): the callback is not under the locks it '
+                             'must hold')
             counts = gh.cutc_counting(fake)
             with patch.object(worker, '_handoff', handoff_then_release):
                 parent = gh.cutc_beat(self, fake, 'fictional-cutc-parent')
@@ -4326,3 +4350,87 @@ class GovernedHandoffCutCDrivenPaths(unittest.TestCase):
         receipts, store_calls = gh.cutc_store(path, db_util.TENANT)
         self.assertEqual((len(receipts), store_calls), (1, {'accepted': 1}), later)
         self.assertEqual(receipts[0]['entry']['lease_generation'], 2)
+
+
+class CutCSessionTrackingUnitTest(unittest.TestCase):
+    """No-DB unit witnesses for #1190 (`cutc_record_sessions` / `cutc_child_sessions`)
+    and #1191 (`cutc_fence_sessions`)."""
+
+    @staticmethod
+    def _stub_pgconn(pid, started, *, status=psycopg.pq.ExecStatus.TUPLES_OK, ntuples=1):
+        result = SimpleNamespace(
+            status=status,
+            ntuples=ntuples,
+            error_message=b'fictional query error',
+            get_value=lambda r, c: (str(pid).encode(), started.encode())[c],
+        )
+        return SimpleNamespace(
+            exec_=lambda sql: result,
+            notice_handler=None,
+            notify_handler=None,
+            status=psycopg.pq.ConnStatus.BAD,
+        )
+
+    def test_cutc_record_sessions_records_sync_async_and_subclass_without_stacking(self):
+        orig = psycopg.BaseConnection.__init__
+        self.addCleanup(setattr, psycopg.BaseConnection, '__init__', orig)
+        folder = fresh_folder(self, 'fictional-cutc-unit-')
+        first, second = folder / 'sessions-1', folder / 'sessions-2'
+        cutc_record_sessions(first)
+        psycopg.Connection(self._stub_pgconn(4101, '2026-01-01 00:00:01+00'))
+        psycopg.AsyncConnection(self._stub_pgconn(4102, '2026-01-01 00:00:02+00'))
+        self.assertEqual(cutc_child_sessions(first),
+                         [(4101, '2026-01-01 00:00:01+00'), (4102, '2026-01-01 00:00:02+00')])
+        cutc_record_sessions(second)
+        CutCWatch(self._stub_pgconn(4103, '2026-01-01 00:00:03+00'))
+        self.assertEqual(cutc_child_sessions(first),
+                         [(4101, '2026-01-01 00:00:01+00'), (4102, '2026-01-01 00:00:02+00')])
+        self.assertEqual(cutc_child_sessions(second), [(4103, '2026-01-01 00:00:03+00')])
+
+    def test_cutc_record_sessions_raises_when_identity_query_fails(self):
+        orig = psycopg.BaseConnection.__init__
+        self.addCleanup(setattr, psycopg.BaseConnection, '__init__', orig)
+        sessions = fresh_folder(self, 'fictional-cutc-unit-') / 'sessions'
+        cutc_record_sessions(sessions)
+        bad = self._stub_pgconn(4104, '2026-01-01 00:00:04+00',
+                                status=psycopg.pq.ExecStatus.FATAL_ERROR, ntuples=0)
+        with self.assertRaises(RuntimeError):
+            psycopg.Connection(bad)
+        self.assertEqual(cutc_child_sessions(sessions), [])
+
+    def test_cutc_child_sessions_handles_missing_file_and_deduplicates(self):
+        folder = fresh_folder(self, 'fictional-cutc-unit-')
+        sessions = folder / 'sessions'
+        self.assertEqual(cutc_child_sessions(sessions), [])
+        sessions.write_text(
+            '[5101, "2026-01-01 00:00:01+00"]\n'
+            '\n'
+            '[5102, "2026-01-01 00:00:02+00"]\n'
+            '[5101, "2026-01-01 00:00:01+00"]\n'
+        )
+        self.assertEqual(cutc_child_sessions(sessions),
+                         [(5101, '2026-01-01 00:00:01+00'), (5102, '2026-01-01 00:00:02+00')])
+
+    def test_cutc_fence_sessions_requires_exactly_one_idle_in_transaction_with_pre_lock(self):
+        for rows in (
+            [('idle in transaction', True)],
+            [('idle in transaction', True), ('idle', False)],
+            [('idle', False), ('active', False), ('idle in transaction', False), ('idle in transaction', True)],
+        ):
+            with self.subTest(one=rows):
+                self.assertEqual(len(cutc_fence_sessions(rows)), 1)
+        for rows in (
+            [],
+            [('idle', False)],
+            [('idle in transaction', False)],
+            [('active', True)],
+            [('idle', False), ('idle in transaction', False)],
+        ):
+            with self.subTest(none=rows):
+                self.assertEqual(len(cutc_fence_sessions(rows)), 0)
+        for rows in (
+            [('idle in transaction', True), ('idle in transaction', True)],
+            [('idle in transaction', True), ('idle', False), ('idle in transaction', True)],
+        ):
+            with self.subTest(many=rows):
+                self.assertEqual(len(cutc_fence_sessions(rows)), 2)
