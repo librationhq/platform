@@ -4057,6 +4057,269 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
         self.assertIn((("at", bool, True),), receipt._sub_obj_memo)
         self.assertEqual(res_int, res_bool)
 
+    def test_r29_unicode_angles_bracket_xml_dos_recursion_json_and_monotonicity(self):
+        vocab = ("member_web", "member_sms", "email")
+        refused = {"coverage": "partial", "channels": [], "instants": [], "invalid": False}
+
+        def recognize_uncapped(value, *, channels=vocab, clocks_only=False):
+            receipt = u7_receipt._Receipt(channels)
+            receipt.text(value, clocks_only=clocks_only)
+            return receipt.result("partial" if receipt.partial else "complete")
+
+        # Side-Kick R29 [P1-1]: All 7 Unicode angle pairs + mixed ASCII/Unicode angles.
+        unicode_angle_pairs = (
+            ("\uff1c", "\uff1e"),
+            ("\ufe64", "\ufe65"),
+            ("\u3008", "\u3009"),
+            ("\u300a", "\u300b"),
+            ("\u00ab", "\u00bb"),
+            ("\u2039", "\u203a"),
+            ("\u27e8", "\u27e9"),
+            ("<", "\uff1e"),
+            ("\uff1c", ">"),
+            ("<", "\u27e9"),
+            ("\u00ab", ">"),
+        )
+        for op, cl in unicode_angle_pairs:
+            for tail in (
+                f"{op}<tz>foo</tz> <tz>-05:00</tz>{cl}",
+                f"tz: {op} <tz>foo</tz> <tz>-05:00</tz> {cl}",
+                f"{op}<tz>foo</tz> -05:00{cl}",
+            ):
+                case = f"at {STAMP} {tail}"
+                with self.subTest(p1_1=tail):
+                    self.assertEqual(u7_receipt.recognize(case, vocab), refused)
+                    self.assertEqual(recognize_uncapped(case), refused)
+            for safe_tail in (
+                f"{op} <tz>foo</tz> <tz>bar</tz> {cl}",
+                f"tz: {op} <tz>foo</tz> <tz>bar</tz> {cl}",
+            ):
+                case = f"at {STAMP} {safe_tail}"
+                with self.subTest(p1_1_safe=safe_tail):
+                    obs = u7_receipt.recognize(case, vocab)
+                    self.assertEqual(obs["instants"], [STAMP], obs)
+                    self.assertFalse(obs["invalid"], obs)
+
+        # Side-Kick R29 [P1-2]: Unified empty-or-meta predicate across FW & angle containers, dotted meta keys, empty XML tags.
+        for tail in (
+            "tz: \uff08=\uff09 UTC",
+            "tz: \uff3b : \uff3d -05:00",
+            "\uff3b / \uff3d -05:00",
+            "\uff3b , \uff3d -05:00",
+            "\uff3b ; \uff3d -05:00",
+            "\uff3b . \uff3d -05:00",
+            "\uff3b tz : tz \uff3d -05:00",
+            '\uff3b "" : \uff3d -05:00',
+            "\uff3b user.tz \uff3d : 0500",
+            "< user.tz > : 0500",
+            "\uff1c user.tz \uff1e : 0500",
+            "\uff08 user.tz \uff09 : 0500",
+            "\uff5b user.tz \uff5d : 0500",
+            "user.tz: 0500",
+            "user.tz: -05:00",
+            "\uff3b <tz></tz> \uff3d -05:00",
+            "\uff3b <tz> </tz> \uff3d -05:00",
+            "\uff3b <x/> \uff3d -05:00",
+            "< <tz></tz> > -05:00",
+            "< <x/> > -05:00",
+            "<tz></tz> -05:00",
+            "<x/> -05:00",
+            "tz: \uff3b <tz></tz> \uff3d -05:00",
+            "timezone: \uff5b : tz \uff5d -05:00",
+            "tz: < = > UTC",
+            "tz: \uff1c : \uff1e -05:00",
+            "< / > -05:00",
+            "< , > -05:00",
+            "< tz : tz > -05:00",
+            '< "" : > -05:00',
+            "timezone: < : tz > -05:00",
+        ):
+            case = f"at {STAMP} {tail}"
+            with self.subTest(p1_2=tail):
+                self.assertEqual(u7_receipt.recognize(case, vocab), refused)
+                self.assertEqual(recognize_uncapped(case), refused)
+
+        for safe_tail in (
+            "\uff3b user.tz \uff3d : foo",
+            "< user.tz > : foo",
+            "user.tz: foo",
+            "user.tz",
+            "\uff3b <tz></tz> \uff3d foo",
+            "\uff3b <tz></tz> \uff3d",
+            "<tz></tz>",
+            "<tz></tz> foo",
+            "\uff3b tz : tz \uff3d foo",
+            "\uff3b / \uff3d foo",
+        ):
+            case = f"at {STAMP} {safe_tail}"
+            with self.subTest(p1_2_safe=safe_tail):
+                obs = u7_receipt.recognize(case, vocab)
+                self.assertEqual(obs["instants"], [STAMP], obs)
+                self.assertFalse(obs["invalid"], obs)
+
+        # Side-Kick R29 [P1-3]: Complete XML construct parsing (PIs, DOCTYPE, comments, CDATA, glued siblings, colliding nested tags).
+        for tail in (
+            "<tz><?xml x?>-05:00</tz>",
+            "<tz><!DOCTYPE x>-05:00</tz>",
+            "<tz><!DOCTYPE x [<!ENTITY a 'b'>]>-05:00</tz>",
+            "<tz><!ELEMENT x EMPTY>-05:00</tz>",
+            "<tz><!-- foo -->-05:00</tz>",
+            "<tz><!-- x --> -05:00</tz>",
+            "<tz>-05:00 <!-- a b --></tz>",
+            "<tz>foo<!-- </tz> --><tz>-05:00</tz></tz>",
+            "<tz>foo</tz><!--x--><tz>-05:00</tz>",
+            "<tz>foo</tz><!-- a b --><tz>-05:00</tz>",
+            "<tz>foo</tz><x/><tz>-05:00</tz>",
+            "<tz>foo</tz><x></x><tz>-05:00</tz>",
+            "<tz>foo</tz><?xml x?><tz>-05:00</tz>",
+            "<tz>foo<![CDATA[-05:00]]></tz>",
+            "<tz><![CDATA[-05:00]]></tz>",
+            "<tz><![CDATA[</tz>]]>-05:00</tz>",
+            "<tz><email a='1'>-05:00</email></tz>",
+            "<tz><at a='1'>-05:00</at></tz>",
+            "<tz><utc a='1'>-05:00</utc></tz>",
+            "<tz>foo<email>-05:00</email></tz>",
+            "'<tz><?xml x?>-05:00</tz>'",
+            "'<tz><!DOCTYPE x [<!ENTITY a \"b\">]>-05:00</tz>'",
+            "'<tz>foo</tz><!--x--><tz>-05:00</tz>'",
+            "'<tz>foo</tz><x/><tz>-05:00</tz>'",
+            "'<tz>foo<![CDATA[-05:00]]></tz>'",
+            "'<tz><email a=\"1\">-05:00</email></tz>'",
+            "\uff3b <tz>foo</tz><!--x--><tz>-05:00</tz> \uff3d",
+            "\uff3b <tz>foo</tz><x/><tz>-05:00</tz> \uff3d",
+        ):
+            case = f"at {STAMP} {tail}"
+            with self.subTest(p1_3=tail):
+                self.assertEqual(u7_receipt.recognize(case, vocab), refused)
+                self.assertEqual(recognize_uncapped(case), refused)
+
+        for safe_tail in (
+            "<tz><?xml x?>foo</tz>",
+            "<tz><!DOCTYPE x>foo</tz>",
+            "<tz><!-- foo -->bar</tz>",
+            "<tz><![CDATA[foo]]></tz>",
+            "<tz><email a='1'>foo</email></tz>",
+            "<tz><at a='1'>foo</at></tz>",
+            "<tz>foo</tz><!--x--><tz>bar</tz>",
+            "<tz>foo</tz><x/><tz>bar</tz>",
+        ):
+            case = f"at {STAMP} {safe_tail}"
+            with self.subTest(p1_3_safe=safe_tail):
+                obs = u7_receipt.recognize(case, vocab)
+                self.assertEqual(obs["instants"], [STAMP], obs)
+                self.assertFalse(obs["invalid"], obs)
+
+        # Side-Kick R29 [P1-6]: Depth-62..70 _memo-poisoning cliff cured under public recognize() and uncapped.
+        for d in range(1, 71):
+            case = f"at {STAMP} '" + "(" * d + '{"tz":"<tz>-05:00</tz>"}' + ")x" * d + "'"
+            with self.subTest(p1_6_depth=d):
+                obs = u7_receipt.recognize(case, vocab) if len(case) <= 256 else recognize_uncapped(case)
+                self.assertEqual(obs["instants"], [], obs)
+
+        # Side-Kick R29 [P1-7] + [P2-2]: json_fail_pos soundness, false-refusal twins, and NaN/Infinity rejection.
+        for tail in (
+            'tz: [ "" [null, "-05:00"] ]',
+            'tz: { "" {"": null, "tz": "-05:00"} }',
+            'tz: [ "" [null, "America/New_York"] ]',
+            '\'[ "" [null, "-05:00"] ]\'',
+            '\'{ "" {"": null, "tz": "-05:00"} }\'',
+            'tz: [ "" ["tz", 5] ]',
+            'tz: { "" {"tz": 5} }',
+            'tz: \uff3b "" [null, "-05:00"] \uff3d',
+        ):
+            case = f"at {STAMP} {tail}"
+            with self.subTest(p1_7=tail):
+                self.assertLessEqual(len(case), 256)
+                self.assertEqual(u7_receipt.recognize(case, vocab), refused)
+                self.assertEqual(recognize_uncapped(case), refused)
+
+        for safe_tail in (
+            '{ "" {"via": -5} }',
+            '[ "" ["UTC", "member_web"] ]',
+        ):
+            case = f"at {STAMP} {safe_tail}"
+            with self.subTest(p1_7_safe=safe_tail):
+                obs = u7_receipt.recognize(case, vocab)
+                self.assertEqual(obs["instants"], [STAMP], obs)
+                self.assertFalse(obs["invalid"], obs)
+                self.assertEqual(recognize_uncapped(case), obs)
+
+        for bad_const in ('{"at": NaN}', '{"at": Infinity}', '{"at": -Infinity}', "[NaN]", "[Infinity]"):
+            with self.subTest(p2_2=bad_const):
+                with self.assertRaises(ValueError):
+                    u7_receipt._JSON.raw_decode(bad_const, 0)
+        self.assertEqual(
+            u7_receipt.recognize('{"channel": "member_web", "x": NaN}', vocab),
+            {"coverage": "partial", "channels": [], "instants": [], "invalid": False},
+        )
+
+        # Side-Kick R29 [P1-8]: Prefix-monotonicity & barrier-abort cures in <tz>...</tz> and FW containers.
+        for tail, exp_ch, exp_in in (
+            ("<tz>-05:00 channel: member_web </tz>", ["member_web"], []),
+            ("<tz>-05:00 at 2026-08-14T03:15:00Z </tz>", [], ["2026-08-14T03:15:00Z"]),
+            ("<tz>-05:00 foo</tz>", [], []),
+            ("<tz> -05:00 channel: member_web </tz>", ["member_web"], []),
+            ("<tz> -05:00 at 2026-08-14T03:15:00Z </tz>", [], ["2026-08-14T03:15:00Z"]),
+            ("<tz> -05:00 foo </tz>", [], []),
+            ("\uff3b -05:00 channel: member_web \uff3d", ["member_web"], []),
+            ("\uff3b -05:00 at 2026-08-14T03:15:00Z \uff3d", [], ["2026-08-14T03:15:00Z"]),
+            ("\uff3b -05:00 foo \uff3d", [], []),
+            ("\uff08 -05:00 foo \uff09", [], []),
+            ("\uff5b -05:00 foo \uff5d", [], []),
+            ("\uff3b-05:00 foo\uff3d", [], []),
+            ("\uff3b-05:00 channel: member_web \uff3d", ["member_web"], []),
+        ):
+            case = f"at {STAMP} {tail}"
+            with self.subTest(p1_8=tail):
+                obs = u7_receipt.recognize(case, vocab)
+                self.assertEqual(obs["channels"], exp_ch, obs)
+                self.assertEqual(obs["instants"], exp_in, obs)
+                self.assertFalse(obs["invalid"], obs)
+                self.assertEqual(recognize_uncapped(case), obs)
+
+        for safe_tail, exp_ch in (
+            ("<tz> foo </tz>", []),
+            ("\uff3b foo \uff3d", []),
+            ("<tz> foo channel: member_web </tz>", ["member_web"]),
+            ("\uff3b foo channel: member_web \uff3d", ["member_web"]),
+        ):
+            case = f"at {STAMP} {safe_tail}"
+            with self.subTest(p1_8_safe=safe_tail):
+                obs = u7_receipt.recognize(case, vocab)
+                self.assertEqual(obs["channels"], exp_ch, obs)
+                self.assertEqual(obs["instants"], [STAMP], obs)
+                self.assertFalse(obs["invalid"], obs)
+
+        # Side-Kick R29 [P1-4], [P1-5], [P1-6], [P2-1]: Zero-recursion & O(n) DoS budgets (< 50.0 ms each).
+        r29_dos_vectors = (
+            ("p1_4_angle_4000", f"at {STAMP} '" + "( < " * 2000 + "a" + " > )" * 2000 + "'"),
+            ("p1_4_angle_q_2000", f"at {STAMP} '" + '( < ' * 1000 + '"a"' + ' > )' * 1000 + "'"),
+            ("p1_4_zero_angle_500", f"at {STAMP} '" + '{""({' * 500 + 'a' + ')}}' * 500 + "'"),
+            ("p1_4_zero_angle_1000", f"at {STAMP} '" + '{""({' * 1000 + 'a' + ')}}' * 1000 + "'"),
+            ("p1_4_zero_angle_4000", f"at {STAMP} '" + '{""({' * 4000 + 'a' + ')}}' * 4000 + "'"),
+            ("p1_4_zero_angle_8000", f"at {STAMP} '" + '{""({' * 8000 + 'a' + ')}}' * 8000 + "'"),
+            ("p1_5_fast_xml_ang_1000", f"at {STAMP} < " + "(" * 1000 + "<tz>foo</tz>" + ")x" * 1000 + " >"),
+            ("p1_5_fast_xml_fw_1000", f"at {STAMP} \uff3b " + "(" * 1000 + "<tz>foo</tz>" + ")x" * 1000 + " \uff3d"),
+            ("p1_5_fast_xml_ang_4000", f"at {STAMP} < " + "(" * 4000 + "<tz>foo</tz>" + ")x" * 4000 + " >"),
+            ("p1_5_fast_xml_fw_4000", f"at {STAMP} \uff3b " + "(" * 4000 + "<tz>foo</tz>" + ")x" * 4000 + " \uff3d"),
+            ("p1_6_glued_paren_400", f"at {STAMP} tz: " + "(" * 400 + "<tz>foo</tz>" + ")x" * 400),
+            ("p1_6_glued_paren_1000", f"at {STAMP} tz: " + "(" * 1000 + "<tz>foo</tz>" + ")x" * 1000),
+            ("p1_6_glued_paren_4000", f"at {STAMP} tz: " + "(" * 4000 + "<tz>foo</tz>" + ")x" * 4000),
+            ("p2_1_json_err_1000", f"at {STAMP} tz: (" + '{""{' * 1000 + 'a' + '}}' * 1000 + ")"),
+            ("p2_1_json_err_4000", f"at {STAMP} tz: (" + '{""{' * 4000 + 'a' + '}}' * 4000 + ")"),
+            ("p2_1_json_err_8000", f"at {STAMP} tz: (" + '{""{' * 8000 + 'a' + '}}' * 8000 + ")"),
+            ("p2_1_json_arr_4000", f"at {STAMP} tz: (" + '[""[' * 4000 + 'a' + ']]' * 4000 + ")"),
+            ("p1_3_unclosed_comment_4000", f"at {STAMP} " + "<!-- " * 4000),
+            ("p1_3_unclosed_doctype_4000", f"at {STAMP} " + "<!DOCTYPE " * 4000),
+        )
+        for name, payload in r29_dos_vectors:
+            with self.subTest(dos=name):
+                t0 = time.perf_counter()
+                obs = recognize_uncapped(payload)
+                elapsed_ms = (time.perf_counter() - t0) * 1000.0
+                self.assertIn(obs["coverage"], ("complete", "partial"))
+                self.assertLess(elapsed_ms, 50.0, f"slow {name} ({elapsed_ms:.2f} ms)")
+
     def test_deterministic_fuzz_never_raises_unhandled_exceptions(self):
         rng = random.Random(773)
         atoms = [
