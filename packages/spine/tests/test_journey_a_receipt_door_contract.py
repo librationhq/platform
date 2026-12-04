@@ -46,6 +46,7 @@ from unittest import mock
 from pydantic import ValidationError
 
 from packages.spine import ride_back
+from packages.spine.api import app as api_app
 from packages.spine.api import receipt_door as door
 from packages.spine.api.app import AppealIn, ReportIn
 from packages.spine.statespec import model
@@ -196,10 +197,16 @@ class ReceiptDoorTokenContractTest(unittest.TestCase):
                         f"standard base64 char {std_ch!r} was accepted",
                     )
 
-            # Flipping a payload/MAC character breaks verification.
-            flipped_ch = "B" if tok[10] != "B" else "C"
-            tampered = tok[:10] + flipped_ch + tok[11:]
-            self.assertIsNone(door.read(tampered, CAMPUS_A))
+            # Flipping a character in the report id, first half of the MAC, or
+            # trailing half of the MAC (index 40) breaks verification (guards
+            # against MAC truncation).
+            for pos in (10, 25, 40):
+                flipped_ch = "B" if tok[pos] != "B" else "C"
+                tampered = tok[:pos] + flipped_ch + tok[pos + 1 :]
+                self.assertIsNone(
+                    door.read(tampered, CAMPUS_A),
+                    f"tampered token at index {pos} was accepted",
+                )
 
     def test_f1_strict_base64url_rejects_trailing_bit_siblings(self):
         with _receipt_env(session_secret=SESSION_S0, receipt_key=KEY_K1):
@@ -252,6 +259,9 @@ class ReceiptDoorTokenContractTest(unittest.TestCase):
             self.assertIsNone(
                 door.read(report_tok, CAMPUS_A, domain=RENDER_DOMAIN)
             )
+            self.assertIsNone(
+                door.read(report_tok, CAMPUS_A, domain=DEFLECTION_RENDER_DOMAIN)
+            )
 
             # Appeal receipt opens only its own tenant and appeal domain.
             self.assertEqual(
@@ -262,8 +272,12 @@ class ReceiptDoorTokenContractTest(unittest.TestCase):
             self.assertIsNone(
                 door.read(appeal_tok, CAMPUS_B, domain=door.APPEAL_DOMAIN)
             )
+            self.assertIsNone(
+                door.read(appeal_tok, CAMPUS_A, domain=DEFLECTION_RENDER_DOMAIN)
+            )
 
     def test_f2_non_receipt_domain_refuses_receipt_keys_and_accepted_key(self):
+        self.assertEqual(DEFLECTION_RENDER_DOMAIN, api_app._RENDER_DOMAIN)
         for non_receipt_domain in (RENDER_DOMAIN, DEFLECTION_RENDER_DOMAIN):
             with self.subTest(domain=non_receipt_domain):
                 with _receipt_env(
@@ -366,7 +380,57 @@ class ReceiptDoorKeyRotationContractTest(unittest.TestCase):
                         door.read(tok_s0, CAMPUS_A, domain=domain), item_id
                     )
 
+                # Part A (session rotation before SPINE_RECEIPT_KEY is set):
+                # SPINE_RECEIPT_KEY_ACCEPTED verifies prior session-signed
+                # tokens while newly minted tokens are signed with the new
+                # SPINE_SESSION_SECRET (never with the accepted key).
+                with _receipt_env(
+                    session_secret=SESSION_S1,
+                    receipt_key=None,
+                    accepted_key=SESSION_S0,
+                ):
+                    self.assertEqual(
+                        door.read(tok_s0, CAMPUS_A, domain=domain), item_id
+                    )
+                    tok_s1 = door.token(CAMPUS_A, item_id, domain=domain)
+                    self.assertEqual(
+                        door.read(tok_s1, CAMPUS_A, domain=domain), item_id
+                    )
+                with _receipt_env(
+                    session_secret=SESSION_S1,
+                    receipt_key=None,
+                    accepted_key=None,
+                ):
+                    self.assertEqual(
+                        door.read(tok_s1, CAMPUS_A, domain=domain), item_id
+                    )
+                    self.assertIsNone(
+                        door.read(tok_s0, CAMPUS_A, domain=domain)
+                    )
+                with _receipt_env(
+                    session_secret=SESSION_S0,
+                    receipt_key=None,
+                    accepted_key=None,
+                ):
+                    self.assertIsNone(
+                        door.read(tok_s1, CAMPUS_A, domain=domain)
+                    )
+
                 # Phase 1: cut over to SPINE_RECEIPT_KEY=K1, accepting S0.
+                # The active SPINE_SESSION_SECRET (S1) must NOT verify receipt
+                # tokens once SPINE_RECEIPT_KEY is configured.
+                forged_s1 = _forge_token(
+                    CAMPUS_A,
+                    item_id,
+                    domain=domain,
+                    key_bytes=SESSION_S1.encode("utf-8"),
+                )
+                forged_s2 = _forge_token(
+                    CAMPUS_A,
+                    item_id,
+                    domain=domain,
+                    key_bytes=SESSION_S2.encode("utf-8"),
+                )
                 with _receipt_env(
                     session_secret=SESSION_S1,
                     receipt_key=KEY_K1,
@@ -374,6 +438,9 @@ class ReceiptDoorKeyRotationContractTest(unittest.TestCase):
                 ):
                     self.assertEqual(
                         door.read(tok_s0, CAMPUS_A, domain=domain), item_id
+                    )
+                    self.assertIsNone(
+                        door.read(forged_s1, CAMPUS_A, domain=domain)
                     )
                     tok_k1 = door.token(CAMPUS_A, item_id, domain=domain)
                     self.assertEqual(
@@ -400,7 +467,8 @@ class ReceiptDoorKeyRotationContractTest(unittest.TestCase):
                         door.read(tok_k1, CAMPUS_A, domain=domain)
                     )
 
-                # Phase 2: rotate K1 -> K2; K1 stays accepted, S0 is revoked.
+                # Phase 2: rotate K1 -> K2; K1 stays accepted, S0 is revoked,
+                # and active SPINE_SESSION_SECRET (S2) cannot forge receipts.
                 with _receipt_env(
                     session_secret=SESSION_S2,
                     receipt_key=KEY_K2,
@@ -408,6 +476,9 @@ class ReceiptDoorKeyRotationContractTest(unittest.TestCase):
                 ):
                     self.assertIsNone(
                         door.read(tok_s0, CAMPUS_A, domain=domain)
+                    )
+                    self.assertIsNone(
+                        door.read(forged_s2, CAMPUS_A, domain=domain)
                     )
                     self.assertEqual(
                         door.read(tok_k1, CAMPUS_A, domain=domain), item_id
@@ -417,7 +488,8 @@ class ReceiptDoorKeyRotationContractTest(unittest.TestCase):
                         door.read(tok_k2, CAMPUS_A, domain=domain), item_id
                     )
 
-                # Phase 3: drop retired K1 from both env vars -> immediate reject.
+                # Phase 3: drop retired K1 from both env vars -> immediate reject;
+                # active SPINE_SESSION_SECRET (S2) still cannot forge receipts.
                 with _receipt_env(
                     session_secret=SESSION_S2,
                     receipt_key=KEY_K2,
@@ -425,6 +497,9 @@ class ReceiptDoorKeyRotationContractTest(unittest.TestCase):
                 ):
                     self.assertIsNone(
                         door.read(tok_k1, CAMPUS_A, domain=domain)
+                    )
+                    self.assertIsNone(
+                        door.read(forged_s2, CAMPUS_A, domain=domain)
                     )
                     self.assertEqual(
                         door.read(tok_k2, CAMPUS_A, domain=domain), item_id
@@ -486,14 +561,56 @@ class ReceiptDoorKeyRotationContractTest(unittest.TestCase):
                             CAMPUS_A, APPEAL_ID, domain=door.APPEAL_DOMAIN
                         )
                     self.assertEqual(got_appeal, expected_appeal)
+                    # read() also falls back to SPINE_SESSION_SECRET under a
+                    # blank receipt key, and refuses tokens signed with the
+                    # raw blank bytes.
+                    self.assertEqual(door.read(got_report, CAMPUS_A), REPORT_ID)
+                    self.assertEqual(
+                        door.read(
+                            got_appeal, CAMPUS_A, domain=door.APPEAL_DOMAIN
+                        ),
+                        APPEAL_ID,
+                    )
+                    forged_raw_blank = _forge_token(
+                        CAMPUS_A,
+                        REPORT_ID,
+                        domain=door._DOMAIN,
+                        key_bytes=os.fsencode(blank),
+                    )
+                    self.assertIsNone(door.read(forged_raw_blank, CAMPUS_A))
 
-                    # Non-receipt domain does not emit the receipt-key warning.
+                    # Non-receipt domains do not emit the receipt-key warning.
                     with self.assertNoLogs(RECEIPT_LOGGER, level="WARNING"):
                         door.token(CAMPUS_A, REPORT_ID, domain=RENDER_DOMAIN)
+                        door.token(
+                            CAMPUS_A, REPORT_ID, domain=DEFLECTION_RENDER_DOMAIN
+                        )
 
                 # Confirm the fallback token opens when receipt key is absent.
                 with _receipt_env(session_secret=SESSION_S0):
                     self.assertEqual(door.read(got_report, CAMPUS_A), REPORT_ID)
+
+        # Non-blank keys are used byte-for-byte (leading/trailing whitespace
+        # and newlines are preserved, never stripped).
+        padded_key = " fictional-key \n"
+        trimmed_key = "fictional-key"
+        with _receipt_env(session_secret=SESSION_S0, receipt_key=padded_key):
+            with self.assertNoLogs(RECEIPT_LOGGER, level="WARNING"):
+                padded_tok = door.token(CAMPUS_A, REPORT_ID)
+            self.assertEqual(door.read(padded_tok, CAMPUS_A), REPORT_ID)
+            self.assertEqual(
+                padded_tok,
+                _forge_token(
+                    CAMPUS_A,
+                    REPORT_ID,
+                    domain=door._DOMAIN,
+                    key_bytes=padded_key.encode("utf-8"),
+                ),
+            )
+        with _receipt_env(session_secret=SESSION_S0, receipt_key=trimmed_key):
+            trimmed_tok = door.token(CAMPUS_A, REPORT_ID)
+            self.assertNotEqual(padded_tok, trimmed_tok)
+            self.assertIsNone(door.read(padded_tok, CAMPUS_A))
 
     def test_f3_non_utf8_surrogate_env_key_uses_fsencode_without_error(self):
         surrogate_key = "fictional-key-\udc80"
@@ -559,6 +676,16 @@ class ReceiptDoorStateAndRenderingContractTest(unittest.TestCase):
             for resolve in model.Resolve:
                 key = door.BASE_KEY[base.value] or door.RESOLVE_KEY[resolve.value]
                 self.assertIn(key, door.DRAFTS)
+
+        # D-6: verified_resolved maps to "done" until proof finalizes
+        # (resolved_pending_proof delegates to RESOLVE_KEY -> "done", never
+        # "closed_verified").
+        self.assertEqual(
+            door.RESOLVE_KEY[model.Resolve.VERIFIED_RESOLVED.value], "done"
+        )
+        self.assertIsNone(
+            door.BASE_KEY[model.Base.RESOLVED_PENDING_PROOF.value]
+        )
 
         # Merged cards map to "unknown" and never reveal another report exists.
         self.assertEqual(door.BASE_KEY[model.Base.MERGED.value], "unknown")
@@ -697,8 +824,8 @@ class ReceiptDoorStateAndRenderingContractTest(unittest.TestCase):
         # Draft mark exact wording.
         self.assertEqual(door.NOT_SEATED, "DRAFT — not seated")
 
-        # Seated rendering omits NOT_SEATED on the seated paragraph; draft
-        # fallback carries NOT_SEATED.
+        # Seated rendering omits NOT_SEATED on the seated paragraph and does
+        # NOT duplicate the draft paragraph; D12 link notice is present.
         routed_seated = door.render(
             door.Status("routed", CARD_ID, "West Hall", "Facilities Desk")
         )
@@ -706,15 +833,38 @@ class ReceiptDoorStateAndRenderingContractTest(unittest.TestCase):
             "<p>Your report about West Hall has been given to "
             "Facilities Desk.</p>"
         )
+        d12_draft = (
+            f"<p>{door.ANYONE_WITH_THE_LINK} "
+            f"<small>{door.NOT_SEATED}</small></p>"
+        )
         self.assertIn(expected_routed, routed_seated)
+        self.assertNotIn(door.DRAFTS["routed"], routed_seated)
+        self.assertIn(d12_draft, routed_seated)
         self.assertIn(ride_back.SAFETY, routed_seated)
         self.assertIn(ride_back.DRAFT_MARK, routed_seated)
 
-        routed_draft = door.render(door.Status("routed", CARD_ID, None, None))
-        self.assertIn(
-            f"<p>{door.DRAFTS['routed']} <small>{door.NOT_SEATED}</small></p>",
-            routed_draft,
+        # Unfilled and partial-slot cases fall back cleanly to the drafted
+        # sentence without leaking unfilled template placeholders.
+        routed_draft_p = (
+            f"<p>{door.DRAFTS['routed']} <small>{door.NOT_SEATED}</small></p>"
         )
+        for place, role in (
+            (None, None),
+            ("West Hall", None),
+            (None, "Facilities Desk"),
+        ):
+            with self.subTest(place=place, role=role):
+                partial = door.render(
+                    door.Status("routed", CARD_ID, place, role)
+                )
+                self.assertIn(routed_draft_p, partial)
+                self.assertIn(d12_draft, partial)
+                self.assertNotIn("{place}", partial)
+                self.assertNotIn("{owner role}", partial)
+                if place is not None:
+                    self.assertNotIn(place, partial)
+                if role is not None:
+                    self.assertNotIn(role, partial)
 
         # Open states carry D11; closed/terminal states omit D11, and
         # `returned` carries its own sentence without a separate drafted D11.
@@ -859,7 +1009,8 @@ class ReceiptDoorInputTrustBoundaryTest(unittest.TestCase):
             any(err["type"] == "extra_forbidden" for err in ctx.exception.errors())
         )
 
-        # Mixed anchored + unanchored combinations are refused.
+        # Mixed anchored + unanchored combinations are refused, including
+        # empty-string receipt (truthiness regression guard: `receipt is not None`).
         for bad_kwargs in (
             {"receipt": "fictional-receipt", "where": "West Hall"},
             {"receipt": "fictional-receipt", "when": "yesterday"},
@@ -868,10 +1019,26 @@ class ReceiptDoorInputTrustBoundaryTest(unittest.TestCase):
                 "where": "West Hall",
                 "when": "yesterday",
             },
+            {"receipt": "", "where": "West Hall"},
+            {"receipt": "", "when": "yesterday"},
         ):
             with self.subTest(bad_kwargs=bad_kwargs):
                 with self.assertRaises(ValidationError):
                     AppealIn(**bad_kwargs)
+
+        # Length caps (`max_length` and `min_length`) are enforced.
+        self.assertEqual(len(AppealIn(receipt="a" * 512).receipt), 512)
+        self.assertEqual(len(AppealIn(where="a" * 500, when="a" * 200).where), 500)
+        for field, bad_len_val in (
+            ("receipt", "a" * 513),
+            ("where", ""),
+            ("where", "a" * 501),
+            ("when", ""),
+            ("when", "a" * 201),
+        ):
+            with self.subTest(field=field, length=len(bad_len_val)):
+                with self.assertRaises(ValidationError):
+                    AppealIn(**{field: bad_len_val})
 
         # NUL bytes and unpaired surrogates are refused in every text field.
         for field in ("receipt", "where", "when"):
@@ -926,19 +1093,40 @@ class ReceiptDoorInputTrustBoundaryTest(unittest.TestCase):
                         content_text="Valid report text.",
                     )
 
-        # Anchored appeal names nobody; unanchored appeal requires visible identity.
+        # Length caps (`max_length` and `min_length`) are enforced.
+        self.assertEqual(
+            len(
+                ReportIn(
+                    reporter_ref="a" * 320, content_text="b" * 20000
+                ).content_text
+            ),
+            20000,
+        )
+        for bad_kwargs in (
+            {"content_text": ""},
+            {"content_text": "a" * 20001},
+            {"reporter_ref": "a" * 321, "content_text": "Valid report text."},
+        ):
+            with self.subTest(bad_kwargs_keys=sorted(bad_kwargs)):
+                with self.assertRaises(ValidationError):
+                    ReportIn(**bad_kwargs)
+
+        # Anchored appeal names nobody (including empty-string receipt);
+        # unanchored appeal requires visible identity.
         self.assertIsNotNone(
             ReportIn(
                 content_text="Handling was wrong.",
                 appeal=AppealIn(receipt="fictional-receipt"),
             ).appeal
         )
-        with self.assertRaises(ValidationError):
-            ReportIn(
-                reporter_ref="wren@example.edu",
-                content_text="Handling was wrong.",
-                appeal=AppealIn(receipt="fictional-receipt"),
-            )
+        for anchored_receipt in ("fictional-receipt", ""):
+            with self.subTest(anchored_receipt=repr(anchored_receipt)):
+                with self.assertRaises(ValidationError):
+                    ReportIn(
+                        reporter_ref="wren@example.edu",
+                        content_text="Handling was wrong.",
+                        appeal=AppealIn(receipt=anchored_receipt),
+                    )
 
         self.assertIsNotNone(
             ReportIn(
