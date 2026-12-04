@@ -176,7 +176,8 @@ class F1CommitmentNonLinkabilityAndRawIdHiding(unittest.TestCase):
         page_fl = rr.page_subject(SALT_A, TENANT_A, rr.FLOOD_KIND, REQ_A)
 
         # Prefix and 256-bit hex digest shape on seal_ref and flood_ref.
-        prefix = f"{rr.COMMITMENT_ALG}:"
+        self.assertEqual(rr.COMMITMENT_ALG, "hmac-sha256-v1")
+        prefix = "hmac-sha256-v1:"
         self.assertTrue(seal.startswith(prefix))
         self.assertTrue(flood.startswith(prefix))
         seal_hex = seal[len(prefix):]
@@ -281,10 +282,11 @@ class F1CommitmentNonLinkabilityAndRawIdHiding(unittest.TestCase):
 
         # Post-scrub (salt=None): _sealed_ref uses a fresh ephemeral salt so
         # each call is well-formed, hides the request ID, and is unlinkable.
+        self.assertEqual(rr.COMMITMENT_ALG, "hmac-sha256-v1")
         first = rr._sealed_ref(None, TENANT_A, REQ_A)
         second = rr._sealed_ref(None, TENANT_A, REQ_A)
         empty_salt_ref = rr.seal_ref(b"", TENANT_A, REQ_A)
-        prefix = f"{rr.COMMITMENT_ALG}:"
+        prefix = "hmac-sha256-v1:"
         for value in (first, second):
             self.assertTrue(value.startswith(prefix))
             self.assertRegex(value[len(prefix):], HEX_64_RE)
@@ -349,6 +351,17 @@ class F2CapabilityTokenAndPreDbHashGate(unittest.TestCase):
 
 # ── F3: ASGI DoorPolicy headers, trailing-slash rewrite, & detail-free 500 ─
 class F3DoorPolicyHeadersRewriteAndDetailFree500(unittest.TestCase):
+    EXPECTED_HEADERS = {
+        "Referrer-Policy": "no-referrer",
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "no-store",
+        "Content-Security-Policy": (
+            "default-src 'none'; style-src 'unsafe-inline'; "
+            "base-uri 'none'; form-action 'self'; frame-ancestors 'none'"),
+        "X-Frame-Options": "DENY",
+        "X-Robots-Tag": "noindex, nofollow, noarchive",
+    }
+
     def test_under_door_matches_only_ask_root_and_children(self):
         for inside in ("/ask", "/ask/", "/ask/report", "/ask/" + "A" * 43):
             with self.subTest(inside=inside):
@@ -360,17 +373,7 @@ class F3DoorPolicyHeadersRewriteAndDetailFree500(unittest.TestCase):
 
     def test_door_policy_enforces_all_six_headers_and_overwrites_weaker_values(
             self):
-        expected_headers = {
-            "Referrer-Policy": "no-referrer",
-            "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "no-store",
-            "Content-Security-Policy": (
-                "default-src 'none'; style-src 'unsafe-inline'; "
-                "base-uri 'none'; form-action 'self'; frame-ancestors 'none'"),
-            "X-Frame-Options": "DENY",
-            "X-Robots-Tag": "noindex, nofollow, noarchive",
-        }
-        self.assertEqual(ask_door.HEADERS, expected_headers)
+        self.assertEqual(ask_door.HEADERS, self.EXPECTED_HEADERS)
 
         async def weak_app(scope, receive, send):
             await send({
@@ -400,7 +403,7 @@ class F3DoorPolicyHeadersRewriteAndDetailFree500(unittest.TestCase):
         for k, v in raw_headers:
             by_lower.setdefault(k.lower(), []).append(v)
 
-        for name, expected in expected_headers.items():
+        for name, expected in self.EXPECTED_HEADERS.items():
             key = name.lower().encode("latin-1")
             self.assertEqual(
                 by_lower.get(key),
@@ -444,8 +447,15 @@ class F3DoorPolicyHeadersRewriteAndDetailFree500(unittest.TestCase):
                 self.assertEqual(seen[0]["raw_path"], want_raw)
                 start = sent[0]
                 self.assertEqual(start["status"], 200)
-                header_names = {k.lower() for k, _ in start["headers"]}
-                self.assertNotIn(b"location", header_names)
+                by_lower: dict[bytes, list[bytes]] = {}
+                for k, v in start["headers"]:
+                    by_lower.setdefault(k.lower(), []).append(v)
+                self.assertNotIn(b"location", by_lower)
+                for name, expected in self.EXPECTED_HEADERS.items():
+                    self.assertEqual(
+                        by_lower.get(name.lower().encode("latin-1")),
+                        [expected.encode("latin-1")],
+                        f"rewritten {incoming!r} missing hardened {name}")
                 self.assertEqual(sent[1]["body"], want_raw)
 
     def test_door_policy_leaves_non_door_and_non_http_scopes_untouched(self):
@@ -503,7 +513,7 @@ class F3DoorPolicyHeadersRewriteAndDetailFree500(unittest.TestCase):
         headers = {k.lower(): v for k, v in start["headers"]}
         self.assertEqual(
             headers[b"content-type"], b"text/plain; charset=utf-8")
-        for name, value in ask_door.HEADERS.items():
+        for name, value in self.EXPECTED_HEADERS.items():
             self.assertEqual(
                 headers.get(name.lower().encode("latin-1")),
                 value.encode("latin-1"))
@@ -548,18 +558,23 @@ class F4RealCampusDraftLeakTripwireHeadingAndXssEscaping(unittest.TestCase):
         body = resp.body.decode("utf-8")
         parsed = _parse_html(body)
 
-        self.assertEqual(parsed.title, ask_door.NOT_HERE_TITLE)
+        self.assertEqual(ask_door.NOT_HERE_TITLE, "Not found")
+        self.assertEqual(parsed.title, "Not found")
         self.assertEqual(parsed.h1s, [])
         self.assertEqual(
             parsed.body_elements,
             [("p", ride_back.SAFETY), ("p", ride_back.DRAFT_MARK)])
-        # Ruling 69 / 201: zero unseated draft copy and zero NOT_SEATED mark.
+        # Ruling 69 / 201: zero unseated draft copy, deflection copy, or mark.
+        unescaped = html.unescape(body)
         self.assertNotIn(receipt_door.NOT_SEATED, body)
+        self.assertNotIn(receipt_door.DEFLECTION_HEADING, unescaped)
+        for line in receipt_door.DEFLECTION_SAYS:
+            self.assertNotIn(line, unescaped)
         self.assertNotIn(ask_door.CONTROL, body)
         self.assertNotIn(ask_door.ROW_14, body)
         for key, sentence in ask_door.ASK_DRAFTS.items():
             self.assertNotIn(
-                sentence, html.unescape(body),
+                sentence, unescaped,
                 f"not_here() leaked ASK_DRAFTS[{key!r}] on a real campus")
 
     def test_refused_404_renders_n12_draft_with_matching_title_and_sole_h1(
@@ -790,6 +805,14 @@ class F6FreeTextSmugglingAndVocabularyParity(unittest.TestCase):
 
         # Exact parity between record_requests, ask_door, and API schemas.
         self.assertEqual(answer_literal, rr.ANSWER_CLASSES)
+        self.assertEqual(
+            ask_door.CLASS_SENTENCE,
+            {
+                "proofing_needed": "A-1",
+                "answered_after_proof": "A-2",
+                "not_proved": "A-3",
+                "not_a_record_request": "A-4",
+            })
         self.assertEqual(set(ask_door.CLASS_SENTENCE.keys()), set(rr.ANSWER_CLASSES))
         self.assertEqual(pass_literal, rr.PASS_REASONS)
         for cls, draft_key in ask_door.CLASS_SENTENCE.items():
@@ -869,10 +892,23 @@ class F7StatePrecedenceSaltHidingSlotsAndProvisionalConstants(
             uuid.UUID(FLOOD_A),
             SALT_A,
         )
+        expected_keys = {
+            "request_id", "reference", "seal_ref", "created_at", "age_minutes",
+            "state", "routed_to", "escalated", "passed_by", "pass_reason",
+            "interim_class", "interim_by", "final_class", "final_by",
+            "words", "words_removed", "tripwire", "flood",
+        }
         item = rr._item(TENANT_A, unscrubbed_row)
+        self.assertEqual(set(item.keys()), expected_keys)
         self.assertNotIn("seal_salt", item)
         serialized = json.dumps(item)
         self.assertNotIn(SALT_A.hex(), serialized)
+        self.assertNotIn(base64.b64encode(SALT_A).decode("ascii"), serialized)
+        self.assertNotIn(
+            base64.urlsafe_b64encode(SALT_A).decode("ascii"), serialized)
+        self.assertNotIn(
+            base64.urlsafe_b64encode(SALT_A).rstrip(b"=").decode("ascii"),
+            serialized)
         self.assertEqual(
             item["seal_ref"], rr.seal_ref(SALT_A, TENANT_A, REQ_A))
         self.assertEqual(item["request_id"], REQ_A)
@@ -904,6 +940,7 @@ class F7StatePrecedenceSaltHidingSlotsAndProvisionalConstants(
             None,
         )
         scrubbed = rr._item(TENANT_A, scrubbed_row)
+        self.assertEqual(set(scrubbed.keys()), expected_keys)
         self.assertNotIn("seal_salt", scrubbed)
         self.assertIsNone(scrubbed["seal_ref"])
         self.assertIsNone(scrubbed["words"])
