@@ -1,14 +1,36 @@
-"""Ruling 201 (2026-10-01) — Unseated DRAFT words are refused outside a fictional campus across all six member doors.
+"""Ruling 201 (2026-10-01) — Unseated DRAFT words refused outside a fictional campus across six member doors.
 
 Ruling 201 ("One document; nothing waits"): until the founder seats a person-facing sentence,
 it renders only on a fictional campus (`spine.tenants.synthetic = true`) under a DRAFT mark;
 on a real campus (`synthetic = false`) the surface refuses to render it and its unseated
 capability stays off, while life-safety emergency guidance is never withheld.
 
+Scope (partial cross-door witness — NOT whole-ruling / NOT whole-product closure for Ruling 201):
+  Witnessed here (six live member-facing surfaces):
+    1. `POST /api/reports` (report branch: calm + emergency intake, `receipt` gated on `synthetic`)
+    2. `GET /r/{receipt}` & `POST /r/{receipt}` (report receipts, refusing unseated drafts/appeals)
+    3. `GET /ask`, `POST /ask`, `GET /ask/{token}`, `POST /ask/report` (record-request door)
+    4. `GET /n/{token}` (notice-page branch: live signed notice + correction-withheld notice)
+    5. `POST /webhooks/sms/inbound` (Spanish emergency bilingual draft + `STOP ALL` draft)
+    6. `member_sign_in.lane` (one-time code lane enclosure)
+
+  Explicitly out of scope of this module (live Python sub-doors & pre-existing `main` limits):
+    * Live Python sub-doors not driven here: `POST /api/reports` with JSON `appeal` (`app.py::_appeal`),
+      `GET /r/{appeal_receipt}` (`receipt_door.APPEAL_DOMAIN`), and `GET /n/{token}` + `POST /n/{token}/{word}`
+      ride-back verification branch (`ride_back.page` / `ride_back.answer`).
+    * Pre-existing `main`-branch limits (unmodified by this test-only change): active defect `#1121`
+      (`ask_door._unavailable` 503 rendering unseated drafts on `synthetic = false` when DB reads fail),
+      `ride_back._html` shell chrome (`receipt_door.refused_page`, `receipt_door.unavailable_page`, and
+      `ask_door.not_here` emitting the single shell footer `ride_back.DRAFT_MARK` regardless of `synthetic`),
+      unbuilt `/m/code` HTTP routes and `member_code.CODE_MESSAGE` carrying no inline `"DRAFT"` string in SMS
+      bytes, `packages/spine/notify/templates.py::render_body`, and `web/src/ReportPage.tsx` (Ruling 201 /
+      Ruling 325 rows 23–25).
+
 Kill table (every claim paired with the exact sabotage that turns it red):
   * K1 (`Ruling201OfflineContract::test_unseated_draft_markers_are_explicit_across_member_surfaces`):
     Drop `"DRAFT"` from `receipt_door.NOT_SEATED`, `ride_back.DRAFT_MARK`, `member_code.__doc__`,
-    or remove `NOT_SEATED` from `receipt_door._drafted`, `ask_door._d`, or `app.SMS_STOP_ALL_REPLY`.
+    or remove `NOT_SEATED` from `receipt_door._drafted`, `receipt_door._form`, `ask_door._d`,
+    or `app.SMS_STOP_ALL_REPLY`.
   * K2 (`Ruling201OfflineContract::test_notice_page_said_html_withholds_all_drafts_when_not_fictional`):
     Drop the `if not said.fictional:` guard or `if said.fictional:` label/correction checks in
     `packages/spine/api/app.py::_said_html` so `NOTICE_DRAFTS` or `NOT_SEATED` renders on a real campus.
@@ -19,18 +41,19 @@ Kill table (every claim paired with the exact sabotage that turns it red):
     on `synthetic = false`) or gate `emergency_redirect` on `synthetic` (withholds life-safety guidance).
   * K5 (`Ruling201RealCampusRefusalLivePgWitness::test_2_receipt_door_get_and_post_refuse_unseated_drafts_outside_fictional`):
     Remove `AND t.synthetic` in `receipt_door._STATUS` or `appeal._proved` so `GET /r/{receipt}` renders
-    `DRAFTS` / `NOT_SEATED` or `POST /r/{receipt}` creates a `spine.appeals` row on `synthetic = false`.
+    `DRAFTS` / `NOT_SEATED` or `POST /r/{receipt}` creates a `spine.appeals` row on `synthetic = false`,
+    or break `POST /r/{receipt}` unconditionally on `synthetic = true`.
   * K6 (`Ruling201RealCampusRefusalLivePgWitness::test_3_ask_door_refuses_all_four_routes_and_writes_nothing_outside_fictional`):
     Bypass `record_requests.fictional(conn, tenant_id)` on `GET /ask`, `POST /ask`, `GET /ask/{token}`,
     or `POST /ask/report` so `ASK_DRAFTS`, `NOT_SEATED`, `DEFLECTION_SAYS`, or a DB row lands on
-    `synthetic = false`.
+    `synthetic = false`, or break `POST /ask/report` unconditionally on `synthetic = true`.
   * K7 (`Ruling201RealCampusRefusalLivePgWitness::test_4_notice_page_withholds_unseated_notice_drafts_outside_fictional`):
     Force `fictional = True` in `app.py::_notice_words` so `GET /n/{token}` renders `NOTICE_DRAFTS`
     (`label` or `corrected`) or `NOT_SEATED` on `synthetic = false`.
   * K8 (`Ruling201RealCampusRefusalLivePgWitness::test_5_sms_inbound_withholds_spanish_and_stop_all_drafts_outside_fictional`):
     Drop `ride_back._fictional` on Spanish emergency replies or drop `synthetic` in `app.py::_sms_stop_all`
     so `SMS_ES_*`, `SMS_STOP_ALL_DRAFT`, or `NOT_SEATED` leaks on `synthetic = false`, or suppress the
-    English emergency redirect on `synthetic = false`.
+    English emergency redirect or `STOP ALL` intake fall-through on `synthetic = false`.
   * K9 (`Ruling201RealCampusRefusalLivePgWitness::test_6_member_sign_in_lane_refuses_outside_fictional_and_sends_zero_sms`):
     Drop `if not fictional(conn, tenant_id): return {"enclosure": "not_fictional"}` in
     `member_sign_in.lane` so `member_code.CODE_MESSAGE` is sent to the SMS seam on `synthetic = false`.
@@ -63,6 +86,7 @@ NOW = datetime(2026, 8, 6, 14, 0, tzinfo=timezone.utc)
 REAL_TENANT = "00000000-0000-4000-8000-000000000201"
 RELEASE = "ruling-201-graph/v1"
 SPACE_ID = "space-r201-cedar"
+CODE_SPACE_ID = "space-r201-code-door"
 APPROVER = "dean-rivera"
 SESSION_SECRET = "ruling-201-witness-session-secret"
 
@@ -129,6 +153,9 @@ class Ruling201OfflineContract(unittest.TestCase):
 
         self.assertIn("DRAFT", receipt_door.NOT_SEATED)
         self.assertIn(receipt_door.NOT_SEATED, receipt_door._drafted("Sample status sentence."))
+        receipt_form = receipt_door._form()
+        self.assertIn(receipt_door.NOT_SEATED, receipt_form)
+        self.assertIn(receipt_door.CONTEST_LABEL, receipt_form)
 
         self.assertIn("DRAFT", ride_back.DRAFT_MARK)
         rendered_shell = ride_back._html("Status", "<p>Body</p>")
@@ -139,8 +166,9 @@ class Ruling201OfflineContract(unittest.TestCase):
         self.assertIn(receipt_door.NOT_SEATED, api_app.SMS_STOP_ALL_REPLY)
         self.assertIn(api_app.SMS_STOP_ALL_DRAFT, api_app.SMS_STOP_ALL_REPLY)
 
-        # `member_code.CODE_MESSAGE` holds the reordered row-10 text (without inline DRAFT text in SMS
-        # bytes); its module doc marks it DRAFT and synthetic-campus-only, enforced by `member_sign_in.lane`.
+        # `member_code.CODE_MESSAGE` carries NO inline `"DRAFT"` text in its SMS bytes (declared limit);
+        # its module docstring marks it DRAFT and synthetic-campus-only, enforced by `member_sign_in.lane`.
+        self.assertNotIn("DRAFT", member_code.CODE_MESSAGE)
         self.assertIn("DRAFT", member_code.__doc__ or "")
         self.assertIn("synthetic campus", (member_code.__doc__ or "").lower())
         self.assertIn("{code}", member_code.CODE_MESSAGE)
@@ -525,7 +553,9 @@ class Ruling201RealCampusRefusalLivePgWitness(unittest.TestCase):
             cur.execute("SELECT count(*) FROM spine.appeals WHERE tenant_id = %s", (REAL_TENANT,))
             self.assertEqual(cur.fetchone()[0], 0, "POST /r/{receipt} wrote an appeal on real campus")
 
-        # Control on fictional campus: GET /r/{receipt} renders 200 with NOT_SEATED.
+        # Control on fictional campus: GET and POST /r/{receipt} succeed (200) with NOT_SEATED and an appeal row.
+        from packages.spine import appeal
+
         self._use_tenant(db_util.TENANT)
         fict = self.client.post(
             "/api/reports",
@@ -535,12 +565,34 @@ class Ruling201RealCampusRefusalLivePgWitness(unittest.TestCase):
             },
         )
         self.assertEqual(fict.status_code, 200, fict.text)
-        fict_receipt = fict.json()["receipt"]
+        fict_body = fict.json()
+        fict_receipt = fict_body["receipt"]
+        fict_report_id = fict_body["report_id"]
         self.assertIsNotNone(fict_receipt)
         fict_get = self.client.get(f"/r/{fict_receipt}")
         self.assertEqual(fict_get.status_code, 200)
         self.assertIn(receipt_door.NOT_SEATED, fict_get.text)
         self.assertIn(receipt_door.DRAFTS["received"], fict_get.text)
+
+        fict_post = self.client.post(
+            f"/r/{fict_receipt}",
+            content=b"why=This+fictional+report+was+handled+wrongly",
+            headers={"content-type": "application/x-www-form-urlencoded"},
+        )
+        self.assertEqual(fict_post.status_code, 200, fict_post.text)
+        self.assertIn(receipt_door.NOT_SEATED, fict_post.text)
+        self.assertIn(appeal.UNHELD, fict_post.text)
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT count(*) FROM spine.appeals "
+                "WHERE tenant_id = %s AND concerns->>'report_id' = %s",
+                (db_util.TENANT, fict_report_id),
+            )
+            self.assertEqual(
+                cur.fetchone()[0],
+                1,
+                "fictional POST /r/{receipt} did not create a live spine.appeals row",
+            )
 
     # ── Surface 3: GET/POST /ask, GET /ask/{token}, POST /ask/report ─────────
     def test_3_ask_door_refuses_all_four_routes_and_writes_nothing_outside_fictional(self):
@@ -608,6 +660,20 @@ class Ruling201RealCampusRefusalLivePgWitness(unittest.TestCase):
         ask_read = self.client.get(match.group(1))
         self.assertEqual(ask_read.status_code, 200)
         self.assertIn(receipt_door.NOT_SEATED, ask_read.text)
+
+        ask_report = self.client.post(
+            "/ask/report",
+            content=b"words=There+is+smoke+in+Meridian+Hall+now",
+            headers={"content-type": "application/x-www-form-urlencoded"},
+        )
+        self.assertEqual(ask_report.status_code, 200, ask_report.text)
+        self.assertIn(receipt_door.NOT_SEATED, ask_report.text)
+        self.assertIn(ask_door.REPORT_SENT, ask_report.text)
+        self.assertIn(ask_door.RECEIPT_SAID, ask_report.text)
+        self.assertIsNotNone(
+            re.search(r'href="/r/[A-Za-z0-9_-]{43}"', ask_report.text),
+            "fictional POST /ask/report did not render a /r/{receipt} link",
+        )
 
     # ── Surface 4: GET /n/{token} (notice page) ──────────────────────────────
     def test_4_notice_page_withholds_unseated_notice_drafts_outside_fictional(self):
@@ -802,7 +868,7 @@ class Ruling201RealCampusRefusalLivePgWitness(unittest.TestCase):
                     "valid_from, source, as_of) "
                     "VALUES (%s, %s, %s, 'residence', now() - interval '30 days', 'sis.housing', "
                     "now() - interval '1 hour')",
-                    (tenant_id, ref, SPACE_ID),
+                    (tenant_id, ref, CODE_SPACE_ID),
                 )
                 cur.execute(
                     "INSERT INTO spine.member_contacts (tenant_id, member_ref, channel, endpoint, "
