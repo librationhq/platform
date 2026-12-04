@@ -1,15 +1,25 @@
-"""Ruling 13 of 2026-09-02 — Reporter Prose Redaction Across Logs, Prints, & Event Payloads + F-004 Irreducible Content Preservation.
+"""Ruling 13 of 2026-09-02 (Clauses 1-2 Partial Witness) — Reporter Prose Redaction Across Logs, Prints, & Event Payloads + F-004 Irreducible Content Preservation.
 
-Founder ruling (`PRODUCT_RULINGS.md`, ruling 13 of 2026-09-02):
-  1. Redaction half (`d-print`): redact the reporter's free text (`note` /
-     `what` / `content_text` / `words` / `why`) wherever printed or logged —
-     and keep it out of event payloads, page payloads, worker beat outputs,
-     and dispatch reads.
-  2. Irreducible-content half (`F-004`): the reporter's free text itself
-     stays the mission's irreducible content, preserved verbatim intact in
-     its governed shreddable stores (`spine.reports.content_text`,
-     `spine.appeals.concerns->>'description'`, `spine.record_requests.words`)
-     while unshredded.
+Scope (partial witness for Ruling 13 clauses 1-2; NOT whole-ruling closure):
+  1. Clause 1 — Redaction (`d-print`): redact the reporter's free text (`note` /
+     `what` / `content_text` / `words` / `why` / `description`) wherever printed
+     or logged, and keep it out of event payloads, page payloads, worker beat
+     outputs, and dispatch reads.
+  2. Clause 2 — Irreducible content (`F-004`): preserve the reporter's free text
+     verbatim intact in its three governed domain stores:
+       - `spine.reports.content_text`: envelope-shreddable (DEK envelope);
+       - `spine.appeals.concerns`: strictly immutable under
+         `0112_the_appeal_cannot_be_removed.sql` (`ENABLE ALWAYS` trigger;
+         "no shred reaches them yet" per `packages/spine/appeal.py`);
+       - `spine.record_requests.words`: time-scrubbed (`0147`, 30d/90d via
+         `record_requests.sweep`), not DEK-shredded.
+
+Explicitly outside this module's scope:
+  - Ruling 13 clause 3 ("the deriver is not bounded", paired with Ruling 21);
+  - Post-shred / post-scrub erasure verification;
+  - Non-happy-path runtime logs (`worker.beat` runs with `understanding=None`
+    and zero errors; `understand`, `ai_runs`, overflow, `POST /api/reports`
+    appeal mode, `POST /ask/report`, and `proof.export` are undriven here).
 
 Kill Table
 ----------
@@ -17,11 +27,11 @@ Each row names a concrete failure mode and the witness that kills it:
 
 | ID | Failure mode / claim to break | Killed by |
 |----|-------------------------------|-----------|
-| K1 | A non-test module under `packages/spine/` passes or formats reporter-prose names/attributes/keys (`content_text`, `note`, `what`, `raw_words`, `reporter_words`, `body.content_text`, `body.body`, `body.why`, `body.words`, `prose`, `words`) into any logger call (`debug/info/warning/warn/error/exception/critical/fatal/log`), `print(...)`, or `HTTPException(detail=...)`. | `Ruling13OfflineAstGuard.test_non_test_spine_sinks_never_pass_reporter_prose` |
-| K2 | The AST guard is vacuous, misses logger aliases/f-strings/dict lookups, or fails to catch injected leaks (`log.warning("failed: %s", body.content_text)`, `print(f"note={note}")`, `HTTPException(400, detail=f"bad {body.why}")`, etc.). | `Ruling13OfflineAstGuard.test_ast_guard_catches_injected_prose_leaks` |
+| K1 | A non-test module under `packages/spine/` passes or formats reporter-prose names, attributes, or dict keys (`content_text`, `note`, `what`, `raw_words`, `reporter_words`, `prose`, `words`, `why`, `description`, `body.content_text`, `body.body`, `body.why`, `body.words`) into any logger call (`debug/info/warning/warn/error/exception/critical/fatal/log`, including `AnnAssign` logger aliases and `from logging import ...`), `print(...)`, `sys.stdout.write` / `sys.stderr.write`, or `HTTPException` / `StarletteHTTPException`. | `Ruling13OfflineAstGuard.test_non_test_spine_sinks_never_pass_reporter_prose` |
+| K2 | The AST guard is vacuous or misses injected leaks (`body.content_text`, `note`, `body.why`, bare `why`, `concerns["description"]`, `sys.stderr.write(words)`, `StarletteHTTPException`, `AnnAssign` logger, `from logging import ...`), or `_CapturingLogHandler` drops `extra={}` fields. | `Ruling13OfflineAstGuard.test_ast_guard_catches_injected_prose_leaks`, `Ruling13OfflineAstGuard.test_capturing_log_handler_captures_extra_fields` |
 | K3 | Witness sentinels have inverted tripwire polarity (calm trips or emergency misses), violate the fictional register, or use non-dialable fictional phone numbers. | `Ruling13OfflineAstGuard.test_sentinels_polarity_fictional_register_and_dialable_phones` |
-| K4 | Driving all four reporter-prose surfaces (`POST /api/reports` + `deflection-rendered`, `POST /webhooks/sms/inbound`, `POST /r/{receipt}`, `POST /ask` + `GET /ask/{token}`) plus `fold_staging`, `worker.beat` + `_log_beat`, `GET /r/{receipt}`, and `GET /api/console/dispatch` leaks any sentinel into root `logging` (`DEBUG`-`CRITICAL`), `stdout`, `stderr`, `worker.beat` JSON, `spine.pages` / page delivery attempts / wire bodies, `spine.event_staging` / `spine.events` (`report.received`, `redirect.deflection_sealed`, `access.member_view`, `appeal.opened`, `page.sent`), or `GET /api/console/dispatch`. | `Ruling13LiveLogCaptureWitness.test_all_four_surfaces_redact_prose_from_logs_prints_events_pages_and_dispatch` |
-| K5 | Over-redaction corrupts, truncates, or strips the reporter's free text in its governed shreddable store (`spine.reports.content_text`, `spine.appeals`, `spine.record_requests`) while unshredded (violating F-004). | `Ruling13LiveLogCaptureWitness.test_all_four_surfaces_redact_prose_from_logs_prints_events_pages_and_dispatch` |
+| K4 | Driving all four reporter-prose surfaces (`POST /api/reports` + `deflection-rendered`, `POST /webhooks/sms/inbound`, `POST /r/{receipt}`, `POST /ask` + `GET /ask/{token}`) plus `fold_staging`, `worker.beat` + `_log_beat`, `GET /r/{receipt}`, and `GET /api/console/dispatch` leaks any sentinel into root `logging` (`DEBUG`-`CRITICAL`, including `extra={}`), `stdout`, `stderr`, `worker.beat` JSON, `spine.pages` / page delivery attempts / wire bodies, `spine.event_staging` / `spine.events` (`report.received`, `redirect.deflection_sealed`, `access.member_view`, `appeal.opened`, `page.sent`), `GET /api/console/dispatch`, or HTTP response bodies (accounting explicitly for `POST /ask` emergency's single hidden `<input type=hidden name=words ...>` handoff control). | `Ruling13LiveLogCaptureWitness.test_all_four_surfaces_redact_prose_from_logs_prints_events_pages_and_dispatch` |
+| K5 | Over-redaction corrupts, swaps, truncates, or strips the reporter's free text in its governed domain store (`spine.reports.content_text`, `spine.appeals.concerns->>'description'`, `spine.record_requests.words`) when verified by row identity (`F-004`). | `Ruling13LiveLogCaptureWitness.test_all_four_surfaces_redact_prose_from_logs_prints_events_pages_and_dispatch` |
 | K6 | Validation refusals on malformed input (`POST /api/reports` 422, `POST /webhooks/sms/inbound` 400) echo or log reporter prose. | `Ruling13LiveLogCaptureWitness.test_validation_refusals_do_not_echo_or_log_reporter_prose` |
 
 Fictional data only: dialable fictional E.164 numbers and fictional campus prose.
@@ -30,6 +40,7 @@ from __future__ import annotations
 
 import ast
 import contextlib
+import html
 import importlib
 import io
 import json
@@ -49,6 +60,7 @@ if str(REPO) not in sys.path:
 import psycopg  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
+from packages.spine import record_requests  # noqa: E402
 from packages.spine.intake.intake import engages  # noqa: E402
 from packages.spine.intake.tripwire import tripwire_hit  # noqa: E402
 from packages.spine.notify.twilio_shape import is_dialable_fictional_number  # noqa: E402
@@ -65,18 +77,44 @@ LOG_METHODS = frozenset({
     "fatal", "log",
 })
 
-#: Bare variable names, attribute names, and dict keys that carry reporter prose.
+#: Bare variable names that carry reporter prose.
 FORBIDDEN_PROSE_NAMES = frozenset({
     "content_text", "note", "what", "raw_words", "reporter_words",
-    "prose", "words",
+    "prose", "words", "why", "description",
+})
+
+#: Attribute names forbidden on any receiver (excludes `.why`, which stays
+#: scoped to `body.why` below so `REFUSED[exc.why]` does not false-positive).
+FORBIDDEN_ATTR_NAMES = frozenset({
+    "content_text", "note", "what", "raw_words", "reporter_words",
+    "prose", "words", "description",
 })
 
 #: Request-body attributes that carry reporter prose (`body.content_text`,
-#: `body.body`, `body.why`, `body.words`). Scoped to `body.*` so structured
-#: refusal-code lookups such as `REFUSED[exc.why]` do not false-positive.
+#: `body.body`, `body.why`, `body.words`).
 FORBIDDEN_BODY_ATTRS = frozenset({
     "content_text", "body", "why", "words",
 })
+
+#: Dict subscript / `.get()` / `.pop()` keys that carry reporter prose.
+FORBIDDEN_DICT_KEYS = frozenset({
+    "content_text", "note", "what", "raw_words", "reporter_words",
+    "prose", "words", "why", "description",
+})
+
+HTTP_EXCEPTION_NAMES = frozenset({
+    "HTTPException", "StarletteHTTPException",
+})
+
+STREAM_WRITE_RECEIVERS = frozenset({
+    "sys.stdout", "sys.stderr", "stdout", "stderr",
+})
+
+#: Standard `logging.LogRecord` attributes excluded when extracting `extra={}`.
+_STANDARD_LOG_RECORD_ATTRS = (
+    frozenset(logging.LogRecord("", 0, "", 0, "", (), None).__dict__.keys())
+    | {"message", "asctime"}
+)
 
 #: Core spine modules the tree walk must prove it actually inspected.
 REQUIRED_AUDITED_MODULES = frozenset({
@@ -168,23 +206,65 @@ OPERATOR_HANDLE = "dean-rivera"
 OPERATOR_PASSWORD = "meridian-sandbox"
 BACKUP_HANDLE = "ops-lead"
 
+#: Matches `ask_door._control`'s single intentional hidden handoff input.
+_ASK_HIDDEN_WORDS_INPUT = re.compile(
+    r'<input\s+type=hidden\s+name=words\s+value="([^"]*)"\s*>',
+)
+
 
 # ── AST Auditor ────────────────────────────────────────────────────────────
 
-def _logger_aliases(tree: ast.AST) -> set[str]:
-    """Find variable names bound to `logging.getLogger(...)` in a module."""
-    aliases: set[str] = set()
+def _imported_symbols(tree: ast.AST) -> tuple[set[str], set[str], set[str], set[str]]:
+    """Track direct imports from `logging`, `sys`, `fastapi`, and `starlette`."""
+    direct_log_calls: set[str] = set()
+    getlogger_names: set[str] = {"getLogger"}
+    http_exc_names: set[str] = set(HTTP_EXCEPTION_NAMES)
+    stream_names: set[str] = set(STREAM_WRITE_RECEIVERS)
+
     for node in ast.walk(tree):
-        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Call):
-            fn = node.value.func
-            is_get_logger = (
-                (isinstance(fn, ast.Attribute) and fn.attr == "getLogger")
-                or (isinstance(fn, ast.Name) and fn.id == "getLogger")
-            )
-            if is_get_logger:
-                for target in node.targets:
-                    if isinstance(target, ast.Name):
-                        aliases.add(target.id)
+        if not isinstance(node, ast.ImportFrom):
+            continue
+        mod = node.module or ""
+        if mod == "logging":
+            for alias in node.names:
+                local = alias.asname or alias.name
+                if alias.name in LOG_METHODS:
+                    direct_log_calls.add(local)
+                elif alias.name == "getLogger":
+                    getlogger_names.add(local)
+        elif mod == "sys":
+            for alias in node.names:
+                if alias.name in ("stdout", "stderr"):
+                    stream_names.add(alias.asname or alias.name)
+        elif mod in ("fastapi", "starlette.exceptions"):
+            for alias in node.names:
+                if alias.name == "HTTPException":
+                    http_exc_names.add(alias.asname or alias.name)
+
+    return direct_log_calls, getlogger_names, http_exc_names, stream_names
+
+
+def _logger_aliases(tree: ast.AST, getlogger_names: set[str]) -> set[str]:
+    """Find variable names bound to `logging.getLogger(...)` via Assign/AnnAssign."""
+    aliases: set[str] = set()
+
+    def _is_get_logger_call(val: ast.AST | None) -> bool:
+        if not isinstance(val, ast.Call):
+            return False
+        fn = val.func
+        return (
+            (isinstance(fn, ast.Attribute) and fn.attr in getlogger_names)
+            or (isinstance(fn, ast.Name) and fn.id in getlogger_names)
+        )
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign) and _is_get_logger_call(node.value):
+            for target in node.targets:
+                if isinstance(target, ast.Name):
+                    aliases.add(target.id)
+        elif isinstance(node, ast.AnnAssign) and _is_get_logger_call(node.value):
+            if isinstance(node.target, ast.Name):
+                aliases.add(node.target.id)
     return aliases
 
 
@@ -199,12 +279,18 @@ def audit_source(source: str, *, filename: str) -> tuple[list[str], dict[str, in
     """Audit one Python source string for reporter-prose leaks in sinks.
 
     Returns `(findings, sink_counts)` where `sink_counts` tracks inspected
-    `logger`, `print`, and `http_exception` call sites for non-vacuity.
+    `logger`, `print`, `stream_write`, and `http_exception` call sites for
+    non-vacuity.
     """
     tree = ast.parse(source, filename=filename)
-    aliases = _logger_aliases(tree)
+    direct_log_calls, getlogger_names, http_exc_names, stream_names = (
+        _imported_symbols(tree)
+    )
+    aliases = _logger_aliases(tree, getlogger_names)
     findings: list[str] = []
-    counts = {"logger": 0, "print": 0, "http_exception": 0}
+    counts = {
+        "logger": 0, "print": 0, "stream_write": 0, "http_exception": 0,
+    }
 
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
@@ -222,6 +308,10 @@ def audit_source(source: str, *, filename: str) -> tuple[list[str], dict[str, in
                 kind = f"logger.{fn.attr}"
                 counts["logger"] += 1
                 exprs = list(node.args) + [kw.value for kw in node.keywords]
+        elif isinstance(fn, ast.Name) and fn.id in direct_log_calls:
+            kind = f"logging.{fn.id}"
+            counts["logger"] += 1
+            exprs = list(node.args) + [kw.value for kw in node.keywords]
         elif (isinstance(fn, ast.Name) and fn.id == "print") or (
             isinstance(fn, ast.Attribute)
             and fn.attr == "print"
@@ -231,8 +321,14 @@ def audit_source(source: str, *, filename: str) -> tuple[list[str], dict[str, in
             kind = "print"
             counts["print"] += 1
             exprs = list(node.args) + [kw.value for kw in node.keywords]
-        elif (isinstance(fn, ast.Name) and fn.id == "HTTPException") or (
-            isinstance(fn, ast.Attribute) and fn.attr == "HTTPException"
+        elif isinstance(fn, ast.Attribute) and fn.attr in ("write", "writelines"):
+            recv_str = ast.unparse(fn.value)
+            if recv_str in stream_names:
+                kind = f"{recv_str}.{fn.attr}"
+                counts["stream_write"] += 1
+                exprs = list(node.args) + [kw.value for kw in node.keywords]
+        elif (isinstance(fn, ast.Name) and fn.id in http_exc_names) or (
+            isinstance(fn, ast.Attribute) and fn.attr in http_exc_names
         ):
             kind = "HTTPException"
             counts["http_exception"] += 1
@@ -251,7 +347,7 @@ def audit_source(source: str, *, filename: str) -> tuple[list[str], dict[str, in
                 if isinstance(sub, ast.Name) and sub.id in FORBIDDEN_PROSE_NAMES:
                     reason = f"name `{sub.id}`"
                 elif isinstance(sub, ast.Attribute):
-                    if sub.attr in FORBIDDEN_PROSE_NAMES:
+                    if sub.attr in FORBIDDEN_ATTR_NAMES:
                         reason = f"attribute `{ast.unparse(sub)}`"
                     elif (
                         sub.attr in FORBIDDEN_BODY_ATTRS
@@ -262,19 +358,19 @@ def audit_source(source: str, *, filename: str) -> tuple[list[str], dict[str, in
                     isinstance(sub, ast.Subscript)
                     and isinstance(sub.slice, ast.Constant)
                     and isinstance(sub.slice.value, str)
-                    and sub.slice.value in FORBIDDEN_PROSE_NAMES
+                    and sub.slice.value in FORBIDDEN_DICT_KEYS
                 ):
                     reason = f"subscript key {sub.slice.value!r}"
                 elif (
                     isinstance(sub, ast.Call)
                     and isinstance(sub.func, ast.Attribute)
-                    and sub.func.attr == "get"
+                    and sub.func.attr in ("get", "pop")
                     and sub.args
                     and isinstance(sub.args[0], ast.Constant)
                     and isinstance(sub.args[0].value, str)
-                    and sub.args[0].value in FORBIDDEN_PROSE_NAMES
+                    and sub.args[0].value in FORBIDDEN_DICT_KEYS
                 ):
-                    reason = f"dict.get key {sub.args[0].value!r}"
+                    reason = f"dict.{sub.func.attr} key {sub.args[0].value!r}"
 
                 if reason is not None:
                     findings.append(
@@ -297,7 +393,7 @@ def non_test_spine_python_files() -> list[pathlib.Path]:
 # ── Capturing Helpers for Live Witness ─────────────────────────────────────
 
 class _CapturingLogHandler(logging.Handler):
-    """Captures every log record (`DEBUG` through `CRITICAL`) verbatim."""
+    """Captures every log record (`DEBUG` through `CRITICAL`), including `extra={}`."""
 
     def __init__(self) -> None:
         super().__init__(level=logging.DEBUG)
@@ -313,6 +409,13 @@ class _CapturingLogHandler(logging.Handler):
             pass
         if record.args:
             pieces.append(repr(record.args))
+        extras = {
+            key: value
+            for key, value in record.__dict__.items()
+            if key not in _STANDARD_LOG_RECORD_ATTRS
+        }
+        if extras:
+            pieces.append(json.dumps(extras, default=repr, sort_keys=True))
         self.rendered.append(" | ".join(pieces))
 
 
@@ -344,7 +447,9 @@ class Ruling13OfflineAstGuard(unittest.TestCase):
         )
 
         all_findings: list[str] = []
-        totals = {"logger": 0, "print": 0, "http_exception": 0}
+        totals = {
+            "logger": 0, "print": 0, "stream_write": 0, "http_exception": 0,
+        }
         for path in files:
             rel = path.relative_to(REPO).as_posix()
             findings, counts = audit_source(
@@ -358,12 +463,15 @@ class Ruling13OfflineAstGuard(unittest.TestCase):
         self.assertGreater(totals["logger"], 0, "no logger calls inspected")
         self.assertGreater(totals["print"], 0, "no print calls inspected")
         self.assertGreater(
+            totals["stream_write"], 0, "no stream write calls inspected",
+        )
+        self.assertGreater(
             totals["http_exception"], 0, "no HTTPException calls inspected",
         )
         self.assertEqual(
             all_findings, [],
             "Ruling 13 AST violation — reporter prose passed to log, print, "
-            "or HTTPException:\n" + "\n".join(all_findings),
+            "stream write, or HTTPException:\n" + "\n".join(all_findings),
         )
 
     def test_ast_guard_catches_injected_prose_leaks(self):
@@ -379,6 +487,27 @@ class Ruling13OfflineAstGuard(unittest.TestCase):
              'logging.getLogger(__name__).error("sms=%s", body.body)'),
             ("logger_alias_body_words",
              'sink = logging.getLogger(__name__)\nsink.info("ask=%s", body.words)'),
+            ("annassign_logger_alias",
+             'sink: logging.Logger = logging.getLogger(__name__)\n'
+             'sink.warning("leak=%s", words)'),
+            ("from_logging_import_warning",
+             'from logging import warning as warn_fn\nwarn_fn("why=%s", why)'),
+            ("from_logging_import_getlogger",
+             'from logging import getLogger as mk\n'
+             's = mk(__name__)\ns.info("desc=%s", description)'),
+            ("logger_bare_why",
+             'log.warning("contest failed: %s", why)'),
+            ("logger_concerns_description_subscript",
+             'log.info("appeal=%s", concerns["description"])'),
+            ("logger_dict_pop_why",
+             'log.warning("popped=%s", payload.pop("why"))'),
+            ("stream_stderr_write_words",
+             'sys.stderr.write(words)'),
+            ("stream_stdout_import_write",
+             'from sys import stdout as out_stream\nout_stream.write(note)'),
+            ("starlette_http_exception",
+             'from starlette.exceptions import HTTPException as StarletteHTTPException\n'
+             'raise StarletteHTTPException(status_code=400, detail=f"bad {why}")'),
             ("logger_bare_what",
              'logger.debug("what=%s", what)'),
             ("print_raw_words",
@@ -408,6 +537,7 @@ class Ruling13OfflineAstGuard(unittest.TestCase):
         safe_snippet = "\n".join((
             'log.warning("intake failed (%s)", type(exc).__name__)',
             'print(f"drained={count}")',
+            'sys.stderr.write("beat_watch: ok\\n")',
             'raise HTTPException(409, detail=REFUSED[exc.why])',
         ))
         safe_findings, safe_counts = audit_source(
@@ -415,7 +545,31 @@ class Ruling13OfflineAstGuard(unittest.TestCase):
         )
         self.assertEqual(safe_findings, [], f"false positive: {safe_findings}")
         self.assertEqual(
-            safe_counts, {"logger": 1, "print": 1, "http_exception": 1},
+            safe_counts,
+            {"logger": 1, "print": 1, "stream_write": 1, "http_exception": 1},
+        )
+
+    def test_capturing_log_handler_captures_extra_fields(self):
+        """Self-falsification probe: `extra={}` prose leaks MUST be captured."""
+        handler = _CapturingLogHandler()
+        probe_logger = logging.getLogger("ruling13.extra_probe")
+        prev_level = probe_logger.level
+        prev_propagate = probe_logger.propagate
+        probe_logger.addHandler(handler)
+        probe_logger.setLevel(logging.DEBUG)
+        probe_logger.propagate = False
+        try:
+            canary = "RTHIRTEENEXTRAPROBECANARYWXYZ"
+            probe_logger.info("metadata only", extra={"prose": canary})
+        finally:
+            probe_logger.removeHandler(handler)
+            probe_logger.setLevel(prev_level)
+            probe_logger.propagate = prev_propagate
+
+        self.assertEqual(len(handler.records), 1)
+        self.assertIn(
+            canary, "\n".join(handler.rendered),
+            "_CapturingLogHandler missed reporter prose passed via extra={}",
         )
 
     def test_sentinels_polarity_fictional_register_and_dialable_phones(self):
@@ -459,7 +613,7 @@ class Ruling13OfflineAstGuard(unittest.TestCase):
 # ── Class 2: Live PostgreSQL 18 Log-Capture & F-004 Witness ───────────────
 
 class Ruling13LiveLogCaptureWitness(unittest.TestCase):
-    """End-to-end live DB witness for both halves of Ruling 13 (d-print + F-004)."""
+    """End-to-end live DB witness for Ruling 13 clauses 1-2 (d-print + F-004)."""
 
     @classmethod
     def setUpClass(cls):
@@ -509,10 +663,15 @@ class Ruling13LiveLogCaptureWitness(unittest.TestCase):
     def _capture_io(self):
         out_buf = io.StringIO()
         err_buf = io.StringIO()
-        with contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
-            yield
-        self._stdout_chunks.append(out_buf.getvalue())
-        self._stderr_chunks.append(err_buf.getvalue())
+        try:
+            with (
+                contextlib.redirect_stdout(out_buf),
+                contextlib.redirect_stderr(err_buf),
+            ):
+                yield
+        finally:
+            self._stdout_chunks.append(out_buf.getvalue())
+            self._stderr_chunks.append(err_buf.getvalue())
 
     def _assert_no_sentinels(
         self, haystack: str, *, where: str, tokens: tuple[str, ...],
@@ -564,6 +723,8 @@ class Ruling13LiveLogCaptureWitness(unittest.TestCase):
             self.assertEqual(web_calm_body["disposition"], "admitted")
             self.assertIs(web_calm_body["emergency_redirect"], False)
             calm_receipt = web_calm_body["receipt"]
+            calm_report_id = web_calm_body["report_id"]
+            calm_card_id = web_calm_body["card_id"]
             self.assertTrue(calm_receipt, "expected receipt on fictional campus")
 
             r_web_emerg = self.client.post(
@@ -573,8 +734,9 @@ class Ruling13LiveLogCaptureWitness(unittest.TestCase):
             web_emerg_body = r_web_emerg.json()
             self.assertEqual(web_emerg_body["disposition"], "admitted")
             self.assertIs(web_emerg_body["emergency_redirect"], True)
+            emerg_report_id = web_emerg_body["report_id"]
             r_defl = self.client.post(
-                f"/api/reports/{web_emerg_body['report_id']}/deflection-rendered",
+                f"/api/reports/{emerg_report_id}/deflection-rendered",
                 json={"render_token": web_emerg_body["render_token"]},
             )
             self.assertEqual(r_defl.status_code, 200, r_defl.text)
@@ -612,6 +774,19 @@ class Ruling13LiveLogCaptureWitness(unittest.TestCase):
             self.assertEqual(
                 r_contest_calm.status_code, 200, r_contest_calm.text,
             )
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    "SELECT appeal_id FROM spine.appeals "
+                    "WHERE tenant_id = %s AND card_id = %s "
+                    "AND concerns->>'report_id' = %s",
+                    (db_util.TENANT, calm_card_id, calm_report_id),
+                )
+                calm_appeal_rows = cur.fetchall()
+            self.assertEqual(
+                len(calm_appeal_rows), 1,
+                "expected exactly one appeal row after calm contest",
+            )
+            calm_appeal_id = str(calm_appeal_rows[0][0])
 
             r_contest_emerg = self.client.post(
                 f"/r/{calm_receipt}", data={"why": contest_emerg_prose},
@@ -620,6 +795,19 @@ class Ruling13LiveLogCaptureWitness(unittest.TestCase):
                 r_contest_emerg.status_code, 200, r_contest_emerg.text,
             )
             self.assertIn("911", r_contest_emerg.text)
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    "SELECT appeal_id FROM spine.appeals "
+                    "WHERE tenant_id = %s AND card_id = %s "
+                    "AND concerns->>'report_id' = %s AND appeal_id <> %s",
+                    (db_util.TENANT, calm_card_id, calm_report_id, calm_appeal_id),
+                )
+                emerg_appeal_rows = cur.fetchall()
+            self.assertEqual(
+                len(emerg_appeal_rows), 1,
+                "expected one additional appeal row after emergency contest",
+            )
+            emerg_appeal_id = str(emerg_appeal_rows[0][0])
 
             # 4. Ask-a-human door POST /ask (calm + emergency) + GET /ask/{token}.
             ask_calm_prose = SENTINELS["ask_calm"][1]
@@ -629,16 +817,18 @@ class Ruling13LiveLogCaptureWitness(unittest.TestCase):
                 "/ask", data={"words": ask_calm_prose},
             )
             self.assertEqual(r_ask_calm.status_code, 200, r_ask_calm.text)
-            ask_calm_link = re.search(r'href="(/ask/[^"]+)"', r_ask_calm.text)
+            ask_calm_link = re.search(r'href="(/ask/([^"]+))"', r_ask_calm.text)
             self.assertIsNotNone(ask_calm_link, "calm /ask link missing")
+            ask_calm_token = ask_calm_link.group(2)
 
             r_ask_emerg = self.client.post(
                 "/ask", data={"words": ask_emerg_prose},
             )
             self.assertEqual(r_ask_emerg.status_code, 200, r_ask_emerg.text)
             self.assertIn("911", r_ask_emerg.text)
-            ask_emerg_link = re.search(r'href="(/ask/[^"]+)"', r_ask_emerg.text)
+            ask_emerg_link = re.search(r'href="(/ask/([^"]+))"', r_ask_emerg.text)
             self.assertIsNotNone(ask_emerg_link, "emergency /ask link missing")
+            ask_emerg_token = ask_emerg_link.group(2)
 
             r_ask_calm_read = self.client.get(ask_calm_link.group(1))
             self.assertEqual(r_ask_calm_read.status_code, 200)
@@ -746,7 +936,7 @@ class Ruling13LiveLogCaptureWitness(unittest.TestCase):
         )
         self.assertGreater(len(page_rows), 0, "expected rows in spine.pages")
 
-        # ── Half 1: Redaction Across Every Log, Print, Event, Page & Dispatch ─
+        # ── Half 1: Redaction Across Every Log, Print, Event, Page & Response ─
         self._assert_no_sentinels(
             "\n".join(self.log_handler.rendered),
             where="captured logging records",
@@ -800,6 +990,9 @@ class Ruling13LiveLogCaptureWitness(unittest.TestCase):
             ("POST /api/reports/{id}/deflection-rendered", r_defl.text),
             ("POST /webhooks/sms/inbound (calm)", r_sms_calm.text),
             ("POST /webhooks/sms/inbound (emergency)", r_sms_emerg.text),
+            ("POST /r/{receipt} (calm contest)", r_contest_calm.text),
+            ("POST /r/{receipt} (emergency contest)", r_contest_emerg.text),
+            ("POST /ask (calm)", r_ask_calm.text),
             ("GET /r/{receipt}", r_receipt_read.text),
             ("GET /ask/{token} (calm)", r_ask_calm_read.text),
             ("GET /ask/{token} (emergency)", r_ask_emerg_read.text),
@@ -808,48 +1001,108 @@ class Ruling13LiveLogCaptureWitness(unittest.TestCase):
                 body_text, where=label, tokens=all_tokens,
             )
 
-        # ── Half 2: F-004 Irreducible Content Preservation (Verbatim Intact) ─
+        # `POST /ask` on a tripwire hit intentionally carries one same-origin
+        # hidden `<input type=hidden name=words value="...">` control so the
+        # asker can choose "Send this as a report now" (`ask_door.py:262-268`).
+        # Assert the sentinel appears ONLY inside that single hidden input.
+        hidden_inputs = _ASK_HIDDEN_WORDS_INPUT.findall(r_ask_emerg.text)
+        self.assertEqual(
+            len(hidden_inputs), 1,
+            "expected exactly one hidden name=words handoff input on "
+            "emergency POST /ask response",
+        )
+        self.assertEqual(html.unescape(hidden_inputs[0]), ask_emerg_prose)
+        ask_emerg_without_handoff = _ASK_HIDDEN_WORDS_INPUT.sub(
+            "", r_ask_emerg.text, count=1,
+        )
+        self._assert_no_sentinels(
+            ask_emerg_without_handoff,
+            where="POST /ask (emergency) outside hidden name=words handoff input",
+            tokens=all_tokens,
+        )
+
+        # ── Half 2: F-004 Irreducible Content Preservation (Bound by Row ID) ─
         with self.conn.cursor() as cur:
-            cur.execute(
-                "SELECT content_text FROM spine.reports WHERE tenant_id = %s",
-                (db_util.TENANT,),
-            )
-            stored_reports = {row[0] for row in cur.fetchall()}
+            # Web reports bound directly by `report_id`.
+            for report_id, expected_prose, label in (
+                (calm_report_id, web_calm_prose, "web_calm"),
+                (emerg_report_id, web_emerg_prose, "web_emergency"),
+            ):
+                cur.execute(
+                    "SELECT content_text FROM spine.reports "
+                    "WHERE tenant_id = %s AND report_id = %s",
+                    (db_util.TENANT, report_id),
+                )
+                row = cur.fetchone()
+                self.assertEqual(
+                    row, (expected_prose,),
+                    f"F-004 violation: {label} prose missing or altered for "
+                    f"report_id={report_id}",
+                )
 
-            cur.execute(
-                "SELECT concerns->>'description' FROM spine.appeals "
-                "WHERE tenant_id = %s",
-                (db_util.TENANT,),
-            )
-            stored_appeals = {row[0] for row in cur.fetchall()}
+            # SMS reports bound by unique `(source_channel, reporter_ref)`
+            # and verified distinct from the web report IDs.
+            seen_report_ids = {calm_report_id, emerg_report_id}
+            for sender, expected_prose, label in (
+                (SMS_CALM_SENDER, sms_calm_prose, "sms_calm"),
+                (SMS_EMERGENCY_SENDER, sms_emerg_prose, "sms_emergency"),
+            ):
+                cur.execute(
+                    "SELECT report_id::text, content_text FROM spine.reports "
+                    "WHERE tenant_id = %s AND source_channel = 'member_sms' "
+                    "AND reporter_ref = %s",
+                    (db_util.TENANT, sender),
+                )
+                rows = cur.fetchall()
+                self.assertEqual(
+                    len(rows), 1,
+                    f"expected exactly one SMS report row for {label}",
+                )
+                sms_report_id, stored_text = rows[0]
+                self.assertNotIn(sms_report_id, seen_report_ids)
+                seen_report_ids.add(sms_report_id)
+                self.assertEqual(
+                    stored_text, expected_prose,
+                    f"F-004 violation: {label} prose missing or altered for "
+                    f"report_id={sms_report_id}",
+                )
 
-            cur.execute(
-                "SELECT words FROM spine.record_requests WHERE tenant_id = %s",
-                (db_util.TENANT,),
-            )
-            stored_requests = {row[0] for row in cur.fetchall()}
+            # Appeals bound by `(appeal_id, card_id, report_id)`.
+            for appeal_id, expected_prose, label in (
+                (calm_appeal_id, contest_calm_prose, "contest_calm"),
+                (emerg_appeal_id, contest_emerg_prose, "contest_emergency"),
+            ):
+                cur.execute(
+                    "SELECT concerns->>'report_id', concerns->>'description' "
+                    "FROM spine.appeals "
+                    "WHERE tenant_id = %s AND appeal_id = %s AND card_id = %s",
+                    (db_util.TENANT, appeal_id, calm_card_id),
+                )
+                row = cur.fetchone()
+                self.assertEqual(
+                    row, (calm_report_id, expected_prose),
+                    f"F-004 violation: {label} prose missing or altered for "
+                    f"appeal_id={appeal_id}",
+                )
 
-        for key in ("web_calm", "web_emergency", "sms_calm", "sms_emergency"):
-            prose = SENTINELS[key][1]
-            self.assertIn(
-                prose, stored_reports,
-                f"F-004 violation: {key} prose missing or altered in "
-                "spine.reports.content_text",
-            )
-        for key in ("contest_calm", "contest_emergency"):
-            prose = SENTINELS[key][1]
-            self.assertIn(
-                prose, stored_appeals,
-                f"F-004 violation: {key} prose missing or altered in "
-                "spine.appeals",
-            )
-        for key in ("ask_calm", "ask_emergency"):
-            prose = SENTINELS[key][1]
-            self.assertIn(
-                prose, stored_requests,
-                f"F-004 violation: {key} prose missing or altered in "
-                "spine.record_requests.words",
-            )
+            # Record requests bound by unique capability `token_hash`.
+            for token, expected_prose, expected_tripwire, label in (
+                (ask_calm_token, ask_calm_prose, False, "ask_calm"),
+                (ask_emerg_token, ask_emerg_prose, True, "ask_emergency"),
+            ):
+                token_hash = record_requests.hash_of(token)
+                self.assertIsNotNone(token_hash)
+                cur.execute(
+                    "SELECT words, tripwire FROM spine.record_requests "
+                    "WHERE tenant_id = %s AND token_hash = %s",
+                    (db_util.TENANT, token_hash),
+                )
+                row = cur.fetchone()
+                self.assertEqual(
+                    row, (expected_prose, expected_tripwire),
+                    f"F-004 violation: {label} prose missing or altered in "
+                    "spine.record_requests",
+                )
 
     def test_validation_refusals_do_not_echo_or_log_reporter_prose(self):
         refusal_tokens = (REFUSAL_WEB_TOKEN, REFUSAL_SMS_TOKEN)
