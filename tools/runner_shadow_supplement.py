@@ -322,43 +322,34 @@ def deciding_controls(folder, decisions):
         checkout["number"] < step["number"] and checkout["conclusion"] == step["conclusion"] == "success",
         "incomplete deciding step",
     )
+    return controls
 
 
-def compare(args, stack):
-    require(args.evidence.is_dir() and not args.evidence.is_symlink(), "expected a real evidence directory")
-    raw = {}
-    for role, event, path, sha in (
-        ("deciding", "push", base.HOSTED_WORKFLOW, args.sha),
-        ("hosted", "workflow_run", SUPPLEMENT, None),
-        ("shadow", "push", SHADOW, args.sha),
-    ):
-        raw[role] = attempt(args.evidence / role, getattr(args, role), event, path, sha)
-    normal, decisions = raw["deciding"]
-    hosted, tests = raw["hosted"]
-    shadow, mac = raw["shadow"]
-    require(
-        normal["workflow_id"] == CHECKS_ID and len({r["id"] for r, _ in raw.values()}) == 3,
-        "wrong deciding workflow or overlapping runs",
-    )
-    ids = [j["id"] for _, rows in raw.values() for j in rows]
-    require(len(ids) == len(set(ids)), "duplicate job IDs")
+def admitted_hosted(stack, folder, repo_tree, sha, protected_tip, workflow_blob, deciding_pin, hosted_pin,
+                    *, workflow_id=None):
+    """Read the exact original deciding and supplemental attempts and verify the admission step."""
+    require(folder.is_dir() and not folder.is_symlink(), "expected a real evidence directory")
+    normal, decisions = attempt(folder / "deciding", deciding_pin, "push", base.HOSTED_WORKFLOW, sha)
+    hosted, tests = attempt(folder / "hosted", hosted_pin, "workflow_run", SUPPLEMENT)
+    require(normal["workflow_id"] == CHECKS_ID, "wrong deciding workflow")
+    require(workflow_id is None or hosted["workflow_id"] == workflow_id, "unapproved supplement workflow ID")
     caller = hosted["head_sha"]
-    git(args.repo_tree, "cat-file", "-e", args.protected_tip + "^{commit}")
-    first_parent(args.repo_tree, args.sha, caller)
-    first_parent(args.repo_tree, caller, args.protected_tip)
+    git(repo_tree, "cat-file", "-e", protected_tip + "^{commit}")
+    first_parent(repo_tree, sha, caller)
+    first_parent(repo_tree, caller, protected_tip)
     require(
-        git(args.repo_tree, "ls-tree", "-z", caller + "^{commit}", "--", SUPPLEMENT)
-        == f"100644 blob {args.supplement_workflow_blob}\t{SUPPLEMENT}\0".encode(),
+        git(repo_tree, "ls-tree", "-z", caller + "^{commit}", "--", SUPPLEMENT)
+        == f"100644 blob {workflow_blob}\t{SUPPLEMENT}\0".encode(),
         "unapproved supplement workflow blob",
     )
-    deciding_controls(args.evidence / "deciding", decisions)
+    controls = deciding_controls(folder / "deciding", decisions)
     require(
         moment(normal["updated_at"]) <= moment(hosted["created_at"]),
         "supplement predates completed deciding attempt",
     )
     jobs = select(
         stack,
-        args.evidence / "hosted",
+        folder / "hosted",
         hosted,
         tests,
         {k: k for k in base.TEST_JOBS | {SUPPLEMENT_ADMISSION}},
@@ -366,7 +357,7 @@ def compare(args, stack):
     )
     admit = jobs[SUPPLEMENT_ADMISSION]
     proof = admit.step(PROOF_STEP)
-    expected = f"RUNNER-SHADOW-HOSTED source_run_id={normal['id']} source_attempt={normal['run_attempt']} sha={args.sha}"
+    expected = f"RUNNER-SHADOW-HOSTED source_run_id={normal['id']} source_attempt={normal['run_attempt']} sha={sha}"
     require(
         proof["conclusion"] == "success"
         and [s for s in admit.log(proof) if s.startswith("RUNNER-SHADOW-HOSTED ")] == [expected],
@@ -376,6 +367,18 @@ def compare(args, stack):
         all(completed(admit) <= begins(jobs[k]) for k in base.TEST_JOBS),
         "heavy job predates hosted admission",
     )
+    return (normal, decisions, controls), (hosted, tests, jobs)
+
+
+def compare(args, stack):
+    (normal, decisions, _), (hosted, tests, jobs) = admitted_hosted(
+        stack, args.evidence, args.repo_tree, args.sha, args.protected_tip, args.supplement_workflow_blob,
+        args.deciding, args.hosted,
+    )
+    shadow, mac = attempt(args.evidence / "shadow", args.shadow, "push", SHADOW, args.sha)
+    require(len({normal["id"], hosted["id"], shadow["id"]}) == 3, "overlapping runs")
+    ids = [j["id"] for rows in (decisions, tests, mac) for j in rows]
+    require(len(ids) == len(set(ids)), "duplicate job IDs")
     names = {args.shadow_prefix + k: k for k in base.TEST_JOBS}
     if args.shadow_admission_job:
         require(args.shadow_admission_job not in names, "ambiguous shadow admission name")

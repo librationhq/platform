@@ -2,6 +2,7 @@
 """Calculate #657's consecutive observation window from offline evidence."""
 import argparse
 from collections import Counter
+from contextlib import ExitStack
 import hashlib
 import json
 import os
@@ -9,6 +10,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import zipfile
 
 from runner_shadow import (CHECK_JOBS, CHECKOUT, HOSTED_WORKFLOW, MODULE, ORACLE, RECORD_SHA, REPOSITORY, SHA,
                            SUITE, SUITE_JOBS, TEST_JOBS, VITEST, EvidenceError, hosted_identity, job_records,
@@ -81,7 +83,7 @@ def attempt_data(folder, workflow, event, pin, sha, merged):
     require((run["id"], run["run_attempt"]) == attempt(pin), "comparison and GitHub run attempts differ")
     require(run["event"] == event and run["head_branch"] == "main" and run["conclusion"] == "success"
             and all(repo_id(run[key]) and run[key]["private"] is True for key in ("repository", "head_repository"))
-            and re.fullmatch(SHA, run["head_sha"]) and (event == "workflow_run" or run["head_sha"] == sha)
+            and run["head_sha"] == sha
             and (workflow != HOSTED_WORKFLOW or run["workflow_id"] == CHECKS_ID),
             "run is not the successful protected main attempt for this landing")
     require(all(job["head_branch"] == "main" and job["head_sha"] == run["head_sha"] for job in jobs),
@@ -187,26 +189,28 @@ def count_pair(args, folder, sha, parents, pair, pr):
             "comparison is not a green match for this squash")
     test_results(pair, args.repo_tree, sha)
     supplemental = "deciding" in pair
-    normal_folder = folder / ("deciding" if supplemental else "hosted")
-    normal, normal_records = attempt_data(normal_folder, HOSTED_WORKFLOW, "push", pair.get("deciding", pair["hosted"]), sha, merged)
     shadow, shadow_records = attempt_data(folder / "shadow", SHADOW, "push", pair["shadow"], sha, merged)
     if supplemental:
-        skipped = [job for job in normal_records if job["name"] in UNSCHEDULED]
-        require(len(skipped) == 2 and {job["name"] for job in skipped} == UNSCHEDULED and all(
-            item["status"] == "completed" and item["conclusion"] == "skipped" and item["steps"] == []
-            and all(item[key] is None for key in ("runner_id", "runner_name", "runner_group_id", "runner_group_name"))
-            for item in skipped), "supplement lacks an unscheduled normal suite and fixed job")
-        deciding = use_jobs(normal_folder, [job for job in normal_records if job["name"] not in UNSCHEDULED],
-                            by_role(CHECK_JOBS), hosted_identity)
-        hosted, hosted_records = attempt_data(folder / "hosted", SUPPLEMENT, "workflow_run", pair["hosted"], sha, merged)
-        hosted_jobs = use_jobs(folder / "hosted", hosted_records, by_role(TEST_JOBS | {SUPPLEMENT_ADMISSION}), hosted_identity)
-        require(hosted_jobs[SUPPLEMENT_ADMISSION].step("Record skipped hosted attempt")["conclusion"] == "success",
-                "supplement admission was not successful")
-        require(timestamp(hosted["created_at"]) >= max(timestamp(job.record["completed_at"]) for job in deciding.values()),
-                "supplement predates the completed deciding attempt")
+        workflow_id = getattr(args, "supplement_workflow_id", None)
+        workflow_blob = getattr(args, "supplement_workflow_blob", None)
+        require(positive(workflow_id) and isinstance(workflow_blob, str) and re.fullmatch(SHA, workflow_blob),
+                "supplemental workflow ID and reviewed blob are required")
+        protected_tip = getattr(args, "supplement_protected_tip", None) or args.tip
+        try:
+            from runner_shadow_supplement import admitted_hosted, first_parent
+        except ImportError:
+            raise EvidenceError("matching supplemental admission reader is unavailable") from None
+        first_parent(args.repo_tree, args.tip, protected_tip)
+        with ExitStack() as stack:
+            (normal, normal_records, deciding), (hosted, hosted_records, hosted_jobs) = admitted_hosted(
+                stack, folder, args.repo_tree, sha, protected_tip, workflow_blob, attempt(pair["deciding"]),
+                attempt(pair["hosted"]), workflow_id=workflow_id,
+            )
+        require(merged <= timestamp(normal["created_at"]), "deciding attempt predates the landing")
     else:
+        normal, normal_records = attempt_data(folder / "hosted", HOSTED_WORKFLOW, "push", pair["hosted"], sha, merged)
         hosted, hosted_records = normal, []
-        deciding = hosted_jobs = use_jobs(normal_folder, normal_records, by_role(TEST_JOBS | CHECK_JOBS), hosted_identity)
+        deciding = hosted_jobs = use_jobs(folder / "hosted", normal_records, by_role(TEST_JOBS | CHECK_JOBS), hosted_identity)
     require(deciding["checks"].step("Did every needed job pass?")["conclusion"] == "success",
             "protected deciding step did not succeed")
     ids = [job["id"] for job in (*normal_records, *hosted_records, *shadow_records)]
@@ -228,6 +232,9 @@ def count_pair(args, folder, sha, parents, pair, pr):
     phase_steps(shadow_jobs)
     official = run_metrics(normal, deciding)
     reference = run_metrics(hosted, hosted_jobs, pair["hosted"]["jobs"])
+    if supplemental:
+        reference.update(workflow_id=workflow_id, workflow_blob=workflow_blob, caller_sha=hosted["head_sha"],
+                         protected_tip=protected_tip)
     mac = run_metrics(shadow, shadow_jobs, pair["shadow"]["jobs"])
     verdict_at = timestamp(deciding["checks"].record["completed_at"])
     require(all(timestamp(job.record["completed_at"]) <= verdict_at for job in deciding.values()),
@@ -281,7 +288,7 @@ def observation(args):
             report = count_pair(args, args.evidence / sha, sha, parents, pair, pr)
             require(not streak or timestamp(streak[-1]["merged_at"]) <= timestamp(report["merged_at"]),
                     "merge times go backwards in protected history")
-        except (EvidenceError, KeyError, TypeError, ValueError, OSError) as error:
+        except (EvidenceError, KeyError, TypeError, ValueError, OSError, zipfile.BadZipFile, RuntimeError, OverflowError) as error:
             reason = str(error) if isinstance(error, EvidenceError) else "malformed or unreadable evidence"
             reports.append({"sha": sha, "matched": False, "reason": reason})
             streak = []
@@ -326,9 +333,15 @@ def main():
     parser.add_argument("--shadow-label", required=True)
     parser.add_argument("--shadow-prefix", default="")
     parser.add_argument("--shadow-admission-job")
+    parser.add_argument("--supplement-workflow-id", type=int, help="published hosted supplement workflow ID")
+    parser.add_argument("--supplement-workflow-blob", help="reviewed hosted supplement Git blob SHA")
+    parser.add_argument("--supplement-protected-tip", help="later protected main SHA if the caller postdates --tip")
     args = parser.parse_args()
     if (not all(re.fullmatch(SHA, value) for value in (args.base, args.tip, args.callee_sha))
             or not all(re.fullmatch(HEX_DIGEST, value) for value in (args.caller_sha256, args.installation_config_sha256))
+            or (args.supplement_protected_tip is not None and not re.fullmatch(SHA, args.supplement_protected_tip))
+            or (args.supplement_workflow_blob is not None and not re.fullmatch(SHA, args.supplement_workflow_blob))
+            or (args.supplement_workflow_id is not None and not positive(args.supplement_workflow_id))
             or not positive(args.shadow_group) or not args.shadow_label):
         parser.error("use the approved full SHAs, installation digests, runner group and label")
     runners = {}
