@@ -26,12 +26,7 @@ from packages.spine.tests.test_attestation_source import (  # noqa: E402
 
 class TheHelperSeesAnActOnTheWrongCard(AttestationExport, unittest.TestCase):
 
-    @unittest.expectedFailure
     def test_a_confirmation_recorded_on_a_card_nobody_attested_is_seen(self):
-        """EXPECTED_FAILURE: #1451, the export helper admits on another card only the seal of an earlier export, so an act recorded on a card nobody acted on is seen; no writer records such an act today.
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_attestation_source.py
-        EXPECTED_FAILURE_PATH: packages/spine/verification.py
-        """
         other, _ = self._route()
         self._export(other)
         card, _ = self._route()
