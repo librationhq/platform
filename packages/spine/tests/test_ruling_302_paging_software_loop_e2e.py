@@ -678,13 +678,18 @@ class Ruling302PagingSoftwareLoopLivePgWitness(unittest.TestCase):
         self.assertEqual(self._page_ack_state(page), (None, None))
 
         # ── 4. Backup Timeout -> Manual Fallback (`actor_type='human'`) ─
+        # Shift both `escalated_at` and `backup_deadline` by the same delta so
+        # migration 0136's `backup_deadline = escalated_at + ack_minutes` CHECK
+        # continues to hold (matching `test_page_delivery.py:_backdate_backup`).
         with self.conn.cursor() as cur:
             cur.execute(
                 "UPDATE spine.page_deliveries "
-                "SET backup_deadline = now() - interval '1 minute' "
+                "SET escalated_at = escalated_at - interval '2 hours', "
+                "    backup_deadline = backup_deadline - interval '2 hours' "
                 "WHERE tenant_id = %s AND page_id = %s",
                 (tenant_id, page),
             )
+            self.assertEqual(cur.rowcount, 1)
         manual_wire = _FakeWire()
         b_manual = self._beat(
             window=window, sign=sign, wire=manual_wire, now=later)
