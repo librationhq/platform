@@ -1,49 +1,73 @@
-"""Ruling 83 (2026-09-24) — Ratification Recovery by Bounded Current Replacement.
+"""Ruling 83 (2026-09-24) — In-Triage Bounded Current Replacement Witnesses.
 
-Founder ruling 83 settles D-11 (ratification recovery) with option A: a present
-operator's judgment, bound to the reviewed sources, replaces an earlier
-ratification as its own dated act (`claim.reratified`), and the earlier act
-(`claim.ratified`) is never backdated, rewritten, or deleted.
+Scope:
+  This module witnesses the **in-triage (`triage_review` / `triaged`) bounded
+  current replacement leg** of Founder Ruling 83 (2026-09-24, D-11): a present
+  operator's judgment replaces an earlier ratification as its own dated act
+  (`claim.reratified`), while the earlier act (`claim.ratified`) is never
+  backdated, rewritten, or deleted, both acts remain transparently visible on
+  the card ledger, and the resulting sealed chain passes standalone proof
+  verification.
+
+Declared non-closure (NOT whole-ruling closure for Ruling 83):
+  Two other legs named in Ruling 83 remain unbuilt on `main` and are NOT
+  closed by this test module:
+    1. Structural "bound to the reviewed sources" enforcement (reviewed-source
+       IDs, evidence digests, or read-precondition checks on
+       `packages/spine/triage/ratify.py`).
+    2. `M-6`/`M-7`, `terminal-quarantine`, and post-triage recovery discharge
+       (`spine.staging_quarantine`).
 
 Kill table (each claim and the mutation that turns its witness red):
-  1. No backdating parameter on `packages.spine.triage.ratify.ratify`:
-     Adding a timestamp/backdate parameter (`created_at`, `at`, `occurred_at`,
-     `timestamp`, `backdate`, `recorded_at`, `effective_at`, `when`) or
-     `**kwargs`, or dropping mandatory `actor_ref`/`reason`/`issue_class`/
-     `entity_ref`/`urgency`/`safety_adjacent` fails
-     `Ruling83OfflineContract.test_ratify_signature_forbids_backdating_and_requires_present_judgment`.
-  2. No backdating or caller-supplied actor on `RatifyIn`:
+  1. Exact allowlisted signatures on `ratify()` and `console_ratify_card`:
+     Adding ANY extra parameter to `ratify()` (e.g. `staged_at`, `ratified_at`,
+     `as_of`, `now`, `created_at`, or `*args`/`**kwargs`), adding ANY query or
+     extra parameter to `console_ratify_card` (e.g. `staged_at`), dropping a
+     mandatory keyword-only judgment parameter, detaching `require_operator`, or
+     removing `claim.ratified`/`claim.reratified` from `HUMAN_ACT_LITERALS`
+     fails
+     `Ruling83OfflineContract.test_ratify_and_route_signatures_forbid_backdating_and_require_present_judgment`.
+  2. Exact allowlisted schema and closed urgency vocabulary on `RatifyIn`:
      Adding any timestamp/backdate or actor field to `RatifyIn`, relaxing
-     `extra="forbid"`, defaulting `safety_adjacent`, or stripping `reason` fails
+     `extra="forbid"`, widening `urgency` from U4's closed `Literal` to `str`,
+     defaulting `safety_adjacent`, or stripping whitespace from `reason` fails
      `Ruling83OfflineContract.test_ratify_request_model_forbids_backdating_and_body_actor`.
   3. Empty/invisible judgment refused before DB access:
      Accepting blank/zero-width `actor_ref`, `reason`, `entity_ref`, or
-     `issue_class`, or an urgency outside U4's closed vocabulary, or touching
-     the DB cursor prior to validation fails
+     `issue_class`, accepting an urgency outside U4's closed vocabulary, or
+     opening a DB transaction/cursor prior to validation fails
      `Ruling83OfflineContract.test_ratify_refuses_blank_invisible_or_invalid_inputs_before_db`.
-  4. Bounded current replacement end-to-end via `POST /api/console/cards/{id}/ratify`:
-     Allowing unauthenticated ratification (non-401), mutating/backdating/
-     deleting the original `claim.ratified` row at `seq_1`, failing to seal
-     `claim.reratified` at `seq_2 > seq_1` with `supersedes_seq == seq_1` and
-     the replacing operator's session handle, stripping whitespace from
+  4. In-triage bounded current replacement end-to-end via
+     `POST /api/console/cards/{card_id}/ratify`:
+     Allowing unauthenticated ratification (non-401), accepting smuggled
+     `created_at`/`actor_ref` (non-422), allowing cross-tenant ratification on
+     a foreign card (non-409) or dropping `AND card_id = %s` / `AND tenant_id = %s`
+     on `spine.events`, mutating/backdating/deleting the original
+     `claim.ratified` row at `seq_1`, failing to advance `recorded_at` strictly
+     (`recorded_at_2 > recorded_at_1 >= test_start_now`), failing to seal
+     `claim.reratified` at `seq_2 > seq_1` with `supersedes_seq == seq_1`
+     resolving directly to `seq_1` in SQL, stripping whitespace from
      `ratification_reason`, hiding either act from `GET /api/console/cards/{id}/ledger`,
-     or breaking standalone `packages.spine.proof.verify.verify_export` fails
+     or failing standalone `packages.spine.proof.verify.verify_export` fails
      `Ruling83BoundedReplacementLivePgWitness.test_bounded_current_replacement_via_api_preserves_original_and_verifies_chain`.
-  5. Honest `supersedes_seq = None` on rapid double replacement in one beat:
-     Pointing a third ratification at stale folded `seq_1` while the second
-     replacement is still unfolded (`folded = false`) instead of recording
-     `supersedes_seq is None`, or dropping any prior act, fails
+  5. Honest `supersedes_seq = None` on rapid double replacement in one beat
+     (with sibling/foreign unfolded staging isolation):
+     Pointing replacement #3 at stale folded `seq_1` while replacement #2 on
+     the same card is still unfolded (`folded = false`), letting an unfolded
+     staging row on a sibling card or foreign tenant poison replacement #2's
+     `supersedes_seq` to `None`, or losing any prior act in the chain fails
      `Ruling83BoundedReplacementLivePgWitness.test_two_rapid_replacements_in_one_beat_record_honest_null_pointer`.
   6. Storage-layer immutability guard on `spine.events`:
-     Dropping or disabling `events_insert_only` (migration 0002, `ENABLE ALWAYS`)
-     so `UPDATE` (backdating `recorded_at` or editing `payload`) or `DELETE`
+     Dropping or disabling `events_insert_only` (migration `0002`, `ENABLE ALWAYS`)
+     so SQL `UPDATE` (backdating `recorded_at` or editing `payload`) or `DELETE`
      succeeds on `spine.events` fails
      `Ruling83BoundedReplacementLivePgWitness.test_storage_trigger_refuses_backdating_rewriting_or_deleting_ratification`.
 
-Fictional data only (`example.edu`, synthetic campus fixture).
+Fictional data only (synthetic campus fixtures).
 """
 from __future__ import annotations
 
+import contextlib
 import copy
 import inspect
 import os
@@ -58,7 +82,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 from pydantic import ValidationError  # noqa: E402
 
-from packages.spine.api.console_api import RatifyIn  # noqa: E402
+from packages.spine.api.console_api import RatifyIn, console_ratify_card  # noqa: E402
+from packages.spine.api.session import require_operator  # noqa: E402
 from packages.spine.store.fold import HUMAN_ACT_LITERALS  # noqa: E402
 from packages.spine.triage.ratify import (  # noqa: E402
     RATIFICATION_LITERALS,
@@ -67,29 +92,11 @@ from packages.spine.triage.ratify import (  # noqa: E402
 )
 
 TENANT = "00000000-0000-4000-8000-0000000083a1"
+TENANT_FOREIGN = "00000000-0000-4000-8000-0000000083a2"
 OP_A = "dean-rivera"
 OP_B = "ops-lead"
+OP_FOREIGN = "foreign-seat"
 PW = "meridian-sandbox"
-
-_FORBIDDEN_TIME_NAMES = frozenset({
-    "created_at",
-    "at",
-    "occurred_at",
-    "timestamp",
-    "backdate",
-    "backdated_at",
-    "recorded_at",
-    "effective_at",
-    "when",
-})
-_FORBIDDEN_ACTOR_FIELDS = frozenset({
-    "actor_ref",
-    "actor",
-    "operator",
-    "operator_ref",
-    "ratified_by",
-    "by",
-})
 
 
 class _FailIfTouchedConn:
@@ -103,26 +110,12 @@ class _FailIfTouchedConn:
 
 
 class Ruling83OfflineContract(unittest.TestCase):
-    """Fast, zero-DB contract checks for Ruling 83's bounded current replacement."""
+    """Fast, zero-DB contract checks for Ruling 83's in-triage replacement leg."""
 
-    def test_ratify_signature_forbids_backdating_and_requires_present_judgment(self):
+    def test_ratify_and_route_signatures_forbid_backdating_and_require_present_judgment(self):
         sig = inspect.signature(ratify)
         params = sig.parameters
         param_names = set(params)
-
-        # No backdating or caller-supplied clock parameter may exist.
-        self.assertEqual(
-            param_names & _FORBIDDEN_TIME_NAMES,
-            set(),
-            f"ratify() exposes a timestamp/backdate parameter: {param_names & _FORBIDDEN_TIME_NAMES}",
-        )
-        # No *args or **kwargs escape hatch that could smuggle a backdate argument.
-        for name, param in params.items():
-            self.assertNotIn(
-                param.kind,
-                (inspect.Parameter.VAR_POSITIONAL, inspect.Parameter.VAR_KEYWORD),
-                f"ratify() must not accept variadic parameter {name!r}",
-            )
 
         required_kwonly = (
             "tenant_id",
@@ -134,8 +127,25 @@ class Ruling83OfflineContract(unittest.TestCase):
             "actor_ref",
             "reason",
         )
+        # Exact allowlist equality: any added backdate/clock parameter (e.g.
+        # staged_at, ratified_at, as_of, now, created_at) or escape hatch fails.
+        self.assertEqual(
+            param_names,
+            {"conn", *required_kwonly},
+            f"ratify() parameter set drifted from exact allowlist: {sorted(param_names)}",
+        )
+        for name, param in params.items():
+            self.assertNotIn(
+                param.kind,
+                (inspect.Parameter.VAR_POSITIONAL, inspect.Parameter.VAR_KEYWORD),
+                f"ratify() must not accept variadic parameter {name!r}",
+            )
+        self.assertIs(
+            params["conn"].default,
+            inspect.Parameter.empty,
+            "ratify() conn parameter must be mandatory",
+        )
         for name in required_kwonly:
-            self.assertIn(name, params, f"ratify() is missing mandatory parameter {name!r}")
             self.assertIs(
                 params[name].kind,
                 inspect.Parameter.KEYWORD_ONLY,
@@ -146,6 +156,27 @@ class Ruling83OfflineContract(unittest.TestCase):
                 inspect.Parameter.empty,
                 f"ratify() parameter {name!r} must be mandatory (no default)",
             )
+
+        # Exact allowlist on the HTTP route handler too: blocks any optional
+        # query parameter (e.g. ?staged_at=, ?as_of=) and pins require_operator.
+        route_sig = inspect.signature(console_ratify_card)
+        route_params = route_sig.parameters
+        self.assertEqual(
+            set(route_params),
+            {"card_id", "body", "operator"},
+            f"console_ratify_card parameter set drifted: {sorted(route_params)}",
+        )
+        for name, param in route_params.items():
+            self.assertNotIn(
+                param.kind,
+                (inspect.Parameter.VAR_POSITIONAL, inspect.Parameter.VAR_KEYWORD),
+                f"console_ratify_card must not accept variadic parameter {name!r}",
+            )
+        self.assertIs(
+            getattr(route_params["operator"].default, "dependency", None),
+            require_operator,
+            "console_ratify_card must derive operator exclusively from require_operator",
+        )
 
         self.assertEqual(RATIFICATION_LITERALS, ("claim.ratified", "claim.reratified"))
         for literal in RATIFICATION_LITERALS:
@@ -168,36 +199,42 @@ class Ruling83OfflineContract(unittest.TestCase):
             field_names,
             {"issue_class", "entity_ref", "urgency", "safety_adjacent", "reason"},
         )
-        self.assertEqual(field_names & _FORBIDDEN_TIME_NAMES, set())
-        self.assertEqual(field_names & _FORBIDDEN_ACTOR_FIELDS, set())
         self.assertTrue(
             fields["safety_adjacent"].is_required(),
             "safety_adjacent must be explicitly answered by the present operator",
         )
 
         padded = "  Initial triage reading from reviewed report  "
-        parsed = RatifyIn.model_validate({
+        base_body = {
             "issue_class": "condition.accessibility_barrier",
             "entity_ref": "space-science-east-ramp",
             "urgency": "routine",
             "safety_adjacent": False,
             "reason": padded,
-        })
+        }
+        parsed = RatifyIn.model_validate(base_body)
         self.assertEqual(
             parsed.reason,
             padded,
             "RatifyIn must preserve the operator's typed reason verbatim",
         )
 
-        base_body = {
-            "issue_class": "condition.accessibility_barrier",
-            "entity_ref": "space-science-east-ramp",
-            "urgency": "urgent",
-            "safety_adjacent": True,
-            "reason": "reviewed report",
-        }
+        # Every band in U4's closed vocabulary is accepted; anything outside it
+        # fails validation (kills widening Literal[...] to str).
+        for valid_urgency in URGENCIES:
+            with self.subTest(valid_urgency=valid_urgency):
+                ok = RatifyIn.model_validate({**base_body, "urgency": valid_urgency})
+                self.assertEqual(ok.urgency, valid_urgency)
+        for invalid_urgency in ("not_a_real_urgency", "high", "emergency", "ROUTINE", ""):
+            with self.subTest(invalid_urgency=invalid_urgency):
+                with self.assertRaises(ValidationError):
+                    RatifyIn.model_validate({**base_body, "urgency": invalid_urgency})
+
         for forbidden_key, forbidden_val in (
             ("created_at", "2026-08-01T00:00:00Z"),
+            ("staged_at", "2026-08-01T00:00:00Z"),
+            ("ratified_at", "2026-08-01T00:00:00Z"),
+            ("as_of", "2026-08-01T00:00:00Z"),
             ("backdate", "2026-08-01T00:00:00Z"),
             ("timestamp", "2026-08-01T00:00:00Z"),
             ("actor_ref", "dean-rivera"),
@@ -252,7 +289,7 @@ class Ruling83OfflineContract(unittest.TestCase):
 
 
 class Ruling83BoundedReplacementLivePgWitness(unittest.TestCase):
-    """Live Docker PostgreSQL 18 witnesses for Ruling 83 bounded replacement."""
+    """Live Docker PostgreSQL 18 witnesses for Ruling 83's in-triage leg."""
 
     @classmethod
     def setUpClass(cls):
@@ -279,12 +316,15 @@ class Ruling83BoundedReplacementLivePgWitness(unittest.TestCase):
         cls.addClassCleanup(cls.conn.close)
 
         with cls.conn.cursor() as cur:
-            cur.execute(
-                "INSERT INTO spine.tenants (tenant_id, slug, display_name, synthetic) "
-                "VALUES (%s, 'ruling-83-college', 'Ruling 83 College', true) "
-                "ON CONFLICT DO NOTHING",
-                (TENANT,),
-            )
+            for tid, slug, display in (
+                (TENANT, "ruling-83-college", "Ruling 83 College"),
+                (TENANT_FOREIGN, "ruling-83-foreign", "Ruling 83 Foreign College"),
+            ):
+                cur.execute(
+                    "INSERT INTO spine.tenants (tenant_id, slug, display_name, synthetic) "
+                    "VALUES (%s, %s, %s, true) ON CONFLICT DO NOTHING",
+                    (tid, slug, display),
+                )
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (TENANT,))
             for handle, display in ((OP_A, "Dean Rivera"), (OP_B, "Operations Lead")):
                 cur.execute(
@@ -310,30 +350,58 @@ class Ruling83BoundedReplacementLivePgWitness(unittest.TestCase):
         with self.conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (TENANT,))
 
-    def _card(self, base: str = "triage_review") -> str:
+    @contextlib.contextmanager
+    def _with_tenant(self, tenant_id: str):
         with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant_id,))
+        try:
+            yield
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (TENANT,))
+
+    def _db_now(self):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT now()")
+            return cur.fetchone()[0]
+
+    def _card(self, base: str = "triage_review", *, tenant_id: str = TENANT) -> str:
+        with self._with_tenant(tenant_id), self.conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.cards (tenant_id, base) VALUES (%s, %s) "
                 "RETURNING card_id",
-                (TENANT, base),
+                (tenant_id, base),
             )
-            card_id = str(cur.fetchone()[0])
-            cur.execute(
-                "INSERT INTO spine.reports (tenant_id, card_id, source_channel, "
-                "reporter_ref, verification_tier, shield_level, content_text, "
-                "provenance, intake_priority) VALUES "
-                "(%s, %s, 'member_web', 'reporter.r83@example.edu', 'unverified', "
-                "'default', 'The east ramp handrail is loose near Science Hall.', "
-                "'{}', 'normal')",
-                (TENANT, card_id),
-            )
-            return card_id
+            return str(cur.fetchone()[0])
 
-    def _base(self, card_id: str) -> str:
-        with self.conn.cursor() as cur:
+    def _seed_pre_ratified_card(
+        self, *, tenant_id: str, actor_ref: str, fold: bool, reason: str
+    ) -> str:
+        from packages.spine.store.fold import fold_staging
+
+        card_id = self._card(base="triage_review", tenant_id=tenant_id)
+        with self._with_tenant(tenant_id):
+            ratify(
+                self.conn,
+                tenant_id=tenant_id,
+                card_id=card_id,
+                issue_class="condition.accessibility_barrier",
+                entity_ref="space-sibling-wing",
+                urgency="elevated",
+                safety_adjacent=False,
+                actor_ref=actor_ref,
+                reason=reason,
+            )
+            if fold:
+                result = fold_staging(self.conn, tenant_id=tenant_id)
+                self.assertEqual(result["quarantined"], 0, f"unexpected quarantine: {result}")
+        return card_id
+
+    def _base(self, card_id: str, *, tenant_id: str = TENANT) -> str:
+        with self._with_tenant(tenant_id), self.conn.cursor() as cur:
             cur.execute(
                 "SELECT base FROM spine.cards WHERE tenant_id = %s AND card_id = %s",
-                (TENANT, card_id),
+                (tenant_id, card_id),
             )
             return cur.fetchone()[0]
 
@@ -345,14 +413,14 @@ class Ruling83BoundedReplacementLivePgWitness(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 200, response.text)
 
-    def _staged_rows(self, card_id: str) -> list[dict]:
-        with self.conn.cursor() as cur:
+    def _staged_rows(self, card_id: str, *, tenant_id: str = TENANT) -> list[dict]:
+        with self._with_tenant(tenant_id), self.conn.cursor() as cur:
             cur.execute(
                 "SELECT staging_id, literal, payload, created_at, folded "
                 "FROM spine.event_staging "
                 "WHERE tenant_id = %s AND card_id = %s "
                 "ORDER BY staging_seq",
-                (TENANT, card_id),
+                (tenant_id, card_id),
             )
             return [
                 {
@@ -365,15 +433,15 @@ class Ruling83BoundedReplacementLivePgWitness(unittest.TestCase):
                 for sid, lit, payload, created_at, folded in cur.fetchall()
             ]
 
-    def _event_rows(self, card_id: str) -> list[dict]:
-        with self.conn.cursor() as cur:
+    def _event_rows(self, card_id: str, *, tenant_id: str = TENANT) -> list[dict]:
+        with self._with_tenant(tenant_id), self.conn.cursor() as cur:
             cur.execute(
                 "SELECT event_id, seq, literal, actor_type, actor_ref, payload, "
                 "canonical_bytes, prev_hash, row_hash, recorded_at "
                 "FROM spine.events "
                 "WHERE tenant_id = %s AND card_id = %s "
                 "ORDER BY seq",
-                (TENANT, card_id),
+                (tenant_id, card_id),
             )
             return [
                 {
@@ -450,6 +518,28 @@ class Ruling83BoundedReplacementLivePgWitness(unittest.TestCase):
     def test_bounded_current_replacement_via_api_preserves_original_and_verifies_chain(self):
         from packages.spine.store.fold import fold_staging
 
+        # Pre-seed a ratified sibling card in TENANT and a ratified card in a
+        # foreign tenant to prove cross-card and cross-tenant isolation.
+        sibling_card = self._seed_pre_ratified_card(
+            tenant_id=TENANT,
+            actor_ref=OP_A,
+            fold=True,
+            reason="Pre-existing sibling card ratification in same campus",
+        )
+        foreign_card = self._seed_pre_ratified_card(
+            tenant_id=TENANT_FOREIGN,
+            actor_ref=OP_FOREIGN,
+            fold=True,
+            reason="Pre-existing foreign campus ratification",
+        )
+        sibling_base_before = self._base(sibling_card, tenant_id=TENANT)
+        sibling_events_before = copy.deepcopy(self._event_rows(sibling_card, tenant_id=TENANT))
+        foreign_base_before = self._base(foreign_card, tenant_id=TENANT_FOREIGN)
+        foreign_events_before = copy.deepcopy(
+            self._event_rows(foreign_card, tenant_id=TENANT_FOREIGN)
+        )
+
+        test_start_now = self._db_now()
         card_id = self._card(base="triage_review")
 
         # Unauthenticated POST must be refused with 401 before touching state.
@@ -467,10 +557,29 @@ class Ruling83BoundedReplacementLivePgWitness(unittest.TestCase):
         self.assertEqual(self._base(card_id), "triage_review")
         self.assertEqual(self._staged_rows(card_id), [])
 
-        # Operator A signs in; backdating or body actor_ref must be rejected (422).
+        # Operator A signs in; cross-tenant card is refused (409) and untouched.
         self._sign_in(OP_A)
+        cross = self.client.post(
+            f"/api/console/cards/{foreign_card}/ratify",
+            json={
+                "issue_class": "condition.accessibility_barrier",
+                "entity_ref": "space-science-east-ramp",
+                "urgency": "routine",
+                "safety_adjacent": False,
+                "reason": "cross-tenant probe",
+            },
+        )
+        self.assertEqual(cross.status_code, 409, cross.text)
+        self.assertEqual(self._base(foreign_card, tenant_id=TENANT_FOREIGN), foreign_base_before)
+        self.assertEqual(
+            self._event_rows(foreign_card, tenant_id=TENANT_FOREIGN),
+            foreign_events_before,
+        )
+
+        # Backdating or body actor_ref must be rejected (422).
         for smuggled in (
             {"created_at": "2026-08-01T00:00:00Z"},
+            {"staged_at": "2026-08-01T00:00:00Z"},
             {"actor_ref": OP_B},
         ):
             bad = self.client.post(
@@ -486,7 +595,8 @@ class Ruling83BoundedReplacementLivePgWitness(unittest.TestCase):
             )
             self.assertEqual(bad.status_code, 422, bad.text)
 
-        # Operator A ratifies with verbatim padded reason.
+        # Operator A ratifies target card with verbatim padded reason.
+        # Sibling & foreign ratifications must NOT make this look like claim.reratified.
         reason_a = "  Initial triage reading from reviewed report  "
         res_a = self.client.post(
             f"/api/console/cards/{card_id}/ratify",
@@ -519,6 +629,12 @@ class Ruling83BoundedReplacementLivePgWitness(unittest.TestCase):
         orig_snapshot = copy.deepcopy(events_after_a[0])
         seq_1 = orig_snapshot["seq"]
         recorded_at_1 = orig_snapshot["recorded_at"]
+        self.assertGreaterEqual(
+            recorded_at_1,
+            test_start_now,
+            "claim.ratified recorded_at predates the test's own DB clock",
+        )
+        self.assertNotEqual(seq_1, sibling_events_before[0]["seq"])
         self.assertEqual(orig_snapshot["literal"], "claim.ratified")
         self.assertEqual(orig_snapshot["actor_type"], "human")
         self.assertEqual(orig_snapshot["actor_ref"], OP_A)
@@ -526,7 +642,8 @@ class Ruling83BoundedReplacementLivePgWitness(unittest.TestCase):
         self.assertIs(orig_snapshot["payload"]["safety_adjacent"], False)
         self.assertEqual(orig_snapshot["payload"]["ratification_reason"], reason_a)
 
-        # Operator B signs in and submits a bounded current replacement.
+        # Operator B signs in (separate auth round-trip + distinct transaction)
+        # and submits a bounded current replacement.
         self._sign_in(OP_B)
         reason_b = "Bounded replacement after re-reading source report"
         res_b = self.client.post(
@@ -563,11 +680,15 @@ class Ruling83BoundedReplacementLivePgWitness(unittest.TestCase):
         # Earlier claim.ratified row is 100% immutable (never backdated, rewritten, or deleted).
         self.assertEqual(events_after_b[0], orig_snapshot)
 
-        # Replacement is sealed as its own dated claim.reratified act.
+        # Replacement is sealed as its own strictly later dated claim.reratified act.
         replacement = events_after_b[1]
         self.assertEqual(replacement["literal"], "claim.reratified")
         self.assertGreater(replacement["seq"], seq_1)
-        self.assertGreaterEqual(replacement["recorded_at"], recorded_at_1)
+        self.assertGreater(
+            replacement["recorded_at"],
+            recorded_at_1,
+            "replacement claim.reratified must carry a strictly newer recorded_at than claim.ratified",
+        )
         self.assertEqual(replacement["actor_type"], "human")
         self.assertEqual(replacement["actor_ref"], OP_B)
         self.assertEqual(replacement["payload"]["supersedes_seq"], seq_1)
@@ -582,6 +703,34 @@ class Ruling83BoundedReplacementLivePgWitness(unittest.TestCase):
             ["space-science-east-ramp"],
         )
         self.assertEqual(replacement["payload"]["ratification_reason"], reason_b)
+
+        # Direct SQL resolution of supersedes_seq back to the immutable original row.
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT event_id, card_id, literal, actor_ref, payload "
+                "FROM spine.events WHERE tenant_id = %s AND seq = %s",
+                (TENANT, replacement["payload"]["supersedes_seq"]),
+            )
+            resolved = cur.fetchone()
+        self.assertIsNotNone(resolved)
+        self.assertEqual(str(resolved[0]), orig_snapshot["event_id"])
+        self.assertEqual(str(resolved[1]), card_id)
+        self.assertEqual(resolved[2], "claim.ratified")
+        self.assertEqual(resolved[3], OP_A)
+        self.assertEqual(resolved[4]["urgency"], "routine")
+        self.assertIs(resolved[4]["safety_adjacent"], False)
+
+        # Sibling card and foreign tenant card remain completely untouched.
+        self.assertEqual(self._base(sibling_card, tenant_id=TENANT), sibling_base_before)
+        self.assertEqual(
+            self._event_rows(sibling_card, tenant_id=TENANT),
+            sibling_events_before,
+        )
+        self.assertEqual(self._base(foreign_card, tenant_id=TENANT_FOREIGN), foreign_base_before)
+        self.assertEqual(
+            self._event_rows(foreign_card, tenant_id=TENANT_FOREIGN),
+            foreign_events_before,
+        )
 
         # Ledger exposes both the original act and its dated replacement transparently.
         ledger_resp = self.client.get(f"/api/console/cards/{card_id}/ledger")
@@ -608,13 +757,35 @@ class Ruling83BoundedReplacementLivePgWitness(unittest.TestCase):
         self.assertIn("ratification_reason", entries[0]["payload_keys"])
         self.assertIn("ratification_reason", entries[1]["payload_keys"])
 
-        # Fold any access seal emitted by /ledger, anchor, and verify with the real verifier.
+        # Fold any access seal emitted by /ledger, anchor, and verify canonical,
+        # chain, Merkle, TSA, coverage, head pin, and leaf-source layers.
         fold_c = fold_staging(self.conn, tenant_id=TENANT)
         self.assertEqual(fold_c["quarantined"], 0, f"unexpected quarantine: {fold_c}")
         self._anchor_all_and_verify(card_id)
 
     def test_two_rapid_replacements_in_one_beat_record_honest_null_pointer(self):
         from packages.spine.store.fold import fold_staging
+
+        # Seed a folded sibling in TENANT and an UNFOLDED foreign-tenant card so
+        # any missing tenant_id/card_id filter on events or staging is caught.
+        sibling_folded = self._seed_pre_ratified_card(
+            tenant_id=TENANT,
+            actor_ref=OP_A,
+            fold=True,
+            reason="Folded sibling card isolation sentinel",
+        )
+        foreign_unfolded = self._seed_pre_ratified_card(
+            tenant_id=TENANT_FOREIGN,
+            actor_ref=OP_FOREIGN,
+            fold=False,
+            reason="Unfolded foreign tenant isolation sentinel",
+        )
+        sibling_folded_events_before = copy.deepcopy(
+            self._event_rows(sibling_folded, tenant_id=TENANT)
+        )
+        foreign_staged_before = copy.deepcopy(
+            self._staged_rows(foreign_unfolded, tenant_id=TENANT_FOREIGN)
+        )
 
         card_id = self._card(base="triage_review")
 
@@ -634,7 +805,17 @@ class Ruling83BoundedReplacementLivePgWitness(unittest.TestCase):
         self.assertEqual(fold_1["quarantined"], 0)
         seq_1 = self._event_rows(card_id)[0]["seq"]
 
-        # Replacement #2 is staged while #1 is folded -> supersedes_seq == seq_1.
+        # Stage an unfolded ratification on ANOTHER sibling card in TENANT
+        # right before replacement #2: kills dropping AND card_id = %s on
+        # spine.event_staging (which would falsely null out replacement #2's pointer).
+        sibling_unfolded = self._seed_pre_ratified_card(
+            tenant_id=TENANT,
+            actor_ref=OP_B,
+            fold=False,
+            reason="Unfolded sibling in same campus during rapid replacement",
+        )
+
+        # Replacement #2 is staged while #1 on card_id is folded -> supersedes_seq == seq_1.
         self._sign_in(OP_B)
         r2 = self.client.post(
             f"/api/console/cards/{card_id}/ratify",
@@ -693,6 +874,21 @@ class Ruling83BoundedReplacementLivePgWitness(unittest.TestCase):
         self.assertEqual(chain[2]["payload"]["urgency"], "elevated")
         self.assertIs(chain[2]["payload"]["safety_adjacent"], False)
         self.assertEqual(chain[2]["actor_ref"], OP_A)
+
+        # Sibling cards and foreign tenant remain isolated and intact.
+        self.assertEqual(
+            self._event_rows(sibling_folded, tenant_id=TENANT),
+            sibling_folded_events_before,
+        )
+        self.assertEqual(
+            [e["literal"] for e in self._event_rows(sibling_unfolded, tenant_id=TENANT)],
+            ["claim.ratified"],
+        )
+        self.assertEqual(
+            self._staged_rows(foreign_unfolded, tenant_id=TENANT_FOREIGN),
+            foreign_staged_before,
+        )
+        self.assertEqual(self._event_rows(foreign_unfolded, tenant_id=TENANT_FOREIGN), [])
 
     def test_storage_trigger_refuses_backdating_rewriting_or_deleting_ratification(self):
         from packages.spine.store.fold import fold_staging
