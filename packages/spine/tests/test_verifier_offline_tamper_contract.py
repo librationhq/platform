@@ -1141,12 +1141,15 @@ class OfflineVerifierTamperContractTest(unittest.TestCase):
         forbidden: list[str] = []
         dynamic_imports: list[str] = []
 
+        forbidden_roots = ("packages", "spine", "importlib", "runpy", "builtins")
+        dynamic_names = {"__import__", "import_module", "spec_from_file_location"}
+
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
                 for alias in node.names:
                     root = alias.name.split(".", 1)[0]
                     imported_roots.add(root)
-                    if root in ("packages", "spine") or root not in sys.stdlib_module_names:
+                    if root in forbidden_roots or root not in sys.stdlib_module_names:
                         forbidden.append(alias.name)
             elif isinstance(node, ast.ImportFrom):
                 mod = node.module or ""
@@ -1155,15 +1158,13 @@ class OfflineVerifierTamperContractTest(unittest.TestCase):
                     forbidden.append(f".{mod}")
                 else:
                     imported_roots.add(root)
-                    if root in ("packages", "spine") or root not in sys.stdlib_module_names:
+                    if root in forbidden_roots or root not in sys.stdlib_module_names:
                         forbidden.append(mod)
             elif isinstance(node, ast.Call):
                 fn = node.func
-                if isinstance(fn, ast.Name) and fn.id == "__import__":
-                    dynamic_imports.append("__import__")
-                elif isinstance(fn, ast.Attribute) and fn.attr in (
-                    "import_module", "spec_from_file_location"
-                ):
+                if isinstance(fn, ast.Name) and fn.id in dynamic_names:
+                    dynamic_imports.append(fn.id)
+                elif isinstance(fn, ast.Attribute) and fn.attr in dynamic_names:
                     dynamic_imports.append(fn.attr)
 
         self.assertTrue(
