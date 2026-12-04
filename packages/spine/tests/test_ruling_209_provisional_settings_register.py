@@ -46,10 +46,13 @@ Declared scope limits (NOT whole-ruling closure for Ruling 209):
     unratified; `tenants.activated_at` has no activation-gate reader on `main`).
   - It does NOT test founder strike or ratification workflows.
   - It does NOT exercise offline audit/rehearsal instrument specs
-    (`PS-28..PS-70`, `PS-71..PS-80`, `PS-83..PS-89`, `PS-91..PS-103`) or
-    unbuilt plan rows (`PS-5`/`PS-13` refusal dead-letter constants,
-    `PS-6`/`PS-14` TSA daily cap, `PS-11`, `PS-16..PS-19`, `PS-25..PS-27`) that
-    have no live `packages/spine/` runtime constant on `main`.
+    (`PS-28..PS-70`, `PS-71..PS-80`, `PS-83..PS-89`, `PS-91..PS-103`), unbuilt
+    plan rows (`PS-5`/`PS-13` refusal dead-letter constants, `PS-6`/`PS-14` TSA
+    daily cap, `PS-11`, `PS-16..PS-19`, `PS-25`, `PS-27`) that have no live
+    `packages/spine/` runtime constant on `main`, or placeholder/unvalued
+    pointer row `PS-26` (which names planned settings including `IMPACT_WINDOW`,
+    live at `packages/spine/notify/draft.py:60`, without recording a numeric
+    value in `PS-26` yet).
   - It does NOT retroactively force registration of slice constants whose own
     source comments explicitly declare they are not yet registered in
     `exchange/PROVISIONAL_SETTINGS.md` (e.g., `member_sign_in.py`,
@@ -60,11 +63,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import timedelta
+import io
 import math
 import pathlib
 import re
 import sys
 import unittest
+from unittest import mock
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
 if str(REPO_ROOT) not in sys.path:
@@ -365,67 +370,135 @@ def collect_live_python_values() -> dict[str, object]:
     }
 
 
+def _num_lit(literal: str) -> str:
+    """Anchor a numeric regex literal against prefix/suffix digits and decimal/group extensions.
+
+    Uses digit/punctuation lookarounds instead of `\\b` so prose tokens that abut
+    digits (e.g., `first-progress6.0` in PS-81 or `admission cap20` in PS-90)
+    still match while `30` never matches `300`, `130`, `30.5`, or `1,300`.
+    """
+    return rf"(?<!\d)(?<!\d[.,]){literal}(?!\d)(?![.,]\d)"
+
+
 #: Exact two-way parity table linking `exchange/PROVISIONAL_SETTINGS.md` rows
 #: to live Python symbols on `main`.
 LIVE_PARITY_SPECS: tuple[LiveParitySpec, ...] = (
     # PS-1
-    LiveParitySpec(1, "worker.BEAT_SECONDS", 30, int, r"BEAT_SECONDS\s*=\s*30"),
+    LiveParitySpec(
+        1, "worker.BEAT_SECONDS", 30, int, rf"BEAT_SECONDS\s*=\s*{_num_lit('30')}"
+    ),
     # PS-2 & PS-81
-    LiveParitySpec(2, "pipeline.BUDGETS.first_progress_seconds", 6.0, float, r"6\.0\s*s"),
-    LiveParitySpec(2, "pipeline.BUDGETS.card_landing_seconds", 4.5, float, r"4\.5\s*s"),
     LiveParitySpec(
-        81, "pipeline.BUDGETS.first_progress_seconds", 6.0, float, r"first-progress\s*6\.0"
+        2,
+        "pipeline.BUDGETS.first_progress_seconds",
+        6.0,
+        float,
+        rf"{_num_lit(r'6\.0')}\s*s",
     ),
     LiveParitySpec(
-        81, "pipeline.BUDGETS.hard_timeout_seconds", 30.0, float, r"hard timeout\s*30\.0"
+        2,
+        "pipeline.BUDGETS.card_landing_seconds",
+        4.5,
+        float,
+        rf"{_num_lit(r'4\.5')}\s*s",
     ),
     LiveParitySpec(
-        81, "pipeline.BUDGETS.card_landing_seconds", 4.5, float, r"card landing\s*4\.5"
+        81,
+        "pipeline.BUDGETS.first_progress_seconds",
+        6.0,
+        float,
+        rf"first-progress\s*{_num_lit(r'6\.0')}",
+    ),
+    LiveParitySpec(
+        81,
+        "pipeline.BUDGETS.hard_timeout_seconds",
+        30.0,
+        float,
+        rf"hard timeout\s*{_num_lit(r'30\.0')}",
+    ),
+    LiveParitySpec(
+        81,
+        "pipeline.BUDGETS.card_landing_seconds",
+        4.5,
+        float,
+        rf"card landing\s*{_num_lit(r'4\.5')}",
     ),
     # PS-3 (14-clock supported-version dict in triage/handoff.py)
-    LiveParitySpec(3, "handoff.SETTINGS.len", 14, int, r"fourteen clocks"),
+    LiveParitySpec(3, "handoff.SETTINGS.len", 14, int, r"\bfourteen clocks\b"),
     LiveParitySpec(
-        3, "handoff.SETTINGS.first_deadline_seconds", 60, int, r"`first_deadline`\s*60\s*s"
+        3,
+        "handoff.SETTINGS.first_deadline_seconds",
+        60,
+        int,
+        rf"`first_deadline`\s*{_num_lit('60')}\s*s",
     ),
     LiveParitySpec(
-        3, "handoff.SETTINGS.next_contact_seconds", 60, int, r"`next_contact`\s*60\s*s"
+        3,
+        "handoff.SETTINGS.next_contact_seconds",
+        60,
+        int,
+        rf"`next_contact`\s*{_num_lit('60')}\s*s",
     ),
     LiveParitySpec(
         3,
         "handoff.SETTINGS.artifact_validity_seconds",
         604800,
         int,
-        r"`artifact_validity`\s*604,800\s*s",
+        rf"`artifact_validity`\s*{_num_lit('604,800')}\s*s",
     ),
     LiveParitySpec(
-        3, "handoff.SETTINGS.queue_age_seconds", 60, int, r"`queue_age`\s*60\s*s"
+        3,
+        "handoff.SETTINGS.queue_age_seconds",
+        60,
+        int,
+        rf"`queue_age`\s*{_num_lit('60')}\s*s",
     ),
     LiveParitySpec(
-        3, "handoff.SETTINGS.max_starts", 10, int, r"`max_starts`\s*10"
+        3, "handoff.SETTINGS.max_starts", 10, int, rf"`max_starts`\s*{_num_lit('10')}"
     ),
     LiveParitySpec(
-        3, "handoff.SETTINGS.lease_seconds", 10, int, r"`lease`\s*10\s*s"
+        3,
+        "handoff.SETTINGS.lease_seconds",
+        10,
+        int,
+        rf"`lease`\s*{_num_lit('10')}\s*s",
     ),
     # PS-12 (amends PS-3: ratified Registry row 15 governs live escalation)
     LiveParitySpec(
-        12, "escalation.HANDOFF_MINUTES_PER_CONTACT", 2, int, r"2 min per contact"
+        12,
+        "escalation.HANDOFF_MINUTES_PER_CONTACT",
+        2,
+        int,
+        rf"{_num_lit('2')} min per contact",
     ),
     LiveParitySpec(
-        12, "escalation.HANDOFF_ATTEMPTS_PER_RUNG", 3, int, r"3 attempts before next rung"
+        12,
+        "escalation.HANDOFF_ATTEMPTS_PER_RUNG",
+        3,
+        int,
+        rf"{_num_lit('3')} attempts before next rung",
     ),
     # PS-4
     LiveParitySpec(
-        4, "ride_back.UNSENT_ASK_SECONDS", 900, int, r"UNSENT_ASK_SECONDS\s*=\s*900"
+        4,
+        "ride_back.UNSENT_ASK_SECONDS",
+        900,
+        int,
+        rf"UNSENT_ASK_SECONDS\s*=\s*{_num_lit('900')}",
     ),
     LiveParitySpec(
-        4, "ride_back.STALE_SENDING_SECONDS", 300, int, r"STALE_SENDING_SECONDS\s*=\s*300"
+        4,
+        "ride_back.STALE_SENDING_SECONDS",
+        300,
+        int,
+        rf"STALE_SENDING_SECONDS\s*=\s*{_num_lit('300')}",
     ),
     LiveParitySpec(
         4,
         "ride_back.RIDE_BACK_NEGATIVES_BEFORE_ESCALATION",
         2,
         int,
-        r"RIDE_BACK_NEGATIVES_BEFORE_ESCALATION\s*=\s*2",
+        rf"RIDE_BACK_NEGATIVES_BEFORE_ESCALATION\s*=\s*{_num_lit('2')}",
     ),
     # PS-7 & PS-15 (PS-15 amends PS-7 to decide inclusion while retaining 48 h / 2 days)
     LiveParitySpec(
@@ -433,55 +506,117 @@ LIVE_PARITY_SPECS: tuple[LiveParitySpec, ...] = (
         "notify.draft.FRESHNESS_THRESHOLD",
         timedelta(days=2),
         timedelta,
-        r"FRESHNESS_THRESHOLD\s*=\s*timedelta\(days=2\)",
+        rf"FRESHNESS_THRESHOLD\s*=\s*timedelta\(days={_num_lit('2')}\)",
     ),
     LiveParitySpec(
         15,
         "notify.draft.FRESHNESS_THRESHOLD",
         timedelta(hours=48),
         timedelta,
-        r"`FRESHNESS_THRESHOLD`\s*=\s*48\s*h",
+        rf"`FRESHNESS_THRESHOLD`\s*=\s*{_num_lit('48')}\s*h",
     ),
     # PS-9 (planned adapter timeouts wired in twilio_shape.py)
     LiveParitySpec(
-        9, "notify.twilio_shape.SMS_CONNECT_SECONDS", 5.0, float, r"5\.0\s*/\s*20\.0"
+        9,
+        "notify.twilio_shape.SMS_CONNECT_SECONDS",
+        5.0,
+        float,
+        rf"{_num_lit(r'5\.0')}\s*/\s*{_num_lit(r'20\.0')}",
     ),
     LiveParitySpec(
-        9, "notify.twilio_shape.SMS_TOTAL_SECONDS", 20.0, float, r"5\.0\s*/\s*20\.0"
+        9,
+        "notify.twilio_shape.SMS_TOTAL_SECONDS",
+        20.0,
+        float,
+        rf"{_num_lit(r'5\.0')}\s*/\s*{_num_lit(r'20\.0')}",
     ),
     # PS-21
-    LiveParitySpec(21, "worker.CARDS_PER_BEAT", 10, int, r"CARDS_PER_BEAT\s*=\s*10"),
-    LiveParitySpec(21, "worker.RATIFIED_PER_BEAT", 10, int, r"RATIFIED_PER_BEAT\s*=\s*10"),
-    LiveParitySpec(21, "intake.worker.TICK_SECONDS", 5, int, r"`TICK\s*5\s*s`"),
-    LiveParitySpec(21, "intake.worker.BACKOFF_SECONDS", 30, int, r"`BACKOFF\s*30\s*s`"),
-    LiveParitySpec(21, "intake.worker.MAX_ROWS_PER_CHANNEL", 50, int, r"`MAX_ROWS\s*50`"),
-    LiveParitySpec(21, "intake.damper._DRAIN_BATCH", 3, int, r"`_DRAIN_BATCH\s*3`"),
-    LiveParitySpec(21, "api.session.SESSION_TTL_SECONDS", 12 * 3600, int, r"`SESSION_TTL\s*12\s*h`"),
+    LiveParitySpec(
+        21, "worker.CARDS_PER_BEAT", 10, int, rf"CARDS_PER_BEAT\s*=\s*{_num_lit('10')}"
+    ),
+    LiveParitySpec(
+        21,
+        "worker.RATIFIED_PER_BEAT",
+        10,
+        int,
+        rf"RATIFIED_PER_BEAT\s*=\s*{_num_lit('10')}",
+    ),
+    LiveParitySpec(
+        21, "intake.worker.TICK_SECONDS", 5, int, rf"`TICK\s*{_num_lit('5')}\s*s`"
+    ),
+    LiveParitySpec(
+        21,
+        "intake.worker.BACKOFF_SECONDS",
+        30,
+        int,
+        rf"`BACKOFF\s*{_num_lit('30')}\s*s`",
+    ),
+    LiveParitySpec(
+        21,
+        "intake.worker.MAX_ROWS_PER_CHANNEL",
+        50,
+        int,
+        rf"`MAX_ROWS\s*{_num_lit('50')}`",
+    ),
+    LiveParitySpec(
+        21, "intake.damper._DRAIN_BATCH", 3, int, rf"`_DRAIN_BATCH\s*{_num_lit('3')}`"
+    ),
+    LiveParitySpec(
+        21,
+        "api.session.SESSION_TTL_SECONDS",
+        12 * 3600,
+        int,
+        rf"`SESSION_TTL\s*{_num_lit('12')}\s*h`",
+    ),
     # PS-22
     LiveParitySpec(
-        22, "pipeline.BUDGETS.min_confidence", 0.4, float, r"`min_confidence\s*0\.4`"
+        22,
+        "pipeline.BUDGETS.min_confidence",
+        0.4,
+        float,
+        rf"`min_confidence\s*{_num_lit(r'0\.4')}`",
     ),
     LiveParitySpec(
-        22, "pipeline.BUDGETS.min_candidate_gap", 0.15, float, r"`min_candidate_gap\s*0\.15`"
+        22,
+        "pipeline.BUDGETS.min_candidate_gap",
+        0.15,
+        float,
+        rf"`min_candidate_gap\s*{_num_lit(r'0\.15')}`",
     ),
-    LiveParitySpec(22, "pipeline.BREAKER.window", 10, int, r"breaker window\s*10"),
-    LiveParitySpec(22, "pipeline.BREAKER.error_rate_to_open", 0.5, float, r"error rate\s*0\.5"),
-    LiveParitySpec(22, "pipeline.BREAKER.min_samples", 4, int, r"min samples\s*4"),
-    LiveParitySpec(22, "pipeline.BREAKER.open_seconds", 30.0, float, r"open\s*30\s*s"),
+    LiveParitySpec(
+        22, "pipeline.BREAKER.window", 10, int, rf"breaker window\s*{_num_lit('10')}"
+    ),
+    LiveParitySpec(
+        22,
+        "pipeline.BREAKER.error_rate_to_open",
+        0.5,
+        float,
+        rf"error rate\s*{_num_lit(r'0\.5')}",
+    ),
+    LiveParitySpec(
+        22, "pipeline.BREAKER.min_samples", 4, int, rf"min samples\s*{_num_lit('4')}"
+    ),
+    LiveParitySpec(
+        22,
+        "pipeline.BREAKER.open_seconds",
+        30.0,
+        float,
+        rf"open\s*{_num_lit('30')}\s*s",
+    ),
     # PS-82
     LiveParitySpec(
         82,
         "understand.client.MAX_FRAME_BYTES",
         4 * 1024 * 1024,
         int,
-        r"MAX_FRAME_BYTES=4\*1024\*1024",
+        rf"MAX_FRAME_BYTES={_num_lit('4')}\*{_num_lit('1024')}\*{_num_lit('1024')}",
     ),
     LiveParitySpec(
         82,
         "understand.client.MAX_STREAM_BYTES",
         8 * 1024 * 1024,
         int,
-        r"MAX_STREAM_BYTES=8\*1024\*1024",
+        rf"MAX_STREAM_BYTES={_num_lit('8')}\*{_num_lit('1024')}\*{_num_lit('1024')}",
     ),
     # PS-90
     LiveParitySpec(
@@ -489,22 +624,30 @@ LIVE_PARITY_SPECS: tuple[LiveParitySpec, ...] = (
         "intake.damper.ADMISSION.unverified_per_window",
         20,
         int,
-        r"admission cap\s*20",
+        rf"admission cap\s*{_num_lit('20')}",
     ),
     LiveParitySpec(
         90,
         "intake.damper.ADMISSION.window_seconds",
         60,
         int,
-        r"admission window\s*60\s*seconds",
+        rf"admission window\s*{_num_lit('60')}\s*seconds",
     ),
     # PS-104 (implements PS-5's 60 s unknown-send bound)
     LiveParitySpec(
-        104, "notify.send.SEND_UNKNOWN_SECONDS", 60, int, r"SEND_UNKNOWN_SECONDS\s*=\s*60"
+        104,
+        "notify.send.SEND_UNKNOWN_SECONDS",
+        60,
+        int,
+        rf"SEND_UNKNOWN_SECONDS\s*=\s*{_num_lit('60')}",
     ),
     # PS-105
     LiveParitySpec(
-        105, "notify.send.RESENDS_ON_AMBIGUITY", 1, int, r"RESENDS_ON_AMBIGUITY\s*=\s*1"
+        105,
+        "notify.send.RESENDS_ON_AMBIGUITY",
+        1,
+        int,
+        rf"RESENDS_ON_AMBIGUITY\s*=\s*{_num_lit('1')}",
     ),
     # PS-106
     LiveParitySpec(
@@ -512,21 +655,29 @@ LIVE_PARITY_SPECS: tuple[LiveParitySpec, ...] = (
         "reply_thread.WINDOW",
         timedelta(hours=72),
         timedelta,
-        r"WINDOW\s*=\s*timedelta\(hours=72\)",
+        rf"WINDOW\s*=\s*timedelta\(hours={_num_lit('72')}\)",
     ),
     # PS-108 (primary definition + both live Python consumers)
     LiveParitySpec(
-        108, "triage.release.UNRENDERED_MINUTES", 2, int, r"UNRENDERED_MINUTES\s*=\s*2"
+        108,
+        "triage.release.UNRENDERED_MINUTES",
+        2,
+        int,
+        rf"UNRENDERED_MINUTES\s*=\s*{_num_lit('2')}",
     ),
     LiveParitySpec(
-        108, "triage.handoff.UNRENDERED_MINUTES", 2, int, r"UNRENDERED_MINUTES\s*=\s*2"
+        108,
+        "triage.handoff.UNRENDERED_MINUTES",
+        2,
+        int,
+        rf"UNRENDERED_MINUTES\s*=\s*{_num_lit('2')}",
     ),
     LiveParitySpec(
         108,
         "console.holds.CardHolds.unrendered_minutes",
         2,
         int,
-        r"UNRENDERED_MINUTES\s*=\s*2",
+        rf"UNRENDERED_MINUTES\s*=\s*{_num_lit('2')}",
     ),
     # PS-117
     LiveParitySpec(
@@ -534,9 +685,11 @@ LIVE_PARITY_SPECS: tuple[LiveParitySpec, ...] = (
         "page_delivery.LEASE",
         timedelta(seconds=60),
         timedelta,
-        r"LEASE\s*=\s*timedelta\(seconds=60\)",
+        rf"LEASE\s*=\s*timedelta\(seconds={_num_lit('60')}\)",
     ),
-    LiveParitySpec(117, "page_delivery.TRIES", 2, int, r"TRIES\s*=\s*2"),
+    LiveParitySpec(
+        117, "page_delivery.TRIES", 2, int, rf"TRIES\s*=\s*{_num_lit('2')}"
+    ),
     # PS-118
     LiveParitySpec(
         118, "page_delivery.BACKUP_ACK", "oncall_backup_ack", str, r"`oncall_backup_ack`"
@@ -550,7 +703,11 @@ LIVE_PARITY_SPECS: tuple[LiveParitySpec, ...] = (
         r"`appeal_answer_escalation`",
     ),
     LiveParitySpec(
-        119, "escalation.APPEAL_CLOCK_BOUNDS", (1, 1440), tuple, r"1 to 1440"
+        119,
+        "escalation.APPEAL_CLOCK_BOUNDS",
+        (1, 1440),
+        tuple,
+        rf"{_num_lit('1')} to {_num_lit('1440')}",
     ),
     # PS-120
     LiveParitySpec(
@@ -558,14 +715,14 @@ LIVE_PARITY_SPECS: tuple[LiveParitySpec, ...] = (
         "route.resolve._UNGOVERNED_ACK",
         timedelta(minutes=5),
         timedelta,
-        r"_UNGOVERNED_ACK\s*=\s*timedelta\(minutes=5\)",
+        rf"_UNGOVERNED_ACK\s*=\s*timedelta\(minutes={_num_lit('5')}\)",
     ),
     LiveParitySpec(
         120,
         "route.resolve._UNGOVERNED_SLA",
         timedelta(minutes=30),
         timedelta,
-        r"_UNGOVERNED_SLA\s*=\s*timedelta\(minutes=30\)",
+        rf"_UNGOVERNED_SLA\s*=\s*timedelta\(minutes={_num_lit('30')}\)",
     ),
 )
 
@@ -791,37 +948,37 @@ def check_static_source_parity(
     checks = (
         (
             23,
-            r"7 days",
+            rf"{_num_lit('7')} days",
             root / "packages" / "spine" / "notify" / "send.py",
-            r"interval '7 days'",
+            rf"interval '{_num_lit('7')} days'",
             "PS-23 notice default expiry SQL literal",
         ),
         (
             24,
-            r"`oncall_page_ack`\s*30\s*min",
+            rf"`oncall_page_ack`\s*{_num_lit('30')}\s*min",
             root / "db" / "migrations" / "0120_the_page_lane.sql",
-            r"\('oncall_page_ack',\s*'\{\"minutes\":\s*30\}',\s*1,",
+            rf"\('oncall_page_ack',\s*'\{{\"minutes\":\s*{_num_lit('30')}\}}',\s*{_num_lit('1')},",
             "PS-24 oncall_page_ack migration seed",
         ),
         (
             107,
-            r"SEAL_WAIT_MS\s*=\s*10000",
+            rf"SEAL_WAIT_MS\s*=\s*{_num_lit('10000')}",
             root / "web" / "src" / "ReportPage.tsx",
-            r"\bconst\s+SEAL_WAIT_MS\s*=\s*10_?000\b",
+            rf"\bconst\s+SEAL_WAIT_MS\s*=\s*{_num_lit(r'10_?000')}\b",
             "PS-107 web render-seal abort timeout",
         ),
         (
             118,
-            r'`oncall_backup_ack`.*\{\"minutes\":\s*30\}',
+            rf'`oncall_backup_ack` version {_num_lit("1")},\s*`\{{(?:"minutes"):\s*{_num_lit("30")}\}}`',
             root / "db" / "migrations" / "0136_nobody_answers_the_backup_then_the_manual_path.sql",
-            r"\('oncall_backup_ack',\s*'\{\"minutes\":\s*30\}',\s*1,",
+            rf"\('oncall_backup_ack',\s*'\{{\"minutes\":\s*{_num_lit('30')}\}}',\s*{_num_lit('1')},",
             "PS-118 oncall_backup_ack migration seed",
         ),
         (
             119,
-            r'`appeal_answer_escalation`.*\{\"minutes\":\s*240\}',
+            rf'`appeal_answer_escalation` version {_num_lit("1")},\s*`\{{(?:"minutes"):\s*{_num_lit("240")}\}}`',
             root / "db" / "migrations" / "0142_an_unanswered_appeal_is_never_silent.sql",
-            r"\('appeal_answer_escalation',\s*'\{\"minutes\":\s*240\}',\s*1,",
+            rf"\('appeal_answer_escalation',\s*'\{{\"minutes\":\s*{_num_lit('240')}\}}',\s*{_num_lit('1')},",
             "PS-119 appeal_answer_escalation migration seed",
         ),
     )
@@ -880,7 +1037,8 @@ class ProvisionalSettingsRegisterIntegrityTest(unittest.TestCase):
             "gap inside PS-117..PS-120",
         )
         self.assertEqual(len(BASELINE_REGISTERED_IDS), 112)
-        self.assertEqual(max(present), 120)
+        self.assertGreaterEqual(len(present), len(BASELINE_REGISTERED_IDS))
+        self.assertGreaterEqual(max(present), 120)
         self.assertEqual(
             frozenset(range(1, max(present) + 1)) - present,
             HISTORICAL_UNALLOCATED_IDS,
@@ -998,6 +1156,30 @@ class ProvisionalSettingsGuardDiscriminationTest(unittest.TestCase):
             f"duplicating PS-1 should fail integrity, got {violations!r}",
         )
 
+    def test_append_only_ps_121_passes_integrity_and_register_invariants(self) -> None:
+        ps121_row = (
+            "| PS-121 | `SYNTHETIC_APPEND = 5` | `synthetic.py` | the hand | "
+            "append-only growth probe | measured pilot | no | no |"
+        )
+        appended = self.register_text + "\n" + ps121_row + "\n"
+        self.assertEqual(
+            check_register_integrity(appended),
+            [],
+            "valid append-only PS-121 row must pass check_register_integrity",
+        )
+        mod = sys.modules[__name__]
+        with mock.patch.object(mod, "read_register_text", return_value=appended):
+            suite = unittest.TestLoader().loadTestsFromTestCase(
+                ProvisionalSettingsRegisterIntegrityTest
+            )
+            stream = io.StringIO()
+            result = unittest.TextTestRunner(stream=stream, verbosity=0).run(suite)
+        self.assertTrue(
+            result.wasSuccessful(),
+            f"append-only PS-121 must pass ProvisionalSettingsRegisterIntegrityTest: "
+            f"{stream.getvalue()}",
+        )
+
     def test_mutation_introducing_a_new_numbering_gap_fails_integrity(self) -> None:
         gap_row = (
             "| PS-122 | `SYNTHETIC = 1` | `synthetic.py` | the hand | "
@@ -1059,6 +1241,82 @@ class ProvisionalSettingsGuardDiscriminationTest(unittest.TestCase):
             any("PS-1" in v for v in violations),
             f"register-side drift on PS-1 must fail two-way parity, got {violations!r}",
         )
+
+    def test_mutation_register_prefix_and_suffix_digit_drift_fails_two_way_parity(
+        self,
+    ) -> None:
+        live_cases = (
+            ("ps1_suffix_300", 1, "`BEAT_SECONDS = 30`", "`BEAT_SECONDS = 300`"),
+            ("ps1_decimal_30_5", 1, "`BEAT_SECONDS = 30`", "`BEAT_SECONDS = 30.5`"),
+            ("ps1_prefix_130", 1, "`BEAT_SECONDS = 30`", "`BEAT_SECONDS = 130`"),
+            ("ps2_prefix_16_0", 2, "6.0 s", "16.0 s"),
+            ("ps12_prefix_12_min", 12, "2 min per contact", "12 min per contact"),
+            ("ps21_suffix_100", 21, "`CARDS_PER_BEAT = 10`", "`CARDS_PER_BEAT = 100`"),
+            ("ps22_suffix_0_55", 22, "error rate 0.5", "error rate 0.55"),
+            ("ps81_suffix_6_05", 81, "first-progress6.0", "first-progress6.05"),
+            (
+                "ps82_suffix_10240",
+                82,
+                "MAX_FRAME_BYTES=4*1024*1024",
+                "MAX_FRAME_BYTES=4*1024*10240",
+            ),
+            ("ps90_suffix_cap200", 90, "admission cap20", "admission cap200"),
+            (
+                "ps104_suffix_600",
+                104,
+                "`SEND_UNKNOWN_SECONDS = 60`",
+                "`SEND_UNKNOWN_SECONDS = 600`",
+            ),
+            (
+                "ps108_suffix_20",
+                108,
+                "`UNRENDERED_MINUTES = 2`",
+                "`UNRENDERED_MINUTES = 20`",
+            ),
+            ("ps119_suffix_14400", 119, "1 to 1440", "1 to 14400"),
+        )
+        for label, ps_num, old_sub, new_sub in live_cases:
+            with self.subTest(case=label):
+                row = self.register_map[ps_num]
+                self.assertIn(old_sub, row.cells[1])
+                drifted_cell = row.cells[1].replace(old_sub, new_sub, 1)
+                mutated_map = dict(self.register_map)
+                mutated_map[ps_num] = RegisterRow(
+                    row.line_no,
+                    row.ps_num,
+                    row.raw_id,
+                    (row.cells[0], drifted_cell) + row.cells[2:],
+                )
+                violations = check_live_parity(mutated_map, self.live_values)
+                self.assertTrue(
+                    any(f"PS-{ps_num}" in v for v in violations),
+                    f"register digit drift {label} must fail live parity, got {violations!r}",
+                )
+
+        static_cases = (
+            ("ps23_prefix_17_days", 23, "7 days", "17 days"),
+            ("ps24_suffix_300_min", 24, "`oncall_page_ack` 30 min", "`oncall_page_ack` 300 min"),
+            ("ps107_suffix_100000", 107, "`SEAL_WAIT_MS = 10000`", "`SEAL_WAIT_MS = 100000`"),
+            ("ps118_suffix_300", 118, '{"minutes": 30}', '{"minutes": 300}'),
+            ("ps119_suffix_2400", 119, '{"minutes": 240}', '{"minutes": 2400}'),
+        )
+        for label, ps_num, old_sub, new_sub in static_cases:
+            with self.subTest(case=label):
+                row = self.register_map[ps_num]
+                self.assertIn(old_sub, row.cells[1])
+                drifted_cell = row.cells[1].replace(old_sub, new_sub, 1)
+                mutated_map = dict(self.register_map)
+                mutated_map[ps_num] = RegisterRow(
+                    row.line_no,
+                    row.ps_num,
+                    row.raw_id,
+                    (row.cells[0], drifted_cell) + row.cells[2:],
+                )
+                violations = check_static_source_parity(mutated_map)
+                self.assertTrue(
+                    any(f"PS-{ps_num}" in v for v in violations),
+                    f"static register digit drift {label} must fail parity, got {violations!r}",
+                )
 
     def test_mutation_non_positive_non_finite_or_bool_constant_fails_bounds(self) -> None:
         for label, key, bad_val in (
