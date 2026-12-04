@@ -322,11 +322,17 @@ def _campus_state(*, default_contact=OPS, roster=None, roster_revision=1,
             return [(roster["backup"][0], roster["backup"][1])]
         if "FROM spine.pages p WHERE p.tenant_id = %s AND p.acked_at IS NULL" in sql and "page_delivery_attempts" in sql:
             if "p.subject_id" in sql:
+                def _stale_ok(p):
+                    if "(p.subject_kind <> 'appeal_unanswered' OR p.stale_sealed_at IS NULL)" in sql:
+                        return (p["subject_kind"] != APPEAL_KIND
+                                or p.get("stale_sealed_at") is None)
+                    if "p.stale_sealed_at IS NULL" in sql:
+                        return p.get("stale_sealed_at") is None
+                    return True
                 return [(p["page_id"], p["subject_kind"], p["subject_id"],
                          p["contact_ref"])
                         for p in pages
-                        if ("p.stale_sealed_at IS NULL" not in sql
-                            or p.get("stale_sealed_at") is None)
+                        if _stale_ok(p)
                         and not any(a["page_id"] == p["page_id"]
                                     and a.get("try_no", 1) == 1
                                     for a in existing_attempts)]
@@ -1098,6 +1104,37 @@ class AppealPageSeatSelectionTest(unittest.TestCase):
         self.assertEqual(wire2.sent, [],
                          "_attempt_open allowed barred primary despite eligible backup")
         self.assertEqual(state2["attempts_written"], [])
+
+    def test_stale_non_appeal_page_still_reaches_lock_page_in_deliver_due_and_sends_nothing(self):
+        # Preserves `test_page_delivery.test_w39`: a stale `escalation_task`
+        # page with no `page_deliveries` yet still enters `_attempt_open` ->
+        # `_lock_page` (serializing with concurrent `escalate_due`), where
+        # `_attempt_open`'s `p.stale_sealed_at IS NULL` refuses the try cleanly.
+        page_id = str(uuid.uuid4())
+        stale_task_page = {
+            "page_id": page_id, "subject_kind": "escalation_task",
+            "subject_id": str(uuid.uuid4()), "card_id": str(uuid.uuid4()),
+            "contact_ref": OPS,
+            "ack_deadline": FIXED_NOW - timedelta(minutes=1),
+            "stale_sealed_at": FIXED_NOW,
+        }
+        conn, state = _campus_state(
+            default_contact=OPS,
+            roster={"primary": (OPS, EP_PRIMARY),
+                    "backup": (DEAN, EP_BACKUP)},
+            pages=[stale_task_page],
+        )
+        wire = _FakeWire()
+        out = page_delivery.deliver_due(
+            conn, tenant_id=T1, wire=wire,
+            judgment=page_delivery.Judgment(clock=lambda: 0.0))
+        self.assertEqual(out["sent"], 0)
+        self.assertEqual(wire.sent, [])
+        self.assertEqual(state["attempts_written"], [])
+        self.assertTrue(
+            any("SELECT acked_at, stale_sealed_at FROM spine.pages" in s
+                and "FOR UPDATE" in s for s, _ in state["queries"]),
+            "stale escalation_task page skipped _lock_page in deliver_due")
 
 
 if __name__ == "__main__":
