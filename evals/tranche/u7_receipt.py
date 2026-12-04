@@ -159,11 +159,26 @@ _ZONE_ABBREVS = frozenset({
 })
 _ZONE_ABBREV_ALT = "|".join(sorted(_ZONE_ABBREVS))
 _ZONE_ABBREV_LOWER_ALT = "|".join(sorted(a.lower() for a in _ZONE_ABBREVS))
-_HTML_NUMERIC_LOOKAHEAD = (
-    rf"(?!(?-i:<(?!(?:tz|timezone|ut|utc|gmt|{_ZONE_ABBREV_LOWER_ALT})\b)[a-z][a-z0-9]{{1,7}}>\d+</[a-z][a-z0-9]{{1,7}}>))"
-)
+
+
+def _html_numeric_lookahead(group_name):
+    return (
+        rf"(?!(?-i:<(?!(?i:tz|timezone|ut|utc|gmt|{_ZONE_ABBREV_LOWER_ALT})\b|(?-i:[A-Z]{{2,4}}T\b))"
+        rf"(?P<{group_name}>[A-Za-z][A-Za-z0-9]{{1,7}})>\d+</(?P={group_name})>(?=[.)\]}};!?]*(?:$|[\s,/\'\"=]))))"
+    )
+
+
+def _posix_angle_tz_body(group_name):
+    return (
+        rf"(?:<{_ZSPACE_NON_ASCII}*{_SIGN}[0-9]{{1,4}}(?::[0-9]{{2}})?> (?:[^\s,/=:'\"({{\[]|:(?=\d))*"
+        .replace("> (", ">(")
+        + rf"|{_html_numeric_lookahead(group_name)}<[A-Za-z0-9+\uff0b\ufe62−\uff0d\ufe63-]{{2,8}}>{_SIGN}?\d+(?:[^\s,/=:'\"({{\[]|:(?=\d))*)"
+    )
+
+
 _HTML_NUMERIC_TAG_RE = re.compile(
-    rf"<(?!(?:tz|timezone|ut|utc|gmt|{_ZONE_ABBREV_LOWER_ALT})\b)(?P<htag>[a-z][a-z0-9]{{1,7}})>\d+</(?P=htag)>",
+    rf"<(?!(?i:tz|timezone|ut|utc|gmt|{_ZONE_ABBREV_LOWER_ALT})\b|(?-i:[A-Z]{{2,4}}T\b))"
+    rf"(?P<htag>[A-Za-z][A-Za-z0-9]{{1,7}})>\d+</(?P=htag)>",
     re.ASCII,
 )
 _TZ_SIGNED_OFFSET = (
@@ -176,20 +191,17 @@ _POSIX_TZ_COLON = (
     rf"\d+(?:[A-Z]{{1,5}}\d*)?:\d+(?:[^\s,/=:'\"({{\[]|:(?=\d))*"
     rf"(?=$|[\s,/=({{[\'\"]|:(?!\d))"
 )
-_POSIX_ANGLE_TZ_BODY = (
-    rf"(?:<{_ZSPACE_NON_ASCII}*{_SIGN}[0-9]{{1,4}}(?::[0-9]{{2}})?> (?:[^\s,/=:'\"({{\[]|:(?=\d))*"
-    .replace("> (", ">(")
-    + rf"|{_HTML_NUMERIC_LOOKAHEAD}<[A-Za-z0-9+\uff0b\ufe62−\uff0d\ufe63-]{{2,8}}>{_SIGN}?\d+(?:[^\s,/=:'\"({{\[]|:(?=\d))*)"
-)
-_POSIX_ANGLE_TZ = rf"{_POSIX_ANGLE_TZ_BODY}(?=$|[\s,/=({{[\'\"]|:(?!\d))"
+_POSIX_ANGLE_TZ_BODY = _posix_angle_tz_body("htag_body")
+_POSIX_ANGLE_TZ = rf"{_posix_angle_tz_body('htag_bad')}(?=$|[\s,/=({{[\'\"]|:(?!\d))"
 _BAD_ZONE = (
     rf"(?:(?!Z\s+{_OFFSET}(?=$|[\s,/]))"
     rf"(?:UTC|GMT|UT|Z){_ZSPACE}*(?:{_SIGN}+{_ZSPACE}+\d(?:[^\s,/=:'\"({{\[]|:(?=\d))*|{_SIGN}(?:[^\s,/=:'\"({{\[]|:(?=\d))*)"
     rf"(?=$|[\s,/=({{[\'\"]|:(?!\d))|{_TZ_SIGNED_OFFSET}|{_POSIX_TZ_COLON}|{_POSIX_ANGLE_TZ})"
 )
+_GLUED_EMPTY_PUNCT = r"(?:[.)\]};!?>]|<>)"
 _ZONE_OTHER_PREFIX = (
-    rf"(?:{_ZSPACE}*[.)\]}}]*(?:{_SIGN_UNAMBIG}|{_DASH_BEFORE_DIGIT}(?=\d)|(?:UTC|GMT|Z)\.+|(?:UT|tz|timezone){_ZSPACE}*{_SIGN}(?={_ZSPACE}*\d)|UT{_ZSPACE}*{_SIGN}|{_POSIX_ANGLE_TZ_BODY})"
-    rf"|(?:{_ZSPACE}+[.)\]}}]*|[.)\]}}]+)(?:UTC|GMT|Z|{_ZONE_ABBREV_ALT}|(?-i:[A-Z]{{2,4}}T)))"
+    rf"(?:{_ZSPACE}*{_GLUED_EMPTY_PUNCT}*(?:{_SIGN_UNAMBIG}|{_DASH_BEFORE_DIGIT}(?=\d)|(?:UTC|GMT|Z)\.+|(?:UT|tz|timezone){_ZSPACE}*{_SIGN}(?={_ZSPACE}*\d)|UT{_ZSPACE}*{_SIGN}|{_posix_angle_tz_body('htag_oth')})"
+    rf"|(?:{_ZSPACE}+{_GLUED_EMPTY_PUNCT}*|{_GLUED_EMPTY_PUNCT}+)(?:UTC|GMT|Z|{_ZONE_ABBREV_ALT}|(?-i:[A-Z]{{2,4}}T))(?![A-Za-z_]))"
 )
 _CLOCK_LABEL = re.compile(r"\b(?:received|at)\b(?:\s*[:=]\s*|\s+)(?=\S)", re.I | re.ASCII)
 _QUOTED = r"""(?:"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*')"""
@@ -719,7 +731,7 @@ _XML_ATTR_RE = re.compile(
     re.ASCII,
 )
 _ZONE_LIKE_OTHER = re.compile(
-    rf"^{_ZSPACE}*[.)\]}}]*(?:{_SIGN_UNAMBIG}|{_DASH_BEFORE_DIGIT}\d|{_POSIX_ANGLE_TZ_BODY}"
+    rf"^{_ZSPACE}*{_GLUED_EMPTY_PUNCT}*(?:{_SIGN_UNAMBIG}|{_DASH_BEFORE_DIGIT}\d|{_POSIX_ANGLE_TZ_BODY}"
     rf"|(?:UTC|GMT|Z|{_ZONE_ABBREV_ALT})(?![A-Za-z_])"
     rf"|UT(?={_ZSPACE}*{_SIGN}|\d)"
     rf"|(?:tz|timezone)(?={_ZSPACE}*{_SIGN}{_ZSPACE}*\d)"
@@ -1816,7 +1828,7 @@ def _compute_xml_meta_spans(src_text, starts, start_idx, vocabulary_lower=frozen
                     break
                 if first_unclosed:
                     first_unclosed = False
-                    if lt > popped[1] and popped[2] and not popped[4] and (popped[6] or not popped[7]):
+                    if lt > popped[1] and not popped[4] and (popped[6] or not popped[7]):
                         _add_leaf(popped, s_fold[popped[1]:lt], popped[0].rsplit(":", 1)[-1])
                 unwind_za |= popped[4]
                 unwind_zl |= popped[7]
@@ -1869,9 +1881,7 @@ def _resolve_xml_meta_span(s_fold, span_end_by_char, span_info, tokens, starts, 
         return None
     lt0 = starts[idx]
     tok_end0 = ends[idx]
-    while lt0 < tok_end0 and s_fold[lt0] != "<" and s_fold[lt0] in _EMPTY_WRAPPER_ALL:
-        lt0 += 1
-    while lt0 < tok_end0 and s_fold[lt0] == "<" and lt0 not in span_end_by_char:
+    while lt0 < tok_end0 and lt0 not in span_end_by_char and s_fold[lt0] in _EMPTY_WRAPPER_ALL:
         lt0 += 1
     if lt0 >= tok_end0 or s_fold[lt0] != "<":
         return None
@@ -1879,7 +1889,7 @@ def _resolve_xml_meta_span(s_fold, span_end_by_char, span_info, tokens, starts, 
     if first_end is None:
         return None
     comb_za, comb_leaf, comb_all, comb_zl = span_info[lt0]
-    any_ok = comb_za or (comb_leaf and comb_all)
+    any_ok = comb_za or comb_zl or (comb_leaf and comb_all)
     cur_end = first_end
     n_toks = len(tokens)
     while True:
@@ -1890,15 +1900,15 @@ def _resolve_xml_meta_span(s_fold, span_end_by_char, span_info, tokens, starts, 
             return None
         tok_hi = ends[end_t]
         if cur_end >= tok_hi:
-            return end_t + 1, any_ok or comb_za or (comb_leaf and comb_all), True, comb_zl
+            return end_t + 1, any_ok or comb_za or comb_zl or (comb_leaf and comb_all), True, comb_zl
         rem_pos = cur_end
         while rem_pos < tok_hi and s_fold[rem_pos] in _ZSPACE_SET:
             rem_pos += 1
         if rem_pos >= tok_hi:
-            return end_t + 1, any_ok or comb_za or (comb_leaf and comb_all), True, comb_zl
+            return end_t + 1, any_ok or comb_za or comb_zl or (comb_leaf and comb_all), True, comb_zl
         if s_fold[rem_pos] == "<" and rem_pos in span_end_by_char:
             sib_za, sib_leaf, sib_all, sib_zl = span_info[rem_pos]
-            if sib_za or (sib_leaf and sib_all):
+            if sib_za or sib_zl or (sib_leaf and sib_all):
                 any_ok = True
             comb_za |= sib_za
             comb_zl |= sib_zl
@@ -1908,7 +1918,7 @@ def _resolve_xml_meta_span(s_fold, span_end_by_char, span_info, tokens, starts, 
             cur_end = span_end_by_char[rem_pos]
             continue
         clean_end = all(ch in _WRAPPER_TRAILING_NOISE_SET or ch in ")]}" for ch in s_fold[rem_pos:tok_hi])
-        return end_t + 1, any_ok or comb_za or (comb_leaf and comb_all), clean_end, comb_zl
+        return end_t + 1, any_ok or comb_za or comb_zl or (comb_leaf and comb_all), clean_end, comb_zl
 
 
 def _get_cached_s_fold(src_text, _cache=None):
@@ -2073,6 +2083,12 @@ def _fw_container_span_end(
     )
     if _has_hard_barrier_in_span(hard_data, idx, end_tok):
         return None
+    fast_fw = _fw_span_fast_xml_result(
+        s_fold, op_pos, close_end, tok_hi, tokens, idx, end_tok, vocabulary_lower,
+        src_text=src_text, starts=starts, ends=ends, hard_barriers=hard_data, _memo=_memo, _cache=_cache,
+    )
+    if fast_fw is not None:
+        return end_tok if fast_fw else None
     if _check_fw_container_span(
         s_fold, op_pos, close_end, tok_hi, vocabulary_lower, _depth=_depth + 1, _memo=_memo
     ):
@@ -2373,6 +2389,12 @@ def _angle_zone_span_end(
         )
         if _has_hard_barrier_in_span(hard_data, idx, end):
             return None
+        fast_ang = _angle_span_fast_xml_result(
+            tokens, idx, end, vocabulary_lower,
+            src_text=src_text, starts=starts, ends=ends, hard_barriers=hard_data, _memo=_memo, _cache=_cache,
+        )
+        if fast_ang is not None:
+            return end if fast_ang[0] else None
         ok, _ = _angle_zone_span_validate(tokens, idx, end, vocabulary_lower, _depth=_depth, _memo=_memo)
         return end if ok else None
     depth = 0
@@ -2915,7 +2937,9 @@ def _is_zone_text(text, vocabulary_lower=frozenset(), *, _depth=0, _fail_out=Non
                 and _is_zone_text(inner[1:pclose], vocabulary_lower, _depth=_depth + 1, _memo=_memo)
             ):
                 return _ret(True)
-        if not any(ch in _ZSPACE_SET for ch in inner) and _OFFSET_PREFIX_RE.match(inner):
+        if not any(ch in _ZSPACE_SET for ch in inner) and (
+            _OFFSET_PREFIX_RE.match(inner) or _POSIX_ANGLE_TZ_BODY_RE.match(inner)
+        ):
             return _ret(True)
     flat_inner = _flatten_matched_angles(inner)
     sub, sub_starts = _tokens_with_starts(flat_inner)
@@ -3288,8 +3312,8 @@ def _iana_zone_end(tokens, idx, vocabulary_lower=frozenset(), *, _depth=0, _memo
     xml_m = _XML_META_TAG_OPEN.match(area_raw)
     if xml_m and xml_m.group(1).lower() not in vocabulary_lower:
         area_raw = _zstrip(area_raw[xml_m.end():])
-    angle_wrapped = first_kind == "other" and area_raw.startswith("<")
-    area_name = _zstrip(area_raw.lstrip("<")) if angle_wrapped else area_raw
+    angle_wrapped = first_kind == "other" and area_raw.startswith("<") and not area_raw.startswith("<>")
+    area_name = _zstrip(area_raw.lstrip(_ZSPACE_CHARS + ".)]};!?<>")) if first_kind == "other" else area_raw
     if first_kind == "other" and area_name and area_name[0] in ("'", '"', "[", "("):
         area_name = _peel_quotes_and_wrappers(area_name)
     if area_name.lower() not in _IANA_AREAS:
@@ -3457,18 +3481,21 @@ def _span_has_barrier(tokens, j, end, vocabulary_lower, _cache=None, *, _memo=No
 def _compute_hard_nonzone_barriers(
     tokens, vocabulary_lower, *, src_text=None, starts=None, ends=None, _memo=None, _cache=None
 ):
-    """Return `(tok_scope, hard_by_scope)` mapping each token to its innermost enclosing XML span start (or -1)
-    and each scope to sorted token indices guaranteed to fail pure angle/fullwidth zone validation."""
+    """Return `(tok_scope, hard_by_scope, all_hard)` mapping each token to its innermost enclosing
+    zone-attr XML span start (or -1), per-scope hard barrier indices, and all hard barrier indices."""
     n_toks = len(tokens)
     xml_intervals = []
     if src_text is not None and starts is not None and ends is not None:
-        _, span_end_by_char, _ = _get_cached_xml_spans(
+        _, span_end_by_char, span_info = _get_cached_xml_spans(
             src_text, starts, 0, vocabulary_lower, _memo=_memo, _cache=_cache
         )
         if span_end_by_char:
-            xml_intervals = sorted(span_end_by_char.items())
+            xml_intervals = sorted(
+                (lt_i, end_i) for lt_i, end_i in span_end_by_char.items() if span_info[lt_i][0]
+            )
     tok_scope = [-1] * n_toks
     hard_by_scope = {}
+    all_hard = []
     if xml_intervals and starts is not None:
         iv_idx = 0
         n_iv = len(xml_intervals)
@@ -3511,13 +3538,14 @@ def _compute_hard_nonzone_barriers(
             ):
                 is_hard = True
         if is_hard:
+            all_hard.append(t)
             sc = tok_scope[t]
             bucket = hard_by_scope.get(sc)
             if bucket is None:
                 hard_by_scope[sc] = [t]
             else:
                 bucket.append(t)
-    return tok_scope, hard_by_scope
+    return tok_scope, hard_by_scope, all_hard
 
 
 def _get_cached_hard_barriers(
@@ -3539,10 +3567,10 @@ def _get_cached_hard_barriers(
 
 
 def _has_hard_barrier_in_span(hard_data, j, end):
-    """Return True in O(log n) iff a hard non-zone barrier at the same XML scope falls strictly inside `(j, end)`."""
+    """Return True in O(log n) iff a hard non-zone barrier at the same zone-attr XML scope falls strictly inside `(j, end)`."""
     if hard_data is None:
         return False
-    tok_scope, hard_by_scope = hard_data
+    tok_scope, hard_by_scope, _ = hard_data
     bucket = hard_by_scope.get(tok_scope[j])
     if not bucket:
         return False
@@ -3550,11 +3578,321 @@ def _has_hard_barrier_in_span(hard_data, j, end):
     return pos < len(bucket) and bucket[pos] < end
 
 
+def _has_any_hard_barrier_in_span(hard_data, j, end):
+    """Return True in O(log n) iff any hard non-zone barrier (at any scope) falls strictly inside `(j, end)`."""
+    if hard_data is None:
+        return False
+    all_hard = hard_data[2]
+    if not all_hard:
+        return False
+    pos = bisect.bisect_right(all_hard, j)
+    return pos < len(all_hard) and all_hard[pos] < end
+
+
+def _compute_unquoted_angle_closes(text):
+    """Map matched non-quoted `<` -> `>` character indices in a single O(n) pass."""
+    stack = []
+    pairs = {}
+    n = len(text)
+    pos = 0
+    while pos < n:
+        m = _ANGLE_OR_QUOTE_RE.search(text, pos)
+        if not m:
+            break
+        pos = m.start()
+        ch = text[pos]
+        if ch in ("'", '"'):
+            pos, closed = _skip_quoted_checked(text, pos)
+            if not closed:
+                stack.clear()
+                break
+            continue
+        if ch == "<":
+            stack.append(pos)
+        elif stack:
+            pairs[stack.pop()] = pos
+        pos += 1
+    return pairs
+
+
+def _get_cached_unquoted_angle_closes(s_fold, _cache):
+    data = _cache.get("unquoted_angle_closes")
+    if data is None:
+        data = _compute_unquoted_angle_closes(s_fold)
+        _cache["unquoted_angle_closes"] = data
+    return data
+
+
+def _get_cached_wrap_closes(s_fold, _cache):
+    data = _cache.get("wrap_closes")
+    if data is None:
+        data = _compute_wrapper_spans(s_fold)[0]
+        _cache["wrap_closes"] = data
+    return data
+
+
+def _fast_xml_container_check(
+    s_fold, lo, hi, xml_end_by_char, xml_span_info, wrap_pairs, angle_pairs, vocabulary_lower, memo
+):
+    """Check in O(1)/amortized O(n) whether `s_fold[lo:hi + 1]` peels to a pure precomputed XML meta-tag sequence.
+
+    Returns `True` (valid zone XML), `False` (invalid pure XML), or `None` (not a pure XML sequence).
+    """
+    if not xml_end_by_char or lo > hi:
+        return None
+    while lo <= hi and s_fold[lo] in _ZSPACE_SET:
+        lo += 1
+    while lo <= hi and s_fold[hi] in _ZSPACE_SET:
+        hi -= 1
+    if lo > hi:
+        return None
+    key0 = (lo, hi)
+    if key0 in memo:
+        return memo[key0]
+    visited = [key0]
+    while lo < hi:
+        while lo <= hi and s_fold[lo] in _ZSPACE_SET:
+            lo += 1
+        while lo <= hi and s_fold[hi] in _ZSPACE_SET:
+            hi -= 1
+        if lo >= hi:
+            break
+        cur = (lo, hi)
+        if cur != key0 and cur in memo:
+            res = memo[cur]
+            for v in visited:
+                memo[v] = res
+            return res
+        ch_lo = s_fold[lo]
+        if ch_lo == "<" and angle_pairs.get(lo) == hi and lo not in xml_end_by_char:
+            lo += 1
+            hi -= 1
+            visited.append((lo, hi))
+            continue
+        if ch_lo in ("(", "[", "{") and wrap_pairs.get(lo) == hi:
+            lo += 1
+            hi -= 1
+            visited.append((lo, hi))
+            continue
+        if ch_lo in ("(", "[", "{"):
+            pclose = wrap_pairs.get(lo)
+            if (
+                pclose is not None
+                and lo + 1 < pclose < hi
+                and not _is_delim(s_fold[pclose + 1])
+                and not any(c in _ZSPACE_SET for c in s_fold[pclose + 1:hi + 1])
+            ):
+                sub_res = _fast_xml_container_check(
+                    s_fold,
+                    lo + 1,
+                    pclose - 1,
+                    xml_end_by_char,
+                    xml_span_info,
+                    wrap_pairs,
+                    angle_pairs,
+                    vocabulary_lower,
+                    memo,
+                )
+                if sub_res is True:
+                    for v in visited:
+                        memo[v] = True
+                    return True
+        m_w = _NAME_HEAD.match(s_fold, lo, hi + 1)
+        if m_w:
+            w_raw = m_w.group(0)
+            w_low = w_raw.lower()
+            is_meta_w = w_low in _ZONE_META_KEYS and w_low not in vocabulary_lower
+            is_zone_w = (
+                not is_meta_w
+                and w_low not in (_LABELS | vocabulary_lower)
+                and (w_raw.upper() in ("UTC", "GMT", "Z") or _is_tz_abbrev(w_raw))
+            )
+            if is_meta_w or is_zone_w:
+                k = m_w.end()
+                saw_assign = False
+                while k <= hi and (
+                    s_fold[k] in ":=" or s_fold[k] in _ZSPACE_SET or s_fold[k] in "/.;!?)]}<>"
+                ):
+                    if s_fold[k] in ":=":
+                        saw_assign = True
+                    k += 1
+                if (
+                    k < hi
+                    and s_fold[k] in ("(", "[", "{")
+                    and (is_meta_w or saw_assign)
+                    and wrap_pairs.get(k) == hi
+                ):
+                    lo = k + 1
+                    hi -= 1
+                    visited.append((lo, hi))
+                    continue
+        break
+    p = lo
+    saw_any = False
+    comb_za = False
+    comb_leaf = False
+    comb_all = True
+    has_trailing = False
+    not_xml = False
+    while p <= hi:
+        before_ws = p
+        while p <= hi and s_fold[p] in _ZSPACE_SET:
+            p += 1
+        if p > hi:
+            break
+        if saw_any and s_fold[p] in _WRAPPER_TRAILING_NOISE_SET:
+            if all(ch in _WRAPPER_TRAILING_NOISE_SET for ch in s_fold[p:hi + 1]):
+                break
+        glued_after_tag = saw_any and p == before_ws
+        if s_fold[p] == "<" and p in xml_end_by_char:
+            q = xml_end_by_char[p]
+            if q <= hi + 1:
+                za, leaf, all_z, _ = xml_span_info[p]
+                comb_za |= za
+                if leaf:
+                    comb_leaf = True
+                    comb_all &= all_z
+                saw_any = True
+                p = q
+                continue
+        if glued_after_tag:
+            has_trailing = True
+            break
+        not_xml = True
+        break
+    if not_xml or not saw_any:
+        res = None
+    else:
+        ok = comb_za or (comb_leaf and comb_all)
+        if ok:
+            res = True
+        elif has_trailing:
+            res = None
+        else:
+            res = False
+    for v in visited:
+        memo[v] = res
+    return res
+
+
+def _angle_span_fast_xml_result(
+    tokens, j, ang_end, vocabulary_lower, *, src_text, starts, ends, hard_barriers, _memo=None, _cache=None
+):
+    """O(1)/amortized O(n) pre-check for multi-token angle spans wrapping precomputed XML spans."""
+    if src_text is None or starts is None or ends is None or _cache is None:
+        return None
+    s_fold, xml_end_by_char, xml_span_info = _get_cached_xml_spans(
+        src_text, starts, 0, vocabulary_lower, _memo=_memo, _cache=_cache
+    )
+    if not xml_end_by_char:
+        return None
+    op_pos = starts[j]
+    tok_end0 = ends[j]
+    while op_pos < tok_end0 and s_fold[op_pos] in _ZSPACE_SET:
+        op_pos += 1
+    if op_pos >= tok_end0 or s_fold[op_pos] != "<":
+        return None
+    angle_pairs = _get_cached_unquoted_angle_closes(s_fold, _cache)
+    close_pos = angle_pairs.get(op_pos)
+    if close_pos is None or not (starts[ang_end - 1] <= close_pos < ends[ang_end - 1]):
+        return None
+    wrap_pairs = _get_cached_wrap_closes(s_fold, _cache)
+    xml_wrap_memo = _cache.setdefault("xml_wrap_memo", {})
+    fast = _fast_xml_container_check(
+        s_fold,
+        op_pos + 1,
+        close_pos - 1,
+        xml_end_by_char,
+        xml_span_info,
+        wrap_pairs,
+        angle_pairs,
+        vocabulary_lower,
+        xml_wrap_memo,
+    )
+    if fast is True:
+        tok_hi = ends[ang_end - 1]
+        if close_pos + 1 >= tok_hi:
+            return True, -1
+        rest = s_fold[close_pos + 1:tok_hi].strip(_ZSPACE_CHARS + ".;!?)]}>")
+        if (
+            not rest
+            or _is_empty_wrapper(rest)
+            or _ANGLE_REST_DIGITS.fullmatch(rest)
+            or _is_zone_text(rest, vocabulary_lower, _memo=_memo)
+        ):
+            return True, -1
+        return False, ang_end - 1
+    if fast is False:
+        return False, j
+    if _has_any_hard_barrier_in_span(hard_barriers, j, ang_end):
+        return False, j
+    return None
+
+
+def _fw_span_fast_xml_result(
+    s_fold_fw,
+    op_pos,
+    close_end,
+    tok_hi,
+    tokens,
+    j,
+    fw_end,
+    vocabulary_lower,
+    *,
+    src_text,
+    starts,
+    ends,
+    hard_barriers,
+    _memo=None,
+    _cache=None,
+):
+    """O(1)/amortized O(n) pre-check for FW container spans wrapping precomputed XML spans."""
+    if _cache is None:
+        return None
+    s_fold, xml_end_by_char, xml_span_info = _get_cached_xml_spans(
+        src_text, starts, 0, vocabulary_lower, _memo=_memo, _cache=_cache
+    )
+    if not xml_end_by_char:
+        return None
+    angle_pairs = _get_cached_unquoted_angle_closes(s_fold, _cache)
+    wrap_pairs = _get_cached_wrap_closes(s_fold, _cache)
+    xml_wrap_memo = _cache.setdefault("xml_wrap_memo", {})
+    fast = _fast_xml_container_check(
+        s_fold,
+        op_pos + 1,
+        close_end - 2,
+        xml_end_by_char,
+        xml_span_info,
+        wrap_pairs,
+        angle_pairs,
+        vocabulary_lower,
+        xml_wrap_memo,
+    )
+    if fast is True:
+        return True
+    if fast is False:
+        if close_end >= tok_hi or all(ch in _WRAPPER_TRAILING_NOISE_SET for ch in s_fold_fw[close_end:tok_hi]):
+            return False
+        if _has_any_hard_barrier_in_span(hard_barriers, j, fw_end):
+            return False
+        return None
+    if _has_any_hard_barrier_in_span(hard_barriers, j, fw_end):
+        return False
+    return None
+
+
 def _matches_html_numeric_tag(s_fold, starts, ends, idx):
-    """Return True iff `s_fold[starts[idx]:]` starts with a matched lowercase non-zone HTML `<tag>digits</tag>` with clean end."""
+    """Return True iff `s_fold[starts[idx]:]` is a matched non-zone HTML `<tag>digits</tag>` (optionally wrapped in `(...)`/`[...]`) with clean end."""
     if not s_fold or idx >= len(starts):
         return False
     pos = starts[idx]
+    tok_end0 = ends[idx]
+    need_close = None
+    if pos < tok_end0 and s_fold[pos] in ("(", "["):
+        need_close = ")" if s_fold[pos] == "(" else "]"
+        pos += 1
+        while pos < tok_end0 and s_fold[pos] in _ZSPACE_SET:
+            pos += 1
     if pos >= len(s_fold) or s_fold[pos] != "<":
         return False
     m = _HTML_NUMERIC_TAG_RE.match(s_fold, pos)
@@ -3565,6 +3903,14 @@ def _matches_html_numeric_tag(s_fold, starts, ends, idx):
     if end_t < idx or end_t >= len(ends):
         return False
     tok_hi = ends[end_t]
+    if need_close is not None:
+        if end_t != idx:
+            return False
+        while end_char < tok_hi and s_fold[end_char] in _ZSPACE_SET:
+            end_char += 1
+        if end_char >= tok_hi or s_fold[end_char] != need_close:
+            return False
+        end_char += 1
     if end_char >= tok_hi:
         return True
     return all(ch in _WRAPPER_TRAILING_NOISE_SET or ch in ")]}" for ch in s_fold[end_char:tok_hi])
@@ -3667,7 +4013,7 @@ def _is_zone_value_at(
                     return True
                 if clean_end and not has_zone_leaf:
                     return False
-            if tokens[idx][0] == "other" and _matches_html_numeric_tag(s_fold_xml, starts, ends, idx):
+            if tokens[idx][0] in ("other", "unknown") and _matches_html_numeric_tag(s_fold_xml, starts, ends, idx):
                 return False
         if has_src and not src_text.isascii() and tokens[idx][0] in ("other", "opaque_key", "unknown") and not tokens[idx][1].isascii():
             s_fold_fw, fw_pairs = _get_cached_fw_spans(src_text, starts, idx, _cache)
@@ -3680,14 +4026,36 @@ def _is_zone_value_at(
                 if _has_hard_barrier_in_span(hard_data, idx, fw_end):
                     if fw_end > idx + 1:
                         return False
-                elif _check_fw_container_span(
-                    s_fold_fw, op_pos, close_end, tok_hi, vocabulary_lower, _depth=_depth + 1, _memo=_memo
-                ):
-                    return True
-                elif fw_end > idx + 1:
-                    inner_meta = _clean_meta_key(s_fold_fw[op_pos:close_end]).lower()
-                    if inner_meta not in _ZONE_META_KEYS:
-                        return False
+                else:
+                    fast_fw = _fw_span_fast_xml_result(
+                        s_fold_fw,
+                        op_pos,
+                        close_end,
+                        tok_hi,
+                        tokens,
+                        idx,
+                        fw_end,
+                        vocabulary_lower,
+                        src_text=src_text,
+                        starts=starts,
+                        ends=ends,
+                        hard_barriers=hard_data,
+                        _memo=_memo,
+                        _cache=_cache,
+                    )
+                    if fast_fw is True:
+                        return True
+                    if fast_fw is False:
+                        if fw_end > idx + 1:
+                            return False
+                    elif _check_fw_container_span(
+                        s_fold_fw, op_pos, close_end, tok_hi, vocabulary_lower, _depth=_depth + 1, _memo=_memo
+                    ):
+                        return True
+                    elif fw_end > idx + 1:
+                        inner_meta = _clean_meta_key(s_fold_fw[op_pos:close_end]).lower()
+                        if inner_meta not in _ZONE_META_KEYS:
+                            return False
         if (
             _angle_zone_span_end(
                 tokens,
@@ -3848,9 +4216,9 @@ def _zone_like_tail_end(
                     xml_start_checked = True
                     xml_start_end = None
                     if (
-                        tok_kind == "other"
+                        tok_kind in ("other", "unknown")
                         and starts[j] < len(s_fold_xml)
-                        and s_fold_xml[starts[j]] == "<"
+                        and s_fold_xml[starts[j]] in "<(["
                         and _matches_html_numeric_tag(s_fold_xml, starts, ends, j)
                     ):
                         xml_start_nonzone = True
@@ -3875,16 +4243,46 @@ def _zone_like_tail_end(
                             if has_barrier:
                                 if j == start:
                                     ang_start_checked = True
-                                    ok_ang_start, fail_t = _angle_zone_span_validate(
-                                        tokens, j, ang_end, vocabulary_lower, _memo=_memo
+                                    fast_ang = _angle_span_fast_xml_result(
+                                        tokens,
+                                        j,
+                                        ang_end,
+                                        vocabulary_lower,
+                                        src_text=src_text,
+                                        starts=starts,
+                                        ends=ends,
+                                        hard_barriers=hard_barriers,
+                                        _memo=_memo,
+                                        _cache=_cache,
                                     )
+                                    if fast_ang is not None:
+                                        ok_ang_start, fail_t = fast_ang
+                                    else:
+                                        ok_ang_start, fail_t = _angle_zone_span_validate(
+                                            tokens, j, ang_end, vocabulary_lower, _memo=_memo
+                                        )
                                     ang_start_end = ang_end if ok_ang_start else None
                                     if not ok_ang_start and fail_t > j:
                                         bisect.insort(angle_barriers, fail_t)
                             else:
-                                ok, fail_t = _angle_zone_span_validate(
-                                    tokens, j, ang_end, vocabulary_lower, _memo=_memo
+                                fast_ang = _angle_span_fast_xml_result(
+                                    tokens,
+                                    j,
+                                    ang_end,
+                                    vocabulary_lower,
+                                    src_text=src_text,
+                                    starts=starts,
+                                    ends=ends,
+                                    hard_barriers=hard_barriers,
+                                    _memo=_memo,
+                                    _cache=_cache,
                                 )
+                                if fast_ang is not None:
+                                    ok, fail_t = fast_ang
+                                else:
+                                    ok, fail_t = _angle_zone_span_validate(
+                                        tokens, j, ang_end, vocabulary_lower, _memo=_memo
+                                    )
                                 if j == start:
                                     ang_start_checked = True
                                     ang_start_end = ang_end if ok else None
@@ -3933,31 +4331,82 @@ def _zone_like_tail_end(
                 if has_barrier:
                     if j == start:
                         fw_start_checked = True
-                        fw_fail = []
-                        ok_fw_start = _check_fw_container_span(
+                        fast_fw = _fw_span_fast_xml_result(
                             s_fold_fw,
                             op_pos,
                             close_end,
                             tok_hi,
+                            tokens,
+                            j,
+                            fw_end,
                             vocabulary_lower,
-                            _depth=1,
-                            _fail_out=fw_fail,
+                            src_text=src_text,
+                            starts=starts,
+                            ends=ends,
+                            hard_barriers=hard_barriers,
                             _memo=_memo,
+                            _cache=_cache,
                         )
-                        fw_start_end = fw_end if ok_fw_start else None
-                        if not ok_fw_start:
-                            fw_slice = s_fold_fw[op_pos:close_end]
-                            fw_start_nonzone = (
-                                fw_end > start + 1
-                                and not _is_empty_wrapper(fw_slice)
-                                and _clean_meta_key(fw_slice).lower() not in _ZONE_META_KEYS
+                        if fast_fw is not None:
+                            fw_start_end = fw_end if fast_fw else None
+                            if not fast_fw:
+                                fw_start_nonzone = fw_end > start + 1
+                        else:
+                            fw_fail = []
+                            ok_fw_start = _check_fw_container_span(
+                                s_fold_fw,
+                                op_pos,
+                                close_end,
+                                tok_hi,
+                                vocabulary_lower,
+                                _depth=1,
+                                _fail_out=fw_fail,
+                                _memo=_memo,
                             )
-                            if fw_fail:
-                                fail_t = bisect.bisect_right(starts, op_pos + fw_fail[0]) - 1
-                                if fail_t > j:
-                                    bisect.insort(fw_barriers, fail_t)
-                            elif fw_end - 1 > j:
-                                bisect.insort(fw_barriers, fw_end - 1)
+                            fw_start_end = fw_end if ok_fw_start else None
+                            if not ok_fw_start:
+                                if fw_end > start + 1 and close_end - op_pos > 64:
+                                    fw_start_nonzone = True
+                                else:
+                                    fw_slice = s_fold_fw[op_pos:close_end]
+                                    fw_start_nonzone = (
+                                        fw_end > start + 1
+                                        and not _is_empty_wrapper(fw_slice)
+                                        and _clean_meta_key(fw_slice).lower() not in _ZONE_META_KEYS
+                                    )
+                                if fw_fail:
+                                    fail_t = bisect.bisect_right(starts, op_pos + fw_fail[0]) - 1
+                                    if fail_t > j:
+                                        bisect.insort(fw_barriers, fail_t)
+                                elif fw_end - 1 > j:
+                                    bisect.insort(fw_barriers, fw_end - 1)
+                    break
+                fast_fw = _fw_span_fast_xml_result(
+                    s_fold_fw,
+                    op_pos,
+                    close_end,
+                    tok_hi,
+                    tokens,
+                    j,
+                    fw_end,
+                    vocabulary_lower,
+                    src_text=src_text,
+                    starts=starts,
+                    ends=ends,
+                    hard_barriers=hard_barriers,
+                    _memo=_memo,
+                    _cache=_cache,
+                )
+                if fast_fw is not None:
+                    if j == start:
+                        fw_start_checked = True
+                        fw_start_end = fw_end if fast_fw else None
+                    if fast_fw:
+                        saw_bad = True
+                        j = fw_end
+                        continue
+                    if j == start:
+                        fw_start_nonzone = fw_end > start + 1
                     break
                 fw_fail = []
                 ok_fw = _check_fw_container_span(
@@ -3978,12 +4427,15 @@ def _zone_like_tail_end(
                     j = fw_end
                     continue
                 if j == start:
-                    fw_slice = s_fold_fw[op_pos:close_end]
-                    fw_start_nonzone = (
-                        fw_end > start + 1
-                        and not _is_empty_wrapper(fw_slice)
-                        and _clean_meta_key(fw_slice).lower() not in _ZONE_META_KEYS
-                    )
+                    if fw_end > start + 1 and close_end - op_pos > 64:
+                        fw_start_nonzone = True
+                    else:
+                        fw_slice = s_fold_fw[op_pos:close_end]
+                        fw_start_nonzone = (
+                            fw_end > start + 1
+                            and not _is_empty_wrapper(fw_slice)
+                            and _clean_meta_key(fw_slice).lower() not in _ZONE_META_KEYS
+                        )
                 if fw_fail:
                     fail_t = bisect.bisect_right(starts, op_pos + fw_fail[0]) - 1
                     if fail_t > j:
@@ -4597,7 +5049,10 @@ class _Receipt:
                     sub_q = _Receipt(self.vocabulary)
                     sub_q.text(_unquote(orig_raw))
                     quoted_has_clock = sub_q.saw_clock_claim
-            is_empty_quote = kind == "quoted" and not _strip_quotes(orig_raw)
+            is_empty_quote = kind == "quoted" and (
+                not _strip_quotes(orig_raw)
+                or (clocks_only and _CLOCKS_ONLY_EMPTY_RE.fullmatch(_unquote(orig_raw)) is not None)
+            )
             is_clock_value = (
                 kind not in ("unknown", "unclosed")
                 and not is_empty_quote

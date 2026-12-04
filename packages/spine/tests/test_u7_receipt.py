@@ -3567,6 +3567,160 @@ class U7ReceiptRecognitionTest(unittest.TestCase):
                 self.assertFalse(obs["invalid"], obs)
                 self.assertEqual(recognize_uncapped(case), obs)
 
+    def test_r24_dos_invalid_preservation_monotonicity_and_wrapped_html_controls(self):
+        refused = {"coverage": "partial", "channels": [], "instants": [], "invalid": False}
+
+        def recognize_uncapped(value, *, clocks_only=False):
+            receipt = u7_receipt._Receipt(CHANNELS)
+            receipt.text(value, clocks_only=clocks_only)
+            return receipt.result("partial" if receipt.partial else "complete")
+
+        # Side-Kick R24 [P1-1]: Pure-ASCII & fullwidth O(N^2) XML-scoped barrier / zone-attr wrapper DoS cures.
+        r24_dos_vectors = (
+            ("p1_1_tz_angle_120", "<tz> at 20260814T02Z < a " * 120 + " > </tz>" * 120),
+            ("p1_1_tz_angle_240", "<tz> at 20260814T02Z < a " * 240 + " > </tz>" * 240),
+            ("p1_1_ut_angle_240", "<ut> at 20260814T02Z < a " * 240 + " > </ut>" * 240),
+            ("p1_1_nstz_angle_240", "<ns:tz> at 20260814T02Z < a " * 240 + " > </ns:tz>" * 240),
+            ("p1_1_tz_fw_120", "<tz> at 20260814T02Z \uff3b " * 120 + " \uff3d </tz>" * 120),
+            ("p1_1_tz_fw_240", "<tz> at 20260814T02Z \uff3b " * 240 + " \uff3d </tz>" * 240),
+            ("p1_1_za_angle_100", '<tz value="-05"> at 20260814T02Z < ' * 100 + " > </tz>" * 100),
+            ("p1_1_za_angle_200", '<tz value="-05"> at 20260814T02Z < ' * 200 + " > </tz>" * 200),
+            ("p1_1_za_fw_100", '<tz value="-05"> at 20260814T02Z \uff3b ' * 100 + " \uff3d </tz>" * 100),
+            ("p1_1_za_fw_200", '<tz value="-05"> at 20260814T02Z \uff3b ' * 200 + " \uff3d </tz>" * 200),
+            ("p1_1_za_angle_poison_pre_200", '<tz value="-05"> at 20260814T02Z < a ' * 200 + " > </tz>" * 200),
+            ("p1_1_za_angle_poison_post_200", '<tz value="-05"> at 20260814T02Z < ' * 200 + " a > </tz>" * 200),
+            ("p1_1_za_fw_poison_pre_200", '<tz value="-05"> at 20260814T02Z \uff3b a ' * 200 + " \uff3d </tz>" * 200),
+            ("p1_1_za_fw_poison_post_200", '<tz value="-05"> at 20260814T02Z \uff3b ' * 200 + " a \uff3d </tz>" * 200),
+        )
+        for name, payload in r24_dos_vectors:
+            with self.subTest(dos=name):
+                t0 = time.perf_counter()
+                obs = recognize_uncapped(payload)
+                elapsed_ms = (time.perf_counter() - t0) * 1000.0
+                self.assertIn(obs["coverage"], ("complete", "partial"))
+                self.assertLess(elapsed_ms, 50.0, f"slow {name} ({elapsed_ms:.2f} ms)")
+
+        # Side-Kick R24 [P1-2]: Public recognize() invalid: True preservation on "," / "/" / ", ," / "','".
+        for raw_val, exp_instants in (
+            ('"," -05:00', []),
+            ('"," -05:00 received: 2026-08-14T03:15:00Z', ["2026-08-14T03:15:00Z"]),
+            ('"/" -05:00', []),
+            ('"/" -05:00 received: 2026-08-14T03:15:00Z', ["2026-08-14T03:15:00Z"]),
+            ('", ," -05:00', []),
+            ('"\',\'" -05:00', []),
+            ('"," UTC', []),
+            ('"/" (UTC)', []),
+            ('"," / -05:00', []),
+        ):
+            payload = json.dumps({"received": raw_val})
+            with self.subTest(p1_2=raw_val):
+                obs = u7_receipt.recognize(payload, CHANNELS)
+                self.assertTrue(obs["invalid"], obs)
+                self.assertEqual(obs["instants"], exp_instants, obs)
+                self.assertEqual(obs["coverage"], "partial", obs)
+
+        # Side-Kick R24 [P1-3]: Pure-ASCII prefix-monotonicity leaks (ALL MUST REFUSE).
+        r24_refuse_tails = (
+            # 1. Glued <>/<()>/<[] before XML
+            "<><tz>-05:00</tz>",
+            '<><tz value="-05:00"/>',
+            "<><ns:tz>-05:00</ns:tz>",
+            "<()><ns:tz>-05:00</ns:tz>",
+            "<[]<tz>-05:00</tz>",
+            # 2. XML unwind dropping zone leaf inside unclosed child tag
+            "<tz><span>-05:00</tz>",
+            "<tz><id>-05:00</tz>",
+            "<tz><x>UTC</tz>",
+            "<tz><ut><ut>-05:00</tz>",
+            "<><tz><span>-05:00</tz>",
+            # 3. _HTML_NUMERIC_LOOKAHEAD matching closing tag + clean end-of-token boundary
+            "<td>0001</td>-05:00",
+            '"<td>0001</td>-05:00"',
+            "<td>0001</td>UTC",
+            '"<td>0001</td>UTC"',
+            "<ab>5</cd>",
+            '"<ab>5</cd>"',
+            "<ab>5</cd>-05:00",
+            '"<ab>5</cd>-05:00"',
+            "<td1>05:00</td2>",
+            '"<td1>05:00</td2>"',
+            "(<td>0001</td>-05:00)",
+            "[<td>0001</td>-05:00]",
+            "(<td>0001</td>)-05:00",
+            "(<ab>5</cd>)",
+            "<TD>0001</td>",
+            "<EST>0001</EST>",
+            "<KZT>0001</KZT>",
+            "<TZ>0001</TZ>",
+            # 4. Glued empty-wrapper punctuation before offsets / abbrevs / IANA zones
+            ";-05:00",
+            "!-05:00",
+            "?-05:00",
+            ">-05:00",
+            "<>-05:00",
+            ";EST",
+            "!EST",
+            "?EST",
+            ">EST",
+            "<>EST",
+            ";GMT+2",
+            "!GMT+2",
+            "?GMT+2",
+            ">GMT+2",
+            "<>GMT+2",
+            ";America/New_York",
+            "!America/New_York",
+            "?America/New_York",
+            ">America/New_York",
+            "<>America/New_York",
+            ".America/New_York",
+            ")America/New_York",
+            "]America/New_York",
+        )
+        for p1_3_tail in r24_refuse_tails:
+            case = f"received: {STAMP} {p1_3_tail}"
+            with self.subTest(p1_3=p1_3_tail):
+                self.assertEqual(u7_receipt.recognize(case, CHANNELS), refused)
+                self.assertEqual(recognize_uncapped(case), refused)
+                # Prefix-monotonicity check with trailing channel & clock claims.
+                for suf in (" channel: member_web", " received: 2026-08-14T03:15:00Z"):
+                    solo = u7_receipt.recognize(p1_3_tail + suf, CHANNELS)
+                    full = u7_receipt.recognize(f"received: {STAMP} {p1_3_tail}{suf}", CHANNELS)
+                    self.assertTrue(set(solo["channels"]).issubset(set(full["channels"])), (solo, full))
+                    self.assertTrue(set(solo["instants"]).issubset(set(full["instants"])), (solo, full))
+                    if solo["invalid"]:
+                        self.assertTrue(full["invalid"], (solo, full))
+
+        # Side-Kick R24 [P2]: Wrapped / uppercase HTML numeric safe controls & safe non-zone XML unwind controls.
+        for safe_r24 in (
+            "/ (<td>0001</td>)",
+            '"(<td>0001</td>)"',
+            "tz: (<td>0001</td>)",
+            "\uff08<td>0001</td>\uff09",
+            "[<td>0001</td>]",
+            '"[<td>0001</td>]"',
+            "\uff3b<td>0001</td>\uff3d",
+            "<TD>0001</TD>",
+            "<Div>2026</Div>",
+            '"<TD>0001</TD>"',
+            '"<Div>2026</Div>"',
+            "<tz><span>foo</tz>",
+            "<tz><ut><ut>foo</tz>",
+            "<><tz>foo</tz>",
+            ";foo",
+            "!hello",
+            "?query",
+            ">bar",
+            "<>baz",
+            ".foo/bar",
+        ):
+            case = f"received: {STAMP} {safe_r24}"
+            with self.subTest(safe_r24=safe_r24):
+                obs = u7_receipt.recognize(case, CHANNELS)
+                self.assertEqual(obs["instants"], [STAMP], obs)
+                self.assertFalse(obs["invalid"], obs)
+                self.assertEqual(recognize_uncapped(case), obs)
+
     def test_deterministic_fuzz_never_raises_unhandled_exceptions(self):
         rng = random.Random(773)
         atoms = [
