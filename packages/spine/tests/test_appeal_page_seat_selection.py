@@ -52,12 +52,15 @@ class _CountingOpenWire:
     verify `opened()` is never spun when a row is skipped."""
     wire = "fake"
 
-    def __init__(self):
+    def __init__(self, *, on_open=None):
         self.opened_calls = []
         self.sent = []
+        self._on_open = on_open
 
     def open_send(self, *, endpoint, body, client_ref):
         self.opened_calls.append((endpoint, body, client_ref))
+        if self._on_open is not None:
+            self._on_open(endpoint, body, client_ref)
         wire = self
 
         class _Handle:
@@ -392,7 +395,23 @@ def _campus_state(*, default_contact=OPS, roster=None, roster_revision=1,
                             a["attempt_id"], roster[a["slot"]][1]))
             return out_resends
         if "FROM spine.page_deliveries d JOIN spine.pages p" in sql:
-            return []
+            all_attempts = existing_attempts + state["attempts_written"]
+            out_backups = []
+            for d in deliveries + state["deliveries_written"]:
+                if d.get("phase") not in ("backup", "manual_required"):
+                    continue
+                if d.get("roster_revision") is None:
+                    continue
+                page = next((p for p in pages if p["page_id"] == d["page_id"]), None)
+                if page is None or page.get("acked_at") is not None:
+                    continue
+                if any(a["page_id"] == d["page_id"] and a["slot"] == "backup"
+                       and a.get("try_no", 1) == 1 for a in all_attempts):
+                    continue
+                if "backup" in roster:
+                    out_backups.append((
+                        d["page_id"], d["roster_revision"], roster["backup"][1]))
+            return out_backups
         if "FROM spine.oncall_roster r WHERE r.tenant_id = %s AND r.slot = 'primary'" in sql:
             if "primary" not in roster:
                 return []
@@ -402,6 +421,7 @@ def _campus_state(*, default_contact=OPS, roster=None, roster_revision=1,
                 return []
             return [(roster["backup"][0], roster["backup"][1])]
         if "FROM spine.pages p WHERE p.tenant_id = %s AND p.acked_at IS NULL" in sql and "page_delivery_attempts" in sql:
+            all_d = deliveries + state["deliveries_written"]
             if "p.subject_id" in sql:
                 def _stale_ok(p):
                     if "(p.subject_kind <> 'appeal_unanswered' OR p.stale_sealed_at IS NULL)" in sql:
@@ -414,6 +434,7 @@ def _campus_state(*, default_contact=OPS, roster=None, roster_revision=1,
                          p["contact_ref"])
                         for p in pages
                         if _stale_ok(p)
+                        and not any(d["page_id"] == p["page_id"] for d in all_d)
                         and not any(a["page_id"] == p["page_id"]
                                     and a.get("try_no", 1) == 1
                                     for a in existing_attempts)]
@@ -459,6 +480,10 @@ def _campus_state(*, default_contact=OPS, roster=None, roster_revision=1,
                         un_esc = False
                 esc_retry = (try_no == 2 and d is not None
                              and d["phase"] == "backup")
+                if (esc_retry
+                        and "AND d.phase = 'backup') AND (p.subject_kind <> 'appeal_unanswered' OR %s)" in sql):
+                    if page["subject_kind"] == APPEAL_KIND and not params[14]:
+                        esc_retry = False
                 if not (un_esc or esc_retry):
                     return []
             elif slot == "backup":
@@ -1622,6 +1647,255 @@ class AppealPageSeatSelectionTest(unittest.TestCase):
             res2 = paging.appeal_roster_eligibility(
                 cur, tenant_id=T1, appeal_id=a["appeal_id"], revision=1)
         self.assertEqual(res2, (True, True))
+
+    def test_step6_un_escalated_primary_unknown_resend_skips_barred_primary_without_tripping_judgment(self):
+        # Independent Attack [P1-1]: An un-escalated `appeal_unanswered`
+        # `slot='primary'` try 1 settled `'unknown'` at rev=1; before try 2,
+        # `primary` (OPS) becomes barred while `backup` (OKAFOR) is eligible.
+        # Step 6 must skip the row BEFORE calling `opened()` so it never spins
+        # `open_send()` (which, if >= 0.25s, would trip `#946 Judgment` on the
+        # unwritten close and starve urgent `restore_reach_high_need` pages!).
+        a = self._appeal(anchored=True, routed_to=None)
+        appeal_pid = str(uuid.uuid4())
+        urgent_pid = str(uuid.uuid4())
+        first_attempt = uuid.uuid4()
+        appeal_page = {
+            "page_id": appeal_pid, "subject_kind": APPEAL_KIND,
+            "subject_id": a["appeal_id"], "card_id": a["card_id"],
+            "contact_ref": OPS,
+            "ack_deadline": FIXED_NOW + timedelta(minutes=30),
+        }
+        urgent_page = {
+            "page_id": urgent_pid, "subject_kind": "restore_reach_high_need",
+            "subject_id": str(uuid.uuid4()), "card_id": str(uuid.uuid4()),
+            "contact_ref": OPS,
+            "ack_deadline": FIXED_NOW + timedelta(minutes=30),
+        }
+        unknown_p1 = {
+            "attempt_id": first_attempt, "page_id": appeal_pid,
+            "slot": "primary", "try_no": 1, "state": "unknown",
+            "roster_revision": 1,
+        }
+        conn, state = _campus_state(
+            default_contact=OPS,
+            roster={"primary": (OPS, EP_PRIMARY),
+                    "backup": (OKAFOR, EP_BACKUP)},
+            roster_revision=1,
+            operators={OPS: False, OKAFOR: True, DEAN: True,
+                       SHIELD_1: True, SHIELD_2: True},
+            appeals=[a],
+            pages=[appeal_page, urgent_page],
+            existing_attempts=[unknown_p1],
+            deliveries=[],
+        )
+        now_s = [0.0]
+
+        def _slow_open(_ep, _body, _ref):
+            # Exceeds WIRE_BOUND (0.25s): any unwritten open trips Judgment!
+            now_s[0] += 0.30
+
+        wire = _CountingOpenWire(on_open=_slow_open)
+        judgment = page_delivery.Judgment(clock=lambda: now_s[0])
+        out = page_delivery.deliver_due(
+            conn, tenant_id=T1, wire=wire, judgment=judgment)
+        self.assertEqual(
+            [c for c in wire.opened_calls if appeal_pid in c[1]], [],
+            "step 6 spun opened() for barred un-escalated primary")
+        self.assertFalse(
+            judgment.found,
+            "unwritten primary resend tripped #946 Judgment and starved urgent pages")
+        self.assertEqual(out.get("not_attempted", 0), 0)
+        self.assertEqual(out["accepted"], 1)
+        self.assertEqual(
+            [(a_row["page_id"], a_row["slot"], a_row["try_no"])
+             for a_row in state["attempts_written"]],
+            [(urgent_pid, "primary", 1)])
+
+        # Control (all-contested / no-eligible-backup fallback): when BOTH
+        # primary and backup are ineligible (`not primary_ok and not backup_ok`),
+        # step 6 matches `_attempt_open` (OR NOT backup_ok) and still retries.
+        conn_fb, state_fb = _campus_state(
+            default_contact=OPS,
+            roster={"primary": (OPS, EP_PRIMARY),
+                    "backup": (OKAFOR, EP_BACKUP)},
+            roster_revision=1,
+            operators={OPS: False, OKAFOR: False, DEAN: True,
+                       SHIELD_1: True, SHIELD_2: True},
+            appeals=[a],
+            pages=[appeal_page],
+            existing_attempts=[unknown_p1],
+            deliveries=[],
+        )
+        wire_fb = _CountingOpenWire()
+        out_fb = page_delivery.deliver_due(
+            conn_fb, tenant_id=T1, wire=wire_fb,
+            judgment=page_delivery.Judgment(clock=lambda: 0.0))
+        self.assertEqual(out_fb["accepted"], 1)
+        self.assertEqual(
+            [(a_row["page_id"], a_row["slot"], a_row["try_no"])
+             for a_row in state_fb["attempts_written"]],
+            [(appeal_pid, "primary", 2)])
+
+    def test_step6_escalated_backup_phase_skips_barred_primary_and_delivers_backup_same_beat(self):
+        # Independent Attack [P1-2]: During `d.phase = 'backup'`, an
+        # `appeal_unanswered` page has `slot='primary', try_no=1, state='unknown'`
+        # and no `slot='backup'` try 1 yet. If `primary` (OPS) is now barred
+        # (deactivated or contested), step 6 + `_attempt_open` must skip OPS
+        # (never waking OPS and never adding `page_id` to `touched`) so the
+        # bound-backup loop right below delivers try 1 to eligible DEAN on the
+        # SAME beat.
+        a = self._appeal(anchored=True, routed_to=None)
+        page_id = str(uuid.uuid4())
+        first_attempt = uuid.uuid4()
+        page = {
+            "page_id": page_id, "subject_kind": APPEAL_KIND,
+            "subject_id": a["appeal_id"], "card_id": a["card_id"],
+            "contact_ref": OPS,
+            "ack_deadline": FIXED_NOW - timedelta(minutes=1),
+            "stale_sealed_at": FIXED_NOW,
+        }
+        unknown_p1 = {
+            "attempt_id": first_attempt, "page_id": page_id,
+            "slot": "primary", "try_no": 1, "state": "unknown",
+            "roster_revision": 1,
+        }
+        backup_delivery = {
+            "page_id": page_id, "phase": "backup", "roster_revision": 1,
+        }
+
+        # (a) Primary deactivated before try 2 -> OPS never opened/texted,
+        #     eligible DEAN gets slot='backup', try_no=1 on THIS SAME BEAT.
+        conn_a, state_a = _campus_state(
+            default_contact=OPS,
+            roster={"primary": (OPS, EP_PRIMARY),
+                    "backup": (DEAN, EP_BACKUP)},
+            roster_revision=1,
+            operators={OPS: False, DEAN: True, OKAFOR: True,
+                       SHIELD_1: True, SHIELD_2: True},
+            appeals=[a],
+            pages=[page],
+            existing_attempts=[unknown_p1],
+            deliveries=[backup_delivery],
+        )
+        wire_a = _CountingOpenWire()
+        out_a = page_delivery.deliver_due(
+            conn_a, tenant_id=T1, wire=wire_a,
+            judgment=page_delivery.Judgment(clock=lambda: 0.0))
+        self.assertEqual(
+            [c[0] for c in wire_a.opened_calls], [EP_BACKUP],
+            "escalated backup phase woke barred primary or delayed backup try 1")
+        self.assertEqual([m[0] for m in wire_a.sent], [EP_BACKUP])
+        self.assertEqual(out_a["accepted"], 1)
+        self.assertEqual(
+            [(row["slot"], row["try_no"]) for row in state_a["attempts_written"]],
+            [("backup", 1)])
+
+        # (b) Primary contested before try 2 -> same result (DEAN on same beat).
+        conn_b, state_b = _campus_state(
+            default_contact=OPS,
+            roster={"primary": (OPS, EP_PRIMARY),
+                    "backup": (DEAN, EP_BACKUP)},
+            roster_revision=1,
+            contested={OPS},
+            appeals=[a],
+            pages=[page],
+            existing_attempts=[unknown_p1],
+            deliveries=[backup_delivery],
+        )
+        wire_b = _CountingOpenWire()
+        out_b = page_delivery.deliver_due(
+            conn_b, tenant_id=T1, wire=wire_b,
+            judgment=page_delivery.Judgment(clock=lambda: 0.0))
+        self.assertEqual([c[0] for c in wire_b.opened_calls], [EP_BACKUP])
+        self.assertEqual(out_b["accepted"], 1)
+        self.assertEqual(
+            [(row["slot"], row["try_no"]) for row in state_b["attempts_written"]],
+            [("backup", 1)])
+
+        # (c) Direct `_attempt_open` guard: calling `_attempt` for slot='primary',
+        #     try_no=2 during `d.phase = 'backup'` when OPS is barred must refuse.
+        conn_c, state_c = _campus_state(
+            default_contact=OPS,
+            roster={"primary": (OPS, EP_PRIMARY),
+                    "backup": (DEAN, EP_BACKUP)},
+            roster_revision=1,
+            contested={OPS},
+            appeals=[a],
+            pages=[page],
+            existing_attempts=[unknown_p1],
+            deliveries=[backup_delivery],
+        )
+        wire_c = _CountingOpenWire()
+        page_delivery._attempt(
+            conn_c, page_delivery._counts(), tenant_id=T1, wire=wire_c,
+            wire_name="fake", page_id=page_id, slot="primary", try_no=2,
+            revision=1, client_ref=first_attempt, endpoint=EP_PRIMARY,
+            judgment=page_delivery.Judgment(clock=lambda: 0.0),
+        )
+        self.assertEqual(wire_c.sent, [],
+                         "_attempt_open allowed barred primary try 2 in backup phase")
+        self.assertEqual(state_c["attempts_written"], [])
+
+        # (d) Control (PG-2 preservation): when primary (OPS) IS eligible during
+        #     `d.phase = 'backup'`, PG-2 primary try 2 still delivers as before.
+        conn_d, state_d = _campus_state(
+            default_contact=OPS,
+            roster={"primary": (OPS, EP_PRIMARY),
+                    "backup": (DEAN, EP_BACKUP)},
+            roster_revision=1,
+            contested=set(),
+            appeals=[a],
+            pages=[page],
+            existing_attempts=[unknown_p1],
+            deliveries=[backup_delivery],
+        )
+        wire_d = _CountingOpenWire()
+        out_d = page_delivery.deliver_due(
+            conn_d, tenant_id=T1, wire=wire_d,
+            judgment=page_delivery.Judgment(clock=lambda: 0.0))
+        self.assertEqual(out_d["accepted"], 1)
+        self.assertEqual([(m[0], m[2]) for m in wire_d.sent],
+                         [(EP_PRIMARY, str(first_attempt))])
+        self.assertEqual(
+            [(row["slot"], row["try_no"]) for row in state_d["attempts_written"]],
+            [("primary", 2)])
+
+        # (e) Control (non-appeal preservation): escalation_task primary try 2
+        #     during `d.phase = 'backup'` delivers without checking appeal eligibility.
+        task_pid = str(uuid.uuid4())
+        task_attempt = uuid.uuid4()
+        task_page = {
+            "page_id": task_pid, "subject_kind": "escalation_task",
+            "subject_id": str(uuid.uuid4()), "card_id": str(uuid.uuid4()),
+            "contact_ref": OPS,
+            "ack_deadline": FIXED_NOW - timedelta(minutes=1),
+            "stale_sealed_at": FIXED_NOW,
+        }
+        conn_e, state_e = _campus_state(
+            default_contact=OPS,
+            roster={"primary": (OPS, EP_PRIMARY),
+                    "backup": (DEAN, EP_BACKUP)},
+            roster_revision=1,
+            operators={OPS: False, DEAN: True, OKAFOR: True,
+                       SHIELD_1: True, SHIELD_2: True},
+            pages=[task_page],
+            existing_attempts=[{
+                "attempt_id": task_attempt, "page_id": task_pid,
+                "slot": "primary", "try_no": 1, "state": "unknown",
+                "roster_revision": 1,
+            }],
+            deliveries=[{
+                "page_id": task_pid, "phase": "backup", "roster_revision": 1,
+            }],
+        )
+        wire_e = _CountingOpenWire()
+        out_e = page_delivery.deliver_due(
+            conn_e, tenant_id=T1, wire=wire_e,
+            judgment=page_delivery.Judgment(clock=lambda: 0.0))
+        self.assertEqual(out_e["accepted"], 1)
+        self.assertEqual([(m[0], m[2]) for m in wire_e.sent],
+                         [(EP_PRIMARY, str(task_attempt))])
+        self.assertEqual(state_e["contact_sql"], [])
 
 
 if __name__ == "__main__":

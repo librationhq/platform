@@ -679,14 +679,23 @@ def deliver_due(conn, *, tenant_id: str, wire, out=None, judgment=None) -> dict:
          subject_kind, subject_id, has_delivery) in resends:
         if page_id in touched:
             continue
-        if (slot == "backup" and not has_delivery
-                and subject_kind == APPEAL_KIND):
-            with conn.cursor() as cur:
-                _primary_ok, backup_ok = appeal_roster_eligibility(
-                    cur, tenant_id=tenant_id, appeal_id=str(subject_id),
-                    revision=revision)
-            if not backup_ok:
-                continue
+        if subject_kind == APPEAL_KIND:
+            if not has_delivery:
+                with conn.cursor() as cur:
+                    primary_ok, backup_ok = appeal_roster_eligibility(
+                        cur, tenant_id=tenant_id, appeal_id=str(subject_id),
+                        revision=revision)
+                if slot == "backup" and not backup_ok:
+                    continue
+                if slot == "primary" and not primary_ok and backup_ok:
+                    continue
+            elif slot == "primary":
+                with conn.cursor() as cur:
+                    primary_ok, _backup_ok = appeal_roster_eligibility(
+                        cur, tenant_id=tenant_id, appeal_id=str(subject_id),
+                        revision=revision)
+                if not primary_ok:
+                    continue
         touched.add(page_id)
         _attempt(conn, out, tenant_id=tenant_id, wire=wire,
                  wire_name=wire_name, page_id=page_id, slot=slot,
@@ -886,7 +895,9 @@ def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, 
                 "    OR (%s = 2 AND EXISTS ("
                 "    SELECT 1 FROM spine.page_deliveries d WHERE "
                 "    d.tenant_id = p.tenant_id AND d.page_id = p.page_id "
-                "    AND d.phase = 'backup')))) "
+                "    AND d.phase = 'backup') "
+                "    AND (p.subject_kind <> 'appeal_unanswered' "
+                "         OR %s)))) "
                 "    OR (%s = 'backup' AND (EXISTS ("
                 "    SELECT 1 FROM spine.page_deliveries d WHERE "
                 "    d.tenant_id = p.tenant_id AND d.page_id = p.page_id "
@@ -914,8 +925,8 @@ def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, 
                 "RETURNING attempt_id",
                 (attempt_id, slot, try_no, revision, client_ref, wire_name,
                  lease_token, LEASE, tenant_id, page_id, slot, primary_ok,
-                 backup_ok, try_no, slot, revision, backup_ok, try_no,
-                 primary_ok, try_no, revision))
+                 backup_ok, try_no, primary_ok, slot, revision, backup_ok,
+                 try_no, primary_ok, try_no, revision))
             if cur.fetchone() is None:
                 closed_unwritten()
                 return  # answered, or another worker holds this try
