@@ -1396,7 +1396,7 @@ def _compute_matching_closes(text, _memo=None):
     return _compute_wrapper_spans(text, compute_empty_quotes=False)[0]
 
 
-_JSON_PRIM_CHARS = frozenset("-+0123456789.eEtruefalsn")
+_JSON_PRIM_CHARS = frozenset("-+.eEtruefalsn") | frozenset("01234") | frozenset("56789")
 
 
 def _fast_json_prefix_fail(text, lo, hi):
