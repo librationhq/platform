@@ -1,51 +1,52 @@
-"""RULING 325 CONTRACT & CROSS-REPO LIVE PARITY WITNESS (zero-DB).
+"""RULING 325 CONTRACT & PYTHON SPINE LIVE PARITY WITNESS (zero-DB).
 
 Holds the founder's 25 seated member sentences in `PRODUCT_RULINGS.md` (ruling
-325, 2026-10-29) and their currently landed live surfaces in lockstep without a
-database:
+325, 2026-10-29) and their currently landed Python spine surfaces in lockstep
+without a database:
 
   1. Authoritative table integrity (`PRODUCT_RULINGS.md`, parsed dynamically
      between `<!-- BEGIN ruling 325 ... -->` and `<!-- END ruling 325 -->`,
-     with zero hardcoded line numbers): contiguous rows 1..25, exact curly
-     quotation wrapping, valid seating-mode values, exact 18 / 6 / 1 tally
-     agreement between prose summary and table rows, and intact non-activation
-     and scope guard clauses.
-  2. Two-way live parity on `web/src/ReportPage.tsx` (rows 23–25), extracted
-     structurally from the confirmation status block after stripping JS/JSX
-     comments (`{/* ... */}`, `/* ... */`, `// ...`) and using brace-balanced
-     JSX scanning (never line numbers): exact byte-for-byte match against
-     parsed rows 23, 24, and 25, with no `DRAFT` mark, nested markup, or
-     sibling unseated elements/text inside the `confirmed` or
-     `failed`/`retrying` branches. (The enclosing status container still
-     renders a separate sibling `<small>DRAFT — not seated</small>` element
-     outside those two branches.)
-  3. Live parity on `packages/spine/api/member_code.py::CODE_MESSAGE` (row 10):
+     with zero hardcoded line numbers): contiguous rows 1..25, exact outer
+     curly quotation wrapping with zero interior curly quotes, valid
+     seating-mode values, exact 18 / 6 / 1 tally agreement between prose
+     summary and table rows, intact non-activation and scope guard clauses,
+     and the 3-file target partition (rows 1–16 `member_code.py`, rows 17–22
+     `member_record.py`, rows 23–25 `ReportPage.tsx`).
+  2. Live parity on `packages/spine/api/member_code.py::CODE_MESSAGE` and its
+     live runtime consumer `packages/spine/member_sign_in.py::_body` (row 10):
      exact 4-sentence permutation `(3, 4, 1, 2)` of parsed row 10 reflecting
      the founder's 26 Nov 2026 warning-first reorder with zero word edits,
-     exact `{code}` and `{minutes}` placeholders, and clean fictional
-     formatting.
-  4. Live parity on `packages/spine/api/ask_door.py::ROW_14` (row 14): exact
+     exact `{code}` and `{minutes}` placeholders, clean fictional formatting,
+     and exact rendered output from `member_sign_in._body(...)`.
+  3. Live parity on `packages/spine/api/ask_door.py::ROW_14` (row 14): exact
      byte-for-byte match to the last two seated sentences of parsed row 14.
-  5. Non-brittle forward-parity guard for rows 1–9 and 11–16 of
+  4. Non-brittle forward-parity guard for rows 1–9 and 11–16 of
      `packages/spine/api/member_code.py` and rows 17–22 of
      `packages/spine/api/member_record.py`: unbuilt symbols/modules pass
      cleanly, lawful future additions matching ruling 325 pass cleanly, and
-     any drifted seated constant, wrong type, empty mapping, key typo, or
-     extra unseated mapping key fails immediately.
+     any drifted seated constant, wrong type, empty mapping, missing required
+     mapping key, key typo, or extra unseated mapping key fails loudly.
 
 Declared limits (NOT whole-ruling closure for Ruling 325):
   1. Rows 1–9 and 11–16 of `packages/spine/api/member_code.py` and rows 17–22
-     of `packages/spine/api/member_record.py` are unbuilt on `93c6aeac`; this
-     witness verifies forward-parity if added and does NOT claim those
-     screens/routes exist.
-  2. Row 10 (`member_code.py::CODE_MESSAGE`) reflects the founder's 26 Nov 2026
-     warning-first reorder (still marked `DRAFT` until seated on the review
-     page), verified as an exact sentence-set permutation of Ruling 325 Row 10
-     with zero word changes.
-  3. Rows 23–25 are verified at static source-contract level against
-     `web/src/ReportPage.tsx` (DOM rendering and retry behavior are covered by
-     `web/src/ReportPage.test.tsx`).
-  4. Real-campus activation and Ruling 323's private review page are outside
+     of `packages/spine/api/member_record.py` are not yet built; this witness
+     verifies forward-parity whenever those symbols or modules are added and
+     does NOT claim those screens/routes exist.
+  2. Row 10 (`packages/spine/api/member_code.py::CODE_MESSAGE`, rendered at
+     runtime by `packages/spine/member_sign_in.py::_body`) reflects the
+     founder's 26 Nov 2026 warning-first reorder (still marked `DRAFT` until
+     seated on the review page), verified as an exact sentence-set permutation
+     of Ruling 325 Row 10 with zero word changes.
+  3. `packages/spine/api/ask_door.py::ROW_14` is explicitly documented as a
+     DRAFT placement wrapped in `receipt_door._drafted(ROW_14)`
+     (`ask_door.py:114–117, 308, 452`); this witness verifies exact parity
+     with Row 14's last two seated sentences and does NOT claim the placement
+     itself is seated.
+  4. `web/src/ReportPage.tsx` Rows 23–25 are intentionally excluded from this
+     Python spine witness (covered on `main` by `#1378`'s Vitest
+     `founder-browser-text-pins.test.tsx`; any cross-repo frontend audit is
+     deferred to a post-rebase follow-up).
+  5. Real-campus activation and Ruling 323's private review page are outside
      this test-only witness.
 
 Fictional data only.
@@ -64,11 +65,11 @@ import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
+from packages.spine import member_sign_in  # noqa: E402
 from packages.spine.api import ask_door, member_code  # noqa: E402
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
 RULINGS_PATH = REPO / "PRODUCT_RULINGS.md"
-REPORT_PAGE_PATH = REPO / "web" / "src" / "ReportPage.tsx"
 MEMBER_CODE_REL = "packages/spine/api/member_code.py"
 MEMBER_RECORD_REL = "packages/spine/api/member_record.py"
 REPORT_PAGE_REL = "web/src/ReportPage.tsx"
@@ -88,14 +89,6 @@ EXPECTED_TALLY = {
 #: Founder's 26 Nov 2026 warning-first reorder of Row 10: sentences 3, 4, 1, 2.
 ROW_10_REORDER = (2, 3, 0, 1)
 
-EXPECTED_REPORT_PAGE_WORDS = {
-    23: "This guidance was recorded.",
-    24: (
-        "We could not confirm that this guidance was recorded. "
-        "Do not wait for confirmation \u2014 call the numbers above."
-    ),
-    25: "Try recording this guidance again",
-}
 EXPECTED_ROW_14_SUFFIX = (
     "If you need help now, contact your campus safety office. "
     "In an emergency, call 911."
@@ -122,16 +115,6 @@ _PYTHON_TARGET_RE = re.compile(
     r"\A(?P<path>packages/spine/api/member_(?:code|record)\.py)\s+"
     r"(?P<symbol>[A-Z][A-Z0-9_]*)(?:\[(?P<key>[a-z][a-z0-9_]*)\])?\Z"
 )
-_STATUS_ROLE_RE = re.compile(r"\brole\s*=\s*['\"]status['\"]")
-_CONFIRMED_PREFIX_RE = re.compile(
-    r"\{\s*confirmationState\s*===\s*['\"]confirmed['\"]\s*&&\s*",
-    re.S,
-)
-_FAILED_PREFIX_RE = re.compile(
-    r"\{\s*\(?\s*confirmationState\s*===\s*['\"]failed['\"]\s*\|\|\s*"
-    r"confirmationState\s*===\s*['\"]retrying['\"]\s*\)?\s*&&\s*",
-    re.S,
-)
 
 
 @dataclass(frozen=True)
@@ -146,10 +129,6 @@ def _read_rulings_text() -> str:
     return RULINGS_PATH.read_text(encoding="utf-8")
 
 
-def _read_report_page_text() -> str:
-    return REPORT_PAGE_PATH.read_text(encoding="utf-8")
-
-
 def _member_code_namespace() -> dict[str, object]:
     return dict(vars(member_code))
 
@@ -159,298 +138,6 @@ def _member_record_namespace() -> dict[str, object] | None:
         return None
     mod = importlib.import_module("packages.spine.api.member_record")
     return dict(vars(mod))
-
-
-def _normalize_jsx_text(raw: str) -> str:
-    return " ".join(raw.split())
-
-
-def _is_word_apostrophe(source: str, idx: int) -> bool:
-    return (
-        source[idx] == "'"
-        and idx > 0
-        and idx + 1 < len(source)
-        and source[idx - 1].isalnum()
-        and source[idx + 1].isalnum()
-    )
-
-
-def strip_js_jsx_comments(source: str) -> str:
-    """Strip JSX `{/* ... */}`, JS `/* ... */`, and JS `// ...` comments.
-
-    Honors single-quoted, double-quoted, and backtick template literals (with
-    backslash escapes) so comment delimiters inside string literals are never
-    stripped.
-    """
-    out: list[str] = []
-    n = len(source)
-    i = 0
-    quote: str | None = None
-    while i < n:
-        ch = source[i]
-        if quote is not None:
-            out.append(ch)
-            if ch == "\\" and i + 1 < n:
-                out.append(source[i + 1])
-                i += 2
-                continue
-            if ch == quote or (quote in ("'", '"') and ch == "\n"):
-                quote = None
-            i += 1
-            continue
-
-        if ch in ("'", '"', "`") and not _is_word_apostrophe(source, i):
-            quote = ch
-            out.append(ch)
-            i += 1
-            continue
-
-        # JSX comment: `{/* ... */}` (with optional whitespace inside braces).
-        if ch == "{":
-            j = i + 1
-            while j < n and source[j] in " \t\r\n":
-                j += 1
-            if source[j:j + 2] == "/*":
-                end = source.find("*/", j + 2)
-                if end != -1:
-                    k = end + 2
-                    while k < n and source[k] in " \t\r\n":
-                        k += 1
-                    if k < n and source[k] == "}":
-                        newlines = source[i:k + 1].count("\n")
-                        out.append("\n" * newlines if newlines else " ")
-                        i = k + 1
-                        continue
-
-        # JS block comment: `/* ... */`.
-        if source[i:i + 2] == "/*":
-            end = source.find("*/", i + 2)
-            if end == -1:
-                newlines = source[i:].count("\n")
-                out.append("\n" * newlines if newlines else " ")
-                break
-            newlines = source[i:end + 2].count("\n")
-            out.append("\n" * newlines if newlines else " ")
-            i = end + 2
-            continue
-
-        # JS line comment: `// ...` through end of line.
-        if source[i:i + 2] == "//":
-            nl = source.find("\n", i + 2)
-            if nl == -1:
-                break
-            out.append("\n")
-            i = nl + 1
-            continue
-
-        out.append(ch)
-        i += 1
-    return "".join(out)
-
-
-def _scan_open_tag_end(source: str, start: int) -> tuple[int, bool]:
-    """Scan from just after `<tag` to the matching `>` or `/>`, honoring JSX `{...}`."""
-    i = start
-    n = len(source)
-    brace_depth = 0
-    quote: str | None = None
-    while i < n:
-        ch = source[i]
-        if quote is not None:
-            if ch == "\\" and i + 1 < n:
-                i += 2
-                continue
-            if ch == quote or (quote in ("'", '"') and ch == "\n"):
-                quote = None
-        else:
-            if ch in ("'", '"', "`") and not _is_word_apostrophe(source, i):
-                quote = ch
-            elif ch == "{":
-                brace_depth += 1
-            elif ch == "}":
-                brace_depth = max(0, brace_depth - 1)
-            elif brace_depth == 0:
-                if source[i:i + 2] == "/>":
-                    return i + 2, True
-                if ch == ">":
-                    return i + 1, False
-        i += 1
-    raise AssertionError("Unclosed JSX opening tag")
-
-
-def _extract_jsx_elements_with_spans(
-    fragment: str,
-    tag: str,
-) -> list[tuple[str, int, int, str]]:
-    """Return `(inner_text, start_idx, end_idx, open_tag_attrs)` for every `<tag ...>...</tag>`.
-
-    Supports nested `<tag>` elements and arbitrary JSX `{...}` attribute
-    expressions (including arrow functions and numeric/object braces).
-    """
-    results: list[tuple[str, int, int, str]] = []
-    open_re = re.compile(rf"<{re.escape(tag)}(?=[\s>/])")
-    close_re = re.compile(rf"</{re.escape(tag)}\s*>")
-    pos = 0
-    while True:
-        match = open_re.search(fragment, pos)
-        if match is None:
-            break
-        open_end, self_closing = _scan_open_tag_end(fragment, match.end())
-        if self_closing:
-            pos = open_end
-            continue
-        attrs = fragment[match.end():open_end - 1]
-        depth = 1
-        scan = open_end
-        close_match = None
-        while depth > 0:
-            next_open = open_re.search(fragment, scan)
-            next_close = close_re.search(fragment, scan)
-            if next_close is None:
-                raise AssertionError(f"Missing </{tag}> closing tag in JSX fragment")
-            if next_open is not None and next_open.start() < next_close.start():
-                nested_end, nested_self = _scan_open_tag_end(fragment, next_open.end())
-                if not nested_self:
-                    depth += 1
-                scan = nested_end
-            else:
-                depth -= 1
-                if depth == 0:
-                    close_match = next_close
-                scan = next_close.end()
-        assert close_match is not None
-        inner = fragment[open_end:close_match.start()]
-        results.append((inner, match.start(), close_match.end(), attrs))
-        pos = close_match.end()
-    return results
-
-
-def _extract_brace_expressions(
-    source: str,
-    prefix_re: re.Pattern[str],
-) -> list[str]:
-    """Extract balanced `{ <prefix> <expr> }` bodies honoring quotes and nested braces."""
-    results: list[str] = []
-    n = len(source)
-    pos = 0
-    while True:
-        match = prefix_re.search(source, pos)
-        if match is None:
-            break
-        i = match.end()
-        depth = 1
-        quote: str | None = None
-        close_idx = None
-        while i < n:
-            ch = source[i]
-            if quote is not None:
-                if ch == "\\" and i + 1 < n:
-                    i += 2
-                    continue
-                if ch == quote or (quote in ("'", '"') and ch == "\n"):
-                    quote = None
-            else:
-                if ch in ("'", '"', "`") and not _is_word_apostrophe(source, i):
-                    quote = ch
-                elif ch == "{":
-                    depth += 1
-                elif ch == "}":
-                    depth -= 1
-                    if depth == 0:
-                        close_idx = i
-                        break
-            i += 1
-        if close_idx is None:
-            raise AssertionError("Unclosed JSX brace expression")
-        results.append(source[match.end():close_idx])
-        pos = close_idx + 1
-    return results
-
-
-def _unwrap_jsx_container(expr: str) -> str:
-    """Unwrap balanced outer `(...)` and/or `<>...</>` wrappers around a branch body."""
-    text = expr.strip()
-    while True:
-        changed = False
-        if text.startswith("(") and text.endswith(")"):
-            depth = 0
-            quote: str | None = None
-            wraps_whole = True
-            idx = 0
-            while idx < len(text):
-                ch = text[idx]
-                if quote is not None:
-                    if ch == "\\" and idx + 1 < len(text):
-                        idx += 2
-                        continue
-                    if ch == quote or (quote in ("'", '"') and ch == "\n"):
-                        quote = None
-                else:
-                    if ch in ("'", '"', "`") and not _is_word_apostrophe(text, idx):
-                        quote = ch
-                    elif ch == "(":
-                        depth += 1
-                    elif ch == ")":
-                        depth -= 1
-                        if depth == 0 and idx != len(text) - 1:
-                            wraps_whole = False
-                            break
-                idx += 1
-            if wraps_whole and depth == 0:
-                text = text[1:-1].strip()
-                changed = True
-        if text.startswith("<>") and text.endswith("</>"):
-            depth = 0
-            quote = None
-            pos = 0
-            wraps_whole = True
-            while pos < len(text):
-                ch = text[pos]
-                if quote is not None:
-                    if ch == "\\" and pos + 1 < len(text):
-                        pos += 2
-                        continue
-                    if ch == quote or (quote in ("'", '"') and ch == "\n"):
-                        quote = None
-                    pos += 1
-                    continue
-                if ch in ("'", '"', "`") and not _is_word_apostrophe(text, pos):
-                    quote = ch
-                    pos += 1
-                elif text.startswith("<>", pos):
-                    depth += 1
-                    pos += 2
-                elif text.startswith("</>", pos):
-                    depth -= 1
-                    pos += 3
-                    if depth == 0 and pos != len(text):
-                        wraps_whole = False
-                        break
-                else:
-                    pos += 1
-            if wraps_whole and depth == 0:
-                text = text[2:-3].strip()
-                changed = True
-        if not changed:
-            return text
-
-
-def _assert_no_sibling_content(branch_body: str, spans: list[tuple[int, int]], label: str) -> None:
-    """Assert removing matched element spans leaves zero remaining markup or text."""
-    ordered = sorted(spans)
-    pieces: list[str] = []
-    cursor = 0
-    for start, end in ordered:
-        if start < cursor:
-            raise AssertionError(f"Overlapping matched spans in {label}")
-        pieces.append(branch_body[cursor:start])
-        cursor = end
-    pieces.append(branch_body[cursor:])
-    leftover = "".join(pieces).strip()
-    if leftover:
-        raise AssertionError(
-            f"Unexpected sibling markup/text inside {label} branch: {leftover!r}"
-        )
 
 
 def extract_ruling_325_block(rulings_text: str) -> str:
@@ -504,6 +191,11 @@ def parse_ruling_325_table(block: str) -> list[SeatedRow]:
         sentence = raw_sentence[1:-1]
         if not sentence:
             raise AssertionError(f"Row {raw_num}: empty seated sentence")
+        if OPEN_QUOTE in sentence or CLOSE_QUOTE in sentence:
+            raise AssertionError(
+                f"Row {raw_num}: interior curly quote found inside seated "
+                f"sentence cell {raw_sentence!r}"
+            )
         if mode not in ALLOWED_MODES:
             raise AssertionError(
                 f"Row {raw_num}: unexpected seating mode {mode!r} "
@@ -542,85 +234,6 @@ def parse_python_target(where: str) -> tuple[str, str, str | None]:
     return match.group("path"), match.group("symbol"), match.group("key")
 
 
-def extract_report_page_confirmation_words(source: str) -> dict[int, str]:
-    """Extract Rows 23, 24, and 25 from ReportPage.tsx by JSX structure (never line numbers).
-
-    Strips JS/JSX comments first, locates the confirmation `<div role="status">`
-    block, extracts the `confirmed` and `failed`/`retrying` branches with
-    brace-balanced scanning, and rejects any sibling unseated elements or text
-    inside either branch.
-    """
-    cleaned = strip_js_jsx_comments(source)
-    status_divs = [
-        inner
-        for inner, _s, _e, attrs in _extract_jsx_elements_with_spans(cleaned, "div")
-        if _STATUS_ROLE_RE.search(attrs)
-        and "confirmationState" in inner
-        and not re.search(r"<div(?=[\s>/])", inner)
-    ]
-    if len(status_divs) != 1:
-        raise AssertionError(
-            f"Expected exactly 1 confirmation status <div> in {REPORT_PAGE_REL}, "
-            f"found {len(status_divs)}"
-        )
-    status_block = status_divs[0]
-
-    confirmed_branches = _extract_brace_expressions(status_block, _CONFIRMED_PREFIX_RE)
-    if len(confirmed_branches) != 1:
-        raise AssertionError(
-            f"Expected exactly 1 confirmed branch in confirmation status block, "
-            f"found {len(confirmed_branches)}"
-        )
-    confirmed_body = _unwrap_jsx_container(confirmed_branches[0])
-    confirmed_p = _extract_jsx_elements_with_spans(confirmed_body, "p")
-    if len(confirmed_p) != 1:
-        raise AssertionError(
-            f"Expected exactly 1 confirmed <p> in confirmation status block, "
-            f"found {len(confirmed_p)}"
-        )
-    _assert_no_sibling_content(
-        confirmed_body,
-        [(confirmed_p[0][1], confirmed_p[0][2])],
-        "confirmed",
-    )
-
-    failed_branches = _extract_brace_expressions(status_block, _FAILED_PREFIX_RE)
-    if len(failed_branches) != 1:
-        raise AssertionError(
-            f"Expected exactly 1 failed/retrying branch in confirmation "
-            f"status block, found {len(failed_branches)}"
-        )
-    failed_body = _unwrap_jsx_container(failed_branches[0])
-
-    failed_p = _extract_jsx_elements_with_spans(failed_body, "p")
-    if len(failed_p) != 1:
-        raise AssertionError(
-            f"Expected exactly 1 <p> inside failed/retrying branch, "
-            f"found {len(failed_p)}"
-        )
-
-    retry_buttons = _extract_jsx_elements_with_spans(failed_body, "button")
-    if len(retry_buttons) != 1:
-        raise AssertionError(
-            f"Expected exactly 1 <button> inside failed/retrying branch, "
-            f"found {len(retry_buttons)}"
-        )
-    _assert_no_sibling_content(
-        failed_body,
-        [
-            (failed_p[0][1], failed_p[0][2]),
-            (retry_buttons[0][1], retry_buttons[0][2]),
-        ],
-        "failed/retrying",
-    )
-
-    return {
-        23: _normalize_jsx_text(confirmed_p[0][0]),
-        24: _normalize_jsx_text(failed_p[0][0]),
-        25: _normalize_jsx_text(retry_buttons[0][0]),
-    }
-
-
 def expected_row_sentence(
     row: SeatedRow,
     reordered_rows: Mapping[int, tuple[int, ...]] | None = None,
@@ -649,8 +262,9 @@ def check_python_module_parity(
     Absent modules (`namespace is None`) and unbuilt symbols are skipped so
     unbuilt slices stay forward-compatible. Every defined seated constant must
     match Ruling 325 byte-for-byte, and every defined seated mapping symbol
-    (e.g., `KIND_LABELS`) must be a non-empty `Mapping` with zero unexpected or
-    misspelled keys and exact byte-for-byte values for every present key.
+    (e.g., `KIND_LABELS`) must be a `Mapping` holding the exact required set
+    of seated keys (no empty mapping, no dropped seated keys, no typos or
+    extra unseated keys) with exact byte-for-byte values.
     """
     if namespace is None:
         return []
@@ -692,7 +306,7 @@ def check_python_module_parity(
         if len(value) == 0:
             mismatches.append(
                 f"{symbol}: seated mapping is empty "
-                f"(expected keys from {sorted(key_to_row)})"
+                f"(required keys: {sorted(key_to_row)})"
             )
             continue
         unexpected = sorted(
@@ -702,10 +316,14 @@ def check_python_module_parity(
         if unexpected:
             mismatches.append(
                 f"{symbol}: unexpected/unseated key(s) {unexpected!r} "
-                f"(allowed: {sorted(key_to_row)})"
+                f"(required: {sorted(key_to_row)})"
             )
         for key, row in key_to_row.items():
             if key not in value:
+                mismatches.append(
+                    f"Row {row.number} ({symbol}[{key}]): missing required "
+                    f"seated key {key!r}"
+                )
                 continue
             expected = expected_row_sentence(row, reordered_rows=reordered_rows)
             entry = value[key]
@@ -745,6 +363,8 @@ class Ruling325TableIntegrityTest(unittest.TestCase):
             with self.subTest(row=row.number):
                 self.assertTrue(row.where.strip())
                 self.assertTrue(row.sentence.strip())
+                self.assertNotIn(OPEN_QUOTE, row.sentence)
+                self.assertNotIn(CLOSE_QUOTE, row.sentence)
                 self.assertIn(row.mode, ALLOWED_MODES)
 
     def test_seating_mode_tally_matches_prose_summary(self):
@@ -783,168 +403,20 @@ class Ruling325TableIntegrityTest(unittest.TestCase):
                     f"Row {row.number} must target {REPORT_PAGE_REL}, got {row.where!r}",
                 )
 
-
-class ReportPageSeatedParityTest(unittest.TestCase):
-    """Two-way static source parity for Rows 23–25 in `web/src/ReportPage.tsx`."""
-
-    def test_rows_23_to_25_match_report_page_byte_for_byte(self):
-        _block, _rows, by_num = _load_seated_rows()
-        live = extract_report_page_confirmation_words(_read_report_page_text())
-        self.assertEqual(sorted(live), [23, 24, 25])
-        for row_num in (23, 24, 25):
-            with self.subTest(row=row_num):
-                seated = by_num[row_num].sentence
-                self.assertEqual(seated, EXPECTED_REPORT_PAGE_WORDS[row_num])
-                self.assertEqual(
-                    live[row_num],
-                    seated,
-                    f"ReportPage.tsx Row {row_num} drifted from Ruling 325",
-                )
-
-    def test_no_draft_mark_or_markup_injected_into_seated_literals(self):
-        live = extract_report_page_confirmation_words(_read_report_page_text())
-        for row_num, text in live.items():
-            with self.subTest(row=row_num):
-                lower = text.lower()
-                self.assertNotIn("draft", lower)
-                self.assertNotIn("not seated", lower)
-                self.assertNotIn("<", text)
-                self.assertNotIn(">", text)
-
-    _JSX_FIXTURE = (
-        '<div role="status" aria-live="polite">\n'
-        "  {confirmationState === 'confirmed' && <p>This guidance was recorded.</p>}\n"
-        "  {(confirmationState === 'failed' || confirmationState === 'retrying') && (\n"
-        "    <>\n"
-        "      <p>We could not confirm that this guidance was recorded. Do not\n"
-        "        wait for confirmation \u2014 call the numbers above.</p>\n"
-        "      <button type=\"button\" onClick={() => { void confirmRender(true) }}\n"
-        "              disabled={confirmationState === 'retrying'}>\n"
-        "        Try recording this guidance again\n"
-        "      </button>\n"
-        "    </>\n"
-        "  )}\n"
-        "  {confirmationState !== 'pending' && <small>DRAFT \u2014 not seated</small>}\n"
-        "</div>\n"
-    )
-
-    def test_commented_out_status_block_or_seated_elements_are_rejected(self):
-        src = self._JSX_FIXTURE
-        self.assertEqual(extract_report_page_confirmation_words(src), EXPECTED_REPORT_PAGE_WORDS)
-
-        status_chunk = src.strip()
-        row23_branch = "{confirmationState === 'confirmed' && <p>This guidance was recorded.</p>}"
-        row23_el = "<p>This guidance was recorded.</p>"
-        row24_el = (
-            "<p>We could not confirm that this guidance was recorded. Do not\n"
-            "        wait for confirmation \u2014 call the numbers above.</p>"
+    def test_parser_rejects_interior_curly_quotes_in_sentence_cell(self):
+        malformed = (
+            "| Row | Where it is to appear | The sentence as seated | How he seated it |\n"
+            "|---:|---|---|---|\n"
+            f"| 1 | {MEMBER_CODE_REL} FORM_TITLE "
+            f"| {OPEN_QUOTE}Get{CLOSE_QUOTE} unseated {OPEN_QUOTE}code{CLOSE_QUOTE} "
+            "| as drafted |\n"
         )
-        row25_el = (
-            "<button type=\"button\" onClick={() => { void confirmRender(true) }}\n"
-            "              disabled={confirmationState === 'retrying'}>\n"
-            "        Try recording this guidance again\n"
-            "      </button>"
-        )
-
-        comment_mutations = [
-            # A17: entire confirmation status <div> commented out
-            ("A17_jsx", f"{{/* {status_chunk} */}}"),
-            ("A17_block", f"/* {status_chunk} */"),
-            ("A17_line", "\n".join(f"// {line}" for line in status_chunk.splitlines())),
-            # A8: confirmed branch commented out
-            ("A8_jsx", src.replace(row23_branch, f"{{/* {row23_branch} */}}", 1)),
-            ("A8_line", src.replace(row23_branch, f"// {row23_branch}", 1)),
-            # A9: Row 23 <p> commented out
-            ("A9_jsx", src.replace(row23_el, f"{{/* {row23_el} */}}", 1)),
-            ("A9_block", src.replace(row23_el, f"/* {row23_el} */", 1)),
-            ("A9_line", src.replace(row23_el, f"// {row23_el}", 1)),
-            # A10: Row 24 <p> commented out
-            ("A10_jsx", src.replace(row24_el, f"{{/* {row24_el} */}}", 1)),
-            ("A10_block", src.replace(row24_el, f"/* {row24_el} */", 1)),
-            (
-                "A10_line",
-                src.replace(
-                    row24_el,
-                    "\n".join(f"// {line}" for line in row24_el.splitlines()),
-                    1,
-                ),
-            ),
-            # A11: Row 25 <button> commented out
-            ("A11_jsx", src.replace(row25_el, f"{{/* {row25_el} */}}", 1)),
-            ("A11_block", src.replace(row25_el, f"/* {row25_el} */", 1)),
-            (
-                "A11_line",
-                src.replace(
-                    row25_el,
-                    "\n".join(f"// {line}" for line in row25_el.splitlines()),
-                    1,
-                ),
-            ),
-        ]
-        for label, mutated in comment_mutations:
-            with self.subTest(case=label):
-                self.assertNotEqual(mutated, src, f"Mutation {label} was a no-op")
-                with self.assertRaises(AssertionError):
-                    extract_report_page_confirmation_words(mutated)
-
-        # Positive sanity: strings containing comment-like sequences survive stripping.
-        sample = (
-            "const u = 'https://example.edu'; const b = `/* keep */`; "
-            "{/* drop */} /* drop */ // drop\nconst ok = 1;"
-        )
-        stripped = strip_js_jsx_comments(sample)
-        self.assertIn("'https://example.edu'", stripped)
-        self.assertIn("`/* keep */`", stripped)
-        self.assertNotIn("drop", stripped)
-
-    def test_confirmed_branch_accepts_jsx_brace_attributes(self):
-        # A14: lawful JSX `{...}` expression attribute on Row 23 <p> must pass.
-        src = self._JSX_FIXTURE
-        with_attr = src.replace(
-            "<p>This guidance was recorded.</p>",
-            "<p tabIndex={-1}>This guidance was recorded.</p>",
-            1,
-        )
-        self.assertNotEqual(with_attr, src)
-        extracted = extract_report_page_confirmation_words(with_attr)
-        self.assertEqual(extracted, EXPECTED_REPORT_PAGE_WORDS)
-
-        # Lawful JSX comment inside a branch also passes cleanly.
-        with_comment = src.replace(
-            "<p>This guidance was recorded.</p>",
-            "(<>{/* Ruling 325 row 23 */}<p tabIndex={-1}>This guidance was recorded.</p></>)",
-            1,
-        )
-        self.assertEqual(
-            extract_report_page_confirmation_words(with_comment),
-            EXPECTED_REPORT_PAGE_WORDS,
-        )
-
-    def test_sibling_unseated_markup_in_confirmed_or_failed_branches_is_rejected(self):
-        src = self._JSX_FIXTURE
-        # A12: sibling unseated element inside failed/retrying branch.
-        mutated_failed = src.replace(
-            "      </button>",
-            "      </button>\n      <span>DRAFT \u2014 extra unseated text</span>",
-            1,
-        )
-        self.assertNotEqual(mutated_failed, src)
-        with self.assertRaises(AssertionError):
-            extract_report_page_confirmation_words(mutated_failed)
-
-        # A13: sibling unseated element inside confirmed branch.
-        mutated_confirmed = src.replace(
-            "{confirmationState === 'confirmed' && <p>This guidance was recorded.</p>}",
-            "{confirmationState === 'confirmed' && (<><p>This guidance was recorded.</p><span>EXTRA UNSEATED</span></>)}",
-            1,
-        )
-        self.assertNotEqual(mutated_confirmed, src)
-        with self.assertRaises(AssertionError):
-            extract_report_page_confirmation_words(mutated_confirmed)
+        with self.assertRaisesRegex(AssertionError, "interior curly quote"):
+            parse_ruling_325_table(malformed)
 
 
 class MemberCodeRow10ParityTest(unittest.TestCase):
-    """Exact live parity for Row 10 in `packages/spine/api/member_code.py`."""
+    """Exact live parity for Row 10 in `member_code.py` and `member_sign_in._body`."""
 
     def test_code_message_is_exact_warning_first_permutation_of_row_10(self):
         _block, _rows, by_num = _load_seated_rows()
@@ -990,6 +462,28 @@ class MemberCodeRow10ParityTest(unittest.TestCase):
         )
         self.assertNotIn("{", rendered)
         self.assertNotIn("}", rendered)
+        self.assertIsNone(re.search(r"\d{10}", rendered))
+
+    def test_member_sign_in_body_renders_exact_seated_row_10_reorder(self):
+        _block, _rows, by_num = _load_seated_rows()
+        row10_sentences = split_sentences(by_num[10].sentence)
+        expected_template = " ".join(row10_sentences[i] for i in ROW_10_REORDER)
+
+        fictional_code = "12345678"
+        self.assertEqual(len(fictional_code), member_sign_in.CODE_DIGITS)
+        self.assertIsInstance(member_sign_in.CODE_MINUTES, int)
+        self.assertGreater(member_sign_in.CODE_MINUTES, 0)
+
+        rendered = member_sign_in._body(fictional_code)
+        expected_rendered = expected_template.format(
+            code=fictional_code,
+            minutes=member_sign_in.CODE_MINUTES,
+        )
+        self.assertEqual(rendered, expected_rendered)
+        self.assertNotIn("{", rendered)
+        self.assertNotIn("}", rendered)
+        self.assertNotIn("draft", rendered.lower())
+        self.assertNotIn("not seated", rendered.lower())
         self.assertIsNone(re.search(r"\d{10}", rendered))
 
 
@@ -1110,7 +604,7 @@ class ForwardParityGuardTest(unittest.TestCase):
             any("Row 20 (KIND_LABELS[declared_dependency])" in e for e in mapping_errors)
         )
 
-    def test_forward_parity_rejects_empty_mapping_typos_and_unexpected_keys(self):
+    def test_forward_parity_rejects_empty_mapping_missing_keys_typos_and_unexpected_keys(self):
         _block, rows, by_num = _load_seated_rows()
 
         empty_errors = check_python_module_parity(
@@ -1120,14 +614,37 @@ class ForwardParityGuardTest(unittest.TestCase):
         self.assertIn("KIND_LABELS", empty_errors[0])
         self.assertIn("empty", empty_errors[0])
 
+        dropped_row20_errors = check_python_module_parity(
+            rows,
+            MEMBER_RECORD_REL,
+            {"KIND_LABELS": {"delivery": by_num[19].sentence}},
+        )
+        self.assertEqual(len(dropped_row20_errors), 1)
+        self.assertIn("Row 20 (KIND_LABELS[declared_dependency])", dropped_row20_errors[0])
+        self.assertIn("missing required seated key", dropped_row20_errors[0])
+
+        dropped_row19_errors = check_python_module_parity(
+            rows,
+            MEMBER_RECORD_REL,
+            {"KIND_LABELS": {"declared_dependency": by_num[20].sentence}},
+        )
+        self.assertEqual(len(dropped_row19_errors), 1)
+        self.assertIn("Row 19 (KIND_LABELS[delivery])", dropped_row19_errors[0])
+        self.assertIn("missing required seated key", dropped_row19_errors[0])
+
         typo_errors = check_python_module_parity(
             rows,
             MEMBER_RECORD_REL,
-            {"KIND_LABELS": {"deliveries": by_num[19].sentence}},
+            {
+                "KIND_LABELS": {
+                    "deliveries": by_num[19].sentence,
+                    "declared_dependency": by_num[20].sentence,
+                }
+            },
         )
-        self.assertEqual(len(typo_errors), 1)
-        self.assertIn("KIND_LABELS", typo_errors[0])
-        self.assertIn("deliveries", typo_errors[0])
+        self.assertEqual(len(typo_errors), 2)
+        self.assertTrue(any("deliveries" in e for e in typo_errors))
+        self.assertTrue(any("Row 19 (KIND_LABELS[delivery])" in e for e in typo_errors))
 
         extra_key_errors = check_python_module_parity(
             rows,
