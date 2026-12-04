@@ -56,7 +56,7 @@ from packages.spine import pii  # noqa: E402
 from packages.spine.notify.twilio_shape import is_dialable_fictional_number  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 
-#: Fixed clock passed into notice drafting and sending (never wall clock).
+#: Fixed clock passed into notice drafting and membership fixture rows.
 NOW = datetime(2026, 8, 6, 14, 0, tzinfo=timezone.utc)
 
 #: Isolated non-fictional campus (`synthetic = false`) vs seeded fictional control (`synthetic = true`).
@@ -402,6 +402,10 @@ class Ruling201RealCampusRefusalLivePgWitness(unittest.TestCase):
                 (tenant_id, json.dumps({"notice_id": notice_id})),
             )
             outbox_id = str(cur.fetchone()[0])
+            # Read the database's own clock once so `expiry = send_clock + 7 days` stays strictly
+            # ahead of PostgreSQL `clock_timestamp()` (`NOTICE_OPEN_FOR_HANDOFF`) and `/n/{token}`.
+            cur.execute("SELECT now()")
+            send_clock = cur.fetchone()[0]
         adapter = _RecordingSmsAdapter()
         run_send(
             self.conn,
@@ -409,7 +413,7 @@ class Ruling201RealCampusRefusalLivePgWitness(unittest.TestCase):
             outbox_id=outbox_id,
             claimant=f"w-r201-{member_ref}",
             adapter=adapter,
-            send_clock=NOW,
+            send_clock=send_clock,
         )
         self.assertEqual(len(adapter.sent), 1, "fixture did not dispatch SMS")
         signed_words = adapter.sent[0][1].rsplit("\n", 1)[0]
@@ -743,6 +747,18 @@ class Ruling201RealCampusRefusalLivePgWitness(unittest.TestCase):
                 (REAL_TENANT, PHONE_SMS_STOP_ALL_REAL),
             )
             self.assertEqual(cur.fetchone()[0], 0)
+            cur.execute(
+                "SELECT (SELECT count(*) FROM spine.reports "
+                "        WHERE tenant_id = %s AND reporter_ref = %s) "
+                "     + (SELECT count(*) FROM spine.intake_overflow "
+                "        WHERE tenant_id = %s AND payload->>'reporter_ref' = %s)",
+                (REAL_TENANT, PHONE_SMS_STOP_ALL_REAL, REAL_TENANT, PHONE_SMS_STOP_ALL_REAL),
+            )
+            self.assertEqual(
+                cur.fetchone()[0],
+                1,
+                "STOP ALL on real campus did not fall through to ordinary intake",
+            )
 
         # Control on fictional campus: both Spanish tripwire and STOP ALL carry NOT_SEATED.
         self._use_tenant(db_util.TENANT)
