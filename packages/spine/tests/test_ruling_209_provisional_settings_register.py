@@ -48,16 +48,38 @@ Declared scope limits (NOT whole-ruling closure for Ruling 209):
   - It does NOT exercise offline audit/rehearsal instrument specs
     (`PS-28..PS-70`, `PS-71..PS-80`, `PS-83..PS-89`, `PS-91..PS-103`), unbuilt
     plan rows (`PS-5`/`PS-13` refusal dead-letter constants, `PS-6`/`PS-14` TSA
-    daily cap, `PS-11`, `PS-16..PS-19`, `PS-25`, `PS-27`) that have no live
-    `packages/spine/` runtime constant on `main`, or placeholder/unvalued
-    pointer row `PS-26` (which names planned settings including `IMPACT_WINDOW`,
-    live at `packages/spine/notify/draft.py:60`, without recording a numeric
-    value in `PS-26` yet).
-  - It does NOT retroactively force registration of slice constants whose own
-    source comments explicitly declare they are not yet registered in
-    `exchange/PROVISIONAL_SETTINGS.md` (e.g., `member_sign_in.py`,
-    `notify/budget.py`, `notify/send.py::NOT_ATTEMPTED_BOUND`, and
-    `record_requests.py`).
+    daily cap, `PS-11`, `PS-16..PS-19`, `PS-25`), retired row `PS-8` (superseded
+    by rulings 130-131 and `PS-5`), already-ratified Registry row 13 (`PS-10`,
+    cascade and quiet windows in `db/migrations/0075`, `0076`, `0082`), or
+    `PS-27` (six topic send classes seeded in
+    `db/migrations/0085_the_six_send_classes_are_named.sql:33-51` with no
+    product reader on `main`).
+  - `PS-26` is a mixed summary row: its live RA-1 record lock timeout
+    (`RA-1's 250 ms`) is bound to
+    `packages/spine/notify/living_audience.py::RECORD_LOCK_TIMEOUT = "250ms"`,
+    while its remaining items (`IMPACT_WINDOW` live at
+    `packages/spine/notify/draft.py:60` without a numeric value written in
+    `PS-26`, AU-2's one doubt hop, the `$200-a-month` breaker seed, and
+    unvalued plan pointers for adapters, any-person answer clock, margin park
+    clock, and RET-1 retention clocks) are not individually bound here.
+  - `PS-20` (`member code: six digits, ten minutes, five attempts per fifteen
+    minutes`) has partial live parity and a known live divergence on `main` in
+    `packages/spine/member_sign_in.py` (whose docstring states its provisional
+    numbers "are not yet checked against the founder's register of provisional
+    settings"): `CODE_MINUTES = 10` is bound two-way to `PS-20` (`ten minutes`),
+    while `CODE_DIGITS = 8` (vs `PS-20`'s `six digits`) and `CAP_SHORT = (3, 15)`
+    (vs `PS-20`'s `five attempts per fifteen minutes`) are explicitly pinned as
+    a known divergence awaiting a separate register-reconciliation follow-up.
+  - It does NOT retroactively force registration of provisional slice constants
+    outside the register: `packages/spine/notify/budget.py`
+    (`SEND_BUDGET_SECONDS`) and `packages/spine/notify/send.py::NOT_ATTEMPTED_BOUND`
+    (whose comments state "not yet registered: the register of provisional
+    settings is the founder's"), additional `member_sign_in.py` lane knobs
+    (`STALE_MINUTES`, `CAP_LONG`, `SENDS_PER_BEAT`, `MEMBER_CODE_BUDGET_SECONDS`),
+    and `packages/spine/record_requests.py` (whose comments mark
+    `record_request_answer_escalation` = 240 min, `RETENTION_DAYS = 30`, and
+    `MAX_AGE_DAYS = 90` as "PROVISIONAL (ruling 209), the hand's, unmeasured"
+    without citing a `PS-*` row).
 """
 from __future__ import annotations
 
@@ -75,13 +97,14 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from packages.spine import escalation, page_delivery, reply_thread, ride_back, worker  # noqa: E402
+from packages.spine import escalation, member_sign_in, page_delivery, reply_thread, ride_back, worker  # noqa: E402
 from packages.spine.api import session as api_session  # noqa: E402
 from packages.spine.console import holds as console_holds  # noqa: E402
 from packages.spine.intake import damper as intake_damper  # noqa: E402
 from packages.spine.intake import worker as intake_worker  # noqa: E402
 from packages.spine.notify import budget as notify_budget  # noqa: E402
 from packages.spine.notify import draft as notify_draft  # noqa: E402
+from packages.spine.notify import living_audience as notify_living_audience  # noqa: E402
 from packages.spine.notify import send as notify_send  # noqa: E402
 from packages.spine.notify import twilio_shape  # noqa: E402
 from packages.spine.route import resolve as route_resolve  # noqa: E402
@@ -206,6 +229,10 @@ def check_register_integrity(
         if len(lines) > 1:
             violations.append(f"duplicate PS-{ps_num} at lines {lines}")
 
+    non_positive = sorted(ps_num for ps_num in seen if ps_num < 1)
+    if non_positive:
+        violations.append(f"non-positive PS ID(s) not allowed: {non_positive}")
+
     present = frozenset(seen.keys())
     missing_required = sorted(required_ids - present)
     if missing_required:
@@ -312,9 +339,14 @@ def collect_live_python_values() -> dict[str, object]:
         ),
         # PS-7 / PS-15
         "notify.draft.FRESHNESS_THRESHOLD": notify_draft.FRESHNESS_THRESHOLD,
-        # PS-9 (adapter timeouts cited by twilio_shape.py)
+        # PS-9 (adapter timeouts cited by twilio_shape.py; RA-1 lock_timeout also in PS-26)
         "notify.twilio_shape.SMS_CONNECT_SECONDS": twilio_shape.SMS_CONNECT_SECONDS,
         "notify.twilio_shape.SMS_TOTAL_SECONDS": twilio_shape.SMS_TOTAL_SECONDS,
+        "notify.living_audience.RECORD_LOCK_TIMEOUT": (
+            notify_living_audience.RECORD_LOCK_TIMEOUT
+        ),
+        # PS-20 (aligned code lifetime; CODE_DIGITS & CAP_SHORT divergence pinned separately)
+        "member_sign_in.CODE_MINUTES": member_sign_in.CODE_MINUTES,
         # PS-21
         "worker.CARDS_PER_BEAT": worker.CARDS_PER_BEAT,
         "worker.RATIFIED_PER_BEAT": worker.RATIFIED_PER_BEAT,
@@ -393,35 +425,35 @@ LIVE_PARITY_SPECS: tuple[LiveParitySpec, ...] = (
         "pipeline.BUDGETS.first_progress_seconds",
         6.0,
         float,
-        rf"{_num_lit(r'6\.0')}\s*s",
+        rf"{_num_lit(r'6\.0')}\s*s\b",
     ),
     LiveParitySpec(
         2,
         "pipeline.BUDGETS.card_landing_seconds",
         4.5,
         float,
-        rf"{_num_lit(r'4\.5')}\s*s",
+        rf"{_num_lit(r'4\.5')}\s*s\b",
     ),
     LiveParitySpec(
         81,
         "pipeline.BUDGETS.first_progress_seconds",
         6.0,
         float,
-        rf"first-progress\s*{_num_lit(r'6\.0')}",
+        rf"first-progress\s*{_num_lit(r'6\.0')}\s*seconds\b",
     ),
     LiveParitySpec(
         81,
         "pipeline.BUDGETS.hard_timeout_seconds",
         30.0,
         float,
-        rf"hard timeout\s*{_num_lit(r'30\.0')}",
+        rf"hard timeout\s*{_num_lit(r'30\.0')}\s*seconds\b",
     ),
     LiveParitySpec(
         81,
         "pipeline.BUDGETS.card_landing_seconds",
         4.5,
         float,
-        rf"card landing\s*{_num_lit(r'4\.5')}",
+        rf"card landing\s*{_num_lit(r'4\.5')}\s*seconds\b",
     ),
     # PS-3 (14-clock supported-version dict in triage/handoff.py)
     LiveParitySpec(3, "handoff.SETTINGS.len", 14, int, r"\bfourteen clocks\b"),
@@ -430,38 +462,42 @@ LIVE_PARITY_SPECS: tuple[LiveParitySpec, ...] = (
         "handoff.SETTINGS.first_deadline_seconds",
         60,
         int,
-        rf"`first_deadline`\s*{_num_lit('60')}\s*s",
+        rf"`first_deadline`\s*{_num_lit('60')}\s*s\b",
     ),
     LiveParitySpec(
         3,
         "handoff.SETTINGS.next_contact_seconds",
         60,
         int,
-        rf"`next_contact`\s*{_num_lit('60')}\s*s",
+        rf"`next_contact`\s*{_num_lit('60')}\s*s\b",
     ),
     LiveParitySpec(
         3,
         "handoff.SETTINGS.artifact_validity_seconds",
         604800,
         int,
-        rf"`artifact_validity`\s*{_num_lit('604,800')}\s*s",
+        rf"`artifact_validity`\s*{_num_lit('604,800')}\s*s\b",
     ),
     LiveParitySpec(
         3,
         "handoff.SETTINGS.queue_age_seconds",
         60,
         int,
-        rf"`queue_age`\s*{_num_lit('60')}\s*s",
+        rf"`queue_age`\s*{_num_lit('60')}\s*s\b",
     ),
     LiveParitySpec(
-        3, "handoff.SETTINGS.max_starts", 10, int, rf"`max_starts`\s*{_num_lit('10')}"
+        3,
+        "handoff.SETTINGS.max_starts",
+        10,
+        int,
+        rf"`max_starts`\s*{_num_lit('10')}\s*per\s*{_num_lit('60')}\s*s\b",
     ),
     LiveParitySpec(
         3,
         "handoff.SETTINGS.lease_seconds",
         10,
         int,
-        rf"`lease`\s*{_num_lit('10')}\s*s",
+        rf"`lease`\s*{_num_lit('10')}\s*s\b",
     ),
     # PS-12 (amends PS-3: ratified Registry row 15 governs live escalation)
     LiveParitySpec(
@@ -469,14 +505,14 @@ LIVE_PARITY_SPECS: tuple[LiveParitySpec, ...] = (
         "escalation.HANDOFF_MINUTES_PER_CONTACT",
         2,
         int,
-        rf"{_num_lit('2')} min per contact",
+        rf"{_num_lit('2')} min per contact\b",
     ),
     LiveParitySpec(
         12,
         "escalation.HANDOFF_ATTEMPTS_PER_RUNG",
         3,
         int,
-        rf"{_num_lit('3')} attempts before next rung",
+        rf"{_num_lit('3')} attempts before next rung\b",
     ),
     # PS-4
     LiveParitySpec(
@@ -513,22 +549,46 @@ LIVE_PARITY_SPECS: tuple[LiveParitySpec, ...] = (
         "notify.draft.FRESHNESS_THRESHOLD",
         timedelta(hours=48),
         timedelta,
-        rf"`FRESHNESS_THRESHOLD`\s*=\s*{_num_lit('48')}\s*h",
+        rf"`FRESHNESS_THRESHOLD`\s*=\s*{_num_lit('48')}\s*h\b",
     ),
-    # PS-9 (planned adapter timeouts wired in twilio_shape.py)
+    # PS-9 & PS-26 (planned adapter timeouts wired in twilio_shape.py; RA-1 lock_timeout wired in living_audience.py)
     LiveParitySpec(
         9,
         "notify.twilio_shape.SMS_CONNECT_SECONDS",
         5.0,
         float,
-        rf"{_num_lit(r'5\.0')}\s*/\s*{_num_lit(r'20\.0')}",
+        rf"adapter timeouts\s*{_num_lit(r'5\.0')}\s*/\s*{_num_lit(r'20\.0')}\s*/\s*"
+        rf"{_num_lit(r'5\.0')}\s*/\s*{_num_lit(r'10\.0')}\s*/\s*{_num_lit('300')}\s*s\b",
     ),
     LiveParitySpec(
         9,
         "notify.twilio_shape.SMS_TOTAL_SECONDS",
         20.0,
         float,
-        rf"{_num_lit(r'5\.0')}\s*/\s*{_num_lit(r'20\.0')}",
+        rf"adapter timeouts\s*{_num_lit(r'5\.0')}\s*/\s*{_num_lit(r'20\.0')}\s*/\s*"
+        rf"{_num_lit(r'5\.0')}\s*/\s*{_num_lit(r'10\.0')}\s*/\s*{_num_lit('300')}\s*s\b",
+    ),
+    LiveParitySpec(
+        9,
+        "notify.living_audience.RECORD_LOCK_TIMEOUT",
+        "250ms",
+        str,
+        rf"`lock_timeout`\s*{_num_lit('250')}\s*ms\b",
+    ),
+    LiveParitySpec(
+        26,
+        "notify.living_audience.RECORD_LOCK_TIMEOUT",
+        "250ms",
+        str,
+        rf"RA-1's\s*{_num_lit('250')}\s*ms\b",
+    ),
+    # PS-20 (aligned code lifetime; CODE_DIGITS & CAP_SHORT divergence pinned separately)
+    LiveParitySpec(
+        20,
+        "member_sign_in.CODE_MINUTES",
+        10,
+        int,
+        r"\bten minutes\b",
     ),
     # PS-21
     LiveParitySpec(
@@ -601,7 +661,7 @@ LIVE_PARITY_SPECS: tuple[LiveParitySpec, ...] = (
         "pipeline.BREAKER.open_seconds",
         30.0,
         float,
-        rf"open\s*{_num_lit('30')}\s*s",
+        rf"open\s*{_num_lit('30')}\s*s\b",
     ),
     # PS-82
     LiveParitySpec(
@@ -631,7 +691,7 @@ LIVE_PARITY_SPECS: tuple[LiveParitySpec, ...] = (
         "intake.damper.ADMISSION.window_seconds",
         60,
         int,
-        rf"admission window\s*{_num_lit('60')}\s*seconds",
+        rf"admission window\s*{_num_lit('60')}\s*seconds\b",
     ),
     # PS-104 (implements PS-5's 60 s unknown-send bound)
     LiveParitySpec(
@@ -935,6 +995,24 @@ def check_bounds_and_order(
             f"escalation.APPEAL_CLOCK_BOUNDS must be a 2-tuple of ints, got {appeal_bounds!r}"
         )
 
+    lock_timeout = live_values.get("notify.living_audience.RECORD_LOCK_TIMEOUT")
+    lock_match = (
+        re.fullmatch(r"(\d+)ms", lock_timeout)
+        if isinstance(lock_timeout, str)
+        else None
+    )
+    if lock_match is not None and beat is not None:
+        lock_ms = int(lock_match.group(1))
+        _require(
+            "0 < notify.living_audience.RECORD_LOCK_TIMEOUT (ms) < BEAT_SECONDS * 1000",
+            0 < lock_ms < beat * 1000,
+        )
+    else:
+        violations.append(
+            "notify.living_audience.RECORD_LOCK_TIMEOUT must be a positive '<int>ms' "
+            f"duration, got {lock_timeout!r}"
+        )
+
     return violations
 
 
@@ -948,14 +1026,14 @@ def check_static_source_parity(
     checks = (
         (
             23,
-            rf"{_num_lit('7')} days",
+            rf"{_num_lit('7')} days\b",
             root / "packages" / "spine" / "notify" / "send.py",
             rf"interval '{_num_lit('7')} days'",
             "PS-23 notice default expiry SQL literal",
         ),
         (
             24,
-            rf"`oncall_page_ack`\s*{_num_lit('30')}\s*min",
+            rf"`oncall_page_ack`\s*{_num_lit('30')}\s*min\b",
             root / "db" / "migrations" / "0120_the_page_lane.sql",
             rf"\('oncall_page_ack',\s*'\{{\"minutes\":\s*{_num_lit('30')}\}}',\s*{_num_lit('1')},",
             "PS-24 oncall_page_ack migration seed",
@@ -1037,6 +1115,7 @@ class ProvisionalSettingsRegisterIntegrityTest(unittest.TestCase):
             "gap inside PS-117..PS-120",
         )
         self.assertEqual(len(BASELINE_REGISTERED_IDS), 112)
+        self.assertEqual(min(present), 1, f"unexpected PS ID below 1: {min(present)}")
         self.assertGreaterEqual(len(present), len(BASELINE_REGISTERED_IDS))
         self.assertGreaterEqual(max(present), 120)
         self.assertEqual(
@@ -1119,6 +1198,36 @@ class ProvisionalSettingsLiveParityTest(unittest.TestCase):
         violations = check_bounds_and_order(self.live_values)
         self.assertEqual(violations, [], "\n".join(violations))
 
+    def test_ps_20_member_sign_in_known_live_divergence_is_pinned_and_bounded(
+        self,
+    ) -> None:
+        """Pin the known live divergence between PS-20 and `member_sign_in.py`.
+
+        PS-20 records MB-2's earlier plan seed ("six digits, ten minutes, five
+        attempts per fifteen minutes"), while `member_sign_in.py` notes its
+        provisional numbers are not yet checked against the founder's register.
+        `CODE_MINUTES == 10` is bound in `LIVE_PARITY_SPECS`; the two divergent
+        values are pinned openly here so a reconciliation PR promotes them
+        visibly rather than hiding drift.
+        """
+        row = self.register_map[20]
+        self.assertRegex(row.cells[1], r"\bsix digits\b")
+        self.assertRegex(row.cells[1], r"\bfive attempts per fifteen minutes\b")
+        self.assertIs(type(member_sign_in.CODE_DIGITS), int)
+        self.assertEqual(
+            member_sign_in.CODE_DIGITS,
+            8,
+            "member_sign_in.CODE_DIGITS changed — reconcile with PS-20 and promote into LIVE_PARITY_SPECS",
+        )
+        self.assertEqual(
+            member_sign_in.CAP_SHORT,
+            (3, 15),
+            "member_sign_in.CAP_SHORT changed — reconcile with PS-20 and promote into LIVE_PARITY_SPECS",
+        )
+        self.assertGreater(member_sign_in.CODE_DIGITS, 0)
+        self.assertGreater(member_sign_in.CAP_SHORT[0], 0)
+        self.assertEqual(member_sign_in.CAP_SHORT[1], 15)
+
 
 class ProvisionalSettingsGuardDiscriminationTest(unittest.TestCase):
     """In-memory mutation probes proving every guard helper genuinely fails."""
@@ -1180,6 +1289,29 @@ class ProvisionalSettingsGuardDiscriminationTest(unittest.TestCase):
             f"{stream.getvalue()}",
         )
 
+    def test_mutation_ps_0_row_fails_integrity(self) -> None:
+        ps0_row = (
+            "| PS-0 | `SYNTHETIC_ZERO = 1` | `synthetic.py` | the hand | "
+            "non-positive ID probe | never | no | no |"
+        )
+        mutated = self.register_text + "\n" + ps0_row + "\n"
+        violations = check_register_integrity(mutated)
+        self.assertTrue(
+            any("non-positive" in v and "0" in v for v in violations),
+            f"adding PS-0 must fail check_register_integrity, got {violations!r}",
+        )
+        mod = sys.modules[__name__]
+        with mock.patch.object(mod, "read_register_text", return_value=mutated):
+            suite = unittest.TestLoader().loadTestsFromTestCase(
+                ProvisionalSettingsRegisterIntegrityTest
+            )
+            stream = io.StringIO()
+            result = unittest.TextTestRunner(stream=stream, verbosity=0).run(suite)
+        self.assertFalse(
+            result.wasSuccessful(),
+            "adding PS-0 must fail ProvisionalSettingsRegisterIntegrityTest",
+        )
+
     def test_mutation_introducing_a_new_numbering_gap_fails_integrity(self) -> None:
         gap_row = (
             "| PS-122 | `SYNTHETIC = 1` | `synthetic.py` | the hand | "
@@ -1218,6 +1350,8 @@ class ProvisionalSettingsGuardDiscriminationTest(unittest.TestCase):
             ("worker.BEAT_SECONDS", 60),
             ("ride_back.STALE_SENDING_SECONDS", 301),
             ("notify.send.SEND_UNKNOWN_SECONDS", 45),
+            ("notify.living_audience.RECORD_LOCK_TIMEOUT", "500ms"),
+            ("member_sign_in.CODE_MINUTES", 15),
             ("route.resolve._UNGOVERNED_ACK", timedelta(minutes=10)),
             ("pipeline.BUDGETS.min_confidence", 0.5),
             ("understand.client.MAX_STREAM_BYTES", 4 * 1024 * 1024),
@@ -1318,6 +1452,57 @@ class ProvisionalSettingsGuardDiscriminationTest(unittest.TestCase):
                     f"static register digit drift {label} must fail parity, got {violations!r}",
                 )
 
+    def test_mutation_register_unit_drift_fails_two_way_parity(self) -> None:
+        live_unit_cases = (
+            ("ps81_first_progress_minutes", 81, "first-progress6.0 seconds", "first-progress6.0 minutes"),
+            ("ps81_hard_timeout_minutes", 81, "hard timeout30.0 seconds", "hard timeout30.0 minutes"),
+            ("ps81_card_landing_minutes", 81, "card landing4.5 seconds", "card landing4.5 minutes"),
+            ("ps9_adapter_ms", 9, "10.0 / 300 s", "10.0 / 300 ms"),
+            ("ps9_lock_timeout_s", 9, "`lock_timeout` 250 ms", "`lock_timeout` 250 s"),
+            ("ps26_lock_timeout_s", 26, "RA-1's 250 ms", "RA-1's 250 s"),
+            ("ps20_ten_hours", 20, "ten minutes", "ten hours"),
+            ("ps2_first_progress_min", 2, "6.0 s", "6.0 min"),
+        )
+        for label, ps_num, old_sub, new_sub in live_unit_cases:
+            with self.subTest(case=label):
+                row = self.register_map[ps_num]
+                self.assertIn(old_sub, row.cells[1])
+                drifted_cell = row.cells[1].replace(old_sub, new_sub, 1)
+                mutated_map = dict(self.register_map)
+                mutated_map[ps_num] = RegisterRow(
+                    row.line_no,
+                    row.ps_num,
+                    row.raw_id,
+                    (row.cells[0], drifted_cell) + row.cells[2:],
+                )
+                violations = check_live_parity(mutated_map, self.live_values)
+                self.assertTrue(
+                    any(f"PS-{ps_num}" in v for v in violations),
+                    f"register unit drift {label} must fail live parity, got {violations!r}",
+                )
+
+        static_unit_cases = (
+            ("ps23_days_to_weeks", 23, "7 days", "7 weeks"),
+            ("ps24_min_to_hours", 24, "`oncall_page_ack` 30 min", "`oncall_page_ack` 30 hours"),
+        )
+        for label, ps_num, old_sub, new_sub in static_unit_cases:
+            with self.subTest(case=label):
+                row = self.register_map[ps_num]
+                self.assertIn(old_sub, row.cells[1])
+                drifted_cell = row.cells[1].replace(old_sub, new_sub, 1)
+                mutated_map = dict(self.register_map)
+                mutated_map[ps_num] = RegisterRow(
+                    row.line_no,
+                    row.ps_num,
+                    row.raw_id,
+                    (row.cells[0], drifted_cell) + row.cells[2:],
+                )
+                violations = check_static_source_parity(mutated_map)
+                self.assertTrue(
+                    any(f"PS-{ps_num}" in v for v in violations),
+                    f"static register unit drift {label} must fail parity, got {violations!r}",
+                )
+
     def test_mutation_non_positive_non_finite_or_bool_constant_fails_bounds(self) -> None:
         for label, key, bad_val in (
             ("zero", "worker.BEAT_SECONDS", 0),
@@ -1327,6 +1512,8 @@ class ProvisionalSettingsGuardDiscriminationTest(unittest.TestCase):
             ("bool_as_int", "notify.send.RESENDS_ON_AMBIGUITY", True),
             ("zero_timedelta", "page_delivery.LEASE", timedelta(0)),
             ("empty_str", "page_delivery.BACKUP_ACK", "   "),
+            ("zero_lock_ms", "notify.living_audience.RECORD_LOCK_TIMEOUT", "0ms"),
+            ("bad_lock_unit", "notify.living_audience.RECORD_LOCK_TIMEOUT", "250s"),
         ):
             with self.subTest(case=label):
                 mutated = dict(self.live_values)
