@@ -30,7 +30,7 @@ DEAN, OPS, OKAFOR = "dean-rivera", "ops-lead", "r-okafor"
 SHIELD_1, SHIELD_2 = "shield-officer", "shield-backup"
 SECOND = "r4-second-look"
 SOLO_SEAT = "solo-desk"
-EP_PRIMARY, EP_BACKUP = "+12015550171", "+12015550172"
+EP_PRIMARY, EP_BACKUP, EP_BACKUP_2 = "+12015550171", "+12015550172", "+12015550173"
 FIXED_NOW = datetime(2026, 12, 3, 2, 0, tzinfo=timezone.utc)
 APPEAL_OPENED = datetime(2026, 12, 2, 20, 0, tzinfo=timezone.utc)
 AFTER_HOURS = lambda _moment: "after_hours"  # noqa: E731
@@ -94,10 +94,11 @@ class _FakeConn:
         yield
 
 
-def _campus_state(*, default_contact=OPS, roster=None, operators=None,
-                  campus_wide=None, shields=None, contested=None,
-                  appeals=None, tasks=None, overdue_pages=None,
-                  existing_attempts=None, pages=None, deliveries=None):
+def _campus_state(*, default_contact=OPS, roster=None, roster_revision=1,
+                  operators=None, campus_wide=None, shields=None,
+                  contested=None, appeals=None, tasks=None,
+                  overdue_pages=None, existing_attempts=None, pages=None,
+                  deliveries=None):
     """Build an in-memory campus state that faithfully evaluates the SQL
     predicates used by `paging.sweep_pages` and `page_delivery.deliver_due`."""
     roster = dict(roster) if roster is not None else {
@@ -169,8 +170,28 @@ def _campus_state(*, default_contact=OPS, roster=None, operators=None,
         eligible.sort(key=lambda item: (item[0], item[1], item[2]))
         return [(eligible[0][2],)]
 
+    def _eval_roster_eligibility(sql, params):
+        state["contact_sql"].append((sql, params))
+        target = next((a for a in appeals
+                       if str(a["appeal_id"]) == str(params.get("appeal"))),
+                      None)
+        anchored = bool(target and target["anchored"]) if target is not None else True
+        active_contested = contested if anchored else set()
+
+        def _ok(slot_name):
+            if slot_name not in roster:
+                return False
+            ref = roster[slot_name][0]
+            return (operators.get(ref) is True
+                    and ref not in active_contested
+                    and ref not in shields)
+
+        return [(_ok("primary"), _ok("backup"))]
+
     def dispatch(sql, params):
         if sql.startswith(("WITH contested AS (", "WITH target AS (")):
+            if "eligible AS (" in sql:
+                return _eval_roster_eligibility(sql, params)
             return _eval_appeal_contact(sql, params)
         if sql == "SELECT spine.current_tenant()":
             return [(T1,)]
@@ -193,6 +214,8 @@ def _campus_state(*, default_contact=OPS, roster=None, operators=None,
         if "FROM spine.oncall_roster r WHERE r.tenant_id = %s AND r.slot = 'backup'" in sql:
             if "backup" not in roster:
                 return []
+            if "SELECT r.revision, r.seat_ref" in sql:
+                return [(roster_revision, roster["backup"][0])]
             if "SELECT r.seat_ref" in sql:
                 return [(roster["backup"][0],)]
             return [(1,)]
@@ -292,12 +315,21 @@ def _campus_state(*, default_contact=OPS, roster=None, operators=None,
         if "FROM spine.oncall_roster r WHERE r.tenant_id = %s AND r.slot = 'primary'" in sql:
             if "primary" not in roster:
                 return []
-            return [(1, roster["primary"][0], roster["primary"][1])]
+            return [(roster_revision, roster["primary"][0], roster["primary"][1])]
         if "FROM spine.oncall_roster r WHERE r.tenant_id = %s AND r.revision = %s AND r.slot = 'backup'" in sql:
             if "backup" not in roster:
                 return []
             return [(roster["backup"][0], roster["backup"][1])]
         if "FROM spine.pages p WHERE p.tenant_id = %s AND p.acked_at IS NULL" in sql and "page_delivery_attempts" in sql:
+            if "p.subject_id" in sql:
+                return [(p["page_id"], p["subject_kind"], p["subject_id"],
+                         p["contact_ref"])
+                        for p in pages
+                        if ("p.stale_sealed_at IS NULL" not in sql
+                            or p.get("stale_sealed_at") is None)
+                        and not any(a["page_id"] == p["page_id"]
+                                    and a.get("try_no", 1) == 1
+                                    for a in existing_attempts)]
             if "p.subject_kind" in sql:
                 return [(p["page_id"], p["subject_kind"], p["contact_ref"])
                         for p in pages
@@ -306,7 +338,13 @@ def _campus_state(*, default_contact=OPS, roster=None, operators=None,
                                    for a in existing_attempts)]
             return [(p["page_id"],) for p in pages]
         if "SELECT acked_at, stale_sealed_at FROM spine.pages" in sql:
-            return [(None, None)]
+            pid = params[1]
+            page = next((p for p in pages if p["page_id"] == pid), None)
+            return [(None, page.get("stale_sealed_at") if page else None)]
+        if "SELECT p.subject_kind, p.subject_id FROM spine.pages p" in sql:
+            pid = params[1]
+            page = next((p for p in pages if p["page_id"] == pid), None)
+            return [(page["subject_kind"], page["subject_id"])] if page else []
         if sql.startswith("INSERT INTO spine.page_delivery_attempts "):
             attempt_id, slot, try_no, revision = params[0], params[1], params[2], params[3]
             page_id = params[9]
@@ -321,9 +359,16 @@ def _campus_state(*, default_contact=OPS, roster=None, operators=None,
             # Enforce the exact SQL admission gates present in `sql`.
             if slot == "primary":
                 un_esc = d is None
+                if un_esc and "p.stale_sealed_at IS NULL" in sql:
+                    if page.get("stale_sealed_at") is not None:
+                        un_esc = False
                 if un_esc and "a.slot = 'backup'" in sql:
                     if any(a["page_id"] == page_id and a["slot"] == "backup"
                            for a in all_attempts):
+                        un_esc = False
+                if un_esc and "p.subject_kind <> 'appeal_unanswered'" in sql:
+                    p_ok, b_ok = params[11], params[12]
+                    if page["subject_kind"] == APPEAL_KIND and not (p_ok or not b_ok):
                         un_esc = False
                 esc_retry = (try_no == 2 and d is not None
                              and d["phase"] == "backup")
@@ -337,13 +382,22 @@ def _campus_state(*, default_contact=OPS, roster=None, operators=None,
                     "p.subject_kind = 'appeal_unanswered'" in sql
                     and page["subject_kind"] == APPEAL_KIND
                     and d is None
-                    and "backup" in roster
-                    and roster["backup"][0] == page["contact_ref"]
                 )
+                if un_esc_ok and "p.stale_sealed_at IS NULL" in sql:
+                    if page.get("stale_sealed_at") is not None:
+                        un_esc_ok = False
                 if un_esc_ok and "a.slot = 'primary'" in sql:
                     if any(a["page_id"] == page_id and a["slot"] == "primary"
                            for a in all_attempts):
                         un_esc_ok = False
+                if un_esc_ok:
+                    if "r.seat_ref = p.contact_ref" in sql:
+                        if "backup" not in roster or roster["backup"][0] != page["contact_ref"]:
+                            un_esc_ok = False
+                    elif "AND NOT %s AND %s" in sql:
+                        p_ok, b_ok = params[-2], params[-1]
+                        if not (not p_ok and b_ok):
+                            un_esc_ok = False
                 if not (esc_ok or un_esc_ok):
                     return []
             state["attempts_written"].append({
@@ -639,16 +693,20 @@ class AppealPageSeatSelectionTest(unittest.TestCase):
         # un-escalated appeal_unanswered page; racing Worker 2 trying slot='primary'
         # (e.g., after a roster rotation) must acquire FOR UPDATE on spine.pages first
         # and then be blocked by the opposite-slot NOT EXISTS guard (0 sends).
+        a_race = self._appeal(anchored=True, routed_to=None)
         page_id = str(uuid.uuid4())
         page = {
             "page_id": page_id, "subject_kind": APPEAL_KIND,
-            "subject_id": str(uuid.uuid4()), "card_id": str(uuid.uuid4()),
+            "subject_id": a_race["appeal_id"], "card_id": a_race["card_id"],
             "contact_ref": OKAFOR, "ack_deadline": FIXED_NOW + timedelta(minutes=30),
         }
         conn1, state1 = _campus_state(
             default_contact=OPS,
-            roster={"primary": (OPS, EP_PRIMARY),
+            roster={"primary": (DEAN, EP_PRIMARY),
                     "backup": (OKAFOR, EP_BACKUP)},
+            roster_revision=2,
+            contested={OPS},
+            appeals=[a_race],
             pages=[page],
             existing_attempts=[{
                 "attempt_id": str(uuid.uuid4()), "page_id": page_id,
@@ -679,11 +737,14 @@ class AppealPageSeatSelectionTest(unittest.TestCase):
 
         # Direction 2: Worker 1 already committed try_no=1 on slot='primary';
         # racing Worker 2 trying slot='backup' on the same un-escalated appeal page
-        # must be blocked by the opposite-slot NOT EXISTS guard (0 sends).
+        # (with primary=OPS contested and backup=OKAFOR eligible so ONLY the
+        # opposite-slot guard blocks it) must be blocked (0 sends).
         conn2, state2 = _campus_state(
             default_contact=OPS,
             roster={"primary": (OPS, EP_PRIMARY),
                     "backup": (OKAFOR, EP_BACKUP)},
+            contested={OPS},
+            appeals=[a_race],
             pages=[page],
             existing_attempts=[{
                 "attempt_id": str(uuid.uuid4()), "page_id": page_id,
@@ -704,11 +765,12 @@ class AppealPageSeatSelectionTest(unittest.TestCase):
         self.assertEqual(state2["attempts_written"], [])
 
     def test_step6_backup_unknown_resend_admits_un_escalated_appeal_and_guards_roster_revision(self):
+        a_step6 = self._appeal(anchored=True, routed_to=None)
         page_id = str(uuid.uuid4())
         first_attempt = uuid.uuid4()
         page = {
             "page_id": page_id, "subject_kind": APPEAL_KIND,
-            "subject_id": str(uuid.uuid4()), "card_id": str(uuid.uuid4()),
+            "subject_id": a_step6["appeal_id"], "card_id": a_step6["card_id"],
             "contact_ref": OKAFOR, "ack_deadline": FIXED_NOW + timedelta(minutes=30),
         }
         unknown_backup_try1 = {
@@ -723,6 +785,8 @@ class AppealPageSeatSelectionTest(unittest.TestCase):
             default_contact=OPS,
             roster={"primary": (OPS, EP_PRIMARY),
                     "backup": (OKAFOR, EP_BACKUP)},
+            contested={OPS},
+            appeals=[a_step6],
             pages=[page],
             existing_attempts=[unknown_backup_try1],
             deliveries=[],
@@ -818,6 +882,222 @@ class AppealPageSeatSelectionTest(unittest.TestCase):
         self.assertEqual(len(for_share), 3)
         for sql in for_share:
             self.assertNotIn("created_at", sql)
+
+    def test_attempt_open_refuses_un_escalated_try1_once_stale_sealed_at_is_set(self):
+        # [P0]: `_stale_arm` commits `stale_sealed_at = now()` before
+        # `escalate_due` writes `spine.page_deliveries`. An in-flight worker
+        # entering `_attempt_open` for an un-escalated try 1 (on EITHER backup
+        # or primary) must be refused by `p.stale_sealed_at IS NULL` so it
+        # never strands the escalated backup behind UNIQUE(tenant, page, slot, try_no).
+        a = self._appeal(anchored=True, routed_to=None)
+        page_id = str(uuid.uuid4())
+        stale_page = {
+            "page_id": page_id, "subject_kind": APPEAL_KIND,
+            "subject_id": a["appeal_id"], "card_id": a["card_id"],
+            "contact_ref": OKAFOR,
+            "ack_deadline": FIXED_NOW - timedelta(minutes=1),
+            "stale_sealed_at": FIXED_NOW,
+        }
+        # 1. Backup un-escalated try 1 refused when stale_sealed_at IS NOT NULL.
+        conn_b, state_b = _campus_state(
+            default_contact=OPS,
+            roster={"primary": (OPS, EP_PRIMARY),
+                    "backup": (OKAFOR, EP_BACKUP)},
+            contested={OPS},
+            appeals=[a],
+            pages=[stale_page],
+        )
+        wire_b = _FakeWire()
+        page_delivery._attempt(
+            conn_b, page_delivery._counts(), tenant_id=T1, wire=wire_b,
+            wire_name="fake", page_id=page_id, slot="backup", try_no=1,
+            revision=1, client_ref=uuid.uuid4(), endpoint=EP_BACKUP,
+            judgment=page_delivery.Judgment(clock=lambda: 0.0),
+        )
+        self.assertEqual(wire_b.sent, [],
+                         "backup try 1 sent after stale_sealed_at was set")
+        self.assertEqual(state_b["attempts_written"], [])
+        ins_b = next(s for s, _ in state_b["queries"]
+                     if s.startswith("INSERT INTO spine.page_delivery_attempts "))
+        self.assertIn("p.stale_sealed_at IS NULL", ins_b)
+
+        # 2. Primary un-escalated try 1 refused when stale_sealed_at IS NOT NULL.
+        conn_p, state_p = _campus_state(
+            default_contact=OPS,
+            roster={"primary": (OPS, EP_PRIMARY),
+                    "backup": (DEAN, EP_BACKUP)},
+            contested=set(),
+            appeals=[a],
+            pages=[{**stale_page, "contact_ref": OPS}],
+        )
+        wire_p = _FakeWire()
+        page_delivery._attempt(
+            conn_p, page_delivery._counts(), tenant_id=T1, wire=wire_p,
+            wire_name="fake", page_id=page_id, slot="primary", try_no=1,
+            revision=1, client_ref=uuid.uuid4(), endpoint=EP_PRIMARY,
+            judgment=page_delivery.Judgment(clock=lambda: 0.0),
+        )
+        self.assertEqual(wire_p.sent, [],
+                         "primary try 1 sent after stale_sealed_at was set")
+        self.assertEqual(state_p["attempts_written"], [])
+
+    def test_stale_cascade_refuses_contested_shield_or_inactive_roster_backup(self):
+        # [P1] #1: `_cascade` must verify the latest roster backup is active,
+        # non-shield, and uncontested on the appeal before sealing `backup`.
+        # (a) Eligible primary paged; latest roster backup (DEAN) is contested.
+        a1 = self._appeal(anchored=True, routed_to=OPS)
+        p1 = {
+            "page_id": str(uuid.uuid4()), "subject_kind": APPEAL_KIND,
+            "subject_id": a1["appeal_id"], "card_id": a1["card_id"],
+            "contact_ref": OPS, "ack_deadline": FIXED_NOW - timedelta(minutes=1),
+        }
+        conn1, state1 = _campus_state(
+            default_contact=OPS,
+            roster={"primary": (OPS, EP_PRIMARY),
+                    "backup": (DEAN, EP_BACKUP)},
+            contested={DEAN},
+            appeals=[a1],
+            overdue_pages=[p1],
+        )
+        paging.sweep_pages(conn1, tenant_id=T1, window_at=AFTER_HOURS,
+                           now=FIXED_NOW)
+        [seal1] = [e for e in state1["staged"]
+                   if e["literal"] == "page.stale_escalated"]
+        self.assertEqual(seal1["payload"]["cascade"], "none_configured",
+                         "stale appeal cascaded to contested backup DEAN")
+
+        # (b) Both primary (OPS) and backup (DEAN) contested; 3rd seat (SECOND)
+        # was paged -> must still seal none_configured, never cascading to DEAN.
+        a2 = self._appeal(anchored=True, routed_to=None)
+        p2 = {
+            "page_id": str(uuid.uuid4()), "subject_kind": APPEAL_KIND,
+            "subject_id": a2["appeal_id"], "card_id": a2["card_id"],
+            "contact_ref": SECOND, "ack_deadline": FIXED_NOW - timedelta(minutes=1),
+        }
+        conn2, state2 = _campus_state(
+            default_contact=OPS,
+            roster={"primary": (OPS, EP_PRIMARY),
+                    "backup": (DEAN, EP_BACKUP)},
+            contested={OPS, DEAN},
+            appeals=[a2],
+            overdue_pages=[p2],
+        )
+        paging.sweep_pages(conn2, tenant_id=T1, window_at=AFTER_HOURS,
+                           now=FIXED_NOW)
+        [seal2] = [e for e in state2["staged"]
+                   if e["literal"] == "page.stale_escalated"]
+        self.assertEqual(seal2["payload"]["cascade"], "none_configured")
+
+        # (c) Shield seat on backup (even for an un-anchored appeal) -> none_configured.
+        a3 = self._appeal(anchored=False, routed_to=OPS)
+        p3 = {
+            "page_id": str(uuid.uuid4()), "subject_kind": APPEAL_KIND,
+            "subject_id": a3["appeal_id"], "card_id": a3["card_id"],
+            "contact_ref": OPS, "ack_deadline": FIXED_NOW - timedelta(minutes=1),
+        }
+        conn3, state3 = _campus_state(
+            default_contact=OPS,
+            roster={"primary": (OPS, EP_PRIMARY),
+                    "backup": (SHIELD_1, EP_BACKUP)},
+            contested=set(),
+            appeals=[a3],
+            overdue_pages=[p3],
+        )
+        paging.sweep_pages(conn3, tenant_id=T1, window_at=AFTER_HOURS,
+                           now=FIXED_NOW)
+        [seal3] = [e for e in state3["staged"]
+                   if e["literal"] == "page.stale_escalated"]
+        self.assertEqual(seal3["payload"]["cascade"], "none_configured")
+
+        # (d) Inactive operator on backup -> none_configured.
+        conn4, state4 = _campus_state(
+            default_contact=OPS,
+            roster={"primary": (OPS, EP_PRIMARY),
+                    "backup": (DEAN, EP_BACKUP)},
+            operators={OPS: True, DEAN: False, OKAFOR: True,
+                       SHIELD_1: True, SHIELD_2: True},
+            contested=set(),
+            appeals=[a1],
+            overdue_pages=[p1],
+        )
+        paging.sweep_pages(conn4, tenant_id=T1, window_at=AFTER_HOURS,
+                           now=FIXED_NOW)
+        [seal4] = [e for e in state4["staged"]
+                   if e["literal"] == "page.stale_escalated"]
+        self.assertEqual(seal4["payload"]["cascade"], "none_configured")
+
+        # (e) Control: active, non-shield, uncontested backup -> `backup`.
+        conn5, state5 = _campus_state(
+            default_contact=OPS,
+            roster={"primary": (OPS, EP_PRIMARY),
+                    "backup": (DEAN, EP_BACKUP)},
+            contested=set(),
+            appeals=[a1],
+            overdue_pages=[p1],
+        )
+        paging.sweep_pages(conn5, tenant_id=T1, window_at=AFTER_HOURS,
+                           now=FIXED_NOW)
+        [seal5] = [e for e in state5["staged"]
+                   if e["literal"] == "page.stale_escalated"]
+        self.assertEqual(seal5["payload"]["cascade"], "backup")
+
+    def test_roster_rotation_before_try1_delivers_to_new_eligible_backup_never_barred_primary(self):
+        # [P1] #2: Page written under R1 (primary=OPS contested, backup=OKAFOR
+        # -> contact_ref=OKAFOR). Before try 1, roster rotates to R2
+        # (primary=OPS STILL contested, backup=DEAN eligible at EP_BACKUP_2).
+        # deliver_due + _attempt_open must evaluate R2 eligibility directly
+        # against subject_id and deliver try 1 to DEAN (EP_BACKUP_2), never
+        # waking barred OPS (EP_PRIMARY).
+        a = self._appeal(anchored=True, routed_to=None)
+        page_id = str(uuid.uuid4())
+        page = {
+            "page_id": page_id, "subject_kind": APPEAL_KIND,
+            "subject_id": a["appeal_id"], "card_id": a["card_id"],
+            "contact_ref": OKAFOR,
+            "ack_deadline": FIXED_NOW + timedelta(minutes=30),
+        }
+        conn, state = _campus_state(
+            default_contact=OPS,
+            roster={"primary": (OPS, EP_PRIMARY),
+                    "backup": (DEAN, EP_BACKUP_2)},
+            roster_revision=2,
+            contested={OPS},
+            appeals=[a],
+            pages=[page],
+        )
+        wire = _FakeWire()
+        out = page_delivery.deliver_due(
+            conn, tenant_id=T1, wire=wire,
+            judgment=page_delivery.Judgment(clock=lambda: 0.0))
+        self.assertEqual(out["accepted"], 1)
+        self.assertEqual([m[0] for m in wire.sent], [EP_BACKUP_2],
+                         "roster rotation woke barred primary instead of R2 backup")
+        self.assertEqual(
+            (state["attempts_written"][0]["slot"],
+             state["attempts_written"][0]["revision"]),
+            ("backup", 2))
+
+        # Direct `_attempt_open` guard: a stale worker trying `slot='primary'`
+        # on R2 while R2.primary is barred and R2.backup is eligible must be refused.
+        conn2, state2 = _campus_state(
+            default_contact=OPS,
+            roster={"primary": (OPS, EP_PRIMARY),
+                    "backup": (DEAN, EP_BACKUP_2)},
+            roster_revision=2,
+            contested={OPS},
+            appeals=[a],
+            pages=[page],
+        )
+        wire2 = _FakeWire()
+        page_delivery._attempt(
+            conn2, page_delivery._counts(), tenant_id=T1, wire=wire2,
+            wire_name="fake", page_id=page_id, slot="primary", try_no=1,
+            revision=2, client_ref=uuid.uuid4(), endpoint=EP_PRIMARY,
+            judgment=page_delivery.Judgment(clock=lambda: 0.0),
+        )
+        self.assertEqual(wire2.sent, [],
+                         "_attempt_open allowed barred primary despite eligible backup")
+        self.assertEqual(state2["attempts_written"], [])
 
 
 if __name__ == "__main__":

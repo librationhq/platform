@@ -114,13 +114,60 @@ def _ack_minutes(cur) -> int:
     return row[0]["minutes"]
 
 
+def appeal_roster_eligibility(cur, *, tenant_id: str, appeal_id: str,
+                              revision: int) -> tuple[bool, bool]:
+    """Whether `revision`'s `primary` and `backup` seats may each act on
+    `appeal_id` (active in `spine.operators`, not a shield seat, and not
+    contested on an anchored report; issue #730, DD-019).
+
+    Reads `spine.appeals` wholly inside SQL — never loading
+    `spine.appeals.created_at` into Python (#634 D4) — and reuses
+    `appeal._contested_sql`, `appeal._opened_seq_sql`,
+    `appeal._NON_CONTESTED_ACTS`, and `roles.SHIELD_SEATS` without copying."""
+    from packages.spine.appeal import (
+        _NON_CONTESTED_ACTS, _contested_sql, _opened_seq_sql)
+    from packages.spine.roles import SHIELD_SEATS
+    cur.execute(
+        "WITH target AS ("
+        "  SELECT a.appeal_id, a.card_id, "
+        "         a.concerns ? 'report_id' AS anchored, a.created_at "
+        "  FROM spine.appeals a "
+        "  WHERE a.tenant_id = %(t)s AND a.appeal_id = %(appeal)s"
+        "), contested AS ("
+        "  SELECT k.handle FROM target t CROSS JOIN LATERAL ("
+        + _contested_sql("CASE WHEN t.anchored THEN t.card_id END",
+                         "t.created_at",
+                         _opened_seq_sql("t.appeal_id::text"))
+        + ") k"
+        "), roster AS ("
+        "  SELECT r.slot, r.seat_ref FROM spine.oncall_roster r "
+        "  WHERE r.tenant_id = %(t)s AND r.revision = %(rev)s"
+        "), eligible AS ("
+        "  SELECT r.slot FROM roster r JOIN spine.operators o "
+        "    ON o.tenant_id = %(t)s AND o.handle = r.seat_ref "
+        "   AND o.active "
+        "  WHERE NOT EXISTS (SELECT 1 FROM contested k "
+        "    WHERE k.handle = o.handle) "
+        "    AND o.handle NOT IN (" + SHIELD_SEATS + ")"
+        ") "
+        "SELECT EXISTS (SELECT 1 FROM eligible WHERE slot = 'primary'), "
+        "       EXISTS (SELECT 1 FROM eligible WHERE slot = 'backup')",
+        {"t": tenant_id, "appeal": str(appeal_id), "rev": revision,
+         "non_contested": _NON_CONTESTED_ACTS})
+    row = cur.fetchone()
+    return (bool(row[0]), bool(row[1])) if row is not None else (False, False)
+
+
 def _cascade(cur, tenant_id: str, *, page_id=None,
              subject_kind: str | None = None,
+             subject_id=None,
              contact_ref: str | None = None) -> str:
     """What the stale seal may truthfully say: `backup` when the campus's
-    newest on-call roster revision names a backup seat and this page has
-    not already started on the backup (issue #730, DD-019), else
-    `none_configured`. A pure read on the sweep's own cursor."""
+    newest on-call roster revision names a backup seat, this page has not
+    already started on the backup, and — for `appeal_unanswered` — that
+    backup seat may act on the appeal (active, non-shield, uncontested;
+    issue #730, DD-019), else `none_configured`. A pure read on the sweep's
+    own cursor."""
     if page_id is not None:
         cur.execute(
             "SELECT 1 FROM spine.page_delivery_attempts a "
@@ -130,15 +177,24 @@ def _cascade(cur, tenant_id: str, *, page_id=None,
         if cur.fetchone() is not None:
             return "none_configured"
     cur.execute(
-        "SELECT r.seat_ref FROM spine.oncall_roster r WHERE r.tenant_id = %s "
-        "  AND r.slot = 'backup' AND r.revision = (SELECT max(m.revision) "
+        "SELECT r.revision, r.seat_ref FROM spine.oncall_roster r "
+        "WHERE r.tenant_id = %s AND r.slot = 'backup' "
+        "  AND r.revision = (SELECT max(m.revision) "
         "    FROM spine.oncall_roster m WHERE m.tenant_id = %s)",
         (tenant_id, tenant_id))
     row = cur.fetchone()
     if row is None:
         return "none_configured"
-    if subject_kind == APPEAL_KIND and contact_ref == row[0]:
-        return "none_configured"
+    rev, backup_seat = row
+    if subject_kind == APPEAL_KIND:
+        if contact_ref == backup_seat:
+            return "none_configured"
+        if subject_id is not None:
+            _primary_ok, backup_ok = appeal_roster_eligibility(
+                cur, tenant_id=tenant_id, appeal_id=str(subject_id),
+                revision=rev)
+            if not backup_ok:
+                return "none_configured"
     return "backup"
 
 
@@ -295,6 +351,7 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
                         "cascade": _cascade(
                             cur, tenant_id, page_id=page_id,
                             subject_kind=subject_kind,
+                            subject_id=subject_id,
                             contact_ref=page_contact),
                         "_actor": {"type": "system_job",
                                    "ref": "paging.sweep"}}
