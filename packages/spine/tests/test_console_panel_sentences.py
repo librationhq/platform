@@ -905,7 +905,13 @@ function stripTsxComments(src, collapseEmptyJsx) {
   function flushJsxUpTo(limit) {
     while (jIdx < rawJsxText.length && rawJsxText[jIdx][1] <= limit) {
       const [js, je] = rawJsxText[jIdx++];
-      jsxTextSpans.push([js + delta, je + delta]);
+      const ns = js + delta;
+      const ne = je + delta;
+      if (jsxTextSpans.length > 0 && jsxTextSpans[jsxTextSpans.length - 1][1] === ns) {
+        jsxTextSpans[jsxTextSpans.length - 1][1] = ne;
+      } else {
+        jsxTextSpans.push([ns, ne]);
+      }
     }
   }
   for (const [s, e, repl] of edits) {
@@ -1105,35 +1111,61 @@ _RETURN_PAREN = re.compile(r"\breturn\s*\(")
 _JS_ESCAPE = re.compile(
     r"\\(?:"
     r"\\"
+    r"|(?:\r\n|[\r\n\u2028\u2029])"
     r"|u\{([0-9A-Fa-f]+)\}"
-    r"|u([Dd][89AaBb][0-9A-Fa-f]{2})\\u([Dd][CcDdEeFf][0-9A-Fa-f]{2})"
     r"|u([0-9A-Fa-f]{4})"
     r"|x([0-9A-Fa-f]{2})"
+    r"|([^nrtbfv0'\"`\\ux\r\n\u2028\u2029])"
     r")"
 )
 
 
+def _fold_utf16_surrogates(text: str) -> str:
+    """Fold adjacent UTF-16 high/low surrogate code points into their single
+    astral scalar value (matching JS/TS UTF-16 string semantics)."""
+    out: list[str] = []
+    i, n = 0, len(text)
+    while i < n:
+        hi = ord(text[i])
+        if 0xD800 <= hi <= 0xDBFF and i + 1 < n:
+            lo = ord(text[i + 1])
+            if 0xDC00 <= lo <= 0xDFFF:
+                out.append(chr(0x10000 + ((hi - 0xD800) << 10) + (lo - 0xDC00)))
+                i += 2
+                continue
+        out.append(text[i])
+        i += 1
+    return "".join(out)
+
+
 def _decode_js_escapes(text: str) -> str:
-    """Decode JS/TS Unicode (`\\uXXXX`, surrogate pairs, `\\u{X}`) and hex
-    (`\\xXX`) escape sequences without disturbing escaped backslashes (`\\\\`)."""
+    """Decode JS/TS Unicode (`\\uXXXX`, `\\u{X}`, and UTF-16 surrogate pairs in
+    any escape form), hex (`\\xXX`), line continuations (`\\` + line
+    terminator), and non-special identity escapes (`\\E` -> `E`), without
+    disturbing escaped backslashes (`\\\\`) or standard escapes (`\\n`, `\\r`,
+    `\\t`, `\\b`, `\\f`, `\\v`, `\\0`, `\\'`, `\\"`, `` \\` ``)."""
     if "\\" not in text:
         return text
 
     def repl(match: re.Match) -> str:
-        braced, hi, lo, u4, x2 = match.groups()
+        braced, u4, x2, ident = match.groups()
         if braced is not None:
             cp = int(braced, 16)
             return chr(cp) if cp <= 0x10FFFF else match.group(0)
-        if hi is not None and lo is not None:
-            cp = 0x10000 + ((int(hi, 16) - 0xD800) << 10) + (int(lo, 16) - 0xDC00)
-            return chr(cp)
         if u4 is not None:
             return chr(int(u4, 16))
         if x2 is not None:
             return chr(int(x2, 16))
-        return match.group(0)
+        if ident is not None:
+            return ident
+        if match.group(0) == "\\\\":
+            return match.group(0)
+        return ""
 
-    return _JS_ESCAPE.sub(repl, text)
+    decoded = _JS_ESCAPE.sub(repl, text)
+    if any(0xD800 <= ord(ch) <= 0xDBFF for ch in decoded):
+        return _fold_utf16_surrogates(decoded)
+    return decoded
 
 
 def _has_visible_word(text: str) -> bool:
@@ -1154,31 +1186,71 @@ def _arrow_block(
 ) -> str:
     """From `at` (a `<` opening a JSX expression) to where that expression
     ends: the closer of whatever construct holds it, or a `;` at its own
-    nesting level. String literals and comment-shaped `JsxText` spans (plus
-    `)` / `]` / quotes inside any `JsxText`) are skipped, so brackets or
-    semicolons inside comment-shaped JSX text cannot end the block early while
-    preserving exact pinned docket boundaries on non-comment prose.
+    nesting level. JS nesting/quotes (`depth`/`quote`) are tracked separately
+    from `JsxText` nesting/quotes/comment-shaped prose (`jsx_depth`/
+    `jsx_quote`/`jsx_block_comment`/`jsx_line_comment`), so brackets, quotes,
+    and comment-shaped prose inside `JsxText` (including across sibling tags
+    or adjacent spans merged after empty JSX comment collapse) protect `;` and
+    closers inside `JsxText`, while unclosed apostrophes or unbalanced parens
+    in `JsxText` never leak out past closing tags and bare top-level `;` in
+    non-comment prose preserves exact pinned docket boundaries.
     """
     j, depth, quote = at, 0, ""
+    jsx_depth, jsx_quote = 0, ""
+    jsx_block_comment = False
+    jsx_line_comment = False
     k, n_spans = 0, len(jsx_text_spans)
     while j < len(body):
         in_jsx_text = False
+        span_end = 0
         if not quote and n_spans:
             while k < n_spans and jsx_text_spans[k][1] <= j:
                 k += 1
             if k < n_spans and jsx_text_spans[k][0] <= j:
-                s, e = jsx_text_spans[k]
-                if "/*" in body[s:e] or "//" in body[s:e]:
-                    j = e
-                    continue
                 in_jsx_text = True
+                span_end = jsx_text_spans[k][1]
         ch = body[j]
         if in_jsx_text:
-            if ch == ";" and not depth:
+            if jsx_block_comment:
+                if j + 1 < span_end and body[j:j + 2] == "*/":
+                    jsx_block_comment = False
+                    j += 2
+                    continue
+                j += 1
+                continue
+            if jsx_line_comment:
+                if ch in "\n\r\u2028\u2029":
+                    jsx_line_comment = False
+                j += 1
+                continue
+            if j + 1 < span_end and body[j:j + 2] == "/*":
+                jsx_block_comment = True
+                j += 2
+                continue
+            if j + 1 < span_end and body[j:j + 2] == "//":
+                jsx_line_comment = True
+                j += 2
+                continue
+            if jsx_quote:
+                if ch == "\\" and j + 1 < span_end:
+                    j += 2
+                    continue
+                if ch == jsx_quote:
+                    jsx_quote = ""
+            elif ch in "'\"`":
+                jsx_quote = ch
+            elif ch in "({[":
+                jsx_depth += 1
+            elif ch in ")}]":
+                if jsx_depth:
+                    jsx_depth -= 1
+            elif ch == ";" and not depth and not jsx_depth:
                 if not re.match(r"\s*(?:const\b|return\s+<)", body[j + 1:]):
                     break
             j += 1
             continue
+        if jsx_line_comment and ch in "\n\r\u2028\u2029":
+            jsx_line_comment = False
         if quote:
             if ch == "\\":
                 j += 1
@@ -1212,12 +1284,20 @@ def rendered(
     machinery, and a guard that reds on `const [reason, setReason]` is one
     the next reader loosens rather than obeys. Parens are counted with string
     literals and `JsxText` spans skipped, so a `(` or `)` inside a sentence or
-    comment-shaped JSX text cannot end the block early.
+    comment-shaped JSX text cannot end the block early, and prose like
+    `<p>Please return (your badge)</p>` inside `JsxText` is never mistaken for
+    a JS `return (` statement.
     """
     out, i = [], 0
     k, n_spans = 0, len(jsx_text_spans)
     while (m := _RETURN_PAREN.search(body, i)) is not None:
         at = m.start()
+        if n_spans:
+            while k < n_spans and jsx_text_spans[k][1] <= at:
+                k += 1
+            if k < n_spans and jsx_text_spans[k][0] <= at:
+                i = jsx_text_spans[k][1]
+                continue
         j, depth, quote = m.end(), 1, ""
         while j < len(body) and depth:
             if not quote and n_spans:
@@ -1270,8 +1350,11 @@ def human_strings(text: str) -> list[str]:
         # the row a reader would go and find.
         bare = _MACHINERY.sub(
             "", _LEXICON_CALL.sub("", _PUNCT_LITERAL.sub("", said)))
+        decoded_said = _LEADING_OPEN.sub(
+            "", _TRAILING_CLOSE.sub("", flat(_decode_js_escapes(raw)))
+        ).strip()
         decoded = "".join(
-            ch for ch in html.unescape(_decode_js_escapes(said))
+            ch for ch in html.unescape(decoded_said)
             if not _is_invisible_wording_char(ch))
         bare_decoded = _MACHINERY.sub(
             "", _LEXICON_CALL.sub("", _PUNCT_LITERAL.sub("", decoded)))
@@ -3073,8 +3156,10 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
             with self.subTest(literal_comment=snippet):
                 self.assertIn("Every campus has been reached.", human_strings(snippet))
 
-        # 2. `)` / `;` / `]` inside JsxText must never terminate rendered() /
-        # _arrow_block() early.
+        # 2. `)` / `;` / `]` inside JsxText (comment-shaped, bracketed, quoted,
+        # cross-tag, or adjacent after `{/* */}` collapse) must never terminate
+        # rendered() / _arrow_block() early, while unclosed apostrophes or
+        # unbalanced parens inside JsxText must not leak past closing tags.
         for snippet in (
             "function F() { return (<p>/* ) */ Every campus has been reached.</p>) }",
             "function F() { return (<div><p>/* ) */</p><p>Every campus has been reached.</p></div>) }",
@@ -3085,6 +3170,16 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
             "function Note() { return (<p>/* ) Every campus has been reached. */</p>) }",
             "function Note() { return (<p>// ) Every campus has been reached.\n</p>) }",
             "const Note = () => <>/* ; Every campus has been reached. */</>",
+            "const Note = () => <p>(x; Every campus has been reached.)</p>",
+            "const Note = () => <p>[x; Every campus has been reached.]</p>",
+            "const Note = () => <p>'x; Every campus has been reached.'</p>",
+            'const Note = () => <p>"x; Every campus has been reached."</p>',
+            "function Note() { return <p>(x; Every campus has been reached.)</p> }",
+            "const Note = () => <div><p>(a; b)</p><p>Every campus has been reached.</p></div>",
+            "const Note = () => <div><p>/* </p><p>; */ Every campus has been reached.</p></div>",
+            "const Note = () => <p>/* {/* */} ; */ Every campus has been reached.</p>",
+            "const Note = () => <p>(<b>x</b>; Every campus has been reached.)</p>",
+            "const Note = () => <div><p>// </p><p>; Every campus has been reached.</p></div>",
         ):
             with self.subTest(jsx_delimiter=snippet):
                 scanned = human_strings(snippet)
@@ -3092,6 +3187,20 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
                     any("Every campus has been reached." in s for s in scanned),
                     f"missed prose in {snippet!r}; got {scanned!r}",
                 )
+        self.assertEqual(
+            ["We're here"],
+            human_strings(
+                "const Note = () => <p>We're here</p>; "
+                "function Next() { const [x, setX] = useState<string>(null); return null; }"
+            ),
+        )
+        self.assertEqual(
+            ["Don't stop (now", "Leaked prose here."],
+            human_strings(
+                "const Note = () => <p>Don't stop (now</p>; "
+                "function Next() { return <p>Leaked prose here.</p>; }"
+            ),
+        )
 
         # 3. Empty JSX comment expressions render zero characters (no phantom
         # space splitting held words or unratified prose).
@@ -3124,12 +3233,12 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
             with self.subTest(late_slot=disguised), self.assertRaisesRegex(AssertionError, "wording"):
                 routine_docket_view("LateDisposition.tsx", late_slot)
 
-        # 5. JS Unicode/hex/surrogate-pair escapes & quoted decimal HTML entities
-        # in `human_strings`.
+        # 5. JS Unicode/hex/surrogate-pair escapes (including ES6 braced
+        # UTF-16 surrogate pairs), line continuations, identity escapes, &
+        # quoted decimal HTML entities in `human_strings`.
         for escaped_case in (
             r"function F() { return (<p>{'E\u2060v\u2060e\u2060r\u2060y\u2060o\u2060n\u2060e \u2060w\u2060a\u2060s \u2060r\u2060e\u2060a\u2060c\u2060h\u2060e\u2060d.'}</p>) }",
             r"function F() { return (<p>{`E\u{2060}v\u{2060}e\u{2060}r\u{2060}y\u{2060}o\u{2060}n\u{2060}e`}</p>) }",
-            r"function F() { return (<p>{'E\udb40\udd00v\udb40\udd00e\udb40\udd00r\udb40\udd00y\udb40\udd00o\udb40\udd00n\udb40\udd00e'}</p>) }",
             r"new Error('\x45\x76\x65\x72\x79\x6f\x6e\x65')",
             r"setRefused('E\u2060v\u2060e\u2060r\u2060y\u2060o\u2060n\u2060e')",
             r"<Entry said={'E\u2060v\u2060e\u2060r\u2060y\u2060o\u2060n\u2060e'} />",
@@ -3140,6 +3249,34 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
                     human_strings(escaped_case),
                     f"expected human_strings to flag {escaped_case!r}",
                 )
+        # Non-vacuous escape payloads: none of these raw literals match
+        # `[A-Za-z]{3,}` on their own, so catching them proves decoding works
+        # for braced UTF-16 surrogate pairs, line continuations, and identity
+        # escapes across JSX expressions, `new Error(...)`, and `setRefused(...)`.
+        for label, payload in (
+            ("braced_surrogate_pair", r"E\u{db40}\u{dd00}v\u{db40}\u{dd00}e\u{db40}\u{dd00}r\u{db40}\u{dd00}y\u{db40}\u{dd00}o\u{db40}\u{dd00}n\u{db40}\u{dd00}e"),
+            ("line_continuation_lf", "Ev\\\ner\\\nyo\\\nne"),
+            ("line_continuation_crlf_ls", "Ev\\\r\ner\\\u2028yo\\\u2029ne"),
+            ("identity_escape", r"\E\V\E\R\Y\O\N\E"),
+        ):
+            self.assertIsNone(
+                re.search(r"[A-Za-z]{3,}", payload),
+                f"test payload {label!r} must not match [A-Za-z]{{3,}} raw",
+            )
+            for host, snippet in (
+                ("jsx", f"function F() {{ return (<p>{{'{payload}'}}</p>) }}"),
+                ("error", f"new Error('{payload}')"),
+                ("refused", f"setRefused('{payload}')"),
+            ):
+                with self.subTest(non_vacuous_escape=f"{label}:{host}"):
+                    self.assertTrue(
+                        human_strings(snippet),
+                        f"expected human_strings to flag {label} in {host}",
+                    )
+        # Standard JS escapes and escaped backslashes are preserved (never
+        # mis-decoded into letters or invisible characters).
+        self.assertEqual([], human_strings(r"new Error('a\nb\tc\rd\be\ff\vg\0h')"))
+        self.assertEqual([], human_strings(r"new Error('\\u2060')"))
 
         # 6. Line terminators (`\r`, `\r\n`, `\u2028`, `\u2029`) preserve line
         # counts in `strip_js_comments`.
@@ -3186,6 +3323,22 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
             "function B() { const [x, setX] = useState<string>(null); return null; }"
         )
         self.assertEqual([], human_strings(astral_no_overshoot))
+
+        # 9. `rendered()` must ignore `return (` inside JsxText prose so it
+        # never swallows subsequent TypeScript code after `</p>;`.
+        prose_return_paren = (
+            "const Note = () => <p>Please return (your badge)</p>;\n"
+            "function Next() { const [x, setX] = useState<string>(null); return null; }"
+        )
+        self.assertEqual(["Please return (your badge)"], human_strings(prose_return_paren))
+        prose_return_paren_followed_by_render = (
+            "const Note = () => <p>Please return (your badge)</p>;\n"
+            "function Next() { return (<p>Every campus has been reached.</p>); }"
+        )
+        self.assertEqual(
+            {"Please return (your badge)", "Every campus has been reached."},
+            set(human_strings(prose_return_paren_followed_by_render)),
+        )
 
 
 if __name__ == "__main__":
