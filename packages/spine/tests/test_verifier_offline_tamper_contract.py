@@ -576,29 +576,63 @@ class OfflineVerifierTamperContractTest(unittest.TestCase):
         self.assertIn("SCOPED", res_sc.detail)
         self.assertTrue(proc_sc.stdout.startswith("GREEN (SCOPED):"))
 
-        # 1. Flipped L/R direction (both single-event and all-events flips).
+        # 1. Flipped L/R direction:
+        #    - single-event scoped bundle -> reaches no verified checkpoint
+        #    - two-event all-events flip -> reaches another root than the gap before it
+        single_flipped = copy.deepcopy(self._v2_scoped_bundle)
+        single_flipped["events"] = [single_flipped["events"][0]]
+        single_flipped["card_merkle"] = _build_card_merkle(single_flipped["events"])
+        s0 = single_flipped["events"][0]["tenant_path"][0]
+        s0[0] = "L" if s0[0] == "R" else "R"
+        res_sf, proc_sf = self._assert_lockstep(
+            single_flipped, ok=False, layer="chain", label="f3-flipped-direction-single"
+        )
+        self.assertIn("reaches no checkpoint", res_sf.detail)
+        self.assertIn("reaches no checkpoint", proc_sf.stdout)
+
         flipped = copy.deepcopy(self._v2_scoped_bundle)
         for ev in flipped["events"]:
             step0 = ev["tenant_path"][0]
             step0[0] = "L" if step0[0] == "R" else "R"
-        self._assert_lockstep(flipped, ok=False, layer="chain", label="f3-flipped-direction")
+        res_af, proc_af = self._assert_lockstep(
+            flipped, ok=False, layer="chain", label="f3-flipped-direction-all"
+        )
+        self.assertIn("reaches another root than the gap before it", res_af.detail)
+        self.assertIn("reaches another root than the gap before it", proc_af.stdout)
 
         # 2. Uppercase hex in tenant_path.
         upper = copy.deepcopy(self._v2_scoped_bundle)
         upper["events"][0]["tenant_path"][0][1] = upper["events"][0]["tenant_path"][0][1].upper()
-        self._assert_lockstep(upper, ok=False, layer="chain", label="f3-uppercase-hex")
+        res_up, proc_up = self._assert_lockstep(
+            upper, ok=False, layer="chain", label="f3-uppercase-hex"
+        )
+        self.assertIn("audit path cannot be read", res_up.detail)
+        self.assertIn("audit path cannot be read", proc_up.stdout)
 
         # 3. Malformed hex / step shapes.
+        #    For bad-side, clone the genuine path and mutate ONLY a real "R"
+        #    step to "X" (keeping the real sibling hash intact) so removing the
+        #    `step[0] in ("L", "R")` guard would fall into the `else` branch and
+        #    compute the real root.
+        bad_side_path = copy.deepcopy(self._v2_scoped_bundle["events"][0]["tenant_path"])
+        r_idx = next((i for i, st in enumerate(bad_side_path) if st[0] == "R"), None)
+        self.assertIsNotNone(r_idx, "expected a genuine 'R' step in baseline tenant_path")
+        bad_side_path[r_idx][0] = "X"
+
         bad_paths = [
             ("short-hex", [["L", "ab" * 31]]),
             ("non-hex", [["L", "g" * 64]]),
-            ("bad-side", [["X", "ab" * 32]]),
+            ("bad-side", bad_side_path),
             ("not-a-list", "not-a-path"),
         ]
         for tag, bad_path in bad_paths:
             mal = copy.deepcopy(self._v2_scoped_bundle)
             mal["events"][0]["tenant_path"] = bad_path
-            self._assert_lockstep(mal, ok=False, layer="chain", label=f"f3-malformed-{tag}")
+            res_m, proc_m = self._assert_lockstep(
+                mal, ok=False, layer="chain", label=f"f3-malformed-{tag}"
+            )
+            self.assertIn("audit path cannot be read", res_m.detail)
+            self.assertIn("audit path cannot be read", proc_m.stdout)
 
         # 4. Two gapped events reaching divergent verified tenant roots.
         five_events = _build_chain([
@@ -908,6 +942,30 @@ class OfflineVerifierTamperContractTest(unittest.TestCase):
             label="f5-human-route-rejected",
         )
 
+        # Out-of-bounds leaf_seq (not 0 < source_seq < seq) fails at source.
+        for idx, bad_seq in enumerate((0, 2, 3)):
+            bad_link = copy.deepcopy(select_ok)
+            bad_link["payload"]["leaf_seq"] = bad_seq
+            res_bl, proc_bl = self._assert_lockstep(
+                self._source_bundle([route_ok, bad_link], cp_num=64 + idx),
+                ok=False,
+                layer="source",
+                label=f"f5-bad-leaf-seq-{bad_seq}",
+            )
+            self.assertIn("invalid machine selection or routing link", res_bl.detail)
+            self.assertIn("invalid machine selection or routing link", proc_bl.stdout)
+
+        # Non-human actor_type on verification.class_selected fails at source.
+        sys_select = {**select_ok, "actor_type": "system_job", "actor_ref": "router-job"}
+        res_ss, proc_ss = self._assert_lockstep(
+            self._source_bundle([route_ok, sys_select], cp_num=67),
+            ok=False,
+            layer="source",
+            label="f5-non-human-selection-rejected",
+        )
+        self.assertIn("invalid machine selection or routing link", res_ss.detail)
+        self.assertIn("invalid machine selection or routing link", proc_ss.stdout)
+
     # ── F6: Malformed-row survival, MAX_DEPTH=100 DoS, injection escaping ─
     def test_f6_malformed_row_survival_depth_guard_and_injection_escaping(self):
         # 1. 1 valid + 1 malformed checkpoint stays GREEN with `malformed:` note.
@@ -1048,12 +1106,33 @@ class OfflineVerifierTamperContractTest(unittest.TestCase):
         t_canonical = copy.deepcopy(self._v1_bundle)
         t_canonical["events"][0]["payload"] = {"tampered": True}
 
-        t_canonical_type = copy.deepcopy(self._v1_bundle)
-        t_canonical_type["events"][0]["tenant_id"] = 42
+        # Genuinely re-derived bundle over non-string tenant_id=42 so canonical
+        # bytes, row_hash, card_merkle, and checkpoint are all self-consistent
+        # and ONLY string-type validation rejects it.
+        bad_type_events = _build_chain([
+            {"seq": 1, "card_id": _CARD_1, "tenant_id": 42, "payload": {"msg": "int tenant"}},
+        ])
+        t_canonical_type = {
+            "events": bad_type_events,
+            "card_merkle": _build_card_merkle(bad_type_events),
+            "checkpoints": [
+                _card_checkpoint(self._trusted_signer, bad_type_events, _CARD_1, cp_num=70)
+            ],
+        }
 
         t_chain = copy.deepcopy(self._v1_bundle)
         rh0 = t_chain["events"][0]["row_hash"]
         t_chain["events"][0]["row_hash"] = bytes([rh0[0] ^ 0xFF]) + rh0[1:]
+
+        # Spliced mid-chain prev_hash tamper (i = 1 > 0) with row_hash recomputed
+        # over the spliced prev_hash so linkage (not row_hash) is what breaks.
+        t_chain_splice = copy.deepcopy(self._v1_bundle)
+        p1 = t_chain_splice["events"][1]["prev_hash"]
+        spliced_prev = bytes([p1[0] ^ 0xFF]) + p1[1:]
+        t_chain_splice["events"][1]["prev_hash"] = spliced_prev
+        t_chain_splice["events"][1]["row_hash"] = hashlib.sha256(
+            spliced_prev + t_chain_splice["events"][1]["canonical_bytes"]
+        ).digest()
 
         t_merkle = copy.deepcopy(self._v1_bundle)
         lh0 = t_merkle["card_merkle"][0]["leaf_hash"]
@@ -1102,54 +1181,65 @@ class OfflineVerifierTamperContractTest(unittest.TestCase):
         head_mismatch = {"seq": 9, "row_hash": self._v1_bundle["events"][-1]["row_hash"]}
 
         matrix = [
-            ("green-v1", self._v1_bundle, True, None, None),
-            ("green-v2-sys", self._v2_sys_bundle, True, None, None),
-            ("green-v2-scoped", self._v2_scoped_bundle, True, None, None),
-            ("canonical-payload", t_canonical, False, "canonical", None),
-            ("canonical-type", t_canonical_type, False, "canonical", None),
-            ("chain-row-hash", t_chain, False, "chain", None),
-            ("truncation-head", self._v1_bundle, False, "truncation", head_mismatch),
-            ("merkle-leaf", t_merkle, False, "merkle", None),
-            ("timestamp-foreign-ca", t_timestamp, False, "timestamp", None),
-            ("coverage-v1-sys", t_coverage, False, "coverage", None),
-            ("source-bad-version", t_source, False, "source", None),
-            ("unusable-format-version", t_unusable, False, "unusable", None),
+            ("green-v1", self._v1_bundle, True, None, None, None),
+            ("green-v2-sys", self._v2_sys_bundle, True, None, None, None),
+            ("green-v2-scoped", self._v2_scoped_bundle, True, None, None, None),
+            ("canonical-payload", t_canonical, False, "canonical", None, None),
+            ("canonical-type", t_canonical_type, False, "canonical", None, "[tenant_id] not a string"),
+            ("chain-row-hash", t_chain, False, "chain", None, None),
+            ("chain-spliced-prev", t_chain_splice, False, "chain", None, "prev_hash is not the prior row's row_hash"),
+            ("truncation-head", self._v1_bundle, False, "truncation", head_mismatch, None),
+            ("merkle-leaf", t_merkle, False, "merkle", None, None),
+            ("timestamp-foreign-ca", t_timestamp, False, "timestamp", None, None),
+            ("coverage-v1-sys", t_coverage, False, "coverage", None, None),
+            ("source-bad-version", t_source, False, "source", None, None),
+            ("unusable-format-version", t_unusable, False, "unusable", None, None),
         ]
-        for name, bundle, expected_ok, expected_layer, head in matrix:
+        for name, bundle, expected_ok, expected_layer, head, must_contain in matrix:
             with self.subTest(case=name):
-                self._assert_lockstep(
+                res_row, proc_row = self._assert_lockstep(
                     bundle,
                     ok=expected_ok,
                     layer=expected_layer,
                     expected_head=head,
                     label=f"f7-{name}",
                 )
+                if must_contain is not None:
+                    self.assertIn(must_contain, res_row.detail)
+                    self.assertIn(must_contain, proc_row.stdout)
 
         # Re-assert every layer was exercised (subTest records without raising on its own).
-        seen_layers = {layer for _, _, _, layer, _ in matrix}
+        seen_layers = {layer for _, _, _, layer, _, _ in matrix}
         self.assertEqual(
             seen_layers,
             {None, "canonical", "chain", "truncation", "merkle", "timestamp",
              "coverage", "source", "unusable"},
         )
 
-        # AST independence: verifier/verify_libration_export.py imports zero
-        # `packages.*` or `spine` modules (stdlib only, no dynamic imports).
+        # AST independence: verifier/verify_libration_export.py imports ONLY the
+        # audited stdlib allowlist (matching test_third_party_verifier.py) and
+        # references zero dynamic import / code-execution primitives anywhere in
+        # its AST (including aliased references like `imp = __import__`).
         source = _CLI_PATH.read_text(encoding="utf-8")
         tree = ast.parse(source, filename=str(_CLI_PATH))
+        allowed_stdlib = {
+            "argparse", "base64", "binascii", "datetime", "hashlib", "json",
+            "re", "shutil", "subprocess", "sys", "tempfile", "pathlib",
+        }
+        forbidden_refs = {
+            "__import__", "__builtins__", "import_module",
+            "spec_from_file_location", "exec", "eval", "compile",
+        }
         imported_roots: set[str] = set()
         forbidden: list[str] = []
-        dynamic_imports: list[str] = []
-
-        forbidden_roots = ("packages", "spine", "importlib", "runpy", "builtins")
-        dynamic_names = {"__import__", "import_module", "spec_from_file_location"}
+        dynamic_refs: list[str] = []
 
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
                 for alias in node.names:
                     root = alias.name.split(".", 1)[0]
                     imported_roots.add(root)
-                    if root in forbidden_roots or root not in sys.stdlib_module_names:
+                    if root not in allowed_stdlib:
                         forbidden.append(alias.name)
             elif isinstance(node, ast.ImportFrom):
                 mod = node.module or ""
@@ -1158,21 +1248,26 @@ class OfflineVerifierTamperContractTest(unittest.TestCase):
                     forbidden.append(f".{mod}")
                 else:
                     imported_roots.add(root)
-                    if root in forbidden_roots or root not in sys.stdlib_module_names:
+                    if root not in allowed_stdlib:
                         forbidden.append(mod)
-            elif isinstance(node, ast.Call):
-                fn = node.func
-                if isinstance(fn, ast.Name) and fn.id in dynamic_names:
-                    dynamic_imports.append(fn.id)
-                elif isinstance(fn, ast.Attribute) and fn.attr in dynamic_names:
-                    dynamic_imports.append(fn.attr)
+            elif isinstance(node, ast.Name) and node.id in forbidden_refs:
+                dynamic_refs.append(node.id)
+            elif isinstance(node, ast.Attribute) and node.attr in forbidden_refs:
+                if not (
+                    node.attr == "compile"
+                    and isinstance(node.value, ast.Name)
+                    and node.value.id == "re"
+                ):
+                    dynamic_refs.append(node.attr)
 
-        self.assertTrue(
-            {"base64", "hashlib", "json", "subprocess"} <= imported_roots,
-            f"AST scan found unexpectedly few stdlib imports: {sorted(imported_roots)}",
+        self.assertEqual(
+            imported_roots,
+            allowed_stdlib,
+            f"CLI verifier import surface drifted (extra={imported_roots - allowed_stdlib}, "
+            f"missing={allowed_stdlib - imported_roots})",
         )
-        self.assertEqual(forbidden, [], f"CLI verifier imported non-stdlib/repo modules: {forbidden}")
-        self.assertEqual(dynamic_imports, [], f"CLI verifier used dynamic imports: {dynamic_imports}")
+        self.assertEqual(forbidden, [], f"CLI verifier imported disallowed modules: {forbidden}")
+        self.assertEqual(dynamic_refs, [], f"CLI verifier referenced dynamic import/exec primitives: {dynamic_refs}")
 
 
 if __name__ == "__main__":
