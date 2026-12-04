@@ -89,7 +89,7 @@ const SEAT = {
   handle: 'dean-rivera',
   display_name: 'Dean Rivera',
   tenant_id: 'campus-meridian-ridge',
-  seat: 'Meridian Ridge · desk Dean Rivera',
+  seat: 'Meridian Ridge · Dean Rivera',
 }
 const OTHER_SEAT = 'r-okafor'
 const NOTICE_OWNER = 'duty-safety-lead'
@@ -159,6 +159,15 @@ type WireOpenDispatch = Omit<OpenDispatch, 'pages'> & {
   pages: WireDispatchPage[]
 }
 
+/** Production `LedgerEntry` wire shape (includes `payload_keys` served by `ledger.py`). */
+type WireLedgerEntry = CardLedger['entries'][number] & {
+  payload_keys: string[]
+}
+
+type WireCardLedger = Omit<CardLedger, 'entries'> & {
+  entries: WireLedgerEntry[]
+}
+
 function journeyBNotice(over: Partial<WireCardNotice> = {}): WireCardNotice {
   return {
     notice_id: NOTICE_ID,
@@ -173,25 +182,8 @@ function journeyBNotice(over: Partial<WireCardNotice> = {}): WireCardNotice {
       approved_at: ago(45),
     },
     recipient_count: 17,
+    // Ordered strictly by (channel, state, why) per `notice_read.py::_by_why`
     deliveries: [
-      {
-        channel: 'in_app',
-        state: 'confirmed_read',
-        count: 2,
-        honesty: 'confirmed',
-        claims_read: true,
-        why: null,
-        refused: null,
-      },
-      {
-        channel: 'sms',
-        state: 'gateway_accepted',
-        count: 5,
-        honesty: 'presumed',
-        claims_read: false,
-        why: null,
-        refused: null,
-      },
       {
         channel: 'email',
         state: 'dispatched',
@@ -202,11 +194,11 @@ function journeyBNotice(over: Partial<WireCardNotice> = {}): WireCardNotice {
         refused: null,
       },
       {
-        channel: 'sms',
-        state: 'outcome_ambiguous',
-        count: 1,
-        honesty: 'presumed',
-        claims_read: false,
+        channel: 'in_app',
+        state: 'confirmed_read',
+        count: 2,
+        honesty: 'confirmed',
+        claims_read: true,
         why: null,
         refused: null,
       },
@@ -228,6 +220,24 @@ function journeyBNotice(over: Partial<WireCardNotice> = {}): WireCardNotice {
         why: null,
         refused: null,
       },
+      {
+        channel: 'sms',
+        state: 'gateway_accepted',
+        count: 5,
+        honesty: 'presumed',
+        claims_read: false,
+        why: null,
+        refused: null,
+      },
+      {
+        channel: 'sms',
+        state: 'outcome_ambiguous',
+        count: 1,
+        honesty: 'presumed',
+        claims_read: false,
+        why: null,
+        refused: null,
+      },
     ],
     confession: null,
     words: {
@@ -241,29 +251,9 @@ function journeyBNotice(over: Partial<WireCardNotice> = {}): WireCardNotice {
 }
 
 function journeyBPages(): WireDispatchPage[] {
+  // Ordered stale-first per `dispatch_read.py::_PAGES`
+  // (`ORDER BY p.stale_sealed_at IS NULL, p.sent_at ASC, p.page_id`)
   return [
-    {
-      page_id: PAGE_FRESH,
-      subject_kind: 'restore_reach_high_need',
-      subject_id: TASK_MINE,
-      card_id: CARD_ID,
-      contact_ref: 'oncall-night',
-      channel: 'seam',
-      sent_at: ago(8),
-      ack_deadline: ahead(12),
-      stale_sealed_at: null,
-      manual_required_at: null,
-      attempts: [
-        {
-          slot: 'primary',
-          try_no: 1,
-          state: 'accepted',
-          seat_ref: 'oncall-night',
-          created_at: ago(8),
-          observed_at: ago(8),
-        },
-      ],
-    },
     {
       page_id: PAGE_STALE,
       subject_kind: 'restore_reach_high_need',
@@ -294,10 +284,36 @@ function journeyBPages(): WireDispatchPage[] {
         },
       ],
     },
+    {
+      page_id: PAGE_FRESH,
+      subject_kind: 'restore_reach_high_need',
+      subject_id: TASK_MINE,
+      card_id: CARD_ID,
+      // Addressed to the signed-in seat so POST /pages/{id}/acknowledge is authorized
+      // under `console_api.py` + `paging.py::page_addressed_to`.
+      contact_ref: SEAT.handle,
+      channel: 'seam',
+      sent_at: ago(8),
+      ack_deadline: ahead(12),
+      stale_sealed_at: null,
+      manual_required_at: null,
+      attempts: [
+        {
+          slot: 'primary',
+          try_no: 1,
+          state: 'accepted',
+          seat_ref: SEAT.handle,
+          created_at: ago(8),
+          observed_at: ago(8),
+        },
+      ],
+    },
   ]
 }
 
 function journeyBFollowUps(): DispatchFollowUp[] {
+  // Ordered per `dispatch_read.py::_FOLLOW_UPS`
+  // (`ORDER BY t.high_need DESC, t.opened_at, t.task_id`), matching `journeyBEscalations()`.
   return [
     {
       task_id: TASK_MINE,
@@ -309,15 +325,6 @@ function journeyBFollowUps(): DispatchFollowUp[] {
       ack_due: ahead(10),
     },
     {
-      task_id: TASK_OTHER,
-      notice_id: NOTICE_ID,
-      card_id: CARD_ID,
-      holding_id: HOLDING_OTHER,
-      held_by: OTHER_SEAT,
-      held_since: ago(15),
-      ack_due: ahead(15),
-    },
-    {
       task_id: TASK_UNHELD,
       notice_id: NOTICE_ID,
       card_id: CARD_ID,
@@ -325,6 +332,15 @@ function journeyBFollowUps(): DispatchFollowUp[] {
       held_by: null,
       held_since: ago(12),
       ack_due: ago(2),
+    },
+    {
+      task_id: TASK_OTHER,
+      notice_id: NOTICE_ID,
+      card_id: CARD_ID,
+      holding_id: HOLDING_OTHER,
+      held_by: OTHER_SEAT,
+      held_since: ago(15),
+      ack_due: ahead(15),
     },
     {
       task_id: TASK_UNWRITTEN,
@@ -339,6 +355,8 @@ function journeyBFollowUps(): DispatchFollowUp[] {
 }
 
 function journeyBEscalations(): WireEscalation[] {
+  // All 4 open restore-reach tasks consistent with `journeyBFollowUps()`, ordered per
+  // `escalation_read.py::_OPEN` (`ORDER BY t.high_need DESC, t.opened_at ASC, t.member_ref`).
   return [
     {
       task_id: TASK_MINE,
@@ -346,7 +364,7 @@ function journeyBEscalations(): WireEscalation[] {
       notice_id: NOTICE_ID,
       reason: 'dispatch_expired',
       high_need: true,
-      opened_at: ago(25),
+      opened_at: ago(38),
       notice_owner_ref: NOTICE_OWNER,
       notice_urgency: 'urgent',
       notice_harm_correction: false,
@@ -358,12 +376,29 @@ function journeyBEscalations(): WireEscalation[] {
       ack_due: ahead(10),
     },
     {
-      task_id: TASK_OTHER,
+      task_id: TASK_UNHELD,
       member_ref: 'member-north-hall-b2',
       notice_id: NOTICE_ID,
       reason: 'dispatch_expired',
+      high_need: true,
+      opened_at: ago(30),
+      notice_owner_ref: NOTICE_OWNER,
+      notice_urgency: 'urgent',
+      notice_harm_correction: false,
+      notice_state: 'dispatch_expired',
+      holding_id: HOLDING_UNHELD,
+      held_by: null,
+      holder_basis: null,
+      held_since: ago(12),
+      ack_due: ago(2),
+    },
+    {
+      task_id: TASK_OTHER,
+      member_ref: 'member-north-hall-c3',
+      notice_id: NOTICE_ID,
+      reason: 'dispatch_expired',
       high_need: false,
-      opened_at: ago(15),
+      opened_at: ago(22),
       notice_owner_ref: NOTICE_OWNER,
       notice_urgency: 'urgent',
       notice_harm_correction: false,
@@ -373,6 +408,23 @@ function journeyBEscalations(): WireEscalation[] {
       holder_basis: 'card_assignee',
       held_since: ago(15),
       ack_due: ahead(15),
+    },
+    {
+      task_id: TASK_UNWRITTEN,
+      member_ref: 'member-north-hall-d4',
+      notice_id: NOTICE_ID,
+      reason: 'dispatch_expired',
+      high_need: false,
+      opened_at: ago(14),
+      notice_owner_ref: NOTICE_OWNER,
+      notice_urgency: 'urgent',
+      notice_harm_correction: false,
+      notice_state: 'dispatch_expired',
+      holding_id: null,
+      held_by: null,
+      holder_basis: null,
+      held_since: null,
+      ack_due: null,
     },
   ]
 }
@@ -417,7 +469,7 @@ function cleanLateDisposition() {
   }
 }
 
-function cleanLedger(): CardLedger {
+function cleanLedger(): WireCardLedger {
   return {
     card_id: CARD_ID,
     entries: [
@@ -428,6 +480,7 @@ function cleanLedger(): CardLedger {
         actor_type: 'human',
         actor_ref: SEAT.handle,
         actor_kind: 'seat',
+        payload_keys: ['approver_ref', 'notice_id', 'reason'],
         recorded_at: ago(45),
       },
       {
@@ -437,6 +490,7 @@ function cleanLedger(): CardLedger {
         actor_type: 'system_job',
         actor_ref: 'notify.sweep',
         actor_kind: 'machine',
+        payload_keys: ['notice_id', 'reason'],
         recorded_at: ago(12),
       },
     ],
@@ -502,10 +556,12 @@ function mockJourneyBWire(
     if (url === '/api/console/send-posture') {
       return json({
         sends_open: true,
+        frozen_globally: false,
         frozen_for_campus: false,
         thrown_by: null,
         reason: null,
         at: null,
+        scope: null,
         last_beat_at: ago(3),
         campus_episode: null,
       })
@@ -552,26 +608,34 @@ async function mountConsoleShell(
   window.history.replaceState({}, '', `/console?card=${CARD_ID}`)
   const wire = mockJourneyBWire(over, onPost)
   const view = render(<ConsoleShell />)
+  // Wait for EVERY panel mounted by `<ConsoleShell />` to finish reading and render
   await waitFor(() => {
-    expect(view.container.querySelector('section.caseroom')).toBeTruthy()
-    expect(view.container.querySelector('section.dispatch')).toBeTruthy()
     expect(view.container.querySelector('section.escalations')).toBeTruthy()
+    expect(view.container.querySelector('section.quarantine')).toBeTruthy()
+    expect(view.container.querySelector('section.storm')).toBeTruthy()
+    expect(view.container.querySelector('section.dispatch')).toBeTruthy()
+    expect(view.container.querySelector('section[aria-label="Record requests"]')).toBeTruthy()
+    expect(view.container.querySelector('section.caseroom')).toBeTruthy()
+    expect(view.container.querySelector('section[aria-label="What holds this card open"]')).toBeTruthy()
+    expect(view.container.querySelector('section[aria-label="Late disposition facts"]')).toBeTruthy()
     expect(view.container.querySelector('section.ledgrid')).toBeTruthy()
-    expect(view.container.querySelector('section.holds')).toBeTruthy()
+    expect(view.container.querySelector('aside.rail .kv')).toBeTruthy()
   })
   return { ...view, ...wire }
 }
 
-/** Asserts that no sibling surface in `<ConsoleShell />` fell back to a read failure admission. */
+/** Asserts that no sibling surface in `<ConsoleShell />` fell back to a read failure admission.
+ *  Checks structured refusal classes AND full container text (never leaf-only). */
 function assertNoPanelAdmissions(container: HTMLElement) {
-  const admissions = [...container.querySelectorAll('*')].filter(
-    (el) =>
-      el.children.length === 0
-      && /could not be read|the read failed|answered with no record|✕ no case/i.test(
-        el.textContent ?? '',
-      ),
+  expect(container.querySelectorAll('.escrefused')).toHaveLength(0)
+  expect(container.querySelectorAll('.refused')).toHaveLength(0)
+  const fullText = container.textContent ?? ''
+  expect(fullText).not.toMatch(
+    /could not read|could not be read|the read failed|answered with no record|✕ no case|✕ no ledger|Read unavailable|The response was incomplete/i,
   )
-  expect(admissions.map((el) => el.textContent)).toEqual([])
+  const railText = container.querySelector('aside.rail')?.textContent ?? ''
+  expect(railText).toContain('Sends')
+  expect(railText).toContain('open')
 }
 
 /** Invariant checker for JB-1: confirmed reach is strictly separated from attempted/presumed sends. */
@@ -630,7 +694,7 @@ function assertFollowUpHolderState(
 async function assertWcag22AaClean(root: HTMLElement, label: string) {
   const result = await axe.run(root, {
     runOnly: { type: 'tag', values: WCAG_22_AA_TAGS },
-    resultTypes: ['violations', 'incomplete'],
+    resultTypes: ['violations', 'incomplete', 'passes'],
   })
   if (result.incomplete.length > 0) {
     console.log(
@@ -638,6 +702,7 @@ async function assertWcag22AaClean(root: HTMLElement, label: string) {
         + `(not passes under jsdom): ${result.incomplete.map((r) => r.id).join(', ')}`,
     )
   }
+  expect(result.passes.length, `axe evaluated zero passing rules for ${label}`).toBeGreaterThan(0)
   expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
 }
 
@@ -711,20 +776,20 @@ describe('JB-1 & JB-2 · CaseRoom via <ConsoleShell />: dispatch_expired notice 
       deliveries: [
         {
           channel: 'sms',
-          state: 'gateway_accepted',
-          count: 6,
-          honesty: 'presumed',
-          claims_read: false,
-          why: null,
-          refused: null,
-        },
-        {
-          channel: 'sms',
           state: 'endpoint_suppressed',
           count: 3,
           honesty: 'did_not_go',
           claims_read: false,
           why: 'notice_dispatch_expired',
+          refused: null,
+        },
+        {
+          channel: 'sms',
+          state: 'gateway_accepted',
+          count: 6,
+          honesty: 'presumed',
+          claims_read: false,
+          why: null,
           refused: null,
         },
       ],
@@ -755,7 +820,7 @@ describe('JB-3 & JB-4 · Dispatch via <ConsoleShell />: held_by states and page 
     const rows = followUpRows(dispatch)
     expect(rows).toHaveLength(4)
 
-    // 1. held by signed-in seat
+    // 1. held by signed-in seat (high_need, opened earliest)
     assertFollowUpHolderState(rows[0], {
       kicker: 'follow-up · held by you',
       holder: SEAT.handle,
@@ -763,21 +828,21 @@ describe('JB-3 & JB-4 · Dispatch via <ConsoleShell />: held_by states and page 
     })
     expect(rows[0].textContent).toContain('held 20m')
 
-    // 2. held by another seat (must NOT say "held by you")
+    // 2. unheld (high_need, holding_id set, held_by null — seat left / shield seat / unnamed)
     assertFollowUpHolderState(rows[1], {
-      kicker: 'follow-up',
-      holder: OTHER_SEAT,
-      taskId: TASK_OTHER,
-    })
-    expect(rows[1].textContent).toContain('held 15m')
-    expect(rows[1].textContent).not.toContain('held by you')
-
-    // 3. unheld (holding_id set, held_by null — seat left / shield seat / unnamed)
-    assertFollowUpHolderState(rows[2], {
       kicker: 'follow-up · nobody holds it now',
       holder: null,
       taskId: TASK_UNHELD,
     })
+
+    // 3. held by another seat (must NOT say "held by you")
+    assertFollowUpHolderState(rows[2], {
+      kicker: 'follow-up',
+      holder: OTHER_SEAT,
+      taskId: TASK_OTHER,
+    })
+    expect(rows[2].textContent).toContain('held 15m')
+    expect(rows[2].textContent).not.toContain('held by you')
 
     // 4. unwritten (holding_id null, held_by null — awaiting next beat)
     assertFollowUpHolderState(rows[3], {
@@ -818,7 +883,7 @@ describe('JB-3 & JB-4 · Dispatch via <ConsoleShell />: held_by states and page 
           ...current,
           pages: current.pages.filter((p) => p.page_id !== PAGE_FRESH),
         }
-        return [{}, 200]
+        return [{ page_id: PAGE_FRESH, acknowledged_by: SEAT.handle }, 200]
       }
       return undefined
     })
@@ -827,26 +892,22 @@ describe('JB-3 & JB-4 · Dispatch via <ConsoleShell />: held_by states and page 
     const dispatch = container.querySelector('section.dispatch') as HTMLElement
     expect(dispatch.textContent).toContain('2 pages unanswered · a named answer is owed')
 
-    // Page 1 has an `accepted` wire attempt, yet MUST remain unanswered until a human acks
-    const page1Subject = dispatch.querySelector(`#page-subject-${PAGE_FRESH}`)!
-    const page1Row = page1Subject.closest('.esc') as HTMLElement
-    expect(page1Row.classList.contains('high')).toBe(false)
-    expect(page1Row.querySelector('.esckick')?.textContent).toBe('unanswered')
-    expect(page1Row.textContent).toContain('ack due')
-    expect(page1Row.textContent).toContain('an answer by name — never the breach beneath it closed')
+    // Backend stale-first order is preserved: PAGE_STALE renders before PAGE_FRESH
+    const pageSubjectIds = [...dispatch.querySelectorAll('[id^="page-subject-"]')]
+      .map((el) => el.id)
+    expect(pageSubjectIds).toEqual([`page-subject-${PAGE_STALE}`, `page-subject-${PAGE_FRESH}`])
 
-    // Page 2 is stale with manual_required_at: loud amber + manual-path act distinct from ack
-    const page2Subject = dispatch.querySelector(`#page-subject-${PAGE_STALE}`)!
-    const page2Row = page2Subject.closest('.esc') as HTMLElement
-    expect(page2Row.classList.contains('high')).toBe(true)
-    expect(page2Row.querySelector('.esckick')?.textContent).toBe(
+    // Stale page with manual_required_at: loud amber + manual-path act distinct from ack
+    const staleRow = dispatch.querySelector(`#page-subject-${PAGE_STALE}`)!.closest('.esc') as HTMLElement
+    expect(staleRow.classList.contains('high')).toBe(true)
+    expect(staleRow.querySelector('.esckick')?.textContent).toBe(
       'stale — its ack clock ran out · unanswered',
     )
-    expect(page2Row.textContent).toContain('ack overdue')
-    expect(page2Row.textContent).toContain('Manual path required.')
-    expect(page2Row.textContent).toContain('This page remains unacknowledged.')
-    expect(page2Row.textContent).toContain('a witnessed account of the manual act — not proof of reach')
-    const outcomeSelect = page2Row.querySelector(`#manual-outcome-${PAGE_STALE}`) as HTMLSelectElement
+    expect(staleRow.textContent).toContain('ack overdue')
+    expect(staleRow.textContent).toContain('Manual path required.')
+    expect(staleRow.textContent).toContain('This page remains unacknowledged.')
+    expect(staleRow.textContent).toContain('a witnessed account of the manual act — not proof of reach')
+    const outcomeSelect = staleRow.querySelector(`#manual-outcome-${PAGE_STALE}`) as HTMLSelectElement
     expect([...outcomeSelect.options].map((o) => o.value)).toEqual([
       '',
       'attempted',
@@ -854,11 +915,19 @@ describe('JB-3 & JB-4 · Dispatch via <ConsoleShell />: held_by states and page 
       'unreachable',
     ])
 
+    // Fresh page addressed to SEAT has an `accepted` wire attempt, yet MUST remain unanswered
+    const freshRow = dispatch.querySelector(`#page-subject-${PAGE_FRESH}`)!.closest('.esc') as HTMLElement
+    expect(freshRow.classList.contains('high')).toBe(false)
+    expect(freshRow.querySelector('.esckick')?.textContent).toBe('unanswered')
+    expect(freshRow.textContent).toContain(SEAT.handle)
+    expect(freshRow.textContent).toContain('ack due')
+    expect(freshRow.textContent).toContain('an answer by name — never the breach beneath it closed')
+
     // Drive the real hold-to-acknowledge ceremony deterministically (no wall-clock sleep)
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
     vi.setSystemTime(NOW)
 
-    const ackBtn = page1Row.querySelector(`#ack-page-${PAGE_FRESH}`) as HTMLButtonElement
+    const ackBtn = freshRow.querySelector(`#ack-page-${PAGE_FRESH}`) as HTMLButtonElement
     const postCalls = () => calls.filter((c) => c.method === 'POST')
 
     // Enter must never commit an acknowledgment
@@ -889,8 +958,9 @@ describe('JB-3 & JB-4 · Dispatch via <ConsoleShell />: held_by states and page 
     expect(JSON.parse(postCalls()[0].body!)).toEqual({})
     expect(postCalls()[0].body!).not.toContain(SEAT.handle)
 
-    // After re-read: Page 1 is cleared, while follow-ups and Escalations remain open
+    // After re-read: fresh page is cleared, while stale page, follow-ups, and Escalations remain open
     expect(dispatch.querySelector(`#page-subject-${PAGE_FRESH}`)).toBeNull()
+    expect(dispatch.querySelector(`#page-subject-${PAGE_STALE}`)).toBeTruthy()
     expect(dispatch.textContent).toContain('1 page unanswered · a named answer is owed')
     expect(followUpRows(dispatch)).toHaveLength(4)
     expect(container.querySelector(`#esc-who-${TASK_MINE}`)).toBeTruthy()
@@ -901,46 +971,74 @@ describe('JB-5 & JB-6 · Escalations and cross-surface Journey B coherence via <
   it('surfaces dispatch_expired unreached people with notice owner, links to Dispatch held_by, and closes via ceremony', async () => {
     const { container, calls } = await mountConsoleShell({}, (url, _body, state) => {
       if (url === `/api/console/escalations/${TASK_MINE}/resolve`) {
+        const closed = state.escalations.escalations.find((e) => e.task_id === TASK_MINE)!
         state.escalations = {
           escalations: state.escalations.escalations.filter((e) => e.task_id !== TASK_MINE),
         }
-        return [{}, 200]
+        return [
+          {
+            task_id: closed.task_id,
+            notice_id: closed.notice_id,
+            member_ref: closed.member_ref,
+            reason: closed.reason,
+            high_need: closed.high_need,
+            resolved_by: SEAT.handle,
+            resolved_at: NOW.toISOString(),
+          },
+          200,
+        ]
       }
       return undefined
     })
     assertNoPanelAdmissions(container)
 
     const escalations = container.querySelector('section.escalations') as HTMLElement
-    expect(escalations.textContent).toContain('2 unreached · a named human is owed')
+    expect(escalations.textContent).toContain('4 unreached · a named human is owed')
 
     const escRows = [...escalations.querySelectorAll('.esc')]
-    expect(escRows).toHaveLength(2)
+    expect(escRows).toHaveLength(4)
 
-    // High-need row is loud; ordinary row stays quiet
+    // High-need rows (TASK_MINE, TASK_UNHELD) are loud; ordinary rows (TASK_OTHER, TASK_UNWRITTEN) stay quiet
     expect(escRows[0].classList.contains('high')).toBe(true)
     expect(escRows[0].querySelector('.esckick')?.textContent).toBe('high need · unreached')
     expect(escRows[0].querySelector('.escwho')?.textContent).toBe('member-north-hall-a1')
     expect(escRows[0].querySelector('.escwhy')?.textContent).toBe(ISSUE_483_SENTENCE)
     expect(escRows[0].textContent).toContain(`notice owned by ${NOTICE_OWNER}`)
-    expect(escRows[0].textContent).toContain('waiting 25m')
+    expect(escRows[0].textContent).toContain('waiting 38m')
     expect(escRows[0].textContent).toContain(
       'your claim to have reached them — never a delivery the wire proved',
     )
 
-    expect(escRows[1].classList.contains('high')).toBe(false)
-    expect(escRows[1].querySelector('.esckick')?.textContent).toBe('unreached')
+    expect(escRows[1].classList.contains('high')).toBe(true)
+    expect(escRows[1].querySelector('.esckick')?.textContent).toBe('high need · unreached')
     expect(escRows[1].querySelector('.escwho')?.textContent).toBe('member-north-hall-b2')
     expect(escRows[1].querySelector('.escwhy')?.textContent).toBe(ISSUE_483_SENTENCE)
-    expect(escRows[1].textContent).toContain('waiting 15m')
+    expect(escRows[1].textContent).toContain('waiting 30m')
 
-    // JB-6: Cross-surface linkage — Escalations task_id pairs with Dispatch held_by and CaseRoom card/notice
+    expect(escRows[2].classList.contains('high')).toBe(false)
+    expect(escRows[2].querySelector('.esckick')?.textContent).toBe('unreached')
+    expect(escRows[2].querySelector('.escwho')?.textContent).toBe('member-north-hall-c3')
+    expect(escRows[2].querySelector('.escwhy')?.textContent).toBe(ISSUE_483_SENTENCE)
+    expect(escRows[2].textContent).toContain('waiting 22m')
+
+    expect(escRows[3].classList.contains('high')).toBe(false)
+    expect(escRows[3].querySelector('.esckick')?.textContent).toBe('unreached')
+    expect(escRows[3].querySelector('.escwho')?.textContent).toBe('member-north-hall-d4')
+    expect(escRows[3].querySelector('.escwhy')?.textContent).toBe(ISSUE_483_SENTENCE)
+    expect(escRows[3].textContent).toContain('waiting 14m')
+
+    // JB-6: Cross-surface linkage — all 4 Escalations tasks match Dispatch follow_ups in order
     const dispatch = container.querySelector('section.dispatch') as HTMLElement
-    const [myFollowUp, otherFollowUp] = followUpRows(dispatch)
+    const [myFollowUp, unheldFollowUp, otherFollowUp, unwrittenFollowUp] = followUpRows(dispatch)
     expect(myFollowUp.textContent).toContain(TASK_MINE)
     expect(myFollowUp.textContent).toContain(NOTICE_ID)
     expect(myFollowUp.textContent).toContain(`→ ${SEAT.handle}`)
+    expect(unheldFollowUp.textContent).toContain(TASK_UNHELD)
+    expect(unheldFollowUp.textContent).toContain('nobody holds it now')
     expect(otherFollowUp.textContent).toContain(TASK_OTHER)
     expect(otherFollowUp.textContent).toContain(`→ ${OTHER_SEAT}`)
+    expect(unwrittenFollowUp.textContent).toContain(TASK_UNWRITTEN)
+    expect(unwrittenFollowUp.textContent).toContain('nobody holds it now')
 
     // Drive the real ResolveAct ceremony on TASK_MINE through <ConsoleShell />
     const reasonInput = escalations.querySelector(`#walk-${TASK_MINE}`) as HTMLInputElement
@@ -968,10 +1066,12 @@ describe('JB-5 & JB-6 · Escalations and cross-surface Journey B coherence via <
     })
     expect(resolvePosts[0].body!).not.toContain(SEAT.handle)
 
-    // Re-read removed TASK_MINE while leaving TASK_OTHER open
+    // Re-read removed TASK_MINE while leaving the other 3 tasks open
     expect(escalations.querySelector(`#esc-who-${TASK_MINE}`)).toBeNull()
-    expect(escalations.textContent).toContain('1 unreached · a named human is owed')
+    expect(escalations.textContent).toContain('3 unreached · a named human is owed')
+    expect(escalations.querySelector(`#esc-who-${TASK_UNHELD}`)).toBeTruthy()
     expect(escalations.querySelector(`#esc-who-${TASK_OTHER}`)).toBeTruthy()
+    expect(escalations.querySelector(`#esc-who-${TASK_UNWRITTEN}`)).toBeTruthy()
   })
 
   it('surfaces an unreached person honestly when notice context is unreadable (notice_owner_ref null)', async () => {
@@ -1003,16 +1103,26 @@ describe('JB-7 · Accessibility (axe-core WCAG 2.2 AA) on populated Journey B <C
     // Prove axe is scanning a populated interactive surface (non-vacuous)
     expect(container.querySelectorAll('button, input, select').length).toBeGreaterThan(5)
 
-    // Full shell WCAG 2.2 AA check
+    // Full shell WCAG 2.2 AA check (includes CaseRoom, Dispatch, Escalations, rail, masthead)
     await assertWcag22AaClean(container, 'JourneyB ConsoleShell')
 
-    // Per-surface WCAG 2.2 AA checks
+    // Per-surface WCAG 2.2 AA checks on interactive Journey B surfaces (each asserts passes > 0)
     const caseroom = container.querySelector('section.caseroom') as HTMLElement
     const dispatch = container.querySelector('section.dispatch') as HTMLElement
     const escalations = container.querySelector('section.escalations') as HTMLElement
-    await assertWcag22AaClean(caseroom, 'CaseRoom')
     await assertWcag22AaClean(dispatch, 'Dispatch')
     await assertWcag22AaClean(escalations, 'Escalations')
+
+    // Read-only `dispatch_expired` CaseRoom has no form controls by JB-2 (so under jsdom
+    // only `color-contrast` applies under WCAG 2.2 AA tags and reports incomplete); verify
+    // zero violations plus semantic structure and unhidden delivery honesty text.
+    const caseroomAxe = await axe.run(caseroom, {
+      runOnly: { type: 'tag', values: WCAG_22_AA_TAGS },
+      resultTypes: ['violations', 'incomplete', 'passes'],
+    })
+    expect(caseroomAxe.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
+    expect(caseroom.querySelector('article h3')?.textContent).toBe('Notice')
+    expect(caseroom.querySelectorAll('[aria-hidden="true"], [hidden]')).toHaveLength(0)
 
     // Follow-up rows keep every holder fact exposed to assistive technology
     for (const row of followUpRows(dispatch)) {
@@ -1091,6 +1201,28 @@ describe('JB-8 · Adversarial negative controls (kill-table verification)', () =
         taskId: TASK_UNHELD,
       }),
     ).toThrow()
+  })
+
+  it('fails assertNoPanelAdmissions on multi-child panel refusals and rail read failures', () => {
+    const withEscRefused = document.createElement('main')
+    withEscRefused.innerHTML = `
+      <aside class="rail"><div class="kv"><span class="k">Sends</span><span class="v seal">open</span></div></aside>
+      <p class="escrefused" role="status"><b>the dispatch lane could not be read</b> — the read failed (500)</p>
+    `
+    expect(() => assertNoPanelAdmissions(withEscRefused)).toThrow()
+
+    const withNoCase = document.createElement('main')
+    withNoCase.innerHTML = `
+      <aside class="rail"><div class="kv"><span class="k">Sends</span><span class="v seal">open</span></div></aside>
+      <div class="who"><b>✕ no case</b> — the read failed (404)</div>
+    `
+    expect(() => assertNoPanelAdmissions(withNoCase)).toThrow()
+
+    const withUnreadRail = document.createElement('main')
+    withUnreadRail.innerHTML = `
+      <aside class="rail"><div class="kv"><span class="k">Sends</span><span class="v warn">could not read</span></div></aside>
+    `
+    expect(() => assertNoPanelAdmissions(withUnreadRail)).toThrow()
   })
 
   it('fails the WCAG 2.2 AA gate when accessibility defects are injected', async () => {
