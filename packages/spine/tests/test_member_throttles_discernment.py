@@ -18,6 +18,9 @@ Kill table (every failure mode refused by this module):
       (5/24h), fails to log every throttle durably as `outcome = 'throttled'`
       in `spine.member_sign_ins`, or leaks the raw phone number or raw code
       into `spine.member_sign_ins`.
+  K3b One-time code door throttle is campus-wide instead of keyed strictly on
+      the identity presented (throttling `MEMBER_PHONE` at `CAP_LONG` also
+      throttles a distinct current member `OTHER_MEMBER_PHONE`).
   K4  One-time code door throttle blocks or delays a new calm report or an
       emergency redirect over web (`POST /api/reports`) or SMS
       (`POST /webhooks/sms/inbound`) from the same throttled member/phone.
@@ -33,8 +36,9 @@ Kill table (every failure mode refused by this module):
       `spine.appeals` / `appeal.opened` / `appeal.routed` rows.
   K8  Appeal burst collapse swallows an emergency-worded contest on the same
       receipt (`POST /r/{receipt}` fails to return 200 with the section 5.8
-      model-free HTML deflection page `receipt_door.deflection_page`) or
-      blocks new reports (`POST /api/reports`) or `/ask`.
+      model-free HTML deflection page `receipt_door.deflection_page`, fails to
+      stage `redirect.deflection_sealed`, or fails to advance `spine.cards.overlay`
+      to `contact_attempted`) or blocks new reports (`POST /api/reports`) or `/ask`.
   K9  Appeal burst collapse fails to expire within 24h (an open calm appeal
       older than `APPEAL_BURST['window_seconds']` still collapses a fresh calm
       contest instead of opening a new appeal with `collapsed is False`).
@@ -42,15 +46,25 @@ Kill table (every failure mode refused by this module):
       block `POST /api/reports`, emergency redirects, or `POST /ask`, or leak
       the raw receipt token into rendered HTML or `access.member_view` seals.
 
-Declared scope limits (honest accounting):
-  - `/m/code` HTTP routes (#504 slice 1.1 part 2) are not mounted in
-    `api/app.py` yet, so the one-time-code door throttle is driven through
-    `member_sign_in.request` + `member_sign_in.lane` directly.
-  - `GET /r/{receipt}` has no separate per-identity receipt-read lockout table
-    on `main` beyond the web-door admission cap and the appeal/code-door
-    throttles.
-  - Adding the Ruling 165 precedent row to section 18 of `3_Engineering.md` is
-    a founder-wall edit and is untouched here.
+Declared scope limits (honest accounting — NOT whole-ruling closure):
+  - **Appeal burst collapse is not durably logged on `main`:** Both collapse
+    returns in `packages/spine/appeal.py` (identity leg and same-words leg)
+    currently return `{"collapsed": True, ...}` with zero DB write, zero
+    `spine.event_staging` seal, and zero log call, and neither `api/app.py`
+    caller logs the collapse. A separate product follow-up is owed before
+    Ruling 165's `"every throttling is logged"` clause is closed for the
+    appeal door; this witness proves the built discernment bounds without
+    claiming whole-ruling closure while that product leg is unbuilt.
+  - **`/m/code` HTTP routes not yet mounted:** `/m/code` routes (#504 slice 1.1
+    part 2) are not mounted in `api/app.py` yet, so the one-time-code door
+    throttle is driven through `member_sign_in.request` + `member_sign_in.lane`
+    directly.
+  - **`GET /r/{receipt}` is unthrottled on `main`:** `api/app.py::report_read`
+    does not consult `damper.ADMISSION`, and no separate per-identity
+    receipt-read lockout table exists yet on `main`.
+  - **Section 18 precedent row untouched:** Adding the Ruling 165 precedent row
+    to section 18 of `3_Engineering.md` is a founder-wall edit and is untouched
+    here.
 
 Every identity, campus, seat, word, and phone number here is fictional.
 """
@@ -75,8 +89,8 @@ from packages.spine.notify.twilio_shape import is_dialable_fictional_number  # n
 
 #: Dialable fictional E.164 phone numbers (`201-555-01xx` only).
 MEMBER_PHONE = "+12015550171"
-ONCALL_PHONE = "+12015550172"
-MODULE_PHONES = (MEMBER_PHONE, ONCALL_PHONE)
+OTHER_MEMBER_PHONE = "+12015550172"
+MODULE_PHONES = (MEMBER_PHONE, OTHER_MEMBER_PHONE)
 
 #: Fictional test-only session secret (restored on cleanup).
 TEST_SECRET = "test-session-secret-ruling-165-discernment"
@@ -259,6 +273,7 @@ class Ruling165MemberThrottlesLivePgWitness(unittest.TestCase):
             (cls.tenant_id, ONCALL_SEAT),
         )
         cls.client = TestClient(app)
+        cls.addClassCleanup(cls.client.close)
 
     def setUp(self):
         os.environ["SPINE_TENANT_ID"] = self.tenant_id
@@ -397,13 +412,16 @@ class Ruling165MemberThrottlesLivePgWitness(unittest.TestCase):
         return token
 
     def test_1_one_time_code_door_throttle_and_discernment_bounds(self):
-        """K3, K4, K5, K6: Code-door CAP_SHORT & CAP_LONG throttle durably without
-        leaking secrets, never block reports/emergency redirects/named-human /ask,
-        and expire within 24h."""
+        """K3, K3b, K4, K5, K6: Code-door CAP_SHORT & CAP_LONG throttle durably
+        without leaking secrets, stay strictly keyed on the identity presented
+        (never blocking another member), never block reports/emergency redirects/
+        named-human /ask, and expire within 24h."""
         from packages.spine.api import app as api
 
         ep = MEMBER_PHONE
+        other_ep = OTHER_MEMBER_PHONE
         self._seed_current_member(ep, "r165-member-code")
+        self._seed_current_member(other_ep, "r165-member-other")
         wire = _FakeSmsSeam()
         mac = member_sign_in.handle_mac(
             TEST_SECRET.encode("utf-8"), self.tenant_id, ep
@@ -417,7 +435,7 @@ class Ruling165MemberThrottlesLivePgWitness(unittest.TestCase):
         )
         self.assertEqual(out_short.get("sent"), 3, out_short)
         self.assertEqual(out_short.get("throttled"), 1, out_short)
-        self.assertEqual(len(wire.sent), 3)
+        self.assertEqual(len([s for s in wire.sent if s[0] == ep]), 3)
         self.assertEqual(
             self._code_rows(ep),
             [
@@ -447,11 +465,24 @@ class Ruling165MemberThrottlesLivePgWitness(unittest.TestCase):
         )
         self.assertEqual(out_long.get("sent"), 2, out_long)
         self.assertEqual(out_long.get("throttled"), 1, out_long)
-        self.assertEqual(len(wire.sent), 5)
+        self.assertEqual(len([s for s in wire.sent if s[0] == ep]), 5)
         outcomes = [row[1] for row in self._code_rows(ep)]
         self.assertEqual(outcomes.count("sent"), 5)
         self.assertEqual(outcomes.count("throttled"), 2)
         self._assert_no_raw_code_or_phone_in_sign_ins(ep, wire)
+
+        # 2b. K3b — Keyed strictly on the identity presented: while MEMBER_PHONE
+        #     is throttled at CAP_LONG, a distinct current member (OTHER_MEMBER_PHONE)
+        #     is NOT throttled and receives her code immediately.
+        self._queue_code(other_ep)
+        out_other = member_sign_in.lane(
+            self.conn, tenant_id=self.tenant_id, adapter=wire, budget=self._budget()
+        )
+        self.assertEqual(out_other.get("sent"), 1, out_other)
+        self.assertEqual(out_other.get("throttled", 0), 0, out_other)
+        self.assertEqual(len([s for s in wire.sent if s[0] == other_ep]), 1)
+        self.assertEqual(self._code_rows(other_ep), [("done", "sent", True, True)])
+        self._assert_no_raw_code_or_phone_in_sign_ins(other_ep, wire)
 
         # 3. While throttled, prove ALL THREE discernment guarantees live:
         #    (a) New calm reports unblocked (web + SMS from same throttled phone)
@@ -526,7 +557,7 @@ class Ruling165MemberThrottlesLivePgWitness(unittest.TestCase):
         )
         self.assertEqual(out_after.get("sent"), 1, out_after)
         self.assertEqual(out_after.get("throttled", 0), 0, out_after)
-        self.assertEqual(len(wire.sent), 6)
+        self.assertEqual(len([s for s in wire.sent if s[0] == ep]), 6)
         self.assertEqual(self._code_rows(ep)[-1], ("done", "sent", True, True))
         self._assert_no_raw_code_or_phone_in_sign_ins(ep, wire)
 
@@ -634,6 +665,30 @@ class Ruling165MemberThrottlesLivePgWitness(unittest.TestCase):
             mine["card_id"],
         )[0][0]
         self.assertEqual(hit_count, 1)
+
+        # Verify section 5.8 deflection seal and card overlay advance (no silent fail-open drop).
+        deflection_seals = self._q(
+            "SELECT count(*) FROM spine.event_staging "
+            "WHERE tenant_id = %s AND card_id = %s "
+            "AND literal = 'redirect.deflection_sealed'",
+            self.tenant_id,
+            mine["card_id"],
+        )[0][0]
+        self.assertEqual(
+            deflection_seals,
+            1,
+            "redirect.deflection_sealed must be staged for emergency contest deflection",
+        )
+        overlay = self._q(
+            "SELECT overlay FROM spine.cards WHERE tenant_id = %s AND card_id = %s",
+            self.tenant_id,
+            mine["card_id"],
+        )[0][0]
+        self.assertEqual(
+            overlay,
+            "contact_attempted",
+            "card overlay must advance to contact_attempted after deflection seal",
+        )
 
         #    (b) New reports (calm + emergency) unblocked
         calm_new = self.client.post(
