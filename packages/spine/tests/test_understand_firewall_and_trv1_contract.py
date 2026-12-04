@@ -70,7 +70,6 @@ from packages.spine.understand.contracts import (  # noqa: E402
     U6MissingInfo,
     U7PacketDraft,
     U8ImpactHypothesis,
-    _restore_claim,
     evaluated_fields,
     person_implicating,
 )
@@ -249,6 +248,21 @@ class TRV1PersonImplicatingContractTests(unittest.TestCase):
         self.assertIs(person_implicating(u1_false, abstained), False)
         self.assertIs(person_implicating(abstained, u4_false), False)
 
+    def test_variadic_three_or_more_outputs_scans_past_first_two_arguments(self):
+        payloads = _valid_payloads()
+        u2 = U2Classification.model_validate(payloads["u2"])
+        u7 = U7PacketDraft.model_validate(payloads["u7"])
+        u1_false = _make_u1(False)
+        u1_true = _make_u1(True)
+        u4_false = _make_u4(False)
+        u4_true = _make_u4(True)
+        abstained = Abstained(cause="hard_timeout")
+
+        self.assertIs(person_implicating(u2, u7, u1_false, u4_true), True)
+        self.assertIs(person_implicating(abstained, u2, u4_true), True)
+        self.assertIs(person_implicating(u2, u7, u1_true, u4_false), True)
+        self.assertIs(person_implicating(u2, abstained, u1_false, u4_false), False)
+
     def test_end_to_end_parse_response_feeds_trv1_monotonicity_and_outage_none(self):
         payloads = _valid_payloads()
         u1_raw = {**payloads["u1"], "person_implicating": True}
@@ -290,11 +304,19 @@ class SelfAbstentionFirewallContractTests(unittest.TestCase):
         blocked_causes = sorted(all_causes - MODEL_DECLINABLE_CAUSES)
 
         for cause in blocked_causes:
-            with self.subTest(cause=cause):
-                out = parse_response("u1", {"abstained": True, "cause": cause})
-                self.assertIsInstance(out, Abstained)
-                self.assertEqual(out.cause, "invalid_output")
-                self.assertIsNone(out.failure_kind)
+            for extra_fields in (
+                {"detail": "SPOOFED_MODEL_DETAIL"},
+                {"detail": "SPOOFED_MODEL_DETAIL", "failure_kind": "spoofed_kind"},
+            ):
+                with self.subTest(cause=cause, extra=extra_fields):
+                    out = parse_response(
+                        "u1", {"abstained": True, "cause": cause, **extra_fields}
+                    )
+                    self.assertIsInstance(out, Abstained)
+                    self.assertEqual(out.cause, "invalid_output")
+                    self.assertIsNone(out.failure_kind)
+                    self.assertNotIn("SPOOFED_MODEL_DETAIL", out.detail or "")
+                    self.assertIn("a model may decline only as", out.detail or "")
 
     def test_model_emitted_failure_kind_on_low_confidence_downgrades_to_invalid_output(self):
         for injected in ("overloaded_error", "recipient_list_in_a_claim", ""):
@@ -311,6 +333,8 @@ class SelfAbstentionFirewallContractTests(unittest.TestCase):
                 self.assertIsInstance(out, Abstained)
                 self.assertEqual(out.cause, "invalid_output")
                 self.assertIsNone(out.failure_kind)
+                self.assertNotIn("uncertain severity", out.detail or "")
+                self.assertIn("a model may decline only as", out.detail or "")
 
     def test_honest_low_confidence_abstention_is_accepted_and_detail_capped_at_200(self):
         no_detail = parse_response("u6", {"abstained": True, "cause": "low_confidence"})
@@ -455,6 +479,43 @@ class U8RecipientListFirewallContractTests(unittest.TestCase):
                 self.assertIsInstance(result, Abstained)
                 self.assertEqual(result.cause, "invalid_output")
                 self.assertIsNone(result.failure_kind)
+
+    def test_u8_multi_error_payload_still_attaches_recipient_list_failure_kind(self):
+        dashed_us_phone = "+1-201-" + "555-" + "0142"
+        base = _valid_payloads()["u8"]
+        multi_error_cases = (
+            (
+                "earlier_schema_errors_plus_email",
+                {
+                    **base,
+                    "rationale": "",
+                    "confidence": 2.0,
+                    "suggested_recipient_groups": ["member@example.edu"],
+                },
+            ),
+            (
+                "earlier_schema_errors_plus_dashed_phone",
+                {
+                    **base,
+                    "rationale": "",
+                    "confidence": 2.0,
+                    "suggested_recipient_groups": [dashed_us_phone],
+                },
+            ),
+        )
+        for label, bad_payload in multi_error_cases:
+            with self.subTest(case=label):
+                with self.assertRaises(ValidationError) as ctx:
+                    U8ImpactHypothesis.model_validate(bad_payload)
+                errors = ctx.exception.errors()
+                self.assertGreater(len(errors), 1)
+                self.assertNotEqual(errors[0]["type"], "value_error")
+                self.assertEqual(_law_refused(ctx.exception), "recipient_list_in_a_claim")
+
+                result = parse_response("u8", bad_payload)
+                self.assertIsInstance(result, Abstained)
+                self.assertEqual(result.cause, "invalid_output")
+                self.assertEqual(result.failure_kind, "recipient_list_in_a_claim")
 
 
 class StrictSchemaAndImmutabilityContractTests(unittest.TestCase):
@@ -786,15 +847,17 @@ class ProseWithholdingAndEvaluatedFieldsContractTests(unittest.TestCase):
                 self.assertEqual(evaluated_fields(roundtripped), expected_names)
 
                 # Legacy pickle state carrying `__pydantic_private__ = None`
-                # exercises `_restore_claim`'s default back-fill.
+                # exercises the `__setstate__ = _restore_claim` hook on both
+                # `_Claim` subclasses and `Abstained`.
                 legacy_state = peer.__getstate__()
                 legacy_state["__pydantic_private__"] = None
                 legacy = type(model).__new__(type(model))
-                _restore_claim(legacy, legacy_state)
+                legacy.__setstate__(legacy_state)
                 self.assertEqual(legacy, peer)
                 self.assertEqual(legacy, annotated)
                 self.assertEqual(hash(legacy), hash(peer))
                 self.assertEqual(evaluated_fields(legacy), frozenset())
+                self.assertIsNotNone(legacy.__pydantic_private__)
                 self.assertIsInstance(
                     legacy.__pydantic_private__["_evaluated_fields"],
                     EvaluatedFields,
