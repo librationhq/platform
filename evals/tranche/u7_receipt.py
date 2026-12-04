@@ -1397,16 +1397,60 @@ def _compute_matching_closes(text, _memo=None):
 
 
 _JSON_PRIM_CHARS = frozenset("-+.eEtruefalsn") | frozenset("01234") | frozenset("56789")
+_JSON_STR_STOP_RE = re.compile(r'[\x00-\x1f"\\]')
+_JSON_UHEX4_RE = re.compile(r"[0-9a-fA-F]{4}", re.ASCII)
+_JSON_SIMPLE_ESCAPES = frozenset('"\\/bfnrt')
+_JSON_NUM_RE = re.compile(r"-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?", re.ASCII)
+_JSON_NUM_START = frozenset("-") | frozenset("01234") | frozenset("56789")
+
+
+def _skip_json_string_checked(text, pos, hi):
+    """Scan a JSON double-quoted string in `text[pos:hi + 1]` per RFC 8259.
+
+    Returns `(end_pos, -1)` on a valid closed string, or `(-1, fail_pos)` at the first
+    unescaped control character (`ord(c) < 0x20`), invalid backslash escape, or unclosed quote.
+    """
+    end_limit = hi + 1
+    p = pos + 1
+    if p < end_limit and text[p] == '"':
+        return p + 1, -1
+    search = _JSON_STR_STOP_RE.search
+    simple_esc = _JSON_SIMPLE_ESCAPES
+    uhex_match = _JSON_UHEX4_RE.match
+    while p < end_limit:
+        m = search(text, p, end_limit)
+        if m is None:
+            return -1, pos
+        idx = m.start()
+        ch = text[idx]
+        if ch == '"':
+            return idx + 1, -1
+        if ch == "\\":
+            nxt = idx + 1
+            if nxt >= end_limit:
+                return -1, idx
+            esc = text[nxt]
+            if esc in simple_esc:
+                p = nxt + 1
+                continue
+            if esc == "u" and nxt + 5 <= end_limit and uhex_match(text, nxt + 1) is not None:
+                p = nxt + 5
+                continue
+            return -1, idx
+        return -1, idx
+    return -1, pos
 
 
 def _fast_json_prefix_fail(text, lo, hi):
     """Iterative zero-recursion JSON structural pre-check for `text[lo:hi + 1]`.
 
-    Returns the character index `p` of the first structural syntax error (avoiding O(N^2) `JSONDecodeError`
-    line-counting overhead), or `-1` if the structure is balanced and ready for exact `_JSON.raw_decode`.
+    Returns the character index `p` of the first structural/lexical syntax error (avoiding O(N^2)
+    `JSONDecodeError` line-counting overhead), or `-1` if valid and ready for exact `_JSON.raw_decode`.
     """
     ascii_space = _ASCII_SPACE
-    prim_chars = _JSON_PRIM_CHARS
+    num_start = _JSON_NUM_START
+    num_match = _JSON_NUM_RE.match
+    end_limit = hi + 1
     p = lo
     stack = []
     st_app = stack.append
@@ -1426,9 +1470,9 @@ def _fast_json_prefix_fail(text, lo, hi):
             else:
                 if p > hi or text[p] != '"':
                     return p
-                qend, closed = _skip_quoted_checked(text, p)
-                if not closed or qend > hi:
-                    return p
+                qend, qfail = _skip_json_string_checked(text, p, hi)
+                if qfail >= 0 or qend > hi:
+                    return qfail if qfail >= 0 else p
                 p = qend
                 while p <= hi and text[p] in ascii_space:
                     p += 1
@@ -1447,13 +1491,30 @@ def _fast_json_prefix_fail(text, lo, hi):
                 st_app("[")
                 continue
         elif ch == '"':
-            qend, closed = _skip_quoted_checked(text, p)
-            if not closed or qend > hi + 1:
-                return p
+            qend, qfail = _skip_json_string_checked(text, p, hi)
+            if qfail >= 0:
+                return qfail
             p = qend
-        elif ch in "-0123456789ntf":
-            while p <= hi and text[p] in prim_chars:
-                p += 1
+        elif ch == "t":
+            if text.startswith("true", p, end_limit):
+                p += 4
+            else:
+                return p
+        elif ch == "f":
+            if text.startswith("false", p, end_limit):
+                p += 5
+            else:
+                return p
+        elif ch == "n":
+            if text.startswith("null", p, end_limit):
+                p += 4
+            else:
+                return p
+        elif ch in num_start:
+            mn = num_match(text, p, end_limit)
+            if mn is None:
+                return p
+            p = mn.end()
         else:
             return p
         while stack:
@@ -1478,9 +1539,9 @@ def _fast_json_prefix_fail(text, lo, hi):
                     p += 1
                 if p > hi or text[p] != '"':
                     return p
-                qend, closed = _skip_quoted_checked(text, p)
-                if not closed or qend > hi:
-                    return p
+                qend, qfail = _skip_json_string_checked(text, p, hi)
+                if qfail >= 0 or qend > hi:
+                    return qfail if qfail >= 0 else p
                 p = qend
                 while p <= hi and text[p] in ascii_space:
                     p += 1
@@ -1494,7 +1555,7 @@ def _fast_json_prefix_fail(text, lo, hi):
                 continue
             return p
         else:
-            return -1 if p == hi + 1 else p
+            return -1 if p == end_limit else p
 
 
 def _is_full_json_object_checked(text, lo, hi):
@@ -2808,11 +2869,29 @@ def _scan_xml_meta_tags(text, vocabulary_lower=frozenset(), *, _memo=None):
                         cand = _parse_xml_tag_at(s, scan_p, hi + 1, unclosed_q)
                         if cand is not None:
                             c_kind, c_tag, c_attr, c_nxt = cand
-                            if c_kind in ("comment", "pi", "decl") or (c_kind == "self" and not c_attr and not (c_tag.rsplit(":", 1)[-1] in _ZONE_META_KEYS and c_tag.rsplit(":", 1)[-1] not in vocabulary_lower)):
+                            c_local = c_tag.rsplit(":", 1)[-1]
+                            if c_kind in ("comment", "pi", "decl") or (
+                                c_kind == "self"
+                                and not c_attr
+                                and not (c_local in _ZONE_META_KEYS and c_local not in vocabulary_lower)
+                            ):
                                 scan_p = c_nxt
                                 skipped_transparent = True
                                 continue
-                            c_local = c_tag.rsplit(":", 1)[-1]
+                            if (
+                                c_kind == "open"
+                                and not c_attr
+                                and not (c_local in _ZONE_META_KEYS and c_local not in vocabulary_lower)
+                            ):
+                                q_peek = c_nxt
+                                while q_peek <= hi and s[q_peek] in _ZSPACE_SET:
+                                    q_peek += 1
+                                if q_peek <= hi and s[q_peek] == "<":
+                                    c_close = _parse_xml_tag_at(s, q_peek, hi + 1, unclosed_q)
+                                    if c_close is not None and c_close[0] == "close" and c_close[1] == c_tag:
+                                        scan_p = c_close[3]
+                                        skipped_transparent = True
+                                        continue
                             if c_kind != "close" and c_local in _ZONE_META_KEYS and c_local not in vocabulary_lower:
                                 parsed = cand
                                 pos = scan_p
@@ -3154,9 +3233,14 @@ def _compute_xml_meta_spans(
         if lt == -1 or lt + 2 >= n:
             break
         c1 = s_fold[lt + 1]
-        if c1 == "<" or c1 == ">" or (c1 == " " and s_fold[lt + 2] == "<"):
+        if c1 == "<" or c1 == ">":
             pos = lt + 1
             continue
+        if c1 == " ":
+            c2 = s_fold[lt + 2]
+            if not ("a" <= c2 <= "z" or "A" <= c2 <= "Z" or c2 in "_ /"):
+                pos = lt + 1
+                continue
         if c1 == "!" or c1 == "?":
             parsed = _parse_xml_tag_at(s_fold, lt, n, unclosed_q, _skip_simple=True)
             if parsed is None:
@@ -3366,15 +3450,30 @@ def _resolve_xml_meta_span(
         return None
     lt0 = starts[idx]
     tok_end0 = ends[idx]
+    n_toks = len(tokens)
+    n_fold = len(s_fold)
     first_end = span_end_by_char.get(lt0)
+    quote_before_lt0 = False
     if first_end is None:
-        if tok_end0 == lt0 + 1:
+        if tok_end0 == lt0 + 1 and not (trans_end_by_char and lt0 in trans_end_by_char):
             return None
         while lt0 < tok_end0 and lt0 not in span_end_by_char:
             if trans_end_by_char and lt0 in trans_end_by_char:
                 lt0 = trans_end_by_char[lt0]
+                while lt0 < n_fold and s_fold[lt0] in _ZSPACE_SET:
+                    lt0 += 1
+                if lt0 >= n_fold:
+                    return None
+                if lt0 >= tok_end0:
+                    t_adv = bisect.bisect_right(starts, lt0) - 1
+                    if t_adv < idx or t_adv >= n_toks or tokens[t_adv][0] == "unclosed":
+                        return None
+                    tok_end0 = ends[t_adv]
                 continue
-            if s_fold[lt0] in _EMPTY_WRAPPER_ALL_SET:
+            ch0 = s_fold[lt0]
+            if ch0 in _EMPTY_WRAPPER_ALL_SET:
+                if ch0 in ('"', "'"):
+                    quote_before_lt0 = True
                 lt0 += 1
                 continue
             break
@@ -3385,12 +3484,7 @@ def _resolve_xml_meta_span(
             return None
     comb_za, comb_leaf, comb_all, comb_zl, comb_any_attr, fl_pos, fl_end, fl_tag = span_info[lt0]
     any_ok = comb_za or comb_zl or (comb_leaf and comb_all)
-    quote_before_lt0 = lt0 > starts[idx] and (
-        s_fold.find('"', starts[idx], lt0) != -1 or s_fold.find("'", starts[idx], lt0) != -1
-    )
     cur_end = first_end
-    n_toks = len(tokens)
-    n_fold = len(s_fold)
     while True:
         end_t = bisect.bisect_right(starts, cur_end - 1) - 1
         if end_t < idx or end_t >= n_toks:
@@ -3398,45 +3492,68 @@ def _resolve_xml_meta_span(
         if tokens[end_t][0] == "unclosed":
             return None
         tok_hi = ends[end_t]
-        if cur_end >= tok_hi:
-            is_zone = any_ok or comb_za or comb_zl or (comb_leaf and comb_all)
-            clean_end = True
-            break
-        rem_pos = cur_end
-        while rem_pos < tok_hi and s_fold[rem_pos] in _ZSPACE_SET:
-            rem_pos += 1
-        if rem_pos >= tok_hi:
-            is_zone = any_ok or comb_za or comb_zl or (comb_leaf and comb_all)
-            clean_end = True
-            break
-        orig_rem_pos = rem_pos
-        sib_pos = orig_rem_pos
-        sib_tok_hi = tok_hi
         sib_end_t = end_t
-        while sib_pos < sib_tok_hi and sib_pos not in span_end_by_char:
-            if trans_end_by_char and sib_pos in trans_end_by_char:
-                t_end = trans_end_by_char[sib_pos]
-                sib_pos = t_end
-                if sib_pos > sib_tok_hi:
-                    if sib_pos >= n_fold:
-                        sib_end_t = n_toks - 1
-                        sib_tok_hi = ends[sib_end_t]
-                        break
-                    t_end_tok = bisect.bisect_right(starts, sib_pos) - 1
-                    if 0 <= t_end_tok < n_toks and starts[t_end_tok] <= sib_pos < ends[t_end_tok]:
-                        sib_end_t = t_end_tok
-                        sib_tok_hi = ends[sib_end_t]
-                    else:
-                        sib_end_t = bisect.bisect_right(starts, sib_pos - 1) - 1
-                        sib_tok_hi = sib_pos
-                        break
-                continue
-            if s_fold[sib_pos] in _EMPTY_WRAPPER_ALL_SET and not (
-                quote_before_lt0 and s_fold[sib_pos] in ('"', "'")
-            ):
-                sib_pos += 1
-                continue
-            break
+        sib_tok_hi = tok_hi
+        if cur_end >= tok_hi:
+            sib_pos = cur_end
+        else:
+            rem_pos = cur_end
+            while rem_pos < tok_hi and s_fold[rem_pos] in _ZSPACE_SET:
+                rem_pos += 1
+            if rem_pos >= tok_hi:
+                sib_pos = rem_pos
+            else:
+                sib_pos = rem_pos
+                while sib_pos < sib_tok_hi and sib_pos not in span_end_by_char:
+                    if trans_end_by_char and sib_pos in trans_end_by_char:
+                        t_end = trans_end_by_char[sib_pos]
+                        sib_pos = t_end
+                        if sib_pos > sib_tok_hi:
+                            if sib_pos >= n_fold:
+                                sib_end_t = n_toks - 1
+                                sib_tok_hi = ends[sib_end_t]
+                                break
+                            t_end_tok = bisect.bisect_right(starts, sib_pos) - 1
+                            if 0 <= t_end_tok < n_toks and starts[t_end_tok] <= sib_pos < ends[t_end_tok]:
+                                sib_end_t = t_end_tok
+                                sib_tok_hi = ends[sib_end_t]
+                            else:
+                                sib_end_t = bisect.bisect_right(starts, sib_pos - 1) - 1
+                                sib_tok_hi = sib_pos
+                                break
+                        continue
+                    if s_fold[sib_pos] in _EMPTY_WRAPPER_ALL_SET and not (
+                        quote_before_lt0 and s_fold[sib_pos] in ('"', "'")
+                    ):
+                        sib_pos += 1
+                        continue
+                    break
+        if sib_pos >= sib_tok_hi and not quote_before_lt0:
+            peek_pos = sib_pos
+            while peek_pos < n_fold:
+                if s_fold[peek_pos] in _ZSPACE_SET:
+                    peek_pos += 1
+                    continue
+                if trans_end_by_char and peek_pos in trans_end_by_char:
+                    peek_pos = trans_end_by_char[peek_pos]
+                    continue
+                break
+            if peek_pos < n_fold and s_fold[peek_pos] == "<" and peek_pos in span_end_by_char:
+                peek_t = bisect.bisect_right(starts, peek_pos) - 1
+                if 0 <= peek_t < n_toks and tokens[peek_t][0] in ("other", "opaque_key", "unknown"):
+                    sib_za, sib_leaf, sib_all, sib_zl, sib_any_attr, s_fl_pos, s_fl_end, s_fl_tag = span_info[peek_pos]
+                    if sib_za or sib_zl or (sib_leaf and sib_all):
+                        any_ok = True
+                    comb_za |= sib_za
+                    comb_zl |= sib_zl
+                    comb_any_attr |= sib_any_attr
+                    if sib_leaf:
+                        comb_leaf = True
+                        comb_all &= sib_all
+                    if fl_pos == -1 and s_fl_pos != -1:
+                        fl_pos, fl_end, fl_tag = s_fl_pos, s_fl_end, s_fl_tag
+                    cur_end = span_end_by_char[peek_pos]
+                    continue
         if sib_pos < sib_tok_hi and s_fold[sib_pos] == "<" and sib_pos in span_end_by_char:
             sib_za, sib_leaf, sib_all, sib_zl, sib_any_attr, s_fl_pos, s_fl_end, s_fl_tag = span_info[sib_pos]
             if sib_za or sib_zl or (sib_leaf and sib_all):
@@ -3569,11 +3686,35 @@ def _xml_meta_span_end(
         )
         resolved = _resolve_xml_meta_span(
             s_fold, span_end_by_char, span_info, tokens, starts, ends, idx,
-            trans_end_by_char=trans_end_by_char,
+            src_text=src_text, trans_end_by_char=trans_end_by_char, _cache=_cache,
         )
         if resolved is None:
             return None
-        return resolved[0] if resolved[1] else None
+        if resolved[1]:
+            return resolved[0]
+        if (
+            resolved[2]
+            and not resolved[3]
+            and not resolved[4]
+            and _xml_span_starts_with_zone(
+                s_fold,
+                resolved[5],
+                resolved[6],
+                resolved[7],
+                tokens,
+                starts,
+                ends,
+                idx,
+                resolved[0],
+                vocabulary_lower,
+                src_text=src_text,
+                _depth=_depth + 1,
+                _memo=_memo,
+                _cache=_cache,
+            )
+        ):
+            return resolved[0]
+        return None
     return None
 
 
@@ -4099,11 +4240,25 @@ def _angle_zone_span_validate(tokens, idx, end, vocabulary_lower=frozenset(), *,
         joined_len += len(p)
         tok_ends.append(joined_len)
     joined = "".join(parts)
+    da0 = _memo.get("_da", 0) if _memo is not None else 0
     ok, fail_char = _is_angle_zone_checked(joined, vocabulary_lower, _depth=_depth + 1, _memo=_memo)
     if ok:
         return True, -1
+    if _memo is not None and _memo.get("_da", 0) != da0:
+        return False, -1
     pos = bisect.bisect_right(tok_ends, max(0, fail_char))
     fail_t = idx + min(pos, end - idx - 1)
+    while fail_t < end - 1:
+        fk, fr = tokens[fail_t]
+        if fk == "assign" or (fk == "separator" and fr == "/"):
+            fail_t += 1
+            continue
+        if fk == "other":
+            fr_f = fr if fr.isascii() else _fold_fullwidth_cached(fr, _memo)
+            if fr_f and ">" not in fr_f and all(ch in _EMPTY_WRAPPER_ASCII_SET for ch in fr_f):
+                fail_t += 1
+                continue
+        break
     return False, fail_t
 
 
@@ -4138,6 +4293,12 @@ def _angle_zone_span_end(
         angle_span_ok = _cache.setdefault("angle_span_ok", {})
         if (idx, end) in angle_span_ok:
             return end if angle_span_ok[(idx, end)] else None
+        angle_barriers = _cache.setdefault("angle_fail_barriers", [])
+        if not _cache.get("has_zone_xml", True):
+            b_pos = bisect.bisect_right(angle_barriers, idx)
+            if b_pos < len(angle_barriers) and angle_barriers[b_pos] < end:
+                angle_span_ok[(idx, end)] = False
+                return None
         hard_data = _get_cached_hard_barriers(
             tokens, vocabulary_lower, src_text=src_text, starts=starts, ends=ends, _memo=_memo, _cache=_cache
         )
@@ -4151,7 +4312,6 @@ def _angle_zone_span_end(
         if _has_hard_barrier_in_span(hard_data, idx, end):
             angle_span_ok[(idx, end)] = False
             return None
-        angle_barriers = _cache.setdefault("angle_fail_barriers", [])
         b_pos = bisect.bisect_right(angle_barriers, idx)
         if b_pos < len(angle_barriers) and angle_barriers[b_pos] < end:
             angle_span_ok[(idx, end)] = False
@@ -4748,6 +4908,12 @@ def _is_zone_text(text, vocabulary_lower=frozenset(), *, _depth=0, _fail_out=Non
 
     folded = _fold_fullwidth_cached(text, _memo)
     if len(folded) >= 64 and folded.isascii() and _HAS_ZONE_SIGNAL_ASCII_RE.search(folded) is None:
+        if _fail_out is not None:
+            m_nf = _NON_EMPTY_WRAPPER_ASCII_RUN_RE.search(folded)
+            if m_nf is not None:
+                return _ret(False, m_nf.start())
+            gt_i = folded.find(">")
+            return _ret(False, gt_i if gt_i >= 0 else len(folded) - 1)
         return _ret(False)
     s_fast = _zstrip(folded)
     if s_fast and "\\" not in s_fast and "<" not in s_fast:
@@ -4803,11 +4969,28 @@ def _is_zone_text(text, vocabulary_lower=frozenset(), *, _depth=0, _fail_out=Non
             zspace_set = _ZSPACE_SET
             delim_set = _DELIM_SET
             inert_glued = _INERT_GLUED_CHARS
+            ascii_space = _ASCII_SPACE
+            json_arr_starters = _JSON_ARR_STARTERS
+            g_json_fail_pos = -1
             while g_lo < g_hi and inner[g_lo] in ("(", "[", "{"):
                 pclose = close_get(g_lo)
                 if pclose is None or pclose <= g_lo + 1:
                     break
                 if pclose == g_hi:
+                    ch_g = inner[g_lo]
+                    if ch_g in ("{", "[") and not (g_lo < g_json_fail_pos <= g_hi):
+                        k_g = g_lo + 1
+                        while k_g < g_hi and inner[k_g] in ascii_space:
+                            k_g += 1
+                        if k_g <= g_hi and (
+                            (ch_g == "{" and (inner[k_g] == '"' or inner[k_g] == "}"))
+                            or (ch_g == "[" and inner[k_g] in json_arr_starters)
+                        ):
+                            is_j, j_fpos = _is_full_json_value_checked(inner, g_lo, g_hi)
+                            if is_j:
+                                break
+                            if j_fpos >= 0:
+                                g_json_fail_pos = j_fpos
                     g_lo += 1
                     g_hi -= 1
                     while g_lo <= g_hi and inner[g_lo] in zspace_set:
@@ -4819,6 +5002,24 @@ def _is_zone_text(text, vocabulary_lower=frozenset(), *, _depth=0, _fail_out=Non
                     c_next = inner[pclose + 1]
                     if c_next not in delim_set:
                         if pclose + 1 == g_hi:
+                            ch_g = inner[g_lo]
+                            if ch_g in ("{", "[") and not (g_lo < g_json_fail_pos <= pclose):
+                                k_g = g_lo + 1
+                                while k_g < pclose and inner[k_g] in ascii_space:
+                                    k_g += 1
+                                if k_g <= pclose and (
+                                    (ch_g == "{" and (inner[k_g] == '"' or inner[k_g] == "}"))
+                                    or (ch_g == "[" and inner[k_g] in json_arr_starters)
+                                ):
+                                    is_j, j_fpos = _is_full_json_value_checked(inner, g_lo, pclose)
+                                    if is_j:
+                                        peeled_glued = True
+                                        if glued_all_inert and c_next not in inert_glued:
+                                            glued_all_inert = False
+                                        g_hi = pclose
+                                        break
+                                    if j_fpos >= 0:
+                                        g_json_fail_pos = j_fpos
                             peeled_glued = True
                             if glued_all_inert and c_next not in inert_glued:
                                 glued_all_inert = False
@@ -4840,6 +5041,24 @@ def _is_zone_text(text, vocabulary_lower=frozenset(), *, _depth=0, _fail_out=Non
                             if suf_inert and ch_sp not in inert_glued:
                                 suf_inert = False
                         if not has_zsp:
+                            ch_g = inner[g_lo]
+                            if ch_g in ("{", "[") and not (g_lo < g_json_fail_pos <= pclose):
+                                k_g = g_lo + 1
+                                while k_g < pclose and inner[k_g] in ascii_space:
+                                    k_g += 1
+                                if k_g <= pclose and (
+                                    (ch_g == "{" and (inner[k_g] == '"' or inner[k_g] == "}"))
+                                    or (ch_g == "[" and inner[k_g] in json_arr_starters)
+                                ):
+                                    is_j, j_fpos = _is_full_json_value_checked(inner, g_lo, pclose)
+                                    if is_j:
+                                        peeled_glued = True
+                                        if not suf_inert:
+                                            glued_all_inert = False
+                                        g_hi = pclose
+                                        break
+                                    if j_fpos >= 0:
+                                        g_json_fail_pos = j_fpos
                             peeled_glued = True
                             if not suf_inert:
                                 glued_all_inert = False
@@ -4860,6 +5079,36 @@ def _is_zone_text(text, vocabulary_lower=frozenset(), *, _depth=0, _fail_out=Non
             _OFFSET_PREFIX_RE.match(inner) or _POSIX_ANGLE_TZ_BODY_RE.match(inner)
         ):
             return _ret(True)
+        # Check leading meta/zone prefix before an unquoted XML meta-tag sequence (e.g. `tz: <tz>-05:00</tz>`).
+        lt_pos = -1
+        scan_p = 0
+        n_in = len(inner)
+        while scan_p < n_in:
+            msq = _ANGLE_OR_QUOTE_RE.search(inner, scan_p)
+            if msq is None:
+                break
+            q_i = msq.start()
+            ch_q = inner[q_i]
+            if ch_q in ('"', "'"):
+                scan_p = _skip_quoted(inner, q_i)
+                continue
+            if ch_q == "<":
+                lt_pos = q_i
+                break
+            scan_p = q_i + 1
+        if lt_pos > 0:
+            xml_prefix = _zstrip(inner[:lt_pos])
+            if xml_prefix:
+                rest_xml_fail = [] if _fail_out is not None else None
+                xml_rest = _check_xml_meta_tags(
+                    inner[lt_pos:], vocabulary_lower, _depth=_depth + 1, _fail_out=rest_xml_fail, _memo=_memo
+                )
+                if xml_rest is not None and _is_zone_text(
+                    xml_prefix + " -05:00", vocabulary_lower, _depth=_depth + 1, _memo=_memo
+                ):
+                    if xml_rest:
+                        return _ret(True)
+                    return _ret(False, lt_pos + (rest_xml_fail[0] if rest_xml_fail else 0))
     flat_inner = _flatten_matched_angles(inner)
     sub, sub_starts = _tokens_with_starts(flat_inner)
     if not sub:
@@ -4903,6 +5152,7 @@ def _is_zone_text(text, vocabulary_lower=frozenset(), *, _depth=0, _fail_out=Non
         if (
             k in ("assign", "separator")
             or _is_empty_wrapper_token(sub[idx])
+            or (k == "word" and r in ("NaN", "Infinity") and r.lower() not in vocabulary_lower)
             or (k == "key" and _is_empty_wrapper(key_raw))
             or (
                 k == "opaque_key"
@@ -6349,20 +6599,33 @@ def _classify_empty_or_meta_span(
     last_allow_d = False
     last_compound_has_assign = False
     last_meta_t = -1
+    em_one = _cache.setdefault("em_tok_one", {}) if _cache is not None else None
     p = p0
     while p < p1:
         t_i = non_delim[p]
-        ex = _empty_xml_span_end_at(
-            tokens, t_i, vocabulary_lower, src_text=src_text, starts=starts, ends=ends, _memo=_memo, _cache=_cache
-        )
+        if em_one is not None and t_i in em_one:
+            ex, mc = em_one[t_i]
+        else:
+            ex = _empty_xml_span_end_at(
+                tokens, t_i, vocabulary_lower, src_text=src_text, starts=starts, ends=ends, _memo=_memo, _cache=_cache
+            )
+            mc = (
+                None
+                if ex is not None
+                else _classify_single_meta_tok(tokens, t_i, len(tokens), vocabulary_lower, _memo=_memo)
+            )
+            if em_one is not None:
+                em_one[t_i] = (ex, mc)
         if ex is not None and ex <= span_end:
             p = bisect.bisect_left(non_delim, ex)
             continue
-        mc = _classify_single_meta_tok(tokens, t_i, span_end, vocabulary_lower, _memo=_memo)
         if mc is None:
-            if cache_map is not None:
-                cache_map[(idx, span_end)] = None
-            return None
+            if ex is not None:
+                mc = _classify_single_meta_tok(tokens, t_i, span_end, vocabulary_lower, _memo=_memo)
+            if mc is None:
+                if cache_map is not None:
+                    cache_map[(idx, span_end)] = None
+                return None
         last_meta_t = t_i
         if mc == "meta_simple":
             saw_simple_meta = True
@@ -6370,7 +6633,9 @@ def _classify_empty_or_meta_span(
         else:
             saw_compound_meta = True
             last_allow_d = mc[1]
-            last_compound_has_assign = mc[2]
+            last_compound_has_assign = mc[2] and (
+                tokens[t_i][0] in ("key", "opaque_key") or (t_i + 1 < span_end and tokens[t_i + 1][0] == "assign")
+            )
         p += 1
     if not saw_simple_meta and not saw_compound_meta:
         res = "empty"
@@ -6400,10 +6665,33 @@ def _fw_span_is_empty_or_meta(
     )
 
 
-def _fw_span_is_nonzone_json(s_fold_fw, op_pos, close_end):
+def _fw_span_is_nonzone_json(s_fold_fw, op_pos, close_end, _cache=None):
     """Return True iff the folded FW container `s_fold_fw[op_pos:close_end]` is a complete valid JSON object or array."""
     ch = s_fold_fw[op_pos]
-    return (ch == "[" or ch == "{") and _is_full_json_value_checked(s_fold_fw, op_pos, close_end - 1)[0]
+    if ch != "[" and ch != "{":
+        return False
+    hi = close_end - 1
+    if hi <= op_pos:
+        return False
+    k = op_pos + 1
+    while k < hi and s_fold_fw[k] in _ASCII_SPACE:
+        k += 1
+    if ch == "{":
+        if k > hi or (s_fold_fw[k] != '"' and s_fold_fw[k] != "}"):
+            return False
+    elif k > hi or s_fold_fw[k] not in _JSON_ARR_STARTERS:
+        return False
+    if _cache is not None:
+        jbarriers = _cache.get("fw_json_fail_barriers")
+        if jbarriers is not None:
+            bp = bisect.bisect_right(jbarriers, op_pos)
+            if bp < len(jbarriers) and jbarriers[bp] <= hi:
+                return False
+    ok, fpos = _is_full_json_value_checked(s_fold_fw, op_pos, hi)
+    if not ok and fpos >= 0 and _cache is not None:
+        jbarriers = _cache.setdefault("fw_json_fail_barriers", [])
+        bisect.insort(jbarriers, fpos)
+    return ok
 
 
 def _xml_span_starts_with_zone(
@@ -6419,56 +6707,232 @@ def _xml_span_starts_with_zone(
     vocabulary_lower,
     *,
     src_text=None,
+    allow_unsigned_clock=False,
+    allow_digit_tail=False,
+    _depth=0,
     _memo=None,
     _cache=None,
 ):
     """Return True iff the first non-empty leaf inside an XML meta span starts with a hostile zone/offset claim."""
-    if fl_pos < 0 or fl_pos >= fl_end:
+    if _depth > 64:
+        if _memo is not None:
+            _memo["_da"] = _memo.get("_da", 0) + 1
         return False
-    leaf_t = bisect.bisect_right(starts, fl_pos) - 1
-    if leaf_t < start_idx or leaf_t >= xml_end:
-        return False
-    allow_u = fl_tag in _XML_UNSIGNED_CLOCK_ATTR_NAMES and fl_tag not in vocabulary_lower
-    if fl_pos > starts[leaf_t]:
-        tok_tail = s_fold[fl_pos:min(ends[leaf_t], fl_end)]
-        return bool(tok_tail) and _xml_leaf_is_zone(fl_tag, tok_tail, vocabulary_lower, 1, _memo)
-    lt_k, lt_r = tokens[leaf_t]
-    if lt_k == "instant" or (lt_k in ("word", "key") and lt_r.lower() in _LABELS):
-        return False
-    if lt_k == "annotation":
-        return True
-    if allow_u and _is_unsigned_clock_offset(tokens[leaf_t], vocabulary_lower, _depth=1, _memo=_memo):
-        return True
-    if lt_k == "word" and lt_r.upper() in ("UTC", "GMT", "Z") and lt_r.lower() not in vocabulary_lower:
-        if not (
-            _is_real_assignment(tokens, leaf_t)
-            and not _is_zone_value_at(
-                tokens,
-                leaf_t + 2,
+    n_tokens = len(tokens)
+    has_src = src_text is not None and starts is not None and ends is not None
+    xml_data = None
+    while True:
+        if fl_pos < 0 or fl_pos >= fl_end:
+            return False
+        leaf_t = bisect.bisect_right(starts, fl_pos) - 1
+        if leaf_t < start_idx or leaf_t >= xml_end:
+            return False
+        allow_u = fl_tag in _XML_UNSIGNED_CLOCK_ATTR_NAMES and fl_tag not in vocabulary_lower
+        allow_d = allow_digit_tail and allow_u
+        if fl_pos > starts[leaf_t]:
+            leaf_str = s_fold[fl_pos:fl_end]
+            if not leaf_str:
+                return False
+            if _xml_leaf_is_zone(fl_tag, leaf_str, vocabulary_lower, _depth + 1, _memo):
+                return True
+            if fl_end <= ends[leaf_t] and leaf_str.isascii() and leaf_str.isalpha() and leaf_str.lower() not in _ZONE_META_KEYS:
+                return False
+            sub_toks, sub_starts, sub_ends = _tokens_with_spans(leaf_str)
+            if not sub_toks:
+                return False
+            st_k, st_r = sub_toks[0]
+            if st_k == "instant" or (st_k in ("word", "key") and st_r.lower() in _LABELS):
+                return False
+            if st_k == "annotation":
+                return True
+            if allow_u and _is_unsigned_clock_offset(sub_toks[0], vocabulary_lower, _depth=_depth + 1, _memo=_memo):
+                return True
+            if allow_d and _is_iana_offset_tail(sub_toks[0], vocabulary_lower, _depth=_depth + 1, _memo=_memo):
+                return True
+            if st_k == "word" and st_r.upper() in ("UTC", "GMT", "Z") and st_r.lower() not in vocabulary_lower:
+                if not (
+                    _is_real_assignment(sub_toks, 0)
+                    and not _is_zone_value_at(
+                        sub_toks,
+                        2,
+                        vocabulary_lower,
+                        allow_unsigned_clock=True,
+                        src_text=leaf_str,
+                        starts=sub_starts,
+                        ends=sub_ends,
+                        _depth=_depth + 1,
+                        _memo=_memo,
+                    )
+                    and not _is_empty_rhs(sub_toks, 2)
+                ):
+                    return True
+                return False
+            sub_res = _zone_like_tail_end(
+                sub_toks,
+                0,
                 vocabulary_lower,
-                allow_unsigned_clock=True,
+                src_text=leaf_str,
+                starts=sub_starts,
+                ends=sub_ends,
+                _after_sep=True,
+                _depth=_depth + 1,
+                _memo=_memo,
+            )
+            if sub_res is not None:
+                return True
+            sub_i = 0
+            sub_meta = False
+            sub_d = False
+            while sub_i < len(sub_toks):
+                sub_i = _skip_zone_value_prefix(sub_toks, sub_i)
+                if sub_i >= len(sub_toks):
+                    break
+                c_sub = _classify_token_key(sub_toks, sub_i, vocabulary_lower, _depth=_depth + 1, _memo=_memo)
+                if c_sub is not None and c_sub[0] == "meta":
+                    sub_meta = True
+                    sub_d = c_sub[2]
+                    sub_i = c_sub[1]
+                    continue
+                sub_meta = False
+                break
+            if not sub_meta or sub_i < len(sub_toks):
+                return False
+            nxt_pos = fl_end
+            n_fold = len(s_fold)
+            while nxt_pos < n_fold and s_fold[nxt_pos] in _ZSPACE_SET:
+                nxt_pos += 1
+            if nxt_pos >= n_fold:
+                return False
+            cur_t = bisect.bisect_right(starts, nxt_pos) - 1
+            if cur_t <= leaf_t or cur_t >= xml_end or starts[cur_t] != nxt_pos:
+                if xml_data is None and has_src:
+                    xml_data = _get_cached_xml_spans(
+                        src_text, starts, start_idx, vocabulary_lower, _memo=_memo, _cache=_cache
+                    )
+                if xml_data is not None and nxt_pos in xml_data[1]:
+                    info_n = xml_data[2][nxt_pos]
+                    if info_n[0] or info_n[3] or (info_n[1] and info_n[2]):
+                        return True
+                    if info_n[5] != -1 and info_n[5] > fl_pos:
+                        fl_pos, fl_end, fl_tag = info_n[5], info_n[6], info_n[7]
+                        allow_unsigned_clock = True
+                        allow_digit_tail = sub_d
+                        continue
+                return False
+            allow_unsigned_clock = True
+            allow_digit_tail = sub_d
+        else:
+            lt_k, lt_r = tokens[leaf_t]
+            if lt_k == "instant" or (lt_k in ("word", "key") and lt_r.lower() in _LABELS):
+                return False
+            if lt_k == "annotation":
+                return True
+            if allow_u and _is_unsigned_clock_offset(tokens[leaf_t], vocabulary_lower, _depth=_depth + 1, _memo=_memo):
+                return True
+            if allow_d and _is_iana_offset_tail(tokens[leaf_t], vocabulary_lower, _depth=_depth + 1, _memo=_memo):
+                return True
+            if lt_k == "word" and lt_r.upper() in ("UTC", "GMT", "Z") and lt_r.lower() not in vocabulary_lower:
+                if not _is_real_assignment(tokens, leaf_t):
+                    return True
+                if _is_empty_rhs(tokens, leaf_t + 2):
+                    return True
+                cur_t = leaf_t + 2
+                allow_unsigned_clock = True
+                allow_digit_tail = False
+            else:
+                classified = _classify_token_key(tokens, leaf_t, vocabulary_lower, _depth=_depth + 1, _memo=_memo)
+                if classified is not None and classified[0] == "meta":
+                    cur_t = classified[1]
+                    allow_unsigned_clock = True
+                    allow_digit_tail = classified[2]
+                elif (
+                    classified is not None
+                    and classified[0] == "zone"
+                    and (lt_k in ("key", "opaque_key") or _is_real_assignment(tokens, leaf_t))
+                ):
+                    rhs_t = leaf_t + 1 if lt_k in ("key", "opaque_key") else leaf_t + 2
+                    if _is_dangling_rhs(tokens, rhs_t) or _is_empty_rhs(tokens, rhs_t):
+                        return True
+                    cur_t = rhs_t
+                    allow_unsigned_clock = True
+                    allow_digit_tail = classified[2]
+                else:
+                    if leaf_t > start_idx:
+                        sub = _zone_like_tail_end(
+                            tokens,
+                            leaf_t,
+                            vocabulary_lower,
+                            src_text=src_text,
+                            starts=starts,
+                            ends=ends,
+                            _after_sep=True,
+                            _depth=_depth + 1,
+                            _memo=_memo,
+                            _cache=_cache,
+                        )
+                        return sub is not None
+                    return False
+        descended_xml = False
+        while True:
+            cur_t = _skip_zone_value_prefix(tokens, cur_t, src_text=src_text, starts=starts, ends=ends, _cache=_cache)
+            if cur_t >= n_tokens:
+                return False
+            if has_src and tokens[cur_t][0] in ("other", "opaque_key", "unknown") and (
+                "<" in tokens[cur_t][1] or not tokens[cur_t][1].isascii()
+            ):
+                if xml_data is None:
+                    xml_data = _get_cached_xml_spans(
+                        src_text, starts, cur_t, vocabulary_lower, _memo=_memo, _cache=_cache
+                    )
+                s_fold_xml, xml_end_by_char, xml_span_info, trans_end_by_char = xml_data
+                resolved_xml = _resolve_xml_meta_span(
+                    s_fold_xml, xml_end_by_char, xml_span_info, tokens, starts, ends, cur_t,
+                    src_text=src_text, trans_end_by_char=trans_end_by_char, _cache=_cache,
+                )
+                if resolved_xml is not None:
+                    n_xml_end, ok_xml, clean_end, has_zone_leaf, is_empty_xml, n_fl_pos, n_fl_end, n_fl_tag = resolved_xml
+                    if ok_xml:
+                        return True
+                    if is_empty_xml and clean_end:
+                        cur_t = n_xml_end
+                        continue
+                    if clean_end and not has_zone_leaf:
+                        if n_fl_pos <= fl_pos:
+                            return False
+                        fl_pos, fl_end, fl_tag = n_fl_pos, n_fl_end, n_fl_tag
+                        start_idx, xml_end = cur_t, n_xml_end
+                        descended_xml = True
+                        break
+                ex_end = _empty_xml_span_end_at(
+                    tokens, cur_t, vocabulary_lower, src_text=src_text, starts=starts, ends=ends, _memo=_memo, _cache=_cache
+                )
+                if ex_end is not None and ex_end > cur_t:
+                    cur_t = ex_end
+                    continue
+            if _is_empty_wrapper_token(tokens[cur_t], _memo=_memo):
+                cur_t += 1
+                continue
+            c_cur = _classify_token_key(tokens, cur_t, vocabulary_lower, _depth=_depth + 1, _memo=_memo)
+            if c_cur is not None and c_cur[0] == "meta":
+                cur_t = c_cur[1]
+                allow_unsigned_clock = True
+                allow_digit_tail = c_cur[2]
+                continue
+            return _is_zone_value_at(
+                tokens,
+                cur_t,
+                vocabulary_lower,
+                allow_unsigned_clock=allow_unsigned_clock,
+                allow_digit_tail=allow_digit_tail,
                 src_text=src_text,
                 starts=starts,
                 ends=ends,
+                _depth=_depth + 1,
                 _memo=_memo,
                 _cache=_cache,
             )
-            and not _is_empty_rhs(tokens, leaf_t + 2)
-        ):
-            return True
-    if leaf_t > start_idx:
-        sub = _zone_like_tail_end(
-            tokens,
-            leaf_t,
-            vocabulary_lower,
-            src_text=src_text,
-            starts=starts,
-            ends=ends,
-            _memo=_memo,
-            _cache=_cache,
-        )
-        return sub is not None
-    return False
+        if not descended_xml:
+            return False
 
 
 def _matches_html_numeric_tag(s_fold, starts, ends, idx):
@@ -6560,12 +7024,18 @@ def _skip_zone_value_prefix(tokens, idx, *, src_text=None, starts=None, ends=Non
             continue
         if _is_empty_wrapper_token(tokens[idx]):
             if has_src and tk in ("other", "opaque_key", "unknown"):
-                if (
-                    tk in ("other", "opaque_key")
-                    and ("<" in tr or not tr.isascii())
-                    and idx in _get_cached_angle_ends(tokens, idx, _cache)
-                ):
-                    break
+                if tk in ("other", "opaque_key") and ("<" in tr or not tr.isascii()):
+                    ang_end = _get_cached_angle_ends(tokens, idx, _cache).get(idx)
+                    if ang_end is not None:
+                        if _cache is not None and not _cache.get("has_zone_xml", True):
+                            ab = _cache.get("angle_fail_barriers")
+                            em_one = _cache.get("em_tok_one")
+                            if ab and em_one:
+                                bp = bisect.bisect_right(ab, idx)
+                                if bp < len(ab) and ab[bp] < ang_end and em_one.get(ab[bp]) == (None, None):
+                                    idx += 1
+                                    continue
+                        break
                 if not src_text.isascii() and not tr.isascii():
                     s_fold_fw, fw_pairs = _get_cached_fw_spans(src_text, starts, idx, _cache)
                     if _resolve_fw_container_span(s_fold_fw, fw_pairs, tokens, starts, ends, idx) is not None:
@@ -6600,6 +7070,10 @@ def _is_zone_value_at(
     _cache=None,
 ):
     """Return True if `tokens[idx]` starts a zone-like value (used for zone-key / zone-assign RHS)."""
+    if _depth > 64:
+        if _memo is not None:
+            _memo["_da"] = _memo.get("_da", 0) + 1
+        return False
     classified = None
     has_src = src_text is not None and starts is not None and ends is not None
     while True:
@@ -6612,10 +7086,13 @@ def _is_zone_value_at(
             s_fold_xml, xml_end_by_char, xml_span_info, trans_end_by_char = _get_cached_xml_spans(
                 src_text, starts, idx, vocabulary_lower, _memo=_memo, _cache=_cache
             )
-            resolved_xml = _resolve_xml_meta_span(
-                s_fold_xml, xml_end_by_char, xml_span_info, tokens, starts, ends, idx,
-                src_text=src_text, trans_end_by_char=trans_end_by_char, _cache=_cache,
-            )
+            if xml_end_by_char:
+                resolved_xml = _resolve_xml_meta_span(
+                    s_fold_xml, xml_end_by_char, xml_span_info, tokens, starts, ends, idx,
+                    src_text=src_text, trans_end_by_char=trans_end_by_char, _cache=_cache,
+                )
+            else:
+                resolved_xml = None
             if resolved_xml is not None:
                 xml_end, ok_xml, clean_end, has_zone_leaf, is_empty_xml, fl_pos, fl_end, fl_tag = resolved_xml
                 if ok_xml:
@@ -6627,18 +7104,28 @@ def _is_zone_value_at(
                 if clean_end and not has_zone_leaf:
                     if _xml_span_starts_with_zone(
                         s_fold_xml, fl_pos, fl_end, fl_tag, tokens, starts, ends, idx, xml_end, vocabulary_lower,
-                        src_text=src_text, _memo=_memo, _cache=_cache,
+                        src_text=src_text,
+                        allow_unsigned_clock=allow_unsigned_clock,
+                        allow_digit_tail=allow_digit_tail,
+                        _depth=_depth + 1,
+                        _memo=_memo,
+                        _cache=_cache,
                     ):
                         return True
                     return False
-            ex_end = _empty_xml_span_end_at(
-                tokens, idx, vocabulary_lower, src_text=src_text, starts=starts, ends=ends, _memo=_memo, _cache=_cache
-            )
-            if ex_end is not None and ex_end > idx:
-                idx = ex_end
-                classified = None
-                continue
-            if tokens[idx][0] in ("other", "unknown") and _matches_html_numeric_tag(s_fold_xml, starts, ends, idx):
+            if xml_end_by_char or trans_end_by_char:
+                ex_end = _empty_xml_span_end_at(
+                    tokens, idx, vocabulary_lower, src_text=src_text, starts=starts, ends=ends, _memo=_memo, _cache=_cache
+                )
+                if ex_end is not None and ex_end > idx:
+                    idx = ex_end
+                    classified = None
+                    continue
+            if (
+                tokens[idx][0] in ("other", "unknown")
+                and ends[idx] - starts[idx] >= 4
+                and _matches_html_numeric_tag(s_fold_xml, starts, ends, idx)
+            ):
                 return False
         if has_src and not src_text.isascii() and tokens[idx][0] in ("other", "opaque_key", "unknown") and not tokens[idx][1].isascii():
             s_fold_fw, fw_pairs = _get_cached_fw_spans(src_text, starts, idx, _cache)
@@ -6720,23 +7207,23 @@ def _is_zone_value_at(
                 if fw_ok:
                     return True
                 if fw_end > idx + 1:
-                    if fw_has_hard:
+                    if not fw_has_hard:
+                        em_fw = _classify_empty_or_meta_span(
+                            tokens, idx, fw_end, vocabulary_lower,
+                            src_text=src_text, starts=starts, ends=ends, _memo=_memo, _cache=_cache,
+                        )
+                        if em_fw == "empty":
+                            idx = fw_end
+                            classified = None
+                            continue
+                        if isinstance(em_fw, tuple):
+                            idx = fw_end
+                            allow_unsigned_clock = True
+                            allow_digit_tail = em_fw[1]
+                            classified = None
+                            continue
+                    if _fw_span_is_nonzone_json(s_fold_fw, op_pos, close_end, _cache=_cache):
                         return False
-                    em_fw = _classify_empty_or_meta_span(
-                        tokens, idx, fw_end, vocabulary_lower,
-                        src_text=src_text, starts=starts, ends=ends, _memo=_memo, _cache=_cache,
-                    )
-                    if em_fw == "empty":
-                        idx = fw_end
-                        classified = None
-                        continue
-                    if isinstance(em_fw, tuple):
-                        idx = fw_end
-                        allow_unsigned_clock = True
-                        allow_digit_tail = em_fw[1]
-                        classified = None
-                        continue
-                    return False
         if tokens[idx][0] in ("other", "opaque_key") and ("<" in tokens[idx][1] or not tokens[idx][1].isascii()):
             if (
                 _angle_zone_span_end(
@@ -6838,6 +7325,7 @@ def _zone_like_tail_end(
     starts=None,
     ends=None,
     _after_sep=False,
+    _depth=0,
     _memo=None,
     _cache=None,
 ):
@@ -6854,7 +7342,9 @@ def _zone_like_tail_end(
       non-zone RHS return `None` (keeping the bound clock and letting the main loop run).
     """
     n_tokens = len(tokens)
-    if start >= n_tokens:
+    if _depth > 64 or start >= n_tokens:
+        if _depth > 64 and _memo is not None:
+            _memo["_da"] = _memo.get("_da", 0) + 1
         return None
     if _memo is None:
         _memo = {}
@@ -6931,7 +7421,7 @@ def _zone_like_tail_end(
                         if clean_end and not has_zone_leaf:
                             if _xml_span_starts_with_zone(
                                 s_fold_xml, fl_pos, fl_end, fl_tag, tokens, starts, ends, j, xml_end, vocabulary_lower,
-                                src_text=src_text, _memo=_memo, _cache=_cache,
+                                src_text=src_text, _depth=_depth + 1, _memo=_memo, _cache=_cache,
                             ):
                                 xml_start_end = xml_end
                             else:
@@ -7077,7 +7567,7 @@ def _zone_like_tail_end(
                         elif isinstance(em_ang, tuple):
                             if _is_zone_value_at(
                                 tokens, ang_end, vocabulary_lower, allow_unsigned_clock=True, allow_digit_tail=em_ang[1],
-                                src_text=src_text, starts=starts, ends=ends, _memo=_memo, _cache=_cache,
+                                src_text=src_text, starts=starts, ends=ends, _depth=_depth + 1, _memo=_memo, _cache=_cache,
                             ):
                                 ang_start_end = ang_end
                 elif j == start:
@@ -7255,13 +7745,13 @@ def _zone_like_tail_end(
                         if isinstance(em_fw, tuple):
                             if _is_zone_value_at(
                                 tokens, fw_end, vocabulary_lower, allow_unsigned_clock=True, allow_digit_tail=em_fw[1],
-                                src_text=src_text, starts=starts, ends=ends, _memo=_memo, _cache=_cache,
+                                src_text=src_text, starts=starts, ends=ends, _depth=_depth + 1, _memo=_memo, _cache=_cache,
                             ):
                                 fw_start_end = fw_end
                             else:
                                 fw_start_nonzone = True
                             break
-                    if _fw_span_is_nonzone_json(s_fold_fw, op_pos, close_end):
+                    if _fw_span_is_nonzone_json(s_fold_fw, op_pos, close_end, _cache=_cache):
                         fw_start_nonzone = True
                         break
             elif j == start:
@@ -7366,18 +7856,26 @@ def _zone_like_tail_end(
                         angle_end_map = _get_cached_angle_ends(tokens, start, _cache)
                     ae_k = angle_end_map.get(k)
                     if ae_k is not None and ae_k > k + 1:
-                        if hard_barriers is None:
-                            hard_barriers = _get_cached_hard_barriers(
-                                tokens, vocabulary_lower, src_text=src_text, starts=starts, ends=ends, _memo=_memo, _cache=_cache
-                            )
-                        if not _has_hard_barrier_in_span(hard_barriers, k, ae_k) and _classify_empty_or_meta_span(
-                            tokens, k, ae_k, vocabulary_lower,
-                            src_text=src_text, starts=starts, ends=ends, _memo=_memo, _cache=_cache,
-                        ) == "empty":
-                            if _span_has_barrier(tokens, k, ae_k, vocabulary_lower, _cache, _memo=_memo):
-                                skipped_barrier = True
-                            k = ae_k
-                            continue
+                        skip_ae_check = False
+                        if angle_barriers:
+                            em_one = _cache.get("em_tok_one")
+                            if em_one:
+                                ab_p = bisect.bisect_right(angle_barriers, k)
+                                if ab_p < len(angle_barriers) and angle_barriers[ab_p] < ae_k and em_one.get(angle_barriers[ab_p]) == (None, None):
+                                    skip_ae_check = True
+                        if not skip_ae_check:
+                            if hard_barriers is None:
+                                hard_barriers = _get_cached_hard_barriers(
+                                    tokens, vocabulary_lower, src_text=src_text, starts=starts, ends=ends, _memo=_memo, _cache=_cache
+                                )
+                            if not _has_hard_barrier_in_span(hard_barriers, k, ae_k) and _classify_empty_or_meta_span(
+                                tokens, k, ae_k, vocabulary_lower,
+                                src_text=src_text, starts=starts, ends=ends, _memo=_memo, _cache=_cache,
+                            ) == "empty":
+                                if _span_has_barrier(tokens, k, ae_k, vocabulary_lower, _cache, _memo=_memo):
+                                    skipped_barrier = True
+                                k = ae_k
+                                continue
             if _is_empty_wrapper_token(tokens[k], _memo=_memo) and not (
                 k + 1 < n_tokens and tokens[k + 1][0] == "assign"
             ):
@@ -7410,7 +7908,7 @@ def _zone_like_tail_end(
                 and not _xml_span_starts_with_zone(
                     xml_span_data[0], resolved_k[5], resolved_k[6], resolved_k[7],
                     tokens, starts, ends, k, resolved_k[0], vocabulary_lower,
-                    src_text=src_text, _memo=_memo, _cache=_cache,
+                    src_text=src_text, _depth=_depth + 1, _memo=_memo, _cache=_cache,
                 )
             ):
                 return None
@@ -7440,6 +7938,7 @@ def _zone_like_tail_end(
             starts=starts,
             ends=ends,
             _after_sep=after_sep,
+            _depth=_depth + 1,
             _memo=_memo,
             _cache=_cache,
         )
@@ -7480,6 +7979,7 @@ def _zone_like_tail_end(
                     src_text=src_text,
                     starts=starts,
                     ends=ends,
+                    _depth=_depth + 1,
                     _memo=_memo,
                     _cache=_cache,
                 )
@@ -7496,7 +7996,7 @@ def _zone_like_tail_end(
         if xml_start_checked
         else (
             _xml_meta_span_end(
-                tokens, start, vocabulary_lower, src_text=src_text, starts=starts, ends=ends, _memo=_memo, _cache=_cache
+                tokens, start, vocabulary_lower, src_text=src_text, starts=starts, ends=ends, _depth=_depth + 1, _memo=_memo, _cache=_cache
             )
             if has_src
             and tok_kind in ("other", "opaque_key", "unknown")
@@ -7525,7 +8025,7 @@ def _zone_like_tail_end(
         if ang_start_checked
         else (
             _angle_zone_span_end(
-                tokens, start, vocabulary_lower, src_text=src_text, starts=starts, ends=ends, _memo=_memo, _cache=_cache
+                tokens, start, vocabulary_lower, src_text=src_text, starts=starts, ends=ends, _depth=_depth + 1, _memo=_memo, _cache=_cache
             )
             if tok_kind in ("other", "opaque_key") and ("<" in tok_raw or not tok_raw.isascii())
             else None
@@ -7536,7 +8036,7 @@ def _zone_like_tail_end(
         return (
             start
             if _is_zone_value_at(
-                tokens, start + 1, vocabulary_lower, src_text=src_text, starts=starts, ends=ends, _memo=_memo, _cache=_cache
+                tokens, start + 1, vocabulary_lower, src_text=src_text, starts=starts, ends=ends, _depth=_depth + 1, _memo=_memo, _cache=_cache
             )
             else None
         )
@@ -7546,7 +8046,7 @@ def _zone_like_tail_end(
             return (
                 start
                 if _is_zone_value_at(
-                    tokens, start + 1, vocabulary_lower, src_text=src_text, starts=starts, ends=ends, _memo=_memo, _cache=_cache
+                    tokens, start + 1, vocabulary_lower, src_text=src_text, starts=starts, ends=ends, _depth=_depth + 1, _memo=_memo, _cache=_cache
                 )
                 else None
             )
@@ -7561,6 +8061,7 @@ def _zone_like_tail_end(
                 src_text=src_text,
                 starts=starts,
                 ends=ends,
+                _depth=_depth + 1,
                 _memo=_memo,
                 _cache=_cache,
             ):
@@ -7576,6 +8077,7 @@ def _zone_like_tail_end(
                 src_text=src_text,
                 starts=starts,
                 ends=ends,
+                _depth=_depth + 1,
                 _memo=_memo,
                 _cache=_cache,
             ):
@@ -7599,6 +8101,7 @@ def _zone_like_tail_end(
                     src_text=src_text,
                     starts=starts,
                     ends=ends,
+                    _depth=_depth + 1,
                     _memo=_memo,
                     _cache=_cache,
                 )
@@ -7611,7 +8114,7 @@ def _zone_like_tail_end(
             return (
                 start
                 if _is_zone_value_at(
-                    tokens, start + 1, vocabulary_lower, src_text=src_text, starts=starts, ends=ends, _memo=_memo, _cache=_cache
+                    tokens, start + 1, vocabulary_lower, src_text=src_text, starts=starts, ends=ends, _depth=_depth + 1, _memo=_memo, _cache=_cache
                 )
                 else None
             )
@@ -7626,6 +8129,7 @@ def _zone_like_tail_end(
                 src_text=src_text,
                 starts=starts,
                 ends=ends,
+                _depth=_depth + 1,
                 _memo=_memo,
                 _cache=_cache,
             ):
@@ -7641,6 +8145,7 @@ def _zone_like_tail_end(
                 src_text=src_text,
                 starts=starts,
                 ends=ends,
+                _depth=_depth + 1,
                 _memo=_memo,
                 _cache=_cache,
             ):
@@ -7661,6 +8166,7 @@ def _zone_like_tail_end(
                     src_text=src_text,
                     starts=starts,
                     ends=ends,
+                    _depth=_depth + 1,
                     _memo=_memo,
                     _cache=_cache,
                 )
@@ -7672,7 +8178,7 @@ def _zone_like_tail_end(
             return (
                 start
                 if _is_zone_value_at(
-                    tokens, start + 2, vocabulary_lower, src_text=src_text, starts=starts, ends=ends, _memo=_memo, _cache=_cache
+                    tokens, start + 2, vocabulary_lower, src_text=src_text, starts=starts, ends=ends, _depth=_depth + 1, _memo=_memo, _cache=_cache
                 )
                 else None
             )
@@ -7694,6 +8200,7 @@ def _zone_like_tail_end(
                     src_text=src_text,
                     starts=starts,
                     ends=ends,
+                    _depth=_depth + 1,
                     _memo=_memo,
                     _cache=_cache,
                 ):
@@ -7709,6 +8216,7 @@ def _zone_like_tail_end(
                     src_text=src_text,
                     starts=starts,
                     ends=ends,
+                    _depth=_depth + 1,
                     _memo=_memo,
                     _cache=_cache,
                 ):
@@ -7734,6 +8242,7 @@ def _zone_like_tail_end(
                     src_text=src_text,
                     starts=starts,
                     ends=ends,
+                    _depth=_depth + 1,
                     _memo=_memo,
                     _cache=_cache,
                 )
@@ -7754,6 +8263,7 @@ def _zone_like_tail_end(
                     src_text=src_text,
                     starts=starts,
                     ends=ends,
+                    _depth=_depth + 1,
                     _memo=_memo,
                     _cache=_cache,
                 )
@@ -7770,6 +8280,7 @@ def _zone_like_tail_end(
                 src_text=src_text,
                 starts=starts,
                 ends=ends,
+                _depth=_depth + 1,
                 _memo=_memo,
                 _cache=_cache,
             )
@@ -7795,6 +8306,7 @@ def _zone_like_tail_end(
                 src_text=src_text,
                 starts=starts,
                 ends=ends,
+                _depth=_depth + 1,
                 _memo=_memo,
                 _cache=_cache,
             ):
@@ -7815,6 +8327,7 @@ def _zone_like_tail_end(
                         src_text=src_text,
                         starts=starts,
                         ends=ends,
+                        _depth=_depth + 1,
                         _memo=_memo,
                         _cache=_cache,
                     ):
