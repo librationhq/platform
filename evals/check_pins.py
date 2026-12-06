@@ -17,14 +17,15 @@ VISION_SHA256 = "512407f882187748aefa54ac0fb413b154f8800224cfa559200f72bf0179fd2
 FLOORS_SHA256 = "a82123745586a55fa4476d06895274d45a9e3048bc6fc14615d603a45d513024"
 
 CANONICAL = [
-    "README.md", "GROUNDWORK.md",
-    "ARCHITECTURE.md", "DECISIONS.md", "FORKS.md",
+    "README.md",
+    "ARCHITECTURE.md", "DECISIONS.md",
     "1_Vision.md", "3_Engineering.md",
 ]
 
 def _pin(path: str, want: str, label: str, hint: str) -> bool:
     try:
-        h = hashlib.sha256(open(path, "rb").read()).hexdigest()
+        with open(path, "rb") as source:
+            h = hashlib.sha256(source.read()).hexdigest()
     except FileNotFoundError:
         print(f"• {label}: ✗ {path} MISSING")
         return False

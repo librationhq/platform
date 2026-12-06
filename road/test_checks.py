@@ -2,6 +2,7 @@
 """road/test_checks.py: tests of road/check-fast, road/suite.py, road/scan.py, road/codeowners.py,
 road/attack_status.py, road/decide.py, road/clone-for-agents, and of the workflow files as text. No network;
 small git repositories and small trees in a temporary folder.     python3 road/test_checks.py"""
+import hashlib
 import contextlib, importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile, textwrap, tomllib, types, unittest
 from unittest.mock import patch
 
@@ -97,6 +98,60 @@ class Tmp(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.dir = os.path.realpath(self._tmp.name)
+
+
+
+class CanonicalDocumentPresence(Tmp):
+    def setUp(self):
+        super().setUp()
+        spec = importlib.util.spec_from_file_location("check_pins", os.path.join(ROOT, "evals", "check_pins.py"))
+        self.pins = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.pins)
+        self.document = "A fictional document.\n"
+        digest = hashlib.sha256(self.document.encode()).hexdigest()
+        self.pins.VISION_SHA256 = digest
+        self.pins.FLOORS_SHA256 = digest
+        self.files = {
+            "README.md": True, "ARCHITECTURE.md": True, "DECISIONS.md": True, "3_Engineering.md": True,
+            "1_Vision.md": True, "exchange/MERGED_FLOORS_PROPOSAL.md": True,
+            "GROUNDWORK.md": False, "FORKS.md": False,
+        }
+        for path in self.files:
+            put(self.dir, path, self.document)
+        # Any separately pinned floor sources must keep the repository's exact bytes.
+        for path in getattr(self.pins, "FLOOR_SOURCE_PINS", ()):
+            shutil.copyfile(os.path.join(ROOT, path), os.path.join(self.dir, path))
+
+    def check(self):
+        output = io.StringIO()
+        with contextlib.chdir(self.dir), contextlib.redirect_stdout(output):
+            status = self.pins.main()
+        return status, output.getvalue()
+
+    def test_document_presence_for_deletion_and_rename(self):
+        self.assertEqual(self.check()[0], 0)
+        for name, required in self.files.items():
+            original = os.path.join(self.dir, name)
+            for operation in ("delete", "rename"):
+                with self.subTest(name=name, operation=operation):
+                    if operation == "delete":
+                        os.remove(original)
+                    else:
+                        os.rename(original, original + ".moved")
+                    status, output = self.check()
+                    put(self.dir, name, self.document)
+                    self.assertEqual(status, int(required), output)
+                    if required:
+                        self.assertIn(name, output)
+
+    def test_vision_and_ratified_floors_bytes_are_pinned(self):
+        for name, label in (("1_Vision.md", "vision pin"), ("exchange/MERGED_FLOORS_PROPOSAL.md", "floors pin")):
+            with self.subTest(name=name):
+                put(self.dir, name, self.document + "An edit.\n")
+                status, output = self.check()
+                put(self.dir, name, self.document)
+                self.assertEqual(status, 1)
+                self.assertIn(f"{label}: ✗ MISMATCH", output)
 
 
 class Suite(Tmp):
