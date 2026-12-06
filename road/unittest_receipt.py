@@ -7,6 +7,7 @@ Readers can consume complete lines during a run. Module activity is a stack:
 a module start may enclose teardown of the preceding module. A module_end
 closes its matching start. A result or exit closes all activity.
 """
+from collections import deque
 from contextlib import contextmanager, nullcontext
 import errno
 import json
@@ -15,13 +16,28 @@ from pathlib import Path
 import re
 import stat
 import sys
+from typing import NamedTuple
 import unittest
 
+MAX_EVENT = 256 * 1024
+MAX_SPOOL = 32 * 1024 * 1024
+MAX_PLAN = 256 * 1024
+_MAX_NUMBER = 2**31 - 1
 _SOURCE = re.compile(r"[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*[.]py")
 _BOOTSTRAP = "import runpy, sys; runpy.run_path(sys.argv.pop(1), run_name='__main__')"
 _OUTCOMES = ("ok", "skipped", "expected failure")
 _FAILURE_LABELS = {"assertion": "FAIL", "error": "ERROR", "unexpected_success": "UNEXPECTED SUCCESS"}
+_PHASES = frozenset({"load", "module_setup", "class_setup", "test", "class_teardown", "module_teardown"})
 _EVENTS = frozenset({"start", "module", "module_end", "failure", "result", "exit"})
+
+
+class ReceiptVerdict(NamedTuple):
+    ok: bool
+    code: int
+    recorded_exit: int | None
+    tests: int
+    errors: tuple[str, ...]
+    tail: tuple[str, ...]
 
 
 def _require_leaf(name):
@@ -147,23 +163,50 @@ def _parse_event(line):
     if not isinstance(kind, str) or kind not in _EVENTS:
         return None
     if kind == "start":
-        if type(event.get("worker")) is not int or not isinstance(event.get("modules"), list):
+        worker = event.get("worker")
+        modules = event.get("modules")
+        if (type(worker) is not int or not (1 <= worker <= _MAX_NUMBER)
+                or not isinstance(modules, list)
+                or not all(m is None or isinstance(m, str) for m in modules)):
             return None
     elif kind in ("module", "module_end"):
-        if "module" not in event or not isinstance(event.get("phase"), str):
+        if "module" not in event:
+            return None
+        module = event["module"]
+        phase = event.get("phase")
+        if (module is not None and not isinstance(module, str)) or not isinstance(phase, str) or phase not in _PHASES:
             return None
     elif kind == "failure":
         failure_kind = event.get("kind")
         if (not isinstance(failure_kind, str) or failure_kind not in _FAILURE_LABELS
                 or "assertion" not in event or "test" not in event):
             return None
+        if event["test"] is not None and not isinstance(event["test"], str):
+            return None
+        if event["assertion"] is not None and type(event["assertion"]) is not dict:
+            return None
     elif kind == "result":
-        if type(event.get("tests")) is not int or event["tests"] < 0 or type(event.get("success")) is not bool:
+        tests = event.get("tests")
+        if type(tests) is not int or not (0 <= tests <= _MAX_NUMBER) or type(event.get("success")) is not bool:
             return None
     elif kind == "exit":
-        if type(event.get("code")) is not int:
+        code = event.get("code")
+        if type(code) is not int or not (-_MAX_NUMBER <= code <= _MAX_NUMBER):
             return None
     return event
+
+
+def _format_failure_event(event):
+    name = _name(event.get("test"))
+    kind = event["kind"]
+    module = _name(event.get("module"))
+    label = f"{name.rsplit('.', 1)[-1]} ({name})" if name else module or "outer fixture or loader"
+    site = event["assertion"]
+    if (isinstance(site, dict)
+            and isinstance(path := site.get("path"), str) and _SOURCE.fullmatch(path)
+            and type(number := site.get("line")) is int and number > 0):
+        label += f" at {path}:{number}"
+    return f"{_FAILURE_LABELS[kind]}: {label}"
 
 
 def log_lines(stream, *, failures_only=False):
@@ -171,9 +214,14 @@ def log_lines(stream, *, failures_only=False):
     while True:
         try:
             offset = stream.tell()
-            line = stream.readline()
+            line = stream.readline(MAX_EVENT + 1)
         except OSError:
             yield "ERROR: malformed receipt (unreadable stream)"
+            return
+        if not line:
+            return
+        if len(line) > MAX_EVENT:
+            yield "ERROR: malformed receipt record"
             return
         if not line.endswith(b"\n"):
             try:
@@ -185,20 +233,12 @@ def log_lines(stream, *, failures_only=False):
         if event is None:
             yield "ERROR: malformed receipt record"
             return
-        name = _name(event.get("test"))
         if event["event"] == "failure":
-            kind = event["kind"]
-            module = _name(event.get("module"))
-            label = f"{name.rsplit('.', 1)[-1]} ({name})" if name else module or "outer fixture or loader"
-            site = event["assertion"]
-            if (isinstance(site, dict)
-                    and isinstance(path := site.get("path"), str) and _SOURCE.fullmatch(path)
-                    and type(number := site.get("line")) is int and number > 0):
-                label += f" at {path}:{number}"
-            yield f"{_FAILURE_LABELS[kind]}: {label}"
-        elif not failures_only and event["event"] == "module_end" and name is not None:
+            yield _format_failure_event(event)
+        elif not failures_only and event["event"] == "module_end":
+            name = _name(event.get("test"))
             outcome = event.get("outcome")
-            if isinstance(outcome, str) and outcome in _OUTCOMES:
+            if name is not None and isinstance(outcome, str) and outcome in _OUTCOMES:
                 yield f"{name.rsplit('.', 1)[-1]} ({name}) ... {outcome}"
 
 
@@ -314,53 +354,165 @@ def _active_case(active, offset, stopped):
     return _name(line[1 + len(prefix):-1].decode("utf-8", errors="replace"))
 
 
-def finish(path, code, *, active=None, report_interruption=None, report_error=None,
-           dir_fd=None, expected_identity=None, pinned_dir=None):
-    """Append the exit, report any interrupted test, and return the observed count."""
+def verify_and_finish(
+    path,
+    code,
+    *,
+    worker=None,
+    modules=None,
+    active=None,
+    report_interruption=None,
+    report_error=None,
+    dir_fd=None,
+    expected_identity=None,
+    pinned_dir=None,
+    tail_limit=25,
+):
+    """Verify a lane receipt fail-closed BEFORE appending the outer exit event.
+
+    Used by both road/suite.py and evals/statespec_shards.py so a failed,
+    incomplete, oversized, or tampered receipt (including pre-existing "exit"
+    events, contradictions, or premature zero-exit workers) can never produce
+    a passing verdict or a contradictory exit(code=0) record.
+    """
     error_sink = report_interruption if report_error is None else report_error
-    tests, active_test, stopped = 0, None, False
+    fail_code = code if code != 0 else 1
+    expected_modules = None if modules is None else [_name(m) for m in modules]
+
+    def reject(message):
+        if error_sink is not None:
+            error_sink(message)
+        return ReceiptVerdict(
+            ok=False, code=fail_code, recorded_exit=None, tests=0, errors=(message,), tail=(message,),
+        )
+
+    active_test, stopped = None, False
+    failure_tail = deque(maxlen=tail_limit) if tail_limit > 0 else deque(maxlen=0)
+    saw_start = False
+    saw_result = False
+    result_tests = 0
+    result_success = False
+    saw_failure = False
+    active_stack = []
+
     try:
         if pinned_dir is not None:
             pinned_dir.verify()
             if dir_fd is None:
                 dir_fd = pinned_dir.dir_fd
         with open_regular(path, "r+b", dir_fd=dir_fd, expected_identity=expected_identity) as stream:
+            if os.fstat(stream.fileno()).st_size > MAX_SPOOL:
+                return reject("ERROR: receipt rejected (size limit exceeded)")
             complete = 0
-            for line in stream:
+            while True:
+                line = stream.readline(MAX_EVENT + 1)
+                if not line:
+                    break
+                if len(line) > MAX_EVENT:
+                    return reject("ERROR: malformed receipt record")
                 if not line.endswith(b"\n"):
+                    if saw_result:
+                        return reject("ERROR: malformed receipt record")
                     # Only complete events survive an interruption.
                     stream.truncate(complete)
                     stream.seek(complete)
                     break
                 complete += len(line)
+                if complete > MAX_SPOOL:
+                    return reject("ERROR: receipt rejected (size limit exceeded)")
                 row = _parse_event(line)
                 if row is None:
-                    if error_sink is not None:
-                        error_sink("ERROR: malformed receipt record")
-                    return 0
+                    return reject("ERROR: malformed receipt record")
                 kind = row["event"]
+                if not saw_start:
+                    if kind != "start":
+                        return reject("ERROR: malformed receipt record")
+                    if worker is not None and row["worker"] != worker:
+                        return reject("ERROR: malformed receipt record")
+                    if expected_modules is not None and row["modules"] != expected_modules:
+                        return reject("ERROR: malformed receipt record")
+                    saw_start = True
+                    continue
+                if kind in ("start", "exit") or saw_result:
+                    return reject("ERROR: malformed receipt record")
                 if kind == "result":
-                    tests = row["tests"]
+                    if row["success"] != (not saw_failure):
+                        return reject("ERROR: malformed receipt record")
+                    saw_result = True
+                    result_tests = row["tests"]
+                    result_success = row["success"]
+                    active_stack.clear()
                     active_test = None
-                elif active is not None and report_interruption is not None:
-                    if kind == "module":
+                elif kind == "module":
+                    active_stack.append((row["module"], row["phase"]))
+                    if active is not None and report_interruption is not None:
                         active_test = (row["module"], complete - len(line)) if row["phase"] == "test" else None
                         stopped = False
-                    elif kind == "module_end":
+                elif kind == "module_end":
+                    if not active_stack or active_stack[-1] != (row["module"], row["phase"]):
+                        return reject("ERROR: malformed receipt record")
+                    active_stack.pop()
+                    if active is not None and report_interruption is not None:
                         stopped = True
+                elif kind == "failure":
+                    saw_failure = True
+                    if tail_limit > 0:
+                        failure_tail.append(_format_failure_event(row))
+            if not saw_start:
+                return reject("ERROR: malformed receipt record")
             if pinned_dir is not None:
                 pinned_dir.verify()
-            _write(stream, "exit", code=code)
+            # Never append a contradictory exit(code=0) over a recorded failure.
+            # An exit(code=0) with no result and no failure stays recorded as 0 so
+            # downstream readers distinguish no_result from a failing exit, while
+            # verdict.ok=False and verdict.code=fail_code still fail closed.
+            recorded_exit = fail_code if saw_failure else code
+            exit_line = (json.dumps(dict(event="exit", code=recorded_exit), ensure_ascii=True) + "\n").encode("ascii")
+            if complete + len(exit_line) > MAX_SPOOL:
+                return reject("ERROR: receipt rejected (size limit exceeded)")
+            if os.fstat(stream.fileno()).st_size != complete:
+                stream.truncate(complete)
+            stream.seek(complete)
+            stream.write(exit_line)
+            stream.flush()
     except (OSError, ValueError):
-        if error_sink is not None:
-            error_sink("ERROR: receipt rejected (not a regular file or unreadable)")
-        return 0
+        return reject("ERROR: receipt rejected (not a regular file or unreadable)")
+
     if active_test is not None:
         module, offset = active_test
         case = _active_case(active, offset, stopped)
         if _name(module) and case:
             report_interruption(f"INTERRUPTED: {case.rsplit('.', 1)[-1]} ({module}.{case})")
-    return tests
+
+    if code == 0 and saw_result and result_success and not saw_failure and result_tests > 0:
+        return ReceiptVerdict(ok=True, code=0, recorded_exit=recorded_exit, tests=result_tests, errors=(), tail=())
+
+    if failure_tail:
+        tail = tuple(failure_tail)
+    elif not saw_result:
+        tail = ("No outer result was recorded before the worker exited.",)
+    elif result_tests <= 0:
+        tail = ("No tests were recorded before the worker exited.",)
+    else:
+        tail = ("No outer failure was recorded before the worker exited.",)
+    return ReceiptVerdict(
+        ok=False, code=fail_code, recorded_exit=recorded_exit, tests=result_tests, errors=(), tail=tail,
+    )
+
+
+def finish(path, code, *, active=None, report_interruption=None, report_error=None,
+           dir_fd=None, expected_identity=None, pinned_dir=None):
+    """Verify the receipt, append the exit, report any interrupted test, and return the observed count."""
+    return verify_and_finish(
+        path,
+        code,
+        active=active,
+        report_interruption=report_interruption,
+        report_error=report_error,
+        dir_fd=dir_fd,
+        expected_identity=expected_identity,
+        pinned_dir=pinned_dir,
+    ).tests
 
 
 def run(path, args, *, active=None, loader_base=unittest.TestLoader, dir_fd=None):

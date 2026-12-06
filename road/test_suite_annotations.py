@@ -16,9 +16,10 @@ from pathlib import Path
 from unittest.mock import patch
 
 if __package__:
-    from . import suite, unittest_receipt
+    from . import suite, suite_annotations, unittest_receipt
 else:
     import suite
+    import suite_annotations
     import unittest_receipt
 
 CLI = Path(__file__).with_name("suite_annotations.py")
@@ -698,6 +699,204 @@ class Tamper(unittest.TestCase):
         self.assertIn("could not validate the publishing inputs", result.stderr)
         self.assertNotIn("Traceback", result.stderr)
         self.assertNotIn("RecursionError", result.stderr)
+
+    def test_canonical_verifier_enforces_fail_closed_receipt_invariants(self):
+        mod = "packages.spine.tests.test_a"
+        start = {"event": "start", "worker": 1, "modules": [mod]}
+
+        def write_receipt(name, events):
+            path = self.receipts / name
+            path.write_bytes(
+                b"".join((json.dumps(e, ensure_ascii=True) + "\n").encode("ascii") for e in events)
+            )
+            return path
+
+        # 1. Failed result with process exit 0 forces exit=1 and never writes contradictory exit(0).
+        r_fail_zero = write_receipt("fail-zero.jsonl", [
+            start,
+            {"event": "module", "module": mod, "phase": "test"},
+            {"event": "failure", "kind": "assertion", "test": f"{mod}.C.test_x", "assertion": None},
+            {"event": "module_end", "module": mod, "phase": "test"},
+            {"event": "result", "tests": 1, "success": False},
+        ])
+        verdict = unittest_receipt.verify_and_finish(r_fail_zero, 0, worker=1, modules=[mod])
+        self.assertFalse(verdict.ok)
+        self.assertEqual(verdict.code, 1)
+        self.assertEqual(verdict.tests, 1)
+        rows = [json.loads(line) for line in r_fail_zero.read_text(encoding="ascii").splitlines()]
+        self.assertEqual(rows[-1], {"event": "exit", "code": 1})
+
+        # 2. Missing result with process exit 0 fails closed while preserving no_result exit=0
+        #    when no failure occurred, and forces exit=1 when a failure was recorded.
+        r_no_result = write_receipt("no-result.jsonl", [start])
+        verdict = unittest_receipt.verify_and_finish(r_no_result, 0, worker=1, modules=[mod])
+        self.assertFalse(verdict.ok)
+        self.assertEqual(verdict.code, 1)
+        self.assertEqual(verdict.recorded_exit, 0)
+        self.assertEqual(verdict.tests, 0)
+        rows = [json.loads(line) for line in r_no_result.read_text(encoding="ascii").splitlines()]
+        self.assertEqual(rows[-1], {"event": "exit", "code": 0})
+
+        r_fail_no_result = write_receipt("fail-no-result.jsonl", [
+            start,
+            {"event": "module", "module": mod, "phase": "test"},
+            {"event": "failure", "kind": "assertion", "test": f"{mod}.C.test_x", "assertion": None},
+            {"event": "module_end", "module": mod, "phase": "test"},
+        ])
+        verdict = unittest_receipt.verify_and_finish(r_fail_no_result, 0, worker=1, modules=[mod])
+        self.assertFalse(verdict.ok)
+        self.assertEqual(verdict.code, 1)
+        self.assertEqual(verdict.recorded_exit, 1)
+        self.assertEqual(verdict.tests, 0)
+        rows = [json.loads(line) for line in r_fail_no_result.read_text(encoding="ascii").splitlines()]
+        self.assertEqual(rows[-1], {"event": "exit", "code": 1})
+
+        # 3. Zero-test passing result still fails closed for the runner.
+        r_zero_tests = write_receipt("zero-tests.jsonl", [
+            start,
+            {"event": "result", "tests": 0, "success": True},
+        ])
+        verdict = unittest_receipt.verify_and_finish(r_zero_tests, 0, worker=1, modules=[mod])
+        self.assertFalse(verdict.ok)
+        self.assertEqual(verdict.code, 1)
+        self.assertEqual(verdict.tests, 0)
+
+        # 4. Pre-existing exit, contradictory result, duplicate result, unbalanced module_end,
+        #    and start mismatch are all rejected without appending a new exit event.
+        tampered_cases = [
+            ("preexisting-exit.jsonl", [
+                start,
+                {"event": "result", "tests": 1, "success": True},
+                {"event": "exit", "code": 0},
+            ]),
+            ("contradictory-success.jsonl", [
+                start,
+                {"event": "failure", "kind": "assertion", "test": None, "assertion": None},
+                {"event": "result", "tests": 1, "success": True},
+            ]),
+            ("duplicate-result.jsonl", [
+                start,
+                {"event": "result", "tests": 1, "success": True},
+                {"event": "result", "tests": 1, "success": True},
+            ]),
+            ("unbalanced-module-end.jsonl", [
+                start,
+                {"event": "module_end", "module": mod, "phase": "test"},
+                {"event": "result", "tests": 1, "success": True},
+            ]),
+            ("wrong-worker.jsonl", [
+                {"event": "start", "worker": 2, "modules": [mod]},
+                {"event": "result", "tests": 1, "success": True},
+            ]),
+            ("wrong-modules.jsonl", [
+                {"event": "start", "worker": 1, "modules": ["packages.spine.tests.test_other"]},
+                {"event": "result", "tests": 1, "success": True},
+            ]),
+        ]
+        for filename, events in tampered_cases:
+            with self.subTest(case=filename):
+                path = write_receipt(filename, events)
+                before = path.read_bytes()
+                errors = []
+                verdict = unittest_receipt.verify_and_finish(
+                    path, 0, worker=1, modules=[mod], report_error=errors.append,
+                )
+                self.assertFalse(verdict.ok)
+                self.assertEqual(verdict.code, 1)
+                self.assertEqual(verdict.tests, 0)
+                self.assertEqual(errors, ["ERROR: malformed receipt record"])
+                self.assertEqual(path.read_bytes(), before)
+
+    def test_shared_byte_caps_refuse_oversized_spool_event_and_plan(self):
+        self.assertEqual(suite_annotations.MAX_EVENT, unittest_receipt.MAX_EVENT)
+        self.assertEqual(suite_annotations.MAX_SPOOL, unittest_receipt.MAX_SPOOL)
+        self.assertEqual(suite_annotations.MAX_PLAN, unittest_receipt.MAX_PLAN)
+        self.assertGreaterEqual(unittest_receipt.MAX_SPOOL, 16 * 1024 * 1024)
+
+        mod = "packages.spine.tests.test_a"
+        receipt = self.receipts / "capped.jsonl"
+        payload = (
+            json.dumps({"event": "start", "worker": 1, "modules": [mod]}) + "\n"
+            + json.dumps({"event": "result", "tests": 1, "success": True}) + "\n"
+        ).encode("ascii")
+        receipt.write_bytes(payload)
+
+        with patch.object(unittest_receipt, "MAX_SPOOL", len(payload) - 1):
+            errors = []
+            verdict = unittest_receipt.verify_and_finish(
+                receipt, 0, worker=1, modules=[mod], report_error=errors.append,
+            )
+            self.assertFalse(verdict.ok)
+            self.assertEqual(verdict.code, 1)
+            self.assertEqual(errors, ["ERROR: receipt rejected (size limit exceeded)"])
+            self.assertEqual(receipt.read_bytes(), payload)
+
+        with patch.object(unittest_receipt, "MAX_EVENT", 32):
+            errors = []
+            verdict = unittest_receipt.verify_and_finish(
+                receipt, 0, worker=1, modules=[mod], report_error=errors.append,
+            )
+            self.assertFalse(verdict.ok)
+            self.assertEqual(verdict.code, 1)
+            self.assertEqual(errors, ["ERROR: malformed receipt record"])
+            self.assertEqual(list(unittest_receipt.log_lines(io.BytesIO(payload))), ["ERROR: malformed receipt record"])
+
+        with patch.object(suite_annotations, "MAX_SPOOL", len(payload) - 1):
+            with open(receipt, "rb") as stream:
+                lane = suite_annotations.observe_lane(1, [mod], stream, len(payload), {"packages/spine/tests/test_a.py"})
+            self.assertEqual(lane["state"], "invalid")
+
+        plan_dir = self.root / "plan-cap"
+        plan_dir.mkdir()
+        plan_bytes = json.dumps({"started_at": 1000, "lanes": [f"1:{mod}"]}).encode("ascii")
+        (plan_dir / "lanes.json").write_bytes(plan_bytes)
+        with patch.object(suite_annotations, "MAX_PLAN", len(plan_bytes) - 1):
+            with self.assertRaises(ValueError):
+                suite_annotations.read_plan(plan_dir)
+
+    def test_oracle_rejects_failed_result_with_atexit_zero_and_injected_exit(self):
+        shards_cli = CLI.parents[1] / "evals" / "statespec_shards.py"
+        atexit_zero = """import atexit
+import os
+import unittest
+
+class Case(unittest.TestCase):
+    def test_fails_then_atexit_zero(self):
+        atexit.register(os._exit, 0)
+        self.fail('fictional failure before atexit zero')
+"""
+        injected_exit = """import os
+import unittest
+
+class Case(unittest.TestCase):
+    def test_injects_exit(self):
+        with open(os.environ['TARGET_RECEIPT'], 'ab') as fh:
+            fh.write(b'{"event":"failure","kind":"assertion","test":null,"assertion":null}\\n')
+            fh.write(b'{"event":"exit","code":0}\\n')
+"""
+        base_env = {
+            k: v for k, v in os.environ.items()
+            if k not in ("SPINE_TEST_RECEIPT_DIR", "SPINE_SHARD_INDEX", "SPINE_SHARDS")
+        }
+        base_env["PYTHONDONTWRITEBYTECODE"] = "1"
+        for label, body in (("atexit-zero", atexit_zero), ("injected-exit", injected_exit)):
+            with self.subTest(case=label):
+                tree = self._tamper_tree(f"oracle-{label}", body)
+                receipts = self.root / f"oracle-receipts-{label}"
+                env = dict(
+                    base_env,
+                    SPINE_TESTS_ROOT=str(tree),
+                    SPINE_SHARDS="1",
+                    SPINE_SHARD_LOCK=str(self.root / f"lock-{label}"),
+                    SPINE_TEST_RECEIPT_DIR=str(receipts),
+                    TARGET_RECEIPT=str(receipts / "worker-1.jsonl"),
+                )
+                ran = subprocess.run(
+                    [sys.executable, str(shards_cli)],
+                    cwd=tree, env=env, capture_output=True, text=True, timeout=20,
+                )
+                self.assertNotEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+                self.assertNotIn("GREEN", ran.stdout)
 
 
 if __name__ == "__main__":

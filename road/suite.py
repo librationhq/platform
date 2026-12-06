@@ -297,23 +297,19 @@ def run_group(tree, modules, worker=1, echo="", receipt_dir=None):
                 print(echo + observed, flush=True)
         if pinned is not None:
             report = (lambda line: print(echo + line, flush=True)) if echo is not None else None
-            receipt_errors = []
-
-            def on_error(line):
-                receipt_errors.append(line)
-                if report is not None:
-                    report(line)
-
-            ran = unittest_receipt.finish(
-                receipt_leaf, code, active=active,
+            verdict = unittest_receipt.verify_and_finish(
+                receipt_leaf, code,
+                worker=worker,
+                modules=receipt_modules,
+                active=active,
                 report_interruption=report if active is not None else None,
-                report_error=on_error,
+                report_error=report,
                 dir_fd=pinned.dir_fd,
                 expected_identity=receipt_identity,
                 pinned_dir=pinned,
             )
-            if receipt_errors:
-                code = code or 1
+            code = verdict.recorded_exit if (verdict.recorded_exit is not None and verdict.tests == 0) else verdict.code
+            ran = verdict.tests
     return code, ran, per, kept
 
 

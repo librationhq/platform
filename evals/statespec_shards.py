@@ -103,7 +103,6 @@ import statistics
 import subprocess
 import sys
 import time
-from collections import deque
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import ExitStack
 
@@ -508,63 +507,18 @@ def run_shard(worker: int, modules: list[str], receipt_dir: pathlib.Path | objec
             count = sum(int(m) for m in _RAN.findall(out + err))
             returncode = proc.returncode
         else:
-            receipt_errors = []
-            count = unittest_receipt.finish(
-                receipt_leaf, proc.returncode, report_error=receipt_errors.append,
-                dir_fd=pinned.dir_fd, expected_identity=receipt_identity, pinned_dir=pinned,
+            verdict = unittest_receipt.verify_and_finish(
+                receipt_leaf, proc.returncode,
+                worker=worker,
+                modules=names,
+                dir_fd=pinned.dir_fd,
+                expected_identity=receipt_identity,
+                pinned_dir=pinned,
             )
-            out, err = "", ""
-            returncode = proc.returncode
-            if receipt_errors:
-                returncode = returncode or 1
-                err = "\n".join(receipt_errors)
-            else:
-                try:
-                    pinned.verify()
-                    result_count = 0
-                    exit_count = 0
-                    result_ok = False
-                    saw_failure = False
-                    with unittest_receipt.open_regular(
-                        receipt_leaf, "rb", dir_fd=pinned.dir_fd, expected_identity=receipt_identity,
-                    ) as stream:
-                        for raw_line in stream:
-                            if not raw_line.endswith(b"\n"):
-                                receipt_errors.append("ERROR: malformed receipt record")
-                                break
-                            row = unittest_receipt._parse_event(raw_line)
-                            if row is None:
-                                receipt_errors.append("ERROR: malformed receipt record")
-                                break
-                            kind = row["event"]
-                            if kind == "failure":
-                                saw_failure = True
-                            elif kind == "result":
-                                result_count += 1
-                                result_ok = row["success"] and row["tests"] > 0
-                            elif kind == "exit":
-                                exit_count += 1
-                        if receipt_errors:
-                            returncode = returncode or 1
-                            err = "\n".join(receipt_errors)
-                        elif (returncode != 0 or result_count != 1 or exit_count != 1
-                              or not result_ok or saw_failure or count <= 0):
-                            returncode = returncode or 1
-                            stream.seek(0)
-                            tail = deque(unittest_receipt.log_lines(stream, failures_only=True), maxlen=25)
-                            if tail:
-                                err = "\n".join(tail)
-                            elif result_count == 0:
-                                err = "No outer result was recorded before the worker exited."
-                            elif result_count > 1 or exit_count != 1:
-                                err = "ERROR: malformed receipt record"
-                            elif count <= 0:
-                                err = "No tests were recorded before the worker exited."
-                            else:
-                                err = "No outer failure was recorded before the worker exited."
-                except (OSError, ValueError):
-                    returncode = returncode or 1
-                    err = "ERROR: receipt rejected (not a regular file or unreadable)"
+            out = ""
+            err = "" if verdict.ok else "\n".join(verdict.tail)
+            returncode = verdict.code
+            count = verdict.tests
         done = subprocess.CompletedProcess(proc.args, returncode, out, err)
         return worker, modules, done, seconds, count
 

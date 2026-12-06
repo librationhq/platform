@@ -37,8 +37,9 @@ CHUNK_SIZE = 4000
 MAX_CHUNKS = 9
 MAX_RECEIPT = 2 * 1024 * 1024
 MAX_API_INPUT = 1024 * 1024
-MAX_EVENT = 256 * 1024
-MAX_SPOOL = 2 * 1024 * 1024
+MAX_EVENT = unittest_receipt.MAX_EVENT
+MAX_SPOOL = unittest_receipt.MAX_SPOOL
+MAX_PLAN = unittest_receipt.MAX_PLAN
 MAX_WORKERS = 16
 MAX_NUMBER = 2**31 - 1
 SHA = re.compile(r"[0-9a-f]{40}")
@@ -256,7 +257,7 @@ def read_plan(folder, *, pinned=None):
         stream, size = snapshot(stack, "lanes.json", dir_fd=pinned.dir_fd)
         if stream is None:
             raise FileNotFoundError
-        require(size <= 128 * 1024)
+        require(size <= MAX_PLAN)
         plan = json.loads(stream.read(size))
         pinned.verify()
     require(type(plan) is dict and set(plan) == {"started_at", "lanes"}
