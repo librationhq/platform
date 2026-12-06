@@ -532,22 +532,42 @@ def terminal_close_candidates(cur, tenant_id: str) -> dict[str, str] | None:
     return dict(cur.fetchall())
 
 
+def _is_implicated(actor_ref: str, implicated_refs) -> bool:
+    """W6-3 reporter shield (Floor 2): true when `actor_ref` matches any seat
+    in the card's recorded `implicated_refs` (case-insensitive, trimmed)."""
+    if (not isinstance(actor_ref, str)
+            or not implicated_refs
+            or isinstance(implicated_refs, (str, bytes))):
+        return False
+    seat = actor_ref.strip().casefold()
+    if not seat:
+        return False
+    return any(
+        isinstance(ref, str) and ref.strip().casefold() == seat
+        for ref in implicated_refs
+    )
+
+
 # ── THE ACTS ─────────────────────────────────────────────────────────────
 def approve(conn, *, tenant_id: str, card_id: str, approver_ref: str,
             reason: str) -> dict:
     """A NAMED OPERATOR approves ONE ask (ruling 136) — one transaction.
-    Raises `LookupError` for a card this campus cannot read, `ValueError`
-    naming the refusing term, and the index's `UniqueViolation` when an ask
-    is already open on the card (the one fence, the errata's A3)."""
+    Raises `LookupError` for a card this campus cannot read or where
+    `approver_ref` is in `spine.cards.implicated_refs` (W6-3 reporter
+    shield), `ValueError` naming the refusing term, and the index's
+    `UniqueViolation` when an ask is already open on the card (the one
+    fence, the errata's A3)."""
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             # THE ENCLOSURE, before any other read.
             if not _fictional(cur, tenant_id):
                 raise ValueError(_refusal("not_fictional"))
-            cur.execute("SELECT 1 FROM spine.cards WHERE tenant_id = %s "
-                        "AND card_id = %s FOR UPDATE", (tenant_id, card_id))
-            if cur.fetchone() is None:
+            cur.execute("SELECT implicated_refs FROM spine.cards "
+                        "WHERE tenant_id = %s AND card_id = %s FOR UPDATE",
+                        (tenant_id, card_id))
+            row = cur.fetchone()
+            if row is None or _is_implicated(approver_ref, row[0]):
                 raise LookupError(card_id)
             ok, term = askable(cur, tenant_id, card_id, at="approve")
             if not ok:
