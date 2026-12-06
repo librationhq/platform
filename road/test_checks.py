@@ -92,6 +92,42 @@ def a_path_of(n, name=255):
     return "/".join(segs + ["c" * (left - 3) + ".md"])
 
 
+# The two header lines `road/suite.py weights` writes, written here (the checks batch, decision 3).
+GENERATED_HEADER = ("# road/suite_weights.tsv: module, seconds on GitHub's 2-CPU runner. Written by `road/suite.py weights`\n"
+                    "# from the ROAD-SECONDS lines of suite runs; never edited by hand. Read by road/suite.py's deal.\n")
+
+
+def suite_shape():
+    """(N, W) of the hosted suite, read from checks.yml and never typed: N the entries of the `suite` job's matrix, W the
+    number after `--workers` in its step 'One job of the suite'."""
+    job = load_workflow(workflow("checks.yml"))["jobs"]["suite"]
+    step = [s for s in job["steps"] if s.get("name") == "One job of the suite"]
+    workers = re.findall(r"--workers (\d+)", step[0]["run"]) if len(step) == 1 else []
+    assert len(workers) == 1, "checks.yml's suite job: one step 'One job of the suite' with one --workers"
+    return len(job["strategy"]["matrix"]["group"]), int(workers[0])
+
+
+def deal_loads(groups, weights):
+    """-> ([each group's load], {module: its weight}) with the weights the deal itself uses: a module the mapping
+    lacks counts as the median of the known ones among those dealt (1.0 when none is known)."""
+    dealt = [m for g in groups for m in g]
+    known = sorted(weights[m] for m in dealt if m in weights)
+    middle = (known[(len(known) - 1) // 2] + known[len(known) // 2]) / 2 if known else 1.0
+    each = {m: weights.get(m, middle) for m in dealt}
+    return [sum(each[m] for m in g) for g in groups], each
+
+
+def commit_tree(tree, **modules):
+    """Write each test module (name: source) into the tests folder of `tree`, commit everything (a repository is
+    made when there is none), -> the commit."""
+    for name, text in modules.items():
+        put(tree, f"{suite.TESTS}/{name}.py", text)
+    if not os.path.isdir(os.path.join(tree, ".git")):
+        git(tree, "init", "-q", "-b", "main")
+    git(tree, "add", "-A"); git(tree, "commit", "-qm", "tests")
+    return git(tree, "rev-parse", "HEAD")
+
+
 class Tmp(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -145,29 +181,198 @@ class Suite(Tmp):
         groups = suite.deal(list("abcd"), weights, 3)
         self.assertEqual(sorted(m for g in groups for m in g), list("abcd"))  # each module exactly once
 
-    def test_the_real_tree_eight_groups_hold_every_module_once_and_the_slowest_is_the_heaviest_module(self):
-        modules, weights = suite.discover(ROOT), suite.read_weights()
-        groups = suite.deal(modules, weights, 8)
-        self.assertEqual(sorted(m for g in groups for m in g), modules)
-        loads = [sum(weights.get(m, 0) for m in g) for g in groups]
-        self.assertAlmostEqual(max(loads), max(max(weights.values()), sum(weights[m] for m in modules if m in weights) / 8),
-                               delta=5)
+    def test_no_group_carries_more_than_the_mean_load_and_one_module_on_any_input(self):
+        """The checks batch, decision 5: the deal's guarantee, not today's numbers. With the weights the deal itself
+        uses (a module the file lacks counts as the median of the known ones among those dealt), no group's load
+        exceeds (total load / groups) + the largest single weight. It rests on one property of `deal`: each module
+        goes to a group whose load is the least at that moment. Held on constructed inputs, and on the real tree for
+        the workflow's own N x W, whatever its modules and weights are."""
+        rows = {
+            "longest first": (list("abcd"), {"a": 100.0, "b": 60.0, "c": 50.0, "d": 5.0}, 2),
+            "one giant among small ones": ([f"m{i:02}" for i in range(30)], {"m00": 500.0, **{f"m{i:02}": 1.0 for i in range(1, 30)}}, 4),
+            "forty at zero": ([f"m{i:02}" for i in range(40)], {f"m{i:02}": 0.0 for i in range(40)}, 16),
+            "none weighted": ([f"m{i:02}" for i in range(9)], {}, 4),
+            "half unweighted": ([f"m{i:02}" for i in range(12)], {f"m{i:02}": float(3 * i + 1) for i in range(6)}, 5),
+            "fewer modules than groups": (["x", "y"], {"x": 7.0}, 6),
+        }
+        n, w = suite_shape()
+        rows["the real tree, N x W of checks.yml"] = (suite.discover(ROOT), suite.read_weights(), n * w)
+        for name, (modules, weights, groups) in rows.items():
+            with self.subTest(row=name):
+                dealt = suite.deal(modules, weights, groups)
+                loads, each = deal_loads(dealt, weights)
+                self.assertEqual(sorted(each), sorted(modules))
+                self.assertLessEqual(max(loads), sum(each.values()) / groups + max(each.values()) + 1e-9, loads)
         # test_pii starts a database in one class; test_fictional_register is the fictional-data scanner
         self.assertEqual(suite.no_database(ROOT, ["test_pii", "test_fictional_register"]), ["test_fictional_register"])
 
+    def test_every_weights_mapping_deals_each_module_to_exactly_one_job_and_leaves_no_job_empty(self):
+        """The checks batch, decision 1. N and W are read from checks.yml (`suite_shape`). For every mapping of the
+        table, jobs 1..N together run exactly the tree's discovered modules, each once; and while the tree has at
+        least N x W modules no job is empty. It rests on `deal` sending each module to the least loaded group, ties to
+        the one with the fewest modules, then the first (the oracle's tie-break, evals/statespec_shards.py)."""
+        n, w = suite_shape()
+        modules, committed = suite.discover(ROOT), suite.read_weights()
+        known = [m for m in modules if m in committed]
+        ranked = sorted(committed.values())
+        regenerated = {m: ranked[-1 - i] for i, m in enumerate(sorted(committed))}  # the same seconds, dealt otherwise
+        grown = [m for m in modules if m not in known[:3]] + ["test_zz_new_one", "test_zz_new_two", "test_zz_new_three"]
+        rows = {
+            "the committed file": (modules, committed),
+            "a regenerated file (the committed seconds re-ranked)": (modules, regenerated),
+            "an empty file": (modules, {}),
+            "every module at 0.0": (modules, dict.fromkeys(modules, 0.0)),
+            "the file less three of its modules, plus three the tree lacks": (
+                modules, {**{m: s for m, s in committed.items() if m not in known[:3]},
+                          "test_zz_gone_one": 9.0, "test_zz_gone_two": 9.0, "test_zz_gone_three": 9.0}),
+            "the tree less three weighted modules, plus three new ones": (grown, committed),
+            "a file naming only modules the tree lacks": (modules, {"test_zz_gone_one": 5.0, "test_zz_gone_two": 1.0}),
+            "forty modules at 0.0": ([f"test_m{i:02}" for i in range(40)], {f"test_m{i:02}": 0.0 for i in range(40)}),
+            "exactly N x W modules, none weighted": ([f"test_m{i:02}" for i in range(n * w)], {}),
+        }
+        for name, (tree, weights) in rows.items():
+            with self.subTest(row=name):
+                jobs = [suite.job_groups(tree, weights, k, n, w) for k in range(1, n + 1)]
+                ran = [m for job in jobs for group in job for m in group]
+                self.assertEqual(sorted(ran), sorted(tree))
+                self.assertEqual(len(ran), len(set(ran)))
+                self.assertTrue(all(len(job) == w for job in jobs))
+                if len(tree) >= n * w:
+                    self.assertEqual([k for k, job in enumerate(jobs, 1) if not any(job)], [])
+        # measured on main at 78fac82c before the cure: forty at 0.0 dealt into sixteen groups gave [40, 0, ..., 0]
+        sizes = [len(g) for g in suite.deal([f"test_m{i:02}" for i in range(40)], {}, 16)]
+        self.assertEqual(sorted(sizes), [2] * 8 + [3] * 8)
+
+    def test_list_prints_exactly_what_run_gives_its_processes(self):
+        """The checks batch, decision 2. `list --tree T --job K/N --workers W` prints, in order, the modules that
+        `run --job K/N --workers W` gives its W processes; `--workers` is 1 for both when it is not given. With
+        `--no-database` the deal is still over every discovered module and the job's list is filtered after it."""
+        files = {"db_util": "def start(): pass\n"}
+        for i in range(9):
+            files[f"test_db{i}"] = "from packages.spine.tests import db_util\n"
+        for i in range(5):
+            files[f"test_lean{i}"] = "import os\n"
+        tree = self.make(**files)
+        rows = "".join(f"test_db{i}\t{40.0 + 3 * i}\n" for i in range(9)) + "test_lean0\t2.0\ntest_lean1\t1.0\n"
+        real, suite.WEIGHTS = suite.WEIGHTS, put(self.dir, "w.tsv", rows)
+        self.addCleanup(setattr, suite, "WEIGHTS", real)
+        lean = suite.no_database(tree)
+        self.assertEqual(lean, [f"test_lean{i}" for i in range(5)])
+
+        def given(k, n, w):
+            """What `run` hands its processes, in order: `run_group` is replaced by a recorder."""
+            seen = {}
+
+            def record(tree_, modules, worker=1, echo=""):
+                seen[worker] = list(modules)
+                return 0, 1, {m: [0.0, 1] for m in modules}, []
+            with patch.object(suite, "run_group", record), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(suite.cmd_run(tree, f"{k}/{n}", w), 0)
+            return [m for worker in sorted(seen) for m in seen[worker]]
+
+        def listed(*args):
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(suite.main(["list", "--tree", tree, *args]), 0)
+            return [line for line in out.getvalue().split("\n") if line]
+        cut_differs = False
+        for n, w in ((3, 2), (2, 3), (4, 1), (2, 2)):
+            for k in range(1, n + 1):
+                with self.subTest(job=f"{k}/{n}", workers=w):
+                    want = given(k, n, w)
+                    self.assertEqual(listed("--job", f"{k}/{n}", "--workers", str(w)), want)
+                    filtered = listed("--no-database", "--job", f"{k}/{n}", "--workers", str(w))
+                    self.assertEqual(filtered, [m for m in want if m in lean])
+                    groups = suite.deal(lean, suite.read_weights(), n * w)[(k - 1) * w:k * w]
+                    cut_differs |= filtered != [m for g in groups for m in g]
+        self.assertTrue(cut_differs)  # the table holds a job whose list a deal cut over the lean modules would change
+        for k in (1, 2, 3):  # no --workers: one process, for both
+            self.assertEqual(listed("--job", f"{k}/3"), given(k, 3, 1))
+
     def test_the_weights_file_is_what_its_program_writes(self):
+        """The checks batch, decisions 3 and 5. Without --tree, a rewrite that reads no measurement gives the same bytes,
+        header and all; one that reads measurements writes no measured-for line. The header's '#' lines are counted,
+        never assumed."""
         with open(suite.WEIGHTS, encoding="utf-8") as fh:
             checked_in = fh.read()
         real, suite.WEIGHTS = suite.WEIGHTS, put(self.dir, "w.tsv", checked_in)
         self.addCleanup(setattr, suite, "WEIGHTS", real)
-        log = put(self.dir, "job.log", f"2026 suite 3 of 8\t{suite.MARK}\ttest_new\t4.0\t2\n{suite.MARK}\ttest_new\t6.0\t2\n")
+        log = put(self.dir, "job.log", f"{suite.MARK}\ttest_new\t4.0\t2\n{suite.MARK}\ttest_new\t6.0\t2\n")
         with contextlib.redirect_stdout(io.StringIO()):
             suite.cmd_weights(None, [])
             with open(suite.WEIGHTS, encoding="utf-8") as fh:
                 self.assertEqual(fh.read(), checked_in)
+            measured = put(self.dir, "w.tsv", GENERATED_HEADER + f"# measured for {SHA}\n" + "test_a\t3.0\n")
+            suite.cmd_weights(None, [])
+            with open(measured, encoding="utf-8") as fh:
+                self.assertEqual(fh.read(), GENERATED_HEADER + f"# measured for {SHA}\n" + "test_a\t3.0\n")
+            suite.cmd_weights(None, [log])
+            with open(measured, encoding="utf-8") as fh:
+                self.assertEqual(fh.read(), GENERATED_HEADER + "test_new\t5.0\ntest_a\t3.0\n")  # no measured-for line
+            put(self.dir, "w.tsv", checked_in)
             suite.cmd_weights(None, [log])
         self.assertEqual(suite.read_weights()["test_new"], 5.0)  # the mean of its two measurements
-        self.assertEqual(len(suite.read_weights()), len(checked_in.splitlines()) - 2 + 1)
+        hashes = sum(1 for line in checked_in.splitlines() if line.startswith("#"))
+        self.assertEqual(len(suite.read_weights()), len(checked_in.splitlines()) - hashes + ("test_new" not in checked_in))
+
+    def test_the_generator_writes_the_measured_commit_and_takes_lines_only_as_run_prints_them(self):
+        """The checks batch, decision 3. `weights --tree <a checkout of C>` starts from the file there is, gives each
+        module it measured the mean of its measurements, keeps the weight of a module of C's tree it did not measure,
+        drops a module C's tree lacks, and adds '# measured for C' (C read with git from that checkout's HEAD). A line
+        is read only as `run` prints it: one that a test process's echo prefix (`[k] `) or anything else precedes sets
+        no weight. The oracle's strict reader accepts what it writes."""
+        tree = os.path.join(self.dir, "tree")
+        c = commit_tree(tree, test_a="", test_b="", test_c="", helper="")
+        real, suite.WEIGHTS = suite.WEIGHTS, put(self.dir, "w.tsv", GENERATED_HEADER + "test_b\t20.0\ntest_a\t10.0\ntest_gone\t5.0\n")
+        self.addCleanup(setattr, suite, "WEIGHTS", real)
+        log = put(self.dir, "seconds.txt", "".join((
+            f"{suite.MARK}\ttest_a\t4.0\t2\n", f"{suite.MARK}\ttest_a\t6.0\t2\n",
+            f"[1] {suite.MARK}\ttest_b\t999.0\t1\n",                       # a test process printed it: echoed
+            f"2026-11-30T10:00:00.0000000Z {suite.MARK}\ttest_c\t70.0\t1\n",  # not as run prints it
+            f"suite: {suite.MARK}\ttest_c\t70.0\t1\n",
+            f"{suite.MARK}\ttest_c\t3.0\t1\n")))
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(suite.main(["weights", "--tree", tree, log]), 0)
+        with open(suite.WEIGHTS, encoding="utf-8") as fh:
+            self.assertEqual(fh.read(), GENERATED_HEADER + f"# measured for {c}\n" + "test_b\t20.0\ntest_a\t5.0\ntest_c\t3.0\n")
+        self.assertIn("3 line(s) that name ROAD-SECONDS not as `run` prints them were not read", out.getvalue())
+        done = subprocess.run([sys.executable, "-I", "-B", "-c", "import sys, pathlib; sys.path.insert(0, sys.argv[1]); "
+                               "import statespec_shards as s; print(sorted(s.read_weights(pathlib.Path(sys.argv[2])).items()))",
+                               os.path.join(ROOT, "evals"), suite.WEIGHTS], capture_output=True, text=True)
+        self.assertEqual((done.returncode, done.stdout.strip()),
+                         (0, "[('test_a', 5.0), ('test_b', 20.0), ('test_c', 3.0)]"), done.stderr)
+        # with --tree and nothing measured, or a --tree that is no checkout: refused, the file untouched
+        with open(suite.WEIGHTS, "rb") as fh:
+            before = fh.read()
+        for args in (["weights", "--tree", tree], ["weights", "--tree", tree, put(self.dir, "none.txt", "nothing\n")],
+                     ["weights", "--tree", self.make(test_a=""), log]):
+            with self.subTest(args=args[2:]), contextlib.redirect_stdout(io.StringIO()):
+                self.assertRaises(SystemExit, suite.main, args)
+            with open(suite.WEIGHTS, "rb") as fh:
+                self.assertEqual(fh.read(), before)
+
+    def test_a_test_that_prints_a_road_seconds_line_sets_no_weight(self):
+        """The checks batch, decision 3, end to end: `run` on a tree one of whose tests prints a ROAD-SECONDS line of
+        its own, and the generator over what `run` printed. The forged line arrives behind the echo prefix and sets
+        nothing; the module keeps what `run` measured for it."""
+        tree = os.path.join(self.dir, "tree")
+        c = commit_tree(tree, test_forger=f"import unittest\nclass F(unittest.TestCase):\n    def test_f(self):\n"
+                                            f"        print('{suite.MARK}\\ttest_victim\\t999.0\\t1')\n"
+                                            f"        print('\\r{suite.MARK}\\ttest_forger\\t888.0\\t1')\n",
+                        test_victim="import unittest\nclass V(unittest.TestCase):\n    def test_v(self): pass\n")
+        real, suite.WEIGHTS = suite.WEIGHTS, put(self.dir, "w.tsv", GENERATED_HEADER)
+        self.addCleanup(setattr, suite, "WEIGHTS", real)
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(suite.cmd_run(tree, "1/1", workers=1), 0)
+        printed = put(self.dir, "printed.txt", out.getvalue())
+        self.assertIn(f"{suite.MARK}\ttest_victim\t999.0\t1", out.getvalue())       # the forgery is there,
+        self.assertIn(f"[1] {suite.MARK}\ttest_forger\t888.0\t1", out.getvalue())  # behind the echo prefix
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(suite.main(["weights", "--tree", tree, printed]), 0)
+        got = suite.read_weights()
+        self.assertEqual(sorted(got), ["test_forger", "test_victim"])
+        self.assertLess(max(got.values()), 100.0, got)
+        with open(suite.WEIGHTS, encoding="utf-8") as fh:
+            self.assertIn(f"# measured for {c}\n", fh.read())
 
     def test_a_group_runs_in_one_process_and_every_module_is_timed(self):
         tree = self.make(
@@ -209,6 +414,122 @@ class Suite(Tmp):
         self.assertRaises(SystemExit, suite.cmd_run, tree, "4/4", 1)          # four groups, three modules: nothing to run
         self.assertRaises(SystemExit, suite.job, "9/8")
         self.assertRaises(SystemExit, suite.job, "0/8")
+
+    def test_noisy_setup_and_teardown_are_attributed_to_their_own_module_and_weights(self):
+        # Reproduces the db_util startup-before-first-test-line bleed (#564 on #1186), plus
+        # tearDownClass attribution, fake module-name stdout lines, single-shot fixtures, and weights refresh.
+        lifecycle = os.path.join(self.dir, "lifecycle.log")
+        tree = self.make(
+            test_first=f"""
+                import pathlib, sys, unittest
+                LOG = pathlib.Path({lifecycle!r})
+                def setUpModule(): LOG.open("a").write("m1:setUpModule\\n")
+                def tearDownModule(): LOG.open("a").write("m1:tearDownModule\\n")
+                class A(unittest.TestCase):
+                    @classmethod
+                    def setUpClass(cls): LOG.open("a").write("m1:setUpClass\\n")
+                    @classmethod
+                    def tearDownClass(cls): LOG.open("a").write("m1:tearDownClass\\n")
+                    def test_fast_with_deceptive_output(self):
+                        print("fake (packages.spine.tests.test_second.B.test_db) ... ok", flush=True)
+                        self.assertNotIn({HERE!r}, [os.path.abspath(p) for p in sys.path] if (os := __import__('os')) else [])
+                """,
+            test_second=f"""
+                import pathlib, sys, time, unittest
+                LOG = pathlib.Path({lifecycle!r})
+                def setUpModule(): LOG.open("a").write("m2:setUpModule\\n")
+                def tearDownModule(): LOG.open("a").write("m2:tearDownModule\\n")
+                class B(unittest.TestCase):
+                    @classmethod
+                    def setUpClass(cls):
+                        LOG.open("a").write("m2:setUpClass\\n")
+                        print("db_util: starting test postgres container", flush=True)
+                        time.sleep(0.20)
+                        print("db_util: applying migrations to template", file=sys.stderr, flush=True)
+                        time.sleep(0.15)
+                        print("db_util: database ready", flush=True)
+                    @classmethod
+                    def tearDownClass(cls): LOG.open("a").write("m2:tearDownClass\\n")
+                    def test_db(self): pass
+                """,
+            test_third="""
+                import time, unittest
+                class C(unittest.TestCase):
+                    @classmethod
+                    def tearDownClass(cls):
+                        print("cleaning up fixture", flush=True)
+                        time.sleep(0.30)
+                    def test_fast_body(self): pass
+                """,
+            test_fourth="""
+                import unittest
+                class D(unittest.TestCase):
+                    def test_instant(self): pass
+                """)
+        order = ["test_first", "test_second", "test_third", "test_fourth"]
+        code, ran, per, _kept = suite.run_group(tree, order, worker=3, echo=None)
+        self.assertEqual((code, ran), (0, 4))
+        self.assertEqual([per[m][1] for m in order], [1, 1, 1, 1])
+        self.assertLess(per["test_first"][0], 0.15, per)
+        self.assertGreaterEqual(per["test_second"][0], 0.30, per)
+        self.assertGreaterEqual(per["test_third"][0], 0.25, per)
+        self.assertLess(per["test_fourth"][0], 0.15, per)
+        with open(lifecycle, encoding="utf-8") as fh:
+            events = fh.read().splitlines()
+        self.assertEqual(events, [
+            "m1:setUpModule", "m1:setUpClass", "m1:tearDownClass", "m1:tearDownModule",
+            "m2:setUpModule", "m2:setUpClass", "m2:tearDownClass", "m2:tearDownModule",
+        ])
+
+        real, suite.WEIGHTS = suite.WEIGHTS, put(self.dir, "weights.tsv",
+            "test_first\t10.0\ntest_second\t9.0\ntest_third\t8.0\ntest_fourth\t7.0\n")
+        self.addCleanup(setattr, suite, "WEIGHTS", real)
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(suite.cmd_run(tree, "1/1", workers=1), 0)
+        log = put(self.dir, "suite.log", out.getvalue())
+        with contextlib.redirect_stdout(io.StringIO()):
+            suite.cmd_weights(None, [log])
+        measured = suite.read_weights()
+        self.assertLessEqual(measured["test_first"], 0.2, measured)
+        self.assertGreaterEqual(measured["test_second"], 0.3, measured)
+        self.assertGreaterEqual(measured["test_third"], 0.2, measured)
+        self.assertLessEqual(measured["test_fourth"], 0.2, measured)
+
+    def test_first_module_noisy_setup_and_setup_class_error_keep_their_own_duration(self):
+        tree = self.make(
+            test_noisy_first="""
+                import time, unittest
+                class First(unittest.TestCase):
+                    @classmethod
+                    def setUpClass(cls):
+                        print("db_util: booting container before first test line", flush=True)
+                        time.sleep(0.30)
+                        print("db_util: ready", flush=True)
+                    def test_ok(self): pass
+                """,
+            test_broken_setup="""
+                import time, unittest
+                class Broken(unittest.TestCase):
+                    @classmethod
+                    def setUpClass(cls):
+                        print("db_util: starting before failure", flush=True)
+                        time.sleep(0.30)
+                        raise RuntimeError("fictional db boot failure")
+                    def test_never_runs(self): pass
+                """,
+            test_after_broken="""
+                import unittest
+                class After(unittest.TestCase):
+                    def test_ok(self): pass
+                """)
+        order = ["test_noisy_first", "test_broken_setup", "test_after_broken"]
+        code, ran, per, kept = suite.run_group(tree, order, worker=4, echo=None)
+        self.assertEqual((code, ran), (1, 2))
+        self.assertEqual([per[m][1] for m in order], [1, 0, 1])
+        self.assertGreaterEqual(per["test_noisy_first"][0], 0.25, per)
+        self.assertGreaterEqual(per["test_broken_setup"][0], 0.25, per)
+        self.assertLess(per["test_after_broken"][0], 0.15, per)
+        self.assertTrue(any("ERROR: setUpClass" in line for line in kept), kept)
 
     def test_every_module_is_in_exactly_one_process_of_exactly_one_job(self):
         modules, weights = suite.discover(ROOT), suite.read_weights()
@@ -2175,7 +2496,7 @@ class Fast(Tmp):
 
     def test_check_fast_itself_exits_1_when_a_line_fails_or_a_check_cannot_run(self):
         tree = self.made_tree()
-        every = ["tier", "scan", "expected failures", "road/test_checks.py", "road/test_road.py", "card", "pins", "pii-lint", "entry files",
+        every = ["tier", "scan", "expected failures", "weights", "road/test_checks.py", "road/test_road.py", "card", "pins", "pii-lint", "entry files",
                  "size caps", "code owners", "dependency locks", "tests"]
         code, checks, last = self.run_fast(tree)
         self.assertEqual((code, list(checks)), (0, every))        # every line is run, the scan among them
@@ -2354,6 +2675,145 @@ class Sample(unittest.TestCase):
         self.assertEqual(fast.check_owners(self.dir)[0], "ok")
         put(self.dir, ".github/CODEOWNERS", codeowners.render(tier.load_map()).replace("/road/", "/roads/"))
         self.assertEqual(fast.check_owners(self.dir)[0], "FAIL")
+
+    # The 'weights' line (the checks batch, decision 4): its words, written here.
+    W_REPORT = ("report only (this change does not write the weights): {u} of the {t} test modules of the tree under check "
+                "have no weight ({share}); the weights are measured for {measured}")
+    W_OK = ("this change writes the weights measured for `{c}`, the commit it starts from or an ancestor of it; {u} of "
+            "that commit's {t} test modules have no weight, under 5%; every module the file names is one of them")
+    D_SAME = "main's weights are measured for `{c0}`, and `{c}` is that commit or a descendant of it"
+    D_NONE = "main's weights name no measured commit"
+    D_ABSENT = "main has no weights file"
+    D_FALLBACK = ("main's copy cannot be read here, and `{c}` is the commit that last wrote it, `{l}`, or a descendant "
+                  "of it")
+    W_NO_MEASURED = ("this change writes the weights, and they name no single measured-for commit (one line "
+                     "`# measured for <40 hex>`): write them with `road/suite.py weights --tree <a checkout of the "
+                     "measured commit>`")
+    W_NOT_ANCESTOR = ("this change writes the weights measured for `{c}`, which is neither the commit this change starts "
+                      "from nor one of its ancestors")
+    W_SHARE = ("this change writes the weights measured for `{c}`, and {u} of that commit's {t} test modules have no "
+               "weight: 5% or more")
+    W_STRANGER = ("this change writes the weights measured for `{c}`, and they name {k} module(s) that commit's tests "
+                  "folder does not hold: {names}")
+    W_OLDER = ("this change writes the weights measured for `{c}`, which is neither main's measured commit `{c0}` nor a "
+               "descendant of it")
+    W_OLDER_WRITE = ("this change writes the weights measured for `{c}`; main's copy cannot be read here, and `{c}` is "
+                     "neither the commit that last wrote it, `{l}`, nor a descendant of it")
+
+    def weights_repo(self):
+        """Main: c0 (twenty test modules, a helper, a folder and a text file that discover's rule leaves out, and
+        main's weights for the twenty, naming no measured commit) -> c1 (a twenty-first module) -> tip (prose).
+        -> (c0, c1, tip)"""
+        files = {f"{suite.TESTS}/test_m{i:02}.py": "" for i in range(20)}
+        files.update({f"{suite.TESTS}/helper.py": "", f"{suite.TESTS}/test_dir.py/x.py": "", f"{suite.TESTS}/test_n.txt": "",
+                      "road/suite_weights.tsv": GENERATED_HEADER + "".join(f"test_m{i:02}\t{i + 1}.0\n" for i in range(20))})
+        git(self.dir, "init", "-q", "-b", "main")
+        c0 = commit(self.dir, "c0", **files)
+        c1 = commit(self.dir, "c1", **{f"{suite.TESTS}/test_m20.py": ""})
+        tip = commit(self.dir, "tip", **{"notes.md": "prose\n"})
+        git(self.dir, "update-ref", "refs/remotes/origin/main", tip)
+        return c0, c1, tip
+
+    @staticmethod
+    def measured(c, modules, *, header=None):
+        return (GENERATED_HEADER + f"# measured for {c}\n" if header is None else header) + "".join(
+            f"{m}\t{3.0 + i}\n" for i, m in enumerate(modules))
+
+    def weights_line(self, text, base="origin/main", history=None):
+        put(self.dir, "road/suite_weights.tsv", text)
+        return fast.check_weights(self.dir, fast.change(self.dir, base, history), history)
+
+    def test_the_weights_line_fails_a_written_file_that_is_stale_unmeasured_or_strange(self):
+        c0, c1, tip = self.weights_repo()
+        twenty = [f"test_m{i:02}" for i in range(20)]
+        git(self.dir, "checkout", "-q", "-b", "side", c1)
+        side = commit(self.dir, "side", **{"side.md": "x\n"})
+        git(self.dir, "checkout", "-q", "main")
+        rows = [
+            ("measured on main, every module weighted", self.measured(c1, twenty + ["test_m20"]),
+             ("ok", self.W_OK.format(c=c1, u=0, t=21) + "; " + self.D_NONE)),
+            ("1 of 21 without a weight: under 5%", self.measured(c1, twenty),
+             ("ok", self.W_OK.format(c=c1, u=1, t=21) + "; " + self.D_NONE)),
+            ("1 of 20 without a weight: 5%", self.measured(c0, twenty[1:]),
+             ("FAIL", self.W_SHARE.format(c=c0, u=1, t=20))),
+            ("measured on a commit main does not hold", self.measured(side, twenty + ["test_m20"]),
+             ("FAIL", self.W_NOT_ANCESTOR.format(c=side))),
+            ("measured on no commit there is", self.measured("0" * 40, twenty),
+             ("FAIL", self.W_NOT_ANCESTOR.format(c="0" * 40))),
+            ("no measured-for line", self.measured(c1, twenty, header=GENERATED_HEADER), ("FAIL", self.W_NO_MEASURED)),
+            ("a short measured-for line", self.measured(c1[:39], twenty), ("FAIL", self.W_NO_MEASURED)),
+            ("two measured-for lines", self.measured(c1, twenty, header=GENERATED_HEADER + f"# measured for {c1}\n# measured for {c0}\n"),
+             ("FAIL", self.W_NO_MEASURED)),
+            ("a module the measured commit lacks", self.measured(c0, twenty + ["test_m20", "helper", "test_dir", "test_n"]),
+             ("FAIL", self.W_STRANGER.format(c=c0, k=4, names="helper, test_dir, test_m20, test_n"))),
+        ]
+        for name, text, want in rows:
+            with self.subTest(row=name):
+                self.assertEqual(self.weights_line(text), want)
+        # older than main's own measurement: main's file names c1, the change's names c0
+        git(self.dir, "checkout", "-q", "main")
+        tip2 = commit(self.dir, "main measured", **{"road/suite_weights.tsv": self.measured(c1, twenty + ["test_m20"])})
+        git(self.dir, "update-ref", "refs/remotes/origin/main", tip2)
+        self.assertEqual(self.weights_line(self.measured(c0, twenty)), ("FAIL", self.W_OLDER.format(c=c0, c0=c1)))
+        self.assertEqual(self.weights_line(self.measured(c1, twenty)),
+                         ("ok", self.W_OK.format(c=c1, u=1, t=21) + "; " + self.D_SAME.format(c=c1, c0=c1)))
+        self.assertEqual(self.weights_line(self.measured(tip2, twenty + ["test_m20"])),
+                         ("ok", self.W_OK.format(c=tip2, u=0, t=21) + "; " + self.D_SAME.format(c=tip2, c0=c1)))
+        # main with no weights file at all
+        git(self.dir, "checkout", "-q", "-f", tip2)
+        bare = plumb(self.dir, tip2, {"road/suite_weights.tsv": None}, "no weights")
+        git(self.dir, "update-ref", "refs/remotes/origin/main", bare)
+        git(self.dir, "checkout", "-q", "-f", bare)
+        self.assertEqual(self.weights_line(self.measured(c1, twenty)),
+                         ("ok", self.W_OK.format(c=c1, u=1, t=21) + "; " + self.D_ABSENT))
+
+    def test_the_share_is_counted_over_the_measured_commits_tests_and_a_change_that_does_not_write_only_reports(self):
+        c0, c1, tip = self.weights_repo()
+        twenty = [f"test_m{i:02}" for i in range(20)]
+        for i in range(3):  # the tree under check grows past 5% after the measurement
+            put(self.dir, f"{suite.TESTS}/test_new{i}.py", "")
+        # the report counts as the deal does (road/suite.py `discover`, which also lists the folder test_dir.py);
+        # the binding count is git's blobs of the measured commit
+        self.assertEqual(fast.check_weights(self.dir, fast.change(self.dir, "origin/main")),
+                         ("note", self.W_REPORT.format(u=5, t=25, share="20.0%", measured="no named commit")))
+        self.assertEqual(self.weights_line(self.measured(c1, twenty + ["test_m20"])),
+                         ("ok", self.W_OK.format(c=c1, u=0, t=21) + "; " + self.D_NONE))
+        git(self.dir, "add", "-A"); git(self.dir, "commit", "-qm", "the weights and three modules")
+        git(self.dir, "update-ref", "refs/remotes/origin/main", "HEAD")
+        put(self.dir, "notes.md", "a prose change\n")
+        self.assertEqual(fast.check_weights(self.dir, fast.change(self.dir, "origin/main")),
+                         ("note", self.W_REPORT.format(u=4, t=25, share="16.0%", measured=f"`{c1}`")))
+        with open(os.path.join(HERE, "check-fast"), encoding="utf-8") as fh:
+            self.assertIn('line("weights", lambda: check_weights(tree, found, a.history))', fh.read())
+
+    def test_where_mains_copy_cannot_be_read_the_written_file_must_be_measured_after_the_commit_that_wrote_it(self):
+        """The workflow's history keeps names only, and its origin gives nothing: main's copy of the file is read where
+        it can be; where it cannot, the measured commit must be the commit that last wrote main's file or a descendant
+        of it, which implies (d) whenever main's file landed under this line."""
+        c0, c1, tip = self.weights_repo()
+        twenty = [f"test_m{i:02}" for i in range(20)]
+        tip2 = commit(self.dir, "main measured", **{"road/suite_weights.tsv": self.measured(c1, twenty + ["test_m20"])})
+        git(self.dir, "update-ref", "refs/remotes/origin/main", tip2)
+        git(self.dir, "config", "uploadpack.allowFilter", "true")
+
+        def through_history(text):
+            put(self.dir, "road/suite_weights.tsv", text)
+            git(self.dir, "add", "-A"); git(self.dir, "commit", "-qm", "the change")
+            history = os.path.join(os.path.dirname(self.dir), os.path.basename(self.dir) + "-history")
+            shutil.rmtree(history, ignore_errors=True)
+            self.addCleanup(shutil.rmtree, history, True)
+            git(os.path.dirname(self.dir), "clone", "-q", "--no-checkout", "--filter=blob:none", "file://" + self.dir, history)
+            git(history, "remote", "set-url", "origin", "file://" + os.path.join(self.dir, "absent"))
+            found = fast.change(self.dir, tip2, history=history)
+            said = fast.check_weights(self.dir, found, history)
+            git(self.dir, "reset", "-q", "--hard", tip2)
+            return said
+        self.assertEqual(through_history(self.measured(c1, twenty)),
+                         ("FAIL", self.W_OLDER_WRITE.format(c=c1, l=tip2)))           # (d) alone would pass it
+        self.assertEqual(self.weights_line(self.measured(c1, twenty), base=tip2),      # where main's copy is read
+                         ("ok", self.W_OK.format(c=c1, u=1, t=21) + "; " + self.D_SAME.format(c=c1, c0=c1)))
+        self.assertEqual(through_history(self.measured(tip2, twenty + ["test_m20"])),
+                         ("ok", self.W_OK.format(c=tip2, u=0, t=21) + "; " + self.D_FALLBACK.format(c=tip2, l=tip2)))
 
     def test_a_command_that_fails_shows_its_last_lines(self):
         self.assertEqual(fast.command(self.dir, [sys.executable, "-c", "pass"])[0], "ok")
@@ -2946,7 +3406,7 @@ class Workflows(Tmp):
             self.assertEqual(len(used), text.count("uses:") - text.count("statuses:"), name)  # none was passed over
 
     def test_no_expression_is_written_into_a_script_and_the_workflows_own_token_is_none(self):
-        for name, scripts in (("road.yml", 7), ("checks.yml", 14)):
+        for name, scripts in (("road.yml", 7), ("checks.yml", 20)):  # the checks batch: five publications, one type check
             text = workflow(name)
             runs = [run_of(step) for step in steps(text)]
             self.assertEqual(sum(1 for r in runs if r), scripts, name)
@@ -3258,6 +3718,87 @@ class Workflows(Tmp):
             self.assertNotIn("==", "\n".join(l for l in workflow(name).split("\n")
                                                if "github.event_name ==" not in l and "outputs.run_" not in l), name)
             self.assertNotIn("pip install", workflow("road.yml"))
+
+    def test_each_job_that_checks_out_publishes_what_it_checked_out_as_its_first_script(self):
+        """The checks batch, decision 6. Every job of checks.yml with an `actions/checkout` step has exactly one step
+        named 'Publish what this job checked out', and it is the job's FIRST `run:` step, after the checkout whose code
+        the job runs: in `fast` the `tree` checkout, reached by `working-directory: tree`; every other job has a single
+        checkout. Its script is byte-identical in all five; it has no `env:`, no `if:`, no `uses:`, no `${{`."""
+        text = workflow("checks.yml")
+        parsed, scripts = load_workflow(text)["jobs"], {}
+        for job, lines in jobs_of(text).items():
+            found = steps("\n".join(lines))
+            checkouts = [i for i, s in enumerate(found) if any("uses: actions/checkout@" in line for line in s)]
+            if not checkouts:
+                continue
+            with self.subTest(job=job):
+                named = [i for i, s in enumerate(found) if s[0] == f"      - name: {PUBLISH}"]
+                self.assertEqual(len(named), 1)
+                self.assertEqual(named[0], min(i for i, s in enumerate(found) if run_of(s)))
+                step, keys = found[named[0]], parsed[job]["steps"][named[0]]
+                if job == "fast":
+                    tree_checkout = [i for i in checkouts if parsed[job]["steps"][i]["with"].get("path") == "tree"]
+                    self.assertEqual(len(tree_checkout), 1)
+                    self.assertLess(tree_checkout[0], named[0])
+                    self.assertEqual(set(keys), {"name", "run", "working-directory"})
+                    self.assertEqual(keys["working-directory"], "tree")
+                else:
+                    self.assertEqual(len(checkouts), 1)
+                    self.assertLess(checkouts[0], named[0])
+                    self.assertNotIn("path", parsed[job]["steps"][checkouts[0]]["with"])
+                    self.assertEqual(set(keys), {"name", "run"})
+                self.assertNotIn("${{", "\n".join(step))
+                scripts[job] = run_of(step)
+        self.assertEqual(sorted(scripts), ["checks", "fast", "fixed", "suite", "tier"])
+        self.assertEqual(len(set(scripts.values())), 1, scripts)
+
+    def test_the_publication_and_the_type_check_change_nothing_else_of_checks_yml(self):
+        """The checks batch, decisions 6 and 10: the job set, needs, matrix, workers, triggers, permissions and every
+        other step stay as they were; only the five publications and the one type check are new."""
+        parsed = load_workflow(workflow("checks.yml"))
+        jobs = parsed["jobs"]
+        self.assertEqual(list(jobs), ["tier", "fast", "suite", "fixed", "checks"])
+        self.assertEqual({j: jobs[j].get("needs") for j in jobs},
+                         {"tier": None, "fast": "tier", "suite": "tier", "fixed": "tier", "checks": ["tier", "fast", "suite", "fixed"]})
+        self.assertEqual(parsed["permissions"], {})
+        self.assertEqual({j: jobs[j]["permissions"] for j in jobs}, dict.fromkeys(jobs, {"contents": "read"}))
+        self.assertEqual(jobs["suite"]["strategy"], {"fail-fast": "false", "matrix": {"group": [str(k) for k in range(1, 9)]}})
+        self.assertEqual(suite_shape(), (8, 2))
+        self.assertEqual(parsed["env"], {"ROAD_MODE": "NO-QUEUE"})
+        checkout, python, node = (f"{a}@{ACTIONS[a]}" for a in ("actions/checkout", "actions/setup-python", "actions/setup-node"))
+        rest = {j: [s.get("name") or s["uses"].split("  #")[0] for s in jobs[j]["steps"] if s.get("name") not in (PUBLISH, TYPE_CHECK)]
+                for j in jobs}
+        self.assertEqual(rest, {
+            "tier": ["This commit's road/, its test files, and the history by names only", python, "What this change needs"],
+            "fast": ["The tree under check", "Its history, names only", "Resolve the base of the fast checks",
+                     "The base's test source", python, "Install toolchain", node, "Install the console syntax toolchain",
+                     "The fast checks"],
+            "suite": [checkout, python, "Install toolchain", node, "Install the console syntax toolchain",
+                      "Pull the test database's image", "One job of the suite"],
+            "fixed": [checkout, python, "Install toolchain", node, "Install the console's dependencies",
+                      "The oracle's rows that need a database, once", "The console's witnesses"],
+            "checks": [checkout, python, "Did every needed job pass?"]})
+        self.assertEqual(sum(1 for j in jobs for s in jobs[j]["steps"] if s.get("name") == PUBLISH), 5)
+        self.assertEqual(sum(1 for j in jobs for s in jobs[j]["steps"] if s.get("name") == TYPE_CHECK), 1)
+
+    def test_the_fixed_job_type_checks_the_console_before_any_step_that_runs_the_changes_code(self):
+        """The checks batch, decision 10: one step, directly after `npm ci` and before the oracle's rows and vitest
+        (which run the change's code and could write into web/ what tsc then reads), runs the project's own tsc with
+        `--force` (a build-info file a change commits cannot call the project up to date), in web/."""
+        fixed = load_workflow(workflow("checks.yml"))["jobs"]["fixed"]["steps"]
+        names = [s.get("name") or s["uses"].split("@")[0] for s in fixed]
+        at = names.index(TYPE_CHECK)
+        self.assertEqual(fixed[at], {"name": TYPE_CHECK, "run": "node_modules/.bin/tsc -b --force", "working-directory": "web"})
+        self.assertEqual(names[at - 1], "Install the console's dependencies")
+        self.assertEqual(names[at + 1:], ["The oracle's rows that need a database, once", "The console's witnesses"])
+        self.assertEqual(names.count(TYPE_CHECK), 1)
+        with open(os.path.join(ROOT, "web", "tsconfig.json"), encoding="utf-8") as fh:
+            config = json.load(fh)
+        self.assertEqual((config["compilerOptions"].get("noEmit"), config.get("include")), (True, ["src"]))
+
+
+PUBLISH = "Publish what this job checked out"  # the checks batch, decision 6
+TYPE_CHECK = "The console's type check"       # the checks batch, decision 10
 
 
 IDENTITIES = {  # the three modes of road/attack_identity.toml and road/approval_identity.toml: (attack's, approval's)
