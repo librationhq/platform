@@ -117,10 +117,6 @@ def execute_with_command_id(
                 refusal_exceptions=refusal_exceptions,
                 format_refusal=format_refusal,
             )
-    except operator_commands.TargetUnavailable as exc:
-        raise HTTPException(status_code=404, detail=exc.detail) from None
-    except LookupError:
-        raise HTTPException(status_code=404, detail=not_found_detail) from None
     except TenancyContextError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from None
     except operator_commands.BindingConflict:
@@ -129,7 +125,14 @@ def execute_with_command_id(
         return _reply(409, {"detail": REFUSAL_CONCURRENT})
     except operator_commands.WindowUnavailable:
         return _reply(409, {"detail": REFUSAL_WINDOW_UNAVAILABLE})
-    except operator_commands.Unavailable:
+    except (
+        operator_commands.TargetUnavailable,
+        LookupError,
+        operator_commands.Unavailable,
+    ):
+        # Collapse missing targets, foreign-tenant targets, W6-3 disentitled
+        # cards, and cross-operator command IDs into one flat 404 so no
+        # existence oracle separates a missing card from an implicated one.
         return _reply(404, {"detail": REFUSAL_UNAVAILABLE})
     except psycopg.Error:
         # A driver error may be a lost COMMIT response. Never claim the act

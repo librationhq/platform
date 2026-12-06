@@ -50,6 +50,7 @@ from packages.spine.api.operator_commands import (
     read_command_id,
 )
 from packages.spine.api.session import SESSION_COOKIE, WitnessedOperator, require_operator
+from packages.spine.store.fold import fold_staging
 from packages.spine.tests import db_util
 from packages.spine.tests.test_console_route_guard import (
     _resolved, unclassifiable_console_shapes,
@@ -67,7 +68,9 @@ DECLARED_SIX_ROUTES = {
 }
 
 
-def command_identifier(at=None) -> str:
+def command_identifier(at=None, *, conn=None) -> str:
+    if at is None and conn is not None:
+        at = conn.execute("SELECT clock_timestamp()").fetchone()[0]
     milliseconds = (
         time.time_ns() // 1_000_000 if at is None else int(at.timestamp() * 1000)
     )
@@ -191,6 +194,7 @@ class OperatorCommandDatabase(unittest.TestCase):
         cls.other_tenant = str(uuid4())
         cls.sign_in_name = "example-roster-seat"
         cls.colleague_name = "example-second-seat"
+        cls.dean_name = "dean-rivera"
         cls.password = "example-test-password"
         cls.enterClassContext(patch.dict(os.environ, {
             "SPINE_DATABASE_URL": make_conninfo(db_util.DSN, options="-c role=spine_app"),
@@ -210,6 +214,7 @@ class OperatorCommandDatabase(unittest.TestCase):
         cls.owner.execute("SELECT set_config('app.tenant_id', %s, false)", (cls.tenant,))
         cls.seat = cls._make_seat(cls.tenant, cls.sign_in_name)
         cls.colleague = cls._make_seat(cls.tenant, cls.colleague_name)
+        cls.dean = cls._make_seat(cls.tenant, cls.dean_name)
         cls.owner.execute(
             "SELECT set_config('app.tenant_id', %s, false)", (cls.other_tenant,),
         )
@@ -265,6 +270,10 @@ class OperatorCommandDatabase(unittest.TestCase):
         self.owner.execute("SELECT set_config('app.tenant_id', %s, false)", (self.tenant,))
         self.client = self.enterContext(TestClient(app))
         self.sign_in(self.client, self.sign_in_name)
+
+    def command_identifier(self, at=None) -> str:
+        """Mint a UUIDv7 from PostgreSQL clock_timestamp() to avoid clock drift."""
+        return command_identifier(at, conn=self.owner)
 
     def sign_in(self, client: TestClient, handle: str):
         response = client.post("/api/console/session/login", json={
@@ -387,7 +396,7 @@ class OperatorCommandDatabase(unittest.TestCase):
             with self.subTest(operation=operation):
                 # 1) With command ID: applies once, replays byte-for-byte, recovers by ID.
                 path, payload, meta = self.prepare(operation)
-                cmd_id = command_identifier()
+                cmd_id = self.command_identifier()
                 first = self.client.post(
                     path, json=payload, headers={COMMAND_ID_HEADER: cmd_id},
                 )
@@ -434,12 +443,12 @@ class OperatorCommandDatabase(unittest.TestCase):
             "SELECT count(*) FROM spine.operator_commands WHERE tenant_id = %s",
             (self.tenant,),
         ).fetchone()[0]
-        expired_id = command_identifier(self.past_from)
+        expired_id = self.command_identifier(self.past_from)
         # DD-051: /api/console/send-posture/freeze FIRST! Even a malformed or
         # expired command-id header MUST NEVER refuse the stop.
         for label, headers in (
             ("no-header", {}),
-            ("valid-uuidv7", {COMMAND_ID_HEADER: command_identifier()}),
+            ("valid-uuidv7", {COMMAND_ID_HEADER: self.command_identifier()}),
             ("malformed", {COMMAND_ID_HEADER: "not-a-valid-command-id"}),
             ("expired", {COMMAND_ID_HEADER: expired_id}),
         ):
@@ -470,7 +479,7 @@ class OperatorCommandDatabase(unittest.TestCase):
     def test_dd052_writer_409_committed_and_replayed_even_after_act_becomes_lawful(self):
         # Card is `engaged` (not `contact_attempted`), so handoff-confirm refuses 409.
         path, payload, meta = self.prepare("handoff-confirm", overlay="engaged")
-        first_id = command_identifier()
+        first_id = self.command_identifier()
         refusal = self.client.post(
             path, json=payload, headers={COMMAND_ID_HEADER: first_id},
         )
@@ -508,7 +517,7 @@ class OperatorCommandDatabase(unittest.TestCase):
         self.assertEqual(overlay, "contact_attempted")
 
         # A fresh attempt with a NEW command ID applies lawfully.
-        second_id = command_identifier()
+        second_id = self.command_identifier()
         ok = self.client.post(
             path, json=payload, headers={COMMAND_ID_HEADER: second_id},
         )
@@ -518,7 +527,7 @@ class OperatorCommandDatabase(unittest.TestCase):
     def test_dd052_nothing_stored_for_401_422_flat_404_abort_and_tenancy_fault_409(self):
         # 1) 401 (no session) -> stored nowhere.
         anon = self.enterContext(TestClient(app))
-        id_401 = command_identifier()
+        id_401 = self.command_identifier()
         r401 = anon.post(
             f"/api/console/cards/{uuid4()}/not-campus",
             json={"reason": "Not ours."},
@@ -529,14 +538,14 @@ class OperatorCommandDatabase(unittest.TestCase):
 
         # 2) 422 (invalid body & whitespace-only discharge reason) -> stored nowhere.
         path_d, _p, meta_d = self.prepare("audience-discharge")
-        id_422_body = command_identifier()
+        id_422_body = self.command_identifier()
         r422_body = self.client.post(
             path_d, json={"reason": ""}, headers={COMMAND_ID_HEADER: id_422_body},
         )
         self.assertEqual(r422_body.status_code, 422)
         self.assertIsNone(self.stored_command(id_422_body))
 
-        id_422_ws = command_identifier()
+        id_422_ws = self.command_identifier()
         r422_ws = self.client.post(
             path_d, json={"reason": "   "}, headers={COMMAND_ID_HEADER: id_422_ws},
         )
@@ -550,7 +559,7 @@ class OperatorCommandDatabase(unittest.TestCase):
             (f"/api/console/notices/{uuid4()}/resolve", {"reason": "Check."}),
             (f"/api/console/stale/{uuid4()}/resolve", {"reason": "Check."}),
         ):
-            id_404 = command_identifier()
+            id_404 = self.command_identifier()
             r404 = self.client.post(
                 missing_path, json=body, headers={COMMAND_ID_HEADER: id_404},
             )
@@ -559,7 +568,7 @@ class OperatorCommandDatabase(unittest.TestCase):
 
         # 4) Abort at commit -> stored nowhere, retry with same ID succeeds!
         path_h, payload_h, meta_h = self.prepare("handoff-confirm")
-        id_abort = command_identifier()
+        id_abort = self.command_identifier()
 
         class AbortBeforeCommit:
             def __init__(self, conn):
@@ -604,7 +613,7 @@ class OperatorCommandDatabase(unittest.TestCase):
 
         # 5) House-fault tenancy-context 409 -> stored NOWHERE!
         path_t, payload_t, meta_t = self.prepare("handoff-confirm")
-        id_house_409 = command_identifier()
+        id_house_409 = self.command_identifier()
 
         @contextmanager
         def unset_tenant_conn():
@@ -639,7 +648,7 @@ class OperatorCommandDatabase(unittest.TestCase):
             "   ",
             str(uuid4()),  # UUIDv4, not UUIDv7
             "00000000-0000-0000-0000-000000000000",
-            command_identifier().replace("-", ""),  # non-canonical 32-hex
+            self.command_identifier().replace("-", ""),  # non-canonical 32-hex
         ):
             with self.subTest(bad_id=bad_val):
                 r = self.client.post(
@@ -653,15 +662,15 @@ class OperatorCommandDatabase(unittest.TestCase):
         r_dup = self.client.post(
             path,
             json=payload,
-            headers=[(COMMAND_ID_HEADER, command_identifier()),
-                     (COMMAND_ID_HEADER, command_identifier())],
+            headers=[(COMMAND_ID_HEADER, self.command_identifier()),
+                     (COMMAND_ID_HEADER, self.command_identifier())],
         )
         self.assertEqual(r_dup.status_code, 422)
         self.assertEqual(r_dup.json(), {"detail": REFUSAL_MALFORMED_ID})
         self.assertEqual(self.effects("not-campus", meta["card_id"]), 0)
 
         # (2) Same ID reused for another route, target, or request body -> 409, writes nothing.
-        cmd_id = command_identifier()
+        cmd_id = self.command_identifier()
         ok = self.client.post(path, json=payload, headers={COMMAND_ID_HEADER: cmd_id})
         self.assertEqual(ok.status_code, 200, ok.text)
 
@@ -697,7 +706,7 @@ class OperatorCommandDatabase(unittest.TestCase):
 
         # (3) Same ID past its retention window (and replay-only tail for new ID).
         past_path, past_payload, past_meta = self.prepare("ratify")
-        expired_id = command_identifier(self.past_from)
+        expired_id = self.command_identifier(self.past_from)
         self.owner.execute(
             "INSERT INTO spine.operator_commands "
             "(tenant_id, command_id, operator_id, card_id, operation, "
@@ -735,7 +744,7 @@ class OperatorCommandDatabase(unittest.TestCase):
         self.assertEqual(self.effects("ratify", past_meta["card_id"]), 0)
 
         # Replay-only tail: a brand-new ID from a closed issue window is refused.
-        tail_new_id = command_identifier(self.replay_only_from)
+        tail_new_id = self.command_identifier(self.replay_only_from)
         r_tail_new = self.client.post(
             past_path, json=past_payload, headers={COMMAND_ID_HEADER: tail_new_id},
         )
@@ -745,7 +754,7 @@ class OperatorCommandDatabase(unittest.TestCase):
 
         # (4) Second concurrent request under the same command ID at the same moment -> 409!
         conc_path, conc_payload, conc_meta = self.prepare("handoff-confirm")
-        conc_id = command_identifier()
+        conc_id = self.command_identifier()
         entered_writer = threading.Event()
         release_writer = threading.Event()
         real_confirm = console_api.confirm_handoff
@@ -795,7 +804,7 @@ class OperatorCommandDatabase(unittest.TestCase):
 
     def test_owner_entitlement_revocation_and_db_guards(self):
         path, payload, meta = self.prepare("not-campus")
-        cmd_id = command_identifier()
+        cmd_id = self.command_identifier()
         self.assertEqual(
             self.client.post(path, json=payload, headers={COMMAND_ID_HEADER: cmd_id}).status_code,
             200,
@@ -857,7 +866,7 @@ class OperatorCommandDatabase(unittest.TestCase):
     def test_lost_commit_acknowledgment_and_subprocess_exit_recovery(self):
         # 1) Lost commit ack AFTER real PostgreSQL commit -> 503 unknown, then recover + replay!
         path, payload, meta = self.prepare("handoff-confirm")
-        cmd_id = command_identifier()
+        cmd_id = self.command_identifier()
 
         class LostCommitAck:
             def __init__(self, conn):
@@ -909,7 +918,7 @@ class OperatorCommandDatabase(unittest.TestCase):
 
         # 2) Subprocess exits cleanly after commit without returning a reply to parent.
         p_path, p_payload, p_meta = self.prepare("handoff-confirm")
-        p_cmd_id = command_identifier()
+        p_cmd_id = self.command_identifier()
         child = subprocess.run(
             [sys.executable, "-B", "-c", """
 import json
@@ -960,7 +969,7 @@ with TestClient(app) as client:
         # 1) Elevated card implicating the operator: BOTH GET lookup and POST
         #    replay must answer flat 404 REFUSAL_UNAVAILABLE without re-applying.
         path_a, payload_a, meta_a = self.prepare("ratify")
-        cmd_a = command_identifier()
+        cmd_a = self.command_identifier()
         first_a = self.client.post(
             path_a, json=payload_a, headers={COMMAND_ID_HEADER: cmd_a},
         )
@@ -989,7 +998,7 @@ with TestClient(app) as client:
         # 2) Non-elevated belt (0038): implicated_refs set, shield_level='default'
         #    remains 200 on BOTH GET and POST replay.
         path_b, payload_b, meta_b = self.prepare("ratify")
-        cmd_b = command_identifier()
+        cmd_b = self.command_identifier()
         self.assertEqual(
             self.client.post(
                 path_b, json=payload_b, headers={COMMAND_ID_HEADER: cmd_b},
@@ -1014,7 +1023,7 @@ with TestClient(app) as client:
         # 3) Unimplicated completed card (elevated, naming a different ref)
         #    remains 200 on BOTH GET and POST replay.
         path_c, payload_c, meta_c = self.prepare("not-campus")
-        cmd_c = command_identifier()
+        cmd_c = self.command_identifier()
         self.assertEqual(
             self.client.post(
                 path_c, json=payload_c, headers={COMMAND_ID_HEADER: cmd_c},
@@ -1037,8 +1046,8 @@ with TestClient(app) as client:
 
     def test_p1_concurrent_distinct_command_ids_ratify_same_card_without_deadlock(self):
         path, payload, meta = self.prepare("ratify")
-        cmd_1 = command_identifier()
-        cmd_2 = command_identifier()
+        cmd_1 = self.command_identifier()
+        cmd_2 = self.command_identifier()
         # Synchronize AFTER _require_visible_card has executed on both connections
         # and RIGHT BEFORE ratify() acquires SELECT ... FOR UPDATE on spine.cards.
         # Under FOR KEY SHARE this deterministically deadlocks; with plain SELECT
@@ -1073,7 +1082,7 @@ with TestClient(app) as client:
             "VALUES (%s, NULL, 'waiting_card') RETURNING task_id",
             (self.tenant,),
         ).fetchone()[0])
-        cmd_null = command_identifier()
+        cmd_null = self.command_identifier()
         r_null = self.client.post(
             f"/api/console/stale/{null_task}/resolve",
             json={"reason": "Checked null-card task."},
@@ -1085,7 +1094,7 @@ with TestClient(app) as client:
         # P2-2: deactivated operator fails Unavailable BEFORE pg_try_advisory_xact_lock
         # so it neither acquires nor probes the advisory lock while an active command
         # holds it.
-        cmd_lock = UUID(command_identifier())
+        cmd_lock = UUID(self.command_identifier())
         lock_held = threading.Event()
         release_lock = threading.Event()
         deactivated_exc = []
@@ -1094,7 +1103,7 @@ with TestClient(app) as client:
             with api_session._conn() as c1, c1.transaction(), c1.cursor() as cur:
                 cur.execute(
                     "SELECT pg_try_advisory_xact_lock(hashtextextended(%s, 0))",
-                    (f"operator_command:{self.tenant}:{cmd_lock}",),
+                    (f"operator_command:{self.tenant}:{self.colleague}:{cmd_lock}",),
                 )
                 assert cur.fetchone()[0] is True
                 lock_held.set()
@@ -1137,6 +1146,387 @@ with TestClient(app) as client:
         self.assertEqual(len(deactivated_exc), 1)
         self.assertIsInstance(deactivated_exc[0], store.Unavailable)
         self.assertNotIsInstance(deactivated_exc[0], store.ConcurrentCommand)
+
+    def test_p0_w63_first_submit_implicated_elevated_card_refused_flat_404(self):
+        dean_client = self.enterContext(TestClient(app))
+        self.sign_in(dean_client, self.dean_name)
+
+        # Baseline missing-card 404 to prove zero existence oracle between a
+        # missing card and an elevated implicated card on first submission.
+        missing_cmd = self.command_identifier()
+        missing_resp = dean_client.post(
+            f"/api/console/cards/{uuid4()}/not-campus",
+            json={"reason": "Baseline missing-card probe."},
+            headers={COMMAND_ID_HEADER: missing_cmd},
+        )
+        self.assertEqual(missing_resp.status_code, 404, missing_resp.text)
+        self.assertEqual(missing_resp.json(), {"detail": REFUSAL_UNAVAILABLE})
+        self.assertEqual(missing_resp.headers.get("Cache-Control"), "no-store")
+        self.assertIsNone(self.stored_command(missing_cmd))
+
+        # 1) Valid-state elevated implicated card (POST .../not-campus) -> flat 404,
+        #    0 card state mutations, 0 spine.operator_commands rows stored.
+        valid_path, valid_payload, valid_meta = self.prepare("not-campus")
+        self._attach_report(valid_meta["card_id"], shield_level="elevated")
+        self.owner.execute(
+            "UPDATE spine.cards SET implicated_refs = %s "
+            "WHERE tenant_id = %s AND card_id = %s",
+            ([self.dean_name], self.tenant, valid_meta["card_id"]),
+        )
+        cmd_valid = self.command_identifier()
+        r_valid = dean_client.post(
+            valid_path, json=valid_payload, headers={COMMAND_ID_HEADER: cmd_valid},
+        )
+        self.assertEqual(r_valid.status_code, 404, r_valid.text)
+        self.assertEqual(r_valid.content, missing_resp.content)
+        self.assertEqual(r_valid.headers.get("Cache-Control"), "no-store")
+        self.assertEqual(self.effects("not-campus", valid_meta["card_id"]), 0)
+        base_after = self.owner.execute(
+            "SELECT base FROM spine.cards WHERE tenant_id = %s AND card_id = %s",
+            (self.tenant, valid_meta["card_id"]),
+        ).fetchone()[0]
+        self.assertEqual(base_after, "triaged")
+        self.assertIsNone(self.stored_command(cmd_valid))
+        self.assertEqual(
+            dean_client.get(f"/api/console/commands/{cmd_valid}").status_code, 404,
+        )
+
+        # 2) Invalid-state elevated implicated card (POST .../handoff-confirmed
+        #    while overlay='engaged', which would otherwise return 409) -> flat 404
+        #    (zero 409 state oracle), 0 mutations, 0 spine.operator_commands rows.
+        invalid_path, invalid_payload, invalid_meta = self.prepare(
+            "handoff-confirm", overlay="engaged",
+        )
+        self._attach_report(invalid_meta["card_id"], shield_level="elevated")
+        self.owner.execute(
+            "UPDATE spine.cards SET implicated_refs = %s "
+            "WHERE tenant_id = %s AND card_id = %s",
+            ([self.dean_name], self.tenant, invalid_meta["card_id"]),
+        )
+        cmd_invalid = self.command_identifier()
+        r_invalid = dean_client.post(
+            invalid_path, json=invalid_payload, headers={COMMAND_ID_HEADER: cmd_invalid},
+        )
+        self.assertEqual(r_invalid.status_code, 404, r_invalid.text)
+        self.assertEqual(r_invalid.content, missing_resp.content)
+        self.assertEqual(r_invalid.headers.get("Cache-Control"), "no-store")
+        self.assertEqual(self.effects("handoff-confirm", invalid_meta["card_id"]), 0)
+        overlay_after = self.owner.execute(
+            "SELECT overlay FROM spine.cards WHERE tenant_id = %s AND card_id = %s",
+            (self.tenant, invalid_meta["card_id"]),
+        ).fetchone()[0]
+        self.assertEqual(overlay_after, "engaged")
+        self.assertIsNone(self.stored_command(cmd_invalid))
+
+        # 3) Child-resolved route (notice-resolve) on elevated implicated card
+        #    also enforces W6-3 before write or command storage.
+        notice_path, notice_payload, notice_meta = self.prepare("notice-resolve")
+        self._attach_report(notice_meta["card_id"], shield_level="elevated")
+        self.owner.execute(
+            "UPDATE spine.cards SET implicated_refs = %s "
+            "WHERE tenant_id = %s AND card_id = %s",
+            ([self.dean_name], self.tenant, notice_meta["card_id"]),
+        )
+        cmd_notice = self.command_identifier()
+        r_notice = dean_client.post(
+            notice_path, json=notice_payload, headers={COMMAND_ID_HEADER: cmd_notice},
+        )
+        self.assertEqual(r_notice.status_code, 404, r_notice.text)
+        self.assertEqual(r_notice.content, missing_resp.content)
+        self.assertEqual(self.effects("notice-resolve", notice_meta["card_id"]), 0)
+        self.assertIsNone(self.stored_command(cmd_notice))
+
+    def test_p1_visible_card_normalizes_handles_and_operator_uuids(self):
+        dean_client = self.enterContext(TestClient(app))
+        self.sign_in(dean_client, self.dean_name)
+        dean_uuid = UUID(str(self.dean))
+
+        variants = (
+            ("padded-upper-nbsp", ["  DEAN-RIVERA\u00a0"]),
+            ("zwsp-suffix", ["dean-rivera\u200b"]),
+            ("bom-control-mixed-zwsp", ["\ufeff\tDeAn\u200b-RiVeRa\r\n"]),
+            ("uuid-upper", [str(dean_uuid).upper()]),
+            ("uuid-braced-upper", [f"{{{str(dean_uuid).upper()}}}"]),
+            ("uuid-braced-padded", [f"  {{{str(dean_uuid)}}}\u00a0"]),
+            ("uuid-compact-lower", [dean_uuid.hex]),
+            ("uuid-compact-upper", [dean_uuid.hex.upper()]),
+            ("null-plus-braced-compact", [None, f"{{{dean_uuid.hex.upper()}}}"]),
+        )
+
+        for label, refs in variants:
+            with self.subTest(variant=label):
+                # (a) First POST on an already-elevated implicated card -> flat 404.
+                path_first, payload_first, meta_first = self.prepare("not-campus")
+                self._attach_report(meta_first["card_id"], shield_level="elevated")
+                self.owner.execute(
+                    "UPDATE spine.cards SET implicated_refs = %s "
+                    "WHERE tenant_id = %s AND card_id = %s",
+                    (refs, self.tenant, meta_first["card_id"]),
+                )
+                cmd_first = self.command_identifier()
+                r_first = dean_client.post(
+                    path_first, json=payload_first,
+                    headers={COMMAND_ID_HEADER: cmd_first},
+                )
+                self.assertEqual(r_first.status_code, 404, r_first.text)
+                self.assertEqual(r_first.json(), {"detail": REFUSAL_UNAVAILABLE})
+                self.assertEqual(self.effects("not-campus", meta_first["card_id"]), 0)
+                self.assertIsNone(self.stored_command(cmd_first))
+
+                # (b) Replay POST and GET after card later becomes elevated+implicated -> flat 404.
+                path_rep, payload_rep, meta_rep = self.prepare("ratify")
+                cmd_rep = self.command_identifier()
+                r_ok = dean_client.post(
+                    path_rep, json=payload_rep,
+                    headers={COMMAND_ID_HEADER: cmd_rep},
+                )
+                self.assertEqual(r_ok.status_code, 200, r_ok.text)
+                self.assertEqual(
+                    dean_client.get(f"/api/console/commands/{cmd_rep}").status_code, 200,
+                )
+
+                self._attach_report(meta_rep["card_id"], shield_level="elevated")
+                self.owner.execute(
+                    "UPDATE spine.cards SET implicated_refs = %s "
+                    "WHERE tenant_id = %s AND card_id = %s",
+                    (refs, self.tenant, meta_rep["card_id"]),
+                )
+                r_get = dean_client.get(f"/api/console/commands/{cmd_rep}")
+                self.assertEqual(r_get.status_code, 404, r_get.text)
+                self.assertEqual(r_get.json(), {"detail": REFUSAL_UNAVAILABLE})
+
+                r_replay = dean_client.post(
+                    path_rep, json=payload_rep,
+                    headers={COMMAND_ID_HEADER: cmd_rep},
+                )
+                self.assertEqual(r_replay.status_code, 404, r_replay.text)
+                self.assertEqual(r_replay.json(), {"detail": REFUSAL_UNAVAILABLE})
+                self.assertEqual(self.effects("ratify", meta_rep["card_id"]), 1)
+
+        # Positive control 1: default-shield implicated card remains 200 on first POST,
+        # replay POST, and GET.
+        path_def, payload_def, meta_def = self.prepare("ratify")
+        self._attach_report(meta_def["card_id"], shield_level="default")
+        self.owner.execute(
+            "UPDATE spine.cards SET implicated_refs = %s "
+            "WHERE tenant_id = %s AND card_id = %s",
+            (["  DEAN-RIVERA\u00a0", f"{{{dean_uuid.hex.upper()}}}"],
+             self.tenant, meta_def["card_id"]),
+        )
+        cmd_def = self.command_identifier()
+        r_def_1 = dean_client.post(
+            path_def, json=payload_def, headers={COMMAND_ID_HEADER: cmd_def},
+        )
+        self.assertEqual(r_def_1.status_code, 200, r_def_1.text)
+        r_def_2 = dean_client.post(
+            path_def, json=payload_def, headers={COMMAND_ID_HEADER: cmd_def},
+        )
+        self.assertEqual(r_def_2.status_code, 200, r_def_2.text)
+        self.assertEqual(r_def_2.content, r_def_1.content)
+        self.assertEqual(
+            dean_client.get(f"/api/console/commands/{cmd_def}").status_code, 200,
+        )
+        self.assertEqual(self.effects("ratify", meta_def["card_id"]), 1)
+
+        # Positive control 2: unimplicated elevated card remains 200 on first POST,
+        # replay POST, and GET.
+        path_unimp, payload_unimp, meta_unimp = self.prepare("not-campus")
+        self._attach_report(meta_unimp["card_id"], shield_level="elevated")
+        self.owner.execute(
+            "UPDATE spine.cards SET implicated_refs = %s "
+            "WHERE tenant_id = %s AND card_id = %s",
+            (["  EXAMPLE-SECOND-SEAT\u00a0", str(self.colleague).upper()],
+             self.tenant, meta_unimp["card_id"]),
+        )
+        cmd_unimp = self.command_identifier()
+        r_unimp_1 = dean_client.post(
+            path_unimp, json=payload_unimp, headers={COMMAND_ID_HEADER: cmd_unimp},
+        )
+        self.assertEqual(r_unimp_1.status_code, 200, r_unimp_1.text)
+        r_unimp_2 = dean_client.post(
+            path_unimp, json=payload_unimp, headers={COMMAND_ID_HEADER: cmd_unimp},
+        )
+        self.assertEqual(r_unimp_2.status_code, 200, r_unimp_2.text)
+        self.assertEqual(r_unimp_2.content, r_unimp_1.content)
+        self.assertEqual(
+            dean_client.get(f"/api/console/commands/{cmd_unimp}").status_code, 200,
+        )
+        self.assertEqual(self.effects("not-campus", meta_unimp["card_id"]), 1)
+
+    def test_p2_notice_resolve_lost_reply_fresh_client_fold_and_ledger(self):
+        path, payload, meta = self.prepare("notice-resolve")
+        card_id = meta["card_id"]
+        notice_id = meta["notice_id"]
+        cmd_id = self.command_identifier()
+
+        class LostCommitAck:
+            def __init__(self, conn):
+                self.conn = conn
+                self.depth = 0
+
+            def __getattr__(self, name):
+                return getattr(self.conn, name)
+
+            @contextmanager
+            def transaction(self):
+                self.depth += 1
+                try:
+                    with self.conn.transaction():
+                        yield
+                    if self.depth == 1:
+                        raise psycopg.OperationalError("connection dropped after COMMIT")
+                finally:
+                    self.depth -= 1
+
+        real_conn = console_api._conn
+
+        @contextmanager
+        def lost_ack_conn():
+            with real_conn() as conn:
+                yield LostCommitAck(conn)
+
+        with patch.object(console_api, "_conn", lost_ack_conn):
+            r_lost = self.client.post(
+                path, json=payload, headers={COMMAND_ID_HEADER: cmd_id},
+            )
+        self.assertEqual(r_lost.status_code, 503, r_lost.text)
+
+        # Fresh client signs in independently, recovers via GET, and replays POST.
+        fresh_client = self.enterContext(TestClient(app))
+        self.sign_in(fresh_client, self.sign_in_name)
+
+        known = fresh_client.get(f"/api/console/commands/{cmd_id}")
+        self.assertEqual(known.status_code, 200, known.text)
+        self.assertEqual(known.json(), {
+            "command_id": cmd_id,
+            "card_id": card_id,
+            "operation": "notice-resolve",
+            "state": "committed",
+        })
+
+        replay = fresh_client.post(
+            path, json=payload, headers={COMMAND_ID_HEADER: cmd_id},
+        )
+        self.assertEqual(replay.status_code, 200, replay.text)
+        self.assertEqual(replay.json()["notice_id"], notice_id)
+        self.assertEqual(replay.json()["state"], "notice_resolved")
+
+        # event_staging has notice.resolved count == 1 and zero command-id leakage.
+        staged = self.owner.execute(
+            "SELECT literal, payload FROM spine.event_staging "
+            "WHERE tenant_id = %s AND card_id = %s",
+            (self.tenant, card_id),
+        ).fetchall()
+        self.assertEqual([row[0] for row in staged], ["notice.resolved"])
+        for _literal, staged_payload in staged:
+            self.assertNotIn("command_id", staged_payload)
+            self.assertNotIn("operator_command_id", staged_payload)
+            staged_json = json.dumps(staged_payload)
+            self.assertNotIn("command_id", staged_json)
+            self.assertNotIn("operator_command_id", staged_json)
+            self.assertNotIn(cmd_id, staged_json)
+
+        # Real fold under spine_app seals the staged event with 0 quarantine.
+        with api_session._conn() as app_conn:
+            fold_result = fold_staging(app_conn, tenant_id=self.tenant)
+        self.assertEqual(fold_result["quarantined"], 0, fold_result)
+        self.assertGreaterEqual(fold_result["sealed"], 1)
+
+        # spine.events has notice.resolved count == 1 and zero command-id leakage.
+        sealed = self.owner.execute(
+            "SELECT literal, actor_type, actor_ref, payload FROM spine.events "
+            "WHERE tenant_id = %s AND card_id = %s ORDER BY seq",
+            (self.tenant, card_id),
+        ).fetchall()
+        self.assertEqual([row[0] for row in sealed], ["notice.resolved"])
+        self.assertEqual(sealed[0][1], "human")
+        self.assertEqual(sealed[0][2], self.sign_in_name)
+        for _literal, _atype, _aref, event_payload in sealed:
+            self.assertNotIn("command_id", event_payload)
+            self.assertNotIn("operator_command_id", event_payload)
+            event_json = json.dumps(event_payload)
+            self.assertNotIn("command_id", event_json)
+            self.assertNotIn("operator_command_id", event_json)
+            self.assertNotIn(cmd_id, event_json)
+
+        # Public card ledger reflects the folded notice.resolved and never leaks command_id.
+        ledger_resp = fresh_client.get(f"/api/console/cards/{card_id}/ledger")
+        self.assertEqual(ledger_resp.status_code, 200, ledger_resp.text)
+        ledger = ledger_resp.json()
+        self.assertEqual(ledger["card_id"], card_id)
+        self.assertEqual(ledger["chain"]["breaks"], 0)
+        self.assertIsNone(ledger["chain"]["first_break"])
+        entries = ledger["entries"]
+        self.assertEqual([e["literal"] for e in entries], ["notice.resolved"])
+        self.assertEqual(entries[0]["actor_type"], "human")
+        self.assertEqual(entries[0]["actor_ref"], self.sign_in_name)
+        self.assertEqual(entries[0]["actor_kind"], "seat")
+        self.assertNotIn("command_id", entries[0]["payload_keys"])
+        self.assertNotIn("operator_command_id", entries[0]["payload_keys"])
+        self.assertNotIn("command_id", ledger_resp.text)
+        self.assertNotIn("operator_command_id", ledger_resp.text)
+        self.assertNotIn(cmd_id, ledger_resp.text)
+
+    def test_p2_cross_operator_in_flight_command_id_has_no_409_oracle(self):
+        # Advisory lock is scoped per (tenant_id, operator_id, command_id), so a
+        # colleague using an in-flight command_id never gets a 409 ConcurrentCommand
+        # oracle; after the owner commits, the colleague's write rolls back and
+        # answers flat 404 REFUSAL_UNAVAILABLE.
+        _path_a, _payload_a, meta_a = self.prepare("not-campus")
+        path_b, payload_b, meta_b = self.prepare("not-campus")
+        cmd_id = self.command_identifier()
+        active_deadline = self.owner.execute(
+            "SELECT replay_until FROM spine.operator_command_windows "
+            "WHERE tenant_id = %s AND policy_ref = 'example-test-only-active-window'",
+            (self.tenant,),
+        ).fetchone()[0]
+
+        owner_in_flight = threading.Event()
+        colleague_passed_lock = threading.Event()
+
+        def hold_owner_in_flight():
+            with api_session._conn() as c1, c1.transaction(), c1.cursor() as cur:
+                cur.execute(
+                    "SELECT pg_try_advisory_xact_lock(hashtextextended(%s, 0))",
+                    (f"operator_command:{self.tenant}:{self.seat}:{cmd_id}",),
+                )
+                assert cur.fetchone()[0] is True
+                cur.execute(
+                    "INSERT INTO spine.operator_commands "
+                    "(tenant_id, command_id, operator_id, card_id, operation, "
+                    "request_digest, state, response_status, response_body, expires_at) "
+                    "VALUES (%s, %s, %s, %s, 'not-campus', %s, 'committed', 200, "
+                    "'{}'::jsonb, %s)",
+                    (self.tenant, cmd_id, self.seat, meta_a["card_id"],
+                     b"\x11" * 32, active_deadline),
+                )
+                owner_in_flight.set()
+                if not colleague_passed_lock.wait(10):
+                    raise AssertionError("colleague never bypassed owner advisory lock")
+
+        real_dispose = console_api.dispose_not_campus
+
+        def observe_colleague_write(conn, **kwargs):
+            colleague_passed_lock.set()
+            return real_dispose(conn, **kwargs)
+
+        colleague = self.enterContext(TestClient(app))
+        self.sign_in(colleague, self.colleague_name)
+        with patch.object(console_api, "dispose_not_campus", side_effect=observe_colleague_write), \
+                ThreadPoolExecutor(1) as pool:
+            owner_fut = pool.submit(hold_owner_in_flight)
+            try:
+                self.assertTrue(owner_in_flight.wait(10))
+                r_col = colleague.post(
+                    path_b, json=payload_b, headers={COMMAND_ID_HEADER: cmd_id},
+                )
+            finally:
+                colleague_passed_lock.set()
+            owner_fut.result(timeout=10)
+
+        self.assertEqual(r_col.status_code, 404, r_col.text)
+        self.assertEqual(r_col.json(), {"detail": REFUSAL_UNAVAILABLE})
+        self.assertEqual(self.effects("not-campus", meta_b["card_id"]), 0)
 
 
 if __name__ == "__main__":

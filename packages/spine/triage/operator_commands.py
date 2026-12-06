@@ -22,6 +22,7 @@ from hashlib import sha256
 import json
 import re
 from typing import Callable, Literal
+import unicodedata
 from uuid import RFC_4122, UUID
 
 import psycopg
@@ -120,6 +121,52 @@ def request_fingerprint(operation: str, target: dict, body: dict) -> bytes:
     return sha256(canonical).digest()
 
 
+def _is_ignorable_edge(ch: str) -> bool:
+    return ch.isspace() or unicodedata.category(ch) in ("Cf", "Zs", "Cc")
+
+
+def _strip_format_and_edges(value: str) -> str:
+    """Strip Unicode format chars (Cf) and edge whitespace/control/Zs."""
+    no_cf = "".join(ch for ch in value if unicodedata.category(ch) != "Cf")
+    start = 0
+    end = len(no_cf)
+    while start < end and _is_ignorable_edge(no_cf[start]):
+        start += 1
+    while end > start and _is_ignorable_edge(no_cf[end - 1]):
+        end -= 1
+    return no_cf[start:end]
+
+
+def _normalize_ref_handle(value: str) -> str:
+    return _strip_format_and_edges(value).casefold()
+
+
+def _parse_ref_uuid(value: str) -> UUID | None:
+    cleaned = _strip_format_and_edges(value)
+    if cleaned.startswith("{") and cleaned.endswith("}"):
+        cleaned = _strip_format_and_edges(cleaned[1:-1])
+    if not cleaned:
+        return None
+    try:
+        return UUID(cleaned)
+    except (ValueError, AttributeError, TypeError):
+        return None
+
+
+def _ref_implicates_operator(
+    ref: str, *, normalized_handle: str, operator_uuid: UUID | None,
+) -> bool:
+    if not isinstance(ref, str):
+        return False
+    if normalized_handle and _normalize_ref_handle(ref) == normalized_handle:
+        return True
+    if operator_uuid is not None:
+        parsed = _parse_ref_uuid(ref)
+        if parsed is not None and parsed == operator_uuid:
+            return True
+    return False
+
+
 def _prepare(
     cur, tenant_id: str, operator_id: str, command_id: UUID, *, lock: bool,
 ) -> str:
@@ -141,7 +188,7 @@ def _prepare(
     if lock:
         cur.execute(
             "SELECT pg_try_advisory_xact_lock(hashtextextended(%s, 0))",
-            (f"operator_command:{tenant_id}:{command_id}",),
+            (f"operator_command:{tenant_id}:{operator_id}:{command_id}",),
         )
         if not cur.fetchone()[0]:
             raise ConcurrentCommand
@@ -164,27 +211,38 @@ def _window(cur, tenant_id: str, command_id: UUID) -> tuple[bool, datetime]:
     return row
 
 
-def _visible_card(cur, tenant_id: str, card_id: str, handle: str) -> None:
+def _visible_card(
+    cur, tenant_id: str, card_id: str, handle: str, operator_id: str,
+) -> None:
     """Ruling 312 live card entitlement with 0038's W6-3 implicated_refs guard.
 
     Plain SELECT (no FOR KEY SHARE) so concurrent writers taking FOR UPDATE on
     the same card never suffer a lock-upgrade deadlock.
     """
     cur.execute(
-        "SELECT 1 FROM spine.cards c "
-        "WHERE c.tenant_id = %s AND c.card_id = %s "
-        "  AND NOT COALESCE("
-        "      c.implicated_refs IS NOT NULL "
-        "      AND EXISTS (SELECT 1 FROM spine.reports e "
-        "                  WHERE e.tenant_id = c.tenant_id "
-        "                    AND e.card_id = c.card_id "
-        "                    AND e.shield_level = 'elevated') "
-        "      AND %s = ANY (c.implicated_refs), "
-        "      false)",
-        (tenant_id, card_id, handle),
+        "SELECT c.implicated_refs, "
+        "       EXISTS (SELECT 1 FROM spine.reports e "
+        "               WHERE e.tenant_id = c.tenant_id "
+        "                 AND e.card_id = c.card_id "
+        "                 AND e.shield_level = 'elevated') "
+        "FROM spine.cards c "
+        "WHERE c.tenant_id = %s AND c.card_id = %s",
+        (tenant_id, card_id),
     )
-    if cur.fetchone() is None:
+    row = cur.fetchone()
+    if row is None:
         raise Unavailable
+    implicated_refs, elevated = row
+    if elevated and implicated_refs:
+        normalized_handle = _normalize_ref_handle(handle)
+        operator_uuid = _parse_ref_uuid(str(operator_id))
+        for ref in implicated_refs:
+            if ref is not None and _ref_implicates_operator(
+                ref,
+                normalized_handle=normalized_handle,
+                operator_uuid=operator_uuid,
+            ):
+                raise Unavailable
 
 
 def _recorded(
@@ -211,7 +269,7 @@ def _recorded(
         raise WindowUnavailable
     if str(owner) != operator_id:
         raise Unavailable
-    _visible_card(cur, tenant_id, str(card_id), handle)
+    _visible_card(cur, tenant_id, str(card_id), handle, operator_id)
     cur.execute(
         "SELECT clock_timestamp() < %s AND clock_timestamp() < %s",
         (deadline, expires_at),
@@ -240,60 +298,68 @@ def submit(
     if operation not in OPERATIONS:
         raise ValueError(f"unsupported operator command operation: {operation!r}")
     fingerprint = request_fingerprint(operation, target, body)
-    with conn.transaction(), conn.cursor() as cur:
-        cur.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
-        handle = _prepare(cur, tenant_id, operator_id, command_id, lock=True)
-        accepting, deadline = _window(cur, tenant_id, command_id)
-        recorded = _recorded(
-            cur, tenant_id, operator_id, handle, command_id, deadline,
-        )
-        if recorded is not None:
-            submission, previous = recorded
-            if previous != fingerprint:
-                raise BindingConflict
-            return submission
-        if not accepting:
-            raise WindowUnavailable
-        card_id = resolve_card(cur)
-        try:
-            # A domain refusal may have done preliminary writes. Roll back the
-            # savepoint before recording the refusal in the outer transaction.
-            with conn.transaction():
-                response_body = write(handle)
-        except TenancyContextError:
-            # DD-052: a 409 raised for a house-fault tenancy-context check is
-            # stored nowhere, like a 5xx.
-            raise
-        except LookupError:
-            # DD-052: flat 404 is stored nowhere.
-            raise
-        except refusal_exceptions as exc:
-            if (isinstance(exc, psycopg.errors.CheckViolation)
-                    and exc.diag.constraint_name in _HOUSE_HOLD_CONSTRAINTS):
+    try:
+        with conn.transaction(), conn.cursor() as cur:
+            cur.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
+            handle = _prepare(cur, tenant_id, operator_id, command_id, lock=True)
+            accepting, deadline = _window(cur, tenant_id, command_id)
+            recorded = _recorded(
+                cur, tenant_id, operator_id, handle, command_id, deadline,
+            )
+            if recorded is not None:
+                submission, previous = recorded
+                if previous != fingerprint:
+                    raise BindingConflict
+                return submission
+            if not accepting:
+                raise WindowUnavailable
+            card_id = resolve_card(cur)
+            _visible_card(cur, tenant_id, card_id, handle, operator_id)
+            try:
+                # A domain refusal may have done preliminary writes. Roll back the
+                # savepoint before recording the refusal in the outer transaction.
+                with conn.transaction():
+                    response_body = write(handle)
+            except TenancyContextError:
+                # DD-052: a 409 raised for a house-fault tenancy-context check is
+                # stored nowhere, like a 5xx.
                 raise
-            state: Literal["committed", "refused"] = "refused"
-            status_code = 409
-            response_body = {"detail": format_refusal(exc)}
-        else:
-            state = "committed"
-            status_code = 200
-        cur.execute(
-            "INSERT INTO spine.operator_commands "
-            "(tenant_id, command_id, operator_id, card_id, operation, "
-            "request_digest, state, response_status, response_body, expires_at) "
-            "SELECT %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s "
-            "WHERE clock_timestamp() < %s",
-            (tenant_id, command_id, operator_id, card_id, operation,
-             fingerprint, state, status_code, json.dumps(response_body),
-             deadline, deadline),
-        )
-        if cur.rowcount != 1:
-            raise WindowUnavailable
-        return Submission(
-            Outcome(command_id, UUID(str(card_id)), operation, state),
-            status_code,
-            response_body,
-        )
+            except LookupError:
+                # DD-052: flat 404 is stored nowhere.
+                raise
+            except refusal_exceptions as exc:
+                if (isinstance(exc, psycopg.errors.CheckViolation)
+                        and exc.diag.constraint_name in _HOUSE_HOLD_CONSTRAINTS):
+                    raise
+                state: Literal["committed", "refused"] = "refused"
+                status_code = 409
+                response_body = {"detail": format_refusal(exc)}
+            else:
+                state = "committed"
+                status_code = 200
+            cur.execute(
+                "INSERT INTO spine.operator_commands "
+                "(tenant_id, command_id, operator_id, card_id, operation, "
+                "request_digest, state, response_status, response_body, expires_at) "
+                "SELECT %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s "
+                "WHERE clock_timestamp() < %s",
+                (tenant_id, command_id, operator_id, card_id, operation,
+                 fingerprint, state, status_code, json.dumps(response_body),
+                 deadline, deadline),
+            )
+            if cur.rowcount != 1:
+                raise WindowUnavailable
+            return Submission(
+                Outcome(command_id, UUID(str(card_id)), operation, state),
+                status_code,
+                response_body,
+            )
+    except psycopg.errors.UniqueViolation as exc:
+        if exc.diag.constraint_name == "operator_commands_pkey":
+            # Another operator raced concurrently under the same command_id and
+            # committed first; outer tx rolled back cleanly, answer flat 404.
+            raise Unavailable from None
+        raise
 
 
 def outcome(
