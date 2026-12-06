@@ -108,9 +108,11 @@ leave — reconciled onto its channel's accept rung, or resent once after the
 CLOSED channel here (`_EXHAUSTED`), opening the person's task under
 `outcome_unknown` (ruling 131). Inside the window an ambiguous leg is still
 open, like `queued`: pending, not dropped.)*
-*(CORRECTION 2026-11-04, HR-2: that last sentence is of a notice in effect. On
-a `harm_correction` notice that has ended no window remains, because nothing
-will resend, and the leg is closed at once: `_ENDED_UNKNOWN`.)*
+*(CORRECTION 2026-11-04, HR-2; widened to every ended notice by #872: that
+last sentence is of a notice in effect. Once ANY notice has left `dispatching`
+and `notice_active`, no window remains because nothing will resend, and an
+ambiguous leg — or a sealed resend withdrawn by the end — closes at once under
+ruling 131's word: `_ENDED_UNKNOWN`.)*
 
 **WHAT THE STATES MEAN HERE, measured against the ladder as built.** The
 bar is `gateway-accepted-or-better` and the built rungs above it are
@@ -293,8 +295,9 @@ _IMMEDIATE_ROW = ("restore_reach_opens_at_timeout",
 #: guidance reached the person, and nothing will try again — so it is
 #: CLOSED, and the reason it carries is its own word, `outcome_unknown`.
 #: A row ambiguous and not yet resent is NOT closed: the reconcile is still
-#: working it, inside its window. *(Corrected 2026-11-04: of a notice still in
-#: effect. A confession that has ended is the fourth way, below.)*
+#: working it, inside its window. *(Corrected 2026-11-04, HR-2; widened by
+#: #872: of a notice still in effect. Any notice that has ended is the fourth
+#: way, below.)*
 #:
 #: **KEYED ON THE SEAL AS WELL AS ON THE COUNT (round 3; door 5075's round-2
 #: A2).** `attempt_count` is mutable bookkeeping any writer may reset (a
@@ -364,37 +367,33 @@ _CLOSED = ("(d.state = 'failed' OR " + _EXHAUSTED + " "
            "  WHEN 'sms' THEN %(sms)s "
            "  WHEN 'email' THEN %(email)s END) <= now()))")
 
-#: **AND A FOURTH WAY, FOR A CONFESSION THAT HAS ENDED (2026-11-04, HR-2;
-#: doors 6792 and 6793).** Once a
-#: `harm_correction` notice has left `dispatching` and `notice_active`, the
+#: **AND A FOURTH WAY, FOR ANY NOTICE THAT HAS ENDED (2026-11-04, HR-2;
+#: doors 6792 and 6793; widened from confessions to every ended notice by
+#: #872).** Once ANY notice has left `dispatching` and `notice_active`, the
 #: states `send.py::_resend_on_ambiguity` and 0130's trigger read as "still in
 #: effect", the machine has stopped working that person: the reconcile counts
 #: an ambiguous row `ended` for good and a resend queued before the end is
-#: withdrawn by the end (`lifecycle.py`). `correction_holds` reads exactly
-#: these confessions, so with no task here the person was held with nobody
-#: asked to go, and nothing lifted it. Two kinds of leg stop being live there:
+#: withdrawn by the end (`lifecycle.py`). Two kinds of leg stop being live
+#: there:
 #:
 #:   * `_ENDED_UNKNOWN`, closed and carrying ruling 131's word: an ambiguous
-#:     row at any attempt, or a row withdrawn at the end whose resend seal
-#:     exists. That person had a send whose outcome nobody knows. Keyed on the
-#:     seal, as `_EXHAUSTED` is since round 3, never on `attempt_count` or on
-#:     `detail` beyond the ending mark.
+#:     row at any attempt, or a row withdrawn by the end (`_WITHDRAWN_BY_ITS_END`,
+#:     plus `_WITHDRAWN_AT_END` on confessions) whose resend seal exists. That
+#:     person had a send whose outcome nobody knows. Keyed on the seal, as
+#:     `_EXHAUSTED` is since round 3, never on `attempt_count` or on `detail`
+#:     beyond the ending mark.
 #:   * `_ENDED_STOPPED`, not live: the above, or a row withdrawn with no seal.
 #:     It earns no word and opens no task of its own, so a person with nothing
-#:     else true stays held under `never_sent`, and it stops holding an
-#:     ordinary person's clock open beside a leg that did close.
+#:     else true stays untasked (and on a confession held under `never_sent`),
+#:     and it stops holding an ordinary person's clock open beside a leg that
+#:     did close.
 #:
-#: **THE SOURCE IS `spine.notices.harm_correction`, the column
-#: `confession.py::confession_reach` reads to decide what a confession is: one
-#: law.** An ordinary notice and a live confession answer as they always did.
-#: A doctored row (no trigger guards the column): the flag set on an ordinary
-#: notice tasks its ended ambiguous people, a human asked, the safe side.
-#: Cleared on a confession it drops this arm, the record reads
-#: `reach_unreadable`, and `correction_holds` no longer counts the notice as a
-#: confession that ended (a tied one holds `awaiting_confession`), as it would
-#: with no arm here. This arm releases nobody either way.
-#: `sending` is neither: the wire may yet answer, and `mark_ambiguous` moves it.
-#: Over alias `cn`, the notice each row belongs to (0006's foreign key).
+#: On a non-confession notice `_ENDED_UNKNOWN` and `_ENDED_STOPPED` read only
+#: the end's own mark (`_WITHDRAWN_BY_ITS_END`, `": never sent"`), never
+#: `" delivered first"`, preserving #871's mark discipline while keeping
+#: confession behaviour unchanged. `sending` is neither: the wire may yet
+#: answer, and `mark_ambiguous` moves it. Over alias `cn`, the notice each row
+#: belongs to (0006's foreign key).
 #: **REACH ON A DISPATCH THAT EXPIRED IS THE REACH ITS END PROVED (#483).**
 #: Over aliases `d` (a delivery row) and `cn` (its notice): a row at the bar
 #: counts as reach unless its notice is `dispatch_expired` and the end's own
@@ -448,26 +447,29 @@ _CONFESSION_ENDED = "(cn.harm_correction AND " + _NOTICE_ENDED + ")"
 #: `detail` must not read as a closed leg.
 _WITHDRAWN_AT_END = ("(d.state = 'endpoint_suppressed' "
                      "AND coalesce(d.detail, '') LIKE ANY(%(ending)s))")
-_ENDED_UNKNOWN = ("(" + _CONFESSION_ENDED + " AND (d.state = 'outcome_ambiguous'"
-                  " OR (" + _WITHDRAWN_AT_END + " AND " + _RESEND_SEALED + ")))")
-#: **AND ON ANY NOTICE THAT HAS ENDED, THE LEG ITS END WITHDREW (#868,
-#: 2026-11-24).** A resolve or an expiry withdraws every still-queued row
-#: (`lifecycle.py`, "notice resolved: never sent"), so nothing will ever send
-#: it. Until #868 that leg held an ordinary person's clock open for ever: her
-#: SMS failed (or, after #512, its window closed below the bar), her held
-#: email was withdrawn, and no human was asked to reach her, while a
-#: high-need person in the same shape, or an ordinary one who had only the
-#: SMS, was tasked. This leg is not live; it is not CLOSED either, so it
-#: opens no task by itself (`any_closed` is untouched: a person for whom
-#: nothing was attempted stays untasked) and changes no reason word. It reads
-#: only the end's own mark, never " delivered first" (the sibling cancel,
-#: which `_WITHDRAWN_AT_END` also takes for a confession) and never a mint or
-#: drive suppression's exact words. `_ENDED_UNKNOWN` stays confession-only.
+#: **ON ANY NOTICE THAT HAS ENDED, THE LEG ITS END WITHDREW (#868, 2026-11-24)
+#: AND ANY UNKNOWN-OUTCOME LEG (#872).** A resolve or an expiry withdraws every
+#: still-queued row (`lifecycle.py`, "notice resolved: never sent"), so nothing
+#: will ever send it; and once a notice has left `dispatching`/`notice_active`,
+#: 0130 and `reconcile_ambiguous` never resend an `outcome_ambiguous` row.
+#: On a non-confession notice this reads only the end's own mark
+#: (`_WITHDRAWN_BY_ITS_END`, `": never sent"`), never `" delivered first"`
+#: (the sibling cancel, which `_WITHDRAWN_AT_END` keeps for confessions) and
+#: never a mint or drive suppression's exact words. `_ENDED_UNKNOWN` closes
+#: both an unresent ambiguous leg and a sealed resend withdrawn by the end
+#: under ruling 131's `outcome_unknown` for EVERY ended notice; `_ENDED_STOPPED`
+#: marks those legs and any unsealed withdrawn leg not live so an ordinary
+#: person's `bool_and` clock finishes without opening a task when nothing was
+#: ever attempted (`any_closed` stays false).
 _WITHDRAWN_BY_ITS_END = ("(d.state = 'endpoint_suppressed' "
                          "AND coalesce(d.detail, '') LIKE %(its_end)s)")
-_ENDED_STOPPED = ("((" + _CONFESSION_ENDED + " AND (d.state = 'outcome_ambiguous'"
-                  " OR " + _WITHDRAWN_AT_END + ")) OR (" + _NOTICE_ENDED
-                  + " AND " + _WITHDRAWN_BY_ITS_END + "))")
+_ENDED_UNKNOWN = ("(" + _NOTICE_ENDED + " AND (d.state = 'outcome_ambiguous'"
+                  " OR (" + _WITHDRAWN_BY_ITS_END + " AND " + _RESEND_SEALED
+                  + ") OR (cn.harm_correction AND " + _WITHDRAWN_AT_END
+                  + " AND " + _RESEND_SEALED + ")))")
+_ENDED_STOPPED = ("(" + _NOTICE_ENDED + " AND (d.state = 'outcome_ambiguous'"
+                  " OR " + _WITHDRAWN_BY_ITS_END
+                  + " OR (cn.harm_correction AND " + _WITHDRAWN_AT_END + ")))")
 
 #: `endpoint_suppressed` IS OVERLOADED and this module is the reader the
 #: repo's own docket warned would have to tell the meanings apart
@@ -541,8 +543,8 @@ _ENDING_MARKS = (": never sent", " delivered first")
 #: keeps its immediate task (ruling R1, and the R1 NOTE in this module's
 #: docstring): neither term moves on a `harm_correction` notice.
 #: An ambiguous row on a notice that has ended is not live: the reconcile
-#: counts it `ended` and resends nothing (#868's S1, whose Abe and Hugo, with
-#: no email on file, stay followed up as before; #872 owns the rest).
+#: counts it `ended` and resends nothing, and since #872 `_ENDED_UNKNOWN` /
+#: `_ENDED_STOPPED` close it under ruling 131's word for every ended notice.
 _NEVER_SENDS = ("(NOT cn.harm_correction AND d.state = 'endpoint_suppressed' "
                 "AND coalesce(d.detail, '') = ANY(%(survives)s))")
 #: **THE MISSING PHONE IS ITSELF THE LAPSE (the founder, 24 November 2026,
@@ -564,7 +566,6 @@ _NO_PHONE_AT_THE_SEND = (
 #: `_CLOSED` and `_ENDED_STOPPED` are read here after their definitions
 #: above; a row is live when none of these is true of it.
 _LIVE = ("NOT (cn.harm_correction OR d.state = 'endpoint_suppressed' "
-         "OR (" + _NOTICE_ENDED + " AND d.state = 'outcome_ambiguous') "
          "OR {closed} OR {stopped})")
 #: The sibling cancel's whole mark for an SMS that was delivered first
 #: (`send.py::record_dlr`: f"cancelled: {channel} delivered first"); read
@@ -725,12 +726,12 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
     module's whole subject is that nobody gets dropped. A single-notice call
     RAISES instead, as it always has — see the scoping note below.
 
-    **AND SINCE 2026-11-04 IT READS THE NOTICE, for one purpose:** a
-    `harm_correction` notice that has ended closes the legs nothing will ever
-    work again (`_ENDED_UNKNOWN`, `_ENDED_STOPPED`). Nothing here releases
-    anyone: it opens a task, and only their being reached, or a name on its
-    resolve, ends the hold. No backfill either: this derives on read, so a
-    person already stuck is tasked by the next beat.
+    **AND SINCE 2026-11-04 (WIDENED BY #872) IT READS THE NOTICE:** any notice
+    that has ended closes the ambiguous and sealed-withdrawn-resend legs
+    nothing will ever work again (`_ENDED_UNKNOWN`, `_ENDED_STOPPED`). Nothing
+    here releases anyone: it opens a task, and only their being reached, or a
+    name on its resolve, ends the hold. No backfill either: this derives on
+    read, so a person already stuck is tasked by the next beat.
 
     **A DISPATCH THAT EXPIRED BEFORE IT FINISHED (`dispatch_expired`, #483)
     owes every signed person** it did not reach, read from the approval's
