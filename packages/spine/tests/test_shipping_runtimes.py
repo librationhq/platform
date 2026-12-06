@@ -38,6 +38,12 @@ _OS_EXEC_V = frozenset({"execv", "execve", "execvp", "execvpe", "posix_spawn", "
 _OS_SPAWN_L = frozenset({"spawnl", "spawnle", "spawnlp", "spawnlpe"})
 _OS_SPAWN_V = frozenset({"spawnv", "spawnve", "spawnvp", "spawnvpe"})
 _OS_ALL_EXEC = _OS_SHELL_FUNCS | _OS_EXEC_L | _OS_EXEC_V | _OS_SPAWN_L | _OS_SPAWN_V
+_STDLIB_EXEC_MAP = {
+    "subprocess": _SUBPROCESS_EXEC_FUNCS | _SUBPROCESS_SHELL_FUNCS,
+    "shutil": frozenset({"which"}),
+    "os": _OS_ALL_EXEC,
+    "asyncio": frozenset({"create_subprocess_exec", "create_subprocess_shell"}),
+}
 _UNKNOWN = object()
 
 
@@ -93,81 +99,209 @@ def _is_main_guard(stmt: ast.stmt) -> bool:
     return False
 
 
-def _stdlib_import_aliases(tree: ast.AST) -> dict[str, str]:
-    """Map local names to canonical stdlib module names (`subprocess`, `shutil`, `os`, `asyncio`)."""
-    wanted = {"subprocess", "shutil", "os", "asyncio"}
-    aliases: dict[str, str] = {}
+def _stdlib_import_aliases(tree: ast.AST) -> tuple[dict[str, str], dict[str, tuple[str, str]]]:
+    """Return `(mod_aliases, func_aliases)` mapping local names to canonical stdlib modules
+    (`subprocess`, `shutil`, `os`, `asyncio`, `importlib`) and from-imported stdlib exec/which callables."""
+    wanted_mods = {"subprocess", "shutil", "os", "asyncio", "importlib"}
+    mod_aliases: dict[str, str] = {}
+    func_aliases: dict[str, tuple[str, str]] = {}
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
-                if alias.name in wanted:
-                    aliases[alias.asname or alias.name] = alias.name
-    return aliases
+                if alias.name in wanted_mods:
+                    mod_aliases[alias.asname or alias.name] = alias.name
+        elif isinstance(node, ast.ImportFrom) and node.level == 0:
+            mod = node.module or ""
+            if mod in _STDLIB_EXEC_MAP:
+                for alias in node.names:
+                    if alias.name in _STDLIB_EXEC_MAP[mod]:
+                        func_aliases[alias.asname or alias.name] = (mod, alias.name)
+            elif mod == "importlib":
+                for alias in node.names:
+                    if alias.name == "import_module":
+                        func_aliases[alias.asname or alias.name] = ("importlib", "import_module")
+    return mod_aliases, func_aliases
 
 
-def _eval_expr(node: ast.AST | None, env: dict, cls_env: dict, self_cls: str | None = None):
-    """Best-effort static evaluation for constant strings, f-strings, lists/tuples, dicts, and class attrs."""
-    if node is None:
+def _eval_expr(
+    node: ast.AST | None,
+    env: dict,
+    cls_env: dict,
+    self_cls: str | None = None,
+    helper_returns: dict | None = None,
+    depth: int = 0,
+):
+    """Static evaluator folding constant strings, `+`, `Path /`, `%`, `.format`, `''.join`, `chr`,
+    `str`/`Path`, `os.path.join`, `os.environ.get` defaults, slices, f-strings, lists/tuples/dicts,
+    simple comprehensions, conditional expressions, class attributes, and same-file helper returns."""
+    if node is None or depth > 12:
         return _UNKNOWN
     if isinstance(node, ast.Constant):
-        return node.value if isinstance(node.value, (str, int, float, bool)) else _UNKNOWN
+        if isinstance(node.value, (str, int, float, bool)):
+            return node.value
+        if isinstance(node.value, bytes):
+            try:
+                return node.value.decode("utf-8", errors="ignore")
+            except Exception:
+                return _UNKNOWN
+        return _UNKNOWN
     if isinstance(node, ast.Name):
         return env.get(node.id, _UNKNOWN)
     if isinstance(node, ast.Attribute):
-        if isinstance(node.value, ast.Name):
-            if node.value.id in ("self", "cls") and self_cls is not None:
+        owner = _dotted_name(node.value)
+        if owner:
+            if owner in ("self", "cls") and self_cls is not None:
                 return cls_env.get((self_cls, node.attr), _UNKNOWN)
-            return cls_env.get((node.value.id, node.attr), _UNKNOWN)
+            return cls_env.get((owner, node.attr), _UNKNOWN)
         return _UNKNOWN
-    if isinstance(node, (ast.List, ast.Tuple)):
+    if isinstance(node, (ast.List, ast.Tuple, ast.Set)):
         items = []
         for el in node.elts:
             if isinstance(el, ast.Starred):
-                val = _eval_expr(el.value, env, cls_env, self_cls)
+                val = _eval_expr(el.value, env, cls_env, self_cls, helper_returns, depth + 1)
                 if isinstance(val, (list, tuple)):
                     items.extend(val)
                 else:
                     items.append("__DYN__")
             else:
-                val = _eval_expr(el, env, cls_env, self_cls)
+                val = _eval_expr(el, env, cls_env, self_cls, helper_returns, depth + 1)
                 items.append(val if isinstance(val, str) else "__DYN__")
         return tuple(items) if isinstance(node, ast.Tuple) else items
+    if isinstance(node, (ast.ListComp, ast.SetComp, ast.GeneratorExp)):
+        if len(node.generators) == 1:
+            gen = node.generators[0]
+            iter_val = _eval_expr(gen.iter, env, cls_env, self_cls, helper_returns, depth + 1)
+            if isinstance(gen.target, ast.Name) and isinstance(iter_val, (list, tuple, str)):
+                out = []
+                for item in iter_val:
+                    sub_env = dict(env)
+                    sub_env[gen.target.id] = item
+                    v = _eval_expr(node.elt, sub_env, cls_env, self_cls, helper_returns, depth + 1)
+                    out.append(v if isinstance(v, str) else "__DYN__")
+                return out
+        return _UNKNOWN
     if isinstance(node, ast.JoinedStr):
         parts = []
         for piece in node.values:
             if isinstance(piece, ast.Constant) and isinstance(piece.value, str):
                 parts.append(piece.value)
             elif isinstance(piece, ast.FormattedValue):
-                val = _eval_expr(piece.value, env, cls_env, self_cls)
-                parts.append(val if isinstance(val, str) else "__DYN__")
+                val = _eval_expr(piece.value, env, cls_env, self_cls, helper_returns, depth + 1)
+                parts.append(str(val) if isinstance(val, (str, int, float)) else "__DYN__")
             else:
                 parts.append("__DYN__")
         return "".join(parts)
-    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
-        left = _eval_expr(node.left, env, cls_env, self_cls)
-        right = _eval_expr(node.right, env, cls_env, self_cls)
-        if isinstance(left, str) and isinstance(right, str):
-            return left + right
-        if isinstance(left, (list, tuple)) and isinstance(right, (list, tuple)):
-            return list(left) + list(right)
-        if isinstance(left, (list, tuple)):
-            return list(left) + ["__DYN__"]
+    if isinstance(node, ast.BinOp):
+        left = _eval_expr(node.left, env, cls_env, self_cls, helper_returns, depth + 1)
+        right = _eval_expr(node.right, env, cls_env, self_cls, helper_returns, depth + 1)
+        if isinstance(node.op, ast.Add):
+            if isinstance(left, str) and isinstance(right, str):
+                return left + right
+            if isinstance(left, (list, tuple)) and isinstance(right, (list, tuple)):
+                return list(left) + list(right)
+            if isinstance(left, (list, tuple)):
+                return list(left) + ["__DYN__"]
+            return _UNKNOWN
+        if isinstance(node.op, ast.Div):
+            if isinstance(left, str) and isinstance(right, str):
+                return left.rstrip("/") + "/" + right.lstrip("/")
+            return _UNKNOWN
+        if isinstance(node.op, ast.Mod):
+            if isinstance(left, str) and right is not _UNKNOWN:
+                try:
+                    return left % right
+                except Exception:
+                    return _UNKNOWN
+            return _UNKNOWN
         return _UNKNOWN
+    if isinstance(node, ast.IfExp):
+        a = _eval_expr(node.body, env, cls_env, self_cls, helper_returns, depth + 1)
+        b = _eval_expr(node.orelse, env, cls_env, self_cls, helper_returns, depth + 1)
+        for cand in (a, b):
+            if cand is not _UNKNOWN:
+                hb, hs = _value_mentions_node(cand)
+                if hb or hs:
+                    return cand
+        return a if a is not _UNKNOWN else b
     if isinstance(node, ast.Dict):
         out = {}
         for k_node, v_node in zip(node.keys, node.values):
-            k = _eval_expr(k_node, env, cls_env, self_cls)
-            v = _eval_expr(v_node, env, cls_env, self_cls)
+            k = _eval_expr(k_node, env, cls_env, self_cls, helper_returns, depth + 1)
+            v = _eval_expr(v_node, env, cls_env, self_cls, helper_returns, depth + 1)
             if isinstance(k, (str, int)) and v is not _UNKNOWN:
                 out[k] = v
         return out
     if isinstance(node, ast.Subscript):
-        base = _eval_expr(node.value, env, cls_env, self_cls)
-        key = _eval_expr(node.slice, env, cls_env, self_cls)
+        base = _eval_expr(node.value, env, cls_env, self_cls, helper_returns, depth + 1)
+        if isinstance(node.slice, ast.Slice) and isinstance(base, (str, list, tuple)):
+            lo = _eval_expr(node.slice.lower, env, cls_env, self_cls, helper_returns, depth + 1) if node.slice.lower else None
+            hi = _eval_expr(node.slice.upper, env, cls_env, self_cls, helper_returns, depth + 1) if node.slice.upper else None
+            st = _eval_expr(node.slice.step, env, cls_env, self_cls, helper_returns, depth + 1) if node.slice.step else None
+            if all(x is None or isinstance(x, int) for x in (lo, hi, st)):
+                try:
+                    return base[slice(lo, hi, st)]
+                except Exception:
+                    return _UNKNOWN
+            return _UNKNOWN
+        key = _eval_expr(node.slice, env, cls_env, self_cls, helper_returns, depth + 1)
         if isinstance(base, dict) and key in base:
             return base[key]
-        if isinstance(base, (list, tuple)) and isinstance(key, int) and -len(base) <= key < len(base):
+        if isinstance(base, (list, tuple, str)) and isinstance(key, int) and -len(base) <= key < len(base):
             return base[key]
+        return _UNKNOWN
+    if isinstance(node, ast.Call):
+        if isinstance(node.func, ast.Attribute):
+            attr = node.func.attr
+            if attr == "join" and len(node.args) == 1:
+                sep = _eval_expr(node.func.value, env, cls_env, self_cls, helper_returns, depth + 1)
+                arg = _eval_expr(node.args[0], env, cls_env, self_cls, helper_returns, depth + 1)
+                if isinstance(sep, str) and isinstance(arg, (list, tuple)) and all(isinstance(x, str) for x in arg):
+                    return sep.join(arg)
+            if attr == "join" and _dotted_name(node.func.value) in ("os.path", "posixpath"):
+                parts = [_eval_expr(a, env, cls_env, self_cls, helper_returns, depth + 1) for a in node.args]
+                if parts and all(isinstance(x, str) for x in parts):
+                    return os.path.join(*parts)
+            if attr == "format":
+                fmt = _eval_expr(node.func.value, env, cls_env, self_cls, helper_returns, depth + 1)
+                if isinstance(fmt, str):
+                    fargs = [_eval_expr(a, env, cls_env, self_cls, helper_returns, depth + 1) for a in node.args]
+                    fkw = {kw.arg: _eval_expr(kw.value, env, cls_env, self_cls, helper_returns, depth + 1)
+                           for kw in node.keywords if kw.arg}
+                    if all(x is not _UNKNOWN for x in fargs) and all(x is not _UNKNOWN for x in fkw.values()):
+                        try:
+                            return fmt.format(*fargs, **fkw)
+                        except Exception:
+                            return _UNKNOWN
+            if attr == "get" and _dotted_name(node.func.value) in ("os.environ", "environ") and len(node.args) >= 2:
+                return _eval_expr(node.args[1], env, cls_env, self_cls, helper_returns, depth + 1)
+            if attr == "getenv" and _dotted_name(node.func.value) == "os" and len(node.args) >= 2:
+                return _eval_expr(node.args[1], env, cls_env, self_cls, helper_returns, depth + 1)
+            if attr == "fromhex" and isinstance(node.func.value, ast.Name) and node.func.value.id == "bytes" and len(node.args) == 1:
+                hx = _eval_expr(node.args[0], env, cls_env, self_cls, helper_returns, depth + 1)
+                if isinstance(hx, str):
+                    try:
+                        return bytes.fromhex(hx).decode("utf-8", errors="ignore")
+                    except Exception:
+                        return _UNKNOWN
+            if attr == "replace" and len(node.args) >= 2:
+                base_s = _eval_expr(node.func.value, env, cls_env, self_cls, helper_returns, depth + 1)
+                old_s = _eval_expr(node.args[0], env, cls_env, self_cls, helper_returns, depth + 1)
+                new_s = _eval_expr(node.args[1], env, cls_env, self_cls, helper_returns, depth + 1)
+                if isinstance(base_s, str) and isinstance(old_s, str) and isinstance(new_s, str):
+                    return base_s.replace(old_s, new_s)
+        elif isinstance(node.func, ast.Name):
+            fname = node.func.id
+            if fname in ("str", "Path", "PurePath", "PurePosixPath") and len(node.args) == 1:
+                v = _eval_expr(node.args[0], env, cls_env, self_cls, helper_returns, depth + 1)
+                return str(v) if isinstance(v, (str, int, float)) else _UNKNOWN
+            if fname == "chr" and len(node.args) == 1:
+                v = _eval_expr(node.args[0], env, cls_env, self_cls, helper_returns, depth + 1)
+                if isinstance(v, int) and 0 <= v <= 0x10FFFF:
+                    return chr(v)
+            if fname == "getenv" and len(node.args) >= 2:
+                return _eval_expr(node.args[1], env, cls_env, self_cls, helper_returns, depth + 1)
+            if helper_returns and fname in helper_returns:
+                return helper_returns[fname]
         return _UNKNOWN
     return _UNKNOWN
 
@@ -193,10 +327,13 @@ def _value_mentions_node(val) -> tuple[bool, bool]:
     return has_bin, has_shell
 
 
-def _extract_module_constants(tree: ast.Module) -> tuple[dict, dict, set[str], set[tuple[str, str]]]:
-    """Extract top-level and class-level simple constant values and which names/attrs mention Node."""
+def _extract_module_constants(tree: ast.Module) -> tuple[dict, dict, set[str], set[tuple[str, str]], dict]:
+    """Extract top-level, class-level (including subclass-inherited), and helper-function return
+    constant values and which names/attrs mention Node."""
     raw_mod: dict[str, ast.AST] = {}
     raw_cls: dict[tuple[str, str], ast.AST] = {}
+    cls_bases: dict[str, list[str]] = {}
+    func_defs: list[ast.FunctionDef | ast.AsyncFunctionDef] = []
     for stmt in tree.body:
         if isinstance(stmt, ast.Assign):
             for tgt in stmt.targets:
@@ -205,12 +342,9 @@ def _extract_module_constants(tree: ast.Module) -> tuple[dict, dict, set[str], s
         elif isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name) and stmt.value is not None:
             raw_mod[stmt.target.id] = stmt.value
         elif isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            # If a helper function returns a Node-bearing literal/expression (e.g. `def get_cmd(): return ['node', '-v']`),
-            # mark its name in `node_const_names` so callers passing `get_cmd()` to a dynamic exec/which are caught.
-            for sub in ast.walk(stmt):
-                if isinstance(sub, ast.Return) and sub.value is not None:
-                    raw_mod.setdefault(stmt.name, sub.value)
+            func_defs.append(stmt)
         elif isinstance(stmt, ast.ClassDef):
+            cls_bases[stmt.name] = [b for b in (_dotted_name(base) for base in stmt.bases) if b]
             for cstmt in stmt.body:
                 if isinstance(cstmt, ast.Assign):
                     for tgt in cstmt.targets:
@@ -221,15 +355,58 @@ def _extract_module_constants(tree: ast.Module) -> tuple[dict, dict, set[str], s
 
     mod_vals: dict = {}
     cls_vals: dict = {}
+    helper_returns: dict = {}
     for _ in range(4):
+        progressed = False
         for name, expr in raw_mod.items():
-            val = _eval_expr(expr, mod_vals, cls_vals)
-            if val is not _UNKNOWN:
+            val = _eval_expr(expr, mod_vals, cls_vals, helper_returns=helper_returns)
+            if val is not _UNKNOWN and mod_vals.get(name, _UNKNOWN) != val:
                 mod_vals[name] = val
+                progressed = True
         for (cname, aname), expr in raw_cls.items():
-            val = _eval_expr(expr, mod_vals, cls_vals, self_cls=cname)
-            if val is not _UNKNOWN:
+            val = _eval_expr(expr, mod_vals, cls_vals, self_cls=cname, helper_returns=helper_returns)
+            if val is not _UNKNOWN and cls_vals.get((cname, aname), _UNKNOWN) != val:
                 cls_vals[(cname, aname)] = val
+                progressed = True
+        # Propagate class attributes from base classes to subclasses (`class Sub(Base)`).
+        for sub_name, bases in cls_bases.items():
+            for base_name in bases:
+                for (cname, aname), val in list(cls_vals.items()):
+                    if cname == base_name and (sub_name, aname) not in cls_vals:
+                        cls_vals[(sub_name, aname)] = val
+                        progressed = True
+        # Evaluate local assignments and ALL return statements of each top-level helper function.
+        for fn in func_defs:
+            fn_env = dict(mod_vals)
+            for sub in ast.walk(fn):
+                if isinstance(sub, ast.Assign):
+                    for tgt in sub.targets:
+                        if isinstance(tgt, ast.Name):
+                            val = _eval_expr(sub.value, fn_env, cls_vals, helper_returns=helper_returns)
+                            if val is not _UNKNOWN:
+                                fn_env[tgt.id] = val
+                elif isinstance(sub, ast.AnnAssign) and isinstance(sub.target, ast.Name) and sub.value is not None:
+                    val = _eval_expr(sub.value, fn_env, cls_vals, helper_returns=helper_returns)
+                    if val is not _UNKNOWN:
+                        fn_env[sub.target.id] = val
+            node_ret = None
+            any_ret = None
+            for sub in ast.walk(fn):
+                if isinstance(sub, ast.Return) and sub.value is not None:
+                    val = _eval_expr(sub.value, fn_env, cls_vals, helper_returns=helper_returns)
+                    if val is not _UNKNOWN:
+                        if any_ret is None:
+                            any_ret = val
+                        hb, hs = _value_mentions_node(val)
+                        if hb or hs:
+                            node_ret = val
+                            break
+            chosen = node_ret if node_ret is not None else any_ret
+            if chosen is not None and helper_returns.get(fn.name, _UNKNOWN) != chosen:
+                helper_returns[fn.name] = chosen
+                progressed = True
+        if not progressed:
+            break
 
     node_const_names: set[str] = set()
     node_cls_attrs: set[tuple[str, str]] = set()
@@ -237,20 +414,75 @@ def _extract_module_constants(tree: ast.Module) -> tuple[dict, dict, set[str], s
         b, s = _value_mentions_node(val)
         if b or s:
             node_const_names.add(name)
+    for name, val in helper_returns.items():
+        b, s = _value_mentions_node(val)
+        if b or s:
+            node_const_names.add(name)
     for key, val in cls_vals.items():
         b, s = _value_mentions_node(val)
         if b or s:
             node_cls_attrs.add(key)
-    return mod_vals, cls_vals, node_const_names, node_cls_attrs
+    return mod_vals, cls_vals, node_const_names, node_cls_attrs, helper_returns
 
 
-def _call_boundary_tag(call: ast.Call, stdlib_aliases: dict[str, str]) -> tuple[str, str]:
-    """Return (func_name, exact_boundary_tag) for a call node."""
+def _resolve_stdlib_callable_expr(
+    expr: ast.AST,
+    mod_aliases: dict[str, str],
+    func_aliases: dict[str, tuple[str, str]],
+    env: dict,
+    cls_env: dict,
+    self_cls: str | None = None,
+) -> tuple[str, str, bool] | None:
+    """Resolve an expression that names a stdlib exec/which callable -> `(canon_mod, attr, is_direct_attr)`."""
+    if isinstance(expr, ast.Attribute):
+        owner = _dotted_name(expr.value)
+        if owner:
+            canon = mod_aliases.get(owner, owner)
+            for mod, funcs in _STDLIB_EXEC_MAP.items():
+                if (canon == mod or owner.endswith(f".{mod}")) and expr.attr in funcs:
+                    return mod, expr.attr, True
+        return None
+    if isinstance(expr, ast.Name):
+        if expr.id in func_aliases:
+            mod, attr = func_aliases[expr.id]
+            return mod, attr, False
+        return None
+    if isinstance(expr, ast.Call) and isinstance(expr.func, ast.Name) and expr.func.id == "getattr" and len(expr.args) >= 2:
+        owner = _dotted_name(expr.args[0])
+        if owner:
+            canon = mod_aliases.get(owner, owner)
+            if canon in _STDLIB_EXEC_MAP:
+                attr_val = _eval_expr(expr.args[1], env, cls_env, self_cls)
+                if isinstance(attr_val, str) and attr_val in _STDLIB_EXEC_MAP[canon]:
+                    return canon, attr_val, True
+                if not isinstance(attr_val, str):
+                    return canon, "<dyn_attr>", False
+    return None
+
+
+def _call_boundary_tag(
+    call: ast.Call,
+    mod_aliases: dict[str, str],
+    func_aliases: dict[str, tuple[str, str]],
+    local_callable_aliases: dict[str, tuple[str, str, bool]],
+    env: dict,
+    cls_env: dict,
+    self_cls: str | None = None,
+) -> tuple[str, str]:
+    """Return `(func_name, exact_boundary_tag)` for a call node, resolving aliased stdlib imports,
+    local callable bindings (`fn = subprocess.run`), and `getattr(subprocess, 'run')`."""
+    if isinstance(call.func, ast.Name) and call.func.id in local_callable_aliases:
+        mod, attr, is_direct = local_callable_aliases[call.func.id]
+        return attr, (f"{mod}.{attr}" if is_direct else f"<local>.{attr}")
+    resolved = _resolve_stdlib_callable_expr(call.func, mod_aliases, func_aliases, env, cls_env, self_cls)
+    if resolved is not None:
+        mod, attr, is_direct = resolved
+        return attr, (f"{mod}.{attr}" if is_direct else f"<local>.{attr}")
     if isinstance(call.func, ast.Attribute):
         attr = call.func.attr
         owner = _dotted_name(call.func.value)
         if owner:
-            canon = stdlib_aliases.get(owner, owner)
+            canon = mod_aliases.get(owner, owner)
             for mod in ("subprocess", "shutil", "os", "asyncio"):
                 if canon == mod or owner.endswith(f".{mod}"):
                     return attr, f"{mod}.{attr}"
@@ -263,33 +495,77 @@ def _call_boundary_tag(call: ast.Call, stdlib_aliases: dict[str, str]) -> tuple[
 def _scope_node_boundaries(
     scope_node: ast.AST,
     docs: set,
-    stdlib_aliases: dict[str, str],
+    mod_aliases: dict[str, str],
+    func_aliases: dict[str, tuple[str, str]],
     mod_vals: dict,
     cls_vals: dict,
     node_const_names: set[str],
     node_cls_attrs: set[tuple[str, str]],
+    helper_returns: dict,
     self_cls: str | None = None,
+    mod_callable_aliases: dict[str, tuple[str, str, bool]] | None = None,
 ) -> set[str]:
     """Return exact boundary tags (e.g. `{'shutil.which', 'subprocess.run'}`, `{'subprocess.Popen'}`,
-    `{'os.execvp'}`, `{'node_runtime'}`) required by `scope_node`."""
-    # Collect simple local constant assignments inside this scope (overlaying module constants).
+    `{'os.execvp'}`, `{'<local>.run'}`, `{'node_runtime'}`) required by `scope_node`."""
+    all_nodes = list(ast.walk(scope_node))
     local_env = dict(mod_vals)
-    for node in ast.walk(scope_node):
-        if isinstance(node, ast.Assign):
-            for tgt in node.targets:
-                if isinstance(tgt, ast.Name):
-                    val = _eval_expr(node.value, local_env, cls_vals, self_cls)
-                    if val is not _UNKNOWN:
-                        local_env[tgt.id] = val
-        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.value is not None:
-            val = _eval_expr(node.value, local_env, cls_vals, self_cls)
-            if val is not _UNKNOWN:
-                local_env[node.target.id] = val
+    local_mod_aliases = dict(mod_aliases)
+    local_callables: dict[str, tuple[str, str, bool]] = dict(mod_callable_aliases or {})
+    is_mod_scope = isinstance(scope_node, ast.Module)
+
+    def _dynamic_stdlib_mod(call: ast.Call) -> str | None:
+        is_imp = (
+            (isinstance(call.func, ast.Name) and (
+                call.func.id == "__import__" or func_aliases.get(call.func.id) == ("importlib", "import_module")
+            ))
+            or (isinstance(call.func, ast.Attribute) and call.func.attr == "import_module"
+                and local_mod_aliases.get(_dotted_name(call.func.value) or "", _dotted_name(call.func.value)) == "importlib")
+        )
+        if not is_imp or not call.args:
+            return None
+        val = _eval_expr(call.args[0], local_env, cls_vals, self_cls, helper_returns)
+        if isinstance(val, str) and val in _STDLIB_EXEC_MAP:
+            return val
+        return None
+
+    assign_nodes = [n for n in all_nodes if isinstance(n, (ast.Assign, ast.AnnAssign))]
+    for _ in range(2):
+        changed_local = False
+        for node in assign_nodes:
+            if isinstance(node, ast.Assign):
+                val = _eval_expr(node.value, local_env, cls_vals, self_cls, helper_returns)
+                dyn_mod = _dynamic_stdlib_mod(node.value) if isinstance(node.value, ast.Call) else None
+                res_call = _resolve_stdlib_callable_expr(
+                    node.value, local_mod_aliases, func_aliases, local_env, cls_vals, self_cls
+                )
+                if res_call is None and isinstance(node.value, ast.Name) and node.value.id in local_callables:
+                    res_call = local_callables[node.value.id]
+                for tgt in node.targets:
+                    if isinstance(tgt, ast.Name):
+                        if val is not _UNKNOWN and local_env.get(tgt.id, _UNKNOWN) != val:
+                            local_env[tgt.id] = val
+                            changed_local = True
+                        if dyn_mod is not None and local_mod_aliases.get(tgt.id) != dyn_mod:
+                            local_mod_aliases[tgt.id] = dyn_mod
+                            changed_local = True
+                        if res_call is not None:
+                            mod, attr, is_direct = res_call
+                            bound = (mod, attr, False if is_mod_scope else is_direct)
+                            if local_callables.get(tgt.id) != bound:
+                                local_callables[tgt.id] = bound
+                                changed_local = True
+            elif isinstance(node.target, ast.Name) and node.value is not None:
+                val = _eval_expr(node.value, local_env, cls_vals, self_cls, helper_returns)
+                if val is not _UNKNOWN and local_env.get(node.target.id, _UNKNOWN) != val:
+                    local_env[node.target.id] = val
+                    changed_local = True
+        if not changed_local:
+            break
 
     # Equality-guard literals (e.g. `if command[0] == "npm": return CompletedProcess(...)` in a subprocess mock)
     # test for an intercepted command rather than constructing one to execute.
     eq_consts = set()
-    for node in ast.walk(scope_node):
+    for node in all_nodes:
         if isinstance(node, ast.Compare) and all(isinstance(op, (ast.Eq, ast.NotEq)) for op in node.ops):
             for operand in (node.left, *node.comparators):
                 if isinstance(operand, ast.Constant) and isinstance(operand.value, str):
@@ -301,7 +577,17 @@ def _scope_node_boundaries(
     has_node_bin_const = False
     has_node_shell_const = False
 
-    for node in ast.walk(scope_node):
+    # Check folded local values (only keys newly bound or differing from module defaults).
+    for lv_k, lv in local_env.items():
+        if lv_k in mod_vals and mod_vals[lv_k] is lv:
+            continue
+        b, s = _value_mentions_node(lv)
+        if b:
+            has_node_bin_const = True
+        if s:
+            has_node_shell_const = True
+
+    for node in all_nodes:
         if isinstance(node, ast.Constant) and isinstance(node.value, str) and node not in docs:
             val = node.value
             if any(marker in val for marker in _NODE_MODULE_MARKERS):
@@ -325,11 +611,15 @@ def _scope_node_boundaries(
                     has_node_bin_const = True
                     has_node_shell_const = True
         elif isinstance(node, ast.Call):
-            func_name, btag = _call_boundary_tag(node, stdlib_aliases)
-            if func_name == "which":
+            func_name, btag = _call_boundary_tag(
+                node, local_mod_aliases, func_aliases, local_callables, local_env, cls_vals, self_cls
+            )
+            if func_name == "<dyn_attr>":
+                dyn_exec_tags.add(btag)
+            elif func_name == "which":
                 arg0 = _call_arg(node, 0, "cmd")
                 if arg0 is not None:
-                    val = _eval_expr(arg0, local_env, cls_vals, self_cls)
+                    val = _eval_expr(arg0, local_env, cls_vals, self_cls, helper_returns)
                     if isinstance(val, str) and "__DYN__" not in val:
                         if val in _NODE_BINARIES or os.path.basename(val) in _NODE_BINARIES:
                             direct_tags.add(btag)
@@ -339,7 +629,7 @@ def _scope_node_boundaries(
                 argv = []
                 any_dyn = False
                 for a in node.args:
-                    val = _eval_expr(a, local_env, cls_vals, self_cls)
+                    val = _eval_expr(a, local_env, cls_vals, self_cls, helper_returns)
                     if isinstance(val, str) and "__DYN__" not in val:
                         argv.append(val)
                     else:
@@ -352,7 +642,7 @@ def _scope_node_boundaries(
             elif func_name in ("create_subprocess_shell", *_OS_SHELL_FUNCS, *_SUBPROCESS_SHELL_FUNCS):
                 arg0 = _call_arg(node, 0, "cmd", "command", "args")
                 if arg0 is not None:
-                    val = _eval_expr(arg0, local_env, cls_vals, self_cls)
+                    val = _eval_expr(arg0, local_env, cls_vals, self_cls, helper_returns)
                     if isinstance(val, str):
                         if _script_invokes_node_or_npm(val):
                             direct_tags.add(btag)
@@ -362,7 +652,7 @@ def _scope_node_boundaries(
                         dyn_exec_tags.add(btag)
             elif func_name in _SUBPROCESS_EXEC_FUNCS:
                 exe_node = _call_arg(node, -1, "executable")
-                exe_val = _eval_expr(exe_node, local_env, cls_vals, self_cls) if exe_node is not None else None
+                exe_val = _eval_expr(exe_node, local_env, cls_vals, self_cls, helper_returns) if exe_node is not None else None
                 if isinstance(exe_val, str) and "__DYN__" not in exe_val:
                     if os.path.basename(exe_val) in _NODE_SHELL_BINS:
                         direct_tags.add(btag)
@@ -370,7 +660,7 @@ def _scope_node_boundaries(
                     dyn_exec_tags.add(btag)
                 arg0 = _call_arg(node, 0, "args", "cmd", "command")
                 if arg0 is not None:
-                    val = _eval_expr(arg0, local_env, cls_vals, self_cls)
+                    val = _eval_expr(arg0, local_env, cls_vals, self_cls, helper_returns)
                     if isinstance(val, (list, tuple)) and val:
                         argv = [str(x) for x in val]
                         if _argv_invokes_node_or_npm(argv):
@@ -390,9 +680,9 @@ def _scope_node_boundaries(
                 path_pos = 1 if func_name in _OS_SPAWN_L else 0
                 raw_args = node.args[path_pos:]
                 if func_name.endswith("e") and len(raw_args) >= 2:
-                    raw_args = raw_args[:-1]  # trailing env mapping
+                    raw_args = raw_args[:-1]
                 if raw_args:
-                    evals = [_eval_expr(a, local_env, cls_vals, self_cls) for a in raw_args]
+                    evals = [_eval_expr(a, local_env, cls_vals, self_cls, helper_returns) for a in raw_args]
                     path_val = evals[0]
                     argv_vals = [x if isinstance(x, str) else "__DYN__" for x in evals[1:]]
                     if isinstance(path_val, str) and "__DYN__" not in path_val:
@@ -410,8 +700,8 @@ def _scope_node_boundaries(
                 path_pos = 1 if func_name in _OS_SPAWN_V else 0
                 path_node = _call_arg(node, path_pos, "path", "file")
                 argv_node = _call_arg(node, path_pos + 1, "args", "argv")
-                path_val = _eval_expr(path_node, local_env, cls_vals, self_cls)
-                argv_val = _eval_expr(argv_node, local_env, cls_vals, self_cls)
+                path_val = _eval_expr(path_node, local_env, cls_vals, self_cls, helper_returns)
+                argv_val = _eval_expr(argv_node, local_env, cls_vals, self_cls, helper_returns)
                 argv_list = [str(x) for x in argv_val] if isinstance(argv_val, (list, tuple)) else []
                 if isinstance(path_val, str) and "__DYN__" not in path_val:
                     if os.path.basename(path_val) in _NODE_SHELL_BINS:
@@ -449,10 +739,13 @@ def _module_scope_asts(tree: ast.Module) -> dict[str, ast.AST]:
     return scopes
 
 
-def _propagate_intrafile_scopes(scope_asts: dict[str, ast.AST], scope_reqs: dict[str, set[str]],
-                                stdlib_aliases: dict[str, str]) -> bool:
-    """Propagate intra-file helper references (including indirect callable refs) to fixed point.
-    Returns True if `scope_reqs` changed."""
+def _propagate_intrafile_scopes(
+    scope_asts: dict[str, ast.AST],
+    scope_reqs: dict[str, set[str]],
+    mod_aliases: dict[str, str],
+    func_aliases: dict[str, tuple[str, str]],
+) -> bool:
+    """Propagate intra-file helper references (including indirect callable refs & subclassing) to fixed point."""
     changed_any = False
     changed = True
     while changed:
@@ -466,32 +759,62 @@ def _propagate_intrafile_scopes(scope_asts: dict[str, ast.AST], scope_reqs: dict
                     continue
                 if t_reqs <= scope_reqs.get(sname, set()):
                     continue
-                if _scope_has_unmocked_ref(sast, stdlib_aliases, {}, {target_sym}, t_reqs):
+                if _scope_has_unmocked_ref(sast, mod_aliases, func_aliases, {}, {target_sym}, t_reqs):
                     scope_reqs.setdefault(sname, set()).update(t_reqs)
                     changed = True
                     changed_any = True
     return changed_any
 
 
-def _module_node_scopes(tree: ast.Module) -> dict[str, set[str]]:
+def _module_callable_aliases(
+    tree: ast.Module,
+    mod_aliases: dict[str, str],
+    func_aliases: dict[str, tuple[str, str]],
+    mod_vals: dict,
+    cls_vals: dict,
+) -> dict[str, tuple[str, str, bool]]:
+    out: dict[str, tuple[str, str, bool]] = {}
+    for stmt in tree.body:
+        if isinstance(stmt, ast.Assign):
+            res = _resolve_stdlib_callable_expr(stmt.value, mod_aliases, func_aliases, mod_vals, cls_vals)
+            if res is not None:
+                mod, attr, _ = res
+                for tgt in stmt.targets:
+                    if isinstance(tgt, ast.Name):
+                        out[tgt.id] = (mod, attr, False)
+    return out
+
+
+def _module_node_scopes(
+    tree: ast.Module,
+    *,
+    stdlib_info: tuple[dict[str, str], dict[str, tuple[str, str]]] | None = None,
+    consts_info: tuple[dict, dict, set[str], set[tuple[str, str]], dict] | None = None,
+    scope_asts: dict[str, ast.AST] | None = None,
+) -> dict[str, set[str]]:
     """Return `{scope_name: required_boundary_tags}` for top-level functions/classes (or '<module>')
     that directly or transitively (via intra-file helpers) require Node/npm/npx."""
     docs = _docstrings_in(tree)
-    stdlib_aliases = _stdlib_import_aliases(tree)
-    mod_vals, cls_vals, node_const_names, node_cls_attrs = _extract_module_constants(tree)
-    scope_asts = _module_scope_asts(tree)
+    mod_aliases, func_aliases = stdlib_info if stdlib_info is not None else _stdlib_import_aliases(tree)
+    mod_vals, cls_vals, node_const_names, node_cls_attrs, helper_returns = (
+        consts_info if consts_info is not None else _extract_module_constants(tree)
+    )
+    mod_callables = _module_callable_aliases(tree, mod_aliases, func_aliases, mod_vals, cls_vals)
+    s_asts = scope_asts if scope_asts is not None else _module_scope_asts(tree)
 
     scope_reqs: dict[str, set[str]] = {}
-    for name, sast in scope_asts.items():
+    for name, sast in s_asts.items():
         self_cls = name if isinstance(sast, ast.ClassDef) else None
         tags = _scope_node_boundaries(
-            sast, docs, stdlib_aliases, mod_vals, cls_vals, node_const_names, node_cls_attrs, self_cls=self_cls
+            sast, docs, mod_aliases, func_aliases, mod_vals, cls_vals,
+            node_const_names, node_cls_attrs, helper_returns,
+            self_cls=self_cls, mod_callable_aliases=mod_callables,
         )
         if tags:
             scope_reqs[name] = tags
 
     if scope_reqs:
-        _propagate_intrafile_scopes(scope_asts, scope_reqs, stdlib_aliases)
+        _propagate_intrafile_scopes(s_asts, scope_reqs, mod_aliases, func_aliases)
     return scope_reqs
 
 
@@ -508,17 +831,66 @@ def _resolve_repo_module(tree_root: Path, dotted: str) -> Path | None:
     return None
 
 
-def _ast_local_imports(tree_root: Path, path: Path, ast_node: ast.AST) -> list[tuple[Path, str | None, str]]:
-    """Return [(target_py_path, imported_symbol_or_None_for_module, local_binding_name)] for local repo imports."""
+def _path_to_dotted(tree_root: Path, path: Path) -> str:
+    rel = path.relative_to(tree_root)
+    parts = list(rel.parts)
+    if parts[-1] == "__init__.py":
+        parts = parts[:-1]
+    else:
+        parts[-1] = parts[-1][:-3]
+    return ".".join(parts)
+
+
+def _ast_local_imports(
+    tree_root: Path,
+    path: Path,
+    ast_node: ast.AST,
+    mod_aliases: dict[str, str] | None = None,
+    func_aliases: dict[str, tuple[str, str]] | None = None,
+    mod_vals: dict | None = None,
+    cls_vals: dict | None = None,
+) -> list[tuple[Path, str | None, str]]:
+    """Return [(target_py_path, imported_symbol_or_None_for_module, local_binding_name)] for local repo
+    static imports plus `importlib.import_module(...)` and `__import__(...)` calls."""
     rel = path.relative_to(tree_root)
     pkg_parts = list(rel.parts[:-1])
-    out = []
+    m_aliases = mod_aliases or {}
+    f_aliases = func_aliases or {}
+    env = dict(mod_vals or {})
+    c_env = cls_vals or {}
+    for node in ast.walk(ast_node):
+        if isinstance(node, ast.Assign):
+            v = _eval_expr(node.value, env, c_env)
+            if v is not _UNKNOWN:
+                for tgt in node.targets:
+                    if isinstance(tgt, ast.Name):
+                        env[tgt.id] = v
+    out: list[tuple[Path, str | None, str]] = []
+
+    def _dynamic_import_target(call: ast.Call) -> Path | None:
+        is_imp = False
+        if isinstance(call.func, ast.Name):
+            if call.func.id == "__import__":
+                is_imp = True
+            elif f_aliases.get(call.func.id) == ("importlib", "import_module"):
+                is_imp = True
+        elif isinstance(call.func, ast.Attribute) and call.func.attr == "import_module":
+            owner = _dotted_name(call.func.value)
+            if owner and m_aliases.get(owner, owner) == "importlib":
+                is_imp = True
+        if not is_imp or not call.args:
+            return None
+        mod_val = _eval_expr(call.args[0], env, c_env)
+        if not isinstance(mod_val, str):
+            return None
+        return _resolve_repo_module(tree_root, mod_val)
+
+    assigned_calls: set[int] = set()
     for node in ast.walk(ast_node):
         if isinstance(node, ast.Import):
             for alias in node.names:
                 target = _resolve_repo_module(tree_root, alias.name)
                 if target is not None:
-                    # Keep the full dotted name when unaliased (`import tools.m` -> binding `"tools.m"`).
                     out.append((target, None, alias.asname or alias.name))
         elif isinstance(node, ast.ImportFrom):
             if node.level:
@@ -542,73 +914,97 @@ def _ast_local_imports(tree_root: Path, path: Path, ast_node: ast.AST) -> list[t
                     out.append((sub_target, None, alias.asname or alias.name))
                 elif mod_target is not None:
                     out.append((mod_target, alias.name, alias.asname or alias.name))
+        elif isinstance(node, ast.Assign) and isinstance(node.value, ast.Call):
+            target = _dynamic_import_target(node.value)
+            if target is not None:
+                assigned_calls.add(id(node.value))
+                for tgt in node.targets:
+                    if isinstance(tgt, ast.Name):
+                        out.append((target, None, tgt.id))
+        elif isinstance(node, ast.Call) and id(node) not in assigned_calls:
+            target = _dynamic_import_target(node)
+            if target is not None:
+                out.append((target, None, "<dynamic_import>"))
     return out
 
 
-def _with_item_patches(item: ast.withitem, stdlib_aliases: dict[str, str]) -> set[str]:
-    """Identify the EXACT external boundary callable(s) (e.g. `shutil.which`, `subprocess.run`,
-    `subprocess.Popen`, `os.execvp`) mocked by a `with patch...` context item."""
+def _with_item_patches(
+    item: ast.withitem,
+    mod_aliases: dict[str, str],
+    func_aliases: dict[str, tuple[str, str]],
+    target_mod_dotted: str | None = None,
+    target_mod_aliases: set[str] | None = None,
+) -> set[str]:
+    """Identify the EXACT isolating external boundary callable(s) mocked by a `with patch...` item.
+    Refuses non-isolating patches (`wraps=`, `create=True`, or `side_effect=` pointing at a real
+    stdlib exec/which callable) and rejects patches targeting unrelated modules."""
     expr = item.context_expr
     if not isinstance(expr, ast.Call):
         return set()
     func = expr.func
     name = func.attr if isinstance(func, ast.Attribute) else (func.id if isinstance(func, ast.Name) else "")
+    if name not in ("patch", "object"):
+        return set()
+
+    for kw in expr.keywords:
+        if kw.arg == "wraps" and not (isinstance(kw.value, ast.Constant) and kw.value.value is None):
+            return set()
+        if kw.arg == "create" and isinstance(kw.value, ast.Constant) and bool(kw.value.value):
+            return set()
+        if kw.arg == "side_effect":
+            if _resolve_stdlib_callable_expr(kw.value, mod_aliases, func_aliases, {}, {}) is not None:
+                return set()
+
+    allowed_prefixes = set(target_mod_aliases or ())
     if name == "object" and len(expr.args) >= 2:
         obj_name = _dotted_name(expr.args[0])
         attr = expr.args[1]
         if obj_name and isinstance(attr, ast.Constant) and isinstance(attr.value, str):
-            canon = stdlib_aliases.get(obj_name, obj_name)
+            canon = mod_aliases.get(obj_name, obj_name)
             attr_s = attr.value
-            if (canon == "shutil" or obj_name.endswith(".shutil")) and attr_s == "which":
-                return {"shutil.which"}
-            if (canon == "subprocess" or obj_name.endswith(".subprocess")) and attr_s in (
-                _SUBPROCESS_EXEC_FUNCS | _SUBPROCESS_SHELL_FUNCS
-            ):
-                return {f"subprocess.{attr_s}"}
-            if (canon == "os" or obj_name.endswith(".os")) and attr_s in _OS_ALL_EXEC:
-                return {f"os.{attr_s}"}
-            if (canon == "asyncio" or obj_name.endswith(".asyncio")) and attr_s in (
-                "create_subprocess_exec", "create_subprocess_shell"
-            ):
-                return {f"asyncio.{attr_s}"}
+            for mod, funcs in _STDLIB_EXEC_MAP.items():
+                if attr_s not in funcs:
+                    continue
+                if canon == mod:
+                    return {f"{mod}.{attr_s}"}
+                if any(obj_name == f"{p}.{mod}" for p in allowed_prefixes):
+                    return {f"{mod}.{attr_s}"}
     elif name == "patch" and expr.args:
         target = expr.args[0]
         if isinstance(target, ast.Constant) and isinstance(target.value, str):
             t = target.value
-            if t == "shutil.which" or t.endswith(".shutil.which"):
-                return {"shutil.which"}
-            for m in (_SUBPROCESS_EXEC_FUNCS | _SUBPROCESS_SHELL_FUNCS):
-                if t == f"subprocess.{m}" or t.endswith(f".subprocess.{m}"):
-                    return {f"subprocess.{m}"}
-            for m in _OS_ALL_EXEC:
-                if t == f"os.{m}" or t.endswith(f".os.{m}"):
-                    return {f"os.{m}"}
-            for m in ("create_subprocess_exec", "create_subprocess_shell"):
-                if t == f"asyncio.{m}" or t.endswith(f".asyncio.{m}"):
-                    return {f"asyncio.{m}"}
+            for mod, funcs in _STDLIB_EXEC_MAP.items():
+                for m in funcs:
+                    if t == f"{mod}.{m}":
+                        return {f"{mod}.{m}"}
+                    if target_mod_dotted and t == f"{target_mod_dotted}.{mod}.{m}":
+                        return {f"{mod}.{m}"}
     return set()
 
 
 def _scope_has_unmocked_ref(
     scope_ast: ast.AST,
-    stdlib_aliases: dict[str, str],
+    mod_aliases: dict[str, str],
+    func_aliases: dict[str, tuple[str, str]],
     mod_targets: dict[str, set[str]],
     direct_names: set[str],
     required_tags: set[str],
+    target_mod_dotted: str | None = None,
 ) -> bool:
-    """True if `scope_ast` references ANY symbol in `mod_targets` (`alias.sym`, including dotted
-    `tools.m.sym`, local module aliases `r = m; r.sym`, and `getattr(alias, 'sym')`) or `direct_names`
-    (`sym`, including values captured into locals inside a `with` and used outside) in Load context —
-    whether called directly or passed indirectly (`assertRaises`, `partial`, assignment, arg) —
-    outside a `with` stack that mocks EVERY exact boundary in `required_tags`."""
+    """True if `scope_ast` references ANY symbol in `mod_targets` or `direct_names` outside an
+    immediately-invoked call (`m.go(...)` or `assertRaises(..., m.go)`) covered by isolating `with`
+    mocks for EVERY boundary in `required_tags`. Clears `mocked` when entering nested `def`/`lambda`,
+    and fails closed on any storing/escaping reference (`fn = m.go`, `self.fn = m.go`, `[m.go]`,
+    `partial(m.go)`, `getattr(m, 'go')`, etc.) even inside a `with` block."""
     found_unmocked = False
     eff_mod_targets: dict[str, set[str]] = {k: set(v) for k, v in mod_targets.items()}
     eff_direct: set[str] = set(direct_names)
+    target_aliases = set(eff_mod_targets)
 
-    def _expr_is_target(expr: ast.AST) -> bool:
-        if isinstance(expr, ast.Name) and expr.id in eff_direct:
+    def _is_target_ref(expr: ast.AST) -> bool:
+        if isinstance(expr, ast.Name) and isinstance(expr.ctx, ast.Load) and expr.id in eff_direct:
             return True
-        if isinstance(expr, ast.Attribute):
+        if isinstance(expr, ast.Attribute) and isinstance(expr.ctx, ast.Load):
             owner = _dotted_name(expr.value)
             if owner and owner in eff_mod_targets and expr.attr in eff_mod_targets[owner]:
                 return True
@@ -618,48 +1014,73 @@ def _scope_has_unmocked_ref(
         nonlocal found_unmocked
         if found_unmocked:
             return
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)) and node is not scope_ast:
+            # A nested function or lambda defined inside a `with patch(...)` can run AFTER `with` exits.
+            for child in ast.iter_child_nodes(node):
+                visit(child, set())
+            return
         if isinstance(node, ast.Assign):
             rhs_owner = _dotted_name(node.value)
             if rhs_owner and rhs_owner in eff_mod_targets:
                 for tgt in node.targets:
                     if isinstance(tgt, ast.Name):
                         eff_mod_targets.setdefault(tgt.id, set()).update(eff_mod_targets[rhs_owner])
-            elif _expr_is_target(node.value):
-                for tgt in node.targets:
-                    if isinstance(tgt, ast.Name):
-                        eff_direct.add(tgt.id)
+                        target_aliases.add(tgt.id)
         if isinstance(node, ast.With):
             added = set()
             for item in node.items:
-                added |= _with_item_patches(item, stdlib_aliases)
+                added |= _with_item_patches(
+                    item, mod_aliases, func_aliases,
+                    target_mod_dotted=target_mod_dotted, target_mod_aliases=target_aliases,
+                )
             for item in node.items:
                 visit(item.context_expr, mocked)
             for child in node.body:
                 visit(child, mocked | added)
             return
-        if isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Load):
-            owner = _dotted_name(node.value)
-            if owner and owner in eff_mod_targets and node.attr in eff_mod_targets[owner]:
-                if not (required_tags <= mocked):
-                    found_unmocked = True
-                return
-        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
-            if node.id in eff_direct:
-                if not (required_tags <= mocked):
-                    found_unmocked = True
-                return
         if isinstance(node, ast.Call):
+            if _is_target_ref(node.func):
+                if not (required_tags <= mocked):
+                    found_unmocked = True
+                    return
+                # Immediate invocation is covered; still visit arguments/keywords.
+                for arg in node.args:
+                    visit(arg, mocked)
+                for kw in node.keywords:
+                    visit(kw.value, mocked)
+                return
+            # Immediate callable invocation via `assertRaises(Exc, fn, ...)` / `assertRaisesRegex(Exc, rx, fn, ...)`.
+            cname = node.func.attr if isinstance(node.func, ast.Attribute) else (
+                node.func.id if isinstance(node.func, ast.Name) else ""
+            )
+            if cname in ("assertRaises", "assertRaisesRegex"):
+                fn_idx = 2 if cname == "assertRaisesRegex" else 1
+                if len(node.args) > fn_idx and _is_target_ref(node.args[fn_idx]):
+                    if not (required_tags <= mocked):
+                        found_unmocked = True
+                        return
+                    for idx, arg in enumerate(node.args):
+                        if idx != fn_idx:
+                            visit(arg, mocked)
+                    for kw in node.keywords:
+                        visit(kw.value, mocked)
+                    return
             if isinstance(node.func, ast.Name) and node.func.id == "getattr" and len(node.args) >= 2:
                 owner = _dotted_name(node.args[0])
                 attr = node.args[1]
                 if owner and owner in eff_mod_targets:
                     if isinstance(attr, ast.Constant) and isinstance(attr.value, str):
-                        if attr.value in eff_mod_targets[owner] and not (required_tags <= mocked):
+                        if attr.value in eff_mod_targets[owner]:
                             found_unmocked = True
                             return
-                    elif not (required_tags <= mocked):
+                    else:
                         found_unmocked = True
                         return
+        # Any non-immediate Load reference to a target symbol (assignment, container, partial, return, arg)
+        # can escape a `with` block and is ALWAYS treated as unmocked.
+        if _is_target_ref(node):
+            found_unmocked = True
+            return
         for child in ast.iter_child_nodes(node):
             visit(child, mocked)
 
@@ -674,8 +1095,9 @@ def _text_may_use_node(text: str) -> bool:
 @functools.lru_cache(maxsize=8)
 def _scan_test_graph(tree_root: Path = ROOT) -> tuple[list[str], set[str], set[str]]:
     """-> (discovered test modules, db-reaching node-requiring test stems, node-requiring test stems).
-    Unified module graph across ALL `.py` files under `packages/` (including `packages/spine/tests/`),
-    `tools/`, `evals/`, and `road/` with exact boundary-callable mock verification."""
+    Unified full-AST module graph across ALL `.py` files under `packages/` (including
+    `packages/spine/tests/`), `tools/`, `evals/`, and `road/` with constant folding, exact
+    boundary-callable mock verification, and multi-hop fixed-point re-export propagation."""
     road_suite = _load_road_suite()
     discovered = road_suite.discover(str(tree_root))
     folder = tree_root / road_suite.TESTS
@@ -685,8 +1107,10 @@ def _scan_test_graph(tree_root: Path = ROOT) -> tuple[list[str], set[str], set[s
     text_cache: dict[Path, str] = {}
     ast_cache: dict[Path, ast.Module] = {}
     scope_asts_cache: dict[Path, dict[str, ast.AST]] = {}
-    stdlib_aliases_cache: dict[Path, dict[str, str]] = {}
+    stdlib_cache: dict[Path, tuple[dict[str, str], dict[str, tuple[str, str]]]] = {}
+    consts_cache: dict[Path, tuple[dict, dict, set[str], set[tuple[str, str]], dict]] = {}
     mod_imports_cache: dict[Path, list[tuple[Path, str | None, str]]] = {}
+    dotted_cache: dict[Path, str] = {}
 
     def get_text(path: Path) -> str:
         if path not in text_cache:
@@ -703,16 +1127,30 @@ def _scan_test_graph(tree_root: Path = ROOT) -> tuple[list[str], set[str], set[s
             scope_asts_cache[path] = _module_scope_asts(get_ast(path))
         return scope_asts_cache[path]
 
-    def get_stdlib_aliases(path: Path) -> dict[str, str]:
-        if path not in stdlib_aliases_cache:
-            stdlib_aliases_cache[path] = _stdlib_import_aliases(get_ast(path))
-        return stdlib_aliases_cache[path]
+    def get_stdlib(path: Path) -> tuple[dict[str, str], dict[str, tuple[str, str]]]:
+        if path not in stdlib_cache:
+            stdlib_cache[path] = _stdlib_import_aliases(get_ast(path))
+        return stdlib_cache[path]
+
+    def get_consts(path: Path):
+        if path not in consts_cache:
+            consts_cache[path] = _extract_module_constants(get_ast(path))
+        return consts_cache[path]
 
     def get_module_level_imports(path: Path) -> list[tuple[Path, str | None, str]]:
         if path not in mod_imports_cache:
             mod_ast = get_scope_asts(path).get("<module>")
-            mod_imports_cache[path] = _ast_local_imports(tree_root, path, mod_ast) if mod_ast is not None else []
+            m_al, f_al = get_stdlib(path)
+            mv, cv, _, _, _ = get_consts(path)
+            mod_imports_cache[path] = (
+                _ast_local_imports(tree_root, path, mod_ast, m_al, f_al, mv, cv) if mod_ast is not None else []
+            )
         return mod_imports_cache[path]
+
+    def get_dotted(path: Path) -> str:
+        if path not in dotted_cache:
+            dotted_cache[path] = _path_to_dotted(tree_root, path)
+        return dotted_cache[path]
 
     # Collect EVERY Python file under packages/, tools/, evals/, road/ (INCLUDING packages/spine/tests/).
     all_paths: list[Path] = []
@@ -725,63 +1163,22 @@ def _scan_test_graph(tree_root: Path = ROOT) -> tuple[list[str], set[str], set[s
                 continue
             all_paths.append(p)
 
-    # 1. Direct Node boundaries and exported Node-bearing constants across all files.
-    scope_reqs: dict[Path, dict[str, set[str]]] = {}
-    exported_node_consts: dict[Path, set[str]] = {}
+    # 1. Full AST pass for direct Node boundaries and exported Node-bearing constants (no brittle raw-text gate).
+    executed_scopes: dict[Path, dict[str, set[str]]] = {}
+    exported_scopes: dict[Path, dict[str, set[str]]] = {}
+    exported_consts: dict[Path, set[str]] = {}
     for p in all_paths:
-        if _text_may_use_node(get_text(p)):
-            tree = get_ast(p)
-            reqs = _module_node_scopes(tree)
-            if reqs:
-                scope_reqs[p] = reqs
-            _, _, nconsts, _ = _extract_module_constants(tree)
-            if nconsts:
-                exported_node_consts[p] = nconsts
+        tree = get_ast(p)
+        cinfo = get_consts(p)
+        reqs = _module_node_scopes(tree, stdlib_info=get_stdlib(p), consts_info=cinfo, scope_asts=get_scope_asts(p))
+        if reqs:
+            executed_scopes[p] = {k: set(v) for k, v in reqs.items()}
+            exported_scopes[p] = {k: set(v) for k, v in reqs.items()}
+        if cinfo[2]:
+            exported_consts[p] = set(cinfo[2])
 
-    # 1b. Cross-file imported Node constants (e.g. `from tools.consts import BUILD_CMD; subprocess.run(BUILD_CMD)`).
-    if exported_node_consts:
-        const_needles = {p.parent.name if p.name == "__init__.py" else p.stem for p in exported_node_consts}
-        const_init_dirs = [p.parent for p in exported_node_consts if p.name == "__init__.py"]
-        for p in all_paths:
-            txt = get_text(p)
-            rel_hit = bool(const_init_dirs and "from ." in txt and any(p.is_relative_to(d) for d in const_init_dirs))
-            if not rel_hit and not any(n in txt for n in const_needles):
-                continue
-            tree = get_ast(p)
-            s_asts = get_scope_asts(p)
-            mod_imps = get_module_level_imports(p)
-            std_aliases = get_stdlib_aliases(p)
-            docs = _docstrings_in(tree)
-            mod_vals, cls_vals, local_nconsts, local_cls_attrs = _extract_module_constants(tree)
-            for sname, sast in s_asts.items():
-                imps = mod_imps if sname == "<module>" else (mod_imps + _ast_local_imports(tree_root, p, sast))
-                extra_names: set[str] = set()
-                extra_attrs: set[tuple[str, str]] = set()
-                for target, sym, binding in imps:
-                    t_consts = exported_node_consts.get(target)
-                    if not t_consts:
-                        continue
-                    if sym is not None:
-                        if sym in t_consts:
-                            extra_names.add(binding)
-                    elif binding == "*":
-                        extra_names |= t_consts
-                    else:
-                        for cname in t_consts:
-                            extra_attrs.add((binding, cname))
-                if extra_names or extra_attrs:
-                    self_cls = sname if isinstance(sast, ast.ClassDef) else None
-                    tags = _scope_node_boundaries(
-                        sast, docs, std_aliases, mod_vals, cls_vals,
-                        local_nconsts | extra_names, local_cls_attrs | extra_attrs, self_cls=self_cls,
-                    )
-                    if tags:
-                        scope_reqs.setdefault(p, {}).setdefault(sname, set()).update(tags)
-            if p in scope_reqs:
-                _propagate_intrafile_scopes(s_asts, scope_reqs[p], std_aliases)
-
-    # 2. Unified reverse-frontier fixed-point across all files (including packages/spine/tests/ helpers).
-    frontier: set[Path] = set(scope_reqs)
+    # 2. Unified fixed-point over executed scopes, re-exported scopes, and re-exported Node constants.
+    frontier: set[Path] = set(exported_scopes) | set(exported_consts)
     while frontier:
         frontier_needles = {p.parent.name if p.name == "__init__.py" else p.stem for p in frontier}
         frontier_init_dirs = [p.parent for p in frontier if p.name == "__init__.py"]
@@ -793,53 +1190,139 @@ def _scan_test_graph(tree_root: Path = ROOT) -> tuple[list[str], set[str], set[s
             )
             if not rel_init_hit and not any(n in txt for n in frontier_needles):
                 continue
+            tree = get_ast(p)
             s_asts = get_scope_asts(p)
             mod_imps = get_module_level_imports(p)
-            std_aliases = get_stdlib_aliases(p)
-            p_reqs = scope_reqs.setdefault(p, {})
+            m_al, f_al = get_stdlib(p)
+            mv, cv, local_nconsts, local_cls_attrs, helper_rets = get_consts(p)
+            docs = _docstrings_in(tree)
+            mod_callables = _module_callable_aliases(tree, m_al, f_al, mv, cv)
+            p_exec = executed_scopes.setdefault(p, {})
+            p_exp = exported_scopes.setdefault(p, {})
+            p_consts = exported_consts.setdefault(p, set())
             p_changed = False
+
+            # 2a. Module-level re-exports of Node scopes & Node constants (supports multi-hop re-export chains).
+            for target, sym, binding in mod_imps:
+                t_exp = exported_scopes.get(target)
+                if t_exp:
+                    if sym is not None and sym in t_exp:
+                        if not (t_exp[sym] <= p_exp.get(binding, set())):
+                            p_exp.setdefault(binding, set()).update(t_exp[sym])
+                            p_changed = True
+                    elif binding == "*":
+                        for t_sym, t_reqs in t_exp.items():
+                            if t_sym == "<module>":
+                                continue
+                            if not (t_reqs <= p_exp.get(t_sym, set())):
+                                p_exp.setdefault(t_sym, set()).update(t_reqs)
+                                p_changed = True
+                t_consts = exported_consts.get(target)
+                if t_consts:
+                    if sym is not None and sym in t_consts and binding not in p_consts:
+                        p_consts.add(binding)
+                        p_changed = True
+                    elif binding == "*":
+                        before = len(p_consts)
+                        p_consts |= t_consts
+                        if len(p_consts) > before:
+                            p_changed = True
+
+            # 2b. Scope-level execution & constant-use propagation.
             for sname, sast in s_asts.items():
-                imps = mod_imps if sname == "<module>" else (mod_imps + _ast_local_imports(tree_root, p, sast))
+                imps = mod_imps if sname == "<module>" else (
+                    mod_imps + _ast_local_imports(tree_root, p, sast, m_al, f_al, mv, cv)
+                )
                 if not imps:
                     continue
+                extra_names: set[str] = set()
+                extra_attrs: set[tuple[str, str]] = set()
                 for target, sym, binding in imps:
-                    t_scopes = scope_reqs.get(target)
+                    t_consts = exported_consts.get(target)
+                    if t_consts:
+                        if sym is not None:
+                            if sym in t_consts:
+                                extra_names.add(binding)
+                        elif binding == "*":
+                            extra_names |= t_consts
+                        else:
+                            for cname in t_consts:
+                                extra_attrs.add((binding, cname))
+
+                    t_scopes = exported_scopes.get(target)
                     if not t_scopes:
                         continue
-                    cur_tags = p_reqs.get(sname, set())
+                    t_dotted = get_dotted(target)
+                    cur_tags = p_exec.get(sname, set())
                     if "<module>" in t_scopes and not (t_scopes["<module>"] <= cur_tags):
-                        p_reqs.setdefault(sname, set()).update(t_scopes["<module>"])
-                        cur_tags = p_reqs[sname]
+                        p_exec.setdefault(sname, set()).update(t_scopes["<module>"])
+                        p_exp.setdefault(sname, set()).update(t_scopes["<module>"])
+                        cur_tags = p_exec[sname]
                         p_changed = True
+                    if binding == "<dynamic_import>":
+                        for t_reqs in t_scopes.values():
+                            if not (t_reqs <= p_exec.get(sname, set())):
+                                p_exec.setdefault(sname, set()).update(t_reqs)
+                                p_exp.setdefault(sname, set()).update(t_reqs)
+                                p_changed = True
+                        continue
                     if sym is not None:
                         t_reqs = t_scopes.get(sym)
                         if t_reqs and not (t_reqs <= cur_tags):
-                            if _scope_has_unmocked_ref(sast, std_aliases, {}, {binding}, t_reqs):
-                                p_reqs.setdefault(sname, set()).update(t_reqs)
+                            if _scope_has_unmocked_ref(
+                                sast, m_al, f_al, {}, {binding}, t_reqs, target_mod_dotted=t_dotted
+                            ):
+                                p_exec.setdefault(sname, set()).update(t_reqs)
+                                p_exp.setdefault(sname, set()).update(t_reqs)
                                 p_changed = True
                     elif binding == "*":
                         for t_sym, t_reqs in t_scopes.items():
-                            if t_sym == "<module>" or t_reqs <= p_reqs.get(sname, set()):
+                            if t_sym == "<module>" or t_reqs <= p_exec.get(sname, set()):
                                 continue
-                            if _scope_has_unmocked_ref(sast, std_aliases, {}, {t_sym}, t_reqs):
-                                p_reqs.setdefault(sname, set()).update(t_reqs)
+                            if _scope_has_unmocked_ref(
+                                sast, m_al, f_al, {}, {t_sym}, t_reqs, target_mod_dotted=t_dotted
+                            ):
+                                p_exec.setdefault(sname, set()).update(t_reqs)
+                                p_exp.setdefault(sname, set()).update(t_reqs)
                                 p_changed = True
                     else:
                         for t_sym, t_reqs in t_scopes.items():
-                            if t_sym == "<module>" or t_reqs <= p_reqs.get(sname, set()):
+                            if t_sym == "<module>" or t_reqs <= p_exec.get(sname, set()):
                                 continue
-                            if _scope_has_unmocked_ref(sast, std_aliases, {binding: {t_sym}}, set(), t_reqs):
-                                p_reqs.setdefault(sname, set()).update(t_reqs)
+                            if _scope_has_unmocked_ref(
+                                sast, m_al, f_al, {binding: {t_sym}}, set(), t_reqs, target_mod_dotted=t_dotted
+                            ):
+                                p_exec.setdefault(sname, set()).update(t_reqs)
+                                p_exp.setdefault(sname, set()).update(t_reqs)
                                 p_changed = True
-            if p_reqs and _propagate_intrafile_scopes(s_asts, p_reqs, std_aliases):
+
+                if extra_names or extra_attrs:
+                    self_cls = sname if isinstance(sast, ast.ClassDef) else None
+                    tags = _scope_node_boundaries(
+                        sast, docs, m_al, f_al, mv, cv,
+                        local_nconsts | extra_names, local_cls_attrs | extra_attrs, helper_rets,
+                        self_cls=self_cls, mod_callable_aliases=mod_callables,
+                    )
+                    if tags and not (tags <= p_exec.get(sname, set())):
+                        p_exec.setdefault(sname, set()).update(tags)
+                        p_exp.setdefault(sname, set()).update(tags)
+                        p_changed = True
+
+            if p_exec and _propagate_intrafile_scopes(s_asts, p_exec, m_al, f_al):
+                for k, v in p_exec.items():
+                    p_exp.setdefault(k, set()).update(v)
                 p_changed = True
-            if not p_reqs:
-                scope_reqs.pop(p, None)
-            elif p_changed:
+            if not p_exec:
+                executed_scopes.pop(p, None)
+            if not p_exp:
+                exported_scopes.pop(p, None)
+            if not p_consts:
+                exported_consts.pop(p, None)
+            if p_changed:
                 next_frontier.add(p)
         frontier = next_frontier
 
-    node_stems = {stem for stem, p in test_paths.items() if scope_reqs.get(p)}
+    node_stems = {stem for stem, p in test_paths.items() if executed_scopes.get(p)}
 
     # 3. Exact db_util reachability ONLY for discovered modules that require Node (uses road/suite.py directly).
     node_discovered = [m for m in discovered if m in node_stems]
@@ -1048,13 +1531,14 @@ class _ShellWord:
 
 
 class _ShellCmd:
-    __slots__ = ("words", "redirs", "heredocs", "subs")
+    __slots__ = ("words", "redirs", "heredocs", "subs", "piped_in")
 
-    def __init__(self):
+    def __init__(self, piped_in: bool = False):
         self.words: list[_ShellWord] = []
         self.redirs: list[tuple[str, _ShellWord]] = []
         self.heredocs: list[tuple[bool, str]] = []
         self.subs: list[str] = []
+        self.piped_in: bool = piped_in
 
 
 def _decode_ansi_c(text: str) -> str:
@@ -1099,6 +1583,7 @@ def _decode_ansi_c(text: str) -> str:
 
 def _scan_dollar_paren(s: str, start: int) -> tuple[str, int]:
     i, depth, in_sq, in_dq, word_start = start, 1, False, False, True
+    case_depth, in_case_pat = 0, False
     while i < len(s):
         ch = s[i]
         if in_sq:
@@ -1131,6 +1616,18 @@ def _scan_dollar_paren(s: str, start: int) -> tuple[str, int]:
                 i += 1
             word_start = True
             continue
+        if ch == "$" and i + 1 < len(s) and s[i + 1] == "'":
+            i += 2
+            while i < len(s):
+                if s[i] == "\\" and i + 1 < len(s):
+                    i += 2
+                    continue
+                if s[i] == "'":
+                    i += 1
+                    break
+                i += 1
+            word_start = False
+            continue
         if ch == "'":
             in_sq, word_start = True, False
             i += 1
@@ -1143,15 +1640,42 @@ def _scan_dollar_paren(s: str, start: int) -> tuple[str, int]:
             _, i = _scan_backtick(s, i + 1, False)
             word_start = False
             continue
+        if ch == ";" and i + 1 < len(s) and s[i + 1] == ";":
+            if case_depth > 0:
+                in_case_pat = True
+            i += 2
+            word_start = True
+            continue
+        if word_start and ch.isalpha():
+            m = re.match(r"[A-Za-z_][A-Za-z0-9_]*", s[i:])
+            if m and (i + len(m.group(0)) == len(s) or s[i + len(m.group(0))] in " \t\r\n;&|()"):
+                kw = m.group(0)
+                if kw == "case":
+                    case_depth += 1
+                elif kw == "in" and case_depth > 0:
+                    in_case_pat = True
+                elif kw == "esac" and case_depth > 0:
+                    case_depth -= 1
+                    in_case_pat = False
+                i += len(kw)
+                word_start = False
+                continue
         if ch == "(":
             depth += 1
             word_start = True
             i += 1
             continue
         if ch == ")":
+            if depth == 1 and case_depth > 0 and in_case_pat:
+                in_case_pat = False
+                word_start = True
+                i += 1
+                continue
             depth -= 1
             if depth == 0:
                 return s[start:i], i + 1
+            if depth == 1 and case_depth > 0 and in_case_pat:
+                in_case_pat = False
             word_start = True
             i += 1
             continue
@@ -1203,13 +1727,15 @@ def _extract_heredoc_subs(text: str) -> list[str]:
     return subs
 
 
-def _parse_shell_pipelines(script: str) -> list[list[_ShellCmd]]:
-    """Parse a POSIX/bash script into pipelines of `_ShellCmd` objects, handling single/double/`$'...'`
-    quoting, `\\\n` continuations, word-start-only `#` comments, redirections, here-strings, heredocs,
-    command substitutions `$(...)` / `` `...` ``, and process substitutions `<(...)` / `>(...)`."""
+def _parse_shell_pipelines_ex(script: str) -> tuple[list[list[_ShellCmd]], bool]:
+    """Parse a POSIX/bash script into `(pipelines, has_control_op)` where each command is a `_ShellCmd`,
+    tracking `piped_in` across subshells/braces (`(echo ...) | bash`, `{ echo ...; } | bash`) and
+    handling single/double/`$'...'` quoting, `\\\n` continuations, word-start-only `#` comments,
+    redirections, here-strings, heredocs, command substitutions, and process substitutions."""
     pipelines: list[list[_ShellCmd]] = []
     cur_pipeline: list[_ShellCmd] = []
-    cur_cmd = _ShellCmd()
+    cur_cmd = _ShellCmd(piped_in=False)
+    has_control_op = False
     raw_buf: list[str] = []
     val_buf: list[str] = []
     word_started = False
@@ -1233,7 +1759,7 @@ def _parse_shell_pipelines(script: str) -> list[list[_ShellCmd]]:
         if expect_redir is not None:
             op, expect_redir = expect_redir, None
             cur_cmd.redirs.append((op, w))
-            if op.endswith("<<") or op.endswith("<<-"):
+            if (op.endswith("<<") and not op.endswith("<<<")) or op.endswith("<<-"):
                 pending_heredocs.append((op.endswith("<<-"), w.quoted, w.value, cur_cmd))
         else:
             cur_cmd.words.append(w)
@@ -1246,7 +1772,7 @@ def _parse_shell_pipelines(script: str) -> list[list[_ShellCmd]]:
             expect_redir = None
         if cur_cmd.words or cur_cmd.redirs or cur_cmd.heredocs or cur_cmd.subs:
             cur_pipeline.append(cur_cmd)
-            cur_cmd = _ShellCmd()
+        cur_cmd = _ShellCmd(piped_in=is_pipe)
         if not is_pipe and cur_pipeline:
             pipelines.append(cur_pipeline)
             cur_pipeline = []
@@ -1323,6 +1849,7 @@ def _parse_shell_pipelines(script: str) -> list[list[_ShellCmd]]:
                     break
             continue
         if ch in ";&|()":
+            has_control_op = True
             matched = ch
             for op in (";;&", ";;", ";&", "&&", "||", "|&", ";", "&", "|", "(", ")"):
                 if script.startswith(op, i):
@@ -1431,40 +1958,99 @@ def _parse_shell_pipelines(script: str) -> list[list[_ShellCmd]]:
         val_buf.append(ch)
         i += 1
     finish_cmd(is_pipe=False)
-    return pipelines
+    return pipelines, has_control_op
+
+
+def _parse_shell_pipelines(script: str) -> list[list[_ShellCmd]]:
+    return _parse_shell_pipelines_ex(script)[0]
+
+
+_SUITE_FORBIDDEN_LEAD_KEYWORDS = frozenset({
+    "if", "then", "elif", "else", "fi", "do", "done", "while", "until", "case", "esac", "in",
+    "!", "{", "}", "function", "coproc",
+})
 
 
 def _suite_run_index(words: list[str]) -> int | None:
+    """Return index of `run` when `words` directly invokes `road/suite.py run ...` with ONLY safe
+    0-arg Python flags (`-[BuEsSOIP]+`) and no shell control keywords, else None."""
     i = 0
-    while i < len(words) and (
-        words[i] in _SHELL_LEAD_KEYWORDS or words[i] == "env" or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", words[i])
-    ):
+    while i < len(words) and (words[i] == "env" or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", words[i])):
         i += 1
     if i < len(words) and os.path.basename(words[i]).startswith("python"):
         i += 1
-        while i < len(words) and words[i].startswith("-") and words[i] != "--":
+        while i < len(words) and re.fullmatch(r"-[BuEsSOIP]+", words[i]):
             i += 1
     if i + 1 < len(words) and words[i] == "road/suite.py" and words[i + 1] == "run":
         return i + 1
     return None
 
 
+def _step_has_other_suite_py_use(cmds: list[_ShellCmd]) -> bool:
+    """True if a non-`suite run` step mentions `suite.py` in anything other than a direct
+    `road/suite.py image` invocation."""
+    for cmd in cmds:
+        words = [w.value for w in cmd.words]
+        all_pieces = words + [t.value for _, t in cmd.redirs] + [b for _, b in cmd.heredocs] + list(cmd.subs)
+        if not any("suite.py" in p for p in all_pieces):
+            continue
+        if cmd.heredocs or cmd.redirs:
+            return True
+        if words and os.path.basename(words[0]) in ("sh", "bash", "dash", "zsh", "eval", "exec"):
+            return True
+        if any("suite.py" in w and not ("image" in w and "run" not in w) for w in words):
+            return True
+        for sub in cmd.subs:
+            sub_pipes, sub_ctrl = _parse_shell_pipelines_ex(sub)
+            sub_cmds = [c for p in sub_pipes for c in p]
+            if sub_ctrl or len(sub_cmds) != 1:
+                return True
+            sw = [w.value for w in sub_cmds[0].words]
+            j = 0
+            if j < len(sw) and os.path.basename(sw[j]).startswith("python"):
+                j += 1
+                while j < len(sw) and re.fullmatch(r"-[BuEsSOIP]+", sw[j]):
+                    j += 1
+            if not (j + 1 < len(sw) and sw[j] == "road/suite.py" and sw[j + 1] == "image"):
+                return True
+    return False
+
+
 def _suite_runs_database_only(suite_block: str) -> bool:
-    """Whether `suite` invokes `road/suite.py run` with `--database-only` (parsed as YAML + POSIX shell;
-    rejects redirections, heredocs, command/process substitutions, `--` end-of-options, and option-value spoofs)."""
-    run_cmds: list[tuple[_ShellCmd, int]] = []
+    """Whether `suite` invokes `road/suite.py run` with `--database-only` as a single unconditional
+    top-level simple command with no redirections, heredocs, command/process substitutions, dead-branch
+    or wrapper runs, unsafe python flags, `--` end-of-options, option-value spoofs, or hidden
+    `road/suite.py` uses in other steps."""
+    run_entries: list[tuple[_ShellCmd, int, bool]] = []
+    other_step_cmds: list[list[_ShellCmd]] = []
     for step in _parse_job_steps(suite_block):
         script = step.get("run")
         if not isinstance(script, str) or not script:
             continue
-        for pipeline in _parse_shell_pipelines(script):
-            for cmd in pipeline:
-                run_idx = _suite_run_index([w.value for w in cmd.words])
-                if run_idx is not None:
-                    run_cmds.append((cmd, run_idx))
-    if len(run_cmds) != 1:
-        raise AssertionError(f"suite must have exactly one `road/suite.py run` command, found {len(run_cmds)}")
-    cmd, run_idx = run_cmds[0]
+        pipelines, has_control_op = _parse_shell_pipelines_ex(script)
+        cmds = [c for p in pipelines for c in p]
+        step_runs = []
+        for cmd in cmds:
+            run_idx = _suite_run_index([w.value for w in cmd.words])
+            if run_idx is not None:
+                step_runs.append((cmd, run_idx))
+        if step_runs:
+            unconditional = (
+                len(cmds) == 1
+                and not has_control_op
+                and not any(w.value in _SUITE_FORBIDDEN_LEAD_KEYWORDS for w in cmds[0].words)
+            )
+            for cmd, run_idx in step_runs:
+                run_entries.append((cmd, run_idx, unconditional))
+        else:
+            other_step_cmds.append(cmds)
+    if len(run_entries) != 1:
+        raise AssertionError(f"suite must have exactly one `road/suite.py run` command, found {len(run_entries)}")
+    cmd, run_idx, unconditional = run_entries[0]
+    if not unconditional:
+        return False
+    if any(_step_has_other_suite_py_use(cmds) for cmds in other_step_cmds):
+        return False
     if cmd.redirs or cmd.heredocs or cmd.subs:
         return False
     if any("`" in w.raw or "$(" in w.raw for w in cmd.words):
@@ -1493,8 +2079,8 @@ def _split_env_split_string(text: str) -> list[str]:
         return text.split()
 
 
-def _sh_c_command_string(args: list[str]) -> str | None:
-    """Given argv after `sh`/`bash`/`dash`/`zsh`, return the `-c` command string if `-c` is active."""
+def _sh_c_command_index(args: list[str]) -> int | None:
+    """Given argv after `sh`/`bash`/`dash`/`zsh`, return the index of the `-c` command string if active."""
     saw_c = False
     j = 0
     while j < len(args):
@@ -1502,7 +2088,7 @@ def _sh_c_command_string(args: list[str]) -> str | None:
         if arg in ("--", "-"):
             j += 1
             break
-        if arg in ("-o", "+o", "--rcfile", "--init-file") and j + 1 < len(args):
+        if arg in ("-o", "+o", "-O", "+O", "--rcfile", "--init-file") and j + 1 < len(args):
             j += 2
             continue
         if arg.startswith("--"):
@@ -1512,15 +2098,33 @@ def _sh_c_command_string(args: list[str]) -> str | None:
             flags = arg[1:]
             if arg[0] == "-" and "c" in flags:
                 saw_c = True
-            if flags.endswith("o") and j + 1 < len(args):
+            if flags[-1] in ("o", "O") and j + 1 < len(args):
                 j += 2
                 continue
             j += 1
             continue
         break
     if saw_c and j < len(args):
-        return args[j]
+        return j
     return None
+
+
+def _python_snippet_invokes_node(py_code: str) -> bool:
+    """Inspect inline Python code (no raw-text prefilter); fail closed if unparseable."""
+    try:
+        tree = ast.parse(py_code)
+    except SyntaxError:
+        return True
+    return bool(_module_node_scopes(tree))
+
+
+_XARGS_LONG_ARG_FLAGS = frozenset({
+    "--max-args", "--max-procs", "--delimiter", "--eof", "--arg-file",
+    "--replace", "--max-lines", "--max-chars", "--process-slot-var",
+})
+_XARGS_SHORT_ARG_FLAGS = frozenset("nLlPIidEesaR")
+_AWK_BINS = frozenset({"awk", "gawk", "mawk", "nawk"})
+_PERL_RUBY_BINS = frozenset({"perl", "ruby"})
 
 
 def _argv_invokes_node_or_npm(
@@ -1530,9 +2134,13 @@ def _argv_invokes_node_or_npm(
     redirs: list[tuple[str, _ShellWord]] | None = None,
     heredocs: list[tuple[bool, str]] | None = None,
     upstream: _ShellCmd | None = None,
+    piped_in: bool = False,
+    fail_on_dynamic_cmd: bool = False,
     depth: int = 0,
 ) -> bool:
-    """True when an argv (from Python exec/subprocess or a parsed POSIX shell command) invokes Node/npm/npx/yarn/pnpm/corepack."""
+    """True when an argv (from Python exec/subprocess or a parsed POSIX shell command) invokes
+    Node/npm/npx/yarn/pnpm/corepack, or in workflow mode uses an unresolvable dynamic command-word,
+    piped/redirected shell stdin, or inline interpreter running Node."""
     if depth > 10:
         return True  # fail closed on pathological wrapper nesting
     words = list(argv)
@@ -1547,6 +2155,10 @@ def _argv_invokes_node_or_npm(
         if tok == "function":
             i += 2  # skip `function <name>`
             continue
+        if fail_on_dynamic_cmd and swords is not None and i < len(swords):
+            sw = swords[i]
+            if sw.has_unquoted_dollar or "$(" in sw.raw or "`" in sw.raw:
+                return True  # dynamic/unresolvable command-word in workflow step -> fail closed
         if base in _NODE_SHELL_BINS:
             return True
         if base == "eval":
@@ -1556,21 +2168,25 @@ def _argv_invokes_node_or_npm(
             if swords is not None and any(w.has_unquoted_dollar for w in swords[j:]):
                 return True  # dynamic/unresolvable eval -> fail closed
             joined = " ".join(words[j:])
-            if joined and _script_invokes_node_or_npm(joined, depth=depth + 1):
+            if joined and _script_invokes_node_or_npm(joined, fail_on_dynamic_cmd=fail_on_dynamic_cmd, depth=depth + 1):
                 return True
             return False
         if base in (".", "source"):
+            if piped_in:
+                return True
             j = i + 1
             if j < len(words) and words[j] == "--":
                 j += 1
             if swords is not None:
                 for sw in swords[j:]:
+                    if sw.has_unquoted_dollar and fail_on_dynamic_cmd:
+                        return True
                     for inner in sw.proc_subs:
-                        if _script_invokes_node_or_npm(inner, depth=depth + 1):
+                        if _script_invokes_node_or_npm(inner, fail_on_dynamic_cmd=fail_on_dynamic_cmd, depth=depth + 1):
                             return True
                         for sub_pipe in _parse_shell_pipelines(inner):
                             for sub_cmd in sub_pipe:
-                                if _output_producer_invokes_node(sub_cmd, depth + 1):
+                                if _output_producer_invokes_node(sub_cmd, fail_on_dynamic_cmd, depth + 1):
                                     return True
             return False
         if base == "env":
@@ -1590,14 +2206,14 @@ def _argv_invokes_node_or_npm(
                 if arg.startswith("--"):
                     if arg.startswith("--split-string="):
                         payload = arg.split("=", 1)[1]
-                        if _script_invokes_node_or_npm(payload, depth=depth + 1):
+                        if _script_invokes_node_or_npm(payload, fail_on_dynamic_cmd=fail_on_dynamic_cmd, depth=depth + 1):
                             return True
                         split_prefix = _split_env_split_string(payload)
                         j += 1
                         break
                     if arg == "--split-string" and j + 1 < len(words):
                         payload = words[j + 1]
-                        if _script_invokes_node_or_npm(payload, depth=depth + 1):
+                        if _script_invokes_node_or_npm(payload, fail_on_dynamic_cmd=fail_on_dynamic_cmd, depth=depth + 1):
                             return True
                         split_prefix = _split_env_split_string(payload)
                         j += 2
@@ -1622,13 +2238,13 @@ def _argv_invokes_node_or_npm(
                             else:
                                 payload = ""
                                 j += 1
-                            if payload and _script_invokes_node_or_npm(payload, depth=depth + 1):
+                            if payload and _script_invokes_node_or_npm(payload, fail_on_dynamic_cmd=fail_on_dynamic_cmd, depth=depth + 1):
                                 return True
                             split_prefix = _split_env_split_string(payload)
                             break
                         if f in ("u", "C", "P"):
                             if k + 1 < len(arg):
-                                j += 1  # attached operand like -uFOO or -Cweb
+                                j += 1
                             elif j + 1 < len(words):
                                 j += 2
                             else:
@@ -1643,9 +2259,12 @@ def _argv_invokes_node_or_npm(
                     continue
                 break
             if split_prefix is not None:
+                # Re-parse through `env` so leading `-u FOO` / `-C dir` inside `-S "..."` are parsed!
+                re_argv = (["env"] + split_prefix + words[j:]) if split_prefix else words[j:]
                 return _argv_invokes_node_or_npm(
-                    split_prefix + words[j:],
-                    redirs=redirs, heredocs=heredocs, upstream=upstream, depth=depth + 1,
+                    re_argv,
+                    redirs=redirs, heredocs=heredocs, upstream=upstream,
+                    piped_in=piped_in, fail_on_dynamic_cmd=fail_on_dynamic_cmd, depth=depth + 1,
                 )
             i = j
             continue
@@ -1656,8 +2275,18 @@ def _argv_invokes_node_or_npm(
                 if arg == "--":
                     j += 1
                     break
-                if base == "exec" and arg == "-a" and j + 1 < len(words):
-                    j += 2
+                if base == "exec" and arg.startswith("-") and not arg.startswith("--") and len(arg) > 1:
+                    flags = arg[1:]
+                    if "a" in flags:
+                        a_pos = flags.index("a")
+                        if a_pos + 1 < len(flags):
+                            j += 1  # attached `-afake` or `-cafake`
+                        elif j + 1 < len(words):
+                            j += 2  # `-a fake` or `-ca fake`
+                        else:
+                            j += 1
+                        continue
+                    j += 1
                     continue
                 if base == "nice" and arg in ("-n", "--adjustment") and j + 1 < len(words):
                     j += 2
@@ -1686,72 +2315,173 @@ def _argv_invokes_node_or_npm(
                 if arg == "--":
                     j += 1
                     break
-                if arg in ("-n", "-L", "-l", "-P", "-I", "-i", "-d", "-E", "-e", "-s", "-a", "-R") and j + 1 < len(words):
-                    j += 2
-                    continue
-                if arg.startswith("-"):
+                if arg.startswith("--"):
+                    if "=" in arg:
+                        j += 1
+                        continue
+                    if arg in _XARGS_LONG_ARG_FLAGS and j + 1 < len(words):
+                        j += 2
+                        continue
                     j += 1
+                    continue
+                if arg.startswith("-") and len(arg) > 1:
+                    flags = arg[1:]
+                    consumed = False
+                    for idx_f, f in enumerate(flags):
+                        if f in _XARGS_SHORT_ARG_FLAGS:
+                            if idx_f + 1 < len(flags):
+                                j += 1
+                            elif j + 1 < len(words):
+                                j += 2
+                            else:
+                                j += 1
+                            consumed = True
+                            break
+                    if not consumed:
+                        j += 1
                     continue
                 break
             if j < len(words):
                 i = j
                 continue
             return False
+        if base == "find":
+            j = i + 1
+            while j < len(words):
+                if words[j] in ("-exec", "-execdir", "-ok", "-okdir"):
+                    j += 1
+                    sub_argv = []
+                    while j < len(words) and words[j] not in (";", "+"):
+                        sub_argv.append(words[j])
+                        j += 1
+                    if sub_argv and _argv_invokes_node_or_npm(sub_argv, fail_on_dynamic_cmd=fail_on_dynamic_cmd, depth=depth + 1):
+                        return True
+                j += 1
+            return False
+        if base in _AWK_BINS:
+            joined = " ".join(words[i + 1:])
+            if re.search(r"\bsystem\s*\(", joined) or re.search(r"\|\s*[\"'][^\"']*(?:node|npm|npx|yarn|pnpm|corepack)", joined):
+                if re.search(r"\b(?:node|npm|npx|yarn|pnpm|corepack)\b", joined) or fail_on_dynamic_cmd:
+                    return True
+            return False
+        if base in _PERL_RUBY_BINS:
+            joined = " ".join(words[i + 1:])
+            if re.search(r"\b(?:system|exec|open|qx)\b|`", joined):
+                if re.search(r"\b(?:node|npm|npx|yarn|pnpm|corepack)\b", joined) or fail_on_dynamic_cmd:
+                    return True
+            return False
         if base in _SH_BINS:
-            c_str = _sh_c_command_string(words[i + 1:])
-            if c_str is not None:
-                if _script_invokes_node_or_npm(c_str, depth=depth + 1):
+            c_idx = _sh_c_command_index(words[i + 1:])
+            if c_idx is not None:
+                abs_c = i + 1 + c_idx
+                if swords is not None and abs_c < len(swords) and swords[abs_c].has_unquoted_dollar and fail_on_dynamic_cmd:
+                    return True
+                if _script_invokes_node_or_npm(words[abs_c], fail_on_dynamic_cmd=fail_on_dynamic_cmd, depth=depth + 1):
                     return True
             if swords is not None:
                 for sw in swords[i + 1:]:
                     for inner in sw.proc_subs:
+                        if fail_on_dynamic_cmd:
+                            return True
                         for sub_pipe in _parse_shell_pipelines(inner):
                             for sub_cmd in sub_pipe:
-                                if _output_producer_invokes_node(sub_cmd, depth + 1):
+                                if _output_producer_invokes_node(sub_cmd, fail_on_dynamic_cmd, depth + 1):
                                     return True
             if redirs:
                 for op, target in redirs:
                     if op.endswith("<<<"):
-                        if target.has_unquoted_dollar or _script_invokes_node_or_npm(target.value, depth=depth + 1):
+                        if target.has_unquoted_dollar or _script_invokes_node_or_npm(
+                            target.value, fail_on_dynamic_cmd=fail_on_dynamic_cmd, depth=depth + 1
+                        ):
                             return True
-                    elif op.endswith("<") and target.proc_subs:
-                        for inner in target.proc_subs:
-                            for sub_pipe in _parse_shell_pipelines(inner):
-                                for sub_cmd in sub_pipe:
-                                    if _output_producer_invokes_node(sub_cmd, depth + 1):
-                                        return True
+                    elif c_idx is None and (op.endswith("<&") or op.endswith("<")):
+                        # Fail closed on fd-duplication or input redirection into a shell (`sh <&3`, `bash < ...`).
+                        return True
             if heredocs:
                 for _quoted, body in heredocs:
-                    if _script_invokes_node_or_npm(body, depth=depth + 1):
+                    if _script_invokes_node_or_npm(body, fail_on_dynamic_cmd=fail_on_dynamic_cmd, depth=depth + 1):
                         return True
-            if c_str is None and upstream is not None:
-                if _output_producer_invokes_node(upstream, depth + 1):
-                    return True
+            if c_idx is None and (piped_in or upstream is not None):
+                # Fail closed whenever ANY command/subshell/brace/pipeline pipes stdin into a shell!
+                return True
             return False
         if base.startswith("python"):
             j = i + 1
+            saw_code_or_mod = False
+            saw_script = False
             while j < len(words):
                 arg = words[j]
-                if arg == "-c" and j + 1 < len(words):
-                    py_code = words[j + 1]
-                    if _text_may_use_node(py_code):
-                        try:
-                            if _module_node_scopes(ast.parse(py_code)):
-                                return True
-                        except SyntaxError:
-                            pass
+                if arg == "--":
+                    j += 1
                     break
-                if arg.startswith("-"):
+                if arg == "-":
+                    break  # explicit stdin script
+                if arg.startswith("--"):
+                    if arg == "--check-hash-based-pycs" and j + 1 < len(words):
+                        j += 2
+                        continue
                     j += 1
                     continue
+                if arg.startswith("-") and len(arg) > 1:
+                    flags = arg[1:]
+                    k = 0
+                    while k < len(flags):
+                        f = flags[k]
+                        if f == "c":
+                            saw_code_or_mod = True
+                            rest_c = flags[k + 1:]
+                            if rest_c:
+                                py_code = rest_c
+                                code_word = swords[j] if (swords is not None and j < len(swords)) else None
+                            elif j + 1 < len(words):
+                                py_code = words[j + 1]
+                                code_word = swords[j + 1] if (swords is not None and j + 1 < len(swords)) else None
+                            else:
+                                return True
+                            if code_word is not None and code_word.has_unquoted_dollar and fail_on_dynamic_cmd:
+                                return True
+                            if _python_snippet_invokes_node(py_code):
+                                return True
+                            return False
+                        if f == "m":
+                            saw_code_or_mod = True
+                            return False
+                        if f in ("W", "X", "Q"):
+                            if k + 1 < len(flags):
+                                j += 1
+                            elif j + 1 < len(words):
+                                j += 2
+                            else:
+                                j += 1
+                            break
+                        k += 1
+                    else:
+                        j += 1
+                    continue
+                saw_script = True
                 break
+            if not saw_code_or_mod and not saw_script:
+                # `python3` reading stdin via heredoc, here-string, input redir, or pipe!
+                if heredocs:
+                    for _quoted, body in heredocs:
+                        if _python_snippet_invokes_node(body):
+                            return True
+                if redirs:
+                    for op, target in redirs:
+                        if op.endswith("<<<"):
+                            if target.has_unquoted_dollar or _python_snippet_invokes_node(target.value):
+                                return True
+                        elif op.endswith("<&") or op.endswith("<"):
+                            return True
+                if piped_in or upstream is not None:
+                    return True
             return False
         return False
     return False
 
 
-def _output_producer_invokes_node(cmd: _ShellCmd, depth: int) -> bool:
-    """When `cmd` feeds stdin into a shell (`echo "npm ci" | bash`, `cat <<EOF | sh`, `. <(echo "npm ci")`),
+def _output_producer_invokes_node(cmd: _ShellCmd, fail_on_dynamic_cmd: bool, depth: int) -> bool:
+    """When `cmd` feeds stdin into a shell/source (`echo "npm ci" | bash`, `. <(echo "npm ci")`),
     check whether its produced text invokes Node/npm/npx."""
     if not cmd.words:
         return False
@@ -1764,16 +2494,18 @@ def _output_producer_invokes_node(cmd: _ShellCmd, depth: int) -> bool:
     base = os.path.basename(vals[i])
     if base in ("echo", "printf"):
         for w in cmd.words[i + 1:]:
-            if _script_invokes_node_or_npm(w.value, depth=depth + 1):
+            if _script_invokes_node_or_npm(w.value, fail_on_dynamic_cmd=fail_on_dynamic_cmd, depth=depth + 1):
                 return True
-        if _script_invokes_node_or_npm(" ".join(vals[i + 1:]), depth=depth + 1):
+        if _script_invokes_node_or_npm(" ".join(vals[i + 1:]), fail_on_dynamic_cmd=fail_on_dynamic_cmd, depth=depth + 1):
             return True
     if base == "cat":
         for _quoted, body in cmd.heredocs:
-            if _script_invokes_node_or_npm(body, depth=depth + 1):
+            if _script_invokes_node_or_npm(body, fail_on_dynamic_cmd=fail_on_dynamic_cmd, depth=depth + 1):
                 return True
         for op, target in cmd.redirs:
-            if op.endswith("<<<") and _script_invokes_node_or_npm(target.value, depth=depth + 1):
+            if op.endswith("<<<") and _script_invokes_node_or_npm(
+                target.value, fail_on_dynamic_cmd=fail_on_dynamic_cmd, depth=depth + 1
+            ):
                 return True
     return False
 
@@ -1787,10 +2519,10 @@ def _expand_shell_vars(text: str, env_vars: dict[str, str]) -> str:
     return re.sub(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)", _sub, text)
 
 
-def _script_invokes_node_or_npm(script: str, depth: int = 0) -> bool:
+def _script_invokes_node_or_npm(script: str, *, fail_on_dynamic_cmd: bool = False, depth: int = 0) -> bool:
     """Parse a shell script and return True if ANY command, assignment RHS substitution, redirection,
     here-string, heredoc, process substitution, pipeline-into-shell, `eval`, `env -S`, shell variable
-    command expansion, or wrapper invokes Node/npm/npx/yarn/pnpm/corepack."""
+    command expansion, inline python/awk/perl/find, or wrapper invokes Node/npm/npx/yarn/pnpm/corepack."""
     if depth > 10:
         return True
     env_vars: dict[str, str] = {}
@@ -1798,19 +2530,24 @@ def _script_invokes_node_or_npm(script: str, depth: int = 0) -> bool:
         for idx, cmd in enumerate(pipeline):
             # 1. Inspect ALL command/process substitutions FIRST (before skipping VAR=... assignments!).
             for sub in cmd.subs:
-                if _script_invokes_node_or_npm(sub, depth=depth + 1):
+                if _script_invokes_node_or_npm(sub, fail_on_dynamic_cmd=fail_on_dynamic_cmd, depth=depth + 1):
                     return True
-            # Track simple shell variable assignments (`CMD=npm`, `BIN="node"`) across commands.
+            # Track simple shell variable assignments (`CMD=npm`, `export CMD=npm`, `declare CMD=npm`).
             vals = [w.value for w in cmd.words]
-            if vals and all(re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", v) for v in vals):
-                for v in vals:
+            assign_start = 0
+            if vals and vals[0] in ("export", "declare", "readonly", "local", "typeset"):
+                assign_start = 1
+                while assign_start < len(vals) and vals[assign_start].startswith("-"):
+                    assign_start += 1
+            if assign_start < len(vals) and all(re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", v) for v in vals[assign_start:]):
+                for v in vals[assign_start:]:
                     k, val = v.split("=", 1)
                     env_vars[k] = _expand_shell_vars(val, env_vars)
-            # 2. Expand known shell variables at command position when present (e.g. `CMD=npm; $CMD ci`).
+            # 2. Expand known shell variables when present (e.g. `CMD=npm; $CMD ci`).
             expanded_vals = [_expand_shell_vars(v, env_vars) if w.has_unquoted_dollar else v
                              for v, w in zip(vals, cmd.words)]
             if expanded_vals != vals and expanded_vals:
-                if _script_invokes_node_or_npm(" ".join(expanded_vals), depth=depth + 1):
+                if _script_invokes_node_or_npm(" ".join(expanded_vals), fail_on_dynamic_cmd=fail_on_dynamic_cmd, depth=depth + 1):
                     return True
             # 3. Inspect command invocation, wrappers, eval, sh/bash -c / <<< / heredocs / piped stdin.
             upstream = pipeline[idx - 1] if idx > 0 else None
@@ -1820,6 +2557,8 @@ def _script_invokes_node_or_npm(script: str, depth: int = 0) -> bool:
                 redirs=cmd.redirs,
                 heredocs=cmd.heredocs,
                 upstream=upstream,
+                piped_in=cmd.piped_in,
+                fail_on_dynamic_cmd=fail_on_dynamic_cmd,
                 depth=depth,
             ):
                 return True
@@ -1831,7 +2570,7 @@ def _suite_runs_node_or_npm(suite_block: str) -> bool:
         script = step.get("run")
         if not isinstance(script, str) or not script:
             continue
-        if _script_invokes_node_or_npm(script):
+        if _script_invokes_node_or_npm(script, fail_on_dynamic_cmd=True):
             return True
     return False
 
@@ -1954,9 +2693,25 @@ class ShippingRuntimes(unittest.TestCase):
             run_plain.rstrip("\n") + " >| --database-only\n",
             '        run: |\n          > --database-only python3 road/suite.py run --tree . --job "$GROUP" --workers 2\n',
             '        run: python3 road/suite.py run --tree --database-only --job "$GROUP" --workers 2\n',
+            '        run: |\n          python3 -c "-1;import sys;sys.exit(0)" road/suite.py run --database-only\n',
+            '        run: |\n          false && python3 road/suite.py run --tree . --job "$GROUP" --workers 2 --database-only\n          bash -c \'python3 road/suite.py run --tree . --job "$GROUP" --workers 2\'\n',
+            '        run: |\n          if false; then python3 road/suite.py run --tree . --job "$GROUP" --workers 2 --database-only; fi\n',
+            "        run: |\n          python3 road/suite.py run --tree . --job \"$GROUP\" --workers 2 $'\\'' # ' --database-only\n",
         ):
             with self.subTest(fake_flag=fake_flag), self.assertRaises(AssertionError):
                 self._assert_workflow_runtimes(post_patch.replace(run_db, fake_flag, 1))
+
+        # Separate step invoking road/suite.py run via bash -c alongside valid --database-only must FAIL.
+        hidden_suite_run = post_patch.replace(
+            "      - name: Pull the test database's image\n",
+            "      - name: Hidden full run\n"
+            "        run: |\n"
+            "          bash -c 'python3 road/suite.py run --tree . --job \"$GROUP\" --workers 2'\n"
+            "      - name: Pull the test database's image\n",
+            1,
+        )
+        with self.assertRaises(AssertionError):
+            self._assert_workflow_runtimes(hidden_suite_run)
 
         # Valid YAML folded scalar (`run: >`) with --database-only must PASS.
         folded_db = (
@@ -2030,6 +2785,44 @@ class ShippingRuntimes(unittest.TestCase):
             '        run: bash < <(echo "npm ci")\n',
             '        run: "CMD=npm; $CMD ci"\n',
             '        run: "python3 -c \\"import subprocess; subprocess.run([\'npm\', \'ci\'])\\""\n',
+            # P0-2: ANSI-C inside $(...) and case inside $(...)
+            "        run: |\n          V=\"$(echo $'\\')' ; npm --version)\"\n",
+            '        run: |\n          V="$(case x in x) npm --version;; esac)"\n',
+            # P0-2: python3 attached -c, combined -Bc, -W/-X/-Q flags, heredoc, here-string, pipe, concat
+            "        run: |\n          python3 -c\"import subprocess; subprocess.run(['n'+'pm', '--version'])\"\n",
+            "        run: |\n          python3 -Bc \"import subprocess; subprocess.run(['n'+'pm', '--version'])\"\n",
+            "        run: |\n          python3 -W ignore -c \"import subprocess; subprocess.run(['npm', '--version'])\"\n",
+            "        run: |\n          python3 -X utf8 -c \"import subprocess; subprocess.run(['npm', '--version'])\"\n",
+            "        run: |\n          python3 - <<EOF\n          import subprocess; subprocess.run(['npm', '--version'])\n          EOF\n",
+            "        run: |\n          python3 <<< \"import subprocess; subprocess.run(['npm', '--version'])\"\n",
+            "        run: |\n          echo \"import subprocess; subprocess.run(['npm', '--version'])\" | python3\n",
+            # P0-2: bash -O/+O, env -S flags, exec -ca, xargs long flags, pipelines/fd redir into shells
+            '        run: bash -O extglob -c "npm --version"\n',
+            '        run: bash -eO extglob -c "npm --version"\n',
+            '        run: env -S "-u FOO npm --version"\n',
+            "        run: exec -ca fake npm --version\n",
+            "        run: echo --version | xargs --max-args 1 npm\n",
+            "        run: echo --version | xargs --replace {} npm {}\n",
+            '        run: |\n          (echo "npm --version") | bash\n',
+            '        run: |\n          { echo "npm --version"; } | bash\n',
+            '        run: |\n          echo "npm --version" | cat | bash\n',
+            '        run: |\n          echo "npm --version" | tee /dev/null | bash\n',
+            '        run: |\n          exec 3<<<"npm --version"\n          sh <&3\n',
+            # P0-2: find -exec, awk system, perl -e, $(which node), $(type -P node)
+            "        run: find . -maxdepth 0 -exec node -v \\;\n",
+            "        run: |\n          awk 'BEGIN{system(\"node -v\")}'\n",
+            "        run: |\n          perl -e 'system(\"node\", \"-v\")'\n",
+            "        run: $(which node) -v\n",
+            "        run: $(type -P node) -v\n",
+            # P0-2: export/declare/for/set/read/parameter-expansion dynamic command words
+            "        run: |\n          export CMD=npm\n          $CMD --version\n",
+            "        run: |\n          declare CMD=npm\n          $CMD --version\n",
+            "        run: |\n          for x in npm; do $x --version; done\n",
+            "        run: |\n          set -- npm\n          \"$@\" --version\n",
+            "        run: |\n          read CMD <<< npm\n          $CMD --version\n",
+            "        run: |\n          ${CMD:-npm} --version\n",
+            "        run: |\n          CMD=xnpm\n          ${CMD:1} --version\n",
+            "        run: |\n          A=npm; P=A\n          ${!P} --version\n",
         ):
             with self.subTest(bad_run=bad_run):
                 injected = post_patch.replace(
@@ -2300,6 +3093,146 @@ class ShippingRuntimes(unittest.TestCase):
 
             self.assertEqual(_db_modules_requiring_node(root), sorted(cases))
 
+    def test_node_detector_catches_p0_3_aliased_stdlib_mock_escapes_folding_and_multihop_reexports(self):
+        """Regression witnesses for local-Attacker P0-3 (all aliased stdlib, dynamic getattr/importlib,
+        non-isolating mocks, nested def/container escapes, constant folding, all-returns, inheritance,
+        and multi-hop re-exports)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            tests = root / "packages" / "spine" / "tests"
+            tools = root / "tools"
+            for d in (tests, tools):
+                d.mkdir(parents=True, exist_ok=True)
+            for p in (root / "packages", root / "packages" / "spine", tests, tools):
+                (p / "__init__.py").write_text("", encoding="utf-8")
+            (tests / "db_util.py").write_text("TENANT = '00000000-0000-4000-8000-000000000001'\n", encoding="utf-8")
+
+            (tools / "m.py").write_text(
+                "import subprocess\n"
+                "def go(): return subprocess.run(['node', '-v'])\n"
+                "def safe(): return 1\n",
+                encoding="utf-8",
+            )
+            # 2-hop function re-export: m -> reexport_a -> reexport_b
+            (tools / "reexport_a.py").write_text("from tools.m import go\n", encoding="utf-8")
+            (tools / "reexport_b.py").write_text("from tools.reexport_a import go\n", encoding="utf-8")
+            # 2-hop constant re-export (no literal 'node' in consts_raw!)
+            (tools / "consts_raw.py").write_text("CMD = ['no' + 'de', '-v']\n", encoding="utf-8")
+            (tools / "creexport_a.py").write_text("from tools.consts_raw import CMD\n", encoding="utf-8")
+            (tools / "creexport_b.py").write_text("from tools.creexport_a import CMD\n", encoding="utf-8")
+            # Multiple returns (second return is Node!) + local vars inside helper
+            (tools / "multi_ret.py").write_text(
+                "import subprocess\n"
+                "def pick(flag):\n"
+                "    if flag:\n"
+                "        return ['echo', 'ok']\n"
+                "    part = 'no'\n"
+                "    return [part + 'de', '-v']\n"
+                "def go(flag): return subprocess.run(pick(flag))\n",
+                encoding="utf-8",
+            )
+            # Subclass inheriting class attr + @classmethod / @staticmethod
+            (tools / "inherit_mod.py").write_text(
+                "import subprocess\n"
+                "class Base:\n"
+                "    BIN = 'no' + 'de'\n"
+                "class Sub(Base):\n"
+                "    @classmethod\n"
+                "    def run_cls(cls): return subprocess.run([cls.BIN, '-v'])\n"
+                "    @staticmethod\n"
+                "    def run_static(): return subprocess.run([Base.BIN, '-v'])\n",
+                encoding="utf-8",
+            )
+
+            cases = {
+                # Aliased stdlib from-imports & local bindings & getattr
+                "test_db_alias_run": "from subprocess import run as r\nclass T(unittest.TestCase):\n    def test_x(self): r(['no' + 'de', '-v'])\n",
+                "test_db_alias_which": "from shutil import which as w\nclass T(unittest.TestCase):\n    def test_x(self): w('no' + 'de')\n",
+                "test_db_alias_system": "from os import system as s\nclass T(unittest.TestCase):\n    def test_x(self): s('no' + 'de -v')\n",
+                "test_db_alias_popen": "from os import popen as p\nclass T(unittest.TestCase):\n    def test_x(self): p('n' + 'pm -v')\n",
+                "test_db_alias_async": "from asyncio import create_subprocess_exec as cse\nclass T(unittest.TestCase):\n    async def test_x(self): await cse('no' + 'de', '-v')\n",
+                "test_db_local_bind": "import subprocess\nclass T(unittest.TestCase):\n    def test_x(self):\n        fn = subprocess.run\n        fn(['no' + 'de', '-v'])\n",
+                "test_db_getattr_stdlib": "import subprocess\nclass T(unittest.TestCase):\n    def test_x(self): getattr(subprocess, 'run')(['no' + 'de', '-v'])\n",
+                "test_db_importlib_mod": "import importlib\nclass T(unittest.TestCase):\n    def test_x(self):\n        mod = importlib.import_module('tools.m')\n        mod.go()\n",
+                "test_db_dunder_import": "class T(unittest.TestCase):\n    def test_x(self):\n        mod = __import__('tools.m', fromlist=['go'])\n        mod.go()\n",
+                "test_db_importlib_stdlib_subprocess": "import importlib\nclass T(unittest.TestCase):\n    def test_x(self):\n        sp = importlib.import_module('sub' + 'process')\n        sp.run(['no' + 'de', '-v'])\n",
+                "test_db_importlib_local_var": "import importlib\nclass T(unittest.TestCase):\n    def test_x(self):\n        name = 'tools.' + 'm'\n        mod = importlib.import_module(name)\n        mod.go()\n",
+                # Non-isolating patches (wraps=, side_effect=subprocess.run, wrong-module create=True)
+                "test_db_patch_wraps": (
+                    "import subprocess\nfrom unittest.mock import patch\nfrom tools import m\n"
+                    "class T(unittest.TestCase):\n    def test_x(self):\n"
+                    "        with patch('subprocess.run', wraps=subprocess.run):\n            m.go()\n"
+                ),
+                "test_db_patch_real_side_effect": (
+                    "import subprocess\nfrom unittest.mock import patch\nfrom tools import m\n"
+                    "class T(unittest.TestCase):\n    def test_x(self):\n"
+                    "        with patch('subprocess.run', side_effect=subprocess.run):\n            m.go()\n"
+                ),
+                "test_db_patch_wrong_module_create": (
+                    "from unittest.mock import patch\nfrom tools import m\n"
+                    "class T(unittest.TestCase):\n    def test_x(self):\n"
+                    "        with patch('packages.spine.tests.db_util.subprocess.run', create=True):\n            m.go()\n"
+                ),
+                # Mock escapes: nested def, lambda, container, self.fn, partial inside with
+                "test_db_escape_nested_def": (
+                    "from unittest.mock import patch\nfrom tools import m\n"
+                    "class T(unittest.TestCase):\n    def test_x(self):\n"
+                    "        with patch('subprocess.run'):\n            def later(): return m.go()\n        later()\n"
+                ),
+                "test_db_escape_lambda": (
+                    "from unittest.mock import patch\nfrom tools import m\n"
+                    "class T(unittest.TestCase):\n    def test_x(self):\n"
+                    "        with patch('subprocess.run'):\n            f = lambda: m.go()\n        f()\n"
+                ),
+                "test_db_escape_container": (
+                    "from unittest.mock import patch\nfrom tools import m\n"
+                    "class T(unittest.TestCase):\n    def test_x(self):\n"
+                    "        with patch('subprocess.run'):\n            box = [m.go]\n        box[0]()\n"
+                ),
+                "test_db_escape_self_attr": (
+                    "from unittest.mock import patch\nfrom tools import m\n"
+                    "class T(unittest.TestCase):\n    def test_x(self):\n"
+                    "        with patch('subprocess.run'):\n            self.fn = m.go\n        self.fn()\n"
+                ),
+                "test_db_escape_partial": (
+                    "import functools\nfrom unittest.mock import patch\nfrom tools import m\n"
+                    "class T(unittest.TestCase):\n    def test_x(self):\n"
+                    "        with patch('subprocess.run'):\n            p = functools.partial(m.go)\n        p()\n"
+                ),
+                # Constant folding without raw literal 'node' / 'npm'
+                "test_db_fold_concat": "import subprocess\nclass T(unittest.TestCase):\n    def test_x(self): subprocess.run(['no' + 'de', '-v'])\n",
+                "test_db_fold_fstring": "import subprocess\nclass T(unittest.TestCase):\n    def test_x(self): subprocess.run([f\"{'no'}{'de'}\", '-v'])\n",
+                "test_db_fold_join": "import subprocess\nclass T(unittest.TestCase):\n    def test_x(self): subprocess.run([''.join(['n', 'o', 'd', 'e']), '-v'])\n",
+                "test_db_fold_path_div": "from pathlib import Path\nimport subprocess\nclass T(unittest.TestCase):\n    def test_x(self): subprocess.run([str(Path('/usr/bin') / ('no' + 'de')), '-v'])\n",
+                "test_db_fold_env_default": "import os, subprocess\nclass T(unittest.TestCase):\n    def test_x(self): subprocess.run([os.environ.get('NODE_BIN', 'no' + 'de'), '-v'])\n",
+                "test_db_fold_listcomp": "import subprocess\nclass T(unittest.TestCase):\n    def test_x(self): subprocess.run([''.join([c for c in ['n', 'o', 'd', 'e']]), '-v'])\n",
+                # Multi-return helper, inheritance, 2-hop re-exports
+                "test_db_multi_return": "from tools import multi_ret\nclass T(unittest.TestCase):\n    def test_x(self): multi_ret.go(False)\n",
+                "test_db_inherit_cls": "from tools import inherit_mod\nclass T(unittest.TestCase):\n    def test_x(self): inherit_mod.Sub.run_cls()\n",
+                "test_db_inherit_static": "from tools import inherit_mod\nclass T(unittest.TestCase):\n    def test_x(self): inherit_mod.Sub.run_static()\n",
+                "test_db_reexport_2hop_fn": "from tools.reexport_b import go\nclass T(unittest.TestCase):\n    def test_x(self): go()\n",
+                "test_db_reexport_2hop_const": "import subprocess\nfrom tools.creexport_b import CMD\nclass T(unittest.TestCase):\n    def test_x(self): subprocess.run(CMD)\n",
+            }
+            for name, body in cases.items():
+                (tests / f"{name}.py").write_text(
+                    "import unittest\nfrom packages.spine.tests import db_util\n" + body,
+                    encoding="utf-8",
+                )
+
+            # Negative control: clean global patch of subprocess.run with immediate call stays allowed.
+            (tests / "test_db_clean_mock_call.py").write_text(
+                "import unittest\nfrom unittest.mock import patch\n"
+                "from packages.spine.tests import db_util\n"
+                "from tools import m\n"
+                "class T(unittest.TestCase):\n"
+                "    def test_x(self):\n"
+                "        with patch('subprocess.run'):\n"
+                "            m.go()\n",
+                encoding="utf-8",
+            )
+
+            self.assertEqual(_db_modules_requiring_node(root), sorted(cases))
+
     def test_node_detector_catches_r2_constants_imports_indirect_mocks_os_exec_and_hardened_shell(self):
         """Regression witnesses for Side-Kick R2 Finding 3 (all 14+ non-walled DB test AST bypass shapes)."""
         with tempfile.TemporaryDirectory() as tmp:
@@ -2456,6 +3389,146 @@ class ShippingRuntimes(unittest.TestCase):
                 "from .node_helper import safe_test_helper\n"
                 "class T(unittest.TestCase):\n"
                 "    def test_x(self): safe_test_helper()\n",
+                encoding="utf-8",
+            )
+
+            self.assertEqual(_db_modules_requiring_node(root), sorted(cases))
+
+    def test_node_detector_catches_p0_3_aliased_stdlib_mock_escapes_folding_and_multihop_reexports(self):
+        """Regression witnesses for local-Attacker P0-3 (all aliased stdlib, dynamic getattr/importlib,
+        non-isolating mocks, nested def/container escapes, constant folding, all-returns, inheritance,
+        and multi-hop re-exports)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            tests = root / "packages" / "spine" / "tests"
+            tools = root / "tools"
+            for d in (tests, tools):
+                d.mkdir(parents=True, exist_ok=True)
+            for p in (root / "packages", root / "packages" / "spine", tests, tools):
+                (p / "__init__.py").write_text("", encoding="utf-8")
+            (tests / "db_util.py").write_text("TENANT = '00000000-0000-4000-8000-000000000001'\n", encoding="utf-8")
+
+            (tools / "m.py").write_text(
+                "import subprocess\n"
+                "def go(): return subprocess.run(['node', '-v'])\n"
+                "def safe(): return 1\n",
+                encoding="utf-8",
+            )
+            # 2-hop function re-export: m -> reexport_a -> reexport_b
+            (tools / "reexport_a.py").write_text("from tools.m import go\n", encoding="utf-8")
+            (tools / "reexport_b.py").write_text("from tools.reexport_a import go\n", encoding="utf-8")
+            # 2-hop constant re-export (no literal 'node' in consts_raw!)
+            (tools / "consts_raw.py").write_text("CMD = ['no' + 'de', '-v']\n", encoding="utf-8")
+            (tools / "creexport_a.py").write_text("from tools.consts_raw import CMD\n", encoding="utf-8")
+            (tools / "creexport_b.py").write_text("from tools.creexport_a import CMD\n", encoding="utf-8")
+            # Multiple returns (second return is Node!) + local vars inside helper
+            (tools / "multi_ret.py").write_text(
+                "import subprocess\n"
+                "def pick(flag):\n"
+                "    if flag:\n"
+                "        return ['echo', 'ok']\n"
+                "    part = 'no'\n"
+                "    return [part + 'de', '-v']\n"
+                "def go(flag): return subprocess.run(pick(flag))\n",
+                encoding="utf-8",
+            )
+            # Subclass inheriting class attr + @classmethod / @staticmethod
+            (tools / "inherit_mod.py").write_text(
+                "import subprocess\n"
+                "class Base:\n"
+                "    BIN = 'no' + 'de'\n"
+                "class Sub(Base):\n"
+                "    @classmethod\n"
+                "    def run_cls(cls): return subprocess.run([cls.BIN, '-v'])\n"
+                "    @staticmethod\n"
+                "    def run_static(): return subprocess.run([Base.BIN, '-v'])\n",
+                encoding="utf-8",
+            )
+
+            cases = {
+                # Aliased stdlib from-imports & local bindings & getattr
+                "test_db_alias_run": "from subprocess import run as r\nclass T(unittest.TestCase):\n    def test_x(self): r(['no' + 'de', '-v'])\n",
+                "test_db_alias_which": "from shutil import which as w\nclass T(unittest.TestCase):\n    def test_x(self): w('no' + 'de')\n",
+                "test_db_alias_system": "from os import system as s\nclass T(unittest.TestCase):\n    def test_x(self): s('no' + 'de -v')\n",
+                "test_db_alias_popen": "from os import popen as p\nclass T(unittest.TestCase):\n    def test_x(self): p('n' + 'pm -v')\n",
+                "test_db_alias_async": "from asyncio import create_subprocess_exec as cse\nclass T(unittest.TestCase):\n    async def test_x(self): await cse('no' + 'de', '-v')\n",
+                "test_db_local_bind": "import subprocess\nclass T(unittest.TestCase):\n    def test_x(self):\n        fn = subprocess.run\n        fn(['no' + 'de', '-v'])\n",
+                "test_db_getattr_stdlib": "import subprocess\nclass T(unittest.TestCase):\n    def test_x(self): getattr(subprocess, 'run')(['no' + 'de', '-v'])\n",
+                "test_db_importlib_mod": "import importlib\nclass T(unittest.TestCase):\n    def test_x(self):\n        mod = importlib.import_module('tools.m')\n        mod.go()\n",
+                "test_db_dunder_import": "class T(unittest.TestCase):\n    def test_x(self):\n        mod = __import__('tools.m', fromlist=['go'])\n        mod.go()\n",
+                "test_db_importlib_stdlib_subprocess": "import importlib\nclass T(unittest.TestCase):\n    def test_x(self):\n        sp = importlib.import_module('sub' + 'process')\n        sp.run(['no' + 'de', '-v'])\n",
+                "test_db_importlib_local_var": "import importlib\nclass T(unittest.TestCase):\n    def test_x(self):\n        name = 'tools.' + 'm'\n        mod = importlib.import_module(name)\n        mod.go()\n",
+                # Non-isolating patches (wraps=, side_effect=subprocess.run, wrong-module create=True)
+                "test_db_patch_wraps": (
+                    "import subprocess\nfrom unittest.mock import patch\nfrom tools import m\n"
+                    "class T(unittest.TestCase):\n    def test_x(self):\n"
+                    "        with patch('subprocess.run', wraps=subprocess.run):\n            m.go()\n"
+                ),
+                "test_db_patch_real_side_effect": (
+                    "import subprocess\nfrom unittest.mock import patch\nfrom tools import m\n"
+                    "class T(unittest.TestCase):\n    def test_x(self):\n"
+                    "        with patch('subprocess.run', side_effect=subprocess.run):\n            m.go()\n"
+                ),
+                "test_db_patch_wrong_module_create": (
+                    "from unittest.mock import patch\nfrom tools import m\n"
+                    "class T(unittest.TestCase):\n    def test_x(self):\n"
+                    "        with patch('packages.spine.tests.db_util.subprocess.run', create=True):\n            m.go()\n"
+                ),
+                # Mock escapes: nested def, lambda, container, self.fn, partial inside with
+                "test_db_escape_nested_def": (
+                    "from unittest.mock import patch\nfrom tools import m\n"
+                    "class T(unittest.TestCase):\n    def test_x(self):\n"
+                    "        with patch('subprocess.run'):\n            def later(): return m.go()\n        later()\n"
+                ),
+                "test_db_escape_lambda": (
+                    "from unittest.mock import patch\nfrom tools import m\n"
+                    "class T(unittest.TestCase):\n    def test_x(self):\n"
+                    "        with patch('subprocess.run'):\n            f = lambda: m.go()\n        f()\n"
+                ),
+                "test_db_escape_container": (
+                    "from unittest.mock import patch\nfrom tools import m\n"
+                    "class T(unittest.TestCase):\n    def test_x(self):\n"
+                    "        with patch('subprocess.run'):\n            box = [m.go]\n        box[0]()\n"
+                ),
+                "test_db_escape_self_attr": (
+                    "from unittest.mock import patch\nfrom tools import m\n"
+                    "class T(unittest.TestCase):\n    def test_x(self):\n"
+                    "        with patch('subprocess.run'):\n            self.fn = m.go\n        self.fn()\n"
+                ),
+                "test_db_escape_partial": (
+                    "import functools\nfrom unittest.mock import patch\nfrom tools import m\n"
+                    "class T(unittest.TestCase):\n    def test_x(self):\n"
+                    "        with patch('subprocess.run'):\n            p = functools.partial(m.go)\n        p()\n"
+                ),
+                # Constant folding without raw literal 'node' / 'npm'
+                "test_db_fold_concat": "import subprocess\nclass T(unittest.TestCase):\n    def test_x(self): subprocess.run(['no' + 'de', '-v'])\n",
+                "test_db_fold_fstring": "import subprocess\nclass T(unittest.TestCase):\n    def test_x(self): subprocess.run([f\"{'no'}{'de'}\", '-v'])\n",
+                "test_db_fold_join": "import subprocess\nclass T(unittest.TestCase):\n    def test_x(self): subprocess.run([''.join(['n', 'o', 'd', 'e']), '-v'])\n",
+                "test_db_fold_path_div": "from pathlib import Path\nimport subprocess\nclass T(unittest.TestCase):\n    def test_x(self): subprocess.run([str(Path('/usr/bin') / ('no' + 'de')), '-v'])\n",
+                "test_db_fold_env_default": "import os, subprocess\nclass T(unittest.TestCase):\n    def test_x(self): subprocess.run([os.environ.get('NODE_BIN', 'no' + 'de'), '-v'])\n",
+                "test_db_fold_listcomp": "import subprocess\nclass T(unittest.TestCase):\n    def test_x(self): subprocess.run([''.join([c for c in ['n', 'o', 'd', 'e']]), '-v'])\n",
+                # Multi-return helper, inheritance, 2-hop re-exports
+                "test_db_multi_return": "from tools import multi_ret\nclass T(unittest.TestCase):\n    def test_x(self): multi_ret.go(False)\n",
+                "test_db_inherit_cls": "from tools import inherit_mod\nclass T(unittest.TestCase):\n    def test_x(self): inherit_mod.Sub.run_cls()\n",
+                "test_db_inherit_static": "from tools import inherit_mod\nclass T(unittest.TestCase):\n    def test_x(self): inherit_mod.Sub.run_static()\n",
+                "test_db_reexport_2hop_fn": "from tools.reexport_b import go\nclass T(unittest.TestCase):\n    def test_x(self): go()\n",
+                "test_db_reexport_2hop_const": "import subprocess\nfrom tools.creexport_b import CMD\nclass T(unittest.TestCase):\n    def test_x(self): subprocess.run(CMD)\n",
+            }
+            for name, body in cases.items():
+                (tests / f"{name}.py").write_text(
+                    "import unittest\nfrom packages.spine.tests import db_util\n" + body,
+                    encoding="utf-8",
+                )
+
+            # Negative control: clean global patch of subprocess.run with immediate call stays allowed.
+            (tests / "test_db_clean_mock_call.py").write_text(
+                "import unittest\nfrom unittest.mock import patch\n"
+                "from packages.spine.tests import db_util\n"
+                "from tools import m\n"
+                "class T(unittest.TestCase):\n"
+                "    def test_x(self):\n"
+                "        with patch('subprocess.run'):\n"
+                "            m.go()\n",
                 encoding="utf-8",
             )
 

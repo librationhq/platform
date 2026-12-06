@@ -522,6 +522,7 @@ def read_panel_arming(sources):
     global _ARMING_WORKER, _ARMING_WORKER_NODE
     node = shutil.which("node")
     if node is None:
+        _stop_arming_worker()
         raise RuntimeError("Node is required to parse the console reason gate")
     node_key = (node, os.path.realpath(node))
     if _ARMING_WORKER is None or _ARMING_WORKER.poll() is not None or _ARMING_WORKER_NODE != node_key:
@@ -555,7 +556,11 @@ def read_panel_arming(sources):
         detail = _drain_stderr(proc)
         _stop_arming_worker()
         raise RuntimeError(f"Could not run the console reason parser: {detail}")
-    answer = json.loads(line)
+    try:
+        answer = json.loads(line)
+    except json.JSONDecodeError:
+        _stop_arming_worker()
+        raise
     if "error" in answer:
         raise ValueError(answer["error"])
     return answer["panels"]
@@ -1112,6 +1117,36 @@ class ArmingWorkerLifecycle(unittest.TestCase):
             with patch.dict(os.environ, {"PATH": new_path}):
                 with self.assertRaisesRegex(RuntimeError, "FICTIONAL_BROKEN_PIPE_STDERR"):
                     read_panel_arming(big_sources)
+
+    def test_worker_is_stopped_when_node_disappears_from_path_or_emits_invalid_json(self):
+        sample = {"sample.tsx": "export function P() { return <button /> }\n"}
+        self.assertEqual(read_panel_arming(sample), {"sample.tsx": []})
+        warmed = _ARMING_WORKER
+        self.assertIsNotNone(warmed)
+
+        # Removing node from PATH must stop the previously warmed worker before raising.
+        with patch.object(shutil, "which", return_value=None):
+            with self.assertRaisesRegex(RuntimeError, "Node is required"):
+                read_panel_arming(sample)
+        self.assertIsNone(_ARMING_WORKER)
+        self.assertIsNotNone(warmed.poll())
+
+        # Malformed JSON from a worker must stop the worker before raising JSONDecodeError.
+        with tempfile.TemporaryDirectory() as fake_bin:
+            fake_node = pathlib.Path(fake_bin) / "node"
+            fake_node.write_text(
+                "#!/bin/sh\n"
+                "IFS= read -r _line\n"
+                "printf 'not-valid-json\\n'\n"
+                "sleep 30\n",
+                encoding="utf-8",
+            )
+            fake_node.chmod(0o755)
+            new_path = fake_bin + os.pathsep + os.environ.get("PATH", "")
+            with patch.dict(os.environ, {"PATH": new_path}):
+                with self.assertRaises(json.JSONDecodeError):
+                    read_panel_arming(sample)
+            self.assertIsNone(_ARMING_WORKER)
 
 
 if __name__ == "__main__":

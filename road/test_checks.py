@@ -2581,8 +2581,49 @@ def job_block(lines, key):
     return out
 
 
+def _decode_ansi_c(text):
+    """Decode bash `$'...'` ANSI-C escape sequences."""
+    out = []
+    simple = {"a": "\a", "b": "\b", "e": "\x1b", "E": "\x1b", "f": "\f", "n": "\n",
+              "r": "\r", "t": "\t", "v": "\v", "\\": "\\", "'": "'", '"': '"', "?": "?"}
+    i, n = 0, len(text)
+    while i < n:
+        if text[i] == "\\" and i + 1 < n:
+            nxt = text[i + 1]
+            if nxt in simple:
+                out.append(simple[nxt])
+                i += 2
+                continue
+            if nxt == "x":
+                m = re.match(r"[0-9A-Fa-f]{1,2}", text[i + 2:])
+                if m:
+                    out.append(chr(int(m.group(0), 16)))
+                    i += 2 + len(m.group(0))
+                    continue
+            if nxt in ("u", "U"):
+                width = 4 if nxt == "u" else 8
+                m = re.match(rf"[0-9A-Fa-f]{{1,{width}}}", text[i + 2:])
+                if m:
+                    try:
+                        out.append(chr(int(m.group(0), 16)))
+                    except ValueError:
+                        pass
+                    i += 2 + len(m.group(0))
+                    continue
+            if nxt in "01234567":
+                m = re.match(r"[0-7]{1,3}", text[i + 1:])
+                if m:
+                    out.append(chr(int(m.group(0), 8) & 0xFF))
+                    i += 1 + len(m.group(0))
+                    continue
+        out.append(text[i])
+        i += 1
+    return "".join(out)
+
+
 def _scan_dollar_paren(s, start):
     i, depth, in_sq, in_dq, word_start = start, 1, False, False, True
+    case_depth, in_case_pat = 0, False
     while i < len(s):
         ch = s[i]
         if in_sq:
@@ -2615,6 +2656,18 @@ def _scan_dollar_paren(s, start):
                 i += 1
             word_start = True
             continue
+        if ch == "$" and i + 1 < len(s) and s[i + 1] == "'":
+            i += 2
+            while i < len(s):
+                if s[i] == "\\" and i + 1 < len(s):
+                    i += 2
+                    continue
+                if s[i] == "'":
+                    i += 1
+                    break
+                i += 1
+            word_start = False
+            continue
         if ch == "'":
             in_sq, word_start = True, False
             i += 1
@@ -2627,15 +2680,42 @@ def _scan_dollar_paren(s, start):
             _, i = _scan_backtick(s, i + 1, False)
             word_start = False
             continue
+        if ch == ";" and i + 1 < len(s) and s[i + 1] == ";":
+            if case_depth > 0:
+                in_case_pat = True
+            i += 2
+            word_start = True
+            continue
+        if word_start and ch.isalpha():
+            m = re.match(r"[A-Za-z_][A-Za-z0-9_]*", s[i:])
+            if m and (i + len(m.group(0)) == len(s) or s[i + len(m.group(0))] in " \t\r\n;&|()"):
+                kw = m.group(0)
+                if kw == "case":
+                    case_depth += 1
+                elif kw == "in" and case_depth > 0:
+                    in_case_pat = True
+                elif kw == "esac" and case_depth > 0:
+                    case_depth -= 1
+                    in_case_pat = False
+                i += len(kw)
+                word_start = False
+                continue
         if ch == "(":
             depth += 1
             word_start = True
             i += 1
             continue
         if ch == ")":
+            if depth == 1 and case_depth > 0 and in_case_pat:
+                in_case_pat = False
+                word_start = True
+                i += 1
+                continue
             depth -= 1
             if depth == 0:
                 return s[start:i], i + 1
+            if depth == 1 and case_depth > 0 and in_case_pat:
+                in_case_pat = False
             word_start = True
             i += 1
             continue
@@ -2669,10 +2749,12 @@ def _scan_backtick(s, start, in_dq):
 
 
 def _parse_shell_commands(script):
-    """Parse a POSIX shell script into simple commands `{words, raw_words, redirs, heredocs, subs}`,
-    handling single/double quotes, `\\\n` continuations, word-start-only `#` comments, redirections,
-    here-strings, heredocs, command substitutions, and process substitutions."""
+    """Parse a POSIX/bash script into `(cmds, has_control_op)` where each command is
+    `{words, raw_words, redirs, heredocs, subs}`, handling single/double/`$'...'` quotes, `\\\n`
+    continuations, word-start-only `#` comments, redirections, here-strings, heredocs, command
+    substitutions, and process substitutions."""
     cmds = []
+    has_control_op = False
     cur = {"words": [], "raw_words": [], "redirs": [], "heredocs": [], "subs": []}
     raw_buf, val_buf = [], []
     word_started, word_quoted = False, False
@@ -2690,7 +2772,7 @@ def _parse_shell_commands(script):
         if expect_redir is not None:
             op, expect_redir = expect_redir, None
             cur["redirs"].append((op, val))
-            if op.endswith("<<") or op.endswith("<<-"):
+            if (op.endswith("<<") and not op.endswith("<<<")) or op.endswith("<<-"):
                 pending_heredocs.append((op.endswith("<<-"), quoted, val, cur))
         else:
             cur["words"].append(val)
@@ -2771,11 +2853,33 @@ def _parse_shell_commands(script):
                     break
             continue
         if ch in ";&|()":
+            has_control_op = True
             finish_cmd()
             for op in (";;&", ";;", ";&", "&&", "||", "|&", ";", "&", "|", "(", ")"):
                 if script.startswith(op, i):
                     i += len(op)
                     break
+            continue
+        if ch == "$" and i + 1 < n and script[i + 1] == "'":
+            word_started, word_quoted = True, True
+            start_i = i
+            i += 2
+            inner_chars = []
+            while i < n:
+                if script[i] == "\\" and i + 1 < n:
+                    inner_chars.append(script[i:i + 2])
+                    i += 2
+                    continue
+                if script[i] == "'":
+                    i += 1
+                    break
+                inner_chars.append(script[i])
+                i += 1
+            raw_buf.append(script[start_i:i])
+            val_buf.append(_decode_ansi_c("".join(inner_chars)))
+            continue
+        if ch == "$" and i + 1 < n and script[i + 1] == '"':
+            i += 1
             continue
         if ch == "'":
             word_started, word_quoted = True, True
@@ -2852,44 +2956,98 @@ def _parse_shell_commands(script):
         val_buf.append(ch)
         i += 1
     finish_cmd()
-    return cmds
+    return cmds, has_control_op
+
+
+_SUITE_FORBIDDEN_LEAD_KEYWORDS = frozenset({
+    "if", "then", "elif", "else", "fi", "do", "done", "while", "until", "case", "esac", "in",
+    "!", "{", "}", "function", "coproc",
+})
 
 
 def _suite_run_index(words):
-    """Return index of `run` when `words` directly invokes `road/suite.py run ...`, else None."""
+    """Return index of `run` when `words` directly invokes `road/suite.py run ...` with ONLY safe
+    0-arg Python flags (`-[BuEsSOIP]+`) and no shell control keywords, else None."""
     i = 0
     while i < len(words) and (words[i] == "env" or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", words[i])):
         i += 1
     if i < len(words) and os.path.basename(words[i]).startswith("python"):
         i += 1
-        while i < len(words) and words[i].startswith("-") and words[i] != "--":
+        while i < len(words) and re.fullmatch(r"-[BuEsSOIP]+", words[i]):
             i += 1
     if i + 1 < len(words) and words[i] == "road/suite.py" and words[i + 1] == "run":
         return i + 1
     return None
 
 
+def _step_has_other_suite_py_use(cmds):
+    """True if a non-`suite run` step mentions `road/suite.py` in anything other than a direct
+    `road/suite.py image` invocation (blocks `bash -c`, `sh -c`, `eval`, `python3 -c` hiding a run)."""
+    for cmd in cmds:
+        all_pieces = list(cmd["words"]) + [t for _, t in cmd["redirs"]] + list(cmd["heredocs"]) + list(cmd["subs"])
+        if not any("suite.py" in p for p in all_pieces):
+            continue
+        # Only allow the exact `docker pull "$(python3 road/suite.py image --tree .)"` image helper shape.
+        if cmd["heredocs"] or cmd["redirs"]:
+            return True
+        if cmd["words"] and os.path.basename(cmd["words"][0]) in ("sh", "bash", "dash", "zsh", "eval", "exec"):
+            return True
+        if any("suite.py" in w and not ("image" in w and "run" not in w) for w in cmd["words"]):
+            return True
+        for sub in cmd["subs"]:
+            sub_cmds, sub_ctrl = _parse_shell_commands(sub)
+            if sub_ctrl or len(sub_cmds) != 1:
+                return True
+            sw = sub_cmds[0]["words"]
+            j = 0
+            if j < len(sw) and os.path.basename(sw[j]).startswith("python"):
+                j += 1
+                while j < len(sw) and re.fullmatch(r"-[BuEsSOIP]+", sw[j]):
+                    j += 1
+            if not (j + 1 < len(sw) and sw[j] == "road/suite.py" and sw[j + 1] == "image"):
+                return True
+    return False
+
+
 def suite_is_database_only(text):
     """Whether checks.yml's `suite` job invokes `road/suite.py run` with `--database-only`.
     Uses `load_workflow` so YAML `>` folded scalars and `|` literal blocks are read accurately,
-    and parses POSIX shell syntax so chained commands, redirections, heredocs, command
-    substitutions, `--` end-of-options, and option values cannot spoof `--database-only`."""
+    and requires a single unconditional top-level `road/suite.py run` simple command with no
+    redirections, heredocs, command/process substitutions, dead-branch/wrapper commands, unsafe
+    python flags, or hidden `road/suite.py` invocations in any other step."""
     tree = load_workflow(text)
     suite_job = (tree.get("jobs") or {}).get("suite")
     if not isinstance(suite_job, dict):
         raise AssertionError("workflow has no `suite` job")
-    run_cmds = []
+    run_entries = []
+    other_step_cmds = []
     for step in suite_job.get("steps") or []:
         script = step.get("run") if isinstance(step, dict) else None
         if not script:
             continue
-        for cmd in _parse_shell_commands(script):
+        cmds, has_control_op = _parse_shell_commands(script)
+        step_runs = []
+        for cmd in cmds:
             run_idx = _suite_run_index(cmd["words"])
             if run_idx is not None:
-                run_cmds.append((cmd, run_idx))
-    if len(run_cmds) != 1:
-        raise AssertionError(f"expected exactly one `road/suite.py run` command in suite, found {len(run_cmds)}")
-    cmd, run_idx = run_cmds[0]
+                step_runs.append((cmd, run_idx))
+        if step_runs:
+            unconditional = (
+                len(cmds) == 1
+                and not has_control_op
+                and not any(w in _SUITE_FORBIDDEN_LEAD_KEYWORDS for w in cmds[0]["words"])
+            )
+            for cmd, run_idx in step_runs:
+                run_entries.append((cmd, run_idx, unconditional))
+        else:
+            other_step_cmds.append(cmds)
+    if len(run_entries) != 1:
+        raise AssertionError(f"expected exactly one `road/suite.py run` command in suite, found {len(run_entries)}")
+    cmd, run_idx, unconditional = run_entries[0]
+    if not unconditional:
+        return False
+    if any(_step_has_other_suite_py_use(cmds) for cmds in other_step_cmds):
+        return False
     if cmd["redirs"] or cmd["heredocs"] or cmd["subs"]:
         return False
     if any("`" in tok or "$(" in tok for tok in cmd["raw_words"]):
@@ -3537,12 +3695,34 @@ class Workflows(Tmp):
             '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 >| --database-only\n',
             '        run: |\n          > --database-only python3 road/suite.py run --tree . --job "$GROUP" --workers 2\n',
             '        run: python3 road/suite.py run --tree --database-only --job "$GROUP" --workers 2\n',
+            # P0-1a: python3 -c with dash-prefixed code must not spoof road/suite.py run --database-only
+            '        run: |\n          python3 -c "-1;import sys;sys.exit(0)" road/suite.py run --database-only\n',
+            # P0-1b: dead-branch --database-only + hidden bash -c full run must fail closed
+            '        run: |\n          false && python3 road/suite.py run --tree . --job "$GROUP" --workers 2 --database-only\n          bash -c \'python3 road/suite.py run --tree . --job "$GROUP" --workers 2\'\n',
+            '        run: |\n          if false; then python3 road/suite.py run --tree . --job "$GROUP" --workers 2 --database-only; fi\n',
+            # P0-1c: ANSI-C $'...' quote desync with escaped quote + real comment `#`
+            "        run: |\n          python3 road/suite.py run --tree . --job \"$GROUP\" --workers 2 $'\\'' # ' --database-only\n",
         ):
             with self.subTest(chained=chained):
-                self.assertFalse(suite_is_database_only(post.replace(
-                    '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 --database-only\n',
-                    chained,
-                )))
+                try:
+                    result = suite_is_database_only(post.replace(
+                        '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 --database-only\n',
+                        chained,
+                    ))
+                except AssertionError:
+                    result = False
+                self.assertFalse(result)
+
+        # P0-1b sibling: separate step wrapping road/suite.py run in bash -c alongside valid --database-only must fail closed
+        hidden_step = post.replace(
+            "      - name: Pull the test database's image\n",
+            "      - name: Hidden full run\n"
+            "        run: |\n"
+            "          bash -c 'python3 road/suite.py run --tree . --job \"$GROUP\" --workers 2'\n"
+            "      - name: Pull the test database's image\n",
+            1,
+        )
+        self.assertFalse(suite_is_database_only(hidden_step))
 
         # Valid YAML folded scalar (`run: >`) spanning multiple lines must be read as `--database-only`.
         folded = post.replace(
