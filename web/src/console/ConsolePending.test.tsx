@@ -1161,5 +1161,69 @@ describe('issue 941 slice 0b — P11: a freeze reason belongs to the episode it 
     await waitFor(() => expect(c.querySelector('.freezebox .refused')?.textContent)
       .toContain(FREEZE_TWO.reason!))
     expect(c.querySelector('.rail')!.textContent).toContain(FREEZE_TWO.reason!)
+    // Cover closes over the newer freeze on 409 carrying refreshed posture
+    expect(c.querySelector('.freezebox .signhold')).toBeNull()
+  }, 30000)
+
+  it('D5: under an active platform freeze, a stale campus lift lets POST /freeze/lift judge '
+     + 'and displays the colleague\'s campus freeze two reason (never platform-ops\'s reason)', async () => {
+    const w = world()
+    const PLATFORM_CAMPUS_TWO = { ...FREEZE_TWO, ...PLATFORM }
+    w.reads.posture = PLATFORM_CAMPUS_FROZEN
+    const detail = `another freeze now stands — '${FREEZE_TWO.thrown_by}' stopped this campus `
+      + `for the recorded reason '${FREEZE_TWO.reason}'. Nothing moved and sending stays stopped.`
+    w.answer = (url) => url.endsWith('/freeze/lift')
+      ? [{
+          detail,
+          standing_freeze: {
+            episode_id: FREEZE_TWO.campus_episode,
+            thrown_by: FREEZE_TWO.thrown_by,
+            reason: FREEZE_TWO.reason,
+            at: FREEZE_TWO.at,
+          },
+          posture: PLATFORM_CAMPUS_TWO,
+        }, 409]
+      : [{}, 200]
+    const c = await open()
+    fill(c, lifting)
+    // Colleague lifts campus freeze 1 and throws campus freeze 2 while platform freeze stands:
+    // GET /send-posture still reports platform-ops's wider reason!
+    w.reads.posture = PLATFORM_CAMPUS_TWO
+    await press(c, lifting, w)
+    expect(sent(w, lifting),
+      'under an active platform freeze, stale lift must ask POST /freeze/lift under FOR UPDATE').toBe(1)
+    await waitFor(() => expect(c.querySelector('.freezebox .refused')?.textContent)
+      .toContain(FREEZE_TWO.reason!))
+    const refused = c.querySelector('.freezebox .refused')!.textContent!
+    expect(refused).toContain(FREEZE_TWO.thrown_by!)
+    expect(refused).not.toContain(PLATFORM.reason)
+    expect(refused).not.toContain(PLATFORM.thrown_by)
+    expect(c.querySelector('.freezebox .signhold')).toBeNull()
+  }, 30000)
+
+  it('D6: replacement reason text survives a 401 re-auth via useDraft and Cancel returns to Confirm reason', async () => {
+    const w = world()
+    const staleMine = {
+      ...FROZEN_POSTURE,
+      situation_changed: true,
+      reason_confirmation_pending: true,
+      situation_notice: 'The situation changed since your reason was typed; sending is stopped. Confirm your reason or replace it.',
+    }
+    w.reads.posture = staleMine
+    const c = await open()
+    fireEvent.click(screen.getByRole('button', { name: 'Replace reason' }))
+    const draftText = 'draft replacement reason that must survive 401 re-auth'
+    const input = c.querySelector('#freeze-replace-reason') as HTMLInputElement
+    expect(input).toBeTruthy()
+    fireEvent.change(input, { target: { value: draftText } })
+    // Session ends and same operator signs back in
+    await endAndSignIn(c, w, DEAN)
+    const afterInput = c.querySelector('#freeze-replace-reason') as HTMLInputElement
+    expect(afterInput, 'replacement input should stay open with preserved draft').toBeTruthy()
+    expect(afterInput.value).toBe(draftText)
+    // Cancel returns cleanly to Confirm reason / Replace reason
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(c.querySelector('#freeze-replace-reason')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Confirm reason' })).toBeTruthy()
   }, 30000)
 })

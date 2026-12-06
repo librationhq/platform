@@ -411,11 +411,15 @@ class FreezeRoute(unittest.TestCase):
         self.assertEqual(self._sign_in(handle=OTHER_SEAT).status_code, 200)
         r = self._throw(reason="I also think we should stop")
         self.assertEqual(r.status_code, 409, r.text)
-        detail = r.json()["detail"]
+        body = r.json()
+        detail = body["detail"]
         self.assertIn(SEAT, detail, "the 409 does not name the human who "
                                     "already stopped this campus")
         self.assertIn("flooding", detail, "the 409 does not carry the "
                                           "standing reason")
+        self.assertFalse(body["posture"]["sends_open"])
+        self.assertTrue(body["posture"]["frozen_for_campus"])
+        self.assertEqual(body["posture"]["thrown_by"], SEAT)
 
         frozen, thrown_by, reason = self._switch()
         self.assertTrue(frozen)
@@ -479,8 +483,11 @@ class FreezeRoute(unittest.TestCase):
         before = len(self._episodes())
 
         self.assertEqual(self._sign_in(handle=OTHER_SEAT).status_code, 200)
-        with mock.patch("packages.spine.api.console_api._campus_switch",
-                        return_value=(False, None, None, None)):
+        real_set_freeze = set_freeze
+        with mock.patch(
+                "packages.spine.api.console_api.set_freeze",
+                side_effect=lambda *a, **kw: real_set_freeze(
+                    *a, **{**kw, "report_already_at_state": False})):
             r = self._throw(reason="the racing throw")
         self.assertEqual(r.status_code, 409, r.text)
         self.assertIn("already where you are putting it", r.json()["detail"],
@@ -510,6 +517,8 @@ class FreezeRoute(unittest.TestCase):
                        freeze_episode=str(uuid.uuid4()))
         self.assertEqual(r.status_code, 409, r.text)
         self.assertNotIn(SEAT, r.json()["detail"])
+        self.assertTrue(r.json()["posture"]["sends_open"])
+        self.assertFalse(r.json()["posture"]["frozen_for_campus"])
         self.assertFalse(self._frozen())
         self.assertEqual(len(self._episodes()), before,
                          "a refused lift wrote an episode")
@@ -879,6 +888,302 @@ class FreezeRoute(unittest.TestCase):
         self.assertIsInstance(errors[0], StaleFreezeLift)
         self.assertEqual(errors[0].reason, "colleague freeze two")
         self.assertTrue(self._frozen(), "concurrent stale lift opened sending!")
+
+    def test_D2_CONCURRENT_stop_during_lift_blocks_on_row_lock_and_SUCCEEDS_200(self):
+        """Issue #1180 D2 life-safety concurrency witness: Thread 1 holds FOR
+        UPDATE lifting freeze 1; Thread 2 POST /api/console/send-posture/freeze
+        MUST block on FOR UPDATE until Thread 1 commits and then SUCCEED 200
+        with sends_open=False — NEVER returning 409 while sends open!"""
+        card, delivery = self._queued_delivery()
+        self.assertEqual(self._sign_in(handle=SEAT).status_code, 200)
+        ep1 = self._throw(reason="d2 initial freeze").json()["campus_episode"]
+
+        locked = threading.Event()
+        proceed = threading.Event()
+        responses: list = []
+
+        def colleague_lift():
+            with psycopg.connect(db_util.DSN, autocommit=False) as c1:
+                with c1.cursor() as cur:
+                    cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                                (T1,))
+                    cur.execute(
+                        "SELECT frozen FROM spine.tenant_send_freeze "
+                        "WHERE tenant_id = %s FOR UPDATE", (T1,))
+                locked.set()
+                proceed.wait(timeout=5)
+                set_freeze(c1, actor_ref=OTHER_SEAT,
+                           reason="colleague lifting freeze 1",
+                           frozen=False, tenant_id=T1,
+                           expected_episode_id=ep1)
+                c1.commit()
+
+        t1 = threading.Thread(target=colleague_lift)
+        t1.start()
+        self.assertTrue(locked.wait(timeout=5))
+
+        def emergency_stop():
+            responses.append(
+                self._throw(reason="emergency stop during concurrent lift"))
+
+        t2 = threading.Thread(target=emergency_stop)
+        t2.start()
+        time.sleep(0.15)
+        self.assertTrue(
+            t2.is_alive(),
+            "emergency STOP returned prematurely (TOCTOU 409) instead of "
+            "blocking on FOR UPDATE while concurrent lift held the row lock")
+        proceed.set()
+        t1.join(timeout=10)
+        t2.join(timeout=10)
+
+        self.assertEqual(len(responses), 1)
+        r = responses[0]
+        self.assertEqual(r.status_code, 200, r.text)
+        body = r.json()
+        self.assertFalse(body["sends_open"])
+        self.assertTrue(body["frozen_for_campus"])
+        self.assertEqual(body["thrown_by"], SEAT)
+        self.assertEqual(body["reason"],
+                         "emergency stop during concurrent lift")
+        self.assertTrue(self._frozen())
+        with self.assertRaises(EpochStale):
+            self._drive_one_send(card, delivery)
+
+    def test_D3_OTHER_OPERATOR_cannot_review_or_replace_throwers_stale_stop(self):
+        """Issue #1180 D3: only the operator who threw a stale stop may
+        confirm or replace its reason. Another campus seat (ops-lead) is
+        refused 403, writes nothing to spine.send_freeze_reason_reviews,
+        cannot lock out dean-rivera, and dean-rivera can still confirm or
+        replace her own reason cleanly."""
+        self.assertEqual(self._sign_in(handle=SEAT).status_code, 200)
+        stale = self._throw(reason="dean stale stop reason",
+                            seen_episode=str(uuid.uuid4())).json()
+        ep = stale["campus_episode"]
+        self.assertTrue(stale["reason_confirmation_pending"])
+
+        # Another campus operator attempts to replace AND confirm dean's stop
+        self.assertEqual(self._sign_in(handle=OTHER_SEAT).status_code, 200)
+        for payload in (
+            {"freeze_episode": ep, "decision": "replaced",
+             "reason": "ops-lead forged replacement"},
+            {"freeze_episode": ep, "decision": "confirmed"},
+        ):
+            r = self._review_reason(**payload)
+            self.assertEqual(r.status_code, 403, r.text)
+            self.assertIn(SEAT, r.json()["detail"])
+            self.assertTrue(r.json()["posture"]["reason_confirmation_pending"])
+            self.assertEqual(r.json()["posture"]["reason"],
+                             "dean stale stop reason")
+        # Nothing written to spine.send_freeze_reason_reviews
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT count(*) FROM spine.send_freeze_reason_reviews "
+                "WHERE tenant_id = %s AND episode_id = %s", (T1, ep))
+            self.assertEqual(cur.fetchone()[0], 0)
+        # DB trigger ALSO refuses cross-actor direct INSERT
+        with self.assertRaisesRegex(
+                psycopg.errors.CheckViolation, "same actor"):
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO spine.send_freeze_reason_reviews "
+                    "(tenant_id, episode_id, decision, actor_ref, reason) "
+                    "VALUES (%s, %s, 'replaced', %s, 'direct forged insert')",
+                    (T1, ep, OTHER_SEAT))
+
+        # Original thrower (dean-rivera) is NOT locked out and replaces cleanly
+        self.assertEqual(self._sign_in(handle=SEAT).status_code, 200)
+        ok = self._review_reason(
+            freeze_episode=ep, decision="replaced",
+            reason="dean confirmed updated hazard")
+        self.assertEqual(ok.status_code, 200, ok.text)
+        self.assertFalse(ok.json()["sends_open"])
+        self.assertFalse(ok.json()["reason_confirmation_pending"])
+        self.assertEqual(ok.json()["reason"], "dean confirmed updated hazard")
+
+    def test_D4_read_send_posture_never_tears_between_replaced_reason_and_pending(self):
+        """Issue #1180 D4: injecting a concurrent `review_freeze_reason(...,
+        decision='replaced')` between EVERY two statements of
+        `read_send_posture` must NEVER produce a torn snapshot with
+        `reason == <replaced>` AND `reason_confirmation_pending == True`."""
+        from packages.spine.tests.test_console_posture_attack_995 import (
+            _Between)
+
+        def make_stale_campus():
+            campus = str(uuid.uuid4())
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO spine.tenants (tenant_id, slug, "
+                    "display_name, synthetic) VALUES (%s, %s, %s, true)",
+                    (campus, f"d4-{campus[:8]}", "D4 Torn Read Campus"))
+            set_freeze(self.conn, actor_ref=SEAT, reason="original stale text",
+                       frozen=True, tenant_id=campus,
+                       seen_episode_id=str(uuid.uuid4()),
+                       check_seen_episode=True)
+            ep = read_send_posture(self.conn, tenant_id=campus).campus_episode
+            return campus, ep
+
+        probe_campus, _ = make_stale_campus()
+        probe = _Between(self.conn, after=0, act=lambda: None)
+        read_send_posture(probe, tenant_id=probe_campus)
+        self.assertGreater(probe.statements, 1)
+
+        with psycopg.connect(db_util.DSN, autocommit=True) as writer:
+            for after in range(1, probe.statements):
+                campus, ep = make_stale_campus()
+                with writer.cursor() as cur:
+                    cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                                (campus,))
+
+                def replace_now(c=campus, e=ep):
+                    review_freeze_reason(
+                        writer, tenant_id=c, actor_ref=SEAT, episode_id=e,
+                        decision="replaced", reason="replaced after review")
+
+                between = _Between(self.conn, after=after, act=replace_now)
+                p = read_send_posture(between, tenant_id=campus)
+                self.assertEqual(between.statements, probe.statements)
+                # Must be consistently EITHER pre-review OR post-review —
+                # never replaced text paired with pending=True!
+                if p.reason == "replaced after review":
+                    self.assertFalse(
+                        p.reason_confirmation_pending,
+                        f"after statement {after}: torn read showed replaced "
+                        "reason with reason_confirmation_pending=True")
+                    self.assertIsNone(p.situation_notice)
+                else:
+                    self.assertEqual(p.reason, "original stale text")
+                    self.assertTrue(p.reason_confirmation_pending)
+                    self.assertIsNotNone(p.situation_notice)
+
+    def test_D4_read_send_posture_survives_clock_step_back_without_pairing_freeze_1_and_2(self):
+        """Issue #1180 D4: if the database clock steps back (`step_clock(-600)`)
+        between Freeze 1 and Freeze 2, `read_send_posture` MUST pair Freeze 2's
+        `campus_episode` with Freeze 2's `thrown_by`/`reason` — never Freeze 1's."""
+        campus = str(uuid.uuid4())
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.tenants (tenant_id, slug, display_name, "
+                "synthetic) VALUES (%s, %s, %s, true)",
+                (campus, f"clk-{campus[:8]}", "D4 Clock Step Campus"))
+        try:
+            set_freeze(self.conn, actor_ref=SEAT, reason="freeze one before skew",
+                       frozen=True, tenant_id=campus)
+            ep1 = read_send_posture(self.conn, tenant_id=campus).campus_episode
+            set_freeze(self.conn, actor_ref=SEAT, reason="lift one before skew",
+                       frozen=False, tenant_id=campus, expected_episode_id=ep1)
+            db_util.step_clock(-600, self.conn)
+            set_freeze(self.conn, actor_ref=OTHER_SEAT,
+                       reason="freeze two after clock step-back",
+                       frozen=True, tenant_id=campus)
+            p = read_send_posture(self.conn, tenant_id=campus)
+            self.assertFalse(p.sends_open)
+            self.assertNotEqual(p.campus_episode, ep1)
+            self.assertEqual(p.thrown_by, OTHER_SEAT)
+            self.assertEqual(p.reason, "freeze two after clock step-back")
+            # Confirm DB timestamps really went backwards so the test isn't vacuous
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    "SELECT episode_id::text, at FROM spine.send_freeze_episodes "
+                    "WHERE tenant_id = %s AND action = 'frozen'", (campus,))
+                ats = dict(cur.fetchall())
+            self.assertLess(ats[p.campus_episode], ats[ep1])
+        finally:
+            db_util.reset_clock(self.conn)
+
+    def test_D6_FIRST_FREEZE_advisory_lock_serializes_all_campus_throws(self):
+        """Issue #1180 D6: ALL `frozen=True` campus writes (including
+        `check_seen_episode=False`) acquire the per-tenant advisory lock when
+        no switch row exists yet so concurrent first freezes serialize cleanly."""
+        fresh_campus = str(uuid.uuid4())
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.tenants (tenant_id, slug, display_name, "
+                "synthetic) VALUES (%s, %s, %s, true)",
+                (fresh_campus, f"adv-{fresh_campus[:8]}", "D6 First Freeze"))
+
+        locked = threading.Event()
+        proceed = threading.Event()
+        errors: list[Exception] = []
+
+        def first_holder():
+            with psycopg.connect(db_util.DSN, autocommit=False) as c1:
+                with c1.cursor() as cur:
+                    cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                                (fresh_campus,))
+                    cur.execute(
+                        "SELECT pg_advisory_xact_lock("
+                        "hashtextextended('send_freeze:' || %s, 0))",
+                        (fresh_campus,))
+                locked.set()
+                proceed.wait(timeout=5)
+                set_freeze(c1, actor_ref=OTHER_SEAT,
+                           reason="winner first freeze",
+                           frozen=True, tenant_id=fresh_campus)
+                c1.commit()
+
+        t1 = threading.Thread(target=first_holder)
+        t1.start()
+        self.assertTrue(locked.wait(timeout=5))
+
+        def second_caller():
+            try:
+                with psycopg.connect(db_util.DSN, autocommit=True) as c2:
+                    with c2.cursor() as cur:
+                        cur.execute(
+                            "SELECT set_config('app.tenant_id', %s, false)",
+                            (fresh_campus,))
+                    set_freeze(c2, actor_ref=SEAT,
+                               reason="second concurrent first freeze",
+                               frozen=True, tenant_id=fresh_campus,
+                               check_seen_episode=False,
+                               report_already_at_state=True)
+            except Exception as exc:  # noqa: BLE001
+                errors.append(exc)
+
+        t2 = threading.Thread(target=second_caller)
+        t2.start()
+        time.sleep(0.15)
+        self.assertTrue(
+            t2.is_alive(),
+            "set_freeze(frozen=True, check_seen_episode=False) on a rowless "
+            "campus did NOT acquire the first-freeze advisory lock")
+        proceed.set()
+        t1.join(timeout=10)
+        t2.join(timeout=10)
+
+        from packages.spine.notify.freeze import FreezeAlreadyAtState
+        self.assertEqual(len(errors), 1, f"expected FreezeAlreadyAtState, got {errors}")
+        self.assertIsInstance(errors[0], FreezeAlreadyAtState)
+        self.assertEqual(errors[0].actor_ref, OTHER_SEAT)
+        self.assertEqual(errors[0].reason, "winner first freeze")
+
+    def test_D6_MALFORMED_seen_episode_on_STOP_never_422s_and_marks_situation_changed(self):
+        """Issue #1180 D6: emergency STOP must NEVER return 422 on a malformed
+        or empty `seen_episode`. Both `""` and `"not-a-uuid"` freeze at once
+        (200 OK, sends_open=False, real fence stops sends) and mark
+        `situation_changed=True`."""
+        self.assertEqual(self._sign_in(handle=SEAT).status_code, 200)
+        for bad_seen in ("", "not-a-uuid"):
+            with self.subTest(seen_episode=bad_seen):
+                card, delivery = self._queued_delivery()
+                r = self._throw(
+                    reason=f"emergency stop with seen={bad_seen!r}",
+                    seen_episode=bad_seen)
+                self.assertEqual(r.status_code, 200, r.text)
+                body = r.json()
+                self.assertFalse(body["sends_open"])
+                self.assertTrue(body["frozen_for_campus"])
+                self.assertTrue(body["situation_changed"])
+                self.assertTrue(body["reason_confirmation_pending"])
+                self.assertIsNotNone(body["situation_notice"])
+                with self.assertRaises(EpochStale):
+                    self._drive_one_send(card, delivery)
+                # Lift cleanly before next subtest
+                self.assertEqual(
+                    self._lift(reason="reset after malformed seen test",
+                               freeze_episode=body["campus_episode"])
+                    .status_code, 200)
 
     def test_spine_app_RLS_isolates_freeze_reason_reviews(self):
         self.assertEqual(self._sign_in().status_code, 200)

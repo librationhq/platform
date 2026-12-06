@@ -101,10 +101,12 @@ BEGIN
           AND e.scope = 'tenant'
           AND e.action = 'frozen'
           AND e.situation_changed = true
+          AND e.actor_ref = NEW.actor_ref
     ) THEN
         RAISE EXCEPTION USING ERRCODE = 'check_violation',
             MESSAGE = 'a freeze reason review must target a tenant frozen '
-                      'episode recorded with situation_changed = true';
+                      'episode recorded with situation_changed = true by the '
+                      'same actor';
     END IF;
     RETURN NEW;
 END $$;

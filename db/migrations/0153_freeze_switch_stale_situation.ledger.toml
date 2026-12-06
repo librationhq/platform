@@ -5,7 +5,7 @@
 # table spine.send_freeze_reason_reviews with FORCE RLS (one ENABLE),
 # spine.is_visible_text(reason), one ENABLE ALWAYS BEFORE INSERT trigger
 # verifying the target episode is a tenant frozen episode with
-# situation_changed = true (keeping bare TRUNCATE on send_freeze_episodes
+# situation_changed = true by the same actor (keeping bare TRUNCATE on send_freeze_episodes
 # governed directly by 0083's freeze_episodes_no_truncate), and two ENABLE
 # ALWAYS immutability triggers refusing UPDATE, DELETE, and TRUNCATE. It
 # removes, replaces, weakens and gives no privilege on anything; spine_app

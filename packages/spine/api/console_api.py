@@ -2477,7 +2477,11 @@ class FreezeIn(BaseModel):
     """
     model_config = ConfigDict(extra="forbid")
     reason: str = Field(min_length=1, max_length=512)
-    seen_episode: uuid.UUID | None = None
+    # Plain `str | None` (never `uuid.UUID`): an emergency STOP must NEVER
+    # fail validation with 422 over a malformed or stale `seen_episode`; any
+    # non-UUID or non-matching value is treated as `situation_changed = true`
+    # inside `set_freeze` after stopping sends immediately.
+    seen_episode: str | None = None
     # The storable-text rule only. The control-character rule stays the
     # in-handler twin's (`_move_switch`), which refused a NUL here before
     # this line did; it still answers every other control with its words.
@@ -2514,50 +2518,6 @@ class FreezeReasonIn(BaseModel):
         if v is None:
             return None
         return storable_text(v)
-
-
-def _campus_switch(cur, tenant_id: str):
-    """The campus switch's OWN row — the standing state, and the human and
-    reason the ROW itself carries. `None` when this campus has never thrown
-    it, which the fence reads as NOT FROZEN (`send.py`'s COALESCE, and
-    `posture.py` reproduces it).
-
-    **THE ROW IS ASKED FOR THE ATTRIBUTION, NOT THE EPISODE LOG, AND THAT IS A
-    MEASUREMENT.** `read_send_posture` ranks EPISODES and reports the WIDER
-    truth when both switches are thrown — so under a simultaneous PLATFORM
-    freeze it names the platform's human, which is right for the rail and
-    WRONG for a refusal about the campus switch. The row cannot make that
-    mistake: 0083's BEFORE seat assigns `thrown_by`/`reason` from the GUCs and
-    the AFTER seat mints the episode FROM the row, so "the row and its episode
-    cannot name two different humans for one throw".
-    """
-    cur.execute(
-        "SELECT f.frozen, f.thrown_by, "
-        "       COALESCE("
-        "           (SELECT r.reason "
-        "            FROM spine.send_freeze_episodes e "
-        "            JOIN spine.send_freeze_reason_reviews r "
-        "              ON r.tenant_id = e.tenant_id "
-        "             AND r.episode_id = e.episode_id "
-        "            WHERE f.frozen "
-        "              AND e.scope = 'tenant' "
-        "              AND e.tenant_id = f.tenant_id "
-        "              AND e.action = 'frozen' "
-        "              AND e.situation_changed "
-        "              AND r.decision = 'replaced' "
-        "              AND e.episode_id = ("
-        "                  SELECT e2.episode_id "
-        "                  FROM spine.send_freeze_episodes e2 "
-        "                  WHERE e2.scope = 'tenant' "
-        "                    AND e2.tenant_id = f.tenant_id "
-        "                    AND e2.action = 'frozen' "
-        "                  ORDER BY e2.episode_seq DESC LIMIT 1) "
-        "            LIMIT 1), "
-        "           f.reason), "
-        "       f.updated_at "
-        "FROM spine.tenant_send_freeze f WHERE f.tenant_id = %s",
-        (tenant_id,))
-    return cur.fetchone()
 
 
 def _already_there(row, frozen: bool) -> str:
@@ -2606,7 +2566,7 @@ def _stale_lift_detail(exc: StaleFreezeLift) -> str:
 def _move_switch(*, frozen: bool, reason: str,
                  operator: WitnessedOperator,
                  expected_episode_id: uuid.UUID | None = None,
-                 seen_episode_id: uuid.UUID | None = None,
+                 seen_episode_id: str | None = None,
                  check_seen_episode: bool = False) -> SendPosture | JSONResponse:
     """**ONE BODY, TWO DOORS** — §5.8's law that *"lifting a freeze is the
     same ceremony as throwing one — it is a new episode, never an erasure"*
@@ -2652,16 +2612,6 @@ def _move_switch(*, frozen: bool, reason: str,
                    "is read back on a standing row beside the human who "
                    "typed it")
     with _conn() as conn:
-        with conn.cursor() as cur:
-            row = _campus_switch(cur, tenant_id)
-        standing = bool(row[0]) if row else False
-        if standing == frozen:
-            # THE CAS, READ-FIRST — the protocol `freeze.py:41-50` prescribes
-            # for "a console offering a toggle". It exists on top of the
-            # schema's own refusal (below) so the sentence can name the
-            # STANDING OWNER, which 0083's refusal does not.
-            raise HTTPException(status_code=409,
-                                detail=_already_there(row, frozen))
         try:
             # THE HANDLE NEEDS NO EDGE GUARD OF ITS OWN, AND THAT IS MEASURED
             # RATHER THAN ASSUMED: 0092's `operators_handle_is_a_name` is
@@ -2671,6 +2621,14 @@ def _move_switch(*, frozen: bool, reason: str,
             # the only field that needed refusing above. (Said here so the
             # next reader does not add a redundant guard — or, worse, assume
             # one is missing and add a wrong one.)
+            #
+            # NO UNLOCKED PRE-READ HERE (issue #1180 D2): an unlocked check
+            # against `tenant_send_freeze` would see an old committed
+            # `frozen = true` while a colleague holds FOR UPDATE lifting it,
+            # falsely returning 409 to an emergency STOP while sends open.
+            # `set_freeze(..., report_already_at_state=True)` acquires FOR
+            # UPDATE first and raises `FreezeAlreadyAtState` ONLY when the
+            # switch is genuinely already at the target state under lock.
             set_freeze(
                 conn,
                 actor_ref=operator.handle,
@@ -2680,18 +2638,22 @@ def _move_switch(*, frozen: bool, reason: str,
                 expected_episode_id=(
                     str(expected_episode_id)
                     if expected_episode_id is not None else None),
-                seen_episode_id=(
-                    str(seen_episode_id)
-                    if seen_episode_id is not None else None),
+                seen_episode_id=seen_episode_id,
                 check_seen_episode=check_seen_episode,
+                report_already_at_state=True,
             )
         except FreezeAlreadyAtState as exc:
-            raise HTTPException(
+            posture = read_send_posture(conn, tenant_id=tenant_id)
+            return JSONResponse(
                 status_code=409,
-                detail=_already_there(
-                    (exc.frozen, exc.thrown_by, exc.reason, exc.at)
-                    if exc.frozen else None,
-                    frozen)) from None
+                content={
+                    "detail": _already_there(
+                        (exc.frozen, exc.actor_ref, exc.reason, exc.at)
+                        if exc.frozen else None,
+                        frozen),
+                    "posture": posture.model_dump(mode="json"),
+                },
+            )
         except StaleFreezeLift as exc:
             posture = read_send_posture(conn, tenant_id=tenant_id)
             return JSONResponse(
@@ -2875,7 +2837,7 @@ def console_review_freeze_reason(
             }
             if exc.standing_freeze is not None:
                 content["standing_freeze"] = exc.standing_freeze
-            return JSONResponse(status_code=409, content=content)
+            return JSONResponse(status_code=exc.status_code, content=content)
         except psycopg.errors.UniqueViolation:
             posture = read_send_posture(conn, tenant_id=tenant_id)
             return JSONResponse(

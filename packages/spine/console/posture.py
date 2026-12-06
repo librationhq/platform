@@ -132,7 +132,7 @@ LEFT JOIN spine.send_freeze_reason_reviews r
 WHERE e.scope = %(s)s
   AND e.action = 'frozen'
   AND (%(s)s = 'global' OR e.tenant_id = %(t)s)
-ORDER BY e.at DESC, e.episode_seq DESC
+ORDER BY CASE WHEN %(s)s = 'global' THEN e.at END DESC, e.episode_seq DESC
 LIMIT 1
 """
 # ponytail: still no index, and 0083's own note is why — an episode is written
@@ -274,62 +274,83 @@ class SendPosture(BaseModel):
     situation_notice: str | None = None
 
 
-def read_send_posture(conn, *, tenant_id: str) -> SendPosture:
-    """The `Sends` row's whole truth. Read-only; opens no transaction."""
-    with conn.cursor() as cur:
-        cur.execute(f"SELECT {_FENCE}", {"t": tenant_id})
-        frozen_globally, frozen_for_campus = cur.fetchone()
-        # **A SEPARATE STATEMENT, AND THAT IS THE POINT.** `_FENCE` exists to
-        # reproduce the fence's predicate and nothing else — the drift
-        # witness extracts `notify/send.py`'s own legs and asserts the two
-        # ANSWER alike at every step — and the heartbeat is not the fence's
-        # business: putting a liveness column inside the predicate that
-        # decides whether bytes may move is exactly the "two readings of one
-        # switch" this file's header refuses. One extra primary-key lookup,
-        # and the fence's expression stays the fence's.
-        cur.execute("SELECT last_beat_at FROM spine.tenants "
-                    "WHERE tenant_id = %(t)s", {"t": tenant_id})
-        beat = cur.fetchone()
-        # Fetched whatever the switches say, open included: an id the console
-        # keys her words by and never renders (`_CAMPUS_EPISODE`).
-        cur.execute(_CAMPUS_EPISODE, {
-            "t": tenant_id,
-            "a": "frozen" if frozen_for_campus else "unfrozen"})
-        episode = cur.fetchone()
-        sit_changed = bool(frozen_for_campus and episode and episode[1])
-        pending = bool(sit_changed and episode[2] is None)
-        posture = SendPosture(
-            sends_open=not frozen_globally and not frozen_for_campus,
-            frozen_globally=frozen_globally,
-            frozen_for_campus=frozen_for_campus,
-            # **A MISSING CAMPUS ROW READS THE SAME AS AN UNBEATEN ONE, and
-            # that is not a swallowed error.** `spine.tenants` is FORCE-RLS'd
-            # on `spine.current_tenant()`, so a session whose GUC does not
-            # match reads NO row here — the same silent zero this repo's
-            # tenancy guard exists for. It cannot mislead: the honest answer
-            # for "no row" and for "row with no beat" is the identical
-            # sentence, *no heartbeat recorded*, which is the safe direction
-            # in both worlds.
-            last_beat_at=beat[0] if beat else None,
-            campus_episode=episode[0] if episode else None,
-            situation_changed=sit_changed,
-            reason_confirmation_pending=pending,
-            situation_notice=_SITUATION_CHANGED_NOTICE if pending else None)
-        if posture.sends_open:
-            # No episode is SHOWN when sends are open, deliberately: the
-            # last freeze that was LIFTED is history, and showing its human,
-            # reason or time beside an open switch reads as a live freeze.
-            # Only the campus's episode id is fetched while open, above, and
-            # nothing renders it.
-            return posture
-        # A GLOBAL freeze stops every campus's sends, so when both are thrown
-        # it is the wider truth and the one this seat must be told about.
-        scope = "global" if posture.frozen_globally else "tenant"
-        cur.execute(_EPISODE, {"t": tenant_id, "s": scope})
-        row = cur.fetchone()
-        if row:
-            actor_ref, reason, at = row
-            posture = posture.model_copy(update={
-                "scope": scope, "thrown_by": actor_ref,
-                "reason": reason, "at": at})
+def _read_send_posture(cur, tenant_id: str) -> SendPosture:
+    cur.execute(f"SELECT {_FENCE}", {"t": tenant_id})
+    frozen_globally, frozen_for_campus = cur.fetchone()
+    # **A SEPARATE STATEMENT, AND THAT IS THE POINT.** `_FENCE` exists to
+    # reproduce the fence's predicate and nothing else — the drift
+    # witness extracts `notify/send.py`'s own legs and asserts the two
+    # ANSWER alike at every step — and the heartbeat is not the fence's
+    # business: putting a liveness column inside the predicate that
+    # decides whether bytes may move is exactly the "two readings of one
+    # switch" this file's header refuses. One extra primary-key lookup,
+    # and the fence's expression stays the fence's.
+    cur.execute("SELECT last_beat_at FROM spine.tenants "
+                "WHERE tenant_id = %(t)s", {"t": tenant_id})
+    beat = cur.fetchone()
+    # Fetched whatever the switches say, open included: an id the console
+    # keys her words by and never renders (`_CAMPUS_EPISODE`).
+    cur.execute(_CAMPUS_EPISODE, {
+        "t": tenant_id,
+        "a": "frozen" if frozen_for_campus else "unfrozen"})
+    episode = cur.fetchone()
+    sit_changed = bool(frozen_for_campus and episode and episode[1])
+    pending = bool(sit_changed and episode[2] is None)
+    posture = SendPosture(
+        sends_open=not frozen_globally and not frozen_for_campus,
+        frozen_globally=frozen_globally,
+        frozen_for_campus=frozen_for_campus,
+        # **A MISSING CAMPUS ROW READS THE SAME AS AN UNBEATEN ONE, and
+        # that is not a swallowed error.** `spine.tenants` is FORCE-RLS'd
+        # on `spine.current_tenant()`, so a session whose GUC does not
+        # match reads NO row here — the same silent zero this repo's
+        # tenancy guard exists for. It cannot mislead: the honest answer
+        # for "no row" and for "row with no beat" is the identical
+        # sentence, *no heartbeat recorded*, which is the safe direction
+        # in both worlds.
+        last_beat_at=beat[0] if beat else None,
+        campus_episode=episode[0] if episode else None,
+        situation_changed=sit_changed,
+        reason_confirmation_pending=pending,
+        situation_notice=_SITUATION_CHANGED_NOTICE if pending else None)
+    if posture.sends_open:
+        # No episode is SHOWN when sends are open, deliberately: the
+        # last freeze that was LIFTED is history, and showing its human,
+        # reason or time beside an open switch reads as a live freeze.
+        # Only the campus's episode id is fetched while open, above, and
+        # nothing renders it.
+        return posture
+    # A GLOBAL freeze stops every campus's sends, so when both are thrown
+    # it is the wider truth and the one this seat must be told about.
+    scope = "global" if posture.frozen_globally else "tenant"
+    cur.execute(_EPISODE, {"t": tenant_id, "s": scope})
+    row = cur.fetchone()
+    if row:
+        actor_ref, reason, at = row
+        posture = posture.model_copy(update={
+            "scope": scope, "thrown_by": actor_ref,
+            "reason": reason, "at": at})
     return posture
+
+
+def read_send_posture(conn, *, tenant_id: str) -> SendPosture:
+    """The `Sends` row's whole truth. Read-only, from ONE consistent snapshot.
+
+    When `conn` is idle (including autocommit connections), wraps all posture
+    queries in a single `REPEATABLE READ, READ ONLY` transaction so `_FENCE`,
+    `_CAMPUS_EPISODE`, and `_EPISODE` never tear across concurrent freeze/lift
+    or reason-review commits (issues #1180 and #1188). When `conn` is already
+    inside a caller-managed transaction, reads cleanly within that transaction.
+    """
+    info = getattr(conn, "info", None)
+    in_tx = (
+        info is not None
+        and getattr(info, "transaction_status", 0) != 0
+    )
+    if in_tx:
+        with conn.cursor() as cur:
+            return _read_send_posture(cur, tenant_id)
+    with conn.transaction(), conn.cursor() as cur:
+        cur.execute(
+            "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        return _read_send_posture(cur, tenant_id)

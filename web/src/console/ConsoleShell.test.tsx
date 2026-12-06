@@ -962,7 +962,27 @@ describe('§5.8 — the direction is the SWITCH\'s, never a toggle', () => {
     expect(sendsValue()!.textContent).toBe('frozen')
     expect(container.textContent).toContain('ops-lead')
     expect(container.textContent).toContain('smoke in the west stairwell')
+    expect(container.querySelector('.signhold')).toBeNull()
   }, 20000)
+
+  it('D3: hides the confirm/replace prompt from any seat other than the thrower', async () => {
+    const staleByColleague = {
+      ...FROZEN_POSTURE,
+      thrown_by: 'ops-lead',
+      situation_changed: true,
+      reason_confirmation_pending: true,
+      situation_notice: 'The situation changed since your reason was typed; '
+        + 'sending is stopped. Confirm your reason or replace it.',
+    }
+    const { container } = await withFreeze({
+      posture: staleByColleague,
+      session: OPERATOR, // dean-rivera !== ops-lead
+    })
+    expect(sendsValue()!.textContent).toBe('frozen')
+    expect(container.querySelector('.freezereview')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Confirm reason' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Replace reason' })).toBeNull()
+  })
 
   it('when a stop lands with situation_changed, asks to confirm or replace without unfreezing',
      async () => {
