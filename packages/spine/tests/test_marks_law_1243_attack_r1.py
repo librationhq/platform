@@ -1,23 +1,16 @@
-"""Attack on pull request 1243 (round one, head ea3bde38): does the law carry the founder's marks rule of 2 December?
+"""Attack on pull request 1243 (round one, head ea3bde38) + Sitting 3 S3-B1-1 (#1277, 3 December 2026).
 
 On 2 December 2026 the founder answered the marks page "M0 A; M1 B; M2 A; M3 B; M4 B" (Buildout's record on
-issue 1277, 09:08 UTC), and "Keep the issue rule" under M1. The page's options, in their own labels:
-- M1 B: "What you selected plus the probe, for both sessions, without the bar" (M1 C, "1243 as written: the bar
-  and the probe for both sessions, with the issue rule and the exception", was not chosen);
-- M3 B: a change may land with a mark for its own open finding, "life-safety findings excepted";
-- M4 B: a change that does nothing but cure a mark is not held by the third-touch clause "when its independent
-  reviewer ran each other marked test on the exact head, each still fails for its own reason, and a probe found no
-  new road to each"; "in doubt it does not".
-
-Pull request 1243 writes the marks rule into the law for both sessions (`3_Engineering.md`, section 4's bullet
-"A defect that does not block"; `REVIEW.md`, the OPEN paragraph and the marks row). Each test below reads those
-files from the repository's root, joins a paragraph into one line (a phrase split by a line break still counts),
-and asserts one of his answers. No database, no clock, no network.
+issue 1277, 09:08 UTC), and "Keep the issue rule" under M1. On 3 December 2026 (Sitting 3, S3-B1-1 on issue 1277),
+he kept M1 B probes, lifted the 3rd-touch freeze for reviewed life-safety cures, Journey A/B cures, and
+critical-journey recovery cures (#1283/#1378), and enacted three mechanical ratchets (non-increasing Python and
+web mark counts relative to main's merge base without explicit founder waiver, same-surface active life-safety
+open-PR ratchet, and 48h aging escalation in #829) plus 0 Journey A/B marks and 0 repo-wide before real use.
 
 Ways it can fail, one test each:
-- the bar he did not choose stands: a change may not land past a life-safety mark until its cure lands, and the
-  reviewer is told to class a MARK life-safety (M1 B);
-- a change that does nothing but cure a mark still waits at a third touch (M4 B), in section 4 or in the row;
+- the rejected wait-to-land bar stands: a change may not land past a life-safety mark until its cure lands, and the
+  reviewer is told to class a MARK life-safety (M1 B), or S3-B1-1's same-surface open-PR ratchet is dropped;
+- a change that does nothing but cure a mark still waits at a third touch (M4 B), or S3-B1-1's lift drops;
 - a change's own open finding has no rule, or its life-safety one can pass as OPEN under a PASS (M3 B), or the
   marks row (which "blocks or goes to the founder") claims the reviewer's own new mark;
 - a cure counts as "in flight" on any open pull request, an empty draft included, so the third touch's hold
@@ -65,13 +58,28 @@ def _sentences(text):
 
 
 class TheBarIsOutOfTheLaw(unittest.TestCase):
-    """M1 B: his rule plus the probe, without the bar."""
+    """M1 B + Sitting 3 S3-B1-1: probes and same-surface open-PR ratchet, without the wait-to-land bar."""
 
     def test_no_law_file_holds_a_change_until_a_life_safety_cure_lands(self):
         for name in LAW_FILES:
             text = re.sub(r"\s+", " ", (ROOT / name).read_text(encoding="utf-8"))
-            for phrase in ("past a life-safety", "life-safety mark", "is the change itself or lands first"):
+            for phrase in ("past a life-safety", "past a life-safety mark", "until its cure lands",
+                           "until that cure lands", "until a life-safety cure lands",
+                           "is the change itself or lands first"):
                 self.assertNotIn(phrase, text, f"{name} still carries the bar: {phrase!r}")
+            self.assertIsNone(
+                re.search(r"life-safety[^.]{0,80}\b(until[^.]{0,40}lands|lands first)\b", text),
+                f"{name} still carries a wait-to-land life-safety bar",
+            )
+        for source in (_section_4_marks(), _marks_row().split(" | ")[1]):
+            ratchet = [s for s in _sentences(source) if "same defect surface" in s]
+            self.assertEqual(len(ratchet), 1, source)
+            self.assertIn("active life-safety mark", ratchet[0])
+            self.assertIn("open cure pull request", ratchet[0])
+            self.assertIn("S3-B1-1", ratchet[0])
+            self.assertIn("#1277", ratchet[0])
+            self.assertNotIn("#1243", ratchet[0])
+            self.assertIsNone(re.search(r"\b(waits?|landed|lands first|until)\b", ratchet[0]), ratchet[0])
 
     def test_no_marks_sentence_holds_a_change_on_a_life_safety_class(self):
         texts = (_section_4_marks(), _open_paragraph(), _marks_row().split(" | ")[1])
@@ -86,16 +94,25 @@ class TheBarIsOutOfTheLaw(unittest.TestCase):
 
 
 class ACureOnlyChangeIsFreedAtAThirdTouch(unittest.TestCase):
-    """M4 B: the third-touch hold does not hold a change that does nothing but cure, once reviewed, run, probed."""
+    """M4 B + Sitting 3 S3-B1-1: third-touch hold releases for cure-only and reviewed journey/life-safety cures."""
 
     def test_section_4s_third_touch_sentence_carries_the_cure_only_release(self):
-        held = [s for s in _sentences(_section_4_marks()) if "third" in s and "in flight" in s]
+        sec4 = _section_4_marks()
+        held = [s for s in _sentences(sec4) if "third" in s and "in flight" in s]
         self.assertEqual(len(held), 1, held)
         sentence = held[0]
         self.assertIn("does nothing but cure a mark", sentence)
         self.assertIn("each other mark it touches", sentence)
         self.assertIn("probed", sentence)
         self.assertIn("in doubt, it does not", sentence)
+        lifted = [s for s in _sentences(sec4) if "third-touch freeze is also lifted" in s]
+        self.assertEqual(len(lifted), 1, lifted)
+        for token in ("reviewed life-safety cures", "Journey A/B cures", "critical-journey recovery cures",
+                      "in doubt, it does not"):
+            self.assertIn(token, lifted[0])
+        self.assertIn("48-hour aging escalation", sec4)
+        self.assertIn("`0` marks on Journeys A and B", sec4)
+        self.assertIn("`0` repo-wide", sec4)
 
     def test_the_rows_third_touch_act_offers_the_cure_only_release(self):
         row = _marks_row()
@@ -104,6 +121,10 @@ class ACureOnlyChangeIsFreedAtAThirdTouch(unittest.TestCase):
         after = row[at:]
         self.assertIn("does nothing but cure a mark", after)
         self.assertIn("(in doubt, it does not)", after)
+        for token in ("third-touch freeze is also lifted", "reviewed life-safety cures", "Journey A/B cures",
+                      "critical-journey recovery cures", "48-hour aging escalation", "`0` marks on Journeys A and B",
+                      "`0` repo-wide"):
+            self.assertIn(token, after)
 
 
 class AChangesOwnOpenFinding(unittest.TestCase):
