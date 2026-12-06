@@ -224,7 +224,7 @@ def _the_one_person(cur, tenant_id: str, card_id: str,
 
 
 def askable(cur, tenant_id: str, card_id: str, *,
-            at: str) -> tuple[bool, str | None]:
+            at: str, lock_fictional: bool = False) -> tuple[bool, str | None]:
     """May this card's reporter be asked — `(True, None)`, or `(False,
     term)` naming the FIRST term that fails (plan v3 §1.4, in its order).
 
@@ -236,7 +236,7 @@ def askable(cur, tenant_id: str, card_id: str, *,
     third phase). The caller holds the card lock where it matters."""
     if at not in ("approve", "send", "answer", "withdraw"):
         raise ValueError(f"no such phase {at!r}")
-    if not _fictional(cur, tenant_id):
+    if not _fictional(cur, tenant_id, lock=lock_fictional):
         return False, "not_fictional"
     try:
         _leaf, _source, mapped = leaf_and_class(cur, tenant_id, card_id)
@@ -281,13 +281,16 @@ def askable(cur, tenant_id: str, card_id: str, *,
     return True, None
 
 
-def receivable(cur, tenant_id: str, ask_id: str) -> tuple[bool, str | None]:
+def receivable(cur, tenant_id: str, ask_id: str, *,
+               lock_fictional: bool = False) -> tuple[bool, str | None]:
     """May this SENT ask still be answered — `(True, None)`, or `(False,
     term)`: `not_fictional`, `not_live` (not sent, or its window ended),
     `card_moved` (the card left `('active', 'work_done')`) or `elevated`
     (a shielded report). Nothing else of `askable()` is asked: an ask once
     sent stays answerable for its whole window while these hold (PR-149,
     as corrected by PR-151)."""
+    if lock_fictional and not _fictional(cur, tenant_id, lock=True):
+        return False, "not_fictional"
     cur.execute(
         "SELECT t.synthetic, a.state IN ('sent', 'outcome_ambiguous') "
         "AND a.window_ends_at > now(), c.base = 'active' "
@@ -542,14 +545,19 @@ def approve(conn, *, tenant_id: str, card_id: str, approver_ref: str,
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
-            # THE ENCLOSURE, before any other read.
-            if not _fictional(cur, tenant_id):
-                raise ValueError(_refusal("not_fictional"))
+            # Lock order: cards FOR UPDATE -> tenants FOR SHARE (shared with
+            # terminal_close_belt, _checked, answer, and triage/handoff).
+            # Check the enclosure before LookupError so a non-fictional
+            # campus refuses on enclosure rather than card existence.
             cur.execute("SELECT 1 FROM spine.cards WHERE tenant_id = %s "
                         "AND card_id = %s FOR UPDATE", (tenant_id, card_id))
-            if cur.fetchone() is None:
+            card_found = cur.fetchone() is not None
+            if not _fictional(cur, tenant_id, lock=True):
+                raise ValueError(_refusal("not_fictional"))
+            if not card_found:
                 raise LookupError(card_id)
-            ok, term = askable(cur, tenant_id, card_id, at="approve")
+            ok, term = askable(cur, tenant_id, card_id, at="approve",
+                               lock_fictional=True)
             if not ok:
                 raise ValueError(_refusal(term))
             last = newest_ask(cur, tenant_id, card_id)
@@ -671,7 +679,8 @@ def _checked(conn, cur, tenant_id: str, ask_id: str):
     ask = _lock(cur, tenant_id, ask_id)
     if ask is None or ask["state"] != "approved":
         return "contended"
-    ok, term = askable(cur, tenant_id, ask["card_id"], at="send")
+    ok, term = askable(cur, tenant_id, ask["card_id"], at="send",
+                       lock_fictional=True)
     if not ok and term not in _CONSENT:
         _end(cur, tenant_id, ask_id, "withdrawn", _why(term))
         return "withdrawn"
@@ -836,10 +845,12 @@ def _lapse(conn, tenant_id: str, report: dict) -> None:
 def _withdraw(conn, tenant_id: str, report: dict) -> None:
     def decide(cur, ask):
         if ask["state"] == "approved":  # 4a: never the consent term
-            ok, term = askable(cur, tenant_id, ask["card_id"], at="withdraw")
+            ok, term = askable(cur, tenant_id, ask["card_id"], at="withdraw",
+                               lock_fictional=True)
             why = None if ok else _why(term)
         elif ask["state"] in LIVE:  # 4b: only what ends a No too
-            ok, term = receivable(cur, tenant_id, ask["ask_id"])
+            ok, term = receivable(cur, tenant_id, ask["ask_id"],
+                                  lock_fictional=True)
             why = None if ok or term == "not_live" else _why(term)
         else:
             why = None
@@ -957,8 +968,9 @@ def answer(conn, *, tenant_id: str, token: str, word: str) -> bool:
                 if row is None:
                     return False
                 ask = _lock(cur, tenant_id, str(row[0]))
-                if ask is None or not receivable(cur, tenant_id,
-                                                 ask["ask_id"])[0]:
+                if (ask is None
+                        or not receivable(cur, tenant_id, ask["ask_id"],
+                                          lock_fictional=True)[0]):
                     return False
                 card_id = ask["card_id"]
                 if word == "unsure":
@@ -968,7 +980,8 @@ def answer(conn, *, tenant_id: str, token: str, word: str) -> bool:
                                 (tenant_id, ask["ask_id"]))
                     return True
                 if word == "yes" and not askable(cur, tenant_id, card_id,
-                                                 at="answer")[0]:
+                                                 at="answer",
+                                                 lock_fictional=True)[0]:
                     return False
                 payload = {"class": RIDE_BACK_CLASS, "leaf": ask["leaf"],
                            "ask_id": ask["ask_id"], "answer": word}
