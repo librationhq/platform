@@ -33,10 +33,11 @@ import pathlib
 import re
 import sys
 import threading
+import unicodedata
 import unittest
 import uuid
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
@@ -66,6 +67,23 @@ PW = "fictional-w63-password"
 FIXED_TS = datetime(2026, 9, 15, 12, 0, tzinfo=timezone.utc)
 
 ALL_29_ISSPACE = tuple(chr(cp) for cp in range(0x110000) if chr(cp).isspace())
+ALL_CF_CHARS = tuple(
+    chr(cp) for cp in range(0x110000) if unicodedata.category(chr(cp)) == "Cf"
+)
+CF_ONLY_PROBES = (
+    "\u200b",
+    "\ufeff",
+    "\u200d",
+    "\u202e",
+    "\ufeff\u200b\u200d\u2060",
+)
+
+
+def _to_fullwidth(ascii_text: str) -> str:
+    return "".join(
+        chr(ord(ch) + 0xFEE0) if 0x21 <= ord(ch) <= 0x7E else ch
+        for ch in ascii_text
+    )
 
 
 class TestCanonicalOperatorRefParity(unittest.TestCase):
@@ -126,6 +144,61 @@ class TestCanonicalOperatorRefParity(unittest.TestCase):
         weird = "00000000-00004000-8000-0000000021b1"
         self.assertEqual(fn(weird), weird)
 
+    def test_canonical_operator_ref_strips_all_unicode_cf_and_rejects_cf_only(self):
+        """[P0-1]: Strip ALL Unicode Cf format chars before trim/unwrap; Cf-only -> None."""
+        fn = console_queue.canonical_operator_ref
+        self.assertEqual(len(ALL_CF_CHARS), 170)
+        for ch in ALL_CF_CHARS:
+            with self.subTest(cf_cp=hex(ord(ch))):
+                self.assertEqual(fn(f"{ch}dean{ch}-rivera{ch}"), "dean-rivera")
+                self.assertIsNone(fn(ch))
+        for raw in CF_ONLY_PROBES:
+            with self.subTest(cf_only=raw):
+                self.assertIsNone(fn(raw))
+                self.assertIsNone(fn(f" \x1f{raw}\u3000 "))
+
+        cf_handle_uuid_probes = (
+            ("\u200bdean-rivera", "dean-rivera"),
+            ("dean\u200c-rivera\u200d", "dean-rivera"),
+            ("\ufeffdean-rivera\u00ad", "dean-rivera"),
+            ("dean\u2060-\u200erivera\u200f", "dean-rivera"),
+            ("\u202adean\u202e-rivera\u2066\u2069", "dean-rivera"),
+            (f"\u200b{{\ufeff{OP_UUID.upper()}\u200d}}", OP_UUID.lower()),
+            (f"\u2060urn:uuid:\u00ad{OP_UUID}\u202e", OP_UUID.lower()),
+            (f"\ufeffuuid:\u200c{OP_UUID.replace('-', '').upper()}\u200f", OP_UUID.lower()),
+        )
+        for raw, want in cf_handle_uuid_probes:
+            with self.subTest(probe=raw):
+                self.assertEqual(fn(raw), want)
+
+    def test_canonical_operator_ref_unicode_casefold_and_nfkc_and_uuid_coercion(self):
+        """[P0-2], [P1-3], [P2-1]: Unicode casefold, NFKC fullwidth, and uuid.UUID coercion."""
+        fn = console_queue.canonical_operator_ref
+        # [P0-2]: Unicode casefold parity ('AΣ' == 'aσ' == 'aς', 'İ-seat' == 'i\u0307-seat', 'ß' == 'ss').
+        self.assertEqual(fn("AΣ"), "aσ")
+        self.assertEqual(fn("aς"), "aσ")
+        self.assertEqual(fn("İ-seat"), "i\u0307-seat")
+        self.assertEqual(fn("i\u0307-seat"), "i\u0307-seat")
+        self.assertEqual(fn("ß-seat"), "ss-seat")
+
+        # [P1-3]: 4 fullwidth ASCII NFKC handle/UUID probes.
+        fw_probes = (
+            (_to_fullwidth("dean-rivera"), "dean-rivera"),
+            (_to_fullwidth(OP_UUID), OP_UUID.lower()),
+            (_to_fullwidth(f"{{{OP_UUID.upper()}}}"), OP_UUID.lower()),
+            (_to_fullwidth(f"urn:uuid:{OP_UUID.upper()}"), OP_UUID.lower()),
+        )
+        for raw, want in fw_probes:
+            with self.subTest(nfkc_probe=raw):
+                self.assertEqual(fn(raw), want)
+
+        # [P2-1]: uuid.UUID object coercion.
+        self.assertEqual(fn(uuid.UUID(OP_UUID)), OP_UUID.lower())
+
+        # [P2]: Strip Cf BEFORE NFKC so 'e\u200b\u0301' composes cleanly to 'é'.
+        self.assertEqual(fn("e\u200b\u0301"), "é")
+        self.assertEqual(fn("Caf\u200be\u200d\u0301-Seat"), "café-seat")
+
     def test_migration_0153_contract_and_ledger(self):
         self.assertTrue(MIG_0153.is_file(), f"missing {MIG_0153}")
         self.assertTrue(LEDGER_0153.is_file(), f"missing {LEDGER_0153}")
@@ -138,12 +211,28 @@ class TestCanonicalOperatorRefParity(unittest.TestCase):
         self.assertNotRegex(sql, re.compile(r"\bSECURITY\s+DEFINER\b", re.I))
         self.assertNotRegex(sql, re.compile(r"\bGRANT\b", re.I))
 
-        # Pure canonicalizer with pinned search_path = pg_catalog and all 29 isspace escapes.
+        # Pure canonicalizer with pinned search_path = pg_catalog, pg_temp ([P2-3]),
+        # NFKC ([P1-3]), Unicode Cf stripping ([P0-1]), casefold ([P0-2]),
+        # OPERATOR(pg_catalog.~) ([P2-3]), and all 29 isspace escapes.
         self.assertRegex(
             sql,
             re.compile(r"CREATE\s+FUNCTION\s+spine\.canonical_operator_ref\s*\(", re.I),
         )
-        self.assertRegex(sql, re.compile(r"SET\s+search_path\s*=\s*pg_catalog\b", re.I))
+        self.assertRegex(
+            sql,
+            re.compile(r"SET\s+search_path\s*=\s*pg_catalog\s*,\s*pg_temp\b", re.I),
+        )
+        self.assertIn("pg_catalog.normalize(", sql)
+        self.assertIn("'NFKC'", sql)
+        self.assertIn("pg_catalog.regexp_replace(", sql)
+        self.assertLess(
+            sql.index("pg_catalog.regexp_replace("),
+            sql.index("pg_catalog.normalize("),
+            "0153 must strip Unicode Cf BEFORE NFKC normalization",
+        )
+        self.assertIn("pg_catalog.casefold(", sql)
+        self.assertIn('pg_catalog."pg_unicode_fast"', sql)
+        self.assertIn("OPERATOR(pg_catalog.~)", sql)
         for ch in ALL_29_ISSPACE:
             esc = f"\\{ord(ch):04x}"
             self.assertIn(
@@ -151,6 +240,10 @@ class TestCanonicalOperatorRefParity(unittest.TestCase):
                 sql.lower(),
                 f"0153 SQL canonicalizer missing Python str.isspace() code point {esc}",
             )
+        # Verify key Unicode Cf markers are present in SQL regex.
+        for cf_marker in ("\\u00AD", "\\u200B-\\u200F", "\\u202A-\\u202E",
+                          "\\u2060-\\u2064", "\\u2066-\\u206F", "\\uFEFF"):
+            self.assertIn(cf_marker, sql)
 
         # View replacement must re-issue owner + both reloptions and enforce W6-3.
         self.assertRegex(
@@ -206,6 +299,7 @@ class _FakeEvidenceStore:
         self.ancestors: dict[tuple[str, str], list[tuple[str, bool]]] = {}
         self.gucs: dict[str, str] = {}
         self.set_config_calls: list[tuple[str, str, bool]] = []
+        self.executed_sql: list[str] = []
         self.assumed_reader = False
         self.isolation_set = False
         self.session_gucs: dict[str, str] = {}
@@ -233,6 +327,7 @@ class _FakeEvidenceCursor:
 
     def execute(self, sql: str, params=None):
         s = " ".join(sql.split())
+        self.store.executed_sql.append(s)
         self.description = None
         self._rows = []
 
@@ -273,12 +368,16 @@ class _FakeEvidenceCursor:
                 self.store.gucs.get("app.reader_seat") or self.store.session_gucs.get("app.reader_seat"),
                 self.store.gucs.get("app.operator_ref") or self.store.session_gucs.get("app.operator_ref"),
                 self.store.gucs.get("app.reader_operator_id") or self.store.session_gucs.get("app.reader_operator_id"),
+                self.store.gucs.get("app.operator_id") or self.store.session_gucs.get("app.operator_id"),
             )]
             return
 
         if "FROM spine.operators" in s:
             tid, claim_list, uuid_list = params
-            claim_set = set(claim_list)
+            claim_set = {
+                c for x in claim_list
+                if (c := console_queue.canonical_operator_ref(x)) is not None
+            }
             uuid_set = set(uuid_list)
             out = []
             for handle, op_id in self.store.operators.get(tid, []):
@@ -297,7 +396,12 @@ class _FakeEvidenceCursor:
 
         if "FROM spine.ai_runs a" in s:
             tid, cid, claim_list = params
-            claim_set = set(claim_list)
+            # [P0-2]: require SQL-side spine.canonical_operator_ref on BOTH sides.
+            sql_both_sides = "unnest(%s::text[])" in s
+            claim_set = {
+                c for x in claim_list
+                if (c := console_queue.canonical_operator_ref(x)) is not None
+            } if sql_both_sides else set(claim_list)
             card_level_c2 = (
                 "e2.card_id = c2.card_id" in s and "rp.shield_level = 'elevated'" not in s
             )
@@ -336,7 +440,12 @@ class _FakeEvidenceCursor:
             # Also mirror SQL view W6-3 filtering in the stub.
             guc_claims = {
                 c
-                for k in ("app.reader_seat", "app.operator_ref", "app.reader_operator_id")
+                for k in (
+                    "app.reader_seat",
+                    "app.operator_ref",
+                    "app.reader_operator_id",
+                    "app.operator_id",
+                )
                 if (c := console_queue.canonical_operator_ref(
                     self.store.gucs.get(k) or self.store.session_gucs.get(k))) is not None
             }
@@ -522,6 +631,146 @@ class TestReadEvidenceZeroDbContract(unittest.TestCase):
                         }
                         if w63_sets:
                             self.assertIn("dean-rivera", w63_sets.values())
+
+    def test_cf_only_explicit_claim_does_not_wipe_session_w6_3_guc(self):
+        """[P0-1]: All 5 Cf-only explicit strings must canonicalize to None,
+        preserving pre-existing session W6-3 GUCs."""
+        for session_key in ("app.reader_seat", "app.operator_ref"):
+            for kw_name in ("operator_ref", "reader_seat", "operator_id"):
+                for cf_only in CF_ONLY_PROBES:
+                    with self.subTest(session_key=session_key, kw=kw_name, cf_only=cf_only):
+                        store = self._seed_store()
+                        store.session_gucs[session_key] = "dean-rivera"
+                        got = console_queue.read_evidence(
+                            store,
+                            tenant_id=TENANT_A,
+                            card_id=CARD_1,
+                            **{kw_name: cf_only},
+                        )
+                        self.assertIsNone(got)
+                        self.assertEqual(store.session_gucs[session_key], "dean-rivera")
+
+    def test_partial_explicit_kwarg_preserves_session_reader_seat(self):
+        """[P1-4]: Passing operator_ref with reader_seat=None must preserve
+        pre-existing session app.reader_seat instead of clobbering it."""
+        store = self._seed_store()
+        store.cards[(TENANT_A, CARD_1)]["implicated_refs"] = ["seat-facilities-lead"]
+        store.session_gucs["app.reader_seat"] = "seat-facilities-lead"
+        got = console_queue.read_evidence(
+            store,
+            tenant_id=TENANT_A,
+            card_id=CARD_1,
+            operator_ref="bystander-seat",
+        )
+        self.assertIsNone(got)
+        w63_sets = {
+            k: v
+            for k, v, _ in store.set_config_calls
+            if k in ("app.reader_seat", "app.operator_ref", "app.reader_operator_id")
+        }
+        self.assertEqual(w63_sets.get("app.reader_seat"), "seat-facilities-lead")
+        self.assertEqual(w63_sets.get("app.operator_ref"), "bystander-seat")
+
+    def test_distinct_session_reader_seat_and_operator_ref_preserved_distinctly(self):
+        """[P2-2]: When both app.reader_seat and app.operator_ref are distinct
+        at session level and read_evidence() is called with no kwargs, BOTH
+        transaction-local GUCs stay distinct and neither is collapsed."""
+        store = self._seed_store()
+        store.cards[(TENANT_A, CARD_1)]["elevated"] = False  # allow full query path
+        store.session_gucs["app.reader_seat"] = "seat-facilities-lead"
+        store.session_gucs["app.operator_ref"] = "bystander-seat"
+        rows = console_queue.read_evidence(
+            store, tenant_id=TENANT_A, card_id=CARD_1
+        )
+        self.assertIsNotNone(rows)
+        w63_sets = {
+            k: v
+            for k, v, _ in store.set_config_calls
+            if k in ("app.reader_seat", "app.operator_ref", "app.reader_operator_id")
+        }
+        self.assertEqual(w63_sets.get("app.reader_seat"), "seat-facilities-lead")
+        self.assertEqual(w63_sets.get("app.operator_ref"), "bystander-seat")
+
+    def test_cross_card_ancestor_sql_canonicalizes_both_sides_and_handles_casefold(self):
+        """[P0-2]: Cross-card ancestor check evaluates spine.canonical_operator_ref
+        on both sides and handles 'AΣ' and 'İ-seat' identically."""
+        for ref in ("AΣ", "İ-seat"):
+            with self.subTest(ref=ref):
+                store = self._seed_store()
+                card_child = "00000000-0000-4000-8000-0000000021cb"
+                store.cards[(TENANT_A, CARD_1)]["implicated_refs"] = [ref]
+                store.cards[(TENANT_A, card_child)] = {
+                    "implicated_refs": None,
+                    "elevated": False,
+                }
+                store.ancestors[(TENANT_A, card_child)] = [(CARD_1, True)]
+                store.evidence[(TENANT_A, card_child)] = [
+                    ("u1", "claude-haiku-4-5", "20251001", 0.8, 120, FIXED_TS,
+                     True, None, None),
+                ]
+                got = console_queue.read_evidence(
+                    store, tenant_id=TENANT_A, card_id=card_child,
+                    reader_seat=ref,
+                )
+                self.assertIsNone(got)
+                ai_sql = [q for q in store.executed_sql if "FROM spine.ai_runs a" in q]
+                self.assertTrue(ai_sql)
+                self.assertIn("unnest(%s::text[])", ai_sql[0])
+
+    def test_order_by_has_deterministic_tiebreak_and_uuid_object_accepted(self):
+        """[P1-5] & [P2-1]: read_evidence ORDER BY includes deterministic tiebreak
+        columns beyond bare `step`, and accepts uuid.UUID for operator_id."""
+        store = self._seed_store()
+        store.cards[(TENANT_A, CARD_1)]["elevated"] = False
+        rows = console_queue.read_evidence(
+            store,
+            tenant_id=TENANT_A,
+            card_id=CARD_1,
+            operator_id=uuid.UUID(OTHER_UUID),
+        )
+        self.assertIsNotNone(rows)
+        ev_sql = [q for q in store.executed_sql if "FROM console.card_evidence" in q]
+        self.assertEqual(len(ev_sql), 1)
+        self.assertIn("ORDER BY step, created_at, model_id, model_version", ev_sql[0])
+        self.assertIn("NULLS LAST", ev_sql[0])
+
+    def test_explicit_operator_id_overrides_session_app_operator_id_without_split_oracle(self):
+        """[P1]: When session holds app.operator_id=<IMPLICATED_UUID> and caller
+        explicitly invokes read_evidence(..., operator_ref='bystander-seat',
+        operator_id=<OTHER_UUID>), transaction-local app.operator_id must also be
+        updated so console.card_evidence never produces a split-decision [] oracle;
+        when exp_op_id is None, session app.operator_id stays preserved."""
+        store = self._seed_store()
+        store.cards[(TENANT_A, CARD_1)]["implicated_refs"] = [OP_UUID]
+        store.session_gucs["app.operator_id"] = OP_UUID
+        rows = console_queue.read_evidence(
+            store,
+            tenant_id=TENANT_A,
+            card_id=CARD_1,
+            operator_ref="bystander-seat",
+            operator_id=OTHER_UUID,
+        )
+        self.assertIsNotNone(rows)
+        self.assertEqual(len(rows), 1)
+        self.assertTrue(rows[0].evidence_withheld)
+        op_id_sets = [v for k, v, _ in store.set_config_calls if k == "app.operator_id"]
+        self.assertEqual(op_id_sets, [OTHER_UUID])
+
+        # Omitting operator_id preserves session app.operator_id (still shielded -> None).
+        store2 = self._seed_store()
+        store2.cards[(TENANT_A, CARD_1)]["implicated_refs"] = [OP_UUID]
+        store2.session_gucs["app.operator_id"] = OP_UUID
+        self.assertIsNone(
+            console_queue.read_evidence(
+                store2,
+                tenant_id=TENANT_A,
+                card_id=CARD_1,
+                operator_ref="bystander-seat",
+            )
+        )
+        self.assertEqual(
+            [v for k, v, _ in store2.set_config_calls if k == "app.operator_id"], []
+        )
 
     def test_busy_connection_and_non_uuid_and_q12_privilege_refusal(self):
         busy = _FakeEvidenceStore(tx_status=psycopg.pq.TransactionStatus.INTRANS)
@@ -1249,6 +1498,265 @@ class TestEvidenceW63LivePg(unittest.TestCase):
         )
         self.assertEqual(r_bystander.status_code, 200, r_bystander.text)
         self.assertEqual(len(r_bystander.json()), 1)
+
+    def test_live_r2_cf_nfkc_casefold_partial_slots_and_deterministic_order(self):
+        """Round-2 live PG18 witness for [P0-1], [P0-2], [P1-3], [P1-4], [P1-5],
+        [P2-1], and [P2-2]."""
+        imp_uuid = self.op_ids["w63-implicated"]
+
+        # (1) SQL <-> Python exact parity on Cf, Cf-only, casefold ('AΣ', 'İ-seat', 'ß'), and NFKC fullwidth.
+        parity_samples = (
+            "AΣ",
+            "aς",
+            "İ-seat",
+            "i\u0307-seat",
+            "ß-seat",
+            "e\u200b\u0301",
+            "é",
+            "Caf\u200be\u200d\u0301-Seat",
+            _to_fullwidth("w63-implicated"),
+            _to_fullwidth(imp_uuid),
+            _to_fullwidth(f"{{{imp_uuid.upper()}}}"),
+            _to_fullwidth(f"urn:uuid:{imp_uuid.upper()}"),
+            "\u200bw63-implicated",
+            "w63\u200c-implicated\u200d",
+            "\ufeffw63-implicated\u00ad",
+            "w63\u2060-\u200eimplicated\u200f",
+            "\u202aw63\u202e-implicated\u2066\u2069",
+            f"\u200b{{\ufeff{imp_uuid.upper()}\u200d}}",
+            f"\u2060urn:uuid:\u00ad{imp_uuid}\u202e",
+            *CF_ONLY_PROBES,
+        )
+        with self.conn.cursor() as cur:
+            for raw in parity_samples:
+                with self.subTest(parity_raw=raw):
+                    cur.execute("SELECT spine.canonical_operator_ref(%s)", (raw,))
+                    self.assertEqual(
+                        cur.fetchone()[0],
+                        console_queue.canonical_operator_ref(raw),
+                    )
+
+        # (2) [P0-1] 7+ Cf probes + [P1-3] 4 fullwidth NFKC probes across SQL, read_evidence, HTTP.
+        cf_and_nfkc_refs = (
+            "\u200bw63-implicated",
+            "w63\u200c-implicated\u200d",
+            "\ufeffw63-implicated\u00ad",
+            "w63\u2060-\u200eimplicated\u200f",
+            "\u202aw63\u202e-implicated\u2066\u2069",
+            f"\u200b{{\ufeff{imp_uuid.upper()}\u200d}}",
+            f"\u2060urn:uuid:\u00ad{imp_uuid}\u202e",
+            _to_fullwidth("w63-implicated"),
+            _to_fullwidth(imp_uuid),
+            _to_fullwidth(f"{{{imp_uuid.upper()}}}"),
+            _to_fullwidth(f"urn:uuid:{imp_uuid.upper()}"),
+        )
+        r_missing = self._get_as(
+            self.implicated_cookie, f"/api/console/cards/{uuid.uuid4()}/evidence"
+        )
+        for imp_variant in cf_and_nfkc_refs:
+            with self.subTest(imp_variant=imp_variant):
+                card_v, _ = self._seed_card_with_evidence(
+                    shield_level="elevated", implicated_refs=[imp_variant]
+                )
+                for role in ("spine_app", console_queue.READER_ROLE):
+                    # Direct SQL with canonical handle or UUID matches decorated implicated_refs.
+                    q_ref = imp_uuid if imp_uuid[:8] in console_queue.canonical_operator_ref(imp_variant) else "w63-implicated"
+                    self.assertEqual(
+                        self._query_view_as(
+                            role=role, tenant_id=TENANT_A, card_id=card_v,
+                            operator_ref=q_ref,
+                        ),
+                        [],
+                    )
+                self.assertIsNone(
+                    console_queue.read_evidence(
+                        self.conn, tenant_id=TENANT_A, card_id=card_v,
+                        operator_ref="w63-implicated",
+                        operator_id=uuid.UUID(imp_uuid),
+                    )
+                )
+                resp = self._get_as(
+                    self.implicated_cookie, f"/api/console/cards/{card_v}/evidence"
+                )
+                self.assertEqual(resp.status_code, 404, resp.text)
+                self.assertEqual(resp.content, r_missing.content)
+
+        # (3) [P0-1] 5 Cf-only strings never wipe session W6-3 GUCs.
+        card_elev, _ = self._seed_card_with_evidence(
+            shield_level="elevated", implicated_refs=["w63-implicated"]
+        )
+        for cf_only in CF_ONLY_PROBES:
+            with self.subTest(cf_only_session=cf_only):
+                with psycopg.connect(db_util.DSN, autocommit=True) as sess:
+                    with sess.cursor() as cur:
+                        cur.execute(
+                            "SELECT set_config('app.reader_seat', 'w63-implicated', false)"
+                        )
+                    self.assertIsNone(
+                        console_queue.read_evidence(
+                            sess, tenant_id=TENANT_A, card_id=card_elev,
+                            operator_ref=cf_only,
+                        )
+                    )
+                    with sess.cursor() as cur:
+                        cur.execute("SELECT current_setting('app.reader_seat', true)")
+                        self.assertEqual(cur.fetchone()[0], "w63-implicated")
+
+        # (4) [P0-2] 'AΣ' and 'İ-seat' byte-identical cross-card ancestor W6-3 probes.
+        for uni_seat in ("AΣ", "İ-seat"):
+            with self.subTest(uni_seat=uni_seat):
+                card_anc, rep_anc = self._seed_card_with_evidence(
+                    shield_level="elevated",
+                    implicated_refs=[uni_seat],
+                    with_run=False,
+                )
+                card_ch, _ = self._seed_card_with_evidence(
+                    shield_level="default",
+                    implicated_refs=None,
+                    source_card_report=rep_anc,
+                )
+                self.assertEqual(
+                    self._query_view_as(
+                        role="spine_app", tenant_id=TENANT_A, card_id=card_ch,
+                        reader_seat=uni_seat,
+                    ),
+                    [],
+                )
+                self.assertIsNone(
+                    console_queue.read_evidence(
+                        self.conn, tenant_id=TENANT_A, card_id=card_ch,
+                        reader_seat=uni_seat,
+                    )
+                )
+
+        # (5) [P1-4] Partial explicit kwarg preserves session app.reader_seat.
+        card_fac, _ = self._seed_card_with_evidence(
+            shield_level="elevated", implicated_refs=["seat-facilities-lead"]
+        )
+        with psycopg.connect(db_util.DSN, autocommit=True) as sess:
+            with sess.cursor() as cur:
+                cur.execute(
+                    "SELECT set_config('app.reader_seat', 'seat-facilities-lead', false)"
+                )
+            self.assertIsNone(
+                console_queue.read_evidence(
+                    sess, tenant_id=TENANT_A, card_id=card_fac,
+                    operator_ref="w63-bystander",
+                )
+            )
+
+        # (6) [P2-2] Distinct session app.reader_seat & app.operator_ref preserved with no kwargs.
+        card_bys, _ = self._seed_card_with_evidence(
+            shield_level="elevated", implicated_refs=["w63-bystander"]
+        )
+        with psycopg.connect(db_util.DSN, autocommit=True) as sess:
+            with sess.cursor() as cur:
+                cur.execute(
+                    "SELECT set_config('app.reader_seat', 'seat-facilities-lead', false), "
+                    "       set_config('app.operator_ref', 'w63-bystander', false)"
+                )
+            self.assertIsNone(
+                console_queue.read_evidence(sess, tenant_id=TENANT_A, card_id=card_fac)
+            )
+            self.assertIsNone(
+                console_queue.read_evidence(sess, tenant_id=TENANT_A, card_id=card_bys)
+            )
+
+        # (7) [P1-5] Deterministic ORDER BY tiebreak across multiple runs for one (card_id, step).
+        card_multi, rep_multi = self._seed_card_with_evidence(
+            shield_level="default", implicated_refs=None, with_run=False
+        )
+        t0 = FIXED_TS
+        t1 = FIXED_TS + timedelta(seconds=10)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (TENANT_A,))
+            # Insert out of chronological/model order to prove ORDER BY tiebreak governs.
+            for ts, mv, ph, conf in (
+                (t1, "20251002", b"\x02" * 32, 0.9),
+                (t0, "20251002", b"\x03" * 32, 0.8),
+                (t0, "20251001", b"\x01" * 32, 0.7),
+            ):
+                cur.execute(
+                    "INSERT INTO spine.ai_runs (tenant_id, card_id, step, model_id, "
+                    "model_version, prompt_hash, input_refs, output, source_refs, "
+                    "confidence, created_at) VALUES (%s, %s, 'u1', 'claude-haiku-4-5', "
+                    "%s, %s, %s, %s, %s, %s, %s)",
+                    (
+                        TENANT_A,
+                        card_multi,
+                        mv,
+                        ph,
+                        json.dumps([report_ref(rep_multi)]),
+                        json.dumps({"mv": mv}),
+                        json.dumps([report_ref(rep_multi)]),
+                        conf,
+                        ts,
+                    ),
+                )
+        ordered = console_queue.read_evidence(
+            self.conn, tenant_id=TENANT_A, card_id=card_multi,
+            operator_ref="w63-bystander",
+        )
+        self.assertIsNotNone(ordered)
+        self.assertEqual(
+            [(r.created_at, r.model_version, r.prompt_hash) for r in ordered],
+            [
+                (t0, "20251001", "01" * 32),
+                (t0, "20251002", "03" * 32),
+                (t1, "20251002", "02" * 32),
+            ],
+        )
+
+        # (8) [P1] Explicit operator_id overrides session app.operator_id cleanly (no 200 [] split oracle).
+        bys_uuid = self.op_ids["w63-bystander"]
+        card_imp_uid, _ = self._seed_card_with_evidence(
+            shield_level="elevated", implicated_refs=[imp_uuid]
+        )
+        with psycopg.connect(db_util.DSN, autocommit=True) as sess:
+            with sess.cursor() as cur:
+                cur.execute(
+                    "SELECT set_config('app.operator_id', %s, false)", (imp_uuid,)
+                )
+            bystander_rows = console_queue.read_evidence(
+                sess,
+                tenant_id=TENANT_A,
+                card_id=card_imp_uid,
+                operator_ref="w63-bystander",
+                operator_id=bys_uuid,
+            )
+            self.assertIsNotNone(bystander_rows)
+            self.assertEqual(len(bystander_rows), 1)
+            self.assertTrue(bystander_rows[0].evidence_withheld)
+            # Without explicit operator_id, session app.operator_id stays in force -> None.
+            self.assertIsNone(
+                console_queue.read_evidence(
+                    sess,
+                    tenant_id=TENANT_A,
+                    card_id=card_imp_uid,
+                    operator_ref="w63-bystander",
+                )
+            )
+            with sess.cursor() as cur:
+                cur.execute("SELECT current_setting('app.operator_id', true)")
+                self.assertEqual(cur.fetchone()[0], imp_uuid)
+
+        # (9) [P2] Cf stripped BEFORE NFKC: 'e\u200b\u0301' composes to 'é' across SQL and Python.
+        card_accent, _ = self._seed_card_with_evidence(
+            shield_level="elevated", implicated_refs=["café-seat"]
+        )
+        self.assertEqual(
+            self._query_view_as(
+                role="spine_app", tenant_id=TENANT_A, card_id=card_accent,
+                operator_ref="Caf\u200be\u200d\u0301-Seat",
+            ),
+            [],
+        )
+        self.assertIsNone(
+            console_queue.read_evidence(
+                self.conn, tenant_id=TENANT_A, card_id=card_accent,
+                operator_ref="Caf\u200be\u200d\u0301-Seat",
+            )
+        )
 
 
 if __name__ == "__main__":

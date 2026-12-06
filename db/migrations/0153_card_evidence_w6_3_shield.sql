@@ -46,22 +46,27 @@ BEGIN;
 
 CREATE FUNCTION spine.canonical_operator_ref(raw text) RETURNS text
 LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE
-SET search_path = pg_catalog AS $fn$
+SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE
     -- All 29 Python str.isspace() code points:
     -- 0x09..0x0d, 0x1c..0x1f, 0x20, 0x85, 0xa0, 0x1680,
     -- 0x2000..0x200a, 0x2028..0x2029, 0x202f, 0x205f, 0x3000.
     ws CONSTANT text := U&'\0009\000a\000b\000c\000d\001c\001d\001e\001f\0020\0085\00a0\1680\2000\2001\2002\2003\2004\2005\2006\2007\2008\2009\200a\2028\2029\202f\205f\3000';
+    -- All 170 Unicode 16.0 Cf (Format) code points:
+    cf_re CONSTANT text := '[\u00AD\u0600-\u0605\u061C\u06DD\u070F\u0890-\u0891\u08E2\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u206F\uFEFF\uFFF9-\uFFFB\U000110BD\U000110CD\U00013430-\U0001343F\U0001BCA0-\U0001BCA3\U0001D173-\U0001D17A\U000E0001\U000E0020-\U000E007F]';
     s text;
     u text;
 BEGIN
     IF raw IS NULL THEN
         RETURN NULL;
     END IF;
-    s := pg_catalog.lower(pg_catalog.btrim(raw, ws));
+    s := pg_catalog.regexp_replace(raw, cf_re, '', 'g');
+    s := pg_catalog.normalize(s, 'NFKC');
+    s := pg_catalog.btrim(s, ws);
     IF s = '' THEN
         RETURN NULL;
     END IF;
+    s := pg_catalog.casefold(s COLLATE pg_catalog."pg_unicode_fast") COLLATE pg_catalog."default";
     u := s;
     LOOP
         IF pg_catalog.length(u) >= 2
@@ -77,8 +82,8 @@ BEGIN
             EXIT;
         END IF;
     END LOOP;
-    IF u ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-       OR u ~ '^[0-9a-f]{32}$' THEN
+    IF u OPERATOR(pg_catalog.~) '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+       OR u OPERATOR(pg_catalog.~) '^[0-9a-f]{32}$' THEN
         RETURN u::pg_catalog.uuid::pg_catalog.text;
     END IF;
     RETURN s;
@@ -87,12 +92,15 @@ $fn$;
 
 COMMENT ON FUNCTION spine.canonical_operator_ref(text) IS
     'Canonicalize an operator handle, seat ref, or UUID for W6-3 '
-    'implicated_refs comparison (0153, issue #2109). Trims all 29 Python '
-    'str.isspace() code points, lowercases, and normalizes {...}, '
-    'urn:uuid:, uuid:, and compact 32-hex UUID forms to canonical lowercase '
-    'dashed UUID text while leaving non-UUID handles intact. IMMUTABLE, '
-    'PARALLEL SAFE, SET search_path = pg_catalog, invoker-security. '
-    'Exact parity with packages/spine/console/queue.py::canonical_operator_ref.';
+    'implicated_refs comparison (0153, issue #2109). Applies NFKC, strips '
+    'all 170 Unicode 16.0 Cf format code points, trims all 29 Python '
+    'str.isspace() code points, applies full Unicode casefold via '
+    'pg_catalog.casefold(... COLLATE pg_catalog."pg_unicode_fast"), and '
+    'normalizes {...}, urn:uuid:, uuid:, and compact 32-hex UUID forms to '
+    'canonical lowercase dashed UUID text while leaving non-UUID handles '
+    'intact. IMMUTABLE, PARALLEL SAFE, SET search_path = pg_catalog, pg_temp, '
+    'invoker-security. Exact parity with '
+    'packages/spine/console/queue.py::canonical_operator_ref.';
 
 CREATE OR REPLACE VIEW console.card_evidence AS
 SELECT
@@ -170,7 +178,9 @@ WHERE a.tenant_id = spine.current_tenant()
                   spine.canonical_operator_ref(
                       pg_catalog.current_setting('app.operator_ref', true)),
                   spine.canonical_operator_ref(
-                      pg_catalog.current_setting('app.reader_operator_id', true))
+                      pg_catalog.current_setting('app.reader_operator_id', true)),
+                  spine.canonical_operator_ref(
+                      pg_catalog.current_setting('app.operator_id', true))
               ])
         ),
         false)
@@ -206,7 +216,9 @@ WHERE a.tenant_id = spine.current_tenant()
                           spine.canonical_operator_ref(
                               pg_catalog.current_setting('app.operator_ref', true)),
                           spine.canonical_operator_ref(
-                              pg_catalog.current_setting('app.reader_operator_id', true))
+                              pg_catalog.current_setting('app.reader_operator_id', true)),
+                          spine.canonical_operator_ref(
+                              pg_catalog.current_setting('app.operator_id', true))
                       ])
                 )
             )

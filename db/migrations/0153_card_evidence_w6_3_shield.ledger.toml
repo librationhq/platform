@@ -7,9 +7,9 @@
 # ancestors). All four 0030/0124 withholding arms, all ten projected columns,
 # `OWNER TO spine_console_owner`, `security_invoker = false`, and
 # `security_barrier = true` are preserved. Adds pure IMMUTABLE helper
-# `spine.canonical_operator_ref(text)` (`SET search_path = pg_catalog`, NOT
-# `SECURITY DEFINER`) and emits zero new GRANTs. Existing live probes in
-# db/apply_harness.py §4c (`named="permission denied"`) plus
+# `spine.canonical_operator_ref(text)` (`SET search_path = pg_catalog,
+# pg_temp`, NOT `SECURITY DEFINER`) and emits zero new GRANTs. Existing live
+# probes in db/apply_harness.py §4c (`named="permission denied"`) plus
 # packages/spine/tests/test_evidence_2109_w6_3.py re-witness the view's
 # privilege boundary, security_barrier, tenant isolation, and W6-3 scoping.
 # 0153 adds no ENABLE ALWAYS TRIGGER and no ENABLE ROW LEVEL SECURITY.
