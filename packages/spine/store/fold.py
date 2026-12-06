@@ -21,6 +21,9 @@ import json
 from packages.spine.reasons import has_visible_character
 
 ROUTING_SOURCE_LITERALS = ("route.resolved", "route.exception")
+RATIFICATION_SOURCE_LITERALS = ("claim.ratified", "claim.reratified")
+VERIFICATION_SELECTION_CLASSES = ("operator_attestation", "reporter_ride_back")
+_HUMAN_ACTOR = "human"
 
 
 def _route_event_id(staging_id, literal, payload):
@@ -269,31 +272,97 @@ def _canonical(envelope: dict) -> bytes:
 
 def _resolve_verification_source(cur, tenant_id, card_id, literal, payload, seq):
     if literal == "verification.class_selected":
+        has_source_id = "_leaf_source_staging_id" in payload
         source_id = payload.pop("_leaf_source_staging_id", None)
-        if source_id is None:
+        if "leaf_proof_version" not in payload:
+            if has_source_id:
+                raise _Refused(
+                    "verification source link requires leaf_proof_version 1")
             return
+        version = payload["leaf_proof_version"]
+        if type(version) is not int or version != 1:
+            raise _Refused("unknown leaf proof version")
+        selection = payload.get("class")
+        leaf = payload.get("leaf")
+        run = payload.get("issue_class_run")
+        if (selection not in VERIFICATION_SELECTION_CLASSES
+                or payload.get("leaf_source") != "machine"
+                or card_id is None
+                or type(seq) is not int
+                or seq <= 1
+                or not isinstance(leaf, str) or not leaf
+                or not isinstance(run, str) or not run):
+            raise _Refused("invalid machine selection or routing link")
         cur.execute(
-            "SELECT seq FROM spine.events WHERE event_id = %s "
-            "AND tenant_id = %s AND card_id = %s AND seq < %s "
-            "AND literal = ANY(%s) AND actor_type = 'system_job' "
-            "AND payload->>'issue_class' = %s AND payload->>'issue_class_run' = %s",
-            (source_id, tenant_id, card_id, seq, list(ROUTING_SOURCE_LITERALS),
-             payload["leaf"], payload["issue_class_run"]),
+            "SELECT seq FROM spine.events "
+            "WHERE tenant_id = %s AND card_id = %s AND seq < %s "
+            "AND literal = ANY(%s) LIMIT 1",
+            (tenant_id, card_id, seq, list(RATIFICATION_SOURCE_LITERALS)),
         )
-        source = cur.fetchone()
-        if source is None:
-            raise _Refused("the selected routing event has not sealed")
-        payload["leaf_seq"] = source[0]
+        if cur.fetchone() is not None:
+            raise _Refused(
+                "earlier ratification takes precedence over machine selection")
+        if has_source_id:
+            if ("leaf_seq" in payload
+                    or not isinstance(source_id, str) or not source_id):
+                raise _Refused("invalid machine selection or routing link")
+            cur.execute(
+                "SELECT seq FROM spine.events WHERE event_id = %s "
+                "AND tenant_id = %s AND card_id = %s AND seq > 0 AND seq < %s "
+                "AND literal = ANY(%s) AND actor_type = 'system_job' "
+                "AND jsonb_typeof(payload->'issue_class') = 'string' "
+                "AND payload->>'issue_class' = %s "
+                "AND jsonb_typeof(payload->'issue_class_run') = 'string' "
+                "AND payload->>'issue_class_run' = %s",
+                (source_id, tenant_id, card_id, seq,
+                 list(ROUTING_SOURCE_LITERALS), leaf, run),
+            )
+            source = cur.fetchone()
+            if source is None:
+                raise _Refused("the selected routing event has not sealed")
+            source_seq = source[0]
+            if type(source_seq) is not int or not 0 < source_seq < seq:
+                raise _Refused("invalid machine selection or routing link")
+            payload["leaf_seq"] = source_seq
+        else:
+            source_seq = payload.get("leaf_seq")
+            if type(source_seq) is not int or not 0 < source_seq < seq:
+                raise _Refused("invalid machine selection or routing link")
+            cur.execute(
+                "SELECT 1 FROM spine.events "
+                "WHERE tenant_id = %s AND card_id = %s AND seq = %s "
+                "AND literal = ANY(%s) AND actor_type = 'system_job' "
+                "AND jsonb_typeof(payload->'issue_class') = 'string' "
+                "AND payload->>'issue_class' = %s "
+                "AND jsonb_typeof(payload->'issue_class_run') = 'string' "
+                "AND payload->>'issue_class_run' = %s",
+                (tenant_id, card_id, source_seq,
+                 list(ROUTING_SOURCE_LITERALS), leaf, run),
+            )
+            if cur.fetchone() is None:
+                raise _Refused(
+                    "the selected routing event does not supply this leaf and run")
     elif literal == "verification.confirmed":
-        selection_id = payload.pop("_class_selection_staging_id", None)
-        if selection_id is None:
+        if "_class_selection_staging_id" not in payload:
             return
+        selection_id = payload.pop("_class_selection_staging_id")
+        selection_class = payload.get("class")
+        leaf = payload.get("leaf")
+        if (card_id is None
+                or type(seq) is not int or seq <= 1
+                or not isinstance(selection_id, str) or not selection_id
+                or not isinstance(selection_class, str) or not selection_class
+                or not isinstance(leaf, str) or not leaf):
+            raise _Refused("the verification class selection has not sealed")
         cur.execute(
             "SELECT 1 FROM spine.events WHERE event_id = %s "
-            "AND tenant_id = %s AND card_id = %s AND seq < %s "
+            "AND tenant_id = %s AND card_id = %s AND seq > 0 AND seq < %s "
             "AND literal = 'verification.class_selected' "
-            "AND payload->>'class' = %s AND payload->>'leaf' = %s",
-            (selection_id, tenant_id, card_id, seq, payload["class"], payload["leaf"]),
+            "AND jsonb_typeof(payload->'class') = 'string' "
+            "AND payload->>'class' = %s "
+            "AND jsonb_typeof(payload->'leaf') = 'string' "
+            "AND payload->>'leaf' = %s",
+            (selection_id, tenant_id, card_id, seq, selection_class, leaf),
         )
         if cur.fetchone() is None:
             raise _Refused("the verification class selection has not sealed")
@@ -529,7 +598,7 @@ def fold_staging(conn, *, tenant_id: str) -> dict:
                         # FAITHFULLY, and answered one layer up.
                         if literal in HUMAN_ACT_LITERALS and (
                                 not declared
-                                or (actor.get("type") == "human"
+                                or (actor.get("type") == _HUMAN_ACTOR
                                     and not has_visible_character(
                                         str(actor.get("ref") or "")))):
                             # THE BLANK REF IS REFUSED, and deliberately:
@@ -564,6 +633,11 @@ def fold_staging(conn, *, tenant_id: str) -> dict:
                         sealed = {k: v for k, v in payload.items()
                                   if k != "_actor"}
                         seq = head_seq + 1
+                        if (literal == "verification.class_selected"
+                                and "leaf_proof_version" in sealed
+                                and actor["type"] != _HUMAN_ACTOR):
+                            raise _Refused(
+                                "verification source proof requires a human actor")
                         _resolve_verification_source(
                             cur, tenant_id, card_id, literal, sealed, seq,
                         )
