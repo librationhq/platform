@@ -1012,9 +1012,9 @@ _JSX_TEXT = re.compile(r"(?<!=)>([^<>]+)<", re.S)
 #: The literal forms the sheets named, plus `aria-label` — the first of the
 #: THREE attributes that carry prose on these surfaces (`said` and `tier`
 #: joined it at A44, through `_PROP` below).
-_LITERAL = re.compile(r"""new Error\(\s*(['"`])(.+?)\1"""
-                      r"""|setRefused\(\s*(['"`])(.+?)\3"""
-                      r"""|aria-label=(")(.+?)\5""", re.S)
+_LITERAL = re.compile(r"""\bnew\s+Error\s*\(\s*(['"`])(.+?)\1"""
+                      r"""|\bsetRefused\s*\(\s*(['"`])(.+?)\3"""
+                      r"""|\baria-label\s*=\s*(")(.+?)\5""", re.S)
 #: **THE JSX-ATTRIBUTE ARM (A44).** `<Entry>` carries prose in its `said` and
 #: `tier` props — a plain string on the withheld variant, template literals
 #: (one of them a TERNARY holding two) on the delivery rungs. Row 1 of the
@@ -1022,7 +1022,7 @@ _LITERAL = re.compile(r"""new Error\(\s*(['"`])(.+?)\1"""
 #: carefully measured row on that sheet would have ratified UNGUARDED, which
 #: is the exact failure tooth 4 exists to prevent. The value region tolerates
 #: one level of brace nesting, because `${…}` interpolations are exactly that.
-_PROP = re.compile(r"\b(?:said|tier)=(?:\{(?:[^{}]|\{[^{}]*\})*\}|\"[^\"]*\")",
+_PROP = re.compile(r"\b(?:said|tier)\s*=\s*(?:\{(?:[^{}]|\{[^{}]*\})*\}|\"[^\"]*\")",
                    re.S)
 #: Every string or template literal inside such a region.
 _PROP_LITERAL = re.compile(r"(['\"`])(.+?)\1", re.S)
@@ -1094,6 +1094,9 @@ def _arrow_block(body: str, at: int) -> str:
     return body[at:j]
 
 
+_RETURN_PAREN = re.compile(r"\breturn\s*\(")
+
+
 def rendered(body: str) -> list[str]:
     """The `return ( … )` blocks and the arrow/paren-less JSX bodies — the
     places JSX renders.
@@ -1106,8 +1109,11 @@ def rendered(body: str) -> list[str]:
     literals skipped, so a `(` inside a sentence cannot end the block early.
     """
     out, i = [], 0
-    while (at := body.find("return (", i)) != -1:
-        j, depth, quote = at + len("return ("), 1, ""
+    for match in _RETURN_PAREN.finditer(body):
+        at = match.start()
+        if at < i:
+            continue
+        j, depth, quote = match.end(), 1, ""
         while j < len(body) and depth:
             ch = body[j]
             if quote:
@@ -1849,7 +1855,7 @@ class TheRatifiedSentencesAreReallyThere(unittest.TestCase):
         region); twelve is that measurement plus one line of slack, and it
         is two orders of magnitude away from "somewhere in the file".
         """
-        stripped_lines = {name: rendered_source(name).splitlines() for name in ruled_surfaces()}
+        stripped_lines = {name: rendered_source(name).split("\n") for name in ruled_surfaces()}
         for key, _cites, line, where in every_marker():
             with self.subTest(key=key, at=f"{where}:{line}"):
                 lines = stripped_lines[where]
@@ -2934,6 +2940,43 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
                 ).run(result)
         self.assertEqual(1, len(result.failures), f"Tooth 1 must fail when ratified fragment lives only in EOF comment: {result.failures + result.errors}")
         self.assertIn("act:readmit.small", result.failures[0][1])
+
+        # 5. Side-Kick R1 P0-1 / P0-2: length-preserving comment blanking leaves
+        #    multi-space or newline gaps between `return` and `(`, `new` and
+        #    `Error(`, and `setRefused` and `(`. Every shape must still fail
+        #    Tooth 4 on all five surfaces.
+        planted_claim = "Every campus has been reached."
+        gap_payloads = (
+            ("return/*c*/(...)", f"\nfunction SideKickA() {{ return/*c*/(<p>{planted_claim}</p>) }}\n"),
+            ("return/*\\n*/(...)", f"\nfunction SideKickB() {{ return/*\n*/(<p>{planted_claim}</p>) }}\n"),
+            ("new/*c*/Error(...)", f'\nfunction SideKickC() {{ throw new/*c*/Error("{planted_claim}") }}\n'),
+            ("new/*\\n*/Error(...)", f'\nfunction SideKickD() {{ throw new/*\n*/Error("{planted_claim}") }}\n'),
+            ("setRefused/*c*/(...)", f'\nfunction SideKickE(setRefused: (s: string) => void) {{ setRefused/*c*/("{planted_claim}") }}\n'),
+        )
+        surfaces = (QUARANTINE, ESCALATIONS, CASEROOM, SHELL, "LateDisposition.tsx")
+        originals = {name: source(name) for name in surfaces}
+        with tempfile.TemporaryDirectory() as folder:
+            copy = pathlib.Path(folder)
+            for path in CONSOLE.glob("*.tsx"):
+                shutil.copyfile(path, copy / path.name)
+            for surf in surfaces:
+                tooth = (
+                    "test_pending_LateDisposition_words_match_the_exact_docket"
+                    if surf == "LateDisposition.tsx"
+                    else "test_NO_UNRATIFIED_SENTENCE_renders_on_ANY_RULED_SURFACE"
+                )
+                for label, payload in gap_payloads:
+                    with self.subTest(surface=surf, payload=label):
+                        (copy / surf).write_text(originals[surf] + payload)
+                        result = unittest.TestResult()
+                        with mock.patch(f"{__name__}.CONSOLE", copy):
+                            TheRuledSurfacesHaveNoOTHERSentences(tooth).run(result)
+                        self.assertEqual(
+                            1, len(result.failures),
+                            f"{surf} + {label} must fail Tooth 4 ({tooth}): {result.failures + result.errors}",
+                        )
+                        self.assertIn(planted_claim, result.failures[0][1])
+                (copy / surf).write_text(originals[surf])
 
 
 if __name__ == "__main__":
