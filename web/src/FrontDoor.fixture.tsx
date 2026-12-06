@@ -23,6 +23,7 @@ export const calm = {
   '/api/console/dispatch': { pages: [], assignments: [], follow_ups: [] },
   // issue 528: the shield seats' record requests, none waiting
   '/api/console/record-requests': { requests: [], floods: [], reference_is: 'a reference for finding the request, never proof of identity' },
+  '/api/console/beat-alarm': { page_id: null, raised_at: null, delivery: null, seat_ref: null, hold_scope: null, acknowledged_by: null, acknowledged_at: null, observer_looked_at: null },
 }
 export const admitted = (extra: Record<string, unknown> = {}) => ({ disposition: 'admitted', card_id: CARD, report_id: REPORT, emergency_redirect: false, ...extra })
 export const response = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })

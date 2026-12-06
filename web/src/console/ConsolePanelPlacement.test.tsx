@@ -142,6 +142,7 @@ const CONSOLE_READS = [
   answer(WHOAMI, { ...SEAT, operator_id: 'fixture-operator', tenant_id: 'fixture-campus',
     seat: 'Fixture University (synthetic)' }),
   answer('/api/console/send-posture', { sends_open: true, thrown_by: null, reason: null }),
+  answer('/api/console/beat-alarm', { page_id: null, raised_at: null, delivery: null, seat_ref: null, hold_scope: null, acknowledged_by: null, acknowledged_at: null, observer_looked_at: null }),
   answer('/api/console/escalations', { escalations: [] }),
   answer(QUARANTINE_READ, { quarantined: [] }),
   answer('/api/console/queue', { rows: [], total: 0, assist_banner: null,

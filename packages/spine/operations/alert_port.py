@@ -68,15 +68,93 @@ class FictionalLocalPort:
     def __init__(self, path, receiver_id, timeout):
         self.path, self.receiver_id, self.timeout = path, receiver_id, timeout
 
-    def submit(self, message):
+    def open(self):
+        """Connect to the local Unix socket, writing nothing. Raises OSError on failure."""
+        sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            sock.settimeout(self.timeout)
+            sock.connect(self.path)
+            return sock
+        except BaseException:
+            sock.close()
+            raise
+
+    def submit(self, message, *, sock=None):
         deadline = time.monotonic() + self.timeout
         try:
-            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
-                sock.settimeout(self.timeout)
-                sock.connect(self.path)
+            if sock is None:
+                sock = self.open()
+            with sock:
                 sock.settimeout(max(0.001, deadline - time.monotonic()))
                 sock.sendall((canonical(message) + '\n').encode())
                 reply = read_line(sock, deadline)
             return validate_receipt(reply, message, self.receiver_id)
         except (OSError, ValueError, TimeoutError):
             return Outcome('unknown', 'local_boundary_unavailable_or_invalid')
+
+
+class _OpenFictionalSmsSend:
+    """One open send over `FictionalLocalPort` with its Unix socket connected and nothing written."""
+    def __init__(self, port, sock, message):
+        self._port, self._sock, self._message = port, sock, message
+
+    def send(self):
+        # ponytail: local, so this typed port needs the seam's exceptions only when a page is sent.
+        from packages.spine.notify.provider import SendAmbiguous, SendRefused
+        sock = self._sock
+        self._sock = None
+        if sock is None:
+            raise SendAmbiguous('local_boundary_unavailable_or_invalid')
+        result = self._port.submit(self._message, sock=sock)
+        if result.kind == 'accepted':
+            return result.receipt['receipt_id']
+        if result.kind == 'refused':
+            raise SendRefused(result.reason)
+        raise SendAmbiguous(result.reason)
+
+    def close(self):
+        if self._sock is not None:
+            self._sock.close()
+            self._sock = None
+
+
+class FictionalSmsSeam:
+    """The SMS seam's shape (`notify/sms.py`: a `wire` name, `open_send`, and
+    `send(*, endpoint, body, client_ref)`) over the same fictional Unix
+    socket. A fake by its declared name (ruling 71), never a provider's.
+    `open_send` connects before `page_delivery._attempt` writes an intent row
+    (#502 slice 2), raising `SendNotAttempted` when the socket cannot be
+    reached so every owed page stays owed. The receiver records the exact
+    frame; `accepted` returns its receipt id as the ref, `refused` raises
+    SendRefused, `unknown` SendAmbiguous, so `page_delivery._attempt` settles
+    each as it settles any seam."""
+    wire = 'fake_local_receiver'
+
+    def __init__(self, port):
+        self.port = port
+
+    def _message(self, *, endpoint, body, client_ref):
+        return dict(boundary=BOUNDARY, kind='page', message_id=client_ref,
+                    episode_id=None, endpoint=endpoint, body=body)
+
+    def open_send(self, *, endpoint, body, client_ref):
+        """Connect to the fictional Unix socket without writing bytes.
+        Raises `SendNotAttempted` when unreachable or unserializable."""
+        from packages.spine.notify.provider import SendNotAttempted
+        message = self._message(endpoint=endpoint, body=body, client_ref=client_ref)
+        try:
+            canonical(message).encode()
+        except (TypeError, ValueError):
+            raise SendNotAttempted('local_boundary_not_built') from None
+        try:
+            sock = self.port.open()
+        except OSError:
+            raise SendNotAttempted('local_boundary_unreachable') from None
+        return _OpenFictionalSmsSend(self.port, sock, message)
+
+    def send(self, *, endpoint, body, client_ref):
+        open_conn = self.open_send(endpoint=endpoint, body=body, client_ref=client_ref)
+        try:
+            return open_conn.send()
+        finally:
+            open_conn.close()

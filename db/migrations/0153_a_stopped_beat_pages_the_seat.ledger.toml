@@ -1,0 +1,18 @@
+# Issues #615 and #440 (a_stopped_beat_pages_the_seat): 0153 adds stopped_beat
+# and observer_silent to 0147's seven page subjects. The CHECK is restated
+# whole in the same transaction under its existing name
+# (pages_subject_kind_check), keeping every incumbent subject byte-identical.
+# Re-witnessed live by db/apply_harness.py's probe_stopped_beat_pages (admits
+# both new subjects and refuses an unlisted subject using
+# named="pages_subject_kind_check") and by test_stopped_beat_alarm.py. Also
+# adds three observer mark columns on spine.tenants (observer_run_id,
+# observer_looked_at, observer_look_again_by). 0153 adds no ENABLE ALWAYS
+# TRIGGER and no ENABLE ROW LEVEL SECURITY.
+weakenings = ["DROP CONSTRAINT"]
+always_triggers = 0
+enable_rls = 0
+
+[[widening]]
+vocabulary = "spine.pages.subject_kind"
+stated_at = "0147"
+added = ["observer_silent", "stopped_beat"]
