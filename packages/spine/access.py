@@ -156,6 +156,9 @@ _NONE = {
         f"SendPosture: switch state; thrown_by is a staff seat ({_C}:403)",
     "GET /api/console/health":
         f"ConsoleHealth: beat, breaker and spend facts ({_C}:558)",
+    "GET /api/console/beat-alarm":
+        f"BeatAlarm: stopped-beat page id, delivery state, observer timestamp, "
+        f"and staff seat/acknowledger refs ({_C}:670; console/posture.py)",
     "GET /api/console/quarantine":
         f"QuarantinedRow: ids, reason code, claimed channel/tier/lane "
         f"({_C}:706; console/quarantine.py)",

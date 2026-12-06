@@ -11,10 +11,10 @@
  *      `DispatchPage` + `DispatchAttempt`, `DispatchFollowUp`)
  *    - `packages/spine/console/escalation_read.py` (`OpenEscalations`,
  *      `Escalation`)
- *    - plus sibling shell reads (`whoami`, `send-posture`, `queue`,
- *      `quarantine`, `record-requests`, `holds`, `late-disposition`, `ledger`)
- *      so every panel mounted by `<ConsoleShell />` answers cleanly with zero
- *      error admissions.
+ *    - plus sibling shell reads (`whoami`, `send-posture`, `beat-alarm`,
+ *      `queue`, `quarantine`, `record-requests`, `holds`, `late-disposition`,
+ *      `ledger`) so every panel mounted by `<ConsoleShell />` answers cleanly
+ *      with zero error admissions.
  *
  *  DECLARED LIMITS (honest scope):
  *    1. This is a Vitest + jsdom UI-layer witness using mocked fetch responses
@@ -564,6 +564,18 @@ function mockJourneyBWire(
         scope: null,
         last_beat_at: ago(3),
         campus_episode: null,
+      })
+    }
+    if (url === '/api/console/beat-alarm') {
+      return json({
+        page_id: null,
+        raised_at: null,
+        delivery: null,
+        seat_ref: null,
+        hold_scope: null,
+        acknowledged_by: null,
+        acknowledged_at: null,
+        observer_looked_at: null,
       })
     }
     if (url === '/api/console/queue') {
