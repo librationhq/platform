@@ -279,59 +279,656 @@ function condition(node, scope) {
   return ['atom', node.getText(), null]
 }
 
-function localCondition(expression, constants, argument, predicate) {
-  const scope = {
-    name(node) {
-      const value = constants.get(node.text)
-      // A const can only read an earlier initialized const. This also stops
-      // cycles without mistaking a recursive declaration for a visible gate.
-      if (value && value.end < node.getStart()) return condition(value, scope)
-    },
-    argument,
-    predicate,
-  }
-  return condition(expression, scope)
+function isAssignmentOperator(kind) {
+  return kind >= ts.SyntaxKind.FirstAssignment && kind <= ts.SyntaxKind.LastAssignment
 }
+
+function unwrapExpr(node) {
+  while (node && (ts.isParenthesizedExpression(node) || ts.isAsExpression(node)
+      || ts.isTypeAssertionExpression(node) || ts.isNonNullExpression(node)
+      || ts.isSatisfiesExpression(node))) {
+    node = node.expression
+  }
+  return node
+}
+
+function collectAssignmentTargets(node, checker, out) {
+  node = unwrapExpr(node)
+  if (!node) return
+  if (ts.isIdentifier(node)) {
+    const sym = checker.getSymbolAtLocation(node)
+    if (sym) out.add(sym)
+    return
+  }
+  if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+    collectAssignmentTargets(node.left, checker, out)
+    return
+  }
+  if (ts.isObjectLiteralExpression(node)) {
+    for (const prop of node.properties) {
+      if (ts.isShorthandPropertyAssignment(prop)) {
+        const sym = checker.getShorthandAssignmentValueSymbol(prop) ?? checker.getSymbolAtLocation(prop.name)
+        if (sym) out.add(sym)
+      } else if (ts.isPropertyAssignment(prop)) {
+        collectAssignmentTargets(prop.initializer, checker, out)
+      } else if (ts.isSpreadAssignment(prop)) {
+        collectAssignmentTargets(prop.expression, checker, out)
+      }
+    }
+    return
+  }
+  if (ts.isArrayLiteralExpression(node)) {
+    for (const el of node.elements) {
+      if (ts.isOmittedExpression(el)) continue
+      collectAssignmentTargets(ts.isSpreadElement(el) ? el.expression : el, checker, out)
+    }
+  }
+}
+
+function assignedSymbols(component, checker) {
+  const assigned = new Set()
+  visit(component.body, node => {
+    if (ts.isBinaryExpression(node) && isAssignmentOperator(node.operatorToken.kind)) {
+      collectAssignmentTargets(node.left, checker, assigned)
+    } else if ((ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node))
+        && (node.operator === ts.SyntaxKind.PlusPlusToken || node.operator === ts.SyntaxKind.MinusMinusToken)) {
+      collectAssignmentTargets(node.operand, checker, assigned)
+    } else if ((ts.isForInStatement(node) || ts.isForOfStatement(node))
+        && !ts.isVariableDeclarationList(node.initializer)) {
+      collectAssignmentTargets(node.initializer, checker, assigned)
+    }
+  })
+  return assigned
+}
+
+function alwaysExits(stmt) {
+  if (!stmt) return false
+  if (ts.isReturnStatement(stmt) || ts.isThrowStatement(stmt)) return true
+  if (ts.isBlock(stmt)) return stmt.statements.some(alwaysExits)
+  if (ts.isIfStatement(stmt)) {
+    return !!stmt.elseStatement && alwaysExits(stmt.thenStatement) && alwaysExits(stmt.elseStatement)
+  }
+  return false
+}
+
+const DISABLEABLE_TAGS = new Set([
+  'button', 'input', 'select', 'textarea', 'fieldset', 'optgroup', 'option',
+])
 
 function jsxControls(component) {
   const controls = []
-  function collect(node) {
-    if (ts.isFunctionLike(node)) return
-    if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && ts.isIdentifier(node.tagName)) {
+  function collect(node, guards, inNestedFn) {
+    if (!node) return
+    if (node !== component && ts.isFunctionLike(node)) {
+      collect(node.body, [], true)
+      return
+    }
+    if (ts.isBlock(node)) {
+      const blockGuards = guards.slice()
+      for (const stmt of node.statements) {
+        collect(stmt, blockGuards, inNestedFn)
+        if (ts.isIfStatement(stmt) && !stmt.elseStatement && alwaysExits(stmt.thenStatement)) {
+          blockGuards.push([stmt.expression, true])
+        }
+      }
+      return
+    }
+    if (ts.isIfStatement(node)) {
+      collect(node.expression, guards, inNestedFn)
+      collect(node.thenStatement, [...guards, [node.expression, false]], inNestedFn)
+      if (node.elseStatement) {
+        collect(node.elseStatement, [...guards, [node.expression, true]], inNestedFn)
+      }
+      return
+    }
+    if (ts.isConditionalExpression(node)) {
+      collect(node.condition, guards, inNestedFn)
+      collect(node.whenTrue, [...guards, [node.condition, false]], inNestedFn)
+      collect(node.whenFalse, [...guards, [node.condition, true]], inNestedFn)
+      return
+    }
+    if (ts.isBinaryExpression(node)) {
+      const op = node.operatorToken.kind
+      if (op === ts.SyntaxKind.AmpersandAmpersandToken) {
+        collect(node.left, guards, inNestedFn)
+        collect(node.right, [...guards, [node.left, false]], inNestedFn)
+        return
+      }
+      if (op === ts.SyntaxKind.BarBarToken) {
+        collect(node.left, guards, inNestedFn)
+        collect(node.right, [...guards, [node.left, true]], inNestedFn)
+        return
+      }
+    }
+    if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       const attributes = new Map()
+      const allAttrExprs = []
+      const spreadExprs = []
       for (const attr of node.attributes.properties) {
         if (ts.isJsxSpreadAttribute(attr)) {
           attributes.clear() // a spread may override an earlier prop
+          spreadExprs.push(attr.expression)
         } else if (ts.isIdentifier(attr.name)) {
           const value = attr.initializer
-          attributes.set(attr.name.text, value && ts.isJsxExpression(value) ? value.expression : undefined)
+          const expr = value && ts.isJsxExpression(value) ? value.expression : undefined
+          attributes.set(attr.name.text, expr)
+          if (expr) allAttrExprs.push([attr.name.text, expr])
         }
       }
-      controls.push({ tag: node.tagName, attributes })
+      const isNative = ts.isIdentifier(node.tagName) && /^[a-z]/.test(node.tagName.text)
+      controls.push({
+        node,
+        tag: node.tagName,
+        tagText: node.tagName.getText(),
+        isNative,
+        attributes,
+        allAttrExprs,
+        spreadExprs,
+        renderGuards: guards.slice(),
+        inNestedFn,
+      })
     }
-    ts.forEachChild(node, collect)
+    ts.forEachChild(node, child => collect(child, guards, inNestedFn))
   }
-  collect(component.body)
+  collect(component.body, [], false)
   return controls
 }
 
-function disabledControls(controls) {
-  return controls.filter(control => /^[a-z]/.test(control.tag.text) && control.attributes.get('disabled'))
-}
-
-function parameterProps(component, names, symbolAt) {
+function parameterProps(component, names, symbolAt, assigned) {
   const props = new Map()
+  const propsByName = new Map()
+  let hasRest = false
   const parameter = component.parameters[0]
-  if (!parameter || !ts.isObjectBindingPattern(parameter.name)) return props
+  if (!parameter || !ts.isObjectBindingPattern(parameter.name)) {
+    return { props, propsByName, hasRest: !!parameter }
+  }
   for (const field of parameter.name.elements) {
+    if (field.dotDotDotToken) {
+      hasRest = true
+      continue
+    }
     const property = field.propertyName ?? field.name
-    if (!field.dotDotDotToken && ts.isIdentifier(property) && ts.isIdentifier(field.name)
+    if (ts.isIdentifier(property) && ts.isIdentifier(field.name)
+        && !field.initializer
         && names.get(field.name.text) === 1) {
       const symbol = symbolAt(field.name)
-      if (symbol) props.set(symbol, property.text)
+      if (symbol && !assigned.has(symbol)) {
+        props.set(symbol, property.text)
+        propsByName.set(property.text, symbol)
+      }
     }
   }
-  return props
+  return { props, propsByName, hasRest }
+}
+
+function collectBindingSymbols(bindingName, symbolAt, out) {
+  if (ts.isIdentifier(bindingName)) {
+    const sym = symbolAt(bindingName)
+    if (sym) out.push(sym)
+  } else if (ts.isObjectBindingPattern(bindingName) || ts.isArrayBindingPattern(bindingName)) {
+    for (const el of bindingName.elements) {
+      if (ts.isBindingElement(el)) collectBindingSymbols(el.name, symbolAt, out)
+    }
+  }
+}
+
+function localDefsAndCallables(component, symbolAt, checker) {
+  const defs = new Map()
+  const callableBodies = new Map()
+  const addDef = (sym, node) => {
+    if (!sym || !node) return
+    if (!defs.has(sym)) defs.set(sym, [])
+    defs.get(sym).push(node)
+  }
+  function unwrapCallback(expr) {
+    expr = unwrapExpr(expr)
+    if (!expr) return null
+    if (ts.isArrowFunction(expr) || ts.isFunctionExpression(expr)) return expr
+    if (ts.isCallExpression(expr) && ts.isIdentifier(expr.expression)
+        && expr.expression.text === 'useCallback' && expr.arguments.length >= 1) {
+      return unwrapCallback(expr.arguments[0])
+    }
+    return null
+  }
+  // Collect component-scope bindings (do not descend into nested functions
+  // for declarations, so inner response locals like `const r = await fetch()`
+  // stay scoped to their enclosing function).
+  function collectDecls(node) {
+    if (!node) return
+    if (ts.isFunctionDeclaration(node) && node.name && node.body) {
+      const sym = symbolAt(node.name)
+      addDef(sym, node.body)
+      if (sym && !callableBodies.has(sym)) callableBodies.set(sym, node)
+      return
+    }
+    if (node !== component && ts.isFunctionLike(node)) return
+    if (ts.isVariableDeclaration(node)) {
+      const syms = []
+      collectBindingSymbols(node.name, symbolAt, syms)
+      for (const sym of syms) {
+        if (!defs.has(sym)) defs.set(sym, [])
+        if (node.initializer) addDef(sym, node.initializer)
+      }
+      if (ts.isIdentifier(node.name) && node.initializer) {
+        const sym = symbolAt(node.name)
+        const isConst = !!(node.parent && ts.isVariableDeclarationList(node.parent)
+          && (node.parent.flags & ts.NodeFlags.Const))
+        const fn = isConst ? unwrapCallback(node.initializer) : null
+        if (sym && fn && !callableBodies.has(sym)) callableBodies.set(sym, fn)
+      }
+      return
+    }
+    ts.forEachChild(node, collectDecls)
+  }
+  collectDecls(component.body)
+  // Also record assignments anywhere in the component body to component-scope symbols.
+  visit(component.body, node => {
+    if (ts.isBinaryExpression(node) && isAssignmentOperator(node.operatorToken.kind)) {
+      const targets = new Set()
+      collectAssignmentTargets(node.left, checker, targets)
+      for (const sym of targets) {
+        if (defs.has(sym)) addDef(sym, node.right)
+      }
+    }
+  })
+  return { defs, callableBodies }
+}
+
+function booleanFalseLatches(component, names, symbolAt, assigned) {
+  const latches = new Map()
+  for (const stmt of component.body.statements) {
+    if (!ts.isVariableStatement(stmt) || !(stmt.declarationList.flags & ts.NodeFlags.Const)) continue
+    for (const decl of stmt.declarationList.declarations) {
+      if (!ts.isArrayBindingPattern(decl.name) || decl.name.elements.length !== 2 || !decl.initializer) continue
+      const [stateEl, setterEl] = decl.name.elements
+      if (!stateEl || !ts.isBindingElement(stateEl) || !ts.isIdentifier(stateEl.name)) continue
+      if (!setterEl || !ts.isBindingElement(setterEl) || !ts.isIdentifier(setterEl.name)) continue
+      if (names.get(stateEl.name.text) !== 1 || names.get(setterEl.name.text) !== 1) continue
+      const init = unwrapExpr(decl.initializer)
+      if (!init || !ts.isCallExpression(init) || init.questionDotToken
+          || !ts.isIdentifier(init.expression) || init.expression.text !== 'useState'
+          || init.arguments.length !== 1 || init.arguments[0].kind !== ts.SyntaxKind.FalseKeyword) {
+        continue
+      }
+      const stateSym = symbolAt(stateEl.name)
+      const setterSym = symbolAt(setterEl.name)
+      if (stateSym && setterSym && !assigned.has(stateSym) && !assigned.has(setterSym)) {
+        latches.set(stateSym, setterSym)
+      }
+    }
+  }
+  return latches
+}
+
+function isValueIdentifierReference(node) {
+  const parent = node.parent
+  if (!parent) return true
+  if (ts.isPropertyAccessExpression(parent) && parent.name === node) return false
+  if (ts.isPropertyAssignment(parent) && parent.name === node) return false
+  if (ts.isShorthandPropertyAssignment(parent) && parent.name === node) return false
+  if (ts.isJsxAttribute(parent) && parent.name === node) return false
+  if (ts.isTypeReferenceNode(parent) || ts.isTypeQueryNode(parent)) return false
+  if ((ts.isVariableDeclaration(parent) || ts.isFunctionDeclaration(parent)
+       || ts.isBindingElement(parent) || ts.isParameter(parent)
+       || ts.isClassDeclaration(parent) || ts.isMethodDeclaration(parent)
+       || ts.isImportSpecifier(parent) || ts.isImportClause(parent)
+       || ts.isNamespaceImport(parent)) && parent.name === node) {
+    return false
+  }
+  return true
+}
+
+function isReasonObjectLiteral(node) {
+  if (!ts.isObjectLiteralExpression(node)) return false
+  for (const prop of node.properties) {
+    if (ts.isShorthandPropertyAssignment(prop) && prop.name.text === 'reason') return true
+    if (ts.isPropertyAssignment(prop)) {
+      if ((ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name)) && prop.name.text === 'reason') {
+        return true
+      }
+    }
+  }
+  return false
+}
+
+function isDirectNetworkCall(node, symbolAt) {
+  if (ts.isCallExpression(node)) {
+    const callee = unwrapExpr(node.expression)
+    if (ts.isIdentifier(callee) && callee.text === 'fetch' && !symbolAt(callee)?.declarations?.length) {
+      return true
+    }
+    if (ts.isPropertyAccessExpression(callee)) {
+      if (callee.name.text === 'fetch' && ts.isIdentifier(callee.expression)
+          && (callee.expression.text === 'window' || callee.expression.text === 'globalThis')) {
+        return true
+      }
+      if (callee.name.text === 'sendBeacon' && ts.isIdentifier(callee.expression)
+          && callee.expression.text === 'navigator') {
+        return true
+      }
+    }
+  }
+  if (ts.isNewExpression(node)) {
+    const callee = unwrapExpr(node.expression)
+    if (ts.isIdentifier(callee) && callee.text === 'XMLHttpRequest') return true
+  }
+  return false
+}
+
+function hasDirectCommitSink(node, symbolAt) {
+  let found = false
+  function walk(n) {
+    if (found || !n) return
+    if (isReasonObjectLiteral(n) || isDirectNetworkCall(n, symbolAt)) {
+      found = true
+      return
+    }
+    ts.forEachChild(n, walk)
+  }
+  walk(node)
+  return found
+}
+
+function referencesAnySymbol(node, symbols, checker, symbolAt) {
+  if (!symbols.size) return false
+  let found = false
+  function walk(n) {
+    if (found || !n) return
+    if (ts.isShorthandPropertyAssignment(n)) {
+      const sym = checker.getShorthandAssignmentValueSymbol(n)
+      if (sym && symbols.has(sym)) {
+        found = true
+        return
+      }
+    } else if (ts.isIdentifier(n) && isValueIdentifierReference(n)) {
+      const sym = symbolAt(n)
+      if (sym && symbols.has(sym)) {
+        found = true
+        return
+      }
+    }
+    ts.forEachChild(n, walk)
+  }
+  walk(node)
+  return found
+}
+
+function computeReachingSymbols(defs, seedSymbols, includeDirectSinks, checker, symbolAt) {
+  const reaching = new Set(seedSymbols)
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const [sym, nodes] of defs) {
+      if (reaching.has(sym)) continue
+      for (const n of nodes) {
+        if ((includeDirectSinks && hasDirectCommitSink(n, symbolAt))
+            || referencesAnySymbol(n, reaching, checker, symbolAt)) {
+          reaching.add(sym)
+          changed = true
+          break
+        }
+      }
+    }
+  }
+  return reaching
+}
+
+function conjoin(trees) {
+  if (!trees.length) return ['atom', 'true', null]
+  return trees.reduce((a, b) => ['&&', a, b])
+}
+
+function disjoin(trees) {
+  if (!trees.length) return ['atom', 'true', null]
+  return trees.reduce((a, b) => ['||', a, b])
+}
+
+function evalGuards(guards, evalCond) {
+  return guards.map(([expr, neg]) => neg ? ['!', evalCond(expr)] : evalCond(expr))
+}
+
+function directArmTree(control, evalCond, resolvePositiveLatch = null) {
+  let enabled = ['atom', 'true', null]
+  if (control.isNative && DISABLEABLE_TAGS.has(control.tagText)) {
+    const expr = control.attributes.get('disabled')
+    if (expr) enabled = ['!', evalCond(expr)]
+  }
+  const guards = control.renderGuards.map(([expr, neg]) => {
+    if (!neg && resolvePositiveLatch) {
+      const latched = resolvePositiveLatch(expr)
+      if (latched) return latched
+    }
+    return neg ? ['!', evalCond(expr)] : evalCond(expr)
+  })
+  if (!guards.length) return enabled
+  return conjoin([...guards, enabled])
+}
+
+function exprInControl(node, controls) {
+  for (const control of controls) {
+    for (const [, expr] of control.allAttrExprs) {
+      if (node.pos >= expr.pos && node.end <= expr.end) return control
+    }
+    for (const expr of control.spreadExprs) {
+      if (node.pos >= expr.pos && node.end <= expr.end) return control
+    }
+  }
+  return null
+}
+
+function guardsToNodeInFunction(root, target, evalCond) {
+  let result = null
+  function walk(node, guards) {
+    if (result !== null || !node) return
+    if (node === target) {
+      result = evalGuards(guards, evalCond)
+      return
+    }
+    if (target.pos < node.pos || target.end > node.end) return
+    if (ts.isBlock(node)) {
+      const blockGuards = guards.slice()
+      for (const stmt of node.statements) {
+        walk(stmt, blockGuards)
+        if (result !== null) return
+        if (ts.isIfStatement(stmt) && !stmt.elseStatement && alwaysExits(stmt.thenStatement)) {
+          blockGuards.push([stmt.expression, true])
+        }
+      }
+      return
+    }
+    if (ts.isIfStatement(node)) {
+      walk(node.expression, guards)
+      walk(node.thenStatement, [...guards, [node.expression, false]])
+      if (node.elseStatement) walk(node.elseStatement, [...guards, [node.expression, true]])
+      return
+    }
+    if (ts.isConditionalExpression(node)) {
+      walk(node.condition, guards)
+      walk(node.whenTrue, [...guards, [node.condition, false]])
+      walk(node.whenFalse, [...guards, [node.condition, true]])
+      return
+    }
+    if (ts.isBinaryExpression(node)) {
+      const op = node.operatorToken.kind
+      if (op === ts.SyntaxKind.AmpersandAmpersandToken) {
+        walk(node.left, guards)
+        walk(node.right, [...guards, [node.left, false]])
+        return
+      }
+      if (op === ts.SyntaxKind.BarBarToken) {
+        walk(node.left, guards)
+        walk(node.right, [...guards, [node.left, true]])
+        return
+      }
+    }
+    ts.forEachChild(node, child => walk(child, guards))
+  }
+  walk(root, [])
+  return result ?? []
+}
+
+function computeLatchTree(setterSym, comp, evalCond, evalDirectArm, checker, symbolAt) {
+  const openCalls = []
+  let escaped = false
+  visit(comp.node.body, node => {
+    if (escaped) return
+    if (ts.isShorthandPropertyAssignment(node)) {
+      if (checker.getShorthandAssignmentValueSymbol(node) === setterSym) escaped = true
+      return
+    }
+    if (!ts.isIdentifier(node) || !isValueIdentifierReference(node)) return
+    if (symbolAt(node) !== setterSym) return
+    const parent = node.parent
+    if (!parent || !ts.isCallExpression(parent) || parent.expression !== node) {
+      escaped = true
+      return
+    }
+    const arg = parent.arguments[0] ? unwrapExpr(parent.arguments[0]) : null
+    if (parent.arguments.length === 1 && arg && arg.kind === ts.SyntaxKind.FalseKeyword) {
+      return
+    }
+    openCalls.push(parent)
+  })
+  if (escaped || !openCalls.length) return null
+
+  const callTrees = []
+  for (const call of openCalls) {
+    let fn = call.parent
+    while (fn && fn !== comp.node && !ts.isFunctionLike(fn)) fn = fn.parent
+    const fnRoot = fn && fn !== comp.node ? fn.body : comp.node.body
+    const inFnGuards = guardsToNodeInFunction(fnRoot, call, evalCond)
+    const inFnTree = conjoin(inFnGuards)
+
+    let callerTree = ['atom', 'true', null]
+    if (fn && fn !== comp.node) {
+      const directControl = exprInControl(fn, comp.controls)
+      if (directControl) {
+        callerTree = evalDirectArm(directControl)
+      } else {
+        let fnSym = null
+        if (ts.isFunctionDeclaration(fn) && fn.name) {
+          fnSym = symbolAt(fn.name)
+        } else if (fn.parent && ts.isVariableDeclaration(fn.parent) && ts.isIdentifier(fn.parent.name)) {
+          fnSym = symbolAt(fn.parent.name)
+        }
+        if (fnSym) {
+          const reachingFn = computeReachingSymbols(comp.defs, new Set([fnSym]), false, checker, symbolAt)
+          const callerControls = []
+          for (const control of comp.controls) {
+            const reaches = control.allAttrExprs.some(([, e]) => referencesAnySymbol(e, reachingFn, checker, symbolAt))
+              || control.spreadExprs.some(e => referencesAnySymbol(e, reachingFn, checker, symbolAt))
+            if (reaches) callerControls.push(evalDirectArm(control))
+          }
+          let nonControlUse = false
+          visit(comp.node.body, n => {
+            if (nonControlUse) return
+            if (!ts.isIdentifier(n) || !isValueIdentifierReference(n)) return
+            const s = symbolAt(n)
+            if (!s || !reachingFn.has(s)) return
+            if (exprInControl(n, comp.controls)) return
+            let cur = n.parent
+            let insideDef = false
+            while (cur && cur !== comp.node) {
+              if (ts.isFunctionDeclaration(cur) && cur.name && reachingFn.has(symbolAt(cur.name))) {
+                insideDef = true
+                break
+              }
+              if (ts.isVariableDeclaration(cur) && ts.isIdentifier(cur.name) && reachingFn.has(symbolAt(cur.name))) {
+                insideDef = true
+                break
+              }
+              cur = cur.parent
+            }
+            if (!insideDef) nonControlUse = true
+          })
+          if (!nonControlUse && callerControls.length) {
+            callerTree = disjoin(callerControls)
+          }
+        }
+      }
+    }
+    callTrees.push(conjoin([inFnTree, callerTree]))
+  }
+  return disjoin(callTrees)
+}
+
+function handlerCommitGuard(exprs, committing, seedSymbols, callableBodies, includeDirectSinks, evalCond, checker, symbolAt) {
+  const paths = []
+  function walk(node, guards, visited) {
+    if (!node) return
+    if (includeDirectSinks && (isReasonObjectLiteral(node) || isDirectNetworkCall(node, symbolAt))) {
+      paths.push(conjoin(evalGuards(guards, evalCond)))
+      return
+    }
+    if (ts.isBlock(node)) {
+      const blockGuards = guards.slice()
+      for (const stmt of node.statements) {
+        walk(stmt, blockGuards, visited)
+        if (ts.isIfStatement(stmt) && !stmt.elseStatement && alwaysExits(stmt.thenStatement)) {
+          blockGuards.push([stmt.expression, true])
+        }
+      }
+      return
+    }
+    if (ts.isIfStatement(node)) {
+      walk(node.expression, guards, visited)
+      walk(node.thenStatement, [...guards, [node.expression, false]], visited)
+      if (node.elseStatement) walk(node.elseStatement, [...guards, [node.expression, true]], visited)
+      return
+    }
+    if (ts.isConditionalExpression(node)) {
+      walk(node.condition, guards, visited)
+      walk(node.whenTrue, [...guards, [node.condition, false]], visited)
+      walk(node.whenFalse, [...guards, [node.condition, true]], visited)
+      return
+    }
+    if (ts.isBinaryExpression(node)) {
+      const op = node.operatorToken.kind
+      if (op === ts.SyntaxKind.AmpersandAmpersandToken) {
+        walk(node.left, guards, visited)
+        walk(node.right, [...guards, [node.left, false]], visited)
+        return
+      }
+      if (op === ts.SyntaxKind.BarBarToken) {
+        walk(node.left, guards, visited)
+        walk(node.right, [...guards, [node.left, true]], visited)
+        return
+      }
+    }
+    if (ts.isShorthandPropertyAssignment(node)) {
+      const sym = checker.getShorthandAssignmentValueSymbol(node)
+      if (sym && committing.has(sym)) {
+        followSym(sym, guards, visited)
+        return
+      }
+    }
+    if (ts.isIdentifier(node) && isValueIdentifierReference(node)) {
+      const sym = symbolAt(node)
+      if (sym && committing.has(sym)) {
+        followSym(sym, guards, visited)
+        return
+      }
+    }
+    ts.forEachChild(node, child => walk(child, guards, visited))
+  }
+  function followSym(sym, guards, visited) {
+    if (seedSymbols.has(sym)) {
+      paths.push(conjoin(evalGuards(guards, evalCond)))
+      return
+    }
+    const fn = callableBodies.get(sym)
+    if (!fn || visited.has(sym)) {
+      paths.push(conjoin(evalGuards(guards, evalCond)))
+      return
+    }
+    const nextVisited = new Set(visited)
+    nextVisited.add(sym)
+    walk(fn.body, guards, nextVisited)
+  }
+  for (const expr of exprs) {
+    walk(expr, [], new Set())
+  }
+  return disjoin(paths)
 }
 
 function reasonBinding(node) {
@@ -377,9 +974,15 @@ function panelArming(filename, text) {
   function component(name, node, stable = true) {
     if (!node.body || !ts.isBlock(node.body)) return
     const names = localNames(node)
+    const assigned = assignedSymbols(node, checker)
     const controls = jsxControls(node)
-    const info = { name: name?.text ?? '<default function>', names, controls,
-                   disabled: disabledControls(controls), props: parameterProps(node, names, symbolAt) }
+    const { props, propsByName, hasRest } = parameterProps(node, names, symbolAt, assigned)
+    const { defs, callableBodies } = localDefsAndCallables(node, symbolAt, checker)
+    const latches = booleanFalseLatches(node, names, symbolAt, assigned)
+    const info = {
+      node, name: name?.text ?? '<default function>', names, assigned,
+      controls, props, propsByName, hasRest, defs, callableBodies, latches,
+    }
     components.set(node, info)
     const symbol = name && symbolAt(name)
     if (stable && symbol) childComponents.set(symbol, info)
@@ -419,41 +1022,133 @@ function panelArming(filename, text) {
   })
 
   const acts = []
-  for (const [node, { reason, name, names, controls, disabled }] of components) {
-    if (!reason) continue
+  for (const [node, comp] of components) {
+    if (!comp.reason) continue
+    const { reason, name, names, assigned } = comp
     const constants = localConstants(node, names)
     const argument = value => {
       if (!value || !ts.isIdentifier(value)) return null
       const symbol = symbolAt(value)
-      if (!symbol) return null
+      if (!symbol || assigned.has(symbol)) return null
       // Keep the existing sent-property check, but a read of the typed
       // reason must resolve to its state binding in this act.
       const subject = value.text === 'reason' ? reason
         : checker.resolveName(value.text, node.body, ts.SymbolFlags.Value, false)
       return symbol === subject ? value.text : null
     }
-    const local = expression => localCondition(expression, constants, argument, predicate)
-    const edges = disabled.map(({ attributes }) => {
-      const expression = attributes.get('disabled')
-      return [expression.getText(), ['!', local(expression)]]
-    })
-    for (const { tag, attributes } of controls) {
-      const child = childComponents.get(symbolAt(tag))
-      if (!child) continue
-      const propValue = read => attributes.get(child.props.get(symbolAt(read)))
-      for (const control of child.disabled) {
-        const expression = control.attributes.get('disabled')
-        const tree = condition(expression, {
+    const localScope = {
+      name(read) {
+        const value = constants.get(read.text)
+        // A const can only read an earlier initialized const. This also stops
+        // cycles without mistaking a recursive declaration for a visible gate.
+        if (value && value.end < read.getStart()) return condition(value, localScope)
+      },
+      argument,
+      predicate,
+    }
+    const edges = []
+
+    function collectCommittingEdges(targetComp, seedSymbols, includeDirectSinks, scope, parentGuards, prefix, visitedChildren) {
+      const evalCond = expr => condition(expr, scope)
+      const committing = computeReachingSymbols(targetComp.defs, seedSymbols, includeDirectSinks, checker, symbolAt)
+      const exprCommits = expr => (includeDirectSinks && hasDirectCommitSink(expr, symbolAt))
+        || referencesAnySymbol(expr, committing, checker, symbolAt)
+
+      const resolvingLatches = new Set()
+      const latchCache = new Map()
+      const evalDirect = ctrl => {
+        const base = directArmTree(ctrl, evalCond)
+        return parentGuards.length ? conjoin([...parentGuards, base]) : base
+      }
+      // A `useState(false)` latch satisfies only the one-sided implication
+      // `latch => openCondition`; expand it strictly in positive render-guard
+      // polarity, never under negation or inside `disabled={...}`.
+      const resolvePositiveLatch = expr => {
+        const unwrapped = unwrapExpr(expr)
+        if (!unwrapped || !ts.isIdentifier(unwrapped)) return null
+        const sym = symbolAt(unwrapped)
+        if (!sym || !targetComp.latches.has(sym) || resolvingLatches.has(sym)) return null
+        if (!latchCache.has(sym)) {
+          resolvingLatches.add(sym)
+          latchCache.set(sym, computeLatchTree(
+            targetComp.latches.get(sym), targetComp, evalCond, evalDirect, checker, symbolAt,
+          ))
+          resolvingLatches.delete(sym)
+        }
+        return latchCache.get(sym)
+      }
+
+      for (const control of targetComp.controls) {
+        const committingAttrs = control.allAttrExprs.filter(([, expr]) => exprCommits(expr))
+        const committingSpreads = control.spreadExprs.filter(expr => exprCommits(expr))
+        if (!committingAttrs.length && !committingSpreads.length) continue
+
+        if (control.isNative) {
+          const disabledExpr = DISABLEABLE_TAGS.has(control.tagText) ? control.attributes.get('disabled') : null
+          const label = `${prefix}<${control.tagText}>${disabledExpr ? ` disabled={${disabledExpr.getText()}}` : ' (no disabled gate)'}`
+          const direct = evalDirect(control)
+          const hasPositiveLatchGuard = control.renderGuards.some(([g, neg]) => {
+            if (neg) return false
+            const u = unwrapExpr(g)
+            return u && ts.isIdentifier(u) && targetComp.latches.has(symbolAt(u))
+          })
+          if (hasPositiveLatchGuard) {
+            const latchedBase = directArmTree(control, evalCond, resolvePositiveLatch)
+            const latched = parentGuards.length ? conjoin([...parentGuards, latchedBase]) : latchedBase
+            const commitExprs = [...committingAttrs.map(([, e]) => e), ...committingSpreads]
+            const handler = handlerCommitGuard(
+              commitExprs, committing, seedSymbols, targetComp.callableBodies,
+              includeDirectSinks, evalCond, checker, symbolAt,
+            )
+            edges.push([label, direct, latched, handler])
+          } else {
+            edges.push([label, direct, null, null])
+          }
+          continue
+        }
+
+        const child = ts.isIdentifier(control.tag) ? childComponents.get(symbolAt(control.tag)) : null
+        if (!child || visitedChildren.has(child) || committingSpreads.length || child.hasRest) {
+          edges.push([`${prefix}<${control.tagText}> (unreadable component)`, ['atom', control.tagText, null], null, null])
+          continue
+        }
+        const childSeeds = new Set()
+        let unreadableProp = null
+        for (const [propName] of committingAttrs) {
+          const paramSym = child.propsByName.get(propName)
+          if (!paramSym) {
+            unreadableProp = propName
+            break
+          }
+          childSeeds.add(paramSym)
+        }
+        if (unreadableProp) {
+          edges.push([
+            `${prefix}<${control.tagText}> (unreadable prop ${unreadableProp})`,
+            ['atom', unreadableProp, null], null, null,
+          ])
+          continue
+        }
+        const propValue = read => control.attributes.get(child.props.get(symbolAt(read)))
+        const childScope = {
           name(read) {
             const value = propValue(read)
-            if (value) return local(value)
+            if (value) return condition(value, scope)
           },
-          argument: read => argument(propValue(read)),
+          argument: read => scope.argument(propValue(read)),
           predicate,
-        })
-        edges.push([`${tag.text} disabled={${expression.getText()}}`, ['!', tree]])
+        }
+        const nextParentGuards = [...parentGuards, ...evalGuards(control.renderGuards, evalCond)]
+        const nextVisited = new Set(visitedChildren)
+        nextVisited.add(child)
+        collectCommittingEdges(
+          child, childSeeds, false, childScope, nextParentGuards,
+          `${prefix}${control.tagText} `, nextVisited,
+        )
       }
     }
+
+    collectCommittingEdges(comp, new Set(), true, localScope, [], '', new Set([comp]))
     acts.push([name, node.body.getText(), edges])
   }
   return acts
@@ -522,6 +1217,27 @@ def ungated(tree, reason: str) -> list[str]:
             bad.append(" && ".join(("" if positive else "!") + atom
                                    for positive, atom, _ in conj))
     return bad
+
+
+def control_ungated(edge, reason: str) -> list[str]:
+    """Disjuncts under which a committing control can arm without the gate.
+
+    A control is certified when its direct arming tree (disabled + direct
+    render guards) requires the gate, OR when a stateful render latch
+    (e.g. a two-step confirm dialog initialized false) can only open under
+    the gate AND every committing handler on the control also guards on it.
+    """
+    _, direct, latched, handler = edge
+    bad_direct = ungated(direct, reason)
+    if not bad_direct:
+        return []
+    if latched is not None and handler is not None:
+        bad_latched = ungated(latched, reason)
+        bad_handler = ungated(handler, reason)
+        if not bad_latched and not bad_handler:
+            return []
+        return bad_latched or bad_handler
+    return bad_direct
 
 
 #: **WHAT THE ACT PUTS ON THE WIRE AS ITS `reason`.** An object-literal
@@ -644,15 +1360,13 @@ class ConsoleGateIsShared(unittest.TestCase):
                         "shared predicate, or do not ask")
 
     def test_every_control_that_ARMS_an_act_routes_through_the_gate(self):
-        """Each reason-collecting act needs a control gated on its posted reason.
+        """Every control that can commit a reason-collecting act must be gated
+        on its posted reason.
 
-        TypeScript reads the conditions that arm HTML controls, including
-        the disabled state passed through a same-file hold component. For
-        each candidate edge, every disjunct must contain the direct positive
-        predicate call. The payload scan still supplies the referenced reason.
-        The check requires one gated control per reason. Finding every
-        control that commits, and tracking assignments to hold props, remain
-        open (#968 review).
+        TypeScript traces every committing control in each act — including
+        through same-file hold components — and refuses any assigned or
+        defaulted hold prop, unreadable child component, or second control
+        that can commit without routing through `hasVisibleCharacter(reason)`.
         """
         sources = {panel: _panel_source(panel) for panel in acting_panels()}
         parsed = read_panel_arming(sources)
@@ -671,39 +1385,33 @@ class ConsoleGateIsShared(unittest.TestCase):
                         "sends one in a shape this tooth cannot read — and "
                         "it will not certify a gate whose subject it cannot "
                         "name")
-                    passes = {r: [expr for expr, tree in edges if not ungated(tree, r)]
-                              for r in sorted(sent)}
-                    # **`all`, NOT `any` — THE reason, not A reason.**
-                    # ~~`any(passes.values())`~~ RETIRED 2026-08-30, driven
-                    # by a door. With `any`, a block naming two reasons
-                    # passed on whichever one happened to be gated: a decoy
-                    # `const decoy = { reason: note }` with the gate on
-                    # `note`, while the wire carried `{ reason }`, graded
-                    # GREEN. The existential turned a named false-RED
-                    # ceiling into a FALSE GREEN on this arc's headline
-                    # defect. Every reason this act puts on the wire must be
-                    # gated, because this tooth cannot say which one the
-                    # fetch takes — `_SENT_REASON` names that ceiling — and
-                    # a guard that cannot tell them apart must require all
-                    # of them, never pick the flattering one.
+                    failures = {
+                        r: [(edge[0], bad) for edge in edges
+                            if (bad := control_ungated(edge, r))]
+                        for r in sorted(sent)
+                    }
+                    ungated_reasons = sorted(
+                        r for r, bads in failures.items() if not edges or bads)
                     self.assertTrue(
-                        all(passes.values()),
+                        bool(edges) and not ungated_reasons,
                         f"{panel}::{name} posts {sorted(sent)} as its "
-                        "reason and at least one of those is NOT gated: "
-                        "ungated reasons "
-                        f"{sorted(r for r, v in passes.items() if not v)}. "
-                        "Nothing that arms a control in this act is armed "
-                        "only when that reason is visible. Arming "
-                        "conditions seen: "
+                        "reason and at least one committing control is NOT "
+                        "gated: ungated reasons "
+                        f"{ungated_reasons}. "
+                        "Every control that can commit this act must arm "
+                        "only when every posted reason is visible. Committing "
+                        "controls seen: "
                         + (" | ".join(
-                            f"{expr!r} — ungated: {ungated(tree, sorted(sent)[0])}"
-                            for expr, tree in edges) or "(none at all)")
+                            f"{edge[0]!r} — ungated: "
+                            f"{control_ungated(edge, sorted(sent)[0])}"
+                            for edge in edges) or "(none at all)")
                         + ". The server refuses a reason with no visible "
                         "character. A predicate applied to some OTHER "
                         "binding, or sitting beside an unguarded `||`, or "
-                        "reachable only down one arm of a ternary, is not a "
-                        "gate — it is a control that arms where the server "
-                        "refuses, which is the drift this whole module "
+                        "reachable only down one arm of a ternary, or a "
+                        "second ungated control, or an assigned hold prop, "
+                        "is not a gate — it is a control that arms where the "
+                        "server refuses, which is the drift this whole module "
                         "exists for")
             # Require evidence from each panel in the acting-panel census.
             with self.subTest(panel=panel):
@@ -845,6 +1553,183 @@ class ConsoleGateParser(unittest.TestCase):
         self.check_edits("Holds.tsx", *edits, (prop, prop.replace("ready={ready}", "reason={reason}")))
         with self.assertRaisesRegex(AssertionError, "ReleaseAct.*is NOT gated"):
             self.check_edits("Holds.tsx", *edits, (prop, prop.replace("ready={ready}", "reason={label}")))
+
+    def test_hold_component_that_assigns_or_defaults_its_prop_is_refused(self):
+        anchor = (
+            "  const [holding, setHolding] = useState(false)\n"
+            "  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)\n"
+        )
+        mutations = {
+            "direct assignment": "  ready = true\n",
+            "logical or assignment": "  ready ||= label !== ''\n",
+            "logical and assignment": "  ready &&= label !== ''\n",
+            "nullish coalescing assignment": "  ready ??= true\n",
+            "object shorthand destructuring": "  ({ ready } = { ready: true })\n",
+            "object renamed destructuring": "  ({ ok: ready } = { ok: true })\n",
+            "array destructuring": "  ;[ready] = [true]\n",
+            "for-of assignment": "  for (ready of [true]) {}\n",
+            "nested closure assignment": "  useEffect(() => { ready = true }, [])\n",
+        }
+        for name, stmt in mutations.items():
+            with self.subTest(name):
+                with self.assertRaisesRegex(AssertionError, "ReleaseAct.*is NOT gated"):
+                    self.check_edits("Holds.tsx", (anchor, stmt + anchor))
+        with self.subTest("default parameter initializer"):
+            with self.assertRaisesRegex(AssertionError, "ReleaseAct.*is NOT gated"):
+                self.check_edits(
+                    "Holds.tsx",
+                    ("  { ready, label, small, weightId, onCommit, children }:\n",
+                     "  { ready = true, label, small, weightId, onCommit, children }:\n"),
+                )
+        with self.subTest("positive control: unrelated local assignment still passes"):
+            self.check_edits("Holds.tsx", (anchor, "  let count = 0\n  count += 1\n  void count\n" + anchor))
+
+    def test_every_committing_control_in_an_act_must_be_gated(self):
+        anchor = (
+            '          <span className="holdring" data-safety-motion aria-hidden="true" />\n'
+            '        </button>\n'
+        )
+        ungated_controls = {
+            "second button with disabled={sending}": (
+                '        <button type="button" disabled={sending} onClick={commit}>Now</button>\n'
+            ),
+            "second button with no disabled attribute": (
+                '        <button type="button" onClick={commit}>Now</button>\n'
+            ),
+            "arrow wrapper calling commit()": (
+                '        <button type="button" onClick={() => { void commit() }}>Now</button>\n'
+            ),
+            "arrow wrapper calling readmit() directly": (
+                '        <button type="button" onClick={() => { void readmit() }}>Now</button>\n'
+            ),
+            "inline fetch with reason payload": (
+                '        <button type="button" onClick={() => fetch(route, { method: "POST", body: JSON.stringify({ reason }) })}>Now</button>\n'
+            ),
+            "form onSubmit={commit}": (
+                '        <form onSubmit={commit}><button type="submit" disabled={!ready}>Go</button></form>\n'
+            ),
+            "non-disableable div with fake disabled": (
+                '        <div role="button" disabled={!ready} onClick={commit}>Now</div>\n'
+            ),
+            "ungated button calling start despite handler guard": (
+                '        <button type="button" disabled={sending} onClick={start}>Now</button>\n'
+            ),
+            "trailing spread does not hide onClick={commit}": (
+                '        <button type="button" onClick={commit} {...{ className: "quiet" }}>Now</button>\n'
+            ),
+            "unknown custom component receiving commit": (
+                '        <UnknownButton onClick={commit} />\n'
+            ),
+        }
+        for name, extra in ungated_controls.items():
+            with self.subTest(name):
+                with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                    self.check_edits("Quarantine.tsx", (anchor, anchor + extra))
+
+        with self.subTest("input onKeyDown committing without gate"):
+            self.check_edits("Quarantine.tsx")
+            with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                self.check_edits(
+                    "Quarantine.tsx",
+                    ("        onChange={(ev) => setReason(ev.target.value)}\n      />",
+                     "        onChange={(ev) => setReason(ev.target.value)}\n"
+                     "        onKeyDown={(ev) => { if (ev.key === 'Enter') void commit() }}\n      />"),
+                )
+
+        with self.subTest("indirect commit through uninitialized let or destructuring"):
+            gate = "  const ready = hasVisibleCharacter(reason) && !sending\n"
+            for alias_decl in (
+                "  let go: (() => Promise<void>) | undefined\n  go = commit\n",
+                "  const { go } = { go: commit }\n",
+            ):
+                with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                    self.check_edits(
+                        "Quarantine.tsx",
+                        (gate, gate + alias_decl),
+                        (anchor, anchor + '        <button type="button" onClick={go}>Now</button>\n'),
+                    )
+
+        with self.subTest("positive controls: gated second button, conditional mount, non-committing button"):
+            self.check_edits(
+                "Quarantine.tsx",
+                (anchor, anchor
+                 + '        <button type="button" disabled={!ready} onClick={commit}>Also gated</button>\n'
+                 + '        {ready && <button type="button" onClick={commit}>Mounted when ready</button>}\n'
+                 + '        <button type="button" onClick={() => setReason("")}>Clear</button>\n'),
+            )
+
+        with self.subTest("third button ungated beside two gated buttons is refused"):
+            with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                self.check_edits(
+                    "Quarantine.tsx",
+                    (anchor, anchor
+                     + '        <button type="button" disabled={!ready} onClick={commit}>Second gated</button>\n'
+                     + '        <button type="button" disabled={sending} onClick={commit}>Third ungated</button>\n'),
+                )
+
+    def test_hold_component_second_control_and_stateful_confirm_soundness(self):
+        with self.subTest("second ungated HoldToSign in Holds.tsx"):
+            anchor = "      </HoldToSign>\n"
+            second = (
+                "      <HoldToSign ready={!sending} label={label} small={small} "
+                "weightId={weightId} onCommit={commit}>{lead}</HoldToSign>\n"
+            )
+            with self.assertRaisesRegex(AssertionError, "ReleaseAct.*is NOT gated"):
+                self.check_edits("Holds.tsx", (anchor, anchor + second))
+
+        with self.subTest("second ungated button inside Holds.tsx HoldToSign"):
+            anchor = (
+                '        <span className="holdring" data-safety-motion aria-hidden="true" />\n'
+                '      </button>\n'
+            )
+            with self.assertRaisesRegex(AssertionError, "ReleaseAct.*is NOT gated"):
+                self.check_edits(
+                    "Holds.tsx",
+                    (anchor, anchor + '      <button type="button" onClick={onCommit}>Skip</button>\n'),
+                )
+
+        with self.subTest("RecordRequests confirm without handler ready guard is refused"):
+            with self.assertRaisesRegex(AssertionError, "PassAct.*is NOT gated"):
+                self.check_edits(
+                    "RecordRequests.tsx",
+                    ("  async function confirm() {\n    if (!ready || inFlight.current) return\n",
+                     "  async function confirm() {\n    if (inFlight.current) return\n"),
+                )
+
+        with self.subTest("RecordRequests confirm with ungated opener is refused"):
+            with self.assertRaisesRegex(AssertionError, "PassAct.*is NOT gated"):
+                self.check_edits(
+                    "RecordRequests.tsx",
+                    ("    <span className=\"wnote\" id={weightId}>{weight}</span>\n",
+                     "    <span className=\"wnote\" id={weightId}>{weight}</span>\n"
+                     "    <button type=\"button\" onClick={() => setConfirming(true)}>Open</button>\n"),
+                )
+
+        with self.subTest("RecordRequests confirm initialized true is refused"):
+            with self.assertRaisesRegex(AssertionError, "PassAct.*is NOT gated"):
+                self.check_edits(
+                    "RecordRequests.tsx",
+                    ("  const [confirming, setConfirming] = useState(false)\n",
+                     "  const [confirming, setConfirming] = useState(true)\n"),
+                )
+
+        with self.subTest("negated useState(false) latch inside disabled is never credited"):
+            gate = "  const ready = hasVisibleCharacter(reason) && !sending\n"
+            anchor = (
+                '          <span className="holdring" data-safety-motion aria-hidden="true" />\n'
+                '        </button>\n'
+            )
+            trick = (
+                "  const [blocked, setBlocked] = useState(false)\n"
+                "  function block() { if (ready) return; setBlocked(true) }\n"
+                "  void block\n"
+            )
+            with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                self.check_edits(
+                    "Quarantine.tsx",
+                    (gate, gate + trick),
+                    (anchor, anchor + '        <button type="button" disabled={blocked} onClick={commit}>Trick</button>\n'),
+                )
 
 
 class Acts(unittest.TestCase):
