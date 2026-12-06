@@ -243,6 +243,61 @@ class Suite(Tmp):
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(suite.cmd_fixed(tree), want, (cmd, mod))
 
+    def test_database_only_partitions_real_tree_rejects_bad_cli_and_forbids_node_at_runtime(self):
+        all_mods = suite.discover(ROOT)
+        no_db = suite.no_database(ROOT)
+        db_only = suite.database_only(ROOT)
+        self.assertEqual(set(no_db) & set(db_only), set())
+        self.assertEqual(sorted(no_db + db_only), all_mods)
+        self.assertIn("test_reason_visible", no_db)
+        self.assertIn("test_reason_visible_db", db_only)
+
+        for bad_argv in (
+            ["list", "--tree", ROOT, "--no-database", "--database-only"],
+            ["run", "--tree", ROOT, "--no-database"],
+            ["fixed", "--tree", ROOT, "--database-only"],
+            ["run", "--tree", ROOT, "--", "--database-only"],
+        ):
+            with self.subTest(bad_argv=bad_argv), contextlib.redirect_stderr(io.StringIO()):
+                self.assertRaises(SystemExit, suite.main, bad_argv)
+
+        # Runtime Node/npm refusal inside `suite.py run --database-only` workers:
+        # normal Python subprocess passes, while bare `node`, absolute node path, and `os.system("node -v")` all fail loudly.
+        real_node = shutil.which("node") or "/usr/bin/node"
+        real_weights, suite.WEIGHTS = suite.WEIGHTS, put(self.dir, "w_db.tsv", "")
+        self.addCleanup(setattr, suite, "WEIGHTS", real_weights)
+
+        ok_tree = self.make(
+            db_util="",
+            test_ok=(
+                "import subprocess, sys, unittest\nfrom packages.spine.tests import db_util\n"
+                "class T(unittest.TestCase):\n"
+                "    def test_py(self): subprocess.run([sys.executable, '-c', 'print(1)'], check=True)\n"
+            ),
+        )
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(suite.cmd_run(ok_tree, "1/1", workers=1, db_only=True), 0, out.getvalue())
+
+        for label, body in (
+            ("bare_node", "subprocess.run(['node', '-v'], check=True)"),
+            ("abs_node", f"subprocess.run([{real_node!r}, '-v'], check=True)"),
+            ("os_system", "os.system('node -v')"),
+            ("shell_node", "subprocess.run('node -v', shell=True, check=True)"),
+            ("env_node", "subprocess.run(['env', 'node', '-v'], check=True)"),
+        ):
+            with self.subTest(label=label):
+                bad_tree = self.make(
+                    db_util="",
+                    test_ok=(
+                        "import os, subprocess, unittest\nfrom packages.spine.tests import db_util\n"
+                        f"class T(unittest.TestCase):\n    def test_x(self): {body}\n"
+                    ),
+                )
+                with contextlib.redirect_stdout(io.StringIO()) as out:
+                    code = suite.cmd_run(bad_tree, "1/1", workers=1, db_only=True)
+                self.assertEqual(code, 1, out.getvalue())
+                self.assertIn("Node/npm is forbidden", out.getvalue())
+
 
 class Scan(Tmp):
     def test_a_key_shape_is_found_by_file_and_line_and_never_shown(self):
@@ -2510,6 +2565,68 @@ ACTIONS = {"actions/checkout": "11d5960a326750d5838078e36cf38b85af677262",
            "actions/setup-python": "a26af69be951a213d495a4c3e4e4022e16d87065",
            "actions/setup-node": "49933ea5288caeca8642d1e84afbd3f7d6820020"}
 WALLS_OUT = ["!/sheets/", "!/exchange/founder-lane/", "!/exchange/sealed-lane/", "!*DOSSIER*", "!/crucible/ANSWERS*", "!.env*"]
+_SUITE_JOB_KEYS = frozenset({
+    "name", "needs", "if", "runs-on", "timeout-minutes", "permissions", "strategy", "steps",
+})
+_SUITE_INSTALL_RUN = "python -m pip install --quiet -r road/requirements.txt"
+_SUITE_IMAGE_RUN = 'docker pull "$(python3 road/suite.py image --tree .)"'
+_SUITE_DB_ONLY_RUN = 'python3 road/suite.py run --tree . --job "$GROUP" --workers 2 --database-only'
+
+
+def suite_is_database_only(text, *, python_version=None):
+    """Closed positive allowlist for checks.yml's `suite` job (dual-state: legacy full-suite vs
+    database-only). Returns False in legacy mode (has an `actions/setup-node@<sha>` step and no
+    `--database-only`). In database-only mode (no `actions/setup-node`), enforces closed job keys
+    (no `defaults:`, etc.) and the exact 5 closed steps in order, failing closed on any drift."""
+    tree = load_workflow(text)
+    if "defaults" in tree:
+        raise AssertionError("workflow must not define top-level `defaults:`")
+    suite_job = (tree.get("jobs") or {}).get("suite")
+    if not isinstance(suite_job, dict):
+        raise AssertionError("workflow has no `suite` job")
+    steps_list = suite_job.get("steps")
+    if not isinstance(steps_list, list) or not all(isinstance(s, dict) for s in steps_list):
+        raise AssertionError("jobs.suite.steps must be a sequence of mappings")
+
+    has_setup_node = any(
+        isinstance(s.get("uses"), str) and s["uses"].startswith("actions/setup-node@")
+        for s in steps_list
+    )
+    if has_setup_node:
+        if any("--database-only" in (s.get("run") or "") for s in steps_list):
+            raise AssertionError("suite must not combine actions/setup-node with --database-only")
+        return False
+
+    extra_job = set(suite_job) - _SUITE_JOB_KEYS
+    if extra_job:
+        raise AssertionError(f"unexpected keys on jobs.suite: {sorted(extra_job)}")
+    if len(steps_list) != 5:
+        raise AssertionError(f"suite --database-only must have exactly 5 steps, found {len(steps_list)}")
+
+    s1, s2, s3, s4, s5 = steps_list
+    if not (set(s1) <= {"name", "uses", "with"} and isinstance(s1.get("uses"), str)
+            and re.fullmatch(r"actions/checkout@[0-9a-f]{40}", s1["uses"])):
+        raise AssertionError(f"step 1 must be a closed actions/checkout step: {s1!r}")
+    w2 = s2.get("with")
+    if not (set(s2) <= {"name", "uses", "with"} and isinstance(s2.get("uses"), str)
+            and re.fullmatch(r"actions/setup-python@[0-9a-f]{40}", s2["uses"])
+            and isinstance(w2, dict) and set(w2) <= {"python-version", "cache", "cache-dependency-path"}
+            and "python-version" in w2):
+        raise AssertionError(f"step 2 must be a closed actions/setup-python step: {s2!r}")
+    if python_version is not None and str(w2["python-version"]) != python_version:
+        raise AssertionError(f"suite must pin python-version {python_version!r}, got {w2['python-version']!r}")
+    if "cache" in w2 or "cache-dependency-path" in w2:
+        if w2.get("cache") != "pip" or w2.get("cache-dependency-path") != "road/requirements.txt":
+            raise AssertionError(f"suite setup-python cache must be pip pinned to road/requirements.txt: {w2!r}")
+    if not (set(s3) <= {"name", "run"} and s3.get("run") == _SUITE_INSTALL_RUN):
+        raise AssertionError(f"step 3 must be the exact toolchain install step: {s3!r}")
+    if not (set(s4) <= {"name", "run"} and s4.get("run") == _SUITE_IMAGE_RUN):
+        raise AssertionError(f"step 4 must be the exact database image pull step: {s4!r}")
+    if not (set(s5) <= {"name", "env", "run"}
+            and s5.get("env") == {"GROUP": "${{ matrix.group }}/${{ strategy.job-total }}"}
+            and s5.get("run") == _SUITE_DB_ONLY_RUN):
+        raise AssertionError(f"step 5 must be the exact --database-only suite run step: {s5!r}")
+    return True
 
 
 def load_workflow(text):
@@ -2946,7 +3063,8 @@ class Workflows(Tmp):
             self.assertEqual(len(used), text.count("uses:") - text.count("statuses:"), name)  # none was passed over
 
     def test_no_expression_is_written_into_a_script_and_the_workflows_own_token_is_none(self):
-        for name, scripts in (("road.yml", 7), ("checks.yml", 14)):
+        checks_scripts = 13 if suite_is_database_only(workflow("checks.yml")) else 14
+        for name, scripts in (("road.yml", 7), ("checks.yml", checks_scripts)):
             text = workflow(name)
             runs = [run_of(step) for step in steps(text)]
             self.assertEqual(sum(1 for r in runs if r), scripts, name)
@@ -2955,6 +3073,58 @@ class Workflows(Tmp):
             self.assertEqual(len(re.findall(r"^permissions: \{\}$", text, re.M)), 1, name)
             for script in runs:  # a shell variable is always inside double quotes
                 self.assertNotIn("$", re.sub(r'"[^"]*"', "", script), script)
+
+    def test_suite_closed_allowlist_passes_both_states_and_refuses_mutations(self):
+        base = workflow("checks.yml")
+        node_block = (
+            "      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0\n"
+            "        with:\n"
+            '          node-version: "26"\n'
+            "      - name: Install the console syntax toolchain\n"
+            "        run: npm ci\n"
+            "        working-directory: web\n"
+        )
+        run_plain = '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2\n'
+        run_db = '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 --database-only\n'
+        if suite_is_database_only(base):
+            post = base
+            pre = base.replace(
+                "      - name: Pull the test database's image\n",
+                node_block + "      - name: Pull the test database's image\n",
+                1,
+            ).replace(run_db, run_plain, 1)
+        else:
+            pre = base
+            post = base.replace(node_block, "", 1).replace(run_plain, run_db, 1)
+
+        self.assertFalse(suite_is_database_only(pre))
+        self.assertTrue(suite_is_database_only(post))
+        # Post-patch with pip cache pinned to road/requirements.txt also passes.
+        post_cached = post.replace(
+            '          python-version: "3.14"\n      - name: Install toolchain\n        run: python -m pip install --quiet -r road/requirements.txt\n      # One test',
+            '          python-version: "3.14"\n          cache: pip\n          cache-dependency-path: road/requirements.txt\n'
+            '      - name: Install toolchain\n        run: python -m pip install --quiet -r road/requirements.txt\n      # One test',
+            1,
+        )
+        self.assertTrue(suite_is_database_only(post_cached))
+
+        # Every deviation from the closed 5-step allowlist fails closed.
+        for label, bad in (
+            ("setup_node_with_db_only", pre.replace(run_plain, run_db, 1)),
+            ("missing_db_only", post.replace(run_db, run_plain, 1)),
+            ("extra_step", post.replace("      - name: Pull the test", "      - name: Extra\n        run: npm ci\n      - name: Pull the test", 1)),
+            ("step_shell_echo", post.replace(run_db, "        shell: echo {0}\n" + run_db, 1)),
+            ("step_shell_node", post.replace(run_db, "        shell: node {0}\n" + run_db, 1)),
+            ("step_if_false", post.replace("      - name: One job of the suite\n", "      - name: One job of the suite\n        if: false\n", 1)),
+            ("job_defaults", post.replace("    runs-on: ubuntu-latest\n    timeout-minutes: 30\n",
+                                          "    runs-on: ubuntu-latest\n    timeout-minutes: 30\n    defaults:\n      run:\n        shell: sh\n", 1)),
+            ("top_defaults", "defaults:\n  run:\n    shell: sh\n" + post),
+            ("modified_run_redir", post.replace(run_db, run_plain.rstrip("\n") + " > --database-only\n", 1)),
+            ("extra_env", post.replace("          GROUP: ${{ matrix.group }}/${{ strategy.job-total }}\n",
+                                       "          GROUP: ${{ matrix.group }}/${{ strategy.job-total }}\n          EXTRA: ok\n", 1)),
+        ):
+            with self.subTest(label=label), self.assertRaises(AssertionError):
+                suite_is_database_only(bad)
 
     def test_the_approval_job_of_road_yml_is_the_attack_jobs_twin_and_runs_no_code_of_the_change(self):
         """#959: the pins of road.yml as it now is: four jobs; the new one has exactly the attack job's permissions and
