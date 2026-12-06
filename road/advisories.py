@@ -24,10 +24,10 @@ NPM_LOCK = "web/package-lock.json"
 # These published lock bytes qualify names for anonymous registry queries. A new name
 # needs public provenance before this reader can send it anywhere.
 BASELINES = {
-    "PyPI": (LOCKS[0], "52daefca317b5f4abb3dff06de35e957012290c6",
-             "b7226304148f21e09f4f9e1bc4f520153e7173e086bead7583ee86b66c091b35"),
-    "npm": (NPM_LOCK, "8ab5b81f5354fa24f136034911d3d91ff6411306",
-            "0765ffbc2fa5880777481965cfab9d54d12bd2f55f4dd5bc0992046d9829be6e"),
+    "PyPI": (LOCKS[0], "3141def0ac323e51ca08d0c8e3f137b680517348",
+             "8fe7bdb74c02df35e8e23b448888edafd9c4c31cc8e8805a477a31b01e76ac1b"),
+    "npm": (NPM_LOCK, "fd10b909c320099d606985165a712954b09965f6",
+            "d4dc434f36deb8b2d0ca2082995e62f1cabc4a47e3977777c5c9fe76ec5153fd"),
 }
 NPM_NAME = re.compile(r"(?:@[a-z0-9_.-]+/)?[a-z0-9_.-]+")
 NPM_VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?")
@@ -94,7 +94,7 @@ def public_pairs(tree, ecosystem):
             raise ValueError("incomplete published npm input")
         return set(nodes)
     # Only this exact published CI lock is used here. The active locks use the normal hash reader.
-    return set(re.findall(r"^([a-z0-9.-]+)(?:\[[^\]]+\])?==([^\s]+)", data.decode(), re.M))
+    return set(re.findall(r"^([a-z0-9.-]+)(?:\[[^\]]+\])?==([^\s]+)", data.decode("utf-8"), re.M))
 
 
 def qualified(ecosystem, requested, known):
@@ -181,8 +181,8 @@ def npm_audit(pairs, sandbox):
     manifest = {"name": "npm", "private": True, "dependencies": pairs}
     entries = {"": manifest}
     entries.update({f"node_modules/{name}": {"version": version} for name, version in pairs.items()})
-    (sandbox / "package.json").write_text(json.dumps(manifest))
-    (sandbox / "package-lock.json").write_text(json.dumps({"lockfileVersion": 3, "packages": entries}))
+    (sandbox / "package.json").write_text(json.dumps(manifest), encoding="utf-8")
+    (sandbox / "package-lock.json").write_text(json.dumps({"lockfileVersion": 3, "packages": entries}), encoding="utf-8")
     user, global_config = sandbox / "user.npmrc", sandbox / "global.npmrc"
     user.touch()
     global_config.touch()
@@ -263,7 +263,7 @@ def node_advisories(tree):
 def image_advisories(tree):
     notes = []
     try:
-        bases = [(ref, "Dockerfile") for ref in external_images((tree / "Dockerfile").read_text())]
+        bases = [(ref, "Dockerfile") for ref in external_images((tree / "Dockerfile").read_text(encoding="utf-8"))]
     except FAILURES:
         bases = []
         notes.append("UNKNOWN OCI Dockerfile: external base declarations unavailable")
@@ -279,6 +279,55 @@ def image_advisories(tree):
         else:
             notes.append(f"UNKNOWN OCI {path}: source not qualified for public inventory queries")
     return notes
+
+
+def watch_offline(tree):
+    """Offline structural and baseline qualification summary (no network or npm calls)."""
+    tree = Path(tree)
+    notes = ["offline mode (pass --live-advisories or ROAD_LIVE_ADVISORIES=1 for live queries)"]
+    pypi_pkgs = {}
+    for path in LOCKS:
+        try:
+            pypi_pkgs.update(locked_packages(tree / path))
+        except FAILURES:
+            notes.append(f"UNKNOWN PyPI {path}: wheel lock unavailable")
+    if pypi_pkgs:
+        pypi_baseline = public_pairs(tree, "PyPI")
+        pypi_names = PUBLIC_NAMES["PyPI"] | {name for name, _ in pypi_baseline}
+        unqualified = sorted(name for name in pypi_pkgs if name not in pypi_names)
+        if unqualified:
+            notes.append(f"UNKNOWN PyPI: {len(unqualified)} locked package names lack public qualification")
+        else:
+            notes.append(f"PyPI offline: {len(pypi_pkgs)} locked packages qualified")
+    try:
+        nodes, unknown = npm_nodes((tree / NPM_LOCK).read_bytes())
+        npm_baseline = public_pairs(tree, "npm")
+        npm_names = PUBLIC_NAMES["npm"] | {name for name, _ in npm_baseline}
+        unqualified_npm = sum(len(paths) for (name, _), paths in nodes.items() if name not in npm_names) + unknown
+        if unqualified_npm:
+            notes.append(f"UNKNOWN npm {NPM_LOCK}: {unqualified_npm} nodes lack public name qualification")
+        else:
+            notes.append(f"npm offline: {sum(map(len, nodes.values()))} locked nodes qualified")
+    except FAILURES:
+        notes.append(f"UNKNOWN npm {NPM_LOCK}: lock unavailable")
+    bases = []
+    try:
+        bases.extend((ref, "Dockerfile") for ref in external_images((tree / "Dockerfile").read_text(encoding="utf-8")))
+    except FAILURES:
+        notes.append("UNKNOWN OCI Dockerfile: external base declarations unavailable")
+    try:
+        bases.append((service_image(tree), "packages/spine/tests/db_util.py"))
+    except (*FAILURES, SystemExit):
+        notes.append("UNKNOWN OCI packages/spine/tests/db_util.py: service declaration unavailable")
+    qualified_oci = 0
+    for ref, path in dict.fromkeys(bases):
+        if re.fullmatch(r"(node:26-slim|python:3\.14-slim|pgvector/pgvector:pg18)@(sha256:[a-f0-9]{64})", ref):
+            qualified_oci += 1
+        else:
+            notes.append(f"UNKNOWN OCI {path}: source not qualified for public inventory queries")
+    if qualified_oci:
+        notes.append(f"OCI offline: {qualified_oci} base declarations qualified")
+    return "note", "; ".join(notes)
 
 
 def watch(tree):

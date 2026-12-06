@@ -1900,6 +1900,66 @@ class AdvisoryWatch(Tmp):
         self.assertIn("UNKNOWN npm", result)
         self.assertNotIn("0 affected", result)
 
+    def test_public_http_refuses_all_redirects_fail_closed(self):
+        import email.message
+        import urllib.request
+        import urllib.response
+        import advisory_http
+
+        for code in (301, 302, 303, 307, 308):
+            calls = []
+
+            def fake_https_open(handler_self, req):
+                calls.append(req.full_url)
+                headers = email.message.Message()
+                headers["Location"] = "https://example.edu/redirected"
+                resp = urllib.response.addinfourl(io.BytesIO(b""), headers, req.full_url, code=code)
+                resp.msg = "Redirect"
+                return resp
+
+            req = urllib.request.Request("https://pypi.org/pypi/example/json")
+            with self.subTest(code=code), patch.object(urllib.request.HTTPSHandler, "https_open", fake_https_open):
+                with self.assertRaisesRegex(ValueError, f"redirect refused \\(HTTP {code}\\)"):
+                    advisory_http.read_public(req, 1024)
+            self.assertEqual(calls, ["https://pypi.org/pypi/example/json"])
+
+    def test_public_names_and_baselines_match_repo_locks(self):
+        import hashlib
+        from pathlib import Path
+        import advisories as a
+        import advisory_names
+        import dependencies
+
+        root = Path(ROOT)
+        self.assertIn("bcrypt", advisory_names.PUBLIC_NAMES["PyPI"])
+        pypi_locked = set()
+        for lock_path in dependencies.LOCKS:
+            pypi_locked.update(dependencies.locked_packages(root / lock_path))
+        self.assertEqual(pypi_locked - advisory_names.PUBLIC_NAMES["PyPI"], set())
+
+        nodes, unknown = a.npm_nodes((root / a.NPM_LOCK).read_bytes())
+        self.assertEqual(unknown, 0)
+        self.assertEqual({name for name, _ in nodes} - advisory_names.PUBLIC_NAMES["npm"], set())
+
+        for ecosystem, (rel_path, _blob, digest) in a.BASELINES.items():
+            with self.subTest(ecosystem=ecosystem):
+                self.assertEqual(hashlib.sha256((root / rel_path).read_bytes()).hexdigest(), digest)
+
+        pypi_pairs = a.public_pairs(root, "PyPI")
+        self.assertIn(("bcrypt", "5.0.0"), pypi_pairs)
+        self.assertEqual(pypi_pairs, set(dependencies.locked_packages(root / dependencies.LOCKS[0]).items()))
+        self.assertEqual(a.public_pairs(root, "npm"), set(nodes))
+
+        with (patch.object(a, "read_public", side_effect=AssertionError("offline watch must not make HTTP calls")),
+              patch.object(a, "npm_audit", side_effect=AssertionError("offline watch must not run npm"))):
+            verdict, detail = a.watch_offline(root)
+        self.assertEqual(verdict, "note")
+        self.assertIn("offline mode", detail)
+        self.assertIn("PyPI offline:", detail)
+        self.assertIn("npm offline:", detail)
+        self.assertIn("OCI offline:", detail)
+        self.assertNotIn("UNKNOWN", detail)
+
 
 class PortablePathAdoption(Tmp):
     def new_notes_tree(self):
@@ -2064,8 +2124,8 @@ class PortablePathAdoption(Tmp):
 class Fast(Tmp):
     def setUp(self):
         super().setUp()
-        self.real_watch = fast.advisories.watch
-        self.watch_status = self.enterContext(patch.object(fast.advisories, "watch", return_value=("note", "fixture advisory status")))
+        self.enterContext(patch.dict(os.environ, {}, clear=False))
+        os.environ.pop("ROAD_LIVE_ADVISORIES", None)
 
     def repo(self):
         git(self.dir, "init", "-q", "-b", "main")
@@ -2424,25 +2484,44 @@ class Fast(Tmp):
                 self.assertEqual(checks["dependency locks"], "FAIL")
                 self.assertEqual(code, 1)
 
-    def test_fast_reports_qualified_advisory_and_unavailable_coverage_as_notes(self):
+    def test_fast_defaults_to_strictly_offline_dependency_watch(self):
         tree = self.made_tree()
-        self.watch_status.side_effect = self.real_watch
-        def release(url, *unused):
-            self.assertIn("pypi.org/pypi/example/1.0/json", url)
-            return {"info": {"name": "example", "version": "1.0"},
-                    "vulnerabilities": [{"id": "PYSEC-2026-123"}]}
-        with (patch.object(fast.advisories, "public_pairs", return_value={("example", "1.0")}),
-              patch.object(fast.advisories, "public_json", side_effect=release),
-              patch.object(fast.advisories.debian_images, "read", side_effect=OSError("offline")),
+        forbidden = AssertionError("live advisory network query must not run by default")
+        with (patch.object(fast.advisories, "watch", side_effect=forbidden),
+              patch.object(fast.advisories, "read_public", side_effect=forbidden),
+              patch.object(fast.advisories.debian_images, "read", side_effect=forbidden),
+              patch.object(fast.advisories, "npm_audit", side_effect=forbidden),
               contextlib.redirect_stdout(io.StringIO()) as output):
             code = fast.main(["--tree", tree])
         text = output.getvalue()
         self.assertEqual(code, 0)
-        self.assertIn("WARN PyPI example==1.0", text)
-        self.assertIn("PYSEC-2026-123", text)
-        self.assertIn("UNKNOWN npm", text)
-        self.assertIn("UNKNOWN OCI", text)
+        self.assertIn("dependency watch: offline mode", text)
         self.assertIn("check-fast: PASS", text)
+
+    def test_fast_reports_qualified_advisory_and_unavailable_coverage_as_notes(self):
+        tree = self.made_tree()
+        def release(url, *unused):
+            self.assertIn("pypi.org/pypi/example/1.0/json", url)
+            return {"info": {"name": "example", "version": "1.0"},
+                    "vulnerabilities": [{"id": "PYSEC-2026-123"}]}
+        for mode, argv, env in (
+            ("flag", ["--tree", tree, "--live-advisories"], {}),
+            ("env", ["--tree", tree], {"ROAD_LIVE_ADVISORIES": "1"}),
+        ):
+            with (self.subTest(mode=mode),
+                  patch.dict(os.environ, env, clear=False),
+                  patch.object(fast.advisories, "public_pairs", return_value={("example", "1.0")}),
+                  patch.object(fast.advisories, "public_json", side_effect=release),
+                  patch.object(fast.advisories.debian_images, "read", side_effect=OSError("offline")),
+                  contextlib.redirect_stdout(io.StringIO()) as output):
+                code = fast.main(argv)
+            text = output.getvalue()
+            self.assertEqual(code, 0)
+            self.assertIn("WARN PyPI example==1.0", text)
+            self.assertIn("PYSEC-2026-123", text)
+            self.assertIn("UNKNOWN npm", text)
+            self.assertIn("UNKNOWN OCI", text)
+            self.assertIn("check-fast: PASS", text)
 
     def test_check_fast_itself_exits_1_when_a_line_fails_or_a_check_cannot_run(self):
         tree = self.made_tree()

@@ -1,10 +1,10 @@
-"""Names qualified for anonymous registry lookups from the verified 2026-11-22 lock inputs."""
+"""Names qualified for anonymous registry lookups from the verified lock inputs."""
 
-# Source commit 97523842c13c4d177058232a138d4e659b4ce892. Extract the names from the CI wheel
+# Source commit 5a08be21d4e7c60d273fa9fa561d958d8f575dbd. Extract the names from the CI wheel
 # lock and the canonical registry nodes in the web lock. Review newly public names before adding them.
 PUBLIC_NAMES = {
     "PyPI": frozenset("""
-annotated-doc annotated-types anyio asgiref attrs certifi click croniter fastapi h11 httpcore httpx idna
+annotated-doc annotated-types anyio asgiref attrs bcrypt certifi click croniter fastapi h11 httpcore httpx idna
 packaging procrastinate psycopg psycopg-binary psycopg-pool pydantic pydantic-core python-dateutil
 starlette typing-extensions typing-inspection tzdata uvicorn
 """.split()),
