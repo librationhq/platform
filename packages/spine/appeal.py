@@ -465,6 +465,17 @@ _MEMBER_ACTS = ["report.received", "appeal.opened", "verification.negative"]
 READ_ACCESS_ACTS = frozenset({"access.export_generated", "access.member_view"})
 _NON_CONTESTED_ACTS = [*_MEMBER_ACTS, *sorted(READ_ACCESS_ACTS)]
 
+#: Human acts on a card that are emergency-hold progress/release or reopening
+#: for correction: never an adverse disposition/handling act that should break
+#: calm contest folding on an open appeal (preserves #669's `test_B1`,
+#: `test_B2`, and `test_D4_A5` alongside #809).
+_NON_FOLD_BREAKING_ACTS = frozenset({
+    "redirect.contact_attempted",
+    "redirect.handoff_confirmed",
+    "card.reopened",
+})
+_FOLD_IGNORED_ACTS = [*_NON_CONTESTED_ACTS, *sorted(_NON_FOLD_BREAKING_ACTS)]
+
 #: A seat's act on a card that is recorded on a ROW and nowhere else: no
 #: act is staged on the card in the seat's name, so the reading of the seats
 #: she contests reads the row itself (issue #651, round two's D1: "a seat's
@@ -628,31 +639,37 @@ def _contested_sql(card: str, since: str, seq: str) -> str:
 
 def _acted_after_appeal_sql(card: str, since: str, seq: str,
                             appeal: str) -> str:
-    """ANY SEAT ACT ON HER REPORT'S CARD AFTER APPEAL `appeal` OPENED
-    (issue #809), as SQL over `%(t)s` and `%(non_contested)s`.
+    """ANY ADVERSE/HANDLING ACT BY AN UNCONTESTED SEAT ON HER REPORT'S CARD
+    AFTER APPEAL `appeal` OPENED (issue #809), as SQL over `%(t)s`,
+    `%(non_contested)s`, and `%(fold_ignored)s`.
 
     Reads the same four sources of a seat's act as `_contested_sql` for
-    acts NOT before this appeal opened (`NOT _before_her_sql`, excluding a
-    human take-over of this same open appeal itself). When such an act
-    exists, a new contest of her report must not fold into `appeal`:
-    folding would drop her words about the new act and leave the acting
-    seat uncontested on `appeal`."""
+    acts NOT before this appeal opened (`NOT _before_her_sql`), excluding:
+      - `_NON_CONTESTED_ACTS` (member acts and read-only access seals);
+      - `_NON_FOLD_BREAKING_ACTS` (emergency-hold progress/release and
+        reopen-for-correction acts, preserving #669's `test_B2`);
+      - a human take-over (`appeal.routed`) of this same open appeal; and
+      - acts by a seat that is ALREADY contested on `appeal` (already
+        barred from answering or taking over `appeal`)."""
     seq_or_zero = f"COALESCE({seq}, 0)"
     not_before = "NOT " + _before_her_sql("s.created_at", "s.staging_seq",
                                           since, seq_or_zero)
+    already_contested = _contested_sql(card, since, seq)
     return (
-        "SELECT 1 FROM spine.event_staging s WHERE s.tenant_id = %(t)s "
+        "SELECT act.handle FROM ("
+        "SELECT s.payload->'_actor'->>'ref' AS handle "
+        "FROM spine.event_staging s WHERE s.tenant_id = %(t)s "
         f"AND s.card_id = {card} "
         f"AND {not_before} "
         "AND s.payload->'_actor'->>'type' = 'human' "
         "AND s.payload->'_actor'->>'ref' IS NOT NULL "
-        "AND s.literal <> ALL(%(non_contested)s) "
+        "AND s.literal <> ALL(%(fold_ignored)s) "
         f"AND NOT (s.literal = 'appeal.routed' "
         f"AND s.payload->>'appeal_id' = {appeal}) "
         "AND NOT EXISTS (SELECT 1 FROM spine.staging_quarantine q "
         "  WHERE q.tenant_id = %(t)s "
         "  AND q.staging_row->>'staging_id' = s.staging_id::text) "
-        "UNION ALL SELECT 1 FROM spine.event_staging s "
+        "UNION ALL SELECT s.payload->>'assignee' FROM spine.event_staging s "
         f"WHERE s.tenant_id = %(t)s AND s.card_id = {card} "
         "AND s.literal = 'assign.assigned' "
         "AND s.payload->>'assignee' IS NOT NULL "
@@ -660,7 +677,7 @@ def _acted_after_appeal_sql(card: str, since: str, seq: str,
         "AND NOT EXISTS (SELECT 1 FROM spine.staging_quarantine q "
         "  WHERE q.tenant_id = %(t)s "
         "  AND q.staging_row->>'staging_id' = s.staging_id::text) "
-        "UNION ALL SELECT 1 FROM spine.assignment_states x "
+        "UNION ALL SELECT v.ref FROM spine.assignment_states x "
         "CROSS JOIN LATERAL (VALUES (x.assignee_ref, x.assigned_at), "
         "  (x.assigned_by, x.assigned_at), "
         "  (x.acknowledged_by, x.acknowledged_at)) v(ref, at) "
@@ -671,10 +688,12 @@ def _acted_after_appeal_sql(card: str, since: str, seq: str,
         "  WHERE es.tenant_id = %(t)s AND es.card_id = x.card_id "
         "  AND es.literal = 'assign.assigned' "
         "  AND es.payload->>'assignment_id' = x.assignment_id::text) "
-        "UNION ALL SELECT 1 FROM spine.escalation_tasks r "
+        "UNION ALL SELECT r.resolved_by FROM spine.escalation_tasks r "
         f"WHERE r.tenant_id = %(t)s AND r.card_id = {card} "
         "AND r.resolved_by IS NOT NULL "
-        f"AND r.resolved_at >= {since} AND r.resolved_at <= clock_timestamp()")
+        f"AND r.resolved_at >= {since} AND r.resolved_at <= clock_timestamp()"
+        ") act WHERE NOT EXISTS ("
+        f"SELECT 1 FROM ({already_contested}) ac WHERE ac.handle = act.handle)")
 
 
 def _contests(cur, tenant_id, card_id, since, seat,
@@ -917,8 +936,25 @@ def _same_words(cur, tenant_id, key, report_id=None, hit=False,
     # (round four's E4: ~~a.routed_to~~ the holder rule, `_HOLDER_SQL`:
     # the door's reply to a folded contest says a named human holds it only
     # while that seat is active, as her page does)
-    # (issue #809: an anchored contest never folds into an earlier open
-    # appeal after which a seat acted on her report's card)
+    # (issue #809: an anchored calm contest never folds into an earlier open
+    # appeal after which an uncontested seat acted adversely on her card;
+    # emergency repeats (`anchored_hit`) remain governed by #669's `can_engage`
+    # rule so repeats on held/released/reopened cards stay bounded.)
+    calm_act_guard = (
+        "" if anchored_hit else
+        "AND (NOT (a.concerns ? 'report_id') OR NOT EXISTS ("
+        + _acted_after_appeal_sql("a.card_id", "a.created_at",
+                                  _opened_seq_sql("a.appeal_id::text"),
+                                  "a.appeal_id::text")
+        + ")) ")
+    params = {
+        "t": tenant_id,
+        "report": str(report_id) if report_id else None,
+        "window": APPEAL_BURST["window_seconds"],
+    }
+    if not anchored_hit:
+        params["non_contested"] = _NON_CONTESTED_ACTS
+        params["fold_ignored"] = _FOLD_IGNORED_ACTS
     cur.execute(
         "SELECT a.appeal_id, a.card_id, " + _HOLDER_SQL + ", a.concerns, "
         "c.overlay, a.opened_by "
@@ -927,19 +963,12 @@ def _same_words(cur, tenant_id, key, report_id=None, hit=False,
         "WHERE a.tenant_id = %(t)s AND a.state <> 'answered' "
         "AND a.concerns->>'report_id' IS NOT DISTINCT FROM %(report)s "
         "AND a.created_at > now() - make_interval(secs => %(window)s) "
-        "AND (NOT (a.concerns ? 'report_id') OR NOT EXISTS ("
-        + _acted_after_appeal_sql("a.card_id", "a.created_at",
-                                  _opened_seq_sql("a.appeal_id::text"),
-                                  "a.appeal_id::text")
-        + ")) "
+        + calm_act_guard +
         "ORDER BY a.created_at, a.appeal_id"
         # #669: a seat's answer not yet committed is waited for, and an
         # appeal it answered drops out when the row is re-read
         + (" FOR SHARE OF a" if anchored_hit else ""),
-        {"t": tenant_id,
-         "report": str(report_id) if report_id else None,
-         "window": APPEAL_BURST["window_seconds"],
-         "non_contested": _NON_CONTESTED_ACTS})
+        params)
     rows = cur.fetchall()
     # #669: an anchored hit folds into the newest true act (see above)
     for appeal_id, card, held_by, concerns, overlay, opened_by in (
@@ -993,7 +1022,8 @@ def folds_her_next_contest(cur, *, tenant_id: str, report_id: str) -> bool:
                 {"t": tenant_id, "report": str(report_id),
                  "by": f"reporter-of:{report_id}",
                  "window": APPEAL_BURST["window_seconds"],
-                 "non_contested": _NON_CONTESTED_ACTS})
+                 "non_contested": _NON_CONTESTED_ACTS,
+                 "fold_ignored": _FOLD_IGNORED_ACTS})
     return cur.fetchone()[0]
 
 
@@ -1043,7 +1073,8 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                  "report": str(report_id) if report_id else None,
                  "by": by,
                  "window": APPEAL_BURST["window_seconds"],
-                 "non_contested": _NON_CONTESTED_ACTS})
+                 "non_contested": _NON_CONTESTED_ACTS,
+                 "fold_ignored": _FOLD_IGNORED_ACTS})
             held = cur.fetchone()
             if held is not None:
                 # the same identity: canon's collapse into her open appeal
