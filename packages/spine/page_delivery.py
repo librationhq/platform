@@ -135,6 +135,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import re
 import time
 import uuid
 from datetime import timedelta
@@ -212,6 +213,76 @@ def _a_no(exc) -> bool:
 
 class ManualFallbackRefused(ValueError):
     """The page is not waiting for a manual-path record."""
+
+
+class ManualFallbackHidden(LookupError):
+    """The page is existence-scoped away from this seat (W6-3, 0038)."""
+
+
+class ManualFallbackSeatRefused(PermissionError):
+    """This seat may not record the manual path for this page (inactive
+    operator, or contested/shield seat on an unanswered appeal, #730/#2153)."""
+
+
+#: All 29 Python `str.isspace()` code points + non-NUL ASCII control chars
+#: + invisible/zero-width chars (`\u200b-\u200f\u2060\ufeff`). Passed as
+#: `%(trim_chars)s` to PostgreSQL `btrim` so Python and SQL trim identically.
+_TRIM_CHARS = (
+    "".join(chr(c) for c in range(0x01, 0x20))
+    + " \x7f\x85\u00a0\u1680"
+    + "".join(chr(c) for c in range(0x2000, 0x2010))
+    + "\u2028\u2029\u202f\u205f\u2060\u3000\ufeff"
+)
+_TRIM_EDGE_RE = re.compile(
+    "^[" + re.escape(_TRIM_CHARS) + "]+|[" + re.escape(_TRIM_CHARS) + "]+$"
+)
+_HEX32_RE = re.compile(r"^[0-9a-f]{32}\Z")
+_UUID_PREFIX_RE = re.compile(r"^(?:urn:)?(?:uuid:)?")
+
+
+def _canonical_ref(value: str | None) -> str | None:
+    """Canonicalize an operator handle or UUID reference identically to
+    `_canonical_ref_sql`: trim all 29 Python `str.isspace()` code points,
+    ASCII control chars, and invisible/zero-width marks; lowercase; and
+    normalize UUID spellings (`{...}`, `urn:`, `uuid:`, dashless 32-hex) to
+    canonical lowercase dashed form while keeping non-UUID handles trimmed
+    and lowercased."""
+    if value is None:
+        return None
+    norm = _TRIM_EDGE_RE.sub("", value).lower()
+    cand = norm
+    if len(cand) >= 2 and cand[0] == "{" and cand[-1] == "}":
+        cand = _TRIM_EDGE_RE.sub("", cand[1:-1])
+    cand = _TRIM_EDGE_RE.sub("", _UUID_PREFIX_RE.sub("", cand))
+    if len(cand) >= 2 and cand[0] == "{" and cand[-1] == "}":
+        cand = _TRIM_EDGE_RE.sub("", cand[1:-1])
+    hex_only = cand.replace("-", "")
+    if _HEX32_RE.match(hex_only):
+        return (f"{hex_only[0:8]}-{hex_only[8:12]}-{hex_only[12:16]}-"
+                f"{hex_only[16:20]}-{hex_only[20:32]}")
+    return norm
+
+
+def _canonical_ref_sql(expr: str) -> str:
+    """SQL expression over `%(trim_chars)s` matching `_canonical_ref` byte for
+    byte without using bare `::uuid` casts (safe on NULL and non-UUID text)."""
+    return (
+        "(SELECT CASE WHEN _v.hex ~ '^[0-9a-f]{32}$' THEN "
+        "substr(_v.hex, 1, 8) || '-' || substr(_v.hex, 9, 4) || '-' || "
+        "substr(_v.hex, 13, 4) || '-' || substr(_v.hex, 17, 4) || '-' || "
+        "substr(_v.hex, 21, 12) ELSE _n.norm END "
+        f"FROM (SELECT lower(btrim({expr}, %(trim_chars)s)) AS norm) _n "
+        "CROSS JOIN LATERAL (SELECT btrim(regexp_replace("
+        "CASE WHEN length(_n.norm) >= 2 AND left(_n.norm, 1) = '{' "
+        "  AND right(_n.norm, 1) = '}' "
+        "THEN btrim(substr(_n.norm, 2, length(_n.norm) - 2), %(trim_chars)s) "
+        "ELSE _n.norm END, '^(urn:)?(uuid:)?', ''), %(trim_chars)s) AS u) _p "
+        "CROSS JOIN LATERAL (SELECT replace("
+        "CASE WHEN length(_p.u) >= 2 AND left(_p.u, 1) = '{' "
+        "  AND right(_p.u, 1) = '}' "
+        "THEN btrim(substr(_p.u, 2, length(_p.u) - 2), %(trim_chars)s) "
+        "ELSE _p.u END, '-', '') AS hex) _v)"
+    )
 
 _ACTOR = {"type": "system_job", "ref": "page_delivery.beat"}
 
@@ -375,17 +446,24 @@ def _escalate_one(cur, tenant_id, page_id):
         return None
     cur.execute(
         "SELECT s.payload->>'cascade' FROM spine.event_staging s "
-        "WHERE s.tenant_id = %s AND s.literal = 'page.stale_escalated' "
-        "  AND s.payload->>'page_id' = %s", (tenant_id, str(page_id)))
+        "WHERE s.tenant_id = %(t)s AND s.literal = 'page.stale_escalated' "
+        "  AND s.payload->>'page_id' = %(page_id)s "
+        "  AND NOT EXISTS (SELECT 1 FROM spine.staging_quarantine q "
+        "    WHERE q.tenant_id = %(t)s "
+        "      AND " + _canonical_ref_sql("q.staging_row->>'staging_id'")
+        + " = lower(s.staging_id::text))",
+        {"t": tenant_id, "page_id": str(page_id), "trim_chars": _TRIM_CHARS})
     seals = cur.fetchall()
     if len(seals) != 1:
         # Unreachable by construction: both writers (paging.py's sweep and
         # triage/handoff.py's pass) set the stale stamp and stage this seal
         # in one transaction, guarded on an unset stamp; staged rows are
-        # kept (0131); and for emergency-handoff pages the schema refuses
-        # a stamp without exactly one seal (0127). If reached, no row is
-        # written and no cascade guessed: every beat counts it, and the
-        # dispatch list still shows the page stale.
+        # kept (0131), and quarantined poison rows are excluded above so a
+        # rejected staging row never wedges escalation permanently (#2153)
+        # nor stands in for a valid seal; and for emergency-handoff pages
+        # the schema refuses a stamp without exactly one seal (0127). If
+        # reached, no row is written and no cascade guessed: every beat
+        # counts it, and the dispatch list still shows the page stale.
         return "stale_seal_not_single"
     cascade = seals[0][0]
     backup = None
@@ -542,6 +620,16 @@ def record_manual_fallback(conn, *, tenant_id: str, page_id: str,
       reads anything;
     - the tenancy guard's `ValueError` when this session's tenant is
       unreadable, unset, or not `tenant_id`;
+    - `ManualFallbackHidden` (a `LookupError`) when the page's card is
+      elevated and `actor_ref` is in its `implicated_refs` (W6-3, 0038),
+      checked under `spine.cards FOR SHARE` before any phase/slot check so
+      the HTTP route answers a flat 404 without leaking existence or
+      consuming `page_manual_fallback_once`;
+    - `ManualFallbackSeatRefused` (a `PermissionError`) when `actor_ref` is
+      not an active operator of this campus (`spine.operators FOR SHARE`),
+      or when the page is an unanswered appeal and `actor_ref` is a shield
+      seat or contested on that appeal (`#730`, checked under
+      `spine.appeals FOR SHARE` after `spine.cards FOR SHARE`);
     - `ManualFallbackRefused` (a `ValueError`) when the page has no
       escalation row, is not yet manual-due, is answered, or already
       has a record. The one-record key decides the last, at the INSERT,
@@ -570,8 +658,114 @@ def record_manual_fallback(conn, *, tenant_id: str, page_id: str,
         raise ValueError(
             "recording the manual path needs a named human: an unnamed "
             "record is the anonymous gravity the console refuses")
+    actor_canon = _canonical_ref(actor_ref)
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        # Issue #2153 ([P0-1], [P0-2], [P2-2]): read immutable page metadata
+        # unlocked first, then acquire row locks in global codebase order:
+        #   spine.cards (ORDER BY card_id FOR SHARE)
+        #   -> spine.operators (ORDER BY operator_id FOR SHARE)
+        #   -> spine.appeals (FOR SHARE)
+        #   -> spine.pages (FOR UPDATE via `_lock_page`)
+        #   -> spine.page_deliveries (FOR UPDATE OF d, p)
+        # Locking cards BEFORE pages matches `triage/handoff.py::_page_stale`
+        # (cards FOR UPDATE -> pages UPDATE) and `appeal.py` (cards -> appeals),
+        # eliminating any AB-BA deadlock while guarding `page_manual_fallback_once`.
+        cur.execute(
+            "SELECT p.subject_kind, p.subject_id, p.card_id, a.card_id "
+            "FROM spine.pages p "
+            "LEFT JOIN spine.appeals a ON a.tenant_id = p.tenant_id "
+            "  AND p.subject_kind = %(appeal_kind)s "
+            "  AND a.appeal_id = p.subject_id "
+            "WHERE p.tenant_id = %(t)s AND p.page_id = %(page_id)s",
+            {"t": tenant_id, "page_id": page_id, "appeal_kind": APPEAL_KIND})
+        page_meta = cur.fetchone()
+        if page_meta is None:
+            raise ManualFallbackRefused(
+                "this page is not waiting for a manual-path record")
+        subject_kind, subject_id, p_card_id, a_card_id = page_meta
+        card_ids = sorted({str(c) for c in (p_card_id, a_card_id)
+                           if c is not None})
+
+        # 1. Lock BOTH p.card_id and a.card_id (when distinct) in deterministic
+        #    card_id order BEFORE any operator, appeal, or page lock.
+        card_rows: list[tuple] = []
+        if card_ids:
+            cur.execute(
+                "SELECT c.card_id, c.implicated_refs, "
+                "  EXISTS (SELECT 1 FROM spine.reports e "
+                "    WHERE e.tenant_id = %(t)s AND e.card_id = c.card_id "
+                "      AND e.shield_level = 'elevated') "
+                "FROM spine.cards c "
+                "WHERE c.tenant_id = %(t)s "
+                "  AND c.card_id = ANY(%(card_ids)s::uuid[]) "
+                "ORDER BY c.card_id FOR SHARE",
+                {"t": tenant_id, "card_ids": card_ids})
+            card_rows = cur.fetchall()
+
+        # 2. Resolve and lock matching operator row(s) FOR SHARE (including
+        #    inactive rows) by canonicalized handle OR operator_id::text to
+        #    gather ALL aliases {canonical_handle, canonical_operator_id}
+        #    BEFORE W6-3 while serializing with concurrent deactivation.
+        cur.execute(
+            "SELECT o.operator_id::text, o.handle, o.active "
+            "FROM spine.operators o "
+            "WHERE o.tenant_id = %(t)s "
+            "  AND (" + _canonical_ref_sql("o.handle")
+            + " = %(actor_canon)s "
+            "       OR lower(o.operator_id::text) = %(actor_canon)s) "
+            "ORDER BY o.operator_id FOR SHARE",
+            {"t": tenant_id, "actor_canon": actor_canon,
+             "trim_chars": _TRIM_CHARS})
+        op_rows = cur.fetchall()
+        actor_aliases = {actor_canon}
+        active_exact = False
+        for op_id, op_handle, op_active in op_rows:
+            if op_id is not None:
+                actor_aliases.add(_canonical_ref(str(op_id)))
+            if op_handle is not None:
+                actor_aliases.add(_canonical_ref(op_handle))
+            if op_active and op_handle == actor_ref:
+                active_exact = True
+
+        # 3. W6-3 existence-scoping (0038): strictly BEFORE inactive/#730/409
+        #    so an implicated seat on an elevated card always receives flat 404.
+        for _cid, implicated_refs, is_elevated in card_rows:
+            if is_elevated and implicated_refs:
+                canon_implicated = {
+                    _canonical_ref(ref) for ref in implicated_refs
+                    if ref is not None
+                }
+                if canon_implicated & actor_aliases:
+                    raise ManualFallbackHidden(
+                        "this page is not readable from this seat")
+
+        # 4. Active operator check (exact handle, active=true under lock).
+        if not active_exact:
+            raise ManualFallbackSeatRefused(
+                "this seat may not record the manual path for this page")
+
+        # 5. Issue #730: on an appeal_unanswered page, lock the appeal row
+        #    FOR SHARE (after cards FOR SHARE) and refuse contested holders
+        #    or shield seats before touching page_deliveries or
+        #    page_manual_fallbacks.
+        if subject_kind == APPEAL_KIND:
+            cur.execute(
+                "SELECT ("
+                + _appeal_seat_eligible_sql("%(actor_ref)s::text",
+                                            "%(appeal)s::uuid")
+                + ") FROM spine.appeals a "
+                "WHERE a.tenant_id = %(t)s AND a.appeal_id = %(appeal)s "
+                "FOR SHARE",
+                {"t": tenant_id, "appeal": str(subject_id),
+                 "actor_ref": actor_ref,
+                 "non_contested": _NON_CONTESTED_ACTS})
+            elig = cur.fetchone()
+            if elig is None or not elig[0]:
+                raise ManualFallbackSeatRefused(
+                    "this seat may not record the manual path for this page")
+
+        # 6. Page lock, then page_deliveries lock.
         if _lock_page(cur, tenant_id, page_id) is None:
             raise ManualFallbackRefused(
                 "this page is not waiting for a manual-path record")
