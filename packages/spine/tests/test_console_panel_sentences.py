@@ -904,18 +904,20 @@ function stripTsxComments(src, withMask) {
     if (hi > lo) events.push([lo, hi, 1]);
   }
   events.sort((x, y) => x[0] - y[0] || x[2] - y[2] || x[1] - y[1]);
+  const mainRe = /\{\/\*[\s\S]*?\*\/\}|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g;
+  const mainRanges = [];
+  let mainMatch;
+  while ((mainMatch = mainRe.exec(src)) !== null) {
+    mainRanges.push([mainMatch.index, mainMatch.index + mainMatch[0].length]);
+  }
   let out = '';
   let masked = '';
   let cur = 0;
-  let inJsxBlockComment = false;
-  let inJsxLineComment = false;
+  let mrIdx = 0;
   const jsxDelims = '()[]{}\'"`';
   for (const [lo, hi, kind] of events) {
     if (lo < cur) continue;
     const prefix = src.slice(cur, lo);
-    if (inJsxLineComment && (prefix.includes('\n') || prefix.includes('\r'))) {
-      inJsxLineComment = false;
-    }
     out += prefix;
     masked += prefix;
     const seg = src.slice(lo, hi);
@@ -927,32 +929,19 @@ function stripTsxComments(src, withMask) {
       out += seg;
       let m = '';
       for (let k = 0; k < seg.length; k++) {
+        const absPos = lo + k;
+        while (mrIdx < mainRanges.length && mainRanges[mrIdx][1] <= absPos) mrIdx++;
+        const inMainComment = mrIdx < mainRanges.length && mainRanges[mrIdx][0] <= absPos;
         const ch = seg[k];
         if (ch === '\n' || ch === '\r') {
-          inJsxLineComment = false;
           m += ch;
-        } else if (inJsxBlockComment) {
-          if (ch === '*' && k + 1 < seg.length && seg[k + 1] === '/') {
-            m += '  ';
-            k++;
-            inJsxBlockComment = false;
-          } else {
-            const code = seg.charCodeAt(k);
-            if (code >= 0xd800 && code <= 0xdbff && k + 1 < seg.length) k++;
-            m += ' ';
-          }
-        } else if (inJsxLineComment) {
+        } else if (inMainComment) {
           const code = seg.charCodeAt(k);
-          if (code >= 0xd800 && code <= 0xdbff && k + 1 < seg.length) k++;
+          if (code >= 0xd800 && code <= 0xdbff && k + 1 < seg.length) {
+            const next = seg.charCodeAt(k + 1);
+            if (next >= 0xdc00 && next <= 0xdfff) k++;
+          }
           m += ' ';
-        } else if (ch === '/' && k + 1 < seg.length && seg[k + 1] === '*') {
-          inJsxBlockComment = true;
-          m += '  ';
-          k++;
-        } else if (ch === '/' && k + 1 < seg.length && seg[k + 1] === '/') {
-          inJsxLineComment = true;
-          m += '  ';
-          k++;
         } else if (jsxDelims.includes(ch)) {
           m += ' ';
         } else {
@@ -3067,6 +3056,9 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
             ("split JsxText /* <span>)</span> */", f"\nfunction NonLoosenI() {{ return (<div><p>/* </p><span>)</span><p>*/</p><p>{planted_claim}</p></div>) }}\n"),
             ("split arrow JsxText /* ; */", f"\nconst NonLoosenJ = () => <div><p>/* </p><p>; */</p><p>{planted_claim}</p></div>\n"),
             ("split arrow JsxText // ;", f"\nconst NonLoosenK = () => <div><p>// </p><p>;</p><p>{planted_claim}</p></div>\n"),
+            # Attribute/string `/*` paired with JsxText `; */` (D18 / D19)
+            ('attr title="/*" + JsxText ; */', f'\nconst NonLoosenL = () => <div title="/*"><p>; */</p><p>{planted_claim}</p></div>\n'),
+            ('expr {"/*"} + JsxText ; */', f'\nconst NonLoosenM = () => <div>{{"/*"}}<p>; */</p><p>{planted_claim}</p></div>\n'),
         )
         surfaces = (QUARANTINE, ESCALATIONS, CASEROOM, SHELL, "LateDisposition.tsx")
         originals = {name: source(name) for name in surfaces}
