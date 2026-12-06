@@ -224,13 +224,21 @@ class HandoffReadSaysWhatTheRuntimeDoes(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.text)
 
     def _forge_second_proof(self, artifact_id):
-        proof = self.conn.execute('SELECT ratification_proof FROM spine.emergency_handoff_artifacts '
-                                  'WHERE tenant_id=%s AND artifact_id=%s',
-                                  (db_util.TENANT, artifact_id)).fetchone()[0]
-        forged = {**proof, '_actor': {'type': 'system_job', 'ref': 'fictional-counterexample'}}
-        self.conn.execute("INSERT INTO spine.event_staging(tenant_id,literal,payload) "
-                          "VALUES(%s,'emergency_handoff.artifact_ratified',%s)",
-                          (db_util.TENANT, json.dumps(forged)))
+        # 0153 (#2177) blocks duplicate/forged staging inserts; exercise the
+        # refused-proof state via a quarantine entry referencing the staged row.
+        sid, payload = self.conn.execute(
+            "SELECT staging_id, payload FROM spine.event_staging "
+            "WHERE tenant_id=%s AND literal='emergency_handoff.artifact_ratified' "
+            "AND payload->>'artifact_id'=%s",
+            (db_util.TENANT, artifact_id)).fetchone()
+        self.conn.execute(
+            "INSERT INTO spine.staging_quarantine(tenant_id, staging_row, reason) "
+            "VALUES(%s, %s::jsonb, 'fictional-quarantined-proof')",
+            (db_util.TENANT, json.dumps({
+                'staging_id': str(sid),
+                'literal': 'emergency_handoff.artifact_ratified',
+                'payload': payload,
+            })))
 
     # ── the states, by row of the table ─────────────────────────────────
     # (name, the code the runtime gives, the read's effective_status, the

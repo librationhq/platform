@@ -415,12 +415,32 @@ class GovernedHandoffCutBProducer(unittest.TestCase):
         aid=result['artifact_id']
         with self.conn.cursor() as cur:
             cur.execute('SELECT ratification_proof FROM spine.emergency_handoff_artifacts WHERE tenant_id=%s AND artifact_id=%s',(db_util.TENANT,aid))
-            forged={**cur.fetchone()[0],'_actor':{'type':'system_job','ref':'fictional-counterexample'}}
-            cur.execute("INSERT INTO spine.event_staging(tenant_id,literal,payload) VALUES(%s,'emergency_handoff.artifact_ratified',%s)",(db_util.TENANT,json.dumps(forged)))
+            proof=cur.fetchone()[0]
+            forged={**proof,'_actor':{'type':'system_job','ref':'fictional-counterexample'}}
+            body={k:v for k,v in proof.items() if k!='_actor'}
+            cur.execute('SELECT coalesce(max(seq),0)+1000 FROM spine.events WHERE tenant_id=%s',(db_util.TENANT,))
+            next_seq=cur.fetchone()[0]
+        # 0153 (#2177): forged machine actor is refused at both staging and sealed-event boundaries.
+        with handoff_named(self,'eh_artifact_staging_guard'):
+            self.conn.execute("INSERT INTO spine.event_staging(tenant_id,literal,payload) VALUES(%s,'emergency_handoff.artifact_ratified',%s)",(db_util.TENANT,json.dumps(forged)))
+        with handoff_named(self,'eh_artifact_event_guard'):
+            self.conn.execute(
+                "INSERT INTO spine.events(tenant_id,seq,card_id,literal,actor_type,actor_ref,payload,canonical_bytes,row_hash) "
+                "VALUES(%s,%s,NULL,'emergency_handoff.artifact_ratified','system_job','fictional-counterexample',%s,decode('00','hex'),decode('00','hex'))",
+                (db_util.TENANT,next_seq,json.dumps(body)))
         fold_staging(self.conn,tenant_id=db_util.TENANT)
         with self.conn.cursor() as cur:
             cur.execute("SELECT count(*) FROM spine.events WHERE tenant_id=%s AND literal='emergency_handoff.artifact_ratified' AND actor_type='system_job' AND payload->>'artifact_id'=%s",(db_util.TENANT,aid))
-            self.assertEqual(cur.fetchone()[0],1)
+            self.assertEqual(cur.fetchone()[0],0)
+            cur.execute("SELECT staging_id FROM spine.event_staging WHERE tenant_id=%s AND literal='emergency_handoff.artifact_ratified' AND payload->>'artifact_id'=%s",(db_util.TENANT,aid))
+            sid=cur.fetchone()[0]
+        # Legitimate artifact remains usable (1-row DoS blocked).
+        auth=load_authority(self.conn,tenant_id=db_util.TENANT,artifact_id=aid)
+        self.assertEqual(auth.artifact_id,aid)
+        # Quarantine reference still drives loader refusal (artifact_proof_refused).
+        self.conn.execute(
+            "INSERT INTO spine.staging_quarantine(tenant_id,staging_row,reason) VALUES(%s,%s::jsonb,'fictional-quarantine-witness')",
+            (db_util.TENANT,json.dumps({'staging_id':str(sid),'literal':'emergency_handoff.artifact_ratified','payload':proof})))
         with self.assertRaises(HandoffRefused) as refused:
             load_authority(self.conn,tenant_id=db_util.TENANT,artifact_id=aid)
         self.assertEqual(refused.exception.code,'artifact_proof_refused')
@@ -671,13 +691,25 @@ class GovernedHandoffCutBProducer(unittest.TestCase):
         proof = self.conn.execute('SELECT ratification_proof FROM spine.emergency_handoff_artifacts '
             'WHERE tenant_id=%s AND artifact_id=%s', (db_util.TENANT, aid)).fetchone()[0]
         absent = {k:v for k,v in proof.items() if k != '_actor'}
-        sid = self.conn.execute('INSERT INTO spine.event_staging(tenant_id,literal,payload) '
-            "VALUES(%s,'emergency_handoff.artifact_ratified',%s) RETURNING staging_id",
-            (db_util.TENANT, json.dumps(absent))).fetchone()[0]
+        # 0153 (#2177): missing _actor on artifact_ratified is refused at staging.
+        with handoff_named(self, 'eh_artifact_staging_guard'):
+            self.conn.execute('INSERT INTO spine.event_staging(tenant_id,literal,payload) '
+                "VALUES(%s,'emergency_handoff.artifact_ratified',%s)",
+                (db_util.TENANT, json.dumps(absent)))
         handoff_fold(self)
-        q = self.conn.execute("SELECT count(*) FROM spine.staging_quarantine WHERE tenant_id=%s "
-            "AND staging_row->>'staging_id'=%s", (db_util.TENANT, str(sid))).fetchone()[0]
-        self.assertEqual(q, 1)
+        # Legitimate artifact stays sealed rather than DoS'd by the refused row.
+        read = self.client.get('/api/console/emergency-handoff/artifacts/'+aid)
+        self.assertEqual(read.status_code, 200, read.text)
+        self.assertEqual(read.json()['proof_status'], 'sealed')
+        # A quarantined staging reference still causes console read to report refused.
+        sid = self.conn.execute("SELECT staging_id FROM spine.event_staging WHERE tenant_id=%s "
+            "AND literal='emergency_handoff.artifact_ratified' AND payload->>'artifact_id'=%s",
+            (db_util.TENANT, aid)).fetchone()[0]
+        self.conn.execute("INSERT INTO spine.staging_quarantine(tenant_id,staging_row,reason) "
+            "VALUES(%s,%s::jsonb,'fictional-quarantine-witness')",
+            (db_util.TENANT, json.dumps({'staging_id': str(sid),
+                                         'literal': 'emergency_handoff.artifact_ratified',
+                                         'payload': proof})))
         read = self.client.get('/api/console/emergency-handoff/artifacts/'+aid)
         self.assertEqual(read.status_code, 200, read.text)
         self.assertEqual(read.json()['proof_status'], 'refused')
