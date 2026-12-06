@@ -1,5 +1,4 @@
 """Check Python wheel hashes, Dockerfile base images and the test database image."""
-import csv
 from pathlib import Path
 import re
 
@@ -14,15 +13,34 @@ OPTIONS = {"--require-hashes", "--only-binary=:all:"}
 PIN = re.compile(r"([A-Za-z0-9_.-]+)(?:\[[A-Za-z0-9_,.-]+\])?==([0-9][A-Za-z0-9_.!+-]*)")
 HASH = re.compile(r"--hash=sha256:[0-9a-f]{64}")
 IMAGE = re.compile(r"[^@\s$'\"]+@sha256:[0-9a-f]{64}")
+_BOMS = (b"\xef\xbb\xbf", b"\xff\xfe", b"\xfe\xff", b"\x00\x00\xfe\xff")
+_PEP263_COOKIE = re.compile(r"coding\s*[:=]", re.I)
+DOCKERFILE_VERBS = frozenset({
+    "from", "run", "cmd", "label", "maintainer", "expose", "env",
+    "add", "copy", "entrypoint", "volume", "user", "workdir", "arg",
+    "onbuild", "stopsignal", "healthcheck", "shell",
+})
 
 
 def locked_wheels(path):
+    path = Path(path)
+    raw = path.read_bytes()
+    if raw.startswith(_BOMS):
+        raise ValueError(f"{path.name} must not contain a byte order mark")
+    if any(not (0x20 <= b <= 0x7E or b in (0x09, 0x0A)) for b in raw):
+        raise ValueError(f"{path.name} must contain only printable ASCII, tab, and LF bytes")
+    decoded = raw.decode("ascii")
+    if _PEP263_COOKIE.search(decoded):
+        raise ValueError(f"{path.name} must not declare a PEP-263 encoding cookie")
+    lines = decoded.split("\n")
+    for line in lines:
+        if line.lstrip(" \t").startswith("#") and (line.endswith("\\") or line.rstrip(" \t").endswith("\\")):
+            raise ValueError(f"{path.name} comment line must not end with a line continuation")
     options = set()
     pins = {}
     # pip joins continued lines before stripping whitespace-delimited inline comments.
-    lines = path.read_text(encoding="utf-8").splitlines()
-    text = "\n".join("" if line.lstrip().startswith("#") else line for line in lines).replace("\\\n", "")
-    for number, line in enumerate(text.splitlines(), 1):
+    text = "\n".join("" if line.lstrip(" \t").startswith("#") else line for line in lines).replace("\\\n", "")
+    for number, line in enumerate(text.split("\n"), 1):
         words = re.sub(r"(?:^|\s+)#.*$", "", line).split()
         if not words:
             continue
@@ -74,41 +92,66 @@ def _leading_flags(rest):
     return flags
 
 
+def _parse_csv_fields(spec):
+    """Parse a single strict RFC-4180 CSV record; reject bare or unbalanced double quotes."""
+    if not spec:
+        raise ValueError("unrecognized Dockerfile --mount option")
+    fields = []
+    i, n = 0, len(spec)
+    while True:
+        if i >= n:
+            raise ValueError("unrecognized Dockerfile --mount option")
+        buf = []
+        if spec[i] == '"':
+            i += 1
+            closed = False
+            while i < n:
+                ch = spec[i]
+                if ch == '"':
+                    if i + 1 < n and spec[i + 1] == '"':
+                        buf.append('"')
+                        i += 2
+                    else:
+                        i += 1
+                        closed = True
+                        break
+                else:
+                    buf.append(ch)
+                    i += 1
+            if not closed or (i < n and spec[i] != ","):
+                raise ValueError("unrecognized Dockerfile --mount option")
+        else:
+            while i < n and spec[i] != ",":
+                if spec[i] == '"':
+                    raise ValueError("unrecognized Dockerfile --mount option")
+                buf.append(spec[i])
+                i += 1
+        fields.append("".join(buf))
+        if i == n:
+            break
+        i += 1
+    return fields
+
+
 def _mount_from_sources(mount_value):
     spec = mount_value
     if not spec:
         raise ValueError("unrecognized Dockerfile --mount option")
-    try:
-        rows = list(csv.reader([spec], strict=True))
-    except csv.Error as exc:
-        raise ValueError("unrecognized Dockerfile --mount option") from exc
-    if len(rows) != 1 or not rows[0]:
-        raise ValueError("unrecognized Dockerfile --mount option")
-    fields = rows[0]
+    fields = _parse_csv_fields(spec)
     if len(fields) == 1 and len(spec) >= 2 and spec[0] == spec[-1] == '"':
-        inner = fields[0]
-        if not inner:
+        inner = spec[1:-1]
+        if not inner or '"' in inner:
             raise ValueError("unrecognized Dockerfile --mount option")
-        try:
-            rows = list(csv.reader([inner], strict=True))
-        except csv.Error as exc:
-            raise ValueError("unrecognized Dockerfile --mount option") from exc
-        if len(rows) != 1 or not rows[0]:
-            raise ValueError("unrecognized Dockerfile --mount option")
-        fields = rows[0]
+        fields = _parse_csv_fields(inner)
     elif len(spec) >= 2 and spec[0] == spec[-1] == "'" and "'" not in spec[1:-1]:
         inner = spec[1:-1]
-        if not inner:
+        if not inner or '"' in inner:
             raise ValueError("unrecognized Dockerfile --mount option")
-        try:
-            rows = list(csv.reader([inner], strict=True))
-        except csv.Error as exc:
-            raise ValueError("unrecognized Dockerfile --mount option") from exc
-        if len(rows) != 1 or not rows[0]:
-            raise ValueError("unrecognized Dockerfile --mount option")
-        fields = rows[0]
+        fields = _parse_csv_fields(inner)
     sources = []
     for field in fields:
+        if '"' in field:
+            raise ValueError("unrecognized Dockerfile --mount option")
         field = field.strip()
         if not field:
             raise ValueError("unrecognized Dockerfile --mount option")
@@ -135,28 +178,46 @@ def external_images(dockerfile):
     lines = text.split("\n")
     if any(line.lstrip() != line.lstrip(" \t") for line in lines):
         raise ValueError("Dockerfile dependency checks require spaces or tabs for indentation")
+    for line in lines:
+        stripped = line.lstrip(" \t")
+        if stripped.startswith("#!"):
+            raise ValueError("Dockerfile dependency checks forbid shebang lines")
+        if stripped.startswith("//"):
+            raise ValueError("Dockerfile dependency checks forbid C-style comment directives")
     escape = "\\"
     directives = set()
     images = []
     declaration = r"\s*#\s*(syntax|escape|check)\s*=\s*(.*?)\s*"
+    directive_like = re.compile(r"(?:syntax|escape|check)\s*=", re.I)
+    in_directives = True
     for line in lines:
-        directive = re.fullmatch(declaration, line, re.I)
-        if directive is None:
+        stripped = line.lstrip(" \t")
+        if not stripped:
+            in_directives = False
+            continue
+        if not stripped.startswith("#"):
             break
-        if re.search(r"[^\S \t]", line):
-            raise ValueError("Dockerfile dependency checks require spaces or tabs in parser directives")
-        name, value = directive[1].lower(), directive[2]
-        if not value or name in directives:
-            raise ValueError("unrecognized or repeated Dockerfile parser directive")
-        directives.add(name)
-        if name == "escape":
-            if value not in ("\\", "`"):
-                raise ValueError("unrecognized Dockerfile escape directive")
-            escape = value
-        elif name == "syntax":
-            if any(ch.isspace() for ch in value):
-                raise ValueError("unrecognized Dockerfile syntax directive")
-            images.append(value)
+        if in_directives:
+            directive = re.fullmatch(declaration, line, re.I)
+            if directive is not None:
+                if re.search(r"[^\S \t]", line):
+                    raise ValueError("Dockerfile dependency checks require spaces or tabs in parser directives")
+                name, value = directive[1].lower(), directive[2]
+                if not value or name in directives:
+                    raise ValueError("unrecognized or repeated Dockerfile parser directive")
+                directives.add(name)
+                if name == "escape":
+                    if value not in ("\\", "`"):
+                        raise ValueError("unrecognized Dockerfile escape directive")
+                    escape = value
+                elif name == "syntax":
+                    if any(ch.isspace() for ch in value):
+                        raise ValueError("unrecognized Dockerfile syntax directive")
+                    images.append(value)
+                continue
+            in_directives = False
+        if directive_like.search(stripped):
+            raise ValueError("Dockerfile parser directive must appear contiguously at the top of the file")
     # Docker drops full-line comments and blank continuations, then joins without an added space.
     instructions = "\n".join(line for line in lines if line.strip() and not line.lstrip().startswith("#"))
     token = re.escape(escape)
@@ -177,6 +238,8 @@ def external_images(dockerfile):
         rest = words[1] if len(words) > 1 else ""
         if verb == "onbuild":
             raise ValueError("Dockerfile dependency checks require instructions without ONBUILD")
+        if verb not in DOCKERFILE_VERBS:
+            raise ValueError(f"unrecognized Dockerfile instruction: {words[0]}")
         if verb == "from":
             if declared:
                 prior_stage_count += 1

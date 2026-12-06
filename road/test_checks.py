@@ -1915,6 +1915,26 @@ class DependencyLocks(Tmp):
                 verdict, detail = self.dependencies.check_locks(self.dir)
                 self.assertEqual(verdict, "FAIL", f"{label} unexpectedly passed: {detail}")
 
+        # Strict CSV quote handling: unbalanced quotes in values and double-wrapped triple quotes fail closed.
+        for label, mount_spec, instruction in (
+            ("unbalanced quote in target value", 'target="/a',
+             'RUN --mount=target="/a echo ok\n'),
+            ("unbalanced quote in middle field", 'type=bind,target="/a',
+             'RUN --mount=type=bind,target="/a echo ok\n'),
+            ("triple-quoted double unwrap", '"""type=bind,from=evil:latest"""',
+             'RUN --mount="""type=bind,from=evil:latest""" echo ok\n'),
+            ("single-wrapped double-quoted mount", '\'"type=bind,from=evil:latest"\'',
+             'RUN --mount=\'"type=bind,from=evil:latest"\' echo ok\n'),
+        ):
+            with self.subTest(label=label):
+                with self.assertRaises(ValueError):
+                    self.dependencies._mount_from_sources(mount_spec)
+                with self.assertRaises(ValueError):
+                    self.dependencies.external_images(self.images + instruction)
+                put(self.dir, "Dockerfile", self.images + instruction)
+                verdict, detail = self.dependencies.check_locks(self.dir)
+                self.assertEqual(verdict, "FAIL", f"{label} unexpectedly passed: {detail}")
+
         # Valid CSV-quoted prior stage and digest-pinned external mount still pass.
         valid_csv_mounts = (
             f"FROM node:26-slim@sha256:{pin} AS builder\n"
@@ -1928,6 +1948,55 @@ class DependencyLocks(Tmp):
             self.dependencies.external_images(valid_csv_mounts),
             [f"node:26-slim@sha256:{pin}", f"python:3.14-slim@sha256:{pin2}", ext_pin],
         )
+
+    def test_locked_wheels_rejects_pep263_cookies_non_ascii_boms_controls_and_continued_comments(self):
+        from pathlib import Path
+
+        valid_bytes = (self.options + self.pin).encode("ascii")
+        cases = (
+            ("PEP-263 line 1 utf-7", b"# coding: utf-7\n" + valid_bytes),
+            ("PEP-263 line 2 utf-7", b"# lock header\n# coding: utf-7\n" + valid_bytes),
+            ("PEP-263 fileencoding=utf-7", b"# vim: set fileencoding=utf-7 :\n" + valid_bytes),
+            ("PEP-263 unicode_escape", b"# -*- coding: unicode_escape -*-\n" + valid_bytes),
+            ("UTF-8 BOM", b"\xef\xbb\xbf" + valid_bytes),
+            ("UTF-16-LE BOM", b"\xff\xfe" + valid_bytes),
+            ("bare CR", b"# header\r" + valid_bytes),
+            ("CRLF", valid_bytes.replace(b"\n", b"\r\n")),
+            ("non-ASCII byte", b"# note \xc3\xa9\n" + valid_bytes),
+            ("ASCII control char", b"# note \x00\n" + valid_bytes),
+            ("comment ending with backslash", b"# comment \\\n" + valid_bytes),
+            ("comment ending with backslash and spaces", b"# comment \\  \n" + valid_bytes),
+        )
+        lock_rel = self.dependencies.LOCKS[0]
+        lock_path = Path(self.dir) / lock_rel
+        for label, payload in cases:
+            with self.subTest(label=label):
+                lock_path.write_bytes(payload)
+                with self.assertRaises(ValueError):
+                    self.dependencies.locked_wheels(lock_path)
+                verdict, detail = self.dependencies.check_locks(self.dir)
+                self.assertEqual(verdict, "FAIL", f"{label} unexpectedly passed: {detail}")
+        lock_path.write_bytes(valid_bytes)
+        self.assertEqual(self.dependencies.check_locks(self.dir)[0], "ok")
+
+    def test_dockerfile_rejects_buildkit_detectsyntax_bypasses_and_unknown_verbs(self):
+        cases = (
+            ("shebang + # syntax=", f"#!/usr/bin/env sh\n# syntax=evil/frontend:latest\n{self.images}"),
+            ("bare #! + # syntax=", f"#!\n# syntax=evil/frontend:latest\n{self.images}"),
+            ("C-style // syntax=", f"// syntax=evil/frontend:latest\n{self.images}"),
+            ("shebang + // syntax=", f"#!/usr/bin/env sh\n// syntax=evil/frontend:latest\n{self.images}"),
+            ("# syntax= after blank line", f"\n# syntax=evil/frontend:latest\n{self.images}"),
+            ("# syntax= after comment line", f"# header comment\n# syntax=evil/frontend:latest\n{self.images}"),
+            ("# escape= after comment line", f"# header comment\n# escape=`\n{self.images}"),
+            ("unknown instruction verb", f"{self.images}CUSTOMVERB arg1 arg2\n"),
+        )
+        for label, dockerfile in cases:
+            with self.subTest(label=label):
+                with self.assertRaises(ValueError):
+                    self.dependencies.external_images(dockerfile)
+                put(self.dir, "Dockerfile", dockerfile)
+                verdict, detail = self.dependencies.check_locks(self.dir)
+                self.assertEqual(verdict, "FAIL", f"{label} unexpectedly passed: {detail}")
 
 
 class AdvisoryWatch(Tmp):
@@ -2178,6 +2247,62 @@ class AdvisoryWatch(Tmp):
         clean_env = {"HTTPS_PROXY": "http://127.0.0.1:9", "NO_PROXY": "localhost, 127.0.0.1"}
         with patch.dict(os.environ, clean_env, clear=True):
             self.assertEqual(advisory_http.public_routing(), clean_env)
+
+        dual_case_env = {
+            "HTTPS_PROXY": "http://127.0.0.1:9999",
+            "https_proxy": "http://127.0.0.1:8888",
+            "ALL_PROXY": "http://127.0.0.1:7777",
+            "all_proxy": "http://127.0.0.1:6666",
+            "HTTP_PROXY": "http://127.0.0.1:5555",
+            "http_proxy": "http://127.0.0.1:4444",
+            "NO_PROXY": "upper.example",
+            "no_proxy": "lower.example",
+        }
+        with patch.dict(os.environ, dual_case_env, clear=True):
+            folded = {k.lower(): v for k, v in advisory_http.public_routing().items()}
+            self.assertEqual(folded["https_proxy"], "http://127.0.0.1:8888")
+            self.assertEqual(folded["all_proxy"], "http://127.0.0.1:6666")
+            self.assertEqual(folded["http_proxy"], "http://127.0.0.1:4444")
+            self.assertEqual(folded["no_proxy"], "lower.example")
+
+            seen_proxies = []
+
+            class FakeResponse:
+                status = 200
+
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *args):
+                    return False
+
+                def read(self, n):
+                    return b'{"ok":true}'
+
+            class FakeOpener:
+                def open(self, req, timeout=8):
+                    return FakeResponse()
+
+            def capture_opener(proxies):
+                seen_proxies.append(proxies)
+                return FakeOpener()
+
+            with patch.object(advisory_http, "_public_opener", side_effect=capture_opener):
+                self.assertEqual(
+                    advisory_http.read_public("https://pypi.org/pypi/example/json", 1024),
+                    b'{"ok":true}',
+                )
+            self.assertEqual(seen_proxies, [{"https": "http://127.0.0.1:8888"}])
+
+        with patch.dict(
+            os.environ,
+            {"ALL_PROXY": "http://127.0.0.1:7777", "all_proxy": "http://127.0.0.1:6666"},
+            clear=True,
+        ):
+            seen_proxies = []
+            with patch.object(advisory_http, "_public_opener", side_effect=capture_opener):
+                advisory_http.read_public("https://pypi.org/pypi/example/json", 1024)
+            self.assertEqual(seen_proxies, [{"https": "http://127.0.0.1:6666"}])
 
         with patch.object(advisory_http, "_public_opener", side_effect=AssertionError("must refuse before opening")):
             pre_proxied = urllib.request.Request("https://pypi.org/pypi/example/json")

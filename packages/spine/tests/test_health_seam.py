@@ -801,10 +801,63 @@ class DockerfileDeclaration(unittest.TestCase):
     _PIP_BIN_RE = re.compile(r"pip(?:\d+(?:\.\d+)*)?$")
     _PYTHON_BIN_RE = re.compile(r"python(?:\d+(?:\.\d+)*)?$")
     _ENV_ASSIGN_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=.*")
-    _SHELL_OPS = frozenset({"&&", "||", ";", "|", "&", "(", ")", "\n"})
+    _SHELL_OPS = frozenset({"&&", "||", ";", "|", "&", "(", ")", "{", "}", "\n"})
+    _SHELL_BINS = frozenset({"sh", "bash", "dash", "ash", "zsh", "ksh"})
+    _FORBIDDEN_PIP_ENV_VARS = frozenset({
+        "PIP_EXTRA_INDEX_URL",
+        "PIP_INDEX_URL",
+        "PIP_FIND_LINKS",
+        "PIP_TRUSTED_HOST",
+        "PIP_REQUIRE_HASHES",
+        "PIP_CONFIG_FILE",
+    })
 
     def _pins(self, text):
         return set(re.findall(r'"([A-Za-z0-9_.\[\]-]+==[0-9][^"]*)"', text))
+
+    def _logical_dockerfile_lines(self, image):
+        text = image.removeprefix("\ufeff").replace("\r\n", "\n")
+        escape = "\\"
+        lines = text.split("\n")
+        for line in lines:
+            directive = re.fullmatch(
+                r"\s*#\s*(syntax|escape|check)\s*=\s*(.*?)\s*", line, re.I)
+            if directive is None:
+                break
+            if directive[1].lower() == "escape" and directive[2] in ("\\", "`"):
+                escape = directive[2]
+        instructions = "\n".join(
+            line for line in lines
+            if line.strip() and not line.lstrip().startswith("#"))
+        logical = re.sub(rf"{re.escape(escape)}[ \t]*\n", "", instructions)
+        return logical.split("\n")
+
+    def _check_dockerfile_pip_env(self, image):
+        for line in self._logical_dockerfile_lines(image):
+            parts = line.split(None, 1)
+            if not parts or len(parts) < 2:
+                continue
+            verb = parts[0].lower()
+            if verb not in ("env", "arg"):
+                continue
+            try:
+                tokens = shlex.split(parts[1], posix=True)
+            except ValueError as exc:
+                self.fail(f"could not parse Dockerfile {verb.upper()} instruction: {exc}")
+            if not tokens:
+                continue
+            if verb == "env":
+                if "=" in tokens[0]:
+                    keys = [tok.partition("=")[0] for tok in tokens if "=" in tok]
+                else:
+                    keys = [tokens[0]]
+            else:
+                keys = [tok.partition("=")[0] for tok in tokens]
+            for key in keys:
+                if key.upper() in self._FORBIDDEN_PIP_ENV_VARS:
+                    self.fail(
+                        f"Dockerfile {verb.upper()} must not set pip override "
+                        f"variable {key!r}")
 
     def _split_shell_segments(self, script):
         lex = shlex.shlex(script, posix=True, punctuation_chars="();<>|&\n")
@@ -826,12 +879,179 @@ class DockerfileDeclaration(unittest.TestCase):
             segments.append(current)
         return segments
 
-    def _is_pip_install_segment(self, seg):
+    def _expand_env_split_string(self, seg):
         i = 0
-        while i < len(seg) and (
-            self._ENV_ASSIGN_RE.fullmatch(seg[i]) or seg[i] in ("env", "command", "exec")
-        ):
+        while i < len(seg) and self._ENV_ASSIGN_RE.fullmatch(seg[i]):
             i += 1
+        if i >= len(seg) or os.path.basename(seg[i]) != "env":
+            return None
+        j = i + 1
+        while j < len(seg):
+            opt = seg[j]
+            if opt == "--":
+                return None
+            if opt in ("-u", "-C", "-P", "--unset", "--chdir"):
+                j += 2
+                continue
+            if opt in ("-S", "--split-string"):
+                if j + 1 >= len(seg):
+                    return None
+                try:
+                    split_toks = shlex.split(seg[j + 1], posix=True)
+                except ValueError as exc:
+                    self.fail(f"could not parse Dockerfile RUN env -S command: {exc}")
+                return seg[:j] + split_toks + seg[j + 2:]
+            if opt.startswith("--split-string="):
+                try:
+                    split_toks = shlex.split(opt.partition("=")[2], posix=True)
+                except ValueError as exc:
+                    self.fail(f"could not parse Dockerfile RUN env --split-string command: {exc}")
+                return seg[:j] + split_toks + seg[j + 1:]
+            if opt.startswith("-") and len(opt) > 1 and not opt.startswith("--") and "S" in opt[1:]:
+                s_pos = opt.index("S", 1)
+                prefix_flags = "-" + opt[1:s_pos] if s_pos > 1 else None
+                rest_s = opt[s_pos + 1:]
+                if rest_s:
+                    raw_str = rest_s
+                    tail = seg[j + 1:]
+                elif j + 1 < len(seg):
+                    raw_str = seg[j + 1]
+                    tail = seg[j + 2:]
+                else:
+                    return None
+                try:
+                    split_toks = shlex.split(raw_str, posix=True)
+                except ValueError as exc:
+                    self.fail(f"could not parse Dockerfile RUN env -S command: {exc}")
+                before = seg[:j] + ([prefix_flags] if prefix_flags else [])
+                return before + split_toks + tail
+            if opt.startswith("-"):
+                j += 1
+                continue
+            return None
+        return None
+
+    def _command_head_index(self, seg):
+        i = 0
+        while i < len(seg):
+            tok = seg[i]
+            if self._ENV_ASSIGN_RE.fullmatch(tok):
+                i += 1
+                continue
+            base = os.path.basename(tok)
+            if base == "env":
+                i += 1
+                while i < len(seg):
+                    opt = seg[i]
+                    if opt == "--":
+                        i += 1
+                        break
+                    if opt in ("-u", "-C", "-P", "--unset", "--chdir"):
+                        i += 2
+                        continue
+                    if opt in ("-S", "--split-string"):
+                        i += 1
+                        break
+                    if opt.startswith((
+                        "--unset=", "--chdir=", "--ignore-environment", "--null",
+                        "--debug", "--default-signal", "--ignore-signal",
+                        "--block-signal", "--split-string=",
+                    )):
+                        i += 1
+                        continue
+                    if opt.startswith("-") and len(opt) > 1 and not opt.startswith("--"):
+                        i += 1
+                        continue
+                    break
+                continue
+            if base == "command":
+                i += 1
+                while i < len(seg):
+                    opt = seg[i]
+                    if opt == "--":
+                        i += 1
+                        break
+                    if opt.startswith("-") and len(opt) > 1 and not opt.startswith("--"):
+                        i += 1
+                        continue
+                    break
+                continue
+            if base == "exec":
+                i += 1
+                while i < len(seg):
+                    opt = seg[i]
+                    if opt == "--":
+                        i += 1
+                        break
+                    if opt == "-a":
+                        i += 2
+                        continue
+                    if opt.startswith("-") and len(opt) > 1 and not opt.startswith("--"):
+                        i += 1
+                        continue
+                    break
+                continue
+            break
+        return i
+
+    def _shell_c_script(self, args):
+        j = 0
+        has_c = False
+        while j < len(args):
+            tok = args[j]
+            if tok == "--":
+                j += 1
+                break
+            if tok in ("-o", "+o"):
+                j += 2
+                continue
+            if tok.startswith("--"):
+                j += 1
+                continue
+            if tok.startswith("-") and len(tok) > 1:
+                if "c" in tok[1:]:
+                    has_c = True
+                j += 1
+                continue
+            if tok.startswith("+") and len(tok) > 1:
+                j += 1
+                continue
+            break
+        if has_c and j < len(args):
+            return args[j]
+        return None
+
+    def _expand_segments(self, initial_segments):
+        result = []
+        queue = list(initial_segments)
+        steps = 0
+        while queue:
+            steps += 1
+            if steps > 100:
+                self.fail("excessive shell nesting in Dockerfile RUN command")
+            seg = queue.pop(0)
+            if not seg:
+                continue
+            expanded_env = self._expand_env_split_string(seg)
+            if expanded_env is not None:
+                queue.insert(0, expanded_env)
+                continue
+            cmd_idx = self._command_head_index(seg)
+            if cmd_idx < len(seg):
+                head = os.path.basename(seg[cmd_idx])
+                if head in self._SHELL_BINS:
+                    script = self._shell_c_script(seg[cmd_idx + 1:])
+                    if script is not None:
+                        prefix = seg[:cmd_idx]
+                        sub_segments = self._split_shell_segments(script)
+                        for sub in reversed(sub_segments):
+                            queue.insert(0, prefix + sub)
+                        continue
+            result.append(seg)
+        return result
+
+    def _is_pip_install_segment(self, seg):
+        i = self._command_head_index(seg)
         if i >= len(seg):
             return False
         head = os.path.basename(seg[i])
@@ -839,30 +1059,49 @@ class DockerfileDeclaration(unittest.TestCase):
         if self._PIP_BIN_RE.fullmatch(head):
             return "install" in tail
         if self._PYTHON_BIN_RE.fullmatch(head):
-            for j, tok in enumerate(tail):
-                if tok == "-m" and j + 1 < len(tail) and tail[j + 1] == "pip":
-                    return "install" in tail[j + 2:]
-                if tok == "-mpip":
-                    return "install" in tail[j + 1:]
+            j = 0
+            while j < len(tail):
+                tok = tail[j]
+                if tok == "--" or not tok.startswith("-") or tok == "-":
+                    break
+                if tok in ("-W", "-X", "--check-hash-based-pycs"):
+                    j += 2
+                    continue
+                if tok.startswith("--"):
+                    j += 1
+                    continue
+                body = tok[1:]
+                if body[0] in ("W", "X"):
+                    j += 1
+                    continue
+                if body[0] == "c":
+                    break
+                m_pos = None
+                for k, ch in enumerate(body):
+                    if ch == "m":
+                        m_pos = k
+                        break
+                    if ch in ("W", "X", "c"):
+                        break
+                if m_pos is not None:
+                    after_m = body[m_pos + 1:]
+                    if after_m:
+                        mod = after_m
+                        rest_args = tail[j + 1:]
+                    elif j + 1 < len(tail):
+                        mod = tail[j + 1]
+                        rest_args = tail[j + 2:]
+                    else:
+                        break
+                    if mod == "pip" or mod.startswith("pip."):
+                        return "install" in rest_args
+                    break
+                j += 1
         return False
 
     def _pip_install_invocations(self, image):
-        text = image.removeprefix("\ufeff").replace("\r\n", "\n")
-        escape = "\\"
-        lines = text.split("\n")
-        for line in lines:
-            directive = re.fullmatch(
-                r"\s*#\s*(syntax|escape|check)\s*=\s*(.*?)\s*", line, re.I)
-            if directive is None:
-                break
-            if directive[1].lower() == "escape" and directive[2] in ("\\", "`"):
-                escape = directive[2]
-        instructions = "\n".join(
-            line for line in lines
-            if line.strip() and not line.lstrip().startswith("#"))
-        logical = re.sub(rf"{re.escape(escape)}[ \t]*\n", "", instructions)
         invocations = []
-        for line in logical.split("\n"):
+        for line in self._logical_dockerfile_lines(image):
             parts = line.split(None, 1)
             if not parts or parts[0].lower() != "run" or len(parts) < 2:
                 continue
@@ -888,16 +1127,10 @@ class DockerfileDeclaration(unittest.TestCase):
                 except json.JSONDecodeError:
                     parsed = None
                 if isinstance(parsed, list) and all(isinstance(x, str) for x in parsed):
-                    if (len(parsed) >= 3
-                            and os.path.basename(parsed[0]) in ("sh", "bash", "dash", "ash")
-                            and "-c" in parsed[1:-1]):
-                        c_idx = parsed.index("-c", 1)
-                        segments = self._split_shell_segments(parsed[c_idx + 1])
-                    else:
-                        segments = [parsed]
+                    segments = [parsed]
             if segments is None:
                 segments = self._split_shell_segments(cmd)
-            for seg in segments:
+            for seg in self._expand_segments(segments):
                 if self._is_pip_install_segment(seg):
                     invocations.append(seg)
         return invocations
@@ -952,6 +1185,7 @@ class DockerfileDeclaration(unittest.TestCase):
         return req_files, report_files
 
     def _validate_dockerfile_pip_installs(self, image, req_dest):
+        self._check_dockerfile_pip_env(image)
         invocations = self._pip_install_invocations(image)
         parsed = [self._parse_pip_install(inv) for inv in invocations]
         self.assertEqual(
@@ -1037,6 +1271,50 @@ class DockerfileDeclaration(unittest.TestCase):
              f"RUN PIP_EXTRA_INDEX_URL=https://example.invalid/simple pip install {good_args}\n"),
             ("duplicate valid pip3 install",
              base_valid + f"RUN pip3 install {good_args}\n"),
+            ("shell form sh -c pip install",
+             base_valid + 'RUN sh -c "pip install httpx==0.28.1"\n'),
+            ("shell form bash -ec pip install",
+             base_valid + 'RUN bash -ec "pip install httpx==0.28.1"\n'),
+            ("exec form sh -ec pip install",
+             base_valid + 'RUN ["sh", "-ec", "pip install httpx==0.28.1"]\n'),
+            ("exec form bash -ce pip install",
+             base_valid + 'RUN ["bash", "-ce", "pip install httpx==0.28.1"]\n'),
+            ("exec form sh -xc pip install",
+             base_valid + 'RUN ["sh", "-xc", "pip install httpx==0.28.1"]\n'),
+            ("python3 -Im pip install",
+             base_valid + "RUN python3 -Im pip install httpx==0.28.1\n"),
+            ("python3 -uIm pip install",
+             base_valid + "RUN python3 -uIm pip install httpx==0.28.1\n"),
+            ("python3 -BIm pip install",
+             base_valid + "RUN python3 -BIm pip install httpx==0.28.1\n"),
+            ("python3 -W ignore -m pip install",
+             base_valid + "RUN python3 -W ignore -m pip install httpx==0.28.1\n"),
+            ("python3 -m pip.__main__ install",
+             base_valid + "RUN python3 -m pip.__main__ install httpx==0.28.1\n"),
+            ("env -i pip install",
+             base_valid + "RUN env -i pip install httpx==0.28.1\n"),
+            ("env flags before pip install",
+             base_valid + "RUN env -u FOO --unset=BAR --ignore-environment pip install httpx==0.28.1\n"),
+            ("env -S pip install",
+             base_valid + 'RUN env -S "pip install httpx==0.28.1"\n'),
+            ("brace group pip install",
+             base_valid + "RUN { pip install httpx==0.28.1; }\n"),
+            ("subshell group pip install",
+             base_valid + "RUN ( pip install httpx==0.28.1 )\n"),
+            ("ENV PIP_EXTRA_INDEX_URL equals form",
+             "ENV PIP_EXTRA_INDEX_URL=https://example.invalid/simple\n" + base_valid),
+            ("ENV PIP_EXTRA_INDEX_URL space form",
+             "ENV PIP_EXTRA_INDEX_URL https://example.invalid/simple\n" + base_valid),
+            ("ENV PIP_REQUIRE_HASHES=0",
+             "ENV PIP_REQUIRE_HASHES=0\n" + base_valid),
+            ("ENV lowercase pip_index_url",
+             "ENV pip_index_url=https://example.invalid/simple\n" + base_valid),
+            ("ENV PIP_FIND_LINKS multi-pair",
+             "ENV PYTHONUNBUFFERED=1 PIP_FIND_LINKS=/tmp/wheels\n" + base_valid),
+            ("ENV PIP_TRUSTED_HOST",
+             "ENV PIP_TRUSTED_HOST=example.invalid\n" + base_valid),
+            ("ARG PIP_EXTRA_INDEX_URL",
+             "ARG PIP_EXTRA_INDEX_URL=https://example.invalid/simple\n" + base_valid),
         ):
             with self.subTest(bad=label), self.assertRaises(AssertionError):
                 self._validate_dockerfile_pip_installs(

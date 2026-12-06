@@ -39,7 +39,7 @@ class NoRedirectHandler(HTTPRedirectHandler):
 def public_routing():
     routes = {}
     for name in ("http_proxy", "https_proxy", "all_proxy", "no_proxy"):
-        for key in (name, name.upper()):
+        for key in (name.upper(), name):
             if key not in os.environ:
                 continue
             value = os.environ[key]
@@ -111,8 +111,13 @@ def read_public(request, limit):
     else:
         url = request
         _validate_public_url(url)
-    routes = {key.lower(): value for key, value in public_routing().items()}
-    https_proxy = routes.get("https_proxy", routes.get("all_proxy"))
+    routing = public_routing()
+    https_proxy = (
+        routing.get("https_proxy")
+        or routing.get("HTTPS_PROXY")
+        or routing.get("all_proxy")
+        or routing.get("ALL_PROXY")
+    )
     proxies = {"https": https_proxy} if https_proxy else {}
     opener = _public_opener(proxies)
     with opener.open(request, timeout=8) as response:
