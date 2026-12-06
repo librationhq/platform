@@ -66,7 +66,8 @@ import psycopg
 from pydantic import BaseModel
 
 from packages.spine.pii import non_fictional_pii
-from packages.spine.tenancy import assert_session_tenant
+from packages.spine.tenancy import (
+    _canonical as _canonical_tenant, assert_session_tenant)
 
 MEMBER_VIEW = "access.member_view"
 EXPORT = "access.export_generated"
@@ -409,18 +410,65 @@ def seal(cur, route: str, *, tenant_id: str, seat, served=None,
               **(extra or {})})
 
 
+#: Provisional per-link restraint on unwitnessed public-door read seals (#1433):
+#: at most `PUBLIC_READ_SEAL_LIMIT` staged rows per `(tenant_id, route, subjects)`
+#: within `PUBLIC_READ_SEAL_WINDOW`, so a fetch loop on one public link cannot
+#: grow the append-only chain unboundedly while ordinary reads still seal.
+PUBLIC_READ_SEAL_LIMIT = 10
+PUBLIC_READ_SEAL_WINDOW = "1 hour"
+
+
+def _canonical_subjects(subjects: dict | None) -> dict[str, list[str]]:
+    """Canonicalize explicit subject ids by kind and sorted unique id,
+    matching `seal`'s payload representation."""
+    return {kind: sorted(set(ids))
+            for kind, ids in sorted((subjects or {}).items())}
+
+
 def seal_page(route: str, *, tenant_id: str, subjects: dict) -> None:
     """A member page's seal, on its own connection, FAIL-OPEN (D4): the page
     renders whatever happens here, and a failure is logged by exception
-    class and route template only."""
+    class and route template only.
+
+    Restrained per `(tenant_id, route, subjects)` within
+    `PUBLIC_READ_SEAL_WINDOW` to at most `PUBLIC_READ_SEAL_LIMIT` staged rows
+    so repeated fetches of one public link cannot append unbounded rows to the
+    sealed chain (#1433)."""
     try:
+        if ROUTES.get(route) != PERSON_DATA:
+            raise Refused("that route is not classified as a person-data read")
+        literal, _scope, _purpose = _SEAL[route]
+        canonical = _canonical_subjects(subjects)
+        subjects_json = json.dumps(canonical, sort_keys=True,
+                                   separators=(",", ":"))
+        lock_scope = f"access_seal:{_canonical_tenant(tenant_id)}:{route}"
         with psycopg.connect(os.environ["SPINE_DATABASE_URL"],
                              autocommit=True) as conn:
-            with conn.cursor() as cur:
-                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
-                            (tenant_id,))
-                seal(cur, route, tenant_id=tenant_id, seat=None,
-                     subjects=subjects)
+            with conn.transaction():
+                with conn.cursor() as cur:
+                    cur.execute(
+                        "SELECT set_config('app.tenant_id', %s, true)",
+                        (tenant_id,))
+                    assert_session_tenant(cur, tenant_id)
+                    cur.execute(
+                        "SELECT pg_advisory_xact_lock("
+                        "hashtext(%s), hashtext(%s))",
+                        (lock_scope, subjects_json))
+                    cur.execute(
+                        "SELECT 1 FROM spine.event_staging "
+                        "WHERE tenant_id = %s "
+                        "AND literal = %s "
+                        "AND card_id IS NULL "
+                        "AND created_at >= now() - %s::interval "
+                        "AND payload->>'route' = %s "
+                        "AND payload->'subjects' = %s::jsonb "
+                        "LIMIT %s",
+                        (tenant_id, literal, PUBLIC_READ_SEAL_WINDOW, route,
+                         subjects_json, PUBLIC_READ_SEAL_LIMIT))
+                    if len(cur.fetchall()) >= PUBLIC_READ_SEAL_LIMIT:
+                        return
+                    seal(cur, route, tenant_id=tenant_id, seat=None,
+                         subjects=canonical)
     except Exception as exc:  # noqa: BLE001 — the page is never withheld
         _log.warning("access seal failed (%s) on %s", type(exc).__name__,
                      route)
