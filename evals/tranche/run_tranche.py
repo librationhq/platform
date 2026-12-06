@@ -982,6 +982,7 @@ def main() -> int:
                 continue
             authored = case.get("expect_model", {}).get("u7", {})
             pinned_time = u7_capture.DECLARATION in case
+            explicit_time = pinned_time or ("received_at" in case)
             acquire_source = pinned_time or (grade_packets and u7_capture.FIELD in authored)
             bounded_u7 = acquire_source and grade_packets
             received = None
@@ -1013,7 +1014,7 @@ def main() -> int:
             # this runner and `corpus_harness.grade_live` call.
             seat_the_case(conn, case, tenant_id=tenant, card_id=card_id, received=received)
             capture = (u7_capture.SourceCapture(und.call, _HARNESS.CHANNELS, authored)
-                       if acquire_source and (not pinned_time or received is not None) else None)
+                       if acquire_source and (not explicit_time or received is not None) else None)
             builder = partial(capture.build_prompt, und.prompts_for, tenant) if capture else und.prompts_for
             # ONE READ OF THE GRAPH RELEASE PER CARD, handed to the builder
             # and to the pass — never re-read inside either (f89d4c7 F-1).

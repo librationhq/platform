@@ -118,7 +118,7 @@ def grade(authored, declared, seal, packet, capture, receipt, is_absent):
                     disagreements.append(f"u7: case says cause {expected!r}, the machine says {observed!r}")
                 if "kind" in declared and (not isinstance(declared["kind"], str) or not kind_matches):
                     disagreements.append("u7: abstention kind differs from the declaration")
-    elif abstained and authored:
+    elif abstained:
         label = cause if isinstance(cause, str) and cause in CAUSES else "unknown"
         disagreements.append(f"u7: the case expects a claim, the machine ABSTAINED ({label})")
     elif not abstained:
@@ -151,7 +151,7 @@ def grade(authored, declared, seal, packet, capture, receipt, is_absent):
             elif result is None:
                 unknown.append(f"u7.{name}")
 
-        if not source_absent:
+        if not source_absent and not isinstance(authored.get(u7_capture.FIELD), dict):
             capture_bound = (
                 capture.get("status") == "observed"
                 and capture_run == run

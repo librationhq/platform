@@ -1,6 +1,7 @@
 """The fresh receipt metric and legacy grades on the same scripted fictional packets."""
 import json
 import os
+import re
 import runpy
 import unittest
 from contextlib import redirect_stdout
@@ -13,7 +14,7 @@ from unittest.mock import patch
 
 import psycopg
 
-from evals.tranche import run_tranche as tranche
+from evals.tranche import run_tranche as tranche, u7_case
 from packages.spine.tests import db_util
 from packages.spine.understand.client import CallResult
 from packages.spine.understand.runs import prompt_hash
@@ -52,7 +53,8 @@ class TrancheSourceMetric(unittest.TestCase):
                 fields = tranche._HARNESS.response_for(case, step)
                 if step == "u7":
                     fields.pop("source_and_timestamp", None)
-                    fields.update(override)
+                    supplied = override(prompt) if callable(override) else override
+                    fields = dict(supplied) if supplied.get("abstained") is True else {**fields, **supplied}
                     prompts[case["id"]] = prompt
                 return CallResult(fields, 13, 7, "fictional-review")
 
@@ -61,7 +63,7 @@ class TrancheSourceMetric(unittest.TestCase):
         env = dict(SPINE_DATABASE_URL=db_util.DSN, TRANCHE_FILES=str(self.corpus), TRANCHE_OUT=str(self.output))
         with patch.dict(os.environ, env):
             if fresh:
-                os.environ["TRANCHE_FRESH_U7"] = "measure"
+                os.environ["TRANCHE_FRESH_U7"] = fresh if isinstance(fresh, str) else "measure"
             else:
                 os.environ.pop("TRANCHE_FRESH_U7", None)
             with (patch.object(tranche.worker, "_ingredients", return_value=([], tranche._HARNESS.TAXONOMY_RELEASE, route)),
@@ -338,3 +340,60 @@ class TrancheSourceMetric(unittest.TestCase):
             self.assertEqual(row["u7_source_capture"]["reason"], "ambiguous_header")
             self.assertEqual(row["u7_fresh_source"], "unavailable")
         self.assertEqual(unknown["u7_fresh_source"], dict(n=0, correct=0, wrong=0, unavailable=2))
+
+    def test_explicit_received_at_and_whole_case_edge_guards(self):
+        thin = self.packets[2]
+        triage = next(case for case in tranche.load_cases(["t2_tripwire_lanes.json"])
+                      if case["id"] == "tw2.notbreathing.01")
+
+        def echo_header(prompt):
+            header = prompt.user.rsplit("\nREPORT\n", 1)[1]
+            stamp, channel = re.match(r"  received: (\S+)\n  channel: (\w+)", header).groups()
+            return {"source_and_timestamp": f"channel: {channel}, received: {stamp}"}
+
+        invalid_clock = dict(thin, id="fictional.metric.explicit-invalid", received_at="2026-08-14T02:15:00",
+                             expect_model=dict(thin["expect_model"], u7={"source_and_timestamp": None}))
+        valid_clock = dict(thin, id="fictional.metric.explicit-valid", received_at=self.stamp,
+                           expect_model=dict(thin["expect_model"], u7={"source_and_timestamp": None}))
+        empty_u7_abstain = dict(triage, id="fictional.metric.empty-u7-abstain", tranche_u7_received_at=self.stamp,
+                                expect_model={k: v for k, v in triage["expect_model"].items() if k != "u7"})
+        dispatch = [
+            (invalid_clock, echo_header),
+            (valid_clock, echo_header),
+            (empty_u7_abstain, {"abstained": True, "cause": "low_confidence"}),
+        ]
+        scored, steps = self.invoke(dispatch, fresh="1")
+        self.assertEqual(len(steps), 7 * len(dispatch))
+        r_invalid, r_valid, r_abstain = scored["results"]
+
+        self.assertEqual(r_invalid["u7_source_capture"], {"status": "unavailable", "reason": "invalid_fixture_time"})
+        self.assertEqual(r_invalid["u7_fresh_source"], "unavailable")
+        self.assertEqual(r_invalid["unavailable_fields"], ["u7.source_and_timestamp"])
+        self.assertEqual(r_invalid["disagreements"], [])
+        self.assertIs(r_invalid["passed"], None)
+
+        self.assertEqual(r_valid["u7_fresh_source"], "correct")
+        self.assertEqual(r_valid["u7_source_capture"]["received"], self.stamp)
+        self.assertIs(r_valid["passed"], True)
+        self.assertNotIn("unavailable_fields", r_valid)
+
+        self.assertEqual(r_abstain["u7_fresh_source"], "unavailable")
+        self.assertIs(r_abstain["passed"], False)
+        self.assertEqual(r_abstain["disagreements"],
+                         ["u7: the case expects a claim, the machine ABSTAINED (low_confidence)"])
+        self.assertNotIn("unavailable_fields", r_abstain)
+
+        self.assertEqual(scored["u7_fresh_source"], dict(n=1, correct=1, wrong=0, unavailable=2))
+
+        # A malformed non-sentinel dict on source_and_timestamp must record only
+        # the malformed absence disagreement without falling into receipt checks.
+        seal = ("run-1", False, None, True, {})
+        packet = {"status": "accepted", "run_id": "run-1", "report_id": "rep-1",
+                  "fields": {"source_and_timestamp": {"kind": "string"}}}
+        capture = {"status": "observed", "run_id": "run-1", "report_id": "rep-1"}
+        for cap, receipt in ((capture, "wrong"), (capture, "unavailable"), ({}, "unavailable")):
+            errors, unknown = u7_case.grade(
+                {"source_and_timestamp": {"bad": 1}}, None, seal, packet, cap, receipt, tranche._HARNESS.is_absent,
+            )
+            self.assertEqual(errors, ["u7.source_and_timestamp: malformed absence declaration"])
+            self.assertEqual(unknown, [])

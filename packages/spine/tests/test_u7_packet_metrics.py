@@ -355,6 +355,11 @@ class TestU7CaseGrade(unittest.TestCase):
         self.assertEqual(len(errs), 1)
         self.assertEqual(unk, [])
 
+        # Undeclared abstention on an enrolled case with empty authored u7 must still disagree.
+        errs, unk = u7_case.grade({}, None, seal_abstained, {}, {}, "unavailable", _is_absent)
+        self.assertEqual(errs, ["u7: the case expects a claim, the machine ABSTAINED (low_confidence)"])
+        self.assertEqual(unk, [])
+
         errs, unk = u7_case.grade({}, {"cause": "low_confidence"},
                                   ("run-1", False, None, True, {}), {}, {}, "correct", _is_absent)
         self.assertEqual(len(errs), 1)
@@ -465,11 +470,13 @@ class TestU7CaseGrade(unittest.TestCase):
         }
         capture = {"status": "observed", "run_id": "run-1", "report_id": "rep-1"}
         for bad in ({"bad": 1}, {"absent": ""}, {"absent": "   "}):
-            errs, unk = u7_case.grade(
-                {"source_and_timestamp": bad}, None, seal, packet, capture, "correct", _is_absent,
-            )
-            self.assertEqual(errs, ["u7.source_and_timestamp: malformed absence declaration"])
-            self.assertEqual(unk, [])
+            for cap in (capture, {}):
+                for receipt in ("correct", "wrong", "unavailable"):
+                    errs, unk = u7_case.grade(
+                        {"source_and_timestamp": bad}, None, seal, packet, cap, receipt, _is_absent,
+                    )
+                    self.assertEqual(errs, ["u7.source_and_timestamp: malformed absence declaration"])
+                    self.assertEqual(unk, [])
 
         # Valid absent sentinel on source_and_timestamp grades presence against observed null/string.
         errs, unk = u7_case.grade(

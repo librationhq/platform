@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 import psycopg
 
-from evals.tranche import run_tranche as tranche
+from evals.tranche import run_tranche as tranche, u7_case
 from packages.spine.tests import db_util, test_review_769_receipt, test_tranche_u7_packet_evidence as fixture
 from packages.spine.understand.client import CallResult
 from packages.spine.understand.prompts import prompts_for
@@ -227,3 +227,110 @@ class WholeCase(unittest.TestCase):
                 self.assertEqual((hsh, channel, model), (prompt_hash(prompt), capture["channel"], "corpus-scripted"))
                 self.assertEqual(received.strftime("%Y-%m-%dT%H:%M:%SZ"), capture["received"])
                 self.assertIn("  received: " + capture["received"] + "\n", prompt.user)
+
+    def test_undeclared_abstention_without_authored_u7_still_disagrees(self):
+        # On a triage-routed case, route stays 'triage_review' when U7 abstains,
+        # so an empty expect_model.u7 must not fail open as passed=True.
+        no_u7 = dict(
+            self.triage,
+            id="fictional.enrolled.no-authored-u7",
+            expect_model={k: v for k, v in self.triage["expect_model"].items() if k != "u7"},
+        )
+        for reply, cause in (
+            ({"abstained": True, "cause": "low_confidence"}, "low_confidence"),
+            ({"priority": "fictional override"}, "invalid_output"),
+        ):
+            with self.subTest(cause=cause):
+                row = self.grade(no_u7, reply)
+                self.assertIs(row["passed"], False)
+                self.assertEqual(row["disagreements"],
+                                 [f"u7: the case expects a claim, the machine ABSTAINED ({cause})"])
+                self.assertNotIn("unavailable_fields", row)
+        with patch.dict(os.environ, TRANCHE_FRESH_U7="1"):
+            failed, (_, _, sealed) = self.invoke(no_u7, ConnectionError("fixture"))
+        self.assertEqual(sealed["cause"], "transport_error")
+        self.assertIs(failed["passed"], False)
+        self.assertEqual(failed["disagreements"],
+                         ["u7: the case expects a claim, the machine ABSTAINED (transport_error)"])
+        self.assertNotIn("unavailable_fields", failed)
+        declared = dict(no_u7, expect=dict(no_u7["expect"], abstained={"u7": {"cause": "invalid_output"}}))
+        ok = self.grade(declared, {"priority": "fictional override"})
+        self.assertIs(ok["passed"], True)
+        self.assertEqual(ok["disagreements"], [])
+        self.assertNotIn("unavailable_fields", ok)
+
+    def test_invalid_explicit_received_at_leaves_capture_unavailable_without_clock_fallback(self):
+        cases = [
+            dict(self.thin, id="fictional.received-at.unzoned", received_at="2026-08-14T02:15:00",
+                 expect_model=dict(self.thin["expect_model"], u7={fixture.SOURCE: None})),
+            dict(self.thin, id="fictional.received-at.invalid", received_at="yesterday",
+                 expect_model=dict(self.thin["expect_model"], u7={fixture.SOURCE: None})),
+            dict(self.thin, id="fictional.received-at.valid", received_at=fixture.STAMP,
+                 expect_model=dict(self.thin["expect_model"], u7={fixture.SOURCE: None})),
+        ]
+        self.corpus.write_text(json.dumps({"cases": cases}))
+        self.output.unlink(missing_ok=True)
+        pending = iter(cases)
+        route = SimpleNamespace(provider=None, model_id="corpus-scripted", model_version="structural")
+
+        def build(*args, **kwargs):
+            case = next(pending)
+
+            def call(step, prompt, on_progress):
+                on_progress()
+                fields = tranche._HARNESS.response_for(case, step)
+                if step == "u7":
+                    header = prompt.user.rsplit("\nREPORT\n", 1)[1]
+                    stamp, channel = re.match(r"  received: (\S+)\n  channel: (\w+)", header).groups()
+                    fields[fixture.SOURCE] = f"channel: {channel}, received: {stamp}"
+                return CallResult(fields, 11, 7, "fictional-explicit-clock")
+
+            return call
+
+        env = dict(TRANCHE_FRESH_U7="1", TRANCHE_FILES=str(self.corpus), TRANCHE_OUT=str(self.output),
+                   SPINE_DATABASE_URL=db_util.DSN)
+        with (patch.dict(os.environ, env),
+              patch.object(tranche.worker, "_ingredients", return_value=([], tranche._HARNESS.TAXONOMY_RELEASE, route)),
+              patch.object(tranche.worker, "build_call", side_effect=build), redirect_stdout(StringIO())):
+            self.assertEqual(tranche.main(), 0)
+        result = json.loads(self.output.read_bytes())
+        unzoned, invalid, valid = result["results"]
+        for bad in (unzoned, invalid):
+            self.assertEqual(bad["u7_source_capture"], {"status": "unavailable", "reason": "invalid_fixture_time"})
+            self.assertEqual(bad["u7_packet_evidence"], {"status": "unavailable", "reason": "invalid_fixture_time"})
+            self.assertEqual(bad["u7_fresh_source"], "unavailable")
+            self.assertEqual(bad["unavailable_fields"], ["u7.source_and_timestamp"])
+            self.assertEqual(bad["disagreements"], [])
+            self.assertIs(bad["passed"], None)
+        self.assertEqual(valid["u7_source_capture"]["status"], "observed")
+        self.assertEqual(valid["u7_source_capture"]["received"], fixture.STAMP)
+        self.assertEqual(valid["u7_fresh_source"], "correct")
+        self.assertEqual(valid["disagreements"], [])
+        self.assertNotIn("unavailable_fields", valid)
+        self.assertIs(valid["passed"], True)
+        self.assertEqual(result["u7_fresh_source"], dict(n=1, correct=1, wrong=0, unavailable=2))
+
+    def test_malformed_source_and_timestamp_dict_skips_receipt_check(self):
+        seal = ("run-1", False, None, True, {})
+        packet = {
+            "status": "accepted",
+            "run_id": "run-1",
+            "report_id": "rep-1",
+            "fields": {fixture.SOURCE: {"kind": "string"}},
+        }
+        observed = {"status": "observed", "run_id": "run-1", "report_id": "rep-1"}
+        unbound = {"status": "unavailable", "reason": "invalid_fixture_time"}
+        for bad_authored in ({"bad": 1}, {"absent": ""}, {"absent": "   "}):
+            authored = {fixture.SOURCE: bad_authored}
+            for label, capture, receipt in (
+                ("wrong_receipt", observed, "wrong"),
+                ("unavailable_receipt", observed, "unavailable"),
+                ("correct_receipt", observed, "correct"),
+                ("unbound_capture", unbound, "unavailable"),
+            ):
+                with self.subTest(authored=bad_authored, mode=label):
+                    errors, unknown = u7_case.grade(
+                        authored, None, seal, packet, capture, receipt, tranche._HARNESS.is_absent,
+                    )
+                    self.assertEqual(errors, ["u7.source_and_timestamp: malformed absence declaration"])
+                    self.assertEqual(unknown, [])
