@@ -1377,6 +1377,24 @@ def sweep_unchanneled(conn, *, tenant_id: str, limit: int = 20) -> int:
 INTAKE_SOURCE = "spine.intake_overflow"
 
 
+def uuid_hex_refs(refs) -> list[str]:
+    """Extract canonical 32-hex lowercase UUIDs from a collection of operator
+    refs without touching non-UUID handles (so hyphens in handles like
+    `dean-rivera` are never collapsed)."""
+    out = set()
+    for ref in refs:
+        if not isinstance(ref, str):
+            continue
+        norm = ref.strip().lower()
+        if not norm:
+            continue
+        try:
+            out.add(uuid.UUID(norm).hex)
+        except ValueError:
+            pass
+    return sorted(out)
+
+
 def resolve_operator_refs(cur, *, tenant_id: str,
                           operator_ref: str) -> list[str]:
     """Canonical lowercase-trimmed refs for one operator in this tenant.
@@ -1384,25 +1402,27 @@ def resolve_operator_refs(cur, *, tenant_id: str,
     One home (shared with `console/quarantine_read.py`) for W6-3
     `implicated_refs` matching: includes the supplied ref itself (plus its
     canonical lowercase hyphenated UUID when `operator_ref` parses as a
-    non-canonical UUID spelling such as 32-hex or `{braced}`), and when it
-    matches a directory row in `spine.operators` (by handle or operator_id,
-    case-insensitively, scoped to `tenant_id`), both that row's handle and UUID
-    string so a W6-3 `implicated_refs` entry spelled in any form matches
-    uniformly.
+    non-canonical UUID spelling such as 32-hex, `{braced}`, or `urn:uuid:`),
+    and when it matches a directory row in `spine.operators` (by handle or
+    operator_id, case-insensitively, scoped to `tenant_id`), both that row's
+    handle and UUID string so a W6-3 `implicated_refs` entry spelled in any
+    form matches uniformly.
     """
-    stripped = operator_ref.strip()
-    norm = stripped.lower()
+    norm = operator_ref.strip().lower()
     if not norm:
         return []
     candidates = {norm}
     try:
-        candidates.add(str(uuid.UUID(stripped)))
+        candidates.add(str(uuid.UUID(norm)))
     except (ValueError, AttributeError):
         pass
     cur.execute(
         r"SELECT handle, operator_id::text FROM spine.operators "
         r"WHERE tenant_id = %(t)s "
-        r"  AND (lower(btrim(handle, E' \t\n\r\f\v')) = ANY (%(rs)s::text[]) "
+        r"  AND (lower(regexp_replace(handle, "
+        r"'^[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|"
+        r"[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', "
+        r"'', 'g')) = ANY (%(rs)s::text[]) "
         r"       OR lower(operator_id::text) = ANY (%(rs)s::text[]))",
         {"t": tenant_id, "rs": sorted(candidates)},
     )
@@ -1430,11 +1450,11 @@ def _extract_quarantine_links(staging_row) -> dict[str, str | None]:
         v = mapping.get(key)
         if not isinstance(v, str) or not v.strip():
             return None
-        s = v.strip()
+        norm = v.strip().lower()
         try:
-            return str(uuid.UUID(s))
+            return str(uuid.UUID(norm))
         except ValueError:
-            return s.lower()
+            return norm
 
     return {
         "q_card_id": _s(row, "card_id"),
@@ -1450,6 +1470,7 @@ def _extract_quarantine_links(staging_row) -> dict[str, str | None]:
         "p_event_id": _s(payload, "event_id"),
         "q_appeal_id": _s(row, "appeal_id"),
         "p_appeal_id": _s(payload, "appeal_id"),
+        "a_appeal_id": _s(appeal, "appeal_id"),
     }
 
 
@@ -1492,8 +1513,11 @@ WHERE c.tenant_id = %(t)s
             AND (
                 s.staging_id::text = %(q_staging_id)s::text
                 OR (s.literal = 'quarantine.readmitted'
-                    AND lower(btrim(s.payload->>'quarantine_id', E' \t\n\r\f\v'))
-                        = %(qid_text)s::text)
+                    AND replace(btrim(regexp_replace(lower(regexp_replace(
+                        s.payload->>'quarantine_id',
+                        '^[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$',
+                        '', 'g')), '^urn:uuid:', ''), '{}'), '-', '')
+                        = replace(%(qid_text)s::text, '-', ''))
             )
       )
       OR EXISTS (
@@ -1507,8 +1531,11 @@ WHERE c.tenant_id = %(t)s
                     %(p_event_id)s::text
                 ])
                 OR (e.literal = 'quarantine.readmitted'
-                    AND lower(btrim(e.payload->>'quarantine_id', E' \t\n\r\f\v'))
-                        = %(qid_text)s::text)
+                    AND replace(btrim(regexp_replace(lower(regexp_replace(
+                        e.payload->>'quarantine_id',
+                        '^[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$',
+                        '', 'g')), '^urn:uuid:', ''), '{}'), '-', '')
+                        = replace(%(qid_text)s::text, '-', ''))
             )
       )
       OR EXISTS (
@@ -1518,7 +1545,8 @@ WHERE c.tenant_id = %(t)s
             AND a.card_id = c.card_id
             AND a.appeal_id::text = ANY (ARRAY[
                 %(q_appeal_id)s::text,
-                %(p_appeal_id)s::text
+                %(p_appeal_id)s::text,
+                %(a_appeal_id)s::text
             ])
       )
   )
@@ -1729,11 +1757,11 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
                 for ref in implicated_refs:
                     if not isinstance(ref, str):
                         continue
-                    stripped_ref = ref.strip()
-                    matched = stripped_ref.lower() in seat_refs
-                    if not matched and stripped_ref:
+                    norm_ref = ref.strip().lower()
+                    matched = norm_ref in seat_refs
+                    if not matched and norm_ref:
                         try:
-                            matched = str(uuid.UUID(stripped_ref)) in seat_refs
+                            matched = str(uuid.UUID(norm_ref)) in seat_refs
                         except ValueError:
                             matched = False
                     if matched:

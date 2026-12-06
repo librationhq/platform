@@ -652,6 +652,143 @@ class QuarantineW63Live(unittest.TestCase):
         self.assertIn(qid_card, seen_by)
         self.assertIn(qid_report, seen_by)
 
+    # ── 7 · SIDE-KICK R1 LIVE WITNESSES (C1a/b/c, C2a/b/c, C3) ──────────
+    def test_sidekick_r1_non_canonical_uuid_nbsp_and_appeal_id_witnesses(self):
+        """Live PG18 regression covering every Side-Kick Round-1 bypass:
+        - C1a: 32-hex UUID in `spine.cards.implicated_refs`
+        - C1b: `{braced}` uppercase UUID (and `urn:uuid:`) in `implicated_refs`
+        - C1c: NBSP (`U+00A0`) padded handle in `implicated_refs`
+        - C2a: 32-hex `staging_row.card_id`
+        - C2b: `{braced}` uppercase `staging_row.payload.queued_report_id`
+        - C2c: `staging_row.payload.appeal.appeal_id` (canonical + 32-hex)
+        - C3: pre-existing `quarantine.readmitted` event with 32-hex /
+              `{braced}` / `urn:uuid:` / NBSP `payload.quarantine_id`
+              returning flat 404 (never 409)
+        - Plus handle non-collision (`deanrivera` != `dean-rivera`) and
+          malformed non-UUID strings never throwing 22P02."""
+        op_uuid = self._operator_uuid(IMPLICATED_SEAT)
+
+        # C1a / C1b / C1b-urn / C1c cards
+        card_c1a, _ = self._seed_card(implicated_refs=[op_uuid.replace("-", "")])
+        card_c1b, _ = self._seed_card(implicated_refs=["{" + op_uuid.upper() + "}"])
+        card_c1b_urn, _ = self._seed_card(implicated_refs=[f"URN:UUID:{op_uuid.upper()}"])
+        card_c1c, _ = self._seed_card(implicated_refs=[f"\u00a0{IMPLICATED_SEAT}\u00a0"])
+
+        # C2a / C2b / C2c / C3 card
+        card_main, report_main = self._seed_card(implicated_refs=[IMPLICATED_SEAT])
+        [(appeal_main,)] = self._own(
+            "INSERT INTO spine.appeals (tenant_id, card_id, opened_by, concerns) "
+            "VALUES (%s, %s, 'appellant-r1@example.edu', '{\"text\":\"contest\"}'::jsonb) "
+            "RETURNING appeal_id::text", T1, card_main)
+
+        # Non-collision card: `deanrivera` (without hyphen) must NOT hide from `dean-rivera`
+        card_no_hyphen, _ = self._seed_card(implicated_refs=["deanrivera"])
+
+        hidden_open = {
+            "C1a_32hex_implicated_ref": self._insert_quarantine({
+                "staging_id": str(uuid.uuid4()), "card_id": card_c1a,
+                "literal": "report.received", "payload": {}}),
+            "C1b_braced_implicated_ref": self._insert_quarantine({
+                "staging_id": str(uuid.uuid4()), "card_id": card_c1b,
+                "literal": "report.received", "payload": {}}),
+            "C1b_urn_implicated_ref": self._insert_quarantine({
+                "staging_id": str(uuid.uuid4()), "card_id": card_c1b_urn,
+                "literal": "report.received", "payload": {}}),
+            "C1c_nbsp_implicated_ref": self._insert_quarantine({
+                "staging_id": str(uuid.uuid4()), "card_id": card_c1c,
+                "literal": "report.received", "payload": {}}),
+            "C2a_32hex_card_id": self._insert_quarantine({
+                "staging_id": str(uuid.uuid4()),
+                "card_id": card_main.replace("-", ""),
+                "literal": "report.received", "payload": {}}),
+            "C2b_braced_queued_report_id": self._insert_quarantine({
+                "source": INTAKE_SOURCE, "overflow_id": str(uuid.uuid4()),
+                "payload": {
+                    "source_channel": "member_web",
+                    "queued_report_id": "{" + report_main.upper() + "}",
+                }},
+                reason="undrainable intake_overflow row: ValueError"),
+            "C2c_nested_appeal_id": self._insert_quarantine({
+                "source": INTAKE_SOURCE, "overflow_id": str(uuid.uuid4()),
+                "payload": {
+                    "source_channel": "member_web",
+                    "appeal": {"appeal_id": f"\u00a0{appeal_main.replace('-', '')}\u00a0"},
+                }},
+                reason="undrainable intake_overflow row: ValueError"),
+        }
+
+        visible_open = {
+            "non_colliding_handle": self._insert_quarantine({
+                "staging_id": str(uuid.uuid4()), "card_id": card_no_hyphen,
+                "literal": "report.received", "payload": {}}),
+            "malformed_non_uuid": self._insert_quarantine({
+                "staging_id": "not-a-uuid", "card_id": "{bad-uuid}",
+                "literal": "report.received",
+                "payload": {"report_id": "urn:uuid:bogus", "appeal_id": "123"}}),
+        }
+
+        # C3: pre-existing reconciled scrubbed rows whose `quarantine.readmitted`
+        # events hold 32-hex / {braced} / urn:uuid / NBSP `payload.quarantine_id`
+        c3_qids = {}
+        for label, fmt in (
+            ("32hex", lambda q: q.replace("-", "")),
+            ("braced", lambda q: "{" + q.upper() + "}"),
+            ("urn_nbsp", lambda q: f"\u00a0URN:UUID:{q.upper()}\u00a0"),
+        ):
+            qid = self._insert_quarantine({
+                "source": INTAKE_SOURCE, "overflow_id": str(uuid.uuid4()),
+                "payload": {"source_channel": "member_sms"}},
+                reason="undrainable intake_overflow row: ValueError")
+            self._own(
+                "UPDATE spine.staging_quarantine SET reconciled_at = now(), "
+                "reconciled_by = %s, reconciled_reason = 'pre-existing' "
+                "WHERE tenant_id = %s AND quarantine_id = %s",
+                BYSTANDER_SEAT, T1, qid)
+            self._own(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) "
+                "VALUES (%s, %s, 'quarantine.readmitted', %s::jsonb)",
+                T1, card_main, json.dumps({
+                    "quarantine_id": fmt(qid),
+                    "readmitted_by": BYSTANDER_SEAT,
+                    "_actor": {"type": "human", "ref": BYSTANDER_SEAT}}))
+            c3_qids[label] = qid
+
+        # Implicated seat: GET hides ALL C1/C2 rows, keeps non-colliding + malformed;
+        # POST /readmit returns flat 404 (never 409) for ALL C1/C2/C3 rows!
+        self._sign_in(IMPLICATED_SEAT)
+        r_get = self.client.get("/api/console/quarantine")
+        self.assertEqual(r_get.status_code, 200, r_get.text)
+        seen_imp = {q["quarantine_id"] for q in r_get.json()["quarantined"]}
+        for label, qid in hidden_open.items():
+            self.assertNotIn(qid, seen_imp, f"{label} leaked via GET /quarantine")
+        for label, qid in visible_open.items():
+            self.assertIn(qid, seen_imp, f"{label} wrongly hidden via GET /quarantine")
+
+        for label, qid in {**hidden_open, **c3_qids}.items():
+            with self.subTest(seat=IMPLICATED_SEAT, case=label):
+                r_post = self.client.post(
+                    f"/api/console/quarantine/{qid}/readmit",
+                    json={"reason": "side-kick r1 probe"})
+                self.assertEqual(
+                    r_post.status_code, 404,
+                    f"{label}: expected flat 404, got {r_post.status_code} ({r_post.text})")
+                self.assertEqual(r_post.json(), {"detail": _FLAT_MISS_QUARANTINE})
+
+        # Bystander seat: sees ALL open rows and gets genuine 409 on C3 rows
+        self._sign_in(BYSTANDER_SEAT)
+        r_by = self.client.get("/api/console/quarantine")
+        self.assertEqual(r_by.status_code, 200, r_by.text)
+        seen_by = {q["quarantine_id"] for q in r_by.json()["quarantined"]}
+        for label, qid in {**hidden_open, **visible_open}.items():
+            self.assertIn(qid, seen_by, f"bystander lost {label}")
+        for label, qid in c3_qids.items():
+            with self.subTest(seat=BYSTANDER_SEAT, case=label):
+                r_by_post = self.client.post(
+                    f"/api/console/quarantine/{qid}/readmit",
+                    json={"reason": "bystander C3 duplicate check"})
+                self.assertEqual(r_by_post.status_code, 409, r_by_post.text)
+                self.assertIn(BYSTANDER_SEAT, r_by_post.json()["detail"])
+
 
 if __name__ == "__main__":
     unittest.main()

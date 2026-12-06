@@ -120,7 +120,7 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict
 
 from packages.spine.intake.damper import (
-    INTAKE_SOURCE, priority_of, resolve_operator_refs)
+    INTAKE_SOURCE, priority_of, resolve_operator_refs, uuid_hex_refs)
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 
@@ -166,25 +166,40 @@ WHERE q.tenant_id = %(t)s
             SELECT 1
             FROM unnest(c.implicated_refs) AS ref
             WHERE ref IS NOT NULL
-              AND lower(btrim(ref, E' \t\n\r\f\v')) = ANY (%(seat_refs)s::text[])
+              AND (
+                  lower(regexp_replace(
+                      ref,
+                      '^[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$',
+                      '', 'g')) = ANY (%(seat_refs)s::text[])
+                  OR (
+                      replace(btrim(regexp_replace(lower(regexp_replace(
+                          ref,
+                          '^[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$',
+                          '', 'g')), '^urn:uuid:', ''), '{}'), '-', '') ~ '^[0-9a-f]{32}$'
+                      AND replace(btrim(regexp_replace(lower(regexp_replace(
+                          ref,
+                          '^[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$',
+                          '', 'g')), '^urn:uuid:', ''), '{}'), '-', '') = ANY (%(seat_uuid_hex)s::text[])
+                  )
+              )
         )
         AND (
-            c.card_id::text = ANY (ARRAY[
-                lower(btrim(q.staging_row->>'card_id', E' \t\n\r\f\v')),
-                lower(btrim(q.staging_row->'payload'->>'card_id', E' \t\n\r\f\v')),
-                lower(btrim(q.staging_row->'payload'->'appeal'->>'card_id', E' \t\n\r\f\v'))
+            replace(c.card_id::text, '-', '') = ANY (ARRAY[
+                replace(btrim(regexp_replace(lower(regexp_replace(q.staging_row->>'card_id', '^[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^urn:uuid:', ''), '{}'), '-', ''),
+                replace(btrim(regexp_replace(lower(regexp_replace(q.staging_row->'payload'->>'card_id', '^[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^urn:uuid:', ''), '{}'), '-', ''),
+                replace(btrim(regexp_replace(lower(regexp_replace(q.staging_row->'payload'->'appeal'->>'card_id', '^[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^urn:uuid:', ''), '{}'), '-', '')
             ])
             OR EXISTS (
                 SELECT 1
                 FROM spine.reports r
                 WHERE r.tenant_id = %(t)s
                   AND r.card_id = c.card_id
-                  AND r.report_id::text = ANY (ARRAY[
-                      lower(btrim(q.staging_row->>'report_id', E' \t\n\r\f\v')),
-                      lower(btrim(q.staging_row->>'overflow_id', E' \t\n\r\f\v')),
-                      lower(btrim(q.staging_row->'payload'->>'report_id', E' \t\n\r\f\v')),
-                      lower(btrim(q.staging_row->'payload'->>'queued_report_id', E' \t\n\r\f\v')),
-                      lower(btrim(q.staging_row->'payload'->'appeal'->>'report_id', E' \t\n\r\f\v'))
+                  AND replace(r.report_id::text, '-', '') = ANY (ARRAY[
+                      replace(btrim(regexp_replace(lower(regexp_replace(q.staging_row->>'report_id', '^[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^urn:uuid:', ''), '{}'), '-', ''),
+                      replace(btrim(regexp_replace(lower(regexp_replace(q.staging_row->>'overflow_id', '^[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^urn:uuid:', ''), '{}'), '-', ''),
+                      replace(btrim(regexp_replace(lower(regexp_replace(q.staging_row->'payload'->>'report_id', '^[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^urn:uuid:', ''), '{}'), '-', ''),
+                      replace(btrim(regexp_replace(lower(regexp_replace(q.staging_row->'payload'->>'queued_report_id', '^[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^urn:uuid:', ''), '{}'), '-', ''),
+                      replace(btrim(regexp_replace(lower(regexp_replace(q.staging_row->'payload'->'appeal'->>'report_id', '^[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^urn:uuid:', ''), '{}'), '-', '')
                   ])
             )
             OR EXISTS (
@@ -193,10 +208,10 @@ WHERE q.tenant_id = %(t)s
                 WHERE s.tenant_id = %(t)s
                   AND s.card_id = c.card_id
                   AND (
-                      s.staging_id::text = lower(btrim(q.staging_row->>'staging_id', E' \t\n\r\f\v'))
+                      replace(s.staging_id::text, '-', '') = replace(btrim(regexp_replace(lower(regexp_replace(q.staging_row->>'staging_id', '^[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^urn:uuid:', ''), '{}'), '-', '')
                       OR (s.literal = 'quarantine.readmitted'
-                          AND lower(btrim(s.payload->>'quarantine_id', E' \t\n\r\f\v'))
-                              = q.quarantine_id::text)
+                          AND replace(btrim(regexp_replace(lower(regexp_replace(s.payload->>'quarantine_id', '^[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^urn:uuid:', ''), '{}'), '-', '')
+                              = replace(q.quarantine_id::text, '-', ''))
                   )
             )
             OR EXISTS (
@@ -205,13 +220,13 @@ WHERE q.tenant_id = %(t)s
                 WHERE e.tenant_id = %(t)s
                   AND e.card_id = c.card_id
                   AND (
-                      e.event_id::text = ANY (ARRAY[
-                          lower(btrim(q.staging_row->>'event_id', E' \t\n\r\f\v')),
-                          lower(btrim(q.staging_row->'payload'->>'event_id', E' \t\n\r\f\v'))
+                      replace(e.event_id::text, '-', '') = ANY (ARRAY[
+                          replace(btrim(regexp_replace(lower(regexp_replace(q.staging_row->>'event_id', '^[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^urn:uuid:', ''), '{}'), '-', ''),
+                          replace(btrim(regexp_replace(lower(regexp_replace(q.staging_row->'payload'->>'event_id', '^[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^urn:uuid:', ''), '{}'), '-', '')
                       ])
                       OR (e.literal = 'quarantine.readmitted'
-                          AND lower(btrim(e.payload->>'quarantine_id', E' \t\n\r\f\v'))
-                              = q.quarantine_id::text)
+                          AND replace(btrim(regexp_replace(lower(regexp_replace(e.payload->>'quarantine_id', '^[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^urn:uuid:', ''), '{}'), '-', '')
+                              = replace(q.quarantine_id::text, '-', ''))
                   )
             )
             OR EXISTS (
@@ -219,9 +234,10 @@ WHERE q.tenant_id = %(t)s
                 FROM spine.appeals a
                 WHERE a.tenant_id = %(t)s
                   AND a.card_id = c.card_id
-                  AND a.appeal_id::text = ANY (ARRAY[
-                      lower(btrim(q.staging_row->>'appeal_id', E' \t\n\r\f\v')),
-                      lower(btrim(q.staging_row->'payload'->>'appeal_id', E' \t\n\r\f\v'))
+                  AND replace(a.appeal_id::text, '-', '') = ANY (ARRAY[
+                      replace(btrim(regexp_replace(lower(regexp_replace(q.staging_row->>'appeal_id', '^[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^urn:uuid:', ''), '{}'), '-', ''),
+                      replace(btrim(regexp_replace(lower(regexp_replace(q.staging_row->'payload'->>'appeal_id', '^[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^urn:uuid:', ''), '{}'), '-', ''),
+                      replace(btrim(regexp_replace(lower(regexp_replace(q.staging_row->'payload'->'appeal'->>'appeal_id', '^[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^urn:uuid:', ''), '{}'), '-', '')
                   ])
             )
         )
@@ -361,7 +377,12 @@ def read_quarantine(conn, *, tenant_id: str,
             resolve_operator_refs(cur, tenant_id=tenant_id, operator_ref=seat)
             if seat is not None else []
         )
-        cur.execute(_OPEN, {"t": tenant_id, "seat_refs": seat_refs})
+        cur.execute(
+            _OPEN,
+            {"t": tenant_id,
+             "seat_refs": seat_refs,
+             "seat_uuid_hex": uuid_hex_refs(seat_refs)},
+        )
         rows = cur.fetchall()
     return OpenQuarantine(quarantined=[
         _row(quarantine_id, reason, created_at, staging_row)

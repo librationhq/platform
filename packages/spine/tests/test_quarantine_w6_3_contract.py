@@ -536,6 +536,8 @@ class QuarantineW63Contract(unittest.TestCase):
         for label, raw_ref in (
             ("32_hex", OP_UUID.replace("-", "")),
             ("braced_upper", "{" + OP_UUID.upper() + "}"),
+            ("urn_uuid", f"URN:UUID:{OP_UUID.upper()}"),
+            ("nbsp_handle", "\u00a0DEAN-RIVERA\u00a0"),
         ):
             with self.subTest(form=label):
                 seen_params: list = []
@@ -556,32 +558,111 @@ class QuarantineW63Contract(unittest.TestCase):
                 rs = seen_params[0].get("rs")
                 self.assertIsNotNone(
                     rs, "resolve_operator_refs did not pass candidate ref list")
-                self.assertIn(OP_UUID.lower(), rs)
+                if label == "nbsp_handle":
+                    self.assertIn("dean-rivera", rs)
+                else:
+                    self.assertIn(OP_UUID.lower(), rs)
 
-    def test_sql_btrim_strips_all_ascii_whitespace_not_only_space(self):
-        """PostgreSQL 1-arg `btrim(x)` strips only ASCII 0x20, disagreeing
-        with Python `.strip()` on tabs/newlines; every `btrim(` in W6-3 SQL
-        must strip `E' \\t\\n\\r\\f\\v'`."""
+    def test_sql_normalizes_unicode_whitespace_uuids_and_appeal_id(self):
+        """Side-Kick R1 [P0-1]/[P0-2] contract:
+        - Every SQL trim uses Unicode-aware whitespace stripping (including
+          NBSP U+00A0, tabs, newlines) rather than 1-arg or ASCII-only btrim;
+        - `_OPEN` passes both `seat_refs` and `seat_uuid_hex` (UUID 32-hex
+          only — never collapsing hyphens in handles like `dean-rivera`);
+        - `_OPEN` and `_LOCK_LINKED_CARDS_SQL` normalize UUID linkage IDs
+          (including `urn:uuid:`, `{braced}`, 32-hex, NBSP) and
+          `quarantine.readmitted` `payload->>'quarantine_id'` against
+          `replace(...::text, '-', '')` without unsafe `::uuid` casts;
+        - Both `_OPEN` and `_extract_quarantine_links` cover
+          `payload->'appeal'->>'appeal_id'`."""
         import re
-        expected_chars = r"E' \t\n\r\f\v'"
-        sql_blocks = [
-            ("quarantine_read._OPEN", quarantine_read._OPEN),
-            ("damper._LOCK_LINKED_CARDS_SQL", damper._LOCK_LINKED_CARDS_SQL),
-        ]
-        # Capture resolve_operator_refs SQL as well
-        conn = _RecordingConn(lambda sql, params: [])
-        with conn.cursor() as cur:
-            resolve_operator_refs(cur, tenant_id=T1, operator_ref="dean-rivera")
-        sql_blocks.append(("damper.resolve_operator_refs", conn.executed[0][0]))
 
-        for name, sql in sql_blocks:
+        # 1. `uuid_hex_refs` extracts 32-hex UUIDs only, never mangling handles
+        hex_refs = damper.uuid_hex_refs(["dean-rivera", OP_UUID, "ops-lead"])
+        self.assertEqual(hex_refs, [OP_UUID.replace("-", "").lower()])
+        self.assertNotIn("deanrivera", hex_refs)
+
+        # 2. `_extract_quarantine_links` covers `payload.appeal.appeal_id`
+        #    and canonicalizes 32-hex / braced / urn:uuid / NBSP values.
+        appeal_uuid = str(uuid.uuid4())
+        links = damper._extract_quarantine_links({
+            "card_id": f"\u00a0{CARD_ID.replace('-', '')}\u00a0",
+            "payload": {
+                "queued_report_id": "{" + OP_UUID.upper() + "}",
+                "appeal": {"appeal_id": f"URN:UUID:{appeal_uuid.upper()}"},
+            },
+        })
+        self.assertEqual(links["q_card_id"], CARD_ID)
+        self.assertEqual(links["p_queued_report_id"], OP_UUID)
+        self.assertEqual(links["a_appeal_id"], appeal_uuid)
+
+        # 3. `read_quarantine` passes `seat_uuid_hex` alongside `seat_refs`
+        def read_handler(sql, params):
+            low = sql.lower()
+            if "spine.current_tenant()" in low:
+                return [(T1,)]
+            if "from spine.operators" in low:
+                return [("dean-rivera", OP_UUID)]
+            return []
+
+        rconn = _RecordingConn(read_handler)
+        read_quarantine(rconn, tenant_id=T1, operator_ref="dean-rivera")
+        q_stmts = [(s, p) for s, p in rconn.executed
+                   if "from spine.staging_quarantine" in s.lower()]
+        self.assertEqual(len(q_stmts), 1)
+        q_sql, q_params = q_stmts[0]
+        self.assertEqual(q_params.get("seat_uuid_hex"),
+                         [OP_UUID.replace("-", "").lower()])
+        self.assertIn("payload'->'appeal'->>'appeal_id'", q_sql)
+        self.assertIn("replace(q.quarantine_id::text, '-', '')", q_sql)
+        self.assertIn("replace(c.card_id::text, '-', '')", q_sql)
+        self.assertIn("replace(r.report_id::text, '-', '')", q_sql)
+        self.assertIn("replace(s.staging_id::text, '-', '')", q_sql)
+        self.assertIn("replace(e.event_id::text, '-', '')", q_sql)
+        self.assertIn("replace(a.appeal_id::text, '-', '')", q_sql)
+        self.assertIn("urn:uuid:", q_sql)
+        self.assertIn(r"\u00a0", q_sql)
+        # Never cast untrusted JSONB text to ::uuid (22P02 hazard)
+        self.assertNotIn("staging_row->>'card_id')::uuid", q_sql)
+
+        # 4. `_LOCK_LINKED_CARDS_SQL` covers `a_appeal_id` and normalizes
+        #    pre-existing `quarantine.readmitted` `payload->>'quarantine_id'`
+        lock_sql = damper._LOCK_LINKED_CARDS_SQL
+        self.assertIn("%(a_appeal_id)s::text", lock_sql)
+        self.assertIn("replace(%(qid_text)s::text, '-', '')", lock_sql)
+        self.assertIn("urn:uuid:", lock_sql)
+        self.assertIn(r"\u00a0", lock_sql)
+
+        # 5. `resolve_operator_refs` strips Unicode whitespace (incl. NBSP)
+        oconn = _RecordingConn(lambda sql, params: [])
+        with oconn.cursor() as cur:
+            resolve_operator_refs(cur, tenant_id=T1, operator_ref="dean-rivera")
+        op_sql = oconn.executed[0][0]
+        self.assertIn(r"\u00a0", op_sql)
+
+        # 6. Zero ASCII-only or 1-arg whitespace btrim() in any W6-3 SQL
+        for name, sql in (
+            ("quarantine_read._OPEN", q_sql),
+            ("damper._LOCK_LINKED_CARDS_SQL", lock_sql),
+            ("damper.resolve_operator_refs", op_sql),
+        ):
             with self.subTest(sql=name):
-                calls = re.findall(r"btrim\([^)]*\)", sql)
-                self.assertTrue(calls, f"{name}: expected btrim() calls")
-                for call in calls:
-                    self.assertIn(
-                        expected_chars, call,
-                        f"{name}: 1-arg or incomplete btrim() call {call!r}")
+                self.assertNotIn(
+                    r"E' \t\n\r\f\v'", sql,
+                    f"{name}: still uses ASCII-only btrim instead of Unicode whitespace trim")
+                # Only outer-brace stripping `btrim(..., '{}')` is allowed
+                for m in re.finditer(r"btrim\(", sql):
+                    depth, idx = 1, m.end()
+                    while idx < len(sql) and depth > 0:
+                        if sql[idx] == "(":
+                            depth += 1
+                        elif sql[idx] == ")":
+                            depth -= 1
+                        idx += 1
+                    call = sql[m.start():idx]
+                    self.assertTrue(
+                        call.endswith(", '{}')"),
+                        f"{name}: unexpected whitespace btrim() call {call!r}")
 
 
 if __name__ == "__main__":
