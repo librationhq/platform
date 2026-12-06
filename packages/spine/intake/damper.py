@@ -1377,6 +1377,239 @@ def sweep_unchanneled(conn, *, tenant_id: str, limit: int = 20) -> int:
 INTAKE_SOURCE = "spine.intake_overflow"
 
 
+_WS_EDGE_RE = re.compile(
+    "^[\t\n\v\f\r \x1c-\x1f\x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+"
+    "|[\t\n\v\f\r \x1c-\x1f\x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$"
+)
+_UUID_PREFIX_RE = re.compile(r"^(?:\{|urn:|uuid:)+")
+_UUID_HEX32_RE = re.compile(r"^[0-9a-f]{32}$")
+
+
+def _trim_ws(value: str) -> str:
+    """Strip all 29 Python `str.isspace()` code points (ASCII + U+001C..U+001F
+    + U+0085 + U+00A0 + Unicode spaces), matching our pure-SQL regex class
+    identically under every PostgreSQL locale."""
+    return _WS_EDGE_RE.sub("", value)
+
+
+def _canonical_uuid_hex(value: str) -> str | None:
+    """Strict 32-hex lowercase UUID normalizer matching pure-SQL normalization
+    identically over all Unicode strings (handles hyphenated, 32-hex,
+    `{braced}`, `urn:uuid:`, `{urn:uuid:...}`, `uuid:`, `urn:`, repeated
+    prefixes; rejects `+`/`_` malformed hex and non-UUID handles)."""
+    norm = _trim_ws(value).lower()
+    if not norm:
+        return None
+    stripped = _UUID_PREFIX_RE.sub("", norm).rstrip("}").replace("-", "")
+    if _UUID_HEX32_RE.fullmatch(stripped) is None:
+        return None
+    return stripped
+
+
+def _canonical_uuid(value: str) -> str | None:
+    h = _canonical_uuid_hex(value)
+    if h is None:
+        return None
+    return f"{h[0:8]}-{h[8:12]}-{h[12:16]}-{h[16:20]}-{h[20:32]}"
+
+
+def uuid_hex_refs(refs) -> list[str]:
+    """Extract canonical 32-hex lowercase UUIDs from a collection of operator
+    refs without touching non-UUID handles (so hyphens in handles like
+    `dean-rivera` are never collapsed)."""
+    out = set()
+    for ref in refs:
+        if not isinstance(ref, str):
+            continue
+        h = _canonical_uuid_hex(ref)
+        if h is not None:
+            out.add(h)
+    return sorted(out)
+
+
+def resolve_operator_refs(cur, *, tenant_id: str,
+                          operator_ref: str) -> list[str]:
+    """Canonical lowercase-trimmed refs for one operator in this tenant.
+
+    One home (shared with `console/quarantine_read.py`) for W6-3
+    `implicated_refs` matching: includes the supplied ref itself (plus its
+    canonical lowercase hyphenated UUID when `operator_ref` parses under the
+    strict UUID canonicalizer), and when it matches a directory row in
+    `spine.operators` (by handle or operator_id, case-insensitively, scoped to
+    `tenant_id`), both that row's handle and UUID string so a W6-3
+    `implicated_refs` entry spelled in any form matches uniformly.
+    """
+    norm = _trim_ws(operator_ref).lower()
+    if not norm:
+        return []
+    candidates = {norm}
+    canon = _canonical_uuid(norm)
+    if canon is not None:
+        candidates.add(canon)
+    cur.execute(
+        r"SELECT handle, operator_id::text FROM spine.operators "
+        r"WHERE tenant_id = %(t)s "
+        r"  AND (lower(regexp_replace(handle, "
+        r"'^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|"
+        r"[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', "
+        r"'', 'g')) = ANY (%(rs)s::text[]) "
+        r"       OR lower(operator_id::text) = ANY (%(rs)s::text[]))",
+        {"t": tenant_id, "rs": sorted(candidates)},
+    )
+    refs = set(candidates)
+    for handle, operator_id in cur.fetchall():
+        if isinstance(handle, str):
+            norm_handle = _trim_ws(handle).lower()
+            if norm_handle:
+                refs.add(norm_handle)
+        if isinstance(operator_id, str):
+            norm_oid = _trim_ws(operator_id).lower()
+            if norm_oid:
+                refs.add(norm_oid)
+    return sorted(refs)
+
+
+def _extract_quarantine_links(staging_row) -> dict[str, list[str]]:
+    """Extract every candidate card/report/staging/event/appeal id from a
+    quarantine `staging_row` JSONB value without raising on unexpected shapes."""
+    row = staging_row if isinstance(staging_row, dict) else {}
+    payload = row.get("payload")
+    if not isinstance(payload, dict):
+        payload = {}
+    appeal = payload.get("appeal")
+    if not isinstance(appeal, dict):
+        appeal = {}
+    subjects = payload.get("subjects")
+    if not isinstance(subjects, dict):
+        subjects = {}
+    emergency = payload.get("emergency")
+    if not isinstance(emergency, dict):
+        emergency = {}
+    provenance = payload.get("provenance")
+    if not isinstance(provenance, dict):
+        provenance = {}
+    contest = provenance.get("contest")
+    if not isinstance(contest, dict):
+        contest = {}
+
+    def _add(target: set[str], value: object) -> None:
+        if not isinstance(value, str):
+            return
+        canon = _canonical_uuid(value)
+        if canon is not None:
+            target.add(canon)
+
+    card_ids: set[str] = set()
+    for src, key in ((row, "card_id"), (payload, "card_id"),
+                     (appeal, "card_id"), (emergency, "card_id")):
+        _add(card_ids, src.get(key))
+    subj_cards = subjects.get("card")
+    if isinstance(subj_cards, list):
+        for item in subj_cards:
+            _add(card_ids, item)
+
+    report_ids: set[str] = set()
+    for src, key in ((row, "report_id"), (row, "overflow_id"),
+                     (payload, "report_id"), (payload, "queued_report_id"),
+                     (appeal, "report_id"), (emergency, "report_id"),
+                     (contest, "report_id")):
+        _add(report_ids, src.get(key))
+
+    staging_ids: set[str] = set()
+    _add(staging_ids, row.get("staging_id"))
+
+    event_ids: set[str] = set()
+    for src, key in ((row, "event_id"), (payload, "event_id")):
+        _add(event_ids, src.get(key))
+
+    appeal_ids: set[str] = set()
+    for src, key in ((row, "appeal_id"), (payload, "appeal_id"),
+                     (appeal, "appeal_id"), (contest, "appeal_id")):
+        _add(appeal_ids, src.get(key))
+
+    return {
+        "card_ids": sorted(card_ids),
+        "report_ids": sorted(report_ids),
+        "staging_ids": sorted(staging_ids),
+        "event_ids": sorted(event_ids),
+        "appeal_ids": sorted(appeal_ids),
+    }
+
+
+# Lock every card linked to one quarantine row in deterministic `card_id`
+# order (`FOR UPDATE OF c`) BEFORE inspecting `reconciled_at`, `source`, or
+# `payload`, so:
+#   1. an operator implicated concurrently by `route/apply.py` cannot slip
+#      through `readmit_quarantined` (PostgreSQL READ COMMITTED re-fetches
+#      the newly committed `implicated_refs` after waiting on the card lock);
+#   2. an implicated operator receives the exact same `LookupError` (HTTP 404)
+#      as for a nonexistent row, eliminating every 409 existence oracle;
+#   3. `is_elevated` rides the same lock so bystander re-admission propagates
+#      both `implicated_refs` and `shield_level = 'elevated'` onto `C_new`.
+_LOCK_LINKED_CARDS_SQL = r"""
+SELECT c.card_id,
+       c.implicated_refs,
+       EXISTS (
+           SELECT 1
+           FROM spine.reports er
+           WHERE er.tenant_id = %(t)s
+             AND er.card_id = c.card_id
+             AND er.shield_level = 'elevated'
+       ) AS is_elevated
+FROM spine.cards c
+WHERE c.tenant_id = %(t)s
+  AND (
+      c.card_id::text = ANY (%(card_ids)s::text[])
+      OR EXISTS (
+          SELECT 1
+          FROM spine.reports r
+          WHERE r.tenant_id = %(t)s
+            AND r.card_id = c.card_id
+            AND r.report_id::text = ANY (%(report_ids)s::text[])
+      )
+      OR EXISTS (
+          SELECT 1
+          FROM spine.event_staging s
+          WHERE s.tenant_id = %(t)s
+            AND s.card_id = c.card_id
+            AND (
+                s.staging_id::text = ANY (%(staging_ids)s::text[])
+                OR (s.literal = 'quarantine.readmitted'
+                    AND replace(rtrim(regexp_replace(lower(regexp_replace(
+                        s.payload->>'quarantine_id',
+                        '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$',
+                        '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', '')
+                        = replace(%(qid_text)s::text, '-', ''))
+            )
+      )
+      OR EXISTS (
+          SELECT 1
+          FROM spine.events e
+          WHERE e.tenant_id = %(t)s
+            AND e.card_id = c.card_id
+            AND (
+                e.event_id::text = ANY (%(event_ids)s::text[])
+                OR (e.literal = 'quarantine.readmitted'
+                    AND replace(rtrim(regexp_replace(lower(regexp_replace(
+                        e.payload->>'quarantine_id',
+                        '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$',
+                        '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', '')
+                        = replace(%(qid_text)s::text, '-', ''))
+            )
+      )
+      OR EXISTS (
+          SELECT 1
+          FROM spine.appeals a
+          WHERE a.tenant_id = %(t)s
+            AND a.card_id = c.card_id
+            AND a.appeal_id::text = ANY (%(appeal_ids)s::text[])
+      )
+  )
+ORDER BY c.card_id
+FOR UPDATE OF c
+"""
+
+
 def _readmit_origin_time(conn, tenant_id: str, locator: object, quarantined_at: datetime) -> datetime:
     """Use the finished queue row while retention still preserves its original clock."""
     if not isinstance(locator, str):
@@ -1541,6 +1774,109 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
+            seat_refs = set(resolve_operator_refs(
+                cur, tenant_id=tenant_id, operator_ref=operator_ref))
+            # GLOBAL LOCK ORDER: `advisory_lock(T:source_channel)` ->
+            # `staging_quarantine FOR UPDATE` -> `spine.cards FOR UPDATE`.
+            # `appeal.submit_appeal()` and `damper.submit_report()` both
+            # acquire `pg_advisory_xact_lock(hashtext(T:channel))` before
+            # locking `spine.cards`; acquiring the same advisory lock up front
+            # (re-entrant when `submit_report` acquires it later in this tx)
+            # prevents AB-BA deadlocks (`SQLSTATE 40P01`).
+            cur.execute(
+                "SELECT staging_row->>'source', "
+                "staging_row->'payload'->>'source_channel' "
+                "FROM spine.staging_quarantine "
+                "WHERE tenant_id = %s AND quarantine_id = %s",
+                (tenant_id, quarantine_id))
+            peek = cur.fetchone()
+            if peek is None:
+                raise LookupError(
+                    f"no quarantined row {quarantine_id!r} is readable in "
+                    "this tenant")
+            peek_source, peek_channel = peek
+            locked_channel = None
+            if (peek_source == INTAKE_SOURCE
+                    and peek_channel in ALLOWED_CHANNELS):
+                cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
+                            (f"{tenant_id}:{peek_channel}",))
+                locked_channel = peek_channel
+            # Lock the quarantine row (`FOR UPDATE`) so concurrent
+            # re-admissions serialize cleanly and we inspect the latest
+            # committed `staging_row` and `reconciled_at` before running any
+            # write or conflict check.
+            cur.execute(
+                "SELECT quarantine_id::text, staging_row, created_at, reason, "
+                "reconciled_at, reconciled_by FROM spine.staging_quarantine "
+                "WHERE tenant_id = %s AND quarantine_id = %s FOR UPDATE",
+                (tenant_id, quarantine_id))
+            qrow = cur.fetchone()
+            if qrow is None:
+                raise LookupError(
+                    f"no quarantined row {quarantine_id!r} is readable in "
+                    "this tenant")
+            (canonical_qid, staging_row, quarantined_at, destroyed_reason,
+             reconciled_at, reconciled_by) = qrow
+            # Re-verify channel after locking the quarantine row (still BEFORE
+            # locking any `spine.cards` row) in case `staging_row` changed
+            # between the non-locking peek and `FOR UPDATE`.
+            row_preview = staging_row if isinstance(staging_row, dict) else {}
+            payload_preview = row_preview.get("payload")
+            actual_channel = (
+                payload_preview.get("source_channel")
+                if isinstance(payload_preview, dict) else None
+            )
+            if (row_preview.get("source") == INTAKE_SOURCE
+                    and actual_channel in ALLOWED_CHANNELS
+                    and actual_channel != locked_channel):
+                cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
+                            (f"{tenant_id}:{actual_channel}",))
+                locked_channel = actual_channel
+            # W6-3 EXISTENCE-SCOPING BEFORE ANY 409 BRANCH OR MUTATION (#2108).
+            # Lock every linked card row (`ORDER BY c.card_id FOR UPDATE OF c`)
+            # so a concurrent `route/apply.py` implication cannot slip past
+            # this check. An implicated operator receives the IDENTICAL
+            # `LookupError` (HTTP 404) as for an absent or cross-tenant row —
+            # never a 409 ("already re-admitted" / "not a queued report" /
+            # payload error) that would confirm the row exists.
+            links = _extract_quarantine_links(staging_row)
+            cur.execute(
+                _LOCK_LINKED_CARDS_SQL,
+                {"t": tenant_id,
+                 "qid_text": canonical_qid,
+                 **links},
+            )
+            propagated_refs: list[str] = []
+            seen_prop: set[str] = set()
+            any_elevated = False
+            for _card_id, implicated_refs, is_elevated in cur.fetchall():
+                if is_elevated:
+                    any_elevated = True
+                if not implicated_refs:
+                    continue
+                for ref in implicated_refs:
+                    if not isinstance(ref, str):
+                        continue
+                    norm_ref = _trim_ws(ref).lower()
+                    if norm_ref and norm_ref not in seen_prop:
+                        seen_prop.add(norm_ref)
+                        propagated_refs.append(ref)
+                    matched = norm_ref in seat_refs
+                    if not matched and norm_ref:
+                        canon_ref = _canonical_uuid(norm_ref)
+                        matched = (canon_ref is not None
+                                   and canon_ref in seat_refs)
+                    if matched:
+                        raise LookupError(
+                            f"no quarantined row {quarantine_id!r} is readable "
+                            "in this tenant")
+            if reconciled_at is not None:
+                raise ValueError(
+                    f"quarantined row {quarantine_id!r} was already "
+                    f"re-admitted at {reconciled_at.isoformat()} by "
+                    f"{reconciled_by!r} — a second re-admission would mint a "
+                    "DUPLICATE report from one person's one report, which is "
+                    "the harm this queue exists to end, doubled")
             # THE CAS. The three columns move TOGETHER — 0101's
             # `staging_quarantine_reconciled_together` refuses any other
             # shape, so this statement is the only spelling the schema
@@ -1550,33 +1886,15 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
                 "reconciled_by = %s, reconciled_reason = %s "
                 "WHERE tenant_id = %s AND quarantine_id = %s "
                 "  AND reconciled_at IS NULL "
-                # `reason` rides the SAME RETURNING as the CAS (C5-7): the
-                # machine's own recorded sentence goes into the seal, and
-                # reading it in a second statement would let the row it
-                # describes and the row the seal quotes drift apart.
-                "RETURNING staging_row, created_at, reconciled_at, reason",
+                "RETURNING reconciled_at",
                 (operator_ref.strip(), reason.strip(), tenant_id,
                  quarantine_id))
-            row = cur.fetchone()
-            if row is None:
-                cur.execute(
-                    "SELECT reconciled_at, reconciled_by FROM "
-                    "spine.staging_quarantine "
-                    "WHERE tenant_id = %s AND quarantine_id = %s",
-                    (tenant_id, quarantine_id))
-                got = cur.fetchone()
-                if got is None:
-                    raise LookupError(
-                        f"no quarantined row {quarantine_id!r} is readable in "
-                        "this tenant")
-                raise ValueError(
-                    f"quarantined row {quarantine_id!r} was already "
-                    f"re-admitted at {got[0].isoformat()} by {got[1]!r} — a "
-                    "second re-admission would mint a DUPLICATE report from "
-                    "one person's one report, which is the harm this queue "
-                    "exists to end, doubled")
-            (staging_row, quarantined_at, reconciled_at,
-             destroyed_reason) = row
+            updated = cur.fetchone()
+            if updated is None:
+                raise LookupError(
+                    f"no quarantined row {quarantine_id!r} is readable in "
+                    "this tenant")
+            (reconciled_at,) = updated
         row_ = staging_row if isinstance(staging_row, dict) else {}
         if row_.get("source") != INTAKE_SOURCE:
             # Refused INSIDE the transaction, so the CAS above rolls back and
@@ -1636,7 +1954,28 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
         # recoverable one and stays whole (the cut at the drain is not
         # this slice).
         if out.get("disposition") == "admitted":
+            new_card_id = out.get("card_id")
+            new_report_id = out.get("report_id")
             with conn.cursor() as cur:
+                # W6-3 PROPAGATION (#2108): when a bystander re-admits a
+                # quarantined item linked to an elevated/implicated card
+                # `C_orig`, the newly minted `C_new`/`R_new` must inherit the
+                # locked `implicated_refs` union and `shield_level = 'elevated'`
+                # inside the same transaction so scrubbing `staging_row`
+                # neither reopens a 409 oracle on `POST /readmit` nor exposes
+                # the anchored words unshielded in `console.queue`.
+                if propagated_refs and new_card_id:
+                    cur.execute(
+                        "UPDATE spine.cards SET implicated_refs = ARRAY("
+                        "SELECT DISTINCT x FROM unnest("
+                        "COALESCE(implicated_refs, '{}'::text[]) || %s::text[]) "
+                        "AS x) WHERE tenant_id = %s AND card_id = %s",
+                        (propagated_refs, tenant_id, new_card_id))
+                if (any_elevated or propagated_refs) and new_report_id:
+                    cur.execute(
+                        "UPDATE spine.reports SET shield_level = 'elevated' "
+                        "WHERE tenant_id = %s AND report_id = %s",
+                        (tenant_id, new_report_id))
                 cur.execute(
                     "UPDATE spine.staging_quarantine SET staging_row = "
                     "jsonb_build_object("
@@ -1676,7 +2015,7 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
                     "literal, payload) "
                     "VALUES (%s,%s,'quarantine.readmitted',%s)",
                     (tenant_id, card_id, json.dumps({
-                        "quarantine_id": str(quarantine_id),
+                        "quarantine_id": canonical_qid,
                         "quarantined_at": quarantined_at.isoformat(),
                         # THE MACHINE'S OWN RECORDED SENTENCE, carried
                         # through unchanged (0095's move): the chain holds
@@ -1694,7 +2033,7 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
                         "_actor": {"type": "human",
                                    "ref": operator_ref.strip()},
                     })))
-    return {"quarantine_id": str(quarantine_id),
+    return {"quarantine_id": canonical_qid,
             "readmitted_by": operator_ref.strip(),
             "readmitted_at": reconciled_at.isoformat(), **out}
 
