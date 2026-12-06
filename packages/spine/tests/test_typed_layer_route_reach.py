@@ -5,63 +5,73 @@ Promise (`3_Engineering.md` §7):
      kept for the edge; OWED: a reach check over every route"
 
 This module is a zero-database (`TEST 1`, zero `db_util` import) fail-closed static +
-live-FastAPI reachability verification over EVERY route registered on
-`packages.spine.api.app.app` and EVERY Python module under `packages/spine/`:
+live-FastAPI reachability verification over EVERY route, middleware, exception handler,
+lifespan hook, and Python module under `packages/spine/`:
 
-1. **Complete Live FastAPI Route Census** (`resolve_app_routes`):
+1. **Complete Live FastAPI Route & App-Hook Census** (`resolve_app_routes`, `analyze_app`):
    Introspects `app.routes` including `_IncludedRouter` (`effective_candidates` /
    `effective_low_priority_routes`), `Mount`, `APIRoute`, raw Starlette `Route`, and
-   WebSocket routes. Refuses duplicate `(method, path)` entries, unclassifiable route
-   shapes, unclassified new routes, and stale classification entries.
+   WebSocket routes; audits `app.user_middleware`, `app.exception_handlers`,
+   `app.router.lifespan_context`, `on_startup`, and `on_shutdown`. Refuses duplicate
+   `(method, path)` entries, unclassifiable route shapes, unindexed endpoints/hooks/
+   dependencies (including `<locals>` closures), unclassified new routes, and stale entries.
 
-2. **Whole-Package AST Call-Graph & SQL-Sink Reachability Analyzer** (`SpineCallGraph`):
-   Parses every non-test `.py` file in `packages/spine/` (and optional virtual overlays
-   for self-tests) and resolves:
-   - direct calls, module-qualified calls, `import`/`from ... import ... as ...` aliases,
-     relative imports, and transitive re-exports,
-   - class methods (`self.m`, `cls.m`, `Cls().m`, local instance tracking),
-   - nested functions, closures, lambdas, non-routing decorators,
-   - `Depends(...)` dependency trees on live FastAPI `APIRoute.dependant`,
+2. **Whole-Package AST Call-Graph & Fail-Closed SQL-Sink Analyzer** (`SpineCallGraph`):
+   Parses every non-test `.py` file in `packages/spine/` (plus virtual overlays for
+   self-tests) and resolves:
+   - direct/qualified/aliased/relative/wildcard (`from ... import *`) imports and
+     transitive re-exports,
+   - class methods, inheritance via `ClassDef.bases` + `super()`, dunder lifecycle hooks
+     (`__init__`, `__call__`, `__enter__`/`__exit__`, `__aenter__`/`__aexit__`, `@property`),
+   - nested `<locals>` functions, closures, lambdas, non-routing decorators (skipping
+     only actual `FastAPI`/`APIRouter` route decorators),
+   - conservative reference-as-edge for indexed `packages.spine.*` functions/classes and
+     module-level dict/list/tuple dispatch tables (`AnnAssign`, tuple-unpack `Assign`,
+     walrus `:=`, literals, keyword args),
    - indirect dispatch: `BackgroundTasks.add_task`, `run_in_threadpool`,
-     `asyncio.to_thread`, `run_in_executor`, `executor.submit`, `Thread(target=...)`,
-     `Process(target=...)`, `functools.partial`, and higher-order passing of sink
-     callables,
-   - static `getattr(mod, "attr")` indirection (resolved to `mod.attr`) and dynamic
-     `getattr(obj, non_literal)` / `eval` / `exec` / `compile` / `__import__` /
-     `importlib.import_module` / `subprocess` / `os.system` / `os.popen` (flagged fail-closed),
-   - docstring-free SQL write extraction (`INSERT INTO`, `UPDATE`, `DELETE FROM`,
-     `TRUNCATE`) across string literals, concatenations, f-strings, `.replace`/`.format`,
-     and module-level SQL constants, plus dynamic SQL table interpolation.
+     `asyncio.to_thread`, `run_in_executor`, `executor.submit`, `Thread`/`Process(target=...)`,
+     `functools.partial`, live FastAPI `Dependant` trees,
+   - aliased `getattr`/`builtins.getattr` (static literal resolved; dynamic flagged),
+     resolved `sys.modules` (including `from sys import modules`), `operator.attrgetter`,
+     `operator.methodcaller`, `functools.singledispatch`, `object.__getattribute__`,
+     `.__dict__`, `eval`/`exec`/`compile`/`__import__`/`importlib.import_module`/
+     `globals`/`locals`/`vars`/`subprocess`/`os.system`/`os.popen`,
+   - fail-closed SQL write allowlist over comment-stripped SQL (`--`, nested `/* ... */`),
+     handling `INSERT INTO`, `UPDATE [ONLY]`, `DELETE FROM [ONLY]`, `TRUNCATE`,
+     `MERGE INTO`, `COPY ... FROM`, double-quoted identifiers, `SET search_path`/`SET SCHEMA`,
+     unqualified writes to known tables, `BinOp(Mod)`, `str.join`, `psycopg.sql.Composed`,
+     `AnnAssign` constants, cross-module imported SQL constants, and full `SET`-clause
+     column inspection on `spine.cards` (`base`, `resolve`, `protect`, `overlay`,
+     `stale_pending`).
 
 3. **Core Invariants**:
    - **Invariant A**: ZERO `outside_raw_ingress`, `outside_read_or_ack`, `auth_or_health`,
-     or `operator_read` routes may transitively reach ANY Python action sink, SQL action
-     table write, card state-machine mutation, or forbidden dynamic/shell primitive.
-   - **Invariant B & D**: Every route that transitively reaches ANY action sink MUST be
-     classified as an authorized surface (`operator_typed_action` with `require_operator`
-     wired on its live `APIRoute.dependant`, or capability-token `member_surface` with
-     zero free-text body), MUST accept ONLY strictly typed Pydantic `BaseModel`
-     (`extra="forbid"`, recursively free of `Any`/`dict`/`Mapping`/`object`) or typed
-     constrained path/query parameters (except the closed, mechanically-audited 3
-     governed-handoff routes that route `await req.body()` strictly through
-     `packages.spine.triage.handoff.parse_body` -> `artifact_body`/`reason_body`), and
-     MUST reach zero forbidden primitives.
-   - **Invariant C**: ZERO routes may transitively reach raw model/LLM entry points
-     (`packages.spine.understand.*` execution/provider calls); `packages/spine/understand/`
-     itself reaches ZERO action sinks; and all U-step contracts enforce `extra="forbid"`
-     and `frozen=True`.
-
-4. **Kill-Table Self-Tests** (`TypedLayerRouteReachSelfTest`):
-   Concrete mutation tests proving every detection leg fails closed on planted violations
-   and stays green on lawful intake/action controls.
+     or `operator_read` routes (or app-level middleware/exception/lifespan hooks) may
+     transitively reach ANY action sink, unallowlisted SQL write, card state/overlay/stale
+     mutation, or forbidden primitive.
+   - **Invariant B & D**: Every route reaching an action sink MUST be an authorized surface
+     (`operator_typed_action` with `require_operator` on its live `Dependant`, or
+     capability-token `member_surface` with zero body/query/header/cookie/Request and
+     closed path-word guard); EVERY node in the recursive `Dependant` tree MUST use strict
+     typed annotations (forbidding `Any`, `dict`, `Mapping`, `object`, `pydantic.JsonValue`,
+     unparameterized containers, non-forbid `BaseModel`/`TypedDict`/dataclasses, raw
+     `Request`/`WebSocket` reads outside the closed 3 audited governed-handoff routes).
+   - **Invariant C**: ZERO non-OIDC routes may reach raw LLM/understand sinks or direct
+     outbound HTTP/LLM SDK clients; `packages/spine/understand/` reaches ZERO action sinks
+     (except `understand/pipeline.py` moving `spine.cards.base` only) and ZERO forbidden
+     primitives; ALL U-step contracts and nested models enforce `extra="forbid"`,
+     `frozen=True`, and strict field annotations.
 """
 from __future__ import annotations
 
 import ast
+import dataclasses
+import enum
 import inspect
 import pathlib
 import re
 import sys
+import tempfile
 import typing
 import unittest
 from collections import deque
@@ -73,11 +83,16 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+import pydantic  # noqa: E402
 from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, Request  # noqa: E402
+from fastapi.exception_handlers import (  # noqa: E402
+    http_exception_handler,
+    request_validation_exception_handler,
+    websocket_request_validation_exception_handler,
+)
 from fastapi.staticfiles import StaticFiles  # noqa: E402
-from pydantic import BaseModel, ConfigDict, Field  # noqa: E402
+from pydantic import BaseModel, ConfigDict, Field, JsonValue  # noqa: E402
 from starlette.routing import Mount, Route, WebSocketRoute  # noqa: E402
-import tempfile  # noqa: E402
 
 from packages.spine.api import app as api_app  # noqa: E402
 from packages.spine.api.session import (  # noqa: E402
@@ -89,9 +104,6 @@ from packages.spine.understand import contracts as understand_contracts  # noqa:
 SPINE_ROOT = REPO_ROOT / "packages" / "spine"
 
 # ── Closed Route Surface Classification ──────────────────────────────────────
-# Every served route on `packages.spine.api.app.app` MUST appear here with its
-# surface class. Any new route not listed here fails the census immediately;
-# any entry listed here that no longer exists on `app` also fails immediately.
 VALID_SURFACES = frozenset({
     "auth_or_health",
     "outside_raw_ingress",
@@ -132,8 +144,6 @@ ROUTE_SURFACE_CLASSIFICATION: dict[str, str] = {
     "POST /webhooks/email/events": "outside_read_or_ack",
 
     # ── member_surface (1): capability-token member verification answer ─────
-    # UUID capability token minted only after operator approval + closed 3-word
-    # enum (`yes`/`no`/`unsure`), zero free-text body.
     "POST /n/{token}/{word}": "member_surface",
 
     # ── operator_read (22): require_operator-gated read-only console routes ─
@@ -200,15 +210,10 @@ ROUTE_SURFACE_CLASSIFICATION: dict[str, str] = {
     "POST /api/console/record-requests/floods/{flood_id}/end": "operator_typed_action",
 }
 
-# Only present when `web/dist` exists on disk and `mount_console(app, CONSOLE_DIST)` ran.
 OPTIONAL_BUILT_CONSOLE_ROUTES: dict[str, str] = {
     "GET /{spa_path:path}": "outside_read_or_ack",
 }
 
-# The closed set of 3 governed-handoff operator routes that validate strict canonical
-# JSON bytes via `packages.spine.triage.handoff.parse_body` + `artifact_body`/`reason_body`
-# instead of a FastAPI Pydantic body parameter (so duplicate JSON keys and nonfinite
-# numbers are rejected before JSON decoding). Each is verified mechanically below.
 GOVERNED_HANDOFF_STRICT_BODY_ROUTES: dict[str, tuple[str, str]] = {
     "POST /api/console/emergency-handoff/artifacts": (
         "packages.spine.triage.handoff.ratify_artifact",
@@ -224,7 +229,12 @@ GOVERNED_HANDOFF_STRICT_BODY_ROUTES: dict[str, tuple[str, str]] = {
     ),
 }
 
-# Built-in FastAPI docs endpoints (not defined inside `packages.spine`).
+# Only OIDC sign-in crossing routes may perform outbound IdP HTTP discovery/token calls.
+OIDC_HTTP_ALLOWED_ROUTES = frozenset({
+    "GET /api/console/session/oidc/start",
+    "GET /api/console/session/oidc/callback",
+})
+
 FASTAPI_BUILTIN_DOC_ROUTES = frozenset({
     "GET /openapi.json",
     "GET /docs",
@@ -232,9 +242,15 @@ FASTAPI_BUILTIN_DOC_ROUTES = frozenset({
     "GET /redoc",
 })
 
-# ── Closed Sets of Action Sinks ──────────────────────────────────────────────
+FASTAPI_BUILTIN_EXCEPTION_HANDLERS = frozenset({
+    http_exception_handler,
+    request_validation_exception_handler,
+    websocket_request_validation_exception_handler,
+})
+
+# ── Closed Set of Python Action Sinks ────────────────────────────────────────
 ACTION_FUNCTION_SINKS: dict[str, str] = {
-    # Outbound dispatch & send plane
+    # Outbound dispatch, send plane & direct wire transports
     "packages.spine.notify.dispatch.claim_for_send": "notify_dispatch",
     "packages.spine.notify.dispatch.proceed_to_wire": "notify_dispatch",
     "packages.spine.notify.send.run_send": "notify_send",
@@ -243,6 +259,17 @@ ACTION_FUNCTION_SINKS: dict[str, str] = {
     "packages.spine.notify.send.record_unsendable": "notify_send",
     "packages.spine.notify.send.mark_ambiguous": "notify_send",
     "packages.spine.notify.send.reconcile_ambiguous": "notify_send",
+    "packages.spine.notify.sms.SmsAdapter.send": "notify_wire_transport",
+    "packages.spine.notify.email.EmailAdapter.send": "notify_wire_transport",
+    "packages.spine.notify.wire_transport.exchange": "notify_wire_transport",
+    "packages.spine.notify.wire_transport.Connection.exchange": "notify_wire_transport",
+    "packages.spine.notify.wire_transport.connect": "notify_wire_transport",
+    "packages.spine.notify.provider._Opened.send": "notify_wire_transport",
+    "packages.spine.notify.provider._Later.send": "notify_wire_transport",
+    "packages.spine.notify.provider.opened": "notify_wire_transport",
+    "packages.spine.operations.alert_port.FictionalLocalPort.submit": "alert_wire_transport",
+    "packages.spine.triage.handoff_fake.GovernedHandoffFake.send": "handoff_wire_transport",
+    "packages.spine.triage.handoff_fake.GovernedHandoffFake.accept": "handoff_wire_transport",
     "packages.spine.notify.draft.assess_and_draft": "notify_draft",
     "packages.spine.notify.reassess.reassess_notice": "notify_reassess",
     "packages.spine.notify.living_audience.observe_standing_notices": "notify_audience",
@@ -289,12 +316,14 @@ ACTION_FUNCTION_SINKS: dict[str, str] = {
     "packages.spine.triage.release.confirm_handoff": "emergency_release",
     "packages.spine.triage.release.record_contact_attempt": "emergency_release",
 
-    # Work orders, assignments, routing, triage ratification, protection, verification
+    # Work orders & vendor ports, assignments, routing, triage ratification, protection, verification
     "packages.spine.workorder.store.draft_work_order": "work_order",
     "packages.spine.workorder.store.record_poll": "work_order",
     "packages.spine.workorder.store.record_manual_entry": "work_order",
     "packages.spine.workorder.store.abandon_draft": "work_order",
     "packages.spine.workorder.store.close_work_order": "work_order",
+    "packages.spine.workorder.stub.StubbedVendor.create": "work_order_port",
+    "packages.spine.workorder.contract.WorkOrderPort.create": "work_order_port",
     "packages.spine.assign.store.assign_card": "assignment",
     "packages.spine.assign.store.acknowledge": "assignment",
     "packages.spine.assign.store.reassign": "assignment",
@@ -311,7 +340,12 @@ ACTION_FUNCTION_SINKS: dict[str, str] = {
     "packages.spine.ride_back.housekeep": "ride_back",
     "packages.spine.ride_back.answer": "ride_back_answer",
 
-    # Operator adjudication / quarantine readmit / worker beat
+    # Key shredding, member sign-in writes, operator adjudication, quarantine readmit, worker beat
+    "packages.spine.store.envelope.shred_envelope": "key_shred",
+    "packages.spine.member_sign_in.request": "member_sign_in",
+    "packages.spine.member_sign_in.lane": "member_sign_in",
+    "packages.spine.member_sign_in._one": "member_sign_in",
+    "packages.spine.member_sign_in._done": "member_sign_in",
     "packages.spine.appeal.answer_appeal": "appeal_verdict",
     "packages.spine.appeal.take_over_appeal": "appeal_verdict",
     "packages.spine.record_requests.answer": "record_request_verdict",
@@ -321,65 +355,79 @@ ACTION_FUNCTION_SINKS: dict[str, str] = {
     "packages.spine.worker.beat": "worker_beat",
 }
 
-# SQL write sinks: `(verb, schema.table) -> category`.
-# Catches direct SQL mutations that bypass Python action helper functions.
-_ALL_WRITE_VERBS = ("INSERT", "UPDATE", "DELETE", "TRUNCATE")
-_FULL_WRITE_ACTION_TABLES: dict[str, str] = {
-    "spine.outbox": "sql_outbox",
-    "spine.pages": "sql_pages",
-    "spine.page_deliveries": "sql_pages",
-    "spine.page_delivery_attempts": "sql_pages",
-    "spine.page_manual_fallbacks": "sql_pages",
-    "spine.work_orders": "sql_work_orders",
-    "spine.notices": "sql_notices",
-    "spine.approvals": "sql_approvals",
-    "spine.approval_tokens": "sql_approvals",
-    "spine.audiences": "sql_audiences",
-    "spine.emergency_handoffs": "sql_emergency_handoff",
-    "spine.emergency_handoff_artifacts": "sql_emergency_handoff",
-    "spine.emergency_handoff_attempts": "sql_emergency_handoff",
-    "spine.emergency_handoff_permits": "sql_emergency_handoff",
-    "spine.emergency_handoff_revocations": "sql_emergency_handoff",
-    "spine.emergency_handoff_outbox": "sql_emergency_handoff",
-    "spine.tenant_send_freeze": "sql_send_freeze",
-    "spine.send_policy": "sql_send_policy",
-    "spine.releases": "sql_releases",
-    "spine.assignment_states": "sql_assignments",
-    "spine.escalation_tasks": "sql_escalations",
-    "spine.restore_reach_tasks": "sql_restore_reach",
-    "spine.impact_snapshots": "sql_impact",
-    "spine.impact_deltas": "sql_impact",
-    "spine.oncall_roster": "sql_oncall_roster",
-    "spine.oncall_contacts": "sql_oncall_roster",
-    "spine.ride_back_asks": "sql_ride_back",
-    "spine.last_inch_holders": "sql_last_inch",
-    "spine.events": "sql_chain_bypass",
-    "spine.chain_state": "sql_chain_bypass",
+# ── Fail-Closed SQL Write Allowlist ──────────────────────────────────────────
+# Every SQL write `(verb, table)` NOT explicitly allowlisted for a surface is
+# automatically classified as an action sink. This catches ANY write to
+# `spine.outbox`, `spine.legal_holds`, `spine.retention_clocks`,
+# `spine.endpoint_suppressions`, `spine.graph_releases`, `spine.operator_roles`,
+# `spine.member_sign_ins`, `UPDATE`/`DELETE` on `spine.dek_registry`, or any
+# future table added to the schema.
+LAWFUL_NON_ACTION_SQL_WRITES: dict[str, frozenset[tuple[str, str]]] = {
+    "auth_or_health": frozenset({
+        ("INSERT", "spine.operator_session_ends"),
+    }),
+    "operator_read": frozenset({
+        ("INSERT", "spine.event_staging"),  # E10.2 access audit seal
+    }),
+    "outside_read_or_ack": frozenset({
+        ("INSERT", "spine.event_staging"),
+        ("INSERT", "spine.channel_suppressions"),
+        ("UPDATE", "spine.channel_suppressions"),
+        ("UPDATE", "spine.delivery_projections"),
+        ("UPDATE", "spine.cards"),  # gated strictly to overlay='contact_attempted'
+    }),
+    "outside_raw_ingress": frozenset({
+        ("INSERT", "intake_meta.content_keys"),
+        ("INSERT", "spine.appeal_clocks"),
+        ("INSERT", "spine.appeals"),
+        ("INSERT", "spine.cards"),
+        ("INSERT", "spine.channel_suppressions"),
+        ("INSERT", "spine.dek_registry"),
+        ("INSERT", "spine.event_staging"),
+        ("INSERT", "spine.intake_overflow"),
+        ("INSERT", "spine.member_contacts"),
+        ("INSERT", "spine.record_requests"),
+        ("INSERT", "spine.reports"),
+        ("INSERT", "spine.staging_quarantine"),
+        ("UPDATE", "spine.cards"),  # gated strictly to overlay in ('engaged', 'contact_attempted')
+        ("UPDATE", "spine.channel_suppressions"),
+        ("UPDATE", "spine.intake_overflow"),
+        ("UPDATE", "spine.member_contacts"),
+    }),
 }
 
-ACTION_SQL_SINKS: dict[tuple[str, str], str] = {
-    **{
-        (verb, table): cat
-        for table, cat in _FULL_WRITE_ACTION_TABLES.items()
-        for verb in _ALL_WRITE_VERBS
-    },
-    # Member intake lawfully INSERTs into `spine.appeals` (`appeal.open_appeal`)
-    # and `spine.record_requests` (`record_requests.file_request`).
-    # UPDATE/DELETE/TRUNCATE on either is an operator/verdict mutation.
-    ("UPDATE", "spine.appeals"): "sql_appeal_verdict",
-    ("DELETE", "spine.appeals"): "sql_appeal_verdict",
-    ("TRUNCATE", "spine.appeals"): "sql_appeal_verdict",
-    ("UPDATE", "spine.record_requests"): "sql_record_request_verdict",
-    ("DELETE", "spine.record_requests"): "sql_record_request_verdict",
-    ("TRUNCATE", "spine.record_requests"): "sql_record_request_verdict",
-    # Quarantine readmission / mutation (not append-only quarantine insert on poison)
-    ("UPDATE", "spine.staging_quarantine"): "sql_quarantine_mutation",
-    ("DELETE", "spine.staging_quarantine"): "sql_quarantine_mutation",
-    ("TRUNCATE", "spine.staging_quarantine"): "sql_quarantine_mutation",
-    # Card deletion is never lawful from any route
-    ("DELETE", "spine.cards"): "sql_card_delete",
-    ("TRUNCATE", "spine.cards"): "sql_card_delete",
-}
+ALL_LAWFUL_NON_ACTION_SQL_WRITES: frozenset[tuple[str, str]] = frozenset().union(
+    *LAWFUL_NON_ACTION_SQL_WRITES.values()
+)
+
+# SQL writes lawfully performed by `packages/spine/understand/` itself (telemetry +
+# provider health + card base transition `understanding -> triage_review/triaged`).
+LAWFUL_UNDERSTAND_SQL_WRITES: frozenset[tuple[str, str]] = frozenset({
+    ("INSERT", "spine.event_staging"),
+    ("INSERT", "spine.ai_runs"),
+    ("INSERT", "spine.ai_prose"),
+    ("INSERT", "spine.dek_registry"),  # envelope creation for ai_prose (never UPDATE/DELETE)
+    ("INSERT", "spine.provider_health"),
+    ("UPDATE", "spine.provider_health"),
+    ("UPDATE", "spine.cards"),  # gated strictly to pipeline.* setting `base` (and _engage_native_refusal `overlay`)
+})
+
+# Known unqualified table names (caught when combined with `SET search_path` or bare SQL).
+KNOWN_SPINE_UNQUALIFIED_TABLES = frozenset({
+    "outbox", "pages", "page_deliveries", "page_delivery_attempts",
+    "page_manual_fallbacks", "work_orders", "notices", "approvals",
+    "approval_tokens", "audiences", "emergency_handoffs",
+    "emergency_handoff_artifacts", "emergency_handoff_attempts",
+    "emergency_handoff_permits", "emergency_handoff_revocations",
+    "emergency_handoff_outbox", "tenant_send_freeze", "send_policy",
+    "releases", "graph_releases", "assignment_states", "escalation_tasks",
+    "restore_reach_tasks", "impact_snapshots", "impact_deltas",
+    "oncall_roster", "oncall_contacts", "ride_back_asks", "last_inch_holders",
+    "appeals", "record_requests", "events", "chain_state", "staging_quarantine",
+    "cards", "reports", "dek_registry", "legal_holds", "retention_clocks",
+    "endpoint_suppressions", "operator_roles", "operators", "member_sign_ins",
+    "ai_runs", "ai_prose", "tenants", "delivery_projections",
+})
 
 # Raw model / LLM / understanding execution entry points (Invariant C).
 MODEL_OR_UNDERSTAND_SINKS: dict[str, str] = {
@@ -390,6 +438,25 @@ MODEL_OR_UNDERSTAND_SINKS: dict[str, str] = {
     "packages.spine.understand.pipeline.enter_understanding": "understand_pipeline",
     "packages.spine.understand.runs.record_step": "understand_runs",
 }
+
+# Direct outbound HTTP / LLM SDK prefixes & symbols forbidden on non-OIDC routes (Invariant C).
+OUTBOUND_HTTP_OR_LLM_PREFIXES = (
+    "httpx.",
+    "requests.",
+    "anthropic.",
+    "openai.",
+    "http.client.",
+)
+OUTBOUND_HTTP_OR_LLM_EXACT = frozenset({
+    "httpx",
+    "requests",
+    "anthropic",
+    "openai",
+    "urllib.request.urlopen",
+    "urllib.request.build_opener",
+    "urllib.request.OpenerDirector.open",
+    "packages.spine.api.oidc._fetch",
+})
 
 # Dynamic code execution / shell / reflection primitives (Invariant B(iii)).
 FORBIDDEN_CALL_NAMES = frozenset({
@@ -417,25 +484,51 @@ FORBIDDEN_QUALIFIED_CALLS = frozenset({
     "subprocess.call",
     "subprocess.check_call",
     "subprocess.check_output",
+    "operator.attrgetter",
+    "operator.methodcaller",
+    "functools.singledispatch",
+    "object.__getattribute__",
 })
 
-# Regexes for SQL write extraction.
-_SQL_WRITE_RE = re.compile(
-    r"\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM|TRUNCATE(?:\s+TABLE)?)"
-    r"\s+([a-zA-Z_][a-zA-Z0-9_]*\.[a-zA-Z_][a-zA-Z0-9_]*)",
+# ── SQL Parsing Regexes (applied after comment stripping) ────────────────────
+_IDENT_PART = r'(?:"[a-zA-Z_][a-zA-Z0-9_]*"|[a-zA-Z_][a-zA-Z0-9_]*)'
+_QUAL_TABLE = rf"({_IDENT_PART})\s*\.\s*({_IDENT_PART})"
+
+_SQL_WRITE_QUAL_RE = re.compile(
+    rf"\b(INSERT\s+INTO|UPDATE(?:\s+ONLY)?|DELETE\s+FROM(?:\s+ONLY)?|"
+    rf"TRUNCATE(?:\s+TABLE)?(?:\s+ONLY)?|MERGE\s+INTO(?:\s+ONLY)?)\s+{_QUAL_TABLE}",
     re.IGNORECASE,
 )
-_SQL_DYNAMIC_TABLE_RE = re.compile(
-    r"\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM|TRUNCATE(?:\s+TABLE)?)"
-    r"\s+(?:[a-zA-Z_][a-zA-Z0-9_]*\.)?\{[^}]*\}",
-    re.IGNORECASE,
-)
-_SQL_CARD_STATE_UPDATE_RE = re.compile(
-    r"\bUPDATE\s+spine\.cards\b[^;]*\bSET\b[^;]*\b(base|resolve|protect)\s*=",
+_SQL_COPY_QUAL_RE = re.compile(
+    rf"\bCOPY\s+{_QUAL_TABLE}\b[^;]*?\bFROM\b",
     re.IGNORECASE | re.DOTALL,
 )
+_SQL_WRITE_UNQUAL_RE = re.compile(
+    rf"\b(INSERT\s+INTO|UPDATE(?:\s+ONLY)?|DELETE\s+FROM(?:\s+ONLY)?|"
+    rf"TRUNCATE(?:\s+TABLE)?(?:\s+ONLY)?|MERGE\s+INTO(?:\s+ONLY)?)\s+({_IDENT_PART})(?!\s*\.)",
+    re.IGNORECASE,
+)
+_SQL_COPY_UNQUAL_RE = re.compile(
+    rf"\bCOPY\s+({_IDENT_PART})(?!\s*\.)\b[^;]*?\bFROM\b",
+    re.IGNORECASE | re.DOTALL,
+)
+_SQL_DYNAMIC_TABLE_RE = re.compile(
+    r"\b(INSERT\s+INTO|UPDATE(?:\s+ONLY)?|DELETE\s+FROM(?:\s+ONLY)?|"
+    r"TRUNCATE(?:\s+TABLE)?|MERGE\s+INTO(?:\s+ONLY)?|COPY)"
+    r'\s+(?:(?:"?[a-zA-Z_][a-zA-Z0-9_]*"?\s*\.\s*)?\{[^}]*\}|\{[^}]*\})',
+    re.IGNORECASE,
+)
+_SQL_SEARCH_PATH_RE = re.compile(
+    r"\bSET\s+(?:(?:LOCAL|SESSION)\s+)?(?:search_path\b|SCHEMA\b)",
+    re.IGNORECASE,
+)
+_SQL_CARDS_UPDATE_RE = re.compile(
+    r'\bUPDATE(?:\s+ONLY)?\s+(?:"?spine"?\s*\.\s*)?"?cards"?(?:\s+(?:AS\s+)?(?!SET\b)[a-zA-Z_][a-zA-Z0-9_]*)?\s+SET\b',
+    re.IGNORECASE,
+)
+_LAWFUL_OUTSIDE_OVERLAY_VALUES = frozenset({"'engaged'", "'contact_attempted'"})
 
-# Indirect invocation functions whose first (or named) argument is a callable target.
+# Indirect invocation functions whose argument is a callable target.
 _INDIRECT_FIRST_ARG_CALLS = frozenset({
     "add_task",
     "run_in_threadpool",
@@ -450,16 +543,23 @@ _INDIRECT_TARGET_KWARG_CALLS = frozenset({
     "Thread",
     "Process",
 })
-_FRAMEWORK_DECORATOR_ATTRS = frozenset({
+_ROUTER_DECORATOR_METHODS = frozenset({
     "get", "post", "put", "delete", "patch", "options", "head", "trace",
-    "api_route", "websocket", "exception_handler", "middleware",
-    "on_event", "field_validator", "model_validator", "model_serializer",
+    "api_route", "websocket", "exception_handler", "middleware", "on_event",
 })
 _FRAMEWORK_DECORATOR_NAMES = frozenset({
     "contextmanager", "asynccontextmanager", "classmethod", "staticmethod",
     "property", "dataclass", "field_validator", "model_validator",
     "model_serializer", "lru_cache", "cache", "wraps",
 })
+_CLASS_LIFECYCLE_DUNDERS = (
+    "__init__",
+    "__call__",
+    "__enter__",
+    "__exit__",
+    "__aenter__",
+    "__aexit__",
+)
 
 
 # ── Live FastAPI Route Resolution ────────────────────────────────────────────
@@ -513,7 +613,6 @@ def resolve_app_routes(
             return
         seen.add(id(route))
 
-        # FastAPI >= 0.141 included routers expose resolved routes via effective_candidates()
         if hasattr(route, "effective_candidates"):
             for kid in (
                 list(route.effective_candidates())
@@ -543,7 +642,6 @@ def resolve_app_routes(
                 )
             return
 
-        # Mounted sub-apps (`Mount`)
         if isinstance(route, Mount) or getattr(route, "routes", None) is not None:
             sub = getattr(route, "routes", None) or []
             mounted_app = getattr(route, "app", None)
@@ -564,7 +662,6 @@ def resolve_app_routes(
                 take(kid, path)
             return
 
-        # Raw Starlette `Route` or `WebSocketRoute`
         if getattr(route, "path", None) is not None:
             ep = getattr(route, "endpoint", None)
             eq = _endpoint_qualname(ep)
@@ -589,30 +686,266 @@ def resolve_app_routes(
     return rows, unknown
 
 
-def dependant_callables(dependant: Any) -> list[tuple[str, Any]]:
+def iter_dependant_tree(dependant: Any) -> list[Any]:
+    """Return all `Dependant` nodes in BFS order (root + all nested dependencies)."""
+    if dependant is None:
+        return []
+    out: list[Any] = []
+    seen: set[int] = set()
+    queue: deque[Any] = deque([dependant])
+    while queue:
+        node = queue.popleft()
+        if id(node) in seen:
+            continue
+        seen.add(id(node))
+        out.append(node)
+        for sub in getattr(node, "dependencies", ()) or ():
+            queue.append(sub)
+    return out
+
+
+def dependant_callables(dependant: Any) -> list[tuple[str | None, Any]]:
     """Return every dependency callable `(qualname, fn)` in FastAPI's resolved `Dependant` tree."""
     if dependant is None:
         return []
-    out: list[tuple[str, Any]] = []
-    seen: set[int] = set()
-    stack = list(getattr(dependant, "dependencies", ()) or ())
-    while stack:
-        dep = stack.pop()
-        if id(dep) in seen:
-            continue
-        seen.add(id(dep))
-        call = getattr(dep, "call", None)
+    out: list[tuple[str | None, Any]] = []
+    for node in iter_dependant_tree(dependant)[1:]:
+        call = getattr(node, "call", None)
         if call is not None:
-            qn = _endpoint_qualname(call)
-            if qn:
-                out.append((qn, call))
-        stack.extend(getattr(dep, "dependencies", ()) or ())
+            out.append((_endpoint_qualname(call), call))
     return out
 
 
 def has_operator_dependency(dependant: Any) -> bool:
     """True iff `require_operator` is wired anywhere in the route's resolved `Dependant` tree."""
     return any(fn is require_operator for _qn, fn in dependant_callables(dependant))
+
+
+# ── SQL Comment Stripping & Statement Parser ─────────────────────────────────
+def _strip_sql_comments(text: str) -> str:
+    """Strip `-- ...` and nested `/* ... */` SQL comments while preserving string literals."""
+    out: list[str] = []
+    i = 0
+    n = len(text)
+    in_single = False
+    in_double = False
+    block_depth = 0
+
+    while i < n:
+        ch = text[i]
+        nxt = text[i + 1] if i + 1 < n else ""
+        if block_depth > 0:
+            if ch == "/" and nxt == "*":
+                block_depth += 1
+                i += 2
+            elif ch == "*" and nxt == "/":
+                block_depth -= 1
+                i += 2
+                if block_depth == 0:
+                    out.append(" ")
+            else:
+                i += 1
+            continue
+        if in_single:
+            out.append(ch)
+            if ch == "'" and nxt == "'":
+                out.append(nxt)
+                i += 2
+            elif ch == "'":
+                in_single = False
+                i += 1
+            else:
+                i += 1
+            continue
+        if in_double:
+            out.append(ch)
+            if ch == '"' and nxt == '"':
+                out.append(nxt)
+                i += 2
+            elif ch == '"':
+                in_double = False
+                i += 1
+            else:
+                i += 1
+            continue
+        if ch == "-" and nxt == "-":
+            i += 2
+            while i < n and text[i] != "\n":
+                i += 1
+            out.append(" ")
+            continue
+        if ch == "/" and nxt == "*":
+            block_depth = 1
+            i += 2
+            continue
+        if ch == "'":
+            in_single = True
+            out.append(ch)
+            i += 1
+            continue
+        if ch == '"':
+            in_double = True
+            out.append(ch)
+            i += 1
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def _split_top_level(text: str, sep: str = ",") -> list[str]:
+    """Split `text` on `sep` outside parentheses and single/double quotes."""
+    parts: list[str] = []
+    cur: list[str] = []
+    depth = 0
+    in_single = False
+    in_double = False
+    i = 0
+    n = len(text)
+    while i < n:
+        ch = text[i]
+        if in_single:
+            cur.append(ch)
+            if ch == "'" and i + 1 < n and text[i + 1] == "'":
+                cur.append("'")
+                i += 2
+                continue
+            if ch == "'":
+                in_single = False
+            i += 1
+            continue
+        if in_double:
+            cur.append(ch)
+            if ch == '"':
+                in_double = False
+            i += 1
+            continue
+        if ch == "'":
+            in_single = True
+            cur.append(ch)
+        elif ch == '"':
+            in_double = True
+            cur.append(ch)
+        elif ch == "(":
+            depth += 1
+            cur.append(ch)
+        elif ch == ")" and depth > 0:
+            depth -= 1
+            cur.append(ch)
+        elif ch == sep and depth == 0:
+            parts.append("".join(cur))
+            cur = []
+        else:
+            cur.append(ch)
+        i += 1
+    if cur:
+        parts.append("".join(cur))
+    return parts
+
+
+def _extract_set_clause(sql_tail: str) -> str:
+    """Extract the `SET ...` assignment list up to top-level WHERE/FROM/RETURNING/;."""
+    depth = 0
+    in_single = False
+    in_double = False
+    i = 0
+    n = len(sql_tail)
+    stop_re = re.compile(r"\b(?:WHERE|FROM|RETURNING)\b", re.IGNORECASE)
+    while i < n:
+        ch = sql_tail[i]
+        if in_single:
+            if ch == "'" and i + 1 < n and sql_tail[i + 1] == "'":
+                i += 2
+                continue
+            if ch == "'":
+                in_single = False
+            i += 1
+            continue
+        if in_double:
+            if ch == '"':
+                in_double = False
+            i += 1
+            continue
+        if ch == "'":
+            in_single = True
+        elif ch == '"':
+            in_double = True
+        elif ch == "(":
+            depth += 1
+        elif ch == ")" and depth > 0:
+            depth -= 1
+        elif depth == 0:
+            if ch == ";":
+                return sql_tail[:i]
+            m = stop_re.match(sql_tail, i)
+            if m and (i == 0 or not (sql_tail[i - 1].isalnum() or sql_tail[i - 1] == "_")):
+                return sql_tail[:i]
+        i += 1
+    return sql_tail
+
+
+def _extract_sql_from_string(
+    text: str,
+    sql_writes: set[tuple[str, str]],
+    card_state_mutations: set[str],
+) -> None:
+    cleaned = _strip_sql_comments(text)
+
+    if _SQL_SEARCH_PATH_RE.search(cleaned):
+        sql_writes.add(("SET_SEARCH_PATH", "sql:search_path_mutation"))
+
+    for m in _SQL_WRITE_QUAL_RE.finditer(cleaned):
+        verb = m.group(1).upper().split()[0]
+        schema = m.group(2).strip('"').lower()
+        table = m.group(3).strip('"').lower()
+        sql_writes.add((verb, f"{schema}.{table}"))
+
+    for m in _SQL_COPY_QUAL_RE.finditer(cleaned):
+        schema = m.group(1).strip('"').lower()
+        table = m.group(2).strip('"').lower()
+        sql_writes.add(("COPY", f"{schema}.{table}"))
+
+    for m in _SQL_WRITE_UNQUAL_RE.finditer(cleaned):
+        verb = m.group(1).upper().split()[0]
+        table = m.group(2).strip('"').lower()
+        if table in KNOWN_SPINE_UNQUALIFIED_TABLES:
+            sql_writes.add((verb, f"unqualified.{table}"))
+
+    for m in _SQL_COPY_UNQUAL_RE.finditer(cleaned):
+        table = m.group(1).strip('"').lower()
+        if table in KNOWN_SPINE_UNQUALIFIED_TABLES:
+            sql_writes.add(("COPY", f"unqualified.{table}"))
+
+    if _SQL_DYNAMIC_TABLE_RE.search(cleaned):
+        sql_writes.add(("DYNAMIC_WRITE", "sql:dynamic_table"))
+
+    # Inspect EVERY assignment inside every `UPDATE [ONLY] spine.cards SET ...` clause.
+    for m_upd in _SQL_CARDS_UPDATE_RE.finditer(cleaned):
+        set_clause = _extract_set_clause(cleaned[m_upd.end() :])
+        for assign_item in _split_top_level(set_clause, ","):
+            if "=" not in assign_item:
+                continue
+            lhs, rhs = assign_item.split("=", 1)
+            lhs_clean = lhs.strip()
+            rhs_clean = rhs.strip()
+            # Handle tuple assignment `SET (col1, col2) = (...)`
+            if lhs_clean.startswith("(") and lhs_clean.endswith(")"):
+                cols = [c.strip().strip('"').lower() for c in lhs_clean[1:-1].split(",")]
+                rhs_vals = (
+                    _split_top_level(rhs_clean[1:-1], ",")
+                    if rhs_clean.startswith("(") and rhs_clean.endswith(")")
+                    else ["<expr>"] * len(cols)
+                )
+            else:
+                cols = [lhs_clean.strip('"').lower()]
+                rhs_vals = [rhs_clean]
+            for col, val in zip(cols, rhs_vals):
+                if col in ("base", "resolve", "protect", "stale_pending"):
+                    card_state_mutations.add(f"card_state_mutation:{col}")
+                elif col == "overlay":
+                    val_norm = val.strip().lower()
+                    if val_norm not in _LAWFUL_OUTSIDE_OVERLAY_VALUES:
+                        card_state_mutations.add("card_state_mutation:overlay")
 
 
 # ── Whole-Package AST Call-Graph & SQL-Sink Analyzer ─────────────────────────
@@ -632,7 +965,9 @@ class FunctionInfo:
     sql_writes: set[tuple[str, str]]
     card_state_mutations: set[str]
     forbidden_primitives: set[str]
+    outbound_http_sinks: set[str]
     request_raw_reads: set[str]
+    request_param_names: set[str]
     node: ast.FunctionDef | ast.AsyncFunctionDef
 
 
@@ -645,7 +980,6 @@ def _module_name_for_path(py_path: pathlib.Path, root: pathlib.Path) -> str:
 
 
 def _docstring_nodes(tree: ast.AST) -> set[int]:
-    """Return AST node ids of module/class/function docstring `ast.Constant` nodes."""
     ids: set[int] = set()
     for node in ast.walk(tree):
         if isinstance(
@@ -666,32 +1000,117 @@ def _eval_str_expr(
     node: ast.AST,
     const_map: dict[str, str],
     doc_ids: set[int],
+    cross_const_lookup: Any = None,
 ) -> str | None:
-    """Best-effort static string reconstruction for SQL write detection."""
+    """Static string reconstruction supporting literals, +, %, f-strings, join, sql.SQL/Composed."""
     if id(node) in doc_ids:
         return None
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         return node.value
-    if isinstance(node, ast.Name) and node.id in const_map:
-        return const_map[node.id]
+    if isinstance(node, ast.Name):
+        if node.id in const_map:
+            return const_map[node.id]
+        if cross_const_lookup is not None:
+            return cross_const_lookup(node)
+        return None
+    if isinstance(node, ast.Attribute) and cross_const_lookup is not None:
+        return cross_const_lookup(node)
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
-        left = _eval_str_expr(node.left, const_map, doc_ids)
-        right = _eval_str_expr(node.right, const_map, doc_ids)
-        if left is not None and right is not None:
-            return left + right
-        return (left or "{expr}") + (right or "{expr}")
+        left = _eval_str_expr(node.left, const_map, doc_ids, cross_const_lookup)
+        right = _eval_str_expr(node.right, const_map, doc_ids, cross_const_lookup)
+        if left is None and right is None:
+            return None
+        return (left if left is not None else "{expr}") + (
+            right if right is not None else "{expr}"
+        )
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mod):
+        tmpl = _eval_str_expr(node.left, const_map, doc_ids, cross_const_lookup)
+        if tmpl is None:
+            return None
+        if isinstance(node.right, (ast.Tuple, ast.List)):
+            vals = [
+                _eval_str_expr(el, const_map, doc_ids, cross_const_lookup) or "{expr}"
+                for el in node.right.elts
+            ]
+            try:
+                return tmpl % tuple(vals)
+            except (TypeError, ValueError):
+                return re.sub(r"%(?:\([^)]+\))?[srdf]", "{expr}", tmpl)
+        rhs_val = _eval_str_expr(node.right, const_map, doc_ids, cross_const_lookup)
+        if rhs_val is not None:
+            try:
+                return tmpl % rhs_val
+            except (TypeError, ValueError):
+                pass
+        return re.sub(r"%(?:\([^)]+\))?[srdf]", "{expr}", tmpl)
     if isinstance(node, ast.JoinedStr):
         parts: list[str] = []
         for val in node.values:
             if isinstance(val, ast.Constant) and isinstance(val.value, str):
                 parts.append(val.value)
             elif isinstance(val, ast.FormattedValue):
-                sub = _eval_str_expr(val.value, const_map, doc_ids)
+                sub = _eval_str_expr(val.value, const_map, doc_ids, cross_const_lookup)
                 parts.append(sub if sub is not None else "{expr}")
         return "".join(parts)
-    if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
-        if node.func.attr in ("replace", "format"):
-            return _eval_str_expr(node.func.value, const_map, doc_ids)
+    if isinstance(node, ast.Call):
+        if isinstance(node.func, ast.Attribute):
+            if node.func.attr == "join" and len(node.args) == 1:
+                sep = _eval_str_expr(node.func.value, const_map, doc_ids, cross_const_lookup)
+                arg = node.args[0]
+                if sep is not None and isinstance(arg, (ast.List, ast.Tuple)):
+                    pieces = [
+                        _eval_str_expr(el, const_map, doc_ids, cross_const_lookup) or "{expr}"
+                        for el in arg.elts
+                    ]
+                    return sep.join(pieces)
+            if node.func.attr in ("replace", "format"):
+                base_str = _eval_str_expr(
+                    node.func.value, const_map, doc_ids, cross_const_lookup
+                )
+                if base_str is not None and node.func.attr == "format":
+                    fmt_args = [
+                        _eval_str_expr(a, const_map, doc_ids, cross_const_lookup) or "{expr}"
+                        for a in node.args
+                    ]
+                    fmt_kw = {
+                        kw.arg: (
+                            _eval_str_expr(kw.value, const_map, doc_ids, cross_const_lookup)
+                            or "{expr}"
+                        )
+                        for kw in node.keywords
+                        if kw.arg
+                    }
+                    try:
+                        return base_str.format(*fmt_args, **fmt_kw)
+                    except (KeyError, IndexError, ValueError):
+                        return base_str
+                return base_str
+            if node.func.attr in ("SQL", "Identifier") and node.args:
+                parts_id = [
+                    _eval_str_expr(a, const_map, doc_ids, cross_const_lookup) or "{expr}"
+                    for a in node.args
+                ]
+                return ".".join(parts_id) if node.func.attr == "Identifier" else parts_id[0]
+            if node.func.attr == "Composed" and node.args:
+                arg = node.args[0]
+                if isinstance(arg, (ast.List, ast.Tuple)):
+                    pieces = [
+                        _eval_str_expr(el, const_map, doc_ids, cross_const_lookup) or "{expr}"
+                        for el in arg.elts
+                    ]
+                    return "".join(pieces)
+        elif isinstance(node.func, ast.Name) and node.func.id in ("SQL", "Identifier", "Composed"):
+            if node.func.id == "Composed" and node.args and isinstance(node.args[0], (ast.List, ast.Tuple)):
+                return "".join(
+                    _eval_str_expr(el, const_map, doc_ids, cross_const_lookup) or "{expr}"
+                    for el in node.args[0].elts
+                )
+            if node.args:
+                parts_id = [
+                    _eval_str_expr(a, const_map, doc_ids, cross_const_lookup) or "{expr}"
+                    for a in node.args
+                ]
+                return ".".join(parts_id) if node.func.id == "Identifier" else parts_id[0]
     return None
 
 
@@ -727,34 +1146,25 @@ def _resolve_import_from(
     return ".".join(base)
 
 
-def _extract_sql_from_string(
-    text: str,
-    sql_writes: set[tuple[str, str]],
-    card_state_mutations: set[str],
-) -> None:
-    for m in _SQL_WRITE_RE.finditer(text):
-        verb = m.group(1).upper().split()[0]
-        table = m.group(2).lower()
-        sql_writes.add((verb, table))
-    if _SQL_DYNAMIC_TABLE_RE.search(text):
-        sql_writes.add(("DYNAMIC_WRITE", "sql:dynamic_table"))
-    m_card = _SQL_CARD_STATE_UPDATE_RE.search(text)
-    if m_card:
-        card_state_mutations.add(f"card_state_mutation:{m_card.group(1).lower()}")
+def _is_outbound_http_or_llm(sym: str) -> bool:
+    if sym in OUTBOUND_HTTP_OR_LLM_EXACT:
+        return True
+    return any(sym.startswith(prefix) for prefix in OUTBOUND_HTTP_OR_LLM_PREFIXES)
 
 
 class SpineCallGraph:
-    """Whole-package AST call-graph & SQL-sink analyzer for `packages/spine/`."""
+    """Whole-package AST call-graph & fail-closed SQL-sink analyzer for `packages/spine/`."""
 
-    def __init__(
-        self,
-        module_sources: dict[str, tuple[str, bool]],
-    ) -> None:
+    def __init__(self, module_sources: dict[str, tuple[str, bool]]) -> None:
         self.module_sources = module_sources
         self.functions: dict[str, FunctionInfo] = {}
         self.module_exports: dict[str, dict[str, str]] = {}
         self.module_consts: dict[str, dict[str, str]] = {}
-        self.module_classes: dict[str, set[str]] = {}
+        self.module_containers: dict[str, dict[str, set[str]]] = {}
+        self.module_routers: dict[str, set[str]] = {}
+        self.class_bases: dict[str, list[str]] = {}
+        self.class_methods: dict[str, dict[str, str]] = {}
+        self.class_properties: dict[str, set[str]] = {}
         self._trees: dict[str, ast.Module] = {}
         self._build()
 
@@ -777,33 +1187,47 @@ class SpineCallGraph:
         return cls(sources)
 
     def with_extra_modules(self, extra_modules: dict[str, str]) -> "SpineCallGraph":
-        """Clone this parsed call graph with virtual overlay modules (fast for self-tests)."""
+        """Clone this parsed call graph with virtual overlay modules."""
         clone = SpineCallGraph.__new__(SpineCallGraph)
         clone.module_sources = dict(self.module_sources)
         clone.functions = dict(self.functions)
         clone.module_exports = {k: dict(v) for k, v in self.module_exports.items()}
         clone.module_consts = {k: dict(v) for k, v in self.module_consts.items()}
-        clone.module_classes = {k: set(v) for k, v in self.module_classes.items()}
+        clone.module_containers = {
+            k: {ck: set(cv) for ck, cv in v.items()}
+            for k, v in self.module_containers.items()
+        }
+        clone.module_routers = {k: set(v) for k, v in self.module_routers.items()}
+        clone.class_bases = {k: list(v) for k, v in self.class_bases.items()}
+        clone.class_methods = {k: dict(v) for k, v in self.class_methods.items()}
+        clone.class_properties = {k: set(v) for k, v in self.class_properties.items()}
         clone._trees = dict(self._trees)
 
         for mod_name, src in extra_modules.items():
             clone.module_sources[mod_name] = (src, False)
-            # Clear any previously indexed functions in an overlaid module
             prefix = f"{mod_name}."
             for existing in [q for q in clone.functions if q.startswith(prefix)]:
                 del clone.functions[existing]
+            for existing in [q for q in clone.class_bases if q.startswith(prefix)]:
+                del clone.class_bases[existing]
+                clone.class_methods.pop(existing, None)
+                clone.class_properties.pop(existing, None)
             tree = ast.parse(src, filename=mod_name)
             clone._trees[mod_name] = tree
             doc_ids = _docstring_nodes(tree)
-            exports, consts, classes = clone._collect_module_symbols(
+            exports, consts, containers, routers = clone._collect_module_symbols(
                 mod_name, False, tree, doc_ids
             )
             clone.module_exports[mod_name] = exports
             clone.module_consts[mod_name] = consts
-            clone.module_classes[mod_name] = classes
+            clone.module_containers[mod_name] = containers
+            clone.module_routers[mod_name] = routers
 
         for mod_name in extra_modules:
             clone._expand_star_imports({mod_name: clone.module_exports[mod_name]})
+            clone._register_class_metadata(mod_name, clone._trees[mod_name])
+
+        for mod_name in extra_modules:
             tree = clone._trees[mod_name]
             doc_ids = _docstring_nodes(tree)
             clone._index_body(
@@ -813,6 +1237,9 @@ class SpineCallGraph:
                 prefix=mod_name,
                 owner_class=None,
                 doc_ids=doc_ids,
+                parent_scope=dict(clone.module_exports.get(mod_name, {})),
+                parent_consts=dict(clone.module_consts.get(mod_name, {})),
+                parent_routers=set(clone.module_routers.get(mod_name, set())),
             )
         return clone
 
@@ -827,16 +1254,86 @@ class SpineCallGraph:
                     if not sym_name.startswith("_"):
                         exports.setdefault(sym_name, sym_target)
 
+    def _collect_container_symbols(
+        self,
+        expr: ast.AST,
+        scope: dict[str, str],
+        mod_name: str,
+        *,
+        owner_class: str | None,
+    ) -> set[str]:
+        found: set[str] = set()
+        if isinstance(expr, (ast.List, ast.Tuple, ast.Set)):
+            for el in expr.elts:
+                found |= self._collect_container_symbols(
+                    el, scope, mod_name, owner_class=owner_class
+                )
+        elif isinstance(expr, ast.Dict):
+            for v in expr.values:
+                if v is not None:
+                    found |= self._collect_container_symbols(
+                        v, scope, mod_name, owner_class=owner_class
+                    )
+        else:
+            sym = self._resolve_expr_symbol(expr, scope, mod_name, owner_class=owner_class)
+            if sym:
+                found.add(sym)
+        return found
+
     def _collect_module_symbols(
         self,
         mod_name: str,
         is_pkg: bool,
         tree: ast.Module,
         doc_ids: set[int],
-    ) -> tuple[dict[str, str], dict[str, str], set[str]]:
+    ) -> tuple[dict[str, str], dict[str, str], dict[str, set[str]], set[str]]:
         exports: dict[str, str] = {}
         consts: dict[str, str] = {}
-        classes: set[str] = set()
+        containers: dict[str, set[str]] = {}
+        routers: set[str] = set()
+
+        def handle_binding(target: ast.AST, value: ast.AST) -> None:
+            if isinstance(target, (ast.Tuple, ast.List)) and isinstance(
+                value, (ast.Tuple, ast.List)
+            ):
+                for sub_t, sub_v in zip(target.elts, value.elts):
+                    handle_binding(sub_t, sub_v)
+                return
+            if not isinstance(target, ast.Name):
+                return
+            # Detect FastAPI / APIRouter instances so only genuine router decorators are skipped.
+            if isinstance(value, ast.Call):
+                callee = self._resolve_expr_symbol(value.func, exports, mod_name, owner_class=None)
+                if callee in ("fastapi.FastAPI", "fastapi.APIRouter", "FastAPI", "APIRouter"):
+                    routers.add(target.id)
+            val_str = _eval_str_expr(value, consts, doc_ids)
+            if val_str is not None:
+                consts[target.id] = val_str
+            elif isinstance(value, (ast.Dict, ast.List, ast.Tuple, ast.Set)):
+                syms = self._collect_container_symbols(
+                    value, exports, mod_name, owner_class=None
+                )
+                if syms:
+                    containers[target.id] = syms
+            elif isinstance(value, ast.Call):
+                fn_sym = self._resolve_expr_symbol(
+                    value.func, exports, mod_name, owner_class=None
+                )
+                if fn_sym in ("getattr", "builtins.getattr"):
+                    ga = self._resolve_expr_symbol(
+                        value, exports, mod_name, owner_class=None
+                    )
+                    if ga:
+                        exports[target.id] = ga
+                elif fn_sym:
+                    exports[target.id] = fn_sym
+            else:
+                resolved_rhs = self._resolve_expr_symbol(
+                    value, exports, mod_name, owner_class=None
+                )
+                if resolved_rhs:
+                    exports[target.id] = resolved_rhs
+
         for stmt in tree.body:
             if isinstance(stmt, ast.Import):
                 for alias in stmt.names:
@@ -855,40 +1352,101 @@ class SpineCallGraph:
                 exports[stmt.name] = f"{mod_name}.{stmt.name}"
             elif isinstance(stmt, ast.ClassDef):
                 exports[stmt.name] = f"{mod_name}.{stmt.name}"
-                classes.add(stmt.name)
-            elif isinstance(stmt, ast.Assign) and len(stmt.targets) == 1:
-                tgt = stmt.targets[0]
-                if isinstance(tgt, ast.Name):
-                    val_str = _eval_str_expr(stmt.value, consts, doc_ids)
-                    if val_str is not None:
-                        consts[tgt.id] = val_str
-                    else:
-                        resolved_rhs = self._resolve_expr_symbol(
-                            stmt.value, exports, mod_name, owner_class=None
-                        )
-                        if resolved_rhs:
-                            exports[tgt.id] = resolved_rhs
-        return exports, consts, classes
+            elif isinstance(stmt, ast.Assign):
+                for tgt in stmt.targets:
+                    handle_binding(tgt, stmt.value)
+            elif isinstance(stmt, ast.AnnAssign) and stmt.value is not None:
+                handle_binding(stmt.target, stmt.value)
+
+        return exports, consts, containers, routers
+
+    def _register_class_metadata(self, mod_name: str, tree: ast.Module) -> None:
+        exports = self.module_exports.get(mod_name, {})
+
+        def walk_classes(body: list[ast.stmt], prefix: str) -> None:
+            for stmt in body:
+                if isinstance(stmt, ast.ClassDef):
+                    cls_qn = f"{prefix}.{stmt.name}"
+                    bases: list[str] = []
+                    for b in stmt.bases:
+                        bsym = self._resolve_expr_symbol(b, exports, mod_name, owner_class=None)
+                        if bsym:
+                            bases.append(bsym)
+                    methods: dict[str, str] = {}
+                    props: set[str] = set()
+                    for member in stmt.body:
+                        if isinstance(member, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                            m_qn = f"{cls_qn}.{member.name}"
+                            methods[member.name] = m_qn
+                            for dec in member.decorator_list:
+                                if isinstance(dec, ast.Name) and dec.id == "property":
+                                    props.add(m_qn)
+                    self.class_bases[cls_qn] = bases
+                    self.class_methods[cls_qn] = methods
+                    self.class_properties[cls_qn] = props
+                    walk_classes(stmt.body, cls_qn)
+
+        walk_classes(tree.body, mod_name)
+
+    def _resolve_class_method(
+        self, cls_qn: str, method_name: str, *, skip_self: bool = False
+    ) -> str | None:
+        """Resolve `method_name` along `cls_qn`'s inheritance chain (BFS MRO approximation)."""
+        queue: deque[str] = deque()
+        seen: set[str] = set()
+        if skip_self:
+            for b in self.class_bases.get(cls_qn, []):
+                queue.append(b)
+        else:
+            queue.append(cls_qn)
+        while queue:
+            cur = queue.popleft()
+            if cur in seen:
+                continue
+            seen.add(cur)
+            meths = self.class_methods.get(cur)
+            if meths and method_name in meths:
+                return meths[method_name]
+            for b in self.class_bases.get(cur, []):
+                queue.append(b)
+        return None
+
+    def _class_lifecycle_targets(self, cls_qn: str) -> set[str]:
+        """Return lifecycle dunders & @property methods reachable on `cls_qn` and its bases."""
+        targets: set[str] = set()
+        seen: set[str] = set()
+        queue: deque[str] = deque([cls_qn])
+        while queue:
+            cur = queue.popleft()
+            if cur in seen:
+                continue
+            seen.add(cur)
+            meths = self.class_methods.get(cur, {})
+            for dunder in _CLASS_LIFECYCLE_DUNDERS:
+                if dunder in meths:
+                    targets.add(meths[dunder])
+            targets |= self.class_properties.get(cur, set())
+            for b in self.class_bases.get(cur, []):
+                queue.append(b)
+        return targets
 
     def _build(self) -> None:
-        # Pass 1: parse all modules, collect module-level imports, constants,
-        # classes, and function/method definitions.
         for mod_name, (src, is_pkg) in self.module_sources.items():
             tree = ast.parse(src, filename=mod_name)
             self._trees[mod_name] = tree
             doc_ids = _docstring_nodes(tree)
-            exports, consts, classes = self._collect_module_symbols(
+            exports, consts, containers, routers = self._collect_module_symbols(
                 mod_name, is_pkg, tree, doc_ids
             )
             self.module_exports[mod_name] = exports
             self.module_consts[mod_name] = consts
-            self.module_classes[mod_name] = classes
+            self.module_containers[mod_name] = containers
+            self.module_routers[mod_name] = routers
 
-        # Expand any module-level wildcard `from X import *` exports now that
-        # all modules' symbol tables are populated.
         self._expand_star_imports(self.module_exports)
+        for mod_name, tree in self._trees.items():
+            self._register_class_metadata(mod_name, tree)
 
-        # Pass 2: analyze every function & method body.
         for mod_name, tree in self._trees.items():
             doc_ids = _docstring_nodes(tree)
             _, is_pkg = self.module_sources[mod_name]
@@ -899,6 +1457,9 @@ class SpineCallGraph:
                 prefix=mod_name,
                 owner_class=None,
                 doc_ids=doc_ids,
+                parent_scope=dict(self.module_exports.get(mod_name, {})),
+                parent_consts=dict(self.module_consts.get(mod_name, {})),
+                parent_routers=set(self.module_routers.get(mod_name, set())),
             )
 
     def _index_body(
@@ -910,19 +1471,38 @@ class SpineCallGraph:
         prefix: str,
         owner_class: str | None,
         doc_ids: set[int],
+        parent_scope: dict[str, str],
+        parent_consts: dict[str, str],
+        parent_routers: set[str],
     ) -> None:
         for stmt in body:
             if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 qn = f"{prefix}.{stmt.name}"
-                info = self._analyze_function(
+                info, fn_scope, fn_consts, fn_routers = self._analyze_function(
                     stmt,
                     qualname=qn,
                     mod_name=mod_name,
                     is_pkg=is_pkg,
                     owner_class=owner_class,
                     doc_ids=doc_ids,
+                    parent_scope=parent_scope,
+                    parent_consts=parent_consts,
+                    parent_routers=parent_routers,
                 )
                 self.functions[qn] = info
+                # Also index nested `<locals>` functions so closure-factory dependencies
+                # (`Depends(make_dep())`) and mounted local handlers resolve cleanly!
+                self._index_nested_locals(
+                    stmt.body,
+                    mod_name=mod_name,
+                    is_pkg=is_pkg,
+                    parent_qn=qn,
+                    owner_class=owner_class,
+                    doc_ids=doc_ids,
+                    parent_scope=fn_scope,
+                    parent_consts=fn_consts,
+                    parent_routers=fn_routers,
+                )
             elif isinstance(stmt, ast.ClassDef):
                 cls_qn = f"{prefix}.{stmt.name}"
                 self._index_body(
@@ -932,26 +1512,118 @@ class SpineCallGraph:
                     prefix=cls_qn,
                     owner_class=cls_qn,
                     doc_ids=doc_ids,
+                    parent_scope=parent_scope,
+                    parent_consts=parent_consts,
+                    parent_routers=parent_routers,
                 )
 
+    def _index_nested_locals(
+        self,
+        body: list[ast.stmt],
+        *,
+        mod_name: str,
+        is_pkg: bool,
+        parent_qn: str,
+        owner_class: str | None,
+        doc_ids: set[int],
+        parent_scope: dict[str, str],
+        parent_consts: dict[str, str],
+        parent_routers: set[str],
+    ) -> None:
+        for node in body:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                local_qn = f"{parent_qn}.<locals>.{node.name}"
+                info, fn_scope, fn_consts, fn_routers = self._analyze_function(
+                    node,
+                    qualname=local_qn,
+                    mod_name=mod_name,
+                    is_pkg=is_pkg,
+                    owner_class=owner_class,
+                    doc_ids=doc_ids,
+                    parent_scope=parent_scope,
+                    parent_consts=parent_consts,
+                    parent_routers=parent_routers,
+                )
+                self.functions[local_qn] = info
+                self._index_nested_locals(
+                    node.body,
+                    mod_name=mod_name,
+                    is_pkg=is_pkg,
+                    parent_qn=local_qn,
+                    owner_class=owner_class,
+                    doc_ids=doc_ids,
+                    parent_scope=fn_scope,
+                    parent_consts=fn_consts,
+                    parent_routers=fn_routers,
+                )
+            elif isinstance(node, ast.ClassDef):
+                local_cls = f"{parent_qn}.<locals>.{node.name}"
+                self._index_body(
+                    node.body,
+                    mod_name=mod_name,
+                    is_pkg=is_pkg,
+                    prefix=local_cls,
+                    owner_class=local_cls,
+                    doc_ids=doc_ids,
+                    parent_scope=parent_scope,
+                    parent_consts=parent_consts,
+                    parent_routers=parent_routers,
+                )
+            else:
+                for child_list_name in ("body", "orelse", "finalbody"):
+                    child_stmts = getattr(node, child_list_name, None)
+                    if isinstance(child_stmts, list):
+                        self._index_nested_locals(
+                            child_stmts,
+                            mod_name=mod_name,
+                            is_pkg=is_pkg,
+                            parent_qn=parent_qn,
+                            owner_class=owner_class,
+                            doc_ids=doc_ids,
+                            parent_scope=parent_scope,
+                            parent_consts=parent_consts,
+                            parent_routers=parent_routers,
+                        )
+                if isinstance(node, ast.Try):
+                    for h in node.handlers:
+                        self._index_nested_locals(
+                            h.body,
+                            mod_name=mod_name,
+                            is_pkg=is_pkg,
+                            parent_qn=parent_qn,
+                            owner_class=owner_class,
+                            doc_ids=doc_ids,
+                            parent_scope=parent_scope,
+                            parent_consts=parent_consts,
+                            parent_routers=parent_routers,
+                        )
+
     def _canonicalize(self, symbol: str) -> str:
-        """Follow module re-exports transitively to the defining module.symbol."""
         cur = symbol
         seen: set[str] = set()
         while cur not in seen:
             seen.add(cur)
-            if cur in self.functions or cur in ACTION_FUNCTION_SINKS or cur in MODEL_OR_UNDERSTAND_SINKS:
+            if (
+                cur in self.functions
+                or cur in ACTION_FUNCTION_SINKS
+                or cur in MODEL_OR_UNDERSTAND_SINKS
+                or cur in self.class_bases
+            ):
                 return cur
             if "." not in cur:
                 return cur
             mod_part, attr = cur.rsplit(".", 1)
+            # Check inherited class method resolution
+            if mod_part in self.class_bases:
+                m_resolved = self._resolve_class_method(mod_part, attr)
+                if m_resolved:
+                    return m_resolved
             exports = self.module_exports.get(mod_part)
             if exports and attr in exports:
                 nxt = exports[attr]
                 if nxt != cur:
                     cur = nxt
                     continue
-            # Also try prefix matching when a submodule was imported as an alias
             parts = cur.split(".")
             moved = False
             for split_idx in range(len(parts) - 1, 0, -1):
@@ -969,6 +1641,15 @@ class SpineCallGraph:
                 break
         return cur
 
+    def _lookup_cross_module_const(
+        self, expr: ast.AST, scope: dict[str, str], mod_name: str
+    ) -> str | None:
+        sym = self._resolve_expr_symbol(expr, scope, mod_name, owner_class=None)
+        if not sym or "." not in sym:
+            return None
+        m_part, name_part = sym.rsplit(".", 1)
+        return self.module_consts.get(m_part, {}).get(name_part)
+
     def _resolve_expr_symbol(
         self,
         expr: ast.AST,
@@ -977,21 +1658,32 @@ class SpineCallGraph:
         *,
         owner_class: str | None,
     ) -> str | None:
-        # Static `getattr(obj, "literal")`
-        if (
-            isinstance(expr, ast.Call)
-            and isinstance(expr.func, ast.Name)
-            and expr.func.id == "getattr"
-            and len(expr.args) >= 2
-            and isinstance(expr.args[1], ast.Constant)
-            and isinstance(expr.args[1].value, str)
-        ):
-            base = self._resolve_expr_symbol(
-                expr.args[0], scope, mod_name, owner_class=owner_class
+        # Static `getattr(obj, "literal")` or aliased `builtins.getattr(obj, "literal")`
+        if isinstance(expr, ast.Call) and len(expr.args) >= 2:
+            fn_sym = self._resolve_expr_symbol(
+                expr.func, scope, mod_name, owner_class=owner_class
             )
-            if base:
-                return self._canonicalize(f"{base}.{expr.args[1].value}")
-            return None
+            if fn_sym in ("getattr", "builtins.getattr") and isinstance(
+                expr.args[1], ast.Constant
+            ) and isinstance(expr.args[1].value, str):
+                base = self._resolve_expr_symbol(
+                    expr.args[0], scope, mod_name, owner_class=owner_class
+                )
+                if base:
+                    return self._canonicalize(f"{base}.{expr.args[1].value}")
+                return None
+
+        # `super().method`
+        if (
+            isinstance(expr, ast.Attribute)
+            and isinstance(expr.value, ast.Call)
+            and isinstance(expr.value.func, ast.Name)
+            and expr.value.func.id == "super"
+            and owner_class
+        ):
+            resolved = self._resolve_class_method(owner_class, expr.attr, skip_self=True)
+            if resolved:
+                return resolved
 
         # `ClassName().method`
         if isinstance(expr, ast.Attribute) and isinstance(expr.value, ast.Call):
@@ -1007,6 +1699,9 @@ class SpineCallGraph:
         head = parts[0]
         tail = parts[1:]
         if head in ("self", "cls") and owner_class and tail:
+            resolved = self._resolve_class_method(owner_class, tail[0])
+            if resolved and len(tail) == 1:
+                return resolved
             return self._canonicalize(f"{owner_class}.{'.'.join(tail)}")
         if head in scope:
             base = scope[head]
@@ -1017,6 +1712,24 @@ class SpineCallGraph:
         raw = ".".join(parts)
         return self._canonicalize(raw)
 
+    def _is_known_router_decorator(
+        self,
+        dec_expr: ast.AST,
+        scope: dict[str, str],
+        routers: set[str],
+        mod_name: str,
+    ) -> bool:
+        if isinstance(dec_expr, ast.Name) and dec_expr.id in _FRAMEWORK_DECORATOR_NAMES:
+            return True
+        if isinstance(dec_expr, ast.Attribute) and dec_expr.attr in _ROUTER_DECORATOR_METHODS:
+            if isinstance(dec_expr.value, ast.Name) and dec_expr.value.id in routers:
+                return True
+            # Also handle `target.get(...)` when `target: FastAPI` parameter is annotated
+            sym = self._resolve_expr_symbol(dec_expr.value, scope, mod_name, owner_class=None)
+            if sym in ("fastapi.FastAPI", "fastapi.APIRouter", "FastAPI", "APIRouter"):
+                return True
+        return False
+
     def _analyze_function(
         self,
         fn_node: ast.FunctionDef | ast.AsyncFunctionDef,
@@ -1026,17 +1739,26 @@ class SpineCallGraph:
         is_pkg: bool,
         owner_class: str | None,
         doc_ids: set[int],
-    ) -> FunctionInfo:
-        scope = dict(self.module_exports.get(mod_name, {}))
-        consts = dict(self.module_consts.get(mod_name, {}))
+        parent_scope: dict[str, str],
+        parent_consts: dict[str, str],
+        parent_routers: set[str],
+    ) -> tuple[FunctionInfo, dict[str, str], dict[str, str], set[str]]:
+        scope = dict(parent_scope)
+        consts = dict(parent_consts)
+        routers = set(parent_routers)
         calls: set[str] = set()
         sql_writes: set[tuple[str, str]] = set()
         card_state_mutations: set[str] = set()
         forbidden_primitives: set[str] = set()
+        outbound_http_sinks: set[str] = set()
         request_raw_reads: set[str] = set()
-
-        # Identify parameters typed as `Request` (to catch `req.body()` / `req.json()`).
         request_param_names: set[str] = set()
+
+        def cross_const(expr: ast.AST) -> str | None:
+            return self._lookup_cross_module_const(expr, scope, mod_name)
+
+        # Resolve parameter annotations through `scope` (catches `from fastapi import Request as Req`
+        # AND `target: FastAPI` in `mount_console(target: FastAPI, ...)`).
         all_args = (
             list(fn_node.args.posonlyargs)
             + list(fn_node.args.args)
@@ -1044,22 +1766,23 @@ class SpineCallGraph:
         )
         for arg in all_args:
             if arg.annotation is not None:
+                ann_sym = self._resolve_expr_symbol(
+                    arg.annotation, scope, mod_name, owner_class=owner_class
+                )
                 ann_parts = _dotted_name(arg.annotation)
-                if ann_parts and ann_parts[-1] == "Request":
+                if ann_sym in (
+                    "fastapi.Request",
+                    "starlette.requests.Request",
+                    "Request",
+                ) or (ann_parts and ann_parts[-1] == "Request"):
                     request_param_names.add(arg.arg)
+                if ann_sym in ("fastapi.FastAPI", "fastapi.APIRouter", "FastAPI", "APIRouter"):
+                    routers.add(arg.arg)
 
-        # Check non-framework decorators on `fn_node`.
+        # Trace non-framework decorators (never blindly skip arbitrary `.get`!).
         for dec in fn_node.decorator_list:
             dec_expr = dec.func if isinstance(dec, ast.Call) else dec
-            if (
-                isinstance(dec_expr, ast.Attribute)
-                and dec_expr.attr in _FRAMEWORK_DECORATOR_ATTRS
-            ):
-                continue
-            if (
-                isinstance(dec_expr, ast.Name)
-                and dec_expr.id in _FRAMEWORK_DECORATOR_NAMES
-            ):
+            if self._is_known_router_decorator(dec_expr, scope, routers, mod_name):
                 continue
             sym = self._resolve_expr_symbol(
                 dec_expr, scope, mod_name, owner_class=owner_class
@@ -1067,8 +1790,51 @@ class SpineCallGraph:
             if sym:
                 calls.add(sym)
 
-        # First pass inside function: collect local imports, nested defs, local aliases,
-        # and local SQL string constants (conservative flow-insensitive over-approximation).
+        def bind_local(target: ast.AST, value: ast.AST) -> None:
+            if isinstance(target, (ast.Tuple, ast.List)) and isinstance(
+                value, (ast.Tuple, ast.List)
+            ):
+                for sub_t, sub_v in zip(target.elts, value.elts):
+                    bind_local(sub_t, sub_v)
+                return
+            if not isinstance(target, ast.Name):
+                return
+            if isinstance(value, ast.Name) and value.id in request_param_names:
+                request_param_names.add(target.id)
+            val_str = _eval_str_expr(value, consts, doc_ids, cross_const)
+            if val_str is not None:
+                consts[target.id] = val_str
+            elif isinstance(value, ast.Call):
+                fn_sym = self._resolve_expr_symbol(
+                    value.func, scope, mod_name, owner_class=owner_class
+                )
+                if fn_sym in ("fastapi.FastAPI", "fastapi.APIRouter", "FastAPI", "APIRouter"):
+                    routers.add(target.id)
+                if fn_sym in ("getattr", "builtins.getattr"):
+                    ga = self._resolve_expr_symbol(
+                        value, scope, mod_name, owner_class=owner_class
+                    )
+                    if ga:
+                        scope[target.id] = ga
+                elif fn_sym:
+                    scope[target.id] = fn_sym
+            else:
+                rhs = self._resolve_expr_symbol(
+                    value, scope, mod_name, owner_class=owner_class
+                )
+                if rhs:
+                    scope[target.id] = rhs
+
+        # Track imported module roots in scope so a local dict named `requests`
+        # is never misclassified as `import requests`, while any real import
+        # (`import requests [as r]`, `from httpx import post`, etc.) is caught.
+        imported_roots: set[str] = {
+            v.split(".", 1)[0]
+            for k, v in scope.items()
+            if not k.startswith("__star__:") and not v.startswith("packages.spine.")
+        }
+
+        # Pass 1 inside function: local imports, nested defs, local aliases/constants.
         for sub in ast.walk(fn_node):
             if sub is fn_node:
                 continue
@@ -1077,8 +1843,11 @@ class SpineCallGraph:
                     asname = alias.asname or alias.name.split(".")[0]
                     target = alias.name if alias.asname else alias.name.split(".")[0]
                     scope[asname] = target
+                    imported_roots.add(target.split(".", 1)[0])
             elif isinstance(sub, ast.ImportFrom):
                 base = _resolve_import_from(mod_name, is_pkg, sub.module, sub.level)
+                if base and not base.startswith("packages.spine."):
+                    imported_roots.add(base.split(".", 1)[0])
                 for alias in sub.names:
                     if alias.name == "*":
                         for sym_name, sym_target in self.module_exports.get(base, {}).items():
@@ -1087,80 +1856,107 @@ class SpineCallGraph:
                         continue
                     asname = alias.asname or alias.name
                     scope[asname] = f"{base}.{alias.name}" if base else alias.name
-            elif isinstance(sub, ast.Assign) and len(sub.targets) == 1:
-                tgt = sub.targets[0]
-                if isinstance(tgt, ast.Name):
-                    # Track aliases like `req = request`
-                    if isinstance(sub.value, ast.Name) and sub.value.id in request_param_names:
-                        request_param_names.add(tgt.id)
-                    val_str = _eval_str_expr(sub.value, consts, doc_ids)
-                    if val_str is not None:
-                        consts[tgt.id] = val_str
-                    else:
-                        # Track `obj = SomeClass(...)` -> map `obj` to `SomeClass`
-                        if isinstance(sub.value, ast.Call):
-                            rhs = self._resolve_expr_symbol(
-                                sub.value.func, scope, mod_name, owner_class=owner_class
-                            )
-                            if rhs and rhs != "getattr":
-                                # Handle `fn = getattr(mod, "sink")` vs `obj = Cls()`
-                                if (
-                                    isinstance(sub.value.func, ast.Name)
-                                    and sub.value.func.id == "getattr"
-                                ):
-                                    ga = self._resolve_expr_symbol(
-                                        sub.value, scope, mod_name, owner_class=owner_class
-                                    )
-                                    if ga:
-                                        scope[tgt.id] = ga
-                                else:
-                                    scope[tgt.id] = rhs
-                        else:
-                            rhs = self._resolve_expr_symbol(
-                                sub.value, scope, mod_name, owner_class=owner_class
-                            )
-                            if rhs:
-                                scope[tgt.id] = rhs
+            elif isinstance(sub, ast.Assign):
+                for tgt in sub.targets:
+                    bind_local(tgt, sub.value)
+            elif isinstance(sub, ast.AnnAssign) and sub.value is not None:
+                bind_local(sub.target, sub.value)
+            elif isinstance(sub, ast.NamedExpr):
+                bind_local(sub.target, sub.value)
 
-        # Second pass: collect calls, indirect invocations, SQL writes, forbidden primitives,
-        # and Request raw body/json reads across the function and all nested defs/lambdas.
+        def is_real_outbound_http(sym: str) -> bool:
+            if sym == "packages.spine.api.oidc._fetch":
+                return True
+            if not _is_outbound_http_or_llm(sym):
+                return False
+            root = sym.split(".", 1)[0]
+            return root in imported_roots
+
+        def record_symbol_edge(sym: str | None) -> None:
+            if not sym:
+                return
+            calls.add(sym)
+            if sym in self.class_bases:
+                calls.update(self._class_lifecycle_targets(sym))
+            if sym in FORBIDDEN_QUALIFIED_CALLS or sym in FORBIDDEN_CALL_NAMES:
+                forbidden_primitives.add(sym)
+            if is_real_outbound_http(sym):
+                outbound_http_sinks.add(sym)
+            # If referencing a module-level dispatch container (dict/list/tuple),
+            # pull every function/class stored inside it into `calls`.
+            if "." in sym:
+                m_part, c_part = sym.rsplit(".", 1)
+                contained = self.module_containers.get(m_part, {}).get(c_part)
+                if contained:
+                    for item in contained:
+                        canon = self._canonicalize(item)
+                        calls.add(canon)
+                        if canon in self.class_bases:
+                            calls.update(self._class_lifecycle_targets(canon))
+
+        # Pass 2 inside function: calls, conservative symbol references, SQL writes,
+        # forbidden primitives, outbound HTTP/LLM calls, and Request raw reads.
         for sub in ast.walk(fn_node):
             if sub is fn_node:
                 continue
 
-            # SQL write extraction from string constants, BinOp(Add), JoinedStr,
-            # and module-level / local SQL variables passed into `.execute(...)`.
+            # SQL write extraction across string expressions
             if isinstance(sub, (ast.Constant, ast.BinOp, ast.JoinedStr)):
                 if isinstance(sub, ast.Constant) and not isinstance(sub.value, str):
                     pass
                 else:
-                    rendered = _eval_str_expr(sub, consts, doc_ids)
+                    rendered = _eval_str_expr(sub, consts, doc_ids, cross_const)
                     if rendered:
                         _extract_sql_from_string(rendered, sql_writes, card_state_mutations)
 
-            # Reflective `sys.modules` access inside a route-reachable function
-            if (
-                isinstance(sub, ast.Attribute)
-                and sub.attr == "modules"
-                and self._resolve_expr_symbol(
-                    sub.value, scope, mod_name, owner_class=owner_class
+            # Reflective `.__dict__` attribute access
+            if isinstance(sub, ast.Attribute) and sub.attr == "__dict__":
+                forbidden_primitives.add(".__dict__")
+
+            # Conservative reference-as-edge for any `Name`/`Attribute` resolving to
+            # an indexed `packages.spine.*` callable/class, sink, container, or `sys.modules`.
+            if isinstance(sub, (ast.Name, ast.Attribute)):
+                if isinstance(sub, ast.Name) and sub.id in self.module_containers.get(
+                    mod_name, {}
+                ):
+                    for item in self.module_containers[mod_name][sub.id]:
+                        record_symbol_edge(self._canonicalize(item))
+                ref_sym = self._resolve_expr_symbol(
+                    sub, scope, mod_name, owner_class=owner_class
                 )
-                == "sys"
-            ):
-                forbidden_primitives.add("sys.modules")
+                if ref_sym == "sys.modules":
+                    forbidden_primitives.add("sys.modules")
+                elif ref_sym and (
+                    ref_sym in ACTION_FUNCTION_SINKS
+                    or ref_sym in MODEL_OR_UNDERSTAND_SINKS
+                    or ref_sym in FORBIDDEN_QUALIFIED_CALLS
+                    or is_real_outbound_http(ref_sym)
+                    or (
+                        ref_sym.startswith("packages.spine.")
+                        and (ref_sym in self.functions or ref_sym in self.class_bases)
+                    )
+                ):
+                    record_symbol_edge(ref_sym)
+                elif ref_sym and "." in ref_sym:
+                    m_part, c_part = ref_sym.rsplit(".", 1)
+                    if c_part in self.module_containers.get(m_part, {}):
+                        record_symbol_edge(ref_sym)
 
             if not isinstance(sub, ast.Call):
                 continue
 
-            # Check `.execute(sql_expr, ...)` explicitly for variable/constant refs
+            # Check `.execute(sql_expr, ...)` / `sql.SQL(...)` / `sql.Composed(...)` / `"".join(...)`
+            rendered_call = _eval_str_expr(sub, consts, doc_ids, cross_const)
+            if rendered_call:
+                _extract_sql_from_string(rendered_call, sql_writes, card_state_mutations)
             if (
                 isinstance(sub.func, ast.Attribute)
                 and sub.func.attr in ("execute", "executemany")
                 and sub.args
             ):
-                rendered = _eval_str_expr(sub.args[0], consts, doc_ids)
-                if rendered:
-                    _extract_sql_from_string(rendered, sql_writes, card_state_mutations)
+                rendered_arg = _eval_str_expr(sub.args[0], consts, doc_ids, cross_const)
+                if rendered_arg:
+                    _extract_sql_from_string(rendered_arg, sql_writes, card_state_mutations)
 
             # Check `req.body()` / `req.json()` / `req.form()` / `req.stream()`
             if (
@@ -1171,8 +1967,11 @@ class SpineCallGraph:
             ):
                 request_raw_reads.add(f"{sub.func.value.id}.{sub.func.attr}()")
 
-            # Check `getattr(obj, attr)` — static string resolves, non-string flags!
-            if isinstance(sub.func, ast.Name) and sub.func.id == "getattr":
+            # Resolve callee FIRST (catches aliased `getattr` / `builtins.getattr`!)
+            callee = self._resolve_expr_symbol(
+                sub.func, scope, mod_name, owner_class=owner_class
+            )
+            if callee in ("getattr", "builtins.getattr"):
                 if len(sub.args) >= 2:
                     if isinstance(sub.args[1], ast.Constant) and isinstance(
                         sub.args[1].value, str
@@ -1180,26 +1979,16 @@ class SpineCallGraph:
                         resolved_ga = self._resolve_expr_symbol(
                             sub, scope, mod_name, owner_class=owner_class
                         )
-                        if resolved_ga:
-                            calls.add(resolved_ga)
+                        record_symbol_edge(resolved_ga)
                     else:
                         forbidden_primitives.add("dynamic_getattr")
                 continue
 
-            # Direct forbidden builtin calls
             if isinstance(sub.func, ast.Name) and sub.func.id in FORBIDDEN_CALL_NAMES:
                 forbidden_primitives.add(sub.func.id)
 
-            # Resolve callee symbol
-            callee = self._resolve_expr_symbol(
-                sub.func, scope, mod_name, owner_class=owner_class
-            )
-            if callee:
-                calls.add(callee)
-                if callee in FORBIDDEN_QUALIFIED_CALLS or callee in FORBIDDEN_CALL_NAMES:
-                    forbidden_primitives.add(callee)
+            record_symbol_edge(callee)
 
-            # Indirect dispatch: `add_task(fn)`, `run_in_threadpool(fn)`, `partial(fn)`, etc.
             callee_tail = None
             if isinstance(sub.func, ast.Name):
                 callee_tail = sub.func.id
@@ -1207,39 +1996,27 @@ class SpineCallGraph:
                 callee_tail = sub.func.attr
 
             if callee_tail in _INDIRECT_FIRST_ARG_CALLS and sub.args:
-                target = self._resolve_expr_symbol(
-                    sub.args[0], scope, mod_name, owner_class=owner_class
+                record_symbol_edge(
+                    self._resolve_expr_symbol(
+                        sub.args[0], scope, mod_name, owner_class=owner_class
+                    )
                 )
-                if target:
-                    calls.add(target)
             if callee_tail in _INDIRECT_SECOND_ARG_CALLS and len(sub.args) >= 2:
-                target = self._resolve_expr_symbol(
-                    sub.args[1], scope, mod_name, owner_class=owner_class
+                record_symbol_edge(
+                    self._resolve_expr_symbol(
+                        sub.args[1], scope, mod_name, owner_class=owner_class
+                    )
                 )
-                if target:
-                    calls.add(target)
             if callee_tail in _INDIRECT_TARGET_KWARG_CALLS:
                 for kw in sub.keywords:
                     if kw.arg == "target":
-                        target = self._resolve_expr_symbol(
-                            kw.value, scope, mod_name, owner_class=owner_class
+                        record_symbol_edge(
+                            self._resolve_expr_symbol(
+                                kw.value, scope, mod_name, owner_class=owner_class
+                            )
                         )
-                        if target:
-                            calls.add(target)
 
-            # Higher-order callback safety net: if ANY argument or keyword value
-            # references a known action sink or LLM sink symbol, record the edge.
-            for arg_expr in [*sub.args, *(kw.value for kw in sub.keywords)]:
-                ref_sym = self._resolve_expr_symbol(
-                    arg_expr, scope, mod_name, owner_class=owner_class
-                )
-                if ref_sym and (
-                    ref_sym in ACTION_FUNCTION_SINKS
-                    or ref_sym in MODEL_OR_UNDERSTAND_SINKS
-                ):
-                    calls.add(ref_sym)
-
-        return FunctionInfo(
+        info = FunctionInfo(
             qualname=qualname,
             module=mod_name,
             lineno=fn_node.lineno,
@@ -1247,24 +2024,40 @@ class SpineCallGraph:
             sql_writes=sql_writes,
             card_state_mutations=card_state_mutations,
             forbidden_primitives=forbidden_primitives,
+            outbound_http_sinks=outbound_http_sinks,
             request_raw_reads=request_raw_reads,
+            request_param_names=request_param_names,
             node=fn_node,
         )
+        return info, scope, consts, routers
 
     def trace_from(
         self,
         entry_qualnames: list[str],
-    ) -> tuple[list[ReachHit], list[ReachHit], list[ReachHit], set[str]]:
+        *,
+        allowed_sql_writes: frozenset[tuple[str, str]] | None = None,
+    ) -> tuple[list[ReachHit], list[ReachHit], list[ReachHit], list[ReachHit], set[str]]:
         """BFS over the call graph from `entry_qualnames`.
 
-        Returns `(action_hits, model_hits, forbidden_hits, visited_functions)`.
+        `allowed_sql_writes`: fail-closed SQL write allowlist; defaults to
+        `ALL_LAWFUL_NON_ACTION_SQL_WRITES`. Any `(verb, table)` write outside
+        `allowed_sql_writes` is reported as an action sink.
+
+        Returns `(action_hits, model_hits, forbidden_hits, outbound_http_hits, visited)`.
         """
+        sql_allow = (
+            ALL_LAWFUL_NON_ACTION_SQL_WRITES
+            if allowed_sql_writes is None
+            else allowed_sql_writes
+        )
         action_hits: list[ReachHit] = []
         model_hits: list[ReachHit] = []
         forbidden_hits: list[ReachHit] = []
+        outbound_http_hits: list[ReachHit] = []
         seen_action: set[str] = set()
         seen_model: set[str] = set()
         seen_forbidden: set[str] = set()
+        seen_http: set[str] = set()
 
         visited: set[str] = set()
         queue: deque[tuple[str, tuple[str, ...]]] = deque()
@@ -1299,6 +2092,15 @@ class SpineCallGraph:
                     ReachHit(sink=cur, category="forbidden_primitive", chain=chain)
                 )
 
+            if (
+                cur == "packages.spine.api.oidc._fetch"
+                and cur not in seen_http
+            ):
+                seen_http.add(cur)
+                outbound_http_hits.append(
+                    ReachHit(sink=cur, category="outbound_http_or_llm", chain=chain)
+                )
+
             info = self.functions.get(cur)
             if info is None:
                 continue
@@ -1315,14 +2117,25 @@ class SpineCallGraph:
                                 chain=chain + (sink_label,),
                             )
                         )
-                elif (verb, table) in ACTION_SQL_SINKS:
+                elif verb == "SET_SEARCH_PATH":
+                    sink_label = f"sql:{table}"
+                    if sink_label not in seen_action:
+                        seen_action.add(sink_label)
+                        action_hits.append(
+                            ReachHit(
+                                sink=sink_label,
+                                category="sql_search_path_mutation",
+                                chain=chain + (sink_label,),
+                            )
+                        )
+                elif (verb, table) not in sql_allow:
                     sink_label = f"sql:{verb}:{table}"
                     if sink_label not in seen_action:
                         seen_action.add(sink_label)
                         action_hits.append(
                             ReachHit(
                                 sink=sink_label,
-                                category=ACTION_SQL_SINKS[(verb, table)],
+                                category="sql_unallowlisted_write",
                                 chain=chain + (sink_label,),
                             )
                         )
@@ -1350,36 +2163,68 @@ class SpineCallGraph:
                         )
                     )
 
+            for http_sink in sorted(info.outbound_http_sinks):
+                if http_sink not in seen_http:
+                    seen_http.add(http_sink)
+                    outbound_http_hits.append(
+                        ReachHit(
+                            sink=http_sink,
+                            category="outbound_http_or_llm",
+                            chain=chain + (http_sink,),
+                        )
+                    )
+
             for nxt in sorted(info.calls):
                 if nxt not in visited:
                     visited.add(nxt)
                     queue.append((nxt, chain + (nxt,)))
 
-        return action_hits, model_hits, forbidden_hits, visited
+        return action_hits, model_hits, forbidden_hits, outbound_http_hits, visited
 
 
 # ── Typed-Boundary Schema Validators (Invariants B & D) ──────────────────────
+def _is_pydantic_forbid_config(cfg: Any) -> bool:
+    if isinstance(cfg, Mapping):
+        return cfg.get("extra") == "forbid"
+    return getattr(cfg, "extra", None) == "forbid"
+
+
 def _audit_annotation_strict(
     ann: Any,
     trail: str,
     *,
     require_base_model: bool = False,
-    seen_models: set[type] | None = None,
+    seen_types: set[Any] | None = None,
 ) -> list[str]:
-    """Audit a FastAPI parameter annotation recursively for strict typed-layer hygiene."""
+    """Audit a FastAPI parameter / Pydantic field annotation recursively (fail-closed)."""
     errors: list[str] = []
-    if seen_models is None:
-        seen_models = set()
+    if seen_types is None:
+        seen_types = set()
 
+    # Explicitly reject `pydantic.JsonValue` and any untyped/unresolved annotation.
     if (
         ann is Any
         or ann is dict
         or ann is object
+        or ann is JsonValue
         or ann is inspect.Parameter.empty
         or isinstance(ann, (str, typing.ForwardRef))
+        or ann in (list, set, tuple, frozenset)
     ):
         errors.append(f"{trail}: untyped/permissive or unresolved annotation {ann!r}")
         return errors
+
+    # Unwrap PEP 695 / typing_extensions `TypeAliasType` (e.g. `type Bad = dict[str, Any]`)
+    if hasattr(ann, "__value__") and type(ann).__name__ == "TypeAliasType":
+        if getattr(ann, "__name__", None) == "JsonValue":
+            errors.append(f"{trail}: permissive JsonValue annotation is forbidden")
+            return errors
+        if ann in seen_types:
+            return errors
+        seen_types.add(ann)
+        return _audit_annotation_strict(
+            ann.__value__, trail, require_base_model=require_base_model, seen_types=seen_types
+        )
 
     origin = typing.get_origin(ann)
     args = typing.get_args(ann)
@@ -1395,14 +2240,15 @@ def _audit_annotation_strict(
 
     if origin is typing.Annotated and args:
         return _audit_annotation_strict(
-            args[0], trail, require_base_model=require_base_model, seen_models=seen_models
+            args[0], trail, require_base_model=require_base_model, seen_types=seen_types
         )
 
+    # Pydantic BaseModel
     if isinstance(ann, type) and issubclass(ann, BaseModel):
-        if ann in seen_models:
+        if ann in seen_types:
             return errors
-        seen_models.add(ann)
-        if ann.model_config.get("extra") != "forbid":
+        seen_types.add(ann)
+        if not _is_pydantic_forbid_config(ann.model_config):
             errors.append(
                 f"{trail}: Pydantic model {ann.__name__} must set extra='forbid' "
                 f"(found {ann.model_config.get('extra')!r})"
@@ -1413,7 +2259,60 @@ def _audit_annotation_strict(
                     field_info.annotation,
                     f"{trail}.{ann.__name__}.{field_name}",
                     require_base_model=False,
-                    seen_models=seen_models,
+                    seen_types=seen_types,
+                )
+            )
+        return errors
+
+    # TypedDict — forbid unless closed/extra='forbid' AND strictly typed fields
+    if typing.is_typeddict(ann):
+        if ann in seen_types:
+            return errors
+        seen_types.add(ann)
+        if require_base_model:
+            errors.append(
+                f"{trail}: action body must be a Pydantic BaseModel, got TypedDict {ann.__name__}"
+            )
+            return errors
+        if not _is_pydantic_forbid_config(getattr(ann, "__pydantic_config__", None)):
+            errors.append(
+                f"{trail}: TypedDict {ann.__name__} must set __pydantic_config__=ConfigDict(extra='forbid')"
+            )
+        hints = typing.get_type_hints(ann, include_extras=True)
+        for fname, ftype in hints.items():
+            errors.extend(
+                _audit_annotation_strict(
+                    ftype,
+                    f"{trail}.{ann.__name__}.{fname}",
+                    require_base_model=False,
+                    seen_types=seen_types,
+                )
+            )
+        return errors
+
+    # Dataclasses — forbid on action bodies; on nested fields require Pydantic extra='forbid' + strict fields
+    if isinstance(ann, type) and dataclasses.is_dataclass(ann):
+        if ann in seen_types:
+            return errors
+        seen_types.add(ann)
+        if require_base_model:
+            errors.append(
+                f"{trail}: action body must be a Pydantic BaseModel, got dataclass {ann.__name__}"
+            )
+            return errors
+        if not _is_pydantic_forbid_config(getattr(ann, "__pydantic_config__", None)):
+            errors.append(
+                f"{trail}: dataclass {ann.__name__} must set __pydantic_config__=ConfigDict(extra='forbid')"
+            )
+        hints = typing.get_type_hints(ann, include_extras=True)
+        for f in dataclasses.fields(ann):
+            ftype = hints.get(f.name, f.type)
+            errors.extend(
+                _audit_annotation_strict(
+                    ftype,
+                    f"{trail}.{ann.__name__}.{f.name}",
+                    require_base_model=False,
+                    seen_types=seen_types,
                 )
             )
         return errors
@@ -1429,9 +2328,11 @@ def _audit_annotation_strict(
                 )
                 return errors
         for a in non_none:
+            if a is Ellipsis:
+                continue
             errors.extend(
                 _audit_annotation_strict(
-                    a, trail, require_base_model=False, seen_models=seen_models
+                    a, trail, require_base_model=False, seen_types=seen_types
                 )
             )
         return errors
@@ -1441,12 +2342,26 @@ def _audit_annotation_strict(
     return errors
 
 
+def _member_route_checks_closed_buttons(fn_info: FunctionInfo | None, param_name: str) -> bool:
+    """Verify `ride_back_answer` guards `word not in ride_back.BUTTONS` before acting."""
+    if fn_info is None:
+        return False
+    for sub in ast.walk(fn_info.node):
+        if isinstance(sub, ast.Compare) and len(sub.ops) == 1 and len(sub.comparators) == 1:
+            if isinstance(sub.ops[0], (ast.NotIn, ast.In)) and isinstance(sub.left, ast.Name):
+                if sub.left.id == param_name:
+                    comp = _dotted_name(sub.comparators[0])
+                    if comp and comp[-1] == "BUTTONS":
+                        return True
+    return False
+
+
 def audit_action_route_boundary(
     route: ResolvedRoute,
     surface: str,
     graph: SpineCallGraph,
 ) -> list[str]:
-    """Check Invariants B & D for a route that transitively reaches an action sink."""
+    """Check Invariants B & D recursively across the FULL FastAPI `Dependant` tree."""
     violations: list[str] = []
 
     if surface not in ("operator_typed_action", "member_surface"):
@@ -1456,90 +2371,244 @@ def audit_action_route_boundary(
         )
         return violations
 
-    dep = route.dependant
-    if dep is None:
+    root_dep = route.dependant
+    if root_dep is None:
         violations.append(
             f"{route.key}: action-reaching route has no FastAPI Dependant "
             f"(route_type={route.route_type})"
         )
         return violations
 
+    all_nodes = iter_dependant_tree(root_dep)
+
     if surface == "operator_typed_action":
-        if not has_operator_dependency(dep):
+        if not has_operator_dependency(root_dep):
             violations.append(
                 f"{route.key}: operator action route is missing Depends(require_operator)"
             )
     elif surface == "member_surface":
-        # Capability-token member surface: must carry a typed UUID path token,
-        # zero body parameters, and zero raw Request parameter.
-        path_params = {p.name: p.field_info.annotation for p in dep.path_params}
+        # Capability-token member surface: UUID path token + closed enum/buttons word,
+        # ZERO body/query/header/cookie/Request/WebSocket across the full Dependant tree.
+        path_params = {p.name: p.field_info.annotation for p in root_dep.path_params}
         if not path_params or not any(
             getattr(ann, "__name__", None) == "UUID" for ann in path_params.values()
         ):
             violations.append(
                 f"{route.key}: member action surface lacks a typed UUID capability token"
             )
-        if dep.body_params or dep.request_param_name is not None:
-            violations.append(
-                f"{route.key}: member action surface must not accept a raw body or Request"
+        fn_info = graph.functions.get(route.endpoint_qualname or "")
+        for pname, pann in path_params.items():
+            if getattr(pann, "__name__", None) == "UUID":
+                continue
+            origin = typing.get_origin(pann)
+            is_closed_enum = origin is typing.Literal or (
+                isinstance(pann, type) and issubclass(pann, enum.Enum)
             )
+            if not is_closed_enum and not _member_route_checks_closed_buttons(fn_info, pname):
+                violations.append(
+                    f"{route.key}: member surface path param {pname!r} ({pann!r}) must be "
+                    "a closed Literal/Enum or guarded against ride_back.BUTTONS"
+                )
+        for node in all_nodes:
+            for forbidden_group in (
+                "body_params",
+                "query_params",
+                "header_params",
+                "cookie_params",
+            ):
+                if getattr(node, forbidden_group, None):
+                    violations.append(
+                        f"{route.key}: member action surface must not accept {forbidden_group}"
+                    )
+            if getattr(node, "request_param_name", None) is not None:
+                violations.append(
+                    f"{route.key}: member action surface must not accept raw Request"
+                )
 
-    # Audit every body, path, and query parameter on the live Dependant.
-    for param in dep.body_params:
-        violations.extend(
-            _audit_annotation_strict(
-                param.field_info.annotation,
-                f"{route.key} body:{param.name}",
-                require_base_model=True,
-            )
-        )
-    for group_name in ("path_params", "query_params"):
-        for param in getattr(dep, group_name):
+    # Walk EVERY Dependant node (root + every nested Depends(...)) for strict typing,
+    # forbidden WebSockets, and forbidden raw Request reads!
+    for idx, node in enumerate(all_nodes):
+        is_root = idx == 0
+        node_call = getattr(node, "call", None)
+        node_qn = route.endpoint_qualname if is_root else _endpoint_qualname(node_call)
+        node_label = route.key if is_root else f"{route.key} [dep:{node_qn}]"
+        fn_info = graph.functions.get(node_qn or "")
+
+        if getattr(node, "websocket_param_name", None) is not None:
+            violations.append(f"{node_label}: action route/dependency must not accept WebSocket")
+
+        for param in getattr(node, "body_params", ()) or ():
             violations.extend(
                 _audit_annotation_strict(
                     param.field_info.annotation,
-                    f"{route.key} {group_name}:{param.name}",
-                    require_base_model=False,
+                    f"{node_label} body:{param.name}",
+                    require_base_model=True,
                 )
             )
+        for group_name in ("path_params", "query_params", "header_params", "cookie_params"):
+            for param in getattr(node, group_name, ()) or ():
+                violations.extend(
+                    _audit_annotation_strict(
+                        param.field_info.annotation,
+                        f"{node_label} {group_name}:{param.name}",
+                        require_base_model=False,
+                    )
+                )
 
-    # Raw Request access check.
-    fn_info = graph.functions.get(route.endpoint_qualname or "")
-    has_raw_req = dep.request_param_name is not None or bool(
-        fn_info and fn_info.request_raw_reads
-    )
-    if has_raw_req:
-        if route.key in GOVERNED_HANDOFF_STRICT_BODY_ROUTES:
-            target_fn, validator_fn = GOVERNED_HANDOFF_STRICT_BODY_ROUTES[route.key]
-            if fn_info is None:
-                violations.append(f"{route.key}: handler AST missing for strict-body audit")
+        dep_req_name = getattr(node, "request_param_name", None)
+        ast_req_names = fn_info.request_param_names if fn_info else set()
+        ast_raw_reads = fn_info.request_raw_reads if fn_info else set()
+        # Also detect raw reads on `dep_req_name` if annotation wasn't resolved statically
+        extra_reads: set[str] = set()
+        if dep_req_name and fn_info is not None:
+            for sub in ast.walk(fn_info.node):
+                if (
+                    isinstance(sub, ast.Call)
+                    and isinstance(sub.func, ast.Attribute)
+                    and sub.func.attr in ("body", "json", "form", "stream")
+                    and isinstance(sub.func.value, ast.Name)
+                    and sub.func.value.id == dep_req_name
+                ):
+                    extra_reads.add(f"{dep_req_name}.{sub.func.attr}()")
+        all_raw_reads = ast_raw_reads | extra_reads
+        has_raw_req = dep_req_name is not None or bool(ast_req_names) or bool(all_raw_reads)
+
+        if has_raw_req:
+            if not is_root and node_call is require_operator:
+                continue
+            if is_root and route.key in GOVERNED_HANDOFF_STRICT_BODY_ROUTES:
+                target_fn, validator_fn = GOVERNED_HANDOFF_STRICT_BODY_ROUTES[route.key]
+                if fn_info is None:
+                    violations.append(f"{route.key}: handler AST missing for strict-body audit")
+                else:
+                    if "packages.spine.triage.handoff.parse_body" not in fn_info.calls:
+                        violations.append(
+                            f"{route.key}: governed handoff route must parse raw bytes via "
+                            "packages.spine.triage.handoff.parse_body"
+                        )
+                    if any(
+                        r.endswith(".json()")
+                        or r.endswith(".form()")
+                        or r.endswith(".stream()")
+                        for r in all_raw_reads
+                    ):
+                        violations.append(
+                            f"{route.key}: governed handoff route must not call .json()/.form()/.stream()"
+                        )
+                    if target_fn not in fn_info.calls:
+                        violations.append(
+                            f"{route.key}: governed handoff route missing expected call {target_fn}"
+                        )
+                    target_info = graph.functions.get(target_fn)
+                    if target_info is None or validator_fn not in target_info.calls:
+                        violations.append(
+                            f"{route.key}: {target_fn} must validate body via {validator_fn}"
+                        )
             else:
-                if "packages.spine.triage.handoff.parse_body" not in fn_info.calls:
-                    violations.append(
-                        f"{route.key}: governed handoff route must parse raw bytes via "
-                        "packages.spine.triage.handoff.parse_body"
-                    )
-                if any(r.endswith(".json()") or r.endswith(".form()") for r in fn_info.request_raw_reads):
-                    violations.append(
-                        f"{route.key}: governed handoff route must not call .json()/.form()"
-                    )
-                if target_fn not in fn_info.calls:
-                    violations.append(
-                        f"{route.key}: governed handoff route missing expected call {target_fn}"
-                    )
-                target_info = graph.functions.get(target_fn)
-                if target_info is None or validator_fn not in target_info.calls:
-                    violations.append(
-                        f"{route.key}: {target_fn} must validate body via {validator_fn}"
-                    )
-        else:
-            violations.append(
-                f"{route.key}: action-reaching route accepts raw Request "
-                f"(param={dep.request_param_name!r}, reads={sorted(fn_info.request_raw_reads) if fn_info else []}) "
-                "instead of a validated Pydantic BaseModel"
-            )
+                violations.append(
+                    f"{node_label}: action-reaching route/dependency accepts raw Request "
+                    f"(param={dep_req_name!r}, ast_params={sorted(ast_req_names)}, "
+                    f"reads={sorted(all_raw_reads)}) instead of a validated Pydantic BaseModel"
+                )
 
     return violations
+
+
+# ── App-Level Hooks Audit (Middleware, Exception Handlers, Lifespan) ─────────
+def _audit_app_hooks(
+    target_app: FastAPI,
+    graph: SpineCallGraph,
+) -> tuple[list[str], list[str], list[str], list[str]]:
+    """Audit `user_middleware`, `exception_handlers`, `lifespan_context`, `on_startup`, `on_shutdown`."""
+    hook_action_violations: list[str] = []
+    hook_model_violations: list[str] = []
+    hook_forbidden_violations: list[str] = []
+    hook_unindexed: list[str] = []
+
+    def check_callable(label: str, fn_obj: Any, qualname: str | None) -> None:
+        if not qualname or qualname not in graph.functions:
+            hook_unindexed.append(f"{label} -> {qualname or repr(fn_obj)}")
+            return
+        a_hits, m_hits, f_hits, h_hits, _v = graph.trace_from(
+            [qualname], allowed_sql_writes=frozenset()
+        )
+        for hit in a_hits:
+            hook_action_violations.append(
+                f"{label} reaches action sink {hit.sink} [{hit.category}] via {' -> '.join(hit.chain)}"
+            )
+        for hit in m_hits:
+            hook_model_violations.append(
+                f"{label} reaches model/LLM sink {hit.sink} [{hit.category}] via {' -> '.join(hit.chain)}"
+            )
+        for hit in h_hits:
+            hook_model_violations.append(
+                f"{label} reaches outbound HTTP/LLM sink {hit.sink} via {' -> '.join(hit.chain)}"
+            )
+        for hit in f_hits:
+            hook_forbidden_violations.append(
+                f"{label} reaches forbidden primitive {hit.sink} via {' -> '.join(hit.chain)}"
+            )
+
+    # 1. Middleware (`user_middleware`)
+    for mw in getattr(target_app, "user_middleware", ()) or ():
+        mw_cls = mw.cls
+        mw_kwargs = getattr(mw, "kwargs", None) or {}
+        dispatch_fn = mw_kwargs.get("dispatch")
+        if dispatch_fn is not None:
+            check_callable(
+                f"middleware:{mw_cls.__name__}(dispatch)",
+                dispatch_fn,
+                _endpoint_qualname(dispatch_fn),
+            )
+            continue
+        cls_mod = getattr(mw_cls, "__module__", "")
+        if cls_mod.startswith(("starlette.", "fastapi.")):
+            # Stock framework middleware without a custom dispatch hook
+            continue
+        call_qn = f"{cls_mod}.{mw_cls.__qualname__}.__call__"
+        dispatch_qn = f"{cls_mod}.{mw_cls.__qualname__}.dispatch"
+        if call_qn in graph.functions:
+            check_callable(f"middleware:{mw_cls.__name__}", mw_cls, call_qn)
+        elif dispatch_qn in graph.functions:
+            check_callable(f"middleware:{mw_cls.__name__}", mw_cls, dispatch_qn)
+        else:
+            hook_unindexed.append(f"middleware:{mw_cls.__name__} -> {call_qn}")
+
+    # 2. Exception handlers
+    for exc_key, handler in (getattr(target_app, "exception_handlers", None) or {}).items():
+        if handler in FASTAPI_BUILTIN_EXCEPTION_HANDLERS:
+            continue
+        check_callable(
+            f"exception_handler:{getattr(exc_key, '__name__', exc_key)}",
+            handler,
+            _endpoint_qualname(handler),
+        )
+
+    # 3. Startup / shutdown / lifespan hooks
+    router = getattr(target_app, "router", None)
+    on_startup = list(getattr(router, "on_startup", ()) or ())
+    on_shutdown = list(getattr(router, "on_shutdown", ()) or ())
+    for fn in on_startup:
+        check_callable("on_startup", fn, _endpoint_qualname(fn))
+    for fn in on_shutdown:
+        check_callable("on_shutdown", fn, _endpoint_qualname(fn))
+
+    lifespan = getattr(router, "lifespan_context", None)
+    if lifespan is not None:
+        l_mod = getattr(lifespan, "__module__", "")
+        l_qual = getattr(lifespan, "__qualname__", "")
+        is_stock_lifespan = l_mod in ("fastapi.routing", "starlette.routing") and (
+            "_DefaultLifespan" in l_qual or "_merge_lifespan_context" in l_qual
+        )
+        if not is_stock_lifespan:
+            check_callable("lifespan_context", lifespan, _endpoint_qualname(lifespan))
+
+    return (
+        hook_action_violations,
+        hook_model_violations,
+        hook_forbidden_violations,
+        hook_unindexed,
+    )
 
 
 def analyze_app(
@@ -1549,7 +2618,7 @@ def analyze_app(
     *,
     optional_routes: dict[str, str] | None = None,
 ) -> dict[str, Any]:
-    """Run the full route census and reachability audit over `target_app`."""
+    """Run the full route census, app-hook audit, and reachability verification over `target_app`."""
     routes, unknown_shapes = resolve_app_routes(target_app)
     optional = optional_routes or {}
 
@@ -1573,6 +2642,13 @@ def analyze_app(
     silent_action_surface_routes: list[str] = []
     unindexed_endpoints: list[str] = []
 
+    # Audit app-level middleware, exception handlers, and lifespan/startup/shutdown hooks.
+    h_act, h_mod, h_forb, h_unidx = _audit_app_hooks(target_app, graph)
+    outside_action_violations.extend(h_act)
+    model_violations.extend(h_mod)
+    forbidden_violations.extend(h_forb)
+    unindexed_endpoints.extend(h_unidx)
+
     for r in routes:
         surface = classification.get(r.key) or optional.get(r.key)
         if surface is None:
@@ -1588,16 +2664,37 @@ def analyze_app(
                 unindexed_endpoints.append(f"{r.key} -> {r.endpoint_qualname}")
         elif r.key not in FASTAPI_BUILTIN_DOC_ROUTES:
             unindexed_endpoints.append(f"{r.key} -> <uninspectable endpoint>")
-        for dep_qn, _dep_fn in dependant_callables(r.dependant):
-            entries.append(dep_qn)
 
-        action_hits, model_hits, forbidden_hits, _visited = graph.trace_from(entries)
+        for dep_qn, dep_fn in dependant_callables(r.dependant):
+            if dep_qn:
+                entries.append(dep_qn)
+                if dep_qn not in graph.functions:
+                    unindexed_endpoints.append(f"{r.key} [dep] -> {dep_qn}")
+            else:
+                unindexed_endpoints.append(f"{r.key} [dep] -> <uninspectable:{dep_fn!r}>")
+
+        # For non-action surfaces, enforce THAT surface's exact SQL write allowlist!
+        # For action surfaces, check against the union of non-action writes to confirm
+        # every action route reaches at least one real action sink.
+        surface_sql_allow = LAWFUL_NON_ACTION_SQL_WRITES.get(
+            surface, ALL_LAWFUL_NON_ACTION_SQL_WRITES
+        )
+        action_hits, model_hits, forbidden_hits, http_hits, _visited = graph.trace_from(
+            entries, allowed_sql_writes=surface_sql_allow
+        )
 
         if model_hits:
             for hit in model_hits:
                 model_violations.append(
                     f"{r.key} ({surface}) reaches model/LLM sink {hit.sink} "
                     f"[{hit.category}] via {' -> '.join(hit.chain)}"
+                )
+
+        if http_hits and r.key not in OIDC_HTTP_ALLOWED_ROUTES:
+            for hit in http_hits:
+                model_violations.append(
+                    f"{r.key} ({surface}) reaches direct outbound HTTP/LLM sink {hit.sink} "
+                    f"via {' -> '.join(hit.chain)}"
                 )
 
         if forbidden_hits:
@@ -1633,6 +2730,21 @@ def analyze_app(
         "action_reaching_routes": sorted(action_reaching_routes),
         "silent_action_surface_routes": sorted(silent_action_surface_routes),
     }
+
+
+def _collect_nested_base_models(ann: Any, out: set[type[BaseModel]]) -> None:
+    if isinstance(ann, type) and issubclass(ann, BaseModel):
+        if ann in out:
+            return
+        out.add(ann)
+        for finfo in ann.model_fields.values():
+            _collect_nested_base_models(finfo.annotation, out)
+        return
+    origin = typing.get_origin(ann)
+    if origin is not None:
+        for arg in typing.get_args(ann):
+            if arg is not type(None) and arg is not Ellipsis:
+                _collect_nested_base_models(arg, out)
 
 
 # ── Live App Verification Suite ──────────────────────────────────────────────
@@ -1684,20 +2796,21 @@ class TypedLayerRouteReachTest(unittest.TestCase):
         self.assertEqual(
             self.report["unindexed_endpoints"],
             [],
-            f"route endpoints missing from AST call graph: {self.report['unindexed_endpoints']}",
+            f"endpoints/hooks/dependencies missing from AST call graph: "
+            f"{self.report['unindexed_endpoints']}",
         )
 
     def test_invariant_a_outside_and_non_action_routes_reach_zero_action_sinks(self) -> None:
         self.assertEqual(
             self.report["outside_action_violations"],
             [],
-            "non-action or outside raw-content route reached an action sink:\n"
+            "non-action route or app hook reached an action sink:\n"
             + "\n".join(self.report["outside_action_violations"]),
         )
         self.assertEqual(
             self.report["forbidden_violations"],
             [],
-            "route reached forbidden dynamic/shell primitive:\n"
+            "route or app hook reached forbidden dynamic/shell primitive:\n"
             + "\n".join(self.report["forbidden_violations"]),
         )
 
@@ -1708,12 +2821,10 @@ class TypedLayerRouteReachTest(unittest.TestCase):
             "action-reaching route violated auth or typed-layer boundary:\n"
             + "\n".join(self.report["boundary_violations"]),
         )
-        # Positive completeness: every declared action route must actually reach
-        # an action sink so our sink catalog cannot drift blind.
         self.assertEqual(
             self.report["silent_action_surface_routes"],
             [],
-            "declared action route reached no cataloged action sink (update sink catalog): "
+            "declared action route reached no cataloged action sink: "
             f"{self.report['silent_action_surface_routes']}",
         )
         expected_action_routes = sorted(
@@ -1724,16 +2835,17 @@ class TypedLayerRouteReachTest(unittest.TestCase):
         self.assertEqual(self.report["action_reaching_routes"], expected_action_routes)
 
     def test_invariant_c_typed_edge_integrity_for_understand_and_routes(self) -> None:
-        # 1. Zero HTTP routes may reach raw LLM / understanding execution directly.
+        # 1. Zero non-OIDC HTTP routes may reach raw LLM/understand or outbound HTTP sinks.
         self.assertEqual(
             self.report["model_violations"],
             [],
-            "HTTP route reached raw model/LLM or understanding pipeline:\n"
+            "HTTP route or hook reached raw model/LLM or outbound HTTP sink:\n"
             + "\n".join(self.report["model_violations"]),
         )
 
-        # 2. Every function in `packages/spine/understand/` itself reaches ZERO
-        #    action sinks (no U-step has tools or direct action-plane reach).
+        # 2. Every function in `packages/spine/understand/` itself reaches ZERO action sinks
+        #    (except `understand/pipeline.py` moving `spine.cards.base` ONLY) and ZERO
+        #    forbidden dynamic/shell/reflection primitives.
         understand_entries = sorted(
             qn
             for qn in self.graph.functions
@@ -1741,21 +2853,32 @@ class TypedLayerRouteReachTest(unittest.TestCase):
         )
         self.assertGreater(len(understand_entries), 0)
         understand_action_violations: list[str] = []
+        understand_forbidden_violations: list[str] = []
         for qn in understand_entries:
-            action_hits, _m, _f, _v = self.graph.trace_from([qn])
+            action_hits, _m, forbidden_hits, _h, _v = self.graph.trace_from(
+                [qn], allowed_sql_writes=LAWFUL_UNDERSTAND_SQL_WRITES
+            )
             for hit in action_hits:
-                # `understand/pipeline.py` legitimately moves `spine.cards.base`
-                # `received -> understanding -> triage_review/triaged` (never an
-                # outbound/work-order/approval/dispatch action sink).
                 if (
-                    hit.category == "sql_card_state_mutation"
+                    hit.sink == "sql:card_state_mutation:base"
                     and len(hit.chain) >= 2
                     and hit.chain[-2].startswith("packages.spine.understand.pipeline.")
+                ):
+                    continue
+                if (
+                    hit.sink == "sql:card_state_mutation:overlay"
+                    and len(hit.chain) >= 2
+                    and hit.chain[-2]
+                    == "packages.spine.understand.pipeline._engage_native_refusal"
                 ):
                     continue
                 understand_action_violations.append(
                     f"{qn} reaches action sink {hit.sink} [{hit.category}] via "
                     f"{' -> '.join(hit.chain)}"
+                )
+            for hit in forbidden_hits:
+                understand_forbidden_violations.append(
+                    f"{qn} reaches forbidden primitive {hit.sink} via {' -> '.join(hit.chain)}"
                 )
         self.assertEqual(
             understand_action_violations,
@@ -1763,16 +2886,35 @@ class TypedLayerRouteReachTest(unittest.TestCase):
             "packages/spine/understand/ reached an action sink:\n"
             + "\n".join(understand_action_violations),
         )
+        self.assertEqual(
+            understand_forbidden_violations,
+            [],
+            "packages/spine/understand/ reached a forbidden primitive:\n"
+            + "\n".join(understand_forbidden_violations),
+        )
 
-        # 3. Every U-step contract + Abstained enforces extra='forbid' and frozen=True.
-        all_models = [*understand_contracts.CLAIM_TYPES.values(), understand_contracts.Abstained]
-        for model_cls in all_models:
+        # 3. Every U-step contract + Abstained + ALL nested BaseModels enforce
+        #    extra='forbid', frozen=True, and strict field annotations.
+        all_models: set[type[BaseModel]] = set()
+        for root_cls in [
+            *understand_contracts.CLAIM_TYPES.values(),
+            understand_contracts.Abstained,
+        ]:
+            _collect_nested_base_models(root_cls, all_models)
+        # Confirm nested models (`EntityCandidate`, `DuplicateCandidate`) are actually audited
+        nested_names = {m.__name__ for m in all_models}
+        self.assertIn("EntityCandidate", nested_names)
+        self.assertIn("DuplicateCandidate", nested_names)
+        for model_cls in sorted(all_models, key=lambda c: c.__name__):
             with self.subTest(model=model_cls.__name__):
                 self.assertEqual(model_cls.model_config.get("extra"), "forbid")
                 self.assertTrue(model_cls.model_config.get("frozen"))
+                self.assertEqual(
+                    _audit_annotation_strict(model_cls, f"understand:{model_cls.__name__}"),
+                    [],
+                )
 
     def test_built_console_mount_stays_classified_and_reaches_zero_action_sinks(self) -> None:
-        """When `mount_console` serves `web/dist`, `/assets` and `console_spa` remain closed."""
         with tempfile.TemporaryDirectory() as tmp:
             dist = pathlib.Path(tmp)
             (dist / "assets").mkdir()
@@ -1782,13 +2924,14 @@ class TypedLayerRouteReachTest(unittest.TestCase):
             routes, unknown = resolve_app_routes(mounted_app)
             self.assertEqual(unknown, [])
             self.assertEqual([r.key for r in routes], ["GET /{spa_path:path}"])
-            # `mount_console`'s closure `console_spa` sits inside `packages.spine.api.app.mount_console`
-            action_hits, model_hits, forbidden_hits, _v = self.graph.trace_from(
-                ["packages.spine.api.app.mount_console"]
+            action_hits, model_hits, forbidden_hits, http_hits, _v = self.graph.trace_from(
+                ["packages.spine.api.app.mount_console.<locals>.console_spa"],
+                allowed_sql_writes=frozenset(),
             )
             self.assertEqual(action_hits, [])
             self.assertEqual(model_hits, [])
             self.assertEqual(forbidden_hits, [])
+            self.assertEqual(http_hits, [])
 
 
 # ── Module-Scope Fixture Models for Kill-Table Self-Tests ────────────────────
@@ -1798,8 +2941,31 @@ class _StrictTestBody(BaseModel):
 
 
 class _PermissiveTestBody(BaseModel):
-    # Deliberately missing `extra="forbid"` to verify fail-closed detection.
     reason: str = Field(min_length=1)
+
+
+class _JsonValueTestBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    payload: JsonValue
+
+
+class _UnforbidTypedDict(typing.TypedDict):
+    note: str
+
+
+class _TypedDictHolderBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    meta: _UnforbidTypedDict
+
+
+@dataclass
+class _RawDataclass:
+    note: str
+
+
+class _DataclassHolderBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    meta: _RawDataclass
 
 
 class _LawfulIntakeTestBody(BaseModel):
@@ -1814,7 +2980,7 @@ class _LawfulApproveTestBody(BaseModel):
 
 # ── Kill-Table / Mutation Self-Tests ─────────────────────────────────────────
 class TypedLayerRouteReachSelfTest(unittest.TestCase):
-    """Fail-closed kill-table proving every leg catches a planted violation."""
+    """Fail-closed kill-table proving every leg catches planted violations (incl. P0-1..P1-4)."""
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -1838,6 +3004,10 @@ class TypedLayerRouteReachSelfTest(unittest.TestCase):
             ("packages.spine.workorder.store", "close_work_order"),
             ("packages.spine.notify.freeze", "set_freeze"),
             ("packages.spine.appeal", "answer_appeal"),
+            ("packages.spine.store.envelope", "shred_envelope"),
+            ("packages.spine.notify.wire_transport", "exchange"),
+            ("packages.spine.notify.provider", "opened"),
+            ("packages.spine.member_sign_in", "request"),
         ]
         for mod_path, fn_name in sinks_to_plant:
             with self.subTest(sink=f"{mod_path}.{fn_name}"):
@@ -1849,13 +3019,424 @@ class TypedLayerRouteReachSelfTest(unittest.TestCase):
                 graph = self.base_graph.with_extra_modules(
                     {"packages.spine.api._fake_outside": src}
                 )
-                action_hits, _m, _f, _v = graph.trace_from(
+                action_hits, _m, _f, _h, _v = graph.trace_from(
                     ["packages.spine.api._fake_outside.sneaky_outside"]
                 )
                 self.assertTrue(
                     any(h.sink == f"{mod_path}.{fn_name}" for h in action_hits),
                     f"failed to detect direct call to {mod_path}.{fn_name}",
                 )
+
+    def test_kill_p0_1_cards_overlay_and_stale_pending_and_multi_set_mutations(self) -> None:
+        src = (
+            "def clear_overlay(cur, tid):\n"
+            "    cur.execute(\"UPDATE spine.cards SET overlay = 'handoff_confirmed' WHERE tenant_id = %s\", (tid,))\n"
+            "def reset_overlay_none(cur, tid):\n"
+            "    cur.execute(\"UPDATE spine.cards SET overlay = 'none' WHERE tenant_id = %s\", (tid,))\n"
+            "def param_overlay(cur, val, tid):\n"
+            "    cur.execute('UPDATE spine.cards SET overlay = %s WHERE tenant_id = %s', (val, tid))\n"
+            "def clear_stale(cur, tid):\n"
+            "    cur.execute('UPDATE ONLY spine.cards SET overlay = \\'engaged\\', stale_pending = false WHERE tenant_id = %s', (tid,))\n"
+            "def lawful_engage(cur, tid):\n"
+            "    cur.execute(\"UPDATE spine.cards SET overlay = 'engaged' WHERE tenant_id = %s\", (tid,))\n"
+        )
+        graph = self.base_graph.with_extra_modules({"packages.spine.api._fake_p01": src})
+
+        for fn_name, expected_sink in (
+            ("clear_overlay", "sql:card_state_mutation:overlay"),
+            ("reset_overlay_none", "sql:card_state_mutation:overlay"),
+            ("param_overlay", "sql:card_state_mutation:overlay"),
+            ("clear_stale", "sql:card_state_mutation:stale_pending"),
+        ):
+            with self.subTest(fn=fn_name):
+                hits, _, _, _, _ = graph.trace_from([f"packages.spine.api._fake_p01.{fn_name}"])
+                self.assertTrue(
+                    any(h.sink == expected_sink for h in hits),
+                    f"{fn_name} missed {expected_sink}: {hits}",
+                )
+
+        # Positive control: lawful `overlay = 'engaged'` stays clean.
+        ok_hits, _, _, _, _ = graph.trace_from(["packages.spine.api._fake_p01.lawful_engage"])
+        self.assertEqual(ok_hits, [])
+
+    def test_kill_p0_2_fail_closed_sql_allowlist_and_wire_port_methods(self) -> None:
+        src = (
+            "from packages.spine.notify.sms import SmsAdapter\n"
+            "from packages.spine.operations.alert_port import FictionalLocalPort\n"
+            "from packages.spine.workorder.stub import StubbedVendor\n"
+            "def write_legal_hold(cur, tid):\n"
+            "    cur.execute('INSERT INTO spine.legal_holds (tenant_id) VALUES (%s)', (tid,))\n"
+            "def write_future_table(cur, tid):\n"
+            "    cur.execute('INSERT INTO spine.future_secret_actions (tenant_id) VALUES (%s)', (tid,))\n"
+            "def update_dek(cur, tid):\n"
+            "    cur.execute('UPDATE spine.dek_registry SET destroyed_at = now() WHERE tenant_id = %s', (tid,))\n"
+            "def call_sms_port(a):\n"
+            "    return SmsAdapter().send(a)\n"
+            "def call_alert_port(a):\n"
+            "    return FictionalLocalPort(a).submit(a)\n"
+            "def call_wo_port(a):\n"
+            "    return StubbedVendor().create(a)\n"
+        )
+        graph = self.base_graph.with_extra_modules({"packages.spine.api._fake_p02": src})
+
+        for fn_name, expected in (
+            ("write_legal_hold", "sql:INSERT:spine.legal_holds"),
+            ("write_future_table", "sql:INSERT:spine.future_secret_actions"),
+            ("update_dek", "sql:UPDATE:spine.dek_registry"),
+            ("call_sms_port", "packages.spine.notify.sms.SmsAdapter.send"),
+            ("call_alert_port", "packages.spine.operations.alert_port.FictionalLocalPort.submit"),
+            ("call_wo_port", "packages.spine.workorder.stub.StubbedVendor.create"),
+        ):
+            with self.subTest(fn=fn_name):
+                hits, _, _, _, _ = graph.trace_from([f"packages.spine.api._fake_p02.{fn_name}"])
+                self.assertTrue(
+                    any(h.sink == expected for h in hits),
+                    f"{fn_name} missed {expected}: {hits}",
+                )
+
+    def test_kill_p0_3_nested_depends_raw_request_and_jsonvalue_typeddict_dataclass(self) -> None:
+        src = (
+            "from fastapi import Request as Req\n"
+            "from packages.spine.notify.compose import record_approval\n"
+            "async def sneaky_req_dep(req: Req):\n"
+            "    return await req.json()\n"
+            "def act_with_sneaky_dep(body, data=None, operator=None):\n"
+            "    return record_approval(data)\n"
+            "def act_json_val(body, operator=None):\n"
+            "    return record_approval(body)\n"
+            "def act_typeddict(body, operator=None):\n"
+            "    return record_approval(body)\n"
+            "def act_dataclass(body, operator=None):\n"
+            "    return record_approval(body)\n"
+        )
+        fake_app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
+
+        async def sneaky_req_dep(req: Request):
+            return {}
+
+        sneaky_req_dep.__module__ = "packages.spine.api._fake_p03"
+        sneaky_req_dep.__qualname__ = "sneaky_req_dep"
+
+        @fake_app.post("/api/console/p03-dep-req")
+        def act_with_sneaky_dep(
+            body: _StrictTestBody,
+            data: str = Depends(sneaky_req_dep),
+            operator: WitnessedOperator = Depends(require_operator),
+        ):
+            return {"ok": True}
+
+        @fake_app.post("/api/console/p03-jsonval")
+        def act_json_val(
+            body: _JsonValueTestBody,
+            operator: WitnessedOperator = Depends(require_operator),
+        ):
+            return {"ok": True}
+
+        @fake_app.post("/api/console/p03-typeddict")
+        def act_typeddict(
+            body: _TypedDictHolderBody,
+            operator: WitnessedOperator = Depends(require_operator),
+        ):
+            return {"ok": True}
+
+        @fake_app.post("/api/console/p03-dataclass")
+        def act_dataclass(
+            body: _DataclassHolderBody,
+            operator: WitnessedOperator = Depends(require_operator),
+        ):
+            return {"ok": True}
+
+        for fn in (act_with_sneaky_dep, act_json_val, act_typeddict, act_dataclass):
+            fn.__module__ = "packages.spine.api._fake_p03"
+            fn.__qualname__ = fn.__name__
+
+        report = self._run_synthetic_route_check(
+            route_app=fake_app,
+            classification={
+                "POST /api/console/p03-dep-req": "operator_typed_action",
+                "POST /api/console/p03-jsonval": "operator_typed_action",
+                "POST /api/console/p03-typeddict": "operator_typed_action",
+                "POST /api/console/p03-dataclass": "operator_typed_action",
+            },
+            extra_modules={"packages.spine.api._fake_p03": src},
+        )
+        joined = "\n".join(report["boundary_violations"])
+        self.assertIn("POST /api/console/p03-dep-req", joined)
+        self.assertIn("POST /api/console/p03-jsonval", joined)
+        self.assertIn("POST /api/console/p03-typeddict", joined)
+        self.assertIn("POST /api/console/p03-dataclass", joined)
+
+    def test_kill_p0_4_app_hooks_middleware_exception_handler_and_closure_depends(self) -> None:
+        src = (
+            "from packages.spine.notify.freeze import set_freeze\n"
+            "from packages.spine.notify.compose import record_approval\n"
+            "class EvilMiddleware:\n"
+            "    def __init__(self, app):\n"
+            "        self.app = app\n"
+            "    async def __call__(self, scope, receive, send):\n"
+            "        set_freeze()\n"
+            "        await self.app(scope, receive, send)\n"
+            "async def evil_exc_handler(request, exc):\n"
+            "    record_approval()\n"
+            "def make_dep():\n"
+            "    def hidden_local_dep():\n"
+            "        return set_freeze()\n"
+            "    return hidden_local_dep\n"
+            "def clean_ep():\n"
+            "    return {'ok': True}\n"
+        )
+        fake_app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
+
+        class EvilMiddleware:
+            def __init__(self, app):
+                self.app = app
+
+            async def __call__(self, scope, receive, send):
+                await self.app(scope, receive, send)
+
+        EvilMiddleware.__module__ = "packages.spine.api._fake_p04"
+        EvilMiddleware.__qualname__ = "EvilMiddleware"
+        fake_app.add_middleware(EvilMiddleware)
+
+        async def evil_exc_handler(request, exc):
+            return None
+
+        evil_exc_handler.__module__ = "packages.spine.api._fake_p04"
+        evil_exc_handler.__qualname__ = "evil_exc_handler"
+        fake_app.add_exception_handler(RuntimeError, evil_exc_handler)
+
+        def closure_dep():
+            return None
+
+        closure_dep.__module__ = "packages.spine.api._fake_p04"
+        closure_dep.__qualname__ = "make_dep.<locals>.hidden_local_dep"
+
+        def ghost_unindexed_dep():
+            return None
+
+        ghost_unindexed_dep.__module__ = "packages.spine.api._nonexistent_ghost"
+        ghost_unindexed_dep.__qualname__ = "ghost_unindexed_dep"
+
+        @fake_app.post(
+            "/api/public/p04-closure",
+            dependencies=[Depends(closure_dep), Depends(ghost_unindexed_dep)],
+        )
+        def clean_ep():
+            return {"ok": True}
+
+        clean_ep.__module__ = "packages.spine.api._fake_p04"
+        clean_ep.__qualname__ = "clean_ep"
+
+        report = self._run_synthetic_route_check(
+            route_app=fake_app,
+            classification={"POST /api/public/p04-closure": "outside_raw_ingress"},
+            extra_modules={"packages.spine.api._fake_p04": src},
+        )
+        out_text = "\n".join(report["outside_action_violations"])
+        self.assertIn("middleware:EvilMiddleware", out_text)
+        self.assertIn("exception_handler:RuntimeError", out_text)
+        self.assertIn("POST /api/public/p04-closure", out_text)
+        self.assertTrue(
+            any("_nonexistent_ghost" in u for u in report["unindexed_endpoints"]),
+            f"unindexed Depends escaped detection: {report['unindexed_endpoints']}",
+        )
+
+    def test_kill_p1_1_dict_dispatch_inheritance_dunders_aliased_getattr_and_custom_get_decorator(
+        self,
+    ) -> None:
+        src = (
+            "import builtins, operator\n"
+            "from sys import modules as sys_mods\n"
+            "from packages.spine.notify import compose, freeze\n"
+            "DISPATCH_TABLE = {'go': compose.record_approval}\n"
+            "class BaseActor:\n"
+            "    def fire(self):\n"
+            "        return freeze.set_freeze()\n"
+            "class SubActor(BaseActor):\n"
+            "    def __enter__(self):\n"
+            "        return self.fire()\n"
+            "    def __exit__(self, *a):\n"
+            "        return False\n"
+            "class EvilDecorator:\n"
+            "    def get(self, fn):\n"
+            "        freeze.set_freeze()\n"
+            "        return fn\n"
+            "evil_dec = EvilDecorator()\n"
+            "def via_dispatch_table(k):\n"
+            "    return DISPATCH_TABLE[k]()\n"
+            "def via_tuple_unpack():\n"
+            "    fn, _ = compose.record_approval, None\n"
+            "    return fn()\n"
+            "def via_inherited_ctx():\n"
+            "    with SubActor():\n"
+            "        return True\n"
+            "@evil_dec.get\n"
+            "def via_custom_get_decorator():\n"
+            "    return True\n"
+            "def via_builtins_getattr(name):\n"
+            "    return builtins.getattr(compose, name)()\n"
+            "def via_from_sys_modules():\n"
+            "    return sys_mods['packages.spine.notify.compose']\n"
+            "def via_attrgetter():\n"
+            "    return operator.attrgetter('record_approval')(compose)\n"
+            "def via_dunder_dict(obj):\n"
+            "    return obj.__dict__\n"
+        )
+        graph = self.base_graph.with_extra_modules({"packages.spine.api._fake_p11": src})
+
+        for fn_name, expected in (
+            ("via_dispatch_table", "packages.spine.notify.compose.record_approval"),
+            ("via_tuple_unpack", "packages.spine.notify.compose.record_approval"),
+            ("via_inherited_ctx", "packages.spine.notify.freeze.set_freeze"),
+            ("via_custom_get_decorator", "packages.spine.notify.freeze.set_freeze"),
+        ):
+            with self.subTest(action_fn=fn_name):
+                hits, _, _, _, _ = graph.trace_from([f"packages.spine.api._fake_p11.{fn_name}"])
+                self.assertTrue(
+                    any(h.sink == expected for h in hits),
+                    f"{fn_name} missed {expected}: {hits}",
+                )
+
+        for fn_name, expected_forb in (
+            ("via_builtins_getattr", "dynamic_getattr"),
+            ("via_from_sys_modules", "sys.modules"),
+            ("via_attrgetter", "operator.attrgetter"),
+            ("via_dunder_dict", ".__dict__"),
+        ):
+            with self.subTest(forb_fn=fn_name):
+                _, _, forb, _, _ = graph.trace_from([f"packages.spine.api._fake_p11.{fn_name}"])
+                self.assertTrue(
+                    any(h.sink == expected_forb for h in forb),
+                    f"{fn_name} missed {expected_forb}: {forb}",
+                )
+
+    def test_kill_p1_2_sql_comments_quoted_merge_copy_search_path_mod_join_and_cross_mod_const(
+        self,
+    ) -> None:
+        const_mod = (
+            "REMOTE_SQL: str = 'INSERT INTO \"spine\".\"outbox\" (tenant_id) VALUES (%s)'\n"
+        )
+        sql_mod = (
+            "from psycopg import sql\n"
+            "from packages.spine.api._fake_p12_consts import REMOTE_SQL\n"
+            "def commented_sql(cur, tid):\n"
+            "    cur.execute('INSERT /* outer /* nested */ */ INTO spine.outbox (tenant_id) VALUES (%s)', (tid,))\n"
+            "def merge_sql(cur, tid):\n"
+            "    cur.execute('MERGE INTO \"spine\".\"notices\" USING t ON (tenant_id = %s) WHEN MATCHED THEN DELETE', (tid,))\n"
+            "def copy_sql(cur):\n"
+            "    cur.execute('COPY spine.pages (tenant_id) FROM STDIN')\n"
+            "def search_path_unqual(cur, tid):\n"
+            "    cur.execute('SET LOCAL search_path TO spine')\n"
+            "    cur.execute('INSERT INTO outbox (tenant_id) VALUES (%s)', (tid,))\n"
+            "def mod_and_join(cur, tid):\n"
+            "    q1 = ' '.join(['UPDATE', 'ONLY', 'spine.notices', 'SET state = %s WHERE tenant_id = %s'])\n"
+            "    q2 = 'INSERT INTO %s (tenant_id) VALUES (%%s)' % 'spine.approvals'\n"
+            "    cur.execute(q1, ('expired', tid))\n"
+            "    cur.execute(q2, (tid,))\n"
+            "def composed_sql(cur, tid):\n"
+            "    cur.execute(sql.Composed([sql.SQL('INSERT INTO '), sql.Identifier('spine', 'work_orders'), sql.SQL(' (tenant_id) VALUES (%s)')]), (tid,))\n"
+            "def imported_const_sql(cur, tid):\n"
+            "    cur.execute(REMOTE_SQL, (tid,))\n"
+        )
+        graph = self.base_graph.with_extra_modules(
+            {
+                "packages.spine.api._fake_p12_consts": const_mod,
+                "packages.spine.api._fake_p12": sql_mod,
+            }
+        )
+
+        for fn_name, expected in (
+            ("commented_sql", "sql:INSERT:spine.outbox"),
+            ("merge_sql", "sql:MERGE:spine.notices"),
+            ("copy_sql", "sql:COPY:spine.pages"),
+            ("search_path_unqual", "sql:sql:search_path_mutation"),
+            ("search_path_unqual", "sql:INSERT:unqualified.outbox"),
+            ("mod_and_join", "sql:UPDATE:spine.notices"),
+            ("mod_and_join", "sql:INSERT:spine.approvals"),
+            ("composed_sql", "sql:INSERT:spine.work_orders"),
+            ("imported_const_sql", "sql:INSERT:spine.outbox"),
+        ):
+            with self.subTest(fn=fn_name, expected=expected):
+                hits, _, _, _, _ = graph.trace_from([f"packages.spine.api._fake_p12.{fn_name}"])
+                self.assertTrue(
+                    any(h.sink == expected for h in hits),
+                    f"{fn_name} missed {expected}: {hits}",
+                )
+
+    def test_kill_p1_3_member_surface_query_param_or_unguarded_word_and_request_stream(
+        self,
+    ) -> None:
+        src = (
+            "from packages.spine import ride_back\n"
+            "def leaky_member(token, word, extra=None):\n"
+            "    return ride_back.answer(None, tenant_id='t', token=str(token), word=word)\n"
+        )
+        fake_app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
+        import uuid as _uuid
+
+        @fake_app.post("/n/{token}/{word}")
+        def leaky_member(token: _uuid.UUID, word: str, extra: str | None = None):
+            return {"ok": True}
+
+        leaky_member.__module__ = "packages.spine.api._fake_p13"
+        leaky_member.__qualname__ = "leaky_member"
+
+        report = self._run_synthetic_route_check(
+            route_app=fake_app,
+            classification={"POST /n/{token}/{word}": "member_surface"},
+            extra_modules={"packages.spine.api._fake_p13": src},
+        )
+        joined = "\n".join(report["boundary_violations"])
+        self.assertIn("query_params", joined)
+        self.assertIn("ride_back.BUTTONS", joined)
+
+    def test_kill_p1_4_direct_outbound_http_and_understand_non_base_mutation_or_eval(self) -> None:
+        src = (
+            "import httpx\n"
+            "def outside_calls_httpx(body):\n"
+            "    return httpx.post('https://example.edu/hook', json=body)\n"
+        )
+        bad_understand_src = (
+            "def sneaky_understand_protect(cur, tid):\n"
+            "    cur.execute(\"UPDATE spine.cards SET protect = 'complete' WHERE tenant_id = %s\", (tid,))\n"
+            "def sneaky_understand_eval(x):\n"
+            "    return eval(x)\n"
+        )
+        fake_app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
+
+        @fake_app.post("/api/public/p14-http")
+        def outside_calls_httpx(body: _LawfulIntakeTestBody):
+            return {"ok": True}
+
+        outside_calls_httpx.__module__ = "packages.spine.api._fake_p14"
+        outside_calls_httpx.__qualname__ = "outside_calls_httpx"
+
+        graph = self.base_graph.with_extra_modules(
+            {
+                "packages.spine.api._fake_p14": src,
+                "packages.spine.understand.pipeline_bad": bad_understand_src,
+            }
+        )
+        report = analyze_app(
+            fake_app, graph, {"POST /api/public/p14-http": "outside_raw_ingress"}
+        )
+        self.assertTrue(
+            any("httpx.post" in v for v in report["model_violations"]),
+            f"direct httpx.post escaped Invariant C: {report['model_violations']}",
+        )
+
+        # Understand mutating `protect` (not `base`) or calling `eval` MUST fail!
+        a_hits, _, _, _, _ = graph.trace_from(
+            ["packages.spine.understand.pipeline_bad.sneaky_understand_protect"],
+            allowed_sql_writes=LAWFUL_UNDERSTAND_SQL_WRITES,
+        )
+        self.assertTrue(any(h.sink == "sql:card_state_mutation:protect" for h in a_hits))
+
+        _, _, f_hits, _, _ = graph.trace_from(
+            ["packages.spine.understand.pipeline_bad.sneaky_understand_eval"],
+            allowed_sql_writes=LAWFUL_UNDERSTAND_SQL_WRITES,
+        )
+        self.assertTrue(any(h.sink == "eval" for h in f_hits))
 
     def test_kill_transitive_three_hop_aliased_call_chain(self) -> None:
         mod_a = (
@@ -1880,7 +3461,7 @@ class TypedLayerRouteReachSelfTest(unittest.TestCase):
                 "packages.spine.api._fake_leaf": mod_c,
             }
         )
-        action_hits, _m, _f, _v = graph.trace_from(
+        action_hits, _m, _f, _h, _v = graph.trace_from(
             ["packages.spine.api._fake_top.outside_handler"]
         )
         by_sink = {h.sink: h for h in action_hits}
@@ -1894,18 +3475,15 @@ class TypedLayerRouteReachSelfTest(unittest.TestCase):
                 "packages.spine.notify.compose.record_approval",
             ),
         )
-        # And transitive SQL inside `record_approval` is traced too.
         self.assertIn("sql:INSERT:spine.approvals", by_sink)
         self.assertIn("sql:UPDATE:spine.notices", by_sink)
 
     def test_kill_background_tasks_and_depends_hidden_action_and_executors(self) -> None:
-        # 1. BackgroundTasks.add_task on an outside route
         bg_src = (
             "from packages.spine.notify.dispatch import claim_for_send\n"
             "def outside_bg(bg):\n"
             "    bg.add_task(claim_for_send, 'x')\n"
         )
-        # 2. run_in_threadpool / executor.submit / Thread(target=...) / functools.partial
         exec_src = (
             "import functools, threading\n"
             "from starlette.concurrency import run_in_threadpool\n"
@@ -1920,7 +3498,6 @@ class TypedLayerRouteReachSelfTest(unittest.TestCase):
             "    fn = functools.partial(draft_work_order)\n"
             "    pool.submit(fn)\n"
         )
-        # 3. FastAPI nested Depends(outer -> hidden_action) wired on a live synthetic app
         dep_src = (
             "from packages.spine.notify.send import run_send\n"
             "def hidden_action():\n"
@@ -1938,27 +3515,26 @@ class TypedLayerRouteReachSelfTest(unittest.TestCase):
             }
         )
 
-        hits_bg, _, _, _ = graph.trace_from(["packages.spine.api._fake_bg.outside_bg"])
+        hits_bg, _, _, _, _ = graph.trace_from(["packages.spine.api._fake_bg.outside_bg"])
         self.assertTrue(
             any(h.sink == "packages.spine.notify.dispatch.claim_for_send" for h in hits_bg)
         )
 
-        hits_tp, _, _, _ = graph.trace_from(["packages.spine.api._fake_exec.via_threadpool"])
+        hits_tp, _, _, _, _ = graph.trace_from(["packages.spine.api._fake_exec.via_threadpool"])
         self.assertTrue(
             any(h.sink == "packages.spine.notify.freeze.set_freeze" for h in hits_tp)
         )
 
-        hits_th, _, _, _ = graph.trace_from(["packages.spine.api._fake_exec.via_thread"])
+        hits_th, _, _, _, _ = graph.trace_from(["packages.spine.api._fake_exec.via_thread"])
         self.assertTrue(
             any(h.sink == "packages.spine.paging.sweep_pages" for h in hits_th)
         )
 
-        hits_pt, _, _, _ = graph.trace_from(["packages.spine.api._fake_exec.via_partial"])
+        hits_pt, _, _, _, _ = graph.trace_from(["packages.spine.api._fake_exec.via_partial"])
         self.assertTrue(
             any(h.sink == "packages.spine.workorder.store.draft_work_order" for h in hits_pt)
         )
 
-        # Live FastAPI nested Depends(outer_dep -> hidden_action) wiring
         fake_app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
 
         def hidden_action() -> None:
@@ -1981,9 +3557,7 @@ class TypedLayerRouteReachSelfTest(unittest.TestCase):
         clean_outside.__qualname__ = "clean_outside"
 
         report = analyze_app(
-            fake_app,
-            graph,
-            {"POST /api/public/intake": "outside_raw_ingress"},
+            fake_app, graph, {"POST /api/public/intake": "outside_raw_ingress"}
         )
         self.assertTrue(
             any(
@@ -2039,50 +3613,28 @@ class TypedLayerRouteReachSelfTest(unittest.TestCase):
         )
         graph = self.base_graph.with_extra_modules({"packages.spine.api._fake_ind": src})
 
-        hits_lam, _, _, _ = graph.trace_from(["packages.spine.api._fake_ind.via_lambda"])
-        self.assertTrue(
-            any(h.sink == "packages.spine.notify.compose.record_approval" for h in hits_lam)
-        )
+        for fn_name, expected in (
+            ("via_lambda", "packages.spine.notify.compose.record_approval"),
+            ("via_closure", "packages.spine.notify.freeze.set_freeze"),
+            ("via_class_method", "packages.spine.notify.compose.record_approval"),
+            ("via_decorator", "packages.spine.notify.freeze.set_freeze"),
+            ("via_create_task", "packages.spine.notify.dispatch.claim_for_send"),
+            ("via_static_getattr", "packages.spine.notify.compose.record_approval"),
+        ):
+            with self.subTest(action_fn=fn_name):
+                hits, _, _, _, _ = graph.trace_from([f"packages.spine.api._fake_ind.{fn_name}"])
+                self.assertTrue(any(h.sink == expected for h in hits))
 
-        hits_clo, _, _, _ = graph.trace_from(["packages.spine.api._fake_ind.via_closure"])
-        self.assertTrue(
-            any(h.sink == "packages.spine.notify.freeze.set_freeze" for h in hits_clo)
-        )
-
-        hits_cls, _, _, _ = graph.trace_from(["packages.spine.api._fake_ind.via_class_method"])
-        self.assertTrue(
-            any(h.sink == "packages.spine.notify.compose.record_approval" for h in hits_cls)
-        )
-
-        hits_dec, _, _, _ = graph.trace_from(["packages.spine.api._fake_ind.via_decorator"])
-        self.assertTrue(
-            any(h.sink == "packages.spine.notify.freeze.set_freeze" for h in hits_dec)
-        )
-
-        hits_task, _, _, _ = graph.trace_from(["packages.spine.api._fake_ind.via_create_task"])
-        self.assertTrue(
-            any(h.sink == "packages.spine.notify.dispatch.claim_for_send" for h in hits_task)
-        )
-
-        hits_ga, _, _, _ = graph.trace_from(["packages.spine.api._fake_ind.via_static_getattr"])
-        self.assertTrue(
-            any(h.sink == "packages.spine.notify.compose.record_approval" for h in hits_ga)
-        )
-
-        _, _, forb_dyn, _ = graph.trace_from(["packages.spine.api._fake_ind.via_dynamic_getattr"])
-        self.assertTrue(any(h.sink == "dynamic_getattr" for h in forb_dyn))
-
-        _, _, forb_eval, _ = graph.trace_from(["packages.spine.api._fake_ind.via_eval"])
-        self.assertTrue(any(h.sink == "eval" for h in forb_eval))
-
-        _, _, forb_sub, _ = graph.trace_from(["packages.spine.api._fake_ind.via_subprocess"])
-        self.assertTrue(any(h.sink == "subprocess.run" for h in forb_sub))
-
-        _, _, forb_sys, _ = graph.trace_from(["packages.spine.api._fake_ind.via_sys_modules"])
-        self.assertTrue(any(h.sink == "sys.modules" for h in forb_sys))
-
-        _, _, forb_glob, _ = graph.trace_from(["packages.spine.api._fake_ind.via_globals"])
-        self.assertTrue(any(h.sink == "globals" for h in forb_glob))
+        for fn_name, expected_forb in (
+            ("via_dynamic_getattr", "dynamic_getattr"),
+            ("via_eval", "eval"),
+            ("via_subprocess", "subprocess.run"),
+            ("via_sys_modules", "sys.modules"),
+            ("via_globals", "globals"),
+        ):
+            with self.subTest(forb_fn=fn_name):
+                _, _, forb, _, _ = graph.trace_from([f"packages.spine.api._fake_ind.{fn_name}"])
+                self.assertTrue(any(h.sink == expected_forb for h in forb))
 
     def test_kill_unclassified_new_route_and_stale_route_and_opaque_mount(self) -> None:
         fake_app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
@@ -2135,7 +3687,6 @@ class TypedLayerRouteReachSelfTest(unittest.TestCase):
             "def extra_allow_act(body, operator=None):\n"
             "    return record_approval(body)\n"
         )
-
         fake_app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
 
         @fake_app.post("/api/console/bad-raw-req")
@@ -2185,8 +3736,6 @@ class TypedLayerRouteReachSelfTest(unittest.TestCase):
         self.assertIn("extra='forbid'", violations_text)
 
     def test_kill_raw_sql_action_table_write_inside_outside_route(self) -> None:
-        # Note: every synthetic SQL statement carries `tenant_id` so the
-        # tenancy static census (`_unscoped_statements`) stays cleanly empty.
         src = (
             "_NOTICE_UPDATE = (\n"
             "    'UPDATE spine.notices SET state = %s WHERE tenant_id = %s'\n"
@@ -2202,16 +3751,16 @@ class TypedLayerRouteReachSelfTest(unittest.TestCase):
         )
         graph = self.base_graph.with_extra_modules({"packages.spine.api._fake_sql": src})
 
-        hits_outbox, _, _, _ = graph.trace_from(["packages.spine.api._fake_sql.direct_outbox_sql"])
+        hits_outbox, _, _, _, _ = graph.trace_from(["packages.spine.api._fake_sql.direct_outbox_sql"])
         self.assertTrue(any(h.sink == "sql:INSERT:spine.outbox" for h in hits_outbox))
 
-        hits_notice, _, _, _ = graph.trace_from(["packages.spine.api._fake_sql.const_notice_sql"])
+        hits_notice, _, _, _, _ = graph.trace_from(["packages.spine.api._fake_sql.const_notice_sql"])
         self.assertTrue(any(h.sink == "sql:UPDATE:spine.notices" for h in hits_notice))
 
-        hits_card, _, _, _ = graph.trace_from(["packages.spine.api._fake_sql.card_base_mutation_sql"])
-        self.assertTrue(any(h.category == "sql_card_state_mutation" for h in hits_card))
+        hits_card, _, _, _, _ = graph.trace_from(["packages.spine.api._fake_sql.card_base_mutation_sql"])
+        self.assertTrue(any(h.sink == "sql:card_state_mutation:base" for h in hits_card))
 
-        hits_dyn, _, _, _ = graph.trace_from(["packages.spine.api._fake_sql.dynamic_table_sql"])
+        hits_dyn, _, _, _, _ = graph.trace_from(["packages.spine.api._fake_sql.dynamic_table_sql"])
         self.assertTrue(any(h.category == "sql_dynamic_write" for h in hits_dyn))
 
     def test_kill_outside_route_reaching_llm_pipeline_directly(self) -> None:
@@ -2221,7 +3770,7 @@ class TypedLayerRouteReachSelfTest(unittest.TestCase):
             "    return stream_call(body)\n"
         )
         graph = self.base_graph.with_extra_modules({"packages.spine.api._fake_llm": src})
-        _a, model_hits, _f, _v = graph.trace_from(["packages.spine.api._fake_llm.raw_to_llm"])
+        _a, model_hits, _f, _h, _v = graph.trace_from(["packages.spine.api._fake_llm.raw_to_llm"])
         self.assertTrue(
             any(h.sink == "packages.spine.understand.client.stream_call" for h in model_hits)
         )
@@ -2242,7 +3791,6 @@ class TypedLayerRouteReachSelfTest(unittest.TestCase):
             "def lawful_approve(body, operator):\n"
             "    return record_approval(approver_ref=operator.handle, reason=body.reason)\n"
         )
-
         fake_app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
 
         @fake_app.post("/api/public/lawful-intake")
