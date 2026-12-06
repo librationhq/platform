@@ -76,9 +76,14 @@ class StoreHoldAPI(unittest.TestCase):
                                      'constraint': exc.diag.constraint_name})
                 raise
 
+        [shown] = [n for n in self.client.get(
+            f'/api/console/cards/{card}/notices').json()['notices']
+            if n['notice_id'] == notice]
         with patch.object(console_api, 'record_approval', enclosing_act):
-            response = self.client.post(f'/api/console/notices/{notice}/approve',
-                                        json={'reason': 'fictional private reason'})
+            response = self.client.post(
+                f'/api/console/notices/{notice}/approve',
+                json={'reason': 'fictional private reason',
+                      'words_sha256': shown['words']['words_sha256']})
         after = self._snapshot(card)
         print('STORE_API', json.dumps({'serial': serial, 'status': response.status_code,
               'body': response.text, 'database_errors': observations,

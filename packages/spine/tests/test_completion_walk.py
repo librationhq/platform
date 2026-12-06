@@ -1489,7 +1489,9 @@ class CompletionWalk(unittest.TestCase):
             self):
         card, notice = self.need("a_card", "a_notice")
         act = f"/api/console/notices/{notice}/approve"
-        body = {"reason": "the people who use this entrance must be told"}
+        [shown] = [n for n in self.notices(card) if n["notice_id"] == notice]
+        body = {"reason": "the people who use this entrance must be told",
+                "words_sha256": shown["words"]["words_sha256"]}
         nobody = self.TestClient(self.app)
         self.addCleanup(nobody.close)
         self.assertEqual(nobody.post(act, json=body).status_code, 401)
@@ -1541,9 +1543,11 @@ class CompletionWalk(unittest.TestCase):
         card, notice = self.need("a_card", "a_notice")
         phones = {ref: len(self.carrier.phone(p))
                   for ref, p in case.PHONE.items()}
+        [shown] = [n for n in self.notices(card) if n["notice_id"] == notice]
         r = self.seat(case.APPROVER).post(
             f"/api/console/notices/{notice}/approve",
-            json={"reason": "the people who use this entrance must be told"})
+            json={"reason": "the people who use this entrance must be told",
+                  "words_sha256": shown["words"]["words_sha256"]})
         self.assertEqual(r.status_code, 200, r.text)
         self.beat()
         # each phone, at the stand-in carrier: what arrived with this send
@@ -1968,7 +1972,8 @@ class CompletionWalk(unittest.TestCase):
         notice = draft["notice_id"]
         approved = self.seat(case.APPROVER).post(
             f"/api/console/notices/{notice}/approve",
-            json={"reason": "the people at the west door must know"})
+            json={"reason": "the people at the west door must know",
+                  "words_sha256": draft["words"]["words_sha256"]})
         self.assertEqual(approved.status_code, 200, approved.text)
         self.case["d_notice"] = notice
         phones = {ref: len(self.carrier.phone(p))
@@ -2369,9 +2374,11 @@ class CompletionWalk(unittest.TestCase):
         written). ~~EXPECTED_FAILURE~~ kept since #636's cure, so no longer
         marked."""
         card, draft = self.need("b_card", "b_draft")
+        [shown] = [n for n in self.notices(card) if n["notice_id"] == draft]
         signed = self.seat(case.ASSIGNEE).post(
             f"/api/console/notices/{draft}/approve",
-            json={"reason": "approving from the assignee's seat"})
+            json={"reason": "approving from the assignee's seat",
+                  "words_sha256": shown["words"]["words_sha256"]})
         state = [n["state"] for n in self.notices(card)
                  if n["notice_id"] == draft]
         # the answer is true of the state it leaves

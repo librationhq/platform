@@ -119,8 +119,15 @@ class CorrectionPagesTheDeclared(unittest.TestCase):
 
     def _approve(self, notice):
         self._sign_in()
+        [(card,)] = self._sql(
+            "SELECT card_id::text FROM spine.notices WHERE tenant_id=%s "
+            "AND notice_id=%s", (T1, notice))
+        [shown] = [n for n in self.client.get(
+            f"/api/console/cards/{card}/notices").json()["notices"]
+            if n["notice_id"] == notice]
         r = self.client.post(f"/api/console/notices/{notice}/approve",
-                             json={"reason": "the hall must be told"})
+                             json={"reason": "the hall must be told",
+                                   "words_sha256": shown["words"]["words_sha256"]})
         assert r.status_code == 200, r.text
 
     def _confess(self):

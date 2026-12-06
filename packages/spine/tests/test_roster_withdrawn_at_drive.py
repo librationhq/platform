@@ -196,8 +196,16 @@ class RosterWithdrawnAtDrive(unittest.TestCase):
 
     def _approve(self, notice):
         self._sign_in()
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT card_id::text FROM spine.notices WHERE "
+                        "tenant_id = %s AND notice_id = %s", (T1, notice))
+            card = cur.fetchone()[0]
+        [shown] = [n for n in self.client.get(
+            f"/api/console/cards/{card}/notices").json()["notices"]
+            if n["notice_id"] == notice]
         r = self.client.post(f"/api/console/notices/{notice}/approve",
-                             json={"reason": "the outage affects this hall"})
+                             json={"reason": "the outage affects this hall",
+                                   "words_sha256": shown["words"]["words_sha256"]})
         self.assertEqual(r.status_code, 200, r.text)
 
     def _beat(self, clock, phones=None, mail=None):

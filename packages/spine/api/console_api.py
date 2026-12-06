@@ -230,9 +230,7 @@ from typing import Annotated, Literal
 
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import (
-    AwareDatetime, BaseModel, ConfigDict, Field, field_validator,
-    model_validator)
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
 
 from packages.spine import access, ride_back
 from packages.spine.appeal import (
@@ -1947,9 +1945,7 @@ def console_resolve_notice(
 _WORDS_SHA256 = re.compile(r"^[0-9a-fA-F]{64}$")
 
 
-def _optional_words_sha256(value: str | None) -> str | None:
-    if value is None:
-        return None
+def _required_words_sha256(value: str) -> str:
     if not _WORDS_SHA256.fullmatch(value):
         raise ValueError(
             "words_sha256 must be a 64-character hexadecimal SHA-256 digest "
@@ -1959,7 +1955,7 @@ def _optional_words_sha256(value: str | None) -> str | None:
 
 # ── THE COVENANT-CENTRAL ACT — hold-to-sign (the approval's named human) ─────
 class ApproveIn(BaseModel):
-    """The approve body — a REASON, plus optional `words_sha256` (#493).
+    """The approve body — a REASON and the reviewed `words_sha256` (#493).
 
     **THE APPROVER IS NOT HERE AND CANNOT BE.** That is the whole point of
     this route: `record_approval` has always taken `approver_ref` as an
@@ -1971,26 +1967,17 @@ class ApproveIn(BaseModel):
     someone else is the reinterpretation the covenant distrusts (`WithdrawIn`'s
     posture, and `session.py::LoginIn`'s).
 
-    `words_sha256` is optional so standing API/floor callers sending only a
-    reason stay compatible; when provided (the console always sends it from
-    `NoticeWords.words_sha256`), `record_approval` verifies it under the
-    notice lock and refuses stale words with 409 before writing anything.
+    `words_sha256` is strictly required (64-char hex SHA-256 of the rendered
+    notice words read from `NoticeWords.words_sha256`): omitting it, sending
+    `null`, or sending a malformed digest fails closed with 422 before opening
+    the database, and a stale digest is refused under the notice lock with 409
+    before writing anything.
     """
     model_config = ConfigDict(extra="forbid")
     reason: str = Field(min_length=1, max_length=2000)
-    words_sha256: str | None = Field(default=None)
+    words_sha256: str = Field(min_length=64, max_length=64)
     _plain = field_validator("reason")(_a_reason_is_one_plain_line)
-    _sha = field_validator("words_sha256")(_optional_words_sha256)
-
-    @model_validator(mode="before")
-    @classmethod
-    def _refuse_explicit_null_words_sha256(cls, data):
-        if isinstance(data, dict) and "words_sha256" in data and data["words_sha256"] is None:
-            raise ValueError(
-                "words_sha256 must not be null when supplied — provide the "
-                "64-character hexadecimal SHA-256 digest of the reviewed "
-                "notice words")
-        return data
+    _sha = field_validator("words_sha256")(_required_words_sha256)
 
 
 @router.post("/notices/{notice_id}/approve")

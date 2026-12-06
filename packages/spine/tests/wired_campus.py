@@ -15,11 +15,16 @@ from __future__ import annotations
 
 import base64
 import itertools
+import os
 import uuid
 from datetime import datetime, timedelta, timezone
 
+import psycopg
+
 from packages.spine.escalation import sweep_stale
+from packages.spine.notify.compose import words_digest
 from packages.spine.notify.draft import assess_and_draft
+from packages.spine.notify.templates import render_body
 from packages.spine.paging import sweep_pages
 from packages.spine.tests import db_util
 
@@ -133,7 +138,16 @@ def sign_in(client):
 
 def approve(client, notice):
     sign_in(client)
-    r = client.post(f"/api/console/notices/{notice}/approve", json={"reason": "the outage affects this hall"})
+    with psycopg.connect(os.environ.get("SPINE_DATABASE_URL", db_util.DSN),
+                         autocommit=True) as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+        sha = words_digest(render_body(conn, tenant_id=T1,
+                                       notice_id=str(notice)))
+    r = client.post(
+        f"/api/console/notices/{notice}/approve",
+        json={"reason": "the outage affects this hall", "words_sha256": sha},
+    )
     if r.status_code != 200:
         raise AssertionError(r.text)
 

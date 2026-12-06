@@ -42,7 +42,9 @@ from packages.spine.api.console_api import (  # noqa: E402
     ApproveIn, console_approve_notice)
 from packages.spine.api.session import require_operator  # noqa: E402
 from packages.spine.console.notice_read import read_notices  # noqa: E402
+from packages.spine.notify.compose import words_digest  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
+from packages.spine.notify.templates import render_body  # noqa: E402
 from packages.spine.notify.token import issue_token, load_token  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 
@@ -141,6 +143,12 @@ class ApproveRoute(unittest.TestCase):
                                 json={"handle": handle, "password": password})
 
     def _approve(self, notice, **body):
+        if "words_sha256" not in body:
+            try:
+                body["words_sha256"] = words_digest(
+                    render_body(self.conn, tenant_id=T1, notice_id=str(notice)))
+            except Exception:
+                body["words_sha256"] = "0" * 64
         return self.client.post(f"/api/console/notices/{notice}/approve",
                                 json=body)
 

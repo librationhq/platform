@@ -806,7 +806,8 @@ class ConsoleApproveRouteGuardTests(unittest.TestCase):
         ):
             r = self.client.post(
                 f"/api/console/notices/{NOTICE}/approve",
-                json={"reason": "approving from the assignee's seat"},
+                json={"reason": "approving from the assignee's seat",
+                      "words_sha256": _sha(NEW_BODY)},
             )
         self.assertEqual(r.status_code, 403, r.text)
         self.assertIn("approval right", r.json()["detail"].lower())
@@ -845,7 +846,7 @@ class ConsoleApproveRouteGuardTests(unittest.TestCase):
             self.assertNotEqual(r.json()["detail"][0]["type"], "extra_forbidden")
             self.assertFalse(db.called, f"opened DB for malformed digest {bad!r}")
 
-    def test_route_accepts_matching_words_sha256_and_legacy_reason_only(self):
+    def test_route_accepts_matching_words_sha256_and_refuses_omitted_422(self):
         self._as("dean-rivera")
         with (
             self._fake_db(notice_exists=True),
@@ -858,30 +859,37 @@ class ConsoleApproveRouteGuardTests(unittest.TestCase):
             self.assertEqual(r1.status_code, 200, r1.text)
             self.assertEqual(rec.call_args.kwargs.get("expected_words_sha256"),
                              _sha(NEW_BODY))
+
+        with patch.object(console_api, "_conn") as db:
             r2 = self.client.post(
                 f"/api/console/notices/{NOTICE}/approve",
-                json={"reason": "legacy caller"},
+                json={"reason": "omitted digest bypass attempt"},
             )
-            self.assertEqual(r2.status_code, 200, r2.text)
-            self.assertIsNone(rec.call_args.kwargs.get("expected_words_sha256"))
+        self.assertEqual(r2.status_code, 422, f"accepted omitted words_sha256: {r2.text}")
+        self.assertFalse(db.called, "opened DB when words_sha256 was omitted")
 
     def test_route_returns_422_on_explicit_null_words_sha256_before_opening_db(self):
-        """Round-3 Finding 2B: an explicit `{"words_sha256": null}` must be
-        refused with 422 before opening DB (never silently accepted as omitted)."""
+        """Round-3 Finding 2: explicit `{"words_sha256": null}` and omitted
+        `words_sha256` must BOTH be refused with 422 before opening DB."""
         self._as("dean-rivera")
-        with patch.object(console_api, "_conn") as db:
-            r = self.client.post(
-                f"/api/console/notices/{NOTICE}/approve",
-                json={"reason": "reviewed and approved", "words_sha256": None},
-            )
-        self.assertEqual(r.status_code, 422, f"accepted explicit null digest: {r.text}")
-        self.assertFalse(db.called, "opened DB for explicit null words_sha256")
+        for payload in (
+            {"reason": "reviewed and approved", "words_sha256": None},
+            {"reason": "reviewed and approved"},
+        ):
+            with patch.object(console_api, "_conn") as db:
+                r = self.client.post(
+                    f"/api/console/notices/{NOTICE}/approve",
+                    json=payload,
+                )
+            self.assertEqual(r.status_code, 422, f"accepted {payload!r}: {r.text}")
+            self.assertFalse(db.called, f"opened DB for {payload!r}")
 
     def test_route_still_refuses_smuggled_approver_422_and_missing_notice_404(self):
         self._as("dean-rivera")
         r = self.client.post(
             f"/api/console/notices/{NOTICE}/approve",
-            json={"reason": "ok", "approver_ref": "other-seat"},
+            json={"reason": "ok", "words_sha256": _sha(NEW_BODY),
+                  "approver_ref": "other-seat"},
         )
         self.assertEqual(r.status_code, 422, r.text)
 
@@ -889,7 +897,7 @@ class ConsoleApproveRouteGuardTests(unittest.TestCase):
         with self._fake_db(notice_exists=False):
             r404 = self.client.post(
                 f"/api/console/notices/{NOTICE}/approve",
-                json={"reason": "probe"},
+                json={"reason": "probe", "words_sha256": _sha(NEW_BODY)},
             )
         self.assertEqual(r404.status_code, 404, r404.text)
         self.assertIn("does not say which", r404.json()["detail"])

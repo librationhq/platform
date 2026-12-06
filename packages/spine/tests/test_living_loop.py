@@ -865,13 +865,18 @@ class LivingLoop(unittest.TestCase):
         # ── ③ SIGN — the witnessed human, through hold-to-sign's own route.
         self.client.cookies.clear()
         blind = self.client.post(f"/api/console/notices/{notice}/approve",
-                                 json={"reason": "no session"})
+                                 json={"reason": "no session",
+                                       "words_sha256": "0" * 64})
         self.assertEqual(blind.status_code, 401,
                          "an UNWITNESSED caller approved a notice")
         self._sign_in()
+        [shown] = [n for n in self.client.get(
+            f"/api/console/cards/{card}/notices").json()["notices"]
+            if n["notice_id"] == notice]
         signed = self.client.post(
             f"/api/console/notices/{notice}/approve",
-            json={"reason": "the outage affects every Loop Hall resident"})
+            json={"reason": "the outage affects every Loop Hall resident",
+                  "words_sha256": shown["words"]["words_sha256"]})
         self.assertEqual(signed.status_code, 200, signed.text)
         self.assertEqual(signed.json()["approved_by"], SEAT)
 
@@ -950,10 +955,14 @@ class LivingLoop(unittest.TestCase):
         self.assertEqual(b3["understanding"]["drafted"], 1)
         followup, _ = self._notice_of(second)
         self._sign_in()
+        [shown_fu] = [n for n in self.client.get(
+            f"/api/console/cards/{second}/notices").json()["notices"]
+            if n["notice_id"] == followup]
         self.assertEqual(
             self.client.post(f"/api/console/notices/{followup}/approve",
                              json={"reason": "the repair window is set and "
-                                             "the hall must be told"}
+                                             "the hall must be told",
+                                   "words_sha256": shown_fu["words"]["words_sha256"]}
                              ).status_code, 200)
         thrown = self.client.post(
             "/api/console/send-posture/freeze",
@@ -1427,9 +1436,13 @@ class LivingLoop(unittest.TestCase):
         self._beat(wire=FakeWire())                       # understand+draft
         notice, _ = self._notice_of(card)
         self._sign_in()
+        [shown] = [n for n in self.client.get(
+            f"/api/console/cards/{card}/notices").json()["notices"]
+            if n["notice_id"] == notice]
         self.assertEqual(
             self.client.post(f"/api/console/notices/{notice}/approve",
-                             json={"reason": "the annex must be told"}
+                             json={"reason": "the annex must be told",
+                                   "words_sha256": shown["words"]["words_sha256"]}
                              ).status_code, 200)
         # A beat to ARM · DISPATCH · FOLD: the correction below can only
         # point at a SEALED event, and the sweeper's half needs this notice
@@ -1530,9 +1543,13 @@ class LivingLoop(unittest.TestCase):
         self._beat(wire=FakeWire(), urgency="routine")
         held_notice, _ = self._notice_of(held_card)
         self._sign_in()
+        [shown_held] = [n for n in self.client.get(
+            f"/api/console/cards/{held_card}/notices").json()["notices"]
+            if n["notice_id"] == held_notice]
         self.assertEqual(
             self.client.post(f"/api/console/notices/{held_notice}/approve",
-                             json={"reason": "the path is dark tonight"}
+                             json={"reason": "the path is dark tonight",
+                                   "words_sha256": shown_held["words"]["words_sha256"]}
                              ).status_code, 200)
         with self.conn.cursor() as cur:
             # The ratified quiet-hours window, moved to cover the present
@@ -1608,9 +1625,13 @@ class LivingLoop(unittest.TestCase):
         self._beat(wire=FakeWire())                       # understand+draft
         notice, _ = self._notice_of(card)
         self._sign_in()
+        [shown] = [n for n in self.client.get(
+            f"/api/console/cards/{card}/notices").json()["notices"]
+            if n["notice_id"] == notice]
         self.assertEqual(
             self.client.post(f"/api/console/notices/{notice}/approve",
-                             json={"reason": "the annex must be told"}
+                             json={"reason": "the annex must be told",
+                                   "words_sha256": shown["words"]["words_sha256"]}
                              ).status_code, 200)
 
         # ① THE WORKER'S OWN ARM STILL WORKS — the fence must not have made
@@ -2609,9 +2630,13 @@ class LivingLoop(unittest.TestCase):
         self.assertEqual(self._beat(wire=FakeWire())["errors"], {})
         notice, _ = self._notice_of(card)
         self._sign_in()
+        [shown_gate] = [n for n in self.client.get(
+            f"/api/console/cards/{card}/notices").json()["notices"]
+            if n["notice_id"] == notice]
         self.assertEqual(self.client.post(
             f"/api/console/notices/{notice}/approve",
-            json={"reason": "the east corridor must be told"}).status_code,
+            json={"reason": "the east corridor must be told",
+                  "words_sha256": shown_gate["words"]["words_sha256"]}).status_code,
             200)
         self.assertEqual(self._beat(wire=FakeWire())["errors"], {})
         ended = self.client.post(

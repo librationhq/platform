@@ -214,8 +214,12 @@ class StaleApprovals(unittest.TestCase):
             seat_session and other_session and seat_session != other_session,
             "A: SEAT and OTHER_SEAT do not hold two distinct sessions")
         present(seat_session)
+        [shown_a] = [n for n in self.client.get(
+            f"/api/console/cards/{card_a}/notices").json()["notices"]
+            if n["notice_id"] == notice_a]
         approving = snapshot()
-        r = post(f"/api/console/notices/{notice_a}/approve", why)
+        r = post(f"/api/console/notices/{notice_a}/approve",
+                 {**why, "words_sha256": shown_a["words"]["words_sha256"]})
         self.assertEqual(r.status_code, 200, r.text)
         approved = snapshot()
         # The digest half's standing control: the approval UPDATEs card A's
@@ -228,7 +232,11 @@ class StaleApprovals(unittest.TestCase):
                          "A: card A's approval changed spine.notices' row "
                          "count")
         present(other_session)
-        r = post(f"/api/console/notices/{notice_b}/approve", why)
+        [shown_b] = [n for n in self.client.get(
+            f"/api/console/cards/{card_b}/notices").json()["notices"]
+            if n["notice_id"] == notice_b]
+        r = post(f"/api/console/notices/{notice_b}/approve",
+                 {**why, "words_sha256": shown_b["words"]["words_sha256"]})
         self.assertEqual(r.status_code, 200, r.text)
         beat()                                  # the fold seals both
 

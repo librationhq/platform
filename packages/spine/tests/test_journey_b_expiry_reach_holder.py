@@ -414,9 +414,13 @@ class JourneyBExpiryReachHolderWitness(unittest.TestCase):
             self.conn, tenant_id=T, card_id=card, entities=[node],
             owner_ref=owner, now=NOW, urgency=urgency)
         notice = str(d["notice_id"])
+        [shown] = [n for n in self._client(APPROVER).get(
+            f"/api/console/cards/{card}/notices").json()["notices"]
+            if n["notice_id"] == notice]
         r = self._client(APPROVER).post(
             f"/api/console/notices/{notice}/approve",
-            json={"reason": "the outage affects Journey B Hall"})
+            json={"reason": "the outage affects Journey B Hall",
+                  "words_sha256": shown["words"]["words_sha256"]})
         self.assertEqual(r.status_code, 200, r.text)
         return notice
 

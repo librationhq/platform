@@ -395,9 +395,13 @@ class MaintainerRecovers(unittest.TestCase):
         # ── ④ THE SENDS STOP AND RESUME, nothing lost and nothing doubled.
         sent = []  # every number any wire was handed from here on
         self._sign_in()
+        [shown] = [n for n in self.client.get(
+            f"/api/console/cards/{card}/notices").json()["notices"]
+            if n["notice_id"] == notice]
         self.assertEqual(self.client.post(
             f"/api/console/notices/{notice}/approve",
-            json={"reason": "every Loop Hall resident must be told"}
+            json={"reason": "every Loop Hall resident must be told",
+                  "words_sha256": shown["words"]["words_sha256"]}
         ).status_code, 200)
         self.assertEqual(self.client.post(
             "/api/console/send-posture/freeze",
