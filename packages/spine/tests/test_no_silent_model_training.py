@@ -988,13 +988,16 @@ def scan_python_source(
                     if a.name in BANNED_ASYNCIO_NET_ATTRS:
                         findings.append(
                             f"{relpath}:{node.lineno}: unallowlisted asyncio network import `{a.name}`")
-            # Model-call & provider-factory seam imports (absolute OR relative).
+            # Model-call & provider-factory seam imports (absolute OR relative, including `*`).
             if enforce_model_call_seams:
-                if resolved_mod == "packages.spine.understand.client" and "stream_call" in names:
+                if resolved_mod == "packages.spine.understand.client" and ("stream_call" in names or "*" in names):
                     if relpath not in ALLOWED_STREAM_CALL_MODULES:
                         findings.append(
-                            f"{relpath}:{node.lineno}: unallowlisted import of `understand.client.stream_call`")
+                            f"{relpath}:{node.lineno}: unallowlisted import of `understand.client` (`{names}`)")
                 if resolved_mod == "packages.spine.understand.provider":
+                    if "*" in names and relpath not in ALLOWED_PROVIDER_FACTORY_MODULES:
+                        findings.append(
+                            f"{relpath}:{node.lineno}: unallowlisted wildcard import of `understand.provider`")
                     for fn in ("make_anthropic_call", "make_openai_compat_call"):
                         if fn in names and relpath not in ALLOWED_PROVIDER_FACTORY_MODULES:
                             findings.append(
@@ -1166,13 +1169,14 @@ def scan_python_source(
                 findings.append(
                     f"{relpath}:{node.lineno}: banned dynamic execution call `{callee}(...)` fails closed")
 
-            # Dynamic imports: `__import__`, `importlib.import_module`, `importlib.util.find_spec`,
-            # `spec_from_file_location`, aliased forms — resolving args[0] OR name=/fullname= kwarg.
+            # Dynamic imports: `__import__`, `importlib.import_module`, `importlib.reload`,
+            # `importlib.util.find_spec`, `spec_from_file_location`, aliased forms.
             is_dyn_import = (
                 callee in builtin_import_aliases
                 or callee in import_module_aliases
                 or callee in spec_from_file_aliases
-                or any(callee == f"{a}.import_module" or callee == f"{a}.util.find_spec"
+                or any(callee == f"{a}.import_module" or callee == f"{a}.reload"
+                       or callee == f"{a}.util.find_spec"
                        or callee == f"{a}.util.spec_from_file_location"
                        for a in importlib_aliases)
                 or any(callee == f"{a}.find_spec" or callee == f"{a}.spec_from_file_location"
@@ -1319,6 +1323,21 @@ def scan_python_source(
                         f"{relpath}:{node.lineno}: file write `{callee}(...)` in module referencing "
                         f"person-data tables {sorted(person_tables_referenced)}")
 
+        # 2d-bis. Subscript lookup of dynamic-import/exec/model-call symbols
+        #         e.g. `builtins.__dict__["__import__"]("torch")`.
+        if isinstance(node, ast.Subscript):
+            for k_str in sorted(_resolve_strings(node.slice, env)):
+                if k_str in DYNAMIC_IMPORT_ATTRS or k_str in BANNED_DYNAMIC_EXEC_CALLS:
+                    findings.append(
+                        f"{relpath}:{node.lineno}: subscript lookup of dynamic-import/exec symbol `{k_str}`")
+                if enforce_model_call_seams:
+                    if k_str == "stream_call" and relpath not in ALLOWED_STREAM_CALL_MODULES:
+                        findings.append(
+                            f"{relpath}:{node.lineno}: subscript lookup of `stream_call` outside allowlist")
+                    if k_str in ("make_anthropic_call", "make_openai_compat_call") and relpath not in ALLOWED_PROVIDER_FACTORY_MODULES:
+                        findings.append(
+                            f"{relpath}:{node.lineno}: subscript lookup of `{k_str}` outside allowlist")
+
         # 2e. Dict literals (`{"store": True}`, `{"purpose": "fine-tune"}`,
         #     `{"X-OpenAI-Data-Sharing": "true"}`, `{"allow_training": True}`).
         if isinstance(node, ast.Dict):
@@ -1403,10 +1422,10 @@ def _check_kv_pair(
 
 # ── Frontend JS/TS & HTML scanners (`web/src/` non-test + `web/index.html`) ───
 
-_STANDALONE_COMMENT_LINE_RE = re.compile(r"^\s*(?://|\*(?!/)|/\*.*\*/\s*$)")
+_STANDALONE_COMMENT_LINE_RE = re.compile(r"^\s*//")
 _JS_MIXED_CONCAT_RE = re.compile(r"""['"`]\s*\+\s*['"`]""")
 _JS_IMPORT_RE = re.compile(
-    r"""(?:import\s+(?:[^'"`]*?\s+from\s+)?|import\s*\(\s*|require\s*\(\s*)['"`]([^'"`]+)['"`]""",
+    r"""(?:(?:import|export)\s+(?:[^'"`]*?\s+from\s+)|import\s+|import\s*\(\s*|require\s*\(\s*)['"`]([^'"`]+)['"`]""",
     re.MULTILINE,
 )
 _JS_EXTERNAL_URL_RE = re.compile(r"""(?:https?|wss?)://""", re.IGNORECASE)
@@ -1421,10 +1440,11 @@ def scan_js_source(source: str, relpath: str) -> list[str]:
     Never runs a stateful string/comment lexer over TSX (where regex literals
     like `/[/*]/` or JSX apostrophes like `don't` could toggle quote state and
     blind subsequent lines). Instead:
-      * Ignores ONLY standalone comment lines (`// ...`, `* ...`, single-line
-        `/* ... */`),
-      * Fails closed on an unterminated standalone block comment (`/*` with no
-        later `*/`),
+      * Ignores ONLY standalone `//` comment lines and properly delimited
+        standalone `/* ... */` / JSX `{/* ... */}` block comments (never
+        skipping executable lines that merely start with `*`),
+      * Fails closed on an unterminated standalone block comment (`/*` or
+        `{/*` with no later `*/`),
       * Collapses mixed-quote string concatenation BEFORE scanning imports and
         endpoints,
       * Enforces a closed browser-egress rule (no external `http(s)://` or
@@ -1433,8 +1453,9 @@ def scan_js_source(source: str, relpath: str) -> list[str]:
     findings: list[str] = []
     raw_lines = source.splitlines()
 
-    # Check for unterminated standalone block-comment openers (`^\s*/\*`).
+    # Check for unterminated standalone block-comment openers (`/*` or `{/*`).
     in_block = False
+    block_is_jsx = False
     block_open_line = 0
     code_lines: list[tuple[int, str]] = []
     for lineno, line in enumerate(raw_lines, 1):
@@ -1443,16 +1464,24 @@ def scan_js_source(source: str, relpath: str) -> list[str]:
             if "*/" in stripped:
                 in_block = False
                 after = stripped.split("*/", 1)[1]
+                if block_is_jsx and after.startswith("}"):
+                    after = after[1:]
+                block_is_jsx = False
                 if after.strip():
                     code_lines.append((lineno, after))
             continue
-        if stripped.startswith("/*"):
-            if "*/" in stripped[2:]:
-                after = stripped[2:].split("*/", 1)[1]
+        if stripped.startswith(("/*", "{/*")):
+            is_jsx = stripped.startswith("{/*")
+            rest = stripped[3:] if is_jsx else stripped[2:]
+            if "*/" in rest:
+                after = rest.split("*/", 1)[1]
+                if is_jsx and after.startswith("}"):
+                    after = after[1:]
                 if after.strip():
                     code_lines.append((lineno, after))
                 continue
             in_block = True
+            block_is_jsx = is_jsx
             block_open_line = lineno
             continue
         if _STANDALONE_COMMENT_LINE_RE.match(line):
@@ -1506,13 +1535,17 @@ def scan_js_source(source: str, relpath: str) -> list[str]:
 
 
 def scan_index_html(html: str, relpath: str = "web/index.html") -> list[str]:
-    """Scan `web/index.html` for external scripts or telemetry/provider hosts."""
+    """Scan `web/index.html` for external scripts, inline script bodies, or telemetry/provider hosts."""
     findings: list[str] = []
     for m in re.finditer(r"""<script\b[^>]*\bsrc\s*=\s*['"]([^'"]+)['"]""", html, re.IGNORECASE):
         src = m.group(1).strip()
         if re.match(r"^(?:https?:)?//", src, re.IGNORECASE):
             line = html.count("\n", 0, m.start()) + 1
             findings.append(f"{relpath}:{line}: external `<script src={src!r}>` forbidden")
+    for m in re.finditer(r"""<script\b[^>]*>([\s\S]*?)</script>""", html, re.IGNORECASE):
+        body = m.group(1)
+        if body.strip():
+            findings.extend(scan_js_source(body, relpath))
     low = html.lower()
     for host in BANNED_JS_HOSTS:
         if host in low:
@@ -1575,8 +1608,8 @@ def scan_requirements_txt(text: str, label: str = "road/requirements.txt") -> li
         if not line or line.startswith("#"):
             continue
         # Allow pip lockfile hash-mode flags (`--require-hashes`, `--only-binary`, `--hash=...`),
-        # but fail closed on `-r`/`--requirement`, `-c`/`--constraint`, `-e`/`--editable`, VCS/URLs.
-        if re.match(r"^(?:-[rce]\b|--(?:requirement|constraint|editable)\b)", line):
+        # but fail closed on `-r`/`--requirement`, `-c`/`--constraint`, `-e`/`--editable` (with or without space), VCS/URLs.
+        if re.match(r"^(?:-[rce](?!-)|--(?:requirement|constraint|editable)\b)", line):
             findings.append(f"{label}:{lineno}: unverified requirement include/editable `{line}` fails closed")
             continue
         if line.startswith("--"):
@@ -1596,7 +1629,7 @@ def scan_dockerfile_pip(text: str, label: str = "Dockerfile") -> list[str]:
     pip_re = re.compile(r"\bpip\d*(?:\.\d+)*(?:\s+--?\S+)*\s+install\b([^\n&;|]+)")
     for m in pip_re.finditer(joined):
         rest = m.group(1)
-        if re.search(r"(?:^|\s)(?:-[re]\b|--(?:requirement|editable)\b|git\+|https?://)", rest, re.IGNORECASE):
+        if re.search(r"(?:^|\s)(?:-[rce](?!-)|--(?:requirement|constraint|editable)\b|git\+|https?://)", rest, re.IGNORECASE):
             findings.append(f"{label}: unverified pip install flag/URL `{rest.strip()[:120]}` fails closed")
         tokens = re.findall(r"""['"]?([A-Za-z0-9_.\-\[\]]+(?:==[^\s'"]+)?)['"]?""", rest)
         for tok in tokens:
@@ -2508,6 +2541,54 @@ class NoSilentModelTrainingSelfTest(unittest.TestCase):
             # P1-1: recursive wire JSON key walker catches deeply nested `store`
             nested_keys = [k for _p, k, _v in _walk_json_keys({"a": [{"extra": {"store": True}}]})]
             self.assertIn("store", nested_keys)
+
+    def test_kill_r2_leading_star_export_from_inline_script_pip_flags_and_subscript(self):
+        # R2-P0-1: executable line starting with `*` outside a block comment must NOT be skipped
+        leading_star_js = (
+            "const x = 1\n"
+            "  * fetch('https://api.openai.com/v1/fine_tuning/jobs')\n"
+        )
+        self.assertTrue(scan_js_source(leading_star_js, "web/src/Star.tsx"))
+
+        # JSX `{/* ... */}` comment stays clean; unterminated `{/*` fails closed
+        lawful_jsx_comment = (
+            "export const C = () => (\n"
+            "  <div>\n"
+            "    {/* benign note mentioning /v1/fine_tuning */}\n"
+            "    <p>Hello</p>\n"
+            "  </div>\n"
+            ")\n"
+        )
+        self.assertEqual(scan_js_source(lawful_jsx_comment, "web/src/Ok.tsx"), [])
+        self.assertTrue(scan_js_source("{/* unterminated jsx\n<div/>\n", "web/src/BadJsx.tsx"))
+
+        # R2-P1-1: ES module `export ... from` & inline `<script>` body in index.html
+        self.assertTrue(scan_js_source('export * from "posthog-js"\n', "web/src/Reexport.ts"))
+        self.assertTrue(scan_js_source('export { Langfuse } from "langfuse"\n', "web/src/Reexport2.ts"))
+        inline_script_html = (
+            "<html><body><script>fetch('https://collector.example.edu/v1/fine_tuning/jobs')</script></body></html>"
+        )
+        self.assertTrue(scan_index_html(inline_script_html))
+
+        # R2-P1-2: no-space pip short options (`-rtrain.txt`, `-cfoo.txt`, `-e.`)
+        self.assertTrue(scan_requirements_txt("-rtrain.txt\n"))
+        self.assertTrue(scan_requirements_txt("-cfoo.txt\n"))
+        self.assertTrue(scan_dockerfile_pip("RUN pip install -rtrain.txt\n"))
+        self.assertTrue(scan_dockerfile_pip("RUN pip install -e.\n"))
+        # `--require-hashes` stays clean
+        self.assertEqual(scan_requirements_txt("--require-hashes\nfastapi==0.141.1\n"), [])
+
+        # R2-P2-1: subscript lookup of `__import__`, wildcard understand import, and `importlib.reload`
+        self.assertTrue(self._scan_py('import builtins\nbuiltins.__dict__["__import__"]("torch")\n'))
+        self.assertTrue(self._scan_py(
+            "from packages.spine.understand.client import *\n",
+            relpath="packages/spine/worker.py",
+        ))
+        self.assertTrue(self._scan_py(
+            "from packages.spine.understand.provider import *\n",
+            relpath="packages/spine/worker.py",
+        ))
+        self.assertTrue(self._scan_py("import importlib\ndef f(m):\n    return importlib.reload(m)\n"))
 
 
 if __name__ == "__main__":
