@@ -193,7 +193,7 @@ function HoldToSign(
       <small>{small}</small>{' '}
       {records && <p className="wnote">{records}</p>}
       <button type="button" id={confirmId} aria-labelledby={`${named.name} ${confirmId}`}
-        aria-describedby={named.description} disabled={sending}
+        aria-describedby={named.description} disabled={!ready || sending}
         onClick={() => { void confirm() }}>
         {CONFIRM(label)}</button>{' '}
       <button type="button" onClick={() => { close(true) }}>{CANCEL}</button>
