@@ -469,6 +469,39 @@ class Scan(Tmp):
                 self.assertFalse(matched)
                 self.assertLess(elapsed, 0.1, f"{label} took {elapsed:.4f}s")
 
+    def test_pre_screen_p1_bracketed_ipv6_quoted_runner_and_ci_workspace_shown(self):
+        """#1072 pre-screen P1 cures: expanded IPv6 file URIs and bracketed comments cannot bypass PATH_START,
+        quoted or punctuated runner parent traversals cannot bypass RUNNER_SUBPATH, and shown() masks
+        non-traversing Ubuntu CI workspace tracebacks while scan_text still rejects them."""
+        runner = "/".join(("", "Users", "libration-ci"))
+        account = "fictional-user"
+        must_reject = (
+            "file://[0:0:0:0:0:0:0:1]" + "/".join(("", "Users", account, "notes.txt")),
+            "file://[::ffff:127.0.0.1]" + "/".join(("", "Users", account, "notes.txt")),
+            "//[todo]" + "/".join(("", "Users", account, "secret.txt")),
+            f'"{runner}/my folder/../{account}/notes.txt"',
+            f"{runner}/a,b/../{account}",
+            f"{runner}/dir(1)/../{account}",
+            f'"{runner}"/../{account}',
+        )
+        for sample in must_reject:
+            with self.subTest(reject=sample):
+                self.assertTrue(scan.has_home_path(sample), sample)
+                self.assertNotEqual(scan.scan_text("notes.txt", sample), [])
+                self.assertEqual(scan.shown(sample), "[redacted home-directory path]")
+        safe_quoted = f'"{runner}/a" ../other'
+        self.assertFalse(scan.has_home_path(safe_quoted))
+        self.assertEqual(scan.scan_text("notes.txt", safe_quoted), [])
+        # CI workspace path: scan_text still rejects committed Ubuntu CI workspace paths, while shown() keeps tracebacks readable.
+        ci_root = "/".join(("", "home", "runner", "work", ""))
+        ci_frame = f'File "{ci_root}platform/platform/packages/spine/x.py", line 42'
+        self.assertTrue(scan.has_home_path(ci_frame))
+        self.assertNotEqual(scan.scan_text("notes.txt", ci_frame), [])
+        self.assertEqual(scan.shown(ci_frame, ""), 'File "[ci-workspace]/platform/platform/packages/spine/x.py", line 42')
+        self.assertEqual(scan.shown("/".join(("", "home", "runner", ".ssh", "id"))), "[redacted home-directory path]")
+        self.assertEqual(scan.shown(f"{ci_root}platform/../../{account}/secret"), "[redacted home-directory path]")
+        self.assertEqual(scan.shown(f'{ci_frame} and ' + "/".join(("", "Users", account, "x"))), "[redacted home-directory path]")
+
 
 class CodeOwners(Tmp):
     def test_each_glob_form_of_the_map_has_its_pattern(self):

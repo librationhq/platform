@@ -27,7 +27,7 @@ KEYS = re.compile(r"AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|gh[pousr
 # when not traversing out of it via `..`. All quantifiers are linear/possessive to avoid ReDoS.
 _PSEP = r"/++(?:\./++)*+"
 _WSEP = r"[\\/]++(?:\.[\\/]++)*+"
-_FILE_AUTH = r"(?i:file://(?:localhost|127\.0\.0\.1|\[::1\])?)"
+_FILE_AUTH = r"(?i:file://(?:localhost|127\.0\.0\.1|\[[0-9a-fA-F:.]++\])?)"
 _POSIX_ROOT = rf"(?:{_FILE_AUTH}{_PSEP}|(?<!:)/{{2,}}+(?:\./++)*+|/(?:\./++)*+)"
 _APFS_PREFIX = rf"(?i:System{_PSEP}Volumes{_PSEP}Data{_PSEP})"
 _WSL_PREFIX = rf"(?i:mnt{_PSEP}[a-z]{_PSEP})"
@@ -47,12 +47,47 @@ PATH_START = re.compile(
     rf"|(?:{_FILE_AUTH}(?:[\\/]++(?:[?.][\\/]++)?)?(?i:[a-z][:|])|{_WIN_EXT}(?i:[a-z]:)){_WSEP}(?i:users){_WSEP}{_USER}"
     rf"|{_TILDE_USER}"
     r")"
-    r"|//(?:[^@\s/?#]++@)?\[[^\s/\[\]]++\]/++"
+    r"|(?i:(?!file:)[a-z][a-z0-9+.-]*+://)(?:[^@\s/?#]++@)?\[[^\s/\[\]]++\]/++"
     r")"
 )
-RUNNER_SUBPATH = re.compile(r'[^\s"\'<>|;,\)\]\}`]*')
+RUNNER_SUBPATH = re.compile(r'[^\s"\'<>|`]*+')
 PARENT_SEG = re.compile(r"[\\/]++\.\.(?![\w.-])")
 CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+_CI_RUNNER_ROOT = "/".join(("", "home", "runner"))
+_CI_WORK_PREFIX = _CI_RUNNER_ROOT + "/work/"
+
+
+def _mask_ci_workspace(text):
+    """Mask the documented GitHub Actions Ubuntu checkout root inside diagnostic output
+    (`shown()` only; never `scan_text`/`scan_change`) when it does not traverse out via `..`,
+    so CI failure tracebacks stay readable without leaking personal paths."""
+    if _CI_WORK_PREFIX not in text:
+        return text
+    out, pos, n = [], 0, len(text)
+    while pos < n:
+        idx = text.find(_CI_WORK_PREFIX, pos)
+        if idx == -1:
+            out.append(text[pos:])
+            break
+        out.append(text[pos:idx])
+        after = idx + len(_CI_WORK_PREFIX)
+        if idx > 0 and text[idx - 1] in ("'", '"'):
+            q = text[idx - 1]
+            q_pos = text.find(q, after)
+            nl_pos = text.find("\n", after)
+            end = n if q_pos == -1 else q_pos
+            if nl_pos != -1 and nl_pos < end:
+                end = nl_pos
+            if q_pos != -1 and q_pos == end and q_pos + 1 < n and text[q_pos + 1] in "/\\":
+                end = RUNNER_SUBPATH.match(text, q_pos + 1).end()
+        else:
+            end = RUNNER_SUBPATH.match(text, after).end()
+        if PARENT_SEG.search(text, idx + len(_CI_RUNNER_ROOT), end):
+            out.append(_CI_WORK_PREFIX)
+        else:
+            out.append("[ci-workspace]/")
+        pos = after
+    return "".join(out)
 
 
 def has_home_path(text):
@@ -63,7 +98,25 @@ def has_home_path(text):
             return True
         if kind == "runner":
             end = match.end()
-            if end < len(text) and text[end] in "/\\" and end >= checked_runner_until:
+            if end < checked_runner_until:
+                continue
+            if match.start() > 0 and text[match.start() - 1] in ("'", '"'):
+                q = text[match.start() - 1]
+                q_pos = text.find(q, end)
+                nl_pos = text.find("\n", end)
+                scan_end = len(text) if q_pos == -1 else q_pos
+                if nl_pos != -1 and nl_pos < scan_end:
+                    scan_end = nl_pos
+                if q_pos != -1 and q_pos == scan_end:
+                    after_q = q_pos + 1
+                    if after_q < len(text) and text[after_q] in "/\\":
+                        scan_end = RUNNER_SUBPATH.match(text, after_q).end()
+                    else:
+                        scan_end = after_q
+                if PARENT_SEG.search(text, end, scan_end):
+                    return True
+                checked_runner_until = scan_end
+            elif end < len(text) and text[end] in "/\\":
                 token_end = RUNNER_SUBPATH.match(text, end).end()
                 if PARENT_SEG.search(text, end, token_end):
                     return True
@@ -80,11 +133,12 @@ def shown(text, also="\\|`"):
     And it never holds `##[`: the runner reads its older command form `##[name key=value;]data` ANYWHERE in a
     line, so the second `#` of those three characters becomes an escape."""
     text = str(text)
-    if has_home_path(text):
+    masked = _mask_ci_workspace(text)
+    if has_home_path(masked):
         return "[redacted home-directory path]"
     out = "".join(c if c.isprintable() and c not in also and c not in "<>" else
                   f"\\x{ord(c):02x}" if ord(c) < 256 else f"\\u{ord(c):04x}" if ord(c) < 65536 else f"\\U{ord(c):08x}"
-                  for c in text)
+                  for c in masked)
     return out.replace("##[", "#\\x23[")
 
 
