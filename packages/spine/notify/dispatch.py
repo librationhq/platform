@@ -180,6 +180,34 @@ NOTICE_OPEN_FOR_HANDOFF = (
     + ",".join(f"'{t.value}'" for t in sorted(NOTICE_TERMINAL,
                                              key=lambda t: t.value))
     + "]) AND " + NOTICE_UNEXPIRED + ")")
+#: **THE CAP RULE, SPELLED ONCE (#1100 part A; DD-023).** Over a notice
+#: aliased `n`: true while E9.2's cap admits the audience the notice's
+#: approval SIGNED. It is false, so a statement carrying it matches nothing,
+#: in the three cases `current_epoch` and `verify_hold_epoch` refuse: the
+#: `blast_radius_cap` row is missing; its value is not a JSON integer (the
+#: typed read admits an `int` only, so `1.5` and `150.0` both refuse; a
+#: number's scale is what tells `150.0` from `150`); or the snapshot the
+#: approval names (`artifact->>'snapshot_id'`), in this campus, counts more
+#: people than the cap. A notice with no signed snapshot is NOT refused here:
+#: the fence's signed-snapshot leg refuses it, and the two readers skip the
+#: cap there too. It never raises: the snapshot id is compared as text, as
+#: the fence's own legs compare it; the value is read behind a CASE, never
+#: an AND (SQL promises no order for an AND); and the count is compared as
+#: `numeric`, which holds an integer of any size, so no cast can overflow.
+#: The outbox fence (`proceed_to_wire`) and every hand-over of a row to a
+#: wire (`send._move`, `queued -> sending`) carry it: a cap an operator
+#: lowers to stop a send stops the rows not yet handed over.
+CAP_ADMITS = (
+    "COALESCE((SELECT CASE "
+    "WHEN jsonb_typeof(p.value->'cap') IS DISTINCT FROM 'number' THEN false "
+    "WHEN scale((p.value->'cap')::numeric) <> 0 THEN false "
+    "ELSE NOT EXISTS (SELECT 1 FROM spine.approvals a "
+    "JOIN spine.impact_snapshots s ON s.tenant_id = a.tenant_id "
+    "AND s.snapshot_id::text = a.artifact->>'snapshot_id' "
+    "WHERE a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id "
+    "AND s.recipient_count > (p.value->'cap')::numeric) END "
+    "FROM spine.send_policy p WHERE p.policy_key = 'blast_radius_cap'), "
+    "false)")
 
 
 def _assert_connection_contract(conn) -> None:
@@ -880,7 +908,30 @@ def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
             "                AND n.notice_id = %(n)s "
             "                AND n.state = 'approved' "
             "                AND n.approval_id::text = "
-            "                    o.claimed_epoch->'approval'->>'approval_id') "
+            "                    o.claimed_epoch->'approval'->>'approval_id' "
+            # #1100 part A: E9.2's cap, read here and not only in the
+            # recompute — a cap lowered in the recompute→UPDATE window was
+            # outrun, as the freeze once was (Q-22 door P0-2).
+            "                AND " + CAP_ADMITS + ") "
+            # **AND EVERY POLICY VERSION THE CLAIM PINNED (#1100 part A).**
+            # §5.7: "any revocation, freeze, cap change, or release change
+            # bumps the epoch". The legs above read the freeze's VALUE and
+            # the cap's, so a cap RAISED, a cap row rewritten, or a freeze
+            # thrown and lifted inside the window left them true. The
+            # versions are compared as JSON, never by casting the pinned
+            # text, so a malformed pin matches nothing (a typed refusal
+            # through `_release`) and never raises past it. An absent
+            # campus row is version 0, as `current_epoch` pins it.
+            "  AND (SELECT to_jsonb(p.version) FROM spine.send_policy p "
+            "       WHERE p.policy_key = 'blast_radius_cap') "
+            "      = o.claimed_epoch->'policy_cap'->'version' "
+            "  AND (SELECT to_jsonb(p.version) FROM spine.send_policy p "
+            "       WHERE p.policy_key = 'global_send_freeze') "
+            "      = o.claimed_epoch->'freeze_state'->'global'->'version' "
+            "  AND to_jsonb(COALESCE((SELECT f.version "
+            "                         FROM spine.tenant_send_freeze f "
+            "                         WHERE f.tenant_id = o.tenant_id), 0)) "
+            "      = o.claimed_epoch->'freeze_state'->'tenant'->'version' "
             "  AND COALESCE((SELECT jsonb_agg(t.token_id::text "
             "                                 ORDER BY t.token_id) "
             "                FROM spine.approval_tokens t "

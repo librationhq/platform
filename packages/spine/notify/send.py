@@ -140,8 +140,8 @@ from packages.spine.notify.cascade import plan_channels
 # a second thing that can drift from what the approver actually signed.
 from packages.spine.notify.compose import artifact_hash
 from packages.spine.notify.dispatch import (
-    NOTICE_IN_FORCE, NOTICE_OPEN_FOR_HANDOFF, NOTICE_UNEXPIRED, EpochStale,
-    claim_for_send, proceed_to_wire, verify_hold_epoch)
+    CAP_ADMITS, NOTICE_IN_FORCE, NOTICE_OPEN_FOR_HANDOFF, NOTICE_UNEXPIRED,
+    EpochStale, claim_for_send, proceed_to_wire, verify_hold_epoch)
 from packages.spine.notify.locking import lock_notice_parent
 from packages.spine.notify.provider import SendNotAttempted, opened
 from packages.spine.notify.sms import SendAmbiguous, SendRefused
@@ -230,7 +230,7 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
     **THE FREEZE RIDES THE SENDING MOVE ITSELF (the D1 door's F2):** the
     kill switch fences AUTHORIZATION at the outbox — but the worker
     writes to the DB between every two wire calls, and that is exactly
-    where an emergency stop must bite. The `queued → sending` UPDATE
+    where an emergency stop must bite. The `queued → sending` move
     carries the same freeze legs as the outbox fence (a missing global
     row reads FROZEN, fail-closed), so a freeze thrown MID-LOOP stops
     the next person's send; already-authorized bytes for the CURRENT
@@ -266,10 +266,32 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
     (`dispatch.NOTICE_OPEN_FOR_HANDOFF`). So the expiry sweeper and a wire
     handoff are serialized: either the handoff lands first and its row is
     `sending` when the notice ends, or the end lands first and nothing more
-    is handed to a wire."""
+    is handed to a wire.
+
+    **AND THE CAP RIDES IT TOO (#1100 part A; DD-023).** The same move lands
+    only while E9.2's cap admits the audience the notice's approval signed
+    (`dispatch.CAP_ADMITS`, the fence's own rule), so a cap an operator
+    lowers in the middle of a fan-out stops the next person's send and the
+    rest stay `queued`, as a freeze leaves them; `verify_hold_epoch` refuses
+    their resume until the cap admits the send again. The leg is its own
+    fragment, beside the freeze legs and never inside them (the console's
+    "Sends" posture lifts that literal out of this file).
+
+    **THE STOPS ARE ASKED ONCE, AND THE ANSWER THAT REFUSED IS THE ONE
+    NAMED (#1100 part A, round two).** Under the parent lock, ONE statement
+    reads every stop of the hand-over (`HANDOFF_STOPS`: the notice's turn,
+    the freeze legs, the cap) at one instant; the row moves only if all of
+    them admit, and a refusal is named from that same answer in
+    `HANDOFF_STOPS`' order, never by asking again. Asking again in a second
+    statement (READ COMMITTED: a new snapshot) let a cap put back in between
+    read as admitting, and the release sealed a freeze that was never
+    thrown. The UPDATE itself is then a compare-and-set on the row alone.
+    A stop moved after that one statement is the per-item boundary, as a
+    freeze thrown after the move always was: the row was already handed
+    over."""
     stamp = "%(clock)s" if send_clock is not None else "now()"
     since, read_attempts = observed_attempt or (None, None)
-    freeze_legs = ""
+    freeze_legs = stops = ""
     if to == "sending":
         freeze_legs = (
             " AND NOT COALESCE((SELECT (p.value->>'frozen')::boolean "
@@ -278,6 +300,22 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
             "AND NOT COALESCE((SELECT f.frozen "
             "FROM spine.tenant_send_freeze f "
             "WHERE f.tenant_id = %(t)s), false)")
+        # THE HAND-OVER'S STOPS, READ IN ONE STATEMENT (#1100 part A, round
+        # two): one column per stop, named by `_HANDOFF_STOP_COLUMNS`. The
+        # cap (#1100 part A) and the notice's turn (#483: under the parent
+        # lock, the row moves only while its notice has not ended and its
+        # expiry has not reached the database's clock, so a notice the
+        # sweeper ended hands nothing more to a wire) are their own
+        # fragments; the freeze legs are the literal above, as a predicate.
+        stops = ("SELECT " + CAP_ADMITS + ", EXISTS (SELECT 1 WHERE true"
+                 + freeze_legs + "), " + NOTICE_OPEN_FOR_HANDOFF
+                 + " FROM spine.notices n WHERE n.tenant_id = %(t)s "
+                   "AND n.notice_id = %(n)s")
+    params = {"to": to, "detail": detail, "ref": provider_ref,
+              "accept": list(_ACCEPT_STAMPED),
+              "t": tenant_id, "d": delivery_id, "expect": expect,
+              "since": since, "read_attempts": read_attempts,
+              "clock": send_clock, "n": notice_id}
     with conn.transaction():
         with conn.cursor() as cur:
             if to == "sending" and notice_id is None:
@@ -298,6 +336,30 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
                     cur, tenant_id=tenant_id, notice_id=notice_id)
                 if parent.card_id != str(card_id):
                     raise ValueError("delivery and locked notice disagree on card")
+            if to == "sending":
+                params["n"] = notice_id
+                cur.execute(stops, params)
+                found = cur.fetchone()
+                answer = dict(zip(_HANDOFF_STOP_COLUMNS,
+                                  found or (None,) * len(_HANDOFF_STOP_COLUMNS)))
+                # The first stop that does not admit, in `HANDOFF_STOPS`'
+                # order, from THIS answer: never asked again. A notice that is
+                # not there admits nothing.
+                said = next((sentence for stop, sentence in HANDOFF_STOPS
+                             if answer[stop] is not True), None)
+                if said is not None:
+                    cur.execute(
+                        "SELECT state FROM spine.delivery_projections "
+                        "WHERE tenant_id = %s AND delivery_id = %s",
+                        (tenant_id, delivery_id))
+                    still = cur.fetchone()
+                    if still and still[0] == "queued":
+                        raise EpochStale(said)
+                    raise EpochStale(
+                        f"delivery {delivery_id!r} was not in {expect!r} — "
+                        "something else moved it (a concurrent resumer or "
+                        "sweeper), and this worker must not write over "
+                        "whatever that was")
             cur.execute(
                 # kept one literal so the tenancy census sees tenant_id in it
                 ("UPDATE spine.delivery_projections SET state = %(to)s, "
@@ -309,42 +371,15 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
                  "%(to)s = 'sending' THEN 1 ELSE 0 END, updated_at = {stamp}"
                  " WHERE tenant_id = %(t)s AND delivery_id = %(d)s "
                  "AND state = %(expect)s").replace("{stamp}", stamp)
-                + freeze_legs
-                # THE HANDOFF IS FENCED BY ITS NOTICE (#483): under the
-                # parent lock taken above, the row moves to `sending` only
-                # while its own notice has not ended and its expiry has not
-                # reached the database's clock, so a notice the sweeper
-                # ended hands nothing more to a wire.
-                + (" AND notice_id = %(n)s AND EXISTS (SELECT 1 FROM "
-                   "spine.notices n WHERE n.tenant_id = %(t)s "
-                   "AND n.notice_id = %(n)s AND " + NOTICE_OPEN_FOR_HANDOFF
-                   + ")" if to == "sending" else "")
+                # The hand-over moves only the row of the notice whose stops
+                # were read above, under its parent lock.
+                + (" AND notice_id = %(n)s" if to == "sending" else "")
                 # A sweep must still see the attempt it read, even when a
                 # later attempt has the same send timestamp.
                 + (" AND updated_at = %(since)s AND attempt_count = %(read_attempts)s"
                    if observed_attempt is not None else ""),
-                {"to": to, "detail": detail, "ref": provider_ref,
-                 "accept": list(_ACCEPT_STAMPED),
-                 "t": tenant_id, "d": delivery_id, "expect": expect,
-                 "since": since, "read_attempts": read_attempts, "clock": send_clock,
-                 "n": notice_id})
+                params)
             if cur.rowcount != 1:
-                if to == "sending":
-                    cur.execute(
-                        "SELECT state FROM spine.delivery_projections "
-                        "WHERE tenant_id = %s AND delivery_id = %s",
-                        (tenant_id, delivery_id))
-                    still = cur.fetchone()
-                    if still and still[0] == "queued":
-                        from packages.spine.notify.dispatch import EpochStale
-                        raise EpochStale(
-                            "the send FREEZE engaged mid-loop: this and "
-                            "every remaining recipient stays honestly "
-                            "queued for `resume_send` after the thaw — or "
-                            "the notice ended or reached its own expiry "
-                            "(#483), and no wire handoff occurred; its end "
-                            "withdraws the queued rows")
-                from packages.spine.notify.dispatch import EpochStale
                 raise EpochStale(
                     f"delivery {delivery_id!r} was not in {expect!r} — "
                     "something else moved it (a concurrent resumer or "
@@ -664,6 +699,45 @@ NOT_ATTEMPTED_PAST_BOUND = ("not attempted: the provider could not be reached "
 HANDOFF_CLOSED = ("the notice ended or reached its own expiry (#483) before "
                   "this row's turn: no wire was asked and nothing was handed "
                   "over; its end withdraws the queued rows")
+
+
+#: THE REFUSAL A ROW'S HAND-OVER EARNS when E9.2's cap no longer admits the
+#: audience its notice's approval signed (#1100 part A; DD-023): the cap was
+#: lowered under the send, or its row is missing or malformed. Its own
+#: sentence, never the freeze's. No value is ever in it.
+CAP_STOPPED = ("the blast-radius cap no longer admits this send (E9.2): it "
+               "was lowered below the signed audience, or its row is missing "
+               "or malformed. This and every remaining recipient stays "
+               "honestly queued, and the send resumes only once the cap "
+               "admits it again")
+
+#: THE REFUSAL A ROW'S HAND-OVER EARNS when a freeze is thrown, or its notice
+#: ended or reached its own expiry, under the send: the sentence main has
+#: always said there (`test_console_freeze.py` reads it), byte for byte.
+FREEZE_MID_LOOP = ("the send FREEZE engaged mid-loop: this and every "
+                   "remaining recipient stays honestly queued for "
+                   "`resume_send` after the thaw — or the notice ended or "
+                   "reached its own expiry (#483), and no wire handoff "
+                   "occurred; its end withdraws the queued rows")
+
+#: **THE HAND-OVER'S STOPS, IN THE ORDER A REFUSAL NAMES THEM (#1100 part A,
+#: round two).** `_move` reads all three in ONE statement under the notice's
+#: parent lock, moves the row only when every one admits, and names the
+#: first that does not, from that same answer:
+#:   - `notice_open`: the notice has not ended and its expiry has not reached
+#:     the database's clock (`dispatch.NOTICE_OPEN_FOR_HANDOFF`, #483). First,
+#:     because an ended notice's rows are withdrawn by its end: no stop that
+#:     promises a resume may be named over it.
+#:   - `unfrozen`: neither the platform's nor the campus's switch is thrown
+#:     (the freeze legs). Before the cap, so a freeze keeps the sentence it
+#:     has always had, whatever the cap says.
+#:   - `cap_admits`: E9.2's cap admits the audience the approval signed
+#:     (`dispatch.CAP_ADMITS`).
+HANDOFF_STOPS = (("notice_open", FREEZE_MID_LOOP),
+                 ("unfrozen", FREEZE_MID_LOOP),
+                 ("cap_admits", CAP_STOPPED))
+#: The columns of `_move`'s one statement, in its select list's order.
+_HANDOFF_STOP_COLUMNS = ("cap_admits", "unfrozen", "notice_open")
 
 
 def _turn_is_open(conn, *, tenant_id, notice_id) -> None:
