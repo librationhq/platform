@@ -16,7 +16,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[3]
 PRODUCT_JOBS = ("fast", "suite", "fixed")
 NODE_REQUIRED_JOBS = ("fast", "fixed")
-_NODE_BINARIES = frozenset({"node", "npm", "npx"})
+_NODE_BINARIES = frozenset({"node", "npm", "npx", "yarn", "pnpm", "corepack"})
 _NODE_SHELL_BINS = frozenset({"node", "npm", "npx", "corepack", "yarn", "pnpm"})
 _SHELL_LEAD_KEYWORDS = frozenset({
     "if", "then", "elif", "else", "fi", "do", "done", "while", "until", "case", "esac", "in", "!", "{", "}",
@@ -29,9 +29,9 @@ _NODE_MODULE_MARKERS = ("require('./node_modules/", 'require("./node_modules/',
                         "require('typescript')", 'require("typescript")',
                         "node_modules/typescript", "node_modules/vite",
                         "vitest_collect")
-_NODE_SHELL_CMD_RE = re.compile(r"(?:^|[;&|({\s/!])(?:node|npm|npx)(?:$|[;&|)}\s])")
-_NODE_TEXT_RE = re.compile(r"\b(?:npm|npx|vitest|typescript)\b|node_modules|(?:^|['\"/\s;&|(])node(?:$|['\"\s;&|)])")
-_EXEC_FUNCS = frozenset({"run", "Popen", "call", "check_output", "check_call", "system", "create_subprocess_shell"})
+_NODE_SHELL_CMD_RE = re.compile(r"(?:^|[;&|({\s/!])(?:node|npm|npx|yarn|pnpm|corepack)(?:$|[;&|)}\s])")
+_NODE_TEXT_RE = re.compile(r"\b(?:npm|npx|yarn|pnpm|corepack|vitest|typescript)\b|node_modules|(?:^|['\"/\s;&|(])node(?:$|['\"\s;&|)])")
+_EXEC_FUNCS = frozenset({"run", "Popen", "popen", "call", "check_output", "check_call", "system", "create_subprocess_shell"})
 
 
 def _load_road_suite():
@@ -595,6 +595,10 @@ def _parse_yaml_mapping(lines: list[str], start: int, map_indent: int, first_lin
             out[key] = _parse_yaml_scalar(rest)
 
 
+def _is_seq_item(s: str) -> bool:
+    return s == "-" or s.startswith("- ") or (s.startswith("-") and s[1:].lstrip(" ").startswith("#"))
+
+
 def _parse_job_steps(job_block: str) -> list[dict]:
     """Parse the `steps:` sequence of a job block in checks.yml into a list of step dicts."""
     lines = job_block.splitlines()
@@ -613,7 +617,7 @@ def _parse_job_steps(job_block: str) -> list[dict]:
     if i >= len(lines):
         return []
     item_indent = len(lines[i]) - len(lines[i].lstrip(" "))
-    if item_indent < steps_indent or not lines[i][item_indent:].startswith("- "):
+    if item_indent < steps_indent or not _is_seq_item(lines[i][item_indent:]):
         return []
     parsed = []
     while i < len(lines):
@@ -622,11 +626,27 @@ def _parse_job_steps(job_block: str) -> list[dict]:
         if i >= len(lines):
             break
         ind = len(lines[i]) - len(lines[i].lstrip(" "))
-        if ind != item_indent or not lines[i][ind:].startswith("- "):
+        if ind != item_indent or not _is_seq_item(lines[i][ind:]):
             break
-        first = lines[i][ind + 2:]
-        step_dict, i = _parse_yaml_mapping(lines, i, item_indent + 2, first_line=first)
+        after = lines[i][ind + 1:]
+        stripped_after = after.lstrip(" ")
+        if not stripped_after or stripped_after.startswith("#"):
+            j = i + 1
+            while j < len(lines) and (not lines[j].strip() or lines[j].lstrip(" ").startswith("#")):
+                j += 1
+            if j < len(lines):
+                child_ind = len(lines[j]) - len(lines[j].lstrip(" "))
+                if child_ind > item_indent:
+                    step_dict, next_i = _parse_yaml_mapping(lines, j, child_ind)
+                else:
+                    step_dict, next_i = {}, j
+            else:
+                step_dict, next_i = {}, j
+        else:
+            lead = len(after) - len(stripped_after)
+            step_dict, next_i = _parse_yaml_mapping(lines, i, ind + 1 + lead, first_line=stripped_after)
         parsed.append(step_dict)
+        i = next_i if next_i > i else i + 1
     return parsed
 
 
@@ -739,7 +759,8 @@ def _command_invokes_node_or_npm(cmd: list[str]) -> bool:
         if base in _SH_BINS:
             for j in range(i + 1, len(cmd) - 1):
                 if cmd[j].startswith("-") and not cmd[j].startswith("--") and "c" in cmd[j][1:]:
-                    if any(_command_invokes_node_or_npm(sub) for sub in _shell_commands(cmd[j + 1])):
+                    k = j + 2 if j + 2 < len(cmd) and cmd[j + 1] == "--" else j + 1
+                    if any(_command_invokes_node_or_npm(sub) for sub in _shell_commands(cmd[k])):
                         return True
         for arg in cmd[i:]:
             for inner in re.findall(r"\$\(([^)]*)\)|`([^`]*)`", arg):
@@ -885,6 +906,7 @@ class ShippingRuntimes(unittest.TestCase):
             "        run: cd web && npm ci\n",
             '        run: bash -c "cd web && npm ci"\n',
             '        run: sh -lc "npm ci"\n',
+            '        run: sh -c -- "npm ci"\n',
             '        run: bash -lc "npm ci"\n',
             '        run: bash -euc "cd web && npm ci"\n',
             "        run: if true; then npm ci; fi\n",
@@ -909,12 +931,16 @@ class ShippingRuntimes(unittest.TestCase):
                 with self.assertRaises(AssertionError):
                     self._assert_workflow_runtimes(injected)
 
-        # Unquoted braces in a plain scalar (`{ npm ci; }`) and setup-node with 2+ spaces or quotes must FAIL.
+        # Unquoted braces in a plain scalar (`{ npm ci; }`), 2+ spaces after `-`, bare `-`, and quoted `uses:` must FAIL.
         for bad_step in (
             "      - name: Braces block\n        run: |\n          { npm ci; }\n",
             '      - uses:  actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0\n'
             '        with:\n          node-version: "26"\n',
             '      - uses: "actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020"\n'
+            '        with:\n          node-version: "26"\n',
+            '      -  uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0\n'
+            '         with:\n           node-version: "26"\n',
+            '      -\n        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0\n'
             '        with:\n          node-version: "26"\n',
         ):
             with self.subTest(bad_step=bad_step):
@@ -1096,6 +1122,17 @@ class ShippingRuntimes(unittest.TestCase):
                 "def go(): return subprocess.run('cd web && node', shell=True)\n",
                 encoding="utf-8",
             )
+            # R4 P2-2: os.popen("npm --version") and yarn/pnpm/corepack
+            (tools / "os_popen_npm.py").write_text(
+                "import os\n"
+                "def go(): return os.popen('npm --version')\n",
+                encoding="utf-8",
+            )
+            (tools / "yarn_build.py").write_text(
+                "import subprocess\n"
+                "def go(): return subprocess.run(['yarn', 'build'])\n",
+                encoding="utf-8",
+            )
             # R3-1b: `__init__.py` in import-graph frontier imported via relative `from .`, `from .foo`, `from ..`
             (pkg / "leaf.py").write_text(
                 "import subprocess\n"
@@ -1133,6 +1170,8 @@ class ShippingRuntimes(unittest.TestCase):
                 "test_db_kw_which": "from tools import kw_which\nclass T(unittest.TestCase):\n    def test_x(self): kw_which.go()\n",
                 "test_db_indirect": "from tools.indirect import build_console\nclass T(unittest.TestCase):\n    def test_x(self): build_console()\n",
                 "test_db_end_node": "from tools import end_node\nclass T(unittest.TestCase):\n    def test_x(self): end_node.go()\n",
+                "test_db_os_popen_npm": "from tools import os_popen_npm\nclass T(unittest.TestCase):\n    def test_x(self): os_popen_npm.go()\n",
+                "test_db_yarn_build": "from tools import yarn_build\nclass T(unittest.TestCase):\n    def test_x(self): yarn_build.go()\n",
                 "test_db_rel_init": "from tools.nodepkg import helper\nclass T(unittest.TestCase):\n    def test_x(self): helper.call_it()\n",
                 "test_db_rel_parent_init": "from tools.nodepkg.sub import deep\nclass T(unittest.TestCase):\n    def test_x(self): deep.call_deep()\n",
             }
