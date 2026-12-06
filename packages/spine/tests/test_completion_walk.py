@@ -100,6 +100,7 @@ checks.
 """
 import json
 import os
+import pathlib
 import re
 import shutil
 import signal
@@ -311,6 +312,1328 @@ def page_words(html):
     reader.close()
     reader._end()
     return reader.texts
+
+
+#: The walk's own copy of what a refused receipt page may show (#812), never
+#: read from `api/receipt_door.py` constants: a refused page that leaks a
+#: report's status fails step R1 instead of comparing with itself.
+REFUSED_TITLE = "Report status"
+REFUSED_WORDS = (
+    "This link does not open a report here. Check that the whole link "
+    "was copied. To tell the campus about a problem, make a new report.")
+REFUSED_PAGE_WORDS = [
+    case.SAFETY_LINE,
+    REFUSED_TITLE,
+    REFUSED_WORDS,
+    case.RIDE_BACK_MARK,
+]
+
+#: The walk's own copies of the inbound SMS webhook's calm reply lines (#812),
+#: never read from `api/app.py` constants.
+SMS_RECEIVED = "Your report was received."
+SMS_QUEUED = "Your report was received and is queued — not yet processed."
+
+
+#: The exact HTML element tag set `receipt_door.refused_page()` (via
+#: `ride_back._html`) emits; any other start or end tag (such as `script`,
+#: `style`, `svg`, or a custom element carrying a status in its tag name) is
+#: rejected. Note that `ride_back._html` omits `<head>`.
+REFUSED_ALLOWED_TAGS = frozenset({
+    "html", "meta", "title", "body", "p", "h1", "small",
+})
+
+#: The exact HTML shell attributes `ride_back._html` emits on a refused page;
+#: any other attribute (such as `value`, `title`, `alt`, `placeholder`,
+#: `aria-label`, `data-*`, or an extra `<meta content=...>`) is flagged so no
+#: report status can hide outside text nodes.
+REFUSED_SAFE_ATTRS = frozenset({
+    ("html", "lang", "en"),
+    ("meta", "charset", "utf-8"),
+    ("meta", "name", "viewport"),
+    ("meta", "content", "width=device-width,initial-scale=1"),
+    ("body", "style", "font:16px/1.5 system-ui;margin:2rem auto;"
+                      "max-width:34rem;overflow-wrap:anywhere"),
+})
+
+
+class _RefusedSurface(HTMLParser):
+    """Audits every channel of a refused HTML page: all text nodes (including
+    inside script/style, never skipped), any start or end tag outside
+    `REFUSED_ALLOWED_TAGS`, malformed end tags (carrying trailing attributes or
+    garbage, or `</>`), unclosed trailing markup at EOF, HTML comments,
+    processing instructions, unexpected declarations, unknown declarations
+    (`<`+`![CDATA[...]]>`), and any attribute outside `REFUSED_SAFE_ATTRS`."""
+
+    def __init__(self):
+        super().__init__()
+        self.parts = []
+        self.extras = []
+
+    def parse_endtag(self, i):
+        j = super().parse_endtag(i)
+        if j > 0:
+            raw = self.rawdata[i:j]
+            if not re.fullmatch(r"</[A-Za-z0-9]+>", raw):
+                self.extras.append(f"malformed end tag {raw!r}")
+        return j
+
+    def close(self):
+        if self.rawdata:
+            self.extras.append(f"unclosed markup at eof {self.rawdata!r}")
+        super().close()
+
+    def handle_starttag(self, tag, attrs):
+        t = tag.lower()
+        if t not in REFUSED_ALLOWED_TAGS:
+            self.extras.append(f"disallowed tag <{t}>")
+        for name, value in attrs:
+            key = (t, name.lower(), "" if value is None else value)
+            if key not in REFUSED_SAFE_ATTRS:
+                self.extras.append(f"unexpected attr {t}@{name}={value!r}")
+
+    def handle_endtag(self, tag):
+        t = tag.lower()
+        if t not in REFUSED_ALLOWED_TAGS:
+            self.extras.append(f"disallowed end tag </{t}>")
+
+    def handle_data(self, data):
+        piece = " ".join(data.split())
+        if piece:
+            self.parts.append(piece)
+
+    def handle_comment(self, data):
+        self.extras.append(f"html comment {data!r}")
+
+    def handle_pi(self, data):
+        self.extras.append(f"processing instruction {data!r}")
+
+    def handle_decl(self, decl):
+        if " ".join(decl.split()).lower() != "doctype html":
+            self.extras.append(f"unexpected decl {decl!r}")
+
+    def unknown_decl(self, data):
+        self.extras.append(f"unknown decl {data!r}")
+
+
+def refused_surface(html):
+    reader = _RefusedSurface()
+    reader.feed(html)
+    reader.close()
+    return " ".join(reader.parts), reader.extras
+
+
+#: Repo's own `web/` directory (holding `node_modules/typescript`), resolved
+#: from this test file rather than from any caller-supplied `web/src` root so
+#: tests scanning a temporary copy of `web/src/` still find the locked compiler.
+_WEB_DIR = pathlib.Path(__file__).resolve().parents[3] / "web"
+
+#: TypeScript TSX AST analyzer executed via `node -e` against the locked
+#: `web/node_modules/typescript` compiler. Accepts `{path: sourceText}` JSON
+#: on stdin and writes `{path: [[method, route], ...]}` JSON to stdout.
+_TS_SCREEN_CALLS_JS = r"""
+const fs = require('fs');
+const ts = require('typescript');
+
+const input = JSON.parse(fs.readFileSync(0, 'utf8'));
+
+function unwrap(node) {
+  let cur = node;
+  while (cur) {
+    if (
+      ts.isParenthesizedExpression(cur) ||
+      ts.isAsExpression(cur) ||
+      ts.isTypeAssertionExpression(cur) ||
+      ts.isSatisfiesExpression(cur) ||
+      ts.isNonNullExpression(cur)
+    ) {
+      cur = cur.expression;
+    } else {
+      break;
+    }
+  }
+  return cur;
+}
+
+function unwrapComponentInit(node) {
+  let cur = unwrap(node);
+  while (cur && ts.isCallExpression(cur) && cur.arguments.length >= 1) {
+    const callee = unwrap(cur.expression);
+    const name = ts.isIdentifier(callee)
+      ? callee.text
+      : (ts.isPropertyAccessExpression(callee) ? callee.name.text : null);
+    if (name === 'memo' || name === 'forwardRef') {
+      cur = unwrap(cur.arguments[0]);
+    } else {
+      break;
+    }
+  }
+  return cur;
+}
+
+function isFunctionLike(node) {
+  return (
+    ts.isFunctionDeclaration(node) ||
+    ts.isFunctionExpression(node) ||
+    ts.isArrowFunction(node) ||
+    ts.isMethodDeclaration(node) ||
+    ts.isGetAccessorDeclaration(node) ||
+    ts.isSetAccessorDeclaration(node) ||
+    ts.isConstructorDeclaration(node)
+  );
+}
+
+function collectBindingIdents(nameNode, out) {
+  if (!nameNode) return;
+  if (ts.isIdentifier(nameNode)) {
+    out.push(nameNode);
+  } else if (ts.isObjectBindingPattern(nameNode)) {
+    for (const el of nameNode.elements) {
+      collectBindingIdents(el.name, out);
+    }
+  } else if (ts.isArrayBindingPattern(nameNode)) {
+    for (const el of nameNode.elements) {
+      if (ts.isBindingElement(el)) {
+        collectBindingIdents(el.name, out);
+      }
+    }
+  }
+}
+
+function propKeyName(nameNode) {
+  if (!nameNode) return null;
+  if (
+    ts.isIdentifier(nameNode) ||
+    ts.isStringLiteral(nameNode) ||
+    ts.isNumericLiteral(nameNode)
+  ) {
+    return nameNode.text;
+  }
+  if (ts.isComputedPropertyName(nameNode)) {
+    const inner = unwrap(nameNode.expression);
+    if (ts.isStringLiteral(inner) || ts.isNoSubstitutionTemplateLiteral(inner)) {
+      return inner.text;
+    }
+  }
+  return null;
+}
+
+function isTypeOnlyChild(parent, child) {
+  if (
+    ts.isTypeNode(child) ||
+    ts.isTypeParameterDeclaration(child) ||
+    ts.isInterfaceDeclaration(child) ||
+    ts.isTypeAliasDeclaration(child)
+  ) {
+    return true;
+  }
+  if (ts.isParameter(parent) && child === parent.type) return true;
+  if (ts.isVariableDeclaration(parent) && child === parent.type) return true;
+  if (isFunctionLike(parent) && child === parent.type) return true;
+  if (
+    (ts.isAsExpression(parent) ||
+      ts.isTypeAssertionExpression(parent) ||
+      ts.isSatisfiesExpression(parent)) &&
+    child === parent.type
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function analyzeFile(filePath, text) {
+  const sf = ts.createSourceFile(
+    filePath,
+    text,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TSX,
+  );
+
+  let nextBindingId = 1;
+  function makeScope(parent, isFunctionScope, paramScope = null) {
+    return { parent, isFunctionScope, paramScope, bindings: new Map() };
+  }
+  function enclosingFunctionScope(scope) {
+    let cur = scope;
+    while (cur && !cur.isFunctionScope) cur = cur.parent;
+    return cur || scope;
+  }
+  function lookup(scope, name) {
+    let cur = scope;
+    while (cur) {
+      const b = cur.bindings.get(name);
+      if (b) return b;
+      cur = cur.parent;
+    }
+    return null;
+  }
+  function isUninitParamVar(targetScope, name, hasInit) {
+    return (
+      !hasInit &&
+      !!targetScope.paramScope &&
+      !targetScope.bindings.has(name) &&
+      targetScope.paramScope.bindings.has(name)
+    );
+  }
+  function registerBinding(scope, name, kind, node) {
+    const b = {
+      id: nextBindingId++,
+      name,
+      kind,
+      node: node || null,
+      fnNode: null,
+      isConsoleRead: false,
+      objInits: [],
+      aliasTargets: [],
+      destructuredProp: null,
+    };
+    scope.bindings.set(name, b);
+    return b;
+  }
+
+  function recordBindingInit(b, init, evalScope) {
+    if (!b || !init) return;
+    b.aliasTargets.push({ expr: init, scope: evalScope });
+    if (ts.isCallExpression(init)) {
+      const callee = unwrap(init.expression);
+      if (ts.isIdentifier(callee) && callee.text === 'useConsoleRead') {
+        const cb = lookup(evalScope, 'useConsoleRead');
+        if (!cb || cb.kind === 'import') {
+          b.isConsoleRead = true;
+        }
+      }
+    }
+    if (ts.isObjectLiteralExpression(init)) {
+      b.objInits.push({ expr: init, scope: evalScope });
+    }
+  }
+
+  const nodeScope = new WeakMap();
+  const fnMetaByNode = new Map();
+
+  function hoistVars(container, fnScope) {
+    function walk(n) {
+      if (!n) return;
+      if (isFunctionLike(n) && n !== container) return;
+      if (ts.isVariableStatement(n)) {
+        const flags = n.declarationList.flags;
+        if (!(flags & (ts.NodeFlags.Let | ts.NodeFlags.Const))) {
+          for (const d of n.declarationList.declarations) {
+            const hasInit = !!d.initializer;
+            const idents = [];
+            collectBindingIdents(d.name, idents);
+            for (const id of idents) {
+              if (isUninitParamVar(fnScope, id.text, hasInit)) continue;
+              if (!fnScope.bindings.has(id.text)) {
+                registerBinding(fnScope, id.text, 'var', d);
+              }
+            }
+          }
+        }
+      } else if (
+        ts.isForStatement(n) ||
+        ts.isForInStatement(n) ||
+        ts.isForOfStatement(n)
+      ) {
+        if (n.initializer && ts.isVariableDeclarationList(n.initializer)) {
+          const flags = n.initializer.flags;
+          if (!(flags & (ts.NodeFlags.Let | ts.NodeFlags.Const))) {
+            const isIter = ts.isForInStatement(n) || ts.isForOfStatement(n);
+            for (const d of n.initializer.declarations) {
+              const hasInit = isIter || !!d.initializer;
+              const idents = [];
+              collectBindingIdents(d.name, idents);
+              for (const id of idents) {
+                if (isUninitParamVar(fnScope, id.text, hasInit)) continue;
+                if (!fnScope.bindings.has(id.text)) {
+                  registerBinding(fnScope, id.text, 'var', d);
+                }
+              }
+            }
+          }
+        }
+      }
+      ts.forEachChild(n, walk);
+    }
+    ts.forEachChild(container, walk);
+  }
+
+  function prebindStatements(stmts, scope) {
+    for (const st of stmts) {
+      if (ts.isFunctionDeclaration(st) && st.name) {
+        const b = registerBinding(scope, st.name.text, 'function', st);
+        b.fnNode = st;
+      } else if (ts.isVariableStatement(st)) {
+        const flags = st.declarationList.flags;
+        const isBlockScoped = !!(flags & (ts.NodeFlags.Let | ts.NodeFlags.Const));
+        const target = isBlockScoped ? scope : enclosingFunctionScope(scope);
+        for (const d of st.declarationList.declarations) {
+          const hasInit = !!d.initializer;
+          const idents = [];
+          collectBindingIdents(d.name, idents);
+          for (const id of idents) {
+            if (!isBlockScoped && isUninitParamVar(target, id.text, hasInit)) {
+              continue;
+            }
+            if (!target.bindings.has(id.text)) {
+              registerBinding(target, id.text, isBlockScoped ? 'let' : 'var', d);
+            }
+          }
+          if (ts.isIdentifier(d.name) && d.initializer) {
+            const b = target.bindings.get(d.name.text);
+            const fnInit = unwrapComponentInit(d.initializer);
+            if (
+              b &&
+              fnInit &&
+              (ts.isArrowFunction(fnInit) || ts.isFunctionExpression(fnInit))
+            ) {
+              b.fnNode = fnInit;
+            }
+          }
+        }
+      } else if (ts.isClassDeclaration(st) && st.name) {
+        if (!scope.bindings.has(st.name.text)) {
+          registerBinding(scope, st.name.text, 'class', st);
+        }
+      } else if (ts.isImportDeclaration(st) && st.importClause) {
+        const ic = st.importClause;
+        if (ic.name) registerBinding(scope, ic.name.text, 'import', ic);
+        if (ic.namedBindings) {
+          if (ts.isNamespaceImport(ic.namedBindings)) {
+            registerBinding(
+              scope,
+              ic.namedBindings.name.text,
+              'import',
+              ic.namedBindings,
+            );
+          } else if (ts.isNamedImports(ic.namedBindings)) {
+            for (const el of ic.namedBindings.elements) {
+              registerBinding(scope, el.name.text, 'import', el);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  function bindPattern(
+    nameNode,
+    targetScope,
+    evalScope,
+    kind,
+    declNode,
+    initExpr,
+    hasInit = true,
+  ) {
+    if (ts.isIdentifier(nameNode)) {
+      if (kind === 'var' && isUninitParamVar(targetScope, nameNode.text, hasInit)) {
+        return targetScope.paramScope.bindings.get(nameNode.text);
+      }
+      let b = targetScope.bindings.get(nameNode.text);
+      if (!b || kind === 'param' || kind === 'catch') {
+        b = registerBinding(targetScope, nameNode.text, kind, declNode);
+      }
+      return b;
+    }
+    if (ts.isObjectBindingPattern(nameNode)) {
+      for (const el of nameNode.elements) {
+        if (el.initializer) buildScopes(el.initializer, evalScope);
+        const propName = el.propertyName
+          ? propKeyName(el.propertyName)
+          : (ts.isIdentifier(el.name) ? el.name.text : null);
+        const bound = bindPattern(el.name, targetScope, evalScope, kind, el, null, true);
+        if (bound && el.initializer) {
+          recordBindingInit(bound, unwrap(el.initializer), evalScope);
+        }
+        if (bound && initExpr && propName) {
+          bound.destructuredProp = { srcExpr: initExpr, srcScope: evalScope, propName };
+        }
+      }
+    } else if (ts.isArrayBindingPattern(nameNode)) {
+      for (const el of nameNode.elements) {
+        if (ts.isBindingElement(el)) {
+          if (el.initializer) buildScopes(el.initializer, evalScope);
+          const bound = bindPattern(el.name, targetScope, evalScope, kind, el, null, true);
+          if (bound && el.initializer) {
+            recordBindingInit(bound, unwrap(el.initializer), evalScope);
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  function buildFunctionScope(fnNode, parentScope, bindingForFn) {
+    let fnParent = parentScope;
+    if (ts.isFunctionExpression(fnNode) && fnNode.name) {
+      fnParent = makeScope(parentScope, false);
+      const selfB = registerBinding(fnParent, fnNode.name.text, 'function', fnNode);
+      selfB.fnNode = fnNode;
+    }
+    let paramScope = makeScope(fnParent, true);
+
+    const paramBindings = [];
+    const propUrlIds = new Set();
+    let propsObjId = null;
+
+    for (let idx = 0; idx < fnNode.parameters.length; idx++) {
+      const p = fnNode.parameters[idx];
+      // Evaluate default initializers in the scope containing only earlier params.
+      const initScope = paramScope;
+      if (p.initializer) {
+        buildScopes(p.initializer, initScope);
+        paramScope = makeScope(paramScope, false);
+      }
+      if (ts.isIdentifier(p.name)) {
+        const pb = registerBinding(paramScope, p.name.text, 'param', p);
+        if (p.initializer) {
+          recordBindingInit(pb, unwrap(p.initializer), initScope);
+        }
+        paramBindings.push({ index: idx, binding: pb });
+        if (idx === 0) propsObjId = pb.id;
+      } else if (ts.isObjectBindingPattern(p.name)) {
+        for (const el of p.name.elements) {
+          const elInitScope = paramScope;
+          if (el.initializer) {
+            buildScopes(el.initializer, elInitScope);
+            paramScope = makeScope(paramScope, false);
+          }
+          const propName = el.propertyName
+            ? propKeyName(el.propertyName)
+            : (ts.isIdentifier(el.name) ? el.name.text : null);
+          const bound = bindPattern(el.name, paramScope, elInitScope, 'param', el, null, true);
+          if (bound && el.initializer) {
+            recordBindingInit(bound, unwrap(el.initializer), elInitScope);
+          }
+          if (idx === 0 && propName === 'url' && bound) {
+            propUrlIds.add(bound.id);
+          }
+        }
+      } else {
+        bindPattern(p.name, paramScope, initScope, 'param', p, null, true);
+      }
+    }
+
+    // Collect all parameter bindings into one lookup map for `var` redecl checks.
+    const allParamScope = makeScope(paramScope, true);
+    for (let cur = paramScope; cur && cur !== fnParent; cur = cur.parent) {
+      for (const [k, v] of cur.bindings.entries()) {
+        if (!allParamScope.bindings.has(k)) allParamScope.bindings.set(k, v);
+      }
+    }
+    nodeScope.set(fnNode, allParamScope);
+
+    const name = bindingForFn
+      ? bindingForFn.name
+      : (fnNode.name && ts.isIdentifier(fnNode.name) ? fnNode.name.text : null);
+    const isComponent = !!(name && /^[A-Z]/.test(name));
+    fnMetaByNode.set(fnNode, {
+      name,
+      binding: bindingForFn || null,
+      paramScope: allParamScope,
+      paramBindings,
+      propUrlIds,
+      propsObjId,
+      isComponent,
+    });
+
+    if (fnNode.body) {
+      if (ts.isBlock(fnNode.body)) {
+        const bodyScope = makeScope(allParamScope, true, allParamScope);
+        hoistVars(fnNode.body, bodyScope);
+        prebindStatements(fnNode.body.statements, bodyScope);
+        nodeScope.set(fnNode.body, bodyScope);
+        for (const st of fnNode.body.statements) {
+          buildScopes(st, bodyScope);
+        }
+      } else {
+        buildScopes(fnNode.body, allParamScope);
+      }
+    }
+  }
+
+  function buildScopes(node, scope) {
+    if (!node) return;
+    nodeScope.set(node, scope);
+
+    if (isFunctionLike(node)) {
+      let b = null;
+      if (ts.isFunctionDeclaration(node) && node.name) {
+        b = scope.bindings.get(node.name.text) || null;
+      } else {
+        let p = node.parent;
+        while (p && !ts.isVariableDeclaration(p) && !ts.isStatement(p)) {
+          p = p.parent;
+        }
+        if (
+          p &&
+          ts.isVariableDeclaration(p) &&
+          ts.isIdentifier(p.name) &&
+          p.initializer &&
+          unwrapComponentInit(p.initializer) === node
+        ) {
+          b = lookup(scope, p.name.text);
+        }
+      }
+      buildFunctionScope(node, scope, b);
+      return;
+    }
+
+    if (ts.isBlock(node)) {
+      const blockScope = makeScope(scope, false);
+      nodeScope.set(node, blockScope);
+      prebindStatements(node.statements, blockScope);
+      for (const st of node.statements) {
+        buildScopes(st, blockScope);
+      }
+      return;
+    }
+
+    if (
+      ts.isForStatement(node) ||
+      ts.isForInStatement(node) ||
+      ts.isForOfStatement(node)
+    ) {
+      const loopScope = makeScope(scope, false);
+      nodeScope.set(node, loopScope);
+      if (node.initializer) {
+        if (ts.isVariableDeclarationList(node.initializer)) {
+          const flags = node.initializer.flags;
+          const isBlockScoped = !!(flags & (ts.NodeFlags.Let | ts.NodeFlags.Const));
+          const target = isBlockScoped ? loopScope : enclosingFunctionScope(loopScope);
+          const isIter = ts.isForInStatement(node) || ts.isForOfStatement(node);
+          for (const d of node.initializer.declarations) {
+            if (d.initializer) buildScopes(d.initializer, loopScope);
+            const init = d.initializer ? unwrap(d.initializer) : null;
+            const b = bindPattern(
+              d.name,
+              target,
+              loopScope,
+              isBlockScoped ? 'let' : 'var',
+              d,
+              init,
+              isIter || !!init,
+            );
+            recordBindingInit(b, init, loopScope);
+          }
+        } else {
+          buildScopes(node.initializer, loopScope);
+        }
+      }
+      if (ts.isForStatement(node)) {
+        if (node.condition) buildScopes(node.condition, loopScope);
+        if (node.incrementor) buildScopes(node.incrementor, loopScope);
+      } else if (node.expression) {
+        buildScopes(node.expression, loopScope);
+      }
+      buildScopes(node.statement, loopScope);
+      return;
+    }
+
+    if (ts.isCatchClause(node)) {
+      const catchScope = makeScope(scope, false);
+      nodeScope.set(node, catchScope);
+      if (node.variableDeclaration) {
+        bindPattern(
+          node.variableDeclaration.name,
+          catchScope,
+          catchScope,
+          'catch',
+          node.variableDeclaration,
+          null,
+        );
+      }
+      if (node.block) {
+        nodeScope.set(node.block, catchScope);
+        prebindStatements(node.block.statements, catchScope);
+        for (const st of node.block.statements) {
+          buildScopes(st, catchScope);
+        }
+      }
+      return;
+    }
+
+    if (ts.isCaseBlock(node)) {
+      const caseScope = makeScope(scope, false);
+      nodeScope.set(node, caseScope);
+      for (const cl of node.clauses) {
+        prebindStatements(cl.statements, caseScope);
+      }
+      for (const cl of node.clauses) {
+        if (ts.isCaseClause(cl)) buildScopes(cl.expression, caseScope);
+        for (const st of cl.statements) buildScopes(st, caseScope);
+      }
+      return;
+    }
+
+    if (ts.isVariableDeclaration(node)) {
+      const parentList = node.parent;
+      const flags = ts.isVariableDeclarationList(parentList) ? parentList.flags : 0;
+      const isBlockScoped = !!(flags & (ts.NodeFlags.Let | ts.NodeFlags.Const));
+      const target = isBlockScoped ? scope : enclosingFunctionScope(scope);
+      if (node.initializer) {
+        buildScopes(node.initializer, scope);
+      }
+      const init = node.initializer ? unwrap(node.initializer) : null;
+      const b = bindPattern(
+        node.name,
+        target,
+        scope,
+        isBlockScoped ? 'let' : 'var',
+        node,
+        init,
+        !!init,
+      );
+      recordBindingInit(b, init, scope);
+      return;
+    }
+
+    if (
+      ts.isBinaryExpression(node) &&
+      node.operatorToken.kind === ts.SyntaxKind.EqualsToken
+    ) {
+      buildScopes(node.left, scope);
+      buildScopes(node.right, scope);
+      const lhs = unwrap(node.left);
+      if (ts.isIdentifier(lhs)) {
+        const b = lookup(scope, lhs.text);
+        if (b && (b.kind === 'let' || b.kind === 'var' || b.kind === 'param')) {
+          const rhs = unwrap(node.right);
+          b.aliasTargets.push({ expr: rhs, scope });
+          if (ts.isObjectLiteralExpression(rhs)) {
+            b.objInits.push({ expr: rhs, scope });
+          }
+        }
+      }
+      return;
+    }
+
+    ts.forEachChild(node, (child) => {
+      if (!isTypeOnlyChild(node, child)) {
+        buildScopes(child, scope);
+      }
+    });
+  }
+
+  const rootScope = makeScope(null, true);
+  nodeScope.set(sf, rootScope);
+  hoistVars(sf, rootScope);
+  prebindStatements(sf.statements, rootScope);
+  for (const st of sf.statements) {
+    buildScopes(st, rootScope);
+  }
+
+  function evalStrings(expr, scope, visited, allowIdents) {
+    const e = unwrap(expr);
+    if (!e) return [];
+    if (ts.isStringLiteral(e) || ts.isNoSubstitutionTemplateLiteral(e)) {
+      return [e.text];
+    }
+    if (ts.isTemplateExpression(e)) {
+      let acc = [e.head.text];
+      for (const sp of e.templateSpans) {
+        const vals = allowIdents
+          ? evalStrings(sp.expression, scope, new Set(visited), true)
+          : [];
+        const parts = vals.length > 0 ? vals : ['{}'];
+        const next = [];
+        for (const prefix of acc) {
+          for (const part of parts) {
+            next.push(prefix + part + sp.literal.text);
+            if (next.length >= 16) break;
+          }
+          if (next.length >= 16) break;
+        }
+        acc = next;
+      }
+      return acc;
+    }
+    if (ts.isConditionalExpression(e)) {
+      return [
+        ...evalStrings(e.whenTrue, scope, visited, allowIdents),
+        ...evalStrings(e.whenFalse, scope, visited, allowIdents),
+      ];
+    }
+    if (ts.isBinaryExpression(e)) {
+      const op = e.operatorToken.kind;
+      if (
+        op === ts.SyntaxKind.QuestionQuestionToken ||
+        op === ts.SyntaxKind.BarBarToken
+      ) {
+        return [
+          ...evalStrings(e.left, scope, visited, allowIdents),
+          ...evalStrings(e.right, scope, visited, allowIdents),
+        ];
+      }
+      if (op === ts.SyntaxKind.PlusToken) {
+        const left = evalStrings(e.left, scope, visited, allowIdents);
+        if (left.length > 0) {
+          const right = evalStrings(e.right, scope, visited, allowIdents);
+          const rhs = right.length > 0 ? right : ['{}'];
+          const out = [];
+          for (const l of left) {
+            for (const r of rhs) {
+              out.push(l + r);
+              if (out.length >= 16) return out;
+            }
+          }
+          return out;
+        }
+      }
+    }
+    if (allowIdents && ts.isIdentifier(e) && scope) {
+      const b = lookup(scope, e.text);
+      if (!b || visited.has(b.id)) return [];
+      visited.add(b.id);
+      const out = [];
+      for (const target of b.aliasTargets) {
+        out.push(...evalStrings(target.expr, target.scope, visited, true));
+      }
+      return out;
+    }
+    return [];
+  }
+
+  function evalRoutes(expr, scope, allowIdents = true) {
+    const out = [];
+    for (const s of evalStrings(expr, scope, new Set(), allowIdents)) {
+      if (s.startsWith('/')) {
+        out.push(s.split('?')[0]);
+      }
+    }
+    return out;
+  }
+
+  function isGlobalFetch(expr, scope) {
+    const e = unwrap(expr);
+    if (!e) return false;
+    if (ts.isIdentifier(e)) {
+      if (e.text !== 'fetch') return false;
+      const b = lookup(scope, 'fetch');
+      return !b || b.kind === 'import';
+    }
+    if (ts.isPropertyAccessExpression(e) && e.name.text === 'fetch') {
+      const base = unwrap(e.expression);
+      if (
+        ts.isIdentifier(base) &&
+        (base.text === 'globalThis' || base.text === 'window')
+      ) {
+        return !lookup(scope, base.text);
+      }
+    }
+    return false;
+  }
+
+  function collectInitObjects(expr, scope, visited) {
+    const e = unwrap(expr);
+    if (!e) return [];
+    if (ts.isObjectLiteralExpression(e)) {
+      return [{ expr: e, scope }];
+    }
+    if (ts.isConditionalExpression(e)) {
+      return [
+        ...collectInitObjects(e.whenTrue, scope, new Set(visited)),
+        ...collectInitObjects(e.whenFalse, scope, new Set(visited)),
+      ];
+    }
+    if (ts.isBinaryExpression(e)) {
+      const op = e.operatorToken.kind;
+      if (
+        op === ts.SyntaxKind.QuestionQuestionToken ||
+        op === ts.SyntaxKind.BarBarToken
+      ) {
+        return [
+          ...collectInitObjects(e.left, scope, new Set(visited)),
+          ...collectInitObjects(e.right, scope, new Set(visited)),
+        ];
+      }
+    }
+    if (ts.isIdentifier(e) && scope) {
+      const b = lookup(scope, e.text);
+      if (!b || visited.has(b.id)) return [];
+      visited.add(b.id);
+      const out = [];
+      for (const target of b.aliasTargets) {
+        out.push(...collectInitObjects(target.expr, target.scope, visited));
+      }
+      return out;
+    }
+    return [];
+  }
+
+  function methodsFromObjectLiteral(obj, objScope, visitedNodes) {
+    if (visitedNodes.has(obj)) return null;
+    visitedNodes.add(obj);
+    let current = null;
+    for (const prop of obj.properties) {
+      if (ts.isSpreadAssignment(prop)) {
+        const spreadObjs = collectInitObjects(prop.expression, objScope, new Set());
+        const spreadMethods = new Set();
+        let allDefined = spreadObjs.length > 0;
+        for (const { expr: sObj, scope: sScope } of spreadObjs) {
+          const sub = methodsFromObjectLiteral(sObj, sScope, new Set(visitedNodes));
+          if (sub && sub.size > 0) {
+            for (const m of sub) spreadMethods.add(m);
+          } else {
+            allDefined = false;
+          }
+        }
+        if (spreadMethods.size > 0) {
+          if (allDefined || current === null) {
+            current = spreadMethods;
+          } else {
+            for (const m of spreadMethods) current.add(m);
+          }
+        }
+      } else if (
+        ts.isPropertyAssignment(prop) &&
+        propKeyName(prop.name) === 'method'
+      ) {
+        const vals = new Set();
+        for (const v of evalStrings(prop.initializer, objScope, new Set(), true)) {
+          if (/^[A-Za-z]+$/.test(v)) vals.add(v.toUpperCase());
+        }
+        current = vals.size > 0 ? vals : null;
+      } else if (
+        ts.isShorthandPropertyAssignment(prop) &&
+        prop.name.text === 'method'
+      ) {
+        const vals = new Set();
+        for (const v of evalStrings(prop.name, objScope, new Set(), true)) {
+          if (/^[A-Za-z]+$/.test(v)) vals.add(v.toUpperCase());
+        }
+        current = vals.size > 0 ? vals : null;
+      }
+    }
+    return current;
+  }
+
+  function extractFetchMethods(callNode, scope) {
+    if (callNode.arguments.length < 2) return ['GET'];
+    const objs = collectInitObjects(callNode.arguments[1], scope, new Set());
+    if (objs.length === 0) return ['GET'];
+    const methods = new Set();
+    for (const { expr: obj, scope: objScope } of objs) {
+      const found = methodsFromObjectLiteral(obj, objScope, new Set());
+      if (found && found.size > 0) {
+        for (const m of found) methods.add(m);
+      } else {
+        methods.add('GET');
+      }
+    }
+    return methods.size > 0 ? [...methods] : ['GET'];
+  }
+
+  function isPropsObjExpr(expr, scope, fnMeta, visited) {
+    if (fnMeta.propsObjId === null) return false;
+    const e = unwrap(expr);
+    if (!e || !ts.isIdentifier(e) || !scope) return false;
+    const b = lookup(scope, e.text);
+    if (!b) return false;
+    if (b.id === fnMeta.propsObjId) return true;
+    if (visited.has(b.id)) return false;
+    visited.add(b.id);
+    for (const target of b.aliasTargets) {
+      if (isPropsObjExpr(target.expr, target.scope, fnMeta, visited)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function exprOrigins(expr, scope, fnMeta, visited) {
+    const res = { paramIndices: new Set(), isComponentUrlProp: false };
+    const e = unwrap(expr);
+    if (!e || !scope) return res;
+
+    if (ts.isIdentifier(e)) {
+      const b = lookup(scope, e.text);
+      if (!b || visited.has(b.id)) return res;
+      visited.add(b.id);
+      for (const pb of fnMeta.paramBindings) {
+        if (pb.binding.id === b.id) res.paramIndices.add(pb.index);
+      }
+      if (fnMeta.propUrlIds.has(b.id)) {
+        res.isComponentUrlProp = true;
+      }
+      if (
+        b.destructuredProp &&
+        b.destructuredProp.propName === 'url' &&
+        isPropsObjExpr(
+          b.destructuredProp.srcExpr,
+          b.destructuredProp.srcScope,
+          fnMeta,
+          new Set(visited),
+        )
+      ) {
+        res.isComponentUrlProp = true;
+      }
+      for (const target of b.aliasTargets) {
+        const sub = exprOrigins(target.expr, target.scope, fnMeta, visited);
+        for (const i of sub.paramIndices) res.paramIndices.add(i);
+        if (sub.isComponentUrlProp) res.isComponentUrlProp = true;
+      }
+      return res;
+    }
+
+    if (ts.isPropertyAccessExpression(e) && e.name.text === 'url') {
+      if (isPropsObjExpr(e.expression, scope, fnMeta, new Set(visited))) {
+        res.isComponentUrlProp = true;
+      }
+      return res;
+    }
+
+    if (ts.isElementAccessExpression(e)) {
+      const arg = unwrap(e.argumentExpression);
+      if (
+        arg &&
+        (ts.isStringLiteral(arg) || ts.isNoSubstitutionTemplateLiteral(arg)) &&
+        arg.text === 'url' &&
+        isPropsObjExpr(e.expression, scope, fnMeta, new Set(visited))
+      ) {
+        res.isComponentUrlProp = true;
+      }
+      return res;
+    }
+
+    if (ts.isTemplateExpression(e)) {
+      if (e.head.text === '' && e.templateSpans.length >= 1) {
+        const tail = e.templateSpans[0].literal.text;
+        const ok = e.templateSpans.length === 1
+          ? (tail === '' || tail.startsWith('?'))
+          : tail.startsWith('?');
+        if (ok) {
+          const sub = exprOrigins(
+            e.templateSpans[0].expression,
+            scope,
+            fnMeta,
+            new Set(visited),
+          );
+          for (const i of sub.paramIndices) res.paramIndices.add(i);
+          if (sub.isComponentUrlProp) res.isComponentUrlProp = true;
+        }
+      }
+      return res;
+    }
+
+    if (ts.isConditionalExpression(e)) {
+      for (const branch of [e.whenTrue, e.whenFalse]) {
+        const sub = exprOrigins(branch, scope, fnMeta, new Set(visited));
+        for (const i of sub.paramIndices) res.paramIndices.add(i);
+        if (sub.isComponentUrlProp) res.isComponentUrlProp = true;
+      }
+      return res;
+    }
+
+    if (ts.isBinaryExpression(e)) {
+      const op = e.operatorToken.kind;
+      if (
+        op === ts.SyntaxKind.QuestionQuestionToken ||
+        op === ts.SyntaxKind.BarBarToken
+      ) {
+        for (const branch of [e.left, e.right]) {
+          const sub = exprOrigins(branch, scope, fnMeta, new Set(visited));
+          for (const i of sub.paramIndices) res.paramIndices.add(i);
+          if (sub.isComponentUrlProp) res.isComponentUrlProp = true;
+        }
+      } else if (op === ts.SyntaxKind.PlusToken) {
+        const rhsVals = evalStrings(e.right, scope, new Set(), true);
+        if (
+          rhsVals.length > 0 &&
+          rhsVals.every((s) => s === '' || s.startsWith('?'))
+        ) {
+          const sub = exprOrigins(e.left, scope, fnMeta, new Set(visited));
+          for (const i of sub.paramIndices) res.paramIndices.add(i);
+          if (sub.isComponentUrlProp) res.isComponentUrlProp = true;
+        }
+      }
+    }
+    return res;
+  }
+
+  function findJsxAttr(attrs, name) {
+    for (const prop of attrs.properties) {
+      if (ts.isJsxAttribute(prop) && ts.isIdentifier(prop.name) && prop.name.text === name) {
+        return prop;
+      }
+    }
+    return null;
+  }
+
+  // Fixed-point analysis of fetching helper functions and React components
+  const helperParamMethods = new Map();
+  const componentUrlMethods = new Map();
+
+  function addHelperMethod(fnNode, idx, method) {
+    let byIdx = helperParamMethods.get(fnNode);
+    if (!byIdx) {
+      byIdx = new Map();
+      helperParamMethods.set(fnNode, byIdx);
+    }
+    let set = byIdx.get(idx);
+    if (!set) {
+      set = new Set();
+      byIdx.set(idx, set);
+    }
+    if (!set.has(method)) {
+      set.add(method);
+      return true;
+    }
+    return false;
+  }
+
+  function addComponentMethod(fnNode, method) {
+    let set = componentUrlMethods.get(fnNode);
+    if (!set) {
+      set = new Set();
+      componentUrlMethods.set(fnNode, set);
+    }
+    if (!set.has(method)) {
+      set.add(method);
+      return true;
+    }
+    return false;
+  }
+
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const [fnNode, fnMeta] of fnMetaByNode.entries()) {
+      if (!fnNode.body) continue;
+
+      function applyOrigins(origins, methods) {
+        for (const idx of origins.paramIndices) {
+          for (const m of methods) {
+            if (addHelperMethod(fnNode, idx, m)) changed = true;
+          }
+        }
+        if (fnMeta.isComponent && origins.isComponentUrlProp) {
+          for (const m of methods) {
+            if (addComponentMethod(fnNode, m)) changed = true;
+          }
+        }
+      }
+
+      function scan(node) {
+        if (!node) return;
+        const s = nodeScope.get(node);
+        if (ts.isCallExpression(node) && s) {
+          if (isGlobalFetch(node.expression, s) && node.arguments.length >= 1) {
+            const origins = exprOrigins(node.arguments[0], s, fnMeta, new Set());
+            if (origins.paramIndices.size > 0 || origins.isComponentUrlProp) {
+              applyOrigins(origins, extractFetchMethods(node, s));
+            }
+          } else {
+            const callee = unwrap(node.expression);
+            if (callee && ts.isIdentifier(callee)) {
+              const calleeB = lookup(s, callee.text);
+              if (calleeB && calleeB.isConsoleRead && node.arguments.length >= 1) {
+                const origins = exprOrigins(node.arguments[0], s, fnMeta, new Set());
+                if (origins.paramIndices.size > 0 || origins.isComponentUrlProp) {
+                  applyOrigins(origins, ['GET']);
+                }
+              } else if (calleeB && calleeB.fnNode) {
+                const targetMap = helperParamMethods.get(calleeB.fnNode);
+                if (targetMap) {
+                  for (const [targetIdx, targetMethods] of targetMap.entries()) {
+                    if (targetIdx < node.arguments.length) {
+                      const origins = exprOrigins(
+                        node.arguments[targetIdx],
+                        s,
+                        fnMeta,
+                        new Set(),
+                      );
+                      if (origins.paramIndices.size > 0 || origins.isComponentUrlProp) {
+                        applyOrigins(origins, [...targetMethods]);
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        } else if (
+          (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
+          s &&
+          ts.isIdentifier(node.tagName) &&
+          /^[A-Z]/.test(node.tagName.text)
+        ) {
+          const compB = lookup(s, node.tagName.text);
+          const targetMethods =
+            compB && compB.fnNode ? componentUrlMethods.get(compB.fnNode) : null;
+          if (targetMethods && targetMethods.size > 0) {
+            const urlAttr = findJsxAttr(node.attributes, 'url');
+            if (
+              urlAttr &&
+              urlAttr.initializer &&
+              ts.isJsxExpression(urlAttr.initializer) &&
+              urlAttr.initializer.expression
+            ) {
+              const origins = exprOrigins(
+                urlAttr.initializer.expression,
+                s,
+                fnMeta,
+                new Set(),
+              );
+              if (origins.paramIndices.size > 0 || origins.isComponentUrlProp) {
+                applyOrigins(origins, [...targetMethods]);
+              }
+            }
+          }
+        }
+        ts.forEachChild(node, (child) => {
+          if (!isTypeOnlyChild(node, child)) scan(child);
+        });
+      }
+
+      for (const p of fnNode.parameters) {
+        if (p.initializer) scan(p.initializer);
+      }
+      scan(fnNode.body);
+    }
+  }
+
+  // Final pass: collect every genuine (method, route) call in the file
+  const calls = [];
+  function collect(node) {
+    if (!node) return;
+    const s = nodeScope.get(node);
+    if (ts.isCallExpression(node) && s) {
+      if (isGlobalFetch(node.expression, s) && node.arguments.length >= 1) {
+        const routes = evalRoutes(node.arguments[0], s, true);
+        if (routes.length > 0) {
+          const methods = extractFetchMethods(node, s);
+          for (const m of methods) {
+            for (const r of routes) calls.push([m, r]);
+          }
+        }
+      } else {
+        const callee = unwrap(node.expression);
+        if (callee && ts.isIdentifier(callee)) {
+          const calleeB = lookup(s, callee.text);
+          if (calleeB && calleeB.isConsoleRead && node.arguments.length >= 1) {
+            for (const r of evalRoutes(node.arguments[0], s, true)) {
+              calls.push(['GET', r]);
+            }
+          } else if (calleeB && calleeB.fnNode) {
+            const targetMap = helperParamMethods.get(calleeB.fnNode);
+            if (targetMap) {
+              for (const [targetIdx, targetMethods] of targetMap.entries()) {
+                if (targetIdx < node.arguments.length) {
+                  const routes = evalRoutes(node.arguments[targetIdx], s, true);
+                  for (const m of targetMethods) {
+                    for (const r of routes) calls.push([m, r]);
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    } else if (
+      (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
+      s &&
+      ts.isIdentifier(node.tagName)
+    ) {
+      const tag = node.tagName.text;
+      if (/^[A-Z]/.test(tag)) {
+        const compB = lookup(s, tag);
+        const targetMethods =
+          compB && compB.fnNode ? componentUrlMethods.get(compB.fnNode) : null;
+        if (targetMethods && targetMethods.size > 0) {
+          const urlAttr = findJsxAttr(node.attributes, 'url');
+          if (urlAttr && urlAttr.initializer) {
+            let routes = [];
+            if (ts.isStringLiteral(urlAttr.initializer)) {
+              routes = evalRoutes(urlAttr.initializer, s, false);
+            } else if (
+              ts.isJsxExpression(urlAttr.initializer) &&
+              urlAttr.initializer.expression
+            ) {
+              routes = evalRoutes(urlAttr.initializer.expression, s, true);
+            }
+            for (const m of targetMethods) {
+              for (const r of routes) calls.push([m, r]);
+            }
+          }
+        }
+      } else {
+        // Lowercase HTML elements: `url=` is never a call; `href={literal}` is GET.
+        const hrefAttr = findJsxAttr(node.attributes, 'href');
+        if (
+          hrefAttr &&
+          hrefAttr.initializer &&
+          ts.isJsxExpression(hrefAttr.initializer) &&
+          hrefAttr.initializer.expression
+        ) {
+          for (const r of evalRoutes(hrefAttr.initializer.expression, s, false)) {
+            calls.push(['GET', r]);
+          }
+        }
+      }
+    }
+    ts.forEachChild(node, (child) => {
+      if (!isTypeOnlyChild(node, child)) collect(child);
+    });
+  }
+  collect(sf);
+  return calls;
+}
+
+const out = {};
+for (const [filePath, text] of Object.entries(input)) {
+  out[filePath] = analyzeFile(filePath, text);
+}
+process.stdout.write(JSON.stringify(out));
+"""
+
+
+def _screen_calls_files(files):
+    """Run the TypeScript TSX AST analyzer in ONE `node` subprocess over a
+    `{path: text}` mapping, returning `{path: [(method, route), ...]}`."""
+    if not files:
+        return {}
+    done = subprocess.run(
+        ["node", "-e", _TS_SCREEN_CALLS_JS],
+        input=json.dumps(files),
+        cwd=_WEB_DIR,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    if done.returncode != 0:
+        detail = (done.stderr or done.stdout or "").strip()
+        raise RuntimeError(
+            f"TypeScript TSX AST analyzer failed (exit {done.returncode}): "
+            f"{detail}"
+        )
+    parsed = json.loads(done.stdout)
+    return {
+        path: [(m, r) for m, r in pairs]
+        for path, pairs in parsed.items()
+    }
+
+
+def _screen_calls(source):
+    """What screen source CALLS (#812), parsed via the repo's locked
+    TypeScript TSX AST compiler (`web/node_modules/typescript`).
+
+    Accepts either a single TSX source string (returning `[(method, route)]`)
+    or a `Path`/`os.PathLike` directory of `*.ts*` files (returning
+    `{relative_path: [(method, route)]}` in a single `node` invocation)."""
+    if isinstance(source, str):
+        return _screen_calls_files({"screen.tsx": source})["screen.tsx"]
+    root = pathlib.Path(source)
+    if root.is_dir():
+        texts = {
+            str(path.relative_to(root)): path.read_text(encoding="utf-8")
+            for path in sorted(root.rglob("*.ts*"))
+            if ".test." not in path.name and ".fixture." not in path.name
+        }
+        return _screen_calls_files(texts)
+    return _screen_calls_files(
+        {root.name: root.read_text(encoding="utf-8")}
+    )[root.name]
 
 
 def _chain(exc):
@@ -1320,17 +2643,21 @@ class CompletionWalk(unittest.TestCase):
         self.assertEqual(dict(self.member.cookies), {})
 
     def test_01_the_screens_the_result_names_are_the_ones_on_main(self):
-        """What each screen CALLS, parsed from its code with its comments
-        removed (`walk_case.screen_calls`), never a substring of its text;
-        every call put to the running app's own route matching."""
+        """What each screen CALLS, parsed from its TypeScript/TSX AST via
+        `_screen_calls_files` (`web/node_modules/typescript`), never a
+        substring of its text; every call put to the running app's own route
+        matching."""
         src = case.REPO / "web" / "src"
         self.assertTrue(src.is_dir(), f"{src} is not in this tree")
-        calls = {}
-        for path in src.rglob("*.ts*"):
-            if ".test." not in path.name and ".fixture." not in path.name:
-                calls[str(path.relative_to(case.REPO))] = {
-                    f"{m} {t}" for m, t in case.screen_calls(
-                        path.read_text(encoding="utf-8"))}
+        texts = {
+            str(path.relative_to(case.REPO)): path.read_text(encoding="utf-8")
+            for path in sorted(src.rglob("*.ts*"))
+            if ".test." not in path.name and ".fixture." not in path.name
+        }
+        calls = {
+            rel: {f"{m} {t}" for m, t in found}
+            for rel, found in _screen_calls_files(texts).items()
+        }
         named = {e[2] for entries in SCREENS.values() for e in entries
                  if e[0] == "web"}
         # a screen the walk names calls no route the app does not have
@@ -1457,6 +2784,18 @@ class CompletionWalk(unittest.TestCase):
         self.addCleanup(stranger.close)
         nowhere = stranger.get("/r/" + "A" * 43)
         self.assertEqual(nowhere.status_code, 404)
+        # the walk holds in its own words what a refused page may show (#812),
+        # never comparing only against the product's own refused page
+        self.assertEqual(
+            page_words(nowhere.text), REFUSED_PAGE_WORDS,
+            "the refused page shows words outside the walk's refusal")
+        surface, extras = refused_surface(nowhere.text)
+        self.assertEqual(
+            surface, " ".join([REFUSED_TITLE, *REFUSED_PAGE_WORDS]),
+            "the refused page carries text outside the walk's refusal")
+        self.assertEqual(
+            extras, [],
+            "the refused page carries unexpected tags, comments, or attributes")
         self.drafted(nowhere.text)
         for guess in (report, door.token(case.OTHER_TENANT, report)):
             r = stranger.get(f"/r/{guess}")
@@ -2234,6 +3573,50 @@ class CompletionWalk(unittest.TestCase):
         self.assertTrue(drafts, "card B holds no draft")
         self.case["b_draft"] = drafts[0]
 
+    def sms_delivery_consistent(self, delivery, *, before_reports,
+                                after_reports, before_queued, after_queued,
+                                label):
+        """Outside every promise (#812): an inbound SMS delivery's reply is
+        true of the state it leaves (a report filed vs a row waiting in the
+        overflow queue)."""
+        got = delivery.json()
+        self.assertFalse(got.get("emergency_redirect"),
+                         f"{label} flagged an emergency on calm words: {got}")
+        disp = got.get("disposition")
+        reply = got.get("reply")
+        filed_delta = after_reports - before_reports
+        queued_delta = after_queued - before_queued
+        if disp == "admitted":
+            self.assertEqual(
+                reply, f"{SMS_RECEIVED} {case.SAFETY_LINE}",
+                f"{label} answered admitted with unexpected reply: {reply!r}")
+            self.assertEqual(
+                queued_delta, 0,
+                f"{label} answered admitted after queueing {queued_delta} "
+                "row(s)")
+            self.assertGreaterEqual(
+                after_reports, 1,
+                f"{label} answered admitted with no report filed")
+            self.assertIn(
+                filed_delta, (0, 1),
+                f"{label} answered admitted after filing {filed_delta} "
+                "reports")
+        elif disp == "queued":
+            self.assertEqual(
+                reply, f"{SMS_QUEUED} {case.SAFETY_LINE}",
+                f"{label} answered queued with unexpected reply: {reply!r}")
+            self.assertEqual(
+                filed_delta, 0,
+                f"{label} answered queued (not yet processed) after filing "
+                f"{filed_delta} report(s)")
+            self.assertEqual(
+                queued_delta, 1,
+                f"{label} answered queued without leaving a waiting queue "
+                f"row (queued delta {queued_delta})")
+        else:
+            self.fail(f"{label} answered unexpected disposition {disp!r}: "
+                      f"{got}")
+
     @unittest.expectedFailure
     def test_81_a_carrier_message_delivered_twice_makes_one_report(self):
         """EXPECTED_FAILURE: #486 one carrier message delivered twice makes one report; this step cannot flip on #486's landing alone: the change that lands #486 must put the carrier's message id into this step's two deliveries and remove this mark.
@@ -2249,20 +3632,37 @@ class CompletionWalk(unittest.TestCase):
         text = "The Aspen west door opener is jammed half open."
         count = ("SELECT count(*) FROM spine.reports WHERE tenant_id = %s "
                  "AND content_text = %s")
+        overflow = ("SELECT count(*) FROM spine.intake_overflow WHERE "
+                    "tenant_id = %s AND payload->>'content_text' = %s AND "
+                    "drained_at IS NULL")
+        [(reports_0,)] = self.read(count, T1, text)
+        [(queued_0,)] = self.read(overflow, T1, text)
         first = self.carrier.text_in(self.wire, from_number=case.TEXTER,
                                      body=text)
         self.assertEqual(first.status_code, 200, first.text)
         # the reports the first delivery made (the walk's own count)
         [(made_first,)] = self.read(count, T1, text)
+        [(queued_first,)] = self.read(overflow, T1, text)
         self.assertEqual(made_first, 1, "the first delivery of a texted "
                          f"report did not make exactly one report: it made "
                          f"{made_first} ({first.text})")
+        self.sms_delivery_consistent(
+            first, before_reports=reports_0, after_reports=made_first,
+            before_queued=queued_0, after_queued=queued_first,
+            label="the first delivery")
         again = self.carrier.text_in(self.wire, from_number=case.TEXTER,
                                      body=text)
         self.assertEqual(again.status_code, 200, again.text)
         [(made,)] = self.read(count, T1, text)
-        self.promise("#486", made == 1, f"one message delivered twice made "
-                     f"{made} reports")
+        [(queued_again,)] = self.read(overflow, T1, text)
+        self.sms_delivery_consistent(
+            again, before_reports=made_first, after_reports=made,
+            before_queued=queued_first, after_queued=queued_again,
+            label="the second delivery")
+        self.promise(
+            "#486", made == 1 and queued_again == 0,
+            f"one message delivered twice made {made} reports and left "
+            f"{queued_again} queued in intake_overflow")
 
     def test_82_an_operator_act_sent_twice_is_applied_once(self):
         task, = self.need("r5_task")
@@ -2391,10 +3791,19 @@ class CompletionWalk(unittest.TestCase):
             json={"outcome": "covered",
                   "reason": "the desk reopened the work at the west door"})
         self.assertEqual(answer.status_code, 200, answer.text)
+        self.assertEqual(answer.json(), {"appeal_id": appeal_id,
+                                         "outcome": "covered",
+                                         "answered_by": holder})
         said = self.page(receipt)
         [contest] = [p for p in said if p.startswith(case.DRAFT_HELD)]
         self.assertIn(case.DRAFT_ANSWERED_LEAD, contest,
                       "her page does not show the answer given")
+        # outside #635's mark (#812): her page must show the exact answer the
+        # seat gave (`covered`, in the walk's copies of today's drafts)
+        shown = (f"{case.DRAFT_HELD} {case.DRAFT_ANSWERED_COVERED} "
+                 f"{case.DRAFT_ABOUT_A_NOTICE[0]} {case.DRAFT_MARK}")
+        self.assertEqual(contest, shown,
+                         "her page does not show the answer the seat gave")
         about_a_notice = [s for s in case.DRAFT_ABOUT_A_NOTICE
                           if s in contest] + (
             ["the word 'notice'"] if "notice" in contest.lower() else [])
