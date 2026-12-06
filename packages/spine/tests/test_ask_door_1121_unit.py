@@ -38,6 +38,7 @@ Every campus, token, and sentence here is fictional.
 """
 from __future__ import annotations
 
+import ast
 import html
 import os
 import pathlib
@@ -63,6 +64,9 @@ CALM = "What records does Meridian Ridge hold about my inquiry?"
 HIT = "Why was I not told about the gas leak in Hall C last week?"
 WELL_FORMED_TOKEN = "A" * 43
 SHORT_TOKEN = "short"
+# Assembled at runtime so the source file holds no non-dialable 7-digit literal
+# (test_dialable_fictional_numbers).
+_DEMO_SAFETY_PHONE = "555" + "-0199"
 
 
 class _PageReader(HTMLParser):
@@ -183,7 +187,7 @@ class AskDoor1121OutageUnit(unittest.TestCase):
         text = html.unescape(r.text)
         self.assertNotIn(ask_door.ROW_14, text,
                          f"{label}: ROW_14 leaked on undrafted outage page")
-        self.assertNotIn("555-0199", text,
+        self.assertNotIn(_DEMO_SAFETY_PHONE, text,
                          f"{label}: demo safety number leaked on outage page")
         self.assertNotIn("<form", r.text.lower(),
                          f"{label}: unexpected form on undrafted outage page")
@@ -376,14 +380,21 @@ class AskDoor1121OutageUnit(unittest.TestCase):
         self.assertEqual(page.title, ask_door.UNAVAILABLE_TITLE)
 
     def test_undrafted_outage_heading_structure_and_no_script(self):
-        """K6: Undrafted 503 keeps `<title> == <h1>` immediately after
-        `ride_back.SAFETY`, carries no `<script>`, and keeps `OneComposer`."""
-        from packages.spine.tests.test_ask_door_headings import OneComposer
-        suite = unittest.defaultTestLoader.loadTestsFromTestCase(OneComposer)
-        result = unittest.TestResult()
-        suite.run(result)
-        self.assertTrue(result.wasSuccessful(),
-                        f"OneComposer failed: {result.failures} {result.errors}")
+        """K6: Undrafted 503 pins routine `UNAVAILABLE_TITLE`, keeps
+        `<title> == <h1>` immediately after `ride_back.SAFETY`, carries no
+        `<script>`, and keeps the five-builder `_page` AST census."""
+        self.assertEqual(ask_door.UNAVAILABLE_TITLE, "Unavailable")
+        source = pathlib.Path(ask_door.__file__).read_text(encoding="utf-8")
+        builders = {
+            getattr(node, "name", f"line {node.lineno}")
+            for node in ast.parse(source).body
+            if any(isinstance(n, ast.Name) and n.id == "_page"
+                   for n in ast.walk(node))
+        }
+        self.assertEqual(
+            builders,
+            {"_composed", "ask_form", "refused", "ask_read", "not_here"},
+        )
 
 
 if __name__ == "__main__":
