@@ -2581,40 +2581,299 @@ def job_block(lines, key):
     return out
 
 
-def _shell_commands(script):
-    """Split a POSIX shell script into simple commands (lists of tokens), splitting on `;`, `&&`, `||`, `|`, `&`,
-    `(`, `)`, and newlines, stripping `#` comments and handling `\\\n` continuations."""
-    lex = shlex.shlex(script.replace("\\\n", " "), posix=True, punctuation_chars=";&|()\n")
-    lex.whitespace = " \t\r"
-    cmds, cur = [], []
-    for tok in lex:
-        if tok and all(c in ";&|()\n" for c in tok):
-            if cur:
-                cmds.append(cur)
-                cur = []
+def _scan_dollar_paren(s, start):
+    i, depth, in_sq, in_dq, word_start = start, 1, False, False, True
+    while i < len(s):
+        ch = s[i]
+        if in_sq:
+            if ch == "'":
+                in_sq = False
+            i += 1
+            continue
+        if in_dq:
+            if ch == "\\" and i + 1 < len(s):
+                i += 2
+                continue
+            if ch == '"':
+                in_dq = False
+                i += 1
+                continue
+            if ch == "$" and i + 1 < len(s) and s[i + 1] == "(":
+                _, i = _scan_dollar_paren(s, i + 2)
+                continue
+            if ch == "`":
+                _, i = _scan_backtick(s, i + 1, True)
+                continue
+            i += 1
+            continue
+        if ch == "\\" and i + 1 < len(s):
+            i += 2
+            word_start = False
+            continue
+        if ch == "#" and word_start:
+            while i < len(s) and s[i] != "\n":
+                i += 1
+            word_start = True
+            continue
+        if ch == "'":
+            in_sq, word_start = True, False
+            i += 1
+            continue
+        if ch == '"':
+            in_dq, word_start = True, False
+            i += 1
+            continue
+        if ch == "`":
+            _, i = _scan_backtick(s, i + 1, False)
+            word_start = False
+            continue
+        if ch == "(":
+            depth += 1
+            word_start = True
+            i += 1
+            continue
+        if ch == ")":
+            depth -= 1
+            if depth == 0:
+                return s[start:i], i + 1
+            word_start = True
+            i += 1
+            continue
+        word_start = ch in " \t\r\n;&|<>"
+        i += 1
+    return s[start:i], i
+
+
+def _scan_backtick(s, start, in_dq):
+    out, i = [], start
+    while i < len(s):
+        ch = s[i]
+        if ch == "\\" and i + 1 < len(s):
+            nxt = s[i + 1]
+            if nxt == "\n":
+                i += 2
+                continue
+            if nxt in ("\\", "`", "$") or (in_dq and nxt == '"'):
+                out.append(nxt)
+                i += 2
+                continue
+            out.append("\\")
+            out.append(nxt)
+            i += 2
+            continue
+        if ch == "`":
+            return "".join(out), i + 1
+        out.append(ch)
+        i += 1
+    return "".join(out), i
+
+
+def _parse_shell_commands(script):
+    """Parse a POSIX shell script into simple commands `{words, raw_words, redirs, heredocs, subs}`,
+    handling single/double quotes, `\\\n` continuations, word-start-only `#` comments, redirections,
+    here-strings, heredocs, command substitutions, and process substitutions."""
+    cmds = []
+    cur = {"words": [], "raw_words": [], "redirs": [], "heredocs": [], "subs": []}
+    raw_buf, val_buf = [], []
+    word_started, word_quoted = False, False
+    expect_redir = None
+    pending_heredocs = []
+
+    def flush_word():
+        nonlocal word_started, word_quoted, expect_redir
+        if not word_started:
+            return
+        raw, val, quoted = "".join(raw_buf), "".join(val_buf), word_quoted
+        raw_buf.clear()
+        val_buf.clear()
+        word_started, word_quoted = False, False
+        if expect_redir is not None:
+            op, expect_redir = expect_redir, None
+            cur["redirs"].append((op, val))
+            if op.endswith("<<") or op.endswith("<<-"):
+                pending_heredocs.append((op.endswith("<<-"), quoted, val, cur))
         else:
-            cur.append(tok)
-    if cur:
-        cmds.append(cur)
+            cur["words"].append(val)
+            cur["raw_words"].append(raw)
+
+    def finish_cmd():
+        nonlocal cur, expect_redir
+        flush_word()
+        if expect_redir is not None:
+            cur["redirs"].append((expect_redir, ""))
+            expect_redir = None
+        if cur["words"] or cur["redirs"] or cur["heredocs"] or cur["subs"]:
+            cmds.append(cur)
+            cur = {"words": [], "raw_words": [], "redirs": [], "heredocs": [], "subs": []}
+
+    i, n = 0, len(script)
+    while i < n:
+        ch = script[i]
+        if ch == "\\" and i + 1 < n and script[i + 1] == "\n":
+            i += 2
+            continue
+        if ch in " \t\r":
+            flush_word()
+            i += 1
+            continue
+        if ch == "#" and not word_started:
+            while i < n and script[i] != "\n":
+                i += 1
+            continue
+        if ch == "\n":
+            finish_cmd()
+            i += 1
+            while pending_heredocs:
+                strip_tabs, _quoted, delim, target_cmd = pending_heredocs.pop(0)
+                body = []
+                while i < n:
+                    nl = script.find("\n", i)
+                    line = script[i:] if nl < 0 else script[i:nl]
+                    i = n if nl < 0 else nl + 1
+                    cmp_line = line.rstrip("\r")
+                    if strip_tabs:
+                        cmp_line = cmp_line.lstrip("\t")
+                    if cmp_line == delim:
+                        break
+                    body.append(cmp_line)
+                target_cmd["heredocs"].append("\n".join(body))
+            continue
+        if ch in "<>" and i + 1 < n and script[i + 1] == "(":
+            inner, end_i = _scan_dollar_paren(script, i + 2)
+            cur["subs"].append(inner)
+            word_started = True
+            raw_buf.append(script[i:end_i])
+            val_buf.append(script[i:end_i])
+            i = end_i
+            continue
+        if ch == "&" and i + 1 < n and script[i + 1] == ">":
+            flush_word()
+            op = "&>>" if i + 2 < n and script[i + 2] == ">" else "&>"
+            expect_redir = op
+            i += len(op)
+            continue
+        if ch in "<>":
+            raw_so_far = "".join(raw_buf)
+            if word_started and not word_quoted and (
+                raw_so_far.isdigit() or re.fullmatch(r"\{[A-Za-z_][A-Za-z0-9_]*\}", raw_so_far)
+            ):
+                prefix = raw_so_far
+                raw_buf.clear()
+                val_buf.clear()
+                word_started, word_quoted = False, False
+            else:
+                flush_word()
+                prefix = ""
+            for op in ("<<-", "<<<", "<<", ">>", ">|", "<>", "<&", ">&", "<", ">"):
+                if script.startswith(op, i):
+                    expect_redir = prefix + op
+                    i += len(op)
+                    break
+            continue
+        if ch in ";&|()":
+            finish_cmd()
+            for op in (";;&", ";;", ";&", "&&", "||", "|&", ";", "&", "|", "(", ")"):
+                if script.startswith(op, i):
+                    i += len(op)
+                    break
+            continue
+        if ch == "'":
+            word_started, word_quoted = True, True
+            raw_buf.append("'")
+            i += 1
+            while i < n and script[i] != "'":
+                raw_buf.append(script[i])
+                val_buf.append(script[i])
+                i += 1
+            if i < n:
+                raw_buf.append("'")
+                i += 1
+            continue
+        if ch == '"':
+            word_started, word_quoted = True, True
+            raw_buf.append('"')
+            i += 1
+            while i < n and script[i] != '"':
+                c = script[i]
+                if c == "\\" and i + 1 < n:
+                    nxt = script[i + 1]
+                    if nxt == "\n":
+                        i += 2
+                        continue
+                    raw_buf.append(script[i:i + 2])
+                    val_buf.append(nxt if nxt in ('\\', '"', '$', '`') else script[i:i + 2])
+                    i += 2
+                    continue
+                if c == "$" and i + 1 < n and script[i + 1] == "(":
+                    inner, end_i = _scan_dollar_paren(script, i + 2)
+                    cur["subs"].append(inner)
+                    raw_buf.append(script[i:end_i])
+                    val_buf.append(script[i:end_i])
+                    i = end_i
+                    continue
+                if c == "`":
+                    inner, end_i = _scan_backtick(script, i + 1, True)
+                    cur["subs"].append(inner)
+                    raw_buf.append(script[i:end_i])
+                    val_buf.append(script[i:end_i])
+                    i = end_i
+                    continue
+                raw_buf.append(c)
+                val_buf.append(c)
+                i += 1
+            if i < n:
+                raw_buf.append('"')
+                i += 1
+            continue
+        if ch == "$" and i + 1 < n and script[i + 1] == "(":
+            inner, end_i = _scan_dollar_paren(script, i + 2)
+            cur["subs"].append(inner)
+            word_started = True
+            raw_buf.append(script[i:end_i])
+            val_buf.append(script[i:end_i])
+            i = end_i
+            continue
+        if ch == "`":
+            inner, end_i = _scan_backtick(script, i + 1, False)
+            cur["subs"].append(inner)
+            word_started = True
+            raw_buf.append(script[i:end_i])
+            val_buf.append(script[i:end_i])
+            i = end_i
+            continue
+        if ch == "\\" and i + 1 < n:
+            word_started, word_quoted = True, True
+            raw_buf.append(script[i:i + 2])
+            val_buf.append(script[i + 1])
+            i += 2
+            continue
+        word_started = True
+        raw_buf.append(ch)
+        val_buf.append(ch)
+        i += 1
+    finish_cmd()
     return cmds
 
 
-def _is_suite_run_command(cmd):
-    """True when `cmd` directly invokes `road/suite.py run ...` (optionally after env/python)."""
+def _suite_run_index(words):
+    """Return index of `run` when `words` directly invokes `road/suite.py run ...`, else None."""
     i = 0
-    while i < len(cmd) and (cmd[i] == "env" or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", cmd[i])):
+    while i < len(words) and (words[i] == "env" or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", words[i])):
         i += 1
-    if i < len(cmd) and os.path.basename(cmd[i]).startswith("python"):
+    if i < len(words) and os.path.basename(words[i]).startswith("python"):
         i += 1
-        while i < len(cmd) and cmd[i].startswith("-") and cmd[i] != "--":
+        while i < len(words) and words[i].startswith("-") and words[i] != "--":
             i += 1
-    return i + 1 < len(cmd) and cmd[i] == "road/suite.py" and cmd[i + 1] == "run"
+    if i + 1 < len(words) and words[i] == "road/suite.py" and words[i + 1] == "run":
+        return i + 1
+    return None
 
 
 def suite_is_database_only(text):
     """Whether checks.yml's `suite` job invokes `road/suite.py run` with `--database-only`.
     Uses `load_workflow` so YAML `>` folded scalars and `|` literal blocks are read accurately,
-    and splits shell pipelines/lists so chained commands (`&& echo --database-only`) cannot spoof it."""
+    and parses POSIX shell syntax so chained commands, redirections, heredocs, command
+    substitutions, `--` end-of-options, and option values cannot spoof `--database-only`."""
     tree = load_workflow(text)
     suite_job = (tree.get("jobs") or {}).get("suite")
     if not isinstance(suite_job, dict):
@@ -2624,16 +2883,31 @@ def suite_is_database_only(text):
         script = step.get("run") if isinstance(step, dict) else None
         if not script:
             continue
-        for cmd in _shell_commands(script):
-            if _is_suite_run_command(cmd):
-                run_cmds.append(cmd)
+        for cmd in _parse_shell_commands(script):
+            run_idx = _suite_run_index(cmd["words"])
+            if run_idx is not None:
+                run_cmds.append((cmd, run_idx))
     if len(run_cmds) != 1:
         raise AssertionError(f"expected exactly one `road/suite.py run` command in suite, found {len(run_cmds)}")
-    cmd = run_cmds[0]
-    if any("`" in tok or "$(" in tok for tok in cmd):
+    cmd, run_idx = run_cmds[0]
+    if cmd["redirs"] or cmd["heredocs"] or cmd["subs"]:
         return False
-    opts = cmd[:cmd.index("--")] if "--" in cmd else cmd
-    return "--database-only" in opts
+    if any("`" in tok or "$(" in tok for tok in cmd["raw_words"]):
+        return False
+    words = cmd["words"]
+    arg_idx = run_idx + 1
+    has_db_only = False
+    while arg_idx < len(words):
+        w = words[arg_idx]
+        if w == "--":
+            break
+        if w in ("--tree", "--job", "--workers"):
+            arg_idx += 2
+            continue
+        if w == "--database-only":
+            has_db_only = True
+        arg_idx += 1
+    return has_db_only
 
 
 ACTIONS = {"actions/checkout": "11d5960a326750d5838078e36cf38b85af677262",
@@ -3247,6 +3521,22 @@ class Workflows(Tmp):
             '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2; echo --database-only\n',
             '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 $(echo --database-only)\n',
             '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 -- --database-only\n',
+            '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 > --database-only\n',
+            '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 >--database-only\n',
+            '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 2> --database-only\n',
+            '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 1> --database-only\n',
+            '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 0< --database-only\n',
+            '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 < --database-only\n',
+            '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 >> --database-only\n',
+            '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 <> --database-only\n',
+            '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 << --database-only\n',
+            '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 <<- --database-only\n',
+            '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 <<< --database-only\n',
+            '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 &> --database-only\n',
+            '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 &>> --database-only\n',
+            '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 >| --database-only\n',
+            '        run: |\n          > --database-only python3 road/suite.py run --tree . --job "$GROUP" --workers 2\n',
+            '        run: python3 road/suite.py run --tree --database-only --job "$GROUP" --workers 2\n',
         ):
             with self.subTest(chained=chained):
                 self.assertFalse(suite_is_database_only(post.replace(

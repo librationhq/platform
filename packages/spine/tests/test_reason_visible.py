@@ -466,11 +466,34 @@ rl.on('line', (line) => {
 
 
 _ARMING_WORKER = None
+_ARMING_WORKER_NODE = None
+
+
+def _drain_stderr(proc):
+    if proc is None or proc.stderr is None:
+        return ""
+    try:
+        if proc.stdin:
+            proc.stdin.close()
+    except Exception:
+        pass
+    try:
+        proc.wait(timeout=2)
+    except Exception:
+        try:
+            proc.kill()
+            proc.wait(timeout=2)
+        except Exception:
+            pass
+    try:
+        return proc.stderr.read().strip()
+    except Exception:
+        return ""
 
 
 def _stop_arming_worker():
-    global _ARMING_WORKER
-    proc, _ARMING_WORKER = _ARMING_WORKER, None
+    global _ARMING_WORKER, _ARMING_WORKER_NODE
+    proc, _ARMING_WORKER, _ARMING_WORKER_NODE = _ARMING_WORKER, None, None
     if proc is None:
         return
     try:
@@ -496,11 +519,12 @@ atexit.register(_stop_arming_worker)
 
 def read_panel_arming(sources):
     """Read each complete panel with the TypeScript package installed by npm ci."""
-    global _ARMING_WORKER
+    global _ARMING_WORKER, _ARMING_WORKER_NODE
     node = shutil.which("node")
     if node is None:
         raise RuntimeError("Node is required to parse the console reason gate")
-    if _ARMING_WORKER is None or _ARMING_WORKER.poll() is not None:
+    node_key = (node, os.path.realpath(node))
+    if _ARMING_WORKER is None or _ARMING_WORKER.poll() is not None or _ARMING_WORKER_NODE != node_key:
         _stop_arming_worker()
         try:
             _ARMING_WORKER = subprocess.Popen(
@@ -508,6 +532,7 @@ def read_panel_arming(sources):
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                 text=True, encoding="utf-8", bufsize=1,
             )
+            _ARMING_WORKER_NODE = node_key
         except (OSError, subprocess.SubprocessError) as exc:
             raise RuntimeError(f"Could not run the console reason parser: {exc}") from exc
     proc = _ARMING_WORKER
@@ -516,14 +541,18 @@ def read_panel_arming(sources):
         proc.stdin.flush()
         ready, _, _ = select.select([proc.stdout], [], [], 15)
         if not ready:
+            detail = _drain_stderr(proc)
             _stop_arming_worker()
-            raise RuntimeError("Could not run the console reason parser: timed out after 15s")
+            msg = f"timed out after 15s: {detail}" if detail else "timed out after 15s"
+            raise RuntimeError(f"Could not run the console reason parser: {msg}")
         line = proc.stdout.readline()
     except (OSError, subprocess.SubprocessError) as exc:
+        detail = _drain_stderr(proc)
         _stop_arming_worker()
-        raise RuntimeError(f"Could not run the console reason parser: {exc}") from exc
+        msg = f"{exc}: {detail}" if detail else str(exc)
+        raise RuntimeError(f"Could not run the console reason parser: {msg}") from exc
     if not line:
-        detail = proc.stderr.read() if proc.stderr else ""
+        detail = _drain_stderr(proc)
         _stop_arming_worker()
         raise RuntimeError(f"Could not run the console reason parser: {detail}")
     answer = json.loads(line)
@@ -1032,6 +1061,57 @@ class TheEdgeRefusesControlCharactersWithWords(unittest.TestCase):
             with self.subTest(model=cls.__name__):
                 got = cls.model_validate(self._body(cls, self.PLAIN))
                 self.assertEqual(got.reason, self.PLAIN)
+
+
+class ArmingWorkerLifecycle(unittest.TestCase):
+    """Regression witnesses for _ARMING_WORKER PATH-keying and stderr diagnostics."""
+
+    def tearDown(self):
+        _stop_arming_worker()
+
+    def test_worker_restarts_when_resolved_node_path_changes_and_captures_startup_stderr(self):
+        # Warm the cached worker with the real node on PATH.
+        real_node = shutil.which("node")
+        self.assertIsNotNone(real_node)
+        sample = {"sample.tsx": "export function P() { return <button /> }\n"}
+        self.assertEqual(read_panel_arming(sample), {"sample.tsx": []})
+        first_proc = _ARMING_WORKER
+        self.assertIsNotNone(first_proc)
+
+        # Prepend a different `node` executable on PATH that writes a diagnostic to stderr and exits
+        # immediately without reading stdin (triggering BrokenPipeError or EOF on write/flush).
+        with tempfile.TemporaryDirectory() as fake_bin:
+            fake_node = pathlib.Path(fake_bin) / "node"
+            fake_node.write_text(
+                "#!/bin/sh\n"
+                "echo 'FICTIONAL_NODE_STARTUP_DIAGNOSTIC' >&2\n"
+                "exit 1\n",
+                encoding="utf-8",
+            )
+            fake_node.chmod(0o755)
+            new_path = fake_bin + os.pathsep + os.environ.get("PATH", "")
+            with patch.dict(os.environ, {"PATH": new_path}):
+                with self.assertRaisesRegex(RuntimeError, "FICTIONAL_NODE_STARTUP_DIAGNOSTIC"):
+                    read_panel_arming(sample)
+        # Ensure the stale worker was stopped and not left dangling.
+        self.assertIsNotNone(first_proc.poll())
+
+    def test_worker_captures_stderr_on_broken_pipe_write_error(self):
+        with tempfile.TemporaryDirectory() as fake_bin:
+            fake_node = pathlib.Path(fake_bin) / "node"
+            fake_node.write_text(
+                "#!/bin/sh\n"
+                "echo 'FICTIONAL_BROKEN_PIPE_STDERR' >&2\n"
+                "exit 1\n",
+                encoding="utf-8",
+            )
+            fake_node.chmod(0o755)
+            new_path = fake_bin + os.pathsep + os.environ.get("PATH", "")
+            # Large payload forces write/flush BrokenPipeError after child exits immediately.
+            big_sources = {"big.tsx": "x" * 262144}
+            with patch.dict(os.environ, {"PATH": new_path}):
+                with self.assertRaisesRegex(RuntimeError, "FICTIONAL_BROKEN_PIPE_STDERR"):
+                    read_panel_arming(big_sources)
 
 
 if __name__ == "__main__":

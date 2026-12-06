@@ -17,21 +17,28 @@ ROOT = Path(__file__).resolve().parents[3]
 PRODUCT_JOBS = ("fast", "suite", "fixed")
 NODE_REQUIRED_JOBS = ("fast", "fixed")
 _NODE_BINARIES = frozenset({"node", "npm", "npx", "yarn", "pnpm", "corepack"})
-_NODE_SHELL_BINS = frozenset({"node", "npm", "npx", "corepack", "yarn", "pnpm"})
+_NODE_SHELL_BINS = _NODE_BINARIES
 _SHELL_LEAD_KEYWORDS = frozenset({
-    "if", "then", "elif", "else", "fi", "do", "done", "while", "until", "case", "esac", "in", "!", "{", "}",
+    "if", "then", "elif", "else", "fi", "do", "done", "while", "until", "case", "esac", "in",
+    "!", "{", "}", "coproc", "time",
 })
-_SHELL_WRAPPERS = frozenset({"env", "exec", "command", "time", "nice", "nohup", "timeout"})
-_ENV_ARG_FLAGS = frozenset({"-C", "-u", "--chdir", "--unset", "-S", "--split-string"})
 _SH_BINS = frozenset({"sh", "bash", "dash", "zsh"})
 _LOCAL_TOP_PKGS = frozenset({"packages", "tools", "evals", "road"})
 _NODE_MODULE_MARKERS = ("require('./node_modules/", 'require("./node_modules/',
                         "require('typescript')", 'require("typescript")',
                         "node_modules/typescript", "node_modules/vite",
                         "vitest_collect")
-_NODE_SHELL_CMD_RE = re.compile(r"(?:^|[;&|({\s/!])(?:node|npm|npx|yarn|pnpm|corepack)(?:$|[;&|)}\s])")
-_NODE_TEXT_RE = re.compile(r"\b(?:npm|npx|yarn|pnpm|corepack|vitest|typescript)\b|node_modules|(?:^|['\"/\s;&|(])node(?:$|['\"\s;&|)])")
-_EXEC_FUNCS = frozenset({"run", "Popen", "popen", "call", "check_output", "check_call", "system", "create_subprocess_shell"})
+_NODE_SHELL_CMD_RE = re.compile(r"(?:^|[;&|({\s/!`\"'])(?:node|npm|npx|yarn|pnpm|corepack)(?:$|[;&|)}\s`\"'])")
+_NODE_TEXT_RE = re.compile(r"npm|npx|yarn|pnpm|corepack|vitest|typescript|node")
+_SUBPROCESS_EXEC_FUNCS = frozenset({"run", "Popen", "call", "check_output", "check_call"})
+_SUBPROCESS_SHELL_FUNCS = frozenset({"getoutput", "getstatusoutput"})
+_OS_SHELL_FUNCS = frozenset({"system", "popen"})
+_OS_EXEC_L = frozenset({"execl", "execle", "execlp", "execlpe"})
+_OS_EXEC_V = frozenset({"execv", "execve", "execvp", "execvpe", "posix_spawn", "posix_spawnp"})
+_OS_SPAWN_L = frozenset({"spawnl", "spawnle", "spawnlp", "spawnlpe"})
+_OS_SPAWN_V = frozenset({"spawnv", "spawnve", "spawnvp", "spawnvpe"})
+_OS_ALL_EXEC = _OS_SHELL_FUNCS | _OS_EXEC_L | _OS_EXEC_V | _OS_SPAWN_L | _OS_SPAWN_V
+_UNKNOWN = object()
 
 
 def _load_road_suite():
@@ -53,11 +60,22 @@ def _docstrings_in(tree):
 
 
 def _call_arg(call: ast.Call, pos: int, *kw_names: str) -> ast.AST | None:
-    if len(call.args) > pos:
+    if pos >= 0 and len(call.args) > pos:
         return call.args[pos]
     for kw in call.keywords:
         if kw.arg in kw_names:
             return kw.value
+    return None
+
+
+def _dotted_name(node: ast.AST) -> str | None:
+    parts = []
+    while isinstance(node, ast.Attribute):
+        parts.append(node.attr)
+        node = node.value
+    if isinstance(node, ast.Name):
+        parts.append(node.id)
+        return ".".join(reversed(parts))
     return None
 
 
@@ -75,13 +93,198 @@ def _is_main_guard(stmt: ast.stmt) -> bool:
     return False
 
 
-def _scope_requires_node(scope_node: ast.AST, docs: set) -> bool:
-    """Whether an AST scope invokes Node/npm/npx (literal, shell/env wrapper argv, kwargs, loop/variable,
-    shell=True) or loads web/node_modules."""
-    has_node_bin_const = False
-    has_node_shell_const = False
-    has_dynamic_which = False
-    has_dynamic_exec = False
+def _stdlib_import_aliases(tree: ast.AST) -> dict[str, str]:
+    """Map local names to canonical stdlib module names (`subprocess`, `shutil`, `os`, `asyncio`)."""
+    wanted = {"subprocess", "shutil", "os", "asyncio"}
+    aliases: dict[str, str] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name in wanted:
+                    aliases[alias.asname or alias.name] = alias.name
+    return aliases
+
+
+def _eval_expr(node: ast.AST | None, env: dict, cls_env: dict, self_cls: str | None = None):
+    """Best-effort static evaluation for constant strings, f-strings, lists/tuples, dicts, and class attrs."""
+    if node is None:
+        return _UNKNOWN
+    if isinstance(node, ast.Constant):
+        return node.value if isinstance(node.value, (str, int, float, bool)) else _UNKNOWN
+    if isinstance(node, ast.Name):
+        return env.get(node.id, _UNKNOWN)
+    if isinstance(node, ast.Attribute):
+        if isinstance(node.value, ast.Name):
+            if node.value.id in ("self", "cls") and self_cls is not None:
+                return cls_env.get((self_cls, node.attr), _UNKNOWN)
+            return cls_env.get((node.value.id, node.attr), _UNKNOWN)
+        return _UNKNOWN
+    if isinstance(node, (ast.List, ast.Tuple)):
+        items = []
+        for el in node.elts:
+            if isinstance(el, ast.Starred):
+                val = _eval_expr(el.value, env, cls_env, self_cls)
+                if isinstance(val, (list, tuple)):
+                    items.extend(val)
+                else:
+                    items.append("__DYN__")
+            else:
+                val = _eval_expr(el, env, cls_env, self_cls)
+                items.append(val if isinstance(val, str) else "__DYN__")
+        return tuple(items) if isinstance(node, ast.Tuple) else items
+    if isinstance(node, ast.JoinedStr):
+        parts = []
+        for piece in node.values:
+            if isinstance(piece, ast.Constant) and isinstance(piece.value, str):
+                parts.append(piece.value)
+            elif isinstance(piece, ast.FormattedValue):
+                val = _eval_expr(piece.value, env, cls_env, self_cls)
+                parts.append(val if isinstance(val, str) else "__DYN__")
+            else:
+                parts.append("__DYN__")
+        return "".join(parts)
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        left = _eval_expr(node.left, env, cls_env, self_cls)
+        right = _eval_expr(node.right, env, cls_env, self_cls)
+        if isinstance(left, str) and isinstance(right, str):
+            return left + right
+        if isinstance(left, (list, tuple)) and isinstance(right, (list, tuple)):
+            return list(left) + list(right)
+        if isinstance(left, (list, tuple)):
+            return list(left) + ["__DYN__"]
+        return _UNKNOWN
+    if isinstance(node, ast.Dict):
+        out = {}
+        for k_node, v_node in zip(node.keys, node.values):
+            k = _eval_expr(k_node, env, cls_env, self_cls)
+            v = _eval_expr(v_node, env, cls_env, self_cls)
+            if isinstance(k, (str, int)) and v is not _UNKNOWN:
+                out[k] = v
+        return out
+    if isinstance(node, ast.Subscript):
+        base = _eval_expr(node.value, env, cls_env, self_cls)
+        key = _eval_expr(node.slice, env, cls_env, self_cls)
+        if isinstance(base, dict) and key in base:
+            return base[key]
+        if isinstance(base, (list, tuple)) and isinstance(key, int) and -len(base) <= key < len(base):
+            return base[key]
+        return _UNKNOWN
+    return _UNKNOWN
+
+
+def _value_mentions_node(val) -> tuple[bool, bool]:
+    """Return (has_node_bin, has_node_shell) for a statically evaluated constant value."""
+    has_bin, has_shell = False, False
+    if isinstance(val, str):
+        if val in _NODE_BINARIES or (("/" in val or "\\" in val) and os.path.basename(val) in _NODE_BINARIES):
+            has_bin = True
+        if _NODE_SHELL_CMD_RE.search(val):
+            has_shell = True
+    elif isinstance(val, (list, tuple, set)):
+        for item in val:
+            b, s = _value_mentions_node(item)
+            has_bin = has_bin or b
+            has_shell = has_shell or s
+    elif isinstance(val, dict):
+        for item in val.values():
+            b, s = _value_mentions_node(item)
+            has_bin = has_bin or b
+            has_shell = has_shell or s
+    return has_bin, has_shell
+
+
+def _extract_module_constants(tree: ast.Module) -> tuple[dict, dict, set[str], set[tuple[str, str]]]:
+    """Extract top-level and class-level simple constant values and which names/attrs mention Node."""
+    raw_mod: dict[str, ast.AST] = {}
+    raw_cls: dict[tuple[str, str], ast.AST] = {}
+    for stmt in tree.body:
+        if isinstance(stmt, ast.Assign):
+            for tgt in stmt.targets:
+                if isinstance(tgt, ast.Name):
+                    raw_mod[tgt.id] = stmt.value
+        elif isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name) and stmt.value is not None:
+            raw_mod[stmt.target.id] = stmt.value
+        elif isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            # If a helper function returns a Node-bearing literal/expression (e.g. `def get_cmd(): return ['node', '-v']`),
+            # mark its name in `node_const_names` so callers passing `get_cmd()` to a dynamic exec/which are caught.
+            for sub in ast.walk(stmt):
+                if isinstance(sub, ast.Return) and sub.value is not None:
+                    raw_mod.setdefault(stmt.name, sub.value)
+        elif isinstance(stmt, ast.ClassDef):
+            for cstmt in stmt.body:
+                if isinstance(cstmt, ast.Assign):
+                    for tgt in cstmt.targets:
+                        if isinstance(tgt, ast.Name):
+                            raw_cls[(stmt.name, tgt.id)] = cstmt.value
+                elif isinstance(cstmt, ast.AnnAssign) and isinstance(cstmt.target, ast.Name) and cstmt.value is not None:
+                    raw_cls[(stmt.name, cstmt.target.id)] = cstmt.value
+
+    mod_vals: dict = {}
+    cls_vals: dict = {}
+    for _ in range(4):
+        for name, expr in raw_mod.items():
+            val = _eval_expr(expr, mod_vals, cls_vals)
+            if val is not _UNKNOWN:
+                mod_vals[name] = val
+        for (cname, aname), expr in raw_cls.items():
+            val = _eval_expr(expr, mod_vals, cls_vals, self_cls=cname)
+            if val is not _UNKNOWN:
+                cls_vals[(cname, aname)] = val
+
+    node_const_names: set[str] = set()
+    node_cls_attrs: set[tuple[str, str]] = set()
+    for name, val in mod_vals.items():
+        b, s = _value_mentions_node(val)
+        if b or s:
+            node_const_names.add(name)
+    for key, val in cls_vals.items():
+        b, s = _value_mentions_node(val)
+        if b or s:
+            node_cls_attrs.add(key)
+    return mod_vals, cls_vals, node_const_names, node_cls_attrs
+
+
+def _call_boundary_tag(call: ast.Call, stdlib_aliases: dict[str, str]) -> tuple[str, str]:
+    """Return (func_name, exact_boundary_tag) for a call node."""
+    if isinstance(call.func, ast.Attribute):
+        attr = call.func.attr
+        owner = _dotted_name(call.func.value)
+        if owner:
+            canon = stdlib_aliases.get(owner, owner)
+            for mod in ("subprocess", "shutil", "os", "asyncio"):
+                if canon == mod or owner.endswith(f".{mod}"):
+                    return attr, f"{mod}.{attr}"
+        return attr, f"<attr>.{attr}"
+    if isinstance(call.func, ast.Name):
+        return call.func.id, f"<local>.{call.func.id}"
+    return "", "<unknown>"
+
+
+def _scope_node_boundaries(
+    scope_node: ast.AST,
+    docs: set,
+    stdlib_aliases: dict[str, str],
+    mod_vals: dict,
+    cls_vals: dict,
+    node_const_names: set[str],
+    node_cls_attrs: set[tuple[str, str]],
+    self_cls: str | None = None,
+) -> set[str]:
+    """Return exact boundary tags (e.g. `{'shutil.which', 'subprocess.run'}`, `{'subprocess.Popen'}`,
+    `{'os.execvp'}`, `{'node_runtime'}`) required by `scope_node`."""
+    # Collect simple local constant assignments inside this scope (overlaying module constants).
+    local_env = dict(mod_vals)
+    for node in ast.walk(scope_node):
+        if isinstance(node, ast.Assign):
+            for tgt in node.targets:
+                if isinstance(tgt, ast.Name):
+                    val = _eval_expr(node.value, local_env, cls_vals, self_cls)
+                    if val is not _UNKNOWN:
+                        local_env[tgt.id] = val
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.value is not None:
+            val = _eval_expr(node.value, local_env, cls_vals, self_cls)
+            if val is not _UNKNOWN:
+                local_env[node.target.id] = val
 
     # Equality-guard literals (e.g. `if command[0] == "npm": return CompletedProcess(...)` in a subprocess mock)
     # test for an intercepted command rather than constructing one to execute.
@@ -92,105 +295,204 @@ def _scope_requires_node(scope_node: ast.AST, docs: set) -> bool:
                 if isinstance(operand, ast.Constant) and isinstance(operand.value, str):
                     eq_consts.add(operand)
 
+    direct_tags: set[str] = set()
+    dyn_which_tags: set[str] = set()
+    dyn_exec_tags: set[str] = set()
+    has_node_bin_const = False
+    has_node_shell_const = False
+
     for node in ast.walk(scope_node):
         if isinstance(node, ast.Constant) and isinstance(node.value, str) and node not in docs:
             val = node.value
             if any(marker in val for marker in _NODE_MODULE_MARKERS):
-                return True
+                direct_tags.add("node_runtime")
             if node not in eq_consts:
                 if val in _NODE_BINARIES:
                     has_node_bin_const = True
                 if _NODE_SHELL_CMD_RE.search(val):
                     has_node_shell_const = True
-        elif isinstance(node, ast.Attribute) and node.attr == "vitest_collect":
-            return True
+        elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+            if node.id in node_const_names:
+                has_node_bin_const = True
+                has_node_shell_const = True
+        elif isinstance(node, ast.Attribute):
+            if node.attr == "vitest_collect":
+                direct_tags.add("node_runtime")
+            owner = _dotted_name(node.value)
+            if owner:
+                key = (self_cls, node.attr) if owner in ("self", "cls") and self_cls else (owner, node.attr)
+                if key in node_cls_attrs:
+                    has_node_bin_const = True
+                    has_node_shell_const = True
         elif isinstance(node, ast.Call):
-            func_name = node.func.attr if isinstance(node.func, ast.Attribute) else (
-                node.func.id if isinstance(node.func, ast.Name) else ""
-            )
+            func_name, btag = _call_boundary_tag(node, stdlib_aliases)
             if func_name == "which":
                 arg0 = _call_arg(node, 0, "cmd")
                 if arg0 is not None:
-                    if isinstance(arg0, ast.Constant):
-                        if arg0.value in _NODE_BINARIES:
-                            return True
+                    val = _eval_expr(arg0, local_env, cls_vals, self_cls)
+                    if isinstance(val, str) and "__DYN__" not in val:
+                        if val in _NODE_BINARIES or os.path.basename(val) in _NODE_BINARIES:
+                            direct_tags.add(btag)
                     else:
-                        has_dynamic_which = True
+                        dyn_which_tags.add(btag)
             elif func_name == "create_subprocess_exec" and node.args:
-                if all(isinstance(a, ast.Constant) and isinstance(a.value, str) for a in node.args):
-                    if _command_invokes_node_or_npm([a.value for a in node.args]):
-                        return True
-                else:
-                    const_prefix = [a.value for a in node.args if isinstance(a, ast.Constant) and isinstance(a.value, str)]
-                    if const_prefix and _command_invokes_node_or_npm(const_prefix):
-                        return True
-                    has_dynamic_exec = True
-            elif func_name in _EXEC_FUNCS:
+                argv = []
+                any_dyn = False
+                for a in node.args:
+                    val = _eval_expr(a, local_env, cls_vals, self_cls)
+                    if isinstance(val, str) and "__DYN__" not in val:
+                        argv.append(val)
+                    else:
+                        argv.append("__DYN__")
+                        any_dyn = True
+                if argv and _argv_invokes_node_or_npm(argv):
+                    direct_tags.add(btag)
+                if any_dyn:
+                    dyn_exec_tags.add(btag)
+            elif func_name in ("create_subprocess_shell", *_OS_SHELL_FUNCS, *_SUBPROCESS_SHELL_FUNCS):
+                arg0 = _call_arg(node, 0, "cmd", "command", "args")
+                if arg0 is not None:
+                    val = _eval_expr(arg0, local_env, cls_vals, self_cls)
+                    if isinstance(val, str):
+                        if _script_invokes_node_or_npm(val):
+                            direct_tags.add(btag)
+                        if "__DYN__" in val:
+                            dyn_exec_tags.add(btag)
+                    else:
+                        dyn_exec_tags.add(btag)
+            elif func_name in _SUBPROCESS_EXEC_FUNCS:
+                exe_node = _call_arg(node, -1, "executable")
+                exe_val = _eval_expr(exe_node, local_env, cls_vals, self_cls) if exe_node is not None else None
+                if isinstance(exe_val, str) and "__DYN__" not in exe_val:
+                    if os.path.basename(exe_val) in _NODE_SHELL_BINS:
+                        direct_tags.add(btag)
+                elif exe_node is not None:
+                    dyn_exec_tags.add(btag)
                 arg0 = _call_arg(node, 0, "args", "cmd", "command")
                 if arg0 is not None:
-                    if isinstance(arg0, (ast.List, ast.Tuple)) and arg0.elts:
-                        if all(isinstance(el, ast.Constant) and isinstance(el.value, str) for el in arg0.elts):
-                            if _command_invokes_node_or_npm([el.value for el in arg0.elts]):
-                                return True
-                        else:
-                            const_elts = [el.value for el in arg0.elts if isinstance(el, ast.Constant) and isinstance(el.value, str)]
-                            if const_elts and _command_invokes_node_or_npm(const_elts):
-                                return True
-                            has_dynamic_exec = True
-                    elif isinstance(arg0, ast.Constant) and isinstance(arg0.value, str):
-                        if any(_command_invokes_node_or_npm(c) for c in _shell_commands(arg0.value)):
-                            return True
+                    val = _eval_expr(arg0, local_env, cls_vals, self_cls)
+                    if isinstance(val, (list, tuple)) and val:
+                        argv = [str(x) for x in val]
+                        if _argv_invokes_node_or_npm(argv):
+                            direct_tags.add(btag)
+                        if isinstance(exe_val, str) and _argv_invokes_node_or_npm([exe_val, *argv[1:]]):
+                            direct_tags.add(btag)
+                        if any(x == "__DYN__" for x in argv):
+                            dyn_exec_tags.add(btag)
+                    elif isinstance(val, str):
+                        if _script_invokes_node_or_npm(val):
+                            direct_tags.add(btag)
+                        if "__DYN__" in val:
+                            dyn_exec_tags.add(btag)
                     else:
-                        has_dynamic_exec = True
+                        dyn_exec_tags.add(btag)
+            elif func_name in (_OS_EXEC_L | _OS_SPAWN_L):
+                path_pos = 1 if func_name in _OS_SPAWN_L else 0
+                raw_args = node.args[path_pos:]
+                if func_name.endswith("e") and len(raw_args) >= 2:
+                    raw_args = raw_args[:-1]  # trailing env mapping
+                if raw_args:
+                    evals = [_eval_expr(a, local_env, cls_vals, self_cls) for a in raw_args]
+                    path_val = evals[0]
+                    argv_vals = [x if isinstance(x, str) else "__DYN__" for x in evals[1:]]
+                    if isinstance(path_val, str) and "__DYN__" not in path_val:
+                        if os.path.basename(path_val) in _NODE_SHELL_BINS:
+                            direct_tags.add(btag)
+                        elif _argv_invokes_node_or_npm([path_val, *argv_vals[1:]]):
+                            direct_tags.add(btag)
+                    else:
+                        dyn_exec_tags.add(btag)
+                    if argv_vals and _argv_invokes_node_or_npm(argv_vals):
+                        direct_tags.add(btag)
+                    if any(x == "__DYN__" for x in argv_vals):
+                        dyn_exec_tags.add(btag)
+            elif func_name in (_OS_EXEC_V | _OS_SPAWN_V):
+                path_pos = 1 if func_name in _OS_SPAWN_V else 0
+                path_node = _call_arg(node, path_pos, "path", "file")
+                argv_node = _call_arg(node, path_pos + 1, "args", "argv")
+                path_val = _eval_expr(path_node, local_env, cls_vals, self_cls)
+                argv_val = _eval_expr(argv_node, local_env, cls_vals, self_cls)
+                argv_list = [str(x) for x in argv_val] if isinstance(argv_val, (list, tuple)) else []
+                if isinstance(path_val, str) and "__DYN__" not in path_val:
+                    if os.path.basename(path_val) in _NODE_SHELL_BINS:
+                        direct_tags.add(btag)
+                    elif argv_list and _argv_invokes_node_or_npm([path_val, *argv_list[1:]]):
+                        direct_tags.add(btag)
+                elif path_node is not None:
+                    dyn_exec_tags.add(btag)
+                if argv_list:
+                    if _argv_invokes_node_or_npm(argv_list):
+                        direct_tags.add(btag)
+                    if any(x == "__DYN__" for x in argv_list):
+                        dyn_exec_tags.add(btag)
+                elif argv_node is not None:
+                    dyn_exec_tags.add(btag)
 
-    if has_dynamic_which and has_node_bin_const:
-        return True
-    if has_dynamic_exec and (has_node_bin_const or has_node_shell_const):
-        return True
-    return False
+    if dyn_which_tags and has_node_bin_const:
+        direct_tags |= dyn_which_tags
+    if dyn_exec_tags and (has_node_bin_const or has_node_shell_const):
+        direct_tags |= dyn_exec_tags
+    return direct_tags
 
 
-def _scope_referenced_names(node: ast.AST) -> set[str]:
-    names = set()
-    for child in ast.walk(node):
-        if isinstance(child, ast.Name) and isinstance(child.ctx, ast.Load):
-            names.add(child.id)
-        elif isinstance(child, ast.Attribute):
-            names.add(child.attr)
-    return names
-
-
-def _module_node_scopes(tree: ast.Module) -> set[str]:
-    """Return names of top-level functions/classes (or '<module>') that directly or transitively (via
-    intra-file helpers) require Node/npm/npx."""
-    docs = _docstrings_in(tree)
-    defs: dict[str, ast.AST] = {}
-    module_level_nodes = []
+def _module_scope_asts(tree: ast.Module) -> dict[str, ast.AST]:
+    """Map top-level def/class names (plus '<module>' excluding `__main__` guard) to their AST nodes."""
+    scopes: dict[str, ast.AST] = {}
+    mod_nodes = []
     for stmt in tree.body:
         if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            defs[stmt.name] = stmt
+            scopes[stmt.name] = stmt
         elif not _is_main_guard(stmt):
-            module_level_nodes.append(stmt)
-
-    scopes = {name for name, stmt in defs.items() if _scope_requires_node(stmt, docs)}
-    mod_node = ast.Module(body=module_level_nodes, type_ignores=[]) if module_level_nodes else None
-    if mod_node is not None and _scope_requires_node(mod_node, docs):
-        scopes.add("<module>")
-
-    # Propagate intra-file helper indirection to fixed point (e.g. build_console -> _mid -> _run_npm).
-    if scopes and defs:
-        refs = {name: _scope_referenced_names(stmt) - {name} for name, stmt in defs.items()}
-        changed = True
-        while changed:
-            changed = False
-            for name, used in refs.items():
-                if name not in scopes and (used & scopes):
-                    scopes.add(name)
-                    changed = True
-        if mod_node is not None and "<module>" not in scopes:
-            if _scope_referenced_names(mod_node) & scopes:
-                scopes.add("<module>")
+            mod_nodes.append(stmt)
+    if mod_nodes:
+        scopes["<module>"] = ast.Module(body=mod_nodes, type_ignores=[])
     return scopes
+
+
+def _propagate_intrafile_scopes(scope_asts: dict[str, ast.AST], scope_reqs: dict[str, set[str]],
+                                stdlib_aliases: dict[str, str]) -> bool:
+    """Propagate intra-file helper references (including indirect callable refs) to fixed point.
+    Returns True if `scope_reqs` changed."""
+    changed_any = False
+    changed = True
+    while changed:
+        changed = False
+        active = {k: set(v) for k, v in scope_reqs.items() if v and k != "<module>"}
+        if not active:
+            break
+        for sname, sast in scope_asts.items():
+            for target_sym, t_reqs in active.items():
+                if target_sym == sname:
+                    continue
+                if t_reqs <= scope_reqs.get(sname, set()):
+                    continue
+                if _scope_has_unmocked_ref(sast, stdlib_aliases, {}, {target_sym}, t_reqs):
+                    scope_reqs.setdefault(sname, set()).update(t_reqs)
+                    changed = True
+                    changed_any = True
+    return changed_any
+
+
+def _module_node_scopes(tree: ast.Module) -> dict[str, set[str]]:
+    """Return `{scope_name: required_boundary_tags}` for top-level functions/classes (or '<module>')
+    that directly or transitively (via intra-file helpers) require Node/npm/npx."""
+    docs = _docstrings_in(tree)
+    stdlib_aliases = _stdlib_import_aliases(tree)
+    mod_vals, cls_vals, node_const_names, node_cls_attrs = _extract_module_constants(tree)
+    scope_asts = _module_scope_asts(tree)
+
+    scope_reqs: dict[str, set[str]] = {}
+    for name, sast in scope_asts.items():
+        self_cls = name if isinstance(sast, ast.ClassDef) else None
+        tags = _scope_node_boundaries(
+            sast, docs, stdlib_aliases, mod_vals, cls_vals, node_const_names, node_cls_attrs, self_cls=self_cls
+        )
+        if tags:
+            scope_reqs[name] = tags
+
+    if scope_reqs:
+        _propagate_intrafile_scopes(scope_asts, scope_reqs, stdlib_aliases)
+    return scope_reqs
 
 
 def _resolve_repo_module(tree_root: Path, dotted: str) -> Path | None:
@@ -206,17 +508,18 @@ def _resolve_repo_module(tree_root: Path, dotted: str) -> Path | None:
     return None
 
 
-def _file_local_imports(tree_root: Path, path: Path, ast_tree: ast.Module) -> list[tuple[Path, str | None, str]]:
+def _ast_local_imports(tree_root: Path, path: Path, ast_node: ast.AST) -> list[tuple[Path, str | None, str]]:
     """Return [(target_py_path, imported_symbol_or_None_for_module, local_binding_name)] for local repo imports."""
     rel = path.relative_to(tree_root)
     pkg_parts = list(rel.parts[:-1])
     out = []
-    for node in ast.walk(ast_tree):
+    for node in ast.walk(ast_node):
         if isinstance(node, ast.Import):
             for alias in node.names:
                 target = _resolve_repo_module(tree_root, alias.name)
                 if target is not None:
-                    out.append((target, None, alias.asname or alias.name.split(".")[0]))
+                    # Keep the full dotted name when unaliased (`import tools.m` -> binding `"tools.m"`).
+                    out.append((target, None, alias.asname or alias.name))
         elif isinstance(node, ast.ImportFrom):
             if node.level:
                 cut = len(pkg_parts) - node.level + 1
@@ -242,61 +545,125 @@ def _file_local_imports(tree_root: Path, path: Path, ast_tree: ast.Module) -> li
     return out
 
 
-def _with_item_patches(item: ast.withitem) -> set[str]:
-    """Identify which external boundaries ('which', 'subprocess') a `with patch...` context item mocks."""
+def _with_item_patches(item: ast.withitem, stdlib_aliases: dict[str, str]) -> set[str]:
+    """Identify the EXACT external boundary callable(s) (e.g. `shutil.which`, `subprocess.run`,
+    `subprocess.Popen`, `os.execvp`) mocked by a `with patch...` context item."""
     expr = item.context_expr
     if not isinstance(expr, ast.Call):
         return set()
     func = expr.func
     name = func.attr if isinstance(func, ast.Attribute) else (func.id if isinstance(func, ast.Name) else "")
     if name == "object" and len(expr.args) >= 2:
+        obj_name = _dotted_name(expr.args[0])
         attr = expr.args[1]
-        if isinstance(attr, ast.Constant) and isinstance(attr.value, str):
-            if attr.value == "which":
-                return {"which"}
-            if attr.value in ("run", "Popen", "check_output", "check_call"):
-                return {"subprocess"}
+        if obj_name and isinstance(attr, ast.Constant) and isinstance(attr.value, str):
+            canon = stdlib_aliases.get(obj_name, obj_name)
+            attr_s = attr.value
+            if (canon == "shutil" or obj_name.endswith(".shutil")) and attr_s == "which":
+                return {"shutil.which"}
+            if (canon == "subprocess" or obj_name.endswith(".subprocess")) and attr_s in (
+                _SUBPROCESS_EXEC_FUNCS | _SUBPROCESS_SHELL_FUNCS
+            ):
+                return {f"subprocess.{attr_s}"}
+            if (canon == "os" or obj_name.endswith(".os")) and attr_s in _OS_ALL_EXEC:
+                return {f"os.{attr_s}"}
+            if (canon == "asyncio" or obj_name.endswith(".asyncio")) and attr_s in (
+                "create_subprocess_exec", "create_subprocess_shell"
+            ):
+                return {f"asyncio.{attr_s}"}
     elif name == "patch" and expr.args:
         target = expr.args[0]
         if isinstance(target, ast.Constant) and isinstance(target.value, str):
-            if target.value.endswith(".which") or target.value == "shutil.which":
-                return {"which"}
-            if any(target.value.endswith(f".{m}") for m in ("run", "Popen", "check_output", "check_call")):
-                return {"subprocess"}
+            t = target.value
+            if t == "shutil.which" or t.endswith(".shutil.which"):
+                return {"shutil.which"}
+            for m in (_SUBPROCESS_EXEC_FUNCS | _SUBPROCESS_SHELL_FUNCS):
+                if t == f"subprocess.{m}" or t.endswith(f".subprocess.{m}"):
+                    return {f"subprocess.{m}"}
+            for m in _OS_ALL_EXEC:
+                if t == f"os.{m}" or t.endswith(f".os.{m}"):
+                    return {f"os.{m}"}
+            for m in ("create_subprocess_exec", "create_subprocess_shell"):
+                if t == f"asyncio.{m}" or t.endswith(f".asyncio.{m}"):
+                    return {f"asyncio.{m}"}
     return set()
 
 
-def _test_has_unmocked_call_to(ast_tree: ast.Module, module_aliases: set[str],
-                               direct_names: set[str], target_funcs: set[str]) -> bool:
-    """True if `ast_tree` calls any function in `target_funcs` (via `alias.func(...)` or `func(...)`)
-    outside a `with` stack that patches BOTH `which` and `subprocess`."""
+def _scope_has_unmocked_ref(
+    scope_ast: ast.AST,
+    stdlib_aliases: dict[str, str],
+    mod_targets: dict[str, set[str]],
+    direct_names: set[str],
+    required_tags: set[str],
+) -> bool:
+    """True if `scope_ast` references ANY symbol in `mod_targets` (`alias.sym`, including dotted
+    `tools.m.sym`, local module aliases `r = m; r.sym`, and `getattr(alias, 'sym')`) or `direct_names`
+    (`sym`, including values captured into locals inside a `with` and used outside) in Load context —
+    whether called directly or passed indirectly (`assertRaises`, `partial`, assignment, arg) —
+    outside a `with` stack that mocks EVERY exact boundary in `required_tags`."""
     found_unmocked = False
+    eff_mod_targets: dict[str, set[str]] = {k: set(v) for k, v in mod_targets.items()}
+    eff_direct: set[str] = set(direct_names)
+
+    def _expr_is_target(expr: ast.AST) -> bool:
+        if isinstance(expr, ast.Name) and expr.id in eff_direct:
+            return True
+        if isinstance(expr, ast.Attribute):
+            owner = _dotted_name(expr.value)
+            if owner and owner in eff_mod_targets and expr.attr in eff_mod_targets[owner]:
+                return True
+        return False
 
     def visit(node: ast.AST, mocked: set[str]):
         nonlocal found_unmocked
         if found_unmocked:
             return
+        if isinstance(node, ast.Assign):
+            rhs_owner = _dotted_name(node.value)
+            if rhs_owner and rhs_owner in eff_mod_targets:
+                for tgt in node.targets:
+                    if isinstance(tgt, ast.Name):
+                        eff_mod_targets.setdefault(tgt.id, set()).update(eff_mod_targets[rhs_owner])
+            elif _expr_is_target(node.value):
+                for tgt in node.targets:
+                    if isinstance(tgt, ast.Name):
+                        eff_direct.add(tgt.id)
         if isinstance(node, ast.With):
             added = set()
             for item in node.items:
-                added |= _with_item_patches(item)
+                added |= _with_item_patches(item, stdlib_aliases)
+            for item in node.items:
+                visit(item.context_expr, mocked)
             for child in node.body:
                 visit(child, mocked | added)
             return
-        if isinstance(node, ast.Call):
-            hit = False
-            if isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Name):
-                if node.func.value.id in module_aliases and node.func.attr in target_funcs:
-                    hit = True
-            elif isinstance(node.func, ast.Name) and node.func.id in direct_names:
-                hit = True
-            if hit and not ({"which", "subprocess"} <= mocked):
-                found_unmocked = True
+        if isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Load):
+            owner = _dotted_name(node.value)
+            if owner and owner in eff_mod_targets and node.attr in eff_mod_targets[owner]:
+                if not (required_tags <= mocked):
+                    found_unmocked = True
                 return
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+            if node.id in eff_direct:
+                if not (required_tags <= mocked):
+                    found_unmocked = True
+                return
+        if isinstance(node, ast.Call):
+            if isinstance(node.func, ast.Name) and node.func.id == "getattr" and len(node.args) >= 2:
+                owner = _dotted_name(node.args[0])
+                attr = node.args[1]
+                if owner and owner in eff_mod_targets:
+                    if isinstance(attr, ast.Constant) and isinstance(attr.value, str):
+                        if attr.value in eff_mod_targets[owner] and not (required_tags <= mocked):
+                            found_unmocked = True
+                            return
+                    elif not (required_tags <= mocked):
+                        found_unmocked = True
+                        return
         for child in ast.iter_child_nodes(node):
             visit(child, mocked)
 
-    visit(ast_tree, set())
+    visit(scope_ast, set())
     return found_unmocked
 
 
@@ -304,32 +671,22 @@ def _text_may_use_node(text: str) -> bool:
     return bool(_NODE_TEXT_RE.search(text))
 
 
-def _imports_from_ast(tree: ast.Module, stems: set[str]) -> set[str]:
-    """Same local-folder import extraction as `road/suite.py::_imports`, reusing an already-parsed AST."""
-    found = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom):
-            found |= {(node.module or "").split(".")[-1]} | {a.name for a in node.names}
-        elif isinstance(node, ast.Import):
-            found |= {a.name.split(".")[-1] for a in node.names}
-    return found & stems
-
-
 @functools.lru_cache(maxsize=8)
 def _scan_test_graph(tree_root: Path = ROOT) -> tuple[list[str], set[str], set[str]]:
-    """-> (discovered test modules, db-reaching test stems, node-requiring test stems).
-    Follows local imports across `packages/spine/tests/`, `tools/`, `packages/`, `evals/`, and `road/`.
-    Uses raw-text necessary-condition prefiltering before exact AST parsing so every candidate is
-    AST-verified while unaffected modules are never redundantly parsed."""
+    """-> (discovered test modules, db-reaching node-requiring test stems, node-requiring test stems).
+    Unified module graph across ALL `.py` files under `packages/` (including `packages/spine/tests/`),
+    `tools/`, `evals/`, and `road/` with exact boundary-callable mock verification."""
     road_suite = _load_road_suite()
     discovered = road_suite.discover(str(tree_root))
     folder = tree_root / road_suite.TESTS
     stems = {p.stem for p in folder.glob("*.py")}
+    test_paths = {s: folder / f"{s}.py" for s in stems}
 
     text_cache: dict[Path, str] = {}
     ast_cache: dict[Path, ast.Module] = {}
-    imports_cache: dict[Path, list[tuple[Path, str | None, str]]] = {}
-    node_scopes_cache: dict[Path, set[str]] = {}
+    scope_asts_cache: dict[Path, dict[str, ast.AST]] = {}
+    stdlib_aliases_cache: dict[Path, dict[str, str]] = {}
+    mod_imports_cache: dict[Path, list[tuple[Path, str | None, str]]] = {}
 
     def get_text(path: Path) -> str:
         if path not in text_cache:
@@ -341,120 +698,148 @@ def _scan_test_graph(tree_root: Path = ROOT) -> tuple[list[str], set[str], set[s
             ast_cache[path] = ast.parse(get_text(path), filename=str(path))
         return ast_cache[path]
 
-    def get_imports(path: Path) -> list[tuple[Path, str | None, str]]:
-        if path not in imports_cache:
-            imports_cache[path] = _file_local_imports(tree_root, path, get_ast(path))
-        return imports_cache[path]
+    def get_scope_asts(path: Path) -> dict[str, ast.AST]:
+        if path not in scope_asts_cache:
+            scope_asts_cache[path] = _module_scope_asts(get_ast(path))
+        return scope_asts_cache[path]
 
-    def get_node_scopes(path: Path) -> set[str]:
-        if path not in node_scopes_cache:
-            if not _text_may_use_node(get_text(path)):
-                node_scopes_cache[path] = set()
-            else:
-                node_scopes_cache[path] = _module_node_scopes(get_ast(path))
-        return node_scopes_cache[path]
+    def get_stdlib_aliases(path: Path) -> dict[str, str]:
+        if path not in stdlib_aliases_cache:
+            stdlib_aliases_cache[path] = _stdlib_import_aliases(get_ast(path))
+        return stdlib_aliases_cache[path]
 
-    # 1. Exact Node/npm/npx reachability across non-test repo modules (tools/, packages/, evals/, road/).
-    # Reverse fixed-point: only files whose text mentions Node needles or a Node-using module stem are AST-parsed.
-    test_paths = {s: folder / f"{s}.py" for s in stems}
-    test_texts = {s: get_text(p) for s, p in test_paths.items()}
-    test_local_imports: dict[str, set[str]] = {}
+    def get_module_level_imports(path: Path) -> list[tuple[Path, str | None, str]]:
+        if path not in mod_imports_cache:
+            mod_ast = get_scope_asts(path).get("<module>")
+            mod_imports_cache[path] = _ast_local_imports(tree_root, path, mod_ast) if mod_ast is not None else []
+        return mod_imports_cache[path]
 
-    def get_test_imports(stem: str) -> set[str]:
-        if stem not in test_local_imports:
-            test_local_imports[stem] = _imports_from_ast(get_ast(test_paths[stem]), stems)
-        return test_local_imports[stem]
-
-    non_test_paths: list[Path] = []
+    # Collect EVERY Python file under packages/, tools/, evals/, road/ (INCLUDING packages/spine/tests/).
+    all_paths: list[Path] = []
     for top in _LOCAL_TOP_PKGS:
         top_dir = tree_root / top
         if not top_dir.is_dir():
             continue
         for p in top_dir.rglob("*.py"):
-            if "__pycache__" in p.parts or p.parent == folder:
+            if "__pycache__" in p.parts:
                 continue
-            non_test_paths.append(p)
+            all_paths.append(p)
 
-    repo_node_scopes: dict[Path, set[str]] = {}
-    for p in non_test_paths:
-        scopes = get_node_scopes(p)
-        if scopes:
-            repo_node_scopes[p] = set(scopes)
+    # 1. Direct Node boundaries and exported Node-bearing constants across all files.
+    scope_reqs: dict[Path, dict[str, set[str]]] = {}
+    exported_node_consts: dict[Path, set[str]] = {}
+    for p in all_paths:
+        if _text_may_use_node(get_text(p)):
+            tree = get_ast(p)
+            reqs = _module_node_scopes(tree)
+            if reqs:
+                scope_reqs[p] = reqs
+            _, _, nconsts, _ = _extract_module_constants(tree)
+            if nconsts:
+                exported_node_consts[p] = nconsts
 
-    repo_frontier = set(repo_node_scopes)
-    while repo_frontier:
-        frontier_needles = {p.parent.name if p.name == "__init__.py" else p.stem for p in repo_frontier}
-        frontier_init_dirs = [p.parent for p in repo_frontier if p.name == "__init__.py"]
-        next_repo_frontier: set[Path] = set()
-        for p in non_test_paths:
-            if "<module>" in repo_node_scopes.get(p, ()):
-                continue
+    # 1b. Cross-file imported Node constants (e.g. `from tools.consts import BUILD_CMD; subprocess.run(BUILD_CMD)`).
+    if exported_node_consts:
+        const_needles = {p.parent.name if p.name == "__init__.py" else p.stem for p in exported_node_consts}
+        const_init_dirs = [p.parent for p in exported_node_consts if p.name == "__init__.py"]
+        for p in all_paths:
             txt = get_text(p)
-            rel_init_hit = bool(frontier_init_dirs and "from ." in txt and any(p.is_relative_to(d) for d in frontier_init_dirs))
+            rel_hit = bool(const_init_dirs and "from ." in txt and any(p.is_relative_to(d) for d in const_init_dirs))
+            if not rel_hit and not any(n in txt for n in const_needles):
+                continue
+            tree = get_ast(p)
+            s_asts = get_scope_asts(p)
+            mod_imps = get_module_level_imports(p)
+            std_aliases = get_stdlib_aliases(p)
+            docs = _docstrings_in(tree)
+            mod_vals, cls_vals, local_nconsts, local_cls_attrs = _extract_module_constants(tree)
+            for sname, sast in s_asts.items():
+                imps = mod_imps if sname == "<module>" else (mod_imps + _ast_local_imports(tree_root, p, sast))
+                extra_names: set[str] = set()
+                extra_attrs: set[tuple[str, str]] = set()
+                for target, sym, binding in imps:
+                    t_consts = exported_node_consts.get(target)
+                    if not t_consts:
+                        continue
+                    if sym is not None:
+                        if sym in t_consts:
+                            extra_names.add(binding)
+                    elif binding == "*":
+                        extra_names |= t_consts
+                    else:
+                        for cname in t_consts:
+                            extra_attrs.add((binding, cname))
+                if extra_names or extra_attrs:
+                    self_cls = sname if isinstance(sast, ast.ClassDef) else None
+                    tags = _scope_node_boundaries(
+                        sast, docs, std_aliases, mod_vals, cls_vals,
+                        local_nconsts | extra_names, local_cls_attrs | extra_attrs, self_cls=self_cls,
+                    )
+                    if tags:
+                        scope_reqs.setdefault(p, {}).setdefault(sname, set()).update(tags)
+            if p in scope_reqs:
+                _propagate_intrafile_scopes(s_asts, scope_reqs[p], std_aliases)
+
+    # 2. Unified reverse-frontier fixed-point across all files (including packages/spine/tests/ helpers).
+    frontier: set[Path] = set(scope_reqs)
+    while frontier:
+        frontier_needles = {p.parent.name if p.name == "__init__.py" else p.stem for p in frontier}
+        frontier_init_dirs = [p.parent for p in frontier if p.name == "__init__.py"]
+        next_frontier: set[Path] = set()
+        for p in all_paths:
+            txt = get_text(p)
+            rel_init_hit = bool(
+                frontier_init_dirs and "from ." in txt and any(p.is_relative_to(d) for d in frontier_init_dirs)
+            )
             if not rel_init_hit and not any(n in txt for n in frontier_needles):
                 continue
-            for target, sym, _binding in get_imports(p):
-                t_scopes = repo_node_scopes.get(target)
-                if not t_scopes:
+            s_asts = get_scope_asts(p)
+            mod_imps = get_module_level_imports(p)
+            std_aliases = get_stdlib_aliases(p)
+            p_reqs = scope_reqs.setdefault(p, {})
+            p_changed = False
+            for sname, sast in s_asts.items():
+                imps = mod_imps if sname == "<module>" else (mod_imps + _ast_local_imports(tree_root, p, sast))
+                if not imps:
                     continue
-                if "<module>" in t_scopes or sym is None or sym in t_scopes:
-                    repo_node_scopes.setdefault(p, set()).add("<module>")
-                    next_repo_frontier.add(p)
-                    break
-        repo_frontier = next_repo_frontier
+                for target, sym, binding in imps:
+                    t_scopes = scope_reqs.get(target)
+                    if not t_scopes:
+                        continue
+                    cur_tags = p_reqs.get(sname, set())
+                    if "<module>" in t_scopes and not (t_scopes["<module>"] <= cur_tags):
+                        p_reqs.setdefault(sname, set()).update(t_scopes["<module>"])
+                        cur_tags = p_reqs[sname]
+                        p_changed = True
+                    if sym is not None:
+                        t_reqs = t_scopes.get(sym)
+                        if t_reqs and not (t_reqs <= cur_tags):
+                            if _scope_has_unmocked_ref(sast, std_aliases, {}, {binding}, t_reqs):
+                                p_reqs.setdefault(sname, set()).update(t_reqs)
+                                p_changed = True
+                    elif binding == "*":
+                        for t_sym, t_reqs in t_scopes.items():
+                            if t_sym == "<module>" or t_reqs <= p_reqs.get(sname, set()):
+                                continue
+                            if _scope_has_unmocked_ref(sast, std_aliases, {}, {t_sym}, t_reqs):
+                                p_reqs.setdefault(sname, set()).update(t_reqs)
+                                p_changed = True
+                    else:
+                        for t_sym, t_reqs in t_scopes.items():
+                            if t_sym == "<module>" or t_reqs <= p_reqs.get(sname, set()):
+                                continue
+                            if _scope_has_unmocked_ref(sast, std_aliases, {binding: {t_sym}}, set(), t_reqs):
+                                p_reqs.setdefault(sname, set()).update(t_reqs)
+                                p_changed = True
+            if p_reqs and _propagate_intrafile_scopes(s_asts, p_reqs, std_aliases):
+                p_changed = True
+            if not p_reqs:
+                scope_reqs.pop(p, None)
+            elif p_changed:
+                next_frontier.add(p)
+        frontier = next_frontier
 
-    repo_node_needles = {p.parent.name if p.name == "__init__.py" else p.stem for p in repo_node_scopes}
-    repo_init_dirs = [p.parent for p in repo_node_scopes if p.name == "__init__.py"]
-
-    # 2. Direct & transitive Node/npm/npx reachability for test modules in packages/spine/tests.
-    direct_test_node = set()
-    for stem in stems:
-        p = test_paths[stem]
-        txt = test_texts[stem]
-        if _text_may_use_node(txt) and get_node_scopes(p):
-            direct_test_node.add(stem)
-            continue
-        rel_init_hit = bool(repo_init_dirs and "from ." in txt and any(p.is_relative_to(d) for d in repo_init_dirs))
-        if not rel_init_hit and (not repo_node_needles or not any(n in txt for n in repo_node_needles)):
-            continue
-        tree = get_ast(p)
-        by_target: dict[Path, tuple[set[str], set[str], set[str]]] = {}
-        for target, sym, binding in get_imports(p):
-            if target not in repo_node_scopes:
-                continue
-            mod_aliases, direct_syms, direct_bindings = by_target.setdefault(target, (set(), set(), set()))
-            if sym is None:
-                mod_aliases.add(binding)
-            else:
-                direct_syms.add(sym)
-                direct_bindings.add(binding)
-        for target, (mod_aliases, _direct_syms, _direct_bindings) in by_target.items():
-            t_scopes = repo_node_scopes[target]
-            if "<module>" in t_scopes:
-                direct_test_node.add(stem)
-                break
-            hit_direct_bindings = {
-                bind2 for t2, sym2, bind2 in get_imports(p)
-                if t2 == target and sym2 in t_scopes
-            }
-            if hit_direct_bindings and _test_has_unmocked_call_to(tree, mod_aliases, hit_direct_bindings, t_scopes):
-                direct_test_node.add(stem)
-                break
-            if mod_aliases and _test_has_unmocked_call_to(tree, mod_aliases, set(), t_scopes):
-                direct_test_node.add(stem)
-                break
-
-    node_stems = set(direct_test_node)
-    node_frontier = set(direct_test_node)
-    while node_frontier:
-        next_node_frontier = set()
-        for stem in stems - node_stems:
-            txt = test_texts[stem]
-            if any(target in txt for target in node_frontier):
-                if get_test_imports(stem) & node_stems:
-                    node_stems.add(stem)
-                    next_node_frontier.add(stem)
-        node_frontier = next_node_frontier
+    node_stems = {stem for stem, p in test_paths.items() if scope_reqs.get(p)}
 
     # 3. Exact db_util reachability ONLY for discovered modules that require Node (uses road/suite.py directly).
     node_discovered = [m for m in discovered if m in node_stems]
@@ -650,124 +1035,794 @@ def _parse_job_steps(job_block: str) -> list[dict]:
     return parsed
 
 
-def _shell_commands(script: str) -> list[list[str]]:
-    """Split a POSIX shell script into simple commands (lists of tokens), splitting on `;`, `&&`, `||`, `|`, `&`,
-    `(`, `)`, `{`, `}`, and newlines, stripping `#` comments and handling `\\\n` continuations."""
-    lex = shlex.shlex(script.replace("\\\n", " "), posix=True, punctuation_chars=";&|(){}\n")
-    lex.whitespace = " \t\r"
-    cmds, cur = [], []
-    for tok in lex:
-        if tok and all(c in ";&|(){}\n" for c in tok):
-            if cur:
-                cmds.append(cur)
-                cur = []
+class _ShellWord:
+    __slots__ = ("raw", "value", "quoted", "has_unquoted_dollar", "proc_subs")
+
+    def __init__(self, raw: str, value: str, quoted: bool = False,
+                 has_unquoted_dollar: bool = False, proc_subs: list[str] | None = None):
+        self.raw = raw
+        self.value = value
+        self.quoted = quoted
+        self.has_unquoted_dollar = has_unquoted_dollar
+        self.proc_subs = list(proc_subs) if proc_subs else []
+
+
+class _ShellCmd:
+    __slots__ = ("words", "redirs", "heredocs", "subs")
+
+    def __init__(self):
+        self.words: list[_ShellWord] = []
+        self.redirs: list[tuple[str, _ShellWord]] = []
+        self.heredocs: list[tuple[bool, str]] = []
+        self.subs: list[str] = []
+
+
+def _decode_ansi_c(text: str) -> str:
+    """Decode bash `$'...'` ANSI-C escape sequences."""
+    out = []
+    simple = {"a": "\a", "b": "\b", "e": "\x1b", "E": "\x1b", "f": "\f", "n": "\n",
+              "r": "\r", "t": "\t", "v": "\v", "\\": "\\", "'": "'", '"': '"', "?": "?"}
+    i, n = 0, len(text)
+    while i < n:
+        if text[i] == "\\" and i + 1 < n:
+            nxt = text[i + 1]
+            if nxt in simple:
+                out.append(simple[nxt])
+                i += 2
+                continue
+            if nxt == "x":
+                m = re.match(r"[0-9A-Fa-f]{1,2}", text[i + 2:])
+                if m:
+                    out.append(chr(int(m.group(0), 16)))
+                    i += 2 + len(m.group(0))
+                    continue
+            if nxt in ("u", "U"):
+                width = 4 if nxt == "u" else 8
+                m = re.match(rf"[0-9A-Fa-f]{{1,{width}}}", text[i + 2:])
+                if m:
+                    try:
+                        out.append(chr(int(m.group(0), 16)))
+                    except ValueError:
+                        pass
+                    i += 2 + len(m.group(0))
+                    continue
+            if nxt in "01234567":
+                m = re.match(r"[0-7]{1,3}", text[i + 1:])
+                if m:
+                    out.append(chr(int(m.group(0), 8) & 0xFF))
+                    i += 1 + len(m.group(0))
+                    continue
+        out.append(text[i])
+        i += 1
+    return "".join(out)
+
+
+def _scan_dollar_paren(s: str, start: int) -> tuple[str, int]:
+    i, depth, in_sq, in_dq, word_start = start, 1, False, False, True
+    while i < len(s):
+        ch = s[i]
+        if in_sq:
+            if ch == "'":
+                in_sq = False
+            i += 1
+            continue
+        if in_dq:
+            if ch == "\\" and i + 1 < len(s):
+                i += 2
+                continue
+            if ch == '"':
+                in_dq = False
+                i += 1
+                continue
+            if ch == "$" and i + 1 < len(s) and s[i + 1] == "(":
+                _, i = _scan_dollar_paren(s, i + 2)
+                continue
+            if ch == "`":
+                _, i = _scan_backtick(s, i + 1, True)
+                continue
+            i += 1
+            continue
+        if ch == "\\" and i + 1 < len(s):
+            i += 2
+            word_start = False
+            continue
+        if ch == "#" and word_start:
+            while i < len(s) and s[i] != "\n":
+                i += 1
+            word_start = True
+            continue
+        if ch == "'":
+            in_sq, word_start = True, False
+            i += 1
+            continue
+        if ch == '"':
+            in_dq, word_start = True, False
+            i += 1
+            continue
+        if ch == "`":
+            _, i = _scan_backtick(s, i + 1, False)
+            word_start = False
+            continue
+        if ch == "(":
+            depth += 1
+            word_start = True
+            i += 1
+            continue
+        if ch == ")":
+            depth -= 1
+            if depth == 0:
+                return s[start:i], i + 1
+            word_start = True
+            i += 1
+            continue
+        word_start = ch in " \t\r\n;&|<>"
+        i += 1
+    return s[start:i], i
+
+
+def _scan_backtick(s: str, start: int, in_dq: bool) -> tuple[str, int]:
+    out, i = [], start
+    while i < len(s):
+        ch = s[i]
+        if ch == "\\" and i + 1 < len(s):
+            nxt = s[i + 1]
+            if nxt == "\n":
+                i += 2
+                continue
+            if nxt in ("\\", "`", "$") or (in_dq and nxt == '"'):
+                out.append(nxt)
+                i += 2
+                continue
+            out.append("\\")
+            out.append(nxt)
+            i += 2
+            continue
+        if ch == "`":
+            return "".join(out), i + 1
+        out.append(ch)
+        i += 1
+    return "".join(out), i
+
+
+def _extract_heredoc_subs(text: str) -> list[str]:
+    subs, i, n = [], 0, len(text)
+    while i < n:
+        ch = text[i]
+        if ch == "\\" and i + 1 < n:
+            i += 2
+            continue
+        if ch == "$" and i + 1 < n and text[i + 1] == "(":
+            inner, i = _scan_dollar_paren(text, i + 2)
+            subs.append(inner)
+            continue
+        if ch == "`":
+            inner, i = _scan_backtick(text, i + 1, False)
+            subs.append(inner)
+            continue
+        i += 1
+    return subs
+
+
+def _parse_shell_pipelines(script: str) -> list[list[_ShellCmd]]:
+    """Parse a POSIX/bash script into pipelines of `_ShellCmd` objects, handling single/double/`$'...'`
+    quoting, `\\\n` continuations, word-start-only `#` comments, redirections, here-strings, heredocs,
+    command substitutions `$(...)` / `` `...` ``, and process substitutions `<(...)` / `>(...)`."""
+    pipelines: list[list[_ShellCmd]] = []
+    cur_pipeline: list[_ShellCmd] = []
+    cur_cmd = _ShellCmd()
+    raw_buf: list[str] = []
+    val_buf: list[str] = []
+    word_started = False
+    word_quoted = False
+    word_dollar = False
+    word_proc_subs: list[str] = []
+    expect_redir: str | None = None
+    pending_heredocs: list[tuple[bool, bool, str, _ShellCmd]] = []
+
+    def flush_word():
+        nonlocal word_started, word_quoted, word_dollar, expect_redir
+        if not word_started:
+            return
+        w = _ShellWord("".join(raw_buf), "".join(val_buf), word_quoted, word_dollar, word_proc_subs)
+        raw_buf.clear()
+        val_buf.clear()
+        word_proc_subs.clear()
+        word_started = False
+        word_quoted = False
+        word_dollar = False
+        if expect_redir is not None:
+            op, expect_redir = expect_redir, None
+            cur_cmd.redirs.append((op, w))
+            if op.endswith("<<") or op.endswith("<<-"):
+                pending_heredocs.append((op.endswith("<<-"), w.quoted, w.value, cur_cmd))
         else:
-            cur.append(tok)
-    if cur:
-        cmds.append(cur)
-    return cmds
+            cur_cmd.words.append(w)
+
+    def finish_cmd(is_pipe: bool):
+        nonlocal cur_cmd, cur_pipeline, expect_redir
+        flush_word()
+        if expect_redir is not None:
+            cur_cmd.redirs.append((expect_redir, _ShellWord("", "")))
+            expect_redir = None
+        if cur_cmd.words or cur_cmd.redirs or cur_cmd.heredocs or cur_cmd.subs:
+            cur_pipeline.append(cur_cmd)
+            cur_cmd = _ShellCmd()
+        if not is_pipe and cur_pipeline:
+            pipelines.append(cur_pipeline)
+            cur_pipeline = []
+
+    i, n = 0, len(script)
+    while i < n:
+        ch = script[i]
+        if ch == "\\" and i + 1 < n and script[i + 1] == "\n":
+            i += 2
+            continue
+        if ch in " \t\r":
+            flush_word()
+            i += 1
+            continue
+        if ch == "#" and not word_started:
+            while i < n and script[i] != "\n":
+                i += 1
+            continue
+        if ch == "\n":
+            finish_cmd(is_pipe=False)
+            i += 1
+            while pending_heredocs:
+                strip_tabs, is_quoted, delim, target_cmd = pending_heredocs.pop(0)
+                body = []
+                while i < n:
+                    nl = script.find("\n", i)
+                    line = script[i:] if nl < 0 else script[i:nl]
+                    i = n if nl < 0 else nl + 1
+                    cmp_line = line.rstrip("\r")
+                    if strip_tabs:
+                        cmp_line = cmp_line.lstrip("\t")
+                    if cmp_line == delim:
+                        break
+                    body.append(cmp_line)
+                body_text = "\n".join(body)
+                target_cmd.heredocs.append((is_quoted, body_text))
+                if not is_quoted:
+                    target_cmd.subs.extend(_extract_heredoc_subs(body_text))
+            continue
+        if ch in "<>" and i + 1 < n and script[i + 1] == "(":
+            inner, end_i = _scan_dollar_paren(script, i + 2)
+            cur_cmd.subs.append(inner)
+            word_started = True
+            raw_buf.append(script[i:end_i])
+            val_buf.append(script[i:end_i])
+            word_proc_subs.append(inner)
+            i = end_i
+            continue
+        if ch == "&" and i + 1 < n and script[i + 1] == ">":
+            flush_word()
+            op = "&>>" if i + 2 < n and script[i + 2] == ">" else "&>"
+            expect_redir = op
+            i += len(op)
+            continue
+        if ch in "<>":
+            raw_so_far = "".join(raw_buf)
+            if word_started and not word_quoted and (
+                raw_so_far.isdigit() or re.fullmatch(r"\{[A-Za-z_][A-Za-z0-9_]*\}", raw_so_far)
+            ):
+                prefix = raw_so_far
+                raw_buf.clear()
+                val_buf.clear()
+                word_proc_subs.clear()
+                word_started = False
+                word_quoted = False
+                word_dollar = False
+            else:
+                flush_word()
+                prefix = ""
+            for op in ("<<-", "<<<", "<<", ">>", ">|", "<>", "<&", ">&", "<", ">"):
+                if script.startswith(op, i):
+                    expect_redir = prefix + op
+                    i += len(op)
+                    break
+            continue
+        if ch in ";&|()":
+            matched = ch
+            for op in (";;&", ";;", ";&", "&&", "||", "|&", ";", "&", "|", "(", ")"):
+                if script.startswith(op, i):
+                    matched = op
+                    break
+            finish_cmd(is_pipe=(matched in ("|", "|&")))
+            i += len(matched)
+            continue
+        if ch == "$" and i + 1 < n and script[i + 1] == "'":
+            word_started, word_quoted = True, True
+            start_i = i
+            i += 2
+            inner_chars = []
+            while i < n:
+                if script[i] == "\\" and i + 1 < n:
+                    inner_chars.append(script[i:i + 2])
+                    i += 2
+                    continue
+                if script[i] == "'":
+                    i += 1
+                    break
+                inner_chars.append(script[i])
+                i += 1
+            raw_buf.append(script[start_i:i])
+            val_buf.append(_decode_ansi_c("".join(inner_chars)))
+            continue
+        if ch == "$" and i + 1 < n and script[i + 1] == '"':
+            i += 1  # $"..." behaves like "..."
+            continue
+        if ch == "'":
+            word_started, word_quoted = True, True
+            raw_buf.append("'")
+            i += 1
+            while i < n and script[i] != "'":
+                raw_buf.append(script[i])
+                val_buf.append(script[i])
+                i += 1
+            if i < n:
+                raw_buf.append("'")
+                i += 1
+            continue
+        if ch == '"':
+            word_started, word_quoted = True, True
+            raw_buf.append('"')
+            i += 1
+            while i < n and script[i] != '"':
+                c = script[i]
+                if c == "\\" and i + 1 < n:
+                    nxt = script[i + 1]
+                    if nxt == "\n":
+                        i += 2
+                        continue
+                    raw_buf.append(script[i:i + 2])
+                    val_buf.append(nxt if nxt in ('\\', '"', '$', '`') else script[i:i + 2])
+                    i += 2
+                    continue
+                if c == "$" and i + 1 < n and script[i + 1] == "(":
+                    inner, end_i = _scan_dollar_paren(script, i + 2)
+                    cur_cmd.subs.append(inner)
+                    raw_buf.append(script[i:end_i])
+                    val_buf.append(script[i:end_i])
+                    i = end_i
+                    continue
+                if c == "`":
+                    inner, end_i = _scan_backtick(script, i + 1, True)
+                    cur_cmd.subs.append(inner)
+                    raw_buf.append(script[i:end_i])
+                    val_buf.append(script[i:end_i])
+                    i = end_i
+                    continue
+                if c == "$":
+                    word_dollar = True
+                raw_buf.append(c)
+                val_buf.append(c)
+                i += 1
+            if i < n:
+                raw_buf.append('"')
+                i += 1
+            continue
+        if ch == "$" and i + 1 < n and script[i + 1] == "(":
+            inner, end_i = _scan_dollar_paren(script, i + 2)
+            cur_cmd.subs.append(inner)
+            word_started = True
+            raw_buf.append(script[i:end_i])
+            val_buf.append(script[i:end_i])
+            i = end_i
+            continue
+        if ch == "`":
+            inner, end_i = _scan_backtick(script, i + 1, False)
+            cur_cmd.subs.append(inner)
+            word_started = True
+            raw_buf.append(script[i:end_i])
+            val_buf.append(script[i:end_i])
+            i = end_i
+            continue
+        if ch == "\\" and i + 1 < n:
+            word_started, word_quoted = True, True
+            raw_buf.append(script[i:i + 2])
+            val_buf.append(script[i + 1])
+            i += 2
+            continue
+        word_started = True
+        if ch == "$":
+            word_dollar = True
+        raw_buf.append(ch)
+        val_buf.append(ch)
+        i += 1
+    finish_cmd(is_pipe=False)
+    return pipelines
 
 
-def _is_suite_run_command(cmd: list[str]) -> bool:
+def _suite_run_index(words: list[str]) -> int | None:
     i = 0
-    while i < len(cmd) and (
-        cmd[i] in _SHELL_LEAD_KEYWORDS or cmd[i] == "env" or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", cmd[i])
+    while i < len(words) and (
+        words[i] in _SHELL_LEAD_KEYWORDS or words[i] == "env" or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", words[i])
     ):
         i += 1
-    if i < len(cmd) and os.path.basename(cmd[i]).startswith("python"):
+    if i < len(words) and os.path.basename(words[i]).startswith("python"):
         i += 1
-        while i < len(cmd) and cmd[i].startswith("-") and cmd[i] != "--":
+        while i < len(words) and words[i].startswith("-") and words[i] != "--":
             i += 1
-    return i + 1 < len(cmd) and cmd[i] == "road/suite.py" and cmd[i + 1] == "run"
+    if i + 1 < len(words) and words[i] == "road/suite.py" and words[i + 1] == "run":
+        return i + 1
+    return None
 
 
 def _suite_runs_database_only(suite_block: str) -> bool:
-    """Whether `suite` invokes `road/suite.py run` with `--database-only` (parsed as YAML + shell commands)."""
-    cmds = []
+    """Whether `suite` invokes `road/suite.py run` with `--database-only` (parsed as YAML + POSIX shell;
+    rejects redirections, heredocs, command/process substitutions, `--` end-of-options, and option-value spoofs)."""
+    run_cmds: list[tuple[_ShellCmd, int]] = []
     for step in _parse_job_steps(suite_block):
         script = step.get("run")
         if not isinstance(script, str) or not script:
             continue
-        for cmd in _shell_commands(script):
-            if _is_suite_run_command(cmd):
-                cmds.append(cmd)
-    if len(cmds) != 1:
-        raise AssertionError(f"suite must have exactly one `road/suite.py run` command, found {len(cmds)}")
-    cmd = cmds[0]
-    if any("`" in tok or "$(" in tok for tok in cmd):
+        for pipeline in _parse_shell_pipelines(script):
+            for cmd in pipeline:
+                run_idx = _suite_run_index([w.value for w in cmd.words])
+                if run_idx is not None:
+                    run_cmds.append((cmd, run_idx))
+    if len(run_cmds) != 1:
+        raise AssertionError(f"suite must have exactly one `road/suite.py run` command, found {len(run_cmds)}")
+    cmd, run_idx = run_cmds[0]
+    if cmd.redirs or cmd.heredocs or cmd.subs:
         return False
-    opts = cmd[:cmd.index("--")] if "--" in cmd else cmd
-    return "--database-only" in opts
+    if any("`" in w.raw or "$(" in w.raw for w in cmd.words):
+        return False
+    words = [w.value for w in cmd.words]
+    arg_idx = run_idx + 1
+    has_db_only = False
+    while arg_idx < len(words):
+        w = words[arg_idx]
+        if w == "--":
+            break
+        if w in ("--tree", "--job", "--workers"):
+            arg_idx += 2
+            continue
+        if w == "--database-only":
+            has_db_only = True
+        arg_idx += 1
+    return has_db_only
 
 
-def _command_invokes_node_or_npm(cmd: list[str]) -> bool:
+def _split_env_split_string(text: str) -> list[str]:
+    """Split a GNU `env -S` string into argv tokens."""
+    try:
+        return shlex.split(text, comments=False, posix=True)
+    except ValueError:
+        return text.split()
+
+
+def _sh_c_command_string(args: list[str]) -> str | None:
+    """Given argv after `sh`/`bash`/`dash`/`zsh`, return the `-c` command string if `-c` is active."""
+    saw_c = False
+    j = 0
+    while j < len(args):
+        arg = args[j]
+        if arg in ("--", "-"):
+            j += 1
+            break
+        if arg in ("-o", "+o", "--rcfile", "--init-file") and j + 1 < len(args):
+            j += 2
+            continue
+        if arg.startswith("--"):
+            j += 1
+            continue
+        if len(arg) >= 2 and arg[0] in ("-", "+"):
+            flags = arg[1:]
+            if arg[0] == "-" and "c" in flags:
+                saw_c = True
+            if flags.endswith("o") and j + 1 < len(args):
+                j += 2
+                continue
+            j += 1
+            continue
+        break
+    if saw_c and j < len(args):
+        return args[j]
+    return None
+
+
+def _argv_invokes_node_or_npm(
+    argv: list[str],
+    *,
+    shell_words: list[_ShellWord] | None = None,
+    redirs: list[tuple[str, _ShellWord]] | None = None,
+    heredocs: list[tuple[bool, str]] | None = None,
+    upstream: _ShellCmd | None = None,
+    depth: int = 0,
+) -> bool:
+    """True when an argv (from Python exec/subprocess or a parsed POSIX shell command) invokes Node/npm/npx/yarn/pnpm/corepack."""
+    if depth > 10:
+        return True  # fail closed on pathological wrapper nesting
+    words = list(argv)
+    swords = list(shell_words) if shell_words is not None else None
     i = 0
-    while i < len(cmd):
-        tok = cmd[i]
+    while i < len(words):
+        tok = words[i]
         base = os.path.basename(tok)
         if tok in _SHELL_LEAD_KEYWORDS or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", tok):
             i += 1
             continue
-        if base == "env":
-            i += 1
-            while i < len(cmd):
-                arg = cmd[i]
-                if arg == "--":
-                    i += 1
-                    break
-                if arg in _ENV_ARG_FLAGS and i + 1 < len(cmd):
-                    if arg in ("-S", "--split-string"):
-                        if any(_command_invokes_node_or_npm(sub) for sub in _shell_commands(cmd[i + 1])):
-                            return True
-                    i += 2
-                    continue
-                if arg.startswith("--split-string="):
-                    if any(_command_invokes_node_or_npm(sub) for sub in _shell_commands(arg.split("=", 1)[1])):
-                        return True
-                    i += 1
-                    continue
-                if arg.startswith("-") or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", arg):
-                    i += 1
-                    continue
-                break
-            continue
-        if base in ("exec", "command", "time", "nice", "nohup", "timeout"):
-            i += 1
-            while i < len(cmd):
-                arg = cmd[i]
-                if arg == "--":
-                    i += 1
-                    break
-                if base == "exec" and arg == "-a" and i + 1 < len(cmd):
-                    i += 2
-                    continue
-                if base == "nice" and arg == "-n" and i + 1 < len(cmd):
-                    i += 2
-                    continue
-                if base == "timeout" and arg in ("-s", "-k", "--signal", "--kill-after") and i + 1 < len(cmd):
-                    i += 2
-                    continue
-                if arg.startswith("-"):
-                    i += 1
-                    continue
-                break
-            if base == "timeout" and i < len(cmd):
-                i += 1  # consume duration operand
+        if tok == "function":
+            i += 2  # skip `function <name>`
             continue
         if base in _NODE_SHELL_BINS:
             return True
+        if base == "eval":
+            j = i + 1
+            if j < len(words) and words[j] == "--":
+                j += 1
+            if swords is not None and any(w.has_unquoted_dollar for w in swords[j:]):
+                return True  # dynamic/unresolvable eval -> fail closed
+            joined = " ".join(words[j:])
+            if joined and _script_invokes_node_or_npm(joined, depth=depth + 1):
+                return True
+            return False
+        if base in (".", "source"):
+            j = i + 1
+            if j < len(words) and words[j] == "--":
+                j += 1
+            if swords is not None:
+                for sw in swords[j:]:
+                    for inner in sw.proc_subs:
+                        if _script_invokes_node_or_npm(inner, depth=depth + 1):
+                            return True
+                        for sub_pipe in _parse_shell_pipelines(inner):
+                            for sub_cmd in sub_pipe:
+                                if _output_producer_invokes_node(sub_cmd, depth + 1):
+                                    return True
+            return False
+        if base == "env":
+            j = i + 1
+            split_prefix: list[str] | None = None
+            while j < len(words):
+                arg = words[j]
+                if arg == "--":
+                    j += 1
+                    break
+                if arg == "-":
+                    j += 1
+                    continue
+                if re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", arg):
+                    j += 1
+                    continue
+                if arg.startswith("--"):
+                    if arg.startswith("--split-string="):
+                        payload = arg.split("=", 1)[1]
+                        if _script_invokes_node_or_npm(payload, depth=depth + 1):
+                            return True
+                        split_prefix = _split_env_split_string(payload)
+                        j += 1
+                        break
+                    if arg == "--split-string" and j + 1 < len(words):
+                        payload = words[j + 1]
+                        if _script_invokes_node_or_npm(payload, depth=depth + 1):
+                            return True
+                        split_prefix = _split_env_split_string(payload)
+                        j += 2
+                        break
+                    if arg in ("--unset", "--chdir", "--block-signal", "--default-signal", "--ignore-signal") and j + 1 < len(words):
+                        j += 2
+                        continue
+                    j += 1
+                    continue
+                if arg.startswith("-") and len(arg) > 1:
+                    k = 1
+                    while k < len(arg):
+                        f = arg[k]
+                        if f == "S":
+                            rest_s = arg[k + 1:]
+                            if rest_s:
+                                payload = rest_s
+                                j += 1
+                            elif j + 1 < len(words):
+                                payload = words[j + 1]
+                                j += 2
+                            else:
+                                payload = ""
+                                j += 1
+                            if payload and _script_invokes_node_or_npm(payload, depth=depth + 1):
+                                return True
+                            split_prefix = _split_env_split_string(payload)
+                            break
+                        if f in ("u", "C", "P"):
+                            if k + 1 < len(arg):
+                                j += 1  # attached operand like -uFOO or -Cweb
+                            elif j + 1 < len(words):
+                                j += 2
+                            else:
+                                j += 1
+                            break
+                        k += 1
+                    else:
+                        j += 1
+                        continue
+                    if split_prefix is not None:
+                        break
+                    continue
+                break
+            if split_prefix is not None:
+                return _argv_invokes_node_or_npm(
+                    split_prefix + words[j:],
+                    redirs=redirs, heredocs=heredocs, upstream=upstream, depth=depth + 1,
+                )
+            i = j
+            continue
+        if base in ("exec", "command", "builtin", "time", "nice", "nohup", "timeout", "stdbuf", "setsid", "sudo"):
+            j = i + 1
+            while j < len(words):
+                arg = words[j]
+                if arg == "--":
+                    j += 1
+                    break
+                if base == "exec" and arg == "-a" and j + 1 < len(words):
+                    j += 2
+                    continue
+                if base == "nice" and arg in ("-n", "--adjustment") and j + 1 < len(words):
+                    j += 2
+                    continue
+                if base == "timeout" and arg in ("-s", "-k", "--signal", "--kill-after") and j + 1 < len(words):
+                    j += 2
+                    continue
+                if base == "stdbuf" and arg in ("-i", "-o", "-e", "--input", "--output", "--error") and j + 1 < len(words):
+                    j += 2
+                    continue
+                if base == "sudo" and arg in ("-u", "-g", "-C", "-D", "-h", "-p", "-r", "-t", "-T", "-U") and j + 1 < len(words):
+                    j += 2
+                    continue
+                if arg.startswith("-"):
+                    j += 1
+                    continue
+                break
+            if base == "timeout" and j < len(words):
+                j += 1  # consume duration operand
+            i = j
+            continue
+        if base == "xargs":
+            j = i + 1
+            while j < len(words):
+                arg = words[j]
+                if arg == "--":
+                    j += 1
+                    break
+                if arg in ("-n", "-L", "-l", "-P", "-I", "-i", "-d", "-E", "-e", "-s", "-a", "-R") and j + 1 < len(words):
+                    j += 2
+                    continue
+                if arg.startswith("-"):
+                    j += 1
+                    continue
+                break
+            if j < len(words):
+                i = j
+                continue
+            return False
         if base in _SH_BINS:
-            for j in range(i + 1, len(cmd) - 1):
-                if cmd[j].startswith("-") and not cmd[j].startswith("--") and "c" in cmd[j][1:]:
-                    k = j + 2 if j + 2 < len(cmd) and cmd[j + 1] == "--" else j + 1
-                    if any(_command_invokes_node_or_npm(sub) for sub in _shell_commands(cmd[k])):
-                        return True
-        for arg in cmd[i:]:
-            for inner in re.findall(r"\$\(([^)]*)\)|`([^`]*)`", arg):
-                snippet = inner[0] or inner[1]
-                if any(_command_invokes_node_or_npm(sub) for sub in _shell_commands(snippet)):
+            c_str = _sh_c_command_string(words[i + 1:])
+            if c_str is not None:
+                if _script_invokes_node_or_npm(c_str, depth=depth + 1):
                     return True
+            if swords is not None:
+                for sw in swords[i + 1:]:
+                    for inner in sw.proc_subs:
+                        for sub_pipe in _parse_shell_pipelines(inner):
+                            for sub_cmd in sub_pipe:
+                                if _output_producer_invokes_node(sub_cmd, depth + 1):
+                                    return True
+            if redirs:
+                for op, target in redirs:
+                    if op.endswith("<<<"):
+                        if target.has_unquoted_dollar or _script_invokes_node_or_npm(target.value, depth=depth + 1):
+                            return True
+                    elif op.endswith("<") and target.proc_subs:
+                        for inner in target.proc_subs:
+                            for sub_pipe in _parse_shell_pipelines(inner):
+                                for sub_cmd in sub_pipe:
+                                    if _output_producer_invokes_node(sub_cmd, depth + 1):
+                                        return True
+            if heredocs:
+                for _quoted, body in heredocs:
+                    if _script_invokes_node_or_npm(body, depth=depth + 1):
+                        return True
+            if c_str is None and upstream is not None:
+                if _output_producer_invokes_node(upstream, depth + 1):
+                    return True
+            return False
+        if base.startswith("python"):
+            j = i + 1
+            while j < len(words):
+                arg = words[j]
+                if arg == "-c" and j + 1 < len(words):
+                    py_code = words[j + 1]
+                    if _text_may_use_node(py_code):
+                        try:
+                            if _module_node_scopes(ast.parse(py_code)):
+                                return True
+                        except SyntaxError:
+                            pass
+                    break
+                if arg.startswith("-"):
+                    j += 1
+                    continue
+                break
+            return False
         return False
+    return False
+
+
+def _output_producer_invokes_node(cmd: _ShellCmd, depth: int) -> bool:
+    """When `cmd` feeds stdin into a shell (`echo "npm ci" | bash`, `cat <<EOF | sh`, `. <(echo "npm ci")`),
+    check whether its produced text invokes Node/npm/npx."""
+    if not cmd.words:
+        return False
+    vals = [w.value for w in cmd.words]
+    i = 0
+    while i < len(vals) and (vals[i] in _SHELL_LEAD_KEYWORDS or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", vals[i])):
+        i += 1
+    if i >= len(vals):
+        return False
+    base = os.path.basename(vals[i])
+    if base in ("echo", "printf"):
+        for w in cmd.words[i + 1:]:
+            if _script_invokes_node_or_npm(w.value, depth=depth + 1):
+                return True
+        if _script_invokes_node_or_npm(" ".join(vals[i + 1:]), depth=depth + 1):
+            return True
+    if base == "cat":
+        for _quoted, body in cmd.heredocs:
+            if _script_invokes_node_or_npm(body, depth=depth + 1):
+                return True
+        for op, target in cmd.redirs:
+            if op.endswith("<<<") and _script_invokes_node_or_npm(target.value, depth=depth + 1):
+                return True
+    return False
+
+
+def _expand_shell_vars(text: str, env_vars: dict[str, str]) -> str:
+    if not env_vars or "$" not in text:
+        return text
+    def _sub(m: re.Match) -> str:
+        name = m.group(1) or m.group(2)
+        return env_vars.get(name, m.group(0))
+    return re.sub(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)", _sub, text)
+
+
+def _script_invokes_node_or_npm(script: str, depth: int = 0) -> bool:
+    """Parse a shell script and return True if ANY command, assignment RHS substitution, redirection,
+    here-string, heredoc, process substitution, pipeline-into-shell, `eval`, `env -S`, shell variable
+    command expansion, or wrapper invokes Node/npm/npx/yarn/pnpm/corepack."""
+    if depth > 10:
+        return True
+    env_vars: dict[str, str] = {}
+    for pipeline in _parse_shell_pipelines(script):
+        for idx, cmd in enumerate(pipeline):
+            # 1. Inspect ALL command/process substitutions FIRST (before skipping VAR=... assignments!).
+            for sub in cmd.subs:
+                if _script_invokes_node_or_npm(sub, depth=depth + 1):
+                    return True
+            # Track simple shell variable assignments (`CMD=npm`, `BIN="node"`) across commands.
+            vals = [w.value for w in cmd.words]
+            if vals and all(re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", v) for v in vals):
+                for v in vals:
+                    k, val = v.split("=", 1)
+                    env_vars[k] = _expand_shell_vars(val, env_vars)
+            # 2. Expand known shell variables at command position when present (e.g. `CMD=npm; $CMD ci`).
+            expanded_vals = [_expand_shell_vars(v, env_vars) if w.has_unquoted_dollar else v
+                             for v, w in zip(vals, cmd.words)]
+            if expanded_vals != vals and expanded_vals:
+                if _script_invokes_node_or_npm(" ".join(expanded_vals), depth=depth + 1):
+                    return True
+            # 3. Inspect command invocation, wrappers, eval, sh/bash -c / <<< / heredocs / piped stdin.
+            upstream = pipeline[idx - 1] if idx > 0 else None
+            if _argv_invokes_node_or_npm(
+                vals,
+                shell_words=cmd.words,
+                redirs=cmd.redirs,
+                heredocs=cmd.heredocs,
+                upstream=upstream,
+                depth=depth,
+            ):
+                return True
     return False
 
 
@@ -776,9 +1831,8 @@ def _suite_runs_node_or_npm(suite_block: str) -> bool:
         script = step.get("run")
         if not isinstance(script, str) or not script:
             continue
-        for cmd in _shell_commands(script):
-            if _command_invokes_node_or_npm(cmd):
-                return True
+        if _script_invokes_node_or_npm(script):
+            return True
     return False
 
 
@@ -877,13 +1931,29 @@ class ShippingRuntimes(unittest.TestCase):
         with self.assertRaises(AssertionError):
             self._assert_workflow_runtimes(pre_patch.replace(node_block, "", 1))
 
-        # Comment-spoofed or shell-chained --database-only (or after `--` end-of-options) without Node must FAIL.
+        # Comment-spoofed, redirected, or shell-chained --database-only (or after `--` end-of-options) without Node must FAIL.
         for fake_flag in (
             run_plain.rstrip("\n") + "  # --database-only\n",
             run_plain.rstrip("\n") + " && echo --database-only\n",
             run_plain.rstrip("\n") + "; echo --database-only\n",
             run_plain.rstrip("\n") + " $(echo --database-only)\n",
             run_plain.rstrip("\n") + " -- --database-only\n",
+            run_plain.rstrip("\n") + " > --database-only\n",
+            run_plain.rstrip("\n") + " >--database-only\n",
+            run_plain.rstrip("\n") + " 2> --database-only\n",
+            run_plain.rstrip("\n") + " 1> --database-only\n",
+            run_plain.rstrip("\n") + " 0< --database-only\n",
+            run_plain.rstrip("\n") + " < --database-only\n",
+            run_plain.rstrip("\n") + " >> --database-only\n",
+            run_plain.rstrip("\n") + " <> --database-only\n",
+            run_plain.rstrip("\n") + " << --database-only\n",
+            run_plain.rstrip("\n") + " <<- --database-only\n",
+            run_plain.rstrip("\n") + " <<< --database-only\n",
+            run_plain.rstrip("\n") + " &> --database-only\n",
+            run_plain.rstrip("\n") + " &>> --database-only\n",
+            run_plain.rstrip("\n") + " >| --database-only\n",
+            '        run: |\n          > --database-only python3 road/suite.py run --tree . --job "$GROUP" --workers 2\n',
+            '        run: python3 road/suite.py run --tree --database-only --job "$GROUP" --workers 2\n',
         ):
             with self.subTest(fake_flag=fake_flag), self.assertRaises(AssertionError):
                 self._assert_workflow_runtimes(post_patch.replace(run_db, fake_flag, 1))
@@ -920,6 +1990,46 @@ class ShippingRuntimes(unittest.TestCase):
             "        run: 'npm ci' # note\n",
             "        run: npx vitest --version\n",
             "        run: node -e 'process.exit(0)'\n",
+            '        run: V="$(npm --version)"\n',
+            '        run: OUT="$(node -v)" echo ok\n',
+            "        run: FOO=# && npm ci\n",
+            "        run: echo a# ; npm ci\n",
+            '        run: eval "npm ci"\n',
+            "        run: eval 'node -v'\n",
+            "        run: eval npm ci\n",
+            '        run: eval "$DYNAMIC_CMD"\n',
+            '        run: bash <<< "npm ci"\n',
+            '        run: sh <<< "node -v"\n',
+            "        run: |\n          bash <<EOF\n          npm ci\n          EOF\n",
+            "        run: |\n          bash <<'EOF'\n          npm ci\n          EOF\n",
+            "        run: |\n          bash <<-EOF\n          \tnpm ci\n          \tEOF\n",
+            "        run: |\n          cat <<EOF\n          $(npm -v)\n          EOF\n",
+            '        run: bash -c -e "npm ci"\n',
+            '        run: bash -eu -c "npm ci"\n',
+            '        run: sh -e -c "node -v"\n',
+            '        run: bash -x -c -- "npm ci"\n',
+            '        run: bash -o pipefail -c "npm ci"\n',
+            '        run: env -S"npm ci"\n',
+            '        run: env -iS "npm ci"\n',
+            '        run: env --split-string="npm ci"\n',
+            '        run: env -u FOO -S "node -v"\n',
+            '        run: env -S"bash -c" "npm ci"\n',
+            '        run: echo "npm ci" | bash\n',
+            "        run: echo ci | xargs npm\n",
+            '        run: builtin eval "npm ci"\n',
+            "        run: function f { npm ci; }; f\n",
+            '        run: n"p"m ci\n',
+            "        run: $'npm' ci\n",
+            "        run: exec -a foo npm ci\n",
+            "        run: timeout -s KILL 5 npm ci\n",
+            "        run: nohup npm ci\n",
+            "        run: nice -n 5 npm ci\n",
+            "        run: command -p npm ci\n",
+            '        run: . <(echo "npm ci")\n',
+            '        run: bash <(echo "npm ci")\n',
+            '        run: bash < <(echo "npm ci")\n',
+            '        run: "CMD=npm; $CMD ci"\n',
+            '        run: "python3 -c \\"import subprocess; subprocess.run([\'npm\', \'ci\'])\\""\n',
         ):
             with self.subTest(bad_run=bad_run):
                 injected = post_patch.replace(
@@ -1185,6 +2295,167 @@ class ShippingRuntimes(unittest.TestCase):
                 "import unittest\nfrom packages.spine.tests import db_util\n"
                 "from tools.indirect import unrelated\n"
                 "class T(unittest.TestCase):\n    def test_x(self): unrelated()\n",
+                encoding="utf-8",
+            )
+
+            self.assertEqual(_db_modules_requiring_node(root), sorted(cases))
+
+    def test_node_detector_catches_r2_constants_imports_indirect_mocks_os_exec_and_hardened_shell(self):
+        """Regression witnesses for Side-Kick R2 Finding 3 (all 14+ non-walled DB test AST bypass shapes)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            tests = root / "packages" / "spine" / "tests"
+            tools = root / "tools"
+            for d in (tests, tools):
+                d.mkdir(parents=True, exist_ok=True)
+            for p in (root / "packages", root / "packages" / "spine", tests, tools):
+                (p / "__init__.py").write_text("", encoding="utf-8")
+            (tests / "db_util.py").write_text("TENANT = '00000000-0000-4000-8000-000000000001'\n", encoding="utf-8")
+
+            # Helper modules covering constants, dotted/star imports, indirect calls, Popen mocks, test helpers, os.exec*.
+            (tools / "const_mod.py").write_text(
+                "import shutil, subprocess\n"
+                "BUILD_CMD = ['node', '-v']\n"
+                "BUILD_TUPLE = ('npm', 'ci')\n"
+                "WHICH_BIN = 'node'\n"
+                "BIN = 'node'\n"
+                "SHELL_FSTR = f'{BIN} -v'\n"
+                "class Cfg:\n"
+                "    CMD = ['node', '-v']\n"
+                "    def run_self(self): return subprocess.run(self.CMD)\n"
+                "def go_list(): return subprocess.run(BUILD_CMD)\n"
+                "def go_tuple(): return subprocess.run(BUILD_TUPLE)\n"
+                "def go_which(): return shutil.which(WHICH_BIN)\n"
+                "def go_fstr(): return subprocess.run(SHELL_FSTR, shell=True)\n"
+                "def go_cls_attr(): return subprocess.run(Cfg.CMD)\n"
+                "def safe(): return subprocess.run(['git', 'status'])\n",
+                encoding="utf-8",
+            )
+            (tools / "m.py").write_text(
+                "import subprocess\n"
+                "def go(): return subprocess.run(['node', '-v'])\n"
+                "def go_popen(): return subprocess.Popen(['node', '-v'])\n"
+                "def safe(): return 1\n",
+                encoding="utf-8",
+            )
+            (tests / "node_helper.py").write_text(
+                "import subprocess\n"
+                "def run_node(): return subprocess.run(['node', '-v'])\n"
+                "def safe_test_helper(): return 7\n",
+                encoding="utf-8",
+            )
+            (tools / "via_test_helper.py").write_text(
+                "from packages.spine.tests import node_helper\n"
+                "def invoke(): return node_helper.run_node()\n",
+                encoding="utf-8",
+            )
+            (tools / "exported_consts.py").write_text(
+                "BUILD_CMD = ['node', '-v']\n",
+                encoding="utf-8",
+            )
+            (tools / "fn_cmd.py").write_text(
+                "import subprocess\n"
+                "def get_cmd(): return ['node', '-v']\n"
+                "def go(): return subprocess.run(get_cmd())\n",
+                encoding="utf-8",
+            )
+
+            cases = {
+                # 1-5: Module-level & class constants
+                "test_db_const_list": "from tools import const_mod\nclass T(unittest.TestCase):\n    def test_x(self): const_mod.go_list()\n",
+                "test_db_const_tuple": "from tools import const_mod\nclass T(unittest.TestCase):\n    def test_x(self): const_mod.go_tuple()\n",
+                "test_db_const_which": "from tools import const_mod\nclass T(unittest.TestCase):\n    def test_x(self): const_mod.go_which()\n",
+                "test_db_const_fstr": "from tools import const_mod\nclass T(unittest.TestCase):\n    def test_x(self): const_mod.go_fstr()\n",
+                "test_db_const_cls_attr": "from tools import const_mod\nclass T(unittest.TestCase):\n    def test_x(self): const_mod.go_cls_attr()\n",
+                "test_db_const_cls_self": "from tools import const_mod\nclass T(unittest.TestCase):\n    def test_x(self): const_mod.Cfg().run_self()\n",
+                "test_db_direct_const": "import subprocess\nBUILD_CMD = ['node', '-v']\nclass T(unittest.TestCase):\n    def test_x(self): subprocess.run(BUILD_CMD)\n",
+                # 6: Dotted module import
+                "test_db_dotted_import": "import tools.m\nclass T(unittest.TestCase):\n    def test_x(self): tools.m.go()\n",
+                # 7: Star import
+                "test_db_star_import": "from tools.m import *\nclass T(unittest.TestCase):\n    def test_x(self): go()\n",
+                # 8-9: Prefilter newline and backticks in strings
+                "test_db_newline_node": "import subprocess\nclass T(unittest.TestCase):\n    def test_x(self): subprocess.run('cd web\\nnode -v', shell=True)\n",
+                "test_db_backtick_node": "import subprocess\nclass T(unittest.TestCase):\n    def test_x(self): subprocess.run('`node -v`', shell=True)\n",
+                # 10: Indirect callable references
+                "test_db_assert_raises_ref": "from tools import m\nclass T(unittest.TestCase):\n    def test_x(self): self.assertRaises(RuntimeError, m.go)\n",
+                "test_db_partial_ref": "import functools\nfrom tools import m\nclass T(unittest.TestCase):\n    def test_x(self): functools.partial(m.go)()\n",
+                "test_db_pass_as_arg": "from tools import m\ndef invoke(fn): return fn()\nclass T(unittest.TestCase):\n    def test_x(self): invoke(m.go)\n",
+                "test_db_getattr_ref": "from tools import m\nclass T(unittest.TestCase):\n    def test_x(self): getattr(m, 'go')()\n",
+                "test_db_mod_alias_ref": "from tools import m\nclass T(unittest.TestCase):\n    def test_x(self):\n        r = m\n        r.go()\n",
+                "test_db_mock_escape_assign": (
+                    "from unittest.mock import patch\n"
+                    "from tools import m\n"
+                    "class T(unittest.TestCase):\n"
+                    "    def test_x(self):\n"
+                    "        with patch('subprocess.run'):\n"
+                    "            fn = m.go\n"
+                    "        fn()\n"
+                ),
+                "test_db_imported_const": "import subprocess\nfrom tools.exported_consts import BUILD_CMD\nclass T(unittest.TestCase):\n    def test_x(self): subprocess.run(BUILD_CMD)\n",
+                "test_db_fn_return_const": "from tools import fn_cmd\nclass T(unittest.TestCase):\n    def test_x(self): fn_cmd.go()\n",
+                # 11: Mismatched mock (`patch("subprocess.run")` MUST NOT clear `subprocess.Popen`)
+                "test_db_mismatched_mock": (
+                    "from unittest.mock import patch\n"
+                    "from tools import m\n"
+                    "class T(unittest.TestCase):\n"
+                    "    def test_x(self):\n"
+                    "        with patch('shutil.which'), patch('subprocess.run'):\n"
+                    "            m.go_popen()\n"
+                ),
+                # 12: Helper graph under packages/spine/tests/
+                "test_db_tools_imports_test_helper": "from tools import via_test_helper\nclass T(unittest.TestCase):\n    def test_x(self): via_test_helper.invoke()\n",
+                "test_db_imports_test_helper_dotted": "import packages.spine.tests.node_helper\nclass T(unittest.TestCase):\n    def test_x(self): packages.spine.tests.node_helper.run_node()\n",
+                "test_db_imports_test_helper_rel": "from .node_helper import run_node\nclass T(unittest.TestCase):\n    def test_x(self): run_node()\n",
+                # 13: os.exec* / os.spawn* / os.posix_spawn* family
+                "test_db_os_execv": "import os\nclass T(unittest.TestCase):\n    def test_x(self): os.execv('/usr/bin/node', ['node', '-v'])\n",
+                "test_db_os_execve": "import os\nclass T(unittest.TestCase):\n    def test_x(self): os.execve('/usr/bin/node', ['node', '-v'], {})\n",
+                "test_db_os_execvp": "import os\nclass T(unittest.TestCase):\n    def test_x(self): os.execvp('node', ['node', '-v'])\n",
+                "test_db_os_execvpe": "import os\nclass T(unittest.TestCase):\n    def test_x(self): os.execvpe('node', ['node', '-v'], {})\n",
+                "test_db_os_execl": "import os\nclass T(unittest.TestCase):\n    def test_x(self): os.execl('/usr/bin/node', 'node', '-v')\n",
+                "test_db_os_execle": "import os\nclass T(unittest.TestCase):\n    def test_x(self): os.execle('/usr/bin/node', 'node', '-v', {})\n",
+                "test_db_os_execlp": "import os\nclass T(unittest.TestCase):\n    def test_x(self): os.execlp('node', 'node', '-v')\n",
+                "test_db_os_execlpe": "import os\nclass T(unittest.TestCase):\n    def test_x(self): os.execlpe('node', 'node', '-v', {})\n",
+                "test_db_os_spawnv": "import os\nclass T(unittest.TestCase):\n    def test_x(self): os.spawnv(os.P_WAIT, '/usr/bin/node', ['node', '-v'])\n",
+                "test_db_os_spawnlp": "import os\nclass T(unittest.TestCase):\n    def test_x(self): os.spawnlp(os.P_WAIT, 'node', 'node', '-v')\n",
+                "test_db_os_posix_spawn": "import os\nclass T(unittest.TestCase):\n    def test_x(self): os.posix_spawn('/usr/bin/node', ['node', '-v'], {})\n",
+                "test_db_os_posix_spawnp": "import os\nclass T(unittest.TestCase):\n    def test_x(self): os.posix_spawnp('node', ['node', '-v'], {})\n",
+                # 14: subprocess shell=True with hardened shell scanner shapes
+                "test_db_shell_assign_sub": "import subprocess\nclass T(unittest.TestCase):\n    def test_x(self): subprocess.run('V=\"$(npm --version)\"', shell=True)\n",
+                "test_db_shell_eval": "import subprocess\nclass T(unittest.TestCase):\n    def test_x(self): subprocess.run('eval \"npm ci\"', shell=True)\n",
+                "test_db_shell_bash_flags": "import subprocess\nclass T(unittest.TestCase):\n    def test_x(self): subprocess.run('bash -c -e \"npm ci\"', shell=True)\n",
+                "test_db_shell_env_s": "import subprocess\nclass T(unittest.TestCase):\n    def test_x(self): subprocess.run('env -iS \"npm ci\"', shell=True)\n",
+                "test_db_shell_midhash": "import subprocess\nclass T(unittest.TestCase):\n    def test_x(self): subprocess.run('FOO=# && npm ci', shell=True)\n",
+                "test_db_shell_herestring": "import subprocess\nclass T(unittest.TestCase):\n    def test_x(self): subprocess.run('bash <<< \"npm ci\"', shell=True)\n",
+            }
+            for name, body in cases.items():
+                (tests / f"{name}.py").write_text(
+                    "import unittest\nfrom packages.spine.tests import db_util\n" + body,
+                    encoding="utf-8",
+                )
+
+            # Negative controls: exact Popen mock and safe sibling calls MUST remain clean.
+            (tests / "test_db_exact_popen_mock.py").write_text(
+                "import unittest\nfrom unittest.mock import patch\n"
+                "from packages.spine.tests import db_util\n"
+                "from tools import m\n"
+                "class T(unittest.TestCase):\n"
+                "    def test_x(self):\n"
+                "        with patch('subprocess.Popen'):\n"
+                "            m.go_popen()\n",
+                encoding="utf-8",
+            )
+            (tests / "test_db_safe_const_sibling.py").write_text(
+                "import unittest\nfrom packages.spine.tests import db_util\n"
+                "from tools import const_mod\n"
+                "class T(unittest.TestCase):\n"
+                "    def test_x(self): const_mod.safe()\n",
+                encoding="utf-8",
+            )
+            (tests / "test_db_safe_test_helper_sibling.py").write_text(
+                "import unittest\nfrom packages.spine.tests import db_util\n"
+                "from .node_helper import safe_test_helper\n"
+                "class T(unittest.TestCase):\n"
+                "    def test_x(self): safe_test_helper()\n",
                 encoding="utf-8",
             )
 
