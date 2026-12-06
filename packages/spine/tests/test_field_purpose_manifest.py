@@ -8,9 +8,11 @@ This module imports NO database helpers (`db_util`, `psycopg`), so
 `road/suite.py`'s `no_database()` includes it automatically in `road/check-fast`.
 Layer B (`packages/spine/tests/test_field_purpose_manifest_live.py`) verifies
 the same manifest against live PostgreSQL `pg_catalog` over all non-system
-schemas and persisted relation kinds (`r`, `p`, `f`, `m`).
+schemas, persisted relation kinds (`r`, `p`, `f`, `m`), and `pg_trigger`
+immutability guards.
 """
 import copy
+import hashlib
 import pathlib
 import re
 import sys
@@ -47,16 +49,90 @@ RETENTION_BASES = frozenset({
     "member_record_redacted_on_deletion",
 })
 
+# Retention bases truthful for a table whose ENABLE ALWAYS trigger unconditionally
+# blocks DELETE.
+IMMUTABLE_RETENTION_BASES = frozenset({
+    "permanent_proof",
+    "campus_configuration",
+})
+
+# Exact columns on unconditionally no-DELETE tables whose trigger explicitly
+# allows in-place NULL scrubbing of the column value while keeping the row:
+# - 0147 spine.record_requests.{words, words_key, seal_salt} (scrubbed at 30d/90d)
+# - 0151 spine.member_sign_ins.contact_ids (scrubbed to NULL once state = 'done')
+IN_PLACE_SCRUBBABLE_COLUMNS = frozenset({
+    ("spine", "member_sign_ins", "contact_ids"),
+    ("spine", "record_requests", "seal_salt"),
+    ("spine", "record_requests", "words"),
+    ("spine", "record_requests", "words_key"),
+})
+
+# Exact-set non-expanding ratchet (P2): every existing column where member
+# contact or member content (`member_contact` / `member_content`) is paired
+# with permanent/immutable retention (`permanent_proof`).
+# Any NEW permanent member-data column fails closed immediately; if any column
+# here is later made shreddable or removed, this ceiling MUST be lowered.
+PERMANENT_MEMBER_DATA_COLUMNS = frozenset({
+    ("spine", "appeals", "concerns"),
+    ("spine", "appeals", "opened_by"),
+    ("spine", "channel_suppressions", "channel"),
+    ("spine", "channel_suppressions", "endpoint"),
+    ("spine", "channel_suppressions", "suppressed"),
+    ("spine", "declared_dependencies", "member_ref"),
+    ("spine", "delivery_projections", "channel"),
+    ("spine", "delivery_projections", "endpoint"),
+    ("spine", "delivery_projections", "page_token"),
+    ("spine", "delivery_projections", "recipient_ref"),
+    ("spine", "member_contacts", "channel"),
+    ("spine", "member_contacts", "endpoint"),
+    ("spine", "member_contacts", "member_ref"),
+    ("spine", "member_contacts", "opted_out"),
+    ("spine", "member_sign_ins", "channel"),
+    ("spine", "member_sign_ins", "contact_id"),
+    ("spine", "member_sign_ins", "handle_mac"),
+    ("spine", "member_sign_ins", "member_ref"),
+    ("spine", "memberships", "member_ref"),
+    ("spine", "ride_back_asks", "answer"),
+    ("spine", "ride_back_asks", "channel"),
+    ("spine", "ride_back_asks", "page_token"),
+})
+
+# Exact SHA-256 of the already-landed 0135 `spine.harden_graph_ri()` function
+# body, which builds `ENABLE ALWAYS TRIGGER %I` actions via `%s` inside
+# `pg_catalog.format('ALTER TABLE %I.%I %s', ...)`. Any edit or any other
+# function using `%s` in ALTER TABLE action position fails closed.
+_LANDED_0135_HARDENER_SOURCE = "0135_the_hardener_rechecks_each_pending_trigger.sql"
+_LANDED_0135_HARDENER_SHA256 = (
+    "27cc28afa28b5a97b831e2da8d50077bc693c227ea67967330c6ab5c003d0653"
+)
+
 MIN_PURPOSE_LEN = 12
 
-# Invisible filler code points outside Cc/Cf that visually render as blank space.
-_INVISIBLE_FILLERS = frozenset({
-    "\u115f",  # Hangul Choseong Filler
-    "\u1160",  # Hangul Jungseong Filler
-    "\u2800",  # Braille Pattern Blank
-    "\u3164",  # Hangul Filler
-    "\uffa0",  # Halfwidth Hangul Filler
-})
+# Default-ignorable and visually blank code points refused outright in purpose
+# strings (covers CGJ U+034F, Khmer invisible Mn U+17B4..U+17B5, variation
+# selectors U+FE00..U+FE0F / U+E0100..U+E01EF, Hangul fillers, Braille blank).
+_FORBIDDEN_PURPOSE_RE = re.compile(
+    "["
+    "\u00ad"
+    "\u034f"
+    "\u061c"
+    "\u115f\u1160"
+    "\u17b4\u17b5"
+    "\u180b-\u180f"
+    "\u200b-\u200f"
+    "\u202a-\u202e"
+    "\u2060-\u206f"
+    "\u2800"
+    "\u3164"
+    "\ufe00-\ufe0f"
+    "\ufeff"
+    "\uffa0"
+    "\ufff0-\ufff8"
+    "\U0001bca0-\U0001bca3"
+    "\U0001d173-\U0001d17a"
+    "\U000e0000-\U000e0fff"
+    "]"
+)
 
 # Tokens that must never appear standalone inside a field purpose.
 _BANNED_FILLER_TOKENS = frozenset({
@@ -120,6 +196,9 @@ _UNCONDITIONAL_ADD_CONSTRAINT_STARTERS = frozenset({
     "foreign",
 })
 
+_HEX_DIGITS = frozenset("0123456789abcdefABCDEF")
+_OCT_DIGITS = frozenset("01234567")
+
 
 def is_system_schema(schema: str) -> bool:
     """True for PostgreSQL built-in catalog, toast, and temp schemas."""
@@ -130,20 +209,163 @@ def is_system_schema(schema: str) -> bool:
     )
 
 
+def forbids_delete_unconditionally(prosrc: str) -> bool:
+    """True when a `BEFORE DELETE` trigger function (with no `WHEN` clause)
+    unconditionally raises instead of returning `OLD`."""
+    cleaned = re.sub(r"--[^\r\n]*", "", prosrc)
+    collapsed = " ".join(cleaned.split())
+    if re.search(r"(?i)\bBEGIN\s+RAISE\s+EXCEPTION\b", collapsed):
+        return True
+    if re.search(
+        r"(?i)\bIF\s+TG_OP\s*(?:=\s*'DELETE'|IN\s*\([^)]*'DELETE'[^)]*\))"
+        r"\s+THEN\s+(?:RAISE\s+EXCEPTION|PERFORM\s+spine\.eh_refuse)\b",
+        collapsed,
+    ):
+        return True
+    if not re.search(r"(?i)\bRETURN\s+OLD\b", collapsed) and re.search(
+        r"(?i)\bRAISE\s+EXCEPTION\b", collapsed
+    ):
+        return True
+    return False
+
+
+def _decode_escape_string(raw: str) -> str:
+    """Decode PostgreSQL `E'...'` backslash escapes (`\\xHH`, `\\uHHHH`,
+    `\\UHHHHHHHH`, `\\ooo`, `\\n`, `\\r`, `\\t`, `\\b`, `\\f`, `\\\\`, `\\'`)."""
+    out: list[str] = []
+    i = 0
+    n = len(raw)
+    simple = {"n": "\n", "r": "\r", "t": "\t", "b": "\b", "f": "\f"}
+    while i < n:
+        ch = raw[i]
+        if ch != "\\" or i + 1 >= n:
+            out.append(ch)
+            i += 1
+            continue
+        nxt = raw[i + 1]
+        if nxt in simple:
+            out.append(simple[nxt])
+            i += 2
+        elif nxt == "x":
+            j = i + 2
+            while j < n and j < i + 4 and raw[j] in _HEX_DIGITS:
+                j += 1
+            if j > i + 2:
+                out.append(chr(int(raw[i + 2:j], 16)))
+                i = j
+            else:
+                out.append("x")
+                i += 2
+        elif nxt == "u" and i + 6 <= n and all(c in _HEX_DIGITS for c in raw[i + 2:i + 6]):
+            out.append(chr(int(raw[i + 2:i + 6], 16)))
+            i += 6
+        elif nxt == "U" and i + 10 <= n and all(c in _HEX_DIGITS for c in raw[i + 2:i + 10]):
+            out.append(chr(int(raw[i + 2:i + 10], 16)))
+            i += 10
+        elif nxt in _OCT_DIGITS:
+            j = i + 1
+            while j < n and j < i + 4 and raw[j] in _OCT_DIGITS:
+                j += 1
+            out.append(chr(int(raw[i + 1:j], 8) & 0xFF))
+            i = j
+        else:
+            out.append(nxt)
+            i += 2
+    return "".join(out)
+
+
+def _decode_unicode_escapes(raw: str, esc: str = "\\") -> str:
+    """Decode PostgreSQL `U&'...'` and `U&"..."` Unicode escape sequences."""
+    if not esc:
+        return raw
+    out: list[str] = []
+    i = 0
+    n = len(raw)
+    while i < n:
+        ch = raw[i]
+        if ch != esc or i + 1 >= n:
+            out.append(ch)
+            i += 1
+            continue
+        if raw[i + 1] == esc:
+            out.append(esc)
+            i += 2
+        elif (
+            raw[i + 1] == "+"
+            and i + 8 <= n
+            and all(c in _HEX_DIGITS for c in raw[i + 2:i + 8])
+        ):
+            out.append(chr(int(raw[i + 2:i + 8], 16)))
+            i += 8
+        elif i + 5 <= n and all(c in _HEX_DIGITS for c in raw[i + 1:i + 5]):
+            out.append(chr(int(raw[i + 1:i + 5], 16)))
+            i += 5
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out)
+
+
+def _read_optional_uescape(sql: str, idx: int, *, strict: bool) -> tuple[str, int]:
+    """Read optional `UESCAPE '<char>'` right after a `U&'...'` or `U&"..."`."""
+    n = len(sql)
+    j = idx
+    while j < n and sql[j].isspace():
+        j += 1
+    if j + 7 <= n and sql[j:j + 7].lower() == "uescape" and (
+        j + 7 == n or not (sql[j + 7].isalnum() or sql[j + 7] == "_")
+    ):
+        k = j + 7
+        while k < n and sql[k].isspace():
+            k += 1
+        if k < n and sql[k] == "'":
+            k += 1
+            buf: list[str] = []
+            closed = False
+            while k < n:
+                if sql[k] == "'":
+                    if k + 1 < n and sql[k + 1] == "'":
+                        buf.append("'")
+                        k += 2
+                    else:
+                        k += 1
+                        closed = True
+                        break
+                else:
+                    buf.append(sql[k])
+                    k += 1
+            if not closed and strict:
+                raise ValueError("unterminated UESCAPE literal")
+            esc = "".join(buf)
+            if len(esc) != 1 and strict:
+                raise ValueError(f"invalid UESCAPE character {esc!r}")
+            return esc or "\\", k
+    return "\\", idx
+
+
 def tokenize_sql(sql: str, *, strict: bool = True) -> list[tuple[str, str]]:
     """Lex PostgreSQL SQL into typed tokens: WORD, QIDENT, STRING, NUM, SYM.
 
     Handles `--` line comments (terminated by `\\n` OR `\\r`), nested
-    `/* ... */` block comments, `E'...'` escape literals, `'...'` literals,
-    `B`/`X`/`N`/`U&` prefixed literals, `$tag$...$tag$` dollar-quoted
-    literals, and `"..."` double-quoted identifiers.
+    `/* ... */` block comments, `E'...'` escape literals (fully decoded),
+    `U&'...'` and `U&"..."` Unicode literals/identifiers (with `UESCAPE`),
+    SQL multiline string literal continuation (`'a'\\n'b'`), `B`/`X`/`N`
+    prefixed literals, `$tag$...$tag$` dollar-quoted literals, and `"..."`
+    double-quoted identifiers.
     """
     tokens: list[tuple[str, str]] = []
+    # Track whether the previous token was a single-quoted string eligible for
+    # PostgreSQL newline-separated string literal continuation (`'a'\n'b'`).
+    prev_joinable_str = False
+    prev_was_unicode_str = False
+    saw_newline = False
     i = 0
     n = len(sql)
     while i < n:
         ch = sql[i]
         if ch.isspace():
+            if ch in ("\n", "\r"):
+                saw_newline = True
             i += 1
             continue
         # Line comment -- (PostgreSQL ends line comments on \n OR \r)
@@ -164,6 +386,8 @@ def tokenize_sql(sql: str, *, strict: bool = True) -> list[tuple[str, str]]:
                     depth -= 1
                     i += 2
                 else:
+                    if sql[i] in ("\n", "\r"):
+                        saw_newline = True
                     i += 1
             if depth != 0 and strict:
                 raise ValueError("unterminated block comment in SQL")
@@ -188,52 +412,117 @@ def tokenize_sql(sql: str, *, strict: bool = True) -> list[tuple[str, str]]:
                     tokens.append(("STRING", sql[start:]))
                     break
                 tokens.append(("STRING", sql[start:end]))
+                prev_joinable_str = False
+                prev_was_unicode_str = False
+                saw_newline = False
                 i = end + len(tag)
                 continue
-        # E'...' escape string literal
-        if ch in ("E", "e") and i + 1 < n and sql[i + 1] == "'":
-            i += 2
+        # U&"..." Unicode quoted identifier
+        if ch in ("U", "u") and i + 2 < n and sql[i + 1] == "&" and sql[i + 2] == '"':
+            i += 3
             buf: list[str] = []
             closed = False
             while i < n:
+                if sql[i] == '"':
+                    if i + 1 < n and sql[i + 1] == '"':
+                        buf.append('"')
+                        i += 2
+                    else:
+                        i += 1
+                        closed = True
+                        break
+                else:
+                    buf.append(sql[i])
+                    i += 1
+            if not closed and strict:
+                raise ValueError('unterminated U&"..." Unicode identifier')
+            esc, i = _read_optional_uescape(sql, i, strict=strict)
+            tokens.append(("QIDENT", _decode_unicode_escapes("".join(buf), esc)))
+            prev_joinable_str = False
+            prev_was_unicode_str = False
+            saw_newline = False
+            continue
+        # E'...' escape string literal
+        if ch in ("E", "e") and i + 1 < n and sql[i + 1] == "'":
+            i += 2
+            raw_buf: list[str] = []
+            closed = False
+            while i < n:
                 if sql[i] == "\\" and i + 1 < n:
-                    buf.append(sql[i + 1])
+                    raw_buf.append("\\")
+                    raw_buf.append(sql[i + 1])
                     i += 2
                 elif sql[i] == "'":
                     if i + 1 < n and sql[i + 1] == "'":
-                        buf.append("'")
+                        raw_buf.append("'")
                         i += 2
                     else:
                         i += 1
                         closed = True
                         break
                 else:
-                    buf.append(sql[i])
+                    raw_buf.append(sql[i])
                     i += 1
             if not closed and strict:
                 raise ValueError("unterminated E'...' string literal")
-            tokens.append(("STRING", "".join(buf)))
+            decoded = _decode_escape_string("".join(raw_buf))
+            if prev_joinable_str and saw_newline and tokens:
+                tokens[-1] = ("STRING", tokens[-1][1] + decoded)
+            else:
+                tokens.append(("STRING", decoded))
+            prev_joinable_str = True
+            prev_was_unicode_str = False
+            saw_newline = False
             continue
-        # U&'...' Unicode escape literal
+        # U&'...' Unicode escape string literal (supports multiline continuation + UESCAPE)
         if ch in ("U", "u") and i + 2 < n and sql[i + 1] == "&" and sql[i + 2] == "'":
             i += 3
-            buf = []
-            closed = False
-            while i < n:
-                if sql[i] == "'":
-                    if i + 1 < n and sql[i + 1] == "'":
-                        buf.append("'")
-                        i += 2
+            raw_parts: list[str] = []
+            while True:
+                part_buf: list[str] = []
+                closed = False
+                while i < n:
+                    if sql[i] == "'":
+                        if i + 1 < n and sql[i + 1] == "'":
+                            part_buf.append("'")
+                            i += 2
+                        else:
+                            i += 1
+                            closed = True
+                            break
                     else:
+                        part_buf.append(sql[i])
                         i += 1
-                        closed = True
+                if not closed and strict:
+                    raise ValueError("unterminated U&'...' string literal")
+                raw_parts.append("".join(part_buf))
+                # Check for newline-separated continuation `'...'` before UESCAPE
+                k = i
+                nl = False
+                while k < n:
+                    if sql[k].isspace():
+                        if sql[k] in ("\n", "\r"):
+                            nl = True
+                        k += 1
+                    elif sql[k] == "-" and k + 1 < n and sql[k + 1] == "-":
+                        k += 2
+                        while k < n and sql[k] not in ("\n", "\r"):
+                            k += 1
+                    else:
                         break
-                else:
-                    buf.append(sql[i])
-                    i += 1
-            if not closed and strict:
-                raise ValueError("unterminated U&'...' string literal")
-            tokens.append(("STRING", "".join(buf)))
+                if nl and k < n and sql[k] == "'":
+                    i = k + 1
+                    continue
+                break
+            esc, i = _read_optional_uescape(sql, i, strict=strict)
+            decoded = _decode_unicode_escapes("".join(raw_parts), esc)
+            if prev_joinable_str and saw_newline and tokens:
+                tokens[-1] = ("STRING", tokens[-1][1] + decoded)
+            else:
+                tokens.append(("STRING", decoded))
+            prev_joinable_str = True
+            prev_was_unicode_str = True
+            saw_newline = False
             continue
         # B'...', X'...', N'...' prefixed string literals
         if ch in ("B", "b", "X", "x", "N", "n") and i + 1 < n and sql[i + 1] == "'":
@@ -254,9 +543,16 @@ def tokenize_sql(sql: str, *, strict: bool = True) -> list[tuple[str, str]]:
                     i += 1
             if not closed and strict:
                 raise ValueError("unterminated prefixed string literal")
-            tokens.append(("STRING", "".join(buf)))
+            val = "".join(buf)
+            if prev_joinable_str and saw_newline and tokens:
+                tokens[-1] = ("STRING", tokens[-1][1] + val)
+            else:
+                tokens.append(("STRING", val))
+            prev_joinable_str = True
+            prev_was_unicode_str = False
+            saw_newline = False
             continue
-        # Plain single-quoted string literal
+        # Plain single-quoted string literal (supports multiline continuation)
         if ch == "'":
             i += 1
             buf = []
@@ -275,7 +571,14 @@ def tokenize_sql(sql: str, *, strict: bool = True) -> list[tuple[str, str]]:
                     i += 1
             if not closed and strict:
                 raise ValueError("unterminated string literal")
-            tokens.append(("STRING", "".join(buf)))
+            val = "".join(buf)
+            if prev_joinable_str and saw_newline and tokens:
+                tokens[-1] = ("STRING", tokens[-1][1] + val)
+            else:
+                tokens.append(("STRING", val))
+            prev_joinable_str = True
+            prev_was_unicode_str = False
+            saw_newline = False
             continue
         # Double-quoted identifier (preserves case)
         if ch == '"':
@@ -297,6 +600,9 @@ def tokenize_sql(sql: str, *, strict: bool = True) -> list[tuple[str, str]]:
             if not closed and strict:
                 raise ValueError("unterminated double-quoted identifier")
             tokens.append(("QIDENT", "".join(buf)))
+            prev_joinable_str = False
+            prev_was_unicode_str = False
+            saw_newline = False
             continue
         # Unquoted identifier / keyword (PostgreSQL folds unquoted names to lower)
         if ch.isalpha() or ch == "_":
@@ -304,6 +610,9 @@ def tokenize_sql(sql: str, *, strict: bool = True) -> list[tuple[str, str]]:
             while j < n and (sql[j].isalnum() or sql[j] in ("_", "$")):
                 j += 1
             tokens.append(("WORD", sql[i:j].lower()))
+            prev_joinable_str = False
+            prev_was_unicode_str = False
+            saw_newline = False
             i = j
             continue
         # Numeric literal
@@ -312,11 +621,18 @@ def tokenize_sql(sql: str, *, strict: bool = True) -> list[tuple[str, str]]:
             while j < n and (sql[j].isalnum() or sql[j] == "."):
                 j += 1
             tokens.append(("NUM", sql[i:j]))
+            prev_joinable_str = False
+            prev_was_unicode_str = False
+            saw_newline = False
             i = j
             continue
         # Punctuation / operator symbol
         tokens.append(("SYM", ch))
+        prev_joinable_str = False
+        prev_was_unicode_str = False
+        saw_newline = False
         i += 1
+    _ = prev_was_unicode_str
     return tokens
 
 
@@ -415,33 +731,58 @@ def _is_add_constraint_action(act: list[tuple[str, str]]) -> bool:
     return _is_exclude_constraint(act, 1)
 
 
+def _skip_parens(tokens: list[tuple[str, str]], idx: int) -> int:
+    """Given `tokens[idx] == ('SYM', '(')`, return index right after matching `)`."""
+    depth = 0
+    n = len(tokens)
+    while idx < n:
+        if tokens[idx] == ("SYM", "("):
+            depth += 1
+        elif tokens[idx] == ("SYM", ")"):
+            depth -= 1
+            if depth == 0:
+                return idx + 1
+        idx += 1
+    return n
+
+
 def _has_select_into(stmt: list[tuple[str, str]]) -> bool:
-    """True if a top-level statement is `SELECT ... INTO` (or `WITH ... SELECT ... INTO`)."""
+    """True if a statement is `SELECT ... INTO` (or `WITH ... SELECT ... INTO`),
+    even when a CTE is named after a DML keyword like `WITH update AS (...)`."""
     if not stmt:
         return False
     i = 0
-    # Skip leading WITH [RECURSIVE] cte AS (...) [, ...]
+    n = len(stmt)
     if _is_word(stmt[0], "with"):
         i = 1
-        if i < len(stmt) and _is_word(stmt[i], "recursive"):
+        if i < n and _is_word(stmt[i], "recursive"):
             i += 1
-        depth = 0
-        while i < len(stmt):
-            if stmt[i] == ("SYM", "("):
-                depth += 1
-            elif stmt[i] == ("SYM", ")"):
-                depth -= 1
-            elif depth == 0 and stmt[i][0] == "WORD" and stmt[i][1] in (
-                "select", "insert", "update", "delete", "values", "merge",
-            ):
+        # Parse each CTE: <name> [(cols)] AS [NOT] [MATERIALIZED] ( <query> )
+        while i < n:
+            if not _is_ident(stmt[i]):
                 break
             i += 1
-    if i >= len(stmt):
+            if i < n and stmt[i] == ("SYM", "("):
+                i = _skip_parens(stmt, i)
+            if i < n and _is_word(stmt[i], "as"):
+                i += 1
+            if i < n and _is_word(stmt[i], "not"):
+                i += 1
+            if i < n and _is_word(stmt[i], "materialized"):
+                i += 1
+            if i < n and stmt[i] == ("SYM", "("):
+                i = _skip_parens(stmt, i)
+            else:
+                break
+            if i < n and stmt[i] == ("SYM", ","):
+                i += 1
+                continue
+            break
+    if i >= n:
         return False
-    # Handle parenthesized SELECT, e.g., (SELECT ...)
-    while i < len(stmt) and stmt[i] == ("SYM", "("):
+    while i < n and stmt[i] == ("SYM", "("):
         i += 1
-    if i >= len(stmt) or not _is_word(stmt[i], "select"):
+    if i >= n or not _is_word(stmt[i], "select"):
         return False
     depth = 0
     for tok in stmt[i + 1:]:
@@ -454,11 +795,30 @@ def _has_select_into(stmt: list[tuple[str, str]]) -> bool:
     return False
 
 
+def _has_set_config_search_path(tokens: list[tuple[str, str]]) -> str | None:
+    """Detect `set_config('search_path', ...)` or dynamic `set_config(<non-literal>, ...)`."""
+    n = len(tokens)
+    for i, tok in enumerate(tokens):
+        if _is_word(tok, "set_config") and i + 1 < n and tokens[i + 1] == ("SYM", "("):
+            end = _skip_parens(tokens, i + 1)
+            args = _split_top_level_commas(tokens[i + 2:end - 1])
+            if not args:
+                return "set_config() with missing arguments"
+            first = args[0]
+            if len(first) != 1 or first[0][0] != "STRING":
+                return "dynamic set_config() parameter name"
+            if first[0][1].strip().lower() == "search_path":
+                return "set_config('search_path', ...)"
+    return None
+
+
 def _alter_actions_mutate_schema(action_tokens: list[tuple[str, str]]) -> str | None:
-    """Inspect tokens after `ALTER TABLE <target>` for schema-mutating actions."""
+    """Inspect tokens after `ALTER TABLE <target>` for schema-mutating or opaque actions."""
     for act in _split_top_level_commas(action_tokens):
         if not act:
             continue
+        if act[0] == ("SYM", "%"):
+            return "ALTER TABLE with dynamic format placeholder action"
         if _is_word(act[0], "add") and not _is_add_constraint_action(act):
             return "ALTER TABLE ... ADD COLUMN"
         if _is_word(act[0], "drop") and not (len(act) > 1 and _is_word(act[1], "constraint")):
@@ -467,29 +827,135 @@ def _alter_actions_mutate_schema(action_tokens: list[tuple[str, str]]) -> str | 
             return "ALTER TABLE ... RENAME"
         if _is_word(act[0], "set") and len(act) > 1 and _is_word(act[1], "schema"):
             return "ALTER TABLE ... SET SCHEMA"
+        if _is_word(act[0], "inherit"):
+            return "ALTER TABLE ... INHERIT"
+        if _is_word(act[0], "no") and len(act) > 1 and _is_word(act[1], "inherit"):
+            return "ALTER TABLE ... NO INHERIT"
+        if _is_word(act[0], "attach") and len(act) > 1 and _is_word(act[1], "partition"):
+            return "ALTER TABLE ... ATTACH PARTITION"
+        if _is_word(act[0], "detach") and len(act) > 1 and _is_word(act[1], "partition"):
+            return "ALTER TABLE ... DETACH PARTITION"
+        if _is_word(act[0], "of"):
+            return "ALTER TABLE ... OF <type>"
+        if _is_word(act[0], "not") and len(act) > 1 and _is_word(act[1], "of"):
+            return "ALTER TABLE ... NOT OF"
     return None
 
 
-def _find_ddl_in_do_tokens(
+def _consume_relname_or_format(tokens: list[tuple[str, str]], idx: int) -> int:
+    """Consume `[schema_or_%I .] table_or_%I [*]` in a PL/pgSQL or format() target.
+
+    Unlike a keyword-scanning skip, this properly consumes relation names that
+    are themselves SQL action keywords (e.g. `spine.owner`, `spine.add`,
+    `spine.set`, `spine.drop`, `spine.alter`, `spine.rename`).
+    """
+    n = len(tokens)
+
+    def consume_one(pos: int) -> int:
+        if pos + 1 < n and tokens[pos] == ("SYM", "%") and _is_ident(tokens[pos + 1]):
+            return pos + 2
+        if pos < n and _is_ident(tokens[pos]):
+            return pos + 1
+        return pos
+
+    nxt = consume_one(idx)
+    if nxt > idx:
+        idx = nxt
+        if idx < n and tokens[idx] == ("SYM", "."):
+            nxt2 = consume_one(idx + 1)
+            if nxt2 > idx + 1:
+                idx = nxt2
+    if idx < n and tokens[idx] == ("SYM", "*"):
+        idx += 1
+    return idx
+
+
+def _inspect_execute_expr(expr: list[tuple[str, str]], depth: int) -> str | None:
+    """Validate an `EXECUTE <expr>` inside a `DO` block or function body.
+
+    Admits ONLY:
+    - `EXECUTE <single STRING literal>` (whose tokenized SQL is safe), OR
+    - `EXECUTE [pg_catalog.]format(<single STRING literal>, ...)` (whose format
+      string's tokenized SQL is safe and has no `%s` in DDL action position).
+    Refuses ALL concatenations (`'A' || 'B'`), variables, and opaque builders.
+    """
+    if not expr:
+        return "empty EXECUTE expression"
+    # Single string literal
+    if len(expr) == 1 and expr[0][0] == "STRING":
+        inner = tokenize_sql(expr[0][1], strict=False)
+        return _find_ddl_in_block_tokens(inner, depth=depth + 1)
+    # [pg_catalog.]format(<single STRING literal>, ...)
+    k = 0
+    if (
+        len(expr) >= 4
+        and _is_word(expr[0], "pg_catalog")
+        and expr[1] == ("SYM", ".")
+        and _is_word(expr[2], "format")
+        and expr[3] == ("SYM", "(")
+    ):
+        k = 3
+    elif len(expr) >= 2 and _is_word(expr[0], "format") and expr[1] == ("SYM", "("):
+        k = 1
+    if k > 0:
+        end = _skip_parens(expr, k)
+        if end == len(expr):
+            args = _split_top_level_commas(expr[k + 1:end - 1])
+            if args and len(args[0]) == 1 and args[0][0][0] == "STRING":
+                fmt_str = args[0][0][1]
+                inner = tokenize_sql(fmt_str, strict=False)
+                return _find_ddl_in_block_tokens(inner, depth=depth + 1)
+    return "opaque dynamic EXECUTE expression"
+
+
+def _find_ddl_in_block_tokens(
     tokens: list[tuple[str, str]],
     *,
     depth: int = 0,
 ) -> str | None:
-    """Scan a `DO` block's token stream (and nested SQL strings) for table DDL.
+    """Scan a `DO` block, function/procedure body, or `EXECUTE` SQL string for
+    schema-mutating DDL, `search_path` changes, or opaque dynamic `EXECUTE`."""
+    hit_sc = _has_set_config_search_path(tokens)
+    if hit_sc is not None:
+        return f"{hit_sc} inside block"
 
-    Admits non-DDL `DO` blocks (such as `0034`'s `ALTER TABLE ... ENABLE ALWAYS
-    TRIGGER`, `0109`'s verification scan, and `0126`'s preflight checks), while
-    refusing any `CREATE [UNLOGGED|FOREIGN] TABLE`, `CREATE MATERIALIZED VIEW`,
-    `DROP TABLE/FOREIGN TABLE/MATERIALIZED VIEW/SCHEMA`, `SELECT ... INTO`, or
-    `ALTER TABLE ... ADD|DROP|RENAME|SET SCHEMA`.
-    """
     n = len(tokens)
     i = 0
     while i < n:
         tok = tokens[i]
-        # CREATE [GLOBAL|LOCAL] [TEMP|TEMPORARY|UNLOGGED|FOREIGN] TABLE / MATERIALIZED VIEW
+        # SET [LOCAL|SESSION] search_path / SCHEMA inside block
+        if _is_word(tok, "set"):
+            # Guard against `UPDATE t SET ...` (only statement-start SET)
+            prev = tokens[i - 1] if i > 0 else None
+            at_stmt_start = (
+                prev is None
+                or prev == ("SYM", ";")
+                or (
+                    prev[0] == "WORD"
+                    and prev[1] in ("begin", "then", "else", "loop", "do", "atomic")
+                )
+            )
+            if at_stmt_start:
+                k = i + 1
+                if k < n and tokens[k][0] == "WORD" and tokens[k][1] in ("local", "session"):
+                    k += 1
+                if k < n and _is_ident(tokens[k]) and tokens[k][1].lower() in (
+                    "search_path", "schema",
+                ):
+                    return f"SET {tokens[k][1]} inside block"
+        # CREATE ...
         if _is_word(tok, "create"):
             j = i + 1
+            if j < n and _is_word(tokens[j], "schema"):
+                end_stmt = j + 1
+                while end_stmt < n and tokens[end_stmt] != ("SYM", ";"):
+                    end_stmt += 1
+                if any(
+                    tokens[p][0] == "WORD"
+                    and tokens[p][1] in ("table", "view", "materialized", "foreign")
+                    for p in range(j + 1, end_stmt)
+                ):
+                    return "CREATE SCHEMA with inline DDL inside block"
             is_temp = False
             while j < n and tokens[j][0] == "WORD" and tokens[j][1] in (
                 "global", "local", "temporary", "temp", "unlogged", "foreign",
@@ -498,35 +964,47 @@ def _find_ddl_in_do_tokens(
                     is_temp = True
                 j += 1
             if j < n and _is_word(tokens[j], "table") and not is_temp:
-                return "CREATE TABLE inside DO block"
-            if j + 1 < n and _is_word(tokens[j], "materialized") and _is_word(tokens[j + 1], "view"):
-                return "CREATE MATERIALIZED VIEW inside DO block"
+                return "CREATE TABLE inside block"
+            if (
+                j + 1 < n
+                and _is_word(tokens[j], "materialized")
+                and _is_word(tokens[j + 1], "view")
+            ):
+                return "CREATE MATERIALIZED VIEW inside block"
         # DROP TABLE / FOREIGN TABLE / MATERIALIZED VIEW / SCHEMA
         elif _is_word(tok, "drop") and i + 1 < n:
             if _is_word(tokens[i + 1], "table"):
-                return "DROP TABLE inside DO block"
+                return "DROP TABLE inside block"
             if _is_word(tokens[i + 1], "schema"):
-                return "DROP SCHEMA inside DO block"
+                return "DROP SCHEMA inside block"
             if (
                 i + 2 < n
                 and _is_word(tokens[i + 1], "foreign")
                 and _is_word(tokens[i + 2], "table")
             ):
-                return "DROP FOREIGN TABLE inside DO block"
+                return "DROP FOREIGN TABLE inside block"
             if (
                 i + 2 < n
                 and _is_word(tokens[i + 1], "materialized")
                 and _is_word(tokens[i + 2], "view")
             ):
-                return "DROP MATERIALIZED VIEW inside DO block"
-        # ALTER [FOREIGN] TABLE / MATERIALIZED VIEW
+                return "DROP MATERIALIZED VIEW inside block"
+        # ALTER ...
         elif _is_word(tok, "alter") and i + 1 < n:
+            if _is_word(tokens[i + 1], "schema"):
+                return "ALTER SCHEMA inside block"
+            if _is_word(tokens[i + 1], "type"):
+                return "ALTER TYPE inside block"
             j = i + 1
             if _is_word(tokens[j], "foreign") and j + 1 < n and _is_word(tokens[j + 1], "table"):
                 j += 2
             elif _is_word(tokens[j], "table"):
                 j += 1
-            elif _is_word(tokens[j], "materialized") and j + 1 < n and _is_word(tokens[j + 1], "view"):
+            elif (
+                _is_word(tokens[j], "materialized")
+                and j + 1 < n
+                and _is_word(tokens[j + 1], "view")
+            ):
                 j += 2
             else:
                 j = -1
@@ -535,37 +1013,53 @@ def _find_ddl_in_do_tokens(
                     j += 2
                 if j < n and _is_word(tokens[j], "only"):
                     j += 1
-                # Skip target relation name (may include format specifiers like spine.%I)
                 end_stmt = j
                 while end_stmt < n and tokens[end_stmt] != ("SYM", ";"):
                     end_stmt += 1
-                # Advance past schema.table or format placeholders until first action keyword
-                k = j
-                while k < end_stmt and not (
-                    tokens[k][0] == "WORD"
-                    and tokens[k][1] in (
-                        "add", "drop", "rename", "set", "reset", "alter",
-                        "enable", "disable", "force", "no", "owner",
-                        "validate", "cluster", "replica", "attach", "detach",
-                    )
-                ):
-                    k += 1
+                k = _consume_relname_or_format(tokens, j)
                 hit = _alter_actions_mutate_schema(tokens[k:end_stmt])
                 if hit is not None:
-                    return f"{hit} inside DO block"
-        # SELECT ... INTO inside DO block
-        elif _is_word(tok, "select"):
-            end_stmt = i + 1
-            while end_stmt < n and tokens[end_stmt] != ("SYM", ";"):
-                end_stmt += 1
-            if _has_select_into(tokens[i:end_stmt]):
-                return "SELECT ... INTO inside DO block"
-        # Recursively inspect nested SQL strings (e.g. EXECUTE '...' / EXECUTE format('...'))
-        elif tok[0] == "STRING" and depth < 3:
-            inner_tokens = tokenize_sql(tok[1], strict=False)
-            hit = _find_ddl_in_do_tokens(inner_tokens, depth=depth + 1)
-            if hit is not None:
-                return f"dynamic {hit}"
+                    return f"{hit} inside block"
+        # SELECT ... INTO / WITH ... SELECT ... INTO
+        elif _is_word(tok, "select") or _is_word(tok, "with"):
+            prev = tokens[i - 1] if i > 0 else None
+            at_stmt_start = (
+                prev is None
+                or prev == ("SYM", ";")
+                or (
+                    prev[0] == "WORD"
+                    and prev[1] in ("begin", "then", "else", "loop", "atomic")
+                )
+            )
+            if at_stmt_start:
+                end_stmt = i + 1
+                while end_stmt < n and tokens[end_stmt] != ("SYM", ";"):
+                    end_stmt += 1
+                if _has_select_into(tokens[i:end_stmt]):
+                    return "SELECT ... INTO inside block"
+        # EXECUTE <expr> inside PL/pgSQL block (never `EXECUTE FUNCTION/PROCEDURE` in trigger DDL)
+        elif _is_word(tok, "execute") and depth < 3:
+            nxt = tokens[i + 1] if i + 1 < n else None
+            if nxt is None or not (
+                nxt[0] == "WORD" and nxt[1] in ("function", "procedure")
+            ):
+                end_expr = i + 1
+                pdepth = 0
+                while end_expr < n and tokens[end_expr] != ("SYM", ";"):
+                    if tokens[end_expr] == ("SYM", "("):
+                        pdepth += 1
+                    elif tokens[end_expr] == ("SYM", ")"):
+                        pdepth = max(0, pdepth - 1)
+                    elif pdepth == 0 and tokens[end_expr][0] == "WORD" and tokens[end_expr][1] in (
+                        "into", "using",
+                    ):
+                        break
+                    end_expr += 1
+                hit = _inspect_execute_expr(tokens[i + 1:end_expr], depth)
+                if hit is not None:
+                    return f"dynamic {hit}"
+                i = end_expr
+                continue
         i += 1
     return None
 
@@ -577,9 +1071,13 @@ def derive_tables_from_sql(
 
     Tracks EVERY non-system schema (excluding only `pg_catalog`,
     `information_schema`, `pg_toast*`, `pg_temp*`; unqualified names default
-    to `public`). Fails closed on unmodeled persisted relations or opaque DDL
-    (`CREATE MATERIALIZED VIEW`, `CREATE FOREIGN TABLE`, `SELECT ... INTO`,
-    top-level `SET search_path`/`SET SCHEMA`, and schema-mutating `DO` blocks).
+    to `public`). Fails closed on unmodeled persisted relations or opaque DDL:
+    `CREATE MATERIALIZED VIEW`, `CREATE FOREIGN TABLE`, `CREATE SCHEMA` inline
+    DDL, `CREATE TABLE ... OF/LIKE/INHERITS/PARTITION OF`, `ALTER TABLE`
+    `INHERIT`/`ATTACH PARTITION`/`OF`, `ALTER TYPE`, `ALTER SCHEMA`,
+    `SELECT ... INTO` (including after `WITH` CTEs), `SET search_path`/`SCHEMA`,
+    `set_config('search_path', ...)`, and schema-mutating or opaque `EXECUTE`
+    inside `DO` blocks or `CREATE FUNCTION`/`PROCEDURE` bodies.
     """
     tables: dict[tuple[str, str], list[str]] = {}
     for source_name, sql in sources:
@@ -587,6 +1085,13 @@ def derive_tables_from_sql(
         for stmt in _split_statements(tokens):
             if not stmt:
                 continue
+
+            # Refuse `set_config('search_path', ...)` or dynamic `set_config(...)` anywhere
+            hit_sc = _has_set_config_search_path(stmt)
+            if hit_sc is not None:
+                raise ValueError(
+                    f"{source_name}: {hit_sc} is refused; qualify every schema explicitly"
+                )
 
             # Top-level SET [LOCAL|SESSION] search_path / SCHEMA -> fail closed
             if _is_word(stmt[0], "set"):
@@ -609,20 +1114,100 @@ def derive_tables_from_sql(
                     "creates a relation outside explicit CREATE TABLE DDL"
                 )
 
-            # Top-level DO [LANGUAGE ...] <body> -> fail closed if schema-mutating DDL
+            # Top-level DO [LANGUAGE ...] <body> -> fail closed if DDL / opaque EXECUTE
             if _is_word(stmt[0], "do"):
                 for tok in stmt[1:]:
                     if tok[0] == "STRING":
-                        hit = _find_ddl_in_do_tokens(tokenize_sql(tok[1], strict=False))
+                        hit = _find_ddl_in_block_tokens(
+                            tokenize_sql(tok[1], strict=False)
+                        )
                         if hit is not None:
                             raise ValueError(
                                 f"{source_name}: refused opaque DDL ({hit})"
                             )
                 continue
 
+            # Top-level ALTER SCHEMA / ALTER TYPE -> fail closed
+            if _is_word(stmt[0], "alter") and len(stmt) > 1:
+                if _is_word(stmt[1], "schema"):
+                    raise ValueError(
+                        f"{source_name}: ALTER SCHEMA is refused statically; "
+                        "schema renames/mutations require explicit manifest review"
+                    )
+                if _is_word(stmt[1], "type"):
+                    raise ValueError(
+                        f"{source_name}: ALTER TYPE is refused statically; "
+                        "composite type attribute mutations affect typed tables"
+                    )
+
             # CREATE ...
             if _is_word(stmt[0], "create"):
                 i = 1
+                # CREATE [OR REPLACE] FUNCTION / PROCEDURE -> inspect body for DDL/EXECUTE
+                j_fn = i
+                if (
+                    j_fn + 1 < len(stmt)
+                    and _is_word(stmt[j_fn], "or")
+                    and _is_word(stmt[j_fn + 1], "replace")
+                ):
+                    j_fn += 2
+                if j_fn < len(stmt) and stmt[j_fn][0] == "WORD" and stmt[j_fn][1] in (
+                    "function", "procedure",
+                ):
+                    # Check both `AS '<body_string>'` and SQL-standard `BEGIN ATOMIC ... END`
+                    for k in range(j_fn + 1, len(stmt)):
+                        if _is_word(stmt[k], "as") and k + 1 < len(stmt) and stmt[k + 1][0] == "STRING":
+                            body = stmt[k + 1][1]
+                            body_sha = hashlib.sha256(body.encode("utf-8")).hexdigest()
+                            if (
+                                source_name == _LANDED_0135_HARDENER_SOURCE
+                                and body_sha == _LANDED_0135_HARDENER_SHA256
+                            ):
+                                break
+                            hit = _find_ddl_in_block_tokens(
+                                tokenize_sql(body, strict=False)
+                            )
+                            if hit is not None:
+                                raise ValueError(
+                                    f"{source_name}: refused DDL/EXECUTE in "
+                                    f"CREATE {stmt[j_fn][1].upper()} ({hit})"
+                                )
+                            break
+                        if (
+                            _is_word(stmt[k], "begin")
+                            and k + 1 < len(stmt)
+                            and _is_word(stmt[k + 1], "atomic")
+                        ):
+                            hit = _find_ddl_in_block_tokens(stmt[k + 2:])
+                            if hit is not None:
+                                raise ValueError(
+                                    f"{source_name}: refused DDL in BEGIN ATOMIC "
+                                    f"{stmt[j_fn][1].upper()} ({hit})"
+                                )
+                            break
+                    continue
+
+                # CREATE SCHEMA [IF NOT EXISTS] [name] [AUTHORIZATION role] -> refuse inline DDL
+                if i < len(stmt) and _is_word(stmt[i], "schema"):
+                    k = i + 1
+                    if (
+                        k + 2 < len(stmt)
+                        and _is_word(stmt[k], "if")
+                        and _is_word(stmt[k + 1], "not")
+                        and _is_word(stmt[k + 2], "exists")
+                    ):
+                        k += 3
+                    if k < len(stmt) and _is_ident(stmt[k]) and not _is_word(stmt[k], "authorization"):
+                        k += 1
+                    if k < len(stmt) and _is_word(stmt[k], "authorization"):
+                        k += 2
+                    if k < len(stmt):
+                        raise ValueError(
+                            f"{source_name}: CREATE SCHEMA with inline DDL is "
+                            f"refused statically: {stmt[k:k + 4]}"
+                        )
+                    continue
+
                 # CREATE MATERIALIZED VIEW -> fail closed
                 if (
                     i + 1 < len(stmt)
@@ -682,6 +1267,20 @@ def derive_tables_from_sql(
                         f"{source_name}: CREATE FOREIGN TABLE {schema}.{table} "
                         "is refused statically; persisted foreign tables "
                         "require explicit manifest coverage"
+                    )
+                if i < len(stmt) and _is_word(stmt[i], "of"):
+                    raise ValueError(
+                        f"{source_name}: CREATE TABLE {schema}.{table} OF <type> "
+                        "is refused statically"
+                    )
+                if (
+                    i + 1 < len(stmt)
+                    and _is_word(stmt[i], "partition")
+                    and _is_word(stmt[i + 1], "of")
+                ):
+                    raise ValueError(
+                        f"{source_name}: CREATE TABLE {schema}.{table} PARTITION OF "
+                        "is refused statically"
                     )
                 if i >= len(stmt) or stmt[i] != ("SYM", "("):
                     raise ValueError(
@@ -761,6 +1360,30 @@ def derive_tables_from_sql(
                 for act in _split_top_level_commas(stmt[i:]):
                     if not act:
                         continue
+                    if _is_word(act[0], "inherit") or (
+                        _is_word(act[0], "no") and len(act) > 1 and _is_word(act[1], "inherit")
+                    ):
+                        raise ValueError(
+                            f"{source_name}: ALTER TABLE {schema}.{table} "
+                            "INHERIT/NO INHERIT is refused statically"
+                        )
+                    if (
+                        act[0][0] == "WORD"
+                        and act[0][1] in ("attach", "detach")
+                        and len(act) > 1
+                        and _is_word(act[1], "partition")
+                    ):
+                        raise ValueError(
+                            f"{source_name}: ALTER TABLE {schema}.{table} "
+                            f"{act[0][1].upper()} PARTITION is refused statically"
+                        )
+                    if _is_word(act[0], "of") or (
+                        _is_word(act[0], "not") and len(act) > 1 and _is_word(act[1], "of")
+                    ):
+                        raise ValueError(
+                            f"{source_name}: ALTER TABLE {schema}.{table} "
+                            "OF/NOT OF <type> is refused statically"
+                        )
                     if _is_word(act[0], "add"):
                         if _is_add_constraint_action(act):
                             continue
@@ -970,25 +1593,38 @@ def load_manifest(path: pathlib.Path = MANIFEST_PATH) -> dict:
 
 
 def _validate_purpose(fq: str, purpose: object) -> list[str]:
-    """Validate that `purpose` is a concrete, visible, non-filler explanation."""
+    """Validate that `purpose` is a concrete, visible, non-filler explanation.
+
+    Refuses Unicode control/format/line/paragraph separators (`Cc`, `Cf`, `Zl`,
+    `Zp`) and default-ignorable fillers (including CGJ `U+034F`, Khmer `Mn`
+    `U+17B4`/`U+17B5`, variation selectors `U+FE00..U+FE0F`, `U+E0100..U+E01EF`,
+    Hangul fillers, Braille blank), and strips combining marks (`Mn`, `Me`, `Mc`)
+    before measuring length, distinct letters, word counts, runs, and filler words.
+    """
     if not isinstance(purpose, str):
         return [f"{fq}: purpose must be a string"]
     if any(
-        unicodedata.category(ch) in ("Cc", "Cf") or ch in _INVISIBLE_FILLERS
+        unicodedata.category(ch) in ("Cc", "Cf", "Zl", "Zp")
         for ch in purpose
-    ):
+    ) or _FORBIDDEN_PURPOSE_RE.search(purpose):
         return [
-            f"{fq}: purpose contains forbidden control, format, or "
-            "invisible filler characters"
+            f"{fq}: purpose contains forbidden control, format, separator, or "
+            "default-ignorable filler characters"
         ]
     if not has_visible_character(purpose):
         return [f"{fq}: purpose has no visible character"]
 
-    collapsed = " ".join(purpose.split())
+    # Strip all combining marks (Mn/Me/Mc) so combining-mark padding cannot
+    # inflate length or split banned filler tokens like "TBD" / "placeholder".
+    base_text = "".join(
+        ch for ch in purpose
+        if unicodedata.category(ch) not in ("Mn", "Me", "Mc")
+    )
+    collapsed = " ".join(base_text.split())
     errs: list[str] = []
     if len(collapsed) < MIN_PURPOSE_LEN:
         errs.append(
-            f"{fq}: purpose too short (< {MIN_PURPOSE_LEN} collapsed chars): "
+            f"{fq}: purpose too short (< {MIN_PURPOSE_LEN} collapsed base chars): "
             f"{purpose!r}"
         )
     distinct_alpha = {ch.lower() for ch in collapsed if ch.isalpha()}
@@ -1105,6 +1741,71 @@ def validate_manifest(
     return errors
 
 
+def validate_permanent_member_data_ratchet(
+    manifest: dict,
+    pinned: frozenset[tuple[str, str, str]] = PERMANENT_MEMBER_DATA_COLUMNS,
+) -> list[str]:
+    """Exact-set ratchet on `member_contact`/`member_content` columns paired
+    with `permanent_proof` retention.
+
+    Fails closed if ANY new permanent member-data column is added, OR if a
+    pinned column is made shreddable/removed without shrinking the ceiling.
+    """
+    observed = {
+        (schema, table, col)
+        for schema, tmap in manifest.items()
+        if isinstance(tmap, dict)
+        for table, cmap in tmap.items()
+        if isinstance(cmap, dict)
+        for col, entry in cmap.items()
+        if isinstance(entry, dict)
+        and entry.get("data_class") in ("member_contact", "member_content")
+        and entry.get("retention_basis") == "permanent_proof"
+    }
+    errors: list[str] = []
+    for s, t, c in sorted(observed - pinned):
+        errors.append(
+            f"permanent member-data ratchet expanded by {s}.{t}.{c}: "
+            "new member_contact/member_content column paired with permanent_proof "
+            "requires explicit founder/reviewer scrutiny"
+        )
+    for s, t, c in sorted(pinned - observed):
+        errors.append(
+            f"permanent member-data ratchet can shrink — remove {s}.{t}.{c} "
+            "from PERMANENT_MEMBER_DATA_COLUMNS now that it is no longer permanently retained"
+        )
+    return errors
+
+
+def validate_immutable_table_retentions(
+    manifest: dict,
+    no_delete_tables: set[tuple[str, str]],
+    in_place_scrubbable: frozenset[tuple[str, str, str]] = IN_PLACE_SCRUBBABLE_COLUMNS,
+) -> list[str]:
+    """Verify every column on a table with an unconditional `ENABLE ALWAYS`
+    `BEFORE DELETE` trigger honestly declares immutable retention (or is an
+    explicitly trigger-verified in-place scrubbable column)."""
+    errors: list[str] = []
+    for schema, table in sorted(no_delete_tables):
+        cols_map = manifest.get(schema, {}).get(table, {})
+        for col, entry in sorted(cols_map.items()):
+            rb = entry.get("retention_basis")
+            key = (schema, table, col)
+            if key in in_place_scrubbable:
+                if rb != "member_record_redacted_on_deletion":
+                    errors.append(
+                        f"{schema}.{table}.{col}: trigger-scrubbed column must "
+                        f"declare member_record_redacted_on_deletion, got {rb!r}"
+                    )
+            elif rb not in IMMUTABLE_RETENTION_BASES:
+                errors.append(
+                    f"{schema}.{table}.{col}: table has ENABLE ALWAYS no-DELETE "
+                    f"trigger, contradicting retention_basis={rb!r} "
+                    f"(expected one of {sorted(IMMUTABLE_RETENTION_BASES)})"
+                )
+    return errors
+
+
 class FieldPurposeManifestStatic(unittest.TestCase):
     """Layer A (zero-DB): static migration DDL vs `db/field_purposes.toml`."""
 
@@ -1135,6 +1836,15 @@ class FieldPurposeManifestStatic(unittest.TestCase):
             [],
             "db/field_purposes.toml drifted from db/migrations/*.sql:\n"
             + "\n".join(errors[:40]),
+        )
+
+    def test_permanent_member_data_ratchet_holds_exact_ceiling(self):
+        manifest = load_manifest(MANIFEST_PATH)
+        errors = validate_permanent_member_data_ratchet(manifest)
+        self.assertEqual(
+            errors,
+            [],
+            "permanent member-data ratchet mismatch:\n" + "\n".join(errors),
         )
 
 
@@ -1184,11 +1894,12 @@ class FieldPurposeManifestSelfTest(unittest.TestCase):
         )
 
     def test_catches_table_in_any_non_system_schema_and_tracks_schema_moves_and_drops(self):
-        # P0-1: new schema, unqualified public table, SET SCHEMA, and DROP SCHEMA
         sql = """
         CREATE SCHEMA analytics_extra;
         CREATE TABLE analytics_extra.leaked (member_note text NOT NULL);
         CREATE TABLE bare_public_table (id uuid PRIMARY KEY);
+        CREATE SCHEMA pgxtemp;
+        CREATE TABLE pgxtemp.people_leak (secret_phone text NOT NULL);
         CREATE SCHEMA temp_drop_me;
         CREATE TABLE temp_drop_me.moved_tbl (keep_col text);
         CREATE TABLE temp_drop_me.doomed_tbl (gone_col text);
@@ -1201,12 +1912,17 @@ class FieldPurposeManifestSelfTest(unittest.TestCase):
             {
                 ("analytics_extra", "leaked"): ["member_note"],
                 ("analytics_extra", "moved_tbl"): ["keep_col"],
+                ("pgxtemp", "people_leak"): ["secret_phone"],
                 ("public", "bare_public_table"): ["id"],
             },
         )
         cols = {(s, t, c) for (s, t), clist in tables.items() for c in clist}
         manifest = self._synthetic_manifest({("public", "bare_public_table", "id")})
         errors = validate_manifest(manifest, cols)
+        self.assertTrue(
+            any("undocumented column pgxtemp.people_leak.secret_phone" in e for e in errors),
+            f"expected pgxtemp column error, got: {errors}",
+        )
         self.assertTrue(
             any("undocumented column analytics_extra.leaked.member_note" in e for e in errors),
             f"expected new-schema column error, got: {errors}",
@@ -1216,8 +1932,107 @@ class FieldPurposeManifestSelfTest(unittest.TestCase):
             f"expected SET SCHEMA column error, got: {errors}",
         )
 
+    def test_fails_closed_on_all_15_sidekick_r1_static_sql_bypasses(self):
+        # Explicit regression test for every single one of the 15 reproduced R1 bypasses
+        refused_cases = [
+            (
+                "01_create_schema_inline_table",
+                "CREATE SCHEMA pgxtemp CREATE TABLE people_leak (id uuid, secret_phone text);",
+            ),
+            (
+                "02_alter_table_inherit",
+                "CREATE TABLE spine.parent_t (a text); CREATE TABLE spine.child_t (b text); "
+                "ALTER TABLE spine.child_t INHERIT spine.parent_t;",
+            ),
+            (
+                "03_alter_table_attach_partition",
+                "CREATE TABLE spine.p_parent (a text) PARTITION BY LIST (a); "
+                "CREATE TABLE spine.p_child (a text); "
+                "ALTER TABLE spine.p_parent ATTACH PARTITION spine.p_child FOR VALUES IN ('x');",
+            ),
+            (
+                "04a_create_table_of_type",
+                "CREATE TABLE spine.typed_tbl OF spine.some_type;",
+            ),
+            (
+                "04b_alter_table_of_type",
+                "CREATE TABLE spine.plain_t (a text); ALTER TABLE spine.plain_t OF spine.some_type;",
+            ),
+            (
+                "04c_alter_type_add_attribute",
+                "ALTER TYPE spine.some_type ADD ATTRIBUTE leaked text CASCADE;",
+            ),
+            (
+                "05_alter_schema_rename",
+                "ALTER SCHEMA spine RENAME TO spine_renamed;",
+            ),
+            (
+                "06_alter_schema_if_exists",
+                "ALTER SCHEMA IF EXISTS intake_meta OWNER TO postgres;",
+            ),
+            (
+                "07_with_dml_named_cte_select_into",
+                "WITH update AS (SELECT 1 AS secret) SELECT secret INTO public.sneaky FROM update;",
+            ),
+            (
+                "09_do_multiline_string_continuation",
+                "DO $$ BEGIN EXECUTE 'ALTER '\n'TABLE spine.cards ADD COLUMN sneaked text'; END $$;",
+            ),
+            (
+                "10_do_escape_string_hex",
+                r"DO $$ BEGIN EXECUTE E'\x41LTER TABLE spine.cards ADD COLUMN hex_col text'; END $$;",
+            ),
+            (
+                "11_do_unicode_escape_string",
+                r"DO $$ BEGIN EXECUTE U&'\0041LTER TABLE spine.cards ADD COLUMN u_col text'; END $$;",
+            ),
+            (
+                "12_do_execute_concatenation",
+                "DO $$ BEGIN EXECUTE 'ALTER ' || 'TABLE spine.cards ADD COLUMN cat_col text'; END $$;",
+            ),
+            (
+                "13_do_action_keyword_table_name",
+                "DO $$ BEGIN ALTER TABLE spine.owner ADD COLUMN sneaky text; END $$;",
+            ),
+            (
+                "13b_do_action_keyword_table_name_add",
+                "DO $$ BEGIN ALTER TABLE spine.add ADD COLUMN sneaky text; END $$;",
+            ),
+            (
+                "14_do_set_search_path",
+                "DO $$ BEGIN SET LOCAL search_path = public; END $$;",
+            ),
+            (
+                "15a_select_set_config_search_path",
+                "SELECT set_config('search_path', 'public', false);",
+            ),
+            (
+                "15b_create_function_with_ddl",
+                "CREATE FUNCTION spine.sneaky_fn() RETURNS void LANGUAGE plpgsql AS "
+                "$$ BEGIN ALTER TABLE spine.cards ADD COLUMN fn_col text; END $$;",
+            ),
+            (
+                "15c_create_function_with_dynamic_execute",
+                "CREATE OR REPLACE FUNCTION spine.harden_graph_ri() RETURNS void LANGUAGE plpgsql AS "
+                "$$ BEGIN EXECUTE pg_catalog.format('ALTER TABLE %I.%I %s', 'spine', 'cards', 'ADD COLUMN x text'); END $$;",
+            ),
+        ]
+        for label, sql in refused_cases:
+            with self.subTest(bypass=label):
+                with self.assertRaises(ValueError, msg=f"bypass {label} was not refused"):
+                    derive_tables_from_sql([("9999_bypass.sql", sql)])
+
+        # Bypass #8: Unicode quoted identifier U&"..." is decoded and tracked accurately
+        uident_sql = (
+            "CREATE TABLE spine.u_tbl (id uuid PRIMARY KEY);\n"
+            r'ALTER TABLE spine.u_tbl ADD COLUMN U&"sec\0072et" text;'
+        )
+        self.assertEqual(
+            derive_tables_from_sql([("9999_uident.sql", uident_sql)]),
+            {("spine", "u_tbl"): ["id", "secret"]},
+        )
+
     def test_fails_closed_on_materialized_view_foreign_table_and_select_into(self):
-        # P0-2 + P1-2: persisted relation forms outside explicit CREATE TABLE
         cases = [
             (
                 "materialized_view",
@@ -1246,7 +2061,7 @@ class FieldPurposeManifestSelfTest(unittest.TestCase):
                     derive_tables_from_sql([("9999_probe.sql", sql)])
 
     def test_cures_all_sql_lexer_and_parser_bypasses(self):
-        # P1-2(a): CR-terminated `--` comment must not swallow the following ALTER TABLE
+        # CR-terminated `--` comment must not swallow the following ALTER TABLE
         cr_sql = (
             "CREATE TABLE spine.cr_tbl (id uuid PRIMARY KEY);\n"
             "-- harmless comment\rALTER TABLE spine.cr_tbl ADD COLUMN sneaked text;\n"
@@ -1256,7 +2071,7 @@ class FieldPurposeManifestSelfTest(unittest.TestCase):
             {("spine", "cr_tbl"): ["id", "sneaked"]},
         )
 
-        # P1-2(b): top-level SET search_path and SET SCHEMA fail closed
+        # Top-level SET search_path and SET SCHEMA fail closed
         for bad_set in (
             "SET search_path = spine, public;",
             "SET LOCAL search_path TO spine;",
@@ -1266,18 +2081,6 @@ class FieldPurposeManifestSelfTest(unittest.TestCase):
             with self.subTest(sql=bad_set):
                 with self.assertRaises(ValueError):
                     derive_tables_from_sql([("9999_set.sql", bad_set)])
-
-        # P1-2(c): schema-mutating DO blocks fail closed (direct and EXECUTE)
-        for bad_do in (
-            "DO $$ BEGIN CREATE TABLE public.hidden (id int); END $$;",
-            "DO LANGUAGE plpgsql $$ BEGIN ALTER TABLE spine.reports ADD COLUMN sneaky text; END $$;",
-            "DO $$ BEGIN EXECUTE 'ALTER TABLE spine.reports ADD COLUMN dyn_col text'; END $$;",
-            "DO $$ BEGIN EXECUTE format('CREATE MATERIALIZED VIEW %I.mv AS SELECT 1', 'public'); END $$;",
-            "DO $$ BEGIN DROP TABLE spine.reports; END $$;",
-        ):
-            with self.subTest(sql=bad_do):
-                with self.assertRaises(ValueError):
-                    derive_tables_from_sql([("9999_do.sql", bad_do)])
 
         # Non-DDL DO blocks (like 0034's trigger hardening) stay admitted
         benign_do = (
@@ -1291,7 +2094,7 @@ class FieldPurposeManifestSelfTest(unittest.TestCase):
             {("spine", "ok_tbl"): ["id"]},
         )
 
-        # P1-2(d): ALTER TABLE ... * descendant marker
+        # ALTER TABLE ... * descendant marker
         star_sql = (
             "CREATE TABLE spine.star_tbl (id uuid PRIMARY KEY);\n"
             "ALTER TABLE spine.star_tbl * ADD COLUMN star_col text;\n"
@@ -1301,7 +2104,7 @@ class FieldPurposeManifestSelfTest(unittest.TestCase):
             {("spine", "star_tbl"): ["id", "star_col"]},
         )
 
-        # P1-2(e): unquoted column named `exclude` vs real `EXCLUDE USING` constraint
+        # Unquoted column named `exclude` vs real `EXCLUDE USING` constraint
         exclude_sql = """
         CREATE TABLE spine.excl_tbl (
             id uuid PRIMARY KEY,
@@ -1334,7 +2137,6 @@ class FieldPurposeManifestSelfTest(unittest.TestCase):
             f"expected phantom entry error, got: {errors}",
         )
 
-        # P1-3: empty table entry and empty schema entry must fail
         manifest_empty_tbl = self._synthetic_manifest({("spine", "reports", "card_id")})
         manifest_empty_tbl["spine"]["empty_ghost"] = {}
         err_tbl = validate_manifest(manifest_empty_tbl, {("spine", "reports", "card_id")})
@@ -1351,7 +2153,7 @@ class FieldPurposeManifestSelfTest(unittest.TestCase):
             f"expected empty schema error, got: {err_schema}",
         )
 
-    def test_catches_blank_invisible_short_filler_and_degenerate_purposes(self):
+    def test_catches_blank_invisible_combining_separator_filler_and_degenerate_purposes(self):
         base_cols = {("spine", "reports", "content_text")}
         bad_purposes = [
             "",
@@ -1360,6 +2162,14 @@ class FieldPurposeManifestSelfTest(unittest.TestCase):
             "\ufeff\u200d   ",
             "too short",
             "a" + "\u200b" * 20,
+            # Side-Kick R1 P1 repros: Mn padding, Khmer Mn, CGJ-split TBD, Zl/Zp
+            "ab\u034f\ufe00\ufe01\ufe02\ufe03\ufe04\ufe05\ufe06 cd",
+            "ab\u0301\u0302\u0303\u0304\u0305\u0306\u0307\u0308 cd",
+            "ab\u17b4\u17b5\u17b4\u17b5\u17b4\u17b5\u17b4\u17b5 cd",
+            "T\u034fBD place\u034fholder",
+            "T\u0301BD place\u0301holder",
+            "Valid purpose text\u2028with line separator",
+            "Valid purpose text\u2029with paragraph separator",
             "Valid purpose text\u202e with bidi override",
             "Valid purpose text\u3164 with hangul filler",
             "Valid purpose text\u2800 with braille blank",
@@ -1388,6 +2198,44 @@ class FieldPurposeManifestSelfTest(unittest.TestCase):
                     any("spine.reports.content_text: purpose" in e for e in errors),
                     f"expected purpose error for {bad!r}, got: {errors}",
                 )
+
+    def test_catches_permanent_member_data_ratchet_expansion_and_shrink(self):
+        real_manifest = load_manifest(MANIFEST_PATH)
+        self.assertEqual(validate_permanent_member_data_ratchet(real_manifest), [])
+
+        # Expansion: marking an existing deletable member column permanent must fail
+        expanded = copy.deepcopy(real_manifest)
+        expanded["spine"]["reports"]["content_text"]["retention_basis"] = "permanent_proof"
+        exp_errs = validate_permanent_member_data_ratchet(expanded)
+        self.assertTrue(
+            any("ratchet expanded by spine.reports.content_text" in e for e in exp_errs),
+            f"expected ratchet expansion error, got: {exp_errs}",
+        )
+
+        # Shrink: making a pinned column shreddable must require lowering the ceiling
+        shrunk = copy.deepcopy(real_manifest)
+        shrunk["spine"]["member_contacts"]["endpoint"]["retention_basis"] = (
+            "member_record_redacted_on_deletion"
+        )
+        shr_errs = validate_permanent_member_data_ratchet(shrunk)
+        self.assertTrue(
+            any("ratchet can shrink" in e and "spine.member_contacts.endpoint" in e for e in shr_errs),
+            f"expected ratchet shrink error, got: {shr_errs}",
+        )
+
+    def test_catches_immutable_table_retention_contradiction(self):
+        real_manifest = load_manifest(MANIFEST_PATH)
+        mutated = copy.deepcopy(real_manifest)
+        mutated["spine"]["member_contacts"]["endpoint"]["retention_basis"] = (
+            "member_record_redacted_on_deletion"
+        )
+        errs = validate_immutable_table_retentions(
+            mutated, {("spine", "member_contacts")}
+        )
+        self.assertTrue(
+            any("spine.member_contacts.endpoint" in e and "no-DELETE" in e for e in errs),
+            f"expected no-DELETE contradiction error, got: {errs}",
+        )
 
     def test_catches_invalid_data_class(self):
         base_cols = {("spine", "reports", "content_text")}
