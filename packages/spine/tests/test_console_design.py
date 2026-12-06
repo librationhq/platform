@@ -79,6 +79,10 @@ ACT_PANELS = frozenset({
     # pass carries a reason (a closed choice), so it is an acting panel and
     # every act is the house's hold ceremony on `HOLD_MS`
     "RecordRequests.tsx",
+    # (2026-12-03, issue #563 Seam #2) approved-notice recall panel mounted by
+    # CaseRoom.tsx for `state === 'approved'`: collects a typed reason and
+    # commits on the house's 900ms hold ceremony (`HOLD_MS`)
+    "WithdrawPanel.tsx",
 })
 
 #: THE HOUSE'S OWN MARKER for a panel that collects an operator's typed

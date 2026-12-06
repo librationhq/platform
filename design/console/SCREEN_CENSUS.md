@@ -25,6 +25,7 @@ docket for top-level sources.
 | `Ledger.tsx` | 2026-08-12 | Sealed-record read under §5.7, with mapped words held under R8. |
 | `RecordRequests.tsx` | 2026-11-26 | Record request queue for the campus shield officer and named backup. Its acts include individual answers, officer-only passes to an active backup with a reason, and flood closure with or without a bulk answer for eligible marked requests. |
 | `Storm.tsx` | 2026-08-28 | Queue screen locked on 2026-08-11. The screen lock preceded sentence sittings. |
+| `WithdrawPanel.tsx` | 2026-12-03 | Approved-notice recall panel mounted from `CaseRoom.tsx`; draft prose pinned in `WITHDRAW_PANEL_PENDING`. |
 | `lexicon.ts` | 2026-08-13 | Maps console vocabulary to ruled sentences. |
 | `reason.ts` | 2026-08-19 | Checks whether an operator's reason has a visible character. |
 | `session.ts` | 2026-11-25 | Holds the console's session, request and draft helpers. |

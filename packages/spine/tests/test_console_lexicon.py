@@ -1280,6 +1280,8 @@ class NoReaderRendersARawDetail(unittest.TestCase):
          "the re-admission was refused (${r.status})"),
         ("console/Quarantine.tsx", "the read failed (${r.status})"),
         ("console/Storm.tsx", "the read failed (${r.status})"),
+        ("console/WithdrawPanel.tsx",
+         "the withdrawal was refused (${r.status})"),
     ])
 
     def test_the_scan_reads_code_not_comments_or_strings(self):

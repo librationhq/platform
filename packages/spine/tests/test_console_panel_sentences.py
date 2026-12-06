@@ -221,6 +221,13 @@ UNRULED_SURFACES: dict[str, str] = {
         "seats' record-request panel. No sentence sitting has happened since "
         "it existed; its labels are the hand's routine labels inside the "
         "approved behaviour, and no founder wording authority is claimed",
+    "WithdrawPanel.tsx":
+        "issue #563 (Seam #2), prepared 2026-12-03: approved-notice recall "
+        "panel mounted by CaseRoom.tsx for `state === 'approved'`. Keeps "
+        "CaseRoom.tsx's 41 founder-ratified sentences and 110 ruled-surface "
+        "count untouched; exact scanned strings are bounded by "
+        "WITHDRAW_PANEL_PENDING below, marked DRAFT on screen, and no "
+        "founder wording authority is claimed",
 }
 
 
@@ -328,6 +335,23 @@ LATE_DISPOSITION_PENDING: tuple[str, ...] = (
     'The response was incomplete; obligations are unknown.',
     'routine disposition region',
     'routine disposition region',
+)
+
+# 2026-12-03 (issue #563, Seam #2): pending queue entry for WithdrawPanel.tsx,
+# not founder ratification. Exact ordered scan pinned below (LATE_DISPOSITION_PENDING
+# precedent); every sentence is marked DRAFT and no ruled surface's count or
+# ratified wording moves. Retire only with a founder sentence sitting or removal
+# of the panel.
+WITHDRAW_PANEL_PENDING: tuple[str, ...] = (
+    'Withdraw this notice',
+    'Notice',
+    'is approved and not yet dispatching. Withdrawing ends it before dispatch; the prior approval stays on the sealed record.',
+    'DRAFT, not locked',
+    'Why you are withdrawing, in your words',
+    'This notice stops before dispatch.',
+    "{' '} The hold is the weight.",
+    'your reason is sealed on the record under your name — if dispatch has already started, the server refuses this withdrawal',
+    'Asking is free; acting signs your name. Sign in to withdraw this notice.',
 )
 
 
@@ -1844,6 +1868,14 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
             LATE_DISPOSITION_PENDING,
             tuple(human_strings(routine_docket_view("LateDisposition.tsx", source("LateDisposition.tsx")))),
             "LateDisposition pending wording changed. Review and update its "
+            "explicit docket; pending words are never founder-ratified words")
+
+    def test_pending_WithdrawPanel_words_match_the_exact_docket(self):
+        """Keep every pending DRAFT sentence on WithdrawPanel.tsx pinned in exact order."""
+        self.assertEqual(
+            WITHDRAW_PANEL_PENDING,
+            tuple(human_strings(source("WithdrawPanel.tsx"))),
+            "WithdrawPanel pending wording changed. Review and update its "
             "explicit docket; pending words are never founder-ratified words")
 
     def test_released_slots_leave_their_mixed_neighbours_visible(self):

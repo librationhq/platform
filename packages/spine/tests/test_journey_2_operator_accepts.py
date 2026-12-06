@@ -40,7 +40,7 @@ with. Everything else is a read.
 | ② unavailable staff (J-2.unavailable) | at 07:00, before the desk opens, the routed clock opens a `card_waiting_owner_assigned` task and the page lane pages the on-call ONCE, on the `seam` channel; the page's seal names no member; a named seat answers the page | a second answer is 409; the answer closes nothing: the task stays open until a named human resolves it, once (a second resolve is 409) |
 | ③ the interrupted session (J-2.interrupted) | sign-in sets a 12-hour HttpOnly, SameSite=strict cookie; signing in again restores the refused act | no cookie, a 12-hour-old token, this seat's own live payload under a changed signature, and a live payload signed with another key get the SAME 401, and the refused act writes nothing (each forged payload is asserted to parse and name a live seat, so only the signature refuses it); a seat the directory marks as left stops resolving on its next request. A token copied before logout is refused once logout answers (issue #602's first slice: logout records the session's end on the server) |
 | ④ acceptance (J-2) | a named dispatcher assigns; the dispatcher redirects the unanswered hand-off with a typed reason; the assignee acknowledges and the resolve track moves to `acknowledged` | a body naming the dispatcher (422); a seat the directory never had, and one that has left (409); a second assignment (409); an acknowledgment by anyone but the assignee (403); a blank redirect reason (422); acting on the redirected-away row (409) |
-| ⑤ the ten acts with no screen (J-all.inaccessible; J-1.ambiguity) | ratify · route · not-campus · attest-verification · corrections · confessions · reopen · work-order close · withdraw · instruction: each is driven through its route and moves what it exists to move; each seal it makes is in ⑥'s list under the session's name, except the confession's approval, which carries the human who named the harm (C1b) although a second seat posted it | at least one refusal per act (below); and per act, no non-test `.ts`/`.tsx` under `web/src` names its route segment, while the same scan finds the dispatcher lane's routes, which do have a screen |
+| ⑤ the nine acts with no screen, plus withdraw (J-all.inaccessible; J-1.ambiguity) | ratify · route · not-campus · attest-verification · corrections · confessions · reopen · work-order close · withdraw · instruction: each is driven through its route and moves what it exists to move; each seal it makes is in ⑥'s list under the session's name, except the confession's approval, which carries the human who named the harm (C1b) although a second seat posted it | at least one refusal per act (below); and per remaining no-screen act, no non-test `.ts`/`.tsx` under `web/src` names its route segment, while the same scan finds the dispatcher lane's routes and `WithdrawPanel.tsx`'s `withdraw`, which do have a screen |
 | ⑥ the stranger (J-2, J-all.privacy) | GREEN with the head pinned; card A's story in order; every SEALED human act on the campus as one exact list (card, word, actor type, actor). The list takes every event under a human actor and every event whose word the product classes as human (`store.fold.HUMAN_ACT_LITERALS`) or as one either may seal (`test_human_act_actor.MIXED_ACTOR_LITERALS`, held complete against the production sites by that module's tooth two), so the machine's routing and linking stand beside the humans' acts: no act missing, none extra, no human word under the machine's name or another seat's. Two human acts seal no word and are asserted at their rows instead: answering the clock (`resolved_by`) and posting the confession (`authorized_by`) | the dispatcher lane, the escalations, the ledger and the export refuse a caller with no session, in one flat sentence; the acceptance re-attributed in a copy of the bundle is RED [canonical] |
 
 ⑤'s refusals: ratify with no session (401) and with a body naming the human
@@ -78,8 +78,10 @@ say so (rows of `exchange/CAPABILITY_LEDGER.md`):
     copied token refused after it. No screen offers sign-out yet (the
     console's control is a later slice), so the capability ledger's row is
     not moved here.
-  * **J-all.inaccessible's cure:** screens for the ten acts, and any
-    assistive-technology run (AC-7). ⑤ pins the absence of the screens.
+  * **J-all.inaccessible's cure:** screens for the nine remaining acts
+    (`withdraw` now has `WithdrawPanel.tsx` in the case-room, issue #563),
+    and any assistive-technology run (AC-7). ⑤ pins the absence of the nine
+    screens and the presence of the screens that exist.
   * **J-1.ambiguity's other half:** a U3 step that ABSTAINS is walkable and
     not walked; card B walks only the ambiguity gap.
   * **The CMMS:** the stub vendor refuses every create; card A's work order
@@ -199,14 +201,16 @@ GHOST = "loop-nobody"
 #: dispatcher holds the pager, so the seat that answers was paged (#547).
 ONCALL = DISPATCHER
 REPORTER = "wren@example.edu"   # the living loop's `_report` files as her
-#: The ten console acts with an API route and no screen (AC-7; the
-#: capability map's list), by the route's last path segment.
+#: The nine remaining console acts with an API route and no screen (AC-7;
+#: the capability map's list), by the route's last path segment. `withdraw`
+#: moved to `WITH_SCREEN` when `WithdrawPanel.tsx` landed (issue #563, Seam 2).
 NO_SCREEN = ("ratify", "route", "not-campus", "attest-verification",
-             "corrections", "confessions", "reopen", "close", "withdraw",
+             "corrections", "confessions", "reopen", "close",
              "instruction")
-#: The dispatcher lane's routes, which DO have a screen (`Dispatch.tsx`):
-#: the same scan must find them, or its "absent" verdicts measure nothing.
-WITH_SCREEN = ("assign", "acknowledge", "reassign", "dispatch")
+#: The console acts that DO have a screen (`Dispatch.tsx` and
+#: `WithdrawPanel.tsx`): the same scan must find them, or its "absent"
+#: verdicts measure nothing.
+WITH_SCREEN = ("assign", "acknowledge", "reassign", "dispatch", "withdraw")
 
 
 def _answers(**u):
@@ -731,7 +735,8 @@ class OperatorAccepts(unittest.TestCase):
         self.assertEqual(self._card(d)[0], "reopened_for_correction")
 
         # …and the screen, per act: no non-test source under web/src names
-        # the act's route segment, while the lane's own acts are found.
+        # the nine remaining acts' route segments, while the acts with a
+        # screen (`Dispatch.tsx`, `WithdrawPanel.tsx`) are found.
         # ponytail: a text scan of web/src, not a census of the built
         # bundle — a screen that spells the path some other way is unseen;
         # read the built bundle's fetch targets if one ever does.
@@ -741,8 +746,8 @@ class OperatorAccepts(unittest.TestCase):
         drawn = {seg for seg in NO_SCREEN + WITH_SCREEN
                  if any(re.search(rf"/{seg}\b", s) for s in source)}
         self.assertEqual(drawn, set(WITH_SCREEN),
-                         "a screen now calls one of the ten acts (move J-2 "
-                         "and AC-7 in the ledger in the same act), or the "
+                         "a screen now calls one of the nine no-screen acts "
+                         "(update SCREEN_CENSUS.md in the same act), or the "
                          "scan no longer finds the screens that exist")
 
         # ── ⑥ THE STRANGER. The reads that name people refuse a caller
