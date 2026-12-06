@@ -59,7 +59,7 @@ BEGIN
         RAISE EXCEPTION USING ERRCODE = 'check_violation',
             MESSAGE = 'operator command windows are append-only (issue #619)';
     END IF;
-    IF current_user = 'spine_app' THEN
+    IF NOT COALESCE((SELECT rolsuper FROM pg_catalog.pg_roles WHERE rolname = current_user), false) THEN
         RAISE EXCEPTION USING ERRCODE = 'insufficient_privilege',
             MESSAGE = 'operator command windows are registered by the campus '
                       'authority, not the runtime role (issue #619)';
@@ -162,7 +162,8 @@ BEGIN
             RAISE EXCEPTION USING ERRCODE = 'check_violation',
                 MESSAGE = 'operator command expiry refused';
         END IF;
-        IF current_user = 'spine_app' AND NEW.expires_at <= clock_timestamp() THEN
+        IF NOT COALESCE((SELECT rolsuper FROM pg_catalog.pg_roles WHERE rolname = current_user), false)
+           AND NEW.expires_at <= clock_timestamp() THEN
             RAISE EXCEPTION USING ERRCODE = 'check_violation',
                 MESSAGE = 'operator command expiry refused';
         END IF;

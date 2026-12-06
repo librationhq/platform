@@ -1266,7 +1266,6 @@ def console_handoff_confirmed(
             write=_write,
             refusal_exceptions=(ValueError,),
             format_refusal=str,
-            not_found_detail=_FLAT_MISS,
         )
     with _conn() as conn:
         try:
@@ -1457,7 +1456,6 @@ def console_ratify_card(
             write=_write,
             refusal_exceptions=(ValueError, psycopg.errors.IntegrityError),
             format_refusal=_a_refusal,
-            not_found_detail=_FLAT_MISS,
         )
     with _conn() as conn:
         try:
@@ -1584,7 +1582,6 @@ def console_dispose_not_campus(
             write=_write,
             refusal_exceptions=(ValueError, psycopg.errors.IntegrityError),
             format_refusal=_a_refusal,
-            not_found_detail=_FLAT_MISS,
         )
     with _conn() as conn:
         try:
@@ -1656,7 +1653,6 @@ def console_resolve_stale(
             write=_write,
             refusal_exceptions=(ValueError, psycopg.errors.IntegrityError),
             format_refusal=_a_refusal,
-            not_found_detail=_FLAT_MISS_TASK,
         )
     with _conn() as conn:
         try:
@@ -1819,7 +1815,6 @@ def console_discharge_audience(
                 reason=body.reason),
             refusal_exceptions=(ValueError,),
             format_refusal=str,
-            not_found_detail=_FLAT_MISS,
         )
     with _conn() as conn:
         try:
@@ -2112,7 +2107,6 @@ def console_resolve_notice(
                 actor_ref=handle, reason=body.reason),
             refusal_exceptions=(ValueError,),
             format_refusal=str,
-            not_found_detail=_FLAT_MISS_NOTICE,
         )
     with _conn() as conn:
         try:

@@ -95,7 +95,6 @@ def execute_with_command_id(
     write: Callable[[object, str], dict],
     refusal_exceptions: tuple[type[BaseException], ...],
     format_refusal: Callable[[Exception], str],
-    not_found_detail: str,
 ) -> JSONResponse:
     """Run one of the six triage acts under a command ID and replay on repeat."""
     try:

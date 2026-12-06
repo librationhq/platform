@@ -19,6 +19,7 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
 import json
 import os
 import subprocess
@@ -32,6 +33,7 @@ from uuid import UUID, uuid4
 import psycopg
 from fastapi.testclient import TestClient
 from psycopg.conninfo import make_conninfo
+from psycopg.types.json import Jsonb
 
 from packages.spine import worker
 from packages.spine.api import (
@@ -50,6 +52,8 @@ from packages.spine.api.operator_commands import (
     read_command_id,
 )
 from packages.spine.api.session import SESSION_COOKIE, WitnessedOperator, require_operator
+from packages.spine.route.apply import route_card
+from packages.spine.route.resolve import RoutingException
 from packages.spine.store.fold import fold_staging
 from packages.spine.tests import db_util
 from packages.spine.tests.test_console_route_guard import (
@@ -1048,21 +1052,23 @@ with TestClient(app) as client:
         path, payload, meta = self.prepare("ratify")
         cmd_1 = self.command_identifier()
         cmd_2 = self.command_identifier()
-        # Synchronize AFTER _require_visible_card has executed on both connections
-        # and RIGHT BEFORE ratify() acquires SELECT ... FOR UPDATE on spine.cards.
-        # Under FOR KEY SHARE this deterministically deadlocks; with plain SELECT
-        # both serialize cleanly and return 200.
+        # Synchronize inside _require_visible_card right BEFORE _visible_card
+        # takes canonical parent-first FOR UPDATE on spine.cards. Both requests
+        # enter _visible_card(..., lock_card=True) together, serialize cleanly
+        # without lock-upgrade deadlock, and both return 200.
         barrier = threading.Barrier(2, timeout=10)
-        real_ratify = console_api.ratify
+        real_require = console_api._require_visible_card
 
-        def synchronized_ratify(conn, **kwargs):
+        def synchronized_require(cur, tenant_id, card_id):
+            resolved = real_require(cur, tenant_id, card_id)
             barrier.wait()
-            return real_ratify(conn, **kwargs)
+            return resolved
 
         second_client = self.enterContext(TestClient(app))
         self.sign_in(second_client, self.colleague_name)
-        with patch.object(console_api, "ratify", side_effect=synchronized_ratify), \
-                ThreadPoolExecutor(2) as pool:
+        with patch.object(
+            console_api, "_require_visible_card", side_effect=synchronized_require,
+        ), ThreadPoolExecutor(2) as pool:
             f1 = pool.submit(
                 self.client.post, path, json=payload,
                 headers={COMMAND_ID_HEADER: cmd_1},
@@ -1240,17 +1246,30 @@ with TestClient(app) as client:
         dean_client = self.enterContext(TestClient(app))
         self.sign_in(dean_client, self.dean_name)
         dean_uuid = UUID(str(self.dean))
+        fullwidth = lambda s: "".join(chr(ord(ch) + 0xFEE0) for ch in s)
 
         variants = (
             ("padded-upper-nbsp", ["  DEAN-RIVERA\u00a0"]),
             ("zwsp-suffix", ["dean-rivera\u200b"]),
             ("bom-control-mixed-zwsp", ["\ufeff\tDeAn\u200b-RiVeRa\r\n"]),
+            ("fullwidth-nfkc-handle-lower", [fullwidth(self.dean_name)]),
+            ("fullwidth-nfkc-handle-upper", [fullwidth(self.dean_name.upper())]),
             ("uuid-upper", [str(dean_uuid).upper()]),
             ("uuid-braced-upper", [f"{{{str(dean_uuid).upper()}}}"]),
             ("uuid-braced-padded", [f"  {{{str(dean_uuid)}}}\u00a0"]),
             ("uuid-compact-lower", [dean_uuid.hex]),
             ("uuid-compact-upper", [dean_uuid.hex.upper()]),
             ("null-plus-braced-compact", [None, f"{{{dean_uuid.hex.upper()}}}"]),
+            ("urn-uuid-upper-prefix-lower-id", [f"URN:UUID:{dean_uuid}"]),
+            ("urn-uuid-all-upper", [f"URN:UUID:{str(dean_uuid).upper()}"]),
+            ("urn-uuid-title-case", [f"Urn:Uuid:{dean_uuid}"]),
+            ("urn-uuid-mixed-uuid-upper", [f"urn:UUID:{dean_uuid}"]),
+            ("urn-uuid-mixed-urn-upper", [f"URN:uuid:{dean_uuid}"]),
+            ("urn-uuid-space-after-colon", [f"urn:uuid: {dean_uuid}"]),
+            ("urn-uuid-braced-spaced", [f"urn:uuid:{{ {dean_uuid} }}"]),
+            ("braced-urn-uuid-upper", [f"{{URN:UUID:{str(dean_uuid).upper()}}}"]),
+            ("fullwidth-nfkc-urn-uuid", [fullwidth(f"URN:UUID:{str(dean_uuid).upper()}")]),
+            ("fullwidth-nfkc-braced-uuid", [fullwidth(f"{{{dean_uuid}}}")]),
         )
 
         for label, refs in variants:
@@ -1527,6 +1546,464 @@ with TestClient(app) as client:
         self.assertEqual(r_col.status_code, 404, r_col.text)
         self.assertEqual(r_col.json(), {"detail": REFUSAL_UNAVAILABLE})
         self.assertEqual(self.effects("not-campus", meta_b["card_id"]), 0)
+
+    def _wait_until_blocked_by(
+        self, blocker_pid: int, *, timeout: float = 10.0,
+    ) -> list[int]:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            rows = self.owner.execute(
+                "SELECT pid FROM pg_stat_activity "
+                "WHERE datname = current_database() "
+                "  AND %s = ANY(pg_blocking_pids(pid))",
+                (blocker_pid,),
+            ).fetchall()
+            if rows:
+                return [r[0] for r in rows]
+            time.sleep(0.01)
+        raise AssertionError(
+            f"no backend became blocked on pg_blocking_pids for blocker pid {blocker_pid}"
+        )
+
+    def _ensure_dean_routing_graph(self) -> tuple[str, str]:
+        release = "example-command-l4b-graph-v1"
+        asset = "asset-example-l4b-door"
+        issue_class = "access.entrance"
+        prov = Jsonb({
+            "source_document": "example-l4b-witness",
+            "page": 0,
+            "ingestion_run": "l4b",
+        })
+        with self.owner.cursor() as cur:
+            cur.execute(
+                "SELECT release_id FROM spine.ontology_types "
+                "WHERE kind = 'edge' LIMIT 1",
+            )
+            ontology = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO spine.releases "
+                "(release_id, kind, ratified_by, ratified_at, note) "
+                "VALUES (%s, 'graph', 'example-l4b-witness', '2026-08-03', "
+                "'fictional routing witness') ON CONFLICT DO NOTHING",
+                (release,),
+            )
+            cur.execute(
+                "INSERT INTO spine.graph_releases "
+                "(tenant_id, release_id, ontology_release, compiled_from) "
+                "VALUES (%s, %s, %s, '{}'::jsonb) ON CONFLICT DO NOTHING",
+                (self.tenant, release, ontology),
+            )
+            for node_id, node_type in (
+                (asset, "asset"),
+                (self.dean_name, "duty_seat"),
+            ):
+                cur.execute(
+                    "INSERT INTO spine.graph_nodes "
+                    "(tenant_id, release_id, ontology_release, node_id, "
+                    "node_type, label, epistemic_class, provenance, attrs) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, 'asserted_fact', %s, '{}'::jsonb) "
+                    "ON CONFLICT DO NOTHING",
+                    (self.tenant, release, ontology, node_id, node_type, node_id, prov),
+                )
+            cur.execute(
+                "INSERT INTO spine.graph_edges "
+                "(tenant_id, release_id, ontology_release, edge_type, "
+                "src_node, dst_node, epistemic_class, provenance, attrs) "
+                "SELECT %s, %s, %s, 'route_to', %s, %s, 'asserted_fact', %s, %s "
+                "WHERE NOT EXISTS ("
+                "  SELECT 1 FROM spine.graph_edges "
+                "  WHERE tenant_id = %s AND release_id = %s "
+                "    AND edge_type = 'route_to' AND src_node = %s AND dst_node = %s"
+                ")",
+                (self.tenant, release, ontology, asset, self.dean_name, prov,
+                 Jsonb({"issue_class": issue_class}),
+                 self.tenant, release, asset, self.dean_name),
+            )
+        return asset, issue_class
+
+    def test_p1_w63_concurrent_toctou_serialized_l4a_and_l4b(self):
+        dean_client = self.enterContext(TestClient(app))
+        self.sign_in(dean_client, self.dean_name)
+
+        # L4a: concurrent spine_app tx commits implicated_refs on an elevated
+        # card while POST .../not-campus blocks -> POST=404, card unchanged,
+        # no stored command row.
+        path_a, payload_a, meta_a = self.prepare("not-campus")
+        card_a = meta_a["card_id"]
+        self._attach_report(card_a, shield_level="elevated")
+        cmd_a = self.command_identifier()
+
+        l4a_locked = threading.Event()
+        l4a_release = threading.Event()
+        l4a_pid: list[int] = []
+
+        def l4a_implicate_concurrently():
+            with api_session._conn() as c1, c1.transaction(), c1.cursor() as cur:
+                cur.execute("SELECT current_user, pg_backend_pid()")
+                role, pid = cur.fetchone()
+                assert role == "spine_app", role
+                l4a_pid.append(pid)
+                cur.execute(
+                    "UPDATE spine.cards SET implicated_refs = %s "
+                    "WHERE tenant_id = %s AND card_id = %s",
+                    ([self.dean_name], self.tenant, card_a),
+                )
+                l4a_locked.set()
+                if not l4a_release.wait(10):
+                    raise AssertionError("L4a concurrent blocker was never released")
+
+        with ThreadPoolExecutor(2) as pool:
+            blocker_a = pool.submit(l4a_implicate_concurrently)
+            try:
+                self.assertTrue(l4a_locked.wait(10))
+                post_a = pool.submit(
+                    dean_client.post,
+                    path_a,
+                    json=payload_a,
+                    headers={COMMAND_ID_HEADER: cmd_a},
+                )
+                blocked_pids_a = self._wait_until_blocked_by(l4a_pid[0])
+                self.assertTrue(blocked_pids_a)
+            finally:
+                l4a_release.set()
+            blocker_a.result(timeout=10)
+            r_a = post_a.result(timeout=10)
+
+        self.assertEqual(r_a.status_code, 404, r_a.text)
+        self.assertEqual(r_a.json(), {"detail": REFUSAL_UNAVAILABLE})
+        self.assertEqual(r_a.headers.get("Cache-Control"), "no-store")
+        base_a = self.owner.execute(
+            "SELECT base FROM spine.cards WHERE tenant_id = %s AND card_id = %s",
+            (self.tenant, card_a),
+        ).fetchone()[0]
+        self.assertNotEqual(base_a, "closed_not_campus")
+        self.assertEqual(base_a, "triaged")
+        self.assertEqual(self.effects("not-campus", card_a), 0)
+        self.assertIsNone(self.stored_command(cmd_a))
+
+        # L4b: concurrent real route_card under spine_app commits
+        # base='routing_exception' + implicated_refs=[handle] while
+        # POST .../ratify blocks -> POST=404 (zero 409 state-leak oracle!),
+        # no stored command row.
+        asset, issue_class = self._ensure_dean_routing_graph()
+        path_b, payload_b, meta_b = self.prepare("ratify")
+        card_b = meta_b["card_id"]
+        self._attach_report(card_b, shield_level="elevated")
+        cmd_b = self.command_identifier()
+
+        l4b_locked = threading.Event()
+        l4b_release = threading.Event()
+        l4b_pid: list[int] = []
+
+        def l4b_route_concurrently():
+            with api_session._conn() as c1, c1.transaction():
+                role, pid = c1.execute(
+                    "SELECT current_user, pg_backend_pid()",
+                ).fetchone()
+                assert role == "spine_app", role
+                l4b_pid.append(pid)
+                routed = route_card(
+                    c1,
+                    tenant_id=self.tenant,
+                    card_id=card_b,
+                    issue_class=issue_class,
+                    entities=[asset],
+                    urgency="routine",
+                    calendar_window="business_hours",
+                    now=datetime(2026, 8, 3, 9, 0, tzinfo=timezone.utc),
+                )
+                assert isinstance(routed, RoutingException), routed
+                l4b_locked.set()
+                if not l4b_release.wait(10):
+                    raise AssertionError("L4b concurrent route_card was never released")
+
+        with ThreadPoolExecutor(2) as pool:
+            blocker_b = pool.submit(l4b_route_concurrently)
+            try:
+                self.assertTrue(l4b_locked.wait(10))
+                post_b = pool.submit(
+                    dean_client.post,
+                    path_b,
+                    json=payload_b,
+                    headers={COMMAND_ID_HEADER: cmd_b},
+                )
+                blocked_pids_b = self._wait_until_blocked_by(l4b_pid[0])
+                self.assertTrue(blocked_pids_b)
+            finally:
+                l4b_release.set()
+            blocker_b.result(timeout=10)
+            r_b = post_b.result(timeout=10)
+
+        self.assertEqual(r_b.status_code, 404, r_b.text)
+        self.assertEqual(r_b.json(), {"detail": REFUSAL_UNAVAILABLE})
+        self.assertEqual(r_b.headers.get("Cache-Control"), "no-store")
+        base_b, refs_b = self.owner.execute(
+            "SELECT base, implicated_refs FROM spine.cards "
+            "WHERE tenant_id = %s AND card_id = %s",
+            (self.tenant, card_b),
+        ).fetchone()
+        self.assertEqual(base_b, "routing_exception")
+        self.assertEqual(refs_b, [self.dean_name])
+        self.assertEqual(self.effects("ratify", card_b), 0)
+        self.assertIsNone(self.stored_command(cmd_b))
+
+        # L4c: concurrent tx inserts an elevated report AND sets implicated_refs
+        # in the same transaction while POST .../not-campus blocks; post-write
+        # _visible_card(lock_card=False) catches PG EPQ snapshot staleness and
+        # rolls back the entire outer transaction -> POST=404, zero mutations,
+        # no stored command row.
+        path_c, payload_c, meta_c = self.prepare("not-campus")
+        card_c = meta_c["card_id"]
+        cmd_c = self.command_identifier()
+
+        l4c_locked = threading.Event()
+        l4c_release = threading.Event()
+        l4c_pid: list[int] = []
+
+        def l4c_elevate_and_implicate_concurrently():
+            with api_session._conn() as c1, c1.transaction(), c1.cursor() as cur:
+                cur.execute("SELECT current_user, pg_backend_pid()")
+                role, pid = cur.fetchone()
+                assert role == "spine_app", role
+                l4c_pid.append(pid)
+                cur.execute(
+                    "INSERT INTO spine.reports "
+                    "(tenant_id, card_id, source_channel, verification_tier, "
+                    "shield_level, intake_priority, content_text, provenance) "
+                    "VALUES (%s, %s, 'member_web', 'unverified', 'elevated', 'normal', "
+                    "'Fictional concurrent elevated report.', '{}'::jsonb)",
+                    (self.tenant, card_c),
+                )
+                cur.execute(
+                    "UPDATE spine.cards SET implicated_refs = %s "
+                    "WHERE tenant_id = %s AND card_id = %s",
+                    ([self.dean_name], self.tenant, card_c),
+                )
+                l4c_locked.set()
+                if not l4c_release.wait(10):
+                    raise AssertionError("L4c concurrent blocker was never released")
+
+        with ThreadPoolExecutor(2) as pool:
+            blocker_c = pool.submit(l4c_elevate_and_implicate_concurrently)
+            try:
+                self.assertTrue(l4c_locked.wait(10))
+                post_c = pool.submit(
+                    dean_client.post,
+                    path_c,
+                    json=payload_c,
+                    headers={COMMAND_ID_HEADER: cmd_c},
+                )
+                blocked_pids_c = self._wait_until_blocked_by(l4c_pid[0])
+                self.assertTrue(blocked_pids_c)
+            finally:
+                l4c_release.set()
+            blocker_c.result(timeout=10)
+            r_c = post_c.result(timeout=10)
+
+        self.assertEqual(r_c.status_code, 404, r_c.text)
+        self.assertEqual(r_c.json(), {"detail": REFUSAL_UNAVAILABLE})
+        base_c = self.owner.execute(
+            "SELECT base FROM spine.cards WHERE tenant_id = %s AND card_id = %s",
+            (self.tenant, card_c),
+        ).fetchone()[0]
+        self.assertEqual(base_c, "triaged")
+        self.assertEqual(self.effects("not-campus", card_c), 0)
+        self.assertIsNone(self.stored_command(cmd_c))
+
+    def test_p2_uppercase_operator_id_canonicalization(self):
+        _path, _payload, meta = self.prepare("not-campus")
+        card_id = meta["card_id"]
+        cmd_id = UUID(self.command_identifier())
+        upper_seat = str(self.seat).upper()
+        lower_seat = str(self.seat).lower()
+        calls = []
+
+        def _write(handle: str) -> dict:
+            calls.append(handle)
+            return {"disposed": "not_campus", "card_id": card_id}
+
+        with api_session._conn() as conn:
+            first = store.submit(
+                conn,
+                tenant_id=self.tenant,
+                operator_id=upper_seat,
+                command_id=cmd_id,
+                operation="not-campus",
+                target={"card_id": card_id},
+                body={"reason": "Uppercase operator_id witness."},
+                resolve_card=lambda _cur: card_id,
+                write=_write,
+                refusal_exceptions=(ValueError,),
+                format_refusal=str,
+            )
+            self.assertEqual(first.status_code, 200)
+            self.assertEqual(calls, [self.sign_in_name])
+
+            # Replay with BOTH uppercase and lowercase operator_id matches owner
+            # and replays without re-running write.
+            for op_id in (upper_seat, lower_seat):
+                replay = store.submit(
+                    conn,
+                    tenant_id=self.tenant,
+                    operator_id=op_id,
+                    command_id=cmd_id,
+                    operation="not-campus",
+                    target={"card_id": card_id},
+                    body={"reason": "Uppercase operator_id witness."},
+                    resolve_card=lambda _cur: card_id,
+                    write=_write,
+                    refusal_exceptions=(ValueError,),
+                    format_refusal=str,
+                )
+                self.assertEqual(replay, first)
+                found = store.outcome(
+                    conn,
+                    tenant_id=self.tenant,
+                    operator_id=op_id,
+                    command_id=cmd_id,
+                )
+                self.assertEqual(found, first.outcome)
+            self.assertEqual(len(calls), 1)
+
+            # Malformed operator_id fails cleanly with Unavailable.
+            with self.assertRaises(store.Unavailable):
+                store.outcome(
+                    conn,
+                    tenant_id=self.tenant,
+                    operator_id="not-a-valid-uuid",
+                    command_id=cmd_id,
+                )
+            with self.assertRaises(store.Unavailable):
+                store.submit(
+                    conn,
+                    tenant_id=self.tenant,
+                    operator_id="not-a-valid-uuid",
+                    command_id=UUID(self.command_identifier()),
+                    operation="not-campus",
+                    target={"card_id": card_id},
+                    body={"reason": "Malformed operator_id witness."},
+                    resolve_card=lambda _cur: card_id,
+                    write=_write,
+                    refusal_exceptions=(ValueError,),
+                    format_refusal=str,
+                )
+
+        # Advisory lock key canonicalization: holding canonical lowercase lock
+        # blocks a concurrent uppercase operator_id submission with ConcurrentCommand.
+        lock_cmd = UUID(self.command_identifier())
+        lock_held = threading.Event()
+        release_lock = threading.Event()
+
+        def hold_lowercase_lock():
+            with api_session._conn() as c1, c1.transaction(), c1.cursor() as cur:
+                cur.execute(
+                    "SELECT pg_try_advisory_xact_lock(hashtextextended(%s, 0))",
+                    (f"operator_command:{self.tenant}:{lower_seat}:{lock_cmd}",),
+                )
+                assert cur.fetchone()[0] is True
+                lock_held.set()
+                release_lock.wait(10)
+
+        with ThreadPoolExecutor(1) as pool:
+            holder = pool.submit(hold_lowercase_lock)
+            try:
+                self.assertTrue(lock_held.wait(10))
+                with api_session._conn() as c2:
+                    with self.assertRaises(store.ConcurrentCommand):
+                        store.submit(
+                            c2,
+                            tenant_id=self.tenant,
+                            operator_id=upper_seat,
+                            command_id=lock_cmd,
+                            operation="not-campus",
+                            target={"card_id": card_id},
+                            body={"reason": "Lock key canonicalization witness."},
+                            resolve_card=lambda _cur: card_id,
+                            write=_write,
+                            refusal_exceptions=(ValueError,),
+                            format_refusal=str,
+                        )
+            finally:
+                release_lock.set()
+            holder.result(timeout=10)
+
+    def test_p2_inherit_member_of_spine_app_refused_windows_and_expired_inserts(self):
+        role_name = "example_spine_app_inherit_member"
+        _path, _payload, meta = self.prepare("not-campus")
+        expired_cmd = self.command_identifier(self.past_from)
+        self.owner.execute(f"DROP ROLE IF EXISTS {role_name}")
+        self.owner.execute(
+            f"CREATE ROLE {role_name} NOSUPERUSER NOBYPASSRLS INHERIT IN ROLE spine_app",
+        )
+        try:
+            with psycopg.connect(db_util.DSN, autocommit=True) as member_conn:
+                member_conn.execute(f"SET ROLE {role_name}")
+                member_conn.execute(
+                    "SELECT set_config('app.tenant_id', %s, false)", (self.tenant,),
+                )
+                who, is_super, is_bypass, is_inherit, is_member = member_conn.execute(
+                    "SELECT current_user, r.rolsuper, r.rolbypassrls, r.rolinherit, "
+                    "       pg_has_role(current_user, 'spine_app', 'MEMBER') "
+                    "FROM pg_catalog.pg_roles r WHERE r.rolname = current_user",
+                ).fetchone()
+                self.assertEqual(who, role_name)
+                self.assertEqual((is_super, is_bypass, is_inherit, is_member),
+                                 (False, False, True, True))
+
+                with self.assertRaises(psycopg.errors.InsufficientPrivilege):
+                    member_conn.execute(
+                        "INSERT INTO spine.operator_command_windows "
+                        "(tenant_id, issue_from, issue_until, replay_until, policy_ref) "
+                        "VALUES (%s, clock_timestamp() + interval '1 day', "
+                        "clock_timestamp() + interval '2 days', "
+                        "clock_timestamp() + interval '3 days', 'forged-by-member')",
+                        (self.tenant,),
+                    )
+
+                with self.assertRaises(psycopg.errors.CheckViolation) as ctx:
+                    member_conn.execute(
+                        "INSERT INTO spine.operator_commands "
+                        "(tenant_id, command_id, operator_id, card_id, operation, "
+                        "request_digest, state, response_status, response_body, expires_at) "
+                        "VALUES (%s, %s, %s, %s, 'not-campus', %s, 'committed', 200, "
+                        "'{}'::jsonb, %s)",
+                        (self.tenant, expired_cmd, self.seat, meta["card_id"],
+                         b"\x00" * 32, self.past_deadline),
+                    )
+                self.assertIn("operator command expiry refused", str(ctx.exception))
+        finally:
+            self.owner.execute(f"DROP ROLE IF EXISTS {role_name}")
+
+    def test_p2_expiry_trigger_check_violation_returns_409_not_503(self):
+        path, payload, meta = self.prepare("not-campus")
+        card_id = meta["card_id"]
+        cmd_id = self.command_identifier()
+        active_deadline = self.owner.execute(
+            "SELECT replay_until FROM spine.operator_command_windows "
+            "WHERE tenant_id = %s AND policy_ref = 'example-test-only-active-window'",
+            (self.tenant,),
+        ).fetchone()[0]
+        # Force the INSERT to reach PG's guard_operator_commands trigger with an
+        # unmatched replay_until so PostgreSQL raises the real CheckViolation
+        # ("operator command expiry refused") after write(handle) ran.
+        mismatched_future_deadline = active_deadline + timedelta(seconds=1)
+        with patch.object(
+            store, "_window", return_value=(True, mismatched_future_deadline),
+        ):
+            resp = self.client.post(
+                path, json=payload, headers={COMMAND_ID_HEADER: cmd_id},
+            )
+        self.assertEqual(resp.status_code, 409, resp.text)
+        self.assertEqual(resp.json(), {"detail": REFUSAL_WINDOW_UNAVAILABLE})
+        self.assertEqual(resp.headers.get("Cache-Control"), "no-store")
+        # Outer transaction rolled back cleanly: card untouched, nothing stored.
+        base_after = self.owner.execute(
+            "SELECT base FROM spine.cards WHERE tenant_id = %s AND card_id = %s",
+            (self.tenant, card_id),
+        ).fetchone()[0]
+        self.assertEqual(base_after, "triaged")
+        self.assertEqual(self.effects("not-campus", card_id), 0)
+        self.assertIsNone(self.stored_command(cmd_id))
 
 
 if __name__ == "__main__":

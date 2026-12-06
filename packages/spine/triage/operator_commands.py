@@ -126,8 +126,10 @@ def _is_ignorable_edge(ch: str) -> bool:
 
 
 def _strip_format_and_edges(value: str) -> str:
-    """Strip Unicode format chars (Cf) and edge whitespace/control/Zs."""
-    no_cf = "".join(ch for ch in value if unicodedata.category(ch) != "Cf")
+    """NFKC-normalize, strip Unicode format chars (Cf), and trim edge
+    whitespace/control/Zs."""
+    normalized = unicodedata.normalize("NFKC", value)
+    no_cf = "".join(ch for ch in normalized if unicodedata.category(ch) != "Cf")
     start = 0
     end = len(no_cf)
     while start < end and _is_ignorable_edge(no_cf[start]):
@@ -142,15 +144,29 @@ def _normalize_ref_handle(value: str) -> str:
 
 
 def _parse_ref_uuid(value: str) -> UUID | None:
-    cleaned = _strip_format_and_edges(value)
-    if cleaned.startswith("{") and cleaned.endswith("}"):
-        cleaned = _strip_format_and_edges(cleaned[1:-1])
+    cleaned = _strip_format_and_edges(value).casefold()
+    while True:
+        prev = cleaned
+        if cleaned.startswith("{") and cleaned.endswith("}"):
+            cleaned = _strip_format_and_edges(cleaned[1:-1]).casefold()
+        for prefix in ("urn:uuid:", "uuid:"):
+            if cleaned.startswith(prefix):
+                cleaned = _strip_format_and_edges(cleaned[len(prefix):]).casefold()
+        if cleaned == prev:
+            break
     if not cleaned:
         return None
     try:
         return UUID(cleaned)
     except (ValueError, AttributeError, TypeError):
         return None
+
+
+def _canonical_operator_id(operator_id: str | UUID) -> str:
+    try:
+        return str(UUID(str(operator_id)))
+    except (ValueError, AttributeError, TypeError):
+        raise Unavailable from None
 
 
 def _ref_implicates_operator(
@@ -170,6 +186,7 @@ def _ref_implicates_operator(
 def _prepare(
     cur, tenant_id: str, operator_id: str, command_id: UUID, *, lock: bool,
 ) -> str:
+    operator_id = _canonical_operator_id(operator_id)
     assert_session_tenant(cur, tenant_id)
     cur.execute(
         "SELECT 1 FROM spine.tenants WHERE tenant_id = %s AND synthetic FOR SHARE",
@@ -212,13 +229,23 @@ def _window(cur, tenant_id: str, command_id: UUID) -> tuple[bool, datetime]:
 
 
 def _visible_card(
-    cur, tenant_id: str, card_id: str, handle: str, operator_id: str,
+    cur,
+    tenant_id: str,
+    card_id: str,
+    handle: str,
+    operator_id: str,
+    *,
+    lock_card: bool = False,
 ) -> None:
     """Ruling 312 live card entitlement with 0038's W6-3 implicated_refs guard.
 
-    Plain SELECT (no FOR KEY SHARE) so concurrent writers taking FOR UPDATE on
-    the same card never suffer a lock-upgrade deadlock.
+    When `lock_card=True` (first-submission writes), locks the parent
+    `spine.cards` row with `FOR UPDATE` in canonical parent-first lock order
+    so concurrent `route_card` or shield/implication updates serialize cleanly
+    without lock-upgrade deadlocks or W6-3 TOCTOU races. Read and replay paths
+    keep `lock_card=False`.
     """
+    lock_clause = " FOR UPDATE" if lock_card else ""
     cur.execute(
         "SELECT c.implicated_refs, "
         "       EXISTS (SELECT 1 FROM spine.reports e "
@@ -226,7 +253,7 @@ def _visible_card(
         "                 AND e.card_id = c.card_id "
         "                 AND e.shield_level = 'elevated') "
         "FROM spine.cards c "
-        "WHERE c.tenant_id = %s AND c.card_id = %s",
+        f"WHERE c.tenant_id = %s AND c.card_id = %s{lock_clause}",
         (tenant_id, card_id),
     )
     row = cur.fetchone()
@@ -253,6 +280,7 @@ def _recorded(
     command_id: UUID,
     deadline: datetime,
 ) -> tuple[Submission, bytes] | None:
+    operator_id = _canonical_operator_id(operator_id)
     cur.execute(
         "SELECT operator_id, card_id, operation, request_digest, state, "
         "response_status, response_body, expires_at "
@@ -269,7 +297,7 @@ def _recorded(
         raise WindowUnavailable
     if str(owner) != operator_id:
         raise Unavailable
-    _visible_card(cur, tenant_id, str(card_id), handle, operator_id)
+    _visible_card(cur, tenant_id, str(card_id), handle, operator_id, lock_card=False)
     cur.execute(
         "SELECT clock_timestamp() < %s AND clock_timestamp() < %s",
         (deadline, expires_at),
@@ -297,6 +325,7 @@ def submit(
     """Execute one triage act and commit its outcome atomically in one tx."""
     if operation not in OPERATIONS:
         raise ValueError(f"unsupported operator command operation: {operation!r}")
+    operator_id = _canonical_operator_id(operator_id)
     fingerprint = request_fingerprint(operation, target, body)
     try:
         with conn.transaction(), conn.cursor() as cur:
@@ -314,7 +343,9 @@ def submit(
             if not accepting:
                 raise WindowUnavailable
             card_id = resolve_card(cur)
-            _visible_card(cur, tenant_id, card_id, handle, operator_id)
+            _visible_card(
+                cur, tenant_id, card_id, handle, operator_id, lock_card=True,
+            )
             try:
                 # A domain refusal may have done preliminary writes. Roll back the
                 # savepoint before recording the refusal in the outer transaction.
@@ -337,16 +368,24 @@ def submit(
             else:
                 state = "committed"
                 status_code = 200
-            cur.execute(
-                "INSERT INTO spine.operator_commands "
-                "(tenant_id, command_id, operator_id, card_id, operation, "
-                "request_digest, state, response_status, response_body, expires_at) "
-                "SELECT %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s "
-                "WHERE clock_timestamp() < %s",
-                (tenant_id, command_id, operator_id, card_id, operation,
-                 fingerprint, state, status_code, json.dumps(response_body),
-                 deadline, deadline),
+            _visible_card(
+                cur, tenant_id, card_id, handle, operator_id, lock_card=False,
             )
+            try:
+                cur.execute(
+                    "INSERT INTO spine.operator_commands "
+                    "(tenant_id, command_id, operator_id, card_id, operation, "
+                    "request_digest, state, response_status, response_body, expires_at) "
+                    "SELECT %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s "
+                    "WHERE clock_timestamp() < %s",
+                    (tenant_id, command_id, operator_id, card_id, operation,
+                     fingerprint, state, status_code, json.dumps(response_body),
+                     deadline, deadline),
+                )
+            except psycopg.errors.CheckViolation as exc:
+                if "operator command expiry refused" in str(exc):
+                    raise WindowUnavailable from None
+                raise
             if cur.rowcount != 1:
                 raise WindowUnavailable
             return Submission(
@@ -366,6 +405,7 @@ def outcome(
     conn, *, tenant_id: str, operator_id: str, command_id: UUID,
 ) -> Outcome:
     """Read a visible outcome for one exact ID, with no discovery surface."""
+    operator_id = _canonical_operator_id(operator_id)
     with conn.transaction(), conn.cursor() as cur:
         cur.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
         handle = _prepare(cur, tenant_id, operator_id, command_id, lock=False)

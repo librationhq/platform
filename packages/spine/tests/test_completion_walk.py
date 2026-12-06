@@ -2277,7 +2277,8 @@ class CompletionWalk(unittest.TestCase):
         task, = self.need("r5_task")
         desk = self.seat(case.APPROVER)
         act = {"reason": "answered at the desk"}
-        milliseconds = time.time_ns() // 1_000_000
+        pg_now = self.read("SELECT clock_timestamp()")[0][0]
+        milliseconds = int(pg_now.timestamp() * 1000)
         entropy = uuid.uuid4().int & ((1 << 74) - 1)
         cmd_id = str(uuid.UUID(
             int=(milliseconds << 80) | (7 << 76) | (2 << 62)
