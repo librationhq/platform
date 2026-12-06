@@ -2188,6 +2188,33 @@ class InstructionIn(BaseModel):
         lambda v: v if v is None else _a_reason_is_one_plain_line(v))
 
 
+def _instruction_seat_implicated(
+    handle: object, implicated_refs: object,
+) -> bool:
+    """True when `handle` matches a non-empty entry in `implicated_refs`
+    (trimmed, case-folded). Defensive against None, scalar str/bytes, and
+    non-str elements; `.strip()` is assigned standalone, never truth-tested."""
+    if not isinstance(handle, str):
+        return False
+    seat = handle.strip().casefold()
+    if not seat:
+        return False
+    if implicated_refs is None or isinstance(
+            implicated_refs, (str, bytes, bytearray, dict)):
+        return False
+    try:
+        refs = iter(implicated_refs)
+    except TypeError:
+        return False
+    for ref in refs:
+        if not isinstance(ref, str):
+            continue
+        candidate = ref.strip().casefold()
+        if candidate and candidate == seat:
+            return True
+    return False
+
+
 @router.post("/notices/{notice_id}/instruction")
 def console_set_notice_instruction(
     notice_id: uuid.UUID, body: InstructionIn,
@@ -2259,22 +2286,63 @@ def console_set_notice_instruction(
                     where="the operator's typed line", kinds=dirty)))
     with _conn() as conn:
         with conn.cursor() as cur:
-            cur.execute("SELECT 1 FROM spine.notices WHERE tenant_id = %s "
-                        "AND notice_id = %s", (tenant_id, str(notice_id)))
-            if cur.fetchone() is None:
-                raise HTTPException(status_code=404,
-                                    detail=_FLAT_MISS_NOTICE)
+            cur.execute(
+                "SELECT n.card_id, c.implicated_refs, "
+                "EXISTS (SELECT 1 FROM spine.reports r "
+                "WHERE r.tenant_id = c.tenant_id "
+                "AND r.card_id = c.card_id "
+                "AND r.shield_level = 'elevated') "
+                "FROM spine.notices n "
+                "JOIN spine.cards c "
+                "  ON c.tenant_id = n.tenant_id AND c.card_id = n.card_id "
+                "WHERE n.tenant_id = %s AND n.notice_id = %s",
+                (tenant_id, str(notice_id)))
+            row = cur.fetchone()
+        if row is None:
+            raise HTTPException(status_code=404,
+                                detail=_FLAT_MISS_NOTICE)
+        card_id, implicated_refs, elevated = row
+        if elevated and _instruction_seat_implicated(
+                operator.handle, implicated_refs):
+            raise HTTPException(status_code=404,
+                                detail=_FLAT_MISS_NOTICE)
         try:
             with conn.transaction():
                 with conn.cursor() as cur:
+                    # Canonical cards -> notices lock order: re-verify
+                    # elevation and implicated_refs under FOR SHARE before
+                    # touching spine.notices, closing concurrent implication
+                    # or elevation races and suppressing any 409/422 oracle.
+                    cur.execute(
+                        "SELECT c.implicated_refs, "
+                        "EXISTS (SELECT 1 FROM spine.reports r "
+                        "WHERE r.tenant_id = c.tenant_id "
+                        "AND r.card_id = c.card_id "
+                        "AND r.shield_level = 'elevated') "
+                        "FROM spine.cards c "
+                        "WHERE c.tenant_id = %s AND c.card_id = %s "
+                        "FOR SHARE",
+                        (tenant_id, str(card_id)))
+                    locked = cur.fetchone()
+                    if locked is None:
+                        raise LookupError(_FLAT_MISS_NOTICE)
+                    locked_refs, locked_elevated = locked
+                    if locked_elevated and _instruction_seat_implicated(
+                            operator.handle, locked_refs):
+                        raise LookupError(_FLAT_MISS_NOTICE)
                     cur.execute(
                         "UPDATE spine.notices SET instruction = %s WHERE "
                         "tenant_id = %s AND notice_id = %s",
                         (line, tenant_id, str(notice_id)))
+                    if cur.rowcount == 0:
+                        raise LookupError(_FLAT_MISS_NOTICE)
                 # THE GATE, NOT THE VALUE: the notice's words must still
                 # render with this line in them, or nothing is written.
                 render_body(conn, tenant_id=tenant_id,
                             notice_id=str(notice_id))
+        except LookupError:
+            raise HTTPException(
+                status_code=404, detail=_FLAT_MISS_NOTICE) from None
         except psycopg.errors.RaiseException as e:
             # 0106's `forbid_notice_content_change_after_approval`, carrying
             # its own sentence out — `message_primary` and not `str(e)`, so
