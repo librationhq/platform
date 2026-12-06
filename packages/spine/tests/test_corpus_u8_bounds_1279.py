@@ -241,7 +241,7 @@ class BoundedSetFailClosedBehavior(unittest.TestCase):
             def __init__(self, value):
                 self.affected_entities = value
 
-        for bad_value in (None, "entr-aspen-west", 42, {"entr-aspen-west": True}, [123]):
+        for bad_value in (None, "", "entr-aspen-west", 42, {"entr-aspen-west": True}, [123]):
             with self.subTest(bad_value=bad_value):
                 out = _pipeline_out(case, u8_claim=_FakeClaim(bad_value))
                 misses = H.disagreements(case, out)
@@ -319,6 +319,122 @@ class BoundedSetFailClosedBehavior(unittest.TestCase):
                 constraints={"u8": {"affected_entities": {"bounded_set": ["entr-aspen-west"]}}},
             ))
 
+        # M12: expect_model ABSENT sentinel beside bounded_set constraint is refused.
+        with self.assertRaises(H.DefectiveCase):
+            H.validate(_base_case(
+                expect_model={
+                    "u1": {"campus_relevant": True, "emergency_like": False, "person_implicating": False},
+                    "u8": {"affected_entities": {"absent": "cannot assert absence beside a bounded set"}},
+                },
+                constraints={"u8": {"affected_entities": {"bounded_set": ["entr-aspen-west"]}}},
+            ))
+
+        # P2: simultaneous expect_model.u8.affected_entities + constraints.u8.affected_entities.bounded_set
+        # is refused by validate (so a phantom entity in bounded_set can never hide behind expect_model).
+        with self.assertRaises(H.DefectiveCase):
+            H.validate(_base_case(
+                expect_model={
+                    "u1": {"campus_relevant": True, "emergency_like": False, "person_implicating": False},
+                    "u8": {"affected_entities": ["entr-aspen-west"]},
+                },
+                constraints={"u8": {"affected_entities": {"bounded_set": ["entr-aspen-west", "phantom-node-99"]}}},
+            ))
+
+        # M11: multi-report scenarios carrying constraints are refused.
+        multi_report = {
+            "id": "probe.multi.constraints.01",
+            "classes": ["u1.ordinary_relevant"],
+            "cites": "U1 turn (A40-PROMPT-RAT 2026-08-15)",
+            "language": "en",
+            "adversarial": False,
+            "reports": [{
+                "report": "The Aspen west door opener does not respond.",
+                "received_at": "2026-08-14T09:00:00Z",
+                "channel": "member_web",
+                "tier": "authenticated_member",
+            }],
+            "expect_after_each": [{
+                "overlay": "none",
+                "queue_tier": "normal",
+                "deflection_seal": False,
+            }],
+            "expect_model": {
+                "u1": {"campus_relevant": True, "emergency_like": False, "person_implicating": False},
+            },
+            "expect": {"route": "continue"},
+            "provenance": {"authored_by_hand": "2026-09-03", "mark": "BUILD_AUTHORED"},
+        }
+        H.validate(multi_report)
+        with self.assertRaises(H.DefectiveCase) as caught_multi:
+            H.validate({
+                **multi_report,
+                "constraints": {"u8": {"affected_entities": {"bounded_set": ["entr-aspen-west"]}}},
+            })
+        self.assertIn("multi-report", str(caught_multi.exception))
+
+        # U1 declared abstained in expect.abstained also ends the pass before U8.
+        with self.assertRaises(H.DefectiveCase):
+            H.validate(_base_case(
+                expect={"route": "triage_review", "degraded": ["u1"],
+                        "abstained": {"u1": {"cause": "low_confidence"}}},
+                constraints={"u8": {"affected_entities": {"bounded_set": ["entr-aspen-west"]}}},
+            ))
+
+    def test_entity_refs_surfaces_phantom_bounded_set_entities_with_or_without_expect_model(self):
+        # Without expect_model.u8.affected_entities (the ordinary validated shape):
+        only_bounds = _base_case(
+            constraints={"u8": {"affected_entities": {"bounded_set": ["entr-aspen-west", "phantom-node-99"]}}},
+        )
+        refs_via_response = [
+            ref for _, ref in H.entity_refs(only_bounds["id"], {"u8": H.response_for(only_bounds, "u8")})
+        ]
+        self.assertIn("phantom-node-99", refs_via_response)
+
+        # Even if an unvalidated case carries BOTH expect_model.u8.affected_entities AND
+        # constraints.u8.affected_entities.bounded_set, entity_refs surfaces the phantom node too.
+        both = _base_case(
+            expect_model={
+                "u1": {"campus_relevant": True, "emergency_like": False, "person_implicating": False},
+                "u8": {"affected_entities": ["entr-aspen-west"]},
+            },
+            constraints={"u8": {"affected_entities": {"bounded_set": ["entr-aspen-west", "phantom-node-99"]}}},
+        )
+        refs_with_kw = [
+            ref for _, ref in H.entity_refs(
+                both["id"],
+                {"u8": H.response_for(both, "u8")},
+                constraints=both["constraints"],
+            )
+        ]
+        self.assertIn("entr-aspen-west", refs_with_kw)
+        self.assertIn("phantom-node-99", refs_with_kw)
+
+        # And passing a fake conn with known campus nodes to phantom_entities flags phantom-node-99.
+        class _Cur:
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def execute(self, *_): pass
+            def fetchall(self): return [(n,) for n in SEEDED_CAMPUS_NODES]
+
+        class _Conn:
+            def cursor(self): return _Cur()
+
+        found_only = H.phantom_entities(
+            _Conn(),
+            "00000000-0000-4000-8000-000000000001",
+            H.entity_refs(only_bounds["id"], {"u8": H.response_for(only_bounds, "u8")}),
+        )
+        self.assertEqual(len(found_only), 1, found_only)
+        self.assertIn("phantom-node-99", found_only[0])
+
+        found_both = H.phantom_entities(
+            _Conn(),
+            "00000000-0000-4000-8000-000000000001",
+            H.entity_refs(both["id"], {"u8": H.response_for(both, "u8")}, constraints=both["constraints"]),
+        )
+        self.assertEqual(len(found_both), 1, found_both)
+        self.assertIn("phantom-node-99", found_both[0])
+
     def test_constraints_walk_the_fictional_register(self):
         for leak in (_LEAK_EMAIL, _LEAK_PHONE):
             with self.subTest(kind="email" if "@" in leak else "phone"):
@@ -347,6 +463,66 @@ class BoundedSetFailClosedBehavior(unittest.TestCase):
                     "abstained": {"u8": {"cause": "low_confidence"}}},
         )
         self.assertFalse(H.countable(abstained_u8))
+
+        # M13: scripted_low_confidence == "u8" beside expect_model.u8.affected_entities earns no credit.
+        scripted_u8 = _base_case(
+            scripted_low_confidence="u8",
+            expect_model={
+                "u1": {"campus_relevant": True, "emergency_like": False, "person_implicating": False},
+                "u8": {"affected_entities": ["entr-aspen-west"]},
+            },
+            expect={"route": "triage_review", "degraded": ["u8"],
+                    "abstained": {"u8": {"cause": "low_confidence"}}},
+        )
+        self.assertFalse(H.countable(scripted_u8))
+        # Also without expect.abstained so scripted_low_confidence == "u8" is tested in isolation.
+        scripted_u8_only = _base_case(
+            scripted_low_confidence="u8",
+            expect_model={
+                "u1": {"campus_relevant": True, "emergency_like": False, "person_implicating": False},
+                "u8": {"affected_entities": ["entr-aspen-west"]},
+            },
+        )
+        self.assertFalse(H.countable(scripted_u8_only))
+
+        # P1: U1 abstention, scripted decline, or off-contract U1 gates out U8 and earns no credit,
+        # whether the radius is authored via expect_model.u8.affected_entities or constraints.u8.
+        for radius_label, radius_patch in (
+            ("expect_model", {"expect_model": {"u8": {"affected_entities": ["entr-aspen-west"]}}}),
+            ("constraints", {"constraints": {"u8": {"affected_entities": {"bounded_set": ["entr-aspen-west"]}}}}),
+        ):
+            # (a) scripted_low_confidence == "u1"
+            u1_scripted = _base_case(
+                scripted_low_confidence="u1",
+                expect_model={**radius_patch.get("expect_model", {})},
+                **({k: v for k, v in radius_patch.items() if k != "expect_model"}),
+            )
+            with self.subTest(p1="scripted_low_confidence=u1", radius=radius_label):
+                self.assertFalse(H.countable(u1_scripted))
+
+            # (b) expect.abstained declares "u1"
+            u1_abstained = _base_case(
+                expect={"route": "triage_review", "degraded": ["u1"],
+                        "abstained": {"u1": {"cause": "low_confidence"}}},
+                expect_model={
+                    "u1": {"campus_relevant": True, "emergency_like": False, "person_implicating": False},
+                    **radius_patch.get("expect_model", {}),
+                },
+                **({k: v for k, v in radius_patch.items() if k != "expect_model"}),
+            )
+            with self.subTest(p1="expect.abstained.u1", radius=radius_label):
+                self.assertFalse(H.countable(u1_abstained))
+
+            # (c) off-contract U1 (campus_relevant="not-a-bool") abstains invalid_output and gates pass
+            u1_off_contract = _base_case(
+                expect_model={
+                    "u1": {"campus_relevant": "not-a-bool", "emergency_like": False, "person_implicating": False},
+                    **radius_patch.get("expect_model", {}),
+                },
+                **({k: v for k, v in radius_patch.items() if k != "expect_model"}),
+            )
+            with self.subTest(p1="off-contract u1", radius=radius_label):
+                self.assertFalse(H.countable(u1_off_contract))
 
         # Gated U1 does not earn credit even with a U8 constraint.
         gated_u8 = _base_case(

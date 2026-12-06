@@ -329,15 +329,28 @@ def _has_u8_radius_assertion(case: dict) -> bool:
     `constraints.u8.affected_entities.bounded_set` supplies that bound, and
     only when U8 is neither declared abstained nor gated out by U1.
     """
-    expect = case.get("expect") or {}
-    if "u8" in (expect.get("abstained") or {}):
+    expect = case.get("expect")
+    if expect is None:
+        expect = {}
+    if not isinstance(expect, dict):
         return False
-    if case.get("scripted_low_confidence") == "u8":
+    declared = expect.get("abstained")
+    if declared is None:
+        declared = {}
+    if not isinstance(declared, dict) or "u1" in declared or "u8" in declared:
         return False
-    u1_raw = (case.get("expect_model") or {}).get("u1") or {}
-    if u1_raw.get("campus_relevant") is False:
+    if case.get("scripted_low_confidence") in ("u1", "u8"):
         return False
-    authored = ((case.get("expect_model") or {}).get("u8") or {}).get("affected_entities")
+    expect_model = case.get("expect_model")
+    if not isinstance(expect_model, dict):
+        return False
+    u1_raw = expect_model.get("u1")
+    if u1_raw is not None and not isinstance(u1_raw, dict):
+        return False
+    if _gated({"u1": parse_response("u1", response_for(case, "u1"))}):
+        return False
+    u8_raw = expect_model.get("u8")
+    authored = u8_raw.get("affected_entities") if isinstance(u8_raw, dict) else None
     if isinstance(authored, list) and all(isinstance(x, str) and bool(x.strip()) for x in authored):
         return True
     constraints = case.get("constraints")
@@ -659,7 +672,8 @@ def _validate_constraints(case: dict) -> None:
     if not isinstance(constraints, dict) or not constraints:
         raise DefectiveCase(f"{cid}: constraints must be a non-empty mapping")
     declared = set((case.get("expect") or {}).get("abstained", {}))
-    u1_gated = _gated({"u1": parse_response("u1", response_for(case, "u1"))})
+    u1_gated = ("u1" in declared
+                or _gated({"u1": parse_response("u1", response_for(case, "u1"))}))
     for step, fields in constraints.items():
         if step not in STEPS:
             raise DefectiveCase(f"{cid}: constraints names unknown step {step!r}")
@@ -691,12 +705,11 @@ def _validate_constraints(case: dict) -> None:
                         f"{cid}: constraints.{step}.{field}.{BOUNDED_SET} must be a list of "
                         "unique non-blank strings")
                 authored = (case.get("expect_model", {}).get(step) or {}).get(field)
-                if is_absent(authored):
+                if authored is not None:
                     raise DefectiveCase(
-                        f"{cid}: {step}.{field} asserts absence beside a {BOUNDED_SET} constraint")
-                if isinstance(authored, list) and not set(authored) <= set(members):
-                    raise DefectiveCase(
-                        f"{cid}: expect_model.{step}.{field} contradicts its {BOUNDED_SET} constraint")
+                        f"{cid}: {step}.{field} cannot carry both expect_model and a {BOUNDED_SET} "
+                        "constraint — author an exact multiset in expect_model or a bounded_set "
+                        "in constraints, not both")
 
 
 def _contracts_accept(case: dict) -> None:
@@ -2203,7 +2216,9 @@ def answers_for_unaskable_steps(artifact: str,
 
 
 def entity_refs(artifact: str,
-                responses: dict[str, dict]) -> list[tuple[str, str]]:
+                responses: dict[str, dict],
+                *,
+                constraints: dict | None = None) -> list[tuple[str, str]]:
     """Every graph entity an artifact points at, with where it said it."""
     refs: list[tuple[str, str]] = []
     for candidate in (responses.get("u3") or {}).get("candidates", []):
@@ -2211,6 +2226,15 @@ def entity_refs(artifact: str,
                      candidate["entity_ref"]))
     for ref in (responses.get("u8") or {}).get("affected_entities", []):
         refs.append((f"{artifact}: u8.affected_entities[]", ref))
+    constraint_map = constraints if constraints is not None else responses.get("constraints")
+    if isinstance(constraint_map, dict):
+        u8_fields = constraint_map.get("u8")
+        u8_rules = u8_fields.get("affected_entities") if isinstance(u8_fields, dict) else None
+        members = u8_rules.get(BOUNDED_SET) if isinstance(u8_rules, dict) else None
+        if isinstance(members, list):
+            for ref in members:
+                if isinstance(ref, str):
+                    refs.append((f"{artifact}: constraints.u8.affected_entities.{BOUNDED_SET}[]", ref))
     return refs
 
 
@@ -2295,7 +2319,7 @@ def response_for(case: dict, step: str) -> dict:
                 "detail": "The report gives too little information to answer this step."}
     fields = {name: (None if is_absent(value) else value)
               for name, value in case["expect_model"].get(step, {}).items()}
-    if step == "u8" and "affected_entities" not in fields:
+    if step == "u8" and fields.get("affected_entities") is None:
         constraints = case.get("constraints")
         u8_fields = constraints.get("u8") if isinstance(constraints, dict) else None
         u8_rules = u8_fields.get("affected_entities") if isinstance(u8_fields, dict) else None
