@@ -136,10 +136,13 @@ from __future__ import annotations
 
 import json
 import logging
+import uuid
 
+from packages.spine.escalation import open_task
 from packages.spine.notify.locking import lock_notice_parent
 from packages.spine.reasons import has_visible_character
 from packages.spine.route.apply import ActionRefused, commit_action
+from packages.spine.statespec.model import TERMINALS
 from packages.spine.tenancy import assert_session_tenant
 
 # 0002's ratified actor vocabulary is ('human','ai_run','system_job') —
@@ -201,7 +204,120 @@ _ACTS = {
 #: (`withdrawn`, `rejected`) are deliberately absent — §5.9 B-4: they
 #: terminate the DRAFT, never the audience obligation.
 _SERVES = frozenset({"notice_resolved", "expired", "dispatch_expired"})
+_TERMINAL_BASES = frozenset(b.value for b in TERMINALS)
 _LOG = logging.getLogger(__name__)
+
+#: Issue #844: when a clock-ended dispatch (`dispatch_expired`) serves its
+#: audience slot but its signed audience cannot be read, the last-inch sweep
+#: cannot open per-person tasks for it. Open a notice-naming card escalation
+#: task in the same transaction so the card is held and the notice is named on
+#: the signed-in console (`/holds` and `/stale`), never silently closed over.
+UNREADABLE_AUDIENCE_KIND_PREFIX = "dispatch_expired_unreadable_audience:"
+
+
+def unreadable_audience_kind(notice_id) -> str:
+    """Canonical `spine.escalation_tasks.kind` for an unreadable clock-ended
+    dispatch. Carries only the canonical notice UUID, never a person or
+    untrusted artifact text."""
+    return f"{UNREADABLE_AUDIENCE_KIND_PREFIX}{uuid.UUID(str(notice_id))}"
+
+
+def _parse_snapshot_id(snapshot_ref) -> str | None:
+    """Canonical UUID string for an approval artifact's `snapshot_id`, or None
+    when missing, non-string, or not a valid UUID."""
+    if not isinstance(snapshot_ref, str) or not snapshot_ref.strip():
+        return None
+    try:
+        return str(uuid.UUID(snapshot_ref))
+    except (ValueError, AttributeError, TypeError):
+        return None
+
+
+def _validated_trace_reason_refs(
+        traces, *, recipient_count: int) -> tuple[bool, list[list[str]]]:
+    """Validate that a snapshot's `inclusion_traces` can be read by
+    `send._signed_audience` and `restore_reach._high_need` without refusing or
+    silently dropping signed people. Returns `(readable, per_trace_refs)`."""
+    if not isinstance(recipient_count, int) or isinstance(recipient_count, bool):
+        return False, []
+    if recipient_count < 0:
+        return False, []
+    if not isinstance(traces, list):
+        return False, []
+    if recipient_count > 0 and not traces:
+        return False, []
+    per_trace: list[list[str]] = []
+    for trace in traces:
+        if not isinstance(trace, dict):
+            return False, []
+        if "high_need" not in trace or type(trace["high_need"]) is not bool:
+            return False, []
+        raw_refs = trace.get("reason_refs")
+        if not isinstance(raw_refs, list) or not raw_refs:
+            return False, []
+        refs: list[str] = []
+        for ref in raw_refs:
+            if not isinstance(ref, str):
+                return False, []
+            try:
+                refs.append(str(uuid.UUID(ref)))
+            except (ValueError, AttributeError, TypeError):
+                return False, []
+        per_trace.append(refs)
+    return True, per_trace
+
+
+def _signed_audience_readable(conn, cur, *, tenant_id: str,
+                              approval_id) -> bool:
+    """Whether a clock-ended dispatch's signed audience and high-need traces
+    can be resolved by the last-inch sweep (`restore_reach.py`). Runs inside a
+    savepoint so a malformed record cannot abort `_end_notice`'s transaction;
+    re-raises if the connection itself died."""
+    if approval_id is None:
+        return False
+    try:
+        with conn.transaction():
+            cur.execute(
+                "SELECT a.artifact->>'snapshot_id' "
+                "FROM spine.approvals a "
+                "WHERE a.tenant_id = %s AND a.approval_id = %s",
+                (tenant_id, approval_id))
+            row = cur.fetchone()
+            if row is None:
+                return False
+            snapshot_id = _parse_snapshot_id(row[0])
+            if snapshot_id is None:
+                return False
+            cur.execute(
+                "SELECT inclusion_traces, recipient_count "
+                "FROM spine.impact_snapshots "
+                "WHERE tenant_id = %s AND snapshot_id = %s::uuid",
+                (tenant_id, snapshot_id))
+            snap = cur.fetchone()
+            if snap is None:
+                return False
+            traces, recipient_count = snap
+            ok, per_trace = _validated_trace_reason_refs(
+                traces, recipient_count=recipient_count)
+            if not ok:
+                return False
+            if not per_trace:
+                return True
+            all_refs = sorted({ref for refs in per_trace for ref in refs})
+            cur.execute(
+                "SELECT membership_id::text FROM spine.memberships "
+                "WHERE tenant_id = %s AND membership_id = ANY(%s::uuid[]) "
+                "UNION "
+                "SELECT dep_id::text FROM spine.declared_dependencies "
+                "WHERE tenant_id = %s AND dep_id = ANY(%s::uuid[])",
+                (tenant_id, all_refs, tenant_id, all_refs))
+            resolved_refs = {r[0] for r in cur.fetchall()}
+            return all(any(ref in resolved_refs for ref in refs)
+                       for refs in per_trace)
+    except Exception:
+        if getattr(conn, "closed", False):
+            raise
+        return False
 
 
 def complete_protect(cur, *, tenant_id: str, card_id) -> bool:
@@ -482,6 +598,30 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                     "ORDER BY delivery_id",
                     (tenant_id, notice_id, list(_REACHED)))
                 payload["reached_at_end"] = [r[0] for r in cur.fetchall()]
+                # **FAIL CLOSED ON AN UNREADABLE SIGNED AUDIENCE (#844).**
+                # Design A serves the audience slot at this end so every
+                # unreached person is carried by a last-inch follow-up. When
+                # the signed audience pointer or traces cannot be read, the
+                # last-inch sweep opens no per-person task; holding the card
+                # with a notice-naming escalation task in this same
+                # transaction ensures the notice is named on `/holds` and
+                # `/stale` and no terminal closes the card over unseen people.
+                if not _signed_audience_readable(
+                        conn, cur, tenant_id=tenant_id,
+                        approval_id=prior_approval_id):
+                    cur.execute(
+                        "SELECT base FROM spine.cards "
+                        "WHERE tenant_id = %s AND card_id = %s",
+                        (tenant_id, card_id))
+                    card_row = cur.fetchone()
+                    if card_row is not None and card_row[0] not in _TERMINAL_BASES:
+                        open_task(
+                            cur, tenant_id=tenant_id, card_id=str(card_id),
+                            kind=unreadable_audience_kind(notice_id))
+                    _LOG.error(
+                        "expired dispatch %s has an unreadable signed "
+                        "audience; card %s flagged for operator review",
+                        notice_id, card_id)
             if supersedes_approval:
                 # THE WITHDRAWAL POINTS BACK (founder ruling 2026-08-12): the
                 # record reads "approved (via this approval_id), then withdrawn
