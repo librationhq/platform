@@ -368,6 +368,11 @@ def _verify_token(token: str) -> dict | None:
     if len(parts) != 2:
         return None
     msg, sig = parts
+    # Starlette decodes HTTP Cookie headers as latin-1, so an attacker can put
+    # non-ASCII bytes in `msg`; `_sign(msg)` encodes as ASCII and would raise
+    # UnicodeEncodeError -> 500 instead of returning None -> flat 401.
+    if not msg.isascii():
+        return None
     # Constant-time — a timing side channel on the signature is a slow forge —
     # AND via `oidc.ct_eq`, which compares BYTES so a non-ASCII `sig` (an
     # attacker controls the cookie) cannot raise TypeError → 500 out of the
