@@ -1,0 +1,951 @@
+"""Transactional command IDs and finite known outcomes for the six triage acts.
+
+Witnesses issue #619 and delegated decisions DD-051, DD-052, DD-053:
+  - DD-051: route-table census proving ONLY the six declared triage POST routes
+    read `X-Command-Id`; `/api/console/send-posture/freeze` and every other
+    route ignore the header byte-for-byte; without the header all six answer
+    byte-for-byte as on M32.
+  - DD-052: atomic single-transaction commit of domain effect + command outcome,
+    byte-for-byte replay of committed 200 and writer 409 (even after the act
+    becomes lawful), and zero storage for 401, 422, flat 404, 5xx, commit
+    abort, and house-fault tenancy-context 409.
+  - DD-053: all four command-id refusals write nothing and answer with routine
+    sentences naming nobody and echoing nothing (malformed 422, binding
+    conflict 409, past window 409/404 never applied again, concurrent 409).
+  - Ruling 312: known-ID lookup enforces current operator, tenant, entitlement,
+    bounded retention, worker scrubbing under `spine_app`, and minimal payload.
+"""
+from __future__ import annotations
+
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+import json
+import os
+import subprocess
+import sys
+import threading
+import time
+import unittest
+from unittest.mock import patch
+from uuid import UUID, uuid4
+
+import psycopg
+from fastapi.testclient import TestClient
+from psycopg.conninfo import make_conninfo
+
+from packages.spine import worker
+from packages.spine.api import (
+    console_api,
+    operator_commands as api_operator_commands,
+    session as api_session,
+)
+from packages.spine.api.app import app
+from packages.spine.api.operator_commands import (
+    COMMAND_ID_HEADER,
+    REFUSAL_BINDING_CONFLICT,
+    REFUSAL_CONCURRENT,
+    REFUSAL_MALFORMED_ID,
+    REFUSAL_UNAVAILABLE,
+    REFUSAL_WINDOW_UNAVAILABLE,
+    read_command_id,
+)
+from packages.spine.api.session import SESSION_COOKIE, WitnessedOperator, require_operator
+from packages.spine.tests import db_util
+from packages.spine.tests.test_console_route_guard import (
+    _resolved, unclassifiable_console_shapes,
+)
+from packages.spine.triage import operator_commands as store
+
+
+DECLARED_SIX_ROUTES = {
+    "POST /api/console/cards/{card_id}/handoff-confirmed",
+    "POST /api/console/cards/{card_id}/ratify",
+    "POST /api/console/cards/{card_id}/not-campus",
+    "POST /api/console/stale/{task_id}/resolve",
+    "POST /api/console/cards/{card_id}/audiences/{audience_idx}/discharge",
+    "POST /api/console/notices/{notice_id}/resolve",
+}
+
+
+def command_identifier(at=None) -> str:
+    milliseconds = (
+        time.time_ns() // 1_000_000 if at is None else int(at.timestamp() * 1000)
+    )
+    entropy = uuid4().int & ((1 << 74) - 1)
+    return str(UUID(
+        int=(milliseconds << 80)
+        | (7 << 76)
+        | (2 << 62)
+        | ((entropy >> 62) << 64)
+        | (entropy & ((1 << 62) - 1))
+    ))
+
+
+def _reads_command_id(dependant) -> bool:
+    """True iff `read_command_id` or `X-Command-Id` header sits anywhere in
+    this route's resolved FastAPI dependant tree."""
+    if dependant is None:
+        return False
+    target = COMMAND_ID_HEADER.lower()
+    stack, seen = [dependant], set()
+    while stack:
+        dep = stack.pop()
+        if id(dep) in seen:
+            continue
+        seen.add(id(dep))
+        if dep.call is read_command_id:
+            return True
+        for param in getattr(dep, "header_params", ()) or ():
+            alias = getattr(param, "alias", None) or getattr(param, "name", "")
+            if str(alias).lower() == target:
+                return True
+        stack.extend(getattr(dep, "dependencies", ()) or ())
+    return False
+
+
+def _routes_reading_command_id() -> set[str]:
+    rows, _unknown = _resolved()
+    unclassifiable = unclassifiable_console_shapes()
+    if unclassifiable:
+        raise AssertionError(f"unclassifiable console routes in app: {unclassifiable}")
+    return {key for key, dep, _shape in rows if _reads_command_id(dep)}
+
+
+class OperatorCommandRouteCensus(unittest.TestCase):
+    """DD-051: semantic census over the resolved FastAPI route table (no DB)."""
+
+    def test_exact_six_triage_routes_read_command_id_header(self):
+        rows, _unknown = _resolved()
+        self.assertEqual(unclassifiable_console_shapes(), [])
+        all_keys = {key for key, _dep, _shape in rows}
+        self.assertGreater(len(all_keys), 30, "route walk reached too few routes")
+        self.assertIn("POST /api/console/send-posture/freeze", all_keys)
+        self.assertIn("GET /api/console/commands/{command_id}", all_keys)
+        reading = _routes_reading_command_id()
+        self.assertEqual(
+            reading,
+            DECLARED_SIX_ROUTES,
+            "DD-051 violated: ONLY the six declared triage POST routes may "
+            f"read {COMMAND_ID_HEADER}. Found: {sorted(reading)}",
+        )
+        self.assertNotIn("POST /api/console/send-posture/freeze", reading)
+        self.assertNotIn("GET /api/console/commands/{command_id}", reading)
+
+    def test_census_catches_planted_seventh_route_reading_header(self):
+        from fastapi import Depends
+
+        planted = "/api/console/planted-command-id-probe"
+
+        def _probe(cmd=Depends(read_command_id)) -> dict:
+            return {"ok": bool(cmd)}
+
+        app.add_api_route(planted, _probe, methods=["POST"])
+        try:
+            reading = _routes_reading_command_id()
+            self.assertEqual(reading - DECLARED_SIX_ROUTES, {f"POST {planted}"})
+        finally:
+            app.router.routes[:] = [
+                r for r in app.router.routes if getattr(r, "path", None) != planted
+            ]
+        self.assertEqual(_routes_reading_command_id(), DECLARED_SIX_ROUTES)
+
+    def test_database_unavailability_leaves_outcome_unknown(self):
+        operator = WitnessedOperator(
+            operator_id=str(uuid4()),
+            handle="example-duty-seat",
+            display_name="Example duty seat",
+            tenant_id=str(uuid4()),
+            campus="Example College",
+        )
+        cmd_id = command_identifier()
+        with patch.dict(app.dependency_overrides, {require_operator: lambda: operator}), \
+                patch.dict(os.environ, {
+                    "SPINE_DATABASE_URL": "dbname=example-test",
+                    "SPINE_TENANT_ID": operator.tenant_id,
+                }), \
+                patch("psycopg.connect", side_effect=psycopg.OperationalError):
+            with TestClient(app) as client:
+                post = client.post(
+                    f"/api/console/cards/{uuid4()}/not-campus",
+                    json={"reason": "The building is on the other campus."},
+                    headers={COMMAND_ID_HEADER: cmd_id},
+                )
+                read = client.get(f"/api/console/commands/{cmd_id}")
+        for response in (post, read):
+            with self.subTest(method=response.request.method):
+                self.assertEqual(response.status_code, 503)
+                self.assertEqual(response.headers.get("Cache-Control"), "no-store")
+                self.assertIn("detail", response.json())
+                self.assertNotIn(operator.handle, response.text)
+                self.assertNotIn(cmd_id, response.text)
+
+
+class OperatorCommandDatabase(unittest.TestCase):
+    """Real writers, real seats, real FORCE-RLS, and `spine_app` role."""
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        cls.owner = cls.enterClassContext(psycopg.connect(db_util.DSN, autocommit=True))
+        cls.tenant = str(uuid4())
+        cls.other_tenant = str(uuid4())
+        cls.sign_in_name = "example-roster-seat"
+        cls.colleague_name = "example-second-seat"
+        cls.password = "example-test-password"
+        cls.enterClassContext(patch.dict(os.environ, {
+            "SPINE_DATABASE_URL": make_conninfo(db_util.DSN, options="-c role=spine_app"),
+            "SPINE_TENANT_ID": cls.tenant,
+            "SPINE_SESSION_SECRET": "example-operator-command-fixture",
+        }))
+        cls.owner.execute(
+            "INSERT INTO spine.tenants (tenant_id, slug, display_name, synthetic) "
+            "VALUES (%s, 'example-command-campus', 'Example College', true)",
+            (cls.tenant,),
+        )
+        cls.owner.execute(
+            "INSERT INTO spine.tenants (tenant_id, slug, display_name, synthetic) "
+            "VALUES (%s, 'example-other-campus', 'Other College', true)",
+            (cls.other_tenant,),
+        )
+        cls.owner.execute("SELECT set_config('app.tenant_id', %s, false)", (cls.tenant,))
+        cls.seat = cls._make_seat(cls.tenant, cls.sign_in_name)
+        cls.colleague = cls._make_seat(cls.tenant, cls.colleague_name)
+        cls.owner.execute(
+            "SELECT set_config('app.tenant_id', %s, false)", (cls.other_tenant,),
+        )
+        cls.other_seat = cls._make_seat(cls.other_tenant, "example-other-seat")
+        cls.owner.execute("SELECT set_config('app.tenant_id', %s, false)", (cls.tenant,))
+
+        # Fictional test windows (never a preselected policy).
+        cls.past_from = cls.owner.execute(
+            "SELECT date_trunc('seconds', clock_timestamp()) - interval '3 hours'"
+        ).fetchone()[0]
+        cls.replay_only_from = cls.owner.execute(
+            "SELECT date_trunc('seconds', clock_timestamp()) - interval '30 minutes'"
+        ).fetchone()[0]
+        with cls.owner.cursor() as cur:
+            # 1) Completely expired window (both issue_until and replay_until past).
+            cur.execute(
+                "INSERT INTO spine.operator_command_windows "
+                "(tenant_id, issue_from, issue_until, replay_until, policy_ref) "
+                "VALUES (%s, %s, %s + interval '30 minutes', %s + interval '1 hour', "
+                "'example-test-only-expired-window') RETURNING issue_until, replay_until",
+                (cls.tenant, cls.past_from, cls.past_from, cls.past_from),
+            )
+            expired_end, cls.past_deadline = cur.fetchone()
+            # 2) Replay-only tail window (issue_until past, replay_until still open).
+            cur.execute(
+                "INSERT INTO spine.operator_command_windows "
+                "(tenant_id, issue_from, issue_until, replay_until, previous_issue_until, policy_ref) "
+                "VALUES (%s, %s, %s + interval '10 minutes', clock_timestamp() + interval '20 minutes', "
+                "%s, 'example-test-only-replay-tail-window') RETURNING issue_until, replay_until",
+                (cls.tenant, cls.replay_only_from, cls.replay_only_from, expired_end),
+            )
+            replay_tail_end, cls.replay_tail_deadline = cur.fetchone()
+            # 3) Currently active window (both issue_until and replay_until open).
+            cur.execute(
+                "INSERT INTO spine.operator_command_windows "
+                "(tenant_id, issue_from, issue_until, replay_until, previous_issue_until, policy_ref) "
+                "VALUES (%s, clock_timestamp() - interval '2 minutes', "
+                "clock_timestamp() + interval '10 minutes', clock_timestamp() + interval '15 minutes', "
+                "%s, 'example-test-only-active-window')",
+                (cls.tenant, replay_tail_end),
+            )
+
+    @classmethod
+    def _make_seat(cls, tenant_id: str, handle: str):
+        return cls.owner.execute(
+            "INSERT INTO spine.operators (tenant_id, handle, display_name, password_hash) "
+            "VALUES (%s, %s, 'Example duty seat', crypt(%s, gen_salt('bf'))) "
+            "RETURNING operator_id",
+            (tenant_id, handle, cls.password),
+        ).fetchone()[0]
+
+    def setUp(self):
+        self.owner.execute("SELECT set_config('app.tenant_id', %s, false)", (self.tenant,))
+        self.client = self.enterContext(TestClient(app))
+        self.sign_in(self.client, self.sign_in_name)
+
+    def sign_in(self, client: TestClient, handle: str):
+        response = client.post("/api/console/session/login", json={
+            "handle": handle, "password": self.password,
+        })
+        self.assertEqual(response.status_code, 200, response.text)
+
+    def prepare(self, operation: str, *, audience_idx: int = 0, overlay: str | None = None):
+        card_overlay = (
+            overlay if overlay is not None
+            else ("contact_attempted" if operation == "handoff-confirm" else "none")
+        )
+        card = str(self.owner.execute(
+            "INSERT INTO spine.cards (tenant_id, base, overlay, stale_pending) "
+            "VALUES (%s, 'triaged', %s, %s) RETURNING card_id",
+            (self.tenant, card_overlay, operation == "stale-resolve"),
+        ).fetchone()[0])
+        payload: dict = {"reason": "The light is working again in the east classroom."}
+        meta: dict = {"card_id": card}
+        if operation == "handoff-confirm":
+            path = f"/api/console/cards/{card}/handoff-confirmed"
+        elif operation == "ratify":
+            path = f"/api/console/cards/{card}/ratify"
+            payload.update(
+                issue_class="building-power",
+                entity_ref="example-east-classroom",
+                urgency="routine",
+                safety_adjacent=False,
+            )
+        elif operation == "not-campus":
+            path = f"/api/console/cards/{card}/not-campus"
+        elif operation == "stale-resolve":
+            task = str(self.owner.execute(
+                "INSERT INTO spine.escalation_tasks (tenant_id, card_id, kind) "
+                "VALUES (%s, %s, 'waiting_card') RETURNING task_id",
+                (self.tenant, card),
+            ).fetchone()[0])
+            path = f"/api/console/stale/{task}/resolve"
+            meta["task_id"] = task
+        else:
+            self.owner.execute(
+                "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx) "
+                "VALUES (%s, %s, %s)",
+                (self.tenant, card, audience_idx),
+            )
+            if operation == "audience-discharge":
+                path = f"/api/console/cards/{card}/audiences/{audience_idx}/discharge"
+                meta["audience_idx"] = audience_idx
+            else:
+                approval = self.owner.execute(
+                    "INSERT INTO spine.approvals (tenant_id, card_id, approver_ref, reason, "
+                    "rendering_hash, artifact) VALUES (%s, %s, %s, %s, %s, '{}') "
+                    "RETURNING approval_id",
+                    (self.tenant, card, self.sign_in_name, payload["reason"], b"\x00"),
+                ).fetchone()[0]
+                notice = str(self.owner.execute(
+                    "INSERT INTO spine.notices (tenant_id, card_id, audience_idx, state, "
+                    "owner_ref, approval_id, expiry) VALUES (%s, %s, %s, 'notice_active', "
+                    "'example-facilities', %s, clock_timestamp() + interval '1 hour') "
+                    "RETURNING notice_id",
+                    (self.tenant, card, audience_idx, approval),
+                ).fetchone()[0])
+                path = f"/api/console/notices/{notice}/resolve"
+                meta["notice_id"] = notice
+        return path, payload, meta
+
+    def effects(self, operation: str, card_id: str) -> int:
+        if operation == "handoff-confirm":
+            return self.owner.execute(
+                "SELECT count(*) FROM spine.event_staging WHERE tenant_id = %s "
+                "AND card_id = %s AND literal = 'redirect.handoff_confirmed'",
+                (self.tenant, card_id),
+            ).fetchone()[0]
+        if operation == "ratify":
+            return self.owner.execute(
+                "SELECT count(*) FROM spine.event_staging WHERE tenant_id = %s AND card_id = %s "
+                "AND literal IN ('claim.ratified', 'claim.reratified')",
+                (self.tenant, card_id),
+            ).fetchone()[0]
+        if operation == "not-campus":
+            return self.owner.execute(
+                "SELECT count(*) FROM spine.cards WHERE tenant_id = %s AND card_id = %s "
+                "AND base = 'closed_not_campus'",
+                (self.tenant, card_id),
+            ).fetchone()[0]
+        if operation == "stale-resolve":
+            return self.owner.execute(
+                "SELECT count(*) FROM spine.escalation_tasks WHERE tenant_id = %s AND card_id = %s "
+                "AND resolved_by IS NOT NULL",
+                (self.tenant, card_id),
+            ).fetchone()[0]
+        if operation == "audience-discharge":
+            return self.owner.execute(
+                "SELECT count(*) FROM spine.audiences WHERE tenant_id = %s AND card_id = %s "
+                "AND status = 'discharged'",
+                (self.tenant, card_id),
+            ).fetchone()[0]
+        return self.owner.execute(
+            "SELECT count(*) FROM spine.notices WHERE tenant_id = %s AND card_id = %s "
+            "AND state = 'notice_resolved'",
+            (self.tenant, card_id),
+        ).fetchone()[0]
+
+    def stored_command(self, cmd_id: str):
+        return self.owner.execute(
+            "SELECT operator_id, card_id, operation, state, response_status, "
+            "response_body, scrubbed_at "
+            "FROM spine.operator_commands WHERE tenant_id = %s AND command_id = %s",
+            (self.tenant, cmd_id),
+        ).fetchone()
+
+    def test_all_six_triage_routes_with_and_without_command_id(self):
+        with psycopg.connect(os.environ["SPINE_DATABASE_URL"], autocommit=True) as role:
+            self.assertEqual(role.execute("SELECT current_user").fetchone()[0], "spine_app")
+
+        for operation in (
+            "handoff-confirm", "ratify", "not-campus",
+            "stale-resolve", "audience-discharge", "notice-resolve",
+        ):
+            with self.subTest(operation=operation):
+                # 1) With command ID: applies once, replays byte-for-byte, recovers by ID.
+                path, payload, meta = self.prepare(operation)
+                cmd_id = command_identifier()
+                first = self.client.post(
+                    path, json=payload, headers={COMMAND_ID_HEADER: cmd_id},
+                )
+                self.assertEqual(first.status_code, 200, first.text)
+                self.assertEqual(first.headers.get("Cache-Control"), "no-store")
+                self.assertEqual(self.effects(operation, meta["card_id"]), 1)
+
+                replay = self.client.post(
+                    path, json=payload, headers={COMMAND_ID_HEADER: cmd_id},
+                )
+                self.assertEqual(replay.status_code, 200)
+                self.assertEqual(replay.content, first.content)
+                self.assertEqual(self.effects(operation, meta["card_id"]), 1)
+
+                known = self.client.get(f"/api/console/commands/{cmd_id}")
+                self.assertEqual(known.status_code, 200, known.text)
+                self.assertEqual(known.headers.get("Cache-Control"), "no-store")
+                self.assertEqual(known.json(), {
+                    "command_id": cmd_id,
+                    "card_id": meta["card_id"],
+                    "operation": operation,
+                    "state": "committed",
+                })
+                # Ruling 312: lookup never discloses reasons, claims, or other operators.
+                self.assertNotIn(payload["reason"], known.text)
+
+                # 2) Without command ID: answers byte-for-byte as on M32, stores nothing.
+                before_count = self.owner.execute(
+                    "SELECT count(*) FROM spine.operator_commands WHERE tenant_id = %s",
+                    (self.tenant,),
+                ).fetchone()[0]
+                d_path, d_payload, d_meta = self.prepare(operation)
+                direct = self.client.post(d_path, json=d_payload)
+                self.assertEqual(direct.status_code, 200, direct.text)
+                self.assertEqual(self.effects(operation, d_meta["card_id"]), 1)
+                after_count = self.owner.execute(
+                    "SELECT count(*) FROM spine.operator_commands WHERE tenant_id = %s",
+                    (self.tenant,),
+                ).fetchone()[0]
+                self.assertEqual(after_count, before_count)
+
+    def test_dd051_freeze_and_other_routes_ignore_command_id_header(self):
+        before_count = self.owner.execute(
+            "SELECT count(*) FROM spine.operator_commands WHERE tenant_id = %s",
+            (self.tenant,),
+        ).fetchone()[0]
+        expired_id = command_identifier(self.past_from)
+        # DD-051: /api/console/send-posture/freeze FIRST! Even a malformed or
+        # expired command-id header MUST NEVER refuse the stop.
+        for label, headers in (
+            ("no-header", {}),
+            ("valid-uuidv7", {COMMAND_ID_HEADER: command_identifier()}),
+            ("malformed", {COMMAND_ID_HEADER: "not-a-valid-command-id"}),
+            ("expired", {COMMAND_ID_HEADER: expired_id}),
+        ):
+            with self.subTest(case=label):
+                stop = self.client.post(
+                    "/api/console/send-posture/freeze",
+                    json={"reason": f"Stopping sends ({label})."},
+                    headers=headers,
+                )
+                self.assertEqual(stop.status_code, 200, stop.text)
+                self.assertTrue(stop.json()["frozen_for_campus"])
+                posture = self.client.get("/api/console/send-posture", headers=headers)
+                self.assertEqual(posture.status_code, 200)
+                self.assertTrue(posture.json()["frozen_for_campus"])
+                lift = self.client.post(
+                    "/api/console/send-posture/freeze/lift",
+                    json={"reason": f"Lifting test freeze ({label})."},
+                    headers=headers,
+                )
+                self.assertEqual(lift.status_code, 200, lift.text)
+                self.assertFalse(lift.json()["frozen_for_campus"])
+        after_count = self.owner.execute(
+            "SELECT count(*) FROM spine.operator_commands WHERE tenant_id = %s",
+            (self.tenant,),
+        ).fetchone()[0]
+        self.assertEqual(after_count, before_count)
+
+    def test_dd052_writer_409_committed_and_replayed_even_after_act_becomes_lawful(self):
+        # Card is `engaged` (not `contact_attempted`), so handoff-confirm refuses 409.
+        path, payload, meta = self.prepare("handoff-confirm", overlay="engaged")
+        first_id = command_identifier()
+        refusal = self.client.post(
+            path, json=payload, headers={COMMAND_ID_HEADER: first_id},
+        )
+        self.assertEqual(refusal.status_code, 409, refusal.text)
+        self.assertEqual(self.effects("handoff-confirm", meta["card_id"]), 0)
+
+        known = self.client.get(f"/api/console/commands/{first_id}")
+        self.assertEqual(known.status_code, 200, known.text)
+        self.assertEqual(known.json(), {
+            "command_id": first_id,
+            "card_id": meta["card_id"],
+            "operation": "handoff-confirm",
+            "state": "refused",
+        })
+
+        # Now move the card to `contact_attempted` so handoff-confirm IS lawful!
+        self.owner.execute(
+            "UPDATE spine.cards SET overlay = 'contact_attempted' "
+            "WHERE tenant_id = %s AND card_id = %s",
+            (self.tenant, meta["card_id"]),
+        )
+
+        # Repeat with the SAME command ID: MUST replay the original 409 byte-for-byte
+        # and NEVER apply the act in the new state she did not see!
+        replay = self.client.post(
+            path, json=payload, headers={COMMAND_ID_HEADER: first_id},
+        )
+        self.assertEqual(replay.status_code, 409)
+        self.assertEqual(replay.content, refusal.content)
+        self.assertEqual(self.effects("handoff-confirm", meta["card_id"]), 0)
+        overlay = self.owner.execute(
+            "SELECT overlay FROM spine.cards WHERE tenant_id = %s AND card_id = %s",
+            (self.tenant, meta["card_id"]),
+        ).fetchone()[0]
+        self.assertEqual(overlay, "contact_attempted")
+
+        # A fresh attempt with a NEW command ID applies lawfully.
+        second_id = command_identifier()
+        ok = self.client.post(
+            path, json=payload, headers={COMMAND_ID_HEADER: second_id},
+        )
+        self.assertEqual(ok.status_code, 200, ok.text)
+        self.assertEqual(self.effects("handoff-confirm", meta["card_id"]), 1)
+
+    def test_dd052_nothing_stored_for_401_422_flat_404_abort_and_tenancy_fault_409(self):
+        # 1) 401 (no session) -> stored nowhere.
+        anon = self.enterContext(TestClient(app))
+        id_401 = command_identifier()
+        r401 = anon.post(
+            f"/api/console/cards/{uuid4()}/not-campus",
+            json={"reason": "Not ours."},
+            headers={COMMAND_ID_HEADER: id_401},
+        )
+        self.assertEqual(r401.status_code, 401)
+        self.assertIsNone(self.stored_command(id_401))
+
+        # 2) 422 (invalid body & whitespace-only discharge reason) -> stored nowhere.
+        path_d, _p, meta_d = self.prepare("audience-discharge")
+        id_422_body = command_identifier()
+        r422_body = self.client.post(
+            path_d, json={"reason": ""}, headers={COMMAND_ID_HEADER: id_422_body},
+        )
+        self.assertEqual(r422_body.status_code, 422)
+        self.assertIsNone(self.stored_command(id_422_body))
+
+        id_422_ws = command_identifier()
+        r422_ws = self.client.post(
+            path_d, json={"reason": "   "}, headers={COMMAND_ID_HEADER: id_422_ws},
+        )
+        self.assertEqual(r422_ws.status_code, 422)
+        self.assertIsNone(self.stored_command(id_422_ws))
+
+        # 3) Flat 404 (missing card / notice / audience / task) -> stored nowhere.
+        for missing_path, body in (
+            (f"/api/console/cards/{uuid4()}/handoff-confirmed", {"reason": "Check."}),
+            (f"/api/console/cards/{uuid4()}/audiences/0/discharge", {"reason": "Check."}),
+            (f"/api/console/notices/{uuid4()}/resolve", {"reason": "Check."}),
+            (f"/api/console/stale/{uuid4()}/resolve", {"reason": "Check."}),
+        ):
+            id_404 = command_identifier()
+            r404 = self.client.post(
+                missing_path, json=body, headers={COMMAND_ID_HEADER: id_404},
+            )
+            self.assertEqual(r404.status_code, 404, missing_path)
+            self.assertIsNone(self.stored_command(id_404))
+
+        # 4) Abort at commit -> stored nowhere, retry with same ID succeeds!
+        path_h, payload_h, meta_h = self.prepare("handoff-confirm")
+        id_abort = command_identifier()
+
+        class AbortBeforeCommit:
+            def __init__(self, conn):
+                self.conn = conn
+                self.depth = 0
+
+            def __getattr__(self, name):
+                return getattr(self.conn, name)
+
+            @contextmanager
+            def transaction(self):
+                self.depth += 1
+                try:
+                    with self.conn.transaction():
+                        yield
+                        if self.depth == 1:
+                            raise psycopg.errors.SerializationFailure("simulated commit abort")
+                finally:
+                    self.depth -= 1
+
+        real_conn = console_api._conn
+
+        @contextmanager
+        def aborting_conn():
+            with real_conn() as conn:
+                yield AbortBeforeCommit(conn)
+
+        with patch.object(console_api, "_conn", aborting_conn):
+            r_abort = self.client.post(
+                path_h, json=payload_h, headers={COMMAND_ID_HEADER: id_abort},
+            )
+        # console_api._conn() turns SerializationFailure into 409 without storing!
+        self.assertEqual(r_abort.status_code, 409)
+        self.assertIsNone(self.stored_command(id_abort))
+        self.assertEqual(self.effects("handoff-confirm", meta_h["card_id"]), 0)
+        # Same ID now succeeds because nothing was committed or stored.
+        r_retry = self.client.post(
+            path_h, json=payload_h, headers={COMMAND_ID_HEADER: id_abort},
+        )
+        self.assertEqual(r_retry.status_code, 200, r_retry.text)
+        self.assertEqual(self.effects("handoff-confirm", meta_h["card_id"]), 1)
+
+        # 5) House-fault tenancy-context 409 -> stored NOWHERE!
+        path_t, payload_t, meta_t = self.prepare("handoff-confirm")
+        id_house_409 = command_identifier()
+
+        @contextmanager
+        def unset_tenant_conn():
+            conn = psycopg.connect(os.environ["SPINE_DATABASE_URL"], autocommit=True)
+            try:
+                # Deliberately do NOT set app.tenant_id (house fault).
+                yield conn
+            finally:
+                conn.close()
+
+        with patch.object(console_api, "_conn", unset_tenant_conn):
+            r_house = self.client.post(
+                path_t, json=payload_t, headers={COMMAND_ID_HEADER: id_house_409},
+            )
+        self.assertEqual(r_house.status_code, 409, r_house.text)
+        self.assertIsNone(self.stored_command(id_house_409))
+        self.assertEqual(self.effects("handoff-confirm", meta_t["card_id"]), 0)
+        # Retry once house tenant context is healthy: succeeds with same ID!
+        r_healed = self.client.post(
+            path_t, json=payload_t, headers={COMMAND_ID_HEADER: id_house_409},
+        )
+        self.assertEqual(r_healed.status_code, 200, r_healed.text)
+        self.assertEqual(self.effects("handoff-confirm", meta_t["card_id"]), 1)
+
+    def test_dd053_all_four_command_id_refusals_write_nothing_and_echo_nothing(self):
+        # (1) Malformed command ID -> 422, routine sentence, echoes nothing, writes nothing.
+        path, payload, meta = self.prepare("not-campus")
+        sentinel_bad = "bad-id-sentinel-xyz99"
+        for bad_val in (
+            sentinel_bad,
+            "",
+            "   ",
+            str(uuid4()),  # UUIDv4, not UUIDv7
+            "00000000-0000-0000-0000-000000000000",
+            command_identifier().replace("-", ""),  # non-canonical 32-hex
+        ):
+            with self.subTest(bad_id=bad_val):
+                r = self.client.post(
+                    path, json=payload, headers={COMMAND_ID_HEADER: bad_val},
+                )
+                self.assertEqual(r.status_code, 422)
+                self.assertEqual(r.json(), {"detail": REFUSAL_MALFORMED_ID})
+                self.assertNotIn(sentinel_bad, r.text)
+                self.assertNotIn(self.sign_in_name, r.text)
+        # Duplicate headers -> malformed 422.
+        r_dup = self.client.post(
+            path,
+            json=payload,
+            headers=[(COMMAND_ID_HEADER, command_identifier()),
+                     (COMMAND_ID_HEADER, command_identifier())],
+        )
+        self.assertEqual(r_dup.status_code, 422)
+        self.assertEqual(r_dup.json(), {"detail": REFUSAL_MALFORMED_ID})
+        self.assertEqual(self.effects("not-campus", meta["card_id"]), 0)
+
+        # (2) Same ID reused for another route, target, or request body -> 409, writes nothing.
+        cmd_id = command_identifier()
+        ok = self.client.post(path, json=payload, headers={COMMAND_ID_HEADER: cmd_id})
+        self.assertEqual(ok.status_code, 200, ok.text)
+
+        # Different body
+        body_sentinel = "body-secret-sentinel-77"
+        diff_body = self.client.post(
+            path,
+            json={"reason": body_sentinel},
+            headers={COMMAND_ID_HEADER: cmd_id},
+        )
+        self.assertEqual(diff_body.status_code, 409)
+        self.assertEqual(diff_body.json(), {"detail": REFUSAL_BINDING_CONFLICT})
+        self.assertNotIn(body_sentinel, diff_body.text)
+        self.assertNotIn(self.sign_in_name, diff_body.text)
+
+        # Different target (another card)
+        other_path, other_payload, other_meta = self.prepare("not-campus")
+        diff_target = self.client.post(
+            other_path, json=payload, headers={COMMAND_ID_HEADER: cmd_id},
+        )
+        self.assertEqual(diff_target.status_code, 409)
+        self.assertEqual(diff_target.json(), {"detail": REFUSAL_BINDING_CONFLICT})
+        self.assertEqual(self.effects("not-campus", other_meta["card_id"]), 0)
+
+        # Different route (ratify instead of not-campus)
+        ratify_path, ratify_payload, ratify_meta = self.prepare("ratify")
+        diff_route = self.client.post(
+            ratify_path, json=ratify_payload, headers={COMMAND_ID_HEADER: cmd_id},
+        )
+        self.assertEqual(diff_route.status_code, 409)
+        self.assertEqual(diff_route.json(), {"detail": REFUSAL_BINDING_CONFLICT})
+        self.assertEqual(self.effects("ratify", ratify_meta["card_id"]), 0)
+
+        # (3) Same ID past its retention window (and replay-only tail for new ID).
+        past_path, past_payload, past_meta = self.prepare("ratify")
+        expired_id = command_identifier(self.past_from)
+        self.owner.execute(
+            "INSERT INTO spine.operator_commands "
+            "(tenant_id, command_id, operator_id, card_id, operation, "
+            "request_digest, state, response_status, response_body, expires_at) "
+            "VALUES (%s, %s, %s, %s, 'ratify', %s, 'committed', 200, '{}'::jsonb, %s)",
+            (self.tenant, expired_id, self.seat, past_meta["card_id"],
+             b"\x00" * 32, self.past_deadline),
+        )
+        r_exp_get = self.client.get(f"/api/console/commands/{expired_id}")
+        self.assertEqual(r_exp_get.status_code, 404)
+        self.assertEqual(r_exp_get.json(), {"detail": REFUSAL_UNAVAILABLE})
+        r_exp_post = self.client.post(
+            past_path, json=past_payload, headers={COMMAND_ID_HEADER: expired_id},
+        )
+        self.assertEqual(r_exp_post.status_code, 409)
+        self.assertEqual(r_exp_post.json(), {"detail": REFUSAL_WINDOW_UNAVAILABLE})
+        self.assertNotIn(expired_id, r_exp_post.text)
+        self.assertNotIn(self.sign_in_name, r_exp_post.text)
+        self.assertEqual(self.effects("ratify", past_meta["card_id"]), 0)
+
+        # Worker scrubs expired association as `spine_app` (no DELETE, no SECURITY DEFINER).
+        with api_session._conn() as app_conn:
+            expire_report = worker._expire(app_conn, tenant_id=self.tenant)
+        self.assertEqual(expire_report.get("operator_commands_expired"), 1)
+        scrubbed = self.stored_command(expired_id)
+        self.assertEqual(scrubbed[:6], (None, None, None, "expired", None, None))
+        self.assertIsNotNone(scrubbed[6])
+
+        # After scrub, the expired ID is STILL refused and NEVER applied again!
+        r_after_scrub = self.client.post(
+            past_path, json=past_payload, headers={COMMAND_ID_HEADER: expired_id},
+        )
+        self.assertEqual(r_after_scrub.status_code, 409)
+        self.assertEqual(r_after_scrub.json(), {"detail": REFUSAL_WINDOW_UNAVAILABLE})
+        self.assertEqual(self.effects("ratify", past_meta["card_id"]), 0)
+
+        # Replay-only tail: a brand-new ID from a closed issue window is refused.
+        tail_new_id = command_identifier(self.replay_only_from)
+        r_tail_new = self.client.post(
+            past_path, json=past_payload, headers={COMMAND_ID_HEADER: tail_new_id},
+        )
+        self.assertEqual(r_tail_new.status_code, 409)
+        self.assertEqual(r_tail_new.json(), {"detail": REFUSAL_WINDOW_UNAVAILABLE})
+        self.assertEqual(self.effects("ratify", past_meta["card_id"]), 0)
+
+        # (4) Second concurrent request under the same command ID at the same moment -> 409!
+        conc_path, conc_payload, conc_meta = self.prepare("handoff-confirm")
+        conc_id = command_identifier()
+        entered_writer = threading.Event()
+        release_writer = threading.Event()
+        real_confirm = console_api.confirm_handoff
+
+        def slow_confirm(conn, **kwargs):
+            entered_writer.set()
+            if not release_writer.wait(10):
+                raise AssertionError("concurrent request never completed")
+            return real_confirm(conn, **kwargs)
+
+        second_client = self.enterContext(TestClient(app))
+        self.sign_in(second_client, self.sign_in_name)
+        with patch.object(console_api, "confirm_handoff", side_effect=slow_confirm), \
+                ThreadPoolExecutor(2) as pool:
+            first_fut = pool.submit(
+                self.client.post,
+                conc_path,
+                json=conc_payload,
+                headers={COMMAND_ID_HEADER: conc_id},
+            )
+            try:
+                self.assertTrue(entered_writer.wait(10))
+                second_resp = pool.submit(
+                    second_client.post,
+                    conc_path,
+                    json=conc_payload,
+                    headers={COMMAND_ID_HEADER: conc_id},
+                ).result(timeout=10)
+            finally:
+                release_writer.set()
+            first_resp = first_fut.result(timeout=10)
+
+        self.assertEqual(first_resp.status_code, 200, first_resp.text)
+        self.assertEqual(second_resp.status_code, 409, second_resp.text)
+        self.assertEqual(second_resp.json(), {"detail": REFUSAL_CONCURRENT})
+        self.assertNotIn(self.sign_in_name, second_resp.text)
+        self.assertNotIn(conc_id, second_resp.text)
+        self.assertEqual(self.effects("handoff-confirm", conc_meta["card_id"]), 1)
+
+        # Once the first finishes, a sequential retry replays 200 byte-for-byte.
+        after_resp = self.client.post(
+            conc_path, json=conc_payload, headers={COMMAND_ID_HEADER: conc_id},
+        )
+        self.assertEqual(after_resp.status_code, 200)
+        self.assertEqual(after_resp.content, first_resp.content)
+        self.assertEqual(self.effects("handoff-confirm", conc_meta["card_id"]), 1)
+
+    def test_owner_entitlement_revocation_and_db_guards(self):
+        path, payload, meta = self.prepare("not-campus")
+        cmd_id = command_identifier()
+        self.assertEqual(
+            self.client.post(path, json=payload, headers={COMMAND_ID_HEADER: cmd_id}).status_code,
+            200,
+        )
+        # Completed card remains readable to its submitting operator (ruling 312).
+        self.assertEqual(self.client.get(f"/api/console/commands/{cmd_id}").status_code, 200)
+
+        # Colleague cannot look up or replay someone else's command ID.
+        colleague = self.enterContext(TestClient(app))
+        self.sign_in(colleague, self.colleague_name)
+        r_col_get = colleague.get(f"/api/console/commands/{cmd_id}")
+        self.assertEqual(r_col_get.status_code, 404)
+        self.assertEqual(r_col_get.json(), {"detail": REFUSAL_UNAVAILABLE})
+        r_col_post = colleague.post(
+            path, json=payload, headers={COMMAND_ID_HEADER: cmd_id},
+        )
+        self.assertEqual(r_col_post.status_code, 404)
+        self.assertEqual(r_col_post.json(), {"detail": REFUSAL_UNAVAILABLE})
+
+        # Deactivated seat is refused 401 on lookup and submit.
+        self.owner.execute(
+            "UPDATE spine.operators SET active = false WHERE operator_id = %s",
+            (self.seat,),
+        )
+        try:
+            self.assertEqual(
+                self.client.get(f"/api/console/commands/{cmd_id}").status_code, 401,
+            )
+            self.assertEqual(
+                self.client.post(
+                    path, json=payload, headers={COMMAND_ID_HEADER: cmd_id},
+                ).status_code,
+                401,
+            )
+        finally:
+            self.owner.execute(
+                "UPDATE spine.operators SET active = true WHERE operator_id = %s",
+                (self.seat,),
+            )
+
+        # `spine_app` cannot register windows or mutate/delete live command outcomes.
+        with api_session._conn() as app_conn:
+            with self.assertRaises(psycopg.errors.InsufficientPrivilege):
+                app_conn.execute(
+                    "INSERT INTO spine.operator_command_windows "
+                    "(tenant_id, issue_from, issue_until, replay_until, policy_ref) "
+                    "VALUES (%s, clock_timestamp() + interval '1 day', "
+                    "clock_timestamp() + interval '2 days', "
+                    "clock_timestamp() + interval '3 days', 'forged')",
+                    (self.tenant,),
+                )
+            with self.assertRaises(psycopg.errors.CheckViolation):
+                app_conn.execute(
+                    "UPDATE spine.operator_commands SET state = 'refused' "
+                    "WHERE tenant_id = %s AND command_id = %s",
+                    (self.tenant, cmd_id),
+                )
+
+    def test_lost_commit_acknowledgment_and_subprocess_exit_recovery(self):
+        # 1) Lost commit ack AFTER real PostgreSQL commit -> 503 unknown, then recover + replay!
+        path, payload, meta = self.prepare("handoff-confirm")
+        cmd_id = command_identifier()
+
+        class LostCommitAck:
+            def __init__(self, conn):
+                self.conn = conn
+                self.depth = 0
+
+            def __getattr__(self, name):
+                return getattr(self.conn, name)
+
+            @contextmanager
+            def transaction(self):
+                self.depth += 1
+                try:
+                    with self.conn.transaction():
+                        yield
+                    if self.depth == 1:
+                        raise psycopg.OperationalError("connection dropped after COMMIT")
+                finally:
+                    self.depth -= 1
+
+        real_conn = console_api._conn
+
+        @contextmanager
+        def lost_ack_conn():
+            with real_conn() as conn:
+                yield LostCommitAck(conn)
+
+        with patch.object(console_api, "_conn", lost_ack_conn):
+            r_lost = self.client.post(
+                path, json=payload, headers={COMMAND_ID_HEADER: cmd_id},
+            )
+        self.assertEqual(r_lost.status_code, 503)
+        self.assertEqual(self.effects("handoff-confirm", meta["card_id"]), 1)
+
+        known = self.client.get(f"/api/console/commands/{cmd_id}")
+        self.assertEqual(known.status_code, 200)
+        self.assertEqual(known.json()["state"], "committed")
+
+        replay = self.client.post(
+            path, json=payload, headers={COMMAND_ID_HEADER: cmd_id},
+        )
+        self.assertEqual(replay.status_code, 200)
+        self.assertEqual(replay.json(), {
+            "card_id": meta["card_id"],
+            "overlay": "handoff_confirmed",
+            "by": self.sign_in_name,
+        })
+        self.assertEqual(self.effects("handoff-confirm", meta["card_id"]), 1)
+
+        # 2) Subprocess exits cleanly after commit without returning a reply to parent.
+        p_path, p_payload, p_meta = self.prepare("handoff-confirm")
+        p_cmd_id = command_identifier()
+        child = subprocess.run(
+            [sys.executable, "-B", "-c", """
+import json
+import sys
+from fastapi.testclient import TestClient
+from packages.spine.api.app import app
+from packages.spine.api.operator_commands import COMMAND_ID_HEADER
+from packages.spine.api.session import SESSION_COOKIE
+data = json.load(sys.stdin)
+with TestClient(app) as client:
+    client.cookies.set(SESSION_COOKIE, data["session"])
+    r = client.post(data["path"], json=data["payload"],
+                    headers={COMMAND_ID_HEADER: data["command_id"]})
+    sys.exit(0 if r.status_code == 200 else 1)
+"""],
+            input=json.dumps({
+                "path": p_path,
+                "payload": p_payload,
+                "command_id": p_cmd_id,
+                "session": self.client.cookies.get(SESSION_COOKIE),
+            }),
+            text=True,
+            capture_output=True,
+            timeout=30,
+        )
+        self.assertEqual(child.returncode, 0, child.stderr)
+        self.assertEqual(child.stdout, "")
+        recovered = self.client.get(f"/api/console/commands/{p_cmd_id}")
+        self.assertEqual(recovered.status_code, 200, recovered.text)
+        self.assertEqual(recovered.json()["state"], "committed")
+        replayed = self.client.post(
+            p_path, json=p_payload, headers={COMMAND_ID_HEADER: p_cmd_id},
+        )
+        self.assertEqual(replayed.status_code, 200, replayed.text)
+        self.assertEqual(self.effects("handoff-confirm", p_meta["card_id"]), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

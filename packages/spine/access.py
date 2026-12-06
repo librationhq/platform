@@ -189,6 +189,9 @@ _NONE = {
         "notice id, state, a count (notify/lifecycle.py:404-409)",
     "POST /api/console/notices/{notice_id}/resolve":
         "notice id, state, a count (notify/lifecycle.py:404-409)",
+    "GET /api/console/commands/{command_id}":
+        "command id, card id, operation and outcome class only; no person, "
+        "report text, claims or reasons (api/operator_commands.py:known_outcome)",
     "POST /api/console/notices/{notice_id}/approve":
         f"approval id, state, seat ({_C}:1855)",
     "POST /api/console/notices/{notice_id}/reject":
