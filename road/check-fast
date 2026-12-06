@@ -44,6 +44,7 @@ CAPS = {"AGENTS.md": 80, "CLAUDE.md": 80, "3_Engineering.md": 300, "REVIEW.md": 
 ENTRY = ("AGENTS.md", "CLAUDE.md")
 PII_ROW, PINS_ROW = "pii-lint", "canon-pins"
 CARD = "import sys; sys.path.insert(0, 'evals'); import run_evals; sys.exit(0 if run_evals.run_card_guard() else 1)"
+ROAD_TEST_WALL_CLASSES = frozenset({"WALL-RULE", "WALL-CHECKS", "WALL-LAW"})
 ROAD_TEST_PREFIXES = ("road", ".github", "evals")
 ROAD_TEST_FILES = frozenset({
     "agents.md",
@@ -54,6 +55,17 @@ ROAD_TEST_FILES = frozenset({
     "approval.md",
     "goal.md",
     "1_vision.md",
+})
+ROAD_TEST_EXTRA_FILES = frozenset({
+    "packages/spine/pyproject.toml",
+    "tools/runner_shadow_test.py",
+    "tools/runner_observation_test.py",
+    "tools/runner_observation.py",
+    "tools/runner_shadow.py",
+    "db/apply_harness.py",
+    "packages/spine/tests/db_util.py",
+    "packages/spine/tests/test_pii.py",
+    "packages/spine/tests/test_fictional_register.py",
 })
 ROAD_TESTS_SKIPPED = "skipped (no road/workflow/law paths changed; runs unconditionally on push to main)"
 
@@ -73,15 +85,15 @@ def road_tests(tree):
                   and n[5:-3].replace("_", "a").isalnum())
 
 
-def needs_road_tests(changes, *, event_name=None, force=False):
+def needs_road_tests(changes, *, event_name=None, force=False, tree=None):
     """Whether `road/test_*.py` must run for this change. Fails closed when the change inventory is missing,
-    empty, or malformed; runs unconditionally on `push` or when forced."""
+    empty, or malformed, or when `road/path_map.toml` cannot be loaded; runs unconditionally on `push` or when forced."""
     if force:
         return True
     event = os.environ.get("GITHUB_EVENT_NAME") if event_name is None else event_name
     if isinstance(event, str) and event.strip().lower() == "push":
         return True
-    if changes is None or isinstance(changes, Exception):
+    if changes is None or isinstance(changes, (Exception, str, bytes)):
         return True
     try:
         items = list(changes)
@@ -89,21 +101,31 @@ def needs_road_tests(changes, *, event_name=None, force=False):
         return True
     if not items:
         return True
+    try:
+        map_path = os.path.join(tree, "road", "path_map.toml") if tree is not None else None
+        path_map = tier.load_map(map_path)
+    except Exception:
+        return True
     for item in items:
-        try:
-            _status, path = item
-        except (TypeError, ValueError):
+        if not isinstance(item, (tuple, list)) or len(item) != 2:
             return True
-        if not isinstance(path, str):
+        status, path = item
+        if not isinstance(status, str) or not status.strip():
             return True
-        norm = tier._norm(path.replace("\\", "/"))
-        if norm is None:
+        if not isinstance(path, str) or not path.strip():
+            return True
+        cleaned = path.replace("\\", "/")
+        norm = tier._norm(cleaned)
+        if not norm or not norm.strip():
             return True
         try:
             folded = tier.fold(norm)
-        except tier.PortableNameError:
+            klass = tier.measure(cleaned, path_map)[0]
+        except Exception:
             return True
-        if folded in ROAD_TEST_FILES:
+        if klass in ROAD_TEST_WALL_CLASSES:
+            return True
+        if folded in ROAD_TEST_FILES or folded in ROAD_TEST_EXTRA_FILES:
             return True
         if any(folded == prefix or folded.startswith(prefix + "/") for prefix in ROAD_TEST_PREFIXES):
             return True
@@ -474,7 +496,7 @@ def main(argv=None):
     lean = suite.no_database(tree)
     pii = [m for label, cmd in rows["checks"] if label == PII_ROW for m in suite.row_modules(cmd) if m in lean]
     pins = [shlex.split(cmd) for label, cmd in rows["gates"] if label == PINS_ROW]
-    run_road = needs_road_tests(found[1], force=a.force_road_tests)
+    run_road = needs_road_tests(found[1], force=a.force_road_tests, tree=tree)
     cpus = os.cpu_count() or 2
     road_budget = road_workers(cpus) if run_road else 0
     with concurrent.futures.ThreadPoolExecutor(1) as pool:  # the tests run while the short checks do
