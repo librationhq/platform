@@ -133,6 +133,7 @@ import typing
 import unittest
 import uuid
 import weakref
+import xml.parsers.expat as _xml_expat
 from collections.abc import (
     AsyncGenerator,
     AsyncIterator,
@@ -325,6 +326,9 @@ ENROLLED_HTML_ROUTES: frozenset[tuple[str, str]] = frozenset({
 })
 
 HTML_MEDIA_TYPES: frozenset[str] = frozenset({"text/html", "application/xhtml+xml"})
+XHTML_NAMESPACE: str = "http://www.w3.org/1999/xhtml"
+XML_MEDIA_TYPES: frozenset[str] = frozenset({"application/xml", "text/xml"})
+_XML_NS_SEP: str = "\x1f"
 MACHINE_PATH_PREFIXES: tuple[str, ...] = ("/api/", "/webhooks/")
 MACHINE_EXACT_PATHS: frozenset[str] = frozenset({"/healthz"})
 SPA_CATCHALL_PATH = "/{spa_path:path}"
@@ -1050,6 +1054,7 @@ _SAFE_STATE_CONTAINER_TYPES: frozenset[type] = frozenset({
     collections.deque,
 })
 _OPAQUE_HOLDER_FORBIDDEN = object()
+_HTTP_TOKEN_RE = re.compile(r"^[!#$%&'*+\-.^_`|~0-9a-zA-Z]+$")
 _VALID_MIME_ESSENCE_RE = re.compile(r"^[!#$%&'*+\-.^_`|~0-9a-zA-Z]+/[!#$%&'*+\-.^_`|~0-9a-zA-Z]+$")
 
 FIXTURE_SPA_INDEX = (
@@ -1065,28 +1070,232 @@ class _FictionalXhtmlResponse(Response):
 _FictionalXhtmlAlias = typing.TypeAliasType("_FictionalXhtmlAlias", _FictionalXhtmlResponse)
 
 
-def is_html(media_type: str | None) -> bool:
+class _UnsafeXmlDetected(Exception):
+    """Sentinel raised inside expat callbacks to abort immediately on XHTML or unsafe XML constructs."""
+
+
+def _extract_valid_mime_essence(media_type: object) -> str | None:
+    """Return normalized `type/subtype` essence if `media_type` is an exact `str` without RFC 9110 CTLs."""
+    if type(media_type) is not str or any((ord(ch) < 0x20 and ch != "\t") or ord(ch) == 0x7F for ch in media_type):
+        return None
+    essence = media_type.split(";", 1)[0].strip(" \t").lower()
+    if not _VALID_MIME_ESSENCE_RE.fullmatch(essence):
+        return None
+    return essence
+
+
+def _is_xml_media(media_type: object) -> bool:
+    """Return True for RFC 7303 / WHATWG XML MIME types (`application/xml`, `text/xml`, `*/*+xml`)."""
+    essence = _extract_valid_mime_essence(media_type)
+    if essence is None:
+        return False
+    if essence in XML_MEDIA_TYPES:
+        return True
+    _top, subtype = essence.split("/", 1)
+    return subtype.endswith("+xml")
+
+
+def _extract_charset_from_media_type(media_type: str) -> tuple[bool, str | None]:
+    """Parse RFC 9110 media-type parameters and return `(ok, normalized_charset)`.
+
+    Fails closed (`(False, None)`) on malformed parameters, unterminated quotes, empty or duplicate `charset`.
+    """
+    if ";" not in media_type:
+        return (True, None)
+    params = media_type.split(";", 1)[1]
+    n = len(params)
+    i = 0
+    charset: str | None = None
+    while i < n:
+        while i < n and params[i] in " \t":
+            i += 1
+        if i >= n:
+            break
+        if params[i] == ";":
+            i += 1
+            continue
+        eq = params.find("=", i)
+        semi = params.find(";", i)
+        if eq == -1 or (semi != -1 and semi < eq):
+            return (False, None)
+        param_name = params[i:eq].strip(" \t")
+        if not _HTTP_TOKEN_RE.fullmatch(param_name):
+            return (False, None)
+        i = eq + 1
+        while i < n and params[i] in " \t":
+            i += 1
+        if i >= n:
+            return (False, None)
+        if params[i] == '"':
+            i += 1
+            chars: list[str] = []
+            closed = False
+            while i < n:
+                ch = params[i]
+                if ch == "\\":
+                    i += 1
+                    if i >= n:
+                        return (False, None)
+                    chars.append(params[i])
+                    i += 1
+                elif ch == '"':
+                    closed = True
+                    i += 1
+                    break
+                else:
+                    chars.append(ch)
+                    i += 1
+            if not closed:
+                return (False, None)
+            param_val = "".join(chars)
+            while i < n and params[i] in " \t":
+                i += 1
+            if i < n:
+                if params[i] != ";":
+                    return (False, None)
+                i += 1
+        else:
+            next_semi = params.find(";", i)
+            if next_semi == -1:
+                raw_val = params[i:]
+                i = n
+            else:
+                raw_val = params[i:next_semi]
+                i = next_semi + 1
+            param_val = raw_val.strip(" \t")
+            if not _HTTP_TOKEN_RE.fullmatch(param_val):
+                return (False, None)
+        if param_name.lower() == "charset":
+            norm_cs = param_val.strip().lower()
+            if not norm_cs or charset is not None:
+                return (False, None)
+            charset = norm_cs
+    return (True, charset)
+
+
+def _xml_body_may_contain_xhtml(body: object, *, media_type: str | None = None) -> bool:
+    """Parse XML with namespace awareness and fail closed on XHTML namespace, XSLT PI, unsafe DTD, or malformed XML."""
+    if type(body) not in (str, bytes):
+        return True
+    charset: str | None = None
+    if media_type is not None:
+        if type(media_type) is not str:
+            return True
+        ok_cs, charset = _extract_charset_from_media_type(media_type)
+        if not ok_cs:
+            return True
+    try:
+        raw = body.encode("utf-8") if type(body) is str else body
+    except UnicodeEncodeError:
+        return True
+    if not raw:
+        return True
+
+    saw_element = False
+
+    def _is_xhtml_ns(ns: str | None) -> bool:
+        return isinstance(ns, str) and ns.strip().lower() == XHTML_NAMESPACE
+
+    def _on_namespace(_prefix: str | None, uri: str | None) -> None:
+        if _is_xhtml_ns(uri):
+            raise _UnsafeXmlDetected("xhtml-namespace")
+
+    def _on_element(name: str, attrs: dict[str, str]) -> None:
+        nonlocal saw_element
+        saw_element = True
+        if _XML_NS_SEP in name:
+            ns, _local = name.split(_XML_NS_SEP, 1)
+            if _is_xhtml_ns(ns):
+                raise _UnsafeXmlDetected("xhtml-element")
+        for attr_name in attrs:
+            if _XML_NS_SEP in attr_name:
+                attr_ns, _attr_local = attr_name.split(_XML_NS_SEP, 1)
+                if _is_xhtml_ns(attr_ns):
+                    raise _UnsafeXmlDetected("xhtml-attribute")
+
+    def _on_pi(target: str, _data: str) -> None:
+        if target.strip().lower() == "xml-stylesheet":
+            raise _UnsafeXmlDetected("xml-stylesheet")
+
+    def _on_doctype(
+        doctype_name: str,
+        system_id: str | None,
+        public_id: str | None,
+        has_internal_subset: int,
+    ) -> None:
+        if has_internal_subset:
+            raise _UnsafeXmlDetected("internal-dtd-subset")
+        for tok in (doctype_name, system_id, public_id):
+            if tok and ("xhtml" in tok.lower() or "html" in tok.lower()):
+                raise _UnsafeXmlDetected("html-doctype")
+
+    def _on_forbidden_dtd(*_args: object) -> None:
+        raise _UnsafeXmlDetected("dtd-declaration")
+
+    try:
+        parser = _xml_expat.ParserCreate(encoding=charset, namespace_separator=_XML_NS_SEP)
+        parser.StartNamespaceDeclHandler = _on_namespace
+        parser.StartElementHandler = _on_element
+        parser.ProcessingInstructionHandler = _on_pi
+        parser.StartDoctypeDeclHandler = _on_doctype
+        parser.EntityDeclHandler = _on_forbidden_dtd
+        parser.UnparsedEntityDeclHandler = _on_forbidden_dtd
+        parser.AttlistDeclHandler = _on_forbidden_dtd
+        parser.ExternalEntityRefHandler = _on_forbidden_dtd
+        parser.Parse(raw, True)
+    except (_UnsafeXmlDetected, _xml_expat.ExpatError, ValueError, LookupError, UnicodeError):
+        return True
+    return not saw_element
+
+
+def is_html(media_type: str | None, body: str | bytes | None = None) -> bool:
     if not media_type:
         return False
-    essence = media_type.split(";", 1)[0].strip().lower()
-    return essence in HTML_MEDIA_TYPES
+    essence = media_type.split(";", 1)[0].strip(" \t").lower()
+    if essence in HTML_MEDIA_TYPES:
+        return True
+    if body is not None and _is_xml_media(media_type):
+        return _xml_body_may_contain_xhtml(body, media_type=media_type)
+    return False
 
 
 def _is_broad_or_html_media(media_type: str | None) -> bool:
     if not media_type:
         return False
-    essence = media_type.split(";", 1)[0].strip().lower()
-    return essence in HTML_MEDIA_TYPES or essence.startswith("text/") or essence == "*/*" or essence.endswith("/*")
+    essence = media_type.split(";", 1)[0].strip(" \t").lower()
+    return (
+        essence in HTML_MEDIA_TYPES
+        or essence.startswith("text/")
+        or essence == "*/*"
+        or essence.endswith("/*")
+        or _is_xml_media(media_type)
+    )
 
 
 def _is_unsafe_or_empty_media(media_type: str | None) -> bool:
-    """Fail closed when `media_type` is empty, not exact `str`, contains RFC 9110 forbidden CTLs, lacks a valid RFC 9110/WHATWG HTTP-token `type/subtype` essence before `;`, or is broad/HTML."""
-    if type(media_type) is not str or any((ord(ch) < 0x20 and ch != "\t") or ord(ch) == 0x7F for ch in media_type):
-        return True
-    essence = media_type.split(";", 1)[0].strip(" \t").lower()
-    if not _VALID_MIME_ESSENCE_RE.fullmatch(essence):
+    """Fail closed when `media_type` is empty, not exact `str`, contains RFC 9110 forbidden CTLs, lacks a valid RFC 9110/WHATWG HTTP-token `type/subtype` essence before `;`, or is broad/HTML/XML."""
+    if _extract_valid_mime_essence(media_type) is None:
         return True
     return _is_broad_or_html_media(media_type)
+
+
+def _is_unsafe_media_for_content(
+    media_type: object,
+    *,
+    has_static_body: bool = False,
+    static_body: object = None,
+) -> bool:
+    """Fail closed on invalid/HTML/broad media, inspecting static XML bodies for XHTML namespaces."""
+    if not _is_unsafe_or_empty_media(media_type):
+        return False
+    essence = _extract_valid_mime_essence(media_type)
+    if essence is None or essence in HTML_MEDIA_TYPES:
+        return True
+    if _is_xml_media(media_type):
+        if not has_static_body:
+            return True
+        return _xml_body_may_contain_xhtml(static_body, media_type=media_type)
+    return True
 
 
 def _callable_ident(obj: object) -> tuple[str | None, str | None]:
@@ -1153,18 +1362,28 @@ def _runtime_instance_implies_html(obj: object) -> bool:
         if type(obj) not in _ALLOWED_BUILTIN_RESPONSE_CLASSES:
             return True
         media_type = getattr(obj, "media_type", None)
-        if media_type is not None and _is_unsafe_or_empty_media(media_type):
+        obj_body = getattr(obj, "body", None) if type(obj) is Response else None
+        has_static_body = type(obj) is Response and type(obj_body) in (bytes, str)
+        if media_type is not None and _is_unsafe_media_for_content(
+            media_type, has_static_body=has_static_body, static_body=obj_body
+        ):
             return True
         if type(obj) is FileResponse and _is_unsafe_or_empty_media(media_type):
             return True
-        if type(obj) in (Response, StreamingResponse) and _is_unsafe_or_empty_media(media_type):
+        if type(obj) in (Response, StreamingResponse) and _is_unsafe_media_for_content(
+            media_type, has_static_body=has_static_body, static_body=obj_body
+        ):
             if type(obj) is StreamingResponse or bool(getattr(obj, "body", None)):
                 return True
         raw_hdrs = getattr(obj, "raw_headers", None)
-        if raw_hdrs is not None and _runtime_headers_imply_html(raw_hdrs):
+        if raw_hdrs is not None and _runtime_headers_imply_html(
+            raw_hdrs, has_static_body=has_static_body, static_body=obj_body
+        ):
             return True
         hdrs = getattr(obj, "headers", None)
-        if hdrs is not None and _runtime_headers_imply_html(hdrs):
+        if hdrs is not None and _runtime_headers_imply_html(
+            hdrs, has_static_body=has_static_body, static_body=obj_body
+        ):
             return True
         return False
     if isinstance(obj, StarletteHTTPException):
@@ -3472,6 +3691,7 @@ def _resolve_const_str(
     local_ast: dict[str, ast.AST],
     *,
     seen_names: frozenset[str] = frozenset(),
+    mutated_globals: frozenset[str] = frozenset(),
 ) -> tuple[bool, str | None]:
     """Return `(is_literal_or_none, value)` for a media_type or header value expression."""
     if expr is None:
@@ -3481,11 +3701,15 @@ def _resolve_const_str(
             return (True, expr.value)
         return (False, None)
     if isinstance(expr, ast.Name):
-        if expr.id in seen_names:
+        if expr.id in seen_names or expr.id in mutated_globals:
             return (False, None)
         if expr.id in local_ast and local_ast[expr.id] is not expr:
             return _resolve_const_str(
-                local_ast[expr.id], env, local_ast, seen_names=seen_names | {expr.id}
+                local_ast[expr.id],
+                env,
+                local_ast,
+                seen_names=seen_names | {expr.id},
+                mutated_globals=mutated_globals,
             )
         if expr.id in env:
             val = env[expr.id]
@@ -3494,15 +3718,93 @@ def _resolve_const_str(
     return (False, None)
 
 
-def _runtime_headers_imply_html(val: object) -> bool:
-    """Return True unless runtime `val` is proven free of HTML/broad/empty `content-type`."""
+def _resolve_const_body(
+    expr: ast.AST | None,
+    env: dict[str, object],
+    local_ast: dict[str, ast.AST],
+    *,
+    seen_names: frozenset[str] = frozenset(),
+    mutated_globals: frozenset[str] = frozenset(),
+) -> tuple[bool, str | bytes | None]:
+    """Return `(is_static_body, value)` only when `expr` resolves statically to exact `str` or `bytes`."""
+    if expr is None:
+        return (False, None)
+    if isinstance(expr, ast.Constant):
+        if type(expr.value) in (str, bytes):
+            return (True, expr.value)
+        return (False, None)
+    if isinstance(expr, ast.Name):
+        if expr.id in seen_names or expr.id in mutated_globals:
+            return (False, None)
+        if expr.id in local_ast and local_ast[expr.id] is not expr:
+            return _resolve_const_body(
+                local_ast[expr.id],
+                env,
+                local_ast,
+                seen_names=seen_names | {expr.id},
+                mutated_globals=mutated_globals,
+            )
+        if expr.id in env:
+            val = env[expr.id]
+            if type(val) in (str, bytes):
+                return (True, val)
+    return (False, None)
+
+
+def _extract_static_response_body(
+    call_args: list[ast.AST],
+    call_keywords: list[ast.keyword],
+    env: dict[str, object],
+    local_ast: dict[str, ast.AST],
+    *,
+    partial_args: tuple[object, ...] = (),
+    partial_keywords: dict[str, object] | None = None,
+    mutated_globals: frozenset[str] = frozenset(),
+) -> tuple[bool, str | bytes | None]:
+    """Return `(True, body)` only when exact `Response` content resolves statically to exact `str` or `bytes`."""
+    p_kw = partial_keywords or {}
+    has_kw_content = any(kw.arg == "content" for kw in call_keywords)
+    if partial_args:
+        if has_kw_content:
+            return (False, None)
+        val = partial_args[0]
+        if type(val) in (str, bytes):
+            return (True, val)
+        return (False, None)
+    for kw in reversed(call_keywords):
+        if kw.arg == "content":
+            if call_args and not isinstance(call_args[0], ast.Starred):
+                return (False, None)
+            return _resolve_const_body(kw.value, env, local_ast, mutated_globals=mutated_globals)
+    if "content" in p_kw:
+        if call_args:
+            return (False, None)
+        val = p_kw["content"]
+        if type(val) in (str, bytes):
+            return (True, val)
+        return (False, None)
+    content_present, content_expr = _extract_call_arg(call_args, [], "content", 0)
+    if not content_present or content_expr is None:
+        return (False, None)
+    return _resolve_const_body(content_expr, env, local_ast, mutated_globals=mutated_globals)
+
+
+def _runtime_headers_imply_html(
+    val: object,
+    *,
+    has_static_body: bool = False,
+    static_body: object = None,
+) -> bool:
+    """Return True unless runtime `val` is proven free of HTML/broad/empty/XHTML-XML `content-type`."""
     if val is None:
         return False
     if type(val) in (Headers, MutableHeaders):
         for k, v in val.items():
             if type(k) is not str or type(v) is not str:
                 return True
-            if k.strip().lower() == "content-type" and _is_unsafe_or_empty_media(v):
+            if k.strip().lower() == "content-type" and _is_unsafe_media_for_content(
+                v, has_static_body=has_static_body, static_body=static_body
+            ):
                 return True
         return False
     if type(val) is dict:
@@ -3510,7 +3812,9 @@ def _runtime_headers_imply_html(val: object) -> bool:
             if type(k) is not str:
                 return True
             if k.strip().lower() == "content-type":
-                if type(v) is not str or _is_unsafe_or_empty_media(v):
+                if type(v) is not str or _is_unsafe_media_for_content(
+                    v, has_static_body=has_static_body, static_body=static_body
+                ):
                     return True
         return False
     if type(val) in (list, tuple):
@@ -3525,7 +3829,9 @@ def _runtime_headers_imply_html(val: object) -> bool:
             if type(k) is not str:
                 return True
             if k.strip().lower() == "content-type":
-                if type(v) is not str or _is_unsafe_or_empty_media(v):
+                if type(v) is not str or _is_unsafe_media_for_content(
+                    v, has_static_body=has_static_body, static_body=static_body
+                ):
                     return True
         return False
     return True
@@ -3537,8 +3843,10 @@ def _headers_ast_implies_html(
     local_ast: dict[str, ast.AST],
     *,
     seen_names: frozenset[str] = frozenset(),
+    has_static_body: bool = False,
+    static_body: object = None,
 ) -> bool:
-    """Fail closed: return True whenever non-None `headers` is not statically proven free of HTML/broad content-type."""
+    """Fail closed: return True whenever non-None `headers` is not statically proven free of HTML/broad/XHTML-XML content-type."""
     if expr is None:
         return False
     if isinstance(expr, ast.Constant) and expr.value is None:
@@ -3548,15 +3856,29 @@ def _headers_ast_implies_html(
             return True
         if expr.id in local_ast and local_ast[expr.id] is not expr:
             return _headers_ast_implies_html(
-                local_ast[expr.id], env, local_ast, seen_names=seen_names | {expr.id}
+                local_ast[expr.id],
+                env,
+                local_ast,
+                seen_names=seen_names | {expr.id},
+                has_static_body=has_static_body,
+                static_body=static_body,
             )
         if expr.id in env:
-            return _runtime_headers_imply_html(env[expr.id])
+            return _runtime_headers_imply_html(
+                env[expr.id], has_static_body=has_static_body, static_body=static_body
+            )
         return True
     if isinstance(expr, ast.Dict):
         for key_node, val_node in zip(expr.keys, expr.values):
             if key_node is None:
-                if _headers_ast_implies_html(val_node, env, local_ast, seen_names=seen_names):
+                if _headers_ast_implies_html(
+                    val_node,
+                    env,
+                    local_ast,
+                    seen_names=seen_names,
+                    has_static_body=has_static_body,
+                    static_body=static_body,
+                ):
                     return True
                 continue
             ok_k, k_val = _resolve_const_str(key_node, env, local_ast)
@@ -3564,7 +3886,9 @@ def _headers_ast_implies_html(
                 return True
             if k_val.strip().lower() == "content-type":
                 ok_v, v_val = _resolve_const_str(val_node, env, local_ast)
-                if not ok_v or not isinstance(v_val, str) or _is_unsafe_or_empty_media(v_val):
+                if not ok_v or not isinstance(v_val, str) or _is_unsafe_media_for_content(
+                    v_val, has_static_body=has_static_body, static_body=static_body
+                ):
                     return True
         return False
     if isinstance(expr, (ast.List, ast.Tuple)):
@@ -3576,17 +3900,45 @@ def _headers_ast_implies_html(
                 return True
             if k_val.strip().lower() == "content-type":
                 ok_v, v_val = _resolve_const_str(elt.elts[1], env, local_ast)
-                if not ok_v or not isinstance(v_val, str) or _is_unsafe_or_empty_media(v_val):
+                if not ok_v or not isinstance(v_val, str) or _is_unsafe_media_for_content(
+                    v_val, has_static_body=has_static_body, static_body=static_body
+                ):
                     return True
         return False
     if isinstance(expr, ast.IfExp):
         return (
-            _headers_ast_implies_html(expr.body, env, local_ast, seen_names=seen_names)
-            or _headers_ast_implies_html(expr.orelse, env, local_ast, seen_names=seen_names)
+            _headers_ast_implies_html(
+                expr.body,
+                env,
+                local_ast,
+                seen_names=seen_names,
+                has_static_body=has_static_body,
+                static_body=static_body,
+            )
+            or _headers_ast_implies_html(
+                expr.orelse,
+                env,
+                local_ast,
+                seen_names=seen_names,
+                has_static_body=has_static_body,
+                static_body=static_body,
+            )
         )
     if isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.BitOr):
-        return _headers_ast_implies_html(expr.left, env, local_ast, seen_names=seen_names) or _headers_ast_implies_html(
-            expr.right, env, local_ast, seen_names=seen_names
+        return _headers_ast_implies_html(
+            expr.left,
+            env,
+            local_ast,
+            seen_names=seen_names,
+            has_static_body=has_static_body,
+            static_body=static_body,
+        ) or _headers_ast_implies_html(
+            expr.right,
+            env,
+            local_ast,
+            seen_names=seen_names,
+            has_static_body=has_static_body,
+            static_body=static_body,
         )
     if isinstance(expr, ast.Call):
         call_target = _resolve_ast_target(expr.func, env)
@@ -3594,15 +3946,31 @@ def _headers_ast_implies_html(
             for arg in expr.args:
                 if isinstance(arg, ast.Starred):
                     return True
-                if _headers_ast_implies_html(arg, env, local_ast, seen_names=seen_names):
+                if _headers_ast_implies_html(
+                    arg,
+                    env,
+                    local_ast,
+                    seen_names=seen_names,
+                    has_static_body=has_static_body,
+                    static_body=static_body,
+                ):
                     return True
             for kw in expr.keywords:
                 if kw.arg is None:
-                    if _headers_ast_implies_html(kw.value, env, local_ast, seen_names=seen_names):
+                    if _headers_ast_implies_html(
+                        kw.value,
+                        env,
+                        local_ast,
+                        seen_names=seen_names,
+                        has_static_body=has_static_body,
+                        static_body=static_body,
+                    ):
                         return True
                 elif kw.arg.replace("_", "-").lower() == "content-type":
                     ok_v, v_val = _resolve_const_str(kw.value, env, local_ast)
-                    if not ok_v or not isinstance(v_val, str) or _is_unsafe_or_empty_media(v_val):
+                    if not ok_v or not isinstance(v_val, str) or _is_unsafe_media_for_content(
+                        v_val, has_static_body=has_static_body, static_body=static_body
+                    ):
                         return True
             return False
         if call_target in (Headers, MutableHeaders):
@@ -3614,11 +3982,25 @@ def _headers_ast_implies_html(
                     if not (isinstance(extra_arg, ast.Constant) and extra_arg.value is None):
                         return True
             if expr.args:
-                if _headers_ast_implies_html(expr.args[0], env, local_ast, seen_names=seen_names):
+                if _headers_ast_implies_html(
+                    expr.args[0],
+                    env,
+                    local_ast,
+                    seen_names=seen_names,
+                    has_static_body=has_static_body,
+                    static_body=static_body,
+                ):
                     return True
             for kw in expr.keywords:
                 if kw.arg == "headers":
-                    if _headers_ast_implies_html(kw.value, env, local_ast, seen_names=seen_names):
+                    if _headers_ast_implies_html(
+                        kw.value,
+                        env,
+                        local_ast,
+                        seen_names=seen_names,
+                        has_static_body=has_static_body,
+                        static_body=static_body,
+                    ):
                         return True
                 elif kw.arg in {"raw", "scope"}:
                     if not (isinstance(kw.value, ast.Constant) and kw.value.value is None):
@@ -3843,8 +4225,9 @@ def _check_response_call(
     partial_args: tuple[object, ...] = (),
     partial_keywords: dict[str, object] | None = None,
     force_response_check: bool = False,
+    mutated_globals: frozenset[str] = frozenset(),
 ) -> bool:
-    """Return True if a Response/subclass or HTTPException call can produce HTML or broad media."""
+    """Return True if a Response/subclass or HTTPException call can produce HTML, XHTML-bearing XML, or broad media."""
     if _check_http_exception_call(
         resolved,
         canonical_name,
@@ -3888,16 +4271,43 @@ def _check_response_call(
     if has_starred:
         return True
 
+    is_exact_response = (
+        resolved is Response
+        or (resolved is None and canonical_name == "Response" and not force_response_check)
+    )
+    has_static_body = False
+    static_body: str | bytes | None = None
+    if is_exact_response:
+        has_static_body, static_body = _extract_static_response_body(
+            call_args,
+            call_keywords,
+            env,
+            local_ast,
+            partial_args=partial_args,
+            partial_keywords=p_kw,
+            mutated_globals=mutated_globals,
+        )
+
     # Check headers from both call-site AST and runtime partial bindings.
     shifted_hdr_pos = (headers_pos - len(partial_args)) if headers_pos is not None else None
     hdr_present, hdr_expr = _extract_call_arg(call_args, call_keywords, "headers", shifted_hdr_pos)
     if hdr_present:
-        if _headers_ast_implies_html(hdr_expr, env, local_ast):
+        if _headers_ast_implies_html(
+            hdr_expr,
+            env,
+            local_ast,
+            has_static_body=has_static_body,
+            static_body=static_body,
+        ):
             return True
-    if "headers" in p_kw and _runtime_headers_imply_html(p_kw["headers"]):
+    if "headers" in p_kw and _runtime_headers_imply_html(
+        p_kw["headers"], has_static_body=has_static_body, static_body=static_body
+    ):
         return True
     if headers_pos is not None and headers_pos < len(partial_args):
-        if _runtime_headers_imply_html(partial_args[headers_pos]):
+        if _runtime_headers_imply_html(
+            partial_args[headers_pos], has_static_body=has_static_body, static_body=static_body
+        ):
             return True
 
     # Check media_type from both call-site AST and runtime partial bindings.
@@ -3915,7 +4325,7 @@ def _check_response_call(
     if is_file_response:
         cls_mt = getattr(resolved, "media_type", None) if isinstance(resolved, type) else None
         if mt_present:
-            ok_mt, mt_val = _resolve_const_str(mt_expr, env, local_ast)
+            ok_mt, mt_val = _resolve_const_str(mt_expr, env, local_ast, mutated_globals=mutated_globals)
             if not ok_mt or _is_unsafe_or_empty_media(mt_val):
                 return True
         elif p_mt_present:
@@ -3945,19 +4355,23 @@ def _check_response_call(
             )
         )
         if mt_present:
-            ok_mt, mt_val = _resolve_const_str(mt_expr, env, local_ast)
+            ok_mt, mt_val = _resolve_const_str(mt_expr, env, local_ast, mutated_globals=mutated_globals)
             if not ok_mt:
                 return True
             # Any explicit non-None media_type (e.g. "", ";", "bogus", "text/html") overrides
             # even a safe class default (e.g. JSONResponse) in Starlette `Response.__init__`.
             if mt_val is not None:
-                if _is_unsafe_or_empty_media(mt_val):
+                if _is_unsafe_media_for_content(
+                    mt_val, has_static_body=has_static_body, static_body=static_body
+                ):
                     return True
             elif carries_content and not cls_has_safe_default_mt:
                 return True
         elif p_mt_present:
             if p_mt_val is not None:
-                if _is_unsafe_or_empty_media(p_mt_val):
+                if _is_unsafe_media_for_content(
+                    p_mt_val, has_static_body=has_static_body, static_body=static_body
+                ):
                     return True
             elif carries_content and not cls_has_safe_default_mt:
                 return True
@@ -7267,6 +7681,7 @@ def _inspect_single_layer(
                             local_ast,
                             partial_args=p_args,
                             partial_keywords=p_kw,
+                            mutated_globals=syntax.global_or_nonlocal_names,
                         ):
                             if memo is not None:
                                 memo[visit_key] = True
@@ -7780,6 +8195,7 @@ def _inspect_single_layer(
                     env,
                     local_ast,
                     force_response_check=True,
+                    mutated_globals=syntax.global_or_nonlocal_names,
                 ):
                     if memo is not None:
                         memo[visit_key] = True
@@ -7787,7 +8203,13 @@ def _inspect_single_layer(
 
             if not unwrapped_cands:
                 if canonical_name in _RESPONSE_AND_EXC_NAMES and _check_response_call(
-                    None, canonical_name, call_args, call_keywords, env, local_ast,
+                    None,
+                    canonical_name,
+                    call_args,
+                    call_keywords,
+                    env,
+                    local_ast,
+                    mutated_globals=syntax.global_or_nonlocal_names,
                 ):
                     if memo is not None:
                         memo[visit_key] = True
@@ -7812,6 +8234,7 @@ def _inspect_single_layer(
                     local_ast,
                     partial_args=p_args,
                     partial_keywords=p_kw,
+                    mutated_globals=syntax.global_or_nonlocal_names,
                 ):
                     if memo is not None:
                         memo[visit_key] = True
@@ -9859,6 +10282,19 @@ def html_route_inventory(app: FastAPI) -> tuple[set[tuple[str, str]], list[str]]
                                 violations.append(
                                     f"forbidden HTML file inside console-assets Mount {ctx.path!r}: {rel_asset}"
                                 )
+                            elif asset_file.is_file() and (
+                                asset_file.suffix.lower() in {".xml", ".svg", ".svgz"}
+                                or _is_xml_media(guessed_ct)
+                            ):
+                                try:
+                                    raw_asset = asset_file.read_bytes()
+                                except OSError:
+                                    raw_asset = None
+                                if raw_asset is None or _xml_body_may_contain_xhtml(raw_asset, media_type=guessed_ct):
+                                    rel_asset = asset_file.relative_to(dir_path).as_posix()
+                                    violations.append(
+                                        f"forbidden XHTML/unsafe XML file inside console-assets Mount {ctx.path!r}: {rel_asset}"
+                                    )
             else:
                 mount_path, effective_path = _reconstruct_mount_path(ctx, orig, router_prefix)
                 eff_note = f", effective={effective_path!r}" if effective_path is not None else ""
@@ -17482,6 +17918,336 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
                     )
         finally:
             sys.modules.pop(ext_mod_name, None)
+
+    def test_xml_xhtml_and_svg_content_type_and_namespace_detection(self):
+        """Cure #454: XML/XHTML/SVG namespace detection, fail-closed malformed XML, and zero FP on pure XML/SVG/RSS."""
+        xhtml_default = (
+            '<?xml version="1.0" encoding="utf-8"?>'
+            '<html xmlns="http://www.w3.org/1999/xhtml" lang="en">'
+            '<head><title>Fictional ramp</title></head>'
+            '<body><main><form><textarea name="details"></textarea></form></main></body></html>'
+        )
+        xhtml_prefixed = (
+            '<?xml version="1.0"?>'
+            '<x:html xmlns:x="http://www.w3.org/1999/xhtml">'
+            '<x:body><x:form><x:button>Go</x:button></x:form></x:body></x:html>'
+        )
+        svg_nested_foreign_default = (
+            '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100">'
+            '<g><switch><foreignObject width="200" height="100">'
+            '<div xmlns="http://www.w3.org/1999/xhtml"><form><input name="note"/></form></div>'
+            '</foreignObject></switch></g></svg>'
+        )
+        svg_nested_foreign_prefixed = (
+            '<svg xmlns="http://www.w3.org/2000/svg" xmlns:h="http://www.w3.org/1999/xhtml">'
+            '<defs><g><foreignObject><h:section><h:button>Send</h:button></h:section></foreignObject></g></defs></svg>'
+        )
+        xhtml_bom_comment_pi = (
+            '\ufeff<?xml version="1.0"?><!-- fictional comment --><?campus-note ok?>'
+            '<html xmlns="http://www.w3.org/1999/xhtml"><body><p>Page</p></body></html>'
+        )
+        xhtml_utf16le_bytes = '<html xmlns="http://www.w3.org/1999/xhtml"><body/></html>'.encode("utf-16le")
+        xhtml_utf16_bom_bytes = '<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body/></html>'.encode(
+            "utf-16"
+        )
+        malformed_xml = '<?xml version="1.0"?><feed><unclosed></feed>'
+        malformed_svg = '<svg xmlns="http://www.w3.org/2000/svg"><circle r=5/></svg>'
+        xslt_xml = '<?xml version="1.0"?><?xml-stylesheet type="text/xsl" href="/x.xsl"?><data/>'
+        dtd_entity_xml = (
+            '<!DOCTYPE doc [<!ENTITY page \'<html xmlns="http://www.w3.org/1999/xhtml"><body/></html>\'>]>'
+            '<doc>&page;</doc>'
+        )
+        dtd_attlist_xml = (
+            '<!DOCTYPE html [<!ATTLIST html xmlns CDATA #FIXED "http://www.w3.org/1999/xhtml">]>'
+            '<html><body/></html>'
+        )
+        dtd_xhtml_doctype = (
+            '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" '
+            '"http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html><body/></html>'
+        )
+
+        pure_xml = (
+            '\ufeff<?xml version="1.0" encoding="utf-8"?>'
+            '<!-- mentions http://www.w3.org/1999/xhtml in comment -->'
+            '<?campus-feed v="1"?>'
+            '<feed xmlns="http://www.w3.org/2005/Atom">'
+            '<title>Fictional campus feed</title>'
+            '<summary><![CDATA[<html xmlns="http://www.w3.org/1999/xhtml"><form/></html>]]></summary>'
+            '<link>http://www.w3.org/1999/xhtml</link>'
+            '</feed>'
+        )
+        pure_svg = (
+            '<?xml version="1.0"?>'
+            '<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">'
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">'
+            '<!-- pure icon --><circle cx="8" cy="8" r="6"/></svg>'
+        )
+        pure_rss = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<rss version="2.0"><channel><title>Fictional Alerts</title></channel></rss>'
+        )
+        pure_xml_utf8_bom_bytes = b'\xef\xbb\xbf<?xml version="1.0"?><status xmlns="urn:example:status">ok</status>'
+
+        # 1. Direct `is_html(media_type, body)` and `_is_xml_media` unit assertions.
+        for mt, body in (
+            ("application/xml", xhtml_default),
+            ("APPLICATION/XML; CHARSET=UTF-8", xhtml_default),
+            ("text/xml", xhtml_prefixed),
+            ("Text/Xml; Charset=\"UTF-8\"", xhtml_prefixed),
+            ("image/svg+xml", svg_nested_foreign_default),
+            ("Image/SVG+XML; charset=utf-8", svg_nested_foreign_prefixed),
+            ("application/vnd.foo+xml", xhtml_bom_comment_pi),
+            ("Application/Vnd.Foo+Xml; charset=utf-8", xhtml_prefixed),
+            ("application/xml; charset=utf-16le", xhtml_utf16le_bytes),
+            ("application/xml", xhtml_utf16_bom_bytes),
+            ("application/xml", malformed_xml),
+            ("image/svg+xml", malformed_svg),
+            ("application/xml", ""),
+            ("application/xml", b""),
+            ("application/xml", "plain text not xml"),
+            ("application/xml", b"\xff\xfe\x00"),
+            ("application/xml; charset=utf-8; charset=latin-1", pure_xml),
+            ("application/xml; charset=", pure_xml),
+            ("application/xml; charset=\"unterminated", pure_xml),
+            ("application/xml; charset=utf-7", pure_xml),
+            ("application/xml", xslt_xml),
+            ("application/xml", dtd_entity_xml),
+            ("application/xml", dtd_attlist_xml),
+            ("application/xml", dtd_xhtml_doctype),
+            ("application/xhtml+xml", pure_xml),
+            ("APPLICATION/XHTML+XML; charset=utf-8", pure_svg),
+        ):
+            with self.subTest(xml_html_positive=(mt, type(body).__name__)):
+                self.assertTrue(is_html(mt, body), f"expected HTML/unsafe for media_type={mt!r}")
+
+        for mt, body in (
+            ("application/xml", pure_xml),
+            ("APPLICATION/XML; CHARSET=UTF-8", pure_xml),
+            ("text/xml; charset=\"UTF-8\"", pure_xml),
+            ("image/svg+xml", pure_svg),
+            ("IMAGE/SVG+XML; CHARSET=UTF-8", pure_svg),
+            ("application/rss+xml; charset=utf-8", pure_rss),
+            ("application/vnd.foo+xml", pure_xml_utf8_bom_bytes),
+            ("application/json", xhtml_default),
+            ("text/plain", xhtml_default),
+            ("application/octet-stream", xhtml_default),
+        ):
+            with self.subTest(xml_html_negative=(mt, type(body).__name__)):
+                self.assertFalse(is_html(mt, body), f"false positive for media_type={mt!r}")
+
+        # Without a static body, XML media types must fail closed in `_is_unsafe_or_empty_media` and OpenAPI checks.
+        for xml_mt in (
+            "application/xml",
+            "text/xml",
+            "image/svg+xml",
+            "application/rss+xml",
+            "application/vnd.foo+xml",
+            "APPLICATION/XML; CHARSET=UTF-8",
+        ):
+            self.assertTrue(_is_xml_media(xml_mt), xml_mt)
+            self.assertTrue(_is_unsafe_or_empty_media(xml_mt), xml_mt)
+            self.assertTrue(_content_has_html_or_broad({xml_mt: {}}), xml_mt)
+
+        # 2. Full route-census end-to-end tests: bad XML/XHTML/SVG routes caught; pure XML/SVG/RSS/JSON stay clean.
+        def ep_xml_default():
+            return Response(xhtml_default, media_type="application/xml")
+
+        def ep_text_xml_prefixed():
+            return Response(xhtml_prefixed, media_type="text/xml; charset=utf-8")
+
+        def ep_svg_nested_default():
+            return Response(svg_nested_foreign_default, media_type="image/svg+xml")
+
+        def ep_svg_nested_prefixed():
+            return Response(svg_nested_foreign_prefixed, media_type="IMAGE/SVG+XML; CHARSET=UTF-8")
+
+        def ep_custom_vnd_bom():
+            return Response(xhtml_bom_comment_pi, media_type="application/vnd.foo+xml; charset=utf-8")
+
+        def ep_malformed_xml():
+            return Response(malformed_xml, media_type="APPLICATION/XML; CHARSET=UTF-8")
+
+        def ep_malformed_svg():
+            return Response(malformed_svg, media_type="image/svg+xml")
+
+        def ep_dynamic_xml(name: str = "campus"):
+            return Response(f"<feed><title>{name}</title></feed>", media_type="application/xml")
+
+        def ep_xslt_xml():
+            return Response(xslt_xml, media_type="application/xml")
+
+        def ep_dtd_entity():
+            return Response(dtd_entity_xml, media_type="application/xml")
+
+        def ep_header_override_xml():
+            return Response(
+                xhtml_default,
+                media_type="application/octet-stream",
+                headers={"Content-Type": "application/xml"},
+            )
+
+        cached_bad_xml = Response(xhtml_prefixed, media_type="application/xml")
+
+        def ep_cached_bad_xml():
+            return cached_bad_xml
+
+        def ep_streaming_svg():
+            return StreamingResponse(iter([pure_svg.encode("utf-8")]), media_type="image/svg+xml")
+
+        def ep_xhtml_mt_with_pure_xml():
+            return Response(pure_xml, media_type="application/xhtml+xml")
+
+        def ep_global_mutated_xml():
+            global _XML_MUTABLE_GLOBAL_BODY
+            _XML_MUTABLE_GLOBAL_BODY = xhtml_default
+            return Response(_XML_MUTABLE_GLOBAL_BODY, media_type="application/xml")
+
+        def ep_openapi_xml():
+            return {"ok": True}
+
+        bad_xml_routes: list[tuple[str, APIRoute]] = [
+            ("xml_default_xhtml", APIRoute("/api/_xml454_default", ep_xml_default, methods=["GET"])),
+            ("text_xml_prefixed", APIRoute("/api/_xml454_text_prefixed", ep_text_xml_prefixed, methods=["GET"])),
+            ("svg_nested_default", APIRoute("/api/_xml454_svg_default", ep_svg_nested_default, methods=["GET"])),
+            ("svg_nested_prefixed", APIRoute("/api/_xml454_svg_prefixed", ep_svg_nested_prefixed, methods=["GET"])),
+            ("custom_vnd_bom", APIRoute("/api/_xml454_vnd_bom", ep_custom_vnd_bom, methods=["GET"])),
+            ("malformed_xml", APIRoute("/api/_xml454_malformed_xml", ep_malformed_xml, methods=["GET"])),
+            ("malformed_svg", APIRoute("/api/_xml454_malformed_svg", ep_malformed_svg, methods=["GET"])),
+            ("dynamic_xml", APIRoute("/api/_xml454_dynamic_xml", ep_dynamic_xml, methods=["GET"])),
+            ("xslt_xml", APIRoute("/api/_xml454_xslt", ep_xslt_xml, methods=["GET"])),
+            ("dtd_entity", APIRoute("/api/_xml454_dtd", ep_dtd_entity, methods=["GET"])),
+            ("header_override_xml", APIRoute("/api/_xml454_hdr_override", ep_header_override_xml, methods=["GET"])),
+            ("cached_bad_xml", APIRoute("/api/_xml454_cached_bad", ep_cached_bad_xml, methods=["GET"])),
+            ("streaming_svg", APIRoute("/api/_xml454_stream_svg", ep_streaming_svg, methods=["GET"])),
+            ("xhtml_mt_pure_xml", APIRoute("/api/_xml454_xhtml_mt", ep_xhtml_mt_with_pure_xml, methods=["GET"])),
+            ("global_mutated_xml", APIRoute("/api/_xml454_global_mut", ep_global_mutated_xml, methods=["GET"])),
+            (
+                "openapi_xml",
+                APIRoute(
+                    "/api/_xml454_openapi",
+                    ep_openapi_xml,
+                    methods=["GET"],
+                    responses={200: {"content": {"application/xml": {}}}},
+                ),
+            ),
+        ]
+
+        # Safe non-XHTML XML/SVG/RSS/JSON routes: zero false positives.
+        def ep_safe_xml():
+            return Response(pure_xml, media_type="application/xml; charset=utf-8")
+
+        def ep_safe_text_xml():
+            return Response(pure_xml, media_type="text/xml; charset=utf-8")
+
+        def ep_safe_svg():
+            return Response(pure_svg, media_type="image/svg+xml")
+
+        def ep_safe_svg_upper():
+            return Response(pure_svg, media_type="IMAGE/SVG+XML; CHARSET=UTF-8")
+
+        def ep_safe_rss():
+            return Response(pure_rss, media_type="application/rss+xml")
+
+        def ep_safe_custom_vnd_bytes():
+            return Response(pure_xml_utf8_bom_bytes, media_type="application/vnd.foo+xml")
+
+        cached_safe_xml = Response(pure_xml, media_type="application/xml")
+        self.assertFalse(_runtime_instance_implies_html(cached_safe_xml))
+        self.assertTrue(_runtime_instance_implies_html(cached_bad_xml))
+        self.assertTrue(_runtime_instance_implies_html(Response(malformed_xml, media_type="application/xml")))
+        self.assertTrue(_runtime_instance_implies_html(Response(pure_xml, media_type="application/xhtml+xml")))
+
+        def ep_safe_xml_with_headers():
+            return Response(
+                pure_xml,
+                media_type="application/xml",
+                headers={"X-Campus": "ok", "Content-Type": "application/xml; charset=utf-8"},
+            )
+
+        def ep_safe_json():
+            return {"status": "ok", "sample": xhtml_default}
+
+        safe_xml_routes: list[tuple[str, APIRoute]] = [
+            ("safe_xml", APIRoute("/api/_xml454_safe_xml", ep_safe_xml, methods=["GET"])),
+            ("safe_text_xml", APIRoute("/api/_xml454_safe_text_xml", ep_safe_text_xml, methods=["GET"])),
+            ("safe_svg", APIRoute("/api/_xml454_safe_svg", ep_safe_svg, methods=["GET"])),
+            ("safe_svg_upper", APIRoute("/api/_xml454_safe_svg_upper", ep_safe_svg_upper, methods=["GET"])),
+            ("safe_rss", APIRoute("/api/_xml454_safe_rss", ep_safe_rss, methods=["GET"])),
+            ("safe_vnd_bytes", APIRoute("/api/_xml454_safe_vnd_bytes", ep_safe_custom_vnd_bytes, methods=["GET"])),
+            ("safe_xml_headers", APIRoute("/api/_xml454_safe_xml_headers", ep_safe_xml_with_headers, methods=["GET"])),
+            ("safe_json", APIRoute("/api/_xml454_safe_json", ep_safe_json, methods=["GET"])),
+        ]
+
+        # Live HTTP check proving the routes serve the expected media types and bodies.
+        live_app = FastAPI(openapi_url=None)
+        for _label, route_obj in (*bad_xml_routes, *safe_xml_routes):
+            live_app.router.routes.append(route_obj)
+        with TestClient(live_app, base_url="http://example.edu") as client:
+            for label, route_obj in (
+                ("xml_default_xhtml", bad_xml_routes[0][1]),
+                ("svg_nested_prefixed", bad_xml_routes[3][1]),
+                ("safe_svg", safe_xml_routes[2][1]),
+                ("safe_rss", safe_xml_routes[4][1]),
+            ):
+                resp = client.get(route_obj.path)
+                self.assertEqual(resp.status_code, 200, label)
+
+        # Full `html_route_inventory` check against the live app.
+        with _restored_routes(api.app):
+            for _label, route_obj in (*bad_xml_routes, *safe_xml_routes):
+                _insert_before_catchall(api.app, route_obj)
+            obs, viol = html_route_inventory(api.app)
+
+        for label, route_obj in bad_xml_routes:
+            with self.subTest(xml454_bad=label):
+                self.assertTrue(
+                    ("GET", route_obj.path) in obs or any(route_obj.path in v for v in viol),
+                    f"XML/XHTML case {label} escaped html_route_inventory: obs={obs} viol={viol}",
+                )
+        for label, route_obj in safe_xml_routes:
+            with self.subTest(xml454_safe=label):
+                self.assertNotIn(("GET", route_obj.path), obs, f"safe XML/SVG/RSS route false-positived: {label}")
+                self.assertFalse(
+                    any(route_obj.path in v for v in viol),
+                    f"safe XML/SVG/RSS route produced violation ({label}): {viol}",
+                )
+
+        # 3. Built `/assets` StaticFiles scan: pure `.svg` stays clean; XHTML-in-`.svg` / malformed `.xml` fail closed.
+        with tempfile.TemporaryDirectory(prefix="spine-census-xml-assets-") as td_str:
+            td_dist = pathlib.Path(td_str)
+            (td_dist / "assets").mkdir()
+            (td_dist / "assets" / "fictional.js").write_text("// ok\n", encoding="utf-8")
+            (td_dist / "index.html").write_text(FIXTURE_SPA_INDEX, encoding="utf-8")
+            mounted_app = FastAPI(openapi_url=None)
+            mounted_app.router.routes.extend(campus_routes())
+            api.mount_console(mounted_app, td_dist)
+
+            safe_icon = td_dist / "assets" / "fictional-icon.svg"
+            bad_svg = td_dist / "assets" / "fictional-form.svg"
+            bad_xml = td_dist / "assets" / "fictional-broken.xml"
+
+            safe_icon.write_text(pure_svg, encoding="utf-8")
+            obs_ok, viol_ok = html_route_inventory(mounted_app)
+            self.assertEqual(obs_ok, ENROLLED_HTML_ROUTES)
+            self.assertEqual(viol_ok, [], f"pure .svg asset false-positived: {viol_ok}")
+
+            bad_svg.write_text(svg_nested_foreign_default, encoding="utf-8")
+            _obs_b1, viol_b1 = html_route_inventory(mounted_app)
+            self.assertTrue(
+                any("fictional-form.svg" in v for v in viol_b1),
+                f"XHTML-in-SVG asset escaped /assets scan: {viol_b1}",
+            )
+            bad_svg.unlink()
+
+            bad_xml.write_text(malformed_xml, encoding="utf-8")
+            _obs_b2, viol_b2 = html_route_inventory(mounted_app)
+            self.assertTrue(
+                any("fictional-broken.xml" in v for v in viol_b2),
+                f"malformed .xml asset escaped /assets scan: {viol_b2}",
+            )
+
+
+_XML_MUTABLE_GLOBAL_BODY: str = '<?xml version="1.0"?><feed/>'
 
 
 def _r25_emit_html(*args: typing.Any, **kwargs: typing.Any) -> typing.Any:
