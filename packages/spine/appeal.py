@@ -991,11 +991,24 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             # them the other way round.
             # (2026-11-30, issue 1063: and whether a hold is live on it now,
             # in the same read under the same lock)
+            # (2026-12-06, issue #690: read `overlay` unlocked first; no
+            # product write returns an overlay to `none`, so once `overlay`
+            # is not `none`, `_CAN_ENGAGE` stays permanently false and taking
+            # `FOR NO KEY UPDATE` decides nothing while stalling her 911
+            # reply and the campus's web/appeal locks behind a sweep or
+            # handoff holding her card's row. Only `overlay = 'none'` can
+            # still change `_CAN_ENGAGE` and takes `FOR NO KEY UPDATE`.)
             cur.execute(
-                f"SELECT {_CAN_ENGAGE}, {_HELD_NOW} FROM spine.cards "
-                "WHERE tenant_id = %s AND card_id = %s FOR NO KEY UPDATE",
+                f"SELECT overlay, {_HELD_NOW} FROM spine.cards "
+                "WHERE tenant_id = %s AND card_id = %s",
                 (tenant_id, card_id))
-            can_engage, held_now = cur.fetchone()
+            overlay, held_now = cur.fetchone()
+            if overlay == "none":
+                cur.execute(
+                    f"SELECT {_CAN_ENGAGE}, {_HELD_NOW} FROM spine.cards "
+                    "WHERE tenant_id = %s AND card_id = %s FOR NO KEY UPDATE",
+                    (tenant_id, card_id))
+                can_engage, held_now = cur.fetchone()
         same = _same_words(cur, tenant_id, key, report_id, hit, card_id,
                            can_engage)
         if same is not None and report_id is not None:
@@ -1064,7 +1077,7 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                     provenance=provenance, appeal_id=appeal_id,
                     report_id=report_id)
                 concerns["emergency"] = emergency
-            elif hit:
+            elif hit and can_engage:
                 # the statespec's `overlay_engage` guard, as a CAS
                 # (2026-11-22, #669: spelled once, `_CAN_ENGAGE`)
                 cur.execute(
