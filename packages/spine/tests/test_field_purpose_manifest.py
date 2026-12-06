@@ -884,6 +884,10 @@ def _has_set_config_search_path(tokens: list[tuple[str, str]]) -> str | None:
 
 _MAX_BLOCK_DEPTH = 3
 
+# Only extensions explicitly verified to create zero persisted base relations
+# are admitted at top level (`0092` runs `CREATE EXTENSION IF NOT EXISTS pgcrypto`).
+_ALLOWED_EXTENSIONS = frozenset({"pgcrypto"})
+
 
 def _is_safe_alter_table_action(act: list[tuple[str, str]]) -> bool:
     """Strict safe non-DDL allowlist for `ALTER TABLE` actions inside `DO`,
@@ -1005,8 +1009,12 @@ def _consume_format_placeholder(tokens: list[tuple[str, str]], pos: int) -> int:
     # Optional flags: `-`, `+`
     while k < n and tokens[k] in (("SYM", "-"), ("SYM", "+")):
         k += 1
-    # Optional width: integer or `*` / `*2$`
+    # Optional width: integer (note: `tokenize_sql` lexes `1I` inside `%-1I`
+    # as a single `NUM` token `"1I"`), or `*` / `*2$`
     if k < n and tokens[k][0] == "NUM":
+        val = tokens[k][1]
+        if len(val) >= 2 and val[:-1].isdigit() and val[-1].lower() in ("i", "l", "s"):
+            return k + 1
         k += 1
     elif k < n and tokens[k] == ("SYM", "*"):
         k += 1
@@ -1176,7 +1184,7 @@ def _find_ddl_in_block_tokens(
             if j < n and _is_word(tokens[j], "constraint"):
                 j += 1
             if j < n and tokens[j][0] == "WORD" and tokens[j][1] in (
-                "function", "procedure", "trigger", "rule",
+                "function", "procedure", "trigger", "rule", "extension",
             ):
                 return f"CREATE {tokens[j][1].upper()} inside block"
             if (
@@ -1277,30 +1285,27 @@ def _find_ddl_in_block_tokens(
                     end_stmt += 1
                 if _has_select_into(tokens[i:end_stmt]):
                     return "SELECT ... INTO inside block"
-        # EXECUTE <expr> inside PL/pgSQL block (never `EXECUTE FUNCTION/PROCEDURE` in trigger DDL);
-        # fails closed if depth exceeds _MAX_BLOCK_DEPTH inside _find_ddl_in_block_tokens.
+        # EXECUTE <expr> inside PL/pgSQL block (no exemption for `function`/`procedure`
+        # because CREATE TRIGGER is already refused inside blocks, and unreserved
+        # keywords `function`/`procedure` are legal PL/pgSQL variable names).
         elif _is_word(tok, "execute"):
-            nxt = tokens[i + 1] if i + 1 < n else None
-            if nxt is None or not (
-                nxt[0] == "WORD" and nxt[1] in ("function", "procedure")
-            ):
-                end_expr = i + 1
-                pdepth = 0
-                while end_expr < n and tokens[end_expr] != ("SYM", ";"):
-                    if tokens[end_expr] == ("SYM", "("):
-                        pdepth += 1
-                    elif tokens[end_expr] == ("SYM", ")"):
-                        pdepth = max(0, pdepth - 1)
-                    elif pdepth == 0 and tokens[end_expr][0] == "WORD" and tokens[end_expr][1] in (
-                        "into", "using",
-                    ):
-                        break
-                    end_expr += 1
-                hit = _inspect_execute_expr(tokens[i + 1:end_expr], depth)
-                if hit is not None:
-                    return f"dynamic {hit}"
-                i = end_expr
-                continue
+            end_expr = i + 1
+            pdepth = 0
+            while end_expr < n and tokens[end_expr] != ("SYM", ";"):
+                if tokens[end_expr] == ("SYM", "("):
+                    pdepth += 1
+                elif tokens[end_expr] == ("SYM", ")"):
+                    pdepth = max(0, pdepth - 1)
+                elif pdepth == 0 and tokens[end_expr][0] == "WORD" and tokens[end_expr][1] in (
+                    "into", "using",
+                ):
+                    break
+                end_expr += 1
+            hit = _inspect_execute_expr(tokens[i + 1:end_expr], depth)
+            if hit is not None:
+                return f"dynamic {hit}"
+            i = end_expr
+            continue
         i += 1
     return None
 
@@ -1391,6 +1396,23 @@ def derive_tables_from_sql(
             # CREATE ...
             if _is_word(stmt[0], "create"):
                 i = 1
+                # CREATE EXTENSION [IF NOT EXISTS] <ext> -> admit only allowlisted extensions
+                if i < len(stmt) and _is_word(stmt[i], "extension"):
+                    k = i + 1
+                    if (
+                        k + 2 < len(stmt)
+                        and _is_word(stmt[k], "if")
+                        and _is_word(stmt[k + 1], "not")
+                        and _is_word(stmt[k + 2], "exists")
+                    ):
+                        k += 3
+                    ext_name = stmt[k][1] if (k < len(stmt) and _is_ident(stmt[k])) else None
+                    if ext_name not in _ALLOWED_EXTENSIONS:
+                        raise ValueError(
+                            f"{source_name}: CREATE EXTENSION {ext_name!r} is refused "
+                            f"statically (allowed: {sorted(_ALLOWED_EXTENSIONS)})"
+                        )
+                    continue
                 # CREATE [OR REPLACE] FUNCTION / PROCEDURE -> inspect body for DDL/EXECUTE
                 j_fn = i
                 if (
@@ -2432,15 +2454,56 @@ class FieldPurposeManifestSelfTest(unittest.TestCase):
                 "DO $outer$ BEGIN EXECUTE format('SELECT set_config(%L, %L, false)', "
                 "'search_path', 'public'); END $outer$;",
             ),
+            # Pre-push R3 final items (P0-1, P1-1): EXECUTE function/procedure var & CREATE EXTENSION
+            (
+                "r3_final_execute_function_var_in_do",
+                "DO $$ DECLARE function text := 'ALTER TABLE spine.reports ADD COLUMN f text'; "
+                "BEGIN EXECUTE function; END $$;",
+            ),
+            (
+                "r3_final_execute_procedure_var_in_do",
+                "DO $$ DECLARE procedure text := 'ALTER TABLE spine.reports ADD COLUMN p text'; "
+                "BEGIN EXECUTE procedure; END $$;",
+            ),
+            (
+                "r3_final_execute_function_var_in_create_function",
+                "CREATE FUNCTION spine.exec_var_fn() RETURNS void LANGUAGE plpgsql AS $$ "
+                "DECLARE function text := 'ALTER TABLE spine.reports ADD COLUMN f2 text'; "
+                "BEGIN EXECUTE function; END $$;",
+            ),
+            (
+                "r3_final_create_extension_top_level",
+                "CREATE EXTENSION evil_ext;",
+            ),
+            (
+                "r3_final_create_extension_if_not_exists_top_level",
+                "CREATE EXTENSION IF NOT EXISTS evil_ext;",
+            ),
+            (
+                "r3_final_create_extension_inside_do",
+                "DO $$ BEGIN CREATE EXTENSION pgcrypto; END $$;",
+            ),
         ]
         for label, sql in refused_cases:
             with self.subTest(bypass=label):
                 with self.assertRaises(ValueError, msg=f"bypass {label} was not refused"):
                     derive_tables_from_sql([("9999_r2_bypass.sql", sql)])
 
-        # Safe positive controls: ON CONFLICT ... DO NOTHING / DO UPDATE inside a function stays admitted,
-        # and EXECUTE [pg_catalog.]format('ALTER TABLE %1$I.%2$I ENABLE ALWAYS TRIGGER %3$I', ...) stays admitted.
+        # P2-1: `%-1I` parses cleanly (`("NUM", "1I")`), so ADD COLUMN fails specifically on `'add'`
+        with self.assertRaisesRegex(ValueError, "'add'"):
+            derive_tables_from_sql([
+                (
+                    "9999_width_add.sql",
+                    "DO $$ BEGIN EXECUTE pg_catalog.format("
+                    "'ALTER TABLE spine.%-1I ADD COLUMN width_leak text', 'reports'); END $$;",
+                )
+            ])
+
+        # Safe positive controls: ON CONFLICT ... DO NOTHING / DO UPDATE inside a function,
+        # EXECUTE pg_catalog.format with `%1$I.%2$I` and `%-1I` ENABLE ALWAYS TRIGGER,
+        # and top-level `CREATE EXTENSION IF NOT EXISTS pgcrypto`.
         safe_sql = """
+        CREATE EXTENSION IF NOT EXISTS pgcrypto;
         CREATE FUNCTION spine.safe_upsert_helper() RETURNS void LANGUAGE plpgsql AS $$
         BEGIN
             INSERT INTO spine.sample_safe (id) VALUES (gen_random_uuid())
@@ -2451,6 +2514,10 @@ class FieldPurposeManifestSelfTest(unittest.TestCase):
             EXECUTE pg_catalog.format(
                 'ALTER TABLE %1$I.%2$I ENABLE ALWAYS TRIGGER %3$I',
                 'spine', 'sample_safe', 'trg_one'
+            );
+            EXECUTE pg_catalog.format(
+                'ALTER TABLE spine.%-1I ENABLE ALWAYS TRIGGER trg_two',
+                'sample_safe'
             );
         END $$;
         """
