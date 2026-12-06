@@ -21,11 +21,10 @@ rule could now leave waiting.
     "a held routine notice is never falsely counted unreached"; before the
     cure a person with no email on file was tasked, and a high-need one
     paged, at the mint, in the night).
-  * O3, OPEN, a fault older than SMS-1 that the cure moves but does not make:
-    a held notice that a seat resolves before it sends anything tasks a person
-    with no email on file, while her neighbour, to whom nothing was sent
-    either, is untasked (#868's M5: "a notice that sent nothing tasks
-    nobody").
+  * O3 passes (cured by #904): a held notice that a seat resolves before it
+    sends anything tasks nobody, including a person with no email on file whose
+    only sendable leg was withdrawn unsent by the end (#868's M5: "a notice
+    that sent nothing tasks nobody").
   * O4, OPEN, #891's condition: with the new writer on 0130's schema, an
     ambiguous text whose provider's list holds the send is stranded; before
     the cure a person with no email on file was still tasked by the
@@ -170,17 +169,14 @@ class SmsAcceptAttackR2(unittest.TestCase):
                          ({}, []))
 
     # ── O3 · a held notice ended before it sent anything ──────────────────
-    @unittest.expectedFailure
     def test_O3_a_HELD_notice_RESOLVED_before_it_sends_tasks_NOBODY(self):
-        """EXPECTED_FAILURE: #904 (owner: the last inch, `restore_reach.py`; older than SMS-1): a notice a seat ends before it sent anything tasks a person with no email on file under `endpoint_suppressed`, because `_obligation_survives` reads her mint's `no_endpoint` as an obligation that outlives the end that withdrew her only sendable leg; her neighbour, to whom nothing was sent either, is untasked (#868's M5)
-        EXPECTED_FAILURE_PATH: packages/spine/notify/restore_reach.py
-
-        OPEN: a fault older than SMS-1 (before SMS-1 she was tasked even
-        earlier, at the mint); SMS-1's cure moved her task from the mint to
-        the end and neither made nor cured it. Ann has no email on file, Bo has both; a
-        routine notice is held for quiet hours and a seat resolves it before
-        anything sends. Property (#868's M2 and M5, `test_withdrawn_fallback`
-        test_c): a notice that sent nothing tasks nobody when it ends."""
+        """CURED (#904): a held routine notice resolved before it sent anything
+        tasks nobody, even a person with no email on file whose mint wrote
+        `no_endpoint` beside the sendable SMS leg the end withdrew unsent. Ann
+        has no email on file, Bo has both; a routine notice is held for quiet
+        hours and a seat resolves it before anything sends. Property (#868's
+        M2 and M5, `test_withdrawn_fallback` test_c): a notice that sent
+        nothing tasks nobody when it ends."""
         ann, bo = f"wf-ann-{wf._letters()}", f"wf-bo-{wf._letters()}"
         notice = self._held({ann: {"email": False}, bo: {}})
         self._resolve(notice)
