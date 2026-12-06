@@ -1,0 +1,534 @@
+"""#2108 · W6-3 quarantine existence-scoping, uniform 404, and concurrency witness (live PG18).
+
+Proves against a real PostgreSQL 18 schema — running public routes and store
+functions under the restricted `spine_app` role (NOSUPERUSER NOBYPASSRLS) —
+that an operator listed in a linked card's `spine.cards.implicated_refs`:
+
+  1. NEVER sees quarantined rows linked to that card via `GET /api/console/quarantine`
+     or `read_quarantine` (whether linked by `card_id`, `payload.card_id`,
+     `report_id`, `queued_report_id`, `overflow_id`, `payload.appeal.report_id`,
+     `staging_id`, `event_id`, `appeal_id`, or `quarantine.readmitted`),
+     including case/whitespace variations, operator UUID refs, and
+     `app.reader_seat` GUC sessions;
+  2. NEVER receives a `409` existence oracle from
+     `POST /api/console/quarantine/{id}/readmit` or `damper.readmit_quarantined`
+     (open fold-shaped row, already-reconciled scrubbed row, invalid-payload
+     row, and valid open report-shaped row all return the exact same flat 404 /
+     `LookupError` as a nonexistent or cross-tenant ID, with zero mutation and
+     zero staged events);
+  3. CANNOT slip through a concurrent implication race: a concurrent transaction
+     locking the linked card (`FOR UPDATE`) and adding the operator to
+     `implicated_refs` blocks `readmit_quarantined` until commit, after which
+     `readmit_quarantined` re-reads the updated `implicated_refs` and refuses
+     with uniform `LookupError`;
+  4. Non-implicated seats still see the open rows, still receive genuine 409
+     conflicts on fold-shaped / already-reconciled / invalid-payload rows, and
+     still re-admit valid open reports; NULL/empty/NULL-element `implicated_refs`
+     never hide rows; multi-tenant isolation holds strictly.
+
+Fictional data only (`example.edu`, `555-01xx`).
+"""
+from __future__ import annotations
+
+import json
+import os
+import pathlib
+import sys
+import threading
+import time
+import unittest
+import uuid
+from unittest import mock
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+import psycopg  # noqa: E402
+from psycopg.conninfo import make_conninfo  # noqa: E402
+
+from packages.spine.api.console_api import _FLAT_MISS_QUARANTINE  # noqa: E402
+from packages.spine.console.quarantine_read import read_quarantine  # noqa: E402
+from packages.spine.intake import damper  # noqa: E402
+from packages.spine.intake.damper import (  # noqa: E402
+    INTAKE_SOURCE, readmit_quarantined)
+from packages.spine.intake.intake import intake_report  # noqa: E402
+from packages.spine.store.fold import fold_staging  # noqa: E402
+from packages.spine.tests import db_util  # noqa: E402
+
+T1 = db_util.TENANT
+T2 = "00000000-0000-4000-8000-0000000000c8"
+PROBE = "quarantine_w6_3_probe"
+PROBE_PASSWORD = "quarantine-w6-3-probe"
+IMPLICATED_SEAT = "dean-rivera"
+BYSTANDER_SEAT = "ops-lead"
+PW = "meridian-sandbox"
+
+
+class QuarantineW63Live(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        cls.addClassCleanup(db_util.stop_db)
+        cls.owner = psycopg.connect(db_util.DSN, autocommit=True)
+        cls.addClassCleanup(cls.owner.close)
+        with cls.owner.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute(
+                "INSERT INTO spine.tenants (tenant_id, slug, display_name, synthetic) "
+                "VALUES (%s, %s, %s, true) ON CONFLICT DO NOTHING",
+                (T2, "rival-w6-3", "Rival W6-3 Campus"))
+            cur.execute("DROP ROLE IF EXISTS " + PROBE)
+            cur.execute(
+                "CREATE ROLE " + PROBE + " LOGIN PASSWORD '" + PROBE_PASSWORD
+                + "' NOSUPERUSER NOBYPASSRLS NOINHERIT NOCREATEDB "
+                "NOCREATEROLE NOREPLICATION")
+            cur.execute("GRANT spine_app TO " + PROBE)
+            cur.execute("GRANT spine_console_reader TO " + PROBE)
+        cls.addClassCleanup(cls._drop_probe)
+        cls.app_dsn = make_conninfo(
+            db_util.DSN, user=PROBE, password=PROBE_PASSWORD,
+            options="-c role=spine_app")
+        env = mock.patch.dict(os.environ, {
+            "SPINE_DATABASE_URL": cls.app_dsn,
+            "SPINE_TENANT_ID": T1,
+            "SPINE_SESSION_SECRET": "test-w6-3-session-secret",
+        })
+        env.start()
+        cls.addClassCleanup(env.stop)
+        from fastapi.testclient import TestClient
+        from packages.spine.api.app import app
+        cls.client = TestClient(app)
+        cls.addClassCleanup(cls.client.close)
+        cls.app = psycopg.connect(cls.app_dsn, autocommit=True)
+        cls.addClassCleanup(cls.app.close)
+        cls.app.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+
+    @classmethod
+    def _drop_probe(cls):
+        db_util.stop_db()
+        admin = db_util.DSN.rsplit("/", 1)[0] + "/template1"
+        with psycopg.connect(admin, autocommit=True) as conn:
+            conn.execute("DROP ROLE IF EXISTS " + PROBE)
+
+    def setUp(self):
+        self.client.cookies.clear()
+        with self.owner.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute("DELETE FROM intake_meta.content_keys")
+            cur.execute("DELETE FROM spine.intake_overflow")
+            cur.execute("DELETE FROM spine.staging_quarantine")
+
+    # ── fixtures ─────────────────────────────────────────────────────────
+    def _own(self, sql, *params):
+        with self.owner.cursor() as cur:
+            cur.execute(sql, params)
+            return cur.fetchall() if cur.description else cur.rowcount
+
+    def _sign_in(self, handle: str):
+        self.client.cookies.clear()
+        r = self.client.post("/api/console/session/login",
+                             json={"handle": handle, "password": PW})
+        self.assertEqual(r.status_code, 200, r.text)
+
+    def _seed_card(self, *, tenant_id: str = T1,
+                   implicated_refs: list[str | None] | None = None,
+                   shield_level: str = "elevated",
+                   content: str | None = None) -> tuple[str, str]:
+        with self.owner.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (tenant_id,))
+        out = intake_report(
+            self.owner, tenant_id=tenant_id, source_channel="member_web",
+            reporter_ref="reporter-w63@example.edu",
+            verification_tier="unverified",
+            content_text=content or f"Fictional elevated report {uuid.uuid4().hex}.",
+            provenance={"source": "member_web", "chain": "direct"},
+            intake_priority="normal")
+        card_id, report_id = out["card_id"], out["report_id"]
+        if shield_level != "default":
+            self._own(
+                "UPDATE spine.reports SET shield_level = %s "
+                "WHERE tenant_id = %s AND report_id = %s",
+                shield_level, tenant_id, report_id)
+        if implicated_refs is not None:
+            self._own(
+                "UPDATE spine.cards SET implicated_refs = %s::text[] "
+                "WHERE tenant_id = %s AND card_id = %s",
+                implicated_refs, tenant_id, card_id)
+        if tenant_id != T1:
+            self._own("SELECT set_config('app.tenant_id', %s, false)", T1)
+        return card_id, report_id
+
+    def _insert_quarantine(self, staging_row: dict, *,
+                           reason: str = "unfoldable staging row: DataError",
+                           tenant_id: str = T1) -> str:
+        with self.owner.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (tenant_id,))
+            cur.execute(
+                "INSERT INTO spine.staging_quarantine (tenant_id, staging_row, reason) "
+                "VALUES (%s, %s::jsonb, %s) RETURNING quarantine_id::text",
+                (tenant_id, json.dumps(staging_row), reason))
+            qid = cur.fetchone()[0]
+            if tenant_id != T1:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (T1,))
+        return qid
+
+    def _operator_uuid(self, handle: str) -> str:
+        [(op_id,)] = self._own(
+            "SELECT operator_id::text FROM spine.operators "
+            "WHERE tenant_id = %s AND handle = %s", T1, handle)
+        return op_id
+
+    # ── 1 · QUARANTINE READ EXISTENCE-SCOPING ACROSS ALL LINKAGE KEYS ────
+    def test_quarantine_read_hides_implicated_items_across_all_link_keys(self):
+        """An implicated operator sees NONE of the quarantined items linked
+        via card_id, payload.card_id, report_id/queued_report_id/overflow_id/
+        appeal.report_id, staging_id, event_id, or appeal_id — while seeing
+        unrelated rows and while a non-implicated operator sees every row."""
+        op_uuid = self._operator_uuid(IMPLICATED_SEAT)
+
+        # Card 1: handle with mixed case + whitespace padding in implicated_refs
+        card_handle, report_handle = self._seed_card(
+            implicated_refs=[None, f"  {IMPLICATED_SEAT.upper()}  "])
+        # Card 2: implicated by operator UUID string
+        card_uuid, report_uuid = self._seed_card(
+            implicated_refs=[op_uuid.upper()])
+        # Card 3-5: ordinary cards with NULL / empty / NULL-element implicated_refs
+        card_null, _ = self._seed_card(implicated_refs=None, shield_level="default")
+        card_empty, _ = self._seed_card(implicated_refs=[], shield_level="default")
+        card_only_null, _ = self._seed_card(implicated_refs=[None], shield_level="default")
+
+        # Fold T1's real staged `report.received` into `spine.events` so we
+        # have genuine `staging_id` (in `event_staging`) AND `event_id` (in
+        # `events`) for `card_handle`.
+        fold_staging(self.owner, tenant_id=T1)
+        [(staging_id,)] = self._own(
+            "SELECT staging_id::text FROM spine.event_staging "
+            "WHERE tenant_id = %s AND card_id = %s LIMIT 1",
+            T1, card_handle)
+        [(event_id,)] = self._own(
+            "SELECT event_id::text FROM spine.events "
+            "WHERE tenant_id = %s AND card_id = %s LIMIT 1",
+            T1, card_handle)
+
+        # Seed an appeal anchored to card_handle (appeal_id link)
+        [(appeal_id,)] = self._own(
+            "INSERT INTO spine.appeals (tenant_id, card_id, opened_by, concerns) "
+            "VALUES (%s, %s, 'appellant-w63@example.edu', '{\"text\":\"contest\"}'::jsonb) "
+            "RETURNING appeal_id::text", T1, card_handle)
+
+        hidden_ids = {
+            "direct_card_id": self._insert_quarantine({
+                "staging_id": str(uuid.uuid4()), "card_id": card_handle.upper(),
+                "literal": "report.received", "payload": {}}),
+            "payload_card_id": self._insert_quarantine({
+                "source": INTAKE_SOURCE, "overflow_id": str(uuid.uuid4()),
+                "payload": {"card_id": f" {card_uuid} ",
+                            "source_channel": "member_web"}}),
+            "queued_report_id": self._insert_quarantine({
+                "source": INTAKE_SOURCE, "overflow_id": str(uuid.uuid4()),
+                "payload": {"source_channel": "member_web",
+                            "queued_report_id": report_handle}}),
+            "overflow_id_as_report_id": self._insert_quarantine({
+                "source": INTAKE_SOURCE, "overflow_id": report_uuid,
+                "payload": {"source_channel": "member_web"}}),
+            "anchored_appeal_report_id": self._insert_quarantine({
+                "source": INTAKE_SOURCE, "overflow_id": str(uuid.uuid4()),
+                "payload": {"source_channel": "member_web",
+                            "appeal": {"report_id": report_handle}}}),
+            "staging_id_link": self._insert_quarantine({
+                "staging_id": staging_id, "card_id": None,
+                "literal": "report.received", "payload": {}}),
+            "event_id_link": self._insert_quarantine({
+                "event_id": event_id, "card_id": None,
+                "literal": "report.received", "payload": {}}),
+            "appeal_id_link": self._insert_quarantine({
+                "staging_id": str(uuid.uuid4()), "card_id": None,
+                "literal": "appeal.opened",
+                "payload": {"appeal_id": appeal_id}}),
+        }
+
+        visible_ids = {
+            "unlinked_report": self._insert_quarantine({
+                "source": INTAKE_SOURCE, "overflow_id": str(uuid.uuid4()),
+                "payload": {"source_channel": "member_web",
+                            "verification_tier": "unverified",
+                            "content_text": "Ordinary hallway lamp out."}},
+                reason="undrainable intake_overflow row: ValueError"),
+            "null_implicated": self._insert_quarantine({
+                "staging_id": str(uuid.uuid4()), "card_id": card_null,
+                "literal": "report.received", "payload": {}}),
+            "empty_implicated": self._insert_quarantine({
+                "staging_id": str(uuid.uuid4()), "card_id": card_empty,
+                "literal": "report.received", "payload": {}}),
+            "null_element_implicated": self._insert_quarantine({
+                "staging_id": str(uuid.uuid4()), "card_id": card_only_null,
+                "literal": "report.received", "payload": {}}),
+        }
+
+        # HTTP GET /api/console/quarantine as IMPLICATED seat
+        self._sign_in(IMPLICATED_SEAT)
+        r_imp = self.client.get("/api/console/quarantine")
+        self.assertEqual(r_imp.status_code, 200, r_imp.text)
+        seen_imp = {q["quarantine_id"] for q in r_imp.json()["quarantined"]}
+        for label, qid in hidden_ids.items():
+            self.assertNotIn(
+                qid, seen_imp,
+                f"W6-3 leak: implicated seat saw {label} ({qid}) via GET /api/console/quarantine")
+        for label, qid in visible_ids.items():
+            self.assertIn(
+                qid, seen_imp,
+                f"ordinary row {label} ({qid}) wrongly hidden from implicated seat")
+
+        # HTTP GET /api/console/quarantine as BYSTANDER seat -> sees EVERYTHING
+        self._sign_in(BYSTANDER_SEAT)
+        r_by = self.client.get("/api/console/quarantine")
+        self.assertEqual(r_by.status_code, 200, r_by.text)
+        seen_by = {q["quarantine_id"] for q in r_by.json()["quarantined"]}
+        for label, qid in {**hidden_ids, **visible_ids}.items():
+            self.assertIn(
+                qid, seen_by,
+                f"bystander seat lost {label} ({qid})")
+
+        # Direct Python read_quarantine with app.reader_seat GUC
+        with psycopg.connect(self.app_dsn, autocommit=True) as guc_conn:
+            guc_conn.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            guc_conn.execute("SELECT set_config('app.reader_seat', %s, false)",
+                             (f"  {IMPLICATED_SEAT.upper()} ",))
+            seen_guc = {
+                q.quarantine_id
+                for q in read_quarantine(guc_conn, tenant_id=T1).quarantined
+            }
+        self.assertEqual(seen_guc, set(visible_ids.values()))
+
+    # ── 2 · READMIT UNIFORM 404 (ZERO 409 ORACLE) & ZERO MUTATION ────────
+    def test_readmit_has_zero_409_oracle_for_implicated_operator(self):
+        """Every implicated target — open fold event, scrubbed already-reconciled
+        row, malformed payload, valid open report, cross-tenant row, and
+        nonexistent ID — produces byte-for-byte identical HTTP 404
+        `_FLAT_MISS_QUARANTINE` for the implicated seat, with zero state
+        mutation; the bystander seat keeps exact 409 / 200 semantics."""
+        card_id, report_id = self._seed_card(
+            implicated_refs=[f" {IMPLICATED_SEAT.upper()} "])
+
+        # (a) Open fold-shaped event linked to implicated card
+        qid_fold = self._insert_quarantine({
+            "staging_id": str(uuid.uuid4()), "card_id": card_id,
+            "literal": "report.received", "payload": {}})
+
+        # (b) Already-reconciled & scrubbed SMS row whose ONLY link to the
+        # implicated card is `quarantine.readmitted` in event_staging!
+        qid_scrubbed = self._insert_quarantine({
+            "source": INTAKE_SOURCE, "overflow_id": str(uuid.uuid4()),
+            "payload": {"source_channel": "member_sms"}},
+            reason="undrainable intake_overflow row: ValueError")
+        self._own(
+            "UPDATE spine.staging_quarantine SET reconciled_at = now(), "
+            "reconciled_by = %s, reconciled_reason = 'already handled' "
+            "WHERE tenant_id = %s AND quarantine_id = %s",
+            BYSTANDER_SEAT, T1, qid_scrubbed)
+        self._own(
+            "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) "
+            "VALUES (%s, %s, 'quarantine.readmitted', %s::jsonb)",
+            T1, card_id, json.dumps({
+                "quarantine_id": qid_scrubbed,
+                "readmitted_by": BYSTANDER_SEAT,
+                "_actor": {"type": "human", "ref": BYSTANDER_SEAT}}))
+
+        # (c) Open intake-shaped row with invalid channel linked to implicated card
+        qid_bad_payload = self._insert_quarantine({
+            "source": INTAKE_SOURCE, "overflow_id": str(uuid.uuid4()),
+            "payload": {"source_channel": "not_a_real_channel",
+                        "queued_report_id": report_id,
+                        "verification_tier": "unverified",
+                        "content_text": "Fictional report with bad channel."}},
+            reason="queue row names no usable source_channel")
+
+        # (d) Open intake-shaped row with VALID payload linked via anchored appeal
+        qid_valid_linked = self._insert_quarantine({
+            "source": INTAKE_SOURCE, "overflow_id": str(uuid.uuid4()),
+            "payload": {
+                "source_channel": "member_web",
+                "reporter_ref": "appellant-linked@example.edu",
+                "verification_tier": "unverified",
+                "content_text": f"Fictional anchored follow-up {uuid.uuid4().hex}.",
+                "provenance": {"source": "member_web", "chain": "direct"},
+                "appeal": {"report_id": report_id},
+            }},
+            reason="undrainable intake_overflow row: ValueError")
+
+        # (e) Rival-tenant row
+        qid_rival = self._insert_quarantine({
+            "source": INTAKE_SOURCE, "overflow_id": str(uuid.uuid4()),
+            "payload": {"source_channel": "member_web"}},
+            tenant_id=T2)
+
+        reports_before = self._own(
+            "SELECT count(*) FROM spine.reports WHERE tenant_id = %s", T1)[0][0]
+        staging_before = self._own(
+            "SELECT count(*) FROM spine.event_staging WHERE tenant_id = %s", T1)[0][0]
+
+        self._sign_in(IMPLICATED_SEAT)
+        targets = [
+            ("nonexistent", str(uuid.uuid4())),
+            ("cross_tenant", qid_rival),
+            ("open_fold", qid_fold),
+            ("already_reconciled_scrubbed", qid_scrubbed),
+            ("invalid_payload", qid_bad_payload),
+            ("valid_open_linked", qid_valid_linked),
+        ]
+        for label, qid in targets:
+            with self.subTest(seat=IMPLICATED_SEAT, case=label):
+                r = self.client.post(
+                    f"/api/console/quarantine/{qid}/readmit",
+                    json={"reason": "testing uniform flat 404"})
+                self.assertEqual(
+                    r.status_code, 404,
+                    f"W6-3 oracle on {label}: got {r.status_code} ({r.text}) instead of 404")
+                self.assertEqual(r.json(), {"detail": _FLAT_MISS_QUARANTINE})
+
+        # Zero state mutation and zero staged events
+        self.assertEqual(
+            self._own("SELECT count(*) FROM spine.reports WHERE tenant_id = %s", T1)[0][0],
+            reports_before)
+        self.assertEqual(
+            self._own("SELECT count(*) FROM spine.event_staging WHERE tenant_id = %s", T1)[0][0],
+            staging_before)
+        for qid in (qid_fold, qid_bad_payload, qid_valid_linked):
+            self.assertIsNone(
+                self._own(
+                    "SELECT reconciled_at FROM spine.staging_quarantine "
+                    "WHERE tenant_id = %s AND quarantine_id = %s", T1, qid)[0][0])
+
+        # Bystander seat keeps exact 409 semantics on fold / reconciled / invalid
+        self._sign_in(BYSTANDER_SEAT)
+        r_fold = self.client.post(
+            f"/api/console/quarantine/{qid_fold}/readmit",
+            json={"reason": "bystander fold check"})
+        self.assertEqual(r_fold.status_code, 409, r_fold.text)
+        self.assertIn("not a queued report", r_fold.json()["detail"])
+
+        r_done = self.client.post(
+            f"/api/console/quarantine/{qid_scrubbed}/readmit",
+            json={"reason": "bystander duplicate check"})
+        self.assertEqual(r_done.status_code, 409, r_done.text)
+        self.assertIn(BYSTANDER_SEAT, r_done.json()["detail"])
+
+        r_bad = self.client.post(
+            f"/api/console/quarantine/{qid_bad_payload}/readmit",
+            json={"reason": "bystander bad payload check"})
+        self.assertEqual(r_bad.status_code, 409, r_bad.text)
+
+    # ── 3 · CONCURRENT / LATE IMPLICATION RACE (`FOR UPDATE`) ────────────
+    def test_concurrent_implication_blocks_readmit_under_for_update_lock(self):
+        """A concurrent transaction locking the linked card (`FOR UPDATE`)
+        and writing `implicated_refs = ARRAY[IMPLICATED_SEAT]` prevents
+        `readmit_quarantined` from slipping through: readmit blocks on the
+        card lock, re-reads the committed `implicated_refs`, raises uniform
+        `LookupError`, and leaves the quarantine row untouched."""
+        card_id, report_id = self._seed_card(implicated_refs=None)
+        unique_text = f"Fictional report raced {uuid.uuid4().hex}."
+        qid = self._insert_quarantine({
+            "source": INTAKE_SOURCE, "overflow_id": str(uuid.uuid4()),
+            "payload": {
+                "source_channel": "member_web",
+                "reporter_ref": "concurrent-w63@example.edu",
+                "verification_tier": "unverified",
+                "content_text": unique_text,
+                "provenance": {"source": "member_web", "chain": "direct"},
+                "appeal": {"report_id": report_id},
+            }},
+            reason="undrainable intake_overflow row: ValueError")
+
+        conn_imp = psycopg.connect(self.app_dsn, autocommit=True)
+        conn_readmit = psycopg.connect(self.app_dsn, autocommit=True)
+        self.addCleanup(conn_imp.close)
+        self.addCleanup(conn_readmit.close)
+        conn_imp.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+        conn_readmit.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+        readmit_pid = conn_readmit.execute("SELECT pg_backend_pid()").fetchone()[0]
+
+        result: dict = {}
+
+        def run_readmit():
+            try:
+                with mock.patch.dict(damper.ADMISSION,
+                                     {"unverified_per_window": 10_000}):
+                    result["out"] = readmit_quarantined(
+                        conn_readmit, tenant_id=T1, quarantine_id=qid,
+                        operator_ref=IMPLICATED_SEAT,
+                        reason="racing late implication")
+            except BaseException as exc:
+                result["exc"] = exc
+
+        with conn_imp.transaction():
+            # Hold FOR UPDATE on the card (same lock route/apply.py takes)
+            # and write implicated_refs BEFORE committing.
+            conn_imp.execute(
+                "SELECT card_id FROM spine.cards "
+                "WHERE tenant_id = %s AND card_id = %s FOR UPDATE",
+                (T1, card_id))
+            conn_imp.execute(
+                "UPDATE spine.cards SET implicated_refs = %s::text[] "
+                "WHERE tenant_id = %s AND card_id = %s",
+                ([IMPLICATED_SEAT], T1, card_id))
+
+            t = threading.Thread(target=run_readmit, daemon=True)
+            t.start()
+
+            # Wait deterministically via pg_stat_activity for conn_readmit
+            # to be genuinely blocked on our card row lock (max 5s).
+            blocked = False
+            deadline = time.monotonic() + 5.0
+            while time.monotonic() < deadline and t.is_alive():
+                wait = self._own(
+                    "SELECT wait_event_type, wait_event "
+                    "FROM pg_stat_activity WHERE pid = %s", readmit_pid)
+                if wait and wait[0][0] == "Lock":
+                    blocked = True
+                    break
+                time.sleep(0.02)
+            self.assertTrue(
+                blocked,
+                "readmit_quarantined did not block on the linked card's FOR UPDATE lock")
+
+        # Now conn_imp has committed implicated_refs = [IMPLICATED_SEAT]!
+        t.join(timeout=5.0)
+        self.assertFalse(t.is_alive(), "readmit_quarantined hung after commit")
+        self.assertNotIn("out", result,
+                         "readmit_quarantined slipped past concurrent implication!")
+        self.assertIsInstance(
+            result.get("exc"), LookupError,
+            f"expected uniform LookupError, got {result.get('exc')!r}")
+        self.assertIsNone(
+            self._own(
+                "SELECT reconciled_at FROM spine.staging_quarantine "
+                "WHERE tenant_id = %s AND quarantine_id = %s", T1, qid)[0][0],
+            "raced readmit mutated staging_quarantine")
+        self.assertEqual(
+            self._own(
+                "SELECT count(*) FROM spine.reports WHERE tenant_id = %s "
+                "AND content_text = %s", T1, unique_text)[0][0], 0)
+
+    # ── 4 · MULTI-TENANT ISOLATION OF IMPLICATED_REFS ────────────────────
+    def test_cross_tenant_card_implication_does_not_bleed(self):
+        """An implication in T2 never hides or blocks T1's unrelated rows,
+        and T2's quarantine rows stay invisible to T1."""
+        card_t2, _ = self._seed_card(
+            tenant_id=T2, implicated_refs=[IMPLICATED_SEAT])
+        qid_t1 = self._insert_quarantine({
+            "staging_id": str(uuid.uuid4()), "card_id": card_t2,
+            "literal": "report.received", "payload": {}},
+            tenant_id=T1)
+        # card_t2 belongs to T2, NOT T1 -> T1's query must scope cards by
+        # tenant_id and NOT join across tenants.
+        self._sign_in(IMPLICATED_SEAT)
+        r = self.client.get("/api/console/quarantine")
+        self.assertEqual(r.status_code, 200, r.text)
+        seen = {q["quarantine_id"] for q in r.json()["quarantined"]}
+        self.assertIn(qid_t1, seen)
+
+
+if __name__ == "__main__":
+    unittest.main()

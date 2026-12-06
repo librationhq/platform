@@ -1377,6 +1377,142 @@ def sweep_unchanneled(conn, *, tenant_id: str, limit: int = 20) -> int:
 INTAKE_SOURCE = "spine.intake_overflow"
 
 
+def resolve_operator_refs(cur, *, tenant_id: str,
+                          operator_ref: str) -> list[str]:
+    """Canonical lowercase-trimmed refs for one operator in this tenant.
+
+    One home (shared with `console/quarantine_read.py`) for W6-3
+    `implicated_refs` matching: includes the supplied ref itself plus, when it
+    matches a directory row in `spine.operators` (by handle or operator_id,
+    case-insensitively, scoped to `tenant_id`), both that row's handle and UUID
+    string so a W6-3 `implicated_refs` entry spelled in either form or with
+    case/whitespace differences matches uniformly.
+    """
+    norm = operator_ref.strip().lower()
+    if not norm:
+        return []
+    cur.execute(
+        "SELECT handle, operator_id::text FROM spine.operators "
+        "WHERE tenant_id = %(t)s "
+        "  AND (lower(btrim(handle)) = %(r)s "
+        "       OR lower(operator_id::text) = %(r)s)",
+        {"t": tenant_id, "r": norm},
+    )
+    refs = {norm}
+    for handle, operator_id in cur.fetchall():
+        if isinstance(handle, str) and handle.strip():
+            refs.add(handle.strip().lower())
+        if isinstance(operator_id, str) and operator_id.strip():
+            refs.add(operator_id.strip().lower())
+    return sorted(refs)
+
+
+def _extract_quarantine_links(staging_row) -> dict[str, str | None]:
+    """Extract every candidate card/report/staging/event/appeal id from a
+    quarantine `staging_row` JSONB value without raising on unexpected shapes."""
+    row = staging_row if isinstance(staging_row, dict) else {}
+    payload = row.get("payload")
+    if not isinstance(payload, dict):
+        payload = {}
+    appeal = payload.get("appeal")
+    if not isinstance(appeal, dict):
+        appeal = {}
+
+    def _s(mapping: dict, key: str) -> str | None:
+        v = mapping.get(key)
+        return v.strip().lower() if isinstance(v, str) and v.strip() else None
+
+    return {
+        "q_card_id": _s(row, "card_id"),
+        "p_card_id": _s(payload, "card_id"),
+        "a_card_id": _s(appeal, "card_id"),
+        "q_report_id": _s(row, "report_id"),
+        "q_overflow_id": _s(row, "overflow_id"),
+        "p_report_id": _s(payload, "report_id"),
+        "p_queued_report_id": _s(payload, "queued_report_id"),
+        "a_report_id": _s(appeal, "report_id"),
+        "q_staging_id": _s(row, "staging_id"),
+        "q_event_id": _s(row, "event_id"),
+        "p_event_id": _s(payload, "event_id"),
+        "q_appeal_id": _s(row, "appeal_id"),
+        "p_appeal_id": _s(payload, "appeal_id"),
+    }
+
+
+# Lock every card linked to one quarantine row in deterministic `card_id`
+# order (`FOR UPDATE OF c`) BEFORE inspecting `reconciled_at`, `source`, or
+# `payload`, so:
+#   1. an operator implicated concurrently by `route/apply.py` cannot slip
+#      through `readmit_quarantined` (PostgreSQL READ COMMITTED re-fetches
+#      the newly committed `implicated_refs` after waiting on the card lock);
+#   2. an implicated operator receives the exact same `LookupError` (HTTP 404)
+#      as for a nonexistent row, eliminating every 409 existence oracle.
+_LOCK_LINKED_CARDS_SQL = """
+SELECT c.card_id, c.implicated_refs
+FROM spine.cards c
+WHERE c.tenant_id = %(t)s
+  AND (
+      c.card_id::text = ANY (ARRAY[
+          %(q_card_id)s::text,
+          %(p_card_id)s::text,
+          %(a_card_id)s::text
+      ])
+      OR EXISTS (
+          SELECT 1
+          FROM spine.reports r
+          WHERE r.tenant_id = %(t)s
+            AND r.card_id = c.card_id
+            AND r.report_id::text = ANY (ARRAY[
+                %(q_report_id)s::text,
+                %(q_overflow_id)s::text,
+                %(p_report_id)s::text,
+                %(p_queued_report_id)s::text,
+                %(a_report_id)s::text
+            ])
+      )
+      OR EXISTS (
+          SELECT 1
+          FROM spine.event_staging s
+          WHERE s.tenant_id = %(t)s
+            AND s.card_id = c.card_id
+            AND (
+                s.staging_id::text = %(q_staging_id)s::text
+                OR (s.literal = 'quarantine.readmitted'
+                    AND lower(btrim(s.payload->>'quarantine_id'))
+                        = %(qid_text)s::text)
+            )
+      )
+      OR EXISTS (
+          SELECT 1
+          FROM spine.events e
+          WHERE e.tenant_id = %(t)s
+            AND e.card_id = c.card_id
+            AND (
+                e.event_id::text = ANY (ARRAY[
+                    %(q_event_id)s::text,
+                    %(p_event_id)s::text
+                ])
+                OR (e.literal = 'quarantine.readmitted'
+                    AND lower(btrim(e.payload->>'quarantine_id'))
+                        = %(qid_text)s::text)
+            )
+      )
+      OR EXISTS (
+          SELECT 1
+          FROM spine.appeals a
+          WHERE a.tenant_id = %(t)s
+            AND a.card_id = c.card_id
+            AND a.appeal_id::text = ANY (ARRAY[
+                %(q_appeal_id)s::text,
+                %(p_appeal_id)s::text
+            ])
+      )
+  )
+ORDER BY c.card_id
+FOR UPDATE OF c
+"""
+
+
 def _readmit_origin_time(conn, tenant_id: str, locator: object, quarantined_at: datetime) -> datetime:
     """Use the finished queue row while retention still preserves its original clock."""
     if not isinstance(locator, str):
@@ -1541,6 +1677,53 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
+            seat_refs = set(resolve_operator_refs(
+                cur, tenant_id=tenant_id, operator_ref=operator_ref))
+            # Lock the quarantine row FIRST (`FOR UPDATE`) so concurrent
+            # re-admissions serialize cleanly and we inspect the latest
+            # committed `staging_row` and `reconciled_at` before running any
+            # write or conflict check.
+            cur.execute(
+                "SELECT staging_row, created_at, reason, reconciled_at, "
+                "reconciled_by FROM spine.staging_quarantine "
+                "WHERE tenant_id = %s AND quarantine_id = %s FOR UPDATE",
+                (tenant_id, quarantine_id))
+            qrow = cur.fetchone()
+            if qrow is None:
+                raise LookupError(
+                    f"no quarantined row {quarantine_id!r} is readable in "
+                    "this tenant")
+            (staging_row, quarantined_at, destroyed_reason,
+             reconciled_at, reconciled_by) = qrow
+            # W6-3 EXISTENCE-SCOPING BEFORE ANY 409 BRANCH OR MUTATION (#2108).
+            # Lock every linked card row (`ORDER BY c.card_id FOR UPDATE OF c`)
+            # so a concurrent `route/apply.py` implication cannot slip past
+            # this check. An implicated operator receives the IDENTICAL
+            # `LookupError` (HTTP 404) as for an absent or cross-tenant row —
+            # never a 409 ("already re-admitted" / "not a queued report" /
+            # payload error) that would confirm the row exists.
+            links = _extract_quarantine_links(staging_row)
+            cur.execute(
+                _LOCK_LINKED_CARDS_SQL,
+                {"t": tenant_id,
+                 "qid_text": str(quarantine_id).strip().lower(),
+                 **links},
+            )
+            for _card_id, implicated_refs in cur.fetchall():
+                if implicated_refs and any(
+                    isinstance(ref, str) and ref.strip().lower() in seat_refs
+                    for ref in implicated_refs
+                ):
+                    raise LookupError(
+                        f"no quarantined row {quarantine_id!r} is readable in "
+                        "this tenant")
+            if reconciled_at is not None:
+                raise ValueError(
+                    f"quarantined row {quarantine_id!r} was already "
+                    f"re-admitted at {reconciled_at.isoformat()} by "
+                    f"{reconciled_by!r} — a second re-admission would mint a "
+                    "DUPLICATE report from one person's one report, which is "
+                    "the harm this queue exists to end, doubled")
             # THE CAS. The three columns move TOGETHER — 0101's
             # `staging_quarantine_reconciled_together` refuses any other
             # shape, so this statement is the only spelling the schema
@@ -1550,33 +1733,15 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
                 "reconciled_by = %s, reconciled_reason = %s "
                 "WHERE tenant_id = %s AND quarantine_id = %s "
                 "  AND reconciled_at IS NULL "
-                # `reason` rides the SAME RETURNING as the CAS (C5-7): the
-                # machine's own recorded sentence goes into the seal, and
-                # reading it in a second statement would let the row it
-                # describes and the row the seal quotes drift apart.
-                "RETURNING staging_row, created_at, reconciled_at, reason",
+                "RETURNING reconciled_at",
                 (operator_ref.strip(), reason.strip(), tenant_id,
                  quarantine_id))
-            row = cur.fetchone()
-            if row is None:
-                cur.execute(
-                    "SELECT reconciled_at, reconciled_by FROM "
-                    "spine.staging_quarantine "
-                    "WHERE tenant_id = %s AND quarantine_id = %s",
-                    (tenant_id, quarantine_id))
-                got = cur.fetchone()
-                if got is None:
-                    raise LookupError(
-                        f"no quarantined row {quarantine_id!r} is readable in "
-                        "this tenant")
-                raise ValueError(
-                    f"quarantined row {quarantine_id!r} was already "
-                    f"re-admitted at {got[0].isoformat()} by {got[1]!r} — a "
-                    "second re-admission would mint a DUPLICATE report from "
-                    "one person's one report, which is the harm this queue "
-                    "exists to end, doubled")
-            (staging_row, quarantined_at, reconciled_at,
-             destroyed_reason) = row
+            updated = cur.fetchone()
+            if updated is None:
+                raise LookupError(
+                    f"no quarantined row {quarantine_id!r} is readable in "
+                    "this tenant")
+            (reconciled_at,) = updated
         row_ = staging_row if isinstance(staging_row, dict) else {}
         if row_.get("source") != INTAKE_SOURCE:
             # Refused INSIDE the transaction, so the CAS above rolls back and
