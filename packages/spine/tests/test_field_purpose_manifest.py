@@ -882,48 +882,151 @@ def _has_set_config_search_path(tokens: list[tuple[str, str]]) -> str | None:
     return None
 
 
+_MAX_BLOCK_DEPTH = 3
+
+
+def _is_safe_alter_table_action(act: list[tuple[str, str]]) -> bool:
+    """Strict safe non-DDL allowlist for `ALTER TABLE` actions inside `DO`,
+    `EXECUTE`, or function/procedure bodies. Any action not explicitly proven
+    non-schema-mutating fails closed."""
+    if not act:
+        return False
+    # ENABLE [ALWAYS | REPLICA] TRIGGER <name_or_fmt | ALL | USER>
+    if _is_word(act[0], "enable"):
+        if len(act) >= 3 and _is_word(act[1], "trigger"):
+            return _consume_single_ident_or_format(act, 2) == len(act)
+        if (
+            len(act) >= 4
+            and act[1][0] == "WORD"
+            and act[1][1] in ("always", "replica")
+            and _is_word(act[2], "trigger")
+        ):
+            return _consume_single_ident_or_format(act, 3) == len(act)
+        if (
+            len(act) == 4
+            and _is_word(act[1], "row")
+            and _is_word(act[2], "level")
+            and _is_word(act[3], "security")
+        ):
+            return True
+        return False
+    # DISABLE TRIGGER <name_or_fmt | ALL | USER> | DISABLE ROW LEVEL SECURITY
+    if _is_word(act[0], "disable"):
+        if len(act) >= 3 and _is_word(act[1], "trigger"):
+            return _consume_single_ident_or_format(act, 2) == len(act)
+        if (
+            len(act) == 4
+            and _is_word(act[1], "row")
+            and _is_word(act[2], "level")
+            and _is_word(act[3], "security")
+        ):
+            return True
+        return False
+    # FORCE ROW LEVEL SECURITY
+    if (
+        len(act) == 4
+        and _is_word(act[0], "force")
+        and _is_word(act[1], "row")
+        and _is_word(act[2], "level")
+        and _is_word(act[3], "security")
+    ):
+        return True
+    # NO FORCE ROW LEVEL SECURITY
+    if (
+        len(act) == 5
+        and _is_word(act[0], "no")
+        and _is_word(act[1], "force")
+        and _is_word(act[2], "row")
+        and _is_word(act[3], "level")
+        and _is_word(act[4], "security")
+    ):
+        return True
+    # OWNER TO <role_or_fmt>
+    if len(act) >= 3 and _is_word(act[0], "owner") and _is_word(act[1], "to"):
+        return _consume_single_ident_or_format(act, 2) == len(act)
+    # VALIDATE CONSTRAINT <name_or_fmt>
+    if len(act) >= 3 and _is_word(act[0], "validate") and _is_word(act[1], "constraint"):
+        return _consume_single_ident_or_format(act, 2) == len(act)
+    # REPLICA IDENTITY ...
+    if len(act) >= 3 and _is_word(act[0], "replica") and _is_word(act[1], "identity"):
+        return True
+    # CLUSTER ON <index_or_fmt>
+    if len(act) >= 3 and _is_word(act[0], "cluster") and _is_word(act[1], "on"):
+        return _consume_single_ident_or_format(act, 2) == len(act)
+    # SET WITHOUT CLUSTER | SET TABLESPACE <ts_or_fmt>
+    if _is_word(act[0], "set"):
+        if len(act) == 3 and _is_word(act[1], "without") and _is_word(act[2], "cluster"):
+            return True
+        if len(act) >= 3 and _is_word(act[1], "tablespace"):
+            return _consume_single_ident_or_format(act, 2) == len(act)
+        return False
+    return False
+
+
+def _consume_single_ident_or_format(tokens: list[tuple[str, str]], pos: int) -> int:
+    """Consume one identifier or PostgreSQL `format()` placeholder at `pos`."""
+    if pos < len(tokens) and tokens[pos] == ("SYM", "%"):
+        return _consume_format_placeholder(tokens, pos)
+    if pos < len(tokens) and _is_ident(tokens[pos]):
+        return pos + 1
+    return pos
+
+
 def _alter_actions_mutate_schema(action_tokens: list[tuple[str, str]]) -> str | None:
-    """Inspect tokens after `ALTER TABLE <target>` for schema-mutating or opaque actions."""
-    for act in _split_top_level_commas(action_tokens):
+    """Inspect tokens after `ALTER TABLE <target>` against the strict safe
+    non-DDL allowlist. Fails closed on missing, unknown, or dynamic actions."""
+    if not action_tokens:
+        return "ALTER TABLE with missing or unparsed actions"
+    actions = _split_top_level_commas(action_tokens)
+    if not actions:
+        return "ALTER TABLE with empty action list"
+    for act in actions:
         if not act:
-            continue
-        if act[0] == ("SYM", "%"):
-            return "ALTER TABLE with dynamic format placeholder action"
-        if _is_word(act[0], "add") and not _is_add_constraint_action(act):
-            return "ALTER TABLE ... ADD COLUMN"
-        if _is_word(act[0], "drop") and not (len(act) > 1 and _is_word(act[1], "constraint")):
-            return "ALTER TABLE ... DROP COLUMN"
-        if _is_word(act[0], "rename") and not (len(act) > 1 and _is_word(act[1], "constraint")):
-            return "ALTER TABLE ... RENAME"
-        if _is_word(act[0], "set") and len(act) > 1 and _is_word(act[1], "schema"):
-            return "ALTER TABLE ... SET SCHEMA"
-        if _is_word(act[0], "inherit"):
-            return "ALTER TABLE ... INHERIT"
-        if _is_word(act[0], "no") and len(act) > 1 and _is_word(act[1], "inherit"):
-            return "ALTER TABLE ... NO INHERIT"
-        if _is_word(act[0], "attach") and len(act) > 1 and _is_word(act[1], "partition"):
-            return "ALTER TABLE ... ATTACH PARTITION"
-        if _is_word(act[0], "detach") and len(act) > 1 and _is_word(act[1], "partition"):
-            return "ALTER TABLE ... DETACH PARTITION"
-        if _is_word(act[0], "of"):
-            return "ALTER TABLE ... OF <type>"
-        if _is_word(act[0], "not") and len(act) > 1 and _is_word(act[1], "of"):
-            return "ALTER TABLE ... NOT OF"
+            return "ALTER TABLE with empty action clause"
+        if not _is_safe_alter_table_action(act):
+            return (
+                f"ALTER TABLE action {act[0][1]!r} is not on the safe "
+                "non-DDL allowlist"
+            )
     return None
 
 
-def _consume_relname_or_format(tokens: list[tuple[str, str]], idx: int) -> int:
-    """Consume `[schema_or_%I .] table_or_%I [*]` in a PL/pgSQL or format() target.
+def _consume_format_placeholder(tokens: list[tuple[str, str]], pos: int) -> int:
+    """Consume a PostgreSQL `format()` placeholder `%[pos$][flags][width](I|L|s)`
+    starting at `tokens[pos] == ('SYM', '%')`. Returns new index, or `pos` if
+    no valid placeholder starts here."""
+    n = len(tokens)
+    if pos >= n or tokens[pos] != ("SYM", "%"):
+        return pos
+    k = pos + 1
+    # Optional positional argument: `1$`
+    if k + 1 < n and tokens[k][0] == "NUM" and tokens[k + 1] == ("SYM", "$"):
+        k += 2
+    # Optional flags: `-`, `+`
+    while k < n and tokens[k] in (("SYM", "-"), ("SYM", "+")):
+        k += 1
+    # Optional width: integer or `*` / `*2$`
+    if k < n and tokens[k][0] == "NUM":
+        k += 1
+    elif k < n and tokens[k] == ("SYM", "*"):
+        k += 1
+        if k + 1 < n and tokens[k][0] == "NUM" and tokens[k + 1] == ("SYM", "$"):
+            k += 2
+    # Required conversion type: I, L, or s
+    if k < n and tokens[k][0] == "WORD" and tokens[k][1] in ("i", "l", "s"):
+        return k + 1
+    return pos
 
-    Unlike a keyword-scanning skip, this properly consumes relation names that
-    are themselves SQL action keywords (e.g. `spine.owner`, `spine.add`,
-    `spine.set`, `spine.drop`, `spine.alter`, `spine.rename`).
-    """
+
+def _consume_relname_or_format(tokens: list[tuple[str, str]], idx: int) -> int:
+    """Consume `[schema_or_fmt .] table_or_fmt [*]` in a PL/pgSQL or `format()`
+    target, supporting full PostgreSQL `%[pos$][flags][width]I` specifiers and
+    action-keyword relation names (`spine.owner`, `spine.add`, etc.)."""
     n = len(tokens)
 
     def consume_one(pos: int) -> int:
-        if pos + 1 < n and tokens[pos] == ("SYM", "%") and _is_ident(tokens[pos + 1]):
-            return pos + 2
+        if pos < n and tokens[pos] == ("SYM", "%"):
+            return _consume_format_placeholder(tokens, pos)
         if pos < n and _is_ident(tokens[pos]):
             return pos + 1
         return pos
@@ -943,7 +1046,7 @@ def _consume_relname_or_format(tokens: list[tuple[str, str]], idx: int) -> int:
 # Matches every PostgreSQL `format()` unquoted `%s` specifier including
 # positional arguments (`%1$s`), flags (`-`/`+`), explicit width (`%10s`), and
 # indirect positional width (`%*s`, `%*2$s`, `%1$-*2$s`).
-_FORMAT_S_RE = re.compile(r"%(?:\d+\$)?[-+]?(?:\d+|\*(?:\d+\$)?)?s")
+_FORMAT_S_RE = re.compile(r"%(?:\d+\$)?[-+]*(?:\d+|\*(?:\d+\$)?)?s")
 
 
 def _inspect_execute_expr(expr: list[tuple[str, str]], depth: int) -> str | None:
@@ -962,17 +1065,21 @@ def _inspect_execute_expr(expr: list[tuple[str, str]], depth: int) -> str | None
     if len(expr) == 1 and expr[0][0] == "STRING":
         inner = tokenize_sql(expr[0][1], strict=False)
         return _find_ddl_in_block_tokens(inner, depth=depth + 1)
-    # [pg_catalog.]format(<single STRING literal>, ...)
+    # [pg_catalog.]format(<single STRING literal>, ...) (unquoted or quoted)
     k = 0
     if (
         len(expr) >= 4
-        and _is_word(expr[0], "pg_catalog")
+        and _is_ident(expr[0]) and expr[0][1] == "pg_catalog"
         and expr[1] == ("SYM", ".")
-        and _is_word(expr[2], "format")
+        and _is_ident(expr[2]) and expr[2][1] == "format"
         and expr[3] == ("SYM", "(")
     ):
         k = 3
-    elif len(expr) >= 2 and _is_word(expr[0], "format") and expr[1] == ("SYM", "("):
+    elif (
+        len(expr) >= 2
+        and _is_ident(expr[0]) and expr[0][1] == "format"
+        and expr[1] == ("SYM", "(")
+    ):
         k = 1
     if k > 0:
         end = _skip_parens(expr, k)
@@ -993,7 +1100,12 @@ def _find_ddl_in_block_tokens(
     depth: int = 0,
 ) -> str | None:
     """Scan a `DO` block, function/procedure body, or `EXECUTE` SQL string for
-    schema-mutating DDL, `search_path` changes, or opaque dynamic `EXECUTE`."""
+    schema-mutating DDL, `search_path` changes, nested `DO`/functions/triggers,
+    or opaque dynamic `EXECUTE`. Fails closed whenever nesting exceeds
+    `_MAX_BLOCK_DEPTH`."""
+    if depth > _MAX_BLOCK_DEPTH:
+        return f"nested PL/pgSQL / EXECUTE depth exceeded ({depth} > {_MAX_BLOCK_DEPTH})"
+
     hit_sc = _has_set_config_search_path(tokens)
     if hit_sc is not None:
         return f"{hit_sc} inside block"
@@ -1022,9 +1134,57 @@ def _find_ddl_in_block_tokens(
                     "search_path", "schema",
                 ):
                     return f"SET {tokens[k][1]} inside block"
+        # Nested DO block inside DO / EXECUTE / CREATE FUNCTION
+        if _is_word(tok, "do"):
+            prev = tokens[i - 1] if i > 0 else None
+            nxt = tokens[i + 1] if i + 1 < n else None
+            is_sql_clause = (
+                prev == ("SYM", ".")
+                or (
+                    nxt is not None
+                    and nxt[0] == "WORD"
+                    and nxt[1] in ("nothing", "update", "also", "instead")
+                )
+            )
+            if not is_sql_clause:
+                end_stmt = i + 1
+                while end_stmt < n and tokens[end_stmt] != ("SYM", ";"):
+                    end_stmt += 1
+                str_bodies = [
+                    t[1] for t in tokens[i + 1:end_stmt] if t[0] == "STRING"
+                ]
+                if not str_bodies:
+                    return "opaque nested DO statement inside block"
+                for body in str_bodies:
+                    hit = _find_ddl_in_block_tokens(
+                        tokenize_sql(body, strict=False),
+                        depth=depth + 1,
+                    )
+                    if hit is not None:
+                        return f"nested DO ({hit})"
+                i = end_stmt
+                continue
         # CREATE ...
         if _is_word(tok, "create"):
             j = i + 1
+            if (
+                j + 1 < n
+                and _is_word(tokens[j], "or")
+                and _is_word(tokens[j + 1], "replace")
+            ):
+                j += 2
+            if j < n and _is_word(tokens[j], "constraint"):
+                j += 1
+            if j < n and tokens[j][0] == "WORD" and tokens[j][1] in (
+                "function", "procedure", "trigger", "rule",
+            ):
+                return f"CREATE {tokens[j][1].upper()} inside block"
+            if (
+                j + 1 < n
+                and _is_word(tokens[j], "event")
+                and _is_word(tokens[j + 1], "trigger")
+            ):
+                return "CREATE EVENT TRIGGER inside block"
             if j < n and _is_word(tokens[j], "schema"):
                 end_stmt = j + 1
                 while end_stmt < n and tokens[end_stmt] != ("SYM", ";"):
@@ -1117,8 +1277,9 @@ def _find_ddl_in_block_tokens(
                     end_stmt += 1
                 if _has_select_into(tokens[i:end_stmt]):
                     return "SELECT ... INTO inside block"
-        # EXECUTE <expr> inside PL/pgSQL block (never `EXECUTE FUNCTION/PROCEDURE` in trigger DDL)
-        elif _is_word(tok, "execute") and depth < 3:
+        # EXECUTE <expr> inside PL/pgSQL block (never `EXECUTE FUNCTION/PROCEDURE` in trigger DDL);
+        # fails closed if depth exceeds _MAX_BLOCK_DEPTH inside _find_ddl_in_block_tokens.
+        elif _is_word(tok, "execute"):
             nxt = tokens[i + 1] if i + 1 < n else None
             if nxt is None or not (
                 nxt[0] == "WORD" and nxt[1] in ("function", "procedure")
@@ -2179,6 +2340,121 @@ class FieldPurposeManifestSelfTest(unittest.TestCase):
             derive_tables_from_sql([("9999_uident.sql", uident_sql)]),
             {("spine", "u_tbl"): ["id", "secret", "alpha"]},
         )
+
+    def test_fails_closed_on_sidekick_r2_nested_blocks_depth_and_format_specifiers(self):
+        # Side-Kick R2 P1-1 & P1-2: all 7 live-PG18 bypasses + depth>=3 + adjacent shapes
+        refused_cases = [
+            # P1-1: nested DO / CREATE FUNCTION / EXECUTE depth cap
+            (
+                "r2_p1_1_direct_nested_do",
+                "DO $outer$ BEGIN DO $inner$ BEGIN "
+                "CREATE TABLE spine.direct_nested_do (secret_phone text); "
+                "END $inner$; END $outer$;",
+            ),
+            (
+                "r2_p1_1_execute_nested_do",
+                "DO $outer$ BEGIN EXECUTE $mid$ DO $inner$ BEGIN "
+                "CREATE TABLE spine.exec_nested_do (secret_phone text); "
+                "END $inner$; $mid$; END $outer$;",
+            ),
+            (
+                "r2_p1_1_create_function_inside_do",
+                "DO $outer$ BEGIN CREATE FUNCTION spine.mk_hidden_tbl() RETURNS void "
+                "LANGUAGE plpgsql AS $fn$ BEGIN "
+                "CREATE TABLE spine.fn_in_do_leak (secret_phone text); "
+                "END $fn$; PERFORM spine.mk_hidden_tbl(); END $outer$;",
+            ),
+            (
+                "r2_p1_1_do_inside_create_function",
+                "CREATE FUNCTION spine.run_do_hidden() RETURNS void LANGUAGE plpgsql AS $fn$ "
+                "BEGIN DO $inner$ BEGIN "
+                "CREATE TABLE spine.do_in_fn_leak (secret_phone text); "
+                "END $inner$; END $fn$;",
+            ),
+            (
+                "r2_p1_1_execute_depth_ge_3_fails_closed",
+                "DO $d0$ BEGIN EXECUTE $d1$ DO $d2$ BEGIN EXECUTE $d3$ "
+                "DO $d4$ BEGIN PERFORM 1; END $d4$; $d3$; END $d2$; $d1$; END $d0$;",
+            ),
+            (
+                "r2_p1_1_create_trigger_inside_do",
+                "DO $outer$ BEGIN CREATE TRIGGER t_sneak AFTER INSERT ON spine.reports "
+                "FOR EACH ROW EXECUTE FUNCTION spine.some_fn(); END $outer$;",
+            ),
+            # P1-2: positional / width format specifiers & pg_catalog.format & unknown ALTER action
+            (
+                "r2_p1_2_format_positional_pct_1_I",
+                "DO $outer$ BEGIN EXECUTE format("
+                "'ALTER TABLE spine.%1$I ADD COLUMN pos_fmt_leak text', 'reports'); END $outer$;",
+            ),
+            (
+                "r2_p1_2_format_width_pct_minus_1_I",
+                "DO $outer$ BEGIN EXECUTE format("
+                "'ALTER TABLE spine.%-1I ADD COLUMN width_fmt_leak text', 'reports'); END $outer$;",
+            ),
+            (
+                "r2_p1_2_pg_catalog_format_positional_pct_1_I",
+                "DO $outer$ BEGIN EXECUTE pg_catalog.format("
+                "'ALTER TABLE spine.%1$I ADD COLUMN pgcat_pos_leak text', 'reports'); END $outer$;",
+            ),
+            (
+                "r2_p1_2_quoted_pg_catalog_format_positional",
+                'DO $outer$ BEGIN EXECUTE "pg_catalog"."format"('
+                "'ALTER TABLE spine.%1$I ADD COLUMN q_pgcat_leak text', 'reports'); END $outer$;",
+            ),
+            (
+                "r2_p1_2_alter_table_unknown_action_fails_closed",
+                "DO $outer$ BEGIN EXECUTE format("
+                "'ALTER TABLE spine.%1$I SET LOGGED', 'reports'); END $outer$;",
+            ),
+            (
+                "r2_p1_2_create_table_via_format",
+                "DO $outer$ BEGIN EXECUTE format("
+                "'CREATE TABLE %1$I.%2$I (secret_col text)', 'spine', 'fmt_tbl'); END $outer$;",
+            ),
+            (
+                "r2_p1_2_create_matview_via_pg_catalog_format",
+                "DO $outer$ BEGIN EXECUTE pg_catalog.format("
+                "'CREATE MATERIALIZED VIEW %1$I.%2$I AS SELECT 1 AS x', 'spine', 'fmt_mv'); END $outer$;",
+            ),
+            (
+                "r2_p1_2_alter_type_via_format",
+                "DO $outer$ BEGIN EXECUTE format("
+                "'ALTER TYPE spine.%1$I ADD ATTRIBUTE leaked text', 'my_t'); END $outer$;",
+            ),
+            (
+                "r2_redteam_format_do_pct_L",
+                "DO $outer$ BEGIN EXECUTE format('DO %L', "
+                "'BEGIN CREATE TABLE spine.do_pct_l (a text); END'); END $outer$;",
+            ),
+            (
+                "r2_redteam_format_set_config_pct_L",
+                "DO $outer$ BEGIN EXECUTE format('SELECT set_config(%L, %L, false)', "
+                "'search_path', 'public'); END $outer$;",
+            ),
+        ]
+        for label, sql in refused_cases:
+            with self.subTest(bypass=label):
+                with self.assertRaises(ValueError, msg=f"bypass {label} was not refused"):
+                    derive_tables_from_sql([("9999_r2_bypass.sql", sql)])
+
+        # Safe positive controls: ON CONFLICT ... DO NOTHING / DO UPDATE inside a function stays admitted,
+        # and EXECUTE [pg_catalog.]format('ALTER TABLE %1$I.%2$I ENABLE ALWAYS TRIGGER %3$I', ...) stays admitted.
+        safe_sql = """
+        CREATE FUNCTION spine.safe_upsert_helper() RETURNS void LANGUAGE plpgsql AS $$
+        BEGIN
+            INSERT INTO spine.sample_safe (id) VALUES (gen_random_uuid())
+            ON CONFLICT (id) DO NOTHING;
+        END $$;
+        DO $$
+        BEGIN
+            EXECUTE pg_catalog.format(
+                'ALTER TABLE %1$I.%2$I ENABLE ALWAYS TRIGGER %3$I',
+                'spine', 'sample_safe', 'trg_one'
+            );
+        END $$;
+        """
+        self.assertEqual(derive_tables_from_sql([("0001_safe.sql", safe_sql)]), {})
 
     def test_fails_closed_on_materialized_view_foreign_table_and_select_into(self):
         cases = [
