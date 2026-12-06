@@ -123,10 +123,14 @@ class _FakeDb:
         self.manual_fallbacks: dict[str, dict] = {}
         # assignment_id -> dict
         self.assignments: dict[str, dict] = {}
-        # task_id -> dict (restore_reach_tasks)
+        # task_id -> dict (restore_reach_tasks for high-need arm + dispatch follow_ups)
         self.follow_ups: dict[str, dict] = {}
+        # appeal_id -> {"card_id": str, "state": str, "escalated": bool}
+        self.appeals: dict[str, dict] = {}
         # list of dicts (event_staging)
         self.staged: list[dict] = []
+        # every SQL statement executed against this fake DB (for FOR SHARE lock checks)
+        self.queries: list[str] = []
 
     def set_roster(self, *, revision: int = 1, primary: tuple[str, str] | None = None,
                    backup: tuple[str, str] | None = None):
@@ -250,6 +254,7 @@ class _FakeCursor:
     def execute(self, sql: str, params=None):
         q = " ".join(sql.split())
         db = self.db
+        db.queries.append(q)
 
         # 1. assert_session_tenant
         if "spine.current_tenant()" in q or "current_setting('app.tenant_id'" in q:
@@ -424,7 +429,19 @@ class _FakeCursor:
 
         # 12. paging.py arms (escalation_tasks, restore_reach, record_requests, appeals, quarantine)
         if "FROM spine.restore_reach_tasks r JOIN spine.notices" in q:
-            self._set([])
+            tid = params[0]
+            paged_subjects = {
+                p["subject_id"] for p in db.pages.values()
+                if p["tenant_id"] == tid
+                and p["subject_kind"] == "restore_reach_high_need"
+            }
+            rows = [
+                (task_id, f["card_id"], f["notice_id"])
+                for task_id, f in db.follow_ups.items()
+                if f.get("high_need") and f.get("resolved_at") is None
+                and task_id not in paged_subjects
+            ]
+            self._set(rows)
             return
 
         if "SELECT DISTINCT r.handle FROM spine.operator_roles r" in q:
@@ -435,7 +452,28 @@ class _FakeCursor:
             self._set([])
             return
 
-        if "FROM spine.record_requests" in q or "FROM spine.role_seats" in q or "FROM spine.appeals" in q or "FROM spine.appeal_clocks" in q:
+        if "FROM spine.appeal_clocks k" in q:
+            tid = params[1]
+            paged_subjects = {
+                p["subject_id"] for p in db.pages.values()
+                if p["tenant_id"] == tid and p["subject_kind"] == params[0]
+            }
+            rows = [
+                (aid, a["card_id"])
+                for aid, a in db.appeals.items()
+                if a.get("escalated") and a.get("state") != "answered"
+                and aid not in paged_subjects
+            ]
+            self._set(rows)
+            return
+
+        if "SELECT 1 FROM spine.appeals WHERE tenant_id = %s" in q:
+            aid = str(params[1])
+            a = db.appeals.get(aid)
+            self._set([(1,)] if (a and a.get("state") != "answered") else [])
+            return
+
+        if "FROM spine.record_requests" in q or "FROM spine.role_seats" in q:
             self._set([])
             return
 
@@ -594,7 +632,10 @@ class _FakeCursor:
                     self._set([])
                 return
             else:
-                if "SELECT p.tenant_id, p.page_id, 'none_configured'" in q:
+                if "VALUES (%s, %s, 'none_configured', 'manual_required'" in q:
+                    tid, pid = params
+                    cascade = "none_configured"
+                elif "SELECT p.tenant_id, p.page_id, 'none_configured'" in q:
                     tid, pid = params
                     cascade = "none_configured"
                 else:
@@ -932,6 +973,19 @@ class TestW63ImplicatedSeatMatching(unittest.TestCase):
         self.assertTrue(paging.seat_is_implicated("ONCALL-ALPHA", ["  oncall-alpha \t"]))
         self.assertTrue(paging.seat_is_implicated("  OnCall-Alpha ", ["oncall-alpha"]))
 
+    def test_scalar_str_and_non_str_elements_handled_safely_p1_1(self):
+        """P1-1: scalar `str` must NOT iterate character-by-character and fail
+        open; `bytes` and non-`str` elements must never raise `AttributeError`."""
+        self.assertTrue(paging.seat_is_implicated("oncall-alpha", "oncall-alpha"))
+        self.assertTrue(paging.seat_is_implicated("oncall-alpha", "  ONCALL-ALPHA "))
+        self.assertFalse(paging.seat_is_implicated("oncall-alpha", "oncall-beta"))
+        self.assertFalse(paging.seat_is_implicated("oncall-alpha", b"oncall-alpha"))
+        self.assertFalse(paging.seat_is_implicated("oncall-alpha", bytearray(b"oncall-alpha")))
+        self.assertTrue(paging.seat_is_implicated("oncall-alpha", [123, None, b"x", "oncall-alpha"]))
+        self.assertFalse(paging.seat_is_implicated("oncall-alpha", [123, None, b"oncall-alpha"]))
+        self.assertFalse(paging.seat_is_implicated(123, ["123"]))
+        self.assertFalse(paging.seat_is_implicated(b"oncall-alpha", ["oncall-alpha"]))
+
     def test_negative_controls_non_implicated_or_empty(self):
         self.assertFalse(paging.seat_is_implicated("oncall-beta", ["oncall-alpha"]))
         self.assertFalse(paging.seat_is_implicated("oncall-alpha", None))
@@ -962,22 +1016,54 @@ class TestPagingSelectionW63(unittest.TestCase):
                 sent = [s for s in db.staged if s["literal"] == "page.sent"]
                 self.assertEqual(len(sent), 1)
                 self.assertEqual(sent[0]["payload"]["contact"], SEAT_BACKUP)
+                # M04: card_implicated_refs in _page acquires FOR SHARE before INSERT
+                card_locks = [
+                    i for i, q in enumerate(db.queries)
+                    if "SELECT implicated_refs FROM spine.cards" in q
+                    and "FOR SHARE" in q
+                ]
+                page_inserts = [
+                    i for i, q in enumerate(db.queries)
+                    if "INSERT INTO spine.pages" in q
+                ]
+                self.assertTrue(card_locks, "expected FOR SHARE lock on spine.cards in _page")
+                self.assertLess(card_locks[0], page_inserts[0])
 
-    def test_all_oncall_seats_implicated_inserts_no_page_row(self):
+    def test_all_oncall_seats_implicated_surfaces_manual_required_without_implicated_contact_p0_3(self):
+        """P0-3: when every configured on-call seat is implicated, never drop
+        the breach silently and never name/dial an implicated seat — record
+        under MANUAL_REQUIRED_CONTACT with phase='manual_required'."""
         db = _FakeDb()
         db.set_roster(revision=1, primary=(SEAT_PRIMARY, EP_PRIMARY),
                       backup=(SEAT_BACKUP, EP_BACKUP))
         card = db.add_card(implicated_refs=[f" {SEAT_PRIMARY.upper()} ", SEAT_BACKUP])
-        db.add_task(card)
+        task = db.add_task(card)
 
         out = paging.sweep_pages(db.conn(), tenant_id=TENANT,
                                  window_at=AFTER_HOURS, now=FIXED_NOW)
-        self.assertEqual(out["pages_sent"], 0, out)
-        self.assertEqual(out.get("implicated_exhausted"), 1, out)
-        self.assertEqual(db.pages, {}, "must NEVER insert a page row targeting an implicated seat")
-        self.assertEqual(db.staged, [])
+        self.assertEqual(out["pages_sent"], 1, out)
+        self.assertEqual(out.get("manual_required_pages"), 1, out)
+        self.assertEqual(len(db.pages), 1)
+        page = next(iter(db.pages.values()))
+        pid = page["page_id"]
+        self.assertEqual(page["subject_id"], task)
+        self.assertEqual(page["contact_ref"], paging.MANUAL_REQUIRED_CONTACT)
+        self.assertNotIn(page["contact_ref"], (SEAT_PRIMARY, SEAT_BACKUP))
+        self.assertEqual(db.deliveries[pid]["phase"], "manual_required")
+        self.assertEqual(db.deliveries[pid]["sealed_cascade"], "none_configured")
+        self.assertIsNone(db.deliveries[pid]["roster_revision"])
+        sent = [s for s in db.staged if s["literal"] == "page.sent"]
+        self.assertEqual(len(sent), 1)
+        self.assertEqual(sent[0]["payload"]["contact"], paging.MANUAL_REQUIRED_CONTACT)
 
-    def test_primary_implicated_no_backup_inserts_no_page_row(self):
+        # Delivery organ dials ZERO phones for this exhausted-roster page
+        wire = _FakeWire()
+        d_out = page_delivery.beat(db.conn(), tenant_id=TENANT, wire=wire)
+        self.assertEqual(d_out["sent"], 0, d_out)
+        self.assertEqual(wire.sent, [])
+        self.assertEqual(wire.opened, [])
+
+    def test_primary_implicated_no_backup_surfaces_manual_required_p0_3(self):
         db = _FakeDb()
         db.set_roster(revision=1, primary=(SEAT_PRIMARY, EP_PRIMARY), backup=None)
         card = db.add_card(implicated_refs=[SEAT_PRIMARY])
@@ -985,9 +1071,70 @@ class TestPagingSelectionW63(unittest.TestCase):
 
         out = paging.sweep_pages(db.conn(), tenant_id=TENANT,
                                  window_at=AFTER_HOURS, now=FIXED_NOW)
-        self.assertEqual(out["pages_sent"], 0, out)
-        self.assertEqual(out.get("implicated_exhausted"), 1, out)
-        self.assertEqual(db.pages, {})
+        self.assertEqual(out["pages_sent"], 1, out)
+        self.assertEqual(out.get("manual_required_pages"), 1, out)
+        page = next(iter(db.pages.values()))
+        self.assertEqual(page["contact_ref"], paging.MANUAL_REQUIRED_CONTACT)
+        self.assertEqual(db.deliveries[page["page_id"]]["phase"], "manual_required")
+
+    def test_high_need_and_appeal_arms_skip_implicated_and_surface_manual_required_p0_3(self):
+        """P0-3: high-need restore-reach and unanswered-appeal arms must also
+        skip implicated primaries (to backup) and surface exhausted rosters
+        directly to manual_required without silent drops."""
+        db = _FakeDb()
+        db.set_roster(revision=1, primary=(SEAT_PRIMARY, EP_PRIMARY),
+                      backup=(SEAT_BACKUP, EP_BACKUP))
+        # High-need card where ALL seats are implicated -> direct manual_required
+        card_hn = db.add_card(implicated_refs=[SEAT_PRIMARY, SEAT_BACKUP])
+        hn_tid = str(uuid.uuid4())
+        db.follow_ups[hn_tid] = {
+            "card_id": card_hn, "notice_id": str(uuid.uuid4()),
+            "high_need": True, "resolved_at": None,
+        }
+        # Appeal card where only primary is implicated -> advances to backup
+        card_ap = db.add_card(implicated_refs=[f" {SEAT_PRIMARY.upper()} "])
+        ap_id = str(uuid.uuid4())
+        db.appeals[ap_id] = {"card_id": card_ap, "state": "open", "escalated": True}
+        # Appeal card where ALL seats are implicated -> direct manual_required
+        card_ap_ex = db.add_card(implicated_refs=[SEAT_PRIMARY, SEAT_BACKUP])
+        ap_ex_id = str(uuid.uuid4())
+        db.appeals[ap_ex_id] = {"card_id": card_ap_ex, "state": "open", "escalated": True}
+
+        out = paging.sweep_pages(db.conn(), tenant_id=TENANT,
+                                 window_at=AFTER_HOURS, now=FIXED_NOW)
+        self.assertEqual(out["high_need_pages"], 1, out)
+        self.assertEqual(out["pages_sent"], 2, out)
+        self.assertEqual(out.get("manual_required_pages"), 2, out)
+
+        by_subject = {p["subject_id"]: p for p in db.pages.values()}
+        self.assertEqual(by_subject[hn_tid]["contact_ref"], paging.MANUAL_REQUIRED_CONTACT)
+        self.assertEqual(db.deliveries[by_subject[hn_tid]["page_id"]]["phase"], "manual_required")
+        self.assertEqual(by_subject[ap_id]["contact_ref"], SEAT_BACKUP)
+        self.assertEqual(by_subject[ap_ex_id]["contact_ref"], paging.MANUAL_REQUIRED_CONTACT)
+        self.assertEqual(db.deliveries[by_subject[ap_ex_id]["page_id"]]["phase"], "manual_required")
+
+        # Emergency handoff: 0127 trigger binds contact_ref to oncall_contacts,
+        # so _page refuses (returns 0) rather than naming an implicated seat.
+        eh_card = db.add_card(implicated_refs=[SEAT_PRIMARY])
+        eh_sent = paging._page(
+            db.conn(), tenant_id=TENANT, subject_kind="emergency_handoff",
+            subject_id=str(uuid.uuid4()), card_id=eh_card,
+            contact_ref=SEAT_PRIMARY, channel="seam", ack_minutes=30, extra={})
+        self.assertEqual(eh_sent, 0)
+
+    def test_card_implicated_refs_for_share_flag_m04(self):
+        """M04: `card_implicated_refs` must emit `FOR SHARE` iff `lock_share=True`."""
+        db = _FakeDb()
+        card = db.add_card(implicated_refs=[SEAT_PRIMARY])
+        with db.conn().cursor() as cur:
+            self.assertEqual(
+                paging.card_implicated_refs(cur, tenant_id=TENANT, card_id=card, lock_share=False),
+                (SEAT_PRIMARY,))
+            self.assertEqual(
+                paging.card_implicated_refs(cur, tenant_id=TENANT, card_id=card, lock_share=True),
+                (SEAT_PRIMARY,))
+        self.assertNotIn("FOR SHARE", db.queries[0])
+        self.assertIn("FOR SHARE", db.queries[1])
 
     def test_stale_cascade_omits_implicated_backup(self):
         db = _FakeDb()
@@ -1017,7 +1164,7 @@ class TestPagingSelectionW63(unittest.TestCase):
         out = paging.sweep_pages(db.conn(), tenant_id=TENANT,
                                  window_at=AFTER_HOURS, now=FIXED_NOW)
         self.assertEqual(out["pages_sent"], 2, out)
-        self.assertNotIn("implicated_exhausted", out)
+        self.assertNotIn("manual_required_pages", out)
         self.assertEqual([p["contact_ref"] for p in db.pages.values()],
                          [SEAT_PRIMARY, SEAT_PRIMARY])
 
@@ -1159,6 +1306,66 @@ class TestPageDeliveryDefenseInDepthW63(unittest.TestCase):
         self.assertEqual(out["escalated"], 0, out)
         self.assertEqual(db.deliveries[pid]["phase"], "manual_required")
         self.assertIsNone(db.deliveries[pid]["roster_revision"])
+        # M04: _escalate_one locks spine.cards FOR SHARE before spine.pages FOR UPDATE
+        card_locks = [
+            i for i, q in enumerate(db.queries)
+            if "SELECT implicated_refs FROM spine.cards" in q and "FOR SHARE" in q
+        ]
+        page_locks = [
+            i for i, q in enumerate(db.queries)
+            if "SELECT acked_at, stale_sealed_at FROM spine.pages" in q
+            and "FOR UPDATE" in q
+        ]
+        self.assertTrue(card_locks and page_locks)
+        self.assertLess(card_locks[0], page_locks[0])
+
+    def test_escalate_due_and_beat_without_wire_advance_implicated_backup_m15(self):
+        """M15: `escalate_due()` and `beat(wire=None)` must advance an
+        implicated `backup`-phase delivery to `manual_required` even with no
+        SMS wire configured."""
+        for mode in ("escalate_due", "beat_wire_none"):
+            with self.subTest(mode=mode):
+                db = _FakeDb()
+                db.set_roster(revision=1, primary=(SEAT_PRIMARY, EP_PRIMARY),
+                              backup=(SEAT_BACKUP, EP_BACKUP))
+                card = db.add_card(implicated_refs=[f" {SEAT_BACKUP.upper()} "])
+                pid = db.add_page(card_id=card, contact_ref=SEAT_PRIMARY,
+                                  stale_sealed_at=FIXED_NOW - timedelta(minutes=2))
+                db.deliveries[pid] = {
+                    "tenant_id": TENANT, "page_id": pid,
+                    "sealed_cascade": "backup", "roster_revision": 1,
+                    "backup_slot": "backup", "phase": "backup",
+                    "escalated_at": FIXED_NOW - timedelta(minutes=2),
+                    "backup_deadline": FIXED_NOW + timedelta(minutes=28),
+                    "manual_required_at": None, "ack_minutes": 30,
+                    "ack_policy_version": 1,
+                }
+                if mode == "escalate_due":
+                    out = page_delivery.escalate_due(db.conn(), tenant_id=TENANT)
+                else:
+                    out = page_delivery.beat(db.conn(), tenant_id=TENANT, wire=None)
+                self.assertEqual(out["manual"], 1, out)
+                self.assertEqual(db.deliveries[pid]["phase"], "manual_required")
+                self.assertIsNotNone(db.deliveries[pid]["manual_required_at"])
+
+    def test_direct_deliver_due_on_unescalated_implicated_primary_m18(self):
+        """M18: calling `deliver_due()` directly (bypassing `beat()`) on an
+        unescalated implicated primary escalates to backup and dials ONLY
+        backup on the same pass."""
+        db = _FakeDb()
+        db.set_roster(revision=1, primary=(SEAT_PRIMARY, EP_PRIMARY),
+                      backup=(SEAT_BACKUP, EP_BACKUP))
+        card = db.add_card(implicated_refs=[SEAT_PRIMARY])
+        pid = db.add_page(card_id=card, contact_ref=SEAT_PRIMARY)
+
+        wire = _FakeWire()
+        out = page_delivery.deliver_due(db.conn(), tenant_id=TENANT, wire=wire)
+        self.assertEqual(out["escalated"], 1, out)
+        self.assertEqual(out["sent"], 1, out)
+        self.assertEqual(out["accepted"], 1, out)
+        self.assertEqual([ep for ep, _b, _c in wire.sent], [EP_BACKUP])
+        self.assertNotIn(EP_PRIMARY, [ep for ep, _b, _c in wire.opened])
+        self.assertEqual(db.deliveries[pid]["phase"], "backup")
 
     def test_negative_control_non_implicated_primary_delivers_normally(self):
         db = _FakeDb()
@@ -1211,6 +1418,11 @@ class TestPageAckAndConsoleRoutesW63(unittest.TestCase):
         self.assertIsNone(db.pages[pid]["acked_at"])
         self.assertIsNone(db.pages[pid]["acked_by"])
         self.assertEqual(db.staged, [])
+        # M04: acknowledge_page locks spine.cards FOR SHARE before UPDATE spine.pages
+        self.assertTrue(
+            any("SELECT implicated_refs FROM spine.cards" in q and "FOR SHARE" in q
+                for q in db.queries),
+            "acknowledge_page must lock spine.cards FOR SHARE")
 
     def test_http_acknowledge_returns_flat_404_across_every_page_state_no_oracle(self):
         db = _FakeDb()
@@ -1268,6 +1480,32 @@ class TestPageAckAndConsoleRoutesW63(unittest.TestCase):
         self.assertEqual((r.status_code, r.json()),
                          (404, {"detail": _FLAT_MISS_PAGE}))
 
+    def test_http_acknowledge_concurrent_implication_between_precheck_and_addressed_returns_flat_404_p0_1(self):
+        """P0-1: if `implicated_refs` is written concurrently between the
+        route's pre-check SELECT and `page_addressed_to`, the route MUST return
+        flat 404 (`_FLAT_MISS_PAGE`), NEVER 403 existence oracle."""
+        db = _FakeDb()
+        card = db.add_card(implicated_refs=None)
+        pid = db.add_page(card_id=card, contact_ref=SEAT_PRIMARY)
+
+        real_addressed = paging.page_addressed_to
+
+        def _implicate_then_check(conn, *, tenant_id, page_id, seat):
+            db.cards[card]["implicated_refs"] = [SEAT_PRIMARY]
+            return real_addressed(conn, tenant_id=tenant_id,
+                                  page_id=page_id, seat=seat)
+
+        env, c1, c2, client = self._client_as(db, SEAT_PRIMARY)
+        with env, c1, c2, mock.patch(
+            "packages.spine.api.console_api.page_addressed_to",
+            side_effect=_implicate_then_check,
+        ):
+            r = client.post(f"/api/console/pages/{pid}/acknowledge", json={})
+        self.assertEqual((r.status_code, r.json()),
+                         (404, {"detail": _FLAT_MISS_PAGE}))
+        self.assertIsNone(db.pages[pid]["acked_at"])
+        self.assertEqual(db.staged, [])
+
     def test_http_acknowledge_negative_controls_non_implicated_seats_work(self):
         db = _FakeDb()
         card = db.add_card(implicated_refs=[SEAT_PRIMARY])
@@ -1292,10 +1530,13 @@ class TestPageAckAndConsoleRoutesW63(unittest.TestCase):
 
     def test_dispatch_and_manual_routes_withhold_implicated_pages_and_flat_404_fallback(self):
         db = _FakeDb()
+        db.set_roster(revision=1, primary=(SEAT_PRIMARY, EP_PRIMARY),
+                      backup=(SEAT_BACKUP, EP_BACKUP))
         card_imp = db.add_card(implicated_refs=[f" {SEAT_PRIMARY.upper()} "])
         card_ok = db.add_card(implicated_refs=None)
 
         p_imp = db.add_page(card_id=card_imp, contact_ref=SEAT_BACKUP)
+        p_imp_pending = db.add_page(card_id=card_imp, contact_ref=SEAT_BACKUP)
         p_ok = db.add_page(card_id=card_ok, contact_ref=SEAT_BACKUP)
         for pid in (p_imp, p_ok):
             db.deliveries[pid] = {
@@ -1306,6 +1547,17 @@ class TestPageAckAndConsoleRoutesW63(unittest.TestCase):
                 "backup_deadline": None,
                 "manual_required_at": FIXED_NOW - timedelta(minutes=5),
                 "ack_minutes": None, "ack_policy_version": None,
+            }
+            # M31: populate attempts for both implicated and non-implicated pages
+            att_id = str(uuid.uuid4())
+            db.attempts[att_id] = {
+                "attempt_id": att_id, "tenant_id": TENANT, "page_id": pid,
+                "slot": "backup", "try_no": 1, "roster_revision": 1,
+                "client_ref": att_id, "wire": "fake_w63", "state": "accepted",
+                "lease_token": None, "lease_until": None,
+                "created_at": FIXED_NOW - timedelta(minutes=6),
+                "observed_at": FIXED_NOW - timedelta(minutes=5),
+                "provider_ref": "SM-12345678",
             }
         aid_imp = str(uuid.uuid4())
         aid_ok = str(uuid.uuid4())
@@ -1319,23 +1571,53 @@ class TestPageAckAndConsoleRoutesW63(unittest.TestCase):
             "assigned_at": FIXED_NOW - timedelta(minutes=5),
             "ack_deadline": FIXED_NOW + timedelta(minutes=25),
         }
+        # M31: populate follow_ups for both implicated and non-implicated cards
+        fu_imp = str(uuid.uuid4())
+        fu_ok = str(uuid.uuid4())
+        db.follow_ups[fu_imp] = {
+            "card_id": card_imp, "notice_id": str(uuid.uuid4()),
+            "holding_id": str(uuid.uuid4()), "held_by": SEAT_BACKUP,
+            "held_since": FIXED_NOW - timedelta(minutes=4),
+            "ack_due": FIXED_NOW + timedelta(minutes=26),
+        }
+        db.follow_ups[fu_ok] = {
+            "card_id": card_ok, "notice_id": str(uuid.uuid4()),
+            "holding_id": str(uuid.uuid4()), "held_by": SEAT_BACKUP,
+            "held_since": FIXED_NOW - timedelta(minutes=4),
+            "ack_due": FIXED_NOW + timedelta(minutes=26),
+        }
 
-        # 1. Implicated seat sees ONLY non-implicated page on /dispatch & /manual-required
+        # 1. Implicated seat sees ONLY non-implicated rows on /dispatch & /manual-required
+        #    and gets flat 404 on /manual-fallback across BOTH manual_required and
+        #    non-waiting states (M27, no 409 oracle!).
         env, c1, c2, client = self._client_as(db, SEAT_PRIMARY)
         with env, c1, c2:
             r_disp = client.get("/api/console/dispatch")
             r_man = client.get("/api/console/pages/manual-required")
-            r_fb = client.post(
+            r_fb_waiting = client.post(
                 f"/api/console/pages/{p_imp}/manual-fallback",
                 json={"outcome": "attempted"},
             )
+            r_fb_not_waiting = client.post(
+                f"/api/console/pages/{p_imp_pending}/manual-fallback",
+                json={"outcome": "attempted"},
+            )
+            r_fb_missing = client.post(
+                f"/api/console/pages/{uuid.uuid4()}/manual-fallback",
+                json={"outcome": "attempted"},
+            )
         self.assertEqual(r_disp.status_code, 200, r_disp.text)
-        self.assertEqual([p["page_id"] for p in r_disp.json()["pages"]], [p_ok])
-        self.assertEqual([a["assignment_id"] for a in r_disp.json()["assignments"]], [aid_ok])
+        disp_body = r_disp.json()
+        self.assertEqual([p["page_id"] for p in disp_body["pages"]], [p_ok])
+        self.assertEqual(len(disp_body["pages"][0]["attempts"]), 1)
+        self.assertEqual([a["assignment_id"] for a in disp_body["assignments"]], [aid_ok])
+        self.assertEqual([f["task_id"] for f in disp_body["follow_ups"]], [fu_ok])
         self.assertEqual(r_man.status_code, 200, r_man.text)
         self.assertEqual([p["page_id"] for p in r_man.json()["pages"]], [p_ok])
-        self.assertEqual((r_fb.status_code, r_fb.json()),
-                         (404, {"detail": _FLAT_MISS_PAGE}))
+        expected_404 = (404, {"detail": _FLAT_MISS_PAGE})
+        self.assertEqual((r_fb_waiting.status_code, r_fb_waiting.json()), expected_404)
+        self.assertEqual((r_fb_not_waiting.status_code, r_fb_not_waiting.json()), expected_404)
+        self.assertEqual((r_fb_missing.status_code, r_fb_missing.json()), expected_404)
         self.assertNotIn(p_imp, db.manual_fallbacks)
 
         # Direct store call also refuses implicated actor
@@ -1344,7 +1626,7 @@ class TestPageAckAndConsoleRoutesW63(unittest.TestCase):
                 db.conn(), tenant_id=TENANT, page_id=p_imp,
                 actor_ref=SEAT_PRIMARY, outcome="attempted")
 
-        # 2. Non-implicated seat sees BOTH pages and can record manual fallback
+        # 2. Non-implicated seat sees ALL pages (with attempts), assignments, and follow_ups
         env, c1, c2, client = self._client_as(db, SEAT_DESK)
         with env, c1, c2:
             r_disp2 = client.get("/api/console/dispatch")
@@ -1353,8 +1635,14 @@ class TestPageAckAndConsoleRoutesW63(unittest.TestCase):
                 f"/api/console/pages/{p_imp}/manual-fallback",
                 json={"outcome": "reached", "reached_ref": SEAT_BACKUP},
             )
-        self.assertEqual(sorted(p["page_id"] for p in r_disp2.json()["pages"]),
-                         sorted([p_imp, p_ok]))
+        disp2 = r_disp2.json()
+        self.assertEqual(sorted(p["page_id"] for p in disp2["pages"]),
+                         sorted([p_imp, p_imp_pending, p_ok]))
+        attempts_by_page = {p["page_id"]: len(p["attempts"]) for p in disp2["pages"]}
+        self.assertEqual(attempts_by_page[p_imp], 1)
+        self.assertEqual(attempts_by_page[p_ok], 1)
+        self.assertEqual(sorted(f["task_id"] for f in disp2["follow_ups"]),
+                         sorted([fu_imp, fu_ok]))
         self.assertEqual(sorted(p["page_id"] for p in r_man2.json()["pages"]),
                          sorted([p_imp, p_ok]))
         self.assertEqual(r_fb2.status_code, 200, r_fb2.text)
@@ -1363,7 +1651,46 @@ class TestPageAckAndConsoleRoutesW63(unittest.TestCase):
         # 3. Direct open_dispatch without reader_seat keeps legacy fail-direction
         direct = open_dispatch(db.conn(), tenant_id=TENANT)
         self.assertEqual(sorted(p.page_id for p in direct.pages),
-                         sorted([p_imp, p_ok]))
+                         sorted([p_imp, p_imp_pending, p_ok]))
+        self.assertEqual(sorted(f.task_id for f in direct.follow_ups),
+                         sorted([fu_imp, fu_ok]))
+
+    def test_manual_fallback_concurrent_race_maps_to_flat_404_m28(self):
+        """M28: if `implicated_refs` commits between `oncall_roster.py`'s
+        pre-check SELECT and `record_manual_fallback`, the route catches
+        `PageImplicatedRefused` and returns flat 404 (never 500 or 409)."""
+        db = _FakeDb()
+        card = db.add_card(implicated_refs=None)
+        pid = db.add_page(card_id=card, contact_ref=SEAT_BACKUP)
+        db.deliveries[pid] = {
+            "tenant_id": TENANT, "page_id": pid,
+            "sealed_cascade": "none_configured", "roster_revision": None,
+            "backup_slot": None, "phase": "manual_required",
+            "escalated_at": FIXED_NOW - timedelta(minutes=5),
+            "backup_deadline": None,
+            "manual_required_at": FIXED_NOW - timedelta(minutes=5),
+            "ack_minutes": None, "ack_policy_version": None,
+        }
+
+        real_record = page_delivery.record_manual_fallback
+
+        def _implicate_then_record(conn, **kwargs):
+            db.cards[card]["implicated_refs"] = [SEAT_PRIMARY]
+            return real_record(conn, **kwargs)
+
+        env, c1, c2, client = self._client_as(db, SEAT_PRIMARY)
+        with env, c1, c2, mock.patch(
+            "packages.spine.api.oncall_roster.record",
+            side_effect=_implicate_then_record,
+        ):
+            r = client.post(
+                f"/api/console/pages/{pid}/manual-fallback",
+                json={"outcome": "attempted"},
+            )
+        self.assertEqual((r.status_code, r.json()),
+                         (404, {"detail": _FLAT_MISS_PAGE}))
+        self.assertNotIn(pid, db.manual_fallbacks)
+        self.assertEqual(db.staged, [])
 
 
 if __name__ == "__main__":

@@ -106,29 +106,49 @@ def _ack_minutes(cur) -> int:
     return row[0]["minutes"]
 
 
-def _normalize_seat_ref(ref: str | None) -> str:
+#: Non-seat sentinel stored in `spine.pages.contact_ref` when every
+#: configured on-call seat is implicated on a card (W6-3). Contains a space
+#: so it can never match a valid `spine.operators.handle` (`^[!-~]{1,64}$`),
+#: names no implicated seat, and reveals nothing about implication. Paired
+#: in the same transaction with a `spine.page_deliveries` row in
+#: `phase = 'manual_required'` so non-implicated operators immediately see
+#: the obligation on `/api/console/pages/manual-required` and `/dispatch`
+#: while `page_delivery` dials no implicated phone.
+MANUAL_REQUIRED_CONTACT = "manual required"
+
+
+def _normalize_seat_ref(ref: object) -> str:
     """Case-insensitive, whitespace-trimmed seat identifier for W6-3
     implicated-seat matching.
 
+    Non-string values (including `None` and `bytes`) normalize to `""`.
     `.strip()` is evaluated in a standalone assignment before any boolean
     check so AST emptiness-gate guards stay satisfied."""
-    if ref is None:
+    if not isinstance(ref, str):
         return ""
     cleaned = ref.strip().casefold()
     return cleaned
 
 
-def seat_is_implicated(seat: str | None, implicated_refs) -> bool:
+def seat_is_implicated(seat: object, implicated_refs) -> bool:
     """True when `seat` matches any handle in `implicated_refs` (case-
-    insensitive, whitespace-trimmed). False when `seat` is blank or
-    `implicated_refs` is absent/empty."""
-    if seat is None or not implicated_refs:
+    insensitive, whitespace-trimmed). Handles a scalar `str` safely as a
+    single-element set, ignores `bytes` and non-`str` elements without
+    raising, and returns False when `seat` is blank or `implicated_refs`
+    is absent/empty."""
+    if not isinstance(seat, str) or not implicated_refs:
+        return False
+    if isinstance(implicated_refs, (bytes, bytearray)):
         return False
     target = _normalize_seat_ref(seat)
     if not target:
         return False
-    for ref in implicated_refs:
-        if ref is None:
+    if isinstance(implicated_refs, str):
+        candidates = (implicated_refs,)
+    else:
+        candidates = implicated_refs
+    for ref in candidates:
+        if not isinstance(ref, str):
             continue
         candidate = _normalize_seat_ref(ref)
         if candidate and candidate == target:
@@ -354,7 +374,7 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
                 (tenant_id,))
             unreached = cur.fetchall()
         for task_id, card_id, notice_id in unreached:
-            exhausted: list[bool] = []
+            manual_hits: list[bool] = []
             out["high_need_pages"] += _page(
                 conn, tenant_id=tenant_id,
                 subject_kind="restore_reach_high_need",
@@ -363,10 +383,10 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
                 ack_minutes=ack_minutes,
                 extra={"class": "high_need_unreached",
                        "notice_id": str(notice_id)},
-                exhausted=exhausted)
-            if exhausted:
-                out["implicated_exhausted"] = (
-                    out.get("implicated_exhausted", 0) + 1)
+                manual_required=manual_hits)
+            if manual_hits:
+                out["manual_required_pages"] = (
+                    out.get("manual_required_pages", 0) + 1)
 
 
     _guarded('high need', _high_need_arm)
@@ -463,16 +483,16 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
                 (tenant_id,))
             breaches = cur.fetchall()
         for task_id, card_id, kind in breaches:
-            exhausted: list[bool] = []
+            manual_hits: list[bool] = []
             out["pages_sent"] += _page(
                 conn, tenant_id=tenant_id, subject_kind="escalation_task",
                 subject_id=str(task_id), card_id=card_id,
                 contact_ref=contact_ref, channel=channel,
                 ack_minutes=ack_minutes, extra={"kind": kind},
-                exhausted=exhausted)
-            if exhausted:
-                out["implicated_exhausted"] = (
-                    out.get("implicated_exhausted", 0) + 1)
+                manual_required=manual_hits)
+            if manual_hits:
+                out["manual_required_pages"] = (
+                    out.get("manual_required_pages", 0) + 1)
 
     _guarded('escalation tasks', _task_arm)
 
@@ -499,16 +519,16 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
                 (APPEAL_KIND, tenant_id))
             unanswered = cur.fetchall()
         for appeal_id, card_id in unanswered:
-            exhausted: list[bool] = []
+            manual_hits: list[bool] = []
             out["pages_sent"] += _page(
                 conn, tenant_id=tenant_id, subject_kind=APPEAL_KIND,
                 subject_id=str(appeal_id), card_id=card_id,
                 contact_ref=contact_ref, channel=channel,
                 ack_minutes=ack_minutes, extra={"kind": APPEAL_KIND},
-                exhausted=exhausted)
-            if exhausted:
-                out["implicated_exhausted"] = (
-                    out.get("implicated_exhausted", 0) + 1)
+                manual_required=manual_hits)
+            if manual_hits:
+                out["manual_required_pages"] = (
+                    out.get("manual_required_pages", 0) + 1)
 
     _guarded('appeals', _appeal_arm)
 
@@ -546,14 +566,28 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
 def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
           contact_ref, channel, ack_minutes, extra,
           mark_quarantine=False, request_id=None,
-          interim_too=False, exhausted=None) -> int:
+          interim_too=False, manual_required=None) -> int:
     """One page: the row, the seal, and (for a quarantine subject) the
     reserved `paged_at` mark — one transaction, mirroring
     `escalation._open`'s three-writes shape. Returns 1 if a page was
     sent, 0 if this subject was already paged (the unique holds; telling
-    the on-call again every beat would bury the page that mattered) or
-    every configured on-call seat is implicated on `card_id` (W6-3: a
-    page row targeting an implicated seat is never written).
+    the on-call again every beat would bury the page that mattered).
+
+    **W6-3 reporter shield:** when `contact_ref` is implicated on `card_id`,
+    advances to the first non-implicated seat on the campus's current
+    `oncall_roster`. When ALL configured on-call seats are implicated on
+    `card_id`, NEVER names an implicated seat in `spine.pages.contact_ref`
+    and NEVER drops urgent/high-need/appeal obligations silently: records
+    the page under `MANUAL_REQUIRED_CONTACT` with a `spine.page_deliveries`
+    row in `phase = 'manual_required'` in the same transaction so
+    non-implicated operators immediately see the obligation on
+    `/api/console/pages/manual-required` and `/api/console/dispatch` while
+    `page_delivery` dials zero implicated phones. (Exception: for
+    `subject_kind == 'emergency_handoff'`, migration `0127`'s immutable
+    `eh_page_guard` trigger requires `contact_ref = oncall_contacts.contact_ref`;
+    refusing with 0 avoids both naming an implicated seat and triggering
+    `eh_page_binding`, while the episode stays surfaced on the emergency
+    handoff manual desk.)
 
     (2026-11-22, issue #634, round two: a page for an unanswered appeal is
     written only while she is still unanswered, read again in this
@@ -566,11 +600,14 @@ def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
     and `triage/handoff.py` (`cards -> appeals -> pages`)."""
     with conn.transaction():
         with conn.cursor() as cur:
+            direct_manual = False
             if card_id is not None:
                 implicated_refs = card_implicated_refs(
                     cur, tenant_id=tenant_id, card_id=card_id,
                     lock_share=True)
                 if seat_is_implicated(contact_ref, implicated_refs):
+                    if subject_kind == "emergency_handoff":
+                        return 0
                     cur.execute(
                         "SELECT r.slot, r.seat_ref FROM spine.oncall_roster r "
                         "WHERE r.tenant_id = %s AND r.revision = ("
@@ -581,10 +618,10 @@ def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
                     selected = _select_non_implicated_contact(
                         contact_ref, cur.fetchall(), implicated_refs)
                     if selected is None:
-                        if exhausted is not None:
-                            exhausted.append(True)
-                        return 0
-                    contact_ref = selected
+                        contact_ref = MANUAL_REQUIRED_CONTACT
+                        direct_manual = True
+                    else:
+                        contact_ref = selected
             if subject_kind == APPEAL_KIND:
                 cur.execute(
                     "SELECT 1 FROM spine.appeals WHERE tenant_id = %s "
@@ -638,6 +675,16 @@ def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
                 "INSERT INTO spine.event_staging (tenant_id, card_id, "
                 "literal, payload) VALUES (%s, %s, %s, %s)",
                 (tenant_id, card_id, "page.sent", json.dumps(payload)))
+            if direct_manual:
+                cur.execute(
+                    "INSERT INTO spine.page_deliveries (tenant_id, page_id, "
+                    "sealed_cascade, phase, escalated_at, "
+                    "manual_required_at) VALUES (%s, %s, 'none_configured', "
+                    "'manual_required', now(), now()) "
+                    "ON CONFLICT (tenant_id, page_id) DO NOTHING",
+                    (tenant_id, page_id))
+                if manual_required is not None:
+                    manual_required.append(True)
             if mark_quarantine:
                 cur.execute(
                     "UPDATE spine.staging_quarantine SET paged_at = now() "

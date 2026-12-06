@@ -130,7 +130,7 @@ class LivePgPagingW63(unittest.TestCase):
             self.owner.execute(
                 "INSERT INTO spine.reports (tenant_id, card_id, source_channel, "
                 "verification_tier, shield_level, content_text, provenance, "
-                "intake_priority) VALUES (%s, %s, 'web', 'unverified', "
+                "intake_priority) VALUES (%s, %s, 'member_web', 'unverified', "
                 "'elevated', 'fictional elevated report', '{}'::jsonb, 'normal')",
                 (tenant, card))
         return card
@@ -209,24 +209,66 @@ class LivePgPagingW63(unittest.TestCase):
 
         self._assert_folds_clean(t)
 
-    def test_all_seats_implicated_writes_no_page_row_and_preexisting_page_reaches_manual(self):
+    def test_all_seats_implicated_surfaces_manual_required_and_preexisting_page_reaches_manual(self):
         t, machine, client = self._campus()
         self._set_roster(t, client,
                          primary=(PRIMARY, EP_PRIMARY),
                          backup=(BACKUP, EP_BACKUP))
 
-        # 1. All seats implicated BEFORE sweep_pages -> NO page row inserted
+        # 1. All seats implicated BEFORE sweep_pages -> NEVER drops the
+        #    obligation and NEVER names an implicated seat; lands directly in
+        #    `manual_required` with `MANUAL_REQUIRED_CONTACT`, zero SMS dialed,
+        #    hidden from implicated seats, visible to non-implicated operators.
         card_exhausted = self._aged_card(
             t, implicated_refs=[PRIMARY, f" {BACKUP.upper()} "])
         sweep_stale(machine, tenant_id=t)
         p_out = paging.sweep_pages(machine, tenant_id=t, window_at=AFTER_HOURS)
-        self.assertEqual(p_out["pages_sent"], 0, p_out)
-        self.assertEqual(p_out.get("implicated_exhausted"), 1, p_out)
-        self.assertEqual(
-            self.owner.execute(
-                "SELECT count(*) FROM spine.pages "
-                "WHERE tenant_id = %s AND card_id = %s",
-                (t, card_exhausted)).fetchone()[0], 0)
+        self.assertEqual(p_out["pages_sent"], 1, p_out)
+        self.assertEqual(p_out.get("manual_required_pages"), 1, p_out)
+        [(ex_page_id, ex_contact)] = self.owner.execute(
+            "SELECT page_id::text, contact_ref FROM spine.pages "
+            "WHERE tenant_id = %s AND card_id = %s",
+            (t, card_exhausted)).fetchall()
+        self.assertEqual(ex_contact, paging.MANUAL_REQUIRED_CONTACT)
+        self.assertNotIn(ex_contact, (PRIMARY, BACKUP))
+        [(ex_phase, ex_rev, ex_cascade)] = self.owner.execute(
+            "SELECT phase, roster_revision, sealed_cascade "
+            "FROM spine.page_deliveries "
+            "WHERE tenant_id = %s AND page_id = %s",
+            (t, ex_page_id)).fetchall()
+        self.assertEqual((ex_phase, ex_rev, ex_cascade),
+                         ("manual_required", None, "none_configured"))
+
+        wire_ex = _FakeWire()
+        d_ex = page_delivery.beat(machine, tenant_id=t, wire=wire_ex)
+        self.assertEqual(d_ex["sent"], 0, d_ex)
+        self.assertEqual(wire_ex.sent, [])
+
+        # Hidden from implicated seats, surfaced on /manual-required & /dispatch to desk
+        with self._at(t):
+            self._sign_in(client, PRIMARY)
+            self.assertNotIn(
+                ex_page_id,
+                [p["page_id"] for p in client.get("/api/console/pages/manual-required").json()["pages"]])
+            self.assertNotIn(
+                ex_page_id,
+                [p["page_id"] for p in client.get("/api/console/dispatch").json()["pages"]])
+            r_ex_ack = client.post(
+                f"/api/console/pages/{ex_page_id}/acknowledge", json={})
+            self.assertEqual((r_ex_ack.status_code, r_ex_ack.json()),
+                             (404, {"detail": _FLAT_MISS_PAGE}))
+
+            self._sign_in(client, DESK)
+            self.assertIn(
+                ex_page_id,
+                [p["page_id"] for p in client.get("/api/console/pages/manual-required").json()["pages"]])
+            self.assertIn(
+                ex_page_id,
+                [p["page_id"] for p in client.get("/api/console/dispatch").json()["pages"]])
+            r_ex_fb = client.post(
+                f"/api/console/pages/{ex_page_id}/manual-fallback",
+                json={"outcome": "reached", "reached_ref": OTHER})
+            self.assertEqual(r_ex_fb.status_code, 200, r_ex_fb.text)
 
         # 2. Pre-existing page queued BEFORE implicated_refs recorded
         card_pre = self._aged_card(t, implicated_refs=None)
@@ -293,7 +335,7 @@ class LivePgPagingW63(unittest.TestCase):
         sweep_stale(machine, tenant_id=t)
         p_out = paging.sweep_pages(machine, tenant_id=t, window_at=AFTER_HOURS)
         self.assertEqual(p_out["pages_sent"], 1, p_out)
-        self.assertNotIn("implicated_exhausted", p_out)
+        self.assertNotIn("manual_required_pages", p_out)
 
         wire = _FakeWire()
         d_out = page_delivery.beat(machine, tenant_id=t, wire=wire)
