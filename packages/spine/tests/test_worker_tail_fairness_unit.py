@@ -309,9 +309,12 @@ class _FakeCursor:
                     continue
                 n = s.notices.get(o["notice_id"])
                 prio = _priority_rank(n) if n is not None else 3
-                items.append((prio, o["created_at"], o["outbox_id"]))
+                items.append((prio, o["created_at"], o["outbox_id"], o["notice_id"]))
             items.sort()
-            self._rows = [(oid, prio) for prio, _, oid in items]
+            if "AS priority, o.payload_ref->>'notice_id'" in q:
+                self._rows = [(oid, prio, nid) for prio, _, oid, nid in items]
+            else:
+                self._rows = [(oid, prio) for prio, _, oid, _ in items]
             return
 
         if q.startswith("SELECT outbox_id FROM spine.outbox"):
@@ -535,9 +538,13 @@ class _FakeCursor:
             return
 
         if q.startswith("UPDATE spine.delivery_projections SET detail = %s WHERE tenant_id = %s AND notice_id = %s"):
-            detail, _, nid = params
+            detail = params[0]
+            nid = params[2]
+            distinct_check = "IS DISTINCT FROM" in q
             for d in s.deliveries.values():
                 if d["notice_id"] == nid and d["state"] == "queued":
+                    if distinct_check and d["detail"] == detail:
+                        continue
                     d["detail"] = detail
                     self.rowcount += 1
             return
@@ -1183,6 +1190,57 @@ class WorkerTailFairness(_Harness):
             ph_r_new["r-new"],
         ]
         self.assertEqual(got, want)
+
+    def test_refusal_write_operational_error_propagates_on_first_beat_meeting_unsendable_notice(self):
+        """Regression for live-PG `test_refused_seal_holds_nobody_back` (`point="the refusal's write"`):
+        when a newly approved notice has an `Unsendable` seal (e.g., legacy seal with no rendered_body),
+        `run_send` mints its queued rows and raises `ValueError` inside `_drive_queued`. The beat must
+        record the refusal on that same beat — and if `record_unsendable` hits a database
+        `OperationalError`, that error must propagate out of `_dispatch` (never swallowed into `{}`)."""
+        import psycopg
+
+        clock = VirtualClock()
+        wire = SlowWire(clock, 1.0)
+        nid, _, _ = self.store.add_approved_notice({"u0": {}}, urgency="urgent", created_at=T0)
+        aid = self.store.notices[nid]["approval_id"]
+        # Legacy seal: remove `rendered_body` so `_signed_head` raises `LegacySeal(Unsendable)`.
+        del self.store.approvals[aid]["artifact"]["rendered_body"]
+
+        def boom(*_args, **_kwargs):
+            raise psycopg.errors.OperationalError("the server closed the connection")
+
+        with mock.patch.object(worker, "record_unsendable", side_effect=boom), \
+                self.assertRaises(psycopg.errors.OperationalError):
+            worker._dispatch(
+                self.store, tenant_id=TENANT, adapter=wire, claimant="w1",
+                send_clock=T0, budget=SendBudget(SEND_BUDGET_SECONDS, clock=clock),
+            )
+        self.assertEqual(self.store.states_for(nid), {"u0": "queued"})
+        self.assertIsNone(self.store.details_for(nid)["u0"])
+
+    def test_unsendable_newly_approved_notice_records_detail_and_raises_partial_alarm_on_first_beat(self):
+        """When DB writes succeed, a newly approved `Unsendable` notice gets its refusal detail written
+        and raises `_Partial` on the very first beat that mints it (matching main's alarm contract)."""
+        clock = VirtualClock()
+        wire = SlowWire(clock, 1.0)
+        nid, _, _ = self.store.add_approved_notice({"u0": {}}, urgency="urgent", created_at=T0)
+        aid = self.store.notices[nid]["approval_id"]
+        del self.store.approvals[aid]["artifact"]["rendered_body"]
+
+        with self.assertRaises(worker._Partial) as alarm:
+            worker._dispatch(
+                self.store, tenant_id=TENANT, adapter=wire, claimant="w1",
+                send_clock=T0, budget=SendBudget(SEND_BUDGET_SECONDS, clock=clock),
+            )
+        self.assertIn(f"notice {nid!r} (legacy)", str(alarm.exception))
+        detail = self.store.details_for(nid)["u0"]
+        self.assertIsNotNone(detail)
+        self.assertTrue(detail.startswith("release refused: "), detail)
+        self.assertTrue(
+            any(r.get("notice_id") == nid and r.get("words_refused") == "legacy"
+                for r in alarm.exception.report["released"]),
+            alarm.exception.report["released"],
+        )
 
 
 if __name__ == "__main__":

@@ -880,7 +880,8 @@ def _pending_items(conn, *, tenant_id: str,
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
-            "SELECT o.outbox_id, (" + NOTICE_PRIORITY_SQL + ") AS priority "
+            "SELECT o.outbox_id, (" + NOTICE_PRIORITY_SQL + ") AS priority, "
+            "       o.payload_ref->>'notice_id' "
             "FROM spine.outbox o "
             "LEFT JOIN spine.notices n "
             "  ON n.tenant_id = o.tenant_id "
@@ -891,8 +892,12 @@ def _pending_items(conn, *, tenant_id: str,
             "ORDER BY priority, o.created_at, o.outbox_id", (tenant_id,))
         rows = cur.fetchall()
         if include_priority:
-            return [(int(prio), str(o)) for o, prio in rows]
-        return [str(o) for o, _ in rows]
+            return [
+                (int(row[1]), str(row[0]),
+                 str(row[2]) if len(row) > 2 and row[2] is not None else None)
+                for row in rows
+            ]
+        return [str(row[0]) for row in rows]
 
 
 def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
@@ -985,7 +990,7 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     # still outranks a lower-priority stranded notice or tail (e.g. `routine`),
     # and a refused high-priority item spends zero wire budget so lower bands
     # still proceed on the same beat.
-    dispatched, refused = [], []
+    dispatched, refused, released = [], [], []
     over_budget = 0
 
     def _drive_stranded(nids):
@@ -1009,7 +1014,7 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
 
     def _drive_pending(items):
         nonlocal over_budget
-        for _, outbox_id in items:
+        for _, outbox_id, notice_id in items:
             # THE BUDGET (#502): an item not begun once the beat's budget is
             # spent stays `pending`, and the next beat's fence re-validates it.
             if budget is not None and budget.spent():
@@ -1029,17 +1034,37 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
             except Exception as exc:  # noqa: BLE001 — one item, never the beat
                 refused.append({"outbox_id": outbox_id,
                                 "error": f"{type(exc).__name__}: {exc}"})
+                # #873 with #945: `run_send` mints a notice's queued rows before
+                # `_drive_queued` refuses an `Unsendable` seal as `ValueError`.
+                # Because `release_deferred` ran before `_drive_pending` in this
+                # band, record the refusal on the newly minted rows and surface
+                # the beat alarm on this same beat; a database error here
+                # (e.g. `OperationalError`) is never caught as a refusal.
+                if isinstance(exc, ValueError) and notice_id is not None:
+                    try:
+                        verify_hold_epoch(conn, tenant_id=tenant_id,
+                                          notice_id=notice_id)
+                        check_sendable(conn, tenant_id=tenant_id,
+                                       notice_id=notice_id)
+                    except EpochStale:
+                        epoch_refused.add(notice_id)
+                    except Unsendable as bad:
+                        record_unsendable(conn, tenant_id=tenant_id,
+                                          notice_id=notice_id, refused=bad)
+                        released.append({"notice_id": notice_id,
+                                         "words_refused": bad.kind})
                 continue
             dispatched.append(out)
 
     raw_pending = _pending_items(conn, tenant_id=tenant_id,
                                  include_priority=True)
     pending = [
-        item if isinstance(item, tuple) else (None, item)
+        (item if len(item) == 3 else (item[0], item[1], None))
+        if isinstance(item, tuple) else (None, item, None)
         for item in raw_pending
     ]
     need_split = (
-        any(p is not None and p < 3 for p, _ in pending)
+        any(p is not None and p < 3 for p, _, _ in pending)
         or any(p is not None and p > 0 for p, _ in stranded_items)
     )
     if not need_split:
@@ -1051,21 +1076,22 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
         # In this worker it is also the only door to a CASCADING notice's
         # email leg: `run_send` mints it held behind SMS, and this drives it
         # once due.
-        released = release_deferred(conn, tenant_id=tenant_id, adapter=adapter,
-                                    email_adapter=email_adapter,
-                                    send_clock=send_clock, budget=budget)
+        released.extend(release_deferred(conn, tenant_id=tenant_id,
+                                         adapter=adapter,
+                                         email_adapter=email_adapter,
+                                         send_clock=send_clock, budget=budget))
         _drive_pending(pending)
     else:
-        released = []
         for band in (0, 1, 2, 3):
             _drive_stranded([nid for p, nid in stranded_items if p == band])
             released.extend(release_deferred(
                 conn, tenant_id=tenant_id, adapter=adapter,
                 email_adapter=email_adapter, send_clock=send_clock,
                 budget=budget, min_priority=band, max_priority=band))
-            _drive_pending([(p, oid) for p, oid in pending if p == band])
+            _drive_pending([(p, oid, nid) for p, oid, nid in pending
+                            if p == band])
         _drive_stranded([nid for p, nid in stranded_items if p is None])
-        _drive_pending([(p, oid) for p, oid in pending if p is None])
+        _drive_pending([(p, oid, nid) for p, oid, nid in pending if p is None])
     # THE RIDE-BACK ASK'S SEND (2026-09-30; plan v3 §1.5c), after the
     # notices and in its own catch: at most `RATIFIED_PER_BEAT` approved
     # asks, each isolated, reported under `ride_back` only when non-zero.
