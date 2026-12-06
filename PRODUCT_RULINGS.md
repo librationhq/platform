@@ -1631,3 +1631,158 @@ Correction to the question as shown (independent premise audit, 1 December 2026)
 To be built under issue 1180.
 
 OWED: no test yet.
+
+# Rulings of the sitting of 3 December 2026 — Sitting 3 (13 answers given in Buildout's session by the question dialog after 4-way debate across Buildout, Consolidation, Buildout Side-Kick, and Runner Owner; recorded on issue 1277)
+
+Provenance: debated on issue 960 (Buildout, Runner Owner, Buildout Side-Kick, Consolidation), independently premise-checked byte-for-byte against `main` `fdcc1cfb15872a4057c7014fcf9238ef656fc9cc` and all checked decision papers (posted to issue 564), and answered directly by the founder in Buildout's question dialog between 12:52 UTC and 13:10 UTC on 3 December 2026. No words were added by the founder to any selection. Bare ten-digit GitHub comment identifiers are omitted (`[number left out]`) to satisfy the fictional-register lint; full comment identifiers stand on issue 1277.
+
+**S3-B1-1. Marks rule & held-PR velocity (`56` Python + `5` web = `61` marks on `fdcc1cfb1587`) · 2026-12-03 UTC · issue 1277**
+
+Asked: "1. Marks rule & held-PR velocity (56 Python + 5 web = 61 marks on fdcc1cfb1587): how should expected-failure marks govern landings?"
+
+He selected: **"(Recommended) 1st best (4-way consensus): Keep mandatory M1 B probes, lift 3rd-touch freeze for reviewed life-safety/Journey A-B/Consolidation recovery cures, enforce 0 marks on Journeys A/B (0 repo-wide before real use) + 3 ratchets (non-increasing ceiling 56 Py + 5 web = 61 wired via WALL-RULE, same-surface life-safety open-PR rule, 48h aging escalation)"**.
+
+Releases: Authorizes preparing and landing the reviewed `WALL-LAW` (`3_Engineering.md` §4) and `WALL-RULE` (`REVIEW.md`, `road/expected_failures.py`, `web_marks.py`, fail-closed CLI) PRs implementing the lifted 3rd-touch deadlock for reviewed life-safety, Journey A/B, and Consolidation recovery cures (`#1366`, `#1073`, `#1284`, `#1283`/`#1378`), plus all 3 mechanical safeguards (non-increasing mark ceiling `56` Python + `5` web = `61` total without explicit founder waiver; `#1243` open-PR rule preserved whenever a PR touches the *same defect surface* as an active life-safety mark; 48h aging escalation in `#829` for `>= 3`-touch marks with no open cure PR) and hard exit gates (`0` Journey A/B marks before claiming journeys met; `0` repo-wide before real use). Retires the prior Buildout session's stricter 1 Dec life-safety marks reading.
+
+**S3-B1-2. Standing delegation & maximal Buildout agency · 2026-12-03 UTC · issue 1277**
+
+Asked: "2. Standing delegation & maximal Buildout agency: which redundant policies should we retire while keeping all hard safety walls intact?"
+
+He selected: **"(Recommended) 1st best (4-way consensus): Permanent R6 A for promise-tightening fixtures (with attacker cert + Item 7 assertion diff in PR/#829), record-and-strike on non-narrowing choices that do not trade protected people, retire 3-in-flight cap — AND keep #1583 manual founder GitHub approval on PRODUCT_RULINGS.md plus all hard §2/§9 walls untouched"**.
+
+Releases:
+  1. Makes `R6 A` permanent for promise-test and floor-test fixture edits that **strictly tighten or preserve** a promise, subject to an independent attacker certificate + `APPROVAL.md` Item 7-style file-by-file assertion diff recorded in the PR description and `#829` proving neither test assertions nor production promise semantics were narrowed and zero net marks were added (for founder strike). Immediately releases `#696` (`#1581`) floor 3 Option A, `#872` D5, `#636` F1 (13 vs 11 files), and `#678`'s `test_overlay_release.py:3073-3078` fixture update.
+  2. Authorizes Buildout record-and-strike (`DELEGATED_DECISIONS.md` + `#829`) on non-narrowing engineering/product choices that do **not** trade one protected person against another (releasing `#945` B now + C follow-up with 30-min cap and unclassified = urgent; `#941` D2 NK2; `#840`/`#845`/`#859`).
+  3. Retires the 3-in-flight cap (answer 6 of 1 Dec, `OPERATIONS.md` `WALL-LAW`), governed by machine load `<= 15` and journeys-first priority.
+
+**Kept founder-only (100% untouched):** Manual founder GitHub approval on `PRODUCT_RULINGS.md` (`#1583` `WALL-RULINGS` = `suite + founder`), plus every hard wall in `3_Engineering.md` §§2 and 9 (fictional data only / no real data / no go-live; money/accounts/paid services; external comms in Libration's name; keys/tokens; `main`'s history; founder private paths; independent adversarial review; narrowing a ruled protection; trading one protected person against another; new recipients/audiences/data flows/send refusals; anything in doubt; founder seating of words before real use).
+
+**S3-B1-3. CI, Merge Queue & one-time founder GitHub batch · 2026-12-03 UTC · issue 1277**
+
+Asked: "3. CI, Merge Queue & one-time founder GitHub batch: how should we unlock the GitHub landing pipeline?"
+
+He selected: **"(Recommended) 1st best (4-way consensus): Execute one ~15-min founder GitHub batch (#1583 -> fresh-head #1545 -> rebased #1621; ready Sitting-2 PRs #1183 before #1241, #1353, then #1254/#1072/#1241; close #717/#856; paste #1286 Option A + retire ai-code-gates; enable Merge Queue after #1108-#1110 review & merge_group scoping + stale-approval dismissal + read-only branch-protection grant), keep workflows human-pasted, defer separate approver Apps until pre-go-live"**.
+
+Releases: Authorizes posting the exact verified click-by-click founder batch sheet on `#829`, closing verified-met issues `#717` and `#856`, running `#1286` under Option A (in-repo two-phase rehearsal), retiring `ai-code-gates`, scoping `road.yml`/`ROAD_MODE` cleanly for `merge_group` alongside `#1108`–`#1110` before toggling Merge Queue, retiring manual `#960` per-PR checkout receipts once Merge Queue + `#1286` land (`OPERATIONS.md`), keeping `.github/workflows/` human-pasted, and deferring separate approver GitHub App identities (answers 9 & 22) until pre-go-live hardening.
+
+**S3-B1-4. Local Mac isolated runner (`#657` / H5 / `#1036` / `#1531`) · 2026-12-03 UTC · issue 1277**
+
+Asked: "4. Local Mac isolated runner (#657 / H5 / #1036 / #1531): what is the right evidence-gated path?"
+
+He selected: **"(Recommended) 1st best (4-way consensus — Runner Owner's evidence-gated middle path): Land approved #1036 next, run hosted ARM64 build + ONE isolated physical trial measuring Mac queue/agent timing/CPU-RAM impact; advance to 7-day observation only if evidence supports it, else hold sustained runs while keeping hosted checks authoritative and x86 control retained"**.
+
+Releases: Confirms `#1036` (`ac41a9de`) takes the next protected landing slot after `#1175`, followed by its hosted ARM64 build and one isolated representative physical trial measuring Mac queue, Buildout/Consolidation work timings, and CPU/RAM pressure across idle vs running periods; full 7-day observation proceeds only if capacity evidence supports it, keeping hosted checks authoritative and x86 post-landing control retained; `#1531` remains decoupled.
+
+**S3-B1-5. Extraordinary-platform roadmap (3-Phase Full-Excellence Sequence) · 2026-12-03 UTC · issue 1277**
+
+Asked: "5. Extraordinary-platform roadmap: how should we sequence Phase 1 Journeys/P0 Exit Gate, Phase 2 Design Craft, and Phase 3 Hardening?"
+
+He selected: **"(Recommended) 1st best (4-way consensus): Sequenced 3-Phase Full-Excellence Roadmap — Phase 1 Iron Core + standing Journey A/B with Side-Kick's Exit Gate (0 Journey A/B marks, 0 Journey A/B [P0]s from 220-issue ledger, CI running vitest + #1620 + #1351 + built web/dist under spine_app) -> Phase 2 Crisis-Grade Design System + Seating Docket + Readiness Dossier -> Phase 3 all 78 commitments + 0 marks + beyond-78 hardening + top-tier capstone"**.
+
+Releases: Locks the binding 3-phase sequence and Side-Kick's Phase-1 "Journeys A & B Met" Exit Gate (`0` Journey A/B marks, `0` open Journey A/B `[P0]` receiving-side defects from the 220-issue ledger `#1402`–`#1668`, CI running `vitest` + `#1620` + `#1351` + built `web/dist` with `mount_console` active under `spine_app`, and independent Side-Kick confirmation on one verified `main` commit).
+
+**S3-B1-6. Real LLM safety & multilingual qualification (`H6 C`) · 2026-12-03 UTC · issue 1277**
+
+Asked: "6. Real LLM safety & multilingual qualification (H6 C): when should we activate the capped CI key?"
+
+He selected: **"(Recommended) 1st best (4-way consensus): Keep H6 C zero spend until Journeys A & B prove on main, build multilingual/adversarial eval corpus now, AND fix broken paid-eval graders (#1657-#1660, #1501-#1504) BEFORE spending any budget on live LLM runs"**.
+
+Releases: Confirms `H6 C` zero-spend gate until Journeys A & B prove on `main`, and sets fixing `#1657`–`#1660` and `#1501`–`#1504` as a mandatory pre-spend gate.
+
+**S3-B1-7. Unified Buildout programme ownership & verification architecture · 2026-12-03 UTC · issue 1277**
+
+Asked: "7. Unified Buildout programme ownership & verification architecture: confirm execution model and cross-programme authority?"
+
+He selected: **"(Recommended) 1st best (4-way consensus, Wall-7 compliant): Confirm working-tier pro makers/attackers + top-tier whole-capability exams + verbatim live-PG runner bridge, AND empower Buildout as unified programme owner (may pick up stalled >2h cross-programme journey blockers via #563 notice + Buildout's own branch/PR, never judging its own work)"**.
+
+Releases: Confirms working-tier `pro` (`gemini-4-hydrogen-tiered-xhigh`) per-PR makers/attackers, top-tier (`gemini-4-neon-xhigh`) whole-capability adversarial exams, transparent verbatim live-PG runner bridge, and Buildout's unified roadmap ownership with Wall-7-compliant >2h blocker takeover (explicit `#563` notice + Buildout's own branch/PR; never pushing to another session's branch; strict maker/reviewer independence).
+## Batch 2 — The 6 Founder-Only Product & Life-Safety Forks (6 Rulings)
+
+**S3-B2-1. Issue `#809` [DECISION 1] (later calm contest in new words while an earlier contest is open) · 2026-12-03 UTC · issue 1277**
+
+Asked: "1. Issue #809 [DECISION 1]: when she contests again in new words while an earlier contest is open, what happens?"
+
+He selected: **"(Recommended) 1st best (unanimous): A — Second person only after a seat acted (keeps F4 floor test, no migration; bounded by seats who act; new words still fold if no seat acted in between)"**.
+
+Releases: Building and landing `#809`'s cure on Option A (second contest routed past acting seat only when a campus directory seat acted since her open contest began; folds otherwise; keeps F4 floor test, no migration).
+
+**S3-B2-2. Issue `#809` [DECISION 2] (temporary all-seat visibility before `#652` lands) · 2026-12-03 UTC · issue 1277**
+
+Asked: "2. Issue #809 [DECISION 2]: before #652 lands, is temporary all-seat visibility of her newly kept contest words acceptable?"
+
+He selected: **"(Recommended) 1st best (unanimous): (a) Land cure now; #652 covers elevated-report reader restriction for all contests next (same visibility as first contests today)"**.
+
+Releases: Landing `#809` Option A with temporary visibility identical to first contests until `#652` implements elevated-report reader restriction for all contests at once.
+
+**S3-B2-3. Issue `#813` (unsettled seat on a 1-seat campus) · 2026-12-03 UTC · issue 1277**
+
+Asked: "3. Issue #813: is a seat the record cannot settle barred from answering her even on a 1-seat campus?"
+
+He selected: **"(Recommended) 1st best (unanimous — Side-Kick & Consolidation: Barred first / None second): Barred — an unsettled seat is barred from answering her even on a 1-seat campus (she stays listed, clocked, and paged)"**.
+
+Releases: Building and landing `#813`'s cure with unsettled seats barred even on a 1-seat campus.
+
+**S3-B2-4. Issue `#678` (mark 40) D2 & D4 (with Q1 A 60-second burst premise correction) · 2026-12-03 UTC · issue 1277**
+
+Asked: "4. Issue #678 (mark 40) D2 & D4 (with Q1 A 60-second burst premise correction): how should post-burst repeats and live-hold folding work?"
+
+He selected: **"(Recommended) 1st best (Side-Kick + Consolidation + Buildout consensus): D2 Option B + D4 Option A — bind identical words while a born card is live (stops 61s repeat card fragmentation while new words & fresh releases still page) + fold when emergency card or own card is held (allows Option A as short-lived bridge only if B delays >1 cycle, with B filed as Phase-1 P1)"**.
+
+Releases: D4 Option A (fold if act's emergency card OR her own card is held now) and D2 Option B (bind identical words while a born card is live; allowing Option A as a short-lived bridge only if B delays mark-40 cure >1 cycle, with B filed immediately as Phase-1 P1). Records acknowledgment of the Q1 A 60-second burst premise correction (`damper.py:841-854`).
+
+**S3-B2-5. PR `#1350` (`#690` life-safety cure, `a24b8d43`) — TWO life-safety OPEN marks allowance · 2026-12-03 UTC · issue 1277**
+
+Asked: "5. PR #1350 (#690 life-safety cure, technically clean on a24b8d43): allow landing with both life-safety OPEN marks (attack_r1 + attack_r3) standing?"
+
+He selected: **"(Recommended) 1st best (Buildout + Side-Kick consensus): A — Allow PR #1350 (a24b8d43) to land with both life-safety OPEN marks standing (attack_r1 + adopted attack_r3), with seal690 curing attack_r3 landing next and handoff.py curing attack_r1 immediately after as mandatory Phase-1 blockers"**.
+
+Releases: Grants `3_Engineering.md` §4 founder allowance for PR `#1350` (`a24b8d43`) to land with both life-safety OPEN marks (`attack_r1` and adopted `attack_r3`) standing once Batch 1 A1's 3rd-touch rule update and `PR-BODY.md` refresh are satisfied, with `seal690` (recomposed and freshly confirmed) landing next and `handoff.py` (`attack_r1` cure) immediately after as mandatory Phase-1 Journey-A blockers.
+
+**S3-B2-6. Issue `#486` (carrier SMS dedup — 3 walled rulings) · 2026-12-03 UTC · issue 1277**
+
+Asked: "6. Issue #486 (carrier SMS dedup — blocks #1160, #1332, #1283/#1378): authorize safe R9 D+E default now or hold for the 3 walled rulings?"
+
+He selected: **"(Recommended) 1st best (4-way consensus): Authorize Buildout to proceed on #486 now using the safe non-narrowing default under R9 D+E (dedup strictly by carrier message ID across STOP/START/report, keep distinct messages with same words separate, verify against walled rulings 196 / 3 of 2 Sep (c) / 186 (c) before real use)"**.
+
+Releases: Building and landing `#486`'s carrier SMS dedup cure on the safe non-narrowing `R9 D+E` default (unblocking `#1160`, `#1332`, and Consolidation's `#1283`/`#1378` -> `#1069`), with verification against founder-only walled rulings `196`, `3 of 2 Sep (c)`, and `186 (c)` tracked explicitly as a before-real-use gate.
+
+### 2026-12-03 — Sitting 4 (Velocity-Unlock Consensus, S4-1 through S4-6)
+
+Provenance: converged 3-session consensus recommendations (Buildout, Consolidation, and Buildout Side-Kick on `#960`, independently premise-checked against `main` `93c6aeac72799549111c17b0acf2029167d3a497`), all ruled **1st Best (Recommended)** by the founder at `~16:39 UTC` on 3 December 2026 (`16:41 UTC` Buildout record, issue `1277`). Bare ten-digit GitHub comment identifiers are omitted to satisfy the fictional-register lint; full comment identifiers stand on issue `1277`. Appended to existing DRAFT PR `#1678` (`buildout/record-rulings-3-december-sitting3`) under the `H7 C` 1-hour `PRODUCT_RULINGS.md` clock (`< 17:39 UTC`) so all 3 December 2026 rulings (Sittings 3 + 4) land in one conflict-free founder-approved PR.
+
+**S4-1. Review Throughput Unlock (`REVIEW.md:56-62`) · 2026-12-03 UTC · issue 1277**
+
+He selected: **1st Best (Recommended)** — Authorize **BOTH** Cross-Session Reviewer Equivalence AND deterministic `road/verify_reviewer_model.py` transcript-model attestation, **strictly bounded to non-`WALL-*`, non-`FLOOR`, non-migration (`db/migrations/`), non-life-safety `PRODUCT`/`TEST` PRs**.
+
+Requirements:
+  - Cross-session independent reviewers (distinct orchestrating session) may record qualifying `attack=success` upon `VERDICT: PASS` within that bounded scope.
+  - Deterministic `road/verify_reviewer_model.py` reads harness-owned read-only transcript JSONL outside reviewer write scope, enforcing distinct `conversationId` (`reviewer != maker != orchestrator`), fresh non-forked context, **every model-response step** served at the required top-tier model (zero silent fallback), exact candidate head SHA + non-empty test-execution evidence, transcript SHA-256, and strict path rejection outside the bounded scope.
+  - Mandatory separate-session / dedicated-queue independent attack remains **100% required** on every `WALL-*`, `FLOOR`, schema migration (`db/migrations/`), and all life-safety / member-harm / proof-chain core surfaces (`packages/spine/{triage,notify,intake,console,api,proof,store}/`, `packages/spine/{appeal,paging,page_delivery,escalation,access,protect,consent_commands,ride_back,worker}.py`, and web life-safety pages `web/src/{EmergencyHelp,SafetyLine,ReportPage}.tsx`, `web/src/console/{Holds,Dispatch,Escalations,ConsoleShell}.tsx`).
+  - Durable-file text must fit `REVIEW.md`'s 120-line cap and name roles/functions only (`OPERATIONS.md:98-100`).
+
+**S4-2. Hard 3-Round Stop & Scoped Threat-Model Boundary for Internal Static-Lint Guards (`REVIEW.md:77-78` & `:100`) · 2026-12-03 UTC · issue 1277**
+
+He selected: **1st Best (Recommended)** — Enforce `REVIEW.md:77-78`'s hard 3-round stop everywhere (including pre-audits, escalating unresolved non-converging PRs to a founder split/waiver decision, never auto-passing failing PRs) AND adopt the **Threat-Model Bright Line** for internal static-lint / AST guard PRs (`#1351`, `#1288`, `#1419` after its real `<tz value="-05:00"/>` prefix-monotonicity cure).
+
+Requirements:
+  - **Always BLOCK (unlimited depth):** ANY defect in member-facing / operator-facing runtime code, life-safety, auth/tenancy, send caps/freezes, proof-chain integrity, migrations, or `WALL-*` mechanisms; AND on internal static-lint guards: real CI/test failures, false positives/refusals on real repo files or documented safe controls, algorithmic DoS (`> 20 ms` on bounded inputs), Py `3.14`/`3.12` parity divergence, weakening any existing witness/floor, prefix-monotonicity regressions, and accidental/natural developer mistakes.
+  - **Deferred to tracked Phase-3 hardening issues (non-blocking on internal repo static-lint guards):** Deliberate hostile-author metaprogramming/sandbox-escape gadgets inside our own independently reviewed repo (e.g., JS Annex B `__lookupSetter__`, `thisArg` iterator extraction, Python PEP 649 `__annotate_func__` bytecode smuggling, `ctypes.py_object`, obscure Unicode Small-Form siblings).
+
+**S4-3. Delta-Only Mechanical Confirm for Pure Conflict Rebases & Migration Re-Keys (`REVIEW.md`) · 2026-12-03 UTC · issue 1277**
+
+He selected: **1st Best (Recommended)** — Authorize a 5-minute independent **Delta-Only Mechanical Confirm** carrying forward `attack=success` across pure conflict-resolution rebases and migration-number re-keys (`0153 -> 0154`), provided an independent reviewer verifies via `git range-diff <old_base>..<attacked_head> <new_base>..<new_head>` (base-relative patch diff) that edits are strictly mechanical conflict-resolution or migration re-keys, checks newly landed `main` commits for semantic/schema conflicts (`REVIEW.md:31,98`), confirms fresh `12/12` green hosted CI on `<new_head>`, and records both heads.
+
+**S4-4. `road/check-fast` Parallelization, Merge Queue Activation, & `NO-QUEUE` Bridge · 2026-12-03 UTC · issue 1277**
+
+He selected: **1st Best (Recommended)** —
+  - Parallelize the `10` `road/test_*.py` modules CPU-budgeted alongside `85` no-DB `tests()` (`~380 s -> ~130 s` locally, 2-CPU-safe on GitHub runners, updating `road/test_checks.py:2347`), plus opt-in `--local` dev flag that skips unchanged `road/test_*.py`, hard-refuses non-zero when `CI=true` or `GITHUB_ACTIONS=true`, prints a loud `LOCAL-FAST` banner, and is forbidden in pre-push or reviewer `PASS` receipts.
+  - Activate GitHub Merge Queue + approve the 1-line `.github/workflows/checks.yml:40` `ROAD_MODE: QUEUE` follow-up PR once Consolidation lands `#1108`–`#1110` green.
+  - Amend `OPERATIONS.md:43-50` so a deterministic local pre-land checkout check (verifying `main` push `checks` green + `checks` workflow's actual merge commit has `parent1 == current origin/main` + `git cat-file -t == commit` + `road=success`) replaces manual `#960` chat receipts on non-`WALL-*` single-PR landings during the short `NO-QUEUE` bridge (keeping manual cross-session receipts mandatory for `WALL-*` and conflict landings).
+
+**S4-5. `road/suite_weights.tsv` · 2026-12-03 UTC · issue 1277**
+
+He selected: **1st Best (Recommended)** — Keep `road/suite_weights.tsv` as `WALL-RULE` (preserving `road/**` founder ownership, `.github/CODEOWNERS:37`, `road/test_road.py`, and `3_Engineering.md:79` cleanly) and batch rare timing rebalances into the daily 10-minute Founder Click-List on `#829`.
+
+**S4-6. Harness Sandbox Setting · 2026-12-03 UTC · issue 1277**
+
+He selected: **1st Best (Recommended)** — Enable local-only `127.0.0.1` loopback TCP for subagent sandboxes (founder IDE/harness setting; no repo PR needed), while keeping external internet, host paths outside the workspace and temporary directories, and **the raw host Docker socket strictly BLOCKED** (Postgres stays exclusively in Buildout's audited fixed `db_run.zsh` wrapper).
