@@ -98,7 +98,7 @@ def owned(folder, paths):
     git(folder, "init", "-q")
     with open(os.path.join(folder, ".git", "info", "exclude"), "w", encoding="utf-8") as fh:
         fh.writelines(line.split()[0] + "\n" for line in codeowners.render(tier.load_map()).splitlines() if not line.startswith("#"))
-    done = subprocess.run(["git", "-C", folder, "check-ignore", "--no-index", "--stdin", "-z"],
+    done = subprocess.run(["git", "-C", folder, "-c", "core.ignorecase=false", "check-ignore", "--no-index", "--stdin", "-z"],
                           input=b"\0".join(os.fsencode(p) for p in paths), capture_output=True)
     return {os.fsdecode(p) for p in done.stdout.split(b"\0") if p}
 
