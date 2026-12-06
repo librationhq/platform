@@ -769,19 +769,20 @@ class TheSeatWorkingTheCardHoldsIt(_Campus):
 # ── (4) issue #560 ─────────────────────────────────────────────────────────
 class TheWithheldCorrectionIsHeldByItsAuthorizer(_Campus):
 
-    AUTHORIZER = DISPATCHER
+    AUTHORIZER = APPROVER
 
     def test_the_harmed_resident_whose_STOP_withheld_her_correction_is_held(
             self):
-        """She texts STOP through the carrier's inbound door; a seat that
-        holds no campus-wide grant issues the correction and authorizes its
-        confession through the console (the confession's approver, and so
-        its owner, is the correction's own human); the beat sends it, her
-        text is withheld for her STOP, and her follow-up opens. No card is
-        assigned; the campus's pager roster names an active on-call contact,
-        who ranks after the notice's owner. The authorizing seat holds it,
-        with the fallback window: a correction's owner is not a graph
-        node."""
+        """She texts STOP through the carrier's inbound door; an approving seat
+        (#636: a confession's approver holds the campus-wide approval right)
+        issues the correction and authorizes its confession through the console
+        (the confession's approver, and so its owner, is the correction's own
+        human); the beat sends it, her text is withheld for her STOP, and her
+        follow-up opens. No card is assigned; the campus's pager roster names
+        an active on-call contact, who ranks ahead of campus-wide approvers
+        and after the notice's owner. The authorizing seat holds it as
+        `notice_owner`, with the fallback window: a correction's owner is not
+        a graph node."""
         self._seat(ONCALL, "Own On-Call")
         self.roster(APPROVER, ONCALL)
         self.assertIn(ONCALL, self.eligible(),

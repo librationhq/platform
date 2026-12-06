@@ -919,25 +919,25 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
             raise ApprovalRightRefused(
                 f"seat {approver_ref!r} does not hold the approval right for "
                 f"the assessment bound to this notice — no approval is recorded")
-        # Re-render the notice words under `lock_notice_parent` so a
-        # concurrent instruction edit between pre-lock `rendering_artifact`
-        # and acquiring the notice lock cannot slip past `expected_words_sha256`
-        # (#493) or seal stale words into `spine.approvals`.
+        # Rebuild `rendering_artifact` unconditionally under `lock_notice_parent`
+        # so any concurrent content or `/instruction` edit between the pre-lock
+        # call and acquiring the notice lock is captured atomically (even on
+        # `notice-templates/v1` notices whose `rendered_body` ignores
+        # `instruction`, preventing a stale `instruction` seal from causing
+        # `ForeignSeal` at send/read time) and verified against
+        # `expected_words_sha256` (#493).
         if expected_words_sha256 is not None or "rendered_body" in artifact:
-            locked_body = render_body(conn, tenant_id=tenant_id,
-                                      notice_id=notice_id)
+            artifact = rendering_artifact(conn, tenant_id=tenant_id,
+                                          snapshot_id=snapshot_id,
+                                          notice_id=notice_id)
             if expected_words_sha256 is not None:
-                current_sha = words_digest(locked_body)
+                current_sha = words_digest(artifact["rendered_body"])
                 if not hmac.compare_digest(current_sha,
                                            expected_words_sha256.lower()):
                     raise ValueError(
                         "the notice words changed after they were reviewed — "
                         "refresh and review the current words before approving; "
                         "no approval is recorded")
-            if locked_body != artifact.get("rendered_body"):
-                artifact = rendering_artifact(conn, tenant_id=tenant_id,
-                                              snapshot_id=snapshot_id,
-                                              notice_id=notice_id)
         # Preserve the existing lineage, freeze, state and slot refusals.
         # Check authorization against the locked notice before writing.
         if harm_correction and authorized_by is None:

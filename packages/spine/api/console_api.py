@@ -230,7 +230,9 @@ from typing import Annotated, Literal
 
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
+from pydantic import (
+    AwareDatetime, BaseModel, ConfigDict, Field, field_validator,
+    model_validator)
 
 from packages.spine import access, ride_back
 from packages.spine.appeal import (
@@ -1980,6 +1982,16 @@ class ApproveIn(BaseModel):
     _plain = field_validator("reason")(_a_reason_is_one_plain_line)
     _sha = field_validator("words_sha256")(_optional_words_sha256)
 
+    @model_validator(mode="before")
+    @classmethod
+    def _refuse_explicit_null_words_sha256(cls, data):
+        if isinstance(data, dict) and "words_sha256" in data and data["words_sha256"] is None:
+            raise ValueError(
+                "words_sha256 must not be null when supplied — provide the "
+                "64-character hexadecimal SHA-256 digest of the reviewed "
+                "notice words")
+        return data
+
 
 @router.post("/notices/{notice_id}/approve")
 def console_approve_notice(
@@ -2049,13 +2061,11 @@ def console_approve_notice(
                 raise HTTPException(status_code=404,
                                     detail=_FLAT_MISS_NOTICE)
         try:
-            approval_kwargs: dict = {"enforce_approval_right": True}
-            if body.words_sha256 is not None:
-                approval_kwargs["expected_words_sha256"] = body.words_sha256
             approval_id = record_approval(
                 conn, tenant_id=tenant_id, notice_id=str(notice_id),
                 approver_ref=operator.handle, reason=body.reason,
-                **approval_kwargs)
+                expected_words_sha256=body.words_sha256,
+                enforce_approval_right=True)
         except ApprovalRightRefused as e:
             raise HTTPException(status_code=403, detail=str(e)) from None
         except ValueError as e:
@@ -2955,6 +2965,8 @@ def console_authorize_confession(
                 expiry=body.expiry,
                 authorizer={"operator_id": operator.operator_id,
                             "handle": operator.handle})
+        except ApprovalRightRefused as e:
+            raise HTTPException(status_code=403, detail=str(e)) from None
         except ValueError as e:
             raise HTTPException(status_code=409, detail=str(e)) from None
         with conn.cursor() as cur:

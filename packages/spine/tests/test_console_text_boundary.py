@@ -89,6 +89,10 @@ class TextBoundaryRoutes(unittest.TestCase):
                 "INSERT INTO spine.operators (tenant_id, handle, display_name,"
                 " password_hash) VALUES (%s, %s, 'U2g Door Seat', "
                 "crypt(%s, gen_salt('bf')))", (T, SEAT, PW))
+            cur.execute(
+                "INSERT INTO spine.operator_roles (tenant_id, handle, role, "
+                "zone, granted_by) VALUES (%s, %s, 'approver', NULL, "
+                "'fixture:u2g-text-boundary')", (T, SEAT))
 
     @classmethod
     def tearDownClass(cls):

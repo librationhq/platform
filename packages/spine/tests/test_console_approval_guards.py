@@ -33,7 +33,9 @@ Kill table (each failure mode driven through the public entry point):
 """
 from __future__ import annotations
 
+import ast
 import contextlib
+import datetime as dt
 import hashlib
 import json
 import os
@@ -53,7 +55,7 @@ from packages.spine.api import console_api  # noqa: E402
 from packages.spine.api.session import (  # noqa: E402
     WitnessedOperator, require_operator)
 from packages.spine.console import notice_read  # noqa: E402
-from packages.spine.notify import compose  # noqa: E402
+from packages.spine.notify import compose, confession  # noqa: E402
 
 TENANT = "00000000-0000-4000-8000-000000000001"
 CARD = "00000000-0000-4000-8000-00000000c001"
@@ -379,14 +381,15 @@ class StaleWordsAndLockOrderTests(unittest.TestCase):
     def test_rendering_artifact_runs_before_lock_notice_parent_for_pre_lock_ceremony_race(self):
         """`rendering_artifact` runs BEFORE `lock_notice_parent` (matching
         `test_A_FAILED_CEREMONY_SEALS_NO_APPROVAL`'s pre-lock seam without
-        self-deadlocking), while `render_body` re-checks words AFTER the lock."""
+        self-deadlocking), then rebuilds `rendering_artifact` unconditionally
+        AFTER `lock_notice_parent` so all locked content and words are fresh."""
         out, _cur, conn, events = self._run_record_approval(
             body=NEW_BODY, expected_words_sha256=_sha(NEW_BODY),
         )
         self.assertEqual(out, APPROVAL)
         self.assertEqual(
             events,
-            ["rendering_artifact", "lock_notice_parent", "render_body"],
+            ["rendering_artifact", "lock_notice_parent", "rendering_artifact"],
         )
         self.assertTrue(conn.transaction.called)
 
@@ -447,10 +450,12 @@ class StaleWordsAndLockOrderTests(unittest.TestCase):
         )
         with (
             patch.object(compose, "assert_session_tenant"),
-            patch.object(compose, "rendering_artifact",
-                         return_value={"rendered_body": OLD_BODY}),
+            patch.object(
+                compose, "rendering_artifact",
+                side_effect=[{"rendered_body": OLD_BODY},
+                             {"rendered_body": NEW_BODY}],
+            ),
             patch.object(compose, "lock_notice_parent", return_value=locked),
-            patch.object(compose, "render_body", return_value=NEW_BODY),
         ):
             with self.assertRaises(ValueError) as caught:
                 compose.record_approval(
@@ -473,8 +478,7 @@ class StaleWordsAndLockOrderTests(unittest.TestCase):
         self.assertEqual(out, APPROVAL)
         self.assertEqual(
             events,
-            ["rendering_artifact", "lock_notice_parent", "render_body",
-             "rendering_artifact"],
+            ["rendering_artifact", "lock_notice_parent", "rendering_artifact"],
         )
         [insert_call] = [
             c for c in cur2.execute.call_args_list
@@ -482,6 +486,65 @@ class StaleWordsAndLockOrderTests(unittest.TestCase):
         ]
         sealed_artifact = json.loads(insert_call.args[1][5])
         self.assertEqual(sealed_artifact["rendered_body"], NEW_BODY)
+
+    def test_concurrent_v1_instruction_edit_seals_updated_instruction_even_when_body_unchanged(self):
+        """Round-3 Finding 1: on a `notice-templates/v1` notice whose
+        `rendered_body` ignores `instruction`, a concurrent `/instruction` edit
+        between pre-lock `rendering_artifact` and `lock_notice_parent` leaves
+        `locked_body == pre_lock_artifact["rendered_body"]`. `record_approval`
+        MUST still rebuild `rendering_artifact` under the lock so the sealed
+        artifact carries the new `instruction` instead of stale `None` (which
+        would brick send and `GET /n/{token}` with `ForeignSeal`)."""
+        conn = MagicMock()
+        cur = conn.cursor.return_value.__enter__.return_value
+        cur.fetchone.side_effect = [
+            (CARD, 0, "draft", False, None),
+            (SNAPSHOT,),
+            ("unserved",),
+            (APPROVAL,),
+        ]
+        cur.rowcount = 1
+        locked = SimpleNamespace(
+            card_id=CARD, audience_idx=0, harm_correction=False,
+            state="draft", approval_id=None, base="active", protect="guiding",
+        )
+        render_calls = 0
+
+        def fake_render(*args, **kwargs):
+            nonlocal render_calls
+            render_calls += 1
+            if render_calls == 1:
+                return {"rendered_body": OLD_BODY, "instruction": None}
+            # Concurrent `/instruction` edited `instruction` while v1
+            # `rendered_body` stayed identical.
+            return {"rendered_body": OLD_BODY, "instruction": "Use the east entrance."}
+
+        with (
+            patch.object(compose, "assert_session_tenant"),
+            patch.object(compose, "lock_notice_parent", return_value=locked),
+            patch.object(compose, "rendering_artifact", side_effect=fake_render),
+            patch.object(compose, "render_body", return_value=OLD_BODY),
+            patch.object(compose, "artifact_hash", return_value=b"\x01" * 32),
+            patch.object(compose, "snapshot_commitment", return_value=b"\x02" * 32),
+            patch.object(roles, "may_approve_notice", return_value=True),
+        ):
+            out = compose.record_approval(
+                conn,
+                tenant_id=TENANT,
+                notice_id=NOTICE,
+                approver_ref="dean-rivera",
+                reason="reviewed v1 notice",
+                expected_words_sha256=_sha(OLD_BODY),
+                enforce_approval_right=True,
+            )
+        self.assertEqual(out, APPROVAL)
+        self.assertEqual(render_calls, 2, "must rebuild rendering_artifact under lock")
+        [insert_call] = [
+            c for c in cur.execute.call_args_list
+            if c.args[0].startswith("INSERT INTO spine.approvals ")
+        ]
+        sealed_artifact = json.loads(insert_call.args[1][5])
+        self.assertEqual(sealed_artifact["instruction"], "Use the east entrance.")
 
     def test_matching_words_sha256_accepts_upper_or_lower_hex(self):
         for digest in (_sha(NEW_BODY), _sha(NEW_BODY).upper()):
@@ -800,7 +863,19 @@ class ConsoleApproveRouteGuardTests(unittest.TestCase):
                 json={"reason": "legacy caller"},
             )
             self.assertEqual(r2.status_code, 200, r2.text)
-            self.assertNotIn("expected_words_sha256", rec.call_args.kwargs)
+            self.assertIsNone(rec.call_args.kwargs.get("expected_words_sha256"))
+
+    def test_route_returns_422_on_explicit_null_words_sha256_before_opening_db(self):
+        """Round-3 Finding 2B: an explicit `{"words_sha256": null}` must be
+        refused with 422 before opening DB (never silently accepted as omitted)."""
+        self._as("dean-rivera")
+        with patch.object(console_api, "_conn") as db:
+            r = self.client.post(
+                f"/api/console/notices/{NOTICE}/approve",
+                json={"reason": "reviewed and approved", "words_sha256": None},
+            )
+        self.assertEqual(r.status_code, 422, f"accepted explicit null digest: {r.text}")
+        self.assertFalse(db.called, "opened DB for explicit null words_sha256")
 
     def test_route_still_refuses_smuggled_approver_422_and_missing_notice_404(self):
         self._as("dean-rivera")
@@ -818,6 +893,170 @@ class ConsoleApproveRouteGuardTests(unittest.TestCase):
             )
         self.assertEqual(r404.status_code, 404, r404.text)
         self.assertIn("does not say which", r404.json()["detail"])
+
+
+class ConfessionApprovalRightTests(unittest.TestCase):
+    """Round-3 Finding 3 (#636 on confession / harm_correction path)."""
+
+    CORRECTION = "00000000-0000-4000-8000-00000000e001"
+    FUTURE = dt.datetime(2099, 1, 1, 0, 0, tzinfo=dt.timezone.utc)
+
+    def setUp(self):
+        self._prev_tenant = os.environ.get("SPINE_TENANT_ID")
+        os.environ["SPINE_TENANT_ID"] = TENANT
+        self.client = TestClient(api_app.app, raise_server_exceptions=False)
+
+    def tearDown(self):
+        api_app.app.dependency_overrides.clear()
+        self.client.close()
+        if self._prev_tenant is None:
+            os.environ.pop("SPINE_TENANT_ID", None)
+        else:
+            os.environ["SPINE_TENANT_ID"] = self._prev_tenant
+
+    def test_compose_and_approve_confession_enforces_approval_right(self):
+        """`confession.compose_and_approve_confession` MUST pass
+        `enforce_approval_right=True` to `record_approval` and let
+        `ApprovalRightRefused` propagate (rolling back the transaction)."""
+        conn = MagicMock()
+        cur = conn.cursor.return_value.__enter__.return_value
+        cur.fetchone.side_effect = [
+            (CARD, True),          # snapshot check
+            (0,),                  # audience_idx
+        ]
+        with (
+            patch.object(confession, "assert_session_tenant"),
+            patch.object(confession, "_refuse_under_freeze"),
+            patch.object(confession, "commit_action"),
+            patch.object(confession, "compose_notice", return_value=NOTICE),
+            patch.object(
+                confession, "record_approval",
+                side_effect=compose.ApprovalRightRefused(
+                    "seat 'r-okafor' does not hold the approval right"
+                ),
+            ) as rec,
+        ):
+            with self.assertRaises(compose.ApprovalRightRefused):
+                confession.compose_and_approve_confession(
+                    conn,
+                    tenant_id=TENANT,
+                    card_id=CARD,
+                    confession_snapshot_id=SNAPSHOT,
+                    approver_ref="r-okafor",
+                    reason="harm found",
+                    authorizer={"operator_id": "op-1", "handle": "r-okafor"},
+                    expiry=self.FUTURE,
+                )
+        self.assertTrue(
+            rec.call_args.kwargs.get("enforce_approval_right"),
+            "compose_and_approve_confession did not pass enforce_approval_right=True",
+        )
+
+    def test_authorize_confession_refuses_non_approver_before_minting_snapshot(self):
+        """A non-approver (`r-okafor`, `shield-officer`) or zoned-only approver
+        (`ops-lead`) who issued `correction.issued` MUST be refused with
+        `ApprovalRightRefused` BEFORE `mint_correction_audience` seals an
+        irreversible snapshot."""
+        for handle in ("r-okafor", "shield-officer", "ops-lead"):
+            conn = MagicMock()
+            cur = conn.cursor.return_value.__enter__.return_value
+            cur.fetchone.side_effect = [
+                ("correction.issued", "human", handle,
+                 {"harmed_recipients": ["member-a"],
+                  "corrects_notice_id": NOTICE,
+                  "reason": "the stair was dark"},
+                 CARD),
+                ("active", "guiding"),
+            ]
+            cur.fetchall.return_value = []  # no prior confession notices
+            with (
+                patch.object(confession, "assert_session_tenant"),
+                patch.object(confession, "_refuse_under_freeze"),
+                patch.object(roles, "holds", return_value=False) as holds_mock,
+                patch.object(confession, "mint_correction_audience", return_value=SNAPSHOT) as mint_mock,
+                patch.object(confession, "compose_and_approve_confession", return_value=NOTICE) as comp_mock,
+            ):
+                with self.assertRaises(compose.ApprovalRightRefused):
+                    confession._authorize_under_the_lease(
+                        conn,
+                        tenant_id=TENANT,
+                        card_id=CARD,
+                        correction_event_id=self.CORRECTION,
+                        expiry=self.FUTURE,
+                        authorizer={"operator_id": "op-1", "handle": handle},
+                        urgency="urgent",
+                    )
+            holds_mock.assert_called_once_with(
+                conn, tenant_id=TENANT, handle=handle, role="approver", zone=None,
+            )
+            mint_mock.assert_not_called()
+            comp_mock.assert_not_called()
+
+    def test_console_confessions_route_returns_403_on_approval_right_refused(self):
+        """`POST /api/console/cards/{card_id}/confessions` maps
+        `ApprovalRightRefused` to HTTP 403 (never 500 or 409)."""
+        api_app.app.dependency_overrides[require_operator] = lambda: _seat("r-okafor")
+        conn = MagicMock()
+        cur = conn.cursor.return_value.__enter__.return_value
+        cur.fetchone.return_value = (1,)
+
+        @contextlib.contextmanager
+        def fake_conn():
+            yield conn
+
+        with (
+            patch.object(console_api, "_conn", fake_conn),
+            patch.object(
+                console_api, "authorize_confession_send",
+                side_effect=compose.ApprovalRightRefused(
+                    "seat 'r-okafor' does not hold the approval right"
+                ),
+            ),
+        ):
+            r = self.client.post(
+                f"/api/console/cards/{CARD}/confessions",
+                json={
+                    "correction_event_id": self.CORRECTION,
+                    "expiry": self.FUTURE.isoformat(),
+                },
+            )
+        self.assertEqual(r.status_code, 403, r.text)
+        self.assertIn("approval right", r.json()["detail"].lower())
+
+    def test_every_production_record_approval_call_enforces_approval_right(self):
+        """Static guard: every non-test call to `record_approval(...)` under
+        `packages/spine/` MUST explicitly pass `enforce_approval_right=True`."""
+        spine_root = pathlib.Path(__file__).resolve().parents[1]
+        found = 0
+        for py in sorted(spine_root.rglob("*.py")):
+            if "tests" in py.parts:
+                continue
+            tree = ast.parse(py.read_text(encoding="utf-8"), filename=str(py))
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Call):
+                    continue
+                fn = node.func
+                name = fn.id if isinstance(fn, ast.Name) else (
+                    fn.attr if isinstance(fn, ast.Attribute) else None
+                )
+                if name != "record_approval":
+                    continue
+                found += 1
+                enforced = [
+                    kw for kw in node.keywords
+                    if kw.arg == "enforce_approval_right"
+                    and isinstance(kw.value, ast.Constant)
+                    and kw.value.value is True
+                ]
+                self.assertEqual(
+                    len(enforced), 1,
+                    f"{py.relative_to(spine_root)}:{node.lineno} calls "
+                    "record_approval without enforce_approval_right=True",
+                )
+        self.assertGreaterEqual(
+            found, 2,
+            "expected at least console_api.py and confession.py callers",
+        )
 
 
 if __name__ == "__main__":

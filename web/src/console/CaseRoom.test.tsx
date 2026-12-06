@@ -80,6 +80,7 @@ const UNSIGNED = {
   body: approved().words.body,
   refusal: null,
   instruction: approved().words.instruction,
+  words_sha256: 'c'.repeat(64),
 }
 
 function notices(list: CardNotice[]): CardNotices {
@@ -538,7 +539,7 @@ const SEAT: Seat = { handle: 'dean-rivera', display_name: 'Dean Rivera' }
 
 function draft(over: Partial<CardNotice> = {}): CardNotice {
   return { ...approved(), state: 'draft', approval: null, deliveries: [],
-           words: UNSIGNED, ...over }
+           words: { ...UNSIGNED }, ...over }
 }
 
 /** The wire, dispatching on URL so the POST is a real, separately-asserted
@@ -685,7 +686,10 @@ describe('§7.5 — the hold IS the ceremony', () => {
     }, { timeout: HOLD_MS * 3 })
     expect(post.init!.method).toBe('POST')
     const body = JSON.parse(String(post.init!.body))
-    expect(body).toEqual({ reason: 'the outage affects Cadwell Commons' })
+    expect(body).toEqual({
+      reason: 'the outage affects Cadwell Commons',
+      words_sha256: UNSIGNED.words_sha256,
+    })
     // THE LOAD-BEARING NEGATIVE: no approver rides the body. The name is the
     // session's, and the server FORBIDS a body that carries one.
     expect(Object.keys(body)).not.toContain('approver_ref')
@@ -831,7 +835,7 @@ function mockRefuseWire(read: unknown, status = 200) {
  *  and every witness here runs against the real two-act panel. */
 function pending(over: Partial<CardNotice> = {}): CardNotice {
   return { ...approved(), state: 'pending_approval', approval: null,
-           deliveries: [], words: UNSIGNED, ...over }
+           deliveries: [], words: { ...UNSIGNED }, ...over }
 }
 
 async function withRefuse(n: CardNotice, seat: Seat | null = SEAT) {
@@ -1276,5 +1280,41 @@ describe('an act answered 401 asks the session seam', () => {
     await waitFor(() => expect(asked).toHaveBeenCalledTimes(1),
                   { timeout: HOLD_MS * 3 })
     expect(container.querySelector(`${scope}.refused`)).toBeTruthy()
+  })
+})
+
+describe('SignPanel fails closed when words_sha256 is absent, null, or malformed (issue 493)', () => {
+  it.each([
+    ['absent', undefined],
+    ['null', null],
+    ['empty', ''],
+    ['short hex', 'deadbeef'],
+    ['non-hex', 'z'.repeat(64)],
+  ] as const)('disables hold-to-sign when words_sha256 is %s', async (_label, bad) => {
+    const n = draft()
+    if (bad === undefined) {
+      delete n.words.words_sha256
+    } else {
+      n.words.words_sha256 = bad
+    }
+    const stub = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      const payload = String(url).endsWith('/notices') ? notices([n]) : {}
+      return new Response(JSON.stringify(payload), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    })
+    const { container } = render(
+      <main className="console"><CaseRoom cardId={CARD} seat={SEAT} /></main>,
+    )
+    await waitFor(() =>
+      expect(container.querySelector('.signhold')).toBeTruthy())
+    fireEvent.change(container.querySelector('.reasonin')!,
+                     { target: { value: 'reviewed the notice' } })
+    const btn = container.querySelector('.signhold') as HTMLButtonElement
+    expect(btn.disabled).toBe(true)
+    fireEvent.pointerDown(btn)
+    await new Promise((r) => setTimeout(r, HOLD_MS + 100))
+    expect(stub.mock.calls.some(([u]) => String(u).endsWith('/approve'))).toBe(false)
   })
 })

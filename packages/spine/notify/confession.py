@@ -80,11 +80,12 @@ from datetime import datetime, timedelta, timezone
 
 from psycopg import pq
 
+from packages.spine import roles
 from packages.spine.criteria.expand import expand
 from packages.spine.criteria.people import (
     Audience, Recipient, dedupe, seal_assessment, union_declared_dependencies)
 from packages.spine.notify.compose import (
-    URGENCY_FLOOR, compose_notice, record_approval)
+    URGENCY_FLOOR, ApprovalRightRefused, compose_notice, record_approval)
 from packages.spine.notify.freeze import _refuse_under_freeze
 from packages.spine.notify.restore_reach import (_ENDING_MARKS,
                                                  _OBLIGATION_ENDED,
@@ -669,11 +670,12 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
                     (correction_event_id, tenant_id, notice_id))
 
         # The correction's human signs — `record_approval` derives + binds
-        # the newest snapshot OF THIS NOTICE'S LINEAGE and seals THIS person
-        # in notice.approved.
+        # the newest snapshot OF THIS NOTICE'S LINEAGE, enforces the seat's
+        # approval right (#636), and seals THIS person in notice.approved.
         record_approval(conn, tenant_id=tenant_id, notice_id=notice_id,
                         approver_ref=approver_ref, reason=reason,
-                        authorized_by=authorizer, expiry=expiry)
+                        authorized_by=authorizer, expiry=expiry,
+                        enforce_approval_right=True)
 
         # THE GUARD: read the snapshot the approval ACTUALLY BOUND and demand
         # it is the confession's.
@@ -1472,6 +1474,20 @@ def _authorize_under_the_lease(conn, *, tenant_id: str, card_id: str,
                     "WHERE tenant_id = %s AND card_id = %s",
                     (tenant_id, card_id))
         _refuse_off_span(card_id, *(cur.fetchone() or (None, None)))
+
+    # ── APPROVAL RIGHT, ABOVE THE IRREVERSIBLE SEAL (#636) ──
+    # A harm_correction audience carries no graph seeds (`seeds IS NULL`), so
+    # only an active seat holding a campus-wide `approver` grant may approve
+    # it (`roles.may_approve_notice`). Checking before `mint_correction_audience`
+    # prevents an unauthorized seat from sealing an orphan INSERT-only
+    # `spine.impact_snapshots` row; `compose_and_approve_confession` re-checks
+    # under `lock_notice_parent` via `record_approval(..., enforce_approval_right=True)`.
+    if not roles.holds(conn, tenant_id=tenant_id, handle=actor_ref,
+                       role="approver", zone=None):
+        raise ApprovalRightRefused(
+            f"seat {actor_ref!r} does not hold the approval right required to "
+            f"approve a harm_correction notice — no snapshot or approval is "
+            f"recorded")
 
     # C1a — the harmed people, sealed against the corrected notice's own
     # signed release. C1b — the correction's human signs their own words.
