@@ -226,6 +226,33 @@ class FakeCampusStore:
             }
         return nid, phones
 
+    def add_stranded_notice(
+        self,
+        people: dict[str, dict],
+        *,
+        urgency: str | None = "routine",
+        safety_adjacent: bool = False,
+        harm_correction: bool = False,
+        created_at: datetime = T0,
+        sending_refs: set[str] | None = None,
+        notice_id: str | None = None,
+    ) -> tuple[str, dict[str, str]]:
+        nid, phones = self.add_queued_notice(
+            people,
+            urgency=urgency,
+            safety_adjacent=safety_adjacent,
+            harm_correction=harm_correction,
+            created_at=created_at,
+            notice_id=notice_id,
+        )
+        self.notices[nid]["state"] = "dispatching"
+        sending_refs = sending_refs or set()
+        for d in self.deliveries.values():
+            if d["notice_id"] == nid and d["recipient_ref"] in sending_refs:
+                d["state"] = "sending"
+                d["attempt_count"] = 1
+        return nid, phones
+
     def states_for(self, notice_id: str) -> dict[str, str]:
         return {
             d["recipient_ref"]: d["state"]
@@ -446,6 +473,23 @@ class _FakeCursor:
                 self._rows = [(1,)]
             return
 
+        if q.startswith("UPDATE spine.delivery_projections SET state = 'endpoint_suppressed'"):
+            detail, clock, _, did = params
+            d = s.deliveries[did]
+            if did in s.raced_deliveries:
+                s.raced_deliveries.remove(did)
+                d["state"] = "dispatched"
+                self.rowcount = 0
+                return
+            if d["state"] != "queued":
+                self.rowcount = 0
+                return
+            d["state"] = "endpoint_suppressed"
+            d["detail"] = detail
+            d["updated_at"] = clock
+            self.rowcount = 1
+            return
+
         if q.startswith("UPDATE spine.delivery_projections SET state = %(to)s"):
             did = params["d"]
             d = s.deliveries[did]
@@ -460,6 +504,10 @@ class _FakeCursor:
             if d["state"] != params["expect"]:
                 self.rowcount = 0
                 return
+            if params.get("since") is not None:
+                if d["updated_at"] != params["since"] or d["attempt_count"] != params["read_attempts"]:
+                    self.rowcount = 0
+                    return
             d["state"] = params["to"]
             if params["detail"] is not None:
                 d["detail"] = params["detail"]
@@ -521,12 +569,43 @@ class _FakeCursor:
                 self.rowcount = 1
             return
 
-        if q.startswith("SELECT n.notice_id FROM spine.notices n WHERE n.tenant_id = %s AND n.state = 'dispatching'"):
-            self._rows = []
+        if q.startswith("SELECT state, card_id FROM spine.notices WHERE tenant_id = %s AND notice_id = %s"):
+            _, nid = params
+            n = s.notices.get(nid)
+            if n is not None:
+                self._rows = [(n["state"], n["card_id"])]
             return
 
-        if q.startswith("SELECT d.delivery_id, n.card_id, d.notice_id, d.updated_at"):
-            self._rows = []
+        if q.startswith("SELECT n.notice_id") and "FROM spine.notices n WHERE n.tenant_id = %s AND n.state = 'dispatching'" in q:
+            _, send_clock, secs = params
+            cutoff = send_clock - timedelta(seconds=secs)
+            with_priority = "AS priority" in q
+            found = []
+            for nid, n in s.notices.items():
+                if n["state"] != "dispatching":
+                    continue
+                if any(
+                    d["notice_id"] == nid and d["updated_at"] >= cutoff
+                    for d in s.deliveries.values()
+                ):
+                    continue
+                found.append((_priority_rank(n), n["created_at"], nid))
+            found.sort()
+            self._rows = (
+                [(nid, prio) for prio, _, nid in found]
+                if with_priority
+                else [(nid,) for _, _, nid in found]
+            )
+            return
+
+        if q.startswith("SELECT d.delivery_id, n.card_id, d.updated_at, d.attempt_count FROM spine.delivery_projections d"):
+            _, send_clock, secs = params
+            cutoff = send_clock - timedelta(seconds=secs)
+            self._rows = [
+                (d["delivery_id"], s.notices[d["notice_id"]]["card_id"], d["updated_at"], d["attempt_count"])
+                for d in s.deliveries.values()
+                if d["state"] == "sending" and d["updated_at"] < cutoff
+            ]
             return
 
         if q.startswith("SELECT d.delivery_id, n.card_id, d.notice_id, d.channel, d.updated_at, d.attempt_count"):
@@ -903,6 +982,207 @@ class WorkerTailFairness(_Harness):
         self.assertEqual(params, (TENANT, T0, worker.SEND_UNKNOWN_SECONDS))
         self.assertIn("n.harm_correction", sql)
         self.assertIn("n.created_at", sql)
+
+    def test_stranded_routine_notice_never_starves_new_harm_correction_or_urgent_pending(self):
+        """Finding 1 (P1): a stranded routine notice (`state='dispatching'`) must not consume the beat's
+        budget ahead of a newly approved `harm_correction` confession or `urgent` notice."""
+        clock = VirtualClock()
+        wire = SlowWire(clock, 10.0)
+        stranded_at = T0 - timedelta(seconds=worker.SEND_UNKNOWN_SECONDS + 5)
+        routine_stranded, _ = self.store.add_stranded_notice(
+            {"r0": {}, "r1": {}, "r2": {}}, urgency="routine", created_at=stranded_at,
+        )
+        confession_new, _, _ = self.store.add_approved_notice(
+            {"h0": {}, "h1": {}}, urgency="urgent", harm_correction=True, created_at=T0,
+        )
+        urgent_new, _, _ = self.store.add_approved_notice(
+            {"u0": {}}, urgency="urgent", created_at=T0,
+        )
+        report = worker._dispatch(
+            self.store, tenant_id=TENANT, adapter=wire, claimant="w1",
+            send_clock=T0, budget=SendBudget(SEND_BUDGET_SECONDS, clock=clock),
+        )
+        self.assertEqual(self.store.states_for(confession_new), {"h0": "dispatched", "h1": "dispatched"})
+        self.assertEqual(self.store.states_for(urgent_new), {"u0": "dispatched"})
+        self.assertEqual(self.store.states_for(routine_stranded), {"r0": "queued", "r1": "queued", "r2": "queued"})
+        self.assertEqual(report["resumed"], {"resumed": 1, "refused": 0})
+
+        # Next beat with higher-priority work cleared: stranded routine notice now drains.
+        worker._dispatch(
+            self.store, tenant_id=TENANT, adapter=wire, claimant="w1",
+            send_clock=T0 + timedelta(minutes=2), budget=SendBudget(SEND_BUDGET_SECONDS, clock=clock),
+        )
+        self.assertEqual(
+            self.store.states_for(routine_stranded),
+            {"r0": "dispatched", "r1": "dispatched", "r2": "dispatched"},
+        )
+
+    def test_stranded_routine_notice_never_starves_active_urgent_or_harm_correction_tail(self):
+        """Finding 1 (P1): even with NO pending outbox items, a stranded routine notice must not
+        consume the budget ahead of an active higher-priority (`urgent` / `harm_correction`) tail."""
+        clock = VirtualClock()
+        wire = SlowWire(clock, 10.0)
+        stranded_at = T0 - timedelta(seconds=worker.SEND_UNKNOWN_SECONDS + 5)
+        routine_stranded, _ = self.store.add_stranded_notice(
+            {"r0": {}, "r1": {}, "r2": {}}, urgency="routine", created_at=stranded_at,
+        )
+        urgent_active, _ = self.store.add_queued_notice(
+            {"u0": {}, "u1": {}, "u2": {}}, urgency="urgent", created_at=T0 - timedelta(minutes=1),
+        )
+        worker._dispatch(
+            self.store, tenant_id=TENANT, adapter=wire, claimant="w1",
+            send_clock=T0, budget=SendBudget(SEND_BUDGET_SECONDS, clock=clock),
+        )
+        self.assertEqual(self.store.states_for(urgent_active), {"u0": "dispatched", "u1": "dispatched", "u2": "dispatched"})
+        self.assertEqual(self.store.states_for(routine_stranded), {"r0": "queued", "r1": "queued", "r2": "queued"})
+
+        # Next beat: active urgent tail is finished, so routine stranded notice resumes and sends.
+        worker._dispatch(
+            self.store, tenant_id=TENANT, adapter=wire, claimant="w1",
+            send_clock=T0 + timedelta(minutes=2), budget=SendBudget(SEND_BUDGET_SECONDS, clock=clock),
+        )
+        self.assertEqual(
+            self.store.states_for(routine_stranded),
+            {"r0": "dispatched", "r1": "dispatched", "r2": "dispatched"},
+        )
+
+    def test_stranded_urgent_scan_precedes_mark_ambiguous_and_beats_new_urgent_pending(self):
+        """AC-10 + #945: scanning stranded notices BEFORE `mark_ambiguous` prevents the sweep's
+        `updated_at = send_clock` stamp from hiding a stranded notice, and inside band 1 the older
+        stranded urgent notice runs ahead of a newly approved urgent notice."""
+        clock = VirtualClock()
+        wire = SlowWire(clock, 10.0)
+        stranded_at = T0 - timedelta(seconds=worker.SEND_UNKNOWN_SECONDS + 5)
+        urgent_stranded, _ = self.store.add_stranded_notice(
+            {"s0": {}, "s1": {}, "s2": {}}, urgency="urgent",
+            created_at=stranded_at, sending_refs={"s0"},
+        )
+        urgent_new, _, _ = self.store.add_approved_notice(
+            {"n0": {}, "n1": {}, "n2": {}}, urgency="urgent", created_at=T0,
+        )
+        report = worker._dispatch(
+            self.store, tenant_id=TENANT, adapter=wire, claimant="w1",
+            send_clock=T0, budget=SendBudget(SEND_BUDGET_SECONDS, clock=clock),
+        )
+        self.assertEqual(report["swept"], 1)
+        self.assertEqual(report["resumed"], {"resumed": 1, "refused": 0})
+        self.assertEqual(self.store.notices[urgent_stranded]["state"], "notice_active")
+        self.assertEqual(
+            self.store.states_for(urgent_stranded),
+            {"s0": "outcome_ambiguous", "s1": "dispatched", "s2": "dispatched"},
+        )
+        self.assertEqual(sorted(self.store.states_for(urgent_new).values()), ["dispatched", "queued", "queued"])
+
+    def test_past_bound_unreachable_row_moved_by_another_worker_counts_no_failure_and_drives_next(self):
+        """DD-049 on past-bound unreachable path: a `RowMoved` CAS loss on row 1 counts zero failure
+        for row 1, seals no refusal, and still fails row 2 past `NOT_ATTEMPTED_BOUND`."""
+        wire = UnreachableWire()
+        nid, _ = self.store.add_queued_notice({"a0": {}, "a1": {}}, urgency="urgent", created_at=T0)
+        a0_did = next(d["delivery_id"] for d in self.store.deliveries.values() if d["recipient_ref"] == "a0")
+        self.store.raced_deliveries.add(a0_did)
+        past = T0 + send_mod.NOT_ATTEMPTED_BOUND + timedelta(minutes=1)
+
+        released = send_mod.release_deferred(
+            self.store, tenant_id=TENANT, adapter=wire,
+            send_clock=past, budget=SendBudget(SEND_BUDGET_SECONDS, clock=VirtualClock()),
+        )
+        self.assertEqual(len(released), 1)
+        self.assertNotIn("epoch_refused", released[0])
+        self.assertEqual(released[0]["failed"], 1, released[0])
+        self.assertEqual(self.store.states_for(nid), {"a0": "dispatched", "a1": "failed"})
+        self.assertEqual(self.store.details_for(nid)["a1"], send_mod.NOT_ATTEMPTED_PAST_BOUND)
+        self.assertFalse(any(lit == "delivery.release_refused" for lit, _ in self.store.seals))
+
+    def test_withheld_consent_cas_race_records_no_refusal_and_drives_remaining_rows(self):
+        """DD-049 on consent-withhold path: losing the `queued -> endpoint_suppressed` CAS on row 1
+        writes, seals, and counts nothing and still drives row 2."""
+        clock = VirtualClock()
+        wire = SlowWire(clock, 5.0)
+        nid, _ = self.store.add_queued_notice(
+            {"a0": {"opted_out": True}, "a1": {}}, urgency="routine", created_at=T0,
+        )
+        a0_did = next(d["delivery_id"] for d in self.store.deliveries.values() if d["recipient_ref"] == "a0")
+        self.store.raced_deliveries.add(a0_did)
+
+        released = send_mod.release_deferred(
+            self.store, tenant_id=TENANT, adapter=wire,
+            send_clock=T0 + timedelta(minutes=1), budget=SendBudget(SEND_BUDGET_SECONDS, clock=clock),
+        )
+        self.assertEqual(len(released), 1)
+        self.assertNotIn("epoch_refused", released[0])
+        self.assertEqual(released[0]["withheld"], 0, released[0])
+        self.assertEqual(released[0]["accepted"], 1, released[0])
+        self.assertEqual(self.store.states_for(nid), {"a0": "dispatched", "a1": "dispatched"})
+        self.assertFalse(any(lit == "delivery.endpoint_suppressed" for lit, _ in self.store.seals))
+        self.assertFalse(any(lit == "delivery.release_refused" for lit, _ in self.store.seals))
+
+    def test_release_deferred_min_and_max_priority_filter_exact_bands(self):
+        """`release_deferred(min_priority=..., max_priority=...)` isolates exact priority bands."""
+        clock = VirtualClock()
+        wire = SlowWire(clock, 1.0)
+        n0, _ = self.store.add_queued_notice({"p0": {}}, urgency="urgent", harm_correction=True, created_at=T0)
+        n1, _ = self.store.add_queued_notice({"p1": {}}, urgency="urgent", created_at=T0)
+        n2, _ = self.store.add_queued_notice({"p2": {}}, urgency="elevated", created_at=T0)
+        n3, _ = self.store.add_queued_notice({"p3": {}}, urgency="routine", created_at=T0)
+
+        out = send_mod.release_deferred(
+            self.store, tenant_id=TENANT, adapter=wire,
+            send_clock=T0 + timedelta(minutes=1), budget=SendBudget(SEND_BUDGET_SECONDS, clock=clock),
+            min_priority=1, max_priority=2,
+        )
+        self.assertEqual([r["notice_id"] for r in out], [n1, n2])
+        self.assertEqual(self.store.states_for(n0), {"p0": "queued"})
+        self.assertEqual(self.store.states_for(n1), {"p1": "dispatched"})
+        self.assertEqual(self.store.states_for(n2), {"p2": "dispatched"})
+        self.assertEqual(self.store.states_for(n3), {"p3": "queued"})
+
+        out_low = send_mod.release_deferred(
+            self.store, tenant_id=TENANT, adapter=wire,
+            send_clock=T0 + timedelta(minutes=1), budget=SendBudget(SEND_BUDGET_SECONDS, clock=clock),
+            min_priority=2,
+        )
+        self.assertEqual([r["notice_id"] for r in out_low], [n3])
+        self.assertEqual(self.store.states_for(n0), {"p0": "queued"})
+        self.assertEqual(self.store.states_for(n3), {"p3": "dispatched"})
+
+    def test_multi_band_dispatch_strict_order_across_all_four_priority_tiers(self):
+        """Across all four priority tiers (0..3), `_dispatch` runs strict `(band, stranded -> due -> pending)`
+        order so no lower-priority work ever precedes higher-priority work and no new approval ever
+        precedes an older tail in the same band."""
+        clock = VirtualClock()
+        wire = SlowWire(clock, 1.0)
+        stranded_at = T0 - timedelta(seconds=worker.SEND_UNKNOWN_SECONDS + 5)
+        t_old = T0 - timedelta(minutes=1)
+
+        _, ph_h_old = self.store.add_queued_notice({"h-old": {}}, urgency="urgent", harm_correction=True, created_at=t_old)
+        _, _, ph_h_new = self.store.add_approved_notice({"h-new": {}}, urgency="urgent", harm_correction=True, created_at=T0)
+        _, ph_u_str = self.store.add_stranded_notice({"u-str": {}}, urgency="urgent", created_at=stranded_at)
+        _, ph_u_old = self.store.add_queued_notice({"u-old": {}}, urgency="urgent", created_at=t_old)
+        _, _, ph_u_new = self.store.add_approved_notice({"u-new": {}}, urgency="urgent", created_at=T0)
+        _, ph_e_old = self.store.add_queued_notice({"e-old": {}}, urgency="elevated", created_at=t_old)
+        _, _, ph_e_new = self.store.add_approved_notice({"e-new": {}}, urgency="elevated", created_at=T0)
+        _, ph_r_str = self.store.add_stranded_notice({"r-str": {}}, urgency="routine", created_at=stranded_at)
+        _, ph_r_old = self.store.add_queued_notice({"r-old": {}}, urgency="routine", created_at=t_old)
+        _, _, ph_r_new = self.store.add_approved_notice({"r-new": {}}, urgency="routine", created_at=T0)
+
+        worker._dispatch(
+            self.store, tenant_id=TENANT, adapter=wire, claimant="w1",
+            send_clock=T0, budget=SendBudget(SEND_BUDGET_SECONDS, clock=clock),
+        )
+        got = [ep for ep, _ in wire.sent]
+        want = [
+            ph_h_old["h-old"],
+            ph_h_new["h-new"],
+            ph_u_str["u-str"],
+            ph_u_old["u-old"],
+            ph_u_new["u-new"],
+            ph_e_old["e-old"],
+            ph_e_new["e-new"],
+            ph_r_str["r-str"],
+            ph_r_old["r-old"],
+            ph_r_new["r-new"],
+        ]
+        self.assertEqual(got, want)
 
 
 if __name__ == "__main__":

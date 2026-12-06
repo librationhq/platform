@@ -936,21 +936,28 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     # the hand on PS-5's PROVISIONAL 60 s, `SEND_UNKNOWN_SECONDS`). A worker
     # that died mid-fan-out left a notice `dispatching` (crash schedules
     # i/ii) or a row `sending` (iii); before this, only an operator could
-    # finish either. FIRST the notices nothing has touched for the
-    # threshold are resumed — before the sweep, whose own moves would
-    # otherwise make every swept notice look busy for a minute — THEN the
-    # rows stranded `sending` past it are called unknown. Each in its own
-    # catch: neither may stop the reconcile or the release below.
+    # finish either. FIRST the stranded `dispatching` notices are SCANNED —
+    # before the sweep, whose own moves would otherwise stamp `updated_at`
+    # and hide them for a minute — THEN `mark_ambiguous` sweeps stuck
+    # `sending` rows and `reconcile_ambiguous` resends past-window ambiguous
+    # rows, and THEN the pre-fetched stranded notices are driven inside their
+    # own priority band alongside `release_deferred` and `_drive_pending`
+    # (#945: a stranded routine notice must never spend the budget ahead of
+    # higher-priority work). Each step stays in its own catch.
     unsendable: dict[str, str] = {}
     epoch_refused: set[str] = set()
+    resumed: dict = {}
+    stranded_items: list[tuple[int | None, str]] = []
     try:
-        resumed = _resume_stranded(conn, tenant_id=tenant_id,
-                                   adapter=adapter,
-                                   email_adapter=email_adapter,
-                                   send_clock=send_clock,
-                                   unsendable=unsendable,
-                                   epoch_refused=epoch_refused,
-                                   budget=budget)
+        raw_stranded = _resume_stranded(conn, tenant_id=tenant_id,
+                                        adapter=adapter,
+                                        email_adapter=email_adapter,
+                                        send_clock=send_clock,
+                                        unsendable=unsendable,
+                                        epoch_refused=epoch_refused,
+                                        budget=budget, scan_only=True)
+        if isinstance(raw_stranded, list):
+            stranded_items = raw_stranded
     except Exception as exc:  # noqa: BLE001 — the resume, never the release
         resumed = {"error": f"{type(exc).__name__}: {exc}"}
     try:
@@ -971,14 +978,34 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     except Exception as exc:  # noqa: BLE001 — the reconcile, never the release
         reconciled = {"error": f"{type(exc).__name__}: {exc}"}
     # PER-BEAT FAIRNESS (#945): within each priority band (`NOTICE_PRIORITY_SQL`),
-    # older due queued rows (`release_deferred`) are driven BEFORE newly
-    # approved pending outbox items (`run_send`), so a continuous stream of new
-    # approvals can never starve an older notice's tail. Across bands, a higher
-    # priority class (e.g. `harm_correction` or `urgent`) still outranks a
-    # lower-priority tail (e.g. `routine`), and a refused high-priority item
-    # spends zero wire budget so lower bands still proceed on the same beat.
+    # stranded `dispatching` notices and older due queued rows (`release_deferred`)
+    # are driven BEFORE newly approved pending outbox items (`run_send`), so a
+    # continuous stream of new approvals can never starve an older notice's tail.
+    # Across bands, a higher priority class (e.g. `harm_correction` or `urgent`)
+    # still outranks a lower-priority stranded notice or tail (e.g. `routine`),
+    # and a refused high-priority item spends zero wire budget so lower bands
+    # still proceed on the same beat.
     dispatched, refused = [], []
     over_budget = 0
+
+    def _drive_stranded(nids):
+        if not nids or "error" in resumed:
+            return
+        try:
+            part = _resume_stranded(conn, tenant_id=tenant_id,
+                                    adapter=adapter,
+                                    email_adapter=email_adapter,
+                                    send_clock=send_clock,
+                                    unsendable=unsendable,
+                                    epoch_refused=epoch_refused,
+                                    budget=budget, stranded=nids)
+        except Exception as exc:  # noqa: BLE001 — the resume, never the release
+            resumed.clear()
+            resumed["error"] = f"{type(exc).__name__}: {exc}"
+            return
+        if isinstance(part, dict) and part:
+            resumed["resumed"] = resumed.get("resumed", 0) + part.get("resumed", 0)
+            resumed["refused"] = resumed.get("refused", 0) + part.get("refused", 0)
 
     def _drive_pending(items):
         nonlocal over_budget
@@ -1011,8 +1038,12 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
         item if isinstance(item, tuple) else (None, item)
         for item in raw_pending
     ]
-    cuts = sorted({p for p, _ in pending if p is not None and p < 3})
-    if not cuts:
+    need_split = (
+        any(p is not None and p < 3 for p, _ in pending)
+        or any(p is not None and p > 0 for p, _ in stranded_items)
+    )
+    if not need_split:
+        _drive_stranded([nid for _, nid in stranded_items])
         # THE HELD ROWS. `release_deferred` re-verifies the epoch per notice
         # across the hold (Q-33) and refuses LOUDLY-IN-ITS-RETURN, so its own
         # per-notice isolation is the one that matters and this call needs no
@@ -1026,21 +1057,15 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
         _drive_pending(pending)
     else:
         released = []
-        lo = 0
-        for hi in cuts:
+        for band in (0, 1, 2, 3):
+            _drive_stranded([nid for p, nid in stranded_items if p == band])
             released.extend(release_deferred(
                 conn, tenant_id=tenant_id, adapter=adapter,
                 email_adapter=email_adapter, send_clock=send_clock,
-                budget=budget, min_priority=lo, max_priority=hi))
-            _drive_pending([(p, oid) for p, oid in pending
-                            if p is not None and lo <= p <= hi])
-            lo = hi + 1
-        released.extend(release_deferred(
-            conn, tenant_id=tenant_id, adapter=adapter,
-            email_adapter=email_adapter, send_clock=send_clock,
-            budget=budget, min_priority=lo))
-        _drive_pending([(p, oid) for p, oid in pending
-                        if p is None or p >= lo])
+                budget=budget, min_priority=band, max_priority=band))
+            _drive_pending([(p, oid) for p, oid in pending if p == band])
+        _drive_stranded([nid for p, nid in stranded_items if p is None])
+        _drive_pending([(p, oid) for p, oid in pending if p is None])
     # THE RIDE-BACK ASK'S SEND (2026-09-30; plan v3 §1.5c), after the
     # notices and in its own catch: at most `RATIFIED_PER_BEAT` approved
     # asks, each isolated, reported under `ride_back` only when non-zero.
@@ -1095,12 +1120,15 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
 def _resume_stranded(conn, *, tenant_id: str, adapter,
                      email_adapter=None, send_clock: datetime,
                      unsendable: dict | None = None,
-                     epoch_refused: set | None = None, budget=None) -> dict:
+                     epoch_refused: set | None = None, budget=None,
+                     scan_only: bool = False,
+                     stranded: list[str] | None = None) -> dict | list:
     """`resume_send` for every `dispatching` notice none of whose rows has
     moved for `SEND_UNKNOWN_SECONDS` — the notice a dead worker left mid
     fan-out, which `release_deferred` drives row by row but never
     activates. Returns `{resumed, refused}` counts, empty when nothing
-    was stranded. A notice another worker activated or moved first is
+    was stranded (or `[(priority, notice_id), ...]` when `scan_only=True`).
+    A notice another worker activated or moved first is
     skipped (`ValueError` from `resume_send`'s own state check), and an
     `EpochStale` — an epoch refusal (Q-33), or a row lost to a concurrent
     driver that is finishing the notice itself — is counted `refused` and
@@ -1113,17 +1141,27 @@ def _resume_stranded(conn, *, tenant_id: str, adapter,
 
     "Moved for" is measured on `send_clock`, the beat's send clock, which
     the resume it starts runs on too."""
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        cur.execute(
-            "SELECT n.notice_id FROM spine.notices n "
-            "WHERE n.tenant_id = %s AND n.state = 'dispatching' "
-            "AND NOT EXISTS (SELECT 1 FROM spine.delivery_projections d "
-            "  WHERE d.tenant_id = n.tenant_id AND d.notice_id = n.notice_id "
-            "  AND d.updated_at >= %s - make_interval(secs => %s)) "
-            "ORDER BY (" + NOTICE_PRIORITY_SQL + "), n.created_at, n.notice_id",
-            (tenant_id, send_clock, SEND_UNKNOWN_SECONDS))
-        stranded = [str(n) for (n,) in cur.fetchall()]
+    if stranded is None:
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            cur.execute(
+                "SELECT n.notice_id, (" + NOTICE_PRIORITY_SQL + ") AS priority "
+                "FROM spine.notices n "
+                "WHERE n.tenant_id = %s AND n.state = 'dispatching' "
+                "AND NOT EXISTS (SELECT 1 FROM spine.delivery_projections d "
+                "  WHERE d.tenant_id = n.tenant_id AND d.notice_id = n.notice_id "
+                "  AND d.updated_at >= %s - make_interval(secs => %s)) "
+                "ORDER BY priority, n.created_at, n.notice_id",
+                (tenant_id, send_clock, SEND_UNKNOWN_SECONDS))
+            rows = cur.fetchall()
+        if scan_only:
+            return [
+                (int(row[1]), str(row[0])) if len(row) > 1 else (None, str(row[0]))
+                for row in rows
+            ]
+        stranded = [str(row[0]) for row in rows]
+    elif scan_only:
+        return [(None, str(nid)) for nid in stranded]
     out = {"resumed": 0, "refused": 0}
     for notice_id in stranded:
         # #873: THE RELEASE'S ORDER — the epoch first, then the words. An
