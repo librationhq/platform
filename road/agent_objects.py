@@ -24,7 +24,7 @@ def git(repo, *args, check=True):
     # import to another object store. Neither operation needs any transport.
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GIT_ALLOW_PROTOCOL="",
-               GIT_NO_LAZY_FETCH="1", GIT_TERMINAL_PROMPT="0")
+               GIT_NO_LAZY_FETCH="1", GIT_TERMINAL_PROMPT="0", LC_ALL="C", LANGUAGE="")
     proc = subprocess.run(["git", "--no-lazy-fetch", "--no-replace-objects", "-C", repo, *args],
                           env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     if check and proc.returncode:
@@ -69,15 +69,34 @@ def approval(path, pin):
 def inventory(repo):
     # Include unreachable objects. The separate-file lookup is metadata only.
     common = git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")
-    alternates = Path(os.fsdecode(common.stdout.removesuffix(b"\n"))) / "objects" / "info" / "alternates"
+    common_dir = Path(os.fsdecode(common.stdout.removesuffix(b"\n")))
+    for name in ("alternates", "http-alternates"):
+        try:
+            os.lstat(common_dir / "objects" / "info" / name)
+        except FileNotFoundError:
+            pass
+        else:
+            raise ValueError("local inventory requires a self-contained object store")
+    promisor = git(repo, "config", "--get-regexp", r"^(extensions\.partialclone|remote\..*\.promisor)$", check=False)
+    if promisor.returncode == 0:
+        raise ValueError("local inventory requires a non-promisor object store")
+    if promisor.returncode != 1:
+        raise ValueError("local Git operation refused or incomplete")
+    pack_dir = common_dir / "objects" / "pack"
     try:
-        os.lstat(alternates)
+        with os.scandir(pack_dir) as entries:
+            if any(entry.name.endswith(".promisor") for entry in entries):
+                raise ValueError("local inventory requires a non-promisor object store")
     except FileNotFoundError:
         pass
-    else:
-        raise ValueError("local inventory requires a self-contained object store")
+    fmt = git(repo, "rev-parse", "--show-object-format").stdout.decode("ascii", "replace").strip()
+    if fmt != "sha1":
+        raise ValueError("approved object inventory requires a sha1 object store")
     ids = git(repo, "cat-file", "--batch-all-objects", "--unordered", "--batch-check=%(objectname)").stdout
-    return set(ids.decode("ascii").splitlines())
+    lines = ids.decode("ascii", "replace").splitlines()
+    if any(not OID.fullmatch(x) for x in lines):
+        raise ValueError("unexpected object ID format in local store")
+    return set(lines)
 
 
 def provision(bundle, record, pin, dest):

@@ -68,11 +68,30 @@ GIT_STORE_ENV = (
     "GIT_ALTERNATE_OBJECT_DIRECTORIES",
     "GIT_WORK_TREE",
     "GIT_REPLACE_REF_BASE",
+    "GIT_CONFIG",
+    "GIT_CONFIG_COUNT",
+    "GIT_CONFIG_PARAMETERS",
+    "GIT_CONFIG_GLOBAL",
+    "GIT_CONFIG_SYSTEM",
+    "GIT_CONFIG_NOSYSTEM",
+    "GIT_ALLOW_PROTOCOL",
+    "GIT_QUARANTINE_PATH",
+    "GIT_INDEX_FILE",
+    "GIT_GRAFT_FILE",
+    "GIT_SHALLOW_FILE",
+    "GIT_DISCOVERY_ACROSS_FILESYSTEM",
+    "GIT_CEILING_DIRECTORIES",
 )
+GIT_STORE_ENV_PREFIXES = ("GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_")
+
+
+def _is_blocked_git_env(name):
+    return name in GIT_STORE_ENV or name.startswith(GIT_STORE_ENV_PREFIXES)
 
 
 def _git_env(**extra):
-    env = {k: v for k, v in os.environ.items() if k not in GIT_STORE_ENV}
+    env = {k: v for k, v in os.environ.items() if not _is_blocked_git_env(k)}
+    env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", LC_ALL="C", LANGUAGE="")
     env.update(extra)
     return env
 
@@ -373,14 +392,14 @@ def _is_git_repo(path):
     proc = agent_objects.git(path, "rev-parse", "--git-dir", check=False)
     if proc.returncode == 0:
         return True
-    if proc.returncode == 128 and b"not a git repository (or any" in proc.stderr:
+    if proc.returncode == 128 and proc.stderr.startswith(b"fatal: not a git repository (or any"):
         return False
     raise ValueError("local Git operation refused or incomplete")
 
 
 def check_objects(tree, history=None, base_tests=None):
     try:
-        if any(name in os.environ for name in GIT_STORE_ENV):
+        if any(_is_blocked_git_env(name) for name in os.environ):
             raise ValueError("environment redirects Git object store")
         repos = []
         seen_stores = set()

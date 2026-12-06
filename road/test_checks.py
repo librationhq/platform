@@ -2312,6 +2312,95 @@ class ApprovedAgentObjects(Tmp):
                 self.assertIn("duplicate key in object approval", done.stdout)
                 self.assertFalse(self.destination.exists())
 
+    def test_hardened_edges_http_alternates_config_key_env_promisor_pack_oid_and_c_locale(self):
+        import agent_objects
+
+        pin = self.record_approval()
+        done = self.provision(pin)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+        # 1. objects/info/http-alternates (regular file and dangling symlink) is refused and redacted.
+        http_alt = self.destination / ".git" / "objects" / "info" / "http-alternates"
+        http_alt.parent.mkdir(parents=True, exist_ok=True)
+        http_alt.write_text("https://example.invalid/secret-http-alt\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "self-contained object store"):
+            agent_objects.inventory(self.destination)
+        verdict, words = fast.check_objects(str(self.destination))
+        self.assertEqual(verdict, "FAIL")
+        self.assertIn("self-contained object store", words)
+        self.assertNotIn("secret-http-alt", words)
+        http_alt.unlink()
+        os.symlink("/nonexistent/secret-http-link", http_alt)
+        with self.assertRaisesRegex(ValueError, "self-contained object store"):
+            agent_objects.inventory(self.destination)
+        verdict, words = fast.check_objects(str(self.destination))
+        self.assertEqual(verdict, "FAIL")
+        self.assertNotIn("secret-http-link", words)
+        http_alt.unlink()
+
+        # 2. A standalone *.promisor entry (file or dangling symlink) in objects/pack is refused.
+        pack_dir = self.destination / ".git" / "objects" / "pack"
+        pack_dir.mkdir(parents=True, exist_ok=True)
+        promisor_file = pack_dir / "pack-fictional.promisor"
+        promisor_file.write_text("", encoding="ascii")
+        with self.assertRaisesRegex(ValueError, "non-promisor object store"):
+            agent_objects.inventory(self.destination)
+        promisor_file.unlink()
+        os.symlink("/nonexistent/secret-promisor", promisor_file)
+        with self.assertRaisesRegex(ValueError, "non-promisor object store"):
+            agent_objects.inventory(self.destination)
+        promisor_file.unlink()
+
+        # 3. Non-SHA-1 OID lines from cat-file are rejected even if object format reports sha1.
+        real_git = agent_objects.git
+
+        def bad_oid_git(repo, *args, **kwargs):
+            if "cat-file" in args and "--batch-all-objects" in args:
+                return subprocess.CompletedProcess(["git"], 0, stdout=b"a" * 64 + b"\n", stderr=b"")
+            return real_git(repo, *args, **kwargs)
+
+        with patch.object(agent_objects, "git", side_effect=bad_oid_git):
+            with self.assertRaisesRegex(ValueError, "unexpected object ID format in local store"):
+                agent_objects.inventory(self.destination)
+
+        # 4. GIT_CONFIG_KEY_* / GIT_CONFIG_VALUE_* are refused by check_objects() and stripped by _git_env(),
+        #    while GIT_NO_LAZY_FETCH remains permitted.
+        for var, val in (
+            ("GIT_CONFIG_KEY_0", "protocol.allow"),
+            ("GIT_CONFIG_VALUE_0", "always"),
+            ("GIT_QUARANTINE_PATH", str(self.root / "quarantine")),
+            ("GIT_GRAFT_FILE", str(self.root / "grafts")),
+        ):
+            with self.subTest(var=var), patch.dict(os.environ, {var: val}):
+                verdict, words = fast.check_objects(str(self.destination))
+                self.assertEqual(verdict, "FAIL")
+                self.assertIn("environment redirects Git object store", words)
+                self.assertNotIn(var, fast._git_env())
+        with patch.dict(os.environ, {"GIT_NO_LAZY_FETCH": "1"}):
+            self.assertEqual(fast.check_objects(str(self.destination))[0], "ok")
+            self.assertEqual(fast._git_env()["GIT_NO_LAZY_FETCH"], "1")
+
+        # 5. LC_ALL=C and LANGUAGE="" are pinned in both agent_objects.git() and check-fast._git_env(),
+        #    and _git_env() pins GIT_CONFIG_GLOBAL=os.devnull and GIT_CONFIG_NOSYSTEM="1".
+        captured = {}
+        real_run = subprocess.run
+
+        def spy_run(cmd, *args, **kwargs):
+            captured["env"] = kwargs.get("env")
+            return real_run(cmd, *args, **kwargs)
+
+        with patch.dict(os.environ, {"LC_ALL": "fr_FR.UTF-8", "LANGUAGE": "fr:de", "GIT_CONFIG_KEY_0": "x"}):
+            env = fast._git_env()
+            self.assertEqual(env["LC_ALL"], "C")
+            self.assertEqual(env["LANGUAGE"], "")
+            self.assertEqual(env["GIT_CONFIG_GLOBAL"], os.devnull)
+            self.assertEqual(env["GIT_CONFIG_NOSYSTEM"], "1")
+            self.assertNotIn("GIT_CONFIG_KEY_0", env)
+            with patch.object(agent_objects.subprocess, "run", side_effect=spy_run):
+                agent_objects.git(self.destination, "rev-parse", "--git-dir")
+            self.assertEqual(captured["env"]["LC_ALL"], "C")
+            self.assertEqual(captured["env"]["LANGUAGE"], "")
+
 
 class Fast(Tmp):
     def repo(self):
