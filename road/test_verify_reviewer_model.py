@@ -125,12 +125,19 @@ class TestModelIdAndLineages(unittest.TestCase):
             ("gpt-5.4", "o3:latest"),
             ("gpt-5.4", "o3@20250929"),
             ("gpt-5.4", "o4-mini"),
+            ("gpt-5.4", "gpt_5_4"),
+            ("openai/gpt-5.4", "gpt-5.4"),
             ("gpt-5.3-codex", "codex-mini"),
             ("claude-sonnet-4-5", "us.anthropic.claude.sonnet-4-5"),
             ("claude-sonnet-4-5", "us.anthropic.claude-sonnet-4-5-v1:0"),
+            ("claude-sonnet-4-5", "apac.anthropic.claude-sonnet-4-5-20250929-v1:0"),
+            ("claude-sonnet-4-5", "claude_opus_4_6"),
             ("claude-sonnet-4-5@20250929", "claude-opus-4-6"),
+            ("anthropic/claude-opus-4-6", "claude-opus-4-6"),
             ("provider/claude-sonnet-4-5", "claude-opus-4-6"),
+            ("gemini-vertex/claude-opus-4-6", "claude-opus-4-6"),
             ("gemini-4-neon-xhigh", "gemini-neon-xhigh"),
+            ("google/gemini-2.5-pro", "gemini_2_5_pro"),
             ("claude-opus-4-6", "claude-opus-extra-high"),
         )
         for left, right in same_pairs:
@@ -139,6 +146,8 @@ class TestModelIdAndLineages(unittest.TestCase):
                     vrm.resolve_lineage(left, lineages),
                     vrm.resolve_lineage(right, lineages),
                 )
+
+        self.assertEqual(vrm.resolve_lineage("gemini-vertex/claude-opus-4-6", lineages), "anthropic")
 
         distinct_pairs = (
             ("claude-opus-4-6", "gpt-5.4"),
@@ -154,11 +163,33 @@ class TestModelIdAndLineages(unittest.TestCase):
 
     def test_boundary_matching_and_unknown_or_ambiguous_lineages_fail_closed(self):
         lineages = vrm.load_lineages()
-        for unknown in ("orion-3", "o300-fast", "provider.alpha.pro-1", "provider.beta.pro-1"):
+        for unknown in (
+            "orion-3",
+            "o300-fast",
+            "claudette",
+            "gptx",
+            "geminix",
+            "codexx-1",
+            "provider.alpha.pro-1",
+            "provider.beta.pro-1",
+            "gpt-proxy/fict-internal-model",
+            "openrouter/gpt-proxy/fict-internal-model",
+            "claude-proxy/llama-3.3-70b",
+            "o3-proxy/unknown-model",
+            "gemini-proxy/unknown-model",
+        ):
             with self.subTest(unknown=unknown):
                 with self.assertRaises(vrm.AttestationError) as ctx:
                     vrm.resolve_lineage(unknown, lineages)
                 self.assertEqual(ctx.exception.code, "unknown_model_lineage")
+
+        # End-to-end verify_transcript must fail closed on proxy-prefixed unknown models
+        proxy_tx = _write_lines(self.dir, "proxy_tx.jsonl", [
+            {"type": "assistant", "message": {"role": "assistant", "model": "gpt-proxy/fict-internal-model"}},
+        ])
+        res = vrm.verify_transcript(proxy_tx, maker_model="claude-opus-4-6")
+        self.assertFalse(res.ok)
+        self.assertEqual(res.error_code, "unknown_model_lineage")
 
         ambiguous_toml = _write_lines(self.dir, "ambiguous.toml", [
             "[lineages]",
@@ -200,6 +231,7 @@ class TestModelIdAndLineages(unittest.TestCase):
             ("empty_prefix_list", ["[lineages]", "a = []"]),
             ("bad_prefix_slash", ["[lineages]", 'a = ["org/a-"]']),
             ("non_list_prefixes", ["[lineages]", 'a = "a-"']),
+            ("duplicate_prefix_across_lineages", ["[lineages]", 'a = ["orion"]', 'b = ["ORION"]']),
         ):
             with self.subTest(label=label):
                 path = _write_lines(self.dir, f"bad_{label}.toml", lines)
@@ -237,19 +269,14 @@ class TestVerdictParsing(unittest.TestCase):
                 "provider-a/orion-2:latest",
             ),
             (
+                "VERDICT: CANNOT JUDGE\nDB container unavailable\nServed model: gpt-5.4\n",
+                "CANNOT JUDGE",
+                "gpt-5.4",
+            ),
+            (
                 "VERDICT: CANNOT JUDGE\nServed model: model-alpha-1\n",
                 "CANNOT JUDGE",
                 "model-alpha-1",
-            ),
-            (
-                "VERDICT: CANNOT JUDGE\nServed model missing from transcript\n",
-                "CANNOT JUDGE",
-                None,
-            ),
-            (
-                "VERDICT: CANNOT JUDGE\n```\nServed model: model-alpha-1\n```\n",
-                "CANNOT JUDGE",
-                None,
             ),
         )
         for text, exp_verdict, exp_model in cases:
@@ -291,6 +318,10 @@ class TestVerdictParsing(unittest.TestCase):
             "VERDICT: PASS\n\tServed model: model-alpha-1\n",
             "VERDICT: PASS\nArbitrary prose line\nServed model: model-alpha-1\n",
             "VERDICT: BLOCK\nFINDING: no header\nServed model: model-alpha-1\n",
+            "VERDICT: CANNOT JUDGE\nDB container unavailable\n",
+            "VERDICT: CANNOT JUDGE\nDB container unavailable\n\nServed model: claude-opus-4-6\n",
+            "VERDICT: CANNOT JUDGE\nDB container unavailable\nRetry after restart\nServed model: claude-opus-4-6\n",
+            "VERDICT: CANNOT JUDGE\n```\nServed model: model-alpha-1\n```\n",
         ):
             with self.subTest(body_only=body_only):
                 with self.assertRaises(vrm.AttestationError) as ctx:
@@ -310,6 +341,7 @@ class TestVerdictParsing(unittest.TestCase):
         self.assertEqual(ctx.exception.code, "verdict_multiple_served_models")
 
         for bad_line in (
+            "Served model:",
             "Served model: ",
             "Served model: model-alpha-1 or model-beta-2",
             "Served model: ``model-alpha-1``",
@@ -320,6 +352,19 @@ class TestVerdictParsing(unittest.TestCase):
                 with self.assertRaises(vrm.AttestationError) as ctx:
                     vrm.parse_verdict_text(f"VERDICT: PASS\n{bad_line}\n")
                 self.assertEqual(ctx.exception.code, "verdict_invalid_served_model")
+                with self.assertRaises(vrm.AttestationError) as ctx2:
+                    vrm.parse_verdict_text(f"VERDICT: CANNOT JUDGE\nReason\n{bad_line}\n")
+                self.assertEqual(ctx2.exception.code, "verdict_invalid_served_model")
+
+        # No-space Served model:value is still parsed and validated (never silently skipped)
+        self.assertEqual(
+            vrm.parse_verdict_text("VERDICT: CANNOT JUDGE\nDB container unavailable\nServed model:claude-opus-4-6\n"),
+            ("CANNOT JUDGE", "claude-opus-4-6"),
+        )
+        self.assertEqual(
+            vrm.parse_verdict_text("VERDICT: CANNOT JUDGE\nServed model:claude-opus-4-6\n"),
+            ("CANNOT JUDGE", "claude-opus-4-6"),
+        )
 
 
 class TestTranscriptVerification(unittest.TestCase):
@@ -367,6 +412,7 @@ class TestTranscriptVerification(unittest.TestCase):
                 {"role": "assistant", "served_model": "model-alpha-1", "content": "ok"},
             ]),
             ("planner_response_model_source", [
+                {"type": "PLANNER_RESPONSE", "source": "USER", "content": "benign user note without model key"},
                 {"type": "PLANNER_RESPONSE", "source": "MODEL", "model": "model-alpha-1", "payload": {"model": "model-beta-2"}},
             ]),
             ("response_item_assistant_message", [
@@ -656,17 +702,11 @@ class TestTranscriptVerification(unittest.TestCase):
             ("bare_user_role", [
                 {"role": "user", "model": "model-alpha-1"},
             ]),
-            ("planner_response_missing_source", [
-                {"type": "PLANNER_RESPONSE", "model": "model-alpha-1"},
-            ]),
-            ("planner_response_wrong_source", [
-                {"type": "PLANNER_RESPONSE", "source": "USER", "model": "model-alpha-1"},
-            ]),
             ("planner_response_nested_only", [
                 {"type": "PLANNER_RESPONSE", "source": "MODEL", "message": {"model": "model-alpha-1"}, "payload": {"model": "model-alpha-1"}},
             ]),
-            ("planner_response_non_assistant_role", [
-                {"type": "PLANNER_RESPONSE", "source": "MODEL", "role": "user", "model": "model-alpha-1"},
+            ("planner_response_benign_user_source_no_model", [
+                {"type": "PLANNER_RESPONSE", "source": "USER", "content": "ok"},
             ]),
             ("response_item_user_message", [
                 {"type": "response_item", "payload": {"type": "message", "role": "user", "model": "model-alpha-1"}},
@@ -705,6 +745,9 @@ class TestTranscriptVerification(unittest.TestCase):
             ("response_non_dict_metadata", {"type": "response", "metadata": ["bad"], "model": "model-alpha-1"}),
             ("turn_context_non_dict_payload", {"type": "turn_context", "payload": "model-alpha-1"}),
             ("session_meta_non_dict_payload", {"type": "session_meta", "payload": ["bad"]}),
+            ("planner_response_missing_source_with_model", {"type": "PLANNER_RESPONSE", "model": "model-alpha-1"}),
+            ("planner_response_user_source_with_model", {"type": "PLANNER_RESPONSE", "source": "USER", "model": "gpt-5.4"}),
+            ("planner_response_non_assistant_role_with_model", {"type": "PLANNER_RESPONSE", "source": "MODEL", "role": "user", "model": "model-alpha-1"}),
         )
         for label, rec in cases:
             with self.subTest(label=label):
@@ -712,6 +755,15 @@ class TestTranscriptVerification(unittest.TestCase):
                 res = vrm.verify_transcript(path)
                 self.assertFalse(res.ok)
                 self.assertEqual(res.error_code, "invalid_record_structure")
+
+        # Multi-record transcript containing a tampered PLANNER_RESPONSE fails closed
+        tampered_multi = _write_lines(self.dir, "tampered_planner_multi.jsonl", [
+            {"type": "PLANNER_RESPONSE", "source": "MODEL", "model": "claude-opus-4-6"},
+            {"type": "PLANNER_RESPONSE", "source": "USER", "model": "gpt-5.4"},
+        ])
+        res = vrm.verify_transcript(tampered_multi)
+        self.assertFalse(res.ok)
+        self.assertEqual(res.error_code, "invalid_record_structure")
 
     def test_invalid_model_value_and_same_record_conflict_fail_closed(self):
         for label, value in (
@@ -875,14 +927,30 @@ class TestTranscriptVerification(unittest.TestCase):
         self.assertTrue(res.ok, res.reason)
         self.assertEqual(res.verdict, "BLOCK")
 
-        res = vrm.verify_transcript(transcript, verdict_text="VERDICT: CANNOT JUDGE\nHost unavailable\n")
-        self.assertTrue(res.ok, res.reason)
-        self.assertEqual(res.verdict, "CANNOT JUDGE")
-        self.assertIsNone(res.verdict_model)
+        # CANNOT JUDGE requires valid matching Served model header when transcript attests a model (all 5 repros)
+        cj_ok = vrm.verify_transcript(
+            oai_tx,
+            verdict_text="VERDICT: CANNOT JUDGE\nDB container unavailable\nServed model: gpt-5.4\n",
+        )
+        self.assertTrue(cj_ok.ok, cj_ok.reason)
+        self.assertEqual(cj_ok.verdict, "CANNOT JUDGE")
+        self.assertEqual(cj_ok.verdict_model, "gpt-5.4")
 
-        res = vrm.verify_transcript(transcript, verdict_text="VERDICT: CANNOT JUDGE\nHost unavailable\nServed model: model-beta-2\n")
-        self.assertFalse(res.ok)
-        self.assertEqual(res.error_code, "verdict_model_mismatch")
+        for label, bad_cj, exp_code in (
+            ("omitted", "VERDICT: CANNOT JUDGE\nDB container unavailable\n", "verdict_missing_served_model"),
+            ("no_space_mismatch", "VERDICT: CANNOT JUDGE\nDB container unavailable\nServed model:claude-opus-4-6\n", "verdict_model_mismatch"),
+            ("empty_no_space", "VERDICT: CANNOT JUDGE\nDB container unavailable\nServed model:\n", "verdict_invalid_served_model"),
+            ("after_blank_line", "VERDICT: CANNOT JUDGE\nDB container unavailable\n\nServed model: claude-opus-4-6\n", "verdict_missing_served_model"),
+            ("after_two_line_reason", "VERDICT: CANNOT JUDGE\nDB container unavailable\nRetry after restart\nServed model: claude-opus-4-6\n", "verdict_missing_served_model"),
+            ("header_mismatch", "VERDICT: CANNOT JUDGE\nHost unavailable\nServed model: model-beta-2\n", "verdict_model_mismatch"),
+        ):
+            with self.subTest(cannot_judge_case=label):
+                vpath = _write_lines(self.dir, f"cj_{label}.txt", bad_cj.rstrip("\n").split("\n"))
+                code, out, _err = _run_cli(["--transcript", oai_tx, "--verdict-file", vpath, "--json"])
+                self.assertEqual(code, 1)
+                payload = json.loads(out)
+                self.assertFalse(payload["ok"])
+                self.assertEqual(payload["error_code"], exp_code)
 
     def test_unicode_line_separator_does_not_split_jsonl_or_verdict_lines(self):
         path = _write_lines(self.dir, "u2028.jsonl", [

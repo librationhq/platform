@@ -257,6 +257,7 @@ def load_lineages(path: str | os.PathLike[str] | None = None) -> dict[str, tuple
             EXIT_IO_ERROR,
         )
     out: dict[str, tuple[str, ...]] = {}
+    seen_prefixes: dict[str, str] = {}
     for name, prefixes in raw["lineages"].items():
         if type(name) is not str or not _LINEAGE_NAME_RE.fullmatch(name):
             raise AttestationError(
@@ -278,7 +279,16 @@ def load_lineages(path: str | os.PathLike[str] | None = None) -> dict[str, tuple
                     f"lineage {name} contains an invalid prefix entry",
                     EXIT_IO_ERROR,
                 )
-            cleaned.append(pref.lower())
+            norm_pref = pref.lower()
+            owner = seen_prefixes.get(norm_pref)
+            if owner is not None and owner != name:
+                raise AttestationError(
+                    "invalid_lineages_config",
+                    f"duplicate prefix declared across lineages {owner} and {name}",
+                    EXIT_IO_ERROR,
+                )
+            seen_prefixes[norm_pref] = name
+            cleaned.append(norm_pref)
         out[name] = tuple(cleaned)
     return out
 
@@ -299,15 +309,11 @@ def resolve_lineage(model_id: str, lineages: dict[str, tuple[str, ...]]) -> str:
     for sep in (":", "@"):
         if sep in normalized:
             normalized = normalized.split(sep, 1)[0]
-    candidates = [normalized]
-    if "/" in normalized:
-        tail = normalized.rsplit("/", 1)[1]
-        if tail != normalized:
-            candidates.append(tail)
+    target = normalized.rsplit("/", 1)[-1]
 
     matched: set[str] = set()
     for lineage_name, prefixes in lineages.items():
-        if any(_prefix_matches_candidate(cand, pref) for cand in candidates for pref in prefixes):
+        if any(_prefix_matches_candidate(target, pref) for pref in prefixes):
             matched.add(lineage_name)
 
     if len(matched) == 0:
@@ -325,7 +331,7 @@ def resolve_lineage(model_id: str, lineages: dict[str, tuple[str, ...]]) -> str:
     return next(iter(matched))
 
 
-def parse_verdict_text(text: str) -> tuple[str, str | None]:
+def parse_verdict_text(text: str) -> tuple[str, str]:
     """Extract `(verdict, declared_served_model)` strictly from a findings/verdict document."""
     lines = _split_lines_strict(_strip_leading_bom(text))
     if not lines:
@@ -352,21 +358,23 @@ def parse_verdict_text(text: str) -> tuple[str, str | None]:
             second.strip(" \t")
             and second[0] not in " \t"
             and not _NON_REASON_PREFIX_RE.match(second)
+            and not _VERDICT_MODEL_LINE_RE.match(second)
             and not _HEADER_KV_RE.match(second)
         ):
             start_idx = 2
 
     matches: list[str] = []
     for line in lines[start_idx:]:
-        if _FINDING_LINE_RE.match(line) or not _HEADER_KV_RE.match(line):
+        if _FINDING_LINE_RE.match(line):
             break
         m = _VERDICT_MODEL_LINE_RE.match(line)
         if m is not None:
             matches.append(m.group(1))
+            continue
+        if not _HEADER_KV_RE.match(line):
+            break
 
     if not matches:
-        if verdict == "CANNOT JUDGE":
-            return verdict, None
         raise AttestationError(
             "verdict_missing_served_model",
             "verdict declares no `Served model:` header line",
@@ -486,9 +494,17 @@ def parse_transcript_lines(lines: Iterable[str]) -> tuple[list[str], int, int]:
         rec_type = record.get("type")
 
         if has_type and rec_type == "PLANNER_RESPONSE":
-            if record.get("source") != "MODEL":
-                continue
-            if "role" in record and record["role"] != "assistant":
+            untrusted_planner = (
+                record.get("source") != "MODEL"
+                or ("role" in record and record["role"] != "assistant")
+            )
+            if untrusted_planner:
+                if any(k in record for k in MODEL_KEYS):
+                    raise AttestationError(
+                        "invalid_record_structure",
+                        f"untrusted PLANNER_RESPONSE carries model metadata at line {lineno}",
+                        EXIT_IO_ERROR,
+                    )
                 continue
             record_models = _extract_models_from_containers([("record", record)], lineno=lineno, rec_type=rec_type)
             if len(record_models) == 1:
@@ -782,7 +798,7 @@ def verify_transcript(
                 maker_model=maker_model,
                 maker_fam=maker_fam,
             )
-        if verdict_model is not None and verdict_model != sole_model:
+        if verdict_model != sole_model:
             return _failure_result(
                 error_code="verdict_model_mismatch",
                 reason=f"verdict declares {verdict_model} but transcript attests {sole_model}",
