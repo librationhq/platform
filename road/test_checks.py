@@ -608,10 +608,15 @@ class Scan(Tmp):
         users_path = "/".join(("", "Users", account, "secret.txt"))
         home_path = "/".join(("", "home", account, "secret.txt"))
 
-        # P0-1: trailing "/. " after repeated runner/CI prefixes stays strictly O(N).
+        # P0-1 & P0-A: trailing "/. " and repeated escaped-OSC payloads stay strictly O(N).
         for label, fn, payload in (
             ("runner_trailing_dot_1600", scan.has_home_path, (runner + "/-") * 1_600 + "/. "),
             ("ci_trailing_dot_1600", lambda s: scan.shown(s, ""), (ci_root + "-") * 1_600 + "/. "),
+            ("esc_osc_x1b_8k", scan.has_home_path, (bs + "x1b]") * 8_000),
+            ("esc_osc_u001b_8k", scan.has_home_path, (bs + "u001b]") * 8_000),
+            ("esc_osc_e_8k", scan.has_home_path, (bs + "e]") * 8_000),
+            ("esc_osc_033_8k", scan.has_home_path, (bs + "033]") * 8_000),
+            ("esc_osc_bs_20k", scan.has_home_path, (bs + "x1b]") + (bs * 2) * 20_000),
         ):
             with self.subTest(perf=label):
                 t0 = time.perf_counter()
@@ -662,11 +667,37 @@ class Scan(Tmp):
             ("escaped \\u0020 home", f"msg{bs}u0020{home_path}"),
             ("Win Volume GUID Users",
              (bs * 2) + "?" + bs + bs.join(("Volume{01234567-89ab-cdef-0123-456789abcdef}", "Users", account, "x"))),
+            # P0-B: bracket globs and command-substitution dots on runner
+            ("glob dot-bracket runner", f"{runner}/.[.]/{account}/secret"),
+            ("glob double-bracket runner", f"{runner}/[.][.]/{account}/secret"),
+            ("glob bracket-dot runner", f"{runner}/[.]./{account}/secret"),
+            ("cmdsub dollar echo dot runner", f"{runner}/$( echo . )$( echo . )/{account}/secret"),
+            ("cmdsub backtick echo dot runner", f"{runner}/` echo . `` echo . `/{account}/secret"),
+            ("cmdsub dollar printf dot runner", f"{runner}/$( printf . )$( printf . )/{account}/secret"),
+            # P0-C: offset-based clean_spaced dual-ANSI, C1 ST OSC, and escaped 2-byte ESC 7
+            ("ansi clean_spaced Users", f"foo\x1b[31m/Users\x1b[0m/{account}"),
+            ("ansi clean_spaced home", f"x\x1b[31m/home\x1b[0m/{account}/secret"),
+            ("escaped ansi clean_spaced Users", f"foo{bs}x1b[31m/Users{bs}x1b[0m/{account}"),
+            ("escaped ansi clean_spaced Win drive", f"foo{bs}x1b[31mC{bs}x1b[0m:{bs}Users{bs}{account}"),
+            ("ansi clean_spaced tilde", f"foo\x1b[31m~{account}\x1b[0m/a/b"),
+            ("ansi clean_spaced file URI", f"foo\x1b[31mfile\x1b[0m://host{users_path}"),
+            ("ansi clean_spaced dotdot Users", f"foo\x1b[31m.\x1b[0m./Users/{account}"),
+            ("escaped OSC C1 ST Users", f"{bs}x1b]0;title{bs}x9c{users_path}"),
+            ("escaped 2-byte ESC 7 Users", f"{bs}x1b7{users_path}"),
         )
         for label, sample in must_reject:
             with self.subTest(reject=label):
                 self.assertTrue(scan.has_home_path(sample), sample)
                 self.assertEqual(scan.shown(sample), "[redacted home-directory path]", sample)
+
+        # P0-B: command-substitution dots on CI_WORK must also redact in shown().
+        for label, ci_sample in (
+            ("ci cmdsub dollar echo dot", f"{ci_root}$( echo . )$( echo . )/.ssh/id_rsa"),
+            ("ci cmdsub backtick echo dot", f"{ci_root}` echo . `` echo . `/.ssh/id_rsa"),
+            ("ci cmdsub dollar printf dot", f"{ci_root}$( printf . )$( printf . )/.ssh/id_rsa"),
+        ):
+            with self.subTest(ci_reject=label):
+                self.assertEqual(scan.shown(ci_sample, ""), "[redacted home-directory path]", ci_sample)
 
         # Safe controls remain accepted.
         for safe in (

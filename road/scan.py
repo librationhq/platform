@@ -91,23 +91,26 @@ _NON_FILE_URL = (
     r"(?:/(?!(?i:file:[\\/]))(?:(?![a-zA-Z]:[\\/]|(?i:file:[\\/]))[^\s\x00-\x1f\x7f\"'<>|`\\?#=/,;()\[\]{}&:])*+)*+"
 )
 _ANSI_CSI_BODY = r"[\x30-\x3f]*+[\x20-\x2f]*+[\x40-\x7e]"
-_ANSI_ESC_OSC_TERM = r"(?:\\{1,2}(?:x07|u0007|0{0,2}7|a|x1[bB]\\{1,2}|u001[bB]\\{1,2})|\x07)"
+_ANSI_ESC_PREFIX = r"(?:x1[bB]|u001[bB]|u\{0*+1[bB]\}|U0000001[bB]|0{0,2}33|[eE])"
+_ANSI_ESC_OSC_STOP = rf"(?:x07|u0007|0{{0,2}}7|a|x9[cC]|u009[cC]|{_ANSI_ESC_PREFIX})"
+_ANSI_ESC_OSC_TERM = r"(?:\\{1,2}(?:x07|u0007|0{0,2}7|a|x9[cC]|u009[cC]|x1[bB]\\{1,2}|u001[bB]\\{1,2})|\x07)"
 _ANSI_ESC_PAT = (
     rf"(?:"
-    rf"\x1b(?:\[{_ANSI_CSI_BODY}|\][^\x07\x1b\r\n]*+(?:\x07|\x1b\\)|[\x20-\x2f]*+[\x30-\x7e])"
+    rf"\x1b(?:\[{_ANSI_CSI_BODY}|\][^\x07\x1b\x9c\r\n]*+(?:\x07|\x1b\\|\x9c)|[\x20-\x2f]*+[\x30-\x7e])"
     rf"|\x9b{_ANSI_CSI_BODY}"
     rf"|\^\[\[{_ANSI_CSI_BODY}"
-    rf"|\\{{1,2}}(?:x1[bB]|u001[bB]|u\{{0*+1[bB]\}}|U0000001[bB]|0{{0,2}}33|[eE])"
+    rf"|\\{{1,2}}{_ANSI_ESC_PREFIX}"
     rf"(?:\[{_ANSI_CSI_BODY}"
-    rf"|\](?:[^\x07\x1b\\\r\n]++|\\(?!\\?(?:x07|u0007|0{{0,2}}7|a|x1[bB]\\|u001[bB]\\)))*+{_ANSI_ESC_OSC_TERM}"
-    rf"|\([A-Za-z0-9])"
+    rf"|\](?:[^\x07\x1b\\\r\n]++|\\(?!\\?{_ANSI_ESC_OSC_STOP}))*+{_ANSI_ESC_OSC_TERM}"
+    rf"|\([A-Za-z0-9]|[78])"
     rf"|\\{{1,2}}(?:x9[bB]|u009[bB]|u\{{0*+9[bB]\}}|U0000009[bB]){_ANSI_CSI_BODY}"
     rf")"
 )
 _ANSI_ESC = re.compile(_ANSI_ESC_PAT)
 _ANSI_RUN = re.compile(rf"(?:{_ANSI_ESC_PAT})++")
-_ANSI_PRE_BOUNDARY = re.compile(r"[\w.~]\Z")
-_ANSI_POST_BOUNDARY = re.compile(r"(?:[/\\~.]|[A-Za-z]:[\\/]|(?i:file:))")
+_ANSI_PATH_BOUNDARY = re.compile(
+    r"(?:[\\/]{2,}|[\\/](?i:users|home|mnt|system|device|unc|\?\?|volume)\b|[\\/]\.[\\/]|~|[A-Za-z]:[\\/]|(?i:file:)|\.\.[\\/])"
+)
 _MACOS_RUNNER = "/".join(("", "Users", "libration-ci"))
 _JSON_WS_LB = r"(?:(?<=\\[nrtfbv])|(?<=\\x(?:0[89aAbBcCdD]|20))|(?<=\\u00(?:0[89aAbBcCdD]|20)))"
 _PARENT_DOTDOT = rf"(?:\.\.{_WSEP}|(?:\\\.\\?\.|\.\\\.){_PSEP})"
@@ -142,12 +145,12 @@ _SEG_DOT = 1
 _SEG_DOTDOT = 2
 _SEG_OTHER = 3
 
-_UNQUOTED_PLAIN = re.compile(r'[^\s\x00-\x1f\x7f"\'<>|`\\/.;)&\]}{,:$%]++')
-_UNQUOTED_PLAIN_FAST = re.compile(r'[^\s\x00-\x1f\x7f"\'<>|`\\.;)&\]}{,:$%]++')
-_NON_PLAIN = frozenset('"\'<>|`\\.;)&]}{,:$%')
+_UNQUOTED_PLAIN = re.compile(r'[^\s\x00-\x1f\x7f"\'<>|`\\/.;)&\[\]}{,:$%]++')
+_UNQUOTED_PLAIN_FAST = re.compile(r'[^\s\x00-\x1f\x7f"\'<>|`\\.;)&\[\]}{,:$%]++')
+_NON_PLAIN = frozenset('"\'<>|`\\.;)&[]}{,:$%')
 
 _ESCAPED_DOT_RE = re.compile(r"(?i:\\(?:x\{?0*2e\}?|u\{?0*2e\}?|0*56|N\{FULL STOP\})|%2(?:52)?e|&#(?:0*46|x0*2e);)")
-_DOT_SPLIT_RE = re.compile(r'\.[\\"\'`{}$(),^%!\x00-\x1f]|[\\"\'{}$(),^%!\x00-\x1f]\.|`\.(?![ \t])')
+_DOT_SPLIT_RE = re.compile(r'\.[\\"\'`{}$(),^%!\[\]\x00-\x1f]|[\\"\'{}$(),^%!\[\]\x00-\x1f]\.|`\.(?![ \t])|\s\.\s')
 _SCAN_OUTSIDE = re.compile(r'["\'{\\]')
 _SCAN_DQUOTE = re.compile(r'["\\]')
 _SCAN_JSON_DQUOTE = re.compile(r'["\'\\]')
@@ -170,6 +173,7 @@ class _ScanCtx:
 
     __slots__ = (
         "text", "n", "last_dot1", "last_dot_dd", "_next_dot_split",
+        "last_dollar_lparen", "last_backtick",
         "dot_escape", "last_dquote", "checked_plain_until",
         "pos", "state", "seen_lbrace", "outside_since",
         "in_json_str", "json_esc_dq_open", "json_sq_open",
@@ -183,6 +187,8 @@ class _ScanCtx:
         self.last_dot1 = last1
         self.last_dot_dd = text.rfind("..") if last1 > 0 else -1
         self._next_dot_split = self.n if last1 < 0 else -1
+        self.last_dollar_lparen = text.rfind("$(")
+        self.last_backtick = text.rfind("`")
         self.dot_escape = bool(_ESCAPED_DOT_RE.search(text))
         self.last_dquote = text.rfind('"')
         self.checked_plain_until = -1
@@ -196,9 +202,14 @@ class _ScanCtx:
         self.quad_dq_closed = False
         self._json_obj_valid = None
 
-    def has_dot_risk_from(self, pos):
+    def has_dot_risk_from(self, pos, symmetric_bt=False):
         if pos <= self.last_dot_dd:
             return True
+        if pos <= self.last_dot1:
+            if pos <= self.last_dollar_lparen or self.text.startswith("$(", pos):
+                return True
+            if self.last_backtick > pos and not symmetric_bt:
+                return True
         if self._next_dot_split < pos:
             m = _DOT_SPLIT_RE.search(self.text, pos)
             self._next_dot_split = m.start() if m is not None else self.n
@@ -443,7 +454,18 @@ def _has_parent_traversal(text, idx, after, initial_seg, ctx):
             ctx.checked_plain_until = end
         return False
 
-    if not ctx.dot_escape and (end > ctx.last_dot1 if seg == _SEG_DOT else not ctx.has_dot_risk_from(end)):
+    symmetric_bt = (
+        text[end] == "`"
+        and idx > 0
+        and text[idx - 1] == "`"
+        and (idx == 1 or text[idx - 2] in (" ", "\t", "("))
+        and (
+            end + 1 == n
+            or text[end + 1] in (" ", "\t")
+            or (text[end + 1] in (",", ".") and (end + 2 == n or text[end + 2] in (" ", "\t")))
+        )
+    )
+    if not ctx.dot_escape and (end > ctx.last_dot1 if seg == _SEG_DOT else not ctx.has_dot_risk_from(end, symmetric_bt)):
         if end > ctx.checked_plain_until:
             ctx.checked_plain_until = end
         return False
@@ -591,24 +613,49 @@ def _has_home_path_raw(text):
     return False
 
 
-def _strip_ansi_selective(text):
-    def _repl(m):
+def _build_ansi_clean_and_spaced(text):
+    clean_parts = []
+    ansi_offsets = []
+    pos = 0
+    clean_len = 0
+    for m in _ANSI_RUN.finditer(text):
         s, e = m.start(), m.end()
-        if s > 0 and _ANSI_PRE_BOUNDARY.match(text, s - 1, s) and _ANSI_POST_BOUNDARY.match(text, e):
-            return " "
-        return ""
-    return _ANSI_RUN.sub(_repl, text)
+        if s > pos:
+            clean_parts.append(text[pos:s])
+            clean_len += s - pos
+        ansi_offsets.append(clean_len)
+        pos = e
+    if pos < len(text):
+        clean_parts.append(text[pos:])
+    clean = "".join(clean_parts)
+
+    spaced_parts = []
+    prev = 0
+    for off in ansi_offsets:
+        if (
+            off > prev
+            and (clean[off - 1].isalnum() or clean[off - 1] in "_.~")
+            and _ANSI_PATH_BOUNDARY.match(clean, off) is not None
+        ):
+            spaced_parts.append(clean[prev:off])
+            spaced_parts.append(" ")
+            prev = off
+    if prev == 0:
+        return clean, None
+    spaced_parts.append(clean[prev:])
+    return clean, "".join(spaced_parts)
 
 
 def has_home_path(text):
     if _has_home_path_raw(text):
         return True
     if _ANSI_ESC.search(text) is not None:
+        clean, clean_spaced = _build_ansi_clean_and_spaced(text)
+        if _has_home_path_raw(clean):
+            return True
         if _has_home_path_raw(_ANSI_ESC.sub(" ", text)):
             return True
-        if _has_home_path_raw(_ANSI_ESC.sub("", text)):
-            return True
-        if _has_home_path_raw(_strip_ansi_selective(text)):
+        if clean_spaced is not None and _has_home_path_raw(clean_spaced):
             return True
     return False
 
