@@ -315,15 +315,20 @@ def page_words(html):
 
 class _RefusedPage(HTMLParser):
     """Everything the one refused page carries: its `<title>` text(s), all
-    visible text outside `<title>`, and any forbidden element, comment, or
-    attribute that could carry leaked status."""
+    visible text outside `<title>`, and any forbidden tag, attribute,
+    attribute value, declaration, processing instruction, comment, or
+    unclosed EOF token that could carry leaked status."""
 
+    ALLOWED_TAGS = frozenset({"html", "meta", "title", "body", "p", "h1",
+                              "small"})
     ALLOWED_ATTRS = {
         "html": {"lang"},
         "meta": {"charset", "name", "content"},
         "body": {"style"},
     }
     VIEWPORT = "width=device-width,initial-scale=1"
+    BODY_STYLE = ("font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem;"
+                  "overflow-wrap:anywhere")
 
     def __init__(self):
         super().__init__()
@@ -334,23 +339,38 @@ class _RefusedPage(HTMLParser):
         self.forbidden = []
 
     def handle_starttag(self, tag, attrs):
-        if tag in ("script", "style"):
-            self.forbidden.append(f"<{tag}> element")
+        if tag not in self.ALLOWED_TAGS:
+            self.forbidden.append(f"tag <{tag}>")
         if tag == "title":
             self._in_title += 1
             self._title_buf = []
+        seen = set()
+        for name, _val in attrs:
+            if name in seen:
+                self.forbidden.append(f"duplicate attribute {tag}[{name}]")
+            seen.add(name)
         allowed = self.ALLOWED_ATTRS.get(tag, frozenset())
-        attr_map = dict(attrs)
         for name, _val in attrs:
             if name not in allowed:
                 self.forbidden.append(f"attribute {tag}[{name}]")
-        if tag == "meta" and "content" in attr_map:
-            if (attr_map.get("name") != "viewport"
-                    or attr_map["content"] != self.VIEWPORT):
-                self.forbidden.append(
-                    f"unexpected meta content {attr_map!r}")
+        attr_map = dict(attrs)
+        if tag == "html" and "lang" in attr_map and attr_map["lang"] != "en":
+            self.forbidden.append(f"unexpected html[lang]={attr_map['lang']!r}")
+        if tag == "meta":
+            valid_meta = (
+                attr_map == {"charset": "utf-8"}
+                or attr_map == {"name": "viewport", "content": self.VIEWPORT}
+            )
+            if not valid_meta:
+                self.forbidden.append(f"unexpected meta {attr_map!r}")
+        if tag == "body" and "style" in attr_map and \
+                attr_map["style"] != self.BODY_STYLE:
+            self.forbidden.append(
+                f"unexpected body[style]={attr_map['style']!r}")
 
     def handle_endtag(self, tag):
+        if tag not in self.ALLOWED_TAGS:
+            self.forbidden.append(f"closing tag </{tag}>")
         if tag == "title":
             if self._in_title:
                 self._in_title -= 1
@@ -368,11 +388,25 @@ class _RefusedPage(HTMLParser):
         elif data.strip():
             self.parts.append(" ".join(data.split()))
 
+    def handle_decl(self, decl):
+        if decl.strip().lower() != "doctype html":
+            self.forbidden.append(f"declaration <!{decl}>")
+
+    def handle_pi(self, data):
+        self.forbidden.append("processing instruction")
+
+    def unknown_decl(self, data):
+        self.forbidden.append("unknown declaration")
+
     def handle_comment(self, data):
         self.forbidden.append("HTML comment")
 
     def close(self):
+        if self.rawdata:
+            self.forbidden.append("unclosed markup at EOF")
         super().close()
+        if self.rawdata:
+            self.forbidden.append("unparsed markup at EOF")
         if self._in_title:
             self.forbidden.append("unclosed <title>")
 
@@ -1151,6 +1185,9 @@ class CompletionWalk(unittest.TestCase):
         body = answered.json()
         disp, reply = body.get("disposition"), body.get("reply", "")
         if disp == "admitted":
+            self.assertIn(case.SAFETY_LINE[:-1], reply,
+                          f"{act} answered admitted without the safety line: "
+                          f"{body}")
             self.assertIn(case.SMS_ADMITTED, reply,
                           f"{act} answered admitted without its received "
                           f"sentence: {body}")
@@ -1167,6 +1204,9 @@ class CompletionWalk(unittest.TestCase):
                                     f"{act} answered admitted and left no "
                                     f"report filed: {body}")
         elif disp == "queued":
+            self.assertIn(case.SAFETY_LINE[:-1], reply,
+                          f"{act} answered queued without the safety line: "
+                          f"{body}")
             self.assertIn(case.SMS_QUEUED, reply,
                           f"{act} answered queued without its queued "
                           f"sentence: {body}")
@@ -2527,6 +2567,7 @@ class CompletionWalk(unittest.TestCase):
             f"/api/console/appeals/{appeal_id}/answer",
             json={"outcome": "covered",
                   "reason": "the desk reopened the work at the west door"})
+        self.answer_left(answer, appeal_id, f"{holder}'s answer")
         self.assertEqual(answer.status_code, 200, answer.text)
         self.assertEqual(answer.json(), {"appeal_id": appeal_id,
                                          "outcome": "covered",

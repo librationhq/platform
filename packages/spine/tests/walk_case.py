@@ -151,82 +151,276 @@ QUEUE_VIEW = "console.queue"
 
 
 # ── what a screen calls, parsed (never a substring of its text) ─────────────
-_LEADS_AN_EXPRESSION = set("(,=:?[{!&|+;")
+_REGEX_KEYWORDS = frozenset({
+    "return", "case", "throw", "in", "of", "typeof", "void", "delete",
+    "new", "yield", "await", "else", "do",
+})
+_REGEX_LEAD_CHARS = set("([{,;:!=?&|^~+-%*")
+
+
+def _prev_token_before(chars, i):
+    """Return `(idx, ch, word)` for the last non-whitespace char/identifier
+    before index `i` in `chars`."""
+    j = i - 1
+    while j >= 0 and chars[j] in " \t\r\n":
+        j -= 1
+    if j < 0:
+        return -1, "", ""
+    ch = chars[j]
+    if ch.isalnum() or ch in "_$":
+        k = j
+        while k > 0 and (chars[k - 1].isalnum() or chars[k - 1] in "_$"):
+            k -= 1
+        return j, ch, "".join(chars[k:j + 1])
+    return j, ch, ""
+
+
+def _can_start_regex(code, text, i):
+    """Whether `/` at `i` (not `//` or `/*`) can begin a JS regex literal."""
+    n = len(text)
+    if i + 1 < n and text[i + 1] == ">":
+        return False
+    j, ch, word = _prev_token_before(code, i)
+    if j < 0:
+        return True
+    if ch == "<":
+        if i + 1 < n and (text[i + 1].isalpha() or text[i + 1] == ">"):
+            return False
+        return True
+    if ch == ">":
+        return j > 0 and code[j - 1] == "="  # `=>`
+    if ch in _REGEX_LEAD_CHARS:
+        return True
+    return word in _REGEX_KEYWORDS
+
+
+def _can_start_jsx(code, text, i):
+    """Whether `<` at `i` in JS mode begins a JSX opening tag or fragment."""
+    n = len(text)
+    if i + 1 >= n:
+        return False
+    j, ch, word = _prev_token_before(code, i)
+    expr_pos = (
+        j < 0
+        or ch in "(,=?&|[:!;"
+        or (ch == ">" and j > 0 and code[j - 1] == "=")
+        or word in ("return", "case", "else", "yield", "await", "default")
+    )
+    if not expr_pos:
+        return False
+    if text[i:i + 2] == "<>":
+        return True
+    m = re.match(r"<([A-Za-z_][\w.]*)(?=[\s/<>])", text[i:])
+    if not m:
+        return False
+    rest = text[i + m.end():]
+    # Reject TS generic parameter lists: `<T,>`, `<T extends ...>`, `<T>(`
+    if re.match(r"\s*,\s*>", rest) or re.match(r"\s+extends\b", rest) or \
+            re.match(r">\s*\(", rest):
+        return False
+    return True
 
 
 def _scan(text):
-    """The source with every comment blanked, and every string and template
-    literal: (start, end, value), a template's `${...}` parts replaced by
-    `{}`. A quote opens a literal only where an expression may start (after
-    one of `(,=:?[{!&|+;`, or `return`), so an apostrophe in JSX text is
-    text."""
-    code, lits = list(text), []
-    i, n = 0, len(text)
+    """Iterative JS/TS/JSX lexer returning `(code, masked, lits)`:
+    - `code`: source with comments, regex interiors, and JSX prose text
+      blanked to spaces (preserving newlines).
+    - `masked`: `code` with string interiors and static template segments
+      blanked to spaces (preserving `${...}` expressions as live code).
+    - `lits`: `[(start, end, value)]` for every string and template literal
+      in JS/JSX attribute/expression positions (templates have `${...}`
+      replaced by `{}`)."""
+    n = len(text)
+    code = list(text)
+    masked = list(text)
+    lits = []
 
-    def lead(at):
-        j = at - 1
-        while j >= 0 and text[j] in " \t\r\n":
-            j -= 1
-        return j < 0 or text[j] in _LEADS_AN_EXPRESSION or \
-            text[max(0, j - 5):j + 1] == "return"
-
-    def blank(a, b):
+    def blank_both(a, b):
         for k in range(a, b):
             if code[k] not in "\r\n":
                 code[k] = " "
+                masked[k] = " "
 
+    def blank_masked(a, b):
+        for k in range(a, b):
+            if masked[k] not in "\r\n":
+                masked[k] = " "
+
+    # Explicit mode stack (zero recursion):
+    #   ["js", brace_depth]
+    #   ["tmpl", start, out_parts, seg_start]
+    #   ["jsx_tag", tag_name]
+    #   ["jsx_children", tag_name]
+    modes = [["js", 0]]
+    i = 0
     while i < n:
+        top = modes[-1]
+        kind = top[0]
         c = text[i]
-        if c == "/" and text[i:i + 2] == "//":
+
+        if kind == "tmpl":
+            if c == "\\":
+                if i + 1 < n:
+                    top[2].append(text[i:i + 2])
+                    i += 2
+                else:
+                    i += 1
+            elif c == "`":
+                blank_masked(top[3], i)
+                lits.append((top[1], i + 1, "".join(top[2])))
+                modes.pop()
+                i += 1
+            elif c == "$" and i + 1 < n and text[i + 1] == "{":
+                blank_masked(top[3], i)
+                top[2].append("{}")
+                modes.append(["js", 0])
+                i += 2
+            else:
+                top[2].append(c)
+                i += 1
+            continue
+
+        if kind == "jsx_children":
+            if c == "{":
+                modes.append(["js", 0])
+                i += 1
+            elif c == "<" and i + 1 < n and text[i + 1] == "/":
+                j = text.find(">", i + 2)
+                if j < 0:
+                    i = n
+                else:
+                    modes.pop()
+                    i = j + 1
+            elif c == "<":
+                if text[i:i + 2] == "<>":
+                    modes.append(["jsx_children", ""])
+                    i += 2
+                else:
+                    m = re.match(r"<([A-Za-z_][\w.]*)(?=[\s/<>])", text[i:])
+                    if m:
+                        modes.append(["jsx_tag", m.group(1)])
+                        i += m.end()
+                    else:
+                        blank_both(i, i + 1)
+                        i += 1
+            else:
+                blank_both(i, i + 1)
+                i += 1
+            continue
+
+        if kind == "jsx_tag":
+            if c == "/" and i + 1 < n and text[i + 1] == "/":
+                j = text.find("\n", i)
+                j = n if j < 0 else j
+                blank_both(i, j)
+                i = j
+            elif c == "/" and i + 1 < n and text[i + 1] == "*":
+                j = text.find("*/", i + 2)
+                j = n if j < 0 else j + 2
+                blank_both(i, j)
+                i = j
+            elif c in "'\"":
+                j = i + 1
+                while j < n and text[j] != c and text[j] != "\n":
+                    j += 2 if text[j] == "\\" else 1
+                end = min(n, j + 1)
+                lits.append((i, end, text[i + 1:j]))
+                blank_masked(i + 1, j)
+                i = end
+            elif c == "{":
+                modes.append(["js", 0])
+                i += 1
+            elif c == "<":
+                # Generic type arguments on JSX component `<Comp<T> ...>`
+                depth, j = 1, i + 1
+                while j < n and depth > 0:
+                    if text[j] == "<":
+                        depth += 1
+                    elif text[j] == ">":
+                        if not (j > 0 and text[j - 1] == "="):
+                            depth -= 1
+                    j += 1
+                i = j
+            elif c == "/" and i + 1 < n and text[i + 1] == ">":
+                modes.pop()
+                i += 2
+            elif c == ">":
+                top[0] = "jsx_children"
+                i += 1
+            else:
+                i += 1
+            continue
+
+        # kind == "js"
+        if c == "/" and i + 1 < n and text[i + 1] == "/":
             j = text.find("\n", i)
             j = n if j < 0 else j
-            blank(i, j)
+            blank_both(i, j)
             i = j
-        elif c == "/" and text[i:i + 2] == "/*":
+        elif c == "/" and i + 1 < n and text[i + 1] == "*":
             j = text.find("*/", i + 2)
             j = n if j < 0 else j + 2
-            blank(i, j)
+            blank_both(i, j)
             i = j
-        elif c in "'\"" and lead(i):
+        elif c == "/" and _can_start_regex(code, text, i):
+            j, in_class, closed = i + 1, False, False
+            while j < n and text[j] != "\n":
+                if text[j] == "\\":
+                    j += 2
+                    continue
+                if text[j] == "[":
+                    in_class = True
+                elif text[j] == "]":
+                    in_class = False
+                elif text[j] == "/" and not in_class:
+                    closed = True
+                    break
+                j += 1
+            if closed:
+                blank_both(i + 1, j)
+                j += 1
+                while j < n and text[j].isalpha():
+                    j += 1
+                i = j
+            else:
+                i += 1
+        elif c in "'\"":
             j = i + 1
             while j < n and text[j] != c and text[j] != "\n":
                 j += 2 if text[j] == "\\" else 1
-            lits.append((i, j + 1, text[i + 1:j]))
-            i = j + 1
-        elif c == "`" and lead(i):
-            j, out, depth = i + 1, [], 0
-            while j < n:
-                if text[j] == "\\":
-                    out.append(text[j:j + 2])
-                    j += 2
-                elif text[j] == "`" and depth == 0:
-                    break
-                elif text[j:j + 2] == "${" and depth == 0:
-                    depth, j = 1, j + 2
-                    out.append("{}")
-                elif depth:
-                    depth += {"{": 1, "}": -1}.get(text[j], 0)
-                    j += 1
-                else:
-                    out.append(text[j])
-                    j += 1
-            lits.append((i, j + 1, "".join(out)))
-            i = j + 1
+            end = min(n, j + 1)
+            lits.append((i, end, text[i + 1:j]))
+            blank_masked(i + 1, j)
+            i = end
+        elif c == "`":
+            modes.append(["tmpl", i, [], i + 1])
+            i += 1
+        elif c == "{":
+            top[1] += 1
+            i += 1
+        elif c == "}":
+            if top[1] > 0:
+                top[1] -= 1
+                i += 1
+            elif len(modes) > 1:
+                modes.pop()
+                if modes[-1][0] == "tmpl":
+                    modes[-1][3] = i + 1
+                i += 1
+            else:
+                i += 1
+        elif c == "<" and _can_start_jsx(code, text, i):
+            if text[i:i + 2] == "<>":
+                modes.append(["jsx_children", ""])
+                i += 2
+            else:
+                m = re.match(r"<([A-Za-z_][\w.]*)(?=[\s/<>])", text[i:])
+                modes.append(["jsx_tag", m.group(1)])
+                i += m.end()
         else:
             i += 1
-    return "".join(code), lits
 
-
-def _mask_lits(code, lits):
-    """`code` with the interior of every string and template literal blanked
-    to spaces (preserving newlines and outer quotes), so delimiters inside
-    strings never confuse brace/tag matching."""
-    out = list(code)
-    for start, end, _val in lits:
-        for k in range(start + 1, end - 1):
-            if out[k] not in "\r\n":
-                out[k] = " "
-    return "".join(out)
+    return "".join(code), "".join(masked), lits
 
 
 def _matching(masked, at, open_ch, close_ch):
@@ -236,6 +430,19 @@ def _matching(masked, at, open_ch, close_ch):
         if masked[j] == open_ch:
             depth += 1
         elif masked[j] == close_ch:
+            depth -= 1
+            if depth == 0:
+                return j
+    return -1
+
+
+def _matching_back(masked, at, open_ch, close_ch):
+    """Index of `open_ch` matching `masked[at] == close_ch` backwards, or -1."""
+    depth = 0
+    for j in range(at, -1, -1):
+        if masked[j] == close_ch:
+            depth += 1
+        elif masked[j] == open_ch:
             depth -= 1
             if depth == 0:
                 return j
@@ -429,15 +636,78 @@ def _find_arrow(masked, after_paren):
     return -1
 
 
+def _find_jsx_element_end(masked, start):
+    """Span end (exclusive) of a JSX element starting at `<` (`masked[start]`),
+    tracking nested JSX elements and `{...}` expressions iteratively."""
+    n = len(masked)
+    i = start
+    jsx_depth = 0
+    in_tag = False
+    is_closing_tag = False
+    paren = brace = bracket = 0
+    while i < n:
+        ch = masked[i]
+        if ch == "{":
+            brace += 1
+        elif ch == "}":
+            brace = max(0, brace - 1)
+        elif ch == "(":
+            paren += 1
+        elif ch == ")":
+            paren = max(0, paren - 1)
+        elif ch == "[":
+            bracket += 1
+        elif ch == "]":
+            bracket = max(0, bracket - 1)
+        elif brace == 0 and paren == 0 and bracket == 0:
+            if not in_tag:
+                if ch == "<":
+                    if masked[i:i + 2] == "</":
+                        in_tag = True
+                        is_closing_tag = True
+                        i += 2
+                        continue
+                    if masked[i:i + 2] == "<>":
+                        jsx_depth += 1
+                        i += 2
+                        continue
+                    in_tag = True
+                    is_closing_tag = False
+            else:
+                if ch == "<" and not is_closing_tag:
+                    gclose = _matching_angle(masked, i)
+                    if gclose >= 0:
+                        i = gclose + 1
+                        continue
+                if ch == "/" and i + 1 < n and masked[i + 1] == ">" and \
+                        not is_closing_tag:
+                    in_tag = False
+                    i += 2
+                    if jsx_depth == 0:
+                        return i
+                    continue
+                if ch == ">":
+                    in_tag = False
+                    if is_closing_tag:
+                        jsx_depth -= 1
+                        if jsx_depth <= 0:
+                            return i + 1
+                    else:
+                        jsx_depth += 1
+        i += 1
+    return n
+
+
 def _find_expr_body(masked, bstart):
     """Span `(bstart, bend)` of a concise expression-body arrow function."""
     n = len(masked)
     if masked[bstart] == "(":
         end = _matching(masked, bstart, "(", ")")
         return (bstart, end + 1) if end >= 0 else (-1, -1)
+    if masked[bstart] == "<":
+        return bstart, _find_jsx_element_end(masked, bstart)
     i = bstart
     paren = brace = bracket = 0
-    in_jsx_tag = False
     while i < n:
         ch = masked[i]
         if ch == "(":
@@ -459,13 +729,9 @@ def _find_expr_body(masked, bstart):
                 return bstart, i
             bracket -= 1
         elif paren == 0 and brace == 0 and bracket == 0:
-            if ch == "<" and i + 1 < n and masked[i + 1].isalpha():
-                in_jsx_tag = True
-            elif ch == ">" and in_jsx_tag:
-                in_jsx_tag = False
-            elif ch == ";" or ch == ",":
+            if ch == ";" or ch == ",":
                 return bstart, i
-            elif ch == "\n" and not in_jsx_tag:
+            if ch == "\n":
                 rest = masked[i + 1:].lstrip(" \t")
                 if not rest or not rest.startswith(
                         ("?", ":", ".", "&&", "||", "??", "+", "=>")):
@@ -474,12 +740,27 @@ def _find_expr_body(masked, bstart):
     return bstart, n
 
 
-def _functions(masked):
-    """Every function and arrow-function component in `masked`:
-    `[(name, params_text, body_start, body_end)]`."""
-    out = []
-    # `function Name<T>(params): Ret { ... }`
-    for m in re.finditer(r"\bfunction\s+([A-Za-z_]\w*)\s*([<(])", masked):
+def _functions_and_scopes(masked):
+    """Find all named functions/components AND anonymous functions/arrows
+    in `masked`, returning `(named_funcs, all_func_scopes)`:
+    - `named_funcs`: `[(name, params_text, bstart, bend, decl_pos)]`
+    - `all_func_scopes`: `[(bstart, bend, params_text)]` (deduplicated by
+      `(bstart, bend)`)."""
+    named = []
+    seen_spans = {}
+
+    def record(name, params, bstart, bend, decl_pos=None):
+        if bstart < 0 or bend < bstart:
+            return
+        span = (bstart, bend)
+        if span not in seen_spans:
+            seen_spans[span] = params
+        if name is not None:
+            named.append((name, params, bstart, bend, decl_pos))
+
+    # 1. `function [Name][<T>](params)[: Ret] { ... }` (named and anonymous)
+    for m in re.finditer(r"\bfunction\b(?:\s+([A-Za-z_]\w*))?\s*([<(])",
+                         masked):
         idx = m.end() - 1
         if m.group(2) == "<":
             gclose = _matching_angle(masked, idx)
@@ -495,8 +776,11 @@ def _functions(masked):
             continue
         bstart, bend = _find_body(masked, pclose + 1)
         if bstart >= 0:
-            out.append((m.group(1), masked[idx + 1:pclose], bstart, bend))
-    # `const|let|var Name [: Type] = [async] [<T>] (params) [: Ret] => body`
+            record(m.group(1), masked[idx + 1:pclose], bstart, bend, m.start())
+
+    # 2. Named arrow functions:
+    #    `const|let|var Name [: Type] = [async] [<T>] (params) [: Ret] => body`
+    #    and single-param `const|let|var Name [: Type] = [async] ident => body`
     for m in re.finditer(r"\b(?:const|let|var)\s+([A-Za-z_]\w*)\b", masked):
         i, n = m.end(), len(masked)
         while i < n and masked[i] in " \t\r\n":
@@ -522,14 +806,20 @@ def _functions(masked):
             i = gclose + 1
             while i < n and masked[i] in " \t\r\n":
                 i += 1
-        if i >= n or masked[i] != "(":
-            continue
-        pclose = _matching(masked, i, "(", ")")
-        if pclose < 0:
-            continue
-        after_arrow = _find_arrow(masked, pclose + 1)
-        if after_arrow < 0:
-            continue
+        if i < n and masked[i] == "(":
+            pclose = _matching(masked, i, "(", ")")
+            if pclose < 0:
+                continue
+            after_arrow = _find_arrow(masked, pclose + 1)
+            if after_arrow < 0:
+                continue
+            params = masked[i + 1:pclose]
+        else:
+            sm = re.match(r"([A-Za-z_]\w*)\s*=>", masked[i:])
+            if not sm:
+                continue
+            params = sm.group(1)
+            after_arrow = i + sm.end()
         bstart = after_arrow
         while bstart < n and masked[bstart] in " \t\r\n":
             bstart += 1
@@ -540,51 +830,103 @@ def _functions(masked):
         else:
             bstart, bend = _find_expr_body(masked, bstart)
         if bstart >= 0 and bend >= bstart:
-            out.append((m.group(1), masked[i + 1:pclose], bstart, bend))
-    return out
+            record(m.group(1), params, bstart, bend, m.start())
+
+    # 3. Anonymous arrow functions: `(...) [: Ret] => body` and `ident => body`
+    n = len(masked)
+    for m in re.finditer(r"=>", masked):
+        arrow_pos = m.start()
+        j = arrow_pos - 1
+        while j >= 0 and masked[j] in " \t\r\n":
+            j -= 1
+        if j < 0:
+            continue
+        params = None
+        if masked[j] == ")":
+            popen = _matching_back(masked, j, "(", ")")
+            if popen >= 0:
+                params = masked[popen + 1:j]
+        elif masked[j].isalnum() or masked[j] in "_$":
+            # Could be `ident =>` or `(...) : RetType =>`
+            k = j
+            while k > 0 and (masked[k - 1].isalnum() or masked[k - 1] in "_$"):
+                k -= 1
+            # Check if preceded by `:` (return type of a parenthesized arrow)
+            prev_i = k - 1
+            while prev_i >= 0 and masked[prev_i] in " \t\r\n":
+                prev_i -= 1
+            if prev_i >= 0 and masked[prev_i] == ":":
+                p_end = prev_i - 1
+                while p_end >= 0 and masked[p_end] in " \t\r\n":
+                    p_end -= 1
+                if p_end >= 0 and masked[p_end] == ")":
+                    popen = _matching_back(masked, p_end, "(", ")")
+                    if popen >= 0:
+                        params = masked[popen + 1:p_end]
+            else:
+                ident = masked[k:j + 1]
+                if ident not in ("return", "async", "type", "interface"):
+                    params = ident
+        if params is None:
+            continue
+        bstart = m.end()
+        while bstart < n and masked[bstart] in " \t\r\n":
+            bstart += 1
+        if bstart >= n:
+            continue
+        if masked[bstart] == "{":
+            bend = _matching(masked, bstart, "{", "}")
+        else:
+            bstart, bend = _find_expr_body(masked, bstart)
+        if bstart >= 0 and bend >= bstart:
+            record(None, params, bstart, bend)
+
+    return named, [(b, e, p) for (b, e), p in seen_spans.items()]
 
 
 def _binding_names(pattern):
-    """Bound identifier names in a JS/TS destructuring or identifier pattern."""
-    s = pattern.strip()
-    if not s:
-        return set()
-    if s.startswith("..."):
-        s = s[3:].strip()
-    if s.startswith("{"):
-        end = _matching(s, 0, "{", "}")
-        if end < 0:
-            return set()
-        names = set()
-        for entry in _split_top_level(s[1:end], ","):
-            e = entry.strip()
-            if not e:
+    """Strictly iterative extraction of bound identifier names in a JS/TS
+    destructuring or identifier pattern (safe at arbitrary nesting depth)."""
+    names = set()
+    work = [pattern]
+    while work:
+        s = work.pop().strip()
+        if not s:
+            continue
+        if s.startswith("..."):
+            s = s[3:].strip()
+        if s.startswith("{"):
+            end = _matching(s, 0, "{", "}")
+            if end < 0:
                 continue
-            if e.startswith("..."):
-                names |= _binding_names(e[3:])
+            for entry in _split_top_level(s[1:end], ","):
+                e = entry.strip()
+                if not e:
+                    continue
+                if e.startswith("..."):
+                    work.append(e[3:])
+                    continue
+                e = _split_top_level(e, "=")[0].strip()
+                colon_parts = _split_top_level(e, ":")
+                if len(colon_parts) >= 2:
+                    work.append(":".join(colon_parts[1:]))
+                else:
+                    m = re.match(r"([A-Za-z_]\w*)$", e)
+                    if m:
+                        names.add(m.group(1))
+        elif s.startswith("["):
+            end = _matching(s, 0, "[", "]")
+            if end < 0:
                 continue
-            # strip default value at depth 0 (`= ...`)
-            e = _split_top_level(e, "=")[0].strip()
-            # handle `prop: alias` or `prop: { nested }`
-            colon_parts = _split_top_level(e, ":")
-            if len(colon_parts) >= 2:
-                names |= _binding_names(":".join(colon_parts[1:]))
-            else:
-                m = re.match(r"([A-Za-z_]\w*)$", e)
-                if m:
-                    names.add(m.group(1))
-        return names
-    if s.startswith("["):
-        end = _matching(s, 0, "[", "]")
-        if end < 0:
-            return set()
-        names = set()
-        for entry in _split_top_level(s[1:end], ","):
-            e = _split_top_level(entry.strip(), "=")[0].strip()
-            names |= _binding_names(e)
-        return names
-    m = re.match(r"([A-Za-z_]\w*)\b", s)
-    return {m.group(1)} if m else set()
+            for entry in _split_top_level(s[1:end], ","):
+                e = _split_top_level(entry.strip(), "=")[0].strip()
+                if e:
+                    work.append(e)
+        else:
+            m = re.match(r"([A-Za-z_]\w*)\b", s)
+            if m:
+                names.add(m.group(1))
+    return names
 
 
 def _param_names(params):
@@ -609,26 +951,36 @@ def _param_names(params):
     return names
 
 
-def _url_prop_expr(params):
-    """Regex matching the expression by which a component's body refers to
-    its top-level `url` prop (destructured `{ ..., url, ... }`, `{ url: alias }`,
-    or `props.url`), ignoring nested destructuring such as `{ cfg: { url } }`."""
+def _url_prop_name(params):
+    """Return `(local_name, prop_is_obj)` for a component's top-level `url`
+    prop:
+    - Destructured `{ ..., url, ... }` or `{ url: alias }` -> `(alias, False)`
+    - Non-destructured `props` -> `("props", True)` (referenced as `props.url`)
+    - Ignores nested destructuring such as `{ cfg: { url } }` -> `(None, False)`."""
     s = params.lstrip()
     if s.startswith("{"):
         end = _matching(s, 0, "{", "}")
         if end < 0:
-            return None
+            return None, False
         for entry in _split_top_level(s[1:end], ","):
             e = _split_top_level(entry.strip(), "=")[0].strip()
             m = re.match(r"^url(?:\s*:\s*([A-Za-z_]\w*))?$", e)
             if m:
-                local = m.group(1) or "url"
-                return rf"\b{re.escape(local)}\b"
-        return None
+                return (m.group(1) or "url"), False
+        return None, False
     m = re.match(r"([A-Za-z_]\w*)\b", s)
     if m:
-        return rf"\b{re.escape(m.group(1))}\s*\.\s*url\b"
-    return None
+        return m.group(1), True
+    return None, False
+
+
+def _is_member_access(masked, pos):
+    """Whether the identifier at `pos` is a property access (`obj.name`,
+    `obj . name`, `obj?.name`, `obj?. name`)."""
+    j = pos - 1
+    while j >= 0 and masked[j] in " \t\r\n":
+        j -= 1
+    return j >= 0 and masked[j] == "."
 
 
 def _jsx_tag_before(masked, prop_start):
@@ -661,8 +1013,6 @@ def _jsx_tag_before(masked, prop_start):
             if ch == ";":
                 return None
             if ch == ">":
-                # Allow `<Component<GenericArg> prop=...`: `>` closes a
-                # generic type argument immediately following `<Component`.
                 open_a = _matching_angle_back(masked, j)
                 if open_a > 0:
                     m = re.search(r"<([A-Z][A-Za-z0-9_]*)\s*$",
@@ -681,16 +1031,16 @@ def _jsx_tag_before(masked, prop_start):
 def _jsx_attr_before(masked, start):
     """If the literal at `start` is the value of a JSX attribute
     `<Tag attr="...">` or `<Tag attr={...}>` (including ternary/logical
-    expressions inside `{...}`), return `(tag, attr, is_expr)`; else None."""
+    expressions inside `{...}`), return `(tag, attr, is_expr)`; else None.
+    Preserves hyphenated names like `data-url` verbatim."""
     before = masked[:start].rstrip()
-    m = re.search(r"\b([A-Za-z_][\w-]*)\s*=$", before)
+    m = re.search(r"(?<![A-Za-z0-9_$-])([A-Za-z_][A-Za-z0-9_$-]*)\s*=$",
+                  before)
     if m and not re.search(r"\b(?:const|let|var)\s+[A-Za-z_]\w*\s*=$",
                            before):
-        tag = _jsx_tag_before(masked, m.start())
+        tag = _jsx_tag_before(masked, m.start(1))
         if tag:
             return tag, m.group(1), False
-    # Walk backwards to an enclosing `{` at depth 0 and check `attr={` inside a
-    # JSX opening tag.
     j = start - 1
     brace = paren = bracket = 0
     while j >= 0:
@@ -700,10 +1050,12 @@ def _jsx_attr_before(masked, start):
         elif ch == "{":
             if brace == 0:
                 pre = masked[:j].rstrip()
-                m = re.search(r"\b([A-Za-z_][\w-]*)\s*=$", pre)
+                m = re.search(
+                    r"(?<![A-Za-z0-9_$-])([A-Za-z_][A-Za-z0-9_$-]*)\s*=$",
+                    pre)
                 if m and not re.search(
                         r"\b(?:const|let|var)\s+[A-Za-z_]\w*\s*=$", pre):
-                    tag = _jsx_tag_before(masked, m.start())
+                    tag = _jsx_tag_before(masked, m.start(1))
                     if tag:
                         return tag, m.group(1), True
                 return None
@@ -720,19 +1072,79 @@ def _jsx_attr_before(masked, start):
             if bracket == 0:
                 return None
             bracket -= 1
-        elif brace == 0 and paren == 0 and bracket == 0 and ch in ";":
+        elif brace == 0 and paren == 0 and bracket == 0 and ch == ";":
             return None
         j -= 1
     return None
 
 
+def _is_comparison_or_condition(masked, start, end):
+    """Whether the literal at `(start, end)` is an operand of a comparison
+    (`===`, `!==`, `==`, `!=`, `<`, `<=`, `>`, `>=`) or sits inside the
+    condition before `?` of a ternary expression."""
+    before = masked[:start].rstrip()
+    if before.endswith(("===", "!==", "==", "!=", "<=", ">=")):
+        return True
+    if before.endswith(("<", ">")) and not before.endswith("=>"):
+        return True
+    after = masked[end:].lstrip()
+    if after.startswith(("===", "!==", "==", "!=", "<=", ">=")):
+        return True
+    if after.startswith(("<", ">")):
+        return True
+    # Walk forward at depth 0: if `?` (not `?.` or `??`) precedes `:`, `;`,
+    # `}`, `)`, `,`, then this literal sits in a ternary condition.
+    j, n = end, len(masked)
+    paren = brace = bracket = 0
+    while j < n:
+        ch = masked[j]
+        if ch == "(":
+            paren += 1
+        elif ch == ")":
+            if paren == 0:
+                return False
+            paren -= 1
+        elif ch == "{":
+            brace += 1
+        elif ch == "}":
+            if brace == 0:
+                return False
+            brace -= 1
+        elif ch == "[":
+            bracket += 1
+        elif ch == "]":
+            if bracket == 0:
+                return False
+            bracket -= 1
+        elif paren == 0 and brace == 0 and bracket == 0:
+            if ch in ":;,":
+                return False
+            if ch == "?" and (j + 1 >= n or masked[j + 1] not in ".?"):
+                return True
+        j += 1
+    return False
+
+
 def _is_assignment_rhs(masked, eq_end, lit_start):
     """Whether `masked[eq_end:lit_start]` stays strictly inside the RHS
-    expression of a `const|let|var name = ...` assignment (allowing
-    continuation newlines such as ternaries, rejecting `;`, JSX tags `<`,
-    block braces, and statement-ending line breaks)."""
+    expression of a `const|let|var name [: Type] = ...` assignment (allowing
+    balanced `${...}` inside an earlier template branch, rejecting `;`, JSX
+    tags `<`, non-template `{`/`}`, and statement-ending line breaks)."""
     between = masked[eq_end:lit_start]
-    if any(ch in between for ch in ";<{}"):
+    brace = 0
+    for idx, ch in enumerate(between):
+        if ch == "{":
+            if idx > 0 and between[idx - 1] == "$":
+                brace += 1
+            else:
+                return False
+        elif ch == "}":
+            if brace == 0:
+                return False
+            brace -= 1
+        elif brace == 0 and ch in ";<":
+            return False
+    if brace != 0:
         return False
     lines = between.splitlines()
     if len(lines) > 1:
@@ -741,7 +1153,6 @@ def _is_assignment_rhs(masked, eq_end, lit_start):
         for idx in range(len(lines) - 1):
             prev_ln = lines[idx].rstrip()
             next_ln = lines[idx + 1].lstrip()
-            # idx == 0 immediately follows `=`, so an empty first line is fine
             if idx == 0 and not prev_ln:
                 continue
             if prev_ln.endswith(cont_end) or next_ln.startswith(cont_start):
@@ -754,27 +1165,72 @@ def _is_assignment_rhs(masked, eq_end, lit_start):
     return True
 
 
+def _find_var_decls(masked, start, end):
+    """Find every `const|let|var <pattern> [: Type] =` declaration directly
+    starting in `masked[start:end]`: `[(names_set, decl_pos, eq_end, is_simple_name)]`."""
+    decls = []
+    chunk = masked[start:end]
+    for m in re.finditer(r"\b(?:const|let|var)\s+", chunk):
+        i = start + m.end()
+        while i < end and masked[i] in " \t\r\n":
+            i += 1
+        if i >= end:
+            continue
+        simple_name = None
+        if masked[i] == "{":
+            close = _matching(masked, i, "{", "}")
+            if close < 0 or close >= end:
+                continue
+            names = _binding_names(masked[i:close + 1])
+            i = close + 1
+        elif masked[i] == "[":
+            close = _matching(masked, i, "[", "]")
+            if close < 0 or close >= end:
+                continue
+            names = _binding_names(masked[i:close + 1])
+            i = close + 1
+        else:
+            im = re.match(r"([A-Za-z_]\w*)\b", masked[i:end])
+            if not im:
+                continue
+            simple_name = im.group(1)
+            names = {simple_name}
+            i += im.end()
+        while i < end and masked[i] in " \t\r\n":
+            i += 1
+        if i < end and masked[i] == ":":
+            eq = _skip_type(masked, i + 1, "=")
+            if eq < 0 or eq >= end:
+                continue
+            i = eq
+        if i < end and masked[i] == "=" and (
+                i + 1 >= end or masked[i + 1] not in "=>"):
+            decls.append((names, start + m.start(), i + 1, simple_name))
+    return decls
+
+
 def screen_calls(text):
     """What a screen's source CALLS: [(method, url template)], read from its
-    code with comments removed. A literal is a call only where it is one:
-    the first argument of `fetch(`, `fetch(\\n` or of a function of the file
-    that itself fetches its `url` parameter (its method read from that
-    fetch); a `url={...}` prop passed to a component of the file that
-    receives and fetches that `url` prop (its method read from that fetch);
-    an `href={...}` link (GET); or a literal assigned to a local variable
-    that the same lexical scope (or a non-shadowing closure within it)
-    fetches. Method calls (`obj.fetch`, `obj.post`) are never counted. A
-    fetch's method is its options' `method: '...'`, else GET. Anything else
-    (a literal in a comment, a constant never fetched, a `url` prop on a
-    component that does not fetch it) is no call."""
-    code, lits = _scan(text)
-    masked = _mask_lits(code, lits)
+    code with comments, regex interiors, and JSX prose text removed. A literal
+    is a call only where it is one: the first argument of `fetch(` or of a
+    lexically resolved function/hook of the file that fetches its `url`
+    parameter (its method read from the masked options object); a `url` JSX
+    prop passed to a component of the file that receives and lexically
+    fetches that exact `url` prop (never `data-url` or shadowed inner `url`);
+    an `href={...}` link (GET); or a literal assigned to a lexically scoped
+    variable (with optional TypeScript type annotation) that a fetch in that
+    same lexical binding consumes. Method calls (`obj.fetch`, `obj. fetch`,
+    `obj?.fetch`) and comparison/condition operands are never counted."""
+    code, masked, lits = _scan(text)
 
     def method_after(at):
-        """The method of the fetch whose first argument ends at `at`."""
+        """The HTTP method of the `fetch(url, options)` whose first argument
+        ends at `at`, parsed strictly on `masked` (so strings/parens inside
+        `headers` never misclassify the method)."""
         depth, j = 0, at
-        while j < len(code):
-            ch = code[j]
+        n = len(masked)
+        while j < n:
+            ch = masked[j]
             if ch in "([{":
                 depth += 1
             elif ch in ")]}":
@@ -782,192 +1238,346 @@ def screen_calls(text):
                     break
                 depth -= 1
             j += 1
-        m = re.search(r"method\s*:\s*['\"]([A-Z]+)['\"]", code[at:j])
-        return m.group(1) if m else "GET"
-
-    # A name the file binds to the console's read hook
-    # (`web/src/console/session.ts::useConsoleRead`, ruling 213, #534) is a
-    # fetch of its one argument, GET: since every console read needs the
-    # seat, each screen's reads go through it so a 401 ends the session.
-    reads = {m.group(1) for m in re.finditer(
-        r"\bconst\s+(\w+)\s*=\s*useConsoleRead\(\s*\)", masked)}
-    funcs = _functions(masked)
-    # functions of the file that fetch their own `url` parameter
-    helpers = {}
-    for name, params, bstart, bend in funcs:
-        if not re.match(r"\s*url\b", params):
-            continue
-        body = masked[bstart:bend]
-        f = re.search(r"(?<!\.)\bfetch\(\s*url\s*,", body)
-        if f:
-            helpers[name] = method_after(bstart + f.end())
-        elif re.search(r"(?<!\.)\bfetch\(\s*url\s*\)", body):
-            helpers[name] = "GET"
-        elif any(re.search(rf"(?<!\.)\b{re.escape(r)}\(\s*url\b", body)
-                 for r in reads):
-            helpers[name] = "GET"
-    # components of the file that receive a top-level `url` prop and fetch it
-    url_components = {}
-    comp_exprs = []
-    for name, params, bstart, bend in funcs:
-        if not name[0].isupper():
-            continue
-        expr = _url_prop_expr(params)
-        if not expr:
-            continue
-        comp_exprs.append((name, expr, bstart, bend))
-        body = masked[bstart:bend]
-        f = re.search(rf"(?<!\.)\bfetch\(\s*{expr}\s*,", body)
-        if f:
-            url_components[name] = method_after(bstart + f.end())
-            continue
-        if re.search(rf"(?<!\.)\bfetch\(\s*{expr}\s*\)", body) or any(
-                re.search(rf"(?<!\.)\b{re.escape(r)}\(\s*{expr}\b", body)
-                for r in reads):
-            url_components[name] = "GET"
-            continue
-        for hname, hmethod in helpers.items():
-            if re.search(rf"(?<!\.)\b{re.escape(hname)}\(\s*{expr}\b", body):
-                url_components[name] = hmethod
+        # Find the options object `{ ... }` at call-argument depth 0 after `,`
+        opt_start = -1
+        d = 0
+        for k in range(at, j):
+            ch = masked[k]
+            if ch == "{" and d == 0:
+                opt_start = k
                 break
-    # propagate components that forward their `url` prop to a fetching child
-    changed = True
-    while changed:
-        changed = False
-        for name, expr, bstart, bend in comp_exprs:
-            if name in url_components:
-                continue
-            body = masked[bstart:bend]
-            for m in re.finditer(rf"\burl\s*=\s*\{{\s*{expr}\s*\}}", body):
-                tag = _jsx_tag_before(masked, bstart + m.start())
-                if tag in url_components:
-                    url_components[name] = url_components[tag]
-                    changed = True
-                    break
+            if ch in "([{":
+                d += 1
+            elif ch in ")]}":
+                d = max(0, d - 1)
+        if opt_start < 0:
+            return "GET"
+        opt_end = _matching(masked, opt_start, "{", "}")
+        if opt_end < 0 or opt_end > j:
+            return "GET"
+        # Scan top-level properties of the options object (brace depth 0
+        # inside `{ ... }`) for `method: '...'`
+        inner_masked = masked[opt_start + 1:opt_end]
+        for entry_pos, entry in _top_level_entries(inner_masked):
+            mm = re.match(r"\s*method\s*:\s*(['\"])", entry)
+            if mm:
+                q_abs = opt_start + 1 + entry_pos + mm.start(1)
+                q_ch = code[q_abs]
+                q_end = code.find(q_ch, q_abs + 1, opt_end)
+                if q_end > q_abs:
+                    val = code[q_abs + 1:q_end].strip()
+                    if re.fullmatch(r"[A-Z]+", val):
+                        return val
+        return "GET"
 
-    # Build per-scope fetched variable bindings: module scope (index 0) plus
-    # every function scope, excluding each scope's own parameter names and
-    # child function bodies (propagating only free-variable fetches upward).
-    scopes = [(0, len(masked), set())]
-    for _name, params, bstart, bend in funcs:
-        scopes.append((bstart, bend, _param_names(params)))
-    # parent of each scope: smallest strictly enclosing scope
-    parent = {}
-    children = {i: [] for i in range(len(scopes))}
-    for i in range(1, len(scopes)):
-        bi, ei, _ = scopes[i]
-        best = 0
-        best_len = len(masked) + 1
-        for j in range(len(scopes)):
+    def _top_level_entries(s):
+        """Yield `(offset, entry_str)` for top-level comma-separated entries
+        in `s` (iterative)."""
+        out, start = [], 0
+        paren = brace = bracket = 0
+        for idx, ch in enumerate(s):
+            if ch == "(":
+                paren += 1
+            elif ch == ")":
+                paren = max(0, paren - 1)
+            elif ch == "{":
+                brace += 1
+            elif ch == "}":
+                brace = max(0, brace - 1)
+            elif ch == "[":
+                bracket += 1
+            elif ch == "]":
+                bracket = max(0, bracket - 1)
+            elif ch == "," and paren == 0 and brace == 0 and bracket == 0:
+                out.append((start, s[start:idx]))
+                start = idx + 1
+        out.append((start, s[start:]))
+        return out
+
+    # ── 1. Build iterative lexical scope tree (module + functions + blocks) ──
+    named_funcs, func_scopes = _functions_and_scopes(masked)
+    scopes = [{"start": 0, "end": len(masked), "kind": "module",
+               "params": set(), "locals": set(), "decls": []}]
+    func_scope_by_span = {}
+    for b, e, ptext in func_scopes:
+        sid = len(scopes)
+        scopes.append({"start": b, "end": e, "kind": "func",
+                       "params": _param_names(ptext), "locals": set(),
+                       "decls": []})
+        func_scope_by_span[(b, e)] = sid
+
+    # Add `{ ... }` statement block scopes that contain `const|let|var`
+    brace_stack = []
+    for idx, ch in enumerate(masked):
+        if ch == "{":
+            brace_stack.append(idx)
+        elif ch == "}" and brace_stack:
+            b = brace_stack.pop()
+            if (b, idx) in func_scope_by_span:
+                continue
+            if re.search(r"\b(?:const|let|var)\b", masked[b + 1:idx]):
+                scopes.append({"start": b, "end": idx, "kind": "block",
+                               "params": set(), "locals": set(), "decls": []})
+
+    # Compute parent / children links iteratively (smallest enclosing span)
+    n_scopes = len(scopes)
+    parent = {0: None}
+    children = {i: [] for i in range(n_scopes)}
+    for i in range(1, n_scopes):
+        bi, ei = scopes[i]["start"], scopes[i]["end"]
+        best, best_len = 0, len(masked) + 1
+        for j in range(n_scopes):
             if i == j:
                 continue
-            bj, ej, _ = scopes[j]
+            bj, ej = scopes[j]["start"], scopes[j]["end"]
             if bj <= bi and ei <= ej and (ej - bj) < best_len:
                 if bj == bi and ej == ei and j > i:
                     continue
-                best = j
-                best_len = ej - bj
+                best, best_len = j, ej - bj
         parent[i] = best
         children[best].append(i)
 
-    def _scope_own_text(idx):
-        b, e, _ = scopes[idx]
+    def enclosing_scope(pos):
+        best, best_len = 0, len(masked) + 1
+        for i, sc in enumerate(scopes):
+            if sc["start"] <= pos < sc["end"] and \
+                    (sc["end"] - sc["start"]) < best_len:
+                best, best_len = i, sc["end"] - sc["start"]
+        return best
+
+    # Populate each scope's own local declarations (masking child scopes)
+    def scope_own_masked(sid):
+        b, e = scopes[sid]["start"], scopes[sid]["end"]
         buf = list(masked[b:e])
-        for c in children[idx]:
-            cb, ce, _ = scopes[c]
+        for c in children[sid]:
+            cb, ce = scopes[c]["start"], scopes[c]["end"]
             for k in range(max(0, cb - b), min(len(buf), ce - b)):
                 if buf[k] not in "\r\n":
                     buf[k] = " "
         return "".join(buf)
 
-    own_locals = {}
-    raw_fetched = {}
-    read_pat = "|".join(re.escape(r) for r in sorted(reads))
-    helper_pat = "|".join(re.escape(h) for h in sorted(helpers))
-    for i in range(len(scopes)):
-        b, _e, _p = scopes[i]
-        own = _scope_own_text(i)
-        own_locals[i] = {
-            m.group(1) for m in re.finditer(
-                r"\b(?:const|let|var)\s+([A-Za-z_]\w*)\s*=", own)
-        }
-        got = {}
-        for m in re.finditer(
-                r"(?<!\.)\bfetch\(\s*([A-Za-z_]\w*)\s*([,)])", own):
-            got[m.group(1)] = (method_after(b + m.end() - 1)
-                               if m.group(2) == "," else "GET")
-        if read_pat:
-            for m in re.finditer(
-                    rf"(?<!\.)\b(?:{read_pat})\(\s*([A-Za-z_]\w*)\s*[,)]",
-                    own):
-                got[m.group(1)] = "GET"
-        if helper_pat:
-            for m in re.finditer(
-                    rf"(?<!\.)\b({helper_pat})\(\s*([A-Za-z_]\w*)\s*[,)]",
-                    own):
-                got[m.group(2)] = helpers[m.group(1)]
-        for m in re.finditer(r"\burl\s*=\s*\{\s*([A-Za-z_]\w*)\s*\}", own):
-            tag = _jsx_tag_before(masked, b + m.start())
-            if tag in url_components:
-                got[m.group(1)] = url_components[tag]
-        raw_fetched[i] = got
+    read_bindings = set()  # (scope_id, var_name) bound to useConsoleRead()
+    for sid in range(n_scopes):
+        b = scopes[sid]["start"]
+        own = scope_own_masked(sid)
+        decls = _find_var_decls(own, 0, len(own))
+        for names, dpos, eq_end, simple in decls:
+            scopes[sid]["locals"] |= names
+            abs_dpos = b + dpos
+            abs_eq_end = b + eq_end
+            scopes[sid]["decls"].append((names, abs_dpos, abs_eq_end, simple))
+            if simple and re.match(r"\s*useConsoleRead\(\s*\)",
+                                   own[eq_end:]):
+                read_bindings.add((sid, simple))
 
-    # Bottom-up propagation of free-variable fetches to enclosing scopes
-    order = sorted(range(len(scopes)),
-                   key=lambda idx: scopes[idx][1] - scopes[idx][0])
-    scope_fetched = {i: dict(raw_fetched[i]) for i in range(len(scopes))}
-    for i in order:
-        if i == 0:
+    # Also register named function declarations in their enclosing scope
+    func_bindings = {}  # (enclosing_scope_id, name) -> func_scope_id
+    named_func_info = []  # (name, params, bstart, bend, func_sid, decl_sid)
+    for name, params, bstart, bend, decl_pos in named_funcs:
+        fsid = func_scope_by_span[(bstart, bend)]
+        dsid = enclosing_scope(decl_pos if decl_pos is not None else bstart)
+        scopes[dsid]["locals"].add(name)
+        func_bindings[(dsid, name)] = fsid
+        named_func_info.append((name, params, bstart, bend, fsid, dsid))
+
+    def resolve(name, pos):
+        """Resolve identifier `name` at `pos` to `(decl_scope_id, kind)`
+        where `kind` is `'param'` or `'local'`, or `None` if free/global."""
+        s = enclosing_scope(pos)
+        while s is not None:
+            if name in scopes[s]["params"]:
+                return s, "param"
+            if name in scopes[s]["locals"]:
+                return s, "local"
+            s = parent[s]
+        return None
+
+    def is_global_fetch(pos):
+        return (not _is_member_access(masked, pos)
+                and resolve("fetch", pos) is None)
+
+    def is_read_hook(name, pos):
+        if _is_member_access(masked, pos):
+            return False
+        res = resolve(name, pos)
+        return res is not None and res[1] == "local" and \
+            (res[0], name) in read_bindings
+
+    # ── 2. Identify fetching helpers (lexically scoped) ─────────────────────
+    helpers = {}  # (decl_sid, name) -> method
+    for name, params, bstart, bend, fsid, dsid in named_func_info:
+        if not re.match(r"\s*url\b", params) or "url" not in scopes[fsid]["params"]:
             continue
-        p = parent[i]
-        bound_here = scopes[i][2] | own_locals[i]
-        for var_name, meth in scope_fetched[i].items():
-            if var_name not in bound_here and var_name not in scope_fetched[p]:
-                scope_fetched[p][var_name] = meth
-    # Exclude each scope's own parameter names from local-variable lookups
-    fetched_by_scope = {
-        i: {k: v for k, v in scope_fetched[i].items() if k not in scopes[i][2]}
-        for i in range(len(scopes))
-    }
+        body = masked[bstart:bend]
+        found_method = None
+        for fm in re.finditer(r"\bfetch\(\s*url\s*([,)])", body):
+            fpos = bstart + fm.start()
+            upos = bstart + fm.start() + fm.group(0).index("url")
+            if is_global_fetch(fpos) and resolve("url", upos) == (fsid, "param"):
+                found_method = (method_after(bstart + fm.end() - 1)
+                                if fm.group(1) == "," else "GET")
+                break
+        if found_method is None:
+            for rm in re.finditer(r"\b([A-Za-z_]\w*)\(\s*url\s*[,)]", body):
+                rpos = bstart + rm.start(1)
+                upos = bstart + rm.end(1) + rm.group(0)[len(rm.group(1)):].index("url")
+                if is_read_hook(rm.group(1), rpos) and \
+                        resolve("url", upos) == (fsid, "param"):
+                    found_method = "GET"
+                    break
+        if found_method:
+            helpers[(dsid, name)] = found_method
 
-    def _enclosing_scope(pos):
-        best = 0
-        best_len = len(masked) + 1
-        for i, (b, e, _) in enumerate(scopes):
-            if b <= pos < e and (e - b) < best_len:
-                best = i
-                best_len = e - b
-        return best
+    def helper_method(name, pos):
+        if _is_member_access(masked, pos):
+            return None
+        res = resolve(name, pos)
+        if res is not None and res[1] == "local":
+            return helpers.get((res[0], name))
+        return None
 
+    # ── 3. Identify components that lexically fetch their own `url` prop ────
+    url_components = {}  # (decl_sid, comp_name) -> method
+    comp_candidates = []
+    for name, params, bstart, bend, fsid, dsid in named_func_info:
+        if not name[0].isupper():
+            continue
+        local_name, is_props_obj = _url_prop_name(params)
+        if not local_name or local_name not in scopes[fsid]["params"]:
+            continue
+        comp_candidates.append(
+            (name, local_name, is_props_obj, bstart, bend, fsid, dsid))
+        arg_pat = (rf"\b{re.escape(local_name)}\s*\.\s*url\b"
+                   if is_props_obj else rf"\b{re.escape(local_name)}\b")
+        body = masked[bstart:bend]
+        found_method = None
+        for fm in re.finditer(rf"\bfetch\(\s*({arg_pat})\s*([,)])", body):
+            fpos = bstart + fm.start()
+            ref_pos = bstart + fm.start(1)
+            if is_global_fetch(fpos) and \
+                    resolve(local_name, ref_pos) == (fsid, "param"):
+                found_method = (method_after(bstart + fm.end() - 1)
+                                if fm.group(2) == "," else "GET")
+                break
+        if found_method is None:
+            for cm in re.finditer(
+                    rf"\b([A-Za-z_]\w*)\(\s*({arg_pat})\s*[,)]", body):
+                cpos = bstart + cm.start(1)
+                ref_pos = bstart + cm.start(2)
+                if resolve(local_name, ref_pos) != (fsid, "param"):
+                    continue
+                if is_read_hook(cm.group(1), cpos):
+                    found_method = "GET"
+                    break
+                hm = helper_method(cm.group(1), cpos)
+                if hm:
+                    found_method = hm
+                    break
+        if found_method:
+            url_components[(dsid, name)] = found_method
+
+    def component_method(tag, pos):
+        if not tag or not tag[0].isupper():
+            return None
+        res = resolve(tag, pos)
+        if res is not None and res[1] == "local":
+            return url_components.get((res[0], tag))
+        return None
+
+    # Propagate components that forward their own `url` prop via `url={...}`
+    # (never `data-url={...}`) to a fetching child component
+    changed = True
+    while changed:
+        changed = False
+        for name, local_name, is_props_obj, bstart, bend, fsid, dsid in \
+                comp_candidates:
+            if (dsid, name) in url_components:
+                continue
+            arg_pat = (rf"\b{re.escape(local_name)}\s*\.\s*url\b"
+                       if is_props_obj else rf"\b{re.escape(local_name)}\b")
+            body = masked[bstart:bend]
+            for pm in re.finditer(
+                    rf"(?<![A-Za-z0-9_$-])url\s*=\s*\{{\s*({arg_pat})\s*\}}",
+                    body):
+                prop_abs = bstart + pm.start()
+                ref_abs = bstart + pm.start(1)
+                if resolve(local_name, ref_abs) != (fsid, "param"):
+                    continue
+                tag = _jsx_tag_before(masked, prop_abs)
+                cm = component_method(tag, prop_abs)
+                if cm:
+                    url_components[(dsid, name)] = cm
+                    changed = True
+                    break
+
+    # ── 4. Collect fetched local bindings `(decl_scope_id, var_name) -> method`
+    fetched_bindings = {}
+
+    def note_var_fetch(var_name, ref_pos, method):
+        res = resolve(var_name, ref_pos)
+        if res is not None and res[1] == "local":
+            fetched_bindings[(res[0], var_name)] = method
+
+    # Direct `fetch(var, ...)`, `read(var)`, `helper(var)` across masked
+    for m in re.finditer(r"\b([A-Za-z_]\w*)\(\s*([A-Za-z_]\w*)\s*([,)])",
+                         masked):
+        callee, arg, sep = m.group(1), m.group(2), m.group(3)
+        cpos, apos = m.start(1), m.start(2)
+        if callee == "fetch" and is_global_fetch(cpos):
+            meth = method_after(m.end() - 1) if sep == "," else "GET"
+            note_var_fetch(arg, apos, meth)
+        elif is_read_hook(callee, cpos):
+            note_var_fetch(arg, apos, "GET")
+        else:
+            hm = helper_method(callee, cpos)
+            if hm:
+                note_var_fetch(arg, apos, hm)
+
+    # `<FetchingComp ... url={var} ...>` (strictly `url`, never `data-url`)
+    for m in re.finditer(
+            r"(?<![A-Za-z0-9_$-])url\s*=\s*\{\s*([A-Za-z_]\w*)\s*\}", masked):
+        tag = _jsx_tag_before(masked, m.start())
+        cm = component_method(tag, m.start())
+        if cm:
+            note_var_fetch(m.group(1), m.start(1), cm)
+
+    # ── 5. Classify every URL-shaped literal ────────────────────────────────
     calls = []
     for start, end, value in lits:
         if not value.startswith("/"):
             continue
-        before = code[:start].rstrip()
+        if _is_comparison_or_condition(masked, start, end):
+            continue
+        before = masked[:start].rstrip()
         method = None
-        if re.search(r"(?<!\.)\bfetch\($", before):
-            method = method_after(end)
-        elif m := re.search(r"(?<!\.)\b(\w+)\($", before):
-            method = "GET" if m.group(1) in reads else helpers.get(m.group(1))
+        if m := re.search(r"\bfetch\($", before):
+            if is_global_fetch(m.start()):
+                method = method_after(end)
+        elif m := re.search(r"\b([A-Za-z_]\w*)\($", before):
+            cname, cpos = m.group(1), m.start(1)
+            if is_read_hook(cname, cpos):
+                method = "GET"
+            else:
+                method = helper_method(cname, cpos)
         elif jsx_attr := _jsx_attr_before(masked, start):
             tag, attr, is_expr = jsx_attr
             if attr == "url":
-                method = url_components.get(tag)
+                method = component_method(tag, start)
             elif attr == "href" and is_expr:
                 method = "GET"
         else:
-            # the nearest assignment before it, within the same scope and RHS
-            scope_idx = _enclosing_scope(start)
-            scope_start = scopes[scope_idx][0]
-            found = list(re.finditer(r"\b(?:const|let|var)\s+(\w+)\s*=",
-                                     masked[scope_start:start]))
-            if found:
-                last = found[-1]
-                eq_end = scope_start + last.end()
-                var_name = last.group(1)
+            # Nearest local `const|let|var name [: Type] =` in the same scope
+            sid = enclosing_scope(start)
+            matching_decls = [
+                (dpos, eq_end, simple)
+                for _names, dpos, eq_end, simple in scopes[sid]["decls"]
+                if simple and eq_end <= start
+            ]
+            if matching_decls:
+                _dpos, eq_end, var_name = matching_decls[-1]
                 if (start - eq_end < 300
                         and _is_assignment_rhs(masked, eq_end, start)):
-                    method = fetched_by_scope[scope_idx].get(var_name)
+                    method = fetched_bindings.get((sid, var_name))
         if method:
             calls.append((method, value.split("?")[0]))
     return calls
