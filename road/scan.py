@@ -16,6 +16,7 @@ ONE kind of path is not opened and not tested: one the CALLER says is the founde
 passes the path map's answer, class WALL-FOUNDER). Nothing here decides that from a name: a folder that only looks
 like one of his is scanned like any other.
 Standard library only; runs on Python 3.12."""
+import json
 import os
 import re
 
@@ -47,9 +48,11 @@ _BRACE_USER = (
 )
 _USER = (
     rf"(?:\.*+(?:[\w-]|%[0-9A-Fa-f]{{2}})"
-    rf"|\\[\w-]"
-    rf"|(?:\$?[\"'])++(?:\.*+(?:[\w-]|%[0-9A-Fa-f]{{2}})|{_BRACE_USER})"
-    rf"|{_BRACE_USER})"
+    rf"|\.?\\[\w-]"
+    rf"|\\\.(?:[\w-]|%[0-9A-Fa-f]{{2}})"
+    rf"|\$'(?:\\(?:x[0-9A-Fa-f]{{1,2}}|u[0-9A-Fa-f]{{4}}|U[0-9A-Fa-f]{{8}}|[0-7]{{1,3}}|[^\r\n.])|\.*+[\w-])"
+    rf"|\.?(?:\$?[\"'])++(?:\.?\\[\w-]|\.*+(?:[\w-]|%[0-9A-Fa-f]{{2}})|{_BRACE_USER})"
+    rf"|\.?{_BRACE_USER})"
 )
 _WSL2_UNC = (
     r"(?:(?<!:)[\\/]++(?:\?{1,2}|\.)[\\/]++(?i:UNC)[\\/]++|(?<!:)[\\/]{2,}+|(?i:file:[\\/]{2,}+))"
@@ -64,7 +67,15 @@ _WIN_UNC = (
 )
 _WIN_NT_DEV = (
     rf"(?:[\\/]++(?:(?:\?{{1,2}}|\.)[\\/]++)?(?:(?i:GLOBALROOT){_WSEP})?)"
-    rf"(?i:Device){_WSEP}[A-Za-z0-9._-]++{_WSEP}(?i:users){_WSEP}{_USER}"
+    rf"(?:(?i:Device){_WSEP}[A-Za-z0-9._-]++|(?i:Volume)\{{[0-9A-Fa-f-]++\}}){_WSEP}(?i:users){_WSEP}{_USER}"
+)
+_FILE_URI_BODY = (
+    rf"(?:(?:(?:\\?/){{2}}[^/\s\"'<>|`\\]*+{_PSEP}|{_PSEP})"
+    rf"(?:{_APFS_PREFIX}(?i:users|home)|(?:{_WSL_PREFIX})?(?i:users)|(?i:home)){_PSEP}{_USER}"
+    rf"|(?:(?:\\?/){{2}}[^/\s\"'<>|`\\]*+[\\/]++(?:(?:\?{{1,2}}|\.)[\\/]++)?|[\\/]++)(?i:[a-z](?:[:|]|%3a)){_WSEP}(?i:users){_WSEP}{_USER}"
+    rf"|[\\/]{{2,}}+(?:(?:\?{{1,2}}|\.)[\\/]++(?i:UNC)[\\/]++)?(?i:wsl(?:\.localhost|\$)){_WSEP}[^\s\"'<>|`\\/]++{_WSEP}"
+    rf"(?:(?:(?i:mnt{_WSEP}[a-z]{_WSEP})?(?i:users))|(?i:home)){_WSEP}{_USER}"
+    rf"|[\\/]{{2,}}+(?:(?:\?{{1,2}}|\.)[\\/]++(?i:UNC)[\\/]++)?{_UNC_HOST}{_WSEP}(?:(?i:[a-z]\$){_WSEP})?(?i:users|home){_WSEP}{_USER})"
 )
 _TILDE_USER = (
     r"~(?:"
@@ -77,18 +88,28 @@ _NON_FILE_URL = (
     r"(?:[^@\s\x00-\x1f\x7f/?#\\\[\]\"'<>|`,;()&{}:=]++(?::[^@\s\x00-\x1f\x7f/?#\\\[\]\"'<>|`,;()&{}:=]*+)?@)?"
     r"(?:\[[0-9A-Fa-f:.]++(?:%[A-Za-z0-9._-]++)?\]|[^\s\x00-\x1f\x7f/?#\\\[\]:\"'<>|`,;()&{}=]++)(?::\d++)?"
     r"(?!\\|:[\\/])"
-    r"(?:/(?:(?![a-zA-Z]:[\\/]|(?i:file://))[^\s\x00-\x1f\x7f\"'<>|`\\?#=/,;()\[\]{}&:])*+)*+"
+    r"(?:/(?!(?i:file:[\\/]))(?:(?![a-zA-Z]:[\\/]|(?i:file:[\\/]))[^\s\x00-\x1f\x7f\"'<>|`\\?#=/,;()\[\]{}&:])*+)*+"
 )
 _ANSI_CSI_BODY = r"[\x30-\x3f]*+[\x20-\x2f]*+[\x40-\x7e]"
-_ANSI_ESC = re.compile(
+_ANSI_ESC_OSC_TERM = r"(?:\\{1,2}(?:x07|u0007|0{0,2}7|a|x1[bB]\\{1,2}|u001[bB]\\{1,2})|\x07)"
+_ANSI_ESC_PAT = (
     rf"(?:"
-    rf"\x1b(?:\[{_ANSI_CSI_BODY}|\][^\x07\x1b\r\n]*+(?:\x07|\x1b\\))"
+    rf"\x1b(?:\[{_ANSI_CSI_BODY}|\][^\x07\x1b\r\n]*+(?:\x07|\x1b\\)|[\x20-\x2f]*+[\x30-\x7e])"
     rf"|\x9b{_ANSI_CSI_BODY}"
-    rf"|\\(?:x1[bB]|u001[bB]|U0000001[bB]|0?33|[eE])\[{_ANSI_CSI_BODY}"
+    rf"|\^\[\[{_ANSI_CSI_BODY}"
+    rf"|\\{{1,2}}(?:x1[bB]|u001[bB]|u\{{0*+1[bB]\}}|U0000001[bB]|0{{0,2}}33|[eE])"
+    rf"(?:\[{_ANSI_CSI_BODY}"
+    rf"|\](?:[^\x07\x1b\\\r\n]++|\\(?!\\?(?:x07|u0007|0{{0,2}}7|a|x1[bB]\\|u001[bB]\\)))*+{_ANSI_ESC_OSC_TERM}"
+    rf"|\([A-Za-z0-9])"
+    rf"|\\{{1,2}}(?:x9[bB]|u009[bB]|u\{{0*+9[bB]\}}|U0000009[bB]){_ANSI_CSI_BODY}"
     rf")"
 )
+_ANSI_ESC = re.compile(_ANSI_ESC_PAT)
+_ANSI_RUN = re.compile(rf"(?:{_ANSI_ESC_PAT})++")
+_ANSI_PRE_BOUNDARY = re.compile(r"[\w.~]\Z")
+_ANSI_POST_BOUNDARY = re.compile(r"(?:[/\\~.]|[A-Za-z]:[\\/]|(?i:file:))")
 _MACOS_RUNNER = "/".join(("", "Users", "libration-ci"))
-_JSON_WS_LB = r"(?:(?<=\\[nrtfb])|(?<=\\u000[89aAcCdD]))"
+_JSON_WS_LB = r"(?:(?<=\\[nrtfbv])|(?<=\\x(?:0[89aAbBcCdD]|20))|(?<=\\u00(?:0[89aAbBcCdD]|20)))"
 _PARENT_DOTDOT = rf"(?:\.\.{_WSEP}|(?:\\\.\\?\.|\.\\\.){_PSEP})"
 PATH_START = re.compile(
     rf"(?=[/\\~A-Za-z])(?:(?<![\w./\\~])|{_JSON_WS_LB})(?:"
@@ -105,6 +126,7 @@ PATH_START = re.compile(
     r")"
     rf"|{_NON_FILE_URL}"
     r")"
+    rf"|(?P<home_f>(?=[fF])(?<![A-Za-z0-9_])(?i:file:){_FILE_URI_BODY})"
     rf"|(?P<home_p>(?=[.\\])(?:(?<![\w.~])|{_JSON_WS_LB}){_PARENT_DOTDOT}"
     rf"(?:{_APFS_PREFIX}(?i:users|home)|(?:{_WSL_PREFIX})?(?i:users)|(?i:home)){_WSEP}{_USER})"
     rf"|(?P<home_w>[\\/][A-Za-z]:{_WSEP}(?i:users){_WSEP}{_USER})"
@@ -120,11 +142,12 @@ _SEG_DOT = 1
 _SEG_DOTDOT = 2
 _SEG_OTHER = 3
 
-_UNQUOTED_PLAIN = re.compile(r'[^\s\x00-\x1f\x7f"\'<>|`\\/.;)&\]}{,:$]++')
-_UNQUOTED_PLAIN_FAST = re.compile(r'[^\s\x00-\x1f\x7f"\'<>|`\\.;)&\]}{,:$]++')
-_NON_PLAIN = frozenset('"\'<>|`\\.;)&]}{,:$')
+_UNQUOTED_PLAIN = re.compile(r'[^\s\x00-\x1f\x7f"\'<>|`\\/.;)&\]}{,:$%]++')
+_UNQUOTED_PLAIN_FAST = re.compile(r'[^\s\x00-\x1f\x7f"\'<>|`\\.;)&\]}{,:$%]++')
+_NON_PLAIN = frozenset('"\'<>|`\\.;)&]}{,:$%')
 
-_ESCAPED_DOT_RE = re.compile(r"(?i:\\(?:x2e|u\{?0*2e\}?|0*56|N\{FULL STOP\})|%2e)")
+_ESCAPED_DOT_RE = re.compile(r"(?i:\\(?:x\{?0*2e\}?|u\{?0*2e\}?|0*56|N\{FULL STOP\})|%2(?:52)?e|&#(?:0*46|x0*2e);)")
+_DOT_SPLIT_RE = re.compile(r'\.[\\"\'`{}$(),^%!\x00-\x1f]|[\\"\'{}$(),^%!\x00-\x1f]\.|`\.(?![ \t])')
 _SCAN_OUTSIDE = re.compile(r'["\'{\\]')
 _SCAN_DQUOTE = re.compile(r'["\\]')
 _SCAN_JSON_DQUOTE = re.compile(r'["\'\\]')
@@ -146,9 +169,11 @@ class _ScanCtx:
     """Lazy, strictly O(N) per-text context with a forward-only 6-state fail-closed prefix cursor."""
 
     __slots__ = (
-        "text", "n", "last_dot1", "last_dot2", "dot_escape", "checked_plain_until",
+        "text", "n", "last_dot1", "last_dot_dd", "_next_dot_split",
+        "dot_escape", "last_dquote", "checked_plain_until",
         "pos", "state", "seen_lbrace", "outside_since",
         "in_json_str", "json_esc_dq_open", "json_sq_open",
+        "quad_dq_closed", "_json_obj_valid",
     )
 
     def __init__(self, text):
@@ -156,8 +181,10 @@ class _ScanCtx:
         self.n = len(text)
         last1 = text.rfind(".")
         self.last_dot1 = last1
-        self.last_dot2 = text.rfind(".", 0, last1) if last1 > 0 else -1
+        self.last_dot_dd = text.rfind("..") if last1 > 0 else -1
+        self._next_dot_split = self.n if last1 < 0 else -1
         self.dot_escape = bool(_ESCAPED_DOT_RE.search(text))
+        self.last_dquote = text.rfind('"')
         self.checked_plain_until = -1
         self.pos = 0
         self.state = _P_OUTSIDE
@@ -166,6 +193,30 @@ class _ScanCtx:
         self.in_json_str = False
         self.json_esc_dq_open = False
         self.json_sq_open = False
+        self.quad_dq_closed = False
+        self._json_obj_valid = None
+
+    def has_dot_risk_from(self, pos):
+        if pos <= self.last_dot_dd:
+            return True
+        if self._next_dot_split < pos:
+            m = _DOT_SPLIT_RE.search(self.text, pos)
+            self._next_dot_split = m.start() if m is not None else self.n
+        return self._next_dot_split < self.n
+
+    def is_valid_json_obj(self):
+        if self._json_obj_valid is None:
+            s = self.text.strip()
+            if s.startswith("{") and s.endswith("}"):
+                try:
+                    obj = json.loads(s)
+                except (ValueError, RecursionError):
+                    self._json_obj_valid = False
+                else:
+                    self._json_obj_valid = isinstance(obj, dict)
+            else:
+                self._json_obj_valid = False
+        return self._json_obj_valid
 
     def advance_to(self, target):
         if self.pos > target:
@@ -179,6 +230,7 @@ class _ScanCtx:
         in_json_str = self.in_json_str
         json_esc_dq_open = self.json_esc_dq_open
         json_sq_open = self.json_sq_open
+        quad_dq_closed = self.quad_dq_closed
 
         while pos < target:
             if state == _P_POISONED:
@@ -201,11 +253,17 @@ class _ScanCtx:
                         state = _P_IN_TRIPLE_DQUOTE
                         pos += 3
                     else:
-                        if seen_lbrace:
+                        if seen_lbrace and self.is_valid_json_obj():
                             j = pos - 1
                             while j >= outside_since and text[j] in " \t\r\n":
                                 j -= 1
-                            in_json_str = j >= outside_since and text[j] == ":"
+                            if j >= outside_since and text[j] == ":":
+                                k = j - 1
+                                while k >= 0 and text[k] in " \t\r\n":
+                                    k -= 1
+                                in_json_str = k >= 0 and text[k] == '"'
+                            else:
+                                in_json_str = False
                         else:
                             in_json_str = False
                         json_esc_dq_open = False
@@ -236,9 +294,31 @@ class _ScanCtx:
                 state = _P_OUTSIDE
                 pos += 1
                 outside_since = pos
-            elif state == _P_IN_TRIPLE_DQUOTE or state == _P_IN_TRIPLE_SQUOTE:
-                is_dq = state == _P_IN_TRIPLE_DQUOTE
-                m = (_SCAN_DQUOTE if is_dq else _SCAN_SQUOTE).search(text, pos, target)
+            elif state == _P_IN_TRIPLE_SQUOTE:
+                m = _SCAN_SQUOTE.search(text, pos, target)
+                if m is None:
+                    pos = target
+                    break
+                pos = m.start()
+                if text[pos] == "\\":
+                    state = _P_POISONED
+                    pos = target
+                    break
+                k = 1
+                while pos + k < n and text[pos + k] == "'":
+                    k += 1
+                if k < 3:
+                    pos += k
+                elif k == 3:
+                    state = _P_OUTSIDE
+                    pos += 3
+                    outside_since = pos
+                else:
+                    state = _P_POISONED
+                    pos = target
+                    break
+            elif state == _P_IN_TRIPLE_DQUOTE:
+                m = _SCAN_DQUOTE.search(text, pos, target)
                 if m is None:
                     pos = target
                     break
@@ -246,20 +326,24 @@ class _ScanCtx:
                 if text[pos] == "\\":
                     pos += 2 if pos + 1 < n else 1
                 else:
-                    q = '"' if is_dq else "'"
                     k = 1
-                    while pos + k < n and text[pos + k] == q:
+                    while pos + k < n and text[pos + k] == '"':
                         k += 1
                     if k < 3:
                         pos += k
-                    elif k <= 5:
-                        state = _P_OUTSIDE
-                        pos += k
-                        outside_since = pos
-                    else:
+                    elif k == 3:
                         state = _P_OUTSIDE
                         pos += 3
                         outside_since = pos
+                    elif k == 4:
+                        quad_dq_closed = True
+                        state = _P_OUTSIDE
+                        pos += 4
+                        outside_since = pos
+                    else:
+                        state = _P_POISONED
+                        pos = target
+                        break
             else:
                 if not in_json_str:
                     m = _SCAN_DQUOTE.search(text, pos, target)
@@ -310,14 +394,15 @@ class _ScanCtx:
         self.in_json_str = in_json_str
         self.json_esc_dq_open = json_esc_dq_open
         self.json_sq_open = json_sq_open
+        self.quad_dq_closed = quad_dq_closed
         return _P_POISONED if pos > target else state
 
 
 def _has_parent_traversal(text, idx, after, initial_seg, ctx):
     """Stateless, strictly O(N) closed-allowlist parent-traversal check for exempted runner/CI
     prefixes. Rejects (returns True) unless the plain path tail has no `..` segment AND either
-    no subsequent dots/dot-escapes remain or the token strictly matches one of two standalone
-    quoted/unquoted positive allowlist forms."""
+    no subsequent dot-risk/dot-escapes remain or the token strictly matches one of the standalone
+    quoted/backtick/unquoted positive allowlist forms."""
     if after < ctx.checked_plain_until:
         return False
 
@@ -358,15 +443,15 @@ def _has_parent_traversal(text, idx, after, initial_seg, ctx):
             ctx.checked_plain_until = end
         return False
 
-    if not ctx.dot_escape and (end > ctx.last_dot1 if seg == _SEG_DOT else end > ctx.last_dot2):
-        if seg != _SEG_DOT and end > ctx.checked_plain_until:
+    if not ctx.dot_escape and (end > ctx.last_dot1 if seg == _SEG_DOT else not ctx.has_dot_risk_from(end)):
+        if end > ctx.checked_plain_until:
             ctx.checked_plain_until = end
         return False
 
     if seg == _SEG_DOT:
         return True
 
-    # Closed positive allowlist when dots or dot-escapes appear at/after `end`.
+    # Closed positive allowlist when dot-risk or dot-escapes appear at/after `end`.
     ch_end = text[end]
     # Allow Case 1: Standalone quoted token (`"..."`, `'...'`, or JSON `\"...\"`).
     qkind = None
@@ -381,7 +466,7 @@ def _has_parent_traversal(text, idx, after, initial_seg, ctx):
         if (
             close_end == n
             or text[close_end] in (" ", "\t")
-            or (text[close_end] == "," and close_end + 1 < n and text[close_end + 1] in (" ", "\t", '"'))
+            or (text[close_end] == "," and close_end + 1 < n and text[close_end + 1] in (" ", "\t"))
         ):
             tok_start = idx
             if idx > 0 and text[idx - 1] == "=":
@@ -401,13 +486,14 @@ def _has_parent_traversal(text, idx, after, initial_seg, ctx):
             ):
                 st = ctx.advance_to(open_pos)
                 if qkind == '"':
-                    if st == _P_OUTSIDE:
+                    if st == _P_OUTSIDE and (not ctx.quad_dq_closed or ctx.last_dquote < close_end):
                         if end > ctx.checked_plain_until:
                             ctx.checked_plain_until = end
                         return False
                 elif qkind == "'":
-                    if st == _P_OUTSIDE or (
-                        st == _P_IN_DQUOTE and ctx.in_json_str and not ctx.json_esc_dq_open and not ctx.json_sq_open
+                    if (
+                        (st == _P_OUTSIDE and not ctx.quad_dq_closed)
+                        or (st == _P_IN_DQUOTE and ctx.in_json_str and not ctx.json_esc_dq_open and not ctx.json_sq_open)
                     ):
                         if end > ctx.checked_plain_until:
                             ctx.checked_plain_until = end
@@ -419,21 +505,16 @@ def _has_parent_traversal(text, idx, after, initial_seg, ctx):
                         return False
         return True
 
-    # Allow Case 1b: Standalone backtick inline-code / command span.
+    # Allow Case 1b: Standalone symmetric backtick inline-code span outside quotes.
     if ch_end == "`":
         close_end = end + 1
         if (
             close_end == n
-            or text[close_end] in (" ", "\t", ")")
-            or (text[close_end] in (",", ".") and (close_end + 1 == n or text[close_end + 1] in (" ", "\t", ")")))
+            or text[close_end] in (" ", "\t")
+            or (text[close_end] in (",", ".") and (close_end + 1 == n or text[close_end + 1] in (" ", "\t")))
         ):
             if idx > 0 and text[idx - 1] == "`" and (idx == 1 or text[idx - 2] in (" ", "\t", "(")):
-                if ctx.advance_to(idx - 1) in (_P_OUTSIDE, _P_IN_SQUOTE):
-                    if end > ctx.checked_plain_until:
-                        ctx.checked_plain_until = end
-                    return False
-            elif idx == 0 or text[idx - 1] in (" ", "\t", "=", ":"):
-                if ctx.advance_to(idx) == _P_OUTSIDE:
+                if ctx.advance_to(idx - 1) == _P_OUTSIDE and not ctx.quad_dq_closed:
                     if end > ctx.checked_plain_until:
                         ctx.checked_plain_until = end
                     return False
@@ -441,7 +522,7 @@ def _has_parent_traversal(text, idx, after, initial_seg, ctx):
 
     # Allow Case 2: Standalone unquoted token delimited by space/tab.
     if ch_end in (" ", "\t") and (idx == 0 or text[idx - 1] in (" ", "\t", "=", ":")):
-        if ctx.advance_to(idx) == _P_OUTSIDE:
+        if ctx.advance_to(idx) == _P_OUTSIDE and not ctx.quad_dq_closed:
             if end > ctx.checked_plain_until:
                 ctx.checked_plain_until = end
             return False
@@ -510,6 +591,15 @@ def _has_home_path_raw(text):
     return False
 
 
+def _strip_ansi_selective(text):
+    def _repl(m):
+        s, e = m.start(), m.end()
+        if s > 0 and _ANSI_PRE_BOUNDARY.match(text, s - 1, s) and _ANSI_POST_BOUNDARY.match(text, e):
+            return " "
+        return ""
+    return _ANSI_RUN.sub(_repl, text)
+
+
 def has_home_path(text):
     if _has_home_path_raw(text):
         return True
@@ -517,6 +607,8 @@ def has_home_path(text):
         if _has_home_path_raw(_ANSI_ESC.sub(" ", text)):
             return True
         if _has_home_path_raw(_ANSI_ESC.sub("", text)):
+            return True
+        if _has_home_path_raw(_strip_ansi_selective(text)):
             return True
     return False
 

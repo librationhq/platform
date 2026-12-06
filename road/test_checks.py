@@ -595,6 +595,91 @@ class Scan(Tmp):
                 elapsed = time.perf_counter() - t0
                 self.assertLess(elapsed, 0.25, f"{label} took {elapsed:.4f}s")
 
+    def test_round7_pre_screen_p0_and_p1_cures(self):
+        """#1072 Round-7 pre-screen cures (P0-1..P0-6, P1-1): O(N) trailing-dot plain-tail memoization,
+        percent/entity/hex escaped dots, strict backtick & post-comma allowlists, triple-quote/JSON
+        hardening, dual-ANSI & expanded ESC/C1/caret/OSC stripping, non-file URL + file: URI + _USER
+        shell forms, and widened JSON whitespace lookbehinds + Windows Volume GUID paths."""
+        import time
+        runner = "/".join(("", "Users", "libration-ci"))
+        ci_root = "/".join(("", "home", "runner", "work", ""))
+        account = "fictional-user-r7"
+        bs = chr(92)
+        users_path = "/".join(("", "Users", account, "secret.txt"))
+        home_path = "/".join(("", "home", account, "secret.txt"))
+
+        # P0-1: trailing "/. " after repeated runner/CI prefixes stays strictly O(N).
+        for label, fn, payload in (
+            ("runner_trailing_dot_1600", scan.has_home_path, (runner + "/-") * 1_600 + "/. "),
+            ("ci_trailing_dot_1600", lambda s: scan.shown(s, ""), (ci_root + "-") * 1_600 + "/. "),
+        ):
+            with self.subTest(perf=label):
+                t0 = time.perf_counter()
+                fn(payload)
+                elapsed = time.perf_counter() - t0
+                self.assertLess(elapsed, 0.05, f"{label} took {elapsed:.4f}s")
+
+        must_reject = (
+            # P0-2: percent / double-percent / entity / braced-hex escaped dots
+            ("pct dotdot runner", f"{runner}/%2e%2e/{account}/secret"),
+            ("double pct dotdot runner", f"{runner}/%252e%252e/{account}/secret"),
+            ("html entity dotdot runner", f"{runner}/&#46;&#46;/{account}/secret"),
+            ("hex entity dotdot runner", f"{runner}/&#x2e;&#x2e;/{account}/secret"),
+            ("braced hex dotdot runner", f"{runner}/{bs}x{{2e}}{bs}x{{2e}}/{account}/secret"),
+            # P0-3: backtick inside squotes, unbalanced backtick, or post-backtick ')'
+            ("squote wrapped backtick runner", f"'x `{runner}/a` /../{account}/secret'"),
+            ("unbalanced backtick runner", f"`cmd {runner}/a` /../{account}/secret"),
+            ("post-backtick rparen runner", f"(`{runner}/a`) /../{account}/secret"),
+            # P0-4: post-comma quote, triple-squote backslash/4-quote, quad-dquote bash inversion, fake JSON
+            ("post-comma quote runner", f'"{runner}/a","/../{account}/secret"'),
+            ("triple squote bs runner", f"'''a{bs}''' '{runner}/a' '/../{account}/secret'"),
+            ("triple squote 4q runner", f"'''a'''' '{runner}/a' '/../{account}/secret'"),
+            ("quad dquote inversion runner", f'"""a"""" "{runner}/a" "/../{account}/secret"'),
+            ("shell spoofed json obj", f'{{ :; }}; echo : "cp {bs}"{runner}/a{bs}" /../{account}/secret"'),
+            # P0-5: dual-ANSI, caret CSI, 2-byte ESC, double-escaped OSC, escaped C1 CSI
+            ("dual ansi split Users", f"foo\x1b[31m/U\x1b[0msers/{account}/secret"),
+            ("dual ansi mid Users", f"x\x1b[31m/Users/\x1b[0m{account}/secret"),
+            ("caret ansi CSI Users", f"foo^[[31m{users_path}^[[0m"),
+            ("2-byte ESC charset Users", f"foo\x1b(B{users_path}"),
+            ("escaped OSC BEL Users", f"foo{bs}x1b]0;title{bs}x07{users_path}"),
+            ("double escaped C1 CSI Users", f"foo{bs}{bs}u009b31m{users_path}"),
+            # P0-6: non-file URL + file: URI forms, file:\\ UNC/WSL, and _USER shell forms
+            ("https path file host Users", f"https://example.edu/file://host{users_path}"),
+            ("https path api-file single Users", f"https://example.edu/api-file:{users_path}"),
+            ("file backslash UNC Users", "file:" + (bs * 2) + bs.join(("server", "Users", account, "x"))),
+            ("file ext UNC Users", "file:" + (bs * 2) + "?" + bs + bs.join(("UNC", "srv", "Users", account, "x"))),
+            ("file backslash WSL home", "file:" + (bs * 2) + bs.join(("wsl$", "Ubuntu", "home", account, "x"))),
+            ("user dot-bs", "/".join(("", "Users", "." + bs + account, "x"))),
+            ("user bs-dot", "/".join(("", "Users", bs + "." + account, "x"))),
+            ("user quotes-bs", "/".join(("", "Users", '""' + bs + account, "x"))),
+            ("user dot-quoted", "/".join(("", "Users", '."a"lice', "x"))),
+            ("user ansi-c hex", "/".join(("", "Users", "$'" + bs + "x61'lice", "x"))),
+            ("user ansi-c oct", "/".join(("", "Users", "$'" + bs + "141'lice", "x"))),
+            ("user dot-brace", "/".join(("", "Users", ".{a," + account + "}", "x"))),
+            # P1-1: \v, \x20, \u0020 lookbehinds + Windows NT Volume GUID
+            ("escaped \\v Users", f"msg{bs}v{users_path}"),
+            ("escaped \\x20 Users", f"msg{bs}x20{users_path}"),
+            ("escaped \\u0020 home", f"msg{bs}u0020{home_path}"),
+            ("Win Volume GUID Users",
+             (bs * 2) + "?" + bs + bs.join(("Volume{01234567-89ab-cdef-0123-456789abcdef}", "Users", account, "x"))),
+        )
+        for label, sample in must_reject:
+            with self.subTest(reject=label):
+                self.assertTrue(scan.has_home_path(sample), sample)
+                self.assertEqual(scan.shown(sample), "[redacted home-directory path]", sample)
+
+        # Safe controls remain accepted.
+        for safe in (
+            f's = """hello""""; p = "{runner}/a"  # ../other',
+            bs.join(("C:", "Users", "..", "Windows")),
+            "/".join(("", "Users", ".", "")),
+            f"{runner}/a%20b",
+            f"(`{runner}`, note `.github/workflows/x.yml`)",
+            json.dumps({"cmd": f'cp "{runner}/a" ../other'}),
+        ):
+            with self.subTest(safe=safe):
+                self.assertFalse(scan.has_home_path(safe), safe)
+
 
 class CodeOwners(Tmp):
     def test_each_glob_form_of_the_map_has_its_pattern(self):
