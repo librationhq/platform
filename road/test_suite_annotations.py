@@ -14,9 +14,10 @@ import unittest
 from pathlib import Path
 
 if __package__:
-    from . import suite
+    from . import suite, unittest_receipt
 else:
     import suite
+    import unittest_receipt
 
 CLI = Path(__file__).with_name("suite_annotations.py")
 PACKAGE = "packages.spine.tests"
@@ -342,6 +343,172 @@ class Example(unittest.TestCase):
         over = self.read(all_red(800), code=1)
         self.assertEqual(over["reason"], "capacity")
         self.assertIsNone(over["receipt"])
+
+
+class ReceiptHardening(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.receipts = self.root / "receipts"
+        self.receipts.mkdir()
+
+    def test_symlink_and_fifo_worker_receipts_are_refused_fail_closed(self):
+        sentinel = self.root / "outside.txt"
+        original = b'{"event": "result", "tests": 9, "success": true}\n'
+        sentinel.write_bytes(original)
+        link = self.receipts / "worker-1.jsonl"
+        os.symlink(sentinel, link)
+
+        for mode in ("rb", "r+b", "ab"):
+            with self.assertRaises(OSError):
+                unittest_receipt.open_regular(link, mode)
+
+        errors = []
+        count = unittest_receipt.finish(link, 0, report_error=errors.append)
+        self.assertEqual(count, 0)
+        self.assertEqual(errors, ["ERROR: receipt rejected (not a regular file or unreadable)"])
+        self.assertEqual(sentinel.read_bytes(), original)
+
+        if hasattr(os, "mkfifo"):
+            fifo = self.receipts / "worker-2.jsonl"
+            os.mkfifo(fifo)
+            fifo_errors = []
+            self.assertEqual(unittest_receipt.finish(fifo, 0, report_error=fifo_errors.append), 0)
+            self.assertEqual(fifo_errors, ["ERROR: receipt rejected (not a regular file or unreadable)"])
+            with self.assertRaises(OSError):
+                unittest_receipt.open_regular(fifo, "rb")
+
+    def test_suite_image_refuses_symlinked_db_util(self):
+        outside = self.root / "outside_db.py"
+        outside.write_text('IMAGE = "example/pg:9"\n', encoding="ascii")
+        tree = self.root / "tree"
+        tests = tree / "packages" / "spine" / "tests"
+        tests.mkdir(parents=True)
+        os.symlink(outside, tests / "db_util.py")
+        with self.assertRaises(SystemExit):
+            suite.image(str(tree))
+
+    def test_malformed_and_truncated_jsonl_lines_fail_closed_without_traceback(self):
+        valid_start = b'{"event": "start", "worker": 1, "modules": ["packages.spine.tests.test_a"]}\n'
+        valid_result = b'{"event": "result", "tests": 5, "success": true}\n'
+        malformed_cases = (
+            b"{bad json FICTIONAL_PRIVATE\n",
+            b"\xff\xfe\n",
+            b"[1, 2, 3]\n",
+            b"123\n",
+            b"null\n",
+            b'{"event": "failure"}\n',
+            b'{"event": "failure", "kind": ["unhashable"], "test": null, "assertion": null}\n',
+            b'{"event": "result", "tests": "five", "success": true}\n',
+            b'{"event": "result", "tests": true, "success": true}\n',
+            b'{"event": "module"}\n',
+            b'{"event": "unknown_kind"}\n',
+        )
+        for index, payload in enumerate(malformed_cases, 1):
+            with self.subTest(case=index, payload=payload):
+                # log_lines must yield a clean structured error without raising or leaking prose.
+                stream = io.BytesIO(valid_start + payload)
+                lines = list(unittest_receipt.log_lines(stream, failures_only=True))
+                self.assertEqual(lines, ["ERROR: malformed receipt record"])
+                self.assertNotIn("FICTIONAL_PRIVATE", "\n".join(lines))
+
+                # finish must return 0 (even after a prior result event) and report structured error.
+                receipt = self.receipts / f"worker-{index}.jsonl"
+                receipt.write_bytes(valid_start + valid_result + payload)
+                errors = []
+                count = unittest_receipt.finish(receipt, 0, report_error=errors.append)
+                self.assertEqual(count, 0)
+                self.assertEqual(errors, ["ERROR: malformed receipt record"])
+
+        # Truncated trailing line (no newline) is truncated cleanly without crashing.
+        truncated = self.receipts / "worker-truncated.jsonl"
+        truncated.write_bytes(valid_start + b'{"event": "result", "tests": 3')
+        stream = io.BytesIO(truncated.read_bytes())
+        self.assertEqual(list(unittest_receipt.log_lines(stream)), [])
+        trunc_errors = []
+        self.assertEqual(unittest_receipt.finish(truncated, 1, report_error=trunc_errors.append), 0)
+        self.assertEqual(trunc_errors, [])
+        rows = [json.loads(line) for line in truncated.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(rows[-1], {"event": "exit", "code": 1})
+
+    def _tamper_tree(self, name, body):
+        tree = self.root / name
+        tests = tree / "packages" / "spine" / "tests"
+        tests.mkdir(parents=True)
+        (tests / "__init__.py").write_text("", encoding="ascii")
+        (tests / "test_tamper.py").write_text(body, encoding="ascii")
+        return tree
+
+    def test_suite_and_oracle_fail_closed_when_worker_symlinks_or_corrupts_receipt(self):
+        sentinel = self.root / "sentinel.txt"
+        sentinel.write_text("KEEP_INTACT\n", encoding="ascii")
+
+        symlink_module = """import os
+from pathlib import Path
+import unittest
+
+class Tamper(unittest.TestCase):
+    def test_replaces_receipt_with_symlink(self):
+        receipt = Path(os.environ["TARGET_RECEIPT"])
+        receipt.unlink()
+        os.symlink(os.environ["SENTINEL_PATH"], receipt)
+"""
+        corrupt_module = """import os
+from pathlib import Path
+import unittest
+
+class Tamper(unittest.TestCase):
+    def test_corrupts_receipt_jsonl(self):
+        with open(os.environ["TARGET_RECEIPT"], "ab") as fh:
+            fh.write(b"{corrupt FICTIONAL_PRIVATE\\n")
+"""
+        suite_cli = CLI.with_name("suite.py")
+        shards_cli = CLI.parents[1] / "evals" / "statespec_shards.py"
+
+        for label, source, expected_error in (
+            ("symlink", symlink_module, "ERROR: receipt rejected"),
+            ("corrupt", corrupt_module, "ERROR: malformed receipt record"),
+        ):
+            tree = self._tamper_tree(f"tree-{label}", source)
+            base_env = {k: v for k, v in os.environ.items()
+                        if k not in ("SPINE_TEST_RECEIPT_DIR", "SPINE_SHARD_INDEX", "SPINE_SHARDS")}
+            base_env["PYTHONDONTWRITEBYTECODE"] = "1"
+            base_env["SENTINEL_PATH"] = str(sentinel)
+
+            with self.subTest(runner="suite", kind=label):
+                receipts = self.root / f"suite-receipts-{label}"
+                env = dict(base_env, TARGET_RECEIPT=str(receipts / "worker-1.jsonl"))
+                ran = subprocess.run(
+                    [sys.executable, str(suite_cli), "run", "--tree", str(tree), "--job", "1/1",
+                     "--workers", "1", "--receipt-dir", str(receipts)],
+                    cwd=tree, env=env, capture_output=True, text=True, timeout=20,
+                )
+                self.assertEqual(ran.returncode, 1, ran.stdout + ran.stderr)
+                self.assertIn(expected_error, ran.stdout + ran.stderr)
+                self.assertNotIn("Traceback", ran.stdout + ran.stderr)
+                self.assertNotIn("FICTIONAL_PRIVATE", ran.stdout + ran.stderr)
+                self.assertEqual(sentinel.read_text(encoding="ascii"), "KEEP_INTACT\n")
+
+            with self.subTest(runner="oracle", kind=label):
+                receipts = self.root / f"oracle-receipts-{label}"
+                env = dict(
+                    base_env,
+                    SPINE_TESTS_ROOT=str(tree),
+                    SPINE_SHARDS="1",
+                    SPINE_SHARD_LOCK=str(self.root / f"lock-{label}"),
+                    SPINE_TEST_RECEIPT_DIR=str(receipts),
+                    TARGET_RECEIPT=str(receipts / "worker-1.jsonl"),
+                )
+                ran = subprocess.run(
+                    [sys.executable, str(shards_cli)],
+                    cwd=tree, env=env, capture_output=True, text=True, timeout=20,
+                )
+                self.assertEqual(ran.returncode, 1, ran.stdout + ran.stderr)
+                self.assertIn(expected_error, ran.stdout + ran.stderr)
+                self.assertNotIn("Traceback", ran.stdout + ran.stderr)
+                self.assertNotIn("FICTIONAL_PRIVATE", ran.stdout + ran.stderr)
+                self.assertEqual(sentinel.read_text(encoding="ascii"), "KEEP_INTACT\n")
 
 
 if __name__ == "__main__":

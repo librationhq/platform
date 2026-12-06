@@ -8,10 +8,12 @@ a module start may enclose teardown of the preceding module. A module_end
 closes its matching start. A result or exit closes all activity.
 """
 from contextlib import contextmanager, nullcontext
+import errno
 import json
 import os
 from pathlib import Path
 import re
+import stat
 import sys
 import unittest
 
@@ -19,22 +21,86 @@ _SOURCE = re.compile(r"[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*[.]py")
 _BOOTSTRAP = "import runpy, sys; runpy.run_path(sys.argv.pop(1), run_name='__main__')"
 _OUTCOMES = ("ok", "skipped", "expected failure")
 _FAILURE_LABELS = {"assertion": "FAIL", "error": "ERROR", "unexpected_success": "UNEXPECTED SUCCESS"}
+_EVENTS = frozenset({"start", "module", "module_end", "failure", "result", "exit"})
+
+
+def open_regular(path, mode="rb"):
+    """Open an existing regular file without following symlinks or blocking on FIFOs."""
+    flags_by_mode = {
+        "rb": os.O_RDONLY,
+        "r+b": os.O_RDWR,
+        "ab": os.O_WRONLY | os.O_APPEND,
+    }
+    if mode not in flags_by_mode:
+        raise ValueError(f"unsupported mode: {mode!r}")
+    flags = (flags_by_mode[mode]
+             | getattr(os, "O_NOFOLLOW", 0)
+             | getattr(os, "O_NONBLOCK", 0)
+             | getattr(os, "O_BINARY", 0))
+    fd = os.open(os.fspath(path), flags)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise OSError(errno.EINVAL, "not a regular file", os.fspath(path))
+        if hasattr(os, "set_blocking"):
+            os.set_blocking(fd, True)
+    except BaseException:
+        os.close(fd)
+        raise
+    return os.fdopen(fd, mode)
+
+
+def _parse_event(line):
+    try:
+        event = json.loads(line.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError, RecursionError):
+        return None
+    if type(event) is not dict:
+        return None
+    kind = event.get("event")
+    if not isinstance(kind, str) or kind not in _EVENTS:
+        return None
+    if kind == "start":
+        if type(event.get("worker")) is not int or not isinstance(event.get("modules"), list):
+            return None
+    elif kind in ("module", "module_end"):
+        if "module" not in event or not isinstance(event.get("phase"), str):
+            return None
+    elif kind == "failure":
+        failure_kind = event.get("kind")
+        if (not isinstance(failure_kind, str) or failure_kind not in _FAILURE_LABELS
+                or "assertion" not in event or "test" not in event):
+            return None
+    elif kind == "result":
+        if type(event.get("tests")) is not int or event["tests"] < 0 or type(event.get("success")) is not bool:
+            return None
+    elif kind == "exit":
+        if type(event.get("code")) is not int:
+            return None
+    return event
 
 
 def log_lines(stream, *, failures_only=False):
     """Render only completed outer result events, with no child prose."""
     while True:
-        offset = stream.tell()
-        line = stream.readline()
-        if not line.endswith(b"\n"):
-            stream.seek(offset)
+        try:
+            offset = stream.tell()
+            line = stream.readline()
+        except OSError:
+            yield "ERROR: malformed receipt (unreadable stream)"
             return
-        event = json.loads(line)
+        if not line.endswith(b"\n"):
+            try:
+                stream.seek(offset)
+            except OSError:
+                yield "ERROR: malformed receipt (unreadable stream)"
+            return
+        event = _parse_event(line)
+        if event is None:
+            yield "ERROR: malformed receipt record"
+            return
         name = _name(event.get("test"))
         if event["event"] == "failure":
             kind = event["kind"]
-            if kind not in _FAILURE_LABELS:
-                continue
             module = _name(event.get("module"))
             label = f"{name.rsplit('.', 1)[-1]} ({name})" if name else module or "outer fixture or loader"
             site = event["assertion"]
@@ -45,7 +111,7 @@ def log_lines(stream, *, failures_only=False):
             yield f"{_FAILURE_LABELS[kind]}: {label}"
         elif not failures_only and event["event"] == "module_end" and name is not None:
             outcome = event.get("outcome")
-            if outcome in _OUTCOMES:
+            if isinstance(outcome, str) and outcome in _OUTCOMES:
                 yield f"{name.rsplit('.', 1)[-1]} ({name}) ... {outcome}"
 
 
@@ -115,7 +181,11 @@ def prepare(directory, lanes, started_at):
 
 
 def begin(path, worker, modules):
-    with path.open("xb") as stream:
+    flags = (os.O_WRONLY | os.O_CREAT | os.O_EXCL
+             | getattr(os, "O_NOFOLLOW", 0)
+             | getattr(os, "O_BINARY", 0))
+    fd = os.open(os.fspath(path), flags, 0o600)
+    with os.fdopen(fd, "wb") as stream:
         _write(stream, "start", worker=worker, modules=[_name(module) for module in modules])
 
 
@@ -134,30 +204,40 @@ def _active_case(active, offset, stopped):
     return _name(line[1 + len(prefix):-1].decode("utf-8", errors="replace"))
 
 
-def finish(path, code, *, active=None, report_interruption=None):
+def finish(path, code, *, active=None, report_interruption=None, report_error=None):
     """Append the exit, report any interrupted test, and return the observed count."""
+    error_sink = report_interruption if report_error is None else report_error
     tests, active_test, stopped = 0, None, False
-    with path.open("r+b") as stream:
-        complete = 0
-        for line in stream:
-            if not line.endswith(b"\n"):
-                # Only complete events survive an interruption.
-                stream.truncate(complete)
-                stream.seek(complete)
-                break
-            complete += len(line)
-            row = json.loads(line)
-            kind = row["event"]
-            if kind == "result":
-                tests = row["tests"]
-                active_test = None
-            elif active is not None and report_interruption is not None:
-                if kind == "module":
-                    active_test = (row["module"], complete - len(line)) if row["phase"] == "test" else None
-                    stopped = False
-                elif kind == "module_end":
-                    stopped = True
-        _write(stream, "exit", code=code)
+    try:
+        with open_regular(path, "r+b") as stream:
+            complete = 0
+            for line in stream:
+                if not line.endswith(b"\n"):
+                    # Only complete events survive an interruption.
+                    stream.truncate(complete)
+                    stream.seek(complete)
+                    break
+                complete += len(line)
+                row = _parse_event(line)
+                if row is None:
+                    if error_sink is not None:
+                        error_sink("ERROR: malformed receipt record")
+                    return 0
+                kind = row["event"]
+                if kind == "result":
+                    tests = row["tests"]
+                    active_test = None
+                elif active is not None and report_interruption is not None:
+                    if kind == "module":
+                        active_test = (row["module"], complete - len(line)) if row["phase"] == "test" else None
+                        stopped = False
+                    elif kind == "module_end":
+                        stopped = True
+            _write(stream, "exit", code=code)
+    except OSError:
+        if error_sink is not None:
+            error_sink("ERROR: receipt rejected (not a regular file or unreadable)")
+        return 0
     if active_test is not None:
         module, offset = active_test
         case = _active_case(active, offset, stopped)
@@ -168,7 +248,7 @@ def finish(path, code, *, active=None, report_interruption=None):
 
 def run(path, args, *, active=None, loader_base=unittest.TestLoader):
     tree = Path.cwd().resolve()
-    with Path(path).open("ab") as stream:
+    with open_regular(path, "ab") as stream:
         def record(event, **fields):
             _write(stream, event, **fields)
 

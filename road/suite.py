@@ -139,7 +139,7 @@ def _can_split_ladder(tree):
     """Only the qualified module can split. Let each worker import its tests in its own environment."""
     path = os.path.join(tree, TESTS, HANDOFF + ".py")
     try:
-        with open(path, "rb") as fh:
+        with unittest_receipt.open_regular(path, "rb") as fh:
             return hashlib.file_digest(fh, "sha256").hexdigest() == HANDOFF_SHA256
     except OSError:
         return False  # let the ordinary unittest invocation report its original error
@@ -241,7 +241,7 @@ def run_group(tree, modules, worker=1, echo="", receipt_dir=None):
             receipt = receipt_dir / f"worker-{worker}.jsonl"
             unittest_receipt.begin(receipt, worker, receipt_modules)
             if echo is not None:
-                progress = resources.enter_context(receipt.open("rb"))
+                progress = resources.enter_context(unittest_receipt.open_regular(receipt, "rb"))
                 if os.name == "posix":
                     # The worker receives its own anonymous file, outside the receipt manifest.
                     try:
@@ -285,8 +285,21 @@ def run_group(tree, modules, worker=1, echo="", receipt_dir=None):
             for observed in unittest_receipt.log_lines(progress):
                 print(echo + observed, flush=True)
         if receipt is not None:
-            report = (lambda line: print(echo + line, flush=True)) if active is not None else None
-            ran = unittest_receipt.finish(receipt, code, active=active, report_interruption=report)
+            report = (lambda line: print(echo + line, flush=True)) if echo is not None else None
+            receipt_errors = []
+
+            def on_error(line):
+                receipt_errors.append(line)
+                if report is not None:
+                    report(line)
+
+            ran = unittest_receipt.finish(
+                receipt, code, active=active,
+                report_interruption=report if active is not None else None,
+                report_error=on_error,
+            )
+            if receipt_errors:
+                code = code or 1
     return code, ran, per, kept
 
 
@@ -325,11 +338,11 @@ def image(tree):
     """Read the test helper's database image with the protected guest's source reader."""
     reader = runpy.run_path(os.path.join(HERE, "runner", "guest-image", "database_image.py"))
     path = os.path.join(tree, TESTS, HELPER + ".py")
-    with open(path, "rb") as fh:
-        try:
+    try:
+        with unittest_receipt.open_regular(path, "rb") as fh:
             return reader["database_ref"](fh.read())
-        except ValueError as exc:
-            raise SystemExit(f"suite: {path}: {exc}") from None
+    except (OSError, ValueError) as exc:
+        raise SystemExit(f"suite: {path}: {exc}") from None
 
 
 def oracle_rows(tree):

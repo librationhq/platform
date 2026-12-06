@@ -495,14 +495,23 @@ def run_shard(worker: int, modules: list[str], receipt_dir: pathlib.Path | None 
     seconds = time.monotonic() - started
     if receipt is None:
         count = sum(int(m) for m in _RAN.findall(out + err))
+        returncode = proc.returncode
     else:
-        count = unittest_receipt.finish(receipt, proc.returncode)
+        receipt_errors = []
+        count = unittest_receipt.finish(receipt, proc.returncode, report_error=receipt_errors.append)
         out, err = "", ""
-        if proc.returncode:
-            with receipt.open("rb") as stream:
-                tail = deque(unittest_receipt.log_lines(stream, failures_only=True), maxlen=25)
-            err = "\n".join(tail) if tail else "No outer failure was recorded before the worker exited."
-    done = subprocess.CompletedProcess(proc.args, proc.returncode, out, err)
+        returncode = proc.returncode
+        if receipt_errors:
+            returncode = returncode or 1
+            err = "\n".join(receipt_errors)
+        elif returncode:
+            try:
+                with unittest_receipt.open_regular(receipt, "rb") as stream:
+                    tail = deque(unittest_receipt.log_lines(stream, failures_only=True), maxlen=25)
+                err = "\n".join(tail) if tail else "No outer failure was recorded before the worker exited."
+            except OSError:
+                err = "ERROR: receipt rejected (not a regular file or unreadable)"
+    done = subprocess.CompletedProcess(proc.args, returncode, out, err)
     return worker, modules, done, seconds, count
 
 
