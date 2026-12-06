@@ -3,16 +3,18 @@
 Every product ruling of the founder in `PRODUCT_RULINGS.md` must declare an
 explicit status under the ruling:
 
-- `kept by:` / `kept by (...):` naming at least one real, existing test file
-  (and, where cited, real AST-verified non-skipped Python classes/methods/
-  functions or lexed active Vitest test blocks/titles);
+- `kept by:` / `kept by (...):` naming at least one real, collected, active
+  test file (and, where cited, real AST-verified non-skipped Python TestCase
+  classes/methods or TypeScript-AST-verified active Vitest tests/titles);
 - `OWED:` with a substantive non-placeholder reason (any partial or
   parenthetical test file or symbol mentioned on that status line is still
   verified on disk/AST); or
 - `replaced:` with a substantive reason (for a superseded ruling shown only
   for historical continuity).
 
-Fail-closed by design, zero database dependency, standard library only.
+Fail-closed by design, zero database dependency, Python standard library plus
+the repository's TypeScript compiler (`web/node_modules/typescript`) run via a
+single persistent `atexit`-cleaned Node worker for exact TSX AST parsing.
 
 Pre-existing stale citations in `PRODUCT_RULINGS.md` (strictly read-only to
 this test; founder-ruled WALL-WORDS document):
@@ -28,20 +30,23 @@ this test; founder-ruled WALL-WORDS document):
 from __future__ import annotations
 
 import ast
+import atexit
 import dataclasses
+import json
 import pathlib
 import re
+import subprocess
 import tempfile
 import unittest
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
 PRODUCT_RULINGS_PATH = REPO_ROOT / "PRODUCT_RULINGS.md"
+TYPESCRIPT_MODULE_PATH = REPO_ROOT / "web" / "node_modules" / "typescript"
 
-#: Specific test roots searched when a status line cites a bare test filename
-#: (e.g. `test_appeals.py` or `Holds.test.tsx`). Explicit repo-relative paths
-#: are resolved directly against `repo_root`.
-PYTHON_TEST_ROOTS = ("packages/spine/tests", "road", "evals")
-WEB_TEST_ROOTS = ("web/src",)
+#: Exact collected test roots aligned with `road/suite.py` (flat top-level
+#: `packages/spine/tests/test*.py`), `road/test_*.py`, `evals/test_*.py`, and
+#: `web/vitest.config.ts` (`include: ['src/**/*.test.tsx']`).
+WEB_TEST_ROOT = "web/src"
 
 #: Exact, non-expanding ceiling for pre-existing stale citations in
 #: `PRODUCT_RULINGS.md` (keyed by `(ruling_id, cited_file)` and restricted to
@@ -54,36 +59,42 @@ PREEXISTING_STALE_CITATIONS: frozenset[tuple[str, str]] = frozenset(
     }
 )
 
+_BEGIN_MARKER_RE = re.compile(r"<!--\s*BEGIN\b")
+_END_MARKER_RE = re.compile(r"<!--\s*END\b")
 _BEGIN_ONLY_RE = re.compile(r"^[ ]{0,3}<!--\s*BEGIN\b(?:(?!-->).)*-->[ \t]*$")
 _END_ONLY_RE = re.compile(r"^[ ]{0,3}<!--\s*END\b(?:(?!-->).)*-->[ \t]*$")
 _SINGLE_LINE_VERBATIM_RE = re.compile(
-    r"^[ ]{0,3}<!--\s*BEGIN\b(?:(?!-->).)*-->.*<!--\s*END\b(?:(?!-->).)*-->[ \t]*$"
+    r"^[ ]{0,3}<!--\s*BEGIN\b(?:(?!-->).)*-->(?:(?!<!--\s*(?:BEGIN|END)\b).)*<!--\s*END\b(?:(?!-->).)*-->[ \t]*$"
 )
 _ANY_VERBATIM_MARKER_RE = re.compile(r"<!--\s*(?:BEGIN|END)\b")
+_HTML_COMMENT_INLINE_RE = re.compile(r"<!--(?:(?!-->).)*-->")
 _FENCE_OPEN_RE = re.compile(r"^[ ]{0,3}(`{3,}|~{3,})(.*)$")
 _FENCE_CLOSE_RE = re.compile(r"^[ ]{0,3}(`{3,}|~{3,})[ \t]*$")
 
 #: Ruling headers: `**...**` (including nested `*italic*`), optional list marker
 #: `- **...**` / `* **...**` / `1. **...**`, or `## ` / `### ` subheadings
-#: outside verbatim and fenced code blocks.
+#: outside verbatim, HTML comment, and fenced code blocks.
 _BOLD_HEADER_RE = re.compile(
     r"^[ ]{0,3}(?:(?:[-*+]|\d+\.)\s+)?\*\*((?:[^*]|\*(?!\*))+?)\*\*(.*)$"
 )
-_SUBHEADING_RE = re.compile(r"^[ ]{0,3}#{2,3}\s+(.+?)\s*$")
-_STATUS_KEPT_RE = re.compile(r"^[ ]{0,3}kept by(?:\s*\([^)]*\))?:\s*(.*)$")
+_SUBHEADING_RE = re.compile(r"^[ ]{0,3}#{2,6}\s+(.+?)\s*$")
+_INVISIBLE_PREFIX_RE = re.compile(r"^[\u200b\u200c\u200d\ufeff\u2060]+")
+_STATUS_KEPT_RE = re.compile(r"^[ ]{0,3}kept by(?P<reading>\s*\([^)]*\))?:\s*(?P<body>.*)$")
 _STATUS_OWED_RE = re.compile(r"^[ ]{0,3}OWED:\s*(.*)$")
 _STATUS_REPLACED_RE = re.compile(r"^[ ]{0,3}replaced:\s*(.*)$")
 _NON_CONTINUATION_RE = re.compile(r"^[ ]{0,3}changed by:\s*")
 
 _PLACEHOLDER_REASONS = frozenset({"", "tbd", "n/a", "na", "todo", "none"})
+_IDENT_PART_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 _MD_LINK_RE = re.compile(r"\[([^\]]+)\]\(([^)\s]+)\)")
 _PY_FILE_RE = re.compile(
     r"(?<![\w./-])"
     r"(?P<path>(?:(?:\.\./|/)+[\w./-]*|[\w./-]+/)?[\w-]+\.py)"
     r"(?P<close_bt>`)?"
-    r"(?:(?P<colons>::(?P<colon_sym>[^\s,;|`)\]]*))|"
-    r"\s+(?P<sym_open_bt>`)?(?P<space_sym>[A-Za-z_][\w]*(?:(?:::|\.)[A-Za-z0-9_.:]*)*)(?P<sym_close_bt>`)?)?"
+    r"(?:(?P<colons>::(?P<colon_sym>[^\s,;|`)\]]*))"
+    r"|(?P<bad_attach>(?::(?!:)|\.(?=[A-Za-z_]))[^\s,;|`)\]]*)"
+    r"|\s+(?P<sym_open_bt>`)?(?P<space_sym>[A-Za-z_][\w]*(?:(?:::|\.)[A-Za-z0-9_.:]*)*)(?P<sym_close_bt>`)?)?"
 )
 _WEB_FILE_RE = re.compile(
     r"(?<![\w./-])"
@@ -100,33 +111,471 @@ _CHAINED_SYM_RE = re.compile(
     r"|(?P<bare_sym>test_[A-Za-z0-9_]+|[A-Z][a-z0-9_]+[A-Z][A-Za-z0-9_]*)"
     r")"
 )
+_ANY_QUALIFIED_SYM_RE = re.compile(
+    r"(?<![\w./-])(?P<sym>[A-Za-z_][A-Za-z0-9_]*(?:(?:::|\.)[A-Za-z0-9_.:]*)+)(?![\w-])"
+)
 
-_REGEX_PREV_KEYWORDS = frozenset(
-    {
-        "return",
-        "throw",
-        "case",
-        "in",
-        "of",
-        "typeof",
-        "void",
-        "delete",
-        "new",
-        "yield",
-        "await",
-        "else",
-        "do",
-        "export",
-        "default",
+#: Exact documented non-citation annotations allowed on `kept by:` lines.
+_KEPT_BY_ALLOWED_ANNOTATIONS_RE = re.compile(
+    r"\(\+\d+\s+more\)"
+    r"|\(module text\)"
+    r"|\[cited in module text only\]"
+    r"|\[some give the number without its date;[^\]]*\]"
+)
+_KEPT_BY_READING_NOTE_RE = re.compile(r"\(the whole behaviour, by its name:[^)]*\)")
+
+_MIN_WEB_TITLE_PREFIX_LEN = 6
+
+#: Persistent Node script using `web/node_modules/typescript` (TSX AST compiler API)
+#: to inspect Vitest files with exact JSX, template, comment, option-object,
+#: `.only`, empty `.each([])`, and runtime `ctx.skip()` semantics.
+_TS_VITEST_WORKER_JS = r"""
+const readline = require('readline');
+const ts = require(process.argv[1]);
+
+const ROOTS = new Set(['it', 'test', 'describe', 'suite']);
+const TEST_ROOTS = new Set(['it', 'test']);
+const SUITE_ROOTS = new Set(['describe', 'suite']);
+const ACTIVE_TEST_MODS = new Set(['each', 'for', 'concurrent', 'sequential']);
+const SKIP_SUITE_MODS = new Set(['skip', 'todo', 'fails', 'skipIf', 'runIf']);
+const INACTIVE_OPTION_KEYS = new Set(['skip', 'todo', 'fails']);
+
+function unwrapParens(node) {
+  let cur = node;
+  while (cur && (ts.isParenthesizedExpression(cur) || ts.isAsExpression(cur)
+         || ts.isSatisfiesExpression(cur) || ts.isNonNullExpression(cur))) {
+    cur = cur.expression;
+  }
+  return cur;
+}
+
+function parseVitestChain(expr) {
+  // Returns { rootName, mods, curriedCalls } if `expr` is a direct Vitest API
+  // chain starting from an unqualified Identifier in ROOTS, else null.
+  const mods = [];
+  const curriedCalls = [];
+  let cur = unwrapParens(expr);
+  while (cur) {
+    if (ts.isIdentifier(cur)) {
+      if (ROOTS.has(cur.text)) {
+        mods.reverse();
+        curriedCalls.reverse();
+        return { rootName: cur.text, mods, curriedCalls };
+      }
+      return null;
     }
-)
-_STMT_COND_KEYWORDS = frozenset({"if", "while", "for", "with"})
-_REGEX_PREV_NO_START = frozenset({")", "]", "++", "--"})
-_VITEST_DISALLOWED_PREV_KEYWORDS = frozenset(
-    {"function", "class", "const", "let", "var", "import", "export"}
-)
-_VITEST_ACTIVE_MODIFIERS = frozenset({"only", "each", "for", "concurrent", "sequential"})
-_VITEST_SKIP_SUITE_MODIFIERS = frozenset({"skip", "skipIf", "todo", "fails", "runIf"})
+    if (ts.isPropertyAccessExpression(cur)) {
+      mods.push(cur.name.text);
+      cur = unwrapParens(cur.expression);
+      continue;
+    }
+    if (ts.isCallExpression(cur)) {
+      curriedCalls.push({ kind: 'call', args: Array.from(cur.arguments) });
+      cur = unwrapParens(cur.expression);
+      continue;
+    }
+    if (ts.isTaggedTemplateExpression(cur)) {
+      curriedCalls.push({ kind: 'template', template: cur.template });
+      cur = unwrapParens(cur.tag);
+      continue;
+    }
+    return null;
+  }
+  return null;
+}
+
+function isContinuationOfVitestCall(callNode) {
+  // True if `callNode` is an inner curried step of a larger Vitest chain like
+  // `it.each([...])('title', fn)` or `describe.skipIf(c).each([...])('s', fn)`.
+  let p = callNode.parent;
+  while (p && (ts.isParenthesizedExpression(p) || ts.isNonNullExpression(p))) {
+    p = p.parent;
+  }
+  if (!p) return false;
+  if (ts.isCallExpression(p) && unwrapParens(p.expression) === callNode) return true;
+  if (ts.isTaggedTemplateExpression(p) && unwrapParens(p.tag) === callNode) return true;
+  if (ts.isPropertyAccessExpression(p) && unwrapParens(p.expression) === callNode) return true;
+  return false;
+}
+
+function isEmptyTableArg(curried) {
+  if (curried.kind === 'call') {
+    if (curried.args.length === 1) {
+      const arg = unwrapParens(curried.args[0]);
+      if (ts.isArrayLiteralExpression(arg) && arg.elements.length === 0) {
+        return true;
+      }
+    }
+    return false;
+  }
+  if (curried.kind === 'template') {
+    const tpl = curried.template;
+    if (ts.isNoSubstitutionTemplateLiteral(tpl)) {
+      const nonEmptyLines = tpl.text.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      return nonEmptyLines.length <= 1;
+    }
+    return false;
+  }
+  return false;
+}
+
+function extractTitle(node) {
+  const cur = unwrapParens(node);
+  if (!cur) return { text: '', hasExpr: false, valid: false };
+  if (ts.isStringLiteral(cur) || ts.isNoSubstitutionTemplateLiteral(cur)) {
+    return { text: cur.text, hasExpr: false, valid: true };
+  }
+  if (ts.isTemplateExpression(cur)) {
+    let text = cur.head.text;
+    for (const span of cur.templateSpans) {
+      text += span.literal.text;
+    }
+    return { text, hasExpr: true, valid: true };
+  }
+  if (ts.isBinaryExpression(cur) && cur.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+    const left = extractTitle(cur.left);
+    const right = extractTitle(cur.right);
+    if (left.valid && right.valid) {
+      return { text: left.text + right.text, hasExpr: left.hasExpr || right.hasExpr, valid: true };
+    }
+  }
+  return { text: '', hasExpr: false, valid: false };
+}
+
+function isCallableArg(node) {
+  const cur = unwrapParens(node);
+  if (!cur) return false;
+  if (ts.isArrowFunction(cur) || ts.isFunctionExpression(cur)) return true;
+  if (cur.kind === ts.SyntaxKind.UndefinedKeyword || cur.kind === ts.SyntaxKind.NullKeyword) return false;
+  if (ts.isIdentifier(cur) && cur.text === 'undefined') return false;
+  if (ts.isObjectLiteralExpression(cur) || ts.isArrayLiteralExpression(cur)) return false;
+  if (ts.isNumericLiteral(cur) || ts.isStringLiteral(cur) || ts.isNoSubstitutionTemplateLiteral(cur)
+      || cur.kind === ts.SyntaxKind.TrueKeyword || cur.kind === ts.SyntaxKind.FalseKeyword) {
+    return false;
+  }
+  return true;
+}
+
+function hasUnconditionalCtxSkip(fnNode) {
+  const cur = unwrapParens(fnNode);
+  if (!cur || (!ts.isArrowFunction(cur) && !ts.isFunctionExpression(cur))) return false;
+  if (!cur.parameters || cur.parameters.length === 0) return false;
+  const param = cur.parameters[0];
+  let ctxIdent = null;
+  let destructuredSkip = null;
+  if (ts.isIdentifier(param.name)) {
+    ctxIdent = param.name.text;
+  } else if (ts.isObjectBindingPattern(param.name)) {
+    for (const elem of param.name.elements) {
+      const propName = elem.propertyName
+        ? (ts.isIdentifier(elem.propertyName) || ts.isStringLiteral(elem.propertyName) ? elem.propertyName.text : null)
+        : (ts.isIdentifier(elem.name) ? elem.name.text : null);
+      if (propName === 'skip' && ts.isIdentifier(elem.name)) {
+        destructuredSkip = elem.name.text;
+      }
+    }
+  }
+  if (!ctxIdent && !destructuredSkip) return false;
+
+  function isSkipCall(expr) {
+    const u = unwrapParens(expr);
+    if (!u || !ts.isCallExpression(u)) return false;
+    const callee = unwrapParens(u.expression);
+    if (ctxIdent && ts.isPropertyAccessExpression(callee)
+        && ts.isIdentifier(unwrapParens(callee.expression))
+        && unwrapParens(callee.expression).text === ctxIdent
+        && callee.name.text === 'skip') {
+      return true;
+    }
+    if (destructuredSkip && ts.isIdentifier(callee) && callee.text === destructuredSkip) {
+      return true;
+    }
+    return false;
+  }
+
+  if (!ts.isBlock(cur.body)) {
+    return isSkipCall(cur.body);
+  }
+  for (const stmt of cur.body.statements) {
+    if (ts.isExpressionStatement(stmt) && isSkipCall(stmt.expression)) return true;
+    if (ts.isReturnStatement(stmt) && stmt.expression && isSkipCall(stmt.expression)) return true;
+  }
+  return false;
+}
+
+function inspectOptions(optNode) {
+  let hasOnly = false;
+  let inactive = false;
+  for (const prop of optNode.properties) {
+    if (!ts.isPropertyAssignment(prop) && !ts.isShorthandPropertyAssignment(prop)) {
+      inactive = true;
+      continue;
+    }
+    const nameNode = prop.name;
+    const key = (ts.isIdentifier(nameNode) || ts.isStringLiteral(nameNode)) ? nameNode.text : null;
+    if (key === null) {
+      inactive = true;
+      continue;
+    }
+    const init = ts.isPropertyAssignment(prop) ? unwrapParens(prop.initializer) : null;
+    const isFalse = init !== null && init.kind === ts.SyntaxKind.FalseKeyword;
+    if (key === 'only' && !isFalse) {
+      hasOnly = true;
+    } else if (INACTIVE_OPTION_KEYS.has(key) && !isFalse) {
+      inactive = true;
+    } else if (key === 'tags') {
+      inactive = true;
+    }
+  }
+  return { hasOnly, inactive };
+}
+
+function inspectSource(source, filename) {
+  const sf = ts.createSourceFile(filename || 'test.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  if (sf.parseDiagnostics && sf.parseDiagnostics.length > 0) {
+    const d = sf.parseDiagnostics[0];
+    const msg = ts.flattenDiagnosticMessageText(d.messageText, ' ');
+    return { parse_error: msg, has_active: false, has_only: false, only_forms: [], active_titles: [] };
+  }
+
+  let hasActive = false;
+  let hasOnly = false;
+  const onlyForms = [];
+  const activeTitles = [];
+
+  // Track top-level/local non-vitest declarations that shadow `it`/`test`/`describe`/`suite`.
+  const shadowedRoots = new Set();
+  for (const stmt of sf.statements) {
+    if (ts.isFunctionDeclaration(stmt) && stmt.name && ROOTS.has(stmt.name.text)) {
+      shadowedRoots.add(stmt.name.text);
+    } else if (ts.isVariableStatement(stmt)) {
+      const isDeclare = stmt.modifiers && stmt.modifiers.some(m => m.kind === ts.SyntaxKind.DeclareKeyword);
+      if (!isDeclare) {
+        for (const decl of stmt.declarationList.declarations) {
+          if (ts.isIdentifier(decl.name) && ROOTS.has(decl.name.text)) {
+            shadowedRoots.add(decl.name.text);
+          }
+        }
+      }
+    } else if (ts.isImportDeclaration(stmt) && stmt.importClause) {
+      const spec = stmt.moduleSpecifier && ts.isStringLiteral(stmt.moduleSpecifier) ? stmt.moduleSpecifier.text : '';
+      if (spec !== 'vitest' && spec !== 'vitest/suite' && spec !== '@vitest/runner') {
+        if (stmt.importClause.name && ROOTS.has(stmt.importClause.name.text)) {
+          shadowedRoots.add(stmt.importClause.name.text);
+        }
+        const nb = stmt.importClause.namedBindings;
+        if (nb && ts.isNamedImports(nb)) {
+          for (const el of nb.elements) {
+            if (ROOTS.has(el.name.text)) shadowedRoots.add(el.name.text);
+          }
+        }
+      }
+    }
+  }
+
+  function scanOnlyOnly(node) {
+    if (ts.isCallExpression(node) && !isContinuationOfVitestCall(node)) {
+      const chain = parseVitestChain(node.expression);
+      if (chain && !shadowedRoots.has(chain.rootName)) {
+        if (chain.mods.includes('only')) {
+          hasOnly = true;
+          onlyForms.push(`${chain.rootName}.${chain.mods.join('.')}`);
+        }
+        const args = node.arguments;
+        if (args.length >= 2 && ts.isObjectLiteralExpression(unwrapParens(args[1]))) {
+          const optRes = inspectOptions(unwrapParens(args[1]));
+          if (optRes.hasOnly) {
+            hasOnly = true;
+            onlyForms.push(`${chain.rootName}({ only: true })`);
+          }
+        }
+      }
+    }
+    ts.forEachChild(node, scanOnlyOnly);
+  }
+
+  function visit(node, skippedDepth) {
+    if (ts.isTypeNode(node)) return;
+    if (ts.isCallExpression(node) && !isContinuationOfVitestCall(node)) {
+      const chain = parseVitestChain(node.expression);
+      if (chain && !shadowedRoots.has(chain.rootName)) {
+        const { rootName, mods, curriedCalls } = chain;
+        if (mods.includes('only')) {
+          hasOnly = true;
+          onlyForms.push(`${rootName}.${mods.join('.')}`);
+        }
+        const args = Array.from(node.arguments);
+        let optionsNode = null;
+        let fnNode = null;
+        if (args.length >= 2 && ts.isObjectLiteralExpression(unwrapParens(args[1]))) {
+          optionsNode = unwrapParens(args[1]);
+          fnNode = args.length >= 3 ? args[2] : null;
+        } else {
+          fnNode = args.length >= 2 ? args[1] : null;
+        }
+        let optionInactive = false;
+        if (optionsNode) {
+          const optRes = inspectOptions(optionsNode);
+          if (optRes.hasOnly) {
+            hasOnly = true;
+            onlyForms.push(`${rootName}({ only: true })`);
+          }
+          optionInactive = optRes.inactive;
+        }
+        const emptyTable = (mods.includes('each') || mods.includes('for'))
+          && curriedCalls.some(isEmptyTableArg);
+        const callable = isCallableArg(fnNode);
+
+        if (SUITE_ROOTS.has(rootName)) {
+          const suiteSkipped = skippedDepth > 0 || emptyTable || optionInactive || !callable
+            || mods.some(m => SKIP_SUITE_MODS.has(m));
+          const nextDepth = suiteSkipped ? skippedDepth + 1 : skippedDepth;
+          for (const a of args) {
+            visit(a, nextDepth);
+          }
+          return;
+        }
+
+        if (TEST_ROOTS.has(rootName)) {
+          const ctxSkipped = callable && hasUnconditionalCtxSkip(fnNode);
+          const modsAllowed = mods.every(m => ACTIVE_TEST_MODS.has(m));
+          if (skippedDepth === 0 && !emptyTable && !optionInactive && callable && !ctxSkipped && modsAllowed) {
+            const titleInfo = args.length >= 1 ? extractTitle(args[0]) : { text: '', hasExpr: false, valid: false };
+            if (titleInfo.valid && (titleInfo.text.trim().length > 0 || titleInfo.hasExpr)) {
+              hasActive = true;
+              if (titleInfo.text.trim().length > 0) {
+                activeTitles.push(titleInfo.text);
+              }
+            }
+          }
+          if (fnNode) scanOnlyOnly(fnNode);
+          return;
+        }
+      }
+    }
+    ts.forEachChild(node, child => visit(child, skippedDepth));
+  }
+
+  visit(sf, 0);
+  return {
+    parse_error: null,
+    has_active: hasActive,
+    has_only: hasOnly,
+    only_forms: onlyForms,
+    active_titles: activeTitles,
+  };
+}
+
+const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
+rl.on('line', (line) => {
+  if (!line.trim()) return;
+  try {
+    const req = JSON.parse(line);
+    const res = inspectSource(req.source, req.filename);
+    process.stdout.write(JSON.stringify(res) + '\n');
+  } catch (err) {
+    process.stdout.write(JSON.stringify({
+      parse_error: String(err && err.message ? err.message : err),
+      has_active: false,
+      has_only: false,
+      only_forms: [],
+      active_titles: [],
+    }) + '\n');
+  }
+});
+"""
+
+_TS_WORKER: subprocess.Popen[str] | None = None
+
+
+def _shutdown_ts_worker() -> None:
+    global _TS_WORKER
+    proc = _TS_WORKER
+    _TS_WORKER = None
+    if proc is None:
+        return
+    try:
+        if proc.stdin is not None:
+            proc.stdin.close()
+    except OSError:
+        pass
+    try:
+        proc.wait(timeout=2)
+    except subprocess.TimeoutExpired:
+        proc.terminate()
+        try:
+            proc.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait(timeout=2)
+    finally:
+        for stream in (proc.stdout, proc.stderr):
+            if stream is not None:
+                try:
+                    stream.close()
+                except OSError:
+                    pass
+
+
+atexit.register(_shutdown_ts_worker)
+
+
+def _get_ts_worker() -> subprocess.Popen[str]:
+    global _TS_WORKER
+    if _TS_WORKER is not None and _TS_WORKER.poll() is None:
+        return _TS_WORKER
+    _shutdown_ts_worker()
+    if not TYPESCRIPT_MODULE_PATH.exists():
+        raise RuntimeError(
+            f"TypeScript compiler not installed at {TYPESCRIPT_MODULE_PATH}; "
+            "run `npm ci` in `web/` before running citation checks"
+        )
+    _TS_WORKER = subprocess.Popen(
+        ["node", "-e", _TS_VITEST_WORKER_JS, str(TYPESCRIPT_MODULE_PATH)],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        bufsize=1,
+    )
+    return _TS_WORKER
+
+
+@dataclasses.dataclass(frozen=True)
+class _VitestFileInfo:
+    parse_error: str | None
+    has_active: bool
+    has_only: bool
+    only_forms: tuple[str, ...]
+    active_titles: tuple[str, ...]
+
+
+def _inspect_vitest_file(source: str, filename: str = "test.tsx") -> _VitestFileInfo:
+    """Inspect a Vitest `.test.tsx` file using TypeScript's real TSX compiler AST."""
+    proc = _get_ts_worker()
+    assert proc.stdin is not None and proc.stdout is not None
+    payload = json.dumps({"source": source, "filename": filename}) + "\n"
+    try:
+        proc.stdin.write(payload)
+        proc.stdin.flush()
+        reply = proc.stdout.readline()
+    except OSError as exc:
+        _shutdown_ts_worker()
+        raise RuntimeError(f"TypeScript AST worker failed: {exc}") from exc
+    if not reply:
+        err_msg = ""
+        if proc.stderr is not None:
+            err_msg = proc.stderr.read().strip()
+        _shutdown_ts_worker()
+        raise RuntimeError(f"TypeScript AST worker exited unexpectedly: {err_msg}")
+    data = json.loads(reply)
+    return _VitestFileInfo(
+        parse_error=data.get("parse_error"),
+        has_active=bool(data.get("has_active")),
+        has_only=bool(data.get("has_only")),
+        only_forms=tuple(data.get("only_forms") or ()),
+        active_titles=tuple(data.get("active_titles") or ()),
+    )
 
 
 @dataclasses.dataclass(frozen=True)
@@ -166,12 +615,6 @@ class ValidationReport:
     unused_preexisting: frozenset[tuple[str, str]]
 
 
-@dataclasses.dataclass(frozen=True)
-class _JsToken:
-    kind: str  # "IDENT" | "STRING" | "TEMPLATE" | "NUMBER" | "REGEX" | "PUNCT"
-    value: str
-
-
 def _is_symbol_token(token: str) -> bool:
     """Return True if a token looks like a Python class, method, or function symbol."""
     if not token:
@@ -191,15 +634,8 @@ def _is_python_test_path(raw_path: str, status_kind: str) -> bool:
     return "/" in raw_path or name.startswith("test")
 
 
-_IDENT_PART_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
-
-
 def _parse_python_symbol(raw_sym: str) -> tuple[str | None, str | None]:
-    """Validate and normalize a Python symbol (`Class`, `func`, `Class::method`, or `Class.method`).
-
-    Returns `(normalized_symbol, error_detail)`. Rejects empty segments, extra
-    separators (e.g. `A::B::C` or `A.B.C`), or mixed `::`/`.` chains.
-    """
+    """Validate and normalize a Python symbol (`Class`, `func`, `Class::method`, or `Class.method`)."""
     sym = raw_sym.strip().strip("`").rstrip(",;)")
     if sym.endswith(".") and "::" not in sym and sym.count(".") == 1:
         sym = sym[:-1]
@@ -222,13 +658,6 @@ def _parse_python_symbol(raw_sym: str) -> tuple[str | None, str | None]:
     return sym, None
 
 
-def _normalize_symbol(raw_sym: str) -> str:
-    sym, _err = _parse_python_symbol(raw_sym)
-    if sym is not None:
-        return sym
-    return raw_sym.strip().strip("`").rstrip(".,;)")
-
-
 def _is_substantive_reason(body: str) -> bool:
     """Reject empty, punctuation-only, or bare placeholder (`TBD`/`N/A`) status reasons."""
     stripped = body.strip()
@@ -243,7 +672,12 @@ def _is_substantive_reason(body: str) -> bool:
 
 
 def _extract_web_title(segment_after_file: str, *, another_file_follows: bool) -> str | None:
-    """Extract an optional Vitest test title following a web test filename on a `kept by` segment."""
+    """Extract an optional Vitest test title following a web test filename on a `kept by` segment.
+
+    Fails closed: parenthesized titles like `(NONEXISTENT-TITLE)` are NOT discarded
+    (only exact `(module text)` / `(+N more)` / `[cited in module text only]` notes
+    are stripped).
+    """
     rest = segment_after_file.strip()
     if not rest:
         return None
@@ -251,17 +685,13 @@ def _extract_web_title(segment_after_file: str, *, another_file_follows: bool) -
         rest = re.sub(r"(?:,\s*|\s+and\s*|\s+or\s*)$", "", rest, flags=re.IGNORECASE).strip()
         if not rest:
             return None
-    # Strip trailing `(+N more)` or `[...]` annotations.
-    rest = re.sub(r"\s*\(\+\d+\s+more\)\s*$", "", rest)
-    rest = re.sub(r"\s*\[[^\]]*\]\s*$", "", rest).strip()
+    rest = _KEPT_BY_ALLOWED_ANNOTATIONS_RE.sub("", rest).strip()
     if not rest:
         return None
-    # Unwrap backticked title like `` `W-1 renders panel` ``.
     if len(rest) >= 2 and rest[0] == "`" and rest[-1] == "`":
         inner = rest[1:-1].strip()
         return inner or None
-    # Parenthetical metadata like `(module text)` or leading punctuation is not a test title.
-    if rest[0] in ("(", "[", ",", ";", "|", "."):
+    if rest in (",", ";", "|", "."):
         return None
     if another_file_follows and rest.lower() in ("and", "or"):
         return None
@@ -269,9 +699,9 @@ def _extract_web_title(segment_after_file: str, *, another_file_follows: bool) -
 
 
 def _normalize_markdown_links(
-    segment: str,
+    segment: str, status_kind: str
 ) -> tuple[str, list[tuple[str, str]]]:
-    """Normalize `[label](target)` links in-place, preserving file positions for chained symbols."""
+    """Normalize `[label](target)` links in-place, preserving file positions and validating link labels."""
     errors: list[tuple[str, str]] = []
 
     def _replace(match: re.Match[str]) -> str:
@@ -283,18 +713,37 @@ def _normalize_markdown_links(
         sym_part: str | None = None
         if "::" in target:
             file_part, sym_part = target.split("::", 1)
-            parts = sym_part.split("::")
-            if not sym_part or any(not p for p in parts) or len(parts) > 2:
+            sym_norm, sym_err = _parse_python_symbol(sym_part)
+            if sym_err is not None:
                 errors.append(("malformed_symbol", f"malformed symbol in link target {target!r}"))
                 return f" {file_part} "
+            sym_part = sym_norm
         if file_part.endswith(".py"):
             if sym_part is not None:
                 return f" {file_part}::{sym_part} "
-            if _is_symbol_token(label) and not label.endswith(".py"):
-                norm_label = _normalize_symbol(label)
-                return f" {file_part}::{norm_label} "
+            base_name = file_part.rsplit("/", 1)[-1]
+            if not label or label in (file_part, base_name) or label.endswith(".py"):
+                return f" {file_part} "
+            label_parts = label.split()
+            if len(label_parts) == 1:
+                if _is_symbol_token(label) and not label.endswith(".py"):
+                    sym_norm, sym_err = _parse_python_symbol(label)
+                    if sym_err is not None:
+                        errors.append(("malformed_symbol", sym_err))
+                        return f" {file_part} "
+                    return f" {file_part}::{sym_norm} "
+                if status_kind == "kept_by":
+                    errors.append(("malformed_citation", f"unrecognized link label {label!r} for {file_part!r}"))
+                return f" {file_part} "
+            if len(label_parts) == 2 and all(_IDENT_PART_RE.match(p) for p in label_parts):
+                return f" {file_part}::{label_parts[0]}::{label_parts[1]} "
+            if status_kind == "kept_by":
+                errors.append(("malformed_citation", f"unrecognized link label {label!r} for {file_part!r}"))
             return f" {file_part} "
         if re.search(r"\.(?:test|spec)\.[tj]sx?$", file_part):
+            base_name = file_part.rsplit("/", 1)[-1]
+            if status_kind == "kept_by" and label and label not in (file_part, base_name):
+                return f" {file_part} `{label}` "
             return f" {file_part} "
         return match.group(0)
 
@@ -302,15 +751,24 @@ def _normalize_markdown_links(
 
 
 def _extract_citations_from_status(
-    lineno: int, status_kind: str, body: str
+    lineno: int, status_kind: str, body: str, *, is_reading: bool = False
 ) -> tuple[list[Citation], list[tuple[str, str]]]:
-    """Extract all Python and Web test citations and syntax errors from one status paragraph."""
+    """Extract all Python and Web test citations and fail closed on unrecognized `kept by:` syntax."""
     citations: list[Citation] = []
     errors: list[tuple[str, str]] = []
 
-    segments = re.split(r"[;|]", body)
+    work_body = body
+    if status_kind == "kept_by":
+        # Strip documented bracketed/parenthesized notes BEFORE splitting on `;`/`|`
+        # so notes containing `;` (e.g. `[some give the number without its date; ...]`)
+        # are never split in half.
+        work_body = _KEPT_BY_ALLOWED_ANNOTATIONS_RE.sub(" ", work_body)
+        if is_reading:
+            work_body = _KEPT_BY_READING_NOTE_RE.sub(" ", work_body)
+
+    segments = re.split(r"[;|]", work_body)
     for raw_seg in segments:
-        seg, link_errs = _normalize_markdown_links(raw_seg)
+        seg, link_errs = _normalize_markdown_links(raw_seg, status_kind)
         errors.extend(link_errs)
 
         # Step 1: Scan Python file mentions in this segment in order.
@@ -323,8 +781,16 @@ def _extract_citations_from_status(
             py_matches.append((match.start(), match.end(), raw_path))
             colons = match.group("colons")
             colon_sym = match.group("colon_sym")
+            bad_attach = match.group("bad_attach")
             space_sym = match.group("space_sym")
             sym_backticked = bool(match.group("sym_open_bt") and match.group("sym_close_bt"))
+            if bad_attach is not None:
+                errors.append(
+                    ("malformed_symbol", f"malformed separator after Python path in {match.group(0)!r}")
+                )
+                citations.append(Citation(lineno, status_kind, "python", raw_path, symbol=None))
+                seen_py_pairs.add((raw_path, None))
+                continue
             if colons is not None:
                 sym, err = _parse_python_symbol(colon_sym or "")
                 if err is not None:
@@ -347,10 +813,7 @@ def _extract_citations_from_status(
                 citations.append(Citation(lineno, status_kind, "python", raw_path, symbol=None))
                 seen_py_pairs.add((raw_path, None))
 
-        # Step 2: Scan chained symbols after each Python file in this segment
-        # (e.g., `, RealTest::test_two`, `and RealTest::test_two`,
-        # `, test_missing, MissingClass`, ``, `RealTest.test_two` ``,
-        # `` `test_foo.py` `MissingClass` ``).
+        # Step 2: Scan chained/trailing symbols after each Python file in this segment.
         web_positions = [m.start() for m in _WEB_FILE_RE.finditer(seg)]
         for idx, (_start, end_pos, raw_path) in enumerate(py_matches):
             next_bounds = [len(seg)]
@@ -377,19 +840,45 @@ def _extract_citations_from_status(
                     citations.append(Citation(lineno, status_kind, "python", raw_path, symbol=sym))
                     seen_py_pairs.add((raw_path, sym))
 
+            # Strip documented annotations from residual copy (used for fail-closed check on `kept_by`).
+            residual = _KEPT_BY_ALLOWED_ANNOTATIONS_RE.sub(" ", tail)
+            if is_reading:
+                residual = _KEPT_BY_READING_NOTE_RE.sub(" ", residual)
+
             # Chained symbols after `,` or `and`.
-            for cm in _CHAINED_SYM_RE.finditer(tail):
+            for cm in _CHAINED_SYM_RE.finditer(residual):
                 raw_sym = cm.group("bt_sym") or cm.group("plain_sym") or cm.group("bare_sym") or ""
                 if cm.group("bt_sym") and not _is_symbol_token(raw_sym):
                     continue
                 _record_tail_sym(raw_sym)
 
             # Any remaining backticked symbol tokens in the tail attached to this file.
-            for bm in _BACKTICK_SYM_RE.finditer(tail):
+            for bm in _BACKTICK_SYM_RE.finditer(residual):
                 raw_sym = bm.group("sym")
                 if not _is_symbol_token(raw_sym):
                     continue
                 _record_tail_sym(raw_sym)
+
+            # On `kept_by` segments, also capture qualified symbols after arbitrary
+            # separators (e.g. `via Class::method`, `/ Class::method`, `- Class::method`,
+            # wrapped next-line without comma, `(Class::method)`) AND fail closed if
+            # unrecognized non-separator text remains.
+            if status_kind == "kept_by":
+                for qm in _ANY_QUALIFIED_SYM_RE.finditer(residual):
+                    _record_tail_sym(qm.group("sym"))
+
+                leftover = _CHAINED_SYM_RE.sub(" ", residual)
+                leftover = _BACKTICK_SYM_RE.sub(" ", leftover)
+                leftover = _ANY_QUALIFIED_SYM_RE.sub(" ", leftover)
+                leftover = re.sub(r"\band\b", " ", leftover)
+                leftover = re.sub(r"[\s,.\"`]+", "", leftover)
+                if leftover:
+                    errors.append(
+                        (
+                            "malformed_citation",
+                            f"unrecognized trailing citation text after {raw_path!r}: {tail.strip()!r}",
+                        )
+                    )
 
         # Step 3: Scan Web Vitest/Jest test files in this segment.
         web_matches = list(_WEB_FILE_RE.finditer(seg))
@@ -417,13 +906,13 @@ def _extract_citations_from_status(
     return citations, errors
 
 
-def _match_status_line(raw: str) -> tuple[str, str] | None:
+def _match_status_line(raw: str) -> tuple[str, str, bool] | None:
     if m := _STATUS_KEPT_RE.match(raw):
-        return "kept_by", m.group(1).strip()
+        return "kept_by", m.group("body").strip(), bool(m.group("reading"))
     if m := _STATUS_OWED_RE.match(raw):
-        return "owed", m.group(1).strip()
+        return "owed", m.group(1).strip(), False
     if m := _STATUS_REPLACED_RE.match(raw):
-        return "replaced", m.group(1).strip()
+        return "replaced", m.group(1).strip(), False
     return None
 
 
@@ -435,6 +924,8 @@ def parse_product_rulings(markdown_text: str) -> tuple[list[RulingEntry], list[V
 
     in_verbatim = False
     verbatim_start = 0
+    in_html_comment = False
+    html_comment_start = 0
     fence_char: str | None = None
     fence_len = 0
     fence_start = 0
@@ -444,18 +935,20 @@ def parse_product_rulings(markdown_text: str) -> tuple[list[RulingEntry], list[V
     current_statuses: list[tuple[int, str, str]] = []
     current_citations: list[Citation] = []
 
-    # Active multi-line status paragraph buffer (lineno, kind, [parts]).
-    pending_status: tuple[int, str, list[str]] | None = None
+    # Active multi-line status paragraph buffer (lineno, kind, is_reading, [parts]).
+    pending_status: tuple[int, str, bool, list[str]] | None = None
 
     def _flush_status() -> None:
         nonlocal pending_status
         if pending_status is None or current_id is None:
             pending_status = None
             return
-        st_line, st_kind, parts = pending_status
+        st_line, st_kind, is_reading, parts = pending_status
         st_body = " ".join(p for p in parts if p).strip()
         current_statuses.append((st_line, st_kind, st_body))
-        found_cites, parse_errs = _extract_citations_from_status(st_line, st_kind, st_body)
+        found_cites, parse_errs = _extract_citations_from_status(
+            st_line, st_kind, st_body, is_reading=is_reading
+        )
         current_citations.extend(found_cites)
         for code, detail in parse_errs:
             violations.append(Violation(st_line, current_id, code, detail))
@@ -493,6 +986,19 @@ def parse_product_rulings(markdown_text: str) -> tuple[list[RulingEntry], list[V
                     fence_start = 0
             continue
 
+        # Inside a multi-line non-verbatim HTML comment `<!-- ... -->`.
+        if in_html_comment:
+            end_idx = raw.find("-->")
+            if end_idx != -1:
+                in_html_comment = False
+                html_comment_start = 0
+                raw = raw[end_idx + 3:]
+                stripped = raw.strip()
+                if not stripped:
+                    continue
+            else:
+                continue
+
         # Verbatim `<!-- BEGIN ... -->` / `<!-- END ... -->` blocks.
         if in_verbatim:
             if _END_ONLY_RE.match(raw):
@@ -518,54 +1024,50 @@ def parse_product_rulings(markdown_text: str) -> tuple[list[RulingEntry], list[V
                 )
             continue
 
-        if _SINGLE_LINE_VERBATIM_RE.match(raw):
-            _flush_status()
-            if current_id is None:
-                violations.append(
-                    Violation(
-                        lineno,
-                        "<document>",
-                        "orphan_begin_marker",
-                        "<!-- BEGIN --> appeared outside any ruling entry",
-                    )
-                )
-            continue
-
-        if _BEGIN_ONLY_RE.match(raw):
-            _flush_status()
-            if current_id is None:
-                violations.append(
-                    Violation(
-                        lineno,
-                        "<document>",
-                        "orphan_begin_marker",
-                        "<!-- BEGIN --> appeared outside any ruling entry",
-                    )
-                )
-            in_verbatim = True
-            verbatim_start = lineno
-            continue
-
-        if _END_ONLY_RE.match(raw):
-            _flush_status()
-            violations.append(
-                Violation(
-                    lineno,
-                    current_id or "<document>",
-                    "unmatched_end_marker",
-                    "<!-- END --> appeared without an open <!-- BEGIN -->",
-                )
-            )
-            continue
-
         if _ANY_VERBATIM_MARKER_RE.search(raw):
             _flush_status()
+            begins = len(_BEGIN_MARKER_RE.findall(raw))
+            ends = len(_END_MARKER_RE.findall(raw))
+            if begins == 1 and ends == 1 and _SINGLE_LINE_VERBATIM_RE.match(raw):
+                if current_id is None:
+                    violations.append(
+                        Violation(
+                            lineno,
+                            "<document>",
+                            "orphan_begin_marker",
+                            "<!-- BEGIN --> appeared outside any ruling entry",
+                        )
+                    )
+                continue
+            if begins == 1 and ends == 0 and _BEGIN_ONLY_RE.match(raw):
+                if current_id is None:
+                    violations.append(
+                        Violation(
+                            lineno,
+                            "<document>",
+                            "orphan_begin_marker",
+                            "<!-- BEGIN --> appeared outside any ruling entry",
+                        )
+                    )
+                in_verbatim = True
+                verbatim_start = lineno
+                continue
+            if begins == 0 and ends == 1 and _END_ONLY_RE.match(raw):
+                violations.append(
+                    Violation(
+                        lineno,
+                        current_id or "<document>",
+                        "unmatched_end_marker",
+                        "<!-- END --> appeared without an open <!-- BEGIN -->",
+                    )
+                )
+                continue
             violations.append(
                 Violation(
                     lineno,
                     current_id or "<document>",
                     "malformed_verbatim_marker",
-                    "malformed <!-- BEGIN/END --> marker with unexpected extra text on the same line",
+                    "malformed or multi-marker <!-- BEGIN/END --> line",
                 )
             )
             continue
@@ -582,9 +1084,42 @@ def parse_product_rulings(markdown_text: str) -> tuple[list[RulingEntry], list[V
                 fence_start = lineno
                 continue
 
+        # Strip non-verbatim HTML comments (`<!-- ... -->`) so commented-out
+        # `kept by:` / `OWED:` lines can never satisfy a ruling's status.
+        if "<!--" in raw:
+            raw_no_inline = _HTML_COMMENT_INLINE_RE.sub("", raw)
+            if "<!--" in raw_no_inline:
+                _flush_status()
+                before_comment = raw_no_inline[:raw_no_inline.index("<!--")]
+                in_html_comment = True
+                html_comment_start = lineno
+                raw = before_comment
+                stripped = raw.strip()
+                if not stripped:
+                    continue
+            else:
+                raw = raw_no_inline
+                stripped = raw.strip()
+                if not stripped:
+                    _flush_status()
+                    continue
+
         # Blank line ends any active status continuation paragraph.
         if not stripped:
             _flush_status()
+            continue
+
+        # Reject invisible format characters (e.g. ZWSP/BOM) prefixing a line.
+        if _INVISIBLE_PREFIX_RE.match(raw):
+            _flush_status()
+            violations.append(
+                Violation(
+                    lineno,
+                    current_id or "<document>",
+                    "invisible_line_prefix",
+                    "line begins with an invisible Unicode format character (e.g. ZWSP/BOM)",
+                )
+            )
             continue
 
         # Top-level category heading (`# ...`) ends any preceding ruling.
@@ -592,7 +1127,7 @@ def parse_product_rulings(markdown_text: str) -> tuple[list[RulingEntry], list[V
             _flush_ruling()
             continue
 
-        # Ruling header: bold title line (`**...**` or `- **...**`) or `##`/`###`.
+        # Ruling header: bold title line (`**...**`, `- **...**`, `1. **...**`) or `##`/`###`.
         bold_match = _BOLD_HEADER_RE.match(raw)
         sub_match = _SUBHEADING_RE.match(raw)
         if bold_match or sub_match:
@@ -601,7 +1136,18 @@ def parse_product_rulings(markdown_text: str) -> tuple[list[RulingEntry], list[V
             current_line = lineno
             continue
 
+        # Status line appearing outside any recognized ruling header fails closed.
+        matched = _match_status_line(raw)
         if current_id is None:
+            if matched is not None:
+                violations.append(
+                    Violation(
+                        lineno,
+                        "<document>",
+                        "orphan_status_line",
+                        f"status line `{matched[0]}` appeared outside any recognized ruling header",
+                    )
+                )
             continue
 
         # Metadata lines such as `changed by:` end a preceding status paragraph.
@@ -610,15 +1156,14 @@ def parse_product_rulings(markdown_text: str) -> tuple[list[RulingEntry], list[V
             continue
 
         # Status line start.
-        matched = _match_status_line(raw)
         if matched is not None:
             _flush_status()
-            pending_status = (lineno, matched[0], [matched[1]])
+            pending_status = (lineno, matched[0], matched[2], [matched[1]])
             continue
 
         # Wrapped/indented continuation line belonging to the open status paragraph.
         if pending_status is not None:
-            pending_status[2].append(stripped)
+            pending_status[3].append(stripped)
 
     _flush_ruling()
 
@@ -629,6 +1174,15 @@ def parse_product_rulings(markdown_text: str) -> tuple[list[RulingEntry], list[V
                 current_id or "<document>",
                 "unclosed_begin_marker",
                 f"<!-- BEGIN --> at L{verbatim_start} was never closed with <!-- END -->",
+            )
+        )
+    if in_html_comment:
+        violations.append(
+            Violation(
+                html_comment_start,
+                current_id or "<document>",
+                "unclosed_html_comment",
+                f"HTML comment opened at L{html_comment_start} was never closed with -->",
             )
         )
     if fence_char is not None:
@@ -644,10 +1198,28 @@ def parse_product_rulings(markdown_text: str) -> tuple[list[RulingEntry], list[V
     return rulings, violations
 
 
+def _is_collected_python_rel(rel_posix: str) -> bool:
+    """True iff `rel_posix` is a collected Python test path (`road/suite.py`, `road/`, `evals/`)."""
+    parts = pathlib.PurePosixPath(rel_posix).parts
+    if len(parts) == 4 and parts[:3] == ("packages", "spine", "tests"):
+        name = parts[3]
+        return name.startswith("test") and name.endswith(".py")
+    if len(parts) == 2 and parts[0] in ("road", "evals"):
+        name = parts[1]
+        return name.startswith("test_") and name.endswith(".py")
+    return False
+
+
+def _is_collected_web_rel(rel_posix: str) -> bool:
+    """True iff `rel_posix` matches `web/vitest.config.ts` (`include: ['src/**/*.test.tsx']`)."""
+    parts = pathlib.PurePosixPath(rel_posix).parts
+    return len(parts) >= 3 and parts[:2] == ("web", "src") and parts[-1].endswith(".test.tsx")
+
+
 def _index_test_files(
     repo_root: pathlib.Path,
 ) -> tuple[dict[str, list[pathlib.Path]], dict[str, list[pathlib.Path]], set[str]]:
-    """Index Python and Web test files inside explicit test roots, rejecting escaping symlinks."""
+    """Index ONLY collected Python and Web test files, rejecting escaping symlinks."""
     resolved_root = repo_root.resolve()
     py_index: dict[str, list[pathlib.Path]] = {}
     web_index: dict[str, list[pathlib.Path]] = {}
@@ -660,38 +1232,49 @@ def _index_test_files(
         except ValueError:
             return False
 
-    for rel_dir in PYTHON_TEST_ROOTS:
-        folder = repo_root / rel_dir
-        if folder.is_dir():
-            for path in sorted(folder.rglob("*.py")):
-                if path.is_file() or path.is_symlink():
-                    if not _within_repo(path):
-                        escaped_names.add(path.name)
-                        continue
-                    if path.is_file():
-                        py_index.setdefault(path.name, []).append(path)
+    # Flat top-level `packages/spine/tests/test*.py` (exact `road/suite.py` glob).
+    spine_tests = repo_root / "packages" / "spine" / "tests"
+    if spine_tests.is_dir():
+        for path in sorted(spine_tests.iterdir()):
+            if path.name.startswith("test") and path.name.endswith(".py") and (
+                path.is_file() or path.is_symlink()
+            ):
+                if not _within_repo(path):
+                    escaped_names.add(path.name)
+                    continue
+                if path.is_file():
+                    py_index.setdefault(path.name, []).append(path)
 
-    for rel_dir in WEB_TEST_ROOTS:
-        folder = repo_root / rel_dir
+    # Top-level `road/test_*.py` and `evals/test_*.py`.
+    for folder_name in ("road", "evals"):
+        folder = repo_root / folder_name
         if folder.is_dir():
-            for path in sorted(folder.rglob("*")):
-                if re.search(r"\.(?:test|spec)\.[tj]sx?$", path.name) and (
+            for path in sorted(folder.iterdir()):
+                if path.name.startswith("test_") and path.name.endswith(".py") and (
                     path.is_file() or path.is_symlink()
                 ):
                     if not _within_repo(path):
                         escaped_names.add(path.name)
                         continue
                     if path.is_file():
-                        web_index.setdefault(path.name, []).append(path)
+                        py_index.setdefault(path.name, []).append(path)
+
+    # Recursive `web/src/**/*.test.tsx` (exact `web/vitest.config.ts` include glob).
+    web_src = repo_root / WEB_TEST_ROOT
+    if web_src.is_dir():
+        for path in sorted(web_src.rglob("*.test.tsx")):
+            if path.is_file() or path.is_symlink():
+                if not _within_repo(path):
+                    escaped_names.add(path.name)
+                    continue
+                if path.is_file():
+                    web_index.setdefault(path.name, []).append(path)
 
     return py_index, web_index, escaped_names
 
 
 def _exact_case_resolve(repo_root: pathlib.Path, rel_posix: str) -> tuple[pathlib.Path | None, bool]:
-    """Resolve `rel_posix` under `repo_root`, rejecting traversal, symlinks outside repo, and case drift.
-
-    Returns `(resolved_path_or_none, escaped_repo)`.
-    """
+    """Resolve `rel_posix` under `repo_root`, rejecting traversal, symlinks outside repo, and case drift."""
     if not rel_posix or rel_posix.startswith("/"):
         return None, True
     parts = pathlib.PurePosixPath(rel_posix).parts
@@ -727,11 +1310,70 @@ def _dotted_name(expr: ast.AST) -> str | None:
 
 
 def _eval_static_bool(expr: ast.AST | None) -> bool | None:
+    """Evaluate constant boolean, unary `not`, short-circuit `and`/`or`, and constant comparisons."""
+    if expr is None:
+        return None
     if isinstance(expr, ast.Constant):
         return bool(expr.value)
     if isinstance(expr, ast.UnaryOp) and isinstance(expr.op, ast.Not):
         inner = _eval_static_bool(expr.operand)
         return None if inner is None else (not inner)
+    if isinstance(expr, ast.BoolOp):
+        if isinstance(expr.op, ast.And):
+            all_true = True
+            for val in expr.values:
+                ev = _eval_static_bool(val)
+                if ev is False:
+                    return False
+                if ev is not True:
+                    all_true = False
+            return True if all_true else None
+        if isinstance(expr.op, ast.Or):
+            all_false = True
+            for val in expr.values:
+                ev = _eval_static_bool(val)
+                if ev is True:
+                    return True
+                if ev is not False:
+                    all_false = False
+            return False if all_false else None
+    if isinstance(expr, ast.Compare):
+        if not isinstance(expr.left, ast.Constant):
+            return None
+        if not all(isinstance(c, ast.Constant) for c in expr.comparators):
+            return None
+        left_val = expr.left.value
+        for op, comp in zip(expr.ops, expr.comparators):
+            right_val = comp.value
+            try:
+                if isinstance(op, ast.Eq):
+                    ok = left_val == right_val
+                elif isinstance(op, ast.NotEq):
+                    ok = left_val != right_val
+                elif isinstance(op, ast.Lt):
+                    ok = left_val < right_val
+                elif isinstance(op, ast.LtE):
+                    ok = left_val <= right_val
+                elif isinstance(op, ast.Gt):
+                    ok = left_val > right_val
+                elif isinstance(op, ast.GtE):
+                    ok = left_val >= right_val
+                elif isinstance(op, ast.In):
+                    ok = left_val in right_val
+                elif isinstance(op, ast.NotIn):
+                    ok = left_val not in right_val
+                elif isinstance(op, ast.Is):
+                    ok = left_val is right_val
+                elif isinstance(op, ast.IsNot):
+                    ok = left_val is not right_val
+                else:
+                    return None
+            except TypeError:
+                return None
+            if not ok:
+                return False
+            left_val = right_val
+        return True
     return None
 
 
@@ -766,546 +1408,232 @@ def _has_unconditional_skip(decorators: list[ast.expr]) -> bool:
     return False
 
 
+def _body_unconditionally_skips(stmts: list[ast.stmt]) -> bool:
+    """Return True if a test body unconditionally executes `self.skipTest`, `raise SkipTest`, or `pytest.skip`."""
+    for stmt in stmts:
+        if isinstance(stmt, ast.Expr):
+            if isinstance(stmt.value, ast.Constant) and isinstance(stmt.value.value, str):
+                continue
+            if isinstance(stmt.value, ast.Call):
+                callee = _dotted_name(stmt.value.func)
+                if callee in ("self.skipTest", "pytest.skip", "unittest.skip"):
+                    return True
+                if callee and callee.endswith(".skipTest"):
+                    return True
+        elif isinstance(stmt, ast.Raise) and stmt.exc is not None:
+            exc = stmt.exc.func if isinstance(stmt.exc, ast.Call) else stmt.exc
+            name = _dotted_name(exc)
+            if name and name.rsplit(".", 1)[-1] == "SkipTest":
+                return True
+        elif isinstance(stmt, ast.If):
+            cond = _eval_static_bool(stmt.test)
+            if cond is True and _body_unconditionally_skips(stmt.body):
+                return True
+            if cond is False and _body_unconditionally_skips(stmt.orelse):
+                return True
+    return False
+
+
 @dataclasses.dataclass(frozen=True)
 class _PythonModuleInfo:
     top_funcs: frozenset[str]
     skipped_top_funcs: frozenset[str]
-    classes: dict[str, frozenset[str]]
-    skipped_classes: frozenset[str]
-    skipped_methods: dict[str, frozenset[str]]
+    # Per-class member states after executing class body in statement order:
+    # "sync" | "async" | "skipped" | "rebound_non_callable"
+    class_members: dict[str, dict[str, str]]
+    deleted_members: dict[str, frozenset[str]]
     bases: dict[str, tuple[str, ...]]
-    classes_with_bases: frozenset[str]
+    is_testcase: dict[str, bool]
+    is_async_testcase: dict[str, bool]
+    effectively_skipped_class: dict[str, bool]
+    active_tests_by_class: dict[str, frozenset[str]]
     has_test_def: bool
 
 
 def _inspect_python_file(path: pathlib.Path) -> _PythonModuleInfo:
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+
+    # Track imported names/aliases for `unittest.TestCase` and `IsolatedAsyncioTestCase`.
+    unittest_mod_aliases: set[str] = {"unittest"}
+    direct_testcase_names: set[str] = {"TestCase"}
+    direct_async_testcase_names: set[str] = {"IsolatedAsyncioTestCase"}
+    for node in tree.body:
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name == "unittest":
+                    unittest_mod_aliases.add(alias.asname or alias.name)
+        elif isinstance(node, ast.ImportFrom) and node.module == "unittest":
+            for alias in node.names:
+                local = alias.asname or alias.name
+                if alias.name == "TestCase":
+                    direct_testcase_names.add(local)
+                elif alias.name == "IsolatedAsyncioTestCase":
+                    direct_async_testcase_names.add(local)
+
     top_funcs: set[str] = set()
     skipped_top_funcs: set[str] = set()
-    classes: dict[str, frozenset[str]] = {}
-    skipped_classes: set[str] = set()
-    skipped_methods: dict[str, frozenset[str]] = {}
+    class_members: dict[str, dict[str, str]] = {}
+    deleted_members: dict[str, frozenset[str]] = {}
+    raw_skipped_classes: set[str] = set()
     bases: dict[str, tuple[str, ...]] = {}
-    classes_with_bases: set[str] = set()
-    has_test_def = False
+    direct_tc: set[str] = set()
+    direct_async_tc: set[str] = set()
 
     for node in tree.body:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             top_funcs.add(node.name)
-            is_skipped = _has_unconditional_skip(node.decorator_list)
-            if is_skipped:
+            if _has_unconditional_skip(node.decorator_list) or _body_unconditionally_skips(node.body):
                 skipped_top_funcs.add(node.name)
-            elif node.name.startswith("test_"):
-                has_test_def = True
         elif isinstance(node, ast.ClassDef):
             if _has_unconditional_skip(node.decorator_list):
-                skipped_classes.add(node.name)
-            members: set[str] = set()
-            cls_skipped_methods: set[str] = set()
+                raw_skipped_classes.add(node.name)
+
+            members: dict[str, str] = {}
+            deleted: set[str] = set()
             for item in node.body:
                 if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                    members.add(item.name)
-                    if _has_unconditional_skip(item.decorator_list):
-                        cls_skipped_methods.add(item.name)
-            classes[node.name] = frozenset(members)
-            skipped_methods[node.name] = frozenset(cls_skipped_methods)
-            if node.bases:
-                classes_with_bases.add(node.name)
-            base_names = []
-            for base in node.bases:
-                if isinstance(base, ast.Name):
-                    base_names.append(base.id)
-            bases[node.name] = tuple(base_names)
+                    deleted.discard(item.name)
+                    if _has_unconditional_skip(item.decorator_list) or _body_unconditionally_skips(item.body):
+                        members[item.name] = "skipped"
+                    elif isinstance(item, ast.AsyncFunctionDef):
+                        members[item.name] = "async"
+                    else:
+                        members[item.name] = "sync"
+                elif isinstance(item, ast.Assign):
+                    for target in item.targets:
+                        if isinstance(target, ast.Name):
+                            deleted.discard(target.id)
+                            members[target.id] = "rebound_non_callable"
+                elif isinstance(item, ast.AnnAssign) and isinstance(item.target, ast.Name) and item.value is not None:
+                    deleted.discard(item.target.id)
+                    members[item.target.id] = "rebound_non_callable"
+                elif isinstance(item, ast.Delete):
+                    for target in item.targets:
+                        if isinstance(target, ast.Name):
+                            members.pop(target.id, None)
+                            deleted.add(target.id)
 
-    # A class satisfies `has_test_def` only if it inherits from at least one base
-    # (rejecting bare `class FakeNonTestCase:` with `bases == ()`), is not
-    # unconditionally skipped, and exposes (directly or via an un-overridden
-    # same-file base method) at least one non-skipped `test_*` method.
-    if not has_test_def:
-        for cls_name in classes_with_bases:
-            if cls_name in skipped_classes:
+            class_members[node.name] = members
+            deleted_members[node.name] = frozenset(deleted)
+
+            same_file_bases: list[str] = []
+            for base in node.bases:
+                bname = _dotted_name(base)
+                if bname is None:
+                    continue
+                if isinstance(base, ast.Name):
+                    same_file_bases.append(base.id)
+                    if base.id in direct_async_testcase_names:
+                        direct_tc.add(node.name)
+                        direct_async_tc.add(node.name)
+                    elif base.id in direct_testcase_names:
+                        direct_tc.add(node.name)
+                else:
+                    prefix, _, leaf = bname.rpartition(".")
+                    if prefix in unittest_mod_aliases and leaf == "IsolatedAsyncioTestCase":
+                        direct_tc.add(node.name)
+                        direct_async_tc.add(node.name)
+                    elif prefix in unittest_mod_aliases and leaf == "TestCase":
+                        direct_tc.add(node.name)
+            bases[node.name] = tuple(same_file_bases)
+
+    def _ancestors(cls_name: str) -> list[str]:
+        """BFS MRO order starting at `cls_name` over same-file classes."""
+        order: list[str] = []
+        seen: set[str] = set()
+        queue = [cls_name]
+        while queue:
+            cur = queue.pop(0)
+            if cur in seen or cur not in class_members:
                 continue
-            seen: set[str] = set()
-            overridden: set[str] = set()
-            queue = [cls_name]
-            while queue and not has_test_def:
-                cur = queue.pop(0)
-                if cur in seen or cur not in classes:
+            seen.add(cur)
+            order.append(cur)
+            queue.extend(bases.get(cur, ()))
+        return order
+
+    is_testcase: dict[str, bool] = {}
+    is_async_testcase: dict[str, bool] = {}
+    effectively_skipped_class: dict[str, bool] = {}
+    active_tests_by_class: dict[str, frozenset[str]] = {}
+
+    for cls_name in class_members:
+        anc = _ancestors(cls_name)
+        tc = any(a in direct_tc for a in anc)
+        async_tc = any(a in direct_async_tc for a in anc)
+        eff_skip = any(a in raw_skipped_classes for a in anc)
+        is_testcase[cls_name] = tc
+        is_async_testcase[cls_name] = async_tc
+        effectively_skipped_class[cls_name] = eff_skip
+
+        if not tc or eff_skip:
+            active_tests_by_class[cls_name] = frozenset()
+            continue
+
+        # Walk MRO tracking overridden and deleted names.
+        overridden: set[str] = set()
+        active_names: set[str] = set()
+        for cur in anc:
+            overridden.update(deleted_members.get(cur, frozenset()))
+            for mname, mstate in class_members[cur].items():
+                if mname in overridden:
                     continue
-                seen.add(cur)
-                if cur in skipped_classes:
+                overridden.add(mname)
+                if not mname.startswith("test_"):
                     continue
-                visible = classes[cur] - overridden
-                active = visible - skipped_methods.get(cur, frozenset())
-                if any(name.startswith("test_") for name in active):
-                    has_test_def = True
-                    break
-                overridden.update(classes[cur])
-                queue.extend(bases.get(cur, ()))
+                if mstate == "sync" or (mstate == "async" and async_tc):
+                    active_names.add(mname)
+        active_tests_by_class[cls_name] = frozenset(active_names)
+
+    has_test_def = any(bool(tests) for tests in active_tests_by_class.values())
 
     return _PythonModuleInfo(
         top_funcs=frozenset(top_funcs),
         skipped_top_funcs=frozenset(skipped_top_funcs),
-        classes=classes,
-        skipped_classes=frozenset(skipped_classes),
-        skipped_methods=skipped_methods,
+        class_members=class_members,
+        deleted_members=deleted_members,
         bases=bases,
-        classes_with_bases=frozenset(classes_with_bases),
+        is_testcase=is_testcase,
+        is_async_testcase=is_async_testcase,
+        effectively_skipped_class=effectively_skipped_class,
+        active_tests_by_class=active_tests_by_class,
         has_test_def=has_test_def,
     )
 
 
 def _lookup_class_member(
     info: _PythonModuleInfo, cls_name: str, member: str
-) -> tuple[bool, bool]:
-    """Look up `member` on `cls_name` (including same-file bases).
+) -> str | None:
+    """Look up `member` state on `cls_name` in same-file MRO order.
 
-    Returns `(found, is_unconditionally_skipped)`.
+    Returns state (`"sync"`, `"async"`, `"skipped"`, `"rebound_non_callable"`) or `None` if absent/deleted.
     """
-    if cls_name in info.skipped_classes:
-        class_skipped = True
-    else:
-        class_skipped = False
-
     seen: set[str] = set()
     queue = [cls_name]
     while queue:
         cur = queue.pop(0)
-        if cur in seen or cur not in info.classes:
+        if cur in seen or cur not in info.class_members:
             continue
         seen.add(cur)
-        if member in info.classes[cur]:
-            member_skipped = (
-                class_skipped
-                or cur in info.skipped_classes
-                or member in info.skipped_methods.get(cur, frozenset())
-            )
-            return True, member_skipped
-        queue.extend(info.bases.get(cur, ()))
-    return False, False
-
-
-def _unescape_js_literal(raw: str) -> str:
-    out: list[str] = []
-    i = 0
-    n = len(raw)
-    while i < n:
-        ch = raw[i]
-        if ch == "\\" and i + 1 < n:
-            nxt = raw[i + 1]
-            if nxt == "n":
-                out.append("\n")
-            elif nxt == "t":
-                out.append("\t")
-            elif nxt == "r":
-                out.append("\r")
-            elif nxt == "\n":
-                pass
-            else:
-                out.append(nxt)
-            i += 2
-        else:
-            out.append(ch)
-            i += 1
-    return "".join(out)
-
-
-def _can_start_js_regex(prev: _JsToken | None) -> bool:
-    if prev is None:
-        return True
-    if prev.kind == "IDENT":
-        return prev.value in _REGEX_PREV_KEYWORDS
-    if prev.kind == "PUNCT":
-        return prev.value not in _REGEX_PREV_NO_START
-    return False
-
-
-def _lex_js_tokens(source: str) -> list[_JsToken]:
-    """Lightweight stateful JS/TS lexer handling strings, template literals, comments, and regex literals."""
-    tokens: list[_JsToken] = []
-    n = len(source)
-    i = 0
-    # Stack of brace depths for active `${...}` interpolations inside template literals.
-    template_brace_depths: list[int] = []
-    brace_depth = 0
-    paren_stmt_cond_stack: list[bool] = []
-    last_paren_was_stmt_cond = False
-
-    def _consume_template(start_idx: int, *, continuation: bool) -> int:
-        nonlocal brace_depth, last_paren_was_stmt_cond
-        last_paren_was_stmt_cond = False
-        j = start_idx
-        buf: list[str] = []
-        has_expr = continuation
-        while j < n:
-            ch = source[j]
-            if ch == "\\" and j + 1 < n:
-                buf.append(source[j:j + 2])
-                j += 2
-                continue
-            if ch == "$" and j + 1 < n and source[j + 1] == "{":
-                has_expr = True
-                tokens.append(_JsToken("TEMPLATE", _unescape_js_literal("".join(buf))))
-                tokens.append(_JsToken("PUNCT", "${"))
-                brace_depth += 1
-                template_brace_depths.append(brace_depth)
-                return j + 2
-            if ch == "`":
-                val = _unescape_js_literal("".join(buf))
-                tokens.append(_JsToken("TEMPLATE" if has_expr else "STRING", val))
-                return j + 1
-            buf.append(ch)
-            j += 1
-        tokens.append(_JsToken("TEMPLATE", _unescape_js_literal("".join(buf))))
-        return n
-
-    while i < n:
-        ch = source[i]
-
-        # Whitespace
-        if ch.isspace():
-            i += 1
-            continue
-
-        # Line comment `// ...`
-        if ch == "/" and i + 1 < n and source[i + 1] == "/":
-            nl = source.find("\n", i + 2)
-            i = n if nl == -1 else nl + 1
-            continue
-
-        # Block comment `/* ... */`
-        if ch == "/" and i + 1 < n and source[i + 1] == "*":
-            end = source.find("*/", i + 2)
-            i = n if end == -1 else end + 2
-            continue
-
-        # Regex literal `/.../flags` (when previous token permits regex start,
-        # including right after `if (...)` / `while (...)` / `for (...)` / `with (...)`;
-        # never start a regex on JSX closing tags `</tag>` or `</>`).
-        if (
-            ch == "/"
-            and not (i > 0 and source[i - 1] == "<")
-            and (last_paren_was_stmt_cond or _can_start_js_regex(tokens[-1] if tokens else None))
-        ):
-            j = i + 1
-            in_class = False
-            while j < n:
-                rc = source[j]
-                if rc == "\\" and j + 1 < n:
-                    j += 2
-                    continue
-                if rc == "[":
-                    in_class = True
-                elif rc == "]":
-                    in_class = False
-                elif rc == "/" and not in_class:
-                    j += 1
-                    while j < n and source[j].isalpha():
-                        j += 1
-                    break
-                elif rc in ("\n", "\r"):
-                    # Unterminated on line; treat `/` as punctuator to avoid eating file.
-                    j = i + 1
-                    break
-                j += 1
-            if j > i + 1:
-                tokens.append(_JsToken("REGEX", source[i:j]))
-                last_paren_was_stmt_cond = False
-                i = j
-                continue
-
-        # Single- or double-quoted string literal (terminates on unescaped newline so
-        # JSX apostrophes like `<p>Don't</p>` cannot swallow subsequent comments).
-        if ch in ("'", '"'):
-            quote = ch
-            j = i + 1
-            while j < n:
-                sc = source[j]
-                if sc == "\\" and j + 1 < n:
-                    j += 2
-                    continue
-                if sc in ("\n", "\r"):
-                    tokens.append(_JsToken("PUNCT", quote))
-                    j = i + 1
-                    break
-                if sc == quote:
-                    tokens.append(_JsToken("STRING", _unescape_js_literal(source[i + 1:j])))
-                    j += 1
-                    break
-                j += 1
-            else:
-                tokens.append(_JsToken("PUNCT", quote))
-                j = i + 1
-            last_paren_was_stmt_cond = False
-            i = j
-            continue
-
-        # Template literal `` `...` ``
-        if ch == "`":
-            i = _consume_template(i + 1, continuation=False)
-            continue
-
-        # Closing brace `}` might resume an enclosing template literal interpolation.
-        if ch == "}":
-            last_paren_was_stmt_cond = False
-            if template_brace_depths and template_brace_depths[-1] == brace_depth:
-                template_brace_depths.pop()
-                brace_depth -= 1
-                tokens.append(_JsToken("PUNCT", "}"))
-                i = _consume_template(i + 1, continuation=True)
-                continue
-            brace_depth = max(0, brace_depth - 1)
-            tokens.append(_JsToken("PUNCT", "}"))
-            i += 1
-            continue
-
-        if ch == "{":
-            brace_depth += 1
-            tokens.append(_JsToken("PUNCT", "{"))
-            last_paren_was_stmt_cond = False
-            i += 1
-            continue
-
-        if ch == "(":
-            prev = tokens[-1] if tokens else None
-            paren_stmt_cond_stack.append(
-                bool(prev and prev.kind == "IDENT" and prev.value in _STMT_COND_KEYWORDS)
-            )
-            tokens.append(_JsToken("PUNCT", "("))
-            last_paren_was_stmt_cond = False
-            i += 1
-            continue
-
-        if ch == ")":
-            last_paren_was_stmt_cond = paren_stmt_cond_stack.pop() if paren_stmt_cond_stack else False
-            tokens.append(_JsToken("PUNCT", ")"))
-            i += 1
-            continue
-
-        # Identifier
-        if ch.isalpha() or ch in ("_", "$"):
-            j = i + 1
-            while j < n and (source[j].isalnum() or source[j] in ("_", "$")):
-                j += 1
-            tokens.append(_JsToken("IDENT", source[i:j]))
-            last_paren_was_stmt_cond = False
-            i = j
-            continue
-
-        # Number
-        if ch.isdigit():
-            j = i + 1
-            while j < n and (source[j].isalnum() or source[j] in (".", "_")):
-                j += 1
-            tokens.append(_JsToken("NUMBER", source[i:j]))
-            last_paren_was_stmt_cond = False
-            i = j
-            continue
-
-        # Multi-char punctuators
-        two = source[i:i + 2]
-        if two in ("=>", "?.", "++", "--"):
-            tokens.append(_JsToken("PUNCT", two))
-            last_paren_was_stmt_cond = False
-            i += 2
-            continue
-
-        tokens.append(_JsToken("PUNCT", ch))
-        last_paren_was_stmt_cond = False
-        i += 1
-
-    return tokens
-
-
-def _inspect_vitest_file(source: str) -> tuple[bool, list[str]]:
-    """Inspect a Vitest/Jest file via stateful lexing and skipped-suite scope tracking.
-
-    Returns `(has_active_test, active_test_titles)`.
-    """
-    tokens = _lex_js_tokens(source)
-    n = len(tokens)
-
-    # Precompute matching `(` -> `)` and `{` / `${` -> `}` indices.
-    matching_paren: dict[int, int] = {}
-    matching_brace: dict[int, int] = {}
-    paren_stack: list[int] = []
-    brace_stack: list[int] = []
-    for idx, tok in enumerate(tokens):
-        if tok.kind == "PUNCT" and tok.value == "(":
-            paren_stack.append(idx)
-        elif tok.kind == "PUNCT" and tok.value == ")" and paren_stack:
-            matching_paren[paren_stack.pop()] = idx
-        elif tok.kind == "PUNCT" and tok.value in ("{", "${"):
-            brace_stack.append(idx)
-        elif tok.kind == "PUNCT" and tok.value == "}" and brace_stack:
-            matching_brace[brace_stack.pop()] = idx
-
-    def _is_standalone_call_ident(idx: int) -> bool:
-        if idx == 0:
-            return True
-        prev = tokens[idx - 1]
-        if prev.kind == "PUNCT" and prev.value in (".", "?."):
-            return False
-        if prev.kind == "IDENT" and prev.value in _VITEST_DISALLOWED_PREV_KEYWORDS:
-            return False
-        if (
-            prev.kind == "IDENT"
-            and prev.value == "async"
-            and idx >= 2
-            and tokens[idx - 2].kind == "IDENT"
-            and tokens[idx - 2].value == "function"
-        ):
-            return False
-        return True
-
-    def _skip_ts_generics(pos: int) -> int:
-        """Advance past balanced TypeScript generic arguments `<...>` if present."""
-        if pos >= n or not (tokens[pos].kind == "PUNCT" and tokens[pos].value == "<"):
-            return pos
-        depth = 0
-        j = pos
-        while j < n:
-            t = tokens[j]
-            if t.kind == "PUNCT":
-                if t.value == "<":
-                    depth += 1
-                elif t.value == ">":
-                    depth -= 1
-                    if depth == 0:
-                        return j + 1
-                elif t.value == "(":
-                    close = matching_paren.get(j)
-                    if close is None:
-                        return pos
-                    j = close
-                elif t.value in ("{", "${"):
-                    close = matching_brace.get(j)
-                    if close is None:
-                        return pos
-                    j = close
-                elif t.value == ";":
-                    return pos
-            j += 1
-        return pos
-
-    def _consume_template_span(pos: int) -> tuple[list[str], bool, int]:
-        """Consume a template literal including balanced `${...}` expressions."""
-        parts: list[str] = []
-        saw_expr = False
-        j = pos
-        while j < n:
-            if tokens[j].kind == "TEMPLATE":
-                parts.append(tokens[j].value)
-                j += 1
-                if j < n and tokens[j].kind == "PUNCT" and tokens[j].value == "${":
-                    saw_expr = True
-                    close = matching_brace.get(j)
-                    if close is None:
-                        break
-                    j = close + 1
-                    continue
-                break
-            break
-        return parts, saw_expr, j
-
-    def _advance_curried_call(pos: int) -> int | None:
-        pos = _skip_ts_generics(pos)
-        if pos >= n:
+        if member in info.deleted_members.get(cur, frozenset()):
             return None
-        if tokens[pos].kind == "PUNCT" and tokens[pos].value == "(":
-            close = matching_paren.get(pos)
-            return None if close is None else close + 1
-        if tokens[pos].kind == "STRING":
-            return pos + 1
-        if tokens[pos].kind == "TEMPLATE":
-            _parts, _saw, next_pos = _consume_template_span(pos)
-            return next_pos
-        return None
+        if member in info.class_members[cur]:
+            return info.class_members[cur][member]
+        queue.extend(info.bases.get(cur, ()))
+    return None
 
-    def _read_call_chain(idx: int) -> tuple[list[str], int | None]:
-        """Read chained `.mod` modifiers and curried args (e.g. `.skipIf(c).each<T>([...])`) up to final `(`."""
-        mods: list[str] = []
-        pos = idx + 1
-        while pos < n:
-            if pos + 1 < n and tokens[pos].kind == "PUNCT" and tokens[pos].value == "." and tokens[pos + 1].kind == "IDENT":
-                mod = tokens[pos + 1].value
-                mods.append(mod)
-                pos += 2
-                if mod in ("skipIf", "runIf", "each", "for"):
-                    nxt = _advance_curried_call(pos)
-                    if nxt is None:
-                        return mods, None
-                    pos = nxt
-                continue
-            break
-        pos = _skip_ts_generics(pos)
-        if pos < n and tokens[pos].kind == "PUNCT" and tokens[pos].value == "(":
-            return mods, pos
-        return mods, None
 
-    has_active = False
-    active_titles: list[str] = []
-    skipped_until: list[int] = []
-
-    i = 0
-    while i < n:
-        while skipped_until and skipped_until[-1] < i:
-            skipped_until.pop()
-
-        tok = tokens[i]
-        if tok.kind == "IDENT" and tok.value in ("describe", "suite") and _is_standalone_call_ident(i):
-            mods, call_open = _read_call_chain(i)
-            if call_open is not None and any(m in _VITEST_SKIP_SUITE_MODIFIERS for m in mods):
-                close = matching_paren.get(call_open)
-                if close is not None:
-                    skipped_until.append(close)
-            i += 1
-            continue
-
-        if (
-            not skipped_until
-            and tok.kind == "IDENT"
-            and tok.value in ("it", "test")
-            and _is_standalone_call_ident(i)
-        ):
-            mods, call_open = _read_call_chain(i)
-            if call_open is not None and all(m in _VITEST_ACTIVE_MODIFIERS for m in mods):
-                close = matching_paren.get(call_open)
-                limit = close if close is not None else n
-                # Extract first argument string/template title and require a comma
-                # (a real test body argument, rejecting 1-arg stubs/helpers).
-                arg = call_open + 1
-                title_parts: list[str] = []
-                saw_template_expr = False
-                while arg < limit:
-                    t = tokens[arg]
-                    if t.kind == "STRING":
-                        title_parts.append(t.value)
-                        arg += 1
-                    elif t.kind == "TEMPLATE":
-                        t_parts, t_expr, arg = _consume_template_span(arg)
-                        title_parts.extend(t_parts)
-                        saw_template_expr = saw_template_expr or t_expr
-                    else:
-                        break
-                    if arg < limit and tokens[arg].kind == "PUNCT" and tokens[arg].value == "+":
-                        arg += 1
-                        continue
-                    break
-                if (
-                    (title_parts or saw_template_expr)
-                    and arg < limit
-                    and tokens[arg].kind == "PUNCT"
-                    and tokens[arg].value == ","
-                ):
-                    title = "".join(title_parts)
-                    if title.strip() or saw_template_expr:
-                        has_active = True
-                        if title.strip():
-                            active_titles.append(title)
-        i += 1
-
-    return has_active, active_titles
+def _web_title_matches(cited_title: str, active_titles: tuple[str, ...]) -> bool:
+    """Require exact match or an anchored prefix match with minimum specificity."""
+    cited = cited_title.strip()
+    if not cited:
+        return False
+    for actual in active_titles:
+        norm = actual.strip()
+        if norm == cited:
+            return True
+        if len(cited) >= _MIN_WEB_TITLE_PREFIX_LEN and norm.startswith(cited):
+            return True
+    return False
 
 
 def validate_product_rulings(
@@ -1323,7 +1651,7 @@ def validate_product_rulings(
 
     py_index, web_index, escaped_names = _index_test_files(repo_root)
     py_cache: dict[pathlib.Path, _PythonModuleInfo | str] = {}
-    web_cache: dict[pathlib.Path, tuple[bool, list[str]]] = {}
+    web_cache: dict[pathlib.Path, _VitestFileInfo] = {}
     matched_preexisting: set[tuple[str, str]] = set()
     seen_ruling_ids: dict[str, int] = {}
 
@@ -1362,6 +1690,7 @@ def validate_product_rulings(
                 )
             )
 
+        kept_by_lines: list[int] = []
         for status_line, status_kind, status_body in ruling.status_lines:
             if status_kind in ("owed", "replaced") and not _is_substantive_reason(status_body):
                 violations.append(
@@ -1374,6 +1703,7 @@ def validate_product_rulings(
                 )
 
             if status_kind == "kept_by":
+                kept_by_lines.append(status_line)
                 kept_cites = [c for c in ruling.citations if c.line == status_line and c.status_kind == "kept_by"]
                 if not kept_cites:
                     violations.append(
@@ -1384,6 +1714,9 @@ def validate_product_rulings(
                             "`kept by` status cites no concrete test file",
                         )
                     )
+
+        active_proof_lines: set[int] = set()
+        ruling_had_cite_violation = False
 
         for cite in ruling.citations:
             # Guard against absolute paths or parent traversal.
@@ -1396,11 +1729,28 @@ def validate_product_rulings(
                         f"cited path escapes repository root: {cite.raw_file!r}",
                     )
                 )
+                ruling_had_cite_violation = True
                 continue
 
-            # Resolve cited file on disk.
+            # Resolve cited file on disk and enforce collected-test path alignment.
             resolved: pathlib.Path | None = None
             if "/" in cite.raw_file:
+                collected_ok = (
+                    _is_collected_python_rel(cite.raw_file)
+                    if cite.kind == "python"
+                    else _is_collected_web_rel(cite.raw_file)
+                )
+                if not collected_ok:
+                    violations.append(
+                        Violation(
+                            cite.line,
+                            ruling.ruling_id,
+                            "uncollected_test_file",
+                            f"cited path {cite.raw_file!r} is outside the suite's collected test roots/patterns",
+                        )
+                    )
+                    ruling_had_cite_violation = True
+                    continue
                 resolved, escaped = _exact_case_resolve(repo_root, cite.raw_file)
                 if escaped:
                     violations.append(
@@ -1411,8 +1761,31 @@ def validate_product_rulings(
                             f"cited path resolves outside repository root: {cite.raw_file!r}",
                         )
                     )
+                    ruling_had_cite_violation = True
                     continue
             else:
+                if cite.kind == "web" and not cite.raw_file.endswith(".test.tsx"):
+                    violations.append(
+                        Violation(
+                            cite.line,
+                            ruling.ruling_id,
+                            "uncollected_test_file",
+                            f"cited web test file {cite.raw_file!r} does not match vitest include `*.test.tsx`",
+                        )
+                    )
+                    ruling_had_cite_violation = True
+                    continue
+                if cite.kind == "python" and not cite.raw_file.startswith("test"):
+                    violations.append(
+                        Violation(
+                            cite.line,
+                            ruling.ruling_id,
+                            "uncollected_test_file",
+                            f"cited Python file {cite.raw_file!r} does not match unittest `test*.py` discovery",
+                        )
+                    )
+                    ruling_had_cite_violation = True
+                    continue
                 index = py_index if cite.kind == "python" else web_index
                 matches = index.get(cite.raw_file, [])
                 if not matches and cite.raw_file in escaped_names:
@@ -1424,6 +1797,7 @@ def validate_product_rulings(
                             f"bare test filename {cite.raw_file!r} resolves via symlink outside repository root",
                         )
                     )
+                    ruling_had_cite_violation = True
                     continue
                 if len(matches) == 1:
                     resolved = matches[0]
@@ -1437,6 +1811,7 @@ def validate_product_rulings(
                             f"bare test filename {cite.raw_file!r} matches multiple files: {rels}",
                         )
                     )
+                    ruling_had_cite_violation = True
                     continue
 
             if resolved is None:
@@ -1452,8 +1827,10 @@ def validate_product_rulings(
                         f"cited {cite.kind} test file does not exist: {cite.raw_file!r}",
                     )
                 )
+                ruling_had_cite_violation = True
                 continue
 
+            rel_disp = resolved.relative_to(repo_root).as_posix()
             if cite.kind == "python":
                 if resolved not in py_cache:
                     try:
@@ -1467,9 +1844,10 @@ def validate_product_rulings(
                             cite.line,
                             ruling.ruling_id,
                             "unparseable_python_test",
-                            f"{resolved.relative_to(repo_root).as_posix()}: {info}",
+                            f"{rel_disp}: {info}",
                         )
                     )
+                    ruling_had_cite_violation = True
                     continue
                 if not info.has_test_def:
                     violations.append(
@@ -1477,95 +1855,216 @@ def validate_product_rulings(
                             cite.line,
                             ruling.ruling_id,
                             "empty_python_test_file",
-                            f"{resolved.relative_to(repo_root).as_posix()} defines zero active `test_*` functions or TestCase methods",
+                            f"{rel_disp} defines zero active collected `TestCase` `test_*` methods",
                         )
                     )
-                if cite.symbol:
-                    if "::" in cite.symbol:
-                        cls_name, member = cite.symbol.split("::", 1)
-                        if cls_name not in info.classes:
-                            violations.append(
-                                Violation(
-                                    cite.line,
-                                    ruling.ruling_id,
-                                    "missing_python_class",
-                                    f"class {cls_name!r} not found in {resolved.relative_to(repo_root).as_posix()}",
-                                )
+                    ruling_had_cite_violation = True
+                if cite.symbol is None:
+                    if info.has_test_def:
+                        active_proof_lines.add(cite.line)
+                elif "::" in cite.symbol:
+                    cls_name, member = cite.symbol.split("::", 1)
+                    if cls_name not in info.class_members:
+                        violations.append(
+                            Violation(
+                                cite.line,
+                                ruling.ruling_id,
+                                "missing_python_class",
+                                f"class {cls_name!r} not found in {rel_disp}",
                             )
-                        else:
-                            found, is_skipped = _lookup_class_member(info, cls_name, member)
-                            if not found:
-                                violations.append(
-                                    Violation(
-                                        cite.line,
-                                        ruling.ruling_id,
-                                        "missing_python_method",
-                                        f"method {cls_name}::{member} not found in {resolved.relative_to(repo_root).as_posix()}",
-                                    )
-                                )
-                            elif is_skipped:
-                                violations.append(
-                                    Violation(
-                                        cite.line,
-                                        ruling.ruling_id,
-                                        "skipped_python_test",
-                                        f"{cls_name}::{member} in {resolved.relative_to(repo_root).as_posix()} is unconditionally skipped",
-                                    )
-                                )
+                        )
+                        ruling_had_cite_violation = True
+                    elif member.startswith("test_") and not info.is_testcase[cls_name]:
+                        violations.append(
+                            Violation(
+                                cite.line,
+                                ruling.ruling_id,
+                                "uncollected_python_test",
+                                f"{cls_name}::{member} in {rel_disp} is not on a `unittest.TestCase` subclass",
+                            )
+                        )
+                        ruling_had_cite_violation = True
+                    elif info.effectively_skipped_class[cls_name]:
+                        violations.append(
+                            Violation(
+                                cite.line,
+                                ruling.ruling_id,
+                                "skipped_python_test",
+                                f"{cls_name}::{member} in {rel_disp} inherits an unconditional skip/expectedFailure",
+                            )
+                        )
+                        ruling_had_cite_violation = True
                     else:
-                        if cite.symbol in info.classes:
-                            if cite.symbol in info.skipped_classes:
-                                violations.append(
-                                    Violation(
-                                        cite.line,
-                                        ruling.ruling_id,
-                                        "skipped_python_test",
-                                        f"class {cite.symbol!r} in {resolved.relative_to(repo_root).as_posix()} is unconditionally skipped",
-                                    )
-                                )
-                        elif cite.symbol in info.top_funcs:
-                            if cite.symbol in info.skipped_top_funcs:
-                                violations.append(
-                                    Violation(
-                                        cite.line,
-                                        ruling.ruling_id,
-                                        "skipped_python_test",
-                                        f"function {cite.symbol!r} in {resolved.relative_to(repo_root).as_posix()} is unconditionally skipped",
-                                    )
-                                )
-                        else:
+                        state = _lookup_class_member(info, cls_name, member)
+                        if state is None:
                             violations.append(
                                 Violation(
                                     cite.line,
                                     ruling.ruling_id,
-                                    "missing_python_symbol",
-                                    f"symbol {cite.symbol!r} not found in {resolved.relative_to(repo_root).as_posix()}",
+                                    "missing_python_method",
+                                    f"method {cls_name}::{member} not found in {rel_disp}",
                                 )
                             )
+                            ruling_had_cite_violation = True
+                        elif state in ("skipped", "rebound_non_callable"):
+                            violations.append(
+                                Violation(
+                                    cite.line,
+                                    ruling.ruling_id,
+                                    "skipped_python_test",
+                                    f"{cls_name}::{member} in {rel_disp} is skipped or rebound to non-callable",
+                                )
+                            )
+                            ruling_had_cite_violation = True
+                        elif member.startswith("test_") and state == "async" and not info.is_async_testcase[cls_name]:
+                            violations.append(
+                                Violation(
+                                    cite.line,
+                                    ruling.ruling_id,
+                                    "unawaited_async_test",
+                                    f"{cls_name}::{member} in {rel_disp} is `async def` on a non-IsolatedAsyncioTestCase",
+                                )
+                            )
+                            ruling_had_cite_violation = True
+                        elif member.startswith("test_"):
+                            active_proof_lines.add(cite.line)
+                else:
+                    if cite.symbol in info.class_members:
+                        if info.effectively_skipped_class[cite.symbol]:
+                            violations.append(
+                                Violation(
+                                    cite.line,
+                                    ruling.ruling_id,
+                                    "skipped_python_test",
+                                    f"class {cite.symbol!r} in {rel_disp} is unconditionally skipped",
+                                )
+                            )
+                            ruling_had_cite_violation = True
+                        elif info.is_testcase[cite.symbol]:
+                            if not info.active_tests_by_class[cite.symbol]:
+                                violations.append(
+                                    Violation(
+                                        cite.line,
+                                        ruling.ruling_id,
+                                        "empty_python_test_class",
+                                        f"TestCase class {cite.symbol!r} in {rel_disp} has zero active `test_*` methods",
+                                    )
+                                )
+                                ruling_had_cite_violation = True
+                            else:
+                                active_proof_lines.add(cite.line)
+                        else:
+                            has_fake_tests = any(
+                                m.startswith("test_") for m in info.class_members[cite.symbol]
+                            )
+                            if has_fake_tests:
+                                violations.append(
+                                    Violation(
+                                        cite.line,
+                                        ruling.ruling_id,
+                                        "uncollected_python_test",
+                                        f"class {cite.symbol!r} in {rel_disp} defines `test_*` methods but is not a `TestCase`",
+                                    )
+                                )
+                                ruling_had_cite_violation = True
+                    elif cite.symbol in info.top_funcs:
+                        if cite.symbol.startswith("test_"):
+                            violations.append(
+                                Violation(
+                                    cite.line,
+                                    ruling.ruling_id,
+                                    "uncollected_python_test",
+                                    f"top-level function {cite.symbol!r} in {rel_disp} is not collected by unittest",
+                                )
+                            )
+                            ruling_had_cite_violation = True
+                        elif cite.symbol in info.skipped_top_funcs:
+                            violations.append(
+                                Violation(
+                                    cite.line,
+                                    ruling.ruling_id,
+                                    "skipped_python_test",
+                                    f"function {cite.symbol!r} in {rel_disp} is unconditionally skipped",
+                                )
+                            )
+                            ruling_had_cite_violation = True
+                    else:
+                        violations.append(
+                            Violation(
+                                cite.line,
+                                ruling.ruling_id,
+                                "missing_python_symbol",
+                                f"symbol {cite.symbol!r} not found in {rel_disp}",
+                            )
+                        )
+                        ruling_had_cite_violation = True
             else:
                 if resolved not in web_cache:
                     raw_js = resolved.read_text(encoding="utf-8")
-                    web_cache[resolved] = _inspect_vitest_file(raw_js)
-                has_active, titles = web_cache[resolved]
-                if not has_active:
+                    web_cache[resolved] = _inspect_vitest_file(raw_js, filename=rel_disp)
+                winfo = web_cache[resolved]
+                if winfo.parse_error:
+                    violations.append(
+                        Violation(
+                            cite.line,
+                            ruling.ruling_id,
+                            "unparseable_web_test",
+                            f"{rel_disp}: {winfo.parse_error}",
+                        )
+                    )
+                    ruling_had_cite_violation = True
+                    continue
+                if winfo.has_only:
+                    violations.append(
+                        Violation(
+                            cite.line,
+                            ruling.ruling_id,
+                            "web_test_uses_only",
+                            f"{rel_disp} uses `.only` ({', '.join(winfo.only_forms)}), starving sibling tests",
+                        )
+                    )
+                    ruling_had_cite_violation = True
+                    continue
+                if not winfo.has_active:
                     violations.append(
                         Violation(
                             cite.line,
                             ruling.ruling_id,
                             "empty_web_test_file",
-                            f"{resolved.relative_to(repo_root).as_posix()} has zero active `it(...)`/`test(...)` blocks",
+                            f"{rel_disp} has zero active `it(...)`/`test(...)` blocks",
                         )
                     )
+                    ruling_had_cite_violation = True
                 elif cite.web_title:
-                    if not any(cite.web_title in title for title in titles):
+                    if not _web_title_matches(cite.web_title, winfo.active_titles):
                         violations.append(
                             Violation(
                                 cite.line,
                                 ruling.ruling_id,
                                 "missing_web_test_title",
-                                f"active Vitest test title {cite.web_title!r} not found in {resolved.relative_to(repo_root).as_posix()}",
+                                f"active Vitest test title {cite.web_title!r} not found in {rel_disp}",
                             )
                         )
+                        ruling_had_cite_violation = True
+                    else:
+                        active_proof_lines.add(cite.line)
+                else:
+                    active_proof_lines.add(cite.line)
+
+        if not ruling_had_cite_violation:
+            for kb_line in kept_by_lines:
+                has_cites_on_line = any(
+                    c.line == kb_line and c.status_kind == "kept_by" for c in ruling.citations
+                )
+                if has_cites_on_line and kb_line not in active_proof_lines:
+                    violations.append(
+                        Violation(
+                            kb_line,
+                            ruling.ruling_id,
+                            "kept_by_without_active_test",
+                            "`kept by` cites only helper symbols and no active runnable test or TestCase",
+                        )
+                    )
 
     unused = preexisting_stale - matched_preexisting
     for ruling_id, raw_file in sorted(unused):
@@ -1611,24 +2110,29 @@ class ProductRulingsCitationsTest(unittest.TestCase):
         )
 
     def test_every_real_web_test_file_matches_pattern_and_has_active_tests(self):
-        """Every real `web/src/**/*.test.*` file must match `_WEB_FILE_RE` and lex as active."""
-        web_src = REPO_ROOT / "web/src"
-        web_files = sorted(
-            p for p in web_src.rglob("*")
-            if p.is_file() and re.search(r"\.(?:test|spec)\.[tj]sx?$", p.name)
-        )
+        """Every real `web/src/**/*.test.tsx` file must match `_WEB_FILE_RE` and have active tests."""
+        web_src = REPO_ROOT / WEB_TEST_ROOT
+        web_files = sorted(p for p in web_src.rglob("*.test.tsx") if p.is_file())
         self.assertGreater(len(web_files), 0, "expected real web test files under web/src/")
         unmatched = []
         inactive = []
+        only_files = []
+        parse_errors = []
         for path in web_files:
             rel = path.relative_to(REPO_ROOT).as_posix()
             if not _WEB_FILE_RE.fullmatch(rel):
                 unmatched.append(rel)
-            has_active, _titles = _inspect_vitest_file(path.read_text(encoding="utf-8"))
-            if not has_active:
+            info = _inspect_vitest_file(path.read_text(encoding="utf-8"), filename=rel)
+            if info.parse_error:
+                parse_errors.append(f"{rel}: {info.parse_error}")
+            if info.has_only:
+                only_files.append(rel)
+            if not info.has_active:
                 inactive.append(rel)
         self.assertEqual(unmatched, [], f"real web test files not matched by _WEB_FILE_RE: {unmatched}")
-        self.assertEqual(inactive, [], f"real web test files not recognized as active by lexer: {inactive}")
+        self.assertEqual(parse_errors, [], f"real web test files failed TSX parse: {parse_errors}")
+        self.assertEqual(only_files, [], f"real web test files use `.only`: {only_files}")
+        self.assertEqual(inactive, [], f"real web test files not recognized as active: {inactive}")
 
 
 class ProductRulingsCitationsSelfTest(unittest.TestCase):
@@ -1797,31 +2301,27 @@ class ProductRulingsCitationsSelfTest(unittest.TestCase):
                 ],
             )
 
-    def test_vitest_lexer_blocks_regex_desync_method_calls_decls_fails_and_skipped_describes(self):
-        """Regression suite for P0 Vitest lexer and scope-tracking bypasses."""
+    def test_vitest_ast_blocks_regex_desync_method_calls_decls_fails_and_skipped_describes(self):
+        """Regression suite for R1 P0 Vitest AST and scope-tracking bypasses."""
         with self._make_repo() as td:
             root = pathlib.Path(td)
-            # 1. Regex literal with apostrophe must not desync subsequent block comment.
             (root / "web/src/console/RegexDesync.test.tsx").write_text(
                 "const apostropheRe = /'/;\n"
                 "/* it('commented out fake test', () => {}) */\n"
                 "export const ok = apostropheRe.source\n",
                 encoding="utf-8",
             )
-            # 2. Method `.test(...)` and `function test(...)` are NOT Vitest tests.
             (root / "web/src/console/MethodAndDecl.test.tsx").write_text(
                 "export const digits = /^\\d+$/.test('123');\n"
                 "export function test(name: string, fn: () => void) { return [name, fn] }\n",
                 encoding="utf-8",
             )
-            # 3. `it.fails` / `test.fails` must not count as active passing proof.
             (root / "web/src/console/FailsOnly.test.tsx").write_text(
                 "import { it, test } from 'vitest'\n"
                 "it.fails('known broken', () => { throw new Error('boom') })\n"
                 "test.fails('also broken', () => { throw new Error('boom') })\n",
                 encoding="utf-8",
             )
-            # 4. `describe.skip` / `describe.skipIf` / `describe.todo` hide nested tests.
             (root / "web/src/console/SkippedDescribe.test.tsx").write_text(
                 "import { describe, it, test } from 'vitest'\n"
                 "describe.skip('skipped suite', () => {\n"
@@ -1835,7 +2335,6 @@ class ProductRulingsCitationsSelfTest(unittest.TestCase):
                 "})\n",
                 encoding="utf-8",
             )
-            # 5. Active test beside: skipped describe, empty describe, string/template fakes.
             (root / "web/src/console/MixedTitles.test.tsx").write_text(
                 "import { describe, it, expect } from 'vitest'\n"
                 "const fakeStr = \"it('FAKE-STR', () => {})\";\n"
@@ -1881,33 +2380,27 @@ class ProductRulingsCitationsSelfTest(unittest.TestCase):
             )
 
     def test_citation_extraction_catches_multiline_chained_backticked_linked_and_web_titles(self):
-        """Regression suite for P0 citation extraction drop bypasses."""
+        """Regression suite for R1 P0 citation extraction drop bypasses."""
         with self._make_repo() as td:
             root = pathlib.Path(td)
             md = (
                 "# Section\n\n"
-                # 1. Multi-line wrapped status continuation.
                 "**ruling 201 (2026-12-01)**\n\n"
                 "kept by: test_alpha.py AlphaTest::test_one;\n"
                 "  test_alpha.py AlphaTest::test_DOES_NOT_EXIST\n\n"
-                # 2. Markdown-linked Python file preserves position for chained symbol.
                 "**ruling 202 (2026-12-01)**\n\n"
                 "kept by: [test_alpha.py](packages/spine/tests/test_alpha.py), `AlphaTest.test_DOES_NOT_EXIST`\n\n"
-                # 3. Markdown-linked second file in new segment binds symbol to second file (test_beta.py).
                 "**ruling 203 (2026-12-01)**\n\n"
                 "kept by: test_alpha.py AlphaTest::test_one; "
                 "[test_beta.py](packages/spine/tests/test_beta.py), `AlphaTest.test_one`\n\n"
-                # 4. Closing backtick between `.py` and following symbol (plain & backticked).
                 "**ruling 204 (2026-12-01)**\n\n"
                 "kept by: `test_alpha.py` AlphaTest::test_DOES_NOT_EXIST; "
                 "`test_alpha.py` `test_DOES_NOT_EXIST`; "
                 "`test_alpha.py` `MissingClass`\n\n"
-                # 5. Comma/`and`-chained Python symbols.
                 "**ruling 205 (2026-12-01)**\n\n"
                 "kept by: test_alpha.py AlphaTest::test_one, AlphaTest::test_DOES_NOT_EXIST; "
                 "test_alpha.py::AlphaTest::test_one and AlphaTest::test_ALSO_MISSING; "
                 "test_alpha.py, AlphaTest.test_DOT_MISSING\n\n"
-                # 6. Backticked, comma-separated, Markdown-linked, and `on`-starting Web titles.
                 "**ruling 206 (2026-12-01)**\n\n"
                 "kept by: Widget.test.tsx `NONEXISTENT BACKTICK`; "
                 "Widget.test.tsx W-1 renders the guarded panel, Widget.test.tsx NONEXISTENT SECOND; "
@@ -1935,7 +2428,7 @@ class ProductRulingsCitationsSelfTest(unittest.TestCase):
             )
 
     def test_python_ast_rejects_unconditionally_skipped_and_bare_non_testcase_classes(self):
-        """Regression suite for P1 skipped-Python bypass and P2 bare-class bypass."""
+        """Regression suite for R1 P1 skipped-Python bypass and P2 bare-class bypass."""
         with self._make_repo() as td:
             root = pathlib.Path(td)
             (root / "packages/spine/tests/test_all_skipped.py").write_text(
@@ -1991,34 +2484,31 @@ class ProductRulingsCitationsSelfTest(unittest.TestCase):
                     ("ruling 302 (2026-12-01)", "skipped_python_test"),
                     ("ruling 302 (2026-12-01)", "skipped_python_test"),
                     ("ruling 303 (2026-12-01)", "empty_python_test_file"),
+                    ("ruling 303 (2026-12-01)", "uncollected_python_test"),
                 ],
             )
 
     def test_markdown_fence_and_verbatim_marker_desync_hardening(self):
-        """Regression suite for P1 code-fence and single-line/trailing verbatim desync."""
+        """Regression suite for R1 P1 code-fence and single-line/trailing verbatim desync."""
         with self._make_repo() as td:
             root = pathlib.Path(td)
             md = (
                 "# Section\n\n"
-                # 1. 4-space indented ``` must NOT open a fence and hide ruling 402.
                 "**ruling 401 (2026-12-01)**\n\n"
                 "    ```not a fence\n"
                 "OWED: real owed ruling\n\n"
                 "**ruling 402 (2026-12-01)**\n\n"
                 "kept by: test_never_hidden_by_indent.py\n\n"
-                # 2. Inline triple-backtick code span must NOT open a fence and hide ruling 404.
                 "**ruling 403 (2026-12-01)**\n\n"
                 "```inline code span```\n"
                 "OWED: real owed ruling\n\n"
                 "**ruling 404 (2026-12-01)**\n\n"
                 "kept by: test_never_hidden_by_inline_backticks.py\n\n"
-                # 3. Single-line BEGIN..END must NOT swallow ruling 406.
                 "**ruling 405 (2026-12-01)**\n\n"
                 "<!-- BEGIN ruling 405 --> verbatim text <!-- END ruling 405 -->\n"
                 "OWED: real owed ruling\n\n"
                 "**ruling 406 (2026-12-01)**\n\n"
                 "kept by: test_never_swallowed_by_single_line_verbatim.py\n\n"
-                # 4. Malformed BEGIN with trailing text fails closed.
                 "**ruling 407 (2026-12-01)**\n\n"
                 "<!-- BEGIN ruling 407 --> trailing text\n"
                 "OWED: real owed ruling\n"
@@ -2035,7 +2525,7 @@ class ProductRulingsCitationsSelfTest(unittest.TestCase):
             )
 
     def test_symlink_repo_escape_blocked_for_bare_and_relative_citations(self):
-        """Regression suite for P1 symlink repo-escape bypass."""
+        """Regression suite for R1 P1 symlink repo-escape bypass."""
         with self._make_repo() as td, tempfile.TemporaryDirectory() as outside_td:
             root = pathlib.Path(td)
             outside = pathlib.Path(outside_td)
@@ -2068,7 +2558,7 @@ class ProductRulingsCitationsSelfTest(unittest.TestCase):
             )
 
     def test_p2_placeholder_reasons_list_and_italic_headers_and_duplicate_ids(self):
-        """Regression suite for P2 status reasons, list/italic headers, and duplicate IDs."""
+        """Regression suite for R1 P2 status reasons, list/italic headers, and duplicate IDs."""
         with self._make_repo() as td:
             root = pathlib.Path(td)
             md = (
@@ -2127,7 +2617,9 @@ class ProductRulingsCitationsSelfTest(unittest.TestCase):
                 "kept by: verified manually by eye\n\n"
                 "**ruling 23 (2026-12-01)**\n\n"
                 "kept by: test_alpha.py AlphaTest::test_one\n"
-                "OWED: contradictory second status\n"
+                "OWED: contradictory second status\n\n"
+                "**ruling 24 (2026-12-01)**\n\n"
+                "kept by: test_alpha.py _helper\n"
             )
             report = self._validate(md, root)
             self.assertEqual(
@@ -2135,6 +2627,7 @@ class ProductRulingsCitationsSelfTest(unittest.TestCase):
                 [
                     ("ruling 22 (2026-12-01)", "kept_by_without_citations"),
                     ("ruling 23 (2026-12-01)", "multiple_status_lines"),
+                    ("ruling 24 (2026-12-01)", "kept_by_without_active_test"),
                 ],
             )
 
@@ -2156,8 +2649,6 @@ class ProductRulingsCitationsSelfTest(unittest.TestCase):
             self.assertEqual(len(ok_report.rulings), 1)
             self.assertEqual([v.format() for v in ok_report.violations], [])
 
-            # Spoofed `OWED:` inside a fenced code block must NOT satisfy status,
-            # and a broken Markdown link target must fail closed.
             md_bad = (
                 "# Section\n\n"
                 "**ruling 31 (2026-12-01)**\n\n"
@@ -2214,7 +2705,8 @@ class ProductRulingsCitationsSelfTest(unittest.TestCase):
         with self._make_repo() as td:
             root = pathlib.Path(td)
             (root / "road/test_alpha.py").write_text(
-                "def test_road_side():\n    pass\n", encoding="utf-8"
+                "import unittest\nclass RoadAlpha(unittest.TestCase):\n    def test_road_side(self): pass\n",
+                encoding="utf-8",
             )
             md = (
                 "# Section\n\n"
@@ -2229,7 +2721,6 @@ class ProductRulingsCitationsSelfTest(unittest.TestCase):
             root = pathlib.Path(td)
             allow = frozenset({("ruling 60 (2026-12-01)", "test_gone.py")})
 
-            # Exact `(ruling_id, file)` on an `OWED:` line passes.
             md_owed = (
                 "# Section\n\n"
                 "**ruling 60 (2026-12-01)**\n\n"
@@ -2237,8 +2728,6 @@ class ProductRulingsCitationsSelfTest(unittest.TestCase):
             )
             self.assertEqual(self._validate(md_owed, root, preexisting=allow).violations, ())
 
-            # Same file on a `kept by:` line MUST NOT be allowlisted (even if an
-            # earlier `OWED:` line also appears on the ruling — per-citation status_kind).
             md_kept = (
                 "# Section\n\n"
                 "**ruling 60 (2026-12-01)**\n\n"
@@ -2250,7 +2739,6 @@ class ProductRulingsCitationsSelfTest(unittest.TestCase):
                 ["missing_test_file", "multiple_status_lines", "obsolete_preexisting_allowlist"],
             )
 
-            # Once fixed in markdown, an obsolete allowlist entry MUST fail.
             md_fixed = (
                 "# Section\n\n"
                 "**ruling 60 (2026-12-01)**\n\n"
@@ -2287,7 +2775,7 @@ class ProductRulingsCitationsSelfTest(unittest.TestCase):
                     ("ruling 71 (2026-12-01)", "malformed_symbol"),
                     ("ruling 71 (2026-12-01)", "malformed_symbol"),
                     ("ruling 72 (2026-12-01)", "empty_web_test_file"),
-                    ("ruling 73 (2026-12-01)", "missing_test_file"),
+                    ("ruling 73 (2026-12-01)", "uncollected_test_file"),
                 ],
             )
 
@@ -2318,7 +2806,7 @@ class ProductRulingsCitationsSelfTest(unittest.TestCase):
             )
 
     def test_r2_p0_vitest_jsx_apostrophe_post_paren_regex_fails_runif_generics_and_templates(self):
-        """Regression suite for R2 P0 JS/TS lexer and Vitest scope-tracker defects."""
+        """Regression suite for R2 P0 TSX AST and Vitest scope-tracker defects."""
         with self._make_repo() as td:
             root = pathlib.Path(td)
             (root / "web/src/console/JsxApostrophe.test.tsx").write_text(
@@ -2475,6 +2963,337 @@ class ProductRulingsCitationsSelfTest(unittest.TestCase):
                     ("ruling 733 (2026-12-01)", "missing_status"),
                 ],
             )
+
+    def test_sk_p0_1_jsx_self_closing_and_jsx_backtick_do_not_admit_commented_vitest(self):
+        """Side-Kick [P0-1]: JSX `/>` and JSX-text backticks must not desync comment skipping."""
+        with self._make_repo() as td:
+            root = pathlib.Path(td)
+            (root / "web/src/console/JsxSelfCloseLine.test.tsx").write_text(
+                "export const el = <Box a={1} /> // it('SPOOFED', () => {})\n",
+                encoding="utf-8",
+            )
+            (root / "web/src/console/JsxSelfCloseBlock.test.tsx").write_text(
+                "export const el = <Box {...props} /> /*\nit('SPOOFED_BLK', () => {})\n*/\n",
+                encoding="utf-8",
+            )
+            (root / "web/src/console/JsxTextBacktick.test.tsx").write_text(
+                "export const el = <p>Use ` key</p>\n"
+                "/*\nconst x = ``;\nit('SPOOFED_TPL', () => {})\n*/\n",
+                encoding="utf-8",
+            )
+            md = (
+                "# Section\n\n"
+                "**ruling 801 (2026-12-01)**\n\n"
+                "kept by: web/src/console/JsxSelfCloseLine.test.tsx\n\n"
+                "**ruling 802 (2026-12-01)**\n\n"
+                "kept by: web/src/console/JsxSelfCloseBlock.test.tsx\n\n"
+                "**ruling 803 (2026-12-01)**\n\n"
+                "kept by: web/src/console/JsxTextBacktick.test.tsx\n"
+            )
+            report = self._validate(md, root)
+            self.assertEqual(
+                [(v.ruling_id, v.code) for v in report.violations],
+                [
+                    ("ruling 801 (2026-12-01)", "empty_web_test_file"),
+                    ("ruling 802 (2026-12-01)", "empty_web_test_file"),
+                    ("ruling 803 (2026-12-01)", "empty_web_test_file"),
+                ],
+            )
+
+    def test_sk_p0_2_vitest_options_skips_no_fn_todos_only_empty_each_and_ctx_skip(self):
+        """Side-Kick [P0-2] + [P1-2]: Vitest options skips/todos/fails, no-fn stubs, .only, empty .each, ctx.skip."""
+        with self._make_repo() as td:
+            root = pathlib.Path(td)
+            (root / "web/src/console/OptsSkip.test.tsx").write_text(
+                "import { describe, it } from 'vitest'\n"
+                "it('OPT_SKIP', { skip: true }, () => {})\n"
+                "it('OPT_TODO', { todo: true }, () => {})\n"
+                "it('OPT_FAILS', { fails: true }, () => { throw new Error('x') })\n"
+                "describe('s1', { skip: true }, () => { it('NESTED_SKIP', () => {}) })\n"
+                "describe('s2', { fails: true }, () => { it('NESTED_FAILS', () => {}) })\n",
+                encoding="utf-8",
+            )
+            (root / "web/src/console/NoFnTodo.test.tsx").write_text(
+                "import { it } from 'vitest'\n"
+                "it('NO_FN_UNDEF', undefined)\n"
+                "it('NO_FN_COMMA',)\n"
+                "it('NO_FN_OPTS', { timeout: 5000 })\n",
+                encoding="utf-8",
+            )
+            (root / "web/src/console/UsesOnly.test.tsx").write_text(
+                "import { it, expect } from 'vitest'\n"
+                "it.only('FOCUSED_ONLY', () => { expect(true).toBe(true) })\n"
+                "it('SIBLING_STARVED', () => { expect(true).toBe(true) })\n",
+                encoding="utf-8",
+            )
+            (root / "web/src/console/EmptyEachAndCtxSkip.test.tsx").write_text(
+                "import { describe, it, test } from 'vitest'\n"
+                "it.each([])('EMPTY_IT_EACH %s', () => {})\n"
+                "test.each([])('EMPTY_TEST_EACH %s', () => {})\n"
+                "describe.each([])('EMPTY_DESC_EACH %s', () => { it('NEVER_RUNS', () => {}) })\n"
+                "it('RUNTIME_CTX_SKIP', (ctx) => { ctx.skip(); })\n",
+                encoding="utf-8",
+            )
+            md = (
+                "# Section\n\n"
+                "**ruling 810 (2026-12-01)**\n\n"
+                "kept by: web/src/console/OptsSkip.test.tsx\n\n"
+                "**ruling 811 (2026-12-01)**\n\n"
+                "kept by: web/src/console/NoFnTodo.test.tsx\n\n"
+                "**ruling 812 (2026-12-01)**\n\n"
+                "kept by: web/src/console/UsesOnly.test.tsx\n\n"
+                "**ruling 813 (2026-12-01)**\n\n"
+                "kept by: web/src/console/EmptyEachAndCtxSkip.test.tsx\n"
+            )
+            report = self._validate(md, root)
+            self.assertEqual(
+                [(v.ruling_id, v.code) for v in report.violations],
+                [
+                    ("ruling 810 (2026-12-01)", "empty_web_test_file"),
+                    ("ruling 811 (2026-12-01)", "empty_web_test_file"),
+                    ("ruling 812 (2026-12-01)", "web_test_uses_only"),
+                    ("ruling 813 (2026-12-01)", "empty_web_test_file"),
+                ],
+            )
+
+    def test_sk_p0_3_and_p1_2_python_uncollected_inherited_skip_async_runtime_skip_and_rebind(self):
+        """Side-Kick [P0-3] + [P1-2]: non-TestCase, inherited skip, top-level, async, empty class, runtime skip, rebind."""
+        with self._make_repo() as td:
+            root = pathlib.Path(td)
+            (root / "packages/spine/tests/test_sk_py_traps.py").write_text(
+                "import unittest\n\n"
+                "def test_top_level_uncollected():\n"
+                "    assert True\n\n"
+                "class RealAnchor(unittest.TestCase):\n"
+                "    def test_anchor(self):\n"
+                "        self.assertTrue(True)\n\n"
+                "class NotATest(object):\n"
+                "    def test_never_collected(self):\n"
+                "        pass\n\n"
+                "class EmptyCase(unittest.TestCase):\n"
+                "    pass\n\n"
+                "@unittest.skip('base skipped')\n"
+                "class SkippedBase(unittest.TestCase):\n"
+                "    def test_from_base(self):\n"
+                "        pass\n\n"
+                "class InheritedSkipSub(SkippedBase):\n"
+                "    def test_own_method(self):\n"
+                "        pass\n\n"
+                "class AsyncTrap(unittest.TestCase):\n"
+                "    async def test_unawaited(self):\n"
+                "        self.fail('never awaited')\n\n"
+                "class RuntimeAndRebind(unittest.TestCase):\n"
+                "    def test_calls_skiptest(self):\n"
+                "        self.skipTest('unconditional')\n\n"
+                "    def test_raises_skiptest(self):\n"
+                "        raise unittest.SkipTest('unconditional')\n\n"
+                "    @unittest.skipIf(1 == 1, 'const compare')\n"
+                "    def test_const_compare(self):\n"
+                "        pass\n\n"
+                "    @unittest.skipIf(True or unknown_flag, 'boolop or')\n"
+                "    def test_boolop_or(self):\n"
+                "        pass\n\n"
+                "    def test_rebound_none(self):\n"
+                "        pass\n"
+                "    test_rebound_none = None\n\n"
+                "    def test_deleted_in_body(self):\n"
+                "        pass\n"
+                "    del test_deleted_in_body\n",
+                encoding="utf-8",
+            )
+            (root / "packages/spine/tests/test_sk_top_level_only.py").write_text(
+                "def test_only_top_level():\n    assert True\n",
+                encoding="utf-8",
+            )
+            (root / "packages/spine/tests/test_sk_async_only.py").write_text(
+                "import unittest\n\n"
+                "class AsyncOnly(unittest.TestCase):\n"
+                "    async def test_unawaited(self):\n"
+                "        pass\n",
+                encoding="utf-8",
+            )
+
+            md = (
+                "# Section\n\n"
+                "**ruling 820 (2026-12-01)**\n\n"
+                "kept by: test_sk_py_traps.py test_top_level_uncollected\n\n"
+                "**ruling 821 (2026-12-01)**\n\n"
+                "kept by: test_sk_py_traps.py NotATest::test_never_collected\n\n"
+                "**ruling 822 (2026-12-01)**\n\n"
+                "kept by: test_sk_py_traps.py EmptyCase\n\n"
+                "**ruling 823 (2026-12-01)**\n\n"
+                "kept by: test_sk_py_traps.py InheritedSkipSub::test_own_method\n\n"
+                "**ruling 824 (2026-12-01)**\n\n"
+                "kept by: test_sk_py_traps.py AsyncTrap::test_unawaited\n\n"
+                "**ruling 825 (2026-12-01)**\n\n"
+                "kept by: test_sk_py_traps.py RuntimeAndRebind::test_calls_skiptest; "
+                "test_sk_py_traps.py RuntimeAndRebind::test_raises_skiptest; "
+                "test_sk_py_traps.py RuntimeAndRebind::test_const_compare; "
+                "test_sk_py_traps.py RuntimeAndRebind::test_boolop_or; "
+                "test_sk_py_traps.py RuntimeAndRebind::test_rebound_none; "
+                "test_sk_py_traps.py RuntimeAndRebind::test_deleted_in_body\n\n"
+                "**ruling 826 (2026-12-01)**\n\n"
+                "kept by: test_sk_top_level_only.py\n\n"
+                "**ruling 827 (2026-12-01)**\n\n"
+                "kept by: test_sk_async_only.py\n"
+            )
+            report = self._validate(md, root)
+            by_ruling: dict[str, list[str]] = {}
+            for v in report.violations:
+                by_ruling.setdefault(v.ruling_id, []).append(v.code)
+            self.assertIn("uncollected_python_test", by_ruling.get("ruling 820 (2026-12-01)", []))
+            self.assertIn("uncollected_python_test", by_ruling.get("ruling 821 (2026-12-01)", []))
+            self.assertIn("empty_python_test_class", by_ruling.get("ruling 822 (2026-12-01)", []))
+            self.assertIn("skipped_python_test", by_ruling.get("ruling 823 (2026-12-01)", []))
+            self.assertIn("unawaited_async_test", by_ruling.get("ruling 824 (2026-12-01)", []))
+            self.assertGreaterEqual(len(by_ruling.get("ruling 825 (2026-12-01)", [])), 6)
+            self.assertIn("empty_python_test_file", by_ruling.get("ruling 826 (2026-12-01)", []))
+            self.assertIn("empty_python_test_file", by_ruling.get("ruling 827 (2026-12-01)", []))
+
+    def test_sk_p0_4_citation_extractor_and_real_product_rulings_mutations(self):
+        """Side-Kick [P0-4]: malformed separators, parens, multi-word links, 1-char web title, live mutations."""
+        with self._make_repo() as td:
+            root = pathlib.Path(td)
+            md = (
+                "# Section\n\n"
+                "**ruling 830 (2026-12-01)**\n\n"
+                "kept by: test_alpha.py:MissingClass::test_DOES_NOT_EXIST\n\n"
+                "**ruling 831 (2026-12-01)**\n\n"
+                "kept by: test_alpha.py.MissingClass\n\n"
+                "**ruling 832 (2026-12-01)**\n\n"
+                "kept by: test_alpha.py (MissingClass::test_NOPE)\n\n"
+                "**ruling 833 (2026-12-01)**\n\n"
+                "kept by: test_alpha.py via MissingClass::test_NOPE\n\n"
+                "**ruling 834 (2026-12-01)**\n\n"
+                "kept by: test_alpha.py AlphaTest::test_one / AlphaTest::test_NOPE\n\n"
+                "**ruling 835 (2026-12-01)**\n\n"
+                "kept by: test_alpha.py AlphaTest::test_one\n"
+                "  AlphaTest::test_NOPE\n\n"
+                "**ruling 836 (2026-12-01)**\n\n"
+                "kept by: test_alpha.py\n"
+                "- AlphaTest::test_NOPE\n\n"
+                "**ruling 837 (2026-12-01)**\n\n"
+                "kept by: [AlphaTest test_NOPE](packages/spine/tests/test_alpha.py)\n\n"
+                "**ruling 838 (2026-12-01)**\n\n"
+                "kept by: [COMPLETELY FAKE TITLE](web/src/console/Widget.test.tsx)\n\n"
+                "**ruling 839 (2026-12-01)**\n\n"
+                "kept by: Widget.test.tsx (NONEXISTENT-TITLE)\n\n"
+                "**ruling 840 (2026-12-01)**\n\n"
+                "kept by: Widget.test.tsx a\n"
+            )
+            report = self._validate(md, root)
+            violated_rulings = {v.ruling_id for v in report.violations}
+            for num in range(830, 841):
+                self.assertIn(
+                    f"ruling {num} (2026-12-01)",
+                    violated_rulings,
+                    f"ruling {num} bypassed citation validation!",
+                )
+
+        real_text = PRODUCT_RULINGS_PATH.read_text(encoding="utf-8")
+        mut_py = real_text.replace(
+            "test_damper.py DamperTest::test_the_LANE_A_REPORT_LANDS_IN_MOVES_WITH_THE_UNICODE_TABLE",
+            "test_damper.py:MissingClass::test_DOES_NOT_EXIST",
+            1,
+        )
+        self.assertNotEqual(mut_py, real_text)
+        self.assertTrue(
+            validate_product_rulings(mut_py, REPO_ROOT).violations,
+            "mutating real PRODUCT_RULINGS.md with single-colon missing Python symbol must fail",
+        )
+
+        mut_web = real_text.replace(
+            "Holds.test.tsx H-1 at ENGAGED: the attempt is the one act, and it posts the reason",
+            "Holds.test.tsx (NONEXISTENT-TITLE)",
+            1,
+        )
+        self.assertNotEqual(mut_web, real_text)
+        self.assertTrue(
+            validate_product_rulings(mut_web, REPO_ROOT).violations,
+            "mutating real PRODUCT_RULINGS.md with parenthesized fake web title must fail",
+        )
+
+    def test_sk_p1_1_uncollected_file_paths_rejected(self):
+        """Side-Kick [P1-1]: uncollected helper, nested test, tools .py, .spec.ts, and web/other rejected."""
+        with self._make_repo() as td:
+            root = pathlib.Path(td)
+            (root / "packages/spine/tests/helper_uncollected.py").write_text(
+                "import unittest\nclass H(unittest.TestCase):\n    def test_x(self): pass\n",
+                encoding="utf-8",
+            )
+            (root / "packages/spine/tests/sub").mkdir(parents=True)
+            (root / "packages/spine/tests/sub/test_nested.py").write_text(
+                "import unittest\nclass N(unittest.TestCase):\n    def test_x(self): pass\n",
+                encoding="utf-8",
+            )
+            (root / "tools").mkdir(parents=True)
+            (root / "tools/never_run.py").write_text(
+                "import unittest\nclass T(unittest.TestCase):\n    def test_x(self): pass\n",
+                encoding="utf-8",
+            )
+            (root / "web/src/console/Uncollected.spec.ts").write_text(
+                "import { it } from 'vitest'\nit('never run by vitest config', () => {})\n",
+                encoding="utf-8",
+            )
+            (root / "web/other").mkdir(parents=True)
+            (root / "web/other/Outside.test.tsx").write_text(
+                "import { it } from 'vitest'\nit('outside web/src', () => {})\n",
+                encoding="utf-8",
+            )
+            md = (
+                "# Section\n\n"
+                "**ruling 850 (2026-12-01)**\n\n"
+                "kept by: packages/spine/tests/helper_uncollected.py\n\n"
+                "**ruling 851 (2026-12-01)**\n\n"
+                "kept by: packages/spine/tests/sub/test_nested.py\n\n"
+                "**ruling 852 (2026-12-01)**\n\n"
+                "kept by: tools/never_run.py\n\n"
+                "**ruling 853 (2026-12-01)**\n\n"
+                "kept by: web/src/console/Uncollected.spec.ts\n\n"
+                "**ruling 854 (2026-12-01)**\n\n"
+                "kept by: web/other/Outside.test.tsx\n"
+            )
+            report = self._validate(md, root)
+            self.assertEqual(
+                [(v.ruling_id, v.code) for v in report.violations],
+                [
+                    ("ruling 850 (2026-12-01)", "uncollected_test_file"),
+                    ("ruling 851 (2026-12-01)", "uncollected_test_file"),
+                    ("ruling 852 (2026-12-01)", "uncollected_test_file"),
+                    ("ruling 853 (2026-12-01)", "uncollected_test_file"),
+                    ("ruling 854 (2026-12-01)", "uncollected_test_file"),
+                ],
+            )
+
+    def test_sk_p1_3_and_p2_1_html_comments_orphan_status_and_strict_single_line_verbatim(self):
+        """Side-Kick [P1-3] + [P2-1]: HTML comments hide status, orphan status fails, greedy verbatim fails."""
+        with self._make_repo() as td:
+            root = pathlib.Path(td)
+            md = (
+                "# Section\n\n"
+                "kept by: test_alpha.py AlphaTest::test_one\n\n"
+                "**ruling 860 (2026-12-01)**\n\n"
+                "<!--\n"
+                "kept by: test_alpha.py AlphaTest::test_one\n"
+                "-->\n\n"
+                "**ruling 861 (2026-12-01)**\n\n"
+                "<!--\n"
+                "OWED: commented out\n"
+                "-->\n\n"
+                "**ruling 862 (2026-12-01)**\n\n"
+                "<!-- BEGIN r862 --> text <!-- END r862 --> kept by: test_missing.py\n"
+                "OWED: real owed\n\n"
+                "**ruling 863 (2026-12-01)**\n\n"
+                "<!-- BEGIN r863 --> <!-- BEGIN nested --> <!-- END r863 -->\n"
+                "OWED: real owed\n"
+            )
+            report = self._validate(md, root)
+            codes_by_ruling = [(v.ruling_id, v.code) for v in report.violations]
+            self.assertIn(("<document>", "orphan_status_line"), codes_by_ruling)
+            self.assertIn(("ruling 860 (2026-12-01)", "missing_status"), codes_by_ruling)
+            self.assertIn(("ruling 861 (2026-12-01)", "missing_status"), codes_by_ruling)
+            self.assertIn(("ruling 862 (2026-12-01)", "malformed_verbatim_marker"), codes_by_ruling)
+            self.assertIn(("ruling 863 (2026-12-01)", "malformed_verbatim_marker"), codes_by_ruling)
 
 
 if __name__ == "__main__":
