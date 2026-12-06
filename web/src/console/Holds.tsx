@@ -368,12 +368,12 @@ function Unsigned({ act }: { act: string }) {
  *  refuse. The reason travels AS TYPED — this posts `reason`, never a
  *  cleaned copy of it. */
 function ReleaseAct(
-  { id, url, well, label, small, lead, meta, seat, row, onActed }:
-  { id: string; url: string; well: string; label: string; small: string
-    lead: React.ReactNode; meta: string; seat: Seat; row?: Row
+  { id, draftKey, url, well, label, small, lead, meta, seat, row, onActed }:
+  { id: string; draftKey?: string; url: string; well: string; label: string
+    small: string; lead: React.ReactNode; meta: string; seat: Seat; row?: Row
     onActed: () => void },
 ) {
-  const [reason, setReason] = useDraft(`release:${id}`)
+  const [reason, setReason] = useDraft(draftKey || `release:${id}`)
   const answer = useAct(setReason)
   // in flight is the seat's, not this mount's (issue 941, slice 0)
   const [sending, once] = useInFlight(url)
@@ -629,6 +629,12 @@ function OverlayRow(
         ? (
           <ReleaseAct
             id={`attempt-${cardId}`}
+            // Keyed on the overlay state too (issue 941): the attempt form is
+            // offered at both `engaged` and `contact_attempted`. Words typed
+            // at `engaged` (including an attempt recorded on the server whose
+            // HTTP answer was lost in transport) must not stand armed beneath
+            // a subsequent read showing `contact_attempted`.
+            draftKey={`release:attempt-${cardId}:${overlay}`}
             url={`/api/console/cards/${cardId}/contact-attempted`}
             // ~~DRAFT — not seated (SR-5; ruling 126)~~ seated by his ruling
             // 267 (2026-10-13), the mark off at this landing: W-3 to W-7.

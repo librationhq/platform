@@ -76,12 +76,14 @@ export function useConsoleRead(): (url: string) => Promise<Response> {
 //     route, and nothing on screen says the act is pending. Nothing here
 //     asks the server whether the act was recorded (issue 941's later
 //     slices).
-//   * THE SHELL'S MEMORY ONLY: it lives as long as the console's shell is
-//     mounted. A reload loses it, as it loses her words, and so does leaving
-//     the console's route inside the page and coming back (a new shell
-//     starts with none; slice 0b of issue 941 moves it to the page). Nothing
-//     would ever clear a mark that outlived the page. Two tabs, or two
-//     shells in one page, share nothing.
+//   * THE PAGE'S MEMORY ONLY (issue 941): it lives for the current page's
+//     navigation scope (`scope`, the router's history instance), so leaving
+//     the console's route inside the same page (e.g. opening emergency
+//     guidance from the standing safety line) and coming back keeps both her
+//     unsent words and her in-flight marks. A page reload loses it, as does a
+//     fresh router history (between tests), and nothing is ever written to
+//     browser storage. Outside a router (`scope` absent), it falls back to a
+//     shell-local ref so two standalone shells share nothing.
 export type DraftStore = {
   get: (key: string) => string
   set: (key: string, value: string) => void
@@ -94,46 +96,73 @@ export type DraftStore = {
 
 export const Drafts = createContext<DraftStore | null>(null)
 
-/** The shell's memory for the seat at it (`null` while no seat is): it
- *  lives as long as the shell is mounted. */
-export function useSeatMemory(seat: string | null): DraftStore | null {
-  const words = useRef(new Map<string, string>())
-  const marks = useRef(new Map<string, object>())
-  const heard = useRef(new Set<() => void>())
+type SeatMemoryBucket = {
+  words: Map<string, string>
+  marks: Map<string, object>
+  heard: Set<() => void>
+}
+
+const pageMemories = new WeakMap<object, SeatMemoryBucket>()
+
+function emptyBucket(): SeatMemoryBucket {
+  return { words: new Map(), marks: new Map(), heard: new Set() }
+}
+
+/** The page's in-memory seat store (`null` while no seat is): keyed by
+ *  `scope` (the router's history) so it outlives `ConsoleShell` unmounting
+ *  across in-page navigations and drops cleanly on reload or a fresh history. */
+export function useSeatMemory(
+  seat: string | null,
+  scope?: object | null,
+): DraftStore | null {
+  const local = useRef<SeatMemoryBucket | null>(null)
+  let bucket: SeatMemoryBucket
+  if (scope) {
+    const existing = pageMemories.get(scope)
+    if (existing) {
+      bucket = existing
+    } else {
+      bucket = emptyBucket()
+      pageMemories.set(scope, bucket)
+    }
+  } else {
+    if (!local.current) local.current = emptyBucket()
+    bucket = local.current
+  }
   useEffect(() => {
     if (seat === null) return
-    for (const key of [...words.current.keys()]) {
-      if (!key.startsWith(`${seat}|`)) words.current.delete(key)
+    for (const key of [...bucket.words.keys()]) {
+      if (!key.startsWith(`${seat}|`)) bucket.words.delete(key)
     }
-  }, [seat])
+  }, [seat, bucket])
   return useMemo<DraftStore | null>(() => {
     if (seat === null) return null
-    const tell = () => { for (const changed of [...heard.current]) changed() }
+    const tell = () => { for (const changed of [...bucket.heard]) changed() }
     return {
-      get: (key) => words.current.get(`${seat}|${key}`) || '',
+      get: (key) => bucket.words.get(`${seat}|${key}`) || '',
       set: (key, value) => {
-        if (value) words.current.set(`${seat}|${key}`, value)
-        else words.current.delete(`${seat}|${key}`)
+        if (value) bucket.words.set(`${seat}|${key}`, value)
+        else bucket.words.delete(`${seat}|${key}`)
         tell()
       },
-      sending: (route) => marks.current.has(`${seat}|${route}`),
+      sending: (route) => bucket.marks.has(`${seat}|${route}`),
       send: (route) => {
         const at = `${seat}|${route}`
         const mine = {}
-        marks.current.set(at, mine)
+        bucket.marks.set(at, mine)
         tell()
         return () => {
-          if (marks.current.get(at) !== mine) return
-          marks.current.delete(at)
+          if (bucket.marks.get(at) !== mine) return
+          bucket.marks.delete(at)
           tell()
         }
       },
       subscribe: (changed) => {
-        heard.current.add(changed)
-        return () => { heard.current.delete(changed) }
+        bucket.heard.add(changed)
+        return () => { bucket.heard.delete(changed) }
       },
     }
-  }, [seat])
+  }, [seat, bucket])
 }
 
 const NOBODY = () => () => {}

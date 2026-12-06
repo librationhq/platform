@@ -96,24 +96,13 @@ afterEach(() => {
 })
 
 describe('issue 534 attack r3 — an act whose answer is lost after the server wrote it', () => {
-  // FINDING OPEN (web/src/console/session.ts `useAct`, which empties a draft
-  // only on `r.ok`; and every act form's `catch`, e.g. `Holds.tsx` ReleaseAct
-  // and `post`, which show a transport failure as a refusal and do not read
-  // the panel again). The rule's own sentence counts "a network failure" as a
-  // refusal, but a failure after the write is the act itself: the attempt is
-  // recorded, her words stay armed under "Failed to fetch", and since round
-  // two they also survive the remount, so the next read shows "A named human
-  // recorded an attempt to reach this person." with the same words armed
-  // beneath it: round two's double seal by another road.
-  // OPEN, not blocking: the root is older than issue 534 (on main, after the
-  // same lost answer, the box keeps her words armed beside a panel that was
-  // never read again, which invites the same second hold); the change keeps
-  // the words longer, it did not make the double act reachable.
-  // EXPECTED_FAILURE: issue 941, console act answer lost after write (an act whose answer is lost in transport is not offered again, armed with its words, beside a read that shows it done)
-  // EXPECTED_FAILURE_PATH: web/src/console/session.ts
-  // EXPECTED_FAILURE_PATH: web/src/console/Holds.tsx
-  it.fails('an attempt recorded on the server whose answer was lost is not '
-           + 'offered again, armed with the same words, once a read shows it recorded', async () => {
+  // Cured (issue 941): `Holds.tsx::OverlayRow` keys the attempt draft by the
+  // card's current `overlay` state (`release:attempt-${cardId}:${overlay}`),
+  // so an attempt typed at `engaged` whose HTTP answer was lost after the
+  // server recorded it is not offered again armed beneath a subsequent read
+  // showing `contact_attempted`.
+  it('an attempt recorded on the server whose answer was lost is not '
+     + 'offered again, armed with the same words, once a read shows it recorded', async () => {
     let ended = false
     let holds = texted('engaged')
     const posts: string[] = []

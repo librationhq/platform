@@ -1109,3 +1109,133 @@ describe('issue 941 slice 0b — P11: a freeze reason belongs to the episode it 
       'her reason for lifting freeze one was sent as the lift of freeze two').toBe(0)
   }, 30000)
 })
+
+// ── P12: page-scoped seat memory & lost-answer reconciliation (issue 941) ─
+
+describe('issue 941 — P12: page-scoped isolation across shell unmount/remount and lost answers', () => {
+  async function leaveToGuidanceAndBack(c: HTMLElement) {
+    await act(async () => { await router.navigate({ to: '/emergency-help' }) })
+    await waitFor(() => expect(c.querySelector('main[data-emergency-help]')).toBeTruthy())
+    expect(c.querySelector('.console')).toBeNull()
+    await act(async () => { router.history.back() })
+    await panelsStand(c)
+  }
+
+  it('seat-switch isolation across shell unmount/remount: another seat returning to the '
+     + 'console never inherits the first seat\'s words or in-flight mark, and drops the '
+     + 'first seat\'s words while keeping her still-in-flight mark disarmed', async () => {
+    const w = world()
+    const attempt = form('the attempt to reach')
+    w.pending = (url) => url === attempt.route
+    const c = await open()
+    fill(c, attempt)
+    await press(c, attempt, w)
+    expectDisarmed(c, attempt, 'in flight before leaving the console')
+
+    // Dean leaves the console; while away, another tab switches the cookie to Lead.
+    await act(async () => { await router.navigate({ to: '/emergency-help' }) })
+    await waitFor(() => expect(c.querySelector('main[data-emergency-help]')).toBeTruthy())
+    w.who = LEAD
+    await act(async () => { router.history.back() })
+    await waitFor(() => expect(masthead(c)).toBe(LEAD.seat))
+    await panelsStand(c)
+
+    expect(box(c, `hold-attempt-${CARD}`)!.value, 'Dean\'s words leaked to Lead').toBe('')
+    expect(box(c, `hold-attempt-${CARD}`)!.matches(':disabled'),
+      'Lead inherited Dean\'s in-flight mark').toBe(false)
+    expect(attempt.button(c).disabled).toBe(true)
+
+    // Dean returns while her original attempt is still in flight: her words were
+    // dropped when Lead sat at the console, and her in-flight mark stays disarmed.
+    await endAndSignIn(c, w, DEAN)
+    expect(box(c, `hold-attempt-${CARD}`)!.value, 'Dean\'s words survived Lead sitting in between')
+      .toBe('')
+    expect(box(c, `hold-attempt-${CARD}`)!.matches(':disabled'),
+      'Dean\'s still-in-flight attempt was armed after Lead sat in between').toBe(true)
+    expect(attempt.button(c).disabled).toBe(true)
+
+    // Once Dean's in-flight request settles, the box is editable again.
+    await act(async () => { w.held[0].answer([{}, 200]) })
+    await waitFor(() => expect(box(c, `hold-attempt-${CARD}`)!.matches(':disabled')).toBe(false))
+    expect(box(c, `hold-attempt-${CARD}`)!.value).toBe('')
+  }, 30000)
+
+  it('an act that settles accepted while the shell is unmounted on emergency guidance '
+     + 'empties her words and clears the in-flight mark before she comes back', async () => {
+    const w = world()
+    const attempt = form('the attempt to reach')
+    w.pending = (url) => url === attempt.route
+    const c = await open()
+    fill(c, attempt)
+    await press(c, attempt, w)
+
+    await act(async () => { await router.navigate({ to: '/emergency-help' }) })
+    await waitFor(() => expect(c.querySelector('main[data-emergency-help]')).toBeTruthy())
+    expect(c.querySelector('.console')).toBeNull()
+
+    // Settle while ConsoleShell is unmounted.
+    await act(async () => { w.held[0].answer([{}, 200]) })
+
+    await act(async () => { router.history.back() })
+    await panelsStand(c)
+    expect(box(c, `hold-attempt-${CARD}`)!.value, 'accepted words lingered after returning').toBe('')
+    expect(box(c, `hold-attempt-${CARD}`)!.matches(':disabled'),
+      'form remained stuck disarmed after settling while unmounted').toBe(false)
+    expect(attempt.button(c).disabled, 'empty box armed the hold').toBe(true)
+  }, 30000)
+
+  it('an engaged attempt whose answer drops before reaching the server keeps her words '
+     + 'armed on re-read; one whose answer is lost after the server moved to '
+     + 'contact_attempted is not offered armed after leaving and returning', async () => {
+    const w = world()
+    w.reads.holds = { ...cardHolds(), overlay: 'engaged' }
+    const attempt = form('the attempt to reach')
+    w.pending = (url) => url === attempt.route
+    const c = await open()
+    fill(c, attempt)
+    await press(c, attempt, w)
+
+    // First: true transport drop before server write (overlay stays engaged).
+    await act(async () => { w.held[0].drop() })
+    await endAndSignIn(c, w, DEAN)
+    expectArmed(c, attempt, 'transport failed before write; overlay still engaged')
+
+    // Second: server records the attempt (overlay -> contact_attempted), then answer drops.
+    await press(c, attempt, w)
+    w.reads.holds = { ...cardHolds(), overlay: 'contact_attempted' }
+    await act(async () => { w.held[1].drop() })
+    await leaveToGuidanceAndBack(c)
+    await waitFor(() => expect(c.textContent)
+      .toContain('A named human recorded an attempt to reach this person.'))
+    expect(box(c, `hold-attempt-${CARD}`)!.value,
+      'engaged-era words stood armed beneath contact_attempted').toBe('')
+    expect(attempt.button(c).disabled).toBe(true)
+
+    // Typing new words for a subsequent attempt at contact_attempted still works and persists.
+    const nextWords = 'second call from the campus desk; left a voicemail'
+    set(box(c, `hold-attempt-${CARD}`)!, nextWords)
+    expect(attempt.button(c).disabled).toBe(false)
+    await endAndSignIn(c, w, DEAN)
+    expect(box(c, `hold-attempt-${CARD}`)!.value).toBe(nextWords)
+    expect(attempt.button(c).disabled).toBe(false)
+  }, 30000)
+
+  it('a fresh router history (reload / next test) shares neither typed words nor in-flight '
+     + 'marks with the prior mount', async () => {
+    const w = world()
+    const attempt = form('the attempt to reach')
+    w.pending = (url) => url === attempt.route
+    const c = await open()
+    fill(c, attempt)
+    await press(c, attempt, w)
+    expectDisarmed(c, attempt, 'in flight in the first page scope')
+
+    // Unmount and mount with a brand-new router history, as on reload or the next test.
+    cleanup()
+    const c2 = await open()
+    expect(box(c2, `hold-attempt-${CARD}`)!.value, 'prior mount words leaked across fresh history')
+      .toBe('')
+    expect(box(c2, `hold-attempt-${CARD}`)!.matches(':disabled'),
+      'prior mount in-flight mark leaked across fresh history').toBe(false)
+  }, 30000)
+})

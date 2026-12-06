@@ -1,6 +1,7 @@
 import {
   Fragment, useCallback, useEffect, useRef, useState, type ReactNode,
 } from 'react'
+import { useRouter } from '@tanstack/react-router'
 
 import './console-tokens.css'
 import './console-shell.css'
@@ -945,6 +946,7 @@ function askedCard(): string | null {
 
 export function ConsoleShell() {
   const card = askedCard()
+  const router = useRouter({ warn: false })
   const { seat, refresh, recheck } = useSeat()
   // What a refused read or act asks: the seam, about the seat on screen when
   // it was made (a read keeps the function of the render it was made under).
@@ -996,11 +998,12 @@ export function ConsoleShell() {
   // emptied (`session.ts::useAct`, round three): a draft survives a refusal,
   // never its own act.
   // Beside them, which of her acts are in flight, under the same seat, so a
-  // form that remounts while its act is pending comes back disarmed, for as
-  // long as this shell stays mounted: leaving the console's route and coming
-  // back mounts a new shell with none (`session.ts::useSeatMemory`, issue
-  // 941, slice 0; slice 0b moves it to the page).
-  const drafts = useSeatMemory(typist)
+  // form that remounts while its act is pending comes back disarmed — across
+  // panel re-reads, session ends, and leaving the console's route inside the
+  // same page (e.g. opening emergency guidance) and coming back. Scoped to
+  // the router's history so a reload or a fresh router starts empty
+  // (`session.ts::useSeatMemory`, issue 941).
+  const drafts = useSeatMemory(typist, router ? router.history : null)
   // RULING 213 (2026-10-01, issue 534): "Every console route requires a witnessed
   // operator session." So the console SIGNS IN BEFORE IT READS: every read
   // below mounts only while a seat stands, and none is made while the seat
