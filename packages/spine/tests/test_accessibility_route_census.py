@@ -3900,6 +3900,8 @@ def _collect_symbol_env(
                     imp_val: object = _LOCAL_SHADOW_SENTINEL
                     if resolved_mod is not None:
                         got = getattr(resolved_mod, alias.name, _MISSING)
+                        if got is _MISSING:
+                            got = sys.modules.get(f"{resolved_mod.__name__}.{alias.name}", _MISSING)
                         if attr_log is not None:
                             attr_log.append((resolved_mod, alias.name, got))
                         imp_val = got if got is not _MISSING else _LOCAL_SHADOW_SENTINEL
@@ -7013,6 +7015,19 @@ def _inspect_single_layer(
             if isinstance(imp_node, ast.Import):
                 for imp_alias in imp_node.names:
                     imported_module_bound_names.add(imp_alias.asname or imp_alias.name.split(".", 1)[0])
+            elif isinstance(imp_node, ast.ImportFrom):
+                for imp_alias in imp_node.names:
+                    if imp_alias.name == "*":
+                        continue
+                    bound = imp_alias.asname or imp_alias.name
+                    env_v = env.get(bound)
+                    pvs = possible_values.get(bound, ()) if possible_values else ()
+                    if (
+                        isinstance(env_v, types.ModuleType)
+                        or any(isinstance(pv, types.ModuleType) for pv in pvs)
+                        or (env_v in (None, _LOCAL_SHADOW_SENTINEL) and not pvs)
+                    ):
+                        imported_module_bound_names.add(bound)
 
         # Refuse direct/dotted module-attribute mutation/deletion (including across `env`, `possible_values`,
         # `local_ast`, `nested_imports`, and module-holding containers) fail-closed.
@@ -19846,10 +19861,24 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
                 "    return {'ok': True}\n"
                 "def ep_p0_2_safe_local_cls():\n"
                 "    from fastapi.responses import JSONResponse as JR\n"
-                "    return JR({'ok': True})\n",
+                "    return JR({'ok': True})\n"
+                "def ep_n12_nested_importfrom_sysmod():\n"
+                "    def inner():\n"
+                f"        from {pkg_name} import sysmod_only as s\n"
+                "        s._CROSS_XML = sub_mod.XHTML\n"
+                "    inner()\n"
+                "    return {'ok': True}\n"
+                "def ep_n12_direct_importfrom_unloaded():\n"
+                f"    from {pkg_name} import unloaded_sub as s\n"
+                "    s._CROSS_XML = sub_mod.XHTML\n"
+                "    return {'ok': True}\n",
                 encoding="utf-8",
             )
+            (pkg_dir / "unloaded_sub.py").write_text(f"_CROSS_XML = {pure_xml!r}\n", encoding="utf-8")
             sys.path.insert(0, str(r5_dir))
+            fake_sysmod = types.ModuleType(f"{pkg_name}.sysmod_only")
+            fake_sysmod._CROSS_XML = pure_xml  # type: ignore[attr-defined]
+            sys.modules[f"{pkg_name}.sysmod_only"] = fake_sysmod
             try:
                 ep_mod = importlib.import_module(ep_mod_name)
                 mod_bad = [
@@ -19860,6 +19889,8 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
                     ("p0_3_cond_dotted", APIRoute("/api/_r5_p0_3_cond_dot", ep_mod.ep_p0_3_cond_dotted_import, methods=["GET"])),
                     ("p0_3_cond_alias", APIRoute("/api/_r5_p0_3_cond_alias", ep_mod.ep_p0_3_cond_alias_import, methods=["GET"])),
                     ("p0_3_list_box", APIRoute("/api/_r5_p0_3_box", ep_mod.ep_p0_3_list_box_mod, methods=["GET"])),
+                    ("n12_nested_importfrom_sysmod", APIRoute("/api/_r5_n12_sysmod", ep_mod.ep_n12_nested_importfrom_sysmod, methods=["GET"])),
+                    ("n12_direct_importfrom_unloaded", APIRoute("/api/_r5_n12_unloaded", ep_mod.ep_n12_direct_importfrom_unloaded, methods=["GET"])),
                 ]
                 mod_safe = APIRoute("/api/_r5_p0_2_safe_cls", ep_mod.ep_p0_2_safe_local_cls, methods=["GET"])
                 with _restored_routes(api.app):
@@ -19877,7 +19908,7 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
             finally:
                 if sys.path and sys.path[0] == str(r5_dir):
                     sys.path.pop(0)
-                for mod_k in (ep_mod_name, f"{pkg_name}.sub", pkg_name):
+                for mod_k in (ep_mod_name, f"{pkg_name}.sub", f"{pkg_name}.sysmod_only", f"{pkg_name}.unloaded_sub", pkg_name):
                     sys.modules.pop(mod_k, None)
 
 
