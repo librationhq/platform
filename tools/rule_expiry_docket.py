@@ -2,8 +2,10 @@
 """Rule-expiry weekly docket CLI (3_Engineering.md §6 OWED; OPERATIONS.md).
 
 Lists expirable rules (machine checks, incident-driven reviewer lines, and
-process guards) that have gone past their configured age threshold without a
-catch so their removal can go to the founder's weekly docket.
+process guards) that have gone past their configured age and landing-count
+thresholds (default: > 180 calendar days and >= 200 landings, whichever is
+longer per 3_Engineering.md §6) without a catch so their removal can go to
+the founder's weekly docket.
 
 Walls (WALL-* in road/path_map.toml; 3_Engineering.md §2), product promises
 (3_Engineering.md §7; FLOOR / FLOOR-TEST), and product tests (PRODUCT / TEST)
@@ -41,8 +43,8 @@ if str(REPO_ROOT) not in sys.path:
 from road import tier  # noqa: E402
 
 SCHEMA_VERSION = 1
-DEFAULT_MAX_AGE_DAYS = 60
-DEFAULT_MIN_LANDINGS = 0
+DEFAULT_MAX_AGE_DAYS = 180
+DEFAULT_MIN_LANDINGS = 200
 MAX_INPUT_BYTES = 4 * 1024 * 1024
 
 EXPIRABLE_KINDS = frozenset({"machine_check", "reviewer_line", "process_guard"})
@@ -58,21 +60,27 @@ EXPIRABLE_PATH_CLASSES = frozenset({"TOOL", "PROSE"})
 REDACTED_FOUNDER_PATH = "<protected:WALL-FOUNDER>"
 
 _ISO_DATE_RE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}\Z", re.ASCII)
-_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
+# Block both C0 (U+0000-U+001F, U+007F) and C1 (U+0080-U+009F, incl. CSI U+009B).
+_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f]")
 _PATHSPEC_WILDCARDS = frozenset("*?[]")
+_UNCOMMITTED_BLAME_SHA = "0" * 40
 
-# Patterns are matched against NFKD-normalized, Cf/ignorable-stripped,
-# separator-collapsed lowercase text so Unicode/NBSP/ZWSP/dash/underscore
-# tricks cannot smuggle protected walls, promises, floors, or Card gates.
+# Patterns are matched against NFKD-normalized, Mn/Cf/ignorable-stripped,
+# §->section-expanded, non-alphanumeric-collapsed lowercase ASCII text so
+# combining marks, Markdown bold/punctuation, §2/§7, and WALL-* document names
+# cannot smuggle protected walls, promises, floors, or Card gates.
 _PROMISE_RATIONALE_RE = re.compile(
     r"\b(?:"
-    r"the card|"
-    r"gates? [1-7]|"
-    r"the promises?|"
-    r"product promises?|"
-    r"floors? (?:test|[1-4])|"
+    r"card|"
+    r"gates?\s*[1-7]|"
+    r"promises?|"
+    r"floors?\s*(?:test|[1-9])|"
     r"policy floors?|"
     r"test policy floors?|"
+    r"test appeal permanence|"
+    r"test fictional register|"
+    r"test schema immutability|"
+    r"apply harness|"
     r"product rulings?|"
     r"section 7"
     r")\b",
@@ -81,14 +89,46 @@ _PROMISE_RATIONALE_RE = re.compile(
 _WALL_RATIONALE_RE = re.compile(
     r"\b(?:"
     r"his words|"
+    r"founder s words|"
     r"ratified word(?:s|ing)|"
-    r"founder'?s ratified|"
-    r"walls? (?:founder|law|rule|checks|words|[1-9]|1[0-2])|"
-    r"3 engineering\.md|"
-    r"1 vision\.md|"
-    r"the vision|"
+    r"founder s ratified|"
+    r"hold close|"
+    r"walls?\s*(?:founder|law|rule|checks|words|1[0-2]|[1-9])|"
     r"section 2|"
-    r"prompts ratification"
+    r"1 vision md|"
+    r"the vision|"
+    r"3 engineering md|"
+    r"goal md|"
+    r"operations md|"
+    r"approval md|"
+    r"agents md|"
+    r"claude md|"
+    r"codeowners|"
+    r"path map toml|"
+    r"attack identity toml|"
+    r"approval identity toml|"
+    r"prompts ratification|"
+    r"a35 ratification|"
+    r"a43 panel sentences|"
+    r"a44 panel sentences|"
+    r"a45 notice templates|"
+    r"seated sentences|"
+    r"merged floors proposal|"
+    r"activation sheet|"
+    r"wire gate checklist|"
+    r"merged drafts proposal|"
+    r"test prompts py|"
+    r"test notice templates py|"
+    r"test console panel sentences py|"
+    r"test console lexicon py|"
+    r"check pins py|"
+    r"run evals py|"
+    r"statespec shards py|"
+    r"vitest config|"
+    r"founder lane|"
+    r"sealed lane|"
+    r"dossier|"
+    r"crucible answers"
     r")\b",
     re.ASCII,
 )
@@ -161,16 +201,18 @@ def _strip_invisible_and_control(text: str) -> str:
 
 
 def _normalize_rationale(text: str) -> str:
-    """Normalize text for protection scanning (NFKD, strip Cf/ignorable, collapse separators)."""
-    nfkd = unicodedata.normalize("NFKD", text)
+    """NFKD + strip Mn/Cf/ignorable + expand § -> 'section ' + collapse non-alnum."""
+    expanded = text.replace("\u00a7", " section ")
+    nfkd = unicodedata.normalize("NFKD", expanded)
     stripped = "".join(
         ch
         for ch in nfkd
-        if unicodedata.category(ch) != "Cf" and not tier._IGNORABLE.match(ch)
+        if unicodedata.category(ch) not in ("Mn", "Cf")
+        and not tier._IGNORABLE.match(ch)
     )
-    lowered = stripped.casefold().replace("\u2019", "'").replace("\u2018", "'")
-    collapsed = re.sub(r"[\s\-_/]+", " ", lowered)
-    return collapsed.strip()
+    lowered = stripped.casefold()
+    collapsed = re.sub(r"[^a-z0-9]+", " ", lowered)
+    return " ".join(collapsed.split())
 
 
 def _require_clean_text(value: Any, *, field: str, max_len: int = 500, allow_empty: bool = False) -> str:
@@ -200,6 +242,20 @@ def _parse_iso_date(value: Any, *, field: str) -> date:
 def _parse_int(value: Any, *, field: str, minimum: int) -> int:
     _require(type(value) is int and value >= minimum, f"{field} must be an integer >= {minimum}")
     return value
+
+
+def _safe_classify(rel_path: str, path_map: dict[str, Any]) -> tuple[str, dict[str, Any] | None]:
+    try:
+        return tier.classify(rel_path, path_map)
+    except tier.PortableNameError as exc:
+        raise RuleExpiryError(f"path failed portable/writable check: {exc}") from exc
+
+
+def _safe_fold(rel_path: str) -> str:
+    try:
+        return tier.fold(rel_path)
+    except tier.PortableNameError as exc:
+        raise RuleExpiryError(f"path failed portable Unicode fold check: {exc}") from exc
 
 
 def _validate_rel_path(raw_path: Any, *, field: str = "path") -> str:
@@ -307,18 +363,32 @@ def _read_repo_file_text(repo_root: Path, rel_path: str) -> str:
         raise RuleExpiryError(f"{clean} is not valid UTF-8") from exc
 
 
-def _load_structured_file(path: Path, *, label: str) -> dict[str, Any]:
-    raw = _read_regular_file_bytes(path, label=label, external_cli_path=True)
-    suffix = path.suffix.lower()
+def _json_no_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in out:
+            raise RuleExpiryError(f"duplicate JSON key: {key!r}")
+        out[key] = value
+    return out
+
+
+def _load_structured_file(path: Path | str, *, label: str) -> dict[str, Any]:
+    if isinstance(path, str):
+        _require(bool(_strip_invisible_and_control(path)), f"{label} path must be non-empty")
+    file_path = Path(path)
+    raw = _read_regular_file_bytes(file_path, label=label, external_cli_path=True)
+    suffix = file_path.suffix.lower()
     if suffix == ".json":
         try:
-            loaded = json.loads(raw.decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            loaded = json.loads(raw.decode("utf-8"), object_pairs_hook=_json_no_duplicate_keys)
+        except RuleExpiryError:
+            raise
+        except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
             raise RuleExpiryError(f"invalid JSON in {label}: {exc}") from exc
     elif suffix == ".toml":
         try:
             loaded = tomllib.loads(raw.decode("utf-8"))
-        except (UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
+        except (UnicodeDecodeError, tomllib.TOMLDecodeError, RecursionError) as exc:
             raise RuleExpiryError(f"invalid TOML in {label}: {exc}") from exc
     else:
         raise RuleExpiryError(f"{label} must have a .json or .toml suffix")
@@ -327,7 +397,10 @@ def _load_structured_file(path: Path, *, label: str) -> dict[str, Any]:
 
 
 def _resolve_repo_root(repo: Path | str) -> Path:
+    if isinstance(repo, str):
+        _require(bool(_strip_invisible_and_control(repo)), "--repo must be a non-empty directory path")
     repo_path = Path(repo)
+    _require(bool(str(repo_path)), "--repo must be a non-empty directory path")
     _reject_path_traversal_and_symlinks(repo_path, label="--repo")
     if not repo_path.exists() or not repo_path.is_dir():
         raise RuleExpiryError("repository path does not exist or is not a directory")
@@ -342,12 +415,48 @@ def _load_path_map(repo_root: Path) -> dict[str, Any]:
         loaded = tier.load_map(str(map_path))
     except Exception as exc:
         raise RuleExpiryError(f"cannot load {map_rel}: {exc}") from exc
-    # Precompile case-insensitive regexes for ALL rules so PRODUCT/TEST/INSTRUMENT
-    # paths cannot be smuggled via case-folding or Unicode NFKD folding (P0-2).
-    loaded["folded_rules"] = [
-        (r["class"], tier._glob_re(r["glob"], True))
-        for r in loaded["rules"]
-    ]
+
+    # Precompile case-insensitive regexes for ALL rules AND folder prefixes of
+    # non-expirable /** globs (e.g., tools/landing from tools/landing/**) (P0-2, P1-5).
+    folded_rules: list[tuple[str, re.Pattern[str]]] = []
+    wall_doc_tokens: set[str] = set()
+    promise_doc_tokens: set[str] = set()
+    for r in loaded["rules"]:
+        klass = r["class"]
+        glob = r["glob"]
+        folded_rules.append((klass, tier._glob_re(glob, True)))
+        if klass not in EXPIRABLE_PATH_CLASSES and glob.endswith("/**"):
+            folder_glob = glob[:-3]
+            if folder_glob:
+                folded_rules.append((klass, tier._glob_re(folder_glob, True)))
+        # Collect concrete non-wildcard WALL-* and FLOOR/FLOOR-TEST document names from path_map.toml
+        # (excluding REVIEW.md itself, which expirable reviewer_line rules legitimately reference).
+        if not any(ch in "*?[]" for ch in glob):
+            basename = glob.rsplit("/", 1)[-1]
+            if basename != "REVIEW.md":
+                token = _normalize_rationale(basename)
+                if len(token) >= 6:
+                    if klass in WALL_CLASSES:
+                        wall_doc_tokens.add(token)
+                    elif klass in PROMISE_CLASSES:
+                        promise_doc_tokens.add(token)
+    loaded["folded_rules"] = folded_rules
+    loaded["wall_doc_re"] = (
+        re.compile(
+            r"\b(?:" + "|".join(re.escape(tok) for tok in sorted(wall_doc_tokens)) + r")\b",
+            re.ASCII,
+        )
+        if wall_doc_tokens
+        else None
+    )
+    loaded["promise_doc_re"] = (
+        re.compile(
+            r"\b(?:" + "|".join(re.escape(tok) for tok in sorted(promise_doc_tokens)) + r")\b",
+            re.ASCII,
+        )
+        if promise_doc_tokens
+        else None
+    )
     return loaded
 
 
@@ -372,7 +481,42 @@ def _run_git(repo_root: Path, args: list[str]) -> subprocess.CompletedProcess[st
         raise RuleExpiryError(f"cannot execute git: {exc.strerror or exc}") from exc
 
 
+def _require_git_toplevel(repo_root: Path) -> None:
+    """Verify repo_root is a self-contained git repository root (no .git symlink or external gitdir)."""
+    dot_git = repo_root / ".git"
+    if dot_git.is_symlink():
+        raise RuleExpiryError("refusing symbolic link at .git")
+    proc = _run_git(repo_root, ["rev-parse", "--show-toplevel"])
+    if proc.returncode != 0:
+        raise RuleExpiryError(
+            f"git repository check failed: {proc.stderr.strip() or proc.returncode}"
+        )
+    raw_top = proc.stdout.strip()
+    _require(bool(raw_top), "git rev-parse --show-toplevel returned empty output")
+    try:
+        toplevel = Path(raw_top).resolve(strict=True)
+    except OSError as exc:
+        raise RuleExpiryError(f"cannot resolve git toplevel: {exc}") from exc
+    if toplevel != repo_root:
+        raise RuleExpiryError(
+            "repository path is not a git repository root (refusing to read enclosing parent repository)"
+        )
+    for flag in ("--git-dir", "--git-common-dir"):
+        dir_proc = _run_git(repo_root, ["rev-parse", "--path-format=absolute", flag])
+        if dir_proc.returncode != 0 or not dir_proc.stdout.strip():
+            raise RuleExpiryError(f"git rev-parse {flag} failed")
+        try:
+            resolved_git_dir = Path(dir_proc.stdout.strip()).resolve(strict=True)
+        except OSError as exc:
+            raise RuleExpiryError(f"cannot resolve git {flag}: {exc}") from exc
+        if not resolved_git_dir.is_relative_to(repo_root):
+            raise RuleExpiryError(
+                f"git metadata directory ({flag}) escapes repository root"
+            )
+
+
 def _require_non_shallow_repo(repo_root: Path) -> None:
+    _require_git_toplevel(repo_root)
     proc = _run_git(repo_root, ["rev-parse", "--is-shallow-repository"])
     if proc.returncode != 0:
         raise RuleExpiryError(
@@ -385,13 +529,22 @@ def _require_non_shallow_repo(repo_root: Path) -> None:
         raise RuleExpiryError("unexpected response from git rev-parse --is-shallow-repository")
 
 
-def _is_promisor_repo(repo_root: Path) -> bool:
-    proc = _run_git(repo_root, ["config", "--get", "remote.origin.promisor"])
-    return proc.returncode == 0 and proc.stdout.strip().lower() == "true"
+def _is_partial_clone(repo_root: Path) -> bool:
+    """Detect any promisor/partial clone generically across all remote names."""
+    promisor = _run_git(repo_root, ["config", "--get-regexp", r"^remote\..*\.promisor$"])
+    if promisor.returncode == 0:
+        for line in promisor.stdout.splitlines():
+            parts = line.strip().split()
+            if len(parts) >= 2 and parts[-1].lower() == "true":
+                return True
+    partial_ext = _run_git(repo_root, ["config", "--get", "extensions.partialclone"])
+    if partial_ext.returncode == 0 and bool(_strip_invisible_and_control(partial_ext.stdout)):
+        return True
+    return False
 
 
 def _git_introduced_on(repo_root: Path, rel_path: str) -> date:
-    """Derive exact UTC introduction date of rel_path from offline git commit metadata."""
+    """Derive latest UTC addition date of rel_path from offline git commit metadata."""
     clean = _validate_rel_path(rel_path)
     target = _check_no_symlink_inside_repo(repo_root, clean)
     if target.exists():
@@ -416,8 +569,9 @@ def _git_introduced_on(repo_root: Path, rel_path: str) -> date:
     lines = [line.strip() for line in proc.stdout.splitlines() if line.strip()]
     if not lines:
         raise RuleExpiryError(f"no git introduction commit found for {clean}")
+    # Take lines[-1] (LATEST addition commit) so deleted-then-re-added scripts are not backdated (P1-2).
     try:
-        moment = datetime.fromisoformat(lines[0])
+        moment = datetime.fromisoformat(lines[-1])
     except ValueError as exc:
         raise RuleExpiryError(f"unparseable git timestamp for {clean}") from exc
     if moment.tzinfo is None:
@@ -426,87 +580,272 @@ def _git_introduced_on(repo_root: Path, rel_path: str) -> date:
 
 
 def _git_row_introduced_on(repo_root: Path, rel_path: str, lineno: int) -> date:
-    """Derive per-row UTC commit date via offline git blame; fall back on blobless promisor clones."""
+    """Derive per-row UTC commit date via offline git blame; fail closed on partial/uncommitted state."""
     clean = _validate_rel_path(rel_path)
     _check_no_symlink_inside_repo(repo_root, clean)
     _require_non_shallow_repo(repo_root)
+    if _is_partial_clone(repo_root):
+        raise RuleExpiryError(
+            f"cannot derive per-row git blame date for {clean}:{lineno} in a partial/blobless clone "
+            "(full local blob history is required; never fabricating file-birth dates)"
+        )
     proc = _run_git(
         repo_root,
         ["blame", "--porcelain", "-L", f"{lineno},{lineno}", "--", clean],
     )
-    if proc.returncode == 0:
-        for line in proc.stdout.splitlines():
-            if line.startswith("committer-time "):
-                raw_ts = line.split(" ", 1)[1].strip()
-                if raw_ts.isdigit():
-                    return datetime.fromtimestamp(int(raw_ts), tz=timezone.utc).date()
-        raise RuleExpiryError(f"git blame output missing committer-time for {clean}:{lineno}")
-    # Partial blobless clones (--filter=blob:none) omit historical blobs offline;
-    # fall back deterministically to the file's commit-metadata introduction date.
-    if _is_promisor_repo(repo_root) and (
-        "Cannot read blob" in proc.stderr or "promisor" in proc.stderr.lower()
-    ):
-        return _git_introduced_on(repo_root, clean)
-    raise RuleExpiryError(
-        f"git blame failed for {clean}:{lineno}: {proc.stderr.strip() or proc.returncode}"
-    )
+    if proc.returncode != 0:
+        raise RuleExpiryError(
+            f"git blame failed for {clean}:{lineno}: {proc.stderr.strip() or proc.returncode}"
+        )
+    out_lines = proc.stdout.splitlines()
+    _require(bool(out_lines), f"git blame returned empty output for {clean}:{lineno}")
+    first_tokens = out_lines[0].split()
+    _require(bool(first_tokens), f"malformed git blame header for {clean}:{lineno}")
+    commit_sha = first_tokens[0]
+    if commit_sha == _UNCOMMITTED_BLAME_SHA:
+        raise RuleExpiryError(
+            f"{clean}:{lineno} has uncommitted working-tree changes; commit before evaluating rule expiry"
+        )
+    for line in out_lines:
+        if line.startswith("committer-time "):
+            raw_ts = line.split(" ", 1)[1].strip()
+            if raw_ts.isascii() and raw_ts.isdigit():
+                return datetime.fromtimestamp(int(raw_ts), tz=timezone.utc).date()
+    raise RuleExpiryError(f"git blame output missing committer-time for {clean}:{lineno}")
 
 
 def _git_landings_since(repo_root: Path, reference_date: date, as_of: date) -> int:
     """Count first-parent commits strictly after reference_date through end of as_of (UTC)."""
     _require_non_shallow_repo(repo_root)
-    after_iso = f"{(reference_date + timedelta(days=1)).isoformat()}T00:00:00Z"
-    before_iso = f"{as_of.isoformat()}T23:59:59Z"
-    proc = _run_git(
-        repo_root,
-        [
-            "rev-list",
-            "--count",
-            "--first-parent",
-            f"--after={after_iso}",
-            f"--before={before_iso}",
-            "HEAD",
-        ],
-    )
-    if proc.returncode != 0 or not proc.stdout.strip().isdigit():
+    try:
+        next_day = reference_date + timedelta(days=1)
+    except OverflowError as exc:
+        raise RuleExpiryError(
+            f"reference_date ({reference_date.isoformat()}) overflows supported date range for landing calculation"
+        ) from exc
+    # Compute exact UTC epoch bounds in Python so dates >= 2100-01-01 (including 9999-12-31)
+    # are counted accurately instead of hitting git's --before ISO year limit (P1-2).
+    after_ts = int(datetime(next_day.year, next_day.month, next_day.day, 0, 0, 0, tzinfo=timezone.utc).timestamp())
+    before_ts = int(datetime(as_of.year, as_of.month, as_of.day, 23, 59, 59, tzinfo=timezone.utc).timestamp())
+    proc = _run_git(repo_root, ["log", "--first-parent", "--format=%ct", "HEAD"])
+    if proc.returncode != 0:
         raise RuleExpiryError("could not determine landing count from git history")
-    return int(proc.stdout.strip())
+    count = 0
+    for line in proc.stdout.splitlines():
+        raw = line.strip()
+        if not raw:
+            continue
+        if not (raw.isascii() and (raw.isdigit() or (raw.startswith("-") and raw[1:].isdigit()))):
+            raise RuleExpiryError("unparseable commit timestamp from git log")
+        ts = int(raw)
+        if after_ts <= ts <= before_ts:
+            count += 1
+    return count
 
 
-def _classify_reviewer_rationale(text: str) -> str | None:
+def _classify_reviewer_rationale(text: str, path_map: dict[str, Any] | None = None) -> str | None:
     """Return 'promise' or 'wall' if normalized text cites a non-expiring protection."""
     normalized = _normalize_rationale(text)
     if _PROMISE_RATIONALE_RE.search(normalized):
         return "promise"
     if _WALL_RATIONALE_RE.search(normalized):
         return "wall"
+    if path_map is not None:
+        promise_doc_re = path_map.get("promise_doc_re")
+        if promise_doc_re is not None and promise_doc_re.search(normalized):
+            return "promise"
+        wall_doc_re = path_map.get("wall_doc_re")
+        if wall_doc_re is not None and wall_doc_re.search(normalized):
+            return "wall"
     return None
 
 
+def _split_gfm_table_row(line: str) -> list[str] | None:
+    """Split a GFM pipe table row respecting backslash parity (\\| vs \\\\|) and inline backticks."""
+    s = line.strip()
+    if not s or "|" not in s:
+        return None
+    if s.startswith("|"):
+        s = s[1:]
+
+    # Track whether the row terminates with an unescaped trailing pipe so we drop only
+    # the synthetic empty cell after the closing delimiter while preserving \\| parity.
+    trailing_unescaped_pipe = False
+    if s.endswith("|"):
+        bs = 0
+        idx = len(s) - 2
+        while idx >= 0 and s[idx] == "\\":
+            bs += 1
+            idx -= 1
+        trailing_unescaped_pipe = (bs % 2 == 0)
+
+    cells: list[str] = []
+    buf: list[str] = []
+    i = 0
+    n = len(s)
+    code_fence = 0  # 0 when outside inline code span; >0 equals opening backtick run length
+
+    while i < n:
+        ch = s[i]
+        if ch == "`":
+            j = i
+            while j < n and s[j] == "`":
+                j += 1
+            run_len = j - i
+            if code_fence == 0:
+                k = j
+                matched = False
+                while k < n:
+                    if s[k] == "`":
+                        m = k
+                        while m < n and s[m] == "`":
+                            m += 1
+                        if m - k == run_len:
+                            matched = True
+                            break
+                        k = m
+                    else:
+                        k += 1
+                if matched:
+                    code_fence = run_len
+            elif run_len == code_fence:
+                code_fence = 0
+            buf.append(s[i:j])
+            i = j
+            continue
+
+        if ch == "\\":
+            j = i
+            while j < n and s[j] == "\\":
+                j += 1
+            bs = j - i
+            if j < n and s[j] == "|":
+                buf.append("\\" * (bs // 2))
+                if bs % 2 == 1:
+                    buf.append("|")
+                elif code_fence == 0:
+                    cells.append("".join(buf).strip())
+                    buf = []
+                else:
+                    buf.append("|")
+                i = j + 1
+                continue
+            buf.append(s[i:j])
+            i = j
+            continue
+
+        if ch == "|" and code_fence == 0:
+            cells.append("".join(buf).strip())
+            buf = []
+            i += 1
+            continue
+
+        buf.append(ch)
+        i += 1
+
+    if trailing_unescaped_pipe and not "".join(buf).strip():
+        return cells
+    cells.append("".join(buf).strip())
+    return cells
+
+
+def _is_gfm_separator_row(cells: list[str]) -> bool:
+    return bool(cells) and all(bool(re.fullmatch(r":?-{1,}:?", cell)) for cell in cells)
+
+
+def _fence_open(line: str) -> tuple[str, int] | None:
+    m = re.match(r"^ {0,3}(`{3,}|~{3,})", line)
+    if not m:
+        return None
+    fence = m.group(1)
+    # Per CommonMark §4.5, backtick info strings cannot contain backticks.
+    if fence[0] == "`" and "`" in line[m.end():]:
+        return None
+    return fence[0], len(fence)
+
+
+def _fence_close(line: str, fence_char: str, fence_len: int) -> bool:
+    m = re.match(rf"^ {{0,3}}{re.escape(fence_char)}{{{fence_len},}}[ \t]*\Z", line)
+    return bool(m)
+
+
 def _parse_markdown_table_rows_with_lines(
-    lines: list[str], start_idx: int
+    lines: list[str],
+    start_idx: int,
+    *,
+    rel_path: str,
+    expected_cols: int | None = None,
 ) -> list[tuple[int, list[str]]]:
+    """Parse first GFM table after start_idx, skipping fenced code blocks and failing closed on bad widths."""
     rows: list[tuple[int, list[str]]] = []
+    in_fence: tuple[str, int] | None = None
     in_table = False
-    for offset, line in enumerate(lines[start_idx:], start=start_idx + 1):
+    header_cols: int | None = None
+
+    i = start_idx
+    n = len(lines)
+    while i < n:
+        line = lines[i]
         stripped = line.strip()
+
+        if in_fence is not None:
+            if _fence_close(line, in_fence[0], in_fence[1]):
+                in_fence = None
+            i += 1
+            continue
+
+        opened = _fence_open(line)
+        if opened is not None:
+            if in_table:
+                break
+            in_fence = opened
+            i += 1
+            continue
+
         if not stripped:
             if in_table:
                 break
+            i += 1
             continue
+
         if stripped.startswith("#"):
             break
-        if stripped.startswith("|") and stripped.endswith("|"):
-            cells = [cell.strip() for cell in stripped[1:-1].split("|")]
-            if all(re.fullmatch(r":?-{3,}:?", cell) for cell in cells if cell):
-                in_table = True
-                continue
-            if not in_table:
-                in_table = True
-                continue
-            rows.append((offset, cells))
-        elif in_table:
+
+        if not in_table:
+            if "|" in stripped and i + 1 < n:
+                header_cells = _split_gfm_table_row(line)
+                sep_cells = _split_gfm_table_row(lines[i + 1])
+                if (
+                    header_cells is not None
+                    and sep_cells is not None
+                    and len(header_cells) == len(sep_cells)
+                    and _is_gfm_separator_row(sep_cells)
+                ):
+                    header_cols = len(header_cells)
+                    if expected_cols is not None and header_cols != expected_cols:
+                        raise RuleExpiryError(
+                            f"malformed Markdown table header at {rel_path}:{i + 1}: "
+                            f"expected {expected_cols} columns, got {header_cols}"
+                        )
+                    in_table = True
+                    i += 2
+                    continue
+            i += 1
+            continue
+
+        # Inside table body: every pipe-bearing line is a data row; enforce column count.
+        if "|" not in stripped:
             break
+        row_cells = _split_gfm_table_row(line)
+        assert row_cells is not None and header_cols is not None
+        if len(row_cells) != header_cols:
+            raise RuleExpiryError(
+                f"malformed Markdown table row at {rel_path}:{i + 1}: "
+                f"expected {header_cols} columns, got {len(row_cells)}"
+            )
+        rows.append((i + 1, row_cells))
+        i += 1
+
     return rows
 
 
@@ -524,6 +863,74 @@ def _optional_text(raw: dict[str, Any], key: str, *, rule_id: str, default: str)
         return default
     cleaned = _require_clean_text(value, field=f"rule '{rule_id}'.{key}", max_len=500, allow_empty=True)
     return cleaned if _strip_invisible_and_control(cleaned) else default
+
+
+def _discover_tool_check_paths(
+    repo_root: Path,
+    base_rel: str,
+    *,
+    recursive: bool,
+    path_map: dict[str, Any],
+) -> list[str]:
+    """Safely discover regular check_*.py files under base_rel without following symlinks."""
+    base_path = repo_root / base_rel
+    base_klass, _ = _safe_classify(base_rel, path_map)
+    base_display = REDACTED_FOUNDER_PATH if base_klass == "WALL-FOUNDER" else base_rel
+    if base_path.is_symlink():
+        raise RuleExpiryError(f"refusing symbolic link inside repository: {base_display}")
+    if not base_path.exists() or not base_path.is_dir():
+        return []
+
+    found: list[str] = []
+
+    def _walk(dir_path: Path, dir_rel: str) -> None:
+        for entry in sorted(dir_path.iterdir(), key=lambda p: p.name):
+            rel = f"{dir_rel}/{entry.name}"
+            klass, _ = _safe_classify(rel, path_map)
+            display_label = REDACTED_FOUNDER_PATH if klass == "WALL-FOUNDER" else rel
+            st = os.lstat(entry)
+            if stat.S_ISLNK(st.st_mode):
+                if entry.name.startswith("check_") and entry.name.endswith(".py"):
+                    raise RuleExpiryError(f"refusing symbolic link inside repository: {display_label}")
+                if recursive and entry.is_dir():
+                    raise RuleExpiryError(f"refusing symbolic link directory inside repository: {display_label}")
+                continue
+            if stat.S_ISDIR(st.st_mode):
+                if entry.name == "__pycache__":
+                    continue
+                if recursive:
+                    _walk(entry, rel)
+                continue
+            if not stat.S_ISREG(st.st_mode):
+                continue
+            if not (entry.name.startswith("check_") and entry.name.endswith(".py")):
+                continue
+            _check_no_symlink_inside_repo(repo_root, rel, display_label=display_label)
+            if klass not in EXPIRABLE_PATH_CLASSES:
+                continue
+            if _folded_non_expirable_match(rel, path_map) is not None:
+                continue
+            found.append(rel)
+
+    _walk(base_path, base_rel)
+    return found
+
+
+def _iter_unfenced_lines(lines: list[str]) -> list[tuple[int, str]]:
+    """Return (index, line) pairs strictly outside fenced code blocks (P0-1)."""
+    out: list[tuple[int, str]] = []
+    in_fence: tuple[str, int] | None = None
+    for idx, line in enumerate(lines):
+        if in_fence is not None:
+            if _fence_close(line, in_fence[0], in_fence[1]):
+                in_fence = None
+            continue
+        opened = _fence_open(line)
+        if opened is not None:
+            in_fence = opened
+            continue
+        out.append((idx, line))
+    return out
 
 
 def discover_repo_rules(repo_root: Path, path_map: dict[str, Any]) -> list[dict[str, Any]]:
@@ -563,16 +970,18 @@ def discover_repo_rules(repo_root: Path, path_map: dict[str, Any]) -> list[dict[
                 }
             )
 
-    # 2. Protected walls (§2) and promises (§7) from 3_Engineering.md.
+    # 2. Protected walls (§2) and promises (§7) from 3_Engineering.md (skipping fenced code blocks).
     eng_path = repo_root / "3_Engineering.md"
     if eng_path.is_symlink():
         raise RuleExpiryError("refusing symbolic link inside repository: 3_Engineering.md")
     if eng_path.exists():
         eng_lines = _read_repo_file_text(repo_root, "3_Engineering.md").splitlines()
-        for idx, line in enumerate(eng_lines):
+        for idx, line in _iter_unfenced_lines(eng_lines):
             if line.strip() == "## 2. The walls":
-                for _lineno, row in _parse_markdown_table_rows_with_lines(eng_lines, idx + 1):
-                    if len(row) >= 2 and row[0].isdigit():
+                for _lineno, row in _parse_markdown_table_rows_with_lines(
+                    eng_lines, idx + 1, rel_path="3_Engineering.md"
+                ):
+                    if len(row) >= 2 and row[0].isascii() and row[0].isdigit():
                         rules.append(
                             {
                                 "id": f"law:wall-{int(row[0]):02d}",
@@ -584,7 +993,10 @@ def discover_repo_rules(repo_root: Path, path_map: dict[str, Any]) -> list[dict[
                         )
             elif line.strip() == "## 7. The product's promises, and what keeps each":
                 for p_idx, (_lineno, row) in enumerate(
-                    _parse_markdown_table_rows_with_lines(eng_lines, idx + 1), 1
+                    _parse_markdown_table_rows_with_lines(
+                        eng_lines, idx + 1, rel_path="3_Engineering.md"
+                    ),
+                    1,
                 ):
                     if len(row) >= 2 and row[0]:
                         rules.append(
@@ -597,27 +1009,26 @@ def discover_repo_rules(repo_root: Path, path_map: dict[str, Any]) -> list[dict[
                             }
                         )
 
-    # 3. REVIEW.md trigger table: separate protected Card/promise/wall rows from
-    #    expirable incident-driven reviewer lines (per-row commit dates).
+    # 3. REVIEW.md trigger table: GFM pipe-aware parse, skipping fenced headings/blocks,
+    #    full-row protection scan, stable content-hash IDs, per-row git blame dates.
     review_path = repo_root / "REVIEW.md"
     if review_path.is_symlink():
         raise RuleExpiryError("refusing symbolic link inside repository: REVIEW.md")
     if review_path.exists():
         review_lines = _read_repo_file_text(repo_root, "REVIEW.md").splitlines()
-        for idx, line in enumerate(review_lines):
+        for idx, line in _iter_unfenced_lines(review_lines):
             if line.strip() == "## Lines that fire only when a change touches their subject":
-                for row_idx, (lineno, row) in enumerate(
-                    _parse_markdown_table_rows_with_lines(review_lines, idx + 1), 1
+                for lineno, row in _parse_markdown_table_rows_with_lines(
+                    review_lines, idx + 1, rel_path="REVIEW.md", expected_cols=3
                 ):
-                    if len(row) < 3:
-                        continue
                     trigger, _ask, why = row[0], row[1], row[2]
-                    digest = hashlib.sha256(trigger.encode("utf-8")).hexdigest()[:8]
-                    protected_kind = _classify_reviewer_rationale(f"{trigger} {why}")
+                    canonical_trigger = " ".join(trigger.split())
+                    digest = hashlib.sha256(canonical_trigger.encode("utf-8")).hexdigest()[:12]
+                    protected_kind = _classify_reviewer_rationale(" ".join(row), path_map)
                     if protected_kind is not None:
                         rules.append(
                             {
-                                "id": f"review-protected:{row_idx:02d}-{digest}",
+                                "id": f"review-protected:{digest}",
                                 "kind": protected_kind,
                                 "path": "REVIEW.md",
                                 "title": _truncate_text(trigger, 120),
@@ -629,7 +1040,7 @@ def discover_repo_rules(repo_root: Path, path_map: dict[str, Any]) -> list[dict[
                         row_intro = _git_row_introduced_on(repo_root, "REVIEW.md", lineno).isoformat()
                         rules.append(
                             {
-                                "id": f"review-line:{row_idx:02d}-{digest}",
+                                "id": f"review-line:{digest}",
                                 "kind": "reviewer_line",
                                 "path": "REVIEW.md",
                                 "title": _truncate_text(trigger, 120),
@@ -644,45 +1055,38 @@ def discover_repo_rules(repo_root: Path, path_map: dict[str, Any]) -> list[dict[
                         )
                 break
 
-    # 4. Non-wall check scripts in tools/ (TOOL class, regular files matching check_*.py).
-    tools_dir = repo_root / "tools"
-    if tools_dir.is_symlink():
-        raise RuleExpiryError("refusing symbolic link inside repository: tools")
-    if tools_dir.exists() and tools_dir.is_dir():
-        for entry in sorted(tools_dir.iterdir(), key=lambda p: p.name):
-            if not (entry.name.startswith("check_") and entry.name.endswith(".py")):
-                continue
-            rel = f"tools/{entry.name}"
-            # Classify BEFORE any stat/symlink diagnostic so WALL-FOUNDER names never leak (P0-1).
-            klass, _ = tier.classify(rel, path_map)
-            display_label = REDACTED_FOUNDER_PATH if klass == "WALL-FOUNDER" else rel
-            st = os.lstat(entry)
-            if stat.S_ISLNK(st.st_mode):
-                raise RuleExpiryError(f"refusing symbolic link inside repository: {display_label}")
-            if not stat.S_ISREG(st.st_mode):
-                continue
-            _check_no_symlink_inside_repo(repo_root, rel, display_label=display_label)
-            if klass not in EXPIRABLE_PATH_CLASSES:
-                continue
-            intro = _git_introduced_on(repo_root, rel).isoformat()
-            rules.append(
-                {
-                    "id": f"tool-check:{entry.stem}",
-                    "kind": "machine_check",
-                    "path": rel,
-                    "title": f"Tool check script: {rel}",
-                    "introduced_on": intro,
-                    "measured_cost": "manual / CI run time of tool script",
-                    "how_to_undo": f"git revert removal of {rel}",
-                    "first_recommendation": f"Archive or remove {rel} via PR",
-                    "second_recommendation": f"Keep {rel} in watch-only mode with explicit catch log",
-                }
-            )
+    # 4. Complete TOOL check surface discovery: tools/**/check_*.py, crucible/check_*.py,
+    #    scripts/**/check_*.py (P1-2).
+    discovered_tool_checks: list[str] = []
+    discovered_tool_checks.extend(
+        _discover_tool_check_paths(repo_root, "tools", recursive=True, path_map=path_map)
+    )
+    discovered_tool_checks.extend(
+        _discover_tool_check_paths(repo_root, "crucible", recursive=False, path_map=path_map)
+    )
+    discovered_tool_checks.extend(
+        _discover_tool_check_paths(repo_root, "scripts", recursive=True, path_map=path_map)
+    )
+    for rel in sorted(discovered_tool_checks):
+        intro = _git_introduced_on(repo_root, rel).isoformat()
+        rules.append(
+            {
+                "id": f"tool-check:{rel}",
+                "kind": "machine_check",
+                "path": rel,
+                "title": f"Tool check script: {rel}",
+                "introduced_on": intro,
+                "measured_cost": "manual / CI run time of tool script",
+                "how_to_undo": f"git revert removal of {rel}",
+                "first_recommendation": f"Archive or remove {rel} via PR",
+                "second_recommendation": f"Keep {rel} in watch-only mode with explicit catch log",
+            }
+        )
 
     return rules
 
 
-def _load_registry_rules(registry_path: Path) -> list[dict[str, Any]]:
+def _load_registry_rules(registry_path: Path | str) -> list[dict[str, Any]]:
     data = _load_structured_file(registry_path, label="registry")
     unknown_top = sorted(set(data) - _ALLOWED_REGISTRY_TOP_KEYS)
     _require(not unknown_top, f"registry contains unknown top-level keys: {unknown_top}")
@@ -702,7 +1106,7 @@ def _load_registry_rules(registry_path: Path) -> list[dict[str, Any]]:
     return out
 
 
-def _load_catches(catches_path: Path) -> dict[str, list[dict[str, Any]]]:
+def _load_catches(catches_path: Path | str) -> dict[str, list[dict[str, Any]]]:
     data = _load_structured_file(catches_path, label="catches")
     unknown_top = sorted(set(data) - _ALLOWED_CATCHES_TOP_KEYS)
     _require(not unknown_top, f"catches contains unknown top-level keys: {unknown_top}")
@@ -728,16 +1132,20 @@ def _load_catches(catches_path: Path) -> dict[str, list[dict[str, Any]]]:
             pr_val = item["pr"]
             _require(
                 (type(pr_val) is int and pr_val >= 1)
-                or (isinstance(pr_val, str) and bool(pr_val.strip()) and len(pr_val) <= 40),
-                f"catches[{idx}].pr must be a positive integer or short string",
+                or (
+                    isinstance(pr_val, str)
+                    and bool(_strip_invisible_and_control(pr_val))
+                    and len(pr_val) <= 40
+                ),
+                f"catches[{idx}].pr must be a positive integer or visible short string",
             )
         grouped.setdefault(rule_id, []).append({"caught_on": caught_on, "note": note})
     return grouped
 
 
 def _folded_non_expirable_match(clean_path: str, path_map: dict[str, Any]) -> str | None:
-    """Match folded path case-insensitively against ALL path-map rules to block smuggling (P0-2)."""
-    folded = tier.fold(clean_path)
+    """Match folded path case-insensitively against ALL path-map rules & folder prefixes (P0-2, P1-5)."""
+    folded = _safe_fold(clean_path)
     for klass, regex in path_map["folded_rules"]:
         if klass not in EXPIRABLE_PATH_CLASSES and regex.fullmatch(folded):
             return klass
@@ -762,7 +1170,7 @@ def _enforce_path_protection(
     if rel_path is not None:
         clean_path = _validate_rel_path(rel_path, field=f"rule '{rule_id}'.path")
         # Classify BEFORE any filesystem inspection or path-echoing error so WALL-FOUNDER never leaks (P0-1).
-        path_class, _ = tier.classify(clean_path, path_map)
+        path_class, _ = _safe_classify(clean_path, path_map)
         display_path = REDACTED_FOUNDER_PATH if path_class == "WALL-FOUNDER" else clean_path
         safe_path = display_path if (kind in PROTECTED_KINDS and path_class == "WALL-FOUNDER") else clean_path
 
@@ -822,7 +1230,7 @@ def _enforce_path_protection(
                 )
 
     if kind in EXPIRABLE_KINDS:
-        protected_reason = _classify_reviewer_rationale(rationale_text)
+        protected_reason = _classify_reviewer_rationale(rationale_text, path_map)
         if protected_reason is not None:
             raise RuleExpiryError(
                 f"rule '{rule_id}': {kind} cites a protected {protected_reason} and cannot expire"
@@ -850,7 +1258,7 @@ def build_docket(
     path_map = _load_path_map(repo_root)
 
     if registry_path is not None:
-        raw_rules = _load_registry_rules(Path(registry_path))
+        raw_rules = _load_registry_rules(registry_path)
         source = "registry"
     else:
         raw_rules = discover_repo_rules(repo_root, path_map)
@@ -858,7 +1266,7 @@ def build_docket(
 
     catches_by_rule: dict[str, list[dict[str, Any]]] = {}
     if catches_path is not None:
-        catches_by_rule = _load_catches(Path(catches_path))
+        catches_by_rule = _load_catches(catches_path)
 
     seen_ids: set[str] = set()
     due_rules: list[dict[str, Any]] = []
@@ -902,7 +1310,16 @@ def build_docket(
                     allow_empty=True,
                 )
 
-        # Scan ALL text fields of expirable rules (including id, cost, undo, recommendations) (P0-3).
+        # Validate landings_since_reference type for ALL rules including protected ones (P2-1).
+        parsed_inline_landings: int | None = None
+        if raw.get("landings_since_reference") is not None:
+            parsed_inline_landings = _parse_int(
+                raw["landings_since_reference"],
+                field=f"rule '{rule_id}'.landings_since_reference",
+                minimum=0,
+            )
+
+        # Scan ALL text fields of expirable rules (P0-2, P0-3).
         rationale_parts = [
             raw[k]
             for k in _ALL_RULE_TEXT_KEYS
@@ -1008,12 +1425,7 @@ def build_docket(
         age_days = (as_of - reference_date).days
 
         landings_val: int | None = None
-        if raw.get("landings_since_reference") is not None:
-            parsed_inline_landings = _parse_int(
-                raw["landings_since_reference"],
-                field=f"rule '{rule_id}'.landings_since_reference",
-                minimum=0,
-            )
+        if parsed_inline_landings is not None:
             if reference_date != inline_reference_date:
                 if min_landings > 0 and git_dates:
                     landings_val = _git_landings_since(repo_root, reference_date, as_of)
@@ -1115,12 +1527,20 @@ def _md_cell(value: Any) -> str:
     return text
 
 
+def _escape_gfm_table_pipes(text: str) -> str:
+    """Escape backslashes immediately preceding '|' and '|' itself (2k+1 backslashes, always odd) (P2-1)."""
+    return re.sub(
+        r"(\\*)(\|)",
+        lambda m: "\\" * (2 * len(m.group(1)) + 1) + "|",
+        text,
+    )
+
+
 def _md_code_span(value: Any, *, in_table: bool = False) -> str:
     """CommonMark §6.1 safe inline code span immune to backtick breakout and bidi/control chars."""
     text = _strip_invisible_and_control("" if value is None else str(value))
     if in_table:
-        # GFM parses table cell pipes before code spans; escape pipes inside table cells.
-        text = text.replace("|", "\\|")
+        text = _escape_gfm_table_pipes(text)
     longest = max((len(m.group(0)) for m in re.finditer(r"`+", text)), default=0)
     fence = "`" * (longest + 1)
     if not text or text.startswith("`") or text.endswith("`") or (text.startswith(" ") and text.endswith(" ")):
@@ -1271,7 +1691,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "--min-landings",
         type=int,
         default=DEFAULT_MIN_LANDINGS,
-        help="Optional landing count floor (whichever is longer per 3_Engineering.md §6; default: 0).",
+        help=f"Landing count floor (whichever is longer per 3_Engineering.md §6; default: {DEFAULT_MIN_LANDINGS}).",
     )
     parser.add_argument(
         "--git-dates",
@@ -1319,6 +1739,9 @@ def main(argv: list[str] | None = None, *, clock: Callable[[], date] | None = No
         )
     except RuleExpiryError as exc:
         print(f"rule_expiry_docket.py: error: {exc}", file=sys.stderr)
+        return 2
+    except Exception as exc:
+        print(f"rule_expiry_docket.py: error: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2
 
     output = render_json(result) if args.format == "json" else render_markdown(result)

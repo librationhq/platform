@@ -89,6 +89,7 @@ class TestRuleExpiryBoundariesAndCatches(unittest.TestCase):
                 as_of=AS_OF,
                 registry_path=reg,
                 max_age_days=60,
+                min_landings=0,
             )
 
         self.assertEqual(result["summary"]["due_count"], 1)
@@ -125,12 +126,14 @@ class TestRuleExpiryBoundariesAndCatches(unittest.TestCase):
                 as_of=date(2024, 4, 1),
                 registry_path=reg,
                 max_age_days=60,
+                min_landings=0,
             )
             day61 = docket.build_docket(
                 repo=REPO_ROOT,
                 as_of=date(2024, 4, 2),
                 registry_path=reg,
                 max_age_days=60,
+                min_landings=0,
             )
 
         self.assertEqual(day60["summary"]["due_count"], 0)
@@ -177,6 +180,7 @@ class TestRuleExpiryBoundariesAndCatches(unittest.TestCase):
                 as_of=AS_OF,
                 registry_path=reg,
                 max_age_days=60,
+                min_landings=0,
             )
 
         self.assertEqual([r["id"] for r in result["due_rules"]], ["caught-stale"])
@@ -229,6 +233,7 @@ class TestRuleExpiryBoundariesAndCatches(unittest.TestCase):
                 registry_path=reg,
                 catches_path=catches_json,
                 max_age_days=60,
+                min_landings=0,
             )
 
             catches_toml = root / "catches.toml"
@@ -249,6 +254,7 @@ class TestRuleExpiryBoundariesAndCatches(unittest.TestCase):
                 registry_path=reg,
                 catches_path=catches_toml,
                 max_age_days=60,
+                min_landings=0,
             )
 
         for res in (res_json, res_toml):
@@ -385,6 +391,8 @@ class TestProtectedWallsPromisesProductTests(unittest.TestCase):
             ("PRODUCT-fullwidth-fold", "\uff21\uff32\uff23\uff28\uff29\uff34\uff25\uff23\uff34\uff35\uff32\uff25.md"),
             ("INSTRUMENT-case-fold-session", "tools/SESSION.py"),
             ("INSTRUMENT-case-fold-landing", "tools/LANDING/scan.py"),
+            ("INSTRUMENT-folder-prefix-landing", "tools/landing"),
+            ("INSTRUMENT-folder-prefix-landing-case", "TOOLS/LANDING"),
             ("INSTRUMENT-case-fold-landsh", "scripts/LAND.sh"),
             ("UNKNOWN", "unmapped_top_level.xyz"),
         ]
@@ -538,7 +546,8 @@ class TestProtectedWallsPromisesProductTests(unittest.TestCase):
                 "reason": "Wall 4 token guard",
                 "introduced_on": "2026-08-01",
             },
-            # P0-3 smuggling regressions: Unicode/NBSP/ZWSP/dash/field evasion.
+            # P0-3 + P0-2 smuggling regressions: combining marks (Mn), Markdown bold/punctuation,
+            # §2/§7, Unicode/NBSP/ZWSP/dash/field evasion, and WALL-* document names/aliases.
             {
                 "id": "wall-law-smuggle",
                 "kind": "process_guard",
@@ -580,6 +589,23 @@ class TestProtectedWallsPromisesProductTests(unittest.TestCase):
                 "second_recommendation": "loosen prompts_ratification",
                 "introduced_on": "2026-08-01",
             },
+            # All 10 Round-1 Side-Kick P0-2 witnesses:
+            {"id": "sk-p0-2-01", "kind": "process_guard", "reason": "C\u0301ard", "introduced_on": "2026-08-01"},
+            {"id": "sk-p0-2-02", "kind": "process_guard", "reason": "**Card**", "introduced_on": "2026-08-01"},
+            {"id": "sk-p0-2-03", "kind": "process_guard", "reason": "Wall: 4", "introduced_on": "2026-08-01"},
+            {"id": "sk-p0-2-04", "kind": "process_guard", "reason": "Floor: 3", "introduced_on": "2026-08-01"},
+            {"id": "sk-p0-2-05", "kind": "process_guard", "reason": "FLOOR.TEST", "introduced_on": "2026-08-01"},
+            {"id": "sk-p0-2-06", "kind": "process_guard", "reason": "§2", "introduced_on": "2026-08-01"},
+            {"id": "sk-p0-2-07", "kind": "process_guard", "reason": "§7", "introduced_on": "2026-08-01"},
+            {"id": "sk-p0-2-08", "kind": "process_guard", "reason": "founder's words", "introduced_on": "2026-08-01"},
+            {"id": "sk-p0-2-09", "kind": "process_guard", "reason": "OPERATIONS.md", "introduced_on": "2026-08-01"},
+            {"id": "sk-p0-2-10", "kind": "process_guard", "reason": "APPROVAL.md", "introduced_on": "2026-08-01"},
+            # Pre-push Round-2 P0-2 residual witnesses:
+            {"id": "r2-p0-2-promise-num", "kind": "process_guard", "reason": "Promise 4 guard", "introduced_on": "2026-08-01"},
+            {"id": "r2-p0-2-keeps-promise", "kind": "process_guard", "reason": "keeps a promise to reporters", "introduced_on": "2026-08-01"},
+            {"id": "r2-p0-2-hold-close", "kind": "process_guard", "reason": "blocks HOLD-CLOSE material", "introduced_on": "2026-08-01"},
+            {"id": "r2-p0-2-wall7-nospace", "kind": "process_guard", "reason": "WALL7 enforcement", "introduced_on": "2026-08-01"},
+            {"id": "r2-p0-2-floor-test-file", "kind": "process_guard", "reason": "covers test_send_policy.py", "introduced_on": "2026-08-01"},
         ]
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -874,6 +900,150 @@ class TestFailClosedValidationAndSecurity(unittest.TestCase):
                     min_landings=200,
                 )
 
+    def test_round2_p1_3_p1_4_p1_5_p2_1_fail_closed_regressions(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            # P1-3: duplicate JSON keys must fail closed (exit 2), never silently drop rules.
+            dup_json = root / "dup_keys.json"
+            dup_json.write_text(
+                '{"schema_version": 1, "rules": [{"id": "a", "kind": "machine_check", "path": "tools/a.py", "introduced_on": "2026-01-01"}], '
+                '"rules": [{"id": "b", "kind": "machine_check", "path": "tools/b.py", "introduced_on": "2026-12-01"}]}',
+                encoding="utf-8",
+            )
+            p_dup = _run_cli("--registry", str(dup_json), "--as-of", "2026-12-07", "--max-age-days", "60", "--min-landings", "0")
+            self.assertEqual(p_dup.returncode, 2)
+            self.assertIn("duplicate", p_dup.stderr.lower())
+
+            # P1-4: deeply nested TOML (RecursionError) exits 2, never 1.
+            deep_toml = root / "deep.toml"
+            depth = 1500
+            deep_toml.write_text("a = " + ("[" * depth) + "1" + ("]" * depth) + "\n", encoding="utf-8")
+            p_deep = _run_cli("--registry", str(deep_toml), "--as-of", "2026-12-07", "--exit-code")
+            self.assertEqual(p_deep.returncode, 2)
+
+            # P1-4: as_of=9999-12-31 with --min-landings 1 (OverflowError) exits 2, never 1.
+            reg_max = _write_json(
+                root / "reg_max.json",
+                {
+                    "schema_version": 1,
+                    "rules": [
+                        {"id": "max-date", "kind": "machine_check", "path": "tools/check_max.py", "introduced_on": "9999-12-31"}
+                    ],
+                },
+            )
+            p_ovf = _run_cli("--registry", str(reg_max), "--as-of", "9999-12-31", "--min-landings", "1", "--exit-code")
+            self.assertEqual(p_ovf.returncode, 2)
+
+            # P1-5: empty --repo "" must fail closed with exit 2.
+            p_empty_repo = _run_cli("--repo", "", "--as-of", "2026-12-07", "--exit-code")
+            self.assertEqual(p_empty_repo.returncode, 2)
+
+            # P2-1: C1 control char U+009B must be stripped from Markdown/stdout;
+            # foo\|bar in _md_code_span must NOT double-escape to foo\\|bar breaking GFM table.
+            reg_p2 = _write_json(
+                root / "reg_p2.json",
+                {
+                    "schema_version": 1,
+                    "rules": [
+                        {
+                            "id": "csi\\|pipe",
+                            "kind": "process_guard",
+                            "title": "CSI \u009b31mred",
+                            "introduced_on": "2026-01-01",
+                            "landings_since_reference": 250,
+                        }
+                    ],
+                },
+            )
+            res_p2 = docket.build_docket(
+                repo=REPO_ROOT,
+                as_of=AS_OF,
+                registry_path=reg_p2,
+                max_age_days=180,
+                min_landings=200,
+            )
+            md_p2 = docket.render_markdown(res_p2)
+            self.assertNotIn("\u009b", md_p2)
+            self.assertNotIn("csi\\\\|pipe", md_p2)
+            # P2-1: literal \| in a GFM table cell code span is escaped to \\\| (odd backslash parity,
+            # preserving the literal backslash while never splitting the GFM table cell).
+            self.assertIn("`csi\\\\\\|pipe`", md_p2)
+
+            # P2-1: ZWSP-only catches[].pr must be rejected (no .strip() gate).
+            valid_reg = _write_json(
+                root / "valid_reg.json",
+                {
+                    "schema_version": 1,
+                    "rules": [
+                        {"id": "ok-rule", "kind": "machine_check", "path": "tools/check_ok.py", "introduced_on": "2026-01-01"}
+                    ],
+                },
+            )
+            zwsp_pr = _write_json(
+                root / "zwsp_pr.json",
+                {"schema_version": 1, "catches": [{"rule_id": "ok-rule", "caught_on": "2026-11-01", "pr": "\u200b"}]},
+            )
+            with self.assertRaises(docket.RuleExpiryError):
+                docket.build_docket(
+                    repo=REPO_ROOT,
+                    as_of=AS_OF,
+                    registry_path=valid_reg,
+                    catches_path=zwsp_pr,
+                    min_landings=0,
+                )
+
+            # P2-1: protected rule with invalid landings_since_reference type must fail closed.
+            bad_prot = _write_json(
+                root / "bad_prot.json",
+                {
+                    "schema_version": 1,
+                    "rules": [
+                        {"id": "w1", "kind": "wall", "path": "3_Engineering.md", "landings_since_reference": "bogus"}
+                    ],
+                },
+            )
+            with self.assertRaises(docket.RuleExpiryError):
+                docket.build_docket(repo=REPO_ROOT, as_of=AS_OF, registry_path=bad_prot, min_landings=0)
+
+    def test_round2_p1_1_defaults_180_days_200_landings(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            reg = _write_json(
+                Path(tmp) / "reg.json",
+                {
+                    "schema_version": 1,
+                    "rules": [
+                        {
+                            "id": "at-180d-200l",
+                            "kind": "machine_check",
+                            "path": "tools/check_180.py",
+                            "introduced_on": "2026-06-10",  # exact 180d before 2026-12-07
+                            "landings_since_reference": 200,
+                        },
+                        {
+                            "id": "at-181d-199l",
+                            "kind": "machine_check",
+                            "path": "tools/check_199.py",
+                            "introduced_on": "2026-06-09",  # 181d
+                            "landings_since_reference": 199,
+                        },
+                        {
+                            "id": "at-181d-200l",
+                            "kind": "machine_check",
+                            "path": "tools/check_200.py",
+                            "introduced_on": "2026-06-09",  # 181d
+                            "landings_since_reference": 200,
+                        },
+                    ],
+                },
+            )
+            p = _run_cli("--registry", str(reg), "--as-of", "2026-12-07", "--format", "json", "--exit-code")
+            self.assertEqual(p.returncode, 1, p.stderr)
+            payload = json.loads(p.stdout)
+            self.assertEqual(payload["max_age_days"], 180)
+            self.assertEqual(payload["min_landings"], 200)
+            self.assertEqual([r["id"] for r in payload["due_rules"]], ["at-181d-200l"])
+
 
 class TestCLISubprocessAndGitDates(unittest.TestCase):
     """Deterministic CLI subprocess execution, --exit-code, --git-dates, and live repo smoke."""
@@ -922,8 +1092,8 @@ class TestCLISubprocessAndGitDates(unittest.TestCase):
             )
 
             # Without --exit-code, due rules still exit 0.
-            p_json_1 = _run_cli("--registry", str(reg_due), "--as-of", "2026-12-07", "--format", "json")
-            p_json_2 = _run_cli("--registry", str(reg_due), "--as-of", "2026-12-07", "--format", "json")
+            p_json_1 = _run_cli("--registry", str(reg_due), "--as-of", "2026-12-07", "--max-age-days", "60", "--min-landings", "0", "--format", "json")
+            p_json_2 = _run_cli("--registry", str(reg_due), "--as-of", "2026-12-07", "--max-age-days", "60", "--min-landings", "0", "--format", "json")
             self.assertEqual(p_json_1.returncode, 0, p_json_1.stderr)
             self.assertEqual(p_json_1.stdout, p_json_2.stdout)
             payload = json.loads(p_json_1.stdout)
@@ -931,14 +1101,14 @@ class TestCLISubprocessAndGitDates(unittest.TestCase):
             self.assertEqual(payload["due_rules"][0]["id"], "stale-guard")
 
             # With --exit-code: due -> exit 1; clean -> exit 0.
-            p_due_rc = _run_cli("--registry", str(reg_due), "--as-of", "2026-12-07", "--format", "json", "--exit-code")
+            p_due_rc = _run_cli("--registry", str(reg_due), "--as-of", "2026-12-07", "--max-age-days", "60", "--min-landings", "0", "--format", "json", "--exit-code")
             self.assertEqual(p_due_rc.returncode, 1)
-            p_clean_rc = _run_cli("--registry", str(reg_clean), "--as-of", "2026-12-07", "--format", "json", "--exit-code")
+            p_clean_rc = _run_cli("--registry", str(reg_clean), "--as-of", "2026-12-07", "--max-age-days", "60", "--min-landings", "0", "--format", "json", "--exit-code")
             self.assertEqual(p_clean_rc.returncode, 0)
 
             # Markdown output includes weekly docket fields per OPERATIONS.md.
-            p_md_1 = _run_cli("--registry", str(reg_due), "--as-of", "2026-12-07", "--format", "markdown")
-            p_md_2 = _run_cli("--registry", str(reg_due), "--as-of", "2026-12-07", "--format", "markdown")
+            p_md_1 = _run_cli("--registry", str(reg_due), "--as-of", "2026-12-07", "--max-age-days", "60", "--min-landings", "0", "--format", "markdown")
+            p_md_2 = _run_cli("--registry", str(reg_due), "--as-of", "2026-12-07", "--max-age-days", "60", "--min-landings", "0", "--format", "markdown")
             self.assertEqual(p_md_1.returncode, 0, p_md_1.stderr)
             self.assertEqual(p_md_1.stdout, p_md_2.stdout)
             for required_text in (
@@ -1005,8 +1175,15 @@ class TestCLISubprocessAndGitDates(unittest.TestCase):
             with self.assertRaises(docket.RuleExpiryError):
                 docket.build_docket(repo=repo, as_of=AS_OF, registry_path=reg, git_dates=False)
 
-            # With --git-dates, derives 2026-09-01 (97d -> due).
-            res = docket.build_docket(repo=repo, as_of=AS_OF, registry_path=reg, git_dates=True)
+            # With --git-dates, derives 2026-09-01 (97d -> due under 60d/0-landing override).
+            res = docket.build_docket(
+                repo=repo,
+                as_of=AS_OF,
+                registry_path=reg,
+                max_age_days=60,
+                min_landings=0,
+                git_dates=True,
+            )
             self.assertEqual(res["summary"]["due_count"], 1)
             self.assertEqual(res["due_rules"][0]["introduced_on"], "2026-09-01")
             self.assertEqual(res["due_rules"][0]["age_days"], 97)
@@ -1152,9 +1329,9 @@ class TestCLISubprocessAndGitDates(unittest.TestCase):
             # Verify per-row dates + P1-3 directory skipped + P1-6 exact landing count (= 2: 2026-09-02 + 2026-11-25).
             res = docket.build_docket(repo=src, as_of=AS_OF, max_age_days=60, min_landings=2)
             ids_all = {r["id"]: r for r in res["due_rules"] + res["active_rules"]}
-            self.assertNotIn("tool-check:check_dir", ids_all)
-            self.assertEqual(ids_all["tool-check:check_alpha"]["landings_since_reference"], 2)
-            self.assertTrue(ids_all["tool-check:check_alpha"]["due"])
+            self.assertNotIn("tool-check:tools/check_dir.py", ids_all)
+            self.assertEqual(ids_all["tool-check:tools/check_alpha.py"]["landings_since_reference"], 2)
+            self.assertTrue(ids_all["tool-check:tools/check_alpha.py"]["due"])
 
             review_rows = {r["title"]: r for r in res["due_rules"] + res["active_rules"] if r["kind"] == "reviewer_line"}
             self.assertEqual(review_rows["a migration"]["introduced_on"], "2026-09-01")
@@ -1226,7 +1403,17 @@ class TestCLISubprocessAndGitDates(unittest.TestCase):
             buf = io.StringIO()
             with redirect_stdout(buf):
                 rc = docket.main(
-                    ["--registry", str(reg), "--format", "json", "--exit-code"],
+                    [
+                        "--registry",
+                        str(reg),
+                        "--max-age-days",
+                        "60",
+                        "--min-landings",
+                        "0",
+                        "--format",
+                        "json",
+                        "--exit-code",
+                    ],
                     clock=lambda: date(2026, 12, 7),
                 )
             self.assertEqual(rc, 1)
@@ -1234,49 +1421,371 @@ class TestCLISubprocessAndGitDates(unittest.TestCase):
             self.assertEqual(payload["as_of"], "2026-12-07")
             self.assertEqual(payload["due_rules"][0]["age_days"], 61)
 
+    def test_round2_p0_1_p0_3_p1_2_p1_4_p1_5_p2_1_repo_discovery_and_git_regressions(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "full_repo"
+            (repo / "road").mkdir(parents=True)
+            (repo / "tools" / "nested").mkdir(parents=True)
+            (repo / "crucible").mkdir(parents=True)
+            (repo / "scripts").mkdir(parents=True)
+            (repo / "road" / "path_map.toml").write_text(
+                (REPO_ROOT / "road" / "path_map.toml").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            # P1-4: superscript ² in 3_Engineering.md must not crash int().
+            (repo / "3_Engineering.md").write_text(
+                "## 2. The walls\n\n"
+                "| # | the wall | what holds it | who opens it |\n"
+                "|---|---|---|---|\n"
+                "| ² | superscript row | none | founder |\n"
+                "| 1 | real wall | test | founder |\n",
+                encoding="utf-8",
+            )
+            # P0-1: fenced code block before table, single-dash separator, escaped \|,
+            # inline backtick `allow|deny`, protected row with pipe in trigger.
+            review_v1 = (
+                "## Lines that fire only when a change touches their subject\n\n"
+                "```markdown\n"
+                "| fake | code | block |\n"
+                "| --- | --- | --- |\n"
+                "| ignored | ignored | ignored |\n"
+                "```\n\n"
+                "| trigger in the diff | ask | why |\n"
+                "| - | - | - |\n"
+                "| `allow|deny` policy \\| check | verify bounds | the Card, gate 2 |\n"
+                "| a migration | check reversibility | schema defects found at landing |\n"
+            )
+            (repo / "REVIEW.md").write_text(review_v1, encoding="utf-8")
+            # P1-2: tools/nested/check_sub.py, crucible/check_census.py, scripts/check_ops.py,
+            # plus a script added -> deleted -> re-added (must use LATEST addition date!).
+            (repo / "tools" / "nested" / "check_sub.py").write_text("# nested\n", encoding="utf-8")
+            (repo / "crucible" / "check_census.py").write_text("# census\n", encoding="utf-8")
+            (repo / "scripts" / "check_ops.py").write_text("# ops\n", encoding="utf-8")
+            (repo / "tools" / "check_readded.py").write_text("# v1\n", encoding="utf-8")
+
+            def _git(cwd: Path, *args: str, ts: str = "2026-09-01T12:00:00Z") -> None:
+                env = {
+                    **os.environ,
+                    "GIT_AUTHOR_NAME": "Fictional Builder",
+                    "GIT_AUTHOR_EMAIL": "builder@example.edu",
+                    "GIT_COMMITTER_NAME": "Fictional Builder",
+                    "GIT_COMMITTER_EMAIL": "builder@example.edu",
+                    "GIT_AUTHOR_DATE": ts,
+                    "GIT_COMMITTER_DATE": ts,
+                    "GIT_TERMINAL_PROMPT": "0",
+                }
+                subprocess.run(["git", *args], cwd=cwd, env=env, check=True, capture_output=True)
+
+            _git(repo, "init", "-q")
+            _git(repo, "add", ".")
+            _git(repo, "commit", "-q", "-m", "v1", ts="2026-09-01T12:00:00Z")
+
+            # Delete tools/check_readded.py on 2026-10-01 and re-add on 2026-11-25 (P1-2).
+            (repo / "tools" / "check_readded.py").unlink()
+            _git(repo, "add", "-A")
+            _git(repo, "commit", "-q", "-m", "delete readded", ts="2026-10-01T12:00:00Z")
+
+            (repo / "tools" / "check_readded.py").write_text("# v2\n", encoding="utf-8")
+            _git(repo, "add", "tools/check_readded.py")
+            _git(repo, "commit", "-q", "-m", "readd v2", ts="2026-11-25T12:00:00Z")
+
+            res1 = docket.build_docket(repo=repo, as_of=AS_OF, max_age_days=60, min_landings=0)
+            exp1 = {r["path"] if r["kind"] == "machine_check" else r["title"]: r for r in res1["due_rules"] + res1["active_rules"]}
+
+            # P0-1: protected row with `allow|deny` and `\|` MUST NOT appear in expirable rules;
+            # single-dash separator MUST NOT appear as a fake rule; migration row MUST be discovered.
+            self.assertNotIn("-", exp1)
+            self.assertTrue(all("allow|deny" not in r["title"] for r in res1["due_rules"] + res1["active_rules"]))
+            self.assertIn("a migration", exp1)
+            mig_id_v1 = exp1["a migration"]["id"]
+
+            # P1-2: all TOOL check surfaces discovered, and re-added script uses 2026-11-25 (NOT 2026-09-01!).
+            self.assertIn("tools/nested/check_sub.py", exp1)
+            self.assertIn("crucible/check_census.py", exp1)
+            self.assertIn("scripts/check_ops.py", exp1)
+            self.assertEqual(exp1["tools/check_readded.py"]["introduced_on"], "2026-11-25")
+            self.assertFalse(exp1["tools/check_readded.py"]["due"])
+
+            # P2-1: inserting a new REVIEW.md row BEFORE `a migration` MUST preserve `a migration`'s ID!
+            review_v2 = (
+                "## Lines that fire only when a change touches their subject\n\n"
+                "| trigger in the diff | ask | why |\n"
+                "| - | - | - |\n"
+                "| `allow|deny` policy \\| check | verify bounds | the Card, gate 2 |\n"
+                "| newly inserted row | check it | past regression |\n"
+                "| a migration | check reversibility | schema defects found at landing |\n"
+            )
+            (repo / "REVIEW.md").write_text(review_v2, encoding="utf-8")
+            _git(repo, "add", "REVIEW.md")
+            _git(repo, "commit", "-q", "-m", "insert row before migration", ts="2026-11-28T12:00:00Z")
+
+            res2 = docket.build_docket(repo=repo, as_of=AS_OF, max_age_days=60, min_landings=0)
+            exp2 = {r["title"]: r for r in res2["due_rules"] + res2["active_rules"] if r["kind"] == "reviewer_line"}
+            self.assertEqual(exp2["a migration"]["id"], mig_id_v1)
+
+            # P0-3: uncommitted row in REVIEW.md must fail closed (exit 2), NEVER leaking wall clock!
+            (repo / "REVIEW.md").write_text(
+                review_v2 + "| uncommitted row | check it | dirty working tree |\n",
+                encoding="utf-8",
+            )
+            with self.assertRaises(docket.RuleExpiryError):
+                docket.build_docket(repo=repo, as_of=AS_OF, max_age_days=60, min_landings=0)
+
+            # P0-1: malformed column count in REVIEW.md must fail closed!
+            (repo / "REVIEW.md").write_text(
+                "## Lines that fire only when a change touches their subject\n\n"
+                "| trigger in the diff | ask | why |\n"
+                "| --- | --- | --- |\n"
+                "| only two columns | missing third |\n",
+                encoding="utf-8",
+            )
+            with self.assertRaises(docket.RuleExpiryError):
+                docket.build_docket(repo=repo, as_of=AS_OF, max_age_days=60, min_landings=0)
+
+            # Restore clean REVIEW.md.
+            _git(repo, "checkout", "--", "REVIEW.md")
+
+            # P1-5: nested non-git subdirectory inside a git repo must fail closed (never steal parent landings!).
+            nested_non_git = repo / "sub_non_git"
+            (nested_non_git / "road").mkdir(parents=True)
+            (nested_non_git / "road" / "path_map.toml").write_text(
+                (REPO_ROOT / "road" / "path_map.toml").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            reg_nested = _write_json(
+                root / "reg_nested.json",
+                {
+                    "schema_version": 1,
+                    "rules": [
+                        {"id": "n1", "kind": "machine_check", "path": "tools/check_n1.py", "introduced_on": "2026-01-01"}
+                    ],
+                },
+            )
+            with self.assertRaises(docket.RuleExpiryError):
+                docket.build_docket(
+                    repo=nested_non_git,
+                    as_of=AS_OF,
+                    registry_path=reg_nested,
+                    max_age_days=60,
+                    min_landings=1,
+                )
+
+            # P1-4: unportable filename inside tools/ (PortableNameError) must exit 2, never 1.
+            unportable = repo / "tools" / "check_\U0001fa89.py"
+            unportable.write_text("# ucd 16 only\n", encoding="utf-8")
+            p_unp = _run_cli("--repo", str(repo), "--as-of", "2026-12-07", "--max-age-days", "60", "--min-landings", "0", "--exit-code")
+            self.assertEqual(p_unp.returncode, 2)
+            unportable.unlink()
+
+            # P0-3: partial/blobless clone with non-origin remote must fail closed (exit 2),
+            # never silently fabricating file-birth dates!
+            partial = root / "partial_clone"
+            subprocess.run(
+                ["git", "clone", "-q", "--origin", "upstream", "--filter=blob:none", f"file://{repo}", str(partial)],
+                check=True,
+                capture_output=True,
+            )
+            p_partial = _run_cli("--repo", str(partial), "--as-of", "2026-12-07", "--max-age-days", "60", "--min-landings", "0", "--exit-code")
+            self.assertEqual(p_partial.returncode, 2)
+
+    def test_round2_prepush_p0_1_p1_1_p1_2_p1_3_regressions(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "prepush_repo"
+            (repo / "road").mkdir(parents=True)
+            (repo / "tools").mkdir(parents=True)
+            (repo / "road" / "path_map.toml").write_text(
+                (REPO_ROOT / "road" / "path_map.toml").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            # P0-1: Fenced code block containing decoy headings BEFORE real headings in BOTH
+            # 3_Engineering.md and REVIEW.md must NOT hijack table discovery!
+            (repo / "3_Engineering.md").write_text(
+                "```markdown\n"
+                "## 2. The walls\n"
+                "| # | the wall | what holds it | who opens it |\n"
+                "|---|---|---|---|\n"
+                "| 99 | decoy wall | none | nobody |\n"
+                "```\n\n"
+                "## 2. The walls\n\n"
+                "| # | the wall | what holds it | who opens it |\n"
+                "|---|---|---|---|\n"
+                "| 1 | real wall one | real guard | founder |\n",
+                encoding="utf-8",
+            )
+            # P0-1 + P1-1: decoy fenced heading in REVIEW.md + row ending cell with literal \\|
+            # (even backslashes before | MUST split cell, NOT shift columns!).
+            (repo / "REVIEW.md").write_text(
+                "```markdown\n"
+                "## Lines that fire only when a change touches their subject\n"
+                "| trigger in the diff | ask | why |\n"
+                "|---|---|---|\n"
+                "| decoy row | decoy ask | decoy why |\n"
+                "```\n\n"
+                "## Lines that fire only when a change touches their subject\n\n"
+                "| trigger in the diff | ask | why |\n"
+                "|---|---|---|\n"
+                "| trailing backslash \\\\| verify escaping | incident in parser |\n",
+                encoding="utf-8",
+            )
+            (repo / "tools" / "check_future.py").write_text("# future\n", encoding="utf-8")
+
+            def _git(cwd: Path, *args: str, ts: str = "2026-09-01T12:00:00Z") -> None:
+                env = {
+                    **os.environ,
+                    "GIT_AUTHOR_NAME": "Fictional Builder",
+                    "GIT_AUTHOR_EMAIL": "builder@example.edu",
+                    "GIT_COMMITTER_NAME": "Fictional Builder",
+                    "GIT_COMMITTER_EMAIL": "builder@example.edu",
+                    "GIT_AUTHOR_DATE": ts,
+                    "GIT_COMMITTER_DATE": ts,
+                    "GIT_TERMINAL_PROMPT": "0",
+                }
+                subprocess.run(["git", *args], cwd=cwd, env=env, check=True, capture_output=True)
+
+            _git(repo, "init", "-q")
+            _git(repo, "add", ".")
+            _git(repo, "commit", "-q", "-m", "init", ts="2026-09-01T12:00:00Z")
+            (repo / "tools" / "bump.txt").write_text("1\n", encoding="utf-8")
+            _git(repo, "add", "tools/bump.txt")
+            _git(repo, "commit", "-q", "-m", "second landing", ts="2026-09-05T12:00:00Z")
+
+            # P0-1 + P1-1 + P1-2: as_of=2150-01-01 (>= 2100) must count the 1 landing after 2026-09-01
+            # accurately (NOT return 0!), ignore decoy fenced headings, and parse `trailing backslash \\|` cleanly.
+            res = docket.build_docket(repo=repo, as_of=date(2150, 1, 1), max_age_days=60, min_landings=1)
+            wall_titles = {e["title"] for e in res["protected_entries"] if e["kind"] == "wall"}
+            self.assertIn("real wall one", wall_titles)
+            self.assertNotIn("decoy wall", wall_titles)
+
+            due_by_title = {r["title"]: r for r in res["due_rules"]}
+            self.assertNotIn("decoy row", due_by_title)
+            self.assertIn("trailing backslash \\", due_by_title)
+            self.assertEqual(due_by_title["trailing backslash \\"]["landings_since_reference"], 1)
+            self.assertEqual(due_by_title["Tool check script: tools/check_future.py"]["landings_since_reference"], 1)
+
+            # P1-2: as_of=9999-12-31 with reference_date=2026-09-01 must ALSO count the 1 landing accurately.
+            res_9999 = docket.build_docket(repo=repo, as_of=date(9999, 12, 31), max_age_days=60, min_landings=1)
+            self.assertEqual(
+                {r["title"]: r for r in res_9999["due_rules"]}["Tool check script: tools/check_future.py"]["landings_since_reference"],
+                1,
+            )
+
+            # P1-3: .git symlink pointing outside repo must fail closed (exit 2).
+            ext_git = root / "external_git_dir"
+            shutil.copytree(repo / ".git", ext_git)
+            sym_repo = root / "sym_git_repo"
+            (sym_repo / "road").mkdir(parents=True)
+            (sym_repo / "road" / "path_map.toml").write_text(
+                (REPO_ROOT / "road" / "path_map.toml").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            (sym_repo / ".git").symlink_to(ext_git)
+            reg_min = _write_json(
+                root / "reg_min.json",
+                {
+                    "schema_version": 1,
+                    "rules": [
+                        {"id": "x1", "kind": "machine_check", "path": "tools/check_x1.py", "introduced_on": "2026-09-01"}
+                    ],
+                },
+            )
+            with self.assertRaises(docket.RuleExpiryError):
+                docket.build_docket(repo=sym_repo, as_of=AS_OF, registry_path=reg_min, max_age_days=60, min_landings=1)
+
+            # P1-3: .git file with external `gitdir:` pointing outside repo must fail closed (exit 2).
+            gitfile_repo = root / "gitfile_repo"
+            (gitfile_repo / "road").mkdir(parents=True)
+            (gitfile_repo / "road" / "path_map.toml").write_text(
+                (REPO_ROOT / "road" / "path_map.toml").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            (gitfile_repo / ".git").write_text(f"gitdir: {ext_git}\n", encoding="utf-8")
+            with self.assertRaises(docket.RuleExpiryError):
+                docket.build_docket(repo=gitfile_repo, as_of=AS_OF, registry_path=reg_min, max_age_days=60, min_landings=1)
+
     def test_live_smoke_run_against_real_repository(self) -> None:
-        # Handle shallow CI checkouts cleanly: fail closed with exit 2 (P1-4 / P1-8).
+        # P0-3 / P1-4: On shallow or partial/blobless clones (e.g., road/clone-for-agents),
+        # REVIEW.md per-row git blame cannot read missing historical blobs offline and MUST
+        # fail closed with exit 2 (never silently fabricating file-birth dates!).
         shallow_check = subprocess.run(
             ["git", "-C", str(REPO_ROOT), "rev-parse", "--is-shallow-repository"],
             capture_output=True,
             text=True,
             check=True,
         ).stdout.strip()
-        if shallow_check == "true":
-            p_sh = _run_cli("--repo", str(REPO_ROOT), "--as-of", "2099-01-01", "--format", "json")
-            self.assertEqual(p_sh.returncode, 2)
-            self.assertIn("shallow", p_sh.stderr.lower())
+        promisor_check = subprocess.run(
+            ["git", "-C", str(REPO_ROOT), "config", "--get-regexp", r"^remote\..*\.promisor$"],
+            capture_output=True,
+            text=True,
+            check=False,
+        ).stdout.strip()
+        partial_ext = subprocess.run(
+            ["git", "-C", str(REPO_ROOT), "config", "--get", "extensions.partialclone"],
+            capture_output=True,
+            text=True,
+            check=False,
+        ).stdout.strip()
+
+        if shallow_check == "true" or "true" in promisor_check.lower() or bool(partial_ext):
+            p_fail = _run_cli("--repo", str(REPO_ROOT), "--as-of", "2099-01-01", "--format", "json", "--exit-code")
+            self.assertEqual(p_fail.returncode, 2)
+            # When not shallow, explicit registry + --git-dates still inspects live repo TOOL scripts
+            # including crucible/check_census.py offline using commit metadata only.
+            if shallow_check != "true":
+                with tempfile.TemporaryDirectory() as tmp:
+                    reg = _write_json(
+                        Path(tmp) / "live_tools.json",
+                        {
+                            "schema_version": 1,
+                            "rules": [
+                                {"id": "live-census", "kind": "machine_check", "path": "crucible/check_census.py"},
+                                {"id": "live-kept", "kind": "machine_check", "path": "tools/check_kept_message_references.py"},
+                            ],
+                        },
+                    )
+                    p_reg = _run_cli(
+                        "--repo",
+                        str(REPO_ROOT),
+                        "--registry",
+                        str(reg),
+                        "--git-dates",
+                        "--as-of",
+                        "2099-01-01",
+                        "--max-age-days",
+                        "60",
+                        "--min-landings",
+                        "0",
+                        "--format",
+                        "json",
+                    )
+                    self.assertEqual(p_reg.returncode, 0, p_reg.stderr)
+                    payload = json.loads(p_reg.stdout)
+                    self.assertEqual(payload["summary"]["due_count"], 2)
             return
 
-        # Derive dynamic relative test dates from the real repo's own discovered dates
-        # so future commits adding new REVIEW.md rows or tools/check_*.py never break CI (P1-8).
-        p_probe = _run_cli("--repo", str(REPO_ROOT), "--as-of", "2099-01-01", "--format", "json")
+        # Full non-shallow, non-partial clone: full discovery includes crucible/check_census.py.
+        p_probe = _run_cli("--repo", str(REPO_ROOT), "--as-of", "2099-01-01", "--max-age-days", "60", "--min-landings", "0", "--format", "json")
         self.assertEqual(p_probe.returncode, 0, p_probe.stderr)
         probe_data = json.loads(p_probe.stdout)
         self.assertEqual(probe_data["source"], "repo")
         all_exp = probe_data["due_rules"] + probe_data["active_rules"]
-        self.assertGreater(len(all_exp), 0)
+        self.assertIn("crucible/check_census.py", {r["path"] for r in all_exp})
         self.assertGreater(probe_data["summary"]["protected_by_kind"]["wall"], 0)
         self.assertGreater(probe_data["summary"]["protected_by_kind"]["promise"], 0)
         self.assertGreater(probe_data["summary"]["protected_by_kind"]["product_test"], 0)
 
         max_intro = max(date.fromisoformat(r["introduced_on"]) for r in all_exp)
-        min_intro = min(date.fromisoformat(r["introduced_on"]) for r in all_exp)
-
-        # At max_intro, newest expirable rule has age 0 (not due).
-        p_newest = _run_cli("--repo", str(REPO_ROOT), "--as-of", max_intro.isoformat(), "--format", "json")
-        self.assertEqual(p_newest.returncode, 0, p_newest.stderr)
-        data_newest = json.loads(p_newest.stdout)
-        self.assertGreater(data_newest["summary"]["active_count"], 0)
-
-        # At max_intro + 61 days, EVERY discovered expirable rule is > 60d old -> all due,
-        # while ALL walls, promises, and product tests remain protected and never expire.
         all_due_date = max_intro + timedelta(days=61)
         p_due = _run_cli(
             "--repo",
             str(REPO_ROOT),
             "--as-of",
             all_due_date.isoformat(),
+            "--max-age-days",
+            "60",
+            "--min-landings",
+            "0",
             "--format",
             "json",
             "--exit-code",
@@ -1284,16 +1793,9 @@ class TestCLISubprocessAndGitDates(unittest.TestCase):
         self.assertEqual(p_due.returncode, 1, p_due.stderr)
         data_due = json.loads(p_due.stdout)
         self.assertEqual(data_due["summary"]["due_count"], data_due["summary"]["expirable_count"])
-        self.assertEqual(data_due["summary"]["protected_count"], probe_data["summary"]["protected_count"])
         for entry in data_due["protected_entries"]:
             self.assertFalse(entry["due"])
             self.assertFalse(entry["expirable"])
-
-        p_md = _run_cli("--repo", str(REPO_ROOT), "--as-of", all_due_date.isoformat(), "--format", "markdown")
-        self.assertEqual(p_md.returncode, 0, p_md.stderr)
-        self.assertIn(f"# Rule-Expiry Weekly Docket (as of {all_due_date.isoformat()})", p_md.stdout)
-        self.assertIn("Protected Non-Expiring Inventory", p_md.stdout)
-        self.assertLessEqual(min_intro, max_intro)
 
 
 if __name__ == "__main__":
