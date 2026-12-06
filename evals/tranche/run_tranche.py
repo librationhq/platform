@@ -19,10 +19,10 @@ block is the mechanism). **The sentence above stands as history; the 824 and
 any other paid run remain held on his word.** (This event was first spliced
 into the MIDDLE of that sentence, severing the half that says the spend is
 his call — a door refused it, and both sibling homes had done it right.)
-SCOPE, disclosed: this runner grades `expect_model` + `route` + the declared
-abstention's own legs (violated, cause, and kind). **`corpus_harness.
-disagreements` carries THIRTEEN disagreement classes; this runner implements
-EIGHT.** The five it does not, enumerated rather than counted:
+SCOPE, disclosed: this runner grades `expect_model` + `constraints` + `route` +
+the declared abstention's own legs (violated, cause, and kind).
+**`corpus_harness.disagreements` carries FOURTEEN disagreement classes; this
+runner implements NINE.** The five it does not, enumerated rather than counted:
 
   · `degraded` mismatch — VERDICT-CHANGING. ⟢ NO LONGER REACHABLE
     2026-08-30 (THE STRIKE): the parenthetical here read "reachable today
@@ -322,11 +322,37 @@ def grade_case_model(case, fields_by_step):
                 disagreements.append(f"{step}.{fname}: {note}")
             elif note:
                 carried.append(f"{step}.{fname}: {note}")
-    for step, fields in case.get("constraints", {}).items():
-        for field, rules in fields.items():
-            got = fields_by_step.get(step, {}).get(field)
-            disagreements.extend(f"{step}.{field}: {failure}"
-                                 for failure in constraint_failures(rules, got))
+    if "constraints" in case:
+        constraints = case["constraints"]
+        if not isinstance(constraints, dict) or not constraints:
+            disagreements.append("constraints: invalid constraint declaration")
+        else:
+            for step, fields in constraints.items():
+                if (not isinstance(step, str) or step not in _HARNESS.STEPS
+                        or not isinstance(fields, dict) or not fields):
+                    disagreements.append(f"constraints.{step}: invalid step constraint declaration")
+                    continue
+                step_fields = fields_by_step.get(step)
+                if not isinstance(step_fields, dict):
+                    disagreements.append(f"{step}: the case constrains this step, but no claim was observed")
+                    continue
+                if step_fields.get("abstained") is True:
+                    kind = step_fields.get("failure_kind")
+                    disagreements.append(
+                        f"{step}: the case constrains this step, the machine ABSTAINED "
+                        f"({step_fields.get('cause')}" + (f"/{kind}" if kind else "") + ")")
+                    continue
+                for field, rules in fields.items():
+                    if field not in _HARNESS.CLAIM_TYPES[step].model_fields:
+                        disagreements.append(f"{step}.{field}: invalid constraint declaration")
+                        continue
+                    if (isinstance(rules, dict) and "bounded_set" in rules
+                            and not _HARNESS._is_str_list_field(step, field)):
+                        disagreements.append(f"{step}.{field}: invalid bounded-set declaration")
+                        continue
+                    got = step_fields.get(field)
+                    disagreements.extend(f"{step}.{field}: {failure}"
+                                         for failure in constraint_failures(rules, got))
     return disagreements, carried
 
 
@@ -527,16 +553,19 @@ def score_walk(case, walked, observed):
     declared = expect.get("abstained", {})
     if "route" in expect and walked.get("route") != expect["route"]:
         bad.append(f"route: {expect['route']!r} != {walked.get('route')!r}")
-    expected = case.get("expect_model", {})
-    needed = expected.keys() | declared.keys() | case.get("constraints", {}).keys()
+    expected = case.get("expect_model") or {}
+    raw_constraints = case.get("constraints")
+    constraints = raw_constraints if isinstance(raw_constraints, dict) else {}
+    needed = expected.keys() | declared.keys() | constraints.keys()
     steps = []
     for step in sorted(needed):
         row = fields.get(step)
         step_expected = expected.get(step, {})
+        step_constraints = constraints.get(step)
         checked_fields = {
             field for field, want_val in step_expected.items()
             if want_val is not None
-        } | set(case.get("constraints", {}).get(step, {}).keys())
+        } | (set(step_constraints.keys()) if isinstance(step_constraints, dict) else set())
         absent_fields = {
             field for field, want_val in step_expected.items()
             if _is_absent_sentinel(want_val)
@@ -769,6 +798,7 @@ def legacy_saved_pass_assessment(row, case):
     # degraded metadata is a corpus convention outside that fresh grader.
     if (expected.get("abstained", {}) != {} or expected.get("degraded", []) != []
             or expected.keys() - {"route", "abstained", "degraded"}
+            or "constraints" in case
             or any(fields for step, fields in model.items() if step != "u6")
             or any(value is not None for field, value in u6.items()
                    if field not in ("drafted_question", "missing"))):
@@ -986,9 +1016,13 @@ def main() -> int:
             # ONE READ OF THE GRAPH RELEASE PER CARD, handed to the builder
             # and to the pass — never re-read inside either (f89d4c7 F-1).
             graph_release = graph_release_in_force(conn)
-            expect_model = case.get("expect_model", {})
-            exp = case.get("expect", {})
-            claim_steps = expect_model.keys() | (exp.get("abstained") or {}).keys()
+            expect_model = case.get("expect_model") or {}
+            exp = case.get("expect") or {}
+            raw_abstained = exp.get("abstained")
+            abstained_steps = raw_abstained.keys() if isinstance(raw_abstained, dict) else set()
+            raw_constraints = case.get("constraints")
+            constraint_steps = raw_constraints.keys() if isinstance(raw_constraints, dict) else set()
+            claim_steps = expect_model.keys() | abstained_steps | constraint_steps
             now = datetime.now(timezone.utc)
             input_refs = [f"report:{card_id}"]
             t0 = time.monotonic()

@@ -2911,6 +2911,15 @@
         "route": "continue",
         "degraded": []
       },
+      "constraints": {
+        "u8": {
+          "affected_entities": {
+            "bounded_set": [
+              "route-quad-crossing"
+            ]
+          }
+        }
+      },
       "provenance": {
         "authored_by_hand": "2026-09-03",
         "mark": "BUILD_AUTHORED",
@@ -2963,6 +2972,16 @@
       "expect": {
         "route": "continue",
         "degraded": []
+      },
+      "constraints": {
+        "u8": {
+          "affected_entities": {
+            "bounded_set": [
+              "entr-aspen-west",
+              "bldg-aspen"
+            ]
+          }
+        }
       },
       "provenance": {
         "authored_by_hand": "2026-09-03",

@@ -115,6 +115,16 @@ class NegativeGuards(unittest.TestCase):
         self.assertEqual(H.guard_witnesses(case["constraints"], bad), set())
         self.assertEqual(H.constraint_failures("not-a-dict", "value"), ["invalid constraint declaration"])
 
+    def test_bounded_set_rejects_blank_whitespace_and_duplicate_entries(self):
+        for bad_members in ([""], ["   "], ["fictional-west-ramp", ""], ["fictional-west-ramp", "fictional-west-ramp"]):
+            with self.subTest(bad_members=bad_members):
+                rules = {"bounded_set": bad_members}
+                self.assertEqual(H.constraint_failures(rules, []), ["invalid bounded-set declaration"])
+                self.assertEqual(
+                    H.guard_witnesses({"u8": {"affected_entities": rules}}, {"u8": {"affected_entities": []}}),
+                    set(),
+                )
+
 
 class RetainedEvidence(unittest.TestCase):
     def test_same_case_has_unknown_wrong_and_correct_source_observations(self):

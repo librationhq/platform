@@ -313,7 +313,9 @@ def constraint_failures(rules, value):
             bad.append("must-not-contain assertion failed")
     if "bounded_set" in rules:
         members = rules["bounded_set"]
-        if not isinstance(members, list) or any(not isinstance(member, str) for member in members):
+        if (not isinstance(members, list)
+                or any(not isinstance(member, str) or not member.strip() for member in members)
+                or len(set(members)) != len(members)):
             bad.append("invalid bounded-set declaration")
         elif not isinstance(value, (list, tuple)) or any(
             not isinstance(item, str) or item not in members for item in value
