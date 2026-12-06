@@ -288,7 +288,7 @@ from packages.spine.notify.correction import (BACK_TO_TRIAGE, DISPATCHED,
                                               correction_holds)
 from packages.spine.notify.restore_reach import open_restore_reach_tasks
 from packages.spine.notify.send import (SEND_UNKNOWN_SECONDS, NotFictional,
-                                        Unsendable, _enclosure,
+                                        Unsendable, _activate, _enclosure,
                                         check_sendable, mark_ambiguous,
                                         reconcile_ambiguous,
                                         record_unsendable, release_deferred,
@@ -921,18 +921,26 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
         return {"enclosure": "not_fictional"}
     armed = _arm_approved(conn, tenant_id=tenant_id)
     dispatched, refused = [], []
+    minted_from: list[tuple[dict, str]] = []   # (its entry, its outbox item)
     over_budget = 0
     for outbox_id in _pending_items(conn, tenant_id=tenant_id):
-        # THE BUDGET (#502): an item not begun once the beat's budget is
-        # spent stays `pending`, and the next beat's fence re-validates it.
-        if budget is not None and budget.spent():
+        # **EVERY APPROVAL IS MINTED EVERY BEAT (#945; the founder's R2 A of
+        # 2 December 2026, "Queue now"), WHATEVER IS LEFT OF THE BUDGET.**
+        # The mint drives nothing (`drive=False`): its rows join the beat's
+        # one order below, so everyone on it is under the clocks queued rows
+        # have from this beat on. Its time is spent from the organ's one
+        # budget all the same, which nothing rebuilds. Only a stop is heard
+        # between items: an item not begun once a stop is asked stays
+        # `pending`, counted, and the next beat's fence re-validates it.
+        if _stop_requested():
             over_budget += 1
             continue
         try:
             out = run_send(conn, tenant_id=tenant_id, outbox_id=outbox_id,
                            claimant=claimant, adapter=adapter,
                            email_adapter=email_adapter,
-                           send_clock=send_clock, budget=budget)
+                           send_clock=send_clock, budget=budget,
+                           drive=False)
         except EpochStale as exc:
             # THE FENCE REFUSED — a freeze, a revocation, a lowered cap, a
             # lost claim. It is a refusal to send, never an ending: the
@@ -944,6 +952,7 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
                             "error": f"{type(exc).__name__}: {exc}"})
             continue
         dispatched.append(out)
+        minted_from.append((out, outbox_id))
     # THE STRANDED (AC-10 round 2, item 3: door 5074's A1, fork 2 settled by
     # the hand on PS-5's PROVISIONAL 60 s, `SEND_UNKNOWN_SECONDS`). A worker
     # that died mid-fan-out left a notice `dispatching` (crash schedules
@@ -955,6 +964,7 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     # catch: neither may stop the reconcile or the release below.
     unsendable: dict[str, str] = {}
     epoch_refused: set[str] = set()
+    resumed_ids: list[str] = []
     try:
         resumed = _resume_stranded(conn, tenant_id=tenant_id,
                                    adapter=adapter,
@@ -962,7 +972,7 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
                                    send_clock=send_clock,
                                    unsendable=unsendable,
                                    epoch_refused=epoch_refused,
-                                   budget=budget)
+                                   budget=budget, resumed_ids=resumed_ids)
     except Exception as exc:  # noqa: BLE001 — the resume, never the release
         resumed = {"error": f"{type(exc).__name__}: {exc}"}
     try:
@@ -989,9 +999,58 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     # In this worker it is also the only door to a CASCADING notice's
     # email leg: `run_send` mints it held behind SMS, and this drives it
     # once due.
-    released = release_deferred(conn, tenant_id=tenant_id, adapter=adapter,
-                                email_adapter=email_adapter,
-                                send_clock=send_clock, budget=budget)
+    # **#945: AND IT IS THE BEAT'S ONE ORDER.** Every row handed to a wire on
+    # this beat is handed there, the rows minted and resumed above with
+    # every other due row: declared high-need people and the people a
+    # correction is for first, then urgent work and every routine row past
+    # its cap, then routine work, each by its due time.
+    release = release_deferred(conn, tenant_id=tenant_id, adapter=adapter,
+                               email_adapter=email_adapter,
+                               send_clock=send_clock, budget=budget)
+    # A notice minted on this beat keeps ONE entry, its `dispatched` one,
+    # which carries what the order drove or passed over for it; every other
+    # notice driven keeps its `released` entry. Matched by the mint's own
+    # `notice_id`: an entry without one is never matched.
+    minted = {d["notice_id"]: d for d in dispatched
+              if isinstance(d, dict) and d.get("notice_id") is not None}
+    released = []
+    for entry in release:
+        mine = minted.get(entry.get("notice_id"))
+        if mine is None:
+            released.append(entry)
+        else:
+            mine.update((k, v) for k, v in entry.items() if k != "notice_id")
+    # **ACTIVATED AFTER THE ORDER, NEVER BEFORE IT (#945, round one's F1).**
+    # `run_send` and `resume_send` activate only after their own drive, so a
+    # notice whose drive was refused (its epoch, a freeze, its own end or
+    # expiry mid-drive), or whose worker died inside the wire, stays
+    # `dispatching`: the stranded resume meets it, and if its clock ends it
+    # first, the sweep ends it `dispatch_expired` and hands every signed
+    # person it did not reach to a human. The same here: each notice minted
+    # or resumed above is activated once the order has driven its rows,
+    # unless the order refused it. (Its words, refused, already raised at
+    # the mint, as without the keyword.) An activation the notice's state
+    # refuses (its expiry reached during the beat) is reported as the mint
+    # or the resume reports it, and the notice is left as it is.
+    stopped = {e["notice_id"] for e in release
+               if "words_refused" in e or "epoch_refused" in e}
+    for out, outbox_id in minted_from:
+        if not isinstance(out, dict) or out.get("notice_id") is None \
+                or out["notice_id"] in stopped:
+            continue
+        try:
+            _activate(conn, tenant_id=tenant_id, notice_id=out["notice_id"])
+        except ValueError as exc:
+            dispatched = [d for d in dispatched if d is not out]
+            refused.append({"outbox_id": outbox_id,
+                            "error": f"{type(exc).__name__}: {exc}"})
+    for notice_id in resumed_ids:
+        if notice_id in stopped:
+            continue
+        try:
+            _activate(conn, tenant_id=tenant_id, notice_id=notice_id)
+        except ValueError as exc:
+            resumed = {"error": f"{type(exc).__name__}: {exc}"}
     # THE RIDE-BACK ASK'S SEND (2026-09-30; plan v3 §1.5c), after the
     # notices and in its own catch: at most `RATIFIED_PER_BEAT` approved
     # asks, each isolated, reported under `ride_back` only when non-zero.
@@ -1014,8 +1073,9 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     # was approved for, so this organ still reports it as its error, on
     # every beat it meets one, AFTER all its work is done: `_Partial` keeps
     # the whole report beside the sentence. The sentence names each notice
-    # and the refusal's kind, never a person.
-    for entry in released:
+    # and the refusal's kind, never a person. (#945: read off the whole
+    # release, a notice minted on this beat included.)
+    for entry in release:
         if "words_refused" in entry:
             unsendable.setdefault(entry["notice_id"], entry["words_refused"])
         elif "epoch_refused" in entry:
@@ -1046,7 +1106,8 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
 def _resume_stranded(conn, *, tenant_id: str, adapter,
                      email_adapter=None, send_clock: datetime,
                      unsendable: dict | None = None,
-                     epoch_refused: set | None = None, budget=None) -> dict:
+                     epoch_refused: set | None = None, budget=None,
+                     resumed_ids: list | None = None) -> dict:
     """`resume_send` for every `dispatching` notice none of whose rows has
     moved for `SEND_UNKNOWN_SECONDS` — the notice a dead worker left mid
     fan-out, which `release_deferred` drives row by row but never
@@ -1101,10 +1162,14 @@ def _resume_stranded(conn, *, tenant_id: str, adapter,
                 unsendable.setdefault(notice_id, refused.kind)
             out["refused"] += 1
             continue
+        # #945: the resume verifies the epoch and nothing more; its rows are
+        # driven in the beat's one order (`release_deferred`), on this beat,
+        # and the organ activates it after the order unless the order
+        # refused it (named in `resumed_ids`; round one's F1).
         try:
             resume_send(conn, tenant_id=tenant_id, notice_id=notice_id,
                         adapter=adapter, email_adapter=email_adapter,
-                        send_clock=send_clock, budget=budget)
+                        send_clock=send_clock, budget=budget, drive=False)
         except EpochStale:
             out["refused"] += 1
             continue
@@ -1113,6 +1178,8 @@ def _resume_stranded(conn, *, tenant_id: str, adapter,
                 continue  # another worker finished it first
             raise
         out["resumed"] += 1
+        if resumed_ids is not None:
+            resumed_ids.append(notice_id)
     return out if any(out.values()) else {}
 
 

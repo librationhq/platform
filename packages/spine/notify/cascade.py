@@ -126,6 +126,35 @@ def _next_window_end(local: datetime, quiet: dict) -> datetime:
     return release
 
 
+def _held_judgment(*, urgency: str | None, safety_adjacent: bool,
+                   harm_correction: bool) -> tuple[bool, str | None]:
+    """`(held_class, unplaced_reason)`: the planner's one judgment of whether
+    a notice's class is one the quiet-hours window may hold, and, for a class
+    nothing places, the recorded reason it is sent rather than held."""
+    overrides = harm_correction or safety_adjacent \
+        or urgency in OVERRIDES_QUIET
+    unplaced_reason = None if overrides else _UNPLACED.get(
+        urgency, "") or None
+    # `_UNPLACED` covers None alone since Q-32's ruling; anything else
+    # that is not an override is a placed, held class (today: 'routine').
+    return not overrides and unplaced_reason is None, unplaced_reason
+
+
+def is_held_class(*, urgency: str | None, safety_adjacent: bool,
+                  harm_correction: bool = False) -> bool:
+    """**THE ONE HELD-CLASS JUDGMENT, ASKED BY TWO READERS (#945).** True for
+    a notice whose class the quiet-hours window may hold (today: a routine
+    notice that is neither safety-adjacent nor a correction); False for every
+    class the planner never holds: an override, a correction, and an
+    unclassified notice ("the comfort feature loses to the possibility that
+    this was urgent"). `plan_channels` holds by it, and the send order
+    (`send.release_deferred`, the founder's R1 A of 2 December 2026) puts
+    every class it answers False for ahead of routine work by it, so the two
+    never disagree about one notice."""
+    return _held_judgment(urgency=urgency, safety_adjacent=safety_adjacent,
+                          harm_correction=harm_correction)[0]
+
+
 def plan_channels(*, urgency: str | None, safety_adjacent: bool,
                   channels, tenant_timezone: str | None, quiet_hours: dict,
                   cascade_window_minutes: int,
@@ -152,13 +181,9 @@ def plan_channels(*, urgency: str | None, safety_adjacent: bool,
     ordered = [c for c in CASCADE_ORDER if c in channels]
     ordered += [c for c in channels if c not in CASCADE_ORDER]
 
-    overrides = harm_correction or safety_adjacent \
-        or urgency in OVERRIDES_QUIET
-    unplaced_reason = None if overrides else _UNPLACED.get(
-        urgency, "") or None
-    # `_UNPLACED` covers None alone since Q-32's ruling; anything else
-    # that is not an override is a placed, held class (today: 'routine').
-    held_class = not overrides and unplaced_reason is None
+    held_class, unplaced_reason = _held_judgment(
+        urgency=urgency, safety_adjacent=safety_adjacent,
+        harm_correction=harm_correction)
 
     if held_class and tenant_timezone is None:
         # The window is unevaluable, so nothing here may claim a moment.
