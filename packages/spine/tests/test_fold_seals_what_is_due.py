@@ -2708,6 +2708,9 @@ class _TxState:
                  "prepared", "guard_schemas", "may_active_schemas",
                  "routine_unqual_guard", "unpinned_routine_unqual_guard",
                  "routine_unqual_exec", "routine_unqual_regclass_exec",
+                 "body_touched_spine", "body_touched_pg_catalog_shadow",
+                 "pinned_routine_sets_spine",
+                 "pinned_routine_shadows_pg_catalog",
                  "retroactive_guard_hits",
                  "pg_catalog_shadowed", "regclass_shadowed")
 
@@ -2725,12 +2728,17 @@ class _TxState:
         self.unpinned_routine_unqual_guard: bool = False
         self.routine_unqual_exec: bool = False
         self.routine_unqual_regclass_exec: bool = False
+        self.body_touched_spine: bool = False
+        self.body_touched_pg_catalog_shadow: bool = False
+        self.pinned_routine_sets_spine: bool = False
+        self.pinned_routine_shadows_pg_catalog: bool = False
         self.retroactive_guard_hits: int = 0
         self.pg_catalog_shadowed: bool = False
         self.regclass_shadowed: bool = False
 
     def mark_pg_catalog_shadowed(self) -> None:
         self.pg_catalog_shadowed = True
+        self.body_touched_pg_catalog_shadow = True
         if self.routine_unqual_exec or self.routine_unqual_regclass_exec:
             self.routine_unqual_exec = False
             self.routine_unqual_regclass_exec = False
@@ -2773,7 +2781,10 @@ class _TxState:
         allow_clear: bool = True,
         schemas: set[str] | None = None,
         shadows_pg_catalog: bool = False,
+        in_unpinned_routine: bool = False,
     ) -> None:
+        if has_spine:
+            self.body_touched_spine = True
         if shadows_pg_catalog:
             self.mark_pg_catalog_shadowed()
         if schemas:
@@ -2782,6 +2793,8 @@ class _TxState:
             )
         if not has_spine and not allow_clear:
             return
+        if in_unpinned_routine and has_spine:
+            is_local = False
         if is_local:
             if self.in_tx:
                 self.local_spine = has_spine
@@ -3202,7 +3215,12 @@ def _collect_block_proven_vars(
                     if has_set_op:
                         disqualified_records.add(rec_name)
                     else:
-                        for item in _split_top_level(hdr[3:from_idx], ("COMMA", ",")):
+                        items = _split_top_level(hdr[3:from_idx], ("COMMA", ","))
+                        # Only admit item 0 (column 1, no `*`): PostgreSQL
+                        # SPI_fnumber resolves aliases left-to-right, so column 1
+                        # can never be shadowed by an earlier duplicate alias.
+                        if items and not any(t == ("OTHER", "*") for t in items[0]):
+                            item = items[0]
                             if (len(item) >= 7
                                     and item[-6] == ("CAST", "::")
                                     and _is_name(item[-5], "pg_catalog")
@@ -3473,6 +3491,8 @@ def _scan_dynamic_execute(
     qual_regclass_fields: set[str],
     unqual_regclass_fields: set[str],
     in_routine: bool = False,
+    routine_pinned: bool = False,
+    atomic_unqual_flag: list[bool] | None = None,
     allow_clear: bool,
     depth: int,
 ) -> int:
@@ -3480,6 +3500,7 @@ def _scan_dynamic_execute(
     clause. Fails closed unconditionally (`count += 1` and `session_spine =
     True`) whenever dynamic SQL cannot be resolved statically, except for
     explicitly allowlisted single-statement `format(...)` patterns."""
+    in_unpinned = in_routine and not routine_pinned
     allow_unqual = not state.pg_catalog_shadowed
     safe_vars = (
         qual_safe_vars if state.pg_catalog_shadowed else unqual_safe_vars
@@ -3511,6 +3532,7 @@ def _scan_dynamic_execute(
         state.set_path(
             has_spine, is_local=is_local, allow_clear=False,
             schemas=schemas, shadows_pg_catalog=shadows,
+            in_unpinned_routine=in_unpinned,
         )
     using_args: list[list[tuple[str, str]]] = []
     if using_idx is not None:
@@ -3536,7 +3558,10 @@ def _scan_dynamic_execute(
         dyn_tokens = _subst_dollar_params(_sql_tokens(dyn_sql), using_args)
         return _scan_token_stmts(
             _split_statements(dyn_tokens), state,
-            in_do=False, allow_clear=allow_clear, depth=depth + 1,
+            in_do=False, allow_clear=allow_clear,
+            in_routine=in_routine, routine_pinned=routine_pinned,
+            atomic_unqual_flag=atomic_unqual_flag,
+            depth=depth + 1,
         )
     if _is_allowlisted_safe_execute(
         expr_tokens, do_env=do_env,
@@ -3577,6 +3602,7 @@ def _scan_token_stmts(
     if depth > 8:
         state.set_path(True, is_local=False)
         return 1
+    in_unpinned = in_routine and not routine_pinned
     count = 0
     cond_depth = 0
     in_declare = False
@@ -3616,6 +3642,13 @@ def _scan_token_stmts(
                     if (body_state.unpinned_routine_unqual_guard
                             or (not is_pinned and unqual_flag[0])):
                         target.unpinned_routine_unqual_guard = True
+                    if is_pinned:
+                        if (body_state.body_touched_spine
+                                or body_state.pinned_routine_sets_spine):
+                            target.pinned_routine_sets_spine = True
+                        if (body_state.body_touched_pg_catalog_shadow
+                                or body_state.pinned_routine_shadows_pg_catalog):
+                            target.pinned_routine_shadows_pg_catalog = True
                 if attr_schemas:
                     state.may_active_schemas.update(attr_schemas)
                 if unqual_flag[0] and sets_spine:
@@ -3646,13 +3679,10 @@ def _scan_token_stmts(
                 for has_spine, is_local, _, schemas, shadows in _extract_set_config_calls(
                     hdr, env=do_env, allow_unqualified_builtins=allow_unqual
                 ):
-                    eff_local = (
-                        False if (in_routine and not routine_pinned and has_spine)
-                        else is_local
-                    )
                     state.set_path(
-                        has_spine, is_local=eff_local, allow_clear=False,
+                        has_spine, is_local=is_local, allow_clear=False,
                         schemas=schemas, shadows_pg_catalog=shadows,
+                        in_unpinned_routine=in_unpinned,
                     )
                 hdepth = 0
                 for k in range(len(hdr) - 1):
@@ -3670,6 +3700,8 @@ def _scan_token_stmts(
                             qual_regclass_fields=qual_regclass_fields,
                             unqual_regclass_fields=unqual_regclass_fields,
                             in_routine=in_routine,
+                            routine_pinned=routine_pinned,
+                            atomic_unqual_flag=atomic_unqual_flag,
                             allow_clear=False, depth=depth,
                         )
                         break
@@ -3686,26 +3718,20 @@ def _scan_token_stmts(
                 for has_spine, is_local, _, schemas, shadows in _extract_set_config_calls(
                     stmt, env=do_env, allow_unqualified_builtins=allow_unqual
                 ):
-                    eff_local = (
-                        False if (in_routine and not routine_pinned and has_spine)
-                        else is_local
-                    )
                     state.set_path(
-                        has_spine, is_local=eff_local, allow_clear=False,
+                        has_spine, is_local=is_local, allow_clear=False,
                         schemas=schemas, shadows_pg_catalog=shadows,
+                        in_unpinned_routine=in_unpinned,
                     )
                 continue
             if in_declare and stmt[0][0] in ("IDENT", "QIDENT"):
                 for has_spine, is_local, _, schemas, shadows in _extract_set_config_calls(
                     stmt, env=do_env, allow_unqualified_builtins=allow_unqual
                 ):
-                    eff_local = (
-                        False if (in_routine and not routine_pinned and has_spine)
-                        else is_local
-                    )
                     state.set_path(
-                        has_spine, is_local=eff_local, allow_clear=False,
+                        has_spine, is_local=is_local, allow_clear=False,
                         schemas=schemas, shadows_pg_catalog=shadows,
+                        in_unpinned_routine=in_unpinned,
                     )
                 continue
 
@@ -3743,6 +3769,7 @@ def _scan_token_stmts(
                     state.set_path(
                         has_spine, is_local=is_local, allow_clear=False,
                         schemas=schemas, shadows_pg_catalog=shadows,
+                        in_unpinned_routine=in_unpinned,
                     )
                 continue
             if first == ("IDENT", "deallocate"):
@@ -3768,6 +3795,9 @@ def _scan_token_stmts(
                         count += _scan_token_stmts(
                             [body_sub], state,
                             in_do=False, allow_clear=can_clear,
+                            in_routine=in_routine,
+                            routine_pinned=routine_pinned,
+                            atomic_unqual_flag=atomic_unqual_flag,
                             depth=depth + 1,
                         )
                 continue
@@ -3799,7 +3829,10 @@ def _scan_token_stmts(
             if inner and inner[0] in (("IDENT", "execute"), ("IDENT", "create")):
                 count += _scan_token_stmts(
                     [inner], state,
-                    in_do=False, allow_clear=False, depth=depth + 1,
+                    in_do=False, allow_clear=False,
+                    in_routine=in_routine, routine_pinned=routine_pinned,
+                    atomic_unqual_flag=atomic_unqual_flag,
+                    depth=depth + 1,
                 )
                 continue
             for has_spine, is_local, _, schemas, shadows in _extract_set_config_calls(
@@ -3809,6 +3842,7 @@ def _scan_token_stmts(
                 state.set_path(
                     has_spine, is_local=is_local, allow_clear=False,
                     schemas=schemas, shadows_pg_catalog=shadows,
+                    in_unpinned_routine=in_unpinned,
                 )
             continue
 
@@ -3884,14 +3918,11 @@ def _scan_token_stmts(
                             schemas.update(
                                 s for s in str_ord if s not in ("$user", "spine")
                             )
-                eff_local = (
-                    False if (in_routine and not routine_pinned and has_spine)
-                    else is_local
-                )
                 state.set_path(
-                    has_spine, is_local=eff_local, allow_clear=can_clear,
+                    has_spine, is_local=is_local, allow_clear=can_clear,
                     schemas=schemas,
                     shadows_pg_catalog=_search_path_shadows_pg_catalog(ordered),
+                    in_unpinned_routine=in_unpinned,
                 )
                 continue
             if idx + 1 < len(stmt) and stmt[idx] == ("IDENT", "schema"):
@@ -3911,14 +3942,11 @@ def _scan_token_stmts(
                         schemas.add(target[1])
                 else:
                     has_spine = False
-                eff_local = (
-                    False if (in_routine and not routine_pinned and has_spine)
-                    else is_local
-                )
                 state.set_path(
-                    has_spine, is_local=eff_local, allow_clear=can_clear,
+                    has_spine, is_local=is_local, allow_clear=can_clear,
                     schemas=schemas,
                     shadows_pg_catalog=_search_path_shadows_pg_catalog(ordered),
+                    in_unpinned_routine=in_unpinned,
                 )
                 continue
 
@@ -3934,13 +3962,15 @@ def _scan_token_stmts(
                 tok in (("IDENT", "exception"), ("IDENT", "return"))
                 for tok in body_tokens
             )
-            started_tx = not state.in_tx
+            started_tx = (not state.in_tx) and (not in_routine)
             if started_tx:
                 state.begin()
             count += _scan_token_stmts(
                 _split_statements(body_tokens), state,
                 in_do=True, implicit_tx=started_tx,
                 allow_clear=can_clear and not has_early_exit,
+                in_routine=in_routine, routine_pinned=routine_pinned,
+                atomic_unqual_flag=atomic_unqual_flag,
                 depth=depth + 1,
             )
             if started_tx:
@@ -3955,7 +3985,8 @@ def _scan_token_stmts(
                 unqual_safe_vars=unqual_safe_vars,
                 qual_regclass_fields=qual_regclass_fields,
                 unqual_regclass_fields=unqual_regclass_fields,
-                in_routine=in_routine,
+                in_routine=in_routine, routine_pinned=routine_pinned,
+                atomic_unqual_flag=atomic_unqual_flag,
                 allow_clear=can_clear, depth=depth,
             )
             continue
@@ -3975,7 +4006,8 @@ def _scan_token_stmts(
                         unqual_safe_vars=unqual_safe_vars,
                         qual_regclass_fields=qual_regclass_fields,
                         unqual_regclass_fields=unqual_regclass_fields,
-                        in_routine=in_routine,
+                        in_routine=in_routine, routine_pinned=routine_pinned,
+                        atomic_unqual_flag=atomic_unqual_flag,
                         allow_clear=False, depth=depth,
                     )
                 else:
@@ -3986,6 +4018,7 @@ def _scan_token_stmts(
                         state.set_path(
                             has_spine, is_local=is_local, allow_clear=False,
                             schemas=schemas, shadows_pg_catalog=shadows,
+                            in_unpinned_routine=in_unpinned,
                         )
             continue
 
@@ -4075,6 +4108,13 @@ def _scan_token_stmts(
                             target.routine_unqual_regclass_exec = True
                         if body_state.regclass_shadowed:
                             target.mark_regclass_shadowed()
+                        if has_set_sp_attr:
+                            if (body_state.body_touched_spine
+                                    or body_state.pinned_routine_sets_spine):
+                                target.pinned_routine_sets_spine = True
+                            if (body_state.body_touched_pg_catalog_shadow
+                                    or body_state.pinned_routine_shadows_pg_catalog):
+                                target.pinned_routine_shadows_pg_catalog = True
                     if (not has_set_sp_attr
                             and body_state.unpinned_routine_unqual_guard
                             and state.spine_on_path):
@@ -4099,21 +4139,28 @@ def _scan_token_stmts(
                         stmt[return_expr_idx:],
                         allow_unqualified_builtins=not body_state.pg_catalog_shadowed,
                     ):
-                        eff_local = (
-                            False if (not has_set_sp_attr and has_spine)
-                            else is_local
-                        )
                         body_state.set_path(
-                            has_spine, is_local=eff_local, allow_clear=False,
+                            has_spine, is_local=is_local, allow_clear=False,
                             schemas=schemas, shadows_pg_catalog=shadows,
+                            in_unpinned_routine=not has_set_sp_attr,
                         )
+                    if has_set_sp_attr:
+                        for target in (state, state.root):
+                            if body_state.body_touched_spine:
+                                target.pinned_routine_sets_spine = True
+                            if body_state.body_touched_pg_catalog_shadow:
+                                target.pinned_routine_shadows_pg_catalog = True
             else:
                 as_query = _extract_create_as_query(stmt)
                 if as_query is not None:
                     if as_query and as_query[0] == ("IDENT", "execute"):
                         count += _scan_token_stmts(
                             [as_query], state,
-                            in_do=False, allow_clear=can_clear, depth=depth + 1,
+                            in_do=False, allow_clear=can_clear,
+                            in_routine=in_routine,
+                            routine_pinned=routine_pinned,
+                            atomic_unqual_flag=atomic_unqual_flag,
+                            depth=depth + 1,
                         )
                     else:
                         for has_spine, is_local, can_clear_q, schemas, shadows in (
@@ -4126,6 +4173,7 @@ def _scan_token_stmts(
                                 has_spine, is_local=is_local,
                                 allow_clear=can_clear and can_clear_q,
                                 schemas=schemas, shadows_pg_catalog=shadows,
+                                in_unpinned_routine=in_unpinned,
                             )
                 else:
                     for has_spine, _, _, schemas, shadows in _extract_set_config_calls(
@@ -4206,6 +4254,17 @@ def _scan_token_stmts(
                             state.root.unpinned_routine_unqual_guard = True
                             if spine_on_path or state.root.spine_on_path:
                                 count += 1
+                        if resets_sp:
+                            if (state.pinned_routine_sets_spine
+                                    or state.root.pinned_routine_sets_spine):
+                                for target in (state, state.root):
+                                    target.set_path(
+                                        True, is_local=False, allow_clear=False
+                                    )
+                            if (state.pinned_routine_shadows_pg_catalog
+                                    or state.root.pinned_routine_shadows_pg_catalog):
+                                for target in (state, state.root):
+                                    target.mark_pg_catalog_shadowed()
             elif (len(stmt) >= 6 and stmt[1] == ("IDENT", "schema")
                   and stmt[2][0] in ("IDENT", "QIDENT")
                   and stmt[3] == ("IDENT", "rename")
@@ -4235,14 +4294,11 @@ def _scan_token_stmts(
             stmt, env=do_env if in_do else None,
             allow_unqualified_builtins=allow_unqual,
         ):
-            eff_local = (
-                False if (in_routine and not routine_pinned and has_spine)
-                else is_local
-            )
             state.set_path(
-                has_spine, is_local=eff_local,
+                has_spine, is_local=is_local,
                 allow_clear=can_clear and can_clear_q,
                 schemas=schemas, shadows_pg_catalog=shadows,
+                in_unpinned_routine=in_unpinned,
             )
 
     return count
@@ -5285,6 +5341,107 @@ class TheRestatedGuard(unittest.TestCase):
              "DO $$ DECLARE r record; BEGIN "
              "FOR r IN SELECT 'pg_class'::pg_catalog.regclass AS rel FROM pg_class "
              "UNION ALL SELECT 'pg_class'::pg_catalog.regclass FROM pg_class LOOP "
+             "EXECUTE pg_catalog.format('SELECT 1 FROM %s WHERE %I IS NOT NULL "
+             "AND NOT spine.is_visible_text(%I)', r.rel, 'c', 'c'); "
+             "END LOOP; END $$;"),
+            # Local attacker pre-R3 witnesses (P1-1, P1-2, P1-3)
+            ("v2_r3_atk1_unpinned_fn_do_set_local_spine",
+             "CREATE FUNCTION pg_temp.atk1() RETURNS void LANGUAGE plpgsql AS $f$ "
+             "BEGIN DO $d$ BEGIN SET LOCAL search_path = spine; END $d$; END $f$; "
+             "BEGIN; SELECT pg_temp.atk1(); "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body + " COMMIT;"),
+            ("v2_r3_atk2_unpinned_fn_execute_set_local_spine",
+             "CREATE FUNCTION pg_temp.atk2() RETURNS void LANGUAGE plpgsql AS $f$ "
+             "BEGIN EXECUTE 'SET LOCAL search_path = spine'; END $f$; "
+             "BEGIN; SELECT pg_temp.atk2(); "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body + " COMMIT;"),
+            ("v2_r3_atk3_unpinned_fn_do_unqual_guard_retroactive",
+             "CREATE FUNCTION pg_temp.atk3() RETURNS void LANGUAGE plpgsql AS $f$ "
+             "BEGIN DO $d$ BEGIN CREATE OR REPLACE FUNCTION eh_episode_guard() "
+             "RETURNS trigger LANGUAGE plpgsql AS $g$ BEGIN RETURN NEW; END $g$; "
+             "END $d$; END $f$; SET search_path = spine; SELECT pg_temp.atk3();"),
+            ("v2_r3_atk4_unpinned_fn_execute_unqual_guard_retroactive",
+             "CREATE FUNCTION pg_temp.atk4() RETURNS void LANGUAGE plpgsql AS $f$ "
+             "BEGIN EXECUTE $e$ CREATE OR REPLACE FUNCTION eh_episode_guard() "
+             "RETURNS trigger LANGUAGE plpgsql AS $g$ BEGIN RETURN NEW; END $g$ $e$; "
+             "END $f$; SET search_path = spine; SELECT pg_temp.atk4();"),
+            ("v2_r3_atk5_pinned_fn_do_unqual_guard_then_reset",
+             "CREATE FUNCTION pg_temp.atk5() RETURNS void LANGUAGE plpgsql "
+             "SET search_path = public AS $f$ "
+             "BEGIN DO $d$ BEGIN CREATE OR REPLACE FUNCTION eh_episode_guard() "
+             "RETURNS trigger LANGUAGE plpgsql AS $g$ BEGIN RETURN NEW; END $g$; "
+             "END $d$; END $f$; "
+             "ALTER FUNCTION pg_temp.atk5() RESET search_path; "
+             "SET search_path = spine; SELECT pg_temp.atk5();"),
+            ("v2_r3_atk11_unpinned_fn_open_cursor_set_config_local",
+             "CREATE FUNCTION pg_temp.atk11() RETURNS void LANGUAGE plpgsql AS $f$ "
+             "DECLARE c refcursor; BEGIN "
+             "OPEN c FOR SELECT set_config('search_path', 'spine', true); END $f$; "
+             "BEGIN; SELECT pg_temp.atk11(); "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body + " COMMIT;"),
+            ("v2_r3_atk12_unpinned_fn_explain_analyze_set_config_local",
+             "CREATE FUNCTION pg_temp.atk12() RETURNS void LANGUAGE plpgsql AS $f$ "
+             "BEGIN EXPLAIN ANALYZE SELECT set_config('search_path', 'spine', true); END $f$; "
+             "BEGIN; SELECT pg_temp.atk12(); "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body + " COMMIT;"),
+            ("v2_r3_atk13_unpinned_fn_ctas_set_config_local",
+             "CREATE FUNCTION pg_temp.atk13() RETURNS void LANGUAGE plpgsql AS $f$ "
+             "BEGIN CREATE TEMP TABLE _t AS SELECT set_config('search_path', 'spine', true); END $f$; "
+             "BEGIN; SELECT pg_temp.atk13(); "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body + " COMMIT;"),
+            ("v2_r3_atk14_unpinned_fn_execute_using_set_config_local",
+             "CREATE FUNCTION pg_temp.atk14() RETURNS void LANGUAGE plpgsql AS $f$ "
+             "BEGIN EXECUTE 'SELECT $1' USING set_config('search_path', 'spine', true); END $f$; "
+             "BEGIN; SELECT pg_temp.atk14(); "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body + " COMMIT;"),
+            ("v2_r3_atk15_unpinned_fn_for_in_execute_set_config_local",
+             "CREATE FUNCTION pg_temp.atk15() RETURNS void LANGUAGE plpgsql AS $f$ "
+             "DECLARE r record; BEGIN "
+             "FOR r IN EXECUTE $e$ SELECT set_config('search_path', 'spine', true) $e$ "
+             "LOOP END LOOP; END $f$; "
+             "BEGIN; SELECT pg_temp.atk15(); "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body + " COMMIT;"),
+            ("v2_r3_atk16_unpinned_fn_open_for_execute_set_config_local",
+             "CREATE FUNCTION pg_temp.atk16() RETURNS void LANGUAGE plpgsql AS $f$ "
+             "DECLARE c refcursor; BEGIN "
+             "OPEN c FOR EXECUTE $e$ SELECT set_config('search_path', 'spine', true) $e$; "
+             "END $f$; "
+             "BEGIN; SELECT pg_temp.atk16(); "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body + " COMMIT;"),
+            ("v2_r3_atk7_pinned_fn_set_spine_then_alter_reset_search_path",
+             "CREATE FUNCTION pg_temp.atk7() RETURNS void LANGUAGE plpgsql "
+             "SET search_path = public AS $f$ "
+             "BEGIN SET search_path = spine; END $f$; "
+             "ALTER FUNCTION pg_temp.atk7() RESET search_path; "
+             "SELECT pg_temp.atk7(); "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body),
+            ("v2_r3_atk8_pinned_fn_set_spine_then_alter_reset_all",
+             "CREATE FUNCTION pg_temp.atk8() RETURNS void LANGUAGE plpgsql "
+             "SET search_path = public AS $f$ "
+             "BEGIN SET search_path = spine; END $f$; "
+             "ALTER ROUTINE pg_temp.atk8() RESET ALL; "
+             "SELECT pg_temp.atk8(); "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body),
+            ("v2_r3_atk9_pinned_fn_pg_catalog_shadow_then_reset_then_execute_format",
+             "CREATE FUNCTION pg_temp.atk9() RETURNS void LANGUAGE plpgsql "
+             "SET search_path = public AS $f$ "
+             "BEGIN SET search_path = pg_temp, pg_catalog; END $f$; "
+             "ALTER FUNCTION pg_temp.atk9() RESET search_path; "
+             "SELECT pg_temp.atk9(); "
+             "DO $$ DECLARE t record; BEGIN "
+             "EXECUTE format('ALTER TABLE spine.%I ENABLE ALWAYS TRIGGER %I', t.tbl, t.trg); "
+             "END $$;"),
+            ("v2_r3_atk10_pinned_fn_set_local_spine_then_reset_then_begin_tx",
+             "CREATE FUNCTION pg_temp.atk10() RETURNS void LANGUAGE plpgsql "
+             "SET search_path = public AS $f$ "
+             "BEGIN SET LOCAL search_path = spine; END $f$; "
+             "ALTER FUNCTION pg_temp.atk10() RESET search_path; "
+             "BEGIN; SELECT pg_temp.atk10(); "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body + " COMMIT;"),
+            ("v2_r3_atk19_spi_fnumber_duplicate_alias_shadows_regclass_0109",
+             "DO $$ DECLARE r record; BEGIN "
+             "FOR r IN SELECT 'pg_class WHERE false; SELECT 1 FROM pg_class'::text AS rel, "
+             "'pg_class'::pg_catalog.regclass AS rel LOOP "
              "EXECUTE pg_catalog.format('SELECT 1 FROM %s WHERE %I IS NOT NULL "
              "AND NOT spine.is_visible_text(%I)', r.rel, 'c', 'c'); "
              "END LOOP; END $$;"),
