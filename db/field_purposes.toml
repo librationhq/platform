@@ -1,14 +1,15 @@
 # Machine-readable field-purpose manifest (3_Engineering.md §7).
 #
 # Promise kept: "We know only what helping requires"
-# Every base-table column across `spine` and `intake_meta` must declare:
+# Every persisted base relation column across all non-system schemas must declare:
 #   - purpose: concrete domain reason why helping requires this column
 #   - data_class: structural | condition | campus_staff | member_contact | member_content | audit_proof
 #   - retention_basis: permanent_proof | case_lifecycle | ephemeral_operational |
 #                      campus_configuration | member_record_redacted_on_deletion
 #
-# Enforced 100% bijectively by packages/spine/tests/test_field_purpose_manifest.py
-# against both db/migrations/*.sql (zero-DB) and live PostgreSQL information_schema.
+# Enforced 100% bijectively by:
+#   - packages/spine/tests/test_field_purpose_manifest.py (zero-DB, runs in check-fast)
+#   - packages/spine/tests/test_field_purpose_manifest_live.py (live PostgreSQL pg_catalog)
 
 # ── intake_meta.content_keys ─────────────────────────────────────────
 [intake_meta.content_keys.tenant_id]
@@ -971,7 +972,7 @@ retention_basis = "permanent_proof"
 [spine.delivery_projections.endpoint]
 purpose = "Contact endpoint attempted on this channel so retries and suppression checks target the exact address."
 data_class = "member_contact"
-retention_basis = "member_record_redacted_on_deletion"
+retention_basis = "permanent_proof"
 
 [spine.delivery_projections.detail]
 purpose = "Diagnostic failure or provider detail explaining delivery refusal or ambiguity."
@@ -991,7 +992,7 @@ retention_basis = "permanent_proof"
 [spine.delivery_projections.page_token]
 purpose = "Unguessable capability token giving the member a direct link to read their notice without login."
 data_class = "member_contact"
-retention_basis = "case_lifecycle"
+retention_basis = "permanent_proof"
 
 [spine.delivery_projections.first_fetched_at]
 purpose = "Timestamp when the member's notice link was first fetched (never claiming eyes read it)."
@@ -2030,7 +2031,7 @@ retention_basis = "permanent_proof"
 [spine.impact_snapshots.inclusion_traces]
 purpose = "Structured trace recording why each included person matched the impact criteria."
 data_class = "audit_proof"
-retention_basis = "case_lifecycle"
+retention_basis = "permanent_proof"
 
 [spine.impact_snapshots.created_at]
 purpose = "Timestamp when the impact snapshot was sealed."
@@ -2450,7 +2451,7 @@ data_class = "condition"
 retention_basis = "campus_configuration"
 
 [spine.notice_templates.slots]
-purpose = "Declared placeholder slot names allowed in body, enforced equal to template braces."
+purpose = "Declared template slot names allowed in body, enforced equal to template braces."
 data_class = "structural"
 retention_basis = "campus_configuration"
 
@@ -3494,7 +3495,7 @@ retention_basis = "permanent_proof"
 [spine.ride_back_asks.page_token]
 purpose = "Unguessable capability token allowing the reporter to answer yes or no without logging in."
 data_class = "member_contact"
-retention_basis = "case_lifecycle"
+retention_basis = "permanent_proof"
 
 [spine.ride_back_asks.state]
 purpose = "Lifecycle state tracking approved, sending, sent, ambiguous, answered, lapsed, withdrawn, or failed."

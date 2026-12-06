@@ -1,25 +1,18 @@
-"""Machine-readable field-purpose manifest guard (3_Engineering.md §7).
+"""Machine-readable field-purpose manifest guard — Layer A (zero-DB).
 
-Promise kept:
+Promise kept (3_Engineering.md §7):
     "We know only what helping requires | one line for the reviewer,
      triggered by a new collected field"
 
-Two layers enforce 100% bijection between the database schema (every base-table
-column across `spine` and `intake_meta`) and `db/field_purposes.toml`:
-
-- Layer A (`FieldPurposeManifestStatic` + `FieldPurposeManifestSelfTest`,
-  zero-DB): tokenizes and parses all `db/migrations/*.sql` with a PostgreSQL
-  SQL lexer (skipping `--` line comments, nested `/* ... */` block comments,
-  and `'...'` / `E'...'` / `$tag$...$tag$` literals) and validates 100%
-  bijection plus closed-enum metadata and visible non-trivial purposes.
-- Layer B (`FieldPurposeLiveSchema`, live PostgreSQL): queries
-  `information_schema.columns` joined with `information_schema.tables` after
-  applying all migrations, asserting 100% bijection against both
-  `db/field_purposes.toml` and the static parser, plus a rolled-back live
-  `ALTER TABLE` mutation self-test.
+This module imports NO database helpers (`db_util`, `psycopg`), so
+`road/suite.py`'s `no_database()` includes it automatically in `road/check-fast`.
+Layer B (`packages/spine/tests/test_field_purpose_manifest_live.py`) verifies
+the same manifest against live PostgreSQL `pg_catalog` over all non-system
+schemas and persisted relation kinds (`r`, `p`, `f`, `m`).
 """
 import copy
 import pathlib
+import re
 import sys
 import tomllib
 import unicodedata
@@ -28,13 +21,12 @@ import unittest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 from packages.spine.reasons import has_visible_character  # noqa: E402
-from packages.spine.tests import db_util  # noqa: E402
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
 MIGRATIONS_DIR = REPO / "db" / "migrations"
 MANIFEST_PATH = REPO / "db" / "field_purposes.toml"
 
-TARGET_SCHEMAS = frozenset({"spine", "intake_meta"})
+_SYSTEM_SCHEMAS = frozenset({"pg_catalog", "information_schema"})
 
 REQUIRED_ENTRY_KEYS = frozenset({"purpose", "data_class", "retention_basis"})
 
@@ -57,47 +49,94 @@ RETENTION_BASES = frozenset({
 
 MIN_PURPOSE_LEN = 12
 
-_TRIVIAL_PURPOSES = frozenset({
-    "data",
-    "value",
-    "field",
-    "column",
-    "todo",
+# Invisible filler code points outside Cc/Cf that visually render as blank space.
+_INVISIBLE_FILLERS = frozenset({
+    "\u115f",  # Hangul Choseong Filler
+    "\u1160",  # Hangul Jungseong Filler
+    "\u2800",  # Braille Pattern Blank
+    "\u3164",  # Hangul Filler
+    "\uffa0",  # Halfwidth Hangul Filler
+})
+
+# Tokens that must never appear standalone inside a field purpose.
+_BANNED_FILLER_TOKENS = frozenset({
     "tbd",
+    "todo",
     "placeholder",
-    "unknown",
-    "misc",
-    "none",
+    "fixme",
     "n/a",
 })
 
-_TABLE_CONSTRAINT_STARTERS = frozenset({
+# Words that cannot constitute the entirety of a field purpose.
+_TRIVIAL_FILLER_WORDS = _BANNED_FILLER_TOKENS | frozenset({
+    "wip",
+    "temp",
+    "unknown",
+    "none",
+    "misc",
+    "other",
+    "stuff",
+    "data",
+    "field",
+    "fields",
+    "column",
+    "columns",
+    "value",
+    "values",
+    "text",
+    "info",
+    "information",
+    "item",
+    "thing",
+    "the",
+    "a",
+    "an",
+    "of",
+    "for",
+    "to",
+    "is",
+    "this",
+    "that",
+})
+
+_WORD_RE = re.compile(r"[a-z]+/[a-z]+|[a-z]+", re.IGNORECASE)
+_ALPHA_WORD_RE = re.compile(r"[^\W\d_]+")
+_REPEAT_CHAR_RE = re.compile(r"(.)\1{3,}")
+
+_UNCONDITIONAL_TABLE_CONSTRAINT_STARTERS = frozenset({
     "constraint",
     "check",
     "unique",
     "primary",
-    "exclude",
     "foreign",
     "like",
 })
 
-_ADD_CONSTRAINT_STARTERS = frozenset({
+_UNCONDITIONAL_ADD_CONSTRAINT_STARTERS = frozenset({
     "constraint",
     "primary",
     "unique",
     "check",
     "foreign",
-    "exclude",
 })
 
 
-def tokenize_sql(sql: str) -> list[tuple[str, str]]:
+def is_system_schema(schema: str) -> bool:
+    """True for PostgreSQL built-in catalog, toast, and temp schemas."""
+    return (
+        schema in _SYSTEM_SCHEMAS
+        or schema.startswith("pg_toast")
+        or schema.startswith("pg_temp")
+    )
+
+
+def tokenize_sql(sql: str, *, strict: bool = True) -> list[tuple[str, str]]:
     """Lex PostgreSQL SQL into typed tokens: WORD, QIDENT, STRING, NUM, SYM.
 
-    Handles `--` line comments, nested `/* ... */` block comments,
-    `E'...'` escape literals, `'...'` literals, `B'/'X'/'N'/'U&'` prefixed
-    literals, `$tag$...$tag$` dollar-quoted literals, and `"..."` quoted
-    identifiers.
+    Handles `--` line comments (terminated by `\\n` OR `\\r`), nested
+    `/* ... */` block comments, `E'...'` escape literals, `'...'` literals,
+    `B`/`X`/`N`/`U&` prefixed literals, `$tag$...$tag$` dollar-quoted
+    literals, and `"..."` double-quoted identifiers.
     """
     tokens: list[tuple[str, str]] = []
     i = 0
@@ -107,10 +146,10 @@ def tokenize_sql(sql: str) -> list[tuple[str, str]]:
         if ch.isspace():
             i += 1
             continue
-        # Line comment --
+        # Line comment -- (PostgreSQL ends line comments on \n OR \r)
         if ch == "-" and i + 1 < n and sql[i + 1] == "-":
             i += 2
-            while i < n and sql[i] != "\n":
+            while i < n and sql[i] not in ("\n", "\r"):
                 i += 1
             continue
         # Nested block comment /* ... */
@@ -126,7 +165,7 @@ def tokenize_sql(sql: str) -> list[tuple[str, str]]:
                     i += 2
                 else:
                     i += 1
-            if depth != 0:
+            if depth != 0 and strict:
                 raise ValueError("unterminated block comment in SQL")
             continue
         # Dollar-quoted string $tag$...$tag$ (never positional $1, $2, ...)
@@ -144,7 +183,10 @@ def tokenize_sql(sql: str) -> list[tuple[str, str]]:
                 start = i + len(tag)
                 end = sql.find(tag, start)
                 if end == -1:
-                    raise ValueError(f"unterminated dollar-quoted literal {tag}")
+                    if strict:
+                        raise ValueError(f"unterminated dollar-quoted literal {tag}")
+                    tokens.append(("STRING", sql[start:]))
+                    break
                 tokens.append(("STRING", sql[start:end]))
                 i = end + len(tag)
                 continue
@@ -168,7 +210,7 @@ def tokenize_sql(sql: str) -> list[tuple[str, str]]:
                 else:
                     buf.append(sql[i])
                     i += 1
-            if not closed:
+            if not closed and strict:
                 raise ValueError("unterminated E'...' string literal")
             tokens.append(("STRING", "".join(buf)))
             continue
@@ -189,7 +231,7 @@ def tokenize_sql(sql: str) -> list[tuple[str, str]]:
                 else:
                     buf.append(sql[i])
                     i += 1
-            if not closed:
+            if not closed and strict:
                 raise ValueError("unterminated U&'...' string literal")
             tokens.append(("STRING", "".join(buf)))
             continue
@@ -210,7 +252,7 @@ def tokenize_sql(sql: str) -> list[tuple[str, str]]:
                 else:
                     buf.append(sql[i])
                     i += 1
-            if not closed:
+            if not closed and strict:
                 raise ValueError("unterminated prefixed string literal")
             tokens.append(("STRING", "".join(buf)))
             continue
@@ -231,7 +273,7 @@ def tokenize_sql(sql: str) -> list[tuple[str, str]]:
                 else:
                     buf.append(sql[i])
                     i += 1
-            if not closed:
+            if not closed and strict:
                 raise ValueError("unterminated string literal")
             tokens.append(("STRING", "".join(buf)))
             continue
@@ -252,7 +294,7 @@ def tokenize_sql(sql: str) -> list[tuple[str, str]]:
                 else:
                     buf.append(sql[i])
                     i += 1
-            if not closed:
+            if not closed and strict:
                 raise ValueError("unterminated double-quoted identifier")
             tokens.append(("QIDENT", "".join(buf)))
             continue
@@ -336,7 +378,9 @@ def _read_qname(
     stmt: list[tuple[str, str]], idx: int,
 ) -> tuple[str, str, int]:
     if idx >= len(stmt) or not _is_ident(stmt[idx]):
-        raise ValueError(f"expected table identifier at token {idx}: {stmt[idx:idx + 4]}")
+        raise ValueError(
+            f"expected table identifier at token {idx}: {stmt[idx:idx + 4]}"
+        )
     first = stmt[idx][1]
     idx += 1
     if idx + 1 < len(stmt) and stmt[idx] == ("SYM", ".") and _is_ident(stmt[idx + 1]):
@@ -344,14 +388,198 @@ def _read_qname(
     return "public", first, idx
 
 
+def _is_exclude_constraint(tokens: list[tuple[str, str]], idx: int) -> bool:
+    """`EXCLUDE` starts a constraint ONLY when followed by `USING` or `(`."""
+    return (
+        idx < len(tokens)
+        and _is_word(tokens[idx], "exclude")
+        and idx + 1 < len(tokens)
+        and (_is_word(tokens[idx + 1], "using") or tokens[idx + 1] == ("SYM", "("))
+    )
+
+
+def _is_table_constraint_elem(elem: list[tuple[str, str]]) -> bool:
+    if not elem or elem[0][0] != "WORD":
+        return False
+    if elem[0][1] in _UNCONDITIONAL_TABLE_CONSTRAINT_STARTERS:
+        return True
+    return _is_exclude_constraint(elem, 0)
+
+
+def _is_add_constraint_action(act: list[tuple[str, str]]) -> bool:
+    """True when `ALTER TABLE ... ADD <rest>` adds a constraint, not a column."""
+    if len(act) < 2:
+        return False
+    if act[1][0] == "WORD" and act[1][1] in _UNCONDITIONAL_ADD_CONSTRAINT_STARTERS:
+        return True
+    return _is_exclude_constraint(act, 1)
+
+
+def _has_select_into(stmt: list[tuple[str, str]]) -> bool:
+    """True if a top-level statement is `SELECT ... INTO` (or `WITH ... SELECT ... INTO`)."""
+    if not stmt:
+        return False
+    i = 0
+    # Skip leading WITH [RECURSIVE] cte AS (...) [, ...]
+    if _is_word(stmt[0], "with"):
+        i = 1
+        if i < len(stmt) and _is_word(stmt[i], "recursive"):
+            i += 1
+        depth = 0
+        while i < len(stmt):
+            if stmt[i] == ("SYM", "("):
+                depth += 1
+            elif stmt[i] == ("SYM", ")"):
+                depth -= 1
+            elif depth == 0 and stmt[i][0] == "WORD" and stmt[i][1] in (
+                "select", "insert", "update", "delete", "values", "merge",
+            ):
+                break
+            i += 1
+    if i >= len(stmt):
+        return False
+    # Handle parenthesized SELECT, e.g., (SELECT ...)
+    while i < len(stmt) and stmt[i] == ("SYM", "("):
+        i += 1
+    if i >= len(stmt) or not _is_word(stmt[i], "select"):
+        return False
+    depth = 0
+    for tok in stmt[i + 1:]:
+        if tok == ("SYM", "("):
+            depth += 1
+        elif tok == ("SYM", ")"):
+            depth = max(0, depth - 1)
+        elif depth == 0 and _is_word(tok, "into"):
+            return True
+    return False
+
+
+def _alter_actions_mutate_schema(action_tokens: list[tuple[str, str]]) -> str | None:
+    """Inspect tokens after `ALTER TABLE <target>` for schema-mutating actions."""
+    for act in _split_top_level_commas(action_tokens):
+        if not act:
+            continue
+        if _is_word(act[0], "add") and not _is_add_constraint_action(act):
+            return "ALTER TABLE ... ADD COLUMN"
+        if _is_word(act[0], "drop") and not (len(act) > 1 and _is_word(act[1], "constraint")):
+            return "ALTER TABLE ... DROP COLUMN"
+        if _is_word(act[0], "rename") and not (len(act) > 1 and _is_word(act[1], "constraint")):
+            return "ALTER TABLE ... RENAME"
+        if _is_word(act[0], "set") and len(act) > 1 and _is_word(act[1], "schema"):
+            return "ALTER TABLE ... SET SCHEMA"
+    return None
+
+
+def _find_ddl_in_do_tokens(
+    tokens: list[tuple[str, str]],
+    *,
+    depth: int = 0,
+) -> str | None:
+    """Scan a `DO` block's token stream (and nested SQL strings) for table DDL.
+
+    Admits non-DDL `DO` blocks (such as `0034`'s `ALTER TABLE ... ENABLE ALWAYS
+    TRIGGER`, `0109`'s verification scan, and `0126`'s preflight checks), while
+    refusing any `CREATE [UNLOGGED|FOREIGN] TABLE`, `CREATE MATERIALIZED VIEW`,
+    `DROP TABLE/FOREIGN TABLE/MATERIALIZED VIEW/SCHEMA`, `SELECT ... INTO`, or
+    `ALTER TABLE ... ADD|DROP|RENAME|SET SCHEMA`.
+    """
+    n = len(tokens)
+    i = 0
+    while i < n:
+        tok = tokens[i]
+        # CREATE [GLOBAL|LOCAL] [TEMP|TEMPORARY|UNLOGGED|FOREIGN] TABLE / MATERIALIZED VIEW
+        if _is_word(tok, "create"):
+            j = i + 1
+            is_temp = False
+            while j < n and tokens[j][0] == "WORD" and tokens[j][1] in (
+                "global", "local", "temporary", "temp", "unlogged", "foreign",
+            ):
+                if tokens[j][1] in ("temporary", "temp"):
+                    is_temp = True
+                j += 1
+            if j < n and _is_word(tokens[j], "table") and not is_temp:
+                return "CREATE TABLE inside DO block"
+            if j + 1 < n and _is_word(tokens[j], "materialized") and _is_word(tokens[j + 1], "view"):
+                return "CREATE MATERIALIZED VIEW inside DO block"
+        # DROP TABLE / FOREIGN TABLE / MATERIALIZED VIEW / SCHEMA
+        elif _is_word(tok, "drop") and i + 1 < n:
+            if _is_word(tokens[i + 1], "table"):
+                return "DROP TABLE inside DO block"
+            if _is_word(tokens[i + 1], "schema"):
+                return "DROP SCHEMA inside DO block"
+            if (
+                i + 2 < n
+                and _is_word(tokens[i + 1], "foreign")
+                and _is_word(tokens[i + 2], "table")
+            ):
+                return "DROP FOREIGN TABLE inside DO block"
+            if (
+                i + 2 < n
+                and _is_word(tokens[i + 1], "materialized")
+                and _is_word(tokens[i + 2], "view")
+            ):
+                return "DROP MATERIALIZED VIEW inside DO block"
+        # ALTER [FOREIGN] TABLE / MATERIALIZED VIEW
+        elif _is_word(tok, "alter") and i + 1 < n:
+            j = i + 1
+            if _is_word(tokens[j], "foreign") and j + 1 < n and _is_word(tokens[j + 1], "table"):
+                j += 2
+            elif _is_word(tokens[j], "table"):
+                j += 1
+            elif _is_word(tokens[j], "materialized") and j + 1 < n and _is_word(tokens[j + 1], "view"):
+                j += 2
+            else:
+                j = -1
+            if j != -1:
+                if j + 1 < n and _is_word(tokens[j], "if") and _is_word(tokens[j + 1], "exists"):
+                    j += 2
+                if j < n and _is_word(tokens[j], "only"):
+                    j += 1
+                # Skip target relation name (may include format specifiers like spine.%I)
+                end_stmt = j
+                while end_stmt < n and tokens[end_stmt] != ("SYM", ";"):
+                    end_stmt += 1
+                # Advance past schema.table or format placeholders until first action keyword
+                k = j
+                while k < end_stmt and not (
+                    tokens[k][0] == "WORD"
+                    and tokens[k][1] in (
+                        "add", "drop", "rename", "set", "reset", "alter",
+                        "enable", "disable", "force", "no", "owner",
+                        "validate", "cluster", "replica", "attach", "detach",
+                    )
+                ):
+                    k += 1
+                hit = _alter_actions_mutate_schema(tokens[k:end_stmt])
+                if hit is not None:
+                    return f"{hit} inside DO block"
+        # SELECT ... INTO inside DO block
+        elif _is_word(tok, "select"):
+            end_stmt = i + 1
+            while end_stmt < n and tokens[end_stmt] != ("SYM", ";"):
+                end_stmt += 1
+            if _has_select_into(tokens[i:end_stmt]):
+                return "SELECT ... INTO inside DO block"
+        # Recursively inspect nested SQL strings (e.g. EXECUTE '...' / EXECUTE format('...'))
+        elif tok[0] == "STRING" and depth < 3:
+            inner_tokens = tokenize_sql(tok[1], strict=False)
+            hit = _find_ddl_in_do_tokens(inner_tokens, depth=depth + 1)
+            if hit is not None:
+                return f"dynamic {hit}"
+        i += 1
+    return None
+
+
 def derive_tables_from_sql(
     sources: list[tuple[str, str]],
-    target_schemas: frozenset[str] = TARGET_SCHEMAS,
 ) -> dict[tuple[str, str], list[str]]:
     """Replay table DDL across ordered `(name, sql)` sources.
 
-    Returns `{(schema, table): [column, ...]}` for all surviving base tables in
-    `target_schemas`.
+    Tracks EVERY non-system schema (excluding only `pg_catalog`,
+    `information_schema`, `pg_toast*`, `pg_temp*`; unqualified names default
+    to `public`). Fails closed on unmodeled persisted relations or opaque DDL
+    (`CREATE MATERIALIZED VIEW`, `CREATE FOREIGN TABLE`, `SELECT ... INTO`,
+    top-level `SET search_path`/`SET SCHEMA`, and schema-mutating `DO` blocks).
     """
     tables: dict[tuple[str, str], list[str]] = {}
     for source_name, sql in sources:
@@ -359,17 +587,78 @@ def derive_tables_from_sql(
         for stmt in _split_statements(tokens):
             if not stmt:
                 continue
-            # CREATE [GLOBAL|LOCAL] [TEMP|TEMPORARY|UNLOGGED] TABLE ...
+
+            # Top-level SET [LOCAL|SESSION] search_path / SCHEMA -> fail closed
+            if _is_word(stmt[0], "set"):
+                k = 1
+                if k < len(stmt) and stmt[k][0] == "WORD" and stmt[k][1] in ("local", "session"):
+                    k += 1
+                if k < len(stmt) and _is_ident(stmt[k]) and stmt[k][1].lower() in (
+                    "search_path", "schema",
+                ):
+                    raise ValueError(
+                        f"{source_name}: top-level SET {stmt[k][1]} is refused; "
+                        "qualify every schema explicitly"
+                    )
+                continue
+
+            # Top-level SELECT ... INTO / WITH ... SELECT ... INTO -> fail closed
+            if _has_select_into(stmt):
+                raise ValueError(
+                    f"{source_name}: SELECT ... INTO is refused because it "
+                    "creates a relation outside explicit CREATE TABLE DDL"
+                )
+
+            # Top-level DO [LANGUAGE ...] <body> -> fail closed if schema-mutating DDL
+            if _is_word(stmt[0], "do"):
+                for tok in stmt[1:]:
+                    if tok[0] == "STRING":
+                        hit = _find_ddl_in_do_tokens(tokenize_sql(tok[1], strict=False))
+                        if hit is not None:
+                            raise ValueError(
+                                f"{source_name}: refused opaque DDL ({hit})"
+                            )
+                continue
+
+            # CREATE ...
             if _is_word(stmt[0], "create"):
                 i = 1
+                # CREATE MATERIALIZED VIEW -> fail closed
+                if (
+                    i + 1 < len(stmt)
+                    and _is_word(stmt[i], "materialized")
+                    and _is_word(stmt[i + 1], "view")
+                ):
+                    i += 2
+                    if (
+                        i + 2 < len(stmt)
+                        and _is_word(stmt[i], "if")
+                        and _is_word(stmt[i + 1], "not")
+                        and _is_word(stmt[i + 2], "exists")
+                    ):
+                        i += 3
+                    schema, name, _ = _read_qname(stmt, i)
+                    if not is_system_schema(schema):
+                        raise ValueError(
+                            f"{source_name}: CREATE MATERIALIZED VIEW "
+                            f"{schema}.{name} is refused statically; persisted "
+                            "materialized views require explicit manifest coverage"
+                        )
+                    continue
+
                 is_temp = False
+                is_foreign = False
                 while (
                     i < len(stmt)
                     and stmt[i][0] == "WORD"
-                    and stmt[i][1] in ("global", "local", "temporary", "temp", "unlogged")
+                    and stmt[i][1] in (
+                        "global", "local", "temporary", "temp", "unlogged", "foreign",
+                    )
                 ):
                     if stmt[i][1] in ("temporary", "temp"):
                         is_temp = True
+                    elif stmt[i][1] == "foreign":
+                        is_foreign = True
                     i += 1
                 if i >= len(stmt) or not _is_word(stmt[i], "table"):
                     continue
@@ -386,8 +675,14 @@ def derive_tables_from_sql(
                     if_not_exists = True
                     i += 3
                 schema, table, i = _read_qname(stmt, i)
-                if schema not in target_schemas:
+                if is_system_schema(schema):
                     continue
+                if is_foreign:
+                    raise ValueError(
+                        f"{source_name}: CREATE FOREIGN TABLE {schema}.{table} "
+                        "is refused statically; persisted foreign tables "
+                        "require explicit manifest coverage"
+                    )
                 if i >= len(stmt) or stmt[i] != ("SYM", "("):
                     raise ValueError(
                         f"{source_name}: unsupported CREATE TABLE form for "
@@ -416,8 +711,8 @@ def derive_tables_from_sql(
                 for elem in _split_top_level_commas(stmt[i + 1:end]):
                     if not elem:
                         continue
-                    if elem[0][0] == "WORD" and elem[0][1] in _TABLE_CONSTRAINT_STARTERS:
-                        if elem[0][1] == "like":
+                    if _is_table_constraint_elem(elem):
+                        if _is_word(elem[0], "like"):
                             raise ValueError(
                                 f"{source_name}: CREATE TABLE ... (LIKE ...) "
                                 f"is not supported statically for {schema}.{table}"
@@ -443,7 +738,7 @@ def derive_tables_from_sql(
                     )
                 tables[key] = cols
 
-            # ALTER TABLE [IF EXISTS] [ONLY] [schema.]table <actions>
+            # ALTER TABLE [IF EXISTS] [ONLY] [schema.]table [*] <actions>
             elif _is_word(stmt[0], "alter") and len(stmt) > 1 and _is_word(stmt[1], "table"):
                 i = 2
                 if_exists = False
@@ -457,20 +752,19 @@ def derive_tables_from_sql(
                 if i < len(stmt) and _is_word(stmt[i], "only"):
                     i += 1
                 schema, table, i = _read_qname(stmt, i)
-                if schema not in target_schemas:
+                # Optional PostgreSQL descendant marker: ALTER TABLE t * ...
+                if i < len(stmt) and stmt[i] == ("SYM", "*"):
+                    i += 1
+                if is_system_schema(schema):
                     continue
                 key = (schema, table)
                 for act in _split_top_level_commas(stmt[i:]):
                     if not act:
                         continue
                     if _is_word(act[0], "add"):
-                        k = 1
-                        if (
-                            k < len(act)
-                            and act[k][0] == "WORD"
-                            and act[k][1] in _ADD_CONSTRAINT_STARTERS
-                        ):
+                        if _is_add_constraint_action(act):
                             continue
+                        k = 1
                         if k < len(act) and _is_word(act[k], "column"):
                             k += 1
                         col_if_not_exists = False
@@ -607,7 +901,7 @@ def derive_tables_from_sql(
                                 f"{schema}.{table}"
                             )
                         cols = tables.pop(key)
-                        if new_schema in target_schemas:
+                        if not is_system_schema(new_schema):
                             tables[(new_schema, table)] = cols
                         schema = new_schema
                         key = (new_schema, table)
@@ -627,7 +921,7 @@ def derive_tables_from_sql(
                     if not part:
                         continue
                     schema, table, _ = _read_qname(part, 0)
-                    if schema not in target_schemas:
+                    if is_system_schema(schema):
                         continue
                     if (schema, table) in tables:
                         del tables[(schema, table)]
@@ -635,6 +929,22 @@ def derive_tables_from_sql(
                         raise ValueError(
                             f"{source_name}: DROP unknown table {schema}.{table}"
                         )
+
+            # DROP SCHEMA [IF EXISTS] s1 [, s2 ...] [CASCADE|RESTRICT]
+            elif _is_word(stmt[0], "drop") and len(stmt) > 1 and _is_word(stmt[1], "schema"):
+                i = 2
+                if (
+                    i + 1 < len(stmt)
+                    and _is_word(stmt[i], "if")
+                    and _is_word(stmt[i + 1], "exists")
+                ):
+                    i += 2
+                for part in _split_top_level_commas(stmt[i:]):
+                    if not part or not _is_ident(part[0]):
+                        continue
+                    dropped_schema = part[0][1]
+                    for key in [k for k in tables if k[0] == dropped_schema]:
+                        del tables[key]
     return tables
 
 
@@ -659,14 +969,58 @@ def load_manifest(path: pathlib.Path = MANIFEST_PATH) -> dict:
     return tomllib.loads(path.read_text(encoding="utf-8"))
 
 
-def _visible_length(text: str) -> int:
-    """Count characters that remain after stripping invisible format/control
-    chars and outer whitespace."""
-    cleaned = "".join(
-        ch for ch in text
-        if unicodedata.category(ch) not in ("Cf", "Cc")
-    ).strip()
-    return len(cleaned)
+def _validate_purpose(fq: str, purpose: object) -> list[str]:
+    """Validate that `purpose` is a concrete, visible, non-filler explanation."""
+    if not isinstance(purpose, str):
+        return [f"{fq}: purpose must be a string"]
+    if any(
+        unicodedata.category(ch) in ("Cc", "Cf") or ch in _INVISIBLE_FILLERS
+        for ch in purpose
+    ):
+        return [
+            f"{fq}: purpose contains forbidden control, format, or "
+            "invisible filler characters"
+        ]
+    if not has_visible_character(purpose):
+        return [f"{fq}: purpose has no visible character"]
+
+    collapsed = " ".join(purpose.split())
+    errs: list[str] = []
+    if len(collapsed) < MIN_PURPOSE_LEN:
+        errs.append(
+            f"{fq}: purpose too short (< {MIN_PURPOSE_LEN} collapsed chars): "
+            f"{purpose!r}"
+        )
+    distinct_alpha = {ch.lower() for ch in collapsed if ch.isalpha()}
+    if len(distinct_alpha) < 3:
+        errs.append(
+            f"{fq}: purpose must contain at least 3 distinct alphabetic "
+            f"letters: {purpose!r}"
+        )
+    alpha_words = _ALPHA_WORD_RE.findall(collapsed)
+    if len(alpha_words) < 2:
+        errs.append(
+            f"{fq}: purpose must contain at least 2 alphabetic words: "
+            f"{purpose!r}"
+        )
+    if _REPEAT_CHAR_RE.search(collapsed):
+        errs.append(
+            f"{fq}: purpose contains a repeated-character run (>= 4): "
+            f"{purpose!r}"
+        )
+    norm_tokens = [w.lower() for w in _WORD_RE.findall(collapsed)]
+    banned_hits = sorted({w for w in norm_tokens if w in _BANNED_FILLER_TOKENS})
+    if banned_hits:
+        errs.append(
+            f"{fq}: purpose contains banned filler token(s) {banned_hits}: "
+            f"{purpose!r}"
+        )
+    elif norm_tokens and all(w in _TRIVIAL_FILLER_WORDS for w in norm_tokens):
+        errs.append(
+            f"{fq}: purpose consists solely of trivial filler words: "
+            f"{purpose!r}"
+        )
+    return errs
 
 
 def validate_manifest(
@@ -678,20 +1032,31 @@ def validate_manifest(
     if not isinstance(manifest, dict):
         return ["manifest root must be a TOML table"]
 
+    expected_schemas = {s for s, _t, _c in expected_columns}
     manifest_columns: set[tuple[str, str, str]] = set()
     for schema, tables_map in sorted(manifest.items()):
-        if schema not in TARGET_SCHEMAS:
+        if is_system_schema(schema):
             errors.append(
-                f"unexpected top-level schema key {schema!r}; "
-                f"expected subset of {sorted(TARGET_SCHEMAS)}"
+                f"system schema {schema!r} must not appear in db/field_purposes.toml"
             )
             continue
         if not isinstance(tables_map, dict):
             errors.append(f"schema {schema!r} must map to a table of tables")
             continue
+        if not tables_map:
+            errors.append(f"{schema}: empty schema entry with no tables")
+            continue
+        if schema not in expected_schemas:
+            errors.append(
+                f"phantom/stale schema {schema!r}: "
+                "schema has no persisted relations in the current migrated schema"
+            )
         for table, cols_map in sorted(tables_map.items()):
             if not isinstance(cols_map, dict):
                 errors.append(f"{schema}.{table} must map to a table of columns")
+                continue
+            if not cols_map:
+                errors.append(f"{schema}.{table}: empty table entry with no columns")
                 continue
             for col, entry in sorted(cols_map.items()):
                 fq = f"{schema}.{table}.{col}"
@@ -707,18 +1072,7 @@ def validate_manifest(
                 if extra_keys:
                     errors.append(f"{fq}: unknown keys {extra_keys}")
 
-                purpose = entry.get("purpose")
-                if not isinstance(purpose, str):
-                    errors.append(f"{fq}: purpose must be a string")
-                elif not has_visible_character(purpose):
-                    errors.append(f"{fq}: purpose has no visible character")
-                elif _visible_length(purpose) < MIN_PURPOSE_LEN:
-                    errors.append(
-                        f"{fq}: purpose too short (< {MIN_PURPOSE_LEN} visible chars): "
-                        f"{purpose!r}"
-                    )
-                elif purpose.strip().lower() in _TRIVIAL_PURPOSES:
-                    errors.append(f"{fq}: purpose is generic filler: {purpose!r}")
+                errors.extend(_validate_purpose(fq, entry.get("purpose")))
 
                 data_class = entry.get("data_class")
                 if not isinstance(data_class, str) or data_class not in DATA_CLASSES:
@@ -740,7 +1094,7 @@ def validate_manifest(
     for schema, table, col in sorted(expected_columns - manifest_columns):
         errors.append(
             f"undocumented column {schema}.{table}.{col}: "
-            "every base-table column must declare purpose, data_class, "
+            "every persisted relation column must declare purpose, data_class, "
             "and retention_basis in db/field_purposes.toml"
         )
     for schema, table, col in sorted(manifest_columns - expected_columns):
@@ -760,14 +1114,12 @@ class FieldPurposeManifestStatic(unittest.TestCase):
             f"{MANIFEST_PATH.name} is missing under db/",
         )
         manifest = load_manifest(MANIFEST_PATH)
-        self.assertEqual(set(manifest.keys()), TARGET_SCHEMAS)
+        self.assertEqual(set(manifest.keys()), {"spine", "intake_meta"})
 
     def test_manifest_matches_all_migration_columns_100_percent(self):
         derived = derive_columns_from_migrations(MIGRATIONS_DIR)
-        # Non-vacuity guards on the real schema
         self.assertGreater(len(derived), 500)
-        self.assertEqual({s for s, _t, _c in derived}, TARGET_SCHEMAS)
-        # Historical drops and renames must be reflected accurately
+        self.assertEqual({s for s, _t, _c in derived}, {"spine", "intake_meta"})
         self.assertNotIn(("spine", "assignments", "assignment_id"), derived)
         self.assertNotIn(("spine", "deliveries", "delivery_id"), derived)
         self.assertNotIn(("spine", "work_orders", "retry_count"), derived)
@@ -787,7 +1139,7 @@ class FieldPurposeManifestStatic(unittest.TestCase):
 
 
 class FieldPurposeManifestSelfTest(unittest.TestCase):
-    """Layer A kill-table (zero-DB): prove every failure mode is caught."""
+    """Layer A kill-table (zero-DB): prove every bypass and failure mode fails closed."""
 
     @staticmethod
     def _real_sources() -> list[tuple[str, str]]:
@@ -831,7 +1183,144 @@ class FieldPurposeManifestSelfTest(unittest.TestCase):
             f"expected undocumented column error, got: {errors}",
         )
 
-    def test_catches_phantom_entry_in_manifest(self):
+    def test_catches_table_in_any_non_system_schema_and_tracks_schema_moves_and_drops(self):
+        # P0-1: new schema, unqualified public table, SET SCHEMA, and DROP SCHEMA
+        sql = """
+        CREATE SCHEMA analytics_extra;
+        CREATE TABLE analytics_extra.leaked (member_note text NOT NULL);
+        CREATE TABLE bare_public_table (id uuid PRIMARY KEY);
+        CREATE SCHEMA temp_drop_me;
+        CREATE TABLE temp_drop_me.moved_tbl (keep_col text);
+        CREATE TABLE temp_drop_me.doomed_tbl (gone_col text);
+        ALTER TABLE temp_drop_me.moved_tbl SET SCHEMA analytics_extra;
+        DROP SCHEMA temp_drop_me CASCADE;
+        """
+        tables = derive_tables_from_sql([("0001_schemas.sql", sql)])
+        self.assertEqual(
+            tables,
+            {
+                ("analytics_extra", "leaked"): ["member_note"],
+                ("analytics_extra", "moved_tbl"): ["keep_col"],
+                ("public", "bare_public_table"): ["id"],
+            },
+        )
+        cols = {(s, t, c) for (s, t), clist in tables.items() for c in clist}
+        manifest = self._synthetic_manifest({("public", "bare_public_table", "id")})
+        errors = validate_manifest(manifest, cols)
+        self.assertTrue(
+            any("undocumented column analytics_extra.leaked.member_note" in e for e in errors),
+            f"expected new-schema column error, got: {errors}",
+        )
+        self.assertTrue(
+            any("undocumented column analytics_extra.moved_tbl.keep_col" in e for e in errors),
+            f"expected SET SCHEMA column error, got: {errors}",
+        )
+
+    def test_fails_closed_on_materialized_view_foreign_table_and_select_into(self):
+        # P0-2 + P1-2: persisted relation forms outside explicit CREATE TABLE
+        cases = [
+            (
+                "materialized_view",
+                "CREATE MATERIALIZED VIEW public.mv_leak AS SELECT 1 AS secret;",
+            ),
+            (
+                "foreign_table",
+                "CREATE FOREIGN TABLE spine.ext_feed (secret text) SERVER srv;",
+            ),
+            (
+                "select_into",
+                "SELECT 1 AS body INTO spine.copied_sample;",
+            ),
+            (
+                "select_into_unlogged",
+                "SELECT 1 AS a INTO UNLOGGED TABLE public.unlogged_copy;",
+            ),
+            (
+                "with_select_into",
+                "WITH cte AS (SELECT 1 AS a) SELECT a INTO public.cte_copy FROM cte;",
+            ),
+        ]
+        for label, sql in cases:
+            with self.subTest(case=label):
+                with self.assertRaises(ValueError):
+                    derive_tables_from_sql([("9999_probe.sql", sql)])
+
+    def test_cures_all_sql_lexer_and_parser_bypasses(self):
+        # P1-2(a): CR-terminated `--` comment must not swallow the following ALTER TABLE
+        cr_sql = (
+            "CREATE TABLE spine.cr_tbl (id uuid PRIMARY KEY);\n"
+            "-- harmless comment\rALTER TABLE spine.cr_tbl ADD COLUMN sneaked text;\n"
+        )
+        self.assertEqual(
+            derive_tables_from_sql([("0001_cr.sql", cr_sql)]),
+            {("spine", "cr_tbl"): ["id", "sneaked"]},
+        )
+
+        # P1-2(b): top-level SET search_path and SET SCHEMA fail closed
+        for bad_set in (
+            "SET search_path = spine, public;",
+            "SET LOCAL search_path TO spine;",
+            "SET SESSION SCHEMA 'spine';",
+            "SET SCHEMA 'public';",
+        ):
+            with self.subTest(sql=bad_set):
+                with self.assertRaises(ValueError):
+                    derive_tables_from_sql([("9999_set.sql", bad_set)])
+
+        # P1-2(c): schema-mutating DO blocks fail closed (direct and EXECUTE)
+        for bad_do in (
+            "DO $$ BEGIN CREATE TABLE public.hidden (id int); END $$;",
+            "DO LANGUAGE plpgsql $$ BEGIN ALTER TABLE spine.reports ADD COLUMN sneaky text; END $$;",
+            "DO $$ BEGIN EXECUTE 'ALTER TABLE spine.reports ADD COLUMN dyn_col text'; END $$;",
+            "DO $$ BEGIN EXECUTE format('CREATE MATERIALIZED VIEW %I.mv AS SELECT 1', 'public'); END $$;",
+            "DO $$ BEGIN DROP TABLE spine.reports; END $$;",
+        ):
+            with self.subTest(sql=bad_do):
+                with self.assertRaises(ValueError):
+                    derive_tables_from_sql([("9999_do.sql", bad_do)])
+
+        # Non-DDL DO blocks (like 0034's trigger hardening) stay admitted
+        benign_do = (
+            "CREATE TABLE spine.ok_tbl (id uuid PRIMARY KEY);\n"
+            "DO $$ BEGIN EXECUTE format("
+            "'ALTER TABLE spine.%I ENABLE ALWAYS TRIGGER %I', 'ok_tbl', 'trg');"
+            " END $$;"
+        )
+        self.assertEqual(
+            derive_tables_from_sql([("0001_ok_do.sql", benign_do)]),
+            {("spine", "ok_tbl"): ["id"]},
+        )
+
+        # P1-2(d): ALTER TABLE ... * descendant marker
+        star_sql = (
+            "CREATE TABLE spine.star_tbl (id uuid PRIMARY KEY);\n"
+            "ALTER TABLE spine.star_tbl * ADD COLUMN star_col text;\n"
+        )
+        self.assertEqual(
+            derive_tables_from_sql([("0001_star.sql", star_sql)]),
+            {("spine", "star_tbl"): ["id", "star_col"]},
+        )
+
+        # P1-2(e): unquoted column named `exclude` vs real `EXCLUDE USING` constraint
+        exclude_sql = """
+        CREATE TABLE spine.excl_tbl (
+            id uuid PRIMARY KEY,
+            exclude boolean NOT NULL DEFAULT false,
+            EXCLUDE USING gist (id WITH =)
+        );
+        ALTER TABLE spine.excl_tbl ADD EXCLUDE (id WITH =);
+        CREATE TABLE spine.excl_add (id uuid PRIMARY KEY);
+        ALTER TABLE spine.excl_add ADD exclude text;
+        """
+        self.assertEqual(
+            derive_tables_from_sql([("0001_excl.sql", exclude_sql)]),
+            {
+                ("spine", "excl_tbl"): ["id", "exclude"],
+                ("spine", "excl_add"): ["id", "exclude"],
+            },
+        )
+
+    def test_catches_phantom_entry_and_empty_table_or_schema_entries(self):
         base_cols = derive_columns_from_migrations(MIGRATIONS_DIR)
         manifest = self._synthetic_manifest(base_cols)
         manifest["spine"]["reports"]["phantom_field"] = {
@@ -845,7 +1334,24 @@ class FieldPurposeManifestSelfTest(unittest.TestCase):
             f"expected phantom entry error, got: {errors}",
         )
 
-    def test_catches_blank_whitespace_invisible_or_short_purpose(self):
+        # P1-3: empty table entry and empty schema entry must fail
+        manifest_empty_tbl = self._synthetic_manifest({("spine", "reports", "card_id")})
+        manifest_empty_tbl["spine"]["empty_ghost"] = {}
+        err_tbl = validate_manifest(manifest_empty_tbl, {("spine", "reports", "card_id")})
+        self.assertTrue(
+            any("spine.empty_ghost: empty table entry with no columns" in e for e in err_tbl),
+            f"expected empty table error, got: {err_tbl}",
+        )
+
+        manifest_empty_schema = self._synthetic_manifest({("spine", "reports", "card_id")})
+        manifest_empty_schema["ghost_schema"] = {}
+        err_schema = validate_manifest(manifest_empty_schema, {("spine", "reports", "card_id")})
+        self.assertTrue(
+            any("ghost_schema: empty schema entry with no tables" in e for e in err_schema),
+            f"expected empty schema error, got: {err_schema}",
+        )
+
+    def test_catches_blank_invisible_short_filler_and_degenerate_purposes(self):
         base_cols = {("spine", "reports", "content_text")}
         bad_purposes = [
             "",
@@ -854,6 +1360,23 @@ class FieldPurposeManifestSelfTest(unittest.TestCase):
             "\ufeff\u200d   ",
             "too short",
             "a" + "\u200b" * 20,
+            "Valid purpose text\u202e with bidi override",
+            "Valid purpose text\u3164 with hangul filler",
+            "Valid purpose text\u2800 with braille blank",
+            "Valid purpose text\nwith newline",
+            "a            b",
+            "aaaaaaaaaaaa aaaa",
+            "ababab ababab",
+            "abcdefghijklmno",
+            "TBD fill this purpose later",
+            "TODO explain why this exists",
+            "This is a placeholder for now",
+            "FIXME document this column",
+            "n/a for this record",
+            "data field column value",
+            "unknown misc stuff",
+            "Tracks something....",
+            "xxxx marks a condition",
             12345,
         ]
         for bad in bad_purposes:
@@ -984,8 +1507,6 @@ class FieldPurposeManifestSelfTest(unittest.TestCase):
 
     def test_real_manifest_catches_planted_mutation(self):
         """Drive the real `db/field_purposes.toml` copy with a planted mutation."""
-        if not MANIFEST_PATH.is_file():
-            self.fail(f"{MANIFEST_PATH.name} does not exist yet")
         real_manifest = load_manifest(MANIFEST_PATH)
         real_cols = derive_columns_from_migrations(MIGRATIONS_DIR)
         mutated = copy.deepcopy(real_manifest)
@@ -994,79 +1515,6 @@ class FieldPurposeManifestSelfTest(unittest.TestCase):
         self.assertTrue(
             any("undocumented column spine.reports.content_text" in e for e in errors),
             f"expected undocumented column error on real manifest copy, got: {errors}",
-        )
-
-
-class FieldPurposeLiveSchema(unittest.TestCase):
-    """Layer B (live PostgreSQL): catalog bijection and rolled-back mutation."""
-
-    @classmethod
-    def setUpClass(cls):
-        import psycopg
-
-        db_util.start_db()
-        cls.conn = psycopg.connect(db_util.DSN, autocommit=False)
-
-    @classmethod
-    def tearDownClass(cls):
-        cls.conn.close()
-        db_util.stop_db()
-
-    @staticmethod
-    def _live_catalog_columns(cur) -> set[tuple[str, str, str]]:
-        cur.execute(
-            """
-            SELECT c.table_schema, c.table_name, c.column_name
-            FROM information_schema.columns c
-            JOIN information_schema.tables t
-              ON t.table_schema = c.table_schema
-             AND t.table_name = c.table_name
-            WHERE t.table_type = 'BASE TABLE'
-              AND c.table_schema IN ('spine', 'intake_meta')
-            ORDER BY c.table_schema, c.table_name, c.ordinal_position
-            """
-        )
-        return {(row[0], row[1], row[2]) for row in cur.fetchall()}
-
-    def test_live_catalog_matches_manifest_and_static_parser_100_percent(self):
-        with self.conn.cursor() as cur:
-            live_cols = self._live_catalog_columns(cur)
-        self.conn.rollback()
-
-        static_cols = derive_columns_from_migrations(MIGRATIONS_DIR)
-        self.assertEqual(
-            static_cols,
-            live_cols,
-            "static migration parser diverged from live PostgreSQL catalog: "
-            f"only_static={sorted(static_cols - live_cols)}, "
-            f"only_live={sorted(live_cols - static_cols)}",
-        )
-
-        manifest = load_manifest(MANIFEST_PATH)
-        errors = validate_manifest(manifest, live_cols)
-        self.assertEqual(
-            errors,
-            [],
-            "db/field_purposes.toml drifted from live PostgreSQL catalog:\n"
-            + "\n".join(errors[:40]),
-        )
-
-    def test_live_catalog_mutation_catches_undocumented_column(self):
-        manifest = load_manifest(MANIFEST_PATH)
-        try:
-            with self.conn.cursor() as cur:
-                cur.execute(
-                    "ALTER TABLE spine.reports "
-                    "ADD COLUMN undocumented_probe text"
-                )
-                mutated_cols = self._live_catalog_columns(cur)
-        finally:
-            self.conn.rollback()
-
-        errors = validate_manifest(manifest, mutated_cols)
-        self.assertTrue(
-            any("undocumented column spine.reports.undocumented_probe" in e for e in errors),
-            f"expected live mutation check to catch undocumented_probe, got: {errors}",
         )
 
 
