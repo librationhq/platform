@@ -313,6 +313,115 @@ def page_words(html):
     return reader.texts
 
 
+class _RefusedPage(HTMLParser):
+    """Everything the one refused page carries: its `<title>` text(s), all
+    visible text outside `<title>`, and any forbidden tag, attribute,
+    attribute value, declaration, processing instruction, comment, or
+    unclosed EOF token that could carry leaked status."""
+
+    ALLOWED_TAGS = frozenset({"html", "meta", "title", "body", "p", "h1",
+                              "small"})
+    ALLOWED_ATTRS = {
+        "html": {"lang"},
+        "meta": {"charset", "name", "content"},
+        "body": {"style"},
+    }
+    VIEWPORT = "width=device-width,initial-scale=1"
+    BODY_STYLE = ("font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem;"
+                  "overflow-wrap:anywhere")
+
+    def __init__(self):
+        super().__init__()
+        self._in_title = 0
+        self._title_buf = None
+        self.titles = []
+        self.parts = []
+        self.forbidden = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag not in self.ALLOWED_TAGS:
+            self.forbidden.append(f"tag <{tag}>")
+        if tag == "title":
+            self._in_title += 1
+            self._title_buf = []
+        seen = set()
+        for name, _val in attrs:
+            if name in seen:
+                self.forbidden.append(f"duplicate attribute {tag}[{name}]")
+            seen.add(name)
+        allowed = self.ALLOWED_ATTRS.get(tag, frozenset())
+        for name, _val in attrs:
+            if name not in allowed:
+                self.forbidden.append(f"attribute {tag}[{name}]")
+        attr_map = dict(attrs)
+        if tag == "html" and "lang" in attr_map and attr_map["lang"] != "en":
+            self.forbidden.append(f"unexpected html[lang]={attr_map['lang']!r}")
+        if tag == "meta":
+            valid_meta = (
+                attr_map == {"charset": "utf-8"}
+                or attr_map == {"name": "viewport", "content": self.VIEWPORT}
+            )
+            if not valid_meta:
+                self.forbidden.append(f"unexpected meta {attr_map!r}")
+        if tag == "body" and "style" in attr_map and \
+                attr_map["style"] != self.BODY_STYLE:
+            self.forbidden.append(
+                f"unexpected body[style]={attr_map['style']!r}")
+
+    def handle_endtag(self, tag):
+        if tag not in self.ALLOWED_TAGS:
+            self.forbidden.append(f"closing tag </{tag}>")
+        if tag == "title":
+            if self._in_title:
+                self._in_title -= 1
+                if self._title_buf is not None:
+                    self.titles.append(
+                        " ".join(" ".join(self._title_buf).split()))
+                    self._title_buf = None
+            else:
+                self.forbidden.append("unmatched </title>")
+
+    def handle_data(self, data):
+        if self._in_title:
+            if self._title_buf is not None:
+                self._title_buf.append(data)
+        elif data.strip():
+            self.parts.append(" ".join(data.split()))
+
+    def handle_decl(self, decl):
+        if decl.strip().lower() != "doctype html":
+            self.forbidden.append(f"declaration <!{decl}>")
+
+    def handle_pi(self, data):
+        self.forbidden.append("processing instruction")
+
+    def unknown_decl(self, data):
+        self.forbidden.append("unknown declaration")
+
+    def handle_comment(self, data):
+        self.forbidden.append("HTML comment")
+
+    def close(self):
+        if self.rawdata:
+            self.forbidden.append("unclosed markup at EOF")
+        super().close()
+        if self.rawdata:
+            self.forbidden.append("unparsed markup at EOF")
+        if self._in_title:
+            self.forbidden.append("unclosed <title>")
+
+
+def parse_refused_page(html):
+    reader = _RefusedPage()
+    reader.feed(html)
+    reader.close()
+    for m in re.finditer(r"</([^>]*)>", html):
+        if not re.fullmatch(r"[A-Za-z0-9]+", m.group(1)):
+            reader.forbidden.append(
+                f"malformed closing tag </{m.group(1)[:40]}>")
+    return reader
+
+
 def _chain(exc):
     """An error, the errors it groups, and their causes, in order."""
     seen, todo = [], [exc]
@@ -1070,6 +1179,52 @@ class CompletionWalk(unittest.TestCase):
         else:
             self.fail(f"{act} answered {code}: {answered.text[:200]}")
 
+    def delivery_consistent(self, answered, delta_reports, delta_queued,
+                            total_reports, act):
+        """Outside every promise: an inbound SMS delivery's reply is true of
+        the state it leaves (filed in spine.reports vs queued in
+        spine.intake_overflow). A delivery whose reply contradicts what was
+        filed or queued fails loudly, as FAILED, whatever mark the step
+        carries."""
+        body = answered.json()
+        disp, reply = body.get("disposition"), body.get("reply", "")
+        if disp == "admitted":
+            self.assertIn(case.SAFETY_LINE[:-1], reply,
+                          f"{act} answered admitted without the safety line: "
+                          f"{body}")
+            self.assertIn(case.SMS_ADMITTED, reply,
+                          f"{act} answered admitted without its received "
+                          f"sentence: {body}")
+            self.assertNotIn(case.SMS_QUEUED, reply,
+                             f"{act} answered admitted with a queued reply: "
+                             f"{body}")
+            self.assertIn(delta_reports, (0, 1),
+                          f"{act} answered admitted and filed "
+                          f"{delta_reports} report(s): {body}")
+            self.assertEqual(delta_queued, 0,
+                             f"{act} answered admitted and queued "
+                             f"{delta_queued} row(s): {body}")
+            self.assertGreaterEqual(total_reports, 1,
+                                    f"{act} answered admitted and left no "
+                                    f"report filed: {body}")
+        elif disp == "queued":
+            self.assertIn(case.SAFETY_LINE[:-1], reply,
+                          f"{act} answered queued without the safety line: "
+                          f"{body}")
+            self.assertIn(case.SMS_QUEUED, reply,
+                          f"{act} answered queued without its queued "
+                          f"sentence: {body}")
+            self.assertNotIn(case.SMS_ADMITTED, reply,
+                             f"{act} answered queued with an admitted reply: "
+                             f"{body}")
+            self.assertEqual((delta_reports, delta_queued), (0, 1),
+                             f"{act} answered queued ({reply!r}) but filed "
+                             f"{delta_reports} report(s) and queued "
+                             f"{delta_queued}: {body}")
+        else:
+            self.fail(f"{act} answered unexpected disposition {disp!r}: "
+                      f"{body}")
+
     def promise(self, issue, held, words):
         """The unbuilt promise's own assertion: the one failure the mark of
         `issue` owns."""
@@ -1458,6 +1613,21 @@ class CompletionWalk(unittest.TestCase):
         nowhere = stranger.get("/r/" + "A" * 43)
         self.assertEqual(nowhere.status_code, 404)
         self.drafted(nowhere.text)
+        # the walk holds in its own words what a refused page may show,
+        # never comparing a refusal only with the product's own refused page
+        self.assertEqual(
+            page_words(nowhere.text), case.REFUSED_PAGE_WORDS,
+            "the refused page carries words it must not show")
+        refused = parse_refused_page(nowhere.text)
+        self.assertEqual(
+            refused.forbidden, [],
+            f"the refused page carries forbidden markup: {refused.forbidden}")
+        self.assertEqual(
+            refused.titles, [case.REFUSED_PAGE_WORDS[1]],
+            "the refused page carries an unexpected <title>")
+        self.assertEqual(
+            " ".join(refused.parts), " ".join(case.REFUSED_PAGE_WORDS),
+            "the refused page carries text outside its own sentences")
         for guess in (report, door.token(case.OTHER_TENANT, report)):
             r = stranger.get(f"/r/{guess}")
             self.assertEqual((r.status_code, r.text),
@@ -2249,20 +2419,31 @@ class CompletionWalk(unittest.TestCase):
         text = "The Aspen west door opener is jammed half open."
         count = ("SELECT count(*) FROM spine.reports WHERE tenant_id = %s "
                  "AND content_text = %s")
+        queued_sql = ("SELECT count(*) FROM spine.intake_overflow WHERE "
+                      "tenant_id = %s AND payload->>'content_text' = %s "
+                      "AND drained_at IS NULL")
         first = self.carrier.text_in(self.wire, from_number=case.TEXTER,
                                      body=text)
         self.assertEqual(first.status_code, 200, first.text)
         # the reports the first delivery made (the walk's own count)
         [(made_first,)] = self.read(count, T1, text)
+        [(queued_first,)] = self.read(queued_sql, T1, text)
         self.assertEqual(made_first, 1, "the first delivery of a texted "
                          f"report did not make exactly one report: it made "
                          f"{made_first} ({first.text})")
+        self.delivery_consistent(first, made_first, queued_first, made_first,
+                                 "the first delivery")
         again = self.carrier.text_in(self.wire, from_number=case.TEXTER,
                                      body=text)
         self.assertEqual(again.status_code, 200, again.text)
         [(made,)] = self.read(count, T1, text)
-        self.promise("#486", made == 1, f"one message delivered twice made "
-                     f"{made} reports")
+        [(queued,)] = self.read(queued_sql, T1, text)
+        self.delivery_consistent(again, made - made_first,
+                                 queued - queued_first, made,
+                                 "the second delivery")
+        self.promise("#486", made == 1 and queued == 0,
+                     f"one message delivered twice made {made} reports "
+                     f"({queued} queued)")
 
     def test_82_an_operator_act_sent_twice_is_applied_once(self):
         task, = self.need("r5_task")
@@ -2390,11 +2571,21 @@ class CompletionWalk(unittest.TestCase):
             f"/api/console/appeals/{appeal_id}/answer",
             json={"outcome": "covered",
                   "reason": "the desk reopened the work at the west door"})
+        self.answer_left(answer, appeal_id, f"{holder}'s answer")
         self.assertEqual(answer.status_code, 200, answer.text)
+        self.assertEqual(answer.json(), {"appeal_id": appeal_id,
+                                         "outcome": "covered",
+                                         "answered_by": holder}, answer.text)
         said = self.page(receipt)
         [contest] = [p for p in said if p.startswith(case.DRAFT_HELD)]
         self.assertIn(case.DRAFT_ANSWERED_LEAD, contest,
                       "her page does not show the answer given")
+        # outside #635's mark: her page shows the answer the seat gave
+        shown = (f"{case.DRAFT_HELD} {case.DRAFT_ANSWERED_COVERED} "
+                 f"{case.DRAFT_ABOUT_A_NOTICE[0]} {case.DRAFT_MARK}")
+        self.assertEqual(contest, shown,
+                         f"her page does not show the answer the seat gave: "
+                         f"{contest!r}")
         about_a_notice = [s for s in case.DRAFT_ABOUT_A_NOTICE
                           if s in contest] + (
             ["the word 'notice'"] if "notice" in contest.lower() else [])
