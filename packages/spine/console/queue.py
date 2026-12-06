@@ -47,9 +47,13 @@ test is measuring the role, not a policy that would bind anyone.
 from __future__ import annotations
 
 from datetime import datetime
+import re
+import uuid
 
 import psycopg
 from pydantic import BaseModel, ConfigDict
+
+from packages.spine.tenancy import assert_session_tenant
 
 #: The read transaction's role. NOLOGIN — it is assumed, never connected
 #: as, so there is no second credential to manage or leak.
@@ -430,24 +434,217 @@ class EvidenceRow(BaseModel):
     prompt_hash: str | None
 
 
-def read_evidence(conn, *, tenant_id: str, card_id: str) -> list[EvidenceRow]:
+_UUID_DASHED_RE = re.compile(
+    r"\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\Z")
+_UUID_COMPACT_RE = re.compile(r"\A[0-9a-f]{32}\Z")
+
+
+def canonical_operator_ref(raw: str | None) -> str | None:
+    """Canonicalize an operator/seat ref with 100% parity to
+    `spine.canonical_operator_ref(text)` (migration 0153).
+
+    Trims all 29 Python `str.isspace()` characters, lowercases, and
+    normalizes `{...}`, `urn:uuid:`, `uuid:`, and compact 32-hex UUID
+    spellings to canonical lowercase dashed UUID text while leaving
+    non-UUID handles intact. Returns `None` for `None` or whitespace-only
+    values.
+    """
+    if raw is None:
+        return None
+    s = raw.strip().lower()
+    if s == "":
+        return None
+    u = s
+    while True:
+        if len(u) >= 2 and u.startswith("{") and u.endswith("}"):
+            u = u[1:-1].strip()
+        elif u.startswith("urn:uuid:"):
+            u = u[9:].strip()
+        elif u.startswith("uuid:"):
+            u = u[5:].strip()
+        else:
+            break
+    if _UUID_DASHED_RE.match(u) or _UUID_COMPACT_RE.match(u):
+        return str(uuid.UUID(u))
+    return s
+
+
+def _matches_implicated(implicated_refs: list[str] | None,
+                        claims: set[str]) -> bool:
+    if not implicated_refs or not claims:
+        return False
+    for ref in implicated_refs:
+        canon = canonical_operator_ref(ref)
+        if canon is not None and canon in claims:
+            return True
+    return False
+
+
+def read_evidence(
+    conn,
+    *,
+    tenant_id: str,
+    card_id: str,
+    operator_ref: str | None = None,
+    operator_id: str | None = None,
+    reader_seat: str | None = None,
+) -> list[EvidenceRow] | None:
     """WHY the system concluded what it did, for one card.
 
     **A SEPARATE READ FROM THE QUEUE, DELIBERATELY.** An operator
     opening one card is a different act from scanning a queue, and
     should not make every page pay for it — `QueueRow` gains nothing.
 
-    The shield is resolved INSIDE the view at read time (X-2), so this
-    function never decides what may be seen; it carries the tenant
-    context and the reduced role, and the view does the rest. That
-    division is the point: a second place that decided withholding would
-    be a second place to get it wrong.
+    Returns `None` when the card does not exist, belongs to another
+    campus, or is an elevated card (or cites an elevated ancestor card)
+    whose W6-3 `implicated_refs` scope names the caller — making absent,
+    cross-campus, and implicated-elevated cards indistinguishable at this
+    seam (issue #2109). Returns `[]` when the card is visible to the
+    caller and has no AI runs yet.
+
+    The shield is enforced BOTH inside `console.card_evidence` (0153)
+    and within the same `REPEATABLE READ` snapshot here (resolving both
+    operator handle and `operator_id` UUID from `spine.operators` before
+    dropping to `spine_console_reader`). All `set_config` calls are
+    transaction-local (`is_local=true`), so no role or GUC survives the
+    call.
     """
     _refuse_a_busy_connection(conn, "read_evidence")
+    try:
+        canonical_card_id: str | None = str(uuid.UUID(str(card_id)))
+    except (ValueError, TypeError, AttributeError):
+        canonical_card_id = None
+
     with conn.transaction():
         with conn.cursor() as cur:
             cur.execute("SET LOCAL TRANSACTION ISOLATION LEVEL "
                         "REPEATABLE READ")
+            cur.execute("SELECT set_config('app.tenant_id', %s, true)",
+                        (tenant_id,))
+            assert_session_tenant(cur, tenant_id)
+
+            claims: set[str] = set()
+            for raw in (operator_ref, reader_seat, operator_id):
+                canon = canonical_operator_ref(raw)
+                if canon is not None:
+                    claims.add(canon)
+            if not claims:
+                # Honor any pre-existing session-scoped W6-3 claim if no
+                # non-empty explicit caller ref was passed (blank/whitespace
+                # explicit args never bypass or wipe session W6-3 GUCs);
+                # when unset, 0038's fail direction applies (claims stays empty).
+                cur.execute(
+                    "SELECT pg_catalog.current_setting('app.reader_seat', true), "
+                    "       pg_catalog.current_setting('app.operator_ref', true), "
+                    "       pg_catalog.current_setting('app.reader_operator_id', true)"
+                )
+                row_gucs = cur.fetchone()
+                if row_gucs is not None:
+                    for raw in row_gucs:
+                        canon = canonical_operator_ref(raw)
+                        if canon is not None:
+                            claims.add(canon)
+
+            if claims:
+                uuid_claims = [c for c in sorted(claims)
+                               if _UUID_DASHED_RE.match(c)]
+                cur.execute(
+                    "SELECT handle, operator_id::text FROM spine.operators "
+                    "WHERE tenant_id = %s "
+                    "  AND (spine.canonical_operator_ref(handle) = ANY(%s) "
+                    "       OR operator_id = ANY(%s::uuid[]))",
+                    (tenant_id, sorted(claims), uuid_claims))
+                for op_handle, op_uid in cur.fetchall():
+                    ch = canonical_operator_ref(op_handle)
+                    if ch is not None:
+                        claims.add(ch)
+                    cu = canonical_operator_ref(op_uid)
+                    if cu is not None:
+                        claims.add(cu)
+
+            card_visible = False
+            if canonical_card_id is not None:
+                cur.execute(
+                    "SELECT c.implicated_refs, "
+                    "       EXISTS (SELECT 1 FROM spine.reports e "
+                    "               WHERE e.tenant_id = c.tenant_id "
+                    "                 AND e.card_id = c.card_id "
+                    "                 AND e.shield_level = 'elevated') "
+                    "FROM spine.cards c "
+                    "WHERE c.tenant_id = %s AND c.card_id = %s",
+                    (tenant_id, canonical_card_id))
+                card_row = cur.fetchone()
+                if card_row is not None:
+                    implicated_refs, is_elevated = card_row
+                    if not (is_elevated
+                            and _matches_implicated(implicated_refs, claims)):
+                        card_visible = True
+
+            if card_visible and claims:
+                # Cross-card elevated+implicated ancestor defense-in-depth,
+                # guarded by CASE so non-array `source_refs` never raises.
+                cur.execute(
+                    "SELECT 1 "
+                    "FROM spine.ai_runs a "
+                    "WHERE a.tenant_id = %s AND a.card_id = %s "
+                    "  AND CASE WHEN jsonb_typeof(a.source_refs) = 'array' THEN "
+                    "      EXISTS ("
+                    "          SELECT 1 "
+                    "          FROM jsonb_array_elements_text(a.source_refs) AS r(ref) "
+                    "          JOIN spine.reports rp "
+                    "            ON rp.tenant_id = a.tenant_id "
+                    "           AND rp.report_id = spine.try_uuid("
+                    "               CASE WHEN r.ref LIKE 'report:%%' "
+                    "                    THEN substring(r.ref from 8) END) "
+                    "          JOIN spine.cards c2 "
+                    "            ON c2.tenant_id = a.tenant_id "
+                    "           AND c2.card_id = rp.card_id "
+                    "           AND c2.implicated_refs IS NOT NULL "
+                    "          WHERE EXISTS ("
+                    "              SELECT 1 FROM spine.reports e2 "
+                    "              WHERE e2.tenant_id = c2.tenant_id "
+                    "                AND e2.card_id = c2.card_id "
+                    "                AND e2.shield_level = 'elevated'"
+                    "          ) "
+                    "            AND EXISTS ("
+                    "              SELECT 1 "
+                    "              FROM pg_catalog.unnest(c2.implicated_refs) AS imp(ref) "
+                    "              WHERE spine.canonical_operator_ref(imp.ref) = ANY(%s)"
+                    "          )"
+                    "      ) "
+                    "  ELSE false END "
+                    "LIMIT 1",
+                    (tenant_id, canonical_card_id, sorted(claims)))
+                if cur.fetchone() is not None:
+                    card_visible = False
+
+            if claims:
+                non_uuid_claims = [c for c in sorted(claims)
+                                   if not _UUID_DASHED_RE.match(c)]
+                uuid_claims_all = [c for c in sorted(claims)
+                                   if _UUID_DASHED_RE.match(c)]
+                seat_val = (
+                    canonical_operator_ref(reader_seat)
+                    or (non_uuid_claims[0] if non_uuid_claims else None)
+                    or (uuid_claims_all[0] if uuid_claims_all else None)
+                    or ""
+                )
+                op_ref_val = (
+                    canonical_operator_ref(operator_ref)
+                    or seat_val
+                    or ""
+                )
+                op_id_val = (
+                    canonical_operator_ref(operator_id)
+                    or (uuid_claims_all[0] if uuid_claims_all else None)
+                    or ""
+                )
+                cur.execute(
+                    "SELECT set_config('app.reader_seat', %s, true), "
+                    "       set_config('app.operator_ref', %s, true), "
+                    "       set_config('app.reader_operator_id', %s, true)",
+                    (seat_val, op_ref_val, op_id_val))
+
             try:
                 _assume_reader(cur)
             except psycopg.errors.InsufficientPrivilege as exc:
@@ -460,13 +657,15 @@ def read_evidence(conn, *, tenant_id: str, card_id: str) -> list[EvidenceRow]:
                     "application role are the same. Naming the grantee "
                     "needs the app-role decision (Q-12)."
                 ) from exc
-            cur.execute("SELECT set_config('app.tenant_id', %s, true)",
-                        (tenant_id,))
+
+            if not card_visible or canonical_card_id is None:
+                return None
+
             cur.execute(
                 "SELECT step, model_id, model_version, confidence, "
                 "       latency_ms, created_at, evidence_withheld, claim, "
                 "       encode(prompt_hash, 'hex') AS prompt_hash "
                 "FROM console.card_evidence WHERE card_id = %s "
-                "ORDER BY step", (card_id,))
+                "ORDER BY step", (canonical_card_id,))
             cols = [d.name for d in cur.description]
             return [EvidenceRow(**dict(zip(cols, r))) for r in cur.fetchall()]
