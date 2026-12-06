@@ -11,7 +11,14 @@ else:
 LOCKS = ("road/requirements.txt", "packages/spine/requirements-runtime.txt")
 OPTIONS = {"--require-hashes", "--only-binary=:all:"}
 _PEP508_NAME = r"(?:[A-Za-z0-9]|[A-Za-z0-9][A-Za-z0-9._-]*[A-Za-z0-9])"
-PIN = re.compile(rf"({_PEP508_NAME})(?:\[{_PEP508_NAME}(?:,{_PEP508_NAME})*\])?==([0-9][A-Za-z0-9_.!+-]*)")
+_PEP440_PUBLIC = (
+    r"(?:[1-9][0-9]*!)?"
+    r"[0-9]+(?:\.[0-9]+)*"
+    r"(?:(?:a|b|rc)[0-9]+)?"
+    r"(?:\.post[0-9]+)?"
+    r"(?:\.dev[0-9]+)?"
+)
+PIN = re.compile(rf"({_PEP508_NAME})(?:\[{_PEP508_NAME}(?:,{_PEP508_NAME})*\])?==({_PEP440_PUBLIC})")
 HASH = re.compile(r"--hash=sha256:[0-9a-f]{64}")
 IMAGE = re.compile(r"[^@\s$'\"]+@sha256:[0-9a-f]{64}")
 _BOMS = (b"\xef\xbb\xbf", b"\xff\xfe", b"\xfe\xff", b"\x00\x00\xfe\xff")

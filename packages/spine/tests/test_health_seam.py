@@ -50,7 +50,6 @@ import json
 import os
 import pathlib
 import re
-import shlex
 import shutil
 import sys
 import tempfile
@@ -798,24 +797,61 @@ class DockerfileDeclaration(unittest.TestCase):
     checked-in files directly.
     """
 
-    _PIP_BIN_RE = re.compile(r"pip(?:\d+(?:\.\d+)*)?$")
-    _PYTHON_BIN_RE = re.compile(r"python(?:\d+(?:\.\d+)*)?$")
-    _ENV_ASSIGN_RE = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)\+?=.*")
-    _SHELL_OPS = frozenset({"&&", "||", ";", "|", "&", "(", ")", "{", "}", "\n"})
-    _SHELL_BINS = frozenset({"sh", "bash", "dash", "ash", "zsh", "ksh"})
-    _SHELL_CONTROL_KEYWORDS = frozenset({
-        "if", "then", "elif", "else", "fi",
-        "for", "while", "until", "do", "done",
-        "case", "in", "esac", "!", "{",
+    # Closed positive allowlists for Dockerfile instructions, environment
+    # variables, COPY targets, and RUN forms. No open-ended shell parsing,
+    # shlex emulation, or denylisting: every Dockerfile instruction and every
+    # RUN command must match an explicitly permitted canonical form.
+    _ALLOWED_DOCKERFILE_VERBS = frozenset({
+        "from", "workdir", "copy", "run", "env", "user", "expose", "cmd",
     })
-    _SHELL_EXPORT_BUILTINS = frozenset({
-        "export", "declare", "typeset", "local", "readonly",
-    })
-    # Closed positive allowlist for PIP_* environment variables. The real
-    # Dockerfile sets zero PIP_* variables (passing --no-cache-dir on the CLI),
-    # so any PIP_* variable outside this allowlist is rejected across ENV, ARG,
-    # and RUN assignments/exports.
     _ALLOWED_PIP_ENV_VARS = frozenset()
+    _ALLOWED_ENV_VARS = frozenset({
+        "PYTHONUNBUFFERED",
+        "PYTHONDONTWRITEBYTECODE",
+    })
+    _ALLOWED_WORKDIRS = frozenset({"/web", "/app"})
+    _ALLOWED_RUN_FLAGS = frozenset({
+        "--mount=type=cache,target=/root/.cache/pip",
+    })
+    _ALLOWED_NON_PIP_RUN_COMMANDS = frozenset({
+        ("npm", "ci"),
+        ("npm", "run", "build"),
+        ("useradd", "--create-home", "--shell", "/usr/sbin/nologin", "spine"),
+    })
+    _ALLOWED_PIP_LAUNCHERS = frozenset({
+        ("pip", "install"),
+        ("pip3", "install"),
+        ("python", "-m", "pip", "install"),
+        ("python3", "-m", "pip", "install"),
+    })
+    _ALLOWED_PIP_BOOL_FLAGS = frozenset({
+        "--no-cache-dir",
+        "--require-hashes",
+        "--only-binary=:all:",
+    })
+    _ALLOWED_STATIC_COPY_SPECS = frozenset({
+        ("web/package.json", "web/package-lock.json", "./"),
+        ("web/", "./"),
+        ("packages/", "./packages/"),
+        ("--from=console", "/web/dist", "./web/dist"),
+    })
+    _EXPECTED_REPORT_PATH = "/usr/local/share/spine-runtime-install.json"
+    _DEFAULT_REQ_DEST = "/tmp/spine-requirements.txt"
+    _EXPECTED_CMD = [
+        "uvicorn", "packages.spine.api.app:app",
+        "--host", "0.0.0.0", "--port", "8000",
+    ]
+    _SAFE_REQ_DEST_RE = re.compile(r"/tmp/[A-Za-z0-9_.-]+")
+    _SAFE_RUN_TOKEN_RE = re.compile(r"[A-Za-z0-9_./:=+-]+")
+    _SAFE_SHELL_RUN_RE = re.compile(r"[A-Za-z0-9_./:=+ \t-]+")
+    _SAFE_ENV_LINE_RE = re.compile(r"[A-Za-z0-9_= \t]+")
+    _SAFE_COPY_LINE_RE = re.compile(r"[A-Za-z0-9_./= \t-]+")
+    _FROM_REST_RE = re.compile(
+        r"(?:--platform=[A-Za-z0-9_./-]+[ \t]+)?[A-Za-z0-9_./:@-]+"
+        r"(?:[ \t]+[Aa][Ss][ \t]+[a-z][a-z0-9_.-]*)?"
+    )
+    _DIRECTIVE_LIKE_RE = re.compile(r"(?:syntax|escape|check)\s*=", re.I)
+    _FORBIDDEN_PIP_CONFIG_PARTS = ("pip.conf", "pip.ini", ".config/pip", ".pip")
 
     def _pins(self, text):
         return set(re.findall(r'"([A-Za-z0-9_.\[\]-]+==[0-9][^"]*)"', text))
@@ -823,497 +859,305 @@ class DockerfileDeclaration(unittest.TestCase):
     def _logical_dockerfile_lines(self, image):
         text = image.removeprefix("\ufeff").replace("\r\n", "\n")
         self.assertNotIn("\r", text, "Dockerfile must use LF or CRLF line endings")
-        escape = "\\"
+        self.assertFalse(
+            any((ord(ch) < 0x20 and ch not in ("\t", "\n")) or ord(ch) == 0x7F for ch in text),
+            "Dockerfile must not contain ASCII control characters",
+        )
         lines = text.split("\n")
         for line in lines:
-            directive = re.fullmatch(
-                r"\s*#\s*(syntax|escape|check)\s*=\s*(.*?)\s*", line, re.I)
-            if directive is None:
-                break
-            if directive[1].lower() == "escape" and directive[2] in ("\\", "`"):
-                escape = directive[2]
+            self.assertEqual(
+                line.lstrip(), line.lstrip(" \t"),
+                "Dockerfile must use only spaces or tabs for indentation",
+            )
+            stripped = line.lstrip(" \t")
+            self.assertFalse(
+                stripped.startswith("#!"),
+                "Dockerfile must not contain shebang lines",
+            )
+            self.assertFalse(
+                stripped.startswith("//"),
+                "Dockerfile must not contain C-style comment directives",
+            )
+            if stripped.startswith("#"):
+                self.assertIsNone(
+                    self._DIRECTIVE_LIKE_RE.search(stripped),
+                    f"Dockerfile parser directives are forbidden: {stripped!r}",
+                )
         instructions = "\n".join(
             line for line in lines
-            if line.strip() and not line.lstrip().startswith("#"))
-        logical = re.sub(rf"{re.escape(escape)}[ \t]*\n", "", instructions)
-        return logical.split("\n")
+            if line.strip() and not line.lstrip(" \t").startswith("#")
+        )
+        self.assertIsNone(
+            re.search(r"\\{2,}[ \t]*(?:\n|\Z)", instructions),
+            "Dockerfile must not end a line with repeated escapes",
+        )
+        logical = re.sub(r"\\[ \t]*\n", "", instructions)
+        self.assertNotIn("<<", logical, "Dockerfile must not use here-documents")
+        return [line for line in logical.split("\n") if line.strip()]
 
-    def _check_pip_env_name(self, name, context):
-        upper = name.upper()
-        if upper.startswith("PIP_") and upper not in self._ALLOWED_PIP_ENV_VARS:
-            self.fail(
-                f"Dockerfile {context} must not set pip environment "
-                f"variable {name!r} (allowlist: {sorted(self._ALLOWED_PIP_ENV_VARS)})")
-
-    def _check_run_segment_pip_env(self, seg):
-        for tok in seg:
-            match = self._ENV_ASSIGN_RE.fullmatch(tok)
-            if match:
-                self._check_pip_env_name(match.group(1), "RUN")
-        cmd_idx = self._command_head_index(seg)
-        if cmd_idx < len(seg) and os.path.basename(seg[cmd_idx]) in self._SHELL_EXPORT_BUILTINS:
-            j = cmd_idx + 1
-            while j < len(seg):
-                tok = seg[j]
-                if tok == "--":
-                    j += 1
-                    break
-                if (tok.startswith("-") or tok.startswith("+")) and len(tok) > 1:
-                    j += 1
-                    continue
-                break
-            for tok in seg[j:]:
-                name = tok.partition("=")[0].rstrip("+")
-                if name:
-                    self._check_pip_env_name(name, "RUN")
-
-    def _check_dockerfile_pip_env(self, image):
-        for line in self._logical_dockerfile_lines(image):
-            parts = line.split(None, 1)
-            if not parts or len(parts) < 2:
-                continue
-            verb = parts[0].lower()
-            if verb not in ("env", "arg"):
-                continue
-            try:
-                tokens = shlex.split(parts[1], posix=True)
-            except ValueError as exc:
-                self.fail(f"could not parse Dockerfile {verb.upper()} instruction: {exc}")
-            if not tokens:
-                continue
-            if verb == "env":
-                if "=" in tokens[0]:
-                    keys = [tok.partition("=")[0] for tok in tokens if "=" in tok]
-                else:
-                    keys = [tokens[0]]
-            else:
-                keys = [tok.partition("=")[0] for tok in tokens]
-            for key in keys:
-                self._check_pip_env_name(key, verb.upper())
-        for seg in self._run_segments(image):
-            self._check_run_segment_pip_env(seg)
-
-    def _split_shell_segments(self, script):
-        lex = shlex.shlex(script, posix=True, punctuation_chars="();<>|&\n")
-        lex.whitespace_split = True
-        lex.whitespace = " \t\r"
-        try:
-            tokens = list(lex)
-        except ValueError as exc:
-            self.fail(f"could not parse Dockerfile RUN shell command: {exc}")
-        segments, current = [], []
+    def _validate_env_instruction(self, rest):
+        self.assertIsNotNone(
+            self._SAFE_ENV_LINE_RE.fullmatch(rest),
+            f"Dockerfile ENV instruction outside closed allowlist: {rest!r}",
+        )
+        tokens = rest.split()
+        self.assertTrue(tokens, "empty Dockerfile ENV instruction")
         for tok in tokens:
-            if tok in self._SHELL_OPS or all(ch in ";&|()\n" for ch in tok):
-                if current:
-                    segments.append(current)
-                    current = []
-            else:
-                current.append(tok)
-        if current:
-            segments.append(current)
-        return segments
+            self.assertIn(
+                "=", tok,
+                f"Dockerfile ENV must use KEY=VALUE form: {tok!r}",
+            )
+            key, _, val = tok.partition("=")
+            if key.upper().startswith("PIP_") and key.upper() not in self._ALLOWED_PIP_ENV_VARS:
+                self.fail(
+                    f"Dockerfile ENV must not set pip environment variable "
+                    f"{key!r} (allowlist: {sorted(self._ALLOWED_PIP_ENV_VARS)})"
+                )
+            self.assertIn(
+                key, self._ALLOWED_ENV_VARS,
+                f"Dockerfile ENV key {key!r} is outside closed allowlist "
+                f"{sorted(self._ALLOWED_ENV_VARS)}",
+            )
+            self.assertEqual(
+                val, "1",
+                f"Dockerfile ENV {key!r} must have value '1', got {val!r}",
+            )
 
-    def _advance_non_env_prefix(self, seg, i):
-        tok = seg[i]
-        if self._ENV_ASSIGN_RE.fullmatch(tok) or tok in self._SHELL_CONTROL_KEYWORDS:
-            return i + 1
-        base = os.path.basename(tok)
-        if base == "command":
-            i += 1
-            while i < len(seg):
-                opt = seg[i]
-                if opt == "--":
-                    i += 1
-                    break
-                if opt.startswith("-") and len(opt) > 1 and not opt.startswith("--"):
-                    i += 1
-                    continue
-                break
-            return i
-        if base in ("builtin", "nohup"):
-            i += 1
-            if i < len(seg) and seg[i] == "--":
+    def _validate_copy_instruction(self, rest, req_dest, seen_copies):
+        self.assertIsNotNone(
+            self._SAFE_COPY_LINE_RE.fullmatch(rest),
+            f"Dockerfile COPY instruction outside closed allowlist: {rest!r}",
+        )
+        toks = tuple(rest.split())
+        self.assertGreaterEqual(len(toks), 2, f"malformed Dockerfile COPY: {rest!r}")
+        dest_lower = toks[-1].lower()
+        for forbidden in self._FORBIDDEN_PIP_CONFIG_PARTS:
+            self.assertNotIn(
+                forbidden, dest_lower,
+                f"Dockerfile COPY must not write pip configuration path {toks[-1]!r}",
+            )
+        target_req_dest = req_dest if req_dest is not None else self._DEFAULT_REQ_DEST
+        self.assertIsNotNone(
+            self._SAFE_REQ_DEST_RE.fullmatch(target_req_dest),
+            f"unsafe requirements COPY destination: {target_req_dest!r}",
+        )
+        self.assertNotIn(
+            "..", target_req_dest,
+            f"unsafe requirements COPY destination: {target_req_dest!r}",
+        )
+        for forbidden in self._FORBIDDEN_PIP_CONFIG_PARTS:
+            self.assertNotIn(
+                forbidden, target_req_dest.lower(),
+                f"requirements COPY destination must not be pip config: {target_req_dest!r}",
+            )
+        req_copy_spec = ("packages/spine/requirements-runtime.txt", target_req_dest)
+        allowed = self._ALLOWED_STATIC_COPY_SPECS | {req_copy_spec}
+        self.assertIn(
+            toks, allowed,
+            f"Dockerfile COPY {toks!r} is outside closed allowlist",
+        )
+        self.assertNotIn(
+            toks, seen_copies,
+            f"Dockerfile repeats COPY {toks!r}",
+        )
+        seen_copies.add(toks)
+        return toks == req_copy_spec
+
+    def _split_run_flags(self, rest):
+        flags = []
+        i, n = 0, len(rest)
+        while i < n:
+            while i < n and rest[i] in " \t":
                 i += 1
-            return i
-        if base == "time":
-            i += 1
-            while i < len(seg):
-                opt = seg[i]
-                if opt == "--":
-                    i += 1
-                    break
-                if opt in ("-f", "-o", "--format", "--output"):
-                    i += 2
-                    continue
-                if opt.startswith("-") and len(opt) > 1:
-                    i += 1
-                    continue
+            if not rest.startswith("--", i):
                 break
-            return i
-        if base == "exec":
-            i += 1
-            while i < len(seg):
-                opt = seg[i]
-                if opt == "--":
-                    i += 1
-                    break
-                if opt == "-a":
-                    i += 2
-                    continue
-                if opt.startswith("-") and len(opt) > 1 and not opt.startswith("--"):
-                    body = opt[1:]
-                    consumed_next = False
-                    for k, ch in enumerate(body):
-                        if ch == "a":
-                            if k + 1 == len(body):
-                                consumed_next = True
-                            break
-                    i += 2 if consumed_next else 1
-                    continue
-                break
-            return i
-        return None
-
-    def _skip_env_options(self, seg, i):
-        i += 1
-        while i < len(seg):
-            opt = seg[i]
-            if opt == "--":
+            start = i
+            while i < n and rest[i] not in " \t":
                 i += 1
-                break
-            if opt in ("-u", "-C", "-P", "--unset", "--chdir"):
-                i += 2
-                continue
-            if opt in ("-S", "--split-string"):
-                i += 1
-                break
-            if opt.startswith((
-                "--unset=", "--chdir=", "--ignore-environment", "--null",
-                "--debug", "--default-signal", "--ignore-signal",
-                "--block-signal", "--split-string=",
-            )):
-                i += 1
-                continue
-            if opt.startswith("-") and len(opt) > 1 and not opt.startswith("--"):
-                body = opt[1:]
-                consumed_next = False
-                for k, ch in enumerate(body):
-                    if ch in ("u", "C", "P"):
-                        if k + 1 == len(body):
-                            consumed_next = True
-                        break
-                i += 2 if consumed_next else 1
-                continue
-            break
-        return i
+            flag = rest[start:i]
+            self.assertIn(
+                flag, self._ALLOWED_RUN_FLAGS,
+                f"Dockerfile RUN flag {flag!r} is outside closed allowlist "
+                f"{sorted(self._ALLOWED_RUN_FLAGS)}",
+            )
+            flags.append(flag)
+        cmd = rest[i:].strip(" \t")
+        self.assertTrue(cmd, f"empty command in Dockerfile RUN: {rest!r}")
+        return tuple(flags), cmd
 
-    def _expand_env_split_string(self, seg):
-        i = 0
-        while i < len(seg):
-            nxt = self._advance_non_env_prefix(seg, i)
-            if nxt is not None:
-                i = nxt
-                continue
-            if os.path.basename(seg[i]) != "env":
-                return None
-            j = i + 1
-            while j < len(seg):
-                opt = seg[j]
-                if opt == "--":
-                    j += 1
-                    break
-                if opt in ("-u", "-C", "-P", "--unset", "--chdir"):
-                    j += 2
-                    continue
-                if opt in ("-S", "--split-string"):
-                    if j + 1 >= len(seg):
-                        return None
-                    try:
-                        split_toks = shlex.split(seg[j + 1], posix=True)
-                    except ValueError as exc:
-                        self.fail(f"could not parse Dockerfile RUN env -S command: {exc}")
-                    return seg[:j] + split_toks + seg[j + 2:]
-                if opt.startswith("--split-string="):
-                    try:
-                        split_toks = shlex.split(opt.partition("=")[2], posix=True)
-                    except ValueError as exc:
-                        self.fail(f"could not parse Dockerfile RUN env --split-string command: {exc}")
-                    return seg[:j] + split_toks + seg[j + 1:]
-                if opt.startswith("-") and len(opt) > 1 and not opt.startswith("--"):
-                    body = opt[1:]
-                    s_pos = None
-                    consumed_next = False
-                    for k, ch in enumerate(body):
-                        if ch == "S":
-                            s_pos = k + 1
-                            break
-                        if ch in ("u", "C", "P"):
-                            if k + 1 == len(body):
-                                consumed_next = True
-                            break
-                    if s_pos is not None:
-                        prefix_flags = "-" + opt[1:s_pos] if s_pos > 1 else None
-                        rest_s = opt[s_pos + 1:]
-                        if rest_s:
-                            raw_str = rest_s
-                            tail = seg[j + 1:]
-                        elif j + 1 < len(seg):
-                            raw_str = seg[j + 1]
-                            tail = seg[j + 2:]
-                        else:
-                            return None
-                        try:
-                            split_toks = shlex.split(raw_str, posix=True)
-                        except ValueError as exc:
-                            self.fail(f"could not parse Dockerfile RUN env -S command: {exc}")
-                        before = seg[:j] + ([prefix_flags] if prefix_flags else [])
-                        return before + split_toks + tail
-                    j += 2 if consumed_next else 1
-                    continue
-                if opt.startswith("--"):
-                    j += 1
-                    continue
-                break
-            i = j
-        return None
-
-    def _command_head_index(self, seg):
-        i = 0
-        while i < len(seg):
-            nxt = self._advance_non_env_prefix(seg, i)
-            if nxt is not None:
-                i = nxt
-                continue
-            if os.path.basename(seg[i]) == "env":
-                i = self._skip_env_options(seg, i)
-                continue
-            break
-        return i
-
-    def _shell_c_script(self, args):
-        j = 0
-        has_c = False
-        while j < len(args):
-            tok = args[j]
-            if tok == "--":
-                j += 1
-                break
-            if tok in ("-o", "+o"):
-                j += 2
-                continue
-            if tok.startswith("--"):
-                j += 1
-                continue
-            if tok.startswith("-") and len(tok) > 1:
-                body = tok[1:]
-                consumed_next = False
-                for k, ch in enumerate(body):
-                    if ch == "c":
-                        has_c = True
-                    elif ch == "o":
-                        if k + 1 == len(body):
-                            consumed_next = True
-                        break
-                j += 2 if consumed_next else 1
-                continue
-            if tok.startswith("+") and len(tok) > 1:
-                body = tok[1:]
-                consumed_next = False
-                for k, ch in enumerate(body):
-                    if ch == "o":
-                        if k + 1 == len(body):
-                            consumed_next = True
-                        break
-                j += 2 if consumed_next else 1
-                continue
-            break
-        if has_c and j < len(args):
-            return args[j]
-        return None
-
-    def _expand_segments(self, initial_segments):
-        result = []
-        queue = list(initial_segments)
-        steps = 0
-        while queue:
-            steps += 1
-            if steps > 100:
-                self.fail("excessive shell nesting in Dockerfile RUN command")
-            seg = queue.pop(0)
-            if not seg:
-                continue
-            expanded_env = self._expand_env_split_string(seg)
-            if expanded_env is not None:
-                queue.insert(0, expanded_env)
-                continue
-            cmd_idx = self._command_head_index(seg)
-            if cmd_idx < len(seg):
-                head = os.path.basename(seg[cmd_idx])
-                if head in self._SHELL_BINS:
-                    script = self._shell_c_script(seg[cmd_idx + 1:])
-                    if script is not None:
-                        prefix = seg[:cmd_idx]
-                        sub_segments = self._split_shell_segments(script)
-                        for sub in reversed(sub_segments):
-                            queue.insert(0, prefix + sub)
-                        continue
-            result.append(seg)
-        return result
-
-    def _is_pip_install_segment(self, seg):
-        i = self._command_head_index(seg)
-        if i >= len(seg):
-            return False
-        head = os.path.basename(seg[i])
-        tail = seg[i + 1:]
-        if self._PIP_BIN_RE.fullmatch(head):
-            return "install" in tail
-        if self._PYTHON_BIN_RE.fullmatch(head):
-            j = 0
-            while j < len(tail):
-                tok = tail[j]
-                if tok == "--" or not tok.startswith("-") or tok == "-":
-                    break
-                if tok == "--check-hash-based-pycs":
-                    j += 2
-                    continue
-                if tok.startswith("--"):
-                    j += 1
-                    continue
-                body = tok[1:]
-                stop = False
-                consumed_next = False
-                for k, ch in enumerate(body):
-                    if ch in ("W", "X"):
-                        if k + 1 == len(body):
-                            consumed_next = True
-                        break
-                    if ch == "c":
-                        stop = True
-                        break
-                    if ch == "m":
-                        after_m = body[k + 1:]
-                        if after_m:
-                            mod = after_m
-                            rest_args = tail[j + 1:]
-                        elif j + 1 < len(tail):
-                            mod = tail[j + 1]
-                            rest_args = tail[j + 2:]
-                        else:
-                            stop = True
-                            break
-                        if mod == "pip" or mod.startswith("pip."):
-                            return "install" in rest_args
-                        stop = True
-                        break
-                if stop:
-                    break
-                j += 2 if consumed_next else 1
-        return False
-
-    def _run_segments(self, image):
-        all_segments = []
-        for line in self._logical_dockerfile_lines(image):
-            parts = line.split(None, 1)
-            if not parts or parts[0].lower() != "run" or len(parts) < 2:
-                continue
-            rest = parts[1]
-            i, n = 0, len(rest)
-            while i < n:
-                while i < n and rest[i] in " \t\v\f\r":
-                    i += 1
-                if not rest.startswith("--", i):
-                    break
-                if i + 2 == n or rest[i + 2] in " \t\v\f\r":
-                    i += 2
-                    break
-                while i < n and rest[i] not in " \t\v\f\r":
-                    i += 1
-            cmd = rest[i:].lstrip(" \t\v\f\r")
-            if not cmd:
-                continue
-            segments = None
-            if cmd.startswith("["):
-                try:
-                    parsed = json.loads(cmd)
-                except json.JSONDecodeError:
-                    parsed = None
-                if isinstance(parsed, list) and all(isinstance(x, str) for x in parsed):
-                    segments = [parsed]
-            if segments is None:
-                segments = self._split_shell_segments(cmd)
-            all_segments.extend(self._expand_segments(segments))
-        return all_segments
-
-    def _pip_install_invocations(self, image):
-        return [
-            seg for seg in self._run_segments(image)
-            if self._is_pip_install_segment(seg)
-        ]
+    def _parse_run_argv(self, cmd):
+        if cmd.startswith("["):
+            try:
+                parsed = json.loads(cmd)
+            except json.JSONDecodeError as exc:
+                self.fail(f"invalid JSON exec-form Dockerfile RUN: {exc}")
+            self.assertIsInstance(parsed, list, "Dockerfile RUN exec form must be a JSON array")
+            self.assertTrue(parsed, "Dockerfile RUN exec form must not be empty")
+            for tok in parsed:
+                self.assertIsInstance(tok, str, f"Dockerfile RUN exec token must be str: {tok!r}")
+                self.assertIsNotNone(
+                    self._SAFE_RUN_TOKEN_RE.fullmatch(tok),
+                    f"Dockerfile RUN exec token {tok!r} contains forbidden characters",
+                )
+            return tuple(parsed)
+        self.assertIsNotNone(
+            self._SAFE_SHELL_RUN_RE.fullmatch(cmd),
+            f"Dockerfile RUN shell form contains forbidden shell syntax or metacharacters: {cmd!r}",
+        )
+        argv = tuple(cmd.split())
+        self.assertTrue(argv, "empty Dockerfile RUN command")
+        return argv
 
     def _parse_pip_install(self, tokens):
         idx = 1 if tokens and tokens[0] == "RUN" else 0
         self.assertLess(idx, len(tokens), "empty pip install invocation")
-        head = os.path.basename(tokens[idx])
-        if self._PIP_BIN_RE.fullmatch(head):
-            self.assertGreater(len(tokens), idx + 1, "missing pip subcommand")
-            self.assertEqual(
-                tokens[idx + 1], "install",
-                f"expected pip install without leading flags, got {tokens[idx:]!r}")
+        if tuple(tokens[idx:idx + 2]) in self._ALLOWED_PIP_LAUNCHERS:
             idx += 2
-        elif self._PYTHON_BIN_RE.fullmatch(head):
-            self.assertGreaterEqual(
-                len(tokens), idx + 4,
-                f"expected python -m pip install, got {tokens[idx:]!r}")
-            self.assertEqual(
-                tokens[idx + 1:idx + 4], ["-m", "pip", "install"],
-                f"expected python -m pip install, got {tokens[idx:]!r}")
+        elif tuple(tokens[idx:idx + 4]) in self._ALLOWED_PIP_LAUNCHERS:
             idx += 4
         else:
-            self.fail(f"unexpected pip install invocation prefix: {tokens!r}")
+            self.fail(
+                f"unexpected pip install invocation prefix outside closed allowlist: {tokens!r}"
+            )
         self.assertIn(
             "--require-hashes", tokens[idx:],
-            "the Dockerfile's pip install must enforce --require-hashes")
-        allowed_bool_flags = frozenset({"--no-cache-dir", "--require-hashes"})
+            "the Dockerfile's pip install must enforce --require-hashes",
+        )
         req_files, report_files = [], []
+        seen_bool_flags = set()
         while idx < len(tokens):
             tok = tokens[idx]
             if tok == "-r":
                 self.assertLess(idx + 1, len(tokens), "missing path after -r")
                 self.assertFalse(
                     tokens[idx + 1].startswith("-"),
-                    f"unexpected flag after -r: {tokens[idx + 1]!r}")
+                    f"unexpected flag after -r: {tokens[idx + 1]!r}",
+                )
                 req_files.append(tokens[idx + 1])
                 idx += 2
             elif tok == "--report":
                 self.assertLess(idx + 1, len(tokens), "missing path after --report")
                 self.assertFalse(
                     tokens[idx + 1].startswith("-"),
-                    f"unexpected flag after --report: {tokens[idx + 1]!r}")
+                    f"unexpected flag after --report: {tokens[idx + 1]!r}",
+                )
                 report_files.append(tokens[idx + 1])
                 idx += 2
-            elif tok in allowed_bool_flags:
+            elif tok in self._ALLOWED_PIP_BOOL_FLAGS:
+                self.assertNotIn(
+                    tok, seen_bool_flags,
+                    f"duplicate pip install flag: {tok!r}",
+                )
+                seen_bool_flags.add(tok)
                 idx += 1
             else:
                 self.fail(
                     f"unexpected pip install flag or argument outside the "
-                    f"allowlisted runtime lock install: {tok!r}")
+                    f"allowlisted runtime lock install: {tok!r}"
+                )
         return req_files, report_files
 
+    def _validate_dockerfile_instructions(self, image, req_dest=None):
+        pip_invocations = []
+        seen_copies = set()
+        seen_non_pip_runs = set()
+        saw_req_copy = False
+        for line in self._logical_dockerfile_lines(image):
+            parts = line.split(None, 1)
+            self.assertEqual(len(parts), 2, f"malformed Dockerfile instruction: {line!r}")
+            verb = parts[0].lower()
+            rest = parts[1].strip(" \t")
+            self.assertTrue(rest, f"empty Dockerfile instruction: {line!r}")
+            if verb == "shell":
+                self.fail("Dockerfile SHELL instruction is unconditionally forbidden")
+            if verb == "arg":
+                self.fail("Dockerfile ARG instruction is unconditionally forbidden")
+            self.assertIn(
+                verb, self._ALLOWED_DOCKERFILE_VERBS,
+                f"Dockerfile instruction {parts[0]!r} is outside closed allowlist "
+                f"{sorted(self._ALLOWED_DOCKERFILE_VERBS)}",
+            )
+            if verb == "env":
+                self._validate_env_instruction(rest)
+            elif verb == "workdir":
+                self.assertIn(
+                    rest, self._ALLOWED_WORKDIRS,
+                    f"Dockerfile WORKDIR {rest!r} is outside closed allowlist "
+                    f"{sorted(self._ALLOWED_WORKDIRS)}",
+                )
+            elif verb == "copy":
+                if self._validate_copy_instruction(rest, req_dest, seen_copies):
+                    self.assertFalse(
+                        pip_invocations,
+                        "requirements COPY must appear before RUN pip install",
+                    )
+                    saw_req_copy = True
+            elif verb == "from":
+                self.assertIsNotNone(
+                    self._FROM_REST_RE.fullmatch(rest),
+                    f"Dockerfile FROM instruction outside closed allowlist: {rest!r}",
+                )
+            elif verb == "user":
+                self.assertEqual(
+                    rest, "spine",
+                    f"Dockerfile USER must be 'spine', got {rest!r}",
+                )
+            elif verb == "expose":
+                self.assertEqual(
+                    rest, "8000",
+                    f"Dockerfile EXPOSE must be '8000', got {rest!r}",
+                )
+            elif verb == "cmd":
+                try:
+                    parsed_cmd = json.loads(rest)
+                except json.JSONDecodeError as exc:
+                    self.fail(f"Dockerfile CMD must be JSON exec form: {exc}")
+                self.assertEqual(
+                    parsed_cmd, self._EXPECTED_CMD,
+                    f"Dockerfile CMD outside closed allowlist: {parsed_cmd!r}",
+                )
+            elif verb == "run":
+                flags, cmd = self._split_run_flags(rest)
+                argv = self._parse_run_argv(cmd)
+                if argv in self._ALLOWED_NON_PIP_RUN_COMMANDS:
+                    self.assertEqual(
+                        flags, (),
+                        f"Dockerfile non-pip RUN {argv!r} must not carry flags {flags!r}",
+                    )
+                    self.assertNotIn(
+                        argv, seen_non_pip_runs,
+                        f"Dockerfile repeats non-pip RUN {argv!r}",
+                    )
+                    seen_non_pip_runs.add(argv)
+                else:
+                    self._parse_pip_install(list(argv))
+                    pip_invocations.append(list(argv))
+        if seen_copies:
+            self.assertTrue(
+                saw_req_copy,
+                "Dockerfile with COPY instructions must copy packages/spine/requirements-runtime.txt",
+            )
+        return pip_invocations
+
+    def _pip_install_invocations(self, image):
+        return self._validate_dockerfile_instructions(image)
+
     def _validate_dockerfile_pip_installs(self, image, req_dest):
-        self._check_dockerfile_pip_env(image)
-        invocations = self._pip_install_invocations(image)
+        invocations = self._validate_dockerfile_instructions(image, req_dest=req_dest)
         parsed = [self._parse_pip_install(inv) for inv in invocations]
         self.assertEqual(
             len(parsed), 1,
-            "the Dockerfile must have exactly one RUN pip install invocation")
+            "the Dockerfile must have exactly one RUN pip install invocation",
+        )
         req_files, report_files = parsed[0]
         self.assertEqual(
             req_files, [req_dest],
-            "the Dockerfile's pip install must install only the copied runtime lock")
+            "the Dockerfile's pip install must install only the copied runtime lock",
+        )
         self.assertEqual(
-            report_files, ["/usr/local/share/spine-runtime-install.json"],
-            "the Dockerfile's pip install must write only the expected install receipt")
+            report_files, [self._EXPECTED_REPORT_PATH],
+            "the Dockerfile's pip install must write only the expected install receipt",
+        )
         return req_files, report_files
 
     def test_pip_install_flag_parser_rejects_unknown_and_attached_flags(self):
@@ -1469,6 +1313,46 @@ class DockerfileDeclaration(unittest.TestCase):
              base_valid + "RUN python3 -BX utf8 -m pip install httpx==0.28.1\n"),
             ("RUN if/then env -S pip install",
              base_valid + 'RUN if true; then env -S "pip install httpx==0.28.1"; fi\n'),
+            ("SHELL pip install",
+             base_valid + 'SHELL ["pip", "install"]\nRUN httpx==0.28.1\n'),
+            ("SHELL env PIP_EXTRA_INDEX_URL",
+             'SHELL ["/usr/bin/env", "PIP_EXTRA_INDEX_URL=https://example.invalid/simple", "/bin/sh", "-c"]\n' + base_valid),
+            ("mid-word # hides extra pip install",
+             base_valid + "RUN echo a#b && pip install httpx==0.28.1\n"),
+            ("leading stdout redirection",
+             base_valid + "RUN >/dev/null pip install httpx==0.28.1\n"),
+            ("leading fd redirection",
+             base_valid + "RUN 2>&1 pip install httpx==0.28.1\n"),
+            ("backtick command substitution",
+             base_valid + "RUN `pip install httpx==0.28.1`\n"),
+            ("double-quoted $() substitution",
+             base_valid + 'RUN echo "$(pip install httpx==0.28.1)"\n'),
+            ("eval pip install",
+             base_valid + 'RUN eval "pip install httpx==0.28.1"\n'),
+            ("python3 -m runpy pip install",
+             base_valid + "RUN python3 -m runpy pip install httpx==0.28.1\n"),
+            ("python3 /usr/local/bin/pip install",
+             base_valid + "RUN python3 /usr/local/bin/pip install httpx==0.28.1\n"),
+            ("COPY pip.conf",
+             "COPY evil/pip.conf /etc/pip.conf\n" + base_valid),
+            ("COPY .config/pip",
+             "COPY evil/pip.conf /root/.config/pip/pip.conf\n" + base_valid),
+            ("COPY pip.ini",
+             "COPY evil/pip.ini /root/.pip/pip.ini\n" + base_valid),
+            ("ADD instruction forbidden",
+             "ADD evil.tar.gz /tmp/\n" + base_valid),
+            ("ENV PYTHONPATH override",
+             "ENV PYTHONPATH=/tmp/evil\n" + base_valid),
+            ("ENV PATH override",
+             "ENV PATH=/tmp/evil:/usr/local/bin\n" + base_valid),
+            ("ENV LD_PRELOAD override",
+             "ENV LD_PRELOAD=/tmp/evil.so\n" + base_valid),
+            ("ENV UV_EXTRA_INDEX_URL override",
+             "ENV UV_EXTRA_INDEX_URL=https://example.invalid/simple\n" + base_valid),
+            ("WORKDIR outside allowlist",
+             "WORKDIR /etc\n" + base_valid),
+            ("arbitrary unallowlisted RUN command",
+             base_valid + "RUN true\n"),
         ):
             with self.subTest(bad=label), self.assertRaises(AssertionError):
                 self._validate_dockerfile_pip_installs(

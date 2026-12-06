@@ -2016,6 +2016,38 @@ class DependencyLocks(Tmp):
         lock_path.write_text(self.options + self.pin + f"pkg[extra-1,extra_2]==1.0 {h}\n", encoding="utf-8")
         self.assertIn("pkg", self.dependencies.locked_wheels(lock_path))
 
+    def test_locked_wheels_enforces_strict_pep440_public_versions(self):
+        from pathlib import Path
+        h = "--hash=sha256:" + "a" * 64
+        lock_path = Path(self.dir) / self.dependencies.LOCKS[0]
+        for label, bad in (
+            ("zip archive", f"evil==0.zip {h}\n"),
+            ("tar.gz archive", f"evil==0.tar.gz {h}\n"),
+            ("whl archive", f"evil==0.whl {h}\n"),
+            ("PEP 440 local version", f"evil==1.0+local {h}\n"),
+            ("zero epoch", f"evil==0!1.0 {h}\n"),
+            ("double epoch", f"evil==1!!2 {h}\n"),
+            ("double dash", f"evil==1--2 {h}\n"),
+            ("arbitrary text suffix", f"evil==1.0.invalid {h}\n"),
+            ("bare pre-release tag", f"evil==1.0rc {h}\n"),
+            ("dev before post", f"evil==1.0.dev1.post1 {h}\n"),
+        ):
+            with self.subTest(label=label):
+                lock_path.write_text(self.options + self.pin + bad, encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    self.dependencies.locked_wheels(lock_path)
+        lock_path.write_text(
+            self.options + self.pin
+            + f"pkg-a==2.3.4rc1 {h}\n"
+            + f"pkg-b==1!2.0.post1.dev2 {h}\n"
+            + f"pkg-c==0.1.0a0 {h}\n",
+            encoding="utf-8",
+        )
+        wheels = self.dependencies.locked_wheels(lock_path)
+        self.assertEqual(wheels["pkg-a"][0], "2.3.4rc1")
+        self.assertEqual(wheels["pkg-b"][0], "1!2.0.post1.dev2")
+        self.assertEqual(wheels["pkg-c"][0], "0.1.0a0")
+
     def test_dockerfile_bare_cr_rejected_by_shipping_image_and_advisories(self):
         from pathlib import Path
         import advisories, shipping_image
