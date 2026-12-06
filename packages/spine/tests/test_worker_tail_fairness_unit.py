@@ -23,7 +23,7 @@ from packages.spine.notify import send as send_mod  # noqa: E402
 from packages.spine.notify.budget import SEND_BUDGET_SECONDS, SendBudget  # noqa: E402
 from packages.spine.notify.compose import artifact_hash  # noqa: E402
 from packages.spine.notify.dispatch import EpochStale  # noqa: E402
-from packages.spine.notify.provider import SendNotAttempted  # noqa: E402
+from packages.spine.notify.provider import SendAmbiguous, SendNotAttempted  # noqa: E402
 
 TENANT = "00000000-0000-4000-8000-000000000011"
 T0 = datetime(2026, 11, 24, 9, 0, tzinfo=timezone.utc)
@@ -66,6 +66,28 @@ class SlowWire:
         if self.on_send is not None:
             self.on_send(endpoint, client_ref)
         return f"SM{len(self.sent):032x}"
+
+
+class AmbiguousWire:
+    """In-process SMS seam whose sends raise `SendAmbiguous` and optionally
+    appear on the provider's message list (`lookup`)."""
+
+    wire = "fake"
+
+    def __init__(self, *, held: bool = False):
+        self.held = held
+        self.sent: list[tuple[str, str]] = []
+        self.lookups: list[str] = []
+
+    def send(self, *, endpoint: str, body: str, client_ref: str) -> str:
+        self.sent.append((endpoint, client_ref))
+        raise SendAmbiguous("transport dropped after handoff")
+
+    def lookup(self, *, client_ref: str) -> str | None:
+        self.lookups.append(client_ref)
+        if self.held and any(ref == client_ref for _, ref in self.sent):
+            return f"SM-wf-{client_ref[:8]}"
+        return None
 
 
 class UnreachableWire:
@@ -616,7 +638,20 @@ class _FakeCursor:
             return
 
         if q.startswith("SELECT d.delivery_id, n.card_id, d.notice_id, d.channel, d.updated_at, d.attempt_count"):
-            self._rows = []
+            rows = [
+                (
+                    d["delivery_id"],
+                    s.notices[d["notice_id"]]["card_id"],
+                    d["notice_id"],
+                    d["channel"],
+                    d["updated_at"],
+                    d["attempt_count"],
+                )
+                for d in s.deliveries.values()
+                if d["state"] == "outcome_ambiguous"
+            ]
+            rows.sort(key=lambda r: (r[4], r[0]))
+            self._rows = rows
             return
 
         if q.startswith("SELECT d.notice_id, n.card_id,") and "FROM spine.delivery_projections d" in q:
@@ -1241,6 +1276,170 @@ class WorkerTailFairness(_Harness):
                 for r in alarm.exception.report["released"]),
             alarm.exception.report["released"],
         )
+
+    def test_newly_ambiguous_pending_send_reconciles_to_dispatched_on_same_beat(self):
+        """Finding 1 (P0-1) witness for `test_sms_accept_is_dispatched.py:309`:
+        when `_drive_pending` produces an `outcome_ambiguous` send that the
+        provider's message list already holds, post-dispatch `reconcile_ambiguous`
+        reconciles it to `dispatched` with its receipt on that same beat."""
+        wire = AmbiguousWire(held=True)
+        nid, _, _ = self.store.add_approved_notice({"fay": {}}, urgency="urgent", created_at=T0)
+
+        report = worker._dispatch(
+            self.store, tenant_id=TENANT, adapter=wire, claimant="w1",
+            send_clock=T0, budget=SendBudget(SEND_BUDGET_SECONDS, clock=VirtualClock()),
+        )
+        [delivery] = [d for d in self.store.deliveries.values() if d["notice_id"] == nid]
+        self.assertEqual(delivery["state"], "dispatched", delivery)
+        self.assertEqual(delivery["receipt_ref"], f"SM-wf-{delivery['delivery_id'][:8]}")
+        self.assertEqual(report.get("reconcile", {}).get("reconciled"), 1, report)
+
+    def test_newly_ambiguous_pending_send_reports_waiting_on_beat_zero_without_double_counting_beat_one(self):
+        """Finding 1 (P0-1) witness for `test_send_clock.py:513`: beat 0 reports
+        `waiting: 1` for a newly ambiguous send, and beat 1 (no new ambiguous sends)
+        still reports `waiting: 1` with only one `reconcile_ambiguous` call."""
+        wire = AmbiguousWire(held=False)
+        nid, _, _ = self.store.add_approved_notice({"wren": {}}, urgency="urgent", created_at=T0)
+
+        report0 = worker._dispatch(
+            self.store, tenant_id=TENANT, adapter=wire, claimant="w1",
+            send_clock=T0, budget=SendBudget(SEND_BUDGET_SECONDS, clock=VirtualClock()),
+        )
+        self.assertEqual(self.store.states_for(nid), {"wren": "outcome_ambiguous"})
+        self.assertEqual(
+            {k: v for k, v in report0.get("reconcile", {}).items() if v},
+            {"waiting": 1},
+            report0,
+        )
+
+        # Beat 1 (30 s later): pre-release reconcile runs once and reports waiting: 1 (not 2).
+        calls = []
+        real_reconcile = worker.reconcile_ambiguous
+
+        def spy_reconcile(*args, **kwargs):
+            calls.append(kwargs.get("now"))
+            return real_reconcile(*args, **kwargs)
+
+        with mock.patch.object(worker, "reconcile_ambiguous", side_effect=spy_reconcile):
+            report1 = worker._dispatch(
+                self.store, tenant_id=TENANT, adapter=wire, claimant="w1",
+                send_clock=T0 + timedelta(seconds=30),
+                budget=SendBudget(SEND_BUDGET_SECONDS, clock=VirtualClock()),
+            )
+        self.assertEqual(len(calls), 1, calls)
+        self.assertEqual(
+            {k: v for k, v in report1.get("reconcile", {}).items() if v},
+            {"waiting": 1},
+            report1,
+        )
+
+    def test_pre_and_post_reconcile_order_and_count_merging_including_error_preservation(self):
+        """When `_drive_pending` creates an ambiguous send, `reconcile_ambiguous`
+        runs BOTH before release AND after `_drive_pending`; transitional counts
+        sum, standing counts take the authoritative post-pass total without
+        double-counting, and errors from either pass are preserved without
+        aborting the beat."""
+        wire = AmbiguousWire(held=False)
+        self.store.add_approved_notice({"m1": {}}, urgency="urgent", created_at=T0)
+
+        events: list[str] = []
+        real_release = worker.release_deferred
+        real_run_send = worker.run_send
+
+        def spy_release(*args, **kwargs):
+            events.append("release")
+            return real_release(*args, **kwargs)
+
+        def spy_run_send(*args, **kwargs):
+            events.append("run_send")
+            return real_run_send(*args, **kwargs)
+
+        pass_returns = iter([
+            {"reconciled": 0, "resent": 1, "waiting": 1, "exhausted": 0,
+             "raced": 0, "ended": 0, "refused": 0, "refused_other": 0},
+            {"reconciled": 1, "resent": 0, "waiting": 1, "exhausted": 0,
+             "raced": 0, "ended": 0, "refused": 0, "refused_other": 0},
+        ])
+
+        def spy_reconcile(*args, **kwargs):
+            events.append("reconcile")
+            return next(pass_returns)
+
+        with mock.patch.object(worker, "release_deferred", side_effect=spy_release), \
+                mock.patch.object(worker, "run_send", side_effect=spy_run_send), \
+                mock.patch.object(worker, "reconcile_ambiguous", side_effect=spy_reconcile):
+            report = worker._dispatch(
+                self.store, tenant_id=TENANT, adapter=wire, claimant="w1",
+                send_clock=T0, budget=SendBudget(SEND_BUDGET_SECONDS, clock=VirtualClock()),
+            )
+        self.assertEqual(events[0], "reconcile", events)
+        self.assertEqual(events[-1], "reconcile", events)
+        self.assertEqual(events.count("reconcile"), 2, events)
+        self.assertLess(events.index("release"), events.index("run_send"), events)
+        self.assertEqual(
+            {k: v for k, v in report["reconcile"].items() if v},
+            {"resent": 1, "reconciled": 1, "waiting": 1},
+            report["reconcile"],
+        )
+
+        # Error on post-dispatch pass is isolated and preserves first-pass counts.
+        self.store.add_approved_notice({"m2": {}}, urgency="urgent", created_at=T0)
+        err_returns = iter([
+            {"reconciled": 0, "resent": 1, "waiting": 0, "exhausted": 0,
+             "raced": 0, "ended": 0, "refused": 0, "refused_other": 0},
+            RuntimeError("provider list down"),
+        ])
+
+        def fail_second(*args, **kwargs):
+            nxt = next(err_returns)
+            if isinstance(nxt, Exception):
+                raise nxt
+            return nxt
+
+        with mock.patch.object(worker, "reconcile_ambiguous", side_effect=fail_second):
+            report_err = worker._dispatch(
+                self.store, tenant_id=TENANT, adapter=wire, claimant="w1",
+                send_clock=T0, budget=SendBudget(SEND_BUDGET_SECONDS, clock=VirtualClock()),
+            )
+        self.assertEqual(report_err["reconcile"]["resent"], 1)
+        self.assertIn("RuntimeError: provider list down", report_err["reconcile"]["error"])
+
+        # Error on pre-release pass is also preserved alongside post-dispatch counts.
+        self.store.add_approved_notice({"m3": {}}, urgency="urgent", created_at=T0)
+        pre_err_returns = iter([
+            RuntimeError("pre pass failed"),
+            {"reconciled": 1, "resent": 0, "waiting": 0, "exhausted": 0,
+             "raced": 0, "ended": 0, "refused": 0, "refused_other": 0},
+        ])
+
+        def fail_first(*args, **kwargs):
+            nxt = next(pre_err_returns)
+            if isinstance(nxt, Exception):
+                raise nxt
+            return nxt
+
+        with mock.patch.object(worker, "reconcile_ambiguous", side_effect=fail_first):
+            report_pre_err = worker._dispatch(
+                self.store, tenant_id=TENANT, adapter=wire, claimant="w1",
+                send_clock=T0, budget=SendBudget(SEND_BUDGET_SECONDS, clock=VirtualClock()),
+            )
+        self.assertEqual(report_pre_err["reconcile"]["reconciled"], 1)
+        self.assertIn("RuntimeError: pre pass failed", report_pre_err["reconcile"]["error"])
+
+    def test_stranded_resume_newly_ambiguous_send_triggers_post_dispatch_reconcile(self):
+        """A stranded `dispatching` notice whose resumed send goes `outcome_ambiguous`
+        also reconciles on that same beat when the provider's list holds it."""
+        wire = AmbiguousWire(held=True)
+        stranded_at = T0 - timedelta(seconds=worker.SEND_UNKNOWN_SECONDS + 5)
+        nid, _ = self.store.add_stranded_notice({"s0": {}}, urgency="urgent", created_at=stranded_at)
+
+        report = worker._dispatch(
+            self.store, tenant_id=TENANT, adapter=wire, claimant="w1",
+            send_clock=T0, budget=SendBudget(SEND_BUDGET_SECONDS, clock=VirtualClock()),
+        )
+        [delivery] = [d for d in self.store.deliveries.values() if d["notice_id"] == nid]
+        self.assertEqual(delivery["state"], "dispatched", delivery)
+        self.assertEqual(report.get("reconcile", {}).get("reconciled"), 1, report)
 
 
 if __name__ == "__main__":

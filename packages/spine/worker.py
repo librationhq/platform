@@ -900,6 +900,34 @@ def _pending_items(conn, *, tenant_id: str,
         return [str(row[0]) for row in rows]
 
 
+#: Keys returned by `reconcile_ambiguous` for rows that LEFT `outcome_ambiguous`
+#: during the pass (so a second pass on the same beat cannot re-observe them).
+#: Standing keys (`waiting`, `exhausted`, `ended`, `refused`, `refused_other`)
+#: remain `outcome_ambiguous` and are re-observed by a post-dispatch pass.
+_RECONCILE_TRANSITIONAL = frozenset({"reconciled", "resent", "raced"})
+
+
+def _merge_reconcile(first: dict, second: dict) -> dict:
+    """Merge pre-release and post-dispatch `reconcile_ambiguous` results.
+
+    Transitional counts sum across the two passes; standing counts take the
+    authoritative end-of-beat value from `second` so rows that stayed
+    `outcome_ambiguous` are never double-counted; errors from either pass
+    are preserved under `"error"`.
+    """
+    merged = dict(first)
+    for key, val in second.items():
+        if key == "error":
+            merged["error"] = (
+                f"{merged['error']}; {val}" if "error" in merged else val
+            )
+        elif key in _RECONCILE_TRANSITIONAL:
+            merged[key] = merged.get(key, 0) + val
+        else:
+            merged[key] = val
+    return merged
+
+
 def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
               email_adapter=None,
               send_clock: datetime | None = None, budget=None) -> dict:
@@ -991,6 +1019,7 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     # and a refused high-priority item spends zero wire budget so lower bands
     # still proceed on the same beat.
     dispatched, refused, released = [], [], []
+    stranded_ambiguous: list[bool] = []
     over_budget = 0
 
     def _drive_stranded(nids):
@@ -1003,7 +1032,8 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
                                     send_clock=send_clock,
                                     unsendable=unsendable,
                                     epoch_refused=epoch_refused,
-                                    budget=budget, stranded=nids)
+                                    budget=budget, stranded=nids,
+                                    ambiguous_seen=stranded_ambiguous)
         except Exception as exc:  # noqa: BLE001 — the resume, never the release
             resumed.clear()
             resumed["error"] = f"{type(exc).__name__}: {exc}"
@@ -1092,6 +1122,21 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
                             if p == band])
         _drive_stranded([nid for p, nid in stranded_items if p is None])
         _drive_pending([(p, oid, nid) for p, oid, nid in pending if p is None])
+    # POST-DISPATCH RECONCILE (#945 with AC-10): if `_drive_pending` or
+    # `_drive_stranded` created any newly `outcome_ambiguous` row on this
+    # beat, run a second `reconcile_ambiguous` pass so provider-held sends
+    # reconcile and waiting sends report on the same beat. Gated on newly
+    # ambiguous sends so beats with none never repeat provider lookups or
+    # double-count standing rows.
+    if (any(isinstance(d, dict) and d.get("ambiguous") for d in dispatched)
+            or stranded_ambiguous):
+        try:
+            post_reconciled = reconcile_ambiguous(
+                conn, tenant_id=tenant_id, adapter=adapter,
+                email_adapter=email_adapter, now=send_clock)
+        except Exception as exc:  # noqa: BLE001 — the reconcile, never the beat
+            post_reconciled = {"error": f"{type(exc).__name__}: {exc}"}
+        reconciled = _merge_reconcile(reconciled, post_reconciled)
     # THE RIDE-BACK ASK'S SEND (2026-09-30; plan v3 §1.5c), after the
     # notices and in its own catch: at most `RATIFIED_PER_BEAT` approved
     # asks, each isolated, reported under `ride_back` only when non-zero.
@@ -1148,7 +1193,8 @@ def _resume_stranded(conn, *, tenant_id: str, adapter,
                      unsendable: dict | None = None,
                      epoch_refused: set | None = None, budget=None,
                      scan_only: bool = False,
-                     stranded: list[str] | None = None) -> dict | list:
+                     stranded: list[str] | None = None,
+                     ambiguous_seen: list[bool] | None = None) -> dict | list:
     """`resume_send` for every `dispatching` notice none of whose rows has
     moved for `SEND_UNKNOWN_SECONDS` — the notice a dead worker left mid
     fan-out, which `release_deferred` drives row by row but never
@@ -1215,9 +1261,9 @@ def _resume_stranded(conn, *, tenant_id: str, adapter,
             out["refused"] += 1
             continue
         try:
-            resume_send(conn, tenant_id=tenant_id, notice_id=notice_id,
-                        adapter=adapter, email_adapter=email_adapter,
-                        send_clock=send_clock, budget=budget)
+            res = resume_send(conn, tenant_id=tenant_id, notice_id=notice_id,
+                              adapter=adapter, email_adapter=email_adapter,
+                              send_clock=send_clock, budget=budget)
         except EpochStale:
             out["refused"] += 1
             continue
@@ -1225,6 +1271,9 @@ def _resume_stranded(conn, *, tenant_id: str, adapter,
             if "resume_send is for a stranded 'dispatching'" in str(exc):
                 continue  # another worker finished it first
             raise
+        if (ambiguous_seen is not None and isinstance(res, dict)
+                and res.get("ambiguous")):
+            ambiguous_seen.append(True)
         out["resumed"] += 1
     return out if any(out.values()) else {}
 
