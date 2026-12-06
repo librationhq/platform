@@ -542,10 +542,13 @@ def _is_implicated(actor_ref: str, implicated_refs) -> bool:
     seat = actor_ref.strip().casefold()
     if not seat:
         return False
-    return any(
-        isinstance(ref, str) and ref.strip().casefold() == seat
-        for ref in implicated_refs
-    )
+    for ref in implicated_refs:
+        if not isinstance(ref, str):
+            continue
+        norm = ref.strip().casefold()
+        if norm == seat:
+            return True
+    return False
 
 
 # ── THE ACTS ─────────────────────────────────────────────────────────────

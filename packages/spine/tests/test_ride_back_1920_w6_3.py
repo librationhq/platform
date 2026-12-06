@@ -50,7 +50,7 @@ RELEASE = "w6-3-ride-back-graph/v1"
 ENTRANCE = "entr-w6-3-alder-north"
 ENTRANCE_LABEL = "Alder Hall north entrance"
 MEMBER_REF = "rb-w6-3-member"
-PHONE = "+1-555-0192"
+PHONE = "+12025550192"
 PW = "meridian-sandbox"
 NOW = datetime(2026, 8, 1, 14, 0, tzinfo=timezone.utc)
 REASON = "the reporter can verify from the entrance whether the opener holds"
