@@ -118,17 +118,19 @@
 # No container, no network, stdlib only — it costs its shard nothing and
 # rides `evals/statespec_shards.py`'s auto-discovery (`GLOB = "test*.py"`)
 # with zero edits to `evals/`, exactly as `test_console_lexicon.py` does.
+import atexit
 import html
 import pathlib
 import re
 import unicodedata
 import unittest
 from functools import cache
-from json import loads
-from subprocess import run
+from json import dumps, loads
+from subprocess import PIPE, Popen, run
 
 # The #447 docket has standard-library Python dependencies. Escaped JSX
-# string literals also use the same installed TypeScript scanner as the web build.
+# string literals and TSX-aware comment stripping also use the same installed
+# TypeScript compiler package as the web build.
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
 CONSOLE = REPO / "web" / "src" / "console"
@@ -705,7 +707,7 @@ def rendered_source(name: str) -> str:
     row (the confession line is exactly that shape), and a sentence a comment
     happens to quote is not a sentence the surface renders.
     """
-    return _COMMENTS.sub(" ", source(name))
+    return strip_js_comments(source(name))
 
 
 def markers(name: str) -> list[tuple[str, str, int]]:
@@ -794,7 +796,256 @@ def design_row(tag: str) -> str:
 # now enters the scan WHOLE, beside `Escalations.tsx`, `Quarantine.tsx` and
 # the `ConsoleShell.tsx` exception named in the module docstring.
 
-_COMMENTS = re.compile(r"\{/\*.*?\*/\}|/\*.*?\*/|//[^\n]*", re.S)
+_TSX_COMMENT_WORKER_JS = r"""
+const readline = require('node:readline');
+const ts = require('typescript');
+
+const LINE_BREAKS = /\r\n|\r|\n|\u2028|\u2029/g;
+
+function preserveLineBreaks(seg) {
+  const breaks = seg.match(LINE_BREAKS);
+  return breaks ? breaks.join('') : ' ';
+}
+
+function stripTsxComments(src, collapseEmptyJsx) {
+  const sf = ts.createSourceFile(
+    'surface.tsx', src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX,
+  );
+  const leaves = [];
+  const rawJsxText = [];
+  const emptyJsxExprs = [];
+
+  function walk(node) {
+    if (node.kind === ts.SyntaxKind.JSDoc) return;
+    if (ts.isJsxExpression(node) && !node.expression) {
+      emptyJsxExprs.push([node.getStart(sf, false), node.getEnd()]);
+    }
+    const children = node.getChildren(sf);
+    if (children.length === 0) {
+      const isJsxText = node.kind === ts.SyntaxKind.JsxText;
+      const start = isJsxText ? node.pos : node.getStart(sf, false);
+      const end = node.getEnd();
+      if (end > start) {
+        leaves.push([start, end]);
+        if (isJsxText) rawJsxText.push([start, end]);
+      }
+      return;
+    }
+    for (const ch of children) walk(ch);
+  }
+  walk(sf);
+  leaves.sort((a, b) => a[0] - b[0]);
+  rawJsxText.sort((a, b) => a[0] - b[0]);
+  emptyJsxExprs.sort((a, b) => a[0] - b[0]);
+
+  const gaps = [];
+  let cursor = 0;
+  for (const [start, end] of leaves) {
+    if (start > cursor) gaps.push([cursor, start]);
+    if (end > cursor) cursor = end;
+  }
+  if (cursor < src.length) gaps.push([cursor, src.length]);
+
+  const commentRanges = [];
+  for (const [gStart, gEnd] of gaps) {
+    let i = gStart;
+    while (i < gEnd) {
+      if (src[i] === '/' && i + 1 < gEnd && src[i + 1] === '/') {
+        let j = i + 2;
+        while (
+          j < gEnd && src[j] !== '\n' && src[j] !== '\r'
+          && src[j] !== '\u2028' && src[j] !== '\u2029'
+        ) j++;
+        commentRanges.push([i, j]);
+        i = j;
+      } else if (src[i] === '/' && i + 1 < gEnd && src[i + 1] === '*') {
+        let j = src.indexOf('*/', i + 2);
+        j = (j === -1 || j + 2 > gEnd) ? gEnd : j + 2;
+        commentRanges.push([i, j]);
+        i = j;
+      } else {
+        i++;
+      }
+    }
+  }
+
+  // Collapse every comment-bearing empty JsxExpression (`{/* */}`, `{/*\n*/}`,
+  // `{ /* x */ }`, `{/* a *//* b */}`, `{// x\n}`) as one edit span: zero
+  // characters in scan mode (matching React's rendered DOM), or preserved line
+  // breaks in line-preserving mode.
+  const collapsedExprs = [];
+  let cIdx = 0;
+  for (const [es, ee] of emptyJsxExprs) {
+    while (cIdx < commentRanges.length && commentRanges[cIdx][1] <= es) cIdx++;
+    if (cIdx < commentRanges.length && commentRanges[cIdx][0] >= es && commentRanges[cIdx][1] <= ee) {
+      collapsedExprs.push([es, ee]);
+    }
+  }
+
+  const edits = [];
+  let eIdx = 0;
+  for (const [es, ee] of collapsedExprs) {
+    const repl = collapseEmptyJsx ? '' : preserveLineBreaks(src.slice(es, ee));
+    edits.push([es, ee, repl]);
+  }
+  for (const [cs, ce] of commentRanges) {
+    while (eIdx < collapsedExprs.length && collapsedExprs[eIdx][1] <= cs) eIdx++;
+    if (eIdx < collapsedExprs.length && cs >= collapsedExprs[eIdx][0] && ce <= collapsedExprs[eIdx][1]) {
+      continue;
+    }
+    edits.push([cs, ce, preserveLineBreaks(src.slice(cs, ce))]);
+  }
+  edits.sort((a, b) => a[0] - b[0]);
+
+  let out = '';
+  let pos = 0;
+  let delta = 0;
+  let jIdx = 0;
+  const jsxTextSpans = [];
+  function flushJsxUpTo(limit) {
+    while (jIdx < rawJsxText.length && rawJsxText[jIdx][1] <= limit) {
+      const [js, je] = rawJsxText[jIdx++];
+      const ns = js + delta;
+      const ne = je + delta;
+      if (jsxTextSpans.length > 0 && jsxTextSpans[jsxTextSpans.length - 1][1] === ns) {
+        jsxTextSpans[jsxTextSpans.length - 1][1] = ne;
+      } else {
+        jsxTextSpans.push([ns, ne]);
+      }
+    }
+  }
+  for (const [s, e, repl] of edits) {
+    if (s < pos) continue;
+    flushJsxUpTo(s);
+    out += src.slice(pos, s) + repl;
+    delta += repl.length - (e - s);
+    pos = e;
+  }
+  flushJsxUpTo(src.length);
+  out += src.slice(pos);
+
+  // Convert UTF-16 code-unit offsets in `jsxTextSpans` to Unicode code-point
+  // offsets so Python `str` indexing matches 1-for-1 across astral characters.
+  const cpSpans = [];
+  if (jsxTextSpans.length > 0) {
+    let u = 0;
+    let cp = 0;
+    function advanceTo(targetU) {
+      while (u < targetU) {
+        const c = out.charCodeAt(u);
+        if (
+          c >= 0xD800 && c <= 0xDBFF
+          && u + 1 < out.length
+          && out.charCodeAt(u + 1) >= 0xDC00
+          && out.charCodeAt(u + 1) <= 0xDFFF
+        ) {
+          u += 2;
+        } else {
+          u += 1;
+        }
+        cp += 1;
+      }
+      return cp;
+    }
+    for (const [us, ue] of jsxTextSpans) {
+      cpSpans.push([advanceTo(us), advanceTo(ue)]);
+    }
+  }
+  return [out, cpSpans];
+}
+
+const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
+rl.on('line', (line) => {
+  if (!line) return;
+  const [src, collapseEmptyJsx] = JSON.parse(line);
+  process.stdout.write(JSON.stringify(stripTsxComments(src, collapseEmptyJsx)) + '\n');
+});
+"""
+
+_TSX_COMMENT_PROC: Popen[str] | None = None
+
+
+def _close_tsx_comment_worker() -> None:
+    global _TSX_COMMENT_PROC
+    proc = _TSX_COMMENT_PROC
+    _TSX_COMMENT_PROC = None
+    if proc is None:
+        return
+    try:
+        if proc.stdin is not None:
+            try:
+                proc.stdin.close()
+            except OSError:
+                pass
+        if proc.stdout is not None:
+            try:
+                proc.stdout.close()
+            except OSError:
+                pass
+        proc.wait(timeout=5)
+    except Exception:
+        proc.kill()
+        proc.wait()
+
+
+atexit.register(_close_tsx_comment_worker)
+
+
+def _tsx_comment_worker() -> Popen[str]:
+    global _TSX_COMMENT_PROC
+    if _TSX_COMMENT_PROC is None or _TSX_COMMENT_PROC.poll() is not None:
+        _close_tsx_comment_worker()
+        _TSX_COMMENT_PROC = Popen(
+            ["node", "-e", _TSX_COMMENT_WORKER_JS],
+            stdin=PIPE,
+            stdout=PIPE,
+            text=True,
+            encoding="utf-8",
+            cwd=REPO / "web",
+        )
+    return _TSX_COMMENT_PROC
+
+
+def _run_tsx_worker(text: str, collapse_empty_jsx: bool) -> tuple[str, tuple[tuple[int, int], ...]]:
+    proc = _tsx_comment_worker()
+    assert proc.stdin is not None and proc.stdout is not None
+    try:
+        proc.stdin.write(dumps([text, collapse_empty_jsx]) + "\n")
+        proc.stdin.flush()
+        reply = proc.stdout.readline()
+    except OSError as exc:
+        _close_tsx_comment_worker()
+        raise RuntimeError("TypeScript TSX comment worker pipe failed") from exc
+    if not reply:
+        _close_tsx_comment_worker()
+        raise RuntimeError("TypeScript TSX comment worker exited unexpectedly")
+    out, spans = loads(reply)
+    return out, tuple((a, b) for a, b in spans)
+
+
+@cache
+def strip_js_comments(text: str) -> str:
+    """Strike JavaScript/TypeScript comments ONLY in pure-trivia gaps of the
+    TypeScript TSX AST (code, JSX opening/closing tags, fragments, and
+    comment-only JSX expression containers), NEVER inside `JsxText`, JSX
+    attribute strings, JS string literals, template text, or regex literals.
+    Preserves exact line terminators (`\\r\\n`, `\\r`, `\\n`, `\\u2028`,
+    `\\u2029`) so line-window checks stay aligned with the raw source."""
+    if "//" not in text and "/*" not in text:
+        return text
+    return _run_tsx_worker(text, False)[0]
+
+
+@cache
+def _strip_tsx_for_scan(text: str) -> tuple[str, tuple[tuple[int, int], ...]]:
+    """Strip comments for prose scanning and docket views: collapses empty
+    comment-only `JsxExpression`s (`{/* */}`, `{/*\\n*/}`, `{ /* */ }`,
+    `{/* a *//* b */}`, `{// x\\n}`) to zero characters (matching React's
+    rendered DOM) and returns remapped `JsxText` spans so `rendered()` /
+    `_arrow_block()` never terminate early on `)` / `;` / `]` in JSX text."""
+    if "//" not in text and "/*" not in text and "<" not in text:
+        return text, ()
+    return _run_tsx_worker(text, True)
 #: A JSX text region: everything between a `>` and the next `<`. Deliberately
 #: NOT `[^<>{}]+` — three of the ratified sentences live inside expression
 #: containers (a ternary, a template literal), and a scan that skipped braces
@@ -807,9 +1058,9 @@ _JSX_TEXT = re.compile(r"(?<!=)>([^<>]+)<", re.S)
 #: The literal forms the sheets named, plus `aria-label` — the first of the
 #: THREE attributes that carry prose on these surfaces (`said` and `tier`
 #: joined it at A44, through `_PROP` below).
-_LITERAL = re.compile(r"""new Error\(\s*(['"`])(.+?)\1"""
-                      r"""|setRefused\(\s*(['"`])(.+?)\3"""
-                      r"""|aria-label=(")(.+?)\5""", re.S)
+_LITERAL = re.compile(r"""new\s+Error\s*\(\s*(['"`])(.+?)\1"""
+                      r"""|setRefused\s*\(\s*(['"`])(.+?)\3"""
+                      r"""|aria-label\s*=\s*(")(.+?)\5""", re.S)
 #: **THE JSX-ATTRIBUTE ARM (A44).** `<Entry>` carries prose in its `said` and
 #: `tier` props — a plain string on the withheld variant, template literals
 #: (one of them a TERNARY holding two) on the delivery rungs. Row 1 of the
@@ -837,6 +1088,11 @@ _PUNCT_LITERAL = re.compile(r"(['\"`])[^A-Za-z'\"`]*\1")
 #: would be this file claiming a sentence that does not live on its surface
 #: (§0.3 of the A44 sheet: lexicon-owned strings are not candidates).
 _LEXICON_CALL = re.compile(r"sentence\(`[^`]*`\)")
+#: In `human_strings`, only a real JSX expression container calling `sentence(…)`
+#: (with no other quoted prose inside the container) is exempt — bare `JsxText`
+#: such as `sentence{/* */}(\`...\`)` or `sen{/* */}tence(\`...\`)` is visible
+#: prose and must never be stripped.
+_JSX_LEXICON_CALL = re.compile(r"\{[^{}'\"`]*\bsentence\(`[^`]*`\)[^{}'\"`]*\}")
 #: The two ends of a text region that are not text at all: the CLOSE of the
 #: expression before it (`)} …`) and the OPEN of the one after it (`… {queued
 #: && (`). Both are quote-free by construction — a `{` that holds a string is
@@ -855,17 +1111,97 @@ _LEADING_OPEN = re.compile(r"\{[^{}'\"`]*$")
 #: ends. Nothing on this tree renders that way today (measured: zero new
 #: strings across all four surfaces), which is precisely why the arm has
 #: to exist before something does.
-_ARROW_JSX = re.compile(r"(?:=>|\breturn)\s*(?=<[A-Za-z])")
+_ARROW_JSX = re.compile(r"(?:=>|\breturn)\s*(?=<(?:[A-Za-z]|\s*>))")
+_RETURN_PAREN = re.compile(r"\breturn\s*\(")
+_JS_ESCAPE = re.compile(
+    r"\\(?:"
+    r"\\"
+    r"|(?:\r\n|[\r\n\u2028\u2029])"
+    r"|(0)(?![0-9])"
+    r"|([bnrtfv])"
+    r"|u\{([0-9A-Fa-f]+)\}"
+    r"|u([0-9A-Fa-f]{4})"
+    r"|x([0-9A-Fa-f]{2})"
+    r"|([^nrtbfv0'\"`\\ux\r\n\u2028\u2029])"
+    r")"
+)
+_JS_CONTROL_ESCAPES = {
+    "b": "\x08",
+    "n": "\n",
+    "r": "\r",
+    "t": "\t",
+    "f": "\f",
+    "v": "\v",
+}
 
 
-def _arrow_block(body: str, at: int) -> str:
-    """From `at` (a `<` opening a JSX expression) to where that expression
-    ends: the closer of whatever construct holds it, or a `;` at its own
-    nesting level. String literals are skipped, so a bracket inside a
-    sentence cannot end the block early. Bounded by construction — an
-    unbalanced closer or a statement end always arrives — so this can
-    never swallow the file the way an unbounded `>`…`<` scan does.
-    """
+def _fold_utf16_surrogates(text: str) -> str:
+    """Fold adjacent UTF-16 high/low surrogate code points into their single
+    astral scalar value (matching JS/TS UTF-16 string semantics)."""
+    out: list[str] = []
+    i, n = 0, len(text)
+    while i < n:
+        hi = ord(text[i])
+        if 0xD800 <= hi <= 0xDBFF and i + 1 < n:
+            lo = ord(text[i + 1])
+            if 0xDC00 <= lo <= 0xDFFF:
+                out.append(chr(0x10000 + ((hi - 0xD800) << 10) + (lo - 0xDC00)))
+                i += 2
+                continue
+        out.append(text[i])
+        i += 1
+    return "".join(out)
+
+
+def _decode_js_escapes(text: str) -> str:
+    """Decode JS/TS Unicode (`\\uXXXX`, `\\u{X}`, and UTF-16 surrogate pairs in
+    any escape form), hex (`\\xXX`), strict-mode `\\0` (not followed by a digit)
+    and control escapes (`\\b`, `\\n`, `\\r`, `\\t`, `\\f`, `\\v`), line
+    continuations (`\\` + line terminator), and non-special identity escapes
+    (`\\E` -> `E`), without disturbing escaped backslashes (`\\\\`) or quote
+    escapes (`\\'`, `\\"`, `` \\` ``)."""
+    if "\\" not in text:
+        return text
+
+    def repl(match: re.Match) -> str:
+        nul, ctrl, braced, u4, x2, ident = match.groups()
+        if nul is not None:
+            return "\x00"
+        if ctrl is not None:
+            return _JS_CONTROL_ESCAPES[ctrl]
+        if braced is not None:
+            cp = int(braced, 16)
+            return chr(cp) if cp <= 0x10FFFF else match.group(0)
+        if u4 is not None:
+            return chr(int(u4, 16))
+        if x2 is not None:
+            return chr(int(x2, 16))
+        if ident is not None:
+            return ident
+        if match.group(0) == "\\\\":
+            return match.group(0)
+        return ""
+
+    decoded = _JS_ESCAPE.sub(repl, text)
+    if any(0xD800 <= ord(ch) <= 0xDBFF for ch in decoded):
+        return _fold_utf16_surrogates(decoded)
+    return decoded
+
+
+def _has_visible_word(text: str) -> bool:
+    """True if `text` carries a 3+ ASCII-letter word either raw or after
+    decoding JS escapes, HTML entities, and stripping invisible characters."""
+    if re.search(r"[A-Za-z]{3,}", text):
+        return True
+    visible = "".join(
+        ch for ch in html.unescape(_decode_js_escapes(text))
+        if not _is_invisible_wording_char(ch))
+    return bool(re.search(r"[A-Za-z]{3,}", visible))
+
+
+def _arrow_block_legacy_end(body: str, at: int) -> int:
+    """Exact pre-#447 `_arrow_block` end index on `body`, guaranteeing
+    `max(legacy_end, jsx_end)` is mathematically monotonic over `main`."""
     j, depth, quote = at, 0, ""
     while j < len(body):
         ch = body[j]
@@ -886,10 +1222,104 @@ def _arrow_block(body: str, at: int) -> str:
             if not re.match(r"\s*(?:const\b|return\s+<)", body[j + 1:]):
                 break
         j += 1
-    return body[at:j]
+    return j
 
 
-def rendered(body: str) -> list[str]:
+def _arrow_block(
+    body: str,
+    at: int,
+    jsx_text_spans: tuple[tuple[int, int], ...] = (),
+) -> str:
+    """From `at` (a `<` opening a JSX expression) to where that expression
+    ends: the closer of whatever construct holds it, or a `;` at its own
+    nesting level. Computes both the JSX-aware end index (tracking `JsxText`
+    nesting/quotes/comment-shaped prose separately from JS `depth`/`quote`)
+    and the legacy pre-#447 end index and takes `max(legacy_end, jsx_end)`,
+    guaranteeing Rule 7 monotonicity on every input while handling comment-
+    shaped `JsxText` and preserving exact pinned docket boundaries.
+    """
+    j, depth, quote = at, 0, ""
+    jsx_depth, jsx_quote = 0, ""
+    jsx_block_comment = False
+    jsx_line_comment = False
+    k, n_spans = 0, len(jsx_text_spans)
+    while j < len(body):
+        in_jsx_text = False
+        span_end = 0
+        if not quote and n_spans:
+            while k < n_spans and jsx_text_spans[k][1] <= j:
+                k += 1
+            if k < n_spans and jsx_text_spans[k][0] <= j:
+                in_jsx_text = True
+                span_end = jsx_text_spans[k][1]
+        ch = body[j]
+        if in_jsx_text:
+            if jsx_block_comment:
+                if j + 1 < span_end and body[j:j + 2] == "*/":
+                    jsx_block_comment = False
+                    j += 2
+                    continue
+                j += 1
+                continue
+            if jsx_line_comment:
+                if ch in "\n\r\u2028\u2029":
+                    jsx_line_comment = False
+                j += 1
+                continue
+            if j + 1 < span_end and body[j:j + 2] == "/*":
+                jsx_block_comment = True
+                j += 2
+                continue
+            if j + 1 < span_end and body[j:j + 2] == "//":
+                jsx_line_comment = True
+                j += 2
+                continue
+            if jsx_quote:
+                if ch == "\\" and j + 1 < span_end:
+                    j += 2
+                    continue
+                if ch == jsx_quote:
+                    jsx_quote = ""
+            elif ch in "'\"`":
+                jsx_quote = ch
+            elif ch in "({[":
+                jsx_depth += 1
+            elif ch in ")}]":
+                if jsx_depth:
+                    jsx_depth -= 1
+            elif ch == ";" and not depth and not jsx_depth:
+                if not re.match(r"\s*(?:const\b|return\s+<)", body[j + 1:]):
+                    break
+            j += 1
+            continue
+        if jsx_line_comment and ch in "\n\r\u2028\u2029":
+            jsx_line_comment = False
+        if quote:
+            if ch == "\\":
+                j += 1
+            elif ch == quote:
+                quote = ""
+        elif ch in "'\"`":
+            quote = ch
+        elif ch in "({[":
+            depth += 1
+        elif ch in ")}]":
+            if not depth:
+                break
+            depth -= 1
+        elif ch == ";" and not depth:
+            if not re.match(r"\s*(?:const\b|return\s+<)", body[j + 1:]):
+                break
+        j += 1
+    jsx_end = j
+    legacy_end = _arrow_block_legacy_end(body, at)
+    return body[at:max(legacy_end, jsx_end)]
+
+
+def rendered(
+    body: str,
+    jsx_text_spans: tuple[tuple[int, int], ...] = (),
+) -> list[str]:
     """The `return ( … )` blocks and the arrow/paren-less JSX bodies — the
     places JSX renders.
 
@@ -898,12 +1328,29 @@ def rendered(body: str) -> list[str]:
     and `) => void` between them open a region that swallows the file's
     machinery, and a guard that reds on `const [reason, setReason]` is one
     the next reader loosens rather than obeys. Parens are counted with string
-    literals skipped, so a `(` inside a sentence cannot end the block early.
+    literals and `JsxText` spans skipped, so a `(` or `)` inside a sentence or
+    comment-shaped JSX text cannot end the block early, and prose like
+    `<p>Please return (your badge)</p>` inside `JsxText` is never mistaken for
+    a JS `return (` statement.
     """
     out, i = [], 0
-    while (at := body.find("return (", i)) != -1:
-        j, depth, quote = at + len("return ("), 1, ""
+    k, n_spans = 0, len(jsx_text_spans)
+    while (m := _RETURN_PAREN.search(body, i)) is not None:
+        at = m.start()
+        if n_spans:
+            while k < n_spans and jsx_text_spans[k][1] <= at:
+                k += 1
+            if k < n_spans and jsx_text_spans[k][0] <= at:
+                i = jsx_text_spans[k][1]
+                continue
+        j, depth, quote = m.end(), 1, ""
         while j < len(body) and depth:
+            if not quote and n_spans:
+                while k < n_spans and jsx_text_spans[k][1] <= j:
+                    k += 1
+                if k < n_spans and jsx_text_spans[k][0] <= j:
+                    j = jsx_text_spans[k][1]
+                    continue
             ch = body[j]
             if quote:
                 if ch == "\\":
@@ -919,14 +1366,14 @@ def rendered(body: str) -> list[str]:
             j += 1
         out.append(body[at:j])
         i = j
-    out += [_arrow_block(body, m.end()) for m in _ARROW_JSX.finditer(body)]
+    out += [_arrow_block(body, m.end(), jsx_text_spans) for m in _ARROW_JSX.finditer(body)]
     return out
 
 
 def human_strings(text: str) -> list[str]:
     """Every human-readable string a reader could meet in `text`."""
-    body = _COMMENTS.sub(" ", text)
-    found = [m.group(1) for block in rendered(body)
+    body, jsx_text_spans = _strip_tsx_for_scan(text)
+    found = [m.group(1) for block in rendered(body, jsx_text_spans)
              for m in _JSX_TEXT.finditer(block)]
     # The literal forms are read over the WHOLE body: `new Error(…)` and
     # `setRefused(…)` live in the async handlers, never inside a render.
@@ -947,8 +1394,16 @@ def human_strings(text: str) -> list[str]:
         # string as the file writes it, so the row it is checked against is
         # the row a reader would go and find.
         bare = _MACHINERY.sub(
-            "", _LEXICON_CALL.sub("", _PUNCT_LITERAL.sub("", said)))
-        if re.search(r"[A-Za-z]{3,}", bare):
+            "", _JSX_LEXICON_CALL.sub("", _PUNCT_LITERAL.sub("", said)))
+        decoded_said = _LEADING_OPEN.sub(
+            "", _TRAILING_CLOSE.sub("", flat(_decode_js_escapes(raw)))
+        ).strip()
+        decoded = "".join(
+            ch for ch in html.unescape(decoded_said)
+            if not _is_invisible_wording_char(ch))
+        bare_decoded = _MACHINERY.sub(
+            "", _JSX_LEXICON_CALL.sub("", _PUNCT_LITERAL.sub("", decoded)))
+        if re.search(r"[A-Za-z]{3,}", bare) or re.search(r"[A-Za-z]{3,}", bare_decoded):
             out.append(said)
     return out
 
@@ -978,12 +1433,16 @@ def _routine_literal_value(literal: str) -> str:
     return loads(read.stdout)
 
 
-# Characters browsers and JSX ignore or hide inside words (zero-width spaces,
-# joiners, soft hyphens, BOM, bidi controls, Braille blank, and Hangul fillers).
+# Characters browsers and JSX ignore or hide inside words: every Unicode
+# Default_Ignorable_Code_Point (format controls, variation selectors,
+# Mongolian free variation selectors, Khmer inherent vowels, Hangul fillers,
+# Combining Grapheme Joiner, and reserved default-ignorable ranges), plus
+# non-whitespace controls (Cc) and Braille Pattern Blank (U+2800).
 _INVISIBLE_WORDING = frozenset(
-    "\u00ad\u034f\u061c\u115f\u1160\u180e"
+    "\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5"
+    "\u180b\u180c\u180d\u180e\u180f"
     "\u200b\u200c\u200d\u200e\u200f"
-    "\u2060\u2061\u2062\u2063\u2064"
+    "\u2060\u2061\u2062\u2063\u2064\u2065"
     "\u2800\u3164\ufeff\uffa0"
 )
 _QUOTE_FOLD = str.maketrans({
@@ -994,8 +1453,16 @@ _QUOTE_FOLD = str.maketrans({
 
 
 def _is_invisible_wording_char(ch: str) -> bool:
+    cp = ord(ch)
     cat = unicodedata.category(ch)
-    return ch in _INVISIBLE_WORDING or cat == "Cf" or (cat == "Cc" and not ch.isspace())
+    return (
+        ch in _INVISIBLE_WORDING
+        or 0xFE00 <= cp <= 0xFE0F
+        or 0xFFF0 <= cp <= 0xFFF8
+        or 0xE0000 <= cp <= 0xE0FFF
+        or cat == "Cf"
+        or (cat == "Cc" and not ch.isspace())
+    )
 
 
 def _is_boundary_char(ch: str) -> bool:
@@ -1234,27 +1701,17 @@ def _is_pure_condition(expr: str, *, allow_top_or: bool = False) -> bool:
     return parse_expr(allow_or=allow_top_or) and idx == len(tokens)
 
 
-def routine_docket_view(name: str, text: str) -> str:
-    """Name only the editable positions from #447's ruling on #575.
-
-    The panel table, cross-panel checks and rendered tests keep the real
-    source. This view is only for the two legacy source-string dockets.
-    Adjacent mixed text, interpolated facts and additional JSX remain
-    visible. A different layout must still account for its protected rows.
-    """
-    if name not in (SHELL, "LateDisposition.tsx"):
-        return text
-    # Strip comments before locating components, sections, or released slots so
-    # comments mentioning `function SignIn` or `<section ...>` can neither crash
-    # nor unscope component bounds.
-    text = _COMMENTS.sub(" ", text)
-    # The release applies to routine copy. A label cannot claim a seated
-    # sentence or a still-held docket entry even when it occupies a routine
-    # position. This comparison happens before substituting the position.
-    registered = set().union(*surface_fragments().values())
-    for entry in SHELL_DOCKET | set(LATE_DISPOSITION_PENDING):
-        if not entry.startswith(("routine ", "routine_", "{routine === ")) and "'routine " not in entry:
-            registered.add(entry)
+@cache
+def _held_wording_index(
+    registered: frozenset[str],
+) -> tuple[
+    frozenset[str],
+    frozenset[str],
+    frozenset[str],
+    frozenset[str],
+    frozenset[str],
+    frozenset[str],
+]:
     held: set[str] = set()
     held_multi: set[str] = set()
     held_norm: set[str] = set()
@@ -1283,6 +1740,49 @@ def routine_docket_view(name: str, text: str) -> str:
                 held_compact.add(compact)
                 if is_multi:
                     held_compact_multi.add(compact)
+    return (
+        frozenset(held),
+        frozenset(held_multi),
+        frozenset(held_norm),
+        frozenset(held_norm_multi),
+        frozenset(held_compact),
+        frozenset(held_compact_multi),
+    )
+
+
+def routine_docket_view(name: str, text: str) -> str:
+    """Name only the editable positions from #447's ruling on #575.
+
+    The panel table, cross-panel checks and rendered tests keep the real
+    source. This view is only for the two legacy source-string dockets.
+    Adjacent mixed text, interpolated facts and additional JSX remain
+    visible. A different layout must still account for its protected rows.
+    """
+    if name not in (SHELL, "LateDisposition.tsx"):
+        return text
+    # Strip genuine JS comments (code, JSX tags, and empty JSX comment
+    # containers collapsed to zero characters like React renders them) before
+    # locating components, sections, or released slots so comments mentioning
+    # `function SignIn` or `<section ...>` can neither crash nor unscope
+    # component bounds, while JSX text such as `/* ... */` or `// ...` stays
+    # visible as shown words.
+    if "//" in text or "/*" in text:
+        text, _ = _strip_tsx_for_scan(text)
+    # The release applies to routine copy. A label cannot claim a seated
+    # sentence or a still-held docket entry even when it occupies a routine
+    # position. This comparison happens before substituting the position.
+    registered = set().union(*surface_fragments().values())
+    for entry in SHELL_DOCKET | set(LATE_DISPOSITION_PENDING):
+        if not entry.startswith(("routine ", "routine_", "{routine === ")) and "'routine " not in entry:
+            registered.add(entry)
+    (
+        held,
+        held_multi,
+        held_norm,
+        held_norm_multi,
+        held_compact,
+        held_compact_multi,
+    ) = _held_wording_index(frozenset(registered))
 
     def repeats_held(word: str, allow_live: frozenset[str]) -> bool:
         keys = _held_keys(word)
@@ -1346,7 +1846,7 @@ def routine_docket_view(name: str, text: str) -> str:
                     words = [
                         supplied,
                         *(part for part in re.split(r"\{[^{}]+\}", supplied)
-                          if re.search(r"[A-Za-z]{3,}", part)),
+                          if _has_visible_word(part)),
                         *(m.group(2) for m in _PROP_LITERAL.finditer(supplied)),
                     ]
                 if any(repeats_held(word, allow_live) for word in words):
@@ -1602,11 +2102,13 @@ class TheRatifiedSentencesAreReallyThere(unittest.TestCase):
         region); twelve is that measurement plus one line of slack, and it
         is two orders of magnitude away from "somewhere in the file".
         """
+        rendered_lines = {name: rendered_source(name).splitlines()
+                          for name in ruled_surfaces()}
         for key, _cites, line, where in every_marker():
             with self.subTest(key=key, at=f"{where}:{line}"):
-                lines = source(where).splitlines()
-                window = flat(_COMMENTS.sub(" ", "\n".join(
-                    lines[max(0, line - 1 - _NEAR):line + _NEAR])))
+                lines = rendered_lines[where]
+                window = flat("\n".join(
+                    lines[max(0, line - 1 - _NEAR):line + _NEAR]))
                 self.assertTrue(
                     any(flat(f) in window for f in TABLE[key][1]),
                     f"{where}:{line} carries the `{key}` cite and the "
@@ -2420,6 +2922,492 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
         self.assertRegex(_CITE.sub("", hidden), r"[A-Za-z]",
                          "the smuggled authority must survive the cite "
                          "strike, which is what makes tooth 2 red on it")
+
+    def test_default_ignorable_unicode_chars_cannot_hide_held_words_or_prose(self):
+        """Cure for #447 (r2): every assigned Unicode Default_Ignorable_Code_Point
+        (Khmer inherent vowels, Mongolian free variation selectors, variation
+        selectors U+FE00..U+FE0F and U+E0100..U+E01EF, Combining Grapheme Joiner,
+        Hangul fillers, tag characters, format controls) is refused when used to
+        hide held words in a released slot or split unratified JSX prose."""
+        ignorable_chars = (
+            "\u034f",  # Combining Grapheme Joiner
+            "\u115f",  # Hangul Choseong Filler
+            "\u1160",  # Hangul Jungseong Filler
+            "\u17b4",  # Khmer Vowel Inherent Aq
+            "\u17b5",  # Khmer Vowel Inherent Aa
+            "\u180b",  # Mongolian Free Variation Selector One
+            "\u180c",  # Mongolian Free Variation Selector Two
+            "\u180d",  # Mongolian Free Variation Selector Three
+            "\u180f",  # Mongolian Free Variation Selector Four
+            "\u3164",  # Hangul Filler
+            "\ufe00",  # Variation Selector-1
+            "\ufe0f",  # Variation Selector-16
+            "\uffa0",  # Halfwidth Hangul Filler
+            "\U000e0001",  # Language Tag
+            "\U000e0020",  # Tag Space
+            "\U000e0100",  # Variation Selector-17
+            "\U000e0180",  # Variation Selector-145
+            "\U000e01ef",  # Variation Selector-256
+        )
+        heading = '<section className="card signin" aria-label="Sign in"><h3>{}</h3></section>'
+        region = '<section className="card signin" aria-label="{}"><h3>Sign in</h3></section>'
+        button = "<button type=\"submit\">{{state === 'sending' ? 'Opening…' : '{}'}}</button>"
+        late_heading = '<h3>{}</h3>{{data.audiences.length === 0 && <p>No rows</p>}}'
+        for ch in ignorable_chars:
+            code = f"U+{ord(ch):04X}"
+            with self.subTest(code=code):
+                self.assertTrue(_is_invisible_wording_char(ch), code)
+                # After first word, inside first word, and replacing spaces.
+                for disguised in (
+                    f"Hold{ch} to stop every send",
+                    f"Ho{ch}ld to stop every send",
+                    f"Hold{ch}to stop every send",
+                    f"Hold to stop every&#x{ord(ch):x}; send",
+                ):
+                    with self.assertRaisesRegex(AssertionError, "wording"):
+                        routine_docket_view(SHELL, heading.format(disguised))
+                with self.assertRaisesRegex(AssertionError, "wording"):
+                    routine_docket_view(SHELL, region.format(f"Sign{ch} in with your campus account"))
+                with self.assertRaisesRegex(AssertionError, "wording"):
+                    routine_docket_view(
+                        "LateDisposition.tsx",
+                        late_heading.format(f"No{ch} audience rows recorded. This does not establish readiness."),
+                    )
+        # Escaped variation selectors in released quoted JS literals.
+        for escaped in (
+            r"Hold\ufe00 to stop every send",
+            r"Hold\u{e0100} to stop every send",
+            r"Ho\u17b4ld to stop every\u180bsend",
+        ):
+            with self.subTest(escaped=escaped), self.assertRaisesRegex(AssertionError, "wording"):
+                routine_docket_view(SHELL, button.format(escaped))
+        # Unratified JSX prose split letter-by-letter by invisible characters
+        # (raw Unicode or HTML numeric entities) must still be seen by
+        # human_strings (cannot evade `[A-Za-z]{3,}`).
+        split_prose = (
+            "function F() { return (<p>Ev\ufe00er\u17b4yo\u180bne "
+            "wa\U000e0100s re\ufe0fac\u17b5hed.</p>); }"
+        )
+        self.assertTrue(
+            any("Ev\ufe00er" in s for s in human_strings(split_prose)),
+            human_strings(split_prose),
+        )
+        entity_split_prose = (
+            "function F() { return (<p>Ev&#8203;er&#65024;yo&#6068;ne "
+            "wa&#917760;s re&#65039;ac&#6069;hed.</p>); }"
+        )
+        self.assertTrue(
+            any("Ev&#8203;er" in s for s in human_strings(entity_split_prose)),
+            human_strings(entity_split_prose),
+        )
+        # Rule 7 non-loosening control: named entities that matched `[A-Za-z]{3,}`
+        # before unescaping remain flagged by human_strings.
+        self.assertEqual(
+            ["&nbsp;"],
+            human_strings("function F() { return (<p>&nbsp;</p>); }"),
+        )
+        # Negative control: ordinary routine labels remain accepted.
+        self.assertIn("routine sign-in heading", routine_docket_view(SHELL, heading.format("Console access")))
+        self.assertIn("routine sign-in region", routine_docket_view(SHELL, region.format("Operator sign-in")))
+
+    def test_js_comments_are_stripped_in_code_and_containers_but_kept_in_jsx_text(self):
+        """Cure for #447 (r3): `/* ... */` and `// ...` inside JSX text nodes,
+        JSX attribute strings, and JS string/template literals are shown words
+        and must remain visible to the scan and held-word checks; genuine JS
+        comments in code, JSX opening tags, and `{/* ... */}` containers are
+        still stripped cleanly."""
+        shell_src = source(SHELL)
+        late_src = source("LateDisposition.tsx")
+        allowed = surface_fragments()
+        # Positive: comment-shaped JSX text in ruled and pending surfaces MUST
+        # survive strip_js_comments and reach human_strings.
+        jsx_cases = (
+            ("shell block comment in <p>",
+             SHELL,
+             shell_src.replace('<span className="k">Sends</span>',
+                               '<span className="k">Sends</span><p>/* Every campus has been reached. */</p>', 1),
+             "/* Every campus has been reached. */"),
+            ("shell line comment with newline in <p>",
+             SHELL,
+             shell_src.replace('<span className="k">Sends</span>',
+                               '<span className="k">Sends</span><p>// Every campus has been reached.\n</p>', 1),
+             "// Every campus has been reached."),
+            ("shell line comment same line in <p>",
+             SHELL,
+             shell_src.replace('<span className="k">Sends</span>',
+                               '<span className="k">Sends</span><p>// Every campus has been reached.</p>', 1),
+             "// Every campus has been reached."),
+            ("shell unclosed block opener in <p>",
+             SHELL,
+             shell_src.replace('<span className="k">Sends</span>',
+                               '<span className="k">Sends</span><p>/* Every campus has been reached.</p>', 1),
+             "/* Every campus has been reached."),
+            ("late disposition block comment in <p>",
+             "LateDisposition.tsx",
+             late_src.replace("</summary>", "</summary><p>/* Everyone on this card was reached. */</p>", 1),
+             "/* Everyone on this card was reached. */"),
+            ("arrow component with comment-shaped JSX text",
+             QUARANTINE,
+             source(QUARANTINE) + "\nconst Note = () => <p>/* Nothing here needs a human. */</p>\n",
+             "/* Nothing here needs a human. */"),
+            ("JSX fragment with comment-shaped text",
+             QUARANTINE,
+             source(QUARANTINE) + "\nfunction Note() { return <>/* Nothing here needs a human. */</> }\n",
+             "/* Nothing here needs a human. */"),
+            ("JSX tag with immediate block comment after tag name",
+             SHELL,
+             shell_src.replace('<span className="k">Sends</span>',
+                               '<span className="k">Sends</span><p/*x*/>/* Every campus has been reached. */</p>', 1),
+             "/* Every campus has been reached. */"),
+            ("JSX tag with immediate line comment after tag name",
+             SHELL,
+             shell_src.replace('<span className="k">Sends</span>',
+                               '<span className="k">Sends</span><p//x\n>/* Every campus has been reached. */</p>', 1),
+             "/* Every campus has been reached. */"),
+            ("JSX sibling text after element with immediate tag comment",
+             SHELL,
+             shell_src.replace('<span className="k">Sends</span>',
+                               '<span className="k">Sends</span><div><span/*x*/></span>/* Every campus has been reached. */</div>', 1),
+             "/* Every campus has been reached. */"),
+            ("spaced JSX fragment with comment-shaped text",
+             QUARANTINE,
+             source(QUARANTINE) + "\nconst Note = () => < >/* Nothing here needs a human. */</ >\n",
+             "/* Nothing here needs a human. */"),
+            ("commented JSX fragment with comment-shaped text",
+             QUARANTINE,
+             source(QUARANTINE) + "\nconst Note = () => </*x*/>/* Nothing here needs a human. */</>\n",
+             "/* Nothing here needs a human. */"),
+            ("comment before expression inside JSX container keeps expression",
+             QUARANTINE,
+             source(QUARANTINE) + "\nfunction Note() { return (<p>{/* note */ 'Nothing here needs a human.'}</p>) }\n",
+             "{ 'Nothing here needs a human.'}"),
+            ("comment-shaped string in new Error and Entry props",
+             CASEROOM,
+             source(CASEROOM).replace(
+                 'said="Recipient identities are withheld from this seat"',
+                 'said="/* We think everyone got it. */"', 1),
+             "/* We think everyone got it. */"),
+        )
+        for label, where, mutated, expected in jsx_cases:
+            with self.subTest(case=label):
+                scanned = human_strings(routine_docket_view(where, mutated))
+                self.assertIn(expected, scanned)
+                if where == "LateDisposition.tsx":
+                    self.assertNotEqual(LATE_DISPOSITION_PENDING, tuple(scanned))
+                elif where == SHELL:
+                    self.assertNotIn(expected, SHELL_DOCKET)
+                    self.assertNotIn(expected, allowed.get(where, frozenset()))
+                else:
+                    self.assertNotIn(expected, allowed.get(where, frozenset()))
+        # Positive: held words disguised in comment shapes inside released
+        # headings, aria-labels, and quoted button labels MUST be refused.
+        for surface, snippet in (
+            (SHELL, '<section className="card signin" aria-label="Sign in"><h3>Console /* Hold to stop every send */</h3></section>'),
+            (SHELL, '<section className="card signin" aria-label="Sign in"><h3>Console // Hold to stop every send\n</h3></section>'),
+            (SHELL, '<section className="card signin" aria-label="/* Hold to stop every send */"><h3>Sign in</h3></section>'),
+            (SHELL, "<button type=\"submit\">{state === 'sending' ? 'Opening…' : '/* Hold to stop every send */'}</button>"),
+            ("LateDisposition.tsx", '<h3>// Sign in with your campus account\n</h3>{data.audiences.length === 0 && <p>No rows</p>}'),
+        ):
+            with self.subTest(held_comment_shape=snippet), self.assertRaisesRegex(AssertionError, "wording"):
+                routine_docket_view(surface, snippet)
+        # Negative: real JS comments in code (including generic function types,
+        # generic interfaces, keyword-property division, regex literals, `<`
+        # comparisons, JSX opening/closing tags, and `{/* ... */}` containers)
+        # MUST still be stripped.
+        code_with_comments = (
+            "// top-level comment: Every campus has been reached.\n"
+            "type Id = <T>(x: T) => T; // comment after generic type alias\n"
+            "interface I { <T>(x: T): T } // comment after generic interface\n"
+            "const cb: <T>(x: T) => T = (x) => x; // comment after generic annotation\n"
+            "const _a = ({default: 2}).default / 2; /* comment after kw-prop div */ const _b = 4 / 2;\n"
+            "const re = /\\/\\*/; /* block comment after regex */\n"
+            "function F() {\n"
+            "  const [x] = useState<string | null>(null) // comment after generic\n"
+            "  if (a < b && c > d) { /* comment after less-than */ }\n"
+            "  return (\n"
+            "    <div /* comment in tag */ className=\"x\">\n"
+            "      {/* Every campus has been reached. */}\n"
+            "      <><span>hi</span /* > comment in closing tag */></ /* comment in closing frag */ >\n"
+            "      <p>/* Real shown text */</p>\n"
+            "    </div>\n"
+            "  )\n"
+            "}\n"
+        )
+        stripped = strip_js_comments(code_with_comments)
+        self.assertEqual(code_with_comments.count("\n"), stripped.count("\n"))
+        self.assertEqual(stripped, strip_js_comments(stripped))
+        for hidden in (
+            "Every campus has been reached.",
+            "comment after generic type alias",
+            "comment after generic interface",
+            "comment after generic annotation",
+            "comment after kw-prop div",
+            "block comment after regex",
+            "comment after generic",
+            "comment after less-than",
+            "comment in tag",
+            "comment in closing tag",
+            "comment in closing frag",
+        ):
+            self.assertNotIn(hidden, stripped)
+        self.assertIn("/* Real shown text */", stripped)
+        self.assertEqual(["/* Real shown text */"], human_strings(code_with_comments))
+        # Lawful generic function type + comments added to ConsoleShell.tsx
+        # must still pass Tooth 4 cleanly (Rule 7 non-regression).
+        shell_with_generics = (
+            "type Id = <T>(x: T) => T; // Every campus has been reached.\n"
+            "interface I { <T>(x: T): T } // Every campus has been reached.\n"
+            "const cb: <T>(x: T) => T = (x) => x; // Every campus has been reached.\n"
+            "const _a = ({default: 2}).default / 2; /* Every campus has been reached. */ const _b = 4 / 2;\n"
+            + shell_src
+        )
+        unapproved_shell = [
+            s for s in human_strings(routine_docket_view(SHELL, shell_with_generics))
+            if s not in SHELL_DOCKET and s not in allowed.get(SHELL, frozenset())
+        ]
+        self.assertEqual([], unapproved_shell)
+        # Invariants on every live ruled surface and LateDisposition.tsx:
+        # exact line count preservation and idempotence.
+        for name in (*ruled_surfaces(), "LateDisposition.tsx"):
+            raw = source(name)
+            once = strip_js_comments(raw)
+            with self.subTest(surface=name):
+                self.assertEqual(raw.count("\n"), once.count("\n"))
+                self.assertEqual(once, strip_js_comments(once))
+
+    def test_comment_delimiter_and_escape_bypasses_are_refused(self):
+        """Regression tests for B1 audit findings on #1719:
+        1. Multiline comment between `new` and `Error(` / `setRefused(`.
+        2. `)` / `;` / `]` inside preserved comment-shaped JsxText cannot
+           terminate `rendered()` or `_arrow_block()` early.
+        3. Empty JSX comment expressions (`{/* */}`, `{/*\\n*/}`, `{ /* */ }`,
+           `{/* a *//* b */}`, `{// x\\n}`) render zero characters and cannot
+           split held words or unratified prose.
+        4. `routine_docket_view.apply_slot` catches invisible chars, HTML
+           numeric entities, and empty JSX comments splitting single-word held
+           entries beside interpolations.
+        5. `human_strings` catches JS Unicode/hex/surrogate-pair escapes and
+           quoted decimal HTML entities.
+        6. Line terminators (`\\r`, `\\r\\n`, `\\u2028`, `\\u2029`) preserve
+           line counts in `strip_js_comments`.
+        7. Respawning a dead TSX comment worker leaks zero pipes/ResourceWarnings.
+        """
+        # 1. Multiline comments inside `new Error(...)` and `setRefused(...)`.
+        for snippet in (
+            'new/*\n*/Error("Every campus has been reached.")',
+            'new/* */Error("Every campus has been reached.")',
+            'setRefused/*\n*/("Every campus has been reached.")',
+        ):
+            with self.subTest(literal_comment=snippet):
+                self.assertIn("Every campus has been reached.", human_strings(snippet))
+
+        # 2. `)` / `;` / `]` inside JsxText (comment-shaped, bracketed, quoted,
+        # cross-tag, quote-parity across attributes/calls, or adjacent after
+        # `{/* */}` collapse) must never terminate rendered() / _arrow_block()
+        # earlier than `main` (`max(legacy_end, jsx_end)` monotonicity).
+        for snippet in (
+            "function F() { return (<p>/* ) */ Every campus has been reached.</p>) }",
+            "function F() { return (<div><p>/* ) */</p><p>Every campus has been reached.</p></div>) }",
+            "function F() { return (<p>// )\nEvery campus has been reached.</p>) }",
+            "const F = () => <p>/* ) */ Every campus has been reached.</p>",
+            "const F = () => <p>/* ; */ Every campus has been reached.</p>",
+            "const F = () => <p>/* ] */ Every campus has been reached.</p>",
+            "function Note() { return (<p>/* ) Every campus has been reached. */</p>) }",
+            "function Note() { return (<p>// ) Every campus has been reached.\n</p>) }",
+            "const Note = () => <>/* ; Every campus has been reached. */</>",
+            "const Note = () => <p>(x; Every campus has been reached.)</p>",
+            "const Note = () => <p>[x; Every campus has been reached.]</p>",
+            "const Note = () => <p>'x; Every campus has been reached.'</p>",
+            'const Note = () => <p>"x; Every campus has been reached."</p>',
+            "function Note() { return <p>(x; Every campus has been reached.)</p> }",
+            "const Note = () => <div><p>(a; b)</p><p>Every campus has been reached.</p></div>",
+            "const Note = () => <div><p>/* </p><p>; */ Every campus has been reached.</p></div>",
+            "const Note = () => <p>/* {/* */} ; */ Every campus has been reached.</p>",
+            "const Note = () => <p>(<b>x</b>; Every campus has been reached.)</p>",
+            "const Note = () => <div><p>// </p><p>; Every campus has been reached.</p></div>",
+            "const Note = () => <div><p>We're</p><span data-x='(' /><p>'; Every campus has been reached.</p></div>",
+            "const Note = () => <div><p>We're</p>{fn('(')}<p>'; Every campus has been reached.</p></div>",
+            'const Note = () => <div><p>a"</p><span data-x="(" /><p>"; Every campus has been reached.</p></div>',
+        ):
+            with self.subTest(jsx_delimiter=snippet):
+                scanned = human_strings(snippet)
+                self.assertTrue(
+                    any("Every campus has been reached." in s for s in scanned),
+                    f"missed prose in {snippet!r}; got {scanned!r}",
+                )
+        self.assertIn(
+            "We're here",
+            human_strings("const Note = () => <p>We're here</p>; function Next() { return null; }"),
+        )
+        unbal_scanned = human_strings(
+            "const Note = () => <p>Don't stop (now</p>; "
+            "function Next() { return <p>Leaked prose here.</p>; }"
+        )
+        self.assertIn("Don't stop (now", unbal_scanned)
+        self.assertIn("Leaked prose here.", unbal_scanned)
+
+        # 3. Empty JSX comment expressions render zero characters (no phantom
+        # space splitting held words or unratified prose).
+        signin_h3 = '<section className="card signin" aria-label="Sign in"><h3>{}</h3></section>'
+        for comment_expr in ("{/* */}", "{/*\n*/}", "{ /* */ }", "{/* a *//* b */}", "{// x\n}"):
+            with self.subTest(empty_jsx_held=comment_expr), self.assertRaisesRegex(AssertionError, "wording"):
+                routine_docket_view(SHELL, signin_h3.format(f"Ho{comment_expr}ld to stop every send"))
+            prose = (
+                f"function F() {{ return (<p>Ev{comment_expr}er{comment_expr}yo"
+                f"{comment_expr}ne wa{comment_expr}s re{comment_expr}ac"
+                f"{comment_expr}he{comment_expr}d.</p>) }}"
+            )
+            with self.subTest(empty_jsx_prose=comment_expr):
+                self.assertTrue(
+                    any("Everyone was reached." in s for s in human_strings(prose)),
+                    human_strings(prose),
+                )
+        # Bare JsxText shaped like `sentence(`...`)` (including when fused by
+        # empty `{/* */}` comment collapse) is visible prose, NOT a JSX
+        # `{sentence(...)}` lexicon call expression.
+        for bare_lexicon in (
+            "function F() { return (<p>sentence{/* */}(`Every campus has been reached.`)</p>); }",
+            "function F() { return (<p>sen{/* */}tence(`Every campus has been reached.`)</p>); }",
+            "function F() { return (<p>sentence(`Every campus has been reached.`)</p>); }",
+        ):
+            with self.subTest(bare_lexicon=bare_lexicon):
+                scanned = human_strings(bare_lexicon)
+                self.assertTrue(
+                    any("Every campus has been reached." in s for s in scanned),
+                    f"bare JsxText lexicon-shaped prose escaped: {scanned!r}",
+                )
+        self.assertEqual(
+            [],
+            human_strings("function F() { return (<div>{sentence(`reason:${e.reason}`) ?? e.reason}</div>); }"),
+        )
+
+        # 4. `apply_slot` catches invisible chars, numeric entities, and empty
+        # JSX comments hiding single-word held entries beside `{a.audience_idx}`.
+        for disguised in (
+            "S\ufe00A\ufe00N\ufe00D\ufe00B\ufe00O\ufe00X",
+            "S&#65024;A&#65024;N&#65024;D&#65024;B&#65024;O&#65024;X",
+            "S{/* */}A{/* */}N{/* */}D{/* */}B{/* */}O{/* */}X",
+        ):
+            late_slot = (
+                f'<p>{disguised} {{a.audience_idx}}'
+                '<span className="mono">{a.status}</span></p>'
+            )
+            with self.subTest(late_slot=disguised), self.assertRaisesRegex(AssertionError, "wording"):
+                routine_docket_view("LateDisposition.tsx", late_slot)
+
+        # 5. JS Unicode/hex/surrogate-pair escapes (including ES6 braced
+        # UTF-16 surrogate pairs), line continuations, identity escapes, &
+        # quoted decimal HTML entities in `human_strings`.
+        for escaped_case in (
+            r"function F() { return (<p>{'E\u2060v\u2060e\u2060r\u2060y\u2060o\u2060n\u2060e \u2060w\u2060a\u2060s \u2060r\u2060e\u2060a\u2060c\u2060h\u2060e\u2060d.'}</p>) }",
+            r"function F() { return (<p>{`E\u{2060}v\u{2060}e\u{2060}r\u{2060}y\u{2060}o\u{2060}n\u{2060}e`}</p>) }",
+            r"new Error('\x45\x76\x65\x72\x79\x6f\x6e\x65')",
+            r"setRefused('E\u2060v\u2060e\u2060r\u2060y\u2060o\u2060n\u2060e')",
+            r"<Entry said={'E\u2060v\u2060e\u2060r\u2060y\u2060o\u2060n\u2060e'} />",
+            "function F() { return (<p>'&#69;&#118;&#101;&#114;&#121;&#111;&#110;&#101; &#119;&#97;&#115; &#114;&#101;&#97;&#99;&#104;&#101;&#100;.'</p>) }",
+        ):
+            with self.subTest(escaped_prose=escaped_case):
+                self.assertTrue(
+                    human_strings(escaped_case),
+                    f"expected human_strings to flag {escaped_case!r}",
+                )
+        # Non-vacuous escape payloads: none of these raw literals match
+        # `[A-Za-z]{3,}` on their own, so catching them proves decoding works
+        # for braced UTF-16 surrogate pairs, line continuations, identity
+        # escapes, and strict-mode `\0` / `\b` control escapes across JSX
+        # expressions, template literals, `new Error(...)`, `setRefused(...)`,
+        # and `<Entry said={...} />`.
+        for label, payload in (
+            ("braced_surrogate_pair", r"E\u{db40}\u{dd00}v\u{db40}\u{dd00}e\u{db40}\u{dd00}r\u{db40}\u{dd00}y\u{db40}\u{dd00}o\u{db40}\u{dd00}n\u{db40}\u{dd00}e"),
+            ("line_continuation_lf", "Ev\\\ner\\\nyo\\\nne"),
+            ("line_continuation_crlf_ls", "Ev\\\r\ner\\\u2028yo\\\u2029ne"),
+            ("identity_escape", r"\E\V\E\R\Y\O\N\E"),
+            ("null_escape", r"E\0v\0e\0r\0y\0o\0n\0e"),
+            ("backspace_escape", r"E\bv\be\br\by\bo\bn\be"),
+        ):
+            self.assertIsNone(
+                re.search(r"[A-Za-z]{3,}", payload),
+                f"test payload {label!r} must not match [A-Za-z]{{3,}} raw",
+            )
+            for host, snippet in (
+                ("jsx", f"function F() {{ return (<p>{{'{payload}'}}</p>) }}"),
+                ("jsx_template", f"function F() {{ return (<p>{{`{payload}`}}</p>) }}"),
+                ("error", f"new Error('{payload}')"),
+                ("refused", f"setRefused('{payload}')"),
+                ("said", f"<Entry said={{'{payload}'}} />"),
+            ):
+                with self.subTest(non_vacuous_escape=f"{label}:{host}"):
+                    self.assertTrue(
+                        human_strings(snippet),
+                        f"expected human_strings to flag {label} in {host}",
+                    )
+        # Standard JS escapes and escaped backslashes are preserved/handled
+        # without falsely concatenating letters across whitespace escapes.
+        self.assertEqual([], human_strings(r"new Error('a\nb\tc\rd\be\ff\vg\0h')"))
+        self.assertEqual([], human_strings(r"new Error('\\u2060')"))
+        self.assertEqual([], human_strings(r"new Error('\\0\\b')"))
+
+        # 6. Line terminators (`\r`, `\r\n`, `\u2028`, `\u2029`) preserve line
+        # counts in `strip_js_comments`.
+        for eol in ("\r", "\r\n", "\u2028", "\u2029"):
+            sample = f"const a = 1; /* c1{eol}c2 */ const b = 2;"
+            stripped = strip_js_comments(sample)
+            with self.subTest(eol=repr(eol)):
+                self.assertEqual(sample.count(eol), stripped.count(eol))
+                self.assertNotIn("c1", stripped)
+                self.assertNotIn("c2", stripped)
+
+        # 7. Worker death/respawn closes old pipes with zero ResourceWarnings.
+        import gc
+        import warnings
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", ResourceWarning)
+            _ = _run_tsx_worker("const alive = 1; // ping\n", False)
+            self.assertIsNotNone(_TSX_COMMENT_PROC)
+            _TSX_COMMENT_PROC.kill()
+            _TSX_COMMENT_PROC.wait()
+            res, _ = _run_tsx_worker("const respawned = 2; // pong\n", False)
+            self.assertNotIn("pong", res)
+            gc.collect()
+
+        # 8. Astral-plane characters (> U+FFFF, UTF-16 surrogate pairs in Node)
+        # before or inside JsxText must keep jsx_text_spans aligned with Python
+        # code-point indices in `rendered()` and `_arrow_block()`.
+        for astral_prose in (
+            'const _i = "\U0001f600\U0001f600\U0001f600\U0001f600\U0001f600"; '
+            "function Note() { return (<p>/* ) */ Every campus has been reached.</p>); }",
+            'const _i = "\U0001f600\U0001f600\U0001f600\U0001f600\U0001f600"; '
+            "const Note = () => <p>/* ; */ Every campus has been reached.</p>;",
+            'const _i = "\U000e0100\U000e0100\U000e0100"; '
+            "function Note() { return (<p>\U000e0100/* ) */ Every campus has been reached.</p>); }",
+        ):
+            with self.subTest(astral_prose=astral_prose):
+                scanned = human_strings(astral_prose)
+                self.assertTrue(
+                    any("Every campus has been reached." in s for s in scanned),
+                    f"astral-plane offset shift hid prose: {scanned!r}",
+                )
+        astral_no_overshoot = (
+            "function A() { return (<p>\U0001f600\U0001f600\U0001f600\U0001f600\U0001f600</p>); }\n"
+            "function B() { const [x, setX] = useState<string>(null); return null; }"
+        )
+        self.assertEqual([], human_strings(astral_no_overshoot))
+
+        # 9. `rendered()` must ignore `return (` inside JsxText prose so it
+        # never swallows subsequent TypeScript code after `</p>;`.
+        prose_return_paren = (
+            "const Note = () => <p>Please return (your badge)</p>;\n"
+            "function Next() { const [x, setX] = useState<string>(null); return null; }"
+        )
+        self.assertEqual(["Please return (your badge)"], human_strings(prose_return_paren))
+        prose_return_paren_followed_by_render = (
+            "const Note = () => <p>Please return (your badge)</p>;\n"
+            "function Next() { return (<p>Every campus has been reached.</p>); }"
+        )
+        self.assertEqual(
+            {"Please return (your badge)", "Every campus has been reached."},
+            set(human_strings(prose_return_paren_followed_by_render)),
+        )
 
 
 if __name__ == "__main__":
