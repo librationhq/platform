@@ -135,6 +135,9 @@ RE-MEASURED 2026-10-25 (EM-1 re-cut onto main, maker 6340: each of those
 two THIRTYs was true of its own tree, and the re-cut carries both routes)** (2026-11-22, issue #651: ~~THIRTY-ONE~~ THIRTY-TWO,
 re-measured by the same anchored count: **appeal-take-over** joins
 appeal-answer, a seat's own recorded act that makes an appeal its own)
+(2026-11-30, issue #546: ~~THIRTY-TWO~~ THIRTY-THREE, re-measured by the
+same anchored count: **reroute** joins route, a named operator moving a
+confidently routed card nobody has acknowledged to another desk)
 (by counting `^@router.post(` lines,
 anchored — an unanchored grep also catches this docstring's own prose
 mentions of the decorator and misleads; a number is measured or it is
@@ -266,7 +269,7 @@ from packages.spine.escalation import (
     read_stale_tasks, resolve_stale_task)
 from packages.spine.paging import acknowledge_page, page_addressed_to
 from packages.spine.notify.templates import PersonDataInNotice, render_body
-from packages.spine.route.apply import override
+from packages.spine.route.apply import override, reroute
 from packages.spine.triage.release import (
     ATTEMPT_WITHOUT_REASON, confirm_handoff, record_contact_attempt)
 from packages.spine.triage.ratify import (
@@ -1385,7 +1388,8 @@ def console_route_card_manually(
     since §5.2 landed: it refuses a blank reason, refuses an unnamed
     actor, and is the ONE place in that module sealing `{"type": "human"}`
     rather than `system_job`, because there a person decided. It had no
-    caller. This is it.
+    caller. This is it. (Since issue #546 `reroute` seals a human too,
+    with its own `{"type": "human"}`, behind `/reroute` below.)
 
     **WHY IT LANDS WITH THE TRIAGE EXITS RATHER THAN LATER.** A door put
     the question exactly right: the ratify arc's own SUCCESS path can end
@@ -1418,6 +1422,59 @@ def console_route_card_manually(
                                 detail=_a_refusal(exc)) from None
     return {"routed": "manual", "card_id": str(card_id),
             "owner_ref": body.owner_ref}
+
+
+class RerouteIn(BaseModel):
+    """The desk change's two facts: the new desk and the reason. The
+    operator is the session's witnessed seat, never the body's
+    (`extra="forbid"` → 422)."""
+    model_config = ConfigDict(extra="forbid")
+    owner_ref: str = Field(min_length=1, max_length=200)
+    reason: str = Field(min_length=1, max_length=512)
+    _text = field_validator("owner_ref", "reason")(storable_text)
+
+
+@router.post("/cards/{card_id}/reroute")
+def console_reroute_card(
+    card_id: uuid.UUID, body: RerouteIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """**ISSUE #546: A NAMED OPERATOR MOVES UNACKNOWLEDGED WORK TO ANOTHER
+    DESK.** `/route` above answers only a card in `routing_exception`; a
+    card the graph routed confidently to the wrong desk had no door, and
+    its notice and its record went on naming that desk. This is the door:
+    `route/apply.py::reroute`, which says what moves (the route seal, in
+    this seat's name; the card's draft notices) and what does not (the
+    clock sealed at routing, the work-order packet's locations, any signed
+    or sent notice).
+
+    The refusals: no session → 401; an unknown field, a blank desk or a
+    blank reason → 422 at the model, and a reason with nothing visible in
+    it → 422 before any connection opens; a card this seat cannot see →
+    404, the flat miss; everything `reroute` refuses → 409 with its
+    sentence, nothing written: a card not at `(active, owner_assigned)`,
+    one with a person's live assignment, a desk the release in force does
+    not hold as a duty seat, and the desk the card is already on.
+    """
+    if not has_visible_character(body.reason):
+        raise HTTPException(
+            status_code=422,
+            detail="a desk change needs a reason with something visible "
+                   "in it. Nothing was written.")
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        try:
+            moved = reroute(conn, tenant_id=tenant_id, card_id=str(card_id),
+                            owner_ref=body.owner_ref,
+                            actor_ref=operator.handle, reason=body.reason)
+        except LookupError:
+            raise HTTPException(status_code=404, detail=_FLAT_MISS) from None
+        except (ValueError, psycopg.errors.IntegrityError) as exc:
+            raise HTTPException(status_code=409,
+                                detail=_a_refusal(exc)) from None
+    return {"rerouted": True, "card_id": str(card_id),
+            "owner_ref": body.owner_ref, "rerouted_by": operator.handle,
+            "notices_moved": moved}
 
 
 @router.post("/cards/{card_id}/not-campus")

@@ -29,7 +29,8 @@ import dataclasses
 import json
 
 from packages.spine.reasons import has_visible_character
-from packages.spine.route.resolve import Assignment, RoutingException, resolve
+from packages.spine.route.resolve import (
+    Assignment, RoutingException, _release_in_force, resolve)
 from packages.spine.statespec.model import (
     Aud, Base, CardState, INTERNAL_ACTIONS, NOTICE_IN_FLIGHT, Notice,
     NoticeObj, OVERLAY_LIVE, Overlay, Protect, Resolve, REFINEMENT,
@@ -793,3 +794,142 @@ def override(conn, *, tenant_id: str, card_id: str, owner_ref: str,
     }
     commit_action(conn, tenant_id, card_id, "manual_route", payload,
             expect_base="routing_exception")
+
+
+#: What the reroute seal carries over from the route seal it supersedes,
+#: when that seal has it. The NEWEST `route.resolved` is what three readers
+#: take: the stale arm's `ack_deadline` (`escalation.py`), the work-order
+#: packet's `reached`, `unknown_entities` and `graph_release`
+#: (`workorder/store.py::compose_packet`), and the reporter's receipt's
+#: `owner_ref`. Only the last is meant to change.
+REROUTE_CARRIED_KEYS = ("ack_deadline", "reached", "unknown_entities",
+                        "graph_release")
+
+#: The person-assignment states that keep a card's desk where it is.
+_LIVE_ASSIGNMENT_STATES = ("assigned", "assignee_acknowledged")
+
+
+def reroute(conn, *, tenant_id: str, card_id: str, owner_ref: str,
+            actor_ref: str, reason: str) -> list[str]:
+    """Issue #546: a named operator moves a routed card that nobody has
+    acknowledged to another desk, with a typed reason. Returns the ids of
+    the notices whose owner moved.
+
+    ONE TRANSACTION, under the card's lock (`FOR NO KEY UPDATE`, the
+    strength `commit_action` takes; `assign_card` reads the card `FOR SHARE`
+    and `acknowledge` `FOR UPDATE`, so neither commits under it):
+
+      * the card must stand at `(active, owner_assigned)`: the statespec's
+        `reroute` guard and the engine's compare-and-swap, never a second
+        spelling of them here. A triaged, an excepted, an acknowledged or a
+        closed card is refused and nothing is written;
+      * the card must carry NO live person assignment, read under that
+        lock. An acknowledged one is someone working (ruling 245 keeps
+        that refusal), and the manual route can open the resolve track
+        above one (#931), so the tuple alone cannot refuse it. An
+        unacknowledged one is refused too: the person-level reassign is
+        the act that moves a person, and a desk change under them would
+        leave them assigned to another desk's card;
+      * the new desk must be a `duty_seat` the release in force shows
+        through `graph.nodes` (this campus, never a conjecture), and not
+        the desk the card is on;
+      * the seal is `route.resolved` in the operator's name, with the
+        reason stored as `override` stores its own (`override_reason`), the
+        desk it left (`rerouted_from`), and `REROUTE_CARRIED_KEYS` copied
+        from the seal it supersedes: the clock sealed at routing is kept
+        (a card already overdue stays overdue) and the work-order packet
+        composed after it holds the same locations. It seals no
+        `issue_class`: an operator naming a desk has not named a class;
+      * the card's notices that are still drafts (`draft`,
+        `pending_approval`) name the new desk. A notice a named human has
+        signed, or one sent, keeps the desk it was signed under.
+    """
+    if not has_visible_character(reason):
+        raise ValueError(
+            "a desk change needs a recorded reason, and a reason with "
+            "nothing visible in it is not one. Nothing was written.")
+    if not has_visible_character(actor_ref):
+        raise ValueError(
+            "a desk change needs a named human: the record must say who "
+            "moved the card. Nothing was written.")
+    if not has_visible_character(owner_ref):
+        raise ValueError(
+            "a desk change places the card on a named desk, and a blank "
+            "one names nobody. Nothing was written.")
+
+    def seal(_before):
+        # Called by the engine under the card's lock, after its guard and
+        # compare-and-swap have admitted the card; a refusal raised here
+        # writes nothing.
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT state FROM spine.assignment_states "
+                "WHERE tenant_id = %s AND card_id = %s AND state = ANY(%s) "
+                "ORDER BY (state = 'assignee_acknowledged') DESC LIMIT 1",
+                (tenant_id, card_id, list(_LIVE_ASSIGNMENT_STATES)))
+            live = cur.fetchone()
+            if live is not None:
+                raise ValueError(
+                    "this card's work was acknowledged by a person, so its "
+                    "desk stays where it is. Nothing was written."
+                    if live[0] == "assignee_acknowledged" else
+                    "this card's work is assigned to a person who has not "
+                    "answered yet; move that assignment with the "
+                    "person-level reassign, not the desk. Nothing was "
+                    "written.")
+            cur.execute(
+                "SELECT payload FROM spine.event_staging "
+                "WHERE tenant_id = %s AND card_id = %s "
+                "AND literal = 'route.resolved' "
+                "ORDER BY created_at DESC, staging_seq DESC LIMIT 1",
+                (tenant_id, card_id))
+            row = cur.fetchone()
+            if row is None:
+                raise ValueError(
+                    "this card carries no route seal to move from. Nothing "
+                    "was written.")
+            prior = row[0]
+            if prior.get("owner_ref") == owner_ref:
+                raise ValueError(
+                    "the card is already on that desk. Nothing was written.")
+            release, _ontology = _release_in_force(cur, tenant_id)
+            cur.execute(
+                "SELECT 1 FROM graph.nodes WHERE tenant_id = %s "
+                "AND release_id = %s AND node_id = %s "
+                "AND node_type = 'duty_seat'",
+                (tenant_id, release, owner_ref))
+            if cur.fetchone() is None:
+                raise ValueError(
+                    "the desk named is not a duty seat of this campus's "
+                    "graph release in force. Nothing was written.")
+        return {
+            "owner_ref": owner_ref,
+            "override_reason": reason,
+            "rerouted_from": prior.get("owner_ref"),
+            **{key: prior[key] for key in REROUTE_CARRIED_KEYS
+               if key in prior},
+            # Its OWN `"human"`, no builder shared with `override`: the
+            # census in `test_human_act_actor.py` counts them, and a shared
+            # builder would hide this second human act from that count.
+            "_actor": {"type": "human", "ref": actor_ref},
+        }
+
+    with conn.transaction():
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            cur.execute("SELECT 1 FROM spine.cards WHERE tenant_id = %s "
+                        "AND card_id = %s FOR NO KEY UPDATE",
+                        (tenant_id, card_id))
+            if cur.fetchone() is None:
+                raise LookupError(
+                    "no card with that id is readable in this tenant")
+        commit_action(conn, tenant_id, card_id, "reroute", seal,
+                      expect_base="active", expect_resolve="owner_assigned")
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.notices SET owner_ref = %s "
+                "WHERE tenant_id = %s AND card_id = %s "
+                "AND state IN ('draft', 'pending_approval') "
+                "RETURNING notice_id",
+                (owner_ref, tenant_id, card_id))
+            return sorted(str(n) for (n,) in cur.fetchall())

@@ -269,7 +269,12 @@ HUMAN_ACTOR_SITES = {
     "notify/restore_reach.py": (1, ("restore_reach.resolved",)),
     # ONE mention (`actor_type: str = "human"`), FIVE literals, derived.
     "notify/lifecycle.py": (1, _LIFECYCLE_LITERALS),
-    "route/apply.py": (1, ("route.resolved",)),
+    # ~~"route/apply.py": (1, ("route.resolved",)),~~ — TWO since issue
+    # #546 (2026-11-30): `reroute` seals `route.resolved` in the operator's
+    # own name from its OWN `"human"` (no builder shared with `override`),
+    # and this is the second tooth's answer. The literal is the one
+    # `override` already seals, so the classification is unchanged.
+    "route/apply.py": (2, ("route.resolved",)),
     # THE PIN'S SECOND TOOTH FIRED, AND THIS IS THE ANSWER IT DEMANDED.
     # `fold.py` held `claim.ratified` out of HUMAN_ACT_LITERALS because no
     # producer existed and its payload shape was unspecified; THE THIRTEENTH
