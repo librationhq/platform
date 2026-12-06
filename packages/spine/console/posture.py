@@ -28,11 +28,11 @@ the one thing a freshly-thrown switch must never say back to the human who
 threw it.
 
 **AND SINCE ARC-ε IT CARRIES ONE FACT THAT IS NOT THE FENCE'S: THE LAST
-BEAT** (§11-A38, founder ruling C3-4). It is read in its own statement, from
-`spine.tenants.last_beat_at` (0098), and it is deliberately NOT folded into
-the fence expression below — see `read_send_posture`. It rides this model
-because this is the seat's standing readout of whether bytes can move, and
-`open` is half an answer on a campus whose worker is not running.
+BEAT** (§11-A38, founder ruling C3-4). It is read in its own `LEFT JOIN
+LATERAL` leg from `spine.tenants.last_beat_at` (0098), and it is deliberately
+NOT folded into `_FENCE` below — see `_POSTURE` and `read_send_posture`. It
+rides this model because this is the seat's standing readout of whether bytes
+can move, and `open` is half an answer on a campus whose worker is not running.
 
 The fence (`notify/send.py:186-192` — `_move`'s `freeze_legs`; the cite
 read `:161-167` until 2026-08-21, when the re-door's freeze F7 measured it
@@ -120,47 +120,84 @@ _FENCE = (
 #: between two different throws the human-meaningful order is the clock.
 #: Inside one transaction the clock is a constant and this key is the whole
 #: answer.
-_EPISODE = """
-SELECT actor_ref, reason, at
-FROM spine.send_freeze_episodes
-WHERE scope = %(s)s
-  AND action = 'frozen'
-  AND (%(s)s = 'global' OR tenant_id = %(t)s)
-ORDER BY at DESC, episode_seq DESC
-LIMIT 1
-"""
-# ponytail: still no index, and 0083's own note is why — an episode is written
-# once per human throw, never per send. This is the first READ of the table;
-# when a campus has enough episodes for a seq scan to show up in the rail's
-# latency, add (tenant_id, at) as 0083 already prescribes.
-
-#: **THE EPISODE IN WHICH THIS CAMPUS'S OWN SWITCH TOOK ITS PRESENT POSITION**
-#: (issue 941, slice 0b-1): its latest `frozen` episode while the campus is
-#: frozen, its latest `unfrozen` one otherwise, whatever the platform's
-#: switch says. It is an IDENTITY, the console's key for her unsent reasons,
-#: and it never names a human, so it does not follow `_EPISODE`'s law.
+#: **ALL FOUR LEGS IN ONE STATEMENT, SO ONE MVCC SNAPSHOT (#1188).**
+#: Previously `read_send_posture` ran four separate statements on an autocommit
+#: connection (`_FENCE`, `last_beat_at`, `_CAMPUS_EPISODE`, `_EPISODE`), so
+#: each took its own snapshot: a colleague lifting freeze one and throwing
+#: freeze two between `_CAMPUS_EPISODE` and `_EPISODE` produced one answer
+#: that showed freeze two's human and reason while keying her unsent lift words
+#: to freeze one.
 #:
-#: **`episode_seq DESC` ALONE, AND NOT `at` FIRST.** For one campus 0083's
-#: AFTER trigger draws the sequence value while `set_freeze`'s upsert holds
-#: that campus's switch row, which it keeps until COMMIT, so the campus's
-#: episodes' sequence order is their commit order. `at` is the transaction's
-#: START: a lift that began before another seat's lift and throw, and
-#: committed after them, has the smaller `at`, and it is still the lift that
-#: put the switch where it stands. `_EPISODE` orders by the clock first
-#: because between two throws the clock is the human's order; here the one
-#: question is which act the switch's present position belongs to.
+#: Folding the four legs into one `WITH fence AS (SELECT {_FENCE}) ... LEFT
+#: JOIN LATERAL (...)` statement fixes #1188 without opening a transaction — so
+#: it holds one PostgreSQL MVCC snapshot on autocommit connections AND inside
+#: an already-open `READ COMMITTED` caller transaction alike, while keeping
+#: `_FENCE` verbatim in its own CTE (never folding `last_beat_at` or episodes
+#: into the fence predicate).
 #:
-#: The tenant predicate is in the WHERE, as everywhere in this file (RLS does
-#: not bind as `postgres`). The id is served, never `episode_seq`: the
-#: sequence is global across campuses (0093), so serving it would tell a
-#: campus's seats how many switch writes the rest of the platform made.
-_CAMPUS_EPISODE = """
-SELECT episode_id::text
-FROM spine.send_freeze_episodes
-WHERE scope = 'tenant' AND tenant_id = %(t)s AND action = %(a)s
-ORDER BY episode_seq DESC
-LIMIT 1
+#: Every `LEFT JOIN LATERAL` leg carries explicit `tenant_id = %(t)s` (RLS does
+#: not bind as `postgres`) and `LIMIT 1`, so `fence` (always 1 row) always
+#: produces exactly 1 output row even when the campus row or episode row is
+#: absent:
+#:   * `beat` — `spine.tenants.last_beat_at` (0098); missing campus row reads
+#:     the same `NULL` as an unbeaten one (*no heartbeat recorded*).
+#:   * `campus_ep` — the episode in which THIS campus's own switch took its
+#:     present position (issue 941, slice 0b-1): latest `frozen` episode while
+#:     `frozen_for_campus`, latest `unfrozen` one otherwise, whatever the
+#:     platform's switch says. **`episode_seq DESC` ALONE, AND NOT `at` FIRST**:
+#:     for one campus 0083's AFTER trigger draws `episode_seq` while
+#:     `set_freeze`'s upsert holds that campus's switch row until COMMIT, so
+#:     sequence order is commit order, whereas `at` is transaction START. The
+#:     `episode_id` is served, never `episode_seq` (which is global across
+#:     campuses, 0093).
+#:   * `shown_ep` — the latest `frozen` episode of the wider active scope
+#:     (`global` when `frozen_globally`, else `tenant`), empty when sends are
+#:     open. **`at DESC, episode_seq DESC`**, preserving `_EPISODE`'s law above.
+_POSTURE = f"""
+WITH fence AS (
+    SELECT {_FENCE}
+)
+SELECT
+    fence.frozen_globally,
+    fence.frozen_for_campus,
+    beat.last_beat_at,
+    campus_ep.campus_episode,
+    shown_ep.actor_ref,
+    shown_ep.reason,
+    shown_ep.at
+FROM fence
+LEFT JOIN LATERAL (
+    SELECT t.last_beat_at
+    FROM spine.tenants t
+    WHERE t.tenant_id = %(t)s
+    LIMIT 1
+) beat ON true
+LEFT JOIN LATERAL (
+    SELECT e.episode_id::text AS campus_episode
+    FROM spine.send_freeze_episodes e
+    WHERE e.scope = 'tenant'
+      AND e.tenant_id = %(t)s
+      AND e.action = CASE WHEN fence.frozen_for_campus
+                          THEN 'frozen' ELSE 'unfrozen' END
+    ORDER BY episode_seq DESC
+    LIMIT 1
+) campus_ep ON true
+LEFT JOIN LATERAL (
+    SELECT e.actor_ref, e.reason, e.at
+    FROM spine.send_freeze_episodes e
+    WHERE (fence.frozen_globally OR fence.frozen_for_campus)
+      AND e.scope = CASE WHEN fence.frozen_globally
+                         THEN 'global' ELSE 'tenant' END
+      AND e.action = 'frozen'
+      AND (fence.frozen_globally OR e.tenant_id = %(t)s)
+    ORDER BY at DESC, episode_seq DESC
+    LIMIT 1
+) shown_ep ON true
 """
+# ponytail: still no index on send_freeze_episodes, and 0083's own note is why
+# — an episode is written once per human throw, never per send. When a campus
+# has enough episodes for a seq scan to show up in the rail's latency, add
+# (tenant_id, at) as 0083 already prescribes.
 
 
 class SendPosture(BaseModel):
@@ -245,56 +282,45 @@ class SendPosture(BaseModel):
 
 
 def read_send_posture(conn, *, tenant_id: str) -> SendPosture:
-    """The `Sends` row's whole truth. Read-only; opens no transaction."""
+    """The `Sends` row's whole truth from one snapshot. Read-only; opens no
+    transaction."""
     with conn.cursor() as cur:
-        cur.execute(f"SELECT {_FENCE}", {"t": tenant_id})
-        frozen_globally, frozen_for_campus = cur.fetchone()
-        # **A SEPARATE STATEMENT, AND THAT IS THE POINT.** `_FENCE` exists to
-        # reproduce the fence's predicate and nothing else — the drift
-        # witness extracts `notify/send.py`'s own legs and asserts the two
-        # ANSWER alike at every step — and the heartbeat is not the fence's
-        # business: putting a liveness column inside the predicate that
-        # decides whether bytes may move is exactly the "two readings of one
-        # switch" this file's header refuses. One extra primary-key lookup,
-        # and the fence's expression stays the fence's.
-        cur.execute("SELECT last_beat_at FROM spine.tenants "
-                    "WHERE tenant_id = %(t)s", {"t": tenant_id})
-        beat = cur.fetchone()
-        # Fetched whatever the switches say, open included: an id the console
-        # keys her words by and never renders (`_CAMPUS_EPISODE`).
-        cur.execute(_CAMPUS_EPISODE, {
-            "t": tenant_id,
-            "a": "frozen" if frozen_for_campus else "unfrozen"})
-        episode = cur.fetchone()
-        posture = SendPosture(
-            sends_open=not frozen_globally and not frozen_for_campus,
-            frozen_globally=frozen_globally,
-            frozen_for_campus=frozen_for_campus,
-            # **A MISSING CAMPUS ROW READS THE SAME AS AN UNBEATEN ONE, and
-            # that is not a swallowed error.** `spine.tenants` is FORCE-RLS'd
-            # on `spine.current_tenant()`, so a session whose GUC does not
-            # match reads NO row here — the same silent zero this repo's
-            # tenancy guard exists for. It cannot mislead: the honest answer
-            # for "no row" and for "row with no beat" is the identical
-            # sentence, *no heartbeat recorded*, which is the safe direction
-            # in both worlds.
-            last_beat_at=beat[0] if beat else None,
-            campus_episode=episode[0] if episode else None)
-        if posture.sends_open:
-            # No episode is SHOWN when sends are open, deliberately: the
-            # last freeze that was LIFTED is history, and showing its human,
-            # reason or time beside an open switch reads as a live freeze.
-            # Only the campus's episode id is fetched while open, above, and
-            # nothing renders it.
-            return posture
-        # A GLOBAL freeze stops every campus's sends, so when both are thrown
-        # it is the wider truth and the one this seat must be told about.
-        scope = "global" if posture.frozen_globally else "tenant"
-        cur.execute(_EPISODE, {"t": tenant_id, "s": scope})
-        row = cur.fetchone()
-        if row:
-            actor_ref, reason, at = row
-            posture = posture.model_copy(update={
-                "scope": scope, "thrown_by": actor_ref,
-                "reason": reason, "at": at})
+        # One statement -> one PostgreSQL MVCC snapshot (#1188), so
+        # `frozen_globally`, `frozen_for_campus`, `last_beat_at`,
+        # `campus_episode`, and the shown freeze attribution can never come
+        # from two different moments. `_FENCE` stays untouched in its own CTE
+        # so `last_beat_at` is never folded into the fence predicate.
+        cur.execute(_POSTURE, {"t": tenant_id})
+        (frozen_globally, frozen_for_campus, last_beat_at,
+         campus_episode, actor_ref, reason, at) = cur.fetchone()
+    sends_open = not frozen_globally and not frozen_for_campus
+    posture = SendPosture(
+        sends_open=sends_open,
+        frozen_globally=frozen_globally,
+        frozen_for_campus=frozen_for_campus,
+        # **A MISSING CAMPUS ROW READS THE SAME AS AN UNBEATEN ONE, and
+        # that is not a swallowed error.** `spine.tenants` is FORCE-RLS'd
+        # on `spine.current_tenant()`, so a session whose GUC does not
+        # match reads NO row here — the same silent zero this repo's
+        # tenancy guard exists for. It cannot mislead: the honest answer
+        # for "no row" and for "row with no beat" is the identical
+        # sentence, *no heartbeat recorded*, which is the safe direction
+        # in both worlds.
+        last_beat_at=last_beat_at,
+        campus_episode=campus_episode)
+    if posture.sends_open:
+        # No episode is SHOWN when sends are open, deliberately: the
+        # last freeze that was LIFTED is history, and showing its human,
+        # reason or time beside an open switch reads as a live freeze.
+        # Only the campus's episode id is fetched while open, above, and
+        # nothing renders it.
+        return posture
+    # A GLOBAL freeze stops every campus's sends, so when both are thrown
+    # it is the wider truth and the one this seat must be told about.
+    if actor_ref is not None:
+        scope: Literal["global", "tenant"] = (
+            "global" if posture.frozen_globally else "tenant")
+        posture = posture.model_copy(update={
+            "scope": scope, "thrown_by": actor_ref,
+            "reason": reason, "at": at})
     return posture
