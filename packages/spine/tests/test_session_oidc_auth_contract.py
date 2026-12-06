@@ -27,12 +27,15 @@ Covers seven failure modes (F1-F7) without PostgreSQL, `db_util`, `psycopg`, `ap
   D-078 visibility floor.
 
 Explicit out-of-scope limits (require a live database or HTTP server and are witnessed by
-the DB-backed suites `test_session.py` and `test_session_oidc.py` rather than here):
+the DB-backed suites `test_session.py`, `test_session_oidc.py`, and `test_session_ends.py`
+rather than here):
 - PostgreSQL lookups in `_resolve_operator`, `_session_is_open`, `_resolve_by_subject`,
-  and SQL `crypt()` password verification in `login`.
-- Persistence of ended sessions in `spine.operator_session_ends` during `logout`.
+  and SQL `crypt()` password verification in `login` (`test_session.py`,
+  `test_session_oidc.py`).
+- Persistence of ended sessions in `spine.operator_session_ends` during `logout`
+  (`test_session_ends.py`).
 - Full end-to-end `oidc_callback` directory seating and live socket I/O in `oidc._fetch`,
-  `oidc.discover`, `oidc.exchange_code`, and `oidc.fetch_jwks`.
+  `oidc.discover`, `oidc.exchange_code`, and `oidc.fetch_jwks` (`test_session_oidc.py`).
 
 Fictional data only (`example.edu`, `idp.example.edu`, `console.example.edu`).
 """
@@ -70,7 +73,7 @@ _KID = "fictional-idp-key-1"
 _NONCE = "fictional-auth-nonce"
 _TENANT_ID = "11111111-1111-4111-8111-111111111111"
 _OTHER_TENANT_ID = "33333333-3333-4333-8333-333333333333"
-_OPERATOR_ID = "22222222-2222-4222-8222-222222222222"
+_OPERATOR_ID = "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
 _SHA256_DIGEST_INFO = bytes.fromhex("3031300d060960864801650304020105000420")
 
 _ENV_KEYS = (
@@ -127,6 +130,9 @@ def _parse_set_cookie(header: str) -> tuple[str, str, dict[str, str | bool]]:
     name, sep, value = parts[0].partition("=")
     if not sep:
         raise AssertionError(f"Malformed Set-Cookie pair: {parts[0]!r}")
+    value = value.strip()
+    if len(value) >= 2 and value[0] == '"' and value[-1] == '"':
+        value = value[1:-1]
     attrs: dict[str, str | bool] = {}
     for token in parts[1:]:
         if "=" in token:
@@ -134,7 +140,7 @@ def _parse_set_cookie(header: str) -> tuple[str, str, dict[str, str | bool]]:
             attrs[k.strip().lower()] = v.strip()
         else:
             attrs[token.lower()] = True
-    return name.strip(), value.strip(), attrs
+    return name.strip(), value, attrs
 
 
 def _sign_raw_payload(payload_bytes: bytes) -> str:
@@ -221,6 +227,15 @@ class _BaseAuthContractTest(unittest.TestCase):
         if required is not None:
             os.environ["SPINE_OIDC_REQUIRED"] = required
 
+    def _assert_session_cookie_cleared(self, resp: Response) -> None:
+        raw_header = resp.headers.get("set-cookie")
+        self.assertIsNotNone(raw_header)
+        name, value, attrs = _parse_set_cookie(raw_header)
+        self.assertEqual(name, session.SESSION_COOKIE)
+        self.assertEqual(value, "")
+        self.assertEqual(attrs.get("max-age"), "0")
+        self.assertEqual(attrs.get("path"), "/")
+
 
 class SessionTokenContractTest(_BaseAuthContractTest):
     """F1: Session HMAC verification, non-ASCII/surrogate totality, secrets, and `sid`."""
@@ -266,9 +281,13 @@ class SessionTokenContractTest(_BaseAuthContractTest):
             os.environ["SPINE_SESSION_SECRET"] = _SESSION_SECRET
             self.assertIsNotNone(session._verify_token(token))
 
-            # Even a genuinely signed non-dict, non-JSON, or missing-exp payload is refused.
+            # Even a genuinely signed invalid base64, invalid UTF-8, non-dict, non-JSON,
+            # missing-exp, or non-numeric-exp payload is refused without raising.
+            self.assertIsNone(session._verify_token(f"A.{session._sign('A')}"))
+            self.assertIsNone(session._verify_token(_sign_raw_payload(b"\xff\xfe")))
             self.assertIsNone(session._verify_token(_sign_raw_payload(b"[1,2,3]")))
             self.assertIsNone(session._verify_token(_sign_raw_payload(b"not-json")))
+            self.assertIsNone(session._verify_token(_sign_raw_payload(b'{"op":"x"}')))
             self.assertIsNone(
                 session._verify_token(_sign_raw_payload(b'{"op":"x","exp":"bad"}'))
             )
@@ -340,6 +359,7 @@ class SessionTokenContractTest(_BaseAuthContractTest):
                     resp = Response()
                     body = session.logout(resp, session=cookie_val)
                     self.assertEqual(body, {"signed_out": True})
+                    self._assert_session_cookie_cleared(resp)
                     os.environ["SPINE_TENANT_ID"] = _TENANT_ID
 
             # Surrogates injected directly into guard / callback / logout entry points.
@@ -369,6 +389,7 @@ class SessionTokenContractTest(_BaseAuthContractTest):
                         self.assertEqual(
                             session.logout(resp, session=crafted), {"signed_out": True}
                         )
+                        self._assert_session_cookie_cleared(resp)
             conn_mock.assert_not_called()
             discover_mock.assert_not_called()
 
@@ -489,7 +510,12 @@ class SessionFlowIsolationContractTest(_BaseAuthContractTest):
 
     def test_session_id_validates_and_canonicalizes_uuid(self) -> None:
         upper = _OPERATOR_ID.upper()
+        unhyphenated = _OPERATOR_ID.replace("-", "")
+        self.assertNotEqual(upper, _OPERATOR_ID)
+        self.assertNotEqual(unhyphenated, _OPERATOR_ID)
         self.assertEqual(session._session_id({"sid": upper}), _OPERATOR_ID)
+        self.assertEqual(session._session_id({"sid": unhyphenated}), _OPERATOR_ID)
+        self.assertEqual(session._session_id({"sid": unhyphenated.upper()}), _OPERATOR_ID)
         for bad in ({}, {"sid": None}, {"sid": 42}, {"sid": "not-a-uuid"}, {"sid": "caf\xe9"}):
             with self.subTest(payload=bad):
                 self.assertIsNone(session._session_id(bad))
@@ -693,9 +719,20 @@ class OidcKeySelectionAndRs256ContractTest(_BaseAuthContractTest):
             with self.subTest(jwk=bad_jwk):
                 self.assertFalse(oidc._rs256_ok(msg, sig, bad_jwk))
 
-        # Truncated and overlong signatures.
+        # Truncated and overlong signatures, including single-fault length violations
+        # that preserve the exact valid integer s < n so ONLY `len(signature) != k` refuses them.
         self.assertFalse(oidc._rs256_ok(msg, sig[:-1], self.key1))
         self.assertFalse(oidc._rs256_ok(msg, sig + b"\x00", self.key1))
+        padded_257 = b"\x00" + sig
+        self.assertEqual(len(padded_257), 257)
+        self.assertFalse(oidc._rs256_ok(msg, padded_257, self.key1))
+
+        trunc_msg = b"trunc-263"
+        cand_sig = _rs256_sign(trunc_msg)
+        self.assertEqual(len(cand_sig), 256)
+        self.assertEqual(cand_sig[0], 0)
+        self.assertTrue(oidc._rs256_ok(trunc_msg, cand_sig, self.key1))
+        self.assertFalse(oidc._rs256_ok(trunc_msg, cand_sig[1:], self.key1))
 
         # Non-canonical s >= n: exact s == n AND mathematically equivalent s_valid + n.
         self.assertFalse(oidc._rs256_ok(msg, _N.to_bytes(256, "big"), self.key1))
@@ -929,7 +966,7 @@ class PreDbFailClosedGatesAndCookieContractTest(_BaseAuthContractTest):
 
         with mock.patch.object(
             session, "_conn", side_effect=_forbid_call("session._conn")
-        ):
+        ) as conn_mock:
             # Configured IdP -> 410 _PASSWORD_RETIRED.
             self._configure_oidc()
             with self.assertRaises(HTTPException) as retired_ctx:
@@ -937,6 +974,16 @@ class PreDbFailClosedGatesAndCookieContractTest(_BaseAuthContractTest):
             self.assertEqual(retired_ctx.exception.status_code, 410)
             self.assertEqual(
                 retired_ctx.exception.detail, session._PASSWORD_RETIRED.detail
+            )
+
+            # Configured IdP + SPINE_OIDC_REQUIRED=1 -> still 410 _PASSWORD_RETIRED
+            # (provider retirement gate runs before required-misconfigured latch).
+            self._configure_oidc(required="1")
+            with self.assertRaises(HTTPException) as retired_req_ctx:
+                session.login(body, req, Response())
+            self.assertEqual(retired_req_ctx.exception.status_code, 410)
+            self.assertEqual(
+                retired_req_ctx.exception.detail, session._PASSWORD_RETIRED.detail
             )
 
             # Required + partial/missing IdP -> 503 _OIDC_MISCONFIGURED (never falls back).
@@ -948,6 +995,33 @@ class PreDbFailClosedGatesAndCookieContractTest(_BaseAuthContractTest):
             self.assertEqual(
                 mis_ctx.exception.detail, session._OIDC_MISCONFIGURED.detail
             )
+            conn_mock.assert_not_called()
+
+    def test_logout_clears_session_cookie_before_db_on_non_session_or_wrong_tenant(
+        self,
+    ) -> None:
+        flow_token = session._mint_flow("fictional-state", _NONCE, now=_FIXED_NOW)
+        wrong_tenant_token = session.mint_token(
+            _OPERATOR_ID, _OTHER_TENANT_ID, now=_FIXED_NOW
+        )
+        with (
+            mock.patch.object(session.time, "time", return_value=_FIXED_NOW),
+            mock.patch.object(
+                session, "_conn", side_effect=_forbid_call("session._conn")
+            ) as conn_mock,
+        ):
+            for label, cookie in (
+                ("cookieless_none", None),
+                ("cookieless_empty", ""),
+                ("oidc_flow_cookie", flow_token),
+                ("wrong_tenant_session", wrong_tenant_token),
+            ):
+                with self.subTest(case=label):
+                    resp = Response()
+                    body = session.logout(resp, session=cookie)
+                    self.assertEqual(body, {"signed_out": True})
+                    self._assert_session_cookie_cleared(resp)
+            conn_mock.assert_not_called()
 
     def test_oidc_start_and_callback_fail_closed_before_discover_and_db(self) -> None:
         start_req = _make_request(path="/api/console/session/oidc/start")
