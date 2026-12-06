@@ -106,6 +106,15 @@ _LANDED_0135_HARDENER_SHA256 = (
     "27cc28afa28b5a97b831e2da8d50077bc693c227ea67967330c6ab5c003d0653"
 )
 
+# Exact SHA-256 of the already-landed 0109 `DO $scan$` verification block,
+# which formats a `regclass` relation via `SELECT 1 FROM %s`. Every other
+# `DO` / `CREATE FUNCTION` / `CREATE PROCEDURE` unconditionally refuses `%s`
+# in `EXECUTE format(...)`.
+_LANDED_0109_SCAN_SOURCE = "0109_a_stated_line_may_not_reverse_itself.sql"
+_LANDED_0109_SCAN_SHA256 = (
+    "240f57188d2cc2590306757d11d8d328fcef644a11274e2ff0bd20954027c07e"
+)
+
 MIN_PURPOSE_LEN = 12
 
 # Default-ignorable and visually blank code points refused outright in purpose
@@ -931,37 +940,10 @@ def _consume_relname_or_format(tokens: list[tuple[str, str]], idx: int) -> int:
     return idx
 
 
-_FORMAT_S_RE = re.compile(r"%(?:\d+\$)?[-+]?(?:\d+|\*)?s")
-
-
-def _is_safe_select_from_format_s(
-    inner: list[tuple[str, str]],
-) -> bool:
-    """Admit unquoted `%s` in `EXECUTE format(...)` ONLY when `inner` is a
-    single `SELECT` statement (no `;`, no `INTO`, no `set_config`) and `%s`
-    appears strictly after the top-level `FROM` keyword (matching 0109:144)."""
-    if not inner or not _is_word(inner[0], "select"):
-        return False
-    if any(tok == ("SYM", ";") for tok in inner):
-        return False
-    if _has_select_into(inner) or _has_set_config_search_path(inner) is not None:
-        return False
-    from_idx = None
-    depth = 0
-    for idx, tok in enumerate(inner):
-        if tok == ("SYM", "("):
-            depth += 1
-        elif tok == ("SYM", ")"):
-            depth = max(0, depth - 1)
-        elif depth == 0 and _is_word(tok, "from"):
-            from_idx = idx
-            break
-    if from_idx is None:
-        return False
-    # Refuse any format specifier before FROM
-    if any(tok == ("SYM", "%") for tok in inner[:from_idx]):
-        return False
-    return True
+# Matches every PostgreSQL `format()` unquoted `%s` specifier including
+# positional arguments (`%1$s`), flags (`-`/`+`), explicit width (`%10s`), and
+# indirect positional width (`%*s`, `%*2$s`, `%1$-*2$s`).
+_FORMAT_S_RE = re.compile(r"%(?:\d+\$)?[-+]?(?:\d+|\*(?:\d+\$)?)?s")
 
 
 def _inspect_execute_expr(expr: list[tuple[str, str]], depth: int) -> str | None:
@@ -970,9 +952,9 @@ def _inspect_execute_expr(expr: list[tuple[str, str]], depth: int) -> str | None
     Admits ONLY:
     - `EXECUTE <single STRING literal>` (whose tokenized SQL is safe), OR
     - `EXECUTE [pg_catalog.]format(<single STRING literal>, ...)` (whose format
-      string's tokenized SQL is safe and contains no unquoted `%s` specifier
-      outside a single `SELECT ... FROM %s` statement).
-    Refuses ALL concatenations (`'A' || 'B'`), variables, and opaque builders.
+      string's tokenized SQL is safe and contains NO unquoted `%s` specifier).
+    Refuses ALL concatenations (`'A' || 'B'`), variables, unquoted `%s`, and
+    opaque builders.
     """
     if not expr:
         return "empty EXECUTE expression"
@@ -998,10 +980,9 @@ def _inspect_execute_expr(expr: list[tuple[str, str]], depth: int) -> str | None
             args = _split_top_level_commas(expr[k + 1:end - 1])
             if args and len(args[0]) == 1 and args[0][0][0] == "STRING":
                 fmt_str = args[0][0][1]
-                inner = tokenize_sql(fmt_str, strict=False)
                 if _FORMAT_S_RE.search(fmt_str.replace("%%", "")):
-                    if not _is_safe_select_from_format_s(inner):
-                        return "format() with unquoted %s outside single SELECT...FROM"
+                    return "format() with unquoted %s specifier"
+                inner = tokenize_sql(fmt_str, strict=False)
                 return _find_ddl_in_block_tokens(inner, depth=depth + 1)
     return "opaque dynamic EXECUTE expression"
 
@@ -1217,8 +1198,15 @@ def derive_tables_from_sql(
             if _is_word(stmt[0], "do"):
                 for tok in stmt[1:]:
                     if tok[0] == "STRING":
+                        body = tok[1]
+                        body_sha = hashlib.sha256(body.encode("utf-8")).hexdigest()
+                        if (
+                            source_name == _LANDED_0109_SCAN_SOURCE
+                            and body_sha == _LANDED_0109_SCAN_SHA256
+                        ):
+                            continue
                         hit = _find_ddl_in_block_tokens(
-                            tokenize_sql(tok[1], strict=False)
+                            tokenize_sql(body, strict=False)
                         )
                         if hit is not None:
                             raise ValueError(
@@ -2133,6 +2121,22 @@ class FieldPurposeManifestSelfTest(unittest.TestCase):
                 "r2_p0_fn_execute_format_bare_pct_s",
                 "CREATE FUNCTION spine.fmt_leak() RETURNS void LANGUAGE plpgsql AS "
                 "$$ BEGIN EXECUTE format('%s', 'ALTER TABLE spine.reports ADD COLUMN fmt_fn text'); END $$;",
+            ),
+            # Attacker R3 P0 regression cases: SELECT...FROM %s smuggling & indirect width *N$
+            (
+                "r3_p0_select_from_pct_s_smuggling",
+                "DO $$ BEGIN EXECUTE format('SELECT 1 FROM %s', "
+                "'spine.reports; ALTER TABLE spine.reports ADD COLUMN smuggled text'); END $$;",
+            ),
+            (
+                "r3_p0_format_indirect_width_pct_star_pos_s",
+                "DO $$ BEGIN EXECUTE format('%*2$s', "
+                "'ALTER TABLE spine.reports ADD COLUMN w_col text', 1); END $$;",
+            ),
+            (
+                "r3_p0_format_flag_indirect_width_pos_s",
+                "DO $$ BEGIN EXECUTE format('%1$-*2$s', "
+                "'ALTER TABLE spine.reports ADD COLUMN w_col2 text', 1); END $$;",
             ),
             (
                 "r2_p1_quoted_set_config_qualified",
