@@ -84,6 +84,12 @@ def _is_nonempty_stripped_str(value: object) -> bool:
     return isinstance(value, str) and bool(value.strip()) and value == value.strip()
 
 
+def _is_ordered_iterable(value: object) -> bool:
+    return isinstance(value, Iterable) and not isinstance(
+        value, (str, bytes, bytearray, memoryview, Mapping, AbstractSet)
+    )
+
+
 def receipt_bounds(reads, assigned, *, completed_after):
     """Each entry is (page key, before, after). A None key is a private source read.
     Completion sets a forward floor. It cannot impose an upper bound on an earlier page.
@@ -91,10 +97,7 @@ def receipt_bounds(reads, assigned, *, completed_after):
     problems: set[str] = set()
     pages: dict = {}
 
-    if (
-        isinstance(reads, (str, bytes, bytearray, memoryview, Mapping, AbstractSet))
-        or not isinstance(reads, Iterable)
-    ):
+    if not _is_ordered_iterable(reads):
         return {}, ["invalid receipt reads sequence"]
     raw_reads = tuple(reads)
 
@@ -566,9 +569,12 @@ def load_transcript(path: Path) -> tuple[ChronologyRun, ...]:
 
 def resolve_campaign(runs, planned) -> tuple[list[Chronology], list[str]]:
     """Resolve all runs in a transcript, enforcing cross-run receipt and event uniqueness."""
+    if not _is_ordered_iterable(runs):
+        return [], ["unknown order, invalid transcript runs sequence"]
+    materialized_runs = tuple(runs)
     all_receipts_ci = {
         row.intake_id.casefold()
-        for run in runs
+        for run in materialized_runs
         if isinstance(getattr(run, "observations", None), (list, tuple))
         for row in run.observations
         if _is_nonempty_stripped_str(getattr(row, "intake_id", None))
@@ -578,7 +584,7 @@ def resolve_campaign(runs, planned) -> tuple[list[Chronology], list[str]]:
     shared_owners: dict[str, tuple[object, str, str]] = {}
     chronologies: list[Chronology] = []
     all_failures: list[str] = []
-    for run_index, run in enumerate(runs):
+    for run_index, run in enumerate(materialized_runs):
         run_failures: list[str] = []
         run_id = getattr(run, "run_id", None)
         if _is_nonempty_stripped_str(run_id):

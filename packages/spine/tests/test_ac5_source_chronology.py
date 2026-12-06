@@ -580,6 +580,94 @@ class SourceChronology(unittest.TestCase):
                 self.assertEqual((b.minimum, b.maximum, b.missing_read), (outage_level, refusal_level, True))
                 self.assertEqual(res.summary(half_run, earlier.fixture_key)["status"], "incomplete or inconsistent")
 
+    def test_resolve_campaign_materializes_one_shot_iterators_and_rejects_invalid_sequences(self):
+        run_a, planned = _make_valid_run("fictional-iter-a", count=2, base_ns=1_000)
+        run_b, _ = _make_valid_run("fictional-iter-b", count=2, base_ns=50_000)
+
+        # Empty tuple, list, and one-shot empty iterator behave identically.
+        self.assertEqual(chronology.resolve_campaign((), planned), ([], []))
+        self.assertEqual(chronology.resolve_campaign([], planned), ([], []))
+        self.assertEqual(chronology.resolve_campaign(iter(()), planned), ([], []))
+        self.assertEqual(chronology.resolve_campaign((r for r in ()), planned), ([], []))
+
+        # Valid multi-run campaign via generator matches tuple/list exactly.
+        expected_chronos, expected_failures = chronology.resolve_campaign((run_a, run_b), planned)
+        self.assertEqual(expected_failures, [])
+        self.assertEqual(len(expected_chronos), 2)
+        for label, maker in (
+            ("list", lambda: [run_a, run_b]),
+            ("iter", lambda: iter((run_a, run_b))),
+            ("generator", lambda: (r for r in (run_a, run_b))),
+        ):
+            with self.subTest(valid_runs=label):
+                got_chronos, got_failures = chronology.resolve_campaign(maker(), planned)
+                self.assertEqual(got_failures, expected_failures)
+                self.assertEqual(got_chronos, expected_chronos)
+
+        # Cross-run invariants still fire when runs arrive as a one-shot generator:
+        # 1. Duplicate run_id across runs (case-insensitive)
+        dup_id_b = replace(run_b, run_id=run_a.run_id.upper())
+        dup_chronos, dup_failures = chronology.resolve_campaign((r for r in (run_a, dup_id_b)), planned)
+        self.assertEqual(len(dup_chronos), 2)
+        self.assertTrue(any("duplicate run_id" in f for f in dup_failures), dup_failures)
+
+        # 2. Replayed intake receipt across runs
+        replayed = replace(run_a, run_id="fictional-iter-replay")
+        rep_chronos, rep_failures = chronology.resolve_campaign((r for r in (run_a, replayed)), planned)
+        self.assertEqual(len(rep_chronos), 2)
+        self.assertTrue(any("replayed intake receipt across runs" in f for f in rep_failures), rep_failures)
+
+        # 3. Cross-run future receipt appearing on run_a's page (requires first pass over all runs!)
+        future_a = replace(
+            run_a,
+            observations=(
+                replace(
+                    run_a.observations[0],
+                    observed_queue=(*run_a.observations[0].observed_queue, run_b.observations[0].intake_id),
+                ),
+                run_a.observations[1],
+            ),
+        )
+        fut_chronos, fut_failures = chronology.resolve_campaign((r for r in (future_a, run_b)), planned)
+        self.assertEqual(len(fut_chronos), 2)
+        self.assertTrue(any("before its intake" in f for f in fut_failures), fut_failures)
+
+        # 4. Cross-run event ID reuse across distinct intake receipts
+        ev0_upper = (run_a.observations[0].assigned_evidence[0], run_a.observations[0].assigned_evidence[1].upper())
+        reused_ev_b = replace(
+            run_b,
+            observations=(
+                replace(
+                    run_b.observations[0],
+                    landing_evidence=(("pending", None), ev0_upper),
+                    assigned_evidence=ev0_upper,
+                    final_evidence=ev0_upper,
+                    after_evidence=(ev0_upper, ev0_upper),
+                ),
+                run_b.observations[1],
+            ),
+        )
+        ev_chronos, ev_failures = chronology.resolve_campaign((r for r in (run_a, reused_ev_b)), planned)
+        self.assertEqual(len(ev_chronos), 2)
+        self.assertTrue(any("reused for different receipts" in f for f in ev_failures), ev_failures)
+
+        # Non-iterables, strings, bytes, mappings, and unordered sets fail closed without crashing.
+        for label, bad_runs in (
+            ("none", None),
+            ("int", 42),
+            ("str", "abc"),
+            ("bytes", b"abc"),
+            ("bytearray", bytearray(b"abc")),
+            ("memoryview", memoryview(b"abc")),
+            ("dict", {"a": run_a}),
+            ("set", {run_a.run_id}),
+            ("frozenset", frozenset({run_a.run_id})),
+        ):
+            with self.subTest(bad_runs=label):
+                chronos, failures = chronology.resolve_campaign(bad_runs, planned)
+                self.assertEqual(chronos, [])
+                self.assertTrue(failures, f"{label} must fail closed")
+
 
 if __name__ == "__main__":
     unittest.main()
