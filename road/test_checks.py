@@ -4430,7 +4430,7 @@ class MergeGroup(RoadRun):
         self.assertEqual((got["run_fast"], got["run_attack"]), ("true", "false"))
         git(repo, "checkout", "-q", "--detach", narrowed)                    # the founder's twin guard judges a group too
         twin = commit(repo, "a twin", **{"Road/Tier.py": "1\n"})
-        _, said = plan(narrowed, twin, "--for", "road", code=1)
+        _, said = plan(narrowed, twin, "--for", "road", "--bound-head", twin, code=1)
         self.assertIn("the code-owner file cannot see 1 changed path(s)", said)
         for event in ("push", "pull_request"):
             done = subprocess.run([sys.executable, os.path.join(road, "decide.py"), "plan", "--event", event, "--mode", "QUEUE",

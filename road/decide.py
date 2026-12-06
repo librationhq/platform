@@ -146,7 +146,7 @@ UNCOMPUTED = ("**`road` fails:** what would land could not be computed ({why}), 
 PR_WORDS = {"lands": LANDS, "outside": OUTSIDE, "conflict": CONFLICT, "two_bases": TWO_BASES, "uncomputed": UNCOMPUTED}
 # #435: a merge group. The queue's branch names; a login GitHub gives; what each refusal says, and its next act.
 QUEUE_REF = re.compile(r"(?:refs/heads/)?gh-readonly-queue/main/pr-([1-9][0-9]*)-([0-9a-f]{40})")
-LOGIN = re.compile(r"[A-Za-z0-9-]+(?:\[bot\])?")
+LOGIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\[bot\])?")
 HEX40 = re.compile(r"[0-9a-f]{40}")
 LEFT = "This pull request has left the merge queue: "
 NONE_COUNTS = ("No status on its head can count while this holds, so it cannot pass a group: do not enqueue it again until "
@@ -213,6 +213,20 @@ SAY = {
 }
 GROUP_WORDS = {"lands": SAY["landing"], "outside": SAY["outside"], "conflict": SAY["merge"],
                "two_bases": SAY["two_bases"], "uncomputed": SAY["uncomputed"]}
+GROUP_PLAN_WORDS = {
+    "lands": "",
+    "outside": ("**`road` fails:** what would land changes paths this pull request's own files do not name "
+                "({k} path(s)): {paths}. Main moved, renamed or deleted a file after its branch was cut. "
+                "Remove it from the queue if it is still there, bring its branch up to date with main, and "
+                "enqueue it again once its checks pass on the new head."),
+    "conflict": ("**`road` fails:** this bound head does not merge cleanly onto main's tip `{b}` by git's own "
+                 "merge. Resolve the conflict with main and enqueue it again once its checks pass on the new head."),
+    "two_bases": ("**`road` fails:** this bound head and main's tip `{b}` have more than one merge base, so this "
+                  "pull request's own files are not one list and rule 1 cannot be read. Bring its branch up to "
+                  "date with main and enqueue it again once its checks pass."),
+    "uncomputed": ("**`road` fails:** what would land could not be computed ({why}), so rule 1 was not read and "
+                   "`road` cannot pass this merge group. Report it on #435 with this run."),
+}
 FOUNDER = ("`founder` is asked by GitHub through the code-owner file, not by a job; `approval` is asked by the "
            "`approval` job: an approver's status on the head commit (APPROVAL.md).")
 GROUP_FOUNDER = ("`founder`: GitHub's code-owner rule read this pull request's own files when it entered the queue, and the "
@@ -404,7 +418,9 @@ def merged_tree(repo, base, head):
     `head`, T is the head's tree and no merge runs. Otherwise the merge runs with renames on and a renamed folder a
     conflict, pinned, in the job's environment less every GIT_CONFIG* variable and with no system or global
     configuration; the repository's own stays (the checkout writes it)."""
-    up = subprocess.run(["git", "-C", repo, "merge-base", "--is-ancestor", base, head], capture_output=True)
+    if not isinstance(base, str) or not isinstance(head, str) or base.startswith("-") or head.startswith("-"):
+        return "error", "rev-parse exited 128"
+    up = subprocess.run(["git", "-C", repo, "merge-base", "--is-ancestor", "--end-of-options", base, head], capture_output=True)
     if up.returncode == 0:
         done = subprocess.run(["git", "-C", repo, "rev-parse", "--verify", "--quiet", "--end-of-options", head + "^{tree}"],
                               capture_output=True, text=True)
@@ -414,7 +430,8 @@ def merged_tree(repo, base, head):
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_CONFIG")}
     env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL="/dev/null")
     done = subprocess.run(["git", "-C", repo, "-c", "merge.renames=true", "-c", "merge.directoryRenames=conflict",
-                           "merge-tree", "--write-tree", "--no-messages", base, head], capture_output=True, text=True, env=env)
+                           "merge-tree", "--write-tree", "--no-messages", base, head],
+                          capture_output=True, text=True, env=env)
     if done.returncode == 0:
         return "tree", done.stdout.split("\n", 1)[0]
     if done.returncode == 1:
@@ -422,7 +439,7 @@ def merged_tree(repo, base, head):
     return "error", f"merge-tree exited {done.returncode}"
 
 
-def what_lands(repo, base, head, words=None, **more):
+def what_lands(repo, base, head, words=None, merged=None, **more):
     """RULE 1 (#1114, P2 to P10): -> (holds, the landing line or the paragraph that refuses). O, the pull request's own
     files, from the one merge base; T, git's merge of the head onto main's tip (`merged_tree`); L, main's tip to T. It
     holds when every path of L is, byte for byte, a path of O. A path outside O is named through `shown`, a founder's
@@ -433,16 +450,19 @@ def what_lands(repo, base, head, words=None, **more):
     try:
         b = _git(repo, "rev-parse", "--verify", "--quiet", "--end-of-options", base + "^{commit}").decode().strip()
         h = _git(repo, "rev-parse", "--verify", "--quiet", "--end-of-options", head + "^{commit}").decode().strip()
-        bases = _git(repo, "merge-base", "--all", b, h).decode().split()
+        bases = _git(repo, "merge-base", "--all", "--end-of-options", b, h).decode().split()
         if len(bases) != 1:
             return False, say("two_bases", b=b) if bases else say("uncomputed", why="`merge-base` exited `1`")
         own = {path for _status, path in tier.read_changes_git(bases[0], h, repo)}
-        kind, t = merged_tree(repo, b, h)
-        if kind == "conflict":
-            return False, say("conflict", b=b)
-        if kind == "error":
-            command, code = t.rsplit(" exited ", 1)
-            return False, say("uncomputed", why=f"`{command}` exited `{code}`")
+        if merged is None:
+            kind, t = merged_tree(repo, b, h)
+            if kind == "conflict":
+                return False, say("conflict", b=b)
+            if kind == "error":
+                command, code = t.rsplit(" exited ", 1)
+                return False, say("uncomputed", why=f"`{command}` exited `{code}`")
+        else:
+            t = merged
         lands = tier.read_changes_git(b, t, repo)
         version = _git(repo, "--version").decode().strip().split(" ", 2)[2]
         m, named = tier.load_map(), []
@@ -504,13 +524,16 @@ def bind(ref, pull, base, cand):
         return "unread", {"n": n}
     if type(pull.get("number")) is not int or pull["number"] != n:  # (a bool is not a number)
         return "other", {"n": n, "m": shown(json.dumps(pull.get("number")))}
-    if pull.get("state") != "open" or (pull.get("base") or {}).get("ref") != "main":
+    base_obj = pull.get("base")
+    if pull.get("state") != "open" or not isinstance(base_obj, dict) or base_obj.get("ref") != "main":
         return "closed", {"n": n}
     if pull.get("draft") is True:
         return "draft", {"n": n}
     if type(pull.get("draft")) is not bool:  # missing, null, text, a number: not read
         return "draft_unread", {"n": n}
-    head, login = (pull.get("head") or {}).get("sha"), (pull.get("user") or {}).get("login")
+    head_obj, user_obj = pull.get("head"), pull.get("user")
+    head = head_obj.get("sha") if isinstance(head_obj, dict) else None
+    login = user_obj.get("login") if isinstance(user_obj, dict) else None
     if not isinstance(head, str) or not HEX40.fullmatch(head):
         return "head", {"n": n}
     if not isinstance(login, str) or not LOGIN.fullmatch(login):
@@ -543,7 +566,7 @@ def bind(ref, pull, base, cand):
     tree = _ask("rev-parse", "--verify", cand + "^{tree}").stdout.strip()
     if merged != tree:
         return "tree", {"n": n, "h": head, "b": base}
-    holds, said = what_lands(".", base, head, GROUP_WORDS, n=n, h=head, c=cand)  # #1114 rule 1 on bound PR head H
+    holds, said = what_lands(".", base, head, GROUP_WORDS, merged=merged, n=n, h=head, c=cand)  # #1114 rule 1 on bound PR head H
     if not holds:
         return "said", {"text": said}
     return None, {"head": head, "author": login, "n": n, "landing": said}
@@ -616,12 +639,34 @@ def cmd_plan(a):
         lands, said = what_lands(a.repo or ".", a.base, a.head)
         text += [said] if lands else ["", said]
     elif a.event == "merge_group" and a.for_ == "road":  # rule 1 (#1114) on merge_group using bound PR head H
-        if a.bound_head is not None and not a.bound_head:
-            lands, said = False, ("**`road` fails:** merge_group plan received an empty `--bound-head`; "
-                                  "the candidate was not bound to a pull request head.")
+        if not a.bound_head or not HEX40.fullmatch(a.bound_head):
+            how = "an empty" if a.bound_head == "" else "a missing or invalid"
+            lands, said = False, (f"**`road` fails:** merge_group plan received {how} `--bound-head`; "
+                                  "the candidate was not bound to a 40-hex pull request head.")
         else:
-            lands, said = what_lands(a.repo or ".", a.base, a.bound_head or a.head)
-        text += [said] if lands else ["", said]
+            repo = a.repo or "."
+            try:
+                b = _git(repo, "rev-parse", "--verify", "--quiet", "--end-of-options", a.base + "^{commit}").decode().strip()
+                _git(repo, "rev-parse", "--verify", "--quiet", "--end-of-options", a.bound_head + "^{commit}")
+                c_tree = _git(repo, "rev-parse", "--verify", "--quiet", "--end-of-options", a.head + "^{tree}").decode().strip()
+                kind, merged = merged_tree(repo, b, a.bound_head)
+            except _Failed as e:
+                lands, said = False, (f"**`road` fails:** merge_group candidate binding could not be computed ({e}); "
+                                      "report it on #435 with this run.")
+            else:
+                if kind == "conflict":
+                    lands, said = False, GROUP_PLAN_WORDS["conflict"].format(b=b)
+                elif kind == "error":
+                    command, code = merged.rsplit(" exited ", 1)
+                    lands, said = False, GROUP_PLAN_WORDS["uncomputed"].format(why=f"`{command}` exited `{code}`")
+                elif merged != c_tree:
+                    lands, said = False, (f"**`road` fails:** merge_group candidate `{shown(a.head)}` tree `{c_tree}` "
+                                          f"does not match bound head `{a.bound_head}` merged onto `{b}` (`{merged}`); "
+                                          "do not enqueue again without verifying the group binding.")
+                else:
+                    lands, said = what_lands(repo, b, a.bound_head, GROUP_PLAN_WORDS, merged=merged)
+        if not lands:
+            text += ["", said]
     _say("\n".join(text))
     return 1 if blind or blind is None or not lands else 0
 
