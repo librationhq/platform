@@ -69,7 +69,6 @@ class RepositoryRunnerPointedAtABundle(release._MigrationReleaseFixture):
 
     bundle = release.ReleaseBundleRefusals.bundle
 
-    @unittest.expectedFailure
     def test_a_bundle_corpus_run_by_another_runner_without_its_name_is_not_applied_unchecked(self):
         """OPEN (attack on #998, round one): a real defect that leaves nobody
         worse off than main, where every run is unchecked. The README's
@@ -90,9 +89,6 @@ class RepositoryRunnerPointedAtABundle(release._MigrationReleaseFixture):
         bundle root`, while one does stand at the root of the bundle she
         named; the README never says that the bundle's own
         `infra/migrate.sh` must run it.
-        EXPECTED_FAILURE: issue 556, a run whose MIGRATIONS_DIR is a release bundle's corpus is refused before psql starts unless that bundle's own runner runs it, named and checked (or the bundle is made mandatory, slice five)
-        EXPECTED_FAILURE_PATH: infra/migrate.py
-        EXPECTED_FAILURE_PATH: infra/README.md
         """
         bundle, _ = self.bundle('beside-the-repository')
         proc, _, trace = self.start(migrations_dir=bundle / 'db/migrations')

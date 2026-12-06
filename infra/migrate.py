@@ -14,10 +14,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 import errno
 import hashlib
+import importlib.abc
+import importlib.machinery
 import json
 import os
 from pathlib import Path
 import re
+import stat
 import sys
 import tempfile
 
@@ -183,19 +186,91 @@ END IF;
 """
 
 
-def _bootstrap():
-    """db.bootstrap, imported at first use: in a bundled run only after check_release() has passed."""
-    root = str(Path(__file__).resolve().parents[1])
-    if sys.path[:1] != [root]:
-        sys.path.insert(0, root)
-    from db import bootstrap
-    return bootstrap
+class _VerifiedBundleLoader(importlib.abc.Loader):
+    def __init__(self, root: Path, rel: str, source: bytes):
+        self.root = root
+        self.rel = rel
+        self.source = source
+
+    def exec_module(self, module):
+        if _read(self.root, self.rel) != self.source:
+            raise ValueError(f'bundle file {shown(self.rel)} differs from its manifest digest')
+        code = compile(self.source, str(self.root / self.rel), 'exec')
+        exec(code, module.__dict__)
 
 
-def script(migrations: list[Migration]) -> bytes:
-    bootstrap = _bootstrap()
+class _VerifiedBundleFinder(importlib.abc.MetaPathFinder):
+    def __init__(self, root: Path, files: dict[str, bytes]):
+        self.root = root
+        self.entries = {
+            'db': ('db/__init__.py', files['db/__init__.py'], True),
+            'db.bootstrap': ('db/bootstrap.py', files['db/bootstrap.py'], False),
+        }
+
+    def find_spec(self, fullname, path, target=None):
+        entry = self.entries.get(fullname)
+        if entry is None:
+            return None
+        rel, source, is_package = entry
+        loader = _VerifiedBundleLoader(self.root, rel, source)
+        spec = importlib.machinery.ModuleSpec(
+            fullname, loader, origin=str(self.root / rel), is_package=is_package)
+        spec.has_location = True
+        if is_package:
+            spec.submodule_search_locations = [str(self.root / 'db')]
+        return spec
+
+
+def _bootstrap(root: Path | None = None, verified_files: dict[str, bytes] | None = None):
+    """db.bootstrap, imported at first use: in a bundled run only from verified manifest bytes."""
+    base = Path(__file__).resolve().parents[1] if root is None else root
+    if verified_files is None:
+        base_str = str(base)
+        if sys.path[:1] != [base_str]:
+            sys.path.insert(0, base_str)
+        from db import bootstrap
+        return bootstrap
+    finder = _VerifiedBundleFinder(base, verified_files)
+    saved = {name: sys.modules.pop(name, None) for name in ('db', 'db.bootstrap')}
+    sys.meta_path.insert(0, finder)
+    try:
+        from db import bootstrap
+        if getattr(bootstrap, '_LOADED_PACKAGE', None) != verified_files['db/__init__.py']:
+            raise ValueError('bundle file db/__init__.py differs from its manifest digest')
+        if getattr(bootstrap, '_LOADED_CODE', None) != verified_files['db/bootstrap.py']:
+            raise ValueError('bundle file db/bootstrap.py differs from its manifest digest')
+        return bootstrap
+    finally:
+        if finder in sys.meta_path:
+            sys.meta_path.remove(finder)
+        for name, prev in saved.items():
+            if prev is None:
+                sys.modules.pop(name, None)
+            else:
+                sys.modules[name] = prev
+
+
+def script(migrations: list[Migration], *, root: Path | None = None,
+           verified_files: dict[str, bytes] | None = None) -> bytes:
+    base = Path(__file__).resolve().parents[1] if root is None else root
+    bootstrap = _bootstrap(root=base, verified_files=verified_files)
+    if verified_files is not None:
+        expected_bridge = verified_files[BRIDGE_REL]
+        if _read(base, BRIDGE_REL) != expected_bridge:
+            raise ValueError(f'bundle file {shown(BRIDGE_REL)} differs from its manifest digest')
     captured = bootstrap.from_sources(tuple(bootstrap.Source(m.name,m.version,m.source,m.sha)
                                             for m in migrations), ledger_mode='reconciled')
+    if verified_files is not None and captured.bridge is not None:
+        expected_artifact_sha = hashlib.sha256(expected_bridge).hexdigest()
+        expected_impl_sha = hashlib.sha256(
+            verified_files['db/bootstrap.py'] + b'\0' + verified_files['db/__init__.py']
+        ).hexdigest()
+        if captured.bridge.artifact_sha != expected_artifact_sha:
+            raise ValueError(f'bundle file {shown(BRIDGE_REL)} differs from its manifest digest')
+        if captured.bridge.implementation_sha != expected_impl_sha:
+            raise ValueError('bundle file db/bootstrap.py differs from its manifest digest')
+        if hashlib.sha256(captured.bridge.source).hexdigest() != captured.bridge.sha:
+            raise ValueError(f'bundle file {shown(BRIDGE_REL)} differs from its manifest digest')
     count = len(migrations)
     rows = ',\n'.join(f"({i},'{m.version}','{m.sha}')" for i,m in enumerate(migrations,1))
     out = [f"""SET client_encoding = 'UTF8';
@@ -275,7 +350,8 @@ END $release$;
 # their SHA-256 digests. Its identity is the manifest's own SHA-256. infra/release_bundle.py builds one.
 MANIFEST = 'RELEASE_MANIFEST.json'
 BUNDLE_FORMAT = 'libration-release-bundle/1'
-BUNDLE_FILES = ('db/__init__.py', 'db/bootstrap.py', 'db/bootstrap/pre0046_ri_always_v1.sql',
+BRIDGE_REL = 'db/bootstrap/pre0046_ri_always_v1.sql'
+BUNDLE_FILES = ('db/__init__.py', 'db/bootstrap.py', BRIDGE_REL,
                 'infra/migrate.py', 'infra/migrate.sh')
 BUNDLE_DIRS = ('', 'db', 'db/bootstrap', 'db/migrations', 'infra')
 RELEASE_VERSION = r'[0-9A-Za-z][0-9A-Za-z._-]{0,63}'
@@ -308,17 +384,44 @@ def manifest_bytes(version, files, migrations) -> bytes:
 
 
 def _read(root: Path, rel: str) -> bytes:
-    """One read of a bundle file, never through a final link; a refusal names the bundle-relative path."""
+    """One read of a bundle file, never through any link under root; a refusal names the bundle-relative path."""
+    parts = rel.split('/')
+    if not parts or any(part in ('', '.', '..') for part in parts):
+        raise ValueError(f'bundle file {shown(rel)} cannot be read')
+    dir_fd = None
+    walked = []
     try:
-        fd = os.open(root / rel, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        dir_fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
+        for part in parts[:-1]:
+            walked.append(part)
+            next_fd = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=dir_fd)
+            os.close(dir_fd)
+            dir_fd = next_fd
+        walked.append(parts[-1])
+        fd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=dir_fd)
+        try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                raise ValueError(f'bundle file {shown(rel)} cannot be read')
+        except BaseException:
+            os.close(fd)
+            raise
         with os.fdopen(fd, 'rb') as stream:
             return stream.read()
     except FileNotFoundError:
         raise ValueError(f'bundle file {shown(rel)} is missing') from None
     except OSError as exc:
         if exc.errno == errno.ELOOP:
-            raise ValueError(f'bundle path {shown(rel)} is a link') from None
+            raise ValueError(f'bundle path {shown("/".join(walked))} is a link') from None
+        if exc.errno == errno.ENOTDIR and dir_fd is not None and walked:
+            try:
+                if stat.S_ISLNK(os.lstat(walked[-1], dir_fd=dir_fd).st_mode):
+                    raise ValueError(f'bundle path {shown("/".join(walked))} is a link') from None
+            except OSError:
+                pass
         raise ValueError(f'bundle file {shown(rel)} cannot be read') from None
+    finally:
+        if dir_fd is not None:
+            os.close(dir_fd)
 
 
 def _canonical(data: bytes) -> dict:
@@ -366,10 +469,29 @@ def _exact_tree(root: Path, listed: set) -> None:
         raise ValueError(f'bundle file {shown(rel)} is missing')
 
 
-def check_release(root: Path, named, migrations_dir: Path):
+def _bundle_root_for(migrations_dir: Path) -> Path | None:
+    """Return the enclosing release bundle root if migrations_dir points into one, else None."""
+    candidates = []
+    for base in (Path(os.path.abspath(migrations_dir)), migrations_dir.resolve()):
+        candidates.append(base)
+        if base.parent != base:
+            candidates.append(base.parent)
+            if base.parent.name == 'db' and base.parent.parent != base.parent:
+                candidates.append(base.parent.parent)
+    seen = set()
+    for candidate in candidates:
+        if candidate in seen:
+            continue
+        seen.add(candidate)
+        if os.path.lexists(candidate / MANIFEST):
+            return candidate
+    return None
+
+
+def _check_release(root: Path, named, migrations_dir: Path):
     """Refuse, before anything connects, a bundle that is not exactly the named release.
 
-    -> (version, manifest sha256, the corpus captured by its single read). main() calls it before psql starts.
+    -> (version, manifest sha256, captured corpus, verified bundle file bytes).
     """
     if named is None:
         raise ValueError('a release bundle is present; name it in RELEASE_BUNDLE as <version>@<manifest sha256>')
@@ -387,9 +509,12 @@ def check_release(root: Path, named, migrations_dir: Path):
     if obj['version'] != version:
         raise ValueError(f"bundle version {shown(obj['version'])} is not the named release {shown(version)}")
     _exact_tree(root, {MANIFEST, *BUNDLE_FILES, *('db/migrations/' + m[1] for m in obj['migrations'])})
+    verified_files = {}
     for rel, digest in obj['files']:
-        if hashlib.sha256(_read(root, rel)).hexdigest() != digest:
+        body = _read(root, rel)
+        if hashlib.sha256(body).hexdigest() != digest:
             raise ValueError(f'bundle file {shown(rel)} differs from its manifest digest')
+        verified_files[rel] = body
     if Path(migrations_dir).resolve() != (root / 'db/migrations').resolve():
         raise ValueError("MIGRATIONS_DIR is not the bundle's own corpus")
     for _, name, digest in obj['migrations']:  # Before capture() lexes them: an edit is named, whatever it breaks.
@@ -408,6 +533,15 @@ def check_release(root: Path, named, migrations_dir: Path):
     if differ:
         raise ValueError('bundle migrations differ from the manifest ('
                          + '; '.join(f"{word}: {', '.join(map(shown, names))}" for word, names in differ) + ')')
+    return version, sha, captured, verified_files
+
+
+def check_release(root: Path, named, migrations_dir: Path):
+    """Refuse, before anything connects, a bundle that is not exactly the named release.
+
+    -> (version, manifest sha256, the corpus captured by its single read). main() calls it before psql starts.
+    """
+    version, sha, captured, _ = _check_release(root, named, migrations_dir)
     return version, sha, captured
 
 
@@ -418,13 +552,22 @@ def main() -> int:
     if not dsn: raise ValueError('SPINE_MIGRATE_DATABASE_URL is required')
     root = Path(__file__).resolve().parents[1]
     named = os.environ.get('RELEASE_BUNDLE')
+    migrations_dir = Path(sys.argv[1])
     bundle = None
-    if named is not None or os.path.lexists(root / MANIFEST):
-        bundle = check_release(root, named, Path(sys.argv[1]))
-        migrations = bundle[2]
+    verified_files = None
+    if os.path.lexists(root / MANIFEST):
+        version, sha, migrations, verified_files = _check_release(root, named, migrations_dir)
+        bundle = (version, sha, migrations)
+    elif _bundle_root_for(migrations_dir) is not None:
+        raise ValueError(
+            "MIGRATIONS_DIR is inside a release bundle; run that bundle's own infra/migrate.sh with RELEASE_BUNDLE set"
+        )
+    elif named is not None:
+        version, sha, migrations, verified_files = _check_release(root, named, migrations_dir)
+        bundle = (version, sha, migrations)
     else:
-        migrations = capture(Path(sys.argv[1]))
-    payload = script(migrations)
+        migrations = capture(migrations_dir)
+    payload = script(migrations, root=root, verified_files=verified_files)
     # Also bind psql's startup encoding; the ASCII-only SQL preamble explicitly
     # seats/checks it even when the connection DSN overrides startup defaults.
     os.environ['PGCLIENTENCODING'] = 'UTF8'
