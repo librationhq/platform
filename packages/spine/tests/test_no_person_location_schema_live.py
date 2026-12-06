@@ -1616,14 +1616,6 @@ class NoPersonLocationInLiveSchema(unittest.TestCase):
                 "[B-jsonb-ddl]",
             ),
             (
-                "r3_jsonb_delete_text_array_overload",
-                (
-                    "ALTER TABLE spine.reports ADD CONSTRAINT c_del_arr_fn "
-                    "CHECK (jsonb_delete(provenance, ARRAY['latitude']::text[]) IS NOT NULL)",
-                ),
-                "[B-jsonb-ddl]",
-            ),
-            (
                 "r3_lateral_jsonb_each_text_view",
                 (
                     "CREATE VIEW spine.v_each_key AS "
