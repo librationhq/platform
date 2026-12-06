@@ -120,18 +120,10 @@ class XmlTypedMemberPages(unittest.TestCase):
                 self.assertIn('xmlns="http://www.w3.org/1999/xhtml"', reply.text)
                 self.assertIn(UNLABELLED, reply.text)
 
-    @unittest.expectedFailure
     def test_an_xhtml_page_sent_as_xml_needs_review(self):
-        """EXPECTED_FAILURE: #454, the route census reads an XHTML document sent as application/xml as a page that needs enrolment
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_accessibility_route_census.py
-        """
         self.assert_the_census_reports(as_xml)
 
-    @unittest.expectedFailure
     def test_an_xhtml_form_inside_svg_needs_review(self):
-        """EXPECTED_FAILURE: #454, the route census reads XHTML inside an image/svg+xml document as a page that needs enrolment
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_accessibility_route_census.py
-        """
         self.assert_the_census_reports(as_svg)
 
 
