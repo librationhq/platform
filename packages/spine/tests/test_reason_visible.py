@@ -354,11 +354,13 @@ function rootIdentifierSymbol(node, symbolAt) {
   return node && ts.isIdentifier(node) ? symbolAt(node) : null
 }
 
-function isTimerScheduleCall(node) {
+function isTimerScheduleCall(node, symbolAt) {
   node = unwrapExpr(node)
   if (!node || !ts.isCallExpression(node)) return false
   const callee = unwrapExpr(node.expression)
-  return ts.isIdentifier(callee) && (callee.text === 'setTimeout' || callee.text === 'setInterval')
+  return ts.isIdentifier(callee)
+    && (callee.text === 'setTimeout' || callee.text === 'setInterval')
+    && !symbolAt(callee)?.declarations?.length
 }
 
 function assignedSymbols(component, checker) {
@@ -391,15 +393,20 @@ function alwaysExits(stmt) {
 
 const DISABLEABLE_TAGS = new Set(['button', 'input', 'select', 'textarea'])
 
-function isCreateElementCall(node) {
+function isCreateElementCall(node, symbolAt) {
   if (!ts.isCallExpression(node) || !node.arguments.length) return false
   const callee = unwrapExpr(node.expression)
-  if (ts.isIdentifier(callee) && callee.text === 'createElement') return true
+  if (ts.isIdentifier(callee)) {
+    return callee.text === 'createElement'
+      || namedImport(callee, symbolAt, 'react', 'createElement')
+  }
   if (ts.isPropertyAccessExpression(callee) && callee.name.text === 'createElement') return true
+  if (ts.isElementAccessExpression(callee)
+      && staticStringValue(callee.argumentExpression) === 'createElement') return true
   return false
 }
 
-function jsxControls(component) {
+function jsxControls(component, symbolAt) {
   const controls = []
   function collect(node, guards, inNestedFn) {
     if (!node) return
@@ -471,7 +478,7 @@ function jsxControls(component) {
         renderGuards: guards.slice(),
         inNestedFn,
       })
-    } else if (isCreateElementCall(node)) {
+    } else if (isCreateElementCall(node, symbolAt)) {
       const tagArg = unwrapExpr(node.arguments[0])
       const tagStr = staticStringValue(tagArg)
       const isNative = tagStr !== null && /^[a-z]/.test(tagStr)
@@ -497,6 +504,14 @@ function jsxControls(component) {
                 allAttrExprs.push([key, prop.initializer])
               } else {
                 spreadExprs.push(prop.initializer)
+              }
+            } else if (ts.isMethodDeclaration(prop) || ts.isGetAccessorDeclaration(prop)) {
+              const key = propKeyName(prop.name)
+              if (key) {
+                attributes.set(key, prop)
+                allAttrExprs.push([key, prop])
+              } else {
+                spreadExprs.push(prop)
               }
             }
           }
@@ -609,14 +624,18 @@ function localDefsAndCallables(component, symbolAt, checker) {
         if (!defs.has(sym)) defs.set(sym, [])
         if (node.initializer) addDef(sym, node.initializer)
       }
-      if (ts.isArrayBindingPattern(node.name) && node.name.elements.length >= 2 && node.initializer
-          && isHookNamed(node.initializer, ['useState', 'useReducer', 'useDraft'])) {
-        const [valEl, setEl] = node.name.elements
-        if (valEl && ts.isBindingElement(valEl) && ts.isIdentifier(valEl.name)
-            && setEl && ts.isBindingElement(setEl) && ts.isIdentifier(setEl.name)) {
-          const valSym = symbolAt(valEl.name)
-          const setSym = symbolAt(setEl.name)
-          if (valSym && setSym) statePairs.push([valSym, setSym])
+      if (node.initializer && isHookNamed(node.initializer, ['useState', 'useReducer', 'useDraft'])) {
+        if (ts.isArrayBindingPattern(node.name) && node.name.elements.length >= 2) {
+          const [valEl, setEl] = node.name.elements
+          if (valEl && ts.isBindingElement(valEl) && ts.isIdentifier(valEl.name)
+              && setEl && ts.isBindingElement(setEl) && ts.isIdentifier(setEl.name)) {
+            const valSym = symbolAt(valEl.name)
+            const setSym = symbolAt(setEl.name)
+            if (valSym && setSym) statePairs.push([valSym, setSym])
+          }
+        } else if (ts.isIdentifier(node.name)) {
+          const sym = symbolAt(node.name)
+          if (sym) statePairs.push([sym, sym])
         }
       }
       if (ts.isIdentifier(node.name) && node.initializer) {
@@ -648,7 +667,7 @@ function localDefsAndCallables(component, symbolAt, checker) {
       }
       const lhs = unwrapExpr(node.left)
       if (lhs && (ts.isPropertyAccessExpression(lhs) || ts.isElementAccessExpression(lhs))
-          && !isTimerScheduleCall(node.right)) {
+          && !isTimerScheduleCall(node.right, symbolAt)) {
         const rootSym = rootIdentifierSymbol(lhs, symbolAt)
         if (rootSym && defs.has(rootSym)) addDef(rootSym, node.right)
       }
@@ -866,6 +885,31 @@ function referencesAnySymbol(node, symbols, checker, symbolAt) {
   return found
 }
 
+function effectReadsSymbol(effFn, deps, valSym, defs, checker, symbolAt) {
+  const valSet = new Set([valSym])
+  if (deps && referencesAnySymbol(deps, valSet, checker, symbolAt)) return true
+  const visited = new Set()
+  const queue = [effFn]
+  while (queue.length) {
+    const cur = queue.pop()
+    if (!cur) continue
+    if (referencesAnySymbol(cur, valSet, checker, symbolAt)) return true
+    visit(cur, n => {
+      let sym = null
+      if (ts.isShorthandPropertyAssignment(n)) {
+        sym = checker.getShorthandAssignmentValueSymbol(n)
+      } else if (ts.isIdentifier(n) && isValueIdentifierReference(n)) {
+        sym = symbolAt(n)
+      }
+      if (sym && defs.has(sym) && !visited.has(sym)) {
+        visited.add(sym)
+        for (const defNode of defs.get(sym)) queue.push(defNode)
+      }
+    })
+  }
+  return false
+}
+
 function computeReachingSymbols(defs, seedSymbols, includeDirectSinks, checker, symbolAt,
                                 moduleHelpers = null, statePairs = [], effectCalls = []) {
   const reaching = new Set(seedSymbols)
@@ -892,9 +936,7 @@ function computeReachingSymbols(defs, seedSymbols, includeDirectSinks, checker, 
       const deps = eff.arguments[1]
       for (const [valSym, setSym] of statePairs) {
         if (reaching.has(setSym)) continue
-        const valSet = new Set([valSym])
-        if (referencesAnySymbol(effFn, valSet, checker, symbolAt)
-            || (deps && referencesAnySymbol(deps, valSet, checker, symbolAt))) {
+        if (effectReadsSymbol(effFn, deps, valSym, defs, checker, symbolAt)) {
           reaching.add(setSym)
           changed = true
         }
@@ -1222,7 +1264,7 @@ function panelArming(filename, text) {
     if (!node.body) return
     const names = localNames(node)
     const assigned = assignedSymbols(node, checker)
-    const controls = jsxControls(node)
+    const controls = jsxControls(node, symbolAt)
     const { props, propsByName, hasRest } = parameterProps(node, names, symbolAt, assigned)
     const { defs, callableBodies, statePairs, effectCalls } = localDefsAndCallables(node, symbolAt, checker)
     const latches = booleanFalseLatches(node, names, symbolAt, assigned)
@@ -1240,8 +1282,11 @@ function panelArming(filename, text) {
       if (statement.name && statement.body) addModuleDef(symbolAt(statement.name), statement.body)
     } else if (ts.isVariableStatement(statement)) {
       for (const declaration of statement.declarationList.declarations) {
-        if (!ts.isIdentifier(declaration.name) || !declaration.initializer) continue
-        addModuleDef(symbolAt(declaration.name), declaration.initializer)
+        if (!declaration.initializer) continue
+        const syms = []
+        collectBindingSymbols(declaration.name, symbolAt, syms)
+        for (const sym of syms) addModuleDef(sym, declaration.initializer)
+        if (!ts.isIdentifier(declaration.name)) continue
         let value = declaration.initializer
         if (ts.isCallExpression(value) && !value.questionDotToken
             && value.arguments.length && reactMemo(value.expression, symbolAt)) {
@@ -2235,13 +2280,79 @@ class ConsoleGateParser(unittest.TestCase):
                      "  useEffect(() => { openStep() }, [])\n"),
                 )
 
-        # M12: escaped latch setter (const leak = setConfirming)
+        # M12: escaped latch setter AFTER openStep() so openCalls is non-empty and escaped fires
         with self.subTest("escaped latch setter fails computeLatchTree (M12)"):
             with self.assertRaisesRegex(AssertionError, "PassAct.*is NOT gated"):
                 self.check_edits(
                     "RecordRequests.tsx",
-                    ("  const [confirming, setConfirming] = useState(false)\n",
-                     "  const [confirming, setConfirming] = useState(false)\n  const leak = setConfirming\n  void leak\n"),
+                    ("  function openStep() {\n    if (!ready || confirming || inFlight.current) return\n    setConfirming(true)\n  }\n",
+                     "  function openStep() {\n    if (!ready || confirming || inFlight.current) return\n    setConfirming(true)\n  }\n"
+                     "  const leak = setConfirming\n  void leak\n"),
+                )
+
+        # R2-1: aliased createElement import + method shorthand in createElement props
+        with self.subTest("aliased createElement as h with method shorthand onClick() (R2-1)"):
+            with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                self.check_edits(
+                    "Quarantine.tsx",
+                    ("import { useCallback, useEffect, useRef, useState } from 'react'\n",
+                     "import { createElement as h, useCallback, useEffect, useRef, useState } from 'react'\n"),
+                    (q_anchor, q_anchor
+                     + '        {h("button", { type: "button", disabled: sending, onClick() { void commit() } }, "Now")}\n'),
+                )
+
+        # R2-2: useEffect(runEffect) without deps array + non-destructured useState tuple
+        with self.subTest("useEffect(runEffect) without deps array (R2-2)"):
+            eff_fn = (
+                "  const [goNow, setGoNow] = useState(false)\n"
+                "  function runEffect() { if (goNow) { setGoNow(false); void commit() } }\n"
+                "  useEffect(runEffect)\n"
+            )
+            with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                self.check_edits(
+                    "Quarantine.tsx",
+                    (q_gate, q_gate + eff_fn),
+                    (q_anchor, q_anchor + '        <button type="button" disabled={sending} onClick={() => setGoNow(true)}>Go</button>\n'),
+                )
+
+        with self.subTest("non-destructured const goState = useState(false) (R2-2)"):
+            tuple_state = (
+                "  const goState = useState(false)\n"
+                "  useEffect(() => { if (goState[0]) { goState[1](false); void commit() } }, [goState[0]])\n"
+            )
+            with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                self.check_edits(
+                    "Quarantine.tsx",
+                    (q_gate, q_gate + tuple_state),
+                    (q_anchor, q_anchor + '        <button type="button" disabled={sending} onClick={() => goState[1](true)}>Go</button>\n'),
+                )
+
+        # R2-3: locally shadowed setInterval does not suppress ref mutation taint
+        with self.subTest("local shadowed setInterval does not suppress ref taint (R2-3)"):
+            shadowed = (
+                "  const setInterval = <T,>(fn: T) => fn\n"
+                "  const commitRef = useRef<(() => Promise<void>) | null>(null)\n"
+                "  commitRef.current = setInterval(commit)\n"
+            )
+            with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                self.check_edits(
+                    "Quarantine.tsx",
+                    (q_gate, q_gate + shadowed),
+                    (q_anchor, q_anchor + '        <button type="button" disabled={sending} onClick={() => { void commitRef.current?.() }}>Shadow</button>\n'),
+                )
+
+        # R2-4: destructured module-level helper const { postReason } = { ... }
+        with self.subTest("destructured module-level helper const { postReason } (R2-4)"):
+            helper = (
+                "const { postReason } = {\n"
+                "  postReason: (url: string, text: string) => fetch(url, { method: 'POST', body: JSON.stringify({ text }) }),\n"
+                "}\n\n"
+            )
+            with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                self.check_edits(
+                    "Quarantine.tsx",
+                    ("function ReadmitAct(\n", helper + "function ReadmitAct(\n"),
+                    (q_anchor, q_anchor + '        <button type="button" disabled={sending} onClick={() => { void postReason(route, reason) }}>Destructured</button>\n'),
                 )
 
 
