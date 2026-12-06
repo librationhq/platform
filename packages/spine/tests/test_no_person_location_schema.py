@@ -6,74 +6,53 @@ Promise kept:
     conditions, never identity — OWED: a test that the schema holds no place
     for a person's location; the scope is the founder's judgment"
 
-Two complementary layers share ONE policy engine (`audit_schema`) so the static
-and live checks cannot drift apart:
+This module is strictly ZERO-DATABASE (imports neither `db_util` nor `psycopg`,
+so `road/suite.py --no-database` and `road/check-fast` run it automatically on
+every change). Its companion live-PostgreSQL module
+`packages/spine/tests/test_no_person_location_schema_live.py` imports the EXACT
+SAME policy engine (`audit_schema`) and runs it against the live migrated
+PostgreSQL 18 catalog so static and live guards cannot drift apart.
 
-1. `NoPersonLocationInMigrations` + `NoPersonLocationSelfTest` (zero-DB):
-   Lexes and parses every migration in `db/migrations/*.sql` (stripping `--`
-   and nested `/* ... */` comments, honouring quoted identifiers, dollar-quoted
-   strings, `CREATE TABLE`, `ALTER TABLE` add/drop/rename/retype/multi-action,
-   `CREATE VIEW` / `MATERIALIZED VIEW`, `CREATE TYPE` / `DOMAIN`, `CREATE
-   EXTENSION`, `DO $$ ... $$` DDL bodies, and JSONB `DEFAULT` / `CHECK`
-   clauses) and enforces four invariants:
-     (A) No spatial, geometric, coordinate, or network-tracking types or
-         extensions anywhere in the schema.
-     (B) No person-location, GPS, telemetry, IP, MAC-address, badge-swipe,
-         presence, or tracking table/view/column/JSONB-key names anywhere in
-         any schema (and `device_meta` permitted ONLY on the sequestered
-         `intake_meta.report_meta` table, which carries no person column).
-     (C) Strict separation between person-identifying tables/views and
-         campus-place / node / building / room / zone columns, except for a
-         pinned, per-column, reasoned structural allowlist of the three
-         existing non-tracking tables (`spine.memberships.entity_ref`,
-         `spine.declared_dependencies.target_ref`,
-         `spine.operator_roles.zone`), where any additional place column still
-         fails immediately.
-     (D) Sequestration of `intake_meta` from every view in every schema.
-
-2. `NoPersonLocationInLiveSchema` (live PostgreSQL catalog):
-   Applies all migrations via `db_util.start_db()`, introspects the live
-   migrated PostgreSQL catalog (`information_schema.columns`, `pg_class`,
-   `pg_attribute`, `pg_type`, `pg_extension`, `pg_views`, `pg_depend`,
-   `pg_rewrite`, `pg_attrdef`, `pg_constraint`) across EVERY non-system schema,
-   runs the exact same `audit_schema` policy, and proves via rolled-back
-   savepoints that live DDL mutations (`latitude double precision`, `client_ip
-   inet`, `gps point`, `member_locations`, `location_node_id`, and an
-   `intake_meta` view) make the live guard FAIL.
+Four invariants enforced across ALL non-system schemas:
+  (A) No spatial, geometric, coordinate, or network-tracking extensions,
+      column types, domains, or range subtypes anywhere in the schema.
+  (B) No person-location, GPS, coordinate, GIS, telemetry, IP, HTTP-forwarding,
+      MAC-address, RFID/NFC, badge-swipe, presence, or tracking names on ANY
+      table, view, column, custom type/attribute, or DDL JSONB key;
+      `device_meta` is permitted ONLY on sequestered `intake_meta.report_meta`.
+  (C) Strict separation between person-identifying relations/types/columns
+      (including person-named tables with generic `id` PKs, single-column
+      person+place names like `person_room`, and composite types) and
+      campus-place / node / building / room / office / zone columns, except
+      for a pinned per-column 3-table structural allowlist where any
+      additional place column still fails immediately.
+  (D) Sequestration of `intake_meta` from EVERY view, materialized view, and
+      non-`intake_meta` function/procedure in every schema.
 
 CEILINGS, STATED HONESTLY:
-  - A free-form `text` or `jsonb` column with an innocuous name (e.g.
+  - Free-form `text` or untyped `jsonb` columns with innocuous names (e.g.
     `spine.reports.content_text`, `spine.events.payload`) can hold arbitrary
     prose or JSON at runtime; no schema guard can prove what application code
     writes into untyped JSONB or free text. This guard bounds the SCHEMA:
-    tables, columns, types, domains, extensions, views, and DDL-level JSONB
-    defaults/constraints.
-  - The static parser cannot evaluate dynamically assembled SQL inside
-    `EXECUTE format(...)`; `NoPersonLocationInLiveSchema` closes that blind
-    spot against the live migrated PostgreSQL catalog.
-  - Because `NoPersonLocationInLiveSchema` imports `db_util`, `road/suite.py`
-    runs this module in the database suite job; the zero-DB classes can also be
-    run directly without Docker via `unittest` by class name.
+    tables, columns, types, domains, ranges, extensions, views, functions,
+    and DDL-level JSONB defaults/constraints.
+  - Dynamically constructed SQL inside `EXECUTE format(...)` cannot be
+    evaluated statically; `test_no_person_location_schema_live.py` closes that
+    blind spot against the live migrated PostgreSQL catalog.
 """
 from __future__ import annotations
 
 import json
 import pathlib
 import re
-import sys
 import unittest
 from dataclasses import dataclass, field
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
-if str(REPO) not in sys.path:
-    sys.path.insert(0, str(REPO))
-
-from packages.spine.tests import db_util  # noqa: E402
-
 MIGRATIONS_DIR = REPO / "db" / "migrations"
 
 
-# ── Shared policy definitions (used by BOTH static and live-PG layers) ────────
+# ── Shared policy definitions (imported by live-PG companion module too) ──────
 
 #: Extensions that add spatial, geographic, coordinate, or IP-geolocation
 #: storage/indexing capabilities.
@@ -164,6 +143,17 @@ FORBIDDEN_SINGLE_TOKENS: frozenset[str] = frozenset({
     "geolocation",
     "geoloc",
     "geopoint",
+    "geom",
+    "geog",
+    "wkt",
+    "wkb",
+    "srid",
+    "wgs84",
+    "easting",
+    "northing",
+    "gpx",
+    "nmea",
+    "what3words",
     "bbox",
     "altitude",
     "elevation",
@@ -188,6 +178,8 @@ FORBIDDEN_SINGLE_TOKENS: frozenset[str] = frozenset({
     "ble",
     "beacon",
     "beacons",
+    "rfid",
+    "nfc",
     "imei",
     "imsi",
     "iccid",
@@ -235,6 +227,11 @@ FORBIDDEN_PHRASES: frozenset[tuple[str, ...]] = frozenset({
     ("last", "ip"),
     ("peer", "ip"),
     ("forwarded", "ip"),
+    ("remote", "addr"),
+    ("source", "addr"),
+    ("peer", "addr"),
+    ("client", "host"),
+    ("x", "forwarded", "for"),
     ("user", "agent"),
     ("client", "agent"),
     ("browser", "agent"),
@@ -246,10 +243,18 @@ FORBIDDEN_PHRASES: frozenset[tuple[str, ...]] = frozenset({
     ("wifi", "mac"),
     ("client", "mac"),
     ("nic", "mac"),
+    ("ap", "mac"),
+    ("router", "mac"),
     ("cell", "tower"),
     ("cell", "site"),
     ("cell", "sector"),
     ("tower", "id"),
+    ("rfid", "tag"),
+    ("nfc", "uid"),
+    ("badge", "reader"),
+    ("card", "reader"),
+    ("access", "log"),
+    ("movement", "log"),
     ("route", "history"),
     ("movement", "history"),
     ("travel", "history"),
@@ -296,6 +301,12 @@ FORBIDDEN_PHRASES: frozenset[tuple[str, ...]] = frozenset({
     ("geo", "fence"),
     ("geo", "ip"),
     ("geo", "code"),
+    ("h3", "cell"),
+    ("s2", "cell"),
+    ("plus", "code"),
+    ("postal", "code"),
+    ("zip", "code"),
+    ("home", "address"),
     ("x", "coord"),
     ("y", "coord"),
     ("z", "coord"),
@@ -305,10 +316,10 @@ FORBIDDEN_PHRASES: frozenset[tuple[str, ...]] = frozenset({
 
 #: `device_meta` is sequestered to `intake_meta.report_meta` ONLY (short clock,
 #: no person column, never joined into views — 0004_intake_and_cures.sql).
-#: Appearing on any other table/view is a violation.
 SEQUESTERED_DEVICE_META_TABLE: tuple[str, str] = ("intake_meta", "report_meta")
 
-#: Person-identifying role nouns used with ref/id/handle/name/contact suffixes.
+#: Person-identifying role nouns used in columns (`member_ref`, `person_room`)
+#: and relation/type names (`students`, `operators`).
 _PERSON_ROLE_NOUNS: frozenset[str] = frozenset({
     "member",
     "reporter",
@@ -331,6 +342,7 @@ _PERSON_ROLE_NOUNS: frozenset[str] = frozenset({
     "resident",
     "staff",
     "faculty",
+    "patient",
     "caller",
     "requester",
     "appellant",
@@ -340,6 +352,51 @@ _PERSON_ROLE_NOUNS: frozenset[str] = frozenset({
     "employee",
     "account",
     "profile",
+    "badge",
+    "identity",
+    "principal",
+    "subject",
+    "netid",
+})
+
+#: Singular + plural person nouns for relation/type names (e.g. `spine.students`
+#: with generic `id` PK + `building_id`) and single-column person+place names.
+_PERSON_TABLE_NOUNS: frozenset[str] = _PERSON_ROLE_NOUNS | frozenset({
+    "members",
+    "reporters",
+    "senders",
+    "recipients",
+    "persons",
+    "people",
+    "actors",
+    "operators",
+    "approvers",
+    "assignees",
+    "owners",
+    "ratifiers",
+    "revokers",
+    "holders",
+    "witnesses",
+    "seats",
+    "contacts",
+    "users",
+    "students",
+    "residents",
+    "patients",
+    "callers",
+    "requesters",
+    "appellants",
+    "claimants",
+    "individuals",
+    "humans",
+    "employees",
+    "accounts",
+    "profiles",
+    "badges",
+    "identities",
+    "principals",
+    "subjects",
+    "netids",
 })
 
 _PERSON_ID_SUFFIXES: frozenset[str] = frozenset({
@@ -347,6 +404,13 @@ _PERSON_ID_SUFFIXES: frozenset[str] = frozenset({
     "refs",
     "id",
     "ids",
+    "uuid",
+    "uid",
+    "sub",
+    "key",
+    "hash",
+    "code",
+    "token",
     "handle",
     "name",
     "email",
@@ -368,6 +432,7 @@ _EXACT_PERSON_COLUMNS: frozenset[str] = frozenset({
     "oidc_subject",
     "username",
     "user_name",
+    "netid",
     "claimant",
     "reached_ref",
     "routed_to",
@@ -382,8 +447,8 @@ _EXACT_PERSON_COLUMNS: frozenset[str] = frozenset({
     "approver",
 })
 
-#: Tokens marking a campus-place, building, room, node, zone, or spatial
-#: column for the person-plus-place separation check (Invariant C).
+#: Tokens marking a campus-place, building, room, office, lab, node, zone, or
+#: spatial column for the person-plus-place separation check (Invariant C).
 _PLACE_TOKENS: frozenset[str] = frozenset({
     "node",
     "nodes",
@@ -391,8 +456,21 @@ _PLACE_TOKENS: frozenset[str] = frozenset({
     "zones",
     "building",
     "buildings",
+    "bldg",
     "room",
     "rooms",
+    "office",
+    "offices",
+    "classroom",
+    "classrooms",
+    "lab",
+    "labs",
+    "locker",
+    "lockers",
+    "cubicle",
+    "cubicles",
+    "lobby",
+    "garage",
     "floor",
     "floors",
     "wing",
@@ -434,6 +512,7 @@ _PLACE_TOKENS: frozenset[str] = frozenset({
     "suite",
     "bed",
     "desk",
+    "desks",
     "location",
     "locations",
     "loc",
@@ -504,10 +583,19 @@ def split_ident_tokens(name: str) -> tuple[str, ...]:
 
 def normalize_type_name(raw_type: str) -> str:
     """Reduce a SQL or PostgreSQL catalog type spelling (`public.geometry(Point,
-    4326)`, `pg_catalog.point[]`, `_inet`) to its lowercase base type name."""
+    4326)`, `pg_catalog.point[3]`, `inet ARRAY`, `point ARRAY[2]`, `_inet`) to
+    its lowercase base type name."""
     s = raw_type.strip().lower()
-    # Strip trailing array brackets and whitespace
-    s = re.sub(r"(\s*\[\s*\])+$", "", s).strip()
+    # Strip trailing bounded/unbounded array dimensions and `ARRAY` keyword
+    while True:
+        nxt = re.sub(
+            r"(?:\s*\[\s*[0-9\s]*\s*\]|\s+\barray\b(?:\s*\[\s*[0-9\s]*\s*\])?)\s*$",
+            "",
+            s,
+        ).strip()
+        if nxt == s:
+            break
+        s = nxt
     # Strip type modifiers such as `(Point, 4326)` or `(64)`
     if "(" in s:
         s = s.split("(", 1)[0].strip()
@@ -523,7 +611,7 @@ def normalize_type_name(raw_type: str) -> str:
 
 def check_forbidden_name(name: str) -> str | None:
     """Return a human-readable violation reason if `name` carries a forbidden
-    location/GPS/tracking/IP/MAC/telemetry token or phrase, else None."""
+    location/GPS/GIS/tracking/IP/MAC/RFID/telemetry token or phrase, else None."""
     toks = split_ident_tokens(name)
     for t in toks:
         if t in FORBIDDEN_SINGLE_TOKENS:
@@ -560,12 +648,26 @@ def is_person_column(name: str) -> bool:
 
 
 def is_place_column(name: str) -> bool:
-    """True when a column names a campus place, building, room, floor, zone,
-    graph node, or spatial/entity reference."""
+    """True when a column names a campus place, building, room, office, lab,
+    floor, zone, graph node, or spatial/entity reference."""
     if name.lower() in _EXACT_PLACE_POINTER_COLUMNS:
         return True
     toks = split_ident_tokens(name)
     return any(t in _PLACE_TOKENS for t in toks)
+
+
+def is_single_column_person_and_place(name: str) -> bool:
+    """True when ONE column name encodes BOTH a person noun and a place noun
+    (e.g. `person_room`, `member_building`, `student_dorm`)."""
+    toks = set(split_ident_tokens(name))
+    return bool(toks & _PERSON_TABLE_NOUNS) and bool(toks & _PLACE_TOKENS)
+
+
+def is_person_named_relation(name: str) -> bool:
+    """True when a table, view, or composite type's own name carries a person
+    noun (e.g. `students`, `operators`, `residents`)."""
+    toks = set(split_ident_tokens(name))
+    return bool(toks & _PERSON_TABLE_NOUNS)
 
 
 def _walk_json_keys(obj: object) -> list[str]:
@@ -580,29 +682,179 @@ def _walk_json_keys(obj: object) -> list[str]:
     return keys
 
 
-def extract_jsonb_keys_from_expr(expr: str) -> list[str]:
-    """Extract JSON object keys from SQL JSONB literals (`'{"lat": 0}'`) and
-    JSONB key-access operators (`->'lat'`, `->>'gps'`, `?'latitude'`,
-    `jsonb_build_object('lat', ...)`)."""
+def _parse_pg_text_array_literal(raw: str) -> list[str]:
+    """Parse a PostgreSQL text-array literal like `'{gps,latitude}'` or
+    `'{"gps","last_seen"}'` into element strings."""
+    s = raw.strip()
+    if not (s.startswith("{") and s.endswith("}")):
+        return []
+    inner = s[1:-1]
+    out: list[str] = []
+    cur: list[str] = []
+    in_quote = False
+    i = 0
+    while i < len(inner):
+        c = inner[i]
+        if in_quote:
+            if c == "\\" and i + 1 < len(inner):
+                cur.append(inner[i + 1])
+                i += 2
+            elif c == '"':
+                in_quote = False
+                i += 1
+            else:
+                cur.append(c)
+                i += 1
+        else:
+            if c == '"':
+                in_quote = True
+                i += 1
+            elif c == ",":
+                item = "".join(cur).strip()
+                if item:
+                    out.append(item)
+                cur = []
+                i += 1
+            else:
+                cur.append(c)
+                i += 1
+    item = "".join(cur).strip()
+    if item:
+        out.append(item)
+    return out
+
+
+def _collect_array_string_elements(
+    toks: list[tuple[str, str]], start_idx: int
+) -> tuple[list[str], int]:
+    """Extract string elements from `ARRAY[...]` or a text-array literal
+    starting at `start_idx` (skipping optional enclosing parentheses).
+    Returns `(elements, next_index)`."""
+    while start_idx < len(toks) and toks[start_idx] == ("punct", "("):
+        start_idx += 1
+    if start_idx >= len(toks):
+        return [], start_idx
+    if toks[start_idx][0] in ("string", "dollar_str"):
+        return _parse_pg_text_array_literal(toks[start_idx][1]), start_idx + 1
+    if (
+        _tok_upper(toks[start_idx]) == "ARRAY"
+        and start_idx + 1 < len(toks)
+        and toks[start_idx + 1] == ("punct", "[")
+    ):
+        depth = 1
+        j = start_idx + 2
+        while j < len(toks) and depth > 0:
+            if toks[j] == ("punct", "["):
+                depth += 1
+            elif toks[j] == ("punct", "]"):
+                depth -= 1
+            j += 1
+        inner = toks[start_idx + 2:j - 1]
+        elems: list[str] = []
+        for part in _split_top_level_commas(inner):
+            p_idx = 0
+            while p_idx < len(part) and part[p_idx] == ("punct", "("):
+                p_idx += 1
+            if p_idx < len(part) and part[p_idx][0] in ("string", "dollar_str"):
+                elems.append(part[p_idx][1])
+        return elems, j
+    return [], start_idx
+
+
+def _extract_keys_from_tokens(toks: list[tuple[str, str]]) -> list[str]:
+    """Token-based JSONB key extractor covering JSON literals (single-quoted
+    and dollar-quoted), `->`/`->>`/`?`/`?|`/`?&`/`#>`/`#>>`, `ARRAY[...]`,
+    `jsonb_build_object`/`json_build_object`, `jsonb_extract_path*`,
+    `jsonb_exists*`, and `jsonb_set`/`jsonb_insert` recursively."""
     found: list[str] = []
-    # 1. JSON object string literals
-    for m in re.finditer(r"'(\{[^']*\})'", expr):
-        try:
-            parsed = json.loads(m.group(1).replace("''", "'"))
-        except ValueError:
-            continue
-        found.extend(_walk_json_keys(parsed))
-    # 2. JSONB operators: ->, ->>, ?, ?|, ?&
-    for m in re.finditer(r"(?:->>|->|\?\||\?&|\?)\s*'([^']+)'", expr):
-        found.append(m.group(1))
-    # 3. jsonb_build_object('k1', v1, 'k2', v2, ...) — extract odd-position string args
-    for m in re.finditer(r"\bjsonb_build_object\s*\(([^)]*)\)", expr, re.IGNORECASE):
-        args = [a.strip() for a in m.group(1).split(",")]
-        for k_arg in args[0::2]:
-            km = re.fullmatch(r"'([^']+)'", k_arg)
-            if km:
-                found.append(km.group(1))
+    i = 0
+    n = len(toks)
+    while i < n:
+        kind, val = toks[i]
+
+        # 1. Any JSON object string literal (single-quoted or dollar-quoted)
+        if kind in ("string", "dollar_str"):
+            stripped = val.lstrip()
+            if stripped.startswith("{"):
+                try:
+                    parsed = json.loads(val)
+                except ValueError:
+                    pass
+                else:
+                    found.extend(_walk_json_keys(parsed))
+
+        # 2. Single-key operators: ->, ->>, ?
+        if kind == "op" and val in ("->", "->>", "?") and i + 1 < n:
+            k_idx = i + 1
+            while k_idx < n and toks[k_idx] == ("punct", "("):
+                k_idx += 1
+            if k_idx < n and toks[k_idx][0] in ("string", "dollar_str"):
+                found.append(toks[k_idx][1])
+
+        # 3. Array/path operators: ?|, ?&, #>, #>>
+        if kind == "op" and val in ("?|", "?&", "#>", "#>>") and i + 1 < n:
+            elems, _ = _collect_array_string_elements(toks, i + 1)
+            found.extend(elems)
+
+        # 4. Balanced-parenthesis JSONB functions (handles nesting)
+        if kind == "ident" and i + 1 < n and toks[i + 1] == ("punct", "("):
+            fn = val.lower()
+            if fn in (
+                "jsonb_build_object",
+                "json_build_object",
+                "jsonb_extract_path",
+                "jsonb_extract_path_text",
+                "json_extract_path",
+                "json_extract_path_text",
+                "jsonb_exists",
+                "jsonb_exists_any",
+                "jsonb_exists_all",
+                "jsonb_set",
+                "jsonb_insert",
+            ):
+                depth = 1
+                j = i + 2
+                while j < n and depth > 0:
+                    if toks[j] == ("punct", "("):
+                        depth += 1
+                    elif toks[j] == ("punct", ")"):
+                        depth -= 1
+                    j += 1
+                inner = toks[i + 2:j - 1]
+                args = _split_top_level_commas(inner)
+                if fn in ("jsonb_build_object", "json_build_object"):
+                    for k_arg in args[0::2]:
+                        if k_arg and k_arg[0][0] in ("string", "dollar_str"):
+                            found.append(k_arg[0][1])
+                elif fn in (
+                    "jsonb_extract_path",
+                    "jsonb_extract_path_text",
+                    "json_extract_path",
+                    "json_extract_path_text",
+                ):
+                    for p_arg in args[1:]:
+                        if p_arg and p_arg[0][0] in ("string", "dollar_str"):
+                            found.append(p_arg[0][1])
+                elif fn == "jsonb_exists" and len(args) >= 2:
+                    if args[1] and args[1][0][0] in ("string", "dollar_str"):
+                        found.append(args[1][0][1])
+                elif fn in ("jsonb_exists_any", "jsonb_exists_all", "jsonb_set", "jsonb_insert") and len(args) >= 2:
+                    elems, _ = _collect_array_string_elements(args[1], 0)
+                    found.extend(elems)
+                # Recurse into all arguments so nested calls are inspected too
+                for arg in args:
+                    found.extend(_extract_keys_from_tokens(arg))
+                i = j
+                continue
+
+        i += 1
     return found
+
+
+def extract_jsonb_keys_from_expr(expr: str) -> list[str]:
+    """Extract JSON object keys from SQL JSONB literals, operators, and
+    function calls inside DDL DEFAULT and CHECK clauses."""
+    return _extract_keys_from_tokens(tokenize_sql(expr))
 
 
 # ── Schema Snapshot representation (shared by static & live layers) ───────────
@@ -616,12 +868,15 @@ class SchemaSnapshot:
     tables: dict[tuple[str, str], dict[str, str]] = field(default_factory=dict)
     # (schema, view) -> {col_name: type_or_empty}
     views: dict[tuple[str, str], dict[str, str]] = field(default_factory=dict)
-    # (schema, view) -> set of (ref_schema, ref_name) referenced (or raw schemas)
+    # (schema, view) referencing sequestered `intake_meta` (directly or via func)
     view_intake_meta_refs: set[tuple[str, str]] = field(default_factory=set)
+    # (schema, func_name) outside `intake_meta` referencing `intake_meta`
+    intake_meta_functions: set[tuple[str, str]] = field(default_factory=set)
     # installed / created extension names (lowercase)
     extensions: set[str] = field(default_factory=set)
-    # custom types & domains: (schema, type_name) -> {base_type, attrs}
-    custom_types: dict[tuple[str, str], tuple[str | None, dict[str, str]]] = field(
+    # custom types, domains & ranges: (schema, type_name) -> (kind, base_type, attrs)
+    # where kind in ('domain', 'range', 'composite', 'other')
+    custom_types: dict[tuple[str, str], tuple[str, str | None, dict[str, str]]] = field(
         default_factory=dict
     )
     # DDL JSONB defaults & CHECK constraints: list of (where_label, sql_expr)
@@ -644,7 +899,7 @@ def audit_schema(
                 f"[A-extension] forbidden spatial/location extension {ext!r}"
             )
 
-    for (sc, tname), (base_type, attrs) in sorted(snap.custom_types.items()):
+    for (sc, tname), (tkind, base_type, attrs) in sorted(snap.custom_types.items()):
         if normalize_type_name(tname) in FORBIDDEN_TYPES:
             violations.append(
                 f"[A-type] forbidden spatial/location custom type {sc}.{tname}"
@@ -654,11 +909,14 @@ def audit_schema(
                 f"[B-type-name] custom type {sc}.{tname}: {reason}"
             )
         if base_type and normalize_type_name(base_type) in FORBIDDEN_TYPES:
+            tag = "[A-range]" if tkind == "range" else "[A-domain]"
             violations.append(
-                f"[A-domain] domain {sc}.{tname} wraps forbidden type {base_type!r}"
+                f"{tag} {tkind} {sc}.{tname} wraps forbidden type {base_type!r}"
             )
+        comp_person_attrs: list[str] = []
+        comp_place_attrs: list[str] = []
         for attr_name, attr_type in sorted(attrs.items()):
-            if normalize_type_name(attr_type) in FORBIDDEN_TYPES:
+            if attr_type and normalize_type_name(attr_type) in FORBIDDEN_TYPES:
                 violations.append(
                     f"[A-composite] {sc}.{tname}.{attr_name} has forbidden type {attr_type!r}"
                 )
@@ -666,6 +924,21 @@ def audit_schema(
                 violations.append(
                     f"[B-composite-attr] {sc}.{tname}.{attr_name}: {reason}"
                 )
+            if is_single_column_person_and_place(attr_name):
+                violations.append(
+                    f"[C-person-place-col] composite type {sc}.{tname}.{attr_name} "
+                    "encodes both person and place in one attribute"
+                )
+            if is_person_column(attr_name):
+                comp_person_attrs.append(attr_name)
+            if is_place_column(attr_name):
+                comp_place_attrs.append(attr_name)
+        if (comp_person_attrs or is_person_named_relation(tname)) and comp_place_attrs:
+            who = comp_person_attrs or [f"<type:{tname}>"]
+            violations.append(
+                f"[C-person-place] composite type {sc}.{tname} combines person "
+                f"{who} with place/location attributes {comp_place_attrs}"
+            )
 
     def _audit_relation(kind: str, sc: str, rname: str, cols: dict[str, str]) -> None:
         if reason := check_forbidden_name(rname):
@@ -696,26 +969,34 @@ def audit_schema(
                     f"outside sequestered {SEQUESTERED_DEVICE_META_TABLE[0]}."
                     f"{SEQUESTERED_DEVICE_META_TABLE[1]}"
                 )
+            # Single-column person+place (e.g. `person_room`, `member_building`)
+            if is_single_column_person_and_place(cname):
+                violations.append(
+                    f"[C-person-place-col] {kind} {sc}.{rname}.{cname} encodes "
+                    "both person and place in a single column"
+                )
             if is_person_column(cname):
                 person_cols.append(cname)
             if is_place_column(cname):
                 place_cols.append(cname)
 
-        # Invariant C: person-identifying + campus-place co-occurrence
-        if person_cols and place_cols:
+        # Invariant C: person-identifying (by column OR relation name) + place co-occurrence
+        rel_is_person = is_person_named_relation(rname)
+        if (person_cols or rel_is_person) and place_cols:
+            who = person_cols or [f"<relation:{rname}>"]
             if kind == "table" and (sc, rname) in ALLOWED_PERSON_PLACE_COLUMNS:
                 allowed_place_cols = ALLOWED_PERSON_PLACE_COLUMNS[(sc, rname)][0]
                 unexpected = sorted(set(place_cols) - allowed_place_cols)
                 if unexpected:
                     violations.append(
-                        f"[C-person-place] table {sc}.{rname} carries person columns "
-                        f"{person_cols} alongside unallowlisted place column(s) "
+                        f"[C-person-place] table {sc}.{rname} carries person "
+                        f"{who} alongside unallowlisted place column(s) "
                         f"{unexpected} (allowlist permits only {sorted(allowed_place_cols)})"
                     )
             else:
                 violations.append(
-                    f"[C-person-place] {kind} {sc}.{rname} combines person columns "
-                    f"{person_cols} with place/location columns {place_cols}"
+                    f"[C-person-place] {kind} {sc}.{rname} combines person "
+                    f"{who} with place/location columns {place_cols}"
                 )
 
     for (sc, tname), cols in sorted(snap.tables.items()):
@@ -739,13 +1020,18 @@ def audit_schema(
                         f"not found on {sc}.{tname}"
                     )
 
-    # ── Invariant B (JSONB defaults & CHECK constraints) ──
+    # ── Invariant B (JSONB defaults & CHECK constraints on tables and domains) ──
     for where, expr in snap.ddl_exprs:
         for key in extract_jsonb_keys_from_expr(expr):
             if reason := check_forbidden_name(key):
                 violations.append(f"[B-jsonb-ddl] {where}: JSONB key {key!r}: {reason}")
 
-    # ── Invariant D: No view in any schema may reference intake_meta ──
+    # ── Invariant D: Sequestration of `intake_meta` from views AND functions ──
+    for sc, fname in sorted(snap.intake_meta_functions):
+        violations.append(
+            f"[D-intake-meta-func] function {sc}.{fname} outside `intake_meta` "
+            "references sequestered schema `intake_meta`"
+        )
     for sc, vname in sorted(snap.view_intake_meta_refs):
         violations.append(
             f"[D-intake-meta-view] view {sc}.{vname} references sequestered "
@@ -863,11 +1149,10 @@ def tokenize_sql(text: str) -> list[tuple[str, str]]:
             tokens.append(("punct", c))
             i += 1
         else:
-            # Capture multi-char operators like `->>`, `->`, `?|`, `?&`, `::`
-            if text[i:i + 3] == "->>":
-                tokens.append(("op", "->>"))
+            if text[i:i + 3] in ("->>", "#>>"):
+                tokens.append(("op", text[i:i + 3]))
                 i += 3
-            elif text[i:i + 2] in ("->", "?|", "?&", "::", "<>", "!=", "<=", ">="):
+            elif text[i:i + 2] in ("->", "#>", "?|", "?&", "::", "<>", "!=", "<=", ">="):
                 tokens.append(("op", text[i:i + 2]))
                 i += 2
             else:
@@ -916,14 +1201,25 @@ def _tok_name(tok: tuple[str, str]) -> str | None:
     return None
 
 
+def _default_schema(search_path: list[str]) -> str:
+    for entry in search_path:
+        low = entry.strip().lower()
+        if low and low != "$user":
+            return low
+    return "public"
+
+
 def _parse_qualified(
-    stmt: list[tuple[str, str]], idx: int
+    stmt: list[tuple[str, str]],
+    idx: int,
+    *,
+    default_schema: str = "public",
 ) -> tuple[str, str, int]:
     first = _tok_name(stmt[idx]) or ""
     if idx + 2 < len(stmt) and stmt[idx + 1] == ("punct", "."):
         second = _tok_name(stmt[idx + 2]) or ""
         return first.lower(), second, idx + 3
-    return "public", first, idx + 1
+    return default_schema, first, idx + 1
 
 
 def _split_top_level_commas(
@@ -956,9 +1252,11 @@ def _split_top_level_commas(
 
 
 def _render_tokens(toks: list[tuple[str, str]]) -> str:
+    """Render token slices back to SQL text, preserving dollar-quoted literals
+    as single-quoted SQL literals so downstream JSONB extractors see them."""
     out: list[str] = []
     for kind, val in toks:
-        if kind == "string":
+        if kind in ("string", "dollar_str"):
             out.append("'" + val.replace("'", "''") + "'")
         elif kind == "qident":
             out.append('"' + val.replace('"', '""') + '"')
@@ -991,41 +1289,175 @@ def _parse_col_type_and_rest(
         .replace(" . ", ".")
         .replace(" ( ", "(")
         .replace(" )", ")")
-        .replace(" [ ]", "[]")
+        .replace(" [ ", "[")
+        .replace(" ]", "]")
+        .replace("[]", "[]")
     )
     return rendered, toks[i:]
 
 
+def _skip_parens(toks: list[tuple[str, str]], open_idx: int) -> int:
+    """Given `toks[open_idx] == ('punct', '(')`, return index right after the
+    matching `)`."""
+    depth = 1
+    j = open_idx + 1
+    while j < len(toks) and depth > 0:
+        if toks[j] == ("punct", "("):
+            depth += 1
+        elif toks[j] == ("punct", ")"):
+            depth -= 1
+        j += 1
+    return j
+
+
+def _parse_from_aliases(
+    toks: list[tuple[str, str]],
+    snap: SchemaSnapshot,
+    cte_cols: dict[str, dict[str, str]],
+    default_schema: str,
+) -> dict[str, dict[str, str]]:
+    """Collect `{alias_or_table: {col: type}}` from top-level FROM / JOIN clauses
+    so `SELECT *` and `SELECT alias.*` can be expanded."""
+    aliases: dict[str, dict[str, str]] = {}
+    i = 0
+    n = len(toks)
+    depth = 0
+    in_from = False
+    stop_words = {"WHERE", "GROUP", "HAVING", "ORDER", "LIMIT", "OFFSET", "UNION", "INTERSECT", "EXCEPT", "WINDOW"}
+    alias_stop = stop_words | {"ON", "USING", "JOIN", "INNER", "LEFT", "RIGHT", "FULL", "CROSS", "NATURAL", "LATERAL"}
+    while i < n:
+        t = toks[i]
+        if t == ("punct", "("):
+            depth += 1
+            i += 1
+            continue
+        if t == ("punct", ")"):
+            depth = max(0, depth - 1)
+            i += 1
+            continue
+        if depth != 0:
+            i += 1
+            continue
+        u = _tok_upper(t)
+        if not in_from:
+            if u == "FROM":
+                in_from = True
+            i += 1
+            continue
+        if u in stop_words:
+            break
+        if u in ("JOIN", "INNER", "LEFT", "RIGHT", "FULL", "CROSS", "NATURAL", "OUTER", "LATERAL", "ONLY") or t == ("punct", ","):
+            i += 1
+            continue
+        if u in ("ON", "USING"):
+            # Skip ON condition until next JOIN / comma / stop word at depth 0
+            i += 1
+            while i < n:
+                if toks[i] == ("punct", "("):
+                    i = _skip_parens(toks, i)
+                    continue
+                if _tok_upper(toks[i]) in ("JOIN", "INNER", "LEFT", "RIGHT", "FULL", "CROSS", "NATURAL") or _tok_upper(toks[i]) in stop_words or toks[i] == ("punct", ","):
+                    break
+                i += 1
+            continue
+        if t[0] in ("ident", "qident"):
+            sc, rel, nxt = _parse_qualified(toks, i, default_schema=default_schema)
+            # Lookup columns in CTEs first (if unqualified), then tables, then views
+            rel_cols: dict[str, str] = {}
+            if nxt == i + 1 and rel in cte_cols:
+                rel_cols = dict(cte_cols[rel])
+            elif (sc, rel) in snap.tables:
+                rel_cols = dict(snap.tables[(sc, rel)])
+            elif (sc, rel) in snap.views:
+                rel_cols = dict(snap.views[(sc, rel)])
+            alias_name = rel
+            i = nxt
+            if i < n and _tok_upper(toks[i]) == "AS":
+                i += 1
+                if i < n and toks[i][0] in ("ident", "qident"):
+                    alias_name = _tok_name(toks[i]) or rel
+                    i += 1
+            elif i < n and toks[i][0] in ("ident", "qident") and _tok_upper(toks[i]) not in alias_stop:
+                alias_name = _tok_name(toks[i]) or rel
+                i += 1
+            if rel_cols:
+                aliases[alias_name] = rel_cols
+                aliases.setdefault(rel, rel_cols)
+            continue
+        i += 1
+    return aliases
+
+
 def _extract_view_columns(
-    explicit_cols: list[str], query_toks: list[tuple[str, str]]
+    explicit_cols: list[str],
+    query_toks: list[tuple[str, str]],
+    snap: SchemaSnapshot | None = None,
+    default_schema: str = "public",
 ) -> dict[str, str]:
-    """Extract exposed column names from a CREATE VIEW statement's explicit
-    column list or top-level SELECT projection list."""
+    """Extract exposed column names from a CREATE VIEW (or SELECT INTO / CTAS)
+    statement, skipping leading `WITH [RECURSIVE]` CTEs and expanding `*` /
+    `alias.*` against CTEs, tables, and views."""
     if explicit_cols:
         return {c: "" for c in explicit_cols}
-    # Locate the first SELECT
+
+    cte_cols: dict[str, dict[str, str]] = {}
+    i = 0
+    n = len(query_toks)
+    # 1. Skip leading WITH [RECURSIVE] CTE definitions while recording their cols
+    if i < n and _tok_upper(query_toks[i]) == "WITH":
+        i += 1
+        if i < n and _tok_upper(query_toks[i]) == "RECURSIVE":
+            i += 1
+        while i < n:
+            if query_toks[i][0] not in ("ident", "qident"):
+                break
+            cte_name = _tok_name(query_toks[i]) or ""
+            i += 1
+            cte_explicit: list[str] = []
+            if i < n and query_toks[i] == ("punct", "("):
+                end_p = _skip_parens(query_toks, i)
+                for part in _split_top_level_commas(query_toks[i + 1:end_p - 1]):
+                    if part and _tok_name(part[0]):
+                        cte_explicit.append(_tok_name(part[0]) or "")
+                i = end_p
+            if i < n and _tok_upper(query_toks[i]) == "AS":
+                i += 1
+            while i < n and _tok_upper(query_toks[i]) in ("NOT", "MATERIALIZED"):
+                i += 1
+            if i < n and query_toks[i] == ("punct", "("):
+                end_b = _skip_parens(query_toks, i)
+                sub_cols = _extract_view_columns(
+                    cte_explicit,
+                    query_toks[i + 1:end_b - 1],
+                    snap=snap,
+                    default_schema=default_schema,
+                )
+                if cte_name:
+                    cte_cols[cte_name] = sub_cols
+                i = end_b
+            if i < n and query_toks[i] == ("punct", ","):
+                i += 1
+                continue
+            break
+
+    # 2. Locate the outer SELECT
     sel_idx = None
-    for idx, t in enumerate(query_toks):
-        if _tok_upper(t) == "SELECT":
+    for idx in range(i, n):
+        if _tok_upper(query_toks[idx]) == "SELECT":
             sel_idx = idx + 1
             break
     if sel_idx is None:
         return {}
+
     # Skip DISTINCT [ON (...)]
-    if sel_idx < len(query_toks) and _tok_upper(query_toks[sel_idx]) == "DISTINCT":
+    if sel_idx < n and _tok_upper(query_toks[sel_idx]) == "DISTINCT":
         sel_idx += 1
-        if sel_idx < len(query_toks) and _tok_upper(query_toks[sel_idx]) == "ON":
+        if sel_idx < n and _tok_upper(query_toks[sel_idx]) == "ON":
             sel_idx += 1
-            if sel_idx < len(query_toks) and query_toks[sel_idx] == ("punct", "("):
-                d = 1
-                sel_idx += 1
-                while sel_idx < len(query_toks) and d > 0:
-                    if query_toks[sel_idx] == ("punct", "("):
-                        d += 1
-                    elif query_toks[sel_idx] == ("punct", ")"):
-                        d -= 1
-                    sel_idx += 1
-    # Collect up to top-level FROM / WHERE / UNION / END
+            if sel_idx < n and query_toks[sel_idx] == ("punct", "("):
+                sel_idx = _skip_parens(query_toks, sel_idx)
+
+    # 3. Collect projection list up to top-level FROM / WHERE / UNION
     proj: list[tuple[str, str]] = []
     depth = 0
     for t in query_toks[sel_idx:]:
@@ -1036,9 +1468,27 @@ def _extract_view_columns(
         elif depth == 0 and _tok_upper(t) in ("FROM", "WHERE", "UNION", "INTERSECT", "EXCEPT"):
             break
         proj.append(t)
+
+    aliases = (
+        _parse_from_aliases(query_toks[sel_idx:], snap, cte_cols, default_schema)
+        if snap is not None
+        else {}
+    )
+
     cols: dict[str, str] = {}
     for item in _split_top_level_commas(proj):
         if not item:
+            continue
+        # Handle bare `*`
+        if len(item) == 1 and item[0] == ("op", "*"):
+            for rel_cols in aliases.values():
+                cols.update(rel_cols)
+            continue
+        # Handle `alias.*`
+        if len(item) == 3 and item[1] == ("punct", ".") and item[2] == ("op", "*"):
+            al = _tok_name(item[0]) or ""
+            if al in aliases:
+                cols.update(aliases[al])
             continue
         # Look for top-level `AS <alias>`
         alias = None
@@ -1059,34 +1509,116 @@ def _extract_view_columns(
     return cols
 
 
-def _statement_references_intake_meta(toks: list[tuple[str, str]]) -> bool:
-    for idx in range(len(toks) - 2):
+def _statement_references_intake_meta(
+    toks: list[tuple[str, str]],
+    *,
+    intake_meta_tables: set[str] | None = None,
+    intake_meta_in_search_path: bool = False,
+    intake_meta_functions: set[tuple[str, str]] | None = None,
+    default_schema: str = "public",
+) -> bool:
+    """True when `toks` references `intake_meta.<obj>`, or references an
+    unqualified `intake_meta` table while `intake_meta` is on `search_path`,
+    or calls a function known to read `intake_meta`."""
+    n = len(toks)
+    for idx in range(n):
+        # 1. Qualified `intake_meta.<obj>`
         if (
-            (_tok_name(toks[idx]) or "").lower() == "intake_meta"
+            idx + 2 < n
+            and (_tok_name(toks[idx]) or "").lower() == "intake_meta"
             and toks[idx + 1] == ("punct", ".")
             and toks[idx + 2][0] in ("ident", "qident")
         ):
             return True
+        # 2. Unqualified `intake_meta` table name when `intake_meta` is in search_path
+        if (
+            intake_meta_in_search_path
+            and intake_meta_tables
+            and toks[idx][0] in ("ident", "qident")
+            and (_tok_name(toks[idx]) or "") in intake_meta_tables
+        ):
+            return True
+        # 3. Call to a known `intake_meta`-reading function
+        if intake_meta_functions and toks[idx][0] in ("ident", "qident"):
+            if (
+                idx + 3 < n
+                and toks[idx + 1] == ("punct", ".")
+                and toks[idx + 2][0] in ("ident", "qident")
+                and toks[idx + 3] == ("punct", "(")
+            ):
+                sc = (_tok_name(toks[idx]) or "").lower()
+                fn = _tok_name(toks[idx + 2]) or ""
+                if (sc, fn) in intake_meta_functions:
+                    return True
+            elif idx + 1 < n and toks[idx + 1] == ("punct", "("):
+                fn = _tok_name(toks[idx]) or ""
+                if (default_schema, fn) in intake_meta_functions or any(
+                    f == fn for _s, f in intake_meta_functions
+                ):
+                    return True
+        # 4. Static `EXECUTE '...'` inside PL/pgSQL functions
+        if (
+            _tok_upper(toks[idx]) == "EXECUTE"
+            and idx + 1 < n
+            and toks[idx + 1][0] in ("string", "dollar_str")
+        ):
+            if _statement_references_intake_meta(
+                tokenize_sql(toks[idx + 1][1]),
+                intake_meta_tables=intake_meta_tables,
+                intake_meta_in_search_path=intake_meta_in_search_path,
+                intake_meta_functions=intake_meta_functions,
+                default_schema=default_schema,
+            ):
+                return True
     return False
+
+
+def _parse_set_search_path(stmt: list[tuple[str, str]]) -> list[str] | None:
+    """Parse `SET [SESSION|LOCAL] search_path TO|= ...` or `SET SCHEMA ...`.
+    Returns the new schema list, or None if not a search_path/schema SET."""
+    i = 1
+    if i < len(stmt) and _tok_upper(stmt[i]) in ("SESSION", "LOCAL"):
+        i += 1
+    if i >= len(stmt):
+        return None
+    u = _tok_upper(stmt[i])
+    if u == "SCHEMA":
+        i += 1
+        if i < len(stmt) and stmt[i][0] in ("string", "ident", "qident"):
+            return [stmt[i][1].lower()]
+        return None
+    if u != "SEARCH_PATH":
+        return None
+    i += 1
+    if i < len(stmt) and (_tok_upper(stmt[i]) == "TO" or stmt[i] == ("op", "=")):
+        i += 1
+    if i < len(stmt) and _tok_upper(stmt[i]) == "DEFAULT":
+        return ["public"]
+    schemas: list[str] = []
+    for part in _split_top_level_commas(stmt[i:]):
+        if not part:
+            continue
+        if part[0][0] in ("ident", "qident", "string"):
+            schemas.append(part[0][1].lower())
+    return schemas or ["public"]
 
 
 def _unwrap_plpgsql_ddl(
     stmt: list[tuple[str, str]],
 ) -> list[list[tuple[str, str]]]:
     """Unwrap PL/pgSQL block wrappers (`BEGIN`, `IF ... THEN`, `ELSE`, `LOOP`,
-    and static `EXECUTE '...'`) inside a `DO $$ ... $$` body so embedded DDL
-    statements reach the normal SQL parser."""
+    `SET search_path`, and static `EXECUTE '...'`) inside a `DO $$ ... $$` body
+    so embedded DDL statements reach the normal SQL parser."""
     if not stmt:
         return []
     u0 = _tok_upper(stmt[0])
-    if u0 in ("CREATE", "ALTER", "DROP", "DO"):
+    if u0 in ("CREATE", "ALTER", "DROP", "DO", "SET", "RESET"):
         return [stmt]
     out: list[list[tuple[str, str]]] = []
-    # Strip leading PL/pgSQL control tokens (BEGIN / ELSE / LOOP / ... THEN)
     i = 0
     while i < len(stmt):
         ui = _tok_upper(stmt[i])
-        if ui in ("CREATE", "ALTER", "DROP"):
+        if ui in ("CREATE", "ALTER", "DROP", "SET", "RESET"):
             out.append(stmt[i:])
             return out
         if ui == "EXECUTE" and i + 1 < len(stmt) and stmt[i + 1][0] in (
@@ -1094,9 +1626,6 @@ def _unwrap_plpgsql_ddl(
         ):
             out.extend(_split_statements(tokenize_sql(stmt[i + 1][1])))
             return out
-        if ui in ("BEGIN", "ELSE", "LOOP", "THEN"):
-            i += 1
-            continue
         i += 1
     return out
 
@@ -1107,8 +1636,10 @@ def apply_sql_to_snapshot(
     *,
     source: str,
     in_do_block: bool = False,
+    search_path: list[str] | None = None,
 ) -> None:
     """Apply DDL statements from `sql_text` onto `snap` in migration order."""
+    active_sp = list(search_path) if search_path is not None else ["public"]
     tokens = tokenize_sql(sql_text)
     raw_stmts = _split_statements(tokens)
     stmts: list[list[tuple[str, str]]] = []
@@ -1117,24 +1648,68 @@ def apply_sql_to_snapshot(
             stmts.extend(_unwrap_plpgsql_ddl(rs))
     else:
         stmts = raw_stmts
+
     for stmt in stmts:
         if not stmt:
             continue
         u0 = _tok_upper(stmt[0])
+        def_sc = _default_schema(active_sp)
+        im_tables = {tn for (sc, tn) in snap.tables if sc == "intake_meta"} | {
+            "report_meta", "content_keys"
+        }
 
-        # Static DDL inside `DO $$ ... $$` blocks
+        if u0 == "SET":
+            parsed_sp = _parse_set_search_path(stmt)
+            if parsed_sp is not None:
+                active_sp = parsed_sp
+            continue
+
+        if u0 == "RESET" and len(stmt) >= 2 and _tok_upper(stmt[1]) in ("SEARCH_PATH", "ALL"):
+            active_sp = ["public"]
+            continue
+
+        # ALWAYS tokenize and inspect `DO $$ ... $$` bodies (no regex pre-filter)
         if u0 == "DO":
             for kind, val in stmt[1:]:
                 if kind in ("dollar_str", "string"):
-                    if re.search(
-                        r"\b(?:CREATE\s+(?:TABLE|VIEW|MATERIALIZED\s+VIEW|"
-                        r"EXTENSION|TYPE|DOMAIN)|ALTER\s+TABLE)\b",
+                    apply_sql_to_snapshot(
                         val,
-                        re.IGNORECASE,
-                    ):
-                        apply_sql_to_snapshot(
-                            val, snap, source=f"{source}::DO", in_do_block=True
-                        )
+                        snap,
+                        source=f"{source}::DO",
+                        in_do_block=True,
+                        search_path=active_sp,
+                    )
+            continue
+
+        # Handle `SELECT ... INTO [TEMP|UNLOGGED] [TABLE] <tbl> FROM ...`
+        if u0 in ("SELECT", "WITH"):
+            depth = 0
+            into_idx = None
+            for idx, tok in enumerate(stmt):
+                if tok == ("punct", "("):
+                    depth += 1
+                elif tok == ("punct", ")"):
+                    depth = max(0, depth - 1)
+                elif depth == 0:
+                    tu = _tok_upper(tok)
+                    if tu == "INTO":
+                        into_idx = idx
+                        break
+                    if tu == "FROM":
+                        break
+            if into_idx is not None:
+                k = into_idx + 1
+                while k < len(stmt) and _tok_upper(stmt[k]) in ("TEMP", "TEMPORARY", "UNLOGGED", "TABLE"):
+                    k += 1
+                if k < len(stmt) and stmt[k][0] in ("ident", "qident"):
+                    t_sc, t_name, after_tbl = _parse_qualified(
+                        stmt, k, default_schema=def_sc
+                    )
+                    query_without_into = stmt[:into_idx] + stmt[after_tbl:]
+                    cols = _extract_view_columns(
+                        [], query_without_into, snap=snap, default_schema=def_sc
+                    )
+                    snap.tables.setdefault((t_sc, t_name), {}).update(cols)
             continue
 
         if u0 == "CREATE":
@@ -1170,24 +1745,30 @@ def apply_sql_to_snapshot(
                     i += 3
                 if i >= len(stmt):
                     continue
-                schema, tname, i = _parse_qualified(stmt, i)
+                schema, tname, i = _parse_qualified(stmt, i, default_schema=def_sc)
                 cols = snap.tables.setdefault((schema, tname), {})
+
+                # Handle `CREATE TABLE t OF <composite_type>`
+                if i < len(stmt) and _tok_upper(stmt[i]) == "OF":
+                    i += 1
+                    if i < len(stmt):
+                        ty_sc, ty_name, i = _parse_qualified(
+                            stmt, i, default_schema=def_sc
+                        )
+                        if (ty_sc, ty_name) in snap.custom_types:
+                            cols.update(snap.custom_types[(ty_sc, ty_name)][2])
+
                 if i < len(stmt) and stmt[i] == ("punct", "("):
-                    depth = 1
-                    j = i + 1
-                    while j < len(stmt) and depth > 0:
-                        if stmt[j] == ("punct", "("):
-                            depth += 1
-                        elif stmt[j] == ("punct", ")"):
-                            depth -= 1
-                        j += 1
+                    j = _skip_parens(stmt, i)
                     inner = stmt[i + 1:j - 1]
                     for item in _split_top_level_commas(inner):
                         if not item:
                             continue
                         first_u = _tok_upper(item[0])
                         if first_u == "LIKE" and len(item) >= 2:
-                            lsc, lt, _ = _parse_qualified(item, 1)
+                            lsc, lt, _ = _parse_qualified(
+                                item, 1, default_schema=def_sc
+                            )
                             cols.update(snap.tables.get((lsc, lt), {}))
                             continue
                         if first_u in _TABLE_CONSTRAINT_STARTS:
@@ -1206,9 +1787,29 @@ def apply_sql_to_snapshot(
                                         _render_tokens(rest),
                                     )
                                 )
+                    i = j
+                    # Handle trailing `INHERITS (parent1, parent2, ...)`
+                    for k in range(i, len(stmt)):
+                        if (
+                            _tok_upper(stmt[k]) == "INHERITS"
+                            and k + 1 < len(stmt)
+                            and stmt[k + 1] == ("punct", "(")
+                        ):
+                            end_inh = _skip_parens(stmt, k + 1)
+                            for part in _split_top_level_commas(stmt[k + 2:end_inh - 1]):
+                                if part:
+                                    psc, pt, _ = _parse_qualified(
+                                        part, 0, default_schema=def_sc
+                                    )
+                                    cols.update(snap.tables.get((psc, pt), {}))
+                            break
                 # Handle `CREATE TABLE x AS SELECT ...`
                 elif i < len(stmt) and _tok_upper(stmt[i]) == "AS":
-                    cols.update(_extract_view_columns([], stmt[i + 1:]))
+                    cols.update(
+                        _extract_view_columns(
+                            [], stmt[i + 1:], snap=snap, default_schema=def_sc
+                        )
+                    )
 
             elif kind == "VIEW":
                 i += 1
@@ -1221,200 +1822,371 @@ def apply_sql_to_snapshot(
                     i += 3
                 if i >= len(stmt):
                     continue
-                schema, vname, i = _parse_qualified(stmt, i)
+                schema, vname, i = _parse_qualified(stmt, i, default_schema=def_sc)
                 explicit_cols: list[str] = []
                 if i < len(stmt) and stmt[i] == ("punct", "("):
-                    depth = 1
-                    j = i + 1
-                    while j < len(stmt) and depth > 0:
-                        if stmt[j] == ("punct", "("):
-                            depth += 1
-                        elif stmt[j] == ("punct", ")"):
-                            depth -= 1
-                        j += 1
+                    j = _skip_parens(stmt, i)
                     for part in _split_top_level_commas(stmt[i + 1:j - 1]):
                         if part:
                             cn = _tok_name(part[0])
                             if cn:
                                 explicit_cols.append(cn)
                     i = j
-                # Advance to AS
                 while i < len(stmt) and _tok_upper(stmt[i]) != "AS":
                     i += 1
                 query_toks = stmt[i + 1:] if i < len(stmt) else []
                 snap.views[(schema, vname)] = _extract_view_columns(
-                    explicit_cols, query_toks
+                    explicit_cols, query_toks, snap=snap, default_schema=def_sc
                 )
-                if _statement_references_intake_meta(query_toks):
+                if _statement_references_intake_meta(
+                    query_toks,
+                    intake_meta_tables=im_tables,
+                    intake_meta_in_search_path=("intake_meta" in active_sp),
+                    intake_meta_functions=snap.intake_meta_functions,
+                    default_schema=def_sc,
+                ):
                     snap.view_intake_meta_refs.add((schema, vname))
                 else:
                     snap.view_intake_meta_refs.discard((schema, vname))
+
+            elif kind in ("FUNCTION", "PROCEDURE"):
+                i += 1
+                if i >= len(stmt):
+                    continue
+                fsc, fname, i = _parse_qualified(stmt, i, default_schema=def_sc)
+                rest = stmt[i:]
+                # Inspect header/signature and function-level `SET search_path`
+                fn_sp = list(active_sp)
+                for idx in range(len(rest) - 2):
+                    if _tok_upper(rest[idx]) == "SET":
+                        parsed = _parse_set_search_path(rest[idx:])
+                        if parsed is not None:
+                            fn_sp = parsed
+                refs_im = _statement_references_intake_meta(
+                    rest,
+                    intake_meta_tables=im_tables,
+                    intake_meta_in_search_path=("intake_meta" in fn_sp),
+                    intake_meta_functions=snap.intake_meta_functions,
+                    default_schema=_default_schema(fn_sp),
+                )
+                # Also tokenize any dollar-quoted or single-quoted body string
+                if not refs_im:
+                    for idx, tok in enumerate(rest):
+                        if tok[0] in ("dollar_str", "string") and (
+                            idx > 0 and _tok_upper(rest[idx - 1]) == "AS"
+                        ):
+                            body_toks = tokenize_sql(tok[1])
+                            if _statement_references_intake_meta(
+                                body_toks,
+                                intake_meta_tables=im_tables,
+                                intake_meta_in_search_path=("intake_meta" in fn_sp),
+                                intake_meta_functions=snap.intake_meta_functions,
+                                default_schema=_default_schema(fn_sp),
+                            ):
+                                refs_im = True
+                                break
+                if fsc != "intake_meta":
+                    if refs_im:
+                        snap.intake_meta_functions.add((fsc, fname))
+                    else:
+                        snap.intake_meta_functions.discard((fsc, fname))
 
             elif kind == "TYPE":
                 i += 1
                 if i >= len(stmt):
                     continue
-                schema, tname, i = _parse_qualified(stmt, i)
+                schema, tname, i = _parse_qualified(stmt, i, default_schema=def_sc)
+                tkind = "other"
+                base_type: str | None = None
                 attrs: dict[str, str] = {}
-                if (
-                    i + 1 < len(stmt)
-                    and _tok_upper(stmt[i]) == "AS"
-                    and stmt[i + 1] == ("punct", "(")
-                ):
-                    depth = 1
-                    j = i + 2
-                    while j < len(stmt) and depth > 0:
-                        if stmt[j] == ("punct", "("):
-                            depth += 1
-                        elif stmt[j] == ("punct", ")"):
-                            depth -= 1
-                        j += 1
-                    for item in _split_top_level_commas(stmt[i + 2:j - 1]):
-                        if not item:
-                            continue
-                        aname = _tok_name(item[0])
-                        if aname:
-                            atype, _ = _parse_col_type_and_rest(item[1:])
-                            attrs[aname] = atype
-                snap.custom_types[(schema, tname)] = (None, attrs)
+                if i + 1 < len(stmt) and _tok_upper(stmt[i]) == "AS":
+                    if stmt[i + 1] == ("punct", "("):
+                        tkind = "composite"
+                        j = _skip_parens(stmt, i + 1)
+                        for item in _split_top_level_commas(stmt[i + 2:j - 1]):
+                            if not item:
+                                continue
+                            aname = _tok_name(item[0])
+                            if aname:
+                                atype, _ = _parse_col_type_and_rest(item[1:])
+                                attrs[aname] = atype
+                    elif (
+                        _tok_upper(stmt[i + 1]) == "RANGE"
+                        and i + 2 < len(stmt)
+                        and stmt[i + 2] == ("punct", "(")
+                    ):
+                        tkind = "range"
+                        j = _skip_parens(stmt, i + 2)
+                        for item in _split_top_level_commas(stmt[i + 3:j - 1]):
+                            if (
+                                len(item) >= 3
+                                and _tok_upper(item[0]) == "SUBTYPE"
+                                and item[1] == ("op", "=")
+                            ):
+                                base_type, _ = _parse_col_type_and_rest(item[2:])
+                snap.custom_types[(schema, tname)] = (tkind, base_type, attrs)
 
             elif kind == "DOMAIN":
                 i += 1
                 if i >= len(stmt):
                     continue
-                schema, dname, i = _parse_qualified(stmt, i)
+                schema, dname, i = _parse_qualified(stmt, i, default_schema=def_sc)
                 if i < len(stmt) and _tok_upper(stmt[i]) == "AS":
                     i += 1
                 base_type, rest = _parse_col_type_and_rest(stmt[i:])
-                snap.custom_types[(schema, dname)] = (base_type, {})
+                snap.custom_types[(schema, dname)] = ("domain", base_type, {})
                 if rest:
                     snap.ddl_exprs.append(
                         (f"{source}:domain {schema}.{dname}", _render_tokens(rest))
                     )
 
-        elif u0 == "ALTER" and len(stmt) > 2 and _tok_upper(stmt[1]) == "TABLE":
+        elif u0 == "ALTER" and len(stmt) > 2:
+            target_kind = _tok_upper(stmt[1])
             i = 2
-            if (
-                i + 1 < len(stmt)
-                and _tok_upper(stmt[i]) == "IF"
-                and _tok_upper(stmt[i + 1]) == "EXISTS"
-            ):
-                i += 2
-            if i < len(stmt) and _tok_upper(stmt[i]) == "ONLY":
+            if target_kind == "MATERIALIZED" and i < len(stmt) and _tok_upper(stmt[i]) == "VIEW":
+                target_kind = "VIEW"
                 i += 1
-            if i >= len(stmt):
-                continue
-            schema, tname, i = _parse_qualified(stmt, i)
-            for act in _split_top_level_commas(stmt[i:]):
+
+            if target_kind == "TABLE":
+                if (
+                    i + 1 < len(stmt)
+                    and _tok_upper(stmt[i]) == "IF"
+                    and _tok_upper(stmt[i + 1]) == "EXISTS"
+                ):
+                    i += 2
+                if i < len(stmt) and _tok_upper(stmt[i]) == "ONLY":
+                    i += 1
+                if i >= len(stmt):
+                    continue
+                schema, tname, i = _parse_qualified(stmt, i, default_schema=def_sc)
+                for act in _split_top_level_commas(stmt[i:]):
+                    if not act:
+                        continue
+                    a0 = _tok_upper(act[0])
+                    if a0 == "ADD":
+                        k = 1
+                        if k < len(act) and _tok_upper(act[k]) in _TABLE_CONSTRAINT_STARTS:
+                            snap.ddl_exprs.append(
+                                (f"{source}:{schema}.{tname}", _render_tokens(act))
+                            )
+                            continue
+                        if k < len(act) and _tok_upper(act[k]) == "COLUMN":
+                            k += 1
+                        if (
+                            k + 2 < len(act)
+                            and _tok_upper(act[k]) == "IF"
+                            and _tok_upper(act[k + 1]) == "NOT"
+                            and _tok_upper(act[k + 2]) == "EXISTS"
+                        ):
+                            k += 3
+                        if k < len(act):
+                            cname = _tok_name(act[k])
+                            if cname:
+                                ctype, rest = _parse_col_type_and_rest(act[k + 1:])
+                                snap.tables.setdefault((schema, tname), {})[cname] = ctype
+                                if rest:
+                                    snap.ddl_exprs.append(
+                                        (
+                                            f"{source}:{schema}.{tname}.{cname}",
+                                            _render_tokens(rest),
+                                        )
+                                    )
+                    elif a0 == "DROP":
+                        k = 1
+                        if k < len(act) and _tok_upper(act[k]) in (
+                            "CONSTRAINT", "PRIMARY", "UNIQUE", "CHECK", "FOREIGN",
+                        ):
+                            continue
+                        if k < len(act) and _tok_upper(act[k]) == "COLUMN":
+                            k += 1
+                        if (
+                            k + 1 < len(act)
+                            and _tok_upper(act[k]) == "IF"
+                            and _tok_upper(act[k + 1]) == "EXISTS"
+                        ):
+                            k += 2
+                        if k < len(act):
+                            cname = _tok_name(act[k])
+                            if cname:
+                                snap.tables.get((schema, tname), {}).pop(cname, None)
+                    elif a0 == "RENAME":
+                        if len(act) >= 5 and _tok_upper(act[1]) == "COLUMN":
+                            old = _tok_name(act[2])
+                            new = _tok_name(act[4])
+                            t = snap.tables.get((schema, tname), {})
+                            if old and new and old in t:
+                                t[new] = t.pop(old)
+                        elif (
+                            len(act) >= 4
+                            and _tok_upper(act[2]) == "TO"
+                            and _tok_upper(act[1]) not in ("CONSTRAINT", "TO")
+                        ):
+                            old = _tok_name(act[1])
+                            new = _tok_name(act[3])
+                            t = snap.tables.get((schema, tname), {})
+                            if old and new and old in t:
+                                t[new] = t.pop(old)
+                        elif len(act) >= 3 and _tok_upper(act[1]) == "TO":
+                            new_t = _tok_name(act[2])
+                            if new_t and (schema, tname) in snap.tables:
+                                snap.tables[(schema, new_t)] = snap.tables.pop((schema, tname))
+                                tname = new_t
+                    elif a0 == "SET" and len(act) >= 3 and _tok_upper(act[1]) == "SCHEMA":
+                        new_sc = (_tok_name(act[2]) or "").lower()
+                        if new_sc and (schema, tname) in snap.tables:
+                            snap.tables[(new_sc, tname)] = snap.tables.pop((schema, tname))
+                            schema = new_sc
+                    elif a0 == "INHERIT" and len(act) >= 2:
+                        psc, pt, _ = _parse_qualified(act, 1, default_schema=def_sc)
+                        snap.tables.setdefault((schema, tname), {}).update(
+                            snap.tables.get((psc, pt), {})
+                        )
+                    elif a0 == "ALTER":
+                        k = 1
+                        if k < len(act) and _tok_upper(act[k]) == "COLUMN":
+                            k += 1
+                        if k < len(act):
+                            cname = _tok_name(act[k])
+                            k += 1
+                            if (
+                                k + 1 < len(act)
+                                and _tok_upper(act[k]) == "SET"
+                                and _tok_upper(act[k + 1]) == "DATA"
+                            ):
+                                k += 2
+                            if k < len(act) and _tok_upper(act[k]) == "TYPE" and cname:
+                                ctype, rest = _parse_col_type_and_rest(act[k + 1:])
+                                snap.tables.setdefault((schema, tname), {})[cname] = ctype
+                                if rest:
+                                    snap.ddl_exprs.append(
+                                        (
+                                            f"{source}:{schema}.{tname}.{cname}",
+                                            _render_tokens(rest),
+                                        )
+                                    )
+                            elif (
+                                k + 1 < len(act)
+                                and _tok_upper(act[k]) == "SET"
+                                and _tok_upper(act[k + 1]) == "DEFAULT"
+                                and cname
+                            ):
+                                snap.ddl_exprs.append(
+                                    (
+                                        f"{source}:{schema}.{tname}.{cname}",
+                                        _render_tokens(act[k + 2:]),
+                                    )
+                                )
+
+            elif target_kind == "VIEW":
+                if (
+                    i + 1 < len(stmt)
+                    and _tok_upper(stmt[i]) == "IF"
+                    and _tok_upper(stmt[i + 1]) == "EXISTS"
+                ):
+                    i += 2
+                if i >= len(stmt):
+                    continue
+                schema, vname, i = _parse_qualified(stmt, i, default_schema=def_sc)
+                act = stmt[i:]
+                if not act:
+                    continue
+                a0 = _tok_upper(act[0])
+                if a0 == "RENAME":
+                    if len(act) >= 5 and _tok_upper(act[1]) == "COLUMN":
+                        old, new = _tok_name(act[2]), _tok_name(act[4])
+                        v = snap.views.get((schema, vname), {})
+                        if old and new and old in v:
+                            v[new] = v.pop(old)
+                    elif len(act) >= 4 and _tok_upper(act[2]) == "TO" and _tok_upper(act[1]) != "TO":
+                        old, new = _tok_name(act[1]), _tok_name(act[3])
+                        v = snap.views.get((schema, vname), {})
+                        if old and new and old in v:
+                            v[new] = v.pop(old)
+                    elif len(act) >= 3 and _tok_upper(act[1]) == "TO":
+                        new_v = _tok_name(act[2])
+                        if new_v and (schema, vname) in snap.views:
+                            snap.views[(schema, new_v)] = snap.views.pop((schema, vname))
+                            if (schema, vname) in snap.view_intake_meta_refs:
+                                snap.view_intake_meta_refs.discard((schema, vname))
+                                snap.view_intake_meta_refs.add((schema, new_v))
+                elif a0 == "SET" and len(act) >= 3 and _tok_upper(act[1]) == "SCHEMA":
+                    new_sc = (_tok_name(act[2]) or "").lower()
+                    if new_sc and (schema, vname) in snap.views:
+                        snap.views[(new_sc, vname)] = snap.views.pop((schema, vname))
+                        if (schema, vname) in snap.view_intake_meta_refs:
+                            snap.view_intake_meta_refs.discard((schema, vname))
+                            snap.view_intake_meta_refs.add((new_sc, vname))
+
+            elif target_kind == "TYPE":
+                if i >= len(stmt):
+                    continue
+                schema, tname, i = _parse_qualified(stmt, i, default_schema=def_sc)
+                for act in _split_top_level_commas(stmt[i:]):
+                    if not act:
+                        continue
+                    a0 = _tok_upper(act[0])
+                    if a0 == "ADD" and len(act) >= 4 and _tok_upper(act[1]) == "ATTRIBUTE":
+                        aname = _tok_name(act[2])
+                        atype, _ = _parse_col_type_and_rest(act[3:])
+                        tkind, btype, attrs = snap.custom_types.get(
+                            (schema, tname), ("composite", None, {})
+                        )
+                        if aname:
+                            attrs[aname] = atype
+                        snap.custom_types[(schema, tname)] = (tkind, btype, attrs)
+                    elif a0 == "RENAME" and len(act) >= 5 and _tok_upper(act[1]) == "ATTRIBUTE":
+                        old, new = _tok_name(act[2]), _tok_name(act[4])
+                        if (schema, tname) in snap.custom_types and old and new:
+                            attrs = snap.custom_types[(schema, tname)][2]
+                            if old in attrs:
+                                attrs[new] = attrs.pop(old)
+                    elif a0 == "ALTER" and len(act) >= 4 and _tok_upper(act[1]) == "ATTRIBUTE":
+                        aname = _tok_name(act[2])
+                        k = 3
+                        if k + 1 < len(act) and _tok_upper(act[k]) == "SET" and _tok_upper(act[k + 1]) == "DATA":
+                            k += 2
+                        if k < len(act) and _tok_upper(act[k]) == "TYPE" and aname:
+                            atype, _ = _parse_col_type_and_rest(act[k + 1:])
+                            tkind, btype, attrs = snap.custom_types.get(
+                                (schema, tname), ("composite", None, {})
+                            )
+                            attrs[aname] = atype
+                            snap.custom_types[(schema, tname)] = (tkind, btype, attrs)
+                    elif a0 == "RENAME" and len(act) >= 3 and _tok_upper(act[1]) == "TO":
+                        new_t = _tok_name(act[2])
+                        if new_t and (schema, tname) in snap.custom_types:
+                            snap.custom_types[(schema, new_t)] = snap.custom_types.pop((schema, tname))
+                            tname = new_t
+                    elif a0 == "SET" and len(act) >= 3 and _tok_upper(act[1]) == "SCHEMA":
+                        new_sc = (_tok_name(act[2]) or "").lower()
+                        if new_sc and (schema, tname) in snap.custom_types:
+                            snap.custom_types[(new_sc, tname)] = snap.custom_types.pop((schema, tname))
+                            schema = new_sc
+
+            elif target_kind == "DOMAIN":
+                if i >= len(stmt):
+                    continue
+                schema, dname, i = _parse_qualified(stmt, i, default_schema=def_sc)
+                act = stmt[i:]
                 if not act:
                     continue
                 a0 = _tok_upper(act[0])
                 if a0 == "ADD":
-                    k = 1
-                    if k < len(act) and _tok_upper(act[k]) in _TABLE_CONSTRAINT_STARTS:
-                        snap.ddl_exprs.append(
-                            (f"{source}:{schema}.{tname}", _render_tokens(act))
-                        )
-                        continue
-                    if k < len(act) and _tok_upper(act[k]) == "COLUMN":
-                        k += 1
-                    if (
-                        k + 2 < len(act)
-                        and _tok_upper(act[k]) == "IF"
-                        and _tok_upper(act[k + 1]) == "NOT"
-                        and _tok_upper(act[k + 2]) == "EXISTS"
-                    ):
-                        k += 3
-                    if k < len(act):
-                        cname = _tok_name(act[k])
-                        if cname:
-                            ctype, rest = _parse_col_type_and_rest(act[k + 1:])
-                            snap.tables.setdefault((schema, tname), {})[cname] = ctype
-                            if rest:
-                                snap.ddl_exprs.append(
-                                    (
-                                        f"{source}:{schema}.{tname}.{cname}",
-                                        _render_tokens(rest),
-                                    )
-                                )
-                elif a0 == "DROP":
-                    k = 1
-                    if k < len(act) and _tok_upper(act[k]) in (
-                        "CONSTRAINT", "PRIMARY", "UNIQUE", "CHECK", "FOREIGN",
-                    ):
-                        continue
-                    if k < len(act) and _tok_upper(act[k]) == "COLUMN":
-                        k += 1
-                    if (
-                        k + 1 < len(act)
-                        and _tok_upper(act[k]) == "IF"
-                        and _tok_upper(act[k + 1]) == "EXISTS"
-                    ):
-                        k += 2
-                    if k < len(act):
-                        cname = _tok_name(act[k])
-                        if cname:
-                            snap.tables.get((schema, tname), {}).pop(cname, None)
-                elif a0 == "RENAME":
-                    if len(act) >= 5 and _tok_upper(act[1]) == "COLUMN":
-                        old = _tok_name(act[2])
-                        new = _tok_name(act[4])
-                        t = snap.tables.get((schema, tname), {})
-                        if old and new and old in t:
-                            t[new] = t.pop(old)
-                    elif (
-                        len(act) >= 4
-                        and _tok_upper(act[2]) == "TO"
-                        and _tok_upper(act[1]) not in ("CONSTRAINT", "TO")
-                    ):
-                        old = _tok_name(act[1])
-                        new = _tok_name(act[3])
-                        t = snap.tables.get((schema, tname), {})
-                        if old and new and old in t:
-                            t[new] = t.pop(old)
-                    elif len(act) >= 3 and _tok_upper(act[1]) == "TO":
-                        new_t = _tok_name(act[2])
-                        if new_t and (schema, tname) in snap.tables:
-                            snap.tables[(schema, new_t)] = snap.tables.pop((schema, tname))
+                    snap.ddl_exprs.append(
+                        (f"{source}:domain {schema}.{dname}", _render_tokens(act))
+                    )
+                elif a0 == "SET" and len(act) >= 2 and _tok_upper(act[1]) == "DEFAULT":
+                    snap.ddl_exprs.append(
+                        (f"{source}:domain {schema}.{dname}", _render_tokens(act[2:]))
+                    )
+                elif a0 == "RENAME" and len(act) >= 3 and _tok_upper(act[1]) == "TO":
+                    new_d = _tok_name(act[2])
+                    if new_d and (schema, dname) in snap.custom_types:
+                        snap.custom_types[(schema, new_d)] = snap.custom_types.pop((schema, dname))
                 elif a0 == "SET" and len(act) >= 3 and _tok_upper(act[1]) == "SCHEMA":
                     new_sc = (_tok_name(act[2]) or "").lower()
-                    if new_sc and (schema, tname) in snap.tables:
-                        snap.tables[(new_sc, tname)] = snap.tables.pop((schema, tname))
-                elif a0 == "ALTER":
-                    k = 1
-                    if k < len(act) and _tok_upper(act[k]) == "COLUMN":
-                        k += 1
-                    if k < len(act):
-                        cname = _tok_name(act[k])
-                        k += 1
-                        if (
-                            k + 1 < len(act)
-                            and _tok_upper(act[k]) == "SET"
-                            and _tok_upper(act[k + 1]) == "DATA"
-                        ):
-                            k += 2
-                        if k < len(act) and _tok_upper(act[k]) == "TYPE" and cname:
-                            ctype, rest = _parse_col_type_and_rest(act[k + 1:])
-                            snap.tables.setdefault((schema, tname), {})[cname] = ctype
-                            if rest:
-                                snap.ddl_exprs.append(
-                                    (
-                                        f"{source}:{schema}.{tname}.{cname}",
-                                        _render_tokens(rest),
-                                    )
-                                )
-                        elif (
-                            k + 1 < len(act)
-                            and _tok_upper(act[k]) == "SET"
-                            and _tok_upper(act[k + 1]) == "DEFAULT"
-                            and cname
-                        ):
-                            snap.ddl_exprs.append(
-                                (
-                                    f"{source}:{schema}.{tname}.{cname}",
-                                    _render_tokens(act[k + 2:]),
-                                )
-                            )
+                    if new_sc and (schema, dname) in snap.custom_types:
+                        snap.custom_types[(new_sc, dname)] = snap.custom_types.pop((schema, dname))
 
         elif u0 == "DROP" and len(stmt) > 2:
             kind = _tok_upper(stmt[1])
@@ -1432,10 +2204,10 @@ def apply_sql_to_snapshot(
             if i >= len(stmt):
                 continue
             if kind == "TABLE":
-                sc, tn, _ = _parse_qualified(stmt, i)
+                sc, tn, _ = _parse_qualified(stmt, i, default_schema=def_sc)
                 snap.tables.pop((sc, tn), None)
             elif kind == "VIEW":
-                sc, vn, _ = _parse_qualified(stmt, i)
+                sc, vn, _ = _parse_qualified(stmt, i, default_schema=def_sc)
                 snap.views.pop((sc, vn), None)
                 snap.view_intake_meta_refs.discard((sc, vn))
             elif kind == "EXTENSION":
@@ -1443,8 +2215,11 @@ def apply_sql_to_snapshot(
                 if ext:
                     snap.extensions.discard(ext.lower())
             elif kind in ("TYPE", "DOMAIN"):
-                sc, tn, _ = _parse_qualified(stmt, i)
+                sc, tn, _ = _parse_qualified(stmt, i, default_schema=def_sc)
                 snap.custom_types.pop((sc, tn), None)
+            elif kind in ("FUNCTION", "PROCEDURE"):
+                sc, fn, _ = _parse_qualified(stmt, i, default_schema=def_sc)
+                snap.intake_meta_functions.discard((sc, fn))
 
 
 def parse_migrations(
@@ -1464,184 +2239,11 @@ def parse_migrations(
     return snap
 
 
-# ── Live PostgreSQL catalog loader (shared policy, zero SQL-parser trust) ─────
-
-def snapshot_live_catalog(cur) -> SchemaSnapshot:
-    """Build a `SchemaSnapshot` directly from live PostgreSQL system catalogs
-    (`information_schema.columns`, `pg_class`, `pg_attribute`, `pg_type`,
-    `pg_extension`, `pg_views`, `pg_depend`, `pg_rewrite`, `pg_attrdef`,
-    `pg_constraint`) across ALL non-system schemas."""
-    snap = SchemaSnapshot()
-
-    # 1. Installed extensions
-    cur.execute("SELECT extname FROM pg_catalog.pg_extension")
-    for (extname,) in cur.fetchall():
-        snap.extensions.add(extname.lower())
-
-    # 2. All tables, partitioned tables, views, materialized views, foreign tables
-    #    via pg_catalog (includes materialized views that information_schema omits)
-    cur.execute(
-        "SELECT n.nspname, c.relname, c.relkind::text, a.attname, "
-        "       pg_catalog.format_type(a.atttypid, a.atttypmod), "
-        "       t.typname "
-        "FROM pg_catalog.pg_class c "
-        "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
-        "JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid "
-        "JOIN pg_catalog.pg_type t ON t.oid = a.atttypid "
-        "WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f') "
-        "  AND a.attnum > 0 "
-        "  AND NOT a.attisdropped "
-        "  AND n.nspname NOT IN ('pg_catalog', 'information_schema') "
-        "  AND n.nspname NOT LIKE 'pg_toast%' "
-        "  AND n.nspname NOT LIKE 'pg_temp%' "
-        "ORDER BY n.nspname, c.relname, a.attnum"
-    )
-    for schema, relname, relkind, attname, formatted_type, typname in cur.fetchall():
-        chosen_type = (
-            typname
-            if normalize_type_name(typname) in FORBIDDEN_TYPES
-            else formatted_type
-        )
-        if relkind in ("v", "m"):
-            snap.views.setdefault((schema, relname), {})[attname] = chosen_type
-        else:
-            snap.tables.setdefault((schema, relname), {})[attname] = chosen_type
-
-    # Cross-check with standard `information_schema.columns` so any column
-    # visible there is also included.
-    cur.execute(
-        "SELECT table_schema, table_name, column_name, data_type, udt_name "
-        "FROM information_schema.columns "
-        "WHERE table_schema NOT IN ('pg_catalog', 'information_schema') "
-        "  AND table_schema NOT LIKE 'pg_toast%' "
-        "  AND table_schema NOT LIKE 'pg_temp%' "
-        "ORDER BY table_schema, table_name, ordinal_position"
-    )
-    for schema, rname, cname, data_type, udt_name in cur.fetchall():
-        target = (
-            snap.views
-            if (schema, rname) in snap.views
-            else snap.tables
-        )
-        col_map = target.setdefault((schema, rname), {})
-        if cname not in col_map:
-            col_map[cname] = (
-                udt_name
-                if normalize_type_name(udt_name) in FORBIDDEN_TYPES
-                else data_type
-            )
-
-    # 3. Standalone custom types (composite, domain, enum, range) in user schemas
-    cur.execute(
-        "SELECT n.nspname, t.typname, t.typtype::text, t.typrelid, "
-        "       CASE WHEN t.typbasetype <> 0 "
-        "            THEN pg_catalog.format_type(t.typbasetype, t.typtypmod) "
-        "            ELSE NULL END "
-        "FROM pg_catalog.pg_type t "
-        "JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace "
-        "LEFT JOIN pg_catalog.pg_class c ON c.oid = t.typrelid "
-        "WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') "
-        "  AND n.nspname NOT LIKE 'pg_toast%' "
-        "  AND n.nspname NOT LIKE 'pg_temp%' "
-        "  AND left(t.typname, 1) <> '_' "
-        "  AND (t.typtype IN ('d', 'e', 'r', 'm') "
-        "       OR (t.typtype = 'c' AND c.relkind = 'c')) "
-        "ORDER BY n.nspname, t.typname"
-    )
-    custom_rows = cur.fetchall()
-    for schema, typname, typtype, typrelid, base_type in custom_rows:
-        attrs: dict[str, str] = {}
-        if typtype == "c" and typrelid:
-            cur.execute(
-                "SELECT a.attname, pg_catalog.format_type(a.atttypid, a.atttypmod) "
-                "FROM pg_catalog.pg_attribute a "
-                "WHERE a.attrelid = %s AND a.attnum > 0 AND NOT a.attisdropped "
-                "ORDER BY a.attnum",
-                (typrelid,),
-            )
-            for aname, atype in cur.fetchall():
-                attrs[aname] = atype
-        snap.custom_types[(schema, typname)] = (base_type, attrs)
-
-    # 4. Views referencing `intake_meta` (direct or transitive via pg_depend,
-    #    plus pg_views textual check)
-    cur.execute(
-        "WITH RECURSIVE deps AS ("
-        "  SELECT rw.ev_class AS view_oid "
-        "  FROM pg_catalog.pg_depend d "
-        "  JOIN pg_catalog.pg_rewrite rw ON rw.oid = d.objid "
-        "  JOIN pg_catalog.pg_class c_ref ON c_ref.oid = d.refobjid "
-        "  JOIN pg_catalog.pg_namespace n_ref ON n_ref.oid = c_ref.relnamespace "
-        "  WHERE d.classid = 'pg_catalog.pg_rewrite'::regclass "
-        "    AND n_ref.nspname = 'intake_meta' "
-        "    AND rw.ev_class <> c_ref.oid "
-        "  UNION "
-        "  SELECT rw.ev_class AS view_oid "
-        "  FROM deps "
-        "  JOIN pg_catalog.pg_depend d ON d.refobjid = deps.view_oid "
-        "  JOIN pg_catalog.pg_rewrite rw ON rw.oid = d.objid "
-        "  WHERE d.classid = 'pg_catalog.pg_rewrite'::regclass "
-        "    AND rw.ev_class <> deps.view_oid"
-        ") "
-        "SELECT DISTINCT nv.nspname, cv.relname "
-        "FROM deps "
-        "JOIN pg_catalog.pg_class cv ON cv.oid = deps.view_oid "
-        "JOIN pg_catalog.pg_namespace nv ON nv.oid = cv.relnamespace"
-    )
-    for vschema, vname in cur.fetchall():
-        snap.view_intake_meta_refs.add((vschema, vname))
-
-    cur.execute(
-        "SELECT schemaname, viewname, definition "
-        "FROM pg_catalog.pg_views "
-        "WHERE schemaname NOT IN ('pg_catalog', 'information_schema')"
-    )
-    for vschema, vname, definition in cur.fetchall():
-        snap.views.setdefault((vschema, vname), {})
-        if definition and "intake_meta." in definition.lower():
-            snap.view_intake_meta_refs.add((vschema, vname))
-
-    # 5. Live column defaults and CHECK constraints (JSONB key checks)
-    cur.execute(
-        "SELECT n.nspname, c.relname, a.attname, "
-        "       pg_catalog.pg_get_expr(d.adbin, d.adrelid) "
-        "FROM pg_catalog.pg_attrdef d "
-        "JOIN pg_catalog.pg_class c ON c.oid = d.adrelid "
-        "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
-        "JOIN pg_catalog.pg_attribute a "
-        "  ON a.attrelid = d.adrelid AND a.attnum = d.adnum "
-        "WHERE c.relkind IN ('r', 'p') "
-        "  AND NOT a.attisdropped "
-        "  AND n.nspname NOT IN ('pg_catalog', 'information_schema') "
-        "  AND n.nspname NOT LIKE 'pg_toast%' "
-        "  AND n.nspname NOT LIKE 'pg_temp%'"
-    )
-    for sc, tn, cn, expr in cur.fetchall():
-        if expr:
-            snap.ddl_exprs.append((f"live-default:{sc}.{tn}.{cn}", expr))
-
-    cur.execute(
-        "SELECT n.nspname, c.relname, con.conname, "
-        "       pg_catalog.pg_get_constraintdef(con.oid) "
-        "FROM pg_catalog.pg_constraint con "
-        "JOIN pg_catalog.pg_class c ON c.oid = con.conrelid "
-        "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
-        "WHERE con.contype = 'c' "
-        "  AND n.nspname NOT IN ('pg_catalog', 'information_schema') "
-        "  AND n.nspname NOT LIKE 'pg_toast%' "
-        "  AND n.nspname NOT LIKE 'pg_temp%'"
-    )
-    for sc, tn, conname, condef in cur.fetchall():
-        if condef:
-            snap.ddl_exprs.append((f"live-check:{sc}.{tn}.{conname}", condef))
-
-    return snap
-
-
 # ── Layer 1: Zero-DB Static Migration & DDL Guard ─────────────────────────────
 
 class NoPersonLocationInMigrations(unittest.TestCase):
-    """Static DDL guard over every SQL file in `db/migrations/*.sql` (zero-DB)."""
+    """Static DDL guard over every SQL file in `db/migrations/*.sql` (zero-DB,
+    runs automatically in `road/check-fast`)."""
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -1663,7 +2265,6 @@ class NoPersonLocationInMigrations(unittest.TestCase):
             len(self.snapshot.views), 5,
             "static DDL parser saw too few views — check CREATE VIEW parsing",
         )
-        # Verify anchor tables in every known schema were parsed with columns
         for expected in (
             ("spine", "memberships"),
             ("spine", "reports"),
@@ -1677,19 +2278,15 @@ class NoPersonLocationInMigrations(unittest.TestCase):
         ):
             self.assertIn(expected, self.snapshot.tables)
             self.assertTrue(self.snapshot.tables[expected])
-        # Verify array-default bracket parsing did not mint phantom columns
         self.assertNotIn(
             "gen_random_uuid",
             self.snapshot.tables[("spine", "emergency_handoffs")],
         )
 
     def test_no_spatial_geometric_or_network_types_or_extensions(self) -> None:
-        """Invariant A: no spatial/geometric/network-address types or
-        extensions anywhere in `db/migrations/*.sql`."""
-        bad = [
-            v for v in audit_schema(self.snapshot)
-            if v.startswith("[A-")
-        ]
+        """Invariant A: no spatial/geometric/network-address types, ranges,
+        domains, or extensions anywhere in `db/migrations/*.sql`."""
+        bad = [v for v in audit_schema(self.snapshot) if v.startswith("[A-")]
         self.assertEqual(
             bad, [],
             "spatial, geometric, or network-tracking types/extensions landed "
@@ -1697,12 +2294,10 @@ class NoPersonLocationInMigrations(unittest.TestCase):
         )
 
     def test_no_person_location_or_tracking_names_in_migrations(self) -> None:
-        """Invariant B: no GPS, coordinate, IP, MAC-address, badge-swipe,
-        presence, or person-location column/table/view/JSONB-key names."""
-        bad = [
-            v for v in audit_schema(self.snapshot)
-            if v.startswith("[B-")
-        ]
+        """Invariant B: no GPS, GIS, coordinate, IP, HTTP-forwarding,
+        MAC-address, RFID/NFC, badge-swipe, presence, or person-location
+        names in tables, views, columns, custom types, or DDL JSONB clauses."""
+        bad = [v for v in audit_schema(self.snapshot) if v.startswith("[B-")]
         self.assertEqual(
             bad, [],
             "person-location or device-tracking names landed in migrations: "
@@ -1710,29 +2305,24 @@ class NoPersonLocationInMigrations(unittest.TestCase):
         )
 
     def test_person_and_place_tables_remain_strictly_separated(self) -> None:
-        """Invariant C: no table or view combines person identity with a
-        campus-place/node/building/room/zone column outside the pinned,
-        per-column three-table structural allowlist."""
-        bad = [
-            v for v in audit_schema(self.snapshot)
-            if v.startswith("[C-")
-        ]
+        """Invariant C: no table, view, or composite type combines person
+        identity with campus-place columns outside the pinned 3-table
+        structural allowlist."""
+        bad = [v for v in audit_schema(self.snapshot) if v.startswith("[C-")]
         self.assertEqual(
             bad, [],
             "person-identifying and campus-place columns co-occur outside the "
             f"audited structural allowlist: {bad}",
         )
 
-    def test_no_view_crosses_the_intake_meta_sequestration_wall(self) -> None:
-        """Invariant D: no view in any schema references `intake_meta.*`."""
-        bad = [
-            v for v in audit_schema(self.snapshot)
-            if v.startswith("[D-")
-        ]
+    def test_no_view_or_function_crosses_the_intake_meta_sequestration_wall(self) -> None:
+        """Invariant D: no view, materialized view, or non-`intake_meta`
+        function/procedure references `intake_meta.*`."""
+        bad = [v for v in audit_schema(self.snapshot) if v.startswith("[D-")]
         self.assertEqual(
             bad, [],
-            "a view crosses the `intake_meta` sequestration boundary: "
-            f"{bad}",
+            "a view or function crosses the `intake_meta` sequestration "
+            f"boundary: {bad}",
         )
 
 
@@ -1740,7 +2330,8 @@ class NoPersonLocationInMigrations(unittest.TestCase):
 
 class NoPersonLocationSelfTest(unittest.TestCase):
     """Mutation proofs that every invariant actually bites on planted
-    migrations and does not false-fire on lawful changes or comments."""
+    migrations (including all attacker findings 1–8) and does not false-fire
+    on lawful changes or comments."""
 
     def _audit_with_planted(self, sql: str) -> list[str]:
         snap = parse_migrations(
@@ -1752,159 +2343,291 @@ class NoPersonLocationSelfTest(unittest.TestCase):
         hits = self._audit_with_planted(
             "ALTER TABLE spine.memberships ADD COLUMN latitude double precision;"
         )
-        self.assertTrue(
-            any("[B-col-name]" in h and "latitude" in h for h in hits),
-            f"expected forbidden column hit for latitude, got {hits}",
-        )
+        self.assertTrue(any("[B-col-name]" in h and "latitude" in h for h in hits), hits)
 
     def test_catches_member_locations_table(self) -> None:
         hits = self._audit_with_planted(
             "CREATE TABLE spine.member_locations (member_ref text, node_id text);"
         )
-        self.assertTrue(
-            any("[B-table-name]" in h and "member_locations" in h for h in hits),
-            f"expected table-name hit for member_locations, got {hits}",
-        )
-        self.assertTrue(
-            any("[C-person-place]" in h and "member_locations" in h for h in hits),
-            f"expected person+place co-occurrence hit for member_locations, got {hits}",
-        )
+        self.assertTrue(any("[B-table-name]" in h and "member_locations" in h for h in hits), hits)
+        self.assertTrue(any("[C-person-place]" in h and "member_locations" in h for h in hits), hits)
 
     def test_catches_gps_coords_point_on_reports(self) -> None:
         hits = self._audit_with_planted(
             "ALTER TABLE spine.reports ADD COLUMN gps_coords point;"
         )
-        self.assertTrue(
-            any("[A-col-type]" in h and "point" in h for h in hits),
-            f"expected forbidden type hit for point, got {hits}",
-        )
-        self.assertTrue(
-            any("[B-col-name]" in h and "gps_coords" in h for h in hits),
-            f"expected forbidden name hit for gps_coords, got {hits}",
-        )
+        self.assertTrue(any("[A-col-type]" in h and "point" in h for h in hits), hits)
+        self.assertTrue(any("[B-col-name]" in h and "gps_coords" in h for h in hits), hits)
 
     def test_catches_create_extension_postgis(self) -> None:
         hits = self._audit_with_planted("CREATE EXTENSION postgis;")
-        self.assertTrue(
-            any("[A-extension]" in h and "postgis" in h for h in hits),
-            f"expected extension hit for postgis, got {hits}",
-        )
+        self.assertTrue(any("[A-extension]" in h and "postgis" in h for h in hits), hits)
 
     def test_catches_quoted_lowercase_alter_last_seen_location(self) -> None:
         hits = self._audit_with_planted(
             'alter table "spine"."operators" add column "Last_Seen_Location" text;'
         )
-        self.assertTrue(
-            any("[B-col-name]" in h and "Last_Seen_Location" in h for h in hits),
-            f"expected forbidden name hit for quoted Last_Seen_Location, got {hits}",
-        )
+        self.assertTrue(any("[B-col-name]" in h and "Last_Seen_Location" in h for h in hits), hits)
 
     def test_catches_client_ip_inet_on_memberships(self) -> None:
         hits = self._audit_with_planted(
             "ALTER TABLE spine.memberships ADD COLUMN client_ip inet;"
         )
-        self.assertTrue(
-            any("[A-col-type]" in h and "inet" in h for h in hits),
-            f"expected forbidden type hit for inet, got {hits}",
-        )
-        self.assertTrue(
-            any("[B-col-name]" in h and "client_ip" in h for h in hits),
-            f"expected forbidden name hit for client_ip, got {hits}",
-        )
+        self.assertTrue(any("[A-col-type]" in h and "inet" in h for h in hits), hits)
+        self.assertTrue(any("[B-col-name]" in h and "client_ip" in h for h in hits), hits)
 
     def test_catches_location_node_id_on_memberships(self) -> None:
         hits = self._audit_with_planted(
             "ALTER TABLE spine.memberships ADD COLUMN location_node_id text;"
         )
-        self.assertTrue(
-            any("[B-col-name]" in h and "location_node_id" in h for h in hits),
-            f"expected forbidden name hit for location_node_id, got {hits}",
-        )
-        self.assertTrue(
-            any("[C-person-place]" in h and "location_node_id" in h for h in hits),
-            f"expected allowlist-breach hit on spine.memberships, got {hits}",
-        )
+        self.assertTrue(any("[B-col-name]" in h and "location_node_id" in h for h in hits), hits)
+        self.assertTrue(any("[C-person-place]" in h and "location_node_id" in h for h in hits), hits)
 
     def test_catches_non_gps_place_column_added_to_allowlisted_table(self) -> None:
-        """Even on an allowlisted table (`spine.memberships`), adding a NEW
-        campus-place column outside its pinned column set (`entity_ref`) must
-        still fail."""
         hits = self._audit_with_planted(
             "ALTER TABLE spine.memberships ADD COLUMN building_id text;"
         )
-        self.assertTrue(
-            any("[C-person-place]" in h and "building_id" in h for h in hits),
-            f"expected allowlist-breach hit for building_id, got {hits}",
-        )
+        self.assertTrue(any("[C-person-place]" in h and "building_id" in h for h in hits), hits)
 
     def test_catches_non_gps_person_plus_place_table(self) -> None:
         hits = self._audit_with_planted(
             "CREATE TABLE spine.resident_rooms (member_ref text, room_number text);"
         )
-        self.assertTrue(
-            any("[C-person-place]" in h and "resident_rooms" in h for h in hits),
-            f"expected person+place hit for resident_rooms, got {hits}",
+        self.assertTrue(any("[C-person-place]" in h and "resident_rooms" in h for h in hits), hits)
+
+    def test_finding1_catches_single_col_person_place_and_person_named_table(self) -> None:
+        single_hits = self._audit_with_planted(
+            "ALTER TABLE spine.cards ADD COLUMN person_room text;"
         )
+        self.assertTrue(
+            any("[C-person-place-col]" in h and "person_room" in h for h in single_hits),
+            single_hits,
+        )
+        table_hits = self._audit_with_planted(
+            "CREATE TABLE spine.students (id uuid PRIMARY KEY, building_id text, room_number text);"
+        )
+        self.assertTrue(
+            any("[C-person-place]" in h and "students" in h for h in table_hits),
+            table_hits,
+        )
+
+    def test_finding2_catches_composite_person_place_and_range_subtype(self) -> None:
+        comp_hits = self._audit_with_planted(
+            "CREATE TYPE spine.roster_spot AS (member_ref text, room_number text);"
+        )
+        self.assertTrue(
+            any("[C-person-place]" in h and "roster_spot" in h for h in comp_hits),
+            comp_hits,
+        )
+        range_hits = self._audit_with_planted(
+            "CREATE TYPE spine.net_span AS RANGE (SUBTYPE = inet);"
+        )
+        self.assertTrue(
+            any("[A-range]" in h and "inet" in h for h in range_hits),
+            range_hits,
+        )
+
+    def test_finding4_catches_intake_meta_function_and_view_wrapping_function(self) -> None:
+        hits = self._audit_with_planted(
+            "CREATE FUNCTION spine.peek_meta() RETURNS SETOF intake_meta.report_meta "
+            "LANGUAGE sql AS $$ SELECT * FROM intake_meta.report_meta "
+            "WHERE tenant_id = spine.current_tenant() $$;\n"
+            "CREATE VIEW spine.v_peek AS SELECT * FROM spine.peek_meta();"
+        )
+        self.assertTrue(any("[D-intake-meta-func]" in h and "peek_meta" in h for h in hits), hits)
+        self.assertTrue(any("[D-intake-meta-view]" in h and "v_peek" in h for h in hits), hits)
+
+        sp_fn_hits = self._audit_with_planted(
+            "CREATE FUNCTION spine.sneaky_meta() RETURNS jsonb "
+            "LANGUAGE sql SET search_path = intake_meta, public AS $$ "
+            "SELECT device_meta FROM report_meta WHERE tenant_id = spine.current_tenant() LIMIT 1 $$;"
+        )
+        self.assertTrue(
+            any("[D-intake-meta-func]" in h and "sneaky_meta" in h for h in sp_fn_hits),
+            sp_fn_hits,
+        )
+
+        zero_col_hits = self._audit_with_planted(
+            "CREATE TABLE spine.member_locations ();"
+        )
+        self.assertTrue(
+            any("[B-table-name]" in h and "member_locations" in h for h in zero_col_hits),
+            zero_col_hits,
+        )
+
+        select_into_hits = self._audit_with_planted(
+            "SELECT member_ref, entity_ref INTO spine.copied_map "
+            "FROM spine.memberships WHERE tenant_id = spine.current_tenant();"
+        )
+        self.assertTrue(
+            any("[C-person-place]" in h and "copied_map" in h for h in select_into_hits),
+            select_into_hits,
+        )
+
+    def test_finding5_catches_advanced_jsonb_operators_nested_calls_and_dollar_quotes(self) -> None:
+        cases = (
+            (
+                "array_exists_any",
+                "ALTER TABLE spine.reports ADD CONSTRAINT c_arr "
+                "CHECK (provenance ?| ARRAY['latitude'::text, 'longitude'::text]);",
+                "latitude",
+            ),
+            (
+                "path_extract_op",
+                "ALTER TABLE spine.reports ADD CONSTRAINT c_path "
+                "CHECK (provenance #>> '{gps,latitude}' IS NOT NULL);",
+                "latitude",
+            ),
+            (
+                "nested_build_object",
+                "ALTER TABLE spine.reports ADD COLUMN extra jsonb DEFAULT "
+                "jsonb_build_object('outer', jsonb_build_object('gps_coords', 'x'));",
+                "gps_coords",
+            ),
+            (
+                "extract_path_fn",
+                "ALTER TABLE spine.reports ADD CONSTRAINT c_fn "
+                "CHECK (jsonb_extract_path_text(provenance, 'client_ip') IS NOT NULL);",
+                "client_ip",
+            ),
+            (
+                "dollar_quoted_json",
+                "ALTER TABLE spine.reports ADD COLUMN extra jsonb "
+                "DEFAULT $j${\"latitude\": 1.0}$j$::jsonb;",
+                "latitude",
+            ),
+        )
+        for label, sql, expected in cases:
+            with self.subTest(case=label):
+                hits = self._audit_with_planted(sql)
+                self.assertTrue(
+                    any("[B-jsonb-ddl]" in h and expected in h for h in hits),
+                    f"{label}: expected {expected!r} in {hits}",
+                )
+
+    def test_finding6_catches_inherits_of_type_cte_view_alters_search_path_and_arrays(self) -> None:
+        # INHERITS
+        inh_hits = self._audit_with_planted(
+            "CREATE TABLE spine.child_members (room_number text) INHERITS (spine.memberships);"
+        )
+        self.assertTrue(any("[C-person-place]" in h and "child_members" in h for h in inh_hits), inh_hits)
+
+        # OF <composite_type>
+        of_hits = self._audit_with_planted(
+            "CREATE TYPE spine.person_t AS (member_ref text, office_number text);\n"
+            "CREATE TABLE spine.typed_roster OF spine.person_t;"
+        )
+        self.assertTrue(any("[C-person-place]" in h and "typed_roster" in h for h in of_hits), of_hits)
+
+        # CTE view with `*` expansion
+        cte_hits = self._audit_with_planted(
+            "CREATE VIEW spine.cte_map AS "
+            "WITH m AS (SELECT member_ref, entity_ref FROM spine.memberships "
+            "           WHERE tenant_id = spine.current_tenant()) "
+            "SELECT * FROM m;"
+        )
+        self.assertTrue(any("[C-person-place]" in h and "cte_map" in h for h in cte_hits), cte_hits)
+
+        # ALTER VIEW / ALTER TYPE / ALTER DOMAIN
+        av_hits = self._audit_with_planted(
+            "ALTER VIEW console.queue RENAME COLUMN base TO last_seen_location;"
+        )
+        self.assertTrue(any("[B-col-name]" in h and "last_seen_location" in h for h in av_hits), av_hits)
+
+        at_hits = self._audit_with_planted(
+            "CREATE TYPE spine.box_row AS (label text);\n"
+            "ALTER TYPE spine.box_row ADD ATTRIBUTE gps_fix point;"
+        )
+        self.assertTrue(any("[A-composite]" in h for h in at_hits), at_hits)
+
+        ad_hits = self._audit_with_planted(
+            "CREATE DOMAIN spine.meta_blob AS jsonb;\n"
+            "ALTER DOMAIN spine.meta_blob ADD CHECK (VALUE ? 'latitude');"
+        )
+        self.assertTrue(any("[B-jsonb-ddl]" in h and "latitude" in h for h in ad_hits), ad_hits)
+
+        # SET search_path + unqualified CREATE TABLE
+        sp_hits = self._audit_with_planted(
+            "SET search_path TO spine, public;\n"
+            "CREATE TABLE resident_offices (member_ref text, office_id text);"
+        )
+        self.assertTrue(
+            any("[C-person-place]" in h and "spine.resident_offices" in h for h in sp_hits),
+            sp_hits,
+        )
+
+        # Bounded array dimensions & ARRAY keyword
+        for col_type in ("point[3]", "inet ARRAY", "pg_catalog.point ARRAY[2]"):
+            with self.subTest(col_type=col_type):
+                arr_hits = self._audit_with_planted(
+                    f"ALTER TABLE spine.cards ADD COLUMN probe_val {col_type};"
+                )
+                self.assertTrue(any("[A-col-type]" in h for h in arr_hits), arr_hits)
+
+        # DO $$ block with CREATE OR REPLACE VIEW / CREATE UNLOGGED TABLE (no regex pre-filter)
+        do_view_hits = self._audit_with_planted(
+            "DO $$ BEGIN "
+            "CREATE UNLOGGED TABLE spine.ping_drop (member_ref text, office_id text); "
+            "END $$;"
+        )
+        self.assertTrue(any("[C-person-place]" in h and "ping_drop" in h for h in do_view_hits), do_view_hits)
+
+    def test_finding7_catches_expanded_http_rfid_gis_and_office_tokens(self) -> None:
+        for col_name in (
+            "remote_addr",
+            "x_forwarded_for",
+            "rfid_tag",
+            "nfc_uid",
+            "badge_reader",
+            "ap_mac",
+            "geom",
+            "wkt",
+            "srid",
+            "wgs84",
+            "easting",
+            "gpx",
+            "h3_cell",
+            "plus_code",
+            "home_address",
+        ):
+            with self.subTest(col=col_name):
+                hits = self._audit_with_planted(
+                    f"ALTER TABLE spine.cards ADD COLUMN {col_name} text;"
+                )
+                self.assertTrue(any("[B-col-name]" in h for h in hits), f"{col_name}: {hits}")
+
+        # Person-ID new suffix (`member_uuid`) + new place noun (`office_id`, `lab_id`)
+        co_hits = self._audit_with_planted(
+            "CREATE TABLE spine.assignments_v2 (member_uuid uuid, lab_id text);"
+        )
+        self.assertTrue(any("[C-person-place]" in h for h in co_hits), co_hits)
 
     def test_catches_inline_comments_omitted_column_keyword_and_camel_case(self) -> None:
         hits = self._audit_with_planted(
             'ALTER TABLE /* comment */ spine.operators '
             'ADD /* omitted COLUMN keyword */ "clientIp" text;'
         )
-        self.assertTrue(
-            any("[B-col-name]" in h and "clientIp" in h for h in hits),
-            f"expected hit for camelCase clientIp with inline comments, got {hits}",
-        )
+        self.assertTrue(any("[B-col-name]" in h and "clientIp" in h for h in hits), hits)
 
     def test_catches_rename_and_retype_attacks(self) -> None:
         rename_hits = self._audit_with_planted(
             "ALTER TABLE spine.reports RENAME COLUMN content_text TO current_node;"
         )
-        self.assertTrue(
-            any("current_node" in h for h in rename_hits),
-            f"expected hit for RENAME COLUMN to current_node, got {rename_hits}",
-        )
+        self.assertTrue(any("current_node" in h for h in rename_hits), rename_hits)
         retype_hits = self._audit_with_planted(
             "ALTER TABLE spine.reports ALTER COLUMN content_text TYPE pg_catalog.point;"
         )
-        self.assertTrue(
-            any("[A-col-type]" in h and "point" in h for h in retype_hits),
-            f"expected hit for ALTER COLUMN TYPE point, got {retype_hits}",
-        )
+        self.assertTrue(any("[A-col-type]" in h and "point" in h for h in retype_hits), retype_hits)
 
     def test_catches_custom_composite_type_and_domain(self) -> None:
         type_hits = self._audit_with_planted(
             "CREATE TYPE spine.reading AS (lat double precision, lon double precision);"
         )
-        self.assertTrue(
-            any("[B-composite-attr]" in h for h in type_hits),
-            f"expected hit for composite type with lat/lon, got {type_hits}",
-        )
+        self.assertTrue(any("[B-composite-attr]" in h for h in type_hits), type_hits)
         dom_hits = self._audit_with_planted(
             "CREATE DOMAIN spine.pin AS public.point;"
         )
-        self.assertTrue(
-            any("[A-domain]" in h for h in dom_hits),
-            f"expected hit for domain wrapping point, got {dom_hits}",
-        )
-
-    def test_catches_jsonb_default_and_check_location_keys(self) -> None:
-        default_hits = self._audit_with_planted(
-            "ALTER TABLE spine.reports ADD COLUMN extra jsonb "
-            "NOT NULL DEFAULT '{\"latitude\": 0.0}'::jsonb;"
-        )
-        self.assertTrue(
-            any("[B-jsonb-ddl]" in h and "latitude" in h for h in default_hits),
-            f"expected JSONB default hit for latitude, got {default_hits}",
-        )
-        check_hits = self._audit_with_planted(
-            "ALTER TABLE spine.reports ADD CONSTRAINT has_gps "
-            "CHECK (provenance ? 'gps_coords');"
-        )
-        self.assertTrue(
-            any("[B-jsonb-ddl]" in h and "gps_coords" in h for h in check_hits),
-            f"expected JSONB CHECK hit for gps_coords, got {check_hits}",
-        )
+        self.assertTrue(any("[A-domain]" in h for h in dom_hits), dom_hits)
 
     def test_catches_view_breaking_intake_meta_sequestration_and_device_meta_leak(self) -> None:
         view_hits = self._audit_with_planted(
@@ -1912,17 +2635,11 @@ class NoPersonLocationSelfTest(unittest.TestCase):
             "SELECT * FROM intake_meta.report_meta "
             "WHERE tenant_id = spine.current_tenant();"
         )
-        self.assertTrue(
-            any("[D-intake-meta-view]" in h for h in view_hits),
-            f"expected intake_meta sequestration hit, got {view_hits}",
-        )
+        self.assertTrue(any("[D-intake-meta-view]" in h for h in view_hits), view_hits)
         leak_hits = self._audit_with_planted(
             "ALTER TABLE spine.operators ADD COLUMN device_meta jsonb;"
         )
-        self.assertTrue(
-            any("[B-device-meta]" in h for h in leak_hits),
-            f"expected device_meta leak hit outside intake_meta, got {leak_hits}",
-        )
+        self.assertTrue(any("[B-device-meta]" in h for h in leak_hits), leak_hits)
 
     def test_catches_ddl_inside_do_block_and_new_schema(self) -> None:
         do_hits = self._audit_with_planted(
@@ -1930,27 +2647,18 @@ class NoPersonLocationSelfTest(unittest.TestCase):
             "ALTER TABLE spine.memberships ADD COLUMN latitude double precision; "
             "END $$;"
         )
-        self.assertTrue(
-            any("[B-col-name]" in h and "latitude" in h for h in do_hits),
-            f"expected DO-block DDL hit, got {do_hits}",
-        )
+        self.assertTrue(any("[B-col-name]" in h and "latitude" in h for h in do_hits), do_hits)
         exec_hits = self._audit_with_planted(
             "DO $$ BEGIN IF true THEN "
             "EXECUTE 'ALTER TABLE spine.memberships ADD COLUMN client_ip inet'; "
             "END IF; END $$;"
         )
-        self.assertTrue(
-            any("[A-col-type]" in h and "inet" in h for h in exec_hits),
-            f"expected DO-block static EXECUTE hit, got {exec_hits}",
-        )
+        self.assertTrue(any("[A-col-type]" in h and "inet" in h for h in exec_hits), exec_hits)
         schema_hits = self._audit_with_planted(
             "CREATE SCHEMA telemetry_drop; "
             "CREATE TABLE telemetry_drop.pings (member_ref text, lat double precision);"
         )
-        self.assertTrue(
-            any("lat" in h for h in schema_hits),
-            f"expected hit in newly created schema, got {schema_hits}",
-        )
+        self.assertTrue(any("lat" in h for h in schema_hits), schema_hits)
 
     def test_ignores_comments_and_accepts_lawful_non_location_column(self) -> None:
         """Negative control: comments mentioning forbidden words and lawful
@@ -1966,109 +2674,6 @@ class NoPersonLocationSelfTest(unittest.TestCase):
             hits, [],
             f"lawful non-location migration or comment false-fired: {hits}",
         )
-
-
-# ── Layer 2: Live PostgreSQL Catalog Introspection Guard ──────────────────────
-
-class NoPersonLocationInLiveSchema(unittest.TestCase):
-    """Live PostgreSQL catalog guard over the fully migrated database.
-    Closes every static-parsing blind spot (dynamic `EXECUTE`, `DO $$ ... $$`,
-    expanded view columns, composite types, domains, installed extensions)."""
-
-    @classmethod
-    def setUpClass(cls) -> None:
-        import psycopg
-
-        db_util.start_db()
-        cls.conn = psycopg.connect(db_util.DSN, autocommit=False)
-
-    @classmethod
-    def tearDownClass(cls) -> None:
-        cls.conn.close()
-        db_util.stop_db()
-
-    def test_live_migrated_catalog_holds_no_person_location(self) -> None:
-        try:
-            with self.conn.cursor() as cur:
-                snap = snapshot_live_catalog(cur)
-        finally:
-            self.conn.rollback()
-        self.assertGreater(
-            len(snap.tables), 70,
-            "live catalog query saw too few tables — guard would be vacuous",
-        )
-        self.assertGreater(
-            len(snap.views), 5,
-            "live catalog query saw too few views — guard would be vacuous",
-        )
-        self.assertEqual(
-            audit_schema(snap), [],
-            "live migrated PostgreSQL catalog violates the no-person-location "
-            "schema promise (3_Engineering.md §7)",
-        )
-
-    def test_live_catalog_guard_actually_fails_on_planted_ddl(self) -> None:
-        """Positive-control self-tests against live PostgreSQL inside
-        rolled-back savepoints, proving the catalog queries catch live DDL."""
-        probes = (
-            (
-                "latitude_double_precision",
-                "ALTER TABLE spine.memberships ADD COLUMN latitude double precision",
-                "[B-col-name]",
-            ),
-            (
-                "client_ip_inet",
-                "ALTER TABLE spine.memberships ADD COLUMN client_ip inet",
-                "[A-col-type]",
-            ),
-            (
-                "gps_point",
-                "ALTER TABLE spine.reports ADD COLUMN gps point",
-                "[A-col-type]",
-            ),
-            (
-                "member_locations_table",
-                "CREATE TABLE spine.member_locations (member_ref text, node_id text)",
-                "[C-person-place]",
-            ),
-            (
-                "location_node_id_on_memberships",
-                "ALTER TABLE spine.memberships ADD COLUMN location_node_id text",
-                "[C-person-place]",
-            ),
-            (
-                "intake_meta_view",
-                "CREATE VIEW spine.dedup_dashboard AS "
-                "SELECT * FROM intake_meta.report_meta "
-                "WHERE tenant_id = spine.current_tenant()",
-                "[D-intake-meta-view]",
-            ),
-            (
-                "dynamic_execute_in_do_block",
-                "DO $$ BEGIN EXECUTE "
-                "'ALTER TABLE spine.operators ADD COLUMN ' || quote_ident('Last_Seen_Location') || ' text'; "
-                "END $$",
-                "[B-col-name]",
-            ),
-        )
-        try:
-            with self.conn.cursor() as cur:
-                for name, ddl, expected_tag in probes:
-                    with self.subTest(probe=name):
-                        cur.execute("SAVEPOINT loc_probe")
-                        try:
-                            cur.execute(ddl)
-                            hits = audit_schema(snapshot_live_catalog(cur))
-                            self.assertTrue(
-                                any(expected_tag in h for h in hits),
-                                f"live catalog guard missed {name!r} (expected "
-                                f"{expected_tag}, got {hits})",
-                            )
-                        finally:
-                            cur.execute("ROLLBACK TO SAVEPOINT loc_probe")
-                            cur.execute("RELEASE SAVEPOINT loc_probe")
-        finally:
-            self.conn.rollback()
 
 
 if __name__ == "__main__":
