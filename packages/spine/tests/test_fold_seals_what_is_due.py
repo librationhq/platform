@@ -2519,13 +2519,16 @@ def _strip_explain_prefix(
 class _TxState:
     """Conservative may-contain-`spine` lattice tracking `search_path` (session
     and `LOCAL`), transactions, `AND CHAIN`, `SAVEPOINT`/`RELEASE`/`ROLLBACK
-    TO`, prepared statements, conservative `may_active_schemas`, and non-`spine`
-    schemas defining `eh_episode_guard` (for `ALTER SCHEMA ... RENAME TO
-    spine`)."""
+    TO`, prepared statements, conservative `may_active_schemas`, routine-body
+    unqualified guard flags, deferred DDL `set_config` activation, and
+    non-`spine` schemas defining `eh_episode_guard` (for `ALTER SCHEMA ...
+    RENAME TO spine`)."""
 
     __slots__ = ("session_spine", "saved_session_spine", "in_tx",
-                 "local_spine", "savepoints", "atomic_states",
-                 "prepared", "guard_schemas", "may_active_schemas")
+                 "local_spine", "savepoints",
+                 "prepared", "guard_schemas", "may_active_schemas",
+                 "routine_unqual_guard", "unpinned_routine_unqual_guard",
+                 "retroactive_guard_hits", "has_deferred_spine_ddl")
 
     def __init__(self) -> None:
         self.session_spine: bool = False
@@ -2533,10 +2536,13 @@ class _TxState:
         self.in_tx: bool = False
         self.local_spine: bool | None = None
         self.savepoints: list[tuple[str, bool, bool | None]] = []
-        self.atomic_states: list[_TxState] = []
         self.prepared: dict[str, list[tuple[str, str]]] = {}
         self.guard_schemas: set[str] = set()
         self.may_active_schemas: set[str] = {"public"}
+        self.routine_unqual_guard: bool = False
+        self.unpinned_routine_unqual_guard: bool = False
+        self.retroactive_guard_hits: int = 0
+        self.has_deferred_spine_ddl: bool = False
 
     @property
     def spine_on_path(self) -> bool:
@@ -2551,6 +2557,7 @@ class _TxState:
         child.prepared = self.prepared
         child.guard_schemas = self.guard_schemas
         child.may_active_schemas = self.may_active_schemas
+        child.has_deferred_spine_ddl = self.has_deferred_spine_ddl
         return child
 
     def set_path(
@@ -2573,6 +2580,9 @@ class _TxState:
         else:
             self.session_spine = has_spine
             self.local_spine = None
+        if has_spine and self.spine_on_path and self.unpinned_routine_unqual_guard:
+            self.unpinned_routine_unqual_guard = False
+            self.retroactive_guard_hits += 1
 
     def begin(self) -> None:
         if not self.in_tx:
@@ -2676,6 +2686,63 @@ def _parse_format_specs(fmt: str) -> list[tuple[str, int]] | None:
     return specs
 
 
+_SAFE_SELECT_0109_TOKENS = [
+    ("IDENT", "select"), ("OTHER", "1"), ("IDENT", "from"),
+    ("OTHER", "%"), ("IDENT", "s"),
+    ("IDENT", "where"), ("OTHER", "%"), ("IDENT", "i"),
+    ("IDENT", "is"), ("IDENT", "not"), ("IDENT", "null"),
+    ("IDENT", "and"), ("IDENT", "not"),
+    ("IDENT", "spine"), ("DOT", "."), ("IDENT", "is_visible_text"),
+    ("LPAREN", "("), ("OTHER", "%"), ("IDENT", "i"), ("RPAREN", ")"),
+]
+_SAFE_TRIGGER_ACTION_TOKENS = [
+    ("IDENT", "enable"), ("IDENT", "always"), ("IDENT", "trigger"),
+    ("OTHER", "%"), ("IDENT", "i"),
+]
+_DEFERRED_DDL_TRIGGER_HEADS = frozenset({
+    ("IDENT", "select"), ("IDENT", "insert"), ("IDENT", "update"),
+    ("IDENT", "delete"), ("IDENT", "refresh"), ("IDENT", "merge"),
+    ("IDENT", "table"), ("IDENT", "do"), ("IDENT", "values"),
+    ("IDENT", "with"), ("IDENT", "perform"), ("IDENT", "call"),
+    ("IDENT", "copy"), ("LPAREN", "("),
+})
+
+
+def _stmt_sets_spine_search_path_attr(tokens: list[tuple[str, str]]) -> bool:
+    """Whether `tokens` contains a routine option `SET search_path (=|TO) ...`
+    that includes schema `spine`."""
+    depth = 0
+    n = len(tokens)
+    k = 0
+    while k < n:
+        if tokens[k] == ("LPAREN", "("):
+            depth += 1
+            k += 1
+            continue
+        if tokens[k] == ("RPAREN", ")"):
+            depth = max(0, depth - 1)
+            k += 1
+            continue
+        if (depth == 0 and tokens[k] == ("IDENT", "set") and k + 2 < n
+                and _is_name(tokens[k + 1], "search_path")
+                and tokens[k + 2] in (("EQ", "="), ("IDENT", "to"))):
+            j = k + 3
+            while j < n:
+                if tokens[j] == ("LPAREN", "("):
+                    break
+                if tokens[j][0] == "IDENT" and tokens[j][1] in _ROUTINE_OPT_KEYWORDS:
+                    break
+                if ((tokens[j][0] in ("IDENT", "QIDENT") and tokens[j][1] == "spine")
+                        or (tokens[j][0] == "STRING"
+                            and _search_path_includes_spine(tokens[j][1]))):
+                    return True
+                j += 1
+            k = j
+            continue
+        k += 1
+    return False
+
+
 def _is_safe_trigger_action_rhs(
     rhs: list[tuple[str, str]], var_name: str
 ) -> bool:
@@ -2707,13 +2774,10 @@ def _is_safe_trigger_action_rhs(
             fmt_str = _eval_string_expr(raw_args[0])
             if fmt_str is None:
                 return False
-            ftoks = _sql_tokens(fmt_str)
-            if any(t == ("SEMI", ";") for t in ftoks):
-                return False
-            if ftoks[:3] != [("IDENT", "enable"), ("IDENT", "always"), ("IDENT", "trigger")]:
+            if _sql_tokens(fmt_str) != _SAFE_TRIGGER_ACTION_TOKENS:
                 return False
             specs = _parse_format_specs(fmt_str)
-            if specs is None or any(sp != "I" for sp, _ in specs):
+            if specs != [("I", 0)]:
                 return False
             continue
         return False
@@ -2729,10 +2793,12 @@ def _collect_block_proven_vars(
     safe_candidates: dict[str, bool] = {}
     disqualified: set[str] = set()
     regclass_fields: set[str] = set()
-    disqualified_fields: set[str] = set()
+    for_rec_counts: dict[str, int] = {}
+    disqualified_records: set[str] = set()
     in_declare = False
 
     def record_assign(var: str, rhs: list[tuple[str, str]]) -> None:
+        disqualified_records.add(var)
         if _is_safe_trigger_action_rhs(rhs, var):
             safe_candidates.setdefault(var, True)
         else:
@@ -2745,28 +2811,28 @@ def _collect_block_proven_vars(
         if saw_begin:
             in_declare = False
         for hdr in headers:
-            if (len(hdr) >= 4 and hdr[0][0] in ("IDENT", "QIDENT")
-                    and hdr[1] == ("IDENT", "in")
-                    and hdr[2] == ("IDENT", "select")):
+            if len(hdr) >= 2 and hdr[0][0] in ("IDENT", "QIDENT") and hdr[1] == ("IDENT", "in"):
                 rec_name = hdr[0][1]
+                for_rec_counts[rec_name] = for_rec_counts.get(rec_name, 0) + 1
                 disqualified.add(rec_name)
-                depth = 0
-                from_idx = len(hdr)
-                for k in range(3, len(hdr)):
-                    if hdr[k] == ("LPAREN", "("):
-                        depth += 1
-                    elif hdr[k] == ("RPAREN", ")"):
-                        depth = max(0, depth - 1)
-                    elif depth == 0 and hdr[k] == ("IDENT", "from"):
-                        from_idx = k
-                        break
-                sel_list = hdr[3:from_idx]
-                for k in range(len(sel_list) - 3):
-                    if (sel_list[k] == ("CAST", "::")
-                            and sel_list[k + 1] == ("IDENT", "regclass")
-                            and sel_list[k + 2] == ("IDENT", "as")
-                            and sel_list[k + 3][0] in ("IDENT", "QIDENT")):
-                        regclass_fields.add(f"{rec_name}.{sel_list[k + 3][1]}")
+                if len(hdr) >= 4 and hdr[2] == ("IDENT", "select"):
+                    depth = 0
+                    from_idx = len(hdr)
+                    for k in range(3, len(hdr)):
+                        if hdr[k] == ("LPAREN", "("):
+                            depth += 1
+                        elif hdr[k] == ("RPAREN", ")"):
+                            depth = max(0, depth - 1)
+                        elif depth == 0 and hdr[k] == ("IDENT", "from"):
+                            from_idx = k
+                            break
+                    for item in _split_top_level(hdr[3:from_idx], ("COMMA", ",")):
+                        if (len(item) >= 5
+                                and item[-4] == ("CAST", "::")
+                                and item[-3] == ("IDENT", "regclass")
+                                and item[-2] == ("IDENT", "as")
+                                and item[-1][0] in ("IDENT", "QIDENT")):
+                            regclass_fields.add(f"{rec_name}.{item[-1][1]}")
         if not stmt:
             continue
         if stmt[0] == ("IDENT", "declare") and len(stmt) >= 2:
@@ -2792,7 +2858,7 @@ def _collect_block_proven_vars(
                 and stmt[1] == ("DOT", ".")
                 and stmt[2][0] in ("IDENT", "QIDENT")
                 and stmt[3] in (("ASSIGN", ":="), ("EQ", "="))):
-            disqualified_fields.add(f"{stmt[0][1]}.{stmt[2][1]}")
+            disqualified_records.add(stmt[0][1])
             continue
         if (len(stmt) >= 3 and stmt[0][0] in ("IDENT", "QIDENT")
                 and stmt[1] in (("ASSIGN", ":="), ("EQ", "="))):
@@ -2808,13 +2874,20 @@ def _collect_block_proven_vars(
                 for t in stmt[k + 1:]:
                     if t[0] in ("IDENT", "QIDENT"):
                         disqualified.add(t[1])
+                        disqualified_records.add(t[1])
                 break
 
     safe_vars = {
         v for v, ok in safe_candidates.items()
         if ok and v in declared_vars and v not in disqualified
     }
-    return safe_vars, regclass_fields - disqualified_fields
+    bad_records = disqualified_records | {
+        r for r, c in for_rec_counts.items() if c > 1
+    }
+    proven_regclass = {
+        rf for rf in regclass_fields if rf.split(".", 1)[0] not in bad_records
+    }
+    return safe_vars, proven_regclass
 
 
 def _is_allowlisted_safe_execute(
@@ -2827,9 +2900,10 @@ def _is_allowlisted_safe_execute(
     """Strict allowlist for dynamic `EXECUTE [pg_catalog.]format(...)` that
     cannot be resolved statically. Permits ONLY single-statement (no `;`)
     non-function/non-path DDL (`ALTER TABLE`, `CREATE TRIGGER`,
-    `CREATE POLICY`, `GRANT`, `REVOKE`, `COMMENT ON`) or read-only
-    `SELECT 1 FROM <::regclass> WHERE ...` whose placeholders are `%I`/`%L`
-    (or `%s` strictly bound to a proven-safe variable or `::regclass` field)."""
+    `CREATE POLICY`, `GRANT`, `REVOKE`, `COMMENT ON`) or migration 0109's
+    exact read-only `SELECT 1 FROM %s WHERE %I IS NOT NULL AND NOT
+    spine.is_visible_text(%I)` whose placeholders are `%I`/`%L` (or `%s`
+    strictly bound to a proven-safe variable or `::regclass` field)."""
     unwrapped = _unwrap_cast(expr_tokens)
     if not unwrapped:
         return False
@@ -2879,16 +2953,7 @@ def _is_allowlisted_safe_execute(
             return False
         return True
 
-    is_safe_select = (
-        len(fmt_tokens) >= 3
-        and fmt_tokens[:3] == [("IDENT", "select"), ("OTHER", "1"), ("IDENT", "from")]
-        and not any(
-            t in (("IDENT", "create"), ("IDENT", "alter"), ("IDENT", "drop"),
-                  ("IDENT", "into"))
-            for t in fmt_tokens
-        )
-    )
-    if is_safe_select:
+    if fmt_tokens == _SAFE_SELECT_0109_TOKENS:
         for sp, arg_idx in specs:
             if sp in ("I", "L"):
                 continue
@@ -3047,7 +3112,9 @@ def _scan_token_stmts(
     in_do: bool = False,
     implicit_tx: bool = False,
     allow_clear: bool = True,
-    in_atomic_body: bool = False,
+    in_routine: bool = False,
+    routine_pinned: bool = False,
+    atomic_unqual_flag: list[bool] | None = None,
     depth: int = 0,
 ) -> int:
     if depth > 8:
@@ -3058,20 +3125,33 @@ def _scan_token_stmts(
     in_declare = False
     seen_body = False
     do_env: dict[str, str] = {}
+    atomic_states: list[tuple[_TxState, bool, list[bool]]] = []
     safe_vars, regclass_fields = (
         _collect_block_proven_vars(stmts) if in_do else (set(), set())
     )
     for stmt in stmts:
         if not stmt:
             continue
-        if state.atomic_states and not in_atomic_body:
+        if atomic_states:
             if stmt[0] == ("IDENT", "end"):
-                state.atomic_states.pop()
+                body_state, is_pinned, unqual_flag = atomic_states.pop()
+                if unqual_flag[0] and _stmt_sets_spine_search_path_attr(stmt[1:]):
+                    count += 1
+                if body_state.routine_unqual_guard or unqual_flag[0]:
+                    state.routine_unqual_guard = True
+                if not is_pinned and (
+                    body_state.unpinned_routine_unqual_guard or unqual_flag[0]
+                ):
+                    state.unpinned_routine_unqual_guard = True
             else:
+                body_state, is_pinned, unqual_flag = atomic_states[-1]
                 count += _scan_token_stmts(
-                    [stmt], state.atomic_states[-1],
+                    [stmt], body_state,
                     in_do=False, allow_clear=False,
-                    in_atomic_body=True, depth=depth + 1,
+                    in_routine=True,
+                    routine_pinned=is_pinned,
+                    atomic_unqual_flag=unqual_flag,
+                    depth=depth + 1,
                 )
             continue
         if in_do:
@@ -3200,8 +3280,10 @@ def _scan_token_stmts(
                                 do_env.pop(var_name, None)
 
         can_clear = allow_clear and cond_depth == 0
-        spine_on_path = state.spine_on_path
         first = stmt[0]
+        if state.has_deferred_spine_ddl and first in _DEFERRED_DDL_TRIGGER_HEADS:
+            state.set_path(True, is_local=False)
+        spine_on_path = state.spine_on_path
 
         if not in_do:
             if (first == ("IDENT", "begin")
@@ -3283,6 +3365,8 @@ def _scan_token_stmts(
                     and stmt[-3:] == [("IDENT", "with"), ("IDENT", "no"),
                                       ("IDENT", "data")]):
                 continue
+            if state.has_deferred_spine_ddl:
+                state.set_path(True, is_local=False)
             inner = _strip_explain_prefix(stmt)
             if inner and inner[0] in (("IDENT", "execute"), ("IDENT", "create")):
                 count += _scan_token_stmts(
@@ -3474,6 +3558,12 @@ def _scan_token_stmts(
                             state.guard_schemas.add(schema)
                         else:
                             state.guard_schemas.update(state.may_active_schemas)
+                            if in_routine:
+                                state.routine_unqual_guard = True
+                                if not routine_pinned:
+                                    state.unpinned_routine_unqual_guard = True
+                                if atomic_unqual_flag is not None:
+                                    atomic_unqual_flag[0] = True
             if is_routine_create:
                 (is_plpgsql, has_set_sp_attr, attr_has_spine,
                  as_body_sql, open_atomic_idx, return_expr_idx) = (
@@ -3487,16 +3577,28 @@ def _scan_token_stmts(
                     body_tokens = _sql_tokens(as_body_sql)
                     count += _scan_token_stmts(
                         _split_statements(body_tokens), body_state,
-                        in_do=is_plpgsql, allow_clear=False, depth=depth + 1,
+                        in_do=is_plpgsql, allow_clear=False,
+                        in_routine=True, routine_pinned=has_set_sp_attr,
+                        depth=depth + 1,
                     )
+                    if body_state.routine_unqual_guard:
+                        state.routine_unqual_guard = True
+                    if body_state.has_deferred_spine_ddl:
+                        state.has_deferred_spine_ddl = True
                 elif open_atomic_idx is not None:
-                    state.atomic_states.append(body_state)
+                    unqual_flag = [False]
+                    atomic_states.append(
+                        (body_state, has_set_sp_attr, unqual_flag)
+                    )
                     first_inner = stmt[open_atomic_idx:]
                     if first_inner:
                         count += _scan_token_stmts(
                             [first_inner], body_state,
                             in_do=False, allow_clear=False,
-                            in_atomic_body=True, depth=depth + 1,
+                            in_routine=True,
+                            routine_pinned=has_set_sp_attr,
+                            atomic_unqual_flag=unqual_flag,
+                            depth=depth + 1,
                         )
                 elif return_expr_idx is not None:
                     for has_spine, is_local, _, schemas in _extract_set_config_calls(
@@ -3509,6 +3611,8 @@ def _scan_token_stmts(
             else:
                 as_query = _extract_create_as_query(stmt)
                 if as_query is not None:
+                    if state.has_deferred_spine_ddl:
+                        state.set_path(True, is_local=False)
                     if as_query and as_query[0] == ("IDENT", "execute"):
                         count += _scan_token_stmts(
                             [as_query], state,
@@ -3525,11 +3629,19 @@ def _scan_token_stmts(
                                 allow_clear=can_clear and can_clear_q,
                                 schemas=schemas,
                             )
+                else:
+                    for has_spine, _, _, _ in _extract_set_config_calls(
+                        stmt, env=do_env if in_do else None
+                    ):
+                        if has_spine:
+                            state.has_deferred_spine_ddl = True
             continue
 
         if first == ("IDENT", "alter"):
             if (len(stmt) > 3
-                    and stmt[1] in (("IDENT", "function"), ("IDENT", "routine"))):
+                    and stmt[1] in (("IDENT", "function"),
+                                    ("IDENT", "procedure"),
+                                    ("IDENT", "routine"))):
                 parsed = _parse_qualified_name(stmt, 2)
                 if parsed is not None:
                     schema, name, idx = parsed
@@ -3552,6 +3664,12 @@ def _scan_token_stmts(
                             state.guard_schemas.add(schema)
                         else:
                             state.guard_schemas.update(state.may_active_schemas)
+                            if in_routine:
+                                state.routine_unqual_guard = True
+                                if not routine_pinned:
+                                    state.unpinned_routine_unqual_guard = True
+                                if atomic_unqual_flag is not None:
+                                    atomic_unqual_flag[0] = True
                     elif (idx + 2 < len(stmt)
                           and stmt[idx] == ("IDENT", "set")
                           and stmt[idx + 1] == ("IDENT", "schema")
@@ -3560,6 +3678,9 @@ def _scan_token_stmts(
                             count += 1
                         elif stmt[idx + 2][0] in ("IDENT", "QIDENT"):
                             state.guard_schemas.add(stmt[idx + 2][1])
+                    elif (state.routine_unqual_guard
+                          and _stmt_sets_spine_search_path_attr(stmt[idx:])):
+                        count += 1
             elif (len(stmt) >= 6 and stmt[1] == ("IDENT", "schema")
                   and stmt[2][0] in ("IDENT", "QIDENT")
                   and stmt[3] == ("IDENT", "rename")
@@ -3573,6 +3694,23 @@ def _scan_token_stmts(
                         count += 1
                     else:
                         state.guard_schemas.add(new_schema)
+            else:
+                is_alter_type_using = (
+                    len(stmt) > 1 and stmt[1] == ("IDENT", "table")
+                    and ("IDENT", "type") in stmt
+                    and ("IDENT", "using") in stmt
+                )
+                for has_spine, is_local, _, schemas in _extract_set_config_calls(
+                    stmt, env=do_env if in_do else None
+                ):
+                    if has_spine:
+                        if is_alter_type_using:
+                            state.set_path(
+                                True, is_local=is_local, allow_clear=False,
+                                schemas=schemas,
+                            )
+                        else:
+                            state.has_deferred_spine_ddl = True
             continue
 
         for has_spine, is_local, can_clear_q, schemas in _extract_set_config_calls(
@@ -3610,9 +3748,12 @@ def _count_guard_definitions(sql: str) -> int:
     whitespace and comments including nested `/* ... */` and CR-terminated
     `--`, string literal forms, `SET search_path` / `SET SCHEMA` /
     `set_config('search_path', ...)` with transaction/savepoint state,
-    `ALTER FUNCTION|ROUTINE ... RENAME TO / SET SCHEMA`, and anonymous `DO`
-    blocks including static `EXECUTE`)."""
-    return _scan_statements(sql, _TxState())
+    `ALTER FUNCTION|PROCEDURE|ROUTINE ... RENAME TO / SET SCHEMA`,
+    `ALTER SCHEMA ... RENAME TO spine`, helper routine bodies, deferred DDL
+    `set_config`, and anonymous `DO` blocks with fail-closed dynamic
+    `EXECUTE`)."""
+    state = _TxState()
+    return _scan_statements(sql, state) + state.retroactive_guard_hits
 
 
 def _defines_guard(sql: str) -> bool:
@@ -4294,6 +4435,96 @@ class TheRestatedGuard(unittest.TestCase):
              "CREATE OR REPLACE FUNCTION spine.eh_episode_guard()" + fbody
              + " END $d9$; END $d8$; END $d7$; END $d6$; END $d5$; "
              "END $d4$; END $d3$; END $d2$; END $d1$; END $d0$;"),
+            # Pre-push Final Round-3 surgical witnesses (P1-1, P1-2, P1-3)
+            ("f3b_p1_1_atk2a_safe_action_extra_alter_clause_fails_closed",
+             "DO $$ DECLARE r record; actions text := ''; BEGIN "
+             "actions := actions || pg_catalog.format("
+             "'ENABLE ALWAYS TRIGGER %I, ALTER COLUMN x TYPE text USING set_config(%L, %L, false)', "
+             "r.trg, 'search_path', 'spine'); "
+             "EXECUTE pg_catalog.format('ALTER TABLE %I.%I %s', r.sch, r.tbl, actions); "
+             "END $$;"),
+            ("f3b_p1_1_atk2a_static_alter_table_type_using_sets_spine",
+             "ALTER TABLE _t ALTER COLUMN x TYPE text "
+             "USING set_config('search_path', 'spine', false); "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body),
+            ("f3b_p1_1_atk2b_reused_for_regclass_record_fails_closed",
+             "DO $$ DECLARE r record; BEGIN "
+             "FOR r IN SELECT 'pg_class'::regclass AS rel LOOP NULL; END LOOP; "
+             "FOR r IN SELECT '(SELECT 1) t' AS rel LOOP "
+             "EXECUTE format('SELECT 1 FROM %s WHERE %I IS NOT NULL "
+             "AND NOT spine.is_visible_text(%I)', r.rel, 'c', 'c'); "
+             "END LOOP; END $$;"),
+            ("f3b_p1_1_atk2b_non_final_regclass_cast_fails_closed",
+             "DO $$ DECLARE r record; BEGIN "
+             "FOR r IN SELECT ('pg_class'::regclass::text || ' x') AS rel LOOP "
+             "EXECUTE format('SELECT 1 FROM %s WHERE %I IS NOT NULL "
+             "AND NOT spine.is_visible_text(%I)', r.rel, 'c', 'c'); "
+             "END LOOP; END $$;"),
+            ("f3b_p1_1_atk2c_select_1_from_arbitrary_fn_fails_closed",
+             "DO $$ DECLARE r record; BEGIN "
+             "FOR r IN SELECT 'pg_class'::regclass AS rel LOOP "
+             "EXECUTE format('SELECT 1 FROM %s WHERE evil_fn(%I)', r.rel, 'c'); "
+             "END LOOP; END $$;"),
+            ("f3b_p1_2_atk1a_unpinned_routine_then_set_search_path_spine",
+             "CREATE FUNCTION spine.helper() RETURNS void LANGUAGE plpgsql AS "
+             "$h$ BEGIN CREATE OR REPLACE FUNCTION eh_episode_guard()" + fbody
+             + " END $h$; SET search_path = spine; SELECT spine.helper();"),
+            ("f3b_p1_2_atk1b_routine_then_alter_function_set_search_path_spine",
+             "CREATE FUNCTION spine.helper() RETURNS void LANGUAGE plpgsql AS "
+             "$h$ BEGIN CREATE OR REPLACE FUNCTION eh_episode_guard()" + fbody
+             + " END $h$; ALTER FUNCTION spine.helper() SET search_path = spine; "
+             "SELECT spine.helper();"),
+            ("f3b_p1_2_atk1b_procedure_then_alter_procedure_set_search_path_spine",
+             "CREATE PROCEDURE spine.helper() LANGUAGE plpgsql AS "
+             "$h$ BEGIN CREATE OR REPLACE FUNCTION eh_episode_guard()" + fbody
+             + " END $h$; ALTER PROCEDURE spine.helper() SET search_path = spine; "
+             "CALL spine.helper();"),
+            ("f3b_p1_2_atk1c_begin_atomic_end_set_search_path_spine",
+             "CREATE PROCEDURE spine.helper() LANGUAGE sql "
+             "BEGIN ATOMIC "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + fbody
+             + " END SET search_path = spine; CALL spine.helper();"),
+            ("f3b_p1_3_atk3a_create_view_then_select",
+             "CREATE VIEW _v AS SELECT set_config('search_path', 'spine', false); "
+             "SELECT * FROM _v; "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body),
+            ("f3b_p1_3_atk3b_create_matview_with_no_data_then_refresh",
+             "CREATE MATERIALIZED VIEW _mv AS "
+             "SELECT set_config('search_path', 'spine', false) WITH NO DATA; "
+             "REFRESH MATERIALIZED VIEW _mv; "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body),
+            ("f3b_p1_3_atk3c_create_table_default_then_insert",
+             "CREATE TABLE _t (x text DEFAULT set_config('search_path', 'spine', false)); "
+             "INSERT INTO _t DEFAULT VALUES; "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body),
+            ("f3b_p1_3_atk3d_create_table_check_then_insert",
+             "CREATE TABLE _t (x int CHECK (set_config('search_path', 'spine', false) IS NOT NULL)); "
+             "INSERT INTO _t VALUES (1); "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body),
+            ("f3b_p1_3_atk3e_create_rule_then_insert",
+             "CREATE RULE _r AS ON INSERT TO _t DO ALSO "
+             "SELECT set_config('search_path', 'spine', false); "
+             "INSERT INTO _t VALUES (1); "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body),
+            ("f3b_p1_3_atk3f_create_trigger_when_then_insert",
+             "CREATE TRIGGER _tr BEFORE INSERT ON _t FOR EACH ROW "
+             "WHEN (set_config('search_path', 'spine', false) IS NOT NULL) "
+             "EXECUTE FUNCTION spine.noop(); "
+             "INSERT INTO _t VALUES (1); "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body),
+            ("f3b_p1_3_atk3g_create_domain_check_then_select",
+             "CREATE DOMAIN _d AS int CHECK (set_config('search_path', 'spine', false) IS NOT NULL); "
+             "SELECT 1::_d; "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body),
+            ("f3b_p1_3_atk5a_alter_table_set_default_then_insert",
+             "ALTER TABLE _t ALTER COLUMN x SET DEFAULT "
+             "set_config('search_path', 'spine', false); "
+             "INSERT INTO _t DEFAULT VALUES; "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body),
+            ("f3b_p1_3_atk5b_alter_domain_add_check_then_select",
+             "ALTER DOMAIN _d ADD CHECK (set_config('search_path', 'spine', false) IS NOT NULL); "
+             "SELECT 1::_d; "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body),
         ]
         for label, sql in positives:
             with self.subTest(case=label):
@@ -4650,6 +4881,21 @@ class TheRestatedGuard(unittest.TestCase):
              "LANGUAGE plpgsql AS $f$ BEGIN RETURN NEW; END $f$; "
              "END $d9$; END $d8$; END $d7$; END $d6$; END $d5$; "
              "END $d4$; END $d3$; END $d2$; END $d1$; END $d0$;"),
+            ("f3b_p1_1_allowlist_select_evil_fn",
+             "DO $$ DECLARE r record; BEGIN "
+             "FOR r IN SELECT 'pg_class'::regclass AS rel LOOP "
+             "EXECUTE format('SELECT 1 FROM %s WHERE evil_fn(%I)', r.rel, 'c'); "
+             "END LOOP; END $$;"),
+            ("f3b_p1_2_routine_alter_set_search_path",
+             "CREATE FUNCTION spine.helper() RETURNS void LANGUAGE plpgsql AS "
+             "$h$ BEGIN CREATE OR REPLACE FUNCTION eh_episode_guard() RETURNS trigger "
+             "LANGUAGE plpgsql AS $f$ BEGIN RETURN NEW; END $f$; END $h$;\n"
+             "ALTER FUNCTION spine.helper() SET search_path = spine;\n"
+             "SELECT spine.helper();\n"),
+            ("f3b_p1_3_deferred_view_then_select",
+             "CREATE VIEW _v AS SELECT set_config('search_path', 'spine', false);\n"
+             "SELECT * FROM _v;\n"
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body),
         ]
         for label, sql in attacks:
             with self.subTest(attack=label):
