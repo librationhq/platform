@@ -705,7 +705,7 @@ def rendered_source(name: str) -> str:
     row (the confession line is exactly that shape), and a sentence a comment
     happens to quote is not a sentence the surface renders.
     """
-    return _COMMENTS.sub(" ", source(name))
+    return strip_tsx_comments(source(name))
 
 
 def markers(name: str) -> list[tuple[str, str, int]]:
@@ -794,7 +794,582 @@ def design_row(tag: str) -> str:
 # now enters the scan WHOLE, beside `Escalations.tsx`, `Quarantine.tsx` and
 # the `ConsoleShell.tsx` exception named in the module docstring.
 
-_COMMENTS = re.compile(r"\{/\*.*?\*/\}|/\*.*?\*/|//[^\n]*", re.S)
+# Real TypeScript/JSX-aware comment stripper: strips `//` and `/* ... */`
+# ONLY in JavaScript/TypeScript code, inside JSX opening/closing tags, and in
+# comment-only `{/* ... */}` JSX containers. Literal `//` and `/* ... */`
+# inside JSX text nodes, string literals, template literals, and regex
+# literals are shown/runtime content and remain intact.
+_TSX_EXPR_KEYWORDS = frozenset({
+    "return", "yield", "await", "throw", "case", "default",
+    "typeof", "void", "delete", "in", "instanceof", "of",
+    "else", "do",
+})
+_TSX_CTRL_PAREN_KEYWORDS = frozenset({"if", "while", "for", "with"})
+
+
+def _blank_preserving_newlines(span: str) -> str:
+    if "\n" not in span:
+        return " " * len(span)
+    return "".join("\n" if ch == "\n" else " " for ch in span)
+
+
+def _is_tsx_ident_start(ch: str) -> bool:
+    return ch.isalpha() or ch in "_$"
+
+
+def _is_tsx_ident_part(ch: str) -> bool:
+    return ch.isalnum() or ch in "_$"
+
+
+def _skip_tsx_ws_and_comments(text: str, pos: int) -> int:
+    n = len(text)
+    while pos < n:
+        ch = text[pos]
+        if ch.isspace():
+            pos += 1
+        elif text.startswith("//", pos):
+            nl = text.find("\n", pos + 2)
+            pos = n if nl == -1 else nl + 1
+        elif text.startswith("/*", pos):
+            end = text.find("*/", pos + 2)
+            pos = n if end == -1 else end + 2
+        else:
+            break
+    return pos
+
+
+def _skip_tsx_balanced_angles(text: str, pos: int) -> int:
+    n = len(text)
+    if pos >= n or text[pos] != "<":
+        return -1
+    depth = 0
+    while pos < n:
+        ch = text[pos]
+        if ch == "<":
+            depth += 1
+            pos += 1
+        elif ch == ">":
+            if pos > 0 and text[pos - 1] == "=":
+                pos += 1
+                continue
+            depth -= 1
+            pos += 1
+            if depth == 0:
+                return pos
+        elif ch in "'\"":
+            q = ch
+            pos += 1
+            while pos < n and text[pos] != q:
+                pos += 2 if text[pos] == "\\" else 1
+            if pos < n:
+                pos += 1
+        elif text.startswith("//", pos):
+            nl = text.find("\n", pos + 2)
+            pos = n if nl == -1 else nl + 1
+        elif text.startswith("/*", pos):
+            end = text.find("*/", pos + 2)
+            pos = n if end == -1 else end + 2
+        else:
+            pos += 1
+    return -1
+
+
+def _is_tsx_jsx_tag_start(text: str, pos: int) -> bool:
+    n = len(text)
+    if pos >= n or text[pos] != "<":
+        return False
+    if text.startswith("<>", pos):
+        return True
+    if pos + 1 >= n or not _is_tsx_ident_start(text[pos + 1]):
+        return False
+    k = pos + 2
+    while k < n and (_is_tsx_ident_part(text[k]) or text[k] in ".-:"):
+        k += 1
+    tag_name = text[pos + 1 : k]
+    if k >= n or not (text[k].isspace() or text[k] in ">/<"):
+        return False
+    m = _skip_tsx_ws_and_comments(text, k)
+    if m >= n:
+        return False
+    if text.startswith("/>", m):
+        return True
+    if text[m] in ",=":
+        return False
+    if text.startswith("extends", m) and (
+        m + 7 == n or not (_is_tsx_ident_part(text[m + 7]) or text[m + 7] == "-")
+    ):
+        after_ext = _skip_tsx_ws_and_comments(text, m + 7)
+        if after_ext >= n or text[after_ext] != "=":
+            return False
+    if text[m] == ">":
+        after_gt = _skip_tsx_ws_and_comments(text, m + 1)
+        if after_gt < n and text[after_gt] == "(" and f"</{tag_name}" not in text[after_gt:]:
+            return False
+        return True
+    if text[m] == "<":
+        end_angles = _skip_tsx_balanced_angles(text, m)
+        if end_angles == -1:
+            return False
+        m2 = _skip_tsx_ws_and_comments(text, end_angles)
+        return m2 < n and (text[m2] in ">/{" or _is_tsx_ident_start(text[m2]))
+    return text[m] == "{" or _is_tsx_ident_start(text[m])
+
+
+def strip_tsx_comments(text: str) -> str:
+    """Strip TypeScript/JSX comments only in code, tags, and `{/* */}` containers.
+
+    Preserves line numbers and length (replacing stripped comments with spaces
+    and keeping newlines), and leaves literal `//` and `/* ... */` inside JSX
+    text nodes and string/template/regex literals untouched.
+    """
+    n = len(text)
+    out: list[str] = []
+    pos = 0
+    stack: list[dict] = [{
+        "kind": "CODE", "expr": True, "last_kw": "", "after_jsx": False,
+        "after_dot": False, "parens": [], "close_brace": False,
+    }]
+
+    def mark_code_token(frame: dict) -> None:
+        if frame["kind"] == "JSX_EXPR":
+            frame["has_code"] = True
+
+    def mark_comment(frame: dict) -> None:
+        if frame["kind"] == "JSX_EXPR":
+            frame["had_comment"] = True
+
+    while pos < n:
+        frame = stack[-1]
+        kind = frame["kind"]
+
+        if kind == "JSX_TEXT":
+            ch = text[pos]
+            if ch == "{":
+                brace_out_idx = len(out)
+                out.append("{")
+                pos += 1
+                stack.append({
+                    "kind": "JSX_EXPR", "expr": True, "last_kw": "", "after_jsx": False,
+                    "after_dot": False, "parens": [], "brace_out_idx": brace_out_idx,
+                    "had_comment": False, "has_code": False,
+                })
+            elif text.startswith("</", pos):
+                out.append("</")
+                pos += 2
+                while pos < n and text[pos] != ">":
+                    if text.startswith("//", pos):
+                        nl = text.find("\n", pos + 2)
+                        end = n if nl == -1 else nl
+                        out.append(_blank_preserving_newlines(text[pos:end]))
+                        pos = end
+                    elif text.startswith("/*", pos):
+                        end = text.find("*/", pos + 2)
+                        end = n if end == -1 else end + 2
+                        out.append(_blank_preserving_newlines(text[pos:end]))
+                        pos = end
+                    else:
+                        out.append(text[pos])
+                        pos += 1
+                if pos < n:
+                    out.append(">")
+                    pos += 1
+                stack.pop()
+                if stack and stack[-1]["kind"] in ("CODE", "JSX_EXPR"):
+                    stack[-1]["expr"] = False
+                    stack[-1]["after_jsx"] = True
+                    stack[-1]["after_dot"] = False
+                    stack[-1]["last_kw"] = ""
+            elif text.startswith("<>", pos):
+                out.append("<>")
+                pos += 2
+                stack.append({"kind": "JSX_TEXT", "tag": ""})
+            elif ch == "<" and pos + 1 < n and _is_tsx_ident_start(text[pos + 1]):
+                k = pos + 2
+                while k < n and (_is_tsx_ident_part(text[k]) or text[k] in ".-:"):
+                    k += 1
+                tag = text[pos + 1 : k]
+                out.append(text[pos:k])
+                pos = k
+                stack.append({"kind": "JSX_TAG", "tag": tag, "just_opened": True})
+            else:
+                out.append(ch)
+                pos += 1
+
+        elif kind == "JSX_TAG":
+            ch = text[pos]
+            if ch.isspace():
+                out.append(ch)
+                pos += 1
+            elif text.startswith("//", pos):
+                nl = text.find("\n", pos + 2)
+                end = n if nl == -1 else nl
+                out.append(_blank_preserving_newlines(text[pos:end]))
+                pos = end
+            elif text.startswith("/*", pos):
+                end = text.find("*/", pos + 2)
+                end = n if end == -1 else end + 2
+                out.append(_blank_preserving_newlines(text[pos:end]))
+                pos = end
+            elif ch == "<" and frame["just_opened"]:
+                frame["just_opened"] = False
+                depth = 0
+                while pos < n:
+                    c2 = text[pos]
+                    if text.startswith("//", pos):
+                        nl = text.find("\n", pos + 2)
+                        end = n if nl == -1 else nl
+                        out.append(_blank_preserving_newlines(text[pos:end]))
+                        pos = end
+                    elif text.startswith("/*", pos):
+                        end = text.find("*/", pos + 2)
+                        end = n if end == -1 else end + 2
+                        out.append(_blank_preserving_newlines(text[pos:end]))
+                        pos = end
+                    elif c2 in "'\"":
+                        q = c2
+                        start = pos
+                        pos += 1
+                        while pos < n and text[pos] != q:
+                            pos += 2 if text[pos] == "\\" else 1
+                        if pos < n:
+                            pos += 1
+                        out.append(text[start:pos])
+                    elif c2 == "<":
+                        depth += 1
+                        out.append(c2)
+                        pos += 1
+                    elif c2 == ">":
+                        out.append(c2)
+                        if pos > 0 and text[pos - 1] == "=":
+                            pos += 1
+                            continue
+                        depth -= 1
+                        pos += 1
+                        if depth == 0:
+                            break
+                    else:
+                        out.append(c2)
+                        pos += 1
+            elif ch in "'\"":
+                frame["just_opened"] = False
+                q = ch
+                start = pos
+                pos += 1
+                while pos < n and text[pos] != q:
+                    pos += 1
+                if pos < n:
+                    pos += 1
+                out.append(text[start:pos])
+            elif ch == "{":
+                frame["just_opened"] = False
+                out.append("{")
+                pos += 1
+                stack.append({
+                    "kind": "CODE", "expr": True, "last_kw": "", "after_jsx": False,
+                    "after_dot": False, "parens": [], "close_brace": True,
+                })
+            elif text.startswith("/>", pos):
+                out.append("/>")
+                pos += 2
+                stack.pop()
+                if stack and stack[-1]["kind"] in ("CODE", "JSX_EXPR"):
+                    stack[-1]["expr"] = False
+                    stack[-1]["after_jsx"] = True
+                    stack[-1]["after_dot"] = False
+                    stack[-1]["last_kw"] = ""
+            elif ch == ">":
+                out.append(">")
+                pos += 1
+                tag = frame["tag"]
+                stack.pop()
+                stack.append({"kind": "JSX_TEXT", "tag": tag})
+            else:
+                frame["just_opened"] = False
+                out.append(ch)
+                pos += 1
+
+        elif kind == "TEMPLATE":
+            ch = text[pos]
+            if ch == "\\":
+                end = min(n, pos + 2)
+                out.append(text[pos:end])
+                pos = end
+            elif ch == "`":
+                out.append("`")
+                pos += 1
+                stack.pop()
+                if stack and stack[-1]["kind"] in ("CODE", "JSX_EXPR"):
+                    stack[-1]["expr"] = False
+                    stack[-1]["after_jsx"] = False
+                    stack[-1]["after_dot"] = False
+                    stack[-1]["last_kw"] = ""
+            elif text.startswith("${", pos):
+                out.append("${")
+                pos += 2
+                stack.append({
+                    "kind": "CODE", "expr": True, "last_kw": "", "after_jsx": False,
+                    "after_dot": False, "parens": [], "close_brace": True,
+                })
+            else:
+                out.append(ch)
+                pos += 1
+
+        else:  # CODE or JSX_EXPR
+            ch = text[pos]
+            if ch.isspace():
+                out.append(ch)
+                pos += 1
+            elif text.startswith("//", pos):
+                mark_comment(frame)
+                nl = text.find("\n", pos + 2)
+                end = n if nl == -1 else nl
+                out.append(_blank_preserving_newlines(text[pos:end]))
+                pos = end
+            elif text.startswith("/*", pos):
+                mark_comment(frame)
+                end = text.find("*/", pos + 2)
+                end = n if end == -1 else end + 2
+                out.append(_blank_preserving_newlines(text[pos:end]))
+                pos = end
+            elif ch in "'\"":
+                mark_code_token(frame)
+                q = ch
+                start = pos
+                pos += 1
+                while pos < n:
+                    c2 = text[pos]
+                    if c2 == "\\":
+                        pos += 2
+                    elif c2 == q:
+                        pos += 1
+                        break
+                    elif c2 in "\r\n":
+                        break
+                    else:
+                        pos += 1
+                out.append(text[start:pos])
+                frame["expr"] = False
+                frame["after_jsx"] = False
+                frame["after_dot"] = False
+                frame["last_kw"] = ""
+            elif ch == "`":
+                mark_code_token(frame)
+                out.append("`")
+                pos += 1
+                stack.append({"kind": "TEMPLATE"})
+            elif ch == "/" and frame["expr"]:
+                mark_code_token(frame)
+                start = pos
+                pos += 1
+                in_class = False
+                while pos < n:
+                    c2 = text[pos]
+                    if c2 == "\\":
+                        pos += 2
+                    elif c2 == "[":
+                        in_class = True
+                        pos += 1
+                    elif c2 == "]":
+                        in_class = False
+                        pos += 1
+                    elif c2 == "/" and not in_class:
+                        pos += 1
+                        while pos < n and text[pos].isalpha():
+                            pos += 1
+                        break
+                    elif c2 in "\r\n":
+                        break
+                    else:
+                        pos += 1
+                out.append(text[start:pos])
+                frame["expr"] = False
+                frame["after_jsx"] = False
+                frame["after_dot"] = False
+                frame["last_kw"] = ""
+            elif ch == "<" and (frame["expr"] or frame["after_jsx"]) and _is_tsx_jsx_tag_start(text, pos):
+                mark_code_token(frame)
+                if text.startswith("<>", pos):
+                    out.append("<>")
+                    pos += 2
+                    stack.append({"kind": "JSX_TEXT", "tag": ""})
+                else:
+                    k = pos + 2
+                    while k < n and (_is_tsx_ident_part(text[k]) or text[k] in ".-:"):
+                        k += 1
+                    tag = text[pos + 1 : k]
+                    out.append(text[pos:k])
+                    pos = k
+                    stack.append({"kind": "JSX_TAG", "tag": tag, "just_opened": True})
+            elif text.startswith("</", pos) and (frame["expr"] or frame["after_jsx"]):
+                k = pos + 2
+                while k < n and (_is_tsx_ident_part(text[k]) or text[k] in ".-:"):
+                    k += 1
+                while k < n and text[k].isspace():
+                    k += 1
+                if k < n and text[k] == ">":
+                    mark_code_token(frame)
+                    out.append(text[pos : k + 1])
+                    pos = k + 1
+                    frame["expr"] = True
+                    frame["after_jsx"] = True
+                    frame["after_dot"] = False
+                    frame["last_kw"] = ""
+                else:
+                    mark_code_token(frame)
+                    out.append("<")
+                    pos += 1
+                    frame["expr"] = True
+                    frame["after_jsx"] = False
+                    frame["after_dot"] = False
+                    frame["last_kw"] = ""
+            elif ch == "{":
+                mark_code_token(frame)
+                out.append("{")
+                pos += 1
+                stack.append({
+                    "kind": "CODE", "expr": True, "last_kw": "", "after_jsx": False,
+                    "after_dot": False, "parens": [], "close_brace": True,
+                })
+            elif ch == "}":
+                if kind == "JSX_EXPR":
+                    out.append("}")
+                    pos += 1
+                    brace_out_idx = frame["brace_out_idx"]
+                    had_comment = frame["had_comment"]
+                    has_code = frame["has_code"]
+                    stack.pop()
+                    if had_comment and not has_code:
+                        span = "".join(out[brace_out_idx:])
+                        del out[brace_out_idx:]
+                        out.append(_blank_preserving_newlines(span))
+                elif frame["close_brace"]:
+                    out.append("}")
+                    pos += 1
+                    stack.pop()
+                    if stack and stack[-1]["kind"] in ("CODE", "JSX_EXPR"):
+                        stack[-1]["expr"] = True
+                        stack[-1]["after_jsx"] = False
+                        stack[-1]["after_dot"] = False
+                        stack[-1]["last_kw"] = ""
+                else:
+                    out.append("}")
+                    pos += 1
+                    frame["expr"] = True
+                    frame["after_jsx"] = False
+                    frame["after_dot"] = False
+                    frame["last_kw"] = ""
+            elif ch == "(":
+                mark_code_token(frame)
+                frame["parens"].append(frame["last_kw"] in _TSX_CTRL_PAREN_KEYWORDS)
+                out.append("(")
+                pos += 1
+                frame["expr"] = True
+                frame["after_jsx"] = False
+                frame["after_dot"] = False
+                frame["last_kw"] = ""
+            elif ch == ")":
+                mark_code_token(frame)
+                is_ctrl = frame["parens"].pop() if frame["parens"] else False
+                out.append(")")
+                pos += 1
+                frame["expr"] = is_ctrl
+                frame["after_jsx"] = False
+                frame["after_dot"] = False
+                frame["last_kw"] = ""
+            elif ch == "[":
+                mark_code_token(frame)
+                out.append("[")
+                pos += 1
+                frame["expr"] = True
+                frame["after_jsx"] = False
+                frame["after_dot"] = False
+                frame["last_kw"] = ""
+            elif ch == "]":
+                mark_code_token(frame)
+                out.append("]")
+                pos += 1
+                frame["expr"] = False
+                frame["after_jsx"] = False
+                frame["after_dot"] = False
+                frame["last_kw"] = ""
+            elif text.startswith("...", pos):
+                mark_code_token(frame)
+                out.append("...")
+                pos += 3
+                frame["expr"] = True
+                frame["after_jsx"] = False
+                frame["after_dot"] = False
+                frame["last_kw"] = ""
+            elif text.startswith("?.", pos):
+                mark_code_token(frame)
+                out.append("?.")
+                pos += 2
+                frame["expr"] = False
+                frame["after_jsx"] = False
+                frame["after_dot"] = True
+                frame["last_kw"] = ""
+            elif ch == ".":
+                mark_code_token(frame)
+                out.append(".")
+                pos += 1
+                frame["expr"] = False
+                frame["after_jsx"] = False
+                frame["after_dot"] = True
+                frame["last_kw"] = ""
+            elif _is_tsx_ident_start(ch):
+                mark_code_token(frame)
+                start = pos
+                pos += 1
+                while pos < n and _is_tsx_ident_part(text[pos]):
+                    pos += 1
+                word = text[start:pos]
+                out.append(word)
+                if frame["after_dot"]:
+                    frame["expr"] = False
+                    frame["last_kw"] = ""
+                else:
+                    frame["expr"] = word in _TSX_EXPR_KEYWORDS
+                    frame["last_kw"] = word
+                frame["after_jsx"] = False
+                frame["after_dot"] = False
+            elif ch.isdigit():
+                mark_code_token(frame)
+                start = pos
+                pos += 1
+                while pos < n and (text[pos].isalnum() or text[pos] in "._"):
+                    pos += 1
+                out.append(text[start:pos])
+                frame["expr"] = False
+                frame["after_jsx"] = False
+                frame["after_dot"] = False
+                frame["last_kw"] = ""
+            elif text.startswith("++", pos) or text.startswith("--", pos):
+                mark_code_token(frame)
+                out.append(text[pos : pos + 2])
+                pos += 2
+                frame["expr"] = False
+                frame["after_jsx"] = False
+                frame["after_dot"] = False
+                frame["last_kw"] = ""
+            elif text.startswith("=>", pos):
+                mark_code_token(frame)
+                out.append("=>")
+                pos += 2
+                frame["expr"] = True
+                frame["after_jsx"] = False
+                frame["after_dot"] = False
+                frame["last_kw"] = ""
+            else:
+                mark_code_token(frame)
+                out.append(ch)
+                pos += 1
+                frame["expr"] = True
+                frame["after_jsx"] = False
+                frame["after_dot"] = False
+                frame["last_kw"] = ""
+    return "".join(out)
+
+
 #: A JSX text region: everything between a `>` and the next `<`. Deliberately
 #: NOT `[^<>{}]+` — three of the ratified sentences live inside expression
 #: containers (a ternary, a template literal), and a scan that skipped braces
@@ -925,7 +1500,7 @@ def rendered(body: str) -> list[str]:
 
 def human_strings(text: str) -> list[str]:
     """Every human-readable string a reader could meet in `text`."""
-    body = _COMMENTS.sub(" ", text)
+    body = strip_tsx_comments(text)
     found = [m.group(1) for block in rendered(body)
              for m in _JSX_TEXT.finditer(block)]
     # The literal forms are read over the WHOLE body: `new Error(…)` and
@@ -978,13 +1553,32 @@ def _routine_literal_value(literal: str) -> str:
     return loads(read.stdout)
 
 
-# Characters browsers and JSX ignore or hide inside words (zero-width spaces,
-# joiners, soft hyphens, BOM, bidi controls, Braille blank, and Hangul fillers).
-_INVISIBLE_WORDING = frozenset(
-    "\u00ad\u034f\u061c\u115f\u1160\u180e"
-    "\u200b\u200c\u200d\u200e\u200f"
-    "\u2060\u2061\u2062\u2063\u2064"
-    "\u2800\u3164\ufeff\uffa0"
+# Unicode Default_Ignorable_Code_Point ranges (DerivedCoreProperties.txt):
+# soft hyphen, combining grapheme joiner, Arabic letter mark, Hangul fillers
+# (U+115F..1160, U+3164, U+FFA0), Khmer inherent vowels (U+17B4..17B5),
+# Mongolian free variation selectors & vowel separator (U+180B..180F),
+# zero-width/bidi/invisible math/format controls (U+200B..200F, U+202A..202E,
+# U+2060..206F, U+FEFF, U+FFF0..FFF8, U+1BCA0..1BCA3, U+1D173..1D17A),
+# variation selectors (U+FE00..FE0F, U+E0100..E01EF), and plane-14 ignorable
+# tag/selector blocks (U+E0000..E0FFF).
+_DEFAULT_IGNORABLE_RANGES: tuple[tuple[int, int], ...] = (
+    (0x00AD, 0x00AD),
+    (0x034F, 0x034F),
+    (0x061C, 0x061C),
+    (0x115F, 0x1160),
+    (0x17B4, 0x17B5),
+    (0x180B, 0x180F),
+    (0x200B, 0x200F),
+    (0x202A, 0x202E),
+    (0x2060, 0x206F),
+    (0x3164, 0x3164),
+    (0xFE00, 0xFE0F),
+    (0xFEFF, 0xFEFF),
+    (0xFFA0, 0xFFA0),
+    (0xFFF0, 0xFFF8),
+    (0x1BCA0, 0x1BCA3),
+    (0x1D173, 0x1D17A),
+    (0xE0000, 0xE0FFF),
 )
 _QUOTE_FOLD = str.maketrans({
     "\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"',
@@ -993,9 +1587,25 @@ _QUOTE_FOLD = str.maketrans({
 })
 
 
+def _is_default_ignorable(cp: int) -> bool:
+    for lo, hi in _DEFAULT_IGNORABLE_RANGES:
+        if cp < lo:
+            return False
+        if cp <= hi:
+            return True
+    return False
+
+
 def _is_invisible_wording_char(ch: str) -> bool:
+    cp = ord(ch)
+    if cp < 0x20:
+        return not ch.isspace()
+    if cp < 0x7F:
+        return False
+    if cp == 0x7F or cp == 0x2800 or _is_default_ignorable(cp):
+        return True
     cat = unicodedata.category(ch)
-    return ch in _INVISIBLE_WORDING or cat == "Cf" or (cat == "Cc" and not ch.isspace())
+    return cat == "Cf" or (cat == "Cc" and not ch.isspace())
 
 
 def _is_boundary_char(ch: str) -> bool:
@@ -1244,10 +1854,11 @@ def routine_docket_view(name: str, text: str) -> str:
     """
     if name not in (SHELL, "LateDisposition.tsx"):
         return text
-    # Strip comments before locating components, sections, or released slots so
+    # Strip comments only in code, tags, and `{/* ... */}` containers so
     # comments mentioning `function SignIn` or `<section ...>` can neither crash
-    # nor unscope component bounds.
-    text = _COMMENTS.sub(" ", text)
+    # nor unscope component bounds, while literal `/* */` or `//` in JSX text
+    # stays visible.
+    text = strip_tsx_comments(text)
     # The release applies to routine copy. A label cannot claim a seated
     # sentence or a still-held docket entry even when it occupies a routine
     # position. This comparison happens before substituting the position.
@@ -1602,11 +2213,12 @@ class TheRatifiedSentencesAreReallyThere(unittest.TestCase):
         region); twelve is that measurement plus one line of slack, and it
         is two orders of magnitude away from "somewhere in the file".
         """
+        stripped_lines = {name: rendered_source(name).splitlines() for name in ruled_surfaces()}
         for key, _cites, line, where in every_marker():
             with self.subTest(key=key, at=f"{where}:{line}"):
-                lines = source(where).splitlines()
-                window = flat(_COMMENTS.sub(" ", "\n".join(
-                    lines[max(0, line - 1 - _NEAR):line + _NEAR])))
+                lines = stripped_lines[where]
+                window = flat("\n".join(
+                    lines[max(0, line - 1 - _NEAR):line + _NEAR]))
                 self.assertTrue(
                     any(flat(f) in window for f in TABLE[key][1]),
                     f"{where}:{line} carries the `{key}` cite and the "
@@ -2420,6 +3032,139 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
         self.assertRegex(_CITE.sub("", hidden), r"[A-Za-z]",
                          "the smuggled authority must survive the cite "
                          "strike, which is what makes tooth 2 red on it")
+
+    def test_default_ignorable_unicode_and_escapes_cannot_hide_held_words(self):
+        """#447 cure: any Unicode Default_Ignorable_Code_Point (variation
+        selectors, supplemental selectors, Mongolian FVS, Khmer inherent
+        vowels, Hangul fillers, CGJ, tag/shorthand controls), HTML numeric/named
+        entities, or JS unicode escapes cannot disguise held words in a
+        released slot."""
+        heading = '<section className="card signin" aria-label="Sign in"><h3>{}</h3></section>'
+        region = '<section className="card signin" aria-label="{}"><h3>Sign in</h3></section>'
+        button = "<button type=\"submit\">{{state === 'sending' ? 'Opening…' : '{}'}}</button>"
+        late_h3 = '<h3>{}</h3>{{data.audiences.length === 0 && <p>No rows</p>}}'
+        disguised = (
+            # Direct Default_Ignorable_Code_Point characters (mid-word & between words)
+            (SHELL, heading, "Hold\ufe00 to stop every send"),
+            (SHELL, heading, "Ho\ufe0fld to stop every send"),
+            (SHELL, heading, "Hold\U000e0100 to stop every send"),
+            (SHELL, heading, "Ho\U000e01efld to stop every send"),
+            (SHELL, heading, "Hold\u180b to\u180c stop\u180d every\u180f send"),
+            (SHELL, heading, "Hold\u17b4 to stop every\u17b5 send"),
+            (SHELL, heading, "Hold\u115f to\u1160 stop\u3164 every\uffa0 send"),
+            (SHELL, heading, "Ho\u034fld to stop every\U000e0020\U000e007fsend"),
+            (SHELL, heading, "Hold\U0001bca0 to stop every send"),
+            (late_h3_surface := "LateDisposition.tsx", late_h3,
+             "No\ufe00 audience rows recorded.\U000e0100 This does not establish readiness."),
+            # HTML entities decoding to variation selectors / soft hyphen
+            (SHELL, heading, "Hold&#xfe0e; to stop every send"),
+            (SHELL, heading, "Ho&#xe0100;ld to stop every send"),
+            (SHELL, region, "Sign in with your campus&shy; account"),
+            (SHELL, region, "Sign in with your campus&#xfe0e; account"),
+            # JS/TS unicode escapes in quoted routine slots
+            (SHELL, button, r"Hold\uFE00 to stop every send"),
+            (SHELL, button, r"Hold\u{E0100} to stop every send"),
+            (SHELL, button, r"Ho\u180Bld to stop every\u17B4 send"),
+            # Combined comment-shape JSX text + invisible selector
+            (SHELL, heading, "Console /* Hold\ufe00 to stop every send */"),
+        )
+        for name, template, words in disguised:
+            with self.subTest(surface=name, words=words), self.assertRaisesRegex(AssertionError, "wording"):
+                routine_docket_view(name, template.format(words))
+        # Lawful routine labels (including visible punctuation) still pass.
+        self.assertEqual(
+            routine_docket_view(SHELL, heading.format("Console access — staff…")),
+            routine_docket_view(SHELL, heading.format("Console access")),
+        )
+        self.assertEqual(
+            routine_docket_view(late_h3_surface, late_h3.format("Audience records")),
+            routine_docket_view(late_h3_surface, late_h3.format("Audience history")),
+        )
+
+    def test_tsx_comment_stripping_keeps_jsx_text_and_strips_only_real_comments(self):
+        """#447 cure: `strip_tsx_comments` strips comments only in JS/TS code,
+        inside JSX tags, and in `{/* ... */}` JSX comment containers; literal
+        `//` and `/* ... */` inside JSX text stay visible to the scan and to
+        released-slot held-word checks."""
+        # 1. Literal `/* */` and `//` inside JSX text remain visible to human_strings.
+        jsx_cases = (
+            ("block comment shape in JSX text",
+             "function F() { return (<p>/* Every campus has been reached. */</p>) }",
+             "/* Every campus has been reached. */"),
+            ("line comment shape on one JSX line",
+             "function F() { return (<p>// Every campus has been reached.</p>) }",
+             "// Every campus has been reached."),
+            ("line comment shape before newline in JSX text",
+             "function F() { return (<p>// Every campus has been reached.\n</p>) }",
+             "// Every campus has been reached."),
+            ("unclosed block comment opener in JSX text",
+             "function F() { return (<p>/* Every campus has been reached.</p>) }",
+             "/* Every campus has been reached."),
+            ("nested JSX inside expression container",
+             "function F({ ok }: { ok: boolean }) { return (<div>{/* real comment */}{ok && <span>// Every campus has been reached.</span>}</div>) }",
+             "// Every campus has been reached."),
+            ("nested JSX inside ternary and callback with real code comment",
+             "function F({ items }: { items: string[] }) { return (<div>{items.map<JSX.Element>((x) => { /* real code comment */ return <span>/* Every campus has been reached. */</span> })}</div>) }",
+             "/* Every campus has been reached. */"),
+            ("JSX fragment text",
+             "function F() { return (<>/* Every campus has been reached. */</>) }",
+             "/* Every campus has been reached. */"),
+            ("comment shape in Error string literal",
+             'function F() { throw new Error("/* Every campus has been reached. */") }',
+             "/* Every campus has been reached. */"),
+        )
+        for label, snippet, expected in jsx_cases:
+            with self.subTest(case=label):
+                self.assertIn(expected, human_strings(snippet))
+
+        # 2. Real JSX comments and real JS/TS code comments are still stripped.
+        real_comments = """
+            // Top-level code comment: Every campus has been reached.
+            /* Block code comment: Everyone on this card was reached. */
+            const id = <T,>(x: T) => x
+            type Fn = <T>(x: T) => T
+            function Panel({ n, obj }: { n: number; obj: { default: number } }) {
+              const [s] = useState<string>('ok')
+              const less = n < 3 && obj.default < 5
+              const re = /http:\\/\\/[a-z]+/
+              // Another code comment after generics/regex: Nobody needs to act.
+              return (
+                <section /* tag comment: Every campus has been reached. */ className="card">
+                  {/* JSX block comment: Every campus has been reached. */}
+                  { /* Spaced JSX comment: Everyone on this card was reached. */ }
+                  {// JSX line comment: Nobody needs to act.
+                  }
+                  <p>Visible label</p>
+                </section>
+              )
+            }
+        """
+        self.assertEqual(["Visible label"], human_strings(real_comments))
+
+        # 3. Released slots: literal `/* */` or `//` in JSX text exposes held
+        #    words, while a real `{/* ... */}` JSX comment is ignored.
+        for bad_heading in (
+            "Console /* Hold to stop every send */",
+            "Console/*Hold to stop every send*/",
+            "Console // Hold to stop every send",
+        ):
+            with self.subTest(bad_heading=bad_heading), self.assertRaisesRegex(AssertionError, "wording"):
+                routine_docket_view(
+                    SHELL,
+                    f'<section className="card signin" aria-label="Sign in"><h3>{bad_heading}</h3></section>',
+                )
+        commented_heading = (
+            '<section className="card signin" aria-label="Sign in">'
+            '<h3>{/* Hold to stop every send */}Console access</h3></section>'
+        )
+        plain_heading = (
+            '<section className="card signin" aria-label="Sign in">'
+            '<h3>Console access</h3></section>'
+        )
+        self.assertEqual(
+            flat(routine_docket_view(SHELL, commented_heading)),
+            flat(routine_docket_view(SHELL, plain_heading)),
+        )
 
 
 if __name__ == "__main__":
