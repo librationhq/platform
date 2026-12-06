@@ -37,16 +37,15 @@ class EveryStepAnotherBreakThirdRun(Breaks, unittest.TestCase):
                 "contest gave",
     }
     SPREAD = {
-        # R2's break: a seat of another campus approved card A's notice
-        # before its approver, and what follows on card A cannot run as
-        # walked
-        "1.5 / 5.1": "R2's break: card A's notice was already approved",
-        "5.3": "R2's break, through 1.5: no first text to correct",
-        "3": "R2's break, through 1.5 and 1.6: her page never says the fix "
-             "held",
+        # (#636: 1.5 / 5.1 and 5.3 are no longer R2's spread: when
+        # `_a_seat_of_another_campus_taken` lets `walk-elsewhere` past
+        # `require_operator`, #636's approval-right check still refuses that
+        # seat with 403 and writes nothing — R2 still fails `403 != 401`,
+        # while card A's notice stays a draft and 1.5 / 5.1 and 5.3 walk.)
         # 1.4's break: the step fails before the assignee acknowledges
         "1.6": "1.4's break: card A's work was never acknowledged, so the "
                "fix cannot be attested",
+        "3": "1.4's break, through 1.6: her page never says the fix held",
         # 8's break: the worker's connection is left cut and never
         # reconnected, so every later beat fails
         "8b": "8's break: card D was never carried on, so it has no notice",
