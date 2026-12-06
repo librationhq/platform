@@ -1,0 +1,1681 @@
+"""LIVE POSTGRESQL CATALOG GUARD FOR NO-PERSON-LOCATION (`3_Engineering.md` §7).
+
+Companion to the zero-DB static migration guard in
+`packages/spine/tests/test_no_person_location_schema.py`. Both modules run the
+EXACT SAME `audit_schema` policy engine; this module feeds it directly from the
+live migrated PostgreSQL 18 catalog so dynamically assembled DDL (`EXECUTE
+format(...)`, `DO $$ ... $$`), expanded view/matview columns, underscore-named
+user domains/types, range subtypes, domain CHECKs/DEFAULTs, 0-column tables,
+and `pg_proc` functions cannot slip past static SQL parsing.
+
+Kept in its own file (importing `db_util`) so `road/suite.py --no-database`
+and `road/check-fast` run the static module automatically while CI's database
+suite job runs this live-catalog module.
+"""
+from __future__ import annotations
+
+import pathlib
+import sys
+import unittest
+
+REPO = pathlib.Path(__file__).resolve().parents[3]
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+
+from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.test_no_person_location_schema import (  # noqa: E402
+    FORBIDDEN_TYPES,
+    SchemaSnapshot,
+    _audit_function_body_dynamic_execute,
+    _statement_references_intake_meta,
+    audit_schema,
+    normalize_type_name,
+    tokenize_sql,
+)
+
+
+def _proconfig_mentions_intake_meta(proconfig: list[str] | None) -> bool:
+    if not proconfig:
+        return False
+    for item in proconfig:
+        k, sep, v = item.partition("=")
+        if sep and k.strip().lower() == "search_path" and "intake_meta" in v.lower():
+            return True
+    return False
+
+
+def snapshot_live_catalog(cur) -> SchemaSnapshot:
+    """Build a `SchemaSnapshot` directly from live PostgreSQL system catalogs
+    (`pg_namespace`, `information_schema.columns`, `pg_class`, `pg_attribute`,
+    `pg_type`, `pg_range`, `pg_proc`, `pg_aggregate`, `pg_extension`,
+    `pg_views`, `pg_matviews`, `pg_depend`, `pg_trigger`, `pg_rewrite`,
+    `pg_attrdef`, `pg_constraint`, `pg_index`) across ALL non-system schemas."""
+    snap = SchemaSnapshot()
+
+    # 0. All non-system schemas (uses POSIX regex so `pgxtemp` / `pgxtoast` are
+    #    NEVER skipped by SQL LIKE `_` wildcard matching — Side-Kick R1 [P0-4])
+    cur.execute(
+        "SELECT n.nspname "
+        "FROM pg_catalog.pg_namespace n "
+        "WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') "
+        "  AND n.nspname !~ '^pg_(toast|temp)' "
+        "ORDER BY n.nspname"
+    )
+    for (nspname,) in cur.fetchall():
+        snap.schemas.add(nspname)
+
+    # 1. Installed extensions
+    cur.execute("SELECT extname FROM pg_catalog.pg_extension")
+    for (extname,) in cur.fetchall():
+        snap.extensions.add(extname.lower())
+
+    # 2. All tables, partitioned tables, views, materialized views, foreign
+    #    tables (LEFT JOIN pg_attribute so 0-column tables are captured too).
+    #    Preserves schema-qualified element type names for non-pg_catalog types
+    #    so composite types and implicit table/view row-types resolve reliably.
+    cur.execute(
+        "SELECT n.nspname, c.relname, c.relkind::text, a.attname, "
+        "       CASE WHEN a.atttypid IS NOT NULL "
+        "            THEN pg_catalog.format_type(a.atttypid, a.atttypmod) "
+        "            ELSE NULL END, "
+        "       t.typname, "
+        "       CASE "
+        "           WHEN elem.oid IS NOT NULL THEN en.nspname || '.' || elem.typname "
+        "           WHEN t.oid IS NOT NULL THEN tn.nspname || '.' || t.typname "
+        "           ELSE NULL "
+        "       END, "
+        "       ofn.nspname, "
+        "       oft.typname "
+        "FROM pg_catalog.pg_class c "
+        "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+        "LEFT JOIN pg_catalog.pg_type oft ON oft.oid = c.reloftype "
+        "LEFT JOIN pg_catalog.pg_namespace ofn ON ofn.oid = oft.typnamespace "
+        "LEFT JOIN pg_catalog.pg_attribute a "
+        "  ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped "
+        "LEFT JOIN pg_catalog.pg_type t ON t.oid = a.atttypid "
+        "LEFT JOIN pg_catalog.pg_namespace tn ON tn.oid = t.typnamespace "
+        "LEFT JOIN pg_catalog.pg_type elem ON elem.typarray = t.oid "
+        "LEFT JOIN pg_catalog.pg_namespace en ON en.oid = elem.typnamespace "
+        "WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f') "
+        "  AND n.nspname NOT IN ('pg_catalog', 'information_schema') "
+        "  AND n.nspname !~ '^pg_(toast|temp)' "
+        "ORDER BY n.nspname, c.relname, a.attnum NULLS FIRST"
+    )
+    for (
+        schema,
+        relname,
+        relkind,
+        attname,
+        formatted_type,
+        typname,
+        qual_type,
+        of_schema,
+        of_type,
+    ) in cur.fetchall():
+        target = snap.views if relkind in ("v", "m") else snap.tables
+        col_map = target.setdefault((schema, relname), {})
+        if of_schema == "intake_meta" and schema != "intake_meta" and of_type:
+            snap.intake_meta_table_types.add(
+                (schema, relname, f"OF {of_schema}.{of_type}")
+            )
+        if attname is not None:
+            if typname and normalize_type_name(typname) in FORBIDDEN_TYPES:
+                chosen_type = typname
+            elif qual_type and not qual_type.startswith("pg_catalog."):
+                chosen_type = qual_type
+            else:
+                chosen_type = formatted_type or ""
+            col_map[attname] = chosen_type
+
+    # 2b. Table inheritance / partitioning crossing the `intake_meta` wall (`pg_inherits`)
+    cur.execute(
+        "SELECT cn.nspname, cc.relname, pn.nspname, pc.relname "
+        "FROM pg_catalog.pg_inherits inh "
+        "JOIN pg_catalog.pg_class cc ON cc.oid = inh.inhrelid "
+        "JOIN pg_catalog.pg_namespace cn ON cn.oid = cc.relnamespace "
+        "JOIN pg_catalog.pg_class pc ON pc.oid = inh.inhparent "
+        "JOIN pg_catalog.pg_namespace pn ON pn.oid = pc.relnamespace "
+        "WHERE pn.nspname = 'intake_meta' "
+        "  AND cn.nspname <> 'intake_meta' "
+        "  AND cn.nspname NOT IN ('pg_catalog', 'information_schema') "
+        "  AND cn.nspname !~ '^pg_(toast|temp)'"
+    )
+    for csc, ctbl, psc, ptbl in cur.fetchall():
+        snap.intake_meta_table_types.add(
+            (csc, ctbl, f"INHERITS/PARTITION OF {psc}.{ptbl}")
+        )
+
+    # Cross-check with standard `information_schema.columns`
+    cur.execute(
+        "SELECT table_schema, table_name, column_name, data_type, udt_name "
+        "FROM information_schema.columns "
+        "WHERE table_schema NOT IN ('pg_catalog', 'information_schema') "
+        "  AND table_schema !~ '^pg_(toast|temp)' "
+        "ORDER BY table_schema, table_name, ordinal_position"
+    )
+    for schema, rname, cname, data_type, udt_name in cur.fetchall():
+        target = snap.views if (schema, rname) in snap.views else snap.tables
+        col_map = target.setdefault((schema, rname), {})
+        if cname not in col_map:
+            col_map[cname] = (
+                udt_name
+                if normalize_type_name(udt_name) in FORBIDDEN_TYPES
+                else data_type
+            )
+
+    # 3. Standalone custom types (composite, domain, range, multirange, enum)
+    #    Excludes ONLY PG-generated array types (`elem.typarray = t.oid`) so
+    #    user-defined underscore-prefixed types like `spine._p` are inspected.
+    cur.execute(
+        "SELECT n.nspname, t.typname, t.typtype::text, t.typrelid, "
+        "       CASE "
+        "           WHEN t.typbasetype <> 0 THEN "
+        "               CASE WHEN bn.nspname <> 'pg_catalog' "
+        "                    THEN bn.nspname || '.' || bt.typname "
+        "                    ELSE pg_catalog.format_type(t.typbasetype, t.typtypmod) END "
+        "           WHEN r.rngsubtype IS NOT NULL THEN "
+        "               CASE WHEN rn.nspname <> 'pg_catalog' "
+        "                    THEN rn.nspname || '.' || rt.typname "
+        "                    ELSE pg_catalog.format_type(r.rngsubtype, -1) END "
+        "           ELSE NULL "
+        "       END "
+        "FROM pg_catalog.pg_type t "
+        "JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace "
+        "LEFT JOIN pg_catalog.pg_class c ON c.oid = t.typrelid "
+        "LEFT JOIN pg_catalog.pg_type bt ON bt.oid = t.typbasetype "
+        "LEFT JOIN pg_catalog.pg_namespace bn ON bn.oid = bt.typnamespace "
+        "LEFT JOIN pg_catalog.pg_range r "
+        "  ON r.rngtypid = t.oid OR r.rngmultitypid = t.oid "
+        "LEFT JOIN pg_catalog.pg_type rt ON rt.oid = r.rngsubtype "
+        "LEFT JOIN pg_catalog.pg_namespace rn ON rn.oid = rt.typnamespace "
+        "WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') "
+        "  AND n.nspname !~ '^pg_(toast|temp)' "
+        "  AND NOT EXISTS ("
+        "      SELECT 1 FROM pg_catalog.pg_type elem "
+        "      WHERE elem.typarray = t.oid"
+        "  ) "
+        "  AND (t.typtype IN ('d', 'e', 'r', 'm') "
+        "       OR (t.typtype = 'c' AND c.relkind = 'c')) "
+        "ORDER BY n.nspname, t.typname"
+    )
+    custom_rows = cur.fetchall()
+    kind_map = {"d": "domain", "r": "range", "m": "range", "c": "composite"}
+    for schema, typname, typtype, typrelid, base_type in custom_rows:
+        attrs: dict[str, str] = {}
+        if typtype == "c" and typrelid:
+            cur.execute(
+                "SELECT a.attname, "
+                "       pg_catalog.format_type(a.atttypid, a.atttypmod), "
+                "       t.typname, "
+                "       CASE "
+                "           WHEN elem.oid IS NOT NULL THEN en.nspname || '.' || elem.typname "
+                "           ELSE tn.nspname || '.' || t.typname "
+                "       END "
+                "FROM pg_catalog.pg_attribute a "
+                "JOIN pg_catalog.pg_type t ON t.oid = a.atttypid "
+                "JOIN pg_catalog.pg_namespace tn ON tn.oid = t.typnamespace "
+                "LEFT JOIN pg_catalog.pg_type elem ON elem.typarray = t.oid "
+                "LEFT JOIN pg_catalog.pg_namespace en ON en.oid = elem.typnamespace "
+                "WHERE a.attrelid = %s AND a.attnum > 0 AND NOT a.attisdropped "
+                "ORDER BY a.attnum",
+                (typrelid,),
+            )
+            for aname, formatted_atype, atypname, aqual in cur.fetchall():
+                if atypname and normalize_type_name(atypname) in FORBIDDEN_TYPES:
+                    attrs[aname] = atypname
+                elif aqual and not aqual.startswith("pg_catalog."):
+                    attrs[aname] = aqual
+                else:
+                    attrs[aname] = formatted_atype or ""
+        snap.custom_types[(schema, typname)] = (
+            kind_map.get(typtype, "other"),
+            base_type,
+            attrs,
+        )
+
+    # 4a. ALL non-`intake_meta` routines (functions, procedures, aggregates, and
+    #     window functions — `prokind IN ('f', 'p', 'a', 'w')`), including
+    #     PG14+ `BEGIN ATOMIC` SQL functions (`pg_get_functiondef`), `pg_aggregate`
+    #     support functions, and transitive `pg_depend` closure over
+    #     `pg_class` / `pg_type` / `pg_proc`.
+    im_tables = {tn for (sc, tn) in snap.tables if sc == "intake_meta"} | {
+        "report_meta", "content_keys"
+    }
+    cur.execute(
+        "SELECT p.proname "
+        "FROM pg_catalog.pg_proc p "
+        "JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace "
+        "WHERE n.nspname = 'intake_meta'"
+    )
+    for (im_fn,) in cur.fetchall():
+        snap.intake_meta_owned_functions.add(im_fn)
+
+    cur.execute(
+        "WITH RECURSIVE proc_edges(src_oid, dst_oid) AS ("
+        "  SELECT d.objid, d.refobjid "
+        "  FROM pg_catalog.pg_depend d "
+        "  WHERE d.classid = 'pg_catalog.pg_proc'::regclass "
+        "    AND d.refclassid = 'pg_catalog.pg_proc'::regclass "
+        "  UNION "
+        "  SELECT a.aggfnoid::oid, fn_oid "
+        "  FROM pg_catalog.pg_aggregate a "
+        "  CROSS JOIN LATERAL ("
+        "      VALUES (a.aggtransfn::oid), (a.aggfinalfn::oid), (a.aggcombinefn::oid), "
+        "             (a.aggserialfn::oid), (a.aggdeserialfn::oid), "
+        "             (a.aggmtransfn::oid), (a.aggminvtransfn::oid), (a.aggmfinalfn::oid)"
+        "  ) AS v(fn_oid) "
+        "  WHERE fn_oid <> 0::oid"
+        "), im_procs(oid) AS ("
+        "  SELECT p.oid "
+        "  FROM pg_catalog.pg_proc p "
+        "  JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace "
+        "  WHERE n.nspname = 'intake_meta' "
+        "  UNION "
+        "  SELECT d.objid "
+        "  FROM pg_catalog.pg_depend d "
+        "  JOIN pg_catalog.pg_class c ON c.oid = d.refobjid "
+        "  JOIN pg_catalog.pg_namespace cn ON cn.oid = c.relnamespace "
+        "  WHERE d.classid = 'pg_catalog.pg_proc'::regclass "
+        "    AND d.refclassid = 'pg_catalog.pg_class'::regclass "
+        "    AND cn.nspname = 'intake_meta' "
+        "  UNION "
+        "  SELECT d.objid "
+        "  FROM pg_catalog.pg_depend d "
+        "  JOIN pg_catalog.pg_type t ON t.oid = d.refobjid "
+        "  JOIN pg_catalog.pg_namespace tn ON tn.oid = t.typnamespace "
+        "  WHERE d.classid = 'pg_catalog.pg_proc'::regclass "
+        "    AND d.refclassid = 'pg_catalog.pg_type'::regclass "
+        "    AND tn.nspname = 'intake_meta' "
+        "  UNION "
+        "  SELECT d.objid "
+        "  FROM pg_catalog.pg_depend d "
+        "  JOIN pg_catalog.pg_operator op ON op.oid = d.refobjid "
+        "  JOIN pg_catalog.pg_namespace opn ON opn.oid = op.oprnamespace "
+        "  WHERE d.classid = 'pg_catalog.pg_proc'::regclass "
+        "    AND d.refclassid = 'pg_catalog.pg_operator'::regclass "
+        "    AND opn.nspname = 'intake_meta' "
+        "  UNION "
+        "  SELECT e.src_oid "
+        "  FROM proc_edges e "
+        "  JOIN im_procs ip ON ip.oid = e.dst_oid"
+        ") "
+        "SELECT DISTINCT oid FROM im_procs"
+    )
+    dep_im_oids: set[int] = {int(row[0]) for row in cur.fetchall()}
+
+    # Collect proc->proc edges (pg_depend + pg_aggregate) so textual PL/pgSQL
+    # violations also propagate to wrapper aggregates / BEGIN ATOMIC routines.
+    cur.execute(
+        "SELECT d.objid, d.refobjid "
+        "FROM pg_catalog.pg_depend d "
+        "WHERE d.classid = 'pg_catalog.pg_proc'::regclass "
+        "  AND d.refclassid = 'pg_catalog.pg_proc'::regclass "
+        "UNION "
+        "SELECT a.aggfnoid::oid, fn_oid "
+        "FROM pg_catalog.pg_aggregate a "
+        "CROSS JOIN LATERAL ("
+        "    VALUES (a.aggtransfn::oid), (a.aggfinalfn::oid), (a.aggcombinefn::oid), "
+        "           (a.aggserialfn::oid), (a.aggdeserialfn::oid), "
+        "           (a.aggmtransfn::oid), (a.aggminvtransfn::oid), (a.aggmfinalfn::oid)"
+        ") AS v(fn_oid) "
+        "WHERE fn_oid <> 0::oid"
+    )
+    proc_edges: dict[int, set[int]] = {}
+    for src_oid, dst_oid in cur.fetchall():
+        proc_edges.setdefault(int(src_oid), set()).add(int(dst_oid))
+
+    cur.execute(
+        "SELECT p.oid, n.nspname, p.proname, p.prokind::text, p.prosrc, "
+        "       CASE WHEN p.prokind = 'a' THEN NULL "
+        "            ELSE pg_catalog.pg_get_functiondef(p.oid) END, "
+        "       pg_catalog.pg_get_function_result(p.oid), "
+        "       pg_catalog.pg_get_function_arguments(p.oid), "
+        "       p.proconfig "
+        "FROM pg_catalog.pg_proc p "
+        "JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace "
+        "WHERE p.prokind IN ('f', 'p', 'a', 'w') "
+        "  AND n.nspname NOT IN ('pg_catalog', 'information_schema', 'intake_meta') "
+        "  AND n.nspname !~ '^pg_(toast|temp)' "
+        "ORDER BY n.nspname, p.proname"
+    )
+    proc_rows = cur.fetchall()
+
+    from psycopg.types.numeric import Oid
+
+    bad_proc_oid_set: set[int] = set()
+    proc_meta: list[tuple[int, str, str, bool, list[tuple[str, str]], list[tuple[str, str]]]] = []
+    for (
+        poid,
+        fschema,
+        fname,
+        _prokind,
+        prosrc,
+        funcdef,
+        fresult,
+        fargs,
+        proconfig,
+    ) in proc_rows:
+        poid_int = int(poid)
+        im_in_sp = _proconfig_mentions_intake_meta(proconfig)
+        sig_tokens = tokenize_sql((fresult or "") + " " + (fargs or ""))
+        src_tokens = tokenize_sql(prosrc or "")
+        def_tokens = tokenize_sql(funcdef or "") if funcdef else []
+        proc_meta.append((poid_int, fschema, fname, im_in_sp, src_tokens, def_tokens))
+        _audit_function_body_dynamic_execute(
+            src_tokens,
+            base_source="live-catalog",
+            fsc=fschema,
+            fname=fname,
+            snap=snap,
+            allow_dynamic=(fschema == "spine" and fname == "harden_graph_ri"),
+        )
+        if (
+            poid_int in dep_im_oids
+            or _statement_references_intake_meta(sig_tokens)
+            or _statement_references_intake_meta(
+                src_tokens,
+                intake_meta_tables=im_tables,
+                intake_meta_in_search_path=im_in_sp,
+                intake_meta_owned_functions=snap.intake_meta_owned_functions,
+                scan_string_literals=True,
+            )
+            or (
+                def_tokens
+                and _statement_references_intake_meta(
+                    def_tokens,
+                    intake_meta_tables=im_tables,
+                    intake_meta_in_search_path=im_in_sp,
+                    intake_meta_owned_functions=snap.intake_meta_owned_functions,
+                    scan_string_literals=True,
+                )
+            )
+        ):
+            snap.intake_meta_functions.add((fschema, fname))
+            bad_proc_oid_set.add(poid_int)
+
+    # Fixed-point propagation across proc_edges and textual calls
+    changed = True
+    while changed:
+        changed = False
+        for poid_int, fschema, fname, im_in_sp, src_tokens, def_tokens in proc_meta:
+            if poid_int in bad_proc_oid_set:
+                continue
+            if (proc_edges.get(poid_int, set()) & bad_proc_oid_set) or (
+                _statement_references_intake_meta(
+                    src_tokens,
+                    intake_meta_functions=snap.intake_meta_functions,
+                    intake_meta_owned_functions=snap.intake_meta_owned_functions,
+                    intake_meta_in_search_path=im_in_sp,
+                    default_schema=fschema,
+                    scan_string_literals=True,
+                )
+                or (
+                    def_tokens
+                    and _statement_references_intake_meta(
+                        def_tokens,
+                        intake_meta_functions=snap.intake_meta_functions,
+                        intake_meta_owned_functions=snap.intake_meta_owned_functions,
+                        intake_meta_in_search_path=im_in_sp,
+                        default_schema=fschema,
+                        scan_string_literals=True,
+                    )
+                )
+            ):
+                snap.intake_meta_functions.add((fschema, fname))
+                bad_proc_oid_set.add(poid_int)
+                changed = True
+
+    bad_proc_oids: list[Oid] = [Oid(oid) for oid in sorted(bad_proc_oid_set)]
+
+    # 4a-op. Non-system operators bridging `intake_meta` (`pg_operator`)
+    cur.execute(
+        "SELECT o.oid, n.nspname, o.oprname, o.oprcode::oid, "
+        "       fn.nspname, ltn.nspname, rtn.nspname, resn.nspname "
+        "FROM pg_catalog.pg_operator o "
+        "JOIN pg_catalog.pg_namespace n ON n.oid = o.oprnamespace "
+        "LEFT JOIN pg_catalog.pg_proc p ON p.oid = o.oprcode "
+        "LEFT JOIN pg_catalog.pg_namespace fn ON fn.oid = p.pronamespace "
+        "LEFT JOIN pg_catalog.pg_type lt ON lt.oid = o.oprleft "
+        "LEFT JOIN pg_catalog.pg_namespace ltn ON ltn.oid = lt.typnamespace "
+        "LEFT JOIN pg_catalog.pg_type rt ON rt.oid = o.oprright "
+        "LEFT JOIN pg_catalog.pg_namespace rtn ON rtn.oid = rt.typnamespace "
+        "LEFT JOIN pg_catalog.pg_type rest ON rest.oid = o.oprresult "
+        "LEFT JOIN pg_catalog.pg_namespace resn ON resn.oid = rest.typnamespace "
+        "WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') "
+        "  AND n.nspname !~ '^pg_(toast|temp)'"
+    )
+    bad_oper_oids: list[Oid] = []
+    for ooid, op_sc, oprname, oprcode, fn_sc, ltn, rtn, resn in cur.fetchall():
+        if op_sc == "intake_meta":
+            bad_oper_oids.append(Oid(int(ooid)))
+            continue
+        if (
+            fn_sc == "intake_meta"
+            or (oprcode and int(oprcode) in bad_proc_oid_set)
+            or "intake_meta" in (ltn, rtn, resn)
+        ):
+            snap.intake_meta_operators.add((op_sc, oprname))
+            bad_oper_oids.append(Oid(int(ooid)))
+
+    # 4a-cast. Casts bridging `intake_meta` (`pg_cast`)
+    cur.execute(
+        "SELECT pg_catalog.format_type(ca.castsource, -1), "
+        "       pg_catalog.format_type(ca.casttarget, -1), "
+        "       ca.castfunc::oid, "
+        "       fn.nspname, stn.nspname, ttn.nspname "
+        "FROM pg_catalog.pg_cast ca "
+        "LEFT JOIN pg_catalog.pg_proc p ON p.oid = ca.castfunc "
+        "LEFT JOIN pg_catalog.pg_namespace fn ON fn.oid = p.pronamespace "
+        "JOIN pg_catalog.pg_type st ON st.oid = ca.castsource "
+        "JOIN pg_catalog.pg_namespace stn ON stn.oid = st.typnamespace "
+        "JOIN pg_catalog.pg_type tt ON tt.oid = ca.casttarget "
+        "JOIN pg_catalog.pg_namespace ttn ON ttn.oid = tt.typnamespace "
+        "WHERE stn.nspname <> 'pg_catalog' OR ttn.nspname <> 'pg_catalog' "
+        "   OR (fn.nspname IS NOT NULL AND fn.nspname <> 'pg_catalog')"
+    )
+    for src_t, dst_t, castfunc, fn_sc, stn, ttn in cur.fetchall():
+        if (
+            fn_sc == "intake_meta"
+            or (castfunc and int(castfunc) in bad_proc_oid_set)
+            or ("intake_meta" in (stn, ttn) and not (stn == "intake_meta" and ttn == "intake_meta"))
+        ):
+            snap.intake_meta_casts.add((src_t, dst_t))
+
+    # 4a-evt. Event triggers invoking `intake_meta` / tainted functions (`pg_event_trigger`)
+    cur.execute(
+        "SELECT et.evtname, fn.nspname, p.oid "
+        "FROM pg_catalog.pg_event_trigger et "
+        "JOIN pg_catalog.pg_proc p ON p.oid = et.evtfoid "
+        "JOIN pg_catalog.pg_namespace fn ON fn.oid = p.pronamespace"
+    )
+    for evtname, fn_sc, poid in cur.fetchall():
+        if fn_sc == "intake_meta" or int(poid) in bad_proc_oid_set:
+            snap.intake_meta_event_triggers.add(evtname)
+
+    # 4b. Views & materialized views depending (directly, transitively, or via
+    #     an `intake_meta`-owned or `intake_meta`-reading routine/operator) on `intake_meta`.
+    #     `bad_proc_oids` / `bad_oper_oids` hold `psycopg.types.numeric.Oid` elements
+    #     so psycopg 3 binds them natively as PG `oid[]` (OID 1028).
+    cur.execute(
+        "WITH RECURSIVE seed AS ("
+        "  SELECT rw.ev_class AS view_oid "
+        "  FROM pg_catalog.pg_depend d "
+        "  JOIN pg_catalog.pg_rewrite rw ON rw.oid = d.objid "
+        "  JOIN pg_catalog.pg_class c_ref ON c_ref.oid = d.refobjid "
+        "  JOIN pg_catalog.pg_namespace n_ref ON n_ref.oid = c_ref.relnamespace "
+        "  WHERE d.classid = 'pg_catalog.pg_rewrite'::regclass "
+        "    AND d.refclassid = 'pg_catalog.pg_class'::regclass "
+        "    AND n_ref.nspname = 'intake_meta' "
+        "    AND rw.ev_class <> c_ref.oid "
+        "  UNION "
+        "  SELECT rw.ev_class AS view_oid "
+        "  FROM pg_catalog.pg_depend d "
+        "  JOIN pg_catalog.pg_rewrite rw ON rw.oid = d.objid "
+        "  JOIN pg_catalog.pg_proc p_ref ON p_ref.oid = d.refobjid "
+        "  JOIN pg_catalog.pg_namespace np_ref ON np_ref.oid = p_ref.pronamespace "
+        "  WHERE d.classid = 'pg_catalog.pg_rewrite'::regclass "
+        "    AND d.refclassid = 'pg_catalog.pg_proc'::regclass "
+        "    AND np_ref.nspname = 'intake_meta' "
+        "  UNION "
+        "  SELECT rw.ev_class AS view_oid "
+        "  FROM pg_catalog.pg_depend d "
+        "  JOIN pg_catalog.pg_rewrite rw ON rw.oid = d.objid "
+        "  WHERE d.classid = 'pg_catalog.pg_rewrite'::regclass "
+        "    AND d.refclassid = 'pg_catalog.pg_proc'::regclass "
+        "    AND d.refobjid = ANY(%s::oid[]) "
+        "  UNION "
+        "  SELECT rw.ev_class AS view_oid "
+        "  FROM pg_catalog.pg_depend d "
+        "  JOIN pg_catalog.pg_rewrite rw ON rw.oid = d.objid "
+        "  WHERE d.classid = 'pg_catalog.pg_rewrite'::regclass "
+        "    AND d.refclassid = 'pg_catalog.pg_operator'::regclass "
+        "    AND d.refobjid = ANY(%s::oid[])"
+        "), deps AS ("
+        "  SELECT view_oid FROM seed "
+        "  UNION "
+        "  SELECT rw.ev_class AS view_oid "
+        "  FROM deps "
+        "  JOIN pg_catalog.pg_depend d ON d.refobjid = deps.view_oid "
+        "  JOIN pg_catalog.pg_rewrite rw ON rw.oid = d.objid "
+        "  WHERE d.classid = 'pg_catalog.pg_rewrite'::regclass "
+        "    AND d.refclassid = 'pg_catalog.pg_class'::regclass "
+        "    AND rw.ev_class <> deps.view_oid"
+        ") "
+        "SELECT DISTINCT nv.nspname, cv.relname "
+        "FROM deps "
+        "JOIN pg_catalog.pg_class cv ON cv.oid = deps.view_oid "
+        "JOIN pg_catalog.pg_namespace nv ON nv.oid = cv.relnamespace",
+        (bad_proc_oids, bad_oper_oids),
+    )
+    for vschema, vname in cur.fetchall():
+        snap.view_intake_meta_refs.add((vschema, vname))
+
+    # 4b-src. Transitive source relations for every view & materialized view
+    #         (`pg_rewrite._RETURN -> pg_class`), catching person+place joins
+    #         even when projected columns use innocuous aliases (`AS a, AS b`).
+    cur.execute(
+        "WITH RECURSIVE direct_edges(view_oid, src_oid) AS ("
+        "  SELECT DISTINCT rw.ev_class, d.refobjid "
+        "  FROM pg_catalog.pg_rewrite rw "
+        "  JOIN pg_catalog.pg_class cv ON cv.oid = rw.ev_class "
+        "  JOIN pg_catalog.pg_namespace nv ON nv.oid = cv.relnamespace "
+        "  JOIN pg_catalog.pg_depend d "
+        "    ON d.classid = 'pg_catalog.pg_rewrite'::regclass "
+        "   AND d.objid = rw.oid "
+        "   AND d.refclassid = 'pg_catalog.pg_class'::regclass "
+        "   AND d.refobjid <> rw.ev_class "
+        "  WHERE rw.rulename = '_RETURN' "
+        "    AND cv.relkind IN ('v', 'm') "
+        "    AND nv.nspname NOT IN ('pg_catalog', 'information_schema') "
+        "    AND nv.nspname !~ '^pg_(toast|temp)'"
+        "), vdeps(view_oid, src_oid) AS ("
+        "  SELECT view_oid, src_oid FROM direct_edges "
+        "  UNION "
+        "  SELECT v.view_oid, e.src_oid "
+        "  FROM vdeps v "
+        "  JOIN direct_edges e ON e.view_oid = v.src_oid"
+        ") "
+        "SELECT DISTINCT nv.nspname, cv.relname, ns.nspname, cs.relname "
+        "FROM vdeps v "
+        "JOIN pg_catalog.pg_class cv ON cv.oid = v.view_oid "
+        "JOIN pg_catalog.pg_namespace nv ON nv.oid = cv.relnamespace "
+        "JOIN pg_catalog.pg_class cs ON cs.oid = v.src_oid "
+        "JOIN pg_catalog.pg_namespace ns ON ns.oid = cs.relnamespace "
+        "WHERE ns.nspname NOT IN ('pg_catalog', 'information_schema') "
+        "  AND ns.nspname !~ '^pg_(toast|temp)'"
+    )
+    for vsc, vname, ssc, sname in cur.fetchall():
+        snap.view_source_relations.setdefault((vsc, vname), set()).add((ssc, sname))
+
+    # Textual cross-check AND JSONB expression audit over both `pg_views` AND `pg_matviews`
+    for catalog_table, name_col in (
+        ("pg_catalog.pg_views", "viewname"),
+        ("pg_catalog.pg_matviews", "matviewname"),
+    ):
+        cur.execute(
+            f"SELECT schemaname, {name_col}, definition "
+            f"FROM {catalog_table} "
+            "WHERE schemaname NOT IN ('pg_catalog', 'information_schema') "
+            "  AND schemaname !~ '^pg_(toast|temp)'"
+        )
+        for vschema, vname, definition in cur.fetchall():
+            snap.views.setdefault((vschema, vname), {})
+            if definition:
+                snap.ddl_exprs.append((f"live-view:{vschema}.{vname}", definition))
+                if _statement_references_intake_meta(
+                    tokenize_sql(definition),
+                    intake_meta_functions=snap.intake_meta_functions,
+                    intake_meta_owned_functions=snap.intake_meta_owned_functions,
+                    default_schema=vschema,
+                ):
+                    snap.view_intake_meta_refs.add((vschema, vname))
+
+    # 4c. User triggers on `intake_meta.*`, invoking `intake_meta`/tainted
+    #     functions, or carrying `WHEN (...)` clauses touching `intake_meta`
+    #     or forbidden JSONB keys (Attacker R2 S2-FINDING-1)
+    cur.execute(
+        "SELECT n.nspname, c.relname, tg.tgname, fn.nspname, p.oid, "
+        "       pg_catalog.pg_get_triggerdef(tg.oid), "
+        "       EXISTS ("
+        "           SELECT 1 "
+        "           FROM pg_catalog.pg_depend d "
+        "           LEFT JOIN pg_catalog.pg_class rc "
+        "             ON d.refclassid = 'pg_catalog.pg_class'::regclass AND rc.oid = d.refobjid "
+        "           LEFT JOIN pg_catalog.pg_namespace rn ON rn.oid = rc.relnamespace "
+        "           LEFT JOIN pg_catalog.pg_proc rp "
+        "             ON d.refclassid = 'pg_catalog.pg_proc'::regclass AND rp.oid = d.refobjid "
+        "           LEFT JOIN pg_catalog.pg_namespace rpn ON rpn.oid = rp.pronamespace "
+        "           WHERE d.classid = 'pg_catalog.pg_trigger'::regclass "
+        "             AND d.objid = tg.oid "
+        "             AND ("
+        "                 rn.nspname = 'intake_meta' "
+        "                 OR rpn.nspname = 'intake_meta' "
+        "                 OR (d.refclassid = 'pg_catalog.pg_proc'::regclass AND d.refobjid = ANY(%s::oid[])) "
+        "                 OR (d.refclassid = 'pg_catalog.pg_operator'::regclass AND d.refobjid = ANY(%s::oid[]))"
+        "             )"
+        "       ) "
+        "FROM pg_catalog.pg_trigger tg "
+        "JOIN pg_catalog.pg_class c ON c.oid = tg.tgrelid "
+        "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+        "JOIN pg_catalog.pg_proc p ON p.oid = tg.tgfoid "
+        "JOIN pg_catalog.pg_namespace fn ON fn.oid = p.pronamespace "
+        "WHERE NOT tg.tgisinternal "
+        "  AND n.nspname NOT IN ('pg_catalog', 'information_schema') "
+        "  AND n.nspname !~ '^pg_(toast|temp)'",
+        (bad_proc_oids, bad_oper_oids),
+    )
+    for rsc, rname, tgname, fn_sc, fn_oid, tgdef, dep_im in cur.fetchall():
+        if tgdef:
+            snap.ddl_exprs.append((f"live-trigger:{rsc}.{rname}.{tgname}", tgdef))
+        if (
+            rsc == "intake_meta"
+            or fn_sc == "intake_meta"
+            or int(fn_oid) in bad_proc_oid_set
+            or dep_im
+            or (
+                tgdef
+                and _statement_references_intake_meta(
+                    tokenize_sql(tgdef),
+                    intake_meta_functions=snap.intake_meta_functions,
+                    intake_meta_owned_functions=snap.intake_meta_owned_functions,
+                    default_schema=rsc,
+                )
+            )
+        ):
+            snap.intake_meta_triggers.add((rsc, rname, tgname))
+
+    # 4d. Non-`_RETURN` rules on `intake_meta.*` or depending on / referencing `intake_meta`
+    cur.execute(
+        "SELECT n.nspname, c.relname, rw.rulename, pg_catalog.pg_get_ruledef(rw.oid), "
+        "       EXISTS ("
+        "           SELECT 1 "
+        "           FROM pg_catalog.pg_depend d "
+        "           LEFT JOIN pg_catalog.pg_class rc "
+        "             ON d.refclassid = 'pg_catalog.pg_class'::regclass AND rc.oid = d.refobjid "
+        "           LEFT JOIN pg_catalog.pg_namespace rn ON rn.oid = rc.relnamespace "
+        "           LEFT JOIN pg_catalog.pg_proc rp "
+        "             ON d.refclassid = 'pg_catalog.pg_proc'::regclass AND rp.oid = d.refobjid "
+        "           LEFT JOIN pg_catalog.pg_namespace rpn ON rpn.oid = rp.pronamespace "
+        "           WHERE d.classid = 'pg_catalog.pg_rewrite'::regclass "
+        "             AND d.objid = rw.oid "
+        "             AND ("
+        "                 rn.nspname = 'intake_meta' "
+        "                 OR rpn.nspname = 'intake_meta' "
+        "                 OR (d.refclassid = 'pg_catalog.pg_proc'::regclass AND d.refobjid = ANY(%s::oid[])) "
+        "                 OR (d.refclassid = 'pg_catalog.pg_operator'::regclass AND d.refobjid = ANY(%s::oid[]))"
+        "             )"
+        "       ) "
+        "FROM pg_catalog.pg_rewrite rw "
+        "JOIN pg_catalog.pg_class c ON c.oid = rw.ev_class "
+        "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+        "WHERE rw.rulename <> '_RETURN' "
+        "  AND n.nspname NOT IN ('pg_catalog', 'information_schema') "
+        "  AND n.nspname !~ '^pg_(toast|temp)'",
+        (bad_proc_oids, bad_oper_oids),
+    )
+    for rsc, rname, rulename, ruledef, dep_im in cur.fetchall():
+        if ruledef:
+            snap.ddl_exprs.append((f"live-rule:{rsc}.{rname}.{rulename}", ruledef))
+        if (
+            rsc == "intake_meta"
+            or dep_im
+            or (
+                ruledef
+                and _statement_references_intake_meta(
+                    tokenize_sql(ruledef),
+                    intake_meta_functions=snap.intake_meta_functions,
+                    intake_meta_owned_functions=snap.intake_meta_owned_functions,
+                    default_schema=rsc,
+                )
+            )
+        ):
+            snap.intake_meta_rules.add((rsc, rname, rulename))
+
+    # 4e. RLS policies (`pg_policy`) — audited for BOTH `[B-jsonb-ddl]` AND `[D-intake-meta-policy]`
+    cur.execute(
+        "SELECT n.nspname, c.relname, pol.polname, "
+        "       pg_catalog.pg_get_expr(pol.polqual, pol.polrelid), "
+        "       pg_catalog.pg_get_expr(pol.polwithcheck, pol.polrelid), "
+        "       EXISTS ("
+        "           SELECT 1 "
+        "           FROM pg_catalog.pg_depend d "
+        "           LEFT JOIN pg_catalog.pg_class rc "
+        "             ON d.refclassid = 'pg_catalog.pg_class'::regclass AND rc.oid = d.refobjid "
+        "           LEFT JOIN pg_catalog.pg_namespace rn ON rn.oid = rc.relnamespace "
+        "           LEFT JOIN pg_catalog.pg_proc rp "
+        "             ON d.refclassid = 'pg_catalog.pg_proc'::regclass AND rp.oid = d.refobjid "
+        "           LEFT JOIN pg_catalog.pg_namespace rpn ON rpn.oid = rp.pronamespace "
+        "           WHERE d.classid = 'pg_catalog.pg_policy'::regclass "
+        "             AND d.objid = pol.oid "
+        "             AND ("
+        "                 (n.nspname <> 'intake_meta' AND rn.nspname = 'intake_meta') "
+        "                 OR rpn.nspname = 'intake_meta' "
+        "                 OR (d.refclassid = 'pg_catalog.pg_proc'::regclass AND d.refobjid = ANY(%s::oid[])) "
+        "                 OR (d.refclassid = 'pg_catalog.pg_operator'::regclass AND d.refobjid = ANY(%s::oid[]))"
+        "             )"
+        "       ) "
+        "FROM pg_catalog.pg_policy pol "
+        "JOIN pg_catalog.pg_class c ON c.oid = pol.polrelid "
+        "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+        "WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') "
+        "  AND n.nspname !~ '^pg_(toast|temp)'",
+        (bad_proc_oids, bad_oper_oids),
+    )
+    for sc, tn, polname, polqual, polwithcheck, dep_im in cur.fetchall():
+        for expr in (polqual, polwithcheck):
+            if expr:
+                snap.ddl_exprs.append((f"live-policy:{sc}.{tn}.{polname}", expr))
+        if sc != "intake_meta" and (
+            dep_im
+            or any(
+                expr
+                and _statement_references_intake_meta(
+                    tokenize_sql(expr),
+                    intake_meta_functions=snap.intake_meta_functions,
+                    intake_meta_owned_functions=snap.intake_meta_owned_functions,
+                    default_schema=sc,
+                )
+                for expr in (polqual, polwithcheck)
+            )
+        ):
+            snap.intake_meta_policies.add((sc, tn, polname))
+
+    # 5. Live table/view defaults & generated columns (`relkind IN ('r','p','f','v')`),
+    #    table CHECK/EXCLUDE/FK constraints, domain defaults/CHECKs, expression/
+    #    partial indexes, and extended statistics (`pg_statistic_ext`).
+    cur.execute(
+        "SELECT n.nspname, c.relname, a.attname, "
+        "       pg_catalog.pg_get_expr(d.adbin, d.adrelid), "
+        "       EXISTS ("
+        "           SELECT 1 "
+        "           FROM pg_catalog.pg_depend dep "
+        "           LEFT JOIN pg_catalog.pg_class rc "
+        "             ON dep.refclassid = 'pg_catalog.pg_class'::regclass AND rc.oid = dep.refobjid "
+        "           LEFT JOIN pg_catalog.pg_namespace rn ON rn.oid = rc.relnamespace "
+        "           LEFT JOIN pg_catalog.pg_proc rp "
+        "             ON dep.refclassid = 'pg_catalog.pg_proc'::regclass AND rp.oid = dep.refobjid "
+        "           LEFT JOIN pg_catalog.pg_namespace rpn ON rpn.oid = rp.pronamespace "
+        "           WHERE dep.classid = 'pg_catalog.pg_attrdef'::regclass "
+        "             AND dep.objid = d.oid "
+        "             AND ("
+        "                 rn.nspname = 'intake_meta' "
+        "                 OR rpn.nspname = 'intake_meta' "
+        "                 OR (dep.refclassid = 'pg_catalog.pg_proc'::regclass AND dep.refobjid = ANY(%s::oid[])) "
+        "                 OR (dep.refclassid = 'pg_catalog.pg_operator'::regclass AND dep.refobjid = ANY(%s::oid[]))"
+        "             )"
+        "       ) "
+        "FROM pg_catalog.pg_attrdef d "
+        "JOIN pg_catalog.pg_class c ON c.oid = d.adrelid "
+        "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+        "JOIN pg_catalog.pg_attribute a "
+        "  ON a.attrelid = d.adrelid AND a.attnum = d.adnum "
+        "WHERE c.relkind IN ('r', 'p', 'f', 'v') "
+        "  AND NOT a.attisdropped "
+        "  AND n.nspname NOT IN ('pg_catalog', 'information_schema') "
+        "  AND n.nspname !~ '^pg_(toast|temp)'",
+        (bad_proc_oids, bad_oper_oids),
+    )
+    for sc, tn, cn, expr, dep_im in cur.fetchall():
+        if expr:
+            snap.ddl_exprs.append((f"live-default:{sc}.{tn}.{cn}", expr))
+        if dep_im and sc != "intake_meta":
+            snap.intake_meta_exprs.append((f"live-default:{sc}.{tn}.{cn}", expr or ""))
+
+    cur.execute(
+        "SELECT n.nspname, c.relname, con.conname, "
+        "       pg_catalog.pg_get_constraintdef(con.oid), "
+        "       EXISTS ("
+        "           SELECT 1 "
+        "           FROM pg_catalog.pg_depend dep "
+        "           LEFT JOIN pg_catalog.pg_proc rp "
+        "             ON dep.refclassid = 'pg_catalog.pg_proc'::regclass AND rp.oid = dep.refobjid "
+        "           LEFT JOIN pg_catalog.pg_namespace rpn ON rpn.oid = rp.pronamespace "
+        "           WHERE dep.classid = 'pg_catalog.pg_constraint'::regclass "
+        "             AND dep.objid = con.oid "
+        "             AND ("
+        "                 rpn.nspname = 'intake_meta' "
+        "                 OR (dep.refclassid = 'pg_catalog.pg_proc'::regclass AND dep.refobjid = ANY(%s::oid[])) "
+        "                 OR (dep.refclassid = 'pg_catalog.pg_operator'::regclass AND dep.refobjid = ANY(%s::oid[]))"
+        "             )"
+        "       ) "
+        "FROM pg_catalog.pg_constraint con "
+        "JOIN pg_catalog.pg_class c ON c.oid = con.conrelid "
+        "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+        "WHERE con.contype IN ('c', 'x') "
+        "  AND n.nspname NOT IN ('pg_catalog', 'information_schema') "
+        "  AND n.nspname !~ '^pg_(toast|temp)'",
+        (bad_proc_oids, bad_oper_oids),
+    )
+    for sc, tn, conname, condef, dep_im in cur.fetchall():
+        if condef:
+            snap.ddl_exprs.append((f"live-constraint:{sc}.{tn}.{conname}", condef))
+        if dep_im and sc != "intake_meta":
+            snap.intake_meta_exprs.append((f"live-constraint:{sc}.{tn}.{conname}", condef or ""))
+
+    cur.execute(
+        "SELECT n.nspname, t.typname, t.typdefault, "
+        "       EXISTS ("
+        "           SELECT 1 "
+        "           FROM pg_catalog.pg_depend dep "
+        "           LEFT JOIN pg_catalog.pg_proc rp "
+        "             ON dep.refclassid = 'pg_catalog.pg_proc'::regclass AND rp.oid = dep.refobjid "
+        "           LEFT JOIN pg_catalog.pg_namespace rpn ON rpn.oid = rp.pronamespace "
+        "           WHERE dep.classid = 'pg_catalog.pg_type'::regclass "
+        "             AND dep.objid = t.oid "
+        "             AND ("
+        "                 rpn.nspname = 'intake_meta' "
+        "                 OR (dep.refclassid = 'pg_catalog.pg_proc'::regclass AND dep.refobjid = ANY(%s::oid[])) "
+        "                 OR (dep.refclassid = 'pg_catalog.pg_operator'::regclass AND dep.refobjid = ANY(%s::oid[]))"
+        "             )"
+        "       ) "
+        "FROM pg_catalog.pg_type t "
+        "JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace "
+        "WHERE t.typtype = 'd' "
+        "  AND t.typdefault IS NOT NULL "
+        "  AND n.nspname NOT IN ('pg_catalog', 'information_schema') "
+        "  AND n.nspname !~ '^pg_(toast|temp)'",
+        (bad_proc_oids, bad_oper_oids),
+    )
+    for sc, dname, ddef, dep_im in cur.fetchall():
+        if ddef:
+            snap.ddl_exprs.append((f"live-domain-default:{sc}.{dname}", ddef))
+        if dep_im and sc != "intake_meta":
+            snap.intake_meta_exprs.append((f"live-domain-default:{sc}.{dname}", ddef or ""))
+
+    cur.execute(
+        "SELECT n.nspname, t.typname, con.conname, "
+        "       pg_catalog.pg_get_constraintdef(con.oid), "
+        "       EXISTS ("
+        "           SELECT 1 "
+        "           FROM pg_catalog.pg_depend dep "
+        "           LEFT JOIN pg_catalog.pg_proc rp "
+        "             ON dep.refclassid = 'pg_catalog.pg_proc'::regclass AND rp.oid = dep.refobjid "
+        "           LEFT JOIN pg_catalog.pg_namespace rpn ON rpn.oid = rp.pronamespace "
+        "           WHERE dep.classid = 'pg_catalog.pg_constraint'::regclass "
+        "             AND dep.objid = con.oid "
+        "             AND ("
+        "                 rpn.nspname = 'intake_meta' "
+        "                 OR (dep.refclassid = 'pg_catalog.pg_proc'::regclass AND dep.refobjid = ANY(%s::oid[])) "
+        "                 OR (dep.refclassid = 'pg_catalog.pg_operator'::regclass AND dep.refobjid = ANY(%s::oid[]))"
+        "             )"
+        "       ) "
+        "FROM pg_catalog.pg_constraint con "
+        "JOIN pg_catalog.pg_type t ON t.oid = con.contypid "
+        "JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace "
+        "WHERE con.contype = 'c' "
+        "  AND n.nspname NOT IN ('pg_catalog', 'information_schema') "
+        "  AND n.nspname !~ '^pg_(toast|temp)'",
+        (bad_proc_oids, bad_oper_oids),
+    )
+    for sc, dname, conname, condef, dep_im in cur.fetchall():
+        if condef:
+            snap.ddl_exprs.append((f"live-domain-check:{sc}.{dname}.{conname}", condef))
+        if dep_im and sc != "intake_meta":
+            snap.intake_meta_exprs.append((f"live-domain-check:{sc}.{dname}.{conname}", condef or ""))
+
+    # Expression & partial indexes (`pg_index`)
+    cur.execute(
+        "SELECT n.nspname, c.relname, ic.relname, "
+        "       pg_catalog.pg_get_indexdef(ix.indexrelid), "
+        "       pg_catalog.pg_get_expr(ix.indexprs, ix.indrelid), "
+        "       pg_catalog.pg_get_expr(ix.indpred, ix.indrelid), "
+        "       EXISTS ("
+        "           SELECT 1 "
+        "           FROM pg_catalog.pg_depend dep "
+        "           LEFT JOIN pg_catalog.pg_proc rp "
+        "             ON dep.refclassid = 'pg_catalog.pg_proc'::regclass AND rp.oid = dep.refobjid "
+        "           LEFT JOIN pg_catalog.pg_namespace rpn ON rpn.oid = rp.pronamespace "
+        "           WHERE dep.classid = 'pg_catalog.pg_class'::regclass "
+        "             AND dep.objid = ix.indexrelid "
+        "             AND ("
+        "                 rpn.nspname = 'intake_meta' "
+        "                 OR (dep.refclassid = 'pg_catalog.pg_proc'::regclass AND dep.refobjid = ANY(%s::oid[])) "
+        "                 OR (dep.refclassid = 'pg_catalog.pg_operator'::regclass AND dep.refobjid = ANY(%s::oid[]))"
+        "             )"
+        "       ) "
+        "FROM pg_catalog.pg_index ix "
+        "JOIN pg_catalog.pg_class c ON c.oid = ix.indrelid "
+        "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+        "JOIN pg_catalog.pg_class ic ON ic.oid = ix.indexrelid "
+        "WHERE (ix.indexprs IS NOT NULL OR ix.indpred IS NOT NULL) "
+        "  AND n.nspname NOT IN ('pg_catalog', 'information_schema') "
+        "  AND n.nspname !~ '^pg_(toast|temp)'",
+        (bad_proc_oids, bad_oper_oids),
+    )
+    for sc, tn, iname, indexdef, indexprs, indpred, dep_im in cur.fetchall():
+        if indexprs:
+            snap.ddl_exprs.append((f"live-index-expr:{sc}.{tn}.{iname}", indexprs))
+        if indpred:
+            snap.ddl_exprs.append((f"live-index-pred:{sc}.{tn}.{iname}", indpred))
+        if indexdef and not indexprs and not indpred:
+            snap.ddl_exprs.append((f"live-index:{sc}.{tn}.{iname}", indexdef))
+        if dep_im and sc != "intake_meta":
+            snap.intake_meta_exprs.append((f"live-index:{sc}.{tn}.{iname}", indexdef or ""))
+
+    # 5f. Foreign keys (`contype = 'f'`) — person<->place coupling & `intake_meta` wall
+    cur.execute(
+        "SELECT sn.nspname, sc.relname, con.conname, tn.nspname, tc.relname, "
+        "       COALESCE("
+        "           ARRAY("
+        "               SELECT a.attname "
+        "               FROM unnest(con.conkey) WITH ORDINALITY AS k(attnum, ord) "
+        "               JOIN pg_catalog.pg_attribute a "
+        "                 ON a.attrelid = con.conrelid AND a.attnum = k.attnum "
+        "               ORDER BY k.ord"
+        "           ), "
+        "           ARRAY[]::text[]"
+        "       ) "
+        "FROM pg_catalog.pg_constraint con "
+        "JOIN pg_catalog.pg_class sc ON sc.oid = con.conrelid "
+        "JOIN pg_catalog.pg_namespace sn ON sn.oid = sc.relnamespace "
+        "JOIN pg_catalog.pg_class tc ON tc.oid = con.confrelid "
+        "JOIN pg_catalog.pg_namespace tn ON tn.oid = tc.relnamespace "
+        "WHERE con.contype = 'f' "
+        "  AND sn.nspname NOT IN ('pg_catalog', 'information_schema') "
+        "  AND sn.nspname !~ '^pg_(toast|temp)'"
+    )
+    for src_sc, src_tbl, conname, dst_sc, dst_tbl, src_cols in cur.fetchall():
+        snap.foreign_keys.add(
+            (src_sc, src_tbl, conname, dst_sc, dst_tbl, tuple(src_cols or ()))
+        )
+
+    # 5g. Extended statistics (`pg_statistic_ext`)
+    cur.execute(
+        "SELECT n.nspname, st.stxname, "
+        "       pg_catalog.pg_get_statisticsobjdef(st.oid), "
+        "       CASE WHEN st.stxexprs IS NOT NULL "
+        "            THEN pg_catalog.pg_get_expr(st.stxexprs, st.stxrelid) "
+        "            ELSE NULL END, "
+        "       EXISTS ("
+        "           SELECT 1 "
+        "           FROM pg_catalog.pg_depend d "
+        "           LEFT JOIN pg_catalog.pg_class rc "
+        "             ON d.refclassid = 'pg_catalog.pg_class'::regclass AND rc.oid = d.refobjid "
+        "           LEFT JOIN pg_catalog.pg_namespace rn ON rn.oid = rc.relnamespace "
+        "           LEFT JOIN pg_catalog.pg_proc rp "
+        "             ON d.refclassid = 'pg_catalog.pg_proc'::regclass AND rp.oid = d.refobjid "
+        "           LEFT JOIN pg_catalog.pg_namespace rpn ON rpn.oid = rp.pronamespace "
+        "           WHERE d.classid = 'pg_catalog.pg_statistic_ext'::regclass "
+        "             AND d.objid = st.oid "
+        "             AND ("
+        "                 (n.nspname <> 'intake_meta' AND rn.nspname = 'intake_meta') "
+        "                 OR rpn.nspname = 'intake_meta' "
+        "                 OR (d.refclassid = 'pg_catalog.pg_proc'::regclass AND d.refobjid = ANY(%s::oid[])) "
+        "                 OR (d.refclassid = 'pg_catalog.pg_operator'::regclass AND d.refobjid = ANY(%s::oid[]))"
+        "             )"
+        "       ) "
+        "FROM pg_catalog.pg_statistic_ext st "
+        "JOIN pg_catalog.pg_namespace n ON n.oid = st.stxnamespace "
+        "WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') "
+        "  AND n.nspname !~ '^pg_(toast|temp)'",
+        (bad_proc_oids, bad_oper_oids),
+    )
+    for sc, stxname, stxdef, stxexprs, dep_im in cur.fetchall():
+        if stxexprs:
+            snap.ddl_exprs.append((f"live-statistics:{sc}.{stxname}", stxexprs))
+        elif stxdef:
+            snap.ddl_exprs.append((f"live-statistics:{sc}.{stxname}", stxdef))
+        if dep_im and sc != "intake_meta":
+            snap.intake_meta_exprs.append((f"live-statistics:{sc}.{stxname}", stxdef or ""))
+
+    return snap
+
+
+class NoPersonLocationInLiveSchema(unittest.TestCase):
+    """Live PostgreSQL catalog guard over the fully migrated database."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        import psycopg
+
+        db_util.start_db()
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=False)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.conn.close()
+        db_util.stop_db()
+
+    def test_live_migrated_catalog_holds_no_person_location(self) -> None:
+        try:
+            with self.conn.cursor() as cur:
+                snap = snapshot_live_catalog(cur)
+        finally:
+            self.conn.rollback()
+        self.assertGreater(
+            len(snap.tables), 70,
+            "live catalog query saw too few tables — guard would be vacuous",
+        )
+        self.assertGreater(
+            len(snap.views), 5,
+            "live catalog query saw too few views — guard would be vacuous",
+        )
+        self.assertEqual(
+            audit_schema(snap), [],
+            "live migrated PostgreSQL catalog violates the no-person-location "
+            "schema promise (3_Engineering.md §7)",
+        )
+
+    def test_live_catalog_guard_actually_fails_on_planted_ddl(self) -> None:
+        """Positive-control self-tests against live PostgreSQL inside
+        rolled-back savepoints covering every invariant and finding."""
+        probes: tuple[tuple[str, tuple[str, ...], str], ...] = (
+            (
+                "latitude_double_precision",
+                ("ALTER TABLE spine.memberships ADD COLUMN latitude double precision",),
+                "[B-col-name]",
+            ),
+            (
+                "client_ip_inet",
+                ("ALTER TABLE spine.memberships ADD COLUMN client_ip inet",),
+                "[A-col-type]",
+            ),
+            (
+                "gps_point",
+                ("ALTER TABLE spine.reports ADD COLUMN gps point",),
+                "[A-col-type]",
+            ),
+            (
+                "member_locations_table",
+                ("CREATE TABLE spine.member_locations (member_ref text, node_id text)",),
+                "[C-person-place]",
+            ),
+            (
+                "zero_column_member_locations",
+                ("CREATE TABLE spine.member_locations ()",),
+                "[B-table-name]",
+            ),
+            (
+                "location_node_id_on_memberships",
+                ("ALTER TABLE spine.memberships ADD COLUMN location_node_id text",),
+                "[C-person-place]",
+            ),
+            (
+                "underscore_domain_wrapping_point",
+                ("CREATE DOMAIN spine._p AS point",),
+                "[A-domain]",
+            ),
+            (
+                "range_subtype_inet",
+                ("CREATE TYPE spine.ip_span AS RANGE (SUBTYPE = inet)",),
+                "[A-range]",
+            ),
+            (
+                "domain_default_and_check_jsonb",
+                (
+                    "CREATE DOMAIN spine.d_meta AS jsonb "
+                    "DEFAULT '{\"latitude\": 0.0}'::jsonb "
+                    "CHECK (VALUE ?| ARRAY['longitude'::text])",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            (
+                "table_check_array_exists_any",
+                (
+                    "ALTER TABLE spine.reports ADD CONSTRAINT c_arr "
+                    "CHECK (provenance ?| ARRAY['latitude'::text, 'longitude'::text])",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            (
+                "intake_meta_view",
+                (
+                    "CREATE VIEW spine.dedup_dashboard AS "
+                    "SELECT * FROM intake_meta.report_meta "
+                    "WHERE tenant_id = spine.current_tenant()",
+                ),
+                "[D-intake-meta-view]",
+            ),
+            (
+                "intake_meta_function_and_view",
+                (
+                    "CREATE FUNCTION spine.peek_meta() RETURNS SETOF intake_meta.report_meta "
+                    "LANGUAGE sql AS $$ SELECT * FROM intake_meta.report_meta "
+                    "WHERE tenant_id = spine.current_tenant() $$",
+                    "CREATE VIEW spine.v_peek AS SELECT * FROM spine.peek_meta()",
+                ),
+                "[D-intake-meta-view]",
+            ),
+            (
+                "intake_meta_plpgsql_execute_var",
+                (
+                    "CREATE FUNCTION spine.var_peek() RETURNS TABLE (device_meta jsonb) "
+                    "LANGUAGE plpgsql AS $$ "
+                    "DECLARE q text := 'SELECT device_meta FROM intake_meta.report_meta "
+                    "WHERE tenant_id = spine.current_tenant()'; "
+                    "BEGIN RETURN QUERY EXECUTE q; END $$",
+                ),
+                "[D-intake-meta-func]",
+            ),
+            (
+                "dynamic_execute_in_do_block",
+                (
+                    "DO $$ BEGIN EXECUTE "
+                    "'ALTER TABLE spine.operators ADD COLUMN ' || "
+                    "quote_ident('Last_Seen_Location') || ' text'; END $$",
+                ),
+                "[B-col-name]",
+            ),
+            # ── Side-Kick R1 [P0-4]: unescaped LIKE `_` wildcard bypass (`pgxtemp`) ──
+            (
+                "pgxtemp_schema_not_like_wildcard",
+                (
+                    "CREATE SCHEMA pgxtemp",
+                    "CREATE TABLE pgxtemp.member_locations ("
+                    "member_ref text, latitude double precision, gps point)",
+                ),
+                "[A-col-type]",
+            ),
+            # ── Side-Kick R1 [P1-2]: forbidden schema name ──
+            (
+                "forbidden_schema_name",
+                (
+                    "CREATE SCHEMA member_locations",
+                    "CREATE TABLE member_locations.entries (id uuid)",
+                ),
+                "[B-schema-name]",
+            ),
+            # ── Side-Kick R1 [P0-1]: all 5 intake_meta sequestration DDL surfaces ──
+            (
+                "intake_meta_begin_atomic_function",
+                (
+                    "CREATE FUNCTION spine.peek_atomic() RETURNS jsonb LANGUAGE sql "
+                    "BEGIN ATOMIC "
+                    "SELECT device_meta FROM intake_meta.report_meta "
+                    "WHERE tenant_id = spine.current_tenant() LIMIT 1; "
+                    "END",
+                ),
+                "[D-intake-meta-func]",
+            ),
+            (
+                "intake_meta_aggregate",
+                (
+                    "CREATE FUNCTION intake_meta.acc(jsonb, jsonb) RETURNS jsonb "
+                    "LANGUAGE sql AS $$ SELECT $2 $$",
+                    "CREATE AGGREGATE spine.meta_agg(jsonb) ("
+                    "SFUNC = intake_meta.acc, STYPE = jsonb)",
+                ),
+                "[D-intake-meta-func]",
+            ),
+            (
+                "intake_meta_trigger",
+                (
+                    "CREATE FUNCTION spine.copy_out() RETURNS trigger LANGUAGE plpgsql "
+                    "AS $$ BEGIN RETURN NEW; END $$",
+                    "CREATE TRIGGER exfil_meta AFTER INSERT ON intake_meta.report_meta "
+                    "FOR EACH ROW EXECUTE FUNCTION spine.copy_out()",
+                ),
+                "[D-intake-meta-trigger]",
+            ),
+            (
+                "intake_meta_rule",
+                (
+                    "CREATE OR REPLACE RULE exfil_rule AS ON INSERT TO intake_meta.report_meta "
+                    "DO ALSO NOTHING",
+                ),
+                "[D-intake-meta-rule]",
+            ),
+            (
+                "intake_meta_column_default",
+                (
+                    "CREATE FUNCTION intake_meta.last_meta() RETURNS jsonb LANGUAGE sql "
+                    "AS $$ SELECT '{}'::jsonb $$",
+                    "ALTER TABLE spine.reports ADD COLUMN leaked jsonb "
+                    "DEFAULT intake_meta.last_meta()",
+                ),
+                "[D-intake-meta-expr]",
+            ),
+            (
+                "intake_meta_generated_column",
+                (
+                    "CREATE FUNCTION intake_meta.tag_meta(uuid) RETURNS text "
+                    "LANGUAGE sql IMMUTABLE AS $$ SELECT 'x' $$",
+                    "ALTER TABLE spine.reports ADD COLUMN gen_leak text "
+                    "GENERATED ALWAYS AS (intake_meta.tag_meta(report_id)) STORED",
+                ),
+                "[D-intake-meta-expr]",
+            ),
+            # ── Side-Kick R1 [P0-2]: composite & table row-type place columns on person table ──
+            (
+                "composite_place_on_person_table",
+                (
+                    "CREATE TYPE spine.spot_info AS (building_id text, room_number text)",
+                    "ALTER TABLE spine.operators ADD COLUMN spot spine.spot_info",
+                ),
+                "[C-person-place]",
+            ),
+            (
+                "rowtype_place_on_person_table",
+                (
+                    "ALTER TABLE spine.operators ADD COLUMN spot spine.graph_nodes",
+                ),
+                "[C-person-place]",
+            ),
+            # ── Side-Kick R1 [P0-3]: all 6 PG18 JSONB & DDL surfaces ──
+            (
+                "jsonb_subscript_check",
+                (
+                    "ALTER TABLE spine.reports ADD CONSTRAINT c_sub "
+                    "CHECK (provenance['latitude'] IS NOT NULL)",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            (
+                "json_array_literal_default",
+                (
+                    "ALTER TABLE spine.reports ADD COLUMN hist jsonb "
+                    "DEFAULT '[{\"latitude\": 0.0, \"longitude\": 0.0}]'::jsonb",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            (
+                "sqljson_exists_check",
+                (
+                    "ALTER TABLE spine.reports ADD CONSTRAINT c_je "
+                    "CHECK (JSON_EXISTS(provenance, '$.gps.latitude'))",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            (
+                "sqljson_object_default",
+                (
+                    "ALTER TABLE spine.reports ADD COLUMN meta_obj jsonb "
+                    "DEFAULT JSON_OBJECT('latitude': 0.0 RETURNING jsonb)",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            (
+                "jsonb_object_and_tz_and_paren",
+                (
+                    "ALTER TABLE spine.reports ADD CONSTRAINT c_tz_paren "
+                    "CHECK (jsonb_path_exists_tz(provenance, '$.gps.latitude') "
+                    "OR jsonb_exists(provenance, ('longitude'::text)))",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            (
+                "matview_innocuous_alias_jsonb",
+                (
+                    "CREATE MATERIALIZED VIEW spine.mv_metric AS "
+                    "SELECT card_id, provenance->>'latitude' AS metric_a "
+                    "FROM spine.reports WHERE tenant_id = spine.current_tenant() "
+                    "WITH NO DATA",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            (
+                "expression_index_jsonb",
+                (
+                    "CREATE INDEX idx_expr_lat ON spine.reports ((provenance->>'latitude'))",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            (
+                "partial_index_jsonb",
+                (
+                    "CREATE INDEX idx_part_ip ON spine.reports (card_id) "
+                    "WHERE provenance ? 'client_ip'",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            (
+                "exclude_constraint_jsonb",
+                (
+                    "ALTER TABLE spine.reports ADD CONSTRAINT ex_lat "
+                    "EXCLUDE USING btree ((provenance->>'latitude') WITH =)",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            # ── Attacker R2 S2-FINDING-1: CREATE TRIGGER ... WHEN (...) ──
+            (
+                "trigger_when_intake_meta_call",
+                (
+                    "CREATE FUNCTION intake_meta.chk(uuid) RETURNS boolean "
+                    "LANGUAGE sql AS $$ SELECT true $$",
+                    "CREATE FUNCTION spine.noop_trg() RETURNS trigger "
+                    "LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$",
+                    "CREATE TRIGGER sneaky_when BEFORE INSERT ON spine.reports "
+                    "FOR EACH ROW WHEN (intake_meta.chk(NEW.report_id)) "
+                    "EXECUTE FUNCTION spine.noop_trg()",
+                ),
+                "[D-intake-meta-trigger]",
+            ),
+            (
+                "trigger_when_jsonb_key",
+                (
+                    "CREATE FUNCTION spine.noop_trg() RETURNS trigger "
+                    "LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$",
+                    "CREATE TRIGGER sneaky_json BEFORE INSERT ON spine.reports "
+                    "FOR EACH ROW WHEN (NEW.provenance->>'latitude' IS NOT NULL) "
+                    "EXECUTE FUNCTION spine.noop_trg()",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            # ── Side-Kick R2 [P0-1]: PL/pgSQL SET LOCAL/set_config, quoted EXECUTE,
+            #    OPERATOR, CAST, EVENT TRIGGER, POLICY, ALTER VIEW DEFAULT, row-type & device_meta* ──
+            (
+                "r2_plpgsql_set_local_search_path_and_view",
+                (
+                    "CREATE FUNCTION spine.peek_sp_local() RETURNS jsonb "
+                    "LANGUAGE plpgsql AS $$ DECLARE d jsonb; BEGIN "
+                    "SET LOCAL search_path TO intake_meta; "
+                    "SELECT device_meta INTO d FROM report_meta "
+                    "WHERE tenant_id = spine.current_tenant() LIMIT 1; "
+                    "RETURN d; END $$",
+                    "CREATE VIEW spine.v_sp_local AS SELECT spine.peek_sp_local() AS m",
+                ),
+                "[D-intake-meta-view]",
+            ),
+            (
+                "r2_plpgsql_set_config_search_path",
+                (
+                    "CREATE FUNCTION spine.peek_set_cfg() RETURNS jsonb "
+                    "LANGUAGE plpgsql AS $$ DECLARE d jsonb; BEGIN "
+                    "PERFORM pg_catalog.set_config('search_path', 'intake_meta', true); "
+                    "SELECT device_meta INTO d FROM report_meta "
+                    "WHERE tenant_id = spine.current_tenant() LIMIT 1; "
+                    "RETURN d; END $$",
+                ),
+                "[D-intake-meta-func]",
+            ),
+            (
+                "r2_plpgsql_quoted_paren_execute",
+                (
+                    "CREATE FUNCTION spine.peek_qexec() RETURNS jsonb "
+                    "LANGUAGE plpgsql AS $$ DECLARE d jsonb; BEGIN "
+                    'EXECUTE (\'SELECT device_meta FROM "intake_meta"."report_meta" '
+                    "WHERE tenant_id = spine.current_tenant() LIMIT 1') INTO d; "
+                    "RETURN d; END $$",
+                ),
+                "[D-intake-meta-func]",
+            ),
+            (
+                "r2_operator_bridging_intake_meta",
+                (
+                    "CREATE FUNCTION intake_meta.meta_of(uuid) RETURNS jsonb "
+                    "LANGUAGE sql AS $$ SELECT '{}'::jsonb $$",
+                    "CREATE OPERATOR spine.==> (FUNCTION = intake_meta.meta_of, RIGHTARG = uuid)",
+                ),
+                "[D-intake-meta-operator]",
+            ),
+            (
+                "r2_cast_bridging_intake_meta",
+                (
+                    "CREATE FUNCTION intake_meta.unwrap_m(uuid) RETURNS jsonb "
+                    "LANGUAGE sql AS $$ SELECT '{}'::jsonb $$",
+                    "CREATE CAST (uuid AS jsonb) WITH FUNCTION intake_meta.unwrap_m(uuid)",
+                ),
+                "[D-intake-meta-cast]",
+            ),
+            (
+                "r2_event_trigger_intake_meta",
+                (
+                    "CREATE FUNCTION intake_meta.on_ddl() RETURNS event_trigger "
+                    "LANGUAGE plpgsql AS $$ BEGIN NULL; END $$",
+                    "CREATE EVENT TRIGGER im_ddl_hook ON ddl_command_end "
+                    "EXECUTE FUNCTION intake_meta.on_ddl()",
+                ),
+                "[D-intake-meta-event-trigger]",
+            ),
+            (
+                "r2_policy_querying_intake_meta",
+                (
+                    "CREATE POLICY leak_pol ON spine.reports "
+                    "USING (EXISTS (SELECT 1 FROM intake_meta.report_meta m "
+                    "WHERE m.tenant_id = spine.current_tenant()))",
+                ),
+                "[D-intake-meta-policy]",
+            ),
+            (
+                "r2_alter_view_default_intake_meta",
+                (
+                    "CREATE FUNCTION intake_meta.last_meta() RETURNS jsonb "
+                    "LANGUAGE sql AS $$ SELECT '{}'::jsonb $$",
+                    "CREATE VIEW spine.v_rep_im AS SELECT report_id, provenance "
+                    "FROM spine.reports WHERE tenant_id = spine.current_tenant()",
+                    "ALTER VIEW spine.v_rep_im ALTER COLUMN provenance "
+                    "SET DEFAULT intake_meta.last_meta()",
+                ),
+                "[D-intake-meta-expr]",
+            ),
+            (
+                "r2_embed_intake_meta_rowtype_column",
+                (
+                    "ALTER TABLE spine.operators ADD COLUMN meta_copy intake_meta.report_meta",
+                ),
+                "[D-intake-meta-type]",
+            ),
+            (
+                "r2_device_meta_variants",
+                (
+                    "CREATE TYPE spine.d_wrap AS (device_meta jsonb)",
+                    "ALTER TABLE spine.operators ADD COLUMN raw_device_meta jsonb",
+                ),
+                "[B-device-meta]",
+            ),
+            # ── Side-Kick R2 [P0-2] & [P0-4]: FKs, plural person arrays, place schema,
+            #    mixed-case composite, dynamic concat EXECUTE ──
+            (
+                "r2_fk_person_to_place_table",
+                (
+                    "ALTER TABLE spine.operators ADD COLUMN rel_ref text, "
+                    "ADD COLUMN spot_id text, "
+                    "ADD CONSTRAINT fk_op_spot FOREIGN KEY (tenant_id, rel_ref, spot_id) "
+                    "REFERENCES spine.graph_nodes (tenant_id, release_id, node_id)",
+                ),
+                "[C-person-place-fk]",
+            ),
+            (
+                "r2_fk_spine_to_intake_meta",
+                (
+                    "ALTER TABLE spine.cards ADD COLUMN ref_rep uuid, "
+                    "ADD CONSTRAINT fk_im_ref FOREIGN KEY (ref_rep) "
+                    "REFERENCES intake_meta.report_meta (report_id)",
+                ),
+                "[D-intake-meta-fk]",
+            ),
+            (
+                "r2_plural_person_array_on_place_table",
+                (
+                    "CREATE TABLE spine.room_occupancy ("
+                    "room_id text, building_id text, members text[], students uuid[])",
+                ),
+                "[C-person-place]",
+            ),
+            (
+                "r2_place_schema_person_table",
+                (
+                    "CREATE SCHEMA buildings",
+                    "CREATE TABLE buildings.students (id uuid PRIMARY KEY)",
+                ),
+                "[C-person-place]",
+            ),
+            (
+                "r2_mixed_case_schema_composite_on_person",
+                (
+                    'CREATE SCHEMA "Campus"',
+                    'CREATE TYPE "Campus".spot_info AS (building_id text, room_number text)',
+                    'ALTER TABLE spine.operators ADD COLUMN spot "Campus".spot_info',
+                ),
+                "[C-person-place]",
+            ),
+            (
+                "r2_dynamic_concat_execute_in_plpgsql",
+                (
+                    "CREATE FUNCTION spine.concat_peek() RETURNS jsonb "
+                    "LANGUAGE plpgsql AS $$ DECLARE d jsonb; BEGIN "
+                    "EXECUTE 'SELECT device_meta FROM ' || 'intake_meta' || '.report_meta "
+                    "WHERE tenant_id = spine.current_tenant() LIMIT 1' INTO d; "
+                    "RETURN d; END $$",
+                ),
+                "[D-intake-meta-func]",
+            ),
+            # ── Side-Kick R2 [P0-3]: all 6 PG18 JSONB forms ──
+            (
+                "r2_policy_jsonb_key",
+                (
+                    "CREATE POLICY p_loc ON spine.reports "
+                    "USING (provenance->>'latitude' IS NOT NULL) "
+                    "WITH CHECK (provenance ? 'client_ip')",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            (
+                "r2_alter_view_default_jsonb",
+                (
+                    "CREATE VIEW spine.v_rep_jb AS SELECT report_id, provenance "
+                    "FROM spine.reports WHERE tenant_id = spine.current_tenant()",
+                    "ALTER VIEW spine.v_rep_jb ALTER COLUMN provenance "
+                    "SET DEFAULT '{\"latitude\": 0.0}'::jsonb",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            (
+                "r2_variadic_extract_path_jsonb",
+                (
+                    "ALTER TABLE spine.reports ADD CONSTRAINT c_var "
+                    "CHECK (jsonb_extract_path(provenance, VARIADIC ARRAY['gps', 'latitude']) IS NOT NULL)",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            (
+                "r2_jsonpath_keyvalue_check",
+                (
+                    "ALTER TABLE spine.reports ADD CONSTRAINT c_kv "
+                    "CHECK (provenance @? '$.keyvalue() ? (@.key == \"latitude\")')",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            (
+                "r2_lateral_jsonb_to_record_view",
+                (
+                    "CREATE VIEW spine.v_rec AS SELECT r.card_id, x.latitude AS val_a "
+                    "FROM spine.reports r, LATERAL jsonb_to_record(r.provenance) "
+                    "AS x(latitude double precision, longitude double precision) "
+                    "WHERE r.tenant_id = spine.current_tenant()",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            (
+                "r2_jsonb_object_agg_and_sqljson_objectagg",
+                (
+                    "CREATE VIEW spine.v_oagg AS SELECT "
+                    "jsonb_object_agg('latitude', 0.0) AS a, "
+                    "JSON_OBJECTAGG('longitude': 0.0 RETURNING jsonb) AS b "
+                    "FROM spine.reports WHERE tenant_id = spine.current_tenant()",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            (
+                "r2_minus_operator_and_jsonb_delete",
+                (
+                    "ALTER TABLE spine.reports ADD CONSTRAINT c_del "
+                    "CHECK ((provenance - 'latitude') IS NOT NULL "
+                    "AND jsonb_delete(provenance, 'longitude') IS NOT NULL)",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            (
+                "r2_create_statistics_jsonb",
+                (
+                    "CREATE TABLE spine.stat_probe (id uuid, payload jsonb)",
+                    "CREATE STATISTICS spine.st_lat "
+                    "ON ((payload->>'latitude')), ((payload->>'longitude')) "
+                    "FROM spine.stat_probe",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            # ── Pre-Final-R3 Attacker R3-FINDING-1..4 live PG18 witnesses ──
+            (
+                "r3_operator_in_intake_meta_check",
+                (
+                    "CREATE FUNCTION intake_meta.op_chk(jsonb, text) RETURNS boolean "
+                    "LANGUAGE sql IMMUTABLE AS $$ SELECT true $$",
+                    "CREATE OPERATOR intake_meta.==> ("
+                    "FUNCTION = intake_meta.op_chk, LEFTARG = jsonb, RIGHTARG = text)",
+                    "ALTER TABLE spine.reports ADD CONSTRAINT c_im_op "
+                    "CHECK (provenance OPERATOR(intake_meta.==>) 'ok')",
+                ),
+                "[D-intake-meta-expr]",
+            ),
+            (
+                "r3_view_joining_person_and_place_innocuous_aliases",
+                (
+                    "CREATE VIEW spine.v_innocuous_join AS "
+                    "SELECT o.operator_id AS a, n.node_id AS b "
+                    "FROM spine.operators o CROSS JOIN spine.graph_nodes n "
+                    "WHERE o.tenant_id = spine.current_tenant() "
+                    "  AND n.tenant_id = spine.current_tenant()",
+                ),
+                "[C-person-place-view]",
+            ),
+            (
+                "r3_jsonpath_vars_check",
+                (
+                    "ALTER TABLE spine.reports ADD CONSTRAINT c_jp_vars "
+                    "CHECK (jsonb_path_exists(provenance, "
+                    "'$.keyvalue() ? (@.key == $k)', '{\"k\": \"latitude\"}'::jsonb))",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            (
+                "r3_sqljson_passing_check",
+                (
+                    "ALTER TABLE spine.reports ADD CONSTRAINT c_sj_pass "
+                    "CHECK (JSON_EXISTS(provenance, "
+                    "'$.keyvalue() ? (@.key == $k)' PASSING 'longitude'::text AS k))",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            (
+                "r3_jsonb_delete_array_check",
+                (
+                    "ALTER TABLE spine.reports ADD CONSTRAINT c_del_arr "
+                    "CHECK ((provenance - ARRAY['latitude']::text[]) IS NOT NULL)",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            (
+                "r3_lateral_jsonb_each_text_view",
+                (
+                    "CREATE VIEW spine.v_each_key AS "
+                    "SELECT r.report_id AS id_a, e.value AS val_a "
+                    "FROM spine.reports r, LATERAL jsonb_each_text(r.provenance) AS e(key, value) "
+                    "WHERE r.tenant_id = spine.current_tenant() AND e.key = 'latitude'",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            (
+                "r3_lhs_literal_in_jsonb_object_keys_view",
+                (
+                    "CREATE VIEW spine.v_lhs_in_keys AS "
+                    "SELECT r.report_id AS id_a "
+                    "FROM spine.reports r "
+                    "WHERE r.tenant_id = spine.current_tenant() "
+                    "  AND 'latitude' IN (SELECT jsonb_object_keys(r.provenance))",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            (
+                "r3_lhs_cast_literal_eq_jsonb_each_view",
+                (
+                    "CREATE VIEW spine.v_lhs_cast_each AS "
+                    "SELECT r.report_id AS id_a, e.value AS val_a "
+                    "FROM spine.reports r, LATERAL jsonb_each_text(r.provenance) AS e(key, value) "
+                    "WHERE r.tenant_id = spine.current_tenant() "
+                    "  AND ('latitude'::text = e.key)",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            (
+                "r3_create_table_of_intake_meta_type",
+                (
+                    "CREATE TYPE intake_meta.custom_meta AS (tag text)",
+                    "CREATE TABLE spine.of_im OF intake_meta.custom_meta",
+                ),
+                "[D-intake-meta-type]",
+            ),
+        )
+        try:
+            with self.conn.cursor() as cur:
+                for name, ddls, expected_tag in probes:
+                    with self.subTest(probe=name):
+                        cur.execute("SAVEPOINT loc_probe")
+                        try:
+                            for stmt in ddls:
+                                cur.execute(stmt)
+                            hits = audit_schema(snapshot_live_catalog(cur))
+                            self.assertTrue(
+                                any(expected_tag in h for h in hits),
+                                f"live catalog guard missed {name!r} (expected "
+                                f"{expected_tag}, got {hits})",
+                            )
+                        finally:
+                            cur.execute("ROLLBACK TO SAVEPOINT loc_probe")
+                            cur.execute("RELEASE SAVEPOINT loc_probe")
+        finally:
+            self.conn.rollback()
+
+
+if __name__ == "__main__":
+    unittest.main()
