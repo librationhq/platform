@@ -410,6 +410,7 @@ function chromiumPipe(child, onEvent, commandTimeoutMs = DEFAULT_COMMAND_DEADLIN
     exitDrainTimer = setTimeout(() => {
       exitDrainTimer = undefined
       if (failure) return
+      killProcessGroup(child, 'SIGKILL')
       child.stderr?.destroy()
       stop(exitDiagnostic(exited.code, exited.signal))
     }, 500)
@@ -527,10 +528,17 @@ async function closeChromium(child, closed, send) {
   // Wait for the process and its inherited stdio, then escalate across its process group if necessary.
   if (running()) void send('Browser.close').catch(() => {})
   for (const signal of ['SIGTERM', 'SIGKILL']) {
-    if (await waitForClose()) return
+    if (await waitForClose()) {
+      killProcessGroup(child, 'SIGKILL')
+      return
+    }
     if (child.pid) killProcessGroup(child, signal)
   }
-  if (await waitForClose()) return
+  if (await waitForClose()) {
+    killProcessGroup(child, 'SIGKILL')
+    return
+  }
+  killProcessGroup(child, 'SIGKILL')
   for (const stream of child.stdio) stream?.destroy()
   child.unref()
   throw new BrowserDiagnostic('Chromium did not close before the shutdown deadline. Its profile was retained.')
@@ -575,6 +583,7 @@ async function withChromium(command, audit, { commandTimeoutMs = DEFAULT_COMMAND
     })
     const network = { requests: new Map() }
     const closed = new Promise(resolve => child.once('close', () => {
+      killProcessGroup(child, 'SIGKILL')
       for (const entry of network.requests.values()) {
         entry.finished = true
         for (const wake of entry.waiters.splice(0)) wake()
@@ -647,7 +656,14 @@ async function withChromium(command, audit, { commandTimeoutMs = DEFAULT_COMMAND
   }
 }
 
-async function readDocumentBytes(session, network, { frameId, loaderId, url }) {
+function isTransientResponseBodyError(error) {
+  if (!(error instanceof Error) || error instanceof BrowserDiagnostic) return false
+  return /no (?:resource|data) (?:with|found for resource with) given identifier|can only get response body|body.*not.*(?:ready|available)/i.test(error.message)
+}
+
+async function readDocumentBytes(session, network, { frameId, loaderId, url }, commandTimeoutMs = DEFAULT_COMMAND_DEADLINE_MS) {
+  const deadline = performance.now() + commandTimeoutMs
+  const remainingBudget = () => Math.ceil(deadline - performance.now())
   let requestId = loaderId
   let entry = requestId ? network.requests.get(requestId) : undefined
   if (!entry) {
@@ -661,32 +677,47 @@ async function readDocumentBytes(session, network, { frameId, loaderId, url }) {
   // On multi-process Linux Chromium, document.readyState can reach "complete"
   // before the browser process finishes flushing Network.loadingFinished.
   if (entry && !entry.finished) {
-    const ac = new AbortController()
-    try {
-      await Promise.race([
-        new Promise(resolve => entry.waiters.push(resolve)),
-        delay(2000, undefined, { signal: ac.signal }).catch(error => {
-          if (error?.name !== 'AbortError') throw error
-        }),
-      ])
-    } finally {
-      ac.abort()
+    const waitMs = Math.min(2000, remainingBudget())
+    if (waitMs > 0) {
+      const ac = new AbortController()
+      try {
+        await Promise.race([
+          new Promise(resolve => entry.waiters.push(resolve)),
+          delay(waitMs, undefined, { signal: ac.signal }).catch(error => {
+            if (error?.name !== 'AbortError') throw error
+          }),
+        ])
+      } finally {
+        ac.abort()
+      }
     }
   }
   if (requestId) {
     for (const wait of [0, 25, 50, 100]) {
-      if (wait) await delay(wait)
+      if (wait) {
+        const beforeWait = remainingBudget()
+        if (beforeWait <= 0) break
+        await delay(Math.min(wait, beforeWait))
+      }
+      const callTimeoutMs = remainingBudget()
+      if (callTimeoutMs <= 0) break
       try {
-        const response = await session('Network.getResponseBody', { requestId })
+        const response = await session('Network.getResponseBody', { requestId }, callTimeoutMs)
         if (typeof response?.body === 'string') {
           return Buffer.from(response.body, response.base64Encoded ? 'base64' : 'utf8')
         }
-      } catch {
+        break
+      } catch (error) {
+        if (!isTransientResponseBodyError(error)) throw error
         // Retry briefly while the Network buffer flushes, then fall back below.
       }
     }
   }
-  const resource = await session('Page.getResourceContent', { frameId, url })
+  const fallbackTimeoutMs = remainingBudget()
+  if (fallbackTimeoutMs <= 0) {
+    throw new BrowserDiagnostic(`Chromium did not return document content within ${commandTimeoutMs} ms.`)
+  }
+  const resource = await session('Page.getResourceContent', { frameId, url }, fallbackTimeoutMs)
   if (typeof resource.content !== 'string') {
     throw new BrowserDiagnostic('Chromium did not return document content.')
   }
@@ -844,7 +875,7 @@ async function auditServer(pages, memberReport, env = process.env) {
           const file = join(directory, `page-${rows.length}.html`)
           network.requests.clear()
           const navigated = await loadAuditPage(session, file, html, width, false, commandDeadline.limitMs)
-          const bytes = await readDocumentBytes(session, network, navigated)
+          const bytes = await readDocumentBytes(session, network, navigated, commandDeadline.limitMs)
           const sha256 = createHash('sha256').update(bytes).digest('hex')
           const { executionContextId } = await session('Page.createIsolatedWorld', { frameId: navigated.frameId, worldName })
           const evaluated = await session('Runtime.evaluate', {

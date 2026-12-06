@@ -780,6 +780,164 @@ process.exit(0)
           }),
         ])
       })
+
+      test('closeChromium reaps non-detached PGID helpers on exitDrainTimer and stdio:ignore close while leaving detached descendants alive', { concurrency: true }, async t => {
+        const owned = await fs.mkdtemp(join(tmpdir(), 'libration-close-reap-'))
+        t.after(() => fs.rm(owned, { recursive: true, force: true }))
+
+        await Promise.all([
+          t.test('startup crash helper holding stderr past exitDrainTimer is reaped', async () => {
+            const command = join(owned, 'crash-stderr-helper')
+            const helperPidFile = command + '.helper.pid'
+            await fs.writeFile(command, `#!/usr/bin/env node
+const { spawn } = require('node:child_process')
+const { writeFileSync } = require('node:fs')
+if (process.argv.includes('--version')) { console.log('Chromium 159.0.0.0'); process.exit(0) }
+const helper = spawn(process.execPath, [
+  '-e', "process.on('SIGTERM', () => {}); setInterval(() => {}, 1000)",
+], { stdio: ['ignore', 'ignore', 2] })
+writeFileSync(${JSON.stringify(helperPidFile)}, String(helper.pid))
+process.stderr.write('No usable sandbox!\\n', () => process.exit(23))
+`, { mode: 0o700 })
+
+            let helperPid = null
+            try {
+              await assert.rejects(
+                runChromium(command, '<title>Fictional crash stderr</title>', 320, false, { commandTimeoutMs: 5000 }),
+                error => error instanceof BrowserDiagnostic
+                  && error.message === 'Chromium startup failed at Target.getTargets (exit 23): sandbox unavailable.',
+              )
+              helperPid = Number(await fs.readFile(helperPidFile, 'utf8'))
+              assert.ok(Number.isInteger(helperPid) && helperPid > 0)
+              assert.equal(await waitForExit(helperPid), true, 'exitDrainTimer/closeChromium must reap stderr-holding helper')
+            } finally {
+              if (helperPid !== null && processAlive(helperPid)) process.kill(helperPid, 'SIGKILL')
+            }
+          }),
+
+          t.test('normal rc=0 non-detached stdio:ignore helper is reaped on close', async () => {
+            const command = join(owned, 'rc0-ignore-helper')
+            const helperPidFile = command + '.helper.pid'
+            await fs.writeFile(command, `#!/usr/bin/env node
+const { spawn } = require('node:child_process')
+const { createReadStream, writeFileSync, writeSync } = require('node:fs')
+if (process.argv.includes('--version')) { console.log('Chromium 159.0.0.0'); process.exit(0) }
+let input = ''
+createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
+  input += chunk
+  let end
+  while ((end = input.indexOf('\\0')) !== -1) {
+    const { id, method, params } = JSON.parse(input.slice(0, end))
+    input = input.slice(end + 1)
+    let result = {}
+    if (method === 'Target.getTargets') result = { targetInfos: [{ targetId: 'fictional-target', type: 'page' }] }
+    if (method === 'Target.attachToTarget') result = { sessionId: 'fictional-session' }
+    if (method === 'Runtime.evaluate') {
+      result = params.expression.includes('document.readyState')
+        ? { result: { value: true } }
+        : { result: { value: encodeURIComponent(JSON.stringify({ ok: true })) } }
+    }
+    writeSync(4, JSON.stringify({ id, result }) + '\\0')
+    if (method === 'Browser.close') {
+      const helper = spawn(process.execPath, [
+        '-e', "process.on('SIGTERM', () => {}); setInterval(() => {}, 1000)",
+      ], { stdio: 'ignore' })
+      writeFileSync(${JSON.stringify(helperPidFile)}, String(helper.pid))
+      process.exit(0)
+    }
+  }
+})
+`, { mode: 0o700 })
+
+            let helperPid = null
+            try {
+              const result = await runChromium(command, '<title>Fictional rc0</title>', 320)
+              assert.deepEqual(result, { ok: true })
+              helperPid = Number(await fs.readFile(helperPidFile, 'utf8'))
+              assert.ok(Number.isInteger(helperPid) && helperPid > 0)
+              assert.equal(await waitForExit(helperPid), true, 'closeChromium must reap non-detached stdio:ignore helper on rc=0')
+            } finally {
+              if (helperPid !== null && processAlive(helperPid)) process.kill(helperPid, 'SIGKILL')
+            }
+          }),
+
+          t.test('crash exit non-detached stdio:ignore helper is reaped on close', async () => {
+            const command = join(owned, 'crash-ignore-helper')
+            const helperPidFile = command + '.helper.pid'
+            await fs.writeFile(command, `#!/usr/bin/env node
+const { spawn } = require('node:child_process')
+const { writeFileSync } = require('node:fs')
+if (process.argv.includes('--version')) { console.log('Chromium 159.0.0.0'); process.exit(0) }
+const helper = spawn(process.execPath, [
+  '-e', "process.on('SIGTERM', () => {}); setInterval(() => {}, 1000)",
+], { stdio: 'ignore' })
+writeFileSync(${JSON.stringify(helperPidFile)}, String(helper.pid))
+process.exit(23)
+`, { mode: 0o700 })
+
+            let helperPid = null
+            try {
+              await assert.rejects(
+                runChromium(command, '<title>Fictional crash ignore</title>', 320, false, { commandTimeoutMs: 5000 }),
+                error => error instanceof BrowserDiagnostic,
+              )
+              helperPid = Number(await fs.readFile(helperPidFile, 'utf8'))
+              assert.ok(Number.isInteger(helperPid) && helperPid > 0)
+              assert.equal(await waitForExit(helperPid), true, 'closeChromium must reap non-detached stdio:ignore helper on crash')
+            } finally {
+              if (helperPid !== null && processAlive(helperPid)) process.kill(helperPid, 'SIGKILL')
+            }
+          }),
+
+          t.test('detached stdio:ignore descendant survives closeChromium', async () => {
+            const command = join(owned, 'rc0-detached-helper')
+            const helperPidFile = command + '.detached.pid'
+            await fs.writeFile(command, `#!/usr/bin/env node
+const { spawn } = require('node:child_process')
+const { createReadStream, writeFileSync, writeSync } = require('node:fs')
+if (process.argv.includes('--version')) { console.log('Chromium 159.0.0.0'); process.exit(0) }
+let input = ''
+createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
+  input += chunk
+  let end
+  while ((end = input.indexOf('\\0')) !== -1) {
+    const { id, method, params } = JSON.parse(input.slice(0, end))
+    input = input.slice(end + 1)
+    let result = {}
+    if (method === 'Target.getTargets') result = { targetInfos: [{ targetId: 'fictional-target', type: 'page' }] }
+    if (method === 'Target.attachToTarget') result = { sessionId: 'fictional-session' }
+    if (method === 'Runtime.evaluate') {
+      result = params.expression.includes('document.readyState')
+        ? { result: { value: true } }
+        : { result: { value: encodeURIComponent(JSON.stringify({ detachedOk: true })) } }
+    }
+    writeSync(4, JSON.stringify({ id, result }) + '\\0')
+    if (method === 'Browser.close') {
+      const helper = spawn(process.execPath, [
+        '-e', "setInterval(() => {}, 1000)",
+      ], { stdio: 'ignore', detached: true })
+      writeFileSync(${JSON.stringify(helperPidFile)}, String(helper.pid))
+      helper.unref()
+      process.exit(0)
+    }
+  }
+})
+`, { mode: 0o700 })
+
+            let helperPid = null
+            try {
+              const result = await runChromium(command, '<title>Fictional detached</title>', 320)
+              assert.deepEqual(result, { detachedOk: true })
+              helperPid = Number(await fs.readFile(helperPidFile, 'utf8'))
+              assert.ok(Number.isInteger(helperPid) && helperPid > 0)
+              await new Promise(resolve => setTimeout(resolve, 60))
+              assert.equal(processAlive(helperPid), true, 'detached descendant must survive closeChromium')
+            } finally {
+              if (helperPid !== null && processAlive(helperPid)) process.kill(helperPid, 'SIGKILL')
+            }
+          }),
+        ])
+      })
     })
   })
 
@@ -1433,6 +1591,173 @@ console.log('Chromium 159.0.0.0')
         })
       }
       await assert.rejects(fs.stat(command + '.asked'), { code: 'ENOENT' })
+    })
+
+    test('readDocumentBytes rethrows timeout and terminal CDP errors on attempt 1 while retrying transient missing-resource errors', async t => {
+      const owned = await fs.mkdtemp(join(tmpdir(), 'libration-readbytes-deadline-'))
+      t.after(() => fs.rm(owned, { recursive: true, force: true }))
+      const driver = fileURLToPath(new URL('./a11y.chromium.mjs', import.meta.url))
+      const html = '<!doctype html><html lang="en"><title>Fictional page</title><main><h1>Fictional</h1></main></html>'
+
+      const makeBrowser = async (name, bodyHandler) => {
+        const command = join(owned, name)
+        await fs.writeFile(command, `#!/usr/bin/env node
+const { appendFileSync, createReadStream, readFileSync, writeSync } = require('node:fs')
+const { fileURLToPath } = require('node:url')
+if (process.argv.includes('--version')) { console.log('Chromium 159.0.0.0'); process.exit(0) }
+let width = 1280
+let lastUrl = null
+let bodyAttempts = 0
+let input = ''
+createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
+  input += chunk
+  let end
+  while ((end = input.indexOf('\\0')) !== -1) {
+    const { id, method, params } = JSON.parse(input.slice(0, end))
+    input = input.slice(end + 1)
+    appendFileSync(__filename + '.trace', method + ' ' + Date.now() + '\\n')
+    let response = { id, result: {} }
+    if (method === 'Target.getTargets') response.result = { targetInfos: [{ targetId: 'fictional-target', type: 'page' }] }
+    if (method === 'Target.attachToTarget') response.result = { sessionId: 'fictional-session' }
+    if (method === 'Emulation.setDeviceMetricsOverride') width = params.width
+    if (method === 'Page.navigate') {
+      lastUrl = params.url
+      bodyAttempts = 0
+      writeSync(4, JSON.stringify({
+        method: 'Network.requestWillBeSent',
+        params: { requestId: 'fictional-req-' + width, loaderId: 'fictional-loader-' + width, request: { url: params.url } },
+      }) + '\\0')
+      writeSync(4, JSON.stringify({
+        method: 'Network.loadingFinished',
+        params: { requestId: 'fictional-req-' + width },
+      }) + '\\0')
+      response.result = { frameId: 'fictional-frame', loaderId: 'fictional-loader-' + width }
+    }
+    if (method === 'Network.getResponseBody') {
+      bodyAttempts += 1
+      ${bodyHandler}
+    }
+    if (method === 'Page.getResourceContent') response.result = { content: readFileSync(fileURLToPath(lastUrl), 'utf8') }
+    if (method === 'Page.createIsolatedWorld') response.result = { executionContextId: 1 }
+    if (method === 'Runtime.evaluate') {
+      if (params.expression.includes('document.readyState')) response.result = { result: { value: true } }
+      else if (params.expression.startsWith('window.auditServerPage')) {
+        response.result = {
+          result: {
+            value: {
+              surface: 'fixture',
+              width,
+              violations: [],
+              incomplete: [],
+              focus: { targets: 1, failures: [] },
+              targetSize: 'passes',
+              horizontalOverflow: 0,
+            },
+          },
+        }
+      }
+    }
+    writeSync(4, JSON.stringify(response) + '\\0')
+    if (method === 'Browser.close') process.exit(0)
+  }
+})
+`, { mode: 0o700 })
+        return command
+      }
+
+      const readTrace = async (command) => (await fs.readFile(command + '.trace', 'utf8'))
+        .trim().split('\n').map(line => {
+          const [method, ts] = line.split(' ')
+          return { method, ts: Number(ts) }
+        })
+
+      await t.test('timeout on Network.getResponseBody rethrows on attempt 1 without 5x amplification', async () => {
+        const command = await makeBrowser('hang-response-body', 'continue')
+        const runTmp = await fs.mkdtemp(join(owned, 'tmp-hang-'))
+        const run = await spawnAsync(process.execPath, [driver, '--server', '--member-report'], {
+          env: {
+            PATH: process.env.PATH,
+            TMPDIR: runTmp,
+            LIBRATION_BROWSER_SHELL: command,
+            LIBRATION_REQUIRE_BROWSER: '1',
+            [commandDeadlineVariable]: '1000',
+          },
+          input: JSON.stringify({ fixture: html }),
+          timeout: 15000,
+        })
+        const trace = await readTrace(command)
+        assert.ifError(run.error)
+        assert.equal(run.status, 1)
+        assert.equal(run.stderr, '')
+        const report = JSON.parse(run.stdout)
+        assert.equal(report.browserErrors.length, 1)
+        assert.match(report.browserErrors[0].message, /Chromium did not answer Network\.getResponseBody within/)
+        const bodyCalls = trace.filter(entry => entry.method === 'Network.getResponseBody')
+        const closeCall = trace.find(entry => entry.method === 'Browser.close')
+        assert.equal(bodyCalls.length, 1, 'must not retry timed-out getResponseBody')
+        assert.equal(trace.filter(entry => entry.method === 'Page.getResourceContent').length, 0, 'must not fall through to Page.getResourceContent on timeout')
+        assert.ok(closeCall, 'expected Browser.close after getResponseBody timeout')
+        const waitMs = closeCall.ts - bodyCalls[0].ts
+        assert.ok(waitMs < 2500, `must fail in ~1x 1000ms deadline without 5x amplification, waited ${waitMs}ms`)
+        const profiles = (await fs.readdir(runTmp)).filter(entry => entry.startsWith('libration-wcag-'))
+        assert.deepEqual(profiles, [])
+      })
+
+      await t.test('terminal non-missing-resource CDP error on Network.getResponseBody rethrows on attempt 1', async () => {
+        const command = await makeBrowser(
+          'terminal-response-body',
+          `response = { id, error: { message: 'Target closed.' } }`,
+        )
+        const runTmp = await fs.mkdtemp(join(owned, 'tmp-term-'))
+        const run = await spawnAsync(process.execPath, [driver, '--server', '--member-report'], {
+          env: {
+            PATH: process.env.PATH,
+            TMPDIR: runTmp,
+            LIBRATION_BROWSER_SHELL: command,
+            LIBRATION_REQUIRE_BROWSER: '1',
+            [commandDeadlineVariable]: '5000',
+          },
+          input: JSON.stringify({ fixture: html }),
+          timeout: 15000,
+        })
+        const trace = await readTrace(command)
+        assert.ifError(run.error)
+        assert.equal(run.status, 1)
+        assert.equal(trace.filter(entry => entry.method === 'Network.getResponseBody').length, 1, 'must not retry terminal CDP error')
+        assert.equal(trace.filter(entry => entry.method === 'Page.getResourceContent').length, 0, 'must not fall through on terminal CDP error')
+        const profiles = (await fs.readdir(runTmp)).filter(entry => entry.startsWith('libration-wcag-'))
+        assert.deepEqual(profiles, [])
+      })
+
+      await t.test('transient missing-resource error retries and succeeds on later attempt', async () => {
+        const command = await makeBrowser(
+          'transient-response-body',
+          `if (bodyAttempts === 1) {
+            response = { id, error: { message: 'No resource with given identifier found' } }
+          } else {
+            response.result = { body: readFileSync(fileURLToPath(lastUrl), 'utf8'), base64Encoded: false }
+          }`,
+        )
+        const runTmp = await fs.mkdtemp(join(owned, 'tmp-transient-'))
+        const run = await spawnAsync(process.execPath, [driver, '--server', '--member-report'], {
+          env: {
+            PATH: process.env.PATH,
+            TMPDIR: runTmp,
+            LIBRATION_BROWSER_SHELL: command,
+            LIBRATION_REQUIRE_BROWSER: '1',
+            [commandDeadlineVariable]: '5000',
+          },
+          input: JSON.stringify({ fixture: html }),
+          timeout: 15000,
+        })
+        const trace = await readTrace(command)
+        assert.ifError(run.error)
+        assert.equal(run.status, 0, run.stderr || run.stdout)
+        const report = JSON.parse(run.stdout)
+        assert.deepEqual(report.failures, [])
+        assert.equal(trace.filter(entry => entry.method === 'Network.getResponseBody').length, 4)
+        assert.equal(trace.filter(entry => entry.method === 'Page.getResourceContent').length, 0)
+      })
     })
   })
 })

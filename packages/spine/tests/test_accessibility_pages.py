@@ -5,7 +5,9 @@ import json
 import os
 import pathlib
 import shutil
+import signal
 import subprocess
+import time
 import unittest
 from contextvars import ContextVar
 from datetime import datetime, timedelta, timezone
@@ -15,6 +17,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import psycopg
 from fastapi import FastAPI
+from fastapi.responses import HTMLResponse
 from fastapi.routing import APIRoute, iter_route_contexts
 from fastapi.testclient import TestClient
 from starlette.routing import Mount, get_route_path
@@ -68,6 +71,60 @@ KNOWN_MEMBER_PAGES = {
     "ask form", "ask empty refusal", "ask filed", "ask emergency filed",
     "ask status waiting", "ask refused", "ask report empty refusal", "ask report sent",
 }
+
+
+AUDIT_DEADLINE_SECONDS = 150
+TERMINATION_GRACE_SECONDS = 4
+
+
+def _signal_process_group(pid: int, sig: int) -> None:
+    if hasattr(os, "killpg"):
+        try:
+            os.killpg(pid, sig)
+            return
+        except ProcessLookupError:
+            return
+    try:
+        os.kill(pid, sig)
+    except ProcessLookupError:
+        pass
+
+
+def _run_member_audit_driver(
+    command: list[str],
+    *,
+    payload: str,
+    env: dict[str, str],
+    timeout: float = AUDIT_DEADLINE_SECONDS,
+    grace_seconds: float = TERMINATION_GRACE_SECONDS,
+) -> subprocess.CompletedProcess[str]:
+    proc = subprocess.Popen(
+        command,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        cwd=WEB,
+        encoding="utf-8",
+        env=env,
+        start_new_session=True,
+    )
+    try:
+        stdout, stderr = proc.communicate(input=payload, timeout=timeout)
+        return subprocess.CompletedProcess(command, proc.returncode, stdout, stderr)
+    except subprocess.TimeoutExpired:
+        _signal_process_group(proc.pid, signal.SIGTERM)
+        try:
+            proc.communicate(timeout=grace_seconds)
+        except subprocess.TimeoutExpired:
+            _signal_process_group(proc.pid, signal.SIGKILL)
+            proc.communicate()
+        else:
+            _signal_process_group(proc.pid, signal.SIGKILL)
+        raise
+    except BaseException:
+        _signal_process_group(proc.pid, signal.SIGKILL)
+        proc.communicate()
+        raise
 
 
 def is_html(media_type: str | None) -> bool:
@@ -494,14 +551,16 @@ class ServerAccessibilityPages(unittest.TestCase):
         # 80 real document audits (40 pages at two widths) share a browser. Leave
         # room for them on the two-core hosted fast runner, while bounding both
         # the process and CDP calls.
+        deadline = AUDIT_DEADLINE_SECONDS
         try:
-            run = subprocess.run(
+            run = _run_member_audit_driver(
                 [node, "src/a11y.chromium.mjs", "--server", "--member-report"],
-                input=json.dumps(self.pages), cwd=WEB, encoding="utf-8", capture_output=True,
-                env={**os.environ, **COLD_RUNNER_BROWSER_DEADLINES}, timeout=150,
+                payload=json.dumps(self.pages),
+                env={**os.environ, **COLD_RUNNER_BROWSER_DEADLINES},
+                timeout=deadline,
             )
         except subprocess.TimeoutExpired:
-            with self.subTest(stage="native member audit", deadline_seconds=150):
+            with self.subTest(stage="native member audit", deadline_seconds=deadline):
                 self.fail("The complete native member audit exceeded its deadline")
             return
         # The native reporter screens rule IDs, runtime failures and cleanup separately.
@@ -541,6 +600,154 @@ class ServerAccessibilityPages(unittest.TestCase):
         with self.subTest(evidence="served body SHA-256 at each width"):
             self.assertEqual(observed, expected)
         print(result["diagnostics"])
+
+
+class MemberAuditRegressionChecks(unittest.TestCase):
+    def test_hidden_body_and_style_only_blank_pages_fail_as_not_rendered(self):
+        def run_page(name: str, html_body: str):
+            routes = FastAPI()
+
+            @routes.get("/fictional/page", response_class=HTMLResponse)
+            def page():
+                return html_body
+
+            class SinglePageAudit(ServerAccessibilityPages):
+                def collect(self):
+                    with TestClient(routes) as client:
+                        self.capture(name, client.get("/fictional/page"), 200)
+
+            result = SinglePageAudit("test_member_route_accessibility_in_chromium").run()
+            if result.skipped:
+                self.skipTest(result.skipped[0][1])
+            return result
+
+        visible_html = (
+            '<!doctype html><html lang="en"><meta charset="utf-8">'
+            "<title>Fictional campus notice</title>"
+            "<main><h1>Fictional campus notice</h1><p>This notice is visible.</p></main></html>"
+        )
+        visible = run_page("fictional visible notice", visible_html)
+        self.assertEqual(visible.errors, [])
+        self.assertEqual(visible.failures, [])
+
+        hidden_narrow_html = (
+            '<!doctype html><html lang="en"><meta charset="utf-8">'
+            "<style>@media (max-width: 600px) { body { display: none } }</style>"
+            "<title>Fictional campus notice</title>"
+            "<main><h1>Fictional campus notice</h1><p>Hidden at 320px.</p></main></html>"
+        )
+        hidden = run_page("fictional hidden body", hidden_narrow_html)
+        self.assertEqual(hidden.errors, [])
+        self.assertTrue(hidden.failures, "body { display: none } at 320px must fail as page-not-rendered")
+        hidden_params = [getattr(test, "params", {}) for test, _ in hidden.failures]
+        self.assertIn(
+            {"browser_error": "fictional hidden body at 320: The server page did not render at the requested width."},
+            hidden_params,
+        )
+
+        style_only_html = (
+            '<!doctype html><html lang="en"><meta charset="utf-8">'
+            "<title>Fictional blank notice</title>"
+            "<body><style>body { min-height: 120px; color: #111 }</style></body></html>"
+        )
+        blank = run_page("fictional blank body", style_only_html)
+        self.assertEqual(blank.errors, [])
+        self.assertTrue(blank.failures, "<style>-only blank body must fail as page-not-rendered")
+        blank_params = [getattr(test, "params", {}) for test, _ in blank.failures]
+        self.assertIn(
+            {"browser_error": "fictional blank body at 1280: The server page did not render at the requested width."},
+            blank_params,
+        )
+
+    def test_outer_timeout_sends_sigterm_so_driver_cleans_up_browser_and_profile(self):
+        node = shutil.which("node")
+        self.assertIsNotNone(node, "Node is required to run the accessibility audit")
+        with TemporaryDirectory(prefix="libration-outer-timeout-") as folder:
+            root = pathlib.Path(folder)
+            browser = root / "hanging-chromium"
+            pid_file = root / "browser.pid"
+            browser.write_text(
+                "#!/usr/bin/env node\n"
+                "const { createReadStream, writeFileSync } = require('node:fs')\n"
+                "if (process.argv.includes('--version')) { console.log('Chromium 159.0.0.0'); process.exit(0) }\n"
+                "process.on('SIGTERM', () => {})\n"
+                f"writeFileSync({json.dumps(str(pid_file))}, String(process.pid))\n"
+                "createReadStream(null, { fd: 3, encoding: 'utf8' }).resume()\n"
+                "setInterval(() => {}, 1000)\n",
+                encoding="utf-8",
+            )
+            browser.chmod(0o700)
+
+            routes = FastAPI()
+
+            @routes.get("/fictional/slow", response_class=HTMLResponse)
+            def slow():
+                return (
+                    '<!doctype html><html lang="en"><title>Fictional slow</title>'
+                    "<main><h1>Fictional slow</h1></main></html>"
+                )
+
+            class HangingAudit(ServerAccessibilityPages):
+                def collect(self):
+                    with TestClient(routes) as client:
+                        self.capture("fictional slow", client.get("/fictional/slow"), 200, "<h1>")
+
+            env = {
+                "TMPDIR": str(root),
+                "LIBRATION_BROWSER_SHELL": str(browser),
+                "LIBRATION_REQUIRE_BROWSER": "1",
+            }
+            with (patch.dict(os.environ, env),
+                  patch.object(
+                      __import__(__name__, fromlist=["AUDIT_DEADLINE_SECONDS"]),
+                      "AUDIT_DEADLINE_SECONDS",
+                      2,
+                  )):
+                result = HangingAudit("test_member_route_accessibility_in_chromium").run()
+
+            self.assertEqual(result.errors, [])
+            self.assertEqual(len(result.failures), 1)
+            self.assertIn("exceeded its deadline", result.failures[0][1])
+            self.assertTrue(pid_file.exists(), "hanging browser should have started before outer timeout")
+            browser_pid = int(pid_file.read_text(encoding="utf-8"))
+            deadline = time.monotonic() + 2.0
+            while alive(browser_pid) and time.monotonic() < deadline:
+                time.sleep(0.02)
+            try:
+                self.assertFalse(alive(browser_pid), "SIGTERM cleanup must reap hanging browser process")
+            finally:
+                if alive(browser_pid):
+                    os.kill(browser_pid, signal.SIGKILL)
+            self.assertEqual(list(root.glob("libration-wcag-*")), [], "SIGTERM cleanup must remove profile dir")
+
+            # Also verify escalation to SIGKILL if a driver ignores SIGTERM and leaves a helper in its PGID.
+            stubborn_pid_file = root / "stubborn-helper.pid"
+            stubborn_script = (
+                "const { spawn } = require('node:child_process');\n"
+                "const { writeFileSync } = require('node:fs');\n"
+                "process.on('SIGTERM', () => {});\n"
+                "const helper = spawn(process.execPath, ['-e', \"process.on('SIGTERM', () => {}); setInterval(() => {}, 1000)\"], { stdio: 'ignore' });\n"
+                f"writeFileSync({json.dumps(str(stubborn_pid_file))}, String(helper.pid));\n"
+                "setInterval(() => {}, 1000);\n"
+            )
+            with self.assertRaises(subprocess.TimeoutExpired):
+                _run_member_audit_driver(
+                    [node, "-e", stubborn_script],
+                    payload="",
+                    env={**os.environ, "TMPDIR": str(root)},
+                    timeout=0.5,
+                    grace_seconds=0.3,
+                )
+            self.assertTrue(stubborn_pid_file.exists(), "stubborn helper should have started")
+            helper_pid = int(stubborn_pid_file.read_text(encoding="utf-8"))
+            deadline = time.monotonic() + 2.0
+            while alive(helper_pid) and time.monotonic() < deadline:
+                time.sleep(0.02)
+            try:
+                self.assertFalse(alive(helper_pid), "SIGKILL escalation must reap stubborn process-group helper")
+            finally:
+                if alive(helper_pid):
+                    os.kill(helper_pid, signal.SIGKILL)
 
 
 if __name__ == "__main__":

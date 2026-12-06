@@ -31,7 +31,7 @@ def _run_slow_member_audit_case(browser_path: str, required: str, out_path: str)
 
     env = {"LIBRATION_BROWSER_SHELL": browser_path, "LIBRATION_REQUIRE_BROWSER": required}
     with (patch.dict(os.environ, env),
-          patch.object(subprocess, "run", wraps=subprocess.run) as run_driver):
+          patch.object(subprocess, "Popen", wraps=subprocess.Popen) as run_driver):
         if required == "0":
             os.environ.pop("CI", None)
         os.environ.pop(pages.VERSION_DEADLINE_VARIABLE, None)
