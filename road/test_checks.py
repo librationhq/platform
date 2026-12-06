@@ -2124,13 +2124,18 @@ class Fast(Tmp):
         git(tree, "update-ref", "refs/remotes/origin/main", "HEAD")
         return tree
 
-    def run_fast(self, tree):
-        """-> (exit code, {check: verdict}, the last line)"""
+    def run_fast_lines(self, tree, extra=()):
+        """-> (exit code, {check: verdict}, output lines)"""
         with contextlib.redirect_stdout(io.StringIO()) as out:
-            code = fast.main(["--tree", tree])
+            code = fast.main(["--tree", tree, *extra])
         lines = out.getvalue().split("\n")[:-1]
         self.assertEqual([line for line in lines if line.lstrip().startswith("::")], [])  # no line is a command to the runner
         checks = {m.group(2): m.group(1) for m in (re.match(r"(ok|note|FAIL) +[0-9.]+s  ([^:]+):", line) for line in lines) if m}
+        return code, checks, lines
+
+    def run_fast(self, tree, extra=()):
+        """-> (exit code, {check: verdict}, the last line)"""
+        code, checks, lines = self.run_fast_lines(tree, extra)
         return code, checks, lines[-1]
 
     def test_fast_accepts_an_earlier_named_stage_but_still_requires_external_pins(self):
@@ -2343,8 +2348,127 @@ class Sample(unittest.TestCase):
         for name in ("test_road.py", "test_x.py", "x_test.py", "test_y.txt", "helper.py"):
             put(tree, "road/" + name)
         self.assertEqual(fast.road_tests(tree), ["road/test_road.py", "road/test_x.py"])
+        ran = fast.run_road_tests(tree, workers=2)
+        self.assertEqual([(name, verdict) for name, verdict, _words, _elapsed in ran],
+                         [("road/test_road.py", "ok"), ("road/test_x.py", "ok")])
         with open(os.path.join(HERE, "check-fast"), encoding="utf-8") as fh:
-            self.assertIn("for name in road_tests(tree):", fh.read())
+            src = fh.read()
+        self.assertIn("modules = road_tests(tree)", src)
+        self.assertIn("run_road_tests(tree", src)
+
+    def test_road_tests_run_for_any_road_workflow_evals_or_law_path(self):
+        for path in ("road", "road/check-fast", "Road/Tier.py", ".github/workflows/checks.yml",
+                     ".GitHub/CODEOWNERS", "evals/run_evals.py", "EVALS/check_pins.py",
+                     "AGENTS.md", "agents.md", "CLAUDE.md", "3_Engineering.md", "3_engineering.md",
+                     "REVIEW.md", "OPERATIONS.md", "APPROVAL.md", "GOAL.md", "1_Vision.md", "1_vision.md"):
+            with self.subTest(needs=path):
+                self.assertTrue(fast.needs_road_tests([("M", path)], event_name="pull_request"), path)
+        for fail_closed in (None, [], RuntimeError("boom"), [("M", "../escape")], ["bad-entry"]):
+            with self.subTest(fail_closed=repr(fail_closed)):
+                self.assertTrue(fast.needs_road_tests(fail_closed, event_name="pull_request"))
+        for skipped in ("packages/spine/walk.py", "packages/spine/tests/test_plain.py",
+                        "docs/roadmap.md", "roadmap.md", "web/src/App.tsx"):
+            with self.subTest(skipped=skipped):
+                self.assertFalse(fast.needs_road_tests([("M", skipped)], event_name="pull_request"), skipped)
+
+        for label, edits in (
+            ("road", {"road/note.txt": "fictional road note\n"}),
+            ("github", {".github/note.txt": "fictional github note\n"}),
+            ("evals", {"evals/note.txt": "fictional evals note\n"}),
+            ("entry", {"AGENTS.md": "updated\n", "CLAUDE.md": "updated\n"}),
+            ("law", {"3_Engineering.md": "fictional law\n"}),
+            ("review", {"REVIEW.md": "fictional review\n"}),
+            ("operations", {"OPERATIONS.md": "fictional ops\n"}),
+            ("approval", {"APPROVAL.md": "fictional approval\n"}),
+            ("goal", {"GOAL.md": "fictional goal\n"}),
+        ):
+            with self.subTest(e2e=label), patch.dict(os.environ, {"GITHUB_EVENT_NAME": "pull_request"}):
+                tree = self.made_tree()
+                for rel, text in edits.items():
+                    put(tree, rel, text)
+                code, checks, _ = self.run_fast(tree)
+                self.assertEqual(code, 0, checks)
+                self.assertEqual(checks.get("road/test_checks.py"), "ok")
+                self.assertEqual(checks.get("road/test_road.py"), "ok")
+                self.assertNotIn("road tests", checks)
+                shutil.rmtree(tree)
+
+    def test_road_tests_run_on_push_event_and_when_forced(self):
+        tree = self.made_tree()
+        put(tree, f"{suite.TESTS}/test_plain.py",
+            "import unittest\nclass T(unittest.TestCase):\n    def test_ok(self): self.assertTrue(True)\n")
+        put(tree, "docs/note.md", "fictional prose\n")
+        with patch.dict(os.environ, {"GITHUB_EVENT_NAME": "push"}):
+            code, checks, _ = self.run_fast(tree)
+        self.assertEqual(code, 0, checks)
+        self.assertEqual(checks.get("road/test_checks.py"), "ok")
+        self.assertEqual(checks.get("road/test_road.py"), "ok")
+        self.assertNotIn("road tests", checks)
+
+        with patch.dict(os.environ, {"GITHUB_EVENT_NAME": "pull_request"}):
+            code, checks, _ = self.run_fast(tree, extra=("--force-road-tests",))
+        self.assertEqual(code, 0, checks)
+        self.assertEqual(checks.get("road/test_checks.py"), "ok")
+        self.assertEqual(checks.get("road/test_road.py"), "ok")
+        self.assertNotIn("road tests", checks)
+
+    def test_non_road_product_or_test_change_skips_road_tests_and_runs_all_other_checks(self):
+        expected = ["tier", "scan", "expected failures", "road tests", "card", "pins", "pii-lint",
+                    "entry files", "size caps", "code owners", "dependency locks", "tests"]
+        note_line = "note    0.0s  road tests: skipped (no road/workflow/law paths changed; runs unconditionally on push to main)"
+        for label, rel, body in (
+            ("TEST", f"{suite.TESTS}/test_plain.py",
+             "import unittest\nclass T(unittest.TestCase):\n    def test_ok(self): self.assertEqual(1, 1)\n"),
+            ("PRODUCT", "packages/spine/walk.py", "VALUE = 1\n"),
+        ):
+            for event in ("pull_request", None):
+                with self.subTest(kind=label, event=event):
+                    tree = self.made_tree()
+                    marker = os.path.join(tree, "road_test_ran.marker")
+                    put(tree, "road/test_road.py", f"open({marker!r}, 'w').write('ran')\n")
+                    git(tree, "add", "road/test_road.py"); git(tree, "commit", "-qm", "marker road test")
+                    git(tree, "update-ref", "refs/remotes/origin/main", "HEAD")
+                    put(tree, rel, body)
+                    env = dict(os.environ)
+                    if event is None:
+                        env.pop("GITHUB_EVENT_NAME", None)
+                    else:
+                        env["GITHUB_EVENT_NAME"] = event
+                    with patch.dict(os.environ, env, clear=True):
+                        code, checks, lines = self.run_fast_lines(tree)
+                    self.assertEqual((code, list(checks)), (0, expected))
+                    self.assertEqual(checks["road tests"], "note")
+                    self.assertIn(note_line, lines)
+                    self.assertFalse(os.path.exists(marker))
+                    shutil.rmtree(tree)
+
+    def test_parallel_road_tests_preserve_sorted_order_budget_cpus_and_propagate_failure(self):
+        self.assertEqual(fast.road_workers(1), 1)
+        self.assertEqual(fast.road_workers(2), 2)
+        self.assertGreater(fast.road_workers(10), 2)
+        self.assertLess(fast.road_workers(10), 10)
+
+        tree = self.made_tree()
+        put(tree, "road/test_alpha.py", "pass\n")
+        put(tree, "road/test_beta.py", "print('fictional road failure'); raise SystemExit(1)\n")
+        with patch.dict(os.environ, {"GITHUB_EVENT_NAME": "pull_request"}):
+            code, checks, lines = self.run_fast_lines(tree)
+        self.assertEqual(code, 1)
+        road_lines = [k for k in checks if k.startswith("road/test_")]
+        self.assertEqual(road_lines, ["road/test_alpha.py", "road/test_beta.py", "road/test_checks.py", "road/test_road.py"])
+        self.assertEqual([c for c, v in checks.items() if v == "FAIL"], ["road/test_beta.py"])
+        self.assertIn("check-fast: FAIL", lines[-1])
+        self.assertIn("(1 failed)", lines[-1])
+        self.assertTrue(any("fictional road failure" in l for l in lines))
+
+        put(tree, "road/test_alpha.py", "raise SystemExit(2)\n")
+        ran = fast.run_road_tests(tree, workers=2)
+        self.assertEqual([(n, v) for n, v, _w, _e in ran], [
+            ("road/test_alpha.py", "FAIL"),
+            ("road/test_beta.py", "FAIL"),
+            ("road/test_checks.py", "ok"),
+            ("road/test_road.py", "ok"),
+        ])
 
     def test_the_code_owner_file_must_be_the_generators_output_for_the_trees_own_map(self):
         with open(os.path.join(HERE, "path_map.toml"), encoding="utf-8") as fh:

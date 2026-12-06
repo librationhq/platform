@@ -2,7 +2,7 @@
 """road/check-fast: the fast checks, one command. What an agent runs before it opens a pull request, and what the
 `fast` job of the required workflow checks.yml runs.
 
-    road/check-fast [--tree DIR] [--base COMMIT] [--history REPO] [--base-tests REPO]
+    road/check-fast [--tree DIR] [--base COMMIT] [--history REPO] [--base-tests REPO] [--force-road-tests]
 
 DIR is the tree under check (default: the tree this file is in). The change is everything from the merge base of
 COMMIT (default, and the fall-back when COMMIT is no commit here: origin/main) and HEAD up to the files as they
@@ -18,7 +18,8 @@ One line per check with its seconds; exit 0 when none failed, else 1.
                   or Unicode form reads as one, and for a path a cloning machine cannot write (tier.PATH_BOUND);
                   the founder's own paths, by the map, are counted and not opened
   expected failures  deferred test marks whose declared paths changed, and mark edits when the base is available
-  road tests      every road/test_*.py of the tree (road/test_road.py, road/test_checks.py, the attacks' own)
+  road tests      every road/test_*.py of the tree (road/test_road.py, road/test_checks.py, the attacks' own),
+                  run concurrently when road/workflow/evals/law paths changed, on push, or with --force-road-tests
   card, pins      the Card's hash and the pins, as the oracle (evals/run_evals.py) runs them
   pii-lint        the oracle's row of that name, less its modules that need a database
   entry files     AGENTS.md and CLAUDE.md byte-equal
@@ -43,6 +44,18 @@ CAPS = {"AGENTS.md": 80, "CLAUDE.md": 80, "3_Engineering.md": 300, "REVIEW.md": 
 ENTRY = ("AGENTS.md", "CLAUDE.md")
 PII_ROW, PINS_ROW = "pii-lint", "canon-pins"
 CARD = "import sys; sys.path.insert(0, 'evals'); import run_evals; sys.exit(0 if run_evals.run_card_guard() else 1)"
+ROAD_TEST_PREFIXES = ("road", ".github", "evals")
+ROAD_TEST_FILES = frozenset({
+    "agents.md",
+    "claude.md",
+    "3_engineering.md",
+    "review.md",
+    "operations.md",
+    "approval.md",
+    "goal.md",
+    "1_vision.md",
+})
+ROAD_TESTS_SKIPPED = "skipped (no road/workflow/law paths changed; runs unconditionally on push to main)"
 
 
 def printable(words):
@@ -58,6 +71,84 @@ def road_tests(tree):
     folder = os.path.join(tree, "road")
     return sorted("road/" + n for n in os.listdir(folder) if n.startswith("test_") and n.endswith(".py")
                   and n[5:-3].replace("_", "a").isalnum())
+
+
+def needs_road_tests(changes, *, event_name=None, force=False):
+    """Whether `road/test_*.py` must run for this change. Fails closed when the change inventory is missing,
+    empty, or malformed; runs unconditionally on `push` or when forced."""
+    if force:
+        return True
+    event = os.environ.get("GITHUB_EVENT_NAME") if event_name is None else event_name
+    if isinstance(event, str) and event.strip().lower() == "push":
+        return True
+    if changes is None or isinstance(changes, Exception):
+        return True
+    try:
+        items = list(changes)
+    except TypeError:
+        return True
+    if not items:
+        return True
+    for item in items:
+        try:
+            _status, path = item
+        except (TypeError, ValueError):
+            return True
+        if not isinstance(path, str):
+            return True
+        norm = tier._norm(path.replace("\\", "/"))
+        if norm is None:
+            return True
+        try:
+            folded = tier.fold(norm)
+        except tier.PortableNameError:
+            return True
+        if folded in ROAD_TEST_FILES:
+            return True
+        if any(folded == prefix or folded.startswith(prefix + "/") for prefix in ROAD_TEST_PREFIXES):
+            return True
+    return False
+
+
+def road_workers(cpus=None):
+    """CPU-budgeted worker cap for parallel `road/test_*.py` execution."""
+    n = (os.cpu_count() or 2) if cpus is None else cpus
+    if n <= 2:
+        return min(2, max(1, n))
+    return max(2, min(6, n // 2))
+
+
+def _file_size(tree, name):
+    try:
+        return os.path.getsize(os.path.join(tree, name))
+    except OSError:
+        return 0
+
+
+def run_road_tests(tree, workers=None):
+    """Run every `road/test_*.py` module of `tree` concurrently (bounded by `workers`) and return
+    `[(name, verdict, words, elapsed)]` in deterministic sorted order."""
+    modules = road_tests(tree)
+    if not modules:
+        return []
+    budget = road_workers() if workers is None else max(1, int(workers))
+    pool_size = min(len(modules), budget)
+    order = sorted(modules, key=lambda name: (-_file_size(tree, name), name))
+
+    def _run_one(name):
+        started = time.monotonic()
+        verdict, words = command(tree, [sys.executable, name])
+        return verdict, words, time.monotonic() - started
+
+    with concurrent.futures.ThreadPoolExecutor(pool_size) as pool:
+        futures = {name: pool.submit(_run_one, name) for name in order}
+        results = {}
+        for name in modules:
+            try:
+                results[name] = futures[name].result()
+            except Exception as e:  # a check that cannot run has not passed
+                results[name] = ("FAIL", f"{type(e).__name__}: {e}", 0.0)
+    return [(name, *results[name]) for name in modules]
 
 
 def _git(tree, *args):
@@ -350,18 +441,22 @@ def main(argv=None):
     ap.add_argument("--tree", default=os.path.dirname(HERE)); ap.add_argument("--base", default="origin/main")
     ap.add_argument("--history")
     ap.add_argument("--base-tests")
+    ap.add_argument("--force-road-tests", action="store_true")
     a = ap.parse_args(argv)
     tree, began, failed = os.path.abspath(a.tree), time.monotonic(), 0
 
-    def line(name, check, started=None):
+    def emit(name, verdict, words, elapsed):
         nonlocal failed
+        failed += verdict == "FAIL"
+        print(f"{verdict:<4} {elapsed:6.1f}s  {name}: {printable(words)}", flush=True)
+
+    def line(name, check, started=None):
         started = started or time.monotonic()
         try:
             verdict, words = check()
         except Exception as e:  # a check that cannot run has not passed
             verdict, words = "FAIL", f"{type(e).__name__}: {e}"
-        failed += verdict == "FAIL"
-        print(f"{verdict:<4} {time.monotonic() - started:6.1f}s  {name}: {printable(words)}", flush=True)
+        emit(name, verdict, words, time.monotonic() - started)
 
     try:
         found = change(tree, a.base, a.history)
@@ -379,14 +474,20 @@ def main(argv=None):
     lean = suite.no_database(tree)
     pii = [m for label, cmd in rows["checks"] if label == PII_ROW for m in suite.row_modules(cmd) if m in lean]
     pins = [shlex.split(cmd) for label, cmd in rows["gates"] if label == PINS_ROW]
+    run_road = needs_road_tests(found[1], force=a.force_road_tests)
+    cpus = os.cpu_count() or 2
+    road_budget = road_workers(cpus) if run_road else 0
     with concurrent.futures.ThreadPoolExecutor(1) as pool:  # the tests run while the short checks do
         tests_began = time.monotonic()
-        running = pool.submit(tests, tree, [m for m in lean if m not in pii], os.cpu_count() or 2)
+        running = pool.submit(tests, tree, [m for m in lean if m not in pii], cpus)
         line("tier", lambda: check_tier(found))
         line("scan", lambda: check_scan(tree, found, a.history, names))
         line("expected failures", lambda: check_expected_failures(tree, found, a.history, a.base_tests))
-        for name in road_tests(tree):
-            line(name, lambda name=name: command(tree, [sys.executable, name]))
+        if run_road:
+            for name, verdict, words, elapsed in run_road_tests(tree, road_budget):
+                emit(name, verdict, words, elapsed)
+        else:
+            emit("road tests", "note", ROAD_TESTS_SKIPPED, 0.0)
         line("card", lambda: command(tree, [sys.executable, "-c", CARD]))
         line("pins", lambda: command(tree, pins[0]) if pins else ("FAIL", f"the oracle has no row {PINS_ROW}"))
         line("pii-lint", lambda: command(tree, [sys.executable, "-m", "unittest", *(f"{suite.PKG}.{m}" for m in pii)])
