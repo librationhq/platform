@@ -64,10 +64,10 @@ _FENCE_OPEN_RE = re.compile(r"^[ ]{0,3}(`{3,}|~{3,})(.*)$")
 _FENCE_CLOSE_RE = re.compile(r"^[ ]{0,3}(`{3,}|~{3,})[ \t]*$")
 
 #: Ruling headers: `**...**` (including nested `*italic*`), optional list marker
-#: `- **...**` / `* **...**`, or `## ` / `### ` subheadings outside verbatim
-#: and fenced code blocks.
+#: `- **...**` / `* **...**` / `1. **...**`, or `## ` / `### ` subheadings
+#: outside verbatim and fenced code blocks.
 _BOLD_HEADER_RE = re.compile(
-    r"^[ ]{0,3}(?:[-*+]\s+)?\*\*((?:[^*]|\*(?!\*))+?)\*\*(.*)$"
+    r"^[ ]{0,3}(?:(?:[-*+]|\d+\.)\s+)?\*\*((?:[^*]|\*(?!\*))+?)\*\*(.*)$"
 )
 _SUBHEADING_RE = re.compile(r"^[ ]{0,3}#{2,3}\s+(.+?)\s*$")
 _STATUS_KEPT_RE = re.compile(r"^[ ]{0,3}kept by(?:\s*\([^)]*\))?:\s*(.*)$")
@@ -83,19 +83,22 @@ _PY_FILE_RE = re.compile(
     r"(?P<path>(?:(?:\.\./|/)+[\w./-]*|[\w./-]+/)?[\w-]+\.py)"
     r"(?P<close_bt>`)?"
     r"(?:(?P<colons>::(?P<colon_sym>[^\s,;|`)\]]*))|"
-    r"\s+(?P<sym_open_bt>`)?(?P<space_sym>[A-Za-z_][\w]*(?:::[A-Za-z_][\w]*|\.[A-Za-z_][\w]*)?)(?P<sym_close_bt>`)?)?"
+    r"\s+(?P<sym_open_bt>`)?(?P<space_sym>[A-Za-z_][\w]*(?:(?:::|\.)[A-Za-z0-9_.:]*)*)(?P<sym_close_bt>`)?)?"
 )
 _WEB_FILE_RE = re.compile(
     r"(?<![\w./-])"
-    r"(?P<path>(?:(?:\.\./|/)+[\w./-]*|[\w./-]+/)?[\w-]+\.(?:test|spec)\.[tj]sx?)"
+    r"(?P<path>(?:(?:\.\./|/)+[\w./-]*|[\w./-]+/)?(?:[\w-]+\.)+(?:test|spec)\.[tj]sx?)"
     r"(?![\w-])"
 )
 _BACKTICK_SYM_RE = re.compile(
-    r"`(?P<sym>[A-Za-z_][A-Za-z0-9_]*(?:(?:\.|::)[A-Za-z_][A-Za-z0-9_]*)?)`"
+    r"`(?P<sym>[A-Za-z_][A-Za-z0-9_]*(?:(?:\.|::)[A-Za-z0-9_.:]*)*)`"
 )
 _CHAINED_SYM_RE = re.compile(
-    r"(?:,|\band\b)\s*(?:`(?P<bt_sym>[A-Za-z_][A-Za-z0-9_]*(?:(?:\.|::)[A-Za-z_][A-Za-z0-9_]*)?)`"
-    r"|(?P<plain_sym>[A-Z][A-Za-z0-9_]*(?:\.|::)[A-Za-z_][A-Za-z0-9_]*))"
+    r"(?:,|\band\b)\s*(?:"
+    r"`(?P<bt_sym>[A-Za-z_][A-Za-z0-9_]*(?:(?:\.|::)[A-Za-z0-9_.:]*)*)`"
+    r"|(?P<plain_sym>[A-Za-z_][A-Za-z0-9_]*(?:(?:\.|::)[A-Za-z0-9_.:]*)+)"
+    r"|(?P<bare_sym>test_[A-Za-z0-9_]+|[A-Z][a-z0-9_]+[A-Z][A-Za-z0-9_]*)"
+    r")"
 )
 
 _REGEX_PREV_KEYWORDS = frozenset(
@@ -117,12 +120,13 @@ _REGEX_PREV_KEYWORDS = frozenset(
         "default",
     }
 )
+_STMT_COND_KEYWORDS = frozenset({"if", "while", "for", "with"})
 _REGEX_PREV_NO_START = frozenset({")", "]", "++", "--"})
 _VITEST_DISALLOWED_PREV_KEYWORDS = frozenset(
     {"function", "class", "const", "let", "var", "import", "export"}
 )
 _VITEST_ACTIVE_MODIFIERS = frozenset({"only", "each", "for", "concurrent", "sequential"})
-_VITEST_SKIP_SUITE_MODIFIERS = frozenset({"skip", "skipIf", "todo"})
+_VITEST_SKIP_SUITE_MODIFIERS = frozenset({"skip", "skipIf", "todo", "fails", "runIf"})
 
 
 @dataclasses.dataclass(frozen=True)
@@ -187,11 +191,42 @@ def _is_python_test_path(raw_path: str, status_kind: str) -> bool:
     return "/" in raw_path or name.startswith("test")
 
 
+_IDENT_PART_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+def _parse_python_symbol(raw_sym: str) -> tuple[str | None, str | None]:
+    """Validate and normalize a Python symbol (`Class`, `func`, `Class::method`, or `Class.method`).
+
+    Returns `(normalized_symbol, error_detail)`. Rejects empty segments, extra
+    separators (e.g. `A::B::C` or `A.B.C`), or mixed `::`/`.` chains.
+    """
+    sym = raw_sym.strip().strip("`").rstrip(",;)")
+    if sym.endswith(".") and "::" not in sym and sym.count(".") == 1:
+        sym = sym[:-1]
+    if not sym:
+        return None, f"malformed symbol syntax in {raw_sym!r}"
+    if "::" in sym:
+        parts = sym.split("::")
+        if len(parts) > 2 or any(not _IDENT_PART_RE.match(p) for p in parts):
+            return None, f"malformed symbol syntax in {raw_sym!r}"
+        return sym, None
+    if "." in sym:
+        if sym.endswith("."):
+            sym = sym[:-1]
+        parts = sym.split(".")
+        if len(parts) > 2 or any(not _IDENT_PART_RE.match(p) for p in parts):
+            return None, f"malformed symbol syntax in {raw_sym!r}"
+        return "::".join(parts), None
+    if not _IDENT_PART_RE.match(sym):
+        return None, f"malformed symbol syntax in {raw_sym!r}"
+    return sym, None
+
+
 def _normalize_symbol(raw_sym: str) -> str:
-    sym = raw_sym.strip().strip("`").rstrip(".,;)")
-    if "." in sym and "::" not in sym:
-        sym = sym.replace(".", "::", 1)
-    return sym
+    sym, _err = _parse_python_symbol(raw_sym)
+    if sym is not None:
+        return sym
+    return raw_sym.strip().strip("`").rstrip(".,;)")
 
 
 def _is_substantive_reason(body: str) -> bool:
@@ -291,19 +326,21 @@ def _extract_citations_from_status(
             space_sym = match.group("space_sym")
             sym_backticked = bool(match.group("sym_open_bt") and match.group("sym_close_bt"))
             if colons is not None:
-                sym = (colon_sym or "").rstrip(".,;)")
-                parts = sym.split("::")
-                if not sym or any(not p for p in parts) or len(parts) > 2:
-                    errors.append(
-                        ("malformed_symbol", f"malformed symbol syntax in {match.group(0)!r}")
-                    )
+                sym, err = _parse_python_symbol(colon_sym or "")
+                if err is not None:
+                    errors.append(("malformed_symbol", f"malformed symbol syntax in {match.group(0)!r}"))
                     citations.append(Citation(lineno, status_kind, "python", raw_path, symbol=None))
                     seen_py_pairs.add((raw_path, None))
                     continue
                 citations.append(Citation(lineno, status_kind, "python", raw_path, symbol=sym))
                 seen_py_pairs.add((raw_path, sym))
             elif space_sym and (sym_backticked or _is_symbol_token(space_sym)):
-                sym = _normalize_symbol(space_sym)
+                sym, err = _parse_python_symbol(space_sym)
+                if err is not None:
+                    errors.append(("malformed_symbol", err))
+                    citations.append(Citation(lineno, status_kind, "python", raw_path, symbol=None))
+                    seen_py_pairs.add((raw_path, None))
+                    continue
                 citations.append(Citation(lineno, status_kind, "python", raw_path, symbol=sym))
                 seen_py_pairs.add((raw_path, sym))
             else:
@@ -312,7 +349,8 @@ def _extract_citations_from_status(
 
         # Step 2: Scan chained symbols after each Python file in this segment
         # (e.g., `, RealTest::test_two`, `and RealTest::test_two`,
-        # ``, `RealTest.test_two` ``, `` `test_foo.py` `MissingClass` ``).
+        # `, test_missing, MissingClass`, ``, `RealTest.test_two` ``,
+        # `` `test_foo.py` `MissingClass` ``).
         web_positions = [m.start() for m in _WEB_FILE_RE.finditer(seg)]
         for idx, (_start, end_pos, raw_path) in enumerate(py_matches):
             next_bounds = [len(seg)]
@@ -324,30 +362,34 @@ def _extract_citations_from_status(
                     break
             span_end = min(next_bounds)
             tail = seg[end_pos:span_end]
+            seen_error_syms: set[str] = set()
 
-            # Chained symbols after `,` or `and` (backticked or unbackticked Class.method / Class::method).
-            for cm in _CHAINED_SYM_RE.finditer(tail):
-                raw_sym = cm.group("bt_sym") or cm.group("plain_sym") or ""
+            def _record_tail_sym(raw_sym: str) -> None:
                 if raw_sym.endswith((".py", ".ts", ".tsx", ".js", ".jsx")):
-                    continue
-                if cm.group("bt_sym") and not _is_symbol_token(raw_sym):
-                    continue
-                sym = _normalize_symbol(raw_sym)
+                    return
+                sym, err = _parse_python_symbol(raw_sym)
+                if err is not None:
+                    if raw_sym not in seen_error_syms:
+                        errors.append(("malformed_symbol", err))
+                        seen_error_syms.add(raw_sym)
+                    return
                 if (raw_path, sym) not in seen_py_pairs:
                     citations.append(Citation(lineno, status_kind, "python", raw_path, symbol=sym))
                     seen_py_pairs.add((raw_path, sym))
+
+            # Chained symbols after `,` or `and`.
+            for cm in _CHAINED_SYM_RE.finditer(tail):
+                raw_sym = cm.group("bt_sym") or cm.group("plain_sym") or cm.group("bare_sym") or ""
+                if cm.group("bt_sym") and not _is_symbol_token(raw_sym):
+                    continue
+                _record_tail_sym(raw_sym)
 
             # Any remaining backticked symbol tokens in the tail attached to this file.
             for bm in _BACKTICK_SYM_RE.finditer(tail):
                 raw_sym = bm.group("sym")
-                if raw_sym.endswith((".py", ".ts", ".tsx", ".js", ".jsx")):
-                    continue
                 if not _is_symbol_token(raw_sym):
                     continue
-                sym = _normalize_symbol(raw_sym)
-                if (raw_path, sym) not in seen_py_pairs:
-                    citations.append(Citation(lineno, status_kind, "python", raw_path, symbol=sym))
-                    seen_py_pairs.add((raw_path, sym))
+                _record_tail_sym(raw_sym)
 
         # Step 3: Scan Web Vitest/Jest test files in this segment.
         web_matches = list(_WEB_FILE_RE.finditer(seg))
@@ -684,8 +726,17 @@ def _dotted_name(expr: ast.AST) -> str | None:
     return None
 
 
+def _eval_static_bool(expr: ast.AST | None) -> bool | None:
+    if isinstance(expr, ast.Constant):
+        return bool(expr.value)
+    if isinstance(expr, ast.UnaryOp) and isinstance(expr.op, ast.Not):
+        inner = _eval_static_bool(expr.operand)
+        return None if inner is None else (not inner)
+    return None
+
+
 def _has_unconditional_skip(decorators: list[ast.expr]) -> bool:
-    """Return True if a function/method/class has an unconditional skip decorator."""
+    """Return True if a function/method/class is unconditionally skipped or marked expected-failure."""
     for dec in decorators:
         if isinstance(dec, ast.Call):
             name = _dotted_name(dec.func)
@@ -698,15 +749,19 @@ def _has_unconditional_skip(decorators: list[ast.expr]) -> bool:
         if not name:
             continue
         leaf = name.rsplit(".", 1)[-1]
-        if leaf == "skip":
+        if leaf in ("skip", "expectedFailure"):
             return True
+        if leaf == "xfail":
+            cond = args[0] if args else keywords.get("condition")
+            if cond is None or _eval_static_bool(cond) is True:
+                return True
         if leaf in ("skipIf", "skipif"):
             cond = args[0] if args else keywords.get("condition")
-            if isinstance(cond, ast.Constant) and bool(cond.value) is True:
+            if _eval_static_bool(cond) is True:
                 return True
         if leaf == "skipUnless":
             cond = args[0] if args else keywords.get("condition")
-            if isinstance(cond, ast.Constant) and bool(cond.value) is False:
+            if _eval_static_bool(cond) is False:
                 return True
     return False
 
@@ -764,26 +819,29 @@ def _inspect_python_file(path: pathlib.Path) -> _PythonModuleInfo:
 
     # A class satisfies `has_test_def` only if it inherits from at least one base
     # (rejecting bare `class FakeNonTestCase:` with `bases == ()`), is not
-    # unconditionally skipped, and defines (directly or via a same-file base) at
-    # least one non-skipped `test_*` method.
+    # unconditionally skipped, and exposes (directly or via an un-overridden
+    # same-file base method) at least one non-skipped `test_*` method.
     if not has_test_def:
         for cls_name in classes_with_bases:
             if cls_name in skipped_classes:
                 continue
             seen: set[str] = set()
-            stack = [cls_name]
-            while stack and not has_test_def:
-                cur = stack.pop()
+            overridden: set[str] = set()
+            queue = [cls_name]
+            while queue and not has_test_def:
+                cur = queue.pop(0)
                 if cur in seen or cur not in classes:
                     continue
                 seen.add(cur)
                 if cur in skipped_classes:
                     continue
-                active = classes[cur] - skipped_methods.get(cur, frozenset())
+                visible = classes[cur] - overridden
+                active = visible - skipped_methods.get(cur, frozenset())
                 if any(name.startswith("test_") for name in active):
                     has_test_def = True
                     break
-                stack.extend(bases.get(cur, ()))
+                overridden.update(classes[cur])
+                queue.extend(bases.get(cur, ()))
 
     return _PythonModuleInfo(
         top_funcs=frozenset(top_funcs),
@@ -810,9 +868,9 @@ def _lookup_class_member(
         class_skipped = False
 
     seen: set[str] = set()
-    stack = [cls_name]
-    while stack:
-        cur = stack.pop()
+    queue = [cls_name]
+    while queue:
+        cur = queue.pop(0)
         if cur in seen or cur not in info.classes:
             continue
         seen.add(cur)
@@ -823,7 +881,7 @@ def _lookup_class_member(
                 or member in info.skipped_methods.get(cur, frozenset())
             )
             return True, member_skipped
-        stack.extend(info.bases.get(cur, ()))
+        queue.extend(info.bases.get(cur, ()))
     return False, False
 
 
@@ -870,9 +928,12 @@ def _lex_js_tokens(source: str) -> list[_JsToken]:
     # Stack of brace depths for active `${...}` interpolations inside template literals.
     template_brace_depths: list[int] = []
     brace_depth = 0
+    paren_stmt_cond_stack: list[bool] = []
+    last_paren_was_stmt_cond = False
 
     def _consume_template(start_idx: int, *, continuation: bool) -> int:
-        nonlocal brace_depth
+        nonlocal brace_depth, last_paren_was_stmt_cond
+        last_paren_was_stmt_cond = False
         j = start_idx
         buf: list[str] = []
         has_expr = continuation
@@ -918,12 +979,13 @@ def _lex_js_tokens(source: str) -> list[_JsToken]:
             i = n if end == -1 else end + 2
             continue
 
-        # Regex literal `/.../flags` (when previous token permits regex start;
+        # Regex literal `/.../flags` (when previous token permits regex start,
+        # including right after `if (...)` / `while (...)` / `for (...)` / `with (...)`;
         # never start a regex on JSX closing tags `</tag>` or `</>`).
         if (
             ch == "/"
             and not (i > 0 and source[i - 1] == "<")
-            and _can_start_js_regex(tokens[-1] if tokens else None)
+            and (last_paren_was_stmt_cond or _can_start_js_regex(tokens[-1] if tokens else None))
         ):
             j = i + 1
             in_class = False
@@ -941,17 +1003,19 @@ def _lex_js_tokens(source: str) -> list[_JsToken]:
                     while j < n and source[j].isalpha():
                         j += 1
                     break
-                elif rc == "\n":
+                elif rc in ("\n", "\r"):
                     # Unterminated on line; treat `/` as punctuator to avoid eating file.
                     j = i + 1
                     break
                 j += 1
             if j > i + 1:
                 tokens.append(_JsToken("REGEX", source[i:j]))
+                last_paren_was_stmt_cond = False
                 i = j
                 continue
 
-        # Single- or double-quoted string literal.
+        # Single- or double-quoted string literal (terminates on unescaped newline so
+        # JSX apostrophes like `<p>Don't</p>` cannot swallow subsequent comments).
         if ch in ("'", '"'):
             quote = ch
             j = i + 1
@@ -960,13 +1024,19 @@ def _lex_js_tokens(source: str) -> list[_JsToken]:
                 if sc == "\\" and j + 1 < n:
                     j += 2
                     continue
+                if sc in ("\n", "\r"):
+                    tokens.append(_JsToken("PUNCT", quote))
+                    j = i + 1
+                    break
                 if sc == quote:
                     tokens.append(_JsToken("STRING", _unescape_js_literal(source[i + 1:j])))
                     j += 1
                     break
                 j += 1
             else:
-                tokens.append(_JsToken("STRING", _unescape_js_literal(source[i + 1:n])))
+                tokens.append(_JsToken("PUNCT", quote))
+                j = i + 1
+            last_paren_was_stmt_cond = False
             i = j
             continue
 
@@ -977,6 +1047,7 @@ def _lex_js_tokens(source: str) -> list[_JsToken]:
 
         # Closing brace `}` might resume an enclosing template literal interpolation.
         if ch == "}":
+            last_paren_was_stmt_cond = False
             if template_brace_depths and template_brace_depths[-1] == brace_depth:
                 template_brace_depths.pop()
                 brace_depth -= 1
@@ -991,6 +1062,23 @@ def _lex_js_tokens(source: str) -> list[_JsToken]:
         if ch == "{":
             brace_depth += 1
             tokens.append(_JsToken("PUNCT", "{"))
+            last_paren_was_stmt_cond = False
+            i += 1
+            continue
+
+        if ch == "(":
+            prev = tokens[-1] if tokens else None
+            paren_stmt_cond_stack.append(
+                bool(prev and prev.kind == "IDENT" and prev.value in _STMT_COND_KEYWORDS)
+            )
+            tokens.append(_JsToken("PUNCT", "("))
+            last_paren_was_stmt_cond = False
+            i += 1
+            continue
+
+        if ch == ")":
+            last_paren_was_stmt_cond = paren_stmt_cond_stack.pop() if paren_stmt_cond_stack else False
+            tokens.append(_JsToken("PUNCT", ")"))
             i += 1
             continue
 
@@ -1000,6 +1088,7 @@ def _lex_js_tokens(source: str) -> list[_JsToken]:
             while j < n and (source[j].isalnum() or source[j] in ("_", "$")):
                 j += 1
             tokens.append(_JsToken("IDENT", source[i:j]))
+            last_paren_was_stmt_cond = False
             i = j
             continue
 
@@ -1009,6 +1098,7 @@ def _lex_js_tokens(source: str) -> list[_JsToken]:
             while j < n and (source[j].isalnum() or source[j] in (".", "_")):
                 j += 1
             tokens.append(_JsToken("NUMBER", source[i:j]))
+            last_paren_was_stmt_cond = False
             i = j
             continue
 
@@ -1016,10 +1106,12 @@ def _lex_js_tokens(source: str) -> list[_JsToken]:
         two = source[i:i + 2]
         if two in ("=>", "?.", "++", "--"):
             tokens.append(_JsToken("PUNCT", two))
+            last_paren_was_stmt_cond = False
             i += 2
             continue
 
         tokens.append(_JsToken("PUNCT", ch))
+        last_paren_was_stmt_cond = False
         i += 1
 
     return tokens
@@ -1033,15 +1125,20 @@ def _inspect_vitest_file(source: str) -> tuple[bool, list[str]]:
     tokens = _lex_js_tokens(source)
     n = len(tokens)
 
-    # Precompute matching `(` -> `)` indices.
+    # Precompute matching `(` -> `)` and `{` / `${` -> `}` indices.
     matching_paren: dict[int, int] = {}
+    matching_brace: dict[int, int] = {}
     paren_stack: list[int] = []
+    brace_stack: list[int] = []
     for idx, tok in enumerate(tokens):
         if tok.kind == "PUNCT" and tok.value == "(":
             paren_stack.append(idx)
         elif tok.kind == "PUNCT" and tok.value == ")" and paren_stack:
-            open_idx = paren_stack.pop()
-            matching_paren[open_idx] = idx
+            matching_paren[paren_stack.pop()] = idx
+        elif tok.kind == "PUNCT" and tok.value in ("{", "${"):
+            brace_stack.append(idx)
+        elif tok.kind == "PUNCT" and tok.value == "}" and brace_stack:
+            matching_brace[brace_stack.pop()] = idx
 
     def _is_standalone_call_ident(idx: int) -> bool:
         if idx == 0:
@@ -1061,24 +1158,72 @@ def _inspect_vitest_file(source: str) -> tuple[bool, list[str]]:
             return False
         return True
 
+    def _skip_ts_generics(pos: int) -> int:
+        """Advance past balanced TypeScript generic arguments `<...>` if present."""
+        if pos >= n or not (tokens[pos].kind == "PUNCT" and tokens[pos].value == "<"):
+            return pos
+        depth = 0
+        j = pos
+        while j < n:
+            t = tokens[j]
+            if t.kind == "PUNCT":
+                if t.value == "<":
+                    depth += 1
+                elif t.value == ">":
+                    depth -= 1
+                    if depth == 0:
+                        return j + 1
+                elif t.value == "(":
+                    close = matching_paren.get(j)
+                    if close is None:
+                        return pos
+                    j = close
+                elif t.value in ("{", "${"):
+                    close = matching_brace.get(j)
+                    if close is None:
+                        return pos
+                    j = close
+                elif t.value == ";":
+                    return pos
+            j += 1
+        return pos
+
+    def _consume_template_span(pos: int) -> tuple[list[str], bool, int]:
+        """Consume a template literal including balanced `${...}` expressions."""
+        parts: list[str] = []
+        saw_expr = False
+        j = pos
+        while j < n:
+            if tokens[j].kind == "TEMPLATE":
+                parts.append(tokens[j].value)
+                j += 1
+                if j < n and tokens[j].kind == "PUNCT" and tokens[j].value == "${":
+                    saw_expr = True
+                    close = matching_brace.get(j)
+                    if close is None:
+                        break
+                    j = close + 1
+                    continue
+                break
+            break
+        return parts, saw_expr, j
+
     def _advance_curried_call(pos: int) -> int | None:
+        pos = _skip_ts_generics(pos)
         if pos >= n:
             return None
         if tokens[pos].kind == "PUNCT" and tokens[pos].value == "(":
             close = matching_paren.get(pos)
             return None if close is None else close + 1
-        if tokens[pos].kind in ("STRING", "TEMPLATE"):
-            j = pos + 1
-            while j < n and (
-                tokens[j].kind == "TEMPLATE"
-                or (tokens[j].kind == "PUNCT" and tokens[j].value in ("${", "}"))
-            ):
-                j += 1
-            return j
+        if tokens[pos].kind == "STRING":
+            return pos + 1
+        if tokens[pos].kind == "TEMPLATE":
+            _parts, _saw, next_pos = _consume_template_span(pos)
+            return next_pos
         return None
 
     def _read_call_chain(idx: int) -> tuple[list[str], int | None]:
-        """Read chained `.mod` modifiers and curried args (e.g. `.skipIf(c).each([...])`) up to final `(`."""
+        """Read chained `.mod` modifiers and curried args (e.g. `.skipIf(c).each<T>([...])`) up to final `(`."""
         mods: list[str] = []
         pos = idx + 1
         while pos < n:
@@ -1093,6 +1238,7 @@ def _inspect_vitest_file(source: str) -> tuple[bool, list[str]]:
                     pos = nxt
                 continue
             break
+        pos = _skip_ts_generics(pos)
         if pos < n and tokens[pos].kind == "PUNCT" and tokens[pos].value == "(":
             return mods, pos
         return mods, None
@@ -1125,30 +1271,38 @@ def _inspect_vitest_file(source: str) -> tuple[bool, list[str]]:
             mods, call_open = _read_call_chain(i)
             if call_open is not None and all(m in _VITEST_ACTIVE_MODIFIERS for m in mods):
                 close = matching_paren.get(call_open)
-                # Extract first argument string title and require a comma
+                limit = close if close is not None else n
+                # Extract first argument string/template title and require a comma
                 # (a real test body argument, rejecting 1-arg stubs/helpers).
                 arg = call_open + 1
                 title_parts: list[str] = []
-                while arg < (close if close is not None else n):
+                saw_template_expr = False
+                while arg < limit:
                     t = tokens[arg]
-                    if t.kind in ("STRING", "TEMPLATE"):
+                    if t.kind == "STRING":
                         title_parts.append(t.value)
                         arg += 1
-                        if arg < n and tokens[arg].kind == "PUNCT" and tokens[arg].value == "+":
-                            arg += 1
-                            continue
+                    elif t.kind == "TEMPLATE":
+                        t_parts, t_expr, arg = _consume_template_span(arg)
+                        title_parts.extend(t_parts)
+                        saw_template_expr = saw_template_expr or t_expr
+                    else:
                         break
+                    if arg < limit and tokens[arg].kind == "PUNCT" and tokens[arg].value == "+":
+                        arg += 1
+                        continue
                     break
                 if (
-                    title_parts
-                    and arg < (close if close is not None else n)
+                    (title_parts or saw_template_expr)
+                    and arg < limit
                     and tokens[arg].kind == "PUNCT"
                     and tokens[arg].value == ","
                 ):
                     title = "".join(title_parts)
-                    if title.strip():
+                    if title.strip() or saw_template_expr:
                         has_active = True
-                        active_titles.append(title)
+                        if title.strip():
+                            active_titles.append(title)
         i += 1
 
     return has_active, active_titles
@@ -1455,6 +1609,26 @@ class ProductRulingsCitationsTest(unittest.TestCase):
             "PRODUCT_RULINGS.md has invalid ruling status or broken test citations:\n"
             + "\n".join(v.format() for v in report.violations),
         )
+
+    def test_every_real_web_test_file_matches_pattern_and_has_active_tests(self):
+        """Every real `web/src/**/*.test.*` file must match `_WEB_FILE_RE` and lex as active."""
+        web_src = REPO_ROOT / "web/src"
+        web_files = sorted(
+            p for p in web_src.rglob("*")
+            if p.is_file() and re.search(r"\.(?:test|spec)\.[tj]sx?$", p.name)
+        )
+        self.assertGreater(len(web_files), 0, "expected real web test files under web/src/")
+        unmatched = []
+        inactive = []
+        for path in web_files:
+            rel = path.relative_to(REPO_ROOT).as_posix()
+            if not _WEB_FILE_RE.fullmatch(rel):
+                unmatched.append(rel)
+            has_active, _titles = _inspect_vitest_file(path.read_text(encoding="utf-8"))
+            if not has_active:
+                inactive.append(rel)
+        self.assertEqual(unmatched, [], f"real web test files not matched by _WEB_FILE_RE: {unmatched}")
+        self.assertEqual(inactive, [], f"real web test files not recognized as active by lexer: {inactive}")
 
 
 class ProductRulingsCitationsSelfTest(unittest.TestCase):
@@ -2114,6 +2288,191 @@ class ProductRulingsCitationsSelfTest(unittest.TestCase):
                     ("ruling 71 (2026-12-01)", "malformed_symbol"),
                     ("ruling 72 (2026-12-01)", "empty_web_test_file"),
                     ("ruling 73 (2026-12-01)", "missing_test_file"),
+                ],
+            )
+
+    def test_r2_p0_dotted_web_filenames_matched_and_validated(self):
+        """Regression suite for R2 P0 dotted web test filenames."""
+        with self._make_repo() as td:
+            root = pathlib.Path(td)
+            (root / "web/src/ReportPage.appeal-notice.test.tsx").write_text(
+                "import { it, expect } from 'vitest'\n"
+                "it('renders appeal notice', () => { expect(true).toBe(true) })\n",
+                encoding="utf-8",
+            )
+            md_ok = (
+                "# Section\n\n"
+                "**ruling 701 (2026-12-01)**\n\n"
+                "kept by: web/src/ReportPage.appeal-notice.test.tsx\n"
+            )
+            self.assertEqual(self._validate(md_ok, root).violations, ())
+
+            md_bad = (
+                "# Section\n\n"
+                "**ruling 702 (2026-12-01)**\n\n"
+                "kept by: test_alpha.py; web/src/ReportPage.NONEXISTENT.test.tsx\n"
+            )
+            self.assertEqual(
+                [(v.ruling_id, v.code) for v in self._validate(md_bad, root).violations],
+                [("ruling 702 (2026-12-01)", "missing_test_file")],
+            )
+
+    def test_r2_p0_vitest_jsx_apostrophe_post_paren_regex_fails_runif_generics_and_templates(self):
+        """Regression suite for R2 P0 JS/TS lexer and Vitest scope-tracker defects."""
+        with self._make_repo() as td:
+            root = pathlib.Path(td)
+            (root / "web/src/console/JsxApostrophe.test.tsx").write_text(
+                "export const el = <p>Don't run this</p>\n"
+                "/* it('commented out after JSX apostrophe', () => {}) */\n",
+                encoding="utf-8",
+            )
+            (root / "web/src/console/PostParenRegex.test.tsx").write_text(
+                "if (true) /'/.test('a'); /* it('same-line commented fake', () => {}) */\n"
+                "if (true) /'/.test('b');\n"
+                "/* it('next-line commented fake', () => {}) */\n",
+                encoding="utf-8",
+            )
+            (root / "web/src/console/FailsRunIfSuite.test.tsx").write_text(
+                "import { describe, it } from 'vitest'\n"
+                "describe.fails('failing suite', () => {\n"
+                "  it('F-1 nested inside describe.fails', () => {})\n"
+                "})\n"
+                "describe.runIf(false)('conditional suite', () => {\n"
+                "  it('R-1 nested inside describe.runIf', () => {})\n"
+                "})\n",
+                encoding="utf-8",
+            )
+            (root / "web/src/console/GenericAndTaggedSkip.test.tsx").write_text(
+                "import { describe, it } from 'vitest'\n"
+                "const v = 1\n"
+                "describe.skip.each<number>([1, 2])('generic skip', () => {\n"
+                "  it('G-1 nested inside generic skip', () => {})\n"
+                "})\n"
+                "describe.skip.each`col\\n${v}`('tagged tpl skip', () => {\n"
+                "  it('T-1 nested inside tagged template skip', () => {})\n"
+                "})\n",
+                encoding="utf-8",
+            )
+            (root / "web/src/console/InterpolatedTitle.test.tsx").write_text(
+                "import { it, expect } from 'vitest'\n"
+                "const state = 'open'\n"
+                "it(`(R3-D1) ${state}`, async () => { expect(state).toBe('open') })\n",
+                encoding="utf-8",
+            )
+
+            md = (
+                "# Section\n\n"
+                "**ruling 710 (2026-12-01)**\n\n"
+                "kept by: web/src/console/JsxApostrophe.test.tsx\n\n"
+                "**ruling 711 (2026-12-01)**\n\n"
+                "kept by: web/src/console/PostParenRegex.test.tsx\n\n"
+                "**ruling 712 (2026-12-01)**\n\n"
+                "kept by: web/src/console/FailsRunIfSuite.test.tsx\n\n"
+                "**ruling 713 (2026-12-01)**\n\n"
+                "kept by: web/src/console/GenericAndTaggedSkip.test.tsx\n\n"
+                "**ruling 714 (2026-12-01)**\n\n"
+                "kept by: web/src/console/InterpolatedTitle.test.tsx `(R3-D1)`\n\n"
+                "**ruling 715 (2026-12-01)**\n\n"
+                "kept by: web/src/console/InterpolatedTitle.test.tsx `(R3-MISSING)`\n"
+            )
+            report = self._validate(md, root)
+            self.assertEqual(
+                [(v.ruling_id, v.code) for v in report.violations],
+                [
+                    ("ruling 710 (2026-12-01)", "empty_web_test_file"),
+                    ("ruling 711 (2026-12-01)", "empty_web_test_file"),
+                    ("ruling 712 (2026-12-01)", "empty_web_test_file"),
+                    ("ruling 713 (2026-12-01)", "empty_web_test_file"),
+                    ("ruling 715 (2026-12-01)", "missing_web_test_title"),
+                ],
+            )
+
+    def test_r2_p1_triple_colon_malformed_symbols_and_comma_chained_bare_symbols(self):
+        """Regression suite for R2 P1 malformed multi-colon symbols and bare comma-chained symbols."""
+        with self._make_repo() as td:
+            root = pathlib.Path(td)
+            md = (
+                "# Section\n\n"
+                "**ruling 720 (2026-12-01)**\n\n"
+                "kept by: test_alpha.py AlphaTest::test_one::EXTRA_GARBAGE\n\n"
+                "**ruling 721 (2026-12-01)**\n\n"
+                "kept by: test_alpha.py AlphaTest::test_one, AlphaTest::test_one::EXTRA_GARBAGE\n\n"
+                "**ruling 722 (2026-12-01)**\n\n"
+                "kept by: test_alpha.py, `AlphaTest::test_one::EXTRA_GARBAGE`\n\n"
+                "**ruling 723 (2026-12-01)**\n\n"
+                "kept by: test_alpha.py AlphaTest::test_one, test_DOES_NOT_EXIST, MissingClass\n"
+            )
+            report = self._validate(md, root)
+            self.assertEqual(
+                [(v.ruling_id, v.code) for v in report.violations],
+                [
+                    ("ruling 720 (2026-12-01)", "malformed_symbol"),
+                    ("ruling 721 (2026-12-01)", "malformed_symbol"),
+                    ("ruling 722 (2026-12-01)", "malformed_symbol"),
+                    ("ruling 723 (2026-12-01)", "missing_python_symbol"),
+                    ("ruling 723 (2026-12-01)", "missing_python_symbol"),
+                ],
+            )
+
+    def test_r2_p1_p2_expected_failure_not_bool_override_shadowing_and_numbered_headers(self):
+        """Regression suite for R2 P1 expectedFailure/xfail and R2 P2 override, UnaryOp Not, and numbered headers."""
+        with self._make_repo() as td:
+            root = pathlib.Path(td)
+            (root / "packages/spine/tests/test_xfail_only.py").write_text(
+                "import unittest\n\n"
+                "class XfailOnly(unittest.TestCase):\n"
+                "    @unittest.expectedFailure\n"
+                "    def test_known_broken(self):\n"
+                "        self.fail('broken')\n\n"
+                "    @unittest.skipIf(not False, 'negated constant')\n"
+                "    def test_negated_skip_if(self):\n"
+                "        pass\n\n"
+                "    @unittest.skipUnless(not True, 'negated unless')\n"
+                "    def test_negated_skip_unless(self):\n"
+                "        pass\n",
+                encoding="utf-8",
+            )
+            (root / "packages/spine/tests/test_xfail_mixed.py").write_text(
+                "import unittest\n\n"
+                "class MixedXfail(unittest.TestCase):\n"
+                "    def test_active(self):\n"
+                "        self.assertTrue(True)\n\n"
+                "    @unittest.expectedFailure\n"
+                "    def test_xf(self):\n"
+                "        self.fail('broken')\n",
+                encoding="utf-8",
+            )
+            (root / "packages/spine/tests/test_ovr.py").write_text(
+                "import unittest\n\n"
+                "class Mixin:\n"
+                "    def test_x(self):\n"
+                "        self.assertTrue(True)\n\n"
+                "class Sub(Mixin, unittest.TestCase):\n"
+                "    @unittest.skip('muted override')\n"
+                "    def test_x(self):\n"
+                "        pass\n",
+                encoding="utf-8",
+            )
+
+            md = (
+                "# Section\n\n"
+                "**ruling 730 (2026-12-01)**\n\n"
+                "kept by: test_xfail_only.py\n\n"
+                "**ruling 731 (2026-12-01)**\n\n"
+                "kept by: test_xfail_mixed.py MixedXfail::test_xf\n\n"
+                "**ruling 732 (2026-12-01)**\n\n"
+                "kept by: test_ovr.py\n\n"
+                "1. **ruling 733 (2026-12-01)**\n\n"
+                "Numbered-list ruling missing its status line.\n"
+            )
+            report = self._validate(md, root)
+            self.assertEqual(
+                [(v.ruling_id, v.code) for v in report.violations],
+                [
+                    ("ruling 730 (2026-12-01)", "empty_python_test_file"),
+                    ("ruling 731 (2026-12-01)", "skipped_python_test"),
+                    ("ruling 732 (2026-12-01)", "empty_python_test_file"),
+                    ("ruling 733 (2026-12-01)", "missing_status"),
                 ],
             )
 
