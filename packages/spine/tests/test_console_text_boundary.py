@@ -159,10 +159,17 @@ class TextBoundaryRoutes(unittest.TestCase):
                  "evidence": "functional test by the maintainer, record "
                              "FS-0001"})
 
+    def _ensure_open_freeze(self):
+        posture = self.client.get("/api/console/send-posture")
+        if posture.status_code == 200 and posture.json().get("frozen_for_campus"):
+            self.client.post(
+                "/api/console/send-posture/freeze/lift",
+                json={"reason": "reopening for the witness",
+                      "freeze_episode": posture.json()["campus_episode"]})
+
     def _freeze(self):
         # Open the switch first; a 409 here only means it already was.
-        self.client.post("/api/console/send-posture/freeze/lift",
-                         json={"reason": "reopening for the witness"})
+        self._ensure_open_freeze()
         return ("/api/console/send-posture/freeze",
                 {"reason": "a drill: sends stop while the witness runs"})
 
@@ -233,9 +240,8 @@ class TextBoundaryRoutes(unittest.TestCase):
         correction = self._q("SELECT event_id FROM spine.events WHERE "
                              "tenant_id = %s AND card_id = %s AND literal = "
                              "'correction.issued'", T, card)[0][0]
-        # The sweep below leaves the switch thrown; a 409 here means open.
-        self.client.post("/api/console/send-posture/freeze/lift",
-                         json={"reason": "reopening for the witness"})
+        # The sweep below leaves the switch thrown; open it if frozen.
+        self._ensure_open_freeze()
         with self.assertLogs(level="DEBUG") as logs:
             logging.getLogger(__name__).debug("probe")
             r = self.client.post(

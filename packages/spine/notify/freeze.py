@@ -27,13 +27,57 @@ the flip cannot happen otherwise. The log is INSERT-only (0083) —
 unfreezing is a new episode, never an erasure.
 """
 from __future__ import annotations
+from datetime import datetime
 import json
 
 from packages.spine.reasons import has_visible_character
 
 
+class StaleFreezeLift(Exception):
+    """A lift named an earlier freeze episode; another freeze now stands.
+
+    Issue #1180 (founder ruling 2026-12-01, "Refuse the lift, never the stop"):
+    refused atomically under row lock so a colleague's newer stop is never
+    lifted with a reason typed for an earlier one.
+    """
+
+    def __init__(self, *, episode_id: str, thrown_by: str, reason: str,
+                 at: datetime):
+        self.episode_id = episode_id
+        self.thrown_by = thrown_by
+        self.reason = reason
+        self.at = at
+        super().__init__(
+            f"another freeze now stands ({thrown_by} at {at.isoformat()})")
+
+
+class FreezeAlreadyAtState(Exception):
+    """The campus switch is already in the requested position under lock."""
+
+    def __init__(self, *, frozen: bool, thrown_by: str | None = None,
+                 reason: str | None = None, at: datetime | None = None):
+        self.frozen = frozen
+        self.thrown_by = thrown_by
+        self.reason = reason
+        self.at = at
+        super().__init__("this campus switch is already in that state")
+
+
+class FreezeReasonReviewError(Exception):
+    """A confirmation or replacement of a freeze reason cannot be recorded."""
+
+    def __init__(self, detail: str, *, standing_freeze: dict | None = None):
+        self.detail = detail
+        self.standing_freeze = standing_freeze
+        super().__init__(detail)
+
+
 def set_freeze(conn, *, actor_ref: str, reason: str, frozen: bool,
-               tenant_id: str | None = None) -> None:
+               tenant_id: str | None = None,
+               expected_episode_id: str | None = None,
+               seen_episode_id: str | None = None,
+               check_seen_episode: bool = False,
+               situation_changed: bool = False) -> None:
     """Throw or lift a send freeze, attributably. Global when
     `tenant_id` is None. Refuses an unnamed actor or an empty reason —
     'a named human always in the loop' applies most exactly here, and
@@ -68,12 +112,71 @@ def set_freeze(conn, *, actor_ref: str, reason: str, frozen: bool,
         raise ValueError("a freeze needs a named human and a reason — "
                          "the gravest switch is never anonymous")
     with conn.transaction(), conn.cursor() as cur:
+        if tenant_id is not None:
+            if not frozen and expected_episode_id is not None:
+                # Issue #1180 (lift half): lock the campus switch row and check
+                # the standing freeze episode atomically before moving it.
+                cur.execute(
+                    "SELECT frozen, thrown_by, reason, updated_at "
+                    "FROM spine.tenant_send_freeze "
+                    "WHERE tenant_id = %s FOR UPDATE",
+                    (tenant_id,))
+                row = cur.fetchone()
+                if not row or not row[0]:
+                    raise FreezeAlreadyAtState(frozen=False)
+                cur.execute(
+                    "SELECT e.episode_id::text, e.actor_ref, "
+                    "       COALESCE(CASE WHEN r.decision = 'replaced' "
+                    "                     THEN r.reason END, e.reason), "
+                    "       e.at "
+                    "FROM spine.send_freeze_episodes e "
+                    "LEFT JOIN spine.send_freeze_reason_reviews r "
+                    "  ON r.tenant_id = e.tenant_id "
+                    " AND r.episode_id = e.episode_id "
+                    "WHERE e.scope = 'tenant' AND e.tenant_id = %s "
+                    "  AND e.action = 'frozen' "
+                    "ORDER BY e.episode_seq DESC LIMIT 1",
+                    (tenant_id,))
+                standing = cur.fetchone()
+                if standing is None:
+                    raise StaleFreezeLift(
+                        episode_id="", thrown_by=row[1],
+                        reason=row[2], at=row[3])
+                if standing[0] != str(expected_episode_id):
+                    raise StaleFreezeLift(
+                        episode_id=standing[0], thrown_by=standing[1],
+                        reason=standing[2], at=standing[3])
+            elif frozen and check_seen_episode:
+                # Issue #1180 (stop half): NEVER refuse a stale stop. Lock the
+                # campus switch row (if present) so the staleness check is
+                # atomic with the throw, then stamp situation_changed=true when
+                # any newer campus freeze/lift occurred after seen_episode_id.
+                cur.execute(
+                    "SELECT frozen FROM spine.tenant_send_freeze "
+                    "WHERE tenant_id = %s FOR UPDATE",
+                    (tenant_id,))
+                cur.execute(
+                    "SELECT episode_id::text "
+                    "FROM spine.send_freeze_episodes "
+                    "WHERE scope = 'tenant' AND tenant_id = %s "
+                    "ORDER BY episode_seq DESC LIMIT 1",
+                    (tenant_id,))
+                latest = cur.fetchone()
+                latest_id = latest[0] if latest else None
+                expected_seen = (str(seen_episode_id)
+                                 if seen_episode_id is not None else None)
+                if latest_id != expected_seen:
+                    situation_changed = True
         # LOCAL: the name governs this flip and dies with the
         # transaction, so the next statement on this connection cannot
         # ride a name it never gave.
-        cur.execute("SELECT set_config('app.freeze_actor', %s, true),"
-                    " set_config('app.freeze_reason', %s, true)",
-                    (actor_ref, reason))
+        cur.execute(
+            "SELECT set_config('app.freeze_actor', %s, true),"
+            " set_config('app.freeze_reason', %s, true),"
+            " set_config('app.freeze_situation_changed', %s, true)",
+            (actor_ref, reason,
+             "true" if (frozen and tenant_id is not None
+                        and situation_changed) else "false"))
         if tenant_id is None:
             # version/updated_at are 0068's `send_policy_bump` trigger's
             # to write on both tables — a writer that also wrote them was
@@ -103,6 +206,84 @@ def set_freeze(conn, *, actor_ref: str, reason: str, frozen: bool,
                 " thrown_by, reason) VALUES (%s, %s, %s, %s) ON CONFLICT "
                 "(tenant_id) DO UPDATE SET frozen = EXCLUDED.frozen",
                 (tenant_id, frozen, actor_ref, reason))
+
+
+def review_freeze_reason(conn, *, tenant_id: str, actor_ref: str,
+                         episode_id: str, decision: str,
+                         reason: str | None = None) -> None:
+    """Append-only confirmation or replacement of a stale-situation freeze's
+    reason (issue #1180, founder ruling 2026-12-01).
+
+    Locks the campus switch row, verifies the named episode is the currently
+    standing campus freeze and was recorded with `situation_changed = true`
+    without an existing review, and inserts one immutable row into
+    `spine.send_freeze_reason_reviews`. Never unfreezes the campus.
+    """
+    if not has_visible_character(actor_ref):
+        raise ValueError("a freeze reason review needs a named human")
+    if decision not in ("confirmed", "replaced"):
+        raise ValueError(f"unknown freeze reason review decision: {decision!r}")
+    if decision == "replaced" and (reason is None
+                                   or not has_visible_character(reason)):
+        raise ValueError("replacing a freeze reason needs a stated reason")
+    with conn.transaction(), conn.cursor() as cur:
+        cur.execute(
+            "SELECT frozen FROM spine.tenant_send_freeze "
+            "WHERE tenant_id = %s FOR UPDATE",
+            (tenant_id,))
+        row = cur.fetchone()
+        if not row or not row[0]:
+            raise FreezeReasonReviewError(
+                "this campus's sends are NOT frozen — there is no standing "
+                "freeze whose reason can be confirmed or replaced.")
+        cur.execute(
+            "SELECT e.episode_id::text, e.actor_ref, e.reason, e.at, "
+            "       e.situation_changed, r.decision, r.reason "
+            "FROM spine.send_freeze_episodes e "
+            "LEFT JOIN spine.send_freeze_reason_reviews r "
+            "  ON r.tenant_id = e.tenant_id AND r.episode_id = e.episode_id "
+            "WHERE e.scope = 'tenant' AND e.tenant_id = %s "
+            "  AND e.action = 'frozen' "
+            "ORDER BY e.episode_seq DESC LIMIT 1",
+            (tenant_id,))
+        standing = cur.fetchone()
+        if standing is None:
+            raise FreezeReasonReviewError(
+                "the standing freeze has no recorded episode to confirm or "
+                "replace.")
+        (ep_id, ep_actor, ep_reason, ep_at,
+         ep_changed, existing_decision, existing_reason) = standing
+        if ep_id != str(episode_id):
+            active_reason = (existing_reason
+                             if existing_decision == "replaced"
+                             else ep_reason)
+            raise FreezeReasonReviewError(
+                "another freeze now stands — this review named an earlier "
+                f"freeze. {ep_actor!r} stopped this campus at "
+                f"{ep_at.isoformat()} for the recorded reason "
+                f"{active_reason!r}. Nothing changed and sending stays "
+                "stopped.",
+                standing_freeze={
+                    "episode_id": ep_id,
+                    "thrown_by": ep_actor,
+                    "reason": active_reason,
+                    "at": ep_at.isoformat(),
+                })
+        if not ep_changed:
+            raise FreezeReasonReviewError(
+                "the standing freeze's reason was not marked as typed before "
+                "a situation change — there is no pending confirmation for "
+                "this freeze.")
+        if existing_decision is not None:
+            raise FreezeReasonReviewError(
+                "the standing freeze's reason has already been confirmed or "
+                "replaced. Nothing changed and sending stays stopped.")
+        recorded_reason = ep_reason if decision == "confirmed" else reason
+        cur.execute(
+            "INSERT INTO spine.send_freeze_reason_reviews "
+            "(tenant_id, episode_id, decision, actor_ref, reason) "
+            "VALUES (%s, %s, %s, %s, %s)",
+            (tenant_id, ep_id, decision, actor_ref, recorded_reason))
 
 
 def send_frozen(cur, tenant_id: str) -> tuple[bool, bool]:

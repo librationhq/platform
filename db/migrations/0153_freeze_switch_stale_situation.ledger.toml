@@ -1,0 +1,12 @@
+# Issue #1180 ("Refuse the lift, never the stop", founder ruling of 1 Dec 2026):
+# 0153 adds spine.send_freeze_episodes.situation_changed with one ENABLE ALWAYS
+# BEFORE INSERT trigger reading transaction-local app.freeze_situation_changed
+# (leaving all 0083 immutability guards untouched), adds UNIQUE (tenant_id,
+# episode_id) for the composite foreign key, and adds the append-only table
+# spine.send_freeze_reason_reviews with FORCE RLS (one ENABLE) and two ENABLE
+# ALWAYS immutability triggers refusing UPDATE, DELETE, and TRUNCATE. It
+# removes, replaces, weakens and gives no privilege on anything; spine_app
+# reaches the new table and sequence through 0116's default privileges.
+weakenings = []
+always_triggers = 3
+enable_rls = 1

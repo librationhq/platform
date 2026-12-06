@@ -121,12 +121,17 @@ _FENCE = (
 #: Inside one transaction the clock is a constant and this key is the whole
 #: answer.
 _EPISODE = """
-SELECT actor_ref, reason, at
-FROM spine.send_freeze_episodes
-WHERE scope = %(s)s
-  AND action = 'frozen'
-  AND (%(s)s = 'global' OR tenant_id = %(t)s)
-ORDER BY at DESC, episode_seq DESC
+SELECT e.actor_ref,
+       CASE WHEN e.scope = 'tenant' AND r.decision = 'replaced'
+            THEN r.reason ELSE e.reason END,
+       e.at
+FROM spine.send_freeze_episodes e
+LEFT JOIN spine.send_freeze_reason_reviews r
+  ON r.tenant_id = e.tenant_id AND r.episode_id = e.episode_id
+WHERE e.scope = %(s)s
+  AND e.action = 'frozen'
+  AND (%(s)s = 'global' OR e.tenant_id = %(t)s)
+ORDER BY e.at DESC, e.episode_seq DESC
 LIMIT 1
 """
 # ponytail: still no index, and 0083's own note is why — an episode is written
@@ -155,12 +160,24 @@ LIMIT 1
 #: sequence is global across campuses (0093), so serving it would tell a
 #: campus's seats how many switch writes the rest of the platform made.
 _CAMPUS_EPISODE = """
-SELECT episode_id::text
-FROM spine.send_freeze_episodes
-WHERE scope = 'tenant' AND tenant_id = %(t)s AND action = %(a)s
-ORDER BY episode_seq DESC
+SELECT e.episode_id::text,
+       e.situation_changed,
+       r.decision
+FROM spine.send_freeze_episodes e
+LEFT JOIN spine.send_freeze_reason_reviews r
+  ON r.tenant_id = e.tenant_id AND r.episode_id = e.episode_id
+WHERE e.scope = 'tenant' AND e.tenant_id = %(t)s AND e.action = %(a)s
+ORDER BY e.episode_seq DESC
 LIMIT 1
 """
+
+#: DRAFT — issue #1180 (founder ruling 2026-12-01, "Refuse the lift, never the
+#: stop"): sentence returned on `SendPosture.situation_notice` while a stale
+#: stop's confirmation or replacement is pending.
+_SITUATION_CHANGED_NOTICE = (
+    "The situation changed since your reason was typed; sending is stopped. "
+    "Confirm your reason or replace it."
+)
 
 
 class SendPosture(BaseModel):
@@ -243,6 +260,18 @@ class SendPosture(BaseModel):
     #: no human and no reason: nothing renders it.
     campus_episode: str | None = None
 
+    #: Issue #1180 (founder ruling 2026-12-01, "Refuse the lift, never the
+    #: stop"): true while `frozen_for_campus` and the standing campus freeze
+    #: episode was recorded after an intervening campus freeze/lift occurred
+    #: since the operator's screen mounted.
+    situation_changed: bool = False
+    #: True while `situation_changed` is true and no operator confirmation or
+    #: replacement has yet been recorded in `spine.send_freeze_reason_reviews`.
+    reason_confirmation_pending: bool = False
+    #: Server-supplied prompt sentence while `reason_confirmation_pending` is
+    #: true; `None` otherwise.
+    situation_notice: str | None = None
+
 
 def read_send_posture(conn, *, tenant_id: str) -> SendPosture:
     """The `Sends` row's whole truth. Read-only; opens no transaction."""
@@ -266,6 +295,8 @@ def read_send_posture(conn, *, tenant_id: str) -> SendPosture:
             "t": tenant_id,
             "a": "frozen" if frozen_for_campus else "unfrozen"})
         episode = cur.fetchone()
+        sit_changed = bool(frozen_for_campus and episode and episode[1])
+        pending = bool(sit_changed and episode[2] is None)
         posture = SendPosture(
             sends_open=not frozen_globally and not frozen_for_campus,
             frozen_globally=frozen_globally,
@@ -279,7 +310,10 @@ def read_send_posture(conn, *, tenant_id: str) -> SendPosture:
             # sentence, *no heartbeat recorded*, which is the safe direction
             # in both worlds.
             last_beat_at=beat[0] if beat else None,
-            campus_episode=episode[0] if episode else None)
+            campus_episode=episode[0] if episode else None,
+            situation_changed=sit_changed,
+            reason_confirmation_pending=pending,
+            situation_notice=_SITUATION_CHANGED_NOTICE if pending else None)
         if posture.sends_open:
             # No episode is SHOWN when sends are open, deliberately: the
             # last freeze that was LIFTED is history, and showing its human,

@@ -458,6 +458,25 @@ type SendPosture = {
   at: string | null
   last_beat_at: string | null
   campus_episode: string | null
+  situation_changed?: boolean
+  reason_confirmation_pending?: boolean
+  situation_notice?: string | null
+}
+
+// DRAFT — issue 1180 (founder ruling 2026-12-01, "Refuse the lift, never the
+// stop"; awaiting founder wording sitting; SHELL_DOCKET in
+// test_console_panel_sentences.py pins static JSX strings on this file).
+function freezeReviewCopy() {
+  return {
+    notice: 'The situation changed since your reason was typed; sending is '
+      + 'stopped. Confirm your reason or replace it.',
+    confirm: 'Confirm reason',
+    replace: 'Replace reason',
+    label: 'Replacement reason, in your words',
+    confirming: 'Confirming…',
+    replacing: 'Replacing…',
+    staleLift: 'Another freeze now stands; sending stays stopped.',
+  }
 }
 
 /** HOW LONG THIS CAMPUS HAS BEEN STOPPED — the `time` in the founder's R2
@@ -552,14 +571,30 @@ function FreezeSwitch(
   // expected failure in the tests: its cure is an act that names its
   // episode, which is the founder's to decide.
   const answer = useAct(setReason)
+  const reviewAnswer = useAct()
+  const read = useConsoleRead()
   const route = throwing
     ? '/api/console/send-posture/freeze'
     : '/api/console/send-posture/freeze/lift'
+  const reviewRoute = '/api/console/send-posture/freeze/reason'
   // in flight is the seat's, not this mount's (issue 941, slice 0)
   const [sending, once] = useInFlight(route)
+  const [reviewing, onceReview] = useInFlight(reviewRoute)
   const [holding, setHolding] = useState(false)
   const [refused, setRefused] = useState<string | null>(null)
+  const [replacement, setReplacement] = useState('')
+  const [replacing, setReplacing] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const copy = freezeReviewCopy()
+  const needsReview = posture.frozen_for_campus
+    && Boolean(posture.situation_changed)
+    && posture.reason_confirmation_pending !== false
+
+  useEffect(() => {
+    setReplacement('')
+    setReplacing(false)
+  }, [posture.campus_episode])
 
   const ready = hasVisibleCharacter(reason) && !sending
   const stop = useCallback(() => {
@@ -574,34 +609,105 @@ function FreezeSwitch(
     await once(throwSwitch)
   }
 
+  async function postFreeze(
+    url: string,
+    payload: Record<string, unknown>,
+    wrap: (r: Response) => Response,
+  ): Promise<SendPosture> {
+    const r = wrap(await fetch(
+      url,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        // THE BODY NEVER CARRIES AN ACTOR. The server FORBIDS one
+        // (`FreezeIn` / `LiftIn` / `FreezeReasonIn`, extra=forbid) — the name
+        // comes from the session or the request is refused.
+        body: JSON.stringify(payload),
+      },
+    ))
+    if (!r.ok) {
+      const body = await r.json().catch(() => null)
+      if (r.status === 409 && body && body.posture) {
+        onMoved(body.posture as SendPosture)
+      }
+      const detail = typeof body?.detail === 'string' ? body.detail : null
+      // The server's own sentence, never narrowed (§7.3: mark + reason) — a
+      // 409 telling this operator that a colleague already stopped the
+      // campus, and why, is the most useful thing this surface can say.
+      throw new Error(detail || `the switch was refused (${r.status})`)
+    }
+    return (await r.json()) as SendPosture
+  }
+
   async function throwSwitch() {
     setRefused(null)
     try {
-      const r = answer(await fetch(
-        route,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          // THE BODY CARRIES A REASON AND NOTHING ELSE. There is no actor
-          // field here and the server FORBIDS one (`FreezeIn`, extra=forbid)
-          // — the name comes from the session or the request is refused.
-          body: JSON.stringify({ reason }),
-        },
-      ))
-      if (!r.ok) {
-        const body = await r.json().catch(() => null)
-        const detail = typeof body?.detail === 'string' ? body.detail : null
-        // The server's own sentence, never narrowed (§7.3: mark + reason) — a
-        // 409 telling this operator that a colleague already stopped the
-        // campus, and why, is the most useful thing this surface can say.
-        throw new Error(detail || `the switch was refused (${r.status})`)
+      if (!throwing) {
+        // Issue 1180 (lift half): before sending a lift, re-read posture so a
+        // lift typed for an earlier freeze is never sent once another stands.
+        // The server ALSO verifies `freeze_episode` atomically under row lock.
+        const freshRes = await read('/api/console/send-posture').catch(() => null)
+        if (freshRes && freshRes.ok) {
+          const fresh = (await freshRes.json().catch(() => null)) as SendPosture | null
+          if (
+            fresh
+            && (!fresh.frozen_for_campus
+              || (posture.campus_episode
+                && fresh.campus_episode !== posture.campus_episode))
+          ) {
+            onMoved(fresh)
+            setUncovered(false)
+            const msg = fresh.frozen_for_campus && fresh.thrown_by && fresh.reason
+              ? `${copy.staleLift} ${fresh.thrown_by}: ${fresh.reason}`
+              : copy.staleLift
+            setRefused(msg)
+            return
+          }
+        }
       }
+      const payload = throwing
+        ? { reason, seen_episode: posture.campus_episode || null }
+        : { reason, freeze_episode: posture.campus_episode }
       // **THE ACT'S ANSWER IS THE RAIL'S OWN READ** (the route returns
       // `read_send_posture`), so the standing row above updates from the
       // server's reading and never from an assumption made here about what
       // the act must have done.
-      onMoved((await r.json()) as SendPosture)
+      onMoved(await postFreeze(route, payload, answer))
       setUncovered(false)
+    } catch (err) {
+      setRefused((err as Error).message)
+    }
+  }
+
+  async function confirmReason() {
+    setRefused(null)
+    try {
+      const next = await postFreeze(
+        reviewRoute,
+        { freeze_episode: posture.campus_episode, decision: 'confirmed' },
+        reviewAnswer,
+      )
+      onMoved(next)
+    } catch (err) {
+      setRefused((err as Error).message)
+    }
+  }
+
+  async function replaceReason() {
+    setRefused(null)
+    try {
+      const next = await postFreeze(
+        reviewRoute,
+        {
+          freeze_episode: posture.campus_episode,
+          decision: 'replaced',
+          reason: replacement,
+        },
+        reviewAnswer,
+      )
+      onMoved(next)
+      setReplacement('')
+      setReplacing(false)
     } catch (err) {
       setRefused((err as Error).message)
     }
@@ -720,6 +826,56 @@ function FreezeSwitch(
               />
             </button>
           </div>
+        </div>
+      )}
+      {needsReview && (
+        <div className="freezereview">
+          <p className="refused" role="status">
+            {posture.situation_notice || copy.notice}
+          </p>
+          {!replacing ? (
+            <div className="actrow">
+              <button
+                type="button"
+                className="ghost"
+                disabled={reviewing}
+                onClick={() => onceReview(confirmReason)}
+              >
+                {reviewing ? copy.confirming : copy.confirm}
+              </button>
+              <button
+                type="button"
+                className="ghost"
+                disabled={reviewing}
+                onClick={() => setReplacing(true)}
+              >
+                {copy.replace}
+              </button>
+            </div>
+          ) : (
+            <div className="freezeface">
+              <label className="reasonlabel" htmlFor="freeze-replace-reason">
+                {copy.label}
+              </label>
+              <input
+                id="freeze-replace-reason"
+                className="reasonin"
+                value={replacement}
+                disabled={reviewing}
+                onChange={(e) => setReplacement(e.target.value)}
+              />
+              <div className="actrow">
+                <button
+                  type="button"
+                  className="fill"
+                  disabled={reviewing || !hasVisibleCharacter(replacement)}
+                  onClick={() => onceReview(replaceReason)}
+                >
+                  {reviewing ? copy.replacing : copy.replace}
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
       {refused && (

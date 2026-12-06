@@ -1066,8 +1066,8 @@ describe('issue 941 slice 0b — P11: a freeze reason belongs to the episode it 
     expectArmed(c, throwing, 'every switch open, her campus still in the same open period')
   }, 30000)
 
-  it('the campus episode is a key and nothing more: never shown to her, never sent '
-     + 'in her act', async () => {
+  it('the campus episode is never shown to her, and is named on her lift so another freeze '
+     + 'cannot be lifted by mistake', async () => {
     const w = world()
     w.reads.posture = FREEZE_ONE
     w.answer = (url) => url.endsWith('/freeze/lift') ? [OPEN_AFTER_HER_LIFT, 200] : [{}, 200]
@@ -1081,31 +1081,45 @@ describe('issue 941 slice 0b — P11: a freeze reason belongs to the episode it 
       .toBe('Lift the cover'))
     lifted(c)
     expect(shown(), 'the campus episode is shown beside the throw').toEqual([])
-    expect(JSON.parse(w.posts[0].body), 'her lift carries more than her reason')
-      .toEqual({ reason: typed(lifting)[0] })
+    expect(JSON.parse(w.posts[0].body), 'her lift must name the freeze episode it was typed for')
+      .toEqual({ reason: typed(lifting)[0], freeze_episode: FREEZE_ONE.campus_episode })
   }, 30000)
 
-  // A LIMIT, NOT CURED HERE: the mounted switch keys her words by the read it
-  // mounted with and does not read again before the lift is sent, so a lift
-  // she typed for freeze one is sent while freeze two stands. Its cure is
-  // the founder's: a lift that names its episode, refused by the server when
-  // another stands, narrows R2's lift.
-  // EXPECTED_FAILURE: issue 1180, console freeze lift names its episode (a lift carries the campus episode its reason was typed for, and the server refuses it when another stands: a narrowing of R2's lift, for the founder)
-  // EXPECTED_FAILURE_PATH: web/src/console/ConsoleShell.tsx
-  // EXPECTED_FAILURE_PATH: packages/spine/api/console_api.py
-  it.fails('on one mount, a lift reason typed while freeze one stood is not sent once freeze '
+  // Issue 1180 (founder ruling 2026-12-01, "Refuse the lift, never the stop"):
+  // on one mount, a lift typed while freeze one stood is never sent once
+  // freeze two stands in its place — the switch refreshes to freeze two and
+  // leaves sending stopped.
+  it('on one mount, a lift reason typed while freeze one stood is not sent once freeze '
      + 'two stands in its place', async () => {
     const w = world()
     w.reads.posture = FREEZE_ONE
     w.answer = (url) => url.endsWith('/freeze/lift') ? [OPEN_AFTER_HER_LIFT, 200] : [{}, 200]
     const c = await open()
     fill(c, lifting)
-    // a colleague lifts freeze one and another throws freeze two; this
-    // mounted switch does not read again
+    // a colleague lifts freeze one and another throws freeze two
     w.reads.posture = FREEZE_TWO
     fireEvent.pointerDown(lifting.button(c))
     await act(async () => { await outlast(FREEZE_HOLD_MS) })
     expect(sent(w, lifting),
       'her reason for lifting freeze one was sent as the lift of freeze two').toBe(0)
+    await waitFor(() => expect(c.querySelector('.rail')!.textContent)
+      .toContain(FREEZE_TWO.reason!))
+  }, 30000)
+
+  it('on a raced lift, a server 409 naming freeze two refreshes the rail and shows the newer '
+     + 'freeze and its reason', async () => {
+    const w = world()
+    w.reads.posture = FREEZE_ONE
+    const detail = `another freeze now stands — '${FREEZE_TWO.thrown_by}' stopped this campus `
+      + `for the recorded reason '${FREEZE_TWO.reason}'`
+    w.answer = (url) => url.endsWith('/freeze/lift')
+      ? [{ detail, posture: FREEZE_TWO }, 409]
+      : [{}, 200]
+    const c = await open()
+    fill(c, lifting)
+    await press(c, lifting, w)
+    await waitFor(() => expect(c.querySelector('.freezebox .refused')?.textContent)
+      .toContain(FREEZE_TWO.reason!))
+    expect(c.querySelector('.rail')!.textContent).toContain(FREEZE_TWO.reason!)
   }, 30000)
 })

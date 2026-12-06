@@ -40,6 +40,8 @@ import os
 import pathlib
 import re
 import sys
+import threading
+import time
 import unittest
 import uuid
 from unittest import mock
@@ -49,11 +51,13 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine.api.console_api import (  # noqa: E402
-    FreezeIn, console_lift_freeze, console_throw_freeze)
+    FreezeIn, FreezeReasonIn, LiftIn, console_lift_freeze,
+    console_review_freeze_reason, console_throw_freeze)
 from packages.spine.api.session import require_operator  # noqa: E402
 from packages.spine.console.posture import read_send_posture  # noqa: E402
 from packages.spine.notify.dispatch import EpochStale  # noqa: E402
-from packages.spine.notify.freeze import set_freeze  # noqa: E402
+from packages.spine.notify.freeze import (  # noqa: E402
+    StaleFreezeLift, set_freeze)
 from packages.spine.notify.send import _move  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 
@@ -116,6 +120,10 @@ class FreezeRoute(unittest.TestCase):
 
     def _lift(self, **body):
         return self.client.post("/api/console/send-posture/freeze/lift",
+                                json=body)
+
+    def _review_reason(self, **body):
+        return self.client.post("/api/console/send-posture/freeze/reason",
                                 json=body)
 
     def _switch(self):
@@ -247,9 +255,10 @@ class FreezeRoute(unittest.TestCase):
         in the log afterwards, in order, each with its own human and reason."""
         before = len(self._episodes())
         self.assertEqual(self._sign_in().status_code, 200)
-        self.assertEqual(self._throw(reason="water main, west quad")
-                         .status_code, 200)
-        r = self._lift(reason="the main is capped and the crews are clear")
+        thrown = self._throw(reason="water main, west quad")
+        self.assertEqual(thrown.status_code, 200)
+        r = self._lift(reason="the main is capped and the crews are clear",
+                       freeze_episode=thrown.json()["campus_episode"])
         self.assertEqual(r.status_code, 200, r.text)
 
         self.assertFalse(self._switch()[0], "the switch did not lift")
@@ -272,8 +281,8 @@ class FreezeRoute(unittest.TestCase):
         here is a report about a switch nothing reads."""
         card, delivery = self._queued_delivery()
         self.assertEqual(self._sign_in().status_code, 200)
-        self.assertEqual(self._throw(reason="stop everything now")
-                         .status_code, 200)
+        thrown = self._throw(reason="stop everything now")
+        self.assertEqual(thrown.status_code, 200)
 
         with self.assertRaises(EpochStale) as caught:
             self._drive_one_send(card, delivery)
@@ -281,8 +290,10 @@ class FreezeRoute(unittest.TestCase):
         self.assertEqual(self._state_of(delivery), "queued",
                          "the fence let the row move under a live freeze")
 
-        self.assertEqual(self._lift(reason="the hazard is cleared")
-                         .status_code, 200)
+        self.assertEqual(
+            self._lift(reason="the hazard is cleared",
+                       freeze_episode=thrown.json()["campus_episode"])
+            .status_code, 200)
         self._drive_one_send(card, delivery)
         self.assertEqual(self._state_of(delivery), "sending",
                          "the lift did not re-open the fence — the switch "
@@ -298,8 +309,14 @@ class FreezeRoute(unittest.TestCase):
         because a route that merely happens to 401 today could be un-guarded
         by an edit no behavioural test would catch."""
         before = len(self._episodes())
-        for post in (self._throw, self._lift):
-            r = post(reason="no session")
+        for post, body in (
+            (self._throw, {"reason": "no session"}),
+            (self._lift, {"reason": "no session",
+                          "freeze_episode": str(uuid.uuid4())}),
+            (self._review_reason, {"freeze_episode": str(uuid.uuid4()),
+                                   "decision": "confirmed"}),
+        ):
+            r = post(**body)
             self.assertEqual(r.status_code, 401, r.text)
             self.assertNotIn(SEAT, r.text)
             self.assertNotIn(OTHER_SEAT, r.text)
@@ -308,7 +325,8 @@ class FreezeRoute(unittest.TestCase):
         self.assertEqual(len(self._episodes()), before,
                          "a refused, unwitnessed throw wrote an episode")
 
-        for handler in (console_throw_freeze, console_lift_freeze):
+        for handler in (console_throw_freeze, console_lift_freeze,
+                        console_review_freeze_reason):
             sig = inspect.signature(handler)
             self.assertIs(sig.parameters["operator"].default.dependency,
                           require_operator,
@@ -318,9 +336,11 @@ class FreezeRoute(unittest.TestCase):
                 [p for p in sig.parameters if "actor" in p or "thrower" in p],
                 [], "the handler has a parameter a caller could bind an "
                     "actor to")
-        self.assertEqual(FreezeIn.model_config.get("extra"), "forbid",
-                         "the freeze body does not FORBID extras — a smuggled "
-                         "actor would be silently dropped")
+        for model in (FreezeIn, LiftIn, FreezeReasonIn):
+            self.assertEqual(
+                model.model_config.get("extra"), "forbid",
+                f"{model.__name__} does not FORBID extras — a smuggled "
+                "actor would be silently dropped")
 
     def test_a_body_that_NAMES_A_THROWER_is_REFUSED_not_reinterpreted(self):
         """The house posture on every act whose whole point is WHO did it
@@ -349,9 +369,12 @@ class FreezeRoute(unittest.TestCase):
         self.assertEqual(len(self._episodes()), before,
                          "a refused throw wrote an episode")
 
-        self.assertEqual(self._throw(reason="a real reason").status_code, 200)
+        thrown = self._throw(reason="a real reason")
+        self.assertEqual(thrown.status_code, 200)
+        ep = thrown.json()["campus_episode"]
         for reason in ("", "   "):
-            self.assertEqual(self._lift(reason=reason).status_code, 422)
+            self.assertEqual(
+                self._lift(reason=reason, freeze_episode=ep).status_code, 422)
         self.assertTrue(self._switch()[0], "a refused lift moved the switch")
 
     def test_a_reason_the_SCHEMA_would_refuse_is_refused_AT_THE_EDGE(self):
@@ -483,7 +506,8 @@ class FreezeRoute(unittest.TestCase):
         true thing and stops."""
         before = len(self._episodes())
         self.assertEqual(self._sign_in().status_code, 200)
-        r = self._lift(reason="lifting a switch nobody threw")
+        r = self._lift(reason="lifting a switch nobody threw",
+                       freeze_episode=str(uuid.uuid4()))
         self.assertEqual(r.status_code, 409, r.text)
         self.assertNotIn(SEAT, r.json()["detail"])
         self.assertFalse(self._frozen())
@@ -492,9 +516,14 @@ class FreezeRoute(unittest.TestCase):
 
         # and after a real throw+lift the SECOND lift is refused the same way,
         # naming nobody — the lifted freeze is history.
-        self.assertEqual(self._throw(reason="a real stop").status_code, 200)
-        self.assertEqual(self._lift(reason="a real thaw").status_code, 200)
-        again = self._lift(reason="thawing what is already thawed")
+        thrown = self._throw(reason="a real stop")
+        self.assertEqual(thrown.status_code, 200)
+        ep = thrown.json()["campus_episode"]
+        self.assertEqual(
+            self._lift(reason="a real thaw", freeze_episode=ep).status_code,
+            200)
+        again = self._lift(reason="thawing what is already thawed",
+                           freeze_episode=ep)
         self.assertEqual(again.status_code, 409, again.text)
         self.assertNotIn(SEAT, again.json()["detail"])
 
@@ -505,12 +534,15 @@ class FreezeRoute(unittest.TestCase):
         the route's answer is the fence's own reading, not a report about the
         one row it touched."""
         self.assertEqual(self._sign_in().status_code, 200)
-        self.assertEqual(self._throw(reason="campus stop").status_code, 200)
+        thrown = self._throw(reason="campus stop")
+        self.assertEqual(thrown.status_code, 200)
+        ep = thrown.json()["campus_episode"]
         set_freeze(self.conn, actor_ref="platform-ops",
                    reason="a platform-wide incident", frozen=True,
                    tenant_id=None)
         try:
-            r = self._lift(reason="our own hazard is cleared")
+            r = self._lift(reason="our own hazard is cleared",
+                           freeze_episode=ep)
             self.assertEqual(r.status_code, 200, r.text)
             body = r.json()
             self.assertFalse(body["frozen_for_campus"],
@@ -524,6 +556,316 @@ class FreezeRoute(unittest.TestCase):
             set_freeze(self.conn, actor_ref="fixture",
                        reason="seating the platform open for a test",
                        frozen=False, tenant_id=None)
+
+    # ── 6 · issue #1180 — "Refuse the lift, never the stop" ────────────────
+    def test_LIFT_requires_valid_freeze_episode_uuid_at_the_edge(self):
+        self.assertEqual(self._sign_in().status_code, 200)
+        thrown = self._throw(reason="stop for edge test")
+        self.assertEqual(thrown.status_code, 200)
+        before = len(self._episodes())
+        self.assertEqual(self._lift(reason="missing episode").status_code, 422)
+        self.assertEqual(
+            self._lift(reason="bad uuid", freeze_episode="not-a-uuid")
+            .status_code, 422)
+        self.assertEqual(
+            self._lift(reason="smuggled actor",
+                       freeze_episode=thrown.json()["campus_episode"],
+                       actor_ref="ghost").status_code, 422)
+        self.assertTrue(self._frozen(), "a 422 lift moved the switch")
+        self.assertEqual(len(self._episodes()), before)
+
+    def test_STALE_LIFT_is_409_naming_newer_freeze_and_leaves_sending_stopped(self):
+        """Issue #1180 lift half: operator types lift for freeze 1; colleague
+        lifts freeze 1 and throws freeze 2; her lift naming freeze 1 is refused
+        with 409 naming freeze 2 (thrown_by, at, reason, episode_id), writes
+        nothing, and leaves the fence stopped."""
+        card, delivery = self._queued_delivery()
+        self.assertEqual(self._sign_in(handle=SEAT).status_code, 200)
+        freeze1 = self._throw(reason="freeze one: water main").json()
+        ep1 = freeze1["campus_episode"]
+
+        self.assertEqual(self._sign_in(handle=OTHER_SEAT).status_code, 200)
+        self.assertEqual(
+            self._lift(reason="water main capped", freeze_episode=ep1)
+            .status_code, 200)
+        freeze2 = self._throw(reason="freeze two: smoke in north stair").json()
+        ep2 = freeze2["campus_episode"]
+        self.assertNotEqual(ep1, ep2)
+        before = len(self._episodes())
+
+        # Operator 1 submits her stale lift typed for freeze 1
+        self.assertEqual(self._sign_in(handle=SEAT).status_code, 200)
+        r = self._lift(reason="water main cleared", freeze_episode=ep1)
+        self.assertEqual(r.status_code, 409, r.text)
+        body = r.json()
+        self.assertIn(OTHER_SEAT, body["detail"])
+        self.assertIn("smoke in north stair", body["detail"])
+        self.assertEqual(body["standing_freeze"]["episode_id"], ep2)
+        self.assertEqual(body["standing_freeze"]["thrown_by"], OTHER_SEAT)
+        self.assertEqual(body["standing_freeze"]["reason"],
+                         "smoke in north stair")
+        self.assertIsNotNone(body["standing_freeze"]["at"])
+        self.assertEqual(body["posture"]["campus_episode"], ep2)
+        self.assertFalse(body["posture"]["sends_open"])
+        # Zero new episodes written, and the REAL fence still refuses sends!
+        self.assertEqual(len(self._episodes()), before)
+        self.assertTrue(self._frozen())
+        with self.assertRaises(EpochStale):
+            self._drive_one_send(card, delivery)
+        self.assertEqual(self._state_of(delivery), "queued")
+
+    def test_CROSS_TENANT_and_wrong_UUID_lift_refused_409_with_zero_leak(self):
+        other_tenant = str(uuid.uuid4())
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.tenants (tenant_id, slug, display_name, "
+                "synthetic) VALUES (%s, %s, %s, true)",
+                (other_tenant, f"other-{other_tenant[:8]}", "Other Campus"))
+        set_freeze(self.conn, actor_ref="other-seat",
+                   reason="SECRET-OTHER-CAMPUS-REASON", frozen=True,
+                   tenant_id=other_tenant)
+        other_ep = read_send_posture(self.conn,
+                                     tenant_id=other_tenant).campus_episode
+        self.assertIsNotNone(other_ep)
+
+        self.assertEqual(self._sign_in().status_code, 200)
+        mine = self._throw(reason="local campus hazard").json()
+        before = len(self._episodes())
+
+        for wrong_ep in (other_ep, str(uuid.uuid4())):
+            r = self._lift(reason="trying wrong episode",
+                           freeze_episode=wrong_ep)
+            self.assertEqual(r.status_code, 409, r.text)
+            self.assertNotIn("SECRET-OTHER-CAMPUS-REASON", r.text)
+            self.assertNotIn("other-seat", r.text)
+            self.assertEqual(r.json()["standing_freeze"]["episode_id"],
+                             mine["campus_episode"])
+        self.assertTrue(self._frozen())
+        self.assertEqual(len(self._episodes()), before)
+
+    def test_STALE_STOP_always_freezes_and_marks_situation_changed(self):
+        """Issue #1180 stop half: NEVER refuse a stale stop. Even after a
+        colleague froze and lifted since her screen mounted, her stop freezes
+        at once, blocks the fence, and durably marks situation_changed=true."""
+        card, delivery = self._queued_delivery()
+        self.assertEqual(self._sign_in(handle=SEAT).status_code, 200)
+        mounted = self.client.get("/api/console/send-posture").json()
+        mounted_ep = mounted["campus_episode"]
+
+        # Colleague freezes and lifts meanwhile
+        self.assertEqual(self._sign_in(handle=OTHER_SEAT).status_code, 200)
+        colleague_freeze = self._throw(reason="colleague drill").json()
+        self.assertEqual(
+            self._lift(reason="colleague drill over",
+                       freeze_episode=colleague_freeze["campus_episode"])
+            .status_code, 200)
+
+        # Original operator still throws with her screen's earlier seen_episode
+        self.assertEqual(self._sign_in(handle=SEAT).status_code, 200)
+        r = self._throw(reason="new hazard seen before colleague drill",
+                        seen_episode=mounted_ep)
+        self.assertEqual(r.status_code, 200, r.text)
+        body = r.json()
+        self.assertFalse(body["sends_open"])
+        self.assertTrue(body["frozen_for_campus"])
+        self.assertTrue(body["situation_changed"])
+        self.assertTrue(body["reason_confirmation_pending"])
+        self.assertIsNotNone(body["situation_notice"])
+        # Real fence immediately stops sends
+        with self.assertRaises(EpochStale):
+            self._drive_one_send(card, delivery)
+        # Durably recorded in spine.send_freeze_episodes
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT situation_changed, reason FROM "
+                "spine.send_freeze_episodes WHERE episode_id = %s",
+                (body["campus_episode"],))
+            row = cur.fetchone()
+        self.assertEqual(row, (True, "new hazard seen before colleague drill"))
+
+    def test_FRESH_STOP_with_matching_seen_episode_has_no_situation_change(self):
+        self.assertEqual(self._sign_in().status_code, 200)
+        mounted = self.client.get("/api/console/send-posture").json()
+        r = self._throw(reason="fresh stop in current open period",
+                        seen_episode=mounted["campus_episode"])
+        self.assertEqual(r.status_code, 200, r.text)
+        body = r.json()
+        self.assertFalse(body["situation_changed"])
+        self.assertFalse(body["reason_confirmation_pending"])
+        self.assertIsNone(body["situation_notice"])
+
+    def test_CONFIRM_and_REPLACE_reason_keep_freeze_standing_and_are_immutable(self):
+        """Confirming or replacing a stale-stop reason appends one immutable
+        row to spine.send_freeze_reason_reviews, clears pending confirmation,
+        NEVER unfreezes, and preserves the original episode untouched."""
+        self.assertEqual(self._sign_in().status_code, 200)
+        # Trigger stale stop #1 -> confirm
+        stale1 = self._throw(reason="original stale reason one",
+                             seen_episode=str(uuid.uuid4())).json()
+        ep1 = stale1["campus_episode"]
+        self.assertTrue(stale1["situation_changed"])
+        self.assertTrue(stale1["reason_confirmation_pending"])
+
+        # Confirming with an extra reason string is 422
+        self.assertEqual(
+            self._review_reason(freeze_episode=ep1, decision="confirmed",
+                                reason="should not be here").status_code, 422)
+        # Lawful confirm
+        conf = self._review_reason(freeze_episode=ep1, decision="confirmed")
+        self.assertEqual(conf.status_code, 200, conf.text)
+        cbody = conf.json()
+        self.assertFalse(cbody["sends_open"])
+        self.assertTrue(cbody["frozen_for_campus"])
+        self.assertTrue(cbody["situation_changed"])
+        self.assertFalse(cbody["reason_confirmation_pending"])
+        self.assertIsNone(cbody["situation_notice"])
+        self.assertEqual(cbody["reason"], "original stale reason one")
+        # Second confirm/replace is refused 409
+        self.assertEqual(
+            self._review_reason(freeze_episode=ep1, decision="confirmed")
+            .status_code, 409)
+        # Immutability triggers refuse UPDATE, DELETE, TRUNCATE on review table
+        for sql in (
+            "UPDATE spine.send_freeze_reason_reviews SET reason = 'edited'",
+            "DELETE FROM spine.send_freeze_reason_reviews",
+            "TRUNCATE spine.send_freeze_reason_reviews",
+        ):
+            with self.assertRaisesRegex(psycopg.errors.RaiseException,
+                                        "freeze reason review is history"):
+                with self.conn.cursor() as cur:
+                    cur.execute(sql)
+
+        # Lift freeze #1, then trigger stale stop #2 -> replace
+        self.assertEqual(
+            self._lift(reason="clearing stop one", freeze_episode=ep1)
+            .status_code, 200)
+        stale2 = self._throw(reason="original stale reason two",
+                             seen_episode=str(uuid.uuid4())).json()
+        ep2 = stale2["campus_episode"]
+        self.assertTrue(stale2["reason_confirmation_pending"])
+        # Blank or control-char replacement is 422
+        self.assertEqual(
+            self._review_reason(freeze_episode=ep2, decision="replaced",
+                                reason="   ").status_code, 422)
+        self.assertEqual(
+            self._review_reason(freeze_episode=ep2, decision="replaced",
+                                reason="line1\nline2").status_code, 422)
+        # Lawful replace
+        rep = self._review_reason(
+            freeze_episode=ep2, decision="replaced",
+            reason="confirmed new outage after earlier thaw")
+        self.assertEqual(rep.status_code, 200, rep.text)
+        rbody = rep.json()
+        self.assertFalse(rbody["sends_open"])
+        self.assertTrue(rbody["frozen_for_campus"])
+        self.assertTrue(rbody["situation_changed"])
+        self.assertFalse(rbody["reason_confirmation_pending"])
+        self.assertIsNone(rbody["situation_notice"])
+        self.assertEqual(rbody["reason"],
+                         "confirmed new outage after earlier thaw")
+        # Original episode row in spine.send_freeze_episodes is UNTOUCHED!
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT reason, situation_changed FROM "
+                        "spine.send_freeze_episodes WHERE episode_id = %s",
+                        (ep2,))
+            self.assertEqual(cur.fetchone(),
+                             ("original stale reason two", True))
+        # Stale lift against ep1 now shows the replaced reason on ep2!
+        stale_lift = self._lift(reason="old lift", freeze_episode=ep1)
+        self.assertEqual(stale_lift.status_code, 409)
+        self.assertIn("confirmed new outage after earlier thaw",
+                      stale_lift.json()["detail"])
+
+    def test_CONCURRENT_lift_race_serialized_under_row_lock(self):
+        """Real two-connection PostgreSQL concurrency test: conn1 holds FOR
+        UPDATE while lifting freeze 1 and throwing freeze 2; conn2's concurrent
+        lift for freeze 1 blocks on the row lock and then raises StaleFreezeLift
+        instead of lifting freeze 2."""
+        self.assertEqual(self._sign_in().status_code, 200)
+        ep1 = self._throw(reason="concurrent freeze one").json()["campus_episode"]
+
+        locked = threading.Event()
+        proceed = threading.Event()
+        errors: list[Exception] = []
+
+        def colleague_replace():
+            with psycopg.connect(db_util.DSN, autocommit=False) as c1:
+                with c1.cursor() as cur:
+                    cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                                (T1,))
+                    cur.execute(
+                        "SELECT frozen FROM spine.tenant_send_freeze "
+                        "WHERE tenant_id = %s FOR UPDATE", (T1,))
+                locked.set()
+                proceed.wait(timeout=5)
+                set_freeze(c1, actor_ref=OTHER_SEAT, reason="colleague lift",
+                           frozen=False, tenant_id=T1,
+                           expected_episode_id=ep1)
+                set_freeze(c1, actor_ref=OTHER_SEAT,
+                           reason="colleague freeze two",
+                           frozen=True, tenant_id=T1)
+                c1.commit()
+
+        t = threading.Thread(target=colleague_replace)
+        t.start()
+        self.assertTrue(locked.wait(timeout=5))
+
+        def stale_operator_lift():
+            try:
+                with psycopg.connect(db_util.DSN, autocommit=True) as c2:
+                    with c2.cursor() as cur:
+                        cur.execute(
+                            "SELECT set_config('app.tenant_id', %s, false)",
+                            (T1,))
+                    set_freeze(c2, actor_ref=SEAT, reason="my stale lift",
+                               frozen=False, tenant_id=T1,
+                               expected_episode_id=ep1)
+            except Exception as exc:  # noqa: BLE001
+                errors.append(exc)
+
+        t2 = threading.Thread(target=stale_operator_lift)
+        t2.start()
+        time.sleep(0.15)
+        proceed.set()
+        t.join(timeout=10)
+        t2.join(timeout=10)
+
+        self.assertEqual(len(errors), 1, f"expected StaleFreezeLift, got {errors}")
+        self.assertIsInstance(errors[0], StaleFreezeLift)
+        self.assertEqual(errors[0].reason, "colleague freeze two")
+        self.assertTrue(self._frozen(), "concurrent stale lift opened sending!")
+
+    def test_spine_app_RLS_isolates_freeze_reason_reviews(self):
+        self.assertEqual(self._sign_in().status_code, 200)
+        stale = self._throw(reason="rls probe stop",
+                            seen_episode=str(uuid.uuid4())).json()
+        ep = stale["campus_episode"]
+        self.assertEqual(
+            self._review_reason(freeze_episode=ep, decision="confirmed")
+            .status_code, 200)
+        other = str(uuid.uuid4())
+        with psycopg.connect(db_util.DSN) as c:
+            with c.cursor() as cur:
+                cur.execute("SET LOCAL ROLE spine_app")
+                cur.execute("SELECT set_config('app.tenant_id', %s, true)",
+                            (T1,))
+                cur.execute("SELECT count(*) FROM spine.send_freeze_reason_reviews "
+                            "WHERE episode_id = %s", (ep,))
+                self.assertEqual(cur.fetchone()[0], 1)
+                cur.execute("SELECT set_config('app.tenant_id', %s, true)",
+                            (other,))
+                cur.execute("SELECT count(*) FROM spine.send_freeze_reason_reviews")
+                self.assertEqual(cur.fetchone()[0], 0)
+            c.rollback()
+        # spine_app cannot DELETE from send_freeze_reason_reviews (0116 law)
+        with psycopg.connect(db_util.DSN) as c:
+            with c.cursor() as cur:
+                cur.execute("SET LOCAL ROLE spine_app")
+                cur.execute("SELECT set_config('app.tenant_id', %s, true)",
+                            (T1,))
+                with self.assertRaises(psycopg.errors.InsufficientPrivilege):
+                    cur.execute("DELETE FROM spine.send_freeze_reason_reviews")
+            c.rollback()
 
     # ── 5 · the surface's clock is §5.8's drawn clock ───────────────────────
     def test_the_FREEZE_HOLD_the_surface_spends_is_the_DRAWN_3000ms(self):
