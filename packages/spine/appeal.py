@@ -465,13 +465,13 @@ _MEMBER_ACTS = ["report.received", "appeal.opened", "verification.negative"]
 READ_ACCESS_ACTS = frozenset({"access.export_generated", "access.member_view"})
 _NON_CONTESTED_ACTS = [*_MEMBER_ACTS, *sorted(READ_ACCESS_ACTS)]
 
-#: Human acts on a card that are emergency-hold progress/release or reopening
-#: for correction: never an adverse disposition/handling act that should break
-#: calm contest folding on an open appeal (preserves #669's `test_B1`,
-#: `test_B2`, and `test_D4_A5` alongside #809).
+#: Human acts on a card that only reopen it for correction: never an adverse
+#: disposition/handling act that should break calm contest folding on an open
+#: appeal (preserves #669's `test_B2` alongside #809). Emergency-hold release
+#: acts (`redirect.contact_attempted`, `redirect.handoff_confirmed`) stay
+#: outside this set so an uncontested holder who releases a member's §5.8
+#: hold cannot swallow her calm contest of that release into a prior appeal.
 _NON_FOLD_BREAKING_ACTS = frozenset({
-    "redirect.contact_attempted",
-    "redirect.handoff_confirmed",
     "card.reopened",
 })
 _FOLD_IGNORED_ACTS = [*_NON_CONTESTED_ACTS, *sorted(_NON_FOLD_BREAKING_ACTS)]
@@ -646,8 +646,8 @@ def _acted_after_appeal_sql(card: str, since: str, seq: str,
     Reads the same four sources of a seat's act as `_contested_sql` for
     acts NOT before this appeal opened (`NOT _before_her_sql`), excluding:
       - `_NON_CONTESTED_ACTS` (member acts and read-only access seals);
-      - `_NON_FOLD_BREAKING_ACTS` (emergency-hold progress/release and
-        reopen-for-correction acts, preserving #669's `test_B2`);
+      - `_NON_FOLD_BREAKING_ACTS` (`card.reopened` for correction,
+        preserving #669's `test_B2`);
       - a human take-over (`appeal.routed`) of this same open appeal; and
       - acts by a seat that is ALREADY contested on `appeal` (already
         barred from answering or taking over `appeal`)."""

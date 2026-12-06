@@ -533,10 +533,12 @@ class AppealPageClockSafety(unittest.TestCase):
         self.assertEqual(conn.queries[2][1][4], SECOND)
 
     def test_repeat_alarm_fold_and_non_adverse_acts_contract(self):
-        """Finding 1 (#669 + #809): `_same_words(hit=True)` does not apply
-        `_acted_after_appeal_sql`; calm folding ignores emergency-hold
-        progress/release, reopen-for-correction, and already-contested
-        seats while still blocking fold after an uncontested seat's close."""
+        """Finding 1 (#669 + #809, R2 P1): `_same_words(hit=True)` does not
+        apply `_acted_after_appeal_sql`; calm folding ignores ONLY
+        `card.reopened` (for #669's `test_B2`) and already-contested seats,
+        while breaking fold after emergency-hold release acts
+        (`redirect.contact_attempted`, `redirect.handoff_confirmed`) and
+        disposition acts (`report.dispositioned`)."""
         from unittest import mock
         from packages.spine import appeal
         from packages.spine.intake import damper
@@ -557,6 +559,8 @@ class AppealPageClockSafety(unittest.TestCase):
             def fetchall(self):
                 return []
 
+        self.assertEqual(appeal._NON_FOLD_BREAKING_ACTS,
+                         frozenset({"card.reopened"}))
         with mock.patch.object(damper, "record_content_key", return_value=2):
             hit_cur = _Cur()
             appeal._same_words(hit_cur, tenant, "k", rep, True, card, False)
@@ -569,11 +573,12 @@ class AppealPageClockSafety(unittest.TestCase):
             calm_sql, calm_params = calm_cur.calls[0]
             self.assertIn("fold_ignored", calm_sql)
             self.assertIn("WHERE NOT EXISTS", calm_sql)
+            self.assertIn("card.reopened", calm_params["fold_ignored"])
             for lit in ("redirect.contact_attempted",
-                        "redirect.handoff_confirmed", "card.reopened"):
-                self.assertIn(lit, calm_params["fold_ignored"])
-            self.assertNotIn("report.dispositioned",
-                             calm_params["fold_ignored"])
+                        "redirect.handoff_confirmed",
+                        "report.dispositioned"):
+                self.assertNotIn(lit, appeal._NON_FOLD_BREAKING_ACTS)
+                self.assertNotIn(lit, calm_params["fold_ignored"])
 
     def test_deliver_due_and_escalation_block_contested_or_shield_roster_seats(
             self):
@@ -682,6 +687,102 @@ class AppealPageClockSafety(unittest.TestCase):
             self.assertEqual(page_delivery._escalate_one(c_esc, tenant, pid),
                              "manual")
         self.assertIn("spine.appeals ap", c_esc.calls[3][0])
+
+    def test_direct_to_backup_stale_cascade_and_blank_backup_endpoint_fallback(
+            self):
+        """R2 P2 hardening (#730):
+        (a) `paging.sweep_pages` passes `page_id` to `_cascade` so a timed-out
+        direct-to-backup appeal page excludes already-targeted backup seats and
+        seals `"cascade": "none_configured"` truthfully;
+        (b) `page_delivery.deliver_due` falls back to an eligible primary when
+        the backup slot's endpoint is blank even if `contact_ref == backup`."""
+        from datetime import datetime, timezone
+        import json
+        from unittest import mock
+        from packages.spine import page_delivery, paging
+        from packages.spine.escalation import APPEAL_KIND
+
+        tenant = "00000000-0000-4000-8000-000000000001"
+        pid = uuid.uuid4()
+        aid = str(uuid.uuid4())
+        card = str(uuid.uuid4())
+        deadline = datetime(2026, 12, 6, 1, 0, tzinfo=timezone.utc)
+
+        class _Conn:
+            def __init__(self, ones=None, alls=None):
+                self._ones = list(ones or [])
+                self._alls = list(alls or [])
+                self.calls = []
+
+            def transaction(self):
+                return self
+
+            def cursor(self):
+                return self
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def execute(self, sql, params=None):
+                self.calls.append((sql, params))
+
+            def fetchone(self):
+                return self._ones.pop(0)
+
+            def fetchall(self):
+                return self._alls.pop(0)
+
+        # (a) sweep_pages passes page_id to _cascade, which checks both
+        # page_delivery_attempts (slot = 'backup') and pages.contact_ref.
+        with self.subTest(case="direct_to_backup_stale_cascade"):
+            c_sweep = _Conn(
+                ones=[
+                    ({"minutes": 15},),  # _ack_minutes
+                    (pid,),              # UPDATE spine.pages RETURNING page_id
+                    None,                # _cascade -> already on backup -> None
+                    None,                # oncall_contacts -> stop after stale
+                ],
+                alls=[[(pid, APPEAL_KIND, aid, card, deadline)]],
+            )
+            with mock.patch.object(paging, "assert_session_tenant"):
+                out = paging.sweep_pages(
+                    c_sweep, tenant_id=tenant,
+                    window_at=lambda now: "after_hours", now=deadline)
+            self.assertEqual(out["stale_pages"], 1, out)
+            cascade_sql, cascade_params = c_sweep.calls[3]
+            self.assertIn("spine.page_delivery_attempts", cascade_sql)
+            self.assertIn("a.slot = 'backup'", cascade_sql)
+            self.assertIn("p.contact_ref = r.seat_ref", cascade_sql)
+            self.assertEqual(cascade_params["page_id"], pid)
+            staged_payload = json.loads(c_sweep.calls[4][1][3])
+            self.assertEqual(staged_payload["cascade"], "none_configured")
+
+        # (b) Blank backup_endpoint + eligible primary + contact_ref == backup
+        # routes to primary rather than falling through to manual_required.
+        with self.subTest(case="blank_backup_endpoint_falls_back_to_primary"):
+            wire = base.FakeWire()
+            c_blank = _Conn(
+                ones=[
+                    (2, OPS, base.EP_PRIMARY),            # _roster
+                    (DEAN, "   "),                        # _roster_backup
+                    (None, None),                         # _lock_page
+                    (uuid.uuid4(),),                      # INSERT attempt
+                    (str(pid), "primary", 1, "fake", 2),  # _settle UPDATE
+                    (card, OPS),                          # _settle SELECT
+                ],
+                alls=[[], [], [], [(str(pid), APPEAL_KIND, DEAN, True, True)]],
+            )
+            with mock.patch.object(page_delivery, "send_frozen",
+                                   return_value=(False, False)):
+                out_blank = page_delivery.deliver_due(
+                    c_blank, tenant_id=tenant, wire=wire,
+                    judgment=page_delivery.Judgment(clock=lambda: 0.0))
+            self.assertEqual((out_blank["sent"], out_blank["accepted"],
+                              out_blank["manual"]), (1, 1, 0), out_blank)
+            self.assertEqual([m[0] for m in wire.sent], [base.EP_PRIMARY])
 
 
 if __name__ == "__main__":

@@ -804,12 +804,14 @@ def deliver_due(conn, *, tenant_id: str, wire, out=None, judgment=None) -> dict:
             # deliver try 1 directly to an eligible backup, or suppress SMS
             # and move directly to manual_required when no roster slot is
             # eligible.
+            backup_has_endpoint = (
+                backup_endpoint is not None
+                and has_visible_character(backup_endpoint))
             if (primary_eligible
-                    and not (backup_eligible and contact_ref == backup_seat)):
+                    and not (backup_eligible and backup_has_endpoint
+                             and contact_ref == backup_seat)):
                 slot, target_endpoint = "primary", endpoint
-            elif (backup_eligible
-                  and backup_endpoint is not None
-                  and has_visible_character(backup_endpoint)):
+            elif backup_eligible and backup_has_endpoint:
                 slot, target_endpoint = "backup", backup_endpoint
             else:
                 if _manual_unroutable_appeal(
