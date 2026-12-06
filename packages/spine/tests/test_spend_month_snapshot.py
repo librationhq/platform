@@ -282,6 +282,61 @@ class SpendMonthSnapshotTest(unittest.TestCase):
         )
         self.assertFalse(spend.spend_ceiling_reached(ledger_just_under, tenant_id=TENANT, now=now))
 
+    def test_console_health_reads_spend_pair_atomically_via_repeatable_read_month_spend(self):
+        """#1366 pre-screen P1 cure: GET /api/console/health uses ONE REPEATABLE READ READ ONLY
+        transaction and ONE month_spend() call in production so concurrent writes or UTC month
+        rollover can never produce a torn (spend_ceiling_reached, spend_this_month_usd) pair."""
+        import os
+        from contextlib import contextmanager
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from packages.spine.api import console_api
+
+        executed: list[str] = []
+        month_calls: list[str] = []
+
+        class _FakeConn:
+            @contextmanager
+            def transaction(self):
+                executed.append("BEGIN")
+                try:
+                    yield
+                finally:
+                    executed.append("COMMIT")
+
+            def execute(self, sql, *args, **kwargs):
+                executed.append(str(sql))
+
+        @contextmanager
+        def _fake_conn():
+            yield _FakeConn()
+
+        def _fake_month_spend(conn, *, tenant_id, now=None):
+            month_calls.append(tenant_id)
+            return spend.MonthSpend(amount_usd=195.0, reached=False)
+
+        class _FakeBreaker:
+            def __init__(self, *args, **kwargs):
+                self.is_open = False
+
+        op = SimpleNamespace(tenant_id=TENANT)
+        with (
+            patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT}),
+            patch.object(console_api, "_conn", _fake_conn),
+            patch.object(console_api, "read_send_posture",
+                         lambda conn, tenant_id: SimpleNamespace(last_beat_at=None)),
+            patch.object(console_api, "health_provider", lambda conn: "anthropic"),
+            patch.object(console_api, "DbProviderHealth", _FakeBreaker),
+            patch.object(console_api, "month_spend", _fake_month_spend),
+        ):
+            out = console_api.console_health(operator=op)
+
+        self.assertTrue(out.db_reachable)
+        self.assertIs(out.spend_ceiling_reached, False)
+        self.assertEqual(out.spend_this_month_usd, 195.0)
+        self.assertEqual(month_calls, [TENANT])
+        self.assertIn("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY", executed)
+
 
 if __name__ == "__main__":
     unittest.main()
