@@ -308,6 +308,14 @@ class CardHolds(BaseModel):
     #: rows only. A boolean, never the alarm or its words. Its sentence is
     #: not seated, so the panel says nothing over it, never the calm.
     alarm_waiting: bool = False
+    #: #941: count of human-recorded contact attempts
+    #: (`redirect.contact_attempted` with `variant = 'human_recorded'`) staged
+    #: for this card. A non-person integer, never rendered as words: the
+    #: console keys its attempt draft on `(card_id, overlay, attempt_count)` so
+    #: a repeated attempt at `contact_attempted` whose HTTP answer was lost
+    #: after the server wrote it is never offered again armed on a subsequent
+    #: read.
+    attempt_count: int = 0
 
 
 def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
@@ -373,6 +381,12 @@ def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
             "AND d.payload->>'surface' = 'member_web' "
             "AND d.staging_seq > a.staging_seq)", (tenant_id, wanted))
         rendered_late = cur.fetchone()[0]
+        cur.execute(
+            "SELECT count(*) FROM spine.event_staging "
+            "WHERE tenant_id = %s AND card_id = %s "
+            "AND literal = 'redirect.contact_attempted' "
+            "AND payload->>'variant' = 'human_recorded'", (tenant_id, wanted))
+        attempt_count = int(cur.fetchone()[0])
         alarm_waiting = waiting_alarm_holds(cur, tenant_id, wanted,
                                             card[0], card[1])
     corrections = ([CorrectionHold(**h) for h in correction_holds(
@@ -387,4 +401,5 @@ def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
                      attempt_open=texted or bare or bool(web and web[1]),
                      rendered_after_attempt=rendered_late,
                      unrendered_web=web is not None,
-                     alarm_waiting=alarm_waiting)
+                     alarm_waiting=alarm_waiting,
+                     attempt_count=attempt_count)

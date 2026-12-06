@@ -48,11 +48,11 @@ function json(body: unknown, status = 200) {
 
 /** A texted emergency card: the attempt is offered at `engaged` and again at
  *  `contact_attempted` (`Holds.test.tsx`'s H-1 and H-2). */
-function texted(overlay: string): CardHolds {
+function texted(overlay: string, attempt_count = 0): CardHolds {
   return {
     card_id: CARD, overlay, live_overlays: [overlay], unserved: [], in_flight: [],
     open_tasks: [], correction_holds: [], rest_holds: [], sms_only: true,
-    attempt_open: true,
+    attempt_open: true, attempt_count,
   } as CardHolds
 }
 
@@ -96,11 +96,11 @@ afterEach(() => {
 })
 
 describe('issue 534 attack r3 — an act whose answer is lost after the server wrote it', () => {
-  // Cured (issue 941): `Holds.tsx::OverlayRow` keys the attempt draft by the
-  // card's current `overlay` state (`release:attempt-${cardId}:${overlay}`),
-  // so an attempt typed at `engaged` whose HTTP answer was lost after the
-  // server recorded it is not offered again armed beneath a subsequent read
-  // showing `contact_attempted`.
+  // Cured (issue 941): `Holds.tsx::OverlayRow` keys the attempt draft by
+  // `(cardId, overlay, attemptCount)` (`release:attempt-${cardId}:${overlay}:${attemptCount}`),
+  // so both a first attempt at `engaged` and a repeated attempt at
+  // `contact_attempted` whose HTTP answer was lost after the server recorded
+  // it are not offered again armed beneath a subsequent server read.
   it('an attempt recorded on the server whose answer was lost is not '
      + 'offered again, armed with the same words, once a read shows it recorded', async () => {
     let ended = false
@@ -147,6 +147,108 @@ describe('issue 534 attack r3 — an act whose answer is lost after the server w
     expect(offeredAgain,
       'the words of an attempt the server recorded are offered again, armed, beneath the read that says it was recorded')
       .toBe(false)
+  }, 30000)
+
+  it('a repeated attempt at contact_attempted whose answer was lost after write '
+     + 'is not offered again armed after 401 re-login, and a second hold sends nothing', async () => {
+    let ended = false
+    let holds = texted('contact_attempted', 1)
+    const posts: string[] = []
+    const SECOND_ATTEMPT = 'second call from the campus desk; spoke to hall staff'
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = String(input)
+      if (url.endsWith('/session/login')) { ended = false; return Promise.resolve(json(DEAN)) }
+      if (url.endsWith('/session/whoami')) {
+        return Promise.resolve(ended ? json({ detail: SEAM }, 401) : json(DEAN))
+      }
+      if (init?.method === 'POST') {
+        posts.push(url)
+        // Server seals attempt #2 while overlay stays contact_attempted; answer drops.
+        holds = texted('contact_attempted', 2)
+        return Promise.reject(new TypeError('Failed to fetch'))
+      }
+      if (url.endsWith('/holds')) return Promise.resolve(json(holds))
+      return Promise.resolve(seated(url))
+    })
+    window.history.replaceState({}, '', `/console?card=${CARD}`)
+    const view = await at('/console')
+    await waitFor(() => expect(attemptButton(view.container)).toBeTruthy())
+    fireEvent.change(attemptBox(view.container)!, { target: { value: SECOND_ATTEMPT } })
+    fireEvent.pointerDown(attemptButton(view.container)!)
+    await waitFor(() => expect(posts).toHaveLength(1), { timeout: HOLD_MS * 3 })
+
+    // Session ends (401) and the same seat signs back in.
+    ended = true
+    await act(async () => { window.dispatchEvent(new Event('focus')) })
+    await screen.findByRole('alert')
+    fireEvent.change(screen.getByLabelText('Operator handle'), { target: { value: DEAN.handle } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'fictional-test-password' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await waitFor(() => expect(masthead(view.container)).toBe(DEAN.seat))
+    await waitFor(() => expect(attemptButton(view.container)).toBeTruthy())
+
+    expect(attemptBox(view.container)!.value,
+      'repeated attempt words stood armed after server advanced attempt_count 1 -> 2').toBe('')
+    expect(attemptButton(view.container)!.disabled).toBe(true)
+
+    // Trying to hold again must send no duplicate POST.
+    fireEvent.pointerDown(attemptButton(view.container)!)
+    await act(async () => { await new Promise((r) => setTimeout(r, 2 * HOLD_MS)) })
+    fireEvent.pointerUp(attemptButton(view.container)!)
+    expect(posts).toHaveLength(1)
+  }, 30000)
+
+  it('at contact_attempted: a pre-write drop keeps words armed across emergency-guidance '
+     + 'navigation, while a post-write drop (attempt_count 1 -> 2) disarms and blocks double-POST', async () => {
+    let holds = texted('contact_attempted', 1)
+    let writeOnPost = false
+    const posts: string[] = []
+    const SECOND_ATTEMPT = 'walked to the east desk; left a note for the resident'
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = String(input)
+      if (url.endsWith('/session/whoami')) return Promise.resolve(json(DEAN))
+      if (init?.method === 'POST') {
+        posts.push(url)
+        if (writeOnPost) holds = texted('contact_attempted', 2)
+        return Promise.reject(new TypeError('Failed to fetch'))
+      }
+      if (url.endsWith('/holds')) return Promise.resolve(json(holds))
+      return Promise.resolve(seated(url))
+    })
+    window.history.replaceState({}, '', `/console?card=${CARD}`)
+    const view = await at('/console')
+    await waitFor(() => expect(attemptButton(view.container)).toBeTruthy())
+
+    // 1. Pre-write transport failure (attempt_count stays 1).
+    fireEvent.change(attemptBox(view.container)!, { target: { value: SECOND_ATTEMPT } })
+    fireEvent.pointerDown(attemptButton(view.container)!)
+    await waitFor(() => expect(posts).toHaveLength(1), { timeout: HOLD_MS * 3 })
+
+    await act(async () => { await router.navigate({ to: '/emergency-help' }) })
+    await waitFor(() => expect(view.container.querySelector('main[data-emergency-help]')).toBeTruthy())
+    await act(async () => { router.history.back() })
+    await waitFor(() => expect(attemptButton(view.container)).toBeTruthy())
+    expect(attemptBox(view.container)!.value,
+      'pre-write transport drop lost her words').toBe(SECOND_ATTEMPT)
+    expect(attemptButton(view.container)!.disabled).toBe(false)
+
+    // 2. Retry succeeds on server (attempt_count 1 -> 2) but HTTP answer drops.
+    writeOnPost = true
+    fireEvent.pointerDown(attemptButton(view.container)!)
+    await waitFor(() => expect(posts).toHaveLength(2), { timeout: HOLD_MS * 3 })
+
+    await act(async () => { await router.navigate({ to: '/emergency-help' }) })
+    await waitFor(() => expect(view.container.querySelector('main[data-emergency-help]')).toBeTruthy())
+    await act(async () => { router.history.back() })
+    await waitFor(() => expect(attemptButton(view.container)).toBeTruthy())
+    expect(attemptBox(view.container)!.value,
+      'post-write lost answer stayed armed after navigation re-read').toBe('')
+    expect(attemptButton(view.container)!.disabled).toBe(true)
+
+    fireEvent.pointerDown(attemptButton(view.container)!)
+    await act(async () => { await new Promise((r) => setTimeout(r, 2 * HOLD_MS)) })
+    fireEvent.pointerUp(attemptButton(view.container)!)
+    expect(posts).toHaveLength(2)
   }, 30000)
 })
 

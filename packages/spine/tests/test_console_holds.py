@@ -1197,6 +1197,65 @@ class Holds(unittest.TestCase):
                       require_operator)
         self.assertEqual(ReopenIn.model_config.get("extra"), "forbid")
 
+    def test_the_HOLDS_read_counts_human_recorded_attempts_per_card(self):
+        """#941: `read_holds` / `GET /api/console/cards/{id}/holds` returns
+        `attempt_count` = 0 before any human-recorded attempt, 1 after the
+        first, 2 after a repeated attempt at `contact_attempted`, stays 2
+        after `fold_staging` marks those rows folded, ignores another card's
+        attempts, and ignores non-`human_recorded` `redirect.contact_attempted`
+        rows."""
+        self._sign_in()
+        card = self._card(overlay="engaged")
+        other = self._card(overlay="engaged")
+        with self.conn.cursor() as cur:
+            for cid in (card, other):
+                cur.execute(
+                    "INSERT INTO spine.reports (tenant_id, card_id, "
+                    "source_channel, verification_tier, content_text, "
+                    "provenance, intake_priority) VALUES (%s, %s, "
+                    "'member_sms', 'unverified', 'Fictional texted fixture', "
+                    "'{}', 'tripwire_lexicon')", (TENANT, cid))
+        r0 = self.client.get(f"/api/console/cards/{card}/holds")
+        self.assertEqual(r0.status_code, 200, r0.text)
+        self.assertEqual((r0.json()["overlay"], r0.json()["attempt_count"]),
+                         ("engaged", 0))
+
+        first = self.client.post(
+            f"/api/console/cards/{card}/contact-attempted",
+            json={"reason": "first call from campus desk; no answer"})
+        self.assertEqual(first.status_code, 200, first.text)
+        r1 = self.client.get(f"/api/console/cards/{card}/holds")
+        self.assertEqual(r1.status_code, 200, r1.text)
+        self.assertEqual((r1.json()["overlay"], r1.json()["attempt_count"]),
+                         ("contact_attempted", 1))
+
+        second = self.client.post(
+            f"/api/console/cards/{card}/contact-attempted",
+            json={"reason": "second call from campus desk; left voicemail"})
+        self.assertEqual(second.status_code, 200, second.text)
+        r2 = self.client.get(f"/api/console/cards/{card}/holds")
+        self.assertEqual(r2.status_code, 200, r2.text)
+        self.assertEqual((r2.json()["overlay"], r2.json()["attempt_count"]),
+                         ("contact_attempted", 2))
+
+        self._fold_clean()
+        r_folded = self.client.get(f"/api/console/cards/{card}/holds")
+        self.assertEqual(r_folded.status_code, 200, r_folded.text)
+        self.assertEqual(r_folded.json()["attempt_count"], 2)
+
+        # Cross-card isolation and variant filtering: another card starts at 0,
+        # and a non-human_recorded `redirect.contact_attempted` row does not
+        # increment `attempt_count`.
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                "literal, payload, folded) VALUES (%s, %s, "
+                "'redirect.contact_attempted', '{\"surface\":\"member_web\"}', "
+                "true)", (TENANT, other))
+        self.assertEqual(
+            read_holds(self.conn, tenant_id=TENANT, card_id=other).attempt_count,
+            0)
+
 
 if __name__ == "__main__":
     unittest.main()

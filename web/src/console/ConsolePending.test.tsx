@@ -1238,4 +1238,41 @@ describe('issue 941 — P12: page-scoped isolation across shell unmount/remount 
     expect(box(c2, `hold-attempt-${CARD}`)!.matches(':disabled'),
       'prior mount in-flight mark leaked across fresh history').toBe(false)
   }, 30000)
+
+  it('cross-card isolation (M24): an attempt draft typed on one card never leaks to a '
+     + 'different card with the same overlay and attempt_count inside the same page scope', async () => {
+    const CARD_B = 'eeeeeeee-0000-4000-8000-000000000002'
+    const w = world()
+    const holdsA: CardHolds = { ...cardHolds(), card_id: CARD, overlay: 'contact_attempted', attempt_count: 1 }
+    const holdsB: CardHolds = { ...cardHolds(), card_id: CARD_B, overlay: 'contact_attempted', attempt_count: 1 }
+    w.reads.holds = holdsA
+
+    const c = await open()
+    const wordsA = 'called the hall desk for card A; no answer'
+    set(box(c, `hold-attempt-${CARD}`)!, wordsA)
+    expect(box(c, `hold-attempt-${CARD}`)!.value).toBe(wordsA)
+
+    // Switch to CARD_B within the SAME router.history page memory scope.
+    await act(async () => { await router.navigate({ to: '/emergency-help' }) })
+    await waitFor(() => expect(c.querySelector('main[data-emergency-help]')).toBeTruthy())
+    w.reads.holds = holdsB
+    window.history.replaceState({}, '', `/console?card=${CARD_B}`)
+    await act(async () => { router.history.back() })
+    await waitFor(() => expect(box(c, `hold-attempt-${CARD_B}`)).toBeTruthy())
+
+    expect(box(c, `hold-attempt-${CARD_B}`)!.value,
+      'card A attempt draft leaked onto card B with the same overlay and attempt_count').toBe('')
+    const holdB = box(c, `hold-attempt-${CARD_B}`)!.closest('.escact')!
+      .querySelector('.signhold') as HTMLButtonElement
+    expect(holdB.disabled, 'card B hold armed with card A words').toBe(true)
+
+    // Return to CARD_A in the same page scope: CARD_A's draft is still preserved.
+    await act(async () => { await router.navigate({ to: '/emergency-help' }) })
+    await waitFor(() => expect(c.querySelector('main[data-emergency-help]')).toBeTruthy())
+    w.reads.holds = holdsA
+    window.history.replaceState({}, '', `/console?card=${CARD}`)
+    await act(async () => { router.history.back() })
+    await waitFor(() => expect(box(c, `hold-attempt-${CARD}`)).toBeTruthy())
+    expect(box(c, `hold-attempt-${CARD}`)!.value, 'card A draft lost on return').toBe(wordsA)
+  }, 30000)
 })
