@@ -171,7 +171,7 @@ def _seed_roster(cur, tenant_id: str, *, revision: int, primary_ref: str,
     )
 
 
-def _set_env_with_cleanup(cls, updates: dict[str, str]) -> None:
+def _set_env_with_cleanup(cls, updates: dict[str, str | None]) -> None:
     saved = {k: os.environ.get(k) for k in updates}
 
     def _restore():
@@ -183,7 +183,10 @@ def _set_env_with_cleanup(cls, updates: dict[str, str]) -> None:
 
     cls.addClassCleanup(_restore)
     for k, v in updates.items():
-        os.environ[k] = v
+        if v is None:
+            os.environ.pop(k, None)
+        else:
+            os.environ[k] = v
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -420,10 +423,12 @@ class StaleGuidancePagingDrill(unittest.TestCase):
             )
             self.assertEqual(cur.fetchone()[0], 0)
 
-    def test_b_worker_beat_drives_stale_guidance_to_page_delivery_in_one_tick(
+    def test_b_worker_beat_drives_stale_guidance_to_page_delivery_and_folds(
             self):
-        """End-to-end `worker.beat` orchestrates stale sweep -> page lane ->
-        page delivery -> fold on a single after-hours tick with zero errors.
+        """End-to-end `worker.beat`: tick 1 orchestrates stale sweep -> page
+        lane -> page delivery (`organ("chain")` runs earlier in each beat);
+        tick 2's `chain` organ folds those staged seals into `spine.events`
+        with zero quarantine and zero duplicate paging or delivery.
         """
         window_at, unconfigured = assemble_window(
             self.conn, tenant_id=TENANT_LEG1)
@@ -431,32 +436,77 @@ class StaleGuidancePagingDrill(unittest.TestCase):
 
         card_id, notice_id = self._active_card_and_notice(
             urgency="critical", state="draft", age_minutes=45)
-        wire = _FakeSmsWire()
-        out = worker.beat(
-            self.conn, tenant_id=TENANT_LEG1, adapter=wire,
+        wire1 = _FakeSmsWire()
+        out1 = worker.beat(
+            self.conn, tenant_id=TENANT_LEG1, adapter=wire1,
             window_at=window_at, now=AFTER_HOURS_UTC,
             send_clock=AFTER_HOURS_UTC,
         )
-        self.assertEqual(out["errors"], {}, out)
-        self.assertEqual(out["stale"]["notice_tasks"], 1, out["stale"])
-        self.assertEqual(out["page"]["pages_sent"], 1, out["page"])
-        self.assertEqual(out["page_delivery"]["sent"], 1, out["page_delivery"])
+        self.assertEqual(out1["errors"], {}, out1)
+        self.assertEqual(out1["stale"]["notice_tasks"], 1, out1["stale"])
+        self.assertEqual(out1["page"]["pages_sent"], 1, out1["page"])
         self.assertEqual(
-            out["page_delivery"]["accepted"], 1, out["page_delivery"])
-        self.assertEqual(len(wire.sent), 1)
-        self.assertEqual(wire.sent[0][0], self.EP_PRIMARY)
+            out1["page_delivery"]["sent"], 1, out1["page_delivery"])
+        self.assertEqual(
+            out1["page_delivery"]["accepted"], 1, out1["page_delivery"])
+        self.assertEqual(len(wire1.sent), 1)
+        self.assertEqual(wire1.sent[0][0], self.EP_PRIMARY)
 
-        # Cleanly close draft fixture after verifying card-level page row.
+        # Tick 2 folds tick 1's staged seals via `organ("chain")` and performs
+        # no duplicate escalation, paging, or SMS delivery.
+        wire2 = _FakeSmsWire()
+        out2 = worker.beat(
+            self.conn, tenant_id=TENANT_LEG1, adapter=wire2,
+            window_at=window_at, now=AFTER_HOURS_UTC,
+            send_clock=AFTER_HOURS_UTC,
+        )
+        self.assertEqual(out2["errors"], {}, out2)
+        self.assertEqual(out2["stale"]["notice_tasks"], 0, out2["stale"])
+        self.assertEqual(out2["page"]["pages_sent"], 0, out2["page"])
+        self.assertEqual(
+            out2["page_delivery"]["sent"], 0, out2["page_delivery"])
+        self.assertEqual(wire2.sent, [])
+
         with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT literal FROM spine.events "
+                "WHERE tenant_id = %s AND card_id = %s ORDER BY seq",
+                (TENANT_LEG1, card_id),
+            )
+            literals = [r[0] for r in cur.fetchall()]
+            self.assertEqual(
+                literals,
+                ["notice.stale_escalated", "page.sent",
+                 "page.delivery_attempted"],
+            )
+            cur.execute(
+                "SELECT count(*) FROM spine.staging_quarantine "
+                "WHERE tenant_id = %s",
+                (TENANT_LEG1,),
+            )
+            self.assertEqual(cur.fetchone()[0], 0)
             cur.execute(
                 "SELECT page_id::text FROM spine.pages "
                 "WHERE tenant_id = %s AND card_id = %s",
                 (TENANT_LEG1, card_id),
             )
             [(page_id,)] = cur.fetchall()
+            cur.execute(
+                "SELECT task_id::text FROM spine.escalation_tasks "
+                "WHERE tenant_id = %s AND card_id = %s "
+                "AND resolved_at IS NULL",
+                (TENANT_LEG1, card_id),
+            )
+            [(task_id,)] = cur.fetchall()
+
         acknowledge_page(
             self.conn, tenant_id=TENANT_LEG1, page_id=page_id,
             actor_ref=self.PRIMARY,
+        )
+        resolve_stale_task(
+            self.conn, tenant_id=TENANT_LEG1, task_id=task_id,
+            actor_ref=self.OPERATOR,
+            reason="closing beat drill fixture",
         )
         reject_notice(
             self.conn, tenant_id=TENANT_LEG1, notice_id=notice_id,
@@ -897,8 +947,15 @@ class NotifyAnomalySurfacingDrill(unittest.TestCase):
                      f"space-p38-{sfx}", f"Anomaly Hall {sfx}"),
                 )
 
+    def _db_now(self) -> datetime:
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT now()")
+            return cur.fetchone()[0]
+
     def _draft_approve_and_arm(self, sfx: str, *, members=(),
-                               declared=()) -> tuple[str, str, str]:
+                               declared=(),
+                               now: datetime | None = None) -> tuple[str, str, str]:
+        now = now or self._db_now()
         space = f"space-p38-{sfx}"
         with self.conn.cursor() as cur:
             cur.execute(
@@ -914,9 +971,9 @@ class NotifyAnomalySurfacingDrill(unittest.TestCase):
                     "mirrored_at) VALUES (%s, %s, %s, 'residence', %s, "
                     "'sis.housing', %s, %s)",
                     (TENANT_LEG3, ref, space,
-                     BUSINESS_HOURS_UTC - timedelta(days=30),
-                     BUSINESS_HOURS_UTC - timedelta(hours=1),
-                     BUSINESS_HOURS_UTC),
+                     now - timedelta(days=30),
+                     now - timedelta(hours=1),
+                     now),
                 )
             for ref in declared:
                 cur.execute(
@@ -925,11 +982,11 @@ class NotifyAnomalySurfacingDrill(unittest.TestCase):
                     "placed_at) VALUES (%s, %s, %s, 'space', "
                     "'depends on it', %s)",
                     (TENANT_LEG3, ref, space,
-                     BUSINESS_HOURS_UTC - timedelta(days=5)),
+                     now - timedelta(days=5)),
                 )
         drafted = assess_and_draft(
             self.conn, tenant_id=TENANT_LEG3, card_id=card_id,
-            entities=[space], owner_ref=self.APPROVER, now=BUSINESS_HOURS_UTC,
+            entities=[space], owner_ref=self.APPROVER, now=now,
         )
         notice_id = drafted["notice_id"]
         record_approval(
@@ -997,11 +1054,54 @@ class NotifyAnomalySurfacingDrill(unittest.TestCase):
 
     def test_b_campus_send_freeze_blocks_dispatch_and_page_delivery(self):
         """Throwing the campus kill switch refuses dispatch (`EpochStale`),
-        surfaces an attributed freeze in `read_send_posture`, and holds SMS
-        page delivery (`page_delivery.beat` reports `frozen='campus'`).
+        surfaces an attributed freeze in `read_send_posture`, generates NO
+        automatic page for the frozen notice, and genuinely holds a due
+        unacknowledged page (`held=1`, `sent=0`) in `page_delivery.beat`
+        until the freeze is lifted.
         """
-        _card_id, _notice_id, outbox_id = self._draft_approve_and_arm(
+        window_at, unconfigured = assemble_window(
+            self.conn, tenant_id=TENANT_LEG3)
+        self.assertIsNone(unconfigured)
+
+        frozen_card_id, _notice_id, outbox_id = self._draft_approve_and_arm(
             "freeze", members=["p38-frz-01", "p38-frz-02"])
+
+        # Seed one real unacknowledged due page so `page_delivery.beat` under
+        # the freeze is non-vacuous (`held == 1`, then delivered after lift).
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.cards (tenant_id, base) "
+                "VALUES (%s, 'received') RETURNING card_id",
+                (TENANT_LEG3,),
+            )
+            due_card_id = str(cur.fetchone()[0])
+            cur.execute(
+                "UPDATE spine.cards "
+                "SET created_at = now() - interval '300 minutes' "
+                "WHERE tenant_id = %s AND card_id = %s",
+                (TENANT_LEG3, due_card_id),
+            )
+        swept = sweep_stale(self.conn, tenant_id=TENANT_LEG3)
+        self.assertEqual(swept["card_tasks"], 1, swept)
+        paged = sweep_pages(
+            self.conn, tenant_id=TENANT_LEG3,
+            window_at=window_at, now=AFTER_HOURS_UTC,
+        )
+        self.assertEqual(paged["pages_sent"], 1, paged)
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT task_id::text FROM spine.escalation_tasks "
+                "WHERE tenant_id = %s AND card_id = %s "
+                "AND resolved_at IS NULL",
+                (TENANT_LEG3, due_card_id),
+            )
+            [(due_task_id,)] = cur.fetchall()
+            cur.execute(
+                "SELECT page_id::text FROM spine.pages "
+                "WHERE tenant_id = %s AND subject_id = %s",
+                (TENANT_LEG3, due_task_id),
+            )
+            [(due_page_id,)] = cur.fetchall()
 
         def _ensure_unfrozen():
             with self.conn.cursor() as cur:
@@ -1013,6 +1113,41 @@ class NotifyAnomalySurfacingDrill(unittest.TestCase):
                     frozen=False, tenant_id=TENANT_LEG3,
                 )
 
+        def _clean_due_page():
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    "SELECT acked_at IS NULL FROM spine.pages "
+                    "WHERE tenant_id = %s AND page_id = %s",
+                    (TENANT_LEG3, due_page_id),
+                )
+                row = cur.fetchone()
+            if row and row[0]:
+                acknowledge_page(
+                    self.conn, tenant_id=TENANT_LEG3, page_id=due_page_id,
+                    actor_ref=self.PRIMARY,
+                )
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    "SELECT resolved_at IS NULL FROM spine.escalation_tasks "
+                    "WHERE tenant_id = %s AND task_id = %s",
+                    (TENANT_LEG3, due_task_id),
+                )
+                row = cur.fetchone()
+            if row and row[0]:
+                resolve_stale_task(
+                    self.conn, tenant_id=TENANT_LEG3, task_id=due_task_id,
+                    actor_ref=self.APPROVER,
+                    reason="closing freeze-hold drill fixture",
+                )
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE spine.cards SET base = 'closed_not_campus' "
+                    "WHERE tenant_id = %s AND card_id = %s "
+                    "AND stale_pending = false",
+                    (TENANT_LEG3, due_card_id),
+                )
+
+        self.addCleanup(_clean_due_page)
         self.addCleanup(_ensure_unfrozen)
 
         set_freeze(
@@ -1035,20 +1170,54 @@ class NotifyAnomalySurfacingDrill(unittest.TestCase):
             )
         self.assertIn("freeze", str(caught.exception).lower())
 
-        # `page_delivery.beat` also respects the send freeze (no SMS sent).
+        # Honest gap verification: throwing a send freeze creates NO automatic
+        # page row for the frozen notice's card.
+        sweep_stale(self.conn, tenant_id=TENANT_LEG3)
+        frozen_sweep = sweep_pages(
+            self.conn, tenant_id=TENANT_LEG3,
+            window_at=window_at, now=AFTER_HOURS_UTC,
+        )
+        self.assertEqual(frozen_sweep["pages_sent"], 0, frozen_sweep)
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT count(*) FROM spine.pages "
+                "WHERE tenant_id = %s AND card_id = %s",
+                (TENANT_LEG3, frozen_card_id),
+            )
+            self.assertEqual(cur.fetchone()[0], 0)
+
+        # Non-vacuous freeze hold: the due page is genuinely held (`held == 1`)
+        # with zero delivery attempts written and zero wire calls made.
         held_wire = _FakeSmsWire()
         pd_out = page_delivery.beat(
             self.conn, tenant_id=TENANT_LEG3, wire=held_wire)
         self.assertEqual(pd_out.get("frozen"), "campus", pd_out)
+        self.assertEqual(pd_out.get("held"), 1, pd_out)
         self.assertEqual(pd_out["sent"], 0, pd_out)
         self.assertEqual(held_wire.sent, [])
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT count(*) FROM spine.page_delivery_attempts "
+                "WHERE tenant_id = %s AND page_id = %s",
+                (TENANT_LEG3, due_page_id),
+            )
+            self.assertEqual(cur.fetchone()[0], 0)
 
-        # Lifting the freeze restores open posture.
+        # Lifting the freeze restores open posture and lets the held page fly.
         _ensure_unfrozen()
         lifted = read_send_posture(self.conn, tenant_id=TENANT_LEG3)
         self.assertTrue(lifted.sends_open)
         self.assertFalse(lifted.frozen_for_campus)
         self.assertIsNone(lifted.thrown_by)
+
+        after_lift_wire = _FakeSmsWire()
+        lifted_pd = page_delivery.beat(
+            self.conn, tenant_id=TENANT_LEG3, wire=after_lift_wire)
+        self.assertNotIn("frozen", lifted_pd)
+        self.assertEqual(lifted_pd["sent"], 1, lifted_pd)
+        self.assertEqual(lifted_pd["accepted"], 1, lifted_pd)
+        self.assertEqual(after_lift_wire.sent[0][0], self.EP_PRIMARY)
+        _clean_due_page()
 
     def test_c_provider_delivery_failure_opens_restore_reach_and_pages_high_need(
             self):
@@ -1062,6 +1231,11 @@ class NotifyAnomalySurfacingDrill(unittest.TestCase):
             self.conn, tenant_id=TENANT_LEG3)
         self.assertIsNone(unconfigured)
 
+        # Use PostgreSQL's live clock so `as_of <= now()` and `run_send`'s
+        # default expiry (`send_clock + 7d`) stays strictly > `clock_timestamp()`
+        # under #483's handoff-expiry fence; unclassified urgency is never held
+        # by quiet hours (`cascade._UNPLACED[None]`).
+        now = self._db_now()
         hn_ref = "p38-hn-member@example.edu"
         ord_ref = "p38-ord-member@example.edu"
         with self.conn.cursor() as cur:
@@ -1073,19 +1247,18 @@ class NotifyAnomalySurfacingDrill(unittest.TestCase):
                     "mirrored_at) VALUES (%s, %s, 'sms', %s, 'sis.contacts', "
                     "%s, %s)",
                     (TENANT_LEG3, ref, ep,
-                     BUSINESS_HOURS_UTC - timedelta(hours=1),
-                     BUSINESS_HOURS_UTC),
+                     now - timedelta(hours=1), now),
                 )
 
         card_id, notice_id, outbox_id = self._draft_approve_and_arm(
-            "fail", members=[ord_ref], declared=[hn_ref])
+            "fail", members=[ord_ref], declared=[hn_ref], now=now)
 
         failing_wire = _FakeSmsWire(
             refuse={self.EP_HIGH_NEED, self.EP_ORDINARY})
         send_res = run_send(
             self.conn, tenant_id=TENANT_LEG3, outbox_id=outbox_id,
             claimant="drill-fail", adapter=failing_wire,
-            send_clock=BUSINESS_HOURS_UTC,
+            send_clock=now,
         )
         self.assertEqual(send_res["failed"], 2, send_res)
         self.assertEqual(send_res["accepted"], 0, send_res)
@@ -1182,6 +1355,10 @@ class ModelConfidenceCollapseDrill(unittest.TestCase):
             "SPINE_DATABASE_URL": db_util.DSN,
             "SPINE_TENANT_ID": TENANT_LEG4,
             "SPINE_SESSION_SECRET": SESSION_SECRET,
+            "SPINE_OIDC_ISSUER": None,
+            "SPINE_OIDC_CLIENT_ID": None,
+            "SPINE_OIDC_CLIENT_SECRET": None,
+            "SPINE_OIDC_REQUIRED": None,
         })
         cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
         cls.addClassCleanup(cls.conn.close)
@@ -1227,6 +1404,7 @@ class ModelConfidenceCollapseDrill(unittest.TestCase):
         from fastapi.testclient import TestClient
         from packages.spine.api.app import app
         cls.client = TestClient(app)
+        cls.addClassCleanup(cls.client.close)
 
     def _connect_fresh(self):
         return psycopg.connect(db_util.DSN, autocommit=True)
@@ -1303,6 +1481,31 @@ class ModelConfidenceCollapseDrill(unittest.TestCase):
             "member-conf-1@example.edu",
             "Steam valve hissing near the basement corridor of Science Hall.",
         )
+
+        def _close_leg4_a():
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    "SELECT task_id::text FROM spine.escalation_tasks "
+                    "WHERE tenant_id = %s AND card_id = %s "
+                    "AND resolved_at IS NULL",
+                    (TENANT_LEG4, card_id),
+                )
+                open_tasks = [r[0] for r in cur.fetchall()]
+            for tid in open_tasks:
+                resolve_stale_task(
+                    self.conn, tenant_id=TENANT_LEG4, task_id=tid,
+                    actor_ref=self.OPERATOR,
+                    reason="closing leg4 test_a drill fixture",
+                )
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE spine.cards SET base = 'closed_not_campus' "
+                    "WHERE tenant_id = %s AND card_id = %s "
+                    "AND stale_pending = false",
+                    (TENANT_LEG4, card_id),
+                )
+
+        self.addCleanup(_close_leg4_a)
         health = DbProviderHealth(self._connect_fresh, provider=self.provider)
 
         def low_conf_call(step, _prompt, on_progress):
@@ -1395,11 +1598,27 @@ class ModelConfidenceCollapseDrill(unittest.TestCase):
             raise ConnectionRefusedError("model provider unreachable")
 
         # Drive real pipeline failures until the sample floor opens the breaker.
+        created_cards: list[str] = []
+
+        def _close_leg4_b():
+            if not created_cards:
+                return
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE spine.cards SET base = 'closed_not_campus' "
+                    "WHERE tenant_id = %s AND card_id = ANY(%s::uuid[]) "
+                    "AND stale_pending = false",
+                    (TENANT_LEG4, created_cards),
+                )
+
+        self.addCleanup(_close_leg4_b)
+
         for idx in range(P.BREAKER["min_samples"]):
             card_id, report_id = self._intake(
                 f"member-outage-{idx}@example.edu",
                 f"Corridor lighting outage report {idx} in North Science Hall.",
             )
+            created_cards.append(card_id)
             res = P.run_pipeline(
                 self.conn, tenant_id=TENANT_LEG4, card_id=card_id,
                 call=dead_provider, prompts=self._prompts(),
@@ -1429,6 +1648,7 @@ class ModelConfidenceCollapseDrill(unittest.TestCase):
             "member-breaker-skip@example.edu",
             "Elevator doors stuck on third floor of North Science Hall.",
         )
+        created_cards.append(skipped_card)
         skipped_res = P.run_pipeline(
             self.conn, tenant_id=TENANT_LEG4, card_id=skipped_card,
             call=counting_call, prompts=self._prompts(),
