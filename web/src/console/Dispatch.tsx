@@ -4,6 +4,7 @@ import { hasVisibleCharacter } from './reason'
 import {
   useAct, useConsoleRead, useDraft, useInFlight,
 } from './session'
+import type { Lost } from './session'
 
 // THE DISPATCHER LANE — the console surface where a named human sees and
 // ANSWERS the pages and the assignments (founder ruling, 2026-08-29 council:
@@ -302,15 +303,17 @@ function HoldToSign(
  *  surfaced whole (§7.3 — never narrowed), a machine fallback only when a
  *  response carries no sentence at all (⚑ build-authored fallbacks). */
 async function post(url: string, body: unknown, fallback: string,
-                    answer: (r: Response) => Response) {
+                    answer: (r: Response) => Response, lost: Lost) {
   // The act's answer passes through its `useAct` (ruling 213, issue 534): a
   // 401 asks the session seam, and an accepted act empties the drafts it
-  // carried. The act still throws its own refusal below.
-  const r = answer(await fetch(url, {
+  // carried. The act still throws its own refusal below. A request with no
+  // answer, or a 5xx, is NOT KNOWN, never a refusal (issue 941): its
+  // form's `lost` judges the request, and the form takes what is thrown.
+  const r = answer(await lost.known(fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
-  }))
+  }), fallback))
   if (!r.ok) {
     const parsed = await r.json().catch(() => null)
     // A validation 422's detail is a LIST, not a sentence — only a
@@ -319,6 +322,35 @@ async function post(url: string, body: unknown, fallback: string,
     const detail = typeof parsed?.detail === 'string' ? parsed.detail : null
     throw new Error(detail || `${fallback} (${r.status})`)
   }
+}
+
+// DRAFT — not seated (issue 941; the orchestrator's D5, for the founder's
+// weekly lock): NK1, said where a refusal would stand when an act's answer
+// was lost, and NK2, the one plain control that offers her words again.
+// Operator labels inside approved behaviour; no person is told anything.
+const NOT_KNOWN = 'No clear answer came back. It is not known whether this '
+  + 'was recorded.'
+const OFFER_AGAIN = 'Offer this again'
+
+/** NOT KNOWN, where a refusal would stand (issue 941): NK1, the server's own
+ *  sentence beneath it when a 5xx carried one (§7.3, never narrowed), NK2,
+ *  and his mark for an unlocked label once (ruling 147). It reads the seat's
+ *  memory, so a remounted form shows it too. NK2 is a plain button, never
+ *  the hold's ceremony: it sends nothing; her next hold does. The holds
+ *  panel keeps its own copy (the house's convention: no reaching into a
+ *  sibling). */
+function LostAnswer({ lost }: { lost: Lost }) {
+  if (lost.doubt === null) return null
+  return (
+    <>
+      <div role="status">
+        <p className="refused">{NOT_KNOWN}</p>
+        {lost.doubt.said !== null && <p className="refused">{lost.doubt.said}</p>}
+      </div>
+      <button type="button" className="quiet" onClick={lost.again}>{OFFER_AGAIN}</button>
+      <p className="exportnote">DRAFT, not locked</p>
+    </>
+  )
 }
 
 /** DON'T 11 / §5.9's atom, the ruled CLASS: the drawn lead clause, then one
@@ -346,8 +378,12 @@ function AckPageAct(
   // also how the completion walk's census reads a screen's calls (a
   // literal bound to a name the file fetches, `walk_case.screen_calls`).
   const url = `/api/console/pages/${p.page_id}/acknowledge`
-  // in flight is the seat's, not this mount's (issue 941, slice 0)
-  const [sending, once] = useInFlight(url)
+  // in flight is the seat's, not this mount's (issue 941, slice 0); and so
+  // is an answer that was lost (issue 941: this act opts in to NOT KNOWN)
+  const [inFlight, once, lost] = useInFlight(url, url)
+  // disarmed while in flight, and while its answer is not known (issue 941):
+  // her boxes and the hold, exactly as while in flight
+  const sending = inFlight || lost.disarmed
   const [refused, setRefused] = useState<string | null>(null)
   const commit = () => once(acknowledge)
   async function acknowledge() {
@@ -356,10 +392,12 @@ function AckPageAct(
       // THE BODY IS EMPTY AND THE SERVER FORBIDS MORE (`AckIn`,
       // extra=forbid) — the actor comes from the session or the request
       // is refused.
-      await post(url, {}, 'the acknowledgment was refused', answer)
+      await post(url, {}, 'the acknowledgment was refused', answer, lost)
       onActed()
     } catch (err) {
-      setRefused((err as Error).message)
+      // not known (issue 941): the mark is set and the lane reads again
+      if (lost.took(err)) onActed()
+      else setRefused((err as Error).message)
     }
   }
   if (!seat) return <Unsigned act="acknowledge this page" />
@@ -387,6 +425,7 @@ function AckPageAct(
         // page exactly where it was.
         <p className="refused" role="status">{refused}</p>
       )}
+      <LostAnswer lost={lost} />
     </div>
   )
 }
@@ -408,8 +447,12 @@ function ManualFallbackAct(
   const [reachedRef, setReachedRef] = useDraft(`manual:${p.page_id}`)
   const answer = useAct(setOutcome, setReachedRef)
   const url = `/api/console/pages/${p.page_id}/manual-fallback`
-  // in flight is the seat's, not this mount's (issue 941, slice 0)
-  const [sending, once] = useInFlight(url)
+  // in flight is the seat's, not this mount's (issue 941, slice 0); and so
+  // is an answer that was lost (issue 941: this act opts in to NOT KNOWN)
+  const [inFlight, once, lost] = useInFlight(url, url)
+  // disarmed while in flight, and while its answer is not known (issue 941):
+  // her boxes and the hold, exactly as while in flight
+  const sending = inFlight || lost.disarmed
   const [refused, setRefused] = useState<string | null>(null)
   const ready = outcome !== '' && !sending &&
     (outcome !== 'reached' || /^[!-~]{1,64}$/.test(reachedRef))
@@ -423,10 +466,12 @@ function ManualFallbackAct(
       const body = outcome === 'reached'
         ? { outcome, reached_ref: reachedRef }
         : { outcome }
-      await post(url, body, 'the manual-path record was refused', answer)
+      await post(url, body, 'the manual-path record was refused', answer, lost)
       onActed()
     } catch (err) {
-      setRefused((err as Error).message)
+      // not known (issue 941): the mark is set and the lane reads again
+      if (lost.took(err)) onActed()
+      else setRefused((err as Error).message)
     }
   }
 
@@ -495,6 +540,7 @@ function ManualFallbackAct(
             onCommit={commit}
           >
             {refused && <p className="refused" role="status">{refused}</p>}
+            <LostAnswer lost={lost} />
           </HoldToSign>
         </>
       )}
@@ -518,8 +564,12 @@ function OnBehalfAct(
   const answer = useAct(setReason)
   const url =
     `/api/console/assignments/${a.assignment_id}/acknowledge-on-behalf`
-  // in flight is the seat's, not this mount's (issue 941, slice 0)
-  const [sending, once] = useInFlight(url)
+  // in flight is the seat's, not this mount's (issue 941, slice 0); and so
+  // is an answer that was lost (issue 941: this act opts in to NOT KNOWN)
+  const [inFlight, once, lost] = useInFlight(url, url)
+  // disarmed while in flight, and while its answer is not known (issue 941):
+  // her boxes and the hold, exactly as while in flight
+  const sending = inFlight || lost.disarmed
   const [refused, setRefused] = useState<string | null>(null)
   const ready = hasVisibleCharacter(reason) && !sending
   // issue 1090: the box and the hold are named by this assignment's row
@@ -531,10 +581,12 @@ function OnBehalfAct(
       // The reason is the body's ONE fact — both names come from the
       // record (`OnBehalfIn`, extra=forbid: `by` is the session's
       // witnessed operator, `for` is the assignee on the row).
-      await post(url, { reason }, 'the close was refused', answer)
+      await post(url, { reason }, 'the close was refused', answer, lost)
       onActed()
     } catch (err) {
-      setRefused((err as Error).message)
+      // not known (issue 941): the mark is set and the lane reads again
+      if (lost.took(err)) onActed()
+      else setRefused((err as Error).message)
     }
   }
   return (
@@ -581,6 +633,7 @@ function OnBehalfAct(
       {refused && (
         <p className="refused" role="status">{refused}</p>
       )}
+      <LostAnswer lost={lost} />
     </div>
   )
 }
@@ -603,8 +656,12 @@ function ReassignAct(
   // The ratified default, the assign form's own (seed #12, D-048).
   const [minutes, setMinutes] = useState('30')
   const url = `/api/console/assignments/${a.assignment_id}/reassign`
-  // in flight is the seat's, not this mount's (issue 941, slice 0)
-  const [sending, once] = useInFlight(url)
+  // in flight is the seat's, not this mount's (issue 941, slice 0); and so
+  // is an answer that was lost (issue 941: this act opts in to NOT KNOWN)
+  const [inFlight, once, lost] = useInFlight(url, url)
+  // disarmed while in flight, and while its answer is not known (issue 941):
+  // her boxes and the hold, exactly as while in flight
+  const sending = inFlight || lost.disarmed
   const [refused, setRefused] = useState<string | null>(null)
   const mins = Number.parseInt(minutes, 10)
   const ready = hasVisibleCharacter(reason)
@@ -621,10 +678,12 @@ function ReassignAct(
       await post(url,
                  { assignee_ref: assignee.trim(), ack_minutes: mins,
                    reason },
-                 'the reassignment was refused', answer)
+                 'the reassignment was refused', answer, lost)
       onActed()
     } catch (err) {
-      setRefused((err as Error).message)
+      // not known (issue 941): the mark is set and the lane reads again
+      if (lost.took(err)) onActed()
+      else setRefused((err as Error).message)
     }
   }
   return (
@@ -692,6 +751,7 @@ function ReassignAct(
       {refused && (
         <p className="refused" role="status">{refused}</p>
       )}
+      <LostAnswer lost={lost} />
     </div>
   )
 }
@@ -710,17 +770,23 @@ function AckAssignmentAct(
 ) {
   const answer = useAct()
   const url = `/api/console/assignments/${a.assignment_id}/acknowledge`
-  // in flight is the seat's, not this mount's (issue 941, slice 0)
-  const [sending, once] = useInFlight(url)
+  // in flight is the seat's, not this mount's (issue 941, slice 0); and so
+  // is an answer that was lost (issue 941: this act opts in to NOT KNOWN)
+  const [inFlight, once, lost] = useInFlight(url, url)
+  // disarmed while in flight, and while its answer is not known (issue 941):
+  // her boxes and the hold, exactly as while in flight
+  const sending = inFlight || lost.disarmed
   const [refused, setRefused] = useState<string | null>(null)
   const commit = () => once(acknowledge)
   async function acknowledge() {
     setRefused(null)
     try {
-      await post(url, {}, 'the acknowledgment was refused', answer)
+      await post(url, {}, 'the acknowledgment was refused', answer, lost)
       onActed()
     } catch (err) {
-      setRefused((err as Error).message)
+      // not known (issue 941): the mark is set and the lane reads again
+      if (lost.took(err)) onActed()
+      else setRefused((err as Error).message)
     }
   }
   if (!seat) return <Unsigned act="acknowledge this assignment" />
@@ -749,6 +815,7 @@ function AckAssignmentAct(
       {refused && (
         <p className="refused" role="status">{refused}</p>
       )}
+      <LostAnswer lost={lost} />
     </div>
   )
 }
@@ -771,8 +838,14 @@ function AssignAct(
   // the url names the card she typed, so the act in flight is the one
   // for that card, and her boxes cannot change while it is
   const url = `/api/console/cards/${card.trim()}/assign`
-  // in flight is the seat's, not this mount's (issue 941, slice 0)
-  const [sending, once] = useInFlight(url)
+  // in flight is the seat's, not this mount's (issue 941, slice 0). Its
+  // lost answer is kept under its card box's key, not under this url: the
+  // url is built from the card she typed, and a mark keyed by it would be
+  // lost with her words (another seat signing in drops them)
+  const [inFlight, once, lost] = useInFlight(url, 'assign-card')
+  // disarmed while in flight, and while its answer is not known (issue 941):
+  // her boxes and the hold, exactly as while in flight
+  const sending = inFlight || lost.disarmed
   const [refused, setRefused] = useState<string | null>(null)
   const mins = Number.parseInt(minutes, 10)
   // A pasted id must be a UUID before it touches a path: a stray `/`
@@ -793,11 +866,13 @@ function AssignAct(
       // FORBIDS a body that names one (`AssignIn`, extra=forbid).
       await post(url,
                  { assignee_ref: assignee.trim(), ack_minutes: mins },
-                 'the assignment was refused', answer)
+                 'the assignment was refused', answer, lost)
       setMinutes('30')  // back to the ratified default, not to empty
       onActed()
     } catch (err) {
-      setRefused((err as Error).message)
+      // not known (issue 941): the mark is set and the lane reads again
+      if (lost.took(err)) onActed()
+      else setRefused((err as Error).message)
     }
   }
   return (
@@ -857,6 +932,7 @@ function AssignAct(
           {refused && (
             <p className="refused" role="status">{refused}</p>
           )}
+          <LostAnswer lost={lost} />
         </div>
       ) : (
         <Unsigned act="assign a case" />
@@ -1064,10 +1140,18 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
         // §7.3 / DON'T 2 — an amber admission with the bold LEAD, NEVER the
         // calm: an unreadable lane reported as answered would be the false
         // calm the covenant refuses. ⚑ the lead.
-        <p className="escrefused" role="status">
-          <b>the dispatch lane could not be read</b>
-          {` — ${refused}`}
-        </p>
+        <>
+          <p className="escrefused" role="status">
+            <b>the dispatch lane could not be read</b>
+            {` — ${refused}`}
+          </p>
+          {/* NO DEAD END (issue 941; the orchestrator's D8): one plain
+              control reads the lane again and never sends an act, so a lost
+              answer's NK2 is reached without a reload.
+              DRAFT — not seated: "Read again". */}
+          <button type="button" className="quiet" onClick={onActed}>Read again</button>
+          <p className="exportnote">DRAFT, not locked</p>
+        </>
       )}
 
       {data && data.pages.length === 0 && data.assignments.length === 0 &&
