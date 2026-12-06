@@ -1861,6 +1861,14 @@ class CanonPins(Tmp):
                 self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
                 self.assertIn(name, result.stdout)
             path.write_bytes(original)
+        with self.subTest(change="symlinked parent directory"):
+            shutil.rmtree(tree / "exchange")
+            (tree / "exchange").symlink_to(root / "exchange")
+            result = check()
+            (tree / "exchange").unlink()
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            for name in sources:
+                self.assertIn(name, result.stdout)
 
 
 class Fast(Tmp):

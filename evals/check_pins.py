@@ -44,6 +44,18 @@ def _pin(path: str, want: str, label: str, hint: str) -> bool:
     return False
 
 
+def _has_symlink_component(path: str) -> bool:
+    cur = os.path.normpath(path)
+    while cur and cur not in (".", os.sep):
+        if os.path.islink(cur):
+            return True
+        parent = os.path.dirname(cur)
+        if parent == cur:
+            break
+        cur = parent
+    return False
+
+
 def main() -> int:
     ok = _pin(
         "1_Vision.md", VISION_SHA256, "vision pin",
@@ -55,7 +67,7 @@ def main() -> int:
         "approval under 3_Engineering.md, sections 2 and 9, and update the pin in the same change",
     ) and ok
     for path, digest in FLOOR_SOURCE_PINS.items():
-        if os.path.islink(path) or not os.path.isfile(path):
+        if _has_symlink_component(path) or not os.path.isfile(path):
             print(f"• floor source pin: ✗ {path} must be a regular file")
             ok = False
         else:
