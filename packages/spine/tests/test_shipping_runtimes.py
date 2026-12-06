@@ -18,14 +18,20 @@ PRODUCT_JOBS = ("fast", "suite", "fixed")
 NODE_REQUIRED_JOBS = ("fast", "fixed")
 _NODE_BINARIES = frozenset({"node", "npm", "npx"})
 _NODE_SHELL_BINS = frozenset({"node", "npm", "npx", "corepack", "yarn", "pnpm"})
-_SHELL_WRAPPERS = frozenset({"env", "exec", "command", "time", "nice", "nohup"})
+_SHELL_LEAD_KEYWORDS = frozenset({
+    "if", "then", "elif", "else", "fi", "do", "done", "while", "until", "case", "esac", "in", "!", "{", "}",
+})
+_SHELL_WRAPPERS = frozenset({"env", "exec", "command", "time", "nice", "nohup", "timeout"})
+_ENV_ARG_FLAGS = frozenset({"-C", "-u", "--chdir", "--unset", "-S", "--split-string"})
 _SH_BINS = frozenset({"sh", "bash", "dash", "zsh"})
 _LOCAL_TOP_PKGS = frozenset({"packages", "tools", "evals", "road"})
 _NODE_MODULE_MARKERS = ("require('./node_modules/", 'require("./node_modules/',
                         "require('typescript')", 'require("typescript")',
                         "node_modules/typescript", "node_modules/vite",
                         "vitest_collect")
-_NODE_SHELL_CMD_RE = re.compile(r"(?:^|[;&|(\s/])(?:node|npm|npx)(?:\s|$)")
+_NODE_SHELL_CMD_RE = re.compile(r"(?:^|[;&|({\s/!])(?:node|npm|npx)(?:$|[;&|)}\s])")
+_NODE_TEXT_RE = re.compile(r"\b(?:npm|npx|vitest|typescript)\b|node_modules|(?:^|['\"/\s;&|(])node(?:$|['\"\s;&|)])")
+_EXEC_FUNCS = frozenset({"run", "Popen", "call", "check_output", "check_call", "system", "create_subprocess_shell"})
 
 
 def _load_road_suite():
@@ -46,8 +52,32 @@ def _docstrings_in(tree):
     return docs
 
 
+def _call_arg(call: ast.Call, pos: int, *kw_names: str) -> ast.AST | None:
+    if len(call.args) > pos:
+        return call.args[pos]
+    for kw in call.keywords:
+        if kw.arg in kw_names:
+            return kw.value
+    return None
+
+
+def _is_main_guard(stmt: ast.stmt) -> bool:
+    """True for `if __name__ == '__main__':` blocks (never executed on import)."""
+    if not isinstance(stmt, ast.If) or not isinstance(stmt.test, ast.Compare):
+        return False
+    cmp = stmt.test
+    if len(cmp.ops) != 1 or not isinstance(cmp.ops[0], ast.Eq) or len(cmp.comparators) != 1:
+        return False
+    left, right = cmp.left, cmp.comparators[0]
+    for a, b in ((left, right), (right, left)):
+        if isinstance(a, ast.Name) and a.id == "__name__" and isinstance(b, ast.Constant) and b.value == "__main__":
+            return True
+    return False
+
+
 def _scope_requires_node(scope_node: ast.AST, docs: set) -> bool:
-    """Whether an AST scope invokes Node/npm/npx (literal, loop/variable, shell=True) or loads web/node_modules."""
+    """Whether an AST scope invokes Node/npm/npx (literal, shell/env wrapper argv, kwargs, loop/variable,
+    shell=True) or loads web/node_modules."""
     has_node_bin_const = False
     has_node_shell_const = False
     has_dynamic_which = False
@@ -78,27 +108,40 @@ def _scope_requires_node(scope_node: ast.AST, docs: set) -> bool:
             func_name = node.func.attr if isinstance(node.func, ast.Attribute) else (
                 node.func.id if isinstance(node.func, ast.Name) else ""
             )
-            if func_name == "which" and node.args:
-                arg0 = node.args[0]
-                if isinstance(arg0, ast.Constant):
-                    if arg0.value in _NODE_BINARIES:
+            if func_name == "which":
+                arg0 = _call_arg(node, 0, "cmd")
+                if arg0 is not None:
+                    if isinstance(arg0, ast.Constant):
+                        if arg0.value in _NODE_BINARIES:
+                            return True
+                    else:
+                        has_dynamic_which = True
+            elif func_name == "create_subprocess_exec" and node.args:
+                if all(isinstance(a, ast.Constant) and isinstance(a.value, str) for a in node.args):
+                    if _command_invokes_node_or_npm([a.value for a in node.args]):
                         return True
                 else:
-                    has_dynamic_which = True
-            elif func_name in ("run", "Popen", "check_output", "check_call", "system") and node.args:
-                arg0 = node.args[0]
-                if isinstance(arg0, (ast.List, ast.Tuple)) and arg0.elts:
-                    first = arg0.elts[0]
-                    if isinstance(first, ast.Constant) and isinstance(first.value, str):
-                        if os.path.basename(first.value) in _NODE_BINARIES:
+                    const_prefix = [a.value for a in node.args if isinstance(a, ast.Constant) and isinstance(a.value, str)]
+                    if const_prefix and _command_invokes_node_or_npm(const_prefix):
+                        return True
+                    has_dynamic_exec = True
+            elif func_name in _EXEC_FUNCS:
+                arg0 = _call_arg(node, 0, "args", "cmd", "command")
+                if arg0 is not None:
+                    if isinstance(arg0, (ast.List, ast.Tuple)) and arg0.elts:
+                        if all(isinstance(el, ast.Constant) and isinstance(el.value, str) for el in arg0.elts):
+                            if _command_invokes_node_or_npm([el.value for el in arg0.elts]):
+                                return True
+                        else:
+                            const_elts = [el.value for el in arg0.elts if isinstance(el, ast.Constant) and isinstance(el.value, str)]
+                            if const_elts and _command_invokes_node_or_npm(const_elts):
+                                return True
+                            has_dynamic_exec = True
+                    elif isinstance(arg0, ast.Constant) and isinstance(arg0.value, str):
+                        if any(_command_invokes_node_or_npm(c) for c in _shell_commands(arg0.value)):
                             return True
                     else:
                         has_dynamic_exec = True
-                elif isinstance(arg0, ast.Constant) and isinstance(arg0.value, str):
-                    if _NODE_SHELL_CMD_RE.search(arg0.value):
-                        return True
-                else:
-                    has_dynamic_exec = True
 
     if has_dynamic_which and has_node_bin_const:
         return True
@@ -107,19 +150,46 @@ def _scope_requires_node(scope_node: ast.AST, docs: set) -> bool:
     return False
 
 
+def _scope_referenced_names(node: ast.AST) -> set[str]:
+    names = set()
+    for child in ast.walk(node):
+        if isinstance(child, ast.Name) and isinstance(child.ctx, ast.Load):
+            names.add(child.id)
+        elif isinstance(child, ast.Attribute):
+            names.add(child.attr)
+    return names
+
+
 def _module_node_scopes(tree: ast.Module) -> set[str]:
-    """Return names of top-level functions/classes (or '<module>') that directly require Node/npm/npx."""
+    """Return names of top-level functions/classes (or '<module>') that directly or transitively (via
+    intra-file helpers) require Node/npm/npx."""
     docs = _docstrings_in(tree)
-    scopes = set()
+    defs: dict[str, ast.AST] = {}
     module_level_nodes = []
     for stmt in tree.body:
         if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            if _scope_requires_node(stmt, docs):
-                scopes.add(stmt.name)
-        else:
+            defs[stmt.name] = stmt
+        elif not _is_main_guard(stmt):
             module_level_nodes.append(stmt)
-    if module_level_nodes and _scope_requires_node(ast.Module(body=module_level_nodes, type_ignores=[]), docs):
+
+    scopes = {name for name, stmt in defs.items() if _scope_requires_node(stmt, docs)}
+    mod_node = ast.Module(body=module_level_nodes, type_ignores=[]) if module_level_nodes else None
+    if mod_node is not None and _scope_requires_node(mod_node, docs):
         scopes.add("<module>")
+
+    # Propagate intra-file helper indirection to fixed point (e.g. build_console -> _mid -> _run_npm).
+    if scopes and defs:
+        refs = {name: _scope_referenced_names(stmt) - {name} for name, stmt in defs.items()}
+        changed = True
+        while changed:
+            changed = False
+            for name, used in refs.items():
+                if name not in scopes and (used & scopes):
+                    scopes.add(name)
+                    changed = True
+        if mod_node is not None and "<module>" not in scopes:
+            if _scope_referenced_names(mod_node) & scopes:
+                scopes.add("<module>")
     return scopes
 
 
@@ -149,7 +219,10 @@ def _file_local_imports(tree_root: Path, path: Path, ast_tree: ast.Module) -> li
                     out.append((target, None, alias.asname or alias.name.split(".")[0]))
         elif isinstance(node, ast.ImportFrom):
             if node.level:
-                base_parts = pkg_parts[:len(pkg_parts) - node.level + 1]
+                cut = len(pkg_parts) - node.level + 1
+                if cut < 0:
+                    continue
+                base_parts = pkg_parts[:cut]
                 mod_parts = base_parts + ([p for p in (node.module or "").split(".") if p])
                 mod_dotted = ".".join(mod_parts)
             else:
@@ -227,11 +300,8 @@ def _test_has_unmocked_call_to(ast_tree: ast.Module, module_aliases: set[str],
     return found_unmocked
 
 
-_NODE_TEXT_NEEDLES = ("'node'", '"node"', "/node", "node ", "node\t", "node_modules", "npm", "npx", "vitest", "typescript")
-
-
 def _text_may_use_node(text: str) -> bool:
-    return any(needle in text for needle in _NODE_TEXT_NEEDLES)
+    return bool(_NODE_TEXT_RE.search(text))
 
 
 def _imports_from_ast(tree: ast.Module, stems: set[str]) -> set[str]:
@@ -314,12 +384,14 @@ def _scan_test_graph(tree_root: Path = ROOT) -> tuple[list[str], set[str], set[s
     repo_frontier = set(repo_node_scopes)
     while repo_frontier:
         frontier_needles = {p.parent.name if p.name == "__init__.py" else p.stem for p in repo_frontier}
+        frontier_init_dirs = [p.parent for p in repo_frontier if p.name == "__init__.py"]
         next_repo_frontier: set[Path] = set()
         for p in non_test_paths:
             if "<module>" in repo_node_scopes.get(p, ()):
                 continue
             txt = get_text(p)
-            if not any(n in txt for n in frontier_needles):
+            rel_init_hit = bool(frontier_init_dirs and "from ." in txt and any(p.is_relative_to(d) for d in frontier_init_dirs))
+            if not rel_init_hit and not any(n in txt for n in frontier_needles):
                 continue
             for target, sym, _binding in get_imports(p):
                 t_scopes = repo_node_scopes.get(target)
@@ -332,6 +404,7 @@ def _scan_test_graph(tree_root: Path = ROOT) -> tuple[list[str], set[str], set[s
         repo_frontier = next_repo_frontier
 
     repo_node_needles = {p.parent.name if p.name == "__init__.py" else p.stem for p in repo_node_scopes}
+    repo_init_dirs = [p.parent for p in repo_node_scopes if p.name == "__init__.py"]
 
     # 2. Direct & transitive Node/npm/npx reachability for test modules in packages/spine/tests.
     direct_test_node = set()
@@ -341,7 +414,8 @@ def _scan_test_graph(tree_root: Path = ROOT) -> tuple[list[str], set[str], set[s
         if _text_may_use_node(txt) and get_node_scopes(p):
             direct_test_node.add(stem)
             continue
-        if not repo_node_needles or not any(n in txt for n in repo_node_needles):
+        rel_init_hit = bool(repo_init_dirs and "from ." in txt and any(p.is_relative_to(d) for d in repo_init_dirs))
+        if not rel_init_hit and (not repo_node_needles or not any(n in txt for n in repo_node_needles)):
             continue
         tree = get_ast(p)
         by_target: dict[Path, tuple[set[str], set[str], set[str]]] = {}
@@ -399,28 +473,101 @@ def _db_modules_requiring_node(tree_root: Path = ROOT) -> list[str]:
     return [m for m in discovered if m in db_stems and m in node_stems]
 
 
-def _step_run_script(step: str) -> str:
-    """Read a step's `run:` scalar (single-line, `|` literal block, or `>` folded block)."""
-    lines = step.splitlines()
-    for i, line in enumerate(lines):
-        m = re.match(r"^(?:        )?run: *(.*)$", line)
+_BLOCK_HEADER_RE = re.compile(r"^([|>])([-+]?\d*|\d*[-+]?)(?:\s+#.*)?$")
+
+
+def _parse_yaml_scalar(raw: str) -> str:
+    """Parse a single-line YAML scalar (double-quoted, single-quoted, or plain) stripping trailing `# comments`."""
+    s = raw.strip()
+    if not s:
+        return ""
+    if s[0] == '"':
+        out = []
+        i = 1
+        while i < len(s):
+            ch = s[i]
+            if ch == "\\" and i + 1 < len(s):
+                nxt = s[i + 1]
+                out.append({"n": "\n", "t": "\t", "r": "\r", "\\": "\\", '"': '"'}.get(nxt, nxt))
+                i += 2
+                continue
+            if ch == '"':
+                return "".join(out)
+            out.append(ch)
+            i += 1
+        return "".join(out)
+    if s[0] == "'":
+        out = []
+        i = 1
+        while i < len(s):
+            if s[i] == "'":
+                if i + 1 < len(s) and s[i + 1] == "'":
+                    out.append("'")
+                    i += 2
+                    continue
+                return "".join(out)
+            out.append(s[i])
+            i += 1
+        return "".join(out)
+    return re.split(r"(?:^|\s)#", s, maxsplit=1)[0].strip()
+
+
+def _parse_yaml_mapping(lines: list[str], start: int, map_indent: int, first_line: str | None = None) -> tuple[dict, int]:
+    """Read an indentation-delimited YAML mapping (supporting block scalars with trailing `# comments`,
+    arbitrary valid block indentation, quoted/unquoted scalars, and nested mappings)."""
+    out: dict = {}
+    i = start
+    pending = first_line
+    while True:
+        if pending is not None:
+            content, pending = pending, None
+            key_indent = map_indent
+        else:
+            while i < len(lines) and (not lines[i].strip() or lines[i].lstrip(" ").startswith("#")):
+                i += 1
+            if i >= len(lines):
+                return out, i
+            ind = len(lines[i]) - len(lines[i].lstrip(" "))
+            if ind < map_indent:
+                return out, i
+            if ind > map_indent:
+                i += 1
+                continue
+            content = lines[i][ind:]
+            key_indent = ind
+        m = re.match(r'^(?:"([^"]+)"|\'([^\']+)\'|([A-Za-z0-9_.-]+))\s*:(?:\s+(.*)|\s*)$', content)
         if not m:
-            continue
-        rest = m.group(1).strip()
-        if rest in ("|", "|-", "|+", ">", ">-", ">+"):
+            return out, i
+        key = m.group(1) or m.group(2) or m.group(3)
+        rest = (m.group(4) or "").strip()
+        i += 1
+        bm = _BLOCK_HEADER_RE.match(rest)
+        if bm:
+            style, indicator = bm.group(1), bm.group(2)
+            digit_match = re.search(r"(\d+)", indicator)
             block = []
-            for sub in lines[i + 1:]:
-                if sub.strip() and not sub.startswith("          "):
+            while i < len(lines):
+                line = lines[i]
+                if not line.strip():
+                    block.append(line)
+                    i += 1
+                    continue
+                line_ind = len(line) - len(line.lstrip(" "))
+                if line_ind <= key_indent:
                     break
-                block.append(sub)
+                block.append(line)
+                i += 1
             non_empty = [b for b in block if b.strip()]
             if not non_empty:
-                return ""
-            indent = len(non_empty[0]) - len(non_empty[0].lstrip(" "))
-            stripped = [b[indent:] if len(b) >= indent else "" for b in block]
+                out[key] = ""
+                continue
+            block_indent = (key_indent + int(digit_match.group(1))) if digit_match else (
+                len(non_empty[0]) - len(non_empty[0].lstrip(" "))
+            )
+            stripped = [b[block_indent:] if len(b) >= block_indent else "" for b in block]
             while stripped and not stripped[-1].strip():
                 stripped.pop()
-            if rest.startswith(">"):
+            if style == ">":
                 parts, para = [], []
                 for s in stripped:
                     if not s.strip():
@@ -431,22 +578,66 @@ def _step_run_script(step: str) -> str:
                         para.append(s.strip())
                 if para:
                     parts.append(" ".join(para))
-                return "\n".join(parts)
-            return "\n".join(stripped)
-        if len(rest) >= 2 and rest[0] == rest[-1] and rest[0] in ('"', "'"):
-            return rest[1:-1]
-        return rest
-    return ""
+                out[key] = "\n".join(parts)
+            else:
+                out[key] = "\n".join(stripped)
+        elif not re.split(r"(?:^|\s)#", rest, maxsplit=1)[0].strip():
+            j = i
+            while j < len(lines) and (not lines[j].strip() or lines[j].lstrip(" ").startswith("#")):
+                j += 1
+            if j < len(lines):
+                child_ind = len(lines[j]) - len(lines[j].lstrip(" "))
+                if child_ind > key_indent and not lines[j][child_ind:].startswith("- "):
+                    out[key], i = _parse_yaml_mapping(lines, j, child_ind)
+                    continue
+            out[key] = None
+        else:
+            out[key] = _parse_yaml_scalar(rest)
+
+
+def _parse_job_steps(job_block: str) -> list[dict]:
+    """Parse the `steps:` sequence of a job block in checks.yml into a list of step dicts."""
+    lines = job_block.splitlines()
+    steps_idx = None
+    steps_indent = None
+    for idx, line in enumerate(lines):
+        if re.match(r"^( +)steps:\s*(?:#.*)?$", line):
+            steps_idx = idx + 1
+            steps_indent = len(line) - len(line.lstrip(" "))
+            break
+    if steps_idx is None:
+        return []
+    i = steps_idx
+    while i < len(lines) and (not lines[i].strip() or lines[i].lstrip(" ").startswith("#")):
+        i += 1
+    if i >= len(lines):
+        return []
+    item_indent = len(lines[i]) - len(lines[i].lstrip(" "))
+    if item_indent < steps_indent or not lines[i][item_indent:].startswith("- "):
+        return []
+    parsed = []
+    while i < len(lines):
+        while i < len(lines) and (not lines[i].strip() or lines[i].lstrip(" ").startswith("#")):
+            i += 1
+        if i >= len(lines):
+            break
+        ind = len(lines[i]) - len(lines[i].lstrip(" "))
+        if ind != item_indent or not lines[i][ind:].startswith("- "):
+            break
+        first = lines[i][ind + 2:]
+        step_dict, i = _parse_yaml_mapping(lines, i, item_indent + 2, first_line=first)
+        parsed.append(step_dict)
+    return parsed
 
 
 def _shell_commands(script: str) -> list[list[str]]:
     """Split a POSIX shell script into simple commands (lists of tokens), splitting on `;`, `&&`, `||`, `|`, `&`,
-    `(`, `)`, and newlines, stripping `#` comments and handling `\\\n` continuations."""
-    lex = shlex.shlex(script.replace("\\\n", " "), posix=True, punctuation_chars=";&|()\n")
+    `(`, `)`, `{`, `}`, and newlines, stripping `#` comments and handling `\\\n` continuations."""
+    lex = shlex.shlex(script.replace("\\\n", " "), posix=True, punctuation_chars=";&|(){}\n")
     lex.whitespace = " \t\r"
     cmds, cur = [], []
     for tok in lex:
-        if tok and all(c in ";&|()\n" for c in tok):
+        if tok and all(c in ";&|(){}\n" for c in tok):
             if cur:
                 cmds.append(cur)
                 cur = []
@@ -459,7 +650,9 @@ def _shell_commands(script: str) -> list[list[str]]:
 
 def _is_suite_run_command(cmd: list[str]) -> bool:
     i = 0
-    while i < len(cmd) and (cmd[i] == "env" or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", cmd[i])):
+    while i < len(cmd) and (
+        cmd[i] in _SHELL_LEAD_KEYWORDS or cmd[i] == "env" or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", cmd[i])
+    ):
         i += 1
     if i < len(cmd) and os.path.basename(cmd[i]).startswith("python"):
         i += 1
@@ -469,11 +662,11 @@ def _is_suite_run_command(cmd: list[str]) -> bool:
 
 
 def _suite_runs_database_only(suite_block: str) -> bool:
-    """Whether `suite` invokes `road/suite.py run` with `--database-only` (parsed as shell commands)."""
+    """Whether `suite` invokes `road/suite.py run` with `--database-only` (parsed as YAML + shell commands)."""
     cmds = []
-    for step in re.split(r"^      - ", suite_block, flags=re.M)[1:]:
-        script = _step_run_script(step)
-        if not script:
+    for step in _parse_job_steps(suite_block):
+        script = step.get("run")
+        if not isinstance(script, str) or not script:
             continue
         for cmd in _shell_commands(script):
             if _is_suite_run_command(cmd):
@@ -492,8 +685,54 @@ def _command_invokes_node_or_npm(cmd: list[str]) -> bool:
     while i < len(cmd):
         tok = cmd[i]
         base = os.path.basename(tok)
-        if re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", tok) or base in _SHELL_WRAPPERS:
+        if tok in _SHELL_LEAD_KEYWORDS or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", tok):
             i += 1
+            continue
+        if base == "env":
+            i += 1
+            while i < len(cmd):
+                arg = cmd[i]
+                if arg == "--":
+                    i += 1
+                    break
+                if arg in _ENV_ARG_FLAGS and i + 1 < len(cmd):
+                    if arg in ("-S", "--split-string"):
+                        if any(_command_invokes_node_or_npm(sub) for sub in _shell_commands(cmd[i + 1])):
+                            return True
+                    i += 2
+                    continue
+                if arg.startswith("--split-string="):
+                    if any(_command_invokes_node_or_npm(sub) for sub in _shell_commands(arg.split("=", 1)[1])):
+                        return True
+                    i += 1
+                    continue
+                if arg.startswith("-") or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", arg):
+                    i += 1
+                    continue
+                break
+            continue
+        if base in ("exec", "command", "time", "nice", "nohup", "timeout"):
+            i += 1
+            while i < len(cmd):
+                arg = cmd[i]
+                if arg == "--":
+                    i += 1
+                    break
+                if base == "exec" and arg == "-a" and i + 1 < len(cmd):
+                    i += 2
+                    continue
+                if base == "nice" and arg == "-n" and i + 1 < len(cmd):
+                    i += 2
+                    continue
+                if base == "timeout" and arg in ("-s", "-k", "--signal", "--kill-after") and i + 1 < len(cmd):
+                    i += 2
+                    continue
+                if arg.startswith("-"):
+                    i += 1
+                    continue
+                break
+            if base == "timeout" and i < len(cmd):
+                i += 1  # consume duration operand
             continue
         if base in _NODE_SHELL_BINS:
             return True
@@ -512,9 +751,9 @@ def _command_invokes_node_or_npm(cmd: list[str]) -> bool:
 
 
 def _suite_runs_node_or_npm(suite_block: str) -> bool:
-    for step in re.split(r"^      - ", suite_block, flags=re.M)[1:]:
-        script = _step_run_script(step)
-        if not script:
+    for step in _parse_job_steps(suite_block):
+        script = step.get("run")
+        if not isinstance(script, str) or not script:
             continue
         for cmd in _shell_commands(script):
             if _command_invokes_node_or_npm(cmd):
@@ -532,11 +771,14 @@ class ShippingRuntimes(unittest.TestCase):
 
     def _setup_versions(self, job_block: str, job: str, image: str) -> list[str]:
         versions = []
-        for step in re.split(r"^      - ", job_block, flags=re.M)[1:]:
-            if re.search(rf"^(?:        )?uses: actions/setup-{image}@", step, re.M):
-                pin = re.search(rf"^          {image}-version: *(.*?) *(?:#.*)?$", step, re.M)
-                self.assertIsNotNone(pin, f"{job} must set {image}-version")
-                versions.append(pin[1].strip("'\x22"))
+        prefix = f"actions/setup-{image}@"
+        for step in _parse_job_steps(job_block):
+            uses = step.get("uses")
+            if isinstance(uses, str) and uses.startswith(prefix):
+                with_map = step.get("with") if isinstance(step.get("with"), dict) else {}
+                version = with_map.get(f"{image}-version")
+                self.assertIsNotNone(version, f"{job} must set {image}-version")
+                versions.append(str(version))
         return versions
 
     def _assert_workflow_runtimes(self, workflow: str, *, subtests: bool = False):
@@ -643,7 +885,17 @@ class ShippingRuntimes(unittest.TestCase):
             "        run: cd web && npm ci\n",
             '        run: bash -c "cd web && npm ci"\n',
             '        run: sh -lc "npm ci"\n',
+            '        run: bash -lc "npm ci"\n',
             '        run: bash -euc "cd web && npm ci"\n',
+            "        run: if true; then npm ci; fi\n",
+            "        run: '{ npm ci; }'\n",
+            "        run: \"{ npm ci; }\"\n",
+            "        run: ! npm ci\n",
+            "        run: env -C web npm ci\n",
+            "        run: | # comment\n          npm ci\n",
+            "        run: |\n         npm ci\n",
+            '        run: "npm ci" # note\n',
+            "        run: 'npm ci' # note\n",
             "        run: npx vitest --version\n",
             "        run: node -e 'process.exit(0)'\n",
         ):
@@ -652,6 +904,23 @@ class ShippingRuntimes(unittest.TestCase):
                     "      - name: Pull the test database's image\n",
                     "      - name: Sneaky node step\n" + bad_run
                     + "      - name: Pull the test database's image\n",
+                    1,
+                )
+                with self.assertRaises(AssertionError):
+                    self._assert_workflow_runtimes(injected)
+
+        # Unquoted braces in a plain scalar (`{ npm ci; }`) and setup-node with 2+ spaces or quotes must FAIL.
+        for bad_step in (
+            "      - name: Braces block\n        run: |\n          { npm ci; }\n",
+            '      - uses:  actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0\n'
+            '        with:\n          node-version: "26"\n',
+            '      - uses: "actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020"\n'
+            '        with:\n          node-version: "26"\n',
+        ):
+            with self.subTest(bad_step=bad_step):
+                injected = post_patch.replace(
+                    "      - name: Pull the test database's image\n",
+                    bad_step + "      - name: Pull the test database's image\n",
                     1,
                 )
                 with self.assertRaises(AssertionError):
@@ -766,6 +1035,121 @@ class ShippingRuntimes(unittest.TestCase):
                 _db_modules_requiring_node(root),
                 ["test_db_missing_which_mock", "test_db_shell_runner", "test_db_var_runner"],
             )
+
+    def test_node_detector_catches_wrapper_argv_kwargs_intrafile_indirection_prefilter_and_relative_init(self):
+        """Regression witnesses for Side-Kick R1 Finding 1 (5 bypass shapes) and Attacker V2 R3-1 (2 shapes)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            tests = root / "packages" / "spine" / "tests"
+            tools = root / "tools"
+            pkg = tools / "nodepkg"
+            subpkg = pkg / "sub"
+            for d in (tests, tools, pkg, subpkg):
+                d.mkdir(parents=True, exist_ok=True)
+            for p in (root / "packages", root / "packages" / "spine", tests, tools):
+                (p / "__init__.py").write_text("", encoding="utf-8")
+            (tests / "db_util.py").write_text("TENANT = '00000000-0000-4000-8000-000000000001'\n", encoding="utf-8")
+
+            # Shape 1: subprocess.run(["bash", "-c", "npm ci"]) and sh -lc
+            (tools / "bash_argv.py").write_text(
+                "import subprocess\n"
+                "def go(): return subprocess.run(['bash', '-c', 'npm ci'])\n"
+                "def go_sh(): return subprocess.run(['sh', '-lc', 'cd web && npx vitest'])\n",
+                encoding="utf-8",
+            )
+            # Shape 2: subprocess.run(["env", "npm", "ci"]) and env with flags/KEY=VAL before npm
+            (tools / "env_argv.py").write_text(
+                "import subprocess\n"
+                "def go(): return subprocess.run(['env', 'npm', 'ci'])\n"
+                "def go_flags(): return subprocess.run(['env', '-C', 'web', 'FOO=1', 'npm', 'ci'])\n",
+                encoding="utf-8",
+            )
+            # Shape 3: keyword args= (run, Popen, call, check_call, check_output) and create_subprocess_exec
+            (tools / "kw_args.py").write_text(
+                "import asyncio, subprocess\n"
+                "def go_run(): return subprocess.run(args=['npm', 'ci'])\n"
+                "def go_popen(): return subprocess.Popen(args=['npm', 'ci'])\n"
+                "def go_call(): return subprocess.call(args=['npm', 'ci'])\n"
+                "def go_check_call(): return subprocess.check_call(args=['npm', 'ci'])\n"
+                "def go_check_output(): return subprocess.check_output(args=['npm', 'ci'])\n"
+                "async def go_async(): return await asyncio.create_subprocess_exec('env', 'npm', 'ci')\n",
+                encoding="utf-8",
+            )
+            # Shape 4: keyword cmd= (`shutil.which(cmd="npm")`)
+            (tools / "kw_which.py").write_text(
+                "import shutil\n"
+                "def go(): return shutil.which(cmd='npm')\n",
+                encoding="utf-8",
+            )
+            # Shape 5: intra-file multi-hop helper indirection (`build_console -> _mid -> _run_npm`)
+            (tools / "indirect.py").write_text(
+                "import subprocess\n"
+                "def _run_npm(): return subprocess.run(['npm', 'ci'])\n"
+                "def _mid(): return _run_npm()\n"
+                "def build_console(): return _mid()\n"
+                "def unrelated(): return 1\n",
+                encoding="utf-8",
+            )
+            # R3-1a: prefilter must not miss `"cd web && node"` (node at end of string)
+            (tools / "end_node.py").write_text(
+                "import subprocess\n"
+                "def go(): return subprocess.run('cd web && node', shell=True)\n",
+                encoding="utf-8",
+            )
+            # R3-1b: `__init__.py` in import-graph frontier imported via relative `from .`, `from .foo`, `from ..`
+            (pkg / "leaf.py").write_text(
+                "import subprocess\n"
+                "def run_leaf(): return subprocess.run(['npm', 'ci'])\n",
+                encoding="utf-8",
+            )
+            (pkg / "__init__.py").write_text(
+                "from .leaf import run_leaf\n"
+                "def run_npm(): return run_leaf()\n",
+                encoding="utf-8",
+            )
+            (pkg / "helper.py").write_text(
+                "from . import run_npm\n"
+                "def call_it(): return run_npm()\n",
+                encoding="utf-8",
+            )
+            (subpkg / "__init__.py").write_text("", encoding="utf-8")
+            (subpkg / "deep.py").write_text(
+                "from .. import run_npm\n"
+                "def call_deep(): return run_npm()\n",
+                encoding="utf-8",
+            )
+
+            cases = {
+                "test_db_bash_argv": "from tools import bash_argv\nclass T(unittest.TestCase):\n    def test_x(self): bash_argv.go()\n",
+                "test_db_sh_lc_argv": "from tools import bash_argv\nclass T(unittest.TestCase):\n    def test_x(self): bash_argv.go_sh()\n",
+                "test_db_env_argv": "from tools import env_argv\nclass T(unittest.TestCase):\n    def test_x(self): env_argv.go()\n",
+                "test_db_env_flags_argv": "from tools import env_argv\nclass T(unittest.TestCase):\n    def test_x(self): env_argv.go_flags()\n",
+                "test_db_kw_run": "from tools import kw_args\nclass T(unittest.TestCase):\n    def test_x(self): kw_args.go_run()\n",
+                "test_db_kw_popen": "from tools import kw_args\nclass T(unittest.TestCase):\n    def test_x(self): kw_args.go_popen()\n",
+                "test_db_kw_call": "from tools import kw_args\nclass T(unittest.TestCase):\n    def test_x(self): kw_args.go_call()\n",
+                "test_db_kw_check_call": "from tools import kw_args\nclass T(unittest.TestCase):\n    def test_x(self): kw_args.go_check_call()\n",
+                "test_db_kw_check_output": "from tools import kw_args\nclass T(unittest.TestCase):\n    def test_x(self): kw_args.go_check_output()\n",
+                "test_db_async_exec": "from tools import kw_args\nclass T(unittest.TestCase):\n    def test_x(self): kw_args.go_async()\n",
+                "test_db_kw_which": "from tools import kw_which\nclass T(unittest.TestCase):\n    def test_x(self): kw_which.go()\n",
+                "test_db_indirect": "from tools.indirect import build_console\nclass T(unittest.TestCase):\n    def test_x(self): build_console()\n",
+                "test_db_end_node": "from tools import end_node\nclass T(unittest.TestCase):\n    def test_x(self): end_node.go()\n",
+                "test_db_rel_init": "from tools.nodepkg import helper\nclass T(unittest.TestCase):\n    def test_x(self): helper.call_it()\n",
+                "test_db_rel_parent_init": "from tools.nodepkg.sub import deep\nclass T(unittest.TestCase):\n    def test_x(self): deep.call_deep()\n",
+            }
+            for name, body in cases.items():
+                (tests / f"{name}.py").write_text(
+                    "import unittest\nfrom packages.spine.tests import db_util\n" + body,
+                    encoding="utf-8",
+                )
+            # Negative control: importing `unrelated` from indirect.py must stay clean.
+            (tests / "test_db_indirect_clean.py").write_text(
+                "import unittest\nfrom packages.spine.tests import db_util\n"
+                "from tools.indirect import unrelated\n"
+                "class T(unittest.TestCase):\n    def test_x(self): unrelated()\n",
+                encoding="utf-8",
+            )
+
+            self.assertEqual(_db_modules_requiring_node(root), sorted(cases))
 
     def test_the_package_floor_matches_the_images_python_minor(self):
         image_minor = ".".join(self.image_version("python").split(".")[:2])

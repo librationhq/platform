@@ -277,14 +277,15 @@ class Suite(Tmp):
                     suite.main(bad)
                 self.assertNotEqual(caught.exception.code, 0)
 
-        # Real tree: database_only is sorted, excludes known no-database modules, and partitions 1-each across jobs x workers.
+        # Real tree: exact disjointness and full partition across 100% of modules, dealt 1-each across jobs x workers.
         all_mods = suite.discover(ROOT)
+        no_db = suite.no_database(ROOT)
         db_mods = suite.database_only(ROOT)
+        self.assertTrue(set(no_db).isdisjoint(db_mods))
+        self.assertEqual(sorted(no_db + db_mods), all_mods)
         self.assertEqual(db_mods, sorted(db_mods))
-        self.assertLess(len(db_mods), len(all_mods))
         self.assertNotIn("test_reason_visible", db_mods)
         self.assertIn("test_reason_visible_db", db_mods)
-        self.assertEqual(suite.no_database(ROOT, db_mods[:10]), [])
         real_weights = suite.read_weights()
         for n, workers in ((8, 2), (8, 1), (3, 4)):
             jobs = [suite.job_groups(db_mods, real_weights, k, n, workers) for k in range(1, n + 1)]
