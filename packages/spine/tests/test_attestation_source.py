@@ -271,6 +271,85 @@ class AttestationSource(AttestationExport, unittest.TestCase):
         self.assertNotIn(f"verified source: operator_attestation seq {selection['seq']} ", stdout)
         self.assertNotIn(f"verified source: operator_attestation seq {selection['seq']} ", detail)
 
+    def test_fold_quarantines_bricking_machine_sources_and_keeps_export_green(self):
+        card_rat, run = self._route()
+        older_events, _, _ = self._export(card_rat)
+        source, = [
+            e for e in older_events if e["card_id"] == card_rat
+            and e["literal"] == "route.exception"
+        ]
+        self.fixture._stage(card_rat, "claim.ratified", {
+            "issue_class": source["payload"]["issue_class"],
+            "entities": ["asset-x"],
+            "urgency": "routine",
+            "safety_adjacent": False,
+            "ratification_reason": "fictional concurrent operator ratification",
+            "_actor": {"type": "human", "ref": fixtures.HANDLE},
+        })
+        self.fixture._stage(card_rat, "verification.class_selected", {
+            "class": "operator_attestation",
+            "leaf": source["payload"]["issue_class"],
+            "leaf_source": "machine",
+            "leaf_proof_version": 1,
+            "leaf_seq": source["seq"],
+            "issue_class_run": run,
+            "_actor": {"type": "human", "ref": fixtures.HANDLE},
+        })
+        selection_id = self.fixture._q(
+            "SELECT staging_id FROM spine.event_staging "
+            "WHERE tenant_id=%s AND card_id=%s AND literal='verification.class_selected' "
+            "ORDER BY staging_seq DESC LIMIT 1",
+            fixtures.T, card_rat,
+        )[0][0]
+        self.fixture._stage(card_rat, "verification.confirmed", {
+            "class": "operator_attestation",
+            "leaf": source["payload"]["issue_class"],
+            "reason_code": fixtures.A_CODE,
+            "_class_selection_staging_id": str(selection_id),
+            "_actor": {"type": "human", "ref": fixtures.HANDLE},
+        })
+        folded = fold_staging(self.fixture.conn, tenant_id=fixtures.T)
+        self.assertEqual(folded["quarantined"], 2, folded)
+        events, _, _ = self._export(card_rat)
+        self.assertFalse(any(
+            e["card_id"] == card_rat
+            and e["literal"] in ("verification.class_selected", "verification.confirmed")
+            for e in events
+        ))
+
+        card_cross, run_cross = self._route()
+        route_sid = self.fixture._q(
+            "SELECT staging_id FROM spine.event_staging "
+            "WHERE tenant_id=%s AND card_id=%s AND literal='route.exception' "
+            "ORDER BY staging_seq DESC LIMIT 1",
+            fixtures.T, card_cross,
+        )[0][0]
+        self.fixture._stage(card_cross, "verification.class_selected", {
+            "class": "operator_attestation",
+            "leaf": source["payload"]["issue_class"],
+            "leaf_source": "machine",
+            "leaf_proof_version": 1,
+            "leaf_seq": source["seq"],
+            "issue_class_run": run,
+            "_actor": {"type": "human", "ref": fixtures.HANDLE},
+        })
+        self.fixture._stage(card_cross, "verification.class_selected", {
+            "class": "operator_attestation",
+            "leaf": source["payload"]["issue_class"],
+            "leaf_source": "machine",
+            "leaf_proof_version": 1,
+            "_leaf_source_staging_id": str(route_sid),
+            "issue_class_run": run_cross,
+            "_actor": {"type": "system_job", "ref": "worker.verification"},
+        })
+        folded_cross = fold_staging(self.fixture.conn, tenant_id=fixtures.T)
+        self.assertEqual(folded_cross["quarantined"], 2, folded_cross)
+        events_cross, _, _ = self._export(card_cross)
+        self.assertFalse(any(
+            e["card_id"] == card_cross and e["literal"] == "verification.class_selected"
+            for e in events_cross
+        ))
+
 
 class MixedSourceExports(AttestationExport, unittest.TestCase):
     def test_mixed_export_distinguishes_legacy_attribution_from_a_verified_link(self):
@@ -350,7 +429,8 @@ class SourceConformance(AttestationExport, unittest.TestCase):
         ]
         card, _ = self._route()
         # An independently authored conformance record, sealed and anchored
-        # normally. The selected leaf and run are real, on the wrong card.
+        # without the fold's source guard. The selected leaf and run are real,
+        # on the wrong card.
         self.fixture._stage(card, "verification.class_selected", {
             "class": "operator_attestation",
             "leaf": source["payload"]["issue_class"],
@@ -360,7 +440,8 @@ class SourceConformance(AttestationExport, unittest.TestCase):
             "issue_class_run": run,
             "_actor": {"type": "human", "ref": fixtures.HANDLE},
         })
-        _, stdout, detail = self._export(card, failure="source")
+        with patch("packages.spine.store.fold._resolve_verification_source"):
+            _, stdout, detail = self._export(card, failure="source")
         self.assertIn(f"routing seq {source['seq']} does not supply this leaf and run", stdout)
         self.assertIn(f"routing seq {source['seq']} does not supply this leaf and run", detail)
 
