@@ -231,6 +231,12 @@ def _whole(hit, *rest):
     return [("p", SAFETY), *_lead(hit), *rest, ("p", ride_back.DRAFT_MARK)]
 
 
+def _undrafted_unavailable():
+    """The fail-closed unavailable page when the campus read fails (#1121)."""
+    return [("p", SAFETY), ("h1", ask_door.UNAVAILABLE_TITLE),
+            ("p", receipt_door.UNAVAILABLE), ("p", ride_back.DRAFT_MARK)]
+
+
 def _not_here_bytes():
     return ride_back._html(ask_door.NOT_HERE_TITLE,
                            f"<p>{html.escape(SAFETY)}</p>")
@@ -408,9 +414,7 @@ class Table(ask._Door):
             r = self._send("GET", "/ask")
         name = self._row(route, "unavailable: the campus read fails", None,
                          r)
-        self.assertWhole(r, name, 503, _whole(
-            False, ("p", receipt_door.UNAVAILABLE),
-            ("p", f"{ask_door.ROW_14} {NS}")))
+        self.assertWhole(r, name, 503, _undrafted_unavailable())
         with self._not_fictional():
             r = self._send("GET", "/ask")
         self.assertNotHere(r, self._row(route, "not_here", None, r))
@@ -451,19 +455,22 @@ class Table(ask._Door):
             if hit:
                 # her control survives: her words go on only if she presses
                 unavailable.append(("form", f"{ask_door.CONTROL} {NS}"))
-            for outcome, target, attr in (
+            for outcome, target, attr, undrafted in (
                     ("unavailable: the campus read fails", record_requests,
-                     "fictional"),
+                     "fictional", True),
                     ("unavailable: the write fails", record_requests,
-                     "file_request")):
+                     "file_request", False)):
                 with self._down(target, attr):
                     r = self._send("POST", "/ask", words)
                 name = self._row(route, outcome, hit, r)
-                self.assertWhole(r, name, 503, _whole(hit, *unavailable))
+                self.assertWhole(
+                    r, name, 503,
+                    _undrafted_unavailable() if undrafted
+                    else _whole(hit, *unavailable))
                 self.assertEqual(
                     [html.unescape(v) for v in
                      re.findall(r'name=words value="([^"]*)"', r.text)],
-                    [words] if hit else [], name)
+                    [] if undrafted else ([words] if hit else []), name)
             with self._not_fictional():
                 r = self._send("POST", "/ask", words)
             self.assertNotHere(r, self._row(route, "not_here", hit, r))
@@ -669,18 +676,21 @@ class Table(ask._Door):
                     "SELECT card_id::text FROM spine.reports WHERE "
                     "position(%s in content_text) > 0", tag)
                 self.assertEqual(self._seals(card), 0, name)
-            for outcome, patch, files in (
+            for outcome, patch, files, undrafted in (
                     ("unavailable: the campus read fails",
-                     self._down(record_requests, "fictional"), 0),
+                     self._down(record_requests, "fictional"), 0, True),
                     ("unavailable: the filing fails",
-                     self._down(door, "submit_report"), 0),
+                     self._down(door, "submit_report"), 0, False),
                     ("unavailable: the overlay read fails",
                      mock.patch.object(door, "submit_report",
-                                       side_effect=overlay_unread), 1)):
+                                       side_effect=overlay_unread), 1, False)):
                 tag, w = words()
                 with patch:
                     r, name = self._press_row(outcome, hit, w)
-                self.assertWhole(r, name, 503, _whole(hit, *unavailable))
+                self.assertWhole(
+                    r, name, 503,
+                    _undrafted_unavailable() if undrafted
+                    else _whole(hit, *unavailable))
                 self.assertNotIn("<form", r.text, name)
                 self.assertEqual(len(self._her_records(tag)[1]), files, name)
             tag, w = words()

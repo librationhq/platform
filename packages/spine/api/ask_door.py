@@ -130,6 +130,7 @@ RECEIPT_LABEL = "Your report's status"
 #: Routine labels (the hand's, inside approved behaviour).
 REFERENCE_LABEL = "Reference:"
 NOT_HERE_TITLE = "Not found"
+UNAVAILABLE_TITLE = "Unavailable"
 #: Routine error sentences (the hand's, round two, decision D): each refusal
 #: of her question says why, keeps her words, and says what to do.
 WHY_EMPTY = ("Your question was not sent because it is empty. Write your "
@@ -294,17 +295,35 @@ def refused() -> HTMLResponse:
 
 
 def _composed(guidance: tuple[str, ...], *parts: str,
-              status: int = 200) -> HTMLResponse:
+              status: int = 200,
+              heading: tuple[str, tuple[str, ...]] | None = None) -> HTMLResponse:
     """A page of the door that takes the guidance (issue 1113): its title
     and its lead are judged here, once. On a hit the guidance leads, under
-    its own heading; otherwise N-5's heading with its NOT_SEATED note. Every
-    such page has one `<h1>` right after the safety line, and it names the
-    page as its title does (`test_ask_door_headings` holds the census)."""
-    return _page(_title(guidance), *(guidance or (_heading(),)), *parts,
-                 status=status)
+    its own heading; otherwise N-5's heading with its NOT_SEATED note (or an
+    explicit undrafted `heading` when the campus cannot be confirmed
+    fictional, issue 1121). Every such page has one `<h1>` right after the
+    safety line, and it names the page as its title does
+    (`test_ask_door_headings` holds the census)."""
+    if heading is not None:
+        title, lead = heading
+    else:
+        title, lead = _title(guidance), guidance or (_heading(),)
+    return _page(title, *lead, *parts, status=status)
 
 
-def _unavailable(guidance: tuple[str, ...], words: str | None) -> HTMLResponse:
+def _unavailable(guidance: tuple[str, ...], words: str | None, *,
+                 fictional: bool = False) -> HTMLResponse:
+    """The unavailable page (503). Only after the campus has been confirmed
+    fictional (`fictional=True`) may unseated drafts (N-5, row 14's
+    placement, the demo deflection sentences, or the report control) render.
+    When the campus read itself failed (`fictional=False`, fail-closed
+    default; issue 1121), render only the seated safety line, the routine
+    unavailable heading, and `receipt_door.UNAVAILABLE` (ruling 100)."""
+    if not fictional:
+        return _composed(
+            (), _p(receipt_door.UNAVAILABLE), status=503,
+            heading=(UNAVAILABLE_TITLE,
+                     (f"<h1>{html.escape(UNAVAILABLE_TITLE)}</h1>",)))
     parts = [_p(receipt_door.UNAVAILABLE), receipt_door._drafted(ROW_14)]
     if guidance and words:
         parts.append(_control(words))
@@ -389,14 +408,17 @@ def _valid(words: str) -> bool:
 
 def _file(words: str, base: str) -> HTMLResponse:
     tenant_id = _tenant()
-    # THE GUIDANCE FIRST, before any read or write: a write that fails, or a
-    # database that cannot answer, never costs her the §5.8 deflection.
+    # THE GUIDANCE FIRST, before any write: a write that fails on a confirmed
+    # fictional campus never costs her the §5.8 deflection; if the campus read
+    # itself fails, `_unavailable` fails closed without unseated drafts (#1121).
     hit = tripwire_hit(words)
     guidance = _guidance() if hit else ()
+    known_fictional = False
     try:
         with _conn(tenant_id) as conn:
             if not record_requests.fictional(conn, tenant_id):
                 return not_here()
+            known_fictional = True
             if not _valid(words):
                 return _composed(guidance, _p(_why(words)), _d("N-6"),
                                  _form(_keepable(words)), status=422)
@@ -406,7 +428,8 @@ def _file(words: str, base: str) -> HTMLResponse:
         # by class only: never her words, never a token
         log.warning("ask door: the request could not be written (%s)",
                     type(exc).__name__)
-        return _unavailable(guidance, words if _valid(words) else None)
+        return _unavailable(guidance, words if _valid(words) else None,
+                            fictional=known_fictional)
     link = f"/ask/{token}"
     parts = [_reference(record_requests.ref(request_id)),
              f"<p><a href=\"{html.escape(link)}\">"
@@ -420,6 +443,7 @@ def _file(words: str, base: str) -> HTMLResponse:
             include_in_schema=False)
 def ask_read(token: str) -> HTMLResponse:
     tenant_id = _tenant()
+    known_fictional = False
     try:
         with _conn(tenant_id) as conn:
             # (issue 1077) the fictional question first, whatever the link's
@@ -427,6 +451,7 @@ def ask_read(token: str) -> HTMLResponse:
             # fictional no draft renders (ruling 201)
             if not record_requests.fictional(conn, tenant_id):
                 return not_here()
+            known_fictional = True
             if record_requests.hash_of(token) is None:
                 return refused()
             st = record_requests.her_state(conn, tenant_id=tenant_id,
@@ -434,7 +459,7 @@ def ask_read(token: str) -> HTMLResponse:
     except psycopg.Error as exc:
         log.warning("ask door: the request read failed (%s)",
                     type(exc).__name__)
-        return _unavailable((), None)
+        return _unavailable((), None, fictional=known_fictional)
     if st is None:
         return refused()
     if len(st) == 3:
@@ -476,10 +501,12 @@ def _report(words: str) -> HTMLResponse:
         # (issue 1113) the rule `submit_report` refuses by, asked here first:
         # words with nothing visible are refused, never filed into a 500
         body = None
+    known_fictional = False
     try:
         with _conn(tenant_id) as conn:
             if not record_requests.fictional(conn, tenant_id):
                 return not_here()
+            known_fictional = True
             if body is None:
                 # nothing filed, and no form here: a form on this page would
                 # post to the report door under the question's label (E4)
@@ -504,7 +531,7 @@ def _report(words: str) -> HTMLResponse:
     except psycopg.Error as exc:
         log.warning("ask door: the report could not be filed (%s)",
                     type(exc).__name__)
-        return _unavailable(guidance, None)
+        return _unavailable(guidance, None, fictional=known_fictional)
     if out["disposition"] == "overflowed":
         return _composed(guidance, receipt_door._drafted(REPORT_QUEUED))
     if engaged:
