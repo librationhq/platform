@@ -44,7 +44,14 @@ CAPS = {"AGENTS.md": 80, "CLAUDE.md": 80, "3_Engineering.md": 300, "REVIEW.md": 
 ENTRY = ("AGENTS.md", "CLAUDE.md")
 PII_ROW, PINS_ROW = "pii-lint", "canon-pins"
 CARD = "import sys; sys.path.insert(0, 'evals'); import run_evals; sys.exit(0 if run_evals.run_card_guard() else 1)"
-ROAD_TEST_WALL_CLASSES = frozenset({"WALL-RULE", "WALL-CHECKS", "WALL-LAW"})
+ROAD_TEST_WALL_CLASSES = frozenset({
+    "WALL-RULE",
+    "WALL-CHECKS",
+    "WALL-LAW",
+    "WALL-FOUNDER",
+    "WALL-WORDS",
+    "UNKNOWN",
+})
 ROAD_TEST_PREFIXES = ("road", ".github", "evals")
 ROAD_TEST_FILES = frozenset({
     "agents.md",
@@ -67,7 +74,7 @@ ROAD_TEST_EXTRA_FILES = frozenset({
     "packages/spine/tests/test_pii.py",
     "packages/spine/tests/test_fictional_register.py",
 })
-ROAD_TESTS_SKIPPED = "skipped (no road/workflow/law paths changed; runs unconditionally on push to main)"
+ROAD_TESTS_SKIPPED = "skipped (no road/workflow/law paths changed; still run on push, merge_group, or --force-road-tests)"
 
 
 def printable(words):
@@ -87,11 +94,12 @@ def road_tests(tree):
 
 def needs_road_tests(changes, *, event_name=None, force=False, tree=None):
     """Whether `road/test_*.py` must run for this change. Fails closed when the change inventory is missing,
-    empty, or malformed, or when `road/path_map.toml` cannot be loaded; runs unconditionally on `push` or when forced."""
+    empty, or malformed, or when `road/path_map.toml` cannot be loaded; only unset local CLI or `pull_request`
+    events may skip on clean non-road paths."""
     if force:
         return True
     event = os.environ.get("GITHUB_EVENT_NAME") if event_name is None else event_name
-    if isinstance(event, str) and event.strip().lower() == "push":
+    if event is not None and (not isinstance(event, str) or event.strip().lower() != "pull_request"):
         return True
     if changes is None or isinstance(changes, (Exception, str, bytes)):
         return True
@@ -123,7 +131,9 @@ def needs_road_tests(changes, *, event_name=None, force=False, tree=None):
             klass = tier.measure(cleaned, path_map)[0]
         except Exception:
             return True
-        if klass in ROAD_TEST_WALL_CLASSES:
+        if klass in ROAD_TEST_WALL_CLASSES or klass.startswith("WALL-"):
+            return True
+        if folded.startswith("packages/spine/tests/") and status.strip()[:1].upper() in {"D", "R"}:
             return True
         if folded in ROAD_TEST_FILES or folded in ROAD_TEST_EXTRA_FILES:
             return True

@@ -2367,13 +2367,24 @@ class Sample(unittest.TestCase):
                      "tools/runner_observation.py", "tools/runner_shadow.py",
                      "db/apply_harness.py", "packages/spine/tests/db_util.py",
                      "packages/spine/tests/test_pii.py", "packages/spine/tests/test_fictional_register.py",
-                     # Wall-9 (WALL-RULE / WALL-CHECKS / WALL-LAW) families from road/path_map.toml
+                     # Wall-9 (WALL-RULE / WALL-CHECKS / WALL-LAW) + all WALL-* & UNKNOWN from road/path_map.toml
                      ".claude/settings.json", "CODEOWNERS", "docs/CODEOWNERS", "web/vitest.config.ts",
                      "AGENTS.override.md", "CLAUDE.local.md", "AGENTS.md/x", "packages/CLAUDE.md",
                      ".gitattributes", ".gitignore", ".mcp.json", ".codex/config.toml", ".lfsconfig",
-                     "session/harness/cfg.toml"):
+                     "session/harness/cfg.toml",
+                     "sheets/x.md", "exchange/founder-lane/x.md",
+                     "PRODUCT_RULINGS.md", "packages/spine/tests/test_prompts.py",
+                     "Makefile"):
             with self.subTest(needs=path):
                 self.assertTrue(fast.needs_road_tests([("M", path)], event_name="pull_request"), path)
+        self.assertTrue(fast.needs_road_tests([("A", "Makefile")], event_name="pull_request"))
+        with patch.object(fast.tier, "measure", return_value=("WALL-FUTURE", None, set())):
+            self.assertTrue(fast.needs_road_tests([("M", "docs/note.md")], event_name="pull_request"))
+        # Deleted or renamed files under packages/spine/tests/ trigger road tests; A/M of ordinary tests do not
+        self.assertTrue(fast.needs_road_tests([("D", "packages/spine/tests/test_governed_handoff.py")], event_name="pull_request"))
+        self.assertTrue(fast.needs_road_tests([("R100", "packages/spine/tests/test_governed_handoff.py")], event_name="pull_request"))
+        self.assertFalse(fast.needs_road_tests([("M", "packages/spine/tests/test_governed_handoff.py")], event_name="pull_request"))
+        self.assertFalse(fast.needs_road_tests([("A", "packages/spine/tests/test_new_witness.py")], event_name="pull_request"))
         for fail_closed in (
             None, [], RuntimeError("boom"), "ab",
             [("M", "../escape")], ["bad-entry"],
@@ -2430,10 +2441,34 @@ class Sample(unittest.TestCase):
                 self.assertNotIn("road tests", checks)
                 shutil.rmtree(tree)
 
+        # Live E2E: deleting a module under packages/spine/tests/ runs road tests; adding a new test skips them
+        with patch.dict(os.environ, {"GITHUB_EVENT_NAME": "pull_request"}):
+            tree = self.made_tree()
+            put(tree, ".gitignore", "__pycache__/\n*.pyc\n")
+            put(tree, f"{suite.TESTS}/test_governed_handoff.py", passing_test)
+            git(tree, "add", ".gitignore", f"{suite.TESTS}/test_governed_handoff.py")
+            git(tree, "commit", "-qm", "add weighted test module")
+            git(tree, "update-ref", "refs/remotes/origin/main", "HEAD")
+            put(tree, f"{suite.TESTS}/test_new_witness.py", passing_test)
+            code, checks, _ = self.run_fast(tree)
+            self.assertEqual(code, 0, checks)
+            self.assertEqual(checks.get("road tests"), "note")
+            self.assertNotIn("road/test_checks.py", checks)
+            os.remove(os.path.join(tree, f"{suite.TESTS}/test_new_witness.py"))
+            os.remove(os.path.join(tree, f"{suite.TESTS}/test_governed_handoff.py"))
+            code, checks, _ = self.run_fast(tree)
+            self.assertEqual(code, 0, checks)
+            self.assertEqual(checks.get("road/test_checks.py"), "ok")
+            self.assertEqual(checks.get("road/test_road.py"), "ok")
+            self.assertNotIn("road tests", checks)
+            shutil.rmtree(tree)
+
     def test_road_tests_run_on_push_event_and_when_forced(self):
-        self.assertTrue(fast.needs_road_tests([("M", "docs/note.md")], event_name=" PUSH "))
-        self.assertTrue(fast.needs_road_tests([("M", "docs/note.md")], event_name="push "))
+        for event in (" PUSH ", "push ", "merge_group", "schedule", "workflow_dispatch", "", "   "):
+            with self.subTest(event=event):
+                self.assertTrue(fast.needs_road_tests([("M", "docs/note.md")], event_name=event), repr(event))
         self.assertFalse(fast.needs_road_tests([("M", "docs/note.md")], event_name="pull_request"))
+        self.assertFalse(fast.needs_road_tests([("M", "docs/note.md")], event_name=" PULL_REQUEST "))
         self.assertTrue(fast.needs_road_tests([("M", "docs/note.md")], event_name="pull_request", force=True))
 
         def non_road_tree():
@@ -2446,20 +2481,24 @@ class Sample(unittest.TestCase):
             put(tree, "docs/note.md", "fictional prose\n")
             return tree
 
-        # Control + push event on a clean non-road tree
-        tree = non_road_tree()
-        with patch.dict(os.environ, {"GITHUB_EVENT_NAME": "pull_request"}):
-            code, checks, _ = self.run_fast(tree)
-        self.assertEqual(code, 0, checks)
-        self.assertEqual(checks.get("road tests"), "note")
-        self.assertNotIn("road/test_checks.py", checks)
-        with patch.dict(os.environ, {"GITHUB_EVENT_NAME": "push"}):
-            code, checks, _ = self.run_fast(tree)
-        self.assertEqual(code, 0, checks)
-        self.assertEqual(checks.get("road/test_checks.py"), "ok")
-        self.assertEqual(checks.get("road/test_road.py"), "ok")
-        self.assertNotIn("road tests", checks)
-        shutil.rmtree(tree)
+        # Control + non-pull_request CI events on clean non-road trees
+        for event in ("push", "merge_group", "schedule", "workflow_dispatch", "", "   "):
+            with self.subTest(e2e_event=event):
+                tree = non_road_tree()
+                try:
+                    with patch.dict(os.environ, {"GITHUB_EVENT_NAME": " PULL_REQUEST "}):
+                        code, checks, _ = self.run_fast(tree)
+                    self.assertEqual(code, 0, checks)
+                    self.assertEqual(checks.get("road tests"), "note")
+                    self.assertNotIn("road/test_checks.py", checks)
+                    with patch.dict(os.environ, {"GITHUB_EVENT_NAME": event}):
+                        code, checks, _ = self.run_fast(tree)
+                    self.assertEqual(code, 0, checks)
+                    self.assertEqual(checks.get("road/test_checks.py"), "ok")
+                    self.assertEqual(checks.get("road/test_road.py"), "ok")
+                    self.assertNotIn("road tests", checks)
+                finally:
+                    shutil.rmtree(tree, ignore_errors=True)
 
         # Control + --force-road-tests on a fresh non-road tree (proving skip without flag, run with flag)
         tree = non_road_tree()
@@ -2499,7 +2538,7 @@ class Sample(unittest.TestCase):
     def test_non_road_product_or_test_change_skips_road_tests_and_runs_all_other_checks(self):
         expected = ["tier", "scan", "expected failures", "road tests", "card", "pins", "pii-lint",
                     "entry files", "size caps", "code owners", "dependency locks", "tests"]
-        note_line = "note    0.0s  road tests: skipped (no road/workflow/law paths changed; runs unconditionally on push to main)"
+        note_line = "note    0.0s  road tests: skipped (no road/workflow/law paths changed; still run on push, merge_group, or --force-road-tests)"
         for label, rel, body in (
             ("TEST", f"{suite.TESTS}/test_plain.py",
              "import unittest\nclass T(unittest.TestCase):\n    def test_ok(self): self.assertEqual(1, 1)\n"),
