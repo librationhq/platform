@@ -2233,14 +2233,22 @@ def _extract_set_config_calls(
                 by_name[pos_names[pos]] = arg
                 pos += 1
         setting = _eval_string_expr(by_name.get("setting_name", []), env=env)
-        if setting is None or setting.translate(_ASCII_LOWER) != "search_path":
+        if setting is not None and setting.translate(_ASCII_LOWER) != "search_path":
             continue
         new_val = _eval_string_expr(by_name.get("new_value", []), env=env)
+        is_local_opt = _eval_bool_expr_opt(by_name.get("is_local", []), env=env)
+        if setting is None:
+            if new_val is not None and not _search_path_includes_spine(new_val):
+                continue
+            is_local = False if is_local_opt is None else is_local_opt
+            calls.append((True, is_local, False, None))
+            continue
         if new_val is None:
+            is_local = False if is_local_opt is None else is_local_opt
+            calls.append((True, is_local, False, None))
             continue
         has_spine = _search_path_includes_spine(new_val)
         first_schema = _search_path_first_schema(new_val)
-        is_local_opt = _eval_bool_expr_opt(by_name.get("is_local", []), env=env)
         if is_local_opt is None:
             is_local = not has_spine
         else:
@@ -2480,6 +2488,31 @@ def _explain_executes(stmt: list[tuple[str, str]]) -> bool:
     return False
 
 
+def _strip_explain_prefix(
+    stmt: list[tuple[str, str]]
+) -> list[tuple[str, str]]:
+    """Strip `EXPLAIN [ANALYZE|ANALYSE|VERBOSE ...]` or `EXPLAIN (...)` and
+    return the inner statement tokens."""
+    if len(stmt) < 2:
+        return []
+    if stmt[1] == ("LPAREN", "("):
+        depth = 1
+        end = 2
+        while end < len(stmt) and depth > 0:
+            if stmt[end] == ("LPAREN", "("):
+                depth += 1
+            elif stmt[end] == ("RPAREN", ")"):
+                depth -= 1
+            end += 1
+        return stmt[end:] if depth == 0 else []
+    idx = 1
+    while idx < len(stmt) and stmt[idx] in (
+        ("IDENT", "analyze"), ("IDENT", "analyse"), ("IDENT", "verbose"),
+    ):
+        idx += 1
+    return stmt[idx:]
+
+
 class _TxState:
     """Conservative may-contain-`spine` lattice tracking `search_path` (session
     and `LOCAL`), transactions, `AND CHAIN`, `SAVEPOINT`/`RELEASE`/`ROLLBACK
@@ -2654,6 +2687,7 @@ def _scan_token_stmts(
     count = 0
     cond_depth = 0
     in_declare = False
+    seen_body = False
     do_env: dict[str, str] = {}
     enclosing_tokens = do_tokens or []
     for stmt in stmts:
@@ -2667,6 +2701,7 @@ def _scan_token_stmts(
             headers, stmt, opened_cond, saw_begin = _strip_plpgsql_prefixes(stmt)
             if saw_begin:
                 in_declare = False
+                seen_body = True
             cond_depth += opened_cond
             for hdr in headers:
                 for has_spine, is_local, _, first_schema in _extract_set_config_calls(
@@ -2702,13 +2737,17 @@ def _scan_token_stmts(
                 in_declare = True
                 decl_stmt = stmt[1:]
                 if decl_stmt and decl_stmt[0][0] in ("IDENT", "QIDENT"):
-                    for k in range(1, len(decl_stmt)):
-                        if decl_stmt[k] in (("ASSIGN", ":="), ("EQ", "="),
-                                            ("IDENT", "default")):
-                            val = _eval_string_expr(decl_stmt[k + 1:], env=do_env)
-                            if val is not None:
-                                do_env[decl_stmt[0][1]] = val
-                            break
+                    var_name = decl_stmt[0][1]
+                    if cond_depth > 0 or seen_body:
+                        do_env.pop(var_name, None)
+                    else:
+                        for k in range(1, len(decl_stmt)):
+                            if decl_stmt[k] in (("ASSIGN", ":="), ("EQ", "="),
+                                                ("IDENT", "default")):
+                                val = _eval_string_expr(decl_stmt[k + 1:], env=do_env)
+                                if val is not None:
+                                    do_env[var_name] = val
+                                break
                 for has_spine, is_local, _, first_schema in _extract_set_config_calls(
                     stmt, env=do_env
                 ):
@@ -2718,13 +2757,17 @@ def _scan_token_stmts(
                     )
                 continue
             if in_declare and stmt[0][0] in ("IDENT", "QIDENT"):
-                for k in range(1, len(stmt)):
-                    if stmt[k] in (("ASSIGN", ":="), ("EQ", "="),
-                                   ("IDENT", "default")):
-                        val = _eval_string_expr(stmt[k + 1:], env=do_env)
-                        if val is not None:
-                            do_env[stmt[0][1]] = val
-                        break
+                var_name = stmt[0][1]
+                if cond_depth > 0 or seen_body:
+                    do_env.pop(var_name, None)
+                else:
+                    for k in range(1, len(stmt)):
+                        if stmt[k] in (("ASSIGN", ":="), ("EQ", "="),
+                                       ("IDENT", "default")):
+                            val = _eval_string_expr(stmt[k + 1:], env=do_env)
+                            if val is not None:
+                                do_env[var_name] = val
+                            break
                 for has_spine, is_local, _, first_schema in _extract_set_config_calls(
                     stmt, env=do_env
                 ):
@@ -2735,11 +2778,43 @@ def _scan_token_stmts(
                 continue
             if (len(stmt) >= 3 and stmt[0][0] in ("IDENT", "QIDENT")
                     and stmt[1] in (("ASSIGN", ":="), ("EQ", "="))):
-                val = _eval_string_expr(stmt[2:], env=do_env)
-                if val is not None:
-                    do_env[stmt[0][1]] = val
+                var_name = stmt[0][1]
+                if cond_depth > 0:
+                    do_env.pop(var_name, None)
                 else:
-                    do_env.pop(stmt[0][1], None)
+                    val = _eval_string_expr(stmt[2:], env=do_env)
+                    if val is not None:
+                        do_env[var_name] = val
+                    else:
+                        do_env.pop(var_name, None)
+            if stmt[0] == ("IDENT", "select"):
+                sdepth = 0
+                into_idx = None
+                for k in range(1, len(stmt)):
+                    if stmt[k] == ("LPAREN", "("):
+                        sdepth += 1
+                    elif stmt[k] == ("RPAREN", ")"):
+                        sdepth = max(0, sdepth - 1)
+                    elif sdepth == 0 and stmt[k] == ("IDENT", "into"):
+                        into_idx = k
+                        break
+                if into_idx is not None and into_idx > 1:
+                    var_idx = into_idx + 1
+                    if var_idx < len(stmt) and stmt[var_idx] == ("IDENT", "strict"):
+                        var_idx += 1
+                    if (var_idx < len(stmt)
+                            and stmt[var_idx][0] in ("IDENT", "QIDENT")
+                            and stmt[var_idx][1] not in (
+                                "temp", "temporary", "unlogged", "table")):
+                        var_name = stmt[var_idx][1]
+                        if cond_depth > 0:
+                            do_env.pop(var_name, None)
+                        else:
+                            val = _eval_string_expr(stmt[1:into_idx], env=do_env)
+                            if val is not None:
+                                do_env[var_name] = val
+                            else:
+                                do_env.pop(var_name, None)
 
         can_clear = allow_clear and cond_depth == 0
         spine_on_path = state.spine_on_path
@@ -2820,6 +2895,13 @@ def _scan_token_stmts(
                     and stmt[-3:] == [("IDENT", "with"), ("IDENT", "no"),
                                       ("IDENT", "data")]):
                 continue
+            inner = _strip_explain_prefix(stmt)
+            if inner and inner[0] in (("IDENT", "execute"), ("IDENT", "create")):
+                count += _scan_token_stmts(
+                    [inner], state,
+                    in_do=False, allow_clear=False, depth=depth + 1,
+                )
+                continue
             for has_spine, is_local, _, first_schema in _extract_set_config_calls(
                 stmt, env=do_env if in_do else None
             ):
@@ -2830,7 +2912,11 @@ def _scan_token_stmts(
             continue
 
         if first == ("IDENT", "commit"):
-            state.commit(chain=_has_and_chain(stmt) or implicit_tx)
+            if cond_depth > 0:
+                if state.local_spine is False and state.session_spine:
+                    state.local_spine = None
+            else:
+                state.commit(chain=_has_and_chain(stmt) or implicit_tx)
             continue
 
         if first in (("IDENT", "rollback"), ("IDENT", "abort")):
@@ -2845,6 +2931,12 @@ def _scan_token_stmts(
                     r_idx += 1
                 if r_idx < len(stmt) and stmt[r_idx][0] in ("IDENT", "QIDENT"):
                     state.rollback_to(stmt[r_idx][1])
+            elif cond_depth > 0:
+                state.session_spine = (
+                    state.session_spine or state.saved_session_spine
+                )
+                if state.local_spine is False and state.session_spine:
+                    state.local_spine = None
             else:
                 state.rollback(chain=_has_and_chain(stmt) or implicit_tx)
             continue
@@ -2913,8 +3005,9 @@ def _scan_token_stmts(
             body = _extract_do_body(stmt)
             if body is not None:
                 body_tokens = _sql_tokens(body)
-                has_exception = any(
-                    tok == ("IDENT", "exception") for tok in body_tokens
+                has_early_exit = any(
+                    tok in (("IDENT", "exception"), ("IDENT", "return"))
+                    for tok in body_tokens
                 )
                 started_tx = not state.in_tx
                 if started_tx:
@@ -2922,7 +3015,7 @@ def _scan_token_stmts(
                 count += _scan_token_stmts(
                     _split_statements(body_tokens), state,
                     in_do=True, implicit_tx=started_tx,
-                    allow_clear=can_clear and not has_exception,
+                    allow_clear=can_clear and not has_early_exit,
                     do_tokens=body_tokens,
                     depth=depth + 1,
                 )
@@ -3657,6 +3750,58 @@ class TheRestatedGuard(unittest.TestCase):
              "CREATE FUNCTION s_stage.eh_episode_guard()" + body + " "
              "ALTER SCHEMA s_stage RENAME TO s_mid; "
              "ALTER SCHEMA s_mid RENAME TO spine;"),
+            # Round-3 surgical lattice gaps (P1-1..P1-3, P2-1)
+            ("r3_p1_1_do_early_return_does_not_clear_spine",
+             "SET search_path = spine; "
+             "DO $$ BEGIN RETURN; SET search_path = public; END $$; "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body),
+            ("r3_p1_1_do_conditional_commit_does_not_clobber_saved_spine",
+             "SET search_path = spine; "
+             "DO $$ BEGIN SET search_path = public; "
+             "IF false THEN COMMIT; END IF; ROLLBACK; "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + fbody
+             + " END $$;"),
+            ("r3_p1_1_do_conditional_rollback_does_not_clear_spine",
+             "DO $$ BEGIN SET search_path = spine; "
+             "IF false THEN ROLLBACK; END IF; "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + fbody
+             + " END $$;"),
+            ("r3_p1_1_do_conditional_rollback_may_restore_saved_spine",
+             "SET search_path = spine; "
+             "DO $$ BEGIN SET search_path = public; "
+             "IF true THEN ROLLBACK; END IF; "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + fbody
+             + " END $$;"),
+            ("r3_p1_1_do_conditional_var_overwrite_fails_closed",
+             "DO $$ DECLARE q text := "
+             "'CREATE OR REPLACE FUNCTION spine.eh_episode_guard() "
+             "RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN RETURN NEW; END $f$'; "
+             "BEGIN IF false THEN q := 'SELECT 1'; END IF; EXECUTE q; END $$;"),
+            ("r3_p1_1_do_inner_declare_shadow_fails_closed",
+             "DO $$ DECLARE q text := "
+             "'CREATE OR REPLACE FUNCTION spine.eh_episode_guard() "
+             "RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN RETURN NEW; END $f$'; "
+             "BEGIN DECLARE q text := 'SELECT 1'; BEGIN NULL; END; "
+             "EXECUTE q; END $$;"),
+            ("r3_p1_2_set_config_unresolved_new_value_fails_closed",
+             "SELECT set_config('search_path', current_setting('app.target'), false); "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body),
+            ("r3_p1_2_set_config_unresolved_setting_with_spine_fails_closed",
+             "SELECT set_config(trim(' search_path '), 'spine', false); "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body),
+            ("r3_p1_3_explain_analyze_execute_prepared_plan",
+             "PREPARE p AS SELECT set_config('search_path', 'spine', false); "
+             "EXPLAIN ANALYZE EXECUTE p; "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body),
+            ("r3_p1_3_explain_options_analyze_execute_prepared_plan_with_arg",
+             "PREPARE p(text) AS SELECT set_config('search_path', $1, false); "
+             "EXPLAIN (ANALYZE, COSTS OFF) EXECUTE p('spine'); "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body),
+            ("r3_p2_1_do_select_into_strict_var_split_guard_name",
+             "DO $$ DECLARE a text := 'eh_'; b text := 'episode_guard'; ddl text; "
+             "BEGIN SELECT 'CREATE OR REPLACE FUNCTION spine.' || a || b || "
+             "'() RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN RETURN NEW; END $f$' "
+             "INTO STRICT ddl; EXECUTE ddl; END $$;"),
         ]
         for label, sql in positives:
             with self.subTest(case=label):
@@ -3975,6 +4120,22 @@ class TheRestatedGuard(unittest.TestCase):
             ("r2_p2_1_alter_schema_rename_to_spine",
              "CREATE FUNCTION spine_new.eh_episode_guard()" + body
              + "ALTER SCHEMA spine_new RENAME TO spine;\n"),
+            ("r3_p1_1_do_return_and_cond_commit",
+             "SET search_path = spine;\n"
+             "DO $$ BEGIN RETURN; SET search_path = public; END $$;\n"
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body),
+            ("r3_p1_2_set_config_dynamic_new_val",
+             "SELECT set_config('search_path', current_setting('app.target'), false);\n"
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body),
+            ("r3_p1_3_explain_analyze_execute_prepared",
+             "PREPARE p AS SELECT set_config('search_path', 'spine', false);\n"
+             "EXPLAIN ANALYZE EXECUTE p;\n"
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body),
+            ("r3_p2_1_do_select_into_strict_split_guard",
+             "DO $$ DECLARE a text := 'eh_'; b text := 'episode_guard'; ddl text; "
+             "BEGIN SELECT 'CREATE OR REPLACE FUNCTION spine.' || a || b || "
+             "'() RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN RETURN NEW; END $f$' "
+             "INTO STRICT ddl; EXECUTE ddl; END $$;"),
         ]
         for label, sql in attacks:
             with self.subTest(attack=label):
