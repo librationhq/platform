@@ -674,6 +674,42 @@ def abandon_draft(conn, *, tenant_id: str, wo_id: str, reason: str) -> None:
 CLOSE_CAUSES = ("done", "released", "cancelled")
 
 
+class WorkOrderImplicatedRefused(LookupError):
+    """W6-3 existence-scoping refusal for an implicated seat acting on a
+    work order belonging to an elevated card.
+
+    Subclasses ``LookupError`` so callers mapping unreadable resources to
+    flat 404 collapse an implicated refusal onto the exact same answer as
+    a missing or cross-campus work order (no 403/409 oracle)."""
+
+
+def _actor_is_implicated(actor_ref: str, implicated_refs) -> bool:
+    """Case-insensitive, trimmed membership check against
+    ``spine.cards.implicated_refs``.
+
+    Safely ignores ``None``/non-string entries and wraps a scalar ``str``
+    so it is never iterated character by character. Every ``.strip()``
+    call sits on a standalone assignment, never in a truth-tested clause."""
+    if implicated_refs is None:
+        return False
+    target = actor_ref.strip().casefold()
+    if not target:
+        return False
+    refs = ((implicated_refs,) if isinstance(implicated_refs, str)
+            else implicated_refs)
+    try:
+        iterator = iter(refs)
+    except TypeError:
+        return False
+    for ref in iterator:
+        if not isinstance(ref, str):
+            continue
+        cleaned = ref.strip().casefold()
+        if cleaned == target:
+            return True
+    return False
+
+
 def close_work_order(conn, *, tenant_id: str, wo_id: str, cause: str,
                      reason: str | None = None,
                      actor_ref: str | None = None) -> None:
@@ -770,10 +806,25 @@ def close_work_order(conn, *, tenant_id: str, wo_id: str, cause: str,
         # arc 1's lock law, as `record_poll` keeps it: the card lock,
         # ONCE, FOR UPDATE, first — before the projection's row moves.
         with conn.cursor() as cur:
-            cur.execute("SELECT base, resolve FROM spine.cards WHERE "
-                        "tenant_id = %s AND card_id = %s FOR UPDATE",
-                        (tenant_id, card_id))
-            tracks = cur.fetchone()
+            cur.execute(
+                "SELECT base, resolve, implicated_refs FROM spine.cards "
+                "WHERE tenant_id = %s AND card_id = %s FOR UPDATE",
+                (tenant_id, card_id))
+            card_row = cur.fetchone()
+        if card_row is None:
+            raise WorkOrderImplicatedRefused(
+                f"no readable work order {wo_id}")
+        tracks = (card_row[0], card_row[1])
+        implicated_refs = card_row[2] if len(card_row) > 2 else None
+        # W6-3 existence-scoping (0038 belt): refuse an implicated seat on
+        # an elevated card BEFORE `_move` and BEFORE `_walk_to_work_done`,
+        # so wrong-state `ValueError`s cannot act as a state oracle and
+        # neither `spine.work_orders` nor `spine.cards.resolve` moves.
+        if (actor_ref is not None
+                and _actor_is_implicated(actor_ref, implicated_refs)
+                and _card_is_elevated(conn, tenant_id, card_id)):
+            raise WorkOrderImplicatedRefused(
+                f"no readable work order {wo_id}")
         # **`status_synced` WAS A ONE-WAY STREET** — the third time this
         # module built one, after `draft` and `push_failed`. A door
         # measured it: `close_work_order` wanted `linked`, `abandon_draft`
