@@ -66,7 +66,8 @@ from dataclasses import dataclass, fields
 import psycopg
 
 from packages.spine.reasons import has_visible_character
-from packages.spine.route.apply import commit_action
+from packages.spine.route.apply import (
+    advance_acknowledged_resolution, commit_action)
 from packages.spine.tenancy import assert_session_tenant
 from datetime import datetime
 
@@ -483,78 +484,17 @@ def _open_resolution(conn, tenant_id: str, card_id: str, base_now: str,
                      resolve_now: str) -> None:
     """The acknowledgment's move on the card's resolve axis — ONE body for
     both acks (#487; ruling 5 of 2026-09-02, F-007 (A): "the on-behalf
-    close fires `resolve_ack` exactly as the assignee's own ack does").
-    The caller has taken the card lock FOR UPDATE as its transaction's
-    opening act, moved the assignment row and staged its own seal; this
-    runs inside that same transaction, under that lock, and seals
-    nothing (the edges are INTERNAL: the caller's seal is the record).
-    `base_now`/`resolve_now` are the tuple the caller read under the
-    lock. `acknowledge`'s docstring carries the whole reasoning."""
-    # §5.9's first resolve transition, in the same breath: the
-    # acknowledgment that just sealed is the act that opens the
-    # resolve work, so the card's resolve axis moves with it — read
-    # under the FOR UPDATE lock this transaction opened with.
-    if base_now == "active" and resolve_now == "owner_assigned":
-        commit_action(conn, tenant_id, card_id, "resolve_ack", None,
-                      expect_base="active",
-                      expect_resolve="owner_assigned")
-        # the status-first ordering: their `in_progress` was
-        # recorded before this ack (the live work order is
-        # `status_synced`), so the edge it could not take then is
-        # taken now, in the same transaction, under the same lock.
-        # And their `closed` recorded before this ack (arc 3b): the
-        # card's LATEST work order is `closed` and its
-        # `workorder.closed` seal was staged by `record_poll` —
-        # THEIR record closed it — so the walk `record_poll` could
-        # not take (nobody had acknowledged) is taken now:
-        # `resolve_start`, then `resolve_work_done` — and the same for
-        # OUR close typed `done` (F-008 (A)). Only the seal — its
-        # actor, or its cause — can make this call (`acknowledge`'s
-        # docstring says why the row cannot); it is read from `event_staging`,
-        # a plain SELECT under the lock already held — the fold is a
-        # later act that marks staged rows `folded` and never removes
-        # them, so staging is the one store the seal is guaranteed to
-        # be in now (`spine.events` carries the same fact as
-        # `actor_ref`).
-        with conn.cursor() as cur:
-            cur.execute(
-                "SELECT wo_id, state FROM spine.work_orders "
-                "WHERE tenant_id = %s AND card_id = %s "
-                "ORDER BY created_at DESC LIMIT 1",
-                (tenant_id, card_id))
-            latest = cur.fetchone()
-            finished = False
-            if latest is not None and latest[1] == "closed":
-                cur.execute(
-                    "SELECT payload->'_actor'->>'ref', "
-                    "payload->>'cause', payload->'_actor'->>'type' "
-                    "FROM spine.event_staging "
-                    "WHERE tenant_id = %s AND card_id = %s "
-                    "AND literal = 'workorder.closed' "
-                    "AND (payload->>'wo_id')::uuid = %s "
-                    "ORDER BY created_at DESC, staging_seq DESC LIMIT 1",
-                    (tenant_id, card_id, latest[0]))
-                sealed = cur.fetchone()
-                # THEIR close, or OUR close typed `done` (F-008 (A)):
-                # the two closes whose seal says the work is finished.
-                # THEIR close is the POLL's — a `system_job` ref: since
-                # F-008 (A) a human's handle rides this same field, and
-                # a seat named `workorder.record_poll` releasing a lease
-                # must not read as their record closing (U11f, door
-                # 4449 A1). A human's close walks on `done` alone.
-                finished = sealed is not None and (
-                    (sealed[0] == "workorder.record_poll"
-                     and sealed[2] == "system_job")
-                    or sealed[1] == "done")
-        if finished or (latest is not None
-                        and latest[1] == "status_synced"):
-            commit_action(conn, tenant_id, card_id, "resolve_start",
-                          None, expect_base="active",
-                          expect_resolve="acknowledged")
-        if finished:
-            commit_action(conn, tenant_id, card_id, "resolve_work_done",
-                          None, expect_base="active",
-                          expect_resolve="in_progress")
+    close fires `resolve_ack` exactly as the assignee's own ack does")
+    and for routing acts opening the track over an already-acknowledged
+    assignment (#931). The caller has taken the card lock FOR UPDATE as
+    its transaction's opening act, moved the assignment row and staged its
+    own seal; this runs inside that same transaction, under that lock, and
+    seals nothing (the edges are INTERNAL: the caller's seal is the record).
+    `base_now`/`resolve_now` are the tuple the caller read under the lock.
+    `acknowledge`'s docstring carries the whole reasoning."""
+    advance_acknowledged_resolution(
+        conn, tenant_id, card_id, base_now, resolve_now,
+        _commit=commit_action)
 
 
 def reassign(conn, *, tenant_id: str, card_id: str, new_assignee_ref: str,

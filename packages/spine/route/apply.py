@@ -455,7 +455,7 @@ def commit_action(conn, tenant_id, card_id, action_name, payload,
     the same hole. `triage/ratify.py` is that writer today, and it is
     the only one.
     """
-    refused, early = None, None
+    refused, early, already_acked = None, None, False
     with conn.transaction():
         with conn.cursor() as cur:
             # the card is READ WHOLE now — slots and notices are sets — so
@@ -511,8 +511,94 @@ def commit_action(conn, tenant_id, card_id, action_name, payload,
                         "card_id, literal, payload, created_at) "
                         "VALUES (%s, %s, %s, %s, COALESCE(%s, now()))",
                         (tenant_id, card_id, literal, json.dumps(payload), staged_at))
+                # #931 (#706 finding 2): an act opening the resolve track
+                # (`routing_success` / `manual_route`) on a card whose
+                # assignment was already acknowledged must not leave the track
+                # stranded at `owner_assigned` beneath the spent ack.
+                if (before.base is not Base.ACTIVE
+                        and after.base is Base.ACTIVE
+                        and after.resolve is Resolve.OWNER_ASSIGNED
+                        and _has_acknowledged_assignment(
+                            cur, tenant_id, card_id)):
+                    already_acked = True
+        if refused is None and already_acked:
+            after = advance_acknowledged_resolution(
+                conn, tenant_id, card_id, after.base.value,
+                after.resolve.value)
     if refused is not None:
         raise refused
+    return after
+
+
+def _has_acknowledged_assignment(cur, tenant_id: str, card_id: str) -> bool:
+    """Whether this card already holds an acknowledged assignment row."""
+    cur.execute(
+        "SELECT EXISTS (SELECT 1 FROM spine.assignment_states "
+        "WHERE tenant_id = %s AND card_id = %s "
+        "AND state = 'assignee_acknowledged')",
+        (tenant_id, card_id))
+    return bool(cur.fetchone()[0])
+
+
+def advance_acknowledged_resolution(conn, tenant_id: str, card_id: str,
+                                    base_now: str, resolve_now: str,
+                                    *, _commit=None) -> CardState | None:
+    """Walk an acknowledged card's resolve track once both facts hold:
+    the track is at `(active, owner_assigned)` AND an assignment is
+    `assignee_acknowledged`.
+
+    One shared walk for both arrival orders:
+      * track opened first, then acknowledged (`assign/store.py`'s
+        `_open_resolution`, driven by `acknowledge` / `acknowledge_on_behalf`);
+      * acknowledged first on a pre-track base, then track opened
+        (`commit_action` on `routing_success` / `manual_route`, #931).
+
+    The caller holds the card row lock inside an open transaction; each
+    step nests as a savepoint in that transaction and seals nothing
+    (`resolve_ack`, `resolve_start`, `resolve_work_done` are INTERNAL).
+    """
+    if base_now != "active" or resolve_now != "owner_assigned":
+        return None
+    commit = commit_action if _commit is None else _commit
+    after = commit(conn, tenant_id, card_id, "resolve_ack", None,
+                   expect_base="active",
+                   expect_resolve="owner_assigned")
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT wo_id, state FROM spine.work_orders "
+            "WHERE tenant_id = %s AND card_id = %s "
+            "ORDER BY created_at DESC LIMIT 1",
+            (tenant_id, card_id))
+        latest = cur.fetchone()
+        finished = False
+        if latest is not None and latest[1] == "closed":
+            cur.execute(
+                "SELECT payload->'_actor'->>'ref', "
+                "payload->>'cause', payload->'_actor'->>'type' "
+                "FROM spine.event_staging "
+                "WHERE tenant_id = %s AND card_id = %s "
+                "AND literal = 'workorder.closed' "
+                "AND (payload->>'wo_id')::uuid = %s "
+                "ORDER BY created_at DESC, staging_seq DESC LIMIT 1",
+                (tenant_id, card_id, latest[0]))
+            sealed = cur.fetchone()
+            # THEIR close (`record_poll` as `system_job`), or OUR close
+            # typed `done` (F-008 (A)): the two closes whose seal says the
+            # work is finished. A seat handle named `workorder.record_poll`
+            # releasing a lease never reads as their record closing.
+            finished = sealed is not None and (
+                (sealed[0] == "workorder.record_poll"
+                 and sealed[2] == "system_job")
+                or sealed[1] == "done")
+    if finished or (latest is not None
+                    and latest[1] == "status_synced"):
+        after = commit(conn, tenant_id, card_id, "resolve_start",
+                       None, expect_base="active",
+                       expect_resolve="acknowledged")
+    if finished:
+        after = commit(conn, tenant_id, card_id, "resolve_work_done",
+                       None, expect_base="active",
+                       expect_resolve="in_progress")
     return after
 
 

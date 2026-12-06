@@ -156,16 +156,12 @@ class RouteOverrideOnAcknowledgedWork(unittest.TestCase):
         self.assertEqual(decisions[0]["override_reason"], reason)
         self.assertEqual(decisions[0]["overrides"], "routing_exception")
 
-    @unittest.expectedFailure
     def test_a_card_acknowledged_before_its_track_opened_still_WALKS_to_work_done(self):
         """FINDING 2 (OPEN: there before #706, which neither touches nor
         reaches it). Routed after its acknowledgement, the card opens at
         `owner_assigned` beneath it; `resolve_ack`'s one caller is the
         acknowledgement already spent, and every other walker starts at
         `acknowledged`, so their `in_progress` and `closed` leave it there.
-        EXPECTED_FAILURE: #931 (#706 attack, finding 2): a card whose assignment was acknowledged before its resolve track opened walks that track, because the act that opens it (here the manual route) refuses or opens it at `acknowledged`, so their in_progress and closed reach work_done
-        EXPECTED_FAILURE_PATH: packages/spine/route/apply.py
-        EXPECTED_FAILURE_PATH: packages/spine/assign/store.py
         """
         from packages.spine.workorder.contract import Created, PollResult
         from packages.spine.workorder.store import (
