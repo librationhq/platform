@@ -282,14 +282,8 @@ class TenantCoherenceTest(unittest.TestCase):
         # Pinned exactly, like the access matrix's totals: a lawful
         # migration moves this number and says so in the same commit.
         self.assertEqual(
-            governed, 65,
-            f"the governed foreign-key count moved to {governed} (64 → 65 "
-            "on 2026-12-06, measured for issue #1180's "
-            "0153_freeze_switch_stale_situation: "
-            "spine.send_freeze_reason_reviews adds one tenancy-carrying "
-            "composite edge (tenant_id, episode_id) into "
-            "spine.send_freeze_episodes; its tenant_id→tenants edge is the "
-            "registry's own and is not counted here. Before: 61 → 64 "
+            governed, 64,
+            f"the governed foreign-key count moved to {governed} (61 → 64 "
             "on 2026-11-30, measured on base 16bb818c and again on "
             "2026-12-01 on the merge of main 2045cc62, for issues "
             "#1041/#560's a_follow_up_names_the_seat_that_holds_it: "
@@ -468,13 +462,14 @@ class TenantCoherenceTest(unittest.TestCase):
         # exactly the pre-cure list would have passed the floor added
         # to make that visible.
         self.assertEqual(
-            len(triggers), 544,
+            len(triggers), 540,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(536 → 544 on 2026-12-06, measured for issue #1180's "
-            "0153_freeze_switch_stale_situation: two FKs ×4 = +8 — "
-            "send_freeze_reason_reviews→tenants and its composite edge "
-            "(tenant_id, episode_id) into send_freeze_episodes, each RI "
-            "ENABLE ALWAYS like all. Before: "
+            "(536 → 540 on 2026-12-06, measured for issue #1180's "
+            "0153_freeze_switch_stale_situation: one FK, "
+            "send_freeze_reason_reviews→tenants, ×4 = +4, each RI ENABLE "
+            "ALWAYS like all; episode_id is validated by ENABLE ALWAYS "
+            "BEFORE INSERT trigger so send_freeze_episodes carries no "
+            "inbound FK blocking 0083's no-truncate trigger. Before: "
             "520 → 536 on 2026-12-01, measured on the merge of main "
             "2045cc62 for issues #1041/#560's "
             "a_follow_up_names_the_seat_that_holds_it: four FKs ×4 = +16 — "

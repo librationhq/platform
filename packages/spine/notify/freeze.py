@@ -119,13 +119,6 @@ def set_freeze(conn, *, actor_ref: str, reason: str, frozen: bool,
                          "the gravest switch is never anonymous")
     with conn.transaction(), conn.cursor() as cur:
         if tenant_id is not None:
-            # Per-tenant transaction-scoped advisory lock serializes campus
-            # throws and lifts even before a campus has its first row in
-            # spine.tenant_send_freeze (eliminating first-freeze TOCTOU).
-            cur.execute(
-                "SELECT pg_advisory_xact_lock("
-                "hashtextextended('send_freeze:' || %s, 0))",
-                (tenant_id,))
             if not frozen and expected_episode_id is not None:
                 # Issue #1180 (lift half): lock the campus switch row and check
                 # the standing freeze episode atomically before moving it.
@@ -162,13 +155,23 @@ def set_freeze(conn, *, actor_ref: str, reason: str, frozen: bool,
                         reason=standing[2], at=standing[3])
             elif frozen and check_seen_episode:
                 # Issue #1180 (stop half): NEVER refuse a stale stop. Lock the
-                # campus switch row (if present) so the staleness check is
-                # atomic with the throw, then stamp situation_changed=true when
-                # any newer campus freeze/lift occurred after seen_episode_id.
+                # campus switch row first; ONLY if no row exists yet (zero row
+                # lock held), acquire the per-tenant advisory lock and re-lock
+                # FOR UPDATE so concurrent first freezes serialize with an
+                # acyclic lock order (never AB-BA with row locks).
                 cur.execute(
                     "SELECT frozen FROM spine.tenant_send_freeze "
                     "WHERE tenant_id = %s FOR UPDATE",
                     (tenant_id,))
+                if cur.fetchone() is None:
+                    cur.execute(
+                        "SELECT pg_advisory_xact_lock("
+                        "hashtextextended('send_freeze:' || %s, 0))",
+                        (tenant_id,))
+                    cur.execute(
+                        "SELECT frozen FROM spine.tenant_send_freeze "
+                        "WHERE tenant_id = %s FOR UPDATE",
+                        (tenant_id,))
                 cur.execute(
                     "SELECT episode_id::text "
                     "FROM spine.send_freeze_episodes "
@@ -246,10 +249,6 @@ def review_freeze_reason(conn, *, tenant_id: str, actor_ref: str,
                 "replacing a freeze reason needs one line of visible plain "
                 "text (1..512 chars, no control or bidi override characters)")
     with conn.transaction(), conn.cursor() as cur:
-        cur.execute(
-            "SELECT pg_advisory_xact_lock("
-            "hashtextextended('send_freeze:' || %s, 0))",
-            (tenant_id,))
         cur.execute(
             "SELECT frozen FROM spine.tenant_send_freeze "
             "WHERE tenant_id = %s FOR UPDATE",

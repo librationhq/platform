@@ -603,7 +603,7 @@ class FreezeRoute(unittest.TestCase):
         self.assertEqual(body["standing_freeze"]["episode_id"], ep2)
         self.assertEqual(body["standing_freeze"]["thrown_by"], OTHER_SEAT)
         self.assertEqual(body["standing_freeze"]["reason"],
-                         "smoke in north stair")
+                         "freeze two: smoke in north stair")
         self.assertIsNotNone(body["standing_freeze"]["at"])
         self.assertEqual(body["posture"]["campus_episode"], ep2)
         self.assertFalse(body["posture"]["sends_open"])

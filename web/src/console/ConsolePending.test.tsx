@@ -1127,6 +1127,25 @@ describe('issue 941 slice 0b — P11: a freeze reason belongs to the episode it 
     expect(c.querySelector('.rail')!.textContent).toContain('open')
   }, 30000)
 
+  it('on one mount under a standing platform freeze, if a colleague already lifted the campus '
+     + 'freeze, holding the lift says the campus freeze is already lifted and never says sends are open', async () => {
+    const w = world()
+    w.reads.posture = PLATFORM_CAMPUS_FROZEN
+    w.answer = (url) => url.endsWith('/freeze/lift') ? [PLATFORM_CAMPUS_OPEN, 200] : [{}, 200]
+    const c = await open()
+    fill(c, lifting)
+    w.reads.posture = PLATFORM_CAMPUS_OPEN
+    fireEvent.pointerDown(lifting.button(c))
+    await act(async () => { await outlast(FREEZE_HOLD_MS) })
+    expect(sent(w, lifting),
+      'her lift was sent even though the campus freeze was already lifted').toBe(0)
+    await waitFor(() => expect(c.querySelector('.freezebox .refused')?.textContent)
+      .toContain('campus freeze is already lifted'))
+    const refused = c.querySelector('.freezebox .refused')!.textContent!
+    expect(refused).not.toContain('Sends are already open')
+    expect(c.querySelector('.rail')!.textContent).toContain('frozen')
+  }, 30000)
+
   it('on a raced lift, a server 409 naming freeze two refreshes the rail and shows the newer '
      + 'freeze and its reason', async () => {
     const w = world()

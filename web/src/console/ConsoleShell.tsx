@@ -477,6 +477,7 @@ function freezeReviewCopy() {
     replacing: 'Replacing…',
     staleLift: 'Another freeze now stands; sending stays stopped.',
     alreadyOpen: 'Sends are already open; nothing to lift.',
+    campusAlreadyLifted: 'This campus freeze is already lifted; nothing to lift.',
   }
 }
 
@@ -659,7 +660,7 @@ function FreezeSwitch(
             onMoved(fresh)
             setUncovered(false)
             if (!fresh.frozen_for_campus) {
-              setRefused(copy.alreadyOpen)
+              setRefused(fresh.sends_open ? copy.alreadyOpen : copy.campusAlreadyLifted)
             } else {
               const msg = fresh.thrown_by && fresh.reason
                 ? `${copy.staleLift} ${fresh.thrown_by}: ${fresh.reason}`

@@ -11,30 +11,28 @@
 --       (set by `packages/spine/notify/freeze.py::set_freeze`). Every 0083
 --       immutability trigger (no UPDATE, no DELETE, no TRUNCATE) stays
 --       untouched — ADD COLUMN DDL does not fire row triggers (0093 precedent).
---   (2) UNIQUE (tenant_id, episode_id) on spine.send_freeze_episodes so the
---       append-only reason-review table carries a composite tenancy-preserving
---       foreign key (0152 precedent).
---   (3) spine.send_freeze_reason_reviews: append-only record of an operator's
+--   (2) spine.send_freeze_reason_reviews: append-only record of an operator's
 --       post-stop confirmation or replacement of a stale-situation freeze's
 --       reason, without ever unfreezing. FORCE RLS (`tenant_isolation`),
 --       at most one review per `(tenant_id, episode_id)`, `spine.is_visible_text`
 --       on `reason`, one ENABLE ALWAYS BEFORE INSERT guard verifying the
 --       target episode is a tenant `frozen` episode with
---       `situation_changed = true`, and two ENABLE ALWAYS immutability
---       triggers refusing UPDATE, DELETE, and TRUNCATE.
+--       `situation_changed = true` (intentionally enforced via trigger rather
+--       than an inbound FK onto `spine.send_freeze_episodes`, so 0083's
+--       `freeze_episodes_no_truncate` trigger stays reachable on bare
+--       `TRUNCATE spine.send_freeze_episodes`), and two ENABLE ALWAYS
+--       immutability triggers refusing UPDATE, DELETE, and TRUNCATE.
 --       Staff handles and operational freeze reasons only — never member data.
 --       No GRANT is written: spine_app reaches the table and sequence through
 --       0116's default privileges.
 
 BEGIN;
 
--- (1) + (2)
+-- (1)
 ALTER TABLE spine.send_freeze_episodes
     ADD COLUMN situation_changed boolean NOT NULL DEFAULT false,
     ADD CONSTRAINT send_freeze_episodes_situation_changed_scope
-        CHECK (NOT situation_changed OR (scope = 'tenant' AND action = 'frozen')),
-    ADD CONSTRAINT send_freeze_episodes_tenant_episode
-        UNIQUE (tenant_id, episode_id);
+        CHECK (NOT situation_changed OR (scope = 'tenant' AND action = 'frozen'));
 
 COMMENT ON COLUMN spine.send_freeze_episodes.situation_changed IS
     'Issue #1180 (founder ruling 2026-12-01, "Refuse the lift, never the '
@@ -60,7 +58,7 @@ CREATE TRIGGER freeze_episode_notes_situation_change
 ALTER TABLE spine.send_freeze_episodes
     ENABLE ALWAYS TRIGGER freeze_episode_notes_situation_change;
 
--- (3)
+-- (2)
 CREATE TABLE spine.send_freeze_reason_reviews (
     review_id   uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id   uuid NOT NULL REFERENCES spine.tenants (tenant_id),
@@ -76,10 +74,7 @@ CREATE TABLE spine.send_freeze_reason_reviews (
     at          timestamptz NOT NULL DEFAULT now(),
     review_seq  bigserial NOT NULL,
     CONSTRAINT send_freeze_reason_reviews_one_per_episode
-        UNIQUE (tenant_id, episode_id),
-    CONSTRAINT send_freeze_reason_reviews_episode_fk FOREIGN KEY
-        (tenant_id, episode_id)
-        REFERENCES spine.send_freeze_episodes (tenant_id, episode_id)
+        UNIQUE (tenant_id, episode_id)
 );
 
 COMMENT ON TABLE spine.send_freeze_reason_reviews IS
