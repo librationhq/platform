@@ -94,6 +94,15 @@ class _FakeCursor:
                 held_now = conn.overlay in ("engaged", "contact_attempted")
                 self._one = (can_engage, held_now)
                 return
+            if "FOR SHARE" in norm:
+                conn.card_share_locks.append(norm)
+                if conn.on_card_share_lock is not None:
+                    conn.on_card_share_lock(conn)
+                if conn.card_share_lock_raises is not None:
+                    raise conn.card_share_lock_raises
+                held_now = conn.overlay in ("engaged", "contact_attempted")
+                self._one = (held_now,)
+                return
             held_now = conn.overlay in ("engaged", "contact_attempted")
             self._one = (conn.overlay, held_now)
             return
@@ -112,6 +121,8 @@ class _FakeCursor:
         if "FROM spine.appeals a JOIN spine.cards c" in norm:
             if "FOR SHARE OF a" in norm:
                 conn.appeal_share_locks.append(norm)
+                if conn.on_appeal_share_lock is not None:
+                    conn.on_appeal_share_lock(conn)
             self._all = list(conn.open_appeals)
             return
 
@@ -152,7 +163,10 @@ class _FakeConn:
         base: str = "received",
         open_appeals: list[tuple] | None = None,
         card_lock_raises: Exception | None = None,
+        card_share_lock_raises: Exception | None = None,
         on_card_lock=None,
+        on_card_share_lock=None,
+        on_appeal_share_lock=None,
         folded_emergency=None,
     ):
         self.tenant_id = TENANT
@@ -161,11 +175,15 @@ class _FakeConn:
         self.base = base
         self.open_appeals = open_appeals or []
         self.card_lock_raises = card_lock_raises
+        self.card_share_lock_raises = card_share_lock_raises
         self.on_card_lock = on_card_lock
+        self.on_card_share_lock = on_card_share_lock
+        self.on_appeal_share_lock = on_appeal_share_lock
         self.folded_emergency = folded_emergency
 
         self.queries: list[tuple[str, object]] = []
         self.card_row_locks: list[str] = []
+        self.card_share_locks: list[str] = []
         self.appeal_share_locks: list[str] = []
         self.card_updates: list[str] = []
         self.card_inserts: list[tuple[str, object]] = []
@@ -248,6 +266,9 @@ class Appeal690LockUnit(unittest.TestCase):
                     card_lock_raises=psycopg.errors.LockNotAvailable(
                         "simulated sweep FOR UPDATE lock"
                     ),
+                    card_share_lock_raises=psycopg.errors.LockNotAvailable(
+                        "simulated sweep FOR UPDATE lock"
+                    ),
                 )
                 out, born = self._call(conn, seen_count=2)
                 self.assertEqual(
@@ -257,15 +278,19 @@ class Appeal690LockUnit(unittest.TestCase):
                 )
                 self.assertEqual(conn.card_row_locks, [],
                                  f"took FOR NO KEY UPDATE on overlay={overlay}")
+                self.assertEqual(conn.card_share_locks, [],
+                                 f"took FOR SHARE on fold overlay={overlay}")
                 self.assertEqual(conn.card_updates, [])
                 self.assertEqual(conn.appeal_inserts, [])
                 self.assertEqual(born, [])
 
-    def test_live_hold_non_repeat_births_nothing_and_never_locks_or_updates_card(self):  # noqa: E501
-        """W-1 + #690: a different emergency on a live hold (`engaged` or
-        `contact_attempted`) opens its appeal without taking `FOR NO KEY
-        UPDATE`, without running a redundant `UPDATE spine.cards`, and without
-        birthing a second emergency card."""
+    def test_live_hold_non_repeat_verifies_held_now_with_for_share_and_never_updates_card(self):  # noqa: E501
+        """W-1 + #690 + DD-009: a different emergency on a live hold (`engaged`
+        or `contact_attempted`) never takes `FOR NO KEY UPDATE` and never runs
+        `UPDATE spine.cards`, but re-verifies `_HELD_NOW` under `FOR SHARE`
+        (compatible with `answer_appeal`'s `FOR SHARE`, serializing against
+        `confirm_handoff`'s `FOR NO KEY UPDATE`) before skipping
+        `_born_emergency`."""
         for overlay in ("engaged", "contact_attempted"):
             with self.subTest(overlay=overlay):
                 conn = _FakeConn(
@@ -273,30 +298,100 @@ class Appeal690LockUnit(unittest.TestCase):
                     base="received",
                     open_appeals=[_existing_alarm_row(overlay, ALARM)],
                     card_lock_raises=psycopg.errors.LockNotAvailable(
-                        "simulated sweep FOR UPDATE lock"
+                        "FOR NO KEY UPDATE must not be taken"
                     ),
                 )
                 out, born = self._call(conn, words=OTHER_ALARM, seen_count=1)
                 self.assertFalse(out["collapsed"])
                 self.assertEqual(conn.card_row_locks, [])
+                self.assertEqual(len(conn.card_share_locks), 1)
                 self.assertEqual(conn.card_updates, [])
                 self.assertEqual(born, [])
                 self.assertEqual(len(conn.appeal_inserts), 1)
 
+    def test_in_flight_confirm_handoff_waited_via_for_share_and_births_emergency(self):  # noqa: E501
+        """Finding 1 / Scenario 1 (P0): card is `contact_attempted` while
+        `confirm_handoff` holds `FOR NO KEY UPDATE` with uncommitted
+        `overlay = 'handoff_confirmed'`. A new emergency (`same is None`) reads
+        unlocked `held_now=True`, then takes `FOR SHARE` on `spine.cards` which
+        waits for `confirm_handoff` to commit, re-reads `held_now=False`, and
+        calls `_born_emergency`."""
+        def confirm_handoff_commits(c: _FakeConn):
+            c.overlay = "handoff_confirmed"
+
+        conn = _FakeConn(
+            overlay="contact_attempted",
+            base="received",
+            card_lock_raises=psycopg.errors.LockNotAvailable(
+                "FOR NO KEY UPDATE must not be taken"
+            ),
+            on_card_share_lock=confirm_handoff_commits,
+        )
+        out, born = self._call(conn, words=OTHER_ALARM, seen_count=1)
+        self.assertFalse(out["collapsed"])
+        self.assertEqual(conn.card_row_locks, [])
+        self.assertEqual(len(conn.card_share_locks), 1)
+        self.assertEqual(conn.card_updates, [])
+        self.assertEqual(len(born), 1)
+        self.assertEqual(
+            out["emergency"],
+            {"card_id": BORN_CARD_ID, "report_id": BORN_REPORT_ID},
+        )
+
+    def test_lock_gap_during_same_words_wait_rechecks_held_now_and_births_emergency(self):  # noqa: E501
+        """Finding 1 / Scenario 2 (P0): card is `engaged` or `contact_attempted`
+        with open alarm appeal A1. While `_same_words` waits on `FOR SHARE OF a`
+        behind `answer_appeal`, A1 becomes `answered` (so `_same_words` returns
+        `None`) AND `confirm_handoff` commits `overlay = 'handoff_confirmed'`.
+        `open_appeal` re-reads `_HELD_NOW` under `FOR SHARE` (compatible with
+        `answer_appeal`'s `FOR SHARE`, zero deadlock), sees `held_now=False`,
+        and calls `_born_emergency`."""
+        for overlay in ("engaged", "contact_attempted"):
+            with self.subTest(overlay=overlay):
+                def answer_and_release_commit(c: _FakeConn):
+                    # A1 was answered (drops out of open_appeals) and hold released
+                    c.open_appeals = []
+                    c.overlay = "handoff_confirmed"
+
+                conn = _FakeConn(
+                    overlay=overlay,
+                    base="received",
+                    open_appeals=[_existing_alarm_row(overlay, ALARM)],
+                    card_lock_raises=psycopg.errors.LockNotAvailable(
+                        "FOR NO KEY UPDATE must not be taken after appeal lock"
+                    ),
+                    on_appeal_share_lock=answer_and_release_commit,
+                )
+                out, born = self._call(conn, words=ALARM, seen_count=2)
+                self.assertFalse(out["collapsed"])
+                self.assertEqual(conn.card_row_locks, [])
+                self.assertEqual(len(conn.appeal_share_locks), 1)
+                self.assertEqual(len(conn.card_share_locks), 1)
+                self.assertEqual(conn.card_updates, [])
+                self.assertEqual(len(born), 1)
+                self.assertEqual(
+                    out["emergency"],
+                    {"card_id": BORN_CARD_ID, "report_id": BORN_REPORT_ID},
+                )
+
     def test_released_hold_non_repeat_births_emergency_without_card_row_lock(self):  # noqa: E501
         """DD-009 + #690: a new emergency on `handoff_confirmed` sees
         `can_engage=False, held_now=False` without taking `FOR NO KEY UPDATE`
-        and births an emergency card via `_born_emergency`."""
+        or `FOR SHARE` and births an emergency card via `_born_emergency`."""
         conn = _FakeConn(
             overlay="handoff_confirmed",
             base="received",
             card_lock_raises=psycopg.errors.LockNotAvailable(
                 "simulated row lock"
             ),
+            card_share_lock_raises=psycopg.errors.LockNotAvailable(
+                "simulated row lock"
+            ),
         )
         out, born = self._call(conn, words=OTHER_ALARM, seen_count=1)
         self.assertFalse(out["collapsed"])
         self.assertEqual(conn.card_row_locks, [])
+        self.assertEqual(conn.card_share_locks, [])
         self.assertEqual(conn.card_updates, [])
         self.assertEqual(len(born), 1)
         self.assertEqual(
@@ -392,15 +487,21 @@ class Appeal690LockUnit(unittest.TestCase):
         self.assertEqual(born, [])
 
         # Non-repeat in the same race: refreshed `held_now=True` suppresses
-        # `_born_emergency` and `can_engage=False` suppresses card UPDATE.
+        # `_born_emergency`, `can_engage=False` suppresses card UPDATE, and
+        # because `FOR NO KEY UPDATE` was already taken, no extra `FOR SHARE`
+        # is issued.
         conn2 = _FakeConn(
             overlay="none",
             base="received",
             on_card_lock=concurrent_engage,
+            card_share_lock_raises=psycopg.errors.LockNotAvailable(
+                "should not issue redundant FOR SHARE when card already locked"
+            ),
         )
         out2, born2 = self._call(conn2, words=OTHER_ALARM, seen_count=1)
         self.assertFalse(out2["collapsed"])
         self.assertEqual(len(conn2.card_row_locks), 1)
+        self.assertEqual(conn2.card_share_locks, [])
         self.assertEqual(conn2.card_updates, [])
         self.assertEqual(born2, [])
 
