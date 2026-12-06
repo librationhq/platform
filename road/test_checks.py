@@ -2464,6 +2464,94 @@ class ApprovedAgentObjects(Tmp):
         self.assertEqual(verdict, "FAIL", words)
         self.assertIn("self-contained object store", words)
 
+    def test_closed_git_env_allowlist_recursive_lstat_and_inode_ancestry_overlap(self):
+        import agent_objects
+
+        pin = self.record_approval()
+        done = self.provision(pin)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+        # 1. Closed ambient GIT_* allowlist rejects unknown vars and unsafe values, while _git_env() strips all GIT_*.
+        for var, val in (
+            ("GIT_TEST_FSMONITOR", "sh -c true"),
+            ("GIT_REFERENCE_BACKEND", "reftable"),
+            ("GIT_NO_LAZY_FETCH", "0"),
+            ("GIT_TERMINAL_PROMPT", "1"),
+            ("GIT_EDITOR", "sh -c true"),
+            ("GIT_PAGER", "sh -c true"),
+            ("GIT_UNKNOWN_FUTURE_FLAG", "1"),
+        ):
+            with self.subTest(blocked_env=var), patch.dict(os.environ, {var: val}, clear=False):
+                verdict, words = fast.check_objects(str(self.destination))
+                self.assertEqual(verdict, "FAIL", words)
+                self.assertIn("environment redirects Git object store", words)
+                env = fast._git_env()
+                if var not in ("GIT_NO_LAZY_FETCH", "GIT_TERMINAL_PROMPT"):
+                    self.assertNotIn(var, env)
+                self.assertEqual(env["GIT_NO_LAZY_FETCH"], "1")
+                self.assertEqual(env["GIT_TERMINAL_PROMPT"], "0")
+                self.assertEqual(env["GIT_ALLOW_PROTOCOL"], "")
+
+        with patch.dict(os.environ, {"GIT_EDITOR": "false", "GIT_PAGER": "cat", "GIT_TERMINAL_PROMPT": "0",
+                                     "GIT_NO_LAZY_FETCH": "1"}, clear=False):
+            self.assertEqual(fast.check_objects(str(self.destination))[0], "ok")
+            env = fast._git_env()
+            self.assertNotIn("GIT_EDITOR", env)
+            self.assertNotIn("GIT_PAGER", env)
+
+        # 2. Deeply nested symlink and unreadable directory inside objects/ fail closed in both inventory() and check_objects().
+        objects_dir = self.destination / ".git" / "objects"
+        nested_dir = objects_dir / "info" / "commit-graphs"
+        nested_dir.mkdir(parents=True, exist_ok=True)
+        nested_link = nested_dir / "commit-graph-chain"
+        os.symlink("/nonexistent/secret-nested-graph", nested_link)
+        try:
+            with self.assertRaisesRegex(ValueError, "self-contained object store"):
+                agent_objects.inventory(self.destination)
+            verdict, words = fast.check_objects(str(self.destination))
+            self.assertEqual(verdict, "FAIL", words)
+            self.assertNotIn("secret-nested-graph", words)
+        finally:
+            nested_link.unlink()
+
+        if not (hasattr(os, "geteuid") and os.geteuid() == 0):
+            locked_dir = objects_dir / "fe"
+            locked_dir.mkdir(exist_ok=True)
+            os.chmod(locked_dir, 0o000)
+            try:
+                with self.assertRaisesRegex(ValueError, "self-contained object store"):
+                    agent_objects.inventory(self.destination)
+                verdict, words = fast.check_objects(str(self.destination))
+                self.assertEqual(verdict, "FAIL", words)
+                self.assertIn("self-contained object store", words)
+            finally:
+                os.chmod(locked_dir, 0o755)
+                locked_dir.rmdir()
+
+        # 3. Inode-ancestry overlap detects both hardlinked loose object files and dangling symlinks targeting inside objects/.
+        local_head = commit(self.destination, "local loose", **{"loose.txt": "public loose\n"})
+        fan, leaf = local_head[:2], local_head[2:]
+        approved_loose = objects_dir / fan / leaf
+        self.assertTrue(approved_loose.is_file())
+
+        hardlinked = self.root / "hardlinked-sibling"
+        hardlinked.mkdir()
+        git(hardlinked, "init", "--quiet", "--template=", "-b", "main")
+        hl_fan = hardlinked / ".git" / "objects" / fan
+        hl_fan.mkdir(parents=True, exist_ok=True)
+        os.link(str(approved_loose), str(hl_fan / leaf))
+        verdict, words = fast.check_objects(str(self.destination), str(hardlinked))
+        self.assertEqual(verdict, "FAIL", words)
+        self.assertIn("self-contained object store", words)
+
+        dangling_alias = self.root / "dangling-alias-sibling"
+        dangling_alias.mkdir()
+        git(dangling_alias, "init", "--quiet", "--template=", "-b", "main")
+        os.symlink(str(objects_dir / fan / "future-object"), str(dangling_alias / ".git" / "objects" / "pack" / "future"))
+        verdict, words = fast.check_objects(str(self.destination), str(dangling_alias))
+        self.assertEqual(verdict, "FAIL", words)
+        self.assertIn("self-contained object store", words)
+
 
 class Fast(Tmp):
     def repo(self):

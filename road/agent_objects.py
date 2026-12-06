@@ -73,10 +73,44 @@ def _require_local_dir(path, *, required):
     except FileNotFoundError:
         if required:
             raise ValueError("local inventory requires a self-contained object store")
-        return False
+        return None
+    except OSError:
+        raise ValueError("local inventory requires a self-contained object store")
     if not stat.S_ISDIR(st.st_mode):
         raise ValueError("local inventory requires a self-contained object store")
-    return True
+    return st
+
+
+def _require_self_contained_objects(objects_dir):
+    root_st = _require_local_dir(objects_dir, required=True)
+    seen_dirs = {(root_st.st_dev, root_st.st_ino)}
+    stack = [(os.fspath(objects_dir), ())]
+    while stack:
+        cur_dir, rel = stack.pop()
+        try:
+            with os.scandir(cur_dir) as entries:
+                items = list(entries)
+        except OSError:
+            raise ValueError("local inventory requires a self-contained object store")
+        for entry in items:
+            if rel == ("info",) and entry.name.lower() in ("alternates", "http-alternates"):
+                raise ValueError("local inventory requires a self-contained object store")
+            try:
+                st = os.lstat(entry.path)
+            except OSError:
+                raise ValueError("local inventory requires a self-contained object store")
+            if stat.S_ISLNK(st.st_mode):
+                raise ValueError("local inventory requires a self-contained object store")
+            if rel == () and entry.name.lower() in ("info", "pack") and not stat.S_ISDIR(st.st_mode):
+                raise ValueError("local inventory requires a self-contained object store")
+            if stat.S_ISDIR(st.st_mode):
+                key = (st.st_dev, st.st_ino)
+                if key in seen_dirs:
+                    raise ValueError("local inventory requires a self-contained object store")
+                seen_dirs.add(key)
+                stack.append((entry.path, rel + (entry.name.lower(),)))
+            elif not stat.S_ISREG(st.st_mode):
+                raise ValueError("local inventory requires a self-contained object store")
 
 
 def inventory(repo):
@@ -85,34 +119,31 @@ def inventory(repo):
     common_dir = Path(os.fsdecode(common.stdout.removesuffix(b"\n")))
     objects_dir = common_dir / "objects"
     _require_local_dir(objects_dir, required=True)
-    info_dir = objects_dir / "info"
-    if _require_local_dir(info_dir, required=False):
-        for name in ("alternates", "http-alternates"):
-            try:
-                os.lstat(info_dir / name)
-            except FileNotFoundError:
-                pass
-            else:
-                raise ValueError("local inventory requires a self-contained object store")
-        with os.scandir(info_dir) as entries:
-            if any(entry.name.lower() in ("alternates", "http-alternates") for entry in entries):
-                raise ValueError("local inventory requires a self-contained object store")
     promisor = git(repo, "config", "--get-regexp", r"^(extensions\.partialclone|remote\..*\.promisor)$", check=False)
     if promisor.returncode == 0:
         raise ValueError("local inventory requires a non-promisor object store")
     if promisor.returncode != 1:
         raise ValueError("local Git operation refused or incomplete")
-    pack_dir = objects_dir / "pack"
-    if _require_local_dir(pack_dir, required=False):
-        with os.scandir(pack_dir) as entries:
-            has_symlink = False
-            for entry in entries:
-                if entry.name.lower().endswith(".promisor"):
-                    raise ValueError("local inventory requires a non-promisor object store")
-                if entry.is_symlink():
-                    has_symlink = True
-            if has_symlink:
+    try:
+        with os.scandir(objects_dir) as top_entries:
+            pack_dirs = [entry.path for entry in top_entries if entry.name.lower() == "pack"]
+    except OSError:
+        raise ValueError("local inventory requires a self-contained object store")
+    for pack_dir in pack_dirs:
+        try:
+            pack_st = os.lstat(pack_dir)
+        except FileNotFoundError:
+            continue
+        except OSError:
+            raise ValueError("local inventory requires a self-contained object store")
+        if stat.S_ISDIR(pack_st.st_mode):
+            try:
+                with os.scandir(pack_dir) as entries:
+                    if any(entry.name.lower().endswith(".promisor") for entry in entries):
+                        raise ValueError("local inventory requires a non-promisor object store")
+            except OSError:
                 raise ValueError("local inventory requires a self-contained object store")
+    _require_self_contained_objects(objects_dir)
     fmt = git(repo, "rev-parse", "--show-object-format").stdout.decode("ascii", "replace").strip()
     if fmt != "sha1":
         raise ValueError("approved object inventory requires a sha1 object store")
