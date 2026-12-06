@@ -236,14 +236,38 @@ function namedImport(node, symbolAt, module, name) {
     && clause.parent.moduleSpecifier.text === module
 }
 
-function reactMemo(node, symbolAt) {
-  if (namedImport(node, symbolAt, 'react', 'memo')) return true
-  if (!ts.isPropertyAccessExpression(node) || node.name.text !== 'memo') return false
-  const declarations = symbolAt(node.expression)?.declarations
+function isReactExport(node, symbolAt, exportName) {
+  node = unwrapExpr(node)
+  if (!node) return false
+  if (ts.isIdentifier(node)) return namedImport(node, symbolAt, 'react', exportName)
+  let memberName = null
+  let base = null
+  if (ts.isPropertyAccessExpression(node)) {
+    memberName = node.name.text
+    base = node.expression
+  } else if (ts.isElementAccessExpression(node)) {
+    memberName = staticStringValue(node.argumentExpression)
+    base = node.expression
+  }
+  if (memberName !== exportName || !base) return false
+  const declarations = symbolAt(unwrapExpr(base))?.declarations
   if (declarations?.length !== 1) return false
   const declaration = declarations[0]
   const clause = ts.isNamespaceImport(declaration) ? declaration.parent : declaration
   return ts.isImportClause(clause) && !clause.isTypeOnly && clause.parent.moduleSpecifier.text === 'react'
+}
+
+function reactComponentWrapper(node, symbolAt) {
+  return isReactExport(node, symbolAt, 'memo') || isReactExport(node, symbolAt, 'forwardRef')
+}
+
+function unwrapComponentWrappers(expr, symbolAt) {
+  let value = unwrapExpr(expr)
+  while (value && ts.isCallExpression(value) && !value.questionDotToken
+      && value.arguments.length && reactComponentWrapper(value.expression, symbolAt)) {
+    value = unwrapExpr(value.arguments[0])
+  }
+  return value
 }
 
 function mentionsPredicate(node, predicate) {
@@ -392,21 +416,222 @@ function alwaysExits(stmt) {
 }
 
 const DISABLEABLE_TAGS = new Set(['button', 'input', 'select', 'textarea'])
+const CREATE_FACTORY_NAMES = new Set(['createElement', 'jsx', 'jsxs', 'jsxDEV'])
+const CLONE_FACTORY_NAMES = new Set(['cloneElement'])
 
-function isCreateElementCall(node, symbolAt) {
-  if (!ts.isCallExpression(node) || !node.arguments.length) return false
-  const callee = unwrapExpr(node.expression)
-  if (ts.isIdentifier(callee)) {
-    return callee.text === 'createElement'
-      || namedImport(callee, symbolAt, 'react', 'createElement')
+function collectElementFactories(rootNodes, symbolAt, checker) {
+  const createSyms = new Set()
+  const cloneSyms = new Set()
+  const createContainerSyms = new Set()
+  const cloneContainerSyms = new Set()
+
+  function directNamedFactory(node) {
+    if (!ts.isIdentifier(node)) return null
+    if (namedImport(node, symbolAt, 'react', 'createElement')
+        || namedImport(node, symbolAt, 'react/jsx-runtime', 'jsx')
+        || namedImport(node, symbolAt, 'react/jsx-runtime', 'jsxs')
+        || namedImport(node, symbolAt, 'react/jsx-dev-runtime', 'jsxDEV')
+        || namedImport(node, symbolAt, 'react/jsx-dev-runtime', 'jsx')
+        || namedImport(node, symbolAt, 'react/jsx-dev-runtime', 'jsxs')) {
+      return 'create'
+    }
+    if (namedImport(node, symbolAt, 'react', 'cloneElement')) return 'clone'
+    const sym = symbolAt(node)
+    if (sym && createSyms.has(sym)) return 'create'
+    if (sym && cloneSyms.has(sym)) return 'clone'
+    if (node.text === 'createElement') return 'create'
+    if (node.text === 'cloneElement') return 'clone'
+    if (CREATE_FACTORY_NAMES.has(node.text) && !sym?.declarations?.length) return 'create'
+    return null
   }
-  if (ts.isPropertyAccessExpression(callee) && callee.name.text === 'createElement') return true
-  if (ts.isElementAccessExpression(callee)
-      && staticStringValue(callee.argumentExpression) === 'createElement') return true
+
+  function kindOf(expr) {
+    expr = unwrapExpr(expr)
+    if (!expr) return null
+    if (ts.isIdentifier(expr)) return directNamedFactory(expr)
+    if (ts.isPropertyAccessExpression(expr) || ts.isElementAccessExpression(expr)) {
+      const prop = ts.isPropertyAccessExpression(expr)
+        ? expr.name.text : staticStringValue(expr.argumentExpression)
+      if (prop && CREATE_FACTORY_NAMES.has(prop)) return 'create'
+      if (prop && CLONE_FACTORY_NAMES.has(prop)) return 'clone'
+      if (prop === 'bind' || prop === 'call' || prop === 'apply') return kindOf(expr.expression)
+      const rootSym = rootIdentifierSymbol(expr.expression, symbolAt)
+      if (rootSym && cloneContainerSyms.has(rootSym)) return 'clone'
+      if (rootSym && createContainerSyms.has(rootSym)) return 'create'
+      return null
+    }
+    if (ts.isCallExpression(expr)) {
+      const callee = unwrapExpr(expr.expression)
+      if (callee && (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee))) {
+        const prop = ts.isPropertyAccessExpression(callee)
+          ? callee.name.text : staticStringValue(callee.argumentExpression)
+        if (prop === 'bind') return kindOf(callee.expression)
+      }
+    }
+    return null
+  }
+
+  function addSym(kind, sym, asContainer = false) {
+    if (!sym || !kind) return false
+    const set = asContainer
+      ? (kind === 'clone' ? cloneContainerSyms : createContainerSyms)
+      : (kind === 'clone' ? cloneSyms : createSyms)
+    if (set.has(sym)) return false
+    set.add(sym)
+    return true
+  }
+
+  function containerKinds(expr) {
+    const kinds = new Set()
+    expr = unwrapExpr(expr)
+    if (!expr) return kinds
+    if (ts.isObjectLiteralExpression(expr)) {
+      for (const prop of expr.properties) {
+        if (ts.isPropertyAssignment(prop)) {
+          const k = kindOf(prop.initializer)
+          if (k) kinds.add(k)
+        } else if (ts.isShorthandPropertyAssignment(prop)) {
+          const sym = checker.getShorthandAssignmentValueSymbol(prop)
+          if (sym && createSyms.has(sym)) kinds.add('create')
+          if (sym && cloneSyms.has(sym)) kinds.add('clone')
+        }
+      }
+    } else if (ts.isArrayLiteralExpression(expr)) {
+      for (const el of expr.elements) {
+        const k = kindOf(el)
+        if (k) kinds.add(k)
+      }
+    }
+    return kinds
+  }
+
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const root of rootNodes) {
+      if (!root) continue
+      visit(root, node => {
+        if (ts.isVariableDeclaration(node) && node.initializer) {
+          const init = unwrapExpr(node.initializer)
+          if (ts.isIdentifier(node.name)) {
+            const sym = symbolAt(node.name)
+            const k = kindOf(init)
+            if (k && addSym(k, sym)) changed = true
+            for (const ck of containerKinds(init)) {
+              if (addSym(ck, sym, true)) changed = true
+            }
+          } else if (ts.isObjectBindingPattern(node.name)) {
+            for (const el of node.name.elements) {
+              if (!ts.isBindingElement(el) || !ts.isIdentifier(el.name)) continue
+              const sym = symbolAt(el.name)
+              const propName = propKeyName(el.propertyName ?? el.name)
+              if (propName && CREATE_FACTORY_NAMES.has(propName)) {
+                if (addSym('create', sym)) changed = true
+              } else if (propName && CLONE_FACTORY_NAMES.has(propName)) {
+                if (addSym('clone', sym)) changed = true
+              } else if (init && ts.isObjectLiteralExpression(init) && propName) {
+                for (const p of init.properties) {
+                  if (ts.isPropertyAssignment(p) && propKeyName(p.name) === propName) {
+                    const k = kindOf(p.initializer)
+                    if (k && addSym(k, sym)) changed = true
+                  } else if (ts.isShorthandPropertyAssignment(p) && p.name.text === propName) {
+                    const k = kindOf(p.name)
+                    if (k && addSym(k, sym)) changed = true
+                  }
+                }
+              }
+            }
+          } else if (ts.isArrayBindingPattern(node.name) && init && ts.isArrayLiteralExpression(init)) {
+            node.name.elements.forEach((el, idx) => {
+              if (ts.isBindingElement(el) && ts.isIdentifier(el.name) && idx < init.elements.length) {
+                const k = kindOf(init.elements[idx])
+                if (k && addSym(k, symbolAt(el.name))) changed = true
+              }
+            })
+          }
+        } else if (ts.isBinaryExpression(node) && isAssignmentOperator(node.operatorToken.kind)) {
+          const k = kindOf(node.right)
+          if (k) {
+            const targets = new Set()
+            collectAssignmentTargets(node.left, checker, targets)
+            for (const sym of targets) {
+              if (addSym(k, sym)) changed = true
+            }
+            const lhs = unwrapExpr(node.left)
+            if (lhs && (ts.isPropertyAccessExpression(lhs) || ts.isElementAccessExpression(lhs))) {
+              const rootSym = rootIdentifierSymbol(lhs, symbolAt)
+              if (addSym(k, rootSym, true)) changed = true
+            }
+          }
+        } else if (ts.isCallExpression(node) && node.arguments.length >= 1) {
+          const callee = unwrapExpr(node.expression)
+          if (ts.isIdentifier(callee)) {
+            const cSym = symbolAt(callee)
+            if (cSym) {
+              for (const decl of cSym.declarations ?? []) {
+                const fn = ts.isFunctionDeclaration(decl) ? decl
+                  : (ts.isVariableDeclaration(decl) && decl.initializer ? unwrapExpr(decl.initializer) : null)
+                if (fn && ts.isFunctionLike(fn)) {
+                  for (let i = 0; i < fn.parameters.length && i < node.arguments.length; i++) {
+                    const k = kindOf(node.arguments[i])
+                    if (k && ts.isIdentifier(fn.parameters[i].name)) {
+                      if (addSym(k, symbolAt(fn.parameters[i].name))) changed = true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      })
+    }
+  }
+
+  function callKind(node) {
+    if (!ts.isCallExpression(node) || !node.arguments.length) return null
+    const callee = unwrapExpr(node.expression)
+    if (!callee) return null
+    if (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee)) {
+      const prop = ts.isPropertyAccessExpression(callee)
+        ? callee.name.text : staticStringValue(callee.argumentExpression)
+      if (prop === 'call') {
+        const k = kindOf(callee.expression)
+        if (k) return { kind: k, mode: 'call', tagArg: node.arguments[1], propsArg: node.arguments[2] }
+      } else if (prop === 'apply') {
+        const k = kindOf(callee.expression)
+        if (k) return { kind: k, mode: 'apply', tagArg: null, propsArg: null }
+      }
+    }
+    const k = kindOf(callee)
+    if (k) return { kind: k, mode: 'direct', tagArg: node.arguments[0], propsArg: node.arguments[1] }
+    return null
+  }
+
+  return { kindOf, callKind }
+}
+
+function clonePropsTouchGate(propsArg) {
+  const props = propsArg ? unwrapExpr(propsArg) : null
+  if (!props || props.kind === ts.SyntaxKind.NullKeyword
+      || (ts.isIdentifier(props) && props.text === 'undefined')) {
+    return false
+  }
+  if (!ts.isObjectLiteralExpression(props)) return true
+  for (const prop of props.properties) {
+    if (ts.isSpreadAssignment(prop)) return true
+    if (ts.isShorthandPropertyAssignment(prop)) {
+      if (prop.name.text === 'disabled' || prop.name.text === 'ready') return true
+    } else if (ts.isPropertyAssignment(prop) || ts.isMethodDeclaration(prop) || ts.isGetAccessorDeclaration(prop)) {
+      const key = propKeyName(prop.name)
+      if (!key || key === 'disabled' || key === 'ready') return true
+    } else {
+      return true
+    }
+  }
   return false
 }
 
-function jsxControls(component, symbolAt) {
+function jsxControls(component, symbolAt, factories) {
   const controls = []
   function collect(node, guards, inNestedFn) {
     if (!node) return
@@ -464,6 +689,9 @@ function jsxControls(component, symbolAt) {
           const expr = value && ts.isJsxExpression(value) ? value.expression : undefined
           attributes.set(attr.name.text, expr)
           if (expr) allAttrExprs.push([attr.name.text, expr])
+        } else {
+          attributes.clear()
+          spreadExprs.push(attr)
         }
       }
       const isNative = ts.isIdentifier(node.tagName) && /^[a-z]/.test(node.tagName.text)
@@ -472,64 +700,90 @@ function jsxControls(component, symbolAt) {
         tag: node.tagName,
         tagText: node.tagName.getText(),
         isNative,
+        isClone: false,
+        cloneTouchesGate: false,
         attributes,
         allAttrExprs,
         spreadExprs,
         renderGuards: guards.slice(),
         inNestedFn,
       })
-    } else if (isCreateElementCall(node, symbolAt)) {
-      const tagArg = unwrapExpr(node.arguments[0])
-      const tagStr = staticStringValue(tagArg)
-      const isNative = tagStr !== null && /^[a-z]/.test(tagStr)
-      const tagText = tagStr ?? (tagArg ? tagArg.getText() : '<unknown>')
-      const attributes = new Map()
-      const allAttrExprs = []
-      const spreadExprs = []
-      const propsArg = node.arguments[1] ? unwrapExpr(node.arguments[1]) : null
-      if (propsArg && propsArg.kind !== ts.SyntaxKind.NullKeyword
-          && !(ts.isIdentifier(propsArg) && propsArg.text === 'undefined')) {
-        if (ts.isObjectLiteralExpression(propsArg)) {
-          for (const prop of propsArg.properties) {
-            if (ts.isSpreadAssignment(prop)) {
-              attributes.clear()
-              spreadExprs.push(prop.expression)
-            } else if (ts.isShorthandPropertyAssignment(prop)) {
-              attributes.set(prop.name.text, prop.name)
-              allAttrExprs.push([prop.name.text, prop])
-            } else if (ts.isPropertyAssignment(prop)) {
-              const key = propKeyName(prop.name)
-              if (key) {
-                attributes.set(key, prop.initializer)
-                allAttrExprs.push([key, prop.initializer])
+    } else {
+      const factory = factories ? factories.callKind(node) : null
+      if (factory && (factory.kind === 'clone' || factory.mode === 'apply')) {
+        controls.push({
+          node,
+          tag: null,
+          tagText: factory.kind === 'clone' ? 'cloneElement' : 'createElement.apply',
+          isNative: false,
+          isClone: factory.kind === 'clone',
+          cloneTouchesGate: factory.kind === 'clone' && clonePropsTouchGate(factory.propsArg),
+          attributes: new Map(),
+          allAttrExprs: [],
+          spreadExprs: [...node.arguments],
+          renderGuards: guards.slice(),
+          inNestedFn,
+        })
+      } else if (factory && factory.kind === 'create' && factory.tagArg) {
+        const tagArg = unwrapExpr(factory.tagArg)
+        const tagStr = staticStringValue(tagArg)
+        const isNative = tagStr !== null && /^[a-z]/.test(tagStr)
+        const tagText = tagStr ?? (tagArg ? tagArg.getText() : '<unknown>')
+        const attributes = new Map()
+        const allAttrExprs = []
+        const spreadExprs = []
+        const propsArg = factory.propsArg ? unwrapExpr(factory.propsArg) : null
+        if (propsArg && propsArg.kind !== ts.SyntaxKind.NullKeyword
+            && !(ts.isIdentifier(propsArg) && propsArg.text === 'undefined')) {
+          if (ts.isObjectLiteralExpression(propsArg)) {
+            for (const prop of propsArg.properties) {
+              if (ts.isSpreadAssignment(prop)) {
+                attributes.clear()
+                spreadExprs.push(prop.expression)
+              } else if (ts.isShorthandPropertyAssignment(prop)) {
+                attributes.set(prop.name.text, prop.name)
+                allAttrExprs.push([prop.name.text, prop])
+              } else if (ts.isPropertyAssignment(prop)) {
+                const key = propKeyName(prop.name)
+                if (key) {
+                  attributes.set(key, prop.initializer)
+                  allAttrExprs.push([key, prop.initializer])
+                } else {
+                  attributes.clear()
+                  spreadExprs.push(prop)
+                }
+              } else if (ts.isMethodDeclaration(prop) || ts.isGetAccessorDeclaration(prop)) {
+                const key = propKeyName(prop.name)
+                if (key) {
+                  attributes.set(key, prop)
+                  allAttrExprs.push([key, prop])
+                } else {
+                  attributes.clear()
+                  spreadExprs.push(prop)
+                }
               } else {
-                spreadExprs.push(prop.initializer)
-              }
-            } else if (ts.isMethodDeclaration(prop) || ts.isGetAccessorDeclaration(prop)) {
-              const key = propKeyName(prop.name)
-              if (key) {
-                attributes.set(key, prop)
-                allAttrExprs.push([key, prop])
-              } else {
+                attributes.clear()
                 spreadExprs.push(prop)
               }
             }
+          } else {
+            spreadExprs.push(propsArg)
           }
-        } else {
-          spreadExprs.push(propsArg)
         }
+        controls.push({
+          node,
+          tag: tagArg,
+          tagText,
+          isNative,
+          isClone: false,
+          cloneTouchesGate: false,
+          attributes,
+          allAttrExprs,
+          spreadExprs,
+          renderGuards: guards.slice(),
+          inNestedFn,
+        })
       }
-      controls.push({
-        node,
-        tag: tagArg,
-        tagText,
-        isNative,
-        attributes,
-        allAttrExprs,
-        spreadExprs,
-        renderGuards: guards.slice(),
-        inNestedFn,
-      })
     }
     ts.forEachChild(node, child => collect(child, guards, inNestedFn))
   }
@@ -575,24 +829,224 @@ function collectBindingSymbols(bindingName, symbolAt, out) {
   }
 }
 
-const MUTATING_METHODS = new Set(['push', 'unshift', 'splice', 'fill', 'add', 'set'])
+const GLOBAL_SINK_PROPS = new Set(['fetch', 'XMLHttpRequest', 'eval', 'Function'])
+const NAVIGATOR_SINK_PROPS = new Set(['sendBeacon'])
 
-function localDefsAndCallables(component, symbolAt, checker) {
-  const defs = new Map()
-  const callableBodies = new Map()
-  const statePairs = []
-  const effectCalls = []
+function collectGlobalSinkDestructuring(decl, symbolAt, directSeeds) {
+  if (!ts.isObjectBindingPattern(decl.name) || !decl.initializer) return
+  const init = unwrapExpr(decl.initializer)
+  const isGlob = isGlobalObject(init, symbolAt)
+  const isNav = isNavigatorObject(init, symbolAt)
+  if (!isGlob && !isNav) return
+  for (const el of decl.name.elements) {
+    if (!ts.isBindingElement(el) || !ts.isIdentifier(el.name)) continue
+    const propName = propKeyName(el.propertyName ?? el.name)
+    if ((isGlob && propName && GLOBAL_SINK_PROPS.has(propName))
+        || (isNav && propName && NAVIGATOR_SINK_PROPS.has(propName))) {
+      const sym = symbolAt(el.name)
+      if (sym) directSeeds.add(sym)
+    }
+  }
+}
+
+function recordMutationsAndCalls(roots, defs, taintCallables, statePairs, symbolAt, checker) {
   const addDef = (sym, node) => {
     if (!sym || !node) return
     if (!defs.has(sym)) defs.set(sym, [])
     defs.get(sym).push(node)
   }
+  const addCallable = (sym, fn) => {
+    if (!sym || !fn) return
+    if (!taintCallables.has(sym)) taintCallables.set(sym, [])
+    const list = taintCallables.get(sym)
+    if (!list.includes(fn)) list.push(fn)
+    for (const p of fn.parameters) {
+      const pSyms = []
+      collectBindingSymbols(p.name, symbolAt, pSyms)
+      for (const ps of pSyms) {
+        if (!defs.has(ps)) defs.set(ps, [])
+      }
+    }
+  }
+  const setterToVal = new Map()
+  for (const [valSym, setSym] of statePairs) {
+    if (valSym !== setSym) setterToVal.set(setSym, valSym)
+  }
+  const mutatedParams = new Set()
+  const paramOwnerSyms = new Set()
+  for (const fns of taintCallables.values()) {
+    for (const fn of fns) {
+      for (const p of fn.parameters) {
+        const pSyms = []
+        collectBindingSymbols(p.name, symbolAt, pSyms)
+        for (const ps of pSyms) {
+          paramOwnerSyms.add(ps)
+          if (!defs.has(ps)) defs.set(ps, [])
+        }
+      }
+    }
+  }
+  const allCalls = []
+  for (const root of roots) {
+    if (!root) continue
+    visit(root, node => {
+      if (ts.isBinaryExpression(node) && isAssignmentOperator(node.operatorToken.kind)) {
+        const targets = new Set()
+        collectAssignmentTargets(node.left, checker, targets)
+        const rhsFn = unwrapExpr(node.right)
+        for (const sym of targets) {
+          if (defs.has(sym)) addDef(sym, node.right)
+          if (rhsFn && (ts.isArrowFunction(rhsFn) || ts.isFunctionExpression(rhsFn))) {
+            addCallable(sym, rhsFn)
+          }
+        }
+        const lhs = unwrapExpr(node.left)
+        if (lhs && (ts.isPropertyAccessExpression(lhs) || ts.isElementAccessExpression(lhs))
+            && !isTimerScheduleCall(node.right, symbolAt)) {
+          const rootSym = rootIdentifierSymbol(lhs, symbolAt)
+          if (rootSym && defs.has(rootSym)) {
+            addDef(rootSym, node.right)
+            if (paramOwnerSyms.has(rootSym)) mutatedParams.add(rootSym)
+          }
+        }
+      } else if (ts.isCallExpression(node) && node.arguments.length >= 1) {
+        allCalls.push(node)
+        const callee = unwrapExpr(node.expression)
+        if (ts.isIdentifier(callee)) {
+          const cSym = symbolAt(callee)
+          if (cSym && setterToVal.has(cSym)) {
+            const valSym = setterToVal.get(cSym)
+            for (const arg of node.arguments) addDef(valSym, arg)
+          }
+        }
+        if (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee)) {
+          const method = ts.isPropertyAccessExpression(callee)
+            ? callee.name.text : staticStringValue(callee.argumentExpression)
+          if (ts.isIdentifier(callee.expression)
+              && ((callee.expression.text === 'Object'
+                   && (method === 'assign' || method === 'defineProperty' || method === 'defineProperties'))
+                  || (callee.expression.text === 'Reflect' && method === 'set'))
+              && node.arguments.length >= 2) {
+            const rootSym = rootIdentifierSymbol(node.arguments[0], symbolAt)
+            if (rootSym && defs.has(rootSym)) {
+              for (const arg of node.arguments.slice(1)) addDef(rootSym, arg)
+              if (paramOwnerSyms.has(rootSym)) mutatedParams.add(rootSym)
+            }
+          } else {
+            const rootSym = rootIdentifierSymbol(callee.expression, symbolAt)
+            if (rootSym && defs.has(rootSym)) {
+              for (const arg of node.arguments) addDef(rootSym, arg)
+              if (paramOwnerSyms.has(rootSym)) mutatedParams.add(rootSym)
+            }
+          }
+        }
+      }
+    })
+  }
+  function resolveTaintCallables(sym, seen = new Set()) {
+    if (!sym || seen.has(sym)) return []
+    seen.add(sym)
+    const out = []
+    if (taintCallables.has(sym)) out.push(...taintCallables.get(sym))
+    if (defs.has(sym)) {
+      for (const n of defs.get(sym)) {
+        const u = unwrapExpr(n)
+        if (!u) continue
+        if (ts.isArrowFunction(u) || ts.isFunctionExpression(u)) {
+          if (!out.includes(u)) out.push(u)
+        } else if (ts.isIdentifier(u)) {
+          for (const fn of resolveTaintCallables(symbolAt(u), seen)) {
+            if (!out.includes(fn)) out.push(fn)
+          }
+        }
+      }
+    }
+    return out
+  }
+  for (const call of allCalls) {
+    const callee = unwrapExpr(call.expression)
+    let targetSym = null
+    let args = call.arguments
+    let isApply = false
+    if (ts.isIdentifier(callee)) {
+      targetSym = symbolAt(callee)
+    } else if (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee)) {
+      const prop = ts.isPropertyAccessExpression(callee)
+        ? callee.name.text : staticStringValue(callee.argumentExpression)
+      if ((prop === 'call' || prop === 'bind') && ts.isIdentifier(unwrapExpr(callee.expression))) {
+        targetSym = symbolAt(unwrapExpr(callee.expression))
+        args = call.arguments.slice(1)
+      } else if (prop === 'apply' && ts.isIdentifier(unwrapExpr(callee.expression))) {
+        targetSym = symbolAt(unwrapExpr(callee.expression))
+        args = call.arguments.slice(1)
+        isApply = true
+      }
+    }
+    if (!targetSym) continue
+    const fns = resolveTaintCallables(targetSym)
+    if (!fns.length) continue
+    for (const fn of fns) {
+      const hasSpread = isApply || args.some(a => ts.isSpreadElement(a))
+      for (let i = 0; i < fn.parameters.length; i++) {
+        const param = fn.parameters[i]
+        const pSyms = []
+        collectBindingSymbols(param.name, symbolAt, pSyms)
+        if (!pSyms.length) continue
+        const mappedArgs = hasSpread || param.dotDotDotToken
+          ? (param.dotDotDotToken && !hasSpread ? args.slice(i) : args)
+          : (i < args.length ? [args[i]] : [])
+        for (const ps of pSyms) {
+          for (const arg of mappedArgs) addDef(ps, arg)
+          if (mutatedParams.has(ps)) {
+            for (const arg of mappedArgs) {
+              const argRoot = rootIdentifierSymbol(arg, symbolAt)
+              if (argRoot && defs.has(argRoot)) addDef(argRoot, param.name)
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+function localDefsAndCallables(component, symbolAt, checker, baseModuleDefs = null, baseModuleCallables = null) {
+  const defs = new Map()
+  const callableBodies = new Map()
+  const taintCallables = new Map()
+  const statePairs = []
+  const effectCalls = []
+  const renderTriggers = []
+  const directSeeds = new Set()
+  if (baseModuleDefs) {
+    for (const [sym, nodes] of baseModuleDefs) defs.set(sym, nodes.slice())
+  }
+  if (baseModuleCallables) {
+    for (const [sym, fns] of baseModuleCallables) taintCallables.set(sym, fns.slice())
+  }
+  const addDef = (sym, node) => {
+    if (!sym || !node) return
+    if (!defs.has(sym)) defs.set(sym, [])
+    defs.get(sym).push(node)
+  }
+  const addTaintCallable = (sym, fn) => {
+    if (!sym || !fn) return
+    if (!taintCallables.has(sym)) taintCallables.set(sym, [])
+    const list = taintCallables.get(sym)
+    if (!list.includes(fn)) list.push(fn)
+    for (const p of fn.parameters) {
+      const pSyms = []
+      collectBindingSymbols(p.name, symbolAt, pSyms)
+      for (const ps of pSyms) {
+        if (!defs.has(ps)) defs.set(ps, [])
+      }
+    }
+  }
   function unwrapCallback(expr) {
     expr = unwrapExpr(expr)
     if (!expr) return null
     if (ts.isArrowFunction(expr) || ts.isFunctionExpression(expr)) return expr
-    if (ts.isCallExpression(expr) && ts.isIdentifier(expr.expression)
-        && expr.expression.text === 'useCallback' && expr.arguments.length >= 1) {
+    if (ts.isCallExpression(expr) && isReactExport(expr.expression, symbolAt, 'useCallback')
+        && !expr.questionDotToken && expr.arguments.length >= 1) {
       return unwrapCallback(expr.arguments[0])
     }
     return null
@@ -603,20 +1057,51 @@ function localDefsAndCallables(component, symbolAt, checker) {
     const callee = unwrapExpr(expr.expression)
     if (ts.isIdentifier(callee) && hookNames.includes(callee.text)) return true
     if (ts.isPropertyAccessExpression(callee) && hookNames.includes(callee.name.text)) return true
+    if (hookNames.some(h => isReactExport(callee, symbolAt, h))) return true
     return false
   }
   // Collect component-scope bindings (do not descend into nested functions
   // for declarations, so inner response locals like `const r = await fetch()`
   // stay scoped to their enclosing function).
-  function collectDecls(node) {
+  function collectDecls(node, renderGuards) {
     if (!node) return
     if (ts.isFunctionDeclaration(node) && node.name && node.body) {
       const sym = symbolAt(node.name)
       addDef(sym, node.body)
       if (sym && !callableBodies.has(sym)) callableBodies.set(sym, node)
+      addTaintCallable(sym, node)
       return
     }
     if (node !== component && ts.isFunctionLike(node)) return
+    if (ts.isBlock(node)) {
+      const blockGuards = renderGuards.slice()
+      for (const stmt of node.statements) {
+        collectDecls(stmt, blockGuards)
+        if (ts.isIfStatement(stmt) && !stmt.elseStatement && alwaysExits(stmt.thenStatement)) {
+          blockGuards.push(stmt.expression)
+        }
+      }
+      return
+    }
+    if (ts.isIfStatement(node)) {
+      collectDecls(node.expression, renderGuards)
+      collectDecls(node.thenStatement, [...renderGuards, node.expression])
+      if (node.elseStatement) collectDecls(node.elseStatement, [...renderGuards, node.expression])
+      return
+    }
+    if (ts.isConditionalExpression(node)) {
+      collectDecls(node.condition, renderGuards)
+      collectDecls(node.whenTrue, [...renderGuards, node.condition])
+      collectDecls(node.whenFalse, [...renderGuards, node.condition])
+      return
+    }
+    if (ts.isBinaryExpression(node)
+        && (node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken
+            || node.operatorToken.kind === ts.SyntaxKind.BarBarToken)) {
+      collectDecls(node.left, renderGuards)
+      collectDecls(node.right, [...renderGuards, node.left])
+      return
+    }
     if (ts.isVariableDeclaration(node)) {
       const syms = []
       collectBindingSymbols(node.name, symbolAt, syms)
@@ -624,6 +1109,7 @@ function localDefsAndCallables(component, symbolAt, checker) {
         if (!defs.has(sym)) defs.set(sym, [])
         if (node.initializer) addDef(sym, node.initializer)
       }
+      collectGlobalSinkDestructuring(node, symbolAt, directSeeds)
       if (node.initializer && isHookNamed(node.initializer, ['useState', 'useReducer', 'useDraft'])) {
         if (ts.isArrayBindingPattern(node.name) && node.name.elements.length >= 2) {
           const [valEl, setEl] = node.name.elements
@@ -642,59 +1128,28 @@ function localDefsAndCallables(component, symbolAt, checker) {
         const sym = symbolAt(node.name)
         const isConst = !!(node.parent && ts.isVariableDeclarationList(node.parent)
           && (node.parent.flags & ts.NodeFlags.Const))
-        const fn = isConst ? unwrapCallback(node.initializer) : null
-        if (sym && fn && !callableBodies.has(sym)) callableBodies.set(sym, fn)
-      }
-      return
-    }
-    if (ts.isCallExpression(node) && isHookNamed(node, ['useEffect', 'useLayoutEffect'])
-        && node.arguments.length >= 1) {
-      effectCalls.push(node)
-    }
-    ts.forEachChild(node, collectDecls)
-  }
-  collectDecls(component.body)
-  // Also record assignments (including property/element mutations like
-  // `commitRef.current = commit`, `box.go = commit`, `fns[0] = commit`) and
-  // mutating container calls (`fns.push(commit)`, `Object.assign(box, ...)`)
-  // anywhere in the component body to component-scope symbols.
-  visit(component.body, node => {
-    if (ts.isBinaryExpression(node) && isAssignmentOperator(node.operatorToken.kind)) {
-      const targets = new Set()
-      collectAssignmentTargets(node.left, checker, targets)
-      for (const sym of targets) {
-        if (defs.has(sym)) addDef(sym, node.right)
-      }
-      const lhs = unwrapExpr(node.left)
-      if (lhs && (ts.isPropertyAccessExpression(lhs) || ts.isElementAccessExpression(lhs))
-          && !isTimerScheduleCall(node.right, symbolAt)) {
-        const rootSym = rootIdentifierSymbol(lhs, symbolAt)
-        if (rootSym && defs.has(rootSym)) addDef(rootSym, node.right)
-      }
-    } else if (ts.isCallExpression(node) && node.arguments.length >= 1) {
-      const callee = unwrapExpr(node.expression)
-      if (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee)) {
-        const method = ts.isPropertyAccessExpression(callee)
-          ? callee.name.text : staticStringValue(callee.argumentExpression)
-        if (method && MUTATING_METHODS.has(method)) {
-          const rootSym = rootIdentifierSymbol(callee.expression, symbolAt)
-          if (rootSym && defs.has(rootSym)) {
-            for (const arg of node.arguments) addDef(rootSym, arg)
-          }
-        } else if (ts.isIdentifier(callee.expression)
-            && ((callee.expression.text === 'Object'
-                 && (method === 'assign' || method === 'defineProperty' || method === 'defineProperties'))
-                || (callee.expression.text === 'Reflect' && method === 'set'))
-            && node.arguments.length >= 2) {
-          const rootSym = rootIdentifierSymbol(node.arguments[0], symbolAt)
-          if (rootSym && defs.has(rootSym)) {
-            for (const arg of node.arguments.slice(1)) addDef(rootSym, arg)
-          }
+        const fn = unwrapCallback(node.initializer)
+        if (sym && fn) {
+          if (isConst && !callableBodies.has(sym)) callableBodies.set(sym, fn)
+          addTaintCallable(sym, fn)
         }
       }
+      if (node.initializer) collectDecls(node.initializer, renderGuards)
+      return
     }
-  })
-  return { defs, callableBodies, statePairs, effectCalls }
+    if (ts.isCallExpression(node)) {
+      if (isHookNamed(node, ['useEffect', 'useLayoutEffect', 'useInsertionEffect', 'useMemo'])
+          && node.arguments.length >= 1) {
+        effectCalls.push(node)
+      } else if (!isHookNamed(node, ['useCallback']) && renderGuards.length) {
+        renderTriggers.push([node, renderGuards.slice()])
+      }
+    }
+    ts.forEachChild(node, child => collectDecls(child, renderGuards))
+  }
+  collectDecls(component.body, [])
+  recordMutationsAndCalls([component.body], defs, taintCallables, statePairs, symbolAt, checker)
+  return { defs, callableBodies, statePairs, effectCalls, renderTriggers, directSeeds }
 }
 
 function booleanFalseLatches(component, names, symbolAt, assigned) {
@@ -710,8 +1165,9 @@ function booleanFalseLatches(component, names, symbolAt, assigned) {
       if (names.get(stateEl.name.text) !== 1 || names.get(setterEl.name.text) !== 1) continue
       const init = unwrapExpr(decl.initializer)
       if (!init || !ts.isCallExpression(init) || init.questionDotToken
-          || !ts.isIdentifier(init.expression) || init.expression.text !== 'useState'
-          || init.arguments.length !== 1 || init.arguments[0].kind !== ts.SyntaxKind.FalseKeyword) {
+          || !isReactExport(init.expression, symbolAt, 'useState')
+          || init.arguments.length !== 1 || ts.isSpreadElement(init.arguments[0])
+          || unwrapExpr(init.arguments[0])?.kind !== ts.SyntaxKind.FalseKeyword) {
         continue
       }
       const stateSym = symbolAt(stateEl.name)
@@ -816,6 +1272,70 @@ function isNetworkFnRef(node, symbolAt) {
   return false
 }
 
+function isNetworkValueRef(node, symbolAt) {
+  if (!node) return false
+  if (ts.isIdentifier(node)) {
+    return isValueIdentifierReference(node)
+      && (node.text === 'fetch' || node.text === 'XMLHttpRequest')
+      && !symbolAt(node)?.declarations?.length
+  }
+  if (ts.isPropertyAccessExpression(node)) {
+    if ((node.name.text === 'fetch' || node.name.text === 'XMLHttpRequest')
+        && isGlobalObject(node.expression, symbolAt)) return true
+    if (node.name.text === 'sendBeacon' && isNavigatorObject(node.expression, symbolAt)) return true
+  }
+  if (ts.isElementAccessExpression(node)) {
+    const key = staticStringValue(node.argumentExpression)
+    if ((key === 'fetch' || key === 'XMLHttpRequest')
+        && isGlobalObject(node.expression, symbolAt)) return true
+    if (key === 'sendBeacon' && isNavigatorObject(node.expression, symbolAt)) return true
+  }
+  return false
+}
+
+function isDynamicCodeExecRef(node, symbolAt) {
+  if (!node) return false
+  if (ts.isIdentifier(node)) {
+    return isValueIdentifierReference(node)
+      && (node.text === 'eval' || node.text === 'Function')
+      && !symbolAt(node)?.declarations?.length
+  }
+  if (ts.isPropertyAccessExpression(node)) {
+    return (node.name.text === 'eval' || node.name.text === 'Function')
+      && isGlobalObject(node.expression, symbolAt)
+  }
+  if (ts.isElementAccessExpression(node)) {
+    const key = staticStringValue(node.argumentExpression)
+    return (key === 'eval' || key === 'Function') && isGlobalObject(node.expression, symbolAt)
+  }
+  return false
+}
+
+function hasDynamicCodeExec(component, symbolAt) {
+  let found = false
+  const scan = node => {
+    if (found || !node) return
+    if (isDynamicCodeExecRef(node, symbolAt)) {
+      found = true
+      return
+    }
+    if (ts.isVariableDeclaration(node) && ts.isObjectBindingPattern(node.name) && node.initializer
+        && isGlobalObject(node.initializer, symbolAt)) {
+      for (const el of node.name.elements) {
+        if (!ts.isBindingElement(el)) continue
+        const p = propKeyName(el.propertyName ?? el.name)
+        if (p === 'eval' || p === 'Function') {
+          found = true
+          return
+        }
+      }
+    }
+  }
+  for (const parameter of component.parameters) visit(parameter, scan)
+  visit(component.body, scan)
+  return found
+}
+
 function isDirectNetworkCall(node, symbolAt) {
   if (ts.isCallExpression(node)) {
     if (isNetworkFnRef(node.expression, symbolAt)) return true
@@ -832,24 +1352,33 @@ function isDirectNetworkCall(node, symbolAt) {
   return false
 }
 
-function hasDirectCommitSink(node, symbolAt, moduleHelpers = null, checker = null) {
+function hasDirectCommitSink(node, symbolAt, moduleHelpers = null, checker = null, directSinkSyms = null) {
   let found = false
   function walk(n) {
     if (found || !n) return
-    if (isReasonObjectLiteral(n) || isDirectNetworkCall(n, symbolAt)) {
+    if (isReasonObjectLiteral(n) || isDirectNetworkCall(n, symbolAt)
+        || isNetworkValueRef(n, symbolAt) || isDynamicCodeExecRef(n, symbolAt)) {
       found = true
       return
     }
-    if (moduleHelpers && moduleHelpers.size) {
+    if (directSinkSyms && directSinkSyms.size
+        && (ts.isJsxOpeningElement(n) || ts.isJsxSelfClosingElement(n))) {
+      const rootSym = rootIdentifierSymbol(n.tagName, symbolAt)
+      if (rootSym && directSinkSyms.has(rootSym)) {
+        found = true
+        return
+      }
+    }
+    if ((moduleHelpers && moduleHelpers.size) || (directSinkSyms && directSinkSyms.size)) {
       if (ts.isShorthandPropertyAssignment(n) && checker) {
         const sym = checker.getShorthandAssignmentValueSymbol(n)
-        if (sym && moduleHelpers.has(sym)) {
+        if (sym && ((moduleHelpers && moduleHelpers.has(sym)) || (directSinkSyms && directSinkSyms.has(sym)))) {
           found = true
           return
         }
       } else if (ts.isIdentifier(n) && isValueIdentifierReference(n)) {
         const sym = symbolAt(n)
-        if (sym && moduleHelpers.has(sym)) {
+        if (sym && ((moduleHelpers && moduleHelpers.has(sym)) || (directSinkSyms && directSinkSyms.has(sym)))) {
           found = true
           return
         }
@@ -911,7 +1440,8 @@ function effectReadsSymbol(effFn, deps, valSym, defs, checker, symbolAt) {
 }
 
 function computeReachingSymbols(defs, seedSymbols, includeDirectSinks, checker, symbolAt,
-                                moduleHelpers = null, statePairs = [], effectCalls = []) {
+                                moduleHelpers = null, statePairs = [], effectCalls = [],
+                                renderTriggers = [], directSinkSyms = null) {
   const reaching = new Set(seedSymbols)
   let changed = true
   while (changed) {
@@ -919,7 +1449,7 @@ function computeReachingSymbols(defs, seedSymbols, includeDirectSinks, checker, 
     for (const [sym, nodes] of defs) {
       if (reaching.has(sym)) continue
       for (const n of nodes) {
-        if ((includeDirectSinks && hasDirectCommitSink(n, symbolAt, moduleHelpers, checker))
+        if ((includeDirectSinks && hasDirectCommitSink(n, symbolAt, moduleHelpers, checker, directSinkSyms))
             || referencesAnySymbol(n, reaching, checker, symbolAt)) {
           reaching.add(sym)
           changed = true
@@ -930,13 +1460,26 @@ function computeReachingSymbols(defs, seedSymbols, includeDirectSinks, checker, 
     for (const eff of effectCalls) {
       const effFn = eff.arguments[0]
       if (!effFn) continue
-      const effCommits = (includeDirectSinks && hasDirectCommitSink(effFn, symbolAt, moduleHelpers, checker))
+      const effCommits = (includeDirectSinks && hasDirectCommitSink(effFn, symbolAt, moduleHelpers, checker, directSinkSyms))
         || referencesAnySymbol(effFn, reaching, checker, symbolAt)
       if (!effCommits) continue
       const deps = eff.arguments[1]
       for (const [valSym, setSym] of statePairs) {
         if (reaching.has(setSym)) continue
         if (effectReadsSymbol(effFn, deps, valSym, defs, checker, symbolAt)) {
+          reaching.add(setSym)
+          changed = true
+        }
+      }
+    }
+    for (const [callNode, guardExprs] of renderTriggers) {
+      const callCommits = (includeDirectSinks && hasDirectCommitSink(callNode, symbolAt, moduleHelpers, checker, directSinkSyms))
+        || referencesAnySymbol(callNode, reaching, checker, symbolAt)
+      if (!callCommits) continue
+      for (const [valSym, setSym] of statePairs) {
+        if (reaching.has(setSym)) continue
+        const valSet = new Set([valSym])
+        if (guardExprs.some(g => referencesAnySymbol(g, valSet, checker, symbolAt))) {
           reaching.add(setSym)
           changed = true
         }
@@ -999,6 +1542,11 @@ function guardsToNodeInFunction(root, target, evalCond) {
       return
     }
     if (target.pos < node.pos || target.end > node.end) return
+    if (node !== root && ts.isFunctionLike(node)) {
+      for (const param of node.parameters) walk(param, [])
+      walk(node.body, [])
+      return
+    }
     if (ts.isBlock(node)) {
       const blockGuards = guards.slice()
       for (const stmt of node.statements) {
@@ -1039,6 +1587,18 @@ function guardsToNodeInFunction(root, target, evalCond) {
   }
   walk(root, [])
   return result ?? []
+}
+
+function isPureFunctionAliasInit(init, symbolAt) {
+  const u = unwrapExpr(init)
+  if (!u) return false
+  if (ts.isArrowFunction(u) || ts.isFunctionExpression(u) || ts.isIdentifier(u)) return true
+  if (ts.isCallExpression(u) && !u.questionDotToken
+      && isReactExport(u.expression, symbolAt, 'useCallback') && u.arguments.length >= 1) {
+    const first = unwrapExpr(u.arguments[0])
+    return !!(first && (ts.isArrowFunction(first) || ts.isFunctionExpression(first) || ts.isIdentifier(first)))
+  }
+  return false
 }
 
 function computeLatchTree(setterSym, comp, evalCond, evalDirectArm, checker, symbolAt) {
@@ -1096,8 +1656,12 @@ function computeLatchTree(setterSym, comp, evalCond, evalDirectArm, checker, sym
           let nonControlUse = false
           visit(comp.node.body, n => {
             if (nonControlUse) return
-            if (!ts.isIdentifier(n) || !isValueIdentifierReference(n)) return
-            const s = symbolAt(n)
+            let s = null
+            if (ts.isShorthandPropertyAssignment(n)) {
+              s = checker.getShorthandAssignmentValueSymbol(n)
+            } else if (ts.isIdentifier(n) && isValueIdentifierReference(n)) {
+              s = symbolAt(n)
+            }
             if (!s || !reachingFn.has(s)) return
             if (exprInEventAttrOfControl(n, comp.controls)) return
             let cur = n.parent
@@ -1107,7 +1671,9 @@ function computeLatchTree(setterSym, comp, evalCond, evalDirectArm, checker, sym
                 insideDef = true
                 break
               }
-              if (ts.isVariableDeclaration(cur) && ts.isIdentifier(cur.name) && reachingFn.has(symbolAt(cur.name))) {
+              if (ts.isVariableDeclaration(cur) && ts.isIdentifier(cur.name)
+                  && reachingFn.has(symbolAt(cur.name))
+                  && isPureFunctionAliasInit(cur.initializer, symbolAt)) {
                 insideDef = true
                 break
               }
@@ -1131,16 +1697,29 @@ function handlerCommitGuard(exprs, committing, seedSymbols, callableBodies, incl
   const paths = []
   function walk(node, guards, visited) {
     if (!node) return
-    if (includeDirectSinks && (isReasonObjectLiteral(node) || isDirectNetworkCall(node, symbolAt))) {
+    if (ts.isFunctionLike(node)) {
+      for (const param of node.parameters) walk(param, [], visited)
+      walk(node.body, [], visited)
+      return
+    }
+    if (includeDirectSinks && (isReasonObjectLiteral(node) || isDirectNetworkCall(node, symbolAt)
+        || isNetworkValueRef(node, symbolAt) || isDynamicCodeExecRef(node, symbolAt))) {
       paths.push(conjoin(evalGuards(guards, evalCond)))
       return
     }
-    if (includeDirectSinks && moduleHelpers && moduleHelpers.size
-        && ts.isIdentifier(node) && isValueIdentifierReference(node)) {
-      const sym = symbolAt(node)
-      if (sym && moduleHelpers.has(sym)) {
-        paths.push(conjoin(evalGuards(guards, evalCond)))
-        return
+    if (includeDirectSinks && moduleHelpers && moduleHelpers.size) {
+      if (ts.isShorthandPropertyAssignment(node)) {
+        const sym = checker.getShorthandAssignmentValueSymbol(node)
+        if (sym && moduleHelpers.has(sym)) {
+          paths.push(conjoin(evalGuards(guards, evalCond)))
+          return
+        }
+      } else if (ts.isIdentifier(node) && isValueIdentifierReference(node)) {
+        const sym = symbolAt(node)
+        if (sym && moduleHelpers.has(sym)) {
+          paths.push(conjoin(evalGuards(guards, evalCond)))
+          return
+        }
       }
     }
     if (ts.isBlock(node)) {
@@ -1252,84 +1831,338 @@ function panelArming(filename, text) {
   const symbolAt = node => checker.getSymbolAtLocation(node)
   const predicate = node => ts.isIdentifier(node)
     && namedImport(node, symbolAt, './reason', 'hasVisibleCharacter')
+  const fileFactories = collectElementFactories([source], symbolAt, checker)
   const components = new Map()
   const childComponents = new Map()
+  const classComponents = new Map()
+  const componentAliases = new Map()
   const moduleDefs = new Map()
+  const moduleTaintCallables = new Map()
+  const moduleDirectSeeds = new Set()
+  const pendingComponents = []
   function addModuleDef(sym, node) {
     if (!sym || !node) return
     if (!moduleDefs.has(sym)) moduleDefs.set(sym, [])
     moduleDefs.get(sym).push(node)
   }
-  function component(name, node, stable = true) {
-    if (!node.body) return
-    const names = localNames(node)
-    const assigned = assignedSymbols(node, checker)
-    const controls = jsxControls(node, symbolAt)
-    const { props, propsByName, hasRest } = parameterProps(node, names, symbolAt, assigned)
-    const { defs, callableBodies, statePairs, effectCalls } = localDefsAndCallables(node, symbolAt, checker)
-    const latches = booleanFalseLatches(node, names, symbolAt, assigned)
-    const info = {
-      node, name: name?.text ?? '<default function>', names, assigned,
-      controls, props, propsByName, hasRest, defs, callableBodies, statePairs, effectCalls, latches,
-    }
-    components.set(node, info)
-    const symbol = name && symbolAt(name)
-    if (stable && symbol) childComponents.set(symbol, info)
-  }
-  for (const statement of source.statements) {
-    if (ts.isFunctionDeclaration(statement)) {
-      component(statement.name, statement)
-      if (statement.name && statement.body) addModuleDef(symbolAt(statement.name), statement.body)
-    } else if (ts.isVariableStatement(statement)) {
-      for (const declaration of statement.declarationList.declarations) {
-        if (!declaration.initializer) continue
-        const syms = []
-        collectBindingSymbols(declaration.name, symbolAt, syms)
-        for (const sym of syms) addModuleDef(sym, declaration.initializer)
-        if (!ts.isIdentifier(declaration.name)) continue
-        let value = declaration.initializer
-        if (ts.isCallExpression(value) && !value.questionDotToken
-            && value.arguments.length && reactMemo(value.expression, symbolAt)) {
-          value = value.arguments[0]
-        }
-        if (ts.isArrowFunction(value) || ts.isFunctionExpression(value)) {
-          component(declaration.name, value, !!(statement.declarationList.flags & ts.NodeFlags.Const))
-        }
+  function addModuleCallable(sym, fn) {
+    if (!sym || !fn) return
+    if (!moduleTaintCallables.has(sym)) moduleTaintCallables.set(sym, [])
+    const list = moduleTaintCallables.get(sym)
+    if (!list.includes(fn)) list.push(fn)
+    for (const p of fn.parameters) {
+      const pSyms = []
+      collectBindingSymbols(p.name, symbolAt, pSyms)
+      for (const ps of pSyms) {
+        if (!moduleDefs.has(ps)) moduleDefs.set(ps, [])
       }
     }
   }
+  const topLevelMutationRoots = []
+  for (const statement of source.statements) {
+    if (ts.isFunctionDeclaration(statement)) {
+      pendingComponents.push([statement.name, statement, true])
+      if (statement.name && statement.body) {
+        const sym = symbolAt(statement.name)
+        addModuleDef(sym, statement.body)
+        addModuleCallable(sym, statement)
+      }
+    } else if (ts.isClassDeclaration(statement)) {
+      if (statement.name) {
+        const sym = symbolAt(statement.name)
+        addModuleDef(sym, statement)
+        if (sym) classComponents.set(sym, statement)
+      }
+    } else if (ts.isVariableStatement(statement)) {
+      const isConst = !!(statement.declarationList.flags & ts.NodeFlags.Const)
+      for (const declaration of statement.declarationList.declarations) {
+        const syms = []
+        collectBindingSymbols(declaration.name, symbolAt, syms)
+        for (const sym of syms) {
+          if (!moduleDefs.has(sym)) moduleDefs.set(sym, [])
+          if (declaration.initializer) addModuleDef(sym, declaration.initializer)
+        }
+        collectGlobalSinkDestructuring(declaration, symbolAt, moduleDirectSeeds)
+        if (!declaration.initializer || !ts.isIdentifier(declaration.name)) continue
+        const sym = symbolAt(declaration.name)
+        const value = unwrapComponentWrappers(declaration.initializer, symbolAt)
+        if (value && (ts.isArrowFunction(value) || ts.isFunctionExpression(value))) {
+          pendingComponents.push([declaration.name, value, isConst])
+          addModuleCallable(sym, value)
+        } else if (value && ts.isClassExpression(value)) {
+          if (sym) classComponents.set(sym, value)
+        } else if (isConst && sym && value && ts.isIdentifier(value)) {
+          componentAliases.set(sym, value)
+        }
+      }
+    } else {
+      topLevelMutationRoots.push(statement)
+    }
+  }
+  // Record top-level mutations like `apiBox.post = ...` and helper call flows.
+  const helperMutationRoots = [...topLevelMutationRoots]
+  for (const [, fn] of moduleTaintCallables) {
+    // Only include non-JSX helper bodies in module-level mutation scan;
+    // component bodies are scanned per-component below.
+    let hasJsx = false
+    visit(fn, n => {
+      if (ts.isJsxElement(n) || ts.isJsxSelfClosingElement(n) || ts.isJsxFragment(n)) hasJsx = true
+    })
+    if (!hasJsx) helperMutationRoots.push(fn.body)
+  }
+  recordMutationsAndCalls(helperMutationRoots, moduleDefs, moduleTaintCallables, [], symbolAt, checker)
+
+  // Now register all components (with module-level defs merged into each component's taint graph).
+  const helperModuleDefs = new Map()
+  const jsxComponentNodes = new Set()
+  for (const [, fnNode] of pendingComponents) {
+    if (!fnNode.body) continue
+    let hasCtrl = false
+    visit(fnNode.body, n => {
+      if (ts.isJsxOpeningElement(n) || ts.isJsxSelfClosingElement(n)
+          || fileFactories.callKind(n)) hasCtrl = true
+    })
+    if (hasCtrl) jsxComponentNodes.add(fnNode)
+  }
+  const jsxComponentSyms = new Set(classComponents.keys())
+  for (const [name, fnNode, stable] of pendingComponents) {
+    const sym = name && symbolAt(name)
+    if (stable && sym && jsxComponentNodes.has(fnNode)) jsxComponentSyms.add(sym)
+  }
+  for (const [sym, nodes] of moduleDefs) {
+    if (jsxComponentSyms.has(sym)) continue
+    helperModuleDefs.set(sym, nodes)
+  }
+  const helperModuleCallables = new Map()
+  for (const [sym, fns] of moduleTaintCallables) {
+    if (jsxComponentSyms.has(sym)) continue
+    helperModuleCallables.set(sym, fns)
+  }
+
+  for (const [name, fnNode, stable] of pendingComponents) {
+    if (!fnNode.body) continue
+    const names = localNames(fnNode)
+    const assigned = assignedSymbols(fnNode, checker)
+    const dynExec = hasDynamicCodeExec(fnNode, symbolAt)
+    const controls = jsxControls(fnNode, symbolAt, fileFactories)
+    const { props, propsByName, hasRest } = parameterProps(fnNode, names, symbolAt, assigned)
+    const {
+      defs, callableBodies, statePairs, effectCalls, renderTriggers, directSeeds,
+    } = localDefsAndCallables(fnNode, symbolAt, checker, helperModuleDefs, helperModuleCallables)
+    const latches = booleanFalseLatches(fnNode, names, symbolAt, assigned)
+    const info = {
+      node: fnNode, name: name?.text ?? '<default function>', names, assigned, dynExec,
+      controls, props, propsByName, hasRest, defs, callableBodies, statePairs,
+      effectCalls, renderTriggers, directSeeds, latches,
+    }
+    components.set(fnNode, info)
+    const symbol = name && symbolAt(name)
+    if (stable && symbol) childComponents.set(symbol, info)
+  }
+
+  // Resolve component aliases like `const QuickMemo = memo(QuickSubmit)` or `forwardRef(QuickSubmit)`.
+  let aliasChanged = true
+  while (aliasChanged) {
+    aliasChanged = false
+    for (const [aliasSym, targetIdent] of componentAliases) {
+      const targetSym = symbolAt(targetIdent)
+      if (!targetSym) continue
+      if (childComponents.has(targetSym) && !childComponents.has(aliasSym)) {
+        childComponents.set(aliasSym, childComponents.get(targetSym))
+        aliasChanged = true
+      } else if (classComponents.has(targetSym) && !classComponents.has(aliasSym)) {
+        classComponents.set(aliasSym, classComponents.get(targetSym))
+        aliasChanged = true
+      }
+    }
+  }
+
   // Module-level helper functions/values (excluding JSX-rendering components
-  // that are analyzed via `childComponents`) that transitively reach a direct
-  // network call or `{ reason }` payload.
+  // that are analyzed via `childComponents` / `classComponents`) that transitively
+  // reach a direct network call, `eval`/`Function`, or `{ reason }` payload.
   const helperDefs = new Map()
   for (const [sym, nodes] of moduleDefs) {
     const child = childComponents.get(sym)
     if (child && child.controls.length) continue
+    if (classComponents.has(sym)) continue
     helperDefs.set(sym, nodes)
   }
-  const moduleCommitHelpers = computeReachingSymbols(helperDefs, new Set(), true, checker, symbolAt)
+  const moduleCommitHelpers = computeReachingSymbols(
+    helperDefs, moduleDirectSeeds, true, checker, symbolAt,
+  )
 
-  // Same-file child components that transitively reach a direct commit sink
-  // (e.g. `<QuickSubmit route={route} reason={reason} />` calling `fetch`).
+  // Same-file child components and class components that transitively reach a direct commit sink
+  // (e.g. `<QuickSubmit />`, `memo(QuickSubmit)`, `<Tools.QuickSubmit />`, `class QuickClass`).
   const componentsWithDirectSinks = new Set()
-  for (const child of childComponents.values()) {
-    if (hasDirectCommitSink(child.node.body, symbolAt, moduleCommitHelpers, checker)) {
+  const directSinkSymbols = new Set()
+  for (const [sym, child] of childComponents) {
+    if (child.dynExec || hasDirectCommitSink(child.node.body, symbolAt, moduleCommitHelpers, checker)) {
       componentsWithDirectSinks.add(child)
+      directSinkSymbols.add(sym)
     }
   }
+  for (const [sym, cls] of classComponents) {
+    if (hasDirectCommitSink(cls, symbolAt, moduleCommitHelpers, checker)) {
+      directSinkSymbols.add(sym)
+    }
+  }
+
+  function lookupObjectPropertyNodes(objExpr, propName, localDefs, seen = new Set()) {
+    objExpr = unwrapExpr(objExpr)
+    if (!objExpr) return { nodes: [], dynamic: true }
+    if (ts.isObjectLiteralExpression(objExpr)) {
+      const nodes = []
+      let dynamic = false
+      for (const prop of objExpr.properties) {
+        if (ts.isSpreadAssignment(prop)) {
+          dynamic = true
+        } else if (ts.isShorthandPropertyAssignment(prop) && prop.name.text === propName) {
+          nodes.push(prop)
+        } else if (ts.isPropertyAssignment(prop)) {
+          const k = propKeyName(prop.name)
+          if (!k) dynamic = true
+          else if (k === propName) nodes.push(prop.initializer)
+        } else if (ts.isMethodDeclaration(prop) || ts.isGetAccessorDeclaration(prop)) {
+          const k = propKeyName(prop.name)
+          if (!k) dynamic = true
+          else if (k === propName) nodes.push(prop)
+        }
+      }
+      return { nodes, dynamic }
+    }
+    if (ts.isIdentifier(objExpr) || ts.isShorthandPropertyAssignment(objExpr)) {
+      const sym = ts.isShorthandPropertyAssignment(objExpr)
+        ? checker.getShorthandAssignmentValueSymbol(objExpr)
+        : symbolAt(objExpr)
+      if (!sym || seen.has(sym)) return { nodes: [], dynamic: false }
+      seen.add(sym)
+      const defNodes = (localDefs && localDefs.get(sym)) || moduleDefs.get(sym) || []
+      const nodes = []
+      let dynamic = false
+      for (const dn of defNodes) {
+        const res = lookupObjectPropertyNodes(dn, propName, localDefs, seen)
+        nodes.push(...res.nodes)
+        if (res.dynamic) dynamic = true
+      }
+      return { nodes, dynamic }
+    }
+    if (ts.isPropertyAccessExpression(objExpr) || ts.isElementAccessExpression(objExpr)) {
+      const parentProp = ts.isPropertyAccessExpression(objExpr)
+        ? objExpr.name.text : staticStringValue(objExpr.argumentExpression)
+      if (!parentProp) return { nodes: [], dynamic: true }
+      const parentRes = lookupObjectPropertyNodes(objExpr.expression, parentProp, localDefs, seen)
+      const nodes = []
+      let dynamic = parentRes.dynamic
+      for (const pn of parentRes.nodes) {
+        const res = lookupObjectPropertyNodes(pn, propName, localDefs, seen)
+        nodes.push(...res.nodes)
+        if (res.dynamic) dynamic = true
+      }
+      return { nodes, dynamic }
+    }
+    return { nodes: [], dynamic: true }
+  }
+
+  function resolveTagComponent(tagNode, localComp = null, seen = new Set()) {
+    tagNode = unwrapExpr(tagNode)
+    if (!tagNode) return { child: null, hasDirectSink: false }
+    const localDefs = localComp ? localComp.defs : null
+    if (ts.isIdentifier(tagNode) || ts.isShorthandPropertyAssignment(tagNode)) {
+      const sym = ts.isShorthandPropertyAssignment(tagNode)
+        ? checker.getShorthandAssignmentValueSymbol(tagNode)
+        : symbolAt(tagNode)
+      if (!sym || seen.has(sym)) return { child: null, hasDirectSink: false }
+      seen.add(sym)
+      const child = childComponents.get(sym) ?? null
+      if (child) {
+        return { child, hasDirectSink: componentsWithDirectSinks.has(child) }
+      }
+      if (directSinkSymbols.has(sym) || moduleCommitHelpers.has(sym)) {
+        return { child: null, hasDirectSink: true }
+      }
+      const defNodes = (localDefs && localDefs.get(sym)) || moduleDefs.get(sym) || []
+      for (const dn of defNodes) {
+        const unwrapped = unwrapComponentWrappers(dn, symbolAt)
+        if (unwrapped && unwrapped !== tagNode) {
+          const inner = resolveTagComponent(unwrapped, localComp, seen)
+          if (inner.child || inner.hasDirectSink) return inner
+        }
+        if (hasDirectCommitSink(dn, symbolAt, moduleCommitHelpers, checker, directSinkSymbols)) {
+          return { child: null, hasDirectSink: true }
+        }
+      }
+      return { child: null, hasDirectSink: false }
+    }
+    if (ts.isPropertyAccessExpression(tagNode) || ts.isElementAccessExpression(tagNode)) {
+      const propName = ts.isPropertyAccessExpression(tagNode)
+        ? tagNode.name.text : staticStringValue(tagNode.argumentExpression)
+      if (propName) {
+        const { nodes, dynamic } = lookupObjectPropertyNodes(tagNode.expression, propName, localDefs)
+        let resolvedChild = null
+        let hasSink = false
+        for (const n of nodes) {
+          const u = unwrapComponentWrappers(n, symbolAt)
+          if (u && (ts.isIdentifier(u) || ts.isShorthandPropertyAssignment(u)
+              || ts.isPropertyAccessExpression(u) || ts.isElementAccessExpression(u))) {
+            const inner = resolveTagComponent(u, localComp, new Set(seen))
+            if (inner.hasDirectSink) hasSink = true
+            if (inner.child && !resolvedChild) resolvedChild = inner.child
+          } else if (u && hasDirectCommitSink(u, symbolAt, moduleCommitHelpers, checker, directSinkSymbols)) {
+            hasSink = true
+          }
+        }
+        if (hasSink) return { child: nodes.length === 1 && !dynamic ? resolvedChild : null, hasDirectSink: true }
+        if (resolvedChild && nodes.length === 1 && !dynamic) return { child: resolvedChild, hasDirectSink: false }
+      }
+      const rootSym = rootIdentifierSymbol(tagNode, symbolAt)
+      if (rootSym && (directSinkSymbols.has(rootSym) || moduleCommitHelpers.has(rootSym))) {
+        return { child: null, hasDirectSink: true }
+      }
+      const rootDefs = rootSym && ((localDefs && localDefs.get(rootSym)) || moduleDefs.get(rootSym))
+      if (rootDefs && rootDefs.some(dn => hasDirectCommitSink(dn, symbolAt, moduleCommitHelpers, checker, directSinkSymbols))) {
+        return { child: null, hasDirectSink: true }
+      }
+      return { child: null, hasDirectSink: false }
+    }
+    return { child: null, hasDirectSink: false }
+  }
+
   let sinkChanged = true
   while (sinkChanged) {
     sinkChanged = false
-    for (const child of childComponents.values()) {
-      if (componentsWithDirectSinks.has(child)) continue
+    for (const [sym, child] of childComponents) {
+      if (componentsWithDirectSinks.has(child)) {
+        if (!directSinkSymbols.has(sym)) { directSinkSymbols.add(sym); sinkChanged = true }
+        continue
+      }
       for (const control of child.controls) {
-        if (control.isNative || !control.tag || !ts.isIdentifier(control.tag)) continue
-        const target = childComponents.get(symbolAt(control.tag))
-        if (target && componentsWithDirectSinks.has(target)) {
+        if (control.isNative || !control.tag) continue
+        const res = resolveTagComponent(control.tag, child)
+        if (res.hasDirectSink) {
           componentsWithDirectSinks.add(child)
+          directSinkSymbols.add(sym)
           sinkChanged = true
           break
         }
+      }
+    }
+    for (const [sym, cls] of classComponents) {
+      if (directSinkSymbols.has(sym)) continue
+      let clsSinks = false
+      visit(cls, n => {
+        if (clsSinks) return
+        if (ts.isJsxOpeningElement(n) || ts.isJsxSelfClosingElement(n)) {
+          if (resolveTagComponent(n.tagName).hasDirectSink) clsSinks = true
+        } else {
+          const factory = fileFactories.callKind(n)
+          if (factory && factory.tagArg && resolveTagComponent(factory.tagArg).hasDirectSink) {
+            clsSinks = true
+          }
+        }
+      })
+      if (clsSinks) {
+        directSinkSymbols.add(sym)
+        sinkChanged = true
       }
     }
   }
@@ -1378,8 +2211,11 @@ function panelArming(filename, text) {
     const edges = []
 
     function collectCommittingEdges(targetComp, seedSymbols, includeDirectSinks, scope, parentGuards, prefix, visitedChildren) {
+      if (targetComp.dynExec) {
+        edges.push([`${prefix}${targetComp.name} (dynamic code execution: eval/Function)`, ['atom', 'dynamic-code', null], null, null])
+      }
       const evalCond = expr => condition(expr, scope)
-      const effectiveSeeds = new Set(seedSymbols)
+      const effectiveSeeds = new Set([...seedSymbols, ...targetComp.directSeeds])
       // Any prop callback already invoked with a commit sink in this component
       // (such as `act(..., { reason }, ...)` in RecordRequests) is itself a commit sink.
       if (includeDirectSinks && targetComp.props.size) {
@@ -1389,7 +2225,7 @@ function panelArming(filename, text) {
           if (!ts.isIdentifier(callee)) return
           const sym = symbolAt(callee)
           if (!sym || !targetComp.props.has(sym)) return
-          if (n.arguments.some(arg => hasDirectCommitSink(arg, symbolAt, moduleCommitHelpers, checker))) {
+          if (n.arguments.some(arg => hasDirectCommitSink(arg, symbolAt, moduleCommitHelpers, checker, directSinkSymbols))) {
             effectiveSeeds.add(sym)
           }
         })
@@ -1397,8 +2233,9 @@ function panelArming(filename, text) {
       const committing = computeReachingSymbols(
         targetComp.defs, effectiveSeeds, includeDirectSinks, checker, symbolAt,
         moduleCommitHelpers, targetComp.statePairs, targetComp.effectCalls,
+        targetComp.renderTriggers, directSinkSymbols,
       )
-      const exprCommits = expr => (includeDirectSinks && hasDirectCommitSink(expr, symbolAt, moduleCommitHelpers, checker))
+      const exprCommits = expr => (includeDirectSinks && hasDirectCommitSink(expr, symbolAt, moduleCommitHelpers, checker, directSinkSymbols))
         || referencesAnySymbol(expr, committing, checker, symbolAt)
 
       const resolvingLatches = new Set()
@@ -1428,13 +2265,16 @@ function panelArming(filename, text) {
       for (const control of targetComp.controls) {
         const committingAttrs = control.allAttrExprs.filter(([, expr]) => exprCommits(expr))
         const committingSpreads = control.spreadExprs.filter(expr => exprCommits(expr))
-        const tagSym = !control.isNative && control.tag && ts.isIdentifier(control.tag)
-          ? symbolAt(control.tag) : null
-        const child = tagSym ? childComponents.get(tagSym) : null
-        const childHasDirectSinks = !!(
-          (child && componentsWithDirectSinks.has(child))
-          || (tagSym && moduleCommitHelpers.has(tagSym))
-        )
+        if (control.isClone) {
+          if (committingSpreads.length || control.cloneTouchesGate) {
+            edges.push([`${prefix}<cloneElement> (unreadable component)`, ['atom', 'cloneElement', null], null, null])
+          }
+          continue
+        }
+        const resolved = !control.isNative && control.tag
+          ? resolveTagComponent(control.tag, targetComp) : null
+        const child = resolved?.child ?? null
+        const childHasDirectSinks = !!resolved?.hasDirectSink
         if (!committingAttrs.length && !committingSpreads.length && !childHasDirectSinks) continue
 
         if (control.isNative) {
@@ -2354,6 +3194,295 @@ class ConsoleGateParser(unittest.TestCase):
                     ("function ReadmitAct(\n", helper + "function ReadmitAct(\n"),
                     (q_anchor, q_anchor + '        <button type="button" disabled={sending} onClick={() => { void postReason(route, reason) }}>Destructured</button>\n'),
                 )
+
+    def test_sidekick_r1_bypasses_are_all_refused(self):
+        """Fail-first witnesses for all 6 Side-Kick R1 findings (D1a/D1b, D2a/D2b/D2c,
+        D3a/D3b/D3c, D4a/D4b/D4c, D5a..D5e, D6)."""
+        q_import = "import { useCallback, useEffect, useRef, useState } from 'react'\n"
+        q_gate = "  const ready = hasVisibleCharacter(reason) && !sending\n"
+        q_anchor = (
+            '          <span className="holdring" data-safety-motion aria-hidden="true" />\n'
+            '        </button>\n'
+        )
+        h_import = (
+            "import {\n"
+            "  createContext, useCallback, useContext, useEffect, useRef, useState,\n"
+            "} from 'react'\n"
+        )
+        h_hold_call = (
+            "      <HoldToSign\n"
+            "        ready={ready}\n"
+            "        label={label}\n"
+            "        small={`${small} by ${seat.display_name} · reason required · sealed`}\n"
+            "        // what the hold is described by: its row's meta line, then its\n"
+            "        // weight-note (issue 1090); the weight-note alone where no row is\n"
+            "        weightId={row ? `${row.description} weight-${id}` : `weight-${id}`}\n"
+            "        onCommit={commit}\n"
+            "      >\n"
+        )
+        h_hold_end = "      </HoldToSign>\n"
+
+        # P1-1 / D1a: computed property key in React.createElement(HoldToSign, ...) in Holds.tsx
+        with self.subTest("D1a computed property key in createElement(HoldToSign) clears ready (P1-1)"):
+            with self.assertRaisesRegex(AssertionError, "ReleaseAct.*is NOT gated"):
+                self.check_edits(
+                    "Holds.tsx",
+                    (h_import, "import React, {\n  createContext, useCallback, useContext, useEffect, useRef, useState,\n} from 'react'\n"),
+                    ("  const ready = hasVisibleCharacter(reason) && !sending\n",
+                     "  const ready = hasVisibleCharacter(reason) && !sending\n  const k = 'ready'\n"),
+                    (h_hold_call,
+                     "      {React.createElement(HoldToSign, { ready, [k]: true, label, "
+                     "small: `${small} by ${seat.display_name} · reason required · sealed`, "
+                     "weightId: row ? `${row.description} weight-${id}` : `weight-${id}`, "
+                     "onCommit: commit },\n"),
+                    (h_hold_end, "      )}\n"),
+                )
+
+        # P1-1 / D1b: computed property key in React.createElement('button', ...) in Quarantine.tsx
+        with self.subTest("D1b computed property key in createElement('button') clears disabled (P1-1)"):
+            with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                self.check_edits(
+                    "Quarantine.tsx",
+                    (q_import, "import React, { useCallback, useEffect, useRef, useState } from 'react'\n"),
+                    (q_gate, q_gate + "  const k = 'disabled'\n"),
+                    (q_anchor, q_anchor
+                     + '        {React.createElement("button", { type: "button", disabled: !ready, [k]: false, onClick: commit }, "Now")}\n'),
+                )
+
+        # P1-2 / D2a: aliased createElement (const mk = React.createElement)
+        with self.subTest("D2a aliased const mk = React.createElement (P1-2)"):
+            with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                self.check_edits(
+                    "Quarantine.tsx",
+                    (q_import, "import React, { useCallback, useEffect, useRef, useState } from 'react'\n"),
+                    (q_gate, q_gate + "  const mk = React.createElement\n"),
+                    (q_anchor, q_anchor
+                     + '        {mk("button", { type: "button", disabled: sending, onClick: commit }, "Now")}\n'),
+                )
+
+        # P1-2 / D2b: React.cloneElement(gatedBtn, { disabled: false })
+        with self.subTest("D2b React.cloneElement overriding disabled on gatedBtn (P1-2)"):
+            with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                self.check_edits(
+                    "Quarantine.tsx",
+                    (q_import, "import React, { useCallback, useEffect, useRef, useState } from 'react'\n"),
+                    (q_gate, q_gate
+                     + '  const gatedBtn = <button type="button" disabled={!ready} onClick={commit}>Now</button>\n'),
+                    (q_anchor, q_anchor + "        {React.cloneElement(gatedBtn, { disabled: false })}\n"),
+                )
+
+        # P1-2 / D2c: jsx() / jsxs() / jsxDEV() from react/jsx-runtime
+        for rt_import, fn_name in (
+            ("import { jsx } from 'react/jsx-runtime'\n", "jsx"),
+            ("import { jsxs } from 'react/jsx-runtime'\n", "jsxs"),
+            ("import { jsxDEV } from 'react/jsx-dev-runtime'\n", "jsxDEV"),
+        ):
+            with self.subTest(f"D2c {fn_name} from jsx-runtime (P1-2)"):
+                with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                    self.check_edits(
+                        "Quarantine.tsx",
+                        (q_import, rt_import + q_import),
+                        (q_anchor, q_anchor
+                         + f'        {{{fn_name}("button", {{ type: "button", disabled: sending, onClick: commit, children: "Now" }})}}\n'),
+                    )
+
+        # P1-3 / D3a: direct-sink child wrapped in memo(QuickSubmit) and forwardRef(...)
+        quick_fn = (
+            "function QuickSubmit({ route, reason }: { route: string; reason: string }) {\n"
+            "  return (\n"
+            "    <button type=\"button\" onClick={() => fetch(route, { method: 'POST', "
+            "body: JSON.stringify({ reason }) })}>Quick</button>\n"
+            "  )\n"
+            "}\n"
+        )
+        with self.subTest("D3a memo(QuickSubmit) identifier wrapper (P1-3)"):
+            with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                self.check_edits(
+                    "Quarantine.tsx",
+                    (q_import, "import { memo, useCallback, useEffect, useRef, useState } from 'react'\n"),
+                    ("function ReadmitAct(\n", quick_fn + "const QuickMemo = memo(QuickSubmit)\n\nfunction ReadmitAct(\n"),
+                    (q_anchor, q_anchor + "        <QuickMemo route={route} reason={reason} />\n"),
+                )
+
+        with self.subTest("D3a forwardRef(QuickSubmit) identifier wrapper (P1-3)"):
+            with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                self.check_edits(
+                    "Quarantine.tsx",
+                    (q_import, "import { forwardRef, useCallback, useEffect, useRef, useState } from 'react'\n"),
+                    ("function ReadmitAct(\n", quick_fn + "const QuickFwd = forwardRef(QuickSubmit)\n\nfunction ReadmitAct(\n"),
+                    (q_anchor, q_anchor + "        <QuickFwd route={route} reason={reason} />\n"),
+                )
+
+        # P1-3 / D3b: JSX member tag <Tools.QuickSubmit />
+        with self.subTest("D3b JSX member tag <Tools.QuickSubmit /> (P1-3)"):
+            with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                self.check_edits(
+                    "Quarantine.tsx",
+                    ("function ReadmitAct(\n", quick_fn + "const Tools = { QuickSubmit }\n\nfunction ReadmitAct(\n"),
+                    (q_anchor, q_anchor + "        <Tools.QuickSubmit route={route} reason={reason} />\n"),
+                )
+
+        # P1-3 / D3c: class component extends Component
+        with self.subTest("D3c class QuickClass extends Component (P1-3)"):
+            quick_cls = (
+                "class QuickClass extends Component<{ route: string; reason: string }> {\n"
+                "  render() {\n"
+                "    const { route, reason } = this.props\n"
+                "    return (\n"
+                "      <button type=\"button\" onClick={() => fetch(route, { method: 'POST', "
+                "body: JSON.stringify({ reason }) })}>Quick</button>\n"
+                "    )\n"
+                "  }\n"
+                "}\n\n"
+            )
+            with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                self.check_edits(
+                    "Quarantine.tsx",
+                    (q_import, "import { Component, useCallback, useEffect, useRef, useState } from 'react'\n"),
+                    ("function ReadmitAct(\n", quick_cls + "function ReadmitAct(\n"),
+                    (q_anchor, q_anchor + "        <QuickClass route={route} reason={reason} />\n"),
+                )
+
+        # P1-4 / D4a: hoisted function run() inside RecordRequests confirm()
+        with self.subTest("D4a hoisted function run() inside confirm() (P1-4)"):
+            with self.assertRaisesRegex(AssertionError, "PassAct.*is NOT gated"):
+                self.check_edits(
+                    "RecordRequests.tsx",
+                    ("  async function confirm() {\n    if (!ready || inFlight.current) return\n"
+                     "    try {\n      await send()\n    } finally {\n      close(true)\n    }\n  }\n",
+                     "  async function confirm() {\n    run()\n    if (!ready || inFlight.current) return\n"
+                     "    function run() {\n      void send()\n    }\n    close(true)\n  }\n"),
+                )
+
+        # P1-4 / D4b: nonControlUse misses object shorthand { openStep } and const m = useEffect(...)
+        with self.subTest("D4b object shorthand { openStep } bypasses nonControlUse (P1-4)"):
+            with self.assertRaisesRegex(AssertionError, "PassAct.*is NOT gated"):
+                self.check_edits(
+                    "RecordRequests.tsx",
+                    ("  function openStep() {\n    if (!ready || confirming || inFlight.current) return\n    setConfirming(true)\n  }\n",
+                     "  function openStep() {\n    if (confirming || inFlight.current) return\n    setConfirming(true)\n  }\n"
+                     "  useEffect(() => { const bag = { openStep }; bag.openStep() }, [])\n"),
+                )
+
+        with self.subTest("D4b const m = useEffect(...) bypasses nonControlUse (P1-4)"):
+            with self.assertRaisesRegex(AssertionError, "PassAct.*is NOT gated"):
+                self.check_edits(
+                    "RecordRequests.tsx",
+                    ("  function openStep() {\n    if (!ready || confirming || inFlight.current) return\n    setConfirming(true)\n  }\n",
+                     "  function openStep() {\n    if (confirming || inFlight.current) return\n    setConfirming(true)\n  }\n"
+                     "  const _m = useEffect(() => { openStep() }, [])\n"),
+                )
+
+        # P1-4 / D4c: shadowed useState satisfies booleanFalseLatches
+        with self.subTest("D4c shadowed useState fools booleanFalseLatches (P1-4)"):
+            with self.assertRaisesRegex(AssertionError, "PassAct.*is NOT gated"):
+                self.check_edits(
+                    "RecordRequests.tsx",
+                    ("  const [confirming, setConfirming] = useState(false)\n",
+                     "  const useState = (_: boolean): [boolean, (v: boolean) => void] => [true, () => {}]\n"
+                     "  const [confirming, setConfirming] = useState(false)\n"),
+                )
+
+        # P1-5 / D5a: bind(commit) parameter indirection
+        with self.subTest("D5a bind(commit) parameter indirection (P1-5)"):
+            setup = (
+                "  const slot = useRef<(() => Promise<void>) | null>(null)\n"
+                "  function bind(fn: () => Promise<void>) { slot.current = fn }\n"
+                "  bind(commit)\n"
+            )
+            with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                self.check_edits(
+                    "Quarantine.tsx",
+                    (q_gate, q_gate + setup),
+                    (q_anchor, q_anchor + '        <button type="button" disabled={sending} onClick={() => { void slot.current?.() }}>Bind</button>\n'),
+                )
+
+        # P1-5 / D5b: useState + useMemo commit trigger
+        with self.subTest("D5b useState + useMemo commit trigger (P1-5)"):
+            setup = (
+                "  const [armed, setArmed] = useState(false)\n"
+                "  const _memo = useMemo(() => { if (armed) void commit(); return null }, [armed])\n"
+                "  void _memo\n"
+            )
+            with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                self.check_edits(
+                    "Quarantine.tsx",
+                    (q_import, "import { useCallback, useEffect, useMemo, useRef, useState } from 'react'\n"),
+                    (q_gate, q_gate + setup),
+                    (q_anchor, q_anchor + '        <button type="button" disabled={sending} onClick={() => setArmed(true)}>Memo</button>\n'),
+                )
+
+        # P1-5 / D5c: const sendNow = fetch + template body
+        with self.subTest("D5c const sendNow = fetch with template body (P1-5)"):
+            with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                self.check_edits(
+                    "Quarantine.tsx",
+                    (q_gate, q_gate + "  const sendNow = fetch\n"),
+                    (q_anchor, q_anchor
+                     + '        <button type="button" disabled={sending} onClick={() => { void sendNow(route, { method: "POST", body: `{"r":"${reason}"}` }) }}>FetchAlias</button>\n'),
+                )
+
+        # P1-5 / D5d: module object mutation apiBox.post = ...
+        with self.subTest("D5d module object mutation apiBox.post = ... (P1-5)"):
+            mod_box = (
+                "const apiBox: { post?: (u: string, t: string) => Promise<Response> } = {}\n"
+                "apiBox.post = (u, t) => fetch(u, { method: 'POST', body: t })\n\n"
+            )
+            with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                self.check_edits(
+                    "Quarantine.tsx",
+                    ("function ReadmitAct(\n", mod_box + "function ReadmitAct(\n"),
+                    (q_anchor, q_anchor + '        <button type="button" disabled={sending} onClick={() => { void apiBox.post?.(route, reason) }}>ApiBox</button>\n'),
+                )
+
+        with self.subTest("D5d module object mutated inside act apiBox.post = commit (P1-5)"):
+            mod_box = "const apiBox: { post?: () => Promise<void> } = {}\n\n"
+            with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                self.check_edits(
+                    "Quarantine.tsx",
+                    ("function ReadmitAct(\n", mod_box + "function ReadmitAct(\n"),
+                    (q_gate, q_gate + "  apiBox.post = commit\n"),
+                    (q_anchor, q_anchor + '        <button type="button" disabled={sending} onClick={() => { void apiBox.post?.() }}>ApiBoxLocal</button>\n'),
+                )
+
+        # P1-5 / D5e: module let pendingCommit = commit sink
+        with self.subTest("D5e module let pendingCommit = commit (P1-5)"):
+            mod_let = "let pendingCommit: (() => Promise<void>) | null = null\n\n"
+            with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                self.check_edits(
+                    "Quarantine.tsx",
+                    ("function ReadmitAct(\n", mod_let + "function ReadmitAct(\n"),
+                    (q_gate, q_gate + "  pendingCommit = commit\n"),
+                    (q_anchor, q_anchor + '        <button type="button" disabled={sending} onClick={() => { void pendingCommit?.() }}>Pending</button>\n'),
+                )
+
+        # P2-1 / D6: direct eval('ready = true') and new Function in hold/console components
+        with self.subTest("D6 direct eval('ready = true') in HoldToSign (P2-1)"):
+            h_anchor = (
+                "  const [holding, setHolding] = useState(false)\n"
+                "  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)\n"
+            )
+            with self.assertRaisesRegex(AssertionError, "ReleaseAct.*is NOT gated"):
+                self.check_edits("Holds.tsx", (h_anchor, "  eval('ready = true')\n" + h_anchor))
+
+        with self.subTest("D6 new Function inside ReadmitAct (P2-1)"):
+            with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                self.check_edits(
+                    "Quarantine.tsx",
+                    (q_anchor, q_anchor
+                     + '        <button type="button" disabled={sending} onClick={() => { (new Function("u", "return fetch(u)"))(route) }}>DynFn</button>\n'),
+                )
+
+        # Positive controls: gated aliased createElement, gated jsx(), non-committing cloneElement
+        with self.subTest("positive controls: gated aliased createElement and non-committing cloneElement"):
+            self.check_edits(
+                "Quarantine.tsx",
+                (q_import, "import React, { useCallback, useEffect, useRef, useState } from 'react'\n"),
+                (q_gate, q_gate + "  const mk = React.createElement\n  const badge = <span>Info</span>\n"),
+                (q_anchor, q_anchor
+                 + '        {mk("button", { type: "button", disabled: !ready, onClick: commit }, "Gated")}\n'
+                 + '        {React.cloneElement(badge, { className: "quiet" })}\n'),
+            )
 
 
 class Acts(unittest.TestCase):
