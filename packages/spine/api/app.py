@@ -1645,6 +1645,8 @@ def _sms_consent(tenant_id: str, endpoint: str, *, opted_out: bool) -> None:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (tenant_id,))
             assert_session_tenant(cur, tenant_id)
+            # the number's turn, before either store is read (issue 1204)
+            consent_commands.take_number_turn(cur, tenant_id, endpoint)
             # IDEMPOTENT: supersede-then-insert ONLY the live rows
             # whose consent actually changes. member_contacts is
             # append-only and undeletable (0069/0070), so a repeated STOP
