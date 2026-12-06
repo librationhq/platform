@@ -2316,7 +2316,7 @@ const BANNED_ELEMENT_ACCESS_OBJECTS = new Set([
   'window', 'globalThis', 'self', 'navigator', 'document', 'JSON', 'Object', 'Reflect', 'location',
 ]);
 const BANNED_BARE_GLOBALS = new Set([
-  'window', 'globalThis', 'self', 'navigator', 'JSON', 'Object', 'Reflect',
+  'window', 'globalThis', 'self', 'navigator', 'document', 'location', 'JSON', 'Object', 'Reflect',
 ]);
 const BANNED_JSX_TAGS = new Set(['script', 'iframe', 'img']);
 
@@ -2739,7 +2739,9 @@ function scanSource(source, relpath) {
         (ts.isParameter(p) && p.name === node) ||
         (ts.isVariableDeclaration(p) && p.name === node)
       );
-      if (!isDirectPropBase && !isNonValuePos) {
+      const isDocFallback = node.text === 'document' && p && ts.isBinaryExpression(p) &&
+        p.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken && p.right === node;
+      if (!isDirectPropBase && !isNonValuePos && !isDocFallback) {
         findings.push(`${relpath}:${lineOf(sf, node)}: bare global reference \`${node.text}\` fails closed`);
       }
     }
@@ -5417,6 +5419,8 @@ class NoSilentModelTrainingLocalR4Test(unittest.TestCase):
             "array destructure window": "const [w] = [window]\n",
             "object literal value window": "const box = { w: window }\n",
             "pass globalThis as arg": "const g = id(globalThis)\n",
+            "array destructure document": "const [d] = [document]; d['write']('x')\n",
+            "array destructure location": "const [l] = [location]; l['assign']('/x')\n",
         }.items():
             with self.subTest(r5_p0_2=label):
                 self.assertTrue(scan_js_source(js_src, "web/src/R5.tsx"), f"R5-P0-2 missed: {label}")
