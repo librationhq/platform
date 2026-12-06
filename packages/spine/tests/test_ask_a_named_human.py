@@ -959,8 +959,23 @@ class FloodPage(_Flooding):
                              json={"answer_all_not_a_record_request": False})
         self.client.cookies.clear()
         self.assertEqual(r.status_code, 200, r.text)
+        # (issue 1098, DD-025) the count starts again at the close: one
+        # request after it opens nothing and is marked by no flood ...
         later = self._flood(1, "b")[0][1]
-        self.assertEqual(self._row(later, "flood_opens")[0], True)
+        self.assertEqual(self._row(later, "flood_opens, flood_of"),
+                         (False, None),
+                         "one request after the close opened or joined a "
+                         "flood: the closed flood's requests still counted")
+        # ... and a real surge after the close opens the next flood, at the
+        # mark counted from the close, and pages anew
+        surge = self._flood(record_requests.FLOOD_PER_HOUR, "c")
+        second = surge[-1][1]
+        self.assertEqual(
+            [self._row(rid, "flood_opens, flood_of")
+             for _t, rid, _ in surge[:-1]],
+            [(False, None)] * (record_requests.FLOOD_PER_HOUR - 1))
+        self.assertEqual(self._row(second, "flood_opens, flood_of::text"),
+                         (True, second))
         self._beat(AFTER_HOURS)
         self.assertEqual(self._q(
             "SELECT count(*) FROM spine.pages WHERE tenant_id = %s AND "
@@ -1797,29 +1812,31 @@ class Rounds3(_Door):
         self.assertEqual(self._pages_of(self._subject(rid)), 0)
 
 
-def _waiting_on_a_lock(conn, like, lane, bound=30):
+def _waiting_on_a_lock(conn, like, lane, bound=30, waiters=1,
+                       act="the close", holder="a filing"):
     """A bounded poll of a named condition (the appeal clock's own helper):
-    a backend waiting on a lock while running a statement matching `like`,
-    while `lane` (the thread running the act under test) is still running.
-    If the act finished without ever waiting, that is the PRODUCT's fault
-    (it did not take the lock a filing holds), and the failure says so; only
-    a wait that never came while the act still ran is left unexplained."""
+    `waiters` backends waiting on a lock while running a statement matching
+    `like`, while `lane` (the thread running `act`, the act under test) is
+    still running. If the act finished without ever waiting, that is the
+    PRODUCT's fault (it did not take the lock `holder` holds), and the
+    failure says so; only a wait that never came while the act still ran is
+    left unexplained."""
     import time
     deadline = time.monotonic() + bound
     while True:
         got = conn.execute(
             "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = "
             "'Lock' AND query ILIKE %s", (like,)).fetchone()[0]
-        if got >= 1:
+        if got >= waiters:
             return
         if not lane.is_alive():
             raise AssertionError(
-                "the close finished without waiting for the campus lock a "
-                "filing holds: it does not take that lock, so it decides on a "
-                "filing's half-done state")
+                f"{act} finished without waiting for the campus lock "
+                f"{holder} holds: it does not take that lock, so it decides "
+                f"on {holder}'s half-done state")
         if time.monotonic() > deadline:
             raise AssertionError(
-                "the close neither finished nor waited on the campus lock in "
+                f"{act} neither finished nor waited on the campus lock in "
                 f"{bound} s: it is blocked on something else")
         time.sleep(0.02)
 
@@ -1886,6 +1903,469 @@ class CloseWaits(_Flooding):
                               "the request it answers")
         self.assertEqual(self._row(late, "final_class")[0],
                          "not_a_record_request")
+
+
+# ── issue 1098 (DD-025): after a close, the next flood counts from it ──────
+class _FromTheClose(_Flooding):
+    """DD-025: the next flood's count starts at the later of one hour before
+    her filing and the campus's latest close. Each class below builds its
+    own database, so no class's requests or closes count toward another's.
+    A flood is opened by `FLOOD_PER_HOUR` + 1 requests, read from the
+    module, never retyped."""
+
+    def _per_hour(self):
+        from packages.spine.record_requests import FLOOD_PER_HOUR
+        return FLOOD_PER_HOUR
+
+    def _mark(self, request_id):
+        """(whether it opened a flood, the flood that marked it)."""
+        return self._row(request_id, "flood_opens, flood_of::text")
+
+    def _open_flood(self):
+        rows = self._q("SELECT request_id::text FROM spine.record_requests "
+                       "WHERE tenant_id = %s AND flood_opens AND "
+                       "flood_closed_at IS NULL", T1)
+        return rows[0][0] if rows else None
+
+    def _end(self, opener, answer_all, handle=BACKUP):
+        """The seat's close, through the console's route."""
+        self._sign_in(handle)
+        r = self.client.post(f"/api/console/record-requests/floods/{opener}"
+                             "/end",
+                             json={"answer_all_not_a_record_request":
+                                   answer_all})
+        self.client.cookies.clear()
+        return r
+
+    def _flood_pages(self):
+        return self._q("SELECT count(*) FROM spine.pages WHERE tenant_id = "
+                       "%s AND subject_kind = 'record_request_flood'",
+                       T1)[0][0]
+
+    def _closed(self, request_id):
+        return self._row(request_id, "flood_closed_at, flood_closed_by")
+
+    def _first_flood(self, tag):
+        """A flood on a campus with no close: the mark's request opens it."""
+        n = self._per_hour()
+        asked = self._flood(n + 1, tag)
+        self.assertEqual(self._mark(asked[n][1]), (True, asked[n][1]),
+                         "fixture: the first flood did not open")
+        return asked[n][1]
+
+    def _surge(self, tag):
+        """`FLOOD_PER_HOUR` new requests open nothing and are marked by
+        none; the next one opens a flood and is its opener. Returns it."""
+        n = self._per_hour()
+        asked = self._flood(n + 1, tag)
+        self.assertEqual(
+            [self._mark(rid) for _t, rid, _ in asked[:n]], [(False, None)] * n,
+            "a request after the close was marked, or opened a flood, "
+            "before the count from the close passed the mark")
+        opener = asked[n][1]
+        self.assertEqual(self._mark(opener), (True, opener),
+                         "the request past the mark, counted from the close, "
+                         "opened no flood")
+        return opener
+
+
+class CloseCounts(_FromTheClose):
+
+    def test_after_each_form_of_close_the_next_flood_counts_from_it(self):
+        """DD-025, decisions 1, 2 and 4: a flood is closed in each form the
+        close body declares (its one field is a boolean: both values, the
+        bulk answer first). After each close the first `FLOOD_PER_HOUR` new
+        requests open nothing and are marked by none; the next opens a
+        flood; the open flood marks the next filing; the after-hours beat
+        sends exactly one more flood page, and a second beat none. The
+        second round is two floods opened and closed inside one hour: the
+        count starts at the LATER close. The first flood has two requests
+        marked after its opener, so a count from the opener is seen."""
+        from packages.spine.api.record_requests_api import FloodCloseIn
+        fields = FloodCloseIn.model_fields
+        self.assertEqual(
+            {k: f.annotation for k, f in fields.items()},
+            {"answer_all_not_a_record_request": bool},
+            "the close body changed: decide this table's rows")
+        forms = (True, False)
+        opener = self._first_flood("first")
+        for i in range(2):
+            self.assertEqual(self._mark(self._asked(
+                f"Fictional junk question first, marked {i}.")[1]),
+                (False, opener))
+        self._beat(AFTER_HOURS)
+        self.assertEqual(self._flood_pages(), 1)
+        from datetime import datetime, timedelta, timezone
+        for round_, answer_all in enumerate(forms):
+            with self.subTest(answer_all_not_a_record_request=answer_all):
+                [(marked,)] = self._q(
+                    "SELECT count(*) FROM spine.record_requests WHERE "
+                    "tenant_id = %s AND flood_of = %s AND final_class IS NULL "
+                    "AND interim_class IS NULL", T1, opener)
+                r = self._end(opener, answer_all)
+                self.assertEqual(
+                    (r.status_code, r.json()),
+                    (200, {"flood_id": opener,
+                           "answered": marked if answer_all else 0,
+                           "closed_by": BACKUP}))
+                opener = self._surge(f"after close {round_}")
+                _t, rid, _ = self._asked(
+                    f"Fictional junk question after close {round_}, marked.")
+                self.assertEqual(self._mark(rid), (False, opener),
+                                 "the open flood did not mark a new filing")
+                self._beat(AFTER_HOURS)
+                self._beat(AFTER_HOURS,
+                           now=datetime.now(timezone.utc) + timedelta(hours=2))
+                self.assertEqual(self._flood_pages(), round_ + 2,
+                                 "not one page for the new flood")
+                self.assertEqual(self._pages_subjects(opener), 1)
+
+    def _pages_subjects(self, opener):
+        return self._q("SELECT count(*) FROM spine.pages WHERE tenant_id = "
+                       "%s AND subject_id = %s", T1,
+                       self._subject(opener, "record_request_flood"))[0][0]
+
+
+class CloseGroups(_FromTheClose):
+
+    def test_a_group_still_forms_across_a_close(self):
+        """Decision 4: the group (identical words inside `FOLD_MINUTES`) is
+        read as on main: a request filed after the close with the words of
+        one filed before it is grouped with it, and opens no flood."""
+        _t, first, _ = self._asked(f"{WORDS} (before and after the close)")
+        n = self._per_hour()
+        asked = self._flood(n, "group")
+        opener = asked[-1][1]
+        self.assertEqual(self._mark(opener), (True, opener))
+        self.assertEqual(self._end(opener, False).status_code, 200)
+        _t, again, _ = self._asked(f"{WORDS} (before and after the close)")
+        self.assertEqual(
+            self._row(again, "folded_into::text, flood_opens, flood_of"),
+            (first, False, None))
+
+
+class CloseHour(_FromTheClose):
+
+    def test_a_close_more_than_an_hour_old_leaves_the_hour_to_bound(self):
+        """Decision 3, the witness of the hour bound (it passes on main by
+        construction). A close made through the door is never moved, so
+        this test BUILDS an old close by the owner connection: it ages the
+        flood's own requests 150 minutes, then writes the close once, from
+        open to closed, with its moment and its seat together, 120 minutes
+        ago. Requests aged 90 minutes are after that close and outside the
+        hour: they do not count. The hour's own requests still do."""
+        opener = self._first_flood("old")
+        for (rid,) in self._q("SELECT request_id::text FROM "
+                              "spine.record_requests WHERE tenant_id = %s",
+                              T1):
+            self._age(rid, 150)
+        self.assertEqual(self._q(
+            "UPDATE spine.record_requests SET flood_closed_at = now() - "
+            "interval '120 minutes', flood_closed_by = %s WHERE tenant_id = "
+            "%s AND request_id = %s AND flood_closed_at IS NULL "
+            "RETURNING request_id::text", BACKUP, T1, opener), [(opener,)])
+        n = self._per_hour()
+        for _t, rid, _ in self._flood(n, "between"):
+            self._age(rid, 90)
+        self._surge("in the hour")
+
+
+class NeverClosed(_FromTheClose):
+
+    def test_a_campus_never_closed_counts_its_hour(self):
+        """Decision 1's last rule, the witness of the hour bound and of a
+        campus with no close (it passes on main by construction): requests
+        older than the hour do not count; the hour's own do, and the
+        request past the mark opens the campus's first flood."""
+        n = self._per_hour()
+        for _t, rid, _ in self._flood(n, "aged"):
+            self._age(rid, 61)
+        self._surge("in the hour")
+
+
+class OtherCampus(_FromTheClose):
+
+    def test_another_campus_close_moves_nothing_here(self):
+        """Decision 1, "THIS campus" (passes on main by construction): T1
+        holds `FLOOD_PER_HOUR` requests in its hour and no close. T2 opens a
+        flood through `/ask`; T2 has no shield seat, so the owner connection
+        writes T2's close once, stamped after T1's requests. Here both
+        connect as the superuser, who reads past row-level security, so a
+        read of the latest close that drops the campus would see T2's.
+        T1's next request still opens a flood."""
+        n = self._per_hour()
+        self._flood(n, "here")
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.tenants (tenant_id, slug, "
+                        "display_name, synthetic) VALUES (%s, 'ask-two', "
+                        "'Ask Two College', true) ON CONFLICT DO NOTHING",
+                        (T2,))
+        os.environ["SPINE_TENANT_ID"] = T2
+        try:
+            for i in range(n + 1):
+                self._ask(f"Fictional junk question there number {i}.")
+        finally:
+            os.environ["SPINE_TENANT_ID"] = T1
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (T2,))
+            cur.execute(
+                "UPDATE spine.record_requests SET flood_closed_at = "
+                "clock_timestamp(), flood_closed_by = %s WHERE tenant_id = %s "
+                "AND flood_opens AND flood_closed_at IS NULL "
+                "RETURNING flood_closed_at", (OFFICER, T2))
+            [(theirs,)] = cur.fetchall()
+        [(ours,)] = self._q("SELECT max(created_at) FROM "
+                            "spine.record_requests WHERE tenant_id = %s", T1)
+        self.assertGreater(theirs, ours, "fixture: T2's close is not after "
+                                         "T1's requests")
+        _t, rid, _ = self._asked("Fictional junk question here, past it.")
+        self.assertEqual(self._mark(rid), (True, rid),
+                         "another campus's close reset this campus's count")
+
+
+class RefusedClose(_FromTheClose):
+
+    def test_a_refused_close_writes_no_stamp_and_moves_no_boundary(self):
+        """Every refusal the close route gives, its whole sentence, under its
+        own condition: no session (401), a seat without a shield role
+        (403), another campus's opener on this campus's door (404), a body
+        without its field (422) while the flood is open; then the flood is
+        closed, and closed again (409). A refused close writes no stamp:
+        the open flood stays open and marks the next filing, and after the
+        already-closed refusal the count still starts at the first close."""
+        from packages.spine.api.record_requests_api import (
+            FLAT_MISS, NOT_A_SHIELD_SEAT, REFUSED)
+        from packages.spine.api.session import _UNWITNESSED
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.tenants (tenant_id, slug, "
+                        "display_name, synthetic) VALUES (%s, 'ask-two', "
+                        "'Ask Two College', true) ON CONFLICT DO NOTHING",
+                        (T2,))
+        n = self._per_hour()
+        os.environ["SPINE_TENANT_ID"] = T2
+        try:
+            for i in range(n + 1):
+                self._ask(f"Fictional junk question there number {i}.")
+        finally:
+            os.environ["SPINE_TENANT_ID"] = T1
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (T2,))
+            cur.execute("SELECT request_id::text FROM spine.record_requests "
+                        "WHERE tenant_id = %s AND flood_opens", (T2,))
+            [(theirs,)] = cur.fetchall()
+        opener = self._first_flood("refused")
+
+        def close(flood_id, handle, body):
+            self.client.cookies.clear()
+            if handle is not None:
+                self._sign_in(handle)
+            r = self.client.post(
+                f"/api/console/record-requests/floods/{flood_id}/end",
+                json=body)
+            self.client.cookies.clear()
+            return r
+
+        whole = {"answer_all_not_a_record_request": True}
+        for i, (status, flood_id, handle, body, detail) in enumerate((
+                (401, opener, None, whole, _UNWITNESSED.detail),
+                (403, opener, APPROVER, whole, NOT_A_SHIELD_SEAT),
+                (404, theirs, BACKUP, whole, FLAT_MISS),
+                (422, opener, BACKUP, {}, None))):
+            with self.subTest(status=status):
+                r = close(flood_id, handle, body)
+                self.assertEqual(r.status_code, status, r.text)
+                if detail is not None:
+                    self.assertEqual(r.json(), {"detail": detail})
+                self.assertEqual(self._closed(opener), (None, None))
+                self.assertEqual(self._open_flood(), opener)
+                _t, rid, _ = self._asked(
+                    f"Fictional junk question refused {i}, marked.")
+                self.assertEqual(self._mark(rid), (False, opener))
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (T2,))
+            cur.execute("SELECT flood_closed_at FROM spine.record_requests "
+                        "WHERE tenant_id = %s AND request_id = %s",
+                        (T2, theirs))
+            self.assertEqual(cur.fetchall(), [(None,)])
+        self.assertEqual(close(opener, BACKUP, {
+            "answer_all_not_a_record_request": False}).status_code, 200)
+        first = self._closed(opener)
+        self.assertEqual(first[1], BACKUP)
+        r = close(opener, OFFICER, whole)
+        self.assertEqual((r.status_code, r.json()),
+                         (409, {"detail": REFUSED["closed"]}))
+        self.assertEqual(self._closed(opener), first)
+        self._surge("after the refusal")
+
+
+class ReceivingSide(_FromTheClose):
+
+    def test_after_a_close_her_question_is_hers_through_every_door(self):
+        """The proof from the receiving side, through the public doors only:
+        `POST /ask`, the console's close and list as signed-in fictional
+        seats, the worker's beat with the window passed in. A flood opens
+        and pages once; a seat closes it with the bulk answer. Her question
+        after it: both seats' lists show no open flood and her item marked
+        by none; once her clock runs out (her start moved earlier by the
+        owner connection), an after-hours beat sends the on-call her own
+        page and no new flood page; her page reads N-10, then N-11."""
+        self._first_flood("before her")
+        wire = FakeWire()
+        self._beat(AFTER_HOURS, wire)
+        self.assertEqual(self._flood_pages(), 1)
+        opener = self._open_flood()
+        self.assertEqual(self._end(opener, True, OFFICER).status_code, 200)
+        token, rid, _ = self._asked(f"{WORDS} (after the close)")
+        self.assertEqual(_states(html.unescape(self._her(token))), ["N-10"])
+        for handle in (OFFICER, BACKUP):
+            with self.subTest(seat=handle):
+                listed = self._list(handle)
+                self.assertEqual(listed["floods"], [])
+                [item] = [i for i in listed["requests"]
+                          if i["request_id"] == rid]
+                self.assertIsNone(item["flood"])
+        self._age(rid, 241)
+        wire = FakeWire()
+        out = self._beat(AFTER_HOURS, wire)
+        self.assertEqual(out["record_request_clock"], {"escalated": 1})
+        [(page_id,)] = self._q(
+            "SELECT page_id::text FROM spine.pages WHERE tenant_id = %s AND "
+            "subject_kind = 'record_request_unanswered' AND subject_id = %s",
+            T1, self._subject(rid)) or [(None,)]
+        self.assertIsNotNone(page_id, "her request was not paged")
+        self.assertEqual([s[0] for s in wire.sent
+                          if f"(ref {page_id})" in s[1]], [EP_ONCALL])
+        self.assertEqual(len(wire.sent), 1, "the on-call got another page")
+        self.assertEqual(self._flood_pages(), 1, "a new flood page was sent")
+        self.assertEqual(_states(html.unescape(self._her(token))), ["N-11"])
+
+
+class NoSeatAfterClose(_FromTheClose):
+
+    def test_with_no_shield_seat_after_a_close_she_is_paged_on_her_own(self):
+        """Decision 5: after a close both seats leave; one new request is
+        paged on its own at once (a business-hours beat), and no flood page
+        is sent. The no-seat arm pages every request without a final
+        answer, so this reads her page's subject and the count of flood
+        pages, never the total."""
+        opener = self._first_flood("no seat")
+        self.assertEqual(self._end(opener, False).status_code, 200)
+        self._leave(OFFICER)
+        self._leave(BACKUP)
+        _t, rid, _ = self._asked(f"{WORDS} (after the close, nobody seated)")
+        self._beat(BUSINESS, FakeWire())
+        self.assertEqual(
+            (self._q("SELECT count(*) FROM spine.pages WHERE tenant_id = %s "
+                     "AND subject_id = %s", T1, self._subject(rid))[0][0],
+             self._flood_pages()), (1, 0))
+
+
+class _Queued(_FromTheClose):
+    """A filing and a close queued on the campus's lock, behind a third
+    connection that holds it. This class opens connections of its own, so
+    it builds its own database, in its own setup (test_suite_integrity)."""
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        _open(cls, started=True)
+
+    def _lane(self, results, key, act):
+        import threading
+
+        def run():
+            conn = psycopg.connect(db_util.DSN, autocommit=True)
+            try:
+                conn.execute("SELECT set_config('app.tenant_id', %s, false)",
+                             (T1,))
+                results[key] = act(conn)
+            except BaseException as exc:  # noqa: BLE001 — told to the test
+                results[key] = exc
+            finally:
+                conn.close()
+        lane = threading.Thread(target=run)
+        lane.start()
+        return lane
+
+    def _hold(self):
+        from packages.spine import record_requests as rr
+        holder = psycopg.connect(db_util.DSN)
+        self.addCleanup(holder.close)
+        holder.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+        holder.execute(rr._LOCK, (T1,))
+        return holder
+
+    def _queue(self, opener, first):
+        """`first` ("close" or "filing") queues on the lock, then the other;
+        the holder lets go. Returns (what the close returned, the filing's
+        request id)."""
+        from packages.spine import record_requests as rr
+        holder = self._hold()
+        results = {}
+        acts = {
+            "close": lambda c: rr.close_flood(
+                c, tenant_id=T1, flood_id=opener, seat=OFFICER,
+                answer_all=True),
+            "filing": lambda c: rr.file_request(
+                c, tenant_id=T1, words="Fictional words, filed at a close.",
+                tripwire=False)}
+        second = "filing" if first == "close" else "close"
+        lanes = {}
+        for count, key in enumerate((first, second), start=1):
+            lanes[key] = self._lane(results, key, acts[key])
+            _waiting_on_a_lock(self.conn, "%pg_advisory_xact_lock%",
+                               lanes[key], waiters=count,
+                               act=f"the {key}", holder="another connection")
+        holder.rollback()
+        for key, lane in lanes.items():
+            lane.join(60)
+            self.assertFalse(lane.is_alive(), f"the {key} never finished")
+        self.assertIsInstance(results["close"], int, repr(results["close"]))
+        self.assertIsInstance(results["filing"], tuple,
+                              repr(results["filing"]))
+        return results["close"], results["filing"][1]
+
+
+class FilingQueuedBehindClose(_Queued):
+
+    def test_a_filing_queued_behind_a_close_is_unmarked_and_not_counted(self):
+        """Decision 1 and DD-025: the close queues first, the filing second;
+        the close goes first. The filing began before the close read its
+        stamp (asserted, or this is the easy case): it comes out unmarked,
+        and it does not count toward the next flood: the next
+        `FLOOD_PER_HOUR` requests open nothing, the one after opens."""
+        opener = self._first_flood("queued filing")
+        answered, queued = self._queue(opener, "close")
+        self.assertEqual(answered, 1)
+        [(created, closed)] = self._q(
+            "SELECT q.created_at, o.flood_closed_at FROM "
+            "spine.record_requests q, spine.record_requests o WHERE "
+            "q.tenant_id = %s AND o.tenant_id = q.tenant_id AND "
+            "q.request_id = %s AND o.request_id = %s", T1, queued, opener)
+        self.assertLess(created, closed, "the filing did not begin before "
+                                         "the close's stamp: the easy case")
+        self.assertEqual(self._mark(queued), (False, None))
+        self.assertIsNone(self._row(queued, "final_class")[0])
+        self._surge("after the queued filing")
+
+
+class CloseQueuedBehindFiling(_Queued):
+
+    def test_a_close_queued_behind_a_filing_answers_it_and_resets(self):
+        """The filing queues first, the close second: the filing is marked
+        by the open flood, the close's bulk answer answers it too, and the
+        next single filing after the close opens nothing."""
+        opener = self._first_flood("queued close")
+        answered, queued = self._queue(opener, "filing")
+        self.assertEqual(answered, 2)
+        self.assertEqual(
+            self._row(queued, "flood_opens, flood_of::text, final_class"),
+            (False, opener, "not_a_record_request"))
+        _t, rid, _ = self._asked("Fictional junk question after them both.")
+        self.assertEqual(self._mark(rid), (False, None))
 
 
 # ── AF-32, AF-33: the record itself ─────────────────────────────────────────

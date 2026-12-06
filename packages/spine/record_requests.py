@@ -81,11 +81,14 @@ There is no identity, so there is no per-person limit. Identical words
 with it (`folded_into`, the column's old name) in the seats' list, and that
 is all the group does: each request keeps her own words, her own clock, her
 own pages, her own controls, and her page reads only her own state, as a
-fresh request reads. Past `FLOOD_PER_HOUR` new requests in an hour, grouped
-or not, a flood episode opens and marks every new request until a seat
-closes it: one page for the episode (never one an hour, never one per
-request), and a seat may give the marked requests that have no answer of any
-kind one recorded bulk `not_a_record_request`. Closed without it, each
+fresh request reads. Past `FLOOD_PER_HOUR` new requests, grouped or not,
+counted from the later of one hour before the filing and the campus's
+latest close of a flood (issue 1098, DD-025: a closed flood's requests never
+count toward the next one), a flood episode opens and marks every new
+request until a seat closes it: one page for the episode (never one an
+hour, never one per request), and a seat may give the marked requests that
+have no answer of any kind one recorded bulk `not_a_record_request`.
+Closed without it, each
 marked request is paged on its own clock. A close and a filing take the
 campus's advisory lock. Every request is still stored.
 
@@ -266,9 +269,11 @@ def file_request(conn, *, tenant_id: str, words: str,
                  tripwire: bool) -> tuple[str, str]:
     """Her question, written in its own transaction. Returns her link's
     token (shown to her once, never stored) and the request id. Identical
-    words inside the fold window join the open request; past the hourly
-    mark a flood episode opens or is joined. One campus's filings take its
-    advisory lock, so two of them never open two episodes."""
+    words inside the fold window join the open request; an open flood
+    episode is joined, and with none open, past the mark counted from the
+    later of the hour and the campus's latest close, one opens. One
+    campus's filings take its advisory lock, so two of them never open two
+    episodes."""
     token, digest = new_token()
     request_id = str(uuid.uuid4())
     salt = secrets.token_bytes(32)
@@ -295,12 +300,20 @@ def file_request(conn, *, tenant_id: str, words: str,
         if episode is not None:
             flood_of = episode[0]
         else:
-            # every request filed in the hour counts, grouped or not:
-            # identical junk is a flood too
+            # every request filed in the hour counts, grouped or not
+            # (identical junk is a flood too), but none filed before the
+            # campus's latest close (issue 1098, DD-025): a closed flood's
+            # requests, and those before its opener, never count toward the
+            # next one. The close is read here, under the lock, so a close
+            # that went first is seen even when it was stamped after this
+            # filing began; such a filing is counted by neither.
             cur.execute(
                 "SELECT count(*) FROM spine.record_requests WHERE "
-                "tenant_id = %s AND created_at > now() - interval '1 hour'",
-                (tenant_id,))
+                "tenant_id = %s AND created_at > GREATEST("
+                "now() - interval '1 hour', COALESCE(("
+                "SELECT max(flood_closed_at) FROM spine.record_requests "
+                "WHERE tenant_id = %s AND flood_opens), '-infinity'))",
+                (tenant_id, tenant_id))
             opens = cur.fetchone()[0] + 1 > FLOOD_PER_HOUR
             flood_of = request_id if opens else None
         cur.execute(
@@ -559,7 +572,8 @@ def pass_to_backup(conn, *, tenant_id: str, request_id: str, seat: str,
 
 def close_flood(conn, *, tenant_id: str, flood_id: str, seat: str,
                 answer_all: bool) -> int:
-    """A shield seat closes a flood episode (so a later surge pages again),
+    """A shield seat closes a flood episode (so a later surge, counted from
+    this close, pages again: `file_request`),
     and may give every request it marked that has no answer of any kind one
     recorded bulk `not_a_record_request`, skipping any this seat passed on
     (`_UNANSWERED`, the same predicate as the list's count): a seat's own
