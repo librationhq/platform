@@ -11,16 +11,29 @@ through the maker's own `_leave`.
 Every identity, campus, seat, word and number here is fictional. Failure
 messages carry labels and counts, never a token or a salt.
 """
+import json
+import os
 import pathlib
 import sys
+import threading
 import unittest
+import uuid
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
+import psycopg  # noqa: E402
+
+from packages.spine import page_delivery, paging, record_requests  # noqa: E402
+from packages.spine.notify.provider import SendAmbiguous  # noqa: E402
+from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests import test_ask_a_named_human as base  # noqa: E402
 
 T1 = base.T1
+T2 = base.T2
 OFFICER, BACKUP = base.OFFICER, base.BACKUP
+APPROVER, ONCALL_SEAT = base.APPROVER, base.ONCALL_SEAT
+EP_ONCALL = base.EP_ONCALL
+EP_BACKUP = "+12015550162"
 AFTER_HOURS, BUSINESS = base.AFTER_HOURS, base.BUSINESS
 WORDS = base.WORDS
 RECORD_KINDS = ("record_request_unanswered", "record_request_flood")
@@ -63,30 +76,22 @@ class InterimWithNoSeat(base._Door):
             "any beat, in business hours or after")
 
 
-# ── R2-2: a closed flood releases one page per marked request at once ──────
+# ── R2-2: a closed flood releases one counted page per beat (issue #1522) ──
 class ClosedFloodPages(base._Flooding):
 
-    @unittest.expectedFailure
     def test_R2_2_a_flood_closed_without_the_bulk_answer_pages_once_a_beat(self):  # noqa: E501
-        """OPEN (a stated limit: record-request pages are not yet one page
-        per beat, owed before real use with #938's batch). Anyone can open a
-        flood episode: no identity is needed. Thirty questions are marked.
-        A seat closes the episode without the bulk answer, so as not to
-        give a genuine asker among them A-4 (round one's R1-1 cure: each
-        marked request goes back to its own clock). Their clocks run out
-        together, and on the first beat after hours the on-call's phone
-        receives one page per marked request, thirty on one beat, where the
-        open episode paged once. The flood mark's bound (20 an hour, one
-        page per episode) does not reach them once the episode is closed.
-        EXPECTED_FAILURE: #1522, record-request pages join the one-page-per-beat batch of pull request #938, so a closed flood's marked requests page the on-call once on a beat, not once each
-        EXPECTED_FAILURE_PATH: packages/spine/paging.py
-        EXPECTED_FAILURE_PATH: packages/spine/record_requests.py
-        """
+        """CURED (#1522, founder R12 A: one counted text per round). Anyone
+        can open a flood episode; thirty questions are marked; a seat closes
+        the episode without the bulk answer so each marked request keeps its
+        own clock. Their clocks run out together, and on the first beat after
+        hours the on-call receives ONE counted page stating all 30 waiting
+        questions, not thirty separate texts; a second beat sends none."""
         asked = self._flood(51, "storm")
         [(opener,)] = self._q("SELECT request_id::text FROM "
                               "spine.record_requests WHERE tenant_id = %s "
                               "AND flood_opens", T1)
         marked = [rid for _t, rid, _ in asked[21:]]
+        self.assertEqual(len(marked), 30)
         self._sign_in(BACKUP)
         r = self.client.post(
             f"/api/console/record-requests/floods/{opener}/end",
@@ -99,42 +104,434 @@ class ClosedFloodPages(base._Flooding):
         wire = base.FakeWire()
         self._beat(AFTER_HOURS, wire)
         sent = _record_pages(self) - before
-        self.assertLessEqual(
+        self.assertEqual(
             sent, 1, f"one beat after a flood's close paged the on-call {sent} "
                      f"times ({len(wire.sent)} texts on the fake wire)")
+        [(page_id, item_count)] = self._q(
+            "SELECT page_id::text, item_count FROM spine.pages "
+            "WHERE tenant_id = %s AND subject_kind = 'record_request_unanswered' "
+            "ORDER BY sent_at DESC, page_id DESC LIMIT 1", T1)
+        self.assertEqual(item_count, 30)
+        [(linked,)] = self._q(
+            "SELECT count(*) FROM spine.record_request_page_items "
+            "WHERE tenant_id = %s AND page_id = %s", T1, page_id)
+        self.assertEqual(linked, 30)
+        matched = [body for ep, body, _ref in wire.sent
+                   if ep == EP_ONCALL and f"(ref {page_id})" in body]
+        self.assertEqual(len(matched), 1)
+        self.assertIn("30 questions are waiting", matched[0])
+        self.assertIn("DRAFT", matched[0])
+        self.assertNotIn("storm", matched[0])
+        for rid in marked:
+            self.assertNotIn(rid, matched[0])
+            self.assertNotIn(record_requests.ref(rid), matched[0])
+        again = base.FakeWire()
+        self._beat(AFTER_HOURS, again)
+        self.assertEqual(_record_pages(self) - before, 1)
+        self.assertEqual(again.sent, [])
 
 
-# ── R2-3: with no shield seat, every question rings the on-call at once ────
+# ── R2-3: with no shield seat, the on-call gets one counted page per beat ──
 class NoSeatPages(base._Door):
 
-    @unittest.expectedFailure
     def test_R2_3_with_no_shield_seat_the_on_call_is_paged_once_a_beat(self):  # noqa: E501
-        """OPEN (the same stated limit, #938's batch). Ten questions wait
-        unanswered when the last shield seat leaves; then a sender with no
-        identity files five more, in business hours. The no-shield-seat arm
-        pages the on-call at once, at any hour, once per request: ten pages
-        on the first beat, then one more per question on the next. Anyone
-        who can reach `/ask` on such a campus makes the on-call's phone ring
-        at will, at night or by day, up to the flood mark (20 an hour, then
-        one page per episode).
-        EXPECTED_FAILURE: #1522, record-request pages join the one-page-per-beat batch of pull request #938, so a campus with no shield seat pages the on-call once on a beat, not once per question
-        EXPECTED_FAILURE_PATH: packages/spine/paging.py
-        """
-        for i in range(10):
-            self._asked(f"{WORDS} (waiting {i})")
+        """CURED (#1522, founder R12 A: one counted text per round). Ten
+        questions wait unanswered when the last shield seat leaves; beat 1
+        creates ONE counted page of 10. Five more questions arrive; beat 2
+        ignores the already-batched 10 and creates ONE counted page of 5.
+        Beat 3 creates none."""
+        first_ten = [self._asked(f"{WORDS} (waiting {i})")[1]
+                     for i in range(10)]
         self._leave(OFFICER)
         self._leave(BACKUP)
         before = _record_pages(self)
-        self._beat(BUSINESS, base.FakeWire())
+        wire1 = base.FakeWire()
+        self._beat(BUSINESS, wire1)
         first = _record_pages(self) - before
-        for i in range(5):
-            self._asked(f"Fictional question from nobody, number {i}.")
-        self._beat(BUSINESS, base.FakeWire())
+        next_five = [
+            self._asked(f"Fictional question from nobody, number {i}.")[1]
+            for i in range(5)]
+        wire2 = base.FakeWire()
+        self._beat(BUSINESS, wire2)
         second = _record_pages(self) - before - first
+        wire3 = base.FakeWire()
+        self._beat(BUSINESS, wire3)
+        third = _record_pages(self) - before - first - second
         self.assertEqual(
-            (first <= 1, second <= 1), (True, True),
-            f"with no shield seat the on-call was paged {first} times on one "
-            f"beat and {second} on the next")
+            (first, second, third), (1, 1, 0),
+            f"with no shield seat the on-call was paged {first}, {second}, "
+            f"{third} times across three beats")
+        rows = self._q(
+            "SELECT page_id::text, item_count FROM spine.pages "
+            "WHERE tenant_id = %s AND subject_kind = 'record_request_unanswered' "
+            "ORDER BY sent_at ASC, page_id ASC", T1)
+        self.assertEqual([c for _pid, c in rows], [10, 5])
+        p1, p2 = rows[0][0], rows[1][0]
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.record_request_page_items "
+                    "WHERE tenant_id = %s AND page_id = %s", T1, p1), [(10,)])
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.record_request_page_items "
+                    "WHERE tenant_id = %s AND page_id = %s", T1, p2), [(5,)])
+        self.assertEqual(
+            {r for (r,) in self._q(
+                "SELECT request_id::text FROM spine.record_request_page_items "
+                "WHERE tenant_id = %s AND page_id = %s", T1, p1)},
+            set(first_ten))
+        self.assertEqual(
+            {r for (r,) in self._q(
+                "SELECT request_id::text FROM spine.record_request_page_items "
+                "WHERE tenant_id = %s AND page_id = %s", T1, p2)},
+            set(next_five))
+        self.assertEqual(len(wire1.sent), 1)
+        self.assertIn("10 questions are waiting", wire1.sent[0][1])
+        self.assertIn("DRAFT", wire1.sent[0][1])
+        self.assertEqual(len(wire2.sent), 1)
+        self.assertIn("5 questions are waiting", wire2.sent[0][1])
+        self.assertIn("DRAFT", wire2.sent[0][1])
+        self.assertEqual(wire3.sent, [])
+
+
+class _AmbiguousWire:
+    wire = "fake"
+
+    def __init__(self):
+        self.sent = []
+
+    def send(self, *, endpoint, body, client_ref):
+        self.sent.append((endpoint, body, client_ref))
+        raise SendAmbiguous("simulated timeout")
+
+
+# ── R12 A adversarial proofs: ack isolation, backup/retry counts, RLS, races
+class CountedRecordPages(base._Door):
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        base._open(cls, started=True)
+
+    def _set_roster_with_backup(self):
+        self._sign_in(APPROVER)
+        r = self.client.put(
+            "/api/console/oncall/roster",
+            json={"primary_ref": ONCALL_SEAT, "primary_endpoint": EP_ONCALL,
+                  "backup_ref": APPROVER, "backup_endpoint": EP_BACKUP})
+        self.client.cookies.clear()
+        self.assertEqual(r.status_code, 200, r.text)
+
+    def test_ack_stops_only_the_counted_pages_escalation_while_questions_stay_open(self):  # noqa: E501
+        """R12 A ack isolation: acknowledging the counted page stops ONLY
+        that page's escalation (no stale seal, no backup text, no manual
+        fallback); every individual record request keeps its own clock and
+        stays open for the shield seats."""
+        self._set_roster_with_backup()
+        rids = [self._asked(f"{WORDS} (ack-iso-{i})")[1] for i in range(6)]
+        for rid in rids:
+            self._age(rid, 241)
+        wire = base.FakeWire()
+        self._beat(AFTER_HOURS, wire)
+        [(page_id, item_count)] = self._q(
+            "SELECT page_id::text, item_count FROM spine.pages "
+            "WHERE tenant_id = %s AND subject_kind = 'record_request_unanswered' "
+            "  AND acked_at IS NULL "
+            "ORDER BY sent_at DESC, page_id DESC LIMIT 1", T1)
+        self.assertEqual(item_count, 6)
+        self.assertEqual(
+            len([b for ep, b, _ in wire.sent
+                 if ep == EP_ONCALL and f"(ref {page_id})" in b]), 1)
+        paging.acknowledge_page(
+            self.conn, tenant_id=T1, page_id=page_id, actor_ref=ONCALL_SEAT)
+        self._q(
+            "UPDATE spine.pages SET ack_deadline = now() - interval '5 mins' "
+            "WHERE tenant_id = %s AND page_id = %s", T1, page_id)
+        after_ack = base.FakeWire()
+        self._beat(AFTER_HOURS, after_ack)
+        self.assertEqual(
+            self._q("SELECT acked_by, stale_sealed_at FROM spine.pages "
+                    "WHERE tenant_id = %s AND page_id = %s", T1, page_id),
+            [(ONCALL_SEAT, None)])
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.page_deliveries "
+                    "WHERE tenant_id = %s AND page_id = %s", T1, page_id),
+            [(0,)])
+        self.assertEqual(
+            [s for s in after_ack.sent if page_id in s[1]], [])
+        # Every individual request stays open and answerable on its own clock.
+        open_rows = self._q(
+            "SELECT request_id::text, final_class, interim_class "
+            "FROM spine.record_requests "
+            "WHERE tenant_id = %s AND request_id = ANY(%s::uuid[])", T1, rids)
+        self.assertEqual(len(open_rows), 6)
+        for _rid, final_cls, interim_cls in open_rows:
+            self.assertIsNone(final_cls)
+            self.assertIsNone(interim_cls)
+        listed_ids = {i["request_id"] for i in self._list(BACKUP)["requests"]}
+        self.assertTrue(set(rids) <= listed_ids)
+        for rid in rids:
+            self.assertEqual(
+                self._answer(rid, "not_proved", BACKUP).status_code, 200)
+
+    def test_backup_escalation_and_retry_carry_the_exact_count_with_zero_pii(self):  # noqa: E501
+        """An ambiguous try 1, its try 2 retry, and an unacknowledged backup
+        escalation ALL carry the exact durable count from `spine.pages`, in
+        one text each, with DRAFT wording and zero PII (no question words, no
+        request UUIDs, no 8-hex refs, no salts)."""
+        self._set_roster_with_backup()
+        marker = "fictional-secret-phrase-z9q"
+        rids = [self._asked(f"{WORDS} ({marker}-{i})")[1] for i in range(4)]
+        for rid in rids:
+            self._age(rid, 241)
+        salts = dict(self._salts())
+        ambig = _AmbiguousWire()
+        self._beat(AFTER_HOURS, ambig)
+        [(page_id, item_count)] = self._q(
+            "SELECT page_id::text, item_count FROM spine.pages "
+            "WHERE tenant_id = %s AND subject_kind = 'record_request_unanswered' "
+            "  AND acked_at IS NULL "
+            "ORDER BY sent_at DESC, page_id DESC LIMIT 1", T1)
+        self.assertEqual(item_count, 4)
+        try1 = [b for ep, b, _ in ambig.sent
+                if ep == EP_ONCALL and f"(ref {page_id})" in b]
+        self.assertEqual(
+            try1,
+            [page_delivery.RECORD_REQUEST_COUNTED_BODY.format(
+                count_phrase="4 questions are", page_id=page_id)])
+        self.assertIn("DRAFT", try1[0])
+
+        # Try 2 retry reads durable item_count and carries the exact count.
+        retry_wire = base.FakeWire()
+        self._beat(AFTER_HOURS, retry_wire)
+        try2 = [b for ep, b, _ in retry_wire.sent
+                if ep == EP_ONCALL and f"(ref {page_id})" in b]
+        self.assertEqual(try2, try1)
+
+        # Stale escalation sends ONE counted backup text to backup seat.
+        self._q(
+            "UPDATE spine.pages SET ack_deadline = now() - interval '5 mins' "
+            "WHERE tenant_id = %s AND page_id = %s", T1, page_id)
+        backup_wire = base.FakeWire()
+        self._beat(AFTER_HOURS, backup_wire)
+        backup_texts = [b for ep, b, _ in backup_wire.sent
+                        if ep == EP_BACKUP and f"(ref {page_id})" in b]
+        self.assertEqual(
+            backup_texts,
+            [page_delivery.RECORD_REQUEST_COUNTED_BACKUP_BODY.format(
+                count_phrase="4 questions have", page_id=page_id)])
+        self.assertIn("DRAFT", backup_texts[0])
+
+        # Zero PII across primary, retry, and backup texts.
+        all_bodies = "\n".join(try1 + try2 + backup_texts)
+        self.assertNotIn(marker, all_bodies)
+        self.assertNotIn(WORDS, all_bodies)
+        for rid in rids:
+            self.assertNotIn(rid, all_bodies)
+            self.assertNotIn(uuid.UUID(rid).hex, all_bodies)
+            self.assertNotIn(record_requests.ref(rid), all_bodies)
+            salt = salts[rid]
+            if salt:
+                self.assertNotIn(salt.hex(), all_bodies)
+        # Clean up open requests & page so sibling tests in this class start clean.
+        paging.acknowledge_page(
+            self.conn, tenant_id=T1, page_id=page_id, actor_ref=APPROVER)
+        for rid in rids:
+            self.assertEqual(
+                self._answer(rid, "not_proved", BACKUP).status_code, 200)
+
+    def test_tenant_isolation_and_append_only_membership_guard(self):
+        """Campus T2's questions never mix into T1's counted page; RLS hides
+        T1's membership rows from T2 under `spine_app`; and the append-only
+        guard refuses UPDATE, DELETE, TRUNCATE, and non-record-request page
+        links even under `session_replication_role = replica`."""
+        t1_rids = [self._asked(f"{WORDS} (iso-t1-{i})")[1] for i in range(3)]
+        for rid in t1_rids:
+            self._age(rid, 241)
+
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.tenants (tenant_id, slug, display_name, "
+                "synthetic) VALUES (%s, 'ask-r12-two', 'Ask R12 Two College', "
+                "true) ON CONFLICT DO NOTHING", (T2,))
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T2,))
+            cur.execute(
+                "INSERT INTO spine.oncall_contacts (tenant_id, contact_ref, "
+                "channel) VALUES (%s, 't2-oncall', 'seam') "
+                "ON CONFLICT DO NOTHING", (T2,))
+        os.environ["SPINE_TENANT_ID"] = T2
+        try:
+            t2_rids = []
+            for i in range(2):
+                _, rid = record_requests.file_request(
+                    self.conn, tenant_id=T2,
+                    words=f"{WORDS} (iso-t2-{i})", tripwire=False)
+                t2_rids.append(rid)
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (T2,))
+                cur.execute(
+                    "UPDATE spine.record_requests "
+                    "SET created_at = created_at - interval '241 mins' "
+                    "WHERE tenant_id = %s AND request_id = ANY(%s::uuid[])",
+                    (T2, t2_rids))
+            record_requests.sweep(self.conn, tenant_id=T2)
+        finally:
+            os.environ["SPINE_TENANT_ID"] = T1
+            self.conn.execute("SELECT set_config('app.tenant_id', %s, false)",
+                              (T1,))
+
+        wire1 = base.FakeWire()
+        self._beat(AFTER_HOURS, wire1)
+        [(t1_page, t1_count)] = self._q(
+            "SELECT page_id::text, item_count FROM spine.pages "
+            "WHERE tenant_id = %s AND subject_kind = 'record_request_unanswered' "
+            "  AND acked_at IS NULL "
+            "ORDER BY sent_at DESC, page_id DESC LIMIT 1", T1)
+        self.assertEqual(t1_count, 3)
+
+        # Under spine_app with tenant T2, T1's page items are invisible (RLS).
+        with psycopg.connect(db_util.DSN) as app:
+            with app.cursor() as cur:
+                cur.execute("SET LOCAL ROLE spine_app")
+                cur.execute("SELECT set_config('app.tenant_id', %s, true)",
+                            (T2,))
+                cur.execute(
+                    "SELECT count(*) FROM spine.record_request_page_items")
+                self.assertEqual(cur.fetchone()[0], 0)
+            app.rollback()
+
+        # T2 sweeps independently and gets its own counted page of 2.
+        try:
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (T2,))
+            t2_out = paging.sweep_pages(
+                self.conn, tenant_id=T2, window_at=AFTER_HOURS)
+            self.assertEqual(t2_out["pages_sent"], 1)
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (T2,))
+                cur.execute(
+                    "SELECT item_count FROM spine.pages "
+                    "WHERE tenant_id = %s "
+                    "  AND subject_kind = 'record_request_unanswered'",
+                    (T2,))
+                self.assertEqual(cur.fetchall(), [(2,)])
+        finally:
+            self.conn.execute("SELECT set_config('app.tenant_id', %s, false)",
+                              (T1,))
+
+        # Guard refuses UPDATE, DELETE, TRUNCATE, and wrong subject_kind page
+        # links under both normal mode and session_replication_role = replica.
+        for replica in (False, True):
+            for sql, params in (
+                ("UPDATE spine.record_request_page_items SET page_id = page_id "
+                 "WHERE tenant_id = %s AND page_id = %s", (T1, t1_page)),
+                ("DELETE FROM spine.record_request_page_items "
+                 "WHERE tenant_id = %s AND page_id = %s", (T1, t1_page)),
+                ("TRUNCATE spine.record_request_page_items", ()),
+            ):
+                with psycopg.connect(db_util.DSN) as c:
+                    with c.cursor() as cur:
+                        cur.execute(
+                            "SELECT set_config('app.tenant_id', %s, false)",
+                            (T1,))
+                        if replica:
+                            cur.execute("SET session_replication_role = replica")
+                        with self.assertRaises(psycopg.errors.CheckViolation):
+                            cur.execute(sql, params)
+                    c.rollback()
+
+        # Inserting a membership item pointing to a non-record-request page
+        # or to a nonexistent / other-campus request_id is refused.
+        with psycopg.connect(db_util.DSN) as c:
+            with c.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (T1,))
+                with self.assertRaises(psycopg.errors.CheckViolation):
+                    cur.execute(
+                        "INSERT INTO spine.record_request_page_items "
+                        "(tenant_id, page_id, request_id) VALUES (%s, %s, %s)",
+                        (T1, t1_page, t2_rids[0]))
+            c.rollback()
+            with c.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (T1,))
+                cur.execute(
+                    "INSERT INTO spine.pages (tenant_id, subject_kind, "
+                    "subject_id, card_id, contact_ref, channel, ack_deadline) "
+                    "VALUES (%s, 'fold_quarantine', %s, NULL, %s, 'seam', "
+                    "now() + interval '30 mins') RETURNING page_id",
+                    (T1, str(uuid.uuid4()), ONCALL_SEAT))
+                (other_page,) = cur.fetchone()
+                _, fresh_rid = record_requests.file_request(
+                    self.conn, tenant_id=T1,
+                    words=f"{WORDS} (wrong-kind-link)", tripwire=False)
+                with self.assertRaises(psycopg.errors.CheckViolation):
+                    cur.execute(
+                        "INSERT INTO spine.record_request_page_items "
+                        "(tenant_id, page_id, request_id) VALUES (%s, %s, %s)",
+                        (T1, other_page, fresh_rid))
+            c.rollback()
+            self.assertEqual(
+                self._answer(fresh_rid, "not_proved", BACKUP).status_code, 200)
+
+        paging.acknowledge_page(
+            self.conn, tenant_id=T1, page_id=t1_page, actor_ref=ONCALL_SEAT)
+        for rid in t1_rids:
+            self.assertEqual(
+                self._answer(rid, "not_proved", BACKUP).status_code, 200)
+
+    def test_concurrent_beats_write_one_counted_page_with_no_double_paging(self):  # noqa: E501
+        """Two concurrent workers sweeping the same 8 due record requests on
+        separate connections produce strictly ONE counted page with count 8
+        and zero double-paged requests."""
+        rids = [self._asked(f"{WORDS} (concurrent-{i})")[1] for i in range(8)]
+        for rid in rids:
+            self._age(rid, 241)
+        record_requests.sweep(self.conn, tenant_id=T1)
+        before = _record_pages(self)
+        barrier = threading.Barrier(2)
+        results = []
+        errors = []
+
+        def worker_sweep():
+            c = psycopg.connect(db_util.DSN, autocommit=True)
+            try:
+                with c.cursor() as cur:
+                    cur.execute(
+                        "SELECT set_config('app.tenant_id', %s, false)", (T1,))
+                barrier.wait(timeout=10)
+                results.append(
+                    paging.sweep_pages(c, tenant_id=T1, window_at=AFTER_HOURS))
+            except Exception as exc:  # noqa: BLE001
+                errors.append(exc)
+            finally:
+                c.close()
+
+        threads = [threading.Thread(target=worker_sweep) for _ in range(2)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=30)
+        self.assertEqual(errors, [])
+        self.assertEqual(len(results), 2)
+        self.assertEqual(sum(r["pages_sent"] for r in results), 1)
+        self.assertEqual(_record_pages(self) - before, 1)
+        [(page_id, item_count)] = self._q(
+            "SELECT page_id::text, item_count FROM spine.pages "
+            "WHERE tenant_id = %s AND subject_kind = 'record_request_unanswered' "
+            "  AND acked_at IS NULL "
+            "ORDER BY sent_at DESC, page_id DESC LIMIT 1", T1)
+        self.assertEqual(item_count, 8)
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.record_request_page_items "
+                    "WHERE tenant_id = %s AND page_id = %s", T1, page_id),
+            [(8,)])
+        paging.acknowledge_page(
+            self.conn, tenant_id=T1, page_id=page_id, actor_ref=ONCALL_SEAT)
+        for rid in rids:
+            self.assertEqual(
+                self._answer(rid, "not_proved", BACKUP).status_code, 200)
 
 
 if __name__ == "__main__":

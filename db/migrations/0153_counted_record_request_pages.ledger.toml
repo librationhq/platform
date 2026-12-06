@@ -1,0 +1,9 @@
+# Issue #1522 (founder R12 A, 2 December 2026: "One counted text per round"):
+# 0153 adds nullable positive spine.pages.item_count and the append-only table
+# spine.record_request_page_items (one row per paged record request), its row
+# guard and its TRUNCATE guard (two ENABLE ALWAYS triggers, 0152's pair as
+# precedent), and its row-level security (one ENABLE). It removes, replaces,
+# widens, and grants nothing, so it declares no weakening and no widening.
+weakenings = []
+always_triggers = 2
+enable_rls = 1
