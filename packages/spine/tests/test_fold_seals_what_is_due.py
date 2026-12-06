@@ -2159,8 +2159,10 @@ def _eval_bool_expr(
     return bool(val) if val is not None else False
 
 
-def _search_path_first_schema(raw: str) -> str | None:
-    """Return the first concrete schema name from a `search_path` string."""
+def _search_path_all_schemas(raw: str) -> set[str]:
+    """Return all concrete non-`$user`, non-`spine` schema names from a
+    PostgreSQL `search_path` string."""
+    schemas: set[str] = set()
     i, n = 0, len(raw)
     while i < n:
         while i < n and raw[i] in " \t\n\r\f\v":
@@ -2169,8 +2171,8 @@ def _search_path_first_schema(raw: str) -> str | None:
             break
         if raw[i] == '"':
             val, i = _read_double_quoted(raw, i)
-            if val and val != "$user":
-                return val
+            if val and val not in ("$user", "spine"):
+                schemas.add(val)
             while i < n and raw[i] != ",":
                 i += 1
             if i < n and raw[i] == ",":
@@ -2180,23 +2182,24 @@ def _search_path_first_schema(raw: str) -> str | None:
             while j < n and raw[j] != ",":
                 j += 1
             part = raw[i:j].strip().translate(_ASCII_LOWER)
-            if part and part != "$user":
-                return part
+            if part and part not in ("$user", "spine"):
+                schemas.add(part)
             i = j + 1
-    return None
+    return schemas
 
 
 def _extract_set_config_calls(
     stmt: list[tuple[str, str]], env: dict[str, str] | None = None
-) -> list[tuple[bool, bool, bool, str | None]]:
+) -> list[tuple[bool, bool, bool, set[str]]]:
     """Find all `[pg_catalog.]set_config(...)` calls anywhere inside `stmt`
-    whose setting name evaluates to `'search_path'`, supporting casts,
-    variables, and positional/named (`=>`, `:=`) arguments. Returns
-    `(has_spine, is_local, can_clear_query, first_schema)` tuples in source
+    whose setting name evaluates to `'search_path'` (or is dynamic with a
+    dynamic/spine value), supporting casts, variables, and positional/named
+    (`=>`, `:=`) arguments. Returns
+    `(has_spine, is_local, can_clear_query, schemas)` tuples in source
     order. Fails closed when `is_local` cannot be evaluated: clearing defaults
     to `is_local=True` (never wipes `session_spine`); setting `spine` defaults
     to `is_local=False`."""
-    calls: list[tuple[bool, bool, bool, str | None]] = []
+    calls: list[tuple[bool, bool, bool, set[str]]] = []
     n = len(stmt)
     unconditional_head = bool(
         stmt and stmt[0] in (
@@ -2241,14 +2244,14 @@ def _extract_set_config_calls(
             if new_val is not None and not _search_path_includes_spine(new_val):
                 continue
             is_local = False if is_local_opt is None else is_local_opt
-            calls.append((True, is_local, False, None))
+            calls.append((True, is_local, False, set()))
             continue
         if new_val is None:
             is_local = False if is_local_opt is None else is_local_opt
-            calls.append((True, is_local, False, None))
+            calls.append((True, is_local, False, set()))
             continue
         has_spine = _search_path_includes_spine(new_val)
-        first_schema = _search_path_first_schema(new_val)
+        schemas = _search_path_all_schemas(new_val)
         if is_local_opt is None:
             is_local = not has_spine
         else:
@@ -2257,7 +2260,7 @@ def _extract_set_config_calls(
         can_clear_query = unconditional_head and not any(
             tok in _CONDITIONAL_QUERY_KEYWORDS for tok in outside
         )
-        calls.append((has_spine, is_local, can_clear_query, first_schema))
+        calls.append((has_spine, is_local, can_clear_query, schemas))
     return calls
 
 
@@ -2516,12 +2519,13 @@ def _strip_explain_prefix(
 class _TxState:
     """Conservative may-contain-`spine` lattice tracking `search_path` (session
     and `LOCAL`), transactions, `AND CHAIN`, `SAVEPOINT`/`RELEASE`/`ROLLBACK
-    TO`, prepared statements, and non-`spine` schemas defining
-    `eh_episode_guard` (for `ALTER SCHEMA ... RENAME TO spine`)."""
+    TO`, prepared statements, conservative `may_active_schemas`, and non-`spine`
+    schemas defining `eh_episode_guard` (for `ALTER SCHEMA ... RENAME TO
+    spine`)."""
 
     __slots__ = ("session_spine", "saved_session_spine", "in_tx",
-                 "local_spine", "savepoints", "atomic_depth",
-                 "prepared", "guard_schemas", "active_schema")
+                 "local_spine", "savepoints", "atomic_states",
+                 "prepared", "guard_schemas", "may_active_schemas")
 
     def __init__(self) -> None:
         self.session_spine: bool = False
@@ -2529,15 +2533,25 @@ class _TxState:
         self.in_tx: bool = False
         self.local_spine: bool | None = None
         self.savepoints: list[tuple[str, bool, bool | None]] = []
-        self.atomic_depth: int = 0
+        self.atomic_states: list[_TxState] = []
         self.prepared: dict[str, list[tuple[str, str]]] = {}
         self.guard_schemas: set[str] = set()
-        self.active_schema: str = "public"
+        self.may_active_schemas: set[str] = {"public"}
 
     @property
     def spine_on_path(self) -> bool:
         return (self.session_spine if self.local_spine is None
                 else self.local_spine)
+
+    def fork_for_routine(self, *, attr_has_spine: bool) -> "_TxState":
+        child = _TxState()
+        child.session_spine = attr_has_spine
+        child.saved_session_spine = attr_has_spine
+        child.in_tx = True
+        child.prepared = self.prepared
+        child.guard_schemas = self.guard_schemas
+        child.may_active_schemas = self.may_active_schemas
+        return child
 
     def set_path(
         self,
@@ -2545,10 +2559,12 @@ class _TxState:
         *,
         is_local: bool,
         allow_clear: bool = True,
-        first_schema: str | None = None,
+        schemas: set[str] | None = None,
     ) -> None:
-        if first_schema is not None and first_schema != "spine":
-            self.active_schema = first_schema
+        if schemas:
+            self.may_active_schemas.update(
+                s for s in schemas if s and s not in ("$user", "spine")
+            )
         if not has_spine and not allow_clear:
             return
         if is_local:
@@ -2599,15 +2615,365 @@ class _TxState:
                 return
 
 
-def _tokens_mention(
-    tokens: list[tuple[str, str]], needles: tuple[str, ...]
+_SAFE_DDL_PREFIXES = frozenset({
+    (("IDENT", "alter"), ("IDENT", "table")),
+    (("IDENT", "create"), ("IDENT", "trigger")),
+    (("IDENT", "create"), ("IDENT", "policy")),
+    (("IDENT", "comment"), ("IDENT", "on")),
+})
+_FORBIDDEN_ALLOWLIST_WORDS = frozenset({
+    "set_config", "search_path", "eh_episode_guard",
+    "function", "procedure", "routine", "schema", "execute", "do",
+})
+_ROUTINE_OPT_KEYWORDS = frozenset({
+    "as", "language", "immutable", "stable", "volatile", "strict", "called",
+    "returns", "security", "parallel", "cost", "rows", "support", "leakproof",
+    "not", "set", "begin", "return", "window", "transform", "external",
+})
+
+
+def _parse_format_specs(fmt: str) -> list[tuple[str, int]] | None:
+    """Parse PostgreSQL `format()` placeholders from `fmt`, returning
+    `(spec_char, arg_idx)` pairs. Rejects indirect `*` width or unknown
+    specifiers."""
+    specs: list[tuple[str, int]] = []
+    i, n = 0, len(fmt)
+    next_arg = 0
+    while i < n:
+        if fmt[i] != "%":
+            i += 1
+            continue
+        if i + 1 < n and fmt[i + 1] == "%":
+            i += 2
+            continue
+        j = i + 1
+        arg_pos: int | None = None
+        pos_start = j
+        while j < n and "0" <= fmt[j] <= "9":
+            j += 1
+        if j > pos_start and j < n and fmt[j] == "$":
+            arg_pos = int(fmt[pos_start:j]) - 1
+            j += 1
+        else:
+            j = pos_start
+        while j < n and fmt[j] == "-":
+            j += 1
+        if j < n and fmt[j] == "*":
+            return None
+        while j < n and "0" <= fmt[j] <= "9":
+            j += 1
+        if j >= n or fmt[j] not in ("s", "I", "L"):
+            return None
+        if arg_pos is not None:
+            arg_idx = arg_pos
+        else:
+            arg_idx = next_arg
+            next_arg += 1
+        if arg_idx < 0:
+            return None
+        specs.append((fmt[j], arg_idx))
+        i = j + 1
+    return specs
+
+
+def _is_safe_trigger_action_rhs(
+    rhs: list[tuple[str, str]], var_name: str
 ) -> bool:
-    for kind, val in tokens:
-        if kind in ("IDENT", "QIDENT", "STRING"):
+    """Whether `rhs` only builds comma-separated `ENABLE ALWAYS TRIGGER %I`
+    clauses (as in migration 0135's `actions` variable)."""
+    if not rhs:
+        return False
+    for part in _split_top_level(rhs, ("CONCAT", "||")):
+        unwrapped = _unwrap_cast(part)
+        if not unwrapped:
+            return False
+        if len(unwrapped) == 1 and unwrapped[0][0] in ("IDENT", "QIDENT") and unwrapped[0][1] == var_name:
+            continue
+        if len(unwrapped) == 1 and unwrapped[0][0] == "STRING":
+            if all(ch in " ,\t\n\r" for ch in unwrapped[0][1]):
+                continue
+            return False
+        parsed = _parse_qualified_name(unwrapped, 0)
+        if (parsed is not None
+                and parsed[0] in (None, "pg_catalog")
+                and parsed[1] == "format"
+                and parsed[2] + 1 < len(unwrapped)
+                and unwrapped[parsed[2]] == ("LPAREN", "(")
+                and unwrapped[-1] == ("RPAREN", ")")):
+            raw_args = _split_top_level_brackets(
+                unwrapped[parsed[2] + 1:-1], ("COMMA", ","))
+            if not raw_args:
+                return False
+            fmt_str = _eval_string_expr(raw_args[0])
+            if fmt_str is None:
+                return False
+            ftoks = _sql_tokens(fmt_str)
+            if any(t == ("SEMI", ";") for t in ftoks):
+                return False
+            if ftoks[:3] != [("IDENT", "enable"), ("IDENT", "always"), ("IDENT", "trigger")]:
+                return False
+            specs = _parse_format_specs(fmt_str)
+            if specs is None or any(sp != "I" for sp, _ in specs):
+                return False
+            continue
+        return False
+    return True
+
+
+def _collect_block_proven_vars(
+    stmts: list[list[tuple[str, str]]]
+) -> tuple[set[str], set[str]]:
+    """Collect (safe_action_vars, regclass_fields) provably safe for `%s`
+    substitution inside allowlisted `EXECUTE format(...)` calls."""
+    declared_vars: set[str] = set()
+    safe_candidates: dict[str, bool] = {}
+    disqualified: set[str] = set()
+    regclass_fields: set[str] = set()
+    disqualified_fields: set[str] = set()
+    in_declare = False
+
+    def record_assign(var: str, rhs: list[tuple[str, str]]) -> None:
+        if _is_safe_trigger_action_rhs(rhs, var):
+            safe_candidates.setdefault(var, True)
+        else:
+            disqualified.add(var)
+
+    for raw_stmt in stmts:
+        if not raw_stmt:
+            continue
+        headers, stmt, _, saw_begin = _strip_plpgsql_prefixes(raw_stmt)
+        if saw_begin:
+            in_declare = False
+        for hdr in headers:
+            if (len(hdr) >= 4 and hdr[0][0] in ("IDENT", "QIDENT")
+                    and hdr[1] == ("IDENT", "in")
+                    and hdr[2] == ("IDENT", "select")):
+                rec_name = hdr[0][1]
+                disqualified.add(rec_name)
+                depth = 0
+                from_idx = len(hdr)
+                for k in range(3, len(hdr)):
+                    if hdr[k] == ("LPAREN", "("):
+                        depth += 1
+                    elif hdr[k] == ("RPAREN", ")"):
+                        depth = max(0, depth - 1)
+                    elif depth == 0 and hdr[k] == ("IDENT", "from"):
+                        from_idx = k
+                        break
+                sel_list = hdr[3:from_idx]
+                for k in range(len(sel_list) - 3):
+                    if (sel_list[k] == ("CAST", "::")
+                            and sel_list[k + 1] == ("IDENT", "regclass")
+                            and sel_list[k + 2] == ("IDENT", "as")
+                            and sel_list[k + 3][0] in ("IDENT", "QIDENT")):
+                        regclass_fields.add(f"{rec_name}.{sel_list[k + 3][1]}")
+        if not stmt:
+            continue
+        if stmt[0] == ("IDENT", "declare") and len(stmt) >= 2:
+            in_declare = True
+            decl = stmt[1:]
+            if decl and decl[0][0] in ("IDENT", "QIDENT"):
+                vname = decl[0][1]
+                declared_vars.add(vname)
+                for k in range(1, len(decl)):
+                    if decl[k] in (("ASSIGN", ":="), ("EQ", "="), ("IDENT", "default")):
+                        record_assign(vname, decl[k + 1:])
+                        break
+            continue
+        if in_declare and stmt[0][0] in ("IDENT", "QIDENT"):
+            vname = stmt[0][1]
+            declared_vars.add(vname)
+            for k in range(1, len(stmt)):
+                if stmt[k] in (("ASSIGN", ":="), ("EQ", "="), ("IDENT", "default")):
+                    record_assign(vname, stmt[k + 1:])
+                    break
+            continue
+        if (len(stmt) >= 5 and stmt[0][0] in ("IDENT", "QIDENT")
+                and stmt[1] == ("DOT", ".")
+                and stmt[2][0] in ("IDENT", "QIDENT")
+                and stmt[3] in (("ASSIGN", ":="), ("EQ", "="))):
+            disqualified_fields.add(f"{stmt[0][1]}.{stmt[2][1]}")
+            continue
+        if (len(stmt) >= 3 and stmt[0][0] in ("IDENT", "QIDENT")
+                and stmt[1] in (("ASSIGN", ":="), ("EQ", "="))):
+            record_assign(stmt[0][1], stmt[2:])
+            continue
+        sdepth = 0
+        for k, tok in enumerate(stmt):
+            if tok == ("LPAREN", "("):
+                sdepth += 1
+            elif tok == ("RPAREN", ")"):
+                sdepth = max(0, sdepth - 1)
+            elif sdepth == 0 and tok == ("IDENT", "into"):
+                for t in stmt[k + 1:]:
+                    if t[0] in ("IDENT", "QIDENT"):
+                        disqualified.add(t[1])
+                break
+
+    safe_vars = {
+        v for v, ok in safe_candidates.items()
+        if ok and v in declared_vars and v not in disqualified
+    }
+    return safe_vars, regclass_fields - disqualified_fields
+
+
+def _is_allowlisted_safe_execute(
+    expr_tokens: list[tuple[str, str]],
+    *,
+    do_env: dict[str, str],
+    safe_vars: set[str],
+    regclass_fields: set[str],
+) -> bool:
+    """Strict allowlist for dynamic `EXECUTE [pg_catalog.]format(...)` that
+    cannot be resolved statically. Permits ONLY single-statement (no `;`)
+    non-function/non-path DDL (`ALTER TABLE`, `CREATE TRIGGER`,
+    `CREATE POLICY`, `GRANT`, `REVOKE`, `COMMENT ON`) or read-only
+    `SELECT 1 FROM <::regclass> WHERE ...` whose placeholders are `%I`/`%L`
+    (or `%s` strictly bound to a proven-safe variable or `::regclass` field)."""
+    unwrapped = _unwrap_cast(expr_tokens)
+    if not unwrapped:
+        return False
+    parsed = _parse_qualified_name(unwrapped, 0)
+    if (parsed is None
+            or parsed[0] not in (None, "pg_catalog")
+            or parsed[1] != "format"
+            or parsed[2] + 1 >= len(unwrapped)
+            or unwrapped[parsed[2]] != ("LPAREN", "(")
+            or unwrapped[-1] != ("RPAREN", ")")):
+        return False
+    raw_args = _split_top_level_brackets(
+        unwrapped[parsed[2] + 1:-1], ("COMMA", ","))
+    if not raw_args:
+        return False
+    fmt_str = _eval_string_expr(raw_args[0], env=do_env)
+    if fmt_str is None:
+        return False
+    fmt_tokens = _sql_tokens(fmt_str)
+    if not fmt_tokens or any(t == ("SEMI", ";") for t in fmt_tokens):
+        return False
+    for kind, val in fmt_tokens:
+        if kind in ("IDENT", "QIDENT") and val.translate(_ASCII_LOWER) in _FORBIDDEN_ALLOWLIST_WORDS:
+            return False
+        if kind == "STRING":
             low = val.translate(_ASCII_LOWER)
-            if any(needle in low for needle in needles):
-                return True
+            if any(w in low for w in ("set_config", "search_path", "eh_episode_guard")):
+                return False
+    specs = _parse_format_specs(fmt_str)
+    if specs is None:
+        return False
+    fmt_args = raw_args[1:]
+
+    is_safe_ddl = (
+        (len(fmt_tokens) >= 2 and tuple(fmt_tokens[:2]) in _SAFE_DDL_PREFIXES)
+        or fmt_tokens[0] in (("IDENT", "grant"), ("IDENT", "revoke"))
+    )
+    if is_safe_ddl:
+        for sp, arg_idx in specs:
+            if sp in ("I", "L"):
+                continue
+            if (sp == "s" and 0 <= arg_idx < len(fmt_args)
+                    and len(fmt_args[arg_idx]) == 1
+                    and fmt_args[arg_idx][0][0] in ("IDENT", "QIDENT")
+                    and fmt_args[arg_idx][0][1] in safe_vars):
+                continue
+            return False
+        return True
+
+    is_safe_select = (
+        len(fmt_tokens) >= 3
+        and fmt_tokens[:3] == [("IDENT", "select"), ("OTHER", "1"), ("IDENT", "from")]
+        and not any(
+            t in (("IDENT", "create"), ("IDENT", "alter"), ("IDENT", "drop"),
+                  ("IDENT", "into"))
+            for t in fmt_tokens
+        )
+    )
+    if is_safe_select:
+        for sp, arg_idx in specs:
+            if sp in ("I", "L"):
+                continue
+            if sp == "s" and 0 <= arg_idx < len(fmt_args):
+                arg = fmt_args[arg_idx]
+                if (len(arg) == 3 and arg[0][0] in ("IDENT", "QIDENT")
+                        and arg[1] == ("DOT", ".")
+                        and arg[2][0] in ("IDENT", "QIDENT")
+                        and f"{arg[0][1]}.{arg[2][1]}" in regclass_fields):
+                    continue
+            return False
+        return True
+
     return False
+
+
+def _extract_routine_details(
+    stmt: list[tuple[str, str]]
+) -> tuple[bool, bool, bool, str | None, int | None, int | None]:
+    """Inspect a `CREATE [OR REPLACE] FUNCTION|PROCEDURE` statement and return
+    `(is_plpgsql, has_set_sp_attr, attr_has_spine, as_body_sql,
+    open_atomic_idx, return_expr_idx)`."""
+    is_plpgsql = False
+    has_set_sp_attr = False
+    attr_has_spine = False
+    as_body_sql: str | None = None
+    open_atomic_idx: int | None = None
+    return_expr_idx: int | None = None
+    depth = 0
+    n = len(stmt)
+    k = 0
+    while k < n:
+        tok = stmt[k]
+        if tok == ("LPAREN", "("):
+            depth += 1
+            k += 1
+            continue
+        if tok == ("RPAREN", ")"):
+            depth = max(0, depth - 1)
+            k += 1
+            continue
+        if depth > 0:
+            k += 1
+            continue
+        if tok == ("IDENT", "language") and k + 1 < n:
+            if stmt[k + 1][0] in ("IDENT", "QIDENT", "STRING"):
+                is_plpgsql = stmt[k + 1][1].translate(_ASCII_LOWER) == "plpgsql"
+                k += 2
+                continue
+        if (tok == ("IDENT", "set") and k + 2 < n
+                and _is_name(stmt[k + 1], "search_path")
+                and stmt[k + 2] in (("EQ", "="), ("IDENT", "to"))):
+            has_set_sp_attr = True
+            j = k + 3
+            while j < n:
+                if stmt[j] == ("LPAREN", "("):
+                    break
+                if stmt[j][0] == "IDENT" and stmt[j][1] in _ROUTINE_OPT_KEYWORDS:
+                    break
+                if ((stmt[j][0] in ("IDENT", "QIDENT") and stmt[j][1] == "spine")
+                        or (stmt[j][0] == "STRING"
+                            and _search_path_includes_spine(stmt[j][1]))):
+                    attr_has_spine = True
+                j += 1
+            k = j
+            continue
+        if (tok == ("IDENT", "as") and k + 1 < n and stmt[k + 1][0] == "STRING"
+                and as_body_sql is None):
+            # Skip C shared-library bindings: AS 'obj_file', 'link_symbol'
+            if not (k + 3 < n and stmt[k + 2] == ("COMMA", ",")
+                    and stmt[k + 3][0] == "STRING"):
+                as_body_sql = stmt[k + 1][1]
+            k += 2
+            continue
+        if (tok == ("IDENT", "begin") and k + 1 < n
+                and stmt[k + 1] == ("IDENT", "atomic")):
+            if not (k + 2 < n and stmt[k + 2] == ("IDENT", "end")):
+                open_atomic_idx = k + 2
+            break
+        if tok == ("IDENT", "return") and return_expr_idx is None:
+            return_expr_idx = k + 1
+            break
+        k += 1
+    return (is_plpgsql, has_set_sp_attr, attr_has_spine,
+            as_body_sql, open_atomic_idx, return_expr_idx)
 
 
 def _scan_dynamic_execute(
@@ -2615,13 +2981,15 @@ def _scan_dynamic_execute(
     state: _TxState,
     *,
     do_env: dict[str, str],
-    do_tokens: list[tuple[str, str]],
+    safe_vars: set[str],
+    regclass_fields: set[str],
     allow_clear: bool,
     depth: int,
 ) -> int:
     """Evaluate and scan a PL/pgSQL `EXECUTE <expr> [INTO ...] [USING ...]`
-    clause, failing conservatively when dynamic SQL cannot be resolved
-    statically."""
+    clause. Fails closed unconditionally (`count += 1` and `session_spine =
+    True`) whenever dynamic SQL cannot be resolved statically, except for
+    explicitly allowlisted single-statement `format(...)` patterns."""
     end_expr = len(stmt_tail)
     using_idx: int | None = None
     using_end = len(stmt_tail)
@@ -2638,12 +3006,12 @@ def _scan_dynamic_execute(
                 using_idx = k + 1
             elif using_idx is not None and using_end == len(stmt_tail):
                 using_end = k
-    for has_spine, is_local, _, first_schema in _extract_set_config_calls(
+    for has_spine, is_local, _, schemas in _extract_set_config_calls(
         stmt_tail, env=do_env
     ):
         state.set_path(
             has_spine, is_local=is_local, allow_clear=False,
-            first_schema=first_schema,
+            schemas=schemas,
         )
     using_args: list[list[tuple[str, str]]] = []
     if using_idx is not None:
@@ -2654,22 +3022,22 @@ def _scan_dynamic_execute(
                 using_args.append([("STRING", sv)])
             else:
                 using_args.append(ua)
-    dyn_sql = _eval_string_expr(stmt_tail[:end_expr], env=do_env)
+    expr_tokens = stmt_tail[:end_expr]
+    dyn_sql = _eval_string_expr(expr_tokens, env=do_env)
     if dyn_sql is not None:
         dyn_tokens = _subst_dollar_params(_sql_tokens(dyn_sql), using_args)
         return _scan_token_stmts(
             _split_statements(dyn_tokens), state,
             in_do=False, allow_clear=allow_clear, depth=depth + 1,
         )
-    # Conservative fail-closed fallback for unresolved dynamic EXECUTE
-    count = 0
-    if (_tokens_mention(stmt_tail, ("eh_episode_guard",))
-            or _tokens_mention(do_tokens, ("eh_episode_guard",))):
-        count += 1
-    if (_tokens_mention(stmt_tail, ("set_config", "search_path"))
-            or _tokens_mention(do_tokens, ("set_config", "search_path"))):
-        state.set_path(True, is_local=False)
-    return count
+    if _is_allowlisted_safe_execute(
+        expr_tokens, do_env=do_env,
+        safe_vars=safe_vars, regclass_fields=regclass_fields,
+    ):
+        return 0
+    # Unconditional fail-closed on unresolved dynamic EXECUTE
+    state.set_path(True, is_local=False)
+    return 1
 
 
 def _scan_token_stmts(
@@ -2679,23 +3047,32 @@ def _scan_token_stmts(
     in_do: bool = False,
     implicit_tx: bool = False,
     allow_clear: bool = True,
-    do_tokens: list[tuple[str, str]] | None = None,
+    in_atomic_body: bool = False,
     depth: int = 0,
 ) -> int:
     if depth > 8:
-        return 0
+        state.set_path(True, is_local=False)
+        return 1
     count = 0
     cond_depth = 0
     in_declare = False
     seen_body = False
     do_env: dict[str, str] = {}
-    enclosing_tokens = do_tokens or []
+    safe_vars, regclass_fields = (
+        _collect_block_proven_vars(stmts) if in_do else (set(), set())
+    )
     for stmt in stmts:
         if not stmt:
             continue
-        if state.atomic_depth > 0:
+        if state.atomic_states and not in_atomic_body:
             if stmt[0] == ("IDENT", "end"):
-                state.atomic_depth -= 1
+                state.atomic_states.pop()
+            else:
+                count += _scan_token_stmts(
+                    [stmt], state.atomic_states[-1],
+                    in_do=False, allow_clear=False,
+                    in_atomic_body=True, depth=depth + 1,
+                )
             continue
         if in_do:
             headers, stmt, opened_cond, saw_begin = _strip_plpgsql_prefixes(stmt)
@@ -2704,12 +3081,12 @@ def _scan_token_stmts(
                 seen_body = True
             cond_depth += opened_cond
             for hdr in headers:
-                for has_spine, is_local, _, first_schema in _extract_set_config_calls(
+                for has_spine, is_local, _, schemas in _extract_set_config_calls(
                     hdr, env=do_env
                 ):
                     state.set_path(
                         has_spine, is_local=is_local, allow_clear=False,
-                        first_schema=first_schema,
+                        schemas=schemas,
                     )
                 hdepth = 0
                 for k in range(len(hdr) - 1):
@@ -2721,7 +3098,9 @@ def _scan_token_stmts(
                           and hdr[k + 1] == ("IDENT", "execute")):
                         count += _scan_dynamic_execute(
                             hdr[k + 2:], state,
-                            do_env=do_env, do_tokens=enclosing_tokens,
+                            do_env=do_env,
+                            safe_vars=safe_vars,
+                            regclass_fields=regclass_fields,
                             allow_clear=False, depth=depth,
                         )
                         break
@@ -2748,12 +3127,12 @@ def _scan_token_stmts(
                                 if val is not None:
                                     do_env[var_name] = val
                                 break
-                for has_spine, is_local, _, first_schema in _extract_set_config_calls(
+                for has_spine, is_local, _, schemas in _extract_set_config_calls(
                     stmt, env=do_env
                 ):
                     state.set_path(
                         has_spine, is_local=is_local, allow_clear=False,
-                        first_schema=first_schema,
+                        schemas=schemas,
                     )
                 continue
             if in_declare and stmt[0][0] in ("IDENT", "QIDENT"):
@@ -2768,12 +3147,12 @@ def _scan_token_stmts(
                             if val is not None:
                                 do_env[var_name] = val
                             break
-                for has_spine, is_local, _, first_schema in _extract_set_config_calls(
+                for has_spine, is_local, _, schemas in _extract_set_config_calls(
                     stmt, env=do_env
                 ):
                     state.set_path(
                         has_spine, is_local=is_local, allow_clear=False,
-                        first_schema=first_schema,
+                        schemas=schemas,
                     )
                 continue
             if (len(stmt) >= 3 and stmt[0][0] in ("IDENT", "QIDENT")
@@ -2807,7 +3186,11 @@ def _scan_token_stmts(
                             and stmt[var_idx][1] not in (
                                 "temp", "temporary", "unlogged", "table")):
                         var_name = stmt[var_idx][1]
-                        if cond_depth > 0:
+                        # Multi-target SELECT a, b INTO x, y -> pop targets (fail closed)
+                        has_multi = any(
+                            t == ("COMMA", ",") for t in stmt[var_idx + 1:]
+                        )
+                        if cond_depth > 0 or has_multi:
                             do_env.pop(var_name, None)
                         else:
                             val = _eval_string_expr(stmt[1:into_idx], env=do_env)
@@ -2844,6 +3227,11 @@ def _scan_token_stmts(
                     state.release(stmt[r_idx][1])
                 continue
             if first == ("IDENT", "declare"):
+                for has_spine, is_local, _, schemas in _extract_set_config_calls(stmt):
+                    state.set_path(
+                        has_spine, is_local=is_local, allow_clear=False,
+                        schemas=schemas,
+                    )
                 continue
             if first == ("IDENT", "deallocate"):
                 d_idx = 1
@@ -2902,12 +3290,12 @@ def _scan_token_stmts(
                     in_do=False, allow_clear=False, depth=depth + 1,
                 )
                 continue
-            for has_spine, is_local, _, first_schema in _extract_set_config_calls(
+            for has_spine, is_local, _, schemas in _extract_set_config_calls(
                 stmt, env=do_env if in_do else None
             ):
                 state.set_path(
                     has_spine, is_local=is_local, allow_clear=False,
-                    first_schema=first_schema,
+                    schemas=schemas,
                 )
             continue
 
@@ -2945,7 +3333,7 @@ def _scan_token_stmts(
             if _is_name(stmt[1], "search_path") or stmt[1] == ("IDENT", "all"):
                 state.set_path(
                     False, is_local=False, allow_clear=can_clear,
-                    first_schema="public",
+                    schemas={"public"},
                 )
             continue
 
@@ -2960,10 +3348,10 @@ def _scan_token_stmts(
                     and _is_name(stmt[idx], "search_path")
                     and stmt[idx + 1] in (("EQ", "="), ("IDENT", "to"))):
                 rhs = stmt[idx + 2:]
-                first_schema: str | None = None
+                schemas: set[str] = set()
                 if rhs == [("IDENT", "default")]:
                     has_spine = False
-                    first_schema = "public"
+                    schemas.add("public")
                 else:
                     has_spine = any(
                         (tok[0] in ("IDENT", "QIDENT") and tok[1] == "spine")
@@ -2972,32 +3360,30 @@ def _scan_token_stmts(
                         for tok in rhs
                     )
                     for tok in rhs:
-                        if tok[0] in ("IDENT", "QIDENT") and tok[1] != "$user":
-                            first_schema = tok[1]
-                            break
-                        if tok[0] == "STRING":
-                            first_schema = _search_path_first_schema(tok[1])
-                            if first_schema is not None:
-                                break
+                        if tok[0] in ("IDENT", "QIDENT") and tok[1] not in ("$user", "spine"):
+                            schemas.add(tok[1])
+                        elif tok[0] == "STRING":
+                            schemas.update(_search_path_all_schemas(tok[1]))
                 state.set_path(
                     has_spine, is_local=is_local, allow_clear=can_clear,
-                    first_schema=first_schema,
+                    schemas=schemas,
                 )
                 continue
             if idx + 1 < len(stmt) and stmt[idx] == ("IDENT", "schema"):
                 target = stmt[idx + 1]
-                first_schema = None
+                schemas = set()
                 if target[0] == "STRING":
                     has_spine = _search_path_includes_spine(target[1])
-                    first_schema = _search_path_first_schema(target[1])
+                    schemas.update(_search_path_all_schemas(target[1]))
                 elif target[0] in ("IDENT", "QIDENT"):
                     has_spine = target[1] == "spine"
-                    first_schema = target[1]
+                    if target[1] not in ("$user", "spine"):
+                        schemas.add(target[1])
                 else:
                     has_spine = False
                 state.set_path(
                     has_spine, is_local=is_local, allow_clear=can_clear,
-                    first_schema=first_schema,
+                    schemas=schemas,
                 )
                 continue
 
@@ -3016,7 +3402,6 @@ def _scan_token_stmts(
                     _split_statements(body_tokens), state,
                     in_do=True, implicit_tx=started_tx,
                     allow_clear=can_clear and not has_early_exit,
-                    do_tokens=body_tokens,
                     depth=depth + 1,
                 )
                 if started_tx:
@@ -3026,7 +3411,9 @@ def _scan_token_stmts(
         if in_do and first == ("IDENT", "execute"):
             count += _scan_dynamic_execute(
                 stmt[1:], state,
-                do_env=do_env, do_tokens=enclosing_tokens,
+                do_env=do_env,
+                safe_vars=safe_vars,
+                regclass_fields=regclass_fields,
                 allow_clear=can_clear, depth=depth,
             )
             continue
@@ -3041,16 +3428,18 @@ def _scan_token_stmts(
                 if stmt[for_idx + 1] == ("IDENT", "execute"):
                     count += _scan_dynamic_execute(
                         stmt[for_idx + 2:], state,
-                        do_env=do_env, do_tokens=enclosing_tokens,
+                        do_env=do_env,
+                        safe_vars=safe_vars,
+                        regclass_fields=regclass_fields,
                         allow_clear=False, depth=depth,
                     )
                 else:
-                    for has_spine, is_local, _, first_schema in _extract_set_config_calls(
+                    for has_spine, is_local, _, schemas in _extract_set_config_calls(
                         stmt[for_idx + 1:], env=do_env
                     ):
                         state.set_path(
                             has_spine, is_local=is_local, allow_clear=False,
-                            first_schema=first_schema,
+                            schemas=schemas,
                         )
             continue
 
@@ -3063,8 +3452,6 @@ def _scan_token_stmts(
                     and stmt[1] in (("IDENT", "function"),
                                     ("IDENT", "procedure")))
             )
-            if is_routine_create and _has_open_begin_atomic(stmt):
-                state.atomic_depth += 1
             if (len(stmt) > 3
                     and stmt[1] == ("IDENT", "or")
                     and stmt[2] == ("IDENT", "replace")
@@ -3083,10 +3470,42 @@ def _scan_token_stmts(
                             and name == "eh_episode_guard"):
                         if schema == "spine" or (schema is None and spine_on_path):
                             count += 1
+                        elif schema is not None:
+                            state.guard_schemas.add(schema)
                         else:
-                            state.guard_schemas.add(
-                                schema if schema is not None else state.active_schema
-                            )
+                            state.guard_schemas.update(state.may_active_schemas)
+            if is_routine_create:
+                (is_plpgsql, has_set_sp_attr, attr_has_spine,
+                 as_body_sql, open_atomic_idx, return_expr_idx) = (
+                    _extract_routine_details(stmt)
+                )
+                body_state = (
+                    state.fork_for_routine(attr_has_spine=attr_has_spine)
+                    if has_set_sp_attr else state
+                )
+                if as_body_sql is not None:
+                    body_tokens = _sql_tokens(as_body_sql)
+                    count += _scan_token_stmts(
+                        _split_statements(body_tokens), body_state,
+                        in_do=is_plpgsql, allow_clear=False, depth=depth + 1,
+                    )
+                elif open_atomic_idx is not None:
+                    state.atomic_states.append(body_state)
+                    first_inner = stmt[open_atomic_idx:]
+                    if first_inner:
+                        count += _scan_token_stmts(
+                            [first_inner], body_state,
+                            in_do=False, allow_clear=False,
+                            in_atomic_body=True, depth=depth + 1,
+                        )
+                elif return_expr_idx is not None:
+                    for has_spine, is_local, _, schemas in _extract_set_config_calls(
+                        stmt[return_expr_idx:]
+                    ):
+                        body_state.set_path(
+                            has_spine, is_local=is_local, allow_clear=False,
+                            schemas=schemas,
+                        )
             else:
                 as_query = _extract_create_as_query(stmt)
                 if as_query is not None:
@@ -3096,7 +3515,7 @@ def _scan_token_stmts(
                             in_do=False, allow_clear=can_clear, depth=depth + 1,
                         )
                     else:
-                        for has_spine, is_local, can_clear_q, first_schema in (
+                        for has_spine, is_local, can_clear_q, schemas in (
                             _extract_set_config_calls(
                                 as_query, env=do_env if in_do else None
                             )
@@ -3104,7 +3523,7 @@ def _scan_token_stmts(
                             state.set_path(
                                 has_spine, is_local=is_local,
                                 allow_clear=can_clear and can_clear_q,
-                                first_schema=first_schema,
+                                schemas=schemas,
                             )
             continue
 
@@ -3129,10 +3548,10 @@ def _scan_token_stmts(
                             and _is_name(stmt[idx + 2], "eh_episode_guard")):
                         if schema == "spine" or (schema is None and spine_on_path):
                             count += 1
+                        elif schema is not None:
+                            state.guard_schemas.add(schema)
                         else:
-                            state.guard_schemas.add(
-                                schema if schema is not None else state.active_schema
-                            )
+                            state.guard_schemas.update(state.may_active_schemas)
                     elif (idx + 2 < len(stmt)
                           and stmt[idx] == ("IDENT", "set")
                           and stmt[idx + 1] == ("IDENT", "schema")
@@ -3141,11 +3560,11 @@ def _scan_token_stmts(
                             count += 1
                         elif stmt[idx + 2][0] in ("IDENT", "QIDENT"):
                             state.guard_schemas.add(stmt[idx + 2][1])
-            elif (len(stmt) >= 5 and stmt[1] == ("IDENT", "schema")
+            elif (len(stmt) >= 6 and stmt[1] == ("IDENT", "schema")
                   and stmt[2][0] in ("IDENT", "QIDENT")
                   and stmt[3] == ("IDENT", "rename")
                   and stmt[4] == ("IDENT", "to")
-                  and len(stmt) >= 6 and stmt[5][0] in ("IDENT", "QIDENT")):
+                  and stmt[5][0] in ("IDENT", "QIDENT")):
                 old_schema = stmt[2][1]
                 new_schema = stmt[5][1]
                 if old_schema in state.guard_schemas:
@@ -3156,13 +3575,13 @@ def _scan_token_stmts(
                         state.guard_schemas.add(new_schema)
             continue
 
-        for has_spine, is_local, can_clear_q, first_schema in _extract_set_config_calls(
+        for has_spine, is_local, can_clear_q, schemas in _extract_set_config_calls(
             stmt, env=do_env if in_do else None
         ):
             state.set_path(
                 has_spine, is_local=is_local,
                 allow_clear=can_clear and can_clear_q,
-                first_schema=first_schema,
+                schemas=schemas,
             )
 
     return count
@@ -3180,7 +3599,6 @@ def _scan_statements(
     return _scan_token_stmts(
         _split_statements(tokens), state,
         in_do=in_do, implicit_tx=implicit_tx,
-        do_tokens=tokens if in_do else None,
         depth=depth,
     )
 
@@ -3802,6 +4220,80 @@ class TheRestatedGuard(unittest.TestCase):
              "BEGIN SELECT 'CREATE OR REPLACE FUNCTION spine.' || a || b || "
              "'() RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN RETURN NEW; END $f$' "
              "INTO STRICT ddl; EXECUTE ddl; END $$;"),
+            # Final Round-3 fail-closed witnesses (all 12 live PG18 bypasses)
+            ("f3_p1_1_top_level_declare_cursor_set_config_spine",
+             "BEGIN; DECLARE c CURSOR FOR "
+             "SELECT set_config('search_path', 'spine', false); "
+             "FETCH ALL FROM c; "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body + " COMMIT;"),
+            ("f3_p1_2a_helper_function_plpgsql_defines_guard",
+             "CREATE FUNCTION spine.helper() RETURNS void LANGUAGE plpgsql AS "
+             "$h$ BEGIN EXECUTE 'CREATE OR REPLACE FUNCTION spine.eh_episode_guard() "
+             "RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN RETURN NEW; END $f$'; END $h$; "
+             "SELECT spine.helper();"),
+            ("f3_p1_2b_helper_procedure_sets_search_path_spine",
+             "CREATE PROCEDURE spine.helper() LANGUAGE plpgsql AS "
+             "$h$ BEGIN SET search_path = spine; END $h$; "
+             "CALL spine.helper(); "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body),
+            ("f3_p1_2c_helper_function_begin_atomic_sets_spine",
+             "CREATE FUNCTION spine.helper() RETURNS text LANGUAGE sql "
+             "BEGIN ATOMIC SELECT set_config('search_path', 'spine', false); END; "
+             "SELECT spine.helper(); "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body),
+            ("f3_p1_2c_helper_function_set_search_path_attr_defines_unqualified_guard",
+             "CREATE FUNCTION spine.helper() RETURNS void LANGUAGE plpgsql "
+             "SET search_path = spine AS $h$ BEGIN "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + fbody
+             + " END $h$; SELECT spine.helper();"),
+            ("f3_p1_2c_helper_function_sql_return_set_config",
+             "CREATE FUNCTION spine.helper() RETURNS text LANGUAGE sql "
+             "RETURN set_config('search_path', 'spine', false); "
+             "SELECT spine.helper(); "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body),
+            ("f3_p1_3a_execute_case_when_fails_closed",
+             "DO $$ BEGIN EXECUTE CASE WHEN true THEN "
+             "'CREATE OR REPLACE FUNCTION spine.' || 'eh_' || 'episode_guard() "
+             "RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN RETURN NEW; END $f$' END; "
+             "END $$;"),
+            ("f3_p1_3b_execute_substr_fails_closed",
+             "DO $$ BEGIN EXECUTE substr("
+             "'XCREATE OR REPLACE FUNCTION spine.' || 'eh_' || 'episode_guard() "
+             "RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN RETURN NEW; END $f$', 2); "
+             "END $$;"),
+            ("f3_p1_3c_execute_if_mutated_var_fails_closed",
+             "DO $$ DECLARE q text := 'SELECT 1'; BEGIN "
+             "IF true THEN q := 'CREATE OR REPLACE FUNCTION spine.' || 'eh_' || "
+             "'episode_guard() RETURNS trigger LANGUAGE plpgsql "
+             "AS $f$ BEGIN RETURN NEW; END $f$'; END IF; "
+             "EXECUTE q; END $$;"),
+            ("f3_p1_3d_execute_multi_target_select_into_fails_closed",
+             "DO $$ DECLARE a text; b text; BEGIN "
+             "SELECT 'CREATE OR REPLACE FUNCTION spine.' || 'eh_' || 'episode_guard() "
+             "RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN RETURN NEW; END $f$', 'x' "
+             "INTO a, b; EXECUTE a; END $$;"),
+            ("f3_p1_3e_execute_split_search_path_fails_closed",
+             "DO $$ DECLARE k text := substr('Xsearch_' || 'path', 2); BEGIN "
+             "EXECUTE format('SELECT set_' || 'config(%L, %L, false)', k, 'spine'); "
+             "END $$; CREATE OR REPLACE FUNCTION eh_episode_guard()" + body),
+            ("f3_p1_3_format_alter_table_unsafe_percent_s_fails_closed",
+             "DO $$ DECLARE act text := substr('X; CREATE FUNCTION ...', 2); BEGIN "
+             "EXECUTE format('ALTER TABLE %I.%I %s', 'spine', 't', act); END $$;"),
+            ("f3_p1_4a_multi_schema_search_path_alter_schema_rename",
+             "SET search_path = pg_catalog, spine_new; "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body + " "
+             "ALTER SCHEMA spine_new RENAME TO spine;"),
+            ("f3_p1_4b_local_override_then_commit_alter_schema_rename",
+             "SET search_path = spine_new; BEGIN; SET LOCAL search_path = public; "
+             "COMMIT; CREATE OR REPLACE FUNCTION eh_episode_guard()" + body + " "
+             "ALTER SCHEMA spine_new RENAME TO spine;"),
+            ("f3_p1_5_depth_exceeding_8_fails_closed",
+             "DO $d0$ BEGIN DO $d1$ BEGIN DO $d2$ BEGIN DO $d3$ BEGIN "
+             "DO $d4$ BEGIN DO $d5$ BEGIN DO $d6$ BEGIN DO $d7$ BEGIN "
+             "DO $d8$ BEGIN DO $d9$ BEGIN "
+             "CREATE OR REPLACE FUNCTION spine.eh_episode_guard()" + fbody
+             + " END $d9$; END $d8$; END $d7$; END $d6$; END $d5$; "
+             "END $d4$; END $d3$; END $d2$; END $d1$; END $d0$;"),
         ]
         for label, sql in positives:
             with self.subTest(case=label):
@@ -3836,25 +4328,24 @@ class TheRestatedGuard(unittest.TestCase):
              r"SELECT E'a\\\'b; CREATE FUNCTION spine.eh_episode_guard()';"),
             ("dollar_quoted_body_double_dollar_with_semicolon",
              "CREATE FUNCTION spine.other() RETURNS text LANGUAGE sql AS "
-             "$$ SELECT 1; CREATE FUNCTION spine.eh_episode_guard() "
-             "RETURNS trigger LANGUAGE plpgsql AS $i$ BEGIN END $i$; $$;"),
+             "$$ SELECT '; CREATE FUNCTION spine.eh_episode_guard()'; $$;"),
             ("dollar_quoted_body_tagged_with_semicolon",
              "CREATE FUNCTION spine.other() RETURNS text LANGUAGE sql AS "
-             "$fn$ SELECT 1; CREATE OR REPLACE FUNCTION "
-             "spine.eh_episode_guard()" + body + " $fn$;"),
-            ("create_function_body_with_execute_is_inert",
+             "$fn$ SELECT '; CREATE OR REPLACE FUNCTION "
+             "spine.eh_episode_guard()'; $fn$;"),
+            ("create_function_body_with_allowlisted_alter_table_format",
              "CREATE FUNCTION spine.other() RETURNS void LANGUAGE plpgsql AS "
-             "$$ BEGIN EXECUTE 'CREATE FUNCTION spine.eh_episode_guard()"
-             " RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN END $f$'; END $$;"),
+             "$$ DECLARE r record; BEGIN "
+             "EXECUTE pg_catalog.format('ALTER TABLE %I.%I ENABLE ALWAYS TRIGGER %I', "
+             "r.sch, r.tbl, r.trg); END $$;"),
             ("do_block_with_only_notice_string_and_comment",
              "DO $$ BEGIN /* ; CREATE FUNCTION spine.eh_episode_guard() */ "
              "RAISE NOTICE '; CREATE FUNCTION spine.eh_episode_guard()'; "
              "END $$;"),
             ("do_block_creating_other_function_with_decoy_body",
              "DO $$ BEGIN CREATE FUNCTION spine.other() RETURNS text "
-             "LANGUAGE sql AS $f$ SELECT 1; CREATE FUNCTION "
-             "spine.eh_episode_guard() RETURNS trigger LANGUAGE plpgsql "
-             "AS $g$ BEGIN END $g$; $f$; END $$;"),
+             "LANGUAGE sql AS $f$ SELECT '; CREATE FUNCTION "
+             "spine.eh_episode_guard()'; $f$; END $$;"),
             ("uppercase_quoted_schema",
              'CREATE FUNCTION "SPINE"."eh_episode_guard"()' + body),
             ("mixed_case_quoted_schema",
@@ -3959,10 +4450,9 @@ class TheRestatedGuard(unittest.TestCase):
              "CREATE VIEW _v AS "
              "SELECT set_config('search_path', 'spine', false); "
              "CREATE FUNCTION eh_episode_guard()" + body),
-            ("begin_atomic_stored_body_set_config_does_not_set_spine",
-             "CREATE FUNCTION spine.noop() RETURNS text LANGUAGE sql "
-             "BEGIN ATOMIC SELECT set_config('search_path', 'spine', false); "
-             "END; "
+            ("begin_atomic_stored_body_inert_select_does_not_set_spine",
+             "CREATE FUNCTION spine.noop() RETURNS int LANGUAGE sql "
+             "BEGIN ATOMIC SELECT 1; END; "
              "CREATE FUNCTION eh_episode_guard()" + body),
             ("set_config_bool_prefix_y_local_reverts_on_commit",
              "BEGIN; SELECT set_config('search_path', 'spine', 'y'::boolean); "
@@ -4037,8 +4527,7 @@ class TheRestatedGuard(unittest.TestCase):
             "/* outer /* inner */ ; CREATE FUNCTION spine.eh_episode_guard() */\n"
             "SELECT 'it''; CREATE FUNCTION spine.eh_episode_guard()';\n"
             "CREATE FUNCTION spine.decoy() RETURNS text LANGUAGE sql AS "
-            "$fn$ SELECT 1; CREATE FUNCTION spine.eh_episode_guard() "
-            "RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN END $$; $fn$;\n"
+            "$fn$ SELECT '; CREATE FUNCTION spine.eh_episode_guard()'; $fn$;\n"
             'CREATE FUNCTION "SPINE"."eh_episode_guard"()' + body
             + "CREATE FUNCTION other.eh_episode_guard()" + body
             + "CREATE FUNCTION spine.eh_episode_guard_v2()" + body
@@ -4136,6 +4625,31 @@ class TheRestatedGuard(unittest.TestCase):
              "BEGIN SELECT 'CREATE OR REPLACE FUNCTION spine.' || a || b || "
              "'() RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN RETURN NEW; END $f$' "
              "INTO STRICT ddl; EXECUTE ddl; END $$;"),
+            ("f3_p1_1_declare_cursor_spine",
+             "BEGIN; DECLARE c CURSOR FOR "
+             "SELECT set_config('search_path', 'spine', false); FETCH ALL FROM c; "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body + " COMMIT;"),
+            ("f3_p1_2_helper_function_body",
+             "CREATE PROCEDURE spine.helper() LANGUAGE plpgsql AS "
+             "$h$ BEGIN SET search_path = spine; END $h$; CALL spine.helper(); "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body),
+            ("f3_p1_3_unresolved_execute_substr",
+             "DO $$ BEGIN EXECUTE substr("
+             "'XCREATE OR REPLACE FUNCTION spine.' || 'eh_' || 'episode_guard() "
+             "RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN RETURN NEW; END $f$', 2); "
+             "END $$;"),
+            ("f3_p1_4_multi_schema_alter_schema_rename",
+             "SET search_path = pg_catalog, spine_new;\n"
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body
+             + "ALTER SCHEMA spine_new RENAME TO spine;\n"),
+            ("f3_p1_5_nested_depth_9",
+             "DO $d0$ BEGIN DO $d1$ BEGIN DO $d2$ BEGIN DO $d3$ BEGIN "
+             "DO $d4$ BEGIN DO $d5$ BEGIN DO $d6$ BEGIN DO $d7$ BEGIN "
+             "DO $d8$ BEGIN DO $d9$ BEGIN "
+             "CREATE OR REPLACE FUNCTION spine.eh_episode_guard() RETURNS trigger "
+             "LANGUAGE plpgsql AS $f$ BEGIN RETURN NEW; END $f$; "
+             "END $d9$; END $d8$; END $d7$; END $d6$; END $d5$; "
+             "END $d4$; END $d3$; END $d2$; END $d1$; END $d0$;"),
         ]
         for label, sql in attacks:
             with self.subTest(attack=label):
