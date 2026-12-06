@@ -24,6 +24,7 @@ import os
 import pathlib
 import sys
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -156,17 +157,11 @@ class RouteOverrideOnAcknowledgedWork(unittest.TestCase):
         self.assertEqual(decisions[0]["override_reason"], reason)
         self.assertEqual(decisions[0]["overrides"], "routing_exception")
 
-    @unittest.expectedFailure
     def test_a_card_acknowledged_before_its_track_opened_still_WALKS_to_work_done(self):
-        """FINDING 2 (OPEN: there before #706, which neither touches nor
-        reaches it). Routed after its acknowledgement, the card opens at
-        `owner_assigned` beneath it; `resolve_ack`'s one caller is the
-        acknowledgement already spent, and every other walker starts at
-        `acknowledged`, so their `in_progress` and `closed` leave it there.
-        EXPECTED_FAILURE: #931 (#706 attack, finding 2): a card whose assignment was acknowledged before its resolve track opened walks that track, because the act that opens it (here the manual route) refuses or opens it at `acknowledged`, so their in_progress and closed reach work_done
-        EXPECTED_FAILURE_PATH: packages/spine/route/apply.py
-        EXPECTED_FAILURE_PATH: packages/spine/assign/store.py
-        """
+        """FINDING 2 (#931): a card whose assignment was acknowledged before
+        its resolve track opened catches up to `acknowledged` when the manual
+        route opens the track, so subsequent `in_progress` and `closed` polls
+        walk the card to `work_done`."""
         from packages.spine.workorder.contract import Created, PollResult
         from packages.spine.workorder.store import (
             OwnStore, draft_work_order, record_poll)
@@ -188,6 +183,220 @@ class RouteOverrideOnAcknowledgedWork(unittest.TestCase):
             self._tuple(card)[:2], ("active", "work_done"),
             "their work order went in_progress and closed, and the card's "
             "resolve track never left owner_assigned")
+
+    def _in_routing_exception(self):
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+                        "(%s,'routing_exception') RETURNING card_id",
+                        (TENANT,))
+            return str(cur.fetchone()[0])
+
+    def test_acknowledged_opens_at_acknowledged_and_unacknowledged_at_owner_assigned(self):
+        """An already-acknowledged card opens its resolve track directly at
+        `acknowledged` (with no duplicate ack seal), while an unassigned,
+        unacknowledged, or reassigned-and-unacknowledged card still opens at
+        `owner_assigned`."""
+        from packages.spine.workorder.contract import Created, PollResult
+        from packages.spine.workorder.store import (
+            OwnStore, draft_work_order, record_poll)
+
+        # (1) Already acknowledged -> opens at acknowledged; no duplicate ack seal.
+        d, acked_card, _ = self._acknowledged_in_routing_exception()
+        r = d.post(f"/api/console/cards/{acked_card}/route",
+                   json={"owner_ref": "grounds-desk",
+                         "reason": "the grounds desk owns this lot"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(
+            self._tuple(acked_card),
+            ("active", "acknowledged", "impact_assessing"))
+        rec = self._record(acked_card)
+        self.assertEqual(
+            [lit for lit, _ in rec["staged"] if lit == "assign.acknowledged"],
+            ["assign.acknowledged"])
+        self.assertEqual(
+            [lit for lit, _ in rec["staged"] if lit == "route.resolved"],
+            ["route.resolved"])
+
+        # (2) No assignment -> opens at owner_assigned.
+        unassigned = self._in_routing_exception()
+        r = d.post(f"/api/console/cards/{unassigned}/route",
+                   json={"owner_ref": "grounds-desk",
+                         "reason": "routing an unassigned exception"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(
+            self._tuple(unassigned),
+            ("active", "owner_assigned", "impact_assessing"))
+
+        # (3) Assigned but NOT acknowledged -> opens at owner_assigned; a
+        #     work-order poll does not advance resolve until ack arrives.
+        unacked = self._in_routing_exception()
+        r = d.post(f"/api/console/cards/{unacked}/assign",
+                   json={"assignee_ref": SEAT, "ack_minutes": 30})
+        self.assertEqual(r.status_code, 200, r.text)
+        unacked_aid = r.json()["assignment_id"]
+        r = d.post(f"/api/console/cards/{unacked}/route",
+                   json={"owner_ref": "grounds-desk",
+                         "reason": "routing an unacknowledged exception"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(
+            self._tuple(unacked),
+            ("active", "owner_assigned", "impact_assessing"))
+        self.assertEqual(
+            [row[1:3] for row in self._record(unacked)["rows"]],
+            [("assigned", SEAT)])
+        wo, out = draft_work_order(self.conn, tenant_id=TENANT,
+                                   card_id=unacked,
+                                   port=OwnStore(self.conn, TENANT))
+        self.assertIsInstance(out, Created)
+        record_poll(self.conn, tenant_id=TENANT, wo_id=wo,
+                    result=PollResult(their_ref=out.their_ref,
+                                      status="in_progress"))
+        self.assertEqual(self._tuple(unacked)[:2],
+                         ("active", "owner_assigned"))
+        r = self._client(SEAT).post(
+            f"/api/console/assignments/{unacked_aid}/acknowledge", json={})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(
+            self._tuple(unacked),
+            ("active", "in_progress", "impact_assessing"))
+
+        # (4) Reassigned history row + new unacknowledged row -> owner_assigned.
+        reassigned = self._in_routing_exception()
+        r = d.post(f"/api/console/cards/{reassigned}/assign",
+                   json={"assignee_ref": SEAT, "ack_minutes": 30})
+        self.assertEqual(r.status_code, 200, r.text)
+        old_aid = r.json()["assignment_id"]
+        r = d.post(f"/api/console/assignments/{old_aid}/reassign",
+                   json={"assignee_ref": DISPATCH, "ack_minutes": 30,
+                         "reason": "day shift handoff"})
+        self.assertEqual(r.status_code, 200, r.text)
+        r = d.post(f"/api/console/cards/{reassigned}/route",
+                   json={"owner_ref": "grounds-desk",
+                         "reason": "routing after reassignment"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(
+            self._tuple(reassigned),
+            ("active", "owner_assigned", "impact_assessing"))
+
+    def test_proxy_acknowledged_card_before_manual_route_walks_to_work_done(self):
+        """A card acknowledged on behalf by the dispatcher before manual route
+        also opens at `acknowledged`, keeps the dispatcher's attribution, and
+        walks `in_progress` -> `closed` -> `work_done`."""
+        from packages.spine.workorder.contract import Created, PollResult
+        from packages.spine.workorder.store import (
+            OwnStore, draft_work_order, record_poll)
+        d = self._client(DISPATCH)
+        card = self._in_routing_exception()
+        r = d.post(f"/api/console/cards/{card}/assign",
+                   json={"assignee_ref": SEAT, "ack_minutes": 30})
+        self.assertEqual(r.status_code, 200, r.text)
+        aid = r.json()["assignment_id"]
+        r = d.post(f"/api/console/assignments/{aid}/acknowledge-on-behalf",
+                   json={"reason": "day seat radioed from the north lot"})
+        self.assertEqual(r.status_code, 200, r.text)
+
+        r = d.post(f"/api/console/cards/{card}/route",
+                   json={"owner_ref": "grounds-desk",
+                         "reason": "the grounds desk owns this lot"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(
+            self._tuple(card),
+            ("active", "acknowledged", "impact_assessing"))
+        rec = self._record(card)
+        self.assertEqual(
+            [(row[1], row[2], row[4]) for row in rec["rows"]],
+            [("assignee_acknowledged", SEAT, DISPATCH)])
+        self.assertEqual(
+            [lit for lit, _ in rec["staged"]
+             if lit == "assign.acknowledged_on_behalf"],
+            ["assign.acknowledged_on_behalf"])
+
+        wo, out = draft_work_order(self.conn, tenant_id=TENANT, card_id=card,
+                                   port=OwnStore(self.conn, TENANT))
+        self.assertIsInstance(out, Created)
+        for status in ("in_progress", "closed"):
+            record_poll(self.conn, tenant_id=TENANT, wo_id=wo,
+                        result=PollResult(their_ref=out.their_ref,
+                                          status=status))
+        self.assertEqual(self._tuple(card)[:2], ("active", "work_done"))
+
+    def test_pre_route_work_order_progress_is_caught_up_on_manual_route(self):
+        """When an already-acknowledged card ALSO has recorded work-order
+        progress before manual route opens the resolve track, the route
+        catches up the track to match the work order — and respects F-008's
+        guard for a `released` close."""
+        from packages.spine.workorder.contract import Created, PollResult
+        from packages.spine.workorder.store import (
+            OwnStore, close_work_order, draft_work_order, record_poll)
+
+        cases = (
+            ("in_progress", "in_progress"),
+            ("their_closed", "work_done"),
+            ("own_done", "work_done"),
+            ("own_released", "acknowledged"),
+        )
+        for kind, expected_resolve in cases:
+            with self.subTest(kind=kind):
+                d, card, _ = self._acknowledged_in_routing_exception()
+                wo, out = draft_work_order(
+                    self.conn, tenant_id=TENANT, card_id=card,
+                    port=OwnStore(self.conn, TENANT))
+                self.assertIsInstance(out, Created)
+                if kind == "in_progress":
+                    record_poll(self.conn, tenant_id=TENANT, wo_id=wo,
+                                result=PollResult(their_ref=out.their_ref,
+                                                  status="in_progress"))
+                elif kind == "their_closed":
+                    record_poll(self.conn, tenant_id=TENANT, wo_id=wo,
+                                result=PollResult(their_ref=out.their_ref,
+                                                  status="closed"))
+                elif kind == "own_done":
+                    close_work_order(self.conn, tenant_id=TENANT, wo_id=wo,
+                                     cause="done", reason="repair finished",
+                                     actor_ref=SEAT)
+                elif kind == "own_released":
+                    close_work_order(self.conn, tenant_id=TENANT, wo_id=wo,
+                                     cause="released", reason="cmms silent",
+                                     actor_ref=DISPATCH)
+                self.assertEqual(self._tuple(card)[:2],
+                                 ("routing_exception", "none"))
+                r = d.post(f"/api/console/cards/{card}/route",
+                           json={"owner_ref": "grounds-desk",
+                                 "reason": "the grounds desk owns this lot"})
+                self.assertEqual(r.status_code, 200, r.text)
+                self.assertEqual(
+                    self._tuple(card),
+                    ("active", expected_resolve, "impact_assessing"))
+
+    def test_refused_resolve_ack_during_manual_route_rolls_back_the_override(self):
+        """`manual_route` and `resolve_ack` share one transaction: if
+        `resolve_ack` is refused, the card stays in `routing_exception` and no
+        `route.resolved` seal lands."""
+        from packages.spine.route import apply as apply_mod
+
+        real = apply_mod.commit_action
+
+        def refusing(conn, tenant_id, card_id, action_name, payload, **kw):
+            if action_name == "resolve_ack":
+                kw["expect_resolve"] = "in_progress"
+            return real(conn, tenant_id, card_id, action_name, payload, **kw)
+
+        d, card, _ = self._acknowledged_in_routing_exception()
+        before = self._record(card)
+        with mock.patch.object(apply_mod, "commit_action", refusing):
+            r = d.post(f"/api/console/cards/{card}/route",
+                       json={"owner_ref": "grounds-desk",
+                             "reason": "the grounds desk owns this lot"})
+        self.assertEqual(r.status_code, 409, r.text)
+        self.assertEqual(self._record(card), before)
+
+        r = d.post(f"/api/console/cards/{card}/route",
+                   json={"owner_ref": "grounds-desk",
+                         "reason": "the grounds desk owns this lot"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(
+            self._tuple(card),
+            ("active", "acknowledged", "impact_assessing"))
 
 
 if __name__ == "__main__":
