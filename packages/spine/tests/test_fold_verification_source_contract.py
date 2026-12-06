@@ -504,6 +504,16 @@ class FoldVerificationSourceContract(unittest.TestCase):
                             lines,
                             [f"verified source: {selection_class} seq 2 uses routing seq 1"],
                         )
+                        sel_event, = [
+                            e for e in store.events
+                            if e["literal"] == "verification.class_selected"
+                        ]
+                        conf_event, = [
+                            e for e in store.events
+                            if e["literal"] == "verification.confirmed"
+                        ]
+                        self.assertNotIn("_leaf_source_staging_id", sel_event["payload"])
+                        self.assertNotIn("_class_selection_staging_id", conf_event["payload"])
 
     def test_later_other_card_other_tenant_and_quarantined_ratifications_allow_machine_selection(self):
         store, conn = self._new_store()
@@ -598,55 +608,123 @@ class FoldVerificationSourceContract(unittest.TestCase):
     # ── GAP 2: PRE-RESOLVED leaf_seq VALIDATION ──────────────────────────
 
     def test_pre_resolved_leaf_seq_rejects_wrong_card_wrong_tenant_human_route_and_mismatches(self):
+        def setup_wrong_tenant(s, c):
+            self._stage_route(s, tenant_id=TENANT_B, card_id=CARD_A)
+            fold_staging(c, tenant_id=TENANT_B)
+            # Advance TENANT_A to head_seq == 1 so class_selected gets seq == 2
+            # and reaches the pre-resolved SQL check instead of short-circuiting on seq <= 1.
+            s.stage(TENANT_A, CARD_B, "report.received", {
+                "channel": "member_web", "tier": "unverified",
+                "_actor": dict(HUMAN_ACTOR),
+            })
+            fold_staging(c, tenant_id=TENANT_A)
+            return self._selection_payload(leaf_seq=1)
+
         cases = [
-            ("wrong_card", lambda s, c: (
-                self._stage_route(s, card_id=CARD_B),
-                fold_staging(c, tenant_id=TENANT_A),
-                self._selection_payload(leaf_seq=1),
-            )),
-            ("wrong_tenant", lambda s, c: (
-                self._stage_route(s, tenant_id=TENANT_B, card_id=CARD_A),
-                fold_staging(c, tenant_id=TENANT_B),
-                self._selection_payload(leaf_seq=1),
-            )),
-            ("human_route_override", lambda s, c: (
-                self._stage_route(s, actor=dict(HUMAN_ACTOR)),
-                fold_staging(c, tenant_id=TENANT_A),
-                self._selection_payload(leaf_seq=1),
-            )),
-            ("non_routing_literal", lambda s, c: (
-                s.stage(TENANT_A, CARD_A, "report.received", {
-                    "issue_class": "condition.security_hardware",
-                    "issue_class_run": "fictional-run-01",
-                    "_actor": dict(SYSTEM_ACTOR),
-                }),
-                fold_staging(c, tenant_id=TENANT_A),
-                self._selection_payload(leaf_seq=1),
-            )),
-            ("wrong_leaf", lambda s, c: (
-                self._stage_route(s, leaf="access.entrance"),
-                fold_staging(c, tenant_id=TENANT_A),
-                self._selection_payload(leaf="condition.security_hardware", leaf_seq=1),
-            )),
-            ("wrong_run", lambda s, c: (
-                self._stage_route(s, run="fictional-run-other"),
-                fold_staging(c, tenant_id=TENANT_A),
-                self._selection_payload(run="fictional-run-01", leaf_seq=1),
-            )),
-            ("missing_seq_at_chain_start", lambda s, c: (
-                None, None, self._selection_payload(leaf_seq=1),
-            )),
+            ("wrong_card", "the selected routing event does not supply this leaf and run",
+             lambda s, c: (
+                 self._stage_route(s, card_id=CARD_B),
+                 fold_staging(c, tenant_id=TENANT_A),
+                 self._selection_payload(leaf_seq=1),
+             )[2]),
+            ("wrong_tenant", "the selected routing event does not supply this leaf and run",
+             setup_wrong_tenant),
+            ("human_route_override", "the selected routing event does not supply this leaf and run",
+             lambda s, c: (
+                 self._stage_route(s, actor=dict(HUMAN_ACTOR)),
+                 fold_staging(c, tenant_id=TENANT_A),
+                 self._selection_payload(leaf_seq=1),
+             )[2]),
+            ("non_routing_literal", "the selected routing event does not supply this leaf and run",
+             lambda s, c: (
+                 s.stage(TENANT_A, CARD_A, "report.received", {
+                     "issue_class": "condition.security_hardware",
+                     "issue_class_run": "fictional-run-01",
+                     "_actor": dict(SYSTEM_ACTOR),
+                 }),
+                 fold_staging(c, tenant_id=TENANT_A),
+                 self._selection_payload(leaf_seq=1),
+             )[2]),
+            ("wrong_leaf", "the selected routing event does not supply this leaf and run",
+             lambda s, c: (
+                 self._stage_route(s, leaf="access.entrance"),
+                 fold_staging(c, tenant_id=TENANT_A),
+                 self._selection_payload(leaf="condition.security_hardware", leaf_seq=1),
+             )[2]),
+            ("wrong_run", "the selected routing event does not supply this leaf and run",
+             lambda s, c: (
+                 self._stage_route(s, run="fictional-run-other"),
+                 fold_staging(c, tenant_id=TENANT_A),
+                 self._selection_payload(run="fictional-run-01", leaf_seq=1),
+             )[2]),
+            ("missing_seq_at_chain_start", "invalid machine selection or routing link",
+             lambda s, c: self._selection_payload(leaf_seq=1)),
         ]
-        for name, setup in cases:
+        for name, expected_reason, setup in cases:
             with self.subTest(case=name):
                 store, conn = self._new_store()
-                _, _, sel_payload = setup(store, conn)
+                sel_payload = setup(store, conn)
                 sel_sid = store.stage(
                     TENANT_A, CARD_A, "verification.class_selected", sel_payload,
                 )
                 self._stage_confirmation(store, selection_id=sel_sid)
                 res = fold_staging(conn, tenant_id=TENANT_A)
                 self.assertEqual(res, {"sealed": 0, "quarantined": 2})
+                self.assertEqual(store.quarantine[0]["reason"], expected_reason)
+                self._assert_chain_verifies_green(store)
+
+    def test_staging_id_path_rejects_wrong_card_wrong_tenant_human_route_and_non_routing_literal(self):
+        route_payload = {
+            "issue_class": "condition.security_hardware",
+            "issue_class_run": "fictional-run-01",
+        }
+        cases = [
+            ("wrong_card", dict(
+                tenant_id=TENANT_A, card_id=CARD_B, literal="route.resolved",
+                actor_type="system_job", actor_ref="worker.routing",
+            ), False),
+            ("wrong_tenant", dict(
+                tenant_id=TENANT_B, card_id=CARD_A, literal="route.resolved",
+                actor_type="system_job", actor_ref="worker.routing",
+            ), True),
+            ("human_route_override", dict(
+                tenant_id=TENANT_A, card_id=CARD_A, literal="route.resolved",
+                actor_type="human", actor_ref="dean-rivera",
+            ), False),
+            ("non_routing_literal", dict(
+                tenant_id=TENANT_A, card_id=CARD_A, literal="report.received",
+                actor_type="system_job", actor_ref="worker.routing",
+            ), False),
+        ]
+        for name, seed_kwargs, advance_tenant_a in cases:
+            with self.subTest(case=name):
+                store, conn = self._new_store()
+                source_eid = store.seed_sealed_event(
+                    seq=1, payload=route_payload, **seed_kwargs,
+                )
+                if advance_tenant_a:
+                    # Advance TENANT_A to head_seq == 1 so class_selected gets seq == 2
+                    # and executes the staging-id SQL query instead of stopping on seq <= 1.
+                    store.seed_sealed_event(
+                        tenant_id=TENANT_A,
+                        card_id=CARD_B,
+                        seq=1,
+                        literal="report.received",
+                        actor_type="human",
+                        actor_ref="dean-rivera",
+                        payload={"channel": "member_web", "tier": "unverified"},
+                    )
+                sel_sid = store.stage(
+                    TENANT_A, CARD_A, "verification.class_selected",
+                    self._selection_payload(source_staging_id=source_eid),
+                )
+                self._stage_confirmation(store, selection_id=sel_sid)
+                res = fold_staging(conn, tenant_id=TENANT_A)
+                self.assertEqual(res, {"sealed": 0, "quarantined": 2})
+                self.assertEqual(
+                    store.quarantine[0]["reason"],
+                    "the selected routing event has not sealed",
+                )
                 self._assert_chain_verifies_green(store)
 
     def test_pre_resolved_leaf_seq_rejects_invalid_types_and_bounds(self):
@@ -906,19 +984,28 @@ class FoldVerificationSourceContract(unittest.TestCase):
                     fold_staging(conn, tenant_id=TENANT_A), {"sealed": 0, "quarantined": 1},
                 )
 
-        # 6. verification.confirmed pointing to sealed selection with non-string JSONB class/leaf
-        store, conn = self._new_store()
-        sel_eid = store.seed_sealed_event(
-            tenant_id=TENANT_A,
-            card_id=CARD_A,
-            seq=1,
-            literal="verification.class_selected",
-            actor_type="human",
-            actor_ref="dean-rivera",
-            payload={"class": 99, "leaf": "condition.security_hardware"},
-        )
-        self._stage_confirmation(store, selection_id=sel_eid, selection_class="99")
-        self.assertEqual(fold_staging(conn, tenant_id=TENANT_A), {"sealed": 0, "quarantined": 1})
+        # 6. verification.confirmed pointing to sealed selection with non-string JSONB class or leaf
+        for non_str_case, sealed_payload, conf_kwargs in (
+            ("non_string_class", {"class": 99, "leaf": "condition.security_hardware"},
+             {"selection_class": "99"}),
+            ("non_string_leaf", {"class": "operator_attestation", "leaf": 99},
+             {"leaf": "99"}),
+        ):
+            with self.subTest(case=non_str_case):
+                store, conn = self._new_store()
+                sel_eid = store.seed_sealed_event(
+                    tenant_id=TENANT_A,
+                    card_id=CARD_A,
+                    seq=1,
+                    literal="verification.class_selected",
+                    actor_type="human",
+                    actor_ref="dean-rivera",
+                    payload=sealed_payload,
+                )
+                self._stage_confirmation(store, selection_id=sel_eid, **conf_kwargs)
+                self.assertEqual(
+                    fold_staging(conn, tenant_id=TENANT_A), {"sealed": 0, "quarantined": 1},
+                )
 
         # 7. verification.confirmed with null card_id
         store, conn = self._new_store()
@@ -1004,6 +1091,30 @@ class FoldVerificationSourceContract(unittest.TestCase):
                     self.assertEqual(
                         str(ctx_b.exception), "invalid machine selection or routing link",
                     )
+
+        # Sealed class selection at seq 0 must not satisfy verification.confirmed (seq > 0)
+        sel_eid_zero = store0.seed_sealed_event(
+            tenant_id=TENANT_A,
+            card_id=CARD_A,
+            seq=0,
+            literal="verification.class_selected",
+            actor_type="human",
+            actor_ref="dean-rivera",
+            payload={"class": "operator_attestation", "leaf": "condition.security_hardware"},
+        )
+        conf_payload_zero = {
+            "class": "operator_attestation",
+            "leaf": "condition.security_hardware",
+            "_class_selection_staging_id": sel_eid_zero,
+        }
+        with conn0.cursor() as cur:
+            with self.assertRaises(_Refused) as ctx_cz:
+                _resolve_verification_source(
+                    cur, TENANT_A, CARD_A, "verification.confirmed", conf_payload_zero, 2,
+                )
+            self.assertEqual(
+                str(ctx_cz.exception), "the verification class selection has not sealed",
+            )
 
         # Stub cursor returning invalid non-int source_seq (e.g. True or "1")
         for returned in (0, True, "1", 2):
