@@ -276,7 +276,9 @@ from packages.spine.intake.damper import WORLD
 from packages.spine.escalation import (AppealClockPartial,
                                        sweep_appeal_clocks, sweep_stale)
 from packages.spine.paging import sweep_pages
-from packages.spine.notify.budget import SEND_BUDGET_SECONDS, SendBudget
+from packages.spine.notify.budget import (SEND_BUDGET_SECONDS, SendBudget,
+                                          clear_high_need, is_spent,
+                                          reserve_high_need)
 from packages.spine.notify.wires import assemble_wires
 from packages.spine.notify.compose import OFF_SPAN
 from packages.spine.notify.dispatch import EpochStale, verify_hold_epoch
@@ -865,8 +867,24 @@ def _arm_approved(conn, *, tenant_id: str) -> int:
         return cur.rowcount
 
 
+class _PendingItems(list):
+    """`list[str]` of pending outbox ids carrying the priority subset and
+    outbox-to-notice map read in `_pending_items`'s single query (#945)."""
+
+    def __init__(self, items=(), *, priority=(), notice_ids=None):
+        super().__init__(items)
+        self.priority: set[str] = set(priority)
+        self.notice_ids: dict[str, str] = dict(notice_ids or {})
+
+
+_RECONCILE_ADDITIVE = ("reconciled", "resent", "raced", "refused",
+                       "refused_other")
+_RECONCILE_SNAPSHOT = ("waiting", "exhausted", "ended")
+
+
 def _pending_items(conn, *, tenant_id: str) -> list[str]:
-    """The rail's claimable notice dispatches.
+    """The rail's claimable notice dispatches, high-need / harmed first then
+    oldest first (#945).
 
     `side_effect_type = 'notice.dispatch'` is a FILTER, not a courtesy:
     §5.7's rail carries every external side effect, and `dispatch.py`
@@ -877,17 +895,53 @@ def _pending_items(conn, *, tenant_id: str) -> list[str]:
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
-            "SELECT outbox_id FROM spine.outbox WHERE tenant_id = %s "
-            "AND state = 'pending' AND side_effect_type = 'notice.dispatch' "
-            "ORDER BY created_at, outbox_id", (tenant_id,))
-        return [str(o) for (o,) in cur.fetchall()]
+            "SELECT o.outbox_id, "
+            "  (COALESCE(n.harm_correction, false) OR EXISTS ("
+            "    SELECT 1 FROM jsonb_array_elements("
+            "      CASE WHEN jsonb_typeof(s.inclusion_traces) = 'array' "
+            "           THEN s.inclusion_traces ELSE '[]'::jsonb END) t "
+            "    WHERE jsonb_typeof(t) = 'object' "
+            "      AND t->'high_need' = 'true'::jsonb)) AS is_priority, "
+            "  n.notice_id::text "
+            "FROM spine.outbox o "
+            "LEFT JOIN spine.notices n ON n.tenant_id = o.tenant_id "
+            "  AND n.notice_id = CASE "
+            "    WHEN o.payload_ref->>'notice_id' ~* "
+            "      '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' "
+            "    THEN (o.payload_ref->>'notice_id')::uuid END "
+            "LEFT JOIN spine.approvals a "
+            "  ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id "
+            "LEFT JOIN spine.impact_snapshots s "
+            "  ON s.tenant_id = n.tenant_id "
+            "  AND s.snapshot_id = CASE "
+            "    WHEN a.artifact->>'snapshot_id' ~* "
+            "      '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' "
+            "    THEN (a.artifact->>'snapshot_id')::uuid END "
+            "WHERE o.tenant_id = %s "
+            "  AND o.state = 'pending' AND o.side_effect_type = 'notice.dispatch' "
+            "ORDER BY is_priority DESC, o.created_at, o.outbox_id", (tenant_id,))
+        rows = cur.fetchall()
+        return _PendingItems(
+            [str(o) for o, _, _ in rows],
+            priority={str(o) for o, prio, _ in rows if prio},
+            notice_ids={str(o): nid for o, _, nid in rows if nid is not None})
 
 
 def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
               email_adapter=None,
               send_clock: datetime | None = None, budget=None) -> dict:
-    """Arm, drain, release. Every send rides the REAL fence — on BOTH
-    wires (ruling 71): the email seam goes wherever the SMS seam goes.
+    """Arm, release older rows, drain new approvals. Every send rides the
+    REAL fence — on BOTH wires (ruling 71): the email seam goes wherever
+    the SMS seam goes.
+
+    **OLDER ROWS BEFORE NEW APPROVALS (#945).** Within a beat, stranded
+    dispatches, ambiguous reconciliations, and due queued rows from earlier
+    beats (`release_deferred`) are driven BEFORE newly armed approvals so a
+    steady stream of new approvals cannot spend every beat's budget and
+    starve an older notice's tail. When a pending approval carries
+    high-need or harmed people, headroom inside `SEND_BUDGET_SECONDS` is
+    reserved so ordinary releases cannot exhaust the beat ahead of them
+    (ruling 202).
 
     The pending set is read ONCE per beat and each item is attempted at
     most once, so an item the fence permanently refuses cannot spin inside
@@ -920,78 +974,145 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     except NotFictional:
         return {"enclosure": "not_fictional"}
     armed = _arm_approved(conn, tenant_id=tenant_id)
-    dispatched, refused = [], []
-    over_budget = 0
-    for outbox_id in _pending_items(conn, tenant_id=tenant_id):
-        # THE BUDGET (#502): an item not begun once the beat's budget is
-        # spent stays `pending`, and the next beat's fence re-validates it.
-        if budget is not None and budget.spent():
-            over_budget += 1
-            continue
-        try:
-            out = run_send(conn, tenant_id=tenant_id, outbox_id=outbox_id,
-                           claimant=claimant, adapter=adapter,
-                           email_adapter=email_adapter,
-                           send_clock=send_clock, budget=budget)
-        except EpochStale as exc:
-            # THE FENCE REFUSED — a freeze, a revocation, a lowered cap, a
-            # lost claim. It is a refusal to send, never an ending: the
-            # item is back on `pending` and the next beat re-validates it.
-            refused.append({"outbox_id": outbox_id, "refused": str(exc)})
-            continue
-        except Exception as exc:  # noqa: BLE001 — one item, never the beat
-            refused.append({"outbox_id": outbox_id,
-                            "error": f"{type(exc).__name__}: {exc}"})
-            continue
-        dispatched.append(out)
-    # THE STRANDED (AC-10 round 2, item 3: door 5074's A1, fork 2 settled by
-    # the hand on PS-5's PROVISIONAL 60 s, `SEND_UNKNOWN_SECONDS`). A worker
-    # that died mid-fan-out left a notice `dispatching` (crash schedules
-    # i/ii) or a row `sending` (iii); before this, only an operator could
-    # finish either. FIRST the notices nothing has touched for the
-    # threshold are resumed — before the sweep, whose own moves would
-    # otherwise make every swept notice look busy for a minute — THEN the
-    # rows stranded `sending` past it are called unknown. Each in its own
-    # catch: neither may stop the reconcile or the release below.
+    pending = _pending_items(conn, tenant_id=tenant_id)
+    priority_pending = set(getattr(pending, "priority", ())) & set(pending)
+    pending_notice_ids = dict(getattr(pending, "notice_ids", {}))
+    outer_reserved = bool(priority_pending)
+    if outer_reserved:
+        reserve_high_need(budget)
     unsendable: dict[str, str] = {}
     epoch_refused: set[str] = set()
+    dispatched, refused = [], []
+    over_budget = 0
     try:
-        resumed = _resume_stranded(conn, tenant_id=tenant_id,
-                                   adapter=adapter,
-                                   email_adapter=email_adapter,
-                                   send_clock=send_clock,
-                                   unsendable=unsendable,
-                                   epoch_refused=epoch_refused,
-                                   budget=budget)
-    except Exception as exc:  # noqa: BLE001 — the resume, never the release
-        resumed = {"error": f"{type(exc).__name__}: {exc}"}
-    try:
-        swept = mark_ambiguous(conn, tenant_id=tenant_id,
-                               older_than_seconds=SEND_UNKNOWN_SECONDS,
-                               send_clock=send_clock)
-    except Exception as exc:  # noqa: BLE001 — the sweep, never the release
-        swept = f"{type(exc).__name__}: {exc}"
-    # THE AMBIGUOUS ROWS (AC-10; §5.6/B-14), BEFORE THE RELEASE, so a row
-    # the window sends back to `queued` is driven by the release below on
-    # this same beat. In its own catch, like the asks: a reconcile that
-    # raises must not stop the held rows' release.
-    try:
-        reconciled = reconcile_ambiguous(conn, tenant_id=tenant_id,
-                                         adapter=adapter,
-                                         email_adapter=email_adapter,
-                                         now=send_clock)
-    except Exception as exc:  # noqa: BLE001 — the reconcile, never the release
-        reconciled = {"error": f"{type(exc).__name__}: {exc}"}
-    # THE HELD ROWS. `release_deferred` re-verifies the epoch per notice
-    # across the hold (Q-33) and refuses LOUDLY-IN-ITS-RETURN, so its own
-    # per-notice isolation is the one that matters and this call needs no
-    # loop of its own.
-    # In this worker it is also the only door to a CASCADING notice's
-    # email leg: `run_send` mints it held behind SMS, and this drives it
-    # once due.
-    released = release_deferred(conn, tenant_id=tenant_id, adapter=adapter,
-                                email_adapter=email_adapter,
-                                send_clock=send_clock, budget=budget)
+        # THE STRANDED (AC-10 round 2, item 3: door 5074's A1, fork 2 settled
+        # by the hand on PS-5's PROVISIONAL 60 s, `SEND_UNKNOWN_SECONDS`). A
+        # worker that died mid-fan-out left a notice `dispatching` (crash
+        # schedules i/ii) or a row `sending` (iii); before this, only an
+        # operator could finish either. FIRST the notices nothing has touched
+        # for the threshold are resumed — before the sweep, whose own moves
+        # would otherwise make every swept notice look busy for a minute —
+        # THEN the rows stranded `sending` past it are called unknown. Each
+        # in its own catch: neither may stop the reconcile or the release
+        # below.
+        try:
+            resumed = _resume_stranded(conn, tenant_id=tenant_id,
+                                       adapter=adapter,
+                                       email_adapter=email_adapter,
+                                       send_clock=send_clock,
+                                       unsendable=unsendable,
+                                       epoch_refused=epoch_refused,
+                                       budget=budget)
+        except Exception as exc:  # noqa: BLE001 — the resume, never the release
+            resumed = {"error": f"{type(exc).__name__}: {exc}"}
+        try:
+            swept = mark_ambiguous(conn, tenant_id=tenant_id,
+                                   older_than_seconds=SEND_UNKNOWN_SECONDS,
+                                   send_clock=send_clock)
+        except Exception as exc:  # noqa: BLE001 — the sweep, never the release
+            swept = f"{type(exc).__name__}: {exc}"
+        # THE AMBIGUOUS ROWS (AC-10; §5.6/B-14), BEFORE THE RELEASE, so a row
+        # the window sends back to `queued` is driven by the release below on
+        # this same beat. In its own catch, like the asks: a reconcile that
+        # raises must not stop the held rows' release.
+        try:
+            reconciled = reconcile_ambiguous(conn, tenant_id=tenant_id,
+                                             adapter=adapter,
+                                             email_adapter=email_adapter,
+                                             now=send_clock)
+        except Exception as exc:  # noqa: BLE001 — the reconcile, never the release
+            reconciled = {"error": f"{type(exc).__name__}: {exc}"}
+        # THE OLDER / HELD ROWS (#945: driven BEFORE new approvals).
+        # `release_deferred` re-verifies the epoch per notice across the hold
+        # (Q-33) and refuses LOUDLY-IN-ITS-RETURN, so its own per-notice
+        # isolation is the one that matters and this call needs no loop of its
+        # own. In this worker it is also the only door to a CASCADING notice's
+        # email leg: `run_send` mints it held behind SMS, and this drives it
+        # once due.
+        released = release_deferred(conn, tenant_id=tenant_id, adapter=adapter,
+                                    email_adapter=email_adapter,
+                                    send_clock=send_clock, budget=budget)
+        # NEW APPROVALS, AFTER OLDER ROWS (#945). High-need / harmed items
+        # come first and may use the reserved headroom; if older ordinary rows
+        # were held back by the reserve, keep the reserve active so younger
+        # ordinary rows do not jump ahead of them.
+        ordinary_held = any(r.get("over_budget") for r in released)
+        remaining_priority = set(priority_pending)
+        for outbox_id in pending:
+            is_priority = outbox_id in remaining_priority
+            if outer_reserved and not remaining_priority and not ordinary_held:
+                clear_high_need(budget)
+                outer_reserved = False
+            # THE BUDGET (#502; need-aware since #945): an item not begun once
+            # the beat's allowance for its class is spent stays `pending`, and
+            # the next beat's fence re-validates it.
+            if budget is not None and is_spent(budget, high_need=is_priority):
+                over_budget += 1
+                continue
+            remaining_priority.discard(outbox_id)
+            if outer_reserved and not remaining_priority and not ordinary_held:
+                clear_high_need(budget)
+                outer_reserved = False
+            try:
+                out = run_send(conn, tenant_id=tenant_id, outbox_id=outbox_id,
+                               claimant=claimant, adapter=adapter,
+                               email_adapter=email_adapter,
+                               send_clock=send_clock, budget=budget)
+            except EpochStale as exc:
+                # THE FENCE REFUSED — a freeze, a revocation, a lowered cap, a
+                # lost claim. It is a refusal to send, never an ending: the
+                # item is back on `pending` and the next beat re-validates it.
+                refused.append({"outbox_id": outbox_id, "refused": str(exc)})
+                continue
+            except Exception as exc:  # noqa: BLE001 — one item, never the beat
+                refused.append({"outbox_id": outbox_id,
+                                "error": f"{type(exc).__name__}: {exc}"})
+                if isinstance(exc, ValueError):
+                    nid = pending_notice_ids.get(outbox_id)
+                    if nid is not None:
+                        # #873 on beat 0: `release_deferred` ran before
+                        # `run_send`, so record an unsendable seal now and
+                        # carry it into the organ's alarm; database errors
+                        # propagate untouched (`test_refused_seal_holds_nobody_back`).
+                        try:
+                            check_sendable(conn, tenant_id=tenant_id,
+                                           notice_id=nid)
+                        except Unsendable as bad_words:
+                            record_unsendable(conn, tenant_id=tenant_id,
+                                              notice_id=nid,
+                                              refused=bad_words)
+                            unsendable.setdefault(nid, bad_words.kind)
+                            released.append({"notice_id": nid,
+                                             "words_refused": bad_words.kind})
+                continue
+            dispatched.append(out)
+    finally:
+        if outer_reserved:
+            clear_high_need(budget)
+    # A new approval whose send went `outcome_ambiguous` on this beat must
+    # still meet `reconcile_ambiguous` on beat 0 (so a provider's message list
+    # reconciles it to `dispatched` immediately, `test_sms_accept_is_dispatched::test_w6`,
+    # and a list-less wire reports `waiting`, `test_send_clock::test_a`).
+    new_ambiguous = sum(d.get("ambiguous", 0) for d in dispatched)
+    if new_ambiguous:
+        try:
+            again = reconcile_ambiguous(conn, tenant_id=tenant_id,
+                                        adapter=adapter,
+                                        email_adapter=email_adapter,
+                                        now=send_clock)
+        except Exception as exc:  # noqa: BLE001 — the reconcile, never the beat
+            if not isinstance(reconciled, dict) or "error" not in reconciled:
+                reconciled = {"error": f"{type(exc).__name__}: {exc}"}
+        else:
+            if isinstance(reconciled, dict) and "error" not in reconciled:
+                for k in _RECONCILE_ADDITIVE:
+                    if k in again or k in reconciled:
+                        reconciled[k] = reconciled.get(k, 0) + again.get(k, 0)
+                for k in _RECONCILE_SNAPSHOT:
+                    if k in again:
+                        reconciled[k] = again[k]
+            else:
+                reconciled = again
     # THE RIDE-BACK ASK'S SEND (2026-09-30; plan v3 §1.5c), after the
     # notices and in its own catch: at most `RATIFIED_PER_BEAT` approved
     # asks, each isolated, reported under `ride_back` only when non-zero.
@@ -1072,7 +1193,7 @@ def _resume_stranded(conn, *, tenant_id: str, adapter,
             "AND NOT EXISTS (SELECT 1 FROM spine.delivery_projections d "
             "  WHERE d.tenant_id = n.tenant_id AND d.notice_id = n.notice_id "
             "  AND d.updated_at >= %s - make_interval(secs => %s)) "
-            "ORDER BY n.notice_id",
+            "ORDER BY n.created_at, n.notice_id",
             (tenant_id, send_clock, SEND_UNKNOWN_SECONDS))
         stranded = [str(n) for (n,) in cur.fetchall()]
     out = {"resumed": 0, "refused": 0}

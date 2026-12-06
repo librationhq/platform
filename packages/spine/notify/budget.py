@@ -34,16 +34,28 @@ import time
 #: founder's): seconds a beat's dispatch organ may keep handing rows to the wire. See the inequality above.
 SEND_BUDGET_SECONDS = 30.0
 
+#: PROVISIONAL (ruling 72; #945): portion of `SEND_BUDGET_SECONDS` reserved for high-need and harmed recipients
+#: when any are waiting on the same beat. Carved OUT of `SEND_BUDGET_SECONDS` (never added above it), so the hard
+#: sweep inequality `SEND_BUDGET_SECONDS + total < SEND_UNKNOWN_SECONDS` holds for every row.
+HIGH_NEED_RESERVE_SECONDS = 10.0
+
 
 class SendBudget:
-    """`spent()` once `seconds` have passed on `clock` since construction, or once `stop()` says so.
+    """`spent(high_need=...)` once the beat's allowance has passed on `clock` since construction, or once `stop()`
+    says so.
 
     `clock` is a monotonic clock (the process's by default; a witness passes its own); `stop` is the worker's stop
-    flag, or None."""
+    flag, or None. When `reserve_for_high_need()` is active (or `high_need_reserve > 0`), ordinary rows stop at
+    `seconds - reserve` while high-need and harmed rows continue up to the hard ceiling `seconds` (#945)."""
 
-    def __init__(self, seconds: float, *, clock=time.monotonic, stop=None):
+    def __init__(self, seconds: float, *, clock=time.monotonic, stop=None,
+                 high_need_reserve: float = 0.0):
         self._seconds, self._clock, self._stop = float(seconds), clock, stop
         self._started = clock()
+        clamped = max(0.0, min(float(high_need_reserve), max(0.0, self._seconds)))
+        self._base_reserve = clamped
+        self._reserve = clamped
+        self._reserve_holds = 0
 
     @property
     def clock(self):
@@ -51,7 +63,61 @@ class SendBudget:
         per beat, which times each page try's wire calls on it and never asks `spent()`."""
         return self._clock
 
-    def spent(self) -> bool:
-        if self._stop is not None and self._stop():
+    def stopped(self) -> bool:
+        """True when a process stop (SIGTERM/SIGINT) ended this beat early, distinct from elapsed budget."""
+        return self._stop is not None and bool(self._stop())
+
+    def reserve_for_high_need(self, seconds: float = HIGH_NEED_RESERVE_SECONDS) -> None:
+        """Reserve up to `seconds` (capped at half of this budget) inside `self._seconds` for waiting high-need
+        or harmed rows (#945). Reference-counted so nested reserves do not clobber outer ones."""
+        cap = max(0.0, self._seconds / 2.0)
+        clamped = max(0.0, min(float(seconds), cap))
+        self._reserve_holds += 1
+        self._reserve = max(self._reserve, clamped)
+
+    def clear_high_need_reserve(self) -> None:
+        """Release one dynamic reserve hold, restoring the constructor's baseline once no holds remain."""
+        if self._reserve_holds > 0:
+            self._reserve_holds -= 1
+        if self._reserve_holds == 0:
+            self._reserve = self._base_reserve
+
+    def spent(self, *, high_need: bool = False) -> bool:
+        if self.stopped():
             return True
-        return self._clock() - self._started >= self._seconds
+        limit = self._seconds if high_need else max(0.0, self._seconds - self._reserve)
+        return self._clock() - self._started >= limit
+
+    spent_for = spent
+
+
+def is_stopped(budget) -> bool:
+    """Whether `budget` ended because a process stop was requested (safe for minimal test stubs)."""
+    if budget is None:
+        return False
+    fn = getattr(budget, "stopped", None)
+    return bool(fn()) if fn is not None else False
+
+
+def is_spent(budget, *, high_need: bool = False) -> bool:
+    """Ask `budget` whether a row of this need class may start (compatible with zero-arg `spent()` stubs)."""
+    if budget is None:
+        return False
+    fn = getattr(budget, "spent_for", None)
+    if fn is not None:
+        return bool(fn(high_need=high_need))
+    return bool(budget.spent())
+
+
+def reserve_high_need(budget, seconds: float = HIGH_NEED_RESERVE_SECONDS) -> None:
+    """Reserve high-need headroom on `budget` if it supports reservation."""
+    fn = getattr(budget, "reserve_for_high_need", None)
+    if fn is not None:
+        fn(seconds)
+
+
+def clear_high_need(budget) -> None:
+    """Clear dynamic high-need headroom on `budget` if it supports reservation."""
+    fn = getattr(budget, "clear_high_need_reserve", None)
+    if fn is not None:
+        fn()
