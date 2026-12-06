@@ -8,6 +8,7 @@ and missing Docker/image/runtime dependencies fail rather than skip.
 """
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
@@ -845,6 +846,196 @@ class ReleaseBundleBuilderTests(unittest.TestCase):
                 self.assertTrue(error.endswith('\n') and error[:-1].isascii() and error[:-1].isprintable(),
                                 ascii(error))
                 self.assertFalse(out.exists() or out.is_symlink())
+
+
+class ReleaseBundleGuardOfflineTests(unittest.TestCase):
+    """Issue 556: verified-bytes bootstrap loading, bridge digest verification, and unbundled manifest guard. No container."""
+
+    HOLD = (
+        "import os, runpy, sys, time\n"
+        "held = []\n"
+        "def hook(event, args):\n"
+        "    if not held and ((event == 'import' and args[0] in ('db', 'db.bootstrap')) or event == 'os.exec'):\n"
+        "        held.append(1)\n"
+        "        open({ready!r}, 'w').close()\n"
+        "        deadline = time.monotonic() + 60\n"
+        "        while not os.path.exists({resume!r}) and time.monotonic() < deadline:\n"
+        "            time.sleep(0.05)\n"
+        "sys.addaudithook(hook)\n"
+        "sys.argv = sys.argv[1:]\n"
+        "runpy.run_path(sys.argv[0], run_name='__main__')\n"
+    )
+
+    def setUp(self):
+        self.bash = shutil.which('bash')
+        self.assertTrue(self.bash, 'bash is required')
+        temp = tempfile.TemporaryDirectory(prefix='spine-release-guard-')
+        self.addCleanup(temp.cleanup)
+        self.scratch = Path(temp.name)
+        self.bin = self.scratch / 'bin'
+        self.bin.mkdir()
+        (self.bin / 'python3').symlink_to(sys.executable)
+        stub_psql = self.bin / 'psql'
+        stub_psql.write_text(
+            '#!' + sys.executable + '\n'
+            'import os, pathlib, sys\n'
+            'pathlib.Path(os.environ["STUB_PSQL_TRACE"]).write_text("dispatched\\n", encoding="utf-8")\n'
+            'pathlib.Path(os.environ["STUB_PSQL_STDIN"]).write_bytes(sys.stdin.buffer.read())\n',
+            encoding='utf-8',
+        )
+        stub_psql.chmod(0o755)
+        self.corpus = fixture_corpus(self.scratch / 'corpus')
+
+    def build(self, label, corpus=None):
+        out = self.scratch / ('bundle-' + label)
+        args = ['build', '--source', ROOT, '--version', 'fiction-1', '--out', out]
+        if corpus is not ROOT:
+            args += ['--migrations', corpus or self.corpus]
+        result = bundler(*args)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        return out, 'fiction-1@' + BUILT.fullmatch(result.stdout).group(2)
+
+    def start(self, *, bundle=None, named=None, migrations_dir=None):
+        tag = uuid.uuid4().hex
+        trace = self.scratch / f'trace-{tag}'
+        stdin_file = self.scratch / f'stdin-{tag}.sql'
+        env = {k: v for k, v in os.environ.items()
+               if not k.startswith('PG') and k not in ('RELEASE_BUNDLE', 'MIGRATIONS_DIR')}
+        env.update(
+            PATH=str(self.bin) + os.pathsep + os.environ.get('PATH', os.defpath),
+            RUN_GATED_MIGRATE='I-AM-THE-GATED-RELEASE-STEP',
+            SPINE_MIGRATE_DATABASE_URL='postgresql://postgres@/fictional_release_guard',
+            STUB_PSQL_TRACE=str(trace),
+            STUB_PSQL_STDIN=str(stdin_file),
+            PYTHONDONTWRITEBYTECODE='1',
+        )
+        if migrations_dir is not None or bundle is None:
+            env['MIGRATIONS_DIR'] = str(migrations_dir if migrations_dir is not None else self.corpus)
+        if named is not None:
+            env['RELEASE_BUNDLE'] = named
+        proc = subprocess.Popen(
+            [self.bash, str((bundle or ROOT) / 'infra/migrate.sh')],
+            env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        return proc, trace, stdin_file
+
+    @contextlib.contextmanager
+    def held(self, label):
+        ready = self.scratch / f'{label}-ready'
+        resume = self.scratch / f'{label}-resume'
+        hold = self.scratch / f'{label}-hold.py'
+        hold.write_text(self.HOLD.format(ready=str(ready), resume=str(resume)), encoding='utf-8')
+        python3 = self.bin / 'python3'
+        python3.unlink()
+        python3.write_text(
+            '#!/usr/bin/env bash\nflags=()\n'
+            'while [[ $# -gt 0 && $1 == -* ]]; do flags+=("$1"); shift; done\n'
+            f'exec {sys.executable!r} "${{flags[@]}}" {str(hold)!r} "$@"\n',
+            encoding='utf-8',
+        )
+        python3.chmod(0o755)
+        try:
+            yield ready, resume
+        finally:
+            python3.unlink()
+            python3.symlink_to(sys.executable)
+
+    def wait_for(self, predicate, description):
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:
+            if predicate():
+                return
+            time.sleep(0.05)
+        self.fail('Timed out waiting for ' + description)
+
+    def test_held_bootstrap_code_changed_after_check_does_not_run_and_refuses(self):
+        for rel in ('db/bootstrap.py', 'db/__init__.py'):
+            label = rel.replace('/', '_').replace('.', '_')
+            with self.subTest(file=rel):
+                bundle, named = self.build('held-' + label)
+                marker = self.scratch / f'planted-{label}-ran'
+                with self.held(label) as (ready, resume):
+                    proc, trace, _ = self.start(bundle=bundle, named=named)
+                    self.wait_for(ready.exists, 'runner held after check_release')
+                    appended(rel, f'\nopen({str(marker)!r}, "w").write("ran\\n")\n'.encode())(bundle)
+                    resume.touch()
+                    out, err = proc.communicate(timeout=60)
+                self.assertFalse(marker.exists(), f'code planted in {rel} after check ran: {out}{err}')
+                self.assertNotEqual(proc.returncode, 0, out + err)
+                self.assertFalse(trace.exists(), 'psql must not start after bootstrap code tampering')
+                self.assertIn(f'migrate: REFUSED: bundle file {rel} differs from its manifest digest\n', err)
+                for absolute in {str(self.scratch), str(self.scratch.resolve())}:
+                    self.assertNotIn(absolute, err)
+
+    def test_held_bridge_sql_changed_after_check_never_reaches_psql(self):
+        bundle, named = self.build('held-bridge', corpus=ROOT)
+        bridge = bundle / 'db/bootstrap/pre0046_ri_always_v1.sql'
+        with self.held('bridge') as (ready, resume):
+            proc, trace, stdin_file = self.start(bundle=bundle, named=named)
+            self.wait_for(ready.exists, 'runner held after check_release')
+            bridge.write_bytes(b'CREATE TABLE public.planted_after_the_check (id int);\n' + bridge.read_bytes())
+            resume.touch()
+            out, err = proc.communicate(timeout=60)
+        self.assertNotEqual(proc.returncode, 0, out + err)
+        self.assertFalse(trace.exists(), 'psql must not start when bridge SQL differs from manifest')
+        if stdin_file.exists():
+            self.assertNotIn(b'planted_after_the_check', stdin_file.read_bytes())
+        self.assertIn(
+            'migrate: REFUSED: bundle file db/bootstrap/pre0046_ri_always_v1.sql differs from its manifest digest\n',
+            err,
+        )
+        for absolute in {str(self.scratch), str(self.scratch.resolve())}:
+            self.assertNotIn(absolute, err)
+
+    def test_unbundled_runner_refuses_migrations_dir_inside_release_bundle(self):
+        bundle, _ = self.build('beside-repo')
+        symlink_to_bundle = self.scratch / 'link-to-bundle-corpus'
+        symlink_to_bundle.symlink_to(bundle / 'db/migrations')
+        symlink_inside_bundle = bundle / 'link-outside-corpus'
+        symlink_inside_bundle.symlink_to(self.corpus)
+        cases = (
+            ('direct bundle corpus', bundle / 'db/migrations'),
+            ('symlink into bundle', symlink_to_bundle),
+            ('dotdot traversal into bundle', bundle / 'infra/../db/migrations'),
+            ('symlink inside bundle to outside corpus', symlink_inside_bundle),
+        )
+        for label, target in cases:
+            with self.subTest(label=label):
+                proc, trace, _ = self.start(migrations_dir=target)
+                out, err = proc.communicate(timeout=60)
+                self.assertNotEqual(proc.returncode, 0, out + err)
+                self.assertFalse(trace.exists(), f'unbundled runner dispatched psql for {label}: {out}')
+                self.assertTrue(err.startswith('migrate: REFUSED: '), err)
+                self.assertIn('RELEASE_MANIFEST.json', err)
+                for absolute in {str(self.scratch), str(self.scratch.resolve())}:
+                    self.assertNotIn(absolute, err)
+
+    def test_unmodified_bundle_and_normal_unbundled_dev_corpus_succeed(self):
+        with self.subTest('unmodified fixture bundle'):
+            bundle, named = self.build('ok-fixture')
+            version, sha = named.split('@')
+            proc, trace, stdin_file = self.start(bundle=bundle, named=named)
+            out, err = proc.communicate(timeout=60)
+            self.assertEqual(proc.returncode, 0, out + err)
+            self.assertTrue(trace.exists())
+            self.assertIn(f'migrate: bundle {version} manifest {sha} checked before connecting; nothing applied yet', out)
+            self.assertIn(f'migrate: bundle {version} manifest {sha} matches the verified ledger'.encode(),
+                          stdin_file.read_bytes())
+        with self.subTest('unmodified full corpus bundle with bridge'):
+            bundle, named = self.build('ok-full', corpus=ROOT)
+            version, sha = named.split('@')
+            proc, trace, stdin_file = self.start(bundle=bundle, named=named)
+            out, err = proc.communicate(timeout=60)
+            self.assertEqual(proc.returncode, 0, out + err)
+            self.assertTrue(trace.exists())
+            payload = stdin_file.read_bytes()
+            self.assertIn(b'migrate: bootstrap captured ', payload)
+            self.assertIn(f'migrate: bundle {version} manifest {sha} matches the verified ledger'.encode(), payload)
+        with self.subTest('normal unbundled dev corpus outside any bundle'):
+            proc, trace, _ = self.start(migrations_dir=self.corpus)
+            out, err = proc.communicate(timeout=60)
+            self.assertEqual(proc.returncode, 0, out + err)
+            self.assertTrue(trace.exists())
 
 
 class ReleaseBundleRefusals(_MigrationReleaseFixture):
