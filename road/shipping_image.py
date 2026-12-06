@@ -208,7 +208,7 @@ def verify(tree):
     tree = Path(tree).resolve()
     wheels = locked_wheels(tree / "packages/spine/requirements-runtime.txt")
     expected = {name: version for name, (version, _) in wheels.items()}
-    sources = external_images((tree / "Dockerfile").read_text(encoding="utf-8"))
+    sources = external_images((tree / "Dockerfile").read_bytes().decode("utf-8"))
     if not sources or any(not IMAGE.fullmatch(source) for source in sources):
         raise ValueError("the release needs digest-pinned external bases")
     python_bases = {ref for ref in sources if image_repository(ref.split("@", 1)[0]) == "docker.io/library/python"}

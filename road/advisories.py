@@ -263,7 +263,7 @@ def node_advisories(tree):
 def image_advisories(tree):
     notes = []
     try:
-        bases = [(ref, "Dockerfile") for ref in external_images((tree / "Dockerfile").read_text(encoding="utf-8"))]
+        bases = [(ref, "Dockerfile") for ref in external_images((tree / "Dockerfile").read_bytes().decode("utf-8"))]
     except FAILURES:
         bases = []
         notes.append("UNKNOWN OCI Dockerfile: external base declarations unavailable")
@@ -312,7 +312,7 @@ def watch_offline(tree):
         notes.append(f"UNKNOWN npm {NPM_LOCK}: lock unavailable")
     bases = []
     try:
-        bases.extend((ref, "Dockerfile") for ref in external_images((tree / "Dockerfile").read_text(encoding="utf-8")))
+        bases.extend((ref, "Dockerfile") for ref in external_images((tree / "Dockerfile").read_bytes().decode("utf-8")))
     except FAILURES:
         notes.append("UNKNOWN OCI Dockerfile: external base declarations unavailable")
     try:

@@ -800,23 +800,29 @@ class DockerfileDeclaration(unittest.TestCase):
 
     _PIP_BIN_RE = re.compile(r"pip(?:\d+(?:\.\d+)*)?$")
     _PYTHON_BIN_RE = re.compile(r"python(?:\d+(?:\.\d+)*)?$")
-    _ENV_ASSIGN_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=.*")
+    _ENV_ASSIGN_RE = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)\+?=.*")
     _SHELL_OPS = frozenset({"&&", "||", ";", "|", "&", "(", ")", "{", "}", "\n"})
     _SHELL_BINS = frozenset({"sh", "bash", "dash", "ash", "zsh", "ksh"})
-    _FORBIDDEN_PIP_ENV_VARS = frozenset({
-        "PIP_EXTRA_INDEX_URL",
-        "PIP_INDEX_URL",
-        "PIP_FIND_LINKS",
-        "PIP_TRUSTED_HOST",
-        "PIP_REQUIRE_HASHES",
-        "PIP_CONFIG_FILE",
+    _SHELL_CONTROL_KEYWORDS = frozenset({
+        "if", "then", "elif", "else", "fi",
+        "for", "while", "until", "do", "done",
+        "case", "in", "esac", "!", "{",
     })
+    _SHELL_EXPORT_BUILTINS = frozenset({
+        "export", "declare", "typeset", "local", "readonly",
+    })
+    # Closed positive allowlist for PIP_* environment variables. The real
+    # Dockerfile sets zero PIP_* variables (passing --no-cache-dir on the CLI),
+    # so any PIP_* variable outside this allowlist is rejected across ENV, ARG,
+    # and RUN assignments/exports.
+    _ALLOWED_PIP_ENV_VARS = frozenset()
 
     def _pins(self, text):
         return set(re.findall(r'"([A-Za-z0-9_.\[\]-]+==[0-9][^"]*)"', text))
 
     def _logical_dockerfile_lines(self, image):
         text = image.removeprefix("\ufeff").replace("\r\n", "\n")
+        self.assertNotIn("\r", text, "Dockerfile must use LF or CRLF line endings")
         escape = "\\"
         lines = text.split("\n")
         for line in lines:
@@ -831,6 +837,35 @@ class DockerfileDeclaration(unittest.TestCase):
             if line.strip() and not line.lstrip().startswith("#"))
         logical = re.sub(rf"{re.escape(escape)}[ \t]*\n", "", instructions)
         return logical.split("\n")
+
+    def _check_pip_env_name(self, name, context):
+        upper = name.upper()
+        if upper.startswith("PIP_") and upper not in self._ALLOWED_PIP_ENV_VARS:
+            self.fail(
+                f"Dockerfile {context} must not set pip environment "
+                f"variable {name!r} (allowlist: {sorted(self._ALLOWED_PIP_ENV_VARS)})")
+
+    def _check_run_segment_pip_env(self, seg):
+        for tok in seg:
+            match = self._ENV_ASSIGN_RE.fullmatch(tok)
+            if match:
+                self._check_pip_env_name(match.group(1), "RUN")
+        cmd_idx = self._command_head_index(seg)
+        if cmd_idx < len(seg) and os.path.basename(seg[cmd_idx]) in self._SHELL_EXPORT_BUILTINS:
+            j = cmd_idx + 1
+            while j < len(seg):
+                tok = seg[j]
+                if tok == "--":
+                    j += 1
+                    break
+                if (tok.startswith("-") or tok.startswith("+")) and len(tok) > 1:
+                    j += 1
+                    continue
+                break
+            for tok in seg[j:]:
+                name = tok.partition("=")[0].rstrip("+")
+                if name:
+                    self._check_pip_env_name(name, "RUN")
 
     def _check_dockerfile_pip_env(self, image):
         for line in self._logical_dockerfile_lines(image):
@@ -854,10 +889,9 @@ class DockerfileDeclaration(unittest.TestCase):
             else:
                 keys = [tok.partition("=")[0] for tok in tokens]
             for key in keys:
-                if key.upper() in self._FORBIDDEN_PIP_ENV_VARS:
-                    self.fail(
-                        f"Dockerfile {verb.upper()} must not set pip override "
-                        f"variable {key!r}")
+                self._check_pip_env_name(key, verb.upper())
+        for seg in self._run_segments(image):
+            self._check_run_segment_pip_env(seg)
 
     def _split_shell_segments(self, script):
         lex = shlex.shlex(script, posix=True, punctuation_chars="();<>|&\n")
@@ -879,117 +913,179 @@ class DockerfileDeclaration(unittest.TestCase):
             segments.append(current)
         return segments
 
-    def _expand_env_split_string(self, seg):
-        i = 0
-        while i < len(seg) and self._ENV_ASSIGN_RE.fullmatch(seg[i]):
+    def _advance_non_env_prefix(self, seg, i):
+        tok = seg[i]
+        if self._ENV_ASSIGN_RE.fullmatch(tok) or tok in self._SHELL_CONTROL_KEYWORDS:
+            return i + 1
+        base = os.path.basename(tok)
+        if base == "command":
             i += 1
-        if i >= len(seg) or os.path.basename(seg[i]) != "env":
-            return None
-        j = i + 1
-        while j < len(seg):
-            opt = seg[j]
+            while i < len(seg):
+                opt = seg[i]
+                if opt == "--":
+                    i += 1
+                    break
+                if opt.startswith("-") and len(opt) > 1 and not opt.startswith("--"):
+                    i += 1
+                    continue
+                break
+            return i
+        if base in ("builtin", "nohup"):
+            i += 1
+            if i < len(seg) and seg[i] == "--":
+                i += 1
+            return i
+        if base == "time":
+            i += 1
+            while i < len(seg):
+                opt = seg[i]
+                if opt == "--":
+                    i += 1
+                    break
+                if opt in ("-f", "-o", "--format", "--output"):
+                    i += 2
+                    continue
+                if opt.startswith("-") and len(opt) > 1:
+                    i += 1
+                    continue
+                break
+            return i
+        if base == "exec":
+            i += 1
+            while i < len(seg):
+                opt = seg[i]
+                if opt == "--":
+                    i += 1
+                    break
+                if opt == "-a":
+                    i += 2
+                    continue
+                if opt.startswith("-") and len(opt) > 1 and not opt.startswith("--"):
+                    body = opt[1:]
+                    consumed_next = False
+                    for k, ch in enumerate(body):
+                        if ch == "a":
+                            if k + 1 == len(body):
+                                consumed_next = True
+                            break
+                    i += 2 if consumed_next else 1
+                    continue
+                break
+            return i
+        return None
+
+    def _skip_env_options(self, seg, i):
+        i += 1
+        while i < len(seg):
+            opt = seg[i]
             if opt == "--":
-                return None
+                i += 1
+                break
             if opt in ("-u", "-C", "-P", "--unset", "--chdir"):
-                j += 2
+                i += 2
                 continue
             if opt in ("-S", "--split-string"):
-                if j + 1 >= len(seg):
-                    return None
-                try:
-                    split_toks = shlex.split(seg[j + 1], posix=True)
-                except ValueError as exc:
-                    self.fail(f"could not parse Dockerfile RUN env -S command: {exc}")
-                return seg[:j] + split_toks + seg[j + 2:]
-            if opt.startswith("--split-string="):
-                try:
-                    split_toks = shlex.split(opt.partition("=")[2], posix=True)
-                except ValueError as exc:
-                    self.fail(f"could not parse Dockerfile RUN env --split-string command: {exc}")
-                return seg[:j] + split_toks + seg[j + 1:]
-            if opt.startswith("-") and len(opt) > 1 and not opt.startswith("--") and "S" in opt[1:]:
-                s_pos = opt.index("S", 1)
-                prefix_flags = "-" + opt[1:s_pos] if s_pos > 1 else None
-                rest_s = opt[s_pos + 1:]
-                if rest_s:
-                    raw_str = rest_s
-                    tail = seg[j + 1:]
-                elif j + 1 < len(seg):
-                    raw_str = seg[j + 1]
-                    tail = seg[j + 2:]
-                else:
-                    return None
-                try:
-                    split_toks = shlex.split(raw_str, posix=True)
-                except ValueError as exc:
-                    self.fail(f"could not parse Dockerfile RUN env -S command: {exc}")
-                before = seg[:j] + ([prefix_flags] if prefix_flags else [])
-                return before + split_toks + tail
-            if opt.startswith("-"):
-                j += 1
+                i += 1
+                break
+            if opt.startswith((
+                "--unset=", "--chdir=", "--ignore-environment", "--null",
+                "--debug", "--default-signal", "--ignore-signal",
+                "--block-signal", "--split-string=",
+            )):
+                i += 1
                 continue
-            return None
+            if opt.startswith("-") and len(opt) > 1 and not opt.startswith("--"):
+                body = opt[1:]
+                consumed_next = False
+                for k, ch in enumerate(body):
+                    if ch in ("u", "C", "P"):
+                        if k + 1 == len(body):
+                            consumed_next = True
+                        break
+                i += 2 if consumed_next else 1
+                continue
+            break
+        return i
+
+    def _expand_env_split_string(self, seg):
+        i = 0
+        while i < len(seg):
+            nxt = self._advance_non_env_prefix(seg, i)
+            if nxt is not None:
+                i = nxt
+                continue
+            if os.path.basename(seg[i]) != "env":
+                return None
+            j = i + 1
+            while j < len(seg):
+                opt = seg[j]
+                if opt == "--":
+                    j += 1
+                    break
+                if opt in ("-u", "-C", "-P", "--unset", "--chdir"):
+                    j += 2
+                    continue
+                if opt in ("-S", "--split-string"):
+                    if j + 1 >= len(seg):
+                        return None
+                    try:
+                        split_toks = shlex.split(seg[j + 1], posix=True)
+                    except ValueError as exc:
+                        self.fail(f"could not parse Dockerfile RUN env -S command: {exc}")
+                    return seg[:j] + split_toks + seg[j + 2:]
+                if opt.startswith("--split-string="):
+                    try:
+                        split_toks = shlex.split(opt.partition("=")[2], posix=True)
+                    except ValueError as exc:
+                        self.fail(f"could not parse Dockerfile RUN env --split-string command: {exc}")
+                    return seg[:j] + split_toks + seg[j + 1:]
+                if opt.startswith("-") and len(opt) > 1 and not opt.startswith("--"):
+                    body = opt[1:]
+                    s_pos = None
+                    consumed_next = False
+                    for k, ch in enumerate(body):
+                        if ch == "S":
+                            s_pos = k + 1
+                            break
+                        if ch in ("u", "C", "P"):
+                            if k + 1 == len(body):
+                                consumed_next = True
+                            break
+                    if s_pos is not None:
+                        prefix_flags = "-" + opt[1:s_pos] if s_pos > 1 else None
+                        rest_s = opt[s_pos + 1:]
+                        if rest_s:
+                            raw_str = rest_s
+                            tail = seg[j + 1:]
+                        elif j + 1 < len(seg):
+                            raw_str = seg[j + 1]
+                            tail = seg[j + 2:]
+                        else:
+                            return None
+                        try:
+                            split_toks = shlex.split(raw_str, posix=True)
+                        except ValueError as exc:
+                            self.fail(f"could not parse Dockerfile RUN env -S command: {exc}")
+                        before = seg[:j] + ([prefix_flags] if prefix_flags else [])
+                        return before + split_toks + tail
+                    j += 2 if consumed_next else 1
+                    continue
+                if opt.startswith("--"):
+                    j += 1
+                    continue
+                break
+            i = j
         return None
 
     def _command_head_index(self, seg):
         i = 0
         while i < len(seg):
-            tok = seg[i]
-            if self._ENV_ASSIGN_RE.fullmatch(tok):
-                i += 1
+            nxt = self._advance_non_env_prefix(seg, i)
+            if nxt is not None:
+                i = nxt
                 continue
-            base = os.path.basename(tok)
-            if base == "env":
-                i += 1
-                while i < len(seg):
-                    opt = seg[i]
-                    if opt == "--":
-                        i += 1
-                        break
-                    if opt in ("-u", "-C", "-P", "--unset", "--chdir"):
-                        i += 2
-                        continue
-                    if opt in ("-S", "--split-string"):
-                        i += 1
-                        break
-                    if opt.startswith((
-                        "--unset=", "--chdir=", "--ignore-environment", "--null",
-                        "--debug", "--default-signal", "--ignore-signal",
-                        "--block-signal", "--split-string=",
-                    )):
-                        i += 1
-                        continue
-                    if opt.startswith("-") and len(opt) > 1 and not opt.startswith("--"):
-                        i += 1
-                        continue
-                    break
-                continue
-            if base == "command":
-                i += 1
-                while i < len(seg):
-                    opt = seg[i]
-                    if opt == "--":
-                        i += 1
-                        break
-                    if opt.startswith("-") and len(opt) > 1 and not opt.startswith("--"):
-                        i += 1
-                        continue
-                    break
-                continue
-            if base == "exec":
-                i += 1
-                while i < len(seg):
-                    opt = seg[i]
-                    if opt == "--":
-                        i += 1
-                        break
-                    if opt == "-a":
-                        i += 2
-                        continue
-                    if opt.startswith("-") and len(opt) > 1 and not opt.startswith("--"):
-                        i += 1
-                        continue
-                    break
+            if os.path.basename(seg[i]) == "env":
+                i = self._skip_env_options(seg, i)
                 continue
             break
         return i
@@ -1009,12 +1105,26 @@ class DockerfileDeclaration(unittest.TestCase):
                 j += 1
                 continue
             if tok.startswith("-") and len(tok) > 1:
-                if "c" in tok[1:]:
-                    has_c = True
-                j += 1
+                body = tok[1:]
+                consumed_next = False
+                for k, ch in enumerate(body):
+                    if ch == "c":
+                        has_c = True
+                    elif ch == "o":
+                        if k + 1 == len(body):
+                            consumed_next = True
+                        break
+                j += 2 if consumed_next else 1
                 continue
             if tok.startswith("+") and len(tok) > 1:
-                j += 1
+                body = tok[1:]
+                consumed_next = False
+                for k, ch in enumerate(body):
+                    if ch == "o":
+                        if k + 1 == len(body):
+                            consumed_next = True
+                        break
+                j += 2 if consumed_next else 1
                 continue
             break
         if has_c and j < len(args):
@@ -1064,43 +1174,45 @@ class DockerfileDeclaration(unittest.TestCase):
                 tok = tail[j]
                 if tok == "--" or not tok.startswith("-") or tok == "-":
                     break
-                if tok in ("-W", "-X", "--check-hash-based-pycs"):
+                if tok == "--check-hash-based-pycs":
                     j += 2
                     continue
                 if tok.startswith("--"):
                     j += 1
                     continue
                 body = tok[1:]
-                if body[0] in ("W", "X"):
-                    j += 1
-                    continue
-                if body[0] == "c":
-                    break
-                m_pos = None
+                stop = False
+                consumed_next = False
                 for k, ch in enumerate(body):
+                    if ch in ("W", "X"):
+                        if k + 1 == len(body):
+                            consumed_next = True
+                        break
+                    if ch == "c":
+                        stop = True
+                        break
                     if ch == "m":
-                        m_pos = k
+                        after_m = body[k + 1:]
+                        if after_m:
+                            mod = after_m
+                            rest_args = tail[j + 1:]
+                        elif j + 1 < len(tail):
+                            mod = tail[j + 1]
+                            rest_args = tail[j + 2:]
+                        else:
+                            stop = True
+                            break
+                        if mod == "pip" or mod.startswith("pip."):
+                            return "install" in rest_args
+                        stop = True
                         break
-                    if ch in ("W", "X", "c"):
-                        break
-                if m_pos is not None:
-                    after_m = body[m_pos + 1:]
-                    if after_m:
-                        mod = after_m
-                        rest_args = tail[j + 1:]
-                    elif j + 1 < len(tail):
-                        mod = tail[j + 1]
-                        rest_args = tail[j + 2:]
-                    else:
-                        break
-                    if mod == "pip" or mod.startswith("pip."):
-                        return "install" in rest_args
+                if stop:
                     break
-                j += 1
+                j += 2 if consumed_next else 1
         return False
 
-    def _pip_install_invocations(self, image):
-        invocations = []
+    def _run_segments(self, image):
+        all_segments = []
         for line in self._logical_dockerfile_lines(image):
             parts = line.split(None, 1)
             if not parts or parts[0].lower() != "run" or len(parts) < 2:
@@ -1130,10 +1242,14 @@ class DockerfileDeclaration(unittest.TestCase):
                     segments = [parsed]
             if segments is None:
                 segments = self._split_shell_segments(cmd)
-            for seg in self._expand_segments(segments):
-                if self._is_pip_install_segment(seg):
-                    invocations.append(seg)
-        return invocations
+            all_segments.extend(self._expand_segments(segments))
+        return all_segments
+
+    def _pip_install_invocations(self, image):
+        return [
+            seg for seg in self._run_segments(image)
+            if self._is_pip_install_segment(seg)
+        ]
 
     def _parse_pip_install(self, tokens):
         idx = 1 if tokens and tokens[0] == "RUN" else 0
@@ -1315,6 +1431,44 @@ class DockerfileDeclaration(unittest.TestCase):
              "ENV PIP_TRUSTED_HOST=example.invalid\n" + base_valid),
             ("ARG PIP_EXTRA_INDEX_URL",
              "ARG PIP_EXTRA_INDEX_URL=https://example.invalid/simple\n" + base_valid),
+            ("ENV PIP_REQUIREMENT",
+             "ENV PIP_REQUIREMENT=/app/extra.txt\n" + base_valid),
+            ("ARG PIP_REQUIREMENT",
+             "ARG PIP_REQUIREMENT=/app/extra.txt\n" + base_valid),
+            ("ENV PIP_NO_BINARY",
+             "ENV PIP_NO_BINARY=:all:\n" + base_valid),
+            ("ENV PIP_CONSTRAINT",
+             "ENV PIP_CONSTRAINT=/app/constraints.txt\n" + base_valid),
+            ("ENV PIP_NO_DEPS",
+             "ENV PIP_NO_DEPS=1\n" + base_valid),
+            ("ENV PIP_PRE",
+             "ENV PIP_PRE=1\n" + base_valid),
+            ("ENV PIP_NO_REQUIRE_HASHES",
+             "ENV PIP_NO_REQUIRE_HASHES=1\n" + base_valid),
+            ("RUN export PIP_EXTRA_INDEX_URL",
+             f"RUN export PIP_EXTRA_INDEX_URL=https://example.invalid/simple && pip install {good_args}\n"),
+            ("RUN export PIP_REQUIRE_HASHES",
+             f"RUN export PIP_REQUIRE_HASHES=0 && pip install {good_args}\n"),
+            ("RUN declare -x PIP_NO_DEPS",
+             f"RUN declare -x PIP_NO_DEPS=1 && pip install {good_args}\n"),
+            ("RUN if/then pip install",
+             base_valid + "RUN if true; then pip install httpx==0.28.1; fi\n"),
+            ("RUN for/do pip install",
+             base_valid + "RUN for x in 1; do pip install httpx==0.28.1; done\n"),
+            ("RUN while/do pip install",
+             base_valid + "RUN while false; do pip install httpx==0.28.1; done\n"),
+            ("RUN negated ! pip install",
+             base_valid + "RUN ! pip install httpx==0.28.1\n"),
+            ("RUN time -p pip install",
+             base_valid + "RUN time -p pip install httpx==0.28.1\n"),
+            ("RUN nohup pip install",
+             base_valid + "RUN nohup pip install httpx==0.28.1\n"),
+            ("RUN python3 -BW ignore -m pip install",
+             base_valid + "RUN python3 -BW ignore -m pip install httpx==0.28.1\n"),
+            ("RUN python3 -BX utf8 -m pip install",
+             base_valid + "RUN python3 -BX utf8 -m pip install httpx==0.28.1\n"),
+            ("RUN if/then env -S pip install",
+             base_valid + 'RUN if true; then env -S "pip install httpx==0.28.1"; fi\n'),
         ):
             with self.subTest(bad=label), self.assertRaises(AssertionError):
                 self._validate_dockerfile_pip_installs(
@@ -1332,7 +1486,7 @@ class DockerfileDeclaration(unittest.TestCase):
         self.assertEqual(
             {item.partition("==")[0] for item in declared},
             {"psycopg[binary]", "fastapi", "uvicorn", "procrastinate"})
-        image = (REPO / "Dockerfile").read_text(encoding="utf-8")
+        image = (REPO / "Dockerfile").read_bytes().decode("utf-8")
         copy = re.search(
             r"(?m)^COPY\s+packages/spine/requirements-runtime\.txt\s+(\S+)\s*$",
             image)
@@ -1343,8 +1497,12 @@ class DockerfileDeclaration(unittest.TestCase):
         req_dest = copy.group(1)
         self._validate_dockerfile_pip_installs(image, req_dest)
         lock = (REPO / "packages" / "spine" / "requirements-runtime.txt"
-                ).read_text(encoding="utf-8")
-        locked = set(re.findall(r"(?m)^([A-Za-z0-9_.\[\]-]+==\S+)", lock))
+                ).read_bytes().decode("utf-8").replace("\r\n", "\n")
+        logical_lock = "\n".join(
+            "" if line.lstrip(" \t").startswith("#") else line
+            for line in lock.split("\n")
+        ).replace("\\\n", "")
+        locked = set(re.findall(r"(?m)^([A-Za-z0-9_.\[\]-]+==\S+)", logical_lock))
         self.assertLessEqual(
             declared, locked,
             "the Dockerfile's runtime lock pins and pyproject.toml's have "
@@ -1369,8 +1527,9 @@ class DockerfileDeclaration(unittest.TestCase):
         `RUN --mount=...`) can hide a dep, and ALSO off the runtime lock
         file that block installs.
         """
-        image = (REPO / "Dockerfile").read_text(encoding="utf-8")
-        installed = self._pins(image)
+        image = (REPO / "Dockerfile").read_bytes().decode("utf-8")
+        logical_image = "\n".join(self._logical_dockerfile_lines(image))
+        installed = self._pins(logical_image)
         self.assertFalse(
             [p for p in installed if p.startswith("httpx")],
             "`httpx` is `[project.optional-dependencies].test`; nothing in "
@@ -1383,12 +1542,24 @@ class DockerfileDeclaration(unittest.TestCase):
                 "httpx", " ".join(inv).lower(),
                 "`httpx` is installed by the runtime image's pip line — quoted "
                 "or not, pinned or not, it is in the deployed image")
-        lock = (REPO / "packages" / "spine" / "requirements-runtime.txt"
-                ).read_text(encoding="utf-8")
-        self.assertNotRegex(lock, r"(?mi)^\s*httpx(?:\[.*?\])?\s*==")
+        lock_path = REPO / "packages" / "spine" / "requirements-runtime.txt"
+        raw_lock = lock_path.read_bytes().decode("utf-8")
+        self.assertNotIn("\r", raw_lock.replace("\r\n", "\n"),
+                         "requirements-runtime.txt must use LF or CRLF line endings")
+        lock_lines = raw_lock.replace("\r\n", "\n").split("\n")
+        logical_lock = "\n".join(
+            "" if line.lstrip(" \t").startswith("#") else line
+            for line in lock_lines
+        ).replace("\\\n", "")
+        uncommented_lock = re.sub(r"(?m)(?:^|\s+)#.*$", "", logical_lock)
+        self.assertNotRegex(uncommented_lock, r"(?mi)^\s*httpx(?:\[.*?\])?\s*==")
         self.assertNotIn(
-            "httpx", re.sub(r"(?m)#.*$", "", lock).lower(),
+            "httpx", uncommented_lock.lower(),
             "`httpx` must not appear in the runtime requirements lock")
+        from road import dependencies as _deps
+        self.assertNotIn(
+            "httpx", _deps.locked_wheels(lock_path),
+            "`httpx` must not appear in locked_wheels() for the runtime lock")
 
     def test_the_image_runs_as_NON_ROOT(self):
         """§III.1, verbatim: *"runs as non-root"*. Asserted on the file
@@ -1405,7 +1576,7 @@ class DockerfileDeclaration(unittest.TestCase):
         green. The witness now reads the USER instructions IN ORDER and
         holds the effective one, which is the only one the runtime obeys.
         """
-        image = (REPO / "Dockerfile").read_text(encoding="utf-8")
+        image = (REPO / "Dockerfile").read_bytes().decode("utf-8")
         users = list(re.finditer(r"(?m)^USER\s+(\S+)\s*$", image))
         self.assertTrue(users, "the image declares no USER at all, so every "
                                "process in it runs as root")
@@ -1437,7 +1608,7 @@ class DockerfileDeclaration(unittest.TestCase):
         docstring says so rather than letting three identical-looking
         assertions imply three identical-strength checks.
         """
-        image = (REPO / "Dockerfile").read_text(encoding="utf-8")
+        image = (REPO / "Dockerfile").read_bytes().decode("utf-8")
         cmd = re.search(r"(?m)^CMD .*$", image)
         self.assertIsNotNone(cmd, "the image declares no CMD")
         self.assertIn(

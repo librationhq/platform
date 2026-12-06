@@ -1998,6 +1998,37 @@ class DependencyLocks(Tmp):
                 verdict, detail = self.dependencies.check_locks(self.dir)
                 self.assertEqual(verdict, "FAIL", f"{label} unexpectedly passed: {detail}")
 
+    def test_locked_wheels_enforces_pep508_distribution_and_extra_names(self):
+        from pathlib import Path
+        h = "--hash=sha256:" + "a" * 64
+        lock_path = Path(self.dir) / self.dependencies.LOCKS[0]
+        for label, bad in (
+            ("empty extras", f"example[]==1.0 {h}\n"),
+            ("leading-dash extra", f"example[-bad]==1.0 {h}\n"),
+            ("trailing-dot extra", f"example[bad.]==1.0 {h}\n"),
+            ("empty comma extra", f"example[a,,b]==1.0 {h}\n"),
+            ("trailing-underscore name", f"bad_==1.0 {h}\n"),
+        ):
+            with self.subTest(label=label):
+                lock_path.write_text(self.options + self.pin + bad, encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    self.dependencies.locked_wheels(lock_path)
+        lock_path.write_text(self.options + self.pin + f"pkg[extra-1,extra_2]==1.0 {h}\n", encoding="utf-8")
+        self.assertIn("pkg", self.dependencies.locked_wheels(lock_path))
+
+    def test_dockerfile_bare_cr_rejected_by_shipping_image_and_advisories(self):
+        from pathlib import Path
+        import advisories, shipping_image
+        bare_cr = self.images.replace("\n", "\r").encode("utf-8")
+        (Path(self.dir) / "Dockerfile").write_bytes(bare_cr)
+        with self.assertRaisesRegex(ValueError, "LF or CRLF"):
+            shipping_image.verify(self.dir)
+        notes = advisories.image_advisories(Path(self.dir))
+        self.assertTrue(any("UNKNOWN OCI Dockerfile" in n for n in notes), notes)
+        verdict, detail = advisories.watch_offline(self.dir)
+        self.assertEqual(verdict, "note")
+        self.assertIn("UNKNOWN OCI Dockerfile", detail)
+
 
 class AdvisoryWatch(Tmp):
     def test_debian_image_watch_reports_only_matched_configuration_platform_and_packages(self):
