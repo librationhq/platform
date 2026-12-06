@@ -347,7 +347,56 @@ function isProvablyNonEmptyTableArg(curried) {
   return false;
 }
 
-function collectNonEmptyConstDecls(statements, prevArrays, prevObjects) {
+const MUTATING_COLLECTION_METHODS = new Set([
+  'pop', 'shift', 'splice', 'push', 'unshift', 'reverse', 'sort', 'fill', 'copyWithin', 'clear', 'delete',
+]);
+
+function collectMutatedIdents(sf) {
+  const mutated = new Set();
+  function markTargetBase(expr) {
+    const cur = unwrapParens(expr);
+    if (!cur) return;
+    if (ts.isPropertyAccessExpression(cur) || ts.isElementAccessExpression(cur)) {
+      const base = unwrapParens(cur.expression);
+      if (ts.isIdentifier(base)) mutated.add(base.text);
+    }
+  }
+  function walk(node) {
+    if (!node || ts.isTypeNode(node)) return;
+    if (ts.isBinaryExpression(node)
+        && node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment
+        && node.operatorToken.kind <= ts.SyntaxKind.LastAssignment) {
+      markTargetBase(node.left);
+    } else if (ts.isDeleteExpression(node)) {
+      markTargetBase(node.expression);
+    } else if (ts.isCallExpression(node)) {
+      const callee = unwrapParens(node.expression);
+      if (ts.isPropertyAccessExpression(callee)) {
+        const base = unwrapParens(callee.expression);
+        if (ts.isIdentifier(base)) {
+          if (MUTATING_COLLECTION_METHODS.has(callee.name.text)) {
+            mutated.add(base.text);
+          } else if (
+            ((base.text === 'Object' && (callee.name.text === 'assign' || callee.name.text === 'defineProperty'))
+             || (base.text === 'Reflect' && (callee.name.text === 'deleteProperty' || callee.name.text === 'set')))
+            && node.arguments.length >= 1
+          ) {
+            const first = unwrapParens(node.arguments[0]);
+            if (ts.isIdentifier(first)) mutated.add(first.text);
+          }
+        }
+      } else if (ts.isElementAccessExpression(callee)) {
+        const base = unwrapParens(callee.expression);
+        if (ts.isIdentifier(base)) mutated.add(base.text);
+      }
+    }
+    ts.forEachChild(node, walk);
+  }
+  walk(sf);
+  return mutated;
+}
+
+function collectNonEmptyConstDecls(statements, prevArrays, prevObjects, mutatedIdents) {
   const nonEmptyArrays = new Set(prevArrays);
   const nonEmptyObjects = new Set(prevObjects);
   for (const stmt of statements) {
@@ -358,7 +407,7 @@ function collectNonEmptyConstDecls(statements, prevArrays, prevObjects) {
       const name = decl.name.text;
       nonEmptyArrays.delete(name);
       nonEmptyObjects.delete(name);
-      if (!isConst || !decl.initializer) continue;
+      if (!isConst || !decl.initializer || mutatedIdents.has(name)) continue;
       const init = unwrapParens(decl.initializer);
       if (ts.isArrayLiteralExpression(init) && init.elements.some(e => !ts.isSpreadElement(e))) {
         nonEmptyArrays.add(name);
@@ -434,10 +483,15 @@ function hasUnconditionalCtxSkip(fnNode, strictCtxParamIndex = 0) {
   // (plus call-argument forwarding for true TestContext parameters).
   const cur = unwrapParens(fnNode);
   if (!cur || (!ts.isArrowFunction(cur) && !ts.isFunctionExpression(cur))) return false;
-  if (!cur.parameters || cur.parameters.length === 0) return false;
+  const isFnExpr = ts.isFunctionExpression(cur);
+  if (!isFnExpr && (!cur.parameters || cur.parameters.length === 0)) return false;
   const ctxIdents = new Set();
   const strictCtxIdents = new Set();
   const destructuredSkips = new Set();
+  if (isFnExpr) {
+    ctxIdents.add('arguments');
+    if (strictCtxParamIndex !== null) strictCtxIdents.add('arguments');
+  }
   for (let idx = 0; idx < cur.parameters.length; idx++) {
     const param = cur.parameters[idx];
     const isStrictCtx = strictCtxParamIndex !== null && idx >= strictCtxParamIndex;
@@ -566,9 +620,16 @@ function hasUnconditionalCtxSkip(fnNode, strictCtxParamIndex = 0) {
           return;
         }
       }
-    } else if (ts.isIdentifier(node) && destructuredSkips.has(node.text)) {
-      foundSkip = true;
-      return;
+    } else if (ts.isIdentifier(node) && (destructuredSkips.has(node.text) || (isFnExpr && node.text === 'arguments'))) {
+      const parent = node.parent;
+      const isPropKey = parent && (
+        (ts.isPropertyAccessExpression(parent) && parent.name === node)
+        || (ts.isPropertyAssignment(parent) && parent.name === node)
+      );
+      if (!isPropKey) {
+        foundSkip = true;
+        return;
+      }
     }
     ts.forEachChild(node, walk);
   }
@@ -908,11 +969,13 @@ function inspectSource(source, filename) {
     return false;
   }
 
+  const mutatedIdents = collectMutatedIdents(sf);
+
   function visitSuiteStatements(statements, skippedDepth, shadowed, nonEmptyArrays, nonEmptyObjects) {
     const locals = collectLocalDecls(statements, vitestAliases, vitestNamespaces);
     const nextShadowed = locals.size > 0 ? new Set([...shadowed, ...locals]) : shadowed;
     const { nonEmptyArrays: nextArrays, nonEmptyObjects: nextObjects } =
-      collectNonEmptyConstDecls(statements, nonEmptyArrays, nonEmptyObjects);
+      collectNonEmptyConstDecls(statements, nonEmptyArrays, nonEmptyObjects, mutatedIdents);
     const nextDepth = blockHasSkippingHook(statements, nextShadowed) ? skippedDepth + 1 : skippedDepth;
     for (const stmt of statements) {
       if (visitStatement(stmt, nextDepth, nextShadowed, nextArrays, nextObjects)) {
@@ -1989,6 +2052,15 @@ def _collect_self_calls(stmts: list[ast.stmt]) -> frozenset[str]:
     return frozenset(called)
 
 
+def _collect_bare_calls(stmts: list[ast.stmt]) -> frozenset[str]:
+    """Collect bare function names invoked via `fn(...)` inside `stmts`."""
+    called: set[str] = set()
+    for node in _iter_shallow_nodes(stmts):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            called.add(node.func.id)
+    return frozenset(called)
+
+
 def _body_mentions_skip(
     stmts: list[ast.stmt], aliases: _SkipAliases = _SkipAliases()
 ) -> bool:
@@ -2142,9 +2214,11 @@ def _inspect_python_file(path: pathlib.Path) -> _PythonModuleInfo:
     )
 
     top_funcs: set[str] = set()
+    top_func_calls: dict[str, frozenset[str]] = {}
     skipped_top_funcs: set[str] = set()
     class_members: dict[str, dict[str, str]] = {}
     class_self_calls: dict[str, dict[str, frozenset[str]]] = {}
+    class_bare_calls: dict[str, dict[str, frozenset[str]]] = {}
     deleted_members: dict[str, set[str]] = {}
     raw_skipped_classes: set[str] = set()
     decorated_classes: set[str] = set()
@@ -2154,9 +2228,11 @@ def _inspect_python_file(path: pathlib.Path) -> _PythonModuleInfo:
 
     def _drop_module_binding(name: str) -> None:
         top_funcs.discard(name)
+        top_func_calls.pop(name, None)
         skipped_top_funcs.discard(name)
         class_members.pop(name, None)
         class_self_calls.pop(name, None)
+        class_bare_calls.pop(name, None)
         deleted_members.pop(name, None)
         raw_skipped_classes.discard(name)
         decorated_classes.discard(name)
@@ -2188,6 +2264,7 @@ def _inspect_python_file(path: pathlib.Path) -> _PythonModuleInfo:
         stmts: list[ast.stmt],
         members: dict[str, str],
         self_calls: dict[str, frozenset[str]],
+        bare_calls: dict[str, frozenset[str]],
         deleted: set[str],
         *,
         top_level: bool,
@@ -2196,6 +2273,7 @@ def _inspect_python_file(path: pathlib.Path) -> _PythonModuleInfo:
             if top_level and isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 deleted.discard(item.name)
                 self_calls[item.name] = _collect_self_calls(item.body)
+                bare_calls[item.name] = _collect_bare_calls(item.body)
                 if item.name.startswith("test_"):
                     bad_dec = _has_disallowed_test_method_decorator(item.decorator_list)
                 elif item.name in _CLASS_LIFECYCLE_HOOKS:
@@ -2266,7 +2344,7 @@ def _inspect_python_file(path: pathlib.Path) -> _PythonModuleInfo:
                                     members[nm] = "rebound_non_callable"
                 for sub_block in _iter_control_flow_children(item):
                     _apply_class_mutations(
-                        cls_name, sub_block, members, self_calls, deleted, top_level=False
+                        cls_name, sub_block, members, self_calls, bare_calls, deleted, top_level=False
                     )
 
     def _apply_module_mutations(stmts: list[ast.stmt], *, top_level: bool) -> None:
@@ -2274,6 +2352,7 @@ def _inspect_python_file(path: pathlib.Path) -> _PythonModuleInfo:
             if top_level and isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 _drop_module_binding(node.name)
                 top_funcs.add(node.name)
+                top_func_calls[node.name] = _collect_bare_calls(node.body)
                 if _has_disallowed_skip_decorator(node.decorator_list, aliases) or _body_mentions_skip(node.body, aliases):
                     skipped_top_funcs.add(node.name)
                 continue
@@ -2286,13 +2365,15 @@ def _inspect_python_file(path: pathlib.Path) -> _PythonModuleInfo:
 
                 members: dict[str, str] = {}
                 self_calls: dict[str, frozenset[str]] = {}
+                bare_calls: dict[str, frozenset[str]] = {}
                 deleted: set[str] = set()
                 _apply_class_mutations(
-                    node.name, node.body, members, self_calls, deleted, top_level=True
+                    node.name, node.body, members, self_calls, bare_calls, deleted, top_level=True
                 )
 
                 class_members[node.name] = members
                 class_self_calls[node.name] = self_calls
+                class_bare_calls[node.name] = bare_calls
                 deleted_members[node.name] = deleted
 
                 same_file_bases: list[str] = []
@@ -2357,6 +2438,15 @@ def _inspect_python_file(path: pathlib.Path) -> _PythonModuleInfo:
 
     _apply_module_mutations(tree.body, top_level=True)
 
+    # Propagate module-level skip helpers transitively (e.g., `_skip_indirect` -> `_skip_now`).
+    top_changed = True
+    while top_changed:
+        top_changed = False
+        for fname, callees in top_func_calls.items():
+            if fname not in skipped_top_funcs and (callees & skipped_top_funcs):
+                skipped_top_funcs.add(fname)
+                top_changed = True
+
     frozen_deleted = {k: frozenset(v) for k, v in deleted_members.items()}
     module_skipped = ("setUpModule" in skipped_top_funcs) or ("tearDownModule" in skipped_top_funcs)
     has_load_tests = "load_tests" in top_funcs
@@ -2389,6 +2479,7 @@ def _inspect_python_file(path: pathlib.Path) -> _PythonModuleInfo:
         ancestors_by_class[cls_name] = anc
         eff_members: dict[str, str] = {}
         eff_calls: dict[str, set[str]] = {}
+        eff_bare_calls: dict[str, frozenset[str]] = {}
         overridden: set[str] = set()
         for cur in anc:
             overridden.update(frozen_deleted.get(cur, frozenset()))
@@ -2398,9 +2489,12 @@ def _inspect_python_file(path: pathlib.Path) -> _PythonModuleInfo:
                 overridden.add(mname)
                 eff_members[mname] = mstate
                 eff_calls[mname] = set(class_self_calls.get(cur, {}).get(mname, frozenset()))
+                eff_bare_calls[mname] = class_bare_calls.get(cur, {}).get(mname, frozenset())
 
         skipped_methods: set[str] = {
-            mname for mname, mstate in eff_members.items() if mstate == "skipped"
+            mname
+            for mname, mstate in eff_members.items()
+            if mstate == "skipped" or bool(eff_bare_calls.get(mname, frozenset()) & skipped_top_funcs)
         }
         changed = True
         while changed:
@@ -4953,6 +5047,71 @@ class ProductRulingsCitationsSelfTest(unittest.TestCase):
             pairs = [(v.ruling_id, v.code) for v in report.violations]
             self.assertIn(("ruling 1015 blockquoted bold", "missing_status"), pairs)
             self.assertIn(("ruling 1016 blockquoted sub", "missing_status"), pairs)
+
+    def test_pre_r3_final_polish_arguments_module_skip_helper_and_const_mutation(self):
+        """Pre-R3 final polish: F3 (`arguments[0].skip()`), F11 (module skip helper), F1 (`a.length = 0`)."""
+        with self._make_repo() as td:
+            root = pathlib.Path(td)
+            # F3: FunctionExpression with 0 params accessing arguments[0].skip()
+            (root / "web/src/console/F3ArgumentsSkip.test.tsx").write_text(
+                "import { it } from 'vitest'\n"
+                "it('ARGS_SKIP', function() { (arguments[0] as any).skip() })\n"
+                "it('ARGS_DESTRUCT', function() { const [c] = arguments as any; c.skip() })\n",
+                encoding="utf-8",
+            )
+            # F1: mutated const array before for..of
+            (root / "web/src/console/F1MutatedConst.test.tsx").write_text(
+                "import { it } from 'vitest'\n"
+                "const a = [1]\n"
+                "a.length = 0\n"
+                "for (const x of a) {\n"
+                "  it(`MUTATED_LEN ${x}`, () => {})\n"
+                "}\n"
+                "const b = [1]\n"
+                "b.pop()\n"
+                "for (const y of b) {\n"
+                "  it(`MUTATED_POP ${y}`, () => {})\n"
+                "}\n"
+                "const obj: Record<string, number> = { k: 1 }\n"
+                "delete obj.k\n"
+                "for (const [k] of Object.entries(obj)) {\n"
+                "  it(`MUTATED_DEL ${k}`, () => {})\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            # F11: module-level skip helper called transitively from test method and lifecycle hook
+            (root / "packages/spine/tests/test_f11_mod_helper.py").write_text(
+                "import unittest\n\n"
+                "def _skip_now():\n"
+                "    raise unittest.SkipTest('mod helper')\n\n"
+                "def _skip_indirect():\n"
+                "    _skip_now()\n\n"
+                "class ModHelperTest(unittest.TestCase):\n"
+                "    def test_a(self):\n"
+                "        _skip_indirect()\n\n"
+                "class ModHelperSetup(unittest.TestCase):\n"
+                "    def setUp(self):\n"
+                "        _skip_now()\n"
+                "    def test_b(self):\n"
+                "        pass\n",
+                encoding="utf-8",
+            )
+
+            md = (
+                "# Section\n\n"
+                "**ruling 1020 (2026-12-01)**\n\nkept by: web/src/console/F3ArgumentsSkip.test.tsx\n\n"
+                "**ruling 1021 (2026-12-01)**\n\nkept by: web/src/console/F1MutatedConst.test.tsx\n\n"
+                "**ruling 1022 (2026-12-01)**\n\nkept by: test_f11_mod_helper.py\n"
+            )
+            report = self._validate(md, root)
+            self.assertEqual(
+                [(v.ruling_id, v.code) for v in report.violations],
+                [
+                    ("ruling 1020 (2026-12-01)", "empty_web_test_file"),
+                    ("ruling 1021 (2026-12-01)", "empty_web_test_file"),
+                    ("ruling 1022 (2026-12-01)", "empty_python_test_file"),
+                ],
+            )
 
 
 if __name__ == "__main__":
