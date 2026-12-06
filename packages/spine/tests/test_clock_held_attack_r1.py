@@ -146,6 +146,15 @@ class _Campus:
                         approver_ref="dean-rivera",
                         reason="the outage affects Clock Hall")
         with self.conn.cursor() as cur:
+            # #483 (EX1): the send paths' expiry legs read the database's
+            # clock (`dispatch.NOTICE_UNEXPIRED`), while `run_send` stamps a
+            # missing expiry from `send_clock` (here 2026-11-01 for FallBack,
+            # already past on the database's clock). Carry an unexpired
+            # deadline in SQL (no process-clock read), which `run_send`'s
+            # COALESCE keeps, so both clock-change nights run on any date.
+            cur.execute("UPDATE spine.notices SET expiry = clock_timestamp() "
+                        "+ interval '1 day' WHERE tenant_id = %s AND "
+                        "notice_id = %s", (T1, drafted["notice_id"]))
             cur.execute(
                 "INSERT INTO spine.outbox (tenant_id, side_effect_type, "
                 "payload_ref) VALUES (%s,'notice.dispatch',%s) "
