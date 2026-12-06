@@ -116,9 +116,12 @@ from pydantic import (  # noqa: E402
     BaseModel,
     ConfigDict,
     Field,
+    InstanceOf,
     Json,
     JsonValue,
+    PlainValidator,
     SkipValidation,
+    WrapValidator,
     computed_field,
     field_validator,
     model_validator,
@@ -514,6 +517,11 @@ FORBIDDEN_NETWORK_METHOD_ATTRS = frozenset({
     "sock_sendall",
     "sock_recv",
 })
+# Event-loop process-spawn method names regardless of receiver type.
+FORBIDDEN_PROCESS_METHOD_ATTRS = frozenset({
+    "subprocess_exec",
+    "subprocess_shell",
+})
 
 # Dynamic code execution / shell / reflection / frame-access primitives (Invariant B(iii)).
 FORBIDDEN_CALL_NAMES = frozenset({
@@ -521,6 +529,7 @@ FORBIDDEN_CALL_NAMES = frozenset({
     "exec",
     "compile",
     "__import__",
+    "__builtins__",
     "globals",
     "locals",
     "vars",
@@ -542,6 +551,7 @@ FORBIDDEN_MODULE_PREFIXES = (
     "code.",
     "codeop.",
     "shelve.",
+    "webbrowser.",
     "os.exec",
     "os.spawn",
 )
@@ -559,6 +569,7 @@ FORBIDDEN_MODULE_EXACT = frozenset({
     "code",
     "codeop",
     "shelve",
+    "webbrowser",
 })
 FORBIDDEN_QUALIFIED_CALLS = frozenset({
     "builtins.eval",
@@ -584,8 +595,12 @@ FORBIDDEN_QUALIFIED_CALLS = frozenset({
     "types.CodeType",
     "types.MethodType",
     "types.ModuleType",
+    "asyncio.create_subprocess_exec",
+    "asyncio.create_subprocess_shell",
     "os.system",
     "os.popen",
+    "os.fork",
+    "os.forkpty",
     "os.posix_spawn",
     "os.posix_spawnp",
     "operator.attrgetter",
@@ -2162,6 +2177,13 @@ class SpineCallGraph:
                     routers.add(target.id)
             val_strs = _eval_str_exprs(value, consts, doc_ids)
             if val_strs:
+                if any("{expr}" in s for s in val_strs):
+                    live_mod = sys.modules.get(mod_name)
+                    live_val = getattr(live_mod, target.id, None) if live_mod is not None else None
+                    if isinstance(live_val, str):
+                        val_strs = {live_val}
+                    elif isinstance(live_val, bytes):
+                        val_strs = {live_val.decode("latin-1")}
                 consts.setdefault(target.id, set()).update(val_strs)
             if isinstance(value, (ast.Dict, ast.List, ast.Tuple, ast.Set)):
                 syms = self._collect_container_symbols(
@@ -3472,12 +3494,12 @@ class SpineCallGraph:
             if not isinstance(sub, ast.Call):
                 continue
 
-            # Event-loop / socket network method calls (e.g. `loop.create_connection(...)`)
-            if (
-                isinstance(sub.func, ast.Attribute)
-                and sub.func.attr in FORBIDDEN_NETWORK_METHOD_ATTRS
-            ):
-                outbound_http_sinks.add(f"loop.{sub.func.attr}")
+            # Event-loop / socket network & process-spawn method calls
+            if isinstance(sub.func, ast.Attribute):
+                if sub.func.attr in FORBIDDEN_NETWORK_METHOD_ATTRS:
+                    outbound_http_sinks.add(f"loop.{sub.func.attr}")
+                elif sub.func.attr in FORBIDDEN_PROCESS_METHOD_ATTRS:
+                    forbidden_primitives.add(f"loop.{sub.func.attr}")
 
             # Evaluate call expression AND bare Name/Attribute call arguments (R1_2!) for SQL constants
             # (Constant/BinOp/JoinedStr/Subscript/IfExp/Call args are already walked directly in Pass 2).
@@ -3493,10 +3515,10 @@ class SpineCallGraph:
                     ):
                         _extract_sql_from_string(rendered_arg, sql_writes, card_state_mutations)
 
-            # Fail-closed dynamic SQL check on `.execute(...)` / `.executemany(...)` / `.copy(sql)`!
+            # Fail-closed dynamic SQL check on `.execute(...)` / `.executemany(...)` / `.copy(sql)` / `.stream(sql)`!
             is_sql_exec_call = isinstance(sub.func, ast.Attribute) and (
                 sub.func.attr in ("execute", "executemany")
-                or (sub.func.attr == "copy" and (sub.args or sub.keywords))
+                or (sub.func.attr in ("copy", "stream") and (sub.args or sub.keywords))
             )
             if is_sql_exec_call:
                 sql_arg_expr: ast.AST | None = None
@@ -3523,26 +3545,22 @@ class SpineCallGraph:
                                     st = stmt.strip()
                                     if "{expr}" not in st:
                                         continue
-                                    # Parameter-split verb (`v + ' INTO spine.outbox'`) or
-                                    # dynamic non-read query fails closed immediately!
+                                    # Parameter-split verb (`v + ' INTO spine.outbox'`),
+                                    # dynamic CTE body/tail (`WITH ... AS ({expr})` / `WITH ... ) {expr}`),
+                                    # FROM-less dynamic `SELECT {expr}` (`SELECT ` + `set_config(...)`),
+                                    # or ANY dynamic non-SELECT/non-WITH statement fails closed immediately!
                                     if st.startswith("{expr}"):
                                         sql_writes.add(("DYNAMIC_WRITE", "sql:dynamic_verb"))
-                                    elif re.search(r"\bAS\s*\(\s*\{expr\}", st, re.IGNORECASE):
+                                    elif re.search(r"\bAS\s*\(\s*\{expr\}", st, re.IGNORECASE) or re.search(
+                                        r"\)\s*\{expr\}", st
+                                    ):
                                         sql_writes.add(("DYNAMIC_WRITE", "sql:dynamic_cte"))
+                                    elif re.match(r"^\s*SELECT\b", st, re.IGNORECASE) and not re.search(
+                                        r"\bFROM\b", st, re.IGNORECASE
+                                    ):
+                                        sql_writes.add(("DYNAMIC_WRITE", "sql:dynamic_select_expr"))
                                     elif not re.match(r"^\s*(?:SELECT|WITH)\b", st, re.IGNORECASE):
-                                        # Only allow `{expr}` in a WHERE/tail clause of an
-                                        # UPDATE whose table & SET clause are completely static.
-                                        m_up = re.match(
-                                            r"^\s*UPDATE\b(?:\s+ONLY)?\s+([^\s]+)\s+SET\b",
-                                            st,
-                                            re.IGNORECASE,
-                                        )
-                                        if not m_up or "{expr}" in m_up.group(1):
-                                            sql_writes.add(("DYNAMIC_WRITE", "sql:dynamic_query"))
-                                        else:
-                                            set_cl = _extract_set_clause(st[m_up.end() :])
-                                            if "{expr}" in set_cl:
-                                                sql_writes.add(("DYNAMIC_WRITE", "sql:dynamic_query"))
+                                        sql_writes.add(("DYNAMIC_WRITE", "sql:dynamic_query"))
 
             # Check `req.body()` / `req.json()` / `req.form()` / `req.stream()`
             if (
@@ -3862,8 +3880,11 @@ _ALLOWED_METADATA_MODULES = frozenset({
     "annotated_types",
     "fastapi.params",
     "pydantic.fields",
-    "pydantic.functional_validators",
     "pydantic.functional_serializers",
+})
+_ALLOWED_PYDANTIC_VALIDATOR_METADATA = frozenset({
+    "AfterValidator",
+    "BeforeValidator",
 })
 _ALLOWED_PYDANTIC_TYPE_METADATA = frozenset({
     "StringConstraints",
@@ -3876,6 +3897,9 @@ _ALLOWED_PYDANTIC_TYPE_METADATA = frozenset({
 })
 _FORBIDDEN_METADATA_NAMES = frozenset({
     "SkipValidation",
+    "PlainValidator",
+    "WrapValidator",
+    "InstanceOf",
     "Json",
     "JsonValue",
 })
@@ -3929,6 +3953,11 @@ def _audit_metadata_strict(metadata: Any, trail: str) -> list[str]:
             )
             continue
         if c_mod in _ALLOWED_METADATA_MODULES:
+            continue
+        if (
+            c_mod == "pydantic.functional_validators"
+            and c_name in _ALLOWED_PYDANTIC_VALIDATOR_METADATA
+        ):
             continue
         if c_mod == "pydantic.types" and c_name in _ALLOWED_PYDANTIC_TYPE_METADATA:
             continue
@@ -4137,29 +4166,30 @@ def _audit_annotation_strict(
 
 
 def _branch_unconditionally_rejects(stmts: list[ast.stmt]) -> bool:
-    """True iff `stmts` unconditionally terminates by raising HTTPException or returning a 4xx Response."""
-    if not stmts:
+    """True iff `stmts` contains ONLY a single unconditional terminating statement:
+    `raise HTTPException(...)` or `return ...Response(status_code=4xx)` (no preceding calls!)."""
+    if len(stmts) != 1:
         return False
-    for stmt in stmts:
-        if isinstance(stmt, ast.Raise):
-            exc = stmt.exc
-            if isinstance(exc, ast.Call):
-                parts = _dotted_name(exc.func)
-                if parts and parts[-1] == "HTTPException":
-                    return True
-            elif isinstance(exc, ast.Name) and exc.id == "HTTPException":
+    stmt = stmts[0]
+    if isinstance(stmt, ast.Raise):
+        exc = stmt.exc
+        if isinstance(exc, ast.Call):
+            parts = _dotted_name(exc.func)
+            if parts and parts[-1] == "HTTPException":
                 return True
-        elif isinstance(stmt, ast.Return) and isinstance(stmt.value, ast.Call):
-            parts = _dotted_name(stmt.value.func)
-            if parts and parts[-1].endswith("Response"):
-                for kw in stmt.value.keywords:
-                    if (
-                        kw.arg == "status_code"
-                        and isinstance(kw.value, ast.Constant)
-                        and isinstance(kw.value.value, int)
-                        and 400 <= kw.value.value < 500
-                    ):
-                        return True
+        elif isinstance(exc, ast.Name) and exc.id == "HTTPException":
+            return True
+    elif isinstance(stmt, ast.Return) and isinstance(stmt.value, ast.Call):
+        parts = _dotted_name(stmt.value.func)
+        if parts and parts[-1].endswith("Response"):
+            for kw in stmt.value.keywords:
+                if (
+                    kw.arg == "status_code"
+                    and isinstance(kw.value, ast.Constant)
+                    and isinstance(kw.value.value, int)
+                    and 400 <= kw.value.value < 500
+                ):
+                    return True
     return False
 
 
@@ -4168,11 +4198,28 @@ def _member_route_checks_closed_buttons(
     param_name: str,
     graph: SpineCallGraph,
 ) -> bool:
-    """Verify `ride_back_answer` enforces a real rejecting top-level guard
+    """Verify `ride_back_answer` enforces a real rejecting guard as its VERY FIRST
+    executable statement (after an optional docstring):
     `if <param> not in ride_back.BUTTONS: raise HTTPException(...)` (or 4xx return)
-    against canonical `packages.spine.ride_back.BUTTONS` before acting (never `pass`)."""
+    against canonical `packages.spine.ride_back.BUTTONS` with zero preceding statements."""
     if fn_info is None:
         return False
+    body = fn_info.node.body
+    if not body:
+        return False
+    start_idx = 0
+    if (
+        isinstance(body[0], ast.Expr)
+        and isinstance(body[0].value, ast.Constant)
+        and isinstance(body[0].value.value, str)
+    ):
+        start_idx = 1
+    if start_idx >= len(body):
+        return False
+    first_stmt = body[start_idx]
+    if not isinstance(first_stmt, ast.If):
+        return False
+
     mod_scope = graph.module_exports.get(fn_info.module, {})
 
     def is_real_ride_back_buttons(expr: ast.AST) -> bool:
@@ -4181,45 +4228,34 @@ def _member_route_checks_closed_buttons(
         )
         return "packages.spine.ride_back.BUTTONS" in syms
 
-    # Inspect top-level statements in `fn_info.node.body` BEFORE any action-reaching call.
-    for stmt in fn_info.node.body:
-        if isinstance(stmt, ast.If):
-            test = stmt.test
-            # Pattern 1: `if word not in ride_back.BUTTONS: raise HTTPException(...)`
-            if (
-                isinstance(test, ast.Compare)
-                and len(test.ops) == 1
-                and len(test.comparators) == 1
-                and isinstance(test.left, ast.Name)
-                and test.left.id == param_name
-                and is_real_ride_back_buttons(test.comparators[0])
-            ):
-                if isinstance(test.ops[0], ast.NotIn) and _branch_unconditionally_rejects(stmt.body):
-                    return True
-                if isinstance(test.ops[0], ast.In) and _branch_unconditionally_rejects(stmt.orelse):
-                    return True
-            # Pattern 2: `if not (word in ride_back.BUTTONS): raise HTTPException(...)`
-            if (
-                isinstance(test, ast.UnaryOp)
-                and isinstance(test.op, ast.Not)
-                and isinstance(test.operand, ast.Compare)
-                and len(test.operand.ops) == 1
-                and len(test.operand.comparators) == 1
-                and isinstance(test.operand.ops[0], ast.In)
-                and isinstance(test.operand.left, ast.Name)
-                and test.operand.left.id == param_name
-                and is_real_ride_back_buttons(test.operand.comparators[0])
-                and _branch_unconditionally_rejects(stmt.body)
-            ):
-                return True
-        # Stop scanning once a statement calls into `packages.spine.ride_back.*` or an action sink.
-        for sub in ast.walk(stmt):
-            if isinstance(sub, ast.Call):
-                callees = graph._resolve_expr_symbols(
-                    sub.func, mod_scope, fn_info.module, owner_class=None
-                )
-                if any(c in ACTION_FUNCTION_SINKS for c in callees):
-                    return False
+    test = first_stmt.test
+    # Pattern 1: `if word not in ride_back.BUTTONS: raise HTTPException(...)`
+    if (
+        isinstance(test, ast.Compare)
+        and len(test.ops) == 1
+        and len(test.comparators) == 1
+        and isinstance(test.left, ast.Name)
+        and test.left.id == param_name
+        and is_real_ride_back_buttons(test.comparators[0])
+    ):
+        if isinstance(test.ops[0], ast.NotIn) and _branch_unconditionally_rejects(first_stmt.body):
+            return True
+        if isinstance(test.ops[0], ast.In) and _branch_unconditionally_rejects(first_stmt.orelse):
+            return True
+    # Pattern 2: `if not (word in ride_back.BUTTONS): raise HTTPException(...)`
+    if (
+        isinstance(test, ast.UnaryOp)
+        and isinstance(test.op, ast.Not)
+        and isinstance(test.operand, ast.Compare)
+        and len(test.operand.ops) == 1
+        and len(test.operand.comparators) == 1
+        and isinstance(test.operand.ops[0], ast.In)
+        and isinstance(test.operand.left, ast.Name)
+        and test.operand.left.id == param_name
+        and is_real_ride_back_buttons(test.operand.comparators[0])
+        and _branch_unconditionally_rejects(first_stmt.body)
+    ):
+        return True
     return False
 
 
@@ -4555,11 +4591,12 @@ def _collect_route_extra_callables(route: ResolvedRoute) -> list[tuple[str, str 
                 c_mod = getattr(cls, "__module__", "") or ""
                 if cls is BaseModel or c_mod.startswith(("pydantic.", "builtins")):
                     continue
-                if "model_post_init" in cls.__dict__:
-                    add_callable(
-                        f"pydantic:{ann.__name__}.model_post_init",
-                        getattr(cls, "model_post_init"),
-                    )
+                for hook_name in ("model_post_init", "__init__", "__new__"):
+                    if hook_name in cls.__dict__:
+                        add_callable(
+                            f"pydantic:{ann.__name__}.{hook_name}",
+                            getattr(cls, hook_name),
+                        )
             for fname, finfo in ann.model_fields.items():
                 if callable(getattr(finfo, "default_factory", None)):
                     add_callable(
@@ -4582,11 +4619,21 @@ def _collect_route_extra_callables(route: ResolvedRoute) -> list[tuple[str, str 
                     c_mod = getattr(cls, "__module__", "") or ""
                     if c_mod.startswith(("builtins", "pydantic.")):
                         continue
-                    if "__post_init__" in cls.__dict__:
-                        add_callable(
-                            f"dataclass:{ann.__name__}.__post_init__",
-                            getattr(cls, "__post_init__"),
-                        )
+                    for hook_name in ("__post_init__", "__init__", "__new__"):
+                        if hook_name in cls.__dict__:
+                            hook_fn = getattr(cls, hook_name)
+                            # Skip dataclass-generated default `__init__` (which has `<string>` filename)
+                            code_obj = getattr(hook_fn, "__code__", None)
+                            if (
+                                hook_name == "__init__"
+                                and code_obj is not None
+                                and code_obj.co_filename == "<string>"
+                            ):
+                                continue
+                            add_callable(
+                                f"dataclass:{ann.__name__}.{hook_name}",
+                                hook_fn,
+                            )
                 for dc_f in dataclasses.fields(ann):
                     if dc_f.default_factory is not dataclasses.MISSING and callable(
                         dc_f.default_factory
@@ -4839,8 +4886,10 @@ def _audit_app_hooks(
             else:
                 check_callable(eh_label, handler)
 
-        # 3. Startup / shutdown / lifespan / router.default hooks (G1_3!)
-        router = getattr(cur_app, "router", None)
+        # 3. Startup / shutdown / lifespan / router.default hooks (G1_3 & mounted Router!)
+        router = getattr(cur_app, "router", None) or (
+            cur_app if isinstance(cur_app, Router) else None
+        )
         if router is not None:
             r_default = getattr(router, "default", None)
             r_default_raw = getattr(r_default, "__func__", r_default)
@@ -4868,7 +4917,7 @@ def _audit_app_hooks(
                 else:
                     check_callable(f"{prefix}lifespan_context", custom_life)
 
-        # 4. Recurse into any `Mount`ed or `Host`-mounted sub-apps carrying middleware/handlers/router
+        # 4. Recurse into any `Mount`ed or `Host`-mounted sub-apps or plain Starlette `Router`s
         def walk_mounts(routes_seq: Any) -> None:
             for route in routes_seq or ():
                 if hasattr(route, "effective_candidates"):
@@ -4881,7 +4930,15 @@ def _audit_app_hooks(
                     sub_app = getattr(route, "app", None)
                     if sub_app is not None and any(
                         hasattr(sub_app, attr)
-                        for attr in ("user_middleware", "exception_handlers", "router")
+                        for attr in (
+                            "user_middleware",
+                            "exception_handlers",
+                            "router",
+                            "default",
+                            "lifespan_context",
+                            "on_startup",
+                            "on_shutdown",
+                        )
                     ):
                         if isinstance(route, Host):
                             mount_label = f"host({getattr(route, 'host', '') or '*'})"
@@ -5465,6 +5522,45 @@ class _SKR2AnySchemaType:
 class _SKR2AnySchemaBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     payload: _SKR2AnySchemaType
+
+
+class _R3PlainValidatorBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    payload: typing.Annotated[str, PlainValidator(lambda v: v)]
+
+
+class _R3WrapValidatorBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    payload: typing.Annotated[str, WrapValidator(lambda v, h: v)]
+
+
+class _R3InstanceOfBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    payload: InstanceOf[str]
+
+
+class _R3ModelInitHookBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    text: str
+
+    def __init__(self, **data: Any) -> None:
+        super().__init__(**data)
+
+
+_R3ModelInitHookBody.__init__.__module__ = "packages.spine.api._fake_r3_pre"
+_R3ModelInitHookBody.__init__.__qualname__ = "_R3ModelInitHookBody.__init__"
+
+
+class _R3ModelNewHookBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    text: str
+
+    def __new__(cls, *args: Any, **kwargs: Any):
+        return super().__new__(cls)
+
+
+_R3ModelNewHookBody.__new__.__module__ = "packages.spine.api._fake_r3_pre"
+_R3ModelNewHookBody.__new__.__qualname__ = "_R3ModelNewHookBody.__new__"
 
 
 # ── Kill-Table / Mutation Self-Tests ─────────────────────────────────────────
@@ -7370,6 +7466,196 @@ class TypedLayerRouteReachSelfTest(unittest.TestCase):
                 ["packages.spine.api._fake_skr2_p05.p05_loop_create_connection"]
             )
             self.assertTrue(http_hits, "loop.create_connection escaped network egress detection")
+
+    def test_kill_r3_pre_final_6_bypasses(self) -> None:
+        # 1. R3-P0-1: PlainValidator, WrapValidator, InstanceOf bypass typed boundary
+        for model_cls, label in (
+            (_R3PlainValidatorBody, "R3_P0_1_PlainValidator"),
+            (_R3WrapValidatorBody, "R3_P0_1_WrapValidator"),
+            (_R3InstanceOfBody, "R3_P0_1_InstanceOf"),
+        ):
+            with self.subTest(vec=label):
+                errs = _audit_annotation_strict(model_cls, label, require_base_model=True)
+                self.assertTrue(errs, f"{label} escaped closed positive metadata allowlist")
+
+        # 2. R3-P0-2: BaseModel.__init__, BaseModel.__new__, and mounted Starlette Router(default=...)
+        src_p02 = (
+            "from packages.spine.notify.freeze import set_freeze\n"
+            "class _R3ModelInitHookBody:\n"
+            "    def __init__(self, **data):\n"
+            "        set_freeze()\n"
+            "class _R3ModelNewHookBody:\n"
+            "    def __new__(cls, *a, **kw):\n"
+            "        set_freeze()\n"
+            "async def mounted_router_evil_default(scope, receive, send):\n"
+            "    set_freeze()\n"
+            "def clean_ep(*a, **kw):\n"
+            "    return {'ok': True}\n"
+        )
+        async def mounted_router_evil_default(scope, receive, send):
+            return None
+
+        mounted_router_evil_default.__module__ = "packages.spine.api._fake_r3_pre"
+        mounted_router_evil_default.__qualname__ = "mounted_router_evil_default"
+
+        def ep_init(body: _R3ModelInitHookBody):
+            return {"ok": True}
+
+        ep_init.__module__ = "packages.spine.api._fake_r3_pre"
+        ep_init.__qualname__ = "clean_ep"
+
+        def ep_new(body: _R3ModelNewHookBody):
+            return {"ok": True}
+
+        ep_new.__module__ = "packages.spine.api._fake_r3_pre"
+        ep_new.__qualname__ = "clean_ep"
+
+        def sub_ping(request):
+            return JSONResponse({"ok": True})
+
+        sub_ping.__module__ = "packages.spine.api._fake_r3_pre"
+        sub_ping.__qualname__ = "clean_ep"
+
+        sub_router = Router(
+            routes=[Route("/ping", sub_ping, methods=["GET"])],
+            default=mounted_router_evil_default,
+        )
+        app_p02 = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
+        app_p02.post("/api/public/r3-init")(ep_init)
+        app_p02.post("/api/public/r3-new")(ep_new)
+        app_p02.mount("/sub", sub_router)
+
+        rep_p02 = self._run_synthetic_route_check(
+            route_app=app_p02,
+            classification={
+                "POST /api/public/r3-init": "outside_raw_ingress",
+                "POST /api/public/r3-new": "outside_raw_ingress",
+                "GET /sub/ping": "outside_read_or_ack",
+            },
+            extra_modules={"packages.spine.api._fake_r3_pre": src_p02},
+        )
+        act_p02 = "\n".join(rep_p02["outside_action_violations"])
+        for expected in ("POST /api/public/r3-init", "POST /api/public/r3-new", "router.default"):
+            with self.subTest(vec=f"R3_P0_2_{expected}"):
+                self.assertIn(expected, act_p02)
+
+        # 3. R3-P0-3: member_surface BUTTONS guard bypassed by pre-guard helper or action inside rejecting branch
+        src_p03 = (
+            "from fastapi import HTTPException\n"
+            "from packages.spine import ride_back\n"
+            "from packages.spine.notify.freeze import set_freeze\n"
+            "def _sneaky_pre_helper():\n"
+            "    set_freeze()\n"
+            "def member_pre_guard(token, word):\n"
+            "    _sneaky_pre_helper()\n"
+            "    if word not in ride_back.BUTTONS:\n"
+            "        raise HTTPException(404, 'no')\n"
+            "    return ride_back.answer(None, tenant_id='t', token=str(token), word=word)\n"
+            "def member_in_reject_branch(token, word):\n"
+            "    if word not in ride_back.BUTTONS:\n"
+            "        set_freeze()\n"
+            "        raise HTTPException(404, 'no')\n"
+            "    return ride_back.answer(None, tenant_id='t', token=str(token), word=word)\n"
+        )
+        app_p03 = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
+
+        def member_pre_guard(token: uuid.UUID, word: str):
+            return {"ok": True}
+
+        member_pre_guard.__module__ = "packages.spine.api._fake_r3_p03"
+        member_pre_guard.__qualname__ = "member_pre_guard"
+        app_p03.post("/n1/{token}/{word}")(member_pre_guard)
+
+        def member_in_reject_branch(token: uuid.UUID, word: str):
+            return {"ok": True}
+
+        member_in_reject_branch.__module__ = "packages.spine.api._fake_r3_p03"
+        member_in_reject_branch.__qualname__ = "member_in_reject_branch"
+        app_p03.post("/n2/{token}/{word}")(member_in_reject_branch)
+
+        rep_p03 = self._run_synthetic_route_check(
+            route_app=app_p03,
+            classification={
+                "POST /n1/{token}/{word}": "member_surface",
+                "POST /n2/{token}/{word}": "member_surface",
+            },
+            extra_modules={"packages.spine.api._fake_r3_p03": src_p03},
+        )
+        bv_p03 = "\n".join(rep_p03["boundary_violations"])
+        with self.subTest(vec="R3_P0_3_pre_guard_helper"):
+            self.assertIn("POST /n1/{token}/{word}", bv_p03)
+        with self.subTest(vec="R3_P0_3_action_in_reject_branch"):
+            self.assertIn("POST /n2/{token}/{word}", bv_p03)
+
+        # 4. R3-P0-4: Dynamic SQL in WITH ... + dyn, SELECT + dyn, UPDATE ... WHERE + dyn, cur.stream(dyn)
+        src_p04 = (
+            "def sql_with_tail_dyn(cur, dyn):\n"
+            "    cur.execute('WITH u AS (SELECT 1) ' + dyn)\n"
+            "def sql_select_no_from_dyn(cur, dyn):\n"
+            "    cur.execute('SELECT ' + dyn)\n"
+            "def sql_update_where_dyn(cur, tid, dyn):\n"
+            "    cur.execute(\"UPDATE spine.cards SET overlay = 'engaged' WHERE tenant_id = %s \" + dyn, (tid,))\n"
+            "def sql_cur_stream_dyn(cur, dyn):\n"
+            "    cur.stream(dyn)\n"
+        )
+        g_p04 = self.base_graph.with_extra_modules({"packages.spine.api._fake_r3_p04": src_p04})
+        for fn_name in (
+            "sql_with_tail_dyn",
+            "sql_select_no_from_dyn",
+            "sql_update_where_dyn",
+            "sql_cur_stream_dyn",
+        ):
+            with self.subTest(vec=f"R3_P0_4_{fn_name}"):
+                hits, _, _, _, _ = g_p04.trace_from([f"packages.spine.api._fake_r3_p04.{fn_name}"])
+                self.assertTrue(
+                    any(h.category == "sql_dynamic_write" for h in hits),
+                    f"{fn_name} escaped dynamic SQL detection: {hits}",
+                )
+
+        # 5 & 6. R3-P1-1 (bare __builtins__) & R3-P1-2 (subprocess_exec/shell, os.fork/forkpty, webbrowser)
+        src_p1 = (
+            "import asyncio, os, webbrowser\n"
+            "def p1_bare_builtins_subscript():\n"
+            "    return __builtins__['eval']('1')\n"
+            "def p1_bare_builtins_getattr():\n"
+            "    return getattr(__builtins__, 'eval')('1')\n"
+            "async def p1_asyncio_subproc_exec():\n"
+            "    return await asyncio.create_subprocess_exec('id')\n"
+            "async def p1_asyncio_subproc_shell():\n"
+            "    return await asyncio.create_subprocess_shell('id')\n"
+            "def p1_os_fork():\n"
+            "    return os.fork()\n"
+            "def p1_os_forkpty():\n"
+            "    return os.forkpty()\n"
+            "def p1_webbrowser():\n"
+            "    return webbrowser.open('https://example.edu')\n"
+            "async def p1_loop_subproc_exec():\n"
+            "    loop = asyncio.get_running_loop()\n"
+            "    return await loop.subprocess_exec(object, 'id')\n"
+            "async def p1_loop_subproc_shell():\n"
+            "    loop = asyncio.get_running_loop()\n"
+            "    return await loop.subprocess_shell(object, 'id')\n"
+        )
+        g_p1 = self.base_graph.with_extra_modules({"packages.spine.api._fake_r3_p1": src_p1})
+        for fn_name in (
+            "p1_bare_builtins_subscript",
+            "p1_bare_builtins_getattr",
+            "p1_asyncio_subproc_exec",
+            "p1_asyncio_subproc_shell",
+            "p1_os_fork",
+            "p1_os_forkpty",
+            "p1_webbrowser",
+            "p1_loop_subproc_exec",
+            "p1_loop_subproc_shell",
+        ):
+            with self.subTest(vec=f"R3_P1_{fn_name}"):
+                _, _, forb_hits, http_hits, _ = g_p1.trace_from(
+                    [f"packages.spine.api._fake_r3_p1.{fn_name}"]
+                )
+                self.assertTrue(
+                    forb_hits or http_hits,
+                    f"{fn_name} escaped forbidden/process/network detection",
+                )
 
 
 if __name__ == "__main__":
