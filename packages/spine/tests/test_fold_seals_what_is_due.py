@@ -1051,20 +1051,107 @@ def _is_dolq_cont(ch: str) -> bool:
     return _is_ident_start(ch) or ("0" <= ch <= "9")
 
 
-def _read_single_quoted(
+def _peek_continued_quote(sql: str, i: int) -> int | None:
+    """PostgreSQL §4.1.2.1: if `sql[i:]` has whitespace/comments containing at
+    least one newline (`\\n` or `\\r`) immediately followed by `'`, return the
+    index of that `'`; otherwise return `None`."""
+    n = len(sql)
+    saw_nl = False
+    j = i
+    while j < n:
+        ch = sql[j]
+        if ch in (" ", "\t", "\f", "\v"):
+            j += 1
+        elif ch in ("\n", "\r"):
+            saw_nl = True
+            j += 1
+        elif ch == "-" and j + 1 < n and sql[j + 1] == "-":
+            j += 2
+            while j < n and sql[j] not in ("\n", "\r"):
+                j += 1
+        elif ch == "/" and j + 1 < n and sql[j + 1] == "*":
+            depth = 1
+            j += 2
+            while j < n and depth > 0:
+                if sql[j] == "/" and j + 1 < n and sql[j + 1] == "*":
+                    depth += 1
+                    j += 2
+                elif sql[j] == "*" and j + 1 < n and sql[j + 1] == "/":
+                    depth -= 1
+                    j += 2
+                else:
+                    if sql[j] in ("\n", "\r"):
+                        saw_nl = True
+                    j += 1
+        else:
+            break
+    if saw_nl and j < n and sql[j] == "'":
+        return j
+    return None
+
+
+def _read_single_quoted_piece(
     sql: str, i: int, *, escape_backslash: bool = False
 ) -> tuple[str, int]:
-    """Read a PostgreSQL single-quoted literal starting at `sql[i] == "'"`."""
+    """Read one PostgreSQL single-quoted literal segment starting at
+    `sql[i] == "'"`. When `escape_backslash=True` (`E'...'`), decodes
+    PostgreSQL C-style escapes (`\\b`, `\\f`, `\\n`, `\\r`, `\\t`, `\\xHH`,
+    `\\OOO`, `\\uXXXX`, `\\UXXXXXXXX`, `\\\\`, `\\'`)."""
     n = len(sql)
     i += 1
     chars: list[str] = []
     while i < n:
         ch = sql[i]
         if escape_backslash and ch == "\\":
-            if i + 1 < n:
-                chars.append(sql[i + 1])
-                i += 2
+            i += 1
+            if i >= n:
+                break
+            esc = sql[i]
+            if esc == "b":
+                chars.append("\b")
+                i += 1
+            elif esc == "f":
+                chars.append("\f")
+                i += 1
+            elif esc == "n":
+                chars.append("\n")
+                i += 1
+            elif esc == "r":
+                chars.append("\r")
+                i += 1
+            elif esc == "t":
+                chars.append("\t")
+                i += 1
+            elif esc == "x":
+                i += 1
+                j = i
+                while j < n and j < i + 2 and sql[j] in _HEX_DIGITS:
+                    j += 1
+                if j > i:
+                    chars.append(chr(int(sql[i:j], 16)))
+                    i = j
+                else:
+                    chars.append("x")
+            elif esc == "u" and i + 4 < n and all(
+                c in _HEX_DIGITS for c in sql[i + 1:i + 5]
+            ):
+                code = int(sql[i + 1:i + 5], 16)
+                chars.append(chr(code) if 0 < code <= 0x10FFFF else "")
+                i += 5
+            elif esc == "U" and i + 8 < n and all(
+                c in _HEX_DIGITS for c in sql[i + 1:i + 9]
+            ):
+                code = int(sql[i + 1:i + 9], 16)
+                chars.append(chr(code) if 0 < code <= 0x10FFFF else "")
+                i += 9
+            elif "0" <= esc <= "7":
+                j = i
+                while j < n and j < i + 3 and "0" <= sql[j] <= "7":
+                    j += 1
+                chars.append(chr(int(sql[i:j], 8) & 0xFF))
+                i = j
             else:
+                chars.append(esc)
                 i += 1
         elif ch == "'":
             if i + 1 < n and sql[i + 1] == "'":
@@ -1076,6 +1163,24 @@ def _read_single_quoted(
             chars.append(ch)
             i += 1
     return "".join(chars), n
+
+
+def _read_single_quoted(
+    sql: str, i: int, *, escape_backslash: bool = False
+) -> tuple[str, int]:
+    """Read a PostgreSQL single-quoted literal starting at `sql[i] == "'"`,
+    concatenating any adjacent `'...'` segments separated by whitespace or
+    comments containing a newline (PostgreSQL §4.1.2.1)."""
+    parts: list[str] = []
+    while True:
+        part, i = _read_single_quoted_piece(
+            sql, i, escape_backslash=escape_backslash)
+        parts.append(part)
+        nxt = _peek_continued_quote(sql, i)
+        if nxt is None:
+            break
+        i = nxt
+    return "".join(parts), i
 
 
 def _read_double_quoted(sql: str, i: int) -> tuple[str, int]:
@@ -1098,7 +1203,7 @@ def _read_double_quoted(sql: str, i: int) -> tuple[str, int]:
 
 
 def _decode_unicode_escapes(text: str, escape: str = "\\") -> str:
-    """Decode PostgreSQL `U&"..."` Unicode escape sequences."""
+    """Decode PostgreSQL `U&"..."` and `U&'...'` Unicode escape sequences."""
     out: list[str] = []
     i, n = 0, len(text)
     while i < n:
@@ -1127,10 +1232,11 @@ def _decode_unicode_escapes(text: str, escape: str = "\\") -> str:
 
 def _sql_tokens(sql: str) -> list[tuple[str, str]]:
     """Lex PostgreSQL SQL in a single O(N) pass into `(kind, value)` tokens.
-    Discards whitespace, `--` line comments, and nested `/* ... */` block
-    comments. Unquoted identifiers fold ASCII A-Z to a-z (`IDENT`); double-
-    quoted and `U&"..."` identifiers preserve exact case (`QIDENT`); single-
-    quoted, `E'...'`, `U&'...'`, and `$tag$...$tag$` literals emit `STRING`."""
+    Discards whitespace, `--` line comments (terminated by `\\n` or `\\r`),
+    and nested `/* ... */` block comments. Unquoted identifiers fold ASCII
+    A-Z to a-z (`IDENT`); double-quoted and `U&"..."` identifiers preserve
+    exact case (`QIDENT`); single-quoted (with newline continuation),
+    `E'...'`, `U&'...'`, and `$tag$...$tag$` literals emit `STRING`."""
     if sql.startswith("\ufeff"):
         sql = sql[1:]
     tokens: list[tuple[str, str]] = []
@@ -1142,7 +1248,7 @@ def _sql_tokens(sql: str) -> list[tuple[str, str]]:
             continue
         if ch == "-" and i + 1 < n and sql[i + 1] == "-":
             i += 2
-            while i < n and sql[i] != "\n":
+            while i < n and sql[i] not in ("\n", "\r"):
                 i += 1
             continue
         if ch == "/" and i + 1 < n and sql[i + 1] == "*":
@@ -1192,8 +1298,8 @@ def _sql_tokens(sql: str) -> list[tuple[str, str]]:
                 tokens.append(("UQIDENT", raw))
                 continue
             if sql[i + 2] == "'":
-                val, i = _read_single_quoted(sql, i + 2, escape_backslash=False)
-                tokens.append(("STRING", val))
+                raw, i = _read_single_quoted(sql, i + 2, escape_backslash=False)
+                tokens.append(("USTRING", raw))
                 continue
         if ch == "'":
             val, i = _read_single_quoted(sql, i, escape_backslash=False)
@@ -1209,6 +1315,22 @@ def _sql_tokens(sql: str) -> list[tuple[str, str]]:
                 j += 1
             tokens.append(("IDENT", sql[i:j].translate(_ASCII_LOWER)))
             i = j
+            continue
+        if ch == "=" and i + 1 < n and sql[i + 1] == ">":
+            tokens.append(("ARROW", "=>"))
+            i += 2
+            continue
+        if ch == ":" and i + 1 < n and sql[i + 1] == "=":
+            tokens.append(("ASSIGN", ":="))
+            i += 2
+            continue
+        if ch == ":" and i + 1 < n and sql[i + 1] == ":":
+            tokens.append(("CAST", "::"))
+            i += 2
+            continue
+        if ch == "|" and i + 1 < n and sql[i + 1] == "|":
+            tokens.append(("CONCAT", "||"))
+            i += 2
             continue
         if ch == ".":
             tokens.append(("DOT", "."))
@@ -1230,7 +1352,7 @@ def _sql_tokens(sql: str) -> list[tuple[str, str]]:
     idx, m = 0, len(tokens)
     while idx < m:
         kind, val = tokens[idx]
-        if kind == "UQIDENT":
+        if kind in ("UQIDENT", "USTRING"):
             esc = "\\"
             if (idx + 2 < m and tokens[idx + 1] == ("IDENT", "uescape")
                     and tokens[idx + 2][0] == "STRING"
@@ -1240,7 +1362,8 @@ def _sql_tokens(sql: str) -> list[tuple[str, str]]:
                 idx += 3
             else:
                 idx += 1
-            resolved.append(("QIDENT", _decode_unicode_escapes(val, esc)))
+            out_kind = "QIDENT" if kind == "UQIDENT" else "STRING"
+            resolved.append((out_kind, _decode_unicode_escapes(val, esc)))
         else:
             resolved.append((kind, val))
             idx += 1
@@ -1315,55 +1438,475 @@ def _split_statements(
     return stmts
 
 
-def _count_guard_definitions(sql: str) -> int:
-    """Count statements in `sql` that define or bind `spine.eh_episode_guard`
-    under PostgreSQL's lexical and identifier-folding rules (case-insensitive
-    keywords, case-sensitive double-quoted identifiers, arbitrary whitespace
-    and comments including nested `/* ... */`, statement-level `SET
-    search_path` / `set_config('search_path', ...)`, and `ALTER FUNCTION ...
-    RENAME TO` / `SET SCHEMA`)."""
+def _split_top_level(
+    tokens: list[tuple[str, str]], sep: tuple[str, str]
+) -> list[list[tuple[str, str]]]:
+    parts: list[list[tuple[str, str]]] = []
+    cur: list[tuple[str, str]] = []
+    depth = 0
+    for tok in tokens:
+        if tok == ("LPAREN", "("):
+            depth += 1
+            cur.append(tok)
+        elif tok == ("RPAREN", ")"):
+            depth = max(0, depth - 1)
+            cur.append(tok)
+        elif depth == 0 and tok == sep:
+            parts.append(cur)
+            cur = []
+        else:
+            cur.append(tok)
+    parts.append(cur)
+    return parts
+
+
+def _strip_outer_parens(
+    expr: list[tuple[str, str]]
+) -> list[tuple[str, str]]:
+    while (len(expr) >= 2 and expr[0] == ("LPAREN", "(")
+           and expr[-1] == ("RPAREN", ")")):
+        depth = 0
+        wraps_all = True
+        for k, tok in enumerate(expr):
+            if tok == ("LPAREN", "("):
+                depth += 1
+            elif tok == ("RPAREN", ")"):
+                depth -= 1
+                if depth == 0 and k < len(expr) - 1:
+                    wraps_all = False
+                    break
+        if wraps_all and depth == 0:
+            expr = expr[1:-1]
+        else:
+            break
+    return expr
+
+
+def _unwrap_cast(expr: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """Strip outer parentheses, `::type` casts, `CAST(x AS type)`, and
+    typed-literal prefixes (`text 'val'`, `pg_catalog.text 'val'`)."""
+    while True:
+        expr = _strip_outer_parens(expr)
+        if not expr:
+            return expr
+        if (len(expr) >= 5 and expr[0] == ("IDENT", "cast")
+                and expr[1] == ("LPAREN", "(")
+                and expr[-1] == ("RPAREN", ")")):
+            inner = expr[2:-1]
+            depth = 0
+            as_idx = None
+            for k, tok in enumerate(inner):
+                if tok == ("LPAREN", "("):
+                    depth += 1
+                elif tok == ("RPAREN", ")"):
+                    depth = max(0, depth - 1)
+                elif depth == 0 and tok == ("IDENT", "as"):
+                    as_idx = k
+                    break
+            if as_idx is not None:
+                expr = inner[:as_idx]
+                continue
+        depth = 0
+        cast_idx = None
+        has_concat_before = False
+        for k, tok in enumerate(expr):
+            if tok == ("LPAREN", "("):
+                depth += 1
+            elif tok == ("RPAREN", ")"):
+                depth = max(0, depth - 1)
+            elif depth == 0 and tok == ("CONCAT", "||"):
+                has_concat_before = True
+                break
+            elif depth == 0 and tok == ("CAST", "::"):
+                cast_idx = k
+                break
+        if cast_idx is not None and not has_concat_before:
+            expr = expr[:cast_idx]
+            continue
+        if (len(expr) == 2 and expr[0][0] in ("IDENT", "QIDENT")
+                and expr[1][0] == "STRING"):
+            return [expr[1]]
+        if (len(expr) == 4 and expr[0][0] in ("IDENT", "QIDENT")
+                and expr[1] == ("DOT", ".")
+                and expr[2][0] in ("IDENT", "QIDENT")
+                and expr[3][0] == "STRING"):
+            return [expr[3]]
+        return expr
+
+
+def _eval_pg_format(fmt: str, args: list[str]) -> str | None:
+    """Evaluate a static PostgreSQL `format(fmt, ...)` string."""
+    out: list[str] = []
+    i, n = 0, len(fmt)
+    next_arg = 0
+    while i < n:
+        if fmt[i] != "%":
+            out.append(fmt[i])
+            i += 1
+            continue
+        if i + 1 < n and fmt[i + 1] == "%":
+            out.append("%")
+            i += 2
+            continue
+        j = i + 1
+        pos_start = j
+        while j < n and "0" <= fmt[j] <= "9":
+            j += 1
+        if j > pos_start and j < n and fmt[j] == "$":
+            arg_idx = int(fmt[pos_start:j]) - 1
+            j += 1
+        else:
+            j = pos_start
+            arg_idx = next_arg
+            next_arg += 1
+        if j >= n or not (0 <= arg_idx < len(args)):
+            return None
+        spec = fmt[j]
+        val = args[arg_idx]
+        if spec == "s":
+            out.append(val)
+        elif spec == "I":
+            out.append('"' + val.replace('"', '""') + '"')
+        elif spec == "L":
+            out.append("'" + val.replace("'", "''") + "'")
+        else:
+            return None
+        i = j + 1
+    return "".join(out)
+
+
+def _eval_string_expr(expr: list[tuple[str, str]]) -> str | None:
+    """Evaluate a static PostgreSQL string expression (literals, casts,
+    parentheses, `||` concatenation, and static `[pg_catalog.]format(...)`)."""
+    if not expr:
+        return None
+    parts = _split_top_level(expr, ("CONCAT", "||"))
+    if len(parts) > 1:
+        evaluated: list[str] = []
+        for p in parts:
+            v = _eval_string_expr(p)
+            if v is None:
+                return None
+            evaluated.append(v)
+        return "".join(evaluated)
+    unwrapped = _unwrap_cast(expr)
+    if not unwrapped:
+        return None
+    if len(unwrapped) == 1 and unwrapped[0][0] == "STRING":
+        return unwrapped[0][1]
+    if len(_split_top_level(unwrapped, ("CONCAT", "||"))) > 1:
+        return _eval_string_expr(unwrapped)
+    # Static [pg_catalog.]format(fmt, ...)
+    fn_start = 0
+    if (len(unwrapped) >= 5 and _is_name(unwrapped[0], "pg_catalog")
+            and unwrapped[1] == ("DOT", ".")):
+        fn_start = 2
+    if (len(unwrapped) >= fn_start + 3
+            and _is_name(unwrapped[fn_start], "format")
+            and unwrapped[fn_start + 1] == ("LPAREN", "(")
+            and unwrapped[-1] == ("RPAREN", ")")):
+        raw_args = _split_top_level(unwrapped[fn_start + 2:-1], ("COMMA", ","))
+        vals: list[str] = []
+        for a in raw_args:
+            v = _eval_string_expr(a)
+            if v is None:
+                return None
+            vals.append(v)
+        if vals:
+            return _eval_pg_format(vals[0], vals[1:])
+    return None
+
+
+def _eval_bool_expr(expr: list[tuple[str, str]]) -> bool:
+    unwrapped = _unwrap_cast(expr)
+    if len(unwrapped) == 1:
+        kind, val = unwrapped[0]
+        if kind == "IDENT":
+            return val == "true"
+        if kind == "STRING":
+            return val.translate(_ASCII_LOWER) in (
+                "true", "t", "1", "yes", "on")
+    return False
+
+
+def _extract_set_config_calls(
+    stmt: list[tuple[str, str]]
+) -> list[tuple[bool, bool]]:
+    """Find all `[pg_catalog.]set_config(...)` calls anywhere inside `stmt`
+    whose setting name evaluates to `'search_path'`, supporting casts and
+    positional/named (`=>`, `:=`) arguments. Returns `(has_spine, is_local)`
+    pairs in source order."""
+    calls: list[tuple[bool, bool]] = []
+    n = len(stmt)
+    for idx in range(n - 2):
+        if not (_is_name(stmt[idx], "set_config")
+                and stmt[idx + 1] == ("LPAREN", "(")):
+            continue
+        if idx > 0 and stmt[idx - 1] == ("DOT", "."):
+            if not (idx >= 2 and _is_name(stmt[idx - 2], "pg_catalog")):
+                continue
+        depth = 1
+        end = idx + 2
+        while end < n and depth > 0:
+            if stmt[end] == ("LPAREN", "("):
+                depth += 1
+            elif stmt[end] == ("RPAREN", ")"):
+                depth -= 1
+            end += 1
+        if depth != 0:
+            continue
+        raw_args = _split_top_level(stmt[idx + 2:end - 1], ("COMMA", ","))
+        by_name: dict[str, list[tuple[str, str]]] = {}
+        pos_names = ("setting_name", "new_value", "is_local")
+        pos = 0
+        for arg in raw_args:
+            if (len(arg) >= 3 and arg[0][0] in ("IDENT", "QIDENT")
+                    and arg[1] in (("ARROW", "=>"), ("ASSIGN", ":="))):
+                by_name[arg[0][1]] = arg[2:]
+            elif pos < len(pos_names):
+                by_name[pos_names[pos]] = arg
+                pos += 1
+        setting = _eval_string_expr(by_name.get("setting_name", []))
+        if setting is None or setting.translate(_ASCII_LOWER) != "search_path":
+            continue
+        new_val = _eval_string_expr(by_name.get("new_value", []))
+        if new_val is None:
+            continue
+        has_spine = _search_path_includes_spine(new_val)
+        is_local = _eval_bool_expr(by_name.get("is_local", []))
+        calls.append((has_spine, is_local))
+    return calls
+
+
+def _extract_do_body(stmt: list[tuple[str, str]]) -> str | None:
+    """Extract the code string from `DO [LANGUAGE lang] <code>` or
+    `DO <code> [LANGUAGE lang]` when the language is PL/pgSQL (or omitted)."""
+    idx = 1
+    n = len(stmt)
+    lang: str | None = None
+    code: str | None = None
+    while idx < n:
+        if stmt[idx] == ("IDENT", "language") and idx + 1 < n:
+            if stmt[idx + 1][0] in ("IDENT", "QIDENT", "STRING"):
+                lang = stmt[idx + 1][1].translate(_ASCII_LOWER)
+                idx += 2
+                continue
+            return None
+        if stmt[idx][0] == "STRING" and code is None:
+            code = stmt[idx][1]
+            idx += 1
+            continue
+        return None
+    if code is None or (lang is not None and lang != "plpgsql"):
+        return None
+    return code
+
+
+def _strip_plpgsql_prefixes(
+    stmt: list[tuple[str, str]]
+) -> list[tuple[str, str]]:
+    """Strip PL/pgSQL control-flow header prefixes (`<<label>>`, `DECLARE`,
+    `BEGIN`, `IF ... THEN`, `ELSIF ... THEN`, `ELSE`, `EXCEPTION WHEN ... THEN`,
+    `WHEN ... THEN`, `LOOP`, `FOR ... LOOP`, `WHILE ... LOOP`, `FOREACH ...
+    LOOP`) that precede a statement inside a `DO` block without a semicolon."""
+    while stmt:
+        # Block label: <<ident>>
+        if (len(stmt) >= 5
+                and stmt[0] == ("OTHER", "<") and stmt[1] == ("OTHER", "<")
+                and stmt[2][0] in ("IDENT", "QIDENT")
+                and stmt[3] == ("OTHER", ">") and stmt[4] == ("OTHER", ">")):
+            stmt = stmt[5:]
+            continue
+        first = stmt[0]
+        if first in (("IDENT", "begin"), ("IDENT", "else"), ("IDENT", "loop")):
+            stmt = stmt[1:]
+            continue
+        if (first == ("IDENT", "declare") and len(stmt) >= 2
+                and stmt[1] == ("IDENT", "begin")):
+            stmt = stmt[1:]
+            continue
+        if first in (("IDENT", "if"), ("IDENT", "elsif"), ("IDENT", "elseif"),
+                     ("IDENT", "when"), ("IDENT", "exception"),
+                     ("IDENT", "case")):
+            depth = 0
+            then_idx = None
+            for k in range(1, len(stmt)):
+                if stmt[k] == ("LPAREN", "("):
+                    depth += 1
+                elif stmt[k] == ("RPAREN", ")"):
+                    depth = max(0, depth - 1)
+                elif depth == 0 and stmt[k] == ("IDENT", "then"):
+                    then_idx = k
+                    break
+            if then_idx is not None:
+                stmt = stmt[then_idx + 1:]
+                continue
+        if first in (("IDENT", "while"), ("IDENT", "for"),
+                     ("IDENT", "foreach")):
+            depth = 0
+            loop_idx = None
+            for k in range(1, len(stmt)):
+                if stmt[k] == ("LPAREN", "("):
+                    depth += 1
+                elif stmt[k] == ("RPAREN", ")"):
+                    depth = max(0, depth - 1)
+                elif depth == 0 and stmt[k] == ("IDENT", "loop"):
+                    loop_idx = k
+                    break
+            if loop_idx is not None:
+                stmt = stmt[loop_idx + 1:]
+                continue
+        break
+    return stmt
+
+
+def _has_and_chain(stmt: list[tuple[str, str]]) -> bool:
+    for k in range(1, len(stmt) - 1):
+        if (stmt[k] == ("IDENT", "and")
+                and stmt[k + 1] == ("IDENT", "chain")):
+            return True
+    return False
+
+
+def _has_begin_atomic(stmt: list[tuple[str, str]]) -> bool:
+    for k in range(len(stmt) - 1):
+        if stmt[k] == ("IDENT", "begin") and stmt[k + 1] == ("IDENT", "atomic"):
+            return True
+    return False
+
+
+class _TxState:
+    """Tracks `search_path` (session and `LOCAL`) across PostgreSQL
+    transactions, `AND CHAIN`, and `SAVEPOINT` / `RELEASE` / `ROLLBACK TO`."""
+
+    __slots__ = ("session_spine", "saved_session_spine", "in_tx",
+                 "local_spine", "savepoints", "atomic_depth")
+
+    def __init__(self) -> None:
+        self.session_spine: bool = False
+        self.saved_session_spine: bool = False
+        self.in_tx: bool = False
+        self.local_spine: bool | None = None
+        self.savepoints: list[tuple[str, bool, bool | None]] = []
+        self.atomic_depth: int = 0
+
+    @property
+    def spine_on_path(self) -> bool:
+        return (self.session_spine if self.local_spine is None
+                else self.local_spine)
+
+    def set_path(self, has_spine: bool, *, is_local: bool) -> None:
+        if is_local:
+            self.local_spine = has_spine
+        else:
+            self.session_spine = has_spine
+            self.local_spine = None
+
+    def begin(self) -> None:
+        if not self.in_tx:
+            self.in_tx = True
+            self.saved_session_spine = self.session_spine
+            self.savepoints.clear()
+
+    def commit(self, *, chain: bool = False) -> None:
+        self.in_tx = False
+        self.local_spine = None
+        self.savepoints.clear()
+        if chain:
+            self.begin()
+
+    def rollback(self, *, chain: bool = False) -> None:
+        if self.in_tx:
+            self.session_spine = self.saved_session_spine
+            self.in_tx = False
+        self.local_spine = None
+        self.savepoints.clear()
+        if chain:
+            self.begin()
+
+    def savepoint(self, name: str) -> None:
+        if self.in_tx:
+            self.savepoints.append(
+                (name, self.session_spine, self.local_spine))
+
+    def release(self, name: str) -> None:
+        for pos in range(len(self.savepoints) - 1, -1, -1):
+            if self.savepoints[pos][0] == name:
+                del self.savepoints[pos:]
+                return
+
+    def rollback_to(self, name: str) -> None:
+        for pos in range(len(self.savepoints) - 1, -1, -1):
+            if self.savepoints[pos][0] == name:
+                _, self.session_spine, self.local_spine = self.savepoints[pos]
+                del self.savepoints[pos + 1:]
+                return
+
+
+def _scan_statements(
+    sql: str, state: _TxState, *, in_do: bool = False, depth: int = 0
+) -> int:
+    if depth > 8:
+        return 0
     count = 0
-    session_spine = False
-    saved_session_spine = False
-    in_tx = False
-    local_spine: bool | None = None
     for stmt in _split_statements(_sql_tokens(sql)):
-        spine_on_path = session_spine if local_spine is None else local_spine
+        if in_do:
+            stmt = _strip_plpgsql_prefixes(stmt)
+            if not stmt:
+                continue
+        spine_on_path = state.spine_on_path
         first = stmt[0]
 
-        if (first == ("IDENT", "begin")
-                and not (len(stmt) >= 2 and stmt[1] == ("IDENT", "atomic"))):
-            if not in_tx:
-                in_tx = True
-                saved_session_spine = session_spine
-            continue
-        if (first == ("IDENT", "start") and len(stmt) >= 2
-                and stmt[1] == ("IDENT", "transaction")):
-            if not in_tx:
-                in_tx = True
-                saved_session_spine = session_spine
-            continue
+        if not in_do:
+            if (first == ("IDENT", "begin")
+                    and not (len(stmt) >= 2 and stmt[1] == ("IDENT", "atomic"))):
+                state.begin()
+                continue
+            if (first == ("IDENT", "start") and len(stmt) >= 2
+                    and stmt[1] == ("IDENT", "transaction")):
+                state.begin()
+                continue
+            if first == ("IDENT", "end"):
+                if state.atomic_depth > 0 and len(stmt) == 1:
+                    state.atomic_depth -= 1
+                else:
+                    state.commit(chain=_has_and_chain(stmt))
+                continue
+            if first == ("IDENT", "savepoint") and len(stmt) >= 2:
+                if stmt[1][0] in ("IDENT", "QIDENT"):
+                    state.savepoint(stmt[1][1])
+                continue
+            if first == ("IDENT", "release"):
+                r_idx = 1
+                if r_idx < len(stmt) and stmt[r_idx] == ("IDENT", "savepoint"):
+                    r_idx += 1
+                if r_idx < len(stmt) and stmt[r_idx][0] in ("IDENT", "QIDENT"):
+                    state.release(stmt[r_idx][1])
+                continue
 
-        if (first == ("IDENT", "commit")
-                or (first == ("IDENT", "end") and len(stmt) >= 2
-                    and stmt[1] in (("IDENT", "transaction"),
-                                    ("IDENT", "work")))):
-            in_tx = False
-            local_spine = None
+        if first == ("IDENT", "commit"):
+            state.commit(chain=_has_and_chain(stmt))
             continue
 
         if first in (("IDENT", "rollback"), ("IDENT", "abort")):
-            if not (len(stmt) >= 2 and stmt[1] == ("IDENT", "to")):
-                if in_tx:
-                    session_spine = saved_session_spine
-                    in_tx = False
-                local_spine = None
+            r_idx = 1
+            if (r_idx < len(stmt)
+                    and stmt[r_idx] in (("IDENT", "work"),
+                                        ("IDENT", "transaction"))):
+                r_idx += 1
+            if r_idx < len(stmt) and stmt[r_idx] == ("IDENT", "to"):
+                r_idx += 1
+                if r_idx < len(stmt) and stmt[r_idx] == ("IDENT", "savepoint"):
+                    r_idx += 1
+                if r_idx < len(stmt) and stmt[r_idx][0] in ("IDENT", "QIDENT"):
+                    state.rollback_to(stmt[r_idx][1])
+            else:
+                state.rollback(chain=_has_and_chain(stmt))
             continue
 
         if first == ("IDENT", "reset") and len(stmt) >= 2:
             if _is_name(stmt[1], "search_path") or stmt[1] == ("IDENT", "all"):
-                session_spine = False
-                local_spine = None
+                state.set_path(False, is_local=False)
             continue
 
         if first == ("IDENT", "set"):
@@ -1386,45 +1929,47 @@ def _count_guard_definitions(sql: str) -> int:
                             and _search_path_includes_spine(tok[1]))
                         for tok in rhs
                     )
-                if is_local:
-                    local_spine = has_spine
+                state.set_path(has_spine, is_local=is_local)
+                continue
+            if idx + 1 < len(stmt) and stmt[idx] == ("IDENT", "schema"):
+                target = stmt[idx + 1]
+                if target[0] == "STRING":
+                    has_spine = _search_path_includes_spine(target[1])
+                elif target[0] in ("IDENT", "QIDENT"):
+                    has_spine = target[1] == "spine"
                 else:
-                    session_spine = has_spine
-                    local_spine = None
+                    has_spine = False
+                state.set_path(has_spine, is_local=is_local)
+                continue
+
+        if first == ("IDENT", "do"):
+            body = _extract_do_body(stmt)
+            if body is not None:
+                count += _scan_statements(
+                    body, state, in_do=True, depth=depth + 1)
             continue
 
-        if first == ("IDENT", "select"):
-            for idx in range(1, len(stmt) - 4):
-                if (stmt[idx] in (("IDENT", "set_config"),
-                                  ("QIDENT", "set_config"))
-                        and (idx == 1 or stmt[idx - 1] != ("DOT", ".")
-                             or (idx >= 2
-                                 and _is_name(stmt[idx - 2], "pg_catalog")))
-                        and stmt[idx + 1] == ("LPAREN", "(")
-                        and stmt[idx + 2][0] == "STRING"
-                        and stmt[idx + 2][1].translate(_ASCII_LOWER)
-                        == "search_path"
-                        and stmt[idx + 3] == ("COMMA", ",")
-                        and stmt[idx + 4][0] == "STRING"):
-                    has_spine = _search_path_includes_spine(stmt[idx + 4][1])
-                    is_local = (
-                        idx + 6 < len(stmt)
-                        and stmt[idx + 5] == ("COMMA", ",")
-                        and (
-                            stmt[idx + 6] == ("IDENT", "true")
-                            or (stmt[idx + 6][0] == "STRING"
-                                and stmt[idx + 6][1].translate(_ASCII_LOWER)
-                                in ("true", "t", "1", "yes", "on"))
-                        )
-                    )
-                    if is_local:
-                        local_spine = has_spine
-                    else:
-                        session_spine = has_spine
-                        local_spine = None
+        if in_do and first == ("IDENT", "execute"):
+            end_expr = len(stmt)
+            pdepth = 0
+            for k in range(1, len(stmt)):
+                if stmt[k] == ("LPAREN", "("):
+                    pdepth += 1
+                elif stmt[k] == ("RPAREN", ")"):
+                    pdepth = max(0, pdepth - 1)
+                elif pdepth == 0 and stmt[k] in (("IDENT", "into"),
+                                                 ("IDENT", "using")):
+                    end_expr = k
+                    break
+            dyn_sql = _eval_string_expr(stmt[1:end_expr])
+            if dyn_sql is not None:
+                count += _scan_statements(
+                    dyn_sql, state, in_do=False, depth=depth + 1)
             continue
 
         if first == ("IDENT", "create"):
+            if not in_do and _has_begin_atomic(stmt):
+                state.atomic_depth += 1
             if (len(stmt) > 3
                     and stmt[1] == ("IDENT", "or")
                     and stmt[2] == ("IDENT", "replace")
@@ -1447,18 +1992,18 @@ def _count_guard_definitions(sql: str) -> int:
             continue
 
         if (first == ("IDENT", "alter") and len(stmt) > 3
-                and stmt[1] == ("IDENT", "function")):
+                and stmt[1] in (("IDENT", "function"), ("IDENT", "routine"))):
             parsed = _parse_qualified_name(stmt, 2)
             if parsed is not None:
                 schema, name, idx = parsed
                 if idx < len(stmt) and stmt[idx] == ("LPAREN", "("):
-                    depth = 1
+                    pdepth = 1
                     idx += 1
-                    while idx < len(stmt) and depth > 0:
+                    while idx < len(stmt) and pdepth > 0:
                         if stmt[idx] == ("LPAREN", "("):
-                            depth += 1
+                            pdepth += 1
                         elif stmt[idx] == ("RPAREN", ")"):
-                            depth -= 1
+                            pdepth -= 1
                         idx += 1
                 if (idx + 2 < len(stmt)
                         and stmt[idx] == ("IDENT", "rename")
@@ -1473,7 +2018,24 @@ def _count_guard_definitions(sql: str) -> int:
                       and _is_name(stmt[idx + 2], "spine")
                       and name == "eh_episode_guard"):
                     count += 1
+            continue
+
+        for has_spine, is_local in _extract_set_config_calls(stmt):
+            state.set_path(has_spine, is_local=is_local)
+
     return count
+
+
+def _count_guard_definitions(sql: str) -> int:
+    """Count statements in `sql` that define or bind `spine.eh_episode_guard`
+    under PostgreSQL's lexical and identifier-folding rules (case-insensitive
+    keywords, case-sensitive double-quoted/`U&"..."` identifiers, arbitrary
+    whitespace and comments including nested `/* ... */` and CR-terminated
+    `--`, string literal forms, `SET search_path` / `SET SCHEMA` /
+    `set_config('search_path', ...)` with transaction/savepoint state,
+    `ALTER FUNCTION|ROUTINE ... RENAME TO / SET SCHEMA`, and anonymous `DO`
+    blocks including static `EXECUTE`)."""
+    return _scan_statements(sql, _TxState())
 
 
 def _defines_guard(sql: str) -> bool:
@@ -1535,9 +2097,12 @@ class TheRestatedGuard(unittest.TestCase):
     def test_guard_scanner_catches_every_postgresql_spelling(self):
         """PROPERTY (#1189): `_defines_guard` detects `spine.eh_episode_guard`
         regardless of keyword case, identifier quoting, Unicode escapes,
-        whitespace, comments (including nested block comments), `SET
-        search_path`, or `ALTER FUNCTION ... RENAME TO / SET SCHEMA`."""
+        whitespace, comments (including nested block comments and CR-only line
+        comments), string literal forms, `SET search_path` / `SET SCHEMA` /
+        `set_config`, transaction/savepoint state, `ALTER FUNCTION|ROUTINE`,
+        and anonymous `DO` blocks including static `EXECUTE`."""
         body = " RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$;"
+        fbody = " RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN RETURN NEW; END $f$;"
         positives = [
             ("lowercase",
              "create or replace function spine.eh_episode_guard()" + body),
@@ -1556,6 +2121,9 @@ class TheRestatedGuard(unittest.TestCase):
             ("comments_and_newlines_between_every_token",
              "CREATE /* c */ OR -- c\n REPLACE\tFUNCTION\n"
              "spine /* c */ . -- d\n eh_episode_guard /* e */ ()" + body),
+            ("cr_only_line_comment_before_definition",
+             "-- comment ended by CR only\r"
+             "CREATE FUNCTION spine.eh_episode_guard()" + body),
             ("comments_without_spaces",
              "CREATE/*1*/OR/*2*/REPLACE/*3*/FUNCTION/*4*/"
              "spine/*5*/./*6*/eh_episode_guard/*7*/()" + body),
@@ -1586,13 +2154,115 @@ class TheRestatedGuard(unittest.TestCase):
             ("set_search_path_string_literal",
              "SET search_path = 'spine, public';\n"
              "CREATE FUNCTION eh_episode_guard()" + body),
+            # Item 1: SET [SESSION | LOCAL] SCHEMA
+            ("set_schema_spine",
+             "SET SCHEMA 'spine';\n"
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body),
+            ("set_local_schema_spine_in_tx",
+             "BEGIN; SET LOCAL SCHEMA 'spine'; "
+             "CREATE FUNCTION eh_episode_guard()" + body + " COMMIT;"),
+            ("set_session_schema_spine",
+             "SET SESSION SCHEMA 'spine'; "
+             "CREATE FUNCTION eh_episode_guard()" + body),
+            # Item 4: multiline string concatenation, U&'...', E'...' escapes,
+            # and set_config in WITH / VALUES / parens / casts / named args
+            ("multiline_continued_string_in_set_schema",
+             "SET SCHEMA 'spi' -- comment\n 'ne';\n"
+             "CREATE FUNCTION eh_episode_guard()" + body),
+            ("unicode_string_literal_in_set_schema",
+             r"SET SCHEMA U&'\0073pine';" + "\n"
+             "CREATE FUNCTION eh_episode_guard()" + body),
+            ("unicode_string_literal_with_uescape_in_set_schema",
+             "SET SCHEMA U&'!0073pine' UESCAPE '!';\n"
+             "CREATE FUNCTION eh_episode_guard()" + body),
+            ("escape_string_hex_in_set_schema",
+             r"SET SCHEMA E'\x73pine';" + "\n"
+             "CREATE FUNCTION eh_episode_guard()" + body),
+            ("escape_string_octal_in_set_schema",
+             r"SET SCHEMA E'\163pine';" + "\n"
+             "CREATE FUNCTION eh_episode_guard()" + body),
+            ("escape_string_unicode_u_and_U_in_set_schema",
+             r"SET SCHEMA E'\u0073\U00000070ine';" + "\n"
+             "CREATE FUNCTION eh_episode_guard()" + body),
             ("select_set_config_search_path",
              "SELECT pg_catalog.set_config('search_path', 'spine, public', false);\n"
              "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body),
+            ("with_cte_set_config",
+             "WITH c AS (SELECT set_config('search_path', 'spine', false)) "
+             "SELECT * FROM c;\n"
+             "CREATE FUNCTION eh_episode_guard()" + body),
+            ("values_set_config",
+             "VALUES (set_config('search_path', 'spine', false));\n"
+             "CREATE FUNCTION eh_episode_guard()" + body),
+            ("parenthesized_select_set_config",
+             "(SELECT set_config('search_path', 'spine', false));\n"
+             "CREATE FUNCTION eh_episode_guard()" + body),
+            ("set_config_with_casts_and_named_arrow_args",
+             "SELECT set_config("
+             "new_value => 'spine'::text, "
+             "setting_name => CAST('search_path' AS text), "
+             "is_local => false::boolean);\n"
+             "CREATE FUNCTION eh_episode_guard()" + body),
+            ("set_config_with_named_assign_args_and_concat",
+             "SELECT set_config("
+             "setting_name := 'search_' || 'path', "
+             "new_value := 'spi'\n'ne', "
+             "is_local := 'f'::bool);\n"
+             "CREATE FUNCTION eh_episode_guard()" + body),
+            # Item 3: ALTER FUNCTION and ALTER ROUTINE
             ("alter_function_rename_to_guard_in_spine",
              "ALTER FUNCTION spine.tmp_guard() RENAME TO eh_episode_guard;"),
             ("alter_function_set_schema_spine",
              "ALTER FUNCTION public.eh_episode_guard() SET SCHEMA spine;"),
+            ("alter_routine_rename_to_guard_in_spine",
+             "ALTER ROUTINE spine.tmp_guard() RENAME TO eh_episode_guard;"),
+            ("alter_routine_set_schema_spine",
+             "ALTER ROUTINE public.eh_episode_guard() SET SCHEMA spine;"),
+            # Item 2: DO blocks (direct DDL, tagged/single-quoted, EXECUTE,
+            # SET search_path persisting across DO, PL/pgSQL control flow)
+            ("do_block_direct_create_function",
+             "DO $$ BEGIN CREATE OR REPLACE FUNCTION spine.eh_episode_guard()"
+             + fbody + " END $$;"),
+            ("do_block_language_tagged_dollar_quote",
+             "DO LANGUAGE plpgsql $blk$ DECLARE x int := 1; BEGIN "
+             "IF true THEN create function spine.eh_episode_guard()"
+             + fbody + " END IF; END $blk$;"),
+            ("do_block_single_quoted_body",
+             "DO 'BEGIN CREATE FUNCTION spine.eh_episode_guard()"
+             " RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN RETURN NEW; END $f$;"
+             " END';"),
+            ("do_block_static_execute_string",
+             "DO $$ BEGIN EXECUTE 'CREATE OR REPLACE FUNCTION "
+             "spine.eh_episode_guard() RETURNS trigger LANGUAGE plpgsql "
+             "AS $f$ BEGIN RETURN NEW; END $f$'; END $$;"),
+            ("do_block_static_execute_concat_and_format",
+             "DO $$ BEGIN EXECUTE format("
+             "'CREATE OR REPLACE FUNCTION %I.%I() RETURNS trigger "
+             "LANGUAGE plpgsql AS $f$ BEGIN RETURN NEW; END $f$', "
+             "'spine', 'eh_episode_guard'); END $$;"),
+            ("do_block_sets_local_search_path_for_following_create",
+             "BEGIN; DO $$ BEGIN SET LOCAL search_path = spine; END $$; "
+             "CREATE FUNCTION eh_episode_guard()" + body + " COMMIT;"),
+            ("do_block_perform_set_config_persists",
+             "DO $$ BEGIN PERFORM set_config('search_path', 'spine', false); "
+             "END $$; CREATE FUNCTION eh_episode_guard()" + body),
+            ("do_block_alter_routine_inside_case",
+             "DO $$ BEGIN CASE 1 WHEN 1 THEN "
+             "ALTER ROUTINE public.eh_episode_guard() SET SCHEMA spine; "
+             "END CASE; END $$;"),
+            # Item 5: COMMIT AND CHAIN, SAVEPOINT / ROLLBACK TO / RELEASE
+            ("commit_and_chain_preserves_committed_spine_on_subsequent_rollback",
+             "BEGIN; SET search_path = spine; COMMIT AND CHAIN; "
+             "SET search_path = public; ROLLBACK; "
+             "CREATE FUNCTION eh_episode_guard()" + body),
+            ("savepoint_rollback_to_restores_spine",
+             "BEGIN; SET search_path = spine; SAVEPOINT s1; "
+             "SET search_path = public; ROLLBACK TRANSACTION TO SAVEPOINT s1; "
+             "CREATE FUNCTION eh_episode_guard()" + body + " COMMIT;"),
+            ("savepoint_release_keeps_spine",
+             "BEGIN; SAVEPOINT s1; SET search_path = spine; "
+             "RELEASE SAVEPOINT s1; "
+             "CREATE FUNCTION eh_episode_guard()" + body + " COMMIT;"),
             ("preceded_by_positional_param_dollar_digits",
              "SELECT $1 + $2; "
              "CREATE FUNCTION spine.eh_episode_guard()" + body),
@@ -1605,31 +2275,52 @@ class TheRestatedGuard(unittest.TestCase):
 
     def test_guard_scanner_rejects_comments_strings_and_non_matching_names(self):
         """PROPERTY (#1189): `_defines_guard` never false-positives on comments,
-        string literals, dollar-quoted bodies, wrong-case quoted identifiers,
-        other schemas/names, or non-defining DDL statements."""
+        string literals, dollar-quoted function bodies, wrong-case quoted
+        identifiers, other schemas/names, rolled-back/expired transaction
+        search_path changes, or non-defining DDL statements. String and
+        dollar-quoted decoys contain `;` so broken lexing would split a fake
+        statement and fail the test."""
         body = " RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$;"
         negatives = [
             ("line_comment",
              "-- CREATE FUNCTION spine.eh_episode_guard()" + body),
+            ("cr_only_line_comment_hides_definition",
+             "-- ; CREATE FUNCTION spine.eh_episode_guard()" + body + "\rSELECT 1;"),
             ("block_comment",
-             "/* CREATE FUNCTION spine.eh_episode_guard()" + body + " */"),
+             "/* ; CREATE FUNCTION spine.eh_episode_guard()" + body + " */"),
             ("inside_nested_block_comment",
-             "/* outer /* inner */ CREATE FUNCTION spine.eh_episode_guard()"
+             "/* outer /* inner */ ; CREATE FUNCTION spine.eh_episode_guard()"
              + body + " */"),
-            ("single_quoted_string",
-             "SELECT 'CREATE FUNCTION spine.eh_episode_guard()';"),
-            ("single_quoted_with_doubled_quote",
-             "SELECT 'it''s CREATE FUNCTION spine.eh_episode_guard()';"),
+            ("single_quoted_string_with_semicolon",
+             "SELECT '; CREATE FUNCTION spine.eh_episode_guard()" + body + "';"),
+            ("single_quoted_with_doubled_quote_and_semicolon",
+             "SELECT 'it''; CREATE FUNCTION spine.eh_episode_guard()"
+             + body + "';"),
             ("escape_string_with_escaped_quote",
              r"SELECT E'don\'t; CREATE FUNCTION spine.eh_episode_guard()';"),
             ("escape_string_with_backslash_then_escaped_quote",
              r"SELECT E'a\\\'b; CREATE FUNCTION spine.eh_episode_guard()';"),
-            ("dollar_quoted_body_double_dollar",
+            ("dollar_quoted_body_double_dollar_with_semicolon",
              "CREATE FUNCTION spine.other() RETURNS text LANGUAGE sql AS "
-             "$$ SELECT 'CREATE FUNCTION spine.eh_episode_guard()'; $$;"),
-            ("dollar_quoted_body_tagged",
+             "$$ SELECT 1; CREATE FUNCTION spine.eh_episode_guard() "
+             "RETURNS trigger LANGUAGE plpgsql AS $i$ BEGIN END $i$; $$;"),
+            ("dollar_quoted_body_tagged_with_semicolon",
              "CREATE FUNCTION spine.other() RETURNS text LANGUAGE sql AS "
-             "$fn$ CREATE OR REPLACE FUNCTION spine.eh_episode_guard() $fn$;"),
+             "$fn$ SELECT 1; CREATE OR REPLACE FUNCTION "
+             "spine.eh_episode_guard()" + body + " $fn$;"),
+            ("create_function_body_with_execute_is_inert",
+             "CREATE FUNCTION spine.other() RETURNS void LANGUAGE plpgsql AS "
+             "$$ BEGIN EXECUTE 'CREATE FUNCTION spine.eh_episode_guard()"
+             " RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN END $f$'; END $$;"),
+            ("do_block_with_only_notice_string_and_comment",
+             "DO $$ BEGIN /* ; CREATE FUNCTION spine.eh_episode_guard() */ "
+             "RAISE NOTICE '; CREATE FUNCTION spine.eh_episode_guard()'; "
+             "END $$;"),
+            ("do_block_creating_other_function_with_decoy_body",
+             "DO $$ BEGIN CREATE FUNCTION spine.other() RETURNS text "
+             "LANGUAGE sql AS $f$ SELECT 1; CREATE FUNCTION "
+             "spine.eh_episode_guard() RETURNS trigger LANGUAGE plpgsql "
+             "AS $g$ BEGIN END $g$; $f$; END $$;"),
             ("uppercase_quoted_schema",
              'CREATE FUNCTION "SPINE"."eh_episode_guard"()' + body),
             ("mixed_case_quoted_schema",
@@ -1652,10 +2343,17 @@ class TheRestatedGuard(unittest.TestCase):
             ("alter_function_set_search_path_only",
              "ALTER FUNCTION spine.eh_episode_guard() "
              "SET search_path = pg_catalog;"),
+            ("alter_routine_set_search_path_only",
+             "ALTER ROUTINE spine.eh_episode_guard() "
+             "SET search_path = pg_catalog;"),
             ("alter_function_rename_in_other_schema",
              "ALTER FUNCTION other.tmp_guard() RENAME TO eh_episode_guard;"),
+            ("alter_routine_rename_in_other_schema",
+             "ALTER ROUTINE other.tmp_guard() RENAME TO eh_episode_guard;"),
             ("alter_function_set_schema_other_func",
              "ALTER FUNCTION public.other_func() SET SCHEMA spine;"),
+            ("alter_routine_set_schema_other_func",
+             "ALTER ROUTINE public.other_func() SET SCHEMA spine;"),
             ("unqualified_without_search_path",
              "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body),
             ("unqualified_after_reset_search_path",
@@ -1664,12 +2362,35 @@ class TheRestatedGuard(unittest.TestCase):
             ("unqualified_after_set_local_committed",
              "BEGIN; SET LOCAL search_path = spine; COMMIT; "
              "CREATE FUNCTION eh_episode_guard()" + body),
+            ("unqualified_after_set_local_ended_with_bare_end",
+             "BEGIN; SET LOCAL search_path = spine; END; "
+             "CREATE FUNCTION eh_episode_guard()" + body),
+            ("unqualified_after_set_local_schema_ended_with_bare_end",
+             "BEGIN; SET LOCAL SCHEMA 'spine'; END; "
+             "CREATE FUNCTION eh_episode_guard()" + body),
+            ("unqualified_after_do_local_path_ended_by_outer_end",
+             "BEGIN; DO $$ BEGIN SET LOCAL search_path = spine; END $$; END; "
+             "CREATE FUNCTION eh_episode_guard()" + body),
+            ("unqualified_after_savepoint_rollback_discards_spine",
+             "BEGIN; SET search_path = public; SAVEPOINT s1; "
+             "SET search_path = spine; ROLLBACK TO SAVEPOINT s1; "
+             "CREATE FUNCTION eh_episode_guard()" + body + " COMMIT;"),
+            ("unqualified_after_rollback_and_chain_and_second_rollback",
+             "BEGIN; SET search_path = spine; ROLLBACK AND CHAIN; "
+             "SET search_path = spine; ROLLBACK; "
+             "CREATE FUNCTION eh_episode_guard()" + body),
             ("unqualified_after_function_attribute_search_path",
              "CREATE FUNCTION spine.other() RETURNS void LANGUAGE plpgsql "
              "SET search_path = pg_catalog, spine AS $$ BEGIN END $$; "
              "CREATE FUNCTION eh_episode_guard()" + body),
             ("unqualified_with_uppercase_quoted_search_path",
              'SET search_path = "SPINE"; '
+             "CREATE FUNCTION eh_episode_guard()" + body),
+            ("unqualified_with_uppercase_quoted_set_schema",
+             """SET SCHEMA '"SPINE"'; """
+             "CREATE FUNCTION eh_episode_guard()" + body),
+            ("same_line_adjacent_strings_not_concatenated",
+             "SET SCHEMA 'spi' 'ne'; "
              "CREATE FUNCTION eh_episode_guard()" + body),
             ("explicit_other_schema_even_when_spine_on_search_path",
              "SET search_path = spine; "
@@ -1686,10 +2407,11 @@ class TheRestatedGuard(unittest.TestCase):
     def test_T1_rejects_third_migration_across_spellings_and_ignores_decoy(self):
         """PUBLIC ENTRY WITNESS (#1189): runs T1 itself against temporary copies
         of `MIGRATIONS` with an extra migration file. Any real redefinition
-        (quoted, commented, mixed-case, `SET search_path`, or a duplicate inside
-        the restating file) fails T1; a decoy file with only comments, string
-        literals, dollar-quoted bodies, or wrong-case quoted schema leaves T1
-        green."""
+        (quoted, commented, mixed-case, `SET search_path`/`SET SCHEMA`, `DO`
+        block, `ALTER ROUTINE`, or a duplicate inside the restating file) fails
+        T1; a decoy file with only comments, string literals, dollar-quoted
+        bodies (containing `;` to kill lexing mutants), or wrong-case quoted
+        schema leaves T1 green."""
         def run_t1(extra_files=None, append_to_restating=None):
             with tempfile.TemporaryDirectory() as tmp:
                 folder = pathlib.Path(tmp) / "migrations"
@@ -1712,11 +2434,12 @@ class TheRestatedGuard(unittest.TestCase):
 
         body = " RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$;\n"
         decoy = (
-            "-- CREATE FUNCTION spine.eh_episode_guard()\n"
-            "/* outer /* inner */ CREATE FUNCTION spine.eh_episode_guard() */\n"
-            "SELECT 'CREATE FUNCTION spine.eh_episode_guard()';\n"
+            "-- ; CREATE FUNCTION spine.eh_episode_guard()\n"
+            "/* outer /* inner */ ; CREATE FUNCTION spine.eh_episode_guard() */\n"
+            "SELECT 'it''; CREATE FUNCTION spine.eh_episode_guard()';\n"
             "CREATE FUNCTION spine.decoy() RETURNS text LANGUAGE sql AS "
-            "$$ CREATE FUNCTION spine.eh_episode_guard() $$;\n"
+            "$fn$ SELECT 1; CREATE FUNCTION spine.eh_episode_guard() "
+            "RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN END $$; $fn$;\n"
             'CREATE FUNCTION "SPINE"."eh_episode_guard"()' + body
             + "CREATE FUNCTION other.eh_episode_guard()" + body
             + "CREATE FUNCTION spine.eh_episode_guard_v2()" + body
@@ -1734,6 +2457,15 @@ class TheRestatedGuard(unittest.TestCase):
             ("search_path_unqualified",
              "SET search_path = spine, public;\n"
              "create or replace function eh_episode_guard()" + body),
+            ("set_schema_unqualified",
+             "SET SCHEMA 'spine';\n"
+             "create or replace function eh_episode_guard()" + body),
+            ("do_block_execute",
+             "DO $$ BEGIN EXECUTE 'create or replace function "
+             "spine.eh_episode_guard() returns trigger language plpgsql "
+             "as $f$ begin return new; end $f$'; END $$;"),
+            ("alter_routine_rename",
+             "ALTER ROUTINE spine.tmp_guard() RENAME TO eh_episode_guard;"),
         ]
         for label, sql in attacks:
             with self.subTest(attack=label):
