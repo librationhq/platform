@@ -13,6 +13,7 @@ import os, subprocess, sys, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import decide  # noqa: E402
 import test_checks as T  # noqa: E402
 
 
@@ -208,44 +209,54 @@ class DraftRejectionAndExplicitFetch(unittest.TestCase):
                 self.assertIn(expected, done.stdout)
                 self.assertNotIn("Make `road` judge again", done.stdout)
         # Control: clean merge_group candidate with valid --bound-head passes with zero duplicate What lands: lines.
-        g2 = harness(self)
-        clean_head = g2.pull()
-        clean_cand = g2.squash(g2.base, clean_head)
+        clean_head = g.plumbed(tip, {"docs/clean.md": "clean\n"}, "clean change")
+        clean_cand = g.squash(tip, clean_head)
         ok = subprocess.run([sys.executable, os.path.join(HERE, "decide.py"), "plan",
                              "--event", "merge_group", "--for", "road",
-                             "--base", g2.base, "--head", clean_cand, "--bound-head", clean_head, "--repo", g2.work],
+                             "--base", tip, "--head", clean_cand, "--bound-head", clean_head, "--repo", g.work],
                             capture_output=True, text=True, env=T.own_env())
         self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
         self.assertEqual([ln for ln in ok.stdout.splitlines() if ln.startswith("What lands:")], [], ok.stdout)
 
     def test_bind_hardening_non_dict_pull_fields_and_hyphen_logins(self):
         """R2 [P2] cures (#1684): truthy non-dict base/head/user JSON returns routine refusal exit 1 (not AttributeError
-        exit 2), and LOGIN forbids leading/trailing hyphens while accepting single-char and [bot] logins."""
-        g = harness(self)
-        head = g.pull()
-        cand = g.squash(g.base, head)
-        ok_statuses = {head: [T.status("success", "attacked", "reviewer-bot", head),
-                              T.approval("success", "approved", "approver-bot", head)]}
+        exit 2), LOGIN forbids leading/trailing hyphens while accepting single-char and [bot] logins, and merged_tree()
+        rejects leading-hyphen revisions."""
+        ref = f"refs/heads/gh-readonly-queue/main/pr-7-{'a' * 40}"
+        base_pull = {"number": 7, "state": "open", "draft": False, "base": {"ref": "main"},
+                     "head": {"sha": "a" * 40}, "user": {"login": "the-maker"}}
         for label, patch, key in (
             ("base string", {"base": "main"}, "closed"),
             ("base list", {"base": ["main"]}, "closed"),
-            ("head string", {"head": head}, "head"),
-            ("head list", {"head": [head]}, "head"),
+            ("head string", {"head": "a" * 40}, "head"),
+            ("head list", {"head": ["a" * 40]}, "head"),
             ("user string", {"user": "the-maker"}, "author"),
             ("user list", {"user": ["the-maker"]}, "author"),
             ("leading hyphen login", {"user": {"login": "-flag"}}, "author"),
             ("double hyphen login", {"user": {"login": "--version"}}, "author"),
             ("trailing hyphen login", {"user": {"login": "maker-"}}, "author"),
         ):
-            with self.subTest(label=label):
-                g.serve(head, statuses=ok_statuses, **patch)
-                r = g.road("merge_group", g.group(g.base, cand))
-                g.refused(r, key)
+            with self.subTest(direct_bind=label):
+                self.assertEqual(decide.bind(ref, {**base_pull, **patch}, "b" * 40, "c" * 40), (key, {"n": 7}))
         for login in ("a", "the-maker", "reviewer-bot[bot]"):
-            with self.subTest(valid_login=login):
-                g.serve(head, login=login, statuses=ok_statuses)
-                r = g.road("merge_group", g.group(g.base, cand))
-                self.assertEqual([r.jobs[j][0] for j in ("tier", "attack", "approval", "road")], ["success"] * 4, r.jobs["tier"][3])
+            self.assertIsNotNone(decide.LOGIN.fullmatch(login), login)
+        for bad in ("-flag", "--version", "maker-"):
+            self.assertIsNone(decide.LOGIN.fullmatch(bad), bad)
+        # End-to-end road.yml verification for non-dict JSON, hyphen login, valid [bot] login, and merged_tree guard.
+        g = harness(self)
+        head = g.pull()
+        cand = g.squash(g.base, head)
+        self.assertEqual(decide.merged_tree(g.work, "--flag", head)[0], "error")
+        self.assertEqual(decide.merged_tree(g.work, g.base, "--flag")[0], "error")
+        ok_statuses = {head: [T.status("success", "attacked", "reviewer-bot", head),
+                              T.approval("success", "approved", "approver-bot", head)]}
+        g.serve(head, statuses=ok_statuses, base=["main"])
+        g.refused(g.road("merge_group", g.group(g.base, cand)), "closed")
+        g.serve(head, login="-flag", statuses=ok_statuses)
+        g.refused(g.road("merge_group", g.group(g.base, cand)), "author")
+        g.serve(head, login="reviewer-bot[bot]", statuses=ok_statuses)
+        r = g.road("merge_group", g.group(g.base, cand))
+        self.assertEqual([r.jobs[j][0] for j in ("tier", "attack", "approval", "road")], ["success"] * 4, r.jobs["tier"][3])
 
 
 if __name__ == "__main__":
