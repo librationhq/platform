@@ -68,6 +68,8 @@ import ast
 import collections
 import contextlib
 import dataclasses
+import datetime
+import decimal
 import enum
 import functools
 import inspect
@@ -76,8 +78,10 @@ import pathlib
 import re
 import sys
 import tempfile
+import types
 import typing
 import unittest
+import uuid
 from collections import deque
 from collections.abc import (
     Collection,
@@ -114,6 +118,7 @@ from pydantic import (  # noqa: E402
     Field,
     Json,
     JsonValue,
+    SkipValidation,
     computed_field,
     field_validator,
     model_validator,
@@ -121,7 +126,7 @@ from pydantic import (  # noqa: E402
 from pydantic_core import core_schema  # noqa: E402
 from starlette.middleware.base import BaseHTTPMiddleware  # noqa: E402
 from starlette.requests import HTTPConnection  # noqa: E402
-from starlette.routing import Host, Mount, Route, WebSocketRoute  # noqa: E402
+from starlette.routing import Host, Mount, Route, Router, WebSocketRoute  # noqa: E402
 
 from packages.spine.api import app as api_app  # noqa: E402
 from packages.spine.api.session import (  # noqa: E402
@@ -451,7 +456,7 @@ MODEL_OR_UNDERSTAND_SINKS: dict[str, str] = {
     "packages.spine.understand.runs.record_step": "understand_runs",
 }
 
-# Direct outbound HTTP / LLM SDK / raw socket prefixes & symbols forbidden on non-OIDC routes (Invariant C).
+# Direct outbound HTTP / LLM SDK / raw network prefixes & symbols forbidden on non-OIDC routes (Invariant C).
 OUTBOUND_HTTP_OR_LLM_PREFIXES = (
     "httpx.",
     "httpcore.",
@@ -460,8 +465,11 @@ OUTBOUND_HTTP_OR_LLM_PREFIXES = (
     "urllib3.",
     "anthropic.",
     "openai.",
+    "urllib.request.",
     "http.client.",
-    "xmlrpc.client.",
+    "socket.",
+    "ssl.",
+    "xmlrpc.",
     "smtplib.",
     "ftplib.",
     "imaplib.",
@@ -475,19 +483,18 @@ OUTBOUND_HTTP_OR_LLM_EXACT = frozenset({
     "urllib3",
     "anthropic",
     "openai",
-    "socket.create_connection",
-    "socket.create_server",
-    "socket.socket",
+    "urllib.request",
+    "http.client",
+    "socket",
+    "ssl",
     "asyncio.open_connection",
     "asyncio.start_server",
     "asyncio.open_unix_connection",
+    "asyncio.start_unix_server",
     "anyio.connect_tcp",
     "anyio.connect_unix",
     "anyio.create_tcp_listener",
-    "urllib.request.urlopen",
-    "urllib.request.urlretrieve",
-    "urllib.request.build_opener",
-    "urllib.request.OpenerDirector.open",
+    "anyio.create_unix_listener",
     "logging.handlers.HTTPHandler",
     "xmlrpc.client",
     "smtplib",
@@ -496,8 +503,19 @@ OUTBOUND_HTTP_OR_LLM_EXACT = frozenset({
     "poplib",
     "packages.spine.api.oidc._fetch",
 })
+# Event-loop / socket method names that open network connections regardless of receiver type.
+FORBIDDEN_NETWORK_METHOD_ATTRS = frozenset({
+    "create_connection",
+    "create_server",
+    "create_datagram_endpoint",
+    "create_unix_connection",
+    "create_unix_server",
+    "sock_connect",
+    "sock_sendall",
+    "sock_recv",
+})
 
-# Dynamic code execution / shell / reflection primitives (Invariant B(iii)).
+# Dynamic code execution / shell / reflection / frame-access primitives (Invariant B(iii)).
 FORBIDDEN_CALL_NAMES = frozenset({
     "eval",
     "exec",
@@ -509,6 +527,39 @@ FORBIDDEN_CALL_NAMES = frozenset({
     "setattr",
     "delattr",
 })
+# Whole-module prefixes refused fail-closed whenever imported (eliminates function-by-function denylists).
+FORBIDDEN_MODULE_PREFIXES = (
+    "subprocess.",
+    "ctypes.",
+    "pickle.",
+    "marshal.",
+    "runpy.",
+    "pty.",
+    "gc.",
+    "importlib.",
+    "pkgutil.",
+    "pydoc.",
+    "code.",
+    "codeop.",
+    "shelve.",
+    "os.exec",
+    "os.spawn",
+)
+FORBIDDEN_MODULE_EXACT = frozenset({
+    "subprocess",
+    "ctypes",
+    "pickle",
+    "marshal",
+    "runpy",
+    "pty",
+    "gc",
+    "importlib",
+    "pkgutil",
+    "pydoc",
+    "code",
+    "codeop",
+    "shelve",
+})
 FORBIDDEN_QUALIFIED_CALLS = frozenset({
     "builtins.eval",
     "builtins.exec",
@@ -519,50 +570,24 @@ FORBIDDEN_QUALIFIED_CALLS = frozenset({
     "builtins.vars",
     "builtins.setattr",
     "builtins.delattr",
-    "importlib.import_module",
-    "importlib.__import__",
-    "importlib.util.spec_from_file_location",
-    "pkgutil.resolve_name",
-    "pydoc.locate",
-    "runpy.run_module",
-    "runpy.run_path",
-    "pickle.loads",
-    "pickle.load",
-    "pickle.Unpickler",
-    "marshal.loads",
-    "marshal.load",
-    "ctypes.CDLL",
-    "ctypes.cdll",
-    "ctypes.PyDLL",
-    "ctypes.pydll",
-    "ctypes.WinDLL",
-    "ctypes.OleDLL",
+    "sys._getframe",
+    "sys._current_frames",
+    "sys.settrace",
+    "sys.setprofile",
+    "inspect.currentframe",
+    "inspect.stack",
+    "inspect.trace",
+    "inspect.getouterframes",
+    "inspect.getinnerframes",
+    "inspect.getclosurevars",
+    "types.FunctionType",
+    "types.CodeType",
+    "types.MethodType",
+    "types.ModuleType",
     "os.system",
     "os.popen",
-    "os.execl",
-    "os.execle",
-    "os.execlp",
-    "os.execlpe",
-    "os.execv",
-    "os.execve",
-    "os.execvp",
-    "os.execvpe",
-    "os.spawnl",
-    "os.spawnle",
-    "os.spawnlp",
-    "os.spawnlpe",
-    "os.spawnv",
-    "os.spawnve",
-    "os.spawnvp",
-    "os.spawnvpe",
     "os.posix_spawn",
     "os.posix_spawnp",
-    "pty.spawn",
-    "subprocess.run",
-    "subprocess.Popen",
-    "subprocess.call",
-    "subprocess.check_call",
-    "subprocess.check_output",
     "operator.attrgetter",
     "operator.methodcaller",
     "functools.singledispatch",
@@ -578,6 +603,11 @@ FORBIDDEN_DUNDER_ATTRS = frozenset({
     "__closure__",
     "__reduce__",
     "__reduce_ex__",
+    "f_builtins",
+    "f_globals",
+    "f_locals",
+    "f_back",
+    "f_code",
 })
 
 # ── SQL Parsing Regexes (applied after PostgreSQL-aware comment stripping) ───
@@ -657,10 +687,17 @@ _SQL_DYNAMIC_TABLE_RE = re.compile(
     re.IGNORECASE,
 )
 _SQL_SEARCH_PATH_RE = re.compile(
-    r"\bSET\s+(?:(?:LOCAL|SESSION)\s+)?(?:search_path\b|SCHEMA\b)"
-    r"|\bset_config\s*\(\s*(?:'search_path'|\$(?:[a-zA-Z_][a-zA-Z0-9_]*)?\$search_path\$(?:[a-zA-Z_][a-zA-Z0-9_]*)?\$)\s*,",
+    r"\bSET\s+(?:(?:LOCAL|SESSION)\s+)?(?:search_path\b|SCHEMA\b)",
     re.IGNORECASE,
 )
+# Closed positive allowlist for PostgreSQL `set_config(...)`: ONLY exact tenant-RLS binding is allowed.
+_SQL_SET_CONFIG_CALL_RE = re.compile(r"\bset_config\s*\(", re.IGNORECASE)
+_SQL_LAWFUL_SET_CONFIG_STMT_RE = re.compile(
+    r"^\s*SELECT\s+set_config\s*\(\s*'app\.tenant_id'\s*,\s*(?:%s|%\([^)]+\)s)\s*,\s*(?:true|false)\s*\)\s*$",
+    re.IGNORECASE,
+)
+# PostgreSQL Unicode-escaped identifiers/strings (`U&"..."`, `U&'...'`) are refused fail-closed.
+_SQL_UNICODE_IDENT_RE = re.compile(r"\bU&[\"']", re.IGNORECASE)
 _SQL_CARDS_UPDATE_RE = re.compile(
     rf'\bUPDATE(?:\s+ONLY)?\s+(?:"?spine"?\s*\.\s*)?"?cards"?(?:\s*\*)?(?:\s+(?:AS\s+)?(?!SET\b){_IDENT_PART})?\s+SET\b',
     re.IGNORECASE,
@@ -1373,6 +1410,13 @@ def _extract_dollar_quoted_bodies(cleaned: str) -> list[str]:
     return bodies
 
 
+_SQL_FAST_KEYWORDS = (
+    "insert", "update", "delete", "merge", "truncate", "copy",
+    "create", "alter", "drop", "grant", "revoke", "call",
+    "execute", "set", "do", "u&",
+)
+
+
 def _extract_sql_from_string(
     text: str,
     sql_writes: set[tuple[str, str]],
@@ -1380,7 +1424,10 @@ def _extract_sql_from_string(
     *,
     _depth: int = 0,
 ) -> None:
-    if _depth > 3:
+    if _depth > 3 or len(text) < 4:
+        return
+    low = text.lower()
+    if not any(kw in low for kw in _SQL_FAST_KEYWORDS):
         return
     cleaned = _strip_sql_comments(text)
 
@@ -1392,6 +1439,10 @@ def _extract_sql_from_string(
 
         if _SQL_SEARCH_PATH_RE.search(stmt):
             sql_writes.add(("SET_SEARCH_PATH", "sql:search_path_mutation"))
+        if _SQL_SET_CONFIG_CALL_RE.search(stmt) and not _SQL_LAWFUL_SET_CONFIG_STMT_RE.match(stmt):
+            sql_writes.add(("SET_SEARCH_PATH", "sql:search_path_mutation"))
+        if _SQL_UNICODE_IDENT_RE.search(stmt):
+            sql_writes.add(("DYNAMIC_WRITE", "sql:unicode_escape_ident"))
 
         # Inspect PostgreSQL `DO $$ ... $$` / `DO '...'` procedural blocks recursively
         for do_body in _extract_do_bodies(stmt):
@@ -1529,8 +1580,22 @@ def _eval_str_exprs(
     format/replace, sql.SQL/Identifier/Composed, subscripts, class/module attrs, and helper calls."""
     if id(node) in doc_ids or _depth > 8:
         return set()
-    if isinstance(node, ast.Constant) and isinstance(node.value, str):
-        return {node.value}
+    if isinstance(node, ast.Constant):
+        if isinstance(node.value, str):
+            return {node.value}
+        if isinstance(node.value, bytes):
+            return {node.value.decode("latin-1")}
+        return set()
+    if isinstance(node, ast.IfExp):
+        out_if = _eval_str_exprs(
+            node.body, const_map, doc_ids, cross_const_lookup,
+            str_container_lookup, call_const_lookup, _depth=_depth + 1,
+        )
+        out_if |= _eval_str_exprs(
+            node.orelse, const_map, doc_ids, cross_const_lookup,
+            str_container_lookup, call_const_lookup, _depth=_depth + 1,
+        )
+        return _cap_strs(out_if)
     if isinstance(node, ast.Name):
         out: set[str] = set(const_map.get(node.id, ()))
         if cross_const_lookup is not None:
@@ -1648,7 +1713,7 @@ def _eval_str_exprs(
                             ][:16]
                         out.update(combos)
                     return _cap_strs(out)
-            if node.func.attr in ("replace", "format"):
+            if node.func.attr in ("replace", "format", "decode", "encode"):
                 base_strs = _eval_str_exprs(
                     node.func.value, const_map, doc_ids, cross_const_lookup,
                     str_container_lookup, call_const_lookup, _depth=_depth + 1,
@@ -1779,9 +1844,23 @@ def _resolve_import_from(
 
 
 def _is_outbound_http_or_llm(sym: str) -> bool:
+    # Pure RFC 2616 Accept-header parser in stdlib `urllib.request` (no network I/O).
+    if sym == "urllib.request.parse_http_list" or sym.startswith("urllib.request.parse_http_list."):
+        return False
     if sym in OUTBOUND_HTTP_OR_LLM_EXACT:
         return True
     return any(sym.startswith(prefix) for prefix in OUTBOUND_HTTP_OR_LLM_PREFIXES)
+
+
+def _is_forbidden_module_symbol(sym: str, imported_roots: set[str]) -> bool:
+    if sym in FORBIDDEN_QUALIFIED_CALLS or sym in FORBIDDEN_CALL_NAMES:
+        return True
+    if sym in FORBIDDEN_MODULE_EXACT or any(
+        sym.startswith(prefix) for prefix in FORBIDDEN_MODULE_PREFIXES
+    ):
+        root = sym.split(".", 1)[0]
+        return root in imported_roots
+    return False
 
 
 _GENERIC_BUILTIN_TYPES = frozenset({
@@ -1818,6 +1897,7 @@ class SpineCallGraph:
         self.module_containers: dict[str, dict[str, set[str]]] = {}
         self.module_str_containers: dict[str, dict[str, set[str]]] = {}
         self.module_routers: dict[str, set[str]] = {}
+        self.module_imported_roots: dict[str, set[str]] = {}
         self.class_bases: dict[str, list[str]] = {}
         self.class_methods: dict[str, dict[str, str]] = {}
         self.class_properties: dict[str, set[str]] = {}
@@ -1825,6 +1905,8 @@ class SpineCallGraph:
         self.class_consts: dict[str, dict[str, set[str]]] = {}
         self.function_return_types: dict[str, set[str]] = {}
         self.function_return_consts: dict[str, set[str]] = {}
+        self.function_param_types: dict[str, dict[int | str, set[str]]] = {}
+        self.function_param_consts: dict[str, dict[int | str, set[str]]] = {}
         self._trees: dict[str, ast.Module] = {}
         self._build()
 
@@ -1868,6 +1950,9 @@ class SpineCallGraph:
             for k, v in self.module_str_containers.items()
         }
         clone.module_routers = {k: set(v) for k, v in self.module_routers.items()}
+        clone.module_imported_roots = {
+            k: set(v) for k, v in self.module_imported_roots.items()
+        }
         clone.class_bases = {k: list(v) for k, v in self.class_bases.items()}
         clone.class_methods = {k: dict(v) for k, v in self.class_methods.items()}
         clone.class_properties = {k: set(v) for k, v in self.class_properties.items()}
@@ -1885,15 +1970,26 @@ class SpineCallGraph:
         clone.function_return_consts = {
             k: set(v) for k, v in self.function_return_consts.items()
         }
+        clone.function_param_types = {
+            k: {pk: set(pv) for pk, pv in v.items()}
+            for k, v in self.function_param_types.items()
+        }
+        clone.function_param_consts = {
+            k: {pk: set(pv) for pk, pv in v.items()}
+            for k, v in self.function_param_consts.items()
+        }
         clone._trees = dict(self._trees)
 
         for mod_name, src in extra_modules.items():
             clone.module_sources[mod_name] = (src, False)
+            clone.module_imported_roots.pop(mod_name, None)
             prefix = f"{mod_name}."
             for existing in [q for q in clone.functions if q.startswith(prefix)]:
                 del clone.functions[existing]
                 clone.function_return_types.pop(existing, None)
                 clone.function_return_consts.pop(existing, None)
+                clone.function_param_types.pop(existing, None)
+                clone.function_param_consts.pop(existing, None)
             for existing in [q for q in clone.class_bases if q.startswith(prefix)]:
                 del clone.class_bases[existing]
                 clone.class_methods.pop(existing, None)
@@ -1917,11 +2013,13 @@ class SpineCallGraph:
             clone._register_class_metadata(mod_name, clone._trees[mod_name])
 
         # Fixed-point passes (up to 3) over overlay modules so multi-hop factories,
-        # `self.attr` bindings in `__init__`, and helper SQL returns resolve cleanly.
+        # call-site argument propagation, `self.attr` bindings, and helper SQL resolve cleanly.
         for _pass in range(3):
             sig_before = (
                 sum(len(v) for v in clone.function_return_types.values()),
                 sum(len(v) for v in clone.function_return_consts.values()),
+                sum(len(vv) for d in clone.function_param_types.values() for vv in d.values()),
+                sum(len(vv) for d in clone.function_param_consts.values() for vv in d.values()),
                 sum(len(vv) for d in clone.class_attr_types.values() for vv in d.values()),
                 sum(len(vv) for d in clone.class_consts.values() for vv in d.values()),
             )
@@ -1946,6 +2044,8 @@ class SpineCallGraph:
             sig_after = (
                 sum(len(v) for v in clone.function_return_types.values()),
                 sum(len(v) for v in clone.function_return_consts.values()),
+                sum(len(vv) for d in clone.function_param_types.values() for vv in d.values()),
+                sum(len(vv) for d in clone.function_param_consts.values() for vv in d.values()),
                 sum(len(vv) for d in clone.class_attr_types.values() for vv in d.values()),
                 sum(len(vv) for d in clone.class_consts.values() for vv in d.values()),
             )
@@ -2079,14 +2179,25 @@ class SpineCallGraph:
                 if resolved_rhs:
                     exports.setdefault(target.id, set()).update(resolved_rhs)
 
-        for stmt in tree.body:
+        # Walk module-level statements (including `try:`/`if:` guards, stopping at def/class)
+        # so conditional top-level imports like `try: import subprocess` are always indexed.
+        mod_stack: list[ast.AST] = list(reversed(tree.body))
+        while mod_stack:
+            stmt = mod_stack.pop()
             if isinstance(stmt, ast.Import):
                 for alias in stmt.names:
                     asname = alias.asname or alias.name.split(".")[0]
                     target = alias.name if alias.asname else alias.name.split(".")[0]
                     exports.setdefault(asname, set()).add(target)
+                    self.module_imported_roots.setdefault(mod_name, set()).add(
+                        target.split(".", 1)[0]
+                    )
             elif isinstance(stmt, ast.ImportFrom):
                 base = _resolve_import_from(mod_name, is_pkg, stmt.module, stmt.level)
+                if base and not base.startswith("packages.spine."):
+                    self.module_imported_roots.setdefault(mod_name, set()).add(
+                        base.split(".", 1)[0]
+                    )
                 for alias in stmt.names:
                     if alias.name == "*":
                         exports.setdefault(f"__star__:{base}", set()).add(base)
@@ -2104,6 +2215,16 @@ class SpineCallGraph:
                     handle_binding(tgt, stmt.value)
             elif isinstance(stmt, ast.AnnAssign) and stmt.value is not None:
                 handle_binding(stmt.target, stmt.value)
+            else:
+                for child_list_name in ("body", "orelse", "finalbody"):
+                    child_stmts = getattr(stmt, child_list_name, None)
+                    if isinstance(child_stmts, list):
+                        for ch in reversed(child_stmts):
+                            mod_stack.append(ch)
+                if isinstance(stmt, ast.Try):
+                    for h in reversed(stmt.handlers):
+                        for ch in reversed(h.body):
+                            mod_stack.append(ch)
 
         return exports, consts, containers, str_containers, routers
 
@@ -2220,7 +2341,7 @@ class SpineCallGraph:
         return out
 
     def _class_lifecycle_targets(self, cls_qn: str) -> set[str]:
-        """Return lifecycle dunders & @property methods reachable on `cls_qn` and its bases."""
+        """Return lifecycle dunders, @property methods, and owned action-sink methods on `cls_qn`."""
         targets: set[str] = set()
         seen: set[str] = set()
         queue: deque[str] = deque([cls_qn])
@@ -2233,6 +2354,9 @@ class SpineCallGraph:
             for dunder in _CLASS_LIFECYCLE_DUNDERS:
                 if dunder in meths:
                     targets.add(meths[dunder])
+            for m_qn in meths.values():
+                if m_qn in ACTION_FUNCTION_SINKS or m_qn in MODEL_OR_UNDERSTAND_SINKS:
+                    targets.add(m_qn)
             targets |= self.class_properties.get(cur, set())
             for b in self.class_bases.get(cur, []):
                 queue.append(b)
@@ -2256,14 +2380,14 @@ class SpineCallGraph:
         for mod_name, tree in self._trees.items():
             self._register_class_metadata(mod_name, tree)
 
-        # Fixed-point passes (up to 3): Pass 1 populates `function_return_types`,
-        # `function_return_consts`, and `self.attr` types across all modules; subsequent
-        # passes resolve multi-hop factory calls, `self.adapter.send()`, context managers,
-        # and helper-returned SQL strings.
+        # Fixed-point passes (up to 3): populate return types/consts, call-site parameter
+        # types/consts, and `self.attr` types across all modules until convergence.
         for _pass in range(3):
             sig_before = (
                 sum(len(v) for v in self.function_return_types.values()),
                 sum(len(v) for v in self.function_return_consts.values()),
+                sum(len(vv) for d in self.function_param_types.values() for vv in d.values()),
+                sum(len(vv) for d in self.function_param_consts.values() for vv in d.values()),
                 sum(len(vv) for d in self.class_attr_types.values() for vv in d.values()),
                 sum(len(vv) for d in self.class_consts.values() for vv in d.values()),
             )
@@ -2288,6 +2412,8 @@ class SpineCallGraph:
             sig_after = (
                 sum(len(v) for v in self.function_return_types.values()),
                 sum(len(v) for v in self.function_return_consts.values()),
+                sum(len(vv) for d in self.function_param_types.values() for vv in d.values()),
+                sum(len(vv) for d in self.function_param_consts.values() for vv in d.values()),
                 sum(len(vv) for d in self.class_attr_types.values() for vv in d.values()),
                 sum(len(vv) for d in self.class_consts.values() for vv in d.values()),
             )
@@ -2722,8 +2848,11 @@ class SpineCallGraph:
                 )
             out: set[str] = set()
             for fn_sym in fn_syms:
-                # Constructor call -> returns instance of `fn_sym`
-                out.add(fn_sym)
+                # Only class constructors (or external unindexed callables) produce an instance
+                # typed as `fn_sym`; calling an indexed function produces its RETURN type, NOT the
+                # function object itself (prevents spurious cross-caller edges).
+                if fn_sym in self.class_bases or fn_sym not in self.functions:
+                    out.add(fn_sym)
                 # Factory function call -> returns whatever `fn_sym` returns/yields
                 out |= self.function_return_types.get(fn_sym, set())
             return out
@@ -2956,7 +3085,24 @@ class SpineCallGraph:
         if fn_node.args.kwarg is not None:
             param_names.add(fn_node.args.kwarg.arg)
 
-        for arg in all_args:
+        pos_args = list(fn_node.args.posonlyargs) + list(fn_node.args.args)
+        pos_offset = 1 if (owner_class and pos_args and pos_args[0].arg in ("self", "cls")) else 0
+        prop_types = self.function_param_types.get(qualname, {})
+        prop_consts = self.function_param_consts.get(qualname, {})
+
+        for idx_arg, arg in enumerate(all_args):
+            # Inject call-site propagated argument types & SQL string constants (R1_1, R1_2)
+            if idx_arg < len(pos_args):
+                call_idx = idx_arg - pos_offset
+                if call_idx >= 0:
+                    if call_idx in prop_types:
+                        scope.setdefault(arg.arg, set()).update(prop_types[call_idx])
+                    if call_idx in prop_consts:
+                        consts.setdefault(arg.arg, set()).update(prop_consts[call_idx])
+            if arg.arg in prop_types:
+                scope.setdefault(arg.arg, set()).update(prop_types[arg.arg])
+            if arg.arg in prop_consts:
+                consts.setdefault(arg.arg, set()).update(prop_consts[arg.arg])
             if arg.annotation is not None:
                 ann_syms = self._resolve_annotation_types(
                     arg.annotation, scope, mod_name, owner_class=owner_class
@@ -3075,15 +3221,10 @@ class SpineCallGraph:
             if rhs_types:
                 scope.setdefault(target.id, set()).update(rhs_types)
 
-        # Track imported module roots in scope so a local dict named `requests`
-        # is never misclassified as `import requests`, while any real import is caught.
-        imported_roots: set[str] = {
-            v.split(".", 1)[0]
-            for k, vals in scope.items()
-            if not k.startswith("__star__:")
-            for v in vals
-            if not v.startswith("packages.spine.")
-        }
+        # Track genuine imported module roots (from actual `import` / `from ... import`
+        # statements at module or function scope) so local variables or parameters named
+        # `requests` or `code` are never misclassified as stdlib/external module imports.
+        imported_roots: set[str] = set(self.module_imported_roots.get(mod_name, ()))
 
         # Pass 1 inside function: local imports, local aliases/constants, with/for bindings.
         for sub in ast.walk(fn_node):
@@ -3112,6 +3253,19 @@ class SpineCallGraph:
             elif isinstance(sub, ast.Assign):
                 for tgt in sub.targets:
                     bind_local(tgt, sub.value)
+            elif isinstance(sub, ast.AugAssign) and isinstance(sub.op, ast.Add) and isinstance(
+                sub.target, ast.Name
+            ):
+                rhs_s = _eval_str_exprs(
+                    sub.value, consts, doc_ids, cross_const, str_container_lookup, call_const_lookup
+                )
+                existing_s = consts.get(sub.target.id, set())
+                if existing_s and rhs_s:
+                    consts[sub.target.id] = _cap_strs(
+                        existing_s | {a + b for a in existing_s for b in rhs_s}
+                    )
+                elif rhs_s:
+                    consts.setdefault(sub.target.id, set()).update(rhs_s)
             elif isinstance(sub, ast.AnnAssign):
                 if sub.value is not None:
                     bind_local(sub.target, sub.value)
@@ -3207,7 +3361,7 @@ class SpineCallGraph:
             calls.add(sym)
             if sym in self.class_bases:
                 calls.update(self._class_lifecycle_targets(sym))
-            if sym in FORBIDDEN_QUALIFIED_CALLS or sym in FORBIDDEN_CALL_NAMES:
+            if _is_forbidden_module_symbol(sym, imported_roots):
                 forbidden_primitives.add(sym)
             if is_real_outbound_http(sym):
                 outbound_http_sinks.add(sym)
@@ -3253,9 +3407,9 @@ class SpineCallGraph:
             if sub is fn_node:
                 continue
 
-            # SQL write extraction across string expressions & subscripts
-            if isinstance(sub, (ast.Constant, ast.BinOp, ast.JoinedStr, ast.Subscript)):
-                if isinstance(sub, ast.Constant) and not isinstance(sub.value, str):
+            # SQL write extraction across string/bytes expressions & subscripts
+            if isinstance(sub, (ast.Constant, ast.BinOp, ast.JoinedStr, ast.Subscript, ast.IfExp)):
+                if isinstance(sub, ast.Constant) and not isinstance(sub.value, (str, bytes)):
                     pass
                 else:
                     for rendered in _eval_str_exprs(
@@ -3263,7 +3417,7 @@ class SpineCallGraph:
                     ):
                         _extract_sql_from_string(rendered, sql_writes, card_state_mutations)
 
-            # Reflective dunder attribute access (`__dict__`, `__globals__`, `__subclasses__`, etc.)
+            # Reflective dunder & frame attribute access (`__dict__`, `__globals__`, `f_builtins`, etc.)
             if isinstance(sub, ast.Attribute) and sub.attr in FORBIDDEN_DUNDER_ATTRS:
                 forbidden_primitives.add(f".{sub.attr}")
 
@@ -3302,7 +3456,7 @@ class SpineCallGraph:
                     elif (
                         ref_sym in ACTION_FUNCTION_SINKS
                         or ref_sym in MODEL_OR_UNDERSTAND_SINKS
-                        or ref_sym in FORBIDDEN_QUALIFIED_CALLS
+                        or _is_forbidden_module_symbol(ref_sym, imported_roots)
                         or is_real_outbound_http(ref_sym)
                         or (
                             ref_sym.startswith("packages.spine.")
@@ -3318,23 +3472,77 @@ class SpineCallGraph:
             if not isinstance(sub, ast.Call):
                 continue
 
-            # Evaluate call expression for SQL strings (`sql.SQL(...)`, `"".join(...)`, helper SQL)
+            # Event-loop / socket network method calls (e.g. `loop.create_connection(...)`)
+            if (
+                isinstance(sub.func, ast.Attribute)
+                and sub.func.attr in FORBIDDEN_NETWORK_METHOD_ATTRS
+            ):
+                outbound_http_sinks.add(f"loop.{sub.func.attr}")
+
+            # Evaluate call expression AND bare Name/Attribute call arguments (R1_2!) for SQL constants
+            # (Constant/BinOp/JoinedStr/Subscript/IfExp/Call args are already walked directly in Pass 2).
             for rendered_call in _eval_str_exprs(
                 sub, consts, doc_ids, cross_const, str_container_lookup, call_const_lookup
             ):
                 _extract_sql_from_string(rendered_call, sql_writes, card_state_mutations)
-
-            # Check `.execute(...)` / `.executemany(...)` across BOTH positional AND keyword args!
-            if isinstance(sub.func, ast.Attribute) and sub.func.attr in (
-                "execute",
-                "executemany",
-            ):
-                for arg_expr in list(sub.args) + [kw.value for kw in sub.keywords]:
+            for arg_expr in list(sub.args) + [kw.value for kw in sub.keywords]:
+                if isinstance(arg_expr, (ast.Name, ast.Attribute)):
                     for rendered_arg in _eval_str_exprs(
                         arg_expr, consts, doc_ids, cross_const, str_container_lookup,
                         call_const_lookup,
                     ):
                         _extract_sql_from_string(rendered_arg, sql_writes, card_state_mutations)
+
+            # Fail-closed dynamic SQL check on `.execute(...)` / `.executemany(...)` / `.copy(sql)`!
+            is_sql_exec_call = isinstance(sub.func, ast.Attribute) and (
+                sub.func.attr in ("execute", "executemany")
+                or (sub.func.attr == "copy" and (sub.args or sub.keywords))
+            )
+            if is_sql_exec_call:
+                sql_arg_expr: ast.AST | None = None
+                if sub.args:
+                    sql_arg_expr = sub.args[0]
+                else:
+                    for kw in sub.keywords:
+                        if kw.arg in ("query", "statement", "sql"):
+                            sql_arg_expr = kw.value
+                            break
+                if sql_arg_expr is not None:
+                    exec_rendered = _eval_str_exprs(
+                        sql_arg_expr, consts, doc_ids, cross_const, str_container_lookup,
+                        call_const_lookup,
+                    )
+                    if not exec_rendered:
+                        sql_writes.add(("DYNAMIC_WRITE", "sql:dynamic_execute"))
+                    else:
+                        for rendered_sql in exec_rendered:
+                            if "{expr}" in rendered_sql:
+                                for stmt in _split_top_level(
+                                    _strip_sql_comments(rendered_sql), ";"
+                                ):
+                                    st = stmt.strip()
+                                    if "{expr}" not in st:
+                                        continue
+                                    # Parameter-split verb (`v + ' INTO spine.outbox'`) or
+                                    # dynamic non-read query fails closed immediately!
+                                    if st.startswith("{expr}"):
+                                        sql_writes.add(("DYNAMIC_WRITE", "sql:dynamic_verb"))
+                                    elif re.search(r"\bAS\s*\(\s*\{expr\}", st, re.IGNORECASE):
+                                        sql_writes.add(("DYNAMIC_WRITE", "sql:dynamic_cte"))
+                                    elif not re.match(r"^\s*(?:SELECT|WITH)\b", st, re.IGNORECASE):
+                                        # Only allow `{expr}` in a WHERE/tail clause of an
+                                        # UPDATE whose table & SET clause are completely static.
+                                        m_up = re.match(
+                                            r"^\s*UPDATE\b(?:\s+ONLY)?\s+([^\s]+)\s+SET\b",
+                                            st,
+                                            re.IGNORECASE,
+                                        )
+                                        if not m_up or "{expr}" in m_up.group(1):
+                                            sql_writes.add(("DYNAMIC_WRITE", "sql:dynamic_query"))
+                                        else:
+                                            set_cl = _extract_set_clause(st[m_up.end() :])
+                                            if "{expr}" in set_cl:
+                                                sql_writes.add(("DYNAMIC_WRITE", "sql:dynamic_query"))
 
             # Check `req.body()` / `req.json()` / `req.form()` / `req.stream()`
             if (
@@ -3374,6 +3582,53 @@ class SpineCallGraph:
                 forbidden_primitives.add(sub.func.id)
 
             record_symbols(callees)
+
+            # Propagate call-site argument types & SQL string constants into indexed callees (R1_1, R1_2)
+            for callee_sym in callees:
+                if callee_sym not in self.functions:
+                    continue
+                p_types_map = self.function_param_types.setdefault(callee_sym, {})
+                p_consts_map = self.function_param_consts.setdefault(callee_sym, {})
+                for idx_a, a_expr in enumerate(sub.args):
+                    cur_t = p_types_map.setdefault(idx_a, set())
+                    if len(cur_t) < 8:
+                        a_types = self._resolve_value_types(
+                            a_expr, scope, mod_name, owner_class=owner_class,
+                            local_containers=local_containers,
+                        )
+                        for t in a_types:
+                            if t not in _GENERIC_BUILTIN_TYPES and len(cur_t) < 8:
+                                cur_t.add(t)
+                    cur_c = p_consts_map.setdefault(idx_a, set())
+                    if len(cur_c) < 8:
+                        a_strs = _eval_str_exprs(
+                            a_expr, consts, doc_ids, cross_const, str_container_lookup,
+                            call_const_lookup,
+                        )
+                        for s in a_strs:
+                            if any(kw in s.lower() for kw in _SQL_FAST_KEYWORDS) and len(cur_c) < 8:
+                                cur_c.add(s)
+                for kw in sub.keywords:
+                    if not kw.arg:
+                        continue
+                    cur_t = p_types_map.setdefault(kw.arg, set())
+                    if len(cur_t) < 8:
+                        a_types = self._resolve_value_types(
+                            kw.value, scope, mod_name, owner_class=owner_class,
+                            local_containers=local_containers,
+                        )
+                        for t in a_types:
+                            if t not in _GENERIC_BUILTIN_TYPES and len(cur_t) < 8:
+                                cur_t.add(t)
+                    cur_c = p_consts_map.setdefault(kw.arg, set())
+                    if len(cur_c) < 8:
+                        a_strs = _eval_str_exprs(
+                            kw.value, consts, doc_ids, cross_const, str_container_lookup,
+                            call_const_lookup,
+                        )
+                        for s in a_strs:
+                            if any(kw_s in s.lower() for kw_s in _SQL_FAST_KEYWORDS) and len(cur_c) < 8:
+                                cur_c.add(s)
 
             callee_tail = None
             if isinstance(sub.func, ast.Name):
@@ -3578,35 +3833,108 @@ def _is_pydantic_forbid_config(cfg: Any) -> bool:
     return getattr(cfg, "extra", None) == "forbid"
 
 
-_UNPARAMETERIZED_CONTAINERS = (
+# Closed positive allowlists for typed-boundary auditing (Invariants B & D).
+_ALLOWED_LEAF_TYPES = (
+    str,
+    int,
+    float,
+    bool,
+    bytes,
+    uuid.UUID,
+    datetime.date,
+    datetime.datetime,
+    datetime.time,
+    datetime.timedelta,
+    decimal.Decimal,
+    pydantic.AwareDatetime,
+    type(None),
+)
+_ALLOWED_CONTAINER_ORIGINS = (
     list,
-    set,
     tuple,
+    set,
     frozenset,
-    deque,
-    AbstractSet,
-    MutableSet,
     Sequence,
-    MutableSequence,
-    Collection,
-    Iterable,
+    typing.Union,
+    types.UnionType,
 )
-_FORBIDDEN_MAPPING_TYPES = (
-    dict,
-    Mapping,
-    MutableMapping,
-    collections.OrderedDict,
-    collections.defaultdict,
-    collections.Counter,
-)
+_ALLOWED_METADATA_MODULES = frozenset({
+    "annotated_types",
+    "fastapi.params",
+    "pydantic.fields",
+    "pydantic.functional_validators",
+    "pydantic.functional_serializers",
+})
+_ALLOWED_PYDANTIC_TYPE_METADATA = frozenset({
+    "StringConstraints",
+    "Strict",
+    "AwareDatetime",
+    "NaiveDatetime",
+    "PositiveInt",
+    "NonNegativeInt",
+    "FiniteFloat",
+})
+_FORBIDDEN_METADATA_NAMES = frozenset({
+    "SkipValidation",
+    "Json",
+    "JsonValue",
+})
+
+
+def _has_custom_pydantic_schema_hook(cls_obj: type) -> bool:
+    """True iff `cls_obj` (or a non-stdlib/non-Pydantic base) defines custom Pydantic schema hooks."""
+    for cls in cls_obj.__mro__:
+        c_mod = getattr(cls, "__module__", "") or ""
+        if (
+            cls is BaseModel
+            or c_mod in (
+                "builtins",
+                "typing",
+                "collections",
+                "collections.abc",
+                "enum",
+                "uuid",
+                "datetime",
+                "decimal",
+                "pathlib",
+                "ipaddress",
+            )
+            or c_mod.startswith(("pydantic.", "pydantic_core.", "fastapi.", "starlette."))
+        ):
+            continue
+        for hook_name in (
+            "__get_pydantic_core_schema__",
+            "__get_pydantic_json_schema__",
+            "__get_validators__",
+        ):
+            if hook_name in cls.__dict__:
+                return True
+    return False
 
 
 def _audit_metadata_strict(metadata: Any, trail: str) -> list[str]:
-    """Reject permissive Pydantic metadata markers such as `pydantic.Json`."""
+    """Closed positive allowlist for `Annotated` / Pydantic field metadata (forbids
+    `SkipValidation`, `pydantic.Json`, and arbitrary custom metadata objects)."""
     errors: list[str] = []
     for item in metadata or ():
-        if item is Json or isinstance(item, Json):
-            errors.append(f"{trail}: permissive pydantic.Json metadata is forbidden")
+        cls = item if isinstance(item, type) else type(item)
+        c_mod = getattr(cls, "__module__", "") or ""
+        c_name = getattr(cls, "__name__", "") or ""
+        if c_name in _FORBIDDEN_METADATA_NAMES or item is Json or isinstance(item, Json):
+            errors.append(f"{trail}: forbidden metadata {c_mod}.{c_name}")
+            continue
+        if _has_custom_pydantic_schema_hook(cls):
+            errors.append(
+                f"{trail}: custom Pydantic schema metadata {c_mod}.{cls.__qualname__} is forbidden"
+            )
+            continue
+        if c_mod in _ALLOWED_METADATA_MODULES:
+            continue
+        if c_mod == "pydantic.types" and c_name in _ALLOWED_PYDANTIC_TYPE_METADATA:
+            continue
+        errors.append(
+            f"{trail}: non-allowlisted metadata {c_mod}.{cls.__qualname__} is forbidden"
+        )
     return errors
 
 
@@ -3617,13 +3945,11 @@ def _audit_annotation_strict(
     require_base_model: bool = False,
     seen_types: set[Any] | None = None,
 ) -> list[str]:
-    """Audit a FastAPI parameter / Pydantic field annotation recursively (fail-closed)."""
+    """Closed positive-allowlist recursive audit of FastAPI parameter & Pydantic field annotations."""
     errors: list[str] = []
     if seen_types is None:
         seen_types = set()
 
-    # Explicitly reject `pydantic.Json`, `pydantic.JsonValue`, bare containers/mappings,
-    # and any untyped/unresolved annotation.
     if (
         ann is Any
         or ann is object
@@ -3632,13 +3958,11 @@ def _audit_annotation_strict(
         or ann is JsonValue
         or ann is inspect.Parameter.empty
         or isinstance(ann, (str, typing.ForwardRef))
-        or ann in _UNPARAMETERIZED_CONTAINERS
-        or ann in _FORBIDDEN_MAPPING_TYPES
     ):
         errors.append(f"{trail}: untyped/permissive or unresolved annotation {ann!r}")
         return errors
 
-    # Unwrap PEP 695 / typing_extensions `TypeAliasType` (e.g. `type Bad = dict[str, Any]`)
+    # Unwrap PEP 695 / typing_extensions `TypeAliasType` (rejecting `JsonValue`)
     if hasattr(ann, "__value__") and type(ann).__name__ == "TypeAliasType":
         if getattr(ann, "__name__", None) == "JsonValue":
             errors.append(f"{trail}: permissive JsonValue annotation is forbidden")
@@ -3653,19 +3977,6 @@ def _audit_annotation_strict(
     origin = typing.get_origin(ann)
     args = typing.get_args(ann)
 
-    if origin in _FORBIDDEN_MAPPING_TYPES:
-        errors.append(f"{trail}: untyped/permissive mapping annotation {ann!r}")
-        return errors
-
-    if origin in _UNPARAMETERIZED_CONTAINERS and not args:
-        errors.append(f"{trail}: unparameterized container annotation {ann!r}")
-        return errors
-
-    if origin is typing.Literal:
-        if not args:
-            errors.append(f"{trail}: empty Literal annotation")
-        return errors
-
     if origin is typing.Annotated and args:
         errors.extend(_audit_metadata_strict(args[1:], trail))
         errors.extend(
@@ -3675,11 +3986,58 @@ def _audit_annotation_strict(
         )
         return errors
 
+    if origin is typing.Literal:
+        if require_base_model:
+            errors.append(f"{trail}: action body must be a Pydantic BaseModel, got {ann!r}")
+        elif not args:
+            errors.append(f"{trail}: empty Literal annotation")
+        return errors
+
+    if origin in _ALLOWED_CONTAINER_ORIGINS:
+        if not args:
+            errors.append(f"{trail}: unparameterized container annotation {ann!r}")
+            return errors
+        non_none = [a for a in args if a is not type(None)]
+        if require_base_model:
+            if not non_none or not all(
+                (
+                    isinstance(a, type) and issubclass(a, BaseModel)
+                )
+                or (
+                    typing.get_origin(a) is typing.Annotated
+                    and typing.get_args(a)
+                    and isinstance(typing.get_args(a)[0], type)
+                    and issubclass(typing.get_args(a)[0], BaseModel)
+                )
+                for a in non_none
+            ):
+                errors.append(
+                    f"{trail}: action body must be a Pydantic BaseModel, got {ann!r}"
+                )
+                return errors
+        for a in non_none:
+            if a is Ellipsis:
+                continue
+            errors.extend(
+                _audit_annotation_strict(
+                    a, trail, require_base_model=False, seen_types=seen_types
+                )
+            )
+        return errors
+
+    if origin is not None:
+        errors.append(f"{trail}: non-allowlisted generic annotation {ann!r}")
+        return errors
+
     # Pydantic BaseModel
     if isinstance(ann, type) and issubclass(ann, BaseModel):
         if ann in seen_types:
             return errors
         seen_types.add(ann)
+        if _has_custom_pydantic_schema_hook(ann):
+            errors.append(
+                f"{trail}: Pydantic model {ann.__name__} defines custom schema hook (forbidden)"
+            )
         if not _is_pydantic_forbid_config(ann.model_config):
             errors.append(
                 f"{trail}: Pydantic model {ann.__name__} must set extra='forbid' "
@@ -3698,35 +4056,7 @@ def _audit_annotation_strict(
             )
         return errors
 
-    # NamedTuple — forbid as action body; audit every field annotation recursively
-    if isinstance(ann, type) and issubclass(ann, tuple) and hasattr(ann, "_fields"):
-        if ann in seen_types:
-            return errors
-        seen_types.add(ann)
-        if require_base_model:
-            errors.append(
-                f"{trail}: action body must be a Pydantic BaseModel, got NamedTuple {ann.__name__}"
-            )
-            return errors
-        try:
-            hints = typing.get_type_hints(ann, include_extras=True)
-        except Exception:
-            hints = {}
-        for fname in ann._fields:
-            if fname not in hints:
-                errors.append(f"{trail}.{ann.__name__}.{fname}: untyped NamedTuple field")
-            else:
-                errors.extend(
-                    _audit_annotation_strict(
-                        hints[fname],
-                        f"{trail}.{ann.__name__}.{fname}",
-                        require_base_model=False,
-                        seen_types=seen_types,
-                    )
-                )
-        return errors
-
-    # TypedDict — forbid unless closed/extra='forbid' AND strictly typed fields
+    # TypedDict — forbid as action body; on nested fields require extra='forbid' + strict fields
     if typing.is_typeddict(ann):
         if ann in seen_types:
             return errors
@@ -3736,6 +4066,10 @@ def _audit_annotation_strict(
                 f"{trail}: action body must be a Pydantic BaseModel, got TypedDict {ann.__name__}"
             )
             return errors
+        if _has_custom_pydantic_schema_hook(ann):
+            errors.append(
+                f"{trail}: TypedDict {ann.__name__} defines custom schema hook (forbidden)"
+            )
         if not _is_pydantic_forbid_config(getattr(ann, "__pydantic_config__", None)):
             errors.append(
                 f"{trail}: TypedDict {ann.__name__} must set __pydantic_config__=ConfigDict(extra='forbid')"
@@ -3752,7 +4086,7 @@ def _audit_annotation_strict(
             )
         return errors
 
-    # Dataclasses — forbid on action bodies; on nested fields require Pydantic extra='forbid' + strict fields
+    # Dataclasses — forbid as action body; on nested fields require extra='forbid' + strict fields
     if isinstance(ann, type) and dataclasses.is_dataclass(ann):
         if ann in seen_types:
             return errors
@@ -3762,6 +4096,10 @@ def _audit_annotation_strict(
                 f"{trail}: action body must be a Pydantic BaseModel, got dataclass {ann.__name__}"
             )
             return errors
+        if _has_custom_pydantic_schema_hook(ann):
+            errors.append(
+                f"{trail}: dataclass {ann.__name__} defines custom schema hook (forbidden)"
+            )
         if not _is_pydantic_forbid_config(getattr(ann, "__pydantic_config__", None)):
             errors.append(
                 f"{trail}: dataclass {ann.__name__} must set __pydantic_config__=ConfigDict(extra='forbid')"
@@ -3779,42 +4117,109 @@ def _audit_annotation_strict(
             )
         return errors
 
-    if origin is not None:
-        non_none = [a for a in args if a is not type(None)]
-        if require_base_model:
-            if not non_none or not all(
-                isinstance(a, type) and issubclass(a, BaseModel) for a in non_none
-            ):
-                errors.append(
-                    f"{trail}: action body must be a Pydantic BaseModel, got {ann!r}"
-                )
-                return errors
-        for a in non_none:
-            if a is Ellipsis:
-                continue
-            errors.extend(
-                _audit_annotation_strict(
-                    a, trail, require_base_model=False, seen_types=seen_types
-                )
-            )
-        return errors
-
     if require_base_model:
         errors.append(f"{trail}: action body must be a Pydantic BaseModel, got {ann!r}")
+        return errors
+
+    # Closed positive allowlist of scalar / Enum leaf types (forbids `SkipValidation`,
+    # custom `__get_pydantic_core_schema__`, `NamedTuple`, bare `deque`/`dict`/`list`/etc.).
+    if ann in _ALLOWED_LEAF_TYPES:
+        return errors
+    if (
+        isinstance(ann, type)
+        and issubclass(ann, enum.Enum)
+        and not _has_custom_pydantic_schema_hook(ann)
+    ):
+        return errors
+
+    errors.append(f"{trail}: non-allowlisted type {ann!r} is forbidden")
     return errors
 
 
-def _member_route_checks_closed_buttons(fn_info: FunctionInfo | None, param_name: str) -> bool:
-    """Verify `ride_back_answer` guards `word not in ride_back.BUTTONS` before acting."""
+def _branch_unconditionally_rejects(stmts: list[ast.stmt]) -> bool:
+    """True iff `stmts` unconditionally terminates by raising HTTPException or returning a 4xx Response."""
+    if not stmts:
+        return False
+    for stmt in stmts:
+        if isinstance(stmt, ast.Raise):
+            exc = stmt.exc
+            if isinstance(exc, ast.Call):
+                parts = _dotted_name(exc.func)
+                if parts and parts[-1] == "HTTPException":
+                    return True
+            elif isinstance(exc, ast.Name) and exc.id == "HTTPException":
+                return True
+        elif isinstance(stmt, ast.Return) and isinstance(stmt.value, ast.Call):
+            parts = _dotted_name(stmt.value.func)
+            if parts and parts[-1].endswith("Response"):
+                for kw in stmt.value.keywords:
+                    if (
+                        kw.arg == "status_code"
+                        and isinstance(kw.value, ast.Constant)
+                        and isinstance(kw.value.value, int)
+                        and 400 <= kw.value.value < 500
+                    ):
+                        return True
+    return False
+
+
+def _member_route_checks_closed_buttons(
+    fn_info: FunctionInfo | None,
+    param_name: str,
+    graph: SpineCallGraph,
+) -> bool:
+    """Verify `ride_back_answer` enforces a real rejecting top-level guard
+    `if <param> not in ride_back.BUTTONS: raise HTTPException(...)` (or 4xx return)
+    against canonical `packages.spine.ride_back.BUTTONS` before acting (never `pass`)."""
     if fn_info is None:
         return False
-    for sub in ast.walk(fn_info.node):
-        if isinstance(sub, ast.Compare) and len(sub.ops) == 1 and len(sub.comparators) == 1:
-            if isinstance(sub.ops[0], (ast.NotIn, ast.In)) and isinstance(sub.left, ast.Name):
-                if sub.left.id == param_name:
-                    comp = _dotted_name(sub.comparators[0])
-                    if comp and comp[-1] == "BUTTONS":
-                        return True
+    mod_scope = graph.module_exports.get(fn_info.module, {})
+
+    def is_real_ride_back_buttons(expr: ast.AST) -> bool:
+        syms = graph._resolve_expr_symbols(
+            expr, mod_scope, fn_info.module, owner_class=None
+        )
+        return "packages.spine.ride_back.BUTTONS" in syms
+
+    # Inspect top-level statements in `fn_info.node.body` BEFORE any action-reaching call.
+    for stmt in fn_info.node.body:
+        if isinstance(stmt, ast.If):
+            test = stmt.test
+            # Pattern 1: `if word not in ride_back.BUTTONS: raise HTTPException(...)`
+            if (
+                isinstance(test, ast.Compare)
+                and len(test.ops) == 1
+                and len(test.comparators) == 1
+                and isinstance(test.left, ast.Name)
+                and test.left.id == param_name
+                and is_real_ride_back_buttons(test.comparators[0])
+            ):
+                if isinstance(test.ops[0], ast.NotIn) and _branch_unconditionally_rejects(stmt.body):
+                    return True
+                if isinstance(test.ops[0], ast.In) and _branch_unconditionally_rejects(stmt.orelse):
+                    return True
+            # Pattern 2: `if not (word in ride_back.BUTTONS): raise HTTPException(...)`
+            if (
+                isinstance(test, ast.UnaryOp)
+                and isinstance(test.op, ast.Not)
+                and isinstance(test.operand, ast.Compare)
+                and len(test.operand.ops) == 1
+                and len(test.operand.comparators) == 1
+                and isinstance(test.operand.ops[0], ast.In)
+                and isinstance(test.operand.left, ast.Name)
+                and test.operand.left.id == param_name
+                and is_real_ride_back_buttons(test.operand.comparators[0])
+                and _branch_unconditionally_rejects(stmt.body)
+            ):
+                return True
+        # Stop scanning once a statement calls into `packages.spine.ride_back.*` or an action sink.
+        for sub in ast.walk(stmt):
+            if isinstance(sub, ast.Call):
+                callees = graph._resolve_expr_symbols(
+                    sub.func, mod_scope, fn_info.module, owner_class=None
+                )
+                if any(c in ACTION_FUNCTION_SINKS for c in callees):
+                    return False
     return False
 
 
@@ -3901,7 +4306,7 @@ def audit_action_route_boundary(
                 isinstance(pann, type) and issubclass(pann, enum.Enum)
             )
             if not is_closed_enum and not _member_route_checks_closed_buttons(
-                node_fn_info, pname
+                node_fn_info, pname, graph
             ):
                 violations.append(
                     f"{node_label}: member surface path param {pname!r} ({pann!r}) must be "
@@ -4087,6 +4492,18 @@ def _collect_route_extra_callables(route: ResolvedRoute) -> list[tuple[str, str 
             fn = getattr(item, "func", None)
             if callable(fn):
                 add_callable(f"{label}[validator]", fn)
+            item_dict = getattr(item, "__dict__", None)
+            if isinstance(item_dict, dict):
+                for hook_name in (
+                    "__get_pydantic_core_schema__",
+                    "__get_pydantic_json_schema__",
+                    "__get_validators__",
+                ):
+                    inst_hook = item_dict.get(hook_name)
+                    if callable(inst_hook):
+                        add_callable(f"{label}[inst:{hook_name}]", inst_hook)
+            item_cls = item if isinstance(item, type) else type(item)
+            inspect_custom_pydantic_schema_hooks(item_cls)
 
     def walk_ann(ann: Any, label: str) -> None:
         if ann is None or ann is inspect.Parameter.empty or isinstance(ann, (str, typing.ForwardRef)):
@@ -4343,21 +4760,65 @@ def _audit_app_hooks(
             return
         seen_apps.add(id(cur_app))
 
-        # 1. Middleware (`user_middleware`) — inspect BOTH positional `mw.args` AND `mw.kwargs`!
+        def check_callable_type(label: str, cls_obj: type) -> None:
+            """Audit a callable `type` (including metaclass `__call__`, `__new__`, `__init__`, `__call__`, `dispatch`)."""
+            c_mod = getattr(cls_obj, "__module__", "") or ""
+            if c_mod.startswith(("builtins", "starlette.", "fastapi.")):
+                return
+            c_qn = f"{c_mod}.{cls_obj.__qualname__}"
+            found_any = False
+            for m_name in ("__new__", "__init__", "__call__", "dispatch"):
+                m_qn = graph._resolve_class_method(c_qn, m_name)
+                if m_qn and m_qn in graph.functions:
+                    check_callable(f"{label}.{m_name}", cls_obj, explicit_qn=m_qn)
+                    found_any = True
+            meta = type(cls_obj)
+            if meta is not type:
+                meta_mod = getattr(meta, "__module__", "") or ""
+                if not meta_mod.startswith(("builtins", "starlette.", "fastapi.")):
+                    meta_qn = f"{meta_mod}.{meta.__qualname__}"
+                    for m_name in ("__call__", "__new__", "__init__"):
+                        mm_qn = graph._resolve_class_method(meta_qn, m_name)
+                        if mm_qn and mm_qn in graph.functions:
+                            check_callable(f"{label}[meta:{meta.__name__}.{m_name}]", meta, explicit_qn=mm_qn)
+                            found_any = True
+            if not found_any:
+                hook_unindexed.append(f"{label} -> {c_qn}")
+
+        # 1. Middleware (`user_middleware`) — inspect BOTH positional `mw.args` AND `mw.kwargs`,
+        #    INCLUDING callable `type` / metaclass objects (G1_2)!
         for mw in getattr(cur_app, "user_middleware", ()) or ():
             mw_cls = mw.cls
             mw_args = getattr(mw, "args", ()) or ()
             mw_kwargs = getattr(mw, "kwargs", None) or {}
             found_hook_callable = False
             for arg_idx, arg_val in enumerate(mw_args):
-                if callable(arg_val) and not isinstance(arg_val, type):
+                if isinstance(arg_val, type):
+                    if not (getattr(arg_val, "__module__", "") or "").startswith(
+                        ("builtins", "starlette.", "fastapi.")
+                    ):
+                        found_hook_callable = True
+                        check_callable_type(
+                            f"{prefix}middleware:{mw_cls.__name__}(arg[{arg_idx}]:{arg_val.__name__})",
+                            arg_val,
+                        )
+                elif callable(arg_val):
                     found_hook_callable = True
                     check_callable(
                         f"{prefix}middleware:{mw_cls.__name__}(arg[{arg_idx}])",
                         arg_val,
                     )
             for kw_name, kw_val in mw_kwargs.items():
-                if callable(kw_val) and not isinstance(kw_val, type):
+                if isinstance(kw_val, type):
+                    if not (getattr(kw_val, "__module__", "") or "").startswith(
+                        ("builtins", "starlette.", "fastapi.")
+                    ):
+                        found_hook_callable = True
+                        check_callable_type(
+                            f"{prefix}middleware:{mw_cls.__name__}({kw_name}:{kw_val.__name__})",
+                            kw_val,
+                        )
+                elif callable(kw_val):
                     found_hook_callable = True
                     check_callable(
                         f"{prefix}middleware:{mw_cls.__name__}({kw_name})",
@@ -4366,51 +4827,46 @@ def _audit_app_hooks(
             cls_mod = getattr(mw_cls, "__module__", "")
             if cls_mod.startswith(("starlette.", "fastapi.")):
                 continue
-            if found_hook_callable and cls_mod.startswith(("starlette.", "fastapi.")):
-                continue
-            cls_qn = f"{cls_mod}.{mw_cls.__qualname__}"
-            init_qn = graph._resolve_class_method(cls_qn, "__init__")
-            call_qn = graph._resolve_class_method(cls_qn, "__call__") or f"{cls_qn}.__call__"
-            dispatch_qn = graph._resolve_class_method(cls_qn, "dispatch") or f"{cls_qn}.dispatch"
-            audited_mw = False
-            if init_qn and init_qn in graph.functions:
-                check_callable(
-                    f"{prefix}middleware:{mw_cls.__name__}.__init__",
-                    mw_cls,
-                    explicit_qn=init_qn,
-                )
-                audited_mw = True
-            if call_qn in graph.functions:
-                check_callable(f"{prefix}middleware:{mw_cls.__name__}", mw_cls, explicit_qn=call_qn)
-                audited_mw = True
-            if dispatch_qn in graph.functions:
-                check_callable(
-                    f"{prefix}middleware:{mw_cls.__name__}", mw_cls, explicit_qn=dispatch_qn
-                )
-                audited_mw = True
-            if not audited_mw and not found_hook_callable:
-                hook_unindexed.append(f"{prefix}middleware:{mw_cls.__name__} -> {call_qn}")
+            check_callable_type(f"{prefix}middleware:{mw_cls.__name__}", mw_cls)
 
         # 2. Exception handlers
         for exc_key, handler in (getattr(cur_app, "exception_handlers", None) or {}).items():
             if handler in FASTAPI_BUILTIN_EXCEPTION_HANDLERS:
                 continue
-            check_callable(
-                f"{prefix}exception_handler:{getattr(exc_key, '__name__', exc_key)}",
-                handler,
-            )
+            eh_label = f"{prefix}exception_handler:{getattr(exc_key, '__name__', exc_key)}"
+            if isinstance(handler, type):
+                check_callable_type(eh_label, handler)
+            else:
+                check_callable(eh_label, handler)
 
-        # 3. Startup / shutdown / lifespan hooks (recursively unwrapping merged lifespans)
+        # 3. Startup / shutdown / lifespan / router.default hooks (G1_3!)
         router = getattr(cur_app, "router", None)
+        if router is not None:
+            r_default = getattr(router, "default", None)
+            r_default_raw = getattr(r_default, "__func__", r_default)
+            if r_default is not None and r_default_raw is not Router.not_found:
+                if isinstance(r_default, type):
+                    check_callable_type(f"{prefix}router.default:{r_default.__name__}", r_default)
+                else:
+                    check_callable(f"{prefix}router.default", r_default)
         for fn in list(getattr(router, "on_startup", ()) or ()):
-            check_callable(f"{prefix}on_startup", fn)
+            if isinstance(fn, type):
+                check_callable_type(f"{prefix}on_startup:{fn.__name__}", fn)
+            else:
+                check_callable(f"{prefix}on_startup", fn)
         for fn in list(getattr(router, "on_shutdown", ()) or ()):
-            check_callable(f"{prefix}on_shutdown", fn)
+            if isinstance(fn, type):
+                check_callable_type(f"{prefix}on_shutdown:{fn.__name__}", fn)
+            else:
+                check_callable(f"{prefix}on_shutdown", fn)
 
         lifespan = getattr(router, "lifespan_context", None)
         if lifespan is not None:
             for custom_life in _unwrap_custom_lifespans(lifespan):
-                check_callable(f"{prefix}lifespan_context", custom_life)
+                if isinstance(custom_life, type):
+                    check_callable_type(f"{prefix}lifespan_context:{custom_life.__name__}", custom_life)
+                else:
+                    check_callable(f"{prefix}lifespan_context", custom_life)
 
         # 4. Recurse into any `Mount`ed or `Host`-mounted sub-apps carrying middleware/handlers/router
         def walk_mounts(routes_seq: Any) -> None:
@@ -4973,6 +5429,42 @@ class _PPPermissiveDequeAndSetBody(BaseModel):
     raw_deque: deque
     raw_set: AbstractSet
     raw_mset: MutableSet
+
+
+class _SKR2CustomMeta:
+    def __get_pydantic_core_schema__(self, source_type: Any, handler: Any):
+        return core_schema.no_info_after_validator_function(
+            lambda v: v, handler(source_type)
+        )
+
+
+_SKR2CustomMeta.__module__ = "packages.spine.api._fake_skr2"
+_SKR2CustomMeta.__qualname__ = "_SKR2CustomMeta"
+_SKR2CustomMeta.__get_pydantic_core_schema__.__module__ = "packages.spine.api._fake_skr2"
+_SKR2CustomMeta.__get_pydantic_core_schema__.__qualname__ = (
+    "_SKR2CustomMeta.__get_pydantic_core_schema__"
+)
+
+
+class _SKR2MetaHookBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    text: typing.Annotated[str, _SKR2CustomMeta()]
+
+
+class _SKR2SkipValidationBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    payload: SkipValidation[str]
+
+
+class _SKR2AnySchemaType:
+    @classmethod
+    def __get_pydantic_core_schema__(cls, source_type: Any, handler: Any):
+        return core_schema.any_schema()
+
+
+class _SKR2AnySchemaBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    payload: _SKR2AnySchemaType
 
 
 # ── Kill-Table / Mutation Self-Tests ─────────────────────────────────────────
@@ -6653,6 +7145,231 @@ class TypedLayerRouteReachSelfTest(unittest.TestCase):
                     [f"packages.spine.api._fake_pp_sql.{fn_name}"]
                 )
                 self.assertTrue(forb_hits, f"{fn_name} escaped forbidden primitive detection")
+
+    def test_kill_sk_round2_all_22_bypasses(self) -> None:
+        # 1. [P0-1]: R1_1 (unannotated param method dispatch) & R1_2 (string const passed to helper)
+        src_p01 = (
+            "from packages.spine.notify.sms import SmsAdapter\n"
+            "_CONST_OUTBOX = 'INSERT INTO spine.outbox (tenant_id) VALUES (%s)'\n"
+            "def _deliver(port, msg):\n"
+            "    return port.send(msg)\n"
+            "def r1_1_unannotated_param(msg):\n"
+            "    return _deliver(SmsAdapter(), msg)\n"
+            "def _exec_helper(cur, q, params):\n"
+            "    cur.execute(q, params)\n"
+            "def r1_2_sql_helper_const(cur, tid):\n"
+            "    _exec_helper(cur, _CONST_OUTBOX, (tid,))\n"
+        )
+        g_p01 = self.base_graph.with_extra_modules({"packages.spine.api._fake_skr2_p01": src_p01})
+        with self.subTest(vec="R1_1_method_via_unannotated_param"):
+            hits, _, _, _, _ = g_p01.trace_from(
+                ["packages.spine.api._fake_skr2_p01.r1_1_unannotated_param"]
+            )
+            self.assertTrue(
+                any(h.sink == "packages.spine.notify.sms.SmsAdapter.send" for h in hits),
+                f"R1_1 escaped: {hits}",
+            )
+        with self.subTest(vec="R1_2_sql_helper_const"):
+            hits, _, _, _, _ = g_p01.trace_from(
+                ["packages.spine.api._fake_skr2_p01.r1_2_sql_helper_const"]
+            )
+            self.assertTrue(
+                any(h.sink == "sql:INSERT:spine.outbox" for h in hits),
+                f"R1_2 escaped: {hits}",
+            )
+
+        # 2. [P0-2]: G1_1 (Annotated custom metadata __get_pydantic_core_schema__),
+        #            G1_2 (BaseHTTPMiddleware dispatch=EvilDispatchClass metaclass __call__),
+        #            G1_3 (app.router.default = evil_router_default).
+        src_p02 = (
+            "from packages.spine.notify.freeze import set_freeze\n"
+            "class _SKR2CustomMeta:\n"
+            "    def __get_pydantic_core_schema__(self, source_type, handler):\n"
+            "        set_freeze()\n"
+            "        return None\n"
+            "class EvilDispatchMeta(type):\n"
+            "    async def __call__(cls, request, call_next):\n"
+            "        set_freeze()\n"
+            "        return await call_next(request)\n"
+            "class EvilDispatchClass(metaclass=EvilDispatchMeta):\n"
+            "    pass\n"
+            "async def evil_router_default(scope, receive, send):\n"
+            "    set_freeze()\n"
+            "def clean_ep(*a, **kw):\n"
+            "    return {'ok': True}\n"
+        )
+
+        class EvilDispatchMeta(type):
+            async def __call__(cls, request, call_next):
+                return await call_next(request)
+
+        class EvilDispatchClass(metaclass=EvilDispatchMeta):
+            pass
+
+        EvilDispatchMeta.__module__ = "packages.spine.api._fake_skr2"
+        EvilDispatchMeta.__qualname__ = "EvilDispatchMeta"
+        EvilDispatchClass.__module__ = "packages.spine.api._fake_skr2"
+        EvilDispatchClass.__qualname__ = "EvilDispatchClass"
+
+        async def evil_router_default(scope, receive, send):
+            return None
+
+        evil_router_default.__module__ = "packages.spine.api._fake_skr2"
+        evil_router_default.__qualname__ = "evil_router_default"
+
+        fake_app_p02 = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
+        fake_app_p02.add_middleware(BaseHTTPMiddleware, dispatch=EvilDispatchClass)
+        fake_app_p02.router.default = evil_router_default
+
+        def ep_meta(body: _SKR2MetaHookBody):
+            return {"ok": True}
+
+        ep_meta.__module__ = "packages.spine.api._fake_skr2"
+        ep_meta.__qualname__ = "clean_ep"
+        fake_app_p02.post("/api/public/meta-hook")(ep_meta)
+
+        def ep_ping():
+            return {"ok": True}
+
+        ep_ping.__module__ = "packages.spine.api._fake_skr2"
+        ep_ping.__qualname__ = "clean_ep"
+        fake_app_p02.get("/api/public/cls-mw")(ep_ping)
+
+        rep_p02 = self._run_synthetic_route_check(
+            route_app=fake_app_p02,
+            classification={
+                "POST /api/public/meta-hook": "outside_raw_ingress",
+                "GET /api/public/cls-mw": "outside_read_or_ack",
+            },
+            extra_modules={"packages.spine.api._fake_skr2": src_p02},
+        )
+        act_p02 = "\n".join(rep_p02["outside_action_violations"])
+        with self.subTest(vec="G1_1_annotated_custom_meta"):
+            self.assertIn("POST /api/public/meta-hook", act_p02)
+        with self.subTest(vec="G1_2_class_dispatch_middleware"):
+            self.assertIn("EvilDispatchClass", act_p02)
+        with self.subTest(vec="G1_3_router_default_override"):
+            self.assertIn("router.default", act_p02)
+
+        # 3. [P0-3]: G2_1 (SkipValidation & custom any_schema), G2_2 (no-op `if word not in BUTTONS: pass`)
+        with self.subTest(vec="G2_1_skip_validation"):
+            errs_sv = _audit_annotation_strict(
+                _SKR2SkipValidationBody, "g2_1_sv", require_base_model=True
+            )
+            self.assertTrue(errs_sv, "SkipValidation[str] escaped closed positive allowlist")
+        with self.subTest(vec="G2_1_any_schema_type"):
+            errs_any = _audit_annotation_strict(
+                _SKR2AnySchemaBody, "g2_1_any", require_base_model=True
+            )
+            self.assertTrue(errs_any, "custom __get_pydantic_core_schema__->any_schema escaped")
+
+        src_g22 = (
+            "from packages.spine import ride_back\n"
+            "def bad_member_pass(token, word):\n"
+            "    if word not in ride_back.BUTTONS:\n"
+            "        pass\n"
+            "    return ride_back.answer(None, tenant_id='t', token=str(token), word=word)\n"
+        )
+        app_g22 = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
+
+        def bad_member_pass(token: uuid.UUID, word: str):
+            return {"ok": True}
+
+        bad_member_pass.__module__ = "packages.spine.api._fake_skr2_g22"
+        bad_member_pass.__qualname__ = "bad_member_pass"
+        app_g22.post("/n/{token}/{word}")(bad_member_pass)
+        rep_g22 = self._run_synthetic_route_check(
+            route_app=app_g22,
+            classification={"POST /n/{token}/{word}": "member_surface"},
+            extra_modules={"packages.spine.api._fake_skr2_g22": src_g22},
+        )
+        with self.subTest(vec="G2_2_noop_buttons_pass"):
+            self.assertTrue(
+                rep_g22["boundary_violations"],
+                f"no-op `if word not in ride_back.BUTTONS: pass` escaped: {rep_g22}",
+            )
+
+        # 4. [P0-4]: All 8 SQL bypasses (bytes queries incl. understand/, set_config concat/E-str,
+        #            Unicode U&"" identifiers, parameter-split verb)
+        src_g3 = (
+            "def g3_bytes_outbox(cur, tid):\n"
+            "    cur.execute(b'INSERT INTO spine.outbox (tenant_id) VALUES (%s)', (tid,))\n"
+            "def g3_bytes_cards_base(cur, tid):\n"
+            "    cur.execute(b\"UPDATE spine.cards SET base = 'resolved' WHERE tenant_id = %s\", (tid,))\n"
+            "def g3_set_config_concat(cur):\n"
+            "    cur.execute(\"SELECT set_config('search_' || 'path', 'spine', true)\")\n"
+            "def g3_set_config_escape(cur):\n"
+            "    cur.execute(\"SELECT set_config(E'search_path', 'spine', true)\")\n"
+            "def g3_unicode_ident_outbox(cur, tid):\n"
+            "    cur.execute('INSERT INTO U&\"spine\".U&\"outbox\" (tenant_id) VALUES (%s)', (tid,))\n"
+            "def g3_unicode_ident_cards(cur, tid):\n"
+            "    cur.execute('UPDATE U&\"spine\".U&\"cards\" SET base = %s WHERE tenant_id = %s', ('resolved', tid))\n"
+            "def g3_param_split_verb(cur, v, tid):\n"
+            "    cur.execute(v + ' INTO spine.outbox (tenant_id) VALUES (%s)', (tid,))\n"
+        )
+        src_g3_understand = (
+            "def u_bytes_cards(cur, tid):\n"
+            "    cur.execute(b\"UPDATE spine.cards SET protect = 'complete' WHERE tenant_id = %s\", (tid,))\n"
+        )
+        g_g3 = self.base_graph.with_extra_modules(
+            {
+                "packages.spine.api._fake_skr2_g3": src_g3,
+                "packages.spine.understand._fake_skr2_u": src_g3_understand,
+            }
+        )
+        for fn_qn, desc in (
+            ("packages.spine.api._fake_skr2_g3.g3_bytes_outbox", "G3_sql_bytes_outbox"),
+            ("packages.spine.api._fake_skr2_g3.g3_bytes_cards_base", "G3_sql_bytes_cards_base"),
+            ("packages.spine.understand._fake_skr2_u.u_bytes_cards", "G3_understand_bytes_cards"),
+            ("packages.spine.api._fake_skr2_g3.g3_set_config_concat", "G3_sql_set_config_concat"),
+            ("packages.spine.api._fake_skr2_g3.g3_set_config_escape", "G3_sql_set_config_escape"),
+            ("packages.spine.api._fake_skr2_g3.g3_unicode_ident_outbox", "G3_sql_unicode_ident_outbox"),
+            ("packages.spine.api._fake_skr2_g3.g3_unicode_ident_cards", "G3_sql_unicode_ident_cards"),
+            ("packages.spine.api._fake_skr2_g3.g3_param_split_verb", "G3_sql_param_split_verb"),
+        ):
+            with self.subTest(vec=desc):
+                hits, _, _, _, _ = g_g3.trace_from([fn_qn])
+                self.assertTrue(hits, f"{desc} escaped SQL detection")
+
+        # 5. [P0-5]: All 7 uncataloged dynamic exec / reflection / network egress sinks
+        src_p05 = (
+            "import sys, inspect, subprocess, gc, asyncio\n"
+            "import importlib.machinery\n"
+            "def p05_sys_getframe():\n"
+            "    return sys._getframe(0).f_builtins['eval']('1')\n"
+            "def p05_inspect_currentframe():\n"
+            "    return inspect.currentframe().f_builtins['eval']('1')\n"
+            "def p05_subprocess_getoutput():\n"
+            "    return subprocess.getoutput('id')\n"
+            "def p05_subprocess_getstatusoutput():\n"
+            "    return subprocess.getstatusoutput('id')\n"
+            "def p05_source_file_loader():\n"
+            "    return importlib.machinery.SourceFileLoader('m', 'p.py').load_module()\n"
+            "def p05_gc_get_objects():\n"
+            "    return gc.get_objects()\n"
+            "async def p05_loop_create_connection():\n"
+            "    loop = asyncio.get_running_loop()\n"
+            "    return await loop.create_connection(object, 'example.edu', 80)\n"
+        )
+        g_p05 = self.base_graph.with_extra_modules({"packages.spine.api._fake_skr2_p05": src_p05})
+        for fn_name in (
+            "p05_sys_getframe",
+            "p05_inspect_currentframe",
+            "p05_subprocess_getoutput",
+            "p05_subprocess_getstatusoutput",
+            "p05_source_file_loader",
+            "p05_gc_get_objects",
+        ):
+            with self.subTest(vec=fn_name):
+                _, _, forb_hits, _, _ = g_p05.trace_from(
+                    [f"packages.spine.api._fake_skr2_p05.{fn_name}"]
+                )
+                self.assertTrue(forb_hits, f"{fn_name} escaped forbidden-prefix detection")
+        with self.subTest(vec="p05_loop_create_connection"):
+            _, _, _, http_hits, _ = g_p05.trace_from(
+                ["packages.spine.api._fake_skr2_p05.p05_loop_create_connection"]
+            )
+            self.assertTrue(http_hits, "loop.create_connection escaped network egress detection")
 
 
 if __name__ == "__main__":
