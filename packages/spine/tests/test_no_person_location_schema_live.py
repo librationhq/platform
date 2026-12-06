@@ -448,9 +448,29 @@ def snapshot_live_catalog(cur) -> SchemaSnapshot:
                 ):
                     snap.view_intake_meta_refs.add((vschema, vname))
 
-    # 4c. User triggers on `intake_meta.*` or invoking `intake_meta` / tainted functions
+    # 4c. User triggers on `intake_meta.*`, invoking `intake_meta`/tainted
+    #     functions, or carrying `WHEN (...)` clauses touching `intake_meta`
+    #     or forbidden JSONB keys (Attacker R2 S2-FINDING-1)
     cur.execute(
-        "SELECT n.nspname, c.relname, tg.tgname, fn.nspname, p.oid "
+        "SELECT n.nspname, c.relname, tg.tgname, fn.nspname, p.oid, "
+        "       pg_catalog.pg_get_triggerdef(tg.oid), "
+        "       EXISTS ("
+        "           SELECT 1 "
+        "           FROM pg_catalog.pg_depend d "
+        "           LEFT JOIN pg_catalog.pg_class rc "
+        "             ON d.refclassid = 'pg_catalog.pg_class'::regclass AND rc.oid = d.refobjid "
+        "           LEFT JOIN pg_catalog.pg_namespace rn ON rn.oid = rc.relnamespace "
+        "           LEFT JOIN pg_catalog.pg_proc rp "
+        "             ON d.refclassid = 'pg_catalog.pg_proc'::regclass AND rp.oid = d.refobjid "
+        "           LEFT JOIN pg_catalog.pg_namespace rpn ON rpn.oid = rp.pronamespace "
+        "           WHERE d.classid = 'pg_catalog.pg_trigger'::regclass "
+        "             AND d.objid = tg.oid "
+        "             AND ("
+        "                 rn.nspname = 'intake_meta' "
+        "                 OR rpn.nspname = 'intake_meta' "
+        "                 OR (d.refclassid = 'pg_catalog.pg_proc'::regclass AND d.refobjid = ANY(%s::oid[]))"
+        "             )"
+        "       ) "
         "FROM pg_catalog.pg_trigger tg "
         "JOIN pg_catalog.pg_class c ON c.oid = tg.tgrelid "
         "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
@@ -458,13 +478,26 @@ def snapshot_live_catalog(cur) -> SchemaSnapshot:
         "JOIN pg_catalog.pg_namespace fn ON fn.oid = p.pronamespace "
         "WHERE NOT tg.tgisinternal "
         "  AND n.nspname NOT IN ('pg_catalog', 'information_schema') "
-        "  AND n.nspname !~ '^pg_(toast|temp)'"
+        "  AND n.nspname !~ '^pg_(toast|temp)'",
+        (bad_proc_oids,),
     )
-    for rsc, rname, tgname, fn_sc, fn_oid in cur.fetchall():
+    for rsc, rname, tgname, fn_sc, fn_oid, tgdef, dep_im in cur.fetchall():
+        if tgdef:
+            snap.ddl_exprs.append((f"live-trigger:{rsc}.{rname}.{tgname}", tgdef))
         if (
             rsc == "intake_meta"
             or fn_sc == "intake_meta"
             or int(fn_oid) in bad_proc_oid_set
+            or dep_im
+            or (
+                tgdef
+                and _statement_references_intake_meta(
+                    tokenize_sql(tgdef),
+                    intake_meta_functions=snap.intake_meta_functions,
+                    intake_meta_owned_functions=snap.intake_meta_owned_functions,
+                    default_schema=rsc,
+                )
+            )
         ):
             snap.intake_meta_triggers.add((rsc, rname, tgname))
 
@@ -986,6 +1019,31 @@ class NoPersonLocationInLiveSchema(unittest.TestCase):
                 (
                     "ALTER TABLE spine.reports ADD CONSTRAINT ex_lat "
                     "EXCLUDE USING btree ((provenance->>'latitude') WITH =)",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            # ── Attacker R2 S2-FINDING-1: CREATE TRIGGER ... WHEN (...) ──
+            (
+                "trigger_when_intake_meta_call",
+                (
+                    "CREATE FUNCTION intake_meta.chk(uuid) RETURNS boolean "
+                    "LANGUAGE sql AS $$ SELECT true $$",
+                    "CREATE FUNCTION spine.noop_trg() RETURNS trigger "
+                    "LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$",
+                    "CREATE TRIGGER sneaky_when BEFORE INSERT ON spine.reports "
+                    "FOR EACH ROW WHEN (intake_meta.chk(NEW.report_id)) "
+                    "EXECUTE FUNCTION spine.noop_trg()",
+                ),
+                "[D-intake-meta-trigger]",
+            ),
+            (
+                "trigger_when_jsonb_key",
+                (
+                    "CREATE FUNCTION spine.noop_trg() RETURNS trigger "
+                    "LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$",
+                    "CREATE TRIGGER sneaky_json BEFORE INSERT ON spine.reports "
+                    "FOR EACH ROW WHEN (NEW.provenance->>'latitude' IS NOT NULL) "
+                    "EXECUTE FUNCTION spine.noop_trg()",
                 ),
                 "[B-jsonb-ddl]",
             ),

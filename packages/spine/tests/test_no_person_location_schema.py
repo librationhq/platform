@@ -291,6 +291,11 @@ FORBIDDEN_SINGLE_TOKENS: frozenset[str] = frozenset({
     "devicefingerprint",
     "clientagent",
     "browseragent",
+    "homelocation",
+    "badgetap",
+    "dooraccess",
+    "coord2d",
+    "coord3d",
 })
 
 #: Multi-token phrases (or exact bare tokens like `ip`) that are forbidden in
@@ -1415,6 +1420,7 @@ def _ddl_expr_is_owned_by_intake_meta(where: str) -> bool:
         or ":ctas intake_meta." in low
         or ":index intake_meta." in low
         or ":rule intake_meta." in low
+        or ":trigger intake_meta." in low
     )
 
 
@@ -2830,7 +2836,16 @@ def _unwrap_plpgsql_ddl(
     n = len(stmt)
     while i < n:
         ui = _tok_upper(stmt[i])
-        if ui in ("CREATE", "ALTER", "DROP", "SET", "RESET"):
+        if ui in ("CREATE", "ALTER", "DROP", "DO", "SET", "RESET"):
+            if ui == "DO" and not (
+                i + 1 < n
+                and (
+                    stmt[i + 1][0] in ("dollar_str", "string")
+                    or _tok_upper(stmt[i + 1]) == "LANGUAGE"
+                )
+            ):
+                i += 1
+                continue
             out.append(stmt[i:])
             return out
         if ui == "EXECUTE":
@@ -3346,6 +3361,7 @@ def _apply_statements(
                     continue
                 trg_name = _tok_name(stmt[i]) or ""
                 i += 1
+                trg_rest = stmt[i:]
                 tbl_sc = def_sc
                 tbl_name = ""
                 fn_sc = def_sc
@@ -3365,6 +3381,10 @@ def _apply_statements(
                         fn_sc, fn_name, _ = _parse_qualified(
                             stmt, idx + 2, default_schema=def_sc
                         )
+                if trg_rest and tbl_name:
+                    snap.ddl_exprs.append(
+                        (f"{source}:trigger {tbl_sc}.{tbl_name}.{trg_name}", _render_tokens(trg_rest))
+                    )
                 crosses = (
                     tbl_sc == "intake_meta"
                     or fn_sc == "intake_meta"
@@ -3372,6 +3392,14 @@ def _apply_statements(
                     or (
                         "intake_meta" in active_sp
                         and fn_name in snap.intake_meta_owned_functions
+                    )
+                    or _statement_references_intake_meta(
+                        trg_rest,
+                        intake_meta_tables=im_tables,
+                        intake_meta_in_search_path=("intake_meta" in active_sp),
+                        intake_meta_functions=snap.intake_meta_functions,
+                        intake_meta_owned_functions=snap.intake_meta_owned_functions,
+                        default_schema=def_sc,
                     )
                 )
                 if crosses and trg_name and tbl_name:
@@ -4786,6 +4814,68 @@ class NoPersonLocationSelfTest(unittest.TestCase):
             any("[B-schema-name]" in h and "member_locations" in h for h in sc_hits),
             sc_hits,
         )
+
+    def test_attacker_r2_s2_findings_1_to_3(self) -> None:
+        """Attacker R2 S2-FINDING-1 (trigger WHEN clause), S2-FINDING-2 (nested
+        DO blocks), and S2-FINDING-3 (5 compound/dimension tokens)."""
+        # S2-FINDING-1a: CREATE TRIGGER ... WHEN (intake_meta.chk(...))
+        trg_im_hits = self._audit_with_planted(
+            "CREATE FUNCTION intake_meta.chk(uuid) RETURNS boolean LANGUAGE sql "
+            "AS $$ SELECT true $$;\n"
+            "CREATE FUNCTION spine.noop_trg() RETURNS trigger LANGUAGE plpgsql "
+            "AS $$ BEGIN RETURN NEW; END $$;\n"
+            "CREATE TRIGGER sneaky_when BEFORE INSERT ON spine.reports "
+            "FOR EACH ROW WHEN (intake_meta.chk(NEW.report_id)) "
+            "EXECUTE FUNCTION spine.noop_trg();"
+        )
+        self.assertTrue(
+            any("[D-intake-meta-trigger]" in h and "sneaky_when" in h for h in trg_im_hits),
+            trg_im_hits,
+        )
+
+        # S2-FINDING-1b: CREATE TRIGGER ... WHEN (NEW.provenance->>'latitude' IS NOT NULL)
+        trg_json_hits = self._audit_with_planted(
+            "CREATE FUNCTION spine.noop_trg() RETURNS trigger LANGUAGE plpgsql "
+            "AS $$ BEGIN RETURN NEW; END $$;\n"
+            "CREATE TRIGGER sneaky_json BEFORE INSERT ON spine.reports "
+            "FOR EACH ROW WHEN (NEW.provenance->>'latitude' IS NOT NULL) "
+            "EXECUTE FUNCTION spine.noop_trg();"
+        )
+        self.assertTrue(
+            any("[B-jsonb-ddl]" in h and "latitude" in h for h in trg_json_hits),
+            trg_json_hits,
+        )
+
+        # S2-FINDING-2: Nested DO blocks (direct and inside IF ... THEN)
+        nested_do_1 = self._audit_with_planted(
+            "DO $$ BEGIN DO $in$ BEGIN "
+            "ALTER TABLE spine.cards ADD COLUMN latitude float8; "
+            "END $in$; END $$;"
+        )
+        self.assertTrue(
+            any("[B-col-name]" in h and "latitude" in h for h in nested_do_1),
+            nested_do_1,
+        )
+        nested_do_2 = self._audit_with_planted(
+            "DO $$ BEGIN IF true THEN DO $in$ BEGIN "
+            "ALTER TABLE spine.cards ADD COLUMN latitude float8; "
+            "END $in$; END IF; END $$;"
+        )
+        self.assertTrue(
+            any("[B-col-name]" in h and "latitude" in h for h in nested_do_2),
+            nested_do_2,
+        )
+
+        # S2-FINDING-3: 5 compound / dimension tokens
+        for col in ("homelocation", "badgetap", "dooraccess", "coord2d", "coord3d"):
+            with self.subTest(col=col):
+                hits = self._audit_with_planted(
+                    f"ALTER TABLE spine.cards ADD COLUMN {col} text;"
+                )
+                self.assertTrue(
+                    any("[B-col-name]" in h for h in hits),
+                    f"missed {col!r}: {hits}",
+                )
 
 
 if __name__ == "__main__":
