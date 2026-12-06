@@ -124,6 +124,22 @@ DRAFT_ABOUT_A_NOTICE = (
 #: The ride-back page's whole-page mark (`ride_back.py` DRAFT_MARK), the
 #: walk's copy, read off served pages for the result's DRAFT list.
 RIDE_BACK_MARK = "DRAFT, not locked"
+#: What the one refused page (`api/receipt_door.py` TITLE, REFUSED, with
+#: `ride_back.SAFETY` and `DRAFT_MARK`) may show: the walk's own copy, never
+#: read from the product, so a refusal carrying her report's status (or any
+#: other extra sentence) fails step R1.
+REFUSED_PAGE_WORDS = [
+    SAFETY_LINE,
+    "Report status",
+    "This link does not open a report here. Check that the whole link "
+    "was copied. To tell the campus about a problem, make a new report.",
+    RIDE_BACK_MARK,
+]
+#: The inbound SMS webhook's own reply sentences (`api/app.py::sms_inbound`),
+#: held by the walk itself so step R4 compares each delivery's reply with
+#: what was filed or queued.
+SMS_ADMITTED = "Your report was received."
+SMS_QUEUED = "Your report was received and is queued — not yet processed."
 
 # ── names the walk holds for what it tests (never the product's constants) ──
 #: The console's reduced reader (`db/migrations/0015_console_read_path.sql`
@@ -201,17 +217,172 @@ def _scan(text):
     return "".join(code), lits
 
 
+def _mask_lits(code, lits):
+    """`code` with the interior of every string and template literal blanked
+    to spaces (preserving newlines and outer quotes), so delimiters inside
+    strings never confuse brace/tag matching."""
+    out = list(code)
+    for start, end, _val in lits:
+        for k in range(start + 1, end - 1):
+            if out[k] not in "\r\n":
+                out[k] = " "
+    return "".join(out)
+
+
+def _matching(masked, at, open_ch, close_ch):
+    """Index of the `close_ch` matching `masked[at] == open_ch`, or -1."""
+    depth = 0
+    for j in range(at, len(masked)):
+        if masked[j] == open_ch:
+            depth += 1
+        elif masked[j] == close_ch:
+            depth -= 1
+            if depth == 0:
+                return j
+    return -1
+
+
+def _find_body(masked, after_paren):
+    """Find `(open_brace, close_brace)` of a function body starting right
+    after its parameter list's `)`, skipping any TypeScript return type."""
+    i, n = after_paren, len(masked)
+    while i < n and masked[i] in " \t\r\n":
+        i += 1
+    if i < n and masked[i] == ":":
+        i += 1
+        paren = bracket = angle = 0
+        while i < n:
+            ch = masked[i]
+            if ch == "(":
+                paren += 1
+            elif ch == ")":
+                paren = max(0, paren - 1)
+            elif ch == "[":
+                bracket += 1
+            elif ch == "]":
+                bracket = max(0, bracket - 1)
+            elif ch == "<":
+                angle += 1
+            elif ch == ">":
+                if not (i > 0 and masked[i - 1] == "="):
+                    angle = max(0, angle - 1)
+            elif ch == "{" and paren == 0 and bracket == 0 and angle == 0:
+                prev = masked[:i].rstrip()
+                if prev.endswith((":", "|", "&", "=>")):
+                    end_obj = _matching(masked, i, "{", "}")
+                    if end_obj < 0:
+                        return -1, -1
+                    i = end_obj + 1
+                    continue
+                body_end = _matching(masked, i, "{", "}")
+                return (i, body_end) if body_end >= 0 else (-1, -1)
+            elif ch == ";" and paren == 0 and bracket == 0 and angle == 0:
+                return -1, -1
+            i += 1
+        return -1, -1
+    if i < n and masked[i] == "{":
+        body_end = _matching(masked, i, "{", "}")
+        return (i, body_end) if body_end >= 0 else (-1, -1)
+    return -1, -1
+
+
+def _functions(masked):
+    """Every function and arrow-function component in `masked`:
+    `[(name, params_text, body_start, body_end)]`."""
+    out = []
+    for m in re.finditer(r"\bfunction\s+([A-Za-z_]\w*)\s*\(", masked):
+        pclose = _matching(masked, m.end() - 1, "(", ")")
+        if pclose < 0:
+            continue
+        bstart, bend = _find_body(masked, pclose + 1)
+        if bstart >= 0:
+            out.append((m.group(1), masked[m.end():pclose], bstart, bend))
+    for m in re.finditer(
+            r"\b(?:const|let|var)\s+([A-Za-z_]\w*)\s*=\s*(?:async\s+)?\(",
+            masked):
+        pclose = _matching(masked, m.end() - 1, "(", ")")
+        if pclose < 0:
+            continue
+        arrow = re.match(r"[^;{=]*=>\s*\{", masked[pclose + 1:])
+        if arrow:
+            bstart = pclose + 1 + arrow.end() - 1
+            bend = _matching(masked, bstart, "{", "}")
+            if bend >= 0:
+                out.append((m.group(1), masked[m.end():pclose], bstart, bend))
+    return out
+
+
+def _url_prop_expr(params):
+    """Regex matching the expression by which a component's body refers to
+    its `url` prop (destructured `{ ..., url, ... }`, `{ url: alias }`, or
+    `props.url`), or None when the component takes no `url` prop."""
+    s = params.lstrip()
+    if s.startswith("{"):
+        end = _matching(s, 0, "{", "}")
+        if end < 0:
+            return None
+        inner = s[1:end]
+        m = re.search(
+            r"(?:^|[,{])\s*url(?:\s*:\s*([A-Za-z_]\w*))?"
+            r"(?:\s*=|\s*[,}]|\s*$)", inner)
+        if not m:
+            return None
+        local = m.group(1) or "url"
+        return rf"\b{re.escape(local)}\b"
+    m = re.match(r"([A-Za-z_]\w*)\b", s)
+    if m:
+        return rf"\b{re.escape(m.group(1))}\s*\.\s*url\b"
+    return None
+
+
+def _jsx_tag_before(masked, prop_start):
+    """The JSX component name `<Name ... url=...` enclosing `prop_start`,
+    or None if `prop_start` is not a JSX attribute."""
+    j = prop_start - 1
+    brace = paren = bracket = 0
+    while j >= 0:
+        ch = masked[j]
+        if ch == "}":
+            brace += 1
+        elif ch == "{":
+            if brace == 0:
+                return None
+            brace -= 1
+        elif ch == ")":
+            paren += 1
+        elif ch == "(":
+            if paren == 0:
+                return None
+            paren -= 1
+        elif ch == "]":
+            bracket += 1
+        elif ch == "[":
+            if bracket == 0:
+                return None
+            bracket -= 1
+        elif brace == 0 and paren == 0 and bracket == 0:
+            if ch in ">;":
+                return None
+            if ch == "<":
+                m = re.match(r"<([A-Z][A-Za-z0-9_]*)(?:[\s/>]|$)", masked[j:])
+                return m.group(1) if m else None
+        j -= 1
+    return None
+
+
 def screen_calls(text):
     """What a screen's source CALLS: [(method, url template)], read from its
     code with comments removed. A literal is a call only where it is one:
     the first argument of `fetch(`, `fetch(\\n` or of a function of the file
     that itself fetches its `url` parameter (its method read from that
-    fetch); a `url={...}` prop passed to such a function's caller; an
-    `href={...}` link (GET); or a literal assigned to a name the file then
-    fetches. A fetch's method is its options' `method: '...'`, else GET.
-    Anything else (a literal in a comment, a constant never fetched) is no
-    call."""
+    fetch); a `url={...}` prop passed to a component of the file that
+    receives and fetches that `url` prop (its method read from that fetch);
+    an `href={...}` link (GET); or a literal assigned to a name the file
+    then fetches. A fetch's method is its options' `method: '...'`, else
+    GET. Anything else (a literal in a comment, a constant never fetched, a
+    `url` prop on a component that does not fetch it) is no call."""
     code, lits = _scan(text)
+    masked = _mask_lits(code, lits)
 
     def method_after(at):
         """The method of the fetch whose first argument ends at `at`."""
@@ -228,29 +399,67 @@ def screen_calls(text):
         m = re.search(r"method\s*:\s*['\"]([A-Z]+)['\"]", code[at:j])
         return m.group(1) if m else "GET"
 
-    # functions of the file that fetch their own `url` parameter
-    helpers = {}
-    for m in re.finditer(r"function\s+(\w+)\s*\(\s*url\b", code):
-        body = code[m.end():m.end() + 1500]
-        f = re.search(r"fetch\(\s*url\s*,", body)
-        if f:
-            helpers[m.group(1)] = method_after(m.end() + f.end())
-        elif re.search(r"fetch\(\s*url\s*\)", body):
-            helpers[m.group(1)] = "GET"
-    prop_method = None
-    for name, method in helpers.items():
-        if re.search(rf"\b{name}\(\s*url\b", code):
-            prop_method = method
     # A name the file binds to the console's read hook
     # (`web/src/console/session.ts::useConsoleRead`, ruling 213, #534) is a
     # fetch of its one argument, GET: since every console read needs the
     # seat, each screen's reads go through it so a 401 ends the session.
     reads = {m.group(1) for m in re.finditer(
-        r"\bconst\s+(\w+)\s*=\s*useConsoleRead\(\s*\)", code)}
+        r"\bconst\s+(\w+)\s*=\s*useConsoleRead\(\s*\)", masked)}
+    funcs = _functions(masked)
+    # functions of the file that fetch their own `url` parameter
+    helpers = {}
+    for name, params, bstart, bend in funcs:
+        if not re.match(r"\s*url\b", params):
+            continue
+        body = masked[bstart:bend]
+        f = re.search(r"\bfetch\(\s*url\s*,", body)
+        if f:
+            helpers[name] = method_after(bstart + f.end())
+        elif re.search(r"\bfetch\(\s*url\s*\)", body):
+            helpers[name] = "GET"
+        elif any(re.search(rf"\b{r}\(\s*url\b", body) for r in reads):
+            helpers[name] = "GET"
+    # components of the file that receive a `url` prop and fetch it
+    url_components = {}
+    comp_exprs = []
+    for name, params, bstart, bend in funcs:
+        if not name[0].isupper():
+            continue
+        expr = _url_prop_expr(params)
+        if not expr:
+            continue
+        comp_exprs.append((name, expr, bstart, bend))
+        body = masked[bstart:bend]
+        f = re.search(rf"\bfetch\(\s*{expr}\s*,", body)
+        if f:
+            url_components[name] = method_after(bstart + f.end())
+            continue
+        if re.search(rf"\bfetch\(\s*{expr}\s*\)", body) or any(
+                re.search(rf"\b{r}\(\s*{expr}\b", body) for r in reads):
+            url_components[name] = "GET"
+            continue
+        for hname, hmethod in helpers.items():
+            if re.search(rf"\b{re.escape(hname)}\(\s*{expr}\b", body):
+                url_components[name] = hmethod
+                break
+    # propagate components that forward their `url` prop to a fetching child
+    changed = True
+    while changed:
+        changed = False
+        for name, expr, bstart, bend in comp_exprs:
+            if name in url_components:
+                continue
+            body = masked[bstart:bend]
+            for m in re.finditer(rf"\burl\s*=\s*\{{\s*{expr}\s*\}}", body):
+                tag = _jsx_tag_before(masked, bstart + m.start())
+                if tag in url_components:
+                    url_components[name] = url_components[tag]
+                    changed = True
+                    break
     fetching = "|".join(["fetch", *sorted(reads)])
     fetched_names = {}
     for m in re.finditer(rf"\b(?:{fetching})\(\s*([A-Za-z_]\w*)\s*([,)])",
-                         code):
+                         masked):
         fetched_names[m.group(1)] = (method_after(m.end() - 1)
                                      if m.group(2) == "," else "GET")
     calls = []
@@ -263,8 +472,10 @@ def screen_calls(text):
             method = method_after(end)
         elif m := re.search(r"\b(\w+)\($", before):
             method = "GET" if m.group(1) in reads else helpers.get(m.group(1))
-        elif before.endswith("url={") and prop_method:
-            method = prop_method
+        elif (m := re.search(r"\burl\s*=\s*\{?$", before)) and (
+                not re.search(r"\b(?:const|let|var)\s+url\s*=$", before)
+                and (tag := _jsx_tag_before(masked, m.start()))):
+            method = url_components.get(tag)
         elif before.endswith("href={"):
             method = "GET"
         else:

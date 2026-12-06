@@ -313,6 +313,33 @@ def page_words(html):
     return reader.texts
 
 
+class _VisibleText(HTMLParser):
+    """All visible text a served page renders outside title/style/script."""
+
+    def __init__(self):
+        super().__init__()
+        self._skip, self.parts = 0, []
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ("title", "style", "script"):
+            self._skip += 1
+
+    def handle_endtag(self, tag):
+        if tag in ("title", "style", "script") and self._skip:
+            self._skip -= 1
+
+    def handle_data(self, data):
+        if not self._skip and data.strip():
+            self.parts.append(" ".join(data.split()))
+
+
+def visible_words(html):
+    reader = _VisibleText()
+    reader.feed(html)
+    reader.close()
+    return " ".join(reader.parts)
+
+
 def _chain(exc):
     """An error, the errors it groups, and their causes, in order."""
     seen, todo = [], [exc]
@@ -1070,6 +1097,40 @@ class CompletionWalk(unittest.TestCase):
         else:
             self.fail(f"{act} answered {code}: {answered.text[:200]}")
 
+    def delivery_consistent(self, answered, delta_reports, delta_queued,
+                            total_reports, act):
+        """Outside every promise: an inbound SMS delivery's reply is true of
+        the state it leaves (filed in spine.reports vs queued in
+        spine.intake_overflow). A delivery whose reply contradicts what was
+        filed or queued fails loudly, as FAILED, whatever mark the step
+        carries."""
+        body = answered.json()
+        disp, reply = body.get("disposition"), body.get("reply", "")
+        if disp == "admitted":
+            self.assertIn(case.SMS_ADMITTED, reply,
+                          f"{act} answered admitted without its received "
+                          f"sentence: {body}")
+            self.assertNotIn(case.SMS_QUEUED, reply,
+                             f"{act} answered admitted with a queued reply: "
+                             f"{body}")
+            self.assertEqual(delta_queued, 0,
+                             f"{act} answered admitted and queued "
+                             f"{delta_queued} row(s): {body}")
+            self.assertGreaterEqual(total_reports, 1,
+                                    f"{act} answered admitted and left no "
+                                    f"report filed: {body}")
+        elif disp == "queued":
+            self.assertIn(case.SMS_QUEUED, reply,
+                          f"{act} answered queued without its queued "
+                          f"sentence: {body}")
+            self.assertEqual((delta_reports, delta_queued), (0, 1),
+                             f"{act} answered queued ({reply!r}) but filed "
+                             f"{delta_reports} report(s) and queued "
+                             f"{delta_queued}: {body}")
+        else:
+            self.fail(f"{act} answered unexpected disposition {disp!r}: "
+                      f"{body}")
+
     def promise(self, issue, held, words):
         """The unbuilt promise's own assertion: the one failure the mark of
         `issue` owns."""
@@ -1458,6 +1519,14 @@ class CompletionWalk(unittest.TestCase):
         nowhere = stranger.get("/r/" + "A" * 43)
         self.assertEqual(nowhere.status_code, 404)
         self.drafted(nowhere.text)
+        # the walk holds in its own words what a refused page may show,
+        # never comparing a refusal only with the product's own refused page
+        self.assertEqual(
+            page_words(nowhere.text), case.REFUSED_PAGE_WORDS,
+            "the refused page carries words it must not show")
+        self.assertEqual(
+            visible_words(nowhere.text), " ".join(case.REFUSED_PAGE_WORDS),
+            "the refused page carries text outside its own sentences")
         for guess in (report, door.token(case.OTHER_TENANT, report)):
             r = stranger.get(f"/r/{guess}")
             self.assertEqual((r.status_code, r.text),
@@ -2249,20 +2318,31 @@ class CompletionWalk(unittest.TestCase):
         text = "The Aspen west door opener is jammed half open."
         count = ("SELECT count(*) FROM spine.reports WHERE tenant_id = %s "
                  "AND content_text = %s")
+        queued_sql = ("SELECT count(*) FROM spine.intake_overflow WHERE "
+                      "tenant_id = %s AND payload->>'content_text' = %s "
+                      "AND drained_at IS NULL")
         first = self.carrier.text_in(self.wire, from_number=case.TEXTER,
                                      body=text)
         self.assertEqual(first.status_code, 200, first.text)
         # the reports the first delivery made (the walk's own count)
         [(made_first,)] = self.read(count, T1, text)
+        [(queued_first,)] = self.read(queued_sql, T1, text)
         self.assertEqual(made_first, 1, "the first delivery of a texted "
                          f"report did not make exactly one report: it made "
                          f"{made_first} ({first.text})")
+        self.delivery_consistent(first, made_first, queued_first, made_first,
+                                 "the first delivery")
         again = self.carrier.text_in(self.wire, from_number=case.TEXTER,
                                      body=text)
         self.assertEqual(again.status_code, 200, again.text)
         [(made,)] = self.read(count, T1, text)
-        self.promise("#486", made == 1, f"one message delivered twice made "
-                     f"{made} reports")
+        [(queued,)] = self.read(queued_sql, T1, text)
+        self.delivery_consistent(again, made - made_first,
+                                 queued - queued_first, made,
+                                 "the second delivery")
+        self.promise("#486", made == 1 and queued == 0,
+                     f"one message delivered twice made {made} reports "
+                     f"({queued} queued)")
 
     def test_82_an_operator_act_sent_twice_is_applied_once(self):
         task, = self.need("r5_task")
@@ -2391,10 +2471,19 @@ class CompletionWalk(unittest.TestCase):
             json={"outcome": "covered",
                   "reason": "the desk reopened the work at the west door"})
         self.assertEqual(answer.status_code, 200, answer.text)
+        self.assertEqual(answer.json(), {"appeal_id": appeal_id,
+                                         "outcome": "covered",
+                                         "answered_by": holder}, answer.text)
         said = self.page(receipt)
         [contest] = [p for p in said if p.startswith(case.DRAFT_HELD)]
         self.assertIn(case.DRAFT_ANSWERED_LEAD, contest,
                       "her page does not show the answer given")
+        # outside #635's mark: her page shows the answer the seat gave
+        shown = (f"{case.DRAFT_HELD} {case.DRAFT_ANSWERED_COVERED} "
+                 f"{case.DRAFT_ABOUT_A_NOTICE[0]} {case.DRAFT_MARK}")
+        self.assertEqual(contest, shown,
+                         f"her page does not show the answer the seat gave: "
+                         f"{contest!r}")
         about_a_notice = [s for s in case.DRAFT_ABOUT_A_NOTICE
                           if s in contest] + (
             ["the word 'notice'"] if "notice" in contest.lower() else [])
