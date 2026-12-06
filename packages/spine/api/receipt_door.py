@@ -223,6 +223,16 @@ CONTEST_ENTRY = "Contest {n}:"
 #: Issue #624: the routine label that names that list, for a screen reader
 #: (the list's accessible name) and on the page; the hand's, DRAFT.
 CONTEST_LIST = "Your contests"
+#: Routine error sentences for a refused emergency contest (no words saved;
+#: same register as `ask_door.py`, <= 20 words per sentence).
+WHY_EMPTY = ("Your contest was not sent because it is empty. "
+             "Write your words below and send it again.")
+WHY_TOO_LONG = ("Your contest was not sent because it is longer than 20,000 "
+                "characters. Your words are below: shorten them and send it "
+                "again.")
+WHY_UNKEEPABLE = ("Your contest was not sent because it had a character this "
+                  "page cannot keep. It has been taken out below: check your "
+                  "words and send it again.")
 #: The states whose page adds D11 (PLAN-V2 §1.4).
 _STILL_OPEN = {"received", "unrouted", "routed", "reopened"}
 
@@ -447,14 +457,31 @@ def _page(*said: str) -> str:
                            f"<h1>{html.escape(TITLE)}</h1>", *said)
 
 
-def _form() -> str:
+def _keepable(words: str) -> str:
+    """Her words, re-shown: what the page cannot keep taken out."""
+    return words.replace("\x00", "").encode("utf-8", "ignore").decode("utf-8")
+
+
+def _why_refused(words: str) -> str:
+    """The routine sentence saying why a refused contest was not sent."""
+    try:
+        session.storable_text(words)
+    except ValueError:
+        return WHY_UNKEEPABLE
+    if not has_visible_character(words):
+        return WHY_EMPTY
+    return WHY_TOO_LONG
+
+
+def _form(words: str = "") -> str:
     """The contest form (ruling 261). No `action`: it posts to the page's own
     address, so the receipt is never written into the page. No `<p>`: the
     page's sentences are its paragraphs."""
     return ("<form method=post><label for=why>"
             f"{html.escape(CONTEST_LABEL)}</label> <small>{NOT_SEATED}</small>"
             "<br><textarea id=why name=why required maxlength=20000 rows=3>"
-            f"</textarea><br><button type=submit>{html.escape(CONTEST_BUTTON)}"
+            f"{html.escape(words)}</textarea><br>"
+            f"<button type=submit>{html.escape(CONTEST_BUTTON)}"
             "</button></form>")
 
 
@@ -475,7 +502,7 @@ def _contest_list(contests: tuple[str, ...]) -> str:
                 for n, said in enumerate(contests, 1)) + "</ul>")
 
 
-def render(st: Status) -> str:
+def render(st: Status, *, queued: bool = False) -> str:
     """Her status page: the safety line, the title, what it says of her
     report, D11 while it is still open, D12, and the page's mark."""
     if st.key == "returned":
@@ -493,6 +520,8 @@ def render(st: Status) -> str:
         said.insert(0, _drafted(st.contests[0]))   # `returned` too
     elif st.contests:   # issue #624: every contest leads, in a list
         said.insert(0, _contest_list(st.contests))
+    if queued:
+        said.insert(0, _drafted(CONTEST_QUEUED))
     if st.key in _STILL_OPEN:
         said.append(_drafted(NO_NEED_TO_REPORT_AGAIN))
     said.append(_drafted(ANYONE_WITH_THE_LINK))
@@ -529,6 +558,29 @@ def deflection_page(queued: bool) -> str:
         f"<h1>{html.escape(DEFLECTION_HEADING)}</h1>",
         *(_drafted(s) for s in DEFLECTION_SAYS),
         _drafted(CONTEST_QUEUED if queued else CONTEST_RECEIVED))
+
+
+def deflection_refused_page(words: str) -> str:
+    """The §5.8 deflection when an emergency-worded contest failed validation:
+    911 guidance leads first, then the routine reason nothing was sent, then
+    the form with her HTML-escaped keepable words."""
+    return ride_back._html(
+        DEFLECTION_HEADING, _p(ride_back.SAFETY),
+        f"<h1>{html.escape(DEFLECTION_HEADING)}</h1>",
+        *(_drafted(s) for s in DEFLECTION_SAYS),
+        _p(_why_refused(words)),
+        _form(_keepable(words)))
+
+
+def deflection_unavailable_page() -> str:
+    """The §5.8 deflection when the database cannot answer an emergency
+    contest: 911 guidance leads first, then the outage sentence (never
+    claiming the contest was saved)."""
+    return ride_back._html(
+        DEFLECTION_HEADING, _p(ride_back.SAFETY),
+        f"<h1>{html.escape(DEFLECTION_HEADING)}</h1>",
+        *(_drafted(s) for s in DEFLECTION_SAYS),
+        _p(UNAVAILABLE))
 
 
 def refused_page() -> str:

@@ -42,6 +42,7 @@ type Result = {
 type Contest = {
   words: string | null
   mark: string | null
+  queued: boolean
 }
 
 // An appeal carries what it needs to be sent again for its own receipt
@@ -333,15 +334,23 @@ export function ReportPage() {
         }),
       })
       if (!r.ok) throw new Error(r.statusText)
-      const reply = await r.json()
+      const reply: unknown = await r.json()
       if (!live.current) return
-      if (reply.emergency_redirect === true) {
-        const queued = reply.disposition === 'queued'
-        const admitted = reply.disposition === 'appealed' && reply.report_id === attempt.reportId
+      if (typeof reply !== 'object' || reply === null || Array.isArray(reply)) {
+        throw new Error('Invalid appeal response')
+      }
+      const data = reply as Record<string, unknown>
+      if (data.safety_line_elevated === true) {
+        responseLatch.current = true
+        setResponseElevated(true)
+      }
+      const queued = data.disposition === 'queued'
+      if (data.emergency_redirect === true) {
+        const admitted = data.disposition === 'appealed' && data.report_id === attempt.reportId
         // Issue 1063: where her own card could not be held, her emergency
         // was born on a new card, and its render is confirmed there, never
         // on her own report.
-        const born = admitted ? bornEmergency(reply.emergency_report) : null
+        const born = admitted ? bornEmergency(data.emergency_report) : null
         setAppealGuidance(previous => [...previous, {
           attempt, queued,
           reportId: born ? born.reportId : admitted ? attempt.reportId : null,
@@ -350,12 +359,16 @@ export function ReportPage() {
         // Her warning carries this receipt from here on.
         setNotices(previous => previous.filter(item => item.attempt !== attempt))
       }
-      const words = { words: reply.words ?? null, mark: reply.mark ?? null }
+      const words: Contest = {
+        words: typeof data.words === 'string' ? data.words : null,
+        mark: typeof data.mark === 'string' ? data.mark : null,
+        queued,
+      }
       if (current()) {
         setContest(words)
         setContestAnswered(value => value + 1)
       }
-      if (reply.emergency_redirect !== true && shownNow.current !== attempt.receipt) {
+      if (data.emergency_redirect !== true && shownNow.current !== attempt.receipt) {
         setNotices(previous => [...previous.filter(item => item.attempt.receipt !== attempt.receipt),
           { attempt, reply: words }])
       }
@@ -542,9 +555,19 @@ export function ReportPage() {
           </div>
         )}
         {contest && typeof contest === 'object' && (
-          <div className="banner banner--ok">
-            {contest.words} <small>DRAFT — not seated</small>
-          </div>
+          contest.queued ? (
+            <div className="banner">
+              We saved what you said, but it is still waiting in line. Do not
+              wait for it. Call Campus Facilities{' '}
+              <strong><a href="tel:555-0100">555-0100 (demo)</a></strong>, or{' '}
+              <a href="tel:911">911</a> if anyone is in danger.{' '}
+              <small>DRAFT — not seated</small>
+            </div>
+          ) : (
+            <div className="banner banner--ok">
+              {contest.words} <small>DRAFT — not seated</small>
+            </div>
+          )
         )}
       </div>
       {state === 'done' && result?.receipt &&
@@ -587,16 +610,29 @@ function AppealOutcomeNotice({ item, onRetry, place }: { item: AppealNotice; onR
   useEffect(() => {
     if (place && notice.current) place(notice.current)
   }, [])
+  const queued = typeof reply === 'object' && reply.queued
   return (
     <div ref={notice} tabIndex={-1} className={reply === 'failed' ? 'banner banner--pending'
-      : reply === 'sending' ? 'banner' : 'banner banner--ok'}>
+      : reply === 'sending' || queued ? 'banner' : 'banner banner--ok'}>
       {reply === 'failed' && <p>
         <span id={told}><strong>{reviewResponseWords.unconfirmed}</strong>{' '}{reviewResponseWords.retry}</span>{' '}
         <button type="button" onClick={onRetry} aria-describedby={told}>
           Say this is wrong
         </button>
       </p>}
-      {typeof reply === 'object' && <p>{reply.words} <small>DRAFT — not seated</small></p>}
+      {typeof reply === 'object' && (
+        queued ? (
+          <p>
+            We saved what you said, but it is still waiting in line. Do not
+            wait for it. Call Campus Facilities{' '}
+            <strong><a href="tel:555-0100">555-0100 (demo)</a></strong>, or{' '}
+            <a href="tel:911">911</a> if anyone is in danger.{' '}
+            <small>DRAFT — not seated</small>
+          </p>
+        ) : (
+          <p>{reply.words} <small>DRAFT — not seated</small></p>
+        )
+      )}
       <ReceiptLink receipt={item.attempt.receipt} />
     </div>
   )
