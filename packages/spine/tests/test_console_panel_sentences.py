@@ -123,11 +123,13 @@ import html
 import pathlib
 import re
 import shutil
+import tempfile
 import unicodedata
 import unittest
 from functools import cache, lru_cache
 from json import dumps, loads
 from subprocess import PIPE, Popen
+from unittest import mock
 
 # The #447 docket has standard-library Python dependencies. TSX comment
 # stripping and escaped JSX string literals use the same installed TypeScript
@@ -849,6 +851,10 @@ function stripTsxComments(src) {
         ranges.push([node.getStart(sf), node.end]);
         return;
       }
+    }
+    if (node.kind === ts.SyntaxKind.EndOfFileToken) {
+      scanTriviaComments(node.pos, node.end);
+      return;
     }
     const children = node.getChildren(sf);
     if (children.length === 0) {
@@ -2889,6 +2895,45 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
             flat(routine_docket_view(SHELL, commented_heading)),
             flat(routine_docket_view(SHELL, plain_heading)),
         )
+
+        # 4. Attacker R2-1: trailing comments before or inside a trailing
+        #    `/** ... */` JSDoc at EOF must still be stripped (TypeScript
+        #    attaches trailing JSDoc as children of EndOfFileToken).
+        eof_only = "// SECRET1\n/* SECRET2 */\n/** SECRET3 */"
+        eof_stripped = strip_tsx_comments(eof_only)
+        self.assertEqual(len(eof_only), len(eof_stripped))
+        self.assertEqual(eof_only.count("\n"), eof_stripped.count("\n"))
+        self.assertEqual("", eof_stripped.strip())
+
+        eof_doc_snippet = (
+            'export function F() { return (<p>Visible</p>) }\n'
+            '// new Error("Every campus has been reached.")\n'
+            '/** trailing doc */'
+        )
+        self.assertEqual(["Visible"], human_strings(eof_doc_snippet))
+
+        # Deleting a ratified fragment (`act:readmit.small`) from Quarantine.tsx
+        # and hiding it in a `// ...` comment above a trailing `/** ... */`
+        # JSDoc at EOF must fail Tooth 1 (`test_every_ratified_sentence_is_IN_ITS_FILE`).
+        readmit_frag = TABLE["act:readmit.small"][1][0]
+        quarantine_src = source(QUARANTINE)
+        self.assertIn(readmit_frag, quarantine_src)
+        smuggled_quarantine = (
+            quarantine_src.replace(readmit_frag, "re-admitted quietly", 1)
+            + f"\n// {readmit_frag}\n/** trailing doc */"
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            copy = pathlib.Path(folder)
+            for path in CONSOLE.glob("*.tsx"):
+                shutil.copyfile(path, copy / path.name)
+            (copy / QUARANTINE).write_text(smuggled_quarantine)
+            result = unittest.TestResult()
+            with mock.patch(f"{__name__}.CONSOLE", copy):
+                TheRatifiedSentencesAreReallyThere(
+                    "test_every_ratified_sentence_is_IN_ITS_FILE"
+                ).run(result)
+        self.assertEqual(1, len(result.failures), f"Tooth 1 must fail when ratified fragment lives only in EOF comment: {result.failures + result.errors}")
+        self.assertIn("act:readmit.small", result.failures[0][1])
 
 
 if __name__ == "__main__":
