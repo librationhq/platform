@@ -37,6 +37,7 @@ import pathlib
 import re
 import subprocess
 import tempfile
+import unicodedata
 import unittest
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
@@ -44,7 +45,7 @@ PRODUCT_RULINGS_PATH = REPO_ROOT / "PRODUCT_RULINGS.md"
 TYPESCRIPT_MODULE_PATH = REPO_ROOT / "web" / "node_modules" / "typescript"
 
 #: Exact collected test roots aligned with `road/suite.py` (flat top-level
-#: `packages/spine/tests/test*.py`), `road/test_*.py`, `evals/test_*.py`, and
+#: `packages/spine/tests/test*.py`), `road/test_*.py`, and
 #: `web/vitest.config.ts` (`include: ['src/**/*.test.tsx']`).
 WEB_TEST_ROOT = "web/src"
 
@@ -71,14 +72,40 @@ _HTML_COMMENT_INLINE_RE = re.compile(r"<!--(?:(?!-->).)*-->")
 _FENCE_OPEN_RE = re.compile(r"^[ ]{0,3}(`{3,}|~{3,})(.*)$")
 _FENCE_CLOSE_RE = re.compile(r"^[ ]{0,3}(`{3,}|~{3,})[ \t]*$")
 
-#: Ruling headers: `**...**` (including nested `*italic*`), optional list marker
-#: `- **...**` / `* **...**` / `1. **...**`, or `## ` / `### ` subheadings
+#: Ruling headers: `**...**` or `__...__` (including nested `*italic*`),
+#: optional list marker `- ` / `* ` / `1. `, or `## `..`###### ` subheadings
 #: outside verbatim, HTML comment, and fenced code blocks.
 _BOLD_HEADER_RE = re.compile(
-    r"^[ ]{0,3}(?:(?:[-*+]|\d+\.)\s+)?\*\*((?:[^*]|\*(?!\*))+?)\*\*(.*)$"
+    r"^[ ]{0,3}(?:(?:[-*+]|\d+\.)\s+)?(?:\*\*((?:[^*]|\*(?!\*))+?)\*\*|__((?:[^_]|_(?!_))+)__)(.*)$"
 )
 _SUBHEADING_RE = re.compile(r"^[ ]{0,3}#{2,6}\s+(.+?)\s*$")
-_INVISIBLE_PREFIX_RE = re.compile(r"^[ \t]*[\u200b\u200c\u200d\ufeff\u2060]")
+
+#: Non-`Cf` Unicode `Default_Ignorable_Code_Point` ranges (combined with
+#: `unicodedata.category(ch) == "Cf"` to cover every ignorable/invisible
+#: prefix such as U+00AD soft hyphen, U+034F CGJ, U+200B..U+200F, U+FEFF).
+_DEFAULT_IGNORABLE_NON_CF_RANGES: tuple[tuple[int, int], ...] = (
+    (0x034F, 0x034F),
+    (0x115F, 0x1160),
+    (0x17B4, 0x17B5),
+    (0x180B, 0x180D),
+    (0x180F, 0x180F),
+    (0x3164, 0x3164),
+    (0xFE00, 0xFE0F),
+    (0xFFA0, 0xFFA0),
+    (0xE0100, 0xE01EF),
+)
+
+
+def _has_invisible_prefix(raw: str) -> bool:
+    """True if the first non-ASCII-space/tab char on a line is Unicode `Cf` or Default_Ignorable."""
+    stripped = raw.lstrip(" \t")
+    if not stripped:
+        return False
+    ch = stripped[0]
+    if unicodedata.category(ch) == "Cf":
+        return True
+    cp = ord(ch)
+    return any(lo <= cp <= hi for lo, hi in _DEFAULT_IGNORABLE_NON_CF_RANGES)
 _STATUS_KEPT_RE = re.compile(r"^[ ]{0,3}kept by(?P<reading>\s*\([^)]*\))?:\s*(?P<body>.*)$")
 _STATUS_OWED_RE = re.compile(r"^[ ]{0,3}OWED:\s*(.*)$")
 _STATUS_REPLACED_RE = re.compile(r"^[ ]{0,3}replaced:\s*(.*)$")
@@ -209,6 +236,7 @@ function collectBindingNames(nameNode, out) {
 function parseVitestChain(expr, shadowed, vitestAliases, vitestNamespaces) {
   const mods = [];
   const curriedCalls = [];
+  let usedElementAccess = false;
   let cur = unwrapParens(expr);
   while (cur) {
     if (ts.isIdentifier(cur)) {
@@ -217,7 +245,7 @@ function parseVitestChain(expr, shadowed, vitestAliases, vitestNamespaces) {
       if (ALL_API_ROOTS.has(mapped)) {
         mods.reverse();
         curriedCalls.reverse();
-        return { rootName: mapped, mods, curriedCalls };
+        return { rootName: mapped, mods, curriedCalls, usedElementAccess };
       }
       return null;
     }
@@ -228,11 +256,30 @@ function parseVitestChain(expr, shadowed, vitestAliases, vitestNamespaces) {
         if (ALL_API_ROOTS.has(propName)) {
           mods.reverse();
           curriedCalls.reverse();
-          return { rootName: propName, mods, curriedCalls };
+          return { rootName: propName, mods, curriedCalls, usedElementAccess };
         }
         return null;
       }
       mods.push(cur.name.text);
+      cur = left;
+      continue;
+    }
+    if (ts.isElementAccessExpression(cur)) {
+      usedElementAccess = true;
+      const left = unwrapParens(cur.expression);
+      const arg = unwrapParens(cur.argumentExpression);
+      const key = (arg && (ts.isStringLiteral(arg) || ts.isNoSubstitutionTemplateLiteral(arg)))
+        ? arg.text
+        : '[dynamic]';
+      if (ts.isIdentifier(left) && vitestNamespaces.has(left.text) && !shadowed.has(left.text)) {
+        if (ALL_API_ROOTS.has(key)) {
+          mods.reverse();
+          curriedCalls.reverse();
+          return { rootName: key, mods, curriedCalls, usedElementAccess };
+        }
+        return null;
+      }
+      mods.push(key);
       cur = left;
       continue;
     }
@@ -260,14 +307,17 @@ function isContinuationOfVitestCall(callNode) {
   if (ts.isCallExpression(p) && unwrapParens(p.expression) === callNode) return true;
   if (ts.isTaggedTemplateExpression(p) && unwrapParens(p.tag) === callNode) return true;
   if (ts.isPropertyAccessExpression(p) && unwrapParens(p.expression) === callNode) return true;
+  if (ts.isElementAccessExpression(p) && unwrapParens(p.expression) === callNode) return true;
   return false;
 }
 
-function isEmptyTableArg(curried) {
+function isProvablyNonEmptyTableArg(curried) {
+  // Strict positive allowlist for `.each(...)`/`.for(...)`: require a provably
+  // non-empty inline ArrayLiteralExpression or non-empty template table.
   if (curried.kind === 'call') {
     if (curried.args.length === 1) {
       const arg = unwrapParens(curried.args[0]);
-      if (ts.isArrayLiteralExpression(arg) && arg.elements.length === 0) {
+      if (ts.isArrayLiteralExpression(arg) && arg.elements.length > 0) {
         return true;
       }
     }
@@ -277,7 +327,7 @@ function isEmptyTableArg(curried) {
     const tpl = curried.template;
     if (ts.isNoSubstitutionTemplateLiteral(tpl)) {
       const nonEmptyLines = tpl.text.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-      return nonEmptyLines.length <= 1;
+      return nonEmptyLines.length > 1;
     }
     return false;
   }
@@ -323,6 +373,10 @@ function isCallableArg(node) {
 }
 
 function hasUnconditionalCtxSkip(fnNode) {
+  // Strict positive allowlist: fail closed on ANY `.skip`, `['skip']`, dynamic
+  // bracket access, or `{ skip }` destructuring on any callback parameter
+  // anywhere inside the callback body (catches `await ctx.skip()`,
+  // `ctx['skip']()`, `const { skip } = ctx; skip()`, conditional skips, etc.).
   const cur = unwrapParens(fnNode);
   if (!cur || (!ts.isArrowFunction(cur) && !ts.isFunctionExpression(cur))) return false;
   if (!cur.parameters || cur.parameters.length === 0) return false;
@@ -344,50 +398,45 @@ function hasUnconditionalCtxSkip(fnNode) {
   }
   if (ctxIdents.size === 0 && destructuredSkips.size === 0) return false;
 
-  function isSkipCall(expr) {
-    const u = unwrapParens(expr);
-    if (!u || !ts.isCallExpression(u)) return false;
-    const callee = unwrapParens(u.expression);
-    if (ts.isPropertyAccessExpression(callee)
-        && ts.isIdentifier(unwrapParens(callee.expression))
-        && ctxIdents.has(unwrapParens(callee.expression).text)
-        && callee.name.text === 'skip') {
-      return true;
-    }
-    if (ts.isIdentifier(callee) && destructuredSkips.has(callee.text)) {
-      return true;
-    }
-    return false;
-  }
-
-  function stmtSkips(stmt) {
-    if (!stmt) return false;
-    if (ts.isExpressionStatement(stmt)) return isSkipCall(stmt.expression);
-    if (ts.isReturnStatement(stmt)) return !!(stmt.expression && isSkipCall(stmt.expression));
-    if (ts.isBlock(stmt)) {
-      for (const s of stmt.statements) {
-        if (stmtSkips(s)) return true;
+  let foundSkip = false;
+  function walk(node) {
+    if (foundSkip || !node || ts.isTypeNode(node)) return;
+    if (ts.isPropertyAccessExpression(node)) {
+      const left = unwrapParens(node.expression);
+      if (ts.isIdentifier(left) && ctxIdents.has(left.text) && node.name.text === 'skip') {
+        foundSkip = true;
+        return;
       }
-      return false;
+    } else if (ts.isElementAccessExpression(node)) {
+      const left = unwrapParens(node.expression);
+      if (ts.isIdentifier(left) && ctxIdents.has(left.text)) {
+        const arg = unwrapParens(node.argumentExpression);
+        if (!arg || (ts.isStringLiteral(arg) || ts.isNoSubstitutionTemplateLiteral(arg) ? arg.text === 'skip' : true)) {
+          foundSkip = true;
+          return;
+        }
+      }
+    } else if (ts.isVariableDeclaration(node) && ts.isObjectBindingPattern(node.name) && node.initializer) {
+      const init = unwrapParens(node.initializer);
+      if (ts.isIdentifier(init) && ctxIdents.has(init.text)) {
+        for (const elem of node.name.elements) {
+          const propName = elem.propertyName
+            ? (ts.isIdentifier(elem.propertyName) || ts.isStringLiteral(elem.propertyName) ? elem.propertyName.text : null)
+            : (ts.isIdentifier(elem.name) ? elem.name.text : null);
+          if (propName === 'skip') {
+            foundSkip = true;
+            return;
+          }
+        }
+      }
+    } else if (ts.isIdentifier(node) && destructuredSkips.has(node.text)) {
+      foundSkip = true;
+      return;
     }
-    if (ts.isIfStatement(stmt)) {
-      const cond = evalStaticJsBool(stmt.expression);
-      if (cond === true) return stmtSkips(stmt.thenStatement);
-      if (cond === false) return stmtSkips(stmt.elseStatement);
-      return false;
-    }
-    if (ts.isTryStatement(stmt)) {
-      if (stmt.finallyBlock && stmtSkips(stmt.finallyBlock)) return true;
-      if (!stmt.catchClause && stmt.tryBlock && stmtSkips(stmt.tryBlock)) return true;
-      return false;
-    }
-    return false;
+    ts.forEachChild(node, walk);
   }
-
-  if (!ts.isBlock(cur.body)) {
-    return isSkipCall(cur.body);
-  }
-  return stmtSkips(cur.body);
+  walk(cur.body);
+  return foundSkip;
 }
 
 function getPropertyKeyName(nameNode) {
@@ -431,18 +480,47 @@ function inspectOptions(optNode) {
 }
 
 function extractCallOptionsAndFn(args) {
+  // Strict positive options allowlist:
+  // - (title, fn)
+  // - (title, fn, numericTimeout)
+  // - (title, { inlineObjectLiteral }, fn)
+  // - (title, fn, { inlineObjectLiteral })
+  // Any non-literal options argument (e.g., variable `opts`) sets `unreadableOptions = true`.
   const optionNodes = [];
   let fnNode = null;
-  if (args.length >= 2 && ts.isObjectLiteralExpression(unwrapParens(args[1]))) {
-    optionNodes.push(unwrapParens(args[1]));
-    fnNode = args.length >= 3 ? args[2] : null;
+  let unreadableOptions = false;
+  if (args.length < 2) {
+    return { optionNodes, fnNode: null, unreadableOptions: false };
+  }
+  const arg1 = unwrapParens(args[1]);
+  const arg2 = args.length >= 3 ? unwrapParens(args[2]) : null;
+  if (ts.isObjectLiteralExpression(arg1)) {
+    optionNodes.push(arg1);
+    fnNode = arg2;
+  } else if (ts.isArrowFunction(arg1) || ts.isFunctionExpression(arg1)) {
+    fnNode = arg1;
+    if (arg2) {
+      if (ts.isObjectLiteralExpression(arg2)) {
+        optionNodes.push(arg2);
+      } else if (!ts.isNumericLiteral(arg2)) {
+        unreadableOptions = true;
+      }
+    }
+  } else if (arg2 && (ts.isArrowFunction(arg2) || ts.isFunctionExpression(arg2))) {
+    // Pattern `it('title', optsVar, () => {})` -> unreadable non-literal options!
+    unreadableOptions = true;
+    fnNode = arg2;
   } else {
-    fnNode = args.length >= 2 ? args[1] : null;
-    if (args.length >= 3 && ts.isObjectLiteralExpression(unwrapParens(args[2]))) {
-      optionNodes.push(unwrapParens(args[2]));
+    fnNode = arg1;
+    if (arg2) {
+      if (ts.isObjectLiteralExpression(arg2)) {
+        optionNodes.push(arg2);
+      } else if (!ts.isNumericLiteral(arg2)) {
+        unreadableOptions = true;
+      }
     }
   }
-  return { optionNodes, fnNode };
+  return { optionNodes, fnNode, unreadableOptions };
 }
 
 function inspectSource(source, filename) {
@@ -526,79 +604,108 @@ function inspectSource(source, filename) {
     ts.forEachChild(node, child => scanOnlyOnly(child, nextShadowed));
   }
 
-  function visit(node, skippedDepth, shadowed) {
-    if (ts.isTypeNode(node)) return;
-    let nextShadowed = shadowed;
-    let nextDepth = skippedDepth;
-    if (ts.isBlock(node)) {
-      const locals = collectLocalDecls(node.statements, vitestAliases, vitestNamespaces);
-      if (locals.size > 0) nextShadowed = new Set([...shadowed, ...locals]);
-      if (blockHasSkippingHook(node.statements, nextShadowed)) {
-        nextDepth = skippedDepth + 1;
+  function visitCall(callNode, skippedDepth, shadowed) {
+    const chain = parseVitestChain(callNode.expression, shadowed, vitestAliases, vitestNamespaces);
+    if (!chain || !ROOTS.has(chain.rootName)) return;
+    const { rootName, mods, curriedCalls, usedElementAccess } = chain;
+    if (mods.includes('only')) {
+      hasOnly = true;
+      onlyForms.push(`${rootName}.${mods.join('.')}`);
+    }
+    const args = Array.from(callNode.arguments);
+    const { optionNodes, fnNode, unreadableOptions } = extractCallOptionsAndFn(args);
+    if (unreadableOptions) {
+      hasOnly = true;
+      onlyForms.push(`${rootName}(<non-literal options>)`);
+    }
+    let optionInactive = unreadableOptions;
+    for (const optNode of optionNodes) {
+      const optRes = inspectOptions(optNode);
+      if (optRes.hasOnly) {
+        hasOnly = true;
+        onlyForms.push(`${rootName}({ only: true })`);
       }
-    } else if (ts.isArrowFunction(node) || ts.isFunctionExpression(node) || ts.isFunctionDeclaration(node)) {
-      const pNames = new Set();
-      for (const p of node.parameters) collectBindingNames(p.name, pNames);
-      if (pNames.size > 0) nextShadowed = new Set([...shadowed, ...pNames]);
+      if (optRes.inactive) optionInactive = true;
+    }
+    const hasEachOrFor = mods.includes('each') || mods.includes('for');
+    const tableValid = !hasEachOrFor || (curriedCalls.length > 0 && curriedCalls.every(isProvablyNonEmptyTableArg));
+    const callable = isCallableArg(fnNode);
+
+    if (SUITE_ROOTS.has(rootName)) {
+      const suiteSkipped = skippedDepth > 0 || usedElementAccess || !tableValid || optionInactive || !callable
+        || mods.some(m => SKIP_SUITE_MODS.has(m));
+      const childDepth = suiteSkipped ? skippedDepth + 1 : skippedDepth;
+      const fnUnwrapped = unwrapParens(fnNode);
+      if (fnUnwrapped && (ts.isArrowFunction(fnUnwrapped) || ts.isFunctionExpression(fnUnwrapped))) {
+        const pNames = new Set();
+        for (const p of fnUnwrapped.parameters) collectBindingNames(p.name, pNames);
+        const fnShadowed = pNames.size > 0 ? new Set([...shadowed, ...pNames]) : shadowed;
+        if (ts.isBlock(fnUnwrapped.body)) {
+          visitSuiteStatements(fnUnwrapped.body.statements, childDepth, fnShadowed);
+        } else {
+          const expr = unwrapParens(fnUnwrapped.body);
+          if (expr && ts.isCallExpression(expr) && !isContinuationOfVitestCall(expr)) {
+            visitCall(expr, childDepth, fnShadowed);
+          }
+        }
+      }
+      return;
     }
 
-    if (ts.isCallExpression(node) && !isContinuationOfVitestCall(node)) {
-      const chain = parseVitestChain(node.expression, nextShadowed, vitestAliases, vitestNamespaces);
-      if (chain && ROOTS.has(chain.rootName)) {
-        const { rootName, mods, curriedCalls } = chain;
-        if (mods.includes('only')) {
-          hasOnly = true;
-          onlyForms.push(`${rootName}.${mods.join('.')}`);
-        }
-        const args = Array.from(node.arguments);
-        const { optionNodes, fnNode } = extractCallOptionsAndFn(args);
-        let optionInactive = false;
-        for (const optNode of optionNodes) {
-          const optRes = inspectOptions(optNode);
-          if (optRes.hasOnly) {
-            hasOnly = true;
-            onlyForms.push(`${rootName}({ only: true })`);
+    if (TEST_ROOTS.has(rootName)) {
+      const ctxSkipped = callable && hasUnconditionalCtxSkip(fnNode);
+      const modsAllowed = !usedElementAccess && mods.every(m => ACTIVE_TEST_MODS.has(m));
+      if (skippedDepth === 0 && tableValid && !optionInactive && callable && !ctxSkipped && modsAllowed) {
+        const titleInfo = args.length >= 1 ? extractTitle(args[0]) : { text: '', hasExpr: false, valid: false };
+        if (titleInfo.valid && (titleInfo.text.trim().length > 0 || titleInfo.hasExpr)) {
+          hasActive = true;
+          if (titleInfo.text.trim().length > 0) {
+            activeTitles.push(titleInfo.text);
           }
-          if (optRes.inactive) optionInactive = true;
-        }
-        const emptyTable = (mods.includes('each') || mods.includes('for'))
-          && curriedCalls.some(isEmptyTableArg);
-        const callable = isCallableArg(fnNode);
-
-        if (SUITE_ROOTS.has(rootName)) {
-          const suiteSkipped = nextDepth > 0 || emptyTable || optionInactive || !callable
-            || mods.some(m => SKIP_SUITE_MODS.has(m));
-          const childDepth = suiteSkipped ? nextDepth + 1 : nextDepth;
-          for (const a of args) {
-            visit(a, childDepth, nextShadowed);
-          }
-          return;
-        }
-
-        if (TEST_ROOTS.has(rootName)) {
-          const ctxSkipped = callable && hasUnconditionalCtxSkip(fnNode);
-          const modsAllowed = mods.every(m => ACTIVE_TEST_MODS.has(m));
-          if (nextDepth === 0 && !emptyTable && !optionInactive && callable && !ctxSkipped && modsAllowed) {
-            const titleInfo = args.length >= 1 ? extractTitle(args[0]) : { text: '', hasExpr: false, valid: false };
-            if (titleInfo.valid && (titleInfo.text.trim().length > 0 || titleInfo.hasExpr)) {
-              hasActive = true;
-              if (titleInfo.text.trim().length > 0) {
-                activeTitles.push(titleInfo.text);
-              }
-            }
-          }
-          if (fnNode) scanOnlyOnly(fnNode, nextShadowed);
-          return;
         }
       }
     }
-    ts.forEachChild(node, child => visit(child, nextDepth, nextShadowed));
   }
 
-  const rootDepth = blockHasSkippingHook(sf.statements, topShadowed) ? 1 : 0;
-  for (const stmt of sf.statements) {
-    visit(stmt, rootDepth, topShadowed);
+  function visitStatement(stmt, skippedDepth, shadowed) {
+    if (ts.isExpressionStatement(stmt)) {
+      const expr = unwrapParens(stmt.expression);
+      if (expr && ts.isCallExpression(expr) && !isContinuationOfVitestCall(expr)) {
+        visitCall(expr, skippedDepth, shadowed);
+      }
+      return;
+    }
+    if (ts.isBlock(stmt)) {
+      visitSuiteStatements(stmt.statements, skippedDepth, shadowed);
+      return;
+    }
+    if (ts.isForOfStatement(stmt)) {
+      const iterable = unwrapParens(stmt.expression);
+      if (iterable && ts.isArrayLiteralExpression(iterable) && iterable.elements.length === 0) {
+        return;
+      }
+      const loopLocals = new Set();
+      if (ts.isVariableDeclarationList(stmt.initializer)) {
+        for (const d of stmt.initializer.declarations) collectBindingNames(d.name, loopLocals);
+      }
+      const nextShadowed = loopLocals.size > 0 ? new Set([...shadowed, ...loopLocals]) : shadowed;
+      visitStatement(stmt.statement, skippedDepth, nextShadowed);
+    }
   }
+
+  function visitSuiteStatements(statements, skippedDepth, shadowed) {
+    const locals = collectLocalDecls(statements, vitestAliases, vitestNamespaces);
+    const nextShadowed = locals.size > 0 ? new Set([...shadowed, ...locals]) : shadowed;
+    const nextDepth = blockHasSkippingHook(statements, nextShadowed) ? skippedDepth + 1 : skippedDepth;
+    for (const stmt of statements) {
+      visitStatement(stmt, nextDepth, nextShadowed);
+    }
+  }
+
+  // Always scan entire AST for `.only` (including inside dead/nested functions/blocks),
+  // while registering active tests strictly via the positive structural walker.
+  scanOnlyOnly(sf, topShadowed);
+  visitSuiteStatements(sf.statements, 0, topShadowed);
   return {
     parse_error: null,
     has_active: hasActive,
@@ -1277,15 +1384,15 @@ def parse_product_rulings(markdown_text: str) -> tuple[list[RulingEntry], list[V
             _flush_status()
             continue
 
-        # Reject invisible format characters (e.g. ZWSP/BOM) prefixing a line.
-        if _INVISIBLE_PREFIX_RE.match(raw):
+        # Reject invisible format / default-ignorable Unicode chars prefixing a line.
+        if _has_invisible_prefix(raw):
             _flush_status()
             violations.append(
                 Violation(
                     lineno,
                     current_id or "<document>",
                     "invisible_line_prefix",
-                    "line begins with an invisible Unicode format character (e.g. ZWSP/BOM)",
+                    "line begins with an invisible or default-ignorable Unicode character",
                 )
             )
             continue
@@ -1295,12 +1402,15 @@ def parse_product_rulings(markdown_text: str) -> tuple[list[RulingEntry], list[V
             _flush_ruling()
             continue
 
-        # Ruling header: bold title line (`**...**`, `- **...**`, `1. **...**`) or `##`/`###`.
+        # Ruling header: bold title line (`**...**`, `__...__`, list-prefixed) or `##`..`######`.
         bold_match = _BOLD_HEADER_RE.match(raw)
         sub_match = _SUBHEADING_RE.match(raw)
         if bold_match or sub_match:
             _flush_ruling()
-            current_id = (bold_match.group(1) if bold_match else sub_match.group(1)).strip()
+            if bold_match:
+                current_id = (bold_match.group(1) or bold_match.group(2) or "").strip()
+            else:
+                current_id = sub_match.group(1).strip()
             current_line = lineno
             continue
 
@@ -1367,12 +1477,12 @@ def parse_product_rulings(markdown_text: str) -> tuple[list[RulingEntry], list[V
 
 
 def _is_collected_python_rel(rel_posix: str) -> bool:
-    """True iff `rel_posix` is a collected Python test path (`road/suite.py`, `road/`, `evals/`)."""
+    """True iff `rel_posix` is a collected Python test path (`road/suite.py` or `road/test_*.py`)."""
     parts = pathlib.PurePosixPath(rel_posix).parts
     if len(parts) == 4 and parts[:3] == ("packages", "spine", "tests"):
         name = parts[3]
         return name.startswith("test") and name.endswith(".py")
-    if len(parts) == 2 and parts[0] in ("road", "evals"):
+    if len(parts) == 2 and parts[0] == "road":
         name = parts[1]
         return name.startswith("test_") and name.endswith(".py")
     return False
@@ -1413,19 +1523,18 @@ def _index_test_files(
                 if path.is_file():
                     py_index.setdefault(path.name, []).append(path)
 
-    # Top-level `road/test_*.py` and `evals/test_*.py`.
-    for folder_name in ("road", "evals"):
-        folder = repo_root / folder_name
-        if folder.is_dir():
-            for path in sorted(folder.iterdir()):
-                if path.name.startswith("test_") and path.name.endswith(".py") and (
-                    path.is_file() or path.is_symlink()
-                ):
-                    if not _within_repo(path):
-                        escaped_names.add(path.name)
-                        continue
-                    if path.is_file():
-                        py_index.setdefault(path.name, []).append(path)
+    # Top-level `road/test_*.py` (never `evals/test_*.py`, which is uncollected).
+    road_dir = repo_root / "road"
+    if road_dir.is_dir():
+        for path in sorted(road_dir.iterdir()):
+            if path.name.startswith("test_") and path.name.endswith(".py") and (
+                path.is_file() or path.is_symlink()
+            ):
+                if not _within_repo(path):
+                    escaped_names.add(path.name)
+                    continue
+                if path.is_file():
+                    py_index.setdefault(path.name, []).append(path)
 
     # Recursive `web/src/**/*.test.tsx` (exact `web/vitest.config.ts` include glob).
     web_src = repo_root / WEB_TEST_ROOT
@@ -1565,77 +1674,116 @@ class _SkipAliases:
     unittest_mods: frozenset[str] = frozenset({"unittest"})
 
 
-def _has_unconditional_skip(
+_UNITTEST_SKIP_DUNDERS = frozenset({"__unittest_skip__", "__unittest_expecting_failure__"})
+_CLASS_LIFECYCLE_HOOKS = (
+    "setUp",
+    "asyncSetUp",
+    "setUpClass",
+    "tearDown",
+    "asyncTearDown",
+    "tearDownClass",
+)
+
+
+def _has_disallowed_skip_decorator(
     decorators: list[ast.expr], aliases: _SkipAliases = _SkipAliases()
 ) -> bool:
-    """Return True if a function/method/class is unconditionally skipped or marked expected-failure."""
+    """Strict positive allowlist: fail closed on ANY skip/skipIf/skipUnless/expectedFailure/xfail decorator."""
+    disallowed = (
+        aliases.skip
+        | aliases.expected_failure
+        | aliases.xfail
+        | aliases.skip_if
+        | aliases.skip_unless
+    )
     for dec in decorators:
-        if isinstance(dec, ast.Call):
-            name = _dotted_name(dec.func)
-            args = dec.args
-            keywords = {kw.arg: kw.value for kw in dec.keywords if kw.arg}
-        else:
-            name = _dotted_name(dec)
-            args = []
-            keywords = {}
+        callee = dec.func if isinstance(dec, ast.Call) else dec
+        name = _dotted_name(callee)
         if not name:
             continue
         leaf = name.rsplit(".", 1)[-1]
-        if leaf in aliases.skip or leaf in aliases.expected_failure or name in aliases.skip or name in aliases.expected_failure:
+        if leaf in disallowed or name in disallowed:
             return True
-        if leaf in aliases.xfail or name in aliases.xfail:
-            cond = args[0] if args else keywords.get("condition")
-            if cond is None or _eval_static_bool(cond) is True:
-                return True
-        if leaf in aliases.skip_if or name in aliases.skip_if:
-            cond = args[0] if args else keywords.get("condition")
-            if _eval_static_bool(cond) is True:
-                return True
-        if leaf in aliases.skip_unless or name in aliases.skip_unless:
-            cond = args[0] if args else keywords.get("condition")
-            if _eval_static_bool(cond) is False:
-                return True
     return False
 
 
-def _body_unconditionally_skips(
+def _iter_shallow_nodes(stmts: list[ast.stmt]):
+    """Yield every AST node inside `stmts` without descending into nested defs/classes/lambdas."""
+    stack: list[ast.AST] = list(stmts)
+    while stack:
+        node = stack.pop()
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
+            continue
+        yield node
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
+                continue
+            stack.append(child)
+
+
+def _has_direct_yield(stmts: list[ast.stmt]) -> bool:
+    """True if a function body directly contains `yield` / `yield from` (making it a vacuous generator test)."""
+    return any(isinstance(node, (ast.Yield, ast.YieldFrom)) for node in _iter_shallow_nodes(stmts))
+
+
+def _body_mentions_skip(
     stmts: list[ast.stmt], aliases: _SkipAliases = _SkipAliases()
 ) -> bool:
-    """Return True if a test/hook body unconditionally skips via `skipTest`, `raise SkipTest`, or `pytest.skip`."""
-    for stmt in stmts:
-        if isinstance(stmt, ast.Expr):
-            if isinstance(stmt.value, ast.Constant) and isinstance(stmt.value.value, str):
-                continue
-            if isinstance(stmt.value, ast.Call):
-                callee = _dotted_name(stmt.value.func)
-                if callee:
-                    prefix, _, leaf = callee.rpartition(".")
-                    if leaf == "skipTest":
+    """Strict positive allowlist: fail closed if `skipTest`, `SkipTest`, or `pytest.skip` appears anywhere in body."""
+    for node in _iter_shallow_nodes(stmts):
+        if isinstance(node, ast.Attribute):
+            if node.attr == "skipTest" or node.attr in aliases.skiptest:
+                return True
+            if node.attr == "skip":
+                full = _dotted_name(node)
+                if full:
+                    prefix, _, _leaf = full.rpartition(".")
+                    if prefix in aliases.pytest_mods or prefix in aliases.unittest_mods:
                         return True
-                    if leaf == "skip" and (prefix in aliases.pytest_mods or prefix in aliases.unittest_mods):
-                        return True
-                    if not prefix and leaf in aliases.skip:
-                        return True
-        elif isinstance(stmt, ast.Raise) and stmt.exc is not None:
-            exc = stmt.exc.func if isinstance(stmt.exc, ast.Call) else stmt.exc
-            name = _dotted_name(exc)
-            if name and (name in aliases.skiptest or name.rsplit(".", 1)[-1] in aliases.skiptest):
+        elif isinstance(node, ast.Name):
+            if node.id in aliases.skiptest:
                 return True
-        elif isinstance(stmt, ast.If):
-            cond = _eval_static_bool(stmt.test)
-            if cond is True and _body_unconditionally_skips(stmt.body, aliases):
-                return True
-            if cond is False and _body_unconditionally_skips(stmt.orelse, aliases):
-                return True
-        elif isinstance(stmt, (ast.With, ast.AsyncWith)):
-            if _body_unconditionally_skips(stmt.body, aliases):
-                return True
-        elif isinstance(stmt, (ast.Try, ast.TryStar)):
-            if _body_unconditionally_skips(stmt.finalbody, aliases):
-                return True
-            if not stmt.handlers and _body_unconditionally_skips(stmt.body, aliases):
+        elif isinstance(node, ast.Call):
+            callee = _dotted_name(node.func)
+            if callee and "." not in callee and callee in aliases.skip:
                 return True
     return False
+
+
+def _extract_target_names_and_attrs(target: ast.AST) -> tuple[list[str], list[tuple[str, str]]]:
+    names: list[str] = []
+    attrs: list[tuple[str, str]] = []
+    stack = [target]
+    while stack:
+        cur = stack.pop()
+        if isinstance(cur, ast.Name):
+            names.append(cur.id)
+        elif isinstance(cur, ast.Attribute) and isinstance(cur.value, ast.Name):
+            attrs.append((cur.value.id, cur.attr))
+        elif isinstance(cur, (ast.Tuple, ast.List)):
+            stack.extend(cur.elts)
+        elif isinstance(cur, ast.Starred):
+            stack.append(cur.value)
+    return names, attrs
+
+
+def _iter_control_flow_children(stmt: ast.stmt) -> list[list[ast.stmt]]:
+    blocks: list[list[ast.stmt]] = []
+    if isinstance(stmt, (ast.If, ast.For, ast.AsyncFor, ast.While)):
+        blocks.append(stmt.body)
+        blocks.append(stmt.orelse)
+    elif isinstance(stmt, (ast.With, ast.AsyncWith)):
+        blocks.append(stmt.body)
+    elif isinstance(stmt, (ast.Try, ast.TryStar)):
+        blocks.append(stmt.body)
+        for handler in stmt.handlers:
+            blocks.append(handler.body)
+        blocks.append(stmt.orelse)
+        blocks.append(stmt.finalbody)
+    elif isinstance(stmt, ast.Match):
+        for case in stmt.cases:
+            blocks.append(case.body)
+    return blocks
 
 
 @dataclasses.dataclass(frozen=True)
@@ -1726,94 +1874,159 @@ def _inspect_python_file(path: pathlib.Path) -> _PythonModuleInfo:
         direct_tc.discard(name)
         direct_async_tc.discard(name)
 
-    for node in tree.body:
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            _drop_module_binding(node.name)
-            top_funcs.add(node.name)
-            if _has_unconditional_skip(node.decorator_list, aliases) or _body_unconditionally_skips(node.body, aliases):
-                skipped_top_funcs.add(node.name)
-        elif isinstance(node, ast.ClassDef):
-            _drop_module_binding(node.name)
-            if _has_unconditional_skip(node.decorator_list, aliases):
-                raw_skipped_classes.add(node.name)
-
-            members: dict[str, str] = {}
-            deleted: set[str] = set()
-            for item in node.body:
-                if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                    deleted.discard(item.name)
-                    if _has_unconditional_skip(item.decorator_list, aliases) or _body_unconditionally_skips(item.body, aliases):
-                        members[item.name] = "skipped"
-                    elif isinstance(item, ast.AsyncFunctionDef):
-                        members[item.name] = "async"
-                    else:
-                        members[item.name] = "sync"
-                elif isinstance(item, ast.Assign):
-                    for target in item.targets:
-                        if isinstance(target, ast.Name):
-                            deleted.discard(target.id)
-                            members[target.id] = "rebound_non_callable"
-                elif isinstance(item, ast.AnnAssign) and isinstance(item.target, ast.Name) and item.value is not None:
-                    deleted.discard(item.target.id)
-                    members[item.target.id] = "rebound_non_callable"
-                elif isinstance(item, ast.Delete):
-                    for target in item.targets:
-                        if isinstance(target, ast.Name):
-                            members.pop(target.id, None)
-                            deleted.add(target.id)
-
-            class_members[node.name] = members
-            deleted_members[node.name] = deleted
-
-            same_file_bases: list[str] = []
-            for base in node.bases:
-                bname = _dotted_name(base)
-                if bname is None:
-                    continue
-                if isinstance(base, ast.Name):
-                    same_file_bases.append(base.id)
-                    if base.id in direct_async_testcase_names:
-                        direct_tc.add(node.name)
-                        direct_async_tc.add(node.name)
-                    elif base.id in direct_testcase_names:
-                        direct_tc.add(node.name)
+    def _apply_class_mutations(
+        cls_name: str, stmts: list[ast.stmt], members: dict[str, str], deleted: set[str], *, top_level: bool
+    ) -> None:
+        for item in stmts:
+            if top_level and isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                deleted.discard(item.name)
+                is_bad = (
+                    _has_disallowed_skip_decorator(item.decorator_list, aliases)
+                    or _body_mentions_skip(item.body, aliases)
+                    or (item.name.startswith("test_") and _has_direct_yield(item.body))
+                )
+                if is_bad:
+                    members[item.name] = "skipped"
+                elif isinstance(item, ast.AsyncFunctionDef):
+                    members[item.name] = "async"
                 else:
-                    prefix, _, leaf = bname.rpartition(".")
-                    if prefix in unittest_mod_aliases and leaf == "IsolatedAsyncioTestCase":
-                        direct_tc.add(node.name)
-                        direct_async_tc.add(node.name)
-                    elif prefix in unittest_mod_aliases and leaf == "TestCase":
-                        direct_tc.add(node.name)
-            bases[node.name] = tuple(same_file_bases)
-        elif isinstance(node, ast.Delete):
-            for target in node.targets:
-                if isinstance(target, ast.Name):
-                    _drop_module_binding(target.id)
-                elif isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name):
-                    cls_n = target.value.id
+                    members[item.name] = "sync"
+                continue
+            if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                continue
+            if isinstance(item, ast.Assign):
+                for target in item.targets:
+                    names, _attrs = _extract_target_names_and_attrs(target)
+                    for nm in names:
+                        if nm in _UNITTEST_SKIP_DUNDERS:
+                            raw_skipped_classes.add(cls_name)
+                        else:
+                            deleted.discard(nm)
+                            members[nm] = "rebound_non_callable"
+            elif isinstance(item, ast.AnnAssign) and item.value is not None:
+                names, _attrs = _extract_target_names_and_attrs(item.target)
+                for nm in names:
+                    if nm in _UNITTEST_SKIP_DUNDERS:
+                        raw_skipped_classes.add(cls_name)
+                    else:
+                        deleted.discard(nm)
+                        members[nm] = "rebound_non_callable"
+            elif isinstance(item, ast.AugAssign):
+                names, _attrs = _extract_target_names_and_attrs(item.target)
+                for nm in names:
+                    if nm in _UNITTEST_SKIP_DUNDERS:
+                        raw_skipped_classes.add(cls_name)
+                    elif nm in members or nm.startswith("test_"):
+                        members[nm] = "rebound_non_callable"
+            elif isinstance(item, ast.Delete):
+                for target in item.targets:
+                    names, _attrs = _extract_target_names_and_attrs(target)
+                    for nm in names:
+                        members.pop(nm, None)
+                        deleted.add(nm)
+            else:
+                if isinstance(item, (ast.For, ast.AsyncFor)):
+                    names, _attrs = _extract_target_names_and_attrs(item.target)
+                    for nm in names:
+                        if nm in _UNITTEST_SKIP_DUNDERS:
+                            raw_skipped_classes.add(cls_name)
+                        elif nm in members or nm.startswith("test_"):
+                            members[nm] = "rebound_non_callable"
+                elif isinstance(item, (ast.With, ast.AsyncWith)):
+                    for wi in item.items:
+                        if wi.optional_vars is not None:
+                            names, _attrs = _extract_target_names_and_attrs(wi.optional_vars)
+                            for nm in names:
+                                if nm in _UNITTEST_SKIP_DUNDERS:
+                                    raw_skipped_classes.add(cls_name)
+                                elif nm in members or nm.startswith("test_"):
+                                    members[nm] = "rebound_non_callable"
+                for sub_block in _iter_control_flow_children(item):
+                    _apply_class_mutations(cls_name, sub_block, members, deleted, top_level=False)
+
+    def _apply_module_mutations(stmts: list[ast.stmt], *, top_level: bool) -> None:
+        for node in stmts:
+            if top_level and isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                _drop_module_binding(node.name)
+                top_funcs.add(node.name)
+                if _has_disallowed_skip_decorator(node.decorator_list, aliases) or _body_mentions_skip(node.body, aliases):
+                    skipped_top_funcs.add(node.name)
+                continue
+            if top_level and isinstance(node, ast.ClassDef):
+                _drop_module_binding(node.name)
+                if _has_disallowed_skip_decorator(node.decorator_list, aliases):
+                    raw_skipped_classes.add(node.name)
+
+                members: dict[str, str] = {}
+                deleted: set[str] = set()
+                _apply_class_mutations(node.name, node.body, members, deleted, top_level=True)
+
+                class_members[node.name] = members
+                deleted_members[node.name] = deleted
+
+                same_file_bases: list[str] = []
+                for base in node.bases:
+                    bname = _dotted_name(base)
+                    if bname is None:
+                        continue
+                    if isinstance(base, ast.Name):
+                        same_file_bases.append(base.id)
+                        if base.id in direct_async_testcase_names:
+                            direct_tc.add(node.name)
+                            direct_async_tc.add(node.name)
+                        elif base.id in direct_testcase_names:
+                            direct_tc.add(node.name)
+                    else:
+                        prefix, _, leaf = bname.rpartition(".")
+                        if prefix in unittest_mod_aliases and leaf == "IsolatedAsyncioTestCase":
+                            direct_tc.add(node.name)
+                            direct_async_tc.add(node.name)
+                        elif prefix in unittest_mod_aliases and leaf == "TestCase":
+                            direct_tc.add(node.name)
+                bases[node.name] = tuple(same_file_bases)
+                continue
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                continue
+            if isinstance(node, ast.Delete):
+                for target in node.targets:
+                    names, attrs = _extract_target_names_and_attrs(target)
+                    for nm in names:
+                        _drop_module_binding(nm)
+                    for cls_n, attr in attrs:
+                        if cls_n in class_members:
+                            class_members[cls_n].pop(attr, None)
+                            deleted_members.setdefault(cls_n, set()).add(attr)
+            elif isinstance(node, ast.Assign):
+                for target in node.targets:
+                    names, attrs = _extract_target_names_and_attrs(target)
+                    for nm in names:
+                        _drop_module_binding(nm)
+                    for cls_n, attr in attrs:
+                        if cls_n in class_members:
+                            if attr in _UNITTEST_SKIP_DUNDERS:
+                                raw_skipped_classes.add(cls_n)
+                            else:
+                                deleted_members.setdefault(cls_n, set()).discard(attr)
+                                class_members[cls_n][attr] = "rebound_non_callable"
+            elif isinstance(node, ast.AnnAssign) and node.value is not None:
+                names, attrs = _extract_target_names_and_attrs(node.target)
+                for nm in names:
+                    _drop_module_binding(nm)
+                for cls_n, attr in attrs:
                     if cls_n in class_members:
-                        class_members[cls_n].pop(target.attr, None)
-                        deleted_members.setdefault(cls_n, set()).add(target.attr)
-        elif isinstance(node, ast.Assign):
-            for target in node.targets:
-                if isinstance(target, ast.Name):
-                    _drop_module_binding(target.id)
-                elif isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name):
-                    cls_n = target.value.id
-                    if cls_n in class_members:
-                        deleted_members.setdefault(cls_n, set()).discard(target.attr)
-                        class_members[cls_n][target.attr] = "rebound_non_callable"
-        elif isinstance(node, ast.AnnAssign) and node.value is not None:
-            if isinstance(node.target, ast.Name):
-                _drop_module_binding(node.target.id)
-            elif isinstance(node.target, ast.Attribute) and isinstance(node.target.value, ast.Name):
-                cls_n = node.target.value.id
-                if cls_n in class_members:
-                    deleted_members.setdefault(cls_n, set()).discard(node.target.attr)
-                    class_members[cls_n][node.target.attr] = "rebound_non_callable"
+                        if attr in _UNITTEST_SKIP_DUNDERS:
+                            raw_skipped_classes.add(cls_n)
+                        else:
+                            deleted_members.setdefault(cls_n, set()).discard(attr)
+                            class_members[cls_n][attr] = "rebound_non_callable"
+            else:
+                for sub_block in _iter_control_flow_children(node):
+                    _apply_module_mutations(sub_block, top_level=False)
+
+    _apply_module_mutations(tree.body, top_level=True)
 
     frozen_deleted = {k: frozenset(v) for k, v in deleted_members.items()}
-    module_skipped = "setUpModule" in skipped_top_funcs
+    module_skipped = ("setUpModule" in skipped_top_funcs) or ("tearDownModule" in skipped_top_funcs)
     has_load_tests = "load_tests" in top_funcs
 
     def _ancestors(cls_name: str) -> list[str]:
@@ -1847,11 +2060,11 @@ def _inspect_python_file(path: pathlib.Path) -> _PythonModuleInfo:
         anc = _ancestors(cls_name)
         tc = any(a in direct_tc for a in anc)
         async_tc = any(a in direct_async_tc for a in anc)
-        setup_hooks_skip = any(
+        lifecycle_hooks_skip = any(
             _effective_member_state(anc, hook) == "skipped"
-            for hook in ("setUp", "asyncSetUp", "setUpClass")
+            for hook in _CLASS_LIFECYCLE_HOOKS
         )
-        eff_skip = module_skipped or any(a in raw_skipped_classes for a in anc) or setup_hooks_skip
+        eff_skip = module_skipped or any(a in raw_skipped_classes for a in anc) or lifecycle_hooks_skip
         is_testcase[cls_name] = tc
         is_async_testcase[cls_name] = async_tc
         effectively_skipped_class[cls_name] = eff_skip
@@ -3828,6 +4041,256 @@ class ProductRulingsCitationsSelfTest(unittest.TestCase):
                     ("ruling 933 (2026-12-01)", "web_test_uses_only"),
                 ],
             )
+
+    def test_sk_r2_p0_1_evals_test_files_rejected_as_uncollected(self):
+        """Side-Kick R2 [P0-1]: `evals/test_*.py` is not collected by suite/check-fast/CI."""
+        with self._make_repo() as td:
+            root = pathlib.Path(td)
+            (root / "evals/test_uncollected_eval.py").write_text(
+                "import unittest\nclass E(unittest.TestCase):\n    def test_x(self): pass\n",
+                encoding="utf-8",
+            )
+            md = (
+                "# Section\n\n"
+                "**ruling 940 (2026-12-01)**\n\n"
+                "kept by: evals/test_uncollected_eval.py\n\n"
+                "**ruling 941 (2026-12-01)**\n\n"
+                "kept by: test_uncollected_eval.py\n"
+            )
+            report = self._validate(md, root)
+            self.assertEqual(
+                [(v.ruling_id, v.code) for v in report.violations],
+                [
+                    ("ruling 940 (2026-12-01)", "uncollected_test_file"),
+                    ("ruling 941 (2026-12-01)", "missing_test_file"),
+                ],
+            )
+
+    def test_sk_r2_p0_2_python_strict_positive_allowlist_closes_all_11_bypasses(self):
+        """Side-Kick R2 [P0-2]: strict positive Python AST allowlist closes all 11 live unittest bypasses."""
+        with self._make_repo() as td:
+            root = pathlib.Path(td)
+            # 1+2+5+10+11: return skipTest, _ = skipTest, yield/yield from, for-loop skipTest, skipIf(1+1==2)
+            (root / "packages/spine/tests/test_sk_r2_methods.py").write_text(
+                "import unittest\n\n"
+                "class MethodTraps(unittest.TestCase):\n"
+                "    def test_return_skip(self):\n"
+                "        return self.skipTest('ret')\n\n"
+                "    def test_assign_skip(self):\n"
+                "        _ = self.skipTest('asgn')\n\n"
+                "    def test_gen_yield(self):\n"
+                "        yield 1\n\n"
+                "    def test_gen_yield_from(self):\n"
+                "        yield from [1]\n\n"
+                "    def test_for_loop_skip(self):\n"
+                "        for _ in range(1):\n"
+                "            self.skipTest('loop')\n\n"
+                "    @unittest.skipIf(1 + 1 == 2, 'arith')\n"
+                "    def test_arith_skipif(self):\n"
+                "        pass\n",
+                encoding="utf-8",
+            )
+            # 3+4: __unittest_skip__ / __unittest_expecting_failure__
+            (root / "packages/spine/tests/test_sk_r2_dunders.py").write_text(
+                "import unittest\n\n"
+                "class DunderSkip(unittest.TestCase):\n"
+                "    __unittest_skip__ = True\n"
+                "    def test_a(self):\n"
+                "        pass\n\n"
+                "class DunderXfail(unittest.TestCase):\n"
+                "    __unittest_expecting_failure__ = True\n"
+                "    def test_b(self):\n"
+                "        pass\n",
+                encoding="utf-8",
+            )
+            # 6+7: control-flow del/rebind inside class and module bodies
+            (root / "packages/spine/tests/test_sk_r2_cf_mutate.py").write_text(
+                "import unittest\n\n"
+                "class CfClassMutate(unittest.TestCase):\n"
+                "    def test_del_cf(self):\n"
+                "        pass\n"
+                "    if True:\n"
+                "        del test_del_cf\n\n"
+                "    def test_rebind_cf(self):\n"
+                "        pass\n"
+                "    if True:\n"
+                "        test_rebind_cf = None\n\n"
+                "class CfModDeleted(unittest.TestCase):\n"
+                "    def test_ok(self):\n"
+                "        pass\n"
+                "if True:\n"
+                "    del CfModDeleted\n\n"
+                "class CfModRebound(unittest.TestCase):\n"
+                "    def test_ok(self):\n"
+                "        pass\n"
+                "if True:\n"
+                "    CfModRebound = None\n",
+                encoding="utf-8",
+            )
+            # 8: tearDown / tearDownClass skipTest
+            (root / "packages/spine/tests/test_sk_r2_teardown.py").write_text(
+                "import unittest\n\n"
+                "class TdSkip(unittest.TestCase):\n"
+                "    def tearDown(self):\n"
+                "        self.skipTest('td')\n"
+                "    def test_a(self):\n"
+                "        pass\n\n"
+                "class TdcSkip(unittest.TestCase):\n"
+                "    @classmethod\n"
+                "    def tearDownClass(cls):\n"
+                "        raise unittest.SkipTest('tdc')\n"
+                "    def test_b(self):\n"
+                "        pass\n",
+                encoding="utf-8",
+            )
+            # 9: tearDownModule SkipTest
+            (root / "packages/spine/tests/test_sk_r2_tdmod.py").write_text(
+                "import unittest\n\n"
+                "def tearDownModule():\n"
+                "    raise unittest.SkipTest('tdmod')\n\n"
+                "class TdModCase(unittest.TestCase):\n"
+                "    def test_a(self):\n"
+                "        pass\n",
+                encoding="utf-8",
+            )
+            # Positive control: nested inner generator / contextmanager inside a real test stays allowed.
+            (root / "packages/spine/tests/test_sk_r2_nested_yield_ok.py").write_text(
+                "import contextlib, unittest\n\n"
+                "class NestedYieldOk(unittest.TestCase):\n"
+                "    def test_with_inner_cm(self):\n"
+                "        @contextlib.contextmanager\n"
+                "        def cm():\n"
+                "            yield 1\n"
+                "        with cm() as v:\n"
+                "            self.assertEqual(v, 1)\n",
+                encoding="utf-8",
+            )
+
+            md = (
+                "# Section\n\n"
+                "**ruling 950 (2026-12-01)**\n\n"
+                "kept by: test_sk_r2_methods.py\n\n"
+                "**ruling 951 (2026-12-01)**\n\n"
+                "kept by: test_sk_r2_dunders.py\n\n"
+                "**ruling 952 (2026-12-01)**\n\n"
+                "kept by: test_sk_r2_cf_mutate.py\n\n"
+                "**ruling 953 (2026-12-01)**\n\n"
+                "kept by: test_sk_r2_teardown.py\n\n"
+                "**ruling 954 (2026-12-01)**\n\n"
+                "kept by: test_sk_r2_tdmod.py\n\n"
+                "**ruling 955 (2026-12-01)**\n\n"
+                "kept by: test_sk_r2_nested_yield_ok.py NestedYieldOk::test_with_inner_cm\n"
+            )
+            report = self._validate(md, root)
+            self.assertEqual(
+                [(v.ruling_id, v.code) for v in report.violations],
+                [
+                    ("ruling 950 (2026-12-01)", "empty_python_test_file"),
+                    ("ruling 951 (2026-12-01)", "empty_python_test_file"),
+                    ("ruling 952 (2026-12-01)", "empty_python_test_file"),
+                    ("ruling 953 (2026-12-01)", "empty_python_test_file"),
+                    ("ruling 954 (2026-12-01)", "empty_python_test_file"),
+                ],
+            )
+
+    def test_sk_r2_p0_3_vitest_strict_positive_allowlist_closes_all_5_bypasses(self):
+        """Side-Kick R2 [P0-3]: strict positive Vitest AST allowlist closes all 5 TSX bypasses."""
+        with self._make_repo() as td:
+            root = pathlib.Path(td)
+            # 1a: describe['skip'] bracket access
+            (root / "web/src/console/BracketSkip.test.tsx").write_text(
+                "import { describe, it } from 'vitest'\n"
+                "describe['skip']('bracket skipped', () => {\n"
+                "  it('INSIDE_BRACKET_SKIP', () => {})\n"
+                "})\n",
+                encoding="utf-8",
+            )
+            # 1b: it['only'] bracket access
+            (root / "web/src/console/BracketOnly.test.tsx").write_text(
+                "import { it } from 'vitest'\n"
+                "it['only']('BRACKET_ONLY', () => {})\n"
+                "it('SIBLING', () => {})\n",
+                encoding="utf-8",
+            )
+            # 2: non-literal options variable
+            (root / "web/src/console/VarOpts.test.tsx").write_text(
+                "import { it } from 'vitest'\n"
+                "const opts = { skip: true }\n"
+                "it('VAR_OPT_2ND', opts, () => {})\n"
+                "it('VAR_OPT_3RD', () => {}, opts)\n",
+                encoding="utf-8",
+            )
+            # 3: dead branch / uncalled function nesting
+            (root / "web/src/console/DeadNesting.test.tsx").write_text(
+                "import { it } from 'vitest'\n"
+                "if (false) { it('DEAD_IF', () => {}) }\n"
+                "function uncalledHelper() { it('DEAD_FN', () => {}) }\n"
+                "export const ref = uncalledHelper\n",
+                encoding="utf-8",
+            )
+            # 4: await ctx.skip(), ctx['skip'](), body destructuring const { skip } = ctx
+            (root / "web/src/console/CtxSkipForms.test.tsx").write_text(
+                "import { it } from 'vitest'\n"
+                "it('AWAIT_SKIP', async (ctx) => { await ctx.skip() })\n"
+                "it('BRACKET_CTX_SKIP', (ctx) => { ctx['skip']() })\n"
+                "it('DESTRUCT_BODY_SKIP', (ctx) => { const { skip } = ctx; skip() })\n",
+                encoding="utf-8",
+            )
+            # 5: non-literal .each(rows)
+            (root / "web/src/console/NonLitEach.test.tsx").write_text(
+                "import { it } from 'vitest'\n"
+                "const rows: number[] = []\n"
+                "it.each(rows)('EMPTY_VAR_EACH %i', () => {})\n",
+                encoding="utf-8",
+            )
+
+            md = (
+                "# Section\n\n"
+                "**ruling 960 (2026-12-01)**\n\n"
+                "kept by: web/src/console/BracketSkip.test.tsx\n\n"
+                "**ruling 961 (2026-12-01)**\n\n"
+                "kept by: web/src/console/BracketOnly.test.tsx\n\n"
+                "**ruling 962 (2026-12-01)**\n\n"
+                "kept by: web/src/console/VarOpts.test.tsx\n\n"
+                "**ruling 963 (2026-12-01)**\n\n"
+                "kept by: web/src/console/DeadNesting.test.tsx\n\n"
+                "**ruling 964 (2026-12-01)**\n\n"
+                "kept by: web/src/console/CtxSkipForms.test.tsx\n\n"
+                "**ruling 965 (2026-12-01)**\n\n"
+                "kept by: web/src/console/NonLitEach.test.tsx\n"
+            )
+            report = self._validate(md, root)
+            self.assertEqual(
+                [(v.ruling_id, v.code) for v in report.violations],
+                [
+                    ("ruling 960 (2026-12-01)", "empty_web_test_file"),
+                    ("ruling 961 (2026-12-01)", "web_test_uses_only"),
+                    ("ruling 962 (2026-12-01)", "web_test_uses_only"),
+                    ("ruling 963 (2026-12-01)", "empty_web_test_file"),
+                    ("ruling 964 (2026-12-01)", "empty_web_test_file"),
+                    ("ruling 965 (2026-12-01)", "empty_web_test_file"),
+                ],
+            )
+
+    def test_sk_r2_p0_4_unicode_default_ignorable_prefixes_and_underscore_bold_headers(self):
+        """Side-Kick R2 [P0-4]: U+00AD/U+034F/U+200E/U+200F invisible prefixes and `__ruling__` headers."""
+        with self._make_repo() as td:
+            root = pathlib.Path(td)
+            md = (
+                "# Section\n\n"
+                "\u00ad**ruling 970 soft hyphen**\n\n"
+                "OWED: real owed\n\n"
+                "\u034f**ruling 971 cgj**\n\n"
+                "OWED: real owed\n\n"
+                " \u200e**ruling 972 lrm**\n\n"
+                "OWED: real owed\n\n"
+                "__ruling 973 (2026-12-01)__\n\n"
+                "Double-underscore bold ruling with no status line.\n"
+            )
+            report = self._validate(md, root)
+            codes = [v.code for v in report.violations]
+            self.assertGreaterEqual(codes.count("invisible_line_prefix"), 3)
+            self.assertIn(("ruling 973 (2026-12-01)", "missing_status"), [(v.ruling_id, v.code) for v in report.violations])
 
 
 if __name__ == "__main__":
