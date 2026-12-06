@@ -904,6 +904,18 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
                 f"never told these people and never will — so notice "
                 f"{notice_id!r} may be withdrawn or rejected, never approved "
                 f"toward them (§5.9: a discharge is permanent)")
+        # Re-verify the approval right under `lock_notice_parent` against the
+        # EXACT `snapshot_id` bound into `rendering_artifact` and
+        # `spine.approvals.snapshot_digest` (#636): prevents a concurrent
+        # reassessment from widening the audience between the early seat check
+        # and `NEWEST_SNAPSHOT` before a zoned approver seals it.
+        if enforce_approval_right and not roles.may_approve_notice(
+                conn, tenant_id=tenant_id, handle=approver_ref,
+                card_id=card_id, harm_correction=harm_correction,
+                snapshot_id=snapshot_id):
+            raise ApprovalRightRefused(
+                f"seat {approver_ref!r} does not hold the approval right for "
+                f"the assessment bound to this notice — no approval is recorded")
         # Render under the notice lock (`lock_notice_parent`) so a concurrent
         # instruction edit cannot slip between rendering and sealing, and
         # verify the approver's reviewed words digest (#493) before writing.

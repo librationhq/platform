@@ -55,6 +55,7 @@ CARD = "00000000-0000-4000-8000-00000000c001"
 NOTICE = "00000000-0000-4000-8000-00000000b001"
 APPROVAL = "00000000-0000-4000-8000-00000000a001"
 SNAPSHOT = "00000000-0000-4000-8000-00000000d001"
+SNAPSHOT_2 = "00000000-0000-4000-8000-00000000d002"
 
 OLD_BODY = (
     "Campus notice about Aspen west door opener. This is degrading someone's day, "
@@ -84,8 +85,16 @@ def _seat(handle: str) -> WitnessedOperator:
 
 def _graph_cursor(edges: list[tuple[str, str, str]], *,
                   granted_zones: list[str | None],
-                  snapshot_row: tuple | None):
-    """Fake psycopg cursor answering `may_approve_notice`'s exact queries."""
+                  snapshot_row: tuple | None,
+                  active: bool = True,
+                  snapshots_by_id: dict[str, tuple] | None = None):
+    """Fake psycopg cursor answering `may_approve_notice`'s exact queries.
+
+    Evaluates the query's actual predicates (`graph.edges`, `o.active`,
+    `r.role = 'approver'`, `tenant_id = %s`, `'contains'`, `'part_of'`,
+    `'located_in'`, and `snapshot_id = %s`) so dropping any guard kills
+    the test instead of passing a permissive mock.
+    """
     cur = MagicMock()
     last_rows: list[tuple] = []
 
@@ -93,17 +102,35 @@ def _graph_cursor(edges: list[tuple[str, str, str]], *,
         nonlocal last_rows
         q = " ".join(sql.split())
         if "FROM spine.operator_roles" in q:
-            last_rows = [(z,) for z in granted_zones]
+            assert "r.tenant_id = %s" in q and "o.tenant_id = %s" in q, q
+            assert "r.role = 'approver'" in q, q
+            if "o.active" in q and not active:
+                last_rows = []
+            else:
+                last_rows = [(z,) for z in granted_zones]
         elif "FROM spine.impact_snapshots" in q:
-            last_rows = [snapshot_row] if snapshot_row is not None else []
-        elif "FROM spine.graph_edges" in q:
+            assert "tenant_id = %s" in q and "card_id = %s" in q, q
+            if "snapshot_id = %s" in q:
+                assert "ORDER BY" not in q, q
+                sid = params[-1]
+                row = (snapshots_by_id or {}).get(sid, snapshot_row)
+                last_rows = [row] if row is not None else []
+            else:
+                last_rows = [snapshot_row] if snapshot_row is not None else []
+        elif "FROM graph.edges" in q:
+            assert "tenant_id = %s" in q and "release_id = %s" in q, q
             # params = (tenant_id, release_id, frontier, frontier)
             frontier = set(params[2])
+            allows_contains = "'contains'" in q
+            allows_part_of = "'part_of'" in q
+            allows_located_in = "'located_in'" in q
             found = []
             for edge_type, src, dst in edges:
-                if edge_type == "contains" and dst in frontier:
+                if edge_type == "contains" and allows_contains and dst in frontier:
                     found.append((src,))
-                elif edge_type in ("part_of", "located_in") and src in frontier:
+                elif edge_type == "part_of" and allows_part_of and src in frontier:
+                    found.append((dst,))
+                elif edge_type == "located_in" and allows_located_in and src in frontier:
                     found.append((dst,))
             last_rows = found
         else:
@@ -130,19 +157,69 @@ class ApprovalRightScopeTests(unittest.TestCase):
         ("located_in", "asset-opener-aspen-w", "entr-aspen-west"),
     ]
 
-    def _ask(self, *, granted_zones, snapshot_row, edges=None, handle="seat"):
+    def _ask(self, *, granted_zones, snapshot_row, edges=None, handle="seat",
+             active=True, snapshot_id=None, snapshots_by_id=None):
         conn, _ = _graph_cursor(
             self.EDGES if edges is None else edges,
             granted_zones=granted_zones,
             snapshot_row=snapshot_row,
+            active=active,
+            snapshots_by_id=snapshots_by_id,
         )
         with patch.object(roles, "assert_session_tenant") as guard:
+            kwargs = {} if snapshot_id is None else {"snapshot_id": snapshot_id}
             ans = roles.may_approve_notice(
                 conn, tenant_id=TENANT, handle=handle,
-                card_id=CARD, harm_correction=False,
+                card_id=CARD, harm_correction=False, **kwargs,
             )
         self.assertTrue(guard.called, "tenancy guard was not called")
         return ans
+
+    def test_roles_reads_quarantined_graph_edges_never_spine_graph_edges(self):
+        """§6.1 quarantine (0031/0033): `roles.py` must traverse `graph.edges`
+        and must never reference base table `spine.graph_edges`."""
+        source = pathlib.Path(roles.__file__).read_text(encoding="utf-8")
+        self.assertIn("FROM graph.edges", source)
+        self.assertNotIn("spine.graph_edges", source)
+
+    def test_inactive_approver_seat_is_refused(self):
+        self.assertFalse(
+            self._ask(
+                granted_zones=[None],
+                snapshot_row=("meridian-ridge-graph/v0", ["asset-opener-aspen-w"]),
+                handle="dean-rivera",
+                active=False,
+            ),
+            "inactive seat with approver grant was allowed",
+        )
+
+    def test_snapshot_id_pins_exact_snapshot_without_rereading_newest(self):
+        self.assertFalse(
+            self._ask(
+                granted_zones=["bldg-aspen"],
+                snapshot_row=("meridian-ridge-graph/v0", ["asset-opener-aspen-w"]),
+                snapshot_id=SNAPSHOT_2,
+                snapshots_by_id={
+                    SNAPSHOT: ("meridian-ridge-graph/v0", ["asset-opener-aspen-w"]),
+                    SNAPSHOT_2: ("meridian-ridge-graph/v0", ["bldg-cedar"]),
+                },
+                handle="aspen-only",
+            ),
+            "pinned out-of-zone snapshot was allowed",
+        )
+        self.assertTrue(
+            self._ask(
+                granted_zones=["bldg-aspen"],
+                snapshot_row=("meridian-ridge-graph/v0", ["bldg-cedar"]),
+                snapshot_id=SNAPSHOT,
+                snapshots_by_id={
+                    SNAPSHOT: ("meridian-ridge-graph/v0", ["asset-opener-aspen-w"]),
+                    SNAPSHOT_2: ("meridian-ridge-graph/v0", ["bldg-cedar"]),
+                },
+                handle="aspen-only",
+            ),
+            "pinned in-zone snapshot was refused",
+        )
 
     def test_campus_wide_approver_allowed_everywhere_including_unzoned_and_confession(self):
         for snap in (
@@ -376,6 +453,102 @@ class StaleWordsAndLockOrderTests(unittest.TestCase):
                     expected_words_sha256=_sha(OLD_BODY),
                     enforce_approval_right=True,
                 )
+
+    def test_record_approval_rejects_malformed_expected_words_sha256_before_db(self):
+        for bad in ("", "   ", "abc", "g" * 64, _sha(OLD_BODY) + "0", 123):
+            conn = MagicMock()
+            with self.assertRaises(ValueError):
+                compose.record_approval(
+                    conn,
+                    tenant_id=TENANT,
+                    notice_id=NOTICE,
+                    approver_ref="dean-rivera",
+                    reason="reviewed",
+                    expected_words_sha256=bad,  # type: ignore[arg-type]
+                )
+            conn.cursor.assert_not_called()
+
+    def test_snapshot_toctou_between_early_check_and_bound_snapshot_is_refused(self):
+        """Finding 2 (TOCTOU): SNAP1 is in-zone `bldg-aspen` during the early
+        check; a concurrent reassessment inserts out-of-zone SNAP2 (`bldg-cedar`)
+        before `NEWEST_SNAPSHOT` runs. `record_approval` must re-verify
+        `roles.may_approve_notice` against the exact bound `snapshot_id`
+        (SNAP2) under `lock_notice_parent` and refuse before sealing."""
+        edges = ApprovalRightScopeTests.EDGES
+        cur = MagicMock()
+        last_rows: list[tuple] = []
+        executed_sqls: list[str] = []
+
+        def execute(sql, params=None):
+            nonlocal last_rows
+            q = " ".join(sql.split())
+            executed_sqls.append(q)
+            if "FROM spine.notices" in q:
+                last_rows = [(CARD, 0, "draft", False, None)]
+            elif "FROM spine.operator_roles" in q:
+                last_rows = [("bldg-aspen",)]
+            elif "SELECT snapshot_id, recipient_count FROM spine.impact_snapshots" in q:
+                # Concurrent reassessment landed SNAP2 before NEWEST_SNAPSHOT.
+                last_rows = [(SNAPSHOT_2, 12)]
+            elif "SELECT graph_release_ref, seeds FROM spine.impact_snapshots" in q:
+                if "snapshot_id = %s" in q:
+                    sid = params[-1]
+                    by_id = {
+                        SNAPSHOT: ("meridian-ridge-graph/v0", ["asset-opener-aspen-w"]),
+                        SNAPSHOT_2: ("meridian-ridge-graph/v0", ["bldg-cedar"]),
+                    }
+                    last_rows = [by_id[sid]]
+                else:
+                    # Early check saw SNAP1 (in-zone bldg-aspen).
+                    last_rows = [("meridian-ridge-graph/v0", ["asset-opener-aspen-w"])]
+            elif "FROM graph.edges" in q:
+                frontier = set(params[2])
+                found = []
+                for edge_type, src, dst in edges:
+                    if edge_type == "contains" and dst in frontier:
+                        found.append((src,))
+                    elif edge_type in ("part_of", "located_in") and src in frontier:
+                        found.append((dst,))
+                last_rows = found
+            elif "FROM spine.audiences" in q:
+                last_rows = [("unserved",)]
+            else:
+                raise AssertionError(f"unexpected SQL in TOCTOU harness: {q}")
+
+        cur.execute.side_effect = execute
+        cur.fetchall.side_effect = lambda: list(last_rows)
+        cur.fetchone.side_effect = lambda: (last_rows[0] if last_rows else None)
+        conn = MagicMock()
+        conn.cursor.return_value.__enter__.return_value = cur
+
+        locked = SimpleNamespace(
+            card_id=CARD, audience_idx=0, harm_correction=False,
+            state="draft", approval_id=None, base="active", protect="guiding",
+        )
+        with (
+            patch.object(compose, "assert_session_tenant"),
+            patch.object(roles, "assert_session_tenant"),
+            patch.object(compose, "lock_notice_parent", return_value=locked),
+            patch.object(compose, "rendering_artifact",
+                         return_value={"rendered_body": NEW_BODY}) as render_mock,
+            patch.object(compose, "artifact_hash", return_value=b"\x01" * 32),
+            patch.object(compose, "snapshot_commitment", return_value=b"\x02" * 32),
+        ):
+            with self.assertRaises(compose.ApprovalRightRefused):
+                compose.record_approval(
+                    conn,
+                    tenant_id=TENANT,
+                    notice_id=NOTICE,
+                    approver_ref="aspen-only",
+                    reason="reviewed SNAP1 before SNAP2 landed",
+                    enforce_approval_right=True,
+                )
+        render_mock.assert_not_called()
+        self.assertFalse(
+            any(s.lstrip().upper().startswith(("INSERT", "UPDATE"))
+                for s in executed_sqls),
+            f"TOCTOU refusal executed a write: {executed_sqls}",
+        )
 
     def test_notice_words_carries_words_sha256_when_body_present_and_none_when_absent(self):
         conn = MagicMock()

@@ -118,7 +118,12 @@ _MAX_SCOPE_HOPS = 16
 def _ancestors(cur, *, tenant_id: str, release_id: str,
                seed: str) -> frozenset[str]:
     """`seed` plus every enclosing ancestor reached via `contains` (parent ->
-    child) or `part_of`/`located_in` (child -> parent) in `release_id`."""
+    child) or `part_of`/`located_in` (child -> parent) in `release_id`.
+
+    Reads `graph.edges` (0031/0033), never the raw base table, so §6.1's
+    `epistemic_class <> 'hypothesis'` quarantine binds on both the edge and
+    its endpoints.
+    """
     seen = {seed}
     frontier = [seed]
     for _ in range(_MAX_SCOPE_HOPS):
@@ -127,7 +132,7 @@ def _ancestors(cur, *, tenant_id: str, release_id: str,
         cur.execute(
             "SELECT CASE WHEN edge_type = 'contains' THEN src_node "
             "ELSE dst_node END "
-            "FROM spine.graph_edges "
+            "FROM graph.edges "
             "WHERE tenant_id = %s AND release_id = %s AND ("
             "(edge_type = 'contains' AND dst_node = ANY(%s)) OR "
             "(edge_type IN ('part_of', 'located_in') AND src_node = ANY(%s)))",
@@ -139,15 +144,18 @@ def _ancestors(cur, *, tenant_id: str, release_id: str,
 
 
 def may_approve_notice(conn, *, tenant_id: str, handle: str,
-                       card_id: str, harm_correction: bool) -> bool:
+                       card_id: str, harm_correction: bool,
+                       snapshot_id: str | None = None) -> bool:
     """True iff active seat `handle` holds the `approver` right covering this
     notice (#636).
 
     A campus-wide `approver` grant (`zone IS NULL`) answers for every notice,
     including confessions and unzoned spaces. A zoned `approver` grant answers
-    only when the notice's newest lineage snapshot records graph seeds and
-    every seed's ancestor chain (`self`, `located_in`, `part_of`, `contains`)
-    meets at least one granted zone; otherwise fails closed (`False`).
+    only when the assessment snapshot (`snapshot_id` when pinned, else the
+    newest lineage snapshot) records graph seeds and every seed's ancestor
+    chain (`self`, `located_in`, `part_of`, `contains`, read through the
+    quarantined `graph.edges` view) meets at least one granted zone; otherwise
+    fails closed (`False`).
     """
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
@@ -164,11 +172,18 @@ def may_approve_notice(conn, *, tenant_id: str, handle: str,
         if any(z is None for z in granted):
             return True
         granted_zones = frozenset(granted)
-        cur.execute(
-            "SELECT graph_release_ref, seeds FROM spine.impact_snapshots "
-            "WHERE tenant_id = %s AND card_id = %s AND harm_correction = %s "
-            "ORDER BY created_at DESC, snapshot_id DESC LIMIT 1",
-            (tenant_id, card_id, bool(harm_correction)))
+        if snapshot_id is not None:
+            cur.execute(
+                "SELECT graph_release_ref, seeds FROM spine.impact_snapshots "
+                "WHERE tenant_id = %s AND card_id = %s "
+                "AND harm_correction = %s AND snapshot_id = %s",
+                (tenant_id, card_id, bool(harm_correction), snapshot_id))
+        else:
+            cur.execute(
+                "SELECT graph_release_ref, seeds FROM spine.impact_snapshots "
+                "WHERE tenant_id = %s AND card_id = %s AND harm_correction = %s "
+                "ORDER BY created_at DESC, snapshot_id DESC LIMIT 1",
+                (tenant_id, card_id, bool(harm_correction)))
         snap = cur.fetchone()
         if snap is None or not snap[1]:
             return False
