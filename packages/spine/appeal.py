@@ -917,7 +917,8 @@ _HELD_NOW = "overlay IN ('engaged', 'contact_attempted')"
 
 
 def _born_emergency(conn, tenant_id, *, words, tier, provenance,
-                    appeal_id, report_id) -> dict:
+                    appeal_id, report_id, elevated: bool = False,
+                    implicated_refs: list[str] | None = None) -> dict:
     """ISSUE 1063 (delegated decision DD-009): an emergency typed into her
     contest of a card that cannot be held (a terminal, 0003's I2, or a hold
     that already ran) is an emergency report. It is born exactly as one is,
@@ -929,7 +930,14 @@ def _born_emergency(conn, tenant_id, *, words, tier, provenance,
     episode and pages the on-call, and the queue lists it. Its provenance
     names her appeal and the report she contested (`contest`); her appeal
     names it back (`concerns.emergency`, and `emergency` on her sealed
-    `appeal.opened`). Nothing of the card she contested is written."""
+    `appeal.opened`). Nothing of the card she contested is written.
+
+    (2026-12-06, Ruling 1609 / #652 + W6-3 / #1983: when the contested card
+    is elevated, the born emergency report inherits `shield_level =
+    'elevated'` and — when recorded on the contested card — the born card
+    inherits `implicated_refs`, in the same transaction before commit, so
+    her verbatim contest words never surface in plaintext or to the
+    implicated chain on `GET /api/console/queue`.)"""
     born = intake_report(
         conn, tenant_id=tenant_id, source_channel="member_web",
         reporter_ref=None, verification_tier=tier, content_text=words,
@@ -939,6 +947,17 @@ def _born_emergency(conn, tenant_id, *, words, tier, provenance,
                                 "report_id": str(report_id)}},
         intake_priority=damper.priority_of(words,
                                            source_channel="member_web"))
+    if elevated:
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.reports SET shield_level = 'elevated' "
+                "WHERE tenant_id = %s AND report_id = %s",
+                (tenant_id, born["report_id"]))
+            if implicated_refs is not None:
+                cur.execute(
+                    "UPDATE spine.cards SET implicated_refs = %s "
+                    "WHERE tenant_id = %s AND card_id = %s",
+                    (list(implicated_refs), tenant_id, born["card_id"]))
     return {"card_id": born["card_id"], "report_id": born["report_id"]}
 
 
@@ -1147,7 +1166,8 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                 return {"appeal_id": str(held[0]), "card_id": str(held[1]),
                         "report_id": held[3], "held_by": held[2],
                         "collapsed": True}
-        can_engage = held_now = False
+        can_engage = held_now = elevated_card = False
+        implicated_refs = None
         appeal_id = emergency = None
         if hit and report_id is not None:
             # 2026-11-22, #669: whether her card can take `overlay_engage`
@@ -1159,11 +1179,18 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             # them the other way round.
             # (2026-11-30, issue 1063: and whether a hold is live on it now,
             # in the same read under the same lock)
+            # (2026-12-06, Ruling 1609 / #652 + W6-3 / #1983: and whether
+            # her card is elevated + its `implicated_refs`, so a born
+            # emergency inherits both in the same transaction)
             cur.execute(
-                f"SELECT {_CAN_ENGAGE}, {_HELD_NOW} FROM spine.cards "
-                "WHERE tenant_id = %s AND card_id = %s FOR NO KEY UPDATE",
+                f"SELECT {_CAN_ENGAGE}, {_HELD_NOW}, "
+                + _card_elevated_sql("c.tenant_id", "c.card_id") + ", "
+                "c.implicated_refs FROM spine.cards c "
+                "WHERE c.tenant_id = %s AND c.card_id = %s "
+                "FOR NO KEY UPDATE OF c",
                 (tenant_id, card_id))
-            can_engage, held_now = cur.fetchone()
+            can_engage, held_now, elevated_card, implicated_refs = (
+                cur.fetchone())
         same = _same_words(cur, tenant_id, key, report_id, hit, card_id,
                            can_engage)
         if same is not None and report_id is not None:
@@ -1230,7 +1257,8 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                 emergency = _born_emergency(
                     conn, tenant_id, words=words, tier=tier,
                     provenance=provenance, appeal_id=appeal_id,
-                    report_id=report_id)
+                    report_id=report_id, elevated=elevated_card,
+                    implicated_refs=implicated_refs)
                 concerns["emergency"] = emergency
             elif hit:
                 # the statespec's `overlay_engage` guard, as a CAS

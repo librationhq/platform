@@ -50,7 +50,7 @@ from packages.spine.tests import db_util  # noqa: E402
 
 T1 = db_util.TENANT
 PW = "meridian-sandbox"
-DEAN, OPS, OKAFOR = "dean-rivera", "ops-lead", "okafor"
+DEAN, OPS, OKAFOR = "dean-rivera", "ops-lead", "r-okafor"
 BYSTANDER = "grounds-night"
 EP_PRIMARY = "+12025550141"
 EP_BACKUP = "+12025550142"
@@ -284,6 +284,128 @@ class TestElevatedAppealPrivacyUnit(unittest.TestCase):
         self.assertTrue(items[0]["concerns_withheld"])
         self.assertEqual(items[0]["held_by"], DEAN)
 
+    def test_route_sql_excludes_implicated_seats_on_elevated_card(self):
+        """Kills mutant M13: `_route` must filter out seats in an elevated
+        card's `implicated_refs` case-insensitively and trimmed."""
+        cur = mock.MagicMock()
+        cur.fetchone.return_value = (DEAN,)
+        cid = str(uuid.uuid4())
+        chosen = appeal._route(cur, T1, cid, anchored=True)
+        self.assertEqual(chosen, DEAN)
+        sql, params = cur.execute.call_args.args
+        self.assertIn("AND NOT EXISTS (SELECT 1 FROM spine.cards ic", sql)
+        self.assertIn("ic.implicated_refs IS NOT NULL", sql)
+        self.assertIn("shield_level = 'elevated'", sql)
+        self.assertIn("lower(btrim(", sql)
+        self.assertEqual(params["card"], cid)
+
+        # When every candidate is excluded, `_route` returns None (unheld)
+        cur.fetchone.return_value = None
+        self.assertIsNone(appeal._route(cur, T1, cid, anchored=True))
+
+    def test_born_emergency_inherits_elevation_and_implicated_refs(self):
+        """P0 Ruling 1609 + W6-3/#1983: a born emergency report from a closed
+        elevated card inherits `shield_level = 'elevated'` and `implicated_refs`
+        in the same transaction; ordinary cards run neither UPDATE (0038 belt)."""
+        born_card = str(uuid.uuid4())
+        born_report = str(uuid.uuid4())
+        aid = str(uuid.uuid4())
+        rid = str(uuid.uuid4())
+        emergency_words = (
+            "There is smoke and fire in the fictional north garage."
+        )
+
+        def run_born(*, elevated, implicated_refs):
+            cur = mock.MagicMock()
+            cur.__enter__.return_value = cur
+            cur.__exit__.return_value = False
+            conn = mock.MagicMock()
+            conn.cursor.return_value = cur
+            with mock.patch.object(
+                appeal, "intake_report",
+                return_value={"card_id": born_card, "report_id": born_report},
+            ):
+                out = appeal._born_emergency(
+                    conn, T1, words=emergency_words, tier="unverified",
+                    provenance={"source": "member_web", "chain": "direct"},
+                    appeal_id=aid, report_id=rid, elevated=elevated,
+                    implicated_refs=implicated_refs,
+                )
+            return out, [c.args for c in cur.execute.call_args_list]
+
+        # 1. Elevated + implicated_refs -> updates both reports and cards
+        out, calls = run_born(elevated=True, implicated_refs=[OPS])
+        self.assertEqual(out, {"card_id": born_card, "report_id": born_report})
+        self.assertEqual(len(calls), 2)
+        self.assertIn("UPDATE spine.reports SET shield_level = 'elevated'",
+                      calls[0][0])
+        self.assertEqual(calls[0][1], (T1, born_report))
+        self.assertIn("UPDATE spine.cards SET implicated_refs = %s",
+                      calls[1][0])
+        self.assertEqual(calls[1][1], ([OPS], T1, born_card))
+
+        # 2. Elevated + implicated_refs=None -> elevates report only
+        _, calls_no_imp = run_born(elevated=True, implicated_refs=None)
+        self.assertEqual(len(calls_no_imp), 1)
+        self.assertIn("UPDATE spine.reports SET shield_level = 'elevated'",
+                      calls_no_imp[0][0])
+
+        # 3. Ordinary (non-elevated) even with implicated_refs -> zero updates
+        _, calls_ord = run_born(elevated=False, implicated_refs=[OPS])
+        self.assertEqual(calls_ord, [])
+
+    def test_open_appeal_forwards_elevated_and_implicated_refs_to_born_emergency(self):
+        """Zero-DB witness that `open_appeal` reads card elevation and
+        `implicated_refs` under `FOR NO KEY UPDATE OF c` and forwards both to
+        `_born_emergency`."""
+        card_id = str(uuid.uuid4())
+        report_id = str(uuid.uuid4())
+        born_card = str(uuid.uuid4())
+        born_report = str(uuid.uuid4())
+        cur = mock.MagicMock()
+        cur.__enter__.return_value = cur
+        cur.__exit__.return_value = False
+        # Sequence of fetchone calls in open_appeal:
+        # 1. FOR NO KEY UPDATE OF c -> (can_engage=False, held_now=False, elevated=True, implicated_refs=[OPS])
+        # 2. INSERT INTO spine.appeals RETURNING appeal_id -> (appeal_id,)
+        cur.fetchone.side_effect = [
+            (False, False, True, [OPS]),
+            (str(uuid.uuid4()),),
+        ]
+        conn = mock.MagicMock()
+        conn.transaction.return_value.__enter__.return_value = None
+        conn.transaction.return_value.__exit__.return_value = False
+        conn.cursor.return_value = cur
+        with (
+            mock.patch.object(appeal, "assert_session_tenant"),
+            mock.patch.object(
+                appeal, "_proved", return_value=(card_id, "unverified")
+            ),
+            mock.patch.object(appeal, "_same_words", return_value=None),
+            mock.patch.object(
+                appeal, "_born_emergency",
+                return_value={"card_id": born_card, "report_id": born_report},
+            ) as born_mock,
+            mock.patch.object(appeal, "_route", return_value=DEAN),
+            mock.patch.object(appeal, "start_appeal_clock"),
+            mock.patch.object(appeal, "_stage"),
+        ):
+            appeal.open_appeal(
+                conn, tenant_id=T1, by=None,
+                words="There is smoke and fire in the fictional north garage.",
+                report_id=report_id,
+            )
+        born_mock.assert_called_once()
+        self.assertIs(born_mock.call_args.kwargs["elevated"], True)
+        self.assertEqual(born_mock.call_args.kwargs["implicated_refs"], [OPS])
+        lock_sqls = [
+            c.args[0] for c in cur.execute.call_args_list
+            if "FOR NO KEY UPDATE OF c" in c.args[0]
+        ]
+        self.assertEqual(len(lock_sqls), 1)
+        self.assertIn("shield_level = 'elevated'", lock_sqls[0])
+        self.assertIn("c.implicated_refs", lock_sqls[0])
+
 
 class TestConsoleAppealsImplicatedFlatMissUnit(unittest.TestCase):
     """Zero-DB HTTP contract witness through the public FastAPI console routes."""
@@ -391,7 +513,6 @@ class TestElevatedAppealPrivacyLivePG(unittest.TestCase):
         os.environ["SPINE_DATABASE_URL"] = db_util.DSN
         os.environ["SPINE_TENANT_ID"] = T1
         os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
-        import bcrypt
         import psycopg
         from fastapi.testclient import TestClient
 
@@ -399,7 +520,6 @@ class TestElevatedAppealPrivacyLivePG(unittest.TestCase):
 
         cls.client = TestClient(app)
         cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
-        pw_hash = bcrypt.hashpw(PW.encode(), bcrypt.gensalt(rounds=4)).decode()
         with cls.conn.cursor() as cur:
             cur.execute(
                 "SELECT set_config('app.tenant_id', %s, false)", (T1,)
@@ -407,13 +527,15 @@ class TestElevatedAppealPrivacyLivePG(unittest.TestCase):
             cur.execute(
                 "INSERT INTO spine.operators "
                 "(tenant_id, handle, display_name, password_hash) VALUES "
-                "(%s, %s, 'Fictional Grounds Night', %s) "
+                "(%s, %s, 'Fictional Grounds Night', "
+                "crypt(%s, gen_salt('bf'))) "
                 "ON CONFLICT (tenant_id, handle) DO NOTHING",
-                (T1, BYSTANDER, pw_hash),
+                (T1, BYSTANDER, PW),
             )
 
     @classmethod
     def tearDownClass(cls):
+        cls.client.close()
         cls.conn.close()
         db_util.stop_db()
 
@@ -516,8 +638,11 @@ class TestElevatedAppealPrivacyLivePG(unittest.TestCase):
         aid = contested["appeal_id"]
 
         # Never routed to implicated primary on-call; routed to backup DEAN
-        self.assertEqual(contested["held_by"], DEAN)
+        # (POST /api/reports omits held_by per Ruling 215 and returns HELD)
+        self.assertEqual(contested["words"], appeal.HELD)
         self.assertEqual(self._row(aid)[:2], ("routed", DEAN))
+        _, map_dean = self._appeals_for(DEAN)
+        self.assertEqual(map_dean[aid]["held_by"], DEAN)
 
         # Implicated seat sees NOTHING: neither row, card_id, appeal_id, nor words
         resp_ops, map_ops = self._appeals_for(OPS)
@@ -546,7 +671,7 @@ class TestElevatedAppealPrivacyLivePG(unittest.TestCase):
         )
         contested = self._contest(mine, "Fictional unheld elevated contest.")
         aid = contested["appeal_id"]
-        self.assertIsNone(contested["held_by"])
+        self.assertEqual(contested["words"], appeal.UNHELD)
         self.assertEqual(self._row(aid)[:2], ("opened", None))
         routed_events = self._q(
             "SELECT count(*) FROM spine.event_staging WHERE tenant_id = %s "
@@ -801,6 +926,99 @@ class TestElevatedAppealPrivacyLivePG(unittest.TestCase):
         self.assertFalse(map_ops[aid]["concerns_withheld"])
         self.assertEqual(map_dean[aid]["concerns"]["description"], words)
         self.assertFalse(map_dean[aid]["concerns_withheld"])
+
+    def test_8_born_emergency_on_closed_elevated_card_inherits_shield_and_implicated_refs(self):
+        """P0 bypass cure: an emergency contest on a closed elevated card
+        births an emergency report/card that inherits `shield_level='elevated'`
+        and `implicated_refs` in the same transaction, so `GET /api/console/queue`
+        withholds her words and `console.queue` hides the born card from the
+        implicated seat."""
+        mine = self._report("born-elev", elevated=True, implicated=[OPS])
+        # Close her elevated card so her emergency contest births a new card
+        r_close = self._as(
+            DEAN, "POST", f"/api/console/cards/{mine['card_id']}/not-campus",
+            {"reason": "Fictional close before emergency contest."},
+        )
+        self.assertEqual(r_close.status_code, 200, r_close.text)
+
+        alarm_words = (
+            "There is smoke and fire in the fictional north garage where my "
+            "supervisor retaliated."
+        )
+        contested = self._contest(mine, alarm_words)
+        aid = contested["appeal_id"]
+        self.assertTrue(contested["emergency_redirect"], contested)
+        self.assertIsNotNone(contested.get("emergency_report"), contested)
+
+        # Read the born emergency link from the appeal row
+        [(born_emg,)] = self._q(
+            "SELECT concerns->'emergency' FROM spine.appeals "
+            "WHERE tenant_id = %s AND appeal_id = %s",
+            T1, aid,
+        )
+        born_card = born_emg["card_id"]
+        born_report = born_emg["report_id"]
+
+        # Born report inherited elevated shield; born card inherited implicated_refs
+        [(shield_level,)] = self._q(
+            "SELECT shield_level FROM spine.reports "
+            "WHERE tenant_id = %s AND report_id = %s",
+            T1, born_report,
+        )
+        self.assertEqual(shield_level, "elevated")
+        [(born_imp,)] = self._q(
+            "SELECT implicated_refs FROM spine.cards "
+            "WHERE tenant_id = %s AND card_id = %s",
+            T1, born_card,
+        )
+        self.assertEqual(born_imp, [OPS])
+
+        # Public HTTP queue read withholds her verbatim contest words
+        r_q = self._as(OKAFOR, "GET", "/api/console/queue")
+        self.assertEqual(r_q.status_code, 200, r_q.text)
+        by_card = {row["card_id"]: row for row in r_q.json()["rows"]}
+        self.assertIn(born_card, by_card)
+        self.assertTrue(by_card[born_card]["content_withheld"])
+        self.assertIsNone(by_card[born_card]["content_text"])
+        self.assertNotIn(alarm_words, r_q.text)
+
+        # W6-3 0038 view scoping: implicated seat does NOT see the born card
+        # on console.queue; non-implicated seat sees it with content withheld
+        def queue_cards_for(reader_seat):
+            with self.conn.transaction(), self.conn.cursor() as cur:
+                cur.execute("SET LOCAL ROLE spine_console_reader")
+                cur.execute(
+                    "SELECT set_config('app.tenant_id', %s, true)", (T1,)
+                )
+                cur.execute(
+                    "SELECT set_config('app.reader_seat', %s, true)",
+                    (reader_seat,),
+                )
+                cur.execute(
+                    "SELECT card_id::text, content_withheld, content_text "
+                    "FROM console.queue"
+                )
+                return {r[0]: (r[1], r[2]) for r in cur.fetchall()}
+
+        imp_q = queue_cards_for(OPS)
+        self.assertNotIn(born_card, imp_q)
+        ok_q = queue_cards_for(OKAFOR)
+        self.assertIn(born_card, ok_q)
+        self.assertEqual(ok_q[born_card], (True, None))
+
+        # Appeals surface: OPS (implicated) sees nothing; DEAN (contested,
+        # non-holder) sees withheld concerns; OKAFOR (holder) sees verbatim words
+        resp_ops, map_ops = self._appeals_for(OPS)
+        self.assertNotIn(aid, map_ops)
+        self.assertNotIn(alarm_words, resp_ops.text)
+        resp_dean, map_dean = self._appeals_for(DEAN)
+        self.assertIsNone(map_dean[aid]["concerns"])
+        self.assertTrue(map_dean[aid]["concerns_withheld"])
+        self.assertNotIn(alarm_words, resp_dean.text)
+        _, map_ok = self._appeals_for(OKAFOR)
+        self.assertEqual(map_ok[aid]["held_by"], OKAFOR)
+        self.assertEqual(map_ok[aid]["concerns"]["description"], alarm_words)
+        self.assertFalse(map_ok[aid]["concerns_withheld"])
 
 
 if __name__ == "__main__":
