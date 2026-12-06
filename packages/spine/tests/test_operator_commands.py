@@ -946,6 +946,198 @@ with TestClient(app) as client:
         self.assertEqual(replayed.status_code, 200, replayed.text)
         self.assertEqual(self.effects("handoff-confirm", p_meta["card_id"]), 1)
 
+    def _attach_report(self, card_id: str, *, shield_level: str):
+        self.owner.execute(
+            "INSERT INTO spine.reports "
+            "(tenant_id, card_id, source_channel, verification_tier, "
+            "shield_level, intake_priority, content_text, provenance) "
+            "VALUES (%s, %s, 'member_web', 'unverified', %s, 'normal', "
+            "'Fictional report text for entitlement witness.', '{}'::jsonb)",
+            (self.tenant, card_id, shield_level),
+        )
+
+    def test_p1_ruling_312_live_entitlement_implicated_elevated_card(self):
+        # 1) Elevated card implicating the operator: BOTH GET lookup and POST
+        #    replay must answer flat 404 REFUSAL_UNAVAILABLE without re-applying.
+        path_a, payload_a, meta_a = self.prepare("ratify")
+        cmd_a = command_identifier()
+        first_a = self.client.post(
+            path_a, json=payload_a, headers={COMMAND_ID_HEADER: cmd_a},
+        )
+        self.assertEqual(first_a.status_code, 200, first_a.text)
+        self.assertEqual(self.client.get(f"/api/console/commands/{cmd_a}").status_code, 200)
+
+        self._attach_report(meta_a["card_id"], shield_level="elevated")
+        self.owner.execute(
+            "UPDATE spine.cards SET implicated_refs = %s "
+            "WHERE tenant_id = %s AND card_id = %s",
+            ([self.sign_in_name], self.tenant, meta_a["card_id"]),
+        )
+
+        r_get = self.client.get(f"/api/console/commands/{cmd_a}")
+        self.assertEqual(r_get.status_code, 404, r_get.text)
+        self.assertEqual(r_get.json(), {"detail": REFUSAL_UNAVAILABLE})
+
+        r_replay = self.client.post(
+            path_a, json=payload_a, headers={COMMAND_ID_HEADER: cmd_a},
+        )
+        self.assertEqual(r_replay.status_code, 404, r_replay.text)
+        self.assertEqual(r_replay.json(), {"detail": REFUSAL_UNAVAILABLE})
+        # Never re-applied (ratify would otherwise stage a second event).
+        self.assertEqual(self.effects("ratify", meta_a["card_id"]), 1)
+
+        # 2) Non-elevated belt (0038): implicated_refs set, shield_level='default'
+        #    remains 200 on BOTH GET and POST replay.
+        path_b, payload_b, meta_b = self.prepare("ratify")
+        cmd_b = command_identifier()
+        self.assertEqual(
+            self.client.post(
+                path_b, json=payload_b, headers={COMMAND_ID_HEADER: cmd_b},
+            ).status_code,
+            200,
+        )
+        self._attach_report(meta_b["card_id"], shield_level="default")
+        self.owner.execute(
+            "UPDATE spine.cards SET implicated_refs = %s "
+            "WHERE tenant_id = %s AND card_id = %s",
+            ([self.sign_in_name], self.tenant, meta_b["card_id"]),
+        )
+        self.assertEqual(self.client.get(f"/api/console/commands/{cmd_b}").status_code, 200)
+        self.assertEqual(
+            self.client.post(
+                path_b, json=payload_b, headers={COMMAND_ID_HEADER: cmd_b},
+            ).status_code,
+            200,
+        )
+        self.assertEqual(self.effects("ratify", meta_b["card_id"]), 1)
+
+        # 3) Unimplicated completed card (elevated, naming a different ref)
+        #    remains 200 on BOTH GET and POST replay.
+        path_c, payload_c, meta_c = self.prepare("not-campus")
+        cmd_c = command_identifier()
+        self.assertEqual(
+            self.client.post(
+                path_c, json=payload_c, headers={COMMAND_ID_HEADER: cmd_c},
+            ).status_code,
+            200,
+        )
+        self._attach_report(meta_c["card_id"], shield_level="elevated")
+        self.owner.execute(
+            "UPDATE spine.cards SET implicated_refs = %s "
+            "WHERE tenant_id = %s AND card_id = %s",
+            ([self.colleague_name], self.tenant, meta_c["card_id"]),
+        )
+        self.assertEqual(self.client.get(f"/api/console/commands/{cmd_c}").status_code, 200)
+        self.assertEqual(
+            self.client.post(
+                path_c, json=payload_c, headers={COMMAND_ID_HEADER: cmd_c},
+            ).status_code,
+            200,
+        )
+
+    def test_p1_concurrent_distinct_command_ids_ratify_same_card_without_deadlock(self):
+        path, payload, meta = self.prepare("ratify")
+        cmd_1 = command_identifier()
+        cmd_2 = command_identifier()
+        # Synchronize AFTER _require_visible_card has executed on both connections
+        # and RIGHT BEFORE ratify() acquires SELECT ... FOR UPDATE on spine.cards.
+        # Under FOR KEY SHARE this deterministically deadlocks; with plain SELECT
+        # both serialize cleanly and return 200.
+        barrier = threading.Barrier(2, timeout=10)
+        real_ratify = console_api.ratify
+
+        def synchronized_ratify(conn, **kwargs):
+            barrier.wait()
+            return real_ratify(conn, **kwargs)
+
+        second_client = self.enterContext(TestClient(app))
+        self.sign_in(second_client, self.colleague_name)
+        with patch.object(console_api, "ratify", side_effect=synchronized_ratify), \
+                ThreadPoolExecutor(2) as pool:
+            f1 = pool.submit(
+                self.client.post, path, json=payload,
+                headers={COMMAND_ID_HEADER: cmd_1},
+            )
+            f2 = pool.submit(
+                second_client.post, path, json={**payload, "reason": "Second confirmation."},
+                headers={COMMAND_ID_HEADER: cmd_2},
+            )
+            r1, r2 = f1.result(timeout=15), f2.result(timeout=15)
+        self.assertEqual((r1.status_code, r2.status_code), (200, 200), (r1.text, r2.text))
+        self.assertEqual(self.effects("ratify", meta["card_id"]), 2)
+
+    def test_p2_null_card_id_escalation_task_and_deactivated_operator_lock_order(self):
+        # P2-1: escalation_tasks row with NULL card_id returns flat 404, not 503.
+        null_task = str(self.owner.execute(
+            "INSERT INTO spine.escalation_tasks (tenant_id, card_id, kind) "
+            "VALUES (%s, NULL, 'waiting_card') RETURNING task_id",
+            (self.tenant,),
+        ).fetchone()[0])
+        cmd_null = command_identifier()
+        r_null = self.client.post(
+            f"/api/console/stale/{null_task}/resolve",
+            json={"reason": "Checked null-card task."},
+            headers={COMMAND_ID_HEADER: cmd_null},
+        )
+        self.assertEqual(r_null.status_code, 404, r_null.text)
+        self.assertIsNone(self.stored_command(cmd_null))
+
+        # P2-2: deactivated operator fails Unavailable BEFORE pg_try_advisory_xact_lock
+        # so it neither acquires nor probes the advisory lock while an active command
+        # holds it.
+        cmd_lock = UUID(command_identifier())
+        lock_held = threading.Event()
+        release_lock = threading.Event()
+        deactivated_exc = []
+
+        def hold_lock():
+            with api_session._conn() as c1, c1.transaction(), c1.cursor() as cur:
+                cur.execute(
+                    "SELECT pg_try_advisory_xact_lock(hashtextextended(%s, 0))",
+                    (f"operator_command:{self.tenant}:{cmd_lock}",),
+                )
+                assert cur.fetchone()[0] is True
+                lock_held.set()
+                release_lock.wait(10)
+
+        self.owner.execute(
+            "UPDATE spine.operators SET active = false WHERE operator_id = %s",
+            (self.colleague,),
+        )
+        try:
+            with ThreadPoolExecutor(1) as pool:
+                holder = pool.submit(hold_lock)
+                try:
+                    self.assertTrue(lock_held.wait(10))
+                    with api_session._conn() as c2:
+                        try:
+                            store.submit(
+                                c2,
+                                tenant_id=self.tenant,
+                                operator_id=str(self.colleague),
+                                command_id=cmd_lock,
+                                operation="not-campus",
+                                target={"card_id": str(uuid4())},
+                                body={"reason": "Should fail before lock."},
+                                resolve_card=lambda _cur: str(uuid4()),
+                                write=lambda _h: {},
+                                refusal_exceptions=(ValueError,),
+                                format_refusal=str,
+                            )
+                        except Exception as exc:  # noqa: BLE001
+                            deactivated_exc.append(exc)
+                finally:
+                    release_lock.set()
+                holder.result(timeout=10)
+        finally:
+            self.owner.execute(
+                "UPDATE spine.operators SET active = true WHERE operator_id = %s",
+                (self.colleague,),
+            )
+        self.assertEqual(len(deactivated_exc), 1)
+        self.assertIsInstance(deactivated_exc[0], store.Unavailable)
+        self.assertNotIsInstance(deactivated_exc[0], store.ConcurrentCommand)
+
 
 if __name__ == "__main__":
     unittest.main()

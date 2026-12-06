@@ -130,13 +130,6 @@ def _prepare(
     )
     if cur.fetchone() is None:
         raise Unavailable
-    if lock:
-        cur.execute(
-            "SELECT pg_try_advisory_xact_lock(hashtextextended(%s, 0))",
-            (f"operator_command:{tenant_id}:{command_id}",),
-        )
-        if not cur.fetchone()[0]:
-            raise ConcurrentCommand
     cur.execute(
         "SELECT handle FROM spine.operators "
         "WHERE tenant_id = %s AND operator_id = %s AND active FOR SHARE",
@@ -145,6 +138,13 @@ def _prepare(
     operator = cur.fetchone()
     if operator is None:
         raise Unavailable
+    if lock:
+        cur.execute(
+            "SELECT pg_try_advisory_xact_lock(hashtextextended(%s, 0))",
+            (f"operator_command:{tenant_id}:{command_id}",),
+        )
+        if not cur.fetchone()[0]:
+            raise ConcurrentCommand
     return operator[0]
 
 
@@ -164,17 +164,36 @@ def _window(cur, tenant_id: str, command_id: UUID) -> tuple[bool, datetime]:
     return row
 
 
-def _visible_card(cur, tenant_id: str, card_id: str) -> None:
+def _visible_card(cur, tenant_id: str, card_id: str, handle: str) -> None:
+    """Ruling 312 live card entitlement with 0038's W6-3 implicated_refs guard.
+
+    Plain SELECT (no FOR KEY SHARE) so concurrent writers taking FOR UPDATE on
+    the same card never suffer a lock-upgrade deadlock.
+    """
     cur.execute(
-        "SELECT 1 FROM spine.cards WHERE tenant_id = %s AND card_id = %s FOR KEY SHARE",
-        (tenant_id, card_id),
+        "SELECT 1 FROM spine.cards c "
+        "WHERE c.tenant_id = %s AND c.card_id = %s "
+        "  AND NOT COALESCE("
+        "      c.implicated_refs IS NOT NULL "
+        "      AND EXISTS (SELECT 1 FROM spine.reports e "
+        "                  WHERE e.tenant_id = c.tenant_id "
+        "                    AND e.card_id = c.card_id "
+        "                    AND e.shield_level = 'elevated') "
+        "      AND %s = ANY (c.implicated_refs), "
+        "      false)",
+        (tenant_id, card_id, handle),
     )
     if cur.fetchone() is None:
         raise Unavailable
 
 
 def _recorded(
-    cur, tenant_id: str, operator_id: str, command_id: UUID, deadline: datetime,
+    cur,
+    tenant_id: str,
+    operator_id: str,
+    handle: str,
+    command_id: UUID,
+    deadline: datetime,
 ) -> tuple[Submission, bytes] | None:
     cur.execute(
         "SELECT operator_id, card_id, operation, request_digest, state, "
@@ -192,7 +211,7 @@ def _recorded(
         raise WindowUnavailable
     if str(owner) != operator_id:
         raise Unavailable
-    _visible_card(cur, tenant_id, str(card_id))
+    _visible_card(cur, tenant_id, str(card_id), handle)
     cur.execute(
         "SELECT clock_timestamp() < %s AND clock_timestamp() < %s",
         (deadline, expires_at),
@@ -225,7 +244,9 @@ def submit(
         cur.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
         handle = _prepare(cur, tenant_id, operator_id, command_id, lock=True)
         accepting, deadline = _window(cur, tenant_id, command_id)
-        recorded = _recorded(cur, tenant_id, operator_id, command_id, deadline)
+        recorded = _recorded(
+            cur, tenant_id, operator_id, handle, command_id, deadline,
+        )
         if recorded is not None:
             submission, previous = recorded
             if previous != fingerprint:
@@ -281,9 +302,11 @@ def outcome(
     """Read a visible outcome for one exact ID, with no discovery surface."""
     with conn.transaction(), conn.cursor() as cur:
         cur.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
-        _prepare(cur, tenant_id, operator_id, command_id, lock=False)
+        handle = _prepare(cur, tenant_id, operator_id, command_id, lock=False)
         _, deadline = _window(cur, tenant_id, command_id)
-        recorded = _recorded(cur, tenant_id, operator_id, command_id, deadline)
+        recorded = _recorded(
+            cur, tenant_id, operator_id, handle, command_id, deadline,
+        )
         if recorded is None:
             raise Unavailable
         return recorded[0].outcome

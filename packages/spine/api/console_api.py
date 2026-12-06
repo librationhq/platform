@@ -1173,8 +1173,7 @@ class DispositionIn(BaseModel):
 
 def _require_visible_card(cur, tenant_id: str, card_id: str) -> str:
     cur.execute(
-        "SELECT 1 FROM spine.cards WHERE tenant_id = %s AND card_id = %s "
-        "FOR KEY SHARE",
+        "SELECT 1 FROM spine.cards WHERE tenant_id = %s AND card_id = %s",
         (tenant_id, card_id),
     )
     if cur.fetchone() is None:
@@ -1189,7 +1188,7 @@ def _resolve_stale_card(cur, tenant_id: str, task_id: str) -> str:
         (tenant_id, task_id),
     )
     row = cur.fetchone()
-    if row is None:
+    if row is None or row[0] is None:
         raise TargetUnavailable(_FLAT_MISS_TASK)
     return _require_visible_card(cur, tenant_id, str(row[0]))
 
