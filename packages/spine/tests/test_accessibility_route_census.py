@@ -327,8 +327,55 @@ ENROLLED_HTML_ROUTES: frozenset[tuple[str, str]] = frozenset({
 
 HTML_MEDIA_TYPES: frozenset[str] = frozenset({"text/html", "application/xhtml+xml"})
 XHTML_NAMESPACE: str = "http://www.w3.org/1999/xhtml"
+SVG_NAMESPACE: str = "http://www.w3.org/2000/svg"
+MATHML_NAMESPACE: str = "http://www.w3.org/1998/Math/MathML"
+XLINK_NAMESPACE: str = "http://www.w3.org/1999/xlink"
 XML_MEDIA_TYPES: frozenset[str] = frozenset({"application/xml", "text/xml"})
 _XML_NS_SEP: str = "\x1f"
+_XML_INTERACTIVE_LOCAL_NAMES: frozenset[str] = frozenset({
+    "script",
+    "foreignobject",
+    "iframe",
+    "embed",
+    "object",
+    "handler",
+    "listener",
+    "set",
+    "animate",
+    "animatemotion",
+    "animatetransform",
+})
+_XML_INTERACTIVE_HREF_NAMESPACES: frozenset[str] = frozenset({
+    SVG_NAMESPACE.lower(),
+    MATHML_NAMESPACE.lower(),
+    XLINK_NAMESPACE.lower(),
+})
+_XML_FORBIDDEN_URI_SCHEMES: tuple[str, ...] = ("javascript:", "data:", "vbscript:")
+_SAFE_XML_PUBLIC_IDS: frozenset[str] = frozenset({
+    "-//w3c//dtd svg 1.0//en",
+    "-//w3c//dtd svg 1.1//en",
+    "-//w3c//dtd svg 1.1 basic//en",
+    "-//w3c//dtd svg 1.1 tiny//en",
+})
+_SAFE_XML_SYSTEM_IDS: frozenset[str] = frozenset({
+    "http://www.w3.org/tr/2001/rec-svg-20010904/dtd/svg10.dtd",
+    "http://www.w3.org/graphics/svg/1.1/dtd/svg11.dtd",
+    "http://www.w3.org/graphics/svg/1.1/dtd/svg11-basic.dtd",
+    "http://www.w3.org/graphics/svg/1.1/dtd/svg11-tiny.dtd",
+})
+_XML_ASSET_SUFFIXES: frozenset[str] = frozenset({
+    ".xml",
+    ".svg",
+    ".svgz",
+    ".mml",
+    ".mathml",
+    ".xsl",
+    ".xslt",
+    ".rdf",
+    ".rss",
+    ".atom",
+    ".xul",
+})
 MACHINE_PATH_PREFIXES: tuple[str, ...] = ("/api/", "/webhooks/")
 MACHINE_EXACT_PATHS: frozenset[str] = frozenset({"/healthz"})
 SPA_CATCHALL_PATH = "/{spa_path:path}"
@@ -1204,14 +1251,36 @@ def _xml_body_may_contain_xhtml(body: object, *, media_type: str | None = None) 
         nonlocal saw_element
         saw_element = True
         if _XML_NS_SEP in name:
-            ns, _local = name.split(_XML_NS_SEP, 1)
-            if _is_xhtml_ns(ns):
-                raise _UnsafeXmlDetected("xhtml-element")
-        for attr_name in attrs:
+            ns, local = name.split(_XML_NS_SEP, 1)
+        else:
+            ns, local = "", name
+        ns_norm = ns.strip().lower()
+        local_norm = local.strip().lower()
+        if ns_norm == XHTML_NAMESPACE:
+            raise _UnsafeXmlDetected("xhtml-element")
+        if local_norm in _XML_INTERACTIVE_LOCAL_NAMES:
+            raise _UnsafeXmlDetected(f"interactive-element:{local_norm}")
+        if ns_norm == SVG_NAMESPACE.lower() and local_norm == "a":
+            raise _UnsafeXmlDetected("svg-anchor")
+        for attr_name, attr_val in attrs.items():
             if _XML_NS_SEP in attr_name:
-                attr_ns, _attr_local = attr_name.split(_XML_NS_SEP, 1)
-                if _is_xhtml_ns(attr_ns):
-                    raise _UnsafeXmlDetected("xhtml-attribute")
+                attr_ns, attr_local = attr_name.split(_XML_NS_SEP, 1)
+            else:
+                attr_ns, attr_local = "", attr_name
+            attr_ns_norm = attr_ns.strip().lower()
+            attr_local_norm = attr_local.strip().lower()
+            if attr_ns_norm == XHTML_NAMESPACE:
+                raise _UnsafeXmlDetected("xhtml-attribute")
+            if attr_local_norm.startswith("on"):
+                raise _UnsafeXmlDetected(f"event-handler-attr:{attr_local_norm}")
+            if attr_ns_norm == XLINK_NAMESPACE.lower() and attr_local_norm in {"href", "type"}:
+                raise _UnsafeXmlDetected(f"xlink-attr:{attr_local_norm}")
+            if attr_local_norm == "href" and ns_norm in _XML_INTERACTIVE_HREF_NAMESPACES:
+                raise _UnsafeXmlDetected("interactive-href")
+            if isinstance(attr_val, str):
+                cleaned_val = "".join(ch for ch in attr_val if ord(ch) > 0x20 and ord(ch) != 0x7F).lower()
+                if cleaned_val.startswith(_XML_FORBIDDEN_URI_SCHEMES):
+                    raise _UnsafeXmlDetected("forbidden-uri-scheme")
 
     def _on_pi(target: str, _data: str) -> None:
         if target.strip().lower() == "xml-stylesheet":
@@ -1225,9 +1294,14 @@ def _xml_body_may_contain_xhtml(body: object, *, media_type: str | None = None) 
     ) -> None:
         if has_internal_subset:
             raise _UnsafeXmlDetected("internal-dtd-subset")
-        for tok in (doctype_name, system_id, public_id):
-            if tok and ("xhtml" in tok.lower() or "html" in tok.lower()):
-                raise _UnsafeXmlDetected("html-doctype")
+        dt_norm = (doctype_name or "").strip().lower()
+        if "html" in dt_norm:
+            raise _UnsafeXmlDetected("html-doctype")
+        if public_id is not None or system_id is not None:
+            pub_ok = public_id is None or public_id.strip().lower() in _SAFE_XML_PUBLIC_IDS
+            sys_ok = system_id is None or system_id.strip().lower() in _SAFE_XML_SYSTEM_IDS
+            if not (pub_ok and sys_ok) or dt_norm != "svg":
+                raise _UnsafeXmlDetected("unallowlisted-external-dtd")
 
     def _on_forbidden_dtd(*_args: object) -> None:
         raise _UnsafeXmlDetected("dtd-declaration")
@@ -2253,11 +2327,20 @@ class _ParsedCallableSyntax:
 
 def _collect_own_scope_node_ids(
     top_node: ast.AST,
-) -> tuple[set[int], set[int], set[str]]:
-    """Return `(own_scope_node_ids, own_scope_nested_def_ids, global_or_nonlocal_names)` for `top_node`'s own lexical scope."""
+) -> tuple[set[int], set[int], set[str], set[str]]:
+    """Return `(own_scope_node_ids, own_scope_nested_def_ids, global_or_nonlocal_names, nested_nonlocal_names)`."""
     own_ids: set[int] = set()
     nested_def_ids: set[int] = set()
     global_or_nonlocal: set[str] = set()
+    nested_nonlocal: set[str] = set()
+
+    def _collect_nested_scope_mutations(body_nodes: list[ast.stmt]) -> None:
+        for stmt in body_nodes:
+            for sub in ast.walk(stmt):
+                if isinstance(sub, ast.Nonlocal):
+                    nested_nonlocal.update(sub.names)
+                elif isinstance(sub, ast.Global):
+                    global_or_nonlocal.update(sub.names)
 
     def _walk_comp_walrus(comp_node: ast.AST) -> None:
         """Walrus (`:=`) targets inside comprehensions bind in the enclosing function scope (PEP 572)."""
@@ -2278,6 +2361,7 @@ def _collect_own_scope_node_ids(
             for d in node.args.kw_defaults:
                 if d is not None:
                     _visit(d)
+            _collect_nested_scope_mutations(node.body)
             return
         if isinstance(node, ast.ClassDef):
             nested_def_ids.add(id(node))
@@ -2287,6 +2371,7 @@ def _collect_own_scope_node_ids(
                 _visit(kw.value)
             for dec in node.decorator_list:
                 _visit(dec)
+            _collect_nested_scope_mutations(node.body)
             return
         if isinstance(node, ast.Lambda):
             for d in node.args.defaults:
@@ -2315,7 +2400,7 @@ def _collect_own_scope_node_ids(
     else:
         for child in ast.iter_child_nodes(top_node):
             _visit(child)
-    return own_ids, nested_def_ids, global_or_nonlocal
+    return own_ids, nested_def_ids, global_or_nonlocal, nested_nonlocal
 
 
 def _build_callable_syntax(tree: ast.AST) -> _ParsedCallableSyntax:
@@ -2342,7 +2427,13 @@ def _build_callable_syntax(tree: ast.AST) -> _ParsedCallableSyntax:
     mutated_names: set[str] = set()
     local_bound_names: set[str] = set(all_param_names)
     top_node: ast.AST = tree.body[0] if isinstance(tree, ast.Module) and len(tree.body) == 1 else tree
-    own_scope_node_ids, own_scope_nested_def_ids, global_or_nonlocal_names = _collect_own_scope_node_ids(top_node)
+    (
+        own_scope_node_ids,
+        own_scope_nested_def_ids,
+        global_or_nonlocal_names,
+        nested_nonlocal_names,
+    ) = _collect_own_scope_node_ids(top_node)
+    mutated_names.update(nested_nonlocal_names)
     raw_assignments: list[tuple[str, ast.AST]] = []
     nested_assignments: list[tuple[str, ast.AST]] = []
     all_taint_assignments: list[tuple[str, ast.AST]] = []
@@ -2850,6 +2941,54 @@ def _parse_source_file_ast(filename: str) -> ast.Module | None:
         return ast.parse(src, filename=filename)
     except (OSError, SyntaxError, ValueError):
         return None
+
+
+@functools.lru_cache(maxsize=256)
+def _cached_module_mutated_globals(filename: str, mtime_ns: int, size: int) -> frozenset[str] | None:
+    """Return global names targeted by `global` or module-attribute mutation anywhere in `filename`."""
+    try:
+        src = pathlib.Path(filename).read_text(encoding="utf-8")
+        mod_tree = ast.parse(src, filename=filename)
+    except (OSError, SyntaxError, ValueError):
+        return None
+    mutated: set[str] = set()
+    imported_mod_aliases: set[str] = set()
+    for node in ast.walk(mod_tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                imported_mod_aliases.add(alias.asname or alias.name.split(".", 1)[0])
+        elif isinstance(node, ast.ImportFrom):
+            for alias in node.names:
+                if alias.name != "*":
+                    imported_mod_aliases.add(alias.asname or alias.name)
+    for node in ast.walk(mod_tree):
+        if isinstance(node, ast.Global):
+            mutated.update(node.names)
+        elif isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign, ast.Delete)):
+            targets = node.targets if isinstance(node, (ast.Assign, ast.Delete)) else [node.target]
+            for t in targets:
+                if isinstance(t, ast.Attribute):
+                    if isinstance(t.value, ast.Name) and t.value.id in imported_mod_aliases:
+                        mutated.add(t.attr)
+                    elif isinstance(t.value, ast.Subscript):
+                        mutated.add(t.attr)
+    return frozenset(mutated)
+
+
+def _get_module_mutated_globals(target: object, fn_module: str | None) -> frozenset[str] | None:
+    """Return module-mutated global names for `target`'s defining source file, or `None` if unreadable."""
+    code_obj = getattr(target, "__code__", None)
+    filename = getattr(code_obj, "co_filename", None) if isinstance(code_obj, types.CodeType) else None
+    if not filename or filename.startswith("<"):
+        mod = sys.modules.get(fn_module or "")
+        filename = getattr(mod, "__file__", None) if isinstance(mod, types.ModuleType) else None
+    if not filename or not isinstance(filename, str) or filename.startswith("<"):
+        return None
+    try:
+        st = os.stat(filename)
+    except OSError:
+        return None
+    return _cached_module_mutated_globals(filename, st.st_mtime_ns, st.st_size)
 
 
 def _parse_inline_lambda_syntax(code_obj: types.CodeType) -> _ParsedCallableSyntax | None:
@@ -3596,7 +3735,7 @@ def _collect_symbol_env(
                     if all(cand is not existing for existing in bucket):
                         bucket.append(cand)
                         fp_changed = True
-                if name in syntax.global_or_nonlocal_names:
+                if name in invalidated or name in syntax.global_or_nonlocal_names:
                     continue
                 resolved_rhs = _resolve_ast_target(val_expr, alias_env, attr_log=attr_log)
                 if resolved_rhs is not None and (name not in alias_env or alias_env[name] is not resolved_rhs):
@@ -3701,7 +3840,7 @@ def _resolve_const_str(
             return (True, expr.value)
         return (False, None)
     if isinstance(expr, ast.Name):
-        if expr.id in seen_names or expr.id in mutated_globals:
+        if expr.id in seen_names:
             return (False, None)
         if expr.id in local_ast and local_ast[expr.id] is not expr:
             return _resolve_const_str(
@@ -3711,6 +3850,8 @@ def _resolve_const_str(
                 seen_names=seen_names | {expr.id},
                 mutated_globals=mutated_globals,
             )
+        if expr.id in mutated_globals:
+            return (False, None)
         if expr.id in env:
             val = env[expr.id]
             if val is None or type(val) is str:
@@ -3734,7 +3875,7 @@ def _resolve_const_body(
             return (True, expr.value)
         return (False, None)
     if isinstance(expr, ast.Name):
-        if expr.id in seen_names or expr.id in mutated_globals:
+        if expr.id in seen_names:
             return (False, None)
         if expr.id in local_ast and local_ast[expr.id] is not expr:
             return _resolve_const_body(
@@ -3744,6 +3885,8 @@ def _resolve_const_body(
                 seen_names=seen_names | {expr.id},
                 mutated_globals=mutated_globals,
             )
+        if expr.id in mutated_globals:
+            return (False, None)
         if expr.id in env:
             val = env[expr.id]
             if type(val) in (str, bytes):
@@ -3845,6 +3988,7 @@ def _headers_ast_implies_html(
     seen_names: frozenset[str] = frozenset(),
     has_static_body: bool = False,
     static_body: object = None,
+    mutated_globals: frozenset[str] = frozenset(),
 ) -> bool:
     """Fail closed: return True whenever non-None `headers` is not statically proven free of HTML/broad/XHTML-XML content-type."""
     if expr is None:
@@ -3862,7 +4006,10 @@ def _headers_ast_implies_html(
                 seen_names=seen_names | {expr.id},
                 has_static_body=has_static_body,
                 static_body=static_body,
+                mutated_globals=mutated_globals,
             )
+        if expr.id in mutated_globals:
+            return True
         if expr.id in env:
             return _runtime_headers_imply_html(
                 env[expr.id], has_static_body=has_static_body, static_body=static_body
@@ -3878,14 +4025,15 @@ def _headers_ast_implies_html(
                     seen_names=seen_names,
                     has_static_body=has_static_body,
                     static_body=static_body,
+                    mutated_globals=mutated_globals,
                 ):
                     return True
                 continue
-            ok_k, k_val = _resolve_const_str(key_node, env, local_ast)
+            ok_k, k_val = _resolve_const_str(key_node, env, local_ast, mutated_globals=mutated_globals)
             if not ok_k or not isinstance(k_val, str):
                 return True
             if k_val.strip().lower() == "content-type":
-                ok_v, v_val = _resolve_const_str(val_node, env, local_ast)
+                ok_v, v_val = _resolve_const_str(val_node, env, local_ast, mutated_globals=mutated_globals)
                 if not ok_v or not isinstance(v_val, str) or _is_unsafe_media_for_content(
                     v_val, has_static_body=has_static_body, static_body=static_body
                 ):
@@ -3895,11 +4043,11 @@ def _headers_ast_implies_html(
         for elt in expr.elts:
             if not (isinstance(elt, (ast.List, ast.Tuple)) and len(elt.elts) == 2):
                 return True
-            ok_k, k_val = _resolve_const_str(elt.elts[0], env, local_ast)
+            ok_k, k_val = _resolve_const_str(elt.elts[0], env, local_ast, mutated_globals=mutated_globals)
             if not ok_k or not isinstance(k_val, str):
                 return True
             if k_val.strip().lower() == "content-type":
-                ok_v, v_val = _resolve_const_str(elt.elts[1], env, local_ast)
+                ok_v, v_val = _resolve_const_str(elt.elts[1], env, local_ast, mutated_globals=mutated_globals)
                 if not ok_v or not isinstance(v_val, str) or _is_unsafe_media_for_content(
                     v_val, has_static_body=has_static_body, static_body=static_body
                 ):
@@ -3914,6 +4062,7 @@ def _headers_ast_implies_html(
                 seen_names=seen_names,
                 has_static_body=has_static_body,
                 static_body=static_body,
+                mutated_globals=mutated_globals,
             )
             or _headers_ast_implies_html(
                 expr.orelse,
@@ -3922,6 +4071,7 @@ def _headers_ast_implies_html(
                 seen_names=seen_names,
                 has_static_body=has_static_body,
                 static_body=static_body,
+                mutated_globals=mutated_globals,
             )
         )
     if isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.BitOr):
@@ -3932,6 +4082,7 @@ def _headers_ast_implies_html(
             seen_names=seen_names,
             has_static_body=has_static_body,
             static_body=static_body,
+            mutated_globals=mutated_globals,
         ) or _headers_ast_implies_html(
             expr.right,
             env,
@@ -3939,6 +4090,7 @@ def _headers_ast_implies_html(
             seen_names=seen_names,
             has_static_body=has_static_body,
             static_body=static_body,
+            mutated_globals=mutated_globals,
         )
     if isinstance(expr, ast.Call):
         call_target = _resolve_ast_target(expr.func, env)
@@ -3953,6 +4105,7 @@ def _headers_ast_implies_html(
                     seen_names=seen_names,
                     has_static_body=has_static_body,
                     static_body=static_body,
+                    mutated_globals=mutated_globals,
                 ):
                     return True
             for kw in expr.keywords:
@@ -3964,10 +4117,11 @@ def _headers_ast_implies_html(
                         seen_names=seen_names,
                         has_static_body=has_static_body,
                         static_body=static_body,
+                        mutated_globals=mutated_globals,
                     ):
                         return True
                 elif kw.arg.replace("_", "-").lower() == "content-type":
-                    ok_v, v_val = _resolve_const_str(kw.value, env, local_ast)
+                    ok_v, v_val = _resolve_const_str(kw.value, env, local_ast, mutated_globals=mutated_globals)
                     if not ok_v or not isinstance(v_val, str) or _is_unsafe_media_for_content(
                         v_val, has_static_body=has_static_body, static_body=static_body
                     ):
@@ -3989,6 +4143,7 @@ def _headers_ast_implies_html(
                     seen_names=seen_names,
                     has_static_body=has_static_body,
                     static_body=static_body,
+                    mutated_globals=mutated_globals,
                 ):
                     return True
             for kw in expr.keywords:
@@ -4000,6 +4155,7 @@ def _headers_ast_implies_html(
                         seen_names=seen_names,
                         has_static_body=has_static_body,
                         static_body=static_body,
+                        mutated_globals=mutated_globals,
                     ):
                         return True
                 elif kw.arg in {"raw", "scope"}:
@@ -4115,6 +4271,7 @@ def _check_http_exception_call(
     *,
     partial_args: tuple[object, ...] = (),
     partial_keywords: dict[str, object] | None = None,
+    mutated_globals: frozenset[str] = frozenset(),
 ) -> bool:
     """Return True if an `HTTPException` call can carry HTML/broad `content-type` headers."""
     is_http_exc_cls = isinstance(resolved, type) and issubclass(resolved, StarletteHTTPException)
@@ -4142,7 +4299,7 @@ def _check_http_exception_call(
             headers_pos = names.index("headers") if "headers" in names else None
     shifted_hdr_pos = (headers_pos - len(partial_args)) if headers_pos is not None else None
     hdr_present, hdr_expr = _extract_call_arg(call_args, call_keywords, "headers", shifted_hdr_pos)
-    if hdr_present and _headers_ast_implies_html(hdr_expr, env, local_ast):
+    if hdr_present and _headers_ast_implies_html(hdr_expr, env, local_ast, mutated_globals=mutated_globals):
         return True
     if "headers" in p_kw and _runtime_headers_imply_html(p_kw["headers"]):
         return True
@@ -4152,13 +4309,25 @@ def _check_http_exception_call(
     return False
 
 
-def _is_static_empty_content(expr: ast.AST, env: dict[str, object], local_ast: dict[str, ast.AST]) -> bool:
+def _is_static_empty_content(
+    expr: ast.AST,
+    env: dict[str, object],
+    local_ast: dict[str, ast.AST],
+    *,
+    mutated_globals: frozenset[str] = frozenset(),
+) -> bool:
     if isinstance(expr, ast.Constant) and expr.value in (None, "", b""):
         return True
-    ok, val = _resolve_const_str(expr, env, local_ast)
+    ok, val = _resolve_const_str(expr, env, local_ast, mutated_globals=mutated_globals)
     if ok and val in (None, ""):
         return True
-    if isinstance(expr, ast.Name) and expr.id not in local_ast and expr.id in env and env[expr.id] in (None, "", b""):
+    if (
+        isinstance(expr, ast.Name)
+        and expr.id not in local_ast
+        and expr.id not in mutated_globals
+        and expr.id in env
+        and env[expr.id] in (None, "", b"")
+    ):
         return True
     return False
 
@@ -4171,6 +4340,7 @@ def _call_carries_nonempty_content(
     *,
     partial_args: tuple[object, ...] = (),
     partial_keywords: dict[str, object] | None = None,
+    mutated_globals: frozenset[str] = frozenset(),
 ) -> bool:
     p_kw = partial_keywords or {}
     if partial_args:
@@ -4178,13 +4348,13 @@ def _call_carries_nonempty_content(
     # Call-site keyword `content=...` overrides `partial_keywords["content"]` in Python.
     for kw in reversed(call_keywords):
         if kw.arg == "content":
-            return not _is_static_empty_content(kw.value, env, local_ast)
+            return not _is_static_empty_content(kw.value, env, local_ast, mutated_globals=mutated_globals)
     if "content" in p_kw:
         return p_kw["content"] not in (None, "", b"")
     content_present, content_expr = _extract_call_arg(call_args, [], "content", 0)
     if not content_present or content_expr is None:
         return False
-    return not _is_static_empty_content(content_expr, env, local_ast)
+    return not _is_static_empty_content(content_expr, env, local_ast, mutated_globals=mutated_globals)
 
 
 def _partial_wraps_unpinned_response(
@@ -4237,6 +4407,7 @@ def _check_response_call(
         local_ast,
         partial_args=partial_args,
         partial_keywords=partial_keywords,
+        mutated_globals=mutated_globals,
     ):
         return True
     p_kw = partial_keywords or {}
@@ -4298,6 +4469,7 @@ def _check_response_call(
             local_ast,
             has_static_body=has_static_body,
             static_body=static_body,
+            mutated_globals=mutated_globals,
         ):
             return True
     if "headers" in p_kw and _runtime_headers_imply_html(
@@ -4352,6 +4524,7 @@ def _check_response_call(
                 local_ast,
                 partial_args=partial_args,
                 partial_keywords=p_kw,
+                mutated_globals=mutated_globals,
             )
         )
         if mt_present:
@@ -4384,7 +4557,7 @@ def _check_response_call(
             canonical_name == "StreamingResponse"
             or (isinstance(resolved, type) and issubclass(resolved, StreamingResponse))
         ) and not is_response_cls and len(call_args) >= 3 and not isinstance(call_args[2], ast.Starred):
-            ok_alt, alt_val = _resolve_const_str(call_args[2], env, local_ast)
+            ok_alt, alt_val = _resolve_const_str(call_args[2], env, local_ast, mutated_globals=mutated_globals)
             if ok_alt and alt_val is not None and _is_unsafe_or_empty_media(alt_val):
                 return True
     return False
@@ -6583,6 +6756,13 @@ def _inspect_single_layer(
             _collect_symbol_env(target, syntax.tree, bound_self=bound_self, syntax=syntax, attr_log=attr_log)
         )
         fn_module = getattr(target, "__module__", None)
+        mod_mutated_globals = _get_module_mutated_globals(target, fn_module)
+        if mod_mutated_globals is None:
+            eff_mutated_globals = (
+                (frozenset(env.keys()) - frozenset(local_ast.keys())) | syntax.global_or_nonlocal_names
+            )
+        else:
+            eff_mutated_globals = mod_mutated_globals | syntax.global_or_nonlocal_names
         mod_bucket = "<first_party>" if _is_first_party_module_name(fn_module) else fn_module
         param_types = (
             _extract_param_types(target, env, fn_module, memos=memos, dependant=dependant)
@@ -7681,7 +7861,7 @@ def _inspect_single_layer(
                             local_ast,
                             partial_args=p_args,
                             partial_keywords=p_kw,
-                            mutated_globals=syntax.global_or_nonlocal_names,
+                            mutated_globals=eff_mutated_globals,
                         ):
                             if memo is not None:
                                 memo[visit_key] = True
@@ -8195,7 +8375,7 @@ def _inspect_single_layer(
                     env,
                     local_ast,
                     force_response_check=True,
-                    mutated_globals=syntax.global_or_nonlocal_names,
+                    mutated_globals=eff_mutated_globals,
                 ):
                     if memo is not None:
                         memo[visit_key] = True
@@ -8209,7 +8389,7 @@ def _inspect_single_layer(
                     call_keywords,
                     env,
                     local_ast,
-                    mutated_globals=syntax.global_or_nonlocal_names,
+                    mutated_globals=eff_mutated_globals,
                 ):
                     if memo is not None:
                         memo[visit_key] = True
@@ -8234,7 +8414,7 @@ def _inspect_single_layer(
                     local_ast,
                     partial_args=p_args,
                     partial_keywords=p_kw,
-                    mutated_globals=syntax.global_or_nonlocal_names,
+                    mutated_globals=eff_mutated_globals,
                 ):
                     if memo is not None:
                         memo[visit_key] = True
@@ -10283,7 +10463,7 @@ def html_route_inventory(app: FastAPI) -> tuple[set[tuple[str, str]], list[str]]
                                     f"forbidden HTML file inside console-assets Mount {ctx.path!r}: {rel_asset}"
                                 )
                             elif asset_file.is_file() and (
-                                asset_file.suffix.lower() in {".xml", ".svg", ".svgz"}
+                                asset_file.suffix.lower() in _XML_ASSET_SUFFIXES
                                 or _is_xml_media(guessed_ct)
                             ):
                                 try:
@@ -18246,8 +18426,281 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
                 f"malformed .xml asset escaped /assets scan: {viol_b2}",
             )
 
+    def test_xml_attack_round2_p0_p1_p2_cures(self):
+        """Cure all #454 attacker findings (3 P0, 2 P1, 2 P2) with zero false positives on pure SVG/Atom/RSS/MathML."""
+        xhtml_doc = (
+            '<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml">'
+            '<body><form><textarea name="d"></textarea></form></body></html>'
+        )
+        pure_svg_icon = (
+            '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 16 16">'
+            '<circle cx="8" cy="8" r="6"/></svg>'
+        )
+        pure_atom = (
+            '<?xml version="1.0" encoding="utf-8"?>'
+            '<feed xmlns="http://www.w3.org/2005/Atom">'
+            '<title>Fictional Campus</title>'
+            '<link href="https://example.edu/feed"/>'
+            '</feed>'
+        )
+        pure_mathml = '<math xmlns="http://www.w3.org/1998/Math/MathML"><mi>x</mi></math>'
+
+        # Finding 1 [P0]: Interactive/scripted SVG, MathML, XLink, and event-handler/URI-scheme payloads.
+        interactive_payloads: list[tuple[str, str, str]] = [
+            ("svg_script", "image/svg+xml", '<svg xmlns="http://www.w3.org/2000/svg"><script>1</script></svg>'),
+            ("svg_script_href", "image/svg+xml", '<svg xmlns="http://www.w3.org/2000/svg"><script href="/x.js"/></svg>'),
+            ("svg_onload", "image/svg+xml", '<svg xmlns="http://www.w3.org/2000/svg" onload="1"/>'),
+            ("svg_animate_onbegin", "image/svg+xml", '<svg xmlns="http://www.w3.org/2000/svg"><animate onbegin="1"/></svg>'),
+            ("svg_anchor_href", "image/svg+xml", '<svg xmlns="http://www.w3.org/2000/svg"><a href="/report"><text>Go</text></a></svg>'),
+            (
+                "svg_xlink_href",
+                "image/svg+xml",
+                '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">'
+                '<a xlink:href="/report"><text>Go</text></a></svg>',
+            ),
+            (
+                "svg_foreign_script",
+                "image/svg+xml",
+                '<svg xmlns="http://www.w3.org/2000/svg"><foreignObject><script>1</script></foreignObject></svg>',
+            ),
+            (
+                "svg_use_data",
+                "image/svg+xml",
+                '<svg xmlns="http://www.w3.org/2000/svg"><use href="data:image/svg+xml,%3Csvg/%3E"/></svg>',
+            ),
+            (
+                "mathml_href",
+                "application/mathml+xml",
+                '<math xmlns="http://www.w3.org/1998/Math/MathML"><mrow href="/report"><mi>Go</mi></mrow></math>',
+            ),
+            (
+                "xlink_generic",
+                "application/xml",
+                '<doc xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="/report">Go</doc>',
+            ),
+            (
+                "js_scheme_ws",
+                "application/xml",
+                '<doc link=" \tJavaScript:alert(1)">Go</doc>',
+            ),
+            # Finding 6 [P2]: Unallowlisted external DTD must fail closed.
+            (
+                "external_dtd",
+                "application/xml",
+                '<!DOCTYPE doc SYSTEM "http://example.edu/x.dtd"><doc/>',
+            ),
+        ]
+
+        for label, mt, body in interactive_payloads:
+            with self.subTest(interactive_is_html=label):
+                self.assertTrue(is_html(mt, body), f"{label} was not flagged by is_html")
+
+        for label, mt, body in (
+            ("pure_svg_icon", "image/svg+xml", pure_svg_icon),
+            ("pure_atom", "application/atom+xml", pure_atom),
+            ("pure_mathml", "application/mathml+xml", pure_mathml),
+        ):
+            with self.subTest(pure_is_html=label):
+                self.assertFalse(is_html(mt, body), f"{label} false-positived in is_html")
+
+        # Build route endpoints for every interactive/DTD payload (using static inline literals/closures).
+        bad_routes: list[tuple[str, APIRoute]] = []
+
+        def _make_static_xml_route(body_val: str, mt_val: str):
+            def _ep():
+                return Response(body_val, media_type=mt_val)
+
+            return _ep
+
+        for label, mt, body in interactive_payloads:
+            bad_routes.append((f"p0_1:{label}", APIRoute(f"/api/_r454_{label}", _make_static_xml_route(body, mt), methods=["GET"])))
+
+        # Finding 2 [P0]: `_headers_ast_implies_html` with `mutated_globals` across dict, list, key, dict(kw), HTTPException.
+        def ep_hdr_mut_dict_val():
+            global _XML_G_CT
+            _XML_G_CT = "application/xml"
+            return Response(xhtml_doc, media_type="application/octet-stream", headers={"Content-Type": _XML_G_CT})
+
+        def ep_hdr_mut_list_val():
+            global _XML_G_CT_LIST
+            _XML_G_CT_LIST = "text/html"
+            return Response(xhtml_doc, media_type="application/octet-stream", headers=[("Content-Type", _XML_G_CT_LIST)])
+
+        def ep_hdr_mut_dict_key():
+            global _XML_G_KEY
+            _XML_G_KEY = "Content-Type"
+            return Response(xhtml_doc, media_type="application/octet-stream", headers={_XML_G_KEY: "application/xml"})
+
+        def ep_hdr_mut_dict_kw():
+            global _XML_G_CT_KW
+            _XML_G_CT_KW = "text/html"
+            return Response(xhtml_doc, media_type="application/octet-stream", headers=dict(content_type=_XML_G_CT_KW))
+
+        def ep_hdr_mut_http_exc():
+            global _XML_G_CT_HTTPEXC
+            _XML_G_CT_HTTPEXC = "text/html"
+            raise HTTPException(status_code=400, detail="bad", headers={"Content-Type": _XML_G_CT_HTTPEXC})
+
+        # Finding 3 [P0]: Nested `nonlocal` mutation of local XML body & `media_type`, plus nested `global`.
+        def ep_nonlocal_body():
+            doc = _XML_IMMUTABLE_PURE
+            def flip():
+                nonlocal doc
+                doc = xhtml_doc
+            flip()
+            return Response(doc, media_type="application/xml")
+
+        def ep_nonlocal_mt():
+            mt = "application/json"
+            def flip():
+                nonlocal mt
+                mt = "text/html"
+            flip()
+            return Response("<h1>nonlocal-mt</h1>", media_type=mt)
+
+        def ep_nested_global_body():
+            def flip():
+                global _XML_NESTED_GLOBAL_BODY
+                _XML_NESTED_GLOBAL_BODY = xhtml_doc
+            flip()
+            return Response(_XML_NESTED_GLOBAL_BODY, media_type="application/xml")
+
+        # Finding 4 [P1]: Cross-route module-global mutation (Route A mutates via `global`; Route B reads without `global`).
+        def ep_cross_route_mutator():
+            global _XML_SHARED_BODY, _XML_SHARED_MT
+            _XML_SHARED_BODY = xhtml_doc
+            _XML_SHARED_MT = "text/html"
+            return {"ok": True}
+
+        def ep_cross_route_reader_body():
+            return Response(_XML_SHARED_BODY, media_type="application/xml")
+
+        def ep_cross_route_reader_mt():
+            return Response("<h1>shared-mt</h1>", media_type=_XML_SHARED_MT)
+
+        # Finding 5 [P1]: Conditional reassignment of local XML body must terminate cleanly (no infinite loop!) and fail closed.
+        def ep_cond_local(flag: bool = False):
+            doc = _XML_IMMUTABLE_PURE
+            if flag:
+                doc = xhtml_doc
+            return Response(doc, media_type="application/xml")
+
+        bad_routes.extend([
+            ("p0_2:hdr_dict_val", APIRoute("/api/_r454_hdr_dict_val", ep_hdr_mut_dict_val, methods=["GET"])),
+            ("p0_2:hdr_list_val", APIRoute("/api/_r454_hdr_list_val", ep_hdr_mut_list_val, methods=["GET"])),
+            ("p0_2:hdr_dict_key", APIRoute("/api/_r454_hdr_dict_key", ep_hdr_mut_dict_key, methods=["GET"])),
+            ("p0_2:hdr_dict_kw", APIRoute("/api/_r454_hdr_dict_kw", ep_hdr_mut_dict_kw, methods=["GET"])),
+            ("p0_2:hdr_http_exc", APIRoute("/api/_r454_hdr_http_exc", ep_hdr_mut_http_exc, methods=["GET"])),
+            ("p0_3:nonlocal_body", APIRoute("/api/_r454_nonlocal_body", ep_nonlocal_body, methods=["GET"])),
+            ("p0_3:nonlocal_mt", APIRoute("/api/_r454_nonlocal_mt", ep_nonlocal_mt, methods=["GET"])),
+            ("p0_3:nested_global", APIRoute("/api/_r454_nested_global", ep_nested_global_body, methods=["GET"])),
+            ("p1_4:cross_route_body", APIRoute("/api/_r454_cross_body", ep_cross_route_reader_body, methods=["GET"])),
+            ("p1_4:cross_route_mt", APIRoute("/api/_r454_cross_mt", ep_cross_route_reader_mt, methods=["GET"])),
+            ("p1_5:cond_local", APIRoute("/api/_r454_cond_local", ep_cond_local, methods=["GET"])),
+        ])
+
+        # Safe controls (truly immutable module-level XML constant, pure SVG icon, pure Atom feed, pure MathML).
+        def ep_safe_immutable_global():
+            return Response(_XML_IMMUTABLE_PURE, media_type="application/xml")
+
+        def ep_safe_pure_svg():
+            return Response(pure_svg_icon, media_type="image/svg+xml")
+
+        def ep_safe_pure_atom():
+            return Response(pure_atom, media_type="application/atom+xml")
+
+        def ep_safe_pure_mathml():
+            return Response(pure_mathml, media_type="application/mathml+xml")
+
+        safe_routes: list[tuple[str, APIRoute]] = [
+            ("safe_immutable_global", APIRoute("/api/_r454_safe_immut", ep_safe_immutable_global, methods=["GET"])),
+            ("safe_pure_svg", APIRoute("/api/_r454_safe_svg_icon", ep_safe_pure_svg, methods=["GET"])),
+            ("safe_pure_atom", APIRoute("/api/_r454_safe_atom", ep_safe_pure_atom, methods=["GET"])),
+            ("safe_pure_mathml", APIRoute("/api/_r454_safe_mathml", ep_safe_pure_mathml, methods=["GET"])),
+        ]
+
+        # Ensure `ep_cross_route_mutator` is referenced (keeping the cross-route mutator live in the module).
+        self.assertTrue(callable(ep_cross_route_mutator))
+
+        with _restored_routes(api.app):
+            for _label, route_obj in (*bad_routes, *safe_routes):
+                _insert_before_catchall(api.app, route_obj)
+            obs, viol = html_route_inventory(api.app)
+
+        for label, route_obj in bad_routes:
+            with self.subTest(r454_bad=label):
+                self.assertTrue(
+                    ("GET", route_obj.path) in obs or any(route_obj.path in v for v in viol),
+                    f"Attack finding {label} escaped html_route_inventory: obs={obs} viol={viol}",
+                )
+        for label, route_obj in safe_routes:
+            with self.subTest(r454_safe=label):
+                self.assertNotIn(("GET", route_obj.path), obs, f"safe XML/SVG/Atom/MathML route false-positived: {label}")
+                self.assertFalse(
+                    any(route_obj.path in v for v in viol),
+                    f"safe XML/SVG/Atom/MathML route produced violation ({label}): {viol}",
+                )
+
+        # Finding 1 & Finding 6 [P0/P2]: `/assets` StaticFiles scan on interactive SVGs + `.mml` MathML files.
+        with tempfile.TemporaryDirectory(prefix="spine-census-r454-assets-") as td_str:
+            td_dist = pathlib.Path(td_str)
+            (td_dist / "assets").mkdir()
+            (td_dist / "assets" / "fictional.js").write_text("// ok\n", encoding="utf-8")
+            (td_dist / "index.html").write_text(FIXTURE_SPA_INDEX, encoding="utf-8")
+            mounted_app = FastAPI(openapi_url=None)
+            mounted_app.router.routes.extend(campus_routes())
+            api.mount_console(mounted_app, td_dist)
+
+            # Pure SVG + pure MathML `.mml` pass cleanly.
+            (td_dist / "assets" / "pure-icon.svg").write_text(pure_svg_icon, encoding="utf-8")
+            (td_dist / "assets" / "pure.mml").write_text(pure_mathml, encoding="utf-8")
+            obs_ok, viol_ok = html_route_inventory(mounted_app)
+            self.assertEqual(obs_ok, ENROLLED_HTML_ROUTES)
+            self.assertEqual(viol_ok, [], f"pure .svg/.mml assets false-positived: {viol_ok}")
+
+            bad_assets = (
+                ("script.svg", '<svg xmlns="http://www.w3.org/2000/svg"><script>1</script></svg>'),
+                ("onload.svg", '<svg xmlns="http://www.w3.org/2000/svg" onload="1"/>'),
+                ("link.svg", '<svg xmlns="http://www.w3.org/2000/svg"><a href="/report"><text>Go</text></a></svg>'),
+                (
+                    "xlink.svg",
+                    '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">'
+                    '<a xlink:href="/report"><text>Go</text></a></svg>',
+                ),
+                (
+                    "foreign.svg",
+                    '<svg xmlns="http://www.w3.org/2000/svg"><foreignObject><script>1</script></foreignObject></svg>',
+                ),
+                ("xhtml.mml", xhtml_doc),
+                (
+                    "link.mml",
+                    '<math xmlns="http://www.w3.org/1998/Math/MathML"><mrow href="/report"><mi>Go</mi></mrow></math>',
+                ),
+            )
+            for fname, content in bad_assets:
+                fpath = td_dist / "assets" / fname
+                fpath.write_text(content, encoding="utf-8")
+                try:
+                    _obs_a, viol_a = html_route_inventory(mounted_app)
+                    with self.subTest(r454_asset=fname):
+                        self.assertTrue(
+                            any(fname in v for v in viol_a),
+                            f"unsafe /assets/{fname} escaped StaticFiles scan: {viol_a}",
+                        )
+                finally:
+                    fpath.unlink(missing_ok=True)
+
 
 _XML_MUTABLE_GLOBAL_BODY: str = '<?xml version="1.0"?><feed/>'
+_XML_IMMUTABLE_PURE: str = '<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>Ok</title></feed>'
+_XML_G_CT: str = "application/json"
+_XML_G_CT_LIST: str = "application/json"
+_XML_G_KEY: str = "X-Safe"
+_XML_G_CT_KW: str = "application/json"
+_XML_G_CT_HTTPEXC: str = "application/json"
+_XML_NESTED_GLOBAL_BODY: str = _XML_IMMUTABLE_PURE
+_XML_SHARED_BODY: str = _XML_IMMUTABLE_PURE
+_XML_SHARED_MT: str = "application/json"
 
 
 def _r25_emit_html(*args: typing.Any, **kwargs: typing.Any) -> typing.Any:
