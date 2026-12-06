@@ -287,7 +287,8 @@ from packages.spine.notify.lifecycle import (complete_recalls,
 from packages.spine.notify.correction import (BACK_TO_TRIAGE, DISPATCHED,
                                               correction_holds)
 from packages.spine.notify.restore_reach import open_restore_reach_tasks
-from packages.spine.notify.send import (SEND_UNKNOWN_SECONDS, NotFictional,
+from packages.spine.notify.send import (NOTICE_PRIORITY_SQL,
+                                        SEND_UNKNOWN_SECONDS, NotFictional,
                                         Unsendable, _enclosure,
                                         check_sendable, mark_ambiguous,
                                         reconcile_ambiguous,
@@ -865,8 +866,10 @@ def _arm_approved(conn, *, tenant_id: str) -> int:
         return cur.rowcount
 
 
-def _pending_items(conn, *, tenant_id: str) -> list[str]:
-    """The rail's claimable notice dispatches.
+def _pending_items(conn, *, tenant_id: str,
+                   include_priority: bool = False) -> list:
+    """The rail's claimable notice dispatches, ordered priority-first
+    (`NOTICE_PRIORITY_SQL`, #945) then oldest-first (`created_at, outbox_id`).
 
     `side_effect_type = 'notice.dispatch'` is a FILTER, not a courtesy:
     §5.7's rail carries every external side effect, and `dispatch.py`
@@ -877,10 +880,19 @@ def _pending_items(conn, *, tenant_id: str) -> list[str]:
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
-            "SELECT outbox_id FROM spine.outbox WHERE tenant_id = %s "
-            "AND state = 'pending' AND side_effect_type = 'notice.dispatch' "
-            "ORDER BY created_at, outbox_id", (tenant_id,))
-        return [str(o) for (o,) in cur.fetchall()]
+            "SELECT o.outbox_id, (" + NOTICE_PRIORITY_SQL + ") AS priority "
+            "FROM spine.outbox o "
+            "LEFT JOIN spine.notices n "
+            "  ON n.tenant_id = o.tenant_id "
+            " AND n.notice_id::text = o.payload_ref->>'notice_id' "
+            "WHERE o.tenant_id = %s "
+            "  AND o.state = 'pending' "
+            "  AND o.side_effect_type = 'notice.dispatch' "
+            "ORDER BY priority, o.created_at, o.outbox_id", (tenant_id,))
+        rows = cur.fetchall()
+        if include_priority:
+            return [(int(prio), str(o)) for o, prio in rows]
+        return [str(o) for o, _ in rows]
 
 
 def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
@@ -920,30 +932,6 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     except NotFictional:
         return {"enclosure": "not_fictional"}
     armed = _arm_approved(conn, tenant_id=tenant_id)
-    dispatched, refused = [], []
-    over_budget = 0
-    for outbox_id in _pending_items(conn, tenant_id=tenant_id):
-        # THE BUDGET (#502): an item not begun once the beat's budget is
-        # spent stays `pending`, and the next beat's fence re-validates it.
-        if budget is not None and budget.spent():
-            over_budget += 1
-            continue
-        try:
-            out = run_send(conn, tenant_id=tenant_id, outbox_id=outbox_id,
-                           claimant=claimant, adapter=adapter,
-                           email_adapter=email_adapter,
-                           send_clock=send_clock, budget=budget)
-        except EpochStale as exc:
-            # THE FENCE REFUSED — a freeze, a revocation, a lowered cap, a
-            # lost claim. It is a refusal to send, never an ending: the
-            # item is back on `pending` and the next beat re-validates it.
-            refused.append({"outbox_id": outbox_id, "refused": str(exc)})
-            continue
-        except Exception as exc:  # noqa: BLE001 — one item, never the beat
-            refused.append({"outbox_id": outbox_id,
-                            "error": f"{type(exc).__name__}: {exc}"})
-            continue
-        dispatched.append(out)
     # THE STRANDED (AC-10 round 2, item 3: door 5074's A1, fork 2 settled by
     # the hand on PS-5's PROVISIONAL 60 s, `SEND_UNKNOWN_SECONDS`). A worker
     # that died mid-fan-out left a notice `dispatching` (crash schedules
@@ -982,16 +970,77 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
                                          now=send_clock)
     except Exception as exc:  # noqa: BLE001 — the reconcile, never the release
         reconciled = {"error": f"{type(exc).__name__}: {exc}"}
-    # THE HELD ROWS. `release_deferred` re-verifies the epoch per notice
-    # across the hold (Q-33) and refuses LOUDLY-IN-ITS-RETURN, so its own
-    # per-notice isolation is the one that matters and this call needs no
-    # loop of its own.
-    # In this worker it is also the only door to a CASCADING notice's
-    # email leg: `run_send` mints it held behind SMS, and this drives it
-    # once due.
-    released = release_deferred(conn, tenant_id=tenant_id, adapter=adapter,
-                                email_adapter=email_adapter,
-                                send_clock=send_clock, budget=budget)
+    # PER-BEAT FAIRNESS (#945): within each priority band (`NOTICE_PRIORITY_SQL`),
+    # older due queued rows (`release_deferred`) are driven BEFORE newly
+    # approved pending outbox items (`run_send`), so a continuous stream of new
+    # approvals can never starve an older notice's tail. Across bands, a higher
+    # priority class (e.g. `harm_correction` or `urgent`) still outranks a
+    # lower-priority tail (e.g. `routine`), and a refused high-priority item
+    # spends zero wire budget so lower bands still proceed on the same beat.
+    dispatched, refused = [], []
+    over_budget = 0
+
+    def _drive_pending(items):
+        nonlocal over_budget
+        for _, outbox_id in items:
+            # THE BUDGET (#502): an item not begun once the beat's budget is
+            # spent stays `pending`, and the next beat's fence re-validates it.
+            if budget is not None and budget.spent():
+                over_budget += 1
+                continue
+            try:
+                out = run_send(conn, tenant_id=tenant_id, outbox_id=outbox_id,
+                               claimant=claimant, adapter=adapter,
+                               email_adapter=email_adapter,
+                               send_clock=send_clock, budget=budget)
+            except EpochStale as exc:
+                # THE FENCE REFUSED — a freeze, a revocation, a lowered cap, a
+                # lost claim. It is a refusal to send, never an ending: the
+                # item is back on `pending` and the next beat re-validates it.
+                refused.append({"outbox_id": outbox_id, "refused": str(exc)})
+                continue
+            except Exception as exc:  # noqa: BLE001 — one item, never the beat
+                refused.append({"outbox_id": outbox_id,
+                                "error": f"{type(exc).__name__}: {exc}"})
+                continue
+            dispatched.append(out)
+
+    raw_pending = _pending_items(conn, tenant_id=tenant_id,
+                                 include_priority=True)
+    pending = [
+        item if isinstance(item, tuple) else (None, item)
+        for item in raw_pending
+    ]
+    cuts = sorted({p for p, _ in pending if p is not None and p < 3})
+    if not cuts:
+        # THE HELD ROWS. `release_deferred` re-verifies the epoch per notice
+        # across the hold (Q-33) and refuses LOUDLY-IN-ITS-RETURN, so its own
+        # per-notice isolation is the one that matters and this call needs no
+        # loop of its own.
+        # In this worker it is also the only door to a CASCADING notice's
+        # email leg: `run_send` mints it held behind SMS, and this drives it
+        # once due.
+        released = release_deferred(conn, tenant_id=tenant_id, adapter=adapter,
+                                    email_adapter=email_adapter,
+                                    send_clock=send_clock, budget=budget)
+        _drive_pending(pending)
+    else:
+        released = []
+        lo = 0
+        for hi in cuts:
+            released.extend(release_deferred(
+                conn, tenant_id=tenant_id, adapter=adapter,
+                email_adapter=email_adapter, send_clock=send_clock,
+                budget=budget, min_priority=lo, max_priority=hi))
+            _drive_pending([(p, oid) for p, oid in pending
+                            if p is not None and lo <= p <= hi])
+            lo = hi + 1
+        released.extend(release_deferred(
+            conn, tenant_id=tenant_id, adapter=adapter,
+            email_adapter=email_adapter, send_clock=send_clock,
+            budget=budget, min_priority=lo))
+        _drive_pending([(p, oid) for p, oid in pending
+                        if p is None or p >= lo])
     # THE RIDE-BACK ASK'S SEND (2026-09-30; plan v3 §1.5c), after the
     # notices and in its own catch: at most `RATIFIED_PER_BEAT` approved
     # asks, each isolated, reported under `ride_back` only when non-zero.
@@ -1072,7 +1121,7 @@ def _resume_stranded(conn, *, tenant_id: str, adapter,
             "AND NOT EXISTS (SELECT 1 FROM spine.delivery_projections d "
             "  WHERE d.tenant_id = n.tenant_id AND d.notice_id = n.notice_id "
             "  AND d.updated_at >= %s - make_interval(secs => %s)) "
-            "ORDER BY n.notice_id",
+            "ORDER BY (" + NOTICE_PRIORITY_SQL + "), n.created_at, n.notice_id",
             (tenant_id, send_clock, SEND_UNKNOWN_SECONDS))
         stranded = [str(n) for (n,) in cur.fetchall()]
     out = {"resumed": 0, "refused": 0}

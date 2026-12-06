@@ -104,14 +104,12 @@ class _Campus(unittest.TestCase):
 
 
 class AStreamOfApprovals(_Campus):
-    @unittest.expectedFailure
     def test_A1_an_OLDER_tail_is_texted_or_handed_to_a_human_while_NEW_approvals_keep_arriving(self):
-        """EXPECTED_FAILURE: #945, within a beat the new approvals are driven before the release of older rows, the per-beat budget is need-blind, and a row the budget passes over is never failed by the not-attempted bound, so while each beat's new approvals spend the budget an older notice's tail stays queued with no text and no human
-        EXPECTED_FAILURE_PATH: packages/spine/worker.py
-        EXPECTED_FAILURE_PATH: packages/spine/notify/send.py
-        EXPECTED_FAILURE_PATH: packages/spine/notify/budget.py
+        """#945, cured: within each priority band older due queued rows are released before newly approved
+        outbox items, and declared high-need recipients go first within each notice, so continuous new
+        approvals never starve an older notice's tail.
 
-        OPEN: the change states the limit ("a stream of approvals each beat is not witnessed") and nobody has said
+        Was OPEN: the change states the limit ("a stream of approvals each beat is not witnessed") and nobody has said
         that load is supported: a provider slow enough that one new notice spends a whole beat's budget (here 10 s
         a text, three residents a notice), with a new approval before every beat. Built at the budget's own
         numbers on its virtual clock. An older hall of five is approved first; the budget texts three of them;
