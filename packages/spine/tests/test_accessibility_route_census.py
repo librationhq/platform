@@ -332,18 +332,39 @@ MATHML_NAMESPACE: str = "http://www.w3.org/1998/Math/MathML"
 XLINK_NAMESPACE: str = "http://www.w3.org/1999/xlink"
 XML_MEDIA_TYPES: frozenset[str] = frozenset({"application/xml", "text/xml"})
 _XML_NS_SEP: str = "\x1f"
+_XML_FORBIDDEN_NAMESPACES: frozenset[str] = frozenset({
+    XHTML_NAMESPACE,
+    "http://www.w3.org/1999/xsl/transform",
+    "http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul",
+    "http://www.mozilla.org/xbl",
+    "http://www.w3.org/2001/xml-events",
+})
 _XML_INTERACTIVE_LOCAL_NAMES: frozenset[str] = frozenset({
     "script",
+    "style",
     "foreignobject",
     "iframe",
     "embed",
     "object",
+    "portal",
+    "video",
+    "audio",
+    "canvas",
+    "maction",
     "handler",
     "listener",
     "set",
     "animate",
+    "animatecolor",
     "animatemotion",
     "animatetransform",
+    "discard",
+})
+_XML_INTERACTIVE_ATTR_NAMES: frozenset[str] = frozenset({
+    "tabindex",
+    "autofocus",
+    "contenteditable",
+    "role",
 })
 _XML_INTERACTIVE_HREF_NAMESPACES: frozenset[str] = frozenset({
     SVG_NAMESPACE.lower(),
@@ -1240,12 +1261,12 @@ def _xml_body_may_contain_xhtml(body: object, *, media_type: str | None = None) 
 
     saw_element = False
 
-    def _is_xhtml_ns(ns: str | None) -> bool:
-        return isinstance(ns, str) and ns.strip().lower() == XHTML_NAMESPACE
+    def _is_forbidden_xml_ns(ns: str | None) -> bool:
+        return isinstance(ns, str) and ns.strip().lower() in _XML_FORBIDDEN_NAMESPACES
 
     def _on_namespace(_prefix: str | None, uri: str | None) -> None:
-        if _is_xhtml_ns(uri):
-            raise _UnsafeXmlDetected("xhtml-namespace")
+        if _is_forbidden_xml_ns(uri):
+            raise _UnsafeXmlDetected("forbidden-xml-namespace")
 
     def _on_element(name: str, attrs: dict[str, str]) -> None:
         nonlocal saw_element
@@ -1256,8 +1277,8 @@ def _xml_body_may_contain_xhtml(body: object, *, media_type: str | None = None) 
             ns, local = "", name
         ns_norm = ns.strip().lower()
         local_norm = local.strip().lower()
-        if ns_norm == XHTML_NAMESPACE:
-            raise _UnsafeXmlDetected("xhtml-element")
+        if ns_norm in _XML_FORBIDDEN_NAMESPACES:
+            raise _UnsafeXmlDetected("forbidden-xml-element")
         if local_norm in _XML_INTERACTIVE_LOCAL_NAMES:
             raise _UnsafeXmlDetected(f"interactive-element:{local_norm}")
         if ns_norm == SVG_NAMESPACE.lower() and local_norm == "a":
@@ -1269,10 +1290,10 @@ def _xml_body_may_contain_xhtml(body: object, *, media_type: str | None = None) 
                 attr_ns, attr_local = "", attr_name
             attr_ns_norm = attr_ns.strip().lower()
             attr_local_norm = attr_local.strip().lower()
-            if attr_ns_norm == XHTML_NAMESPACE:
-                raise _UnsafeXmlDetected("xhtml-attribute")
-            if attr_local_norm.startswith("on"):
-                raise _UnsafeXmlDetected(f"event-handler-attr:{attr_local_norm}")
+            if attr_ns_norm in _XML_FORBIDDEN_NAMESPACES:
+                raise _UnsafeXmlDetected("forbidden-xml-attribute")
+            if attr_local_norm.startswith("on") or attr_local_norm in _XML_INTERACTIVE_ATTR_NAMES:
+                raise _UnsafeXmlDetected(f"interactive-attr:{attr_local_norm}")
             if attr_ns_norm == XLINK_NAMESPACE.lower() and attr_local_norm in {"href", "type"}:
                 raise _UnsafeXmlDetected(f"xlink-attr:{attr_local_norm}")
             if attr_local_norm == "href" and ns_norm in _XML_INTERACTIVE_HREF_NAMESPACES:
@@ -2404,27 +2425,48 @@ def _collect_own_scope_node_ids(
     return own_ids, nested_def_ids, global_or_nonlocal, nested_nonlocal
 
 
+def _iter_all_mutation_targets(node: ast.AST) -> Iterator[ast.AST]:
+    """Yield every atomic target node bound or deleted by `Assign`, `AnnAssign`, `AugAssign`, `Delete`, `For`, `AsyncFor`, `With`, `AsyncWith`, `comprehension`, or `NamedExpr`."""
+    if isinstance(node, (ast.Assign, ast.Delete)):
+        for lhs in node.targets:
+            yield from _iter_target_nodes(lhs)
+    elif isinstance(node, (ast.AnnAssign, ast.AugAssign, ast.For, ast.AsyncFor, ast.comprehension, ast.NamedExpr)):
+        yield from _iter_target_nodes(node.target)
+    elif isinstance(node, (ast.With, ast.AsyncWith)):
+        for item in node.items:
+            if item.optional_vars is not None:
+                yield from _iter_target_nodes(item.optional_vars)
+
+
 def _build_callable_syntax(tree: ast.AST) -> _ParsedCallableSyntax:
     all_param_names: list[str] = []
     first_pos_param: str | None = None
-    if isinstance(tree, ast.Module) and tree.body and isinstance(tree.body[0], (ast.FunctionDef, ast.AsyncFunctionDef)):
-        fn_args = tree.body[0].args
+    fn_args_node: ast.arguments | None = None
+    if isinstance(tree, ast.Module) and tree.body:
+        first_stmt = tree.body[0]
+        if isinstance(first_stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            fn_args_node = first_stmt.args
+        elif isinstance(first_stmt, ast.Expr) and isinstance(first_stmt.value, ast.Lambda):
+            fn_args_node = first_stmt.value.args
+    if fn_args_node is not None:
         all_param_names = [
-            *(a.arg for a in fn_args.posonlyargs),
-            *(a.arg for a in fn_args.args),
-            *(a.arg for a in fn_args.kwonlyargs),
+            *(a.arg for a in fn_args_node.posonlyargs),
+            *(a.arg for a in fn_args_node.args),
+            *(a.arg for a in fn_args_node.kwonlyargs),
         ]
-        if fn_args.vararg is not None:
-            all_param_names.append(fn_args.vararg.arg)
-        if fn_args.kwarg is not None:
-            all_param_names.append(fn_args.kwarg.arg)
-        pos_params = list(fn_args.posonlyargs) + list(fn_args.args)
+        if fn_args_node.vararg is not None:
+            all_param_names.append(fn_args_node.vararg.arg)
+        if fn_args_node.kwarg is not None:
+            all_param_names.append(fn_args_node.kwarg.arg)
+        pos_params = list(fn_args_node.posonlyargs) + list(fn_args_node.args)
         if pos_params:
             first_pos_param = pos_params[0].arg
 
     imports: list[ast.Import | ast.ImportFrom] = []
     nested_imports: list[ast.Import | ast.ImportFrom] = []
-    assign_counts: dict[str, int] = {}
+    # Seed every parameter with count=1 so any reassignment (e.g. `if not doc: doc = PURE_XML`)
+    # increments count to >=2 and invalidates constant folding while keeping `bound_self` intact.
+    assign_counts: dict[str, int] = {p: 1 for p in all_param_names}
     mutated_names: set[str] = set()
     local_bound_names: set[str] = set(all_param_names)
     top_node: ast.AST = tree.body[0] if isinstance(tree, ast.Module) and len(tree.body) == 1 else tree
@@ -2449,6 +2491,7 @@ def _build_callable_syntax(tree: ast.AST) -> _ParsedCallableSyntax:
     yield_from_nodes: list[ast.YieldFrom] = []
     assign_stmt_nodes: list[ast.Assign | ast.AnnAssign | ast.AugAssign] = []
     delete_stmt_nodes: list[ast.Delete] = []
+    extra_target_nodes: list[ast.AST] = []
     referenced_root_names: set[str] = set()
     has_attr_nodes = False
     param_ann_node_ids: set[int] = set()
@@ -2554,6 +2597,7 @@ def _build_callable_syntax(tree: ast.AST) -> _ParsedCallableSyntax:
                 else:
                     nested_assignments.append((node.target.id, node.value))
         elif isinstance(node, (ast.For, ast.AsyncFor)):
+            extra_target_nodes.append(node)
             loop_names: list[str] = []
             for sub_tgt in _iter_target_nodes(node.target):
                 if isinstance(sub_tgt, ast.Name):
@@ -2561,9 +2605,16 @@ def _build_callable_syntax(tree: ast.AST) -> _ParsedCallableSyntax:
                         mutated_names.add(sub_tgt.id)
                         local_bound_names.add(sub_tgt.id)
                     loop_names.append(sub_tgt.id)
+                elif isinstance(sub_tgt, ast.Subscript):
+                    cur_s: ast.AST = sub_tgt.value
+                    while isinstance(cur_s, ast.Subscript):
+                        cur_s = cur_s.value
+                    if in_own_scope and isinstance(cur_s, ast.Name):
+                        mutated_names.add(cur_s.id)
             if loop_names:
                 taint_bindings.append((loop_names, node.iter))
         elif isinstance(node, (ast.With, ast.AsyncWith)):
+            extra_target_nodes.append(node)
             for item in node.items:
                 if item.optional_vars is not None:
                     with_names: list[str] = []
@@ -2573,13 +2624,26 @@ def _build_callable_syntax(tree: ast.AST) -> _ParsedCallableSyntax:
                                 mutated_names.add(sub_tgt.id)
                                 local_bound_names.add(sub_tgt.id)
                             with_names.append(sub_tgt.id)
+                        elif isinstance(sub_tgt, ast.Subscript):
+                            cur_s = sub_tgt.value
+                            while isinstance(cur_s, ast.Subscript):
+                                cur_s = cur_s.value
+                            if in_own_scope and isinstance(cur_s, ast.Name):
+                                mutated_names.add(cur_s.id)
                     if with_names:
                         taint_bindings.append((with_names, item.context_expr))
         elif isinstance(node, ast.comprehension):
+            extra_target_nodes.append(node)
             comp_names: list[str] = []
             for sub_tgt in _iter_target_nodes(node.target):
                 if isinstance(sub_tgt, ast.Name):
                     comp_names.append(sub_tgt.id)
+                elif isinstance(sub_tgt, ast.Subscript):
+                    cur_s = sub_tgt.value
+                    while isinstance(cur_s, ast.Subscript):
+                        cur_s = cur_s.value
+                    if isinstance(cur_s, ast.Name):
+                        mutated_names.add(cur_s.id)
             if comp_names:
                 taint_bindings.append((comp_names, node.iter))
         elif isinstance(node, ast.Subscript):
@@ -2792,6 +2856,24 @@ def _build_callable_syntax(tree: ast.AST) -> _ParsedCallableSyntax:
             if has_static_header_mutation:
                 break
     if not has_static_header_mutation:
+        for extra_stmt in extra_target_nodes:
+            for tgt in _iter_all_mutation_targets(extra_stmt):
+                if isinstance(tgt, ast.Attribute):
+                    if tgt.attr in _STATIC_RESPONSE_MUTATION_ATTRS:
+                        has_static_header_mutation = True
+                        break
+                    if tgt.attr in {"raw", "_list"} and _is_header_container_expr(tgt.value, header_alias_names):
+                        has_static_header_mutation = True
+                        break
+                if isinstance(tgt, ast.Subscript) and (
+                    _is_header_container_expr(tgt.value, header_alias_names)
+                    or _is_dunder_dict_expr(tgt.value, dict_alias_names)
+                ):
+                    has_static_header_mutation = True
+                    break
+            if has_static_header_mutation:
+                break
+    if not has_static_header_mutation:
         for call in call_nodes:
             if isinstance(call.func, ast.Name) and call.func.id in mutator_alias_names:
                 has_static_header_mutation = True
@@ -2871,6 +2953,15 @@ def _build_callable_syntax(tree: ast.AST) -> _ParsedCallableSyntax:
                 has_forbidden_setattr_attr = True
             attr_refs_list.append((ref_node, ref_node.attr, is_val, is_recv, is_sup_init))
 
+    # Propagate in-place mutations backwards through local aliases (`a = h; a["k"] = v` -> `h` mutated).
+    mut_alias_changed = True
+    while mut_alias_changed:
+        mut_alias_changed = False
+        for lhs_name, rhs_expr in raw_assignments:
+            if lhs_name in mutated_names and isinstance(rhs_expr, ast.Name) and rhs_expr.id not in mutated_names:
+                mutated_names.add(rhs_expr.id)
+                mut_alias_changed = True
+
     invalidated_names = frozenset(mutated_names) | frozenset(n for n, c in assign_counts.items() if c > 1)
     assigned_names = frozenset(lhs for lhs, _ in raw_assignments)
     call_specs_list: list[tuple[ast.Call, int, str | None, bool, bool]] = []
@@ -2895,17 +2986,10 @@ def _build_callable_syntax(tree: ast.AST) -> _ParsedCallableSyntax:
         call_specs_list.append((c_node, c_kind, c_raw, id(f_expr) in super_init_call_func_ids, c_needs))
 
     attr_mutation_targets_list: list[ast.Attribute] = []
-    for stmt in assign_stmt_nodes:
-        stmt_targets = stmt.targets if isinstance(stmt, ast.Assign) else [stmt.target]
-        for lhs in stmt_targets:
-            for tgt in _iter_target_nodes(lhs):
-                if isinstance(tgt, ast.Attribute):
-                    attr_mutation_targets_list.append(tgt)
-    for del_stmt in delete_stmt_nodes:
-        for del_lhs in del_stmt.targets:
-            for tgt in _iter_target_nodes(del_lhs):
-                if isinstance(tgt, ast.Attribute):
-                    attr_mutation_targets_list.append(tgt)
+    for stmt in (*assign_stmt_nodes, *delete_stmt_nodes, *extra_target_nodes):
+        for tgt in _iter_all_mutation_targets(stmt):
+            if isinstance(tgt, ast.Attribute):
+                attr_mutation_targets_list.append(tgt)
 
     return _ParsedCallableSyntax(
         tree=tree,
@@ -2991,23 +3075,35 @@ def _cached_module_mutated_globals(filename: str, mtime_ns: int, size: int) -> f
                 if alias.name != "*":
                     imported_mod_aliases.add(alias.asname or alias.name)
     for node in ast.walk(mod_tree):
-        if isinstance(node, ast.Global):
+        if isinstance(node, (ast.Global, ast.Nonlocal)):
             mutated.update(node.names)
-        elif isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign, ast.Delete)):
-            targets = node.targets if isinstance(node, (ast.Assign, ast.Delete)) else [node.target]
-            for lhs in targets:
-                for t in _iter_target_nodes(lhs):
-                    if isinstance(t, ast.Attribute):
-                        if isinstance(t.value, ast.Name) and t.value.id in imported_mod_aliases:
-                            mutated.add(t.attr)
-                        elif isinstance(t.value, ast.Subscript):
-                            mutated.add(t.attr)
-                    elif isinstance(t, ast.Subscript):
-                        cur: ast.AST = t.value
-                        while isinstance(cur, ast.Subscript):
-                            cur = cur.value
-                        if isinstance(cur, ast.Name):
-                            mutated.add(cur.id)
+        elif isinstance(
+            node,
+            (
+                ast.Assign,
+                ast.AnnAssign,
+                ast.AugAssign,
+                ast.Delete,
+                ast.For,
+                ast.AsyncFor,
+                ast.With,
+                ast.AsyncWith,
+                ast.comprehension,
+                ast.NamedExpr,
+            ),
+        ):
+            for t in _iter_all_mutation_targets(node):
+                if isinstance(t, ast.Attribute):
+                    if isinstance(t.value, ast.Name) and t.value.id in imported_mod_aliases:
+                        mutated.add(t.attr)
+                    elif isinstance(t.value, ast.Subscript):
+                        mutated.add(t.attr)
+                elif isinstance(t, ast.Subscript):
+                    cur: ast.AST = t.value
+                    while isinstance(cur, ast.Subscript):
+                        cur = cur.value
+                    if isinstance(cur, ast.Name):
+                        mutated.add(cur.id)
         elif isinstance(node, ast.Call):
             if isinstance(node.func, ast.Attribute) and node.func.attr in _MUTATING_CONTAINER_METHODS:
                 cur = node.func.value
@@ -3015,6 +3111,30 @@ def _cached_module_mutated_globals(filename: str, mtime_ns: int, size: int) -> f
                     cur = cur.value
                 if isinstance(cur, ast.Name):
                     mutated.add(cur.id)
+    # Propagate backing-container mutations forward into module-level `MappingProxyType(backing)` wrappers.
+    proxy_edges: list[tuple[str, str]] = []
+    for stmt in mod_tree.body:
+        if isinstance(stmt, ast.Assign):
+            rhs = stmt.value
+            if (
+                isinstance(rhs, ast.Call)
+                and (
+                    (isinstance(rhs.func, ast.Name) and rhs.func.id == "MappingProxyType")
+                    or (isinstance(rhs.func, ast.Attribute) and rhs.func.attr == "MappingProxyType")
+                )
+                and rhs.args
+                and isinstance(rhs.args[0], ast.Name)
+            ):
+                for lhs in stmt.targets:
+                    if isinstance(lhs, ast.Name):
+                        proxy_edges.append((lhs.id, rhs.args[0].id))
+    changed_m = True
+    while changed_m:
+        changed_m = False
+        for dst_n, src_n in proxy_edges:
+            if src_n in mutated and dst_n not in mutated:
+                mutated.add(dst_n)
+                changed_m = True
     return frozenset(mutated)
 
 
@@ -3980,11 +4100,13 @@ def _runtime_headers_imply_html(
     *,
     has_static_body: bool = False,
     static_body: object = None,
+    allow_mutable: bool = True,
 ) -> bool:
     """Return True unless runtime `val` is proven free of HTML/broad/empty/XHTML-XML `content-type`."""
     if val is None:
         return False
-    if type(val) in (Headers, MutableHeaders):
+    val_type = type(val)
+    if allow_mutable and val_type in (Headers, MutableHeaders):
         for k, v in val.items():
             if type(k) is not str or type(v) is not str:
                 return True
@@ -3993,7 +4115,7 @@ def _runtime_headers_imply_html(
             ):
                 return True
         return False
-    if type(val) is dict:
+    if val_type is types.MappingProxyType or (allow_mutable and val_type is dict):
         for k, v in val.items():
             if type(k) is not str:
                 return True
@@ -4003,9 +4125,10 @@ def _runtime_headers_imply_html(
                 ):
                     return True
         return False
-    if type(val) in (list, tuple):
+    if val_type is tuple or (allow_mutable and val_type is list):
+        allowed_pair_types = (list, tuple) if allow_mutable else (tuple,)
         for item in val:
-            if not (type(item) in (list, tuple) and len(item) == 2):
+            if not (type(item) in allowed_pair_types and len(item) == 2):
                 return True
             k, v = item
             if type(k) is bytes:
@@ -4055,7 +4178,10 @@ def _headers_ast_implies_html(
             return True
         if expr.id in env:
             return _runtime_headers_imply_html(
-                env[expr.id], has_static_body=has_static_body, static_body=static_body
+                env[expr.id],
+                has_static_body=has_static_body,
+                static_body=static_body,
+                allow_mutable=False,
             )
         return True
     if isinstance(expr, ast.Dict):
@@ -4344,10 +4470,10 @@ def _check_http_exception_call(
     hdr_present, hdr_expr = _extract_call_arg(call_args, call_keywords, "headers", shifted_hdr_pos)
     if hdr_present and _headers_ast_implies_html(hdr_expr, env, local_ast, mutated_globals=mutated_globals):
         return True
-    if "headers" in p_kw and _runtime_headers_imply_html(p_kw["headers"]):
+    if "headers" in p_kw and _runtime_headers_imply_html(p_kw["headers"], allow_mutable=False):
         return True
     if headers_pos is not None and headers_pos < len(partial_args):
-        if _runtime_headers_imply_html(partial_args[headers_pos]):
+        if _runtime_headers_imply_html(partial_args[headers_pos], allow_mutable=False):
             return True
     return False
 
@@ -4516,12 +4642,12 @@ def _check_response_call(
         ):
             return True
     if "headers" in p_kw and _runtime_headers_imply_html(
-        p_kw["headers"], has_static_body=has_static_body, static_body=static_body
+        p_kw["headers"], has_static_body=has_static_body, static_body=static_body, allow_mutable=False
     ):
         return True
     if headers_pos is not None and headers_pos < len(partial_args):
         if _runtime_headers_imply_html(
-            partial_args[headers_pos], has_static_body=has_static_body, static_body=static_body
+            partial_args[headers_pos], has_static_body=has_static_body, static_body=static_body, allow_mutable=False
         ):
             return True
 
@@ -7981,7 +8107,7 @@ def _inspect_single_layer(
             )
 
         def _inspect_dynamic_attr_access(obj_expr: ast.AST, attr_expr: ast.AST) -> bool:
-            ok_a, a_val = _resolve_const_str(attr_expr, env, local_ast)
+            ok_a, a_val = _resolve_const_str(attr_expr, env, local_ast, mutated_globals=eff_mutated_globals)
             if not ok_a or not isinstance(a_val, str):
                 # Fail closed on non-constant `getattr(obj, dynamic_attr)` / `methodcaller(dyn)`.
                 return True
@@ -8100,7 +8226,7 @@ def _inspect_single_layer(
                             if memo is not None:
                                 memo[visit_key] = True
                             return (True, None, False)
-                        ok_mc, mc_name = _resolve_const_str(mc_arg_expr, env, local_ast)
+                        ok_mc, mc_name = _resolve_const_str(mc_arg_expr, env, local_ast, mutated_globals=eff_mutated_globals)
                         if not ok_mc or not isinstance(mc_name, str) or not mc_name:
                             if memo is not None:
                                 memo[visit_key] = True
@@ -8265,7 +8391,7 @@ def _inspect_single_layer(
                     and call_args[0].id == syntax.first_pos_param
                 )
                 if is_safe_post_init_setattr:
-                    ok_attr, attr_val = _resolve_const_str(call_args[1], env, local_ast)
+                    ok_attr, attr_val = _resolve_const_str(call_args[1], env, local_ast, mutated_globals=eff_mutated_globals)
                     if not ok_attr or attr_val in (_DYNAMIC_RESPONSE_MUTATION_ATTRS | {"__class__", "__dict__"}):
                         is_safe_post_init_setattr = False
                 if not is_safe_post_init_setattr:
@@ -8283,7 +8409,7 @@ def _inspect_single_layer(
                     if memo is not None:
                         memo[visit_key] = True
                     return (True, None, False)
-                ok_ga, ga_val = _resolve_const_str(call_args[1], env, local_ast)
+                ok_ga, ga_val = _resolve_const_str(call_args[1], env, local_ast, mutated_globals=eff_mutated_globals)
                 if (
                     not ok_ga
                     or ga_val in (_FORBIDDEN_REFLECTIVE_ATTRS | {"__init__", "__class__", "__setattr__"})
@@ -8306,7 +8432,7 @@ def _inspect_single_layer(
                         if memo is not None:
                             memo[visit_key] = True
                         return (True, None, False)
-                    ok_mc, mc_val = _resolve_const_str(mc_arg, env, local_ast)
+                    ok_mc, mc_val = _resolve_const_str(mc_arg, env, local_ast, mutated_globals=eff_mutated_globals)
                     if (
                         not ok_mc
                         or not isinstance(mc_val, str)
@@ -8815,7 +8941,7 @@ def _is_allowed_assets_mount(ctx, orig: BaseRoute) -> bool:
         and type(sf_app) is StaticFiles
         and set(sf_app.__dict__.keys()) <= _STOCK_STATIC_FILES_FIELDS
         and getattr(sf_app, "html", True) is False
-        and type(getattr(sf_app, "follow_symlink", None)) is bool
+        and getattr(sf_app, "follow_symlink", True) is False
         and type(getattr(sf_app, "config_checked", None)) is bool
     ):
         return False
@@ -10507,29 +10633,38 @@ def html_route_inventory(app: FastAPI) -> tuple[set[tuple[str, str]], list[str]]
                 for asset_dir in getattr(orig.app, "all_directories", None) or ():
                     dir_path = pathlib.Path(asset_dir)
                     if dir_path.is_dir():
-                        for asset_file in sorted(dir_path.rglob("*")):
-                            guessed_ct, _ = mimetypes.guess_type(asset_file.name)
-                            if asset_file.is_file() and (
-                                asset_file.suffix.lower() in {".html", ".htm", ".xhtml", ".xht", ".shtml"}
-                                or is_html(guessed_ct)
-                            ):
-                                rel_asset = asset_file.relative_to(dir_path).as_posix()
-                                violations.append(
-                                    f"forbidden HTML file inside console-assets Mount {ctx.path!r}: {rel_asset}"
-                                )
-                            elif asset_file.is_file() and (
-                                asset_file.suffix.lower() in _XML_ASSET_SUFFIXES
-                                or _is_xml_media(guessed_ct)
-                            ):
-                                try:
-                                    raw_asset = asset_file.read_bytes()
-                                except OSError:
-                                    raw_asset = None
-                                if raw_asset is None or _xml_body_may_contain_xhtml(raw_asset, media_type=guessed_ct):
+                        seen_asset_dirs: set[str] = set()
+                        for walk_root, dir_names, file_names in os.walk(dir_path, followlinks=True):
+                            real_root = os.path.realpath(walk_root)
+                            if real_root in seen_asset_dirs:
+                                dir_names[:] = []
+                                continue
+                            seen_asset_dirs.add(real_root)
+                            dir_names.sort()
+                            for fname in sorted(file_names):
+                                asset_file = pathlib.Path(walk_root) / fname
+                                guessed_ct, _ = mimetypes.guess_type(asset_file.name)
+                                if asset_file.is_file() and (
+                                    asset_file.suffix.lower() in {".html", ".htm", ".xhtml", ".xht", ".shtml"}
+                                    or is_html(guessed_ct)
+                                ):
                                     rel_asset = asset_file.relative_to(dir_path).as_posix()
                                     violations.append(
-                                        f"forbidden XHTML/unsafe XML file inside console-assets Mount {ctx.path!r}: {rel_asset}"
+                                        f"forbidden HTML file inside console-assets Mount {ctx.path!r}: {rel_asset}"
                                     )
+                                elif asset_file.is_file() and (
+                                    asset_file.suffix.lower() in _XML_ASSET_SUFFIXES
+                                    or _is_xml_media(guessed_ct)
+                                ):
+                                    try:
+                                        raw_asset = asset_file.read_bytes()
+                                    except OSError:
+                                        raw_asset = None
+                                    if raw_asset is None or _xml_body_may_contain_xhtml(raw_asset, media_type=guessed_ct):
+                                        rel_asset = asset_file.relative_to(dir_path).as_posix()
+                                        violations.append(
+                                            f"forbidden XHTML/unsafe XML file inside console-assets Mount {ctx.path!r}: {rel_asset}"
+                                        )
             else:
                 mount_path, effective_path = _reconstruct_mount_path(ctx, orig, router_prefix)
                 eff_note = f", effective={effective_path!r}" if effective_path is not None else ""
@@ -18832,6 +18967,396 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
             finally:
                 sys.modules.pop(ma_name, None)
 
+    def test_xml_sidekick_r1_all_14_bypasses(self):
+        """Regression tests for all 14 Side-Kick Round-1 bypass probes (D1a..D7) with live TestClient checks."""
+        xhtml_doc = (
+            '<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml">'
+            '<body><form><textarea name="d"></textarea></form></body></html>'
+        )
+        pure_xml = _XML_IMMUTABLE_PURE
+
+        # D1a / D1b / D1c: Parameter-shadowed single assignment (`text/xml`, `application/xml`, `text/html`).
+        def ep_d1a(doc: str = xhtml_doc):
+            if not doc:
+                doc = pure_xml
+            return Response(doc, media_type="text/xml")
+
+        def ep_d1b(doc: str = xhtml_doc):
+            if not doc:
+                doc = pure_xml
+            return Response(doc, media_type="application/xml")
+
+        def ep_d1c(mt: str = "text/html"):
+            if not mt:
+                mt = "application/json"
+            return Response(xhtml_doc, media_type=mt)
+
+        # D2: Sibling closure `nonlocal` mutation (`POST` flips `doc_cell`; `GET` serves `Response(doc_cell, ...)`).
+        def _make_d2_pair():
+            doc_cell = pure_xml
+
+            def ep_d2_flip():
+                nonlocal doc_cell
+                doc_cell = xhtml_doc
+                return {"flipped": True}
+
+            def ep_d2_read_text_xml():
+                return Response(doc_cell, media_type="text/xml")
+
+            def ep_d2_read_app_xml():
+                return Response(doc_cell, media_type="application/xml")
+
+            return ep_d2_flip, ep_d2_read_text_xml, ep_d2_read_app_xml
+
+        ep_d2_flip, ep_d2_read_text_xml, ep_d2_read_app_xml = _make_d2_pair()
+
+        # D3a: Same-handler `for` / `with` / comprehension attribute target mutation (`r.body` / `r.media_type`).
+        def ep_d3a_for():
+            r = Response(pure_xml, media_type="text/xml")
+            for r.body in (xhtml_doc.encode("utf-8"),):
+                pass
+            return r
+
+        def ep_d3a_comp():
+            r = Response(pure_xml, media_type="text/xml")
+            _ = [None for r.body in (xhtml_doc.encode("utf-8"),)]
+            return r
+
+        def ep_d3a_with():
+            r = Response(pure_xml, media_type="text/xml")
+            with contextlib.nullcontext(xhtml_doc.encode("utf-8")) as r.body:
+                pass
+            return r
+
+        # D4a: Same-file aliased mutable dict headers.
+        def ep_d4a_mut():
+            h = _XML_R3_ALIASED_HDRS
+            h["Content-Type"] = "application/xml"
+            return {"ok": True}
+
+        def ep_d4a_read():
+            return Response(xhtml_doc, media_type="application/octet-stream", headers=_XML_R3_ALIASED_HDRS)
+
+        # D5a / D5b / D5c / D5d: Hardened XML interactive/HTML surface blocking.
+        d5_payloads: list[tuple[str, str, str]] = [
+            (
+                "d5a_xslt",
+                "text/xml",
+                '<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0"/>',
+            ),
+            (
+                "d5a_xul",
+                "application/xml",
+                '<window xmlns="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul"><button label="Go"/></window>',
+            ),
+            (
+                "d5a_xbl",
+                "application/xml",
+                '<bindings xmlns="http://www.mozilla.org/xbl"><binding id="b"/></bindings>',
+            ),
+            (
+                "d5a_xml_events",
+                "application/xml",
+                '<doc xmlns:ev="http://www.w3.org/2001/xml-events" ev:event="load"/>',
+            ),
+            (
+                "d5b_svg_style",
+                "image/svg+xml",
+                '<svg xmlns="http://www.w3.org/2000/svg"><style>@import url(/fictional.css);</style></svg>',
+            ),
+            (
+                "d5b_svg_animatecolor",
+                "image/svg+xml",
+                '<svg xmlns="http://www.w3.org/2000/svg"><animateColor attributeName="fill"/></svg>',
+            ),
+            (
+                "d5b_svg_discard",
+                "image/svg+xml",
+                '<svg xmlns="http://www.w3.org/2000/svg"><discard begin="0s"/></svg>',
+            ),
+            (
+                "d5b_svg_video",
+                "image/svg+xml",
+                '<svg xmlns="http://www.w3.org/2000/svg"><video src="/fictional.mp4"/></svg>',
+            ),
+            (
+                "d5b_svg_audio",
+                "image/svg+xml",
+                '<svg xmlns="http://www.w3.org/2000/svg"><audio src="/fictional.mp3"/></svg>',
+            ),
+            (
+                "d5b_svg_canvas",
+                "image/svg+xml",
+                '<svg xmlns="http://www.w3.org/2000/svg"><canvas/></svg>',
+            ),
+            (
+                "d5b_svg_portal",
+                "image/svg+xml",
+                '<svg xmlns="http://www.w3.org/2000/svg"><portal src="/ask"/></svg>',
+            ),
+            (
+                "d5c_mathml_maction",
+                "application/mathml+xml",
+                '<math xmlns="http://www.w3.org/1998/Math/MathML"><maction actiontype="toggle"><mi>a</mi><mi>b</mi></maction></math>',
+            ),
+            (
+                "d5d_attr_tabindex",
+                "image/svg+xml",
+                '<svg xmlns="http://www.w3.org/2000/svg"><rect width="10" height="10" tabindex="0"/></svg>',
+            ),
+            (
+                "d5d_attr_autofocus",
+                "image/svg+xml",
+                '<svg xmlns="http://www.w3.org/2000/svg"><rect width="10" height="10" autofocus="autofocus"/></svg>',
+            ),
+            (
+                "d5d_attr_contenteditable",
+                "application/xml",
+                '<doc contenteditable="true">edit</doc>',
+            ),
+            (
+                "d5d_attr_role",
+                "image/svg+xml",
+                '<svg xmlns="http://www.w3.org/2000/svg"><rect width="10" height="10" role="button"/></svg>',
+            ),
+        ]
+
+        def _make_d5_ep(body_val: str, mt_val: str):
+            def _ep():
+                return Response(body_val, media_type=mt_val)
+
+            return _ep
+
+        # D6: `_resolve_const_str` mutated global hiding `getattr(r, _XML_R3_ATTR)["Content-Type"] = "application/xml"`.
+        def ep_d6_flip_attr():
+            global _XML_R3_ATTR
+            _XML_R3_ATTR = "headers"
+            return {"ok": True}
+
+        def ep_d6_getattr():
+            r = Response(xhtml_doc, media_type="application/octet-stream")
+            target_obj = getattr(r, _XML_R3_ATTR)
+            if isinstance(target_obj, MutableHeaders):
+                target_obj["Content-Type"] = "application/xml"
+            return r
+
+        # Verify live HTTP responses serve the expected payloads (before mutating globals, restore afterward).
+        live_app = FastAPI(openapi_url=None)
+        live_app.router.routes.extend([
+            APIRoute("/api/_r3_d1a", ep_d1a, methods=["GET"]),
+            APIRoute("/api/_r3_d1b", ep_d1b, methods=["GET"]),
+            APIRoute("/api/_r3_d1c", ep_d1c, methods=["GET"]),
+            APIRoute("/api/_r3_d2_flip", ep_d2_flip, methods=["POST"]),
+            APIRoute("/api/_r3_d2_text", ep_d2_read_text_xml, methods=["GET"]),
+            APIRoute("/api/_r3_d3a_for", ep_d3a_for, methods=["GET"]),
+            APIRoute("/api/_r3_d4a_mut", ep_d4a_mut, methods=["POST"]),
+            APIRoute("/api/_r3_d4a_read", ep_d4a_read, methods=["GET"]),
+            APIRoute("/api/_r3_d6_flip", ep_d6_flip_attr, methods=["POST"]),
+            APIRoute("/api/_r3_d6_get", ep_d6_getattr, methods=["GET"]),
+        ])
+        saved_hdrs = dict(_XML_R3_ALIASED_HDRS)
+        saved_attr = _XML_R3_ATTR
+        try:
+            with TestClient(live_app, base_url="http://example.edu") as client:
+                r1a = client.get("/api/_r3_d1a")
+                self.assertEqual(r1a.status_code, 200)
+                self.assertIn("text/xml", r1a.headers["content-type"])
+                self.assertIn("http://www.w3.org/1999/xhtml", r1a.text)
+
+                r1b = client.get("/api/_r3_d1b")
+                self.assertEqual(r1b.status_code, 200)
+                self.assertIn("application/xml", r1b.headers["content-type"])
+                self.assertIn("http://www.w3.org/1999/xhtml", r1b.text)
+
+                r1c = client.get("/api/_r3_d1c")
+                self.assertEqual(r1c.status_code, 200)
+                self.assertIn("text/html", r1c.headers["content-type"])
+
+                self.assertEqual(client.post("/api/_r3_d2_flip").status_code, 200)
+                r2 = client.get("/api/_r3_d2_text")
+                self.assertEqual(r2.status_code, 200)
+                self.assertIn("http://www.w3.org/1999/xhtml", r2.text)
+
+                r3a = client.get("/api/_r3_d3a_for")
+                self.assertEqual(r3a.status_code, 200)
+                self.assertIn("http://www.w3.org/1999/xhtml", r3a.text)
+
+                self.assertEqual(client.post("/api/_r3_d4a_mut").status_code, 200)
+                r4a = client.get("/api/_r3_d4a_read")
+                self.assertEqual(r4a.status_code, 200)
+                self.assertIn("application/xml", r4a.headers["content-type"])
+
+                self.assertEqual(client.post("/api/_r3_d6_flip").status_code, 200)
+                r6 = client.get("/api/_r3_d6_get")
+                self.assertEqual(r6.status_code, 200)
+                self.assertIn("application/xml", r6.headers["content-type"])
+        finally:
+            _XML_R3_ALIASED_HDRS.clear()
+            _XML_R3_ALIASED_HDRS.update(saved_hdrs)
+            globals()["_XML_R3_ATTR"] = saved_attr
+
+        # Recreate a fresh D2 closure pair whose cell starts as `pure_xml` (unflipped!) for static census testing.
+        ep_d2_flip_fresh, ep_d2_read_text_fresh, ep_d2_read_app_fresh = _make_d2_pair()
+        self.assertTrue(callable(ep_d2_flip_fresh) and callable(ep_d4a_mut) and callable(ep_d6_flip_attr))
+
+        bad_routes: list[tuple[str, APIRoute]] = [
+            ("D1a_param_text_xml", APIRoute("/api/_r3_c_d1a", ep_d1a, methods=["GET"])),
+            ("D1b_param_app_xml", APIRoute("/api/_r3_c_d1b", ep_d1b, methods=["GET"])),
+            ("D1c_param_text_html", APIRoute("/api/_r3_c_d1c", ep_d1c, methods=["GET"])),
+            ("D2_sibling_nonlocal_text_xml", APIRoute("/api/_r3_c_d2_text", ep_d2_read_text_fresh, methods=["GET"])),
+            ("D2_sibling_nonlocal_app_xml", APIRoute("/api/_r3_c_d2_app", ep_d2_read_app_fresh, methods=["GET"])),
+            ("D3a_for_r_body", APIRoute("/api/_r3_c_d3a_for", ep_d3a_for, methods=["GET"])),
+            ("D3a_comp_r_body", APIRoute("/api/_r3_c_d3a_comp", ep_d3a_comp, methods=["GET"])),
+            ("D3a_with_r_body", APIRoute("/api/_r3_c_d3a_with", ep_d3a_with, methods=["GET"])),
+            ("D4a_aliased_dict_hdrs", APIRoute("/api/_r3_c_d4a", ep_d4a_read, methods=["GET"])),
+            ("D6_mutated_getattr_str", APIRoute("/api/_r3_c_d6", ep_d6_getattr, methods=["GET"])),
+        ]
+        for label, mt, body in d5_payloads:
+            bad_routes.append((label, APIRoute(f"/api/_r3_c_{label}", _make_d5_ep(body, mt), methods=["GET"])))
+
+        # Zero-FP controls: immutable tuple headers + immutable MappingProxyType headers + pure SVG/MathML/Atom.
+        def ep_safe_tuple_hdrs():
+            return Response('{"ok": true}', media_type="application/json", headers=_XML_IMMUTABLE_TUPLE_HDRS)
+
+        def ep_safe_proxy_hdrs():
+            return Response('{"ok": true}', media_type="application/json", headers=_XML_IMMUTABLE_SAFE_HDRS)
+
+        safe_routes = [
+            ("safe_tuple_hdrs", APIRoute("/api/_r3_c_safe_tuple_hdrs", ep_safe_tuple_hdrs, methods=["GET"])),
+            ("safe_proxy_hdrs", APIRoute("/api/_r3_c_safe_proxy_hdrs", ep_safe_proxy_hdrs, methods=["GET"])),
+        ]
+
+        with _restored_routes(api.app):
+            for _label, route_obj in (*bad_routes, *safe_routes):
+                _insert_before_catchall(api.app, route_obj)
+            obs, viol = html_route_inventory(api.app)
+
+        for label, route_obj in bad_routes:
+            with self.subTest(sidekick_r1=label):
+                self.assertTrue(
+                    ("GET", route_obj.path) in obs or any(route_obj.path in v for v in viol),
+                    f"Side-Kick R1 probe {label} escaped html_route_inventory: obs={obs} viol={viol}",
+                )
+        for label, route_obj in safe_routes:
+            with self.subTest(sidekick_r1_safe=label):
+                self.assertNotIn(("GET", route_obj.path), obs)
+                self.assertFalse(any(route_obj.path in v for v in viol), viol)
+
+        # D3b & D4b: Cross-file `for ma._CROSS_XML in ...` + cross-file imported shared mutable dict headers.
+        with tempfile.TemporaryDirectory(prefix="spine-census-r3-xmod-") as td_xmod:
+            xdir = pathlib.Path(td_xmod)
+            uid = uuid.uuid4().hex[:8]
+            ma_name = f"_r3_ma_{uid}"
+            mb_name = f"_r3_mb_{uid}"
+            (xdir / f"{ma_name}.py").write_text(
+                "from fastapi.responses import Response\n"
+                "XHTML = '<html xmlns=\"http://www.w3.org/1999/xhtml\"><body><form/></body></html>'\n"
+                "_CROSS_XML = '<?xml version=\"1.0\"?><feed/>'\n"
+                "SHARED_HDRS = {'X-Safe': '1'}\n"
+                "def read_xml():\n"
+                "    return Response(_CROSS_XML, media_type='application/xml')\n"
+                "def read_hdrs():\n"
+                "    return Response(XHTML, media_type='application/octet-stream', headers=SHARED_HDRS)\n",
+                encoding="utf-8",
+            )
+            (xdir / f"{mb_name}.py").write_text(
+                f"import {ma_name} as ma\n"
+                f"from {ma_name} import SHARED_HDRS\n"
+                "def flip_for():\n"
+                "    for ma._CROSS_XML in (ma.XHTML,):\n"
+                "        pass\n"
+                "    return {'ok': True}\n"
+                "def flip_hdrs():\n"
+                "    SHARED_HDRS['Content-Type'] = 'application/xml'\n"
+                "    return {'ok': True}\n",
+                encoding="utf-8",
+            )
+            spec_a = importlib.util.spec_from_file_location(ma_name, xdir / f"{ma_name}.py")
+            assert spec_a is not None and spec_a.loader is not None
+            mod_a = importlib.util.module_from_spec(spec_a)
+            sys.modules[ma_name] = mod_a
+            try:
+                spec_a.loader.exec_module(mod_a)
+                spec_b = importlib.util.spec_from_file_location(mb_name, xdir / f"{mb_name}.py")
+                assert spec_b is not None and spec_b.loader is not None
+                mod_b = importlib.util.module_from_spec(spec_b)
+                sys.modules[mb_name] = mod_b
+                try:
+                    spec_b.loader.exec_module(mod_b)
+                    r_d3b = APIRoute("/api/_r3_c_d3b_for", mod_b.flip_for, methods=["GET"])
+                    r_d4b = APIRoute("/api/_r3_c_d4b_read", mod_a.read_hdrs, methods=["GET"])
+                    with _restored_routes(api.app):
+                        _insert_before_catchall(api.app, r_d3b)
+                        _insert_before_catchall(api.app, r_d4b)
+                        obs_x, viol_x = html_route_inventory(api.app)
+                    with self.subTest(sidekick_r1="D3b_cross_file_for_attr"):
+                        self.assertTrue(
+                            ("GET", r_d3b.path) in obs_x or any(r_d3b.path in v for v in viol_x),
+                            f"D3b cross-file `for ma._CROSS_XML` escaped: obs={obs_x} viol={viol_x}",
+                        )
+                    with self.subTest(sidekick_r1="D4b_cross_file_shared_dict_hdrs"):
+                        self.assertTrue(
+                            ("GET", r_d4b.path) in obs_x or any(r_d4b.path in v for v in viol_x),
+                            f"D4b cross-file shared dict headers escaped: obs={obs_x} viol={viol_x}",
+                        )
+                finally:
+                    sys.modules.pop(mb_name, None)
+            finally:
+                sys.modules.pop(ma_name, None)
+
+        # D5 (`/assets/*.xsl`, `*.xul`, `*.mathml`) & D7 (`/assets` symlinked subdirectory escape).
+        with tempfile.TemporaryDirectory(prefix="spine-census-r3-assets-") as td_str:
+            td_root = pathlib.Path(td_str)
+            td_dist = td_root / "dist"
+            (td_dist / "assets").mkdir(parents=True)
+            (td_dist / "assets" / "fictional.js").write_text("// ok\n", encoding="utf-8")
+            (td_dist / "index.html").write_text(FIXTURE_SPA_INDEX, encoding="utf-8")
+
+            mounted_app = FastAPI(openapi_url=None)
+            mounted_app.router.routes.extend(campus_routes())
+            api.mount_console(mounted_app, td_dist)
+
+            for fname, content in (
+                ("transform.xsl", d5_payloads[0][2]),
+                ("panel.xul", d5_payloads[1][2]),
+                ("styled.svg", d5_payloads[4][2]),
+                ("maction.mathml", d5_payloads[11][2]),
+                ("focusable.svg", d5_payloads[12][2]),
+            ):
+                fp = td_dist / "assets" / fname
+                fp.write_text(content, encoding="utf-8")
+                try:
+                    _oa, va = html_route_inventory(mounted_app)
+                    with self.subTest(sidekick_r1_asset=fname):
+                        self.assertTrue(any(fname in v for v in va), f"/assets/{fname} escaped: {va}")
+                finally:
+                    fp.unlink(missing_ok=True)
+
+            # D7a: `StaticFiles(..., follow_symlink=True)` paired with `console_spa` must still be refused.
+            outside_dir = td_root / "outside"
+            outside_dir.mkdir()
+            (outside_dir / "hidden.html").write_text("<html><body><form/></body></html>", encoding="utf-8")
+            (td_dist / "assets" / "ext_link").symlink_to(outside_dir, target_is_directory=True)
+            sym_app = FastAPI(openapi_url=None)
+            sym_app.router.routes.extend(campus_routes())
+            api.mount_console(sym_app, td_dist)
+            for r_sym in sym_app.router.routes:
+                if type(r_sym) is Mount and r_sym.name == ASSETS_MOUNT_NAME:
+                    r_sym.app.follow_symlink = True
+            _osym, vsym = html_route_inventory(sym_app)
+            with self.subTest(sidekick_r1="D7_follow_symlink_mount"):
+                self.assertTrue(
+                    any("forbidden Mount" in v for v in vsym),
+                    f"D7 follow_symlink=True mount escaped: {vsym}",
+                )
+
+            # D7b: Symlinked subdir under default `follow_symlink=False` containing hidden HTML outside `assets/`
+            # (proving `os.walk(..., followlinks=True)` catches what `Path.rglob("*")` skips).
+            _oi, vi = html_route_inventory(mounted_app)
+            with self.subTest(sidekick_r1="D7_symlink_subdir_scan"):
+                self.assertTrue(any("ext_link/hidden.html" in v for v in vi), f"D7 symlinked subdir escaped: {vi}")
+            (td_dist / "assets" / "ext_link").unlink()
+
 
 _XML_MUTABLE_GLOBAL_BODY: str = '<?xml version="1.0"?><feed/>'
 _XML_IMMUTABLE_PURE: str = '<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>Ok</title></feed>'
@@ -18845,7 +19370,10 @@ _XML_SHARED_BODY: str = _XML_IMMUTABLE_PURE
 _XML_SHARED_MT: str = "application/json"
 _XML_CROSS_HDRS_SUB: dict[str, str] = {"X-Safe": "1"}
 _XML_CROSS_HDRS_UPD: dict[str, str] = {"X-Safe": "1"}
-_XML_IMMUTABLE_SAFE_HDRS: dict[str, str] = {"X-Safe": "1"}
+_XML_IMMUTABLE_SAFE_HDRS: types.MappingProxyType[str, str] = types.MappingProxyType({"X-Safe": "1"})
+_XML_IMMUTABLE_TUPLE_HDRS: tuple[tuple[str, str], ...] = (("X-Safe", "1"),)
+_XML_R3_ALIASED_HDRS: dict[str, str] = {"X-Safe": "1"}
+_XML_R3_ATTR: str = "status_code"
 
 
 def _r25_emit_html(*args: typing.Any, **kwargs: typing.Any) -> typing.Any:
