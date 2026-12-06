@@ -136,6 +136,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import uuid
 
 from packages.spine.escalation import open_task
@@ -222,29 +223,36 @@ def unreadable_audience_kind(notice_id) -> str:
     return f"{UNREADABLE_AUDIENCE_KIND_PREFIX}{uuid.UUID(str(notice_id))}"
 
 
+#: PostgreSQL `uuid_in` syntax (excluding Python-only forms such as
+#: `urn:uuid:...`, nested `{{{...}}}`, and misplaced hyphens, which Python's
+#: `uuid.UUID()` normalizes away while PostgreSQL's raw `::uuid` cast rejects).
+_PG_UUID_RE = re.compile(
+    r"^(?:"
+    r"(?:[0-9a-fA-F]{32}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})"
+    r"|\{(?:[0-9a-fA-F]{32}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\}"
+    r")\Z"
+)
+
+
 def _parse_snapshot_id(snapshot_ref) -> str | None:
-    """Canonical UUID string for an approval artifact's `snapshot_id`, or None
-    when missing, non-string, or not a valid UUID."""
-    if not isinstance(snapshot_ref, str) or not snapshot_ref.strip():
+    """Validate that an approval artifact's `snapshot_id` is a PostgreSQL-
+    accepted UUID string and return it raw so PostgreSQL casts the exact
+    stored text, or None when missing, non-string, or malformed."""
+    if not isinstance(snapshot_ref, str) or not _PG_UUID_RE.match(snapshot_ref):
         return None
-    try:
-        return str(uuid.UUID(snapshot_ref))
-    except (ValueError, AttributeError, TypeError):
-        return None
+    return snapshot_ref
 
 
 def _validated_trace_reason_refs(
         traces, *, recipient_count: int) -> tuple[bool, list[list[str]]]:
     """Validate that a snapshot's `inclusion_traces` can be read by
     `send._signed_audience` and `restore_reach._high_need` without refusing or
-    silently dropping signed people. Returns `(readable, per_trace_refs)`."""
+    silently dropping signed people. Returns `(readable, per_trace_raw_refs)`."""
     if not isinstance(recipient_count, int) or isinstance(recipient_count, bool):
-        return False, []
-    if recipient_count < 0:
         return False, []
     if not isinstance(traces, list):
         return False, []
-    if recipient_count > 0 and not traces:
+    if len(traces) != recipient_count:
         return False, []
     per_trace: list[list[str]] = []
     for trace in traces:
@@ -257,12 +265,9 @@ def _validated_trace_reason_refs(
             return False, []
         refs: list[str] = []
         for ref in raw_refs:
-            if not isinstance(ref, str):
+            if not isinstance(ref, str) or not _PG_UUID_RE.match(ref):
                 return False, []
-            try:
-                refs.append(str(uuid.UUID(ref)))
-            except (ValueError, AttributeError, TypeError):
-                return False, []
+            refs.append(ref)
         per_trace.append(refs)
     return True, per_trace
 
@@ -285,14 +290,14 @@ def _signed_audience_readable(conn, cur, *, tenant_id: str,
             row = cur.fetchone()
             if row is None:
                 return False
-            snapshot_id = _parse_snapshot_id(row[0])
-            if snapshot_id is None:
+            snapshot_ref = _parse_snapshot_id(row[0])
+            if snapshot_ref is None:
                 return False
             cur.execute(
                 "SELECT inclusion_traces, recipient_count "
                 "FROM spine.impact_snapshots "
                 "WHERE tenant_id = %s AND snapshot_id = %s::uuid",
-                (tenant_id, snapshot_id))
+                (tenant_id, snapshot_ref))
             snap = cur.fetchone()
             if snap is None:
                 return False
@@ -305,15 +310,27 @@ def _signed_audience_readable(conn, cur, *, tenant_id: str,
                 return True
             all_refs = sorted({ref for refs in per_trace for ref in refs})
             cur.execute(
-                "SELECT membership_id::text FROM spine.memberships "
+                "SELECT membership_id::text, member_ref "
+                "FROM spine.memberships "
                 "WHERE tenant_id = %s AND membership_id = ANY(%s::uuid[]) "
                 "UNION "
-                "SELECT dep_id::text FROM spine.declared_dependencies "
+                "SELECT dep_id::text, member_ref "
+                "FROM spine.declared_dependencies "
                 "WHERE tenant_id = %s AND dep_id = ANY(%s::uuid[])",
                 (tenant_id, all_refs, tenant_id, all_refs))
-            resolved_refs = {r[0] for r in cur.fetchall()}
-            return all(any(ref in resolved_refs for ref in refs)
-                       for refs in per_trace)
+            ref_to_members: dict[str, set[str]] = {}
+            for ref_id, member_ref in cur.fetchall():
+                ref_to_members.setdefault(ref_id, set()).add(member_ref)
+            resolved_people: set[str] = set()
+            for refs in per_trace:
+                trace_people: set[str] = set()
+                for ref in refs:
+                    trace_people.update(
+                        ref_to_members.get(str(uuid.UUID(ref)), ()))
+                if len(trace_people) != 1:
+                    return False
+                resolved_people.update(trace_people)
+            return len(resolved_people) == recipient_count
     except Exception:
         if getattr(conn, "closed", False):
             raise

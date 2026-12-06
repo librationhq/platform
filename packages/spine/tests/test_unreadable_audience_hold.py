@@ -31,6 +31,8 @@ SNAPSHOT = "55555555-5555-4555-8555-555555555844"
 REF_A = "66666666-6666-4666-8666-666666666844"
 REF_B = "77777777-7777-4777-8777-777777777844"
 REF_C = "88888888-8888-4888-8888-888888888844"
+MEMBER_1 = "member-844-alpha"
+MEMBER_2 = "member-844-bravo"
 EXPIRY = datetime(2026, 8, 6, 14, 0, tzinfo=timezone.utc)
 
 
@@ -97,11 +99,15 @@ class _FakeConn:
 
 
 class UnreadableAudienceNamingTest(unittest.TestCase):
-    def test_kind_canonicalizes_notice_uuid_and_separates_notices(self):
+    def test_kind_canonicalizes_notice_uuid_and_pins_prefix(self):
+        self.assertEqual(
+            lifecycle.UNREADABLE_AUDIENCE_KIND_PREFIX,
+            "dispatch_expired_unreadable_audience:")
         k1 = lifecycle.unreadable_audience_kind(NOTICE.upper())
         k2 = lifecycle.unreadable_audience_kind(uuid.UUID(NOTICE))
         k3 = lifecycle.unreadable_audience_kind(NOTICE_2)
-        self.assertEqual(k1, f"{lifecycle.UNREADABLE_AUDIENCE_KIND_PREFIX}{NOTICE}")
+        self.assertEqual(
+            k1, f"dispatch_expired_unreadable_audience:{NOTICE}")
         self.assertEqual(k1, k2)
         self.assertNotEqual(k1, k3)
         self.assertIn(NOTICE, k1)
@@ -114,34 +120,67 @@ class UnreadableAudienceNamingTest(unittest.TestCase):
 
 
 class ParseSnapshotIdTest(unittest.TestCase):
-    def test_accepts_valid_uuid_forms(self):
-        self.assertEqual(lifecycle._parse_snapshot_id(SNAPSHOT), SNAPSHOT)
-        self.assertEqual(lifecycle._parse_snapshot_id(SNAPSHOT.upper()), SNAPSHOT)
-        self.assertEqual(
-            lifecycle._parse_snapshot_id(SNAPSHOT.replace("-", "")), SNAPSHOT)
+    def test_accepts_pg_uuid_forms_preserving_raw_string(self):
+        for raw in (
+            SNAPSHOT,
+            SNAPSHOT.upper(),
+            SNAPSHOT.replace("-", ""),
+            f"{{{SNAPSHOT}}}",
+            f"{{{SNAPSHOT.replace('-', '')}}}",
+        ):
+            with self.subTest(raw=raw):
+                self.assertEqual(lifecycle._parse_snapshot_id(raw), raw)
 
-    def test_rejects_missing_or_malformed_snapshot_ids(self):
-        for bad in (None, "", "   ", "ex1r2-not-a-snapshot", 123, True, {}, []):
+    def test_rejects_missing_malformed_or_python_only_uuid_forms(self):
+        for bad in (
+            None,
+            "",
+            "   ",
+            "ex1r2-not-a-snapshot",
+            f"urn:uuid:{SNAPSHOT}",
+            f"{{{{{{{SNAPSHOT}}}}}}}",
+            f"{{{SNAPSHOT}",
+            f"{SNAPSHOT}}}",
+            "55555555--5555-4555-8555-555555555844",
+            "55555555-55554555-8555-555555555844",
+            f"{SNAPSHOT}\n",
+            f" {SNAPSHOT} ",
+            123,
+            True,
+            {},
+            [],
+        ):
             with self.subTest(bad=bad):
                 self.assertIsNone(lifecycle._parse_snapshot_id(bad))
 
 
 class ValidatedTraceReasonRefsTest(unittest.TestCase):
-    def test_accepts_valid_traces_and_zero_recipient_empty_traces(self):
+    def test_accepts_valid_traces_preserving_raw_pg_uuids(self):
+        raw_upper = REF_A.upper()
+        raw_braced = f"{{{REF_B}}}"
+        raw_compact = REF_C.replace("-", "")
         ok, refs = lifecycle._validated_trace_reason_refs(
-            [{"reason_refs": [REF_A.upper()], "high_need": False},
-             {"reason_refs": [REF_B, REF_C], "high_need": True}],
+            [{"reason_refs": [raw_upper], "high_need": False},
+             {"reason_refs": [raw_braced, raw_compact], "high_need": True}],
             recipient_count=2)
         self.assertTrue(ok)
-        self.assertEqual(refs, [[REF_A], [REF_B, REF_C]])
+        self.assertEqual(refs, [[raw_upper], [raw_braced, raw_compact]])
 
         ok0, refs0 = lifecycle._validated_trace_reason_refs([], recipient_count=0)
         self.assertTrue(ok0)
         self.assertEqual(refs0, [])
 
-    def test_rejects_corrupt_count_or_container(self):
+    def test_rejects_corrupt_count_length_mismatch_or_container(self):
+        one = [{"reason_refs": [REF_A], "high_need": False}]
+        two = [
+            {"reason_refs": [REF_A], "high_need": False},
+            {"reason_refs": [REF_B], "high_need": True},
+        ]
         cases = [
             ([], 1),
+            (one, 3),   # truncated traces (len < recipient_count)
+            (two, 1),   # excess traces (len > recipient_count)
+            (one, 0),   # non-empty traces with zero recipient_count
             ([], -1),
             ([], True),
             ([], False),
@@ -175,7 +214,7 @@ class ValidatedTraceReasonRefsTest(unittest.TestCase):
                 self.assertFalse(ok)
                 self.assertEqual(refs, [])
 
-    def test_rejects_missing_empty_or_non_uuid_reason_refs(self):
+    def test_rejects_missing_empty_non_uuid_or_python_only_reason_refs(self):
         good = {"reason_refs": [REF_A], "high_need": False}
         bad_traces = (
             {"high_need": False},
@@ -184,6 +223,11 @@ class ValidatedTraceReasonRefsTest(unittest.TestCase):
             {"reason_refs": REF_A, "high_need": False},
             {"reason_refs": {REF_A: True}, "high_need": False},
             {"reason_refs": ["not-a-uuid"], "high_need": False},
+            {"reason_refs": [f"urn:uuid:{REF_B}"], "high_need": False},
+            {"reason_refs": [f"{{{{{{{REF_B}}}}}}}"], "high_need": False},
+            {"reason_refs": ["77777777--7777-4777-8777-777777777844"],
+             "high_need": False},
+            {"reason_refs": [f"{REF_B}\n"], "high_need": False},
             {"reason_refs": [123], "high_need": False},
             {"reason_refs": [None], "high_need": False},
             {"reason_refs": [REF_B, "bad-second"], "high_need": True},
@@ -204,6 +248,21 @@ class SignedAudienceReadableDbThinTest(unittest.TestCase):
                 conn, cur, tenant_id=TENANT, approval_id=approval_id)
         return result, conn
 
+    def _assert_tenant_scoped(self, sql, params):
+        if "spine.approvals" in sql:
+            self.assertIn("a.tenant_id = %s", sql)
+            self.assertEqual(params, (TENANT, APPROVAL))
+        elif "spine.impact_snapshots" in sql:
+            self.assertIn("tenant_id = %s", sql)
+            self.assertEqual(params[0], TENANT)
+        elif "spine.memberships" in sql:
+            self.assertEqual(sql.count("tenant_id = %s"), 2)
+            self.assertEqual(params[0], TENANT)
+            self.assertEqual(params[2], TENANT)
+            self.assertEqual(params[1], params[3])
+        else:
+            raise AssertionError(f"unexpected SQL: {sql}")
+
     def test_none_approval_id_returns_false_without_querying(self):
         ok, conn = self._run_check(lambda sql, p: None, approval_id=None)
         self.assertFalse(ok)
@@ -212,40 +271,79 @@ class SignedAudienceReadableDbThinTest(unittest.TestCase):
 
     def test_missing_approval_or_bad_snapshot_id_or_missing_snapshot(self):
         # Missing approval row
-        ok, conn = self._run_check(lambda sql, p: None)
+        def missing_approval(sql, params):
+            self._assert_tenant_scoped(sql, params)
+            return None
+
+        ok, conn = self._run_check(missing_approval)
         self.assertFalse(ok)
         self.assertEqual(conn.tx_entered, 1)
+        self.assertEqual(conn.tx_rolled_back, 0)
 
-        # Non-UUID snapshot_id in approval artifact
-        ok, _ = self._run_check(
-            lambda sql, p: ("ex1r2-not-a-snapshot",)
-            if "spine.approvals" in sql else None)
-        self.assertFalse(ok)
+        # Non-UUID and Python-only UUID forms in approval artifact
+        for bad_snap in (
+            "ex1r2-not-a-snapshot",
+            f"urn:uuid:{SNAPSHOT}",
+            f"{{{{{{{SNAPSHOT}}}}}}}",
+            "55555555--5555-4555-8555-555555555844",
+        ):
+            with self.subTest(bad_snap=bad_snap):
+                def bad_approval(sql, params, val=bad_snap):
+                    self._assert_tenant_scoped(sql, params)
+                    if "spine.approvals" in sql:
+                        return (val,)
+                    raise AssertionError(f"should not query snapshot: {sql}")
+
+                ok, bad_conn = self._run_check(bad_approval)
+                self.assertFalse(ok)
+                self.assertEqual(len(bad_conn.cursors[0].executed), 1)
+                self.assertEqual(bad_conn.tx_rolled_back, 0)
 
         # Valid UUID snapshot_id, missing snapshot row
-        ok, _ = self._run_check(
-            lambda sql, p: (SNAPSHOT,) if "spine.approvals" in sql else None)
-        self.assertFalse(ok)
-
-    def test_resolves_when_every_trace_has_at_least_one_resolved_ref(self):
-        traces = [
-            {"reason_refs": [REF_A, REF_B], "high_need": False},
-            {"reason_refs": [REF_C], "high_need": True},
-        ]
-
-        def responder(sql, params):
+        def missing_snap(sql, params):
+            self._assert_tenant_scoped(sql, params)
             if "spine.approvals" in sql:
                 return (SNAPSHOT,)
+            self.assertEqual(params, (TENANT, SNAPSHOT))
+            return None
+
+        ok, miss_conn = self._run_check(missing_snap)
+        self.assertFalse(ok)
+        self.assertEqual(len(miss_conn.cursors[0].executed), 2)
+        self.assertEqual(miss_conn.tx_rolled_back, 0)
+
+    def test_passes_raw_pg_uuids_and_resolves_distinct_people(self):
+        raw_snap = f"{{{SNAPSHOT.upper()}}}"
+        raw_ref_a = REF_A.upper()
+        raw_ref_b = f"{{{REF_B}}}"
+        raw_ref_c = REF_C.replace("-", "")
+        traces = [
+            {"reason_refs": [raw_ref_a, raw_ref_b], "high_need": False},
+            {"reason_refs": [raw_ref_c], "high_need": True},
+        ]
+        seen_params = {}
+
+        def responder(sql, params):
+            self._assert_tenant_scoped(sql, params)
+            if "spine.approvals" in sql:
+                return (raw_snap,)
             if "spine.impact_snapshots" in sql:
+                seen_params["snapshot"] = params[1]
                 return (traces, 2)
             if "spine.memberships" in sql:
-                # REF_A and REF_C resolve (REF_B missing, but trace 1 still resolves)
-                return ("many", [(REF_A,), (REF_C,)])
+                seen_params["refs"] = params[1]
+                # PG returns canonical id::text; REF_A resolves to MEMBER_1
+                # (REF_B missing, trace 1 still resolves to 1 person),
+                # REF_C resolves to MEMBER_2 -> 2 distinct people == count 2
+                return ("many", [(REF_A, MEMBER_1), (REF_C, MEMBER_2)])
             raise AssertionError(f"unexpected SQL: {sql}")
 
         ok, conn = self._run_check(responder)
         self.assertTrue(ok)
         self.assertEqual(conn.tx_entered, 1)
+        self.assertEqual(seen_params["snapshot"], raw_snap)
+        self.assertEqual(
+            seen_params["refs"], sorted({raw_ref_a, raw_ref_b, raw_ref_c}))
 
     def test_returns_false_when_any_trace_has_zero_resolved_refs(self):
         traces = [
@@ -254,21 +352,83 @@ class SignedAudienceReadableDbThinTest(unittest.TestCase):
         ]
 
         def responder(sql, params):
+            self._assert_tenant_scoped(sql, params)
             if "spine.approvals" in sql:
                 return (SNAPSHOT,)
             if "spine.impact_snapshots" in sql:
                 return (traces, 2)
             if "spine.memberships" in sql:
-                return ("many", [(REF_A,)])  # REF_B dangling!
+                return ("many", [(REF_A, MEMBER_1)])  # REF_B dangling
             raise AssertionError(f"unexpected SQL: {sql}")
 
-        ok, _ = self._run_check(responder)
+        ok, conn = self._run_check(responder)
         self.assertFalse(ok)
+        self.assertEqual(len(conn.cursors[0].executed), 3)
+        self.assertEqual(conn.tx_rolled_back, 0)
+
+    def test_returns_false_when_traces_collapse_onto_fewer_distinct_people(self):
+        cases = [
+            # Duplicate reason_ref across two traces
+            ("same_ref",
+             [{"reason_refs": [REF_A], "high_need": False},
+              {"reason_refs": [REF_A], "high_need": True}],
+             [(REF_A, MEMBER_1)]),
+            # Distinct reason_refs that belong to the same member_ref
+            ("two_refs_same_member",
+             [{"reason_refs": [REF_A], "high_need": False},
+              {"reason_refs": [REF_B], "high_need": True}],
+             [(REF_A, MEMBER_1), (REF_B, MEMBER_1)]),
+            # Single trace mixing two distinct people's reason_refs
+            ("single_trace_two_members",
+             [{"reason_refs": [REF_A, REF_B], "high_need": False}],
+             [(REF_A, MEMBER_1), (REF_B, MEMBER_2)]),
+            # Trace 1 mixes two people while trace 2 overlaps one (same total count!)
+            ("mixed_trace_plus_overlap",
+             [{"reason_refs": [REF_A, REF_B], "high_need": False},
+              {"reason_refs": [REF_A], "high_need": True}],
+             [(REF_A, MEMBER_1), (REF_B, MEMBER_2)]),
+            # Trace 1 mixes two people while trace 2 is dangling (same total count!)
+            ("mixed_trace_plus_dangling",
+             [{"reason_refs": [REF_A, REF_B], "high_need": False},
+              {"reason_refs": [REF_C], "high_need": True}],
+             [(REF_A, MEMBER_1), (REF_B, MEMBER_2)]),
+        ]
+        for label, traces, mirror_rows in cases:
+            with self.subTest(label=label):
+                def responder(sql, params, tr=traces, rows=mirror_rows):
+                    self._assert_tenant_scoped(sql, params)
+                    if "spine.approvals" in sql:
+                        return (SNAPSHOT,)
+                    if "spine.impact_snapshots" in sql:
+                        return (tr, len(tr))
+                    if "spine.memberships" in sql:
+                        return ("many", rows)
+                    raise AssertionError(f"unexpected SQL: {sql}")
+
+                ok, collapse_conn = self._run_check(responder)
+                self.assertFalse(ok)
+                self.assertEqual(len(collapse_conn.cursors[0].executed), 3)
+                self.assertEqual(collapse_conn.tx_rolled_back, 0)
+
+    def test_returns_false_when_traces_truncated_against_recipient_count(self):
+        def responder(sql, params):
+            self._assert_tenant_scoped(sql, params)
+            if "spine.approvals" in sql:
+                return (SNAPSHOT,)
+            if "spine.impact_snapshots" in sql:
+                return ([{"reason_refs": [REF_A], "high_need": False}], 3)
+            raise AssertionError(f"should not query mirror: {sql}")
+
+        ok, conn = self._run_check(responder)
+        self.assertFalse(ok)
+        self.assertEqual(len(conn.cursors[0].executed), 2)
+        self.assertEqual(conn.tx_rolled_back, 0)
 
     def test_zero_recipient_snapshot_is_readable_without_mirror_query(self):
         queries = []
 
         def responder(sql, params):
+            self._assert_tenant_scoped(sql, params)
             queries.append(sql)
             if "spine.approvals" in sql:
                 return (SNAPSHOT,)
@@ -276,12 +436,14 @@ class SignedAudienceReadableDbThinTest(unittest.TestCase):
                 return ([], 0)
             raise AssertionError(f"unexpected SQL: {sql}")
 
-        ok, _ = self._run_check(responder)
+        ok, zero_conn = self._run_check(responder)
         self.assertTrue(ok)
         self.assertEqual(len(queries), 2)
+        self.assertEqual(zero_conn.tx_rolled_back, 0)
 
     def test_sql_error_rolls_back_savepoint_and_returns_false_if_conn_alive(self):
         def responder(sql, params):
+            self._assert_tenant_scoped(sql, params)
             raise RuntimeError("malformed jsonb")
 
         ok, conn = self._run_check(responder, closed=False)
@@ -291,6 +453,7 @@ class SignedAudienceReadableDbThinTest(unittest.TestCase):
 
     def test_dead_connection_is_reraised_never_masked_as_unreadable(self):
         def responder(sql, params):
+            self._assert_tenant_scoped(sql, params)
             raise RuntimeError("server closed the connection unexpectedly")
 
         with self.assertRaises(RuntimeError):
