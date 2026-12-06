@@ -152,7 +152,7 @@ from packages.spine.tenancy import assert_session_tenant
 # `report_id`/`queued_report_id`/`overflow_id`/`appeal.report_id`,
 # `staging_id`/`quarantine.readmitted` (`event_staging`),
 # `event_id`/`quarantine.readmitted` (`events`), or `appeal_id` (`appeals`).
-_OPEN = """
+_OPEN = r"""
 SELECT q.quarantine_id, q.reason, q.created_at, q.staging_row
 FROM spine.staging_quarantine q
 WHERE q.tenant_id = %(t)s
@@ -166,13 +166,13 @@ WHERE q.tenant_id = %(t)s
             SELECT 1
             FROM unnest(c.implicated_refs) AS ref
             WHERE ref IS NOT NULL
-              AND lower(btrim(ref)) = ANY (%(seat_refs)s::text[])
+              AND lower(btrim(ref, E' \t\n\r\f\v')) = ANY (%(seat_refs)s::text[])
         )
         AND (
             c.card_id::text = ANY (ARRAY[
-                lower(btrim(q.staging_row->>'card_id')),
-                lower(btrim(q.staging_row->'payload'->>'card_id')),
-                lower(btrim(q.staging_row->'payload'->'appeal'->>'card_id'))
+                lower(btrim(q.staging_row->>'card_id', E' \t\n\r\f\v')),
+                lower(btrim(q.staging_row->'payload'->>'card_id', E' \t\n\r\f\v')),
+                lower(btrim(q.staging_row->'payload'->'appeal'->>'card_id', E' \t\n\r\f\v'))
             ])
             OR EXISTS (
                 SELECT 1
@@ -180,11 +180,11 @@ WHERE q.tenant_id = %(t)s
                 WHERE r.tenant_id = %(t)s
                   AND r.card_id = c.card_id
                   AND r.report_id::text = ANY (ARRAY[
-                      lower(btrim(q.staging_row->>'report_id')),
-                      lower(btrim(q.staging_row->>'overflow_id')),
-                      lower(btrim(q.staging_row->'payload'->>'report_id')),
-                      lower(btrim(q.staging_row->'payload'->>'queued_report_id')),
-                      lower(btrim(q.staging_row->'payload'->'appeal'->>'report_id'))
+                      lower(btrim(q.staging_row->>'report_id', E' \t\n\r\f\v')),
+                      lower(btrim(q.staging_row->>'overflow_id', E' \t\n\r\f\v')),
+                      lower(btrim(q.staging_row->'payload'->>'report_id', E' \t\n\r\f\v')),
+                      lower(btrim(q.staging_row->'payload'->>'queued_report_id', E' \t\n\r\f\v')),
+                      lower(btrim(q.staging_row->'payload'->'appeal'->>'report_id', E' \t\n\r\f\v'))
                   ])
             )
             OR EXISTS (
@@ -193,9 +193,9 @@ WHERE q.tenant_id = %(t)s
                 WHERE s.tenant_id = %(t)s
                   AND s.card_id = c.card_id
                   AND (
-                      s.staging_id::text = lower(btrim(q.staging_row->>'staging_id'))
+                      s.staging_id::text = lower(btrim(q.staging_row->>'staging_id', E' \t\n\r\f\v'))
                       OR (s.literal = 'quarantine.readmitted'
-                          AND lower(btrim(s.payload->>'quarantine_id'))
+                          AND lower(btrim(s.payload->>'quarantine_id', E' \t\n\r\f\v'))
                               = q.quarantine_id::text)
                   )
             )
@@ -206,11 +206,11 @@ WHERE q.tenant_id = %(t)s
                   AND e.card_id = c.card_id
                   AND (
                       e.event_id::text = ANY (ARRAY[
-                          lower(btrim(q.staging_row->>'event_id')),
-                          lower(btrim(q.staging_row->'payload'->>'event_id'))
+                          lower(btrim(q.staging_row->>'event_id', E' \t\n\r\f\v')),
+                          lower(btrim(q.staging_row->'payload'->>'event_id', E' \t\n\r\f\v'))
                       ])
                       OR (e.literal = 'quarantine.readmitted'
-                          AND lower(btrim(e.payload->>'quarantine_id'))
+                          AND lower(btrim(e.payload->>'quarantine_id', E' \t\n\r\f\v'))
                               = q.quarantine_id::text)
                   )
             )
@@ -220,8 +220,8 @@ WHERE q.tenant_id = %(t)s
                 WHERE a.tenant_id = %(t)s
                   AND a.card_id = c.card_id
                   AND a.appeal_id::text = ANY (ARRAY[
-                      lower(btrim(q.staging_row->>'appeal_id')),
-                      lower(btrim(q.staging_row->'payload'->>'appeal_id'))
+                      lower(btrim(q.staging_row->>'appeal_id', E' \t\n\r\f\v')),
+                      lower(btrim(q.staging_row->'payload'->>'appeal_id', E' \t\n\r\f\v'))
                   ])
             )
         )

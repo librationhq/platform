@@ -529,6 +529,129 @@ class QuarantineW63Live(unittest.TestCase):
         seen = {q["quarantine_id"] for q in r.json()["quarantined"]}
         self.assertIn(qid_t1, seen)
 
+    # ── 5 · NON-CANONICAL UUID SPELLINGS (32-HEX & BRACED) ──────────────
+    def test_non_canonical_uuid_quarantine_id_and_operator_ref(self):
+        """32-hex and braced UUID spellings for `quarantine_id` and
+        `operator_ref` must never bypass W6-3 `quarantine.readmitted` checks
+        or poison `quarantine.readmitted` payloads with non-canonical UUIDs."""
+        op_uuid = self._operator_uuid(IMPLICATED_SEAT)
+        card_id, _ = self._seed_card(implicated_refs=[IMPLICATED_SEAT])
+
+        # Scrubbed already-reconciled SMS row linked ONLY via
+        # `quarantine.readmitted` in `spine.event_staging`.
+        qid_scrubbed = self._insert_quarantine({
+            "source": INTAKE_SOURCE, "overflow_id": str(uuid.uuid4()),
+            "payload": {"source_channel": "member_sms"}},
+            reason="undrainable intake_overflow row: ValueError")
+        self._own(
+            "UPDATE spine.staging_quarantine SET reconciled_at = now(), "
+            "reconciled_by = %s, reconciled_reason = 'already handled' "
+            "WHERE tenant_id = %s AND quarantine_id = %s",
+            BYSTANDER_SEAT, T1, qid_scrubbed)
+        self._own(
+            "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) "
+            "VALUES (%s, %s, 'quarantine.readmitted', %s::jsonb)",
+            T1, card_id, json.dumps({
+                "quarantine_id": qid_scrubbed,
+                "readmitted_by": BYSTANDER_SEAT,
+                "_actor": {"type": "human", "ref": BYSTANDER_SEAT}}))
+
+        # 32-hex and braced quarantine_id -> uniform LookupError (NOT 409/ValueError)
+        for raw_qid in (qid_scrubbed.replace("-", ""),
+                        "{" + qid_scrubbed.upper() + "}"):
+            with self.subTest(raw_qid=raw_qid):
+                with self.assertRaises(LookupError):
+                    readmit_quarantined(
+                        self.app, tenant_id=T1, quarantine_id=raw_qid,
+                        operator_ref=IMPLICATED_SEAT,
+                        reason="non-canonical qid probe")
+
+        # 32-hex and braced operator_ref UUID -> hidden on read & LookupError on readmit
+        qid_open = self._insert_quarantine({
+            "staging_id": str(uuid.uuid4()), "card_id": card_id,
+            "literal": "report.received", "payload": {}})
+        for raw_op in (op_uuid.replace("-", ""),
+                       "{" + op_uuid.upper() + "}"):
+            with self.subTest(raw_op=raw_op):
+                seen = {
+                    q.quarantine_id
+                    for q in read_quarantine(
+                        self.app, tenant_id=T1, operator_ref=raw_op).quarantined
+                }
+                self.assertNotIn(qid_open, seen)
+                with self.assertRaises(LookupError):
+                    readmit_quarantined(
+                        self.app, tenant_id=T1, quarantine_id=qid_open,
+                        operator_ref=raw_op,
+                        reason="non-canonical operator_ref probe")
+
+        # Direct re-admission with 32-hex quarantine_id by bystander ->
+        # sealed `quarantine.readmitted` payload & return dict use canonical UUID.
+        qid_admit = self._insert_quarantine({
+            "source": INTAKE_SOURCE, "overflow_id": str(uuid.uuid4()),
+            "payload": {
+                "source_channel": "member_web",
+                "reporter_ref": "canonical-seal@example.edu",
+                "verification_tier": "unverified",
+                "content_text": f"Fictional canonical seal {uuid.uuid4().hex}.",
+                "provenance": {"source": "member_web", "chain": "direct"},
+            }},
+            reason="undrainable intake_overflow row: ValueError")
+        with mock.patch.dict(damper.ADMISSION,
+                             {"unverified_per_window": 10_000}):
+            out = readmit_quarantined(
+                self.app, tenant_id=T1,
+                quarantine_id=qid_admit.replace("-", ""),
+                operator_ref=BYSTANDER_SEAT,
+                reason="direct readmit with 32-hex id")
+        self.assertEqual(out["disposition"], "admitted")
+        self.assertEqual(out["quarantine_id"], qid_admit)
+        [(sealed_qid,)] = self._own(
+            "SELECT payload->>'quarantine_id' FROM spine.event_staging "
+            "WHERE tenant_id = %s AND card_id = %s "
+            "AND literal = 'quarantine.readmitted'",
+            T1, out["card_id"])
+        self.assertEqual(sealed_qid, qid_admit)
+
+    # ── 6 · TAB / NEWLINE PADDING IN IMPLICATED_REFS AND LINKAGE IDS ─────
+    def test_tab_and_newline_padded_implicated_refs_and_links(self):
+        """Tab/newline-padded `implicated_refs` and linkage IDs must be
+        stripped in SQL identically to Python `.strip()` (not only ASCII space)."""
+        card_id, report_id = self._seed_card(
+            implicated_refs=[f"\t{IMPLICATED_SEAT.upper()}\r\n"])
+        qid_card = self._insert_quarantine({
+            "staging_id": str(uuid.uuid4()),
+            "card_id": f"\t{card_id}\n",
+            "literal": "report.received", "payload": {}})
+        qid_report = self._insert_quarantine({
+            "source": INTAKE_SOURCE, "overflow_id": str(uuid.uuid4()),
+            "payload": {
+                "source_channel": "member_web",
+                "queued_report_id": f"\n\t{report_id}\r ",
+            }},
+            reason="undrainable intake_overflow row: ValueError")
+
+        self._sign_in(IMPLICATED_SEAT)
+        r_imp = self.client.get("/api/console/quarantine")
+        self.assertEqual(r_imp.status_code, 200, r_imp.text)
+        seen_imp = {q["quarantine_id"] for q in r_imp.json()["quarantined"]}
+        self.assertNotIn(qid_card, seen_imp)
+        self.assertNotIn(qid_report, seen_imp)
+
+        for qid in (qid_card, qid_report):
+            r = self.client.post(
+                f"/api/console/quarantine/{qid}/readmit",
+                json={"reason": "tab/newline probe"})
+            self.assertEqual(r.status_code, 404, r.text)
+            self.assertEqual(r.json(), {"detail": _FLAT_MISS_QUARANTINE})
+
+        self._sign_in(BYSTANDER_SEAT)
+        r_by = self.client.get("/api/console/quarantine")
+        self.assertEqual(r_by.status_code, 200, r_by.text)
+        seen_by = {q["quarantine_id"] for q in r_by.json()["quarantined"]}
+        self.assertIn(qid_card, seen_by)
+        self.assertIn(qid_report, seen_by)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -45,10 +45,12 @@ from packages.spine.api import console_api  # noqa: E402
 from packages.spine.api.app import app  # noqa: E402
 from packages.spine.api.session import (  # noqa: E402
     WitnessedOperator, require_operator)
+from packages.spine.console import quarantine_read  # noqa: E402
 from packages.spine.console.quarantine_read import (  # noqa: E402
     OpenQuarantine, read_quarantine)
+from packages.spine.intake import damper  # noqa: E402
 from packages.spine.intake.damper import (  # noqa: E402
-    INTAKE_SOURCE, readmit_quarantined)
+    INTAKE_SOURCE, readmit_quarantined, resolve_operator_refs)
 
 T1 = "00000000-0000-4000-8000-000000000001"
 OP_UUID = "00000000-0000-4000-8000-0000000000a1"
@@ -254,6 +256,10 @@ class QuarantineW63Contract(unittest.TestCase):
                 staging_row, created_at, reason, rec_at, rec_by = quarantine_row
                 if "reconciled_at, reconciled_by" in low and "staging_row" not in low:
                     return [(rec_at, rec_by)]
+                if "quarantine_id::text" in low:
+                    raw_qid = params[1] if isinstance(params, tuple) else params["qid"]
+                    canonical = str(uuid.UUID(str(raw_qid)))
+                    return [(canonical, staging_row, created_at, reason, rec_at, rec_by)]
                 return [(staging_row, created_at, reason, rec_at, rec_by)]
             if "from spine.cards" in low:
                 return list(linked_cards)
@@ -424,6 +430,158 @@ class QuarantineW63Contract(unittest.TestCase):
                 json={"reason": "fold event try"})
         self.assertEqual(r2.status_code, 409, r2.text)
         self.assertIn("not a queued report", r2.json()["detail"])
+
+    def test_readmit_canonicalizes_non_canonical_quarantine_id(self):
+        """Passing a 32-hex or braced UUID to `readmit_quarantined` must
+        still pass canonical lowercase hyphenated `qid_text` to the W6-3
+        card-lock query AND write canonical `quarantine_id` into both the
+        `quarantine.readmitted` event payload and return dict."""
+        canonical_qid = str(uuid.uuid4())
+        non_canonical = [
+            ("32_hex", canonical_qid.replace("-", "")),
+            ("braced_upper", "{" + canonical_qid.upper() + "}"),
+        ]
+
+        # (a) Reconciled row + implicated seat -> canonical qid_text + LookupError
+        for label, raw_qid in non_canonical:
+            with self.subTest(arm="reconciled_implicated", form=label):
+                conn, writes = self._make_readmit_conn(
+                    quarantine_row=(
+                        {"source": INTAKE_SOURCE,
+                         "overflow_id": str(uuid.uuid4()),
+                         "payload": {"source_channel": "member_sms"}},
+                        FIXED_NOW,
+                        "undrainable intake_overflow row: ValueError",
+                        FIXED_NOW,
+                        "ops-lead",
+                    ),
+                    linked_cards=[(CARD_ID, ["dean-rivera"])],
+                    operator_rows=[("dean-rivera", OP_UUID)],
+                )
+                with self.assertRaises(LookupError):
+                    readmit_quarantined(
+                        conn, tenant_id=T1, quarantine_id=raw_qid,
+                        operator_ref="dean-rivera",
+                        reason="testing canonical qid lookup")
+                self.assertEqual(writes, [])
+                card_stmts = [(s, p) for s, p in conn.executed
+                              if "from spine.cards" in s.lower()]
+                self.assertEqual(len(card_stmts), 1)
+                self.assertEqual(
+                    card_stmts[0][1]["qid_text"], canonical_qid,
+                    f"{label}: qid_text was not canonicalized before W6-3 lookup")
+
+        # (b) Valid open row + unimplicated seat -> canonical quarantine_id in
+        #     `quarantine.readmitted` staging payload AND return dict.
+        for label, raw_qid in non_canonical:
+            with self.subTest(arm="direct_readmit_seal", form=label):
+                staged_payloads: list[str] = []
+
+                def handler(sql, params):
+                    low = sql.lower()
+                    if "spine.current_tenant()" in low:
+                        return [(T1,)]
+                    if "from spine.operators" in low:
+                        return [("ops-lead", OTHER_UUID)]
+                    if "from spine.staging_quarantine" in low:
+                        raw = params[1]
+                        return [(str(uuid.UUID(str(raw))),
+                                 {"source": INTAKE_SOURCE,
+                                  "overflow_id": str(uuid.uuid4()),
+                                  "payload": {
+                                      "source_channel": "member_web",
+                                      "reporter_ref": "r-c@example.edu",
+                                      "verification_tier": "unverified",
+                                      "content_text": "Fictional stairs report.",
+                                      "provenance": {"source": "member_web",
+                                                     "chain": "direct",
+                                                     "time": FIXED_NOW.isoformat()},
+                                  }},
+                                 FIXED_NOW,
+                                 "undrainable intake_overflow row: ValueError",
+                                 None, None)]
+                    if "from spine.cards" in low:
+                        return []
+                    if low.strip().startswith("update spine.staging_quarantine"):
+                        return [(FIXED_NOW,)]
+                    if "insert into spine.event_staging" in low:
+                        staged_payloads.append(params[2])
+                        return []
+                    return []
+
+                conn = _RecordingConn(handler, autocommit=True)
+                fake_out = {
+                    "disposition": "admitted",
+                    "card_id": CARD_ID,
+                    "report_id": str(uuid.uuid4()),
+                }
+                with mock.patch.object(damper, "submit_report",
+                                       return_value=fake_out):
+                    out = readmit_quarantined(
+                        conn, tenant_id=T1, quarantine_id=raw_qid,
+                        operator_ref="ops-lead",
+                        reason="valid direct readmit")
+                self.assertEqual(out["quarantine_id"], canonical_qid)
+                self.assertEqual(len(staged_payloads), 1)
+                import json as _json
+                sealed = _json.loads(staged_payloads[0])
+                self.assertEqual(
+                    sealed["quarantine_id"], canonical_qid,
+                    f"{label}: quarantine.readmitted sealed non-canonical UUID")
+
+    def test_resolve_operator_refs_canonicalizes_non_canonical_uuid(self):
+        """32-hex and braced UUID operator_refs must include canonical
+        lowercase hyphenated UUID so `spine.operators` and `implicated_refs`
+        match uniformly."""
+        for label, raw_ref in (
+            ("32_hex", OP_UUID.replace("-", "")),
+            ("braced_upper", "{" + OP_UUID.upper() + "}"),
+        ):
+            with self.subTest(form=label):
+                seen_params: list = []
+
+                def handler(sql, params):
+                    if "from spine.operators" in sql.lower():
+                        seen_params.append(params)
+                        return [("dean-rivera", OP_UUID)]
+                    return []
+
+                conn = _RecordingConn(handler)
+                with conn.cursor() as cur:
+                    refs = resolve_operator_refs(
+                        cur, tenant_id=T1, operator_ref=raw_ref)
+                self.assertIn(OP_UUID.lower(), refs)
+                self.assertIn("dean-rivera", refs)
+                self.assertEqual(len(seen_params), 1)
+                rs = seen_params[0].get("rs")
+                self.assertIsNotNone(
+                    rs, "resolve_operator_refs did not pass candidate ref list")
+                self.assertIn(OP_UUID.lower(), rs)
+
+    def test_sql_btrim_strips_all_ascii_whitespace_not_only_space(self):
+        """PostgreSQL 1-arg `btrim(x)` strips only ASCII 0x20, disagreeing
+        with Python `.strip()` on tabs/newlines; every `btrim(` in W6-3 SQL
+        must strip `E' \\t\\n\\r\\f\\v'`."""
+        import re
+        expected_chars = r"E' \t\n\r\f\v'"
+        sql_blocks = [
+            ("quarantine_read._OPEN", quarantine_read._OPEN),
+            ("damper._LOCK_LINKED_CARDS_SQL", damper._LOCK_LINKED_CARDS_SQL),
+        ]
+        # Capture resolve_operator_refs SQL as well
+        conn = _RecordingConn(lambda sql, params: [])
+        with conn.cursor() as cur:
+            resolve_operator_refs(cur, tenant_id=T1, operator_ref="dean-rivera")
+        sql_blocks.append(("damper.resolve_operator_refs", conn.executed[0][0]))
+
+        for name, sql in sql_blocks:
+            with self.subTest(sql=name):
+                calls = re.findall(r"btrim\([^)]*\)", sql)
+                self.assertTrue(calls, f"{name}: expected btrim() calls")
+                for call in calls:
+                    self.assertIn(
+                        expected_chars, call,
+                        f"{name}: 1-arg or incomplete btrim() call {call!r}")
 
 
 if __name__ == "__main__":

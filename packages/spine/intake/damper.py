@@ -1382,23 +1382,31 @@ def resolve_operator_refs(cur, *, tenant_id: str,
     """Canonical lowercase-trimmed refs for one operator in this tenant.
 
     One home (shared with `console/quarantine_read.py`) for W6-3
-    `implicated_refs` matching: includes the supplied ref itself plus, when it
+    `implicated_refs` matching: includes the supplied ref itself (plus its
+    canonical lowercase hyphenated UUID when `operator_ref` parses as a
+    non-canonical UUID spelling such as 32-hex or `{braced}`), and when it
     matches a directory row in `spine.operators` (by handle or operator_id,
     case-insensitively, scoped to `tenant_id`), both that row's handle and UUID
-    string so a W6-3 `implicated_refs` entry spelled in either form or with
-    case/whitespace differences matches uniformly.
+    string so a W6-3 `implicated_refs` entry spelled in any form matches
+    uniformly.
     """
-    norm = operator_ref.strip().lower()
+    stripped = operator_ref.strip()
+    norm = stripped.lower()
     if not norm:
         return []
+    candidates = {norm}
+    try:
+        candidates.add(str(uuid.UUID(stripped)))
+    except (ValueError, AttributeError):
+        pass
     cur.execute(
-        "SELECT handle, operator_id::text FROM spine.operators "
-        "WHERE tenant_id = %(t)s "
-        "  AND (lower(btrim(handle)) = %(r)s "
-        "       OR lower(operator_id::text) = %(r)s)",
-        {"t": tenant_id, "r": norm},
+        r"SELECT handle, operator_id::text FROM spine.operators "
+        r"WHERE tenant_id = %(t)s "
+        r"  AND (lower(btrim(handle, E' \t\n\r\f\v')) = ANY (%(rs)s::text[]) "
+        r"       OR lower(operator_id::text) = ANY (%(rs)s::text[]))",
+        {"t": tenant_id, "rs": sorted(candidates)},
     )
-    refs = {norm}
+    refs = set(candidates)
     for handle, operator_id in cur.fetchall():
         if isinstance(handle, str) and handle.strip():
             refs.add(handle.strip().lower())
@@ -1420,7 +1428,13 @@ def _extract_quarantine_links(staging_row) -> dict[str, str | None]:
 
     def _s(mapping: dict, key: str) -> str | None:
         v = mapping.get(key)
-        return v.strip().lower() if isinstance(v, str) and v.strip() else None
+        if not isinstance(v, str) or not v.strip():
+            return None
+        s = v.strip()
+        try:
+            return str(uuid.UUID(s))
+        except ValueError:
+            return s.lower()
 
     return {
         "q_card_id": _s(row, "card_id"),
@@ -1447,7 +1461,7 @@ def _extract_quarantine_links(staging_row) -> dict[str, str | None]:
 #      the newly committed `implicated_refs` after waiting on the card lock);
 #   2. an implicated operator receives the exact same `LookupError` (HTTP 404)
 #      as for a nonexistent row, eliminating every 409 existence oracle.
-_LOCK_LINKED_CARDS_SQL = """
+_LOCK_LINKED_CARDS_SQL = r"""
 SELECT c.card_id, c.implicated_refs
 FROM spine.cards c
 WHERE c.tenant_id = %(t)s
@@ -1478,7 +1492,7 @@ WHERE c.tenant_id = %(t)s
             AND (
                 s.staging_id::text = %(q_staging_id)s::text
                 OR (s.literal = 'quarantine.readmitted'
-                    AND lower(btrim(s.payload->>'quarantine_id'))
+                    AND lower(btrim(s.payload->>'quarantine_id', E' \t\n\r\f\v'))
                         = %(qid_text)s::text)
             )
       )
@@ -1493,7 +1507,7 @@ WHERE c.tenant_id = %(t)s
                     %(p_event_id)s::text
                 ])
                 OR (e.literal = 'quarantine.readmitted'
-                    AND lower(btrim(e.payload->>'quarantine_id'))
+                    AND lower(btrim(e.payload->>'quarantine_id', E' \t\n\r\f\v'))
                         = %(qid_text)s::text)
             )
       )
@@ -1684,8 +1698,8 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
             # committed `staging_row` and `reconciled_at` before running any
             # write or conflict check.
             cur.execute(
-                "SELECT staging_row, created_at, reason, reconciled_at, "
-                "reconciled_by FROM spine.staging_quarantine "
+                "SELECT quarantine_id::text, staging_row, created_at, reason, "
+                "reconciled_at, reconciled_by FROM spine.staging_quarantine "
                 "WHERE tenant_id = %s AND quarantine_id = %s FOR UPDATE",
                 (tenant_id, quarantine_id))
             qrow = cur.fetchone()
@@ -1693,7 +1707,7 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
                 raise LookupError(
                     f"no quarantined row {quarantine_id!r} is readable in "
                     "this tenant")
-            (staging_row, quarantined_at, destroyed_reason,
+            (canonical_qid, staging_row, quarantined_at, destroyed_reason,
              reconciled_at, reconciled_by) = qrow
             # W6-3 EXISTENCE-SCOPING BEFORE ANY 409 BRANCH OR MUTATION (#2108).
             # Lock every linked card row (`ORDER BY c.card_id FOR UPDATE OF c`)
@@ -1706,17 +1720,26 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
             cur.execute(
                 _LOCK_LINKED_CARDS_SQL,
                 {"t": tenant_id,
-                 "qid_text": str(quarantine_id).strip().lower(),
+                 "qid_text": canonical_qid,
                  **links},
             )
             for _card_id, implicated_refs in cur.fetchall():
-                if implicated_refs and any(
-                    isinstance(ref, str) and ref.strip().lower() in seat_refs
-                    for ref in implicated_refs
-                ):
-                    raise LookupError(
-                        f"no quarantined row {quarantine_id!r} is readable in "
-                        "this tenant")
+                if not implicated_refs:
+                    continue
+                for ref in implicated_refs:
+                    if not isinstance(ref, str):
+                        continue
+                    stripped_ref = ref.strip()
+                    matched = stripped_ref.lower() in seat_refs
+                    if not matched and stripped_ref:
+                        try:
+                            matched = str(uuid.UUID(stripped_ref)) in seat_refs
+                        except ValueError:
+                            matched = False
+                    if matched:
+                        raise LookupError(
+                            f"no quarantined row {quarantine_id!r} is readable "
+                            "in this tenant")
             if reconciled_at is not None:
                 raise ValueError(
                     f"quarantined row {quarantine_id!r} was already "
@@ -1841,7 +1864,7 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
                     "literal, payload) "
                     "VALUES (%s,%s,'quarantine.readmitted',%s)",
                     (tenant_id, card_id, json.dumps({
-                        "quarantine_id": str(quarantine_id),
+                        "quarantine_id": canonical_qid,
                         "quarantined_at": quarantined_at.isoformat(),
                         # THE MACHINE'S OWN RECORDED SENTENCE, carried
                         # through unchanged (0095's move): the chain holds
@@ -1859,7 +1882,7 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
                         "_actor": {"type": "human",
                                    "ref": operator_ref.strip()},
                     })))
-    return {"quarantine_id": str(quarantine_id),
+    return {"quarantine_id": canonical_qid,
             "readmitted_by": operator_ref.strip(),
             "readmitted_at": reconciled_at.isoformat(), **out}
 
