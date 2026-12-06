@@ -50,10 +50,13 @@ METADATA_CONTAINERS = ("message", "metadata", "turn_metadata", "harness_metadata
 MODEL_KEYS = ("served_model", "model")
 
 _MODEL_ID_RE = re.compile(r"\A[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}\Z", re.ASCII)
+_SEGMENT_RE = re.compile(r"\A[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?\Z", re.ASCII)
+_TAG_RE = re.compile(r"\A[A-Za-z0-9][A-Za-z0-9._-]*\Z", re.ASCII)
 _ASCII_LETTER_RE = re.compile(r"[A-Za-z]", re.ASCII)
 _VERSION_TOKEN_RE = re.compile(r"\A(?:\d|[vr]\d)", re.ASCII)
 _TRAILING_VERSION_RE = re.compile(r"\d+(?:\.\d+)*\Z", re.ASCII)
 _VERDICT_MODEL_LINE_RE = re.compile(r"\A[ \t]*served[-_ ]model[ \t]*:[ \t]*(.*)\Z", re.IGNORECASE | re.ASCII)
+_VERDICT_BOUNDARY_RE = re.compile(r"\A(?:```|~~~|#|FINDING\b)", re.ASCII)
 
 _TIER_TOKENS = frozenset({
     "mini",
@@ -81,7 +84,21 @@ _TIER_TOKENS = frozenset({
     "thinking",
     "reasoning",
     "high",
+    "xhigh",
     "low",
+    "opus",
+    "sonnet",
+    "haiku",
+    "coder",
+    "codex",
+    "vision",
+    "instant",
+    "realtime",
+    "audio",
+    "embed",
+    "distill",
+    "air",
+    "spark",
 })
 
 _IO_ERROR_CODES = frozenset({
@@ -155,35 +172,64 @@ class VerificationResult:
 
 def is_valid_model_id(value: object) -> bool:
     """Return True iff `value` is a strict, single-token ASCII served-model identifier."""
-    return (
-        type(value) is str
-        and bool(_MODEL_ID_RE.fullmatch(value))
-        and bool(_ASCII_LETTER_RE.search(value))
-    )
+    if type(value) is not str or not _MODEL_ID_RE.fullmatch(value):
+        return False
+    if ":" in value:
+        head, tag = value.split(":", 1)
+        if not _TAG_RE.fullmatch(tag):
+            return False
+    else:
+        head = value
+    segments = head.split("/")
+    if not all(_SEGMENT_RE.fullmatch(seg) for seg in segments):
+        return False
+    return bool(_ASCII_LETTER_RE.search(segments[-1]))
 
 
 def model_family(model_id: str) -> str:
-    """Derive a deterministic, vendor-agnostic model family identifier from `model_id`."""
+    """Derive a deterministic model family identifier from `model_id`."""
     if not is_valid_model_id(model_id):
         raise ValueError("invalid model identifier")
     normalized = model_id.lower()
-    if "/" in normalized:
-        normalized = normalized.rsplit("/", 1)[1]
     if ":" in normalized:
         normalized = normalized.split(":", 1)[0]
-    tokens = [tok for tok in re.split(r"[-_]+", normalized) if tok]
+    if "/" in normalized:
+        normalized = normalized.rsplit("/", 1)[1]
+    parts = re.split(r"([-_])", normalized, maxsplit=1)
+    head = parts[0]
+    tail = "".join(parts[1:])
+    if "." in head:
+        dot_parts = head.split(".")
+        prefix_end = len(dot_parts)
+        for idx, part in enumerate(dot_parts):
+            if _VERSION_TOKEN_RE.match(part):
+                prefix_end = idx
+                break
+        if prefix_end >= 2:
+            head = ".".join(dot_parts[prefix_end - 1:])
+            normalized = head + tail
+    tokens = [tok for tok in re.split(r"[-_.]+", normalized) if tok]
     if not tokens:
         raise ValueError("cannot derive model family")
+    seen_alpha = bool(_ASCII_LETTER_RE.search(tokens[0]))
     for idx in range(1, len(tokens)):
-        if _VERSION_TOKEN_RE.match(tokens[idx]):
+        if seen_alpha and _VERSION_TOKEN_RE.match(tokens[idx]):
             tokens = tokens[:idx]
             break
-    while len(tokens) > 1 and tokens[-1] in _TIER_TOKENS:
-        tokens.pop()
-    stripped = _TRAILING_VERSION_RE.sub("", tokens[-1])
-    if stripped != tokens[-1] and sum(ch.isalpha() for ch in stripped) >= 2:
-        tokens[-1] = stripped
-    return "-".join(tokens)
+        if _ASCII_LETTER_RE.search(tokens[idx]):
+            seen_alpha = True
+    while True:
+        stripped = _TRAILING_VERSION_RE.sub("", tokens[-1])
+        if stripped != tokens[-1] and sum(ch.isalpha() for ch in stripped) >= 2:
+            tokens[-1] = stripped
+        if len(tokens) > 1 and tokens[-1] in _TIER_TOKENS:
+            tokens.pop()
+            continue
+        break
+    family = "-".join(tokens)
+    if not _ASCII_LETTER_RE.search(family):
+        raise ValueError("cannot derive model family")
+    return family
 
 
 def _split_lines_strict(text: str) -> list[str]:
@@ -213,9 +259,11 @@ def _read_regular_utf8_file(path: str | os.PathLike[str], max_bytes: int) -> str
     """Open a regular non-symlink file atomically, enforce a strict byte bound, and decode strict UTF-8."""
     if type(max_bytes) is not int or max_bytes <= 0:
         raise AttestationError("invalid_argument", "max_bytes must be a positive integer", EXIT_IO_ERROR)
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
     try:
         fd = os.open(path, flags)
+    except (ValueError, TypeError):
+        raise AttestationError("invalid_argument", "input path is invalid", EXIT_IO_ERROR) from None
     except OSError as exc:
         if exc.errno == errno.ELOOP:
             raise AttestationError("symlink_refused", "refusing symbolic link input", EXIT_IO_ERROR) from None
@@ -270,6 +318,9 @@ def parse_verdict_text(text: str) -> tuple[str, str]:
     verdict = first[9:]
     matches: list[str] = []
     for line in lines[1:]:
+        stripped = line.strip()
+        if not stripped or _VERDICT_BOUNDARY_RE.match(stripped):
+            break
         m = _VERDICT_MODEL_LINE_RE.match(line)
         if m is not None:
             matches.append(m.group(1))
@@ -319,7 +370,7 @@ def parse_transcript_lines(lines: Iterable[str]) -> tuple[list[str], int, int]:
                 f"duplicate JSON key at line {lineno}",
                 EXIT_IO_ERROR,
             ) from None
-        except ValueError:
+        except (ValueError, RecursionError):
             raise AttestationError(
                 "malformed_json",
                 f"malformed JSON at line {lineno}",
@@ -354,9 +405,11 @@ def parse_transcript_lines(lines: Iterable[str]) -> tuple[list[str], int, int]:
                     )
                 containers.append((key, val))
 
-        if "payload" in record and record["payload"] is not None:
+        payload_obj: dict[str, object] | None = None
+        if has_type and "payload" in record and record["payload"] is not None:
             payload = record["payload"]
             if isinstance(payload, dict):
+                payload_obj = payload
                 containers.append(("payload", payload))
             elif rec_type in ("turn_context", "session_meta"):
                 raise AttestationError(
@@ -365,12 +418,26 @@ def parse_transcript_lines(lines: Iterable[str]) -> tuple[list[str], int, int]:
                     EXIT_IO_ERROR,
                 )
 
+        if payload_obj is not None and "type" in payload_obj:
+            p_type = payload_obj["type"]
+            allowed_payload = (
+                (isinstance(p_type, str) and p_type in TRUSTED_RECORD_TYPES)
+                or (p_type == "message" and payload_obj.get("role") == "assistant")
+            )
+            if not allowed_payload:
+                if rec_type == "assistant":
+                    raise AttestationError(
+                        "invalid_record_structure",
+                        f"untrusted payload type in assistant record at line {lineno}",
+                        EXIT_IO_ERROR,
+                    )
+                continue
+
         non_assistant_role = False
-        for container_name in ("record", "message", "payload"):
-            for name, obj in containers:
-                if name == container_name and "role" in obj:
-                    if obj["role"] != "assistant":
-                        non_assistant_role = True
+        for _name, obj in containers:
+            if "role" in obj and obj["role"] != "assistant":
+                non_assistant_role = True
+                break
         if non_assistant_role:
             if rec_type == "assistant":
                 raise AttestationError(
@@ -457,14 +524,11 @@ def verify_transcript(
         return _failure_result(
             error_code="invalid_argument",
             reason="verdict_path and verdict_text are mutually exclusive",
-            expected_model=expected_model,
-            maker_model=maker_model,
         )
     if expected_model is not None and not is_valid_model_id(expected_model):
         return _failure_result(
             error_code="invalid_expected_model",
             reason="expected_model is not a valid model identifier",
-            maker_model=maker_model,
         )
     maker_fam: str | None = None
     if maker_model is not None:
@@ -474,7 +538,14 @@ def verify_transcript(
                 reason="maker_model is not a valid model identifier",
                 expected_model=expected_model,
             )
-        maker_fam = model_family(maker_model)
+        try:
+            maker_fam = model_family(maker_model)
+        except ValueError:
+            return _failure_result(
+                error_code="invalid_maker_model",
+                reason="cannot derive model family for maker_model",
+                expected_model=expected_model,
+            )
 
     try:
         raw_transcript = _read_regular_utf8_file(transcript_path, max_transcript_bytes)
@@ -515,7 +586,19 @@ def verify_transcript(
         )
 
     sole_model = served_models[0]
-    sole_family = model_family(sole_model)
+    try:
+        sole_family = model_family(sole_model)
+    except ValueError:
+        return _failure_result(
+            error_code="invalid_model_value",
+            reason="cannot derive model family for attested served_model",
+            served_models=served_models,
+            attested_records=attested_records,
+            total_records=total_records,
+            expected_model=expected_model,
+            maker_model=maker_model,
+            maker_fam=maker_fam,
+        )
 
     verdict: str | None = None
     verdict_model: str | None = None
