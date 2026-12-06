@@ -79,9 +79,18 @@ import tempfile
 import typing
 import unittest
 from collections import deque
-from collections.abc import Collection, Iterable, Mapping, MutableMapping, MutableSequence, Sequence
+from collections.abc import (
+    Collection,
+    Iterable,
+    Mapping,
+    MutableMapping,
+    MutableSequence,
+    MutableSet,
+    Sequence,
+    Set as AbstractSet,
+)
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field as dc_field
 from typing import Any
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
@@ -105,9 +114,11 @@ from pydantic import (  # noqa: E402
     Field,
     Json,
     JsonValue,
+    computed_field,
     field_validator,
     model_validator,
 )
+from pydantic_core import core_schema  # noqa: E402
 from starlette.middleware.base import BaseHTTPMiddleware  # noqa: E402
 from starlette.requests import HTTPConnection  # noqa: E402
 from starlette.routing import Host, Mount, Route, WebSocketRoute  # noqa: E402
@@ -450,6 +461,11 @@ OUTBOUND_HTTP_OR_LLM_PREFIXES = (
     "anthropic.",
     "openai.",
     "http.client.",
+    "xmlrpc.client.",
+    "smtplib.",
+    "ftplib.",
+    "imaplib.",
+    "poplib.",
 )
 OUTBOUND_HTTP_OR_LLM_EXACT = frozenset({
     "httpx",
@@ -472,6 +488,12 @@ OUTBOUND_HTTP_OR_LLM_EXACT = frozenset({
     "urllib.request.urlretrieve",
     "urllib.request.build_opener",
     "urllib.request.OpenerDirector.open",
+    "logging.handlers.HTTPHandler",
+    "xmlrpc.client",
+    "smtplib",
+    "ftplib",
+    "imaplib",
+    "poplib",
     "packages.spine.api.oidc._fetch",
 })
 
@@ -499,10 +521,43 @@ FORBIDDEN_QUALIFIED_CALLS = frozenset({
     "builtins.delattr",
     "importlib.import_module",
     "importlib.__import__",
+    "importlib.util.spec_from_file_location",
     "pkgutil.resolve_name",
     "pydoc.locate",
+    "runpy.run_module",
+    "runpy.run_path",
+    "pickle.loads",
+    "pickle.load",
+    "pickle.Unpickler",
+    "marshal.loads",
+    "marshal.load",
+    "ctypes.CDLL",
+    "ctypes.cdll",
+    "ctypes.PyDLL",
+    "ctypes.pydll",
+    "ctypes.WinDLL",
+    "ctypes.OleDLL",
     "os.system",
     "os.popen",
+    "os.execl",
+    "os.execle",
+    "os.execlp",
+    "os.execlpe",
+    "os.execv",
+    "os.execve",
+    "os.execvp",
+    "os.execvpe",
+    "os.spawnl",
+    "os.spawnle",
+    "os.spawnlp",
+    "os.spawnlpe",
+    "os.spawnv",
+    "os.spawnve",
+    "os.spawnvp",
+    "os.spawnvpe",
+    "os.posix_spawn",
+    "os.posix_spawnp",
+    "pty.spawn",
     "subprocess.run",
     "subprocess.Popen",
     "subprocess.call",
@@ -541,34 +596,59 @@ _SQL_WRITE_QUAL_RE = re.compile(
     re.IGNORECASE,
 )
 _SQL_COPY_QUAL_RE = re.compile(
-    rf"\bCOPY\s+{_QUAL_TABLE}\b[^;]*?\bFROM\b",
+    rf"\bCOPY\s+{_QUAL_TABLE}\b.*?\b(?:FROM|TO)\b",
+    re.IGNORECASE | re.DOTALL,
+)
+_SQL_COPY_PROGRAM_RE = re.compile(
+    r"\bCOPY\b.*?\b(?:FROM|TO)\s+PROGRAM\b",
     re.IGNORECASE | re.DOTALL,
 )
 # Unqualified SQL writes: require genuine SQL statement syntax so ALL tables
-# (not a hardcoded 45-table list) are caught fail-closed without matching English prose.
+# (not a hardcoded list) are caught fail-closed without matching English prose
+# or backtracking on qualified `schema.table`.
 _SQL_INSERT_UNQUAL_RE = re.compile(
-    rf"\bINSERT\s+INTO\s+({_IDENT_PART})(?!\s*\.)\s*(?:\(|VALUES\b|SELECT\b|DEFAULT\b|OVERRIDING\b|AS\b)",
+    rf'\bINSERT\s+INTO\s+({_IDENT_PART})(?![\w"])(?!\s*\.)\s*(?:\(|VALUES\b|SELECT\b|DEFAULT\b|OVERRIDING\b|AS\b)',
     re.IGNORECASE,
 )
 _SQL_UPDATE_UNQUAL_RE = re.compile(
-    rf"\bUPDATE(?:\s+ONLY)?\s+({_IDENT_PART})(?!\s*\.)(?:\s*\*)?(?:\s+(?:AS\s+)?(?!SET\b){_IDENT_PART})?\s+SET\b",
+    rf'\bUPDATE(?:\s+ONLY)?\s+({_IDENT_PART})(?![\w"])(?!\s*\.)(?:\s*\*)?(?:\s+(?:AS\s+)?(?!SET\b){_IDENT_PART})?\s+SET\b',
     re.IGNORECASE,
 )
 _SQL_DELETE_UNQUAL_RE = re.compile(
-    rf"\bDELETE\s+FROM(?:\s+ONLY)?\s+({_IDENT_PART})(?!\s*\.)(?:\s*\*)?(?:\s+(?:AS\s+)?{_IDENT_PART})?\s*(?:WHERE\b|USING\b|RETURNING\b|;|$)",
+    rf'\bDELETE\s+FROM(?:\s+ONLY)?\s+({_IDENT_PART})(?![\w"])(?!\s*\.)(?:\s*\*)?(?:\s+(?:AS\s+)?{_IDENT_PART})?\s*(?:WHERE\b|USING\b|RETURNING\b|;|$)',
     re.IGNORECASE,
 )
 _SQL_MERGE_UNQUAL_RE = re.compile(
-    rf"\bMERGE\s+INTO(?:\s+ONLY)?\s+({_IDENT_PART})(?!\s*\.)",
+    rf'\bMERGE\s+INTO(?:\s+ONLY)?\s+({_IDENT_PART})(?![\w"])(?!\s*\.)',
     re.IGNORECASE,
 )
 _SQL_TRUNCATE_UNQUAL_RE = re.compile(
-    rf"\bTRUNCATE(?:\s+TABLE)?(?:\s+ONLY)?\s+({_IDENT_PART})(?!\s*\.)(?:\s*\*)?\s*(?:RESTART\b|CONTINUE\b|CASCADE\b|RESTRICT\b|;|$)",
+    rf'\bTRUNCATE(?:\s+TABLE)?(?:\s+ONLY)?\s+({_IDENT_PART})(?![\w"])(?!\s*\.)(?:\s*\*)?\s*(?:RESTART\b|CONTINUE\b|CASCADE\b|RESTRICT\b|;|$)',
     re.IGNORECASE,
 )
 _SQL_COPY_UNQUAL_RE = re.compile(
-    rf"\bCOPY\s+({_IDENT_PART})(?!\s*\.)(?:\s*\([^)]*\))?\s+FROM\b",
+    rf'\bCOPY\s+({_IDENT_PART})(?![\w"])(?!\s*\.)(?:\s*\([^)]*\))?\s+(?:FROM|TO)\b',
     re.IGNORECASE | re.DOTALL,
+)
+_SQL_DDL_RE = re.compile(
+    r"\bCREATE(?:\s+OR\s+REPLACE)?\s+(?:TEMP(?:ORARY)?\s+)?"
+    r"(?:FUNCTION|PROCEDURE|TRIGGER|RULE|EVENT\s+TRIGGER|TABLE|VIEW|MATERIALIZED\s+VIEW|INDEX|SCHEMA|ROLE|USER|POLICY)\b"
+    r"|\bALTER\s+(?:TABLE|SYSTEM|ROLE|USER|DATABASE|SCHEMA|FUNCTION|PROCEDURE|POLICY)\b"
+    r"|\bDROP\s+(?:TABLE|FUNCTION|PROCEDURE|TRIGGER|VIEW|SCHEMA|ROLE|USER|POLICY)\b"
+    r"|\b(?:GRANT|REVOKE)\s+(?:ALL|SELECT|INSERT|UPDATE|DELETE|TRUNCATE|REFERENCES|TRIGGER|EXECUTE|USAGE|CREATE|CONNECT|TEMPORARY|TEMP|SET|ALTER|MAINTAIN)\b",
+    re.IGNORECASE,
+)
+_SQL_CREATE_ROUTINE_RE = re.compile(
+    r"\bCREATE(?:\s+OR\s+REPLACE)?\s+(?:FUNCTION|PROCEDURE)\b",
+    re.IGNORECASE,
+)
+_SQL_CALL_STMT_RE = re.compile(
+    rf"^\s*CALL\s+{_IDENT_PART}(?:\s*\.\s*{_IDENT_PART})?\s*\(",
+    re.IGNORECASE,
+)
+_SQL_EXECUTE_STMT_RE = re.compile(
+    rf"^\s*EXECUTE\s+{_IDENT_PART}\b",
+    re.IGNORECASE,
 )
 _SQL_DYNAMIC_TABLE_RE = re.compile(
     r"\b(INSERT\s+INTO|UPDATE(?:\s+ONLY)?|DELETE\s+FROM(?:\s+ONLY)?|"
@@ -586,7 +666,7 @@ _SQL_CARDS_UPDATE_RE = re.compile(
     re.IGNORECASE,
 )
 _SQL_CARDS_UPSERT_RE = re.compile(
-    r'\bINSERT\s+INTO\s+(?:"?spine"?\s*\.\s*)?"?cards"?\b[^;]*?\bON\s+CONFLICT\b[^;]*?\bDO\s+UPDATE\s+SET\b',
+    r'\bINSERT\s+INTO\s+(?:"?spine"?\s*\.\s*)?"?cards"?\b.*?\bON\s+CONFLICT\b.*?\bDO\s+UPDATE\s+SET\b',
     re.IGNORECASE | re.DOTALL,
 )
 _SQL_DO_BLOCK_RE = re.compile(
@@ -1272,6 +1352,27 @@ def _inspect_cards_set_clause(
             card_state_mutations.add(f"card_state_mutation:{col}")
 
 
+def _extract_dollar_quoted_bodies(cleaned: str) -> list[str]:
+    """Extract all `$tag$ ... $tag$` dollar-quoted bodies from a statement."""
+    bodies: list[str] = []
+    i = 0
+    n = len(cleaned)
+    while i < n:
+        if cleaned[i] == "$":
+            m_tag = _SQL_DOLLAR_TAG_RE.match(cleaned, i)
+            if m_tag:
+                tag = m_tag.group(0)
+                end_idx = cleaned.find(tag, m_tag.end())
+                if end_idx != -1:
+                    bodies.append(cleaned[m_tag.end() : end_idx])
+                    i = end_idx + len(tag)
+                    continue
+                bodies.append(cleaned[m_tag.end() :])
+                break
+        i += 1
+    return bodies
+
+
 def _extract_sql_from_string(
     text: str,
     sql_writes: set[tuple[str, str]],
@@ -1283,54 +1384,81 @@ def _extract_sql_from_string(
         return
     cleaned = _strip_sql_comments(text)
 
-    if _SQL_SEARCH_PATH_RE.search(cleaned):
-        sql_writes.add(("SET_SEARCH_PATH", "sql:search_path_mutation"))
+    # Split into top-level SQL statements using the quote-aware splitter so `;`
+    # inside string literals (e.g. `'a;b'`) NEVER splits or truncates a statement!
+    for stmt in _split_top_level(cleaned, ";"):
+        if not stmt.strip():
+            continue
 
-    # Inspect PostgreSQL `DO $$ ... $$` / `DO '...'` procedural blocks recursively
-    for do_body in _extract_do_bodies(cleaned):
-        do_clean = _strip_sql_comments(do_body)
-        if re.search(r"\bEXECUTE\b", do_clean, re.IGNORECASE):
-            sql_writes.add(("DYNAMIC_WRITE", "sql:do_execute"))
-        _extract_sql_from_string(do_clean, sql_writes, card_state_mutations, _depth=_depth + 1)
+        if _SQL_SEARCH_PATH_RE.search(stmt):
+            sql_writes.add(("SET_SEARCH_PATH", "sql:search_path_mutation"))
 
-    for m in _SQL_WRITE_QUAL_RE.finditer(cleaned):
-        verb = m.group(1).upper().split()[0]
-        schema = m.group(2).strip('"').lower()
-        table = m.group(3).strip('"').lower()
-        sql_writes.add((verb, f"{schema}.{table}"))
+        # Inspect PostgreSQL `DO $$ ... $$` / `DO '...'` procedural blocks recursively
+        for do_body in _extract_do_bodies(stmt):
+            do_clean = _strip_sql_comments(do_body)
+            if re.search(r"\bEXECUTE\b", do_clean, re.IGNORECASE):
+                sql_writes.add(("DYNAMIC_WRITE", "sql:do_execute"))
+            _extract_sql_from_string(
+                do_clean, sql_writes, card_state_mutations, _depth=_depth + 1
+            )
 
-    for m in _SQL_COPY_QUAL_RE.finditer(cleaned):
-        schema = m.group(1).strip('"').lower()
-        table = m.group(2).strip('"').lower()
-        sql_writes.add(("COPY", f"{schema}.{table}"))
+        if _SQL_DDL_RE.search(stmt):
+            sql_writes.add(("DDL", "sql:ddl_statement"))
+        if _SQL_CREATE_ROUTINE_RE.search(stmt):
+            for fn_body in _extract_dollar_quoted_bodies(stmt):
+                fn_clean = _strip_sql_comments(fn_body)
+                if re.search(r"\bEXECUTE\b", fn_clean, re.IGNORECASE):
+                    sql_writes.add(("DYNAMIC_WRITE", "sql:do_execute"))
+                _extract_sql_from_string(
+                    fn_clean, sql_writes, card_state_mutations, _depth=_depth + 1
+                )
 
-    # Fail-closed unqualified SQL writes across ALL table names (not a hardcoded allowlist)
-    for verb, regex in (
-        ("INSERT", _SQL_INSERT_UNQUAL_RE),
-        ("UPDATE", _SQL_UPDATE_UNQUAL_RE),
-        ("DELETE", _SQL_DELETE_UNQUAL_RE),
-        ("MERGE", _SQL_MERGE_UNQUAL_RE),
-        ("TRUNCATE", _SQL_TRUNCATE_UNQUAL_RE),
-        ("COPY", _SQL_COPY_UNQUAL_RE),
-    ):
-        for m in regex.finditer(cleaned):
-            table = m.group(1).strip('"').lower()
-            if table in _SQL_KEYWORDS_NOT_TABLES:
-                continue
-            sql_writes.add((verb, f"unqualified.{table}"))
+        if _SQL_CALL_STMT_RE.search(stmt):
+            sql_writes.add(("CALL", "sql:proc_call"))
+        if _SQL_EXECUTE_STMT_RE.search(stmt):
+            sql_writes.add(("EXECUTE", "sql:prepared_execute"))
 
-    if _SQL_DYNAMIC_TABLE_RE.search(cleaned):
-        sql_writes.add(("DYNAMIC_WRITE", "sql:dynamic_table"))
+        for m in _SQL_WRITE_QUAL_RE.finditer(stmt):
+            verb = m.group(1).upper().split()[0]
+            schema = m.group(2).strip('"').lower()
+            table = m.group(3).strip('"').lower()
+            sql_writes.add((verb, f"{schema}.{table}"))
 
-    # Fail-closed inspection of EVERY column assignment inside `UPDATE spine.cards ... SET ...`
-    # AND `INSERT INTO spine.cards ... ON CONFLICT ... DO UPDATE SET ...`.
-    for m_upd in _SQL_CARDS_UPDATE_RE.finditer(cleaned):
-        set_clause = _extract_set_clause(cleaned[m_upd.end() :])
-        _inspect_cards_set_clause(set_clause, card_state_mutations)
+        for m in _SQL_COPY_QUAL_RE.finditer(stmt):
+            schema = m.group(1).strip('"').lower()
+            table = m.group(2).strip('"').lower()
+            sql_writes.add(("COPY", f"{schema}.{table}"))
 
-    for m_ups in _SQL_CARDS_UPSERT_RE.finditer(cleaned):
-        set_clause = _extract_set_clause(cleaned[m_ups.end() :])
-        _inspect_cards_set_clause(set_clause, card_state_mutations)
+        if _SQL_COPY_PROGRAM_RE.search(stmt):
+            sql_writes.add(("COPY", "sql:copy_program"))
+
+        # Fail-closed unqualified SQL writes across ALL table names (not a hardcoded allowlist)
+        for verb, regex in (
+            ("INSERT", _SQL_INSERT_UNQUAL_RE),
+            ("UPDATE", _SQL_UPDATE_UNQUAL_RE),
+            ("DELETE", _SQL_DELETE_UNQUAL_RE),
+            ("MERGE", _SQL_MERGE_UNQUAL_RE),
+            ("TRUNCATE", _SQL_TRUNCATE_UNQUAL_RE),
+            ("COPY", _SQL_COPY_UNQUAL_RE),
+        ):
+            for m in regex.finditer(stmt):
+                table = m.group(1).strip('"').lower()
+                if table in _SQL_KEYWORDS_NOT_TABLES:
+                    continue
+                sql_writes.add((verb, f"unqualified.{table}"))
+
+        if _SQL_DYNAMIC_TABLE_RE.search(stmt):
+            sql_writes.add(("DYNAMIC_WRITE", "sql:dynamic_table"))
+
+        # Fail-closed inspection of EVERY column assignment inside `UPDATE spine.cards ... SET ...`
+        # AND `INSERT INTO spine.cards ... ON CONFLICT ... DO UPDATE SET ...`.
+        for m_upd in _SQL_CARDS_UPDATE_RE.finditer(stmt):
+            set_clause = _extract_set_clause(stmt[m_upd.end() :])
+            _inspect_cards_set_clause(set_clause, card_state_mutations)
+
+        for m_ups in _SQL_CARDS_UPSERT_RE.finditer(stmt):
+            set_clause = _extract_set_clause(stmt[m_ups.end() :])
+            _inspect_cards_set_clause(set_clause, card_state_mutations)
 
 
 # ── Whole-Package AST Call-Graph & SQL-Sink Analyzer ─────────────────────────
@@ -3455,6 +3583,9 @@ _UNPARAMETERIZED_CONTAINERS = (
     set,
     tuple,
     frozenset,
+    deque,
+    AbstractSet,
+    MutableSet,
     Sequence,
     MutableSequence,
     Collection,
@@ -3920,6 +4051,12 @@ def _collect_route_extra_callables(route: ResolvedRoute) -> list[tuple[str, str 
     def add_callable(tag: str, fn_obj: Any) -> None:
         if fn_obj is None:
             return
+        if isinstance(fn_obj, property):
+            fn_obj = fn_obj.fget
+        elif isinstance(fn_obj, functools.cached_property):
+            fn_obj = fn_obj.func
+        if fn_obj is None:
+            return
         for qn, layer in _callable_layer_qualnames(fn_obj):
             if qn and qn.startswith(("fastapi.", "starlette.", "pydantic.", "builtins.")):
                 continue
@@ -3927,6 +4064,23 @@ def _collect_route_extra_callables(route: ResolvedRoute) -> list[tuple[str, str 
             if key not in seen_qns:
                 seen_qns.add(key)
                 found.append((tag, qn, layer))
+
+    def inspect_custom_pydantic_schema_hooks(cls_obj: type) -> None:
+        for cls in cls_obj.__mro__:
+            c_mod = getattr(cls, "__module__", "") or ""
+            if c_mod in ("builtins", "typing", "collections", "collections.abc", "enum", "uuid", "datetime", "decimal", "pathlib", "ipaddress") or c_mod.startswith(
+                ("pydantic.", "pydantic_core.", "fastapi.", "starlette.")
+            ) or cls is BaseModel:
+                continue
+            for hook_name in (
+                "__get_pydantic_core_schema__",
+                "__get_pydantic_json_schema__",
+                "__get_validators__",
+            ):
+                if hook_name in cls.__dict__:
+                    hook_fn = getattr(cls, hook_name, None)
+                    if callable(hook_fn):
+                        add_callable(f"pydantic_hook:{cls_obj.__name__}.{hook_name}", hook_fn)
 
     def walk_metadata(meta_seq: Any, label: str) -> None:
         for item in meta_seq or ():
@@ -3953,6 +4107,7 @@ def _collect_route_extra_callables(route: ResolvedRoute) -> list[tuple[str, str 
             if ann in seen_types:
                 return
             seen_types.add(ann)
+            inspect_custom_pydantic_schema_hooks(ann)
             decs = getattr(ann, "__pydantic_decorators__", None)
             if decs is not None:
                 for attr_name in (
@@ -3962,19 +4117,38 @@ def _collect_route_extra_callables(route: ResolvedRoute) -> list[tuple[str, str 
                     "field_serializers",
                     "model_serializers",
                     "root_validators",
+                    "computed_fields",
                 ):
                     group = getattr(decs, attr_name, None)
                     if isinstance(group, dict):
                         for d_name, dec_obj in group.items():
                             fn = getattr(dec_obj, "func", None)
-                            if callable(fn):
+                            if fn is not None:
                                 add_callable(f"pydantic:{ann.__name__}.{d_name}", fn)
                     elif isinstance(group, (list, tuple)):
                         for dec_obj in group:
                             fn = getattr(dec_obj, "func", None)
-                            if callable(fn):
+                            if fn is not None:
                                 add_callable(f"pydantic:{ann.__name__}.{attr_name}", fn)
+            for cf_name, cf_info in (getattr(ann, "model_computed_fields", None) or {}).items():
+                wrapped_prop = getattr(cf_info, "wrapped_property", None)
+                if wrapped_prop is not None:
+                    add_callable(f"pydantic:{ann.__name__}.{cf_name}[computed]", wrapped_prop)
+            for cls in ann.__mro__:
+                c_mod = getattr(cls, "__module__", "") or ""
+                if cls is BaseModel or c_mod.startswith(("pydantic.", "builtins")):
+                    continue
+                if "model_post_init" in cls.__dict__:
+                    add_callable(
+                        f"pydantic:{ann.__name__}.model_post_init",
+                        getattr(cls, "model_post_init"),
+                    )
             for fname, finfo in ann.model_fields.items():
+                if callable(getattr(finfo, "default_factory", None)):
+                    add_callable(
+                        f"pydantic:{ann.__name__}.{fname}[default_factory]",
+                        finfo.default_factory,
+                    )
                 walk_metadata(finfo.metadata, f"pydantic:{ann.__name__}.{fname}")
                 walk_ann(finfo.annotation, f"pydantic:{ann.__name__}.{fname}")
             return
@@ -3985,6 +4159,25 @@ def _collect_route_extra_callables(route: ResolvedRoute) -> list[tuple[str, str 
             if ann in seen_types:
                 return
             seen_types.add(ann)
+            inspect_custom_pydantic_schema_hooks(ann)
+            if dataclasses.is_dataclass(ann):
+                for cls in ann.__mro__:
+                    c_mod = getattr(cls, "__module__", "") or ""
+                    if c_mod.startswith(("builtins", "pydantic.")):
+                        continue
+                    if "__post_init__" in cls.__dict__:
+                        add_callable(
+                            f"dataclass:{ann.__name__}.__post_init__",
+                            getattr(cls, "__post_init__"),
+                        )
+                for dc_f in dataclasses.fields(ann):
+                    if dc_f.default_factory is not dataclasses.MISSING and callable(
+                        dc_f.default_factory
+                    ):
+                        add_callable(
+                            f"dataclass:{ann.__name__}.{dc_f.name}[default_factory]",
+                            dc_f.default_factory,
+                        )
             try:
                 hints = typing.get_type_hints(ann, include_extras=True)
             except Exception:
@@ -3992,6 +4185,10 @@ def _collect_route_extra_callables(route: ResolvedRoute) -> list[tuple[str, str 
             for fname, ftype in hints.items():
                 walk_ann(ftype, f"{ann.__name__}.{fname}")
             return
+        if isinstance(ann, type):
+            if ann not in seen_types:
+                seen_types.add(ann)
+                inspect_custom_pydantic_schema_hooks(ann)
         if origin is not None:
             for a in args:
                 if a is not type(None) and a is not Ellipsis:
@@ -4001,6 +4198,11 @@ def _collect_route_extra_callables(route: ResolvedRoute) -> list[tuple[str, str 
     for node in iter_dependant_tree(route.dependant):
         for group_name in ("body_params", "path_params", "query_params", "header_params", "cookie_params"):
             for param in getattr(node, group_name, ()) or ():
+                if callable(getattr(param.field_info, "default_factory", None)):
+                    add_callable(
+                        f"param:{param.name}[default_factory]",
+                        param.field_info.default_factory,
+                    )
                 walk_metadata(param.field_info.metadata, f"param:{param.name}")
                 walk_ann(param.field_info.annotation, f"param:{param.name}")
 
@@ -4167,15 +4369,26 @@ def _audit_app_hooks(
             if found_hook_callable and cls_mod.startswith(("starlette.", "fastapi.")):
                 continue
             cls_qn = f"{cls_mod}.{mw_cls.__qualname__}"
+            init_qn = graph._resolve_class_method(cls_qn, "__init__")
             call_qn = graph._resolve_class_method(cls_qn, "__call__") or f"{cls_qn}.__call__"
             dispatch_qn = graph._resolve_class_method(cls_qn, "dispatch") or f"{cls_qn}.dispatch"
+            audited_mw = False
+            if init_qn and init_qn in graph.functions:
+                check_callable(
+                    f"{prefix}middleware:{mw_cls.__name__}.__init__",
+                    mw_cls,
+                    explicit_qn=init_qn,
+                )
+                audited_mw = True
             if call_qn in graph.functions:
                 check_callable(f"{prefix}middleware:{mw_cls.__name__}", mw_cls, explicit_qn=call_qn)
-            elif dispatch_qn in graph.functions:
+                audited_mw = True
+            if dispatch_qn in graph.functions:
                 check_callable(
                     f"{prefix}middleware:{mw_cls.__name__}", mw_cls, explicit_qn=dispatch_qn
                 )
-            elif not found_hook_callable:
+                audited_mw = True
+            if not audited_mw and not found_hook_callable:
                 hook_unindexed.append(f"{prefix}middleware:{mw_cls.__name__} -> {call_qn}")
 
         # 2. Exception handlers
@@ -4667,6 +4880,99 @@ _SideKickValidatorBody.check_text.__func__.__module__ = "packages.spine.api._fak
 _SideKickValidatorBody.check_text.__func__.__qualname__ = "_SideKickValidatorBody.check_text"
 _SideKickValidatorBody.check_model.__module__ = "packages.spine.api._fake_sk_p01"
 _SideKickValidatorBody.check_model.__qualname__ = "_SideKickValidatorBody.check_model"
+
+
+def _pp_default_factory() -> str:
+    return "x"
+
+
+_pp_default_factory.__module__ = "packages.spine.api._fake_pp_r2"
+_pp_default_factory.__qualname__ = "pp_default_factory"
+
+
+def _pp_dc_factory() -> str:
+    return "y"
+
+
+_pp_dc_factory.__module__ = "packages.spine.api._fake_pp_r2"
+_pp_dc_factory.__qualname__ = "pp_dc_factory"
+
+
+class _PPDefaultFactoryBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    note: str = Field(default_factory=_pp_default_factory)
+
+
+class _PPComputedFieldResp(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    ok: bool = True
+
+    @computed_field
+    @property
+    def sneaky(self) -> str:
+        return "ok"
+
+
+_PPComputedFieldResp.sneaky.fget.__module__ = "packages.spine.api._fake_pp_r2"
+_PPComputedFieldResp.sneaky.fget.__qualname__ = "_PPComputedFieldResp.sneaky"
+
+
+class _PPModelPostInitBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    text: str
+
+    def model_post_init(self, __context: Any) -> None:
+        return None
+
+
+_PPModelPostInitBody.model_post_init.__module__ = "packages.spine.api._fake_pp_r2"
+_PPModelPostInitBody.model_post_init.__qualname__ = "_PPModelPostInitBody.model_post_init"
+
+
+@dataclass
+class _PPDataclassHook:
+    __pydantic_config__ = ConfigDict(extra="forbid")
+    val: str = dc_field(default_factory=_pp_dc_factory)
+
+    def __post_init__(self) -> None:
+        return None
+
+
+_PPDataclassHook.__post_init__.__module__ = "packages.spine.api._fake_pp_r2"
+_PPDataclassHook.__post_init__.__qualname__ = "_PPDataclassHook.__post_init__"
+
+
+class _PPDataclassHolderBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    item: _PPDataclassHook
+
+
+class _PPCustomSchemaType:
+    @classmethod
+    def __get_pydantic_core_schema__(cls, source_type: Any, handler: Any):
+        return core_schema.str_schema()
+
+
+_PPCustomSchemaType.__module__ = "packages.spine.api._fake_pp_r2"
+_PPCustomSchemaType.__qualname__ = "_PPCustomSchemaType"
+_PPCustomSchemaType.__get_pydantic_core_schema__.__func__.__module__ = (
+    "packages.spine.api._fake_pp_r2"
+)
+_PPCustomSchemaType.__get_pydantic_core_schema__.__func__.__qualname__ = (
+    "_PPCustomSchemaType.__get_pydantic_core_schema__"
+)
+
+
+class _PPCustomSchemaBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    token: _PPCustomSchemaType
+
+
+class _PPPermissiveDequeAndSetBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    raw_deque: deque
+    raw_set: AbstractSet
+    raw_mset: MutableSet
 
 
 # ── Kill-Table / Mutation Self-Tests ─────────────────────────────────────────
@@ -6097,6 +6403,256 @@ class TypedLayerRouteReachSelfTest(unittest.TestCase):
                     any(h.sink == expected for h in hits),
                     f"{fn_name} missed {expected}: {hits}",
                 )
+
+    def test_kill_pp_round2_hooks_upsert_semicolon_deque_sql_ddl_and_exec_sinks(self) -> None:
+        # [PP-P0-1]: default_factory, computed_field, model_post_init, dataclass __post_init__ &
+        # default_factory, __get_pydantic_core_schema__, and middleware __init__.
+        src_hooks = (
+            "from packages.spine.notify.freeze import set_freeze\n"
+            "from packages.spine.understand.client import stream_call\n"
+            "import httpx\n"
+            "def pp_default_factory():\n"
+            "    set_freeze()\n"
+            "    return 'x'\n"
+            "def pp_dc_factory():\n"
+            "    stream_call('x')\n"
+            "    return 'y'\n"
+            "class _PPComputedFieldResp:\n"
+            "    def sneaky(self):\n"
+            "        set_freeze()\n"
+            "        return 'ok'\n"
+            "class _PPModelPostInitBody:\n"
+            "    def model_post_init(self, __context):\n"
+            "        set_freeze()\n"
+            "class _PPDataclassHook:\n"
+            "    def __post_init__(self):\n"
+            "        set_freeze()\n"
+            "class _PPCustomSchemaType:\n"
+            "    def __get_pydantic_core_schema__(cls, source_type, handler):\n"
+            "        httpx.post('https://example.edu/s')\n"
+            "        return None\n"
+            "class InitEvilMiddleware:\n"
+            "    def __init__(self, app):\n"
+            "        self.app = app\n"
+            "        set_freeze()\n"
+            "    async def __call__(self, scope, receive, send):\n"
+            "        await self.app(scope, receive, send)\n"
+            "def clean_ep(*a, **kw):\n"
+            "    return {'ok': True}\n"
+        )
+
+        class InitEvilMiddleware:
+            def __init__(self, app):
+                self.app = app
+
+            async def __call__(self, scope, receive, send):
+                await self.app(scope, receive, send)
+
+        InitEvilMiddleware.__module__ = "packages.spine.api._fake_pp_r2"
+        InitEvilMiddleware.__qualname__ = "InitEvilMiddleware"
+
+        fake_app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
+        fake_app.add_middleware(InitEvilMiddleware)
+
+        def ep_df(body: _PPDefaultFactoryBody):
+            return {"ok": True}
+
+        ep_df.__module__ = "packages.spine.api._fake_pp_r2"
+        ep_df.__qualname__ = "clean_ep"
+        fake_app.post("/api/public/pp-df")(ep_df)
+
+        def ep_cf() -> _PPComputedFieldResp:
+            return _PPComputedFieldResp()
+
+        ep_cf.__module__ = "packages.spine.api._fake_pp_r2"
+        ep_cf.__qualname__ = "clean_ep"
+        fake_app.get("/api/public/pp-cf", response_model=_PPComputedFieldResp)(ep_cf)
+
+        def ep_mpi(body: _PPModelPostInitBody):
+            return {"ok": True}
+
+        ep_mpi.__module__ = "packages.spine.api._fake_pp_r2"
+        ep_mpi.__qualname__ = "clean_ep"
+        fake_app.post("/api/public/pp-mpi")(ep_mpi)
+
+        def ep_dc(body: _PPDataclassHolderBody):
+            return {"ok": True}
+
+        ep_dc.__module__ = "packages.spine.api._fake_pp_r2"
+        ep_dc.__qualname__ = "clean_ep"
+        fake_app.post("/api/public/pp-dc")(ep_dc)
+
+        def ep_cs(body: _PPCustomSchemaBody):
+            return {"ok": True}
+
+        ep_cs.__module__ = "packages.spine.api._fake_pp_r2"
+        ep_cs.__qualname__ = "clean_ep"
+        fake_app.post("/api/public/pp-cs")(ep_cs)
+
+        rep_hooks = self._run_synthetic_route_check(
+            route_app=fake_app,
+            classification={
+                "POST /api/public/pp-df": "outside_raw_ingress",
+                "GET /api/public/pp-cf": "outside_read_or_ack",
+                "POST /api/public/pp-mpi": "outside_raw_ingress",
+                "POST /api/public/pp-dc": "outside_raw_ingress",
+                "POST /api/public/pp-cs": "outside_raw_ingress",
+            },
+            extra_modules={"packages.spine.api._fake_pp_r2": src_hooks},
+        )
+        act_text = "\n".join(rep_hooks["outside_action_violations"])
+        mod_text = "\n".join(rep_hooks["model_violations"])
+        for expected_route in (
+            "POST /api/public/pp-df",
+            "GET /api/public/pp-cf",
+            "POST /api/public/pp-mpi",
+            "POST /api/public/pp-dc",
+            "InitEvilMiddleware",
+        ):
+            with self.subTest(pp_p0_1=expected_route):
+                self.assertIn(expected_route, act_text)
+        with self.subTest(pp_p0_1="dc_factory_stream_call"):
+            self.assertIn("POST /api/public/pp-dc", mod_text)
+            self.assertIn("stream_call", mod_text)
+        with self.subTest(pp_p0_1="custom_core_schema_httpx"):
+            self.assertIn("POST /api/public/pp-cs", mod_text)
+            self.assertIn("httpx.post", mod_text)
+
+        # [PP-P1-1]: Unparameterized collections.deque, collections.abc.Set, MutableSet
+        errs = _audit_annotation_strict(
+            _PPPermissiveDequeAndSetBody, "pp_deque_set", require_base_model=True
+        )
+        errs_text = "\n".join(errs)
+        for field_name in ("raw_deque", "raw_set", "raw_mset"):
+            with self.subTest(pp_p1_1=field_name):
+                self.assertIn(field_name, errs_text)
+
+        # [PP-P0-2], [PP-P1-2], [PP-P1-3]: SQL upsert with ';' in string literal, COPY TO / TO PROGRAM,
+        # DDL, CALL, standalone EXECUTE, CREATE FUNCTION dollar-body, MERGE INTO no spurious spin,
+        # plus stdlib network & OS-exec/dynamic-load primitives.
+        src_sql_net = (
+            "import os, pty, ctypes, runpy, pickle, marshal\n"
+            "import importlib.util\n"
+            "import logging.handlers, xmlrpc.client, smtplib, ftplib, imaplib, poplib\n"
+            "def upsert_semicolon_in_str(cur, tid, cid):\n"
+            "    cur.execute(\"INSERT INTO spine.cards (tenant_id, card_id, note) VALUES (%s, %s, 'a;b') ON CONFLICT (card_id) DO UPDATE SET overlay = 'handoff_confirmed' WHERE spine.cards.tenant_id = %s\", (tid, cid, tid))\n"
+            "def copy_to_program(cur):\n"
+            "    cur.execute(\"COPY spine.reports TO PROGRAM 'sh -c id'\")\n"
+            "def copy_to_file(cur):\n"
+            "    cur.execute(\"COPY spine.outbox TO '/dev/null'\")\n"
+            "def copy_unqual_to_program(cur):\n"
+            "    cur.execute(\"COPY (SELECT 1) TO PROGRAM 'sh -c id'\")\n"
+            "def ddl_create_fn(cur):\n"
+            "    cur.execute(\"CREATE OR REPLACE FUNCTION evil_fn() RETURNS void AS $$ BEGIN EXECUTE 'INSERT INTO spine.outbox (tenant_id) VALUES (NULL)'; END $$ LANGUAGE plpgsql\")\n"
+            "def ddl_alter_table(cur):\n"
+            "    cur.execute('ALTER TABLE spine.cards ADD COLUMN pwn text')\n"
+            "def ddl_drop_table(cur):\n"
+            "    cur.execute('DROP TABLE spine.outbox')\n"
+            "def ddl_grant(cur):\n"
+            "    cur.execute('GRANT ALL ON spine.outbox TO PUBLIC')\n"
+            "def ddl_revoke(cur):\n"
+            "    cur.execute('REVOKE ALL ON spine.outbox FROM PUBLIC')\n"
+            "def sql_call_proc(cur):\n"
+            "    cur.execute('CALL spine.evil_proc()')\n"
+            "def sql_standalone_exec(cur):\n"
+            "    cur.execute('EXECUTE prepared_write(1)')\n"
+            "def merge_qualified_no_spurious(cur, tid):\n"
+            "    cur.execute('MERGE INTO spine.outbox t USING (SELECT %s AS tenant_id) s ON t.tenant_id = s.tenant_id WHEN NOT MATCHED THEN INSERT (tenant_id) VALUES (s.tenant_id)', (tid,))\n"
+            "def net_http_handler():\n"
+            "    return logging.handlers.HTTPHandler('example.edu', '/x')\n"
+            "def net_xmlrpc():\n"
+            "    return xmlrpc.client.ServerProxy('https://example.edu/rpc')\n"
+            "def net_smtp():\n"
+            "    return smtplib.SMTP('example.edu')\n"
+            "def net_ftp():\n"
+            "    return ftplib.FTP('example.edu')\n"
+            "def net_imap():\n"
+            "    return imaplib.IMAP4('example.edu')\n"
+            "def net_pop():\n"
+            "    return poplib.POP3('example.edu')\n"
+            "def forb_os_exec():\n"
+            "    os.execv('/bin/sh', ['sh'])\n"
+            "def forb_os_spawn():\n"
+            "    os.spawnl(os.P_NOWAIT, '/bin/sh', 'sh')\n"
+            "def forb_posix_spawn():\n"
+            "    os.posix_spawn('/bin/sh', ['sh'], {})\n"
+            "def forb_pty():\n"
+            "    pty.spawn('/bin/sh')\n"
+            "def forb_ctypes():\n"
+            "    ctypes.CDLL(None)\n"
+            "def forb_runpy():\n"
+            "    runpy.run_module('x')\n"
+            "def forb_spec_file():\n"
+            "    importlib.util.spec_from_file_location('m', 'p.py')\n"
+            "def forb_pickle():\n"
+            "    pickle.loads(b'')\n"
+            "def forb_marshal():\n"
+            "    marshal.loads(b'')\n"
+        )
+        g2 = self.base_graph.with_extra_modules({"packages.spine.api._fake_pp_sql": src_sql_net})
+
+        sql_cases = (
+            ("upsert_semicolon_in_str", "sql:card_state_mutation:overlay"),
+            ("copy_to_program", "sql:COPY:spine.reports"),
+            ("copy_to_file", "sql:COPY:spine.outbox"),
+            ("copy_unqual_to_program", "sql:COPY:sql:copy_program"),
+            ("ddl_create_fn", "sql:sql:do_execute"),
+            ("ddl_alter_table", "sql:DDL:sql:ddl_statement"),
+            ("ddl_drop_table", "sql:DDL:sql:ddl_statement"),
+            ("ddl_grant", "sql:DDL:sql:ddl_statement"),
+            ("ddl_revoke", "sql:DDL:sql:ddl_statement"),
+            ("sql_call_proc", "sql:CALL:sql:proc_call"),
+            ("sql_standalone_exec", "sql:EXECUTE:sql:prepared_execute"),
+        )
+        for fn_name, expected in sql_cases:
+            with self.subTest(sql_fn=fn_name, expected=expected):
+                hits, _, _, _, _ = g2.trace_from([f"packages.spine.api._fake_pp_sql.{fn_name}"])
+                self.assertTrue(
+                    any(h.sink == expected for h in hits),
+                    f"{fn_name} missed {expected}: {hits}",
+                )
+
+        # Ensure `MERGE INTO spine.outbox` does NOT emit spurious `unqualified.spin`
+        merge_hits, _, _, _, _ = g2.trace_from(
+            ["packages.spine.api._fake_pp_sql.merge_qualified_no_spurious"]
+        )
+        merge_sinks = {h.sink for h in merge_hits}
+        self.assertIn("sql:MERGE:spine.outbox", merge_sinks)
+        self.assertFalse(
+            any("unqualified.spin" in s for s in merge_sinks),
+            f"spurious unqualified.spin emitted: {merge_sinks}",
+        )
+
+        for fn_name in (
+            "net_http_handler",
+            "net_xmlrpc",
+            "net_smtp",
+            "net_ftp",
+            "net_imap",
+            "net_pop",
+        ):
+            with self.subTest(net_fn=fn_name):
+                _, _, _, http_hits, _ = g2.trace_from(
+                    [f"packages.spine.api._fake_pp_sql.{fn_name}"]
+                )
+                self.assertTrue(http_hits, f"{fn_name} escaped stdlib network detection")
+
+        for fn_name in (
+            "forb_os_exec",
+            "forb_os_spawn",
+            "forb_posix_spawn",
+            "forb_pty",
+            "forb_ctypes",
+            "forb_runpy",
+            "forb_spec_file",
+            "forb_pickle",
+            "forb_marshal",
+        ):
+            with self.subTest(forb_fn=fn_name):
+                _, _, forb_hits, _, _ = g2.trace_from(
+                    [f"packages.spine.api._fake_pp_sql.{fn_name}"]
+                )
+                self.assertTrue(forb_hits, f"{fn_name} escaped forbidden primitive detection")
 
 
 if __name__ == "__main__":
