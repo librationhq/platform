@@ -1538,10 +1538,14 @@ class RideBack(unittest.TestCase):
                              ["draft"] if c["people"] else [], drafts)
             if drafts:
                 notices[c["card"]] = drafts[0][0]
+                [shown] = [n for n in self.client.get(
+                    f"/api/console/cards/{c['card']}/notices").json()["notices"]
+                    if n["notice_id"] == str(drafts[0][0])]
                 r = self.client.post(
                     f"/api/console/notices/{drafts[0][0]}/approve",
                     json={"reason": "the people who use this entrance must "
-                                    "be told"})
+                                    "be told",
+                          "words_sha256": shown["words"]["words_sha256"]})
                 self.assertEqual(r.status_code, 200, r.text)
         if notices:
             out = self._beat(self._wire())

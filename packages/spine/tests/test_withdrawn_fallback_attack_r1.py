@@ -188,7 +188,21 @@ class UnknownFirstLegAtTheEnd(unittest.TestCase):
         r = cls.client.post("/api/console/session/login",
                             json={"handle": SEAT, "password": PW})
         assert r.status_code == 200, r.text
-        r = cls.client.post(path, json={"reason": reason})
+        body = {"reason": reason}
+        if path.endswith("/approve"):
+            notice_id = path.split("/")[-2]
+            with cls.conn.cursor() as cur:
+                cur.execute(
+                    "SELECT card_id::text FROM spine.notices "
+                    "WHERE tenant_id = %s AND notice_id = %s",
+                    (T1, notice_id),
+                )
+                (card_id,) = cur.fetchone()
+            [shown] = [n for n in cls.client.get(
+                f"/api/console/cards/{card_id}/notices").json()["notices"]
+                if n["notice_id"] == notice_id]
+            body["words_sha256"] = shown["words"]["words_sha256"]
+        r = cls.client.post(path, json=body)
         assert r.status_code == 200, (path, r.status_code, r.text)
 
     @classmethod

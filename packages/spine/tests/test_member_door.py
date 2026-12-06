@@ -292,9 +292,13 @@ class MemberDoor(unittest.TestCase):
         # the clock answered, the work attested.
         notice, _ = self._notice_of(card)
         self._sign_in()
+        [shown] = [n for n in self.client.get(
+            f"/api/console/cards/{card}/notices").json()["notices"]
+            if n["notice_id"] == notice]
         self.assertEqual(self.client.post(
             f"/api/console/notices/{notice}/approve",
-            json={"reason": "the east corridor must be told"}).status_code,
+            json={"reason": "the east corridor must be told",
+                  "words_sha256": shown["words"]["words_sha256"]}).status_code,
             200)
         self.assertEqual(self._beat(wire=living.FakeWire())["errors"], {})
         ended = self.client.post(

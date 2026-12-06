@@ -1015,9 +1015,13 @@ class LivingAudienceJourney(_Campus, unittest.TestCase):
         notice, state = self._notice_of(card)
         self.assertEqual(state, "draft")
         self._sign_in()
-        signed = self.client.post(f"/api/console/notices/{notice}/approve",
-                                  json={"reason": "residents need the "
-                                                  "guidance"})
+        [shown] = [n for n in self.client.get(
+            f"/api/console/cards/{card}/notices").json()["notices"]
+            if n["notice_id"] == notice]
+        signed = self.client.post(
+            f"/api/console/notices/{notice}/approve",
+            json={"reason": "residents need the guidance",
+                  "words_sha256": shown["words"]["words_sha256"]})
         self.assertEqual(signed.status_code, 200, signed.text)
         beat(wire=loop.FakeWire())
         self.assertEqual(self._notice_of(card)[1], "notice_active")
