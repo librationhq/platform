@@ -302,11 +302,13 @@ ACK = "assignment_ack"
 #: of the card's staged words and none of its assignment, task or page rows
 #: names it before its own answer, whose record then names it.
 NIGHT = j2.LEFT
-#: `spine.pages`' twelve columns at this unit's base (0120, and no later
-#: migration there), so a page row read whole refuses a column not named.
+#: `spine.pages`' thirteen columns (0120's twelve plus 0153's nullable
+#: `item_count` for counted record-request pages, issue #1522), so a page row
+#: read whole refuses a column not named.
 PAGE_COLUMNS = {"page_id", "tenant_id", "subject_kind", "subject_id",
                 "card_id", "contact_ref", "channel", "sent_at",
-                "ack_deadline", "acked_at", "acked_by", "stale_sealed_at"}
+                "ack_deadline", "acked_at", "acked_by", "stale_sealed_at",
+                "item_count"}
 #: The database's `now()`, read through a tenant-bound row of the card.
 DB_NOW = ("SELECT now() FROM spine.cards WHERE tenant_id = %s AND "
           "card_id = %s")
@@ -482,7 +484,7 @@ class UnavailableStaff(unittest.TestCase):
             {"tenant_id": T1, "subject_kind": "escalation_task",
              "subject_id": subject_id, "card_id": card_id,
              "contact_ref": ONCALL, "channel": "seam", "acked_at": None,
-             "acked_by": None, "stale_sealed_at": None},
+             "acked_by": None, "stale_sealed_at": None, "item_count": None},
             f"{leg}: the row is not an unanswered, unsealed page of this "
             f"task to the on-call contact on seam")
         sent, due = (datetime.fromisoformat(row[k])
