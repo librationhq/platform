@@ -1519,7 +1519,11 @@ class ConfessionToldFirst(unittest.TestCase):
         mine = [u for u in open_restore_reach_tasks(
             self.conn, tenant_id=T, notice_id=notice)
             if u["member_ref"] == p]
-        self.assertEqual(mine, [], "an ordinary notice's person was tasked")
+        self.assertEqual(
+            [(u["reason"], u["high_need"], u["opened"]) for u in mine],
+            [("outcome_unknown", False, True)],
+            "an ordinary notice's lost row at its end must open an "
+            "outcome_unknown follow-up (#872)")
 
     def test_w15_a_LIVE_confessions_ambiguous_row_opens_nothing(self):
         """F14: inside its window, on a confession not ended, the reconcile
