@@ -556,25 +556,67 @@ def _added_slots(action_name, before, after) -> int:
     return len(added)
 
 
+def _normalize_implicated_refs(implicated_refs) -> list[str] | None:
+    """Canonicalize incoming W6-3 `implicated_refs` before binding to SQL.
+
+    `None` stays `None` (no new refs). Any non-string iterable is filtered to
+    visible strings, deduplicated, and sorted deterministically; an empty
+    iterable stays `[]` so the SQL-level monotonic union exercises its
+    empty-array guard directly rather than relying solely on Python.
+    """
+    if implicated_refs is None:
+        return None
+    if isinstance(implicated_refs, (str, bytes)):
+        raise TypeError(
+            "implicated_refs must be an iterable of seat ref strings, not a "
+            f"bare {type(implicated_refs).__name__}"
+        )
+    cleaned = set()
+    for ref in implicated_refs:
+        if ref is None:
+            continue
+        if not isinstance(ref, str):
+            raise TypeError(
+                "implicated_refs elements must be strings or None, got "
+                f"{type(ref).__name__}"
+            )
+        if has_visible_character(ref):
+            cleaned.add(ref)
+    return sorted(cleaned)
+
+
 def _write(cur, tenant_id, card_id, action_name, before, after,
            implicated_refs, added):
     """Write `after` over `before`: the five scalar axes in one statement,
     then each appended owed slot."""
-    # `implicated_refs=None` means DO NOT TOUCH — the COALESCE keeps one
-    # static statement. The only caller passing a value is the elevated
-    # refusal (0038): the scope rides the same transaction as the state
-    # move and the seal, or none of the three happen.
+    # **W6-3 MONOTONICITY (#2098).** Once a duty seat is recorded in
+    # `spine.cards.implicated_refs`, re-routing or any subsequent state
+    # write MUST NEVER wipe it with `[]` or shrink it to a newer subset.
+    # The union runs inside the `UPDATE` itself against the row-locked
+    # column so concurrent writers cannot drop each other's refs;
+    # `NULLIF(..., ARRAY[]::text[])` keeps an un-implicated `NULL` card
+    # `NULL` when no visible refs are present, and `COLLATE "C"` gives
+    # deterministic ordering matching Python's `sorted()`.
+    normalized_refs = _normalize_implicated_refs(implicated_refs)
     cur.execute(
         "UPDATE spine.cards SET base = %s, resolve = %s, protect = %s, "
         "overlay = %s, prior_terminal = %s, "
-        "implicated_refs = COALESCE(%s, implicated_refs) "
+        "implicated_refs = COALESCE("
+        "NULLIF(ARRAY("
+        "SELECT DISTINCT u.raw_ref COLLATE \"C\" AS ref "
+        "FROM unnest("
+        "COALESCE(implicated_refs, ARRAY[]::text[]) "
+        "|| COALESCE(%s::text[], ARRAY[]::text[])) AS u(raw_ref) "
+        "WHERE u.raw_ref IS NOT NULL AND btrim(u.raw_ref) <> '' "
+        "ORDER BY ref), ARRAY[]::text[]), "
+        "implicated_refs) "
         "WHERE tenant_id = %s AND card_id = %s AND base = %s "
         "AND resolve = %s AND protect = %s AND overlay = %s "
         "AND prior_terminal IS NOT DISTINCT FROM %s",
         (after.base.value, after.resolve.value, after.protect.value,
          after.overlay.value,
          after.prior_terminal and after.prior_terminal.value,
-         implicated_refs, tenant_id, card_id, before.base.value,
+         normalized_refs, tenant_id, card_id, before.base.value,
          before.resolve.value, before.protect.value, before.overlay.value,
          before.prior_terminal and before.prior_terminal.value))
     if cur.rowcount != 1:
