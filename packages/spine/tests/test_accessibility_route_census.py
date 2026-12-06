@@ -1384,7 +1384,7 @@ def _is_unsafe_media_for_content(
     if not _is_unsafe_or_empty_media(media_type):
         return False
     essence = _extract_valid_mime_essence(media_type)
-    if essence is None or essence in HTML_MEDIA_TYPES:
+    if essence is None or essence in HTML_MEDIA_TYPES or essence.startswith("text/"):
         return True
     if _is_xml_media(media_type):
         if not has_static_body:
@@ -2345,6 +2345,7 @@ class _ParsedCallableSyntax:
     attr_refs: tuple[tuple[ast.Attribute, str, bool, bool, bool], ...] = ()
     call_specs: tuple[tuple[ast.Call, int, str | None, bool, bool], ...] = ()
     attr_mutation_targets: tuple[ast.Attribute, ...] = ()
+    name_load_counts: tuple[tuple[str, int], ...] = ()
 
 
 def _collect_own_scope_node_ids(
@@ -2522,6 +2523,7 @@ def _build_callable_syntax(tree: ast.AST) -> _ParsedCallableSyntax:
     delete_stmt_nodes: list[ast.Delete] = []
     extra_target_nodes: list[ast.AST] = []
     has_wildcard_import = False
+    name_load_counts_map: dict[str, int] = {}
     referenced_root_names: set[str] = set()
     has_attr_nodes = False
     param_ann_node_ids: set[int] = set()
@@ -2560,6 +2562,8 @@ def _build_callable_syntax(tree: ast.AST) -> _ParsedCallableSyntax:
         if isinstance(node, ast.Name):
             name_and_attr_nodes.append(node)
             referenced_root_names.add(node.id)
+            if isinstance(node.ctx, ast.Load):
+                name_load_counts_map[node.id] = name_load_counts_map.get(node.id, 0) + 1
         elif isinstance(node, ast.Attribute):
             name_and_attr_nodes.append(node)
             has_attr_nodes = True
@@ -3086,6 +3090,7 @@ def _build_callable_syntax(tree: ast.AST) -> _ParsedCallableSyntax:
         attr_refs=tuple(attr_refs_list),
         call_specs=tuple(call_specs_list),
         attr_mutation_targets=tuple(attr_mutation_targets_list),
+        name_load_counts=tuple(name_load_counts_map.items()),
     )
 
 
@@ -3857,16 +3862,21 @@ def _collect_symbol_env(
                     if not is_nested:
                         local_import_names[bound] = alias.name
                     try:
+                        if "." in alias.name:
+                            try:
+                                importlib.import_module(alias.name)
+                            except Exception:  # noqa: BLE001
+                                pass
                         mod_name = alias.name if alias.asname else alias.name.split(".", 1)[0]
                         imp_mod = importlib.import_module(mod_name)
                     except Exception:  # noqa: BLE001 — fall back to symbolic name tracking
                         imp_mod = _LOCAL_SHADOW_SENTINEL
-                    if is_nested or bound in syntax.global_or_nonlocal_names:
+                    if is_nested or bound in syntax.global_or_nonlocal_names or bound in syntax.invalidated_names:
                         if imp_mod is not _LOCAL_SHADOW_SENTINEL and imp_mod is not None:
                             bucket = possible_values.setdefault(bound, [])
                             if all(imp_mod is not existing for existing in bucket):
                                 bucket.append(imp_mod)
-                    else:
+                    if not is_nested and bound not in syntax.global_or_nonlocal_names:
                         env[bound] = imp_mod
             elif isinstance(node, ast.ImportFrom):
                 mod_name = node.module or ""
@@ -3893,12 +3903,12 @@ def _collect_symbol_env(
                         if attr_log is not None:
                             attr_log.append((resolved_mod, alias.name, got))
                         imp_val = got if got is not _MISSING else _LOCAL_SHADOW_SENTINEL
-                    if is_nested or bound in syntax.global_or_nonlocal_names:
+                    if is_nested or bound in syntax.global_or_nonlocal_names or bound in syntax.invalidated_names:
                         if imp_val is not _LOCAL_SHADOW_SENTINEL and imp_val is not None:
                             bucket = possible_values.setdefault(bound, [])
                             if all(imp_val is not existing for existing in bucket):
                                 bucket.append(imp_val)
-                    else:
+                    if not is_nested and bound not in syntax.global_or_nonlocal_names:
                         env[bound] = imp_val
 
     if syntax.imports:
@@ -4180,6 +4190,20 @@ def _runtime_headers_imply_html(
     return True
 
 
+def _is_immutable_header_ast(expr: ast.AST) -> bool:
+    """Return True only for `None` or a `tuple` of 2-`tuple` `str`/`bytes` literal pairs."""
+    if isinstance(expr, ast.Constant) and expr.value is None:
+        return True
+    if isinstance(expr, ast.Tuple):
+        return all(
+            isinstance(elt, ast.Tuple)
+            and len(elt.elts) == 2
+            and all(isinstance(p, ast.Constant) and type(p.value) in (str, bytes) for p in elt.elts)
+            for elt in expr.elts
+        )
+    return False
+
+
 def _headers_ast_implies_html(
     expr: ast.AST | None,
     env: dict[str, object],
@@ -4189,6 +4213,7 @@ def _headers_ast_implies_html(
     has_static_body: bool = False,
     static_body: object = None,
     mutated_globals: frozenset[str] = frozenset(),
+    name_load_counts: Mapping[str, int] | None = None,
 ) -> bool:
     """Fail closed: return True whenever non-None `headers` is not statically proven free of HTML/broad/XHTML-XML content-type."""
     if expr is None:
@@ -4199,14 +4224,24 @@ def _headers_ast_implies_html(
         if expr.id in seen_names:
             return True
         if expr.id in local_ast and local_ast[expr.id] is not expr:
+            rhs_hdr = local_ast[expr.id]
+            # Structural invariant: any local mutable header variable with >1 `ast.Load` anywhere in
+            # the callable AST can be aliased or mutated (via helper, lambda, loop, closure, etc.) -> fail closed.
+            if (
+                name_load_counts is not None
+                and name_load_counts.get(expr.id, 0) > 1
+                and not _is_immutable_header_ast(rhs_hdr)
+            ):
+                return True
             return _headers_ast_implies_html(
-                local_ast[expr.id],
+                rhs_hdr,
                 env,
                 local_ast,
                 seen_names=seen_names | {expr.id},
                 has_static_body=has_static_body,
                 static_body=static_body,
                 mutated_globals=mutated_globals,
+                name_load_counts=name_load_counts,
             )
         if expr.id in mutated_globals:
             return True
@@ -4229,6 +4264,7 @@ def _headers_ast_implies_html(
                     has_static_body=has_static_body,
                     static_body=static_body,
                     mutated_globals=mutated_globals,
+                    name_load_counts=name_load_counts,
                 ):
                     return True
                 continue
@@ -4266,6 +4302,7 @@ def _headers_ast_implies_html(
                 has_static_body=has_static_body,
                 static_body=static_body,
                 mutated_globals=mutated_globals,
+                name_load_counts=name_load_counts,
             )
             or _headers_ast_implies_html(
                 expr.orelse,
@@ -4275,6 +4312,7 @@ def _headers_ast_implies_html(
                 has_static_body=has_static_body,
                 static_body=static_body,
                 mutated_globals=mutated_globals,
+                name_load_counts=name_load_counts,
             )
         )
     if isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.BitOr):
@@ -4286,6 +4324,7 @@ def _headers_ast_implies_html(
             has_static_body=has_static_body,
             static_body=static_body,
             mutated_globals=mutated_globals,
+            name_load_counts=name_load_counts,
         ) or _headers_ast_implies_html(
             expr.right,
             env,
@@ -4294,6 +4333,7 @@ def _headers_ast_implies_html(
             has_static_body=has_static_body,
             static_body=static_body,
             mutated_globals=mutated_globals,
+            name_load_counts=name_load_counts,
         )
     if isinstance(expr, ast.Call):
         call_target = _resolve_ast_target(expr.func, env)
@@ -4309,6 +4349,7 @@ def _headers_ast_implies_html(
                     has_static_body=has_static_body,
                     static_body=static_body,
                     mutated_globals=mutated_globals,
+                    name_load_counts=name_load_counts,
                 ):
                     return True
             for kw in expr.keywords:
@@ -4321,6 +4362,7 @@ def _headers_ast_implies_html(
                         has_static_body=has_static_body,
                         static_body=static_body,
                         mutated_globals=mutated_globals,
+                        name_load_counts=name_load_counts,
                     ):
                         return True
                 elif kw.arg.replace("_", "-").lower() == "content-type":
@@ -4347,6 +4389,7 @@ def _headers_ast_implies_html(
                     has_static_body=has_static_body,
                     static_body=static_body,
                     mutated_globals=mutated_globals,
+                    name_load_counts=name_load_counts,
                 ):
                     return True
             for kw in expr.keywords:
@@ -4359,6 +4402,7 @@ def _headers_ast_implies_html(
                         has_static_body=has_static_body,
                         static_body=static_body,
                         mutated_globals=mutated_globals,
+                        name_load_counts=name_load_counts,
                     ):
                         return True
                 elif kw.arg in {"raw", "scope"}:
@@ -4475,6 +4519,7 @@ def _check_http_exception_call(
     partial_args: tuple[object, ...] = (),
     partial_keywords: dict[str, object] | None = None,
     mutated_globals: frozenset[str] = frozenset(),
+    name_load_counts: Mapping[str, int] | None = None,
 ) -> bool:
     """Return True if an `HTTPException` call can carry HTML/broad `content-type` headers."""
     is_http_exc_cls = isinstance(resolved, type) and issubclass(resolved, StarletteHTTPException)
@@ -4502,7 +4547,9 @@ def _check_http_exception_call(
             headers_pos = names.index("headers") if "headers" in names else None
     shifted_hdr_pos = (headers_pos - len(partial_args)) if headers_pos is not None else None
     hdr_present, hdr_expr = _extract_call_arg(call_args, call_keywords, "headers", shifted_hdr_pos)
-    if hdr_present and _headers_ast_implies_html(hdr_expr, env, local_ast, mutated_globals=mutated_globals):
+    if hdr_present and _headers_ast_implies_html(
+        hdr_expr, env, local_ast, mutated_globals=mutated_globals, name_load_counts=name_load_counts
+    ):
         return True
     if "headers" in p_kw and _runtime_headers_imply_html(p_kw["headers"], allow_mutable=False):
         return True
@@ -4599,6 +4646,7 @@ def _check_response_call(
     partial_keywords: dict[str, object] | None = None,
     force_response_check: bool = False,
     mutated_globals: frozenset[str] = frozenset(),
+    name_load_counts: Mapping[str, int] | None = None,
 ) -> bool:
     """Return True if a Response/subclass or HTTPException call can produce HTML, XHTML-bearing XML, or broad media."""
     if _check_http_exception_call(
@@ -4611,6 +4659,7 @@ def _check_response_call(
         partial_args=partial_args,
         partial_keywords=partial_keywords,
         mutated_globals=mutated_globals,
+        name_load_counts=name_load_counts,
     ):
         return True
     p_kw = partial_keywords or {}
@@ -4673,6 +4722,7 @@ def _check_response_call(
             has_static_body=has_static_body,
             static_body=static_body,
             mutated_globals=mutated_globals,
+            name_load_counts=name_load_counts,
         ):
             return True
     if "headers" in p_kw and _runtime_headers_imply_html(
@@ -6958,26 +7008,132 @@ def _inspect_single_layer(
         env, local_import_names, local_ast, possible_values, local_response_classes, _ = (
             _collect_symbol_env(target, syntax.tree, bound_self=bound_self, syntax=syntax, attr_log=attr_log)
         )
-        # Refuse direct module-attribute mutation/deletion (e.g. `other_mod._CROSS_XML = ...`) fail-closed.
+        imported_module_bound_names: set[str] = set()
+        for imp_node in (*syntax.imports, *syntax.nested_imports):
+            if isinstance(imp_node, ast.Import):
+                for imp_alias in imp_node.names:
+                    imported_module_bound_names.add(imp_alias.asname or imp_alias.name.split(".", 1)[0])
+
+        # Refuse direct/dotted module-attribute mutation/deletion (including across `env`, `possible_values`,
+        # `local_ast`, `nested_imports`, and module-holding containers) fail-closed.
+        def _mut_target_touches_module(target_expr: ast.AST) -> bool:
+            chain_attrs: list[str] = []
+            root_expr: ast.AST = target_expr
+            while isinstance(root_expr, ast.Attribute):
+                chain_attrs.append(root_expr.attr)
+                root_expr = root_expr.value
+            chain_attrs.reverse()
+
+            roots: list[object] = []
+            seen_root_ids: set[int] = set()
+
+            def _add_root(obj: object) -> None:
+                if obj is None or obj is _LOCAL_SHADOW_SENTINEL or obj is _MISSING:
+                    return
+                oid = id(obj)
+                if oid not in seen_root_ids:
+                    seen_root_ids.add(oid)
+                    roots.append(obj)
+
+            _add_root(_resolve_ast_target(root_expr, env, attr_log=attr_log))
+            if isinstance(root_expr, ast.Name):
+                if root_expr.id in imported_module_bound_names:
+                    return True
+                seen_names_r: set[str] = set()
+                pending_names: list[str] = [root_expr.id]
+                while pending_names:
+                    nm = pending_names.pop()
+                    if nm in seen_names_r:
+                        continue
+                    seen_names_r.add(nm)
+                    if nm in imported_module_bound_names:
+                        return True
+                    _add_root(env.get(nm))
+                    if possible_values and nm in possible_values:
+                        for pv in possible_values[nm]:
+                            _add_root(pv)
+                    if nm in local_import_names:
+                        _add_root(sys.modules.get(local_import_names[nm]))
+                        _add_root(sys.modules.get(local_import_names[nm].split(".", 1)[0]))
+                    if nm in local_ast:
+                        rhs_r = local_ast[nm]
+                        if isinstance(rhs_r, ast.Name):
+                            pending_names.append(rhs_r.id)
+                        else:
+                            _add_root(_resolve_ast_target(rhs_r, env, attr_log=attr_log))
+            elif isinstance(root_expr, ast.Subscript):
+                sub_base: ast.AST = root_expr.value
+                while isinstance(sub_base, ast.Subscript):
+                    sub_base = sub_base.value
+                sub_cands: list[object] = []
+                sb_direct = _resolve_ast_target(sub_base, env, attr_log=attr_log)
+                if sb_direct is not None:
+                    sub_cands.append(sb_direct)
+                if isinstance(sub_base, ast.Name):
+                    if sub_base.id in local_ast:
+                        for sub_node in ast.walk(local_ast[sub_base.id]):
+                            if isinstance(sub_node, ast.Name):
+                                if sub_node.id in imported_module_bound_names:
+                                    return True
+                                sub_cands.append(env.get(sub_node.id))
+                                if possible_values and sub_node.id in possible_values:
+                                    sub_cands.extend(possible_values[sub_node.id])
+                    if possible_values and sub_base.id in possible_values:
+                        sub_cands.extend(possible_values[sub_base.id])
+                for sc in sub_cands:
+                    if isinstance(sc, types.ModuleType):
+                        return True
+                    if isinstance(sc, (list, tuple, set, frozenset)):
+                        if any(isinstance(elt, types.ModuleType) for elt in sc):
+                            return True
+                    elif isinstance(sc, dict):
+                        if any(isinstance(v, types.ModuleType) for v in sc.values()):
+                            return True
+            elif isinstance(root_expr, ast.Call):
+                call_fn = _resolve_ast_target(root_expr.func, env, attr_log=attr_log)
+                if call_fn is getattr or (
+                    isinstance(root_expr.func, ast.Name)
+                    and root_expr.func.id == "getattr"
+                    and root_expr.func.id not in env
+                ):
+                    return True
+
+            for r_obj in roots:
+                cur_obj: object = r_obj
+                if isinstance(cur_obj, types.ModuleType):
+                    if not chain_attrs:
+                        return True
+                for step in chain_attrs:
+                    was_mod = isinstance(cur_obj, types.ModuleType)
+                    nxt = getattr(cur_obj, step, _MISSING)
+                    if nxt is _MISSING:
+                        if was_mod:
+                            return True
+                        break
+                    cur_obj = nxt
+                    if isinstance(cur_obj, types.ModuleType):
+                        return True
+                if isinstance(cur_obj, types.ModuleType):
+                    return True
+            return False
+
         for mut_attr in syntax.attr_mutation_targets:
-            mut_owner = _resolve_ast_target(mut_attr.value, env, attr_log=attr_log)
-            if isinstance(mut_owner, types.ModuleType):
+            if _mut_target_touches_module(mut_attr.value):
                 if memo is not None:
                     memo[visit_key] = True
                 return (True, None, False)
-            if isinstance(mut_attr.value, ast.Name) and possible_values and mut_attr.value.id in possible_values:
-                if any(isinstance(pv, types.ModuleType) for pv in possible_values[mut_attr.value.id]):
-                    if memo is not None:
-                        memo[visit_key] = True
-                    return (True, None, False)
         fn_module = getattr(target, "__module__", None)
         mod_mutated_globals = _get_module_mutated_globals(target, fn_module)
+        local_imp_keys = frozenset(local_import_names.keys())
         if mod_mutated_globals is None:
             eff_mutated_globals = (
-                (frozenset(env.keys()) - frozenset(local_ast.keys())) | syntax.global_or_nonlocal_names
+                (frozenset(env.keys()) - frozenset(local_ast.keys()))
+                | syntax.global_or_nonlocal_names
+                | local_imp_keys
             )
         else:
-            eff_mutated_globals = mod_mutated_globals | syntax.global_or_nonlocal_names
+            eff_mutated_globals = mod_mutated_globals | syntax.global_or_nonlocal_names | local_imp_keys
+        local_load_counts = dict(syntax.name_load_counts)
         mod_bucket = "<first_party>" if _is_first_party_module_name(fn_module) else fn_module
         param_types = (
             _extract_param_types(target, env, fn_module, memos=memos, dependant=dependant)
@@ -8077,6 +8233,7 @@ def _inspect_single_layer(
                             partial_args=p_args,
                             partial_keywords=p_kw,
                             mutated_globals=eff_mutated_globals,
+                            name_load_counts=local_load_counts,
                         ):
                             if memo is not None:
                                 memo[visit_key] = True
@@ -8591,6 +8748,7 @@ def _inspect_single_layer(
                     local_ast,
                     force_response_check=True,
                     mutated_globals=eff_mutated_globals,
+                            name_load_counts=local_load_counts,
                 ):
                     if memo is not None:
                         memo[visit_key] = True
@@ -8605,6 +8763,7 @@ def _inspect_single_layer(
                     env,
                     local_ast,
                     mutated_globals=eff_mutated_globals,
+                            name_load_counts=local_load_counts,
                 ):
                     if memo is not None:
                         memo[visit_key] = True
@@ -8630,6 +8789,7 @@ def _inspect_single_layer(
                     partial_args=p_args,
                     partial_keywords=p_kw,
                     mutated_globals=eff_mutated_globals,
+                            name_load_counts=local_load_counts,
                 ):
                     if memo is not None:
                         memo[visit_key] = True
@@ -18540,8 +18700,10 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
         def ep_safe_xml():
             return Response(pure_xml, media_type="application/xml; charset=utf-8")
 
-        def ep_safe_text_xml():
+        def ep_text_xml_pure_refused():
             return Response(pure_xml, media_type="text/xml; charset=utf-8")
+
+        bad_xml_routes.append(("text_xml_pure_refused", APIRoute("/api/_xml454_text_xml_pure", ep_text_xml_pure_refused, methods=["GET"])))
 
         def ep_safe_svg():
             return Response(pure_svg, media_type="image/svg+xml")
@@ -18573,7 +18735,6 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
 
         safe_xml_routes: list[tuple[str, APIRoute]] = [
             ("safe_xml", APIRoute("/api/_xml454_safe_xml", ep_safe_xml, methods=["GET"])),
-            ("safe_text_xml", APIRoute("/api/_xml454_safe_text_xml", ep_safe_text_xml, methods=["GET"])),
             ("safe_svg", APIRoute("/api/_xml454_safe_svg", ep_safe_svg, methods=["GET"])),
             ("safe_svg_upper", APIRoute("/api/_xml454_safe_svg_upper", ep_safe_svg_upper, methods=["GET"])),
             ("safe_rss", APIRoute("/api/_xml454_safe_rss", ep_safe_rss, methods=["GET"])),
@@ -18590,8 +18751,8 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
             for label, route_obj in (
                 ("xml_default_xhtml", bad_xml_routes[0][1]),
                 ("svg_nested_prefixed", bad_xml_routes[3][1]),
-                ("safe_svg", safe_xml_routes[2][1]),
-                ("safe_rss", safe_xml_routes[4][1]),
+                ("safe_svg", safe_xml_routes[1][1]),
+                ("safe_rss", safe_xml_routes[3][1]),
             ):
                 resp = client.get(route_obj.path)
                 self.assertEqual(resp.status_code, 200, label)
@@ -19528,6 +19689,196 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
                     sys.modules.pop(m_ep_name, None)
             finally:
                 sys.modules.pop(m_src_name, None)
+
+    def test_xml_sidekick_r2_4_p0_cures(self):
+        """Fail-first witnesses for all 4 Side-Kick Round-2 [P0] structural cures."""
+        xhtml_doc = (
+            '<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml">'
+            '<body><form><textarea name="d"></textarea></form></body></html>'
+        )
+        pure_xml = _XML_IMMUTABLE_PURE
+        pure_svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>'
+
+        # [P0-1]: `text/xml` and every `text/*` MUST fail closed unconditionally (zero loosening vs main).
+        for bad_text_mt in ("text/xml", "text/xml; charset=utf-8", "TEXT/XML", "text/xhtml+xml", "application/xhtml+xml"):
+            with self.subTest(p0_1_media=bad_text_mt):
+                self.assertTrue(
+                    _is_unsafe_media_for_content(bad_text_mt, has_static_body=True, static_body=pure_xml),
+                    f"P0-1: {bad_text_mt!r} must fail closed unconditionally even with pure XML body",
+                )
+
+        def ep_p0_1_text_xml():
+            return Response(pure_xml, media_type="text/xml")
+
+        def ep_p0_1_text_xml_cs():
+            return Response(pure_xml, media_type="text/xml; charset=utf-8")
+
+        def ep_p0_1_text_xhtml():
+            return Response(pure_xml, media_type="text/xhtml+xml")
+
+        # [P0-4]: Any local mutable header variable with >1 ast.Load fails closed (helper/lambda/for/with/unpack).
+        def _mutate_hdr_dict(d: dict[str, str]) -> None:
+            d["Content-Type"] = "text/html"
+
+        def ep_p0_4_helper_mut():
+            h = {"X-Ok": "1"}
+            _mutate_hdr_dict(h)
+            return Response(xhtml_doc, media_type="application/octet-stream", headers=h)
+
+        def ep_p0_4_lambda_mut():
+            h = {"X-Ok": "1"}
+            (lambda d: d.setdefault("Content-Type", "text/html"))(h)
+            return Response(xhtml_doc, media_type="application/octet-stream", headers=h)
+
+        def ep_p0_4_comp_alias_mut():
+            h = {"X-Ok": "1"}
+            _ = [d.update({"Content-Type": "text/html"}) for d in (h,)]
+            return Response(xhtml_doc, media_type="application/octet-stream", headers=h)
+
+        def ep_p0_4_with_alias_mut():
+            h = {"X-Ok": "1"}
+            with contextlib.nullcontext(h) as d:
+                d["Content-Type"] = "text/html"
+            return Response(xhtml_doc, media_type="application/octet-stream", headers=h)
+
+        def ep_p0_4_multi_load():
+            h = {"X-Ok": "1"}
+            _other = {"X-Copy": "1", **h}
+            return Response(xhtml_doc, media_type="application/octet-stream", headers=h)
+
+        # Zero-FP controls for P0-1 and P0-4.
+        def ep_safe_single_load_dict_hdr():
+            h = {"X-Ok": "1"}
+            return Response('{"ok": true}', media_type="application/json", headers=h)
+
+        def ep_safe_single_load_headers_obj():
+            hdrs = Headers({"X-Ok": "1"})
+            return Response(b"ok", media_type="application/octet-stream", headers=hdrs)
+
+        def ep_safe_app_xml_and_svg():
+            return Response(pure_svg, media_type="image/svg+xml")
+
+        bad_local_routes = [
+            ("p0_1_text_xml", APIRoute("/api/_r5_p0_1_text_xml", ep_p0_1_text_xml, methods=["GET"])),
+            ("p0_1_text_xml_cs", APIRoute("/api/_r5_p0_1_text_xml_cs", ep_p0_1_text_xml_cs, methods=["GET"])),
+            ("p0_1_text_xhtml", APIRoute("/api/_r5_p0_1_text_xhtml", ep_p0_1_text_xhtml, methods=["GET"])),
+            ("p0_4_helper_mut", APIRoute("/api/_r5_p0_4_helper", ep_p0_4_helper_mut, methods=["GET"])),
+            ("p0_4_lambda_mut", APIRoute("/api/_r5_p0_4_lambda", ep_p0_4_lambda_mut, methods=["GET"])),
+            ("p0_4_comp_alias", APIRoute("/api/_r5_p0_4_comp", ep_p0_4_comp_alias_mut, methods=["GET"])),
+            ("p0_4_with_alias", APIRoute("/api/_r5_p0_4_with", ep_p0_4_with_alias_mut, methods=["GET"])),
+            ("p0_4_multi_load", APIRoute("/api/_r5_p0_4_multi", ep_p0_4_multi_load, methods=["GET"])),
+        ]
+        safe_local_routes = [
+            ("safe_single_load_dict", APIRoute("/api/_r5_safe_dict", ep_safe_single_load_dict_hdr, methods=["GET"])),
+            ("safe_single_load_headers", APIRoute("/api/_r5_safe_hdrs", ep_safe_single_load_headers_obj, methods=["GET"])),
+            ("safe_svg", APIRoute("/api/_r5_safe_svg", ep_safe_app_xml_and_svg, methods=["GET"])),
+        ]
+
+        with _restored_routes(api.app):
+            for _lbl, r_obj in (*bad_local_routes, *safe_local_routes):
+                _insert_before_catchall(api.app, r_obj)
+            obs_l, viol_l = html_route_inventory(api.app)
+
+        for lbl, r_obj in bad_local_routes:
+            with self.subTest(sidekick_r2=lbl):
+                self.assertTrue(
+                    ("GET", r_obj.path) in obs_l or any(r_obj.path in v for v in viol_l),
+                    f"Side-Kick R2 P0 probe {lbl} escaped: obs={obs_l} viol={viol_l}",
+                )
+        for lbl, r_obj in safe_local_routes:
+            with self.subTest(sidekick_r2_safe=lbl):
+                self.assertNotIn(("GET", r_obj.path), obs_l, f"safe control false-positived: {lbl}")
+                self.assertFalse(any(r_obj.path in v for v in viol_l), viol_l)
+
+        # [P0-2] & [P0-3]: Local imports in `eff_mutated_globals` + dotted `ast.Attribute` roots across `env`/`possible_values`/`nested_imports`/`ModuleType`.
+        with tempfile.TemporaryDirectory(prefix="spine-census-r5-mod-") as td_r5:
+            r5_dir = pathlib.Path(td_r5)
+            uid = uuid.uuid4().hex[:8]
+            pkg_name = f"_r5_pkg_{uid}"
+            ep_mod_name = f"_r5_ep_{uid}"
+            pkg_dir = r5_dir / pkg_name
+            pkg_dir.mkdir()
+            (pkg_dir / "__init__.py").write_text("", encoding="utf-8")
+            (pkg_dir / "sub.py").write_text(
+                f"DOC = {pure_xml!r}\n"
+                "MT = 'application/json'\n"
+                "ATTR = 'status_code'\n"
+                f"XHTML = {xhtml_doc!r}\n"
+                f"_CROSS_XML = {pure_xml!r}\n",
+                encoding="utf-8",
+            )
+            (r5_dir / f"{ep_mod_name}.py").write_text(
+                "from fastapi.responses import Response\n"
+                f"import {pkg_name}.sub as sub_mod\n"
+                "MODS = [sub_mod]\n"
+                "def ep_p0_2_local_import_doc():\n"
+                f"    from {pkg_name}.sub import DOC\n"
+                "    return Response(DOC, media_type='application/xml')\n"
+                "def ep_p0_2_local_import_mt():\n"
+                f"    from {pkg_name}.sub import MT\n"
+                "    return Response('<h1>mt</h1>', media_type=MT)\n"
+                "def ep_p0_2_local_import_attr():\n"
+                f"    from {pkg_name}.sub import ATTR\n"
+                "    r = Response('<h1>a</h1>', media_type='application/octet-stream')\n"
+                "    _ = getattr(r, ATTR)\n"
+                "    return r\n"
+                "def ep_p0_3_nested_dotted_import():\n"
+                "    def inner():\n"
+                f"        import {pkg_name}.sub\n"
+                f"        {pkg_name}.sub._CROSS_XML = {pkg_name}.sub.XHTML\n"
+                "    inner()\n"
+                "    return {'ok': True}\n"
+                "def ep_p0_3_cond_dotted_import(flag: bool = True):\n"
+                "    p = None\n"
+                "    if flag:\n"
+                f"        import {pkg_name}.sub\n"
+                f"        p = {pkg_name}\n"
+                "    p.sub._CROSS_XML = sub_mod.XHTML\n"
+                "    return {'ok': True}\n"
+                "def ep_p0_3_cond_alias_import(flag: bool = True):\n"
+                "    m = None\n"
+                "    if flag:\n"
+                f"        import {pkg_name}.sub as m\n"
+                "    m._CROSS_XML = sub_mod.XHTML\n"
+                "    return {'ok': True}\n"
+                "def ep_p0_3_list_box_mod():\n"
+                "    MODS[0]._CROSS_XML = sub_mod.XHTML\n"
+                "    return {'ok': True}\n"
+                "def ep_p0_2_safe_local_cls():\n"
+                "    from fastapi.responses import JSONResponse as JR\n"
+                "    return JR({'ok': True})\n",
+                encoding="utf-8",
+            )
+            sys.path.insert(0, str(r5_dir))
+            try:
+                ep_mod = importlib.import_module(ep_mod_name)
+                mod_bad = [
+                    ("p0_2_local_doc", APIRoute("/api/_r5_p0_2_doc", ep_mod.ep_p0_2_local_import_doc, methods=["GET"])),
+                    ("p0_2_local_mt", APIRoute("/api/_r5_p0_2_mt", ep_mod.ep_p0_2_local_import_mt, methods=["GET"])),
+                    ("p0_2_local_attr", APIRoute("/api/_r5_p0_2_attr", ep_mod.ep_p0_2_local_import_attr, methods=["GET"])),
+                    ("p0_3_nested_dotted", APIRoute("/api/_r5_p0_3_nested", ep_mod.ep_p0_3_nested_dotted_import, methods=["GET"])),
+                    ("p0_3_cond_dotted", APIRoute("/api/_r5_p0_3_cond_dot", ep_mod.ep_p0_3_cond_dotted_import, methods=["GET"])),
+                    ("p0_3_cond_alias", APIRoute("/api/_r5_p0_3_cond_alias", ep_mod.ep_p0_3_cond_alias_import, methods=["GET"])),
+                    ("p0_3_list_box", APIRoute("/api/_r5_p0_3_box", ep_mod.ep_p0_3_list_box_mod, methods=["GET"])),
+                ]
+                mod_safe = APIRoute("/api/_r5_p0_2_safe_cls", ep_mod.ep_p0_2_safe_local_cls, methods=["GET"])
+                with _restored_routes(api.app):
+                    for _lbl, r_obj in (*mod_bad, ("safe", mod_safe)):
+                        _insert_before_catchall(api.app, r_obj)
+                    obs_m, viol_m = html_route_inventory(api.app)
+                for lbl, r_obj in mod_bad:
+                    with self.subTest(sidekick_r2=lbl):
+                        self.assertTrue(
+                            ("GET", r_obj.path) in obs_m or any(r_obj.path in v for v in viol_m),
+                            f"Side-Kick R2 P0 probe {lbl} escaped: obs={obs_m} viol={viol_m}",
+                        )
+                self.assertNotIn(("GET", mod_safe.path), obs_m)
+                self.assertFalse(any(mod_safe.path in v for v in viol_m), viol_m)
+            finally:
+                if sys.path and sys.path[0] == str(r5_dir):
+                    sys.path.pop(0)
+                for mod_k in (ep_mod_name, f"{pkg_name}.sub", pkg_name):
+                    sys.modules.pop(mod_k, None)
 
 
 _XML_R4_BACKING_HDRS: dict[str, str] = {"X-Safe": "1"}
