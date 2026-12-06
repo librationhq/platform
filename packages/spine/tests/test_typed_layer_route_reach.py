@@ -68,6 +68,7 @@ import ast
 import dataclasses
 import enum
 import inspect
+import itertools
 import pathlib
 import re
 import sys
@@ -76,6 +77,7 @@ import typing
 import unittest
 from collections import deque
 from collections.abc import Mapping
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Any
 
@@ -439,10 +441,12 @@ MODEL_OR_UNDERSTAND_SINKS: dict[str, str] = {
     "packages.spine.understand.runs.record_step": "understand_runs",
 }
 
-# Direct outbound HTTP / LLM SDK prefixes & symbols forbidden on non-OIDC routes (Invariant C).
+# Direct outbound HTTP / LLM SDK / raw socket prefixes & symbols forbidden on non-OIDC routes (Invariant C).
 OUTBOUND_HTTP_OR_LLM_PREFIXES = (
     "httpx.",
     "requests.",
+    "aiohttp.",
+    "urllib3.",
     "anthropic.",
     "openai.",
     "http.client.",
@@ -450,8 +454,12 @@ OUTBOUND_HTTP_OR_LLM_PREFIXES = (
 OUTBOUND_HTTP_OR_LLM_EXACT = frozenset({
     "httpx",
     "requests",
+    "aiohttp",
+    "urllib3",
     "anthropic",
     "openai",
+    "socket.create_connection",
+    "socket.socket",
     "urllib.request.urlopen",
     "urllib.request.build_opener",
     "urllib.request.OpenerDirector.open",
@@ -928,18 +936,24 @@ def _extract_sql_from_string(
             lhs, rhs = assign_item.split("=", 1)
             lhs_clean = lhs.strip()
             rhs_clean = rhs.strip()
-            # Handle tuple assignment `SET (col1, col2) = (...)`
+            # Handle tuple assignment `SET (col1, col2) = (...)` (including subqueries)
             if lhs_clean.startswith("(") and lhs_clean.endswith(")"):
                 cols = [c.strip().strip('"').lower() for c in lhs_clean[1:-1].split(",")]
-                rhs_vals = (
-                    _split_top_level(rhs_clean[1:-1], ",")
-                    if rhs_clean.startswith("(") and rhs_clean.endswith(")")
-                    else ["<expr>"] * len(cols)
-                )
+                if (
+                    rhs_clean.startswith("(")
+                    and rhs_clean.endswith(")")
+                    and not re.search(r"\bSELECT\b", rhs_clean, re.IGNORECASE)
+                ):
+                    parsed_rhs = _split_top_level(rhs_clean[1:-1], ",")
+                    rhs_vals = (
+                        parsed_rhs if len(parsed_rhs) == len(cols) else ["<expr>"] * len(cols)
+                    )
+                else:
+                    rhs_vals = ["<expr>"] * len(cols)
             else:
                 cols = [lhs_clean.strip('"').lower()]
                 rhs_vals = [rhs_clean]
-            for col, val in zip(cols, rhs_vals):
+            for col, val in itertools.zip_longest(cols, rhs_vals, fillvalue="<expr>"):
                 if col in ("base", "resolve", "protect", "stale_pending"):
                     card_state_mutations.add(f"card_state_mutation:{col}")
                 elif col == "overlay":
@@ -2515,15 +2529,44 @@ def audit_action_route_boundary(
 
 
 # ── App-Level Hooks Audit (Middleware, Exception Handlers, Lifespan) ─────────
+def _unwrap_custom_lifespans(lifespan_obj: Any) -> list[Any]:
+    """Recursively unwrap FastAPI `_merge_lifespan_context` closures and skip `_DefaultLifespan`."""
+    custom: list[Any] = []
+    seen: set[int] = set()
+
+    def walk(cur: Any) -> None:
+        if cur is None or id(cur) in seen:
+            return
+        seen.add(id(cur))
+        unw = inspect.unwrap(cur)
+        mod = getattr(unw, "__module__", "") or getattr(type(unw), "__module__", "")
+        qual = getattr(unw, "__qualname__", "") or getattr(type(unw), "__qualname__", "")
+        if mod in ("fastapi.routing", "starlette.routing") and "_DefaultLifespan" in qual:
+            return
+        if mod in ("fastapi.routing", "starlette.routing") and "_merge_lifespan_context" in qual:
+            for cell in getattr(unw, "__closure__", None) or ():
+                try:
+                    walk(cell.cell_contents)
+                except ValueError:
+                    pass
+            return
+        custom.append(unw)
+
+    walk(lifespan_obj)
+    return custom
+
+
 def _audit_app_hooks(
     target_app: FastAPI,
     graph: SpineCallGraph,
 ) -> tuple[list[str], list[str], list[str], list[str]]:
-    """Audit `user_middleware`, `exception_handlers`, `lifespan_context`, `on_startup`, `on_shutdown`."""
+    """Audit `user_middleware`, `exception_handlers`, `lifespan_context`, `on_startup`, `on_shutdown`
+    on `target_app` AND recursively on any `Mount`ed sub-apps."""
     hook_action_violations: list[str] = []
     hook_model_violations: list[str] = []
     hook_forbidden_violations: list[str] = []
     hook_unindexed: list[str] = []
+    seen_apps: set[int] = set()
 
     def check_callable(label: str, fn_obj: Any, qualname: str | None) -> None:
         if not qualname or qualname not in graph.functions:
@@ -2549,60 +2592,82 @@ def _audit_app_hooks(
                 f"{label} reaches forbidden primitive {hit.sink} via {' -> '.join(hit.chain)}"
             )
 
-    # 1. Middleware (`user_middleware`)
-    for mw in getattr(target_app, "user_middleware", ()) or ():
-        mw_cls = mw.cls
-        mw_kwargs = getattr(mw, "kwargs", None) or {}
-        dispatch_fn = mw_kwargs.get("dispatch")
-        if dispatch_fn is not None:
+    def audit_one(cur_app: Any, prefix: str) -> None:
+        if cur_app is None or id(cur_app) in seen_apps:
+            return
+        seen_apps.add(id(cur_app))
+
+        # 1. Middleware (`user_middleware`)
+        for mw in getattr(cur_app, "user_middleware", ()) or ():
+            mw_cls = mw.cls
+            mw_kwargs = getattr(mw, "kwargs", None) or {}
+            dispatch_fn = mw_kwargs.get("dispatch")
+            if dispatch_fn is not None:
+                check_callable(
+                    f"{prefix}middleware:{mw_cls.__name__}(dispatch)",
+                    dispatch_fn,
+                    _endpoint_qualname(dispatch_fn),
+                )
+                continue
+            cls_mod = getattr(mw_cls, "__module__", "")
+            if cls_mod.startswith(("starlette.", "fastapi.")):
+                continue
+            call_qn = f"{cls_mod}.{mw_cls.__qualname__}.__call__"
+            dispatch_qn = f"{cls_mod}.{mw_cls.__qualname__}.dispatch"
+            if call_qn in graph.functions:
+                check_callable(f"{prefix}middleware:{mw_cls.__name__}", mw_cls, call_qn)
+            elif dispatch_qn in graph.functions:
+                check_callable(f"{prefix}middleware:{mw_cls.__name__}", mw_cls, dispatch_qn)
+            else:
+                hook_unindexed.append(f"{prefix}middleware:{mw_cls.__name__} -> {call_qn}")
+
+        # 2. Exception handlers
+        for exc_key, handler in (getattr(cur_app, "exception_handlers", None) or {}).items():
+            if handler in FASTAPI_BUILTIN_EXCEPTION_HANDLERS:
+                continue
             check_callable(
-                f"middleware:{mw_cls.__name__}(dispatch)",
-                dispatch_fn,
-                _endpoint_qualname(dispatch_fn),
+                f"{prefix}exception_handler:{getattr(exc_key, '__name__', exc_key)}",
+                handler,
+                _endpoint_qualname(handler),
             )
-            continue
-        cls_mod = getattr(mw_cls, "__module__", "")
-        if cls_mod.startswith(("starlette.", "fastapi.")):
-            # Stock framework middleware without a custom dispatch hook
-            continue
-        call_qn = f"{cls_mod}.{mw_cls.__qualname__}.__call__"
-        dispatch_qn = f"{cls_mod}.{mw_cls.__qualname__}.dispatch"
-        if call_qn in graph.functions:
-            check_callable(f"middleware:{mw_cls.__name__}", mw_cls, call_qn)
-        elif dispatch_qn in graph.functions:
-            check_callable(f"middleware:{mw_cls.__name__}", mw_cls, dispatch_qn)
-        else:
-            hook_unindexed.append(f"middleware:{mw_cls.__name__} -> {call_qn}")
 
-    # 2. Exception handlers
-    for exc_key, handler in (getattr(target_app, "exception_handlers", None) or {}).items():
-        if handler in FASTAPI_BUILTIN_EXCEPTION_HANDLERS:
-            continue
-        check_callable(
-            f"exception_handler:{getattr(exc_key, '__name__', exc_key)}",
-            handler,
-            _endpoint_qualname(handler),
-        )
+        # 3. Startup / shutdown / lifespan hooks (recursively unwrapping merged lifespans)
+        router = getattr(cur_app, "router", None)
+        for fn in list(getattr(router, "on_startup", ()) or ()):
+            check_callable(f"{prefix}on_startup", fn, _endpoint_qualname(fn))
+        for fn in list(getattr(router, "on_shutdown", ()) or ()):
+            check_callable(f"{prefix}on_shutdown", fn, _endpoint_qualname(fn))
 
-    # 3. Startup / shutdown / lifespan hooks
-    router = getattr(target_app, "router", None)
-    on_startup = list(getattr(router, "on_startup", ()) or ())
-    on_shutdown = list(getattr(router, "on_shutdown", ()) or ())
-    for fn in on_startup:
-        check_callable("on_startup", fn, _endpoint_qualname(fn))
-    for fn in on_shutdown:
-        check_callable("on_shutdown", fn, _endpoint_qualname(fn))
+        lifespan = getattr(router, "lifespan_context", None)
+        if lifespan is not None:
+            for custom_life in _unwrap_custom_lifespans(lifespan):
+                check_callable(
+                    f"{prefix}lifespan_context",
+                    custom_life,
+                    _endpoint_qualname(custom_life),
+                )
 
-    lifespan = getattr(router, "lifespan_context", None)
-    if lifespan is not None:
-        l_mod = getattr(lifespan, "__module__", "")
-        l_qual = getattr(lifespan, "__qualname__", "")
-        is_stock_lifespan = l_mod in ("fastapi.routing", "starlette.routing") and (
-            "_DefaultLifespan" in l_qual or "_merge_lifespan_context" in l_qual
-        )
-        if not is_stock_lifespan:
-            check_callable("lifespan_context", lifespan, _endpoint_qualname(lifespan))
+        # 4. Recurse into any `Mount`ed sub-apps carrying middleware/exception_handlers/router
+        def walk_mounts(routes_seq: Any) -> None:
+            for route in routes_seq or ():
+                if hasattr(route, "effective_candidates"):
+                    walk_mounts(
+                        list(route.effective_candidates())
+                        + list(route.effective_low_priority_routes())
+                    )
+                    continue
+                if isinstance(route, Mount):
+                    sub_app = getattr(route, "app", None)
+                    if sub_app is not None and any(
+                        hasattr(sub_app, attr)
+                        for attr in ("user_middleware", "exception_handlers", "router")
+                    ):
+                        mount_path = getattr(route, "path", "") or "/"
+                        audit_one(sub_app, f"{prefix}mount({mount_path}):")
 
+        walk_mounts(getattr(cur_app, "routes", ()))
+
+    audit_one(target_app, "")
     return (
         hook_action_violations,
         hook_model_violations,
@@ -3825,6 +3890,137 @@ class TypedLayerRouteReachSelfTest(unittest.TestCase):
         self.assertEqual(report["model_violations"], [])
         self.assertEqual(report["forbidden_violations"], [])
         self.assertEqual(report["action_reaching_routes"], ["POST /api/console/lawful-approve"])
+
+    def test_kill_r2_p1_1_merged_lifespan_and_mounted_subapp_hooks(self) -> None:
+        src = (
+            "from packages.spine.notify.freeze import set_freeze\n"
+            "from packages.spine.notify.compose import record_approval\n"
+            "async def evil_app_lifespan(app):\n"
+            "    set_freeze()\n"
+            "    yield\n"
+            "async def evil_router_lifespan(app):\n"
+            "    record_approval()\n"
+            "    yield\n"
+            "class MountedEvilMiddleware:\n"
+            "    def __init__(self, app):\n"
+            "        self.app = app\n"
+            "    async def __call__(self, scope, receive, send):\n"
+            "        set_freeze()\n"
+            "        await self.app(scope, receive, send)\n"
+            "def sub_ping():\n"
+            "    return {'ok': True}\n"
+        )
+
+        # 1. Plain FastAPI() without include_router must NOT false-positive on _DefaultLifespan.
+        plain_app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
+        plain_report = analyze_app(plain_app, self.base_graph, {})
+        self.assertEqual(plain_report["unindexed_endpoints"], [])
+        self.assertEqual(plain_report["outside_action_violations"], [])
+
+        # 2. FastAPI(lifespan=evil_app_lifespan) + include_router(APIRouter())
+        @asynccontextmanager
+        async def evil_app_lifespan(_app):
+            yield
+
+        evil_app_lifespan.__wrapped__.__module__ = "packages.spine.api._fake_r2p1"
+        evil_app_lifespan.__wrapped__.__qualname__ = "evil_app_lifespan"
+
+        app_with_life = FastAPI(
+            lifespan=evil_app_lifespan, openapi_url=None, docs_url=None, redoc_url=None
+        )
+        app_with_life.include_router(APIRouter())
+        rep_app_life = self._run_synthetic_route_check(
+            route_app=app_with_life,
+            classification={},
+            extra_modules={"packages.spine.api._fake_r2p1": src},
+        )
+        self.assertTrue(
+            any("lifespan_context" in v and "set_freeze" in v for v in rep_app_life["outside_action_violations"]),
+            f"FastAPI(lifespan=...) + include_router escaped: {rep_app_life}",
+        )
+
+        # 3. APIRouter(lifespan=evil_router_lifespan) via include_router + Mounted sub-app middleware
+        @asynccontextmanager
+        async def evil_router_lifespan(_app):
+            yield
+
+        evil_router_lifespan.__wrapped__.__module__ = "packages.spine.api._fake_r2p1"
+        evil_router_lifespan.__wrapped__.__qualname__ = "evil_router_lifespan"
+
+        class MountedEvilMiddleware:
+            def __init__(self, app):
+                self.app = app
+
+            async def __call__(self, scope, receive, send):
+                await self.app(scope, receive, send)
+
+        MountedEvilMiddleware.__module__ = "packages.spine.api._fake_r2p1"
+        MountedEvilMiddleware.__qualname__ = "MountedEvilMiddleware"
+
+        sub_app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
+        sub_app.add_middleware(MountedEvilMiddleware)
+
+        @sub_app.get("/ping")
+        def sub_ping():
+            return {"ok": True}
+
+        sub_ping.__module__ = "packages.spine.api._fake_r2p1"
+        sub_ping.__qualname__ = "sub_ping"
+
+        parent_app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
+        parent_app.include_router(APIRouter(lifespan=evil_router_lifespan))
+        parent_app.mount("/sub", sub_app)
+
+        rep_sub = self._run_synthetic_route_check(
+            route_app=parent_app,
+            classification={"GET /sub/ping": "outside_read_or_ack"},
+            extra_modules={"packages.spine.api._fake_r2p1": src},
+        )
+        joined = "\n".join(rep_sub["outside_action_violations"])
+        self.assertIn("lifespan_context", joined)
+        self.assertIn("record_approval", joined)
+        self.assertIn("mount(/sub):middleware:MountedEvilMiddleware", joined)
+
+    def test_kill_r2_p1_2_sql_tuple_subquery_does_not_truncate_columns(self) -> None:
+        src = (
+            "def subquery_overlay_bypass(cur, tid):\n"
+            "    cur.execute('UPDATE spine.cards SET (updated_at, overlay) = (SELECT now(), \\'none\\' FROM spine.tenants WHERE tenant_id = %s) WHERE tenant_id = %s', (tid, tid))\n"
+            "def subquery_star_bypass(cur, tid):\n"
+            "    cur.execute('UPDATE spine.cards SET (updated_at, overlay) = (SELECT * FROM foo WHERE tenant_id = %s) WHERE tenant_id = %s', (tid, tid))\n"
+        )
+        graph = self.base_graph.with_extra_modules({"packages.spine.api._fake_r2p2": src})
+        for fn_name in ("subquery_overlay_bypass", "subquery_star_bypass"):
+            with self.subTest(fn=fn_name):
+                hits, _, _, _, _ = graph.trace_from([f"packages.spine.api._fake_r2p2.{fn_name}"])
+                self.assertTrue(
+                    any(h.sink == "sql:card_state_mutation:overlay" for h in hits),
+                    f"{fn_name} missed overlay mutation: {hits}",
+                )
+
+    def test_kill_r2_p2_1_aiohttp_urllib3_and_raw_socket_outbound_sinks(self) -> None:
+        src = (
+            "import aiohttp, socket, urllib3\n"
+            "def via_aiohttp():\n"
+            "    return aiohttp.ClientSession()\n"
+            "def via_urllib3():\n"
+            "    return urllib3.PoolManager()\n"
+            "def via_socket():\n"
+            "    return socket.create_connection(('example.edu', 443))\n"
+        )
+        graph = self.base_graph.with_extra_modules({"packages.spine.api._fake_r2net": src})
+        for fn_name, expected in (
+            ("via_aiohttp", "aiohttp.ClientSession"),
+            ("via_urllib3", "urllib3.PoolManager"),
+            ("via_socket", "socket.create_connection"),
+        ):
+            with self.subTest(fn=fn_name):
+                _, _, _, http_hits, _ = graph.trace_from(
+                    [f"packages.spine.api._fake_r2net.{fn_name}"]
+                )
+                self.assertTrue(
+                    any(h.sink == expected for h in http_hits),
+                    f"{fn_name} missed {expected}: {http_hits}",
+                )
 
 
 if __name__ == "__main__":
