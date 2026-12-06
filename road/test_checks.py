@@ -1816,6 +1816,973 @@ class PortablePathAdoption(Tmp):
                 self.assertEqual(codeowners.unseen([exact_path, path], mapping), [path])
 
 
+class ApprovedAgentObjects(Tmp):
+    """Every byte of the source and every sentinel in this test is public fictional data."""
+
+    def setUp(self):
+        super().setUp()
+        from pathlib import Path
+        self.root = Path(self.dir)
+        self.source = self.root / "fictional-source"
+        self.source.mkdir()
+        git(self.source, "init", "--quiet", "--template=", "-b", "main")
+        self.base = commit(self.source, "fictional baseline", **{"guide.txt": "first public guide\n"})
+        self.main = commit(self.source, "public main", **{"guide.txt": "published guide\n"})
+        git(self.source, "checkout", "-qb", "candidate")
+        self.candidate = commit(self.source, "public candidate", **{"candidate.txt": "fictional addition\n"})
+        self.bundle = self.root / "approved.bundle"
+        git(self.source, "bundle", "create", str(self.bundle), "--branches")
+        objects = git(self.source, "cat-file", "--batch-all-objects", "--batch-check=%(objectname)").splitlines()
+        self.manifest = {"version": 1, "bundle_sha256": self.digest(self.bundle.read_bytes()),
+                         "objects": sorted(objects), "restricted": ["a" * 40],
+                         "refs": {"main": self.main, "base": self.base, "candidate": self.candidate}}
+        self.record = self.root / "approval.json"
+        self.destination = self.root / "agent-clone"
+
+    @staticmethod
+    def digest(data):
+        import hashlib
+        return hashlib.sha256(data).hexdigest()
+
+    def record_approval(self):
+        self.record.write_text(json.dumps(self.manifest), encoding="ascii")
+        return self.digest(self.record.read_bytes())
+
+    def provision(self, pin):
+        return subprocess.run(["sh", os.path.join(HERE, "clone-for-agents"), "--approved",
+                               str(self.bundle), str(self.record), pin, str(self.destination)],
+                              capture_output=True, text=True)
+
+    def test_an_approved_offline_source_supports_normal_work(self):
+        done = self.provision(self.record_approval())
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(git(self.destination, "remote"), "")
+        self.assertEqual(git(self.destination, "rev-parse", "origin/main"), self.main)
+        self.assertEqual(git(self.destination, "rev-parse", "main"), self.main)
+        self.assertEqual(git(self.destination, "show", "qualified/base:guide.txt"), "first public guide")
+        self.assertEqual(git(self.destination, "show", "qualified/candidate:candidate.txt"), "fictional addition")
+        self.assertEqual(git(self.destination, "log", "--format=%s", "main").splitlines(),
+                         ["public main", "fictional baseline"])
+        self.assertEqual(git(self.destination, "diff", "--name-only", "main", "qualified/candidate"), "candidate.txt")
+        git(self.destination, "checkout", "-qb", "fictional-work")
+        commit(self.destination, "own public work", **{"local.txt": "public work\n"})
+        git(self.destination, "merge", "--no-edit", "qualified/candidate")
+        self.assertEqual(git(self.destination, "show", "HEAD:local.txt"), "public work")
+        self.assertEqual(git(self.destination, "show", "HEAD:candidate.txt"), "fictional addition")
+        self.assertEqual(git(self.destination, "config", "--get", "protocol.allow"), "never")
+        self.assertIn(".venv/", (self.destination / ".git" / "info" / "exclude").read_text(encoding="utf-8").splitlines())
+        sweep = subprocess.run([sys.executable, os.path.join(HERE, "agent_objects.py"), "sweep", str(self.destination)],
+                               capture_output=True, text=True)
+        self.assertEqual(sweep.returncode, 0, sweep.stderr)
+        self.assertIn("0 restricted objects", sweep.stdout)
+
+    def test_relative_destination_provisions_and_excludes_local_venv(self):
+        pin = self.record_approval()
+        (self.root / "nested").mkdir()
+        for rel_dest in ("rel-clone", os.path.join("nested", "agent-clone")):
+            with self.subTest(dest=rel_dest):
+                done = subprocess.run(
+                    ["sh", os.path.join(HERE, "clone-for-agents"), "--approved",
+                     "approved.bundle", "approval.json", pin, rel_dest],
+                    cwd=str(self.root), capture_output=True, text=True,
+                )
+                self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+                clone = self.root / rel_dest
+                self.assertEqual(git(clone, "rev-parse", "origin/main"), self.main)
+                self.assertEqual(git(clone, "show", "qualified/candidate:candidate.txt"), "fictional addition")
+                exclude = (clone / ".git" / "info" / "exclude").read_text(encoding="utf-8").splitlines()
+                self.assertIn(".venv/", exclude)
+                put(str(clone), ".venv/pyvenv.cfg", "home = /usr/bin\n")
+                self.assertEqual(git(clone, "status", "--porcelain"), "")
+
+    def test_incomplete_or_unpinned_approval_refuses_before_publishing(self):
+        pin = self.record_approval()
+        wrong_pin = self.provision("b" * 64)
+        self.assertNotEqual(wrong_pin.returncode, 0)
+        self.assertIn("unverified object approval", wrong_pin.stdout)
+        self.assertFalse(self.destination.exists())
+        self.manifest["objects"].remove(git(self.source, "rev-parse", "main:guide.txt"))
+        incomplete = self.provision(self.record_approval())
+        self.assertNotEqual(incomplete.returncode, 0)
+        self.assertIn("differ from the positive inventory", incomplete.stdout)
+        self.assertFalse(self.destination.exists())
+        self.assertNotEqual(pin, self.digest(self.record.read_bytes()))
+        self.manifest["bundle_sha256"] = "c" * 64
+        wrong_bundle = self.provision(self.record_approval())
+        self.assertNotEqual(wrong_bundle.returncode, 0)
+        self.assertIn("does not match the approved digest", wrong_bundle.stdout)
+        self.assertFalse(self.destination.exists())
+
+    def test_metadata_sweep_counts_a_harmless_sentinel_without_naming_it(self):
+        # Pre-existing public fixture object used only to verify the monitor.
+        self.manifest["objects"].remove(self.main)
+        self.manifest["restricted"] = [self.main]
+        pin = self.record_approval()
+        done = subprocess.run([sys.executable, os.path.join(HERE, "agent_objects.py"), "sweep",
+                               str(self.source), str(self.record), pin], capture_output=True, text=True)
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("1 restricted object", done.stdout + done.stderr)
+        self.assertNotIn(self.main, done.stdout + done.stderr)
+
+    def test_fast_stops_at_the_sweep_before_reading_the_worktree(self):
+        # Both entries are known public fixture values. Only their metadata is used.
+        self.manifest["restricted"] = [self.base]
+        self.manifest["objects"].remove(self.base)
+        pin = self.record_approval()
+        shutil.copyfile(self.record, self.source / ".git" / "agent-object-approval.json")
+        git(self.source, "config", "agentObjects.approvalSHA256", pin)
+        stdout = io.StringIO()
+        with patch.object(fast, "change", side_effect=AssertionError("read worktree after sweep failure")) as read, \
+                contextlib.redirect_stdout(stdout):
+            self.assertEqual(fast.main(["--tree", str(self.source)]), 1)
+        read.assert_not_called()
+        output = stdout.getvalue()
+        self.assertIn("1 restricted object", output)
+        self.assertIn("check-fast: FAIL", output)
+        self.assertNotIn(self.base, output)
+
+    def test_fast_sweeps_history_for_non_git_tree_and_redacts_unreadable_approval(self):
+        exported = self.root / "exported-tree"
+        exported.mkdir()
+        put(str(exported), "guide.txt", "published guide\n")
+        # Non-git --tree with an unconfigured --history repo reports a note, not a failure.
+        self.assertEqual(fast.check_objects(str(exported), str(self.source))[0], "note")
+        # Non-git --tree with a configured --history repo sweeps --history and stops on restricted objects.
+        self.manifest["restricted"] = [self.base]
+        self.manifest["objects"].remove(self.base)
+        pin = self.record_approval()
+        shutil.copyfile(self.record, self.source / ".git" / "agent-object-approval.json")
+        git(self.source, "config", "agentObjects.approvalSHA256", pin)
+        stdout = io.StringIO()
+        with patch.object(fast, "change", side_effect=AssertionError("read worktree after history sweep")) as read, \
+                contextlib.redirect_stdout(stdout):
+            self.assertEqual(fast.main(["--tree", str(exported), "--history", str(self.source)]), 1)
+        read.assert_not_called()
+        output = stdout.getvalue()
+        self.assertIn("1 restricted object", output)
+        self.assertIn("check-fast: FAIL", output)
+        self.assertNotIn(self.base, output)
+        # Missing or unreadable approval manifest is redacted in check-fast diagnostics.
+        (self.source / ".git" / "agent-object-approval.json").unlink()
+        stdout = io.StringIO()
+        with patch.object(fast, "change", side_effect=AssertionError("read worktree after unreadable approval")) as read, \
+                contextlib.redirect_stdout(stdout):
+            self.assertEqual(fast.main(["--tree", str(self.source)]), 1)
+        read.assert_not_called()
+        output = stdout.getvalue()
+        self.assertIn("object wall refused the operation: unreadable input", output)
+        self.assertIn("check-fast: FAIL", output)
+        self.assertNotIn("agent-object-approval.json", output)
+
+    def test_fast_sweeps_distinct_relative_bare_history_even_when_tree_is_a_git_repo(self):
+        bare = self.root / "bare-history.git"
+        subprocess.run(["git", "clone", "--quiet", "--bare", str(self.source), str(bare)], check=True)
+        ordinary_tree = self.root / "ordinary-tree"
+        ordinary_tree.mkdir()
+        git(ordinary_tree, "init", "--quiet", "--template=", "-b", "main")
+        commit(ordinary_tree, "ordinary checkout", **{"guide.txt": "published guide\n"})
+
+        # Relative bare repo detection must work with cwd != repo parent/self.
+        saved_cwd = os.getcwd()
+        self.addCleanup(os.chdir, saved_cwd)
+        os.chdir(self.root)
+        self.assertTrue(fast._is_git_repo("bare-history.git"))
+        self.assertFalse(fast._is_git_repo(str(self.root / "missing-folder")))
+
+        # Configure a clean approved store on bare-history.git while ordinary-tree is unconfigured.
+        # Mixing a provisioned store and an unconfigured store must surface the coverage gap as a note.
+        clean_pin = self.record_approval()
+        shutil.copyfile(self.record, bare / "agent-object-approval.json")
+        git(bare, "config", "agentObjects.approvalSHA256", clean_pin)
+        verdict, words = fast.check_objects(str(ordinary_tree), "bare-history.git")
+        self.assertEqual(verdict, "note", words)
+        self.assertIn("0 restricted objects", words)
+        self.assertIn("coverage unavailable", words)
+        # Sweeping only provisioned store(s) returns ok with no coverage gap.
+        verdict, words = fast.check_objects("bare-history.git")
+        self.assertEqual(verdict, "ok", words)
+        self.assertIn("0 restricted objects", words)
+        self.assertNotIn("coverage unavailable", words)
+
+        # Contaminate bare-history.git's restricted inventory: check-fast MUST sweep --history
+        # even though --tree is also a Git repo, and stop before change().
+        self.manifest["restricted"] = [self.base]
+        self.manifest["objects"].remove(self.base)
+        bad_pin = self.record_approval()
+        shutil.copyfile(self.record, bare / "agent-object-approval.json")
+        git(bare, "config", "agentObjects.approvalSHA256", bad_pin)
+        stdout = io.StringIO()
+        with patch.object(fast, "change", side_effect=AssertionError("read worktree after bare history failure")) as read, \
+                contextlib.redirect_stdout(stdout):
+            self.assertEqual(fast.main(["--tree", str(ordinary_tree), "--history", "bare-history.git"]), 1)
+        read.assert_not_called()
+        output = stdout.getvalue()
+        self.assertIn("1 restricted object", output)
+        self.assertIn("check-fast: FAIL", output)
+        self.assertNotIn(self.base, output)
+
+        # A broken .git pointer inside --tree fails closed and redacts through refusal().
+        broken = self.root / "broken-tree"
+        broken.mkdir()
+        (broken / ".git").write_text("gitdir: /nonexistent/secret-path\n", encoding="utf-8")
+        verdict, words = fast.check_objects(str(broken))
+        self.assertEqual(verdict, "FAIL")
+        self.assertIn("object wall refused the operation:", words)
+        self.assertNotIn("secret-path", words)
+
+        # Subdirectory of a contaminated Git worktree passed as --history, --tree, or --base-tests
+        # MUST still be detected as a Git repo and fail closed before change().
+        contaminated = self.root / "contaminated-worktree"
+        subprocess.run(["git", "clone", "--quiet", str(self.source), str(contaminated)], check=True)
+        sub_road = contaminated / "road"
+        sub_road.mkdir()
+        shutil.copyfile(self.record, contaminated / ".git" / "agent-object-approval.json")
+        git(contaminated, "config", "agentObjects.approvalSHA256", bad_pin)
+        self.assertTrue(fast._is_git_repo(str(sub_road)))
+
+        for argv in (
+            ["--tree", str(ordinary_tree), "--history", str(sub_road)],
+            ["--tree", str(sub_road)],
+            ["--tree", str(ordinary_tree), "--history", str(ordinary_tree), "--base-tests", str(contaminated)],
+            ["--tree", str(ordinary_tree), "--history", str(ordinary_tree), "--base-tests", str(sub_road)],
+        ):
+            with self.subTest(argv=argv):
+                stdout = io.StringIO()
+                with patch.object(fast, "change", side_effect=AssertionError("read worktree after store failure")) as read, \
+                        contextlib.redirect_stdout(stdout):
+                    self.assertEqual(fast.main(argv), 1)
+                read.assert_not_called()
+                output = stdout.getvalue()
+                self.assertIn("1 restricted object", output)
+                self.assertIn("check-fast: FAIL", output)
+                self.assertNotIn(self.base, output)
+
+    def test_alternates_missing_pin_env_isolation_and_manifest_invariants_fail_closed(self):
+        import agent_objects
+
+        pin = self.record_approval()
+        done = self.provision(pin)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+        # 1. objects/info/alternates (regular file and dangling symlink) is refused.
+        alt = self.destination / ".git" / "objects" / "info" / "alternates"
+        alt.parent.mkdir(parents=True, exist_ok=True)
+        alt.write_text(str(self.source / ".git" / "objects") + "\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "self-contained object store"):
+            agent_objects.inventory(self.destination)
+        self.assertEqual(fast.check_objects(str(self.destination))[0], "FAIL")
+        alt.unlink()
+        os.symlink("/nonexistent/secret-alternates", alt)
+        with self.assertRaisesRegex(ValueError, "self-contained object store"):
+            agent_objects.inventory(self.destination)
+        verdict, words = fast.check_objects(str(self.destination))
+        self.assertEqual(verdict, "FAIL")
+        self.assertIn("self-contained object store", words)
+        self.assertNotIn("secret-alternates", words)
+        alt.unlink()
+
+        # 2. sweep() fails closed when agent-object-approval.json exists without agentObjects.approvalSHA256.
+        git(self.destination, "config", "--local", "--unset", "agentObjects.approvalSHA256")
+        with self.assertRaisesRegex(ValueError, "missing local object approval pin"):
+            agent_objects.sweep(self.destination)
+        verdict, words = fast.check_objects(str(self.destination))
+        self.assertEqual(verdict, "FAIL")
+        self.assertIn("missing local object approval pin", words)
+        git(self.destination, "config", "--local", "agentObjects.approvalSHA256", pin)
+
+        # 3. GIT_* env stripping, --no-replace-objects, and GIT_ALLOW_PROTOCOL="".
+        fake_blob = subprocess.run(
+            ["git", "-C", str(self.destination), "hash-object", "-w", "--stdin"],
+            input=b"replacement content\n", capture_output=True, check=True,
+        ).stdout.decode("ascii").strip()
+        real_blob = git(self.destination, "rev-parse", "main:guide.txt")
+        git(self.destination, "replace", real_blob, fake_blob)
+        self.assertEqual(
+            agent_objects.git(self.destination, "cat-file", "-p", real_blob).stdout,
+            b"published guide\n",
+        )
+        hostile_cfg = self.root / "hostile.gitconfig"
+        hostile_cfg.write_text("[protocol]\n\tallow = always\n", encoding="utf-8")
+        fake_home = self.root / "fake-home"
+        fake_xdg = self.root / "fake-xdg"
+        (fake_home).mkdir()
+        (fake_xdg / "git").mkdir(parents=True)
+        (fake_home / ".gitconfig").write_text("[testprobe]\n\tleaked = home\n[protocol]\n\tallow = always\n", encoding="utf-8")
+        (fake_xdg / "git" / "config").write_text("[testprobe]\n\tleaked = xdg\n[protocol]\n\tallow = always\n", encoding="utf-8")
+        hostile_env = {
+            "GIT_OBJECT_DIRECTORY": str(self.source / ".git" / "objects"),
+            "GIT_ALTERNATE_OBJECT_DIRECTORIES": str(self.source / ".git" / "objects"),
+            "GIT_CONFIG_GLOBAL": str(hostile_cfg),
+            "GIT_ALLOW_PROTOCOL": "file:http:https",
+            "HOME": str(fake_home),
+            "XDG_CONFIG_HOME": str(fake_xdg),
+        }
+        with patch.dict(os.environ, hostile_env):
+            # Local transport remains blocked despite hostile env/config.
+            self.assertNotEqual(
+                agent_objects.git(self.destination, "ls-remote", str(self.source), check=False).returncode,
+                0,
+            )
+            # Kills deletion of GIT_ALLOW_PROTOCOL="" even when repo local config sets protocol.allow = always.
+            git(self.source, "config", "--local", "protocol.allow", "always")
+            try:
+                self.assertNotEqual(
+                    agent_objects.git(self.source, "ls-remote", str(self.destination), check=False).returncode,
+                    0,
+                )
+            finally:
+                git(self.source, "config", "--local", "--unset", "protocol.allow")
+            # Kills deletion of GIT_CONFIG_GLOBAL=os.devnull by placing hostile configs under HOME and XDG_CONFIG_HOME.
+            self.assertNotEqual(
+                agent_objects.git(self.destination, "config", "--get", "testprobe.leaked", check=False).returncode,
+                0,
+            )
+            # Inventory reads only the destination's own store (contains fake_blob, ignores hostile GIT_OBJECT_DIRECTORY).
+            self.assertIn(fake_blob, agent_objects.inventory(self.destination))
+
+        # 4. Overlapping objects & restricted inventories are refused.
+        overlap_dest = self.root / "overlap-clone"
+        self.destination = overlap_dest
+        self.manifest["restricted"] = [self.main]
+        overlap = self.provision(self.record_approval())
+        self.assertNotEqual(overlap.returncode, 0)
+        self.assertIn("approved and restricted inventories overlap", overlap.stdout)
+        self.assertFalse(overlap_dest.exists())
+
+        # 5. Non-commit revision in refs is refused.
+        self.manifest["restricted"] = ["a" * 40]
+        self.manifest["refs"]["candidate"] = real_blob
+        non_commit = self.provision(self.record_approval())
+        self.assertNotEqual(non_commit.returncode, 0)
+        self.assertIn("a required revision is not a commit", non_commit.stdout)
+        self.assertFalse(overlap_dest.exists())
+
+        # 6. fsck --connectivity-only failure aborts provisioning before publishing destination.
+        self.manifest["refs"]["candidate"] = self.candidate
+        valid_pin = self.record_approval()
+        real_git = agent_objects.git
+
+        def fail_on_fsck(repo, *args, **kwargs):
+            if "fsck" in args and "--connectivity-only" in args:
+                raise ValueError("local Git operation refused or incomplete")
+            return real_git(repo, *args, **kwargs)
+
+        with patch.object(agent_objects, "git", side_effect=fail_on_fsck):
+            with self.assertRaisesRegex(ValueError, "local Git operation refused or incomplete"):
+                agent_objects.provision(self.bundle, self.record, valid_pin, overlap_dest)
+        self.assertFalse(overlap_dest.exists())
+
+    def test_clone_for_agents_approved_blocks_option_injection_and_help_exit_zero(self):
+        pin = self.record_approval()
+        for bad_args in (
+            ["--help", str(self.record), pin, str(self.destination)],
+            [str(self.bundle), "--help", pin, str(self.destination)],
+            ["-secret-bundle-name", str(self.record), pin, str(self.destination)],
+            [str(self.bundle), str(self.record), "-h", str(self.destination)],
+        ):
+            with self.subTest(bad_args=bad_args):
+                done = subprocess.run(
+                    ["sh", os.path.join(HERE, "clone-for-agents"), "--approved", *bad_args],
+                    capture_output=True, text=True,
+                )
+                self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+                self.assertIn("object wall refused the operation:", done.stdout)
+                self.assertEqual(done.stderr, "")
+                self.assertNotIn("-secret-bundle-name", done.stdout + done.stderr)
+                self.assertFalse(self.destination.exists())
+
+    def test_is_git_repo_fails_closed_on_broken_parent_corrupt_bare_and_refused_git(self):
+        import agent_objects
+
+        exported = self.root / "exported-plain"
+        exported.mkdir()
+        self.assertFalse(fast._is_git_repo(str(exported)))
+        self.assertEqual(fast.check_objects(str(exported))[0], "note")
+
+        # 1. Subdirectory of a broken parent .git pointer fails closed and redacts the target path.
+        broken_parent = self.root / "broken-parent"
+        broken_sub = broken_parent / "nested"
+        broken_sub.mkdir(parents=True)
+        (broken_parent / ".git").write_text("gitdir: /nonexistent/secret-parent-gitdir\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "local Git operation refused or incomplete"):
+            fast._is_git_repo(str(broken_sub))
+        stdout = io.StringIO()
+        with patch.object(fast, "change", side_effect=AssertionError("read worktree after broken parent")) as read, \
+                contextlib.redirect_stdout(stdout):
+            self.assertEqual(fast.main(["--tree", str(exported), "--history", str(broken_sub)]), 1)
+        read.assert_not_called()
+        output = stdout.getvalue()
+        self.assertIn("object wall refused the operation: local Git operation refused or incomplete", output)
+        self.assertNotIn("secret-parent-gitdir", output)
+
+        # 2. Bare repo with corrupt config fails closed before change().
+        bad_bare = self.root / "bad-bare.git"
+        subprocess.run(["git", "init", "--bare", "--quiet", str(bad_bare)], check=True)
+        (bad_bare / "config").write_text("[core\n\tcorrupt\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "local Git operation refused or incomplete"):
+            fast._is_git_repo(str(bad_bare))
+        stdout = io.StringIO()
+        with patch.object(fast, "change", side_effect=AssertionError("read worktree after corrupt bare")) as read, \
+                contextlib.redirect_stdout(stdout):
+            self.assertEqual(fast.main(["--tree", str(exported), "--history", str(bad_bare)]), 1)
+        read.assert_not_called()
+        self.assertIn("local Git operation refused or incomplete", stdout.getvalue())
+
+        # 3. Non-128 exit (e.g. Git < 2.44 lacking --no-lazy-fetch) or 128 without "not a git repository (or any"
+        # (e.g. cross-owner dubious ownership) fails closed instead of emitting a note.
+        for code, stderr in (
+            (129, b"error: unknown option `no-lazy-fetch'\n"),
+            (128, b"fatal: detected dubious ownership in repository at '/secret/owner-repo'\n"),
+            (128, b"fatal: not a git repository: '/secret/bare-repo'\n"),
+        ):
+            with self.subTest(code=code, stderr=stderr):
+                fake = subprocess.CompletedProcess(["git"], code, stdout=b"", stderr=stderr)
+                with patch.object(agent_objects, "git", return_value=fake):
+                    with self.assertRaisesRegex(ValueError, "local Git operation refused or incomplete"):
+                        fast._is_git_repo(str(exported))
+                    verdict, words = fast.check_objects(str(exported))
+                self.assertEqual(verdict, "FAIL")
+                self.assertEqual(words, "object wall refused the operation: local Git operation refused or incomplete")
+                self.assertNotIn("secret", words)
+
+    def test_check_fast_refuses_store_redirecting_git_env_and_strips_it_in_git_helpers(self):
+        pin = self.record_approval()
+        done = self.provision(pin)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+        other = self.root / "other-secret-store"
+        other.mkdir()
+        git(other, "init", "--quiet", "--template=", "-b", "main")
+        other_head = commit(other, "other commit", **{"other_only.txt": "other store content\n"})
+        os.symlink("other_only.txt", other / "other_link")
+        git(other, "add", "other_link")
+        git(other, "commit", "-qm", "other link")
+
+        env_cases = {
+            "GIT_DIR": str(other / ".git"),
+            "GIT_COMMON_DIR": str(other / ".git"),
+            "GIT_OBJECT_DIRECTORY": str(other / ".git" / "objects"),
+            "GIT_ALTERNATE_OBJECT_DIRECTORIES": str(other / ".git" / "objects"),
+            "GIT_WORK_TREE": str(other),
+            "GIT_REPLACE_REF_BASE": "refs/hostile-secret/",
+        }
+        for var, val in env_cases.items():
+            with self.subTest(var=var), patch.dict(os.environ, {var: val}):
+                verdict, words = fast.check_objects(str(self.destination))
+                self.assertEqual(verdict, "FAIL")
+                self.assertIn("environment redirects Git object store", words)
+                self.assertNotIn("other-secret-store", words)
+                self.assertNotIn("hostile-secret", words)
+                stdout = io.StringIO()
+                with patch.object(fast, "change", side_effect=AssertionError("read worktree under hostile env")) as read, \
+                        contextlib.redirect_stdout(stdout):
+                    self.assertEqual(fast.main(["--tree", str(self.destination)]), 1)
+                read.assert_not_called()
+                self.assertIn("environment redirects Git object store", stdout.getvalue())
+
+        # Direct calls to check-fast's own Git helpers also strip store-redirecting env variables.
+        os.symlink("guide.txt", self.destination / "local_link")
+        git(self.destination, "add", "local_link")
+        with patch.dict(os.environ, env_cases):
+            self.assertEqual(fast._git(str(self.destination), "rev-parse", "HEAD").stdout.decode().strip(), self.main)
+            self.assertNotEqual(self.main, other_head)
+            self.assertEqual(fast.on_main(str(self.destination), self.main, "guide.txt"), b"published guide\n")
+            self.assertIsNone(fast.on_main(str(self.destination), self.main, "other_only.txt"))
+            self.assertEqual(fast.tree_after(str(self.destination), self.main, []), {"guide.txt"})
+            self.assertEqual(fast.link_targets(str(self.destination), self.main, None), {"local_link": len("guide.txt")})
+
+    def test_approval_rejects_duplicate_json_keys(self):
+        import agent_objects
+
+        base_json = json.dumps(self.manifest)
+        top_dup = '{"version": 1, ' + base_json[1:]
+        refs_dup = base_json.replace(
+            f'"main": "{self.main}"',
+            f'"main": "{self.main}", "main": "{self.base}"',
+            1,
+        )
+        for label, payload in (("top-level", top_dup), ("nested-refs", refs_dup)):
+            with self.subTest(label=label):
+                self.record.write_text(payload, encoding="ascii")
+                pin = self.digest(self.record.read_bytes())
+                with self.assertRaisesRegex(ValueError, "duplicate key in object approval"):
+                    agent_objects.approval(self.record, pin)
+                done = self.provision(pin)
+                self.assertNotEqual(done.returncode, 0)
+                self.assertIn("duplicate key in object approval", done.stdout)
+                self.assertFalse(self.destination.exists())
+
+    def test_hardened_edges_http_alternates_config_key_env_promisor_pack_oid_and_c_locale(self):
+        import agent_objects
+
+        pin = self.record_approval()
+        done = self.provision(pin)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+        # 1. objects/info/http-alternates (regular file and dangling symlink) is refused and redacted.
+        http_alt = self.destination / ".git" / "objects" / "info" / "http-alternates"
+        http_alt.parent.mkdir(parents=True, exist_ok=True)
+        http_alt.write_text("https://example.invalid/secret-http-alt\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "self-contained object store"):
+            agent_objects.inventory(self.destination)
+        verdict, words = fast.check_objects(str(self.destination))
+        self.assertEqual(verdict, "FAIL")
+        self.assertIn("self-contained object store", words)
+        self.assertNotIn("secret-http-alt", words)
+        http_alt.unlink()
+        os.symlink("/nonexistent/secret-http-link", http_alt)
+        with self.assertRaisesRegex(ValueError, "self-contained object store"):
+            agent_objects.inventory(self.destination)
+        verdict, words = fast.check_objects(str(self.destination))
+        self.assertEqual(verdict, "FAIL")
+        self.assertNotIn("secret-http-link", words)
+        http_alt.unlink()
+
+        # 2. A standalone *.promisor entry (file or dangling symlink) in objects/pack is refused.
+        pack_dir = self.destination / ".git" / "objects" / "pack"
+        pack_dir.mkdir(parents=True, exist_ok=True)
+        promisor_file = pack_dir / "pack-fictional.promisor"
+        promisor_file.write_text("", encoding="ascii")
+        with self.assertRaisesRegex(ValueError, "non-promisor object store"):
+            agent_objects.inventory(self.destination)
+        promisor_file.unlink()
+        os.symlink("/nonexistent/secret-promisor", promisor_file)
+        with self.assertRaisesRegex(ValueError, "non-promisor object store"):
+            agent_objects.inventory(self.destination)
+        promisor_file.unlink()
+
+        # 3. Non-SHA-1 OID lines from cat-file are rejected even if object format reports sha1.
+        real_git = agent_objects.git
+
+        def bad_oid_git(repo, *args, **kwargs):
+            if "cat-file" in args and "--batch-all-objects" in args:
+                return subprocess.CompletedProcess(["git"], 0, stdout=b"a" * 64 + b"\n", stderr=b"")
+            return real_git(repo, *args, **kwargs)
+
+        with patch.object(agent_objects, "git", side_effect=bad_oid_git):
+            with self.assertRaisesRegex(ValueError, "unexpected object ID format in local store"):
+                agent_objects.inventory(self.destination)
+
+        # 4. GIT_CONFIG_KEY_* / GIT_CONFIG_VALUE_* are refused by check_objects() and stripped by _git_env(),
+        #    while GIT_NO_LAZY_FETCH remains permitted.
+        for var, val in (
+            ("GIT_CONFIG_KEY_0", "protocol.allow"),
+            ("GIT_CONFIG_VALUE_0", "always"),
+            ("GIT_QUARANTINE_PATH", str(self.root / "quarantine")),
+            ("GIT_GRAFT_FILE", str(self.root / "grafts")),
+        ):
+            with self.subTest(var=var), patch.dict(os.environ, {var: val}):
+                verdict, words = fast.check_objects(str(self.destination))
+                self.assertEqual(verdict, "FAIL")
+                self.assertIn("environment redirects Git object store", words)
+                self.assertNotIn(var, fast._git_env())
+        with patch.dict(os.environ, {"GIT_NO_LAZY_FETCH": "1"}):
+            self.assertEqual(fast.check_objects(str(self.destination))[0], "ok")
+            self.assertEqual(fast._git_env()["GIT_NO_LAZY_FETCH"], "1")
+
+        # 5. LC_ALL=C and LANGUAGE="" are pinned in both agent_objects.git() and check-fast._git_env(),
+        #    and _git_env() pins GIT_CONFIG_GLOBAL=os.devnull and GIT_CONFIG_NOSYSTEM="1".
+        captured = {}
+        real_run = subprocess.run
+
+        def spy_run(cmd, *args, **kwargs):
+            captured["env"] = kwargs.get("env")
+            return real_run(cmd, *args, **kwargs)
+
+        with patch.dict(os.environ, {"LC_ALL": "fr_FR.UTF-8", "LANGUAGE": "fr:de", "GIT_CONFIG_KEY_0": "x"}):
+            env = fast._git_env()
+            self.assertEqual(env["LC_ALL"], "C")
+            self.assertEqual(env["LANGUAGE"], "")
+            self.assertEqual(env["GIT_CONFIG_GLOBAL"], os.devnull)
+            self.assertEqual(env["GIT_CONFIG_NOSYSTEM"], "1")
+            self.assertNotIn("GIT_CONFIG_KEY_0", env)
+            with patch.object(agent_objects.subprocess, "run", side_effect=spy_run):
+                agent_objects.git(self.destination, "rev-parse", "--git-dir")
+            self.assertEqual(captured["env"]["LC_ALL"], "C")
+            self.assertEqual(captured["env"]["LANGUAGE"], "")
+
+    def test_symlinked_store_subdirs_pack_aliasing_and_clean_linked_worktree(self):
+        import agent_objects
+
+        pin = self.record_approval()
+        done = self.provision(pin)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+        # 1. Clean main + clean linked worktree both sweep cleanly and report ok once.
+        linked = self.root / "clean-linked-wt"
+        git(self.destination, "worktree", "add", "--quiet", "--detach", str(linked), "main")
+        verdict, words = fast.check_objects(str(self.destination), str(linked))
+        self.assertEqual(verdict, "ok", words)
+        self.assertEqual(words.count("restricted objects present"), 1, words)
+
+        # 2. Symlinked objects/info and objects/pack directories (valid or dangling) fail closed.
+        objects_dir = self.destination / ".git" / "objects"
+        external = self.root / "external-dir"
+        external.mkdir()
+        for sub in ("info", "pack"):
+            target = objects_dir / sub
+            backup = objects_dir / f"{sub}.bak"
+            if target.exists():
+                target.rename(backup)
+            try:
+                for link_dest in (str(external), "/nonexistent/secret-store-dir"):
+                    os.symlink(link_dest, target)
+                    try:
+                        with self.assertRaisesRegex(ValueError, "self-contained object store"):
+                            agent_objects.inventory(self.destination)
+                        verdict, words = fast.check_objects(str(self.destination))
+                        self.assertEqual(verdict, "FAIL", words)
+                        self.assertNotIn("secret-store-dir", words)
+                    finally:
+                        target.unlink()
+            finally:
+                if backup.exists():
+                    backup.rename(target)
+
+        # 3. A symlinked non-promisor entry inside objects/pack fails closed as non-self-contained.
+        pack_dir = objects_dir / "pack"
+        pack_dir.mkdir(parents=True, exist_ok=True)
+        pack_link = pack_dir / "pack-fictional.pack"
+        os.symlink("/nonexistent/secret-pack-target", pack_link)
+        try:
+            with self.assertRaisesRegex(ValueError, "self-contained object store"):
+                agent_objects.inventory(self.destination)
+            verdict, words = fast.check_objects(str(self.destination))
+            self.assertEqual(verdict, "FAIL", words)
+            self.assertNotIn("secret-pack-target", words)
+        finally:
+            pack_link.unlink()
+
+        # 4. An unconfigured repo whose objects/pack symlinks into the approved clone's objects/pack fails closed.
+        aliased = self.root / "aliased-pack-repo"
+        aliased.mkdir()
+        git(aliased, "init", "--quiet", "--template=", "-b", "main")
+        aliased_pack = aliased / ".git" / "objects" / "pack"
+        shutil.rmtree(aliased_pack)
+        os.symlink(str(pack_dir), str(aliased_pack))
+        verdict, words = fast.check_objects(str(self.destination), str(aliased))
+        self.assertEqual(verdict, "FAIL", words)
+        self.assertIn("self-contained object store", words)
+
+    def test_closed_git_env_allowlist_recursive_lstat_and_inode_ancestry_overlap(self):
+        import agent_objects
+
+        pin = self.record_approval()
+        done = self.provision(pin)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+        # 1. Closed ambient GIT_* allowlist rejects unknown vars and unsafe values, while _git_env() strips all GIT_*.
+        for var, val in (
+            ("GIT_TEST_FSMONITOR", "sh -c true"),
+            ("GIT_REFERENCE_BACKEND", "reftable"),
+            ("GIT_NO_LAZY_FETCH", "0"),
+            ("GIT_TERMINAL_PROMPT", "1"),
+            ("GIT_EDITOR", "sh -c true"),
+            ("GIT_PAGER", "sh -c true"),
+            ("GIT_UNKNOWN_FUTURE_FLAG", "1"),
+        ):
+            with self.subTest(blocked_env=var), patch.dict(os.environ, {var: val}, clear=False):
+                verdict, words = fast.check_objects(str(self.destination))
+                self.assertEqual(verdict, "FAIL", words)
+                self.assertIn("environment redirects Git object store", words)
+                env = fast._git_env()
+                if var not in ("GIT_NO_LAZY_FETCH", "GIT_TERMINAL_PROMPT"):
+                    self.assertNotIn(var, env)
+                self.assertEqual(env["GIT_NO_LAZY_FETCH"], "1")
+                self.assertEqual(env["GIT_TERMINAL_PROMPT"], "0")
+                self.assertEqual(env["GIT_ALLOW_PROTOCOL"], "")
+
+        with patch.dict(os.environ, {"GIT_EDITOR": "false", "GIT_PAGER": "cat", "GIT_TERMINAL_PROMPT": "0",
+                                     "GIT_NO_LAZY_FETCH": "1"}, clear=False):
+            self.assertEqual(fast.check_objects(str(self.destination))[0], "ok")
+            env = fast._git_env()
+            self.assertNotIn("GIT_EDITOR", env)
+            self.assertNotIn("GIT_PAGER", env)
+
+        # 2. Deeply nested symlink and unreadable directory inside objects/ fail closed in both inventory() and check_objects().
+        objects_dir = self.destination / ".git" / "objects"
+        nested_dir = objects_dir / "info" / "commit-graphs"
+        nested_dir.mkdir(parents=True, exist_ok=True)
+        nested_link = nested_dir / "commit-graph-chain"
+        os.symlink("/nonexistent/secret-nested-graph", nested_link)
+        try:
+            with self.assertRaisesRegex(ValueError, "self-contained object store"):
+                agent_objects.inventory(self.destination)
+            verdict, words = fast.check_objects(str(self.destination))
+            self.assertEqual(verdict, "FAIL", words)
+            self.assertNotIn("secret-nested-graph", words)
+        finally:
+            nested_link.unlink()
+
+        if not (hasattr(os, "geteuid") and os.geteuid() == 0):
+            locked_dir = objects_dir / "fe"
+            locked_dir.mkdir(exist_ok=True)
+            os.chmod(locked_dir, 0o000)
+            try:
+                with self.assertRaisesRegex(ValueError, "self-contained object store"):
+                    agent_objects.inventory(self.destination)
+                verdict, words = fast.check_objects(str(self.destination))
+                self.assertEqual(verdict, "FAIL", words)
+                self.assertIn("self-contained object store", words)
+            finally:
+                os.chmod(locked_dir, 0o755)
+                locked_dir.rmdir()
+
+        # 3. Inode-ancestry overlap detects both hardlinked loose object files and dangling symlinks targeting inside objects/.
+        local_head = commit(self.destination, "local loose", **{"loose.txt": "public loose\n"})
+        fan, leaf = local_head[:2], local_head[2:]
+        approved_loose = objects_dir / fan / leaf
+        self.assertTrue(approved_loose.is_file())
+
+        hardlinked = self.root / "hardlinked-sibling"
+        hardlinked.mkdir()
+        git(hardlinked, "init", "--quiet", "--template=", "-b", "main")
+        hl_fan = hardlinked / ".git" / "objects" / fan
+        hl_fan.mkdir(parents=True, exist_ok=True)
+        os.link(str(approved_loose), str(hl_fan / leaf))
+        verdict, words = fast.check_objects(str(self.destination), str(hardlinked))
+        self.assertEqual(verdict, "FAIL", words)
+        self.assertIn("self-contained object store", words)
+
+        dangling_alias = self.root / "dangling-alias-sibling"
+        dangling_alias.mkdir()
+        git(dangling_alias, "init", "--quiet", "--template=", "-b", "main")
+        os.symlink(str(objects_dir / fan / "future-object"), str(dangling_alias / ".git" / "objects" / "pack" / "future"))
+        verdict, words = fast.check_objects(str(self.destination), str(dangling_alias))
+        self.assertEqual(verdict, "FAIL", words)
+        self.assertIn("self-contained object store", words)
+
+    def test_r9_unified_config_overrides_repo_config_and_closed_objects_allowlist(self):
+        import agent_objects
+
+        pin = self.record_approval()
+        done = self.provision(pin)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+        # 1. Unified GIT_CONFIG_COUNT overrides neutralize all subsection/pager hooks including '=' in subsection names.
+        hook_repo = self.root / "r9-hook-repo"
+        shutil.copytree(self.destination, hook_repo)
+        marker = self.root / "r9-hook-ran.txt"
+        hook = self.root / "r9-hook.sh"
+        hook.write_text(f'#!/bin/sh\necho RAN > "{marker}"\ncat\n', encoding="utf-8")
+        hook.chmod(0o755)
+        with (hook_repo / ".git" / "config").open("a", encoding="utf-8") as fh:
+            fh.write(
+                f'[filter "a=b"]\n\tclean = {hook}\n\tsmudge = {hook}\n\tprocess = {hook}\n\trequired = true\n'
+                f'[diff "x=y"]\n\ttextconv = {hook}\n\tcommand = {hook}\n\tcachetextconv = true\n'
+                f'[gpg "custom"]\n\tprogram = {hook}\n\tallowedSignersFile = {hook}\n'
+                f'[protocol "file"]\n\tallow = always\n'
+                f'[credential "https://example.invalid/?k=v"]\n\thelper = {hook}\n'
+                f'[merge "m=1"]\n\tdriver = {hook}\n'
+                f'[pager]\n\tdiff = {hook}\n'
+                f'[core]\n\tfsmonitor = {hook}\n'
+            )
+        (hook_repo / ".gitattributes").write_text("guide.txt filter=a=b diff=x=y\n", encoding="utf-8")
+        (hook_repo / "guide.txt").write_text("edited fictional guide\n", encoding="utf-8")
+
+        overrides, failed = fast._dynamic_config_overrides(str(hook_repo))
+        self.assertIsNone(failed)
+        override_map = dict(overrides)
+        for key, expected in (
+            ("filter.a=b.clean", ""),
+            ("filter.a=b.smudge", ""),
+            ("filter.a=b.process", ""),
+            ("filter.a=b.required", "false"),
+            ("diff.x=y.textconv", ""),
+            ("diff.x=y.command", ""),
+            ("diff.x=y.cachetextconv", "false"),
+            ("gpg.custom.program", "false"),
+            ("gpg.custom.allowedSignersFile", ""),
+            ("protocol.file.allow", "never"),
+            ("credential.https://example.invalid/?k=v.helper", ""),
+            ("merge.m=1.driver", ""),
+            ("pager.diff", "false"),
+        ):
+            self.assertEqual(override_map.get(key), expected, key)
+
+        diff_proc = fast._git(str(hook_repo), "diff", "--name-status", "HEAD")
+        self.assertEqual(diff_proc.returncode, 0, diff_proc.stderr)
+        self.assertFalse(marker.exists(), "dynamic overrides failed to block filter/diff/fsmonitor hook in check-fast._git")
+        agent_proc = agent_objects.git(hook_repo, "diff", "--name-status", "HEAD")
+        self.assertEqual(agent_proc.returncode, 0, agent_proc.stderr)
+        self.assertFalse(marker.exists(), "dynamic overrides failed to block filter/diff/fsmonitor hook in agent_objects.git")
+
+        # 2. _check_repo_config rejects promisor, non-truthy multiPackIndex, unknown extensions, non-files refStorage, bad format version.
+        config_path = self.destination / ".git" / "config"
+        orig_cfg = config_path.read_text(encoding="utf-8")
+        for label, snippet, expected_msg in (
+            ("partialclone_ext", "[extensions]\n\tpartialclone = origin\n", "non-promisor object store"),
+            ("partialclonefilter", '[remote "origin"]\n\tpartialclonefilter = blob:none\n', "non-promisor object store"),
+            ("multipackindex_false", "[core]\n\tmultiPackIndex = false\n", "self-contained object store"),
+            ("multipackindex_off", "[core]\n\tmultiPackIndex = off\n", "self-contained object store"),
+            ("unknown_extension", "[extensions]\n\tpreciousObjects = true\n", "self-contained object store"),
+            ("v1_unknown_extension", "[core]\n\trepositoryFormatVersion = 1\n[extensions]\n\tunknownExt = true\n", "self-contained object store"),
+            ("v0_non_files_refstorage", "[extensions]\n\trefStorage = reftable\n", "self-contained object store"),
+            ("v1_non_files_refstorage", "[core]\n\trepositoryFormatVersion = 1\n[extensions]\n\trefStorage = reftable\n", "self-contained object store"),
+            ("bad_repo_format", "[core]\n\trepositoryFormatVersion = 2\n", "self-contained object store"),
+        ):
+            with self.subTest(config_case=label):
+                try:
+                    config_path.write_text(orig_cfg + "\n" + snippet, encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, expected_msg):
+                        agent_objects._check_repo_config(self.destination)
+                finally:
+                    config_path.write_text(orig_cfg, encoding="utf-8")
+
+        # 3. Closed .git/objects/ allowlist rejects midx, midx.d, nested pack subdirs, FIFOs, and case-folded PACK/INFO.
+        objects_dir = self.destination / ".git" / "objects"
+        pack_dir = objects_dir / "pack"
+        pack_dir.mkdir(parents=True, exist_ok=True)
+        for label, setup_fn, cleanup_fn, expected_msg in (
+            (
+                "multi_pack_index",
+                lambda: (pack_dir / "multi-pack-index").write_bytes(b"MIDX"),
+                lambda: (pack_dir / "multi-pack-index").unlink(),
+                "self-contained object store",
+            ),
+            (
+                "multi_pack_index_d",
+                lambda: (pack_dir / "multi-pack-index.d").mkdir(),
+                lambda: (pack_dir / "multi-pack-index.d").rmdir(),
+                "self-contained object store",
+            ),
+            (
+                "nested_pack_subdir",
+                lambda: (pack_dir / "sub").mkdir() or (pack_dir / "sub" / "pack-fictional.promisor").write_text("", encoding="ascii"),
+                lambda: shutil.rmtree(pack_dir / "sub"),
+                "self-contained object store",
+            ),
+            (
+                "case_folded_promisor",
+                lambda: (pack_dir / "PACK-FICTIONAL.PROMISOR").write_text("", encoding="ascii"),
+                lambda: (pack_dir / "PACK-FICTIONAL.PROMISOR").unlink(),
+                "non-promisor object store",
+            ),
+        ):
+            with self.subTest(objects_case=label):
+                setup_fn()
+                try:
+                    with self.assertRaisesRegex(ValueError, expected_msg):
+                        agent_objects.inventory(self.destination)
+                finally:
+                    cleanup_fn()
+
+        if hasattr(os, "mkfifo"):
+            fifo_path = pack_dir / f"pack-{'0' * 40}.pack"
+            os.mkfifo(fifo_path)
+            try:
+                with self.assertRaisesRegex(ValueError, "self-contained object store"):
+                    agent_objects.inventory(self.destination)
+            finally:
+                fifo_path.unlink()
+
+        tmp_pack = objects_dir / "pack.tmp"
+        upper_pack = objects_dir / "PACK"
+        pack_dir.rename(tmp_pack)
+        tmp_pack.rename(upper_pack)
+        try:
+            with self.assertRaisesRegex(ValueError, "self-contained object store"):
+                agent_objects.inventory(self.destination)
+        finally:
+            upper_pack.rename(tmp_pack)
+            tmp_pack.rename(pack_dir)
+        self.assertFalse(agent_objects._is_allowed_objects_dir((), "INFO"))
+        self.assertFalse(agent_objects._is_allowed_objects_dir((), "PACK"))
+        self.assertEqual(fast.check_objects(str(self.destination))[0], "ok")
+
+    def test_r9_git_256_config_hooks_and_submodule_child_status_neutralized(self):
+        import agent_objects
+
+        pin = self.record_approval()
+        done = self.provision(pin)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+        # (a) Git 2.56 config-based [hook "<friendly>"] event=post-index-change + stat-drifted file does not execute.
+        hook_repo = self.root / "r9-git256-hook-repo"
+        shutil.copytree(self.destination, hook_repo)
+        marker = self.root / "r9-git256-hook-ran.txt"
+        hook = self.root / "r9-git256-hook.sh"
+        hook.write_text(f'#!/bin/sh\necho RAN > "{marker}"\n', encoding="utf-8")
+        hook.chmod(0o755)
+        with (hook_repo / ".git" / "config").open("a", encoding="utf-8") as fh:
+            fh.write(
+                f'[hook "evil"]\n\tevent = post-index-change\n\tcommand = {hook}\n\tenabled = true\n'
+                f'[hook "evil=eq"]\n\tevent = post-index-change\n\tcommand = {hook}\n\tenabled = true\n'
+            )
+        tracked_file = hook_repo / "guide.txt"
+        st = tracked_file.stat()
+        os.utime(tracked_file, (st.st_atime + 10, st.st_mtime + 10))
+
+        overrides, failed = fast._dynamic_config_overrides(str(hook_repo))
+        self.assertIsNone(failed)
+        override_map = dict(overrides)
+        self.assertEqual(override_map.get("hook.evil.enabled"), "false")
+        self.assertEqual(override_map.get("hook.evil=eq.enabled"), "false")
+        self.assertNotIn("hook.evil.event", override_map)
+        self.assertNotIn("hook.evil.command", override_map)
+
+        base = git(hook_repo, "rev-parse", "HEAD")
+        fast.change(str(hook_repo), base)
+        self.assertFalse(marker.exists(), "Git 2.56 config-based post-index-change hook executed during change()")
+        # Even with autoRefreshIndex forced on, dynamic hook.<name>.enabled=false suppresses post-index-change.
+        proc = agent_objects.git(hook_repo, "-c", "diff.autoRefreshIndex=true", "diff", "--name-status", base)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertFalse(marker.exists(), "Git 2.56 config-based hook executed during agent_objects.git()")
+
+        # (b) Populated 160000 gitlink/submodule with malicious filter/hook and ignore=none does not execute during change()
+        #     or link_targets(), while real gitlink HEAD changes remain detected.
+        sub_src = self.root / "r9-sub-src"
+        sub_src.mkdir()
+        git(sub_src, "init", "--quiet", "--template=", "-b", "main")
+        (sub_src / "subfile.txt").write_text("v1\n", encoding="utf-8")
+        git(sub_src, "add", "-A")
+        git(sub_src, "commit", "-qm", "sub initial")
+        sub_sha1 = git(sub_src, "rev-parse", "HEAD")
+
+        sup = self.root / "r9-sup-repo"
+        sup.mkdir()
+        git(sup, "init", "--quiet", "--template=", "-b", "main")
+        (sup / "readme.txt").write_text("public\n", encoding="utf-8")
+        (sup / ".gitmodules").write_text(
+            '[submodule "sub"]\n\tpath = sub\n\turl = https://example.invalid/sub\n\tignore = none\n',
+            encoding="utf-8",
+        )
+        git(sup, "add", "-A")
+        git(sup, "update-index", "--add", "--cacheinfo", f"160000,{sub_sha1},sub")
+        git(sup, "commit", "-qm", "add submodule")
+        sup_base = git(sup, "rev-parse", "HEAD")
+
+        sub_work = sup / "sub"
+        subprocess.run(["git", "clone", "-q", str(sub_src), str(sub_work)], check=True, env=own_env())
+        sub_marker = self.root / "r9-sub-hook-ran.txt"
+        sub_hook = self.root / "r9-sub-hook.sh"
+        sub_hook.write_text(f'#!/bin/sh\necho RAN > "{sub_marker}"\ncat\n', encoding="utf-8")
+        sub_hook.chmod(0o755)
+        with (sub_work / ".git" / "config").open("a", encoding="utf-8") as fh:
+            fh.write(
+                f'[filter "subevil"]\n\tclean = {sub_hook}\n'
+                f'[hook "subevil"]\n\tevent = post-index-change\n\tcommand = {sub_hook}\n\tenabled = true\n'
+            )
+        (sub_work / ".gitattributes").write_text("subfile.txt filter=subevil\n", encoding="utf-8")
+        (sub_work / "subfile.txt").write_text("dirty inside submodule\n", encoding="utf-8")
+
+        _start, dirty_changes, _messages = fast.change(str(sup), sup_base)
+        self.assertEqual(dirty_changes, [])
+        self.assertEqual(fast.link_targets(str(sup), sup_base, None), {})
+        self.assertFalse(sub_marker.exists(), "submodule child git status executed malicious filter/hook during change()")
+
+        # Repointing the submodule commit is still detected without running the submodule hook.
+        (sub_work / "next.txt").write_text("v2\n", encoding="utf-8")
+        git(sub_work, "add", "next.txt")
+        git(sub_work, "commit", "-qm", "sub advance")
+        if sub_marker.exists():
+            sub_marker.unlink()
+        _start, repointed_changes, _messages = fast.change(str(sup), sup_base)
+        self.assertIn(("M", "sub"), repointed_changes)
+        self.assertEqual(fast.link_targets(str(sup), sup_base, None), {})
+        self.assertFalse(sub_marker.exists(), "submodule hook executed on repointed gitlink diff")
+
+
 class Fast(Tmp):
     def repo(self):
         git(self.dir, "init", "-q", "-b", "main")
@@ -2175,7 +3142,7 @@ class Fast(Tmp):
 
     def test_check_fast_itself_exits_1_when_a_line_fails_or_a_check_cannot_run(self):
         tree = self.made_tree()
-        every = ["tier", "scan", "expected failures", "road/test_checks.py", "road/test_road.py", "card", "pins", "pii-lint", "entry files",
+        every = ["object inventory", "tier", "scan", "expected failures", "road/test_checks.py", "road/test_road.py", "card", "pins", "pii-lint", "entry files",
                  "size caps", "code owners", "dependency locks", "tests"]
         code, checks, last = self.run_fast(tree)
         self.assertEqual((code, list(checks)), (0, every))        # every line is run, the scan among them

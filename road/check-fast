@@ -12,6 +12,7 @@ The optional --base-tests checkout holds the eligible test sources at the merge 
 --history keeps commit and path names only. This check never fetches historical test blobs.
 One line per check with its seconds; exit 0 when none failed, else 1.
 
+  object inventory  compare local object IDs with the restricted inventory when provisioned
   tier            what the change needs, by road/tier.py: printed, never failing
   scan            the change's paths and contents for key shapes (road/scan.py), for wall paths the code-owner
                   file cannot see, for two names in the tree after it that a file system folding letter case
@@ -32,11 +33,11 @@ change starts from) already breaks the rule, as the old files do, the line is a 
 rule a change that breaks it fails. A copy of main's that cannot be read binds.
 Standard library only. The required fast job uses the shipping Python and Node versions.
 The tests need the tree's own toolchain on PATH."""
-import argparse, concurrent.futures, json, os, shlex, subprocess, sys, tempfile, time
+import argparse, concurrent.futures, json, os, shlex, stat, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import codeowners, dependencies, expected_failures, scan, suite  # noqa: E402
+import agent_objects, codeowners, dependencies, expected_failures, scan, suite  # noqa: E402
 from codeowners import tier  # noqa: E402
 
 CAPS = {"AGENTS.md": 80, "CLAUDE.md": 80, "3_Engineering.md": 300, "REVIEW.md": 120}
@@ -60,8 +61,33 @@ def road_tests(tree):
                   and n[5:-3].replace("_", "a").isalnum())
 
 
+ALLOWED_AMBIENT_GIT_ENV = {
+    "GIT_NO_LAZY_FETCH": frozenset({"1"}),
+    "GIT_TERMINAL_PROMPT": frozenset({"0"}),
+    "GIT_EDITOR": frozenset({"false", "true", ":"}),
+    "GIT_PAGER": frozenset({"", "cat"}),
+}
+
+
+def _is_blocked_git_env(name, value=None):
+    if not name.startswith("GIT_"):
+        return False
+    allowed = ALLOWED_AMBIENT_GIT_ENV.get(name)
+    if allowed is None:
+        return True
+    return value not in allowed
+
+
+def _git_env(**extra):
+    return agent_objects._git_env(**extra)
+
+
+def _dynamic_config_overrides(repo):
+    return agent_objects._dynamic_config_overrides(repo)
+
+
 def _git(tree, *args):
-    return subprocess.run(["git", "-C", tree, *args], capture_output=True)
+    return agent_objects.git(tree, *args, check=False)
 
 
 def change(tree, base, history=None):
@@ -75,7 +101,8 @@ def change(tree, base, history=None):
     start = against and _git(repo, "merge-base", against, "HEAD").stdout.decode().strip()
     if not start:
         raise RuntimeError("the change cannot be found: no base commit and no origin/main here")
-    tracked = _git(repo, "diff", "--name-status", "--no-renames", "-z", start, *(["HEAD"] if history else []))
+    tracked = _git(repo, "diff", "--no-ext-diff", "--no-textconv", "--ignore-submodules=dirty",
+                   "--name-status", "--no-renames", "-z", start, *(["HEAD"] if history else []))
     if tracked.returncode:
         raise RuntimeError("Git could not list the changed tracked files")
     tok = tracked.stdout.split(b"\0")
@@ -85,7 +112,9 @@ def change(tree, base, history=None):
         if untracked.returncode:
             raise RuntimeError("Git could not list the untracked files")
         changes += [("A", os.fsdecode(p)) for p in untracked.stdout.split(b"\0") if p]
-    messages = _git(repo, "log", "--format=%B%x00", f"{start}..HEAD").stdout.decode("utf-8", "replace").split("\0")
+    messages = _git(repo, "log", "--no-show-signature", "--format=%B%x00", f"{start}..HEAD").stdout.decode(
+        "utf-8", "replace"
+    ).split("\0")
     return start, changes, [m for m in messages if m.strip()]
 
 
@@ -102,10 +131,7 @@ def on_main(repo, start, name, *, local_only=False):
     it cannot be read (in the workflow's history checkout a file the change altered has no content there)."""
     if not start:
         return None
-    env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
-    if local_only:
-        env["GIT_NO_LAZY_FETCH"] = "1"
-    done = subprocess.run(["git", "-C", repo, "show", f"{start}:{name}"], capture_output=True, env=env)
+    done = _git(repo, "show", "--no-textconv", "--no-ext-diff", "--no-show-signature", f"{start}:{name}")
     return done.stdout if done.returncode == 0 else None
 
 
@@ -147,8 +173,7 @@ def check_owners(tree):
 def tree_after(repo, start, changes):
     """The paths of the tree after the change: the tree it starts from (names only, from git's tree objects; no
     file is read and nothing is fetched), less what it deletes, plus what it adds."""
-    listed = subprocess.run(["git", "-C", repo, "ls-tree", "-r", "-z", "--name-only", "--end-of-options", start],
-                            capture_output=True, env=dict(os.environ, GIT_NO_LAZY_FETCH="1"))
+    listed = _git(repo, "ls-tree", "-r", "-z", "--name-only", "--end-of-options", start)
     if listed.returncode != 0:
         raise RuntimeError("the tree the change starts from cannot be listed")
     paths = {os.fsdecode(p) for p in listed.stdout.split(b"\0") if p}
@@ -161,15 +186,15 @@ def link_targets(repo, start, history):
     """-> {changed path: its target's size in bytes, or None when it cannot be measured here} for each changed path git
     records as a symbolic link (mode 120000). Modes and object ids come from `git diff --raw`; a size from the object's
     header (`cat-file -s`), never its content, and nothing is fetched."""
-    raw = _git(repo, "diff", "--raw", "--no-renames", "-z", "--no-abbrev", start, *(["HEAD"] if history else []))
+    raw = _git(repo, "diff", "--no-ext-diff", "--no-textconv", "--ignore-submodules=dirty",
+               "--raw", "--no-renames", "-z", "--no-abbrev", start, *(["HEAD"] if history else []))
     if raw.returncode:
         raise RuntimeError("Git could not list the changed modes")
     tok, out = raw.stdout.split(b"\0"), {}
     for i in range(0, len(tok) - 1, 2):
         _old_mode, new_mode, _old, new, _status = tok[i].decode("ascii", "replace").lstrip(":").split()
         if new_mode == "120000":
-            size = subprocess.run(["git", "-C", repo, "cat-file", "-s", new], capture_output=True,
-                                  env=dict(os.environ, GIT_NO_LAZY_FETCH="1"))
+            size = _git(repo, "cat-file", "-s", new)
             out[os.fsdecode(tok[i + 1])] = int(size.stdout) if size.returncode == 0 else None
     return out
 
@@ -345,6 +370,179 @@ def tests(tree, modules, workers):
     return "ok", said
 
 
+def _is_git_repo(path):
+    if not path:
+        return False
+    path = os.path.abspath(path)
+    if not os.path.isdir(path):
+        return False
+    if os.path.lexists(os.path.join(path, ".git")):
+        return True
+    proc = agent_objects.git(path, "rev-parse", "--git-dir", check=False)
+    if proc.returncode == 0:
+        return True
+    if proc.returncode == 128 and proc.stderr.startswith(b"fatal: not a git repository (or any"):
+        return False
+    raise ValueError("local Git operation refused or incomplete")
+
+
+def _ancestor_inodes(path):
+    try:
+        cur = os.path.realpath(path)
+    except OSError:
+        raise ValueError("local inventory requires a self-contained object store")
+    inodes = set()
+    while True:
+        try:
+            st = os.stat(cur)
+        except (FileNotFoundError, NotADirectoryError):
+            pass
+        except OSError:
+            raise ValueError("local inventory requires a self-contained object store")
+        else:
+            inodes.add((st.st_dev, st.st_ino))
+        parent = os.path.dirname(cur)
+        if parent == cur:
+            break
+        cur = parent
+    return inodes
+
+
+def _inspect_object_store(objects_dir):
+    try:
+        root_st = os.lstat(objects_dir)
+    except OSError:
+        raise ValueError("local inventory requires a self-contained object store")
+
+    members = {(root_st.st_dev, root_st.st_ino)}
+    ancestors = set()
+    has_symlink = False
+    visited_dirs = set()
+    stack = []
+    walk_dev = root_st.st_dev
+
+    if stat.S_ISLNK(root_st.st_mode):
+        has_symlink = True
+        ancestors.update(_ancestor_inodes(objects_dir))
+        try:
+            target_st = os.stat(objects_dir)
+        except (FileNotFoundError, NotADirectoryError):
+            target_st = None
+        except OSError:
+            raise ValueError("local inventory requires a self-contained object store")
+        if target_st is not None:
+            target_id = (target_st.st_dev, target_st.st_ino)
+            members.add(target_id)
+            if stat.S_ISDIR(target_st.st_mode):
+                walk_dev = target_st.st_dev
+                visited_dirs.add(target_id)
+                stack.append(os.path.realpath(objects_dir))
+    elif stat.S_ISDIR(root_st.st_mode):
+        ancestors.update(_ancestor_inodes(objects_dir))
+        root_id = (root_st.st_dev, root_st.st_ino)
+        visited_dirs.add(root_id)
+        stack.append(objects_dir)
+    else:
+        raise ValueError("local inventory requires a self-contained object store")
+
+    while stack:
+        cur_dir = stack.pop()
+        try:
+            with os.scandir(cur_dir) as entries:
+                items = list(entries)
+        except OSError:
+            raise ValueError("local inventory requires a self-contained object store")
+        for entry in items:
+            try:
+                est = os.lstat(entry.path)
+            except OSError:
+                raise ValueError("local inventory requires a self-contained object store")
+            entry_id = (est.st_dev, est.st_ino)
+            members.add(entry_id)
+            if stat.S_ISLNK(est.st_mode):
+                has_symlink = True
+                ancestors.update(_ancestor_inodes(entry.path))
+                try:
+                    tst = os.stat(entry.path)
+                except (FileNotFoundError, NotADirectoryError):
+                    pass
+                except OSError:
+                    raise ValueError("local inventory requires a self-contained object store")
+                else:
+                    members.add((tst.st_dev, tst.st_ino))
+            elif stat.S_ISDIR(est.st_mode):
+                if est.st_dev != walk_dev:
+                    ancestors.update(_ancestor_inodes(entry.path))
+                if entry_id in visited_dirs:
+                    raise ValueError("local inventory requires a self-contained object store")
+                visited_dirs.add(entry_id)
+                stack.append(entry.path)
+
+    return members, ancestors, has_symlink
+
+
+def _stores_overlap(store_a, store_b):
+    members_a, ancestors_a = store_a
+    members_b, ancestors_b = store_b
+    return bool(
+        (members_a & members_b)
+        or (members_a & ancestors_b)
+        or (members_b & ancestors_a)
+    )
+
+
+def check_objects(tree, history=None, base_tests=None):
+    try:
+        if any(_is_blocked_git_env(name, value) for name, value in os.environ.items()):
+            raise ValueError("environment redirects Git object store")
+        repos = []
+        seen_git_dirs = set()
+        store_by_common = {}
+        symlinked_stores = False
+        for candidate in (tree, history, base_tests):
+            if not _is_git_repo(candidate):
+                continue
+            resolved = os.path.abspath(candidate)
+            git_dir_out = agent_objects.git(resolved, "rev-parse", "--path-format=absolute", "--git-dir")
+            git_dir = os.path.normpath(os.fsdecode(git_dir_out.stdout.removesuffix(b"\n")))
+            common_out = agent_objects.git(resolved, "rev-parse", "--path-format=absolute", "--git-common-dir")
+            common_dir = os.path.normpath(os.fsdecode(common_out.stdout.removesuffix(b"\n")))
+            try:
+                common_st = os.stat(common_dir)
+            except OSError:
+                raise ValueError("local inventory requires a self-contained object store")
+            common_key = (common_st.st_dev, common_st.st_ino)
+            if common_key not in store_by_common:
+                objects_dir = os.path.join(common_dir, "objects")
+                members, ancestors, has_symlink = _inspect_object_store(objects_dir)
+                store_info = (members, ancestors)
+                for other_info in store_by_common.values():
+                    if _stores_overlap(store_info, other_info):
+                        raise ValueError("local inventory requires a self-contained object store")
+                store_by_common[common_key] = store_info
+                symlinked_stores = symlinked_stores or has_symlink
+            if git_dir not in seen_git_dirs:
+                seen_git_dirs.add(git_dir)
+                repos.append(resolved)
+        if not repos:
+            return "note", "no local Git object store; object inventory unavailable"
+        results = [agent_objects.sweep(repo) for repo in repos]
+        if symlinked_stores:
+            raise ValueError("local inventory requires a self-contained object store")
+    except (OSError, ValueError, TypeError) as exc:
+        return "FAIL", agent_objects.refusal(exc)
+    failures = [words for status, words in results if status == "FAIL"]
+    if failures:
+        return "FAIL", "; ".join(failures)
+    oks = list(dict.fromkeys(words for status, words in results if status == "ok"))
+    notes = list(dict.fromkeys(words for status, words in results if status == "note"))
+    if oks and notes:
+        return "note", "; ".join(oks + notes)
+    if oks:
+        return "ok", "; ".join(oks)
+    return "note", "; ".join(notes)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--tree", default=os.path.dirname(HERE)); ap.add_argument("--base", default="origin/main")
@@ -362,6 +560,11 @@ def main(argv=None):
             verdict, words = "FAIL", f"{type(e).__name__}: {e}"
         failed += verdict == "FAIL"
         print(f"{verdict:<4} {time.monotonic() - started:6.1f}s  {name}: {printable(words)}", flush=True)
+
+    line("object inventory", lambda: check_objects(tree, a.history, a.base_tests))
+    if failed:
+        print(f"check-fast: FAIL in {time.monotonic() - began:.0f} s ({failed} failed)")
+        return 1
 
     try:
         found = change(tree, a.base, a.history)
