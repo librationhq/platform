@@ -227,22 +227,48 @@ def _test_has_unmocked_call_to(ast_tree: ast.Module, module_aliases: set[str],
     return found_unmocked
 
 
+_NODE_TEXT_NEEDLES = ("'node'", '"node"', "/node", "node ", "node\t", "node_modules", "npm", "npx", "vitest", "typescript")
+
+
+def _text_may_use_node(text: str) -> bool:
+    return any(needle in text for needle in _NODE_TEXT_NEEDLES)
+
+
+def _imports_from_ast(tree: ast.Module, stems: set[str]) -> set[str]:
+    """Same local-folder import extraction as `road/suite.py::_imports`, reusing an already-parsed AST."""
+    found = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            found |= {(node.module or "").split(".")[-1]} | {a.name for a in node.names}
+        elif isinstance(node, ast.Import):
+            found |= {a.name.split(".")[-1] for a in node.names}
+    return found & stems
+
+
 @functools.lru_cache(maxsize=8)
 def _scan_test_graph(tree_root: Path = ROOT) -> tuple[list[str], set[str], set[str]]:
     """-> (discovered test modules, db-reaching test stems, node-requiring test stems).
-    Follows local imports across `packages/spine/tests/`, `tools/`, `packages/`, `evals/`, and `road/`."""
+    Follows local imports across `packages/spine/tests/`, `tools/`, `packages/`, `evals/`, and `road/`.
+    Uses raw-text necessary-condition prefiltering before exact AST parsing so every candidate is
+    AST-verified while unaffected modules are never redundantly parsed."""
     road_suite = _load_road_suite()
     discovered = road_suite.discover(str(tree_root))
     folder = tree_root / road_suite.TESTS
     stems = {p.stem for p in folder.glob("*.py")}
 
+    text_cache: dict[Path, str] = {}
     ast_cache: dict[Path, ast.Module] = {}
     imports_cache: dict[Path, list[tuple[Path, str | None, str]]] = {}
     node_scopes_cache: dict[Path, set[str]] = {}
 
+    def get_text(path: Path) -> str:
+        if path not in text_cache:
+            text_cache[path] = path.read_text(encoding="utf-8")
+        return text_cache[path]
+
     def get_ast(path: Path) -> ast.Module:
         if path not in ast_cache:
-            ast_cache[path] = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+            ast_cache[path] = ast.parse(get_text(path), filename=str(path))
         return ast_cache[path]
 
     def get_imports(path: Path) -> list[tuple[Path, str | None, str]]:
@@ -252,58 +278,75 @@ def _scan_test_graph(tree_root: Path = ROOT) -> tuple[list[str], set[str], set[s
 
     def get_node_scopes(path: Path) -> set[str]:
         if path not in node_scopes_cache:
-            node_scopes_cache[path] = _module_node_scopes(get_ast(path))
+            if not _text_may_use_node(get_text(path)):
+                node_scopes_cache[path] = set()
+            else:
+                node_scopes_cache[path] = _module_node_scopes(get_ast(path))
         return node_scopes_cache[path]
 
-    # 1. Exact db_util reachability inside packages/spine/tests (matches road/suite.py::no_database).
-    direct_test_imports = {}
-    for stem in stems:
-        p = folder / f"{stem}.py"
-        direct_test_imports[stem] = road_suite._imports(str(p), stems)
+    # 1. Exact Node/npm/npx reachability across non-test repo modules (tools/, packages/, evals/, road/).
+    # Reverse fixed-point: only files whose text mentions Node needles or a Node-using module stem are AST-parsed.
+    test_paths = {s: folder / f"{s}.py" for s in stems}
+    test_texts = {s: get_text(p) for s, p in test_paths.items()}
+    test_local_imports: dict[str, set[str]] = {}
 
-    def reaches_db(stem: str, seen: set[str]) -> bool:
-        if stem == road_suite.HELPER:
-            return True
-        seen.add(stem)
-        return any(reaches_db(dep, seen) for dep in direct_test_imports[stem] - seen)
+    def get_test_imports(stem: str) -> set[str]:
+        if stem not in test_local_imports:
+            test_local_imports[stem] = _imports_from_ast(get_ast(test_paths[stem]), stems)
+        return test_local_imports[stem]
 
-    db_stems = {m for m in discovered if reaches_db(m, set())}
-
-    # 2. Transitive Node/npm/npx reachability across packages/spine/tests AND local repo modules (tools/, packages/, ...).
-    # Collect the non-test repo module graph once and compute fixed-point propagation in linear time.
-    repo_scopes_memo: dict[Path, set[str]] = {}
-    in_progress: set[Path] = set()
-
-    def repo_module_node_scopes(path: Path) -> set[str]:
-        if path in repo_scopes_memo:
-            return repo_scopes_memo[path]
-        if path in in_progress:
-            return set(get_node_scopes(path))
-        in_progress.add(path)
-        scopes = set(get_node_scopes(path))
-        for target, sym, _binding in get_imports(path):
-            if target == path or target.parent == folder:
+    non_test_paths: list[Path] = []
+    for top in _LOCAL_TOP_PKGS:
+        top_dir = tree_root / top
+        if not top_dir.is_dir():
+            continue
+        for p in top_dir.rglob("*.py"):
+            if "__pycache__" in p.parts or p.parent == folder:
                 continue
-            target_scopes = repo_module_node_scopes(target)
-            if not target_scopes:
-                continue
-            if "<module>" in target_scopes or sym is None or sym in target_scopes:
-                scopes.add("<module>")
-        in_progress.remove(path)
-        repo_scopes_memo[path] = scopes
-        return scopes
+            non_test_paths.append(p)
 
+    repo_node_scopes: dict[Path, set[str]] = {}
+    for p in non_test_paths:
+        scopes = get_node_scopes(p)
+        if scopes:
+            repo_node_scopes[p] = set(scopes)
+
+    repo_frontier = set(repo_node_scopes)
+    while repo_frontier:
+        frontier_needles = {p.parent.name if p.name == "__init__.py" else p.stem for p in repo_frontier}
+        next_repo_frontier: set[Path] = set()
+        for p in non_test_paths:
+            if "<module>" in repo_node_scopes.get(p, ()):
+                continue
+            txt = get_text(p)
+            if not any(n in txt for n in frontier_needles):
+                continue
+            for target, sym, _binding in get_imports(p):
+                t_scopes = repo_node_scopes.get(target)
+                if not t_scopes:
+                    continue
+                if "<module>" in t_scopes or sym is None or sym in t_scopes:
+                    repo_node_scopes.setdefault(p, set()).add("<module>")
+                    next_repo_frontier.add(p)
+                    break
+        repo_frontier = next_repo_frontier
+
+    repo_node_needles = {p.parent.name if p.name == "__init__.py" else p.stem for p in repo_node_scopes}
+
+    # 2. Direct & transitive Node/npm/npx reachability for test modules in packages/spine/tests.
     direct_test_node = set()
     for stem in stems:
-        p = folder / f"{stem}.py"
-        tree = get_ast(p)
-        if get_node_scopes(p):
+        p = test_paths[stem]
+        txt = test_texts[stem]
+        if _text_may_use_node(txt) and get_node_scopes(p):
             direct_test_node.add(stem)
             continue
-        # Check imports into non-test repo modules (e.g. tools/, packages/spine/).
+        if not repo_node_needles or not any(n in txt for n in repo_node_needles):
+            continue
+        tree = get_ast(p)
         by_target: dict[Path, tuple[set[str], set[str], set[str]]] = {}
         for target, sym, binding in get_imports(p):
-            if target.parent == folder:
+            if target not in repo_node_scopes:
                 continue
             mod_aliases, direct_syms, direct_bindings = by_target.setdefault(target, (set(), set(), set()))
             if sym is None:
@@ -311,17 +354,15 @@ def _scan_test_graph(tree_root: Path = ROOT) -> tuple[list[str], set[str], set[s
             else:
                 direct_syms.add(sym)
                 direct_bindings.add(binding)
-        for target, (mod_aliases, direct_syms, direct_bindings) in by_target.items():
-            t_scopes = repo_module_node_scopes(target)
-            if not t_scopes:
-                continue
+        for target, (mod_aliases, _direct_syms, _direct_bindings) in by_target.items():
+            t_scopes = repo_node_scopes[target]
             if "<module>" in t_scopes:
                 direct_test_node.add(stem)
                 break
-            hit_direct_bindings = set()
-            for t2, sym2, bind2 in get_imports(p):
-                if t2 == target and sym2 in t_scopes:
-                    hit_direct_bindings.add(bind2)
+            hit_direct_bindings = {
+                bind2 for t2, sym2, bind2 in get_imports(p)
+                if t2 == target and sym2 in t_scopes
+            }
             if hit_direct_bindings and _test_has_unmocked_call_to(tree, mod_aliases, hit_direct_bindings, t_scopes):
                 direct_test_node.add(stem)
                 break
@@ -329,14 +370,24 @@ def _scan_test_graph(tree_root: Path = ROOT) -> tuple[list[str], set[str], set[s
                 direct_test_node.add(stem)
                 break
 
-    def reaches_test_node(stem: str, seen: set[str]) -> bool:
-        if stem in direct_test_node:
-            return True
-        seen.add(stem)
-        return any(reaches_test_node(dep, seen) for dep in direct_test_imports[stem] - seen)
+    node_stems = set(direct_test_node)
+    node_frontier = set(direct_test_node)
+    while node_frontier:
+        next_node_frontier = set()
+        for stem in stems - node_stems:
+            txt = test_texts[stem]
+            if any(target in txt for target in node_frontier):
+                if get_test_imports(stem) & node_stems:
+                    node_stems.add(stem)
+                    next_node_frontier.add(stem)
+        node_frontier = next_node_frontier
 
-    node_stems = {s for s in stems if reaches_test_node(s, set())}
-    return discovered, db_stems, node_stems
+    # 3. Exact db_util reachability ONLY for discovered modules that require Node (uses road/suite.py directly).
+    node_discovered = [m for m in discovered if m in node_stems]
+    no_db_node = set(road_suite.no_database(str(tree_root), node_discovered)) if node_discovered else set()
+    db_node_stems = {m for m in node_discovered if m not in no_db_node}
+
+    return discovered, db_node_stems, node_stems
 
 
 def _node_requiring_stems(tree_root: Path = ROOT) -> set[str]:
@@ -432,7 +483,8 @@ def _suite_runs_database_only(suite_block: str) -> bool:
     cmd = cmds[0]
     if any("`" in tok or "$(" in tok for tok in cmd):
         return False
-    return "--database-only" in cmd
+    opts = cmd[:cmd.index("--")] if "--" in cmd else cmd
+    return "--database-only" in opts
 
 
 def _command_invokes_node_or_npm(cmd: list[str]) -> bool:
@@ -447,7 +499,7 @@ def _command_invokes_node_or_npm(cmd: list[str]) -> bool:
             return True
         if base in _SH_BINS:
             for j in range(i + 1, len(cmd) - 1):
-                if cmd[j] in ("-c", "-ec", "-ce"):
+                if cmd[j].startswith("-") and not cmd[j].startswith("--") and "c" in cmd[j][1:]:
                     if any(_command_invokes_node_or_npm(sub) for sub in _shell_commands(cmd[j + 1])):
                         return True
         for arg in cmd[i:]:
@@ -562,12 +614,13 @@ class ShippingRuntimes(unittest.TestCase):
         with self.assertRaises(AssertionError):
             self._assert_workflow_runtimes(pre_patch.replace(node_block, "", 1))
 
-        # Comment-spoofed or shell-chained --database-only without Node must FAIL.
+        # Comment-spoofed or shell-chained --database-only (or after `--` end-of-options) without Node must FAIL.
         for fake_flag in (
             run_plain.rstrip("\n") + "  # --database-only\n",
             run_plain.rstrip("\n") + " && echo --database-only\n",
             run_plain.rstrip("\n") + "; echo --database-only\n",
             run_plain.rstrip("\n") + " $(echo --database-only)\n",
+            run_plain.rstrip("\n") + " -- --database-only\n",
         ):
             with self.subTest(fake_flag=fake_flag), self.assertRaises(AssertionError):
                 self._assert_workflow_runtimes(post_patch.replace(run_db, fake_flag, 1))
@@ -589,6 +642,8 @@ class ShippingRuntimes(unittest.TestCase):
             "        run: npm --prefix web ci\n",
             "        run: cd web && npm ci\n",
             '        run: bash -c "cd web && npm ci"\n',
+            '        run: sh -lc "npm ci"\n',
+            '        run: bash -euc "cd web && npm ci"\n',
             "        run: npx vitest --version\n",
             "        run: node -e 'process.exit(0)'\n",
         ):
@@ -707,7 +762,6 @@ class ShippingRuntimes(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            _scan_test_graph.cache_clear()
             self.assertEqual(
                 _db_modules_requiring_node(root),
                 ["test_db_missing_which_mock", "test_db_shell_runner", "test_db_var_runner"],

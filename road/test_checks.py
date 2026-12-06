@@ -263,10 +263,12 @@ class Suite(Tmp):
         self.assertIn("test_clean", out.getvalue())
         self.assertRaises(SystemExit, suite.cmd_run, tree, "3/3", 1, True)
 
-        # Conflicting or invalid verb/flag combinations fail closed with argparse error (SystemExit != 0).
+        # Conflicting or invalid verb/flag combinations (and unexpected positional files) fail closed.
         for bad in (["list", "--tree", tree, "--no-database", "--database-only"],
                     ["run", "--tree", tree, "--no-database"],
                     ["run", "--tree", tree, "--no-database", "--database-only"],
+                    ["run", "--tree", tree, "--", "--database-only"],
+                    ["list", "--tree", tree, "extra.log"],
                     ["fixed", "--tree", tree, "--database-only"],
                     ["image", "--tree", tree, "--database-only"],
                     ["weights", "--database-only"]):
@@ -275,11 +277,14 @@ class Suite(Tmp):
                     suite.main(bad)
                 self.assertNotEqual(caught.exception.code, 0)
 
-        # Real tree: disjoint complement of no_database, dealt cleanly with 1-each exact coverage across jobs x workers.
-        all_mods, no_db, db_mods = suite.discover(ROOT), suite.no_database(ROOT), suite.database_only(ROOT)
-        self.assertEqual(set(no_db) & set(db_mods), set())
-        self.assertEqual(sorted(no_db + db_mods), all_mods)
+        # Real tree: database_only is sorted, excludes known no-database modules, and partitions 1-each across jobs x workers.
+        all_mods = suite.discover(ROOT)
+        db_mods = suite.database_only(ROOT)
         self.assertEqual(db_mods, sorted(db_mods))
+        self.assertLess(len(db_mods), len(all_mods))
+        self.assertNotIn("test_reason_visible", db_mods)
+        self.assertIn("test_reason_visible_db", db_mods)
+        self.assertEqual(suite.no_database(ROOT, db_mods[:10]), [])
         real_weights = suite.read_weights()
         for n, workers in ((8, 2), (8, 1), (3, 4)):
             jobs = [suite.job_groups(db_mods, real_weights, k, n, workers) for k in range(1, n + 1)]
@@ -2626,7 +2631,8 @@ def suite_is_database_only(text):
     cmd = run_cmds[0]
     if any("`" in tok or "$(" in tok for tok in cmd):
         return False
-    return "--database-only" in cmd
+    opts = cmd[:cmd.index("--")] if "--" in cmd else cmd
+    return "--database-only" in opts
 
 
 ACTIONS = {"actions/checkout": "11d5960a326750d5838078e36cf38b85af677262",
@@ -3239,6 +3245,7 @@ class Workflows(Tmp):
             '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 && echo --database-only\n',
             '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2; echo --database-only\n',
             '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 $(echo --database-only)\n',
+            '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 -- --database-only\n',
         ):
             with self.subTest(chained=chained):
                 self.assertFalse(suite_is_database_only(post.replace(

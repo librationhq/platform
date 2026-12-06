@@ -65,10 +65,12 @@ Hand-run: `SPINE_TEST_WORKER=3703 python3 -m unittest
 packages.spine.tests.test_reason_visible -v`.
 """
 import ast
+import atexit
 import json
 import os
 import pathlib
 import re
+import select
 import shutil
 import subprocess
 import sys
@@ -448,31 +450,83 @@ function panelArming(filename, text) {
   return acts
 }
 
-const sources = JSON.parse(fs.readFileSync(0, 'utf8'))
-try {
-  const panels = Object.fromEntries(Object.entries(sources).map(([name, text]) => [name, panelArming(name, text)]))
-  process.stdout.write(JSON.stringify({ panels }))
-} catch (error) {
-  process.stdout.write(JSON.stringify({ error: error.message }))
-}
+const readline = require('node:readline')
+const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity })
+rl.on('line', (line) => {
+  if (!line.trim()) return
+  try {
+    const sources = JSON.parse(line)
+    const panels = Object.fromEntries(Object.entries(sources).map(([name, text]) => [name, panelArming(name, text)]))
+    process.stdout.write(JSON.stringify({ panels }) + '\n')
+  } catch (error) {
+    process.stdout.write(JSON.stringify({ error: error.message }) + '\n')
+  }
+})
 """
+
+
+_ARMING_WORKER = None
+
+
+def _stop_arming_worker():
+    global _ARMING_WORKER
+    proc, _ARMING_WORKER = _ARMING_WORKER, None
+    if proc is None:
+        return
+    try:
+        if proc.stdin:
+            proc.stdin.close()
+        proc.wait(timeout=2)
+    except Exception:
+        try:
+            proc.kill()
+            proc.wait(timeout=2)
+        except Exception:
+            pass
+    for stream in (proc.stdout, proc.stderr):
+        if stream:
+            try:
+                stream.close()
+            except Exception:
+                pass
+
+
+atexit.register(_stop_arming_worker)
 
 
 def read_panel_arming(sources):
     """Read each complete panel with the TypeScript package installed by npm ci."""
+    global _ARMING_WORKER
     node = shutil.which("node")
     if node is None:
         raise RuntimeError("Node is required to parse the console reason gate")
+    if _ARMING_WORKER is None or _ARMING_WORKER.poll() is not None:
+        _stop_arming_worker()
+        try:
+            _ARMING_WORKER = subprocess.Popen(
+                [node, "-e", _READ_ARMING_EXPRESSIONS], cwd=_CONSOLE_WEB,
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                text=True, encoding="utf-8", bufsize=1,
+            )
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise RuntimeError(f"Could not run the console reason parser: {exc}") from exc
+    proc = _ARMING_WORKER
     try:
-        process = subprocess.run(
-            [node, "-e", _READ_ARMING_EXPRESSIONS], cwd=_CONSOLE_WEB,
-            input=json.dumps(sources), capture_output=True, text=True,
-            encoding="utf-8", check=True, timeout=15,
-        )
+        proc.stdin.write(json.dumps(sources) + "\n")
+        proc.stdin.flush()
+        ready, _, _ = select.select([proc.stdout], [], [], 15)
+        if not ready:
+            _stop_arming_worker()
+            raise RuntimeError("Could not run the console reason parser: timed out after 15s")
+        line = proc.stdout.readline()
     except (OSError, subprocess.SubprocessError) as exc:
-        detail = exc.stderr if isinstance(exc, subprocess.CalledProcessError) else str(exc)
-        raise RuntimeError(f"Could not run the console reason parser: {detail}") from exc
-    answer = json.loads(process.stdout)
+        _stop_arming_worker()
+        raise RuntimeError(f"Could not run the console reason parser: {exc}") from exc
+    if not line:
+        detail = proc.stderr.read() if proc.stderr else ""
+        _stop_arming_worker()
+        raise RuntimeError(f"Could not run the console reason parser: {detail}")
+    answer = json.loads(line)
     if "error" in answer:
         raise ValueError(answer["error"])
     return answer["panels"]

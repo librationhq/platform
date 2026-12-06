@@ -262,6 +262,8 @@ def main(argv=None):
         ap.error("--no-database is only for list")
     if a.database_only and a.verb not in ("list", "run"):
         ap.error("--database-only is only for list and run")
+    if a.verb != "weights" and a.files:
+        ap.error(f"{a.verb} takes no positional files: {' '.join(a.files)}")
     if a.verb == "weights":
         return cmd_weights(a.tree, a.files)
     if not a.tree:
