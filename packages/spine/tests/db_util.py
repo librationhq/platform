@@ -10,6 +10,7 @@
 import atexit
 import fcntl
 import hashlib
+import math
 import os
 import re
 import stat
@@ -478,3 +479,190 @@ def remove_container() -> None:
     _remove_owned(Path(handle.name).with_suffix(".cid"))
     handle.close()
     _lease = None
+
+
+_CLOCK_SCHEMA = "test_clock"
+_CLOCK_FUNCTIONS = (
+    ("clock_timestamp", "VOLATILE"),
+    ("now", "STABLE"),
+    ("transaction_timestamp", "STABLE"),
+    ("statement_timestamp", "STABLE"),
+)
+
+
+def step_clock(seconds: float, *conns) -> float:
+    """Move the running test `postgres` database's clock by `seconds`
+    (negative: back) for every session, function, and table default in it (#877).
+
+    Installed lazily in `postgres` (never in the template, so template dumps
+    and cluster fingerprints are untouched): a `test_clock` schema holding an
+    offset row, four wrapper functions (`clock_timestamp`, `now`,
+    `transaction_timestamp`, `statement_timestamp`) placed ahead of `pg_catalog`
+    via `ALTER DATABASE postgres SET search_path`, and rebound column defaults
+    on user tables so `DEFAULT now()` / `DEFAULT clock_timestamp()` read the
+    same stepped clock. Already-open connections passed in `*conns` have their
+    `search_path` updated immediately; new connections inherit the database
+    setting automatically. Call `reset_clock(*conns)` on cleanup to restore the
+    real clock for sibling tests in the same class.
+    """
+    delta = float(seconds)
+    if not math.isfinite(delta):
+        raise ValueError(f"step_clock requires a finite number of seconds, got {seconds!r}")
+    import psycopg
+    from psycopg import sql
+
+    with psycopg.connect(DSN, autocommit=True, connect_timeout=10) as conn:
+        installed = conn.execute(
+            "SELECT 1 FROM pg_catalog.pg_namespace WHERE nspname = %s",
+            (_CLOCK_SCHEMA,),
+        ).fetchone() is not None
+        if not installed:
+            base_path = conn.execute("SHOW search_path").fetchone()[0]
+            conn.execute(f"CREATE SCHEMA {_CLOCK_SCHEMA}")
+            conn.execute(
+                f"CREATE TABLE {_CLOCK_SCHEMA}.state ("
+                "singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton), "
+                "offset_seconds double precision NOT NULL DEFAULT 0, "
+                "base_search_path text NOT NULL)"
+            )
+            conn.execute(
+                f"INSERT INTO {_CLOCK_SCHEMA}.state "
+                "(singleton, offset_seconds, base_search_path) "
+                "VALUES (true, 0, %s)",
+                (base_path,),
+            )
+            conn.execute(
+                f"CREATE TABLE {_CLOCK_SCHEMA}.defaults ("
+                "schema_name text NOT NULL, "
+                "table_name text NOT NULL, "
+                "column_name text NOT NULL, "
+                "original_fn text NOT NULL, "
+                "PRIMARY KEY (schema_name, table_name, column_name))"
+            )
+            for fn, volatility in _CLOCK_FUNCTIONS:
+                conn.execute(
+                    f"CREATE FUNCTION {_CLOCK_SCHEMA}.{fn}() RETURNS timestamptz "
+                    f"LANGUAGE sql {volatility} AS $$ "
+                    f"SELECT pg_catalog.{fn}() OPERATOR(pg_catalog.+) "
+                    "pg_catalog.make_interval(secs => "
+                    f"(SELECT offset_seconds FROM {_CLOCK_SCHEMA}.state WHERE singleton)) "
+                    "$$"
+                )
+            conn.execute(f"GRANT USAGE ON SCHEMA {_CLOCK_SCHEMA} TO PUBLIC")
+            conn.execute(f"GRANT SELECT ON {_CLOCK_SCHEMA}.state TO PUBLIC")
+            conn.execute(
+                f"GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA {_CLOCK_SCHEMA} TO PUBLIC"
+            )
+            fn_exprs = [f"{fn}()" for fn, _ in _CLOCK_FUNCTIONS] + [
+                f"pg_catalog.{fn}()" for fn, _ in _CLOCK_FUNCTIONS
+            ]
+            cols = conn.execute(
+                "SELECT n.nspname, c.relname, a.attname, "
+                "pg_catalog.pg_get_expr(d.adbin, d.adrelid) "
+                "FROM pg_catalog.pg_attrdef d "
+                "JOIN pg_catalog.pg_class c ON c.oid = d.adrelid "
+                "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+                "JOIN pg_catalog.pg_attribute a "
+                "ON a.attrelid = d.adrelid AND a.attnum = d.adnum "
+                "WHERE c.relkind IN ('r', 'p') "
+                "AND n.nspname NOT IN ('pg_catalog', 'information_schema', %s) "
+                "AND pg_catalog.left(n.nspname, 8) <> 'pg_toast' "
+                "AND pg_catalog.left(n.nspname, 7) <> 'pg_temp' "
+                "AND NOT a.attisdropped "
+                "AND pg_catalog.pg_get_expr(d.adbin, d.adrelid) = ANY(%s) "
+                "ORDER BY n.nspname, c.relname, a.attnum",
+                (_CLOCK_SCHEMA, fn_exprs),
+            ).fetchall()
+            for schema_name, table_name, column_name, expr in cols:
+                fn = expr.removeprefix("pg_catalog.").removesuffix("()")
+                conn.execute(
+                    f"INSERT INTO {_CLOCK_SCHEMA}.defaults "
+                    "(schema_name, table_name, column_name, original_fn) "
+                    "VALUES (%s, %s, %s, %s)",
+                    (schema_name, table_name, column_name, fn),
+                )
+                conn.execute(
+                    sql.SQL(
+                        "ALTER TABLE {}.{} ALTER COLUMN {} SET DEFAULT {}.{}()"
+                    ).format(
+                        sql.Identifier(schema_name),
+                        sql.Identifier(table_name),
+                        sql.Identifier(column_name),
+                        sql.Identifier(_CLOCK_SCHEMA),
+                        sql.Identifier(fn),
+                    )
+                )
+            conn.execute(
+                f"ALTER DATABASE postgres SET search_path = "
+                f"{_CLOCK_SCHEMA}, pg_catalog, {base_path}"
+            )
+        else:
+            base_path = conn.execute(
+                f"SELECT base_search_path FROM {_CLOCK_SCHEMA}.state WHERE singleton"
+            ).fetchone()[0]
+        offset = conn.execute(
+            f"UPDATE {_CLOCK_SCHEMA}.state "
+            "SET offset_seconds = offset_seconds + %s "
+            "WHERE singleton RETURNING offset_seconds",
+            (delta,),
+        ).fetchone()[0]
+
+    desired = f"{_CLOCK_SCHEMA}, pg_catalog, {base_path}"
+    for existing in conns:
+        if existing is None or existing.closed:
+            continue
+        current = existing.execute("SHOW search_path").fetchone()[0]
+        if not current.startswith(f"{_CLOCK_SCHEMA},"):
+            existing.execute(f"SET search_path TO {desired}")
+    return float(offset)
+
+
+def reset_clock(*conns) -> None:
+    """Undo `step_clock` on the running `postgres` database and any open
+    connections passed in. Idempotent: a no-op if `step_clock` was never called
+    or the database is already stopped."""
+    import psycopg
+    from psycopg import sql
+
+    try:
+        conn = psycopg.connect(DSN, autocommit=True, connect_timeout=10)
+    except psycopg.OperationalError:
+        conn = None
+    if conn is not None:
+        with conn:
+            installed = conn.execute(
+                "SELECT 1 FROM pg_catalog.pg_namespace WHERE nspname = %s",
+                (_CLOCK_SCHEMA,),
+            ).fetchone() is not None
+            if installed:
+                conn.execute("ALTER DATABASE postgres RESET search_path")
+                rows = conn.execute(
+                    f"SELECT schema_name, table_name, column_name, original_fn "
+                    f"FROM {_CLOCK_SCHEMA}.defaults "
+                    "ORDER BY schema_name, table_name, column_name"
+                ).fetchall()
+                for schema_name, table_name, column_name, fn in rows:
+                    conn.execute(
+                        sql.SQL(
+                            "ALTER TABLE {}.{} ALTER COLUMN {} "
+                            "SET DEFAULT pg_catalog.{}()"
+                        ).format(
+                            sql.Identifier(schema_name),
+                            sql.Identifier(table_name),
+                            sql.Identifier(column_name),
+                            sql.Identifier(fn),
+                        )
+                    )
+                for fn, _ in _CLOCK_FUNCTIONS:
+                    conn.execute(f"DROP FUNCTION {_CLOCK_SCHEMA}.{fn}()")
+                conn.execute(f"DROP TABLE {_CLOCK_SCHEMA}.defaults")
+                conn.execute(f"DROP TABLE {_CLOCK_SCHEMA}.state")
+                conn.execute(f"DROP SCHEMA {_CLOCK_SCHEMA}")
+    for existing in conns:
+        if existing is None or existing.closed:
+            continue
+        if existing.info.transaction_status == psycopg.pq.TransactionStatus.IDLE:
+            try:
+                existing.execute("RESET search_path")
+            except psycopg.Error:
+                pass

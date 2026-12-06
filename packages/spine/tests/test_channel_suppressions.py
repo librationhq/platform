@@ -15,6 +15,7 @@ endpoint suppression alone.
 import json
 import os
 import pathlib
+import secrets
 import sys
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -23,9 +24,13 @@ from unittest import mock
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
+from psycopg import sql  # noqa: E402
+from psycopg.conninfo import make_conninfo  # noqa: E402
 
+from infra.fictional_role import Refused, enable_fictional_role  # noqa: E402
 from packages.spine import worker  # noqa: E402,F401  (its wall_clock binding)
 from packages.spine.api import app  # noqa: E402
+from packages.spine.console.queue import read_queue  # noqa: E402
 from packages.spine.notify.cascade import plan_channels  # noqa: E402
 from packages.spine.notify import send as send_mod  # noqa: E402
 from packages.spine.notify.compose import record_approval  # noqa: E402
@@ -174,7 +179,7 @@ class SuppressionMint(_ClockHeld, unittest.TestCase):
                 "ON CONFLICT DO NOTHING",
                 (T1, RELEASE, cls.ontology,
                  '{"source":"synthetic fixture","ingestion_run":"q37"}'))
-            for sfx in ("urgent", "routine", "control"):
+            for sfx in ("urgent", "routine", "control", "login-clean", "login-stopped"):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
@@ -361,6 +366,67 @@ class SuppressionMint(_ClockHeld, unittest.TestCase):
                          "suppressed — the guard is over-refusing")
         self.assertEqual(self._state(notice)[0], "dispatched")
 
+    def test_fictional_login_can_record_stop_and_send_with_the_reduced_reader_grant(self):
+        clean_endpoint, stopped_endpoint = "+12015550118", "+12015550119"
+        sent_notice, send = self._notice("login-clean", "routine", endpoint=clean_endpoint, suppressed=False)
+        held_notice, hold = self._notice("login-stopped", "routine", endpoint=stopped_endpoint, suppressed=False)
+
+        def restore_role():
+            with self.conn.transaction():
+                self.conn.execute("ALTER ROLE spine_app NOLOGIN PASSWORD NULL")
+                self.conn.execute("REVOKE spine_console_reader FROM spine_app")
+                self.conn.execute("GRANT spine_console_reader TO CURRENT_USER")
+                self.conn.execute("GRANT CONNECT ON DATABASE template1 TO PUBLIC")
+
+        self.addCleanup(restore_role)
+        self.conn.execute("REVOKE CONNECT ON DATABASE template1 FROM PUBLIC")
+        database = self.conn.execute("SELECT current_database()").fetchone()[0]
+        enable_fictional_role(self.conn, database=database)
+        enable_fictional_role(self.conn, database=database)
+        password = secrets.token_urlsafe(32)
+        try:
+            verifier = self.conn.pgconn.encrypt_password(password.encode(), b"spine_app", b"scram-sha-256")
+            self.conn.execute(sql.SQL("ALTER ROLE spine_app PASSWORD {}").format(sql.Literal(verifier.decode())))
+        except psycopg.Error:
+            raise AssertionError("could not seat the ephemeral fictional login") from None
+        dsn = make_conninfo(db_util.DSN, user="spine_app", password=password)
+        try:
+            runtime = psycopg.connect(dsn, autocommit=True)
+        except psycopg.Error:
+            raise AssertionError("the fictional connection could not authenticate as spine_app") from None
+        with runtime, mock.patch.dict(os.environ, {"SPINE_DATABASE_URL": dsn}):
+            self.assertEqual(runtime.execute("SELECT session_user, current_user").fetchone(), ("spine_app", "spine_app"))
+            self.assertEqual(runtime.execute("""
+                SELECT rolsuper, rolbypassrls, rolcreaterole FROM pg_roles WHERE rolname = session_user
+            """).fetchone(), (False, False, False))
+            self.assertEqual(runtime.execute("""
+                SELECT member::regrole::text, set_option, inherit_option, admin_option
+                FROM pg_auth_members WHERE roleid = 'spine_console_reader'::regrole
+            """).fetchall(), [("spine_app", True, False, False)])
+            read_queue(runtime, tenant_id=T1)
+            self.assertEqual(runtime.execute("SELECT current_user").fetchone()[0], "spine_app")
+
+            try:
+                app._sms_consent(T1, stopped_endpoint, opted_out=True)
+            except psycopg.OperationalError:
+                raise AssertionError("the STOP handler could not use the fictional login") from None
+            runtime.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            adapter = Adapter()
+            run_send(runtime, tenant_id=T1, outbox_id=send, claimant="w-fictional-send", adapter=adapter,
+                     send_clock=SEND_CLOCK)
+            run_send(runtime, tenant_id=T1, outbox_id=hold, claimant="w-fictional-hold", adapter=adapter,
+                     send_clock=SEND_CLOCK)
+            self.assertEqual(adapter.sent, [clean_endpoint])
+            self.assertEqual(self._state(sent_notice)[0], "dispatched")
+            self.assertEqual(self._state(held_notice), ("endpoint_suppressed", "opted_out"))
+            with self.assertRaisesRegex(psycopg.errors.RaiseException, "changes by SUPERSESSION"):
+                runtime.execute("UPDATE spine.channel_suppressions SET suppressed = false "
+                                "WHERE tenant_id = %s AND endpoint = %s AND superseded_at IS NULL",
+                                (T1, stopped_endpoint))
+            self.assertTrue(runtime.execute("SELECT suppressed FROM spine.channel_suppressions "
+                                            "WHERE tenant_id = %s AND endpoint = %s AND superseded_at IS NULL",
+                                            (T1, stopped_endpoint)).fetchone()[0])
+
 
 class SuppressionClockHeld(unittest.TestCase):
     """#884: no verdict in this module may depend on the time of day it
@@ -530,6 +596,261 @@ class SuppressionLaws(_ClockHeld, unittest.TestCase):
             cur.execute("UPDATE spine.channel_suppressions SET "
                         "suppression_id = gen_random_uuid() WHERE "
                         "suppression_id = %s", (sid,))
+
+
+class FictionalRoleNonSuperuserOwner(_ClockHeld, unittest.TestCase):
+    """Live PostgreSQL 18 proof under a non-superuser CREATEROLE NOBYPASSRLS
+    schema owner matching Gate A AWS RDS (`spine_master`)."""
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        cls.admin = psycopg.connect(db_util.DSN, autocommit=True)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.admin.close()
+
+    def _rls_flags(self):
+        return self.admin.execute(
+            "SELECT relrowsecurity, relforcerowsecurity "
+            "FROM pg_class WHERE oid = 'spine.tenants'::regclass"
+        ).fetchone()
+
+    def _app_can_login(self):
+        return self.admin.execute(
+            "SELECT rolcanlogin FROM pg_roles WHERE rolname = 'spine_app'"
+        ).fetchone()[0]
+
+    def _reader_members(self):
+        return self.admin.execute("""
+            SELECT member::regrole::text, set_option, inherit_option, admin_option
+              FROM pg_auth_members
+             WHERE roleid = 'spine_console_reader'::regrole
+             ORDER BY member::regrole::text, admin_option, set_option, inherit_option
+        """).fetchall()
+
+    def _non_superuser_owner(self, *, revoke_template1=True):
+        owner_role = "spine_master_sim"
+        password = secrets.token_urlsafe(32)
+        owner_conn = None
+
+        def cleanup():
+            if owner_conn is not None and not owner_conn.closed:
+                owner_conn.close()
+            if revoke_template1:
+                self.admin.execute("GRANT CONNECT ON DATABASE template1 TO PUBLIC")
+            self.admin.execute("ALTER TABLE spine.tenants OWNER TO postgres")
+            self.admin.execute("ALTER TABLE spine.tenants ENABLE ROW LEVEL SECURITY")
+            self.admin.execute("ALTER TABLE spine.tenants FORCE ROW LEVEL SECURITY")
+            self.admin.execute("ALTER ROLE spine_app NOLOGIN PASSWORD NULL")
+            self.admin.execute("REVOKE spine_console_reader FROM spine_app CASCADE")
+            self.admin.execute(f"REVOKE spine_console_reader FROM {owner_role} CASCADE")
+            self.admin.execute(f"REVOKE spine_app FROM {owner_role} CASCADE")
+            self.admin.execute(f"REVOKE USAGE ON SCHEMA spine FROM {owner_role}")
+            self.admin.execute("GRANT spine_console_reader TO postgres")
+            self.admin.execute(f"DROP ROLE IF EXISTS {owner_role}")
+
+        self.addCleanup(cleanup)
+        if revoke_template1:
+            self.admin.execute("REVOKE CONNECT ON DATABASE template1 FROM PUBLIC")
+        self.admin.execute(
+            sql.SQL(
+                "CREATE ROLE {} LOGIN NOSUPERUSER NOBYPASSRLS CREATEROLE "
+                "NOCREATEDB NOREPLICATION PASSWORD {}"
+            ).format(sql.Identifier(owner_role), sql.Literal(password))
+        )
+        self.admin.execute(f"GRANT USAGE ON SCHEMA spine TO {owner_role}")
+        self.admin.execute(f"ALTER TABLE spine.tenants OWNER TO {owner_role}")
+        # Mirror PG 16-18 CREATEROLE bootstrap ADMIN-only ownership of roles
+        # created by spine_master in 0015 and 0116.
+        self.admin.execute("REVOKE spine_console_reader FROM postgres")
+        self.admin.execute(
+            f"GRANT spine_console_reader TO {owner_role} "
+            "WITH ADMIN TRUE, INHERIT FALSE, SET FALSE"
+        )
+        self.admin.execute(
+            f"GRANT spine_app TO {owner_role} "
+            "WITH ADMIN TRUE, INHERIT FALSE, SET FALSE"
+        )
+        dsn = make_conninfo(db_util.DSN, user=owner_role, password=password)
+        owner_conn = psycopg.connect(dsn, autocommit=True)
+        # Mirror 0015_console_read_path.sql:83 run as the non-superuser owner.
+        owner_conn.execute("GRANT spine_console_reader TO CURRENT_USER")
+        database = owner_conn.execute("SELECT current_database()").fetchone()[0]
+        return owner_conn, dsn, database
+
+    def test_nonsuperuser_createrole_owner_enables_and_repeats_idempotently(self):
+        mconn, _dsn, database = self._non_superuser_owner()
+        self.assertEqual(
+            mconn.execute(
+                "SELECT rolsuper, rolbypassrls, rolcreaterole "
+                "FROM pg_roles WHERE rolname = current_user"
+            ).fetchone(),
+            (False, False, True),
+        )
+        enable_fictional_role(mconn, database=database)
+        self.assertTrue(self._app_can_login())
+        self.assertEqual(
+            self._reader_members(),
+            [
+                ("spine_app", True, False, False),
+                ("spine_master_sim", False, False, True),
+            ],
+        )
+        self.assertEqual(self._rls_flags(), (True, True))
+        # FORCE RLS still binds the non-superuser table owner after commit.
+        self.assertEqual(
+            mconn.execute("SELECT count(*) FROM spine.tenants").fetchone()[0],
+            0,
+        )
+        # Second call must be idempotent.
+        enable_fictional_role(mconn, database=database)
+        self.assertTrue(self._app_can_login())
+        self.assertEqual(
+            self._reader_members(),
+            [
+                ("spine_app", True, False, False),
+                ("spine_master_sim", False, False, True),
+            ],
+        )
+        self.assertEqual(self._rls_flags(), (True, True))
+
+    def test_extra_nonsynthetic_tenant_refuses_rolls_back_and_keeps_force_rls(self):
+        mconn, _dsn, database = self._non_superuser_owner()
+        extra_tid = "00000000-0000-4000-8000-000000000002"
+
+        def remove_extra():
+            self.admin.execute("SELECT set_config('app.tenant_id', %s, false)", (extra_tid,))
+            self.admin.execute("DELETE FROM spine.tenants WHERE tenant_id = %s", (extra_tid,))
+
+        self.addCleanup(remove_extra)
+        self.admin.execute("SELECT set_config('app.tenant_id', %s, false)", (extra_tid,))
+        self.admin.execute(
+            "INSERT INTO spine.tenants (tenant_id, slug, display_name, synthetic) "
+            "VALUES (%s, 'real-campus', 'Real Campus', false)",
+            (extra_tid,),
+        )
+        with self.assertRaisesRegex(Refused, "seeded synthetic campus"):
+            enable_fictional_role(mconn, database=database)
+        self.assertFalse(self._app_can_login())
+        self.assertEqual(self._rls_flags(), (True, True))
+        self.assertNotIn("spine_app", [row[0] for row in self._reader_members()])
+
+    def test_extra_spine_app_membership_refuses_before_enabling_login(self):
+        mconn, _dsn, database = self._non_superuser_owner()
+        extra_role = "fictional_extra_priv"
+
+        def drop_extra():
+            self.admin.execute(f"REVOKE {extra_role} FROM spine_app")
+            self.admin.execute(f"DROP ROLE IF EXISTS {extra_role}")
+
+        self.addCleanup(drop_extra)
+        self.admin.execute(f"CREATE ROLE {extra_role} NOLOGIN")
+        self.admin.execute(f"GRANT {extra_role} TO spine_app")
+        with self.assertRaisesRegex(Refused, "RLS-bound role attributes"):
+            enable_fictional_role(mconn, database=database)
+        self.assertFalse(self._app_can_login())
+        self.assertEqual(self._rls_flags(), (True, True))
+
+    def test_extra_console_reader_membership_refuses_and_rolls_back_login(self):
+        mconn, _dsn, database = self._non_superuser_owner()
+        extra_role = "fictional_extra_reader"
+
+        def drop_extra():
+            self.admin.execute(f"REVOKE spine_console_reader FROM {extra_role}")
+            self.admin.execute(f"DROP ROLE IF EXISTS {extra_role}")
+
+        self.addCleanup(drop_extra)
+        self.admin.execute(f"CREATE ROLE {extra_role} NOLOGIN")
+        self.admin.execute(f"GRANT spine_console_reader TO {extra_role}")
+        with self.assertRaisesRegex(Refused, "SET-only grant"):
+            enable_fictional_role(mconn, database=database)
+        self.assertFalse(self._app_can_login())
+        self.assertEqual(self._rls_flags(), (True, True))
+
+    def test_open_transaction_refuses_before_touching_database(self):
+        mconn, dsn, database = self._non_superuser_owner()
+        with mconn.transaction():
+            with self.assertRaisesRegex(Refused, "idle connection"):
+                enable_fictional_role(mconn, database=database)
+        with psycopg.connect(dsn, autocommit=False) as intrans:
+            intrans.execute("SELECT 1")
+            with self.assertRaisesRegex(Refused, "idle connection"):
+                enable_fictional_role(intrans, database=database)
+            intrans.rollback()
+        self.assertFalse(self._app_can_login())
+        self.assertEqual(self._rls_flags(), (True, True))
+
+    def test_custom_connectable_template_database_refuses(self):
+        mconn, _dsn, database = self._non_superuser_owner()
+        extra_db = "fictional_custom_tmpl"
+
+        def drop_extra_db():
+            self.admin.execute(f"ALTER DATABASE {extra_db} WITH IS_TEMPLATE false")
+            self.admin.execute(f"DROP DATABASE IF EXISTS {extra_db} WITH (FORCE)")
+
+        self.addCleanup(drop_extra_db)
+        self.admin.execute(
+            f"CREATE DATABASE {extra_db} WITH IS_TEMPLATE true ALLOW_CONNECTIONS true"
+        )
+        with self.assertRaisesRegex(Refused, "dedicated fictional cluster"):
+            enable_fictional_role(mconn, database=database)
+        self.assertFalse(self._app_can_login())
+        self.assertEqual(self._rls_flags(), (True, True))
+
+    def test_public_connect_on_template1_refuses_before_enabling_login(self):
+        mconn, _dsn, database = self._non_superuser_owner(revoke_template1=False)
+        with self.assertRaisesRegex(Refused, "template1"):
+            enable_fictional_role(mconn, database=database)
+        self.assertFalse(self._app_can_login())
+        self.assertEqual(self._rls_flags(), (True, True))
+
+    def test_public_connect_on_postgres_refuses_and_revoking_postgres_and_template1_succeeds(self):
+        fictional_db = "fictional_confined_1285"
+        templates = self.admin.execute(
+            "SELECT datname FROM pg_database "
+            "WHERE datistemplate AND NOT datallowconn AND starts_with(datname, 'spine_tmpl_')"
+        ).fetchall()
+        self.assertEqual(len(templates), 1, templates)
+        fconn = None
+
+        def cleanup():
+            if fconn is not None and not fconn.closed:
+                fconn.close()
+            self.admin.execute("GRANT CONNECT ON DATABASE postgres, template1 TO PUBLIC")
+            self.admin.execute("ALTER ROLE spine_app NOLOGIN PASSWORD NULL")
+            self.admin.execute("REVOKE spine_console_reader FROM spine_app")
+            self.admin.execute("GRANT spine_console_reader TO CURRENT_USER")
+            self.admin.execute(
+                sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(fictional_db))
+            )
+
+        self.addCleanup(cleanup)
+        self.admin.execute(
+            sql.SQL("CREATE DATABASE {} TEMPLATE {}").format(
+                sql.Identifier(fictional_db), sql.Identifier(templates[0][0])
+            )
+        )
+        fconn = psycopg.connect(make_conninfo(db_util.DSN, dbname=fictional_db), autocommit=True)
+        with self.assertRaisesRegex(Refused, r"postgres.*template1"):
+            enable_fictional_role(fconn, database=fictional_db)
+        self.assertFalse(self._app_can_login())
+
+        self.admin.execute("REVOKE CONNECT ON DATABASE postgres, template1 FROM PUBLIC")
+        enable_fictional_role(fconn, database=fictional_db)
+        self.assertTrue(self._app_can_login())
+        self.assertFalse(
+            self.admin.execute("SELECT has_database_privilege('spine_app', 'postgres', 'CONNECT')").fetchone()[0]
+        )
+        self.assertFalse(
+            self.admin.execute("SELECT has_database_privilege('spine_app', 'template1', 'CONNECT')").fetchone()[0]
+        )
+        self.assertTrue(
+            self.admin.execute(
+                "SELECT has_database_privilege('spine_app', %s, 'CONNECT')", (fictional_db,)
+            ).fetchone()[0]
+        )
 
 
 if __name__ == "__main__":

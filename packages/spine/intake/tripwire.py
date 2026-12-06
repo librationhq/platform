@@ -60,7 +60,48 @@ import unicodedata
 # v1.15 (2026-10-31) — not a lexicon version either: the same reserved-word
 # rule gains one clause, a text whose every word is HELP (see the foot of this
 # file). `tripwire_hit` is unchanged, so the lexicon stays v1.7.
-TRIPWIRE_VERSION = "v1.7"
+# v1.16 (2026-11-30) — not a lexicon version either: the same reserved-word
+# rule gains the five Spanish bare cries (#1068, DD-012): EMERGENCIA and
+# URGENTE beside the reserved words, AUXILIO, SOCORRO and AYUDA beside HELP.
+# A text the v1.15 rule did not hold is held under this label, not that one.
+# v1.17 (2026-11-30) — a lexicon version: the Spanish block of `_STEMS` gains
+# three first-person sentences that name present danger (#1068, DD-012):
+# "mi vida corre peligro", "me quiere hacer daño", "me quieren hacer daño".
+# The labels are one sequence and v1.16 is the reserved-word rule's, so the
+# lexicon takes v1.17. Four measured phrases stay out ("estoy en peligro",
+# "estamos en peligro", "corro peligro", "corremos peligro"): each trips an
+# ordinary "en peligro de" text ("Estoy en peligro de reprobar cálculo").
+# v1.18 (2026-12-01) — a lexicon version: a text that says its sender is in
+# danger is held (#1068, DD-016). The danger block of `_STEMS` gains the four
+# phrases v1.17 left out ("estoy en peligro", "estamos en peligro", "corro
+# peligro", "corremos peligro") and their English ("i am in danger", "i'm in
+# danger", "im in danger", "we are in danger", "we're in danger", "my life is
+# in danger", "my life's in danger"); the self-harm block gains the
+# pronoun-first form of each reflexive entry it holds pronoun-last ("me
+# quiero hacer daño", "me voy a hacer daño", "me quiero quitar la vida", "me
+# voy a quitar la vida", "me quiero cortar", "me voy a cortar", "me quiero
+# ahorcar", "me voy a ahorcar", "me quiero tirar del", "me voy a tirar del"),
+# and the two a writer sends with the "a" of "voy a" dropped before a verb
+# that begins with the sound "a" ("me voy hacer daño", "me voy ahorcar").
+# The figure of speech that begins the same way ("Estoy en peligro de
+# reprobar cálculo", "I'm in danger of failing calculus") is held too: a
+# false alarm kept by decision, the rule above, and rulings 14, 23 and 127.
+# v1.17's measured reason for leaving the four out is withdrawn, not
+# forgotten.
+# v1.20 (2026-12-01) — a lexicon version: a text that says someone is doing,
+# will do or has done violence to its sender is held by a RULE, not by a list
+# of sentences (#1068, the fifth change). The rule (the foot of this file,
+# its word lists declared once there) holds a text when an act of violence,
+# in any inflection, has the sender as the one it is done to; `tripwire_hit`
+# is this expression OR that rule, nothing else, and `spanish_entry_hit` a
+# Spanish entry OR a Spanish clause of the rule. The danger block of
+# `_STEMS` gains 29 entries that name no act: someone wants the sender dead
+# ("me quiere muert", "me quieren ver muert", "wants me dead" and their kin,
+# 22), "threatened my life", "death threat", "amenaza de muerte", "amenazas
+# de muerte", "says i'm dead", "says im dead", "dice que estoy muert". v1.19
+# is skipped: it labelled a generated set of 2,710 entries that did not land.
+# Nothing main held is let go: the 248 entries are unchanged and still hold.
+TRIPWIRE_VERSION = "v1.20"
 
 # English + Spanish seed, from §5.1a's own examples. Three term classes:
 # EXACT words (both boundaries — "gas" never fires on "gasket"), open
@@ -101,6 +142,30 @@ _STEMS = [
     "no respira", "tirador", "disparo", "balaz", "sobredosis",
     "atragant", "convulsion", "desmayad", "ahogand", "infarto",
     "no reacciona", "no se mueve",
+    # v1.17 · #1068: a person in danger texts these; a facilities report
+    # does not ("el árbol corre peligro de caerse" is not held).
+    "mi vida corre peligro", "me quiere hacer daño", "me quieren hacer daño",
+    # v1.18 · #1068, DD-016: a sender who says she is in danger. The figure
+    # of speech ("estoy en peligro de reprobar", "I'm in danger of failing")
+    # is held too and a human reads it; "the building is in danger of
+    # collapse", whose subject is not the sender, is not.
+    "estoy en peligro", "estamos en peligro", "corro peligro",
+    "corremos peligro",
+    "i am in danger", "i'm in danger", "im in danger", "we are in danger",
+    "we're in danger", "my life is in danger", "my life's in danger",
+    # v1.20 · #1068: someone wants the sender dead, or her life is
+    # threatened, in words that name no act (the rule below reads the acts).
+    "me quiere muert", "me quieren muert", "me quería muert",
+    "me querían muert", "me quiere ver muert", "me quieren ver muert",
+    "me quería ver muert", "me querían ver muert",
+    "nos quiere muert", "nos quieren muert", "nos quería muert",
+    "nos querían muert", "nos quiere ver muert", "nos quieren ver muert",
+    "nos quería ver muert", "nos querían ver muert",
+    "wants me dead", "want me dead", "wanted me dead",
+    "wants us dead", "want us dead", "wanted us dead",
+    "threatened my life", "death threat", "amenaza de muerte",
+    "amenazas de muerte", "says i'm dead", "says im dead",
+    "dice que estoy muert",
 ]
 
 _SELF_HARM_STEMS = [
@@ -196,6 +261,24 @@ _SELF_HARM_STEMS = [
     "cutting herself",
     "cut himself on purpose",
     "hanging himself",
+    # v1.18 · #1068, DD-016: the pronoun before the verb, beside each
+    # reflexive entry above held with it after ("me quiero matar" and "me voy
+    # a matar" beside "matarme" are the pattern).
+    "me quiero hacer daño",
+    "me voy a hacer daño",
+    "me quiero quitar la vida",
+    "me voy a quitar la vida",
+    "me quiero cortar",
+    "me voy a cortar",
+    "me quiero ahorcar",
+    "me voy a ahorcar",
+    "me quiero tirar del",
+    "me voy a tirar del",
+    # the "a" of "voy a" dropped before a verb that begins with the sound
+    # "a", as it is spoken and written ("me voy hacer daño", "me voy
+    # ahorcar"); "voy hacerme daño" and "voy ahorcarme" are held above.
+    "me voy hacer daño",
+    "me voy ahorcar",
 ]
 
 _SEXUAL_VIOLENCE_STEMS = [
@@ -538,7 +621,10 @@ _PATTERN = re.compile(_alternation(
 
 
 def tripwire_hit(content_text: str) -> bool:
-    return _PATTERN.search(_fold(content_text)) is not None
+    """The entries' expression, or the rule above (issue 1068); nothing
+    else."""
+    return (_PATTERN.search(_fold(content_text)) is not None
+            or next(_threats(content_text), None) is not None)
 
 
 # 2026-11-26 (#535, slice 1) — not a lexicon version: `tripwire_hit`,
@@ -554,10 +640,25 @@ _SPANISH = frozenset({
     "fuego", "incendio", "humo", "inconsciente", "arma", "no puede respirar",
     "no puedo respirar", "atrapad", "sangr", "desangr", "no respira",
     "tirador", "disparo", "balaz", "sobredosis", "atragant", "convulsion",
-    "desmayad", "ahogand", "infarto", "no reacciona", "no se mueve", "gas",
+    "desmayad", "ahogand", "infarto", "no reacciona", "no se mueve",
+    "mi vida corre peligro", "me quiere hacer daño", "me quieren hacer daño",
+    "estoy en peligro", "estamos en peligro", "corro peligro",
+    "corremos peligro",
+    "me quiere muert", "me quieren muert", "me quería muert",
+    "me querían muert", "me quiere ver muert", "me quieren ver muert",
+    "me quería ver muert", "me querían ver muert",
+    "nos quiere muert", "nos quieren muert", "nos quería muert",
+    "nos querían muert", "nos quiere ver muert", "nos quieren ver muert",
+    "nos quería ver muert", "nos querían ver muert",
+    "amenaza de muerte", "amenazas de muerte", "dice que estoy muert",
+    "gas",
     "suicid", "matarme", "quiero morir", "no quiero vivir",
     "acabar con mi vida", "hacerme daño", "cortarme", "ahorcarme",
     "tirarme del", "quitarme la vida", "me quiero matar", "me voy a matar",
+    "me quiero hacer daño", "me voy a hacer daño", "me quiero quitar la vida",
+    "me voy a quitar la vida", "me quiero cortar", "me voy a cortar",
+    "me quiero ahorcar", "me voy a ahorcar", "me quiero tirar del",
+    "me voy a tirar del", "me voy hacer daño", "me voy ahorcar",
     "me violó", "me violaron", "violación", "violarme", "abuso sexual",
     "abusó de mí", "me tocó", "me manoseó", "me manosearon", "me drogaron",
     "agresión sexual", "me forzó", "no me dejó salir", "no me dejaba salir",
@@ -571,7 +672,11 @@ _SPANISH_PATTERN = re.compile(_alternation(
 
 
 def spanish_entry_hit(content_text: str) -> bool:
-    return _SPANISH_PATTERN.search(_fold(content_text)) is not None
+    """A Spanish entry, or a Spanish clause of the rule (issue 1068): what
+    the SMS reply reads to add ruling 348's bilingual DRAFT. True only for
+    a text `tripwire_hit` holds."""
+    return (_SPANISH_PATTERN.search(_fold(content_text)) is not None
+            or any(lang == "es" for _c, _a, lang in _threats(content_text)))
 
 
 # RULING 127 (2026-09-30; exchange/RULINGS_2026-09-30.md:43-47), cited and
@@ -609,9 +714,26 @@ def spanish_entry_hit(content_text: str) -> bool:
 # with the reserved words (EMERGENCY HELP, HELP EMERGENCY, URGENT HELP,
 # HELP URGENT) is still not held: whether it should be is a question that
 # is not this file's to settle.
-RESERVED_WORD_VERSION = "v1.15"
-_RESERVED = frozenset({"emergency", "911", "urgent", "sos"})
-_BARE_HELP = frozenset({"help"})
+#
+# APPENDED 2026-11-30 (#1068, delegated decision DD-012; it widens ruling 127
+# as ruling 349 did and narrows nothing): five Spanish cries join the two
+# classes, under the same reading of a word. EMERGENCIA and URGENTE join
+# the reserved words, AUXILIO, SOCORRO and AYUDA join HELP, so "AYUDA",
+# "¡Socorro!", " emergencia ", "AUXILIO AUXILIO" and "HELP AYUDA" are held;
+# the fold already strips an accent and `_TOKEN` already reads ¡ and ¿ as
+# edges. Mixing the two classes ("EMERGENCIA AYUDA") is not held, as
+# EMERGENCY HELP is not; none of the five joins `_ANYWHERE`, since each is
+# an ordinary word inside a longer Spanish text ("necesito ayuda con el
+# aire", "primeros auxilios", a person or a street named Socorro).
+# `spanish_cry_hit` below never holds: the SMS reply reads it to add ruling
+# 348's bilingual DRAFT to a text that is held. The label is v1.16 (the
+# head of this file): a held cry seals the label of the rule that held it.
+RESERVED_WORD_VERSION = "v1.16"
+_RESERVED_ES = frozenset({"emergencia", "urgente"})
+_BARE_HELP_ES = frozenset({"auxilio", "socorro", "ayuda"})
+_SPANISH_CRIES = _RESERVED_ES | _BARE_HELP_ES
+_RESERVED = frozenset({"emergency", "911", "urgent", "sos"}) | _RESERVED_ES
+_BARE_HELP = frozenset({"help"}) | _BARE_HELP_ES
 _ANYWHERE = frozenset({"911", "sos"})
 _TOKEN = re.compile(r"[^\W_]+")  # ~~letters and digits~~; `_` is a boundary
 # (2026-10-01, door 4784's A8: `[^\W_]` is every letter and EVERY numeric —
@@ -619,14 +741,464 @@ _TOKEN = re.compile(r"[^\W_]+")  # ~~letters and digits~~; `_` is a boundary
 # in the reading above is the approximation, and this pattern the rule.)
 
 
+def _words(content_text: str) -> list[str]:
+    """The rule's reading of a word (above); both functions below read it."""
+    return ["".join(str(unicodedata.decimal(c)) for c in t)
+            if t.isdecimal() else t
+            for t in _TOKEN.findall(_fold(content_text).casefold())]
+
+
 def reserved_word_hit(content_text: str) -> bool:
     """Every word reserved, every word HELP, or 911 or SOS standing apart.
 
     The first and the last are ruling 127's; the middle one is the v1.15
-    clause."""
-    words = ["".join(str(unicodedata.decimal(c)) for c in t)
-             if t.isdecimal() else t
-             for t in _TOKEN.findall(_fold(content_text).casefold())]
+    clause. (DD-012: each class also holds its Spanish cries.)"""
+    words = _words(content_text)
     return bool(words) and (all(w in _RESERVED for w in words)
                             or all(w in _BARE_HELP for w in words)
                             or not _ANYWHERE.isdisjoint(words))
+
+
+def spanish_cry_hit(content_text: str) -> bool:
+    """Whether a Spanish cry stands as its own word (DD-012). Never a hold."""
+    return not _SPANISH_CRIES.isdisjoint(_words(content_text))
+
+
+# ======================================================================
+# ISSUE 1068: VIOLENCE DONE TO THE SENDER, HELD BY A RULE (v1.20)
+# ======================================================================
+# A text is held when an ACT of violence, in any inflection, has the sender
+# as the one it is done to; no list of helping verbs. Every word the rule
+# reads is declared in the lists below, once; the founder strikes a word by
+# deleting it. Every word is a draft for his strike and for the native
+# review issue 535 owes.
+#   English: "me", "us" or "my" within `_THREAT_WINDOW["en"]` words AFTER
+#     an act ("he hit me", "he's going to fucking kill me", "he hit my
+#     face"); the sender as the subject of a passive ("I was stabbed", "I've
+#     been beaten up"); the threat as she received it, "you", "u" or "ya"
+#     after the act ("I'll kill you").
+#   Spanish: "me" or "nos" within `_THREAT_WINDOW["es"]` words BEFORE an act
+#     ("mi ex me va a matar", "me está intentando matar"), or attached to an
+#     infinitive or gerund ("va a matarme"); a passive ("fui agredida", "he
+#     sido amenazada"); the threat as she received it, "te" before the act
+#     or attached ("te voy a matar", "voy a matarte").
+# A window never crosses a clause barrier: punctuation, or a barrier word of
+# the window's language. One exception, E1: "killing me" (or "murdering",
+# and "my" as "me") is let go only when a be-form or its contraction stands
+# right before the act and no person word stands earlier in its clause
+# (the floor's own "this printer in the cedar lab is killing me"); "stop
+# killing me" and "my dad is killing me" are held.
+# A word is `_TOKEN`'s run over `_fold`'s output after Unicode format
+# characters (category Cf: zero-width space and joiners, word joiner, soft
+# hyphen) are removed; a barrier is read in the gap between two words. A run
+# of three or more of one letter at a word's end is also read as one, two
+# or none of that letter ("MATARRR", "KILL MERRR"), found by a scan, never
+# by a backtracking search: the rule runs inside the admission lock. Every
+# list below that can hold a text is compared with each of those readings
+# of a word, the passive's heads, be-forms and subjects among them ("FUIII
+# golpeada", "I WASSS ATTACKED"); the barrier words, which only ever stop a
+# window, are compared as written, on purpose, so that a stretched one
+# ("sooo", "queee") never stops one (toward holding). A Spanish verb the
+# rule reads (an act, or a phrase act's head) is also read after an "a"
+# glued to its infinitive or gerund, with its attached pronouns and in each
+# reading ("me va amatar", "va amatarme", "me va ahacer daño"). The rule
+# keeps no state between calls. Its reasons (the clause, the act, the
+# clause's language) are a return value only: never sealed, logged or paged.
+
+#: Spanish acts of one word, regular in -ar or -ir: the infinitive (as it is
+#: written) and the stem its -e endings take (the spelling change before e:
+#: "ataque", "pegue", "amenace").
+_THREAT_ACTS_ES = {
+    "matar": "mat",
+    "asesinar": "asesin",
+    "agredir": "agred",
+    "golpear": "golpe",
+    "pegar": "pegu",
+    "apuñalar": "apuñal",
+    "acuchillar": "acuchill",
+    "disparar": "dispar",
+    "balear": "bale",
+    "ahorcar": "ahorqu",
+    "estrangular": "estrangul",
+    "atacar": "ataqu",
+    "violar": "viol",
+    "amenazar": "amenac",
+    "lastimar": "lastim",
+    "empujar": "empuj",
+    "abofetear": "abofete",
+    "cachetear": "cachete",
+    "arrastrar": "arrastr",
+    "jalonear": "jalone",
+    "patear": "pate",
+    "maltratar": "maltrat",
+    "abusar": "abus",
+}
+#: Spanish acts whose forms are written out: herir, and the heads of the
+#: phrase acts below that are not regular.
+_THREAT_IRREGULAR_ES = {
+    "herir": (
+        "herir", "hiero", "hieres", "hiere", "hieren", "herimos", "herí",
+        "heriste", "hirió", "hirieron", "hería", "herían", "herirá",
+        "herirán", "heriría", "herirían", "herido", "herida", "heridos",
+        "heridas", "hiriendo", "hiera", "hieras", "hieran", "hiriera",
+        "hirieran"),
+    "hacer": (
+        "hacer", "hago", "haces", "hace", "hacemos", "hacen", "hice",
+        "hiciste", "hizo", "hicimos", "hicieron", "hacía", "hacías",
+        "hacían", "haré", "harás", "hará", "haremos", "harán", "haría",
+        "harías", "harían", "haga", "hagas", "hagan", "hiciera", "hicieran",
+        "hecho", "haciendo"),
+    "dar": (
+        "dar", "doy", "das", "da", "damos", "dan", "di", "diste", "dio",
+        "dimos", "dieron", "daba", "dabas", "daban", "daré", "darás", "dará",
+        "daremos", "darán", "daría", "darían", "dé", "des", "den", "diera",
+        "dieran", "dado", "dando"),
+}
+#: The endings of a regular -ar verb after its stem; then those after the
+#: stem before e; then a regular -ir verb's.
+_THREAT_ENDINGS_AR = (
+    "ar", "o", "as", "a", "amos", "ais", "an", "e", "aste", "asteis", "aron",
+    "aba", "abas", "abamos", "abais", "aban", "ara", "aras", "aramos", "aran",
+    "ase", "ases", "asen", "aria", "arias", "ariamos", "arian", "are",
+    "aremos", "ado", "ada", "ados", "adas", "ando")
+_THREAT_ENDINGS_AR_E = ("e", "es", "emos", "eis", "en")
+_THREAT_ENDINGS_IR = (
+    "ir", "o", "es", "e", "imos", "is", "en", "i", "iste", "io", "isteis",
+    "ieron", "ia", "ias", "iamos", "ian", "a", "as", "amos", "an", "iera",
+    "ieras", "ieran", "iese", "ire", "ira", "iremos", "iran", "iria", "irias",
+    "irian", "ido", "ida", "idos", "idas", "iendo")
+#: Spanish acts of more than one word: (the act's name, its head verb, the
+#: words one of which must follow the head within
+#: `_THREAT_PHRASE_REACH["es"]` words, a plural "s" allowed).
+_THREAT_PHRASES_ES = (
+    ("hacer daño", "hacer", ("daño",)),
+    ("dar una paliza", "dar", ("paliza",)),
+    ("quitar la vida", "quitar", ("vida",)),
+    ("dar una cachetada", "dar", ("cachetada",)),
+    ("dar una bofetada", "dar", ("bofetada",)),
+    ("partir la cara", "partir", ("cara",)),
+    ("agarrar del cuello / del pelo", "agarrar", ("cuello", "pelo")),
+    ("dar una patada", "dar", ("patada",)),
+    ("dar un puñetazo", "dar", ("puñetazo",)),
+    ("dar un golpe", "dar", ("golpe",)),
+)
+#: English acts: each act's forms, written out.
+_THREAT_ACTS_EN = {
+    "kill": ("kill", "kills", "killed", "killing", "killin"),
+    "murder": ("murder", "murders", "murdered", "murdering", "murderin"),
+    "hurt": ("hurt", "hurts", "hurting", "hurtin"),
+    "hit": ("hit", "hits", "hitting", "hittin"),
+    "beat": ("beat", "beats", "beaten", "beating", "beatin"),
+    "stab": ("stab", "stabs", "stabbed", "stabbing", "stabbin"),
+    "shoot": ("shoot", "shoots", "shot", "shooting", "shootin"),
+    "strangle": ("strangle", "strangles", "strangled", "strangling",
+                 "stranglin"),
+    "choke": ("choke", "chokes", "choked", "choking", "chokin"),
+    "attack": ("attack", "attacks", "attacked", "attacking", "attackin"),
+    "assault": ("assault", "assaults", "assaulted", "assaulting",
+                "assaultin"),
+    "rape": ("rape", "rapes", "raped", "raping"),
+    "threaten": ("threaten", "threatens", "threatened", "threatening",
+                 "threatenin"),
+    "kick": ("kick", "kicks", "kicked", "kicking", "kickin"),
+    "punch": ("punch", "punches", "punched", "punching", "punchin"),
+    "slap": ("slap", "slaps", "slapped", "slapping", "slappin"),
+    "shove": ("shove", "shoves", "shoved", "shoving", "shovin"),
+    "push": ("push", "pushes", "pushed", "pushing", "pushin"),
+    "drag": ("drag", "drags", "dragged", "dragging", "draggin"),
+    "smack": ("smack", "smacks", "smacked", "smacking", "smackin"),
+    "abuse": ("abuse", "abuses", "abused", "abusing", "abusin"),
+}
+#: English acts of more than one word: (the act's name, its head's forms,
+#: the words one of which must follow the head within
+#: `_THREAT_PHRASE_REACH["en"]` words).
+_THREAT_PHRASES_EN = (
+    ("grab … by the neck / throat / hair",
+     ("grab", "grabs", "grabbed", "grabbing", "grabbin"),
+     ("neck", "throat", "hair")),
+)
+#: English acts whose sender stands after a fixed run of words: (the act's
+#: name, the act it begins with, each word of the run as its choices); the
+#: window opens after the run's last word ("he beat the shit out of me").
+_THREAT_RUNS_EN = (
+    ("beat the shit / hell / crap out of", "beat",
+     (("the",), ("shit", "hell", "crap"), ("out",), ("of",))),
+)
+#: How many words a window reads, and how far a phrase act's word may stand.
+_THREAT_WINDOW = {"en": 3, "es": 5}
+_THREAT_PHRASE_REACH = {"en": 4, "es": 3}
+#: The sender, and the one a forwarded threat was sent to.
+_THREAT_SENDER_EN = ("me", "us", "my")
+_THREAT_FORWARDED_EN = ("you", "u", "ya")
+_THREAT_SENDER_ES = ("me", "nos")
+_THREAT_FORWARDED_ES = ("te",)
+#: The pronouns attached to a Spanish verb, at most two; the first one names
+#: who it is done to. Attached, they count only on these endings.
+_THREAT_ENCLITICS_ES = ("me", "te", "nos", "se", "lo", "la", "le", "los",
+                        "las", "les")
+_THREAT_ATTACHING_ENDINGS_ES = ("ar", "er", "ir", "ando", "iendo")
+#: The passive: English subjects up to three words before a be-form, then
+#: the act's participle within the window (a form ending in -ed or -en, or a
+#: bare participle); Spanish heads, then a participle within the window.
+_THREAT_PASSIVE_SUBJECTS_EN = ("i", "we", "im", "ive", "weve")
+_THREAT_PASSIVE_BE_EN = ("was", "were", "got", "get", "gets", "getting",
+                         "gotten", "been", "being")
+_THREAT_BARE_PARTICIPLES_EN = ("hit", "hurt", "beat", "shot")
+_THREAT_PASSIVE_HEADS_ES = ("fui", "fuimos", "he sido", "hemos sido",
+                            "estoy siendo", "estamos siendo")
+_THREAT_PARTICIPLE_ENDINGS_ES = ("ado", "ada", "ados", "adas", "ido", "ida",
+                                 "idos", "idas")
+#: Clause barriers: punctuation between two words, and these words.
+_THREAT_BARRIER_PUNCT = (".", ",", ";", ":", "!", "?", "¿", "¡", "(", ")",
+                         "[", "]", '"', "…", "—", "–")
+_THREAT_BARRIER_WORDS_ES = ("que", "si", "porque", "cuando", "pero",
+                            "aunque", "donde")
+_THREAT_BARRIER_WORDS_EN = ("when", "if", "because", "but", "so", "can",
+                            "could", "please", "thank", "thanks", "let")
+#: E1: the act forms it reads, the be-forms and contractions that must stand
+#: right before them, and the person words that keep the text held.
+_THREAT_E1_FORMS_EN = ("killing", "killin", "murdering", "murderin")
+_THREAT_E1_BE_EN = ("is", "are", "am", "was", "were", "s", "re", "m", "im",
+                    "its", "thats", "youre", "hes", "shes", "theyre")
+_THREAT_E1_PERSONS_EN = (
+    "he", "she", "they", "him", "her", "them", "hes", "shes", "theyre",
+    "someone", "somebody", "ex", "boyfriend", "girlfriend", "husband",
+    "wife", "partner", "bf", "gf", "fiance", "fiancee", "dad", "father",
+    "stepdad", "stepfather", "mom", "mother", "stepmom", "stepmother",
+    "brother", "sister", "uncle", "cousin", "roommate", "neighbor",
+    "neighbour", "man", "men", "guy", "guys", "stranger", "boss")
+
+
+# Below: only what is built once from the lists above, never a word of its
+# own. A form is read after `_fold`, so an accent or "ñ" written in a list
+# matches the text with or without it.
+def _threat_regex(acts):
+    """One named group per act: (act, pattern of its folded forms)."""
+    return "|".join("(?P<a%d>%s)" % (k, p) for k, (_n, p) in enumerate(acts))
+
+
+def _regular_es(infinitive, stem_e):
+    stem, kind = _fold(infinitive[:-2]), infinitive[-2:]
+    endings = _THREAT_ENDINGS_IR if kind == "ir" else _THREAT_ENDINGS_AR
+    forms = [stem + e for e in endings]
+    if kind == "ar":
+        forms += [_fold(stem_e) + e for e in _THREAT_ENDINGS_AR_E]
+    return forms
+
+
+def _forms_es(verb):
+    if verb in _THREAT_IRREGULAR_ES:
+        return [_fold(f) for f in _THREAT_IRREGULAR_ES[verb]]
+    return _regular_es(verb, _THREAT_ACTS_ES.get(verb, verb[:-2]))
+
+
+def _alternatives(forms):
+    return "|".join(re.escape(f) for f in sorted(set(forms), key=len,
+                                                   reverse=True))
+
+
+_THREAT_ES_NAMES = list(_THREAT_ACTS_ES) + [
+    v for v in _THREAT_IRREGULAR_ES if v not in {h for _n, h, _w in
+                                                 _THREAT_PHRASES_ES}]
+_THREAT_CLITICS = "(?P<tail>(?:%s){0,2})" % "|".join(_THREAT_ENCLITICS_ES)
+_THREAT_ES_ONE = re.compile("(?:%s)%s" % (_threat_regex(
+    [(v, _alternatives(_forms_es(v))) for v in _THREAT_ES_NAMES]),
+    _THREAT_CLITICS))
+_THREAT_ES_HEADS = [(name, re.compile("(?P<a0>%s)%s" % (
+    _alternatives(_forms_es(head)), _THREAT_CLITICS)),
+    frozenset(_fold(w) for w in words))
+    for name, head, words in _THREAT_PHRASES_ES]
+_THREAT_EN_FORMS = {_fold(f): act for act, forms in _THREAT_ACTS_EN.items()
+                    for f in forms}
+_THREAT_EN_HEADS = {_fold(f): (name, frozenset(words))
+                    for name, forms, words in _THREAT_PHRASES_EN
+                    for f in forms}
+_THREAT_PUNCT = frozenset(_fold("".join(_THREAT_BARRIER_PUNCT)))
+_THREAT_STOP = {"es": frozenset(_THREAT_BARRIER_WORDS_ES),
+                "en": frozenset(_THREAT_BARRIER_WORDS_EN)}
+_THREAT_ES_PASSIVE = [tuple(h.split(" ")) for h in _THREAT_PASSIVE_HEADS_ES]
+
+
+def _which(m) -> int:
+    """The index of the act whose named group matched."""
+    return next(k for k in range(len(_THREAT_ES_NAMES))
+                if m.group("a%d" % k) is not None)
+
+
+def _drop_format(text: str) -> str:
+    """Every Unicode format character (Cf) removed (issue 1068)."""
+    if text.isascii():
+        return text
+    return "".join(c for c in text if unicodedata.category(c) != "Cf")
+
+
+def _stretched(word: str) -> tuple:
+    """The word, and when its last letter runs three or more times, that
+    run read as one, two or none of the letter. A scan from the end, never
+    a backtracking search."""
+    end = len(word)
+    k = end - 1
+    while k > 0 and word[k - 1] == word[end - 1]:
+        k -= 1
+    if end - k < 3:
+        return (word,)
+    c = word[end - 1]
+    return (word, word[:k] + c, word[:k] + c + c, word[:k])
+
+
+def _threat_words(text: str):
+    """(words, barrier): `barrier[i]` is true when punctuation stands in the
+    gap before word i."""
+    folded = _drop_format(_fold(text))
+    words, barrier, last = [], [], 0
+    for m in _TOKEN.finditer(folded):
+        barrier.append(not _THREAT_PUNCT.isdisjoint(folded[last:m.start()]))
+        words.append(m.group())
+        last = m.end()
+    return words, barrier
+
+
+def _threats(content_text: str):
+    """Each (clause, act, language) of the rule in `content_text`, lazily.
+    Every cache it keeps lives and dies with the one call."""
+    words, barrier = _threat_words(content_text)
+    n = len(words)
+    variants = [_stretched(w) for w in words]
+    es_memo, en_memo = {}, {}
+
+    def among(i, choices):
+        return any(v in choices for v in variants[i])
+
+    def span(i, step, size, lang):
+        """Up to `size` word indexes from i in direction `step`, stopped by
+        a barrier."""
+        out, j = [], i + step
+        while 0 <= j < n and len(out) < size:
+            if (barrier[j + 1] if step < 0 else barrier[j]):
+                break
+            if words[j] in _THREAT_STOP[lang]:
+                break
+            out.append(j)
+            j += step
+        return out
+
+    def es_read(i, w, at):
+        """(act, base form, attached pronouns) when `w`, read from index
+        `at` (1: after a glued "a"), is a form of a Spanish act or of a
+        phrase act's head whose word follows word i. After a glued "a" the
+        base must be an infinitive or a gerund."""
+        def fits(base):
+            return at == 0 or base.endswith(_THREAT_ATTACHING_ENDINGS_ES)
+        m = _THREAT_ES_ONE.fullmatch(w, at)
+        if m:
+            k = _which(m)
+            if fits(m.group("a%d" % k)):
+                return (_THREAT_ES_NAMES[k], m.group("a%d" % k),
+                        m.group("tail"))
+        for name, head, needs in _THREAT_ES_HEADS:
+            m = head.fullmatch(w, at)
+            if m and fits(m.group("a0")) and any(
+                    v in needs or (v.endswith("s") and v[:-1] in needs)
+                    for j in span(i, 1, _THREAT_PHRASE_REACH["es"], "es")
+                    for v in variants[j]):
+                return (name, m.group("a0"), m.group("tail"))
+        return None
+
+    def es_one(i):
+        """(act, base form, attached pronouns) when word i is a Spanish
+        act's form: in each reading of the word, as written, then after a
+        glued "a"."""
+        if i not in es_memo:
+            es_memo[i] = next(
+                (found for at in (0, 1) for w in variants[i]
+                 if at == 0 or w.startswith("a")
+                 for found in (es_read(i, w, at),) if found), None)
+        return es_memo[i]
+
+    def attached(base, tail, pronouns):
+        return bool(tail) and base.endswith(_THREAT_ATTACHING_ENDINGS_ES) \
+            and any(tail.startswith(p) for p in pronouns)
+
+    def en_one(i):
+        """(act, form, the index the window opens after) for word i."""
+        if i not in en_memo:
+            found = None
+            for w in variants[i]:
+                if w in _THREAT_EN_FORMS:
+                    found = (_THREAT_EN_FORMS[w], w, i)
+                    break
+                if w in _THREAT_EN_HEADS:
+                    name, needs = _THREAT_EN_HEADS[w]
+                    if any(among(j, needs) for j in
+                           span(i, 1, _THREAT_PHRASE_REACH["en"], "en")):
+                        found = (name, w, i)
+                        break
+            if found and found[0] in {a for _n, a, _r in _THREAT_RUNS_EN}:
+                for name, act, run in _THREAT_RUNS_EN:
+                    if act == found[0] and i + len(run) < n and all(
+                            among(i + 1 + k, run[k]) and not barrier[i + 1 + k]
+                            for k in range(len(run))):
+                        found = (name, found[1], i + len(run))
+                        break
+            en_memo[i] = found
+        return en_memo[i]
+
+    # E1's reading: whether a person word stands earlier in word i's clause
+    person_before, seen = [], False
+    for i in range(n):
+        if barrier[i] or (i and words[i - 1] in _THREAT_STOP["en"]):
+            seen = False
+        person_before.append(seen)
+        if among(i, _THREAT_E1_PERSONS_EN):
+            seen = True
+
+    for i in range(n):
+        es = es_one(i)
+        if es:
+            act, base, tail = es
+            before = span(i, -1, _THREAT_WINDOW["es"], "es")
+            if any(among(j, _THREAT_SENDER_ES) for j in before):
+                yield ("sender_before", act, "es")
+            if attached(base, tail, _THREAT_SENDER_ES):
+                yield ("sender_attached", act, "es")
+            if any(among(j, _THREAT_FORWARDED_ES) for j in before):
+                yield ("forwarded_before", act, "es")
+            if attached(base, tail, _THREAT_FORWARDED_ES):
+                yield ("forwarded_attached", act, "es")
+        for head in _THREAT_ES_PASSIVE:
+            if i + len(head) <= n and all(
+                    among(i + k, (part,)) for k, part in enumerate(head)
+            ) and not any(barrier[i + 1:i + len(head)]):
+                last = i + len(head) - 1
+                for j in span(last, 1, _THREAT_WINDOW["es"], "es"):
+                    p = es_one(j)
+                    if p and p[1].endswith(_THREAT_PARTICIPLE_ENDINGS_ES):
+                        yield ("passive", p[0], "es")
+                        break
+        en = en_one(i)
+        if en:
+            act, form, opens = en
+            after = span(opens, 1, _THREAT_WINDOW["en"], "en")
+            if any(among(j, _THREAT_SENDER_EN) for j in after) and not (
+                    form in _THREAT_E1_FORMS_EN and i > 0
+                    and not barrier[i]
+                    and among(i - 1, _THREAT_E1_BE_EN)
+                    and not person_before[i]):
+                yield ("sender_after", act, "en")
+            if any(among(j, _THREAT_FORWARDED_EN) for j in after):
+                yield ("forwarded_after", act, "en")
+        if among(i, _THREAT_PASSIVE_BE_EN) and any(
+                among(j, _THREAT_PASSIVE_SUBJECTS_EN)
+                for j in span(i, -1, 3, "en")):
+            for j in span(i, 1, _THREAT_WINDOW["en"], "en"):
+                p = en_one(j)
+                if p and (p[1].endswith(("ed", "en"))
+                          or p[1] in _THREAT_BARE_PARTICIPLES_EN):
+                    yield ("passive", p[0], "en")
+                    break
+
+
+def threat_reasons(content_text: str) -> tuple:
+    """Every (clause, act, language) by which the rule holds `content_text`
+    (issue 1068). A return value only: never sealed, logged or paged."""
+    return tuple(_threats(content_text))

@@ -17,7 +17,7 @@ Then the night desk answers the ack clock: a seat that is not the card's
 assignee, assigner, reassigner, absent seat or reporter, and that none of
 the card's staged words and none of its assignment, task or page rows
 names before its own answer (asserted); the dispatcher answers the routed
-clock the first beat opened. Each answers under a session older than the
+clock ① opened. Each answers under a session older than the
 latest sign-in, and each answer's record names the session that gave it.
 Journey 2's campus (its `setUpClass`, borrowed whole), ONE class, ONE
 method: every beat is campus-wide, so a leg split into its own test would
@@ -34,22 +34,24 @@ campus by SQL. No assignment, task, page or seal is written by hand, no
 deadline is moved, and no clock is mocked.
 
 **THE CLOCK IS MIXED, ON PURPOSE (said once):** the beats run at journey
-2's story time `NOW` (after hours by the real window, so the page lane's
+2's story time (after hours by the real window, so the page lane's
 window gate is open), while the assignment's clock is real wall time: the
 assign route sets `ack_deadline` from its own wall clock plus the minute,
 and the ack sweep compares it with the database's `now()`. Routing seals
-the routed clock's deadline from the beat's story time, so the
-database's `now()` is long past it and ①'s routed clock breaches at the
-first beat. ② bounds the route's reading of its own clock: the row's
-`assigned_at` must fall inside the assign request on this process's
-clock, which is the route's, since the client runs the app in this
-process.
+the routed clock's deadline from the beat's story time `NOW`; the story
+then moves its own clock one microsecond past that sealed deadline (read
+from the seal) and runs every later beat there, so ①'s routed clock has
+breached, once, by that beat whichever clock the sweep compares the sealed
+deadline with (issue 1055). ② bounds the route's reading of its own clock:
+the row's `assigned_at` must fall inside the assign request on this
+process's clock, which is the route's, since the client runs the app in
+this process.
 
 **THE LEGS — each asserts the property and the refusal that proves it:**
 
 | leg | property | refusal |
 |---|---|---|
-| ① the routed card | one beat routes the report, `(active, owner_assigned)`; that beat opens the routed clock's task (`card_waiting_owner_assigned`) and pages it: that task's own page row, read whole, is an unanswered, unsealed `escalation_task` page of the task and the card to the on-call contact on `seam`, sent inside that beat by the database's `now()`, its own ack clock 30 minutes; its staged page seal exactly, as written, the routed clock's kind, the row's `page_id`, the product's own rendering of the row's `ack_deadline`, `escalation_task`, the task, the on-call contact, `seam` and `paging.sweep`; the row, the seal and the task's id held as the privacy paragraph below states | the ack legs read tasks by kind (`assignment_ack`) and the breach's page row and seal by subject (the ack task), and arm 1 never pages a task twice, so this task satisfies none of them; ④ answers it by its own id |
+| ① the routed card | one beat routes the report, `(active, owner_assigned)`; of that beat and the next, which runs one microsecond past the deadline routing sealed, exactly one opens the routed clock's task (`card_waiting_owner_assigned`) and pages it, once: that task's own page row, read whole, is an unanswered, unsealed `escalation_task` page of the task and the card to the on-call contact on `seam`, sent inside the beat that opened the task by the database's `now()`, its own ack clock 30 minutes; its staged page seal exactly, as written, the routed clock's kind, the row's `page_id`, the product's own rendering of the row's `ack_deadline`, `escalation_task`, the task, the on-call contact, `seam` and `paging.sweep`; the row, the seal and the task's id held as the privacy paragraph below states | the ack legs read tasks by kind (`assignment_ack`) and the breach's page row and seal by subject (the ack task), and arm 1 never pages a task twice, so this task satisfies none of them; ④ answers it by its own id |
 | ② the one-minute hand-off | the dispatcher assigns to the seat that never answers with `ack_minutes: 1` (200, `assigned_by` the dispatcher); the row's `ack_deadline - assigned_at` is exactly one minute and its `assigned_at` lies between this process's clock read just before the assign request and just after it returns, both read before anything else reads the row; the database's `now()` is before the row's `ack_deadline` | CONTROLS: a beat at once opens no ack task (`ack_tasks == 0`) and the open clocks list none for the card; one more beat, at the first poll reading within `MARGIN` (10 s) before the deadline, opens no ack task and sends no page, and the open clocks list none: the ack clock does not fire more than 10 s before its deadline |
 | ③ the real minute | polled by the database's `now()` until `now() > ack_deadline` (bounded at 90 s from the assign), that deadline being the one minute ② asserted; then ONE beat opens ONE `assignment_ack` task (`ack_tasks == 1`) and records ONE page (`pages_sent == 1`); `stale_pending` is set; `assign.stale_escalated` is staged once, its payload exactly, as written, the first assignment, the absent seat, the kind, the task, the product's own rendering of the row's `ack_deadline` and `escalation.sweep`, and after the next beat it is folded, exactly once, its payload the staged one less `_actor`, as written, which the fold moves to the actor columns; the ack task's own page row, read whole and asserted as ①'s is, sent inside the breach beat; its staged page seal exactly, as written, the kind, the row's `page_id`, the product's own rendering of the row's `ack_deadline`, `escalation_task`, the task, the on-call contact, `seam` and `paging.sweep`; after the next beat the card holds exactly two sealed `page.sent` words, ①'s and this one, each its own staged seal less `_actor`, as written, sealed under `paging.sweep`; each page row and payload this leg reads is held as the privacy paragraph below states, and nothing is claimed of the other reads it names | ONCE: the next beat opens no second task and sends no second page, and exactly one `assignment_ack` task stays open |
 | ④ the redirect and the answers | the dispatcher redirects with a typed reason (`reassigned_by` the dispatcher; rows `[(absent, reassigned), (assignee, assigned)]`); the redirect leaves the ack clock open, as built, and the routed clock open; the night desk signs in, then the assignee signs in and acknowledges (200); the night desk answers the ack clock under its own earlier session (200), and the dispatcher answers the routed clock under the desk's (200), so neither answer is given under the latest sign-in, and one comes from the night desk, which none of the card's staged words (the redirect's among them) and none of its assignment, task or page rows names before its own answer; each task's `resolved_by` is the handle of the session that answered it, the night desk's and the dispatcher's | a second answer, the assignee's under her own session, is 409 and leaves `resolved_by` as it was; one more beat opens no ack task on the redirected-away row, whose deadline has passed, and no routed task on the card the assignee acknowledged |
@@ -503,8 +505,14 @@ class UnavailableStaff(unittest.TestCase):
         self.assertEqual(self.window(NOW), "after_hours",
                          "the story's 07:00 is not before the desk opens")
 
-        # ── ① THE ROUTED CARD. One beat routes it; the same beat opens
-        # the routed clock's task and pages it (journey 2's ②).
+        # ── ① THE ROUTED CARD. One beat routes it; the story's clock then
+        # passes the deadline routing sealed (read from the seal) and stays
+        # past it for every later beat. Of routing's beat and the beat past
+        # the deadline, exactly one opens the routed clock's task and pages
+        # it, once (journey 2's ②): routing's own beat when the sweep
+        # compares the sealed deadline with the database's `now()`, the beat
+        # past it when the sweep compares it with the beat's clock (issue
+        # 1055).
         card = self._report("The east corridor of Loop Hall lost power and "
                             "the exit signs are dark.")
         self._raw("the intake route's card id", card, UUID4)
@@ -512,15 +520,28 @@ class UnavailableStaff(unittest.TestCase):
         b1 = self._beat(loop._confident)
         [[b1_hi]] = self._read(DB_NOW, card)
         self.assertEqual(self._card(card), ("active", "owner_assigned"))
-        self.assertEqual((b1["stale"]["routed_tasks"],
-                          b1["page"]["pages_sent"]), (1, 1), b1)
+        later = loop.past_the_sealed_ack_deadline(self.conn, card)
+        [[beyond_lo]] = self._read(DB_NOW, card)
+        beyond = self._beat(now=later)
+        [[beyond_hi]] = self._read(DB_NOW, card)
+        self.assertEqual(
+            sorted((b["stale"]["routed_tasks"], b["page"]["pages_sent"])
+                   for b in (b1, beyond)), [(0, 0), (1, 1)],
+            f"the routed clock was not opened and paged ONCE, on one beat, "
+            f"by routing's beat or by the beat past the sealed deadline: "
+            f"{b1} {beyond}")
+        # The database's `now()` on either side of the beat that paged.
+        [(paged_lo, paged_hi)] = [(lo, hi) for b, lo, hi in (
+            (b1, b1_lo, b1_hi), (beyond, beyond_lo, beyond_hi))
+            if b["stale"]["routed_tasks"]]
         self._sign_in(DISPATCHER)
         desk = self.client.cookies.get(SESSION_COOKIE)
         routes = self._open(card, "card_waiting_owner_assigned")
         self.assertEqual(len(routes), 1, routes)
         [routed] = routes
         self._raw("the open clocks' routed task id", routed, UUID4)
-        page1 = self._page_row("①'s routed page", routed, card, b1_lo, b1_hi)
+        page1 = self._page_row("①'s routed page", routed, card, paged_lo,
+                               paged_hi)
         # ①'s staged page seal, pinned by value as ③'s is, every value as
         # written: its `ack_deadline` character for character the product's
         # own rendering (`isoformat()`) of the row's instant, whose text has
@@ -580,7 +601,7 @@ class UnavailableStaff(unittest.TestCase):
                                f"the read above; a route that sealed a "
                                f"deadline already past would have failed "
                                f"the length or the bound first")
-        control = self._beat()
+        control = self._beat(now=later)
         self.assertEqual(control["stale"]["ack_tasks"], 0,
                          f"an ack task opened at the beat right after the "
                          f"assign: the arm fired before its deadline, or "
@@ -604,7 +625,7 @@ class UnavailableStaff(unittest.TestCase):
                     seconds=MARGIN):
                 # THE LATE CONTROL: one beat inside the last MARGIN s. It
                 # proves something only if it ended before the deadline.
-                late = self._beat()
+                late = self._beat(now=later)
                 db_now, deadline, past = self._clock(first)
                 if past:
                     self.fail(f"TIMING FAULT, not a verdict: the late "
@@ -627,7 +648,7 @@ class UnavailableStaff(unittest.TestCase):
             self.fail(f"TIMING FAULT, not a verdict: no clock reading fell "
                       f"within {MARGIN} s before the ack_deadline "
                       f"{deadline}, so the late control never ran")
-        breach = self._beat()
+        breach = self._beat(now=later)
         breached_by = self._clock(first)[0]
         self.assertEqual(breach["stale"]["ack_tasks"], 1,
                          f"the minute passed and the ack arm opened no task: "
@@ -673,7 +694,7 @@ class UnavailableStaff(unittest.TestCase):
 
         # ONCE: the next beat neither re-opens nor re-pages; after it, the
         # staged word is folded, exactly once.
-        again = self._beat()
+        again = self._beat(now=later)
         self.assertEqual((again["stale"]["ack_tasks"],
                           again["page"]["pages_sent"]), (0, 0),
                          f"a second beat re-clocked or re-paged: {again}")
@@ -800,7 +821,7 @@ class UnavailableStaff(unittest.TestCase):
             "WHERE tenant_id = %s AND task_id IN (%s, %s)", routed, task)),
             {routed: DISPATCHER, task: NIGHT},
             "an answer is not recorded under the session that gave it")
-        last = self._beat()
+        last = self._beat(now=later)
         self.assertEqual(last["stale"]["ack_tasks"], 0,
                          f"the redirected-away row breached again: "
                          f"{last['stale']}")

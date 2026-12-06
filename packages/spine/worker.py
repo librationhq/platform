@@ -2055,7 +2055,8 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
          window_at=None,
          now: datetime | None = None, claimant: str | None = None,
          trusted_ca_pem: bytes | None = None,
-         send_clock: datetime | None = None, send_budget=None) -> dict:
+         send_clock: datetime | None = None, send_budget=None,
+         member_code_budget=None) -> dict:
     """ONE beat. Returns what moved, per organ, plus what refused.
 
     Nothing here is a schedule: this is the unit, and `run_forever` is the
@@ -2157,9 +2158,22 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     # beat reports them as one organ (`page_delivery.merge_passes`).
     from packages.spine import page_delivery  # ponytail: local; the import block is a hot file
 
+    # ONE FINDING PER ROUND (#946; the founder's answer R4 A): one judgment
+    # for the whole beat, handed to every call of page delivery in it, on
+    # the handed budget's clock (else the process's) and the worker's stop.
+    # Made inside the organ, so a fault in making it is the organ's error,
+    # never the beat's; kept by nothing past this beat.
+    judgment = []
+
     def deliver_pages():
+        if not judgment:
+            judgment.append(page_delivery.Judgment(
+                clock=(send_budget.clock if send_budget is not None
+                       else time.monotonic),
+                stop=_stop_requested))
         return page_delivery.beat(conn, tenant_id=tenant_id,
-                                  wire=sms_adapter, now=now)
+                                  wire=sms_adapter, now=now,
+                                  judgment=judgment[0])
     organ("page_delivery", deliver_pages, merge=page_delivery.merge_passes)
     organ("understanding",
           lambda: _understand(conn, tenant_id=tenant_id,
@@ -2266,6 +2280,11 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     # the organ: `page_delivery.beat` reports the missing SMS seam itself.
     # Its first pass ran before the dispatch organ (PAGES FIRST, above).
     organ("page_delivery", deliver_pages, merge=page_delivery.merge_passes)
+    # ── the member's code lane (#504 slice 1.1) ── LAST, after every notice and both page passes, and on a budget
+    # of its own (`member_code_budget`, as `send_budget`): a code never holds back a person in harm's way.
+    organ("member_code",
+          lambda: _member_code(conn, tenant_id=tenant_id, adapter=sms_adapter, budget=member_code_budget),
+          sms_adapter, "adapter (the SMS seam — no provider exists at T0)")
     # **THE MARK IS LAST, AND IT IS NOT AN ORGAN** (§11-A38, ruling C3-4).
     # Last, because the claim it makes is "a beat completed" — stamping it
     # first would say so before it was true. Not an `organ()`, for two
@@ -2281,6 +2300,15 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     except Exception as exc:  # noqa: BLE001 — the mark, never the beat
         out["errors"]["last_beat"] = f"{type(exc).__name__}: {exc}"
     return out
+
+
+def _member_code(conn, *, tenant_id: str, adapter, budget=None) -> dict:
+    """The member's code lane (`member_sign_in.lane`). Its budget is built here, when the organ starts, unless the
+    beat was handed one."""
+    from packages.spine import member_sign_in  # ponytail: local; the import block is a hot file
+    if budget is None:
+        budget = SendBudget(member_sign_in.MEMBER_CODE_BUDGET_SECONDS, stop=_stop_requested)
+    return member_sign_in.lane(conn, tenant_id=tenant_id, adapter=adapter, budget=budget)
 
 
 def _sweep(conn, *, tenant_id: str, now: datetime) -> dict:

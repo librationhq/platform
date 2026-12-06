@@ -19,16 +19,22 @@ obliging than the provider. There is no `lookup` (slice 4 adds one that matches 
 
 | What happened | Raised | Why |
 |---|---|---|
-| the endpoint is outside the fictional register, or not a dialable `+1` number whose area code is on `GEOGRAPHIC_AREA_CODES` (an allow-list: general knowledge, not verified against the numbering authority; #550 and #855 own establishing it) | `SendRefused`, before any byte is built | the product's own wall; a provider would refuse the second too |
+| the endpoint is outside the fictional register, or not a dialable `+1` number whose area code is on `GEOGRAPHIC_AREA_CODES` (an allow-list: general knowledge, not verified against the numbering authority; #550 and #855 own establishing it) | `SendRefused`, before any byte is built, declared for one recipient | the product's own wall; a provider would refuse the second too |
 | the request could not be built; the provider could not be reached (nothing written) | `SendNotAttempted` | provably never left: safe to try again |
 | a complete 2xx carrying a well-formed `sid` | returns the `sid` | the provider said yes |
 | a complete 2xx without one | `SendAmbiguous` | an accept-shaped answer with nothing to hold it to |
 | 307 or 308 | `SendRefused` | they promise the request was not processed; no redirect is followed |
 | any other 3xx | `SendAmbiguous` | 302 and 303 after a POST can follow processing |
 | 429 | `SendAmbiguous` | see below |
-| any other complete 4xx | `SendRefused` (status and a bounded numeric code only) | the provider said no |
+| any other complete 4xx | `SendRefused` (status and a bounded numeric code only), declared for one recipient when its code is on `ONE_RECIPIENT_CODES` | the provider said no |
 | 5xx, or any other status | `SendAmbiguous` | the provider may have accepted first |
 | anything else after the first byte was written | `SendAmbiguous` | nobody knows |
+
+**A DEFINITE REFUSAL FOR ONE RECIPIENT IS DECLARED (#946).** The wall's two refusals, and a complete 4xx whose
+provider code is on `ONE_RECIPIENT_CODES`, are raised as the same `SendRefused` with the same text and nothing
+chained, with `for_one_recipient` set on the instance (`provider.SendRefused`). Every other refusal keeps the
+class's default, False. Page delivery reads it: such a "no" is about one number and stops none of the round's
+other pages, however long it took (the founder's answer R4 A of 2 December 2026, with its addition).
 
 **429 IS AMBIGUOUS, BY REASONED CHOICE.** The provider documents a throttle as "not processed" (general knowledge,
 not verified). If that held, "not attempted" would be the truer word, but bytes DID leave, so this module cannot
@@ -98,6 +104,18 @@ _CODE_LIMIT = 99999
 OUTSIDE_REGISTER = "not sent: the endpoint is outside the fictional register"
 NOT_DIALABLE = "not sent: the endpoint is not a dialable number with an area code"
 NO_ID = "an accepting answer without a message id"
+
+#: THE PROVIDER'S ERROR CODES THAT REFUSE ONE RECIPIENT (#946): a complete 4xx carrying one of these is a definite
+#: refusal for that one number, not of the account, the sender, the body or the request. GENERAL KNOWLEDGE OF THE
+#: PROVIDER'S PUBLIC API, NOT VERIFIED TODAY (#550 owns that): 21211, the 'To' number is not a valid phone number.
+ONE_RECIPIENT_CODES = frozenset({21211})
+
+
+def _for_one_recipient(text: str) -> SendRefused:
+    """The same `SendRefused`, same text, declared a definite refusal for one recipient (#946)."""
+    exc = SendRefused(text)
+    exc.for_one_recipient = True
+    return exc
 
 
 def _fictional(endpoint) -> bool:
@@ -202,11 +220,12 @@ class TwilioShapedSms:
         raise kind(value)  # outside any `except`: nothing is chained to it
 
     def _prepare(self, endpoint, body):
-        """`(None, request bytes)` or `(exception class, fixed text)`, before any socket exists. Never raises."""
+        """`(None, request bytes)` or `(exception class or maker, fixed text)`, before any socket exists. Never
+        raises. The wall's two refusals are declared for one recipient (#946)."""
         if not _fictional(endpoint):
-            return SendRefused, OUTSIDE_REGISTER
+            return _for_one_recipient, OUTSIDE_REGISTER
         if not _dialable(endpoint):
-            return SendRefused, NOT_DIALABLE
+            return _for_one_recipient, NOT_DIALABLE
         try:
             return None, self._request(endpoint, body)
         except Exception:  # noqa: BLE001 — whatever it was, nothing was written
@@ -300,10 +319,16 @@ def _message_id(body: bytes) -> str | None:
     return sid if type(sid) is str and _SID.match(sid) else None
 
 
-def _refused(status: int, body: bytes) -> str:
+def _code(body: bytes) -> int | None:
+    """The answer's numeric `code`, when it is an integer in the bounded range; else None."""
     value = _json(body)
     code = value.get("code") if value is not None else None
-    if type(code) is int and 0 < code <= _CODE_LIMIT:
+    return code if type(code) is int and 0 < code <= _CODE_LIMIT else None
+
+
+def _refused(status: int, body: bytes) -> str:
+    code = _code(body)
+    if code is not None:
         return f"refused by the provider: HTTP {status}, code {code}"
     return f"refused by the provider: HTTP {status}"
 
@@ -320,6 +345,8 @@ def _classify(reply: transport.Reply):
     if status == 429:
         return SendAmbiguous, "throttled by the provider, outcome not certain: HTTP 429"
     if 400 <= status < 500:
+        if _code(reply.body) in ONE_RECIPIENT_CODES:
+            return _for_one_recipient, _refused(status, reply.body)
         return SendRefused, _refused(status, reply.body)
     if 500 <= status < 600:
         return SendAmbiguous, f"provider error after the request: HTTP {status}"

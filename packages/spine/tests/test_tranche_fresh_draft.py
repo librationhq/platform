@@ -56,7 +56,7 @@ class TestTrancheFreshDraft(TestCase):
         conn = MagicMock()
         conn.__enter__.return_value = conn
         conn.cursor.return_value.__enter__.return_value.fetchone.side_effect = [
-            ("example-campus",), ("example-card",)]
+            ("example-campus",), ("example-card",), ("example-report",)]
         understanding = SimpleNamespace(
             call=sentinel.provider_call, prompts_for=MagicMock(),
             model_for=sentinel.model_for, taxonomy_release="example-taxonomy",
@@ -96,7 +96,8 @@ class TestTrancheFreshDraft(TestCase):
         self.assertEqual(record["passed"], int(row["passed"]))
         self.assertEqual(record["strata"]["u6.fresh_draft"]["pass"], int(row["passed"]))
         self.assertEqual(set(row), {"id", "classes", "adversarial", "language", "passed",
-                                    "disagreements", "carried", "route", "secs", "spend_total_usd"})
+                                    "disagreements", "carried", "route", "secs", "spend_total_usd",
+                                    "report_spend_evidence"})
         return row
 
     def test_a_readable_draft_before_the_card_clock_earns_credit(self):

@@ -365,23 +365,50 @@ def run(*args, **kwargs):
     return subprocess.run(args, check=True, env=BUILD_ENV, **kwargs)
 
 
+def populate_ext4(archive_path, disk, execute, *options):
+    # libarchive may normalize a PAX name or link target while converting from UTF-8.
+    # Require the producer's per-member binary marker before importing those bytes.
+    with tarfile.open(archive_path, "r:") as archive:
+        for member in archive:
+            checked(member.isreg() or member.isdir() or member.islnk() or member.issym() or member.isdev(),
+                    "unsupported guest archive member type")
+            headers = member.pax_headers
+            if any(not headers.get(key, "").isascii() for key in ("path", "linkpath", "GNU.sparse.name")):
+                checked(headers.get("hdrcharset") == "BINARY" and "hdrcharset" not in archive.pax_headers,
+                        "non-ASCII guest path or link target lacks a per-member binary PAX header")
+        # The pinned GNU tar and Python preflight writer terminate with two zero blocks, then
+        # pad to a 20-block record. Read one extra block to detect an overlong tail in bounded I/O.
+        archive.fileobj.seek(archive.offset)
+        block = tarfile.BLOCKSIZE
+        padding = archive.fileobj.read(tarfile.RECORDSIZE + 2 * block)
+        checked(2 * block <= len(padding) <= tarfile.RECORDSIZE + block and len(padding) % block == 0
+                and not any(padding), "guest archive did not end with single-volume zero padding")
+    execute("/usr/bin/env", "LC_ALL=C.UTF-8", "mke2fs", "-t", "ext4", "-F", "-q",
+            *options, "-d", archive_path, disk)
+
+
 def filesystem_preflight(stage, execute=run):
-    """Prove the builder's libarchive-enabled mke2fs preserves guest UIDs without mounts."""
+    """Prove that byte-distinct guest names keep their own contents and identity."""
+    files = {"caf\u00e9.txt": b"fictional swan\n", "cafe\u0301.txt": b"fictional wren\n"}
     archive_path = stage / "preflight.tar"
-    contents = b"fictional guest filesystem fixture\n"
-    with tarfile.open(archive_path, "w") as archive:
-        member = tarfile.TarInfo("ordinary-file")
-        member.uid = member.gid = 1000
-        member.mode = 0o600
-        member.size = len(contents)
-        archive.addfile(member, io.BytesIO(contents))
+    with tarfile.open(archive_path, "w", format=tarfile.PAX_FORMAT) as archive:
+        for name, contents in files.items():
+            member = tarfile.TarInfo(name)
+            member.pax_headers["hdrcharset"] = "BINARY"
+            member.uid = member.gid = 1000
+            member.mode = 0o600
+            member.size = len(contents)
+            archive.addfile(member, io.BytesIO(contents))
     disk = stage / "preflight.raw"
     with disk.open("xb") as file:
         file.truncate(16 * 1024**2)
-    execute("mke2fs", "-t", "ext4", "-F", "-q", "-d", archive_path, disk)
-    info = execute("debugfs", "-R", "stat /ordinary-file", disk, text=True, capture_output=True).stdout
-    checked(re.search(r"\bUser:\s+1000\s+Group:\s+1000\b", info) and re.search(r"\bMode:\s+0600\b", info),
-            "builder ext4 tool did not preserve the guest file identity")
+    populate_ext4(archive_path, disk, execute)
+    for name, contents in files.items():
+        info = execute("debugfs", "-R", f"stat /{name}", disk, text=True, capture_output=True).stdout
+        checked(re.search(r"\bUser:\s+1000\s+Group:\s+1000\b", info) and re.search(r"\bMode:\s+0600\b", info),
+                "builder ext4 tool did not preserve the guest file identity")
+        data = execute("debugfs", "-R", f"cat /{name}", disk, capture_output=True).stdout
+        checked(data == contents, "builder ext4 tool changed a guest filename or its contents")
     execute("e2fsck", "-fn", disk)
     archive_path.unlink()
     disk.unlink()
@@ -389,7 +416,7 @@ def filesystem_preflight(stage, execute=run):
 
 def build_root(kind, stage, inputs, output, pins, execute):
     extra = ("bash,git,openssl,perl,findutils,procps,tar,gzip,util-linux,libatomic1" if kind == "workload" else
-             "systemd-sysv,udev,dbus-user-session,uidmap,initramfs-tools,busybox,kmod,iproute2,slirp4netns,iptables,e2fsprogs")
+             "git,procps,systemd-sysv,udev,dbus-user-session,uidmap,initramfs-tools,busybox,kmod,iproute2,slirp4netns,iptables,e2fsprogs")
     include = ",".join((COMMON, extra))
     transfer = "/var/tmp/libration-transfer"
     sources = [HERE / "build-root.sh", stage / kind, inputs / "python-prefix.tar.gz"]
@@ -410,7 +437,9 @@ def build_root(kind, stage, inputs, output, pins, execute):
                         'os.execvp("chroot", ["chroot", *sys.argv[1:]])'])
     customize = shlex.join(["/usr/bin/env", "-i", "HOME=/root", "PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
                             "LC_ALL=C", "/bin/sh", transfer + "/build-root.sh", kind, pins["kernel_release"]])
-    execute(MMDEBSTRAP, "--mode=unshare", "--architectures=arm64", "--variant=minbase", "--format=tar",
+    # GNU tar writes the final guest archive. Ask it to label its pathname bytes at the source.
+    prefix = ("/usr/bin/env", "TAR_OPTIONS=--pax-option=hdrcharset:=BINARY") if kind == "guest" else ()
+    execute(*prefix, MMDEBSTRAP, "--mode=unshare", "--architectures=arm64", "--variant=minbase", "--format=tar",
         '--aptopt=Acquire::AllowInsecureRepositories "false"', '--aptopt=APT::Get::AllowUnauthenticated "false"',
         f"--include={include}", f'--customize-hook=mkdir -m 0700 "$1{transfer}"', f"--customize-hook={copy_in}",
         f'--customize-hook={enter} "$1" {customize}', f'--customize-hook=rm -r "$1{transfer}"',
@@ -516,7 +545,7 @@ def artifact(stage, inputs, output, pins, dependencies, lock, execute):
     root = stage / "root.raw"
     with root.open("xb") as file:
         file.truncate(ROOT_SIZE)
-    execute("mke2fs", "-t", "ext4", "-F", "-q", "-L", "LIBRATION", "-m", "1", "-d", guest, root)
+    populate_ext4(guest, root, execute, "-L", "LIBRATION", "-m", "1")
     execute("e2fsck", "-fn", root)
     for binary in ("newuidmap", "newgidmap"):
         details = execute("debugfs", "-R", f"stat /usr/bin/{binary}", root, text=True, capture_output=True).stdout

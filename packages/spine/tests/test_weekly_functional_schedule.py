@@ -81,6 +81,16 @@ class FunctionalSchedulePage(unittest.TestCase):
         self.assertIn("functional checks overdue: 0", page)
         self.assertIn("no landing whose day ran out this week needed attack", page)
 
+    def test_offset_job_finishes_at_deadline_or_one_nanosecond_later(self):
+        for finish, status, on_time in (
+            ("2026-01-07T09:07:00+05:30", 0, 1),
+            ("2026-01-06T22:37:00.000000001-05:00", 1, 0),
+        ):
+            with self.subTest(finish=finish):
+                code, page = self.page([scheduled(finished=finish)])
+                self.assertEqual(code, status)
+                self.assertIn(f"1 started, {on_time} passed on time", page)
+
     def test_late_previous_slot_uses_UTC_and_fires(self):
         status, page = self.page([
             scheduled(finished="2026-01-07T03:37:01Z"),
@@ -316,6 +326,25 @@ class FunctionalScheduleActivation(unittest.TestCase):
         self.assertEqual(activation["default_head"], "a" * 40)
         self.assertEqual(activation["landing_pr"], 42)
 
+    def test_offset_and_fraction_determine_the_first_slot_on_capture_and_replay(self):
+        for registered, merged, active_from, scheduled_count in (
+            ("2026-01-06T09:07:00.000+05:30", "2026-01-06T03:36:59Z",
+             "2026-01-06T03:37:00Z", 1),
+            ("2026-01-06T09:07:00.000000001+05:30", "2026-01-06T03:37:00Z",
+             "2026-01-06T03:37:00.000000001Z", 0),
+            ("2026-01-05T22:37:00.12-05:00", "2026-01-06T03:37:00.125Z",
+             "2026-01-06T03:37:00.125Z", 0),
+        ):
+            with self.subTest(registered=registered, merged=merged):
+                result, page, saved, calls = self.command(api=self.observation(
+                    registered=registered, merged=merged))
+                self.assertEqual((result, calls), (int(scheduled_count > 0), 2))
+                self.assertEqual(saved["functional_activation"]["active_from"], active_from)
+                self.assertIn(f"{scheduled_count} scheduled", page)
+                self.assertIn(f"(active from {active_from})", page)
+                replay, replay_page, _, calls = self.command(reading=saved)
+                self.assertEqual((replay, replay_page, calls), (result, page, 0))
+
     def test_the_first_slot_can_be_overdue_without_any_run_and_survives_replay(self):
         result, page, saved, calls = self.command(api=self.observation(), end="2026-01-09")
         self.assertEqual((result, calls), (1, 2))
@@ -335,6 +364,8 @@ class FunctionalScheduleActivation(unittest.TestCase):
 
     def test_unknown_or_inconsistent_metadata_is_visible_and_cannot_cover_a_slot(self):
         for responses in (self.observation(api_available=False),
+                          self.observation(registered="2026-01-06T03:36:00.100"),
+                          self.observation(merged="2026-01-06T03:37:00"),
                           self.observation(associated_base="release"),
                           self.observation(default="preview")):
             with self.subTest(responses=responses):

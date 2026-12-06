@@ -23,9 +23,10 @@ def shown(text, also="\\|`"):
     """An author-chosen text (a file name, a status's words) as it may be printed on one line of a job's output
     or summary: a control or unprintable character and every character of `also` (a backslash, a pipe, a
     backtick) become escapes, so the text can neither end its line, nor begin a line of its own with `::`, nor
-    close a table cell or a code span. And it never holds `##[`: the runner reads its older command form
+    close a table cell or a code span; an angle bracket is an escape too, so that no HTML of an author's renders in
+    a job's summary (#959, line B: `<a href=...>the founder</a>`). And it never holds `##[`: the runner reads its older command form
     `##[name key=value;]data` ANYWHERE in a line, so the second `#` of those three characters becomes an escape."""
-    out = "".join(c if c.isprintable() and c not in also else
+    out = "".join(c if c.isprintable() and c not in also and c not in "<>" else
                   f"\\x{ord(c):02x}" if ord(c) < 256 else f"\\u{ord(c):04x}" if ord(c) < 65536 else f"\\U{ord(c):08x}"
                   for c in str(text))
     return out.replace("##[", "#\\x23[")

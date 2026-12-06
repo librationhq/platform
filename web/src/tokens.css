@@ -29,6 +29,8 @@ a { color: var(--lb-accent); }
 label { display: block; font-weight: 600; margin: 1rem 0 0.25rem; }
 textarea, input {
   width: 100%;
+  min-height: 24px;
+  min-width: 24px;
   background: var(--lb-surface);
   color: var(--lb-text);
   border: 1px solid var(--lb-hair);
@@ -36,13 +38,31 @@ textarea, input {
   padding: 0.65rem 0.75rem;
   font: inherit;
 }
-textarea:focus-visible, input:focus-visible, button:focus-visible,
-a:focus-visible {
+/* WCAG 2.2 SC 2.5.8 (Ruling 347): minimum 24x24 CSS px target floor on native selects. */
+select {
+  min-height: 24px;
+  min-width: 24px;
+  font: inherit;
+}
+/* WCAG 2.2 SC 2.4.11 (Ruling 347): scroll clearance on :focus covers both
+ * keyboard :focus-visible and programmatic .focus() after clicks; :where()
+ * keeps specificity low so scoped surfaces (e.g. .console) keep their own ring. */
+textarea:focus, input:focus, select:focus,
+button:focus, a:focus, :where([tabindex]):focus {
+  scroll-margin-top: 2rem;
+  scroll-margin-bottom: 2rem;
+}
+/* WCAG 2.2 SC 2.4.7 (Ruling 347): visible focus ring across every interactive
+ * and programmatically focused control. */
+textarea:focus-visible, input:focus-visible, select:focus-visible,
+button:focus-visible, a:focus-visible, :where([tabindex]):focus-visible {
   outline: 2px solid var(--lb-accent);
   outline-offset: 2px;
 }
 button {
   margin-top: 1rem;
+  min-height: 24px;
+  min-width: 24px;
   background: var(--lb-accent);
   color: #0b0d12;
   border: 0;

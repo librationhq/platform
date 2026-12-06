@@ -27,13 +27,13 @@ const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body)
 /** The four acts: the hold's label, the choice that readies it (if any),
  *  and the URL its POST reaches. */
 const ACTS: { name: string; hold: RegExp; ready?: [string, string]; url: string }[] = [
-  { name: 'the answer', hold: /^Hold to record this answer/, ready: ['Answer', 'not_proved'],
+  { name: 'the answer', hold: /Hold to record this answer/, ready: ['Answer', 'not_proved'],
     url: `/api/console/record-requests/${ID}/answer` },
-  { name: 'the pass', hold: /^Hold to pass to the backup/, ready: ['Reason to pass', 'may_concern_me'],
+  { name: 'the pass', hold: /Hold to pass to the backup/, ready: ['Reason to pass', 'may_concern_me'],
     url: `/api/console/record-requests/${ID}/pass` },
-  { name: 'closing the flood', hold: /^Hold to close the flood$|^Hold to close the flood(?! and)/,
+  { name: 'closing the flood', hold: /Hold to close the flood$|Hold to close the flood(?! and)/,
     url: `/api/console/record-requests/floods/${FLOOD}/end` },
-  { name: 'the bulk answer', hold: /^Hold to close the flood and answer/,
+  { name: 'the bulk answer', hold: /Hold to close the flood and answer/,
     url: `/api/console/record-requests/floods/${FLOOD}/end` },
 ]
 
@@ -58,7 +58,7 @@ async function open(a: (typeof ACTS)[number], ready = true) {
   return screen.getByRole('button', { name: a.hold })
 }
 const settle = () => act(async () => { await vi.advanceTimersByTimeAsync(0) })
-const step = () => screen.queryByRole('group', { name: /^Confirm: / })
+const step = () => screen.queryByRole('group', { name: /Confirm: / })
 const sent = (a: (typeof ACTS)[number]) => posted.filter(u => u === a.url)
 
 describe('the second route, for each of the four acts', () => {
@@ -70,7 +70,7 @@ describe('the second route, for each of the four acts', () => {
       expect(group).not.toBeNull()
       expect(document.activeElement).toBe(group)
       expect(within(group as HTMLElement).getByText(/by shield-officer/)).toBeTruthy()
-      const confirm = within(group as HTMLElement).getByRole('button', { name: /^Confirm: / })
+      const confirm = within(group as HTMLElement).getByRole('button', { name: /Confirm: / })
       confirm.focus()
       fireEvent.click(confirm)
       await settle()
@@ -80,7 +80,7 @@ describe('the second route, for each of the four acts', () => {
     it(`${a.name}: one click and one click on Confirm send it once`, async () => {
       const control = await open(a)
       fireEvent.click(control)
-      fireEvent.click(within(step() as HTMLElement).getByRole('button', { name: /^Confirm: / }))
+      fireEvent.click(within(step() as HTMLElement).getByRole('button', { name: /Confirm: / }))
       await settle()
       expect(sent(a)).toEqual([a.url])
     })
@@ -148,7 +148,7 @@ describe('the second route, for each of the four acts', () => {
       return reply(listing)
     })
     fireEvent.click(control)
-    const confirm = within(step() as HTMLElement).getByRole('button', { name: /^Confirm: / })
+    const confirm = within(step() as HTMLElement).getByRole('button', { name: /Confirm: / })
     fireEvent.click(confirm)
     fireEvent.click(confirm)
     await settle()
@@ -160,7 +160,7 @@ describe('the second route, for each of the four acts', () => {
   it('each hold carries its weight note', async () => {
     for (const a of ACTS) {
       const control = await open(a)
-      const note = control.getAttribute('aria-describedby')
+      const note = control.getAttribute('aria-describedby')?.split(' ').pop()
       expect(note && document.getElementById(note)?.textContent).toBeTruthy()
       vi.useRealTimers()
       vi.restoreAllMocks()
@@ -274,7 +274,7 @@ describe('the second route, for each of the four acts', () => {
     fireEvent.click(control)
     const group = step() as HTMLElement
     const shown = within(group).getByText('Not proved')
-    const confirm = within(group).getByRole('button', { name: /^Confirm: / })
+    const confirm = within(group).getByRole('button', { name: /Confirm: / })
     expect(shown.compareDocumentPosition(confirm) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
@@ -290,7 +290,7 @@ describe('the second route, for each of the four acts', () => {
       return reply(listing)
     })
     fireEvent.click(control)
-    fireEvent.click(within(step() as HTMLElement).getByRole('button', { name: /^Confirm: / }))
+    fireEvent.click(within(step() as HTMLElement).getByRole('button', { name: /Confirm: / }))
     await settle()
     fireEvent.pointerDown(control)                   // the hold, while Confirm is in flight
     await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS * 2) })
@@ -308,7 +308,7 @@ describe('the second route, for each of the four acts', () => {
     fireEvent.click(control)
     fireEvent.click(control)
     const s = step()
-    if (s) fireEvent.click(within(s).getByRole('button', { name: /^Confirm: / }))
+    if (s) fireEvent.click(within(s).getByRole('button', { name: /Confirm: / }))
     await settle()
     expect(sent(a)).toEqual([a.url, a.url])
     finish.forEach((f) => f(reply({ answer_class: 'not_proved' })))
@@ -338,7 +338,7 @@ describe('the second route, for each of the four acts', () => {
       act(() => { control.focus() })
       if (route === 'the step') {
         fireEvent.keyDown(control, { key: 'Enter' })
-        fireEvent.click(within(step() as HTMLElement).getByRole('button', { name: /^Confirm: / }))
+        fireEvent.click(within(step() as HTMLElement).getByRole('button', { name: /Confirm: / }))
       } else {
         fireEvent.pointerDown(control)
         await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
@@ -364,7 +364,7 @@ describe('the second route, for each of the four acts', () => {
     vi.useFakeTimers()
     const control = screen.getByRole('button', { name: ACTS[0].hold })
     fireEvent.click(control)
-    fireEvent.click(within(step() as HTMLElement).getByRole('button', { name: /^Confirm: / }))
+    fireEvent.click(within(step() as HTMLElement).getByRole('button', { name: /Confirm: / }))
     await settle()
     expect(document.activeElement).toBe(control)
     expect(screen.getByRole('status').textContent).toContain('Refused')
@@ -372,7 +372,7 @@ describe('the second route, for each of the four acts', () => {
 
   it('the bulk act\'s weight note is true: the requests this seat passed on are skipped', async () => {
     const control = await open(ACTS[3])
-    const note = document.getElementById(control.getAttribute('aria-describedby') as string)
+    const note = document.getElementById((control.getAttribute('aria-describedby') as string).split(' ').pop() as string)
     expect(note?.textContent).toMatch(/except those you passed on/)
   })
 })

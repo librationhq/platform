@@ -193,6 +193,12 @@ MIXED_ACTOR_LITERALS = frozenset({
     # `system_job`, each true. Whether `done` must be a human's word is
     # not in the ruling's text — his, not this set's.
     "workorder.closed",
+    # access.py (E10.2, 2026-10-31): a witnessed operator's read seals the
+    # seat (`human`); an unwitnessed reader (a receipt link's holder, the
+    # open `/queue` and `/evidence` reads) seals `system_job` with the
+    # route's scope, because no person is proven there. Each is true; the
+    # lead's D7, on MD-4's reasoning for its own seal.
+    "access.member_view",
     # it inherits the notice-ending's actor in `lifecycle.py` (human when a
     # person resolved, system_job when the sweeper expired); `send.py`'s own
     # is always the sweep.
@@ -413,6 +419,12 @@ HUMAN_ACTOR_SITES = {
     # for `INSERT INTO spine.event_staging` literals joins this one.
     "triage/handoff.py": (2, ("emergency_handoff.artifact_ratified",
                               "emergency_handoff.artifact_revoked")),
+    # E10.2 (2026-10-31): the one writer of access seals. TWO mentions:
+    # `seal()` writes the seat's `{"type": "human", …}`, and `stage()`
+    # checks `actor.get("type") == "human"` when exempting witnessed numeric
+    # seat handles from phone-PII false positives. The export's word is
+    # HUMAN (`fold.py`), the member view MIXED (above).
+    "access.py": (2, ("access.export_generated", "access.member_view")),
     # `api/console_api.py` is ABSENT on purpose: its only mention is inside
     # a DOCSTRING, and an AST scan reads the docstring as one constant whose
     # value is the whole paragraph. Prose about a seal seals nothing.
@@ -583,6 +595,13 @@ _HUMAN_ACT_PAYLOADS = {
     "emergency_handoff.artifact_revoked": {
         "request_id": "00000000-0000-4000-8000-0000000000e2",
         "reason": "Fictional exercise over; the ladder is withdrawn."},
+    "access.export_generated": {
+        "scope": "console.card_export",
+        "route": "GET /api/console/cards/{card_id}/export",
+        "purpose": "export the sealed proof for offline verification",
+        "seat": "dean-rivera", "subjects": {}, "count": 0,
+        "at": "2026-10-31T00:00:00+00:00", "tenant": "t", "events": 1,
+        "as_of": "k-1"},
 }
 
 

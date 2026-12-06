@@ -494,7 +494,11 @@ class NoPhoneAttackR1(unittest.TestCase):
         self.assertEqual(sorted(mine), sorted([
             "task_id", "member_ref", "notice_id", "reason", "high_need",
             "opened_at", "notice_owner_ref", "notice_urgency",
-            "notice_harm_correction", "notice_state"]))
+            "notice_harm_correction", "notice_state",
+            # issues #1041/#560 (DD-001): the seat that holds the follow-up
+            # and its holding's ids and instants; still no contact
+            "holding_id", "held_by", "holder_basis", "held_since",
+            "ack_due"]))
         self.assertEqual((mine["reason"], mine["high_need"],
                           mine["notice_owner_ref"], mine["notice_state"]),
                          ("endpoint_suppressed", True, wf.OWNER,

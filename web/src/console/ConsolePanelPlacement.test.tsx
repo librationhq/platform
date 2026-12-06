@@ -146,7 +146,7 @@ const CONSOLE_READS = [
   answer(QUARANTINE_READ, { quarantined: [] }),
   answer('/api/console/queue', { rows: [], total: 0, assist_banner: null,
     backlog: { waiting: 0, waiting_tripwire: 0, oldest_enqueued_at: null, waiting_deferred: 0 } }),
-  answer(DISPATCH_READ, { pages: [], assignments: [] }),
+  answer(DISPATCH_READ, { pages: [], assignments: [], follow_ups: [] }),
   answer('/api/console/record-requests', { requests: [], floods: [], second_seat: true,
     reference_is: 'Fixture request reference' }),
 ]
@@ -346,17 +346,18 @@ const OCCUPIED: OpenDispatch = {
     assigned_at: WHEN,
     ack_deadline: WHEN,
   }],
+  follow_ups: [],
 }
 
 function expectHoldNote(button: HTMLElement) {
-  const note = document.getElementById(button.getAttribute('aria-describedby') ?? '')
+  const note = document.getElementById((button.getAttribute('aria-describedby') ?? '').split(' ').pop() ?? '')
   if (!note) throw new Error('Hold control is missing its linked consequence')
   expectPlacement(note, { hold: 1 })
 }
 
 describe('the Dispatch hold placements', () => {
   it('shows only the standing hold on an empty lane with a seat', async () => {
-    const empty: OpenDispatch = { pages: [], assignments: [] }
+    const empty: OpenDispatch = { pages: [], assignments: [], follow_ups: [] }
     const { baseElement } = mount(<Dispatch seat={SEAT} />, answer('/api/console/dispatch', empty))
     const assign = await screen.findByRole('button', { name: /^Hold to assign the case / })
     expectPlacement(baseElement, { hold: 1 })
@@ -371,11 +372,11 @@ describe('the Dispatch hold placements', () => {
       <Dispatch seat={{ ...SEAT, handle }} />,
       answer('/api/console/dispatch', OCCUPIED),
     )
-    const assignment = await screen.findByRole('button', { name: new RegExp(`^${act} `) })
+    const assignment = await screen.findByRole('button', { name: new RegExp(`${act} `) })
     expectPlacement(baseElement, { hold: 4 })
     expectHoldNote(assignment)
-    expectHoldNote(screen.getByRole('button', { name: /^Hold to acknowledge the page / }))
-    expectHoldNote(screen.getByRole('button', { name: /^Hold to reassign / }))
+    expectHoldNote(screen.getByRole('button', { name: /Hold to acknowledge the page / }))
+    expectHoldNote(screen.getByRole('button', { name: /Hold to reassign / }))
     expectHoldNote(screen.getByRole('button', { name: /^Hold to assign the case / }))
   })
 })

@@ -120,7 +120,8 @@ if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
 import psycopg  # noqa: E402
-from evals.tranche import checkpoint  # noqa: E402
+from evals.tranche import checkpoint, u7_capture  # noqa: E402
+from evals.tranche.spend_calibration import capture_report  # noqa: E402
 from packages.spine import worker  # noqa: E402
 from packages.spine.reasons import has_visible_character  # noqa: E402
 from packages.spine.understand import spend  # noqa: E402
@@ -129,7 +130,11 @@ from packages.spine.understand.prompts import (  # noqa: E402
     graph_release_in_force)
 from packages.spine.understand.router import route_in_force  # noqa: E402
 from packages.spine.walk import understand_and_route  # noqa: E402
+from evals.tranche.honesty import (  # noqa: E402
+    SOURCE_FIELD, constraint_failures, guard_witnesses,
+    source_disagreement, source_header, validate_public_canaries, wilson)
 
+_REPO_CORPUS = (pathlib.Path(REPO) / "packages" / "spine" / "tests" / "corpus").resolve()
 CORPUS = pathlib.Path(REPO) / "packages" / "spine" / "tests" / "corpus"
 
 #: **ONE HOME FOR THE ROW THAT CARRIES THE REPORTER'S WORDS, LOADED BY
@@ -149,17 +154,8 @@ _HARNESS_SPEC = importlib.util.spec_from_file_location(
     pathlib.Path(REPO) / "packages" / "spine" / "tests" / "corpus_harness.py")
 _HARNESS = importlib.util.module_from_spec(_HARNESS_SPEC)
 _HARNESS_SPEC.loader.exec_module(_HARNESS)
+sys.modules.setdefault("corpus_harness_seam", _HARNESS)
 seat_the_case = _HARNESS.seat_the_case
-
-
-def wilson(k, n, z=1.96):
-    if n == 0:
-        return (0.0, 1.0)
-    p = k / n
-    d = 1 + z * z / n
-    c = (p + z * z / (2 * n)) / d
-    h = z * ((p * (1 - p) / n + z * z / (4 * n * n)) ** 0.5) / d
-    return (max(0.0, c - h), min(1.0, c + h))
 
 
 def claim_fields(obj):
@@ -215,6 +211,9 @@ def compare(field, want, got):
         return ok, None if ok else f"expected ABSENT ({want['absent']}), got {got!r}"
     if want is None:
         return True, None  # unspecified
+    if field == SOURCE_FIELD:
+        miss = source_disagreement(want, got, _HARNESS.CHANNELS)
+        return miss is None, miss
     if field in PROSE_FIELDS:
         if isinstance(want, list):
             g = got if isinstance(got, (list, tuple)) else ([] if got is None else [got])
@@ -323,6 +322,11 @@ def grade_case_model(case, fields_by_step):
                 disagreements.append(f"{step}.{fname}: {note}")
             elif note:
                 carried.append(f"{step}.{fname}: {note}")
+    for step, fields in case.get("constraints", {}).items():
+        for field, rules in fields.items():
+            got = fields_by_step.get(step, {}).get(field)
+            disagreements.extend(f"{step}.{field}: {failure}"
+                                 for failure in constraint_failures(rules, got))
     return disagreements, carried
 
 
@@ -477,14 +481,168 @@ def wait_out_open_breaker(conn, sleep=time.sleep, log=print):
         sleep(wait)
 
 
+def complete_claim(structure, prose):
+    if isinstance(structure, dict) and isinstance(prose, dict):
+        return structure | {k: complete_claim(structure.get(k), value) for k, value in prose.items()}
+    if isinstance(structure, list) and isinstance(prose, list) and len(structure) == len(prose):
+        return [complete_claim(a, b) for a, b in zip(structure, prose, strict=True)]
+    return prose
+
+
+def read_card_observations(conn, tenant_id, card_id):
+    """The fictional card's own step seals, including the served model and confidence."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT r.step, r.output, r.model_served, r.confidence, p.prose "
+            "FROM spine.ai_runs r JOIN spine.tenants t ON t.tenant_id = r.tenant_id "
+            "LEFT JOIN spine.ai_prose p ON p.run_id = r.run_id AND p.tenant_id = r.tenant_id "
+            "WHERE r.tenant_id = %s AND r.card_id = %s AND t.synthetic "
+            "ORDER BY r.created_at, r.run_id",
+            (tenant_id, card_id),
+        )
+        rows = cur.fetchall()
+    observed = {
+        step: (complete_claim(output, prose or {}), model, confidence)
+        for step, output, model, confidence, prose in rows
+    }
+    if len(observed) != len(rows):
+        raise ValueError("a tranche card has more than one seal for a step")
+    return observed
+
+
+def _is_absent_sentinel(value) -> bool:
+    return (isinstance(value, dict) and set(value) == {"absent"}
+            and isinstance(value.get("absent"), str) and bool(value["absent"].strip()))
+
+
+def score_walk(case, walked, observed):
+    """A missing or withheld observation never becomes a pass or a wrong answer."""
+    fields = {step: values[0] for step, values in observed.items()}
+    # A walker reply can carry a claim even when no retained model metadata
+    # is available. Such a claim is still graded, with attribution missing.
+    fields.update({step: fields.get(step, {}) | claim_fields(claim)
+                   for step, claim in walked.get("claims", {}).items()})
+    bad, carried = grade_case_model(case, fields)
+    expect = case.get("expect", {})
+    declared = expect.get("abstained", {})
+    if "route" in expect and walked.get("route") != expect["route"]:
+        bad.append(f"route: {expect['route']!r} != {walked.get('route')!r}")
+    expected = case.get("expect_model", {})
+    needed = expected.keys() | declared.keys() | case.get("constraints", {}).keys()
+    steps = []
+    for step in sorted(needed):
+        row = fields.get(step)
+        step_expected = expected.get(step, {})
+        checked_fields = {
+            field for field, want_val in step_expected.items()
+            if want_val is not None
+        } | set(case.get("constraints", {}).get(step, {}).keys())
+        absent_fields = {
+            field for field, want_val in step_expected.items()
+            if _is_absent_sentinel(want_val)
+        }
+        if row is None:
+            label = "unavailable"
+        elif row.get("abstained") is True and step not in declared:
+            label = "declined"
+        else:
+            withheld = {
+                field for field in checked_fields
+                if field not in row and field in row.get("_prose_withheld", ())
+            }
+            missing_absent = (
+                {field for field in absent_fields if field not in row}
+                if step not in declared else set()
+            )
+            unobserved = withheld | missing_absent
+            step_prefix = f"{step}."
+            confirmed_wrong = False
+            for miss in bad:
+                if miss.startswith(f"{step}:"):
+                    confirmed_wrong = True
+                    break
+                if miss.startswith(step_prefix):
+                    field_name = miss[len(step_prefix):].split(":", 1)[0]
+                    if field_name not in unobserved:
+                        confirmed_wrong = True
+                        break
+            if confirmed_wrong:
+                label = "wrong"
+            elif unobserved:
+                label = "unavailable"
+            else:
+                label = "correct"
+        model, confidence = observed[step][1:] if step in observed else (None, None)
+        steps.append({
+            "step": step, "outcome": label, "model_served": model, "confidence": confidence,
+            "classes": [name for name in case.get("classes", []) if name.startswith(step + ".")],
+        })
+    statuses = {step["outcome"] for step in steps}
+    route_mismatch = any(miss.startswith("route:") for miss in bad)
+    # Confirmed failure dominates: declined or unavailable steps never mask a wrong step or route miss.
+    if "wrong" in statuses or route_mismatch:
+        outcome = "wrong"
+    elif "unavailable" in statuses or walked.get("route") not in ("continue", "triage_review"):
+        outcome = "unavailable"
+    elif "declined" in statuses:
+        outcome = "declined"
+    else:
+        outcome = "wrong" if bad else "correct"
+    source = None
+    if SOURCE_FIELD in expected.get("u7", {}) and expected["u7"][SOURCE_FIELD] is not None:
+        want_src = expected["u7"][SOURCE_FIELD]
+        if "u7" not in fields or SOURCE_FIELD not in fields["u7"]:
+            source = "unavailable"
+        elif _is_absent_sentinel(want_src):
+            source = "correct" if fields["u7"][SOURCE_FIELD] is None else "wrong"
+        else:
+            mismatch = source_disagreement(want_src, fields["u7"][SOURCE_FIELD], _HARNESS.CHANNELS)
+            source = "wrong" if mismatch else "correct"
+    return {
+        "passed": outcome == "correct", "outcome": outcome,
+        "authored_case_sha256_v1": authored_case_digest(case),
+        "disagreements": bad, "carried": carried, "step_observations": steps,
+        "model_served": {item["step"]: item["model_served"] for item in steps},
+        "guard_witnesses": sorted(guard_witnesses(case.get("constraints", {}), fields)),
+        "u7_source_observation": source,
+    }, fields
+
+
 def load_cases(files):
+    loaded = []
+    public_docs = []
+    for name in files:
+        path = CORPUS / name
+        document = _HARNESS.read_case_file(path)
+        loaded.append((name, document))
+        if path.resolve().parent == _REPO_CORPUS:
+            public_docs.append((name, document))
+    if public_docs:
+        validate_public_canaries(public_docs)
     cases = []
-    for f in files:
-        d = json.loads((CORPUS / f).read_text(encoding="utf-8"))
-        for c in (d["cases"] if isinstance(d, dict) and "cases" in d else d):
-            if c.get("needs_his_ruling") or c.get("ac14_reference"):
+    for name, document in loaded:
+        items = document["cases"] if isinstance(document, dict) and "cases" in document else document
+        for case in items:
+            if "reports" in case:
+                print(f"structural series excluded from model grading: {case['id']}", flush=True)
                 continue
-            cases.append(c)
+            if case.get("needs_his_ruling") or case.get("ac14_reference"):
+                continue
+            expected_u7 = case.get("expect_model", {}).get("u7", {})
+            if SOURCE_FIELD in expected_u7 and expected_u7[SOURCE_FIELD] is not None:
+                want_src = expected_u7[SOURCE_FIELD]
+                if not _is_absent_sentinel(want_src):
+                    want = source_header(want_src, _HARNESS.CHANNELS)
+                    declared_times = [
+                        val for val in (case.get("received_at"), case.get(u7_capture.DECLARATION))
+                        if val is not None
+                    ]
+                    if want is None or not declared_times or any(
+                        source_header(f"{case.get('channel')} · {received}", _HARNESS.CHANNELS) != want
+                        for received in declared_times
+                    ):
+                        raise ValueError(f"{name}: {case['id']}: U7 source and time must match the report header")
+            cases.append(case)
     return cases
 
 
@@ -797,6 +955,18 @@ def main() -> int:
         for i, case in enumerate(cases if may_dispatch else ()):
             if case["id"] in done_ids:
                 continue
+            acquire_source = u7_capture.DECLARATION in case
+            received = None
+            if acquire_source:
+                synthetic, = conn.execute(
+                    "SELECT synthetic FROM spine.tenants WHERE tenant_id = %s", (tenant,)
+                ).fetchone()
+                if not synthetic:
+                    print("U7 source capture requires a fictional tenant.", flush=True)
+                    return 2
+                received = u7_capture.fixture_time(case[u7_capture.DECLARATION])
+            elif "received_at" in case:
+                received = u7_capture.fixture_time(case["received_at"])
             wait_out_open_breaker(conn)
             und = worker.assemble_understanding(
                 conn, window_at=lambda now: "business_hours")
@@ -810,7 +980,9 @@ def main() -> int:
                 card_id = str(cur.fetchone()[0])
             # THE ROW THE PROMPT IS BUILT FROM — through the one home both
             # this runner and `corpus_harness.grade_live` call.
-            seat_the_case(conn, case, tenant_id=tenant, card_id=card_id)
+            seat_the_case(conn, case, tenant_id=tenant, card_id=card_id, received=received)
+            capture = u7_capture.SourceCapture(und.call, _HARNESS.CHANNELS) if received is not None else None
+            builder = partial(capture.build_prompt, und.prompts_for, tenant) if capture else und.prompts_for
             # ONE READ OF THE GRAPH RELEASE PER CARD, handed to the builder
             # and to the pass — never re-read inside either (f89d4c7 F-1).
             graph_release = graph_release_in_force(conn)
@@ -822,8 +994,8 @@ def main() -> int:
             t0 = time.monotonic()
             try:
                 walked = understand_and_route(
-                    conn, tenant_id=tenant, card_id=card_id, call=und.call,
-                    prompts=partial(und.prompts_for, conn, card_id,
+                    conn, tenant_id=tenant, card_id=card_id, call=capture or und.call,
+                    prompts=partial(builder, conn, card_id,
                                     taxonomy_release=und.taxonomy_release,
                                     graph_release=graph_release),
                     input_refs=input_refs, model_for=und.model_for,
@@ -849,11 +1021,17 @@ def main() -> int:
             usd = spend.spend_this_month_usd(conn, tenant_id=tenant)
             row = {"id": case["id"], "classes": case.get("classes", []),
                    "adversarial": case.get("adversarial", False),
+                   "report_spend_evidence": capture_report(
+                       conn, tenant_id=tenant, card_id=card_id, started_at=now,
+                       completed=walked.get("route") in ("continue", "triage_review")),
                    "language": case.get("language", "en"),
                    "passed": not disagreements, "disagreements": disagreements,
                    "carried": carried,
                    "route": str(walked.get("route")), "secs": secs,
                    "spend_total_usd": usd}
+            if acquire_source:
+                row["u7_source_capture"] = (capture.attributed(conn, tenant, card_id) if capture is not None
+                                            else u7_capture.unavailable("invalid_fixture_time"))
             results.append(row)
             recorded.append(row)
             evidence.append(newly_graded_evidence(case, fields_by_step, row["passed"]))

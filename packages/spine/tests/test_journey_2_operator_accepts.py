@@ -38,7 +38,7 @@ with. Everything else is a read.
 |---|---|---|
 | ① the routed card (J-2) | BEAT 1 routes it to the desk, `(active, owner_assigned)`, the route naming the desk; the draft notice is the desk's; the same beat drafts ONE work order, `linked` in our own store | the next beat drafts no second order, opens no second clock and sends no second page |
 | ② unavailable staff (J-2.unavailable) | at 07:00, before the desk opens, the routed clock opens a `card_waiting_owner_assigned` task and the page lane pages the on-call ONCE, on the `seam` channel; the page's seal names no member; a named seat answers the page | a second answer is 409; the answer closes nothing: the task stays open until a named human resolves it, once (a second resolve is 409) |
-| ③ the interrupted session (J-2.interrupted) | sign-in sets a 12-hour HttpOnly, SameSite=strict cookie; signing in again restores the refused act | no cookie, a 12-hour-old token, this seat's own live payload under a changed signature, and a live payload signed with another key get the SAME 401, and the refused act writes nothing (each forged payload is asserted to parse and name a live seat, so only the signature refuses it); a seat the directory marks as left stops resolving on its next request. Logout does NOT revoke a copied token: the seam, witnessed as what is built |
+| ③ the interrupted session (J-2.interrupted) | sign-in sets a 12-hour HttpOnly, SameSite=strict cookie; signing in again restores the refused act | no cookie, a 12-hour-old token, this seat's own live payload under a changed signature, and a live payload signed with another key get the SAME 401, and the refused act writes nothing (each forged payload is asserted to parse and name a live seat, so only the signature refuses it); a seat the directory marks as left stops resolving on its next request. A token copied before logout is refused once logout answers (issue #602's first slice: logout records the session's end on the server) |
 | ④ acceptance (J-2) | a named dispatcher assigns; the dispatcher redirects the unanswered hand-off with a typed reason; the assignee acknowledges and the resolve track moves to `acknowledged` | a body naming the dispatcher (422); a seat the directory never had, and one that has left (409); a second assignment (409); an acknowledgment by anyone but the assignee (403); a blank redirect reason (422); acting on the redirected-away row (409) |
 | ⑤ the ten acts with no screen (J-all.inaccessible; J-1.ambiguity) | ratify · route · not-campus · attest-verification · corrections · confessions · reopen · work-order close · withdraw · instruction: each is driven through its route and moves what it exists to move; each seal it makes is in ⑥'s list under the session's name, except the confession's approval, which carries the human who named the harm (C1b) although a second seat posted it | at least one refusal per act (below); and per act, no non-test `.ts`/`.tsx` under `web/src` names its route segment, while the same scan finds the dispatcher lane's routes, which do have a screen |
 | ⑥ the stranger (J-2, J-all.privacy) | GREEN with the head pinned; card A's story in order; every SEALED human act on the campus as one exact list (card, word, actor type, actor). The list takes every event under a human actor and every event whose word the product classes as human (`store.fold.HUMAN_ACT_LITERALS`) or as one either may seal (`test_human_act_actor.MIXED_ACTOR_LITERALS`, held complete against the production sites by that module's tooth two), so the machine's routing and linking stand beside the humans' acts: no act missing, none extra, no human word under the machine's name or another seat's. Two human acts seal no word and are asserted at their rows instead: answering the clock (`resolved_by`) and posting the confession (`authorized_by`) | the dispatcher lane, the escalations, the ledger and the export refuse a caller with no session, in one flat sentence; the acceptance re-attributed in a copy of the bundle is RED [canonical] |
@@ -73,9 +73,11 @@ say so (rows of `exchange/CAPABILITY_LEDGER.md`):
     `test_page_delivery_journeys.py`.)*
     nothing assigns or pages the backups `route.resolved` seals; the shield
     officer's backup seat does not exist (G-A16-b).
-  * **J-2.interrupted's cure:** server-side session revocation (a session
-    store, or a short TTL with refresh) is the T1 seam `logout` names. ③
-    witnesses its absence.
+  * **J-2.interrupted's cure, in part:** since issue #602's first slice
+    logout records the session's end on the server, and ③ witnesses a
+    copied token refused after it. No screen offers sign-out yet (the
+    console's control is a later slice), so the capability ledger's row is
+    not moved here.
   * **J-all.inaccessible's cure:** screens for the ten acts, and any
     assistive-technology run (AC-7). ⑤ pins the absence of the screens.
   * **J-1.ambiguity's other half:** a U3 step that ABSTAINS is walkable and
@@ -94,12 +96,15 @@ say so (rows of `exchange/CAPABILITY_LEDGER.md`):
 here is a seal of a stub. The SMS wire is the living loop's fake (ruling
 71); nothing left this machine. The anchoring authority is the local
 test-TSA; doors 4506 and 4510 could not verify the verifier's OpenSSL path
-on CI's OpenSSL 3.0.x, and this file drives that same path. The clock is
-mixed on purpose: the story runs at the living loop's `NOW` (07:00 in the
-hall's timezone, after hours by the real window), while the stale and page
-sweeps read the database's `now()`; the routed clock breaches at once only
-because routing sealed its deadline from `NOW`. The work order's packet is
-not in the bundle, only its hash, so the stranger cannot re-derive that it
+on CI's OpenSSL 3.0.x, and this file drives that same path. The story's
+clock is passed to every beat: it starts at the living loop's `NOW` (07:00
+in the hall's timezone, after hours by the real window), routing seals the
+routed clock's deadline from it, and the story then moves its own clock one
+microsecond past that sealed deadline (read from the seal) and keeps it
+there for every later beat, so the breach is the story's own and not a
+gap between two clocks (issue 1055). The routes run on the real clock.
+The work order's packet is not in the bundle, only its hash, so the
+stranger cannot re-derive that it
 came from the route. Privacy is claimed only as far as it is asserted: the
 dispatcher lane, the escalations, the ledger and the export are gated, and
 the page's seal carries no member. The queue, the evidence and the notices stay open by
@@ -120,7 +125,9 @@ file restored; all 30 RED, none survived:**
   * ③ an expired token accepted; an expired token refused in other words;
     the signature comparison dropped (door 4552's m01); the directory's
     `active` ignored; a 24-hour TTL; logout leaving the cookie (all
-    `api/session.py`);
+    `api/session.py`); and one more, added 2026-11-26 and measured RED on
+    issue #602's branch, not at `d96e4277`: the guard not reading the
+    session's recorded end (`session.py::_session_is_open`);
   * ④ VALIDATE-AT-ASSIGN off (`assign/store.py`); any seat acknowledging
     (`console_api.py`); the acceptance sealed under the dispatcher's name;
   * ⑤ the instruction's typist not the session; a `done` close walking
@@ -188,8 +195,9 @@ DISPATCHER, ABSENT, ASSIGNEE = loop.SEAT, loop.OTHER_SEAT, "r-okafor"
 LEFT = "loop-night"
 #: A seat the directory has never had.
 GHOST = "loop-nobody"
-#: The campus's one on-call contact (0120: the page lane's recipient).
-ONCALL = "loop-oncall"
+#: The campus's one on-call contact (0120: the page lane's recipient): the
+#: dispatcher holds the pager, so the seat that answers was paged (#547).
+ONCALL = DISPATCHER
 REPORTER = "wren@example.edu"   # the living loop's `_report` files as her
 #: The ten console acts with an API route and no screen (AC-7; the
 #: capability map's list), by the route's last path segment.
@@ -311,10 +319,11 @@ class OperatorAccepts(unittest.TestCase):
                 (T1, LEFT, loop.PW))
 
     # ── the worker's clock, and the reads a witness is allowed ──────────
-    def _beat(self, answers=None, wire=None):
+    def _beat(self, answers=None, wire=None, now=NOW):
         """ONE beat of the real worker: the stub model (when the story has
         a card to understand), the fake wire, the local authority, and the
-        campus's REAL window."""
+        campus's REAL window, on the story's clock `now` (`NOW` until the
+        story moves it past the deadline routing sealed)."""
         mind = answers and worker.Understanding(
             call=lambda step, prompt, on_progress: answers(step),
             prompts_for=loop._scripted_prompt,
@@ -324,7 +333,7 @@ class OperatorAccepts(unittest.TestCase):
                 lambda: psycopg.connect(db_util.DSN, autocommit=True)))
         out = worker.beat(self.conn, tenant_id=T1,
                           adapter=wire or loop.FakeWire(), understanding=mind,
-                          sign=self.sign, window_at=self.window, now=NOW)
+                          sign=self.sign, window_at=self.window, now=now)
         self.assertEqual(out["errors"], {}, out)
         return out
 
@@ -386,11 +395,27 @@ class OperatorAccepts(unittest.TestCase):
         [(wo_id, wo_state, their_ref)] = self._work_orders_of(card)
         self.assertEqual((wo_state, their_ref), ("linked", wo_id))
 
-        # ── ② NOBODY IS ON THE DESK AT 07:00. The same beat's clock opened
-        # a task and its page lane paged the on-call, on the seam channel.
-        self.assertEqual(b1["stale"]["routed_tasks"], 1, b1["stale"])
-        self.assertEqual(b1["page"]["pages_sent"], 1, b1["page"])
-        again = self._beat()
+        # ── ② NOBODY IS ON THE DESK AT 07:00. The story's clock passes the
+        # acknowledgement deadline routing sealed (read from the seal), and
+        # stays past it for every later beat. By that beat a clock has opened
+        # ONE task and the same beat's page lane has paged the on-call ONCE,
+        # on the seam channel: routing's own beat when the sweep compares the
+        # deadline with the database's `now()`, the beat past it when the
+        # sweep compares it with the beat's clock (issue 1055).
+        later = loop.past_the_sealed_ack_deadline(self.conn, card)
+        past = self._beat(now=later)
+        self.assertEqual(
+            sorted(b["stale"]["routed_tasks"] for b in (b1, past)), [0, 1],
+            f"the routed clock was not opened ONCE, by routing's beat or by "
+            f"the beat past the sealed deadline: {b1['stale']} "
+            f"{past['stale']}")
+        [opened] = [b for b in (b1, past) if b["stale"]["routed_tasks"]]
+        self.assertEqual(opened["stale"]["routed_tasks"], 1, opened["stale"])
+        self.assertEqual(opened["page"]["pages_sent"], 1, opened["page"])
+        self.assertEqual(sum(b["page"]["pages_sent"] for b in (b1, past)), 1,
+                         f"the on-call was not paged ONCE: {b1['page']} "
+                         f"{past['page']}")
+        again = self._beat(now=later)
         self.assertEqual((again["workorder"]["drafted"],
                           again["stale"]["routed_tasks"],
                           again["page"]["pages_sent"]), (0, 0, 0),
@@ -466,9 +491,8 @@ class OperatorAccepts(unittest.TestCase):
             "/api/console/session/whoami").status_code, 401,
             "a seat that has left still acts on the token it held")
 
-        # Logout clears the browser's copy and nothing else: a token copied
-        # before it still resolves until its twelve hours run out (the T1
-        # seam `logout` names; there is no session store to revoke from).
+        # Logout records this session's end on the server (issue #602's
+        # first slice): a token copied before it is refused afterwards.
         self._sign_in(DISPATCHER)
         copied = self.client.cookies.get(SESSION_COOKIE)
         self.assertEqual(self.client.post(
@@ -477,9 +501,9 @@ class OperatorAccepts(unittest.TestCase):
             "/api/console/session/whoami").status_code, 401)
         self.client.cookies.set(SESSION_COOKIE, copied)
         self.assertEqual(self.client.get(
-            "/api/console/session/whoami").status_code, 200,
-            "logout now revokes server-side: the seam is closed — move "
-            "J-2.interrupted in the ledger and this line in the same act")
+            "/api/console/session/whoami").status_code, 401,
+            "a token copied before logout still resolves: the session's "
+            "end was not recorded, or the guard does not read it")
 
         # ── ④ ACCEPTANCE. Signed in again, the dispatcher answers the page,
         # hands the card to a seat, and that seat never answers.
@@ -568,7 +592,7 @@ class OperatorAccepts(unittest.TestCase):
             cur.execute("SELECT instruction FROM spine.notices WHERE "
                         "tenant_id = %s AND notice_id = %s", (T1, notice))
             self.assertEqual(cur.fetchone()[0], line)
-        self.assertEqual(self._beat()["dispatch"]["armed"], 1)
+        self.assertEqual(self._beat(now=later)["dispatch"]["armed"], 1)
 
         # close · attest-verification · the work finished and vouched for.
         attest = f"/api/console/cards/{card}/attest-verification"
@@ -599,8 +623,8 @@ class OperatorAccepts(unittest.TestCase):
         self._sign_in(DISPATCHER)
         b = self._report("The lights are out in Loop Hall and in the Loop "
                          "Annex next door.")
-        self.assertEqual(self._beat(AMBIGUOUS)["understanding"]["to_a_human"],
-                         1)
+        self.assertEqual(
+            self._beat(AMBIGUOUS, now=later)["understanding"]["to_a_human"], 1)
         self.assertEqual(self._card(b)[0], "triage_review")
         claims = {"issue_class": "utility.electric_power", "entity_ref": HALL,
                   "urgency": "elevated", "safety_adjacent": False,
@@ -613,7 +637,7 @@ class OperatorAccepts(unittest.TestCase):
         self.assertEqual(self.client.post(ratify, json=claims).status_code,
                          200)
         self.assertEqual(self._card(b)[0], "triaged")
-        self.assertEqual(self._beat()["ratified"]["routed"], 1)
+        self.assertEqual(self._beat(now=later)["ratified"]["routed"], 1)
         self.assertEqual(self._card(b), ("active", "owner_assigned"))
         b_notice, _ = self._notice_of(b)
         withdraw = f"/api/console/notices/{b_notice}/withdraw"
@@ -646,7 +670,7 @@ class OperatorAccepts(unittest.TestCase):
         self.assertNotIn(elsewhere, missed.text, "the miss echoes the id")
         self.assertEqual(self.client.post(correct, json=harm).json()[
             "issued_by"], DISPATCHER)
-        self._beat()
+        self._beat(now=later)
         [correction] = self._sealed(card, "correction.issued")
         confess = f"/api/console/cards/{card}/confessions"
         apology = {"correction_event_id": correction,
@@ -666,14 +690,14 @@ class OperatorAccepts(unittest.TestCase):
         self.assertEqual(self.client.post(confess, json=apology).status_code,
                          409)
         reaching = loop.FakeWire()
-        self._beat(wire=reaching)
+        self._beat(wire=reaching, now=later)
         self.assertEqual(reaching.sent, [loop.EP[loop.OKAFOR]])
         self._sign_in(DISPATCHER)
 
         # route · card C: the machine is sure it is the annex, which no seat
         # owns in this graph, so a named human routes it.
         c = self._report("The Loop Annex hallway lights are flickering.")
-        self._beat(ANNEX_ONLY)
+        self._beat(ANNEX_ONLY, now=later)
         self.assertEqual(self._card(c)[0], "routing_exception")
         manual = {"owner_ref": DESK, "reason": "the annex is the hall "
                                                "desk's until it has one"}
@@ -687,7 +711,7 @@ class OperatorAccepts(unittest.TestCase):
         # not-campus · reopen · card D: not the campus's, closed by a name;
         # then the verdict is doubted and the card reopened.
         d = self._report("The bus shelter on the county road has no light.")
-        self._beat(NOT_OURS)
+        self._beat(NOT_OURS, now=later)
         self.assertEqual(self._card(d)[0], "triage_review")
         reopen = {"reason": "the shelter is on campus land after all"}
         self.assertEqual(self.client.post(f"/api/console/cards/{card}/reopen",
@@ -729,7 +753,7 @@ class OperatorAccepts(unittest.TestCase):
                      f"/api/console/cards/{card}/ledger",
                      f"/api/console/cards/{card}/export"):
             self.assertEqual(self.client.get(read).text, flat.text, read)
-        self._beat()
+        self._beat(now=later)
         events = self._skeptic(card, ca_path)
         label = {card: "A", b: "B", c: "C", d: "D"}
         self.assertLessEqual(set(label), {e["card_id"] for e in events})
@@ -800,9 +824,21 @@ class OperatorAccepts(unittest.TestCase):
             ("C", "workorder.linked", *linked),
             ("D", "report.received", *member),
             ("D", "report.dispositioned", *seat),
-            ("D", "card.reopened", *seat)]),
+            ("D", "card.reopened", *seat),
+            ("?", "access.member_view", *seat),
+            ("?", "access.member_view", *seat),
+            ("?", "access.member_view", *seat)]),
             "the verified chain does not carry every sealed human act, once, "
             "under the name that made it (or a human word under another)")
+        # The three gated ledger reads while preparing and checking the
+        # correction are card-free access records. Each names its exact
+        # served card, and the multiset above counts its witnessed actor.
+        reads = [(e["card_id"], e["payload"]["scope"], e["payload"]["subjects"])
+                 for e in events if e["literal"] == "access.member_view"]
+        self.assertEqual(reads, [
+            (None, "console.card_ledger", {"card": [read_card]})
+            for read_card in (b, card, card)
+        ])
         [(taken, by)] = [(e["payload"]["to"], e["payload"]["from"])
                          for e in story if e["literal"] == "assign.reassigned"]
         self.assertEqual((taken, by), (ASSIGNEE, ABSENT))

@@ -1,5 +1,66 @@
 # REHEARSAL.md — the full loop, by hand, in one sitting
 
+## Start the fictional campus
+
+From the repository root, with the development dependencies installed
+(`.venv/bin/pip install -r road/requirements.txt` and `npm --prefix web ci`),
+run this command. It needs Node, OpenSSL 3.x on `PATH` for the verifier,
+and a local Docker engine. The launcher uses the Unix socket selected by
+your Docker context or
+`DOCKER_HOST`, including the default `/var/run/docker.sock`.
+
+```bash
+.venv/bin/python -m tools.fictional_journey
+```
+
+The command builds the web app and starts the member door, console and workers
+on a fresh copy of the migration-seeded Meridian Ridge campus. The browser
+and database ports bind to loopback. The model uses a scripted answer for the
+report below. The SMS adapter records the one fictional recipient's message
+in the terminal. The proof signer uses a temporary local test authority.
+Wait for the terminal to print the member and console links before opening them.
+Ctrl+C stops the server and workers and discards the temporary authority. The
+launcher checks that its database container is gone. If cleanup cannot be
+confirmed, it exits with an error and prints a recovery command for the selected
+Docker engine. It also saves the command in a private file when possible.
+
+Run the recovery command when Docker is available. A `stop` command retries a
+refused stop. An `rm -v` command removes the stopped object and its anonymous
+volumes. A `ps` command reads only the run's label or exact container ID. If
+creation was interrupted, repeat the label lookup after Docker settles. If a
+single full ID remains, use the same engine and ID with `stop`, then `rm -v`
+if the object still exists. Multiple matching IDs require identifying the
+rehearsal container before acting.
+
+1. Open [the member form](http://127.0.0.1:8000/) and submit
+   `Aspen elevator 3 is out of service. The doors stay closed.` Open the
+   receipt link to see the report go to the Vertical transport duty desk.
+2. Open [the console](http://127.0.0.1:8000/console) and sign in as
+   `dean-rivera` with the seeded sandbox password `meridian-sandbox`. In that
+   signed-in browser session, copy the report's `card_id` from
+   [the console queue API](http://127.0.0.1:8000/api/console/queue), open
+   [the console](http://127.0.0.1:8000/console) with `?card=<card_id>`
+   appended to its URL, and approve the draft notice with a reason.
+3. Read the fictional SMS in the terminal and open its notice link. In the
+   console, the case's delivery ladder shows the dispatched delivery and the
+   ledger supplies the proof export.
+4. With the harness still running, verify the export using the CA path
+   printed at startup. Replace both paths with your export and CA paths.
+
+   ```bash
+   .venv/bin/python verifier/verify_libration_export.py proof.json --ca /path/to/ca.crt
+   ```
+
+The automated journey drives the same member and console API routes via
+the app's in-process HTTP client. It pins the test CA and chain head when
+checking the console's export with the standalone verifier.
+
+```bash
+.venv/bin/python -m unittest -v packages.spine.tests.test_fictional_journey
+```
+
+## Original R4(c) walkthrough
+
 **R4(c), frontier council 2026-08-12: *"a human-runnable console
 walkthrough."*** This is the same story `packages/spine/tests/test_full_loop_rehearsal.py`
 walks every time the oracle runs, done with your own hands: one fictional
@@ -621,14 +682,16 @@ cd -
 python3 - <<'PY'
 import os, psycopg
 from packages.spine.store.fold import fold_staging
-from packages.spine.store.anchor import checkpoint_card, local_tsa_signer
+from packages.spine.store.anchor import checkpoint_card, checkpoint_tenant, local_tsa_signer
 T = os.environ["SPINE_TENANT_ID"]
 c = psycopg.connect(os.environ["SPINE_DATABASE_URL"], autocommit=True)
 with c.cursor() as cur:
     cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T,))
 fold_staging(c, tenant_id=T)
-print("CHECKPOINT:", checkpoint_card(c, tenant_id=T, card_id=os.environ["CARD"],
-                                     sign=local_tsa_signer("/tmp/rehearsal-tsa")))
+sign = local_tsa_signer("/tmp/rehearsal-tsa")
+print("CARD CHECKPOINT:", checkpoint_card(c, tenant_id=T, card_id=os.environ["CARD"], sign=sign))
+# The console reads also sealed events without a card. Cover those in the export.
+print("TENANT CHECKPOINT:", checkpoint_tenant(c, tenant_id=T, sign=sign))
 PY
 ```
 

@@ -7,6 +7,10 @@
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { at, deferred, response } from './FrontDoor.fixture'
+import reviewResponseWords from './review_response_words.json'
+
+const unconfirmedReview = reviewResponseWords.unconfirmed
+const unconfirmedReviewFull = `${reviewResponseWords.unconfirmed} ${reviewResponseWords.retry}`
 
 const A = 'fictional-ramp-receipt'
 const B = 'fictional-sink-receipt'
@@ -104,7 +108,7 @@ it('tells her that her appeal on A was received when its reply comes after B, be
   // The mark belongs to the server's sentence itself, not to the receipt link's.
   const said = [...told.querySelectorAll('p')].find(p => p.textContent?.includes(heard(held[1])))!
   expect(said.querySelector('small')?.textContent).toBe('DRAFT — not seated')
-  expect(told.textContent).not.toContain('Not received.')
+  expect(told.textContent).not.toContain(unconfirmedReview)
   expect(otherLinks(told, A)).toEqual([])
   expect(told.closest('main')).not.toBeNull()
   expect(told.closest('[aria-live="polite"]')).not.toBeNull()
@@ -141,9 +145,9 @@ it.each(cases)('three receipts (A/B/C %s), replies in order %s: each outcome sta
     expect(otherLinks(told, receipts[i])).toEqual([])
     if (given[i] === 'success') {
       expect(told.textContent).toContain(heard(appeals[i]))
-      expect(told.textContent).not.toContain('Not received.')
+      expect(told.textContent).not.toContain(unconfirmedReview)
     } else {
-      expect(told.textContent).toContain('Not received.')
+      expect(told.textContent).toContain(unconfirmedReview)
       expect(within(told).getByRole('button', { name: 'Say this is wrong' })).toBeTruthy()
     }
   }
@@ -153,7 +157,7 @@ it.each(cases)('three receipts (A/B/C %s), replies in order %s: each outcome sta
     expect(status().textContent).toContain(heard(appeals[2]))
     expect(screen.queryByLabelText(question)).toBeNull()
   } else {
-    expect(status().textContent).toContain('Not received.')
+    expect(status().textContent).toContain(unconfirmedReview)
     expect(screen.getByLabelText<HTMLTextAreaElement>(question).value).toBe('Fictional appeal 3.')
   }
   for (const i of [0, 1]) expect(status().textContent).not.toContain(heard(appeals[i]))
@@ -168,15 +172,15 @@ it.each(['received', 'lost again'])('her retry on A from its notice sends her wo
   fireEvent.change(why, { target: { value: 'A fictional draft about the sink.' } })
   const bStatus = status().textContent
   fireEvent.click(within(noticeFor(A)!).getByRole('button', { name: 'Say this is wrong' }))
-  expect(noticeFor(A)!.textContent).not.toContain('Not received.')
+  expect(noticeFor(A)!.textContent).not.toContain(unconfirmedReview)
   await release(held[3], outcome === 'received' ? 'success' : 'lost')
   const told = noticeFor(A)!
   if (outcome === 'received') {
     expect(told.textContent).toContain(`Fictional review of ${A} received: The fictional ramp is still closed.`)
     expect(told.textContent).not.toContain('A fictional draft about the sink.')
-    expect(told.textContent).not.toContain('Not received.')
+    expect(told.textContent).not.toContain(unconfirmedReview)
   } else {
-    expect(told.textContent).toContain('Not received.')
+    expect(told.textContent).toContain(unconfirmedReview)
   }
   expect(otherLinks(told, A)).toEqual([])
   expect(noticeFor(B)).toBeUndefined()
@@ -191,7 +195,7 @@ it('an emergency answer to her retry replaces A’s notice with A’s own direct
   await act(async () => held[3].reply.resolve(response({ disposition: 'appealed',
     report_id: REPORT_ID[A], words: null, emergency_redirect: true })))
   expect(noticeFor(A)).toBeUndefined()
-  expect(document.body.textContent).not.toContain('Not received.')
+  expect(document.body.textContent).not.toContain(unconfirmedReview)
   const direction = screen.getByRole('region', { name: heading })
   expect(within(direction).getByRole('link', { name: statusLink }).getAttribute('href')).toBe('/r/' + A)
   expect(direction.compareDocumentPosition(status()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -205,13 +209,13 @@ it('a new appeal on A clears A’s notice: once received, nothing says it was no
   await act(async () => held[0].reply.resolve(response(report(A))))
   appeal('The fictional ramp is still closed.')
   await release(held[1], 'lost')
-  expect(status().textContent).toContain('Not received.')
+  expect(status().textContent).toContain(unconfirmedReview)
   fireEvent.click(screen.getByRole('button', { name: 'Say this is wrong' }))
   await release(held[2], 'success')
   expect(status().textContent).toContain(heard(held[2]))
   sendReport('The fictional sink needs repair.')
   await act(async () => held[3].reply.resolve(response(report(B))))
-  expect(document.body.textContent).not.toContain('Not received.')
+  expect(document.body.textContent).not.toContain(unconfirmedReview)
   expect(noticeFor(A)).toBeUndefined()
 })
 
@@ -277,17 +281,17 @@ it('a failure she saw in A’s own status is told again beside A’s link once A
   await act(async () => held[0].reply.resolve(response(report(A))))
   appeal('The fictional ramp is still closed.')
   await release(held[1], 'lost')
-  expect(status().textContent).toContain('Not received.')
+  expect(status().textContent).toContain(unconfirmedReview)
   expect(noticeFor(A)).toBeUndefined()
   sendReport('The fictional sink needs repair.')
   // While B is out, A's receipt is no longer on screen: the notice says it.
-  expect(noticeFor(A)!.textContent).toContain('Not received. Please try again.')
+  expect(noticeFor(A)!.textContent).toContain(unconfirmedReviewFull)
   await act(async () => held[2].reply.resolve(response(report(B))))
   const told = noticeFor(A)!
-  expect(told.textContent).toContain('Not received. Please try again.')
+  expect(told.textContent).toContain(unconfirmedReviewFull)
   expect(within(told).getByRole('button', { name: 'Say this is wrong' })).toBeTruthy()
   expect(otherLinks(told, A)).toEqual([])
-  expect(status().textContent).not.toContain('Not received.')
+  expect(status().textContent).not.toContain(unconfirmedReview)
 })
 
 it('notices stay on the page that her own report’s emergency direction replaces', async () => {
@@ -302,7 +306,7 @@ it('notices stay on the page that her own report’s emergency direction replace
   expect(within(primary).getByRole('link', { name: statusLink }).getAttribute('href')).toBe('/r/' + B)
   const told = [...document.querySelectorAll('.banner')].filter(el => el.querySelector(`a[href="/r/${A}"]`))
   expect(told).toHaveLength(1)
-  expect(told[0].textContent).toContain('Not received. Please try again.')
+  expect(told[0].textContent).toContain(unconfirmedReviewFull)
   expect(within(told[0] as HTMLElement).getByRole('button', { name: 'Say this is wrong' })).toBeTruthy()
   expect(otherLinks(told[0], A)).toEqual([])
 })
@@ -326,13 +330,11 @@ function whereIs(link: Element) {
   if (link.closest('.safety-line')) return 'standing line'
   return 'elsewhere'
 }
-// Excluded, by name. Issue 1038: main itself removes the in-form guidance on
-// a completion. And a completion replaces B's pending banner: neither
+// Excluded, by name: a completion replaces B's pending banner, and neither
 // "Received." nor her own report's emergency direction carries Campus
-// Facilities' number, so there is no same link to keep her on (main and
-// pull request 681 do the same).
+// Facilities' number, so there is no link with that number to keep her on
+// (main and pull request 681 do the same).
 function excluded(where: string, href: string | null, late: Late) {
-  if (where === 'in-form guidance' && late.startsWith('completion')) return 'issue 1038'
   if (where === 'status' && href === 'tel:555-0100' && (late === 'completion admitted' || late === 'completion emergency')) {
     return 'the pending banner is replaced by content without that number'
   }
@@ -416,7 +418,10 @@ it.each(table)('B %s, %s an earlier direction, in-form guidance %s: %s keeps her
       expect(now?.matches('a[href^="tel:"]'), `${late} took her off ${where} ${href}`).toBe(true)
       expect(now?.isConnected).toBe(true)
       expect(now?.getAttribute('href')).toBe(href)
-      expect(whereIs(now!), 'she was moved to another part of the page').toBe(where)
+      // Issue 1038: her own emergency replaces the page that held the in-form
+      // guidance; the nearest link with her number is in the direction.
+      const part = where === 'in-form guidance' && late === 'completion emergency' ? 'direction' : where
+      expect(whereIs(now!), 'she was moved to another part of the page').toBe(part)
       checked++
     }
     expect(checked).toBeGreaterThan(0)

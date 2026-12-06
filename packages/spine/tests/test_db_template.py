@@ -144,6 +144,104 @@ class ColdServerReadiness(unittest.TestCase):
         probe.assert_called_once()
 
 
+class ClockStepSeam(unittest.TestCase):
+    """No-DB contract tests for `db_util.step_clock` and `db_util.reset_clock`."""
+
+    def test_step_clock_rejects_non_finite_seconds(self):
+        for bad in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(seconds=bad), self.assertRaises(ValueError):
+                db_util.step_clock(bad)
+
+    def test_step_clock_installs_once_rebinds_defaults_updates_offset_and_resets_cleanly(self):
+        executed = []
+        state = {"installed": False, "offset": 0.0, "base_path": '"$user", public',
+                 "defaults": [("spine", "event_staging", "created_at", "now"),
+                              ("spine", "emergency_handoffs", "last_observed_at", "clock_timestamp")]}
+
+        class FakeCursor:
+            def __init__(self, rows):
+                self._rows = rows
+
+            def fetchone(self):
+                return self._rows[0] if self._rows else None
+
+            def fetchall(self):
+                return list(self._rows)
+
+        class FakeConn:
+            def __init__(self, search_path='"$user", public'):
+                self.closed = False
+                self.search_path = search_path
+                self.info = mock.Mock(
+                    transaction_status=psycopg.pq.TransactionStatus.IDLE)
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def execute(self, query, params=None):
+                text = query.as_string(None) if hasattr(query, "as_string") else str(query)
+                executed.append((text, params))
+                if "FROM pg_catalog.pg_namespace WHERE nspname" in text:
+                    return FakeCursor([(1,)] if state["installed"] else [])
+                if text == "SHOW search_path":
+                    return FakeCursor([(self.search_path,)])
+                if text.startswith("CREATE SCHEMA "):
+                    state["installed"] = True
+                    return FakeCursor([])
+                if "FROM pg_catalog.pg_attrdef" in text:
+                    return FakeCursor([
+                        (s, t, c, f"{fn}()") for s, t, c, fn in state["defaults"]
+                    ])
+                if "SELECT base_search_path FROM" in text:
+                    return FakeCursor([(state["base_path"],)])
+                if "SET offset_seconds = offset_seconds +" in text:
+                    state["offset"] += params[0]
+                    return FakeCursor([(state["offset"],)])
+                if "FROM test_clock.defaults" in text:
+                    return FakeCursor(state["defaults"])
+                if text.startswith("SET search_path TO "):
+                    self.search_path = text.removeprefix("SET search_path TO ")
+                    return FakeCursor([])
+                if text == "RESET search_path":
+                    self.search_path = state["base_path"]
+                    return FakeCursor([])
+                if text == "DROP SCHEMA test_clock":
+                    state["installed"] = False
+                    state["offset"] = 0.0
+                    return FakeCursor([])
+                return FakeCursor([])
+
+        existing = FakeConn()
+        with mock.patch.object(psycopg, "connect", side_effect=lambda *a, **k: FakeConn()):
+            first = db_util.step_clock(600, existing)
+            self.assertEqual(first, 600.0)
+            self.assertTrue(existing.search_path.startswith("test_clock, pg_catalog,"))
+            # Second step reuses installed schema, does not re-scan pg_attrdef
+            before_second = len(executed)
+            second = db_util.step_clock(-600, existing)
+            self.assertEqual(second, 0.0)
+            second_sql = [q for q, _ in executed[before_second:]]
+            self.assertFalse(any("pg_attrdef" in q for q in second_sql))
+            self.assertFalse(any(q.startswith("CREATE SCHEMA") for q in second_sql))
+            self.assertFalse(any(q.startswith("SET search_path") for q in second_sql))
+            # Reset restores defaults, resets DB + session search_path, drops RESTRICT
+            before_reset = len(executed)
+            db_util.reset_clock(existing)
+            reset_sql = [q for q, _ in executed[before_reset:]]
+            self.assertFalse(state["installed"])
+            self.assertEqual(existing.search_path, '"$user", public')
+            self.assertIn("ALTER DATABASE postgres RESET search_path", reset_sql)
+            self.assertIn("DROP SCHEMA test_clock", reset_sql)
+            self.assertFalse(any("CASCADE" in q for q in reset_sql))
+            self.assertTrue(any("SET DEFAULT pg_catalog.\"now\"()" in q or "SET DEFAULT pg_catalog.now()" in q
+                                for q in reset_sql), reset_sql)
+            # Idempotent second reset is a no-op
+            db_util.reset_clock(existing)
+
+
 class ContainerOwnership(unittest.TestCase):
     OWNED = "a" * 64
     FOREIGN = "b" * 64
@@ -815,6 +913,62 @@ class TemplateDatabase(unittest.TestCase):
                 self.assertEqual(_running(container), container)
                 subprocess.run(["docker", "rm", "-f", "-v", container],
                                capture_output=True, check=True, timeout=120)
+
+    def test_j_step_clock_moves_all_sessions_and_defaults_and_reset_restores_dump(self):
+        db_util.start_db()
+        built = _container_id()
+        before = _dump()
+        existing = self._connect()
+        self.addCleanup(db_util.reset_clock, existing)
+        self.assertEqual(db_util.step_clock(600, existing), 600.0)
+        fresh = self._connect()
+        for label, conn in (("existing", existing), ("fresh", fresh)):
+            for fn in ("clock_timestamp", "now", "transaction_timestamp",
+                       "statement_timestamp"):
+                [(shift,)] = conn.execute(
+                    f"SELECT extract(epoch FROM {fn}() - pg_catalog.{fn}())"
+                ).fetchall()
+                self.assertAlmostEqual(
+                    float(shift), 600.0, delta=15,
+                    msg=f"{label} session {fn}() did not step ahead: {shift}")
+        # Step back and reset: schema, data, roles dump must match byte-for-byte.
+        self.assertEqual(db_util.step_clock(-600, existing), 0.0)
+        for label, conn in (("existing", existing), ("fresh", fresh)):
+            [(shift,)] = conn.execute(
+                "SELECT extract(epoch FROM clock_timestamp() - "
+                "pg_catalog.clock_timestamp())"
+            ).fetchall()
+            self.assertAlmostEqual(
+                float(shift), 0.0, delta=15,
+                msg=f"{label} session did not step back: {shift}")
+        db_util.reset_clock(existing)
+        self.assertIsNone(
+            existing.execute(
+                "SELECT 1 FROM pg_catalog.pg_namespace WHERE nspname = 'test_clock'"
+            ).fetchone())
+        self.assertEqual(_dump(), before)
+        # Re-step and verify column DEFAULT now() on spine.event_staging stamps ahead
+        # (run after the dump check because a rolled-back INSERT still advances staging_seq).
+        self.assertEqual(db_util.step_clock(600, existing), 600.0)
+        fresh2 = self._connect()
+        fresh2.execute("BEGIN")
+        try:
+            fresh2.execute("SELECT set_config('app.tenant_id', %s, true)",
+                           (db_util.TENANT,))
+            [(shift,)] = fresh2.execute(
+                "INSERT INTO spine.event_staging (tenant_id, literal, payload) "
+                "VALUES (%s, 'degrade.entered', '{}') "
+                "RETURNING extract(epoch FROM created_at - pg_catalog.now())",
+                (db_util.TENANT,)).fetchall()
+        finally:
+            fresh2.execute("ROLLBACK")
+        self.assertAlmostEqual(
+            float(shift), 600.0, delta=15,
+            msg=f"event_staging.created_at default did not step ahead: {shift}")
+        db_util.reset_clock(existing, fresh, fresh2)
+        db_util.start_db()
+        self.assertEqual(_container_id(), built,
+                         "step_clock/reset_clock dirtied cluster state and forced a rebuild")
 
 
 if __name__ == "__main__":

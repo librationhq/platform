@@ -15,6 +15,9 @@ did we harm?"*, stated in the correction. So this does NOT re-run the graph
 walk; it builds the Recipients directly from the harmed members' REAL
 membership rows and lets `seal_assessment` derive the digest and traces from
 that real evidence. Hand-faking the digest or the traces would seal a lie.
+*(Corrected 2026-12-01, #1107: and from a named person's own live
+declaration on a place the corrected notice reached, through ③b, so a person
+the harmful notice reached by her declaration alone is confessed too.)*
 
 **THE CONFESSION IS SEALED AGAINST THE GUIDANCE THAT HARMED — THE COVENANT
 POINT.** It borrows the corrected notice's OWN approved snapshot: its graph
@@ -31,6 +34,11 @@ membership row is a person the seal cannot honestly say why it reached. That
 person is C2/D-034's reach-ref territory (the ruled-but-unbuilt retention),
 and until it exists the honest act is to refuse the whole confession rather
 than seal a guess into a row that cannot be corrected.
+*(Corrected 2026-12-01, #1107: "no resolvable membership" now reads "no
+evidence of either kind". A named person with no current membership but a
+live, unrevoked declaration of her own on a place the corrected notice's
+sealed seeds reach is sealed with ③b's Recipient as her reason; only a person
+with neither fails loud, and still for everyone named with her.)*
 
 **THIS MODULE IS NOW ALL OF C1, AND THE TITLE ABOVE NAMES ONLY ITS FIRST
 PIECE — appended rather than rewritten (the shape `compose.py` names: a
@@ -119,7 +127,9 @@ def mint_correction_audience(conn, *, tenant_id: str, card_id: str,
     — the authority for this audience. They are deduped (one person named
     twice is one recipient). Refuses if none are named, if the corrected
     notice has no approved snapshot, or if any named-harmed member has no
-    resolvable membership.
+    resolvable membership. *(Corrected 2026-12-01, #1107: no current
+    membership AND no live declaration of her own on a place the corrected
+    notice reached; a refusal of ③b's own comes before that one.)*
     """
     harmed = sorted({h for h in (harmed_recipients or [])
                      if has_visible_character(h)})
@@ -178,6 +188,8 @@ def mint_correction_audience(conn, *, tenant_id: str, card_id: str,
         #    by member (the human named PEOPLE), not by entity, and limited
         #    to the institution's current belief (`superseded_at IS NULL`).
         #    A member with no row cannot be given an honest Recipient.
+        #    (Corrected 2026-12-01, #1107: not by this read alone. ③b below
+        #    may give her one from her own declaration, and ③c decides.)
         cur.execute(
             "SELECT member_ref, entity_ref, relation, source, as_of, "
             "       membership_id "
@@ -187,19 +199,11 @@ def mint_correction_audience(conn, *, tenant_id: str, card_id: str,
             "ORDER BY member_ref, entity_ref, relation, source",
             (tenant_id, harmed))
         rows = cur.fetchall()
-
-    resolved = {r[0] for r in rows}
-    unresolvable = [h for h in harmed if h not in resolved]
-    if unresolvable:
-        # FAIL LOUD — never a fabricated reason_ref, never a silent drop.
-        raise ValueError(
-            f"{len(unresolvable)} of the named harmed members cannot be "
-            "resolved to a membership in "
-            "this tenant: a confession's Recipients are built from REAL "
-            "membership evidence, so a person with none cannot be sealed "
-            "honestly. That is C2/D-034's reach-ref territory (the "
-            "ruled-but-unbuilt retention) — refusing the whole confession "
-            "rather than sealing a guess into an immutable row")
+    # 2026-12-01 (#1107): the refusal that stood here now stands after ③b,
+    # below. A named person with no membership row may still hold a live
+    # declaration on a place the corrected notice reached, and ③b already
+    # builds her real Recipient; refused here, she refused the apology for
+    # everyone named with her.
 
     # ③ THE NAMED AUDIENCE — no graph walk. `entity_path` is empty because
     #    no edge reached these people: they were NAMED, and the sealed
@@ -213,6 +217,9 @@ def mint_correction_audience(conn, *, tenant_id: str, card_id: str,
     #    sealed as its own reason through `union_declared_dependencies`
     #    (③b below); the rest of this comment still holds for every other
     #    named person, and for every membership reason.
+    #    2026-12-01 (#1107): ③b's declaration also RESOLVES a named person
+    #    with no membership row; her only reasons are then ③b's, and the
+    #    refusal reads both (③c).
     freshness = int(sealed_thresholds.get("freshness_threshold_seconds", 0))
     now = datetime.now(timezone.utc)
     recipients = tuple(
@@ -254,6 +261,26 @@ def mint_correction_audience(conn, *, tenant_id: str, card_id: str,
         named = set(harmed)
         recipients += tuple(r for r in declared.recipients
                             if r.member_ref in named)
+
+    # ③c ONE JUDGMENT, USED TWICE (2026-12-01, #1107). A named person
+    #    resolves when ② found her current membership OR ③b found her live
+    #    declaration on the reach: the Recipients above ARE the evidence, so
+    #    who is unresolved is read off them and no second query exists. A
+    #    refusal of ③b's own (no rule, no key, an expansion reaching
+    #    nothing) therefore comes before this one.
+    resolved = {r.member_ref for r in recipients}
+    unresolvable = [h for h in harmed if h not in resolved]
+    if unresolvable:
+        # FAIL LOUD — never a fabricated reason_ref, never a silent drop.
+        raise ValueError(
+            f"{len(unresolvable)} of the named harmed members cannot be "
+            "resolved to a membership in this tenant or to their own live "
+            "declaration on a place the corrected notice reached: a "
+            "confession's Recipients are built from REAL evidence, so a "
+            "person with neither cannot be sealed honestly. That is "
+            "C2/D-034's reach-ref territory (the ruled-but-unbuilt "
+            "retention) — refusing the whole confession rather than sealing "
+            "a guess into an immutable row")
 
     audience = dedupe(Audience(
         recipients=recipients, tenant_id=str(tenant_id), card_id=str(card_id),
@@ -431,18 +458,13 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
       * **`expiry` IS NULL HERE, AND THE CLAIM THAT USED TO SIT IN THIS
         BULLET WAS FALSE.** It said `0006`'s `expiry_in_flight` CHECK
         means this notice *"CANNOT reach a live state until something
-        sets it — the database enforces the gap"*. It does not: the
-        dispatch move in `send.py` writes
-        `expiry = COALESCE(expiry, now() + interval '7 days')`, so the
-        notice reaches `notice_active` carrying a default NOBODY CHOSE,
-        and the CHECK is satisfied by exactly the value the sentence
-        promised could not exist. That 7-day seed is already the
-        founder's to rule — **fork D6, surfaced and PENDING** — so it is
-        cited here rather than changed here, and `send.py` is left alone.
-        What is true: owner and approval are seated by this function,
-        expiry is not; C1c may set an EXPLICIT expiry before flight, and
-        until it does the confession flies on D6's unratified default
-        like every other notice.
+        sets it — the database enforces the gap"*. The CHECK accepts any
+        non-NULL expiry in the active state. On ordinary dispatch, `run_send`
+        supplies seven days after the send clock if expiry is still NULL.
+        That ordinary fallback awaits the founder's ratification (fork D6).
+        On the confession path, `authorize_confession_send` requires the
+        caller's expiry and writes it to the approved notice in the same
+        transaction that arms dispatch. The send preserves that value.
       * **THE TERMINAL-REFUSAL RETRY DOOR, AND IT IS NOW A REAL DOOR.**
         Every refusal below rolls the WHOLE act back, notice included, so
         there is nothing to retry in place: the path forward is to mint a
@@ -949,10 +971,10 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
     (ARCHITECTURE.md:530, E5.1) and `0006`'s `expiry_in_flight` CHECK
     (`state <> 'notice_active' OR expiry IS NOT NULL`) makes the third leg
     binding at exactly the state where people are reached. C1b seats owner
-    and approval; nothing seated expiry, so a confession reached
-    `notice_active` on `send.py`'s `COALESCE(expiry, now() + interval '7
-    days')` — a seed its own comment calls unratified, and fork D6
-    surfaced-and-PENDING. Canon was searched for a confession window and
+    and approval. Before C1c supplied an expiry, a confession could reach
+    `notice_active` on the sender's seven-day fallback. That ordinary
+    fallback still awaits ratification under fork D6. Canon was searched
+    for a confession window and
     names none: ARCHITECTURE's confession chapters (635-641, 1024-1061) and
     W13-1 rule the never-held DELIVERY and never a duration; D-046's
     `correction.reach_expired` clock is the RETENTION of reach-refs, a

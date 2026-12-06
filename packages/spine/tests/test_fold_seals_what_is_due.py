@@ -30,10 +30,9 @@ once the clock passes her callback seals and the human keeps her. D9 holds
 pass 1e's second arm (her discovery itself ahead of a clock that then steps
 back) on the nearest seat the database allows; R1, in the reviewer's
 `test_fold_seals_what_is_due_attack_r3.py`, holds the same road with the
-guards on the stepped clock. D10, an expected failure marked #877, would hold
-it on a real step of the database's clock, and holds nothing today: the test
-database's clock has no seam. T1 checks that the migration's guard is 0127's
-text but one arm.
+guards on the stepped clock. D10 holds it on a real step of the test
+database's clock (`db_util.step_clock`, #877). T1 checks that the migration's
+guard is 0127's text but one arm.
 D6, D7 and D9 race the database's clock only where their property needs it.
 Each checks what the product did first, in words about her; whether the run
 kept its lead is read last and states the numbers only, naming no cause; a
@@ -116,8 +115,7 @@ class _OrganClockSteppedBack:
     clock `seconds` behind, as a clock that stepped back gives it: the text
     `clock_timestamp()` in it becomes `(clock_timestamp()-interval 'N
     seconds')`. The guards and functions inside the database still read the
-    real clock; that part needs a clock seam the test database does not have
-    (#877, D10)."""
+    real clock; D10 exercises those on `db_util.step_clock` (#877)."""
 
     def __init__(self, seconds):
         self.seconds, self.rewritten = int(seconds), []
@@ -963,28 +961,22 @@ class FoldSealsWhatIsDue(unittest.TestCase):
 
     def _step_the_database_clock(self, seconds):
         """The database's own clock moved by `seconds` (negative: back) for
-        every session and every function in it. The test database has none
-        (#877): 0127's guards stamp every observation with
-        `clock_timestamp()` and refuse a named one (0146:124-125), so the
-        state a clock that ran ahead and stepped back leaves cannot be
-        seated by any write."""
-        self.fail(f"the database's clock has no seam (#877): it cannot be "
-                  f"moved by {seconds} s, so her render and her discovery "
-                  "cannot be stamped ahead of a clock that then steps back")
+        every session, function, and table default in it (`db_util.step_clock`,
+        #877), reset on cleanup so sibling tests keep the real clock."""
+        if not getattr(self, "_clock_cleanup_registered", False):
+            self._clock_cleanup_registered = True
+            self.addCleanup(db_util.reset_clock, self.conn)
+        return db_util.step_clock(seconds, self.conn)
 
-    @unittest.expectedFailure
     def test_D10_her_render_and_discovery_on_a_clock_that_then_steps_back_reach_the_on_call(self):  # noqa: E501
         """The road whole, through her door and the worker's beats, on a
         database clock that runs ahead by ten minutes for her render and her
-        discovery and then steps back. Beat 2's fold holds her callback; its
-        handoff organ and the guard both read the stepped clock, so the move
-        is admitted by 0127's own condition (the clock behind her last
-        observation). PROPERTY: she is handed to the on-call, once, at the
-        first beat after the step, and nothing is sealed early.
-        EXPECTED_FAILURE: #877, the test database's clock can be stepped, so her render and her discovery are stamped ahead of a clock that then steps back
-        EXPECTED_FAILURE_PATH: packages/spine/tests/db_util.py
-        EXPECTED_FAILURE_PATH: packages/spine/triage/handoff.py
-        """
+        discovery and then steps back before the fold seals her callback. Beat
+        2's fold holds her callback; its handoff organ and the guard both read
+        the stepped clock, so the move is admitted by 0127's own condition (the
+        clock behind her last observation). PROPERTY: she is handed to the
+        on-call, once, at the first beat after the step, and nothing is sealed
+        early."""
         gh.cutc_ratify(self)
         _path, fake = gh.cutc_fake(self)
         self._q("INSERT INTO spine.oncall_contacts (tenant_id, contact_ref) "
@@ -995,8 +987,27 @@ class FoldSealsWhatIsDue(unittest.TestCase):
             f"/api/reports/{mine['report_id']}/deflection-rendered",
             json={"render_token": mine["render_token"]})
         self.assertEqual(rendered.status_code, 200, rendered.text)
-        gh.cutc_beat(self, fake, "fictional-due-d10-1")   # her discovery
-        self._step_the_database_clock(-600)         # and steps back
+        from unittest import mock
+        from packages.spine import worker as spine_worker
+        real_fold = spine_worker.fold_staging
+        stepped_back = []
+
+        def step_back_before_fold(conn, *, tenant_id):
+            if not stepped_back:
+                stepped_back.append(True)
+                self._step_the_database_clock(-600)  # and steps back before the fold
+            return real_fold(conn, tenant_id=tenant_id)
+
+        with mock.patch.object(spine_worker, "fold_staging", step_back_before_fold):
+            gh.cutc_beat(self, fake, "fictional-due-d10-1")   # her discovery
+        self.assertTrue(stepped_back, "beat 1 did not reach its fold")
+        [(ahead_by,)] = self._q(
+            "SELECT extract(epoch FROM last_observed_at - clock_timestamp()) "
+            "FROM spine.emergency_handoffs WHERE tenant_id = %s AND card_id = %s",
+            db_util.TENANT, mine["card_id"])
+        self.assertGreater(float(ahead_by), 300,
+                           "her discovery was not stamped ahead of the stepped-"
+                           f"back database clock: {ahead_by}")
         s2 = self._state(mine["card_id"],
                          gh.cutc_beat(self, fake, "fictional-due-d10-2"))
         print(f"D10: beat 2: {s2}", flush=True)
