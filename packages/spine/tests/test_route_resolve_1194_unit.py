@@ -291,6 +291,10 @@ class HalfNamedPolicyResolutionTest(unittest.TestCase):
             float("inf"),
             float("-inf"),
             1e308,
+            1e-9,
+            8e-9,
+            8.333e-9,
+            5e-324,
         ]
         for bad in invalid_values:
             with self.subTest(side="both_bad", bad=bad):
@@ -328,6 +332,56 @@ class HalfNamedPolicyResolutionTest(unittest.TestCase):
                 })
                 self.assertEqual(out.ack_deadline, ODD + _UNGOVERNED_ACK)
                 self.assertEqual(out.accepted_sla, _UNGOVERNED_SLA)
+
+    def test_sub_microsecond_positive_floats_are_rejected_not_rounded_to_zero(self):
+        """Positive floats that round to timedelta(0) must be treated as absent
+        so p13 (ack_deadline > now) and accepted_sla > 0 always hold."""
+        sub_us_values = (1e-9, 8e-9, 8.333e-9, 5e-324)
+        for tiny in sub_us_values:
+            with self.subTest(shape="half_named_ack", tiny=tiny):
+                out = self._resolve_with_policy(
+                    {"ack_minutes": {"critical": tiny}, "sla_minutes": {}})
+                self.assertGreater(out.ack_deadline, ODD)
+                self.assertEqual(out.ack_deadline, ODD + _UNGOVERNED_ACK)
+                self.assertEqual(out.accepted_sla, _UNGOVERNED_SLA)
+            with self.subTest(shape="half_named_sla", tiny=tiny):
+                out = self._resolve_with_policy(
+                    {"ack_minutes": {}, "sla_minutes": {"critical": tiny}})
+                self.assertGreater(out.ack_deadline, ODD)
+                self.assertGreater(out.accepted_sla, timedelta(0))
+                self.assertEqual(out.ack_deadline, ODD + _UNGOVERNED_ACK)
+                self.assertEqual(out.accepted_sla, _UNGOVERNED_SLA)
+            with self.subTest(shape="full_both_tiny", tiny=tiny):
+                out = self._resolve_with_policy({
+                    "ack_minutes": {"critical": tiny},
+                    "sla_minutes": {"critical": tiny},
+                })
+                self.assertGreater(out.ack_deadline, ODD)
+                self.assertGreater(out.accepted_sla, timedelta(0))
+                self.assertEqual(out.ack_deadline, ODD + _UNGOVERNED_ACK)
+                self.assertEqual(out.accepted_sla, _UNGOVERNED_SLA)
+            with self.subTest(shape="full_tiny_ack_valid_sla", tiny=tiny):
+                out = self._resolve_with_policy({
+                    "ack_minutes": {"critical": tiny},
+                    "sla_minutes": {"critical": 15},
+                })
+                self.assertGreater(out.ack_deadline, ODD)
+                self.assertEqual(out.ack_deadline, ODD + _UNGOVERNED_ACK)
+                self.assertEqual(out.accepted_sla, timedelta(minutes=15))
+            with self.subTest(shape="full_valid_ack_tiny_sla", tiny=tiny):
+                out = self._resolve_with_policy({
+                    "ack_minutes": {"critical": 2},
+                    "sla_minutes": {"critical": tiny},
+                })
+                self.assertEqual(out.ack_deadline, ODD + timedelta(minutes=2))
+                self.assertEqual(out.accepted_sla, _UNGOVERNED_SLA)
+        # Positive control: a small float that yields a non-zero timedelta stays valid.
+        small_valid = 1e-6
+        out = self._resolve_with_policy(
+            {"ack_minutes": {"critical": small_valid}, "sla_minutes": {}})
+        self.assertGreater(out.ack_deadline, ODD)
+        self.assertEqual(out.ack_deadline, ODD + timedelta(minutes=small_valid))
+        self.assertEqual(out.accepted_sla, _UNGOVERNED_SLA)
 
     # -- rota & backup interaction through resolve() -------------------------
 
@@ -380,14 +434,19 @@ class HalfNamedPolicyResolutionTest(unittest.TestCase):
     def test_clocks_invariants_across_cartesian_matrix(self):
         """Every combination keeps ack > 0, sla > 0, ack <= sla, and never loosens
         either fallback or a named clock on any half-named policy."""
-        values = [None, 0, -2, True, "bad", float("nan"), 1, 2, 4, 5, 6, 15, 30, 31, 120]
+        values = [
+            None, 0, -2, True, "bad", float("nan"),
+            1e-9, 8e-9, 8.333e-9, 5e-324,
+            1, 2, 4, 5, 6, 15, 30, 31, 120,
+        ]
 
         def _valid_td(v):
             if isinstance(v, bool) or not isinstance(v, (int, float)):
                 return None
             if not math.isfinite(v) or v <= 0:
                 return None
-            return timedelta(minutes=v)
+            td = timedelta(minutes=v)
+            return td if td > timedelta(0) else None
 
         for raw_ack in values:
             for raw_sla in values:

@@ -398,9 +398,10 @@ def _parse_minutes(value) -> timedelta | None:
     if not math.isfinite(value) or value <= 0:
         return None
     try:
-        return timedelta(minutes=value)
+        td = timedelta(minutes=value)
     except OverflowError:
         return None
+    return td if td > timedelta(0) else None
 
 
 def _clocks(cur, release_id, policy, urgency):
