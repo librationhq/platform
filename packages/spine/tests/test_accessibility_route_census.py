@@ -2323,6 +2323,7 @@ class _ParsedCallableSyntax:
     dedup_name_refs: tuple[tuple[str, bool, bool, bool], ...] = ()
     attr_refs: tuple[tuple[ast.Attribute, str, bool, bool, bool], ...] = ()
     call_specs: tuple[tuple[ast.Call, int, str | None, bool, bool], ...] = ()
+    attr_mutation_targets: tuple[ast.Attribute, ...] = ()
 
 
 def _collect_own_scope_node_ids(
@@ -2893,6 +2894,19 @@ def _build_callable_syntax(tree: ast.AST) -> _ParsedCallableSyntax:
             c_needs = False
         call_specs_list.append((c_node, c_kind, c_raw, id(f_expr) in super_init_call_func_ids, c_needs))
 
+    attr_mutation_targets_list: list[ast.Attribute] = []
+    for stmt in assign_stmt_nodes:
+        stmt_targets = stmt.targets if isinstance(stmt, ast.Assign) else [stmt.target]
+        for lhs in stmt_targets:
+            for tgt in _iter_target_nodes(lhs):
+                if isinstance(tgt, ast.Attribute):
+                    attr_mutation_targets_list.append(tgt)
+    for del_stmt in delete_stmt_nodes:
+        for del_lhs in del_stmt.targets:
+            for tgt in _iter_target_nodes(del_lhs):
+                if isinstance(tgt, ast.Attribute):
+                    attr_mutation_targets_list.append(tgt)
+
     return _ParsedCallableSyntax(
         tree=tree,
         all_param_names=tuple(all_param_names),
@@ -2931,6 +2945,7 @@ def _build_callable_syntax(tree: ast.AST) -> _ParsedCallableSyntax:
         dedup_name_refs=tuple(dedup_name_refs_list),
         attr_refs=tuple(attr_refs_list),
         call_specs=tuple(call_specs_list),
+        attr_mutation_targets=tuple(attr_mutation_targets_list),
     )
 
 
@@ -2943,9 +2958,23 @@ def _parse_source_file_ast(filename: str) -> ast.Module | None:
         return None
 
 
+_MUTATING_CONTAINER_METHODS: frozenset[str] = frozenset({
+    "update",
+    "setdefault",
+    "pop",
+    "popitem",
+    "clear",
+    "append",
+    "extend",
+    "insert",
+    "__setitem__",
+    "__delitem__",
+})
+
+
 @functools.lru_cache(maxsize=256)
 def _cached_module_mutated_globals(filename: str, mtime_ns: int, size: int) -> frozenset[str] | None:
-    """Return global names targeted by `global` or module-attribute mutation anywhere in `filename`."""
+    """Return global names targeted by `global`, module-attr, or in-place container mutation anywhere in `filename`."""
     try:
         src = pathlib.Path(filename).read_text(encoding="utf-8")
         mod_tree = ast.parse(src, filename=filename)
@@ -2966,12 +2995,26 @@ def _cached_module_mutated_globals(filename: str, mtime_ns: int, size: int) -> f
             mutated.update(node.names)
         elif isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign, ast.Delete)):
             targets = node.targets if isinstance(node, (ast.Assign, ast.Delete)) else [node.target]
-            for t in targets:
-                if isinstance(t, ast.Attribute):
-                    if isinstance(t.value, ast.Name) and t.value.id in imported_mod_aliases:
-                        mutated.add(t.attr)
-                    elif isinstance(t.value, ast.Subscript):
-                        mutated.add(t.attr)
+            for lhs in targets:
+                for t in _iter_target_nodes(lhs):
+                    if isinstance(t, ast.Attribute):
+                        if isinstance(t.value, ast.Name) and t.value.id in imported_mod_aliases:
+                            mutated.add(t.attr)
+                        elif isinstance(t.value, ast.Subscript):
+                            mutated.add(t.attr)
+                    elif isinstance(t, ast.Subscript):
+                        cur: ast.AST = t.value
+                        while isinstance(cur, ast.Subscript):
+                            cur = cur.value
+                        if isinstance(cur, ast.Name):
+                            mutated.add(cur.id)
+        elif isinstance(node, ast.Call):
+            if isinstance(node.func, ast.Attribute) and node.func.attr in _MUTATING_CONTAINER_METHODS:
+                cur = node.func.value
+                while isinstance(cur, ast.Subscript):
+                    cur = cur.value
+                if isinstance(cur, ast.Name):
+                    mutated.add(cur.id)
     return frozenset(mutated)
 
 
@@ -6755,6 +6798,18 @@ def _inspect_single_layer(
         env, local_import_names, local_ast, possible_values, local_response_classes, _ = (
             _collect_symbol_env(target, syntax.tree, bound_self=bound_self, syntax=syntax, attr_log=attr_log)
         )
+        # Refuse direct module-attribute mutation/deletion (e.g. `other_mod._CROSS_XML = ...`) fail-closed.
+        for mut_attr in syntax.attr_mutation_targets:
+            mut_owner = _resolve_ast_target(mut_attr.value, env, attr_log=attr_log)
+            if isinstance(mut_owner, types.ModuleType):
+                if memo is not None:
+                    memo[visit_key] = True
+                return (True, None, False)
+            if isinstance(mut_attr.value, ast.Name) and possible_values and mut_attr.value.id in possible_values:
+                if any(isinstance(pv, types.ModuleType) for pv in possible_values[mut_attr.value.id]):
+                    if memo is not None:
+                        memo[visit_key] = True
+                    return (True, None, False)
         fn_module = getattr(target, "__module__", None)
         mod_mutated_globals = _get_module_mutated_globals(target, fn_module)
         if mod_mutated_globals is None:
@@ -18690,6 +18745,93 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
                 finally:
                     fpath.unlink(missing_ok=True)
 
+        # R2 [P1] #2: Same-file cross-route in-place container mutation (`G[k] = v` and `G.update(...)`).
+        def ep_cross_hdr_mut_sub():
+            _XML_CROSS_HDRS_SUB["Content-Type"] = "application/xml"
+            return {"ok": True}
+
+        def ep_cross_hdr_reader_sub():
+            return Response(xhtml_doc, media_type="application/json", headers=_XML_CROSS_HDRS_SUB)
+
+        def ep_cross_hdr_mut_upd():
+            _XML_CROSS_HDRS_UPD.update({"Content-Type": "text/html"})
+            return {"ok": True}
+
+        def ep_cross_hdr_reader_upd():
+            return Response(xhtml_doc, media_type="application/json", headers=_XML_CROSS_HDRS_UPD)
+
+        def ep_safe_immut_hdrs():
+            return Response('{"ok": true}', media_type="application/json", headers=_XML_IMMUTABLE_SAFE_HDRS)
+
+        self.assertTrue(callable(ep_cross_hdr_mut_sub) and callable(ep_cross_hdr_mut_upd))
+        r2_sub_route = APIRoute("/api/_r454_r2_hdr_sub", ep_cross_hdr_reader_sub, methods=["GET"])
+        r2_upd_route = APIRoute("/api/_r454_r2_hdr_upd", ep_cross_hdr_reader_upd, methods=["GET"])
+        r2_safe_hdr_route = APIRoute("/api/_r454_r2_hdr_safe", ep_safe_immut_hdrs, methods=["GET"])
+
+        with _restored_routes(api.app):
+            for route_obj in (r2_sub_route, r2_upd_route, r2_safe_hdr_route):
+                _insert_before_catchall(api.app, route_obj)
+            obs_r2c, viol_r2c = html_route_inventory(api.app)
+
+        for label, route_obj in (("hdr_subscript_mut", r2_sub_route), ("hdr_update_mut", r2_upd_route)):
+            with self.subTest(r454_r2_container=label):
+                self.assertTrue(
+                    ("GET", route_obj.path) in obs_r2c or any(route_obj.path in v for v in viol_r2c),
+                    f"Same-file container mutation {label} escaped: obs={obs_r2c} viol={viol_r2c}",
+                )
+        self.assertNotIn(("GET", r2_safe_hdr_route.path), obs_r2c)
+        self.assertFalse(any(r2_safe_hdr_route.path in v for v in viol_r2c), viol_r2c)
+
+        # R2 [P1] #1: Cross-file `module.ATTR = ...` mutation (`mb.py` mutates `ma._CROSS_XML = ma.XHTML`).
+        with tempfile.TemporaryDirectory(prefix="spine-census-r454-xmod-") as td_xmod:
+            xdir = pathlib.Path(td_xmod)
+            uid = uuid.uuid4().hex[:8]
+            ma_name = f"_r454_ma_{uid}"
+            mb_name = f"_r454_mb_{uid}"
+            ma_path = xdir / f"{ma_name}.py"
+            mb_path = xdir / f"{mb_name}.py"
+            ma_path.write_text(
+                "from fastapi.responses import Response\n"
+                "XHTML = '<html xmlns=\"http://www.w3.org/1999/xhtml\"><body><form/></body></html>'\n"
+                "_CROSS_XML = '<?xml version=\"1.0\"?><feed/>'\n"
+                "def route_b():\n"
+                "    return Response(_CROSS_XML, media_type='application/xml')\n",
+                encoding="utf-8",
+            )
+            mb_path.write_text(
+                f"import {ma_name} as ma\n"
+                "def route_a():\n"
+                "    ma._CROSS_XML = ma.XHTML\n"
+                "    return {'ok': True}\n",
+                encoding="utf-8",
+            )
+            spec_a = importlib.util.spec_from_file_location(ma_name, ma_path)
+            assert spec_a is not None and spec_a.loader is not None
+            mod_a = importlib.util.module_from_spec(spec_a)
+            sys.modules[ma_name] = mod_a
+            try:
+                spec_a.loader.exec_module(mod_a)
+                spec_b = importlib.util.spec_from_file_location(mb_name, mb_path)
+                assert spec_b is not None and spec_b.loader is not None
+                mod_b = importlib.util.module_from_spec(spec_b)
+                sys.modules[mb_name] = mod_b
+                try:
+                    spec_b.loader.exec_module(mod_b)
+                    route_a_obj = APIRoute("/api/_r454_r2_xmod_mut", mod_b.route_a, methods=["GET"])
+                    route_b_obj = APIRoute("/api/_r454_r2_xmod_read", mod_a.route_b, methods=["GET"])
+                    with _restored_routes(api.app):
+                        _insert_before_catchall(api.app, route_a_obj)
+                        _insert_before_catchall(api.app, route_b_obj)
+                        obs_xm, viol_xm = html_route_inventory(api.app)
+                    self.assertTrue(
+                        ("GET", route_a_obj.path) in obs_xm or any(route_a_obj.path in v for v in viol_xm),
+                        f"Cross-file module attribute mutation escaped: obs={obs_xm} viol={viol_xm}",
+                    )
+                finally:
+                    sys.modules.pop(mb_name, None)
+            finally:
+                sys.modules.pop(ma_name, None)
+
 
 _XML_MUTABLE_GLOBAL_BODY: str = '<?xml version="1.0"?><feed/>'
 _XML_IMMUTABLE_PURE: str = '<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>Ok</title></feed>'
@@ -18701,6 +18843,9 @@ _XML_G_CT_HTTPEXC: str = "application/json"
 _XML_NESTED_GLOBAL_BODY: str = _XML_IMMUTABLE_PURE
 _XML_SHARED_BODY: str = _XML_IMMUTABLE_PURE
 _XML_SHARED_MT: str = "application/json"
+_XML_CROSS_HDRS_SUB: dict[str, str] = {"X-Safe": "1"}
+_XML_CROSS_HDRS_UPD: dict[str, str] = {"X-Safe": "1"}
+_XML_IMMUTABLE_SAFE_HDRS: dict[str, str] = {"X-Safe": "1"}
 
 
 def _r25_emit_html(*args: typing.Any, **kwargs: typing.Any) -> typing.Any:
