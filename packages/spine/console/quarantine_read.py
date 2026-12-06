@@ -169,37 +169,53 @@ WHERE q.tenant_id = %(t)s
               AND (
                   lower(regexp_replace(
                       ref,
-                      '^[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$',
+                      '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$',
                       '', 'g')) = ANY (%(seat_refs)s::text[])
                   OR (
-                      replace(btrim(regexp_replace(lower(regexp_replace(
+                      replace(rtrim(regexp_replace(lower(regexp_replace(
                           ref,
-                          '^[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$',
-                          '', 'g')), '^urn:uuid:', ''), '{}'), '-', '') ~ '^[0-9a-f]{32}$'
-                      AND replace(btrim(regexp_replace(lower(regexp_replace(
+                          '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$',
+                          '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', '') ~ '^[0-9a-f]{32}$'
+                      AND replace(rtrim(regexp_replace(lower(regexp_replace(
                           ref,
-                          '^[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$',
-                          '', 'g')), '^urn:uuid:', ''), '{}'), '-', '') = ANY (%(seat_uuid_hex)s::text[])
+                          '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$',
+                          '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', '') = ANY (%(seat_uuid_hex)s::text[])
                   )
               )
         )
         AND (
             replace(c.card_id::text, '-', '') = ANY (ARRAY[
-                replace(btrim(regexp_replace(lower(regexp_replace(q.staging_row->>'card_id', '^[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^urn:uuid:', ''), '{}'), '-', ''),
-                replace(btrim(regexp_replace(lower(regexp_replace(q.staging_row->'payload'->>'card_id', '^[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^urn:uuid:', ''), '{}'), '-', ''),
-                replace(btrim(regexp_replace(lower(regexp_replace(q.staging_row->'payload'->'appeal'->>'card_id', '^[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^urn:uuid:', ''), '{}'), '-', '')
+                replace(rtrim(regexp_replace(lower(regexp_replace(q.staging_row->>'card_id', '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', ''),
+                replace(rtrim(regexp_replace(lower(regexp_replace(q.staging_row->'payload'->>'card_id', '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', ''),
+                replace(rtrim(regexp_replace(lower(regexp_replace(q.staging_row->'payload'->'appeal'->>'card_id', '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', ''),
+                replace(rtrim(regexp_replace(lower(regexp_replace(q.staging_row->'payload'->'emergency'->>'card_id', '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', '')
             ])
+            OR EXISTS (
+                SELECT 1
+                FROM jsonb_array_elements_text(
+                    CASE WHEN jsonb_typeof(q.staging_row->'payload'->'subjects'->'card') = 'array'
+                         THEN q.staging_row->'payload'->'subjects'->'card'
+                         ELSE '[]'::jsonb END
+                ) AS sc(val)
+                WHERE replace(rtrim(regexp_replace(lower(regexp_replace(
+                    sc.val,
+                    '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$',
+                    '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', '')
+                    = replace(c.card_id::text, '-', '')
+            )
             OR EXISTS (
                 SELECT 1
                 FROM spine.reports r
                 WHERE r.tenant_id = %(t)s
                   AND r.card_id = c.card_id
                   AND replace(r.report_id::text, '-', '') = ANY (ARRAY[
-                      replace(btrim(regexp_replace(lower(regexp_replace(q.staging_row->>'report_id', '^[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^urn:uuid:', ''), '{}'), '-', ''),
-                      replace(btrim(regexp_replace(lower(regexp_replace(q.staging_row->>'overflow_id', '^[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^urn:uuid:', ''), '{}'), '-', ''),
-                      replace(btrim(regexp_replace(lower(regexp_replace(q.staging_row->'payload'->>'report_id', '^[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^urn:uuid:', ''), '{}'), '-', ''),
-                      replace(btrim(regexp_replace(lower(regexp_replace(q.staging_row->'payload'->>'queued_report_id', '^[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^urn:uuid:', ''), '{}'), '-', ''),
-                      replace(btrim(regexp_replace(lower(regexp_replace(q.staging_row->'payload'->'appeal'->>'report_id', '^[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^urn:uuid:', ''), '{}'), '-', '')
+                      replace(rtrim(regexp_replace(lower(regexp_replace(q.staging_row->>'report_id', '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', ''),
+                      replace(rtrim(regexp_replace(lower(regexp_replace(q.staging_row->>'overflow_id', '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', ''),
+                      replace(rtrim(regexp_replace(lower(regexp_replace(q.staging_row->'payload'->>'report_id', '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', ''),
+                      replace(rtrim(regexp_replace(lower(regexp_replace(q.staging_row->'payload'->>'queued_report_id', '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', ''),
+                      replace(rtrim(regexp_replace(lower(regexp_replace(q.staging_row->'payload'->'appeal'->>'report_id', '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', ''),
+                      replace(rtrim(regexp_replace(lower(regexp_replace(q.staging_row->'payload'->'emergency'->>'report_id', '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', ''),
+                      replace(rtrim(regexp_replace(lower(regexp_replace(q.staging_row->'payload'->'provenance'->'contest'->>'report_id', '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', '')
                   ])
             )
             OR EXISTS (
@@ -208,9 +224,9 @@ WHERE q.tenant_id = %(t)s
                 WHERE s.tenant_id = %(t)s
                   AND s.card_id = c.card_id
                   AND (
-                      replace(s.staging_id::text, '-', '') = replace(btrim(regexp_replace(lower(regexp_replace(q.staging_row->>'staging_id', '^[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^urn:uuid:', ''), '{}'), '-', '')
+                      replace(s.staging_id::text, '-', '') = replace(rtrim(regexp_replace(lower(regexp_replace(q.staging_row->>'staging_id', '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', '')
                       OR (s.literal = 'quarantine.readmitted'
-                          AND replace(btrim(regexp_replace(lower(regexp_replace(s.payload->>'quarantine_id', '^[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^urn:uuid:', ''), '{}'), '-', '')
+                          AND replace(rtrim(regexp_replace(lower(regexp_replace(s.payload->>'quarantine_id', '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', '')
                               = replace(q.quarantine_id::text, '-', ''))
                   )
             )
@@ -221,11 +237,11 @@ WHERE q.tenant_id = %(t)s
                   AND e.card_id = c.card_id
                   AND (
                       replace(e.event_id::text, '-', '') = ANY (ARRAY[
-                          replace(btrim(regexp_replace(lower(regexp_replace(q.staging_row->>'event_id', '^[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^urn:uuid:', ''), '{}'), '-', ''),
-                          replace(btrim(regexp_replace(lower(regexp_replace(q.staging_row->'payload'->>'event_id', '^[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^urn:uuid:', ''), '{}'), '-', '')
+                          replace(rtrim(regexp_replace(lower(regexp_replace(q.staging_row->>'event_id', '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', ''),
+                          replace(rtrim(regexp_replace(lower(regexp_replace(q.staging_row->'payload'->>'event_id', '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', '')
                       ])
                       OR (e.literal = 'quarantine.readmitted'
-                          AND replace(btrim(regexp_replace(lower(regexp_replace(e.payload->>'quarantine_id', '^[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^urn:uuid:', ''), '{}'), '-', '')
+                          AND replace(rtrim(regexp_replace(lower(regexp_replace(e.payload->>'quarantine_id', '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', '')
                               = replace(q.quarantine_id::text, '-', ''))
                   )
             )
@@ -235,9 +251,10 @@ WHERE q.tenant_id = %(t)s
                 WHERE a.tenant_id = %(t)s
                   AND a.card_id = c.card_id
                   AND replace(a.appeal_id::text, '-', '') = ANY (ARRAY[
-                      replace(btrim(regexp_replace(lower(regexp_replace(q.staging_row->>'appeal_id', '^[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^urn:uuid:', ''), '{}'), '-', ''),
-                      replace(btrim(regexp_replace(lower(regexp_replace(q.staging_row->'payload'->>'appeal_id', '^[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^urn:uuid:', ''), '{}'), '-', ''),
-                      replace(btrim(regexp_replace(lower(regexp_replace(q.staging_row->'payload'->'appeal'->>'appeal_id', '^[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\s\u00a0\u0085\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^urn:uuid:', ''), '{}'), '-', '')
+                      replace(rtrim(regexp_replace(lower(regexp_replace(q.staging_row->>'appeal_id', '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', ''),
+                      replace(rtrim(regexp_replace(lower(regexp_replace(q.staging_row->'payload'->>'appeal_id', '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', ''),
+                      replace(rtrim(regexp_replace(lower(regexp_replace(q.staging_row->'payload'->'appeal'->>'appeal_id', '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', ''),
+                      replace(rtrim(regexp_replace(lower(regexp_replace(q.staging_row->'payload'->'provenance'->'contest'->>'appeal_id', '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', '')
                   ])
             )
         )

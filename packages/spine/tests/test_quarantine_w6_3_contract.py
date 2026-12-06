@@ -250,19 +250,29 @@ class QuarantineW63Contract(unittest.TestCase):
                 if "returning reconciled_at" in low and "staging_row" not in low:
                     return [(FIXED_NOW,)]
                 return [(staging_row, created_at, FIXED_NOW, reason)]
+            if "pg_advisory_xact_lock" in low:
+                return [(None,)]
             if "from spine.staging_quarantine" in low:
                 if quarantine_row is None:
                     return []
                 staging_row, created_at, reason, rec_at, rec_by = quarantine_row
                 if "reconciled_at, reconciled_by" in low and "staging_row" not in low:
                     return [(rec_at, rec_by)]
+                if "staging_row->>'source'" in low and "for update" not in low:
+                    row_d = staging_row if isinstance(staging_row, dict) else {}
+                    p_d = row_d.get("payload")
+                    ch = p_d.get("source_channel") if isinstance(p_d, dict) else None
+                    return [(row_d.get("source"), ch)]
                 if "quarantine_id::text" in low:
                     raw_qid = params[1] if isinstance(params, tuple) else params["qid"]
                     canonical = str(uuid.UUID(str(raw_qid)))
                     return [(canonical, staging_row, created_at, reason, rec_at, rec_by)]
                 return [(staging_row, created_at, reason, rec_at, rec_by)]
             if "from spine.cards" in low:
-                return list(linked_cards)
+                return [
+                    (c[0], c[1], c[2] if len(c) > 2 else True)
+                    for c in linked_cards
+                ]
             if low.strip().startswith(("update ", "insert ")):
                 writes.append(sql)
                 return [(FIXED_NOW,)]
@@ -483,7 +493,11 @@ class QuarantineW63Contract(unittest.TestCase):
                         return [(T1,)]
                     if "from spine.operators" in low:
                         return [("ops-lead", OTHER_UUID)]
+                    if "pg_advisory_xact_lock" in low:
+                        return [(None,)]
                     if "from spine.staging_quarantine" in low:
+                        if "staging_row->>'source'" in low and "for update" not in low:
+                            return [(INTAKE_SOURCE, "member_web")]
                         raw = params[1]
                         return [(str(uuid.UUID(str(raw))),
                                  {"source": INTAKE_SOURCE,
@@ -537,7 +551,12 @@ class QuarantineW63Contract(unittest.TestCase):
             ("32_hex", OP_UUID.replace("-", "")),
             ("braced_upper", "{" + OP_UUID.upper() + "}"),
             ("urn_uuid", f"URN:UUID:{OP_UUID.upper()}"),
+            ("braced_urn_uuid", "{" + f"urn:uuid:{OP_UUID}" + "}"),
+            ("bare_uuid_prefix", f"uuid:{OP_UUID}"),
+            ("bare_urn_prefix", f"urn:{OP_UUID}"),
+            ("double_urn_uuid", f"urn:uuid:urn:uuid:{OP_UUID}"),
             ("nbsp_handle", "\u00a0DEAN-RIVERA\u00a0"),
+            ("us_x1f_handle", "\x1fDEAN-RIVERA\x1f"),
         ):
             with self.subTest(form=label):
                 seen_params: list = []
@@ -558,45 +577,87 @@ class QuarantineW63Contract(unittest.TestCase):
                 rs = seen_params[0].get("rs")
                 self.assertIsNotNone(
                     rs, "resolve_operator_refs did not pass candidate ref list")
-                if label == "nbsp_handle":
+                if label in ("nbsp_handle", "us_x1f_handle"):
                     self.assertIn("dean-rivera", rs)
                 else:
                     self.assertIn(OP_UUID.lower(), rs)
 
     def test_sql_normalizes_unicode_whitespace_uuids_and_appeal_id(self):
-        """Side-Kick R1 [P0-1]/[P0-2] contract:
-        - Every SQL trim uses Unicode-aware whitespace stripping (including
-          NBSP U+00A0, tabs, newlines) rather than 1-arg or ASCII-only btrim;
+        """Side-Kick R2 [P0-2]/[P2] contract:
+        - Exact 29 Python `str.isspace()` code points (including U+001C..U+001F
+          and NBSP U+00A0) trimmed identically in Python and SQL;
+        - Strict UUID canonicalizer handles `{urn:uuid:...}`, `uuid:...`,
+          `urn:...`, `urn:uuid:urn:uuid:...`, `{...}`, 32-hex, and rejects
+          `+`/`_` malformed hex identically in Python and SQL;
         - `_OPEN` passes both `seat_refs` and `seat_uuid_hex` (UUID 32-hex
           only — never collapsing hyphens in handles like `dean-rivera`);
-        - `_OPEN` and `_LOCK_LINKED_CARDS_SQL` normalize UUID linkage IDs
-          (including `urn:uuid:`, `{braced}`, 32-hex, NBSP) and
-          `quarantine.readmitted` `payload->>'quarantine_id'` against
-          `replace(...::text, '-', '')` without unsafe `::uuid` casts;
         - Both `_OPEN` and `_extract_quarantine_links` cover
-          `payload->'appeal'->>'appeal_id'`."""
+          `payload.appeal.appeal_id`, `payload.subjects.card` (list),
+          `payload.emergency.{card_id,report_id}`, and
+          `payload.provenance.contest.{appeal_id,report_id}`."""
         import re
 
-        # 1. `uuid_hex_refs` extracts 32-hex UUIDs only, never mangling handles
+        # 1. All 29 Python str.isspace() code points trimmed identically
+        all_ws = [chr(i) for i in range(0x110000) if chr(i).isspace()]
+        self.assertEqual(len(all_ws), 29)
+        for ch in all_ws:
+            self.assertEqual(
+                damper._trim_ws(f"{ch}dean-rivera{ch}"), "dean-rivera",
+                f"U+{ord(ch):04X} was not trimmed by _trim_ws")
+
+        # 2. Strict UUID canonicalizer parity (accepts all 7 forms, rejects +/_)
+        for form in (
+            OP_UUID,
+            OP_UUID.replace("-", ""),
+            "{" + OP_UUID.upper() + "}",
+            "{" + f"urn:uuid:{OP_UUID.upper()}" + "}",
+            f"uuid:{OP_UUID}",
+            f"urn:{OP_UUID}",
+            f"urn:uuid:urn:uuid:{OP_UUID}",
+            f"\x1f\u00a0{{URN:UUID:{OP_UUID.upper()}}}\x1c\u3000",
+        ):
+            self.assertEqual(damper._canonical_uuid(form), OP_UUID.lower(), form)
+        for bad in (
+            "+0000000000004000800000000000001",
+            "0000_000000004000800000000000001",
+            "dean-rivera",
+            "not-a-uuid",
+        ):
+            self.assertIsNone(damper._canonical_uuid(bad), bad)
+
+        # 3. `uuid_hex_refs` extracts 32-hex UUIDs only, never mangling handles
         hex_refs = damper.uuid_hex_refs(["dean-rivera", OP_UUID, "ops-lead"])
         self.assertEqual(hex_refs, [OP_UUID.replace("-", "").lower()])
         self.assertNotIn("deanrivera", hex_refs)
 
-        # 2. `_extract_quarantine_links` covers `payload.appeal.appeal_id`
-        #    and canonicalizes 32-hex / braced / urn:uuid / NBSP values.
+        # 4. `_extract_quarantine_links` covers primary + P2 secondary links
         appeal_uuid = str(uuid.uuid4())
+        subj_card = str(uuid.uuid4())
+        em_card = str(uuid.uuid4())
+        em_report = str(uuid.uuid4())
+        ct_appeal = str(uuid.uuid4())
+        ct_report = str(uuid.uuid4())
         links = damper._extract_quarantine_links({
-            "card_id": f"\u00a0{CARD_ID.replace('-', '')}\u00a0",
+            "card_id": f"\x1f{CARD_ID.replace('-', '')}\u00a0",
             "payload": {
-                "queued_report_id": "{" + OP_UUID.upper() + "}",
-                "appeal": {"appeal_id": f"URN:UUID:{appeal_uuid.upper()}"},
+                "queued_report_id": "{urn:uuid:" + OP_UUID.upper() + "}",
+                "appeal": {"appeal_id": f"uuid:{appeal_uuid.upper()}"},
+                "subjects": {"card": [f"urn:{subj_card}", "not-a-uuid"]},
+                "emergency": {"card_id": em_card, "report_id": em_report},
+                "provenance": {"contest": {"appeal_id": ct_appeal,
+                                           "report_id": ct_report}},
             },
         })
-        self.assertEqual(links["q_card_id"], CARD_ID)
-        self.assertEqual(links["p_queued_report_id"], OP_UUID)
-        self.assertEqual(links["a_appeal_id"], appeal_uuid)
+        self.assertIn(CARD_ID, links["card_ids"])
+        self.assertIn(subj_card, links["card_ids"])
+        self.assertIn(em_card, links["card_ids"])
+        self.assertIn(OP_UUID, links["report_ids"])
+        self.assertIn(em_report, links["report_ids"])
+        self.assertIn(ct_report, links["report_ids"])
+        self.assertIn(appeal_uuid, links["appeal_ids"])
+        self.assertIn(ct_appeal, links["appeal_ids"])
 
-        # 3. `read_quarantine` passes `seat_uuid_hex` alongside `seat_refs`
+        # 5. `read_quarantine` passes `seat_uuid_hex` alongside `seat_refs`
         def read_handler(sql, params):
             low = sql.lower()
             if "spine.current_tenant()" in low:
@@ -613,56 +674,161 @@ class QuarantineW63Contract(unittest.TestCase):
         q_sql, q_params = q_stmts[0]
         self.assertEqual(q_params.get("seat_uuid_hex"),
                          [OP_UUID.replace("-", "").lower()])
+        self.assertIn(r"\u001c-\u001f", q_sql)
+        self.assertIn(r"^(\{|urn:|uuid:)+", q_sql)
         self.assertIn("payload'->'appeal'->>'appeal_id'", q_sql)
+        self.assertIn("payload'->'subjects'->'card'", q_sql)
+        self.assertIn("payload'->'emergency'->>'card_id'", q_sql)
+        self.assertIn("payload'->'emergency'->>'report_id'", q_sql)
+        self.assertIn("payload'->'provenance'->'contest'->>'appeal_id'", q_sql)
+        self.assertIn("payload'->'provenance'->'contest'->>'report_id'", q_sql)
         self.assertIn("replace(q.quarantine_id::text, '-', '')", q_sql)
-        self.assertIn("replace(c.card_id::text, '-', '')", q_sql)
-        self.assertIn("replace(r.report_id::text, '-', '')", q_sql)
-        self.assertIn("replace(s.staging_id::text, '-', '')", q_sql)
-        self.assertIn("replace(e.event_id::text, '-', '')", q_sql)
-        self.assertIn("replace(a.appeal_id::text, '-', '')", q_sql)
-        self.assertIn("urn:uuid:", q_sql)
-        self.assertIn(r"\u00a0", q_sql)
-        # Never cast untrusted JSONB text to ::uuid (22P02 hazard)
-        self.assertNotIn("staging_row->>'card_id')::uuid", q_sql)
 
-        # 4. `_LOCK_LINKED_CARDS_SQL` covers `a_appeal_id` and normalizes
-        #    pre-existing `quarantine.readmitted` `payload->>'quarantine_id'`
+        # 6. `_LOCK_LINKED_CARDS_SQL` uses unified 29-ws + UUID normalizer
         lock_sql = damper._LOCK_LINKED_CARDS_SQL
-        self.assertIn("%(a_appeal_id)s::text", lock_sql)
+        self.assertIn(r"\u001c-\u001f", lock_sql)
+        self.assertIn(r"^(\{|urn:|uuid:)+", lock_sql)
         self.assertIn("replace(%(qid_text)s::text, '-', '')", lock_sql)
-        self.assertIn("urn:uuid:", lock_sql)
-        self.assertIn(r"\u00a0", lock_sql)
+        self.assertIn("is_elevated", lock_sql)
 
-        # 5. `resolve_operator_refs` strips Unicode whitespace (incl. NBSP)
+        # 7. `resolve_operator_refs` uses unified 29-ws regex
         oconn = _RecordingConn(lambda sql, params: [])
         with oconn.cursor() as cur:
             resolve_operator_refs(cur, tenant_id=T1, operator_ref="dean-rivera")
         op_sql = oconn.executed[0][0]
-        self.assertIn(r"\u00a0", op_sql)
+        self.assertIn(r"\u001c-\u001f", op_sql)
 
-        # 6. Zero ASCII-only or 1-arg whitespace btrim() in any W6-3 SQL
+        # 8. Zero `btrim(` calls anywhere in W6-3 SQL (replaced by regex + rtrim)
         for name, sql in (
             ("quarantine_read._OPEN", q_sql),
             ("damper._LOCK_LINKED_CARDS_SQL", lock_sql),
             ("damper.resolve_operator_refs", op_sql),
         ):
             with self.subTest(sql=name):
-                self.assertNotIn(
-                    r"E' \t\n\r\f\v'", sql,
-                    f"{name}: still uses ASCII-only btrim instead of Unicode whitespace trim")
-                # Only outer-brace stripping `btrim(..., '{}')` is allowed
-                for m in re.finditer(r"btrim\(", sql):
-                    depth, idx = 1, m.end()
-                    while idx < len(sql) and depth > 0:
-                        if sql[idx] == "(":
-                            depth += 1
-                        elif sql[idx] == ")":
-                            depth -= 1
-                        idx += 1
-                    call = sql[m.start():idx]
-                    self.assertTrue(
-                        call.endswith(", '{}')"),
-                        f"{name}: unexpected whitespace btrim() call {call!r}")
+                self.assertEqual(
+                    re.findall(r"btrim\(", sql), [],
+                    f"{name}: unexpected btrim() call")
+
+    def test_readmit_acquires_advisory_lock_before_quarantine_and_card_locks(self):
+        """Side-Kick R2 [P0-1]: `readmit_quarantined` must preserve global
+        lock order `advisory_lock(T:channel) -> staging_quarantine FOR UPDATE
+        -> spine.cards FOR UPDATE` to prevent AB-BA deadlocks with
+        `appeal.submit_appeal` and `damper.submit_report`."""
+        qid = str(uuid.uuid4())
+        conn, _ = self._make_readmit_conn(
+            quarantine_row=(
+                {"source": INTAKE_SOURCE, "overflow_id": str(uuid.uuid4()),
+                 "payload": {
+                     "source_channel": "member_web",
+                     "reporter_ref": "r-lock@example.edu",
+                     "verification_tier": "unverified",
+                     "content_text": "Fictional lock order report.",
+                     "provenance": {"source": "member_web", "chain": "direct",
+                                    "time": FIXED_NOW.isoformat()},
+                     "appeal": {"report_id": str(uuid.uuid4())},
+                 }},
+                FIXED_NOW, "undrainable intake_overflow row: ValueError",
+                None, None,
+            ),
+            linked_cards=[(CARD_ID, ["dean-rivera"], True)],
+            operator_rows=[("dean-rivera", OP_UUID)],
+        )
+        with self.assertRaises(LookupError):
+            readmit_quarantined(
+                conn, tenant_id=T1, quarantine_id=qid,
+                operator_ref="dean-rivera", reason="lock order check")
+
+        sqls = [s.lower() for s, _ in conn.executed]
+        adv_idx = next(
+            (i for i, s in enumerate(sqls) if "pg_advisory_xact_lock" in s),
+            None)
+        q_idx = next(
+            (i for i, s in enumerate(sqls)
+             if "from spine.staging_quarantine" in s and "for update" in s),
+            None)
+        c_idx = next(
+            (i for i, s in enumerate(sqls)
+             if "from spine.cards" in s and "for update" in s),
+            None)
+        self.assertIsNotNone(adv_idx, "advisory lock not acquired up front")
+        self.assertIsNotNone(q_idx, "staging_quarantine FOR UPDATE missing")
+        self.assertIsNotNone(c_idx, "spine.cards FOR UPDATE missing")
+        self.assertLess(adv_idx, q_idx,
+                        "advisory lock must precede staging_quarantine FOR UPDATE")
+        self.assertLess(q_idx, c_idx,
+                        "staging_quarantine FOR UPDATE must precede spine.cards FOR UPDATE")
+        self.assertEqual(conn.executed[adv_idx][1], (f"{T1}:member_web",))
+
+    def test_readmit_propagates_implicated_refs_and_elevated_shield_to_new_card(self):
+        """Side-Kick R2 [P1-1]: When a bystander readmits an open intake row
+        linked to an elevated+implicated card, `readmit_quarantined` must
+        propagate the `implicated_refs` union onto `C_new` and set
+        `shield_level = 'elevated'` on `R_new` inside the same transaction."""
+        qid = str(uuid.uuid4())
+        new_card_id = str(uuid.uuid4())
+        new_report_id = str(uuid.uuid4())
+        updates: list[tuple[str, object]] = []
+
+        def handler(sql, params):
+            low = sql.lower()
+            if "spine.current_tenant()" in low:
+                return [(T1,)]
+            if "from spine.operators" in low:
+                return [("ops-lead", OTHER_UUID)]
+            if "pg_advisory_xact_lock" in low:
+                return [(None,)]
+            if "from spine.staging_quarantine" in low:
+                if "staging_row->>'source'" in low and "for update" not in low:
+                    return [(INTAKE_SOURCE, "member_web")]
+                return [(qid,
+                         {"source": INTAKE_SOURCE,
+                          "overflow_id": str(uuid.uuid4()),
+                          "payload": {
+                              "source_channel": "member_web",
+                              "reporter_ref": "r-prop@example.edu",
+                              "verification_tier": "unverified",
+                              "content_text": "Fictional anchored appeal.",
+                              "provenance": {"source": "member_web",
+                                             "chain": "direct",
+                                             "time": FIXED_NOW.isoformat()},
+                              "appeal": {"report_id": str(uuid.uuid4())},
+                          }},
+                         FIXED_NOW,
+                         "undrainable intake_overflow row: ValueError",
+                         None, None)]
+            if "from spine.cards" in low:
+                return [(CARD_ID, ["dean-rivera", "r-okafor"], True)]
+            if low.strip().startswith("update spine.staging_quarantine"):
+                updates.append((sql, params))
+                return [(FIXED_NOW,)]
+            if low.strip().startswith(("update spine.cards", "update spine.reports")):
+                updates.append((sql, params))
+                return []
+            return []
+
+        conn = _RecordingConn(handler, autocommit=True)
+        fake_out = {
+            "disposition": "admitted",
+            "card_id": new_card_id,
+            "report_id": new_report_id,
+        }
+        with mock.patch.object(damper, "submit_report", return_value=fake_out):
+            out = readmit_quarantined(
+                conn, tenant_id=T1, quarantine_id=qid,
+                operator_ref="ops-lead", reason="bystander readmit")
+
+        self.assertEqual(out["card_id"], new_card_id)
+        card_updates = [(s, p) for s, p in updates
+                        if s.lower().strip().startswith("update spine.cards")]
+        report_updates = [(s, p) for s, p in updates
+                          if s.lower().strip().startswith("update spine.reports")]
+        self.assertEqual(len(card_updates), 1,
+                         "implicated_refs were not propagated to C_new")
+        self.assertEqual(set(card_updates[0][1][0]), {"dean-rivera", "r-okafor"})
+        self.assertEqual(card_updates[0][1][1:], (T1, new_card_id))
+        self.assertEqual(len(report_updates), 1,
+                         "shield_level='elevated' was not propagated to R_new")
+        self.assertEqual(report_updates[0][1], (T1, new_report_id))
 
 
 if __name__ == "__main__":
