@@ -2,7 +2,7 @@
 """road/check-fast: the fast checks, one command. What an agent runs before it opens a pull request, and what the
 `fast` job of the required workflow checks.yml runs.
 
-    road/check-fast [--tree DIR] [--base COMMIT] [--history REPO] [--base-tests REPO]
+    road/check-fast [--tree DIR] [--base COMMIT] [--history REPO] [--base-tests REPO] [--local]
 
 DIR is the tree under check (default: the tree this file is in). The change is everything from the merge base of
 COMMIT (default, and the fall-back when COMMIT is no commit here: origin/main) and HEAD up to the files as they
@@ -43,6 +43,25 @@ CAPS = {"AGENTS.md": 80, "CLAUDE.md": 80, "3_Engineering.md": 300, "REVIEW.md": 
 ENTRY = ("AGENTS.md", "CLAUDE.md")
 PII_ROW, PINS_ROW = "pii-lint", "canon-pins"
 CARD = "import sys; sys.path.insert(0, 'evals'); import run_evals; sys.exit(0 if run_evals.run_card_guard() else 1)"
+LOCAL_BANNER = "LOCAL-FAST: skips unchanged road/test_*.py; NOT VALID FOR PRE-PUSH OR REVIEWER PASS RECEIPTS"
+_LOCAL_TRIGGER_DIRS = ("road", ".github", "evals")
+_LOCAL_TRIGGER_FILES = frozenset({"agents.md", "claude.md", "3_engineering.md", "review.md", "operations.md", "approval.md"})
+_LOCAL_ENTRY_NAMES = frozenset({"agents.md", "claude.md"})
+# Longest-first scheduling hints (measured seconds per module, Dec 2026); unknown modules sort by file size.
+ROAD_TEST_WEIGHTS = {
+    "road/test_what_lands.py": 134.0,
+    "road/test_what_lands_attack_c.py": 112.3,
+    "road/test_checks.py": 85.3,
+    "road/test_road.py": 11.5,
+    "road/test_approve_attack_a.py": 3.7,
+    "road/test_approve_attack_a2.py": 3.3,
+    "road/test_approve_attack_c.py": 2.9,
+    "road/test_verify_checkout.py": 2.2,
+    "road/test_what_lands_attack_a.py": 2.1,
+    "road/test_approve_attack_c2.py": 1.3,
+    "road/test_approve_attack_b.py": 1.2,
+    "road/test_verify_reviewer_model.py": 0.6,
+}
 
 
 def printable(words):
@@ -319,10 +338,10 @@ def check_tier(found):
         return "note", "tier.py gave no answer: " + done.stderr.strip()[-200:]
 
 
-def command(tree, words):
+def command(tree, words, env=None):
     """Run one command in the tree. -> (verdict, its last lines when it failed)"""
     try:
-        done = subprocess.run(words, cwd=tree, capture_output=True, text=True, errors="replace")
+        done = subprocess.run(words, cwd=tree, capture_output=True, text=True, errors="replace", env=env)
     except OSError as e:
         return "FAIL", repr(e)
     shown = shlex.join(["python3" if w == sys.executable else w for w in words])[:150]
@@ -330,6 +349,84 @@ def command(tree, words):
         return "ok", shown
     return "FAIL", f"exit {done.returncode}: $ {shown}\n      " + "\n      ".join(
         (done.stdout + done.stderr).strip().splitlines()[-15:])
+
+
+def worker_budgets(cpus=None, env=None):
+    """Compute (road_workers, tests_workers, overlap) bounded by CPU count or CHECK_FAST_WORKERS."""
+    env_map = os.environ if env is None else env
+    override = env_map.get("CHECK_FAST_WORKERS", "").strip()
+    if override:
+        try:
+            budget = int(override)
+        except ValueError as exc:
+            raise ValueError(f"CHECK_FAST_WORKERS must be a positive integer, got {override!r}") from exc
+        if budget < 1:
+            raise ValueError(f"CHECK_FAST_WORKERS must be >= 1, got {budget}")
+    else:
+        budget = max(1, int(cpus if cpus is not None else (os.cpu_count() or 2)))
+    if budget <= 2:
+        return budget, budget, False
+    if budget < 8:
+        road_w = 2
+        return road_w, min(6, max(1, budget - road_w)), True
+    road_w = 4
+    return road_w, min(6, max(1, budget - road_w)), True
+
+
+def schedule_road_tests(tree, modules):
+    """Order road test modules longest-first for worker scheduling while preserving sorted discovery."""
+    def key(name):
+        try:
+            size = os.path.getsize(os.path.join(tree, name))
+        except OSError:
+            size = 0
+        return (-ROAD_TEST_WEIGHTS.get(name, 0.0), -size, name)
+    return sorted(modules, key=key)
+
+
+def run_road_tests(tree, modules, workers=1, env=None):
+    """Run every discovered road/test_*.py module (up to `workers` concurrently) and return results in `modules` order."""
+    if not modules:
+        return []
+    worker_env = dict(os.environ if env is None else env, CHECK_FAST_WORKERS="1")
+
+    def run_one(name):
+        started = time.monotonic()
+        try:
+            verdict, words = command(tree, [sys.executable, name], env=worker_env)
+        except Exception as exc:
+            verdict, words = "FAIL", f"{type(exc).__name__}: {exc}"
+        return name, verdict, words, time.monotonic() - started
+
+    order = schedule_road_tests(tree, modules)
+    max_workers = max(1, min(workers, len(order)))
+    if max_workers == 1:
+        by_name = {name: run_one(name)[1:] for name in order}
+    else:
+        with concurrent.futures.ThreadPoolExecutor(max_workers) as pool:
+            done = list(pool.map(run_one, order))
+        by_name = {name: (verdict, words, elapsed) for name, verdict, words, elapsed in done}
+    return [(name, *by_name[name]) for name in modules]
+
+
+def _triggers_road_tests(changes):
+    """True when any changed path touches road/, .github/, evals/, law/entry/review/approval files, or law mark tests."""
+    for _status, path in changes:
+        normed = tier._norm(path) or path
+        try:
+            folded = tier.fold(normed)
+        except tier.PortableNameError:
+            return True
+        base = folded.rsplit("/", 1)[-1]
+        if folded in _LOCAL_TRIGGER_FILES or base in _LOCAL_ENTRY_NAMES:
+            return True
+        if base.startswith(("agents.", "claude.")) and base.endswith(".md"):
+            return True
+        if folded.startswith("packages/spine/tests/test_marks_law_"):
+            return True
+        if any(folded == d or folded.startswith(d + "/") for d in _LOCAL_TRIGGER_DIRS):
+            return True
+    return False
 
 
 def tests(tree, modules, workers):
@@ -350,18 +447,27 @@ def main(argv=None):
     ap.add_argument("--tree", default=os.path.dirname(HERE)); ap.add_argument("--base", default="origin/main")
     ap.add_argument("--history")
     ap.add_argument("--base-tests")
+    ap.add_argument("--local", action="store_true")
     a = ap.parse_args(argv)
+    if a.local and (os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS")):
+        print("check-fast: --local is forbidden in CI", file=sys.stderr)
+        return 2
     tree, began, failed = os.path.abspath(a.tree), time.monotonic(), 0
+    if a.local:
+        print(LOCAL_BANNER, flush=True)
+
+    def emit(name, verdict, words, elapsed):
+        nonlocal failed
+        failed += verdict == "FAIL"
+        print(f"{verdict:<4} {elapsed:6.1f}s  {name}: {printable(words)}", flush=True)
 
     def line(name, check, started=None):
-        nonlocal failed
         started = started or time.monotonic()
         try:
             verdict, words = check()
         except Exception as e:  # a check that cannot run has not passed
             verdict, words = "FAIL", f"{type(e).__name__}: {e}"
-        failed += verdict == "FAIL"
-        print(f"{verdict:<4} {time.monotonic() - started:6.1f}s  {name}: {printable(words)}", flush=True)
+        emit(name, verdict, words, time.monotonic() - started)
 
     try:
         found = change(tree, a.base, a.history)
@@ -379,14 +485,28 @@ def main(argv=None):
     lean = suite.no_database(tree)
     pii = [m for label, cmd in rows["checks"] if label == PII_ROW for m in suite.row_modules(cmd) if m in lean]
     pins = [shlex.split(cmd) for label, cmd in rows["gates"] if label == PINS_ROW]
-    with concurrent.futures.ThreadPoolExecutor(1) as pool:  # the tests run while the short checks do
+    try:
+        road_workers, tests_workers, overlap = worker_budgets()
+    except ValueError as exc:
+        print(f"check-fast: {exc}", file=sys.stderr)
+        return 2
+    skip_road = a.local and not _triggers_road_tests(found[1])
+    road_modules = [] if skip_road else road_tests(tree)
+    test_modules = [m for m in lean if m not in pii]
+
+    with concurrent.futures.ThreadPoolExecutor(2 if overlap else 1) as pool:
         tests_began = time.monotonic()
-        running = pool.submit(tests, tree, [m for m in lean if m not in pii], os.cpu_count() or 2)
+        running_tests = pool.submit(tests, tree, test_modules, tests_workers) if overlap else None
+        running_road = pool.submit(run_road_tests, tree, road_modules, road_workers) if (overlap and not skip_road) else None
         line("tier", lambda: check_tier(found))
         line("scan", lambda: check_scan(tree, found, a.history, names))
         line("expected failures", lambda: check_expected_failures(tree, found, a.history, a.base_tests))
-        for name in road_tests(tree):
-            line(name, lambda name=name: command(tree, [sys.executable, name]))
+        if skip_road:
+            line("road tests", lambda: ("note", f"skipped under --local ({LOCAL_BANNER})"))
+        else:
+            road_results = running_road.result() if running_road is not None else run_road_tests(tree, road_modules, road_workers)
+            for name, verdict, words, elapsed in road_results:
+                emit(name, verdict, words, elapsed)
         line("card", lambda: command(tree, [sys.executable, "-c", CARD]))
         line("pins", lambda: command(tree, pins[0]) if pins else ("FAIL", f"the oracle has no row {PINS_ROW}"))
         line("pii-lint", lambda: command(tree, [sys.executable, "-m", "unittest", *(f"{suite.PKG}.{m}" for m in pii)])
@@ -395,7 +515,10 @@ def main(argv=None):
         line("size caps", lambda: check_caps(tree, start, a.history))
         line("code owners", lambda: check_owners(tree))
         line("dependency locks", lambda: dependencies.check_locks(tree))
-        line("tests", running.result, tests_began)
+        if running_tests is not None:
+            line("tests", running_tests.result, tests_began)
+        else:
+            line("tests", lambda: tests(tree, test_modules, tests_workers))
     print(f"check-fast: {'FAIL' if failed else 'PASS'} in {time.monotonic() - began:.0f} s ({failed} failed)")
     return 1 if failed else 0
 
