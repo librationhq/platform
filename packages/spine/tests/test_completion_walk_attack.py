@@ -323,6 +323,74 @@ export function S() {
             ("GET", "/api/console/cards/{}/export"),
         ])
 
+    def test_R1_end_tag_smuggling_rejected(self):
+        base = door.refused_page()
+        vectors = {
+            "</p HER_STATUS>": base.replace("</p>", "</p status-routed>", 1),
+            "</h1 data-x>": base.replace("</h1>", '</h1 data-x="status-routed">'),
+            "</title LEAK>": base.replace("</title>", "</title status-routed>"),
+            "</html LEAK>": base.replace("</html>", "</html status-routed>"),
+        }
+        for label, html in vectors.items():
+            with self.subTest(vector=label):
+                self.assertFalse(
+                    self._refused_clean(html),
+                    f"R1 audit accepted end-tag smuggling ({label})")
+
+    def test_0s_for_loop_and_catch_shadowing_on_holds(self):
+        holds = (case.REPO / "web" / "src" / "console" / "Holds.tsx").read_text(
+            encoding="utf-8")
+        old = "url={`/api/console/cards/${cardId}/handoff-confirmed`}"
+        cases = {
+            "for-of braced": (
+                "function CopyText({ url }: { url: string }) {\n"
+                "  for (const url of ['/api/health']) { post(url, {}, '', (r) => r) }\n"
+                "  return <span>{url}</span>\n}\n"
+            ),
+            "for-of braceless": (
+                "function CopyText({ url }: { url: string }) {\n"
+                "  for (const url of ['/api/health']) post(url, {}, '', (r) => r)\n"
+                "  return <span>{url}</span>\n}\n"
+            ),
+            "for-in": (
+                "function CopyText({ url }: { url: string }) {\n"
+                "  for (let url in obj) { post(url, {}, '', (r) => r) }\n"
+                "  return <span>{url}</span>\n}\n"
+            ),
+            "catch param": (
+                "function CopyText({ url }: { url: string }) {\n"
+                "  try { work() } catch (url) { post(url, {}, '', (r) => r) }\n"
+                "  return <span>{url}</span>\n}\n"
+            ),
+        }
+        for label, comp in cases.items():
+            with self.subTest(case=label):
+                mutated = holds.replace(
+                    old, "url={`/api/console/cards/${cardId}/contact-attempted`}")
+                mutated = mutated.replace(
+                    "function OverlayRow(", comp + "function OverlayRow(", 1)
+                mutated = mutated.replace(
+                    "<ReleaseAct",
+                    "<CopyText url={`/api/console/cards/${cardId}/handoff-confirmed`} />"
+                    "\n          <ReleaseAct", 1)
+                self.assertNotIn(
+                    ("POST", "/api/console/cards/{}/handoff-confirmed"),
+                    case.screen_calls(mutated))
+
+    def test_0s_method_after_backtick_and_quoted_key(self):
+        sample = (
+            "fetch('/api/a', { method: `DELETE` })\n"
+            'fetch("/api/b", { "method": "DELETE" })\n'
+            "fetch('/api/c', { 'method': `PATCH` })\n"
+            "fetch('/api/d', { method: `${dyn}` })\n"
+        )
+        self.assertEqual(case.screen_calls(sample), [
+            ("DELETE", "/api/a"),
+            ("DELETE", "/api/b"),
+            ("PATCH", "/api/c"),
+            ("GET", "/api/d"),
+        ])
+
 
 if __name__ == "__main__":
     unittest.main()

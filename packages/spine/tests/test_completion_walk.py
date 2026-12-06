@@ -415,6 +415,10 @@ def parse_refused_page(html):
     reader = _RefusedPage()
     reader.feed(html)
     reader.close()
+    for m in re.finditer(r"</([^>]*)>", html):
+        if not re.fullmatch(r"[A-Za-z0-9]+", m.group(1)):
+            reader.forbidden.append(
+                f"malformed closing tag </{m.group(1)[:40]}>")
     return reader
 
 

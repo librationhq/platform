@@ -1256,16 +1256,22 @@ def screen_calls(text):
         if opt_end < 0 or opt_end > j:
             return "GET"
         # Scan top-level properties of the options object (brace depth 0
-        # inside `{ ... }`) for `method: '...'`
+        # inside `{ ... }`) for `method: '...'` / `"method": "..."` / `` `...` ``
         inner_masked = masked[opt_start + 1:opt_end]
         for entry_pos, entry in _top_level_entries(inner_masked):
-            mm = re.match(r"\s*method\s*:\s*(['\"])", entry)
+            raw_entry = code[opt_start + 1 + entry_pos:
+                             opt_start + 1 + entry_pos + len(entry)]
+            mm = re.match(r"""\s*(?:method|(['"])method\1)\s*:\s*(['"`])""",
+                          raw_entry)
             if mm:
-                q_abs = opt_start + 1 + entry_pos + mm.start(1)
+                q_abs = opt_start + 1 + entry_pos + mm.start(2)
                 q_ch = code[q_abs]
                 q_end = code.find(q_ch, q_abs + 1, opt_end)
                 if q_end > q_abs:
-                    val = code[q_abs + 1:q_end].strip()
+                    raw_val = code[q_abs + 1:q_end]
+                    if q_ch == "`" and "${" in raw_val:
+                        continue
+                    val = raw_val.strip()
                     if re.fullmatch(r"[A-Z]+", val):
                         return val
         return "GET"
@@ -1307,6 +1313,21 @@ def screen_calls(text):
         func_scope_by_span[(b, e)] = sid
 
     # Add `{ ... }` statement block scopes that contain `const|let|var`
+    block_scope_by_span = {}
+
+    def ensure_block_scope(b, e, extra_locals=()):
+        if (b, e) in func_scope_by_span:
+            scopes[func_scope_by_span[(b, e)]]["locals"] |= set(extra_locals)
+            return
+        if (b, e) in block_scope_by_span:
+            scopes[block_scope_by_span[(b, e)]]["locals"] |= set(extra_locals)
+            return
+        sid = len(scopes)
+        scopes.append({"start": b, "end": e, "kind": "block",
+                       "params": set(), "locals": set(extra_locals),
+                       "decls": []})
+        block_scope_by_span[(b, e)] = sid
+
     brace_stack = []
     for idx, ch in enumerate(masked):
         if ch == "{":
@@ -1316,8 +1337,85 @@ def screen_calls(text):
             if (b, idx) in func_scope_by_span:
                 continue
             if re.search(r"\b(?:const|let|var)\b", masked[b + 1:idx]):
-                scopes.append({"start": b, "end": idx, "kind": "block",
-                               "params": set(), "locals": set(), "decls": []})
+                ensure_block_scope(b, idx)
+
+    # Add `for (const|let|var ...)` loop scopes (braced or braceless body)
+    n_masked = len(masked)
+    for m in re.finditer(r"\bfor\s*(?:await\s+)?\(", masked):
+        hclose = _matching(masked, m.end() - 1, "(", ")")
+        if hclose < 0:
+            continue
+        header = masked[m.end():hclose]
+        dm = re.match(r"\s*(?:const|let|var)\s+", header)
+        if not dm:
+            continue
+        hpos = dm.end()
+        while hpos < len(header) and header[hpos] in " \t\r\n":
+            hpos += 1
+        if hpos >= len(header):
+            continue
+        if header[hpos] == "{":
+            pend = _matching(header, hpos, "{", "}")
+            pat = header[hpos:pend + 1] if pend >= 0 else ""
+        elif header[hpos] == "[":
+            pend = _matching(header, hpos, "[", "]")
+            pat = header[hpos:pend + 1] if pend >= 0 else ""
+        else:
+            im = re.match(r"([A-Za-z_]\w*)\b", header[hpos:])
+            pat = im.group(1) if im else ""
+        loop_vars = _binding_names(pat)
+        if not loop_vars:
+            continue
+        bstart = hclose + 1
+        while bstart < n_masked and masked[bstart] in " \t\r\n":
+            bstart += 1
+        if bstart >= n_masked:
+            continue
+        if masked[bstart] == "{":
+            bend = _matching(masked, bstart, "{", "}")
+            if bend >= 0:
+                ensure_block_scope(bstart, bend, loop_vars)
+        else:
+            # Braceless single-statement loop body
+            p = b = k = 0
+            bend = bstart
+            while bend < n_masked:
+                ch = masked[bend]
+                if ch == "(":
+                    p += 1
+                elif ch == ")":
+                    p = max(0, p - 1)
+                elif ch == "{":
+                    b += 1
+                elif ch == "}":
+                    if b == 0:
+                        break
+                    b -= 1
+                elif ch == "[":
+                    k += 1
+                elif ch == "]":
+                    k = max(0, k - 1)
+                elif p == 0 and b == 0 and k == 0 and ch in ";\n":
+                    break
+                bend += 1
+            if bend > bstart:
+                ensure_block_scope(bstart, bend, loop_vars)
+
+    # Add `catch (param) { ... }` block scopes
+    for m in re.finditer(r"\bcatch\s*\(", masked):
+        pclose = _matching(masked, m.end() - 1, "(", ")")
+        if pclose < 0:
+            continue
+        catch_vars = _param_names(masked[m.end():pclose])
+        if not catch_vars:
+            continue
+        bstart = pclose + 1
+        while bstart < n_masked and masked[bstart] in " \t\r\n":
+            bstart += 1
+        if bstart < n_masked and masked[bstart] == "{":
+            bend = _matching(masked, bstart, "{", "}")
+            if bend >= 0:
+                ensure_block_scope(bstart, bend, catch_vars)
 
     # Compute parent / children links iteratively (smallest enclosing span)
     n_scopes = len(scopes)
