@@ -65,7 +65,7 @@ from packages.spine.api.session import (
     WitnessedOperator, _conn, require_operator)
 from packages.spine.page_delivery import (
     ManualFallbackRefused, record_manual_fallback as record)
-from packages.spine.paging import PageImplicatedRefused
+from packages.spine.paging import PageImplicatedRefused, seat_is_implicated
 from packages.spine.notify.twilio_shape import is_dialable_fictional_number
 from packages.spine.pii import ALLOWED_PHONE, addresses_a_person
 from packages.spine.reasons import has_visible_character
@@ -257,10 +257,14 @@ def manual_required(operator: WitnessedOperator = Depends(require_operator)):
         assert_session_tenant(cur, tenant_id)
         # DRAFT fixed clock: a missed worker beat cannot hide an already
         # owed human path; the stored backup deadline is its due time.
+        # W6-3: fetch `implicated_refs` in the same tenant-scoped read and
+        # filter with `paging.seat_is_implicated` in Python (parity across
+        # all Unicode whitespace & casefold with `dispatch_read.py`), without
+        # exposing `implicated_refs` in the JSON payload.
         cur.execute(
             "SELECT d.page_id::text, p.subject_kind, d.escalated_at, "
             "       COALESCE(d.manual_required_at, d.backup_deadline), "
-            "       d.sealed_cascade "
+            "       d.sealed_cascade, c.implicated_refs "
             "FROM spine.page_deliveries d "
             "JOIN spine.pages p ON p.tenant_id = d.tenant_id "
             "  AND p.page_id = d.page_id "
@@ -271,27 +275,23 @@ def manual_required(operator: WitnessedOperator = Depends(require_operator)):
             "       (d.phase = 'backup' "
             "        AND d.backup_deadline <= clock_timestamp())) "
             "  AND p.acked_at IS NULL "
-            "  AND NOT ("
-            "    c.implicated_refs IS NOT NULL "
-            "    AND lower(btrim(%s, E' \\t\\r\\n\\f\\v\\u00a0')) <> '' "
-            "    AND EXISTS ("
-            "      SELECT 1 FROM unnest(c.implicated_refs) ir(ref) "
-            "      WHERE lower(btrim(ir.ref, E' \\t\\r\\n\\f\\v\\u00a0')) "
-            "            = lower(btrim(%s, E' \\t\\r\\n\\f\\v\\u00a0'))"
-            "    )"
-            "  ) "
             "  AND NOT EXISTS (SELECT 1 FROM spine.page_manual_fallbacks f "
             "    WHERE f.tenant_id = %s AND f.page_id = d.page_id) "
             "ORDER BY COALESCE(d.manual_required_at, d.backup_deadline), "
             "d.page_id",
-            (tenant_id, tenant_id, tenant_id,
-             operator.handle, operator.handle, tenant_id))
-        pages = [{"page_id": page_id, "subject_kind": kind,
-                  "escalated_at": escalated.isoformat(),
-                  "manual_required_at": manual.isoformat(),
-                  "cascade": cascade}
-                 for page_id, kind, escalated, manual, cascade
-                 in cur.fetchall()]
+            (tenant_id, tenant_id, tenant_id, tenant_id))
+        pages = []
+        for row in cur.fetchall():
+            page_id, kind, escalated, manual, cascade = row[:5]
+            implicated_refs = row[5] if len(row) > 5 else None
+            if seat_is_implicated(operator.handle, implicated_refs):
+                continue
+            pages.append({
+                "page_id": page_id, "subject_kind": kind,
+                "escalated_at": escalated.isoformat(),
+                "manual_required_at": manual.isoformat(),
+                "cascade": cascade,
+            })
     return {"pages": pages, "prompt": MANUAL_PATH_PROMPT}
 
 
@@ -304,23 +304,14 @@ def record_manual_fallback(
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             cur.execute(
-                "SELECT 1 "
+                "SELECT c.implicated_refs "
                 "FROM spine.pages p "
                 "LEFT JOIN spine.cards c ON c.tenant_id = %s "
                 "  AND c.card_id = p.card_id "
-                "WHERE p.tenant_id = %s AND p.page_id = %s "
-                "  AND NOT ("
-                "    c.implicated_refs IS NOT NULL "
-                "    AND lower(btrim(%s, E' \\t\\r\\n\\f\\v\\u00a0')) <> '' "
-                "    AND EXISTS ("
-                "      SELECT 1 FROM unnest(c.implicated_refs) ir(ref) "
-                "      WHERE lower(btrim(ir.ref, E' \\t\\r\\n\\f\\v\\u00a0')) "
-                "            = lower(btrim(%s, E' \\t\\r\\n\\f\\v\\u00a0'))"
-                "    )"
-                "  )",
-                (tenant_id, tenant_id, str(page_id),
-                 operator.handle, operator.handle))
-            if cur.fetchone() is None:
+                "WHERE p.tenant_id = %s AND p.page_id = %s",
+                (tenant_id, tenant_id, str(page_id)))
+            row = cur.fetchone()
+            if row is None or seat_is_implicated(operator.handle, row[0]):
                 raise HTTPException(404, detail=_FLAT_MISS_PAGE)
         try:
             record(conn, tenant_id=tenant_id, page_id=str(page_id),

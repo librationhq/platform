@@ -12,6 +12,7 @@ fictional seat handles.
 """
 from __future__ import annotations
 
+import json
 import os
 import pathlib
 import sys
@@ -32,7 +33,7 @@ from packages.spine.api.console_api import (  # noqa: E402
     PAGE_NOT_ADDRESSED_TO_THIS_SEAT,
     _FLAT_MISS_PAGE,
 )
-from packages.spine.escalation import sweep_stale  # noqa: E402
+from packages.spine.escalation import APPEAL_KIND, sweep_stale  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 
@@ -44,6 +45,8 @@ DESK = "w63-desk-lead"
 PRIMARY = "w63-oncall-primary"
 BACKUP = "w63-oncall-backup"
 OTHER = "w63-unrelated-seat"
+THIRD = "w63-third-seat"
+SHIELD = "w63-shield-seat"
 
 EP_PRIMARY = "+12025550131"
 EP_BACKUP = "+12025550132"
@@ -80,12 +83,16 @@ class LivePgPagingW63(unittest.TestCase):
             (t, "w63-" + t[:8]))
         self.owner.execute("SELECT set_config('app.tenant_id', %s, false)",
                            (t,))
-        for handle in (DESK, PRIMARY, BACKUP, OTHER):
+        for handle in (DESK, PRIMARY, BACKUP, OTHER, THIRD, SHIELD):
             self.owner.execute(
                 "INSERT INTO spine.operators (tenant_id, handle, "
                 "display_name, password_hash) VALUES (%s, %s, %s, "
                 "crypt(%s, gen_salt('bf')))",
                 (t, handle, f"Seat {handle}", PW))
+        self.owner.execute(
+            "INSERT INTO spine.operator_roles (tenant_id, handle, role, "
+            "zone, granted_by) VALUES (%s, %s, 'shield_officer', NULL, %s)",
+            (t, SHIELD, DESK))
         machine = psycopg.connect(APP_DSN, autocommit=True)
         self.addCleanup(machine.close)
         machine.execute("SELECT set_config('app.tenant_id', %s, false)", (t,))
@@ -363,6 +370,401 @@ class LivePgPagingW63(unittest.TestCase):
                          (403, {"detail": PAGE_NOT_ADDRESSED_TO_THIS_SEAT}))
         self.assertEqual((r200.status_code, r200.json()),
                          (200, {"page_id": page_id, "acknowledged_by": PRIMARY}))
+
+        self._assert_folds_clean(t)
+
+    def _seed_appeal_page(self, tenant: str, *, contact_ref: str,
+                          implicated_refs=None, contested_seats=(),
+                          manual_required: bool = False) -> tuple[str, str, str]:
+        """Create a card, optional contesting human acts strictly before the
+        appeal, an anchored appeal (`concerns ? 'report_id'`), and an
+        `appeal_unanswered` page row."""
+        card = self._aged_card(tenant, implicated_refs=implicated_refs,
+                               elevated=False)
+        for seat in contested_seats:
+            self.owner.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                "literal, payload, created_at) VALUES (%s, %s, "
+                "'notice.approved', %s, now() - interval '10 minutes')",
+                (tenant, card, json.dumps({
+                    "notice_id": str(uuid.uuid4()),
+                    "_actor": {"type": "human", "ref": seat},
+                })))
+        aid = str(self.owner.execute(
+            "INSERT INTO spine.appeals (tenant_id, card_id, opened_by, "
+            "concerns, state, routed_to) VALUES (%s, %s, 'member', %s, "
+            "'opened', NULL) RETURNING appeal_id",
+            (tenant, card, json.dumps({
+                "report_id": str(uuid.uuid4()),
+                "words": "Fictional W6-3 appeal contest",
+            }))).fetchone()[0])
+        pid = str(self.owner.execute(
+            "INSERT INTO spine.pages (tenant_id, subject_kind, subject_id, "
+            "card_id, contact_ref, channel, ack_deadline) VALUES (%s, %s, %s, "
+            "%s, %s, 'seam', now() + interval '30 minutes') RETURNING page_id",
+            (tenant, APPEAL_KIND, aid, card, contact_ref)).fetchone()[0])
+        if manual_required:
+            self.owner.execute(
+                "INSERT INTO spine.page_deliveries (tenant_id, page_id, "
+                "sealed_cascade, phase, escalated_at, manual_required_at) "
+                "VALUES (%s, %s, 'none_configured', 'manual_required', "
+                "now(), now())",
+                (tenant, pid))
+        return card, aid, pid
+
+    def test_p1_1_manual_fallback_reached_enables_ack_for_desk_and_reached_ref(self):
+        t, machine, client = self._campus()
+        self._set_roster(t, client,
+                         primary=(PRIMARY, EP_PRIMARY),
+                         backup=(BACKUP, EP_BACKUP))
+
+        def _make_all_imp_page() -> str:
+            c = self._aged_card(t, implicated_refs=[PRIMARY, BACKUP])
+            sweep_stale(machine, tenant_id=t)
+            paging.sweep_pages(machine, tenant_id=t, window_at=AFTER_HOURS)
+            return str(self.owner.execute(
+                "SELECT page_id::text FROM spine.pages "
+                "WHERE tenant_id = %s AND card_id = %s",
+                (t, c)).fetchone()[0])
+
+        # Page 1: before fallback -> 403 for DESK/OTHER, 404 for PRIMARY;
+        # after outcome='reached' -> 403 THIRD, 404 PRIMARY, 200 OTHER.
+        p1 = _make_all_imp_page()
+        with self._at(t):
+            for seat, code in ((DESK, 403), (OTHER, 403), (PRIMARY, 404)):
+                self._sign_in(client, seat)
+                r = client.post(f"/api/console/pages/{p1}/acknowledge", json={})
+                self.assertEqual(r.status_code, code, (seat, r.text))
+
+            self._sign_in(client, DESK)
+            r_fb = client.post(
+                f"/api/console/pages/{p1}/manual-fallback",
+                json={"outcome": "reached", "reached_ref": OTHER})
+            self.assertEqual(r_fb.status_code, 200, r_fb.text)
+
+            self._sign_in(client, THIRD)
+            r_third = client.post(f"/api/console/pages/{p1}/acknowledge", json={})
+            self.assertEqual((r_third.status_code, r_third.json()),
+                             (403, {"detail": PAGE_NOT_ADDRESSED_TO_THIS_SEAT}))
+
+            self._sign_in(client, PRIMARY)
+            r_imp = client.post(f"/api/console/pages/{p1}/acknowledge", json={})
+            self.assertEqual((r_imp.status_code, r_imp.json()),
+                             (404, {"detail": _FLAT_MISS_PAGE}))
+
+            self._sign_in(client, OTHER)
+            r_other = client.post(f"/api/console/pages/{p1}/acknowledge", json={})
+            self.assertEqual((r_other.status_code, r_other.json()),
+                             (200, {"page_id": p1, "acknowledged_by": OTHER}))
+
+        # Page 2: actor_ref DESK acknowledges -> 200 OK
+        p2 = _make_all_imp_page()
+        with self._at(t):
+            self._sign_in(client, DESK)
+            self.assertEqual(
+                client.post(
+                    f"/api/console/pages/{p2}/manual-fallback",
+                    json={"outcome": "reached", "reached_ref": OTHER},
+                ).status_code, 200)
+            r_desk = client.post(f"/api/console/pages/{p2}/acknowledge", json={})
+            self.assertEqual((r_desk.status_code, r_desk.json()),
+                             (200, {"page_id": p2, "acknowledged_by": DESK}))
+
+        # Pages 3 & 4: non-reached outcomes ('attempted', 'unreachable') -> 403
+        for outcome in ("attempted", "unreachable"):
+            px = _make_all_imp_page()
+            with self._at(t):
+                self._sign_in(client, DESK)
+                self.assertEqual(
+                    client.post(
+                        f"/api/console/pages/{px}/manual-fallback",
+                        json={"outcome": outcome},
+                    ).status_code, 200)
+                r_non = client.post(f"/api/console/pages/{px}/acknowledge", json={})
+                self.assertEqual((r_non.status_code, r_non.json()),
+                                 (403, {"detail": PAGE_NOT_ADDRESSED_TO_THIS_SEAT}),
+                                 outcome)
+
+        # Page 5: appeal page where reached_ref is contested -> 403; shield -> 403; DESK -> 200
+        _c_ap, _aid_ap, p_ap = self._seed_appeal_page(
+            t, contact_ref=paging.MANUAL_REQUIRED_CONTACT,
+            implicated_refs=[PRIMARY, BACKUP],
+            contested_seats=(OTHER,), manual_required=True)
+        with self._at(t):
+            self._sign_in(client, DESK)
+            self.assertEqual(
+                client.post(
+                    f"/api/console/pages/{p_ap}/manual-fallback",
+                    json={"outcome": "reached", "reached_ref": OTHER},
+                ).status_code, 200)
+            self._sign_in(client, OTHER)
+            r_con = client.post(f"/api/console/pages/{p_ap}/acknowledge", json={})
+            self.assertEqual((r_con.status_code, r_con.json()),
+                             (403, {"detail": PAGE_NOT_ADDRESSED_TO_THIS_SEAT}))
+            self._sign_in(client, SHIELD)
+            r_sh = client.post(f"/api/console/pages/{p_ap}/acknowledge", json={})
+            self.assertEqual((r_sh.status_code, r_sh.json()),
+                             (403, {"detail": PAGE_NOT_ADDRESSED_TO_THIS_SEAT}))
+            self._sign_in(client, DESK)
+            r_ap_ok = client.post(f"/api/console/pages/{p_ap}/acknowledge", json={})
+            self.assertEqual((r_ap_ok.status_code, r_ap_ok.json()),
+                             (200, {"page_id": p_ap, "acknowledged_by": DESK}))
+
+        self._assert_folds_clean(t)
+
+    def test_p1_2_appeal_w63_delivery_paths_2a_2b_2c(self):
+        # 2a: eligible non-implicated primary + implicated backup + contact_ref == backup
+        with self.subTest(case="2a_eligible_primary_implicated_backup"):
+            t, machine, client = self._campus()
+            self._set_roster(t, client,
+                             primary=(PRIMARY, EP_PRIMARY),
+                             backup=(BACKUP, EP_BACKUP))
+            _c, _aid, pid = self._seed_appeal_page(
+                t, contact_ref=BACKUP, implicated_refs=[BACKUP])
+            wire = _FakeWire()
+            out = page_delivery.beat(machine, tenant_id=t, wire=wire)
+            self.assertEqual((out["sent"], out["accepted"], out["manual"]),
+                             (1, 1, 0), out)
+            self.assertEqual([ep for ep, _b, _c in wire.sent], [EP_PRIMARY])
+            self.assertEqual(
+                self.owner.execute(
+                    "SELECT phase FROM spine.page_deliveries "
+                    "WHERE tenant_id = %s AND page_id = %s",
+                    (t, pid)).fetchall(),
+                [])
+            self._assert_folds_clean(t)
+
+        # 2b: contested primary (not implicated) + implicated backup (not contested)
+        with self.subTest(case="2b_contested_primary_implicated_backup"):
+            t, machine, client = self._campus()
+            self._set_roster(t, client,
+                             primary=(PRIMARY, EP_PRIMARY),
+                             backup=(BACKUP, EP_BACKUP))
+            _c, _aid, pid = self._seed_appeal_page(
+                t, contact_ref=BACKUP,
+                implicated_refs=[BACKUP], contested_seats=(PRIMARY,))
+            wire = _FakeWire()
+            out = page_delivery.beat(machine, tenant_id=t, wire=wire)
+            self.assertEqual((out["sent"], out["manual"]), (0, 1), out)
+            self.assertEqual(wire.sent, [])
+            self.assertEqual(
+                self.owner.execute(
+                    "SELECT phase, roster_revision FROM spine.page_deliveries "
+                    "WHERE tenant_id = %s AND page_id = %s",
+                    (t, pid)).fetchall(),
+                [("manual_required", None)])
+            # Direct UPSERT path (no existing page_deliveries row)
+            _c2, _aid2, pid2 = self._seed_appeal_page(
+                t, contact_ref=BACKUP,
+                implicated_refs=[BACKUP], contested_seats=(PRIMARY,))
+            with machine.transaction(), machine.cursor() as cur:
+                page_delivery._card_implicated_for_page(
+                    cur, t, pid2, lock_share=True)
+                page_delivery._lock_page(cur, t, pid2)
+                moved = page_delivery._advance_implicated_locked(
+                    cur, t, pid2, "backup", (BACKUP,))
+                self.assertEqual(moved, "manual")
+                moved_again = page_delivery._advance_implicated_locked(
+                    cur, t, pid2, "backup", (BACKUP,))
+                self.assertIsNone(moved_again)
+            self.assertEqual(
+                self.owner.execute(
+                    "SELECT phase, roster_revision FROM spine.page_deliveries "
+                    "WHERE tenant_id = %s AND page_id = %s",
+                    (t, pid2)).fetchall(),
+                [("manual_required", None)])
+            self._assert_folds_clean(t)
+
+        # 2c: implicated primary + contested / shield / inactive backup
+        for kind, backup_seat in (("contested", BACKUP),
+                                  ("shield", SHIELD),
+                                  ("inactive", BACKUP)):
+            with self.subTest(case=f"2c_implicated_primary_{kind}_backup"):
+                t, machine, client = self._campus()
+                self._set_roster(t, client,
+                                 primary=(PRIMARY, EP_PRIMARY),
+                                 backup=(backup_seat, EP_BACKUP))
+                if kind == "inactive":
+                    self.owner.execute(
+                        "UPDATE spine.operators SET active = false "
+                        "WHERE tenant_id = %s AND handle = %s",
+                        (t, backup_seat))
+                _c, _aid, pid = self._seed_appeal_page(
+                    t, contact_ref=DESK,
+                    implicated_refs=[PRIMARY],
+                    contested_seats=(backup_seat,) if kind == "contested" else ())
+                wire = _FakeWire()
+                out = page_delivery.beat(machine, tenant_id=t, wire=wire)
+                self.assertEqual((out["escalated"], out["manual"], out["sent"]),
+                                 (0, 1, 0), (kind, out))
+                self.assertEqual(wire.sent, [])
+                self.assertEqual(
+                    self.owner.execute(
+                        "SELECT phase, roster_revision FROM spine.page_deliveries "
+                        "WHERE tenant_id = %s AND page_id = %s",
+                        (t, pid)).fetchall(),
+                    [("manual_required", None)])
+                self._assert_folds_clean(t)
+
+    def test_p1_3_stale_cascade_honesty_and_no_duplicate_backup_escalation(self):
+        # 3a-i: all-implicated page already in manual_required -> cascade='none_configured'
+        with self.subTest(case="3a_already_manual_required"):
+            t, machine, client = self._campus()
+            self._set_roster(t, client,
+                             primary=(PRIMARY, EP_PRIMARY),
+                             backup=(BACKUP, EP_BACKUP))
+            c_all = self._aged_card(t, implicated_refs=[PRIMARY, BACKUP])
+            sweep_stale(machine, tenant_id=t)
+            paging.sweep_pages(machine, tenant_id=t, window_at=AFTER_HOURS)
+            [(p_all,)] = self.owner.execute(
+                "SELECT page_id::text FROM spine.pages "
+                "WHERE tenant_id = %s AND card_id = %s",
+                (t, c_all)).fetchall()
+            self.owner.execute(
+                "UPDATE spine.pages SET ack_deadline = now() - interval '1 minute' "
+                "WHERE tenant_id = %s AND page_id = %s", (t, p_all))
+            paging.sweep_pages(machine, tenant_id=t, window_at=AFTER_HOURS)
+            [(cascade_all,)] = self.owner.execute(
+                "SELECT payload->>'cascade' FROM spine.event_staging "
+                "WHERE tenant_id = %s AND literal = 'page.stale_escalated' "
+                "  AND payload->>'page_id' = %s", (t, p_all)).fetchall()
+            self.assertEqual(cascade_all, "none_configured")
+            self._assert_folds_clean(t)
+
+        # 3a-ii: page already in phase='backup' -> stale sweep seals cascade='none_configured'
+        with self.subTest(case="3a_already_backup_phase"):
+            t, machine, client = self._campus()
+            self._set_roster(t, client,
+                             primary=(PRIMARY, EP_PRIMARY),
+                             backup=(BACKUP, EP_BACKUP))
+            c_bk = self._aged_card(t, implicated_refs=None)
+            sweep_stale(machine, tenant_id=t)
+            paging.sweep_pages(machine, tenant_id=t, window_at=AFTER_HOURS)
+            [(p_bk,)] = self.owner.execute(
+                "SELECT page_id::text FROM spine.pages "
+                "WHERE tenant_id = %s AND card_id = %s",
+                (t, c_bk)).fetchall()
+            self.owner.execute(
+                "UPDATE spine.cards SET implicated_refs = %s "
+                "WHERE tenant_id = %s AND card_id = %s",
+                ([PRIMARY], t, c_bk))
+            page_delivery.beat(machine, tenant_id=t, wire=_FakeWire())
+            self.owner.execute(
+                "UPDATE spine.pages SET ack_deadline = now() - interval '1 minute' "
+                "WHERE tenant_id = %s AND page_id = %s", (t, p_bk))
+            paging.sweep_pages(machine, tenant_id=t, window_at=AFTER_HOURS)
+            [(cascade_bk,)] = self.owner.execute(
+                "SELECT payload->>'cascade' FROM spine.event_staging "
+                "WHERE tenant_id = %s AND literal = 'page.stale_escalated' "
+                "  AND payload->>'page_id' = %s", (t, p_bk)).fetchall()
+            self.assertEqual(cascade_bk, "none_configured")
+            self._assert_folds_clean(t)
+
+        # 3b: primary-implicated non-appeal page (contact_ref = BACKUP, no deliveries yet)
+        # -> stale sweep seals cascade='none_configured'
+        with self.subTest(case="3b_contact_ref_already_backup"):
+            t, machine, client = self._campus()
+            self._set_roster(t, client,
+                             primary=(PRIMARY, EP_PRIMARY),
+                             backup=(BACKUP, EP_BACKUP))
+            c_skip = self._aged_card(t, implicated_refs=[PRIMARY])
+            sweep_stale(machine, tenant_id=t)
+            paging.sweep_pages(machine, tenant_id=t, window_at=AFTER_HOURS)
+            [(p_skip, cref_skip)] = self.owner.execute(
+                "SELECT page_id::text, contact_ref FROM spine.pages "
+                "WHERE tenant_id = %s AND card_id = %s",
+                (t, c_skip)).fetchall()
+            self.assertEqual(cref_skip, BACKUP)
+            self.owner.execute(
+                "UPDATE spine.pages SET ack_deadline = now() - interval '1 minute' "
+                "WHERE tenant_id = %s AND page_id = %s", (t, p_skip))
+            paging.sweep_pages(machine, tenant_id=t, window_at=AFTER_HOURS)
+            [(cascade_skip,)] = self.owner.execute(
+                "SELECT payload->>'cascade' FROM spine.event_staging "
+                "WHERE tenant_id = %s AND literal = 'page.stale_escalated' "
+                "  AND payload->>'page_id' = %s", (t, p_skip)).fetchall()
+            self.assertEqual(cascade_skip, "none_configured")
+            self._assert_folds_clean(t)
+
+        # 3c: non-appeal page whose contact_ref == BACKUP with a pre-existing
+        # stale seal carrying cascade='backup' -> escalate_due moves straight
+        # to manual_required (never duplicate backup phase!)
+        with self.subTest(case="3c_escalate_one_no_duplicate_backup"):
+            t, machine, client = self._campus()
+            self._set_roster(t, client,
+                             primary=(PRIMARY, EP_PRIMARY),
+                             backup=(BACKUP, EP_BACKUP))
+            c_dup = self._aged_card(t, implicated_refs=[PRIMARY], elevated=False)
+            subj_id = str(uuid.uuid4())
+            p_dup = str(self.owner.execute(
+                "INSERT INTO spine.pages (tenant_id, subject_kind, subject_id, "
+                "card_id, contact_ref, channel, ack_deadline, stale_sealed_at) "
+                "VALUES (%s, 'escalation_task', %s, %s, %s, 'seam', "
+                "now() - interval '5 minutes', now() - interval '1 minute') "
+                "RETURNING page_id",
+                (t, subj_id, c_dup, BACKUP)).fetchone()[0])
+            self.owner.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+                "payload) VALUES (%s, %s, 'page.stale_escalated', %s)",
+                (t, c_dup, json.dumps({
+                    "page_id": p_dup, "subject_kind": "escalation_task",
+                    "subject_id": subj_id,
+                    "ack_deadline": "2026-12-06T03:00:00+00:00",
+                    "cascade": "backup",
+                    "_actor": {"type": "system_job", "ref": "paging.sweep"},
+                })))
+            esc_out = page_delivery.escalate_due(machine, tenant_id=t)
+            self.assertEqual((esc_out["escalated"], esc_out["manual"]),
+                             (0, 1), esc_out)
+            self.assertEqual(
+                self.owner.execute(
+                    "SELECT phase, roster_revision FROM spine.page_deliveries "
+                    "WHERE tenant_id = %s AND page_id = %s",
+                    (t, p_dup)).fetchall(),
+                [("manual_required", None)])
+            self._assert_folds_clean(t)
+
+    def test_p1_4_manual_required_and_fallback_unicode_whitespace_parity(self):
+        t, machine, client = self._campus()
+        self._set_roster(t, client,
+                         primary=(PRIMARY, EP_PRIMARY),
+                         backup=(BACKUP, EP_BACKUP))
+        wrappers = ("\u3000", "\u2003", "\u202f", "\u2028", "\u0085")
+        pids: list[tuple[str, str]] = []
+        for ws in wrappers:
+            c = self._aged_card(
+                t, implicated_refs=[f"{ws}{PRIMARY.upper()}{ws}", BACKUP])
+            sweep_stale(machine, tenant_id=t)
+            paging.sweep_pages(machine, tenant_id=t, window_at=AFTER_HOURS)
+            [(pid,)] = self.owner.execute(
+                "SELECT page_id::text FROM spine.pages "
+                "WHERE tenant_id = %s AND card_id = %s",
+                (t, c)).fetchall()
+            pids.append((repr(ws), pid))
+
+        with self._at(t):
+            self._sign_in(client, PRIMARY)
+            r_man = client.get("/api/console/pages/manual-required")
+            self.assertEqual(r_man.status_code, 200, r_man.text)
+            self.assertEqual(r_man.json()["pages"], [], r_man.json())
+            for label, pid in pids:
+                r_fb = client.post(
+                    f"/api/console/pages/{pid}/manual-fallback",
+                    json={"outcome": "attempted"})
+                self.assertEqual((r_fb.status_code, r_fb.json()),
+                                 (404, {"detail": _FLAT_MISS_PAGE}), label)
+
+            self._sign_in(client, DESK)
+            r_desk = client.get("/api/console/pages/manual-required")
+            self.assertEqual(r_desk.status_code, 200, r_desk.text)
+            pages = r_desk.json()["pages"]
+            self.assertEqual(sorted(p["page_id"] for p in pages),
+                             sorted(pid for _lbl, pid in pids))
+            for item in pages:
+                self.assertEqual(
+                    set(item),
+                    {"page_id", "subject_kind", "escalated_at",
+                     "manual_required_at", "cascade"})
 
         self._assert_folds_clean(t)
 

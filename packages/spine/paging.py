@@ -253,26 +253,34 @@ def _cascade(cur, tenant_id: str, *, card_id=None,
     newest on-call roster revision names an eligible backup seat that is NOT
     implicated on `card_id` (W6-3), else `none_configured`. For `APPEAL_KIND`,
     the backup seat must also be active, non-shield, and non-contested on that
-    appeal (issue #730, evaluated strictly inside SQL), and the page must not
-    already have targeted the backup slot directly (via a backup delivery
-    attempt or via `pages.contact_ref` naming the current backup seat). A pure
-    read on the sweep's own cursor."""
+    appeal (issue #730, evaluated strictly inside SQL). Whenever `page_id` is
+    provided, a page that is already in `page_deliveries` (`backup` or
+    `manual_required`), already had a `backup` delivery attempt, already names
+    the current backup seat in `pages.contact_ref`, or names
+    `MANUAL_REQUIRED_CONTACT` seals `none_configured` rather than claiming a
+    further backup cascade. A pure read on the sweep's own cursor."""
+    already_past_primary_sql = ""
+    base_params: dict = {"t": tenant_id}
+    if page_id is not None:
+        base_params["page_id"] = page_id
+        base_params["manual_contact"] = MANUAL_REQUIRED_CONTACT
+        already_past_primary_sql = (
+            "  AND NOT EXISTS (SELECT 1 FROM spine.page_deliveries d "
+            "    WHERE d.tenant_id = %(t)s AND d.page_id = %(page_id)s "
+            "      AND d.phase IN ('backup', 'manual_required')) "
+            "  AND NOT EXISTS (SELECT 1 FROM spine.page_delivery_attempts a "
+            "    WHERE a.tenant_id = %(t)s AND a.page_id = %(page_id)s "
+            "      AND a.slot = 'backup') "
+            "  AND NOT EXISTS (SELECT 1 FROM spine.pages p "
+            "    WHERE p.tenant_id = %(t)s AND p.page_id = %(page_id)s "
+            "      AND (p.contact_ref = r.seat_ref "
+            "           OR p.contact_ref = %(manual_contact)s))"
+        )
     if subject_kind == APPEAL_KIND and subject_id is not None:
         from packages.spine.appeal import _NON_CONTESTED_ACTS
 
-        already_backup_sql = ""
-        params: dict = {"t": tenant_id, "appeal": str(subject_id),
+        params: dict = {**base_params, "appeal": str(subject_id),
                         "non_contested": _NON_CONTESTED_ACTS}
-        if page_id is not None:
-            params["page_id"] = page_id
-            already_backup_sql = (
-                "  AND NOT EXISTS (SELECT 1 FROM spine.page_delivery_attempts a "
-                "    WHERE a.tenant_id = %(t)s AND a.page_id = %(page_id)s "
-                "      AND a.slot = 'backup') "
-                "  AND NOT EXISTS (SELECT 1 FROM spine.pages p "
-                "    WHERE p.tenant_id = %(t)s AND p.page_id = %(page_id)s "
-                "      AND p.contact_ref = r.seat_ref)"
-            )
         cur.execute(
             "SELECT r.seat_ref FROM spine.oncall_roster r "
             "WHERE r.tenant_id = %(t)s "
@@ -280,16 +288,17 @@ def _cascade(cur, tenant_id: str, *, card_id=None,
             "    FROM spine.oncall_roster m WHERE m.tenant_id = %(t)s) "
             "  AND " + _appeal_seat_eligible_sql("r.seat_ref",
                                                  "%(appeal)s::uuid")
-            + already_backup_sql,
+            + already_past_primary_sql,
             params)
         row = cur.fetchone()
     else:
         cur.execute(
             "SELECT r.seat_ref FROM spine.oncall_roster r "
-            "WHERE r.tenant_id = %s "
+            "WHERE r.tenant_id = %(t)s "
             "  AND r.slot = 'backup' AND r.revision = (SELECT max(m.revision) "
-            "    FROM spine.oncall_roster m WHERE m.tenant_id = %s)",
-            (tenant_id, tenant_id))
+            "    FROM spine.oncall_roster m WHERE m.tenant_id = %(t)s)"
+            + already_past_primary_sql,
+            base_params)
         row = cur.fetchone()
     if row is None:
         return "none_configured"
@@ -851,9 +860,13 @@ def page_addressed_to(conn, *, tenant_id: str, page_id: str,
 
     A page addresses: the seat its row names (`contact_ref`); the seat of
     each delivery attempt of it, read from the roster revision and slot
-    the attempt was bound to; and the backup seat of the roster revision
+    the attempt was bound to; the backup seat of the roster revision
     its escalation was bound to, with or without an attempt (no SMS seam
-    configured still escalates). A later roster revision addresses
+    configured still escalates); and — once a manual-path fallback with
+    `outcome = 'reached'` has been recorded for the page — the seat named
+    in `reached_ref` and the witnessing `actor_ref` who recorded it (so an
+    all-implicated `MANUAL_REQUIRED_CONTACT` page can be acknowledged after
+    human contact succeeds). A later roster revision addresses
     nothing already sent. The seat is compared exactly, letter case
     included. No code in this tree removes these rows or rewrites the
     columns compared here, so a seat addressed stays addressed.
@@ -862,9 +875,9 @@ def page_addressed_to(conn, *, tenant_id: str, page_id: str,
     admitted.
 
     Issue #730: for an unanswered-appeal page whose `contact_ref` skipped
-    `seat` (`p.contact_ref <> seat`), delivery-attempt and escalation legs
-    do not admit a seat that is contested on that appeal (or a shield
-    seat), so a contested primary on a primary-only roster cannot
+    `seat` (`p.contact_ref <> seat`), delivery-attempt, escalation, and
+    manual-fallback legs do not admit a seat that is contested on that appeal
+    (or a shield seat), so a contested primary on a primary-only roster cannot
     acknowledge and silence the page."""
     if page_implicated_for_seat(conn, tenant_id=tenant_id,
                                 page_id=page_id, seat=seat):
@@ -907,6 +920,14 @@ def page_addressed_to(conn, *, tenant_id: str, page_id: str,
             "  WHERE d.tenant_id = %(t)s AND p.tenant_id = %(t)s "
             "    AND r.tenant_id = %(t)s "
             "    AND d.page_id = %(page_id)s AND r.seat_ref = %(seat)s "
+            "    AND " + not_blocked_appeal_seat + ") "
+            "OR EXISTS (SELECT 1 FROM spine.page_manual_fallbacks mf "
+            "  JOIN spine.pages p ON p.tenant_id = mf.tenant_id "
+            "    AND p.page_id = mf.page_id "
+            "  WHERE mf.tenant_id = %(t)s AND p.tenant_id = %(t)s "
+            "    AND mf.page_id = %(page_id)s "
+            "    AND mf.outcome = 'reached' "
+            "    AND (mf.reached_ref = %(seat)s OR mf.actor_ref = %(seat)s) "
             "    AND " + not_blocked_appeal_seat + ")",
             {"t": tenant_id, "page_id": page_id, "seat": seat,
              "appeal_kind": APPEAL_KIND,

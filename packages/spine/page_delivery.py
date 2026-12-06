@@ -148,8 +148,8 @@ from packages.spine.notify.provider import (SendAmbiguous, SendNotAttempted,
                                             SendRefused, opened)
 from packages.spine.notify.twilio_shape import DEADLINE_FLOOR
 from packages.spine.paging import (
-    PageImplicatedRefused, _appeal_seat_eligible_sql, card_implicated_refs,
-    seat_is_implicated)
+    MANUAL_REQUIRED_CONTACT, PageImplicatedRefused, _appeal_seat_eligible_sql,
+    card_implicated_refs, seat_is_implicated)
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 
@@ -358,17 +358,39 @@ def _advance_implicated_locked(cur, tenant_id, page_id, slot,
     """Advance an unanswered page past an implicated seat under the caller's
     already-held `cards FOR SHARE` + `pages FOR UPDATE` locks (W6-3).
 
-    - Implicated `primary`: moves to `backup` when the newest roster names a
-      non-implicated backup seat, else directly to `manual_required`.
-    - Implicated `backup`: moves an existing `backup` phase to
-      `manual_required` immediately so manual fallback is never stalled."""
+    - Implicated `primary`: moves to `backup` when the newest roster names an
+      eligible, non-implicated backup seat (for `APPEAL_KIND`, also active,
+      non-shield, and non-contested via `_appeal_seat_eligible_sql`), else
+      directly to `manual_required`.
+    - Implicated `backup`: transitions to `manual_required` immediately via
+      UPSERT so both an existing `backup` phase AND a direct-to-backup
+      appeal page with no `page_deliveries` row reach `manual_required`
+      idempotently without touching already-`manual_required` or acked rows."""
     if slot == "primary":
         cur.execute(
-            "SELECT r.revision, r.seat_ref FROM spine.oncall_roster r "
-            "WHERE r.tenant_id = %s AND r.slot = 'backup' "
-            "  AND r.revision = (SELECT max(m.revision) "
-            "    FROM spine.oncall_roster m WHERE m.tenant_id = %s)",
-            (tenant_id, tenant_id))
+            "SELECT p.subject_kind, p.subject_id "
+            "FROM spine.pages p "
+            "WHERE p.tenant_id = %s AND p.page_id = %s",
+            (tenant_id, page_id))
+        page_meta = cur.fetchone()
+        if page_meta is not None and page_meta[0] == APPEAL_KIND:
+            cur.execute(
+                "SELECT r.revision, r.seat_ref FROM spine.oncall_roster r "
+                "WHERE r.tenant_id = %(t)s AND r.slot = 'backup' "
+                "  AND r.revision = (SELECT max(m.revision) "
+                "    FROM spine.oncall_roster m "
+                "    WHERE m.tenant_id = %(t)s) "
+                "  AND " + _appeal_seat_eligible_sql("r.seat_ref",
+                                                     "%(appeal)s::uuid"),
+                {"t": tenant_id, "appeal": str(page_meta[1]),
+                 "non_contested": _NON_CONTESTED_ACTS})
+        else:
+            cur.execute(
+                "SELECT r.revision, r.seat_ref FROM spine.oncall_roster r "
+                "WHERE r.tenant_id = %s AND r.slot = 'backup' "
+                "  AND r.revision = (SELECT max(m.revision) "
+                "    FROM spine.oncall_roster m WHERE m.tenant_id = %s)",
+                (tenant_id, tenant_id))
         backup = cur.fetchone()
         if backup is not None and not seat_is_implicated(
                 backup[1], implicated_refs):
@@ -400,14 +422,17 @@ def _advance_implicated_locked(cur, tenant_id, page_id, slot,
         return "manual" if cur.fetchone() is not None else None
     if slot == "backup":
         cur.execute(
-            "UPDATE spine.page_deliveries d "
+            "INSERT INTO spine.page_deliveries AS d (tenant_id, page_id, "
+            "sealed_cascade, phase, escalated_at, manual_required_at) "
+            "SELECT p.tenant_id, p.page_id, 'none_configured', "
+            "       'manual_required', now(), now() "
+            "FROM spine.pages p WHERE p.tenant_id = %s AND p.page_id = %s "
+            "  AND p.acked_at IS NULL "
+            "ON CONFLICT (tenant_id, page_id) DO UPDATE "
             "SET phase = 'manual_required', "
-            "manual_required_at = GREATEST(now(), d.escalated_at) "
-            "FROM spine.pages p "
-            "WHERE d.tenant_id = %s AND d.page_id = %s "
-            "  AND d.phase = 'backup' "
-            "  AND p.tenant_id = %s AND p.page_id = d.page_id "
-            "  AND p.acked_at IS NULL RETURNING d.page_id",
+            "    manual_required_at = GREATEST(now(), d.escalated_at) "
+            "WHERE d.tenant_id = %s AND d.phase = 'backup' "
+            "RETURNING d.page_id",
             (tenant_id, page_id, tenant_id))
         return "manual" if cur.fetchone() is not None else None
     return None
@@ -575,27 +600,30 @@ def _escalate_one(cur, tenant_id, page_id):
     cascade = seals[0][0]
     backup = None
     if cascade == "backup":
-        # Issue #730: an unanswered-appeal page whose initial try already
-        # went directly to the backup slot (or whose page row already names
-        # the current backup seat) escalates directly to manual_required
-        # rather than re-entering the backup phase. When escalating an appeal
-        # page from primary to backup, the backup seat must also be active,
-        # non-shield, and non-contested on that appeal (evaluated strictly
-        # inside SQL so `spine.appeals.created_at` never crosses into Python).
+        # Issue #730 + W6-3: a page whose initial try already went directly
+        # to the backup slot, whose `contact_ref` already names the current
+        # backup seat (appeal or non-appeal skipped past an implicated
+        # primary), or whose `contact_ref` is `MANUAL_REQUIRED_CONTACT`
+        # escalates directly to `manual_required` rather than re-entering
+        # a duplicate backup phase. When escalating an appeal page from
+        # primary to backup, the backup seat must also be active, non-shield,
+        # and non-contested on that appeal (evaluated strictly inside SQL so
+        # `spine.appeals.created_at` never crosses into Python).
         cur.execute(
             "SELECT p.subject_kind, p.subject_id, "
             "  EXISTS (SELECT 1 FROM spine.page_delivery_attempts a "
             "    WHERE a.tenant_id = %(t)s AND a.page_id = %(page_id)s "
             "      AND a.slot = 'backup') "
+            "  OR p.contact_ref = %(manual_contact)s "
             "  OR EXISTS (SELECT 1 FROM spine.oncall_roster r "
             "    WHERE r.tenant_id = %(t)s AND r.slot = 'backup' "
             "      AND r.revision = (SELECT max(m.revision) "
             "        FROM spine.oncall_roster m WHERE m.tenant_id = %(t)s) "
-            "      AND p.subject_kind = %(appeal_kind)s "
             "      AND p.contact_ref = r.seat_ref) "
             "FROM spine.pages p "
             "WHERE p.tenant_id = %(t)s AND p.page_id = %(page_id)s",
-            {"t": tenant_id, "page_id": page_id, "appeal_kind": APPEAL_KIND})
+            {"t": tenant_id, "page_id": page_id,
+             "manual_contact": MANUAL_REQUIRED_CONTACT})
         page_meta = cur.fetchone()
         if page_meta is not None and not page_meta[2]:
             p_kind, p_subject_id, _ = page_meta
@@ -994,21 +1022,30 @@ def deliver_due(conn, *, tenant_id: str, wire, out=None, judgment=None) -> dict:
         if page_id in touched:
             continue
         if subject_kind == APPEAL_KIND:
-            # Issue #730: an unanswered-appeal page never texts a contested,
-            # shield, or inactive roster seat. Deliver to an eligible primary
-            # unless the page already targets an eligible backup; otherwise
-            # deliver try 1 directly to an eligible backup, or suppress SMS
-            # and move directly to manual_required when no roster slot is
-            # eligible.
+            # Issue #730 + W6-3: an unanswered-appeal page never texts a
+            # contested, shield, inactive, or implicated roster seat. Deliver
+            # to an eligible, non-implicated primary unless the page already
+            # targets an eligible, non-implicated backup; otherwise deliver
+            # try 1 directly to an eligible, non-implicated backup, or
+            # suppress SMS and move directly to manual_required when no roster
+            # slot is eligible and non-implicated.
+            with conn.cursor() as cur:
+                implicated_refs = _card_implicated_for_page(
+                    cur, tenant_id, page_id, lock_share=False)
             backup_has_endpoint = (
                 backup_endpoint is not None
                 and has_visible_character(backup_endpoint))
-            if (primary_eligible
-                    and not (backup_eligible and backup_has_endpoint
-                             and contact_ref == backup_seat)):
+            primary_ok = (
+                primary_eligible
+                and not seat_is_implicated(primary_seat, implicated_refs))
+            backup_ok = (
+                backup_eligible and backup_has_endpoint
+                and not seat_is_implicated(backup_seat, implicated_refs))
+            if (primary_ok
+                    and not (backup_ok and contact_ref == backup_seat)):
                 slot, target_endpoint, target_seat = (
                     "primary", endpoint, primary_seat)
-            elif backup_eligible and backup_has_endpoint:
+            elif backup_ok:
                 slot, target_endpoint, target_seat = (
                     "backup", backup_endpoint, backup_seat)
             else:

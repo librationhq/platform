@@ -127,10 +127,24 @@ class _FakeDb:
         self.follow_ups: dict[str, dict] = {}
         # appeal_id -> {"card_id": str, "state": str, "escalated": bool}
         self.appeals: dict[str, dict] = {}
+        # appeal_id -> set of contested handles (for #730 simulation)
+        self.appeal_contested: dict[str, set[str]] = {}
+        # handles that are shield seats or inactive operators (for #730 simulation)
+        self.shield_seats: set[str] = {"shield_officer", "shield_backup"}
+        self.inactive_seats: set[str] = set()
         # list of dicts (event_staging)
         self.staged: list[dict] = []
         # every SQL statement executed against this fake DB (for FOR SHARE lock checks)
         self.queries: list[str] = []
+
+    def is_appeal_seat_eligible(self, seat: str | None, appeal_id: str | None) -> bool:
+        if not seat:
+            return False
+        if seat in self.inactive_seats or seat in self.shield_seats:
+            return False
+        if appeal_id is not None and seat in self.appeal_contested.get(str(appeal_id), set()):
+            return False
+        return True
 
     def set_roster(self, *, revision: int = 1, primary: tuple[str, str] | None = None,
                    backup: tuple[str, str] | None = None):
@@ -322,7 +336,13 @@ class _FakeCursor:
                     self._set([])
                     return
             else:
-                if (d is None or d["phase"] not in ("backup", "manual_required")
+                direct_appeal = (
+                    p["subject_kind"] == "appeal_unanswered"
+                    and d is None
+                    and "p.subject_kind = %(appeal_kind)s" in q
+                )
+                if not direct_appeal and (
+                        d is None or d["phase"] not in ("backup", "manual_required")
                         or d["roster_revision"] != revision):
                     self._set([])
                     return
@@ -345,7 +365,7 @@ class _FakeCursor:
             self._set([(aid,)])
             return
 
-        # 4d. page_delivery._escalate_one page_meta query (#730)
+        # 4d. page_delivery._escalate_one page_meta query (#730) & _advance_implicated_locked meta query
         if "SELECT p.subject_kind, p.subject_id," in q and "FROM spine.pages p" in q:
             tid = params["t"]
             pid = str(params["page_id"])
@@ -355,9 +375,32 @@ class _FakeCursor:
                     a["page_id"] == pid and a["slot"] == "backup"
                     for a in db.attempts.values()
                 )
-                self._set([(p["subject_kind"], p["subject_id"], has_backup_try)])
+                max_rev = db.latest_roster_rev()
+                br = db.roster_row(max_rev, "backup") if max_rev is not None else None
+                appeal_only_contact_check = "AND p.subject_kind = %(appeal_kind)s AND p.contact_ref = r.seat_ref" in q
+                contact_is_backup = (
+                    br is not None
+                    and p["contact_ref"] == br["seat_ref"]
+                    and (not appeal_only_contact_check
+                         or p["subject_kind"] == params.get("appeal_kind", "appeal_unanswered"))
+                )
+                contact_is_manual = (
+                    "manual_contact" in params
+                    and p["contact_ref"] == params["manual_contact"]
+                )
+                self._set([(
+                    p["subject_kind"], p["subject_id"],
+                    has_backup_try or contact_is_backup or contact_is_manual,
+                )])
             else:
                 self._set([])
+            return
+
+        if "SELECT p.subject_kind, p.subject_id FROM spine.pages p" in q:
+            tid, pid = params[0], str(params[1])
+            p = db.pages.get(pid)
+            self._set([(p["subject_kind"], p["subject_id"])]
+                      if (p and p["tenant_id"] == tid) else [])
             return
 
         # 5. spine.oncall_contacts
@@ -395,10 +438,35 @@ class _FakeCursor:
                 return
             if "SELECT r.revision, r.seat_ref" in q and "slot = 'backup'" in q:
                 row = db.roster_row(max_rev, "backup")
+                if row and "spine.appeals ap" in q and isinstance(params, dict):
+                    if not db.is_appeal_seat_eligible(row["seat_ref"], params.get("appeal")):
+                        row = None
                 self._set([(row["revision"], row["seat_ref"])] if row else [])
                 return
             if "SELECT r.seat_ref" in q and "slot = 'backup'" in q:
                 row = db.roster_row(max_rev, "backup")
+                if row and isinstance(params, dict):
+                    if "spine.appeals ap" in q:
+                        if not db.is_appeal_seat_eligible(row["seat_ref"], params.get("appeal")):
+                            row = None
+                    pid_param = params.get("page_id")
+                    if row and pid_param is not None:
+                        pid_s = str(pid_param)
+                        if "spine.page_deliveries d" in q:
+                            d = db.deliveries.get(pid_s)
+                            if d and d["phase"] in ("backup", "manual_required"):
+                                row = None
+                        if row and "spine.page_delivery_attempts a" in q:
+                            if any(a["page_id"] == pid_s and a["slot"] == "backup"
+                                   for a in db.attempts.values()):
+                                row = None
+                        if row and "spine.pages p" in q:
+                            p = db.pages.get(pid_s)
+                            if p:
+                                if "p.contact_ref = r.seat_ref" in q and p["contact_ref"] == row["seat_ref"]:
+                                    row = None
+                                if row and "manual_contact" in params and p["contact_ref"] == params["manual_contact"]:
+                                    row = None
                 self._set([(row["seat_ref"],)] if row else [])
                 return
             if "SELECT 1 FROM spine.oncall_roster" in q and "slot = 'backup'" in q:
@@ -430,9 +498,20 @@ class _FakeCursor:
                 return
             cid = p["card_id"]
             refs = db.cards[cid]["implicated_refs"] if (cid and cid in db.cards) else None
-            if seat is not None and paging.seat_is_implicated(seat, refs):
-                self._set([])
-                return
+            if seat is not None and refs is not None:
+                if "btrim(" in q:
+                    # Faithfully model SQL's 7-char btrim(E' \t\r\n\f\v\u00a0')
+                    btrim_chars = " \t\r\n\f\v\u00a0"
+                    norm_seat = seat.strip(btrim_chars).lower()
+                    if norm_seat and any(
+                        isinstance(r, str) and r.strip(btrim_chars).lower() == norm_seat
+                        for r in (refs if not isinstance(refs, str) else (refs,))
+                    ):
+                        self._set([])
+                        return
+                elif paging.seat_is_implicated(seat, refs):
+                    self._set([])
+                    return
             self._set([(1,)])
             return
 
@@ -448,7 +527,9 @@ class _FakeCursor:
                 cid = p["card_id"]
                 refs = db.cards[cid]["implicated_refs"] if (cid and cid in db.cards) else None
                 if "SELECT c.implicated_refs" in q:
-                    if cid is None:
+                    if "LEFT JOIN" in q:
+                        self._set([(refs,)])
+                    elif cid is None:
                         self._set([])
                     else:
                         self._set([(refs,)])
@@ -492,18 +573,31 @@ class _FakeCursor:
             p = db.pages.get(pid)
             matched = False
             if p and p["tenant_id"] == tid:
+                blocked_appeal = (
+                    p["subject_kind"] == "appeal_unanswered"
+                    and p["contact_ref"] != seat
+                    and (seat in db.shield_seats
+                         or seat in db.appeal_contested.get(str(p["subject_id"]), set()))
+                )
                 if p["contact_ref"] == seat:
                     matched = True
-                for a in db.attempts.values():
-                    if a["page_id"] == pid:
-                        rr = db.roster_row(a["roster_revision"], a["slot"])
+                if not blocked_appeal:
+                    for a in db.attempts.values():
+                        if a["page_id"] == pid:
+                            rr = db.roster_row(a["roster_revision"], a["slot"])
+                            if rr and rr["seat_ref"] == seat:
+                                matched = True
+                    d = db.deliveries.get(pid)
+                    if d and d.get("roster_revision") and d.get("backup_slot"):
+                        rr = db.roster_row(d["roster_revision"], d["backup_slot"])
                         if rr and rr["seat_ref"] == seat:
                             matched = True
-                d = db.deliveries.get(pid)
-                if d and d.get("roster_revision") and d.get("backup_slot"):
-                    rr = db.roster_row(d["roster_revision"], d["backup_slot"])
-                    if rr and rr["seat_ref"] == seat:
-                        matched = True
+                    if "spine.page_manual_fallbacks" in q:
+                        mf = db.manual_fallbacks.get(pid)
+                        if (mf and mf["tenant_id"] == tid
+                                and mf["outcome"] == "reached"
+                                and (mf["reached_ref"] == seat or mf["actor_ref"] == seat)):
+                            matched = True
             self._set([(matched,)])
             return
 
@@ -735,26 +829,35 @@ class _FakeCursor:
                     self._set([])
                 return
             else:
+                is_upsert = "ON CONFLICT (tenant_id, page_id) DO UPDATE" in q
                 if "VALUES (%s, %s, 'none_configured', 'manual_required'" in q:
                     tid, pid = params
                     cascade = "none_configured"
                 elif "SELECT p.tenant_id, p.page_id, 'none_configured'" in q:
-                    tid, pid = params
+                    tid, pid = params[0], params[1]
                     cascade = "none_configured"
                 else:
                     cascade, tid, pid = params
                 pid = str(pid)
                 p = db.pages.get(pid)
-                if p and p["tenant_id"] == tid and p["acked_at"] is None and pid not in db.deliveries:
-                    db.deliveries[pid] = {
-                        "tenant_id": tid, "page_id": pid,
-                        "sealed_cascade": cascade, "roster_revision": None,
-                        "backup_slot": None, "phase": "manual_required",
-                        "escalated_at": db.now, "backup_deadline": None,
-                        "manual_required_at": db.now,
-                        "ack_minutes": None, "ack_policy_version": None,
-                    }
-                    self._set([(pid,)])
+                if p and p["tenant_id"] == tid and p["acked_at"] is None:
+                    if pid not in db.deliveries:
+                        db.deliveries[pid] = {
+                            "tenant_id": tid, "page_id": pid,
+                            "sealed_cascade": cascade, "roster_revision": None,
+                            "backup_slot": None, "phase": "manual_required",
+                            "escalated_at": db.now, "backup_deadline": None,
+                            "manual_required_at": db.now,
+                            "ack_minutes": None, "ack_policy_version": None,
+                        }
+                        self._set([(pid,)])
+                    elif is_upsert and db.deliveries[pid]["phase"] == "backup":
+                        d = db.deliveries[pid]
+                        d["phase"] = "manual_required"
+                        d["manual_required_at"] = max(db.now, d["escalated_at"])
+                        self._set([(pid,)])
+                    else:
+                        self._set([])
                 else:
                     self._set([])
                 return
@@ -883,7 +986,17 @@ class _FakeCursor:
                 if has_try1:
                     continue
                 if "SELECT p.page_id, p.subject_kind, p.contact_ref" in q:
-                    rows.append((pid, p["subject_kind"], p["contact_ref"], True, False))
+                    if p["subject_kind"] == "appeal_unanswered" and isinstance(params, dict):
+                        p_elig = db.is_appeal_seat_eligible(
+                            params.get("primary_seat"), p["subject_id"])
+                        b_elig = (
+                            "backup_seat" in params
+                            and db.is_appeal_seat_eligible(
+                                params.get("backup_seat"), p["subject_id"])
+                        )
+                    else:
+                        p_elig, b_elig = True, False
+                    rows.append((pid, p["subject_kind"], p["contact_ref"], p_elig, b_elig))
                 else:
                     rows.append((pid,))
             self._set(rows)
@@ -904,7 +1017,13 @@ class _FakeCursor:
                     self._set([])
                     return
             else:
-                if (d is None or d["phase"] not in ("backup", "manual_required")
+                direct_appeal = (
+                    p["subject_kind"] == "appeal_unanswered"
+                    and d is None
+                    and "p.subject_kind = %(appeal_kind)s" in q
+                )
+                if not direct_appeal and (
+                        d is None or d["phase"] not in ("backup", "manual_required")
                         or d["roster_revision"] != revision):
                     self._set([])
                     return
@@ -982,6 +1101,8 @@ class _FakeCursor:
         if "SELECT d.page_id::text, p.subject_kind, d.escalated_at" in q:
             tid = params[0]
             seat = params[3] if "unnest(c.implicated_refs)" in q else None
+            btrim_chars = " \t\r\n\f\v\u00a0"
+            selects_refs = "c.implicated_refs" in q.split("FROM")[0]
             rows = []
             for pid, d in db.deliveries.items():
                 p = db.pages.get(pid)
@@ -998,10 +1119,19 @@ class _FakeCursor:
                 manual_at = d["manual_required_at"] or d["backup_deadline"]
                 cid = p["card_id"]
                 refs = db.cards[cid]["implicated_refs"] if (cid and cid in db.cards) else None
-                if seat is not None and paging.seat_is_implicated(seat, refs):
-                    continue
-                rows.append((pid, p["subject_kind"], d["escalated_at"],
-                             manual_at, d["sealed_cascade"]))
+                if seat is not None and refs is not None:
+                    if "btrim(" in q:
+                        norm_seat = seat.strip(btrim_chars).lower()
+                        if norm_seat and any(
+                            isinstance(r, str) and r.strip(btrim_chars).lower() == norm_seat
+                            for r in (refs if not isinstance(refs, str) else (refs,))
+                        ):
+                            continue
+                    elif paging.seat_is_implicated(seat, refs):
+                        continue
+                row = (pid, p["subject_kind"], d["escalated_at"],
+                       manual_at, d["sealed_cascade"])
+                rows.append(row + (refs,) if selects_refs else row)
             self._set(rows)
             return
 
@@ -1825,6 +1955,451 @@ class TestPageAckAndConsoleRoutesW63(unittest.TestCase):
                          (404, {"detail": _FLAT_MISS_PAGE}))
         self.assertNotIn(pid, db.manual_fallbacks)
         self.assertEqual(db.staged, [])
+
+
+class TestPaging1980Round2SideKickCures(unittest.TestCase):
+    """Failing-first witnesses for all Round-2 Side-Kick [P1] findings:
+    P1-1: manual-fallback reached admits DESK & reached_ref ack (still 403 for
+          strangers/non-reached/blocked appeal seats, still flat 404 for implicated).
+    P1-2: appeal_unanswered + W6-3 delivery paths (2a, 2b, 2c).
+    P1-3: honest stale cascade on non-appeal pages + no duplicate backup escalation.
+    P1-4: full Unicode whitespace parity on /manual-required & /manual-fallback.
+    """
+
+    def _client_as(self, db: _FakeDb, handle: str):
+        op = WitnessedOperator(
+            operator_id=str(uuid.uuid4()),
+            handle=handle,
+            display_name=f"Seat {handle}",
+            tenant_id=db.tenant_id,
+            campus="fictional-w63",
+        )
+        app.dependency_overrides[require_operator] = lambda: op
+        self.addCleanup(app.dependency_overrides.clear)
+        env = mock.patch.dict(os.environ, {"SPINE_TENANT_ID": db.tenant_id})
+        c1 = mock.patch("packages.spine.api.console_api._conn",
+                        side_effect=lambda: db.conn())
+        c2 = mock.patch("packages.spine.api.oncall_roster._conn",
+                        side_effect=lambda: db.conn())
+        client = TestClient(app)
+        self.addCleanup(client.close)
+        return env, c1, c2, client
+
+    def _make_all_implicated_manual_page(self, db: _FakeDb, *,
+                                         subject_kind: str = "escalation_task",
+                                         subject_id: str | None = None) -> str:
+        card = db.add_card(implicated_refs=[SEAT_PRIMARY, SEAT_BACKUP])
+        pid = db.add_page(
+            card_id=card,
+            contact_ref=paging.MANUAL_REQUIRED_CONTACT,
+            subject_kind=subject_kind,
+            subject_id=subject_id,
+        )
+        db.deliveries[pid] = {
+            "tenant_id": db.tenant_id, "page_id": pid,
+            "sealed_cascade": "none_configured", "roster_revision": None,
+            "backup_slot": None, "phase": "manual_required",
+            "escalated_at": FIXED_NOW - timedelta(minutes=5),
+            "backup_deadline": None,
+            "manual_required_at": FIXED_NOW - timedelta(minutes=5),
+            "ack_minutes": None, "ack_policy_version": None,
+        }
+        return pid
+
+    def test_p1_1_manual_fallback_reached_admits_desk_and_reached_ref_ack(self):
+        """P1-1: after manual-fallback(outcome='reached', reached_ref=OTHER),
+        both OTHER and DESK can acknowledge (200), unrelated THIRD still gets
+        403, non-reached outcomes still get 403, contested/shield appeal seats
+        still get 403, and implicated seats still get flat 404."""
+        db = _FakeDb()
+        db.set_roster(primary=(SEAT_PRIMARY, EP_PRIMARY),
+                      backup=(SEAT_BACKUP, EP_BACKUP))
+        third = "third-unrelated-seat"
+
+        # Page 1: before fallback -> 403 for DESK & OTHER, 404 for PRIMARY;
+        # after outcome='reached' -> 403 for THIRD, 404 for PRIMARY, 200 for OTHER.
+        p1 = self._make_all_implicated_manual_page(db)
+        for handle, expected in ((SEAT_DESK, 403), (SEAT_UNRELATED, 403),
+                                 (SEAT_PRIMARY, 404)):
+            env, c1, c2, client = self._client_as(db, handle)
+            with env, c1, c2:
+                r = client.post(f"/api/console/pages/{p1}/acknowledge", json={})
+            self.assertEqual(r.status_code, expected, (handle, r.text))
+
+        env, c1, c2, client = self._client_as(db, SEAT_DESK)
+        with env, c1, c2:
+            r_fb = client.post(
+                f"/api/console/pages/{p1}/manual-fallback",
+                json={"outcome": "reached", "reached_ref": SEAT_UNRELATED},
+            )
+        self.assertEqual(r_fb.status_code, 200, r_fb.text)
+
+        # Unrelated third -> 403; implicated primary -> flat 404
+        env, c1, c2, client = self._client_as(db, third)
+        with env, c1, c2:
+            r_third = client.post(f"/api/console/pages/{p1}/acknowledge", json={})
+        self.assertEqual((r_third.status_code, r_third.json()),
+                         (403, {"detail": PAGE_NOT_ADDRESSED_TO_THIS_SEAT}))
+
+        env, c1, c2, client = self._client_as(db, SEAT_PRIMARY)
+        with env, c1, c2:
+            r_imp = client.post(f"/api/console/pages/{p1}/acknowledge", json={})
+        self.assertEqual((r_imp.status_code, r_imp.json()),
+                         (404, {"detail": _FLAT_MISS_PAGE}))
+
+        # Reached seat OTHER -> 200 OK
+        env, c1, c2, client = self._client_as(db, SEAT_UNRELATED)
+        with env, c1, c2:
+            r_other = client.post(f"/api/console/pages/{p1}/acknowledge", json={})
+        self.assertEqual((r_other.status_code, r_other.json()),
+                         (200, {"page_id": p1, "acknowledged_by": SEAT_UNRELATED}))
+
+        # Page 2: actor_ref DESK -> 200 OK after recording outcome='reached'
+        p2 = self._make_all_implicated_manual_page(db)
+        env, c1, c2, client = self._client_as(db, SEAT_DESK)
+        with env, c1, c2:
+            self.assertEqual(
+                client.post(
+                    f"/api/console/pages/{p2}/manual-fallback",
+                    json={"outcome": "reached", "reached_ref": SEAT_UNRELATED},
+                ).status_code,
+                200,
+            )
+            r_desk = client.post(f"/api/console/pages/{p2}/acknowledge", json={})
+        self.assertEqual((r_desk.status_code, r_desk.json()),
+                         (200, {"page_id": p2, "acknowledged_by": SEAT_DESK}))
+
+        # Page 3 & 4: non-reached outcomes ('attempted', 'unreachable') -> still 403
+        for outcome in ("attempted", "unreachable"):
+            px = self._make_all_implicated_manual_page(db)
+            env, c1, c2, client = self._client_as(db, SEAT_DESK)
+            with env, c1, c2:
+                self.assertEqual(
+                    client.post(
+                        f"/api/console/pages/{px}/manual-fallback",
+                        json={"outcome": outcome},
+                    ).status_code,
+                    200,
+                )
+                r_non = client.post(f"/api/console/pages/{px}/acknowledge", json={})
+            self.assertEqual((r_non.status_code, r_non.json()),
+                             (403, {"detail": PAGE_NOT_ADDRESSED_TO_THIS_SEAT}),
+                             outcome)
+
+        # Page 5: appeal page where reached_ref is contested -> 403; DESK -> 200
+        appeal_id = str(uuid.uuid4())
+        db.appeal_contested[appeal_id] = {SEAT_UNRELATED}
+        p_ap = self._make_all_implicated_manual_page(
+            db, subject_kind="appeal_unanswered", subject_id=appeal_id)
+        env, c1, c2, client = self._client_as(db, SEAT_DESK)
+        with env, c1, c2:
+            self.assertEqual(
+                client.post(
+                    f"/api/console/pages/{p_ap}/manual-fallback",
+                    json={"outcome": "reached", "reached_ref": SEAT_UNRELATED},
+                ).status_code,
+                200,
+            )
+        env, c1, c2, client = self._client_as(db, SEAT_UNRELATED)
+        with env, c1, c2:
+            r_con = client.post(f"/api/console/pages/{p_ap}/acknowledge", json={})
+        self.assertEqual((r_con.status_code, r_con.json()),
+                         (403, {"detail": PAGE_NOT_ADDRESSED_TO_THIS_SEAT}))
+        env, c1, c2, client = self._client_as(db, SEAT_DESK)
+        with env, c1, c2:
+            r_ap_desk = client.post(f"/api/console/pages/{p_ap}/acknowledge", json={})
+        self.assertEqual((r_ap_desk.status_code, r_ap_desk.json()),
+                         (200, {"page_id": p_ap, "acknowledged_by": SEAT_DESK}))
+
+    def test_p1_2a_appeal_eligible_primary_implicated_backup_contact_is_backup(self):
+        """P1-2a: on an appeal page whose contact_ref == backup_seat, when
+        primary is eligible & non-implicated and backup is IMPLICATED,
+        deliver_due routes try 1 to primary instead of stranding in limbo."""
+        db = _FakeDb()
+        db.set_roster(primary=(SEAT_PRIMARY, EP_PRIMARY),
+                      backup=(SEAT_BACKUP, EP_BACKUP))
+        card = db.add_card(implicated_refs=[SEAT_BACKUP])
+        aid = str(uuid.uuid4())
+        pid = db.add_page(
+            card_id=card, contact_ref=SEAT_BACKUP,
+            subject_kind="appeal_unanswered", subject_id=aid,
+        )
+        wire = _FakeWire()
+        out = page_delivery.beat(
+            db.conn(), tenant_id=TENANT, wire=wire,
+            judgment=page_delivery.Judgment(clock=lambda: 0.0),
+        )
+        self.assertEqual((out["sent"], out["accepted"], out["manual"]),
+                         (1, 1, 0), out)
+        self.assertEqual([ep for ep, _b, _c in wire.sent], [EP_PRIMARY])
+        self.assertNotIn(pid, db.deliveries)
+
+    def test_p1_2b_appeal_contested_primary_implicated_backup_reaches_manual(self):
+        """P1-2b: contested non-implicated primary + implicated non-contested
+        backup transitions directly to manual_required both through beat() and
+        under a concurrent race hitting _advance_implicated_locked(slot='backup')
+        with no pre-existing page_deliveries row."""
+        # Part 1: beat() path
+        db = _FakeDb()
+        db.set_roster(primary=(SEAT_PRIMARY, EP_PRIMARY),
+                      backup=(SEAT_BACKUP, EP_BACKUP))
+        card = db.add_card(implicated_refs=[SEAT_BACKUP])
+        aid = str(uuid.uuid4())
+        db.appeal_contested[aid] = {SEAT_PRIMARY}
+        pid = db.add_page(
+            card_id=card, contact_ref=SEAT_BACKUP,
+            subject_kind="appeal_unanswered", subject_id=aid,
+        )
+        wire = _FakeWire()
+        out = page_delivery.beat(
+            db.conn(), tenant_id=TENANT, wire=wire,
+            judgment=page_delivery.Judgment(clock=lambda: 0.0),
+        )
+        self.assertEqual((out["sent"], out["manual"]), (0, 1), out)
+        self.assertEqual(wire.sent, [])
+        self.assertEqual(db.deliveries[pid]["phase"], "manual_required")
+        # Idempotent on second beat
+        out2 = page_delivery.beat(
+            db.conn(), tenant_id=TENANT, wire=wire,
+            judgment=page_delivery.Judgment(clock=lambda: 0.0),
+        )
+        self.assertEqual((out2["sent"], out2["manual"]), (0, 0), out2)
+
+        # Part 2: direct _advance_implicated_locked(slot='backup') with NO
+        # page_deliveries row (concurrent implication race after due SELECT)
+        db2 = _FakeDb()
+        db2.set_roster(primary=(SEAT_PRIMARY, EP_PRIMARY),
+                       backup=(SEAT_BACKUP, EP_BACKUP))
+        card2 = db2.add_card(implicated_refs=[SEAT_BACKUP])
+        pid2 = db2.add_page(
+            card_id=card2, contact_ref=SEAT_BACKUP,
+            subject_kind="appeal_unanswered", subject_id=str(uuid.uuid4()),
+        )
+        with db2.conn().cursor() as cur:
+            moved = page_delivery._advance_implicated_locked(
+                cur, TENANT, pid2, "backup", (SEAT_BACKUP,))
+            self.assertEqual(moved, "manual")
+            self.assertEqual(db2.deliveries[pid2]["phase"], "manual_required")
+            first_ts = db2.deliveries[pid2]["manual_required_at"]
+            # Re-running on an already-manual row is idempotent and returns None
+            db2.now = FIXED_NOW + timedelta(minutes=5)
+            moved_again = page_delivery._advance_implicated_locked(
+                cur, TENANT, pid2, "backup", (SEAT_BACKUP,))
+            self.assertIsNone(moved_again)
+            self.assertEqual(db2.deliveries[pid2]["manual_required_at"], first_ts)
+
+        # Part 3: already-acked page with no deliveries row returns None
+        pid_acked = db2.add_page(
+            card_id=card2, contact_ref=SEAT_BACKUP,
+            subject_kind="appeal_unanswered", subject_id=str(uuid.uuid4()),
+            acked_at=FIXED_NOW, acked_by=SEAT_DESK,
+        )
+        with db2.conn().cursor() as cur:
+            self.assertIsNone(page_delivery._advance_implicated_locked(
+                cur, TENANT, pid_acked, "backup", (SEAT_BACKUP,)))
+            self.assertNotIn(pid_acked, db2.deliveries)
+
+    def test_p1_2c_appeal_implicated_primary_ineligible_backup_straight_to_manual(self):
+        """P1-2c: on an appeal page with implicated primary and a backup that
+        is contested, shield, or inactive (not implicated), _advance_implicated_locked
+        moves straight to manual_required rather than a 30-min dead backup phase."""
+        for kind, backup_seat in (("contested", SEAT_BACKUP),
+                                  ("shield", "shield_officer"),
+                                  ("inactive", SEAT_BACKUP)):
+            with self.subTest(kind=kind):
+                db = _FakeDb()
+                db.set_roster(primary=(SEAT_PRIMARY, EP_PRIMARY),
+                              backup=(backup_seat, EP_BACKUP))
+                card = db.add_card(implicated_refs=[SEAT_PRIMARY])
+                aid = str(uuid.uuid4())
+                if kind == "contested":
+                    db.appeal_contested[aid] = {backup_seat}
+                elif kind == "inactive":
+                    db.inactive_seats.add(backup_seat)
+                pid = db.add_page(
+                    card_id=card, contact_ref=SEAT_DESK,
+                    subject_kind="appeal_unanswered", subject_id=aid,
+                )
+                wire = _FakeWire()
+                out = page_delivery.beat(
+                    db.conn(), tenant_id=TENANT, wire=wire,
+                    judgment=page_delivery.Judgment(clock=lambda: 0.0),
+                )
+                self.assertEqual((out["escalated"], out["manual"], out["sent"]),
+                                 (0, 1, 0), (kind, out))
+                self.assertEqual(wire.sent, [])
+                self.assertEqual(db.deliveries[pid]["phase"], "manual_required")
+                self.assertIsNone(db.deliveries[pid]["roster_revision"])
+
+    def test_p1_3_stale_cascade_honesty_and_no_duplicate_backup_escalation(self):
+        """P1-3a/3b/3c: non-appeal pages already in backup/manual_required or
+        already addressed to backup_seat / MANUAL_REQUIRED_CONTACT seal
+        cascade='none_configured' (never false 'backup'), and _escalate_one
+        never re-enters a duplicate backup phase on a non-appeal page whose
+        contact_ref already equals backup_seat."""
+        # 3a: page already in manual_required (or backup) -> cascade='none_configured'
+        for existing_phase in ("backup", "manual_required"):
+            with self.subTest(case=f"3a_existing_{existing_phase}"):
+                db = _FakeDb()
+                db.set_roster(primary=(SEAT_PRIMARY, EP_PRIMARY),
+                              backup=(SEAT_BACKUP, EP_BACKUP))
+                card = db.add_card(implicated_refs=[SEAT_PRIMARY])
+                pid = db.add_page(
+                    card_id=card, contact_ref=SEAT_PRIMARY,
+                    ack_deadline=FIXED_NOW - timedelta(minutes=1),
+                )
+                db.deliveries[pid] = {
+                    "tenant_id": TENANT, "page_id": pid,
+                    "sealed_cascade": "backup" if existing_phase == "backup" else "none_configured",
+                    "roster_revision": 1 if existing_phase == "backup" else None,
+                    "backup_slot": "backup" if existing_phase == "backup" else None,
+                    "phase": existing_phase,
+                    "escalated_at": FIXED_NOW - timedelta(minutes=5),
+                    "backup_deadline": (FIXED_NOW + timedelta(minutes=25)) if existing_phase == "backup" else None,
+                    "manual_required_at": None if existing_phase == "backup" else (FIXED_NOW - timedelta(minutes=5)),
+                    "ack_minutes": 30 if existing_phase == "backup" else None,
+                    "ack_policy_version": 1 if existing_phase == "backup" else None,
+                }
+                out = paging.sweep_pages(
+                    db.conn(), tenant_id=TENANT,
+                    window_at=AFTER_HOURS, now=FIXED_NOW,
+                )
+                self.assertEqual(out["stale_pages"], 1, out)
+                stale_events = [
+                    e for e in db.staged
+                    if e["literal"] == "page.stale_escalated"
+                    and e["payload"]["page_id"] == pid
+                ]
+                self.assertEqual(len(stale_events), 1)
+                self.assertEqual(stale_events[0]["payload"]["cascade"],
+                                 "none_configured")
+
+        # 3b: non-appeal page skipped primary at _page time (contact_ref == SEAT_BACKUP),
+        # no page_deliveries row yet -> stale sweep seals cascade='none_configured'
+        with self.subTest(case="3b_non_appeal_contact_already_backup"):
+            db = _FakeDb()
+            db.set_roster(primary=(SEAT_PRIMARY, EP_PRIMARY),
+                          backup=(SEAT_BACKUP, EP_BACKUP))
+            card = db.add_card(implicated_refs=[SEAT_PRIMARY])
+            pid = db.add_page(
+                card_id=card, contact_ref=SEAT_BACKUP,
+                ack_deadline=FIXED_NOW - timedelta(minutes=1),
+            )
+            out = paging.sweep_pages(
+                db.conn(), tenant_id=TENANT,
+                window_at=AFTER_HOURS, now=FIXED_NOW,
+            )
+            self.assertEqual(out["stale_pages"], 1, out)
+            stale_events = [
+                e for e in db.staged
+                if e["literal"] == "page.stale_escalated"
+                and e["payload"]["page_id"] == pid
+            ]
+            self.assertEqual(len(stale_events), 1)
+            self.assertEqual(stale_events[0]["payload"]["cascade"],
+                             "none_configured")
+
+        # 3b-ii: contact_ref == MANUAL_REQUIRED_CONTACT even without deliveries row
+        with self.subTest(case="3b_manual_contact_sentinel"):
+            db = _FakeDb()
+            db.set_roster(primary=(SEAT_PRIMARY, EP_PRIMARY),
+                          backup=(SEAT_BACKUP, EP_BACKUP))
+            card = db.add_card(implicated_refs=None)
+            pid = db.add_page(
+                card_id=card, contact_ref=paging.MANUAL_REQUIRED_CONTACT,
+                ack_deadline=FIXED_NOW - timedelta(minutes=1),
+            )
+            out = paging.sweep_pages(
+                db.conn(), tenant_id=TENANT,
+                window_at=AFTER_HOURS, now=FIXED_NOW,
+            )
+            self.assertEqual(out["stale_pages"], 1, out)
+            stale_events = [
+                e for e in db.staged
+                if e["literal"] == "page.stale_escalated"
+                and e["payload"]["page_id"] == pid
+            ]
+            self.assertEqual(stale_events[0]["payload"]["cascade"],
+                             "none_configured")
+
+        # 3c: _escalate_one with non-appeal page whose contact_ref == SEAT_BACKUP
+        # and a pre-existing stale seal saying cascade='backup' -> manual_required,
+        # never duplicate backup phase!
+        with self.subTest(case="3c_escalate_one_no_duplicate_backup"):
+            db = _FakeDb()
+            db.set_roster(primary=(SEAT_PRIMARY, EP_PRIMARY),
+                          backup=(SEAT_BACKUP, EP_BACKUP))
+            card = db.add_card(implicated_refs=[SEAT_PRIMARY])
+            pid = db.add_page(
+                card_id=card, contact_ref=SEAT_BACKUP,
+                stale_sealed_at=FIXED_NOW - timedelta(minutes=1),
+            )
+            db.staged.append({
+                "tenant_id": TENANT, "card_id": card,
+                "literal": "page.stale_escalated",
+                "payload": {"page_id": pid, "cascade": "backup"},
+            })
+            out = page_delivery.escalate_due(db.conn(), tenant_id=TENANT)
+            self.assertEqual((out["escalated"], out["manual"]), (0, 1), out)
+            self.assertEqual(db.deliveries[pid]["phase"], "manual_required")
+            self.assertIsNone(db.deliveries[pid]["roster_revision"])
+
+    def test_p1_4_manual_required_and_fallback_unicode_whitespace_parity(self):
+        """P1-4: GET /api/console/pages/manual-required and POST
+        /api/console/pages/{id}/manual-fallback use Python seat_is_implicated
+        across all Unicode whitespace wrappers (U+3000, U+2003, U+202F,
+        U+2028, U+0085), and /manual-required never leaks implicated_refs."""
+        wrappers = ("\u3000", "\u2003", "\u202f", "\u2028", "\u0085")
+        db = _FakeDb()
+        db.set_roster(primary=(SEAT_PRIMARY, EP_PRIMARY),
+                      backup=(SEAT_BACKUP, EP_BACKUP))
+        pids: list[tuple[str, str]] = []
+        for ws in wrappers:
+            card = db.add_card(implicated_refs=[f"{ws}{SEAT_PRIMARY.upper()}{ws}"])
+            pid = db.add_page(card_id=card, contact_ref=SEAT_BACKUP)
+            db.deliveries[pid] = {
+                "tenant_id": TENANT, "page_id": pid,
+                "sealed_cascade": "none_configured", "roster_revision": None,
+                "backup_slot": None, "phase": "manual_required",
+                "escalated_at": FIXED_NOW - timedelta(minutes=5),
+                "backup_deadline": None,
+                "manual_required_at": FIXED_NOW - timedelta(minutes=5),
+                "ack_minutes": None, "ack_policy_version": None,
+            }
+            pids.append((repr(ws), pid))
+
+        # Implicated seat sees ZERO of them and gets flat 404 on manual-fallback
+        env, c1, c2, client = self._client_as(db, SEAT_PRIMARY)
+        with env, c1, c2:
+            r_man = client.get("/api/console/pages/manual-required")
+            self.assertEqual(r_man.status_code, 200, r_man.text)
+            self.assertEqual(r_man.json()["pages"], [],
+                             f"implicated seat saw Unicode-wrapped pages: {r_man.json()}")
+            for label, pid in pids:
+                r_fb = client.post(
+                    f"/api/console/pages/{pid}/manual-fallback",
+                    json={"outcome": "attempted"},
+                )
+                self.assertEqual(
+                    (r_fb.status_code, r_fb.json()),
+                    (404, {"detail": _FLAT_MISS_PAGE}),
+                    label,
+                )
+
+        # Non-implicated DESK sees ALL 5 and no response item leaks implicated_refs
+        env, c1, c2, client = self._client_as(db, SEAT_DESK)
+        with env, c1, c2:
+            r_desk = client.get("/api/console/pages/manual-required")
+        self.assertEqual(r_desk.status_code, 200, r_desk.text)
+        pages = r_desk.json()["pages"]
+        self.assertEqual(sorted(p["page_id"] for p in pages),
+                         sorted(pid for _lbl, pid in pids))
+        for item in pages:
+            self.assertEqual(
+                set(item),
+                {"page_id", "subject_kind", "escalated_at",
+                 "manual_required_at", "cascade"},
+            )
 
 
 if __name__ == "__main__":
