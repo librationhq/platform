@@ -1,4 +1,5 @@
 """Check Python wheel hashes, Dockerfile base images and the test database image."""
+import csv
 from pathlib import Path
 import re
 
@@ -12,7 +13,7 @@ LOCKS = ("road/requirements.txt", "packages/spine/requirements-runtime.txt")
 OPTIONS = {"--require-hashes", "--only-binary=:all:"}
 PIN = re.compile(r"([A-Za-z0-9_.-]+)(?:\[[A-Za-z0-9_,.-]+\])?==([0-9][A-Za-z0-9_.!+-]*)")
 HASH = re.compile(r"--hash=sha256:[0-9a-f]{64}")
-IMAGE = re.compile(r"[^@\s]+@sha256:[0-9a-f]{64}")
+IMAGE = re.compile(r"[^@\s$'\"]+@sha256:[0-9a-f]{64}")
 
 
 def locked_wheels(path):
@@ -44,8 +45,71 @@ def locked_packages(path):
     return {name: version for name, (version, _) in locked_wheels(path).items()}
 
 
+def _is_prior_stage(ref, prior_stages, prior_stage_count):
+    if ref.lower() in prior_stages:
+        return True
+    if re.fullmatch(r"(?:0|[1-9][0-9]*)", ref):
+        return int(ref) < prior_stage_count
+    return False
+
+
+def _leading_flags(rest):
+    """Extract leading Dockerfile --flag tokens from instruction arguments."""
+    flags = []
+    i, n = 0, len(rest)
+    while i < n:
+        while i < n and rest[i] in " \t":
+            i += 1
+        if not rest.startswith("--", i):
+            break
+        if i + 2 == n or rest[i + 2] in " \t":
+            break
+        start = i
+        quote = None
+        while i < n:
+            ch = rest[i]
+            if quote is not None:
+                if ch == quote:
+                    quote = None
+            elif ch in ('"', "'"):
+                quote = ch
+            elif ch in " \t":
+                break
+            i += 1
+        if quote is not None:
+            raise ValueError("unterminated quote in Dockerfile instruction option")
+        flags.append(rest[start:i])
+    return flags
+
+
+def _mount_from_sources(mount_value):
+    spec = mount_value
+    if len(spec) >= 2 and spec[0] == spec[-1] and spec[0] in ('"', "'"):
+        spec = spec[1:-1]
+    if not spec:
+        raise ValueError("unrecognized Dockerfile --mount option")
+    try:
+        rows = list(csv.reader([spec]))
+    except csv.Error as exc:
+        raise ValueError("unrecognized Dockerfile --mount option") from exc
+    if len(rows) != 1 or not rows[0]:
+        raise ValueError("unrecognized Dockerfile --mount option")
+    sources = []
+    for field in rows[0]:
+        field = field.strip()
+        if not field:
+            raise ValueError("unrecognized Dockerfile --mount option")
+        key, sep, value = field.partition("=")
+        if key.strip().lower() == "from":
+            src = value.strip()
+            if not sep or not src:
+                raise ValueError("unrecognized Dockerfile --mount from option")
+            sources.append(src)
+    return sources
+
+
 def external_images(dockerfile):
-    """External sources in the repository's FROM declarations, excluding earlier stage names."""
+    """External OCI image references in a Dockerfile, excluding earlier build stages."""
     # Accept Docker's LF and CRLF physical lines and first-line BOM.
     text = dockerfile.removeprefix("\ufeff").replace("\r\n", "\n")
     if "\r" in text:
@@ -55,6 +119,7 @@ def external_images(dockerfile):
         raise ValueError("Dockerfile dependency checks require spaces or tabs for indentation")
     escape = "\\"
     directives = set()
+    images = []
     declaration = r"\s*#\s*(syntax|escape|check)\s*=\s*(.*?)\s*"
     for line in lines:
         directive = re.fullmatch(declaration, line, re.I)
@@ -70,6 +135,10 @@ def external_images(dockerfile):
             if value not in ("\\", "`"):
                 raise ValueError("unrecognized Dockerfile escape directive")
             escape = value
+        elif name == "syntax":
+            if any(ch.isspace() for ch in value):
+                raise ValueError("unrecognized Dockerfile syntax directive")
+            images.append(value)
     # Docker drops full-line comments and blank continuations, then joins without an added space.
     instructions = "\n".join(line for line in lines if line.strip() and not line.lstrip().startswith("#"))
     token = re.escape(escape)
@@ -78,23 +147,50 @@ def external_images(dockerfile):
     logical = re.sub(rf"{token}[ \t]*\n", "", instructions)
     if "<<" in logical:
         raise ValueError("Dockerfile dependency checks require instructions without here-documents or << tokens")
-    stages = {"scratch"}
-    images = []
+    prior_stages = set()
+    prior_stage_count = 0
+    current_stage_name = None
     declared = False
     for line in logical.split("\n"):
         words = line.split(None, 1)
-        if not words or words[0].lower() != "from":
+        if not words:
             continue
-        declared = True
-        source = re.fullmatch(r"[ \t]*FROM[ \t]+(?:--platform=\S+[ \t]+)?(\S+)"
-                              r"(?:[ \t]+AS[ \t]+((?a:[a-z][a-z0-9_.-]*)))?[ \t]*",
-                              line, re.I)
-        if not source:
-            raise ValueError("unrecognized Dockerfile base image declaration")
-        if source[1].lower() not in stages:
-            images.append(source[1])
-        if source[2]:
-            stages.add(source[2].lower())
+        verb = words[0].lower()
+        rest = words[1] if len(words) > 1 else ""
+        if verb == "onbuild":
+            raise ValueError("Dockerfile dependency checks require instructions without ONBUILD")
+        if verb == "from":
+            if declared:
+                prior_stage_count += 1
+                if current_stage_name is not None:
+                    prior_stages.add(current_stage_name)
+            declared = True
+            source = re.fullmatch(r"[ \t]*FROM[ \t]+(?:--platform=\S+[ \t]+)?(\S+)"
+                                  r"(?:[ \t]+AS[ \t]+((?a:[a-z][a-z0-9_.-]*)))?[ \t]*",
+                                  line, re.I)
+            if not source:
+                raise ValueError("unrecognized Dockerfile base image declaration")
+            ref = source[1]
+            if ref.lower() != "scratch" and ref.lower() not in prior_stages:
+                images.append(ref)
+            current_stage_name = source[2].lower() if source[2] else None
+        elif verb in ("copy", "add"):
+            for flag in _leading_flags(rest):
+                key, sep, value = flag[2:].partition("=")
+                if key.lower() == "from":
+                    if not sep or not value:
+                        raise ValueError("unrecognized Dockerfile --from option")
+                    if not _is_prior_stage(value, prior_stages, prior_stage_count):
+                        images.append(value)
+        elif verb == "run":
+            for flag in _leading_flags(rest):
+                key, sep, value = flag[2:].partition("=")
+                if key.lower() == "mount":
+                    if not sep or not value:
+                        raise ValueError("unrecognized Dockerfile --mount option")
+                    for src in _mount_from_sources(value):
+                        if not _is_prior_stage(src, prior_stages, prior_stage_count):
+                            images.append(src)
     if not declared:
         raise ValueError("Dockerfile has no base image declaration")
     return images

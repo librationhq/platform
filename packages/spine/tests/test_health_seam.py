@@ -800,6 +800,62 @@ class DockerfileDeclaration(unittest.TestCase):
     def _pins(self, text):
         return set(re.findall(r'"([A-Za-z0-9_.\[\]-]+==[0-9][^"]*)"', text))
 
+    def _parse_pip_install(self, tokens):
+        self.assertEqual(tokens[:3], ["RUN", "pip", "install"])
+        self.assertIn(
+            "--require-hashes", tokens[3:],
+            "the Dockerfile's pip install must enforce --require-hashes")
+        allowed_bool_flags = frozenset({"--no-cache-dir", "--require-hashes"})
+        idx, req_files, report_files = 3, [], []
+        while idx < len(tokens):
+            tok = tokens[idx]
+            if tok == "-r":
+                self.assertLess(idx + 1, len(tokens), "missing path after -r")
+                self.assertFalse(
+                    tokens[idx + 1].startswith("-"),
+                    f"unexpected flag after -r: {tokens[idx + 1]!r}")
+                req_files.append(tokens[idx + 1])
+                idx += 2
+            elif tok == "--report":
+                self.assertLess(idx + 1, len(tokens), "missing path after --report")
+                self.assertFalse(
+                    tokens[idx + 1].startswith("-"),
+                    f"unexpected flag after --report: {tokens[idx + 1]!r}")
+                report_files.append(tokens[idx + 1])
+                idx += 2
+            elif tok in allowed_bool_flags:
+                idx += 1
+            else:
+                self.fail(
+                    f"unexpected pip install flag or argument outside the "
+                    f"allowlisted runtime lock install: {tok!r}")
+        return req_files, report_files
+
+    def test_pip_install_flag_parser_rejects_unknown_and_attached_flags(self):
+        base = [
+            "RUN", "pip", "install",
+            "--no-cache-dir", "--require-hashes",
+            "--report", "/usr/local/share/spine-runtime-install.json",
+            "-r", "/tmp/spine-requirements.txt",
+        ]
+        req_files, report_files = self._parse_pip_install(base)
+        self.assertEqual(req_files, ["/tmp/spine-requirements.txt"])
+        self.assertEqual(report_files, ["/usr/local/share/spine-runtime-install.json"])
+        for extra in (
+            ["-r/tmp/extra.txt"],
+            ["--requirement=/tmp/extra.txt"],
+            ["--requirement", "/tmp/extra.txt"],
+            ["--extra-index-url=https://example.invalid/simple"],
+            ["--extra-index-url", "https://example.invalid/simple"],
+            ["--index-url=https://example.invalid/simple"],
+            ["--find-links=/tmp/wheels"],
+            ["--no-deps"],
+            ["--report=/tmp/other.json"],
+            ["httpx==0.28.1"],
+        ):
+            with self.subTest(extra=extra), self.assertRaises(AssertionError):
+                self._parse_pip_install(base + extra)
+
     def test_the_Dockerfiles_pins_MATCH_the_declared_dependencies(self):
         pyproject = (REPO / "packages" / "spine" / "pyproject.toml"
                      ).read_text(encoding="utf-8")
@@ -827,31 +883,13 @@ class DockerfileDeclaration(unittest.TestCase):
             len(install_blocks), 1,
             "the Dockerfile must have exactly one RUN pip install block")
         tokens = shlex.split(re.sub(r"\\\n", " ", install_blocks[0]))
-        self.assertEqual(tokens[:3], ["RUN", "pip", "install"])
-        self.assertIn(
-            "--require-hashes", tokens[3:],
-            "the Dockerfile's pip install must enforce --require-hashes")
-        idx, req_files, extra_args = 3, [], []
-        while idx < len(tokens):
-            tok = tokens[idx]
-            if tok in ("-r", "--requirement"):
-                self.assertLess(idx + 1, len(tokens))
-                req_files.append(tokens[idx + 1])
-                idx += 2
-            elif tok == "--report":
-                self.assertLess(idx + 1, len(tokens))
-                idx += 2
-            elif tok.startswith("-"):
-                idx += 1
-            else:
-                extra_args.append(tok)
-                idx += 1
+        req_files, report_files = self._parse_pip_install(tokens)
         self.assertEqual(
             req_files, [req_dest],
             "the Dockerfile's pip install must install only the copied runtime lock")
         self.assertEqual(
-            extra_args, [],
-            f"unexpected ad-hoc pip install arguments outside the runtime lock: {extra_args}")
+            report_files, ["/usr/local/share/spine-runtime-install.json"],
+            "the Dockerfile's pip install must write only the expected install receipt")
         lock = (REPO / "packages" / "spine" / "requirements-runtime.txt"
                 ).read_text(encoding="utf-8")
         locked = set(re.findall(r"(?m)^([A-Za-z0-9_.\[\]-]+==\S+)", lock))

@@ -1774,12 +1774,74 @@ class DependencyLocks(Tmp):
         for instruction, expected in (
             ("RUN <<EOF\nprintf 'fixture text'\nEOF\n", "here-documents"),
             ("COPY fixture.txt c:" + "\\" * 2 + "\n", "repeated escape"),
+            ("ONBUILD COPY --from=example/base:latest /a /b\n", "ONBUILD"),
         ):
             with self.subTest(expected=expected):
                 put(self.dir, "Dockerfile", self.images + instruction)
                 status, detail = self.dependencies.check_locks(self.dir)
                 self.assertEqual(status, "FAIL")
                 self.assertIn(expected, detail)
+
+    def test_dockerfile_catches_all_external_oci_vectors_and_variable_expansion(self):
+        pin = "a" * 64
+        pin2 = "b" * 64
+        pin3 = "d" * 64
+        syntax_pin = f"docker/dockerfile:1@sha256:{pin3}"
+        ext_pin = f"example/tool:1@sha256:{pin3}"
+
+        # All 5 unpinned / variable-expanded external OCI bypass vectors must fail closed.
+        for label, dockerfile in (
+            ("unpinned syntax directive", f"# syntax=docker/dockerfile:1\n{self.images}"),
+            ("variable syntax directive", f"# syntax=${{SYNTAX}}@sha256:{pin3}\n{self.images}"),
+            ("unpinned COPY --from", f"{self.images}COPY --from=example/tool:1 /bin/tool /usr/local/bin/tool\n"),
+            ("unpinned ADD --from", f"{self.images}ADD --from=example/tool:1 /bin/tool /usr/local/bin/tool\n"),
+            ("out-of-range stage index COPY --from", f"{self.images}COPY --from=1 /a /b\n"),
+            ("variable COPY --from", f"ARG TOOL=example/tool:1\n{self.images}COPY --from=${{TOOL}}@sha256:{pin3} /a /b\n"),
+            ("unpinned RUN --mount bind",
+             f"{self.images}RUN --mount=type=bind,from=example/tool:1,source=/a,target=/b echo ok\n"),
+            ("unpinned RUN --mount bind continued",
+             f"{self.images}RUN \\\n    --mount=type=bind,from=example/tool:1,source=/a,target=/b \\\n    echo ok\n"),
+            ("unpinned RUN --mount bind quoted",
+             f'{self.images}RUN --mount="type=bind,from=example/tool:1,target=/b" echo ok\n'),
+            ("unpinned RUN --mount cache",
+             f"{self.images}RUN --mount=type=cache,from=example/cache:1,target=/cache echo ok\n"),
+            ("variable RUN --mount from",
+             f"ARG TOOL=example/tool:1\n{self.images}RUN --mount=type=bind,from=${{TOOL}}@sha256:{pin3},target=/b echo ok\n"),
+            ("ARG braced variable FROM",
+             f"ARG BASE=example/base:1\nFROM ${{BASE}}@sha256:{pin}\n"),
+            ("ARG bare variable FROM",
+             f"ARG BASE=example/base:1\nFROM $BASE@sha256:{pin}\n"),
+        ):
+            with self.subTest(label=label):
+                put(self.dir, "Dockerfile", dockerfile)
+                verdict, detail = self.dependencies.check_locks(self.dir)
+                self.assertEqual(verdict, "FAIL", f"{label} unexpectedly passed: {detail}")
+
+        # Valid multi-stage COPY/RUN mounts (named case-insensitively or by prior index) and digest-pinned externals pass.
+        valid_dockerfile = (
+            f"# syntax={syntax_pin}\n"
+            f"FROM node:26-slim@sha256:{pin} AS builder\n"
+            f"FROM python:3.14-slim@sha256:{pin2}\n"
+            "COPY --from=builder /web/dist ./web/dist\n"
+            "COPY --from=BUILDER /web/dist ./web/dist2\n"
+            "COPY --from=0 /web/dist ./web/dist3\n"
+            f"COPY --from={ext_pin} /bin/tool /usr/local/bin/tool\n"
+            "RUN --mount=type=bind,from=builder,source=/web,target=/mnt echo ok\n"
+            "RUN --mount=type=cache,from=0,target=/cache echo ok\n"
+            f"RUN --mount=type=bind,from={ext_pin},source=/a,target=/b echo ok\n"
+        )
+        put(self.dir, "Dockerfile", valid_dockerfile)
+        self.assertEqual(self.dependencies.check_locks(self.dir)[0], "ok")
+        self.assertEqual(
+            self.dependencies.external_images(valid_dockerfile),
+            [
+                syntax_pin,
+                f"node:26-slim@sha256:{pin}",
+                f"python:3.14-slim@sha256:{pin2}",
+                ext_pin,
+                ext_pin,
+            ],
+        )
 
 
 class AdvisoryWatch(Tmp):
@@ -1922,6 +1984,84 @@ class AdvisoryWatch(Tmp):
                 with self.assertRaisesRegex(ValueError, f"redirect refused \\(HTTP {code}\\)"):
                     advisory_http.read_public(req, 1024)
             self.assertEqual(calls, ["https://pypi.org/pypi/example/json"])
+
+    def test_public_http_enforces_url_allowlist_minimal_opener_and_200_status(self):
+        import email.message
+        import urllib.request
+        import urllib.response
+        import advisory_http
+
+        opener = advisory_http._public_opener({})
+        handler_types = {type(h) for h in opener.handlers}
+        proxied_types = {type(h) for h in advisory_http._public_opener({"https": "http://127.0.0.1:9"}).handlers}
+        for forbidden in (
+            urllib.request.FileHandler,
+            urllib.request.DataHandler,
+            urllib.request.FTPHandler,
+            urllib.request.HTTPHandler,
+            urllib.request.UnknownHandler,
+        ):
+            self.assertNotIn(forbidden, handler_types)
+            self.assertNotIn(forbidden, proxied_types)
+        self.assertEqual(
+            handler_types,
+            {
+                urllib.request.HTTPSHandler,
+                advisory_http.NoRedirectHandler,
+                urllib.request.HTTPDefaultErrorHandler,
+                urllib.request.HTTPErrorProcessor,
+            },
+        )
+        self.assertIn(urllib.request.ProxyHandler, proxied_types)
+
+        bad_urls = (
+            "file:///etc/hosts",
+            "data:text/plain,hello",
+            "http://127.0.0.1/status",
+            "ftp://api.osv.dev/v1/querybatch",
+            "HTTPS://api.osv.dev/v1/querybatch",
+            "https://evil.example/v1/querybatch",
+            "https://u:p" + "@api.osv.dev/v1/querybatch",
+            "https://" + "@api.osv.dev/v1/querybatch",
+            "https://api.osv.dev:8443/v1/querybatch",
+            "https://api.osv.dev/v1/querybatch#frag",
+            "https://api.osv.dev/v1/querybatch#",
+            "https://api.osv.dev/v1/querybatch\nfoo",
+            "https://api.osv.dev/v1/query batch",
+        )
+        with patch.object(advisory_http, "_public_opener", side_effect=AssertionError("must refuse before opening")):
+            for url in bad_urls:
+                with self.subTest(url=url), self.assertRaises(ValueError):
+                    advisory_http.read_public(urllib.request.Request(url), 1024)
+            with self.subTest(url="raw-trailing-newline"), self.assertRaises(ValueError):
+                advisory_http.read_public("https://api.osv.dev/v1/querybatch\n", 1024)
+
+        for status_code in (204, 206):
+            def fake_non_200(handler_self, req, _code=status_code):
+                resp = urllib.response.addinfourl(io.BytesIO(b"partial"), email.message.Message(), req.full_url, code=_code)
+                resp.msg = "Non-200"
+                return resp
+
+            req = urllib.request.Request("https://api.osv.dev/v1/querybatch")
+            with self.subTest(status_code=status_code), patch.object(urllib.request.HTTPSHandler, "https_open", fake_non_200):
+                with self.assertRaisesRegex(ValueError, f"unexpected HTTP status {status_code}"):
+                    advisory_http.read_public(req, 1024)
+
+        for valid_url in (
+            "https://pypi.org/pypi/example/json",
+            "https://registry.npmjs.org/example",
+            "https://api.github.com/repos/docker-library/repo-info/contents/repos",
+            "https://api.osv.dev/v1/querybatch",
+            "https://api.osv.dev:443/v1/querybatch",
+        ):
+            def fake_ok(handler_self, req):
+                resp = urllib.response.addinfourl(io.BytesIO(b'{"ok":true}'), email.message.Message(), req.full_url, code=200)
+                resp.msg = "OK"
+                return resp
+
+            req = urllib.request.Request(valid_url)
+            with self.subTest(valid_url=valid_url), patch.object(urllib.request.HTTPSHandler, "https_open", fake_ok):
+                self.assertEqual(advisory_http.read_public(req, 1024), b'{"ok":true}')
 
     def test_public_names_and_baselines_match_repo_locks(self):
         import hashlib
