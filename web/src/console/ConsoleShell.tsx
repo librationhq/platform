@@ -999,7 +999,7 @@ function ThisSeat(
             </div>
             <BeatAlarmRows
               reading={reading}
-              refreshKey={`${posture.sends_open}:${posture.frozen_for_campus}:${posture.campus_episode ?? ''}:${posture.at ?? ''}`}
+              refreshKey={`${posture.sends_open}:${posture.frozen_for_campus}:${posture.campus_episode || ''}:${posture.at || ''}`}
             />
             {/* THE ACT ON THE ROW ABOVE (R2, §5.8). It stands under the
                 readouts, because the `Sends` row is where §5.8 says the
