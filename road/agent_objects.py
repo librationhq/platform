@@ -16,17 +16,152 @@ import tempfile
 
 OID = re.compile(r"[0-9a-f]{40}\Z")
 SHA256 = re.compile(r"[0-9a-f]{64}\Z")
+FANOUT_DIR = re.compile(r"[0-9a-f]{2}\Z")
+LOOSE_OBJECT = re.compile(r"[0-9a-f]{38}\Z")
+PACK_FILE = re.compile(r"pack-[0-9a-f]{40}\.(?:pack|idx|rev|bitmap|keep|mtimes)\Z")
+COMMIT_GRAPH_FILE = re.compile(r"(?:commit-graph-chain|graph-[0-9a-f]{40}\.graph)\Z")
+ALLOWED_EXTENSIONS = frozenset({b"objectformat", b"worktreeconfig", b"relativeworktrees", b"refstorage"})
+TRUTHY_GIT_BOOL = frozenset({b"true", b"yes", b"on", b"1"})
+SAFE_GIT_FLAGS = (
+    "--no-pager",
+    "--no-lazy-fetch",
+    "--no-replace-objects",
+    "-c", "core.fsmonitor=false",
+    "-c", "log.showSignature=false",
+    "-c", "gpg.program=false",
+    "-c", "gpg.openpgp.program=false",
+    "-c", "gpg.x509.program=false",
+    "-c", "gpg.ssh.program=false",
+    "-c", "gpg.ssh.allowedSignersFile=",
+    "-c", "gpg.ssh.defaultKeyCommand=",
+    "-c", f"core.hooksPath={os.devnull}",
+    "-c", f"core.attributesFile={os.devnull}",
+    "-c", "diff.external=",
+    "-c", "core.pager=cat",
+    "-c", "core.sshCommand=false",
+    "-c", "core.askPass=false",
+    "-c", "core.gitProxy=",
+    "-c", "credential.helper=",
+    "-c", "core.editor=false",
+    "-c", "core.alternateRefsCommand=false",
+    "-c", "protocol.allow=never",
+    "-c", "core.multiPackIndex=true",
+    "-c", "submodule.recurse=false",
+)
 RECORD = "agent-object-approval.json"
 SETTING = "agentObjects.approvalSHA256"
+
+
+def _git_env(**extra):
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update(
+        GIT_CONFIG_GLOBAL=os.devnull,
+        GIT_CONFIG_NOSYSTEM="1",
+        GIT_ALLOW_PROTOCOL="",
+        GIT_NO_LAZY_FETCH="1",
+        GIT_TERMINAL_PROMPT="0",
+        LC_ALL="C",
+        LANGUAGE="",
+    )
+    env.update(extra)
+    return env
+
+
+def _parse_config_list(raw):
+    if not raw:
+        return []
+    parts = raw.split(b"\0")
+    if parts[-1] != b"" or len(parts) % 2 != 1:
+        raise ValueError("local Git operation refused or incomplete")
+    entries = []
+    for i in range(0, len(parts) - 1, 2):
+        scope, item = parts[i], parts[i + 1]
+        key, sep, val = item.partition(b"\n")
+        has_val = bool(sep)
+        first = key.find(b".")
+        last = key.rfind(b".")
+        if first <= 0 or last >= len(key) - 1:
+            raise ValueError("local Git operation refused or incomplete")
+        section = key[:first].lower()
+        var = key[last + 1:].lower()
+        subsection = None if first == last else key[first + 1:last]
+        entries.append((scope, section, subsection, var, has_val, val))
+    return entries
+
+
+def _dynamic_config_overrides(repo):
+    probe = subprocess.run(
+        ["git", *SAFE_GIT_FLAGS, "-C", repo, "config", "--list", "--null", "--show-scope"],
+        env=_git_env(),
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    if probe.returncode != 0 or probe.stderr:
+        return None, subprocess.CompletedProcess(probe.args, probe.returncode or 128, b"", probe.stderr)
+    try:
+        entries = _parse_config_list(probe.stdout)
+    except ValueError:
+        return None, subprocess.CompletedProcess(probe.args, 128, b"", b"")
+    overrides = []
+    seen = set()
+
+    def add(key_bytes, val_str):
+        if key_bytes in seen:
+            return
+        seen.add(key_bytes)
+        overrides.append((os.fsdecode(key_bytes), val_str))
+
+    for scope, section, subsection, var, _has_val, _val in entries:
+        if scope == b"command":
+            continue
+        if section == b"filter" and subsection is not None:
+            add(b"filter." + subsection + b".clean", "")
+            add(b"filter." + subsection + b".smudge", "")
+            add(b"filter." + subsection + b".process", "")
+            add(b"filter." + subsection + b".required", "false")
+        elif section == b"diff" and subsection is not None:
+            add(b"diff." + subsection + b".textconv", "")
+            add(b"diff." + subsection + b".command", "")
+            add(b"diff." + subsection + b".cachetextconv", "false")
+        elif section == b"gpg" and subsection is not None:
+            add(b"gpg." + subsection + b".program", "false")
+            add(b"gpg." + subsection + b".allowedSignersFile", "")
+            add(b"gpg." + subsection + b".defaultKeyCommand", "")
+        elif section == b"protocol" and subsection is not None:
+            add(b"protocol." + subsection + b".allow", "never")
+        elif section == b"credential" and subsection is not None:
+            add(b"credential." + subsection + b".helper", "")
+        elif section == b"merge" and subsection is not None:
+            add(b"merge." + subsection + b".driver", "")
+        elif section == b"pager" and subsection is None:
+            add(b"pager." + var, "false")
+    return overrides, None
+
+
+def _env_with_overrides(overrides):
+    env = _git_env()
+    if overrides:
+        env["GIT_CONFIG_COUNT"] = str(len(overrides))
+        for idx, (key, val) in enumerate(overrides):
+            env[f"GIT_CONFIG_KEY_{idx}"] = key
+            env[f"GIT_CONFIG_VALUE_{idx}"] = val
+    return env
 
 
 def git(repo, *args, check=True):
     # Git options inherited from the caller must not redirect this inventory or
     # import to another object store. Neither operation needs any transport.
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-    env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GIT_ALLOW_PROTOCOL="",
-               GIT_NO_LAZY_FETCH="1", GIT_TERMINAL_PROMPT="0", LC_ALL="C", LANGUAGE="")
-    proc = subprocess.run(["git", "--no-lazy-fetch", "--no-replace-objects", "-C", repo, *args],
+    if args[:1] == ("init",) or args[:2] == ("config", "--list"):
+        env = _git_env()
+    else:
+        overrides, failed = _dynamic_config_overrides(repo)
+        if overrides is None:
+            if check:
+                raise ValueError("local Git operation refused or incomplete")
+            return failed
+        env = _env_with_overrides(overrides)
+    proc = subprocess.run(["git", *SAFE_GIT_FLAGS, "-C", repo, *args],
                           env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     if check and proc.returncode:
         raise ValueError("local Git operation refused or incomplete")
@@ -81,6 +216,61 @@ def _require_local_dir(path, *, required):
     return st
 
 
+def _check_repo_config(repo):
+    proc = git(repo, "config", "--list", "--null", "--show-scope")
+    if proc.stderr:
+        raise ValueError("local inventory requires a self-contained object store")
+    saw_local = False
+    for scope, section, subsection, var, has_val, val in _parse_config_list(proc.stdout):
+        if scope == b"command":
+            continue
+        if scope == b"local":
+            saw_local = True
+        if section == b"extensions":
+            if subsection is None and var == b"partialclone":
+                raise ValueError("local inventory requires a non-promisor object store")
+            if subsection is None and var == b"objectformat":
+                if not has_val or val.strip().lower() != b"sha1":
+                    raise ValueError("approved object inventory requires a sha1 object store")
+            elif subsection is None and var == b"refstorage":
+                if not has_val or val.strip().lower() != b"files":
+                    raise ValueError("local inventory requires a self-contained object store")
+            elif subsection is not None or var not in ALLOWED_EXTENSIONS:
+                raise ValueError("local inventory requires a self-contained object store")
+        elif section == b"remote" and var in (b"promisor", b"partialclonefilter"):
+            raise ValueError("local inventory requires a non-promisor object store")
+        elif section == b"core" and subsection is None and var == b"multipackindex":
+            if has_val and val.strip().lower() not in TRUTHY_GIT_BOOL:
+                raise ValueError("local inventory requires a self-contained object store")
+        elif section == b"core" and subsection is None and var == b"repositoryformatversion":
+            if not has_val or val.strip() not in (b"0", b"1"):
+                raise ValueError("local inventory requires a self-contained object store")
+    if not saw_local:
+        raise ValueError("local inventory requires a self-contained object store")
+
+
+def _is_allowed_objects_dir(rel, name):
+    if rel == ():
+        return name in ("info", "pack") or bool(FANOUT_DIR.fullmatch(name))
+    if rel == ("info",):
+        return name == "commit-graphs"
+    return False
+
+
+def _is_allowed_objects_file(rel, name):
+    if len(rel) == 1:
+        parent = rel[0]
+        if parent == "pack":
+            return bool(PACK_FILE.fullmatch(name))
+        if parent == "info":
+            return name in ("packs", "commit-graph")
+        if FANOUT_DIR.fullmatch(parent):
+            return bool(LOOSE_OBJECT.fullmatch(name))
+    elif rel == ("info", "commit-graphs"):
+        return bool(COMMIT_GRAPH_FILE.fullmatch(name))
+    return False
+
+
 def _require_self_contained_objects(objects_dir):
     root_st = _require_local_dir(objects_dir, required=True)
     seen_dirs = {(root_st.st_dev, root_st.st_ino)}
@@ -93,23 +283,26 @@ def _require_self_contained_objects(objects_dir):
         except OSError:
             raise ValueError("local inventory requires a self-contained object store")
         for entry in items:
-            if rel == ("info",) and entry.name.lower() in ("alternates", "http-alternates"):
-                raise ValueError("local inventory requires a self-contained object store")
+            if rel == ("pack",) and entry.name.lower().endswith(".promisor"):
+                raise ValueError("local inventory requires a non-promisor object store")
             try:
                 st = os.lstat(entry.path)
             except OSError:
                 raise ValueError("local inventory requires a self-contained object store")
             if stat.S_ISLNK(st.st_mode):
                 raise ValueError("local inventory requires a self-contained object store")
-            if rel == () and entry.name.lower() in ("info", "pack") and not stat.S_ISDIR(st.st_mode):
-                raise ValueError("local inventory requires a self-contained object store")
             if stat.S_ISDIR(st.st_mode):
+                if not _is_allowed_objects_dir(rel, entry.name):
+                    raise ValueError("local inventory requires a self-contained object store")
                 key = (st.st_dev, st.st_ino)
                 if key in seen_dirs:
                     raise ValueError("local inventory requires a self-contained object store")
                 seen_dirs.add(key)
-                stack.append((entry.path, rel + (entry.name.lower(),)))
-            elif not stat.S_ISREG(st.st_mode):
+                stack.append((entry.path, rel + (entry.name,)))
+            elif stat.S_ISREG(st.st_mode):
+                if not _is_allowed_objects_file(rel, entry.name):
+                    raise ValueError("local inventory requires a self-contained object store")
+            else:
                 raise ValueError("local inventory requires a self-contained object store")
 
 
@@ -119,30 +312,7 @@ def inventory(repo):
     common_dir = Path(os.fsdecode(common.stdout.removesuffix(b"\n")))
     objects_dir = common_dir / "objects"
     _require_local_dir(objects_dir, required=True)
-    promisor = git(repo, "config", "--get-regexp", r"^(extensions\.partialclone|remote\..*\.promisor)$", check=False)
-    if promisor.returncode == 0:
-        raise ValueError("local inventory requires a non-promisor object store")
-    if promisor.returncode != 1:
-        raise ValueError("local Git operation refused or incomplete")
-    try:
-        with os.scandir(objects_dir) as top_entries:
-            pack_dirs = [entry.path for entry in top_entries if entry.name.lower() == "pack"]
-    except OSError:
-        raise ValueError("local inventory requires a self-contained object store")
-    for pack_dir in pack_dirs:
-        try:
-            pack_st = os.lstat(pack_dir)
-        except FileNotFoundError:
-            continue
-        except OSError:
-            raise ValueError("local inventory requires a self-contained object store")
-        if stat.S_ISDIR(pack_st.st_mode):
-            try:
-                with os.scandir(pack_dir) as entries:
-                    if any(entry.name.lower().endswith(".promisor") for entry in entries):
-                        raise ValueError("local inventory requires a non-promisor object store")
-            except OSError:
-                raise ValueError("local inventory requires a self-contained object store")
+    _check_repo_config(repo)
     _require_self_contained_objects(objects_dir)
     fmt = git(repo, "rev-parse", "--show-object-format").stdout.decode("ascii", "replace").strip()
     if fmt != "sha1":

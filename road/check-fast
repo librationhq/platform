@@ -79,27 +79,15 @@ def _is_blocked_git_env(name, value=None):
 
 
 def _git_env(**extra):
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-    env.update(
-        GIT_CONFIG_GLOBAL=os.devnull,
-        GIT_CONFIG_NOSYSTEM="1",
-        GIT_ALLOW_PROTOCOL="",
-        GIT_NO_LAZY_FETCH="1",
-        GIT_TERMINAL_PROMPT="0",
-        LC_ALL="C",
-        LANGUAGE="",
-    )
-    env.update(extra)
-    return env
+    return agent_objects._git_env(**extra)
+
+
+def _dynamic_config_overrides(repo):
+    return agent_objects._dynamic_config_overrides(repo)
 
 
 def _git(tree, *args):
-    return subprocess.run(
-        ["git", "--no-lazy-fetch", "--no-replace-objects", "-C", tree, *args],
-        stdin=subprocess.DEVNULL,
-        capture_output=True,
-        env=_git_env(),
-    )
+    return agent_objects.git(tree, *args, check=False)
 
 
 def change(tree, base, history=None):
@@ -113,7 +101,8 @@ def change(tree, base, history=None):
     start = against and _git(repo, "merge-base", against, "HEAD").stdout.decode().strip()
     if not start:
         raise RuntimeError("the change cannot be found: no base commit and no origin/main here")
-    tracked = _git(repo, "diff", "--name-status", "--no-renames", "-z", start, *(["HEAD"] if history else []))
+    tracked = _git(repo, "diff", "--no-ext-diff", "--no-textconv", "--name-status", "--no-renames", "-z",
+                   start, *(["HEAD"] if history else []))
     if tracked.returncode:
         raise RuntimeError("Git could not list the changed tracked files")
     tok = tracked.stdout.split(b"\0")
@@ -123,7 +112,9 @@ def change(tree, base, history=None):
         if untracked.returncode:
             raise RuntimeError("Git could not list the untracked files")
         changes += [("A", os.fsdecode(p)) for p in untracked.stdout.split(b"\0") if p]
-    messages = _git(repo, "log", "--format=%B%x00", f"{start}..HEAD").stdout.decode("utf-8", "replace").split("\0")
+    messages = _git(repo, "log", "--no-show-signature", "--format=%B%x00", f"{start}..HEAD").stdout.decode(
+        "utf-8", "replace"
+    ).split("\0")
     return start, changes, [m for m in messages if m.strip()]
 
 
@@ -140,7 +131,7 @@ def on_main(repo, start, name, *, local_only=False):
     it cannot be read (in the workflow's history checkout a file the change altered has no content there)."""
     if not start:
         return None
-    done = _git(repo, "show", f"{start}:{name}")
+    done = _git(repo, "show", "--no-textconv", "--no-ext-diff", "--no-show-signature", f"{start}:{name}")
     return done.stdout if done.returncode == 0 else None
 
 
@@ -195,7 +186,8 @@ def link_targets(repo, start, history):
     """-> {changed path: its target's size in bytes, or None when it cannot be measured here} for each changed path git
     records as a symbolic link (mode 120000). Modes and object ids come from `git diff --raw`; a size from the object's
     header (`cat-file -s`), never its content, and nothing is fetched."""
-    raw = _git(repo, "diff", "--raw", "--no-renames", "-z", "--no-abbrev", start, *(["HEAD"] if history else []))
+    raw = _git(repo, "diff", "--no-ext-diff", "--no-textconv", "--raw", "--no-renames", "-z", "--no-abbrev",
+               start, *(["HEAD"] if history else []))
     if raw.returncode:
         raise RuntimeError("Git could not list the changed modes")
     tok, out = raw.stdout.split(b"\0"), {}

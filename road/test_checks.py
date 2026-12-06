@@ -2552,6 +2552,144 @@ class ApprovedAgentObjects(Tmp):
         self.assertEqual(verdict, "FAIL", words)
         self.assertIn("self-contained object store", words)
 
+    def test_r9_unified_config_overrides_repo_config_and_closed_objects_allowlist(self):
+        import agent_objects
+
+        pin = self.record_approval()
+        done = self.provision(pin)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+        # 1. Unified GIT_CONFIG_COUNT overrides neutralize all subsection/pager hooks including '=' in subsection names.
+        hook_repo = self.root / "r9-hook-repo"
+        shutil.copytree(self.destination, hook_repo)
+        marker = self.root / "r9-hook-ran.txt"
+        hook = self.root / "r9-hook.sh"
+        hook.write_text(f'#!/bin/sh\necho RAN > "{marker}"\ncat\n', encoding="utf-8")
+        hook.chmod(0o755)
+        with (hook_repo / ".git" / "config").open("a", encoding="utf-8") as fh:
+            fh.write(
+                f'[filter "a=b"]\n\tclean = {hook}\n\tsmudge = {hook}\n\tprocess = {hook}\n\trequired = true\n'
+                f'[diff "x=y"]\n\ttextconv = {hook}\n\tcommand = {hook}\n\tcachetextconv = true\n'
+                f'[gpg "custom"]\n\tprogram = {hook}\n\tallowedSignersFile = {hook}\n'
+                f'[protocol "file"]\n\tallow = always\n'
+                f'[credential "https://example.invalid/?k=v"]\n\thelper = {hook}\n'
+                f'[merge "m=1"]\n\tdriver = {hook}\n'
+                f'[pager]\n\tdiff = {hook}\n'
+                f'[core]\n\tfsmonitor = {hook}\n'
+            )
+        (hook_repo / ".gitattributes").write_text("guide.txt filter=a=b diff=x=y\n", encoding="utf-8")
+        (hook_repo / "guide.txt").write_text("edited fictional guide\n", encoding="utf-8")
+
+        overrides, failed = fast._dynamic_config_overrides(str(hook_repo))
+        self.assertIsNone(failed)
+        override_map = dict(overrides)
+        for key, expected in (
+            ("filter.a=b.clean", ""),
+            ("filter.a=b.smudge", ""),
+            ("filter.a=b.process", ""),
+            ("filter.a=b.required", "false"),
+            ("diff.x=y.textconv", ""),
+            ("diff.x=y.command", ""),
+            ("diff.x=y.cachetextconv", "false"),
+            ("gpg.custom.program", "false"),
+            ("gpg.custom.allowedSignersFile", ""),
+            ("protocol.file.allow", "never"),
+            ("credential.https://example.invalid/?k=v.helper", ""),
+            ("merge.m=1.driver", ""),
+            ("pager.diff", "false"),
+        ):
+            self.assertEqual(override_map.get(key), expected, key)
+
+        diff_proc = fast._git(str(hook_repo), "diff", "--name-status", "HEAD")
+        self.assertEqual(diff_proc.returncode, 0, diff_proc.stderr)
+        self.assertFalse(marker.exists(), "dynamic overrides failed to block filter/diff/fsmonitor hook in check-fast._git")
+        agent_proc = agent_objects.git(hook_repo, "diff", "--name-status", "HEAD")
+        self.assertEqual(agent_proc.returncode, 0, agent_proc.stderr)
+        self.assertFalse(marker.exists(), "dynamic overrides failed to block filter/diff/fsmonitor hook in agent_objects.git")
+
+        # 2. _check_repo_config rejects promisor, non-truthy multiPackIndex, unknown extensions, non-files refStorage, bad format version.
+        config_path = self.destination / ".git" / "config"
+        orig_cfg = config_path.read_text(encoding="utf-8")
+        for label, snippet, expected_msg in (
+            ("partialclone_ext", "[extensions]\n\tpartialclone = origin\n", "non-promisor object store"),
+            ("partialclonefilter", '[remote "origin"]\n\tpartialclonefilter = blob:none\n', "non-promisor object store"),
+            ("multipackindex_false", "[core]\n\tmultiPackIndex = false\n", "self-contained object store"),
+            ("multipackindex_off", "[core]\n\tmultiPackIndex = off\n", "self-contained object store"),
+            ("unknown_extension", "[extensions]\n\tpreciousObjects = true\n", "self-contained object store"),
+            ("v1_unknown_extension", "[core]\n\trepositoryFormatVersion = 1\n[extensions]\n\tunknownExt = true\n", "self-contained object store"),
+            ("v0_non_files_refstorage", "[extensions]\n\trefStorage = reftable\n", "self-contained object store"),
+            ("v1_non_files_refstorage", "[core]\n\trepositoryFormatVersion = 1\n[extensions]\n\trefStorage = reftable\n", "self-contained object store"),
+            ("bad_repo_format", "[core]\n\trepositoryFormatVersion = 2\n", "self-contained object store"),
+        ):
+            with self.subTest(config_case=label):
+                try:
+                    config_path.write_text(orig_cfg + "\n" + snippet, encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, expected_msg):
+                        agent_objects._check_repo_config(self.destination)
+                finally:
+                    config_path.write_text(orig_cfg, encoding="utf-8")
+
+        # 3. Closed .git/objects/ allowlist rejects midx, midx.d, nested pack subdirs, FIFOs, and case-folded PACK/INFO.
+        objects_dir = self.destination / ".git" / "objects"
+        pack_dir = objects_dir / "pack"
+        pack_dir.mkdir(parents=True, exist_ok=True)
+        for label, setup_fn, cleanup_fn, expected_msg in (
+            (
+                "multi_pack_index",
+                lambda: (pack_dir / "multi-pack-index").write_bytes(b"MIDX"),
+                lambda: (pack_dir / "multi-pack-index").unlink(),
+                "self-contained object store",
+            ),
+            (
+                "multi_pack_index_d",
+                lambda: (pack_dir / "multi-pack-index.d").mkdir(),
+                lambda: (pack_dir / "multi-pack-index.d").rmdir(),
+                "self-contained object store",
+            ),
+            (
+                "nested_pack_subdir",
+                lambda: (pack_dir / "sub").mkdir() or (pack_dir / "sub" / "pack-fictional.promisor").write_text("", encoding="ascii"),
+                lambda: shutil.rmtree(pack_dir / "sub"),
+                "self-contained object store",
+            ),
+            (
+                "case_folded_promisor",
+                lambda: (pack_dir / "PACK-FICTIONAL.PROMISOR").write_text("", encoding="ascii"),
+                lambda: (pack_dir / "PACK-FICTIONAL.PROMISOR").unlink(),
+                "non-promisor object store",
+            ),
+        ):
+            with self.subTest(objects_case=label):
+                setup_fn()
+                try:
+                    with self.assertRaisesRegex(ValueError, expected_msg):
+                        agent_objects.inventory(self.destination)
+                finally:
+                    cleanup_fn()
+
+        if hasattr(os, "mkfifo"):
+            fifo_path = pack_dir / f"pack-{'0' * 40}.pack"
+            os.mkfifo(fifo_path)
+            try:
+                with self.assertRaisesRegex(ValueError, "self-contained object store"):
+                    agent_objects.inventory(self.destination)
+            finally:
+                fifo_path.unlink()
+
+        tmp_pack = objects_dir / "pack.tmp"
+        upper_pack = objects_dir / "PACK"
+        pack_dir.rename(tmp_pack)
+        tmp_pack.rename(upper_pack)
+        try:
+            with self.assertRaisesRegex(ValueError, "self-contained object store"):
+                agent_objects.inventory(self.destination)
+        finally:
+            upper_pack.rename(tmp_pack)
+            tmp_pack.rename(pack_dir)
+        self.assertFalse(agent_objects._is_allowed_objects_dir((), "INFO"))
+        self.assertFalse(agent_objects._is_allowed_objects_dir((), "PACK"))
+        self.assertEqual(fast.check_objects(str(self.destination))[0], "ok")
+
 
 class Fast(Tmp):
     def repo(self):
