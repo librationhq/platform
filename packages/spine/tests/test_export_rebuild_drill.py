@@ -122,6 +122,30 @@ _TENANT_PARITY_TABLES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("dek_registry", ("dek_id",)),
 )
 
+_RI_CENSUS_COUNT_SQL = """
+SELECT count(*),
+       count(*) FILTER (WHERE tg.tgenabled <> 'A')
+FROM pg_catalog.pg_trigger tg
+JOIN pg_catalog.pg_class c ON c.oid = tg.tgrelid
+JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname NOT LIKE 'pg\\_%'
+  AND n.nspname <> 'information_schema'
+  AND tg.tgisinternal
+  AND EXISTS (
+      SELECT 1 FROM pg_catalog.pg_attribute a
+      WHERE a.attrelid = c.oid
+        AND a.attname = 'tenant_id'
+        AND NOT a.attisdropped
+  )
+"""
+
+_SEQUENCES_SQL = """
+SELECT schemaname, sequencename, last_value
+FROM pg_catalog.pg_sequences
+WHERE schemaname IN ('spine', 'intake_meta')
+ORDER BY 1, 2
+"""
+
 
 def _normalize_value(value):
     if isinstance(value, memoryview):
@@ -666,6 +690,114 @@ class ExportRebuildDrill(unittest.TestCase):
                     )
                 probe_conn.rollback()
 
+    def _assert_spine_app_rls_and_export(
+        self,
+        rebuilt_dsn: str,
+        *,
+        workdir: Path,
+        card_1: str,
+        unanchored_card: str,
+        expected_tenant_events: int,
+        expected_export_bytes: bytes,
+        expected_export_sha256: str,
+    ) -> None:
+        """Prove FORCE RLS isolation and sealed export under the real
+        non-superuser `spine_app` role (`NOSUPERUSER NOBYPASSRLS`) on the
+        rebuilt database."""
+        unscoped_events_count = sql.SQL("SELECT count(*) FROM spine.{}").format(
+            sql.Identifier("events")
+        )
+        unscoped_cards_count = sql.SQL("SELECT count(*) FROM spine.{}").format(
+            sql.Identifier("cards")
+        )
+        unscoped_card_by_id = sql.SQL(
+            "SELECT count(*) FROM spine.{} WHERE card_id = %s"
+        ).format(sql.Identifier("cards"))
+
+        with psycopg.connect(rebuilt_dsn, autocommit=False) as app_conn:
+            with app_conn.cursor() as cur:
+                cur.execute("SET LOCAL ROLE spine_app")
+                cur.execute(
+                    "SELECT current_user, rolsuper, rolbypassrls "
+                    "FROM pg_catalog.pg_roles WHERE rolname = current_user"
+                )
+                role_name, is_super, bypass_rls = cur.fetchone()
+                self.assertEqual(role_name, "spine_app")
+                self.assertFalse(is_super, "spine_app must be NOSUPERUSER")
+                self.assertFalse(bypass_rls, "spine_app must be NOBYPASSRLS")
+
+                # (a) TENANT context: sees only TENANT's events and exports
+                # byte-identically under spine_app grants + FORCE RLS.
+                cur.execute(
+                    "SELECT set_config('app.tenant_id', %s, true)", (TENANT,)
+                )
+                cur.execute(unscoped_events_count)
+                self.assertEqual(
+                    cur.fetchone()[0],
+                    expected_tenant_events,
+                    "spine_app under TENANT leaked another campus's events or "
+                    "dropped TENANT's own events",
+                )
+
+            app_export = export_card(app_conn, tenant_id=TENANT, card_id=card_1)
+            app_export_path = workdir / "rebuilt_spine_app_proof.json"
+            write_export(app_export_path, app_export)
+            app_export_bytes = app_export_path.read_bytes()
+            self.assertEqual(
+                hashlib.sha256(app_export_bytes).hexdigest(),
+                expected_export_sha256,
+                "export_card under spine_app diverged from source_export_sha256",
+            )
+            self.assertEqual(app_export_bytes, expected_export_bytes)
+
+            with app_conn.cursor() as cur:
+                # (b) UNANCHORED_TENANT context: sees only its 1 event, cannot
+                # see TENANT's card_1, cannot export TENANT's card_1, and
+                # refuses its own unanchored card.
+                cur.execute(
+                    "SELECT set_config('app.tenant_id', %s, true)",
+                    (UNANCHORED_TENANT,),
+                )
+                cur.execute(unscoped_events_count)
+                self.assertEqual(
+                    cur.fetchone()[0],
+                    1,
+                    "spine_app under UNANCHORED_TENANT saw TENANT's events",
+                )
+                cur.execute(unscoped_card_by_id, (card_1,))
+                self.assertEqual(
+                    cur.fetchone()[0],
+                    0,
+                    "spine_app under UNANCHORED_TENANT saw TENANT's card_1",
+                )
+
+            with self.assertRaises(ValueError):
+                export_card(app_conn, tenant_id=TENANT, card_id=card_1)
+            with self.assertRaises(ValueError) as app_unanchored_exc:
+                export_card(
+                    app_conn,
+                    tenant_id=UNANCHORED_TENANT,
+                    card_id=unanchored_card,
+                )
+            self.assertIn("no checkpoint", str(app_unanchored_exc.exception))
+
+            with app_conn.cursor() as cur:
+                # (c) Empty app.tenant_id: fail-closed RLS returns zero rows.
+                cur.execute("SELECT set_config('app.tenant_id', '', true)")
+                cur.execute(unscoped_events_count)
+                self.assertEqual(
+                    cur.fetchone()[0],
+                    0,
+                    "spine_app with empty app.tenant_id did not fail closed on events",
+                )
+                cur.execute(unscoped_cards_count)
+                self.assertEqual(
+                    cur.fetchone()[0],
+                    0,
+                    "spine_app with empty app.tenant_id did not fail closed on cards",
+                )
+            app_conn.rollback()
+
     def test_end_to_end_backup_rebuild_destroy_and_zero_producer_cli_verify(self):
         workdir = Path(tempfile.mkdtemp(prefix="libration-erd-drill-"))
         self.addCleanup(shutil.rmtree, workdir, True)
@@ -710,6 +842,29 @@ class ExportRebuildDrill(unittest.TestCase):
             self.conn, UNANCHORED_TENANT
         )["events"]
         self.assertEqual(len(source_unanchored_events), 1)
+
+        with self.conn.cursor() as cur:
+            cur.execute(_RI_CENSUS_COUNT_SQL)
+            source_ri_total, source_ri_non_always = cur.fetchone()
+            self.assertGreater(
+                source_ri_total,
+                0,
+                "source DB reported zero internal tenant-scoped RI triggers",
+            )
+            self.assertEqual(
+                source_ri_non_always,
+                0,
+                "source DB has non-ENABLE-ALWAYS internal tenant-scoped RI triggers",
+            )
+            cur.execute(_SEQUENCES_SQL)
+            source_sequences = cur.fetchall()
+        source_seq_map = {
+            (sch, name): last_val for sch, name, last_val in source_sequences
+        }
+        self.assertIn(("spine", "event_staging_staging_seq_seq"), source_seq_map)
+        self.assertGreaterEqual(
+            source_seq_map[("spine", "event_staging_staging_seq_seq")], 6
+        )
 
         # ── LEG 2: Real pg_dump (-Fc) -> host file -> pg_restore into clean DB
         dump_res = db_util._run(
@@ -768,25 +923,31 @@ class ExportRebuildDrill(unittest.TestCase):
             with rebuilt_conn.cursor() as cur:
                 cur.execute("SELECT current_database()")
                 self.assertEqual(cur.fetchone()[0], REBUILD_DB)
-                # Explicit post-restore RI hardening per migration 0129.
+                # Explicit post-restore RI hardening per migration 0129, with
+                # non-vacuous total-trigger parity against the source DB.
                 cur.execute("SELECT spine.harden_graph_ri()")
-                cur.execute(
-                    "SELECT count(*) FROM pg_catalog.pg_trigger tg "
-                    "JOIN pg_catalog.pg_class c ON c.oid = tg.tgrelid "
-                    "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
-                    "WHERE n.nspname NOT LIKE 'pg\\_%' "
-                    "AND n.nspname <> 'information_schema' "
-                    "AND tg.tgisinternal AND tg.tgenabled <> 'A' "
-                    "AND EXISTS (SELECT 1 FROM pg_catalog.pg_attribute a "
-                    "            WHERE a.attrelid = c.oid "
-                    "              AND a.attname = 'tenant_id' "
-                    "              AND NOT a.attisdropped)"
-                )
+                cur.execute(_RI_CENSUS_COUNT_SQL)
+                rebuilt_ri_total, rebuilt_ri_non_always = cur.fetchone()
                 self.assertEqual(
-                    cur.fetchone()[0],
-                    0,
-                    "internal tenant-scoped RI triggers not ENABLE ALWAYS after "
-                    "post-restore spine.harden_graph_ri()",
+                    (rebuilt_ri_total, rebuilt_ri_non_always),
+                    (source_ri_total, 0),
+                    "post-restore internal tenant-scoped RI triggers diverged "
+                    "from source total or left non-ENABLE-ALWAYS triggers",
+                )
+                cur.execute(_SEQUENCES_SQL)
+                rebuilt_sequences = cur.fetchall()
+                self.assertEqual(
+                    rebuilt_sequences,
+                    source_sequences,
+                    "pg_catalog.pg_sequences last_value diverged across restore",
+                )
+                rebuilt_seq_map = {
+                    (sch, name): last_val for sch, name, last_val in rebuilt_sequences
+                }
+                self.assertGreaterEqual(
+                    rebuilt_seq_map[("spine", "event_staging_staging_seq_seq")],
+                    6,
+                    "event_staging_staging_seq_seq last_value regressed on restore",
                 )
 
             rebuilt_snapshot = _snapshot_tenant_tables(rebuilt_conn, TENANT)
@@ -861,6 +1022,18 @@ class ExportRebuildDrill(unittest.TestCase):
                     card_id="00000000-0000-4000-8000-0000000099e4",
                 )
             self.assertIn("no events", str(missing_exc.exception))
+
+        # Prove multi-tenant FORCE RLS isolation & sealed export under the real
+        # NOSUPERUSER NOBYPASSRLS `spine_app` role on the rebuilt database.
+        self._assert_spine_app_rls_and_export(
+            rebuilt_dsn,
+            workdir=workdir,
+            card_1=card_1,
+            unanchored_card=unanchored_card,
+            expected_tenant_events=len(source_snapshot["events"]),
+            expected_export_bytes=source_export_bytes,
+            expected_export_sha256=source_export_sha256,
+        )
 
         # ── LEG 4: Destroy rebuilt DB, verify with zero-producer CLI ────────
         self._drop_database(REBUILD_DB)
@@ -986,10 +1159,16 @@ class ExportRebuildDrill(unittest.TestCase):
             "--exit-on-error",
             stdin=b"NOT-A-PG-CUSTOM-ARCHIVE" + dump_bytes[23:512],
         )
+        corrupt_stderr = corrupt_res.stderr.decode(errors="replace")
         self.assertNotEqual(
             corrupt_res.returncode,
             0,
             "corrupted backup unexpectedly succeeded in pg_restore",
+        )
+        self.assertIn(
+            "pg_restore: error:",
+            corrupt_stderr,
+            f"corrupted backup failed without pg_restore diagnostic: {corrupt_stderr}",
         )
 
         truncated_res = db_util._run(
@@ -1005,10 +1184,16 @@ class ExportRebuildDrill(unittest.TestCase):
             "--exit-on-error",
             stdin=dump_bytes[: len(dump_bytes) // 2],
         )
+        truncated_stderr = truncated_res.stderr.decode(errors="replace")
         self.assertNotEqual(
             truncated_res.returncode,
             0,
             "truncated backup unexpectedly succeeded in pg_restore",
+        )
+        self.assertIn(
+            "pg_restore: error:",
+            truncated_stderr,
+            f"truncated backup failed without pg_restore diagnostic: {truncated_stderr}",
         )
 
         # Clean up temporary corrupt-probe database and verify zero cluster drift.
