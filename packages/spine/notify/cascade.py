@@ -46,7 +46,7 @@ one notice: for each channel, now, later, or not at all — and why.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, time, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 #: The founder's ruled channel order (the channel pivot): SMS first, email
@@ -103,27 +103,86 @@ class ChannelPlan:
     refused: bool = False
 
 
-def _in_quiet_hours(local: datetime, quiet: dict) -> bool:
+def _first_local_instant(day: date, wall: time, tz) -> datetime:
+    """First UTC instant at which the campus clock in `tz` reads `(day, wall)`
+    or later.
+
+    * Ordinary wall time: `fold=0` and `fold=1` map to the same UTC instant.
+    * Repeated wall time (fall-back): `fold=0` precedes `fold=1`, so we take
+      `fold=0` — the first pass through the repeated hour.
+    * Nonexistent wall time (spring-forward gap): `fold=0` uses the pre-jump
+      offset and lands after the gap while `fold=1` uses the post-jump offset
+      and lands before it (`dt0_utc > dt1_utc`). Binary search on UTC
+      microseconds finds the exact transition instant, which is the first
+      instant the local clock reads `>= (day, wall)`.
+    """
+    naive = datetime.combine(day, wall)
+    dt0_utc = naive.replace(tzinfo=tz, fold=0).astimezone(timezone.utc)
+    dt1_utc = naive.replace(tzinfo=tz, fold=1).astimezone(timezone.utc)
+    if dt0_utc <= dt1_utc:
+        return dt0_utc
+    span = int((dt0_utc - dt1_utc) // timedelta(microseconds=1))
+    left, right = 0, span
+    while left < right:
+        mid = (left + right) // 2
+        probe = dt1_utc + timedelta(microseconds=mid)
+        if probe.astimezone(tz).replace(tzinfo=None) >= naive:
+            right = mid
+        else:
+            left = mid + 1
+    return dt1_utc + timedelta(microseconds=left)
+
+
+def _active_window(local: datetime, quiet: dict) -> tuple[datetime, datetime] | None:
+    """Return `(start_utc, end_utc)` of the quiet-hours occurrence containing
+    `local`, or `None` when `local` is outside quiet hours.
+
+    Each calendar date defines one contiguous `[start_utc, end_utc)` interval
+    on the UTC timeline (same-day when `start < end`, wrapping to the next
+    calendar date when `start > end`, empty when `start == end`). Evaluating
+    containment on the UTC timeline guarantees two invariants across every
+    clock change (#896):
+    * Spring forward: a skipped window boundary resolves to the jump instant,
+      the first moment the campus clock reads that boundary or later.
+    * Fall back: once quiet hours begin at the first (`fold=0`) pass of
+      `start`, they remain active continuously through `fold=1` until `end`,
+      and an overnight window that ended at `fold=0` never re-enters during
+      `fold=1`.
+    """
     start = time.fromisoformat(quiet["start"])
     end = time.fromisoformat(quiet["end"])
-    at = local.time()
-    if start <= end:
-        return start <= at < end
-    # The window wraps midnight, which is the normal case for 21:00–08:00.
-    # The boundary belongs to the QUIET side at the start and to the loud
-    # side at the end: 21:00 exactly is held, 08:00 exactly is not. The
-    # alternative sends at the very moment the campus asked not to be
-    # disturbed.
-    return at >= start or at < end
+    if start == end:
+        return None
+    tz = local.tzinfo
+    now_utc = local.astimezone(timezone.utc)
+    today = local.date()
+    for delta in (-2, -1, 0, 1):
+        start_day = today + timedelta(days=delta)
+        end_day = start_day if start < end else start_day + timedelta(days=1)
+        start_utc = _first_local_instant(start_day, start, tz)
+        end_utc = _first_local_instant(end_day, end, tz)
+        if start_utc <= now_utc < end_utc:
+            return start_utc, end_utc
+    return None
+
+
+def _in_quiet_hours(local: datetime, quiet: dict) -> bool:
+    return _active_window(local, quiet) is not None
 
 
 def _next_window_end(local: datetime, quiet: dict) -> datetime:
+    active = _active_window(local, quiet)
+    tz = local.tzinfo
+    if active is not None:
+        return active[1].astimezone(tz)
     end = time.fromisoformat(quiet["end"])
-    release = local.replace(hour=end.hour, minute=end.minute, second=0,
-                            microsecond=0)
-    if release <= local:
-        release += timedelta(days=1)
-    return release
+    now_utc = local.astimezone(timezone.utc)
+    today = local.date()
+    for delta in (-1, 0, 1, 2):
+        end_utc = _first_local_instant(today + timedelta(days=delta), end, tz)
+        if end_utc > now_utc:
+            return end_utc.astimezone(tz)
+    return _first_local_instant(today + timedelta(days=2), end, tz).astimezone(tz)
 
 
 def plan_channels(*, urgency: str | None, safety_adjacent: bool,
@@ -172,9 +231,10 @@ def plan_channels(*, urgency: str | None, safety_adjacent: bool,
     reason = unplaced_reason
     if held_class:
         local = now.astimezone(ZoneInfo(tenant_timezone))
-        if _in_quiet_hours(local, quiet_hours):
-            release_local = _next_window_end(local, quiet_hours)
-            base_utc = release_local.astimezone(timezone.utc)
+        active = _active_window(local, quiet_hours)
+        if active is not None:
+            _, base_utc = active
+            release_local = base_utc.astimezone(local.tzinfo)
             reason = (f"held for quiet hours "
                       f"({quiet_hours['start']}–{quiet_hours['end']} "
                       f"{tenant_timezone}) — released "
