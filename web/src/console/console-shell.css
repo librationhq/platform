@@ -831,6 +831,7 @@ main.console {
   padding: 10px 12px;
 }
 .console .ledger-cutoff p { margin: 0; overflow-wrap: anywhere; }
+.console .ledger-cutoff p + p.who { margin-top: 8px; }
 .console .ledger-cutoff-controls { display: flex; flex-wrap: wrap; gap: 8px; }
 .console .ledger-cutoff-controls button { min-height: 44px; }
 .console .ledger-cutoff-result { margin: 16px 0 22px; overflow-wrap: anywhere; }
