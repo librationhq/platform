@@ -364,7 +364,8 @@ class TheTerminalHolds(unittest.TestCase):
             with mock.patch.object(worker, "commit_action", side_effect=error) as commit:
                 result = worker.beat(conn, **seams)
             commit.assert_called_once_with(conn, tenant, card, "resolve_pending_proof", None,
-                                           expect_base="active", expect_resolve="verified_resolved")
+                                           expect_base="active", expect_resolve="verified_resolved",
+                                           belt=mock.ANY)
             return result
 
         other = beat_with(RuntimeError("fictional transition failure"))
