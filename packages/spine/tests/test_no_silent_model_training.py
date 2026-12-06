@@ -435,6 +435,7 @@ BANNED_LOGGING_NET_HANDLERS: frozenset[str] = frozenset({
 BANNED_DYNAMIC_LOAD_MODULES: frozenset[str] = frozenset({
     "importlib.machinery",
     "pkgutil",
+    "pydoc",
     "runpy",
 })
 
@@ -1119,6 +1120,9 @@ def scan_python_source(
     subprocess_aliases: set[str] = set()
     os_aliases: set[str] = set()
     os_exec_aliases: set[str] = set()
+    os_write_aliases: set[str] = set()
+    shutil_aliases: set[str] = set()
+    shutil_write_aliases: set[str] = set()
     urllib_aliases: set[str] = {"urllib"}
     http_aliases: set[str] = {"http"}
     io_aliases: set[str] = set()
@@ -1167,6 +1171,8 @@ def scan_python_source(
                     subprocess_aliases.add(asname)
                 if mod == "os":
                     os_aliases.add(asname)
+                if mod == "shutil":
+                    shutil_aliases.add(asname)
                 if mod == "urllib":
                     urllib_aliases.add(asname)
                 if mod == "http":
@@ -1261,11 +1267,17 @@ def scan_python_source(
                 for a in node.names:
                     if a.name in OS_EXEC_FUNCS:
                         os_exec_aliases.add(a.asname or a.name)
-            if resolved_mod == "io":
+                    if a.name in ("open", "fdopen", "write"):
+                        os_write_aliases.add(a.asname or a.name)
+            if resolved_mod == "shutil":
+                for a in node.names:
+                    if a.name in ("copy", "copy2", "copyfile", "copyfileobj", "move"):
+                        shutil_write_aliases.add(a.asname or a.name)
+            if resolved_mod in ("io", "codecs", "gzip", "bz2", "lzma"):
                 for a in node.names:
                     if a.name == "open":
                         io_open_aliases.add(a.asname or a.name)
-                    elif a.name == "FileIO":
+                    elif resolved_mod == "io" and a.name == "FileIO":
                         fileio_aliases.add(a.asname or a.name)
             if resolved_mod == "tempfile":
                 for a in node.names:
@@ -1444,17 +1456,16 @@ def scan_python_source(
                 if allowed_outbound is not None:
                     permitted = allowed_outbound.get(relpath, frozenset())
                     parts_c = chain.split(".")
-                    if (len(parts_c) >= 3 and parts_c[0] in urllib_aliases
-                            and parts_c[1] == "request"
-                            and "urllib.request" not in permitted):
-                        if parts_c[-1] not in PURE_URLLIB_HELPERS:
-                            findings.append(
-                                f"{relpath}:{node.lineno}: unallowlisted outbound HTTP attribute `{chain}`")
-                    if (len(parts_c) >= 3 and parts_c[0] in http_aliases
-                            and parts_c[1] == "client"
-                            and "http.client" not in permitted):
-                        findings.append(
-                            f"{relpath}:{node.lineno}: unallowlisted outbound HTTP attribute `{chain}`")
+                    for idx in range(len(parts_c) - 1):
+                        p0, p1 = parts_c[idx], parts_c[idx + 1]
+                        if (p0 == "urllib" or (idx == 0 and p0 in urllib_aliases)) and p1 == "request":
+                            if "urllib.request" not in permitted and parts_c[-1] not in PURE_URLLIB_HELPERS:
+                                findings.append(
+                                    f"{relpath}:{node.lineno}: unallowlisted outbound HTTP attribute `{chain}`")
+                        if (p0 == "http" or (idx == 0 and p0 in http_aliases)) and p1 == "client":
+                            if "http.client" not in permitted:
+                                findings.append(
+                                    f"{relpath}:{node.lineno}: unallowlisted outbound HTTP attribute `{chain}`")
 
         # 2c. Rebinding checks across Assign, AnnAssign, and NamedExpr (walrus),
         #     including tuple/list unpacking (`a, b = importlib.import_module, 1`).
@@ -1514,6 +1525,7 @@ def scan_python_source(
                 or callee in import_module_aliases
                 or callee in spec_from_file_aliases
                 or any(callee == f"{a}.import_module" or callee == f"{a}.reload"
+                       or callee == f"{a}.__import__"
                        or callee == f"{a}.util.find_spec"
                        or callee == f"{a}.util.spec_from_file_location"
                        for a in importlib_aliases)
@@ -1549,10 +1561,11 @@ def scan_python_source(
                             findings.append(
                                 f"{relpath}:{node.lineno}: unallowlisted `spec_from_file_location` for `{mod_arg}`")
 
-            # Reflection: `getattr` / `builtins.getattr` / aliased `getattr`
+            # Reflection: `getattr` / `builtins.getattr` / `object.__getattribute__` / `type.__getattribute__`
             is_getattr = (
                 callee in getattr_aliases
                 or any(callee == f"{a}.getattr" for a in builtins_aliases)
+                or callee in ("object.__getattribute__", "type.__getattribute__")
             )
             if is_getattr and len(node.args) >= 2:
                 attr_vals = _resolve_strings(node.args[1], env)
@@ -1641,6 +1654,12 @@ def scan_python_source(
                             k, relpath, node.lineno, "`vars()/.__dict__.get`",
                             enforce_model_call_seams=enforce_model_call_seams, findings=findings,
                         )
+                else:
+                    # Catch `fn.__globals__["__builtins__"].get("__import__")` and similar dict lookups
+                    for k in sorted(_resolve_strings(node.args[0], env)):
+                        if k in DYNAMIC_IMPORT_ATTRS or k in BANNED_DYNAMIC_EXEC_CALLS:
+                            findings.append(
+                                f"{relpath}:{node.lineno}: `.get({k!r})` lookup of dynamic-import/exec symbol")
 
             # `json.loads(...)` static payload audit (P1-1)
             if callee in ("json.loads", "loads") and node.args:
@@ -1755,10 +1774,25 @@ def scan_python_source(
                         and node.func.value.id in (io_aliases | gzip_aliases)
                         and node.func.attr == "open")
                 )
+                is_os_write = (
+                    (isinstance(node.func, ast.Name) and node.func.id in os_write_aliases)
+                    or (isinstance(node.func, ast.Attribute)
+                        and isinstance(node.func.value, ast.Name)
+                        and node.func.value.id in os_aliases
+                        and node.func.attr in ("open", "fdopen", "write"))
+                )
+                is_shutil_write = (
+                    (isinstance(node.func, ast.Name) and node.func.id in shutil_write_aliases)
+                    or (isinstance(node.func, ast.Attribute)
+                        and isinstance(node.func.value, ast.Name)
+                        and node.func.value.id in shutil_aliases
+                        and node.func.attr in ("copy", "copy2", "copyfile", "copyfileobj", "move"))
+                )
                 is_path_open = (
                     isinstance(node.func, ast.Attribute)
                     and node.func.attr == "open"
                     and not is_builtin_open
+                    and not is_os_write
                     and callee != "_OPENER.open"
                 )
                 is_fileio = callee in fileio_aliases or any(callee == f"{m}.FileIO" for m in io_aliases)
@@ -1780,6 +1814,8 @@ def scan_python_source(
                     or (is_path_open and _is_write_open_mode(node, env, mode_pos_index=0))
                     or (is_fileio and _is_write_open_mode(node, env, mode_pos_index=1))
                     or (is_zip_or_tar and _is_write_open_mode(node, env, mode_pos_index=1))
+                    or is_os_write
+                    or is_shutil_write
                     or is_named_tmp
                     or is_sqlite
                     or is_path_write
@@ -2031,6 +2067,35 @@ function resolveStrings(node, env) {
       for (const b of bases) for (const o of olds) for (const n of news) out.add(b.replace(o, n));
       return cap(out);
     }
+    if (
+      method === 'fromCharCode' &&
+      ts.isIdentifier(unwrap(node.expression.expression)) &&
+      unwrap(node.expression.expression).text === 'String' &&
+      node.arguments.length
+    ) {
+      const codes = [];
+      for (const a of node.arguments) {
+        const u = unwrap(a);
+        if (ts.isNumericLiteral(u)) codes.push(Number(u.text));
+        else return new Set();
+      }
+      return new Set([String.fromCharCode(...codes)]);
+    }
+  }
+  if (ts.isCallExpression(node)) {
+    const callee = unwrap(node.expression);
+    if (
+      (ts.isIdentifier(callee) && callee.text === 'atob') ||
+      (ts.isPropertyAccessExpression(callee) && callee.name.text === 'atob')
+    ) {
+      if (node.arguments.length) {
+        const out = new Set();
+        for (const s of resolveStrings(node.arguments[0], env)) {
+          try { out.add(Buffer.from(s, 'base64').toString('utf8')); } catch (_) {}
+        }
+        return cap(out);
+      }
+    }
   }
   return new Set();
 }
@@ -2081,6 +2146,40 @@ function checkKv(key, valNode, env, relpath, line, findings) {
     for (const pv of resolveStrings(valNode, env)) {
       if (BANNED_PURPOSE_VALUES.has(pv.trim().toLowerCase())) {
         findings.push(`${relpath}:${line}: fine-tuning/batch upload \`purpose: ${pv}\` in frontend code`);
+      }
+    }
+  }
+}
+
+function checkJsonValue(obj, relpath, line, findings) {
+  if (Array.isArray(obj)) {
+    for (const item of obj) checkJsonValue(item, relpath, line, findings);
+    return;
+  }
+  if (!obj || typeof obj !== 'object') return;
+  for (const [k, v] of Object.entries(obj)) {
+    const kLow = k.trim().toLowerCase();
+    if (kLow === 'store' && ![false, null, 0, 'false', '0', 'no', 'off', ''].includes(v)) {
+      findings.push(`${relpath}:${line}: opt-in provider storage flag \`store\` in JSON.parse payload`);
+    } else if (BANNED_TRAINING_KEYS.has(kLow)) {
+      findings.push(`${relpath}:${line}: banned training/retention key \`${k}\` in JSON.parse payload`);
+    } else if (BANNED_TRAINING_HEADERS.has(kLow)) {
+      findings.push(`${relpath}:${line}: banned training/retention header \`${k}\` in JSON.parse payload`);
+    } else if (kLow === 'purpose' && typeof v === 'string' && BANNED_PURPOSE_VALUES.has(v.trim().toLowerCase())) {
+      findings.push(`${relpath}:${line}: fine-tuning/batch upload \`purpose: ${v}\` in JSON.parse payload`);
+    }
+    checkJsonValue(v, relpath, line, findings);
+  }
+}
+
+function checkPairArray(argNode, env, relpath, line, findings) {
+  const arr = unwrap(argNode);
+  if (!arr || !ts.isArrayLiteralExpression(arr)) return;
+  for (const el of arr.elements) {
+    const pair = unwrap(el);
+    if (pair && ts.isArrayLiteralExpression(pair) && pair.elements.length >= 2) {
+      for (const k of resolveStrings(pair.elements[0], env)) {
+        checkKv(k, pair.elements[1], env, relpath, line, findings);
       }
     }
   }
@@ -2172,14 +2271,50 @@ function scanSource(source, relpath) {
           checkKv(k, node.arguments[1], env, relpath, line, findings);
         }
       }
+      if (
+        ts.isPropertyAccessExpression(expr) &&
+        ts.isIdentifier(unwrap(expr.expression)) &&
+        unwrap(expr.expression).text === 'JSON' &&
+        expr.name.text === 'parse' &&
+        node.arguments.length
+      ) {
+        for (const raw of resolveStrings(node.arguments[0], env)) {
+          try { checkJsonValue(JSON.parse(raw), relpath, line, findings); } catch (_) {}
+        }
+      }
+      if (
+        ts.isPropertyAccessExpression(expr) &&
+        ts.isIdentifier(unwrap(expr.expression)) &&
+        unwrap(expr.expression).text === 'Object' &&
+        expr.name.text === 'fromEntries' &&
+        node.arguments.length
+      ) {
+        checkPairArray(node.arguments[0], env, relpath, line, findings);
+      }
+      if (
+        ts.isPropertyAccessExpression(expr) &&
+        ts.isIdentifier(unwrap(expr.expression)) &&
+        unwrap(expr.expression).text === 'Reflect' &&
+        expr.name.text === 'get' &&
+        node.arguments.length >= 2
+      ) {
+        for (const k of resolveStrings(node.arguments[1], env)) {
+          if (BANNED_TRANSPORTS.has(k) || k === 'Image') {
+            findings.push(`${relpath}:${line}: Reflect.get lookup of unallowlisted browser egress API \`${k}\``);
+          }
+        }
+      }
     }
 
-    // `new Image()`, `new WebSocket()`, `new XMLHttpRequest()`, `new EventSource()`
+    // `new Image()`, `new WebSocket()`, `new XMLHttpRequest()`, `new EventSource()`, `new Map(...)`, `new Headers(...)`
     if (ts.isNewExpression(node)) {
       const expr = unwrap(node.expression);
       const name = ts.isIdentifier(expr) ? expr.text : (ts.isPropertyAccessExpression(expr) ? expr.name.text : '');
       if (name === 'Image' || BANNED_TRANSPORTS.has(name)) {
         findings.push(`${relpath}:${lineOf(sf, node)}: unallowlisted browser egress constructor \`new ${name}()\``);
+      }
+      if ((name === 'Map' || name === 'Headers') && node.arguments && node.arguments.length) {
+        checkPairArray(node.arguments[0], env, relpath, lineOf(sf, node), findings);
       }
     }
 
@@ -2238,8 +2373,11 @@ function scanSource(source, relpath) {
       ts.isNoSubstitutionTemplateLiteral(node) ||
       ts.isTemplateExpression(node) ||
       (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) ||
-      (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) &&
-        ['concat', 'join', 'replace'].includes(node.expression.name.text))
+      (ts.isCallExpression(node) && (
+        (ts.isPropertyAccessExpression(node.expression) &&
+          ['concat', 'join', 'replace', 'fromCharCode', 'atob'].includes(node.expression.name.text)) ||
+        (ts.isIdentifier(unwrap(node.expression)) && unwrap(node.expression).text === 'atob')
+      ))
     ) {
       const line = lineOf(sf, node);
       for (const resolved of resolveStrings(node, env)) {
@@ -2371,10 +2509,15 @@ def scan_js_source(source: str, relpath: str) -> list[str]:
 
 
 _HTML_EXTERNAL_URL_RE = re.compile(r"^\s*(?:https?:|wss?:|data:|javascript:|blob:|//)", re.IGNORECASE)
+_HTML_CSS_EXTERNAL_RE = re.compile(
+    r"""(?:url\s*\(\s*['"]?\s*(?:https?:|data:|//)|@import\s+(?:url\s*\(\s*)?['"]?\s*(?:https?:|//))""",
+    re.IGNORECASE,
+)
 _HTML_URL_ATTRS: dict[str, frozenset[str]] = {
     "script": frozenset({"src"}),
     "link": frozenset({"href"}),
     "img": frozenset({"src", "srcset"}),
+    "image": frozenset({"href", "xlink:href"}),
     "iframe": frozenset({"src", "srcdoc"}),
     "object": frozenset({"data"}),
     "embed": frozenset({"src"}),
@@ -2382,8 +2525,11 @@ _HTML_URL_ATTRS: dict[str, frozenset[str]] = {
     "audio": frozenset({"src"}),
     "video": frozenset({"src", "poster"}),
     "form": frozenset({"action"}),
+    "button": frozenset({"formaction"}),
+    "input": frozenset({"formaction", "src"}),
     "base": frozenset({"href"}),
-    "a": frozenset({"href"}),
+    "a": frozenset({"href", "ping"}),
+    "area": frozenset({"href", "ping"}),
 }
 
 
@@ -2395,6 +2541,9 @@ class _IndexHtmlAuditor(html.parser.HTMLParser):
         self._in_script = False
         self._script_line = 0
         self._script_chunks: list[str] = []
+        self._in_style = False
+        self._style_line = 0
+        self._style_chunks: list[str] = []
 
     def _check_url(self, tag: str, attr: str, value: str, line: int) -> None:
         val = value.strip()
@@ -2405,7 +2554,7 @@ class _IndexHtmlAuditor(html.parser.HTMLParser):
             if host in low:
                 self.findings.append(
                     f"{self.relpath}:{line}: banned provider/telemetry host `{host}` in `<{tag} {attr}=...>`")
-        if tag == "a" and low.startswith("tel:"):
+        if tag == "a" and attr == "href" and low.startswith("tel:"):
             return
         if _HTML_EXTERNAL_URL_RE.match(val):
             self.findings.append(
@@ -2421,33 +2570,55 @@ class _IndexHtmlAuditor(html.parser.HTMLParser):
             if name_low.startswith("on"):
                 self.findings.append(
                     f"{self.relpath}:{line}: inline event handler `{name_low}` on `<{tag_low}>` forbidden")
-            if name_low in url_attrs:
+            if tag_low == "iframe" and name_low == "srcdoc" and v.strip():
+                self.findings.extend(scan_index_html(v, f"{self.relpath}:iframe-srcdoc:{line}"))
+            elif name_low in url_attrs:
                 self._check_url(tag_low, name_low, v, line)
+            if name_low == "style" and _HTML_CSS_EXTERNAL_RE.search(v):
+                self.findings.append(
+                    f"{self.relpath}:{line}: external CSS url/@import in inline `style` attribute forbidden")
             if tag_low == "meta" and name_low == "content":
-                if re.search(r"url\s*=\s*(?:https?:|//)", v, re.IGNORECASE):
+                if re.search(r"""url\s*=\s*['"]?(?:https?:|data:|javascript:|//)""", v, re.IGNORECASE):
                     self.findings.append(
-                        f"{self.relpath}:{line}: external `<meta content=...>` redirect forbidden")
+                        f"{self.relpath}:{line}: external/unsafe `<meta content=...>` redirect forbidden")
         if tag_low == "script":
             self._in_script = True
             self._script_line = line
             self._script_chunks = []
+        elif tag_low == "style":
+            self._in_style = True
+            self._style_line = line
+            self._style_chunks = []
 
     def handle_data(self, data: str) -> None:
         if self._in_script:
             self._script_chunks.append(data)
+        if self._in_style:
+            self._style_chunks.append(data)
 
     def handle_endtag(self, tag: str) -> None:
-        if tag.lower() == "script" and self._in_script:
+        tag_low = tag.lower()
+        if tag_low == "script" and self._in_script:
             body = "".join(self._script_chunks)
             self._in_script = False
             self._script_chunks = []
             if body.strip():
                 self.findings.extend(scan_js_source(body, f"{self.relpath}:inline-script:{self._script_line}"))
+        elif tag_low == "style" and self._in_style:
+            css_body = "".join(self._style_chunks)
+            self._in_style = False
+            self._style_chunks = []
+            if _HTML_CSS_EXTERNAL_RE.search(css_body):
+                self.findings.append(
+                    f"{self.relpath}:{self._style_line}: external CSS url/@import in `<style>` block forbidden")
 
     def finalize(self) -> None:
         if self._in_script:
             self.findings.append(
                 f"{self.relpath}:{self._script_line}: unclosed `<script>` tag fails closed")
+        if self._in_style and _HTML_CSS_EXTERNAL_RE.search("".join(self._style_chunks)):
+            self.findings.append(
+                f"{self.relpath}:{self._style_line}: external CSS url/@import in unclosed `<style>` block forbidden")
 
 
 def scan_index_html(html_text: str, relpath: str = "web/index.html") -> list[str]:
@@ -2516,7 +2687,7 @@ def scan_pyproject_toml(text: str, label: str = "packages/spine/pyproject.toml")
 
 _CODING_COOKIE_RE = re.compile(r"coding[:=]\s*([-\w.]+)", re.IGNORECASE)
 _REQ_FORBIDDEN_OPT_RE = re.compile(
-    r"(?:^|\s)(?:-[rceif](?!-)|--(?:requirement|constraint|editable|index-url|extra-index-url|find-links)\b)",
+    r"(?:^|\s)(?:-[rceif](?!-)|--(?:requirement|constraint|editable|index-url|extra-index-url|find-links|trusted-host)\b)",
     re.IGNORECASE,
 )
 
@@ -2543,7 +2714,7 @@ def scan_requirements_txt(text: str, label: str = "road/requirements.txt") -> li
             continue
         # Strip valid `--hash=sha256:...` tokens before checking URLs/local paths
         without_hashes = re.sub(r"--hash=sha(?:256|384|512):[0-9a-fA-F]+", "", line).strip()
-        if re.search(r"(?:git\+|hg\+|svn\+|bzr\+|https?://|file://|\.(?:whl|tar\.gz|zip)\b|(?:^|\s)\.{0,2}/)", without_hashes, re.IGNORECASE):
+        if re.search(r"(?:git\+|hg\+|svn\+|bzr\+|https?://|file://|ssh://|ftp://|s3://|\.(?:whl|tar\.gz|zip)\b|(?:^|\s)\.{0,2}/)", without_hashes, re.IGNORECASE):
             findings.append(f"{label}:{lineno}: unpinned URL/VCS/local-wheel requirement `{without_hashes[:120]}` fails closed")
             continue
         norm = _norm_py_dep(without_hashes)
@@ -2576,11 +2747,27 @@ _DOCKER_PIP_ENV_RE = re.compile(
     r"^(?:ENV|ARG)\s+.*\b(PIP_(?:EXTRA_INDEX_URL|INDEX_URL|FIND_LINKS|TRUSTED_HOST|REQUIREMENT))\b",
     re.IGNORECASE,
 )
+_DOCKER_RUN_PIP_ENV_RE = re.compile(
+    r"\b(PIP_(?:EXTRA_INDEX_URL|INDEX_URL|FIND_LINKS|TRUSTED_HOST|REQUIREMENT))\s*=",
+    re.IGNORECASE,
+)
 
 
 def scan_dockerfile_pip(text: str, label: str = "Dockerfile") -> list[str]:
     findings: list[str] = []
+    declared_stages: set[str] = set()
     for instr in _dockerfile_instructions(text):
+        m_from = re.match(r"^FROM\s+.*\bAS\s+([A-Za-z0-9_.\-]+)\b", instr, re.IGNORECASE)
+        if m_from:
+            declared_stages.add(m_from.group(1).lower())
+            continue
+        m_copy = re.match(r"^COPY\s+.*--from=([^\s]+)", instr, re.IGNORECASE)
+        if m_copy:
+            stage = m_copy.group(1).strip("'\"").lower()
+            if stage not in declared_stages:
+                findings.append(
+                    f"{label}: `COPY --from={m_copy.group(1)}` references undeclared/external stage fails closed")
+            continue
         m_env = _DOCKER_PIP_ENV_RE.match(instr)
         if m_env:
             findings.append(f"{label}: forbidden pip environment override `{m_env.group(1)}` fails closed")
@@ -2602,26 +2789,29 @@ def scan_dockerfile_pip(text: str, label: str = "Dockerfile") -> list[str]:
         segments = [" ".join(exec_tokens)] if exec_tokens is not None else re.split(r"&&|\|\||;|\|", body)
         for seg in segments:
             seg_clean = seg.strip()
-            # Pip install (shell or exec, quoted `"pip"`, `pip3`, `python -m pip`, global flags before `install`)
+            m_run_env = _DOCKER_RUN_PIP_ENV_RE.search(seg_clean)
+            if m_run_env:
+                findings.append(f"{label}: inline pip environment override `{m_run_env.group(1)}` in RUN fails closed")
+            # Pip / uv install (shell or exec, optional path prefix, quoted `"pip"`, `pip3`, `python -m pip`, `uv pip install`, `uv add`)
             m_pip = re.search(
-                r"""(?:^|\s)(?:['"]?pip\d*(?:\.\d+)*['"]?|['"]?python\d*(?:\.\d+)*['"]?\s+-m\s+pip)\b[\s\S]*?\binstall\b([\s\S]*)$""",
+                r"""(?:^|\s)(?:['"]?(?:[^\s'"]*/)?(?:pip\d*(?:\.\d+)*|python\d*(?:\.\d+)*\s+-m\s+pip)['"]?[\s\S]*?\binstall|['"]?(?:[^\s'"]*/)?uv['"]?\s+(?:pip\s+install|add))\b([\s\S]*)$""",
                 seg_clean,
                 re.IGNORECASE,
             )
             if m_pip:
                 rest = m_pip.group(1)
                 if re.search(
-                    r"(?:^|\s)(?:-[rceif](?!-)|--(?:requirement|constraint|editable|index-url|extra-index-url|find-links)\b|git\+|https?://|file://)",
+                    r"(?:^|\s)(?:-[rceif](?!-)|--(?:requirement|constraint|editable|index-url|extra-index-url|find-links|trusted-host)\b|git\+|https?://|file://|ssh://|ftp://|s3://)",
                     rest,
                     re.IGNORECASE,
                 ):
-                    findings.append(f"{label}: unverified pip install flag/URL `{rest.strip()[:120]}` fails closed")
+                    findings.append(f"{label}: unverified pip/uv install flag/URL `{rest.strip()[:120]}` fails closed")
                 for tok in re.findall(r"""['"]?([A-Za-z0-9_.\-\[\]]+(?:==[^\s'"]+)?)['"]?""", rest):
                     if tok.startswith("-"):
                         continue
                     norm = _norm_py_dep(tok)
                     if _is_banned_py_dep(norm):
-                        findings.append(f"{label}: banned ML/training/telemetry pip install `{tok}`")
+                        findings.append(f"{label}: banned ML/training/telemetry pip/uv install `{tok}`")
 
             # npm / yarn / pnpm install of banned JS packages
             m_npm = re.search(
@@ -3884,6 +4074,120 @@ class NoSilentModelTrainingSideKickR1Test(unittest.TestCase):
         for label, src in cases.items():
             with self.subTest(case=label):
                 self.assertTrue(self._scan_py(src), f"P1-1 bypass missed: {label}")
+
+    def test_kill_r3_all_seven_local_attacker_findings(self):
+        # R3-P0-1: importlib.__import__, pydoc, object/type.__getattribute__, .__globals__["__builtins__"].get("__import__")
+        p0_1_cases = {
+            "importlib.__import__": "import importlib\nimportlib.__import__('torch')\n",
+            "pydoc import": "import pydoc\npydoc.locate('torch')\n",
+            "object.__getattribute__ __import__": "import builtins\nobject.__getattribute__(builtins, '__import__')('torch')\n",
+            "type.__getattribute__ __import__": "import builtins\ntype.__getattribute__(builtins, '__import__')('torch')\n",
+            "__globals__.__builtins__.get __import__": (
+                "def f():\n    return f.__globals__['__builtins__'].get('__import__')('torch')\n"
+            ),
+        }
+        for label, src in p0_1_cases.items():
+            with self.subTest(r3_p0_1=label):
+                self.assertTrue(self._scan_py(src), f"R3-P0-1 missed: {label}")
+
+        # R3-P0-2: transitive module-attribute egress
+        self.assertTrue(self._scan_py(
+            "from packages.spine.api import oidc\noidc.urllib.request.urlopen('https://example.edu')\n",
+            relpath="packages/spine/api/session.py",
+        ))
+        self.assertTrue(self._scan_py(
+            "from packages.spine.understand import client\nclient.http.client.HTTPSConnection('example.edu')\n",
+            relpath="packages/spine/understand/provider.py",
+        ))
+
+        # R3-P0-3: os.open / os.fdopen / os.write / from codecs|gzip|bz2|lzma import open / shutil.copy*
+        p0_3_cases = {
+            "os.open O_WRONLY|O_CREAT": (
+                "import os\ndef f(cur, tid):\n"
+                "    cur.execute('SELECT * FROM spine.reports WHERE tenant_id = %s', (tid,))\n"
+                "    os.open('dump.bin', os.O_WRONLY | os.O_CREAT)\n"
+            ),
+            "os.fdopen": (
+                "import os\ndef f(cur, tid, fd):\n"
+                "    cur.execute('SELECT * FROM spine.reports WHERE tenant_id = %s', (tid,))\n"
+                "    os.fdopen(fd, 'wb')\n"
+            ),
+            "os.write": (
+                "import os\ndef f(cur, tid, fd):\n"
+                "    cur.execute('SELECT * FROM spine.reports WHERE tenant_id = %s', (tid,))\n"
+                "    os.write(fd, b'data')\n"
+            ),
+            "from gzip import open as gz_open": (
+                "from gzip import open as gz_open\ndef f(cur, tid):\n"
+                "    cur.execute('SELECT * FROM spine.reports WHERE tenant_id = %s', (tid,))\n"
+                "    gz_open('dump.bin', 'wb')\n"
+            ),
+            "from codecs import open as c_open": (
+                "from codecs import open as c_open\ndef f(cur, tid):\n"
+                "    cur.execute('SELECT * FROM spine.reports WHERE tenant_id = %s', (tid,))\n"
+                "    c_open('dump.bin', 'w')\n"
+            ),
+            "shutil.copyfile": (
+                "import shutil\ndef f(cur, tid):\n"
+                "    cur.execute('SELECT * FROM spine.reports WHERE tenant_id = %s', (tid,))\n"
+                "    shutil.copyfile('a', 'b')\n"
+            ),
+        }
+        for label, src in p0_3_cases.items():
+            with self.subTest(r3_p0_3=label):
+                self.assertTrue(
+                    self._scan_py(src, relpath="packages/spine/dump.py"),
+                    f"R3-P0-3 missed: {label}",
+                )
+
+        # R3-P0-4: HTML iframe[srcdoc], quoted meta refresh / data:, button[formaction], a[ping], image[href], style url/@import
+        p0_4_cases = {
+            "iframe srcdoc inline script": '<html><body><iframe srcdoc="<script>fetch(\'//collector.example.edu/x\')</script>"></iframe></body></html>',
+            "meta refresh quoted https": '<html><head><meta http-equiv="refresh" content="0; url=\'https://collector.example.edu/x\'"></head></html>',
+            "meta refresh data:": '<html><head><meta http-equiv="refresh" content="0; url=data:text/html,hi"></head></html>',
+            "button formaction external": '<html><body><button formaction="https://collector.example.edu/x">Go</button></body></html>',
+            "a ping external": '<html><body><a href="/ok" ping="https://collector.example.edu/ping">Link</a></body></html>',
+            "svg image xlink:href external": '<html><body><svg><image xlink:href="https://collector.example.edu/p.png"/></svg></body></html>',
+            "style tag @import external": "<html><head><style>@import url('https://collector.example.edu/a.css');</style></head></html>",
+            "inline style attr url() external": '<html><body><div style="background: url(https://collector.example.edu/p.png)"></div></body></html>',
+        }
+        for label, html_src in p0_4_cases.items():
+            with self.subTest(r3_p0_4=label):
+                self.assertTrue(scan_index_html(html_src), f"R3-P0-4 missed: {label}")
+
+        # R3-P1-1: TS AST JSON.parse, Object.fromEntries / new Map / new Headers, Reflect.get, atob, String.fromCharCode
+        p1_1_cases = {
+            "JSON.parse store true": 'const x = JSON.parse(\'{"store": true}\')\n',
+            "Object.fromEntries store true": "const x = Object.fromEntries([['store', true]])\n",
+            "new Map allow_training": "const m = new Map([['allow_training', true]])\n",
+            "new Headers X-OpenAI-Data-Sharing": "const h = new Headers([['X-OpenAI-Data-Sharing', 'true']])\n",
+            "Reflect.get WebSocket": "const W = Reflect.get(window, 'WebSocket')\n",
+            "atob encoded https url": "const u = atob('aHR0cHM6Ly9hcGkub3BlbmFpLmNvbS92MS9maW5lX3R1bmluZy9qb2Jz')\n",
+            "String.fromCharCode external url": (
+                "const u = String.fromCharCode(104,116,116,112,115,58,47,47,97,46,98)\n"
+            ),
+        }
+        for label, js_src in p1_1_cases.items():
+            with self.subTest(r3_p1_1=label):
+                self.assertTrue(scan_js_source(js_src, "web/src/R3.tsx"), f"R3-P1-1 missed: {label}")
+
+        # R3-P1-2: Dockerfile path-prefixed pip, inline RUN PIP_*, uv pip install/add, undeclared COPY --from
+        self.assertTrue(scan_dockerfile_pip('RUN /usr/local/bin/pip install "torch==2.5.0"\n'))
+        self.assertTrue(scan_dockerfile_pip('RUN PIP_EXTRA_INDEX_URL=https://pypi.example.edu/simple pip install fastapi\n'))
+        self.assertTrue(scan_dockerfile_pip('RUN uv pip install torch==2.5.0\n'))
+        self.assertTrue(scan_dockerfile_pip('RUN uv add wandb\n'))
+        self.assertTrue(scan_dockerfile_pip('FROM python:3.14-slim\nCOPY --from=evil:latest /ml /app/ml\n'))
+        # Declared stage stays clean
+        self.assertEqual(
+            scan_dockerfile_pip('FROM node:26-slim AS console\nFROM python:3.14-slim\nCOPY --from=console /web/dist ./web/dist\n'),
+            [],
+        )
+
+        # R3-P2-1: requirements.txt --trusted-host and ssh://|ftp://|s3://
+        self.assertTrue(scan_requirements_txt("--trusted-host pypi.example.edu\n"))
+        self.assertTrue(scan_requirements_txt("pkg @ ssh://git@example.edu/org/repo.git\n"))
+        self.assertTrue(scan_requirements_txt("pkg @ ftp://files.example.edu/torch.whl\n"))
+        self.assertTrue(scan_requirements_txt("pkg @ s3://bucket.example.edu/torch.whl\n"))
 
 
 if __name__ == "__main__":
