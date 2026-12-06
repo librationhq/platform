@@ -78,7 +78,7 @@ _BOLD_HEADER_RE = re.compile(
     r"^[ ]{0,3}(?:(?:[-*+]|\d+\.)\s+)?\*\*((?:[^*]|\*(?!\*))+?)\*\*(.*)$"
 )
 _SUBHEADING_RE = re.compile(r"^[ ]{0,3}#{2,6}\s+(.+?)\s*$")
-_INVISIBLE_PREFIX_RE = re.compile(r"^[\u200b\u200c\u200d\ufeff\u2060]+")
+_INVISIBLE_PREFIX_RE = re.compile(r"^[ \t]*[\u200b\u200c\u200d\ufeff\u2060]")
 _STATUS_KEPT_RE = re.compile(r"^[ ]{0,3}kept by(?P<reading>\s*\([^)]*\))?:\s*(?P<body>.*)$")
 _STATUS_OWED_RE = re.compile(r"^[ ]{0,3}OWED:\s*(.*)$")
 _STATUS_REPLACED_RE = re.compile(r"^[ ]{0,3}replaced:\s*(.*)$")
@@ -134,11 +134,14 @@ const readline = require('readline');
 const ts = require(process.argv[1]);
 
 const ROOTS = new Set(['it', 'test', 'describe', 'suite']);
+const HOOK_ROOTS = new Set(['beforeEach', 'beforeAll']);
+const ALL_API_ROOTS = new Set(['it', 'test', 'describe', 'suite', 'beforeEach', 'beforeAll']);
 const TEST_ROOTS = new Set(['it', 'test']);
 const SUITE_ROOTS = new Set(['describe', 'suite']);
 const ACTIVE_TEST_MODS = new Set(['each', 'for', 'concurrent', 'sequential']);
 const SKIP_SUITE_MODS = new Set(['skip', 'todo', 'fails', 'skipIf', 'runIf']);
 const INACTIVE_OPTION_KEYS = new Set(['skip', 'todo', 'fails']);
+const VITEST_MODULES = new Set(['vitest', 'vitest/suite', '@vitest/runner']);
 
 function unwrapParens(node) {
   let cur = node;
@@ -149,24 +152,88 @@ function unwrapParens(node) {
   return cur;
 }
 
-function parseVitestChain(expr) {
-  // Returns { rootName, mods, curriedCalls } if `expr` is a direct Vitest API
-  // chain starting from an unqualified Identifier in ROOTS, else null.
+function evalStaticJsBool(node) {
+  const cur = unwrapParens(node);
+  if (!cur) return null;
+  if (cur.kind === ts.SyntaxKind.TrueKeyword) return true;
+  if (cur.kind === ts.SyntaxKind.FalseKeyword) return false;
+  if (ts.isNumericLiteral(cur)) return Number(cur.text) !== 0;
+  if (ts.isStringLiteral(cur) || ts.isNoSubstitutionTemplateLiteral(cur)) return cur.text.length > 0;
+  if (ts.isPrefixUnaryExpression(cur) && cur.operator === ts.SyntaxKind.ExclamationToken) {
+    const inner = evalStaticJsBool(cur.operand);
+    return inner === null ? null : !inner;
+  }
+  return null;
+}
+
+function collectLocalDecls(statements, vitestAliases, vitestNamespaces) {
+  const locals = new Set();
+  for (const stmt of statements) {
+    if (ts.isFunctionDeclaration(stmt) && stmt.name) {
+      locals.add(stmt.name.text);
+    } else if (ts.isClassDeclaration(stmt) && stmt.name) {
+      locals.add(stmt.name.text);
+    } else if (ts.isVariableStatement(stmt)) {
+      const isDeclare = stmt.modifiers && stmt.modifiers.some(m => m.kind === ts.SyntaxKind.DeclareKeyword);
+      if (!isDeclare) {
+        for (const decl of stmt.declarationList.declarations) {
+          collectBindingNames(decl.name, locals);
+        }
+      }
+    } else if (ts.isImportDeclaration(stmt) && stmt.importClause) {
+      const spec = stmt.moduleSpecifier && ts.isStringLiteral(stmt.moduleSpecifier) ? stmt.moduleSpecifier.text : '';
+      if (!VITEST_MODULES.has(spec)) {
+        if (stmt.importClause.name) locals.add(stmt.importClause.name.text);
+        const nb = stmt.importClause.namedBindings;
+        if (nb && ts.isNamespaceImport(nb)) locals.add(nb.name.text);
+        if (nb && ts.isNamedImports(nb)) {
+          for (const el of nb.elements) locals.add(el.name.text);
+        }
+      }
+    }
+  }
+  return locals;
+}
+
+function collectBindingNames(nameNode, out) {
+  if (!nameNode) return;
+  if (ts.isIdentifier(nameNode)) {
+    out.add(nameNode.text);
+  } else if (ts.isObjectBindingPattern(nameNode) || ts.isArrayBindingPattern(nameNode)) {
+    for (const el of nameNode.elements) {
+      if (ts.isBindingElement(el)) collectBindingNames(el.name, out);
+    }
+  }
+}
+
+function parseVitestChain(expr, shadowed, vitestAliases, vitestNamespaces) {
   const mods = [];
   const curriedCalls = [];
   let cur = unwrapParens(expr);
   while (cur) {
     if (ts.isIdentifier(cur)) {
-      if (ROOTS.has(cur.text)) {
+      if (shadowed.has(cur.text)) return null;
+      const mapped = vitestAliases.has(cur.text) ? vitestAliases.get(cur.text) : cur.text;
+      if (ALL_API_ROOTS.has(mapped)) {
         mods.reverse();
         curriedCalls.reverse();
-        return { rootName: cur.text, mods, curriedCalls };
+        return { rootName: mapped, mods, curriedCalls };
       }
       return null;
     }
     if (ts.isPropertyAccessExpression(cur)) {
+      const left = unwrapParens(cur.expression);
+      if (ts.isIdentifier(left) && vitestNamespaces.has(left.text) && !shadowed.has(left.text)) {
+        const propName = cur.name.text;
+        if (ALL_API_ROOTS.has(propName)) {
+          mods.reverse();
+          curriedCalls.reverse();
+          return { rootName: propName, mods, curriedCalls };
+        }
+        return null;
+      }
       mods.push(cur.name.text);
-      cur = unwrapParens(cur.expression);
+      cur = left;
       continue;
     }
     if (ts.isCallExpression(cur)) {
@@ -185,8 +252,6 @@ function parseVitestChain(expr) {
 }
 
 function isContinuationOfVitestCall(callNode) {
-  // True if `callNode` is an inner curried step of a larger Vitest chain like
-  // `it.each([...])('title', fn)` or `describe.skipIf(c).each([...])('s', fn)`.
   let p = callNode.parent;
   while (p && (ts.isParenthesizedExpression(p) || ts.isNonNullExpression(p))) {
     p = p.parent;
@@ -248,6 +313,7 @@ function isCallableArg(node) {
   if (ts.isArrowFunction(cur) || ts.isFunctionExpression(cur)) return true;
   if (cur.kind === ts.SyntaxKind.UndefinedKeyword || cur.kind === ts.SyntaxKind.NullKeyword) return false;
   if (ts.isIdentifier(cur) && cur.text === 'undefined') return false;
+  if (ts.isVoidExpression(cur) || ts.isPrefixUnaryExpression(cur) || ts.isTypeOfExpression(cur)) return false;
   if (ts.isObjectLiteralExpression(cur) || ts.isArrayLiteralExpression(cur)) return false;
   if (ts.isNumericLiteral(cur) || ts.isStringLiteral(cur) || ts.isNoSubstitutionTemplateLiteral(cur)
       || cur.kind === ts.SyntaxKind.TrueKeyword || cur.kind === ts.SyntaxKind.FalseKeyword) {
@@ -260,35 +326,60 @@ function hasUnconditionalCtxSkip(fnNode) {
   const cur = unwrapParens(fnNode);
   if (!cur || (!ts.isArrowFunction(cur) && !ts.isFunctionExpression(cur))) return false;
   if (!cur.parameters || cur.parameters.length === 0) return false;
-  const param = cur.parameters[0];
-  let ctxIdent = null;
-  let destructuredSkip = null;
-  if (ts.isIdentifier(param.name)) {
-    ctxIdent = param.name.text;
-  } else if (ts.isObjectBindingPattern(param.name)) {
-    for (const elem of param.name.elements) {
-      const propName = elem.propertyName
-        ? (ts.isIdentifier(elem.propertyName) || ts.isStringLiteral(elem.propertyName) ? elem.propertyName.text : null)
-        : (ts.isIdentifier(elem.name) ? elem.name.text : null);
-      if (propName === 'skip' && ts.isIdentifier(elem.name)) {
-        destructuredSkip = elem.name.text;
+  const ctxIdents = new Set();
+  const destructuredSkips = new Set();
+  for (const param of cur.parameters) {
+    if (ts.isIdentifier(param.name)) {
+      ctxIdents.add(param.name.text);
+    } else if (ts.isObjectBindingPattern(param.name)) {
+      for (const elem of param.name.elements) {
+        const propName = elem.propertyName
+          ? (ts.isIdentifier(elem.propertyName) || ts.isStringLiteral(elem.propertyName) ? elem.propertyName.text : null)
+          : (ts.isIdentifier(elem.name) ? elem.name.text : null);
+        if (propName === 'skip' && ts.isIdentifier(elem.name)) {
+          destructuredSkips.add(elem.name.text);
+        }
       }
     }
   }
-  if (!ctxIdent && !destructuredSkip) return false;
+  if (ctxIdents.size === 0 && destructuredSkips.size === 0) return false;
 
   function isSkipCall(expr) {
     const u = unwrapParens(expr);
     if (!u || !ts.isCallExpression(u)) return false;
     const callee = unwrapParens(u.expression);
-    if (ctxIdent && ts.isPropertyAccessExpression(callee)
+    if (ts.isPropertyAccessExpression(callee)
         && ts.isIdentifier(unwrapParens(callee.expression))
-        && unwrapParens(callee.expression).text === ctxIdent
+        && ctxIdents.has(unwrapParens(callee.expression).text)
         && callee.name.text === 'skip') {
       return true;
     }
-    if (destructuredSkip && ts.isIdentifier(callee) && callee.text === destructuredSkip) {
+    if (ts.isIdentifier(callee) && destructuredSkips.has(callee.text)) {
       return true;
+    }
+    return false;
+  }
+
+  function stmtSkips(stmt) {
+    if (!stmt) return false;
+    if (ts.isExpressionStatement(stmt)) return isSkipCall(stmt.expression);
+    if (ts.isReturnStatement(stmt)) return !!(stmt.expression && isSkipCall(stmt.expression));
+    if (ts.isBlock(stmt)) {
+      for (const s of stmt.statements) {
+        if (stmtSkips(s)) return true;
+      }
+      return false;
+    }
+    if (ts.isIfStatement(stmt)) {
+      const cond = evalStaticJsBool(stmt.expression);
+      if (cond === true) return stmtSkips(stmt.thenStatement);
+      if (cond === false) return stmtSkips(stmt.elseStatement);
+      return false;
+    }
+    if (ts.isTryStatement(stmt)) {
+      if (stmt.finallyBlock && stmtSkips(stmt.finallyBlock)) return true;
+      if (!stmt.catchClause && stmt.tryBlock && stmtSkips(stmt.tryBlock)) return true;
+      return false;
     }
     return false;
   }
@@ -296,11 +387,21 @@ function hasUnconditionalCtxSkip(fnNode) {
   if (!ts.isBlock(cur.body)) {
     return isSkipCall(cur.body);
   }
-  for (const stmt of cur.body.statements) {
-    if (ts.isExpressionStatement(stmt) && isSkipCall(stmt.expression)) return true;
-    if (ts.isReturnStatement(stmt) && stmt.expression && isSkipCall(stmt.expression)) return true;
+  return stmtSkips(cur.body);
+}
+
+function getPropertyKeyName(nameNode) {
+  if (!nameNode) return null;
+  if (ts.isIdentifier(nameNode) || ts.isStringLiteral(nameNode) || ts.isNoSubstitutionTemplateLiteral(nameNode)) {
+    return nameNode.text;
   }
-  return false;
+  if (ts.isComputedPropertyName(nameNode)) {
+    const expr = unwrapParens(nameNode.expression);
+    if (expr && (ts.isStringLiteral(expr) || ts.isNoSubstitutionTemplateLiteral(expr))) {
+      return expr.text;
+    }
+  }
+  return null;
 }
 
 function inspectOptions(optNode) {
@@ -311,8 +412,7 @@ function inspectOptions(optNode) {
       inactive = true;
       continue;
     }
-    const nameNode = prop.name;
-    const key = (ts.isIdentifier(nameNode) || ts.isStringLiteral(nameNode)) ? nameNode.text : null;
+    const key = getPropertyKeyName(prop.name);
     if (key === null) {
       inactive = true;
       continue;
@@ -330,6 +430,21 @@ function inspectOptions(optNode) {
   return { hasOnly, inactive };
 }
 
+function extractCallOptionsAndFn(args) {
+  const optionNodes = [];
+  let fnNode = null;
+  if (args.length >= 2 && ts.isObjectLiteralExpression(unwrapParens(args[1]))) {
+    optionNodes.push(unwrapParens(args[1]));
+    fnNode = args.length >= 3 ? args[2] : null;
+  } else {
+    fnNode = args.length >= 2 ? args[1] : null;
+    if (args.length >= 3 && ts.isObjectLiteralExpression(unwrapParens(args[2]))) {
+      optionNodes.push(unwrapParens(args[2]));
+    }
+  }
+  return { optionNodes, fnNode };
+}
+
 function inspectSource(source, filename) {
   const sf = ts.createSourceFile(filename || 'test.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   if (sf.parseDiagnostics && sf.parseDiagnostics.length > 0) {
@@ -343,47 +458,64 @@ function inspectSource(source, filename) {
   const onlyForms = [];
   const activeTitles = [];
 
-  // Track top-level/local non-vitest declarations that shadow `it`/`test`/`describe`/`suite`.
-  const shadowedRoots = new Set();
+  const vitestAliases = new Map();
+  const vitestNamespaces = new Set();
   for (const stmt of sf.statements) {
-    if (ts.isFunctionDeclaration(stmt) && stmt.name && ROOTS.has(stmt.name.text)) {
-      shadowedRoots.add(stmt.name.text);
-    } else if (ts.isVariableStatement(stmt)) {
-      const isDeclare = stmt.modifiers && stmt.modifiers.some(m => m.kind === ts.SyntaxKind.DeclareKeyword);
-      if (!isDeclare) {
-        for (const decl of stmt.declarationList.declarations) {
-          if (ts.isIdentifier(decl.name) && ROOTS.has(decl.name.text)) {
-            shadowedRoots.add(decl.name.text);
-          }
-        }
-      }
-    } else if (ts.isImportDeclaration(stmt) && stmt.importClause) {
+    if (ts.isImportDeclaration(stmt) && stmt.importClause) {
       const spec = stmt.moduleSpecifier && ts.isStringLiteral(stmt.moduleSpecifier) ? stmt.moduleSpecifier.text : '';
-      if (spec !== 'vitest' && spec !== 'vitest/suite' && spec !== '@vitest/runner') {
-        if (stmt.importClause.name && ROOTS.has(stmt.importClause.name.text)) {
-          shadowedRoots.add(stmt.importClause.name.text);
-        }
+      if (VITEST_MODULES.has(spec)) {
         const nb = stmt.importClause.namedBindings;
-        if (nb && ts.isNamedImports(nb)) {
+        if (nb && ts.isNamespaceImport(nb)) {
+          vitestNamespaces.add(nb.name.text);
+        } else if (nb && ts.isNamedImports(nb)) {
           for (const el of nb.elements) {
-            if (ROOTS.has(el.name.text)) shadowedRoots.add(el.name.text);
+            const orig = el.propertyName ? el.propertyName.text : el.name.text;
+            if (ALL_API_ROOTS.has(orig)) {
+              vitestAliases.set(el.name.text, orig);
+            }
           }
         }
       }
     }
   }
 
-  function scanOnlyOnly(node) {
+  const topShadowed = collectLocalDecls(sf.statements, vitestAliases, vitestNamespaces);
+
+  function blockHasSkippingHook(statements, shadowed) {
+    for (const stmt of statements) {
+      if (ts.isExpressionStatement(stmt) && ts.isCallExpression(stmt.expression)) {
+        const chain = parseVitestChain(stmt.expression.expression, shadowed, vitestAliases, vitestNamespaces);
+        if (chain && HOOK_ROOTS.has(chain.rootName) && stmt.expression.arguments.length >= 1) {
+          if (hasUnconditionalCtxSkip(stmt.expression.arguments[0])) {
+            return true;
+          }
+        }
+      }
+    }
+    return false;
+  }
+
+  function scanOnlyOnly(node, shadowed) {
+    if (ts.isTypeNode(node)) return;
+    let nextShadowed = shadowed;
+    if (ts.isBlock(node)) {
+      const locals = collectLocalDecls(node.statements, vitestAliases, vitestNamespaces);
+      if (locals.size > 0) nextShadowed = new Set([...shadowed, ...locals]);
+    } else if (ts.isArrowFunction(node) || ts.isFunctionExpression(node) || ts.isFunctionDeclaration(node)) {
+      const pNames = new Set();
+      for (const p of node.parameters) collectBindingNames(p.name, pNames);
+      if (pNames.size > 0) nextShadowed = new Set([...shadowed, ...pNames]);
+    }
     if (ts.isCallExpression(node) && !isContinuationOfVitestCall(node)) {
-      const chain = parseVitestChain(node.expression);
-      if (chain && !shadowedRoots.has(chain.rootName)) {
+      const chain = parseVitestChain(node.expression, nextShadowed, vitestAliases, vitestNamespaces);
+      if (chain && ROOTS.has(chain.rootName)) {
         if (chain.mods.includes('only')) {
           hasOnly = true;
           onlyForms.push(`${chain.rootName}.${chain.mods.join('.')}`);
         }
-        const args = node.arguments;
-        if (args.length >= 2 && ts.isObjectLiteralExpression(unwrapParens(args[1]))) {
-          const optRes = inspectOptions(unwrapParens(args[1]));
+        const { optionNodes } = extractCallOptionsAndFn(Array.from(node.arguments));
+        for (const optNode of optionNodes) {
+          const optRes = inspectOptions(optNode);
           if (optRes.hasOnly) {
             hasOnly = true;
             onlyForms.push(`${chain.rootName}({ only: true })`);
@@ -391,47 +523,54 @@ function inspectSource(source, filename) {
         }
       }
     }
-    ts.forEachChild(node, scanOnlyOnly);
+    ts.forEachChild(node, child => scanOnlyOnly(child, nextShadowed));
   }
 
-  function visit(node, skippedDepth) {
+  function visit(node, skippedDepth, shadowed) {
     if (ts.isTypeNode(node)) return;
+    let nextShadowed = shadowed;
+    let nextDepth = skippedDepth;
+    if (ts.isBlock(node)) {
+      const locals = collectLocalDecls(node.statements, vitestAliases, vitestNamespaces);
+      if (locals.size > 0) nextShadowed = new Set([...shadowed, ...locals]);
+      if (blockHasSkippingHook(node.statements, nextShadowed)) {
+        nextDepth = skippedDepth + 1;
+      }
+    } else if (ts.isArrowFunction(node) || ts.isFunctionExpression(node) || ts.isFunctionDeclaration(node)) {
+      const pNames = new Set();
+      for (const p of node.parameters) collectBindingNames(p.name, pNames);
+      if (pNames.size > 0) nextShadowed = new Set([...shadowed, ...pNames]);
+    }
+
     if (ts.isCallExpression(node) && !isContinuationOfVitestCall(node)) {
-      const chain = parseVitestChain(node.expression);
-      if (chain && !shadowedRoots.has(chain.rootName)) {
+      const chain = parseVitestChain(node.expression, nextShadowed, vitestAliases, vitestNamespaces);
+      if (chain && ROOTS.has(chain.rootName)) {
         const { rootName, mods, curriedCalls } = chain;
         if (mods.includes('only')) {
           hasOnly = true;
           onlyForms.push(`${rootName}.${mods.join('.')}`);
         }
         const args = Array.from(node.arguments);
-        let optionsNode = null;
-        let fnNode = null;
-        if (args.length >= 2 && ts.isObjectLiteralExpression(unwrapParens(args[1]))) {
-          optionsNode = unwrapParens(args[1]);
-          fnNode = args.length >= 3 ? args[2] : null;
-        } else {
-          fnNode = args.length >= 2 ? args[1] : null;
-        }
+        const { optionNodes, fnNode } = extractCallOptionsAndFn(args);
         let optionInactive = false;
-        if (optionsNode) {
-          const optRes = inspectOptions(optionsNode);
+        for (const optNode of optionNodes) {
+          const optRes = inspectOptions(optNode);
           if (optRes.hasOnly) {
             hasOnly = true;
             onlyForms.push(`${rootName}({ only: true })`);
           }
-          optionInactive = optRes.inactive;
+          if (optRes.inactive) optionInactive = true;
         }
         const emptyTable = (mods.includes('each') || mods.includes('for'))
           && curriedCalls.some(isEmptyTableArg);
         const callable = isCallableArg(fnNode);
 
         if (SUITE_ROOTS.has(rootName)) {
-          const suiteSkipped = skippedDepth > 0 || emptyTable || optionInactive || !callable
+          const suiteSkipped = nextDepth > 0 || emptyTable || optionInactive || !callable
             || mods.some(m => SKIP_SUITE_MODS.has(m));
-          const nextDepth = suiteSkipped ? skippedDepth + 1 : skippedDepth;
+          const childDepth = suiteSkipped ? nextDepth + 1 : nextDepth;
           for (const a of args) {
-            visit(a, nextDepth);
+            visit(a, childDepth, nextShadowed);
           }
           return;
         }
@@ -439,7 +578,7 @@ function inspectSource(source, filename) {
         if (TEST_ROOTS.has(rootName)) {
           const ctxSkipped = callable && hasUnconditionalCtxSkip(fnNode);
           const modsAllowed = mods.every(m => ACTIVE_TEST_MODS.has(m));
-          if (skippedDepth === 0 && !emptyTable && !optionInactive && callable && !ctxSkipped && modsAllowed) {
+          if (nextDepth === 0 && !emptyTable && !optionInactive && callable && !ctxSkipped && modsAllowed) {
             const titleInfo = args.length >= 1 ? extractTitle(args[0]) : { text: '', hasExpr: false, valid: false };
             if (titleInfo.valid && (titleInfo.text.trim().length > 0 || titleInfo.hasExpr)) {
               hasActive = true;
@@ -448,15 +587,18 @@ function inspectSource(source, filename) {
               }
             }
           }
-          if (fnNode) scanOnlyOnly(fnNode);
+          if (fnNode) scanOnlyOnly(fnNode, nextShadowed);
           return;
         }
       }
     }
-    ts.forEachChild(node, child => visit(child, skippedDepth));
+    ts.forEachChild(node, child => visit(child, nextDepth, nextShadowed));
   }
 
-  visit(sf, 0);
+  const rootDepth = blockHasSkippingHook(sf.statements, topShadowed) ? 1 : 0;
+  for (const stmt of sf.statements) {
+    visit(stmt, rootDepth, topShadowed);
+  }
   return {
     parse_error: null,
     has_active: hasActive,
@@ -708,6 +850,10 @@ def _normalize_markdown_links(
         label = match.group(1).strip().strip("`")
         target = match.group(2).strip().strip("`")
         if re.match(r"^https?://", target):
+            if status_kind == "kept_by":
+                errors.append(
+                    ("malformed_citation", f"HTTP link {target!r} is not a valid test citation on a `kept by` line")
+                )
             return " "
         file_part = target
         sym_part: str | None = None
@@ -848,14 +994,14 @@ def _extract_citations_from_status(
             # Chained symbols after `,` or `and`.
             for cm in _CHAINED_SYM_RE.finditer(residual):
                 raw_sym = cm.group("bt_sym") or cm.group("plain_sym") or cm.group("bare_sym") or ""
-                if cm.group("bt_sym") and not _is_symbol_token(raw_sym):
+                if cm.group("bt_sym") and status_kind != "kept_by" and not _is_symbol_token(raw_sym):
                     continue
                 _record_tail_sym(raw_sym)
 
             # Any remaining backticked symbol tokens in the tail attached to this file.
             for bm in _BACKTICK_SYM_RE.finditer(residual):
                 raw_sym = bm.group("sym")
-                if not _is_symbol_token(raw_sym):
+                if status_kind != "kept_by" and not _is_symbol_token(raw_sym):
                     continue
                 _record_tail_sym(raw_sym)
 
@@ -902,6 +1048,28 @@ def _extract_citations_from_status(
                     after = after[1:]
                 web_title = _extract_web_title(after, another_file_follows=another_follows)
             citations.append(Citation(lineno, status_kind, "web", raw_path, web_title=web_title))
+
+        # Step 4: On `kept_by` segments, reject unexpected text before the first
+        # file match and reject non-empty segments that yield zero citations.
+        if status_kind == "kept_by":
+            all_starts = [s for s, _e, _p in py_matches] + [m.start() for m in web_matches]
+            if all_starts:
+                leading = seg[:min(all_starts)]
+                leading_clean = re.sub(r"[\s`]+", "", leading)
+                if leading_clean:
+                    errors.append(
+                        (
+                            "malformed_citation",
+                            f"unexpected text before test file in `kept by` segment: {leading.strip()!r}",
+                        )
+                    )
+            elif len(segments) > 1 and raw_seg.strip() and not link_errs:
+                errors.append(
+                    (
+                        "malformed_citation",
+                        f"`kept by` segment cites no test file: {raw_seg.strip()!r}",
+                    )
+                )
 
     return citations, errors
 
@@ -1310,11 +1478,19 @@ def _dotted_name(expr: ast.AST) -> str | None:
 
 
 def _eval_static_bool(expr: ast.AST | None) -> bool | None:
-    """Evaluate constant boolean, unary `not`, short-circuit `and`/`or`, and constant comparisons."""
+    """Evaluate constant boolean, `bool(<const>)`, unary `not`, short-circuit `and`/`or`, and constant comparisons."""
     if expr is None:
         return None
     if isinstance(expr, ast.Constant):
         return bool(expr.value)
+    if (
+        isinstance(expr, ast.Call)
+        and isinstance(expr.func, ast.Name)
+        and expr.func.id == "bool"
+        and len(expr.args) == 1
+        and not expr.keywords
+    ):
+        return _eval_static_bool(expr.args[0])
     if isinstance(expr, ast.UnaryOp) and isinstance(expr.op, ast.Not):
         inner = _eval_static_bool(expr.operand)
         return None if inner is None else (not inner)
@@ -1377,7 +1553,21 @@ def _eval_static_bool(expr: ast.AST | None) -> bool | None:
     return None
 
 
-def _has_unconditional_skip(decorators: list[ast.expr]) -> bool:
+@dataclasses.dataclass(frozen=True)
+class _SkipAliases:
+    skip: frozenset[str] = frozenset({"skip"})
+    expected_failure: frozenset[str] = frozenset({"expectedFailure"})
+    xfail: frozenset[str] = frozenset({"xfail"})
+    skip_if: frozenset[str] = frozenset({"skipIf", "skipif"})
+    skip_unless: frozenset[str] = frozenset({"skipUnless"})
+    skiptest: frozenset[str] = frozenset({"SkipTest"})
+    pytest_mods: frozenset[str] = frozenset({"pytest"})
+    unittest_mods: frozenset[str] = frozenset({"unittest"})
+
+
+def _has_unconditional_skip(
+    decorators: list[ast.expr], aliases: _SkipAliases = _SkipAliases()
+) -> bool:
     """Return True if a function/method/class is unconditionally skipped or marked expected-failure."""
     for dec in decorators:
         if isinstance(dec, ast.Call):
@@ -1391,45 +1581,59 @@ def _has_unconditional_skip(decorators: list[ast.expr]) -> bool:
         if not name:
             continue
         leaf = name.rsplit(".", 1)[-1]
-        if leaf in ("skip", "expectedFailure"):
+        if leaf in aliases.skip or leaf in aliases.expected_failure or name in aliases.skip or name in aliases.expected_failure:
             return True
-        if leaf == "xfail":
+        if leaf in aliases.xfail or name in aliases.xfail:
             cond = args[0] if args else keywords.get("condition")
             if cond is None or _eval_static_bool(cond) is True:
                 return True
-        if leaf in ("skipIf", "skipif"):
+        if leaf in aliases.skip_if or name in aliases.skip_if:
             cond = args[0] if args else keywords.get("condition")
             if _eval_static_bool(cond) is True:
                 return True
-        if leaf == "skipUnless":
+        if leaf in aliases.skip_unless or name in aliases.skip_unless:
             cond = args[0] if args else keywords.get("condition")
             if _eval_static_bool(cond) is False:
                 return True
     return False
 
 
-def _body_unconditionally_skips(stmts: list[ast.stmt]) -> bool:
-    """Return True if a test body unconditionally executes `self.skipTest`, `raise SkipTest`, or `pytest.skip`."""
+def _body_unconditionally_skips(
+    stmts: list[ast.stmt], aliases: _SkipAliases = _SkipAliases()
+) -> bool:
+    """Return True if a test/hook body unconditionally skips via `skipTest`, `raise SkipTest`, or `pytest.skip`."""
     for stmt in stmts:
         if isinstance(stmt, ast.Expr):
             if isinstance(stmt.value, ast.Constant) and isinstance(stmt.value.value, str):
                 continue
             if isinstance(stmt.value, ast.Call):
                 callee = _dotted_name(stmt.value.func)
-                if callee in ("self.skipTest", "pytest.skip", "unittest.skip"):
-                    return True
-                if callee and callee.endswith(".skipTest"):
-                    return True
+                if callee:
+                    prefix, _, leaf = callee.rpartition(".")
+                    if leaf == "skipTest":
+                        return True
+                    if leaf == "skip" and (prefix in aliases.pytest_mods or prefix in aliases.unittest_mods):
+                        return True
+                    if not prefix and leaf in aliases.skip:
+                        return True
         elif isinstance(stmt, ast.Raise) and stmt.exc is not None:
             exc = stmt.exc.func if isinstance(stmt.exc, ast.Call) else stmt.exc
             name = _dotted_name(exc)
-            if name and name.rsplit(".", 1)[-1] == "SkipTest":
+            if name and (name in aliases.skiptest or name.rsplit(".", 1)[-1] in aliases.skiptest):
                 return True
         elif isinstance(stmt, ast.If):
             cond = _eval_static_bool(stmt.test)
-            if cond is True and _body_unconditionally_skips(stmt.body):
+            if cond is True and _body_unconditionally_skips(stmt.body, aliases):
                 return True
-            if cond is False and _body_unconditionally_skips(stmt.orelse):
+            if cond is False and _body_unconditionally_skips(stmt.orelse, aliases):
+                return True
+        elif isinstance(stmt, (ast.With, ast.AsyncWith)):
+            if _body_unconditionally_skips(stmt.body, aliases):
+                return True
+        elif isinstance(stmt, (ast.Try, ast.TryStar)):
+            if _body_unconditionally_skips(stmt.finalbody, aliases):
+                return True
+            if not stmt.handlers and _body_unconditionally_skips(stmt.body, aliases):
                 return True
     return False
 
@@ -1438,8 +1642,6 @@ def _body_unconditionally_skips(stmts: list[ast.stmt]) -> bool:
 class _PythonModuleInfo:
     top_funcs: frozenset[str]
     skipped_top_funcs: frozenset[str]
-    # Per-class member states after executing class body in statement order:
-    # "sync" | "async" | "skipped" | "rebound_non_callable"
     class_members: dict[str, dict[str, str]]
     deleted_members: dict[str, frozenset[str]]
     bases: dict[str, tuple[str, ...]]
@@ -1447,45 +1649,92 @@ class _PythonModuleInfo:
     is_async_testcase: dict[str, bool]
     effectively_skipped_class: dict[str, bool]
     active_tests_by_class: dict[str, frozenset[str]]
+    has_load_tests: bool
     has_test_def: bool
 
 
 def _inspect_python_file(path: pathlib.Path) -> _PythonModuleInfo:
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
 
-    # Track imported names/aliases for `unittest.TestCase` and `IsolatedAsyncioTestCase`.
+    # Track imported names/aliases for unittest/pytest TestCase and skip symbols.
     unittest_mod_aliases: set[str] = {"unittest"}
+    pytest_mod_aliases: set[str] = {"pytest"}
     direct_testcase_names: set[str] = {"TestCase"}
     direct_async_testcase_names: set[str] = {"IsolatedAsyncioTestCase"}
+    skip_names: set[str] = {"skip"}
+    expected_failure_names: set[str] = {"expectedFailure"}
+    xfail_names: set[str] = {"xfail"}
+    skip_if_names: set[str] = {"skipIf", "skipif"}
+    skip_unless_names: set[str] = {"skipUnless"}
+    skiptest_names: set[str] = {"SkipTest"}
+
     for node in tree.body:
         if isinstance(node, ast.Import):
             for alias in node.names:
+                local = alias.asname or alias.name
                 if alias.name == "unittest":
-                    unittest_mod_aliases.add(alias.asname or alias.name)
-        elif isinstance(node, ast.ImportFrom) and node.module == "unittest":
+                    unittest_mod_aliases.add(local)
+                elif alias.name == "pytest":
+                    pytest_mod_aliases.add(local)
+        elif isinstance(node, ast.ImportFrom) and node.module in ("unittest", "unittest.case", "pytest"):
             for alias in node.names:
                 local = alias.asname or alias.name
                 if alias.name == "TestCase":
                     direct_testcase_names.add(local)
                 elif alias.name == "IsolatedAsyncioTestCase":
                     direct_async_testcase_names.add(local)
+                elif alias.name == "skip":
+                    skip_names.add(local)
+                elif alias.name == "expectedFailure":
+                    expected_failure_names.add(local)
+                elif alias.name == "xfail":
+                    xfail_names.add(local)
+                elif alias.name in ("skipIf", "skipif"):
+                    skip_if_names.add(local)
+                elif alias.name == "skipUnless":
+                    skip_unless_names.add(local)
+                elif alias.name == "SkipTest":
+                    skiptest_names.add(local)
+
+    aliases = _SkipAliases(
+        skip=frozenset(skip_names),
+        expected_failure=frozenset(expected_failure_names),
+        xfail=frozenset(xfail_names),
+        skip_if=frozenset(skip_if_names),
+        skip_unless=frozenset(skip_unless_names),
+        skiptest=frozenset(skiptest_names),
+        pytest_mods=frozenset(pytest_mod_aliases),
+        unittest_mods=frozenset(unittest_mod_aliases),
+    )
 
     top_funcs: set[str] = set()
     skipped_top_funcs: set[str] = set()
     class_members: dict[str, dict[str, str]] = {}
-    deleted_members: dict[str, frozenset[str]] = {}
+    deleted_members: dict[str, set[str]] = {}
     raw_skipped_classes: set[str] = set()
     bases: dict[str, tuple[str, ...]] = {}
     direct_tc: set[str] = set()
     direct_async_tc: set[str] = set()
 
+    def _drop_module_binding(name: str) -> None:
+        top_funcs.discard(name)
+        skipped_top_funcs.discard(name)
+        class_members.pop(name, None)
+        deleted_members.pop(name, None)
+        raw_skipped_classes.discard(name)
+        bases.pop(name, None)
+        direct_tc.discard(name)
+        direct_async_tc.discard(name)
+
     for node in tree.body:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            _drop_module_binding(node.name)
             top_funcs.add(node.name)
-            if _has_unconditional_skip(node.decorator_list) or _body_unconditionally_skips(node.body):
+            if _has_unconditional_skip(node.decorator_list, aliases) or _body_unconditionally_skips(node.body, aliases):
                 skipped_top_funcs.add(node.name)
         elif isinstance(node, ast.ClassDef):
-            if _has_unconditional_skip(node.decorator_list):
+            _drop_module_binding(node.name)
+            if _has_unconditional_skip(node.decorator_list, aliases):
                 raw_skipped_classes.add(node.name)
 
             members: dict[str, str] = {}
@@ -1493,7 +1742,7 @@ def _inspect_python_file(path: pathlib.Path) -> _PythonModuleInfo:
             for item in node.body:
                 if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
                     deleted.discard(item.name)
-                    if _has_unconditional_skip(item.decorator_list) or _body_unconditionally_skips(item.body):
+                    if _has_unconditional_skip(item.decorator_list, aliases) or _body_unconditionally_skips(item.body, aliases):
                         members[item.name] = "skipped"
                     elif isinstance(item, ast.AsyncFunctionDef):
                         members[item.name] = "async"
@@ -1514,7 +1763,7 @@ def _inspect_python_file(path: pathlib.Path) -> _PythonModuleInfo:
                             deleted.add(target.id)
 
             class_members[node.name] = members
-            deleted_members[node.name] = frozenset(deleted)
+            deleted_members[node.name] = deleted
 
             same_file_bases: list[str] = []
             for base in node.bases:
@@ -1536,6 +1785,36 @@ def _inspect_python_file(path: pathlib.Path) -> _PythonModuleInfo:
                     elif prefix in unittest_mod_aliases and leaf == "TestCase":
                         direct_tc.add(node.name)
             bases[node.name] = tuple(same_file_bases)
+        elif isinstance(node, ast.Delete):
+            for target in node.targets:
+                if isinstance(target, ast.Name):
+                    _drop_module_binding(target.id)
+                elif isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name):
+                    cls_n = target.value.id
+                    if cls_n in class_members:
+                        class_members[cls_n].pop(target.attr, None)
+                        deleted_members.setdefault(cls_n, set()).add(target.attr)
+        elif isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name):
+                    _drop_module_binding(target.id)
+                elif isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name):
+                    cls_n = target.value.id
+                    if cls_n in class_members:
+                        deleted_members.setdefault(cls_n, set()).discard(target.attr)
+                        class_members[cls_n][target.attr] = "rebound_non_callable"
+        elif isinstance(node, ast.AnnAssign) and node.value is not None:
+            if isinstance(node.target, ast.Name):
+                _drop_module_binding(node.target.id)
+            elif isinstance(node.target, ast.Attribute) and isinstance(node.target.value, ast.Name):
+                cls_n = node.target.value.id
+                if cls_n in class_members:
+                    deleted_members.setdefault(cls_n, set()).discard(node.target.attr)
+                    class_members[cls_n][node.target.attr] = "rebound_non_callable"
+
+    frozen_deleted = {k: frozenset(v) for k, v in deleted_members.items()}
+    module_skipped = "setUpModule" in skipped_top_funcs
+    has_load_tests = "load_tests" in top_funcs
 
     def _ancestors(cls_name: str) -> list[str]:
         """BFS MRO order starting at `cls_name` over same-file classes."""
@@ -1551,6 +1830,14 @@ def _inspect_python_file(path: pathlib.Path) -> _PythonModuleInfo:
             queue.extend(bases.get(cur, ()))
         return order
 
+    def _effective_member_state(anc: list[str], member_name: str) -> str | None:
+        for cur in anc:
+            if member_name in frozen_deleted.get(cur, frozenset()):
+                return None
+            if member_name in class_members[cur]:
+                return class_members[cur][member_name]
+        return None
+
     is_testcase: dict[str, bool] = {}
     is_async_testcase: dict[str, bool] = {}
     effectively_skipped_class: dict[str, bool] = {}
@@ -1560,7 +1847,11 @@ def _inspect_python_file(path: pathlib.Path) -> _PythonModuleInfo:
         anc = _ancestors(cls_name)
         tc = any(a in direct_tc for a in anc)
         async_tc = any(a in direct_async_tc for a in anc)
-        eff_skip = any(a in raw_skipped_classes for a in anc)
+        setup_hooks_skip = any(
+            _effective_member_state(anc, hook) == "skipped"
+            for hook in ("setUp", "asyncSetUp", "setUpClass")
+        )
+        eff_skip = module_skipped or any(a in raw_skipped_classes for a in anc) or setup_hooks_skip
         is_testcase[cls_name] = tc
         is_async_testcase[cls_name] = async_tc
         effectively_skipped_class[cls_name] = eff_skip
@@ -1569,11 +1860,10 @@ def _inspect_python_file(path: pathlib.Path) -> _PythonModuleInfo:
             active_tests_by_class[cls_name] = frozenset()
             continue
 
-        # Walk MRO tracking overridden and deleted names.
         overridden: set[str] = set()
         active_names: set[str] = set()
         for cur in anc:
-            overridden.update(deleted_members.get(cur, frozenset()))
+            overridden.update(frozen_deleted.get(cur, frozenset()))
             for mname, mstate in class_members[cur].items():
                 if mname in overridden:
                     continue
@@ -1584,18 +1874,19 @@ def _inspect_python_file(path: pathlib.Path) -> _PythonModuleInfo:
                     active_names.add(mname)
         active_tests_by_class[cls_name] = frozenset(active_names)
 
-    has_test_def = any(bool(tests) for tests in active_tests_by_class.values())
+    has_test_def = (not module_skipped) and any(bool(tests) for tests in active_tests_by_class.values())
 
     return _PythonModuleInfo(
         top_funcs=frozenset(top_funcs),
         skipped_top_funcs=frozenset(skipped_top_funcs),
         class_members=class_members,
-        deleted_members=deleted_members,
+        deleted_members=frozen_deleted,
         bases=bases,
         is_testcase=is_testcase,
         is_async_testcase=is_async_testcase,
         effectively_skipped_class=effectively_skipped_class,
         active_tests_by_class=active_tests_by_class,
+        has_load_tests=has_load_tests,
         has_test_def=has_test_def,
     )
 
@@ -1845,6 +2136,17 @@ def validate_product_rulings(
                             ruling.ruling_id,
                             "unparseable_python_test",
                             f"{rel_disp}: {info}",
+                        )
+                    )
+                    ruling_had_cite_violation = True
+                    continue
+                if info.has_load_tests:
+                    violations.append(
+                        Violation(
+                            cite.line,
+                            ruling.ruling_id,
+                            "unverifiable_load_tests",
+                            f"{rel_disp} defines `load_tests(...)`, overriding static unittest discovery",
                         )
                     )
                     ruling_had_cite_violation = True
@@ -3294,6 +3596,238 @@ class ProductRulingsCitationsSelfTest(unittest.TestCase):
             self.assertIn(("ruling 861 (2026-12-01)", "missing_status"), codes_by_ruling)
             self.assertIn(("ruling 862 (2026-12-01)", "malformed_verbatim_marker"), codes_by_ruling)
             self.assertIn(("ruling 863 (2026-12-01)", "malformed_verbatim_marker"), codes_by_ruling)
+
+    def test_r2_local_p0_1_vitest_3rd_arg_opts_void0_it_for_ctx_if_true_and_before_each(self):
+        """Local R2 [P0-1]: 3rd-arg options, void 0, it.for 2nd-param ctx.skip, if(true) ctx.skip, beforeEach skip."""
+        with self._make_repo() as td:
+            root = pathlib.Path(td)
+            (root / "web/src/console/ThirdArgOpts.test.tsx").write_text(
+                "import { describe, it } from 'vitest'\n"
+                "it('THIRD_SKIP', () => {}, { skip: true })\n"
+                "it('THIRD_TODO', () => {}, { todo: true })\n"
+                "it('THIRD_FAILS', () => {}, { fails: true })\n"
+                "describe('d_third', () => { it('NESTED_THIRD', () => {}) }, { skip: true })\n",
+                encoding="utf-8",
+            )
+            (root / "web/src/console/ThirdArgOnly.test.tsx").write_text(
+                "import { it } from 'vitest'\n"
+                "it('THIRD_ONLY', () => {}, { only: true })\n"
+                "it('OTHER', () => {})\n",
+                encoding="utf-8",
+            )
+            (root / "web/src/console/VoidZeroAndForSkip.test.tsx").write_text(
+                "import { it } from 'vitest'\n"
+                "it('VOID_STUB', void 0)\n"
+                "it.for([1, 2])('FOR_2ND_PARAM %i', (_row, ctx) => { ctx.skip() })\n"
+                "it('IF_TRUE_SKIP', (ctx) => { if (true) { ctx.skip() } })\n"
+                "it('TRY_FINALLY_SKIP', (ctx) => { try { work() } finally { ctx.skip() } })\n",
+                encoding="utf-8",
+            )
+            (root / "web/src/console/BeforeEachSkip.test.tsx").write_text(
+                "import { beforeEach, describe, it } from 'vitest'\n"
+                "describe('suite skipped by hook', () => {\n"
+                "  beforeEach((ctx) => { ctx.skip() })\n"
+                "  it('HOOK_SKIPPED_1', () => {})\n"
+                "})\n",
+                encoding="utf-8",
+            )
+            md = (
+                "# Section\n\n"
+                "**ruling 901 (2026-12-01)**\n\n"
+                "kept by: web/src/console/ThirdArgOpts.test.tsx\n\n"
+                "**ruling 902 (2026-12-01)**\n\n"
+                "kept by: web/src/console/ThirdArgOnly.test.tsx\n\n"
+                "**ruling 903 (2026-12-01)**\n\n"
+                "kept by: web/src/console/VoidZeroAndForSkip.test.tsx\n\n"
+                "**ruling 904 (2026-12-01)**\n\n"
+                "kept by: web/src/console/BeforeEachSkip.test.tsx\n"
+            )
+            report = self._validate(md, root)
+            self.assertEqual(
+                [(v.ruling_id, v.code) for v in report.violations],
+                [
+                    ("ruling 901 (2026-12-01)", "empty_web_test_file"),
+                    ("ruling 902 (2026-12-01)", "web_test_uses_only"),
+                    ("ruling 903 (2026-12-01)", "empty_web_test_file"),
+                    ("ruling 904 (2026-12-01)", "empty_web_test_file"),
+                ],
+            )
+
+    def test_r2_local_p0_2_and_p2_python_setup_hooks_aliases_try_with_module_rebind_and_load_tests(self):
+        """Local R2 [P0-2] + [P2-1] + [P2-2]: setUp/setUpClass/setUpModule, aliased skips, try/with, module del/rebind, load_tests, bool(1)."""
+        with self._make_repo() as td:
+            root = pathlib.Path(td)
+            (root / "packages/spine/tests/test_r2_setup_skip.py").write_text(
+                "import unittest\n\n"
+                "class SetupSkipped(unittest.TestCase):\n"
+                "    def setUp(self):\n"
+                "        self.skipTest('always')\n"
+                "    def test_a(self):\n"
+                "        pass\n\n"
+                "class SetupClassSkipped(unittest.TestCase):\n"
+                "    @classmethod\n"
+                "    def setUpClass(cls):\n"
+                "        raise unittest.SkipTest('class skip')\n"
+                "    def test_b(self):\n"
+                "        pass\n",
+                encoding="utf-8",
+            )
+            (root / "packages/spine/tests/test_r2_setup_module_skip.py").write_text(
+                "import unittest\n\n"
+                "def setUpModule():\n"
+                "    raise unittest.SkipTest('module skip')\n\n"
+                "class ModSkipped(unittest.TestCase):\n"
+                "    def test_a(self):\n"
+                "        pass\n",
+                encoding="utf-8",
+            )
+            (root / "packages/spine/tests/test_r2_aliased_try_with_and_bool1.py").write_text(
+                "import unittest\n"
+                "from unittest import skip as s, expectedFailure as ef, SkipTest as ST\n\n"
+                "class AliasedAndFlow(unittest.TestCase):\n"
+                "    @s('aliased skip')\n"
+                "    def test_alias_skip(self):\n"
+                "        pass\n\n"
+                "    @ef\n"
+                "    def test_alias_ef(self):\n"
+                "        pass\n\n"
+                "    def test_alias_st_with(self):\n"
+                "        with open('x'):\n"
+                "            raise ST('in with')\n\n"
+                "    def test_try_finally_skip(self):\n"
+                "        try:\n"
+                "            pass\n"
+                "        finally:\n"
+                "            self.skipTest('in finally')\n\n"
+                "    @unittest.skipIf(bool(1), 'bool(1)')\n"
+                "    def test_bool_one(self):\n"
+                "        pass\n",
+                encoding="utf-8",
+            )
+            (root / "packages/spine/tests/test_r2_mod_mutate.py").write_text(
+                "import unittest\n\n"
+                "class DeletedLater(unittest.TestCase):\n"
+                "    def test_gone(self):\n"
+                "        pass\n"
+                "del DeletedLater\n\n"
+                "class ReboundMethod(unittest.TestCase):\n"
+                "    def test_overwritten(self):\n"
+                "        pass\n"
+                "ReboundMethod.test_overwritten = None\n",
+                encoding="utf-8",
+            )
+            (root / "packages/spine/tests/test_r2_load_tests.py").write_text(
+                "import unittest\n\n"
+                "def load_tests(loader, tests, pattern):\n"
+                "    return unittest.TestSuite()\n\n"
+                "class HiddenByLoadTests(unittest.TestCase):\n"
+                "    def test_never_run(self):\n"
+                "        pass\n",
+                encoding="utf-8",
+            )
+
+            md = (
+                "# Section\n\n"
+                "**ruling 910 (2026-12-01)**\n\n"
+                "kept by: test_r2_setup_skip.py\n\n"
+                "**ruling 911 (2026-12-01)**\n\n"
+                "kept by: test_r2_setup_module_skip.py\n\n"
+                "**ruling 912 (2026-12-01)**\n\n"
+                "kept by: test_r2_aliased_try_with_and_bool1.py\n\n"
+                "**ruling 913 (2026-12-01)**\n\n"
+                "kept by: test_r2_mod_mutate.py\n\n"
+                "**ruling 914 (2026-12-01)**\n\n"
+                "kept by: test_r2_load_tests.py\n"
+            )
+            report = self._validate(md, root)
+            self.assertEqual(
+                [(v.ruling_id, v.code) for v in report.violations],
+                [
+                    ("ruling 910 (2026-12-01)", "empty_python_test_file"),
+                    ("ruling 911 (2026-12-01)", "empty_python_test_file"),
+                    ("ruling 912 (2026-12-01)", "empty_python_test_file"),
+                    ("ruling 913 (2026-12-01)", "empty_python_test_file"),
+                    ("ruling 914 (2026-12-01)", "unverifiable_load_tests"),
+                ],
+            )
+
+    def test_r2_local_p0_3_p1_2_p1_3_backtick_lower_leading_text_ws_zwsp_and_http_link(self):
+        """Local R2 [P0-3] + [P1-2] + [P1-3]: lowercase backtick sym, leading text, space+ZWSP, http link slot."""
+        with self._make_repo() as td:
+            root = pathlib.Path(td)
+            md = (
+                "# Section\n\n"
+                "**ruling 920 (2026-12-01)**\n\n"
+                "kept by: test_alpha.py AlphaTest::test_one, `missing`\n\n"
+                "**ruling 921 (2026-12-01)**\n\n"
+                "kept by: MissingClass::test_gone in test_alpha.py\n\n"
+                "**ruling 922 (2026-12-01)**\n\n"
+                "kept by: test_alpha.py AlphaTest::test_one; [issue](https://example.edu/issues/1)\n\n"
+                " \u200b**ruling 923 hidden**\n\n"
+                "OWED: real owed after hidden header\n"
+            )
+            report = self._validate(md, root)
+            by_ruling: dict[str, list[str]] = {}
+            for v in report.violations:
+                by_ruling.setdefault(v.ruling_id, []).append(v.code)
+            self.assertIn("missing_python_symbol", by_ruling.get("ruling 920 (2026-12-01)", []))
+            self.assertIn("malformed_citation", by_ruling.get("ruling 921 (2026-12-01)", []))
+            self.assertIn("malformed_citation", by_ruling.get("ruling 922 (2026-12-01)", []))
+            self.assertIn("invisible_line_prefix", [v.code for v in report.violations])
+
+    def test_r2_local_p1_1_vitest_import_aliases_computed_only_and_iife_shadow(self):
+        """Local R2 [P1-1]: namespace/named vitest aliases, computed `{ ['only']: true }`, and local IIFE shadow."""
+        with self._make_repo() as td:
+            root = pathlib.Path(td)
+            (root / "web/src/console/AliasSkip.test.tsx").write_text(
+                "import * as v from 'vitest'\n"
+                "import { describe as d } from 'vitest'\n"
+                "d.skip('aliased skipped suite', () => {\n"
+                "  v.it('INSIDE_ALIASED_SKIP', () => {})\n"
+                "  it('GLOBAL_INSIDE_ALIASED_SKIP', () => {})\n"
+                "})\n",
+                encoding="utf-8",
+            )
+            (root / "web/src/console/NamespaceOnly.test.tsx").write_text(
+                "import * as v from 'vitest'\n"
+                "v.it.only('NS_ONLY', () => {})\n"
+                "v.it('NS_OTHER', () => {})\n",
+                encoding="utf-8",
+            )
+            (root / "web/src/console/ComputedOnly.test.tsx").write_text(
+                "import { it } from 'vitest'\n"
+                "it('COMP_ONLY', { ['only']: true }, () => {})\n"
+                "it('OTHER', () => {})\n",
+                encoding="utf-8",
+            )
+            (root / "web/src/console/IifeShadow.test.tsx").write_text(
+                "(() => {\n"
+                "  const it = (_name: string, _fn: () => void) => {}\n"
+                "  it('LOCAL_IIFE_FAKE', () => {})\n"
+                "})()\n",
+                encoding="utf-8",
+            )
+            md = (
+                "# Section\n\n"
+                "**ruling 930 (2026-12-01)**\n\n"
+                "kept by: web/src/console/AliasSkip.test.tsx\n\n"
+                "**ruling 931 (2026-12-01)**\n\n"
+                "kept by: web/src/console/ComputedOnly.test.tsx\n\n"
+                "**ruling 932 (2026-12-01)**\n\n"
+                "kept by: web/src/console/IifeShadow.test.tsx\n\n"
+                "**ruling 933 (2026-12-01)**\n\n"
+                "kept by: web/src/console/NamespaceOnly.test.tsx\n"
+            )
+            report = self._validate(md, root)
+            self.assertEqual(
+                [(v.ruling_id, v.code) for v in report.violations],
+                [
+                    ("ruling 930 (2026-12-01)", "empty_web_test_file"),
+                    ("ruling 931 (2026-12-01)", "web_test_uses_only"),
+                    ("ruling 932 (2026-12-01)", "empty_web_test_file"),
+                    ("ruling 933 (2026-12-01)", "web_test_uses_only"),
+                ],
+            )
 
 
 if __name__ == "__main__":
