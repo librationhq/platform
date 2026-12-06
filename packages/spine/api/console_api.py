@@ -264,7 +264,9 @@ from packages.spine.notify.lifecycle import (
 from packages.spine.notify.restore_reach import resolve_restore_reach_task
 from packages.spine.escalation import (
     read_stale_tasks, resolve_stale_task)
-from packages.spine.paging import acknowledge_page, page_addressed_to
+from packages.spine.paging import (
+    PageImplicatedRefused, acknowledge_page, page_addressed_to,
+    seat_is_implicated)
 from packages.spine.notify.templates import PersonDataInNotice, render_body
 from packages.spine.route.apply import override
 from packages.spine.triage.release import (
@@ -3226,7 +3228,8 @@ def console_dispatch(
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
-        return open_dispatch(conn, tenant_id=tenant_id)
+        return open_dispatch(conn, tenant_id=tenant_id,
+                             reader_seat=operator.handle)
 
 
 class AckIn(BaseModel):
@@ -3304,9 +3307,16 @@ def console_acknowledge_page(
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
         with conn.cursor() as cur:
-            cur.execute("SELECT 1 FROM spine.pages WHERE tenant_id = %s "
-                        "AND page_id = %s", (tenant_id, str(page_id)))
-            if cur.fetchone() is None:
+            cur.execute(
+                "SELECT p.card_id, c.implicated_refs "
+                "FROM spine.pages p "
+                "LEFT JOIN spine.cards c ON c.tenant_id = %s "
+                "  AND c.card_id = p.card_id "
+                "WHERE p.tenant_id = %s AND p.page_id = %s",
+                (tenant_id, tenant_id, str(page_id)))
+            page_row = cur.fetchone()
+            if (page_row is None
+                    or seat_is_implicated(operator.handle, page_row[1])):
                 raise HTTPException(status_code=404,
                                     detail=_FLAT_MISS_PAGE) from None
         # Read outside the store's transaction: a seat once addressed stays
@@ -3320,6 +3330,9 @@ def console_acknowledge_page(
             acknowledge_page(conn, tenant_id=tenant_id,
                              page_id=str(page_id),
                              actor_ref=operator.handle)
+        except PageImplicatedRefused:
+            raise HTTPException(status_code=404,
+                                detail=_FLAT_MISS_PAGE) from None
         except ValueError as e:
             # Read after the store's transaction ended: `acked_by` has one
             # writer and is set once, so this sees the committed answer.

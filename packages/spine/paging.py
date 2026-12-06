@@ -106,16 +106,115 @@ def _ack_minutes(cur) -> int:
     return row[0]["minutes"]
 
 
-def _cascade(cur, tenant_id: str) -> str:
-    """What the stale seal may truthfully say: `backup` when the campus's
-    newest on-call roster revision names a backup seat, else
-    `none_configured`. A pure read on the sweep's own cursor."""
+def _normalize_seat_ref(ref: str | None) -> str:
+    """Case-insensitive, whitespace-trimmed seat identifier for W6-3
+    implicated-seat matching.
+
+    `.strip()` is evaluated in a standalone assignment before any boolean
+    check so AST emptiness-gate guards stay satisfied."""
+    if ref is None:
+        return ""
+    cleaned = ref.strip().casefold()
+    return cleaned
+
+
+def seat_is_implicated(seat: str | None, implicated_refs) -> bool:
+    """True when `seat` matches any handle in `implicated_refs` (case-
+    insensitive, whitespace-trimmed). False when `seat` is blank or
+    `implicated_refs` is absent/empty."""
+    if seat is None or not implicated_refs:
+        return False
+    target = _normalize_seat_ref(seat)
+    if not target:
+        return False
+    for ref in implicated_refs:
+        if ref is None:
+            continue
+        candidate = _normalize_seat_ref(ref)
+        if candidate and candidate == target:
+            return True
+    return False
+
+
+def card_implicated_refs(cur, *, tenant_id: str, card_id,
+                         lock_share: bool = False) -> tuple[str, ...] | None:
+    """Read `spine.cards.implicated_refs` for `(tenant_id, card_id)`.
+    When `lock_share=True`, takes `FOR SHARE` on the card row (always call
+    BEFORE locking `spine.appeals` or `spine.pages` to keep the global lock
+    order `cards -> appeals -> pages`)."""
+    if card_id is None:
+        return None
+    suffix = " FOR SHARE" if lock_share else ""
     cur.execute(
-        "SELECT 1 FROM spine.oncall_roster r WHERE r.tenant_id = %s "
+        "SELECT implicated_refs FROM spine.cards "
+        "WHERE tenant_id = %s AND card_id = %s" + suffix,
+        (tenant_id, card_id))
+    row = cur.fetchone()
+    if row is None or not row[0]:
+        return None
+    return tuple(row[0])
+
+
+def _select_non_implicated_contact(
+        contact_ref: str,
+        roster_seats: list[tuple[str, str]],
+        implicated_refs) -> str | None:
+    """Choose the first non-implicated on-call seat in priority order:
+    `contact_ref`, then current roster `primary`, then current roster `backup`.
+    Returns None when every configured seat is implicated on this card."""
+    if not implicated_refs:
+        return contact_ref
+    if not seat_is_implicated(contact_ref, implicated_refs):
+        return contact_ref
+    for _slot, seat_ref in roster_seats:
+        if not seat_is_implicated(seat_ref, implicated_refs):
+            return seat_ref
+    return None
+
+
+class PageImplicatedRefused(ValueError):
+    """The acting seat is named in the card's `implicated_refs` (W6-3)."""
+
+
+def page_implicated_for_seat(conn, *, tenant_id: str, page_id: str,
+                             seat: str) -> bool:
+    """True when `page_id` rides on a card whose `implicated_refs` names
+    `seat` (case-insensitive, whitespace-trimmed). Read-only; tenant-scoped."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT c.implicated_refs "
+            "FROM spine.pages p "
+            "JOIN spine.cards c ON c.tenant_id = p.tenant_id "
+            "  AND c.card_id = p.card_id "
+            "WHERE p.tenant_id = %s AND c.tenant_id = %s "
+            "  AND p.page_id = %s",
+            (tenant_id, tenant_id, page_id))
+        row = cur.fetchone()
+    if row is None or not row[0]:
+        return False
+    return seat_is_implicated(seat, row[0])
+
+
+def _cascade(cur, tenant_id: str, *, card_id=None) -> str:
+    """What the stale seal may truthfully say: `backup` when the campus's
+    newest on-call roster revision names a backup seat that is NOT
+    implicated on `card_id` (W6-3), else `none_configured`. A pure read on
+    the sweep's own cursor."""
+    cur.execute(
+        "SELECT r.seat_ref FROM spine.oncall_roster r WHERE r.tenant_id = %s "
         "  AND r.slot = 'backup' AND r.revision = (SELECT max(m.revision) "
         "    FROM spine.oncall_roster m WHERE m.tenant_id = %s)",
         (tenant_id, tenant_id))
-    return "backup" if cur.fetchone() is not None else "none_configured"
+    row = cur.fetchone()
+    if row is None:
+        return "none_configured"
+    if card_id is not None:
+        implicated = card_implicated_refs(
+            cur, tenant_id=tenant_id, card_id=card_id)
+        if seat_is_implicated(row[0], implicated):
+            return "none_configured"
+    return "backup"
 
 
 class PageLanePartial(Exception):
@@ -198,7 +297,7 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
                         # §8.4's honesty: the seal names the backup only
                         # when the current roster names one, and says
                         # `none_configured` otherwise; never a pretended NOC.
-                        "cascade": _cascade(cur, tenant_id),
+                        "cascade": _cascade(cur, tenant_id, card_id=card_id),
                         "_actor": {"type": "system_job",
                                    "ref": "paging.sweep"}}
                     if card_id is None:
@@ -255,6 +354,7 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
                 (tenant_id,))
             unreached = cur.fetchall()
         for task_id, card_id, notice_id in unreached:
+            exhausted: list[bool] = []
             out["high_need_pages"] += _page(
                 conn, tenant_id=tenant_id,
                 subject_kind="restore_reach_high_need",
@@ -262,7 +362,11 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
                 contact_ref=contact_ref, channel=channel,
                 ack_minutes=ack_minutes,
                 extra={"class": "high_need_unreached",
-                       "notice_id": str(notice_id)})
+                       "notice_id": str(notice_id)},
+                exhausted=exhausted)
+            if exhausted:
+                out["implicated_exhausted"] = (
+                    out.get("implicated_exhausted", 0) + 1)
 
 
     _guarded('high need', _high_need_arm)
@@ -359,11 +463,16 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
                 (tenant_id,))
             breaches = cur.fetchall()
         for task_id, card_id, kind in breaches:
+            exhausted: list[bool] = []
             out["pages_sent"] += _page(
                 conn, tenant_id=tenant_id, subject_kind="escalation_task",
                 subject_id=str(task_id), card_id=card_id,
                 contact_ref=contact_ref, channel=channel,
-                ack_minutes=ack_minutes, extra={"kind": kind})
+                ack_minutes=ack_minutes, extra={"kind": kind},
+                exhausted=exhausted)
+            if exhausted:
+                out["implicated_exhausted"] = (
+                    out.get("implicated_exhausted", 0) + 1)
 
     _guarded('escalation tasks', _task_arm)
 
@@ -390,11 +499,16 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
                 (APPEAL_KIND, tenant_id))
             unanswered = cur.fetchall()
         for appeal_id, card_id in unanswered:
+            exhausted: list[bool] = []
             out["pages_sent"] += _page(
                 conn, tenant_id=tenant_id, subject_kind=APPEAL_KIND,
                 subject_id=str(appeal_id), card_id=card_id,
                 contact_ref=contact_ref, channel=channel,
-                ack_minutes=ack_minutes, extra={"kind": APPEAL_KIND})
+                ack_minutes=ack_minutes, extra={"kind": APPEAL_KIND},
+                exhausted=exhausted)
+            if exhausted:
+                out["implicated_exhausted"] = (
+                    out.get("implicated_exhausted", 0) + 1)
 
     _guarded('appeals', _appeal_arm)
 
@@ -432,12 +546,14 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
 def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
           contact_ref, channel, ack_minutes, extra,
           mark_quarantine=False, request_id=None,
-          interim_too=False) -> int:
+          interim_too=False, exhausted=None) -> int:
     """One page: the row, the seal, and (for a quarantine subject) the
     reserved `paged_at` mark — one transaction, mirroring
     `escalation._open`'s three-writes shape. Returns 1 if a page was
     sent, 0 if this subject was already paged (the unique holds; telling
-    the on-call again every beat would bury the page that mattered).
+    the on-call again every beat would bury the page that mattered) or
+    every configured on-call seat is implicated on `card_id` (W6-3: a
+    page row targeting an implicated seat is never written).
 
     (2026-11-22, issue #634, round two: a page for an unanswered appeal is
     written only while she is still unanswered, read again in this
@@ -445,13 +561,30 @@ def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
     `FOR UPDATE` (`appeal.answer_appeal`) excludes: an answer that committed
     after the arm's read finds no page written, and one that comes later
     waits for this page. Returns 0, writing nothing, when she was answered
-    since the read. THE ORDER: the appeal's row first, then the page and its
-    seal, as her answer (the appeal's row, then its seal) and the sweep's
-    re-check (the appeal's row, then the clock and its seal) take them;
-    none of the three takes the appeal's row after another lock it holds.
-    Other subjects are untouched.)"""
+    since the read. THE ORDER: the card's row (`FOR SHARE`, W6-3) first,
+    then the appeal's row, then the page and its seal, matching `appeal.py`
+    and `triage/handoff.py` (`cards -> appeals -> pages`)."""
     with conn.transaction():
         with conn.cursor() as cur:
+            if card_id is not None:
+                implicated_refs = card_implicated_refs(
+                    cur, tenant_id=tenant_id, card_id=card_id,
+                    lock_share=True)
+                if seat_is_implicated(contact_ref, implicated_refs):
+                    cur.execute(
+                        "SELECT r.slot, r.seat_ref FROM spine.oncall_roster r "
+                        "WHERE r.tenant_id = %s AND r.revision = ("
+                        "  SELECT max(m.revision) FROM spine.oncall_roster m "
+                        "  WHERE m.tenant_id = %s) "
+                        "ORDER BY CASE r.slot WHEN 'primary' THEN 0 ELSE 1 END",
+                        (tenant_id, tenant_id))
+                    selected = _select_non_implicated_contact(
+                        contact_ref, cur.fetchall(), implicated_refs)
+                    if selected is None:
+                        if exhausted is not None:
+                            exhausted.append(True)
+                        return 0
+                    contact_ref = selected
             if subject_kind == APPEAL_KIND:
                 cur.execute(
                     "SELECT 1 FROM spine.appeals WHERE tenant_id = %s "
@@ -527,6 +660,9 @@ def page_addressed_to(conn, *, tenant_id: str, page_id: str,
     nothing already sent. The seat is compared exactly, letter case
     included. No code in this tree removes these rows or rewrites the
     columns compared here, so a seat addressed stays addressed."""
+    if page_implicated_for_seat(conn, tenant_id=tenant_id,
+                                page_id=page_id, seat=seat):
+        return False
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
@@ -564,6 +700,20 @@ def acknowledge_page(conn, *, tenant_id: str, page_id: str,
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
+            cur.execute(
+                "SELECT card_id FROM spine.pages "
+                "WHERE tenant_id = %s AND page_id = %s",
+                (tenant_id, page_id))
+            page_card = cur.fetchone()
+            if page_card is not None and page_card[0] is not None:
+                implicated_refs = card_implicated_refs(
+                    cur, tenant_id=tenant_id, card_id=page_card[0],
+                    lock_share=True)
+                if seat_is_implicated(actor_ref, implicated_refs):
+                    raise PageImplicatedRefused(
+                        f"no UNACKED page {page_id!r} in this campus — it may "
+                        "be already acknowledged, or not exist. Nothing was "
+                        "written")
             cur.execute(
                 "UPDATE spine.pages SET acked_at = now(), acked_by = %s "
                 "WHERE tenant_id = %s AND page_id = %s "

@@ -63,6 +63,7 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict
 
 from packages.spine.notify.owed import SEAT_HOLDS
+from packages.spine.paging import seat_is_implicated
 from packages.spine.tenancy import assert_session_tenant
 
 # THE OPEN PAGES, STALE FIRST. DRAFT fixed clock: a backup past its stored
@@ -79,8 +80,10 @@ SELECT p.page_id, p.subject_kind, p.subject_id, p.card_id, p.contact_ref,
                   (d.phase = 'backup' AND
                    d.backup_deadline <= clock_timestamp()))
             THEN COALESCE(d.manual_required_at, d.backup_deadline)
-       END AS manual_required_at
+       END AS manual_required_at,
+       c.implicated_refs
 FROM spine.pages p
+LEFT JOIN spine.cards c ON c.tenant_id = %(t)s AND c.card_id = p.card_id
 LEFT JOIN spine.page_deliveries d ON d.tenant_id = p.tenant_id
   AND d.page_id = p.page_id
 LEFT JOIN spine.page_manual_fallbacks f ON f.tenant_id = p.tenant_id
@@ -110,10 +113,10 @@ ORDER BY p.stale_sealed_at IS NULL, p.sent_at ASC, p.page_id
 # vocabulary word, ⚑ on sheets/DISPATCH_LANE.md).
 _ASSIGNMENTS = """
 SELECT a.assignment_id, a.card_id, a.assignee_ref, a.assigned_at,
-       a.ack_deadline
+       a.ack_deadline, c.implicated_refs
 FROM spine.assignment_states a
 JOIN spine.cards c ON c.tenant_id = a.tenant_id AND c.card_id = a.card_id
-WHERE a.tenant_id = %(t)s AND a.state = 'assigned'
+WHERE a.tenant_id = %(t)s AND c.tenant_id = %(t)s AND a.state = 'assigned'
   AND c.base NOT IN ('resolved','closed_unverified','closed_not_campus',
                      'merged')
 ORDER BY a.ack_deadline ASC, a.assignment_id
@@ -149,10 +152,12 @@ ORDER BY a.created_at, a.attempt_id
 _FOLLOW_UPS = """
 SELECT t.task_id, t.notice_id, n.card_id, h.holding_id,
        CASE WHEN """ + SEAT_HOLDS + """ THEN h.holder_ref END,
-       h.assigned_at, h.ack_deadline
+       h.assigned_at, h.ack_deadline, c.implicated_refs
 FROM spine.restore_reach_tasks t
 LEFT JOIN spine.notices n
        ON n.tenant_id = t.tenant_id AND n.notice_id = t.notice_id
+LEFT JOIN spine.cards c
+       ON c.tenant_id = %(t)s AND c.card_id = n.card_id
 LEFT JOIN spine.last_inch_holders h
        ON h.tenant_id = t.tenant_id AND h.task_id = t.task_id
       AND h.ended_at IS NULL
@@ -294,20 +299,26 @@ class OpenDispatch(BaseModel):
     follow_ups: list[DispatchFollowUp]
 
 
-def open_dispatch(conn, *, tenant_id: str) -> OpenDispatch:
+def open_dispatch(conn, *, tenant_id: str,
+                  reader_seat: str | None = None) -> OpenDispatch:
     """The unanswered pages, unacknowledged assignments and open
     follow-ups, together.
 
     Read-only; opens no transaction; never raises `LookupError` — this is a
     seat-scoped read like `read_escalations`, and its empty answer is a
-    truthful calm, not a missing record.
-    """
+    truthful calm, not a missing record. When `reader_seat` is provided,
+    rows riding on cards whose `implicated_refs` names `reader_seat` are
+    withheld (W6-3)."""
     with conn.cursor() as cur:
         # PROVE THE SESSION MAY SEE THIS TENANT BEFORE READING A ROW — the
         # tenancy tooth, first, the sibling reads' verbatim posture.
         assert_session_tenant(cur, tenant_id)
         cur.execute(_PAGES, {"t": tenant_id})
-        page_rows = cur.fetchall()
+        page_rows = [
+            row[:-1] for row in cur.fetchall()
+            if not (reader_seat is not None
+                    and seat_is_implicated(reader_seat, row[-1]))
+        ]
         attempts: dict[str, list[DispatchAttempt]] = {
             str(row[0]): [] for row in page_rows}
         if page_rows:
@@ -319,9 +330,17 @@ def open_dispatch(conn, *, tenant_id: str) -> OpenDispatch:
                     slot=slot, try_no=try_no, state=state, seat_ref=seat_ref,
                     created_at=created_at, observed_at=observed_at))
         cur.execute(_ASSIGNMENTS, {"t": tenant_id})
-        assignment_rows = cur.fetchall()
+        assignment_rows = [
+            row[:-1] for row in cur.fetchall()
+            if not (reader_seat is not None
+                    and seat_is_implicated(reader_seat, row[-1]))
+        ]
         cur.execute(_FOLLOW_UPS, {"t": tenant_id})
-        follow_up_rows = cur.fetchall()
+        follow_up_rows = [
+            row[:-1] for row in cur.fetchall()
+            if not (reader_seat is not None
+                    and seat_is_implicated(reader_seat, row[-1]))
+        ]
     return OpenDispatch(
         pages=[
             DispatchPage(

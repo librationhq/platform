@@ -65,6 +65,7 @@ from packages.spine.api.session import (
     WitnessedOperator, _conn, require_operator)
 from packages.spine.page_delivery import (
     ManualFallbackRefused, record_manual_fallback as record)
+from packages.spine.paging import PageImplicatedRefused, seat_is_implicated
 from packages.spine.notify.twilio_shape import is_dialable_fictional_number
 from packages.spine.pii import ALLOWED_PHONE, addresses_a_person
 from packages.spine.reasons import has_visible_character
@@ -259,10 +260,12 @@ def manual_required(operator: WitnessedOperator = Depends(require_operator)):
         cur.execute(
             "SELECT d.page_id::text, p.subject_kind, d.escalated_at, "
             "       COALESCE(d.manual_required_at, d.backup_deadline), "
-            "       d.sealed_cascade "
+            "       d.sealed_cascade, c.implicated_refs "
             "FROM spine.page_deliveries d "
             "JOIN spine.pages p ON p.tenant_id = d.tenant_id "
             "  AND p.page_id = d.page_id "
+            "LEFT JOIN spine.cards c ON c.tenant_id = %s "
+            "  AND c.card_id = p.card_id "
             "WHERE d.tenant_id = %s AND p.tenant_id = %s "
             "  AND (d.phase = 'manual_required' OR "
             "       (d.phase = 'backup' "
@@ -272,13 +275,14 @@ def manual_required(operator: WitnessedOperator = Depends(require_operator)):
             "    WHERE f.tenant_id = %s AND f.page_id = d.page_id) "
             "ORDER BY COALESCE(d.manual_required_at, d.backup_deadline), "
             "d.page_id",
-            (tenant_id, tenant_id, tenant_id))
+            (tenant_id, tenant_id, tenant_id, tenant_id))
         pages = [{"page_id": page_id, "subject_kind": kind,
                   "escalated_at": escalated.isoformat(),
                   "manual_required_at": manual.isoformat(),
                   "cascade": cascade}
-                 for page_id, kind, escalated, manual, cascade
-                 in cur.fetchall()]
+                 for page_id, kind, escalated, manual, cascade, implicated
+                 in cur.fetchall()
+                 if not seat_is_implicated(operator.handle, implicated)]
     return {"pages": pages, "prompt": MANUAL_PATH_PROMPT}
 
 
@@ -290,14 +294,22 @@ def record_manual_fallback(
     with _conn() as conn:
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
-            cur.execute("SELECT 1 FROM spine.pages WHERE tenant_id = %s "
-                        "AND page_id = %s", (tenant_id, str(page_id)))
-            if cur.fetchone() is None:
+            cur.execute(
+                "SELECT p.card_id, c.implicated_refs "
+                "FROM spine.pages p "
+                "LEFT JOIN spine.cards c ON c.tenant_id = %s "
+                "  AND c.card_id = p.card_id "
+                "WHERE p.tenant_id = %s AND p.page_id = %s",
+                (tenant_id, tenant_id, str(page_id)))
+            row = cur.fetchone()
+            if row is None or seat_is_implicated(operator.handle, row[1]):
                 raise HTTPException(404, detail=_FLAT_MISS_PAGE)
         try:
             record(conn, tenant_id=tenant_id, page_id=str(page_id),
                    actor_ref=operator.handle, outcome=body.outcome,
                    reached_ref=body.reached_ref)
+        except PageImplicatedRefused:
+            raise HTTPException(404, detail=_FLAT_MISS_PAGE) from None
         except ManualFallbackRefused:
             raise HTTPException(409, detail=MANUAL_FALLBACK_NOT_WAITING) \
                 from None

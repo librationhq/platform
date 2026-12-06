@@ -145,6 +145,8 @@ from packages.spine.notify.freeze import send_frozen
 from packages.spine.notify.provider import (SendAmbiguous, SendNotAttempted,
                                             SendRefused, opened)
 from packages.spine.notify.twilio_shape import DEADLINE_FLOOR
+from packages.spine.paging import (
+    PageImplicatedRefused, card_implicated_refs, seat_is_implicated)
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 
@@ -312,6 +314,186 @@ def _lock_page(cur, tenant_id, page_id):
     return cur.fetchone()
 
 
+def _card_implicated_for_page(cur, tenant_id, page_id, *,
+                              lock_share: bool = False):
+    """Read `implicated_refs` for `page_id`'s card (W6-3). When
+    `lock_share=True`, acquires `FOR SHARE` on `spine.cards` — always call
+    BEFORE `_lock_page` to preserve the global lock order `cards -> pages`."""
+    cur.execute(
+        "SELECT card_id FROM spine.pages "
+        "WHERE tenant_id = %s AND page_id = %s",
+        (tenant_id, page_id))
+    row = cur.fetchone()
+    if row is None or row[0] is None:
+        return None
+    return card_implicated_refs(
+        cur, tenant_id=tenant_id, card_id=row[0], lock_share=lock_share)
+
+
+def _seat_for_slot(cur, tenant_id, revision, slot) -> str | None:
+    cur.execute(
+        "SELECT r.seat_ref FROM spine.oncall_roster r "
+        "WHERE r.tenant_id = %s AND r.revision = %s AND r.slot = %s",
+        (tenant_id, revision, slot))
+    row = cur.fetchone()
+    return row[0] if row is not None else None
+
+
+def _advance_implicated_locked(cur, tenant_id, page_id, slot,
+                               implicated_refs) -> str | None:
+    """Advance an unanswered page past an implicated seat under the caller's
+    already-held `cards FOR SHARE` + `pages FOR UPDATE` locks (W6-3).
+
+    - Implicated `primary`: moves to `backup` when the newest roster names a
+      non-implicated backup seat, else directly to `manual_required`.
+    - Implicated `backup`: moves an existing `backup` phase to
+      `manual_required` immediately so manual fallback is never stalled."""
+    if slot == "primary":
+        cur.execute(
+            "SELECT r.revision, r.seat_ref FROM spine.oncall_roster r "
+            "WHERE r.tenant_id = %s AND r.slot = 'backup' "
+            "  AND r.revision = (SELECT max(m.revision) "
+            "    FROM spine.oncall_roster m WHERE m.tenant_id = %s)",
+            (tenant_id, tenant_id))
+        backup = cur.fetchone()
+        if backup is not None and not seat_is_implicated(
+                backup[1], implicated_refs):
+            minutes, version = _backup_clock(cur)
+            cur.execute(
+                "INSERT INTO spine.page_deliveries (tenant_id, page_id, "
+                "sealed_cascade, roster_revision, backup_slot, phase, "
+                "escalated_at, backup_deadline, ack_minutes, "
+                "ack_policy_version) "
+                "SELECT p.tenant_id, p.page_id, 'backup', %s, 'backup', "
+                "       'backup', now(), "
+                "       now() + %s::numeric * interval '1 minute', "
+                "       %s::numeric, %s "
+                "FROM spine.pages p WHERE p.tenant_id = %s AND p.page_id = %s "
+                "  AND p.acked_at IS NULL "
+                "ON CONFLICT (tenant_id, page_id) DO NOTHING "
+                "RETURNING page_id",
+                (backup[0], minutes, minutes, version, tenant_id, page_id))
+            return "escalated" if cur.fetchone() is not None else None
+        cur.execute(
+            "INSERT INTO spine.page_deliveries (tenant_id, page_id, "
+            "sealed_cascade, phase, escalated_at, manual_required_at) "
+            "SELECT p.tenant_id, p.page_id, 'none_configured', "
+            "       'manual_required', now(), now() "
+            "FROM spine.pages p WHERE p.tenant_id = %s AND p.page_id = %s "
+            "  AND p.acked_at IS NULL "
+            "ON CONFLICT (tenant_id, page_id) DO NOTHING RETURNING page_id",
+            (tenant_id, page_id))
+        return "manual" if cur.fetchone() is not None else None
+    if slot == "backup":
+        cur.execute(
+            "UPDATE spine.page_deliveries d "
+            "SET phase = 'manual_required', "
+            "manual_required_at = GREATEST(now(), d.escalated_at) "
+            "FROM spine.pages p "
+            "WHERE d.tenant_id = %s AND d.page_id = %s "
+            "  AND d.phase = 'backup' "
+            "  AND p.tenant_id = %s AND p.page_id = d.page_id "
+            "  AND p.acked_at IS NULL RETURNING d.page_id",
+            (tenant_id, page_id, tenant_id))
+        return "manual" if cur.fetchone() is not None else None
+    return None
+
+
+def _escalate_implicated_due(conn, *, tenant_id: str, out: dict) -> None:
+    """Bypass implicated on-call seats on unanswered pages (W6-3):
+    1) unescalated pages whose card implicates the current roster's primary
+       move immediately to a non-implicated backup or `manual_required`;
+    2) `backup`-phase pages whose card implicates their bound backup seat
+       move immediately to `manual_required`.
+
+    Idempotent: pages already moved are skipped on subsequent passes."""
+    roster = _roster(conn, tenant_id)
+    if roster is not None:
+        _rev, primary_seat, _ep = roster
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            cur.execute(
+                "SELECT p.page_id, c.implicated_refs "
+                "FROM spine.pages p "
+                "JOIN spine.cards c ON c.tenant_id = p.tenant_id "
+                "  AND c.card_id = p.card_id "
+                "WHERE p.tenant_id = %s AND c.tenant_id = %s "
+                "  AND p.acked_at IS NULL "
+                "  AND c.implicated_refs IS NOT NULL "
+                "  AND NOT EXISTS (SELECT 1 FROM spine.page_deliveries d "
+                "    WHERE d.tenant_id = %s AND d.page_id = p.page_id) "
+                "ORDER BY p.sent_at, p.page_id",
+                (tenant_id, tenant_id, tenant_id))
+            primary_candidates = cur.fetchall()
+        for page_id, refs in primary_candidates:
+            if not seat_is_implicated(primary_seat, refs):
+                continue
+            try:
+                with conn.transaction(), conn.cursor() as cur:
+                    assert_session_tenant(cur, tenant_id)
+                    implicated = _card_implicated_for_page(
+                        cur, tenant_id, page_id, lock_share=True)
+                    page = _lock_page(cur, tenant_id, page_id)
+                    if page is None or page[0] is not None:
+                        continue
+                    cur.execute(
+                        "SELECT r.revision, r.seat_ref, r.endpoint "
+                        "FROM spine.oncall_roster r WHERE r.tenant_id = %s "
+                        "  AND r.slot = 'primary' ORDER BY r.revision DESC "
+                        "  LIMIT 1", (tenant_id,))
+                    cur_primary = cur.fetchone()
+                    if (cur_primary is None
+                            or not seat_is_implicated(
+                                cur_primary[1], implicated)):
+                        continue
+                    moved = _advance_implicated_locked(
+                        cur, tenant_id, page_id, "primary", implicated)
+            except psycopg.Error as exc:
+                _failed(out, exc)
+                continue
+            if moved is not None:
+                out[moved] += 1
+
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT d.page_id, r.seat_ref, c.implicated_refs "
+            "FROM spine.page_deliveries d "
+            "JOIN spine.pages p ON p.tenant_id = d.tenant_id "
+            "  AND p.page_id = d.page_id "
+            "JOIN spine.cards c ON c.tenant_id = p.tenant_id "
+            "  AND c.card_id = p.card_id "
+            "JOIN spine.oncall_roster r ON r.tenant_id = d.tenant_id "
+            "  AND r.revision = d.roster_revision AND r.slot = 'backup' "
+            "WHERE d.tenant_id = %s AND p.tenant_id = %s "
+            "  AND c.tenant_id = %s AND r.tenant_id = %s "
+            "  AND d.phase = 'backup' AND p.acked_at IS NULL "
+            "  AND c.implicated_refs IS NOT NULL "
+            "ORDER BY d.escalated_at, d.page_id",
+            (tenant_id, tenant_id, tenant_id, tenant_id))
+        backup_candidates = cur.fetchall()
+    for page_id, backup_seat, refs in backup_candidates:
+        if not seat_is_implicated(backup_seat, refs):
+            continue
+        try:
+            with conn.transaction(), conn.cursor() as cur:
+                assert_session_tenant(cur, tenant_id)
+                implicated = _card_implicated_for_page(
+                    cur, tenant_id, page_id, lock_share=True)
+                page = _lock_page(cur, tenant_id, page_id)
+                if page is None or page[0] is not None:
+                    continue
+                if not seat_is_implicated(backup_seat, implicated):
+                    continue
+                moved = _advance_implicated_locked(
+                    cur, tenant_id, page_id, "backup", implicated)
+        except psycopg.Error as exc:
+            _failed(out, exc)
+            continue
+        if moved is not None:
+            out[moved] += 1
+
+
 def _backup_clock(cur):
     cur.execute(
         "SELECT value, version FROM spine.send_policy WHERE policy_key = "
@@ -351,11 +533,14 @@ def escalate_due(conn, *, tenant_id: str, out=None) -> dict:
             out["failed"][moved] = out["failed"].get(moved, 0) + 1
         elif moved is not None:
             out[moved] += 1
+    _escalate_implicated_due(conn, tenant_id=tenant_id, out=out)
     return out
 
 
 def _escalate_one(cur, tenant_id, page_id):
     assert_session_tenant(cur, tenant_id)
+    implicated_refs = _card_implicated_for_page(
+        cur, tenant_id, page_id, lock_share=True)
     page = _lock_page(cur, tenant_id, page_id)
     if page is None or page[0] is not None or page[1] is None:
         return None
@@ -377,12 +562,15 @@ def _escalate_one(cur, tenant_id, page_id):
     backup = None
     if cascade == "backup":
         cur.execute(
-            "SELECT r.revision FROM spine.oncall_roster r "
+            "SELECT r.revision, r.seat_ref FROM spine.oncall_roster r "
             "WHERE r.tenant_id = %s AND r.slot = 'backup' "
             "  AND r.revision = (SELECT max(m.revision) "
             "    FROM spine.oncall_roster m WHERE m.tenant_id = %s)",
             (tenant_id, tenant_id))
         backup = cur.fetchone()
+        if backup is not None and seat_is_implicated(
+                backup[1], implicated_refs):
+            backup = None
     if backup is not None:
         minutes, version = _backup_clock(cur)
         cur.execute(
@@ -496,6 +684,11 @@ def record_manual_fallback(conn, *, tenant_id: str, page_id: str,
             "record is the anonymous gravity the console refuses")
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        implicated_refs = _card_implicated_for_page(
+            cur, tenant_id, page_id, lock_share=True)
+        if seat_is_implicated(actor_ref, implicated_refs):
+            raise PageImplicatedRefused(
+                "this page is not waiting for a manual-path record")
         if _lock_page(cur, tenant_id, page_id) is None:
             raise ManualFallbackRefused(
                 "this page is not waiting for a manual-path record")
@@ -576,6 +769,9 @@ def deliver_due(conn, *, tenant_id: str, wire, out=None, judgment=None) -> dict:
     with conn.cursor() as cur:
         _frozen(cur, tenant_id, out)
 
+    # W6-3: bypass implicated primaries/backups before dialing any wire.
+    _escalate_implicated_due(conn, tenant_id=tenant_id, out=out)
+
     # step 5: a lease that ran out is declared unknown, sealed.
     with conn.cursor() as cur:
         cur.execute(
@@ -596,7 +792,7 @@ def deliver_due(conn, *, tenant_id: str, wire, out=None, judgment=None) -> dict:
     with conn.cursor() as cur:
         cur.execute(
             "SELECT a.page_id, a.slot, a.roster_revision, a.attempt_id, "
-            "       r.endpoint "
+            "       r.endpoint, r.seat_ref "
             "FROM spine.page_delivery_attempts a "
             "JOIN spine.pages p ON p.tenant_id = a.tenant_id "
             "  AND p.page_id = a.page_id "
@@ -622,20 +818,20 @@ def deliver_due(conn, *, tenant_id: str, wire, out=None, judgment=None) -> dict:
             "      AND b.slot = a.slot AND b.try_no = 2)",
             (tenant_id, tenant_id, tenant_id, tenant_id))
         resends = cur.fetchall()
-    for page_id, slot, revision, first_attempt, endpoint in resends:
+    for page_id, slot, revision, first_attempt, endpoint, seat_ref in resends:
         if page_id in touched:
             continue
-        touched.add(page_id)
-        _attempt(conn, out, tenant_id=tenant_id, wire=wire,
-                 wire_name=wire_name, page_id=page_id, slot=slot,
-                 try_no=TRIES, revision=revision, client_ref=first_attempt,
-                 endpoint=endpoint, judgment=judgment)
+        if _attempt(conn, out, tenant_id=tenant_id, wire=wire,
+                    wire_name=wire_name, page_id=page_id, slot=slot,
+                    try_no=TRIES, revision=revision, client_ref=first_attempt,
+                    endpoint=endpoint, judgment=judgment, seat_ref=seat_ref):
+            touched.add(page_id)
 
     # The bound backup seat gets the first try once, through the same
     # freeze-aware, one-try arbiter as the primary.
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT d.page_id, d.roster_revision, r.endpoint "
+            "SELECT d.page_id, d.roster_revision, r.endpoint, r.seat_ref "
             "FROM spine.page_deliveries d "
             "JOIN spine.pages p ON p.tenant_id = d.tenant_id "
             "  AND p.page_id = d.page_id "
@@ -653,22 +849,23 @@ def deliver_due(conn, *, tenant_id: str, wire, out=None, judgment=None) -> dict:
             "ORDER BY d.escalated_at, d.page_id",
             (tenant_id, tenant_id, tenant_id, tenant_id))
         backups = cur.fetchall()
-    for page_id, revision, endpoint in backups:
+    for page_id, revision, endpoint, seat_ref in backups:
         if page_id in touched:
             continue
-        touched.add(page_id)
         attempt_id = uuid.uuid4()
-        _attempt(conn, out, tenant_id=tenant_id, wire=wire,
-                 wire_name=wire_name, page_id=page_id, slot="backup",
-                 try_no=1, revision=revision, client_ref=attempt_id,
-                 endpoint=endpoint, attempt_id=attempt_id, judgment=judgment)
+        if _attempt(conn, out, tenant_id=tenant_id, wire=wire,
+                    wire_name=wire_name, page_id=page_id, slot="backup",
+                    try_no=1, revision=revision, client_ref=attempt_id,
+                    endpoint=endpoint, attempt_id=attempt_id,
+                    judgment=judgment, seat_ref=seat_ref):
+            touched.add(page_id)
 
     # steps 2-4: a first try for every unanswered page with none, unless
     # `_attempt` holds it.
     roster = _roster(conn, tenant_id)
     if roster is None:
         return out
-    revision, _seat, endpoint = roster
+    revision, primary_seat, endpoint = roster
     with conn.cursor() as cur:
         cur.execute(
             "SELECT p.page_id FROM spine.pages p "
@@ -684,12 +881,13 @@ def deliver_due(conn, *, tenant_id: str, wire, out=None, judgment=None) -> dict:
     for page_id in due:
         if page_id in touched:
             continue
-        touched.add(page_id)
         attempt_id = uuid.uuid4()
-        _attempt(conn, out, tenant_id=tenant_id, wire=wire,
-                 wire_name=wire_name, page_id=page_id, slot="primary",
-                 try_no=1, revision=revision, client_ref=attempt_id,
-                 endpoint=endpoint, attempt_id=attempt_id, judgment=judgment)
+        if _attempt(conn, out, tenant_id=tenant_id, wire=wire,
+                    wire_name=wire_name, page_id=page_id, slot="primary",
+                    try_no=1, revision=revision, client_ref=attempt_id,
+                    endpoint=endpoint, attempt_id=attempt_id,
+                    judgment=judgment, seat_ref=primary_seat):
+            touched.add(page_id)
     return out
 
 
@@ -708,7 +906,8 @@ class _Refused:
 
 
 def _attempt(conn, out, *, tenant_id, wire, wire_name, page_id, slot,
-             try_no, revision, client_ref, endpoint, judgment, attempt_id=None):
+             try_no, revision, client_ref, endpoint, judgment,
+             attempt_id=None, seat_ref=None) -> bool:
     """The wire opened, the freeze read, intent (committed), act, fenced result.
 
     **THE WIRE IS ASKED FIRST (#502 slice 2).** `provider.opened` connects and writes nothing. A provider that
@@ -724,9 +923,28 @@ def _attempt(conn, out, *, tenant_id, wire, wire_name, page_id, slot,
     no row, counted `not_attempted`, the page still owed. The time inside
     `opened` is this try's first wire time; a refusal there is judged by
     what `opened` raised, never by the `_Refused` stand-in."""
+    # W6-3 pre-open defense-in-depth: never open the wire for a seat
+    # implicated on this page's card.
+    with conn.cursor() as cur:
+        target_seat = (seat_ref if seat_ref is not None
+                       else _seat_for_slot(cur, tenant_id, revision, slot))
+        implicated_pre = _card_implicated_for_page(
+            cur, tenant_id, page_id, lock_share=False)
+    if seat_is_implicated(target_seat, implicated_pre):
+        with conn.transaction(), conn.cursor() as cur:
+            implicated_locked = _card_implicated_for_page(
+                cur, tenant_id, page_id, lock_share=True)
+            page = _lock_page(cur, tenant_id, page_id)
+            if (page is not None and page[0] is None
+                    and seat_is_implicated(target_seat, implicated_locked)):
+                moved = _advance_implicated_locked(
+                    cur, tenant_id, page_id, slot, implicated_locked)
+                if moved is not None:
+                    out[moved] += 1
+        return False
     if judgment.closed():
         out["not_attempted"] = out.get("not_attempted", 0) + 1
-        return
+        return True
     attempt_id = attempt_id or uuid.uuid4()
     lease_token = uuid.uuid4()
     body = (BACKUP_BODY if slot == "backup" else PAGE_BODY).format(page_id=page_id)
@@ -737,7 +955,7 @@ def _attempt(conn, out, *, tenant_id, wire, wire_name, page_id, slot,
     except SendNotAttempted:
         judgment.judge(judgment.now() - began, answered=False)
         out["not_attempted"] = out.get("not_attempted", 0) + 1
-        return
+        return True
     except SendRefused as exc:
         refusal = exc
         wire_open = _Refused(str(exc))
@@ -748,11 +966,12 @@ def _attempt(conn, out, *, tenant_id, wire, wire_name, page_id, slot,
         _attempt_open(conn, out, tenant_id=tenant_id, wire_open=wire_open, wire_name=wire_name,
                       page_id=page_id, slot=slot, try_no=try_no, revision=revision, client_ref=client_ref,
                       attempt_id=attempt_id, lease_token=lease_token, judgment=judgment,
-                      opened_for=opened_for, refusal=refusal)
+                      opened_for=opened_for, refusal=refusal, seat_ref=target_seat)
+    return True
 
 
 def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, try_no, revision, client_ref,
-                  attempt_id, lease_token, judgment, opened_for, refusal):
+                  attempt_id, lease_token, judgment, opened_for, refusal, seat_ref=None):
     """The intent and the send of one open try. `opened_for` is the wire
     time `opened` took; `refusal` is what `opened` raised, if it refused.
     The judgment hears this try once, at its end (#946)."""
@@ -762,8 +981,24 @@ def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, 
 
     with conn.transaction():
         with conn.cursor() as cur:
-            if _lock_page(cur, tenant_id, page_id) is None:
+            # W6-3 locked re-check (cards FOR SHARE BEFORE pages FOR UPDATE):
+            # catches any concurrent implication committed after pre-open.
+            implicated_refs = _card_implicated_for_page(
+                cur, tenant_id, page_id, lock_share=True)
+            page = _lock_page(cur, tenant_id, page_id)
+            if page is None:
                 closed_unwritten()
+                return
+            target_seat = (seat_ref if seat_ref is not None
+                           else _seat_for_slot(cur, tenant_id, revision, slot))
+            if seat_is_implicated(target_seat, implicated_refs):
+                if page[0] is None:
+                    moved = _advance_implicated_locked(
+                        cur, tenant_id, page_id, slot, implicated_refs)
+                    if moved is not None:
+                        out[moved] += 1
+                # Policy refusal, not a wire outage: close unwritten without
+                # tripping the beat's provider-outage Judgment.
                 return
             if _frozen(cur, tenant_id, out):
                 out["held"] += 1
