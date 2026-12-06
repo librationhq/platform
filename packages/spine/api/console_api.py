@@ -3003,8 +3003,11 @@ def console_reopen_for_correction(
 # ── THE APPEAL'S ANSWER (ruling 252, 2026-10-11) ─────────────────────────────
 
 #: The appeal's flat miss, the family's shape: an id this seat cannot see is
-#: one answer whether it is absent or another campus's. An appeal answered
-#: already is NOT among its causes — that answers 409 with the store's words.
+#: one answer whether it is absent, another campus's, or on an elevated card
+#: whose implicated chain names this seat (W6-3 / #1983 + Ruling 1609 / #652).
+#: An appeal answered already is NOT among its causes for non-implicated seats
+#: — that answers 409 with the store's words; for an implicated seat it stays
+#: flat 404 so no 403/409 existence or state oracle leaks.
 _FLAT_MISS_APPEAL = ("no appeal is readable for that id from this seat — it "
                      "may not exist or may belong to another campus. This "
                      "refusal does not say which, deliberately.")
@@ -3062,7 +3065,10 @@ def console_appeals(
     Gated, as every console read is since ruling 213. (2026-11-22, issue
     #651: each carries `this_seat`, what the signed-in seat may do with it —
     answer, take it over, or neither and why — so the answering screen,
-    #652, never offers an act that can only fail.)"""
+    #652, never offers an act that can only fail.) (2026-12-06, Ruling 1609 /
+    #652 + W6-3 / #1983: contests on elevated cards omit implicated seats
+    entirely, and withhold `concerns` (`None`, `concerns_withheld=True`)
+    from every non-implicated seat other than the active answering holder.)"""
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
         served = {"appeals": open_appeals(conn, tenant_id=tenant_id,
@@ -3108,6 +3114,13 @@ def console_answer_appeal(
     still closed (reopen it for correction first), and "was right" on a
     report reopened for correction or returned to triage as a verdict
     error; nothing is written.)
+
+    (2026-12-06, W6-3 / #1983 + Ruling 1609 / #652: a seat in an elevated
+    card's implicated chain receives flat 404 (`_FLAT_MISS_APPEAL`) in every
+    state — open, held, contested, or already answered — writing nothing and
+    leaking no 403/409 oracle; naming an implicated elevated card in
+    `checked_cards` receives the same 409 unreadable-card refusal as a
+    nonexistent card.)
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     if not has_visible_character(body.reason):
@@ -3162,7 +3175,10 @@ def console_take_over_appeal(
     an appeal this seat cannot see → 404 FLAT (`_FLAT_MISS_APPEAL`); an
     appeal answered already → 409 with the store's sentence; the seat that
     holds it already → 409, and a seat she contests → 403, each with the
-    refusal's code, sentence, `held_by` and `may_take_over`."""
+    refusal's code, sentence, `held_by` and `may_take_over`. A seat in an
+    elevated card's implicated chain receives flat 404 (`_FLAT_MISS_APPEAL`) in
+    every state — open, held, contested, or already answered — writing nothing
+    (W6-3 / #1983 + Ruling 1609 / #652)."""
     tenant_id = os.environ["SPINE_TENANT_ID"]
     if not has_visible_character(body.reason):
         raise HTTPException(
