@@ -172,7 +172,15 @@ def card_implicated_refs(cur, *, tenant_id: str, card_id,
     row = cur.fetchone()
     if row is None or not row[0]:
         return None
-    return tuple(row[0])
+    refs = row[0]
+    if isinstance(refs, (bytes, bytearray)):
+        return None
+    if isinstance(refs, str):
+        return (refs,)
+    try:
+        return tuple(refs)
+    except TypeError:
+        return None
 
 
 def _select_non_implicated_contact(
