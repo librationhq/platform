@@ -71,6 +71,14 @@ from packages.spine.understand.runs import Prompt, parse_response, record_step
 from packages.spine.understand.spend import spend_ceiling_reached
 from packages.spine.understand.taxonomy import load_release, routes_to_a_team
 
+#: Abstention causes that reflect a healthy provider answer rather than a
+#: provider health failure. `MODEL_DECLINABLE_CAUSES` (`low_confidence`) may
+#: be returned by model JSON; `"refusal"` is accepted ONLY as a typed
+#: `Abstained` constructed by a provider adapter from a native refusal signal
+#: (model JSON claiming `"refusal"` is rejected by `parse_response` to
+#: `"invalid_output"`, which still counts against the breaker).
+_HEALTHY_ABSTENTION_CAUSES = MODEL_DECLINABLE_CAUSES | frozenset({"refusal"})
+
 #: **"NOBODY HANDED ME ONE" IS NOT "THERE ISN'T ONE".** `None` is a real
 #: answer here — an unseeded campus, which `graph_release_in_force` gives
 #: and which U3/U8 must be SHOWN as an empty list — so a `None` default
@@ -669,20 +677,25 @@ def _await_round(pending: dict, health: ProviderHealth,
         # returning garbage is not healthy, and counting it a success
         # made a broken provider invisible to the circuit.
         #
-        # **AN HONEST DECLINATION IS A HEALTHY PROVIDER, and this line
-        # would have called it an outage.** Now that a model may RETURN
-        # an abstention (`MODEL_DECLINABLE_CAUSES`), a bare
-        # `isinstance(parsed, Abstained)` scores "I don't know" as a
-        # provider failure: a few low-signal reports in a row would open
-        # the circuit against a provider answering perfectly, U-steps
-        # would be skipped for the whole open window, and §5.1a(iv)
-        # would elevate the 911 interstitial on the intake surface for
-        # an outage that is not happening. The model's own declination
-        # is an ANSWER; only the wire's, the runner's and the budget's
-        # abstentions are failures.
+        # **AN HONEST DECLINATION OR NATIVE SAFETY REFUSAL IS A HEALTHY
+        # PROVIDER, and this line would have called it an outage.** Now
+        # that a model may RETURN an abstention (`MODEL_DECLINABLE_CAUSES`)
+        # or a provider seam may return a native safety refusal
+        # (`Abstained(cause="refusal")` — model JSON claiming `refusal`
+        # is still rejected to `invalid_output` by `parse_response`), a
+        # bare `isinstance(parsed, Abstained)` scores "I don't know" or a
+        # content-safety refusal as a provider failure: a few refusals or
+        # low-signal reports in a row would open the circuit against a
+        # provider answering perfectly, U-steps would be skipped for the
+        # whole open window, and §5.1a(iv) would elevate the 911
+        # interstitial on the intake surface for an outage that is not
+        # happening. Both a model's declination and a native safety
+        # refusal are ANSWERS from a healthy provider; only the wire's,
+        # the runner's, invalid output, and the budget's abstentions are
+        # provider health failures.
         parsed = parse_response(step, slot.result, leaves)
         answered = (not isinstance(parsed, Abstained)
-                    or parsed.cause in MODEL_DECLINABLE_CAUSES)
+                    or parsed.cause in _HEALTHY_ABSTENTION_CAUSES)
         health.record(answered, latency)
         out[step] = (parsed, latency)
     return out, abandoned

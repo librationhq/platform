@@ -245,6 +245,53 @@ def _assemble_openai(events: list[str]) -> tuple[str, int | None,
     return "".join(text), tokens_in, tokens_out, model_served
 
 
+_OPENAI_REFUSAL_FINISH_REASONS = frozenset({"content_filter", "refusal"})
+
+
+def _openai_refused(events: list[str]) -> bool:
+    """Read only the provider's native refusal signals, never model content.
+
+    Called after `stream_call` has required `[DONE]`; an error or
+    truncated stream must keep its transport meaning even if it carried a
+    refusal delta before it failed. Recognizes:
+    - non-whitespace streamed `choices[*].delta.refusal` (accumulated
+      across chunks; `None`, `""`, whitespace-only, or malformed
+      non-string wire values are ignored without crashing);
+    - non-whitespace `choices[*].message.refusal` (non-streaming shape);
+    - `choices[*].finish_reason` in `{"content_filter", "refusal"}`.
+
+    Refusal prose is discarded so untrusted wire text never enters
+    unerasable `ai_runs` rows: the caller seals a bare
+    `Abstained(cause="refusal")` (`detail=None`, `failure_kind=None`),
+    matching `_anthropic_refused`.
+    """
+    refusal_parts: list[str] = []
+    for raw in events:
+        try:
+            obj = json.loads(raw)
+        except (json.JSONDecodeError, ValueError):
+            continue
+        if not isinstance(obj, dict):
+            continue
+        choices = obj.get("choices")
+        if not isinstance(choices, list):
+            continue
+        for choice in choices:
+            if not isinstance(choice, dict):
+                continue
+            finish = choice.get("finish_reason")
+            if isinstance(finish, str) and finish in _OPENAI_REFUSAL_FINISH_REASONS:
+                return True
+            for container_key in ("delta", "message"):
+                container = choice.get(container_key)
+                if not isinstance(container, dict):
+                    continue
+                piece = container.get("refusal")
+                if isinstance(piece, str):
+                    refusal_parts.append(piece)
+    return bool("".join(refusal_parts).strip())
+
+
 def make_openai_compat_call(*, model: str, api_key: str,
                             first_progress_seconds: float,
                             hard_timeout_seconds: float,
@@ -310,10 +357,16 @@ def make_openai_compat_call(*, model: str, api_key: str,
             adapter=OPENAI_COMPAT, tls=tls)
         text, tokens_in, tokens_out, model_served = _assemble_openai(
             raw["events"])
-        try:
-            output = json.loads(text)
-        except (json.JSONDecodeError, ValueError):
-            output = text
+        if _openai_refused(raw["events"]):
+            # A typed abstention is trusted by parse_response; model JSON
+            # remains a dict and cannot promote itself into this cause.
+            # Refusal text is never kept in `detail` or `failure_kind`.
+            output = Abstained(cause="refusal")
+        else:
+            try:
+                output = json.loads(text)
+            except (json.JSONDecodeError, ValueError):
+                output = text
         return CallResult(output, tokens_in, tokens_out, model_served)
 
     return call
