@@ -421,6 +421,21 @@ class _FakeCursor:
                 return
 
         # 8. page_implicated_for_seat / console_api / oncall_roster page+card check
+        if "SELECT 1 FROM spine.pages p LEFT JOIN spine.cards c" in q:
+            tid, _tid2, pid = params[0], params[1], str(params[2])
+            seat = params[3] if len(params) >= 4 else None
+            p = db.pages.get(pid)
+            if not (p and p["tenant_id"] == tid):
+                self._set([])
+                return
+            cid = p["card_id"]
+            refs = db.cards[cid]["implicated_refs"] if (cid and cid in db.cards) else None
+            if seat is not None and paging.seat_is_implicated(seat, refs):
+                self._set([])
+                return
+            self._set([(1,)])
+            return
+
         if ("FROM spine.pages p LEFT JOIN spine.cards c" in q
                 or "FROM spine.pages p JOIN spine.cards c" in q):
             if "p.page_id = %s" in q:
@@ -679,7 +694,8 @@ class _FakeCursor:
 
         if ("FROM spine.page_deliveries d" in q and "JOIN spine.cards c" in q
                 and "c.implicated_refs IS NOT NULL" in q
-                and "d.phase = 'backup'" in q):
+                and "d.phase = 'backup'" in q
+                and "d.phase = 'manual_required'" not in q):
             tid = params[0]
             rows = []
             for pid, d in db.deliveries.items():
@@ -965,6 +981,7 @@ class _FakeCursor:
         # 28. GET /api/console/pages/manual-required
         if "SELECT d.page_id::text, p.subject_kind, d.escalated_at" in q:
             tid = params[0]
+            seat = params[3] if "unnest(c.implicated_refs)" in q else None
             rows = []
             for pid, d in db.deliveries.items():
                 p = db.pages.get(pid)
@@ -981,12 +998,10 @@ class _FakeCursor:
                 manual_at = d["manual_required_at"] or d["backup_deadline"]
                 cid = p["card_id"]
                 refs = db.cards[cid]["implicated_refs"] if (cid and cid in db.cards) else None
-                if "c.implicated_refs" in q:
-                    rows.append((pid, p["subject_kind"], d["escalated_at"],
-                                 manual_at, d["sealed_cascade"], refs))
-                else:
-                    rows.append((pid, p["subject_kind"], d["escalated_at"],
-                                 manual_at, d["sealed_cascade"]))
+                if seat is not None and paging.seat_is_implicated(seat, refs):
+                    continue
+                rows.append((pid, p["subject_kind"], d["escalated_at"],
+                             manual_at, d["sealed_cascade"]))
             self._set(rows)
             return
 

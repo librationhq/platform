@@ -372,6 +372,13 @@ class LivePgPagingW63AsOwner(LivePgPagingW63):
 
     ROUTE_DSN = db_util.DSN
 
+    @classmethod
+    def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        cls.owner = psycopg.connect(db_util.DSN, autocommit=True)
+        cls.addClassCleanup(cls.owner.close)
+
 
 if __name__ == "__main__":
     unittest.main()
