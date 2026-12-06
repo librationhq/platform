@@ -282,6 +282,84 @@ class _FakeCursor:
             self._set([(db.synthetic,)] if params[0] == db.tenant_id else [])
             return
 
+        # 4b. paging._appeal_page_recipient WITH ap AS (...) query (#730)
+        if "WITH ap AS (" in q and "SELECT o.handle FROM candidate" in q:
+            max_rev = db.latest_roster_rev()
+            cands: list[str] = []
+            if db.oncall_contact is not None:
+                cands.append(db.oncall_contact[0])
+            if max_rev is not None:
+                br = db.roster_row(max_rev, "backup")
+                if br is not None and br["seat_ref"] not in cands:
+                    cands.append(br["seat_ref"])
+            self._set([(h,) for h in cands])
+            return
+
+        # 4c. page_delivery: INSERT INTO spine.page_delivery_attempts (#730 dict params)
+        if "INSERT INTO spine.page_delivery_attempts" in q:
+            if isinstance(params, dict):
+                attempt_id = params["attempt_id"]
+                slot = params["slot"]
+                try_no = params["try_no"]
+                revision = params["revision"]
+                client_ref = params["client_ref"]
+                wire_name = params["wire_name"]
+                lease_token = params["lease_token"]
+                lease_td = params["lease"]
+                tid = params["t"]
+                pid = str(params["page_id"])
+            else:
+                (attempt_id, slot, try_no, revision, client_ref, wire_name,
+                 lease_token, lease_td, tid, pid, _s2, _t2, _s3, _r2) = params
+                pid = str(pid)
+            p = db.pages.get(pid)
+            if not p or p["tenant_id"] != tid or p["acked_at"] is not None:
+                self._set([])
+                return
+            d = db.deliveries.get(pid)
+            if slot == "primary":
+                if d is not None and not (try_no == 2 and d["phase"] == "backup"):
+                    self._set([])
+                    return
+            else:
+                if (d is None or d["phase"] not in ("backup", "manual_required")
+                        or d["roster_revision"] != revision):
+                    self._set([])
+                    return
+            dup = any(
+                a["page_id"] == pid and a["slot"] == slot and a["try_no"] == try_no
+                for a in db.attempts.values()
+            )
+            if dup:
+                self._set([])
+                return
+            aid = str(attempt_id)
+            db.attempts[aid] = {
+                "attempt_id": aid, "tenant_id": tid, "page_id": pid,
+                "slot": slot, "try_no": try_no, "roster_revision": revision,
+                "client_ref": str(client_ref), "wire": wire_name,
+                "state": "submitting", "lease_token": str(lease_token),
+                "lease_until": db.now + lease_td, "created_at": db.now,
+                "observed_at": None, "provider_ref": None,
+            }
+            self._set([(aid,)])
+            return
+
+        # 4d. page_delivery._escalate_one page_meta query (#730)
+        if "SELECT p.subject_kind, p.subject_id," in q and "FROM spine.pages p" in q:
+            tid = params["t"]
+            pid = str(params["page_id"])
+            p = db.pages.get(pid)
+            if p and p["tenant_id"] == tid:
+                has_backup_try = any(
+                    a["page_id"] == pid and a["slot"] == "backup"
+                    for a in db.attempts.values()
+                )
+                self._set([(p["subject_kind"], p["subject_id"], has_backup_try)])
+            else:
+                self._set([])
+            return
+
         # 5. spine.oncall_contacts
         if "FROM spine.oncall_contacts" in q:
             if params[0] == db.tenant_id and db.oncall_contact is not None:
@@ -300,8 +378,8 @@ class _FakeCursor:
             return
 
         # 7. spine.oncall_roster queries
-        if "FROM spine.oncall_roster r" in q:
-            tid = params[0]
+        if q.startswith("SELECT ") and "FROM spine.oncall_roster r" in q:
+            tid = params["t"] if isinstance(params, dict) else params[0]
             if tid != db.tenant_id or not db.roster:
                 self._set([])
                 return
@@ -309,6 +387,11 @@ class _FakeCursor:
             if "SELECT r.revision, r.seat_ref, r.endpoint" in q and "slot = 'primary'" in q:
                 row = db.roster_row(max_rev, "primary")
                 self._set([(row["revision"], row["seat_ref"], row["endpoint"])] if row else [])
+                return
+            if "SELECT r.seat_ref, r.endpoint" in q and "r.revision = %s AND r.slot = 'backup'" in q:
+                rev = params[1]
+                row = db.roster_row(rev, "backup")
+                self._set([(row["seat_ref"], row["endpoint"])] if row else [])
                 return
             if "SELECT r.revision, r.seat_ref" in q and "slot = 'backup'" in q:
                 row = db.roster_row(max_rev, "backup")
@@ -385,8 +468,12 @@ class _FakeCursor:
             return
 
         # 10. page_addressed_to EXISTS query
-        if "SELECT EXISTS (SELECT 1 FROM spine.pages p" in q and "p.contact_ref = %s" in q:
-            tid, pid, seat = params[0], str(params[1]), params[2]
+        if "SELECT EXISTS (SELECT 1 FROM spine.pages p" in q and (
+                "p.contact_ref = %s" in q or "p.contact_ref = %(seat)s" in q):
+            if isinstance(params, dict):
+                tid, pid, seat = params["t"], str(params["page_id"]), params["seat"]
+            else:
+                tid, pid, seat = params[0], str(params[1]), params[2]
             p = db.pages.get(pid)
             matched = False
             if p and p["tenant_id"] == tid:
@@ -703,7 +790,7 @@ class _FakeCursor:
         # 22. page_delivery: deliver_due step 6 (unknown try 1 resends)
         if ("SELECT a.page_id, a.slot, a.roster_revision, a.attempt_id" in q
                 and "a.try_no = 1" in q):
-            tid = params[0]
+            tid = params["t"] if isinstance(params, dict) else params[0]
             rows = []
             for aid, a in db.attempts.items():
                 if a["tenant_id"] != tid or a["try_no"] != 1 or a["state"] != "unknown":
@@ -737,7 +824,7 @@ class _FakeCursor:
         # 23. page_delivery: backup first-try loop
         if ("FROM spine.page_deliveries d" in q and "r.slot = 'backup'" in q
                 and "d.phase IN ('backup', 'manual_required')" in q):
-            tid = params[0]
+            tid = params["t"] if isinstance(params, dict) else params[0]
             rows = []
             for pid, d in db.deliveries.items():
                 if d["tenant_id"] != tid or d["phase"] not in ("backup", "manual_required"):
@@ -764,9 +851,9 @@ class _FakeCursor:
             return
 
         # 24. page_delivery: primary first-try loop
-        if ("SELECT p.page_id FROM spine.pages p" in q
+        if ("FROM spine.pages p" in q
                 and "NOT EXISTS (SELECT 1 FROM spine.page_delivery_attempts a" in q):
-            tid = params[0]
+            tid = params["t"] if isinstance(params, dict) else params[0]
             rows = []
             for pid, p in db.pages.items():
                 if p["tenant_id"] != tid or p["acked_at"] is not None:
@@ -779,7 +866,10 @@ class _FakeCursor:
                 )
                 if has_try1:
                     continue
-                rows.append((pid,))
+                if "SELECT p.page_id, p.subject_kind, p.contact_ref" in q:
+                    rows.append((pid, p["subject_kind"], p["contact_ref"], True, False))
+                else:
+                    rows.append((pid,))
             self._set(rows)
             return
 
@@ -1121,6 +1211,35 @@ class TestPagingSelectionW63(unittest.TestCase):
             subject_id=str(uuid.uuid4()), card_id=eh_card,
             contact_ref=SEAT_PRIMARY, channel="seam", ack_minutes=30, extra={})
         self.assertEqual(eh_sent, 0)
+
+    def test_appeal_page_recipient_skips_implicated_seats(self):
+        """#1889 + #1980: `_appeal_page_recipient` skips any seat implicated
+        on the appeal's card (case-skewed/padded), choosing the next eligible
+        non-implicated candidate, and returns None when every candidate and
+        fallback are implicated so `_page` routes to `MANUAL_REQUIRED_CONTACT`."""
+        db = _FakeDb()
+        db.set_roster(revision=1, primary=(SEAT_PRIMARY, EP_PRIMARY),
+                      backup=(SEAT_BACKUP, EP_BACKUP))
+        ap_id = str(uuid.uuid4())
+        with db.conn().cursor() as cur:
+            # Primary implicated -> skips primary, selects backup
+            chosen = paging._appeal_page_recipient(
+                cur, tenant_id=TENANT, appeal_id=ap_id,
+                fallback=SEAT_PRIMARY,
+                implicated_refs=[f"  {SEAT_PRIMARY.upper()}  "])
+            self.assertEqual(chosen, SEAT_BACKUP)
+            # Both primary and backup implicated -> returns None (not implicated fallback)
+            exhausted = paging._appeal_page_recipient(
+                cur, tenant_id=TENANT, appeal_id=ap_id,
+                fallback=SEAT_PRIMARY,
+                implicated_refs=[SEAT_PRIMARY, SEAT_BACKUP])
+            self.assertIsNone(exhausted)
+            # Neither implicated -> chooses primary as before (#730)
+            normal = paging._appeal_page_recipient(
+                cur, tenant_id=TENANT, appeal_id=ap_id,
+                fallback=SEAT_PRIMARY,
+                implicated_refs=[SEAT_UNRELATED])
+            self.assertEqual(normal, SEAT_PRIMARY)
 
     def test_card_implicated_refs_for_share_flag_m04(self):
         """M04: `card_implicated_refs` must emit `FOR SHARE` iff `lock_share=True`."""

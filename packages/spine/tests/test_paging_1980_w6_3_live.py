@@ -78,6 +78,8 @@ class LivePgPagingW63(unittest.TestCase):
             "INSERT INTO spine.tenants (tenant_id, slug, display_name, "
             "synthetic) VALUES (%s, %s, 'Fictional W6-3 College', true)",
             (t, "w63-" + t[:8]))
+        self.owner.execute("SELECT set_config('app.tenant_id', %s, false)",
+                           (t,))
         for handle in (DESK, PRIMARY, BACKUP, OTHER):
             self.owner.execute(
                 "INSERT INTO spine.operators (tenant_id, handle, "
@@ -118,6 +120,8 @@ class LivePgPagingW63(unittest.TestCase):
 
     def _aged_card(self, tenant: str, *, implicated_refs=None,
                    elevated: bool = True) -> str:
+        self.owner.execute("SELECT set_config('app.tenant_id', %s, false)",
+                           (tenant,))
         card = str(self.owner.execute(
             "INSERT INTO spine.cards (tenant_id, base, implicated_refs) "
             "VALUES (%s, 'received', %s) RETURNING card_id",
