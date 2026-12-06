@@ -167,7 +167,8 @@ class Unheld(_WithAFifthSeat):
     def test_R4_2_the_human_paged_for_her_unheld_contest_may_act_on_it(self):
         """With the appeal clock, the page for an unanswered contest reaches
         a seat that may take it over or answer it, never only a seat she
-        contests when an eligible seat exists on the campus.
+        contests when an eligible seat exists on the campus, and a contested
+        primary cannot acknowledge and silence that page.
         """
         mine, contest = self._every_seat_in_the_order_contested("r4-paged")
         aid = contest["appeal_id"]
@@ -179,14 +180,86 @@ class Unheld(_WithAFifthSeat):
                         f"her unheld contest was paged to "
                         f"{paged['contact_ref']}, a seat she contests: "
                         f"{told}")
+        refused = self._as(
+            OPS, "POST", f"/api/console/pages/{paged['page_id']}/acknowledge",
+            {})
+        self.assertEqual(refused.status_code, 403, refused.text)
+        self.assertEqual([p["page_id"] for p in self._pages_for(aid)],
+                         [paged["page_id"]])
+        acked = self._as(
+            paged["contact_ref"], "POST",
+            f"/api/console/pages/{paged['page_id']}/acknowledge", {})
+        self.assertEqual(acked.status_code, 200, acked.text)
+        self.assertEqual(self._pages_for(aid), [])
 
     def test_R4_2b_unanswered_contest_page_skips_contested_on_call_and_falls_back_when_no_eligible_seat_exists(self):  # noqa: E501
-        """Issue #730 regressions: (a) when the on-call is contested and the
-        appeal is held by an eligible seat, the page reaches that holder
-        (may_answer=True); (b) when every non-shield seat on the campus is
-        contested, paging falls back to the configured on-call rather than
-        dropping the page or paging a shield seat."""
-        with self.subTest(case="contested_on_call_pages_eligible_holder"):
+        """Issue #730 regressions:
+        (a) when the on-call primary is contested and the roster names an
+            eligible backup matching `contact_ref`, SMS delivery hits
+            `EP_BACKUP` (not `EP_PRIMARY`), seals `slot='backup'` with the
+            backup seat, refuses ack by the contested primary (403), and
+            escalates directly to `manual_required` on timeout;
+        (b) on a primary-only roster where the on-call is contested and the
+            appeal is held by an eligible seat, the page names that holder
+            (`may_answer=True`), refuses ack by the contested primary (403),
+            and admits ack by the holder (200);
+        (c) when every non-shield seat on the campus is contested, paging
+            falls back to an active non-shield seat rather than dropping the
+            page or paging a shield seat (even if `oncall_contacts` names a
+            shield seat)."""
+        from packages.spine import worker
+
+        with self.subTest(case="contested_primary_with_backup_delivers_backup"):
+            self._on_call(OPS, OKAFOR)
+            mine = self._report("r4-2b-backup")
+            self._not_campus(OPS, mine["card_id"])
+            aid = self._contest(mine)["appeal_id"]
+            self.assertEqual(self._row(aid)[:2], ("routed", OKAFOR))
+            wire = self._clock_runs_out_after_hours(aid)
+            [paged] = self._pages_for(aid)
+            self.assertEqual(paged["contact_ref"], OKAFOR)
+            told = self._listed(paged["contact_ref"], aid)["this_seat"]
+            self.assertTrue(told["may_answer"], told)
+            reached = [m for m in wire.sent if paged["page_id"] in m[1]]
+            self.assertEqual([m[0] for m in reached], [base.EP_BACKUP],
+                             f"page did not reach backup endpoint: {wire.sent}")
+            sealed = [p for (p,) in self._q(
+                "SELECT payload FROM spine.event_staging "
+                "WHERE tenant_id = %s AND literal = 'page.delivery_attempted' "
+                "AND payload->>'page_id' = %s", T1, paged["page_id"])]
+            self.assertEqual(len(sealed), 1, sealed)
+            self.assertEqual((sealed[0]["slot"], sealed[0]["seat_ref"]),
+                             ("backup", OKAFOR), sealed[0])
+            refused = self._as(
+                OPS, "POST",
+                f"/api/console/pages/{paged['page_id']}/acknowledge", {})
+            self.assertEqual(refused.status_code, 403, refused.text)
+            self.assertEqual([p["page_id"] for p in self._pages_for(aid)],
+                             [paged["page_id"]])
+            # Timeout after direct-to-backup escalates directly to
+            # manual_required rather than re-entering backup phase.
+            self._q("UPDATE spine.pages SET ack_deadline = now() - "
+                    "interval '1 minute' WHERE tenant_id = %s AND "
+                    "page_id = %s", T1, paged["page_id"])
+            wire2 = base.FakeWire()
+            out2 = worker.beat(self.conn, tenant_id=T1, adapter=wire2,
+                               window_at=lambda now: "after_hours")
+            self.assertEqual(out2["errors"], {}, out2["errors"])
+            self.assertEqual(
+                self._q("SELECT phase, roster_revision FROM "
+                        "spine.page_deliveries WHERE tenant_id = %s "
+                        "AND page_id = %s", T1, paged["page_id"]),
+                [("manual_required", None)])
+            self.assertEqual(
+                [m for m in wire2.sent if paged["page_id"] in m[1]], [],
+                "direct-to-backup page re-attempted backup on timeout")
+            acked = self._as(
+                OKAFOR, "POST",
+                f"/api/console/pages/{paged['page_id']}/acknowledge", {})
+            self.assertEqual(acked.status_code, 200, acked.text)
+            self.assertEqual(self._pages_for(aid), [])
+
+        with self.subTest(case="contested_on_call_primary_only_pages_holder"):
             self._on_call(OPS)
             mine = self._report("r4-2b-holder")
             self._not_campus(OPS, mine["card_id"])
@@ -197,6 +270,17 @@ class Unheld(_WithAFifthSeat):
             self.assertEqual(paged["contact_ref"], OKAFOR)
             told = self._listed(paged["contact_ref"], aid)["this_seat"]
             self.assertTrue(told["may_answer"], told)
+            refused = self._as(
+                OPS, "POST",
+                f"/api/console/pages/{paged['page_id']}/acknowledge", {})
+            self.assertEqual(refused.status_code, 403, refused.text)
+            self.assertEqual([p["page_id"] for p in self._pages_for(aid)],
+                             [paged["page_id"]])
+            acked = self._as(
+                OKAFOR, "POST",
+                f"/api/console/pages/{paged['page_id']}/acknowledge", {})
+            self.assertEqual(acked.status_code, 200, acked.text)
+            self.assertEqual(self._pages_for(aid), [])
 
         with self.subTest(case="all_ordinary_seats_contested_fallback"):
             self._on_call(OPS)
@@ -212,6 +296,21 @@ class Unheld(_WithAFifthSeat):
             [paged] = self._pages_for(aid)
             self.assertEqual(paged["contact_ref"], OPS)
             self.assertNotIn(paged["contact_ref"], base.SHIELDS)
+
+        with self.subTest(case="shield_on_call_never_paged_when_all_contested"):
+            self._on_call(base.SHIELDS[0])
+            mine = self._report("r4-2b-shield-fallback")
+            self._not_campus(OPS, mine["card_id"])
+            for seat in (OKAFOR, DEAN, SECOND):
+                self._stage_act(mine["card_id"], "notice.approved",
+                                {"notice_id": str(uuid.uuid4())},
+                                {"type": "human", "ref": seat})
+            aid = self._contest(mine)["appeal_id"]
+            self.assertEqual(self._row(aid)[:2], ("opened", None))
+            self._clock_runs_out_after_hours(aid)
+            [paged] = self._pages_for(aid)
+            self.assertNotIn(paged["contact_ref"], base.SHIELDS)
+            self.assertEqual(paged["contact_ref"], OKAFOR)
 
 
 class AnySeatTakesOver(_WithAFifthSeat):

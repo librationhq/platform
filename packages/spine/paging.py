@@ -439,10 +439,12 @@ def _appeal_page_recipient(cur, *, tenant_id: str, appeal_id: str,
     in priority order: the campus's on-call contact (0120), the appeal's
     current holder (`routed_to`), the current on-call roster's backup
     (0134), the registry's campus-wide seats (`roles.CAMPUS_WIDE_SEATS`),
-    then any other active seat in `spine.operators` (by handle). Falls back
-    to `fallback` (the campus's configured on-call contact) only when no
-    eligible active seat exists on the campus, preserving fail-closed
-    paging rather than silently dropping the page or paging a shield seat.
+    then any other active seat in `spine.operators` (by handle). When every
+    active non-shield seat on the campus is contested, prefers an active
+    non-shield seat in that same order ahead of `fallback` (never paging a
+    shield seat while any active non-shield operator exists), falling back
+    to `fallback` only when the campus has no active non-shield operator at
+    all.
     """
     from packages.spine.appeal import (
         _NON_CONTESTED_ACTS, _contested_sql, _opened_seq_sql)
@@ -468,10 +470,9 @@ def _appeal_page_recipient(cur, *, tenant_id: str, appeal_id: str,
         "SELECT o.handle FROM candidate "
         "JOIN spine.operators o "
         "  ON o.tenant_id = %(t)s AND o.handle = candidate.ref AND o.active "
-        "WHERE NOT EXISTS (SELECT 1 FROM contested k "
-        "  WHERE k.handle = o.handle) "
-        "AND o.handle NOT IN (" + SHIELD_SEATS + ") "
-        "ORDER BY candidate.step, candidate.rank, o.handle LIMIT 1",
+        "WHERE o.handle NOT IN (" + SHIELD_SEATS + ") "
+        "ORDER BY EXISTS (SELECT 1 FROM contested k WHERE k.handle = o.handle),"
+        "  candidate.step, candidate.rank, o.handle LIMIT 1",
         {"t": tenant_id,
          "contested_card": card_id if anchored else None,
          "since": created_at,
@@ -592,26 +593,56 @@ def page_addressed_to(conn, *, tenant_id: str, page_id: str,
     configured still escalates). A later roster revision addresses
     nothing already sent. The seat is compared exactly, letter case
     included. No code in this tree removes these rows or rewrites the
-    columns compared here, so a seat addressed stays addressed."""
+    columns compared here, so a seat addressed stays addressed.
+
+    Issue #730: for an unanswered-appeal page whose `contact_ref` skipped
+    `seat` (`p.contact_ref <> seat`), delivery-attempt and escalation legs
+    do not admit a seat that is contested on that appeal (or a shield
+    seat), so a contested primary on a primary-only roster cannot
+    acknowledge and silence the page."""
+    from packages.spine.appeal import (
+        _NON_CONTESTED_ACTS, _contested_sql, _opened_seq_sql)
+    from packages.spine.roles import SHIELD_SEATS
+
+    not_blocked_appeal_seat = (
+        "NOT (p.subject_kind = %(appeal_kind)s AND p.contact_ref <> %(seat)s "
+        "AND (%(seat)s IN (" + SHIELD_SEATS + ") "
+        "OR EXISTS (SELECT 1 FROM spine.appeals ap "
+        "  WHERE ap.tenant_id = %(t)s AND ap.appeal_id = p.subject_id "
+        "    AND ap.concerns ? 'report_id' "
+        "    AND EXISTS (SELECT 1 FROM ("
+        + _contested_sql("ap.card_id", "ap.created_at",
+                         _opened_seq_sql("ap.appeal_id::text"))
+        + ") k WHERE k.handle = %(seat)s))))")
+
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
             "SELECT EXISTS (SELECT 1 FROM spine.pages p "
-            "  WHERE p.tenant_id = %s AND p.page_id = %s "
-            "    AND p.contact_ref = %s) "
+            "  WHERE p.tenant_id = %(t)s AND p.page_id = %(page_id)s "
+            "    AND p.contact_ref = %(seat)s) "
             "OR EXISTS (SELECT 1 FROM spine.page_delivery_attempts a "
+            "  JOIN spine.pages p ON p.tenant_id = a.tenant_id "
+            "    AND p.page_id = a.page_id "
             "  JOIN spine.oncall_roster r ON r.tenant_id = a.tenant_id "
             "    AND r.revision = a.roster_revision AND r.slot = a.slot "
-            "  WHERE a.tenant_id = %s AND r.tenant_id = %s "
-            "    AND a.page_id = %s AND r.seat_ref = %s) "
+            "  WHERE a.tenant_id = %(t)s AND p.tenant_id = %(t)s "
+            "    AND r.tenant_id = %(t)s "
+            "    AND a.page_id = %(page_id)s AND r.seat_ref = %(seat)s "
+            "    AND " + not_blocked_appeal_seat + ") "
             "OR EXISTS (SELECT 1 FROM spine.page_deliveries d "
+            "  JOIN spine.pages p ON p.tenant_id = d.tenant_id "
+            "    AND p.page_id = d.page_id "
             "  JOIN spine.oncall_roster r ON r.tenant_id = d.tenant_id "
             "    AND r.revision = d.roster_revision "
             "    AND r.slot = d.backup_slot "
-            "  WHERE d.tenant_id = %s AND r.tenant_id = %s "
-            "    AND d.page_id = %s AND r.seat_ref = %s)",
-            (tenant_id, page_id, seat, tenant_id, tenant_id, page_id, seat,
-             tenant_id, tenant_id, page_id, seat))
+            "  WHERE d.tenant_id = %(t)s AND p.tenant_id = %(t)s "
+            "    AND r.tenant_id = %(t)s "
+            "    AND d.page_id = %(page_id)s AND r.seat_ref = %(seat)s "
+            "    AND " + not_blocked_appeal_seat + ")",
+            {"t": tenant_id, "page_id": page_id, "seat": seat,
+             "appeal_kind": APPEAL_KIND,
+             "non_contested": _NON_CONTESTED_ACTS})
         return cur.fetchone()[0] is True
 
 

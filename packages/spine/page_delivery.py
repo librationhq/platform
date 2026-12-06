@@ -141,6 +141,7 @@ from datetime import timedelta
 
 import psycopg
 
+from packages.spine.escalation import APPEAL_KIND
 from packages.spine.notify.freeze import send_frozen
 from packages.spine.notify.provider import (SendAmbiguous, SendNotAttempted,
                                             SendRefused, opened)
@@ -231,6 +232,17 @@ def _roster(conn, tenant_id: str):
             "FROM spine.oncall_roster r WHERE r.tenant_id = %s "
             "  AND r.slot = 'primary' ORDER BY r.revision DESC LIMIT 1",
             (tenant_id,))
+        return cur.fetchone()
+
+
+def _roster_backup(conn, tenant_id: str, revision: int):
+    """The backup row of `revision`: (seat_ref, endpoint) or None."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT r.seat_ref, r.endpoint "
+            "FROM spine.oncall_roster r WHERE r.tenant_id = %s "
+            "  AND r.revision = %s AND r.slot = 'backup'",
+            (tenant_id, revision))
         return cur.fetchone()
 
 
@@ -376,13 +388,33 @@ def _escalate_one(cur, tenant_id, page_id):
     cascade = seals[0][0]
     backup = None
     if cascade == "backup":
+        # Issue #730: an unanswered-appeal page whose initial try already
+        # went directly to the backup slot (or whose page row already names
+        # the current backup seat) escalates directly to manual_required
+        # rather than re-entering the backup phase.
         cur.execute(
-            "SELECT r.revision FROM spine.oncall_roster r "
-            "WHERE r.tenant_id = %s AND r.slot = 'backup' "
-            "  AND r.revision = (SELECT max(m.revision) "
-            "    FROM spine.oncall_roster m WHERE m.tenant_id = %s)",
-            (tenant_id, tenant_id))
-        backup = cur.fetchone()
+            "SELECT EXISTS (SELECT 1 FROM spine.page_delivery_attempts a "
+            "  WHERE a.tenant_id = %s AND a.page_id = %s "
+            "    AND a.slot = 'backup') "
+            "OR EXISTS (SELECT 1 FROM spine.pages p "
+            "  JOIN spine.oncall_roster r ON r.tenant_id = p.tenant_id "
+            "    AND r.slot = 'backup' "
+            "    AND r.revision = (SELECT max(m.revision) "
+            "      FROM spine.oncall_roster m WHERE m.tenant_id = %s) "
+            "  WHERE p.tenant_id = %s AND r.tenant_id = %s "
+            "    AND p.page_id = %s AND p.subject_kind = %s "
+            "    AND p.contact_ref = r.seat_ref)",
+            (tenant_id, page_id, tenant_id, tenant_id, tenant_id,
+             page_id, APPEAL_KIND))
+        already_backup = cur.fetchone()[0] is True
+        if not already_backup:
+            cur.execute(
+                "SELECT r.revision FROM spine.oncall_roster r "
+                "WHERE r.tenant_id = %s AND r.slot = 'backup' "
+                "  AND r.revision = (SELECT max(m.revision) "
+                "    FROM spine.oncall_roster m WHERE m.tenant_id = %s)",
+                (tenant_id, tenant_id))
+            backup = cur.fetchone()
     if backup is not None:
         minutes, version = _backup_clock(cur)
         cur.execute(
@@ -611,16 +643,21 @@ def deliver_due(conn, *, tenant_id: str, wire, out=None, judgment=None) -> dict:
             "    OR EXISTS (SELECT 1 FROM spine.page_deliveries d WHERE "
             "    d.tenant_id = a.tenant_id AND d.page_id = a.page_id "
             "    AND d.phase = 'backup'))) "
-            "    OR (a.slot = 'backup' AND EXISTS ("
+            "    OR (a.slot = 'backup' AND (EXISTS ("
             "    SELECT 1 FROM spine.page_deliveries d WHERE "
             "    d.tenant_id = a.tenant_id AND d.page_id = a.page_id "
             # DRAFT (ruling 339): manual phase does not cancel the bound
             # backup's one eligible unknown retry.
-            "    AND d.phase IN ('backup', 'manual_required')))) "
+            "    AND d.phase IN ('backup', 'manual_required')) "
+            # Issue #730: a direct-to-backup first try on an appeal page
+            # retries on backup before escalation as well.
+            "    OR (p.subject_kind = %s AND NOT EXISTS ("
+            "    SELECT 1 FROM spine.page_deliveries d WHERE "
+            "    d.tenant_id = a.tenant_id AND d.page_id = a.page_id))))) "
             "  AND NOT EXISTS (SELECT 1 FROM spine.page_delivery_attempts b "
             "    WHERE b.tenant_id = %s AND b.page_id = a.page_id "
             "      AND b.slot = a.slot AND b.try_no = 2)",
-            (tenant_id, tenant_id, tenant_id, tenant_id))
+            (tenant_id, tenant_id, tenant_id, APPEAL_KIND, tenant_id))
         resends = cur.fetchall()
     for page_id, slot, revision, first_attempt, endpoint in resends:
         if page_id in touched:
@@ -668,10 +705,12 @@ def deliver_due(conn, *, tenant_id: str, wire, out=None, judgment=None) -> dict:
     roster = _roster(conn, tenant_id)
     if roster is None:
         return out
-    revision, _seat, endpoint = roster
+    revision, primary_seat, endpoint = roster
+    backup_row = _roster_backup(conn, tenant_id, revision)
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT p.page_id FROM spine.pages p "
+            "SELECT p.page_id, p.subject_kind, p.contact_ref "
+            "FROM spine.pages p "
             "WHERE p.tenant_id = %s AND p.acked_at IS NULL "
             "  AND NOT EXISTS (SELECT 1 FROM spine.page_deliveries d "
             "    WHERE d.tenant_id = %s AND d.page_id = p.page_id) "
@@ -680,16 +719,27 @@ def deliver_due(conn, *, tenant_id: str, wire, out=None, judgment=None) -> dict:
             "      AND a.try_no = 1) "
             "ORDER BY p.sent_at, p.page_id", (tenant_id, tenant_id,
                                             tenant_id))
-        due = [r[0] for r in cur.fetchall()]
-    for page_id in due:
+        due = cur.fetchall()
+    for page_id, subject_kind, contact_ref in due:
         if page_id in touched:
             continue
         touched.add(page_id)
+        slot, target_endpoint = "primary", endpoint
+        # Issue #730: when an unanswered-appeal page skipped the contested
+        # primary and targets the current roster's backup seat, deliver
+        # try 1 directly to the backup slot instead of the contested primary.
+        if (subject_kind == APPEAL_KIND
+                and contact_ref != primary_seat
+                and backup_row is not None
+                and backup_row[0] == contact_ref
+                and has_visible_character(backup_row[1])):
+            slot, target_endpoint = "backup", backup_row[1]
         attempt_id = uuid.uuid4()
         _attempt(conn, out, tenant_id=tenant_id, wire=wire,
-                 wire_name=wire_name, page_id=page_id, slot="primary",
+                 wire_name=wire_name, page_id=page_id, slot=slot,
                  try_no=1, revision=revision, client_ref=attempt_id,
-                 endpoint=endpoint, attempt_id=attempt_id, judgment=judgment)
+                 endpoint=target_endpoint, attempt_id=attempt_id,
+                 judgment=judgment)
     return out
 
 
@@ -784,18 +834,36 @@ def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, 
                 "    SELECT 1 FROM spine.page_deliveries d WHERE "
                 "    d.tenant_id = p.tenant_id AND d.page_id = p.page_id "
                 "    AND d.phase = 'backup')))) "
-                "    OR (%s = 'backup' AND EXISTS ("
+                "    OR (%s = 'backup' AND (EXISTS ("
                 "    SELECT 1 FROM spine.page_deliveries d WHERE "
                 "    d.tenant_id = p.tenant_id AND d.page_id = p.page_id "
                 # DRAFT (ruling 339): ACK and the page lock govern late
                 # intent; a recorded manual claim does not count as ACK.
                 "    AND d.phase IN ('backup', 'manual_required') "
-                "    AND d.roster_revision = %s))) "
+                "    AND d.roster_revision = %s) "
+                # Issue #730: direct-to-backup delivery for an appeal page
+                # whose contact_ref names this roster revision's backup.
+                "    OR (p.subject_kind = %s "
+                "    AND EXISTS (SELECT 1 FROM spine.oncall_roster r WHERE "
+                "      r.tenant_id = p.tenant_id AND r.revision = %s "
+                "      AND r.slot = 'backup' AND r.seat_ref = p.contact_ref) "
+                "    AND (%s <> 1 OR NOT EXISTS (SELECT 1 "
+                "      FROM spine.page_delivery_attempts a0 WHERE "
+                "      a0.tenant_id = p.tenant_id AND a0.page_id = p.page_id "
+                "      AND a0.try_no = 1)) "
+                "    AND (NOT EXISTS (SELECT 1 FROM spine.page_deliveries d "
+                "      WHERE d.tenant_id = p.tenant_id "
+                "      AND d.page_id = p.page_id) "
+                "      OR (%s = 2 AND EXISTS (SELECT 1 "
+                "      FROM spine.page_deliveries d WHERE "
+                "      d.tenant_id = p.tenant_id AND d.page_id = p.page_id "
+                "      AND d.phase = 'manual_required' "
+                "      AND d.roster_revision IS NULL))))))) "
                 "ON CONFLICT ON CONSTRAINT page_delivery_one_try DO NOTHING "
                 "RETURNING attempt_id",
                 (attempt_id, slot, try_no, revision, client_ref, wire_name,
                  lease_token, LEASE, tenant_id, page_id, slot, try_no,
-                 slot, revision))
+                 slot, revision, APPEAL_KIND, revision, try_no, try_no))
             if cur.fetchone() is None:
                 closed_unwritten()
                 return  # answered, or another worker holds this try
