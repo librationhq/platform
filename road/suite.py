@@ -137,9 +137,8 @@ def deal(modules, weights, n):
 
 def _can_split_ladder(tree):
     """Only the qualified module can split. Let each worker import its tests in its own environment."""
-    path = os.path.join(tree, TESTS, HANDOFF + ".py")
     try:
-        with unittest_receipt.open_regular(path, "rb") as fh:
+        with unittest_receipt.open_regular_under(tree, (*TESTS.split("/"), HANDOFF + ".py"), "rb") as fh:
             return hashlib.file_digest(fh, "sha256").hexdigest() == HANDOFF_SHA256
     except OSError:
         return False  # let the ordinary unittest invocation report its original error
@@ -237,15 +236,27 @@ def run_group(tree, modules, worker=1, echo="", receipt_dir=None):
     with ExitStack() as resources:
         progress = active = None
         active_fd = None
+        pinned = None
+        receipt_leaf = None
+        receipt_identity = None
         if receipt_dir is not None:
-            receipt = receipt_dir / f"worker-{worker}.jsonl"
-            unittest_receipt.begin(receipt, worker, receipt_modules)
+            if isinstance(receipt_dir, unittest_receipt.PinnedDirectory):
+                pinned = receipt_dir
+            else:
+                pinned = resources.enter_context(unittest_receipt.pin_directory(receipt_dir))
+            receipt_leaf = f"worker-{worker}.jsonl"
+            receipt = pinned.path / receipt_leaf
+            receipt_identity = unittest_receipt.begin(
+                receipt_leaf, worker, receipt_modules, dir_fd=pinned.dir_fd,
+            )
             if echo is not None:
-                progress = resources.enter_context(unittest_receipt.open_regular(receipt, "rb"))
+                progress = resources.enter_context(unittest_receipt.open_regular(
+                    receipt_leaf, "rb", dir_fd=pinned.dir_fd, expected_identity=receipt_identity,
+                ))
                 if os.name == "posix":
                     # The worker receives its own anonymous file, outside the receipt manifest.
                     try:
-                        active = resources.enter_context(TemporaryFile(dir=receipt_dir.parent))
+                        active = resources.enter_context(TemporaryFile(dir=pinned.path.parent))
                     except OSError:
                         pass
             if active is not None:
@@ -284,7 +295,7 @@ def run_group(tree, modules, worker=1, echo="", receipt_dir=None):
         if progress is not None:
             for observed in unittest_receipt.log_lines(progress):
                 print(echo + observed, flush=True)
-        if receipt is not None:
+        if pinned is not None:
             report = (lambda line: print(echo + line, flush=True)) if echo is not None else None
             receipt_errors = []
 
@@ -294,9 +305,12 @@ def run_group(tree, modules, worker=1, echo="", receipt_dir=None):
                     report(line)
 
             ran = unittest_receipt.finish(
-                receipt, code, active=active,
+                receipt_leaf, code, active=active,
                 report_interruption=report if active is not None else None,
                 report_error=on_error,
+                dir_fd=pinned.dir_fd,
+                expected_identity=receipt_identity,
+                pinned_dir=pinned,
             )
             if receipt_errors:
                 code = code or 1
@@ -309,19 +323,21 @@ def cmd_run(tree, text, workers=1, receipt_dir=None):
     mine = [g for g in job_groups(discover(tree), read_weights(), k, n, workers, tree=tree) if g]
     if not mine:
         raise SystemExit(f"suite: job {k} of {n} is empty: more groups than modules")
-    if receipt_dir is not None:
-        receipt_dir = Path(receipt_dir).resolve()
-        lanes = [(w, [f"{PKG}.{_selection_module(m)}" for m in group]) for w, group in enumerate(mine, 1)]
-        unittest_receipt.prepare(receipt_dir, lanes, started_at)
-    for w, g in enumerate(mine, 1):
-        label = "selections" if LADDER in g or REMAINDER in g else "modules"
-        print(f"suite: job {k} of {n}, process {w} of {len(mine)}: {len(g)} {label}: {' '.join(g)}", flush=True)
-    started = time.monotonic()
-    with concurrent.futures.ThreadPoolExecutor(len(mine)) as pool:
-        done = list(pool.map(
-            lambda wg: run_group(tree, wg[1], worker=wg[0], echo=f"[{wg[0]}] ", receipt_dir=receipt_dir),
-            enumerate(mine, 1),
-        ))
+    with ExitStack() as resources:
+        pinned_receipts = None
+        if receipt_dir is not None:
+            receipt_path = Path(os.path.abspath(os.fspath(receipt_dir)))
+            lanes = [(w, [f"{PKG}.{_selection_module(m)}" for m in group]) for w, group in enumerate(mine, 1)]
+            pinned_receipts = resources.enter_context(unittest_receipt.prepare(receipt_path, lanes, started_at))
+        for w, g in enumerate(mine, 1):
+            label = "selections" if LADDER in g or REMAINDER in g else "modules"
+            print(f"suite: job {k} of {n}, process {w} of {len(mine)}: {len(g)} {label}: {' '.join(g)}", flush=True)
+        started = time.monotonic()
+        with concurrent.futures.ThreadPoolExecutor(len(mine)) as pool:
+            done = list(pool.map(
+                lambda wg: run_group(tree, wg[1], worker=wg[0], echo=f"[{wg[0]}] ", receipt_dir=pinned_receipts),
+                enumerate(mine, 1),
+            ))
     for g, (_code, _ran, per, _kept) in zip(mine, done):
         for m in g:
             print(f"{MARK}\t{m}\t{per[m][0]:.1f}\t{per[m][1]}")
@@ -339,7 +355,7 @@ def image(tree):
     reader = runpy.run_path(os.path.join(HERE, "runner", "guest-image", "database_image.py"))
     path = os.path.join(tree, TESTS, HELPER + ".py")
     try:
-        with unittest_receipt.open_regular(path, "rb") as fh:
+        with unittest_receipt.open_regular_under(tree, (*TESTS.split("/"), HELPER + ".py"), "rb") as fh:
             return reader["database_ref"](fh.read())
     except (OSError, ValueError) as exc:
         raise SystemExit(f"suite: {path}: {exc}") from None

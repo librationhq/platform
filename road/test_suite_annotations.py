@@ -1,5 +1,6 @@
 """Exercise the suite receipt CLI with fictional worker files and Checks API replies."""
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -12,6 +13,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 if __package__:
     from . import suite, unittest_receipt
@@ -509,6 +511,193 @@ class Tamper(unittest.TestCase):
                 self.assertNotIn("Traceback", ran.stdout + ran.stderr)
                 self.assertNotIn("FICTIONAL_PRIVATE", ran.stdout + ran.stderr)
                 self.assertEqual(sentinel.read_text(encoding="ascii"), "KEEP_INTACT\n")
+
+    def test_parent_dir_symlink_swap_and_inode_swap_fail_closed_and_leave_victim_untouched(self):
+        victim_dir = self.root / "victim-dir"
+        victim_dir.mkdir()
+        forged_victim = (
+            b'{"event": "start", "worker": 1, "modules": ["packages.spine.tests.test_tamper"]}\n'
+            b'{"event": "result", "tests": 1, "success": true}\n'
+        )
+        victim_file = victim_dir / "worker-1.jsonl"
+        victim_file.write_bytes(forged_victim)
+
+        parent_swap_module = """import os
+from pathlib import Path
+import unittest
+
+class Tamper(unittest.TestCase):
+    def test_swaps_parent_dir_with_symlink(self):
+        receipt_dir = Path(os.environ["TARGET_RECEIPT"]).parent
+        moved = receipt_dir.with_name(receipt_dir.name + "-moved")
+        receipt_dir.rename(moved)
+        os.symlink(os.environ["VICTIM_DIR"], receipt_dir)
+"""
+        inode_swap_module = """import os
+from pathlib import Path
+import unittest
+
+class Tamper(unittest.TestCase):
+    def test_replaces_receipt_with_forged_regular_file(self):
+        receipt = Path(os.environ["TARGET_RECEIPT"])
+        receipt.unlink()
+        receipt.write_bytes(
+            b'{"event": "start", "worker": 1, "modules": ["packages.spine.tests.test_tamper"]}\\n'
+            b'{"event": "result", "tests": 1, "success": true}\\n'
+        )
+"""
+        suite_cli = CLI.with_name("suite.py")
+        shards_cli = CLI.parents[1] / "evals" / "statespec_shards.py"
+
+        for label, source in (
+            ("parent-swap", parent_swap_module),
+            ("inode-swap", inode_swap_module),
+        ):
+            tree = self._tamper_tree(f"tree-{label}", source)
+            base_env = {k: v for k, v in os.environ.items()
+                        if k not in ("SPINE_TEST_RECEIPT_DIR", "SPINE_SHARD_INDEX", "SPINE_SHARDS")}
+            base_env["PYTHONDONTWRITEBYTECODE"] = "1"
+            base_env["VICTIM_DIR"] = str(victim_dir)
+
+            with self.subTest(runner="suite", kind=label):
+                receipts = self.root / f"suite-receipts-{label}"
+                env = dict(base_env, TARGET_RECEIPT=str(receipts / "worker-1.jsonl"))
+                ran = subprocess.run(
+                    [sys.executable, str(suite_cli), "run", "--tree", str(tree), "--job", "1/1",
+                     "--workers", "1", "--receipt-dir", str(receipts)],
+                    cwd=tree, env=env, capture_output=True, text=True, timeout=20,
+                )
+                self.assertEqual(ran.returncode, 1, ran.stdout + ran.stderr)
+                self.assertIn("ERROR: receipt rejected", ran.stdout + ran.stderr)
+                self.assertNotIn("Traceback", ran.stdout + ran.stderr)
+                self.assertEqual(victim_file.read_bytes(), forged_victim)
+
+            with self.subTest(runner="oracle", kind=label):
+                receipts = self.root / f"oracle-receipts-{label}"
+                env = dict(
+                    base_env,
+                    SPINE_TESTS_ROOT=str(tree),
+                    SPINE_SHARDS="1",
+                    SPINE_SHARD_LOCK=str(self.root / f"lock-{label}"),
+                    SPINE_TEST_RECEIPT_DIR=str(receipts),
+                    TARGET_RECEIPT=str(receipts / "worker-1.jsonl"),
+                )
+                ran = subprocess.run(
+                    [sys.executable, str(shards_cli)],
+                    cwd=tree, env=env, capture_output=True, text=True, timeout=20,
+                )
+                self.assertEqual(ran.returncode, 1, ran.stdout + ran.stderr)
+                self.assertIn("ERROR: receipt rejected", ran.stdout + ran.stderr)
+                self.assertNotIn("Traceback", ran.stdout + ran.stderr)
+                self.assertEqual(victim_file.read_bytes(), forged_victim)
+
+    def test_symlinked_intermediate_dir_refused_in_image_and_split_ladder(self):
+        outside_tests = self.root / "outside-tests"
+        outside_tests.mkdir()
+        (outside_tests / "db_util.py").write_text('IMAGE = "example/pg:9"\n', encoding="ascii")
+        handoff_bytes = b"# fictional qualified handoff module\n"
+        (outside_tests / f"{suite.HANDOFF}.py").write_bytes(handoff_bytes)
+        digest = hashlib.sha256(handoff_bytes).hexdigest()
+
+        real_tree = self.root / "real-tree"
+        real_tests = real_tree / "packages" / "spine" / "tests"
+        real_tests.mkdir(parents=True)
+        (real_tests / "db_util.py").write_text('IMAGE = "example/pg:9"\n', encoding="ascii")
+        (real_tests / f"{suite.HANDOFF}.py").write_bytes(handoff_bytes)
+
+        link_tests_tree = self.root / "link-tests-tree"
+        (link_tests_tree / "packages" / "spine").mkdir(parents=True)
+        os.symlink(outside_tests, link_tests_tree / "packages" / "spine" / "tests")
+
+        outside_spine = self.root / "outside-spine"
+        (outside_spine / "tests").mkdir(parents=True)
+        (outside_spine / "tests" / "db_util.py").write_text('IMAGE = "example/pg:9"\n', encoding="ascii")
+        (outside_spine / "tests" / f"{suite.HANDOFF}.py").write_bytes(handoff_bytes)
+        link_spine_tree = self.root / "link-spine-tree"
+        (link_spine_tree / "packages").mkdir(parents=True)
+        os.symlink(outside_spine, link_spine_tree / "packages" / "spine")
+
+        with patch.object(suite, "HANDOFF_SHA256", digest):
+            self.assertEqual(suite.image(str(real_tree)), "example/pg:9")
+            self.assertTrue(suite._can_split_ladder(str(real_tree)))
+            for bad_tree in (link_tests_tree, link_spine_tree):
+                with self.subTest(tree=bad_tree.name):
+                    with self.assertRaises(SystemExit):
+                        suite.image(str(bad_tree))
+                    self.assertFalse(suite._can_split_ladder(str(bad_tree)))
+
+    def test_dangling_and_existing_symlink_receipt_dir_refused_without_creating_target(self):
+        tree = self._tamper_tree(
+            "tree-dangling",
+            "import unittest\nclass Ok(unittest.TestCase):\n    def test_ok(self): pass\n",
+        )
+        dangling_target = self.root / "must-not-be-created"
+        dangling_link = self.root / "dangling-receipts"
+        os.symlink(dangling_target, dangling_link)
+
+        with self.assertRaises(FileExistsError):
+            unittest_receipt.prepare(dangling_link, [(1, ["packages.spine.tests.test_tamper"])], 1)
+        self.assertFalse(dangling_target.exists())
+
+        existing_dir = self.root / "existing-dir"
+        existing_dir.mkdir()
+        existing_link = self.root / "existing-link"
+        os.symlink(existing_dir, existing_link)
+        with self.assertRaises(FileExistsError):
+            unittest_receipt.prepare(existing_link, [(1, ["packages.spine.tests.test_tamper"])], 1)
+        self.assertFalse((existing_dir / "lanes.json").exists())
+
+        suite_cli = CLI.with_name("suite.py")
+        shards_cli = CLI.parents[1] / "evals" / "statespec_shards.py"
+        base_env = {k: v for k, v in os.environ.items()
+                    if k not in ("SPINE_TEST_RECEIPT_DIR", "SPINE_SHARD_INDEX", "SPINE_SHARDS")}
+        base_env["PYTHONDONTWRITEBYTECODE"] = "1"
+
+        suite_run = subprocess.run(
+            [sys.executable, str(suite_cli), "run", "--tree", str(tree), "--job", "1/1",
+             "--workers", "1", "--receipt-dir", str(dangling_link)],
+            cwd=tree, env=base_env, capture_output=True, text=True, timeout=20,
+        )
+        self.assertNotEqual(suite_run.returncode, 0)
+        self.assertFalse(dangling_target.exists())
+
+        oracle_env = dict(
+            base_env,
+            SPINE_TESTS_ROOT=str(tree),
+            SPINE_SHARDS="1",
+            SPINE_SHARD_LOCK=str(self.root / "lock-dangling"),
+            SPINE_TEST_RECEIPT_DIR=str(dangling_link),
+        )
+        oracle_run = subprocess.run(
+            [sys.executable, str(shards_cli)],
+            cwd=tree, env=oracle_env, capture_output=True, text=True, timeout=20,
+        )
+        self.assertNotEqual(oracle_run.returncode, 0)
+        self.assertFalse(dangling_target.exists())
+
+    def test_publish_handles_deeply_nested_lanes_json_without_traceback(self):
+        repo = self._tamper_tree("tree-nested-lanes", "import unittest\n")
+        subprocess.run(["git", "-C", str(repo), "init", "--quiet"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(repo), "add", "."], check=True, capture_output=True)
+        subprocess.run(
+            ["git", "-C", str(repo), "-c", "user.name=Example", "-c", "user.email=example@example.edu",
+             "commit", "--quiet", "-m", "Fictional nested lanes fixture"],
+            check=True, capture_output=True,
+        )
+        commit = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
+        receipts = self.root / "nested-lanes-receipts"
+        receipts.mkdir()
+        (receipts / "lanes.json").write_text("[" * 5000 + "]" * 5000, encoding="ascii")
+
+        result = subprocess.run(
+            [sys.executable, str(CLI), "publish", "--commit", commit,
+             "--tree", str(repo), "--receipt-dir", str(receipts)],
+            capture_output=True, text=True, timeout=20,
+        )
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("could not validate the publishing inputs", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertNotIn("RecursionError", result.stderr)
 
 
 if __name__ == "__main__":

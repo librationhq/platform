@@ -480,7 +480,7 @@ def main():
     if args.command == "publish":
         try:
             receipt, _ = collect(args.tree, args.receipt_dir, args.commit, args.lane)
-        except (OSError, subprocess.CalledProcessError, ValueError):
+        except (OSError, subprocess.CalledProcessError, ValueError, RecursionError):
             print("suite annotations: could not validate the publishing inputs", file=sys.stderr)
             return 2
         for line in publish(receipt):

@@ -9,7 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import attack_status, codeowners, decide, scan, suite, tier, weekly  # noqa: E402
-from test_suite_annotations import SuiteAnnotations  # noqa: E402,F401
+from test_suite_annotations import ReceiptHardening, SuiteAnnotations  # noqa: E402,F401
 
 _loader = importlib.machinery.SourceFileLoader("check_fast", os.path.join(HERE, "check-fast"))
 fast = importlib.util.module_from_spec(importlib.util.spec_from_loader("check_fast", _loader))

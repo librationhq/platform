@@ -24,7 +24,64 @@ _FAILURE_LABELS = {"assertion": "FAIL", "error": "ERROR", "unexpected_success": 
 _EVENTS = frozenset({"start", "module", "module_end", "failure", "result", "exit"})
 
 
-def open_regular(path, mode="rb"):
+def _require_leaf(name):
+    leaf = os.fspath(name)
+    if (not isinstance(leaf, str) or not leaf or leaf in (".", "..")
+            or "/" in leaf or (os.sep != "/" and os.sep in leaf)
+            or (os.altsep and os.altsep in leaf)):
+        raise ValueError(f"expected a basename leaf: {name!r}")
+    return leaf
+
+
+class PinnedDirectory:
+    """A receipt directory pinned by an open O_NOFOLLOW directory file descriptor."""
+
+    def __init__(self, path, dir_fd, identity):
+        self.path = Path(path)
+        self.dir_fd = dir_fd
+        self.identity = identity
+
+    def verify(self):
+        """Fail closed if the pinned path was renamed, removed, or swapped."""
+        if self.dir_fd is None:
+            raise OSError(errno.EBADF, "pinned directory is closed", os.fspath(self.path))
+        st = os.lstat(os.fspath(self.path))
+        if not stat.S_ISDIR(st.st_mode) or (st.st_dev, st.st_ino) != self.identity:
+            raise OSError(errno.ELOOP, "receipt directory changed or replaced", os.fspath(self.path))
+
+    def close(self):
+        if self.dir_fd is not None:
+            fd, self.dir_fd = self.dir_fd, None
+            os.close(fd)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+        return False
+
+
+def pin_directory(directory):
+    """Open an existing non-symlink directory and pin its (dir_fd, (st_dev, st_ino))."""
+    path = Path(os.path.abspath(os.fspath(directory)))
+    flags = (os.O_RDONLY
+             | getattr(os, "O_DIRECTORY", 0)
+             | getattr(os, "O_NOFOLLOW", 0))
+    dir_fd = os.open(os.fspath(path), flags)
+    try:
+        st = os.fstat(dir_fd)
+        if not stat.S_ISDIR(st.st_mode):
+            raise OSError(errno.ENOTDIR, "not a directory", os.fspath(path))
+        pinned = PinnedDirectory(path, dir_fd, (st.st_dev, st.st_ino))
+        pinned.verify()
+        return pinned
+    except BaseException:
+        os.close(dir_fd)
+        raise
+
+
+def open_regular(path, mode="rb", *, dir_fd=None, expected_identity=None):
     """Open an existing regular file without following symlinks or blocking on FIFOs."""
     flags_by_mode = {
         "rb": os.O_RDONLY,
@@ -33,20 +90,50 @@ def open_regular(path, mode="rb"):
     }
     if mode not in flags_by_mode:
         raise ValueError(f"unsupported mode: {mode!r}")
+    target = _require_leaf(path) if dir_fd is not None else os.fspath(path)
     flags = (flags_by_mode[mode]
              | getattr(os, "O_NOFOLLOW", 0)
              | getattr(os, "O_NONBLOCK", 0)
              | getattr(os, "O_BINARY", 0))
-    fd = os.open(os.fspath(path), flags)
+    fd = os.open(target, flags, dir_fd=dir_fd)
     try:
-        if not stat.S_ISREG(os.fstat(fd).st_mode):
-            raise OSError(errno.EINVAL, "not a regular file", os.fspath(path))
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            raise OSError(errno.EINVAL, "not a regular file", target)
+        if expected_identity is not None and (st.st_dev, st.st_ino) != expected_identity:
+            raise OSError(errno.EINVAL, "receipt file identity changed", target)
         if hasattr(os, "set_blocking"):
             os.set_blocking(fd, True)
     except BaseException:
         os.close(fd)
         raise
     return os.fdopen(fd, mode)
+
+
+def open_regular_under(root, rel_parts, mode="rb"):
+    """Open a regular file under root via component-wise O_NOFOLLOW dir_fd traversal."""
+    if isinstance(rel_parts, (str, bytes)):
+        raise TypeError("rel_parts must be a sequence of path components, not str/bytes")
+    parts = tuple(_require_leaf(part) for part in rel_parts)
+    if not parts:
+        raise ValueError("rel_parts must not be empty")
+    dir_flags = (os.O_RDONLY
+                 | getattr(os, "O_DIRECTORY", 0)
+                 | getattr(os, "O_NOFOLLOW", 0))
+    root_path = os.path.abspath(os.fspath(root))
+    current_fd = os.open(root_path, dir_flags)
+    try:
+        if not stat.S_ISDIR(os.fstat(current_fd).st_mode):
+            raise OSError(errno.ENOTDIR, "not a directory", root_path)
+        for part in parts[:-1]:
+            next_fd = os.open(part, dir_flags, dir_fd=current_fd)
+            prev_fd, current_fd = current_fd, next_fd
+            os.close(prev_fd)
+            if not stat.S_ISDIR(os.fstat(current_fd).st_mode):
+                raise OSError(errno.ENOTDIR, "not a directory", part)
+        return open_regular(parts[-1], mode, dir_fd=current_fd)
+    finally:
+        os.close(current_fd)
 
 
 def _parse_event(line):
@@ -172,21 +259,44 @@ def _assertion(tree, error):
 
 
 def prepare(directory, lanes, started_at):
-    directory.mkdir(mode=0o700)
-    plan = dict(started_at=started_at, lanes=[f"{worker}:" + ",".join(modules) for worker, modules in lanes])
-    pending = directory / "lanes.tmp"
-    with pending.open("x", encoding="ascii") as stream:
-        json.dump(plan, stream, ensure_ascii=True)
-    pending.rename(directory / "lanes.json")
+    path = Path(os.path.abspath(os.fspath(directory)))
+    if os.path.islink(os.fspath(path)):
+        raise FileExistsError(errno.EEXIST, "receipt directory is a symlink", os.fspath(path))
+    os.mkdir(os.fspath(path), 0o700)
+    pinned = pin_directory(path)
+    try:
+        plan = dict(started_at=started_at, lanes=[f"{worker}:" + ",".join(modules) for worker, modules in lanes])
+        flags = (os.O_WRONLY | os.O_CREAT | os.O_EXCL
+                 | getattr(os, "O_NOFOLLOW", 0)
+                 | getattr(os, "O_BINARY", 0))
+        fd = os.open("lanes.tmp", flags, 0o600, dir_fd=pinned.dir_fd)
+        with os.fdopen(fd, "w", encoding="ascii") as stream:
+            json.dump(plan, stream, ensure_ascii=True)
+        os.rename("lanes.tmp", "lanes.json", src_dir_fd=pinned.dir_fd, dst_dir_fd=pinned.dir_fd)
+        pinned.verify()
+    except BaseException:
+        pinned.close()
+        raise
+    return pinned
 
 
-def begin(path, worker, modules):
+def begin(path, worker, modules, *, dir_fd=None):
+    target = _require_leaf(path) if dir_fd is not None else os.fspath(path)
     flags = (os.O_WRONLY | os.O_CREAT | os.O_EXCL
              | getattr(os, "O_NOFOLLOW", 0)
              | getattr(os, "O_BINARY", 0))
-    fd = os.open(os.fspath(path), flags, 0o600)
+    fd = os.open(target, flags, 0o600, dir_fd=dir_fd)
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            raise OSError(errno.EINVAL, "not a regular file", target)
+        identity = (st.st_dev, st.st_ino)
+    except BaseException:
+        os.close(fd)
+        raise
     with os.fdopen(fd, "wb") as stream:
         _write(stream, "start", worker=worker, modules=[_name(module) for module in modules])
+    return identity
 
 
 def _active_case(active, offset, stopped):
@@ -204,12 +314,17 @@ def _active_case(active, offset, stopped):
     return _name(line[1 + len(prefix):-1].decode("utf-8", errors="replace"))
 
 
-def finish(path, code, *, active=None, report_interruption=None, report_error=None):
+def finish(path, code, *, active=None, report_interruption=None, report_error=None,
+           dir_fd=None, expected_identity=None, pinned_dir=None):
     """Append the exit, report any interrupted test, and return the observed count."""
     error_sink = report_interruption if report_error is None else report_error
     tests, active_test, stopped = 0, None, False
     try:
-        with open_regular(path, "r+b") as stream:
+        if pinned_dir is not None:
+            pinned_dir.verify()
+            if dir_fd is None:
+                dir_fd = pinned_dir.dir_fd
+        with open_regular(path, "r+b", dir_fd=dir_fd, expected_identity=expected_identity) as stream:
             complete = 0
             for line in stream:
                 if not line.endswith(b"\n"):
@@ -233,8 +348,10 @@ def finish(path, code, *, active=None, report_interruption=None, report_error=No
                         stopped = False
                     elif kind == "module_end":
                         stopped = True
+            if pinned_dir is not None:
+                pinned_dir.verify()
             _write(stream, "exit", code=code)
-    except OSError:
+    except (OSError, ValueError):
         if error_sink is not None:
             error_sink("ERROR: receipt rejected (not a regular file or unreadable)")
         return 0
@@ -246,9 +363,15 @@ def finish(path, code, *, active=None, report_interruption=None, report_error=No
     return tests
 
 
-def run(path, args, *, active=None, loader_base=unittest.TestLoader):
+def run(path, args, *, active=None, loader_base=unittest.TestLoader, dir_fd=None):
     tree = Path.cwd().resolve()
-    with open_regular(path, "ab") as stream:
+    if dir_fd is None:
+        resolved = Path(os.path.abspath(os.fspath(path)))
+        with pin_directory(resolved.parent) as pinned:
+            receipt_stream = open_regular(resolved.name, "ab", dir_fd=pinned.dir_fd)
+    else:
+        receipt_stream = open_regular(_require_leaf(path), "ab", dir_fd=dir_fd)
+    with receipt_stream as stream:
         def record(event, **fields):
             _write(stream, event, **fields)
 
