@@ -74,13 +74,16 @@ class AmbiguousWire:
 
     wire = "fake"
 
-    def __init__(self, *, held: bool = False):
+    def __init__(self, *, held: bool = False, on_send=None):
         self.held = held
+        self.on_send = on_send
         self.sent: list[tuple[str, str]] = []
         self.lookups: list[str] = []
 
     def send(self, *, endpoint: str, body: str, client_ref: str) -> str:
         self.sent.append((endpoint, client_ref))
+        if self.on_send is not None:
+            self.on_send(endpoint, client_ref)
         raise SendAmbiguous("transport dropped after handoff")
 
     def lookup(self, *, client_ref: str) -> str | None:
@@ -1440,6 +1443,105 @@ class WorkerTailFairness(_Harness):
         [delivery] = [d for d in self.store.deliveries.values() if d["notice_id"] == nid]
         self.assertEqual(delivery["state"], "dispatched", delivery)
         self.assertEqual(report.get("reconcile", {}).get("reconciled"), 1, report)
+
+    def test_mid_fanout_epoch_stale_in_pending_after_ambiguous_send_still_reconciles_on_same_beat(self):
+        """Finding P1-1 (R2): when `run_send` aborts mid-fan-out with `EpochStale`
+        after an earlier row already committed `outcome_ambiguous`, `_drive_pending`
+        records the notice under `refused` (not `dispatched`); post-dispatch
+        `reconcile_ambiguous` must STILL run and reconcile the earlier row on Beat 1."""
+        def freeze_after_first(_ep, _ref):
+            self.store.frozen = True
+
+        wire = AmbiguousWire(held=True, on_send=freeze_after_first)
+        nid, _, _ = self.store.add_approved_notice(
+            {"a0": {}, "a1": {}}, urgency="urgent", created_at=T0,
+        )
+        report = worker._dispatch(
+            self.store, tenant_id=TENANT, adapter=wire, claimant="w1",
+            send_clock=T0, budget=SendBudget(SEND_BUDGET_SECONDS, clock=VirtualClock()),
+        )
+        self.assertEqual(report["dispatched"], [], report)
+        self.assertEqual(len(report["refused"]), 1, report)
+        self.assertEqual(self.store.states_for(nid), {"a0": "dispatched", "a1": "queued"})
+        self.assertEqual(report.get("reconcile", {}).get("reconciled"), 1, report)
+
+    def test_mid_fanout_epoch_stale_in_stranded_resume_after_ambiguous_send_still_reconciles_on_same_beat(self):
+        """Finding P1-1 (R2): when `resume_send` aborts mid-fan-out with `EpochStale`
+        after an earlier row already committed `outcome_ambiguous`, `_resume_stranded`
+        increments `resumed["refused"]`; post-dispatch `reconcile_ambiguous` must
+        STILL run and reconcile the earlier row on Beat 1."""
+        def freeze_after_first(_ep, _ref):
+            self.store.frozen = True
+
+        wire = AmbiguousWire(held=True, on_send=freeze_after_first)
+        stranded_at = T0 - timedelta(seconds=worker.SEND_UNKNOWN_SECONDS + 5)
+        nid, _ = self.store.add_stranded_notice(
+            {"a0": {}, "a1": {}}, urgency="urgent", created_at=stranded_at,
+        )
+        report = worker._dispatch(
+            self.store, tenant_id=TENANT, adapter=wire, claimant="w1",
+            send_clock=T0, budget=SendBudget(SEND_BUDGET_SECONDS, clock=VirtualClock()),
+        )
+        self.assertEqual(report["resumed"], {"resumed": 0, "refused": 1}, report)
+        self.assertEqual(self.store.states_for(nid), {"a0": "dispatched", "a1": "queued"})
+        self.assertEqual(report.get("reconcile", {}).get("reconciled"), 1, report)
+
+    def test_release_deferred_newly_ambiguous_and_mid_loop_freeze_trigger_post_dispatch_reconcile(self):
+        """Finding P2-1 (R2): newly `outcome_ambiguous` rows from `release_deferred`
+        (whether the notice finishes cleanly or aborts mid-loop with `epoch_refused`)
+        must trigger post-dispatch `reconcile_ambiguous` on the same beat."""
+        wire = AmbiguousWire(held=True)
+        nid, _ = self.store.add_queued_notice({"r0": {}}, urgency="urgent", created_at=T0)
+
+        report = worker._dispatch(
+            self.store, tenant_id=TENANT, adapter=wire, claimant="w1",
+            send_clock=T0 + timedelta(minutes=1),
+            budget=SendBudget(SEND_BUDGET_SECONDS, clock=VirtualClock()),
+        )
+        self.assertEqual(self.store.states_for(nid), {"r0": "dispatched"})
+        self.assertEqual(report.get("reconcile", {}).get("reconciled"), 1, report)
+
+        # Mid-loop freeze inside `release_deferred` after row 1 went ambiguous:
+        def freeze_after_first(_ep, _ref):
+            self.store.frozen = True
+
+        wire_freeze = AmbiguousWire(held=True, on_send=freeze_after_first)
+        nid2, _ = self.store.add_queued_notice(
+            {"f0": {}, "f1": {}}, urgency="urgent", created_at=T0,
+        )
+        report2 = worker._dispatch(
+            self.store, tenant_id=TENANT, adapter=wire_freeze, claimant="w1",
+            send_clock=T0 + timedelta(minutes=2),
+            budget=SendBudget(SEND_BUDGET_SECONDS, clock=VirtualClock()),
+        )
+        self.assertTrue(
+            any(r.get("notice_id") == nid2 and "epoch_refused" in r for r in report2["released"]),
+            report2["released"],
+        )
+        self.assertEqual(self.store.states_for(nid2), {"f0": "dispatched", "f1": "queued"})
+        self.assertEqual(report2.get("reconcile", {}).get("reconciled"), 1, report2)
+
+    def test_merge_reconcile_preserves_both_errors_when_both_passes_fail(self):
+        """Finding P2-2 (R2): when both pre-release and post-dispatch reconcile
+        passes raise, `_merge_reconcile` preserves BOTH errors in `merged["error"]`."""
+        wire = AmbiguousWire(held=False)
+        self.store.add_approved_notice({"e0": {}}, urgency="urgent", created_at=T0)
+        both_err = iter([
+            RuntimeError("pre pass failed"),
+            RuntimeError("post pass failed"),
+        ])
+
+        def fail_both(*args, **kwargs):
+            raise next(both_err)
+
+        with mock.patch.object(worker, "reconcile_ambiguous", side_effect=fail_both):
+            report = worker._dispatch(
+                self.store, tenant_id=TENANT, adapter=wire, claimant="w1",
+                send_clock=T0, budget=SendBudget(SEND_BUDGET_SECONDS, clock=VirtualClock()),
+            )
+        err = report["reconcile"]["error"]
+        self.assertIn("RuntimeError: pre pass failed", err)
+        self.assertIn("RuntimeError: post pass failed", err)
 
 
 if __name__ == "__main__":

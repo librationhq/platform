@@ -1122,14 +1122,22 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
                             if p == band])
         _drive_stranded([nid for p, nid in stranded_items if p is None])
         _drive_pending([(p, oid, nid) for p, oid, nid in pending if p is None])
-    # POST-DISPATCH RECONCILE (#945 with AC-10): if `_drive_pending` or
-    # `_drive_stranded` created any newly `outcome_ambiguous` row on this
-    # beat, run a second `reconcile_ambiguous` pass so provider-held sends
-    # reconcile and waiting sends report on the same beat. Gated on newly
-    # ambiguous sends so beats with none never repeat provider lookups or
-    # double-count standing rows.
+    # POST-DISPATCH RECONCILE (#945 with AC-10): if any dispatch, resume, or
+    # release path created a newly `outcome_ambiguous` row — or aborted
+    # mid-fan-out (`refused`, `resumed["refused"]`, `resumed["error"]`, or
+    # `epoch_refused` in `released`) after an earlier row may already have
+    # committed `outcome_ambiguous` — run a second `reconcile_ambiguous` pass
+    # so provider-held sends reconcile and waiting sends report on the same
+    # beat. Gated so clean beats with no newly ambiguous sends or mid-fan-out
+    # aborts never repeat provider lookups or double-count standing rows.
     if (any(isinstance(d, dict) and d.get("ambiguous") for d in dispatched)
-            or stranded_ambiguous):
+            or stranded_ambiguous
+            or bool(refused)
+            or bool(resumed.get("refused"))
+            or "error" in resumed
+            or any(isinstance(r, dict)
+                   and (r.get("ambiguous") or "epoch_refused" in r)
+                   for r in released)):
         try:
             post_reconciled = reconcile_ambiguous(
                 conn, tenant_id=tenant_id, adapter=adapter,
