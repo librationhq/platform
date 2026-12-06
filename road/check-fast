@@ -101,8 +101,8 @@ def change(tree, base, history=None):
     start = against and _git(repo, "merge-base", against, "HEAD").stdout.decode().strip()
     if not start:
         raise RuntimeError("the change cannot be found: no base commit and no origin/main here")
-    tracked = _git(repo, "diff", "--no-ext-diff", "--no-textconv", "--name-status", "--no-renames", "-z",
-                   start, *(["HEAD"] if history else []))
+    tracked = _git(repo, "diff", "--no-ext-diff", "--no-textconv", "--ignore-submodules=dirty",
+                   "--name-status", "--no-renames", "-z", start, *(["HEAD"] if history else []))
     if tracked.returncode:
         raise RuntimeError("Git could not list the changed tracked files")
     tok = tracked.stdout.split(b"\0")
@@ -186,8 +186,8 @@ def link_targets(repo, start, history):
     """-> {changed path: its target's size in bytes, or None when it cannot be measured here} for each changed path git
     records as a symbolic link (mode 120000). Modes and object ids come from `git diff --raw`; a size from the object's
     header (`cat-file -s`), never its content, and nothing is fetched."""
-    raw = _git(repo, "diff", "--no-ext-diff", "--no-textconv", "--raw", "--no-renames", "-z", "--no-abbrev",
-               start, *(["HEAD"] if history else []))
+    raw = _git(repo, "diff", "--no-ext-diff", "--no-textconv", "--ignore-submodules=dirty",
+               "--raw", "--no-renames", "-z", "--no-abbrev", start, *(["HEAD"] if history else []))
     if raw.returncode:
         raise RuntimeError("Git could not list the changed modes")
     tok, out = raw.stdout.split(b"\0"), {}

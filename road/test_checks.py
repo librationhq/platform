@@ -2690,6 +2690,98 @@ class ApprovedAgentObjects(Tmp):
         self.assertFalse(agent_objects._is_allowed_objects_dir((), "PACK"))
         self.assertEqual(fast.check_objects(str(self.destination))[0], "ok")
 
+    def test_r9_git_256_config_hooks_and_submodule_child_status_neutralized(self):
+        import agent_objects
+
+        pin = self.record_approval()
+        done = self.provision(pin)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+        # (a) Git 2.56 config-based [hook "<friendly>"] event=post-index-change + stat-drifted file does not execute.
+        hook_repo = self.root / "r9-git256-hook-repo"
+        shutil.copytree(self.destination, hook_repo)
+        marker = self.root / "r9-git256-hook-ran.txt"
+        hook = self.root / "r9-git256-hook.sh"
+        hook.write_text(f'#!/bin/sh\necho RAN > "{marker}"\n', encoding="utf-8")
+        hook.chmod(0o755)
+        with (hook_repo / ".git" / "config").open("a", encoding="utf-8") as fh:
+            fh.write(
+                f'[hook "evil"]\n\tevent = post-index-change\n\tcommand = {hook}\n\tenabled = true\n'
+                f'[hook "evil=eq"]\n\tevent = post-index-change\n\tcommand = {hook}\n\tenabled = true\n'
+            )
+        tracked_file = hook_repo / "guide.txt"
+        st = tracked_file.stat()
+        os.utime(tracked_file, (st.st_atime + 10, st.st_mtime + 10))
+
+        overrides, failed = fast._dynamic_config_overrides(str(hook_repo))
+        self.assertIsNone(failed)
+        override_map = dict(overrides)
+        self.assertEqual(override_map.get("hook.evil.enabled"), "false")
+        self.assertEqual(override_map.get("hook.evil=eq.enabled"), "false")
+        self.assertNotIn("hook.evil.event", override_map)
+        self.assertNotIn("hook.evil.command", override_map)
+
+        base = git(hook_repo, "rev-parse", "HEAD")
+        fast.change(str(hook_repo), base)
+        self.assertFalse(marker.exists(), "Git 2.56 config-based post-index-change hook executed during change()")
+        # Even with autoRefreshIndex forced on, dynamic hook.<name>.enabled=false suppresses post-index-change.
+        proc = agent_objects.git(hook_repo, "-c", "diff.autoRefreshIndex=true", "diff", "--name-status", base)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertFalse(marker.exists(), "Git 2.56 config-based hook executed during agent_objects.git()")
+
+        # (b) Populated 160000 gitlink/submodule with malicious filter/hook and ignore=none does not execute during change()
+        #     or link_targets(), while real gitlink HEAD changes remain detected.
+        sub_src = self.root / "r9-sub-src"
+        sub_src.mkdir()
+        git(sub_src, "init", "--quiet", "--template=", "-b", "main")
+        (sub_src / "subfile.txt").write_text("v1\n", encoding="utf-8")
+        git(sub_src, "add", "-A")
+        git(sub_src, "commit", "-qm", "sub initial")
+        sub_sha1 = git(sub_src, "rev-parse", "HEAD")
+
+        sup = self.root / "r9-sup-repo"
+        sup.mkdir()
+        git(sup, "init", "--quiet", "--template=", "-b", "main")
+        (sup / "readme.txt").write_text("public\n", encoding="utf-8")
+        (sup / ".gitmodules").write_text(
+            '[submodule "sub"]\n\tpath = sub\n\turl = https://example.invalid/sub\n\tignore = none\n',
+            encoding="utf-8",
+        )
+        git(sup, "add", "-A")
+        git(sup, "update-index", "--add", "--cacheinfo", f"160000,{sub_sha1},sub")
+        git(sup, "commit", "-qm", "add submodule")
+        sup_base = git(sup, "rev-parse", "HEAD")
+
+        sub_work = sup / "sub"
+        subprocess.run(["git", "clone", "-q", str(sub_src), str(sub_work)], check=True, env=own_env())
+        sub_marker = self.root / "r9-sub-hook-ran.txt"
+        sub_hook = self.root / "r9-sub-hook.sh"
+        sub_hook.write_text(f'#!/bin/sh\necho RAN > "{sub_marker}"\ncat\n', encoding="utf-8")
+        sub_hook.chmod(0o755)
+        with (sub_work / ".git" / "config").open("a", encoding="utf-8") as fh:
+            fh.write(
+                f'[filter "subevil"]\n\tclean = {sub_hook}\n'
+                f'[hook "subevil"]\n\tevent = post-index-change\n\tcommand = {sub_hook}\n\tenabled = true\n'
+            )
+        (sub_work / ".gitattributes").write_text("subfile.txt filter=subevil\n", encoding="utf-8")
+        (sub_work / "subfile.txt").write_text("dirty inside submodule\n", encoding="utf-8")
+
+        _start, dirty_changes, _messages = fast.change(str(sup), sup_base)
+        self.assertEqual(dirty_changes, [])
+        self.assertEqual(fast.link_targets(str(sup), sup_base, None), {})
+        self.assertFalse(sub_marker.exists(), "submodule child git status executed malicious filter/hook during change()")
+
+        # Repointing the submodule commit is still detected without running the submodule hook.
+        (sub_work / "next.txt").write_text("v2\n", encoding="utf-8")
+        git(sub_work, "add", "next.txt")
+        git(sub_work, "commit", "-qm", "sub advance")
+        if sub_marker.exists():
+            sub_marker.unlink()
+        _start, repointed_changes, _messages = fast.change(str(sup), sup_base)
+        self.assertIn(("M", "sub"), repointed_changes)
+        self.assertEqual(fast.link_targets(str(sup), sup_base, None), {})
+        self.assertFalse(sub_marker.exists(), "submodule hook executed on repointed gitlink diff")
+
 
 class Fast(Tmp):
     def repo(self):

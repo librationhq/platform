@@ -47,6 +47,13 @@ SAFE_GIT_FLAGS = (
     "-c", "protocol.allow=never",
     "-c", "core.multiPackIndex=true",
     "-c", "submodule.recurse=false",
+    "-c", "diff.autoRefreshIndex=false",
+    "-c", "diff.ignoreSubmodules=dirty",
+    "-c", "status.submoduleSummary=false",
+    "-c", "hook.post-index-change.enabled=false",
+    "-c", "hook.post-checkout.enabled=false",
+    "-c", "hook.reference-transaction.enabled=false",
+    "-c", "hook.fsmonitor-watchman.enabled=false",
 )
 RECORD = "agent-object-approval.json"
 SETTING = "agentObjects.approvalSHA256"
@@ -134,6 +141,8 @@ def _dynamic_config_overrides(repo):
             add(b"credential." + subsection + b".helper", "")
         elif section == b"merge" and subsection is not None:
             add(b"merge." + subsection + b".driver", "")
+        elif section == b"hook" and subsection is not None:
+            add(b"hook." + subsection + b".enabled", "false")
         elif section == b"pager" and subsection is None:
             add(b"pager." + var, "false")
     return overrides, None
