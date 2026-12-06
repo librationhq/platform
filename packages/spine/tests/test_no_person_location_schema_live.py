@@ -83,9 +83,13 @@ def snapshot_live_catalog(cur) -> SchemaSnapshot:
         "           WHEN elem.oid IS NOT NULL THEN en.nspname || '.' || elem.typname "
         "           WHEN t.oid IS NOT NULL THEN tn.nspname || '.' || t.typname "
         "           ELSE NULL "
-        "       END "
+        "       END, "
+        "       ofn.nspname, "
+        "       oft.typname "
         "FROM pg_catalog.pg_class c "
         "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+        "LEFT JOIN pg_catalog.pg_type oft ON oft.oid = c.reloftype "
+        "LEFT JOIN pg_catalog.pg_namespace ofn ON ofn.oid = oft.typnamespace "
         "LEFT JOIN pg_catalog.pg_attribute a "
         "  ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped "
         "LEFT JOIN pg_catalog.pg_type t ON t.oid = a.atttypid "
@@ -97,9 +101,23 @@ def snapshot_live_catalog(cur) -> SchemaSnapshot:
         "  AND n.nspname !~ '^pg_(toast|temp)' "
         "ORDER BY n.nspname, c.relname, a.attnum NULLS FIRST"
     )
-    for schema, relname, relkind, attname, formatted_type, typname, qual_type in cur.fetchall():
+    for (
+        schema,
+        relname,
+        relkind,
+        attname,
+        formatted_type,
+        typname,
+        qual_type,
+        of_schema,
+        of_type,
+    ) in cur.fetchall():
         target = snap.views if relkind in ("v", "m") else snap.tables
         col_map = target.setdefault((schema, relname), {})
+        if of_schema == "intake_meta" and schema != "intake_meta" and of_type:
+            snap.intake_meta_table_types.add(
+                (schema, relname, f"OF {of_schema}.{of_type}")
+            )
         if attname is not None:
             if typname and normalize_type_name(typname) in FORBIDDEN_TYPES:
                 chosen_type = typname
@@ -108,6 +126,24 @@ def snapshot_live_catalog(cur) -> SchemaSnapshot:
             else:
                 chosen_type = formatted_type or ""
             col_map[attname] = chosen_type
+
+    # 2b. Table inheritance / partitioning crossing the `intake_meta` wall (`pg_inherits`)
+    cur.execute(
+        "SELECT cn.nspname, cc.relname, pn.nspname, pc.relname "
+        "FROM pg_catalog.pg_inherits inh "
+        "JOIN pg_catalog.pg_class cc ON cc.oid = inh.inhrelid "
+        "JOIN pg_catalog.pg_namespace cn ON cn.oid = cc.relnamespace "
+        "JOIN pg_catalog.pg_class pc ON pc.oid = inh.inhparent "
+        "JOIN pg_catalog.pg_namespace pn ON pn.oid = pc.relnamespace "
+        "WHERE pn.nspname = 'intake_meta' "
+        "  AND cn.nspname <> 'intake_meta' "
+        "  AND cn.nspname NOT IN ('pg_catalog', 'information_schema') "
+        "  AND cn.nspname !~ '^pg_(toast|temp)'"
+    )
+    for csc, ctbl, psc, ptbl in cur.fetchall():
+        snap.intake_meta_table_types.add(
+            (csc, ctbl, f"INHERITS/PARTITION OF {psc}.{ptbl}")
+        )
 
     # Cross-check with standard `information_schema.columns`
     cur.execute(
@@ -250,6 +286,14 @@ def snapshot_live_catalog(cur) -> SchemaSnapshot:
         "  WHERE d.classid = 'pg_catalog.pg_proc'::regclass "
         "    AND d.refclassid = 'pg_catalog.pg_type'::regclass "
         "    AND tn.nspname = 'intake_meta' "
+        "  UNION "
+        "  SELECT d.objid "
+        "  FROM pg_catalog.pg_depend d "
+        "  JOIN pg_catalog.pg_operator op ON op.oid = d.refobjid "
+        "  JOIN pg_catalog.pg_namespace opn ON opn.oid = op.oprnamespace "
+        "  WHERE d.classid = 'pg_catalog.pg_proc'::regclass "
+        "    AND d.refclassid = 'pg_catalog.pg_operator'::regclass "
+        "    AND opn.nspname = 'intake_meta' "
         "  UNION "
         "  SELECT e.src_oid "
         "  FROM proc_edges e "
@@ -506,6 +550,43 @@ def snapshot_live_catalog(cur) -> SchemaSnapshot:
     for vschema, vname in cur.fetchall():
         snap.view_intake_meta_refs.add((vschema, vname))
 
+    # 4b-src. Transitive source relations for every view & materialized view
+    #         (`pg_rewrite._RETURN -> pg_class`), catching person+place joins
+    #         even when projected columns use innocuous aliases (`AS a, AS b`).
+    cur.execute(
+        "WITH RECURSIVE direct_edges(view_oid, src_oid) AS ("
+        "  SELECT DISTINCT rw.ev_class, d.refobjid "
+        "  FROM pg_catalog.pg_rewrite rw "
+        "  JOIN pg_catalog.pg_class cv ON cv.oid = rw.ev_class "
+        "  JOIN pg_catalog.pg_namespace nv ON nv.oid = cv.relnamespace "
+        "  JOIN pg_catalog.pg_depend d "
+        "    ON d.classid = 'pg_catalog.pg_rewrite'::regclass "
+        "   AND d.objid = rw.oid "
+        "   AND d.refclassid = 'pg_catalog.pg_class'::regclass "
+        "   AND d.refobjid <> rw.ev_class "
+        "  WHERE rw.rulename = '_RETURN' "
+        "    AND cv.relkind IN ('v', 'm') "
+        "    AND nv.nspname NOT IN ('pg_catalog', 'information_schema') "
+        "    AND nv.nspname !~ '^pg_(toast|temp)'"
+        "), vdeps(view_oid, src_oid) AS ("
+        "  SELECT view_oid, src_oid FROM direct_edges "
+        "  UNION "
+        "  SELECT v.view_oid, e.src_oid "
+        "  FROM vdeps v "
+        "  JOIN direct_edges e ON e.view_oid = v.src_oid"
+        ") "
+        "SELECT DISTINCT nv.nspname, cv.relname, ns.nspname, cs.relname "
+        "FROM vdeps v "
+        "JOIN pg_catalog.pg_class cv ON cv.oid = v.view_oid "
+        "JOIN pg_catalog.pg_namespace nv ON nv.oid = cv.relnamespace "
+        "JOIN pg_catalog.pg_class cs ON cs.oid = v.src_oid "
+        "JOIN pg_catalog.pg_namespace ns ON ns.oid = cs.relnamespace "
+        "WHERE ns.nspname NOT IN ('pg_catalog', 'information_schema') "
+        "  AND ns.nspname !~ '^pg_(toast|temp)'"
+    )
+    for vsc, vname, ssc, sname in cur.fetchall():
+        snap.view_source_relations.setdefault((vsc, vname), set()).add((ssc, sname))
+
     # Textual cross-check AND JSONB expression audit over both `pg_views` AND `pg_matviews`
     for catalog_table, name_col in (
         ("pg_catalog.pg_views", "viewname"),
@@ -549,7 +630,8 @@ def snapshot_live_catalog(cur) -> SchemaSnapshot:
         "             AND ("
         "                 rn.nspname = 'intake_meta' "
         "                 OR rpn.nspname = 'intake_meta' "
-        "                 OR (d.refclassid = 'pg_catalog.pg_proc'::regclass AND d.refobjid = ANY(%s::oid[]))"
+        "                 OR (d.refclassid = 'pg_catalog.pg_proc'::regclass AND d.refobjid = ANY(%s::oid[])) "
+        "                 OR (d.refclassid = 'pg_catalog.pg_operator'::regclass AND d.refobjid = ANY(%s::oid[]))"
         "             )"
         "       ) "
         "FROM pg_catalog.pg_trigger tg "
@@ -560,7 +642,7 @@ def snapshot_live_catalog(cur) -> SchemaSnapshot:
         "WHERE NOT tg.tgisinternal "
         "  AND n.nspname NOT IN ('pg_catalog', 'information_schema') "
         "  AND n.nspname !~ '^pg_(toast|temp)'",
-        (bad_proc_oids,),
+        (bad_proc_oids, bad_oper_oids),
     )
     for rsc, rname, tgname, fn_sc, fn_oid, tgdef, dep_im in cur.fetchall():
         if tgdef:
@@ -599,7 +681,8 @@ def snapshot_live_catalog(cur) -> SchemaSnapshot:
         "             AND ("
         "                 rn.nspname = 'intake_meta' "
         "                 OR rpn.nspname = 'intake_meta' "
-        "                 OR (d.refclassid = 'pg_catalog.pg_proc'::regclass AND d.refobjid = ANY(%s::oid[]))"
+        "                 OR (d.refclassid = 'pg_catalog.pg_proc'::regclass AND d.refobjid = ANY(%s::oid[])) "
+        "                 OR (d.refclassid = 'pg_catalog.pg_operator'::regclass AND d.refobjid = ANY(%s::oid[]))"
         "             )"
         "       ) "
         "FROM pg_catalog.pg_rewrite rw "
@@ -608,7 +691,7 @@ def snapshot_live_catalog(cur) -> SchemaSnapshot:
         "WHERE rw.rulename <> '_RETURN' "
         "  AND n.nspname NOT IN ('pg_catalog', 'information_schema') "
         "  AND n.nspname !~ '^pg_(toast|temp)'",
-        (bad_proc_oids,),
+        (bad_proc_oids, bad_oper_oids),
     )
     for rsc, rname, rulename, ruledef, dep_im in cur.fetchall():
         if ruledef:
@@ -647,7 +730,8 @@ def snapshot_live_catalog(cur) -> SchemaSnapshot:
         "             AND ("
         "                 (n.nspname <> 'intake_meta' AND rn.nspname = 'intake_meta') "
         "                 OR rpn.nspname = 'intake_meta' "
-        "                 OR (d.refclassid = 'pg_catalog.pg_proc'::regclass AND d.refobjid = ANY(%s::oid[]))"
+        "                 OR (d.refclassid = 'pg_catalog.pg_proc'::regclass AND d.refobjid = ANY(%s::oid[])) "
+        "                 OR (d.refclassid = 'pg_catalog.pg_operator'::regclass AND d.refobjid = ANY(%s::oid[]))"
         "             )"
         "       ) "
         "FROM pg_catalog.pg_policy pol "
@@ -655,7 +739,7 @@ def snapshot_live_catalog(cur) -> SchemaSnapshot:
         "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
         "WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') "
         "  AND n.nspname !~ '^pg_(toast|temp)'",
-        (bad_proc_oids,),
+        (bad_proc_oids, bad_oper_oids),
     )
     for sc, tn, polname, polqual, polwithcheck, dep_im in cur.fetchall():
         for expr in (polqual, polwithcheck):
@@ -696,7 +780,8 @@ def snapshot_live_catalog(cur) -> SchemaSnapshot:
         "             AND ("
         "                 rn.nspname = 'intake_meta' "
         "                 OR rpn.nspname = 'intake_meta' "
-        "                 OR (dep.refclassid = 'pg_catalog.pg_proc'::regclass AND dep.refobjid = ANY(%s::oid[]))"
+        "                 OR (dep.refclassid = 'pg_catalog.pg_proc'::regclass AND dep.refobjid = ANY(%s::oid[])) "
+        "                 OR (dep.refclassid = 'pg_catalog.pg_operator'::regclass AND dep.refobjid = ANY(%s::oid[]))"
         "             )"
         "       ) "
         "FROM pg_catalog.pg_attrdef d "
@@ -708,7 +793,7 @@ def snapshot_live_catalog(cur) -> SchemaSnapshot:
         "  AND NOT a.attisdropped "
         "  AND n.nspname NOT IN ('pg_catalog', 'information_schema') "
         "  AND n.nspname !~ '^pg_(toast|temp)'",
-        (bad_proc_oids,),
+        (bad_proc_oids, bad_oper_oids),
     )
     for sc, tn, cn, expr, dep_im in cur.fetchall():
         if expr:
@@ -729,7 +814,8 @@ def snapshot_live_catalog(cur) -> SchemaSnapshot:
         "             AND dep.objid = con.oid "
         "             AND ("
         "                 rpn.nspname = 'intake_meta' "
-        "                 OR (dep.refclassid = 'pg_catalog.pg_proc'::regclass AND dep.refobjid = ANY(%s::oid[]))"
+        "                 OR (dep.refclassid = 'pg_catalog.pg_proc'::regclass AND dep.refobjid = ANY(%s::oid[])) "
+        "                 OR (dep.refclassid = 'pg_catalog.pg_operator'::regclass AND dep.refobjid = ANY(%s::oid[]))"
         "             )"
         "       ) "
         "FROM pg_catalog.pg_constraint con "
@@ -738,7 +824,7 @@ def snapshot_live_catalog(cur) -> SchemaSnapshot:
         "WHERE con.contype IN ('c', 'x') "
         "  AND n.nspname NOT IN ('pg_catalog', 'information_schema') "
         "  AND n.nspname !~ '^pg_(toast|temp)'",
-        (bad_proc_oids,),
+        (bad_proc_oids, bad_oper_oids),
     )
     for sc, tn, conname, condef, dep_im in cur.fetchall():
         if condef:
@@ -758,7 +844,8 @@ def snapshot_live_catalog(cur) -> SchemaSnapshot:
         "             AND dep.objid = t.oid "
         "             AND ("
         "                 rpn.nspname = 'intake_meta' "
-        "                 OR (dep.refclassid = 'pg_catalog.pg_proc'::regclass AND dep.refobjid = ANY(%s::oid[]))"
+        "                 OR (dep.refclassid = 'pg_catalog.pg_proc'::regclass AND dep.refobjid = ANY(%s::oid[])) "
+        "                 OR (dep.refclassid = 'pg_catalog.pg_operator'::regclass AND dep.refobjid = ANY(%s::oid[]))"
         "             )"
         "       ) "
         "FROM pg_catalog.pg_type t "
@@ -767,7 +854,7 @@ def snapshot_live_catalog(cur) -> SchemaSnapshot:
         "  AND t.typdefault IS NOT NULL "
         "  AND n.nspname NOT IN ('pg_catalog', 'information_schema') "
         "  AND n.nspname !~ '^pg_(toast|temp)'",
-        (bad_proc_oids,),
+        (bad_proc_oids, bad_oper_oids),
     )
     for sc, dname, ddef, dep_im in cur.fetchall():
         if ddef:
@@ -788,7 +875,8 @@ def snapshot_live_catalog(cur) -> SchemaSnapshot:
         "             AND dep.objid = con.oid "
         "             AND ("
         "                 rpn.nspname = 'intake_meta' "
-        "                 OR (dep.refclassid = 'pg_catalog.pg_proc'::regclass AND dep.refobjid = ANY(%s::oid[]))"
+        "                 OR (dep.refclassid = 'pg_catalog.pg_proc'::regclass AND dep.refobjid = ANY(%s::oid[])) "
+        "                 OR (dep.refclassid = 'pg_catalog.pg_operator'::regclass AND dep.refobjid = ANY(%s::oid[]))"
         "             )"
         "       ) "
         "FROM pg_catalog.pg_constraint con "
@@ -797,7 +885,7 @@ def snapshot_live_catalog(cur) -> SchemaSnapshot:
         "WHERE con.contype = 'c' "
         "  AND n.nspname NOT IN ('pg_catalog', 'information_schema') "
         "  AND n.nspname !~ '^pg_(toast|temp)'",
-        (bad_proc_oids,),
+        (bad_proc_oids, bad_oper_oids),
     )
     for sc, dname, conname, condef, dep_im in cur.fetchall():
         if condef:
@@ -821,7 +909,8 @@ def snapshot_live_catalog(cur) -> SchemaSnapshot:
         "             AND dep.objid = ix.indexrelid "
         "             AND ("
         "                 rpn.nspname = 'intake_meta' "
-        "                 OR (dep.refclassid = 'pg_catalog.pg_proc'::regclass AND dep.refobjid = ANY(%s::oid[]))"
+        "                 OR (dep.refclassid = 'pg_catalog.pg_proc'::regclass AND dep.refobjid = ANY(%s::oid[])) "
+        "                 OR (dep.refclassid = 'pg_catalog.pg_operator'::regclass AND dep.refobjid = ANY(%s::oid[]))"
         "             )"
         "       ) "
         "FROM pg_catalog.pg_index ix "
@@ -831,7 +920,7 @@ def snapshot_live_catalog(cur) -> SchemaSnapshot:
         "WHERE (ix.indexprs IS NOT NULL OR ix.indpred IS NOT NULL) "
         "  AND n.nspname NOT IN ('pg_catalog', 'information_schema') "
         "  AND n.nspname !~ '^pg_(toast|temp)'",
-        (bad_proc_oids,),
+        (bad_proc_oids, bad_oper_oids),
     )
     for sc, tn, iname, indexdef, indexprs, indpred, dep_im in cur.fetchall():
         if indexprs:
@@ -891,14 +980,15 @@ def snapshot_live_catalog(cur) -> SchemaSnapshot:
         "             AND ("
         "                 (n.nspname <> 'intake_meta' AND rn.nspname = 'intake_meta') "
         "                 OR rpn.nspname = 'intake_meta' "
-        "                 OR (d.refclassid = 'pg_catalog.pg_proc'::regclass AND d.refobjid = ANY(%s::oid[]))"
+        "                 OR (d.refclassid = 'pg_catalog.pg_proc'::regclass AND d.refobjid = ANY(%s::oid[])) "
+        "                 OR (d.refclassid = 'pg_catalog.pg_operator'::regclass AND d.refobjid = ANY(%s::oid[]))"
         "             )"
         "       ) "
         "FROM pg_catalog.pg_statistic_ext st "
         "JOIN pg_catalog.pg_namespace n ON n.oid = st.stxnamespace "
         "WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') "
         "  AND n.nspname !~ '^pg_(toast|temp)'",
-        (bad_proc_oids,),
+        (bad_proc_oids, bad_oper_oids),
     )
     for sc, stxname, stxdef, stxexprs, dep_im in cur.fetchall():
         if stxexprs:
@@ -1474,6 +1564,74 @@ class NoPersonLocationInLiveSchema(unittest.TestCase):
                     "FROM spine.stat_probe",
                 ),
                 "[B-jsonb-ddl]",
+            ),
+            # ── Pre-Final-R3 Attacker R3-FINDING-1..4 live PG18 witnesses ──
+            (
+                "r3_operator_in_intake_meta_check",
+                (
+                    "CREATE FUNCTION intake_meta.op_chk(jsonb, text) RETURNS boolean "
+                    "LANGUAGE sql IMMUTABLE AS $$ SELECT true $$",
+                    "CREATE OPERATOR intake_meta.==> ("
+                    "FUNCTION = intake_meta.op_chk, LEFTARG = jsonb, RIGHTARG = text)",
+                    "ALTER TABLE spine.reports ADD CONSTRAINT c_im_op "
+                    "CHECK (provenance OPERATOR(intake_meta.==>) 'ok')",
+                ),
+                "[D-intake-meta-expr]",
+            ),
+            (
+                "r3_view_joining_person_and_place_innocuous_aliases",
+                (
+                    "CREATE VIEW spine.v_innocuous_join AS "
+                    "SELECT o.operator_id AS a, n.node_id AS b "
+                    "FROM spine.operators o CROSS JOIN spine.graph_nodes n "
+                    "WHERE o.tenant_id = spine.current_tenant() "
+                    "  AND n.tenant_id = spine.current_tenant()",
+                ),
+                "[C-person-place-view]",
+            ),
+            (
+                "r3_jsonpath_vars_check",
+                (
+                    "ALTER TABLE spine.reports ADD CONSTRAINT c_jp_vars "
+                    "CHECK (jsonb_path_exists(provenance, "
+                    "'$.keyvalue() ? (@.key == $k)', '{\"k\": \"latitude\"}'::jsonb))",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            (
+                "r3_sqljson_passing_check",
+                (
+                    "ALTER TABLE spine.reports ADD CONSTRAINT c_sj_pass "
+                    "CHECK (JSON_EXISTS(provenance, "
+                    "'$.keyvalue() ? (@.key == $k)' PASSING 'longitude'::text AS k))",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            (
+                "r3_jsonb_delete_array_check",
+                (
+                    "ALTER TABLE spine.reports ADD CONSTRAINT c_del_arr "
+                    "CHECK (jsonb_delete_array(provenance, ARRAY['latitude'::text]) IS NOT NULL)",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            (
+                "r3_lateral_jsonb_each_text_view",
+                (
+                    "CREATE VIEW spine.v_each_key AS "
+                    "SELECT r.report_id AS id_a, e.value AS val_a "
+                    "FROM spine.reports r, LATERAL jsonb_each_text(r.provenance) AS e(key, value) "
+                    "WHERE r.tenant_id = spine.current_tenant() AND e.key = 'latitude'",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            (
+                "r3_create_table_of_intake_meta_type",
+                (
+                    "CREATE TYPE intake_meta.custom_meta AS (tag text)",
+                    "CREATE TABLE spine.of_im OF intake_meta.custom_meta",
+                ),
+                "[D-intake-meta-type]",
             ),
         )
         try:

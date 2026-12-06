@@ -969,10 +969,58 @@ def _collect_array_string_elements(
     return [], start_idx
 
 
+def _walk_json_string_values(obj: object) -> list[str]:
+    """Recursively collect string VALUES inside a JSON object/array (used for
+    `jsonb_path_*` `vars` arguments like `'{"k": "latitude"}'::jsonb`)."""
+    vals: list[str] = []
+    if isinstance(obj, str):
+        vals.append(obj)
+    elif isinstance(obj, dict):
+        for v in obj.values():
+            vals.extend(_walk_json_string_values(v))
+    elif isinstance(obj, list):
+        for item in obj:
+            vals.extend(_walk_json_string_values(item))
+    return vals
+
+
+def _extract_vars_string_values(arg_toks: list[tuple[str, str]]) -> list[str]:
+    """Extract string values from a `jsonb_path_*` 3rd `vars` argument or a
+    SQL/JSON `PASSING` expression (handles JSON literals, `jsonb_build_object`,
+    `JSON_OBJECT`, and plain string literals)."""
+    out: list[str] = []
+    for k, v in arg_toks:
+        if k in ("string", "dollar_str"):
+            s = v.lstrip()
+            if s.startswith(("{", "[")):
+                try:
+                    parsed = json.loads(v)
+                except ValueError:
+                    out.append(v)
+                else:
+                    out.extend(_walk_json_string_values(parsed))
+            else:
+                out.append(v)
+    return out
+
+
+def _extract_hstore_keys(raw: str) -> list[str]:
+    """Extract keys from a PostgreSQL hstore literal (`'latitude => 0.0, "lon" => "1"'`)."""
+    keys: list[str] = []
+    for m in re.finditer(
+        r'(?:"([^"\\]*(?:\\.[^"\\]*)*)"|([^,\s=>"]+))\s*=>',
+        raw,
+    ):
+        key = m.group(1) if m.group(1) is not None else m.group(2)
+        if key:
+            keys.append(key.replace('\\"', '"'))
+    return keys
+
+
 def _extract_jsonpath_keys(path_str: str) -> list[str]:
     """Extract object member keys from a PostgreSQL SQL/JSON path expression
     (e.g. `$.gps.latitude`, `$."Last_Seen_Location"`, `$.** ? (@.client_ip != null)`,
-    `$.keyvalue() ? (@.key == "latitude")`)."""
+    `$.keyvalue() ? (@."key" == "latitude")`, `((@."key") == "latitude")`)."""
     keys: list[str] = []
     # `.ident` or `."quoted_ident"` (ignoring method calls followed by `(`)
     for m in re.finditer(
@@ -987,10 +1035,12 @@ def _extract_jsonpath_keys(path_str: str) -> list[str]:
         key = m.group(1) if m.group(1) is not None else m.group(2)
         if key:
             keys.append(key)
-    # `.keyvalue()` filter predicates: `@.key == "latitude"`, `"latitude" == @.key`
+    # `.keyvalue()` filter predicates (handles PG18 canonical deparsing `@."key"`,
+    # extra parens `((@."key") == "latitude")`, and reversed `"latitude" == @."key"`)
+    kv_lhs = r'\(*\s*@\s*\.\s*(?:"key"|key)\s*\)*'
+    kv_val = r'(?:"([^"\\]*(?:\\.[^"\\]*)*)"|\'([^\']*)\')'
     for m in re.finditer(
-        r'@\s*\.\s*key\s*(?:==|!=|<>|like_regex|starts\s+with)\s*'
-        r'(?:"([^"\\]*(?:\\.[^"\\]*)*)"|\'([^\']*)\')',
+        rf'{kv_lhs}\s*(?:==|!=|<>|like_regex|starts\s+with)\s*\(*\s*{kv_val}',
         path_str,
         flags=re.IGNORECASE,
     ):
@@ -998,7 +1048,7 @@ def _extract_jsonpath_keys(path_str: str) -> list[str]:
         if key:
             keys.append(key.replace('\\"', '"'))
     for m in re.finditer(
-        r'(?:"([^"\\]*(?:\\.[^"\\]*)*)"|\'([^\']*)\')\s*(?:==|!=|<>)\s*@\s*\.\s*key\b',
+        rf'{kv_val}\s*\)*\s*(?:==|!=|<>)\s*{kv_lhs}',
         path_str,
         flags=re.IGNORECASE,
     ):
@@ -1056,7 +1106,8 @@ def _extract_keys_from_tokens(toks: list[tuple[str, str]]) -> list[str]:
     while i < n:
         kind, val = toks[i]
 
-        # 1. Any JSON object OR array string literal (single-quoted or dollar-quoted)
+        # 1. Any JSON object OR array string literal (single-quoted or dollar-quoted),
+        #    plus PostgreSQL `hstore` literals (`'latitude => 0.0'::hstore`)
         if kind in ("string", "dollar_str"):
             stripped = val.lstrip()
             if stripped.startswith(("{", "[")):
@@ -1066,6 +1117,24 @@ def _extract_keys_from_tokens(toks: list[tuple[str, str]]) -> list[str]:
                     pass
                 else:
                     found.extend(_walk_json_keys(parsed))
+            elif "=>" in val:
+                # Check if immediately cast to `[schema.]hstore` (e.g. `'latitude => 0.0'::hstore`)
+                if i + 2 < n and toks[i + 1] == ("op", "::"):
+                    t_end = i + 2
+                    if (
+                        t_end + 2 < n
+                        and toks[t_end][0] in ("ident", "qident")
+                        and toks[t_end + 1] == ("punct", ".")
+                    ):
+                        t_end += 2
+                    if (_tok_name(toks[t_end]) or "").lower() == "hstore":
+                        found.extend(_extract_hstore_keys(val))
+                elif (
+                    i + 2 < n
+                    and _tok_upper(toks[i + 1]) == "AS"
+                    and (_tok_name(toks[i + 2]) or "").lower() == "hstore"
+                ):
+                    found.extend(_extract_hstore_keys(val))
 
         # 1b. PG14+ JSONB subscripting: `expr['key']`, `(expr)['key'::text]`, `expr['a']['b']`
         if (
@@ -1168,6 +1237,7 @@ def _extract_keys_from_tokens(toks: list[tuple[str, str]]) -> list[str]:
                 "jsonb_set_lax",
                 "jsonb_insert",
                 "jsonb_delete",
+                "jsonb_delete_array",
                 "jsonb_delete_path",
                 "jsonb_path_exists",
                 "jsonb_path_exists_tz",
@@ -1187,6 +1257,7 @@ def _extract_keys_from_tokens(toks: list[tuple[str, str]]) -> list[str]:
                 "jsonb_to_recordset",
                 "json_to_record",
                 "json_to_recordset",
+                "hstore",
             ):
                 j = _skip_parens(toks, i + 1)
                 inner = toks[i + 2:j - 1]
@@ -1265,6 +1336,7 @@ def _extract_keys_from_tokens(toks: list[tuple[str, str]]) -> list[str]:
                     "jsonb_set",
                     "jsonb_set_lax",
                     "jsonb_insert",
+                    "jsonb_delete_array",
                     "jsonb_delete_path",
                 ) and len(args) >= 2:
                     elems, _ = _collect_array_string_elements(args[1], 0)
@@ -1280,23 +1352,44 @@ def _extract_keys_from_tokens(toks: list[tuple[str, str]]) -> list[str]:
                     "jsonb_path_query_array_tz",
                     "jsonb_path_query_first",
                     "jsonb_path_query_first_tz",
-                    "json_exists",
-                    "json_value",
-                    "json_query",
                 ) and len(args) >= 2:
                     sval = _leading_string(args[1])
                     if sval is not None:
                         found.extend(_extract_jsonpath_keys(sval))
-                elif fn == "json_table":
+                    # 3rd `vars` JSONB argument binds `$var` values inside JSONPath
+                    if len(args) >= 3:
+                        found.extend(_extract_vars_string_values(args[2]))
+                elif fn in ("json_exists", "json_value", "json_query", "json_table"):
                     if len(args) >= 2:
                         sval = _leading_string(args[1])
                         if sval is not None:
                             found.extend(_extract_jsonpath_keys(sval))
-                    # Scan `COLUMNS (...)` and explicit `PATH '...'` clauses
+                    # Scan `PASSING <expr> AS <ident>`, `COLUMNS (...)`, and `PATH '...'`
+                    pass_stop = frozenset({
+                        "RETURNING", "COLUMNS", "ON", "DEFAULT", "ERROR", "EMPTY",
+                        "TRUE", "FALSE", "UNKNOWN", "WRAPPER", "QUOTES", "KEEP", "OMIT",
+                    })
                     k = 0
                     while k < len(inner):
+                        uk = _tok_upper(inner[k])
+                        if uk == "PASSING":
+                            k += 1
+                            pass_end = k
+                            pd = 0
+                            while pass_end < len(inner):
+                                if inner[pass_end] == ("punct", "("):
+                                    pd += 1
+                                elif inner[pass_end] == ("punct", ")"):
+                                    pd = max(0, pd - 1)
+                                elif pd == 0 and _tok_upper(inner[pass_end]) in pass_stop:
+                                    break
+                                pass_end += 1
+                            found.extend(_extract_vars_string_values(inner[k:pass_end]))
+                            k = pass_end
+                            continue
                         if (
-                            _tok_upper(inner[k]) == "COLUMNS"
+                            fn == "json_table"
+                            and uk == "COLUMNS"
                             and k + 1 < len(inner)
                             and inner[k + 1] == ("punct", "(")
                         ):
@@ -1306,13 +1399,28 @@ def _extract_keys_from_tokens(toks: list[tuple[str, str]]) -> list[str]:
                             )
                             k = end_c
                             continue
-                        if _tok_upper(inner[k]) == "PATH" and k + 1 < len(inner):
+                        if fn == "json_table" and uk == "PATH" and k + 1 < len(inner):
                             p_str, nxt = _leading_string_at(inner, k + 1)
                             if p_str:
                                 found.extend(_extract_jsonpath_keys(p_str))
                                 k = nxt
                                 continue
                         k += 1
+                elif fn == "hstore":
+                    if len(args) == 2:
+                        s0 = _leading_string(args[0])
+                        if s0 is not None:
+                            found.append(s0)
+                        else:
+                            elems, _ = _collect_array_string_elements(args[0], 0)
+                            found.extend(elems)
+                    elif len(args) == 1:
+                        s0 = _leading_string(args[0])
+                        if s0 is not None:
+                            found.extend(_extract_hstore_keys(s0))
+                        else:
+                            elems, _ = _collect_array_string_elements(args[0], 0)
+                            found.extend(elems[0::2])
                 elif fn in (
                     "jsonb_to_record",
                     "jsonb_to_recordset",
@@ -1337,6 +1445,48 @@ def _extract_keys_from_tokens(toks: list[tuple[str, str]]) -> list[str]:
                 continue
 
         i += 1
+
+    # 5. If expression invokes `jsonb_each[_text]` / `json_each[_text]` /
+    #    `jsonb_object_keys` / `json_object_keys`, extract string literals
+    #    compared via `=` / `!=` / `<>` / `LIKE` / `IN (...)` / `ANY(...)`.
+    has_key_iter = any(
+        toks[idx][0] in ("ident", "qident")
+        and idx + 1 < n
+        and toks[idx + 1] == ("punct", "(")
+        and toks[idx][1].lower() in (
+            "jsonb_each",
+            "jsonb_each_text",
+            "json_each",
+            "json_each_text",
+            "jsonb_object_keys",
+            "json_object_keys",
+        )
+        for idx in range(n)
+    )
+    if has_key_iter:
+        k = 0
+        while k < n:
+            tk = toks[k]
+            uk = _tok_upper(tk)
+            if (tk[0] == "op" and tk[1] in ("=", "!=", "<>", "~", "~*")) or uk in ("LIKE", "ILIKE"):
+                if k + 1 < n:
+                    sval, _ = _leading_string_at(toks, k + 1)
+                    if sval is not None:
+                        found.append(sval)
+                if k > 0 and toks[k - 1][0] in ("string", "dollar_str"):
+                    found.append(toks[k - 1][1])
+            elif uk == "IN" and k + 1 < n and toks[k + 1] == ("punct", "("):
+                end_in = _skip_parens(toks, k + 1)
+                for part in _split_top_level_commas(toks[k + 2:end_in - 1]):
+                    sval = _leading_string(part)
+                    if sval is not None:
+                        found.append(sval)
+            elif uk in ("ANY", "SOME") and k + 1 < n and toks[k + 1] == ("punct", "("):
+                end_a = _skip_parens(toks, k + 1)
+                elems, _ = _collect_array_string_elements(toks[k + 2:end_a - 1], 0)
+                found.extend(elems)
+            k += 1
+
     return found
 
 
@@ -1359,8 +1509,15 @@ class SchemaSnapshot:
     tables: dict[tuple[str, str], dict[str, str]] = field(default_factory=dict)
     # (schema, view) -> {col_name: type_or_empty}
     views: dict[tuple[str, str], dict[str, str]] = field(default_factory=dict)
+    # (schema, view) -> transitive set of source (schema, rel) relations read by the view
+    view_source_relations: dict[tuple[str, str], set[tuple[str, str]]] = field(
+        default_factory=dict
+    )
     # (schema, view) referencing sequestered `intake_meta` (directly or via func)
     view_intake_meta_refs: set[tuple[str, str]] = field(default_factory=set)
+    # (schema, table, detail) tables outside `intake_meta` typed OF / LIKE / INHERITS /
+    # PARTITION OF an `intake_meta` type or table
+    intake_meta_table_types: set[tuple[str, str, str]] = field(default_factory=set)
     # (schema, func_name) outside `intake_meta` referencing `intake_meta`
     # (includes functions, procedures, aggregates, and window functions)
     intake_meta_functions: set[tuple[str, str]] = field(default_factory=set)
@@ -1673,6 +1830,32 @@ def finalize_snapshot(snap: SchemaSnapshot) -> None:
             ):
                 snap.view_intake_meta_refs.add((vsc, vname))
 
+    # 4. Flag any non-`intake_meta` table inheriting/partitioning an `intake_meta` parent
+    for (csc, ctbl), parents in snap._table_parents.items():
+        if csc == "intake_meta" or (csc, ctbl) not in snap.tables:
+            continue
+        for psc, ptbl in parents:
+            if psc == "intake_meta":
+                snap.intake_meta_table_types.add(
+                    (csc, ctbl, f"INHERITS/PARTITION OF {psc}.{ptbl}")
+                )
+
+    # 5. Transitive closure over view source relations (view -> view -> table)
+    if snap.view_source_relations:
+        changed = True
+        while changed:
+            changed = False
+            for vkey, srcs in list(snap.view_source_relations.items()):
+                added: set[tuple[str, str]] = set()
+                for skey in srcs:
+                    if skey in snap.view_source_relations and skey != vkey:
+                        for tkey in snap.view_source_relations[skey]:
+                            if tkey not in srcs and tkey != vkey:
+                                added.add(tkey)
+                if added:
+                    srcs.update(added)
+                    changed = True
+
 
 def audit_schema(
     snap: SchemaSnapshot,
@@ -1885,6 +2068,27 @@ def audit_schema(
     for (sc, vname), cols in sorted(snap.views.items()):
         _audit_relation("view", sc, vname, cols)
 
+    # ── Invariant C: Views / matviews joining person + place tables under any aliases ──
+    for (vsc, vname), srcs in sorted(snap.view_source_relations.items()):
+        if (vsc, vname) not in snap.views:
+            continue
+        person_srcs = sorted(s for s in srcs if table_is_person.get(s, False))
+        place_srcs = sorted(s for s in srcs if table_is_place.get(s, False))
+        if person_srcs and place_srcs:
+            # Skip benign projection of a single allowlisted table alone (e.g. `SELECT id FROM spine.memberships`);
+            # exposing both person and place columns from it is already caught by `_audit_relation("view", ...)`.
+            if any(
+                p != l or p not in ALLOWED_PERSON_PLACE_COLUMNS
+                for p in person_srcs
+                for l in place_srcs
+            ):
+                p_lbl = [f"{s}.{t}" for s, t in person_srcs]
+                l_lbl = [f"{s}.{t}" for s, t in place_srcs]
+                violations.append(
+                    f"[C-person-place-view] view {vsc}.{vname} joins person "
+                    f"relation(s) {p_lbl} with place relation(s) {l_lbl}"
+                )
+
     # ── Cross-table Foreign Key audit (Invariant C & Invariant D) ────────────
     for src_sc, src_tbl, conname, dst_sc, dst_tbl, src_cols in sorted(snap.foreign_keys):
         # [D-intake-meta-fk]: no FK may cross the `intake_meta` boundary
@@ -2003,6 +2207,11 @@ def audit_schema(
         violations.append(
             f"[D-intake-meta-expr] {where}: DDL expression references "
             "sequestered schema `intake_meta`"
+        )
+    for sc, tname, detail in sorted(snap.intake_meta_table_types):
+        violations.append(
+            f"[D-intake-meta-type] table {sc}.{tname} ({detail}) "
+            "depends on sequestered schema `intake_meta`"
         )
 
     return sorted(set(violations))
@@ -3016,13 +3225,240 @@ def _extract_single_branch_ordered_cols(
         inferred_type = _infer_expr_type(expr_slice, aliases, snap, default_schema)
         if alias:
             ordered_cols.append((alias, inferred_type))
-        elif item[-1][0] in ("ident", "qident"):
+        elif item[-1][0] in ("ident", "qident") and _tok_upper(item[-1]) not in _IMPLICIT_ALIAS_BLOCKLIST:
             cname = _tok_name(item[-1])
             if cname:
                 ordered_cols.append((cname, inferred_type))
         else:
-            ordered_cols.append(("", inferred_type))
+            synth_name = ""
+            if (
+                len(expr_slice) >= 2
+                and expr_slice[0][0] in ("ident", "qident")
+                and expr_slice[1] == ("punct", "(")
+            ):
+                synth_name = (_tok_name(expr_slice[0]) or "").lower()
+            elif (
+                len(expr_slice) >= 4
+                and expr_slice[0][0] in ("ident", "qident")
+                and expr_slice[1] == ("punct", ".")
+                and expr_slice[2][0] in ("ident", "qident")
+                and expr_slice[3] == ("punct", "(")
+            ):
+                synth_name = (_tok_name(expr_slice[2]) or "").lower()
+            elif inferred_type:
+                synth_name = f"__expr_{len(ordered_cols) + 1}"
+            if synth_name and any(prev_n == synth_name for prev_n, _ in ordered_cols):
+                synth_name = f"{synth_name}_{len(ordered_cols) + 1}"
+            ordered_cols.append((synth_name, inferred_type))
     return ordered_cols
+
+
+def _collect_query_source_relations(
+    query_toks: list[tuple[str, str]],
+    *,
+    snap: SchemaSnapshot,
+    search_path: list[str],
+    cte_names: set[str] | None = None,
+) -> set[tuple[str, str]]:
+    """Collect all `(schema, rel)` source tables/views referenced by a SQL query
+    (CTEs, FROM/JOIN/comma-joins, TABLE shorthand, set operations, and nested
+    scalar/EXISTS/FROM subqueries), skipping CTE names and function calls."""
+    sources: set[tuple[str, str]] = set()
+    local_ctes: set[str] = set(cte_names) if cte_names else set()
+    default_schema = _default_schema(search_path)
+
+    def _resolve_rel(sc: str, rel: str, was_qualified: bool) -> tuple[str, str]:
+        if was_qualified:
+            return (sc, rel)
+        for cand_sc in search_path:
+            if (cand_sc, rel) in snap.tables or (cand_sc, rel) in snap.views:
+                return (cand_sc, rel)
+        return (sc, rel)
+
+    i = 0
+    n = len(query_toks)
+    # 1. Leading WITH [RECURSIVE] CTEs
+    if i < n and _tok_upper(query_toks[i]) == "WITH":
+        i += 1
+        if i < n and _tok_upper(query_toks[i]) == "RECURSIVE":
+            i += 1
+        while i < n:
+            if query_toks[i][0] not in ("ident", "qident"):
+                break
+            cte_name = _tok_name(query_toks[i]) or ""
+            if cte_name:
+                local_ctes.add(cte_name)
+            i += 1
+            if i < n and query_toks[i] == ("punct", "("):
+                i = _skip_parens(query_toks, i)
+            if i < n and _tok_upper(query_toks[i]) == "AS":
+                i += 1
+            while i < n and _tok_upper(query_toks[i]) in ("NOT", "MATERIALIZED"):
+                i += 1
+            if i < n and query_toks[i] == ("punct", "("):
+                end_b = _skip_parens(query_toks, i)
+                sources.update(
+                    _collect_query_source_relations(
+                        query_toks[i + 1:end_b - 1],
+                        snap=snap,
+                        search_path=search_path,
+                        cte_names=local_ctes,
+                    )
+                )
+                i = end_b
+            if i < n and query_toks[i] == ("punct", ","):
+                i += 1
+                continue
+            break
+
+    stop_words = {
+        "WHERE", "GROUP", "HAVING", "WINDOW", "ORDER", "LIMIT", "OFFSET",
+        "FETCH", "FOR", "UNION", "INTERSECT", "EXCEPT",
+    }
+    join_words = {
+        "JOIN", "INNER", "LEFT", "RIGHT", "FULL", "CROSS", "NATURAL",
+        "OUTER", "LATERAL", "ONLY",
+    }
+    alias_stop = stop_words | join_words | {
+        "ON", "USING", "AS", "SET", "VALUES", "SELECT", "WHERE", "FROM",
+        "TABLESAMPLE", "WITH",
+    }
+
+    saw_select = False
+    in_from = False
+    while i < n:
+        t = query_toks[i]
+        u = _tok_upper(t)
+
+        if t == ("punct", "("):
+            end_p = _skip_parens(query_toks, i)
+            inner = query_toks[i + 1:end_p - 1]
+            if inner:
+                first_u = _tok_upper(inner[0])
+                if in_from and first_u not in ("SELECT", "WITH", "TABLE", "VALUES"):
+                    # Parenthesized join expression e.g. `FROM (a JOIN b ON ...)`
+                    sources.update(
+                        _collect_query_source_relations(
+                            [("ident", "SELECT"), ("ident", "FROM")] + inner,
+                            snap=snap,
+                            search_path=search_path,
+                            cte_names=local_ctes,
+                        )
+                    )
+                else:
+                    sources.update(
+                        _collect_query_source_relations(
+                            inner,
+                            snap=snap,
+                            search_path=search_path,
+                            cte_names=local_ctes,
+                        )
+                    )
+            i = end_p
+            if in_from:
+                if i < n and _tok_upper(query_toks[i]) == "AS":
+                    i += 2
+                elif i < n and query_toks[i][0] in ("ident", "qident") and _tok_upper(query_toks[i]) not in alias_stop:
+                    i += 1
+                if i < n and query_toks[i] == ("punct", "("):
+                    i = _skip_parens(query_toks, i)
+            continue
+
+        if u == "SELECT":
+            saw_select = True
+            in_from = False
+            i += 1
+            continue
+
+        if u == "TABLE" and not saw_select and not in_from:
+            i += 1
+            if i < n and _tok_upper(query_toks[i]) == "ONLY":
+                i += 1
+            if i < n and query_toks[i][0] in ("ident", "qident"):
+                sc, rel, nxt = _parse_qualified(query_toks, i, default_schema=default_schema)
+                was_q = nxt > i + 1
+                if not (not was_q and rel in local_ctes):
+                    sources.add(_resolve_rel(sc, rel, was_q))
+                i = nxt
+            continue
+
+        if saw_select and not in_from and u == "FROM":
+            in_from = True
+            i += 1
+            continue
+
+        if in_from:
+            if u in stop_words:
+                in_from = False
+                if u in ("UNION", "INTERSECT", "EXCEPT"):
+                    saw_select = False
+                i += 1
+                continue
+            if u in join_words or t == ("punct", ","):
+                i += 1
+                continue
+            if u in ("ON", "USING"):
+                i += 1
+                while i < n:
+                    if query_toks[i] == ("punct", "("):
+                        end_p = _skip_parens(query_toks, i)
+                        sources.update(
+                            _collect_query_source_relations(
+                                query_toks[i + 1:end_p - 1],
+                                snap=snap,
+                                search_path=search_path,
+                                cte_names=local_ctes,
+                            )
+                        )
+                        i = end_p
+                        continue
+                    ui = _tok_upper(query_toks[i])
+                    if ui in join_words or ui in stop_words or query_toks[i] == ("punct", ","):
+                        break
+                    i += 1
+                continue
+            if t[0] in ("ident", "qident"):
+                sc, rel, nxt = _parse_qualified(query_toks, i, default_schema=default_schema)
+                was_q = nxt > i + 1
+                if nxt < n and query_toks[nxt] == ("punct", "("):
+                    # Table-returning function call (e.g. `jsonb_each_text(...)`, `unnest(...)`)
+                    end_f = _skip_parens(query_toks, nxt)
+                    sources.update(
+                        _collect_query_source_relations(
+                            query_toks[nxt + 1:end_f - 1],
+                            snap=snap,
+                            search_path=search_path,
+                            cte_names=local_ctes,
+                        )
+                    )
+                    i = end_f
+                    if i + 1 < n and _tok_upper(query_toks[i]) == "WITH" and _tok_upper(query_toks[i + 1]) == "ORDINALITY":
+                        i += 2
+                else:
+                    if not (not was_q and rel in local_ctes):
+                        sources.add(_resolve_rel(sc, rel, was_q))
+                    i = nxt
+                    if i < n and _tok_upper(query_toks[i]) == "TABLESAMPLE":
+                        i += 2
+                        if i < n and query_toks[i] == ("punct", "("):
+                            i = _skip_parens(query_toks, i)
+                # Skip optional `[AS] alias [(col_aliases)]`
+                if i < n and _tok_upper(query_toks[i]) == "AS":
+                    i += 1
+                    if i < n and query_toks[i][0] in ("ident", "qident"):
+                        i += 1
+                elif i < n and query_toks[i][0] in ("ident", "qident") and _tok_upper(query_toks[i]) not in alias_stop:
+                    i += 1
+                if i < n and query_toks[i] == ("punct", "("):
+                    i = _skip_parens(query_toks, i)
+                continue
+
+        if u in ("UNION", "INTERSECT", "EXCEPT"):
+            saw_select = False
+            in_from = False
+        i += 1
+
+    return sources
 
 
 def _extract_view_columns(
@@ -3172,12 +3608,12 @@ def _statement_references_intake_meta(
         return True
     n = len(toks)
     for idx in range(n):
-        # 1. Qualified `intake_meta.<obj>`
+        # 1. Qualified `intake_meta.<obj>` (including `OPERATOR(intake_meta.==>)`)
         if (
             idx + 2 < n
             and (_tok_name(toks[idx]) or "").lower() == "intake_meta"
             and toks[idx + 1] == ("punct", ".")
-            and toks[idx + 2][0] in ("ident", "qident")
+            and toks[idx + 2][0] in ("ident", "qident", "op")
         ):
             return True
         # 2. Unqualified `intake_meta` table name when `intake_meta` is in search_path
@@ -3828,6 +4264,13 @@ def _apply_statements(
                         )
                         if (ty_sc, ty_name) in snap.custom_types:
                             cols.update(snap.custom_types[(ty_sc, ty_name)][2])
+                        if schema != "intake_meta" and (
+                            ty_sc == "intake_meta"
+                            or _resolve_type_traits(f"{ty_sc}.{ty_name}", schema, snap)[4]
+                        ):
+                            snap.intake_meta_table_types.add(
+                                (schema, tname, f"OF {ty_sc}.{ty_name}")
+                            )
 
                 # Handle `CREATE TABLE p PARTITION OF <parent> [(col WITH OPTIONS ...)] ...`
                 if (
@@ -3840,6 +4283,10 @@ def _apply_statements(
                         psc, pt, i = _parse_qualified(stmt, i, default_schema=def_sc)
                         cols.update(snap.tables.get((psc, pt), {}))
                         snap._table_parents.setdefault((schema, tname), set()).add((psc, pt))
+                        if schema != "intake_meta" and psc == "intake_meta":
+                            snap.intake_meta_table_types.add(
+                                (schema, tname, f"PARTITION OF {psc}.{pt}")
+                            )
 
                 # Check for CTAS: `CREATE TABLE t [(cols)] [USING ...] [WITH (...)] AS <query>`
                 ctas_as_idx = _find_ctas_as_index(stmt, i)
@@ -3881,6 +4328,10 @@ def _apply_statements(
                                 item, 1, default_schema=def_sc
                             )
                             cols.update(snap.tables.get((lsc, lt), {}))
+                            if schema != "intake_meta" and lsc == "intake_meta":
+                                snap.intake_meta_table_types.add(
+                                    (schema, tname, f"LIKE {lsc}.{lt}")
+                                )
                             continue
                         if first_u in _TABLE_CONSTRAINT_STARTS:
                             rendered = _render_tokens(item)
@@ -3957,6 +4408,10 @@ def _apply_statements(
                                     snap._table_parents.setdefault(
                                         (schema, tname), set()
                                     ).add((psc, pt))
+                                    if schema != "intake_meta" and psc == "intake_meta":
+                                        snap.intake_meta_table_types.add(
+                                            (schema, tname, f"INHERITS {psc}.{pt}")
+                                        )
                             break
 
             elif kind == "VIEW":
@@ -3985,6 +4440,9 @@ def _apply_statements(
                 query_toks = stmt[i + 1:] if i < len(stmt) else []
                 snap.views[(schema, vname)] = _extract_view_columns(
                     explicit_cols, query_toks, snap=snap, default_schema=def_sc
+                )
+                snap.view_source_relations[(schema, vname)] = _collect_query_source_relations(
+                    query_toks, snap=snap, search_path=list(active_sp)
                 )
                 snap._view_registry[(schema, vname)] = (query_toks, list(active_sp))
                 if query_toks:
@@ -4694,11 +5152,19 @@ def _apply_statements(
                             new_t = _tok_name(act[2])
                             if new_t and (schema, tname) in snap.tables:
                                 snap.tables[(schema, new_t)] = snap.tables.pop((schema, tname))
+                                snap.intake_meta_table_types = {
+                                    (schema, new_t, d) if (s == schema and t == tname) else (s, t, d)
+                                    for (s, t, d) in snap.intake_meta_table_types
+                                }
                                 tname = new_t
                     elif a0 == "SET" and len(act) >= 3 and _tok_upper(act[1]) == "SCHEMA":
                         new_sc = _tok_name(act[2]) or ""
                         if new_sc and (schema, tname) in snap.tables:
                             snap.tables[(new_sc, tname)] = snap.tables.pop((schema, tname))
+                            snap.intake_meta_table_types = {
+                                (new_sc, tname, d) if (s == schema and t == tname) else (s, t, d)
+                                for (s, t, d) in snap.intake_meta_table_types
+                            }
                             schema = new_sc
                     elif a0 == "INHERIT" and len(act) >= 2:
                         psc, pt, _ = _parse_qualified(act, 1, default_schema=def_sc)
@@ -4706,6 +5172,10 @@ def _apply_statements(
                             snap.tables.get((psc, pt), {})
                         )
                         snap._table_parents.setdefault((schema, tname), set()).add((psc, pt))
+                        if schema != "intake_meta" and psc == "intake_meta":
+                            snap.intake_meta_table_types.add(
+                                (schema, tname, f"INHERIT {psc}.{pt}")
+                            )
                     elif a0 == "NO" and len(act) >= 3 and _tok_upper(act[1]) == "INHERIT":
                         psc, pt, _ = _parse_qualified(act, 2, default_schema=def_sc)
                         snap._table_parents.get((schema, tname), set()).discard((psc, pt))
@@ -4813,6 +5283,8 @@ def _apply_statements(
                         new_v = _tok_name(act[2])
                         if new_v and (schema, vname) in snap.views:
                             snap.views[(schema, new_v)] = snap.views.pop((schema, vname))
+                            if (schema, vname) in snap.view_source_relations:
+                                snap.view_source_relations[(schema, new_v)] = snap.view_source_relations.pop((schema, vname))
                             if (schema, vname) in snap._view_registry:
                                 snap._view_registry[(schema, new_v)] = snap._view_registry.pop((schema, vname))
                             if (schema, vname) in snap.view_intake_meta_refs:
@@ -4822,6 +5294,8 @@ def _apply_statements(
                     new_sc = _tok_name(act[2]) or ""
                     if new_sc and (schema, vname) in snap.views:
                         snap.views[(new_sc, vname)] = snap.views.pop((schema, vname))
+                        if (schema, vname) in snap.view_source_relations:
+                            snap.view_source_relations[(new_sc, vname)] = snap.view_source_relations.pop((schema, vname))
                         if (schema, vname) in snap._view_registry:
                             snap._view_registry[(new_sc, vname)] = snap._view_registry.pop((schema, vname))
                         if (schema, vname) in snap.view_intake_meta_refs:
@@ -4931,12 +5405,16 @@ def _apply_statements(
                 sc, tn, _ = _parse_qualified(stmt, i, default_schema=def_sc)
                 snap.tables.pop((sc, tn), None)
                 snap._table_parents.pop((sc, tn), None)
+                snap.intake_meta_table_types = {
+                    e for e in snap.intake_meta_table_types if not (e[0] == sc and e[1] == tn)
+                }
                 snap.foreign_keys = {
                     fk for fk in snap.foreign_keys if not (fk[0] == sc and fk[1] == tn)
                 }
             elif kind == "VIEW":
                 sc, vn, _ = _parse_qualified(stmt, i, default_schema=def_sc)
                 snap.views.pop((sc, vn), None)
+                snap.view_source_relations.pop((sc, vn), None)
                 snap._view_registry.pop((sc, vn), None)
                 snap.view_intake_meta_refs.discard((sc, vn))
             elif kind == "EXTENSION":
@@ -6326,6 +6804,111 @@ class NoPersonLocationSelfTest(unittest.TestCase):
             "CHECK (provenance OPERATOR(pg_catalog.->>) 'latitude' IS NOT NULL);"
         )
         self.assertTrue(any("[B-jsonb-ddl]" in h and "latitude" in h for h in op_check), op_check)
+
+    def test_attacker_r3_all_seven_findings(self) -> None:
+        """Pre-Final-R3 live PG18 deparse + Attacker R3-FINDING-1..6 witnesses."""
+        # 0. PG18 canonical deparsed JSONPath `.keyvalue()` (`@."key"`, extra parens)
+        for label, expr in (
+            ("pg18_quoted_key", '$.keyvalue()?(@."key" == "latitude")'),
+            ("pg18_paren_key", '$.keyvalue()?((@."key") == "latitude")'),
+            ("pg18_rev_key", '$.keyvalue()?("longitude" == (@."key"))'),
+        ):
+            with self.subTest(pg18_keyvalue=label):
+                hits = self._audit_with_planted(
+                    f"ALTER TABLE spine.reports ADD CONSTRAINT c_{label} "
+                    f"CHECK ((provenance @? '{expr}'::jsonpath));"
+                )
+                self.assertTrue(any("[B-jsonb-ddl]" in h for h in hits), f"{label}: {hits}")
+
+        # R3-FINDING-1: OPERATOR(intake_meta.==>)
+        op_im = self._audit_with_planted(
+            "CREATE FUNCTION intake_meta.meta_of(uuid) RETURNS jsonb LANGUAGE sql AS $$ SELECT '{}'::jsonb $$;\n"
+            "CREATE OPERATOR intake_meta.==> (FUNCTION = intake_meta.meta_of, RIGHTARG = uuid);\n"
+            "ALTER TABLE spine.reports ADD CONSTRAINT c_op_im "
+            "CHECK ((OPERATOR(intake_meta.==>) report_id) IS NOT NULL);"
+        )
+        self.assertTrue(any("[D-intake-meta-expr]" in h for h in op_im), op_im)
+
+        # R3-FINDING-2: View joining person table + place table under innocuous aliases
+        v_join = self._audit_with_planted(
+            "CREATE VIEW spine.v_innocuous_join AS "
+            "SELECT o.operator_id AS a, g.node_id AS b "
+            "FROM spine.operators o JOIN spine.graph_nodes g ON o.tenant_id = g.tenant_id "
+            "WHERE o.tenant_id = spine.current_tenant();"
+        )
+        self.assertTrue(any("[C-person-place-view]" in h and "v_innocuous_join" in h for h in v_join), v_join)
+
+        # R3-FINDING-3: JSONPath vars, SQL/JSON PASSING, jsonb_delete_array, jsonb_each / jsonb_object_keys
+        for label, sql, expected in (
+            (
+                "jsonpath_vars_literal",
+                "ALTER TABLE spine.reports ADD CONSTRAINT c_vars "
+                "CHECK (jsonb_path_exists(provenance, '$.keyvalue()?(@.\"key\" == $k)', '{\"k\": \"latitude\"}'::jsonb));",
+                "latitude",
+            ),
+            (
+                "jsonpath_vars_build_obj",
+                "ALTER TABLE spine.reports ADD CONSTRAINT c_vars2 "
+                "CHECK (jsonb_path_exists_tz(provenance, '$.keyvalue()?(@.\"key\" == $k)', jsonb_build_object('k', 'longitude')));",
+                "longitude",
+            ),
+            (
+                "sqljson_passing",
+                "ALTER TABLE spine.reports ADD CONSTRAINT c_pass "
+                "CHECK (JSON_EXISTS(provenance, '$.keyvalue()?(@.\"key\" == $k)' PASSING 'client_ip'::text AS k));",
+                "client_ip",
+            ),
+            (
+                "jsonb_delete_array",
+                "ALTER TABLE spine.reports ADD CONSTRAINT c_dela "
+                "CHECK (jsonb_delete_array(provenance, ARRAY['latitude', 'x']) IS NOT NULL);",
+                "latitude",
+            ),
+            (
+                "jsonb_each_text_view",
+                "CREATE VIEW spine.v_each AS SELECT r.card_id, e.value AS v "
+                "FROM spine.reports r, LATERAL jsonb_each_text(r.provenance) e "
+                "WHERE r.tenant_id = spine.current_tenant() AND e.key = 'latitude';",
+                "latitude",
+            ),
+            (
+                "jsonb_object_keys_view",
+                "CREATE VIEW spine.v_keys AS SELECT r.card_id "
+                "FROM spine.reports r "
+                "WHERE r.tenant_id = spine.current_tenant() "
+                "AND EXISTS (SELECT 1 FROM jsonb_object_keys(r.provenance) k WHERE k IN ('longitude', 'other'));",
+                "longitude",
+            ),
+        ):
+            with self.subTest(r3_f3=label):
+                hits = self._audit_with_planted(sql)
+                self.assertTrue(
+                    any("[B-jsonb-ddl]" in h and expected in h for h in hits),
+                    f"{label}: expected {expected!r} in {hits}",
+                )
+
+        # R3-FINDING-4: CREATE TABLE ... OF intake_meta.<type> and LIKE intake_meta.<tbl>
+        of_im = self._audit_with_planted(
+            "CREATE TYPE intake_meta.custom_meta AS (tag text);\n"
+            "CREATE TABLE spine.of_im OF intake_meta.custom_meta;"
+        )
+        self.assertTrue(any("[D-intake-meta-type]" in h and "of_im" in h for h in of_im), of_im)
+        like_im = self._audit_with_planted(
+            "CREATE TABLE spine.like_im (LIKE intake_meta.content_keys);"
+        )
+        self.assertTrue(any("[D-intake-meta-type]" in h and "like_im" in h for h in like_im), like_im)
+
+        # R3-FINDING-5: Unaliased COALESCE(NULL::point, NULL::point) in view
+        v_coal = self._audit_with_planted(
+            "CREATE VIEW spine.v_coal_anon AS SELECT COALESCE(NULL::point, NULL::point);"
+        )
+        self.assertTrue(any("[A-col-type]" in h and "point" in h for h in v_coal), v_coal)
+
+        # R3-FINDING-6: hstore literal default / CHECK
+        hs_hits = self._audit_with_planted(
+            "ALTER TABLE spine.reports ADD COLUMN hs text DEFAULT ('latitude => 0.0'::hstore)::text;"
+        )
+        self.assertTrue(any("[B-jsonb-ddl]" in h and "latitude" in h for h in hs_hits), hs_hits)
 
 
 if __name__ == "__main__":
