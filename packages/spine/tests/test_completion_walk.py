@@ -313,31 +313,75 @@ def page_words(html):
     return reader.texts
 
 
-class _VisibleText(HTMLParser):
-    """All visible text a served page renders outside title/style/script."""
+class _RefusedPage(HTMLParser):
+    """Everything the one refused page carries: its `<title>` text(s), all
+    visible text outside `<title>`, and any forbidden element, comment, or
+    attribute that could carry leaked status."""
+
+    ALLOWED_ATTRS = {
+        "html": {"lang"},
+        "meta": {"charset", "name", "content"},
+        "body": {"style"},
+    }
+    VIEWPORT = "width=device-width,initial-scale=1"
 
     def __init__(self):
         super().__init__()
-        self._skip, self.parts = 0, []
+        self._in_title = 0
+        self._title_buf = None
+        self.titles = []
+        self.parts = []
+        self.forbidden = []
 
     def handle_starttag(self, tag, attrs):
-        if tag in ("title", "style", "script"):
-            self._skip += 1
+        if tag in ("script", "style"):
+            self.forbidden.append(f"<{tag}> element")
+        if tag == "title":
+            self._in_title += 1
+            self._title_buf = []
+        allowed = self.ALLOWED_ATTRS.get(tag, frozenset())
+        attr_map = dict(attrs)
+        for name, _val in attrs:
+            if name not in allowed:
+                self.forbidden.append(f"attribute {tag}[{name}]")
+        if tag == "meta" and "content" in attr_map:
+            if (attr_map.get("name") != "viewport"
+                    or attr_map["content"] != self.VIEWPORT):
+                self.forbidden.append(
+                    f"unexpected meta content {attr_map!r}")
 
     def handle_endtag(self, tag):
-        if tag in ("title", "style", "script") and self._skip:
-            self._skip -= 1
+        if tag == "title":
+            if self._in_title:
+                self._in_title -= 1
+                if self._title_buf is not None:
+                    self.titles.append(
+                        " ".join(" ".join(self._title_buf).split()))
+                    self._title_buf = None
+            else:
+                self.forbidden.append("unmatched </title>")
 
     def handle_data(self, data):
-        if not self._skip and data.strip():
+        if self._in_title:
+            if self._title_buf is not None:
+                self._title_buf.append(data)
+        elif data.strip():
             self.parts.append(" ".join(data.split()))
 
+    def handle_comment(self, data):
+        self.forbidden.append("HTML comment")
 
-def visible_words(html):
-    reader = _VisibleText()
+    def close(self):
+        super().close()
+        if self._in_title:
+            self.forbidden.append("unclosed <title>")
+
+
+def parse_refused_page(html):
+    reader = _RefusedPage()
     reader.feed(html)
     reader.close()
-    return " ".join(reader.parts)
+    return reader
 
 
 def _chain(exc):
@@ -1113,6 +1157,9 @@ class CompletionWalk(unittest.TestCase):
             self.assertNotIn(case.SMS_QUEUED, reply,
                              f"{act} answered admitted with a queued reply: "
                              f"{body}")
+            self.assertIn(delta_reports, (0, 1),
+                          f"{act} answered admitted and filed "
+                          f"{delta_reports} report(s): {body}")
             self.assertEqual(delta_queued, 0,
                              f"{act} answered admitted and queued "
                              f"{delta_queued} row(s): {body}")
@@ -1123,6 +1170,9 @@ class CompletionWalk(unittest.TestCase):
             self.assertIn(case.SMS_QUEUED, reply,
                           f"{act} answered queued without its queued "
                           f"sentence: {body}")
+            self.assertNotIn(case.SMS_ADMITTED, reply,
+                             f"{act} answered queued with an admitted reply: "
+                             f"{body}")
             self.assertEqual((delta_reports, delta_queued), (0, 1),
                              f"{act} answered queued ({reply!r}) but filed "
                              f"{delta_reports} report(s) and queued "
@@ -1524,8 +1574,15 @@ class CompletionWalk(unittest.TestCase):
         self.assertEqual(
             page_words(nowhere.text), case.REFUSED_PAGE_WORDS,
             "the refused page carries words it must not show")
+        refused = parse_refused_page(nowhere.text)
         self.assertEqual(
-            visible_words(nowhere.text), " ".join(case.REFUSED_PAGE_WORDS),
+            refused.forbidden, [],
+            f"the refused page carries forbidden markup: {refused.forbidden}")
+        self.assertEqual(
+            refused.titles, [case.REFUSED_PAGE_WORDS[1]],
+            "the refused page carries an unexpected <title>")
+        self.assertEqual(
+            " ".join(refused.parts), " ".join(case.REFUSED_PAGE_WORDS),
             "the refused page carries text outside its own sentences")
         for guess in (report, door.token(case.OTHER_TENANT, report)):
             r = stranger.get(f"/r/{guess}")
