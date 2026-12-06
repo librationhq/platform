@@ -810,7 +810,7 @@ _TSX_WORKER_SCRIPT = r"""
 const readline = require('node:readline');
 const ts = require('typescript');
 
-function stripTsxComments(src) {
+function stripTsxComments(src, withMask) {
   let sf = ts.createSourceFile('input.tsx', src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   let offset = 0;
   let text = src;
@@ -824,6 +824,7 @@ function stripTsxComments(src) {
     }
   }
   const ranges = [];
+  const jsxTextRanges = [];
   function scanTriviaComments(start, end) {
     if (end <= start) return false;
     const slice = text.slice(start, end);
@@ -841,7 +842,10 @@ function stripTsxComments(src) {
     return found;
   }
   function walk(node) {
-    if (node.kind === ts.SyntaxKind.JsxText) return;
+    if (node.kind === ts.SyntaxKind.JsxText) {
+      if (withMask) jsxTextRanges.push([node.pos, node.end]);
+      return;
+    }
     if (node.kind === ts.SyntaxKind.JsxExpression && !node.expression) {
       let hasComment = false;
       for (const child of node.getChildren(sf)) {
@@ -864,7 +868,9 @@ function stripTsxComments(src) {
     for (const child of children) walk(child);
   }
   walk(sf);
-  if (ranges.length === 0) return src;
+  if (ranges.length === 0 && (!withMask || jsxTextRanges.length === 0)) {
+    return withMask ? [src, src] : src;
+  }
   const clipped = [];
   for (const [a, b] of ranges) {
     const lo = Math.max(0, a - offset);
@@ -880,15 +886,47 @@ function stripTsxComments(src) {
       merged.push([lo, hi]);
     }
   }
+  if (!withMask) {
+    let out = '';
+    let cur = 0;
+    for (const [lo, hi] of merged) {
+      out += src.slice(cur, lo);
+      out += src.slice(lo, hi).replace(/[^\r\n]/gu, ' ');
+      cur = hi;
+    }
+    out += src.slice(cur);
+    return out;
+  }
+  const events = merged.map(([lo, hi]) => [lo, hi, 0]);
+  for (const [a, b] of jsxTextRanges) {
+    const lo = Math.max(0, a - offset);
+    const hi = Math.min(src.length, b - offset);
+    if (hi > lo) events.push([lo, hi, 1]);
+  }
+  events.sort((x, y) => x[0] - y[0] || x[2] - y[2] || x[1] - y[1]);
   let out = '';
+  let masked = '';
   let cur = 0;
-  for (const [lo, hi] of merged) {
-    out += src.slice(cur, lo);
-    out += src.slice(lo, hi).replace(/[^\r\n]/gu, ' ');
+  for (const [lo, hi, kind] of events) {
+    if (lo < cur) continue;
+    const prefix = src.slice(cur, lo);
+    out += prefix;
+    masked += prefix;
+    const seg = src.slice(lo, hi);
+    if (kind === 0) {
+      const blank = seg.replace(/[^\r\n]/gu, ' ');
+      out += blank;
+      masked += blank;
+    } else {
+      out += seg;
+      masked += seg.replace(/\/\*[\s\S]*?(?:\*\/|$)|\/\/[^\r\n]*/gu, m => m.replace(/[^\r\n]/gu, ' '));
+    }
     cur = hi;
   }
-  out += src.slice(cur);
-  return out;
+  const tail = src.slice(cur);
+  out += tail;
+  masked += tail;
+  return [out, masked];
 }
 
 function decodeStringLiteral(source) {
@@ -905,7 +943,9 @@ rl.on('line', line => {
   if (!line) return;
   try {
     const req = JSON.parse(line);
-    const out = req.op === 'literal' ? decodeStringLiteral(req.text) : stripTsxComments(req.text);
+    const out = req.op === 'literal'
+      ? decodeStringLiteral(req.text)
+      : stripTsxComments(req.text, req.op === 'strip_and_mask');
     process.stdout.write(JSON.stringify({ ok: true, out }) + '\n');
   } catch (err) {
     process.stdout.write(JSON.stringify({ ok: false, error: err && err.message ? err.message : String(err) }) + '\n');
@@ -987,6 +1027,22 @@ def _strip_tsx_comments_cached(text: str) -> str:
     return _tsx_worker_call("strip", text)
 
 
+@lru_cache(maxsize=64)
+def _strip_tsx_with_mask_cached(text: str) -> tuple[str, str]:
+    out, masked = _tsx_worker_call("strip_and_mask", text)
+    return out, masked
+
+
+def _strip_tsx_with_mask(text: str) -> tuple[str, str]:
+    """Return `(comment_stripped, jsx_text_comment_masked)` with identical
+    code-point lengths and 1-to-1 indices so `rendered()` / `_arrow_block()`
+    ignore delimiters inside comment-shaped `JsxText` (`/* ) */`, `// )`,
+    `/* ; */`, `/* ] */`) while returning intact `JsxText`."""
+    if "//" not in text and "/*" not in text:
+        return text, text
+    return _strip_tsx_with_mask_cached(text)
+
+
 def strip_tsx_comments(text: str) -> str:
     """Strip TypeScript/JSX comments only in code, tags, and `{/* */}` containers.
 
@@ -1012,9 +1068,9 @@ _JSX_TEXT = re.compile(r"(?<!=)>([^<>]+)<", re.S)
 #: The literal forms the sheets named, plus `aria-label` — the first of the
 #: THREE attributes that carry prose on these surfaces (`said` and `tier`
 #: joined it at A44, through `_PROP` below).
-_LITERAL = re.compile(r"""\bnew\s+Error\s*\(\s*(['"`])(.+?)\1"""
-                      r"""|\bsetRefused\s*\(\s*(['"`])(.+?)\3"""
-                      r"""|\baria-label\s*=\s*(")(.+?)\5""", re.S)
+_LITERAL = re.compile(r"""new\s+Error\s*\(\s*(['"`])(.+?)\1"""
+                      r"""|setRefused\s*\(\s*(['"`])(.+?)\3"""
+                      r"""|aria-label\s*=\s*(")(.+?)\5""", re.S)
 #: **THE JSX-ATTRIBUTE ARM (A44).** `<Entry>` carries prose in its `said` and
 #: `tier` props — a plain string on the withheld variant, template literals
 #: (one of them a TERNARY holding two) on the delivery rungs. Row 1 of the
@@ -1063,17 +1119,19 @@ _LEADING_OPEN = re.compile(r"\{[^{}'\"`]*$")
 _ARROW_JSX = re.compile(r"(?:=>|\breturn)\s*(?=<(?:[A-Za-z]|\s*>))")
 
 
-def _arrow_block(body: str, at: int) -> str:
+def _arrow_block(body: str, at: int, scan_mask: str | None = None) -> str:
     """From `at` (a `<` opening a JSX expression) to where that expression
     ends: the closer of whatever construct holds it, or a `;` at its own
-    nesting level. String literals are skipped, so a bracket inside a
-    sentence cannot end the block early. Bounded by construction — an
-    unbalanced closer or a statement end always arrives — so this can
-    never swallow the file the way an unbounded `>`…`<` scan does.
+    nesting level. String literals and `JsxText` delimiters are skipped, so a
+    bracket or semicolon inside rendered prose cannot end the block early.
+    Bounded by construction — an unbalanced closer or a statement end always
+    arrives — so this can never swallow the file the way an unbounded `>`…`<`
+    scan does.
     """
+    mask = body if scan_mask is None else scan_mask
     j, depth, quote = at, 0, ""
-    while j < len(body):
-        ch = body[j]
+    while j < len(mask):
+        ch = mask[j]
         if quote:
             if ch == "\\":
                 j += 1
@@ -1088,16 +1146,16 @@ def _arrow_block(body: str, at: int) -> str:
                 break
             depth -= 1
         elif ch == ";" and not depth:
-            if not re.match(r"\s*(?:const\b|return\s+<)", body[j + 1:]):
+            if not re.match(r"\s*(?:const\b|return\s+<)", mask[j + 1:]):
                 break
         j += 1
     return body[at:j]
 
 
-_RETURN_PAREN = re.compile(r"\breturn\s*\(")
+_RETURN_PAREN = re.compile(r"return\s*\(")
 
 
-def rendered(body: str) -> list[str]:
+def rendered(body: str, scan_mask: str | None = None) -> list[str]:
     """The `return ( … )` blocks and the arrow/paren-less JSX bodies — the
     places JSX renders.
 
@@ -1106,16 +1164,18 @@ def rendered(body: str) -> list[str]:
     and `) => void` between them open a region that swallows the file's
     machinery, and a guard that reds on `const [reason, setReason]` is one
     the next reader loosens rather than obeys. Parens are counted with string
-    literals skipped, so a `(` inside a sentence cannot end the block early.
+    literals and `JsxText` delimiters skipped, so a `(` or `)` inside rendered
+    prose cannot end the block early.
     """
+    mask = body if scan_mask is None else scan_mask
     out, i = [], 0
-    for match in _RETURN_PAREN.finditer(body):
+    for match in _RETURN_PAREN.finditer(mask):
         at = match.start()
         if at < i:
             continue
         j, depth, quote = match.end(), 1, ""
-        while j < len(body) and depth:
-            ch = body[j]
+        while j < len(mask) and depth:
+            ch = mask[j]
             if quote:
                 if ch == "\\":
                     j += 1
@@ -1130,14 +1190,14 @@ def rendered(body: str) -> list[str]:
             j += 1
         out.append(body[at:j])
         i = j
-    out += [_arrow_block(body, m.end()) for m in _ARROW_JSX.finditer(body)]
+    out += [_arrow_block(body, m.end(), mask) for m in _ARROW_JSX.finditer(mask)]
     return out
 
 
 def human_strings(text: str) -> list[str]:
     """Every human-readable string a reader could meet in `text`."""
-    body = strip_tsx_comments(text)
-    found = [m.group(1) for block in rendered(body)
+    body, scan_mask = _strip_tsx_with_mask(text)
+    found = [m.group(1) for block in rendered(body, scan_mask)
              for m in _JSX_TEXT.finditer(block)]
     # The literal forms are read over the WHOLE body: `new Error(…)` and
     # `setRefused(…)` live in the async handlers, never inside a render.
@@ -2952,6 +3012,16 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
             ("new/*c*/Error(...)", f'\nfunction SideKickC() {{ throw new/*c*/Error("{planted_claim}") }}\n'),
             ("new/*\\n*/Error(...)", f'\nfunction SideKickD() {{ throw new/*\n*/Error("{planted_claim}") }}\n'),
             ("setRefused/*c*/(...)", f'\nfunction SideKickE(setRefused: (s: string) => void) {{ setRefused/*c*/("{planted_claim}") }}\n'),
+            # APPROVAL.md #7 non-loosening vs main: JsxText delimiters `)` / `;` / `]`
+            # inside comment shapes must not terminate rendered() or _arrow_block() early,
+            # and `_setRefused` / `_return (` / `_aria-label=` remain caught.
+            ("JsxText /* ) */ in return (...)", f"\nfunction NonLoosenA() {{ return (<div><p>/* ) */</p><p>{planted_claim}</p></div>) }}\n"),
+            ("JsxText // )\\n in return (...)", f"\nfunction NonLoosenB() {{ return (<div><p>// )\n</p><p>{planted_claim}</p></div>) }}\n"),
+            ("JsxText /* ; */ in arrow JSX", f"\nconst NonLoosenC = () => <div><p>/* ; */</p><p>{planted_claim}</p></div>\n"),
+            ("JsxText /* ] */ in arrow JSX", f"\nconst NonLoosenD = () => <div><p>/* ] */</p><p>{planted_claim}</p></div>\n"),
+            ("_setRefused(...)", f'\nfunction NonLoosenE(_setRefused: (s: string) => void) {{ _setRefused("{planted_claim}") }}\n'),
+            ("_return (...)", f"\nfunction NonLoosenF(_return: (x: unknown) => void) {{ _return (<p>{planted_claim}</p>) }}\n"),
+            ("_aria-label=...", f'\nfunction NonLoosenG() {{ return <div _aria-label="{planted_claim}" /> }}\n'),
         )
         surfaces = (QUARANTINE, ESCALATIONS, CASEROOM, SHELL, "LateDisposition.tsx")
         originals = {name: source(name) for name in surfaces}
