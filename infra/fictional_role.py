@@ -31,23 +31,30 @@ def enable_fictional_role(conn, *, database):
         # Dedicated-cluster boundary: only the named fictional database, the
         # stock empty `postgres` maintenance database, stock template0/template1
         # (or non-connectable templates), and RDS's protected `rdsadmin` may exist.
-        if not conn.execute("""
-            SELECT NOT EXISTS (
-                SELECT FROM pg_database
-                 WHERE datallowconn
-                   AND datname NOT IN (current_database(), 'postgres')
-                   AND NOT (datistemplate AND datname IN ('template0', 'template1'))
-                   AND NOT (datname = 'rdsadmin' AND pg_get_userbyid(datdba) = 'rdsadmin')
+        # Non-template databases closed to connections (`NOT datallowconn`) are
+        # still part of the cluster and must not be skipped.
+        unexpected_other_dbs = conn.execute("""
+            SELECT COALESCE(string_agg(datname, ', ' ORDER BY datname), '')
+              FROM pg_database
+             WHERE (datallowconn OR NOT datistemplate)
+               AND datname NOT IN (current_database(), 'postgres')
+               AND NOT (datistemplate AND datname IN ('template0', 'template1'))
+               AND NOT (datname = 'rdsadmin' AND pg_get_userbyid(datdba) = 'rdsadmin')
+        """).fetchone()[0]
+        if unexpected_other_dbs:
+            raise Refused(
+                f"spine_app LOGIN requires a dedicated fictional cluster "
+                f"(unexpected databases: {unexpected_other_dbs})"
             )
-        """).fetchone()[0]:
-            raise Refused("spine_app LOGIN requires a dedicated fictional cluster")
         # Confine spine_app to the named fictional database: refuse while
-        # spine_app can CONNECT to any other connectable database (including
-        # postgres or template1 via PostgreSQL's default PUBLIC CONNECT grant).
+        # spine_app holds CONNECT on any other connectable database, any
+        # non-template database (even if closed to connections), or template1
+        # (even if closed to connections), including via PostgreSQL's default
+        # PUBLIC CONNECT grant.
         reachable_other_dbs = conn.execute("""
             SELECT COALESCE(string_agg(datname, ', ' ORDER BY datname), '')
               FROM pg_database
-             WHERE datallowconn
+             WHERE (datallowconn OR NOT datistemplate OR datname = 'template1')
                AND datname <> current_database()
                AND has_database_privilege('spine_app', oid, 'CONNECT')
         """).fetchone()[0]

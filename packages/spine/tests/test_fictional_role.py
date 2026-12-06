@@ -16,7 +16,7 @@ def connection(*answers):
 
 class FictionalRole(unittest.TestCase):
     def test_the_cli_uses_the_owner_connection_and_moves_only_the_reader_membership(self):
-        owner = connection(True, True, "", True, True, True, True, True)
+        owner = connection(True, "", "", True, True, True, True, True)
         with (patch.dict(os.environ, {"SPINE_MIGRATE_DATABASE_URL": "fictional owner connection",
                                      "SPINE_DATABASE_URL": "fictional app connection"}, clear=True),
               patch.object(fictional_role.psycopg, "connect", return_value=owner) as connect,
@@ -26,14 +26,15 @@ class FictionalRole(unittest.TestCase):
         connect.assert_called_once_with("fictional owner connection", connect_timeout=10)
         sql = [call.args[0] for call in owner.execute.call_args_list]
         self.assertTrue(any(
-            "WHERE datallowconn" in statement
+            "WHERE (datallowconn OR NOT datistemplate)" in statement
             and "datname NOT IN (current_database(), 'postgres')" in statement
             and "datistemplate AND datname IN ('template0', 'template1')" in statement
             and "datname = 'rdsadmin' AND pg_get_userbyid(datdba) = 'rdsadmin'" in statement
             for statement in sql
         ))
         self.assertTrue(any(
-            "datname <> current_database()" in statement
+            "WHERE (datallowconn OR NOT datistemplate OR datname = 'template1')" in statement
+            and "datname <> current_database()" in statement
             and "has_database_privilege('spine_app', oid, 'CONNECT')" in statement
             for statement in sql
         ))
@@ -62,19 +63,21 @@ class FictionalRole(unittest.TestCase):
     def test_wrong_target_shared_cluster_or_nonsynthetic_data_refuses_before_writes(self):
         scenarios = (
             (False,),
-            (True, False),
-            (True, True, "postgres, template1"),
-            (True, True, "", False),
-            (True, True, "", True, False),
-            (True, True, "", True, True, False),
-            (True, True, "", True, True, True, False),
+            (True, "closed_campus"),
+            (True, "", "postgres, template1"),
+            (True, "", "", False),
+            (True, "", "", True, False),
+            (True, "", "", True, True, False),
+            (True, "", "", True, True, True, False),
         )
         for answers in scenarios:
             with self.subTest(answers=answers):
                 owner = connection(*answers)
                 with self.assertRaises(fictional_role.Refused) as ctx:
                     fictional_role.enable_fictional_role(owner, database="fictional")
-                if answers == (True, True, "postgres, template1"):
+                if answers == (True, "closed_campus"):
+                    self.assertIn("closed_campus", str(ctx.exception))
+                if answers == (True, "", "postgres, template1"):
                     self.assertIn("postgres, template1", str(ctx.exception))
                 sql = [call.args[0] for call in owner.execute.call_args_list]
                 self.assertFalse(any(statement.startswith(("ALTER ROLE", "GRANT", "REVOKE")) for statement in sql))
@@ -85,7 +88,7 @@ class FictionalRole(unittest.TestCase):
             fictional_role.psycopg.pq.TransactionStatus.INERROR,
         ):
             with self.subTest(status=status):
-                owner = connection(True, True, "", True, True, True, True, True)
+                owner = connection(True, "", "", True, True, True, True, True)
                 owner.info.transaction_status = status
                 with self.assertRaisesRegex(fictional_role.Refused, "idle connection"):
                     fictional_role.enable_fictional_role(owner, database="fictional")

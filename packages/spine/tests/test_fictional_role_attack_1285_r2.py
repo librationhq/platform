@@ -57,13 +57,8 @@ class AClosedDatabaseIsNotLeftWithinTheLoginsReach(unittest.TestCase):
         for name in (FICTIONAL_DB, CLOSED_DB):
             admin.execute(sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(name)))
 
-    @unittest.expectedFailure
     def test_a_campus_in_a_database_closed_at_the_run_is_not_reached_once_it_reopens(self):
-        """The login reaches no campus that is not synthetic, in a database closed at the run either.
-
-        EXPECTED_FAILURE: #1452, the fictional login is refused, or holds no CONNECT, on every other database, closed to connections or not, so a campus that is not synthetic in a database closed when the tool runs is not reached once that database reopens
-        EXPECTED_FAILURE_PATH: infra/fictional_role.py
-        """
+        """The login reaches no campus that is not synthetic, in a database closed at the run either."""
         admin = self.admin
         templates = admin.execute(
             "SELECT datname FROM pg_database "
