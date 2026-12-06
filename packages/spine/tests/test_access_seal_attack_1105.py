@@ -500,7 +500,6 @@ class AccessSealAttack(unittest.TestCase):
                       {e["literal"] for e in r.json()["events"]})
 
     # ── 7 · a public link is not an unbounded chain-append ──────────────
-    @unittest.expectedFailure
     def test_7_a_fetch_loop_on_one_public_link_does_not_add_a_permanent_row_per_fetch(self):
         """`/n/{token}` seals only its first counted fetch "because a
         per-fetch seal would hand any stranger holding the URL an unbounded
@@ -509,10 +508,6 @@ class AccessSealAttack(unittest.TestCase):
         report returns one) and a question link (any question returns one).
         Fifty fetches of each stage fifty rows each, which fold into the
         append-only chain that every card's export carries whole.
-        EXPECTED_FAILURE: #1433, a restraint on per-read seals at the public doors (a window or a count, as `/n/{token}`'s first counted fetch, or a throttle), under a client that fetches one public link in a loop; no such client is a supported condition today.
-        EXPECTED_FAILURE_PATH: packages/spine/access.py
-        EXPECTED_FAILURE_PATH: packages/spine/api/app.py
-        EXPECTED_FAILURE_PATH: packages/spine/api/ask_door.py
         """
         rep = self._report()
         token, _rid = self._ask()
