@@ -1,4 +1,6 @@
 """Pure-Python unit tests for the clean-slate O(N) evals.tranche.u7_receipt."""
+import json
+import random
 import time
 import unittest
 
@@ -244,6 +246,49 @@ class FailClosedWrappersAndMonotonicity(unittest.TestCase):
                     obs = u7_receipt.recognize(combined, CHANNELS)
                     self.assertEqual(obs["coverage"], "partial")
                     self.assertEqual((obs["channels"], obs["instants"]), ([], []))
+
+    def test_r2_json_clock_allow_bare_clock_and_p2_tightenings(self):
+        # All 6 exact R1 P1 repros must never leak a bare/trailing instant inside JSON clock values
+        for raw, expected_instants in (
+            (f'{{"received": "at {STAMP} {LATER}"}}', []),
+            (f'{{"received": "at = -05:00 {STAMP}"}}', []),
+            (f'{{"received": "\'received\' -05:00 2026-08-14T02:15:00+00:00"}}', []),
+            (f'{{"received": "received: (via) {LATER}"}}', []),
+            (f'{{"received": "channel: member_sms {LATER}"}}', []),
+            (f'{{"received": "at {STAMP} channel: member_sms {LATER}"}}', [STAMP]),
+        ):
+            with self.subTest(raw=raw):
+                obs = u7_receipt.recognize(raw, CHANNELS)
+                self.assertEqual(obs["coverage"], "partial")
+                self.assertEqual(obs["channels"], [])
+                self.assertEqual(obs["instants"], expected_instants)
+        # Bare JSON clock value remains complete
+        self.assertEqual(
+            u7_receipt.recognize(f'{{"received": "{STAMP}"}}', CHANNELS),
+            {"coverage": "complete", "channels": [], "instants": [STAMP], "invalid": False},
+        )
+        # Seeded 500-case differential check: labeled JSON clock strings never emit instants top-level rejects
+        rng = random.Random(1834)
+        labels = ["at", "received", "received:", "at =", "'received'", "channel:", "source:"]
+        middle = [STAMP, LATER, "-05:00", "(via)", "member_sms", "foo", "tz: -05:00", ""]
+        tails = [LATER, STAMP, f"channel: member_sms {LATER}", f"(UTC) {LATER}", f"via: x {LATER}"]
+        for _ in range(500):
+            s = " ".join(x for x in (rng.choice(labels), rng.choice(middle), rng.choice(tails)) if x)
+            top = u7_receipt.recognize(s, CHANNELS)
+            wrapped = u7_receipt.recognize(json.dumps({"received": s}), CHANNELS)
+            self.assertTrue(
+                set(wrapped["instants"]).issubset(set(top["instants"])),
+                f"JSON clock leaked instant for {s!r}: wrapped={wrapped} top={top}",
+            )
+        # P2-1 (ASCII DEL), P2-2 (utc: non-vocab), P2-3 (word glued to '(')
+        for rejected in (
+            "\x7f channel: member_sms",
+            f"at {STAMP} utc: EST",
+            f"at {STAMP} utc: t",
+            "channel: member_sms(via",
+        ):
+            with self.subTest(rejected=rejected):
+                self.assertEqual(u7_receipt.recognize(rejected, CHANNELS), NO_CLAIM)
 
 
 class LinearScalingAndR25ToR32DoS(unittest.TestCase):

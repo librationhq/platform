@@ -25,6 +25,7 @@ _CLOCK_LABELS = frozenset({"received", "at"})
 _LABELS = _CHANNEL_LABELS | _CLOCK_LABELS
 
 _ASCII_WS = " \t\r\n"
+_WORD_STOP = _ASCII_WS + ",/:="
 _VALUE_STOP = _ASCII_WS + ",/:=("
 _JSON_STOP = _ASCII_WS + ",/"
 
@@ -81,7 +82,7 @@ def _is_disallowed_char(ch):
         return True
     if code > 127:
         return ch != "−"
-    return code < 32 and ch not in ("\t", "\r", "\n")
+    return (code < 32 and ch not in ("\t", "\r", "\n")) or code == 127
 
 
 def _scan_json_span(text, start):
@@ -253,7 +254,7 @@ def _tokenize(text):
             match = _WORD_RE.match(text, pos)
             if match:
                 end, raw = match.end(), match.group(0)
-                if end == n or text[end] in _VALUE_STOP:
+                if end == n or text[end] in _WORD_STOP:
                     tokens.append(("word", raw))
                     pos = end
                     continue
@@ -418,7 +419,8 @@ class _Receipt:
             if vkind in ("opaque", "assign") or _is_zone_kind(vkind):
                 return False
             if kind == "bare_zone":
-                return key_text == "utc" and tokens[idx + 1][1] == ":" and vkind == "word"
+                return (key_text == "utc" and tokens[idx + 1][1] == ":"
+                        and vkind == "word" and tokens[val_idx][1] in self.vocabulary)
             if key_text == "via" or key_text.startswith("via."):
                 return True
             return raw in self.vocabulary or key_text in self.vocabulary
@@ -482,6 +484,7 @@ class _Receipt:
                 i += 2
                 if name in _LABELS:
                     i = self._bind_supported_label(name, True, tokens, i, clocks_only=clocks_only)
+                    allow_bare_clock = False
                 else:
                     self.partial = True
                     allow_bare_clock = False
@@ -492,6 +495,7 @@ class _Receipt:
             name = _label_name(kind, raw)
             if name in _LABELS and (not clocks_only or name in _CLOCK_LABELS):
                 i = self._bind_supported_label(name, False, tokens, i + 1, clocks_only=clocks_only)
+                allow_bare_clock = False
                 continue
             if kind == "object":
                 prev_ok = (i == 0 or tokens[i - 1][0] == "sep")
