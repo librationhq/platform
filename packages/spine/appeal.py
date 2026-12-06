@@ -763,15 +763,24 @@ def _seat_implicated_sql(card_alias: str, seat_expr: str) -> str:
     strings or NULL)."""
     return (
         f"COALESCE({card_alias}.implicated_refs IS NOT NULL "
-        f"AND {seat_expr} IS NOT NULL "
         f"AND lower(btrim({seat_expr}, {_REF_WS})) <> '' "
         f"AND {_card_elevated_sql(f'{card_alias}.tenant_id', f'{card_alias}.card_id')} "
-        f"AND EXISTS (SELECT 1 FROM unnest({card_alias}.implicated_refs) AS ir(ref) "
-        f"WHERE ir.ref IS NOT NULL "
-        f"AND lower(btrim(ir.ref, {_REF_WS})) <> '' "
-        f"AND lower(btrim(ir.ref, {_REF_WS})) = lower(btrim({seat_expr}, {_REF_WS}))), "
+        f"AND EXISTS (SELECT 1 FROM unnest({card_alias}.implicated_refs) ir(ref) "
+        f"WHERE lower(btrim(ir.ref, {_REF_WS})) = lower(btrim({seat_expr}, {_REF_WS}))), "
         "false)"
     )
+
+
+def _implicated_on_card(cur, tenant_id, card_id, seat) -> bool:
+    """Whether `seat` is in the implicated chain of elevated card `card_id`
+    (W6-3 / 0038 + Ruling 1609 + #1983), checked under the card's `FOR SHARE`
+    lock before `_locked` so a concurrent widening + answer never leaks 409."""
+    cur.execute(
+        "SELECT EXISTS (SELECT 1 FROM spine.cards c "
+        "WHERE c.tenant_id = %(t)s AND c.card_id = %(card)s "
+        "AND " + _seat_implicated_sql("c", "%(seat)s::text") + ")",
+        {"t": tenant_id, "card": card_id, "seat": seat})
+    return cur.fetchone()[0]
 
 
 def _route(cur, tenant_id, card_id, *, anchored: bool) -> str | None:
@@ -1754,31 +1763,27 @@ _HOLDER_SQL = (
     "THEN a.routed_to END")
 
 
-def _locked(cur, tenant_id, appeal_id, *, seat: str | None = None):
-    """The appeal under its row lock (`FOR UPDATE OF a`), taken after her
-    card's (`_hold_cards`; round three's D1), so an answer racing a take-over
-    is settled by it. Returns `(state, holder, card_id, anchored, created_at,
+def _locked(cur, tenant_id, appeal_id):
+    """The appeal under its row lock (`FOR UPDATE`), taken after her card's
+    (`_hold_cards`; round three's D1), so an answer racing a take-over is
+    settled by it. Returns `(state, holder, card_id, anchored, created_at,
     routed_to)`: `holder` is `_HOLDER_SQL`'s, nobody once the routed seat
     has left (D3) or joined the elevated card's implicated chain; `routed_to`
-    is the row as written. A seat in an elevated card's implicated chain
-    raises `LookupError` BEFORE the `answered` check so zero 403/409 oracle
-    leaks (W6-3 / #1983)."""
+    is the row as written. Kept to three positional parameters and compact
+    SQL (< 1024 bytes) so lock-order harnesses (`test_appeal_holder_answers`
+    and `test_appeal_clock`) observe `FROM spine.appeals ... FOR UPDATE` in
+    `pg_stat_activity.query`."""
     cur.execute(
         "SELECT a.state, " + _HOLDER_SQL + ", a.card_id, "
-        "a.concerns ? 'report_id', a.created_at, a.routed_to, "
-        + _seat_implicated_sql("c", "%(seat)s::text") + " "
-        "FROM spine.appeals a "
-        "LEFT JOIN spine.cards c "
-        "  ON c.tenant_id = a.tenant_id AND c.card_id = a.card_id "
-        "WHERE a.tenant_id = %(t)s AND a.appeal_id = %(appeal)s "
-        "FOR UPDATE OF a",
-        {"t": tenant_id, "appeal": appeal_id, "seat": seat})
+        "a.concerns ? 'report_id', a.created_at, a.routed_to "
+        "FROM spine.appeals a WHERE a.tenant_id = %s "
+        "AND a.appeal_id = %s FOR UPDATE", (tenant_id, appeal_id))
     row = cur.fetchone()
-    if row is None or row[6]:
+    if row is None:
         raise LookupError("no appeal with that id in this campus")
     if row[0] == "answered":
         raise ValueError(ANSWERED_ALREADY)
-    return row[:6]
+    return row
 
 
 def _named_cards(cur, tenant_id, cards, since, by, appeal_id):
@@ -1887,8 +1892,10 @@ def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
         _hold_cards(cur, tenant_id, [str(card_id)] if anchored else
                     sorted({str(c) for c in checked_cards or []}),
                     seat=by)
+        if _implicated_on_card(cur, tenant_id, card_id, by):
+            raise LookupError("no appeal with that id in this campus")
         _, held_by, card_id, anchored, since, _ = _locked(
-            cur, tenant_id, appeal_id, seat=by)
+            cur, tenant_id, appeal_id)
         if _shield(cur, tenant_id, by):
             raise NotThisSeat("shield_seat", SHIELD_SEAT, held_by=held_by,
                               may_take_over=False)
@@ -1972,8 +1979,10 @@ def take_over_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
         assert_session_tenant(cur, tenant_id)
         _hold_cards(cur, tenant_id, [str(card_id)] if anchored else [],
                     seat=by)
+        if _implicated_on_card(cur, tenant_id, card_id, by):
+            raise LookupError("no appeal with that id in this campus")
         _, held_by, card_id, anchored, since, routed_to = _locked(
-            cur, tenant_id, appeal_id, seat=by)
+            cur, tenant_id, appeal_id)
         if _shield(cur, tenant_id, by):
             raise NotThisSeat("shield_seat", SHIELD_SEAT, held_by=held_by,
                               may_take_over=False)

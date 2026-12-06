@@ -219,18 +219,64 @@ class TestElevatedAppealPrivacyUnit(unittest.TestCase):
         self.assertIn("implicated_refs", sql)
         self.assertEqual(params["seat"], OPS)
 
-    def test_locked_uses_for_update_of_a_and_hides_answered_from_implicated(self):
+    def test_locked_keeps_3_arg_signature_and_fits_pg_stat_activity_1024_bytes(self):
+        """Regression guard for `test_appeal_holder_answers` (`_locked`
+        3-arg gate) and `test_appeal_clock` (`pg_stat_activity.query`
+        1024-byte `track_activity_query_size` matching `FROM spine.appeals`
+        and `FOR UPDATE`), plus `_implicated_on_card` running before `_locked`."""
+        import inspect
+
+        params = list(inspect.signature(appeal._locked).parameters)
+        self.assertEqual(params, ["cur", "tenant_id", "appeal_id"])
+
         cur = mock.MagicMock()
         cur.fetchone.return_value = (
-            "answered", None, str(uuid.uuid4()), True, FIXED_OPENED_AT, DEAN,
-            True,
+            "routed", DEAN, str(uuid.uuid4()), True, FIXED_OPENED_AT, DEAN,
         )
-        with self.assertRaises(LookupError):
-            appeal._locked(cur, T1, str(uuid.uuid4()), seat=OPS)
-        sql, params = cur.execute.call_args.args
-        self.assertIn("FOR UPDATE OF a", sql)
-        self.assertIn("implicated_refs", sql)
-        self.assertEqual(params["seat"], OPS)
+        appeal._locked(cur, T1, str(uuid.uuid4()))
+        sql, bind = cur.execute.call_args.args
+        self.assertIn("FROM spine.appeals", sql)
+        self.assertIn("FOR UPDATE", sql)
+        # Even after expanding two 38-byte UUID string literals, the full
+        # statement must fit inside PostgreSQL's 1024-byte query snapshot.
+        expanded_len = len(sql) + sum(len(str(v)) + 2 for v in bind)
+        self.assertLess(
+            expanded_len, 1024,
+            f"_locked SQL ({expanded_len} bytes) would truncate FOR UPDATE "
+            "in pg_stat_activity.query",
+        )
+
+        # `_implicated_on_card` raises LookupError before `_locked` on
+        # concurrent widening + answer, preventing a 409 oracle.
+        cur_imp = mock.MagicMock()
+        cur_imp.__enter__.return_value = cur_imp
+        cur_imp.__exit__.return_value = False
+        cur_imp.fetchone.return_value = (True,)
+        conn = mock.MagicMock()
+        conn.transaction.return_value.__enter__.return_value = None
+        conn.transaction.return_value.__exit__.return_value = False
+        conn.cursor.return_value = cur_imp
+        with (
+            mock.patch.object(appeal, "assert_session_tenant"),
+            mock.patch.object(
+                appeal, "_settle", return_value=(str(uuid.uuid4()), True)
+            ),
+            mock.patch.object(appeal, "_hold_cards"),
+            mock.patch.object(
+                appeal, "_locked", side_effect=AssertionError("must not reach _locked")
+            ),
+        ):
+            with self.assertRaises(LookupError):
+                appeal.take_over_appeal(
+                    conn, tenant_id=T1, appeal_id=str(uuid.uuid4()),
+                    by=OPS, reason="Fictional concurrent widening probe.",
+                )
+            with self.assertRaises(LookupError):
+                appeal.answer_appeal(
+                    conn, tenant_id=T1, appeal_id=str(uuid.uuid4()),
+                    by=OPS, outcome="covered",
+                    reason="Fictional concurrent widening probe.",
+                )
 
     def test_hold_cards_skips_implicated_and_locks_for_share_of_c(self):
         cur = mock.MagicMock()
