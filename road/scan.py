@@ -25,24 +25,26 @@ KEYS = re.compile(r"AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|gh[pousr
 # Consume the route separator after a bracketed URL authority, where the closing bracket is URL syntax.
 # Exclude only the exact dedicated public CI runner service account under macOS `/Users/` (`/Users/libration-ci`)
 # when not traversing out of it via `..`. All quantifiers are linear/possessive to avoid ReDoS.
-_PSEP = r"/++(?:\./++)*+"
+_PSEP = r"(?:\\?/)++(?:\.(?:\\?/)++)*+"
 _WSEP = r"[\\/]++(?:\.[\\/]++)*+"
-_FILE_AUTH = r"(?i:file://(?:[^/\s\"'<>|`\\]*+))"
-_POSIX_ROOT = rf"(?:{_FILE_AUTH}{_PSEP}|(?<!:)/{{2,}}+(?:\./++)*+|/(?:\./++)*+)"
+_FILE_AUTH = r"(?i:file:(?:\\?/){2}(?:[^/\s\"'<>|`\\]*+))"
+_POSIX_ROOT = rf"(?:{_FILE_AUTH}{_PSEP}|(?<!:)(?:\\?/){{2,}}+(?:\.(?:\\?/)++)*+|\\?/(?:\.(?:\\?/)++)*+)"
 _APFS_PREFIX = rf"(?i:System{_PSEP}Volumes{_PSEP}Data{_PSEP})"
 _WSL_PREFIX = rf"(?i:mnt{_PSEP}[a-z]{_PSEP})"
-_WIN_EXT = r"(?:[\\/]{2,}+[?.][\\/]++)?"
+_WIN_EXT = r"(?:[\\/]++(?:(?:\?{1,2}|\.)[\\/]++)?)?"
 _UNC_HOST = r"[A-Za-z0-9._-]++"
-_USER = r"\.*+[\w-]"
+_USER = r"(?:\.*+[\w-]|(?:\$?[\"'])++\.*+[\w-]|\{(?:[^\s<>|`\\/},]*+,|[^\s<>|`\\/}.]*+\.\.))"
 _WSL2_UNC = (
-    r"(?:(?<!:)[\\/]{2,}+(?:\?[\\/]++(?i:UNC)[\\/]++)?|(?i:file://))"
+    r"(?:(?<!:)[\\/]++(?:\?{1,2}|\.)[\\/]++(?i:UNC)[\\/]++|(?<!:)[\\/]{2,}+|(?i:file:[\\/]{2,}+))"
     rf"(?i:wsl(?:\.localhost|\$)){_WSEP}[^\s\"'<>|`\\/]++{_WSEP}"
     rf"(?:(?:(?i:mnt{_WSEP}[a-z]{_WSEP})?(?i:users))|(?i:home)){_WSEP}{_USER}"
 )
 _WIN_UNC = (
-    rf"(?:(?<!:)[\\/]{{2,}}+[?.][\\/]++(?i:UNC)[\\/]++{_UNC_HOST}{_WSEP}(?:(?i:[a-z]\$){_WSEP})?(?i:users|home)"
-    rf"|(?<!:)[\\/]{{2,}}+{_UNC_HOST}{_WSEP}(?i:[a-z]\$){_WSEP}(?i:users)"
-    rf"|\\{{2,}}+{_UNC_HOST}\\++(?:\.\\++)*+(?i:users)"
+    rf"(?:(?<!:)[\\/]++(?:\?{{1,2}}|\.)[\\/]++(?i:UNC)[\\/]++{_UNC_HOST}{_WSEP}(?:(?i:[a-z]\$){_WSEP})?(?i:users|home)"
+    rf"|(?i:file:[\\/]{{4,}}+){_UNC_HOST}{_WSEP}(?:(?i:[a-z]\$){_WSEP})?(?i:users|home)"
+    rf"|(?i:file:[\\/]{{2,}}+){_UNC_HOST}{_WSEP}(?i:[a-z]\$){_WSEP}(?i:users|home)"
+    rf"|(?<!:)[\\/]{{2,}}+{_UNC_HOST}{_WSEP}(?i:[a-z]\$){_WSEP}(?i:users|home)"
+    rf"|\\{{2,}}+{_UNC_HOST}\\++(?:\.\\++)*+(?i:users|home)"
     rf"){_WSEP}{_USER}"
 )
 _TILDE_USER = (
@@ -53,19 +55,21 @@ _TILDE_USER = (
 )
 _NON_FILE_URL = (
     r"(?i:(?!file:)[a-z][a-z0-9+.-]{0,15}+://)"
-    r"(?:[^@\s/?#\\]++@)?"
-    r"(?:\[[^\s/\[\]\\]++\]|[^\s/?#\\\[\]:]++)(?::\d++)?"
+    r"(?:[^@\s\x00-\x1f\x7f/?#\\\[\]\"'<>|`,;()&{}:]++(?::[^@\s\x00-\x1f\x7f/?#\\\[\]\"'<>|`,;()&{}:]*+)?@)?"
+    r"(?:\[[0-9A-Fa-f:.]++(?:%[A-Za-z0-9._-]++)?\]|[^\s\x00-\x1f\x7f/?#\\\[\]:\"'<>|`,;()&{}]++)(?::\d++)?"
     r"(?!\\|:[\\/])"
-    r"(?:/(?![a-zA-Z]:[\\/])[^\s\"'<>|`\\?#=/]*+)*+"
+    r"(?:/(?![a-zA-Z]:[\\/])[^\s\x00-\x1f\x7f\"'<>|`\\?#=/,;()\[\]{}&:]*+)*+"
 )
+_ANSI_SGR = r"(?:\x1b|\\x1[bB]|\\u001[bB])\[[0-9;]*+m"
 _MACOS_RUNNER = "/".join(("", "Users", "libration-ci"))
+_PARENT_HOME = rf"\.\.{_WSEP}(?:{_APFS_PREFIX}(?i:users|home)|(?:{_WSL_PREFIX})?(?i:users)|(?i:home)){_WSEP}{_USER}"
 PATH_START = re.compile(
-    r"(?<![\w./\\~])(?:"
+    rf"(?=[/\\~A-Za-z\x1b])(?:(?<![\w./\\~])|(?<=\\[nrt])|{_ANSI_SGR})(?:"
     rf"(?P<runner>{_MACOS_RUNNER}(?=$|[\s/\\\"'<>|`;)&\]}}:,]))"
     rf"|(?P<home>"
     rf"{_POSIX_ROOT}(?:{_APFS_PREFIX}(?i:users|home)|(?:{_WSL_PREFIX})?(?i:users)|(?i:home)){_PSEP}{_USER}"
     rf"|{_APFS_PREFIX}(?i:users|home){_PSEP}{_USER}"
-    rf"|(?:{_FILE_AUTH}[\\/]++(?:[?.][\\/]++)?|(?i:file://))(?i:[a-z][:|]){_WSEP}(?i:users){_WSEP}{_USER}"
+    rf"|(?:{_FILE_AUTH}[\\/]++(?:(?:\?{{1,2}}|\.)[\\/]++)?|(?i:file://))(?i:[a-z](?:[:|]|%3a)){_WSEP}(?i:users){_WSEP}{_USER}"
     rf"|{_WIN_EXT}(?i:[a-z]:){_WSEP}(?i:users){_WSEP}{_USER}"
     rf"|{_WSL2_UNC}"
     rf"|{_WIN_UNC}"
@@ -73,8 +77,9 @@ PATH_START = re.compile(
     r")"
     rf"|{_NON_FILE_URL}"
     r")"
-    rf"|(?P<home_p>\.\.(?<![\w.~]\.\.){_WSEP}(?:{_APFS_PREFIX}(?i:users|home)|(?:{_WSL_PREFIX})?(?i:users)|(?i:home)){_WSEP}{_USER})"
-    rf"|(?P<home_w>/[A-Za-z]:{_WSEP}(?i:users){_WSEP}{_USER})"
+    rf"|(?P<home_p>\.\.(?:(?<![\w.~]\.\.)|(?<=\\[nrt]\.\.)){_WSEP}(?:{_APFS_PREFIX}(?i:users|home)|(?:{_WSL_PREFIX})?(?i:users)|(?i:home)){_WSEP}{_USER})"
+    rf"|{_ANSI_SGR}(?P<home_pa>{_PARENT_HOME})"
+    rf"|(?P<home_w>[\\/][A-Za-z]:{_WSEP}(?i:users){_WSEP}{_USER})"
 )
 RUNNER_SUBPATH = re.compile(r'[^\s"\'<>|`]*+')
 PARENT_SEG = re.compile(r"[\\/]++\.\.(?![\w.-])")
@@ -82,10 +87,11 @@ CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 _CI_RUNNER_ROOT = "/".join(("", "home", "runner"))
 _CI_WORK_PREFIX = _CI_RUNNER_ROOT + "/work/"
 
-_SEG_EMPTY = 0
-_SEG_DOT = 1
-_SEG_DOTDOT = 2
-_SEG_OTHER = 3
+_SEG_EMPTY = 1
+_SEG_DOT = 2
+_SEG_DOTDOT = 4
+_SEG_OTHER = 8
+_BIT_IDX = (0, 0, 1, 0, 2, 0, 0, 0, 3)
 
 _Q_UNQUOTED = 0
 _Q_DQUOTE = 1
@@ -93,21 +99,26 @@ _Q_SQUOTE = 2
 _Q_ESC_DQUOTE = 3
 _Q_ANSI_SQUOTE = 4
 _Q_JSON_UNQUOTED = 5
+_Q_TRIPLE_DQUOTE = 6
+_Q_TRIPLE_SQUOTE = 7
+_Q_JSON_SQUOTE = 8
+_Q_STATE_COUNT = 9
 
 _UNQUOTED_STOP = frozenset("<>|`")
-_DOTDOT_DELIM = frozenset(";)&]}:")
-_SEG_RESET_DELIM = frozenset("{,")
+_DOTDOT_DELIM = frozenset(";)&]:")
 _UNQUOTED_PLAIN = re.compile(r'[^\s"\'<>|`\\/.;)&\]}{,:$]++')
 _UNQUOTED_PLAIN_FAST = re.compile(r'[^\s"\'<>|`\\.;)&\]}{,:$]++')
+_BRACE_PLAIN_COMMA = re.compile(r'[^\s"\'<>|`\\/.;)&\]}{,:$]++(?:,[^\s"\'<>|`\\/.;)&\]}{,:$]++)*+')
 _DQUOTE_PLAIN = re.compile(r'[^"\r\n\\/.]++')
 _DQUOTE_PLAIN_FAST = re.compile(r'[^"\r\n\\.]++')
 _SQUOTE_PLAIN = re.compile(r"[^'\r\n\\/.]++")
 _SQUOTE_PLAIN_FAST = re.compile(r"[^'\r\n\\.]++")
+_JSON_SQUOTE_PLAIN_FAST = re.compile(r"[^'\"\r\n\\.]++")
 
 _SCAN_UNQUOTED = re.compile(r'["\'\\$\r\n]')
 _SCAN_DQUOTE = re.compile(r'["\\\r\n]')
-_SCAN_SQUOTE = re.compile(r"['\r\n]")
-_SCAN_ANSI_SQUOTE = re.compile(r"['\\\r\n]")
+_SCAN_JSON_DQUOTE = re.compile(r'["\'\\\r\n]')
+_SCAN_SQUOTE = re.compile(r"['\\\r\n]")
 
 
 class _QuoteScanner:
@@ -157,10 +168,10 @@ class _QuoteScanner:
             if next_tok < pos:
                 if state == _Q_UNQUOTED:
                     m = _SCAN_UNQUOTED.search(text, pos)
-                elif state == _Q_SQUOTE:
+                elif state in (_Q_SQUOTE, _Q_ANSI_SQUOTE, _Q_TRIPLE_SQUOTE):
                     m = _SCAN_SQUOTE.search(text, pos)
-                elif state == _Q_ANSI_SQUOTE:
-                    m = _SCAN_ANSI_SQUOTE.search(text, pos)
+                elif state == _Q_JSON_SQUOTE or (json_dquote and state == _Q_DQUOTE):
+                    m = _SCAN_JSON_DQUOTE.search(text, pos)
                 else:
                     m = _SCAN_DQUOTE.search(text, pos)
                 next_tok = m.start() if m is not None else n
@@ -175,12 +186,21 @@ class _QuoteScanner:
                 pos += 1
             elif state == _Q_UNQUOTED:
                 if ch == '"':
-                    state = _Q_DQUOTE
-                    json_dquote = self._is_json_value_open(pos)
-                    pos += 1
+                    if text.startswith('"""', pos):
+                        state = _Q_TRIPLE_DQUOTE
+                        json_dquote = False
+                        pos += 3
+                    else:
+                        state = _Q_DQUOTE
+                        json_dquote = self._is_json_value_open(pos)
+                        pos += 1
                 elif ch == "'":
-                    state = _Q_SQUOTE
-                    pos += 1
+                    if text.startswith("'''", pos):
+                        state = _Q_TRIPLE_SQUOTE
+                        pos += 3
+                    else:
+                        state = _Q_SQUOTE
+                        pos += 1
                 elif ch == "$":
                     if pos + 1 < n and text[pos + 1] == "'":
                         state = _Q_ANSI_SQUOTE
@@ -189,19 +209,84 @@ class _QuoteScanner:
                         pos += 1
                 else:
                     pos += 2 if pos + 1 < n and text[pos + 1] not in "\r\n" else 1
-            elif state == _Q_SQUOTE:
-                state = _Q_UNQUOTED
-                pos += 1
-            elif state == _Q_ANSI_SQUOTE:
+            elif state == _Q_SQUOTE or state == _Q_ANSI_SQUOTE:
                 if ch == "'":
                     state = _Q_UNQUOTED
                     pos += 1
                 else:
-                    pos += 2 if pos + 1 < n and text[pos + 1] not in "\r\n" else 1
+                    k = 1
+                    while pos + k < n and text[pos + k] == "\\":
+                        k += 1
+                    if pos + k < n and text[pos + k] == "'":
+                        if k % 2 == 0:
+                            state = _Q_UNQUOTED
+                        pos += k + 1
+                    else:
+                        pos += k
+            elif state == _Q_TRIPLE_SQUOTE:
+                if ch == "'":
+                    if text.startswith("'''", pos):
+                        state = _Q_UNQUOTED
+                        pos += 3
+                    else:
+                        pos += 1
+                else:
+                    k = 1
+                    while pos + k < n and text[pos + k] == "\\":
+                        k += 1
+                    if pos + k < n and text[pos + k] == "'":
+                        pos += k + 1 if k % 2 == 1 else k
+                    else:
+                        pos += k
+            elif state == _Q_TRIPLE_DQUOTE:
+                if ch == '"':
+                    if text.startswith('"""', pos):
+                        state = _Q_UNQUOTED
+                        pos += 3
+                    else:
+                        pos += 1
+                else:
+                    k = 1
+                    while pos + k < n and text[pos + k] == "\\":
+                        k += 1
+                    if pos + k < n and text[pos + k] == '"':
+                        pos += k + 1 if k % 2 == 1 else k
+                    else:
+                        pos += k
+            elif state == _Q_JSON_SQUOTE:
+                if ch == "'":
+                    state = _Q_DQUOTE
+                    pos += 1
+                elif ch == '"':
+                    state = _Q_UNQUOTED
+                    json_dquote = False
+                    pos += 1
+                else:
+                    k = 1
+                    while pos + k < n and text[pos + k] == "\\":
+                        k += 1
+                    if pos + k < n and text[pos + k] == '"':
+                        if k % 2 == 0:
+                            state = _Q_UNQUOTED
+                            json_dquote = False
+                        pos += k + 1
+                    elif pos + k < n and text[pos + k] == "'":
+                        if k % 2 == 0:
+                            state = _Q_DQUOTE
+                        pos += k + 1
+                    else:
+                        pos += k
             else:
+                # _Q_DQUOTE or _Q_ESC_DQUOTE
                 if ch == '"':
                     state = _Q_UNQUOTED
                     json_dquote = False
+                    pos += 1
+                elif ch == "'":
+                    prev_w = pos > 0 and (text[pos - 1].isalnum() or text[pos - 1] == "_")
+                    next_w = pos + 1 < n and (text[pos + 1].isalnum() or text[pos + 1] == "_")
+                    if not (prev_w and next_w):
+                        state = _Q_JSON_SQUOTE
                     pos += 1
                 else:
                     k = 1
@@ -224,35 +309,77 @@ class _QuoteScanner:
         return state
 
 
-def _inner_opposite_quote(text, idx, outer_state):
-    """If an exempted token inside an outer quote is immediately preceded by the opposite quote
-    delimiter (e.g. a single-quoted runner path nested inside a double-quoted string), return
-    that inner quote state so cross-quote traversals are also checked."""
+def _inner_opposite_quote(text, idx, outer_state, cache=None):
+    """If an exempted token inside an outer quote is preceded within the same non-whitespace
+    token (e.g. after `HOME=`, `--dir=`, `X=\\"`) by an opening opposite quote delimiter,
+    return that inner quote state so cross-quote traversals are also checked. Bounded to
+    O(N) total backward steps across calls sharing `cache`."""
     if idx <= 0:
         return None
-    prev = text[idx - 1]
-    if outer_state in (_Q_DQUOTE, _Q_ESC_DQUOTE) and prev == "'":
-        if idx >= 2 and text[idx - 2] == "$":
-            return _Q_ANSI_SQUOTE
-        return _Q_SQUOTE
-    if outer_state in (_Q_SQUOTE, _Q_ANSI_SQUOTE) and prev == '"':
-        return _Q_DQUOTE
-    return None
+    if outer_state in (_Q_DQUOTE, _Q_ESC_DQUOTE, _Q_TRIPLE_DQUOTE):
+        want_squote = True
+    elif outer_state in (_Q_SQUOTE, _Q_ANSI_SQUOTE, _Q_TRIPLE_SQUOTE, _Q_JSON_SQUOTE):
+        want_squote = False
+    else:
+        return None
+
+    stop_idx = cache[0] if (cache is not None and cache[1] == outer_state) else -1
+    j = idx - 1
+    res = None
+    while j >= 0:
+        if j == stop_idx:
+            res = cache[2]
+            break
+        ch = text[j]
+        if ch.isspace():
+            break
+        if want_squote:
+            if ch == "'":
+                if j >= 1 and text[j - 1] == "$":
+                    res = _Q_ANSI_SQUOTE
+                elif outer_state == _Q_ESC_DQUOTE:
+                    res = _Q_JSON_SQUOTE
+                else:
+                    res = _Q_SQUOTE
+                break
+            if ch == '"':
+                if outer_state == _Q_ESC_DQUOTE and j >= 1 and text[j - 1] == "\\":
+                    j -= 2
+                    continue
+                break
+        else:
+            if ch == '"':
+                res = _Q_DQUOTE
+                break
+            if ch == "'":
+                break
+        j -= 1
+
+    if cache is not None:
+        cache[0] = idx
+        cache[1] = outer_state
+        cache[2] = res
+    return res
+
+
+def _step_dot(mask):
+    return ((mask & 3) << 1) | (_SEG_OTHER if (mask & 12) else 0)
 
 
 def _has_parent_traversal(text, start, init_state, init_seg, safe_seen, fast_spans=None):
     """Scan the shell-word path continuation starting at `start` and return True if any effective
-    segment (under POSIX shell quote/escape concatenation, ANSI-C `$'...'`, bash brace expansion,
-    or Windows backslash splitting) is `..`. Bounded to O(N) total steps across all matches
-    sharing `safe_seen` and `fast_spans`."""
+    segment (under POSIX shell quote/escape concatenation, ANSI-C `$'...'`, Python triple-quoted
+    strings, JSON-encoded shell escapes, bash brace expansion, or Windows backslash splitting)
+    is `..`. Bounded to O(N) total steps across all matches sharing `safe_seen` and `fast_spans`."""
     n = len(text)
     pos = start
     q_state = init_state
     p_seg = init_seg
     w_seg = init_seg
+    brace_stack = []
 
     while pos < n:
-        if fast_spans is not None and p_seg != _SEG_DOTDOT and w_seg != _SEG_DOTDOT:
+        if fast_spans is not None and not ((p_seg | w_seg) & _SEG_DOTDOT):
             sp = fast_spans[q_state]
             if sp is not None and sp[0] <= pos < sp[1]:
                 pos = sp[1]
@@ -263,24 +390,52 @@ def _has_parent_traversal(text, start, init_state, init_seg, safe_seen, fast_spa
                     break
 
         if safe_seen is not None:
-            bit = 1 << ((q_state << 4) | (p_seg << 2) | w_seg)
-            prev_mask = safe_seen.get(pos, 0)
-            if prev_mask & bit:
-                return False
-            safe_seen[pos] = prev_mask | bit
+            in_brace = 1 if (brace_stack and (brace_stack[-1][0] != _SEG_EMPTY or brace_stack[-1][1] != _SEG_EMPTY)) else 0
+            if (p_seg & (p_seg - 1)) == 0 and (w_seg & (w_seg - 1)) == 0:
+                bit = 1 << ((q_state << 5) | (in_brace << 4) | (_BIT_IDX[p_seg] << 2) | _BIT_IDX[w_seg])
+                prev_mask = safe_seen.get(pos, 0)
+                if prev_mask & bit:
+                    return False
+                safe_seen[pos] = prev_mask | bit
+            else:
+                key = (pos, q_state, in_brace, p_seg, w_seg)
+                if key in safe_seen:
+                    return False
+                safe_seen[key] = True
 
         ch = text[pos]
         if q_state == _Q_UNQUOTED or q_state == _Q_JSON_UNQUOTED:
             if ch.isspace() or ch in _UNQUOTED_STOP:
-                return p_seg == _SEG_DOTDOT or w_seg == _SEG_DOTDOT
+                if (p_seg | w_seg) & _SEG_DOTDOT:
+                    return True
+                for _bp, _bw, op, ow in brace_stack:
+                    if (op | ow) & _SEG_DOTDOT:
+                        return True
+                return False
             if ch == '"':
                 if q_state == _Q_JSON_UNQUOTED:
-                    return p_seg == _SEG_DOTDOT or w_seg == _SEG_DOTDOT
-                q_state = _Q_DQUOTE
-                pos += 1
+                    if (p_seg | w_seg) & _SEG_DOTDOT:
+                        return True
+                    for _bp, _bw, op, ow in brace_stack:
+                        if (op | ow) & _SEG_DOTDOT:
+                            return True
+                    return False
+                if text.startswith('"""', pos):
+                    q_state = _Q_TRIPLE_DQUOTE
+                    pos += 3
+                else:
+                    q_state = _Q_DQUOTE
+                    pos += 1
             elif ch == "'":
-                q_state = _Q_SQUOTE
-                pos += 1
+                if q_state == _Q_JSON_UNQUOTED:
+                    q_state = _Q_JSON_SQUOTE
+                    pos += 1
+                elif text.startswith("'''", pos):
+                    q_state = _Q_TRIPLE_SQUOTE
+                    pos += 3
+                else:
+                    q_state = _Q_SQUOTE
+                    pos += 1
             elif ch == "$":
                 if pos + 1 < n and text[pos + 1] == "'":
                     q_state = _Q_ANSI_SQUOTE
@@ -290,7 +445,7 @@ def _has_parent_traversal(text, start, init_state, init_seg, safe_seen, fast_spa
                     w_seg = _SEG_OTHER
                     pos += 1
             elif ch == "/":
-                if p_seg == _SEG_DOTDOT or w_seg == _SEG_DOTDOT:
+                if (p_seg | w_seg) & _SEG_DOTDOT:
                     return True
                 m = _UNQUOTED_PLAIN_FAST.match(text, pos)
                 end = m.end() if m is not None else pos + 1
@@ -301,39 +456,85 @@ def _has_parent_traversal(text, start, init_state, init_seg, safe_seen, fast_spa
                 p_seg = seg
                 w_seg = seg
             elif ch == ".":
-                p_seg = p_seg + 1 if p_seg < _SEG_OTHER else _SEG_OTHER
-                w_seg = w_seg + 1 if w_seg < _SEG_OTHER else _SEG_OTHER
+                p_seg = _step_dot(p_seg)
+                w_seg = _step_dot(w_seg)
                 pos += 1
             elif ch == "\\":
                 if q_state == _Q_JSON_UNQUOTED:
                     k = 1
                     while pos + k < n and text[pos + k] == "\\":
                         k += 1
-                    if pos + k < n and text[pos + k] == '"':
+                    if pos + k >= n or text[pos + k] in "\r\n":
+                        return bool((p_seg | w_seg) & _SEG_DOTDOT)
+                    nxt = text[pos + k]
+                    if nxt == '"':
                         if k % 2 == 0:
-                            if w_seg == _SEG_DOTDOT:
-                                return True
-                            return False
+                            return bool((p_seg | w_seg) & _SEG_DOTDOT)
                         if k % 4 == 1:
                             if k >= 2:
-                                if w_seg == _SEG_DOTDOT:
+                                if w_seg & _SEG_DOTDOT:
                                     return True
                                 p_seg = _SEG_OTHER
                                 w_seg = _SEG_EMPTY
                             q_state = _Q_ESC_DQUOTE
                             pos += k + 1
                             continue
-                if w_seg == _SEG_DOTDOT:
+                        if w_seg & _SEG_DOTDOT:
+                            return True
+                        p_seg = _SEG_OTHER
+                        w_seg = _SEG_OTHER
+                        pos += k + 1
+                        continue
+                    if w_seg & _SEG_DOTDOT:
+                        return True
+                    if k % 4 == 2:
+                        # JSON `\\` decodes to an odd number of literal shell backslashes escaping `nxt`
+                        if nxt == "/":
+                            if k == 2 and (p_seg & _SEG_DOTDOT):
+                                return True
+                            p_seg = _SEG_EMPTY
+                            w_seg = _SEG_EMPTY
+                        elif nxt == ".":
+                            p_seg = _step_dot(p_seg) if k == 2 else _SEG_OTHER
+                            w_seg = _SEG_DOT
+                        else:
+                            p_seg = _SEG_OTHER
+                            w_seg = _SEG_OTHER
+                        pos += k + 1
+                        continue
+                    if k % 4 == 0:
+                        # JSON `\\\\` decodes to an even number of shell backslashes; `nxt` is unescaped
+                        p_seg = _SEG_OTHER
+                        w_seg = _SEG_EMPTY
+                        pos += k
+                        continue
+                    # Odd k in JSON: last `\` + `nxt` is a JSON escape
+                    if k == 1 and nxt in "nrt":
+                        return bool((p_seg | w_seg) & _SEG_DOTDOT)
+                    if nxt == "/":
+                        if k == 1 and (p_seg & _SEG_DOTDOT):
+                            return True
+                        p_seg = _SEG_EMPTY
+                        w_seg = _SEG_EMPTY
+                    elif k == 1 and nxt == ".":
+                        p_seg = _step_dot(p_seg)
+                        w_seg = _SEG_DOT
+                    else:
+                        p_seg = _SEG_OTHER
+                        w_seg = _SEG_OTHER
+                    pos += k + 1
+                    continue
+                if w_seg & _SEG_DOTDOT:
                     return True
                 if pos + 1 >= n or text[pos + 1] in "\r\n":
-                    return p_seg == _SEG_DOTDOT
+                    return bool(p_seg & _SEG_DOTDOT)
                 nxt = text[pos + 1]
                 if nxt == "/":
-                    if p_seg == _SEG_DOTDOT:
+                    if p_seg & _SEG_DOTDOT:
                         return True
                     p_seg = _SEG_EMPTY
                 elif nxt == ".":
-                    p_seg = p_seg + 1 if p_seg < _SEG_OTHER else _SEG_OTHER
+                    p_seg = _step_dot(p_seg)
                 else:
                     p_seg = _SEG_OTHER
                 if nxt in "/\\":
@@ -343,19 +544,52 @@ def _has_parent_traversal(text, start, init_state, init_seg, safe_seen, fast_spa
                 else:
                     w_seg = _SEG_OTHER
                 pos += 2
-            elif ch in _SEG_RESET_DELIM:
-                if p_seg == _SEG_DOTDOT or w_seg == _SEG_DOTDOT:
-                    return True
-                p_seg = _SEG_EMPTY
-                w_seg = _SEG_EMPTY
+            elif ch == "{":
+                brace_stack.append([p_seg, w_seg, 0, 0])
+                pos += 1
+            elif ch == ",":
+                if brace_stack:
+                    frame = brace_stack[-1]
+                    frame[2] |= p_seg
+                    frame[3] |= w_seg
+                    p_seg = frame[0]
+                    w_seg = frame[1]
+                else:
+                    if (p_seg | w_seg) & _SEG_DOTDOT:
+                        return True
+                    p_seg = _SEG_EMPTY
+                    w_seg = _SEG_EMPTY
+                pos += 1
+            elif ch == "}":
+                if brace_stack:
+                    frame = brace_stack.pop()
+                    p_seg = frame[2] | p_seg
+                    w_seg = frame[3] | w_seg
+                else:
+                    if (p_seg | w_seg) & _SEG_DOTDOT:
+                        return True
+                    p_seg = _SEG_OTHER
+                    w_seg = _SEG_OTHER
                 pos += 1
             elif ch in _DOTDOT_DELIM:
-                if p_seg == _SEG_DOTDOT or w_seg == _SEG_DOTDOT:
+                if (p_seg | w_seg) & _SEG_DOTDOT:
                     return True
                 p_seg = _SEG_OTHER
                 w_seg = _SEG_OTHER
                 pos += 1
             else:
+                if brace_stack:
+                    m = _BRACE_PLAIN_COMMA.match(text, pos)
+                    if m is not None and m.end() > pos + 1:
+                        end = m.end()
+                        if text.find(",", pos, end) != -1:
+                            frame = brace_stack[-1]
+                            frame[2] |= _SEG_OTHER
+                            frame[3] |= _SEG_OTHER
+                        pos = end
+                        p_seg = _SEG_OTHER
+                        w_seg = _SEG_OTHER
+                        continue
                 m = _UNQUOTED_PLAIN_FAST.match(text, pos)
                 end = m.end() if m is not None else pos + 1
                 if fast_spans is not None and end > pos + 1:
@@ -364,16 +598,32 @@ def _has_parent_traversal(text, start, init_state, init_seg, safe_seen, fast_spa
                 seg = _SEG_EMPTY if text[pos - 1] == "/" else _SEG_OTHER
                 p_seg = seg
                 w_seg = seg
-        elif q_state == _Q_SQUOTE or q_state == _Q_ANSI_SQUOTE:
+        elif q_state in (_Q_SQUOTE, _Q_ANSI_SQUOTE, _Q_TRIPLE_SQUOTE, _Q_JSON_SQUOTE):
             if ch in "\r\n":
-                return p_seg == _SEG_DOTDOT or w_seg == _SEG_DOTDOT
+                return bool((p_seg | w_seg) & _SEG_DOTDOT)
             if ch == "'":
+                if q_state == _Q_TRIPLE_SQUOTE:
+                    if text.startswith("'''", pos):
+                        q_state = _Q_UNQUOTED
+                        pos += 3
+                    else:
+                        p_seg = _SEG_OTHER
+                        w_seg = _SEG_OTHER
+                        pos += 1
+                elif q_state == _Q_JSON_SQUOTE:
+                    q_state = _Q_JSON_UNQUOTED
+                    pos += 1
+                else:
+                    q_state = _Q_UNQUOTED
+                    pos += 1
+            elif q_state == _Q_JSON_SQUOTE and ch == '"':
                 q_state = _Q_UNQUOTED
                 pos += 1
             elif ch == "/":
-                if p_seg == _SEG_DOTDOT or w_seg == _SEG_DOTDOT:
+                if (p_seg | w_seg) & _SEG_DOTDOT:
                     return True
-                m = _SQUOTE_PLAIN_FAST.match(text, pos)
+                pat = _JSON_SQUOTE_PLAIN_FAST if q_state == _Q_JSON_SQUOTE else _SQUOTE_PLAIN_FAST
+                m = pat.match(text, pos)
                 end = m.end() if m is not None else pos + 1
                 if fast_spans is not None and end > pos + 1:
                     fast_spans[q_state] = (pos, end)
@@ -382,35 +632,46 @@ def _has_parent_traversal(text, start, init_state, init_seg, safe_seen, fast_spa
                 p_seg = seg
                 w_seg = seg
             elif ch == "\\":
-                if w_seg == _SEG_DOTDOT:
+                if w_seg & _SEG_DOTDOT:
                     return True
-                if q_state == _Q_ANSI_SQUOTE:
-                    k = 1
-                    while pos + k < n and text[pos + k] == "\\":
-                        k += 1
-                    if pos + k < n and text[pos + k] == "'":
-                        if k % 2 == 1:
-                            p_seg = _SEG_OTHER
-                            w_seg = _SEG_OTHER
-                        else:
-                            q_state = _Q_UNQUOTED
-                            p_seg = _SEG_OTHER
-                            w_seg = _SEG_EMPTY
+                k = 1
+                while pos + k < n and text[pos + k] == "\\":
+                    k += 1
+                if pos + k < n and text[pos + k] == "'":
+                    if k % 2 == 1:
+                        p_seg = _SEG_OTHER
+                        w_seg = _SEG_OTHER
                         pos += k + 1
-                        continue
-                    p_seg = _SEG_OTHER
-                    w_seg = _SEG_EMPTY
-                    pos += k
-                else:
-                    w_seg = _SEG_EMPTY
-                    p_seg = _SEG_OTHER
-                    pos += 1
+                    elif q_state == _Q_TRIPLE_SQUOTE:
+                        p_seg = _SEG_OTHER
+                        w_seg = _SEG_EMPTY
+                        pos += k
+                    else:
+                        q_state = _Q_JSON_UNQUOTED if q_state == _Q_JSON_SQUOTE else _Q_UNQUOTED
+                        p_seg = _SEG_OTHER
+                        w_seg = _SEG_EMPTY
+                        pos += k + 1
+                    continue
+                if q_state == _Q_JSON_SQUOTE and pos + k < n and text[pos + k] == '"':
+                    if k % 2 == 0:
+                        q_state = _Q_UNQUOTED
+                        p_seg = _SEG_OTHER
+                        w_seg = _SEG_EMPTY
+                    else:
+                        p_seg = _SEG_OTHER
+                        w_seg = _SEG_OTHER
+                    pos += k + 1
+                    continue
+                p_seg = _SEG_OTHER
+                w_seg = _SEG_EMPTY
+                pos += k
             elif ch == ".":
-                p_seg = p_seg + 1 if p_seg < _SEG_OTHER else _SEG_OTHER
-                w_seg = w_seg + 1 if w_seg < _SEG_OTHER else _SEG_OTHER
+                p_seg = _step_dot(p_seg)
+                w_seg = _step_dot(w_seg)
                 pos += 1
             else:
-                m = _SQUOTE_PLAIN_FAST.match(text, pos)
+                pat = _JSON_SQUOTE_PLAIN_FAST if q_state == _Q_JSON_SQUOTE else _SQUOTE_PLAIN_FAST
+                m = pat.match(text, pos)
                 end = m.end() if m is not None else pos + 1
                 if fast_spans is not None and end > pos + 1:
                     fast_spans[q_state] = (pos, end)
@@ -419,14 +680,23 @@ def _has_parent_traversal(text, start, init_state, init_seg, safe_seen, fast_spa
                 p_seg = seg
                 w_seg = seg
         else:
-            # _Q_DQUOTE or _Q_ESC_DQUOTE
+            # _Q_DQUOTE, _Q_ESC_DQUOTE, or _Q_TRIPLE_DQUOTE
             if ch in "\r\n":
-                return p_seg == _SEG_DOTDOT or w_seg == _SEG_DOTDOT
+                return bool((p_seg | w_seg) & _SEG_DOTDOT)
             if ch == '"':
-                q_state = _Q_UNQUOTED
-                pos += 1
+                if q_state == _Q_TRIPLE_DQUOTE:
+                    if text.startswith('"""', pos):
+                        q_state = _Q_UNQUOTED
+                        pos += 3
+                    else:
+                        p_seg = _SEG_OTHER
+                        w_seg = _SEG_OTHER
+                        pos += 1
+                else:
+                    q_state = _Q_UNQUOTED
+                    pos += 1
             elif ch == "/":
-                if p_seg == _SEG_DOTDOT or w_seg == _SEG_DOTDOT:
+                if (p_seg | w_seg) & _SEG_DOTDOT:
                     return True
                 m = _DQUOTE_PLAIN_FAST.match(text, pos)
                 end = m.end() if m is not None else pos + 1
@@ -437,17 +707,22 @@ def _has_parent_traversal(text, start, init_state, init_seg, safe_seen, fast_spa
                 p_seg = seg
                 w_seg = seg
             elif ch == ".":
-                p_seg = p_seg + 1 if p_seg < _SEG_OTHER else _SEG_OTHER
-                w_seg = w_seg + 1 if w_seg < _SEG_OTHER else _SEG_OTHER
+                p_seg = _step_dot(p_seg)
+                w_seg = _step_dot(w_seg)
                 pos += 1
             elif ch == "\\":
-                if w_seg == _SEG_DOTDOT:
+                if w_seg & _SEG_DOTDOT:
                     return True
                 k = 1
                 while pos + k < n and text[pos + k] == "\\":
                     k += 1
                 if pos + k < n and text[pos + k] == '"':
                     if k % 2 == 0:
+                        if q_state == _Q_TRIPLE_DQUOTE:
+                            p_seg = _SEG_OTHER
+                            w_seg = _SEG_EMPTY
+                            pos += k
+                            continue
                         q_state = _Q_UNQUOTED
                         p_seg = _SEG_OTHER
                         w_seg = _SEG_EMPTY
@@ -474,7 +749,12 @@ def _has_parent_traversal(text, start, init_state, init_seg, safe_seen, fast_spa
                 p_seg = seg
                 w_seg = seg
 
-    return p_seg == _SEG_DOTDOT or w_seg == _SEG_DOTDOT
+    if (p_seg | w_seg) & _SEG_DOTDOT:
+        return True
+    for _bp, _bw, op, ow in brace_stack:
+        if (op | ow) & _SEG_DOTDOT:
+            return True
+    return False
 
 
 def _mask_ci_workspace(text):
@@ -496,18 +776,20 @@ def _mask_ci_workspace(text):
     safe_seen = None
     fast_spans = None
     q_scanner = None
+    opp_cache = None
     for match in PATH_START.finditer(text):
-        idx = match.start()
-        if idx < pos:
-            continue
         kind = match.lastgroup
         if kind is None or kind == "runner":
+            continue
+        idx = match.start(kind)
+        if idx < pos:
             continue
         if not text.startswith(_CI_WORK_PREFIX, idx):
             return None, None
         if q_scanner is None:
             q_scanner = _QuoteScanner(text)
-            fast_spans = [None] * 6
+            fast_spans = [None] * _Q_STATE_COUNT
+            opp_cache = [-1, -1, None]
         init_state = q_scanner.state_at(idx)
         scan_calls += 1
         if scan_calls == 2:
@@ -515,7 +797,7 @@ def _mask_ci_workspace(text):
         after = idx + len(_CI_WORK_PREFIX)
         if _has_parent_traversal(text, after, init_state, _SEG_EMPTY, safe_seen, fast_spans):
             return None, None
-        inner_state = _inner_opposite_quote(text, idx, init_state)
+        inner_state = _inner_opposite_quote(text, idx, init_state, opp_cache)
         if inner_state is not None:
             scan_calls += 1
             if safe_seen is None:
@@ -542,16 +824,18 @@ def has_home_path(text):
     safe_seen = None
     fast_spans = None
     q_scanner = None
+    opp_cache = None
     for match in PATH_START.finditer(text):
         kind = match.lastgroup
         if kind is None:
             continue
         if kind != "runner":
             return True
-        idx = match.start()
+        idx = match.start("runner")
         if q_scanner is None:
             q_scanner = _QuoteScanner(text)
-            fast_spans = [None] * 6
+            fast_spans = [None] * _Q_STATE_COUNT
+            opp_cache = [-1, -1, None]
         init_state = q_scanner.state_at(idx)
         scan_calls += 1
         if scan_calls == 2:
@@ -559,7 +843,7 @@ def has_home_path(text):
         after = match.end()
         if _has_parent_traversal(text, after, init_state, _SEG_OTHER, safe_seen, fast_spans):
             return True
-        inner_state = _inner_opposite_quote(text, idx, init_state)
+        inner_state = _inner_opposite_quote(text, idx, init_state, opp_cache)
         if inner_state is not None:
             scan_calls += 1
             if safe_seen is None:
