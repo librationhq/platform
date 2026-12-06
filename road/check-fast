@@ -397,20 +397,54 @@ def _is_git_repo(path):
     raise ValueError("local Git operation refused or incomplete")
 
 
+def _path_identity(path):
+    real = os.path.realpath(path)
+    try:
+        st = os.stat(path)
+    except FileNotFoundError:
+        return real, None
+    return real, (st.st_dev, st.st_ino)
+
+
+def _paths_overlap(path_a, path_b):
+    try:
+        return os.path.commonpath((path_a, path_b)) in (path_a, path_b)
+    except ValueError:
+        return False
+
+
 def check_objects(tree, history=None, base_tests=None):
     try:
         if any(_is_blocked_git_env(name) for name in os.environ):
             raise ValueError("environment redirects Git object store")
         repos = []
-        seen_stores = set()
+        seen_git_dirs = set()
+        store_by_common = {}
         for candidate in (tree, history, base_tests):
             if not _is_git_repo(candidate):
                 continue
             resolved = os.path.abspath(candidate)
-            common = agent_objects.git(resolved, "rev-parse", "--path-format=absolute", "--git-common-dir")
-            store = os.path.realpath(os.fsdecode(common.stdout.removesuffix(b"\n")))
-            if store not in seen_stores:
-                seen_stores.add(store)
+            git_dir_out = agent_objects.git(resolved, "rev-parse", "--path-format=absolute", "--git-dir")
+            git_dir = os.path.normpath(os.fsdecode(git_dir_out.stdout.removesuffix(b"\n")))
+            common_out = agent_objects.git(resolved, "rev-parse", "--path-format=absolute", "--git-common-dir")
+            common_dir = os.path.normpath(os.fsdecode(common_out.stdout.removesuffix(b"\n")))
+            common_real, common_ino = _path_identity(common_dir)
+            common_key = common_ino if common_ino is not None else common_real
+            objects_dir = os.path.join(common_dir, "objects")
+            store_parts = tuple(
+                _path_identity(p)
+                for p in (objects_dir, os.path.join(objects_dir, "info"), os.path.join(objects_dir, "pack"))
+            )
+            for other_key, other_parts in store_by_common.items():
+                if other_key == common_key:
+                    continue
+                for real_a, ino_a in store_parts:
+                    for real_b, ino_b in other_parts:
+                        if _paths_overlap(real_a, real_b) or (ino_a is not None and ino_a == ino_b):
+                            raise ValueError("local inventory requires a self-contained object store")
+            store_by_common[common_key] = store_parts
+            if git_dir not in seen_git_dirs:
+                seen_git_dirs.add(git_dir)
                 repos.append(resolved)
         if not repos:
             return "note", "no local Git object store; object inventory unavailable"
@@ -420,7 +454,7 @@ def check_objects(tree, history=None, base_tests=None):
     failures = [words for status, words in results if status == "FAIL"]
     if failures:
         return "FAIL", "; ".join(failures)
-    oks = [words for status, words in results if status == "ok"]
+    oks = list(dict.fromkeys(words for status, words in results if status == "ok"))
     notes = list(dict.fromkeys(words for status, words in results if status == "note"))
     if oks and notes:
         return "note", "; ".join(oks + notes)

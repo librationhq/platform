@@ -2401,6 +2401,69 @@ class ApprovedAgentObjects(Tmp):
             self.assertEqual(captured["env"]["LC_ALL"], "C")
             self.assertEqual(captured["env"]["LANGUAGE"], "")
 
+    def test_symlinked_store_subdirs_pack_aliasing_and_clean_linked_worktree(self):
+        import agent_objects
+
+        pin = self.record_approval()
+        done = self.provision(pin)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+        # 1. Clean main + clean linked worktree both sweep cleanly and report ok once.
+        linked = self.root / "clean-linked-wt"
+        git(self.destination, "worktree", "add", "--quiet", "--detach", str(linked), "main")
+        verdict, words = fast.check_objects(str(self.destination), str(linked))
+        self.assertEqual(verdict, "ok", words)
+        self.assertEqual(words.count("restricted objects present"), 1, words)
+
+        # 2. Symlinked objects/info and objects/pack directories (valid or dangling) fail closed.
+        objects_dir = self.destination / ".git" / "objects"
+        external = self.root / "external-dir"
+        external.mkdir()
+        for sub in ("info", "pack"):
+            target = objects_dir / sub
+            backup = objects_dir / f"{sub}.bak"
+            if target.exists():
+                target.rename(backup)
+            try:
+                for link_dest in (str(external), "/nonexistent/secret-store-dir"):
+                    os.symlink(link_dest, target)
+                    try:
+                        with self.assertRaisesRegex(ValueError, "self-contained object store"):
+                            agent_objects.inventory(self.destination)
+                        verdict, words = fast.check_objects(str(self.destination))
+                        self.assertEqual(verdict, "FAIL", words)
+                        self.assertNotIn("secret-store-dir", words)
+                    finally:
+                        target.unlink()
+            finally:
+                if backup.exists():
+                    backup.rename(target)
+
+        # 3. A symlinked non-promisor entry inside objects/pack fails closed as non-self-contained.
+        pack_dir = objects_dir / "pack"
+        pack_dir.mkdir(parents=True, exist_ok=True)
+        pack_link = pack_dir / "pack-fictional.pack"
+        os.symlink("/nonexistent/secret-pack-target", pack_link)
+        try:
+            with self.assertRaisesRegex(ValueError, "self-contained object store"):
+                agent_objects.inventory(self.destination)
+            verdict, words = fast.check_objects(str(self.destination))
+            self.assertEqual(verdict, "FAIL", words)
+            self.assertNotIn("secret-pack-target", words)
+        finally:
+            pack_link.unlink()
+
+        # 4. An unconfigured repo whose objects/pack symlinks into the approved clone's objects/pack fails closed.
+        aliased = self.root / "aliased-pack-repo"
+        aliased.mkdir()
+        git(aliased, "init", "--quiet", "--template=", "-b", "main")
+        aliased_pack = aliased / ".git" / "objects" / "pack"
+        shutil.rmtree(aliased_pack)
+        os.symlink(str(pack_dir), str(aliased_pack))
+        verdict, words = fast.check_objects(str(self.destination), str(aliased))
+        self.assertEqual(verdict, "FAIL", words)
+        self.assertIn("self-contained object store", words)
+
 
 class Fast(Tmp):
     def repo(self):

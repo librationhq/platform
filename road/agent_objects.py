@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import subprocess
 import tempfile
 
@@ -66,29 +67,52 @@ def approval(path, pin):
     return raw, spec
 
 
+def _require_local_dir(path, *, required):
+    try:
+        st = os.lstat(path)
+    except FileNotFoundError:
+        if required:
+            raise ValueError("local inventory requires a self-contained object store")
+        return False
+    if not stat.S_ISDIR(st.st_mode):
+        raise ValueError("local inventory requires a self-contained object store")
+    return True
+
+
 def inventory(repo):
     # Include unreachable objects. The separate-file lookup is metadata only.
     common = git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")
     common_dir = Path(os.fsdecode(common.stdout.removesuffix(b"\n")))
-    for name in ("alternates", "http-alternates"):
-        try:
-            os.lstat(common_dir / "objects" / "info" / name)
-        except FileNotFoundError:
-            pass
-        else:
-            raise ValueError("local inventory requires a self-contained object store")
+    objects_dir = common_dir / "objects"
+    _require_local_dir(objects_dir, required=True)
+    info_dir = objects_dir / "info"
+    if _require_local_dir(info_dir, required=False):
+        for name in ("alternates", "http-alternates"):
+            try:
+                os.lstat(info_dir / name)
+            except FileNotFoundError:
+                pass
+            else:
+                raise ValueError("local inventory requires a self-contained object store")
+        with os.scandir(info_dir) as entries:
+            if any(entry.name.lower() in ("alternates", "http-alternates") for entry in entries):
+                raise ValueError("local inventory requires a self-contained object store")
     promisor = git(repo, "config", "--get-regexp", r"^(extensions\.partialclone|remote\..*\.promisor)$", check=False)
     if promisor.returncode == 0:
         raise ValueError("local inventory requires a non-promisor object store")
     if promisor.returncode != 1:
         raise ValueError("local Git operation refused or incomplete")
-    pack_dir = common_dir / "objects" / "pack"
-    try:
+    pack_dir = objects_dir / "pack"
+    if _require_local_dir(pack_dir, required=False):
         with os.scandir(pack_dir) as entries:
-            if any(entry.name.endswith(".promisor") for entry in entries):
-                raise ValueError("local inventory requires a non-promisor object store")
-    except FileNotFoundError:
-        pass
+            has_symlink = False
+            for entry in entries:
+                if entry.name.lower().endswith(".promisor"):
+                    raise ValueError("local inventory requires a non-promisor object store")
+                if entry.is_symlink():
+                    has_symlink = True
+            if has_symlink:
+                raise ValueError("local inventory requires a self-contained object store")
     fmt = git(repo, "rev-parse", "--show-object-format").stdout.decode("ascii", "replace").strip()
     if fmt != "sha1":
         raise ValueError("approved object inventory requires a sha1 object store")
