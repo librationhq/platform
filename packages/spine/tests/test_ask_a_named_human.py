@@ -824,7 +824,8 @@ class Clock(_Door):
             "subject_id = %s", T1, self._subject(rid)), [(0,)])
         self.assertEqual(self._q(
             "SELECT count(*) FROM spine.record_request_page_items WHERE "
-            "tenant_id = %s AND request_id = %s", T1, rid), [(0,)])
+            "tenant_id = %s AND subject_id = %s", T1, self._subject(rid)),
+            [(0,)])
 
     def test_an_interim_request_past_its_maximum_age_has_no_words(self):
         """Item 5 (T0-8, AF-15): her words go at her request plus 90 days
@@ -1403,8 +1404,8 @@ class Seats(_Door):
             "  ON i.tenant_id = p.tenant_id AND i.page_id = p.page_id "
             "WHERE p.tenant_id = %s "
             "  AND p.subject_kind = 'record_request_unanswered' "
-            "  AND i.request_id = %s",
-            T1, rid) or [(None, None)]
+            "  AND i.subject_id = %s",
+            T1, self._subject(rid)) or [(None, None)]
         self.assertIsNotNone(page_id, "nobody was paged")
         self.assertEqual([s[0] for s in wire.sent
                           if f"(ref {page_id})" in s[1]], [EP_ONCALL])

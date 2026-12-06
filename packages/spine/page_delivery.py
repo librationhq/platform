@@ -149,7 +149,8 @@ from packages.spine.notify.provider import (SendAmbiguous, SendNotAttempted,
 from packages.spine.notify.twilio_shape import DEADLINE_FLOOR
 from packages.spine.paging import _appeal_seat_eligible_sql
 from packages.spine.reasons import has_visible_character
-from packages.spine.record_requests import UNANSWERED_KIND as RECORD_KIND
+from packages.spine.record_requests import (
+    UNANSWERED_KIND as RECORD_KIND, anyone_can_read, page_subject)
 from packages.spine.tenancy import assert_session_tenant
 
 #: PROVISIONAL (ruling 72; exchange/PROVISIONAL_SETTINGS.md, PS-117): the
@@ -881,6 +882,50 @@ class _Refused:
         pass
 
 
+def _live_record_request_count(
+    conn, *, tenant_id: str, page_id, fallback_count: int,
+) -> int:
+    """Compute how many record requests carried by a counted page are still
+    unanswered at send time (#1522, R12 A).
+
+    Reads the HMAC subject commitments carried in
+    `spine.record_request_page_items`, checks whether any active shield seat
+    exists (`record_requests.anyone_can_read`, matching `paging.py`), and
+    counts currently open unanswered unscrubbed requests whose commitment is
+    in that set. Returns 0 when every carried question has already been
+    answered (suppressing a stale SMS cleanly), or `fallback_count` only when
+    no membership rows exist (synthetic direct-insert fixture)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT subject_id::text FROM spine.record_request_page_items "
+            "WHERE tenant_id = %s AND page_id = %s",
+            (tenant_id, page_id))
+        carried_subjects = {s for (s,) in cur.fetchall()}
+    if not carried_subjects:
+        return fallback_count
+    has_shield_seat = anyone_can_read(conn, tenant_id)
+    with conn.cursor() as cur:
+        if has_shield_seat:
+            cur.execute(
+                "SELECT r.request_id, r.seal_salt "
+                "FROM spine.record_requests r "
+                "WHERE r.tenant_id = %s AND r.final_class IS NULL "
+                "  AND r.interim_class IS NULL AND r.seal_salt IS NOT NULL",
+                (tenant_id,))
+        else:
+            cur.execute(
+                "SELECT r.request_id, r.seal_salt "
+                "FROM spine.record_requests r "
+                "WHERE r.tenant_id = %s AND r.final_class IS NULL "
+                "  AND r.seal_salt IS NOT NULL",
+                (tenant_id,))
+        rows = cur.fetchall()
+    return sum(
+        1 for rid, salt in rows
+        if page_subject(bytes(salt), tenant_id, RECORD_KIND, rid)
+        in carried_subjects)
+
+
 def _attempt(conn, out, *, tenant_id, wire, wire_name, page_id, slot,
              try_no, revision, client_ref, endpoint, judgment, attempt_id=None,
              subject_kind=None, item_count=None):
@@ -899,6 +944,13 @@ def _attempt(conn, out, *, tenant_id, wire, wire_name, page_id, slot,
     no row, counted `not_attempted`, the page still owed. The time inside
     `opened` is this try's first wire time; a refusal there is judged by
     what `opened` raised, never by the `_Refused` stand-in."""
+    if subject_kind == RECORD_KIND and item_count is not None:
+        live_count = _live_record_request_count(
+            conn, tenant_id=tenant_id, page_id=page_id,
+            fallback_count=item_count)
+        if live_count == 0:
+            return
+        item_count = live_count
     if judgment.closed():
         out["not_attempted"] = out.get("not_attempted", 0) + 1
         return

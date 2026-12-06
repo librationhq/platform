@@ -210,6 +210,7 @@ class JourneyBOfflineContractCheck(unittest.TestCase):
             "page_id", "subject_kind", "subject_id", "card_id",
             "contact_ref", "channel", "sent_at", "ack_deadline",
             "stale_sealed_at", "manual_required_at", "attempts",
+            "item_count",
         } == set(DispatchPage.model_fields))
         self.assertEqual(
             set(OpenDispatch.model_fields),

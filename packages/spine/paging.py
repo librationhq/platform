@@ -363,26 +363,29 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
                    else "r.escalated_at IS NOT NULL AND r.final_class IS NULL "
                         "AND r.interim_class IS NULL ")
         # (#1522, founder R12 A: one counted page per round for unanswered
-        # record requests, ignoring requests already carried by a prior page.)
+        # record requests, ignoring requests whose HMAC commitment is already
+        # carried by a prior page.)
         with conn.cursor() as cur:
             cur.execute(
                 "SELECT r.request_id, r.seal_salt "
                 "FROM spine.record_requests r WHERE r.tenant_id = %s AND "
                 + due_now + "AND " + open_flood + "AND r.seal_salt IS NOT NULL "
-                "AND NOT EXISTS (SELECT 1 FROM spine.record_request_page_items i "
-                "  WHERE i.tenant_id = r.tenant_id "
-                "    AND i.request_id = r.request_id) "
                 "ORDER BY r.escalated_at, r.created_at, r.request_id",
                 (tenant_id,))
             due = [(str(rid),
                     page_subject(bytes(salt), tenant_id, RECORD_KIND, rid))
                    for rid, salt in cur.fetchall()]
             if due:
+                subjects = [s for _r, s in due]
                 cur.execute(
+                    "SELECT subject_id::text "
+                    "FROM spine.record_request_page_items "
+                    "WHERE tenant_id = %s AND subject_id = ANY(%s::uuid[]) "
+                    "UNION "
                     "SELECT subject_id::text FROM spine.pages "
                     "WHERE tenant_id = %s AND subject_kind = %s "
                     "AND subject_id = ANY(%s::uuid[])",
-                    (tenant_id, RECORD_KIND, [s for _r, s in due]))
+                    (tenant_id, subjects, tenant_id, RECORD_KIND, subjects))
                 paged = {s for (s,) in cur.fetchall()}
                 due = [(r, s) for r, s in due if s not in paged]
         if due:
@@ -613,7 +616,7 @@ def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
     double-page a request and an answer committing before the lock wins.
     Other subjects are untouched.)"""
     item_count = None
-    surviving_record_ids: list[str] = []
+    surviving_subjects: list[str] = []
     with conn.transaction():
         with conn.cursor() as cur:
             if subject_kind == APPEAL_KIND:
@@ -650,10 +653,6 @@ def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
                     "    WHERE o.tenant_id = r.tenant_id "
                     "      AND o.request_id = r.flood_of "
                     "      AND o.flood_closed_at IS NULL) "
-                    "  AND NOT EXISTS ("
-                    "    SELECT 1 FROM spine.record_request_page_items i "
-                    "    WHERE i.tenant_id = r.tenant_id "
-                    "      AND i.request_id = r.request_id) "
                     "ORDER BY r.request_id "
                     "FOR SHARE OF r",
                     (tenant_id, [rid for rid, _s in candidates], interim_too))
@@ -662,19 +661,25 @@ def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
                              if rid in live_ids]
                 if not surviving:
                     return 0
+                candidate_subjects = [s for _r, s in surviving]
                 cur.execute(
+                    "SELECT subject_id::text "
+                    "FROM spine.record_request_page_items "
+                    "WHERE tenant_id = %s AND subject_id = ANY(%s::uuid[]) "
+                    "UNION "
                     "SELECT subject_id::text FROM spine.pages "
                     "WHERE tenant_id = %s AND subject_kind = %s "
                     "AND subject_id = ANY(%s::uuid[])",
-                    (tenant_id, RECORD_KIND, [s for _r, s in surviving]))
+                    (tenant_id, candidate_subjects,
+                     tenant_id, RECORD_KIND, candidate_subjects))
                 already_paged = {s for (s,) in cur.fetchall()}
-                surviving = [(rid, subj) for rid, subj in surviving
-                             if subj not in already_paged]
-                if not surviving:
+                surviving_subjects = list(dict.fromkeys(
+                    subj for _rid, subj in surviving
+                    if subj not in already_paged))
+                if not surviving_subjects:
                     return 0
-                subject_id = surviving[0][1]
-                surviving_record_ids = [rid for rid, _s in surviving]
-                item_count = len(surviving_record_ids)
+                subject_id = surviving_subjects[0]
+                item_count = len(surviving_subjects)
             elif subject_kind == FLOOD_KIND:
                 # (issue #528) the appeal's rule for a record-request flood:
                 # a closed flood that committed after the arm's read writes
@@ -700,12 +705,12 @@ def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
             if row is None:
                 return 0
             page_id, deadline = row
-            if surviving_record_ids:
+            if surviving_subjects:
                 cur.execute(
                     "INSERT INTO spine.record_request_page_items "
-                    "(tenant_id, page_id, request_id) "
+                    "(tenant_id, page_id, subject_id) "
                     "SELECT %s, %s, u FROM unnest(%s::uuid[]) AS u",
-                    (tenant_id, page_id, surviving_record_ids))
+                    (tenant_id, page_id, surviving_subjects))
             payload = {
                 **extra,
                 "page_id": str(page_id),

@@ -24,6 +24,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine import page_delivery, paging, record_requests  # noqa: E402
+from packages.spine.console.dispatch_read import open_dispatch  # noqa: E402
+from packages.spine.notify.freeze import set_freeze  # noqa: E402
 from packages.spine.notify.provider import SendAmbiguous  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests import test_ask_a_named_human as base  # noqa: E402
@@ -174,15 +176,15 @@ class NoSeatPages(base._Door):
             self._q("SELECT count(*) FROM spine.record_request_page_items "
                     "WHERE tenant_id = %s AND page_id = %s", T1, p2), [(5,)])
         self.assertEqual(
-            {r for (r,) in self._q(
-                "SELECT request_id::text FROM spine.record_request_page_items "
+            {s for (s,) in self._q(
+                "SELECT subject_id::text FROM spine.record_request_page_items "
                 "WHERE tenant_id = %s AND page_id = %s", T1, p1)},
-            set(first_ten))
+            {self._subject(r) for r in first_ten})
         self.assertEqual(
-            {r for (r,) in self._q(
-                "SELECT request_id::text FROM spine.record_request_page_items "
+            {s for (s,) in self._q(
+                "SELECT subject_id::text FROM spine.record_request_page_items "
                 "WHERE tenant_id = %s AND page_id = %s", T1, p2)},
-            set(next_five))
+            {self._subject(r) for r in next_five})
         self.assertEqual(len(wire1.sent), 1)
         self.assertIn("10 questions are waiting", wire1.sent[0][1])
         self.assertIn("DRAFT", wire1.sent[0][1])
@@ -442,17 +444,9 @@ class CountedRecordPages(base._Door):
                     c.rollback()
 
         # Inserting a membership item pointing to a non-record-request page
-        # or to a nonexistent / other-campus request_id is refused.
+        # or to a legacy record_request_unanswered page with item_count IS NULL
+        # is refused.
         with psycopg.connect(db_util.DSN) as c:
-            with c.cursor() as cur:
-                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
-                            (T1,))
-                with self.assertRaises(psycopg.errors.CheckViolation):
-                    cur.execute(
-                        "INSERT INTO spine.record_request_page_items "
-                        "(tenant_id, page_id, request_id) VALUES (%s, %s, %s)",
-                        (T1, t1_page, t2_rids[0]))
-            c.rollback()
             with c.cursor() as cur:
                 cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                             (T1,))
@@ -463,17 +457,28 @@ class CountedRecordPages(base._Door):
                     "now() + interval '30 mins') RETURNING page_id",
                     (T1, str(uuid.uuid4()), ONCALL_SEAT))
                 (other_page,) = cur.fetchone()
-                _, fresh_rid = record_requests.file_request(
-                    self.conn, tenant_id=T1,
-                    words=f"{WORDS} (wrong-kind-link)", tripwire=False)
                 with self.assertRaises(psycopg.errors.CheckViolation):
                     cur.execute(
                         "INSERT INTO spine.record_request_page_items "
-                        "(tenant_id, page_id, request_id) VALUES (%s, %s, %s)",
-                        (T1, other_page, fresh_rid))
+                        "(tenant_id, page_id, subject_id) VALUES (%s, %s, %s)",
+                        (T1, other_page, str(uuid.uuid4())))
             c.rollback()
-            self.assertEqual(
-                self._answer(fresh_rid, "not_proved", BACKUP).status_code, 200)
+            with c.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (T1,))
+                cur.execute(
+                    "INSERT INTO spine.pages (tenant_id, subject_kind, "
+                    "subject_id, card_id, contact_ref, channel, ack_deadline) "
+                    "VALUES (%s, 'record_request_unanswered', %s, NULL, %s, "
+                    "'seam', now() + interval '30 mins') RETURNING page_id",
+                    (T1, str(uuid.uuid4()), ONCALL_SEAT))
+                (legacy_page,) = cur.fetchone()
+                with self.assertRaises(psycopg.errors.CheckViolation):
+                    cur.execute(
+                        "INSERT INTO spine.record_request_page_items "
+                        "(tenant_id, page_id, subject_id) VALUES (%s, %s, %s)",
+                        (T1, legacy_page, str(uuid.uuid4())))
+            c.rollback()
 
         paging.acknowledge_page(
             self.conn, tenant_id=T1, page_id=t1_page, actor_ref=ONCALL_SEAT)
@@ -527,6 +532,334 @@ class CountedRecordPages(base._Door):
             self._q("SELECT count(*) FROM spine.record_request_page_items "
                     "WHERE tenant_id = %s AND page_id = %s", T1, page_id),
             [(8,)])
+        paging.acknowledge_page(
+            self.conn, tenant_id=T1, page_id=page_id, actor_ref=ONCALL_SEAT)
+        for rid in rids:
+            self.assertEqual(
+                self._answer(rid, "not_proved", BACKUP).status_code, 200)
+
+    def test_F2_post_scrub_unlinkability_and_immutability(self):
+        """F2 (0147 post-scrub unlinkability): `spine.record_request_page_items`
+        carries ONLY HMAC commitments (`subject_id`), zero `request_id` column.
+        After answering, aging past retention, and running `record_requests.sweep()`
+        so `seal_salt IS NULL`, no column or UUID in `record_request_page_items`
+        matches `request_id`, and UPDATE/DELETE/TRUNCATE remain refused
+        (SQLSTATE 23514) in both normal and replica modes."""
+        _, rid, _ = self._asked(f"{WORDS} (post-scrub-unlink)")
+        self._age(rid, 241)
+        wire = base.FakeWire()
+        self._beat(AFTER_HOURS, wire)
+        [(page_id,)] = self._q(
+            "SELECT page_id::text FROM spine.pages "
+            "WHERE tenant_id = %s AND subject_kind = 'record_request_unanswered' "
+            "  AND acked_at IS NULL "
+            "ORDER BY sent_at DESC, page_id DESC LIMIT 1", T1)
+        self.assertEqual(
+            self._answer(rid, "not_proved", BACKUP).status_code, 200)
+        self._q(
+            "UPDATE spine.record_requests "
+            "SET created_at = created_at - interval '40 days', "
+            "    final_at = final_at - interval '31 days' "
+            "WHERE tenant_id = %s AND request_id = %s", T1, rid)
+        sweep_out = record_requests.sweep(self.conn, tenant_id=T1)
+        self.assertGreaterEqual(sweep_out["scrubbed"], 1)
+        self.assertEqual(
+            self._q("SELECT seal_salt IS NULL FROM spine.record_requests "
+                    "WHERE tenant_id = %s AND request_id = %s", T1, rid),
+            [(True,)])
+
+        # (a) No `request_id` column exists on `spine.record_request_page_items`.
+        cols = {c for (c,) in self._q(
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_schema = 'spine' "
+            "  AND table_name = 'record_request_page_items'")}
+        self.assertNotIn("request_id", cols)
+        self.assertEqual(cols, {"tenant_id", "page_id", "subject_id",
+                                "created_at"})
+
+        # (b) No UUID stored in `record_request_page_items` matches `rid`.
+        stored_uuids = {
+            val for row in self._q(
+                "SELECT tenant_id::text, page_id::text, subject_id::text "
+                "FROM spine.record_request_page_items WHERE tenant_id = %s",
+                T1)
+            for val in row}
+        self.assertNotIn(rid, stored_uuids)
+
+        # (c) UPDATE/DELETE/TRUNCATE still refused (SQLSTATE 23514) even in
+        # replica mode after scrub.
+        for replica in (False, True):
+            for sql, params in (
+                ("UPDATE spine.record_request_page_items SET page_id = page_id "
+                 "WHERE tenant_id = %s AND page_id = %s", (T1, page_id)),
+                ("DELETE FROM spine.record_request_page_items "
+                 "WHERE tenant_id = %s AND page_id = %s", (T1, page_id)),
+                ("TRUNCATE spine.record_request_page_items", ()),
+            ):
+                with psycopg.connect(db_util.DSN) as c:
+                    with c.cursor() as cur:
+                        cur.execute(
+                            "SELECT set_config('app.tenant_id', %s, false)",
+                            (T1,))
+                        if replica:
+                            cur.execute(
+                                "SET session_replication_role = replica")
+                        with self.assertRaises(
+                                psycopg.errors.CheckViolation) as cm:
+                            cur.execute(sql, params)
+                        self.assertEqual(cm.exception.sqlstate, "23514")
+                    c.rollback()
+        paging.acknowledge_page(
+            self.conn, tenant_id=T1, page_id=page_id, actor_ref=ONCALL_SEAT)
+
+    def test_F3_live_send_time_count_and_0153_schema_constraints(self):
+        """F3 (DEFECT-3-LIVE + 0153 constraints):
+        (1) Freeze sends -> sweep 4 due questions -> answer all 4 -> lift
+            freeze -> deliver_due sends 0 texts (`wire.sent == []`).
+        (2) Freeze sends -> sweep 4 due questions -> answer 2 -> lift freeze ->
+            deliver_due texts '2 questions are waiting' (not 4).
+        (3) 0153 rejects item_count on non-record_request_unanswered pages and
+            refuses UPDATE spine.pages SET item_count = ... (normal & replica)."""
+        # Scenario 1: all 4 answered during send freeze -> 0 texts sent.
+        set_freeze(self.conn, actor_ref=APPROVER,
+                   reason="F3 witness freeze 1", frozen=True, tenant_id=T1)
+        try:
+            rids_all = [self._asked(f"{WORDS} (f3-all-{i})")[1]
+                        for i in range(4)]
+            for rid in rids_all:
+                self._age(rid, 241)
+            held_wire = base.FakeWire()
+            self._beat(AFTER_HOURS, held_wire)
+            self.assertEqual(held_wire.sent, [])
+            [(page_all, count_all)] = self._q(
+                "SELECT page_id::text, item_count FROM spine.pages "
+                "WHERE tenant_id = %s "
+                "  AND subject_kind = 'record_request_unanswered' "
+                "  AND acked_at IS NULL "
+                "ORDER BY sent_at DESC, page_id DESC LIMIT 1", T1)
+            self.assertEqual(count_all, 4)
+            for rid in rids_all:
+                self.assertEqual(
+                    self._answer(rid, "not_proved", BACKUP).status_code, 200)
+        finally:
+            set_freeze(self.conn, actor_ref=APPROVER,
+                       reason="F3 witness lift 1", frozen=False, tenant_id=T1)
+        after_all_wire = base.FakeWire()
+        out_all = page_delivery.deliver_due(
+            self.conn, tenant_id=T1, wire=after_all_wire)
+        self.assertEqual(after_all_wire.sent, [])
+        self.assertEqual(out_all["sent"], 0)
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.page_delivery_attempts "
+                    "WHERE tenant_id = %s AND page_id = %s", T1, page_all),
+            [(0,)])
+        paging.acknowledge_page(
+            self.conn, tenant_id=T1, page_id=page_all, actor_ref=ONCALL_SEAT)
+
+        # Scenario 2: 2 of 4 answered during send freeze -> texts "2 questions are waiting".
+        set_freeze(self.conn, actor_ref=APPROVER,
+                   reason="F3 witness freeze 2", frozen=True, tenant_id=T1)
+        try:
+            rids_half = [self._asked(f"{WORDS} (f3-half-{i})")[1]
+                         for i in range(4)]
+            for rid in rids_half:
+                self._age(rid, 241)
+            held_wire2 = base.FakeWire()
+            self._beat(AFTER_HOURS, held_wire2)
+            self.assertEqual(held_wire2.sent, [])
+            [(page_half, count_half)] = self._q(
+                "SELECT page_id::text, item_count FROM spine.pages "
+                "WHERE tenant_id = %s "
+                "  AND subject_kind = 'record_request_unanswered' "
+                "  AND acked_at IS NULL "
+                "ORDER BY sent_at DESC, page_id DESC LIMIT 1", T1)
+            self.assertEqual(count_half, 4)
+            for rid in rids_half[:2]:
+                self.assertEqual(
+                    self._answer(rid, "not_proved", BACKUP).status_code, 200)
+        finally:
+            set_freeze(self.conn, actor_ref=APPROVER,
+                       reason="F3 witness lift 2", frozen=False, tenant_id=T1)
+        after_half_wire = base.FakeWire()
+        out_half = page_delivery.deliver_due(
+            self.conn, tenant_id=T1, wire=after_half_wire)
+        self.assertEqual(out_half["sent"], 1)
+        self.assertEqual(len(after_half_wire.sent), 1)
+        self.assertIn("2 questions are waiting", after_half_wire.sent[0][1])
+        self.assertNotIn("4 questions", after_half_wire.sent[0][1])
+
+        # Scenario 3: 0153 schema constraints on spine.pages.item_count.
+        with psycopg.connect(db_util.DSN) as c:
+            with c.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (T1,))
+                with self.assertRaises(psycopg.errors.CheckViolation):
+                    cur.execute(
+                        "INSERT INTO spine.pages (tenant_id, subject_kind, "
+                        "subject_id, card_id, contact_ref, channel, "
+                        "ack_deadline, item_count) VALUES (%s, "
+                        "'fold_quarantine', %s, NULL, %s, 'seam', "
+                        "now() + interval '30 mins', 2)",
+                        (T1, str(uuid.uuid4()), ONCALL_SEAT))
+            c.rollback()
+
+        for replica in (False, True):
+            with psycopg.connect(db_util.DSN) as c:
+                with c.cursor() as cur:
+                    cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                                (T1,))
+                    if replica:
+                        cur.execute("SET session_replication_role = replica")
+                    with self.assertRaises(
+                            psycopg.errors.CheckViolation) as cm:
+                        cur.execute(
+                            "UPDATE spine.pages SET item_count = 99 "
+                            "WHERE tenant_id = %s AND page_id = %s",
+                            (T1, page_half))
+                    self.assertEqual(cm.exception.sqlstate, "23514")
+                c.rollback()
+
+        paging.acknowledge_page(
+            self.conn, tenant_id=T1, page_id=page_half, actor_ref=ONCALL_SEAT)
+        for rid in rids_half[2:]:
+            self.assertEqual(
+                self._answer(rid, "not_proved", BACKUP).status_code, 200)
+
+    def test_F1_dispatch_and_manual_required_lists_carry_item_count(self):
+        """F1 (founder R12 A): both `open_dispatch()` (and GET /api/console/dispatch)
+        AND `GET /api/console/pages/manual-required` return `item_count == 3`
+        for a 3-question counted page and `None` for non-counted pages."""
+        # Set primary-only roster so overdue pages move straight to manual_required.
+        self._sign_in(APPROVER)
+        r = self.client.put(
+            "/api/console/oncall/roster",
+            json={"primary_ref": ONCALL_SEAT, "primary_endpoint": EP_ONCALL})
+        self.client.cookies.clear()
+        self.assertEqual(r.status_code, 200, r.text)
+
+        rids = [self._asked(f"{WORDS} (f1-list-{i})")[1] for i in range(3)]
+        for rid in rids:
+            self._age(rid, 241)
+        # Also create one non-counted fold_quarantine page.
+        [(other_page,)] = self._q(
+            "INSERT INTO spine.pages (tenant_id, subject_kind, subject_id, "
+            "card_id, contact_ref, channel, ack_deadline) "
+            "VALUES (%s, 'fold_quarantine', %s, NULL, %s, 'seam', "
+            "now() + interval '30 mins') RETURNING page_id::text",
+            T1, str(uuid.uuid4()), ONCALL_SEAT)
+
+        self._beat(AFTER_HOURS, base.FakeWire())
+        [(counted_page,)] = self._q(
+            "SELECT page_id::text FROM spine.pages "
+            "WHERE tenant_id = %s AND subject_kind = 'record_request_unanswered' "
+            "  AND acked_at IS NULL "
+            "ORDER BY sent_at DESC, page_id DESC LIMIT 1", T1)
+
+        # Direct open_dispatch() read
+        dispatch_model = open_dispatch(self.conn, tenant_id=T1)
+        by_id = {p.page_id: p for p in dispatch_model.pages}
+        self.assertEqual(by_id[counted_page].item_count, 3)
+        self.assertIsNone(by_id[other_page].item_count)
+
+        # HTTP GET /api/console/dispatch
+        self._sign_in(APPROVER)
+        disp_resp = self.client.get("/api/console/dispatch")
+        self.assertEqual(disp_resp.status_code, 200, disp_resp.text)
+        http_by_id = {p["page_id"]: p for p in disp_resp.json()["pages"]}
+        self.assertEqual(http_by_id[counted_page]["item_count"], 3)
+        self.assertIsNone(http_by_id[other_page]["item_count"])
+
+        # Advance both pages past ack_deadline -> stale seal -> manual_required
+        self._q(
+            "UPDATE spine.pages SET ack_deadline = now() - interval '5 mins' "
+            "WHERE tenant_id = %s AND page_id = ANY(%s::uuid[])",
+            T1, [counted_page, other_page])
+        self._beat(AFTER_HOURS, base.FakeWire())
+
+        # HTTP GET /api/console/pages/manual-required
+        manual_resp = self.client.get("/api/console/pages/manual-required")
+        self.client.cookies.clear()
+        self.assertEqual(manual_resp.status_code, 200, manual_resp.text)
+        manual_by_id = {p["page_id"]: p for p in manual_resp.json()["pages"]}
+        self.assertEqual(manual_by_id[counted_page]["item_count"], 3)
+        self.assertIsNone(manual_by_id[other_page]["item_count"])
+
+        for pid in (counted_page, other_page):
+            paging.acknowledge_page(
+                self.conn, tenant_id=T1, page_id=pid, actor_ref=ONCALL_SEAT)
+        for rid in rids:
+            self.assertEqual(
+                self._answer(rid, "not_proved", BACKUP).status_code, 200)
+
+    def test_F4_spine_app_role_sweep_delivery_rls_and_immutability(self):
+        """F4 (runtime role `spine_app` coverage):
+        - `paging.sweep_pages` and `page_delivery.deliver_due` run cleanly as
+          `spine_app`, writing `spine.pages` & `spine.record_request_page_items`
+          and firing 0153's ENABLE ALWAYS triggers;
+        - Direct INSERT into `spine.record_request_page_items` as `spine_app`
+          for a foreign campus is refused by RLS;
+        - UPDATE and DELETE as `spine_app` are refused."""
+        rids = [self._asked(f"{WORDS} (f4-app-{i})")[1] for i in range(3)]
+        for rid in rids:
+            self._age(rid, 241)
+        record_requests.sweep(self.conn, tenant_id=T1)
+
+        wire = base.FakeWire()
+        with psycopg.connect(db_util.DSN, autocommit=True) as app_conn:
+            with app_conn.cursor() as cur:
+                cur.execute("SET ROLE spine_app")
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (T1,))
+            sweep_res = paging.sweep_pages(
+                app_conn, tenant_id=T1, window_at=AFTER_HOURS)
+            self.assertEqual(sweep_res["pages_sent"], 1)
+            deliv_res = page_delivery.deliver_due(
+                app_conn, tenant_id=T1, wire=wire)
+            self.assertEqual(deliv_res["sent"], 1)
+            self.assertEqual(deliv_res["accepted"], 1)
+
+        [(page_id, item_count)] = self._q(
+            "SELECT page_id::text, item_count FROM spine.pages "
+            "WHERE tenant_id = %s AND subject_kind = 'record_request_unanswered' "
+            "  AND acked_at IS NULL "
+            "ORDER BY sent_at DESC, page_id DESC LIMIT 1", T1)
+        self.assertEqual(item_count, 3)
+        self.assertEqual(len(wire.sent), 1)
+        self.assertIn("3 questions are waiting", wire.sent[0][1])
+
+        # Under SET LOCAL ROLE spine_app with tenant T2, direct INSERT targeting
+        # foreign campus T1 is refused by RLS (InsufficientPrivilege).
+        with psycopg.connect(db_util.DSN) as c:
+            with c.cursor() as cur:
+                cur.execute("SET LOCAL ROLE spine_app")
+                cur.execute("SELECT set_config('app.tenant_id', %s, true)",
+                            (T2,))
+                with self.assertRaises((psycopg.errors.InsufficientPrivilege,
+                                        psycopg.errors.CheckViolation)):
+                    cur.execute(
+                        "INSERT INTO spine.record_request_page_items "
+                        "(tenant_id, page_id, subject_id) VALUES (%s, %s, %s)",
+                        (T1, page_id, str(uuid.uuid4())))
+            c.rollback()
+
+        # Under SET LOCAL ROLE spine_app on own campus T1, UPDATE and DELETE
+        # on record_request_page_items are refused.
+        for sql in (
+            "UPDATE spine.record_request_page_items SET page_id = page_id "
+            "WHERE tenant_id = %s AND page_id = %s",
+            "DELETE FROM spine.record_request_page_items "
+            "WHERE tenant_id = %s AND page_id = %s",
+        ):
+            with psycopg.connect(db_util.DSN) as c:
+                with c.cursor() as cur:
+                    cur.execute("SET LOCAL ROLE spine_app")
+                    cur.execute("SELECT set_config('app.tenant_id', %s, true)",
+                                (T1,))
+                    with self.assertRaises((psycopg.errors.CheckViolation,
+                                            psycopg.errors.InsufficientPrivilege)):
+                        cur.execute(sql, (T1, page_id))
+                c.rollback()
+
         paging.acknowledge_page(
             self.conn, tenant_id=T1, page_id=page_id, actor_ref=ONCALL_SEAT)
         for rid in rids:
