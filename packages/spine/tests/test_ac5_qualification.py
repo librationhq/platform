@@ -347,3 +347,49 @@ class AC5Qualification(unittest.TestCase):
         )
         self.assertEqual(outcome, "inconsistent")
         self.assertIn("probe_reopened", problem)
+
+    def test_check_campaign_materializes_one_shot_iterators_and_rejects_invalid_sequences(self):
+        expected_stats, expected_failures = ac5.check_campaign(self.runs)
+        self.assertEqual(expected_failures, [])
+
+        # One-shot iterator and generator of 3 valid runs match list/tuple identically.
+        for label, maker in (
+            ("tuple", lambda: tuple(self.runs)),
+            ("iter", lambda: iter(self.runs)),
+            ("generator", lambda: (r for r in self.runs)),
+        ):
+            with self.subTest(valid_runs=label):
+                stats, failures = ac5.check_campaign(maker())
+                self.assertEqual(stats, expected_stats)
+                self.assertEqual(failures, expected_failures)
+
+        # Empty iterator matches empty tuple identically.
+        self.assertEqual(ac5.check_campaign(iter(())), ac5.check_campaign(()))
+        self.assertEqual(ac5.check_campaign((r for r in ())), ([], ["Expected 3 distinct named executions"]))
+
+        # Invalid campaign passed as a one-shot generator reports every failure (no short-circuit exhaustion).
+        bad_id_run = replace(self.runs[0], run_id="  padded ")
+        replayed_run = replace(self.runs[1], run_id="fictional-run-replayed", observations=self.runs[0].observations)
+        bad_list = [bad_id_run, replayed_run, self.runs[2]]
+        expected_bad = ac5.check_campaign(bad_list)
+        got_bad = ac5.check_campaign(r for r in bad_list)
+        self.assertEqual(got_bad, expected_bad)
+        self.assertTrue(any("distinct named executions" in f for f in got_bad[1]))
+        self.assertTrue(any("replayed intake report across runs" in f for f in got_bad[1]))
+
+        # Non-iterables, strings, bytes, mappings, and unordered sets fail closed cleanly.
+        for label, bad_runs in (
+            ("none", None),
+            ("int", 3),
+            ("str", "abc"),
+            ("bytes", b"abc"),
+            ("bytearray", bytearray(b"abc")),
+            ("memoryview", memoryview(b"abc")),
+            ("dict", {"a": self.runs[0], "b": self.runs[1], "c": self.runs[2]}),
+            ("set", {"a", "b", "c"}),
+            ("frozenset", frozenset({"a", "b", "c"})),
+        ):
+            with self.subTest(bad_runs=label):
+                stats, failures = ac5.check_campaign(bad_runs)
+                self.assertEqual(stats, [])
+                self.assertTrue(any("Expected 3 distinct named executions" in f for f in failures), failures)

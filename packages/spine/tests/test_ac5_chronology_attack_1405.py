@@ -121,13 +121,7 @@ class OneReadCannotBracketAGet(unittest.TestCase):
 
 
 class CampaignInputs(unittest.TestCase):
-    @unittest.expectedFailure
     def test_a_one_shot_iterator_of_runs_is_resolved_not_skipped(self):
-        """EXPECTED_FAILURE: #1442, a caller passes resolve_campaign a one-shot iterator of runs (the library wiring Split 3/4 names); today only main() calls it, with a non-empty tuple
-        EXPECTED_FAILURE_PATH: tools/ac5_chronology.py
-        EXPECTED_FAILURE_PATH: tools/ac5_qualification.py
-        EXPECTED_FAILURE_PATH: tools/ac5_collector.py
-        """
         run, planned = _run_of_two()
         broken = replace(run, observations=(replace(run.observations[0], fixture_key="fictional-unplanned"),
                                             run.observations[1]))

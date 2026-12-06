@@ -12,12 +12,12 @@ import json
 import os
 import time
 from collections import deque
+from collections.abc import Callable, Iterable, Mapping, Set as AbstractSet
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, fields, is_dataclass
 from functools import partial
 from threading import Event, Lock
-from typing import Callable, Iterable
 
 from fastapi.testclient import TestClient
 
@@ -50,10 +50,19 @@ class Receipt:
     report_id: str
 
 
+def _is_ordered_iterable(value: object) -> bool:
+    return isinstance(value, Iterable) and not isinstance(
+        value, (str, bytes, bytearray, memoryview, Mapping, AbstractSet)
+    )
+
+
 def _completed_native_refusal(events):
     """The fictional no-content refusal must be a complete Messages stream."""
+    if not _is_ordered_iterable(events):
+        return False
+    raw_events = tuple(events)
     try:
-        frames = [json.loads(raw) for raw in events]
+        frames = [json.loads(raw) for raw in raw_events]
     except (ValueError, TypeError):
         return False
     if (not all(isinstance(frame, dict) for frame in frames)
@@ -61,7 +70,7 @@ def _completed_native_refusal(events):
         return False
     message = frames[0].get("message")
     return (isinstance(message, dict) and message.get("content") == []
-            and _anthropic_refused(events))
+            and _anthropic_refused(raw_events))
 
 
 class Fault:
@@ -206,6 +215,11 @@ def _json_object(response):
 def _sample_page(client, receipts, evidence_window):
     # Timestamp the HTTP response before the second source read. The two
     # separate snapshots bound the queue read even if it used another clock.
+    if not _is_ordered_iterable(receipts):
+        raise TypeError("receipts must be an ordered iterable of Receipt instances")
+    receipts = tuple(receipts)
+    if not receipts:
+        raise ValueError("receipts must be non-empty")
     with evidence_window(receipts) as read:
         before = read()
         response = client.get(QUEUE)
@@ -274,13 +288,19 @@ def collect_run(
     Queue polling runs while the pipeline advances, so a later provider
     result cannot become the timestamp for an earlier operator landing.
     """
+    if roster is None:
+        plan = fixtures()
+    elif not _is_ordered_iterable(roster):
+        raise TypeError("roster must be an ordered iterable of Fixture instances")
+    else:
+        plan = tuple(roster)
     observations, priority = [], []
     ordinary_ids = set()
     receipts = []
     if evidence_window is None:
         evidence_window = _unavailable_evidence
     with ThreadPoolExecutor(max_workers=1) as worker:
-        for fixture in fixtures() if roster is None else roster:
+        for fixture in plan:
             fault = Fault(fixture.group)
             health = ObservedHealth(fixture.group)
             arrival = time.monotonic_ns()
@@ -542,6 +562,7 @@ def collect_database_run(
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant_id,))
             assert_session_tenant(cur, tenant_id)
 
+            receipts = tuple(receipts)
             cards = [r.card_id for r in receipts]
             reports = [r.report_id for r in receipts]
 
@@ -648,6 +669,8 @@ def _shallow_dataclass(value):
 
 def write_transcript(path, runs):
     """Write the existing #461 transcript format, including incomplete rows."""
+    if not _is_ordered_iterable(runs):
+        raise TypeError("runs must be an ordered iterable of Run instances")
     path.write_text(
         json.dumps({"runs": list(runs)}, default=_shallow_dataclass, separators=(",", ":")) + "\n",
         encoding="utf-8",
