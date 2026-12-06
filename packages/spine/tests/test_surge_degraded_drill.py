@@ -16,16 +16,21 @@ review, never toward silence)"):
      wire failures trip the durable breaker (`DbProviderHealth` /
      `spine.provider_health`), breaker-skipped and wire-failed cards land in
      `triage_review` with `raw_degraded` + `ASSIST_DEGRADED_BANNER`, LEP cards
-     are floored ahead of ordinary degraded cards (`triage_order`), honest
-     low-confidence answers route to human review (`declined`) without
-     tripping the outage breaker, and recovery closes the breaker cleanly.
+     are floored ahead of ordinary degraded cards (`triage_order`), half-open
+     recovery runs end-to-end through `run_pipeline` until healthy probes close
+     the breaker, and honest low-confidence answers on an isolated tenant route
+     to human review (`declined`, `assist_banner is None`) without tripping the
+     outage breaker.
   3. ChannelDownDegradedDrill — outbound notify SMS channel outage and on-call
      paging SMS channel outage: refused and ambiguous deliveries are never
      dressed as delivered (`spine.delivery_projections`), wire refusals open
      `restore_reach` tasks immediately on the operator escalations surface
-     (high-need first + any-hour page), and a failing paging channel escalates
-     primary -> backup -> `manual_required` on `open_dispatch` so a named
-     human can record `record_manual_fallback` and `acknowledge_page`.
+     (high-need first + any-hour page), ambiguous deliveries stay waiting
+     inside `RECONCILIATION_WINDOW` and then reconcile -> resend once ->
+     exhaust -> open an `outcome_unknown` `restore_reach` task, and a failing
+     paging channel escalates primary -> backup -> `manual_required` on
+     `open_dispatch` so a named human can record `record_manual_fallback` and
+     `acknowledge_page`.
   4. CampusSystemDownDegradedDrill — external CMMS vendor unavailable,
      corrupted vendor response, and foreign divergence (`canceled`): work
      orders land `push_failed` with `workorder.sync_degraded` (never silently
@@ -33,6 +38,13 @@ review, never toward silence)"):
      blocks duplicates, redacted `manual_entry_packet` + `record_manual_entry`
      and `abandon_draft` -> `OwnStore` recovery work cleanly, and foreign
      cancellation seals `workorder.conflict_detected` without closing the card.
+
+Production writes, drains, routing, paging, restore-reach, escalations, and
+folds run under the non-superuser `NOBYPASSRLS` application role (`spine_app`,
+migration 0116) with `app.tenant_id` bound; the owner connection is kept only
+for fixture seeding, harness clock advancement, and `read_queue`/`read_evidence`
+(which execute `SET LOCAL ROLE spine_console_reader`, granted only to the
+applying role in migration 0015).
 
 Fictional data only (`@example.edu`, `555-01xx` dialable fictional range). No
 external network or credentials.
@@ -48,6 +60,7 @@ from datetime import datetime, timedelta, timezone
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
+from psycopg.conninfo import make_conninfo  # noqa: E402
 
 from packages.spine import page_delivery  # noqa: E402
 from packages.spine.console.dispatch_read import open_dispatch  # noqa: E402
@@ -65,7 +78,8 @@ from packages.spine.notify.provider import (  # noqa: E402
     SendAmbiguous, SendRefused)
 from packages.spine.notify.restore_reach import (  # noqa: E402
     open_restore_reach_tasks, resolve_restore_reach_task)
-from packages.spine.notify.send import run_send  # noqa: E402
+from packages.spine.notify.send import (  # noqa: E402
+    RECONCILIATION_WINDOW, reconcile_ambiguous, release_deferred, run_send)
 from packages.spine.paging import acknowledge_page, sweep_pages  # noqa: E402
 from packages.spine.route.apply import route_card  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
@@ -86,10 +100,32 @@ SURGE_TENANT = "00000000-0000-4000-8000-000000003701"
 MODEL_DOWN_TENANT = "00000000-0000-4000-8000-000000003702"
 CHANNEL_DOWN_TENANT = "00000000-0000-4000-8000-000000003703"
 CAMPUS_DOWN_TENANT = "00000000-0000-4000-8000-000000003704"
+MODEL_CONFIDENCE_TENANT = "00000000-0000-4000-8000-000000003705"
 
 DRILL_NOW = datetime(2026, 8, 12, 14, 0, tzinfo=timezone.utc)
 AFTER_HOURS = lambda _now: "after_hours"        # noqa: E731
 BUSINESS_HOURS = lambda _now: "business_hours"  # noqa: E731
+
+
+def _open_app_conn(tenant_id: str | None = None):
+    """Open an idle autocommit connection as `spine_app` (NOSUPERUSER,
+    NOBYPASSRLS — migration 0116) so production drill calls run under real RLS."""
+    conn = psycopg.connect(
+        make_conninfo(db_util.DSN, options="-c role=spine_app"),
+        autocommit=True)
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT current_user, r.rolsuper, r.rolbypassrls "
+            "FROM pg_roles r WHERE r.rolname = current_user")
+        who = cur.fetchone()
+        if who != ("spine_app", False, False):
+            conn.close()
+            raise AssertionError(
+                f"expected non-superuser NOBYPASSRLS spine_app, got {who!r}")
+        if tenant_id is not None:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (tenant_id,))
+    return conn
 
 
 def _seed_tenant(conn, tenant_id: str, slug: str, display_name: str) -> None:
@@ -189,15 +225,18 @@ class SurgeDrill(unittest.TestCase):
         cls.addClassCleanup(cls.conn.close)
         _seed_tenant(cls.conn, SURGE_TENANT, "p37-surge-campus",
                      "P3-7 Surge Drill Campus")
+        cls.app_conn = _open_app_conn(SURGE_TENANT)
+        cls.addClassCleanup(cls.app_conn.close)
 
     def test_surge_overflows_visibly_and_drains_in_law_order_without_loss(self):
         cap = ADMISSION["unverified_per_window"]
         admitted_web_ids: list[str] = []
 
-        # 1. Fill the structural unverified window up to the cap.
+        # 1. Fill the structural unverified window up to the cap under spine_app.
         for i in range(cap):
             out = submit_report(
-                self.conn, tenant_id=SURGE_TENANT, source_channel="member_web",
+                self.app_conn, tenant_id=SURGE_TENANT,
+                source_channel="member_web",
                 reporter_ref=f"member-{i:02d}@example.edu",
                 verification_tier="unverified",
                 content_text=f"There is a baseline intake report number {i} for the North Hall.",
@@ -206,26 +245,26 @@ class SurgeDrill(unittest.TestCase):
             admitted_web_ids.append(out["report_id"])
 
         self.assertEqual(
-            headroom(self.conn, tenant_id=SURGE_TENANT,
+            headroom(self.app_conn, tenant_id=SURGE_TENANT,
                      source_channel="member_web"), 0,
             "window must report zero headroom once the cap is reached")
 
         # 2. Drive a surge past the cap in reverse priority order:
         #    normal -> LEP Spanish -> emergency tripwire.
         normal_over = submit_report(
-            self.conn, tenant_id=SURGE_TENANT, source_channel="member_web",
+            self.app_conn, tenant_id=SURGE_TENANT, source_channel="member_web",
             reporter_ref="surge-normal@example.edu",
             verification_tier="unverified",
             content_text="There is an ordinary hallway light flickering in the Aspen West wing.",
             provenance={"source": "member_web", "chain": "direct"})
         lep_over = submit_report(
-            self.conn, tenant_id=SURGE_TENANT, source_channel="member_web",
+            self.app_conn, tenant_id=SURGE_TENANT, source_channel="member_web",
             reporter_ref="surge-lep@example.edu",
             verification_tier="unverified",
             content_text="El grifo del baño del segundo piso gotea mucho.",
             provenance={"source": "member_web", "chain": "direct"})
         tripwire_over = submit_report(
-            self.conn, tenant_id=SURGE_TENANT, source_channel="member_web",
+            self.app_conn, tenant_id=SURGE_TENANT, source_channel="member_web",
             reporter_ref="surge-fire@example.edu",
             verification_tier="unverified",
             content_text="There is a fire in the east stairwell, someone trapped.",
@@ -239,7 +278,7 @@ class SurgeDrill(unittest.TestCase):
 
         # Operator-tier intake is never starved by an unverified flood.
         op_out = submit_report(
-            self.conn, tenant_id=SURGE_TENANT, source_channel="member_web",
+            self.app_conn, tenant_id=SURGE_TENANT, source_channel="member_web",
             reporter_ref="ops-p37@example.edu",
             verification_tier="operator",
             content_text="The operator has logged a warning for the main chiller pressure.",
@@ -248,9 +287,9 @@ class SurgeDrill(unittest.TestCase):
 
         # 3. Verify durable overflow storage and console visibility.
         landed, queued = window_counts(
-            self.conn, tenant_id=SURGE_TENANT, source_channel="member_web")
+            self.app_conn, tenant_id=SURGE_TENANT, source_channel="member_web")
         self.assertEqual((landed, queued), (cap, 3))
-        age = overflow_age_seconds(self.conn, tenant_id=SURGE_TENANT)
+        age = overflow_age_seconds(self.app_conn, tenant_id=SURGE_TENANT)
         self.assertIsNotNone(age)
         self.assertGreaterEqual(age, 0.0)
 
@@ -266,7 +305,8 @@ class SurgeDrill(unittest.TestCase):
         repeat_body = "There is a broken lamp on the path outside the Birch entrance."
         sms_repeat_results = [
             submit_report(
-                self.conn, tenant_id=SURGE_TENANT, source_channel="member_sms",
+                self.app_conn, tenant_id=SURGE_TENANT,
+                source_channel="member_sms",
                 reporter_ref="+12015550171", verification_tier="unverified",
                 content_text=repeat_body,
                 provenance={"source": "member_sms", "chain": "direct"})
@@ -280,7 +320,8 @@ class SurgeDrill(unittest.TestCase):
         # Identical emergency reports bypass burst throttling (corroboration).
         for _ in range(BURST["identical_tolerance"] + 1):
             em = submit_report(
-                self.conn, tenant_id=SURGE_TENANT, source_channel="member_sms",
+                self.app_conn, tenant_id=SURGE_TENANT,
+                source_channel="member_sms",
                 reporter_ref="+12015550172", verification_tier="unverified",
                 content_text="Smell of gas in the Birch basement hallway.",
                 provenance={"source": "member_sms", "chain": "direct"})
@@ -290,9 +331,9 @@ class SurgeDrill(unittest.TestCase):
         self.assertEqual(page_with_deferred.backlog.waiting, 4)
         self.assertEqual(page_with_deferred.backlog.waiting_deferred, 1)
 
-        # 5. Slide the member_web window deterministically and run the standing
-        #    drain worker; confirm law-order landing, word scrubbing, zero loss,
-        #    and zero duplication.
+        # 5. Slide the member_web window deterministically (owner harness clock)
+        #    and run the standing drain worker under spine_app; confirm
+        #    law-order landing, word scrubbing, zero loss, and zero duplication.
         with self.conn.cursor() as cur:
             cur.execute(
                 "UPDATE spine.reports SET received_at = now() - "
@@ -301,7 +342,7 @@ class SurgeDrill(unittest.TestCase):
                 (ADMISSION["window_seconds"] + 15, SURGE_TENANT,
                  admitted_web_ids))
 
-        tick1 = drain_tick(self.conn, tenant_id=SURGE_TENANT)
+        tick1 = drain_tick(self.app_conn, tenant_id=SURGE_TENANT)
         self.assertEqual(tick1["drained"], 3, tick1)
 
         # Confirm the 3 member_web overflow rows landed under their reserved IDs
@@ -311,7 +352,7 @@ class SurgeDrill(unittest.TestCase):
             lep_over["overflow_id"],
             normal_over["overflow_id"],
         ]
-        with self.conn.cursor() as cur:
+        with self.app_conn.cursor() as cur:
             cur.execute(
                 "SELECT r.report_id::text, r.intake_priority, c.overlay, "
                 "       s.staging_seq "
@@ -335,7 +376,7 @@ class SurgeDrill(unittest.TestCase):
             "then LEP, then normal, preserving every reserved report ID")
 
         # Finished overflow rows are marked drained and scrubbed of reporter words.
-        with self.conn.cursor() as cur:
+        with self.app_conn.cursor() as cur:
             cur.execute(
                 "SELECT payload, drained_at FROM spine.intake_overflow "
                 "WHERE tenant_id = %s AND source_channel = 'member_web'",
@@ -347,7 +388,7 @@ class SurgeDrill(unittest.TestCase):
             self.assertEqual(payload, {"source_channel": "member_web"})
 
         # A second immediate tick drains nothing (idempotent; deferred SMS held).
-        tick2 = drain_tick(self.conn, tenant_id=SURGE_TENANT)
+        tick2 = drain_tick(self.app_conn, tenant_id=SURGE_TENANT)
         self.assertEqual(tick2["drained"], 0, tick2)
 
         # Expire the burst hold on the deferred SMS row and drain it too.
@@ -357,7 +398,7 @@ class SurgeDrill(unittest.TestCase):
                 "interval '1 second' WHERE tenant_id = %s "
                 "AND source_channel = 'member_sms' AND drained_at IS NULL",
                 (SURGE_TENANT,))
-        tick3 = drain_tick(self.conn, tenant_id=SURGE_TENANT)
+        tick3 = drain_tick(self.app_conn, tenant_id=SURGE_TENANT)
         self.assertEqual(tick3["drained"], 1, tick3)
 
         after_recovery = read_queue(self.conn, tenant_id=SURGE_TENANT)
@@ -368,16 +409,18 @@ class SurgeDrill(unittest.TestCase):
                           + (BURST["identical_tolerance"] + 1))
         self.assertEqual(after_recovery.total, expected_total)
 
-        folded = fold_staging(self.conn, tenant_id=SURGE_TENANT)
+        folded = fold_staging(self.app_conn, tenant_id=SURGE_TENANT)
         self.assertEqual(folded["quarantined"], 0, folded)
         self.assertEqual(folded["sealed"], expected_total, folded)
 
 
 class ModelDownDegradedDrill(unittest.TestCase):
-    """Leg 2: Model provider outage + durable breaker trip + confidence
-    collapse -> human review (`triage_review`), never silence."""
+    """Leg 2: Model provider outage + durable breaker trip + half-open recovery
+    through `run_pipeline` + isolated confidence collapse -> human review
+    (`triage_review`), never silence."""
 
     GRAPH_RELEASE = "p37-model-down-graph/v0"
+    CONF_GRAPH_RELEASE = "p37-model-conf-graph/v0"
     OUTAGE_PROVIDER = "p37-drill-outage-provider"
     CONFIDENCE_PROVIDER = "p37-drill-confidence-provider"
 
@@ -387,51 +430,63 @@ class ModelDownDegradedDrill(unittest.TestCase):
         cls.addClassCleanup(db_util.stop_db)
         cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
         cls.addClassCleanup(cls.conn.close)
-        _seed_tenant(cls.conn, MODEL_DOWN_TENANT, "p37-model-down-campus",
-                     "P3-7 Model-Down Campus")
-        ontology = _seed_graph_release(
-            cls.conn, tenant_id=MODEL_DOWN_TENANT,
-            release_id=cls.GRAPH_RELEASE,
-            note="model-down degraded drill campus graph")
-        with cls.conn.cursor() as cur:
-            for node_id, label in (("bldg-aspen", "Aspen Hall"),
-                                   ("bldg-cedar", "Cedar Library")):
-                cur.execute(
-                    "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
-                    "ontology_release, node_id, node_type, label, "
-                    "epistemic_class, provenance) VALUES (%s, %s, %s, %s, "
-                    "'building', %s, 'asserted_fact', "
-                    "'{\"source_document\":\"drill.pdf\"}')",
-                    (MODEL_DOWN_TENANT, cls.GRAPH_RELEASE, ontology,
-                     node_id, label))
+        for tenant_id, slug, name, rel, note in (
+            (MODEL_DOWN_TENANT, "p37-model-down-campus",
+             "P3-7 Model-Down Campus", cls.GRAPH_RELEASE,
+             "model-down degraded drill campus graph"),
+            (MODEL_CONFIDENCE_TENANT, "p37-model-conf-campus",
+             "P3-7 Model-Confidence Campus", cls.CONF_GRAPH_RELEASE,
+             "model-confidence degraded drill campus graph"),
+        ):
+            _seed_tenant(cls.conn, tenant_id, slug, name)
+            ontology = _seed_graph_release(
+                cls.conn, tenant_id=tenant_id, release_id=rel, note=note)
+            with cls.conn.cursor() as cur:
+                for node_id, label in (("bldg-aspen", "Aspen Hall"),
+                                       ("bldg-cedar", "Cedar Library")):
+                    cur.execute(
+                        "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                        "ontology_release, node_id, node_type, label, "
+                        "epistemic_class, provenance) VALUES (%s, %s, %s, %s, "
+                        "'building', %s, 'asserted_fact', "
+                        "'{\"source_document\":\"drill.pdf\"}')",
+                        (tenant_id, rel, ontology, node_id, label))
+        cls.app_conn = _open_app_conn(MODEL_DOWN_TENANT)
+        cls.addClassCleanup(cls.app_conn.close)
+        cls.conf_app_conn = _open_app_conn(MODEL_CONFIDENCE_TENANT)
+        cls.addClassCleanup(cls.conf_app_conn.close)
 
-    def _connect(self):
-        return psycopg.connect(db_util.DSN, autocommit=True)
+    def _connect_app(self):
+        return _open_app_conn()
 
-    def _ingest(self, text: str, ref: str = "reporter-m@example.edu") -> dict:
+    def _ingest(self, text: str, ref: str = "reporter-m@example.edu", *,
+                conn=None, tenant_id: str = MODEL_DOWN_TENANT) -> dict:
         out = submit_report(
-            self.conn, tenant_id=MODEL_DOWN_TENANT,
+            conn or self.app_conn, tenant_id=tenant_id,
             source_channel="member_web", reporter_ref=ref,
             verification_tier="unverified", content_text=text,
             provenance={"source": "member_web", "chain": "direct"})
         self.assertEqual(out["disposition"], "admitted")
         return out
 
-    def _run(self, sub: dict, call, health: DbProviderHealth) -> dict:
+    def _run(self, sub: dict, call, health: DbProviderHealth, *,
+             conn=None, tenant_id: str = MODEL_DOWN_TENANT,
+             graph_release: str | None = None) -> dict:
         return run_pipeline(
-            self.conn, tenant_id=MODEL_DOWN_TENANT, card_id=sub["card_id"],
+            conn or self.app_conn, tenant_id=tenant_id, card_id=sub["card_id"],
             call=call,
             prompts={s: f"drill prompt for {s}" for s in C.STEPS},
             input_refs=[f"report:{sub['report_id']}"],
             model_for=lambda _step: ("drill-model", "v0"),
             taxonomy_release="issue-taxonomy/v0",
             health=health,
-            graph_release=self.GRAPH_RELEASE)
+            graph_release=graph_release or self.GRAPH_RELEASE)
 
     def test_provider_outage_trips_durable_breaker_and_routes_to_human_review(
             self):
-        health = DbProviderHealth(self._connect, provider=self.OUTAGE_PROVIDER)
-        reader_health = DbProviderHealth(self._connect,
+        health = DbProviderHealth(self._connect_app,
+                                  provider=self.OUTAGE_PROVIDER)
+        reader_health = DbProviderHealth(self._connect_app,
                                          provider=self.OUTAGE_PROVIDER)
 
         def dead_wire(step, prompt, on_progress):
@@ -499,27 +554,70 @@ class ModelDownDegradedDrill(unittest.TestCase):
         self.assertEqual(evidence[0].claim["abstained"], True)
         self.assertEqual(evidence[0].claim["cause"], "breaker_open")
 
-        ordered = triage_order(self.conn, tenant_id=MODEL_DOWN_TENANT)
+        ordered = triage_order(self.app_conn, tenant_id=MODEL_DOWN_TENANT)
         rank_of = {row["card_id"]: idx for idx, row in enumerate(ordered)}
         self.assertLess(
             rank_of[lep_sub["card_id"]], rank_of[outage_cards[0]],
             "degraded LEP card must be floored ahead of earlier normal card")
 
-        # 4. Recovery: elapse open_seconds deterministically, verify single
-        #    half-open probe, close breaker on healthy outcomes, and prove a
-        #    subsequent report succeeds cleanly.
-        with self.conn.cursor() as cur:
-            cur.execute(
-                "UPDATE spine.provider_health SET opened_at = "
-                "now() - make_interval(secs => %s) WHERE provider = %s",
-                (BREAKER["open_seconds"] + 5, self.OUTAGE_PROVIDER))
-        self.assertEqual(health.admit(), (True, True))
-        self.assertEqual(health.admit(), (False, False))
-        for _ in range(BREAKER["window"]):
-            health.record(True, 400)
-        self.assertFalse(reader_health.is_open,
-                         "healthy outcomes must close the durable breaker")
+        # 4. Half-open recovery driven purely through run_pipeline: elapse
+        #    open_seconds before each half-open probe until healthy outcomes
+        #    lower the rolling error rate below BREAKER["error_rate_to_open"]
+        #    and close the durable breaker without manual health.record calls.
+        probe_texts = [
+            "The west stairwell handrail in Aspen has a loose bracket today.",
+            "The north lobby bench in Cedar has a chipped wooden corner.",
+            "The east radiator valve in Aspen is making a clicking noise.",
+            "The south corridor drinking fountain in Cedar has low water flow.",
+            "The main atrium bulletin board in Aspen has a broken glass latch.",
+            "The ground floor study room blinds in Cedar will not roll up.",
+            "The second floor copier room door in Aspen rubs against the frame.",
+            "The basement bike rack anchor near Cedar is missing a bolt.",
+            "The third floor projector screen in Aspen stops halfway down.",
+            "The west terrace drain grate outside Cedar is clogged with leaves.",
+        ]
+        closed_via_pipeline = False
+        for probe_idx in range(BREAKER["window"]):
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE spine.provider_health SET opened_at = "
+                    "now() - make_interval(secs => %s) WHERE provider = %s",
+                    (BREAKER["open_seconds"] + 5, self.OUTAGE_PROVIDER))
+            probe_calls: list[str] = []
 
+            def recovering_wire(step, _prompt, on_progress):
+                probe_calls.append(step)
+                on_progress()
+                return _healthy_claim(step, self.GRAPH_RELEASE)
+
+            probe_sub = self._ingest(
+                probe_texts[probe_idx],
+                ref=f"probe-{probe_idx}@example.edu")
+            probe_res = self._run(probe_sub, recovering_wire, health)
+            if probe_idx == 0:
+                # First half-open pass admits only the single u1 probe while
+                # the rolling error rate remains above threshold; Rounds 2-3
+                # stay gated as breaker_open.
+                self.assertEqual(probe_calls, ["u1"])
+                self.assertEqual(probe_res["route"], "triage_review")
+                self.assertEqual(probe_res["causes"], ["breaker_open"])
+                self.assertTrue(reader_health.is_open)
+            if not reader_health.is_open:
+                self.assertEqual(probe_res["route"], "continue")
+                self.assertEqual(probe_res["degraded"], [])
+                self.assertEqual(
+                    set(probe_calls),
+                    {"u1", "u2", "u3", "u4", "u6", "u7", "u8"},
+                    "closing probe must open Rounds 2 and 3 within the same pass")
+                closed_via_pipeline = True
+                break
+
+        self.assertTrue(
+            closed_via_pipeline,
+            "healthy half-open run_pipeline probes must close the durable breaker")
+        self.assertFalse(reader_health.is_open)
+
+        # Post-recovery report succeeds cleanly with no further clock advance.
         recovered_sub = self._ingest(
             "The automatic door opener at the west exit of Aspen needs a fix.",
             ref="recovered@example.edu")
@@ -531,38 +629,46 @@ class ModelDownDegradedDrill(unittest.TestCase):
         self.assertEqual(recovered_res["route"], "continue")
         self.assertEqual(recovered_res["degraded"], [])
 
-        folded = fold_staging(self.conn, tenant_id=MODEL_DOWN_TENANT)
+        folded = fold_staging(self.app_conn, tenant_id=MODEL_DOWN_TENANT)
         self.assertEqual(folded["quarantined"], 0, folded)
 
     def test_confidence_collapse_routes_to_human_review_without_tripping_breaker(
             self):
-        health = DbProviderHealth(self._connect,
+        health = DbProviderHealth(self._connect_app,
                                   provider=self.CONFIDENCE_PROVIDER)
 
         def low_confidence_wire(step, _prompt, on_progress):
             on_progress()
             if step == "u2":
-                return _healthy_claim(step, self.GRAPH_RELEASE,
+                return _healthy_claim(step, self.CONF_GRAPH_RELEASE,
                                       confidence=0.15)
-            return _healthy_claim(step, self.GRAPH_RELEASE)
+            return _healthy_claim(step, self.CONF_GRAPH_RELEASE)
 
         sub = self._ingest(
             "There is an unusual noise in the utility corridor near the basement.",
-            ref="low-conf@example.edu")
-        res = self._run(sub, low_confidence_wire, health)
+            ref="low-conf@example.edu",
+            conn=self.conf_app_conn, tenant_id=MODEL_CONFIDENCE_TENANT)
+        res = self._run(
+            sub, low_confidence_wire, health,
+            conn=self.conf_app_conn, tenant_id=MODEL_CONFIDENCE_TENANT,
+            graph_release=self.CONF_GRAPH_RELEASE)
         self.assertEqual(res["route"], "triage_review")
         self.assertEqual(res["degraded"], [])
         self.assertFalse(
             health.is_open,
             "low-confidence answer is not a wire outage and must not trip breaker")
 
-        page = read_queue(self.conn, tenant_id=MODEL_DOWN_TENANT)
+        page = read_queue(self.conn, tenant_id=MODEL_CONFIDENCE_TENANT)
+        self.assertIsNone(
+            page.assist_banner,
+            "honest low-confidence decline must not raise the outage banner")
         by_id = {r.card_id: r for r in page.rows}
         self.assertIn(sub["card_id"], by_id)
         self.assertEqual(by_id[sub["card_id"]].base, "triage_review")
         self.assertEqual(by_id[sub["card_id"]].assist_state, "declined")
 
-        folded = fold_staging(self.conn, tenant_id=MODEL_DOWN_TENANT)
+        folded = fold_staging(self.conf_app_conn,
+                              tenant_id=MODEL_CONFIDENCE_TENANT)
         self.assertEqual(folded["quarantined"], 0, folded)
 
 
@@ -623,9 +729,17 @@ class ChannelDownDegradedDrill(unittest.TestCase):
                  cls.OPERATOR,
                  CHANNEL_DOWN_TENANT, cls.ONCALL_BACKUP, cls.EP_BACKUP,
                  cls.OPERATOR))
+        cls.app_conn = _open_app_conn(CHANNEL_DOWN_TENANT)
+        cls.addClassCleanup(cls.app_conn.close)
 
     def test_a_notify_channel_outage_surfaces_restore_reach_and_high_need_page(
             self):
+        # Use PostgreSQL's live clock so contact freshness (as_of <= now()) and
+        # notice expiry (now + 7d > clock_timestamp()) remain lawful on any date.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT now()")
+            now = cur.fetchone()[0]
+
         # 1. Seed three affected residents (ordinary, high-need declared,
         #    and ambiguous-wire resident) with SMS contacts.
         with self.conn.cursor() as cur:
@@ -644,38 +758,38 @@ class ChannelDownDegradedDrill(unittest.TestCase):
                     "mirrored_at) VALUES (%s, %s, %s, 'residence', %s, "
                     "'sis.housing', %s, %s)",
                     (CHANNEL_DOWN_TENANT, ref, self.SPACE_ID,
-                     DRILL_NOW - timedelta(days=30),
-                     DRILL_NOW - timedelta(hours=1), DRILL_NOW))
+                     now - timedelta(days=30),
+                     now - timedelta(hours=1), now))
                 cur.execute(
                     "INSERT INTO spine.member_contacts (tenant_id, "
                     "member_ref, channel, endpoint, source, as_of, "
                     "mirrored_at) VALUES (%s, %s, 'sms', %s, 'sis.contacts', "
                     "%s, %s)",
                     (CHANNEL_DOWN_TENANT, ref, ep,
-                     DRILL_NOW - timedelta(hours=1), DRILL_NOW))
+                     now - timedelta(hours=1), now))
             cur.execute(
                 "INSERT INTO spine.declared_dependencies (tenant_id, "
                 "member_ref, target_ref, target_kind, relation, placed_at) "
                 "VALUES (%s, %s, %s, 'space', 'depends on it', %s)",
                 (CHANNEL_DOWN_TENANT, "member-highneed@example.edu",
-                 self.SPACE_ID, DRILL_NOW - timedelta(days=5)))
+                 self.SPACE_ID, now - timedelta(days=5)))
             cur.execute(
                 "INSERT INTO spine.member_contacts (tenant_id, member_ref, "
                 "channel, endpoint, source, as_of, mirrored_at) VALUES "
                 "(%s, %s, 'sms', %s, 'sis.contacts', %s, %s)",
                 (CHANNEL_DOWN_TENANT, "member-highneed@example.edu",
-                 self.EP_HIGHNEED, DRILL_NOW - timedelta(hours=1), DRILL_NOW))
+                 self.EP_HIGHNEED, now - timedelta(hours=1), now))
 
         drafted = assess_and_draft(
-            self.conn, tenant_id=CHANNEL_DOWN_TENANT, card_id=card_id,
+            self.app_conn, tenant_id=CHANNEL_DOWN_TENANT, card_id=card_id,
             entities=[self.SPACE_ID], owner_ref=self.OPERATOR,
-            now=DRILL_NOW, urgency="urgent")
+            now=now, urgency="urgent")
         notice_id = drafted["notice_id"]
         record_approval(
-            self.conn, tenant_id=CHANNEL_DOWN_TENANT, notice_id=notice_id,
+            self.app_conn, tenant_id=CHANNEL_DOWN_TENANT, notice_id=notice_id,
             approver_ref=self.OPERATOR,
             reason="Cedar Hall outage affects three residents")
-        with self.conn.cursor() as cur:
+        with self.app_conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.outbox (tenant_id, side_effect_type, "
                 "payload_ref) VALUES (%s, 'notice.dispatch', %s) "
@@ -683,38 +797,48 @@ class ChannelDownDegradedDrill(unittest.TestCase):
                 (CHANNEL_DOWN_TENANT, json.dumps({"notice_id": notice_id})))
             outbox_id = str(cur.fetchone()[0])
 
-        # 2. Drive dispatch through a failing SMS transport seam.
+        # 2. Drive dispatch through a failing SMS transport seam under spine_app.
         wire = _FailingSmsWire(
             refuse=(self.EP_ORDINARY, self.EP_HIGHNEED),
             ambiguous=(self.EP_AMBIG,))
         send_out = run_send(
-            self.conn, tenant_id=CHANNEL_DOWN_TENANT, outbox_id=outbox_id,
-            claimant="drill-send-worker", adapter=wire, send_clock=DRILL_NOW)
+            self.app_conn, tenant_id=CHANNEL_DOWN_TENANT, outbox_id=outbox_id,
+            claimant="drill-send-worker", adapter=wire, send_clock=now)
         self.assertEqual(send_out["accepted"], 0, send_out)
         self.assertEqual(send_out["failed"], 2, send_out)
         self.assertEqual(send_out["ambiguous"], 1, send_out)
 
         # Delivery projections record honest failure / ambiguity — never delivered.
-        with self.conn.cursor() as cur:
+        with self.app_conn.cursor() as cur:
             cur.execute(
-                "SELECT recipient_ref, state, accepted_at, receipt_ref "
+                "SELECT recipient_ref, state, attempt_count, accepted_at, "
+                "       receipt_ref "
                 "FROM spine.delivery_projections "
                 "WHERE tenant_id = %s AND notice_id = %s "
                 "ORDER BY recipient_ref",
                 (CHANNEL_DOWN_TENANT, notice_id))
-            proj = {r[0]: (r[1], r[2], r[3]) for r in cur.fetchall()}
+            proj = {r[0]: (r[1], r[2], r[3], r[4]) for r in cur.fetchall()}
         self.assertEqual(proj["member-ordinary@example.edu"],
-                         ("failed", None, None))
+                         ("failed", 1, None, None))
         self.assertEqual(proj["member-highneed@example.edu"],
-                         ("failed", None, None))
+                         ("failed", 1, None, None))
         self.assertEqual(proj["member-ambig@example.edu"],
-                         ("outcome_ambiguous", None, None))
+                         ("outcome_ambiguous", 1, None, None))
+
+        # Inside RECONCILIATION_WINDOW the ambiguous send stays waiting (not yet
+        # resent and not yet closed into restore_reach).
+        within_win = reconcile_ambiguous(
+            self.app_conn, tenant_id=CHANNEL_DOWN_TENANT, adapter=wire,
+            now=now + timedelta(minutes=5))
+        self.assertEqual(within_win["waiting"], 1, within_win)
+        self.assertEqual(within_win["resent"], 0, within_win)
+        self.assertEqual(within_win["exhausted"], 0, within_win)
 
         # 3. Restore-reach opens immediately for both wire-refused people,
         #    surfaces high-need first on the operator escalations read, and
         #    pages on-call even during business hours for the high-need person.
         opened = open_restore_reach_tasks(
-            self.conn, tenant_id=CHANNEL_DOWN_TENANT, notice_id=notice_id)
+            self.app_conn, tenant_id=CHANNEL_DOWN_TENANT, notice_id=notice_id)
         by_member = {row["member_ref"]: row for row in opened}
         self.assertEqual(set(by_member),
                          {"member-ordinary@example.edu",
@@ -726,7 +850,7 @@ class ChannelDownDegradedDrill(unittest.TestCase):
         self.assertEqual(by_member["member-ordinary@example.edu"]["reason"],
                          "channel_failed")
 
-        esc = read_escalations(self.conn, tenant_id=CHANNEL_DOWN_TENANT)
+        esc = read_escalations(self.app_conn, tenant_id=CHANNEL_DOWN_TENANT)
         self.assertEqual(len(esc.escalations), 2)
         self.assertEqual(esc.escalations[0].member_ref,
                          "member-highneed@example.edu")
@@ -736,24 +860,25 @@ class ChannelDownDegradedDrill(unittest.TestCase):
                          "member-ordinary@example.edu")
 
         paged = sweep_pages(
-            self.conn, tenant_id=CHANNEL_DOWN_TENANT,
-            window_at=BUSINESS_HOURS, now=DRILL_NOW)
+            self.app_conn, tenant_id=CHANNEL_DOWN_TENANT,
+            window_at=BUSINESS_HOURS, now=now)
         self.assertEqual(paged["high_need_pages"], 1, paged)
 
         # 4. A named human resolves the high-need last-inch task and
         #    acknowledges the high-need page; ordinary task remains open.
         hn_task_id = esc.escalations[0].task_id
         closed = resolve_restore_reach_task(
-            self.conn, tenant_id=CHANNEL_DOWN_TENANT, task_id=hn_task_id,
+            self.app_conn, tenant_id=CHANNEL_DOWN_TENANT, task_id=hn_task_id,
             resolver_ref=self.OPERATOR,
             reason="Delivered outage notice in person at Cedar Hall lobby")
         self.assertEqual(closed["resolved_by"], self.OPERATOR)
 
-        remaining = read_escalations(self.conn, tenant_id=CHANNEL_DOWN_TENANT)
+        remaining = read_escalations(self.app_conn,
+                                     tenant_id=CHANNEL_DOWN_TENANT)
         self.assertEqual([e.member_ref for e in remaining.escalations],
                          ["member-ordinary@example.edu"])
 
-        with self.conn.cursor() as cur:
+        with self.app_conn.cursor() as cur:
             cur.execute(
                 "SELECT page_id::text FROM spine.pages "
                 "WHERE tenant_id = %s AND subject_kind = 'restore_reach_high_need' "
@@ -761,14 +886,75 @@ class ChannelDownDegradedDrill(unittest.TestCase):
                 (CHANNEL_DOWN_TENANT, hn_task_id))
             hn_page_id = cur.fetchone()[0]
         acknowledge_page(
-            self.conn, tenant_id=CHANNEL_DOWN_TENANT, page_id=hn_page_id,
+            self.app_conn, tenant_id=CHANNEL_DOWN_TENANT, page_id=hn_page_id,
             actor_ref=self.ONCALL_PRIMARY)
 
-        folded = fold_staging(self.conn, tenant_id=CHANNEL_DOWN_TENANT)
+        # 5. Past RECONCILIATION_WINDOW, reconcile_ambiguous queues the one
+        #    lawful resend; release_deferred re-drives the ambiguous wire,
+        #    exhausts the resend bound, and open_restore_reach_tasks opens an
+        #    outcome_unknown last-inch task visible on read_escalations.
+        after_window = now + RECONCILIATION_WINDOW + timedelta(minutes=1)
+        resent_pass = reconcile_ambiguous(
+            self.app_conn, tenant_id=CHANNEL_DOWN_TENANT, adapter=wire,
+            now=after_window)
+        self.assertEqual(resent_pass["resent"], 1, resent_pass)
+        self.assertEqual(resent_pass["waiting"], 0, resent_pass)
+        self.assertEqual(resent_pass["exhausted"], 0, resent_pass)
+
+        released = release_deferred(
+            self.app_conn, tenant_id=CHANNEL_DOWN_TENANT, adapter=wire,
+            send_clock=after_window)
+        self.assertEqual(len(released), 1, released)
+        self.assertEqual(released[0]["ambiguous"], 1, released[0])
+        self.assertEqual(released[0]["accepted"], 0, released[0])
+
+        with self.app_conn.cursor() as cur:
+            cur.execute(
+                "SELECT state, attempt_count, accepted_at, receipt_ref "
+                "FROM spine.delivery_projections "
+                "WHERE tenant_id = %s AND notice_id = %s "
+                "  AND recipient_ref = %s",
+                (CHANNEL_DOWN_TENANT, notice_id, "member-ambig@example.edu"))
+            self.assertEqual(cur.fetchone(), ("outcome_ambiguous", 2, None, None))
+
+        exhausted_pass = reconcile_ambiguous(
+            self.app_conn, tenant_id=CHANNEL_DOWN_TENANT, adapter=wire,
+            now=after_window + RECONCILIATION_WINDOW + timedelta(minutes=1))
+        self.assertEqual(exhausted_pass["exhausted"], 1, exhausted_pass)
+        self.assertEqual(exhausted_pass["resent"], 0, exhausted_pass)
+
+        opened_after = open_restore_reach_tasks(
+            self.app_conn, tenant_id=CHANNEL_DOWN_TENANT, notice_id=notice_id)
+        by_member_after = {row["member_ref"]: row for row in opened_after}
+        self.assertEqual(
+            set(by_member_after),
+            {"member-ordinary@example.edu", "member-ambig@example.edu"})
+        self.assertFalse(
+            by_member_after["member-ordinary@example.edu"]["opened"])
+        self.assertTrue(
+            by_member_after["member-ambig@example.edu"]["opened"])
+        self.assertEqual(
+            by_member_after["member-ambig@example.edu"]["reason"],
+            "outcome_unknown")
+        self.assertFalse(
+            by_member_after["member-ambig@example.edu"]["high_need"])
+
+        esc_after = read_escalations(self.app_conn,
+                                     tenant_id=CHANNEL_DOWN_TENANT)
+        self.assertEqual(
+            {(e.member_ref, e.reason) for e in esc_after.escalations},
+            {("member-ordinary@example.edu", "channel_failed"),
+             ("member-ambig@example.edu", "outcome_unknown")})
+
+        folded = fold_staging(self.app_conn, tenant_id=CHANNEL_DOWN_TENANT)
         self.assertEqual(folded["quarantined"], 0, folded)
 
     def test_b_paging_channel_outage_escalates_to_backup_then_manual_fallback(
             self):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT now()")
+            now = cur.fetchone()[0]
+
         # 1. Seed a stale waiting card -> real escalation task -> after-hours page.
         with self.conn.cursor() as cur:
             cur.execute(
@@ -781,15 +967,15 @@ class ChannelDownDegradedDrill(unittest.TestCase):
                 "interval '300 minutes' WHERE tenant_id = %s AND card_id = %s",
                 (CHANNEL_DOWN_TENANT, card_id))
 
-        stale_out = sweep_stale(self.conn, tenant_id=CHANNEL_DOWN_TENANT)
+        stale_out = sweep_stale(self.app_conn, tenant_id=CHANNEL_DOWN_TENANT)
         self.assertGreaterEqual(stale_out["card_tasks"], 1, stale_out)
 
         page_out = sweep_pages(
-            self.conn, tenant_id=CHANNEL_DOWN_TENANT,
-            window_at=AFTER_HOURS, now=DRILL_NOW)
+            self.app_conn, tenant_id=CHANNEL_DOWN_TENANT,
+            window_at=AFTER_HOURS, now=now)
         self.assertEqual(page_out["pages_sent"], 1, page_out)
 
-        with self.conn.cursor() as cur:
+        with self.app_conn.cursor() as cur:
             cur.execute(
                 "SELECT page_id::text FROM spine.pages "
                 "WHERE tenant_id = %s AND card_id = %s "
@@ -801,7 +987,7 @@ class ChannelDownDegradedDrill(unittest.TestCase):
         down_wire = _FailingSmsWire(refuse=(self.EP_PRIMARY, self.EP_BACKUP))
 
         beat1 = page_delivery.beat(
-            self.conn, tenant_id=CHANNEL_DOWN_TENANT, wire=down_wire)
+            self.app_conn, tenant_id=CHANNEL_DOWN_TENANT, wire=down_wire)
         self.assertEqual(beat1["sent"], 1, beat1)
         self.assertEqual(beat1["refused"], 1, beat1)
         self.assertEqual(beat1["accepted"], 0, beat1)
@@ -813,13 +999,13 @@ class ChannelDownDegradedDrill(unittest.TestCase):
                 "interval '1 minute' WHERE tenant_id = %s AND page_id = %s",
                 (CHANNEL_DOWN_TENANT, page_id))
         stale_page_out = sweep_pages(
-            self.conn, tenant_id=CHANNEL_DOWN_TENANT,
-            window_at=BUSINESS_HOURS, now=DRILL_NOW)
+            self.app_conn, tenant_id=CHANNEL_DOWN_TENANT,
+            window_at=BUSINESS_HOURS, now=now)
         self.assertEqual(stale_page_out["stale_pages"], 1, stale_page_out)
 
         # Beat 2 escalates to backup and attempts backup SMS (also refused).
         beat2 = page_delivery.beat(
-            self.conn, tenant_id=CHANNEL_DOWN_TENANT, wire=down_wire)
+            self.app_conn, tenant_id=CHANNEL_DOWN_TENANT, wire=down_wire)
         self.assertEqual(beat2["escalated"], 1, beat2)
         self.assertEqual(beat2["refused"], 1, beat2)
         self.assertEqual(beat2["accepted"], 0, beat2)
@@ -836,12 +1022,12 @@ class ChannelDownDegradedDrill(unittest.TestCase):
 
         # Beat 3 moves the page into manual_required — never silence.
         beat3 = page_delivery.beat(
-            self.conn, tenant_id=CHANNEL_DOWN_TENANT, wire=down_wire)
+            self.app_conn, tenant_id=CHANNEL_DOWN_TENANT, wire=down_wire)
         self.assertEqual(beat3["manual"], 1, beat3)
 
         # 3. Dispatcher surface exposes the page, both failed attempts, and
         #    manual_required_at for human takeover.
-        dispatch = open_dispatch(self.conn, tenant_id=CHANNEL_DOWN_TENANT)
+        dispatch = open_dispatch(self.app_conn, tenant_id=CHANNEL_DOWN_TENANT)
         matching = [p for p in dispatch.pages if p.page_id == page_id]
         self.assertEqual(len(matching), 1)
         dp = matching[0]
@@ -852,26 +1038,26 @@ class ChannelDownDegradedDrill(unittest.TestCase):
 
         # 4. Named human executes campus manual fallback and acknowledges page.
         page_delivery.record_manual_fallback(
-            self.conn, tenant_id=CHANNEL_DOWN_TENANT, page_id=page_id,
+            self.app_conn, tenant_id=CHANNEL_DOWN_TENANT, page_id=page_id,
             actor_ref=self.OPERATOR, outcome="reached",
             reached_ref=self.ONCALL_BACKUP)
 
         dispatch_after_manual = open_dispatch(
-            self.conn, tenant_id=CHANNEL_DOWN_TENANT)
+            self.app_conn, tenant_id=CHANNEL_DOWN_TENANT)
         after_row = [p for p in dispatch_after_manual.pages
                      if p.page_id == page_id][0]
         self.assertIsNone(after_row.manual_required_at,
                           "recorded manual fallback clears manual obligation")
 
         acknowledge_page(
-            self.conn, tenant_id=CHANNEL_DOWN_TENANT, page_id=page_id,
+            self.app_conn, tenant_id=CHANNEL_DOWN_TENANT, page_id=page_id,
             actor_ref=self.ONCALL_BACKUP)
         dispatch_after_ack = open_dispatch(
-            self.conn, tenant_id=CHANNEL_DOWN_TENANT)
+            self.app_conn, tenant_id=CHANNEL_DOWN_TENANT)
         self.assertEqual(
             [p for p in dispatch_after_ack.pages if p.page_id == page_id], [])
 
-        folded = fold_staging(self.conn, tenant_id=CHANNEL_DOWN_TENANT)
+        folded = fold_staging(self.app_conn, tenant_id=CHANNEL_DOWN_TENANT)
         self.assertEqual(folded["quarantined"], 0, folded)
 
 
@@ -935,10 +1121,12 @@ class CampusSystemDownDegradedDrill(unittest.TestCase):
                     "%s::jsonb)",
                     (CAMPUS_DOWN_TENANT, cls.GRAPH_RELEASE, ontology,
                      etype, src, dst, prov, attrs))
+        cls.app_conn = _open_app_conn(CAMPUS_DOWN_TENANT)
+        cls.addClassCleanup(cls.app_conn.close)
 
     def _routed_card(self, reporter: str, content: str) -> str:
         sub = submit_report(
-            self.conn, tenant_id=CAMPUS_DOWN_TENANT,
+            self.app_conn, tenant_id=CAMPUS_DOWN_TENANT,
             source_channel="member_web", reporter_ref=reporter,
             verification_tier="unverified", content_text=content,
             provenance={"source": "member_web", "chain": "direct"})
@@ -950,7 +1138,7 @@ class CampusSystemDownDegradedDrill(unittest.TestCase):
                 "WHERE tenant_id = %s AND card_id = %s",
                 (CAMPUS_DOWN_TENANT, card_id))
         route_card(
-            self.conn, tenant_id=CAMPUS_DOWN_TENANT, card_id=card_id,
+            self.app_conn, tenant_id=CAMPUS_DOWN_TENANT, card_id=card_id,
             issue_class="access.entrance", entities=[self.ASSET_ID],
             urgency="urgent", calendar_window="business_hours", now=DRILL_NOW)
         return card_id
@@ -965,12 +1153,12 @@ class CampusSystemDownDegradedDrill(unittest.TestCase):
         # 1. External CMMS wire unavailable -> push_failed + sync_degraded seal.
         vendor = StubbedVendor()
         wo_id, outcome = draft_work_order(
-            self.conn, tenant_id=CAMPUS_DOWN_TENANT, card_id=card_id,
+            self.app_conn, tenant_id=CAMPUS_DOWN_TENANT, card_id=card_id,
             port=vendor)
         self.assertIsInstance(outcome, Refused)
         self.assertEqual(outcome.cause, "wire_stubbed")
 
-        with self.conn.cursor() as cur:
+        with self.app_conn.cursor() as cur:
             cur.execute(
                 "SELECT state, their_ref FROM spine.work_orders "
                 "WHERE tenant_id = %s AND wo_id = %s",
@@ -992,7 +1180,7 @@ class CampusSystemDownDegradedDrill(unittest.TestCase):
 
         # Per-card lease refuses duplicate creation while push_failed is open.
         dup = draft_work_order(
-            self.conn, tenant_id=CAMPUS_DOWN_TENANT, card_id=card_id,
+            self.app_conn, tenant_id=CAMPUS_DOWN_TENANT, card_id=card_id,
             port=vendor)
         self.assertIsInstance(dup, Refused)
         self.assertEqual(dup.cause, "in_flight")
@@ -1000,15 +1188,15 @@ class CampusSystemDownDegradedDrill(unittest.TestCase):
         # 2. Manual-entry fallback packet is redacted (no reporter identity)
         #    and a named human keys the CMMS reference in manually.
         pkt = manual_entry_packet(
-            self.conn, tenant_id=CAMPUS_DOWN_TENANT, wo_id=wo_id)
+            self.app_conn, tenant_id=CAMPUS_DOWN_TENANT, wo_id=wo_id)
         self.assertEqual(pkt["work_order"], wo_id)
         self.assertEqual(pkt["packet"]["locations"], (self.ASSET_ID,))
         self.assertNotIn(reporter, json.dumps(pkt))
 
         record_manual_entry(
-            self.conn, tenant_id=CAMPUS_DOWN_TENANT, wo_id=wo_id,
+            self.app_conn, tenant_id=CAMPUS_DOWN_TENANT, wo_id=wo_id,
             their_ref="CMMS-P37-401", actor_ref=self.OPERATOR)
-        with self.conn.cursor() as cur:
+        with self.app_conn.cursor() as cur:
             cur.execute(
                 "SELECT state, their_ref, manually_entered, entered_by "
                 "FROM spine.work_orders WHERE tenant_id = %s AND wo_id = %s",
@@ -1020,11 +1208,11 @@ class CampusSystemDownDegradedDrill(unittest.TestCase):
         # 3. External CMMS diverges (cancels ticket) -> conflict_detected sealed,
         #    work order stays linked, and card remains active on operator queue.
         poll_outcome = record_poll(
-            self.conn, tenant_id=CAMPUS_DOWN_TENANT, wo_id=wo_id,
+            self.app_conn, tenant_id=CAMPUS_DOWN_TENANT, wo_id=wo_id,
             result=PollResult(their_ref="CMMS-P37-401", status="canceled"))
         self.assertEqual(poll_outcome, "conflict_detected")
 
-        with self.conn.cursor() as cur:
+        with self.app_conn.cursor() as cur:
             cur.execute(
                 "SELECT state FROM spine.work_orders "
                 "WHERE tenant_id = %s AND wo_id = %s",
@@ -1047,7 +1235,7 @@ class CampusSystemDownDegradedDrill(unittest.TestCase):
             ["workorder.drafted", "workorder.sync_degraded",
              "workorder.linked", "workorder.conflict_detected"])
 
-        folded = fold_staging(self.conn, tenant_id=CAMPUS_DOWN_TENANT)
+        folded = fold_staging(self.app_conn, tenant_id=CAMPUS_DOWN_TENANT)
         self.assertEqual(folded["quarantined"], 0, folded)
 
     def test_corrupted_vendor_answer_degrades_honestly_and_recovers_via_own_store(
@@ -1059,7 +1247,7 @@ class CampusSystemDownDegradedDrill(unittest.TestCase):
         # 1. Degraded CMMS returns malformed non-name reference -> push_failed
         #    with their_ref_not_a_name (never crashes, never accepts garbage).
         wo_bad, bad_outcome = draft_work_order(
-            self.conn, tenant_id=CAMPUS_DOWN_TENANT, card_id=card_id,
+            self.app_conn, tenant_id=CAMPUS_DOWN_TENANT, card_id=card_id,
             port=_CorruptedCmmsPort())
         self.assertIsInstance(bad_outcome, Refused)
         self.assertEqual(bad_outcome.cause, "their_ref_not_a_name")
@@ -1067,9 +1255,9 @@ class CampusSystemDownDegradedDrill(unittest.TestCase):
         # 2. Operator abandons failed push (releasing lease, keeping card active)
         #    and falls back to the local OwnStore system of record.
         abandon_draft(
-            self.conn, tenant_id=CAMPUS_DOWN_TENANT, wo_id=wo_bad,
+            self.app_conn, tenant_id=CAMPUS_DOWN_TENANT, wo_id=wo_bad,
             reason="Campus CMMS returning 502; falling back to local store")
-        with self.conn.cursor() as cur:
+        with self.app_conn.cursor() as cur:
             cur.execute(
                 "SELECT state, abandoned FROM spine.work_orders "
                 "WHERE tenant_id = %s AND wo_id = %s",
@@ -1082,8 +1270,8 @@ class CampusSystemDownDegradedDrill(unittest.TestCase):
             self.assertEqual(cur.fetchone(), ("active", "owner_assigned"))
 
         wo_local, local_outcome = draft_work_order(
-            self.conn, tenant_id=CAMPUS_DOWN_TENANT, card_id=card_id,
-            port=OwnStore(self.conn, CAMPUS_DOWN_TENANT))
+            self.app_conn, tenant_id=CAMPUS_DOWN_TENANT, card_id=card_id,
+            port=OwnStore(self.app_conn, CAMPUS_DOWN_TENANT))
         self.assertIsInstance(local_outcome, Created)
         self.assertEqual(local_outcome.their_ref, wo_local)
 
@@ -1091,7 +1279,7 @@ class CampusSystemDownDegradedDrill(unittest.TestCase):
             self.conn, tenant_id=CAMPUS_DOWN_TENANT).rows}
         self.assertIn(card_id, queue_ids)
 
-        folded = fold_staging(self.conn, tenant_id=CAMPUS_DOWN_TENANT)
+        folded = fold_staging(self.app_conn, tenant_id=CAMPUS_DOWN_TENANT)
         self.assertEqual(folded["quarantined"], 0, folded)
 
 
