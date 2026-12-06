@@ -97,11 +97,14 @@ rules = [
   { glob = "session/harness", class = "WALL-LAW" },
   { glob = "session/harness/**", class = "WALL-LAW" },
 
+  # WALL-RULINGS: the founder's product rulings, word for word: his alone (his answer 20 of 1 December 2026), so no
+  # approver's status is asked. A change needs the suite and the founder: a floor test reads every file of the tree.
+  { glob = "PRODUCT_RULINGS.md", class = "WALL-RULINGS" },
+
   # WALL-WORDS: the founder-ratified words. The live strings sit in product files; these are the sheets and
   # sources the pinning tests read, and the pinning tests themselves (which carry the ratified bytes). A change
   # needs the suite and an approver's status (APPROVAL.md: no sentence of his moves without his word).
   { glob = "PROMPTS_RATIFICATION.md", class = "WALL-WORDS" },
-  { glob = "PRODUCT_RULINGS.md", class = "WALL-WORDS" },  # the founder's product rulings, word for word
   { glob = "A35_RATIFICATION.md", class = "WALL-WORDS" },
   { glob = "A43_PANEL_SENTENCES.md", class = "WALL-WORDS" },
   { glob = "A44_PANEL_SENTENCES_2.md", class = "WALL-WORDS" },
