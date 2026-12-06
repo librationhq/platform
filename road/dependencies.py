@@ -53,54 +53,70 @@ def _is_prior_stage(ref, prior_stages, prior_stage_count):
     return False
 
 
+_FLAG_WHITESPACE = " \t\v\f\r"
+
+
 def _leading_flags(rest):
-    """Extract leading Dockerfile --flag tokens from instruction arguments."""
+    """Extract leading Dockerfile --flag tokens matching BuildKit's tokenWhitespace."""
     flags = []
     i, n = 0, len(rest)
     while i < n:
-        while i < n and rest[i] in " \t":
+        while i < n and rest[i] in _FLAG_WHITESPACE:
             i += 1
         if not rest.startswith("--", i):
             break
-        if i + 2 == n or rest[i + 2] in " \t":
+        if i + 2 == n or rest[i + 2] in _FLAG_WHITESPACE:
             break
         start = i
-        quote = None
-        while i < n:
-            ch = rest[i]
-            if quote is not None:
-                if ch == quote:
-                    quote = None
-            elif ch in ('"', "'"):
-                quote = ch
-            elif ch in " \t":
-                break
+        while i < n and rest[i] not in _FLAG_WHITESPACE:
             i += 1
-        if quote is not None:
-            raise ValueError("unterminated quote in Dockerfile instruction option")
         flags.append(rest[start:i])
     return flags
 
 
 def _mount_from_sources(mount_value):
     spec = mount_value
-    if len(spec) >= 2 and spec[0] == spec[-1] and spec[0] in ('"', "'"):
-        spec = spec[1:-1]
     if not spec:
         raise ValueError("unrecognized Dockerfile --mount option")
     try:
-        rows = list(csv.reader([spec]))
+        rows = list(csv.reader([spec], strict=True))
     except csv.Error as exc:
         raise ValueError("unrecognized Dockerfile --mount option") from exc
     if len(rows) != 1 or not rows[0]:
         raise ValueError("unrecognized Dockerfile --mount option")
+    fields = rows[0]
+    if len(fields) == 1 and len(spec) >= 2 and spec[0] == spec[-1] == '"':
+        inner = fields[0]
+        if not inner:
+            raise ValueError("unrecognized Dockerfile --mount option")
+        try:
+            rows = list(csv.reader([inner], strict=True))
+        except csv.Error as exc:
+            raise ValueError("unrecognized Dockerfile --mount option") from exc
+        if len(rows) != 1 or not rows[0]:
+            raise ValueError("unrecognized Dockerfile --mount option")
+        fields = rows[0]
+    elif len(spec) >= 2 and spec[0] == spec[-1] == "'" and "'" not in spec[1:-1]:
+        inner = spec[1:-1]
+        if not inner:
+            raise ValueError("unrecognized Dockerfile --mount option")
+        try:
+            rows = list(csv.reader([inner], strict=True))
+        except csv.Error as exc:
+            raise ValueError("unrecognized Dockerfile --mount option") from exc
+        if len(rows) != 1 or not rows[0]:
+            raise ValueError("unrecognized Dockerfile --mount option")
+        fields = rows[0]
     sources = []
-    for field in rows[0]:
+    for field in fields:
         field = field.strip()
         if not field:
             raise ValueError("unrecognized Dockerfile --mount option")
         key, sep, value = field.partition("=")
-        if key.strip().lower() == "from":
+        key = key.strip()
+        if not key or any(q in key for q in ('"', "'")):
+            raise ValueError("unrecognized Dockerfile --mount option")
+        if key.lower() == "from":
             src = value.strip()
             if not sep or not src:
                 raise ValueError("unrecognized Dockerfile --mount from option")
@@ -114,6 +130,8 @@ def external_images(dockerfile):
     text = dockerfile.removeprefix("\ufeff").replace("\r\n", "\n")
     if "\r" in text:
         raise ValueError("Dockerfile dependency checks require LF or CRLF line endings")
+    if any((ord(ch) < 0x20 and ch not in ("\t", "\n")) or ord(ch) == 0x7F for ch in text):
+        raise ValueError("Dockerfile dependency checks forbid ASCII control characters")
     lines = text.split("\n")
     if any(line.lstrip() != line.lstrip(" \t") for line in lines):
         raise ValueError("Dockerfile dependency checks require spaces or tabs for indentation")

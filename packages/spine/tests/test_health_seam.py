@@ -46,6 +46,7 @@ packages.spine.tests.test_health_seam -v`. It is auto-discovered by
 with no edit to `evals/`.
 """
 import inspect
+import json
 import os
 import pathlib
 import re
@@ -797,16 +798,135 @@ class DockerfileDeclaration(unittest.TestCase):
     checked-in files directly.
     """
 
+    _PIP_BIN_RE = re.compile(r"pip(?:\d+(?:\.\d+)*)?$")
+    _PYTHON_BIN_RE = re.compile(r"python(?:\d+(?:\.\d+)*)?$")
+    _ENV_ASSIGN_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=.*")
+    _SHELL_OPS = frozenset({"&&", "||", ";", "|", "&", "(", ")", "\n"})
+
     def _pins(self, text):
         return set(re.findall(r'"([A-Za-z0-9_.\[\]-]+==[0-9][^"]*)"', text))
 
+    def _split_shell_segments(self, script):
+        lex = shlex.shlex(script, posix=True, punctuation_chars="();<>|&\n")
+        lex.whitespace_split = True
+        lex.whitespace = " \t\r"
+        try:
+            tokens = list(lex)
+        except ValueError as exc:
+            self.fail(f"could not parse Dockerfile RUN shell command: {exc}")
+        segments, current = [], []
+        for tok in tokens:
+            if tok in self._SHELL_OPS or all(ch in ";&|()\n" for ch in tok):
+                if current:
+                    segments.append(current)
+                    current = []
+            else:
+                current.append(tok)
+        if current:
+            segments.append(current)
+        return segments
+
+    def _is_pip_install_segment(self, seg):
+        i = 0
+        while i < len(seg) and (
+            self._ENV_ASSIGN_RE.fullmatch(seg[i]) or seg[i] in ("env", "command", "exec")
+        ):
+            i += 1
+        if i >= len(seg):
+            return False
+        head = os.path.basename(seg[i])
+        tail = seg[i + 1:]
+        if self._PIP_BIN_RE.fullmatch(head):
+            return "install" in tail
+        if self._PYTHON_BIN_RE.fullmatch(head):
+            for j, tok in enumerate(tail):
+                if tok == "-m" and j + 1 < len(tail) and tail[j + 1] == "pip":
+                    return "install" in tail[j + 2:]
+                if tok == "-mpip":
+                    return "install" in tail[j + 1:]
+        return False
+
+    def _pip_install_invocations(self, image):
+        text = image.removeprefix("\ufeff").replace("\r\n", "\n")
+        escape = "\\"
+        lines = text.split("\n")
+        for line in lines:
+            directive = re.fullmatch(
+                r"\s*#\s*(syntax|escape|check)\s*=\s*(.*?)\s*", line, re.I)
+            if directive is None:
+                break
+            if directive[1].lower() == "escape" and directive[2] in ("\\", "`"):
+                escape = directive[2]
+        instructions = "\n".join(
+            line for line in lines
+            if line.strip() and not line.lstrip().startswith("#"))
+        logical = re.sub(rf"{re.escape(escape)}[ \t]*\n", "", instructions)
+        invocations = []
+        for line in logical.split("\n"):
+            parts = line.split(None, 1)
+            if not parts or parts[0].lower() != "run" or len(parts) < 2:
+                continue
+            rest = parts[1]
+            i, n = 0, len(rest)
+            while i < n:
+                while i < n and rest[i] in " \t\v\f\r":
+                    i += 1
+                if not rest.startswith("--", i):
+                    break
+                if i + 2 == n or rest[i + 2] in " \t\v\f\r":
+                    i += 2
+                    break
+                while i < n and rest[i] not in " \t\v\f\r":
+                    i += 1
+            cmd = rest[i:].lstrip(" \t\v\f\r")
+            if not cmd:
+                continue
+            segments = None
+            if cmd.startswith("["):
+                try:
+                    parsed = json.loads(cmd)
+                except json.JSONDecodeError:
+                    parsed = None
+                if isinstance(parsed, list) and all(isinstance(x, str) for x in parsed):
+                    if (len(parsed) >= 3
+                            and os.path.basename(parsed[0]) in ("sh", "bash", "dash", "ash")
+                            and "-c" in parsed[1:-1]):
+                        c_idx = parsed.index("-c", 1)
+                        segments = self._split_shell_segments(parsed[c_idx + 1])
+                    else:
+                        segments = [parsed]
+            if segments is None:
+                segments = self._split_shell_segments(cmd)
+            for seg in segments:
+                if self._is_pip_install_segment(seg):
+                    invocations.append(seg)
+        return invocations
+
     def _parse_pip_install(self, tokens):
-        self.assertEqual(tokens[:3], ["RUN", "pip", "install"])
+        idx = 1 if tokens and tokens[0] == "RUN" else 0
+        self.assertLess(idx, len(tokens), "empty pip install invocation")
+        head = os.path.basename(tokens[idx])
+        if self._PIP_BIN_RE.fullmatch(head):
+            self.assertGreater(len(tokens), idx + 1, "missing pip subcommand")
+            self.assertEqual(
+                tokens[idx + 1], "install",
+                f"expected pip install without leading flags, got {tokens[idx:]!r}")
+            idx += 2
+        elif self._PYTHON_BIN_RE.fullmatch(head):
+            self.assertGreaterEqual(
+                len(tokens), idx + 4,
+                f"expected python -m pip install, got {tokens[idx:]!r}")
+            self.assertEqual(
+                tokens[idx + 1:idx + 4], ["-m", "pip", "install"],
+                f"expected python -m pip install, got {tokens[idx:]!r}")
+            idx += 4
+        else:
+            self.fail(f"unexpected pip install invocation prefix: {tokens!r}")
         self.assertIn(
-            "--require-hashes", tokens[3:],
+            "--require-hashes", tokens[idx:],
             "the Dockerfile's pip install must enforce --require-hashes")
         allowed_bool_flags = frozenset({"--no-cache-dir", "--require-hashes"})
-        idx, req_files, report_files = 3, [], []
+        req_files, report_files = [], []
         while idx < len(tokens):
             tok = tokens[idx]
             if tok == "-r":
@@ -829,6 +949,21 @@ class DockerfileDeclaration(unittest.TestCase):
                 self.fail(
                     f"unexpected pip install flag or argument outside the "
                     f"allowlisted runtime lock install: {tok!r}")
+        return req_files, report_files
+
+    def _validate_dockerfile_pip_installs(self, image, req_dest):
+        invocations = self._pip_install_invocations(image)
+        parsed = [self._parse_pip_install(inv) for inv in invocations]
+        self.assertEqual(
+            len(parsed), 1,
+            "the Dockerfile must have exactly one RUN pip install invocation")
+        req_files, report_files = parsed[0]
+        self.assertEqual(
+            req_files, [req_dest],
+            "the Dockerfile's pip install must install only the copied runtime lock")
+        self.assertEqual(
+            report_files, ["/usr/local/share/spine-runtime-install.json"],
+            "the Dockerfile's pip install must write only the expected install receipt")
         return req_files, report_files
 
     def test_pip_install_flag_parser_rejects_unknown_and_attached_flags(self):
@@ -856,6 +991,57 @@ class DockerfileDeclaration(unittest.TestCase):
             with self.subTest(extra=extra), self.assertRaises(AssertionError):
                 self._parse_pip_install(base + extra)
 
+    def test_pip_install_scanner_catches_all_run_forms_and_chained_segments(self):
+        good_args = (
+            "--no-cache-dir --require-hashes "
+            "--report /usr/local/share/spine-runtime-install.json "
+            "-r /tmp/spine-requirements.txt"
+        )
+        for label, dockerfile in (
+            ("pip3 valid", f"RUN pip3 install {good_args}\n"),
+            ("python -m pip valid", f"RUN python -m pip install {good_args}\n"),
+            ("python3 -m pip valid", f"RUN python3 -m pip install {good_args}\n"),
+            ("mount flag valid",
+             f"RUN --mount=type=cache,target=/root/.cache/pip pip install {good_args}\n"),
+            ("exec form valid",
+             'RUN ["python3", "-m", "pip", "install", "--no-cache-dir", '
+             '"--require-hashes", "--report", '
+             '"/usr/local/share/spine-runtime-install.json", '
+             '"-r", "/tmp/spine-requirements.txt"]\n'),
+        ):
+            with self.subTest(valid=label):
+                self._validate_dockerfile_pip_installs(
+                    dockerfile, "/tmp/spine-requirements.txt")
+
+        base_valid = f"RUN pip install {good_args}\n"
+        for label, bad_dockerfile in (
+            ("extra pip3 install",
+             base_valid + "RUN pip3 install httpx==0.28.1\n"),
+            ("extra python -m pip install",
+             base_valid + "RUN python -m pip install httpx==0.28.1\n"),
+            ("extra python3 -m pip install",
+             base_valid + "RUN python3 -m pip install httpx==0.28.1\n"),
+            ("mount flag bad pip install",
+             "RUN --mount=type=cache,target=/root/.cache/pip pip install httpx==0.28.1\n"),
+            ("mount flag extra arg",
+             f"RUN --mount=type=cache,target=/root/.cache/pip pip install {good_args} httpx==0.28.1\n"),
+            ("chained && pip3",
+             f"RUN echo ok && pip3 install {good_args} httpx==0.28.1\n"),
+            ("chained || python3 -m pip",
+             f"RUN pip install {good_args} || python3 -m pip install httpx==0.28.1\n"),
+            ("chained ; pip",
+             f"RUN pip install {good_args}; pip install httpx==0.28.1\n"),
+            ("newline inside sh -c",
+             'RUN ["sh", "-c", "pip install ' + good_args + '\\npip3 install httpx==0.28.1"]\n'),
+            ("env var prefix on pip install",
+             f"RUN PIP_EXTRA_INDEX_URL=https://example.invalid/simple pip install {good_args}\n"),
+            ("duplicate valid pip3 install",
+             base_valid + f"RUN pip3 install {good_args}\n"),
+        ):
+            with self.subTest(bad=label), self.assertRaises(AssertionError):
+                self._validate_dockerfile_pip_installs(
+                    bad_dockerfile, "/tmp/spine-requirements.txt")
+
     def test_the_Dockerfiles_pins_MATCH_the_declared_dependencies(self):
         pyproject = (REPO / "packages" / "spine" / "pyproject.toml"
                      ).read_text(encoding="utf-8")
@@ -877,19 +1063,7 @@ class DockerfileDeclaration(unittest.TestCase):
             "the Dockerfile must COPY packages/spine/requirements-runtime.txt "
             "so runtime pins stay bound to pyproject.toml")
         req_dest = copy.group(1)
-        install_blocks = re.findall(
-            r"(?m)^RUN\s+pip\s+install\b.*?(?=\n\n|\Z)", image, re.S)
-        self.assertEqual(
-            len(install_blocks), 1,
-            "the Dockerfile must have exactly one RUN pip install block")
-        tokens = shlex.split(re.sub(r"\\\n", " ", install_blocks[0]))
-        req_files, report_files = self._parse_pip_install(tokens)
-        self.assertEqual(
-            req_files, [req_dest],
-            "the Dockerfile's pip install must install only the copied runtime lock")
-        self.assertEqual(
-            report_files, ["/usr/local/share/spine-runtime-install.json"],
-            "the Dockerfile's pip install must write only the expected install receipt")
+        self._validate_dockerfile_pip_installs(image, req_dest)
         lock = (REPO / "packages" / "spine" / "requirements-runtime.txt"
                 ).read_text(encoding="utf-8")
         locked = set(re.findall(r"(?m)^([A-Za-z0-9_.\[\]-]+==\S+)", lock))
@@ -911,9 +1085,10 @@ class DockerfileDeclaration(unittest.TestCase):
         `pip install ... httpx==0.28.1` written unquoted — which pip
         installs exactly the same — left the set unchanged. DRIVEN: the
         unquoted install returned **OK**, with httpx really in the image.
-        The scope was the fix, not the regex: the ban is now read off the
-        `RUN pip install` BLOCK, where the comment above it cannot reach and
-        no quoting convention can hide a dep, and ALSO off the runtime lock
+        The scope was the fix, not the regex: the ban is now read off EVERY
+        `RUN` pip-install invocation (comments stripped), where no quoting
+        convention or alternative launcher (`pip3`, `python3 -m pip`,
+        `RUN --mount=...`) can hide a dep, and ALSO off the runtime lock
         file that block installs.
         """
         image = (REPO / "Dockerfile").read_text(encoding="utf-8")
@@ -923,14 +1098,13 @@ class DockerfileDeclaration(unittest.TestCase):
             "`httpx` is `[project.optional-dependencies].test`; nothing in "
             "packages/ imports it at runtime, and a production image carrying "
             "its test tooling is attack surface wearing convenience's clothes")
-        # The install block: everything from the RUN to the blank line that
-        # ends its backslash continuations. The explanatory comment sits
-        # ABOVE the RUN, so it is outside this slice by construction.
-        block = image.split("RUN pip install", 1)[1].split("\n\n", 1)[0]
-        self.assertNotIn(
-            "httpx", block,
-            "`httpx` is installed by the runtime image's pip line — quoted "
-            "or not, pinned or not, it is in the deployed image")
+        invocations = self._pip_install_invocations(image)
+        self.assertTrue(invocations, "the Dockerfile declares no pip install")
+        for inv in invocations:
+            self.assertNotIn(
+                "httpx", " ".join(inv).lower(),
+                "`httpx` is installed by the runtime image's pip line — quoted "
+                "or not, pinned or not, it is in the deployed image")
         lock = (REPO / "packages" / "spine" / "requirements-runtime.txt"
                 ).read_text(encoding="utf-8")
         self.assertNotRegex(lock, r"(?mi)^\s*httpx(?:\[.*?\])?\s*==")

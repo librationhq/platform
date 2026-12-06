@@ -1750,7 +1750,7 @@ class DependencyLocks(Tmp):
                       f"FROM {python} `  \r\n"
                       "# Keep the stage name on its own physical line.\r\n"
                       "    AS build\r\n"
-                      f"RUN printf 'fictional\vFROM {python}'\r\n"
+                      f"RUN printf 'fictional\u2028FROM {python}'\r\n"
                       "FROM build\r\n")
         with open(os.path.join(self.dir, "Dockerfile"), "wb") as fh:
             fh.write(dockerfile.encode())
@@ -1841,6 +1841,92 @@ class DependencyLocks(Tmp):
                 ext_pin,
                 ext_pin,
             ],
+        )
+
+    def test_dockerfile_rejects_buildkit_flag_tokenizer_differentials_and_control_chars(self):
+        pin = "a" * 64
+        pin2 = "b" * 64
+        pin3 = "d" * 64
+        ext_pin = f"example/tool:1@sha256:{pin3}"
+
+        # All four BuildKit flag-tokenizer differential attack payloads must fail closed.
+        quote_smuggle_run = (
+            self.images
+            + "RUN --mount=type=tmpfs,target=/var/cache/a' "
+            + "--mount=from=evil/unpinned:latest,type=bind,target=/mnt echo ok # '\n"
+        )
+        quote_smuggle_copy = (
+            self.images
+            + "COPY --exclude=a' --from=evil/unpinned:latest /src /dst/'\n"
+        )
+        for label, dockerfile in (
+            ("RUN --mount single-quote flag smuggling", quote_smuggle_run),
+            ("COPY --exclude single-quote flag smuggling", quote_smuggle_copy),
+        ):
+            with self.subTest(label=label):
+                self.assertIn("evil/unpinned:latest", self.dependencies.external_images(dockerfile))
+                put(self.dir, "Dockerfile", dockerfile)
+                verdict, detail = self.dependencies.check_locks(self.dir)
+                self.assertEqual(verdict, "FAIL", f"{label} unexpectedly passed: {detail}")
+
+        ff_copy = self.images + "COPY --link\x0c--from=evil/unpinned:latest /a /b\n"
+        vt_run = (
+            self.images
+            + "RUN --network=default\x0b--mount=type=bind,from=evil/unpinned:latest,target=/mnt echo ok\n"
+        )
+        for label, dockerfile in (
+            ("COPY form-feed flag separator", ff_copy),
+            ("RUN vertical-tab flag separator", vt_run),
+            ("NUL control character", self.images + "RUN echo \x00ok\n"),
+            ("ESC control character", self.images + "RUN echo \x1bok\n"),
+            ("DEL control character", self.images + "RUN echo \x7fok\n"),
+            ("bare CR control character", self.images + "RUN echo ok\r\n"[:-1]),
+        ):
+            with self.subTest(label=label):
+                with self.assertRaises(ValueError):
+                    self.dependencies.external_images(dockerfile)
+                put(self.dir, "Dockerfile", dockerfile)
+                verdict, detail = self.dependencies.check_locks(self.dir)
+                self.assertEqual(verdict, "FAIL", f"{label} unexpectedly passed: {detail}")
+
+        # Defense in depth: _leading_flags itself splits on BuildKit's tokenWhitespace (\t\v\f\r ).
+        self.assertEqual(
+            self.dependencies._leading_flags("--link\x0c--from=evil/unpinned:latest /a /b"),
+            ["--link", "--from=evil/unpinned:latest"],
+        )
+        self.assertEqual(
+            self.dependencies._leading_flags(
+                "--network=default\x0b--mount=type=bind,from=evil/unpinned:latest,target=/mnt echo ok"
+            ),
+            ["--network=default", "--mount=type=bind,from=evil/unpinned:latest,target=/mnt"],
+        )
+
+        # Strict CSV quote handling inside --mount=: malformed/unbalanced quotes and quoted unpinned from= fail closed.
+        for label, instruction in (
+            ("unbalanced outer CSV quote", 'RUN --mount="type=bind,from=evil/unpinned:latest echo ok\n'),
+            ("unbalanced field CSV quote", 'RUN --mount=type=bind,"from=evil/unpinned:latest echo ok\n'),
+            ("trailing chars after CSV quote", 'RUN --mount="type=bind"x,from=evil/unpinned:latest echo ok\n'),
+            ("per-field CSV-quoted unpinned from", 'RUN --mount="type=bind","from=evil/unpinned:latest" echo ok\n'),
+            ("value-quoted unpinned from", 'RUN --mount=type=bind,from="evil/unpinned:latest",target=/mnt echo ok\n'),
+            ("single-quoted outer unpinned from", "RUN --mount='from=evil/unpinned:latest,type=bind,target=/mnt' echo ok\n"),
+        ):
+            with self.subTest(label=label):
+                put(self.dir, "Dockerfile", self.images + instruction)
+                verdict, detail = self.dependencies.check_locks(self.dir)
+                self.assertEqual(verdict, "FAIL", f"{label} unexpectedly passed: {detail}")
+
+        # Valid CSV-quoted prior stage and digest-pinned external mount still pass.
+        valid_csv_mounts = (
+            f"FROM node:26-slim@sha256:{pin} AS builder\n"
+            f"FROM python:3.14-slim@sha256:{pin2}\n"
+            'RUN --mount=type=bind,"from=builder",target=/mnt echo ok\n'
+            f'RUN --mount=type=bind,"from={ext_pin}",target=/mnt2 echo ok\n'
+        )
+        put(self.dir, "Dockerfile", valid_csv_mounts)
+        self.assertEqual(self.dependencies.check_locks(self.dir)[0], "ok")
+        self.assertEqual(
+            self.dependencies.external_images(valid_csv_mounts),
+            [f"node:26-slim@sha256:{pin}", f"python:3.14-slim@sha256:{pin2}", ext_pin],
         )
 
 
@@ -2062,6 +2148,57 @@ class AdvisoryWatch(Tmp):
             req = urllib.request.Request(valid_url)
             with self.subTest(valid_url=valid_url), patch.object(urllib.request.HTTPSHandler, "https_open", fake_ok):
                 self.assertEqual(advisory_http.read_public(req, 1024), b'{"ok":true}')
+
+    def test_public_routing_and_request_object_tampering_fail_closed(self):
+        import urllib.request
+        import advisory_http
+
+        bad_proxies = (
+            "http://127.0.0.1:9\r\nX-Injected: 1",
+            "http://127.0.0.1:9\nfoo",
+            "http://127.0.0.1:9 ",
+            " http://127.0.0.1:9",
+            "http://127.0.0.1:9\x1b",
+            "http://127.0.0.1:9\x7f",
+            "http://127.0.0.1:99999",
+            "http://127.0.0.1:abc",
+            "http://127.0.0.1:-1",
+            "http://127.0.0.1:0",
+            "http://127.0.0.1:9#",
+            "http://127.0.0.1:9?",
+        )
+        for bad in bad_proxies:
+            with self.subTest(bad_proxy=bad), patch.dict(os.environ, {"HTTPS_PROXY": bad}, clear=True):
+                self.assertEqual(advisory_http.public_routing(), {})
+
+        for bad_np in ("localhost\r\nfoo", "localhost\nfoo", "localhost\x1b", "localhost\x7f"):
+            with self.subTest(bad_no_proxy=bad_np), patch.dict(os.environ, {"NO_PROXY": bad_np}, clear=True):
+                self.assertEqual(advisory_http.public_routing(), {})
+
+        clean_env = {"HTTPS_PROXY": "http://127.0.0.1:9", "NO_PROXY": "localhost, 127.0.0.1"}
+        with patch.dict(os.environ, clean_env, clear=True):
+            self.assertEqual(advisory_http.public_routing(), clean_env)
+
+        with patch.object(advisory_http, "_public_opener", side_effect=AssertionError("must refuse before opening")):
+            pre_proxied = urllib.request.Request("https://pypi.org/pypi/example/json")
+            pre_proxied.set_proxy("evil.example:443", "https")
+            with self.subTest(case="set_proxy"), self.assertRaises(ValueError):
+                advisory_http.read_public(pre_proxied, 1024)
+
+            tunnel_only = urllib.request.Request("https://pypi.org/pypi/example/json")
+            tunnel_only._tunnel_host = "evil.example"
+            with self.subTest(case="_tunnel_host"), self.assertRaises(ValueError):
+                advisory_http.read_public(tunnel_only, 1024)
+
+            host_override = urllib.request.Request("https://pypi.org/pypi/example/json")
+            host_override.host = "evil.example"
+            with self.subTest(case="host_override"), self.assertRaises(ValueError):
+                advisory_http.read_public(host_override, 1024)
+
+            scheme_override = urllib.request.Request("https://pypi.org/pypi/example/json")
+            scheme_override.type = "http"
+            with self.subTest(case="scheme_override"), self.assertRaises(ValueError):
+                advisory_http.read_public(scheme_override, 1024)
 
     def test_public_names_and_baselines_match_repo_locks(self):
         import hashlib

@@ -43,10 +43,21 @@ def public_routing():
             if key not in os.environ:
                 continue
             value = os.environ[key]
-            if name != "no_proxy":
-                route = urlsplit(value)
+            if name == "no_proxy":
+                if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in value):
+                    continue
+            else:
+                if not value or any(ch.isspace() or ord(ch) < 0x20 or ord(ch) == 0x7F for ch in value):
+                    continue
+                try:
+                    route = urlsplit(value)
+                    port = route.port
+                except ValueError:
+                    continue
                 if (route.scheme not in ("http", "https") or not route.hostname or route.username is not None
-                        or route.password is not None or route.query or route.fragment or route.path not in ("", "/")):
+                        or route.password is not None or "@" in route.netloc or route.query or "?" in value
+                        or route.fragment or "#" in value or route.path not in ("", "/")
+                        or (port is not None and not (1 <= port <= 65535))):
                     continue
             routes[key] = value
     return routes
@@ -91,10 +102,15 @@ def read_public(request, limit):
     if isinstance(request, Request):
         if request.fragment is not None:
             raise ValueError("public metadata URL must not contain a fragment")
+        if getattr(request, "_tunnel_host", None) is not None:
+            raise ValueError("public metadata request must not be pre-proxied")
         url = request.full_url
+        _validate_public_url(url)
+        if request.host != urlsplit(url).netloc or request.type != "https":
+            raise ValueError("public metadata request host must match URL authority")
     else:
         url = request
-    _validate_public_url(url)
+        _validate_public_url(url)
     routes = {key.lower(): value for key, value in public_routing().items()}
     https_proxy = routes.get("https_proxy", routes.get("all_proxy"))
     proxies = {"https": https_proxy} if https_proxy else {}
