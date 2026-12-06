@@ -195,6 +195,12 @@ export type CardHolds = {
   unrendered_web?: boolean
   // J6 round 2, always served: PS-108's minutes (`UNRENDERED_MINUTES`).
   unrendered_minutes?: number
+  // issue 941, always served (`holds.py`'s default is 0): count of human-recorded
+  // contact attempts on this card. Never rendered as words; keys the attempt
+  // draft alongside `cardId` and `overlay` so a repeated attempt at
+  // `contact_attempted` whose answer was lost in transport is not offered
+  // again armed on a subsequent read.
+  attempt_count?: number
 }
 
 /** WHO IS AT THE SEAT — the server's own answer, passed down from the
@@ -368,12 +374,12 @@ function Unsigned({ act }: { act: string }) {
  *  refuse. The reason travels AS TYPED — this posts `reason`, never a
  *  cleaned copy of it. */
 function ReleaseAct(
-  { id, url, well, label, small, lead, meta, seat, row, onActed }:
-  { id: string; url: string; well: string; label: string; small: string
-    lead: React.ReactNode; meta: string; seat: Seat; row?: Row
+  { id, draftKey, url, well, label, small, lead, meta, seat, row, onActed }:
+  { id: string; draftKey?: string; url: string; well: string; label: string
+    small: string; lead: React.ReactNode; meta: string; seat: Seat; row?: Row
     onActed: () => void },
 ) {
-  const [reason, setReason] = useDraft(`release:${id}`)
+  const [reason, setReason] = useDraft(draftKey || `release:${id}`)
   const answer = useAct(setReason)
   // in flight is the seat's, not this mount's (issue 941, slice 0)
   const [sending, once] = useInFlight(url)
@@ -486,9 +492,9 @@ const BARE_REACH = 'This person appealed on the web, and this case holds no '
   + 'campus\'s own means, record here what you tried and what happened.'
 
 function OverlayRow(
-  { cardId, overlay, smsOnly, attemptOpen, renderedLate, unrendered, minutes,
+  { cardId, overlay, attemptCount, smsOnly, attemptOpen, renderedLate, unrendered, minutes,
     seat, onActed }:
-  { cardId: string; overlay: string; smsOnly: boolean; attemptOpen: boolean
+  { cardId: string; overlay: string; attemptCount: number; smsOnly: boolean; attemptOpen: boolean
     renderedLate: boolean; unrendered: boolean; minutes: number | undefined
     seat: Seat | null; onActed: () => void },
 ) {
@@ -629,6 +635,13 @@ function OverlayRow(
         ? (
           <ReleaseAct
             id={`attempt-${cardId}`}
+            // Keyed on card, overlay state, and human-recorded attempt count
+            // (issue 941): the attempt form is offered at `engaged` and
+            // repeatedly at `contact_attempted`. Words typed for an attempt
+            // whose HTTP answer was lost after the server recorded it must not
+            // stand armed beneath a subsequent read showing either the overlay
+            // transition or an incremented `attempt_count`.
+            draftKey={`release:attempt-${cardId}:${overlay}:${attemptCount}`}
             url={`/api/console/cards/${cardId}/contact-attempted`}
             // ~~DRAFT — not seated (SR-5; ruling 126)~~ seated by his ruling
             // 267 (2026-10-13), the mark off at this landing: W-3 to W-7.
@@ -987,6 +1000,8 @@ export function Holds(
           {/* ⚑ */}
           <div className="escwhat">emergency hold · blocks every terminal</div>
           <OverlayRow cardId={data.card_id} overlay={data.overlay}
+                      attemptCount={typeof data.attempt_count === 'number'
+                        ? data.attempt_count : 0}
                       smsOnly={data.sms_only === true}
                       attemptOpen={data.attempt_open === true}
                       renderedLate={data.rendered_after_attempt === true}

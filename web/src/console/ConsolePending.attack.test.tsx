@@ -270,20 +270,12 @@ afterEach(() => {
 })
 
 describe('issue 941 slice 0, attack round one: the shell is not the page', () => {
-  // FINDING OPEN. Fault: `web/src/console/session.ts::useSeatMemory` keeps the
-  // marks in a `useRef` of `ConsoleShell`; a shell that unmounts and mounts
-  // again inside the same page starts with none. Leaving the console's route
-  // and coming back is such a remount, reached from the standing safety line.
-  // OPEN, not blocking: main loses the same (each form's own `sending` and the
-  // shell's words), so this change neither made it nor made it reachable; and
-  // the server refuses a second acknowledgment of one page
-  // (`paging.py::acknowledge_page`, `acked_at IS NULL`), so the second request
-  // is refused, not sealed. Its description names a reload, and not this.
-  // EXPECTED_FAILURE: issue 941, console pending act outlives the shell (an act in flight, and her words, survive the console's shell unmounting and mounting again inside the same page)
-  // EXPECTED_FAILURE_PATH: web/src/console/session.ts
-  // EXPECTED_FAILURE_PATH: web/src/console/ConsoleShell.tsx
-  it.fails('her page acknowledgment held and in flight, she opens the emergency guidance '
-           + 'and comes back: the form is disarmed, and one more hold sends nothing', async () => {
+  // Cured (issue 941): `session.ts::useSeatMemory` now backs its words and
+  // in-flight marks in page-scoped memory keyed by the router's history
+  // (`ConsoleShell.tsx`), so leaving the console's route inside the same page
+  // and coming back preserves both without leaking across reloads or tests.
+  it('her page acknowledgment held and in flight, she opens the emergency guidance '
+     + 'and comes back: the form is disarmed, and one more hold sends nothing', async () => {
     const w = world()
     const c = await open()
     await holdUntilSent(ackHold(c), w, ACK)
@@ -295,15 +287,10 @@ describe('issue 941 slice 0, attack round one: the shell is not the page', () =>
     expect(ackHold(c).disabled, 'back at the console, her act still out: the hold is armed').toBe(true)
   }, 30000)
 
-  // FINDING OPEN, the same fault, for a form that keeps her words: back at the
-  // console her words are gone while the act they were typed for is still on
-  // the wire. Retyped, they stand armed beside an act whose answer will never
-  // reach this shell. Main loses them the same way.
-  // EXPECTED_FAILURE: issue 941, console pending act outlives the shell (an act in flight, and her words, survive the console's shell unmounting and mounting again inside the same page)
-  // EXPECTED_FAILURE_PATH: web/src/console/session.ts
-  // EXPECTED_FAILURE_PATH: web/src/console/ConsoleShell.tsx
-  it.fails('her attempt to reach held and in flight, she opens the emergency guidance '
-           + 'and comes back: her words are shown, disarmed', async () => {
+  // Cured (issue 941): her typed words and in-flight mark survive leaving the
+  // console's route inside the same page and returning.
+  it('her attempt to reach held and in flight, she opens the emergency guidance '
+     + 'and comes back: her words are shown, disarmed', async () => {
     const w = world()
     const c = await open()
     fireEvent.change(attemptBox(c), { target: { value: TRIED } })
