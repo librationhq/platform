@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """road/suite.py: the Python suite as the road runs it: found by program, dealt by measured seconds, run in groups.
 
-    suite.py list    --tree T [--no-database] [--job K/N]   the module names, one per line
-    suite.py run     --tree T --job K/N [--workers W]       job K of N: W processes at once, every module timed
+    suite.py list    --tree T [--no-database | --database-only] [--job K/N]   the module names, one per line
+    suite.py run     --tree T --job K/N [--workers W] [--database-only]       job K of N: W processes at once, every module timed
     suite.py fixed   --tree T                               the oracle's own rows that need a database, once
     suite.py image   --tree T                               the test database's image, as the test helper names it
     suite.py weights [--tree T] FILE...                     rewrite road/suite_weights.tsv from runs' output
@@ -86,6 +86,13 @@ def no_database(tree, modules=None):
     return [m for m in (discover(tree) if modules is None else modules) if not reaches(m, set())]
 
 
+def database_only(tree, modules=None):
+    """The test modules that reach the database: every discovered module outside `no_database`."""
+    found = discover(tree) if modules is None else modules
+    skip = set(no_database(tree, found))
+    return [m for m in found if m not in skip]
+
+
 def read_weights():
     out = {}
     with open(WEIGHTS, encoding="utf-8") as fh:
@@ -148,9 +155,10 @@ def run_group(tree, modules, worker=1, echo=""):
     return proc.wait(), ran, per, kept
 
 
-def cmd_run(tree, text, workers=1):
+def cmd_run(tree, text, workers=1, db_only=False):
     k, n = job(text)
-    mine = [g for g in job_groups(discover(tree), read_weights(), k, n, workers) if g]
+    modules = database_only(tree) if db_only else discover(tree)
+    mine = [g for g in job_groups(modules, read_weights(), k, n, workers) if g]
     if not mine:
         raise SystemExit(f"suite: job {k} of {n} is empty: more groups than modules")
     for w, g in enumerate(mine, 1):
@@ -242,10 +250,20 @@ def cmd_weights(tree, files):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("verb", choices=("list", "run", "fixed", "image", "weights"))
-    ap.add_argument("--tree"); ap.add_argument("--job"); ap.add_argument("--no-database", action="store_true")
+    ap.add_argument("--tree"); ap.add_argument("--job")
+    ap.add_argument("--no-database", action="store_true")
+    ap.add_argument("--database-only", action="store_true")
     ap.add_argument("--workers", type=int, default=1)
     ap.add_argument("files", nargs="*")
     a = ap.parse_args(argv)
+    if a.no_database and a.database_only:
+        ap.error("--no-database and --database-only cannot both be given")
+    if a.no_database and a.verb != "list":
+        ap.error("--no-database is only for list")
+    if a.database_only and a.verb not in ("list", "run"):
+        ap.error("--database-only is only for list and run")
+    if a.verb != "weights" and a.files:
+        ap.error(f"{a.verb} takes no positional files: {' '.join(a.files)}")
     if a.verb == "weights":
         return cmd_weights(a.tree, a.files)
     if not a.tree:
@@ -253,13 +271,18 @@ def main(argv=None):
     if a.verb == "run":
         if a.workers < 1:
             ap.error("--workers is 1 or more")
-        return cmd_run(a.tree, a.job or "1/1", a.workers)
+        return cmd_run(a.tree, a.job or "1/1", a.workers, db_only=a.database_only)
     if a.verb == "image":
         print(image(a.tree))
         return 0
     if a.verb == "fixed":
         return cmd_fixed(a.tree)
-    modules = no_database(a.tree) if a.no_database else discover(a.tree)
+    if a.no_database:
+        modules = no_database(a.tree)
+    elif a.database_only:
+        modules = database_only(a.tree)
+    else:
+        modules = discover(a.tree)
     if a.job:
         k, n = job(a.job)
         modules = deal(modules, read_weights(), n)[k - 1]

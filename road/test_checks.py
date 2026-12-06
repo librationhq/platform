@@ -2,7 +2,7 @@
 """road/test_checks.py: tests of road/check-fast, road/suite.py, road/scan.py, road/codeowners.py,
 road/attack_status.py, road/decide.py, road/clone-for-agents, and of the workflow files as text. No network;
 small git repositories and small trees in a temporary folder.     python3 road/test_checks.py"""
-import contextlib, importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile, textwrap, tomllib, types, unittest
+import contextlib, importlib.machinery, importlib.util, io, json, os, re, shlex, shutil, subprocess, sys, tempfile, textwrap, tomllib, types, unittest
 from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -216,6 +216,81 @@ class Suite(Tmp):
             jobs = [suite.job_groups(modules, weights, k, n, workers) for k in range(1, n + 1)]  # as cmd_run takes them
             self.assertEqual(sorted(m for j in jobs for g in j for m in g), modules, (n, workers))
             self.assertTrue(all(len(j) == workers for j in jobs))
+
+    def test_database_only_excludes_no_database_partitions_db_modules_once_and_refuses_bad_flags(self):
+        tree = self.make(
+            db_util="def start_db(): pass\n",
+            helper="from packages.spine.tests import db_util\n",
+            test_db_direct="""
+                import unittest
+                from packages.spine.tests import db_util
+                class A(unittest.TestCase):
+                    def test_ok(self): self.assertTrue(callable(db_util.start_db))
+                """,
+            test_db_helper="""
+                import unittest
+                from packages.spine.tests import helper
+                class B(unittest.TestCase):
+                    def test_ok(self): self.assertIsNotNone(helper)
+                """,
+            test_clean="""
+                import unittest
+                class C(unittest.TestCase):
+                    def test_no_db_must_not_run(self): self.fail('no-database module ran')
+                """)
+        self.assertEqual(suite.no_database(tree), ["test_clean"])
+        self.assertEqual(suite.database_only(tree), ["test_db_direct", "test_db_helper"])
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(suite.main(["list", "--tree", tree, "--database-only"]), 0)
+        self.assertEqual(out.getvalue().splitlines(), ["test_db_direct", "test_db_helper"])
+
+        real, suite.WEIGHTS = suite.WEIGHTS, put(self.dir, "w.tsv", "test_db_direct\t5.0\ntest_db_helper\t3.0\ntest_clean\t1.0\n")
+        self.addCleanup(setattr, suite, "WEIGHTS", real)
+        listed = []
+        for k in (1, 2):
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(suite.main(["list", "--tree", tree, "--database-only", "--job", f"{k}/2"]), 0)
+            listed.append(out.getvalue().splitlines())
+        self.assertEqual(listed, [["test_db_direct"], ["test_db_helper"]])
+
+        # Public CLI `run --database-only` skips test_clean (which fails if run) and passes; default `run` still runs it and fails.
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(suite.main(["run", "--tree", tree, "--job", "1/1", "--workers", "1", "--database-only"]), 0)
+        self.assertIn("2 modules: test_db_direct test_db_helper", out.getvalue())
+        self.assertNotIn("test_clean", out.getvalue())
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(suite.main(["run", "--tree", tree, "--job", "1/1", "--workers", "1"]), 1)
+        self.assertIn("test_clean", out.getvalue())
+        self.assertRaises(SystemExit, suite.cmd_run, tree, "3/3", 1, True)
+
+        # Conflicting or invalid verb/flag combinations (and unexpected positional files) fail closed.
+        for bad in (["list", "--tree", tree, "--no-database", "--database-only"],
+                    ["run", "--tree", tree, "--no-database"],
+                    ["run", "--tree", tree, "--no-database", "--database-only"],
+                    ["run", "--tree", tree, "--", "--database-only"],
+                    ["list", "--tree", tree, "extra.log"],
+                    ["fixed", "--tree", tree, "--database-only"],
+                    ["image", "--tree", tree, "--database-only"],
+                    ["weights", "--database-only"]):
+            with self.subTest(bad=bad), contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as caught:
+                    suite.main(bad)
+                self.assertNotEqual(caught.exception.code, 0)
+
+        # Real tree: exact disjointness and full partition across 100% of modules, dealt 1-each across jobs x workers.
+        all_mods = suite.discover(ROOT)
+        no_db = suite.no_database(ROOT)
+        db_mods = suite.database_only(ROOT)
+        self.assertTrue(set(no_db).isdisjoint(db_mods))
+        self.assertEqual(sorted(no_db + db_mods), all_mods)
+        self.assertEqual(db_mods, sorted(db_mods))
+        self.assertNotIn("test_reason_visible", db_mods)
+        self.assertIn("test_reason_visible_db", db_mods)
+        real_weights = suite.read_weights()
+        for n, workers in ((8, 2), (8, 1), (3, 4)):
+            jobs = [suite.job_groups(db_mods, real_weights, k, n, workers) for k in range(1, n + 1)]
+            self.assertEqual(sorted(m for j in jobs for g in j for m in g), db_mods, (n, workers))
+            self.assertTrue(all(len(j) == workers and all(g for g in j) for j in jobs), (n, workers))
 
     def test_the_database_image_is_read_from_the_test_helper(self):
         actual = suite.image(ROOT)
@@ -2506,6 +2581,495 @@ def job_block(lines, key):
     return out
 
 
+def _decode_ansi_c(text):
+    """Decode bash `$'...'` ANSI-C escape sequences."""
+    out = []
+    simple = {"a": "\a", "b": "\b", "e": "\x1b", "E": "\x1b", "f": "\f", "n": "\n",
+              "r": "\r", "t": "\t", "v": "\v", "\\": "\\", "'": "'", '"': '"', "?": "?"}
+    i, n = 0, len(text)
+    while i < n:
+        if text[i] == "\\" and i + 1 < n:
+            nxt = text[i + 1]
+            if nxt in simple:
+                out.append(simple[nxt])
+                i += 2
+                continue
+            if nxt == "x":
+                m = re.match(r"[0-9A-Fa-f]{1,2}", text[i + 2:])
+                if m:
+                    out.append(chr(int(m.group(0), 16)))
+                    i += 2 + len(m.group(0))
+                    continue
+            if nxt in ("u", "U"):
+                width = 4 if nxt == "u" else 8
+                m = re.match(rf"[0-9A-Fa-f]{{1,{width}}}", text[i + 2:])
+                if m:
+                    try:
+                        out.append(chr(int(m.group(0), 16)))
+                    except ValueError:
+                        pass
+                    i += 2 + len(m.group(0))
+                    continue
+            if nxt in "01234567":
+                m = re.match(r"[0-7]{1,3}", text[i + 1:])
+                if m:
+                    out.append(chr(int(m.group(0), 8) & 0xFF))
+                    i += 1 + len(m.group(0))
+                    continue
+        out.append(text[i])
+        i += 1
+    return "".join(out)
+
+
+def _scan_dollar_paren(s, start):
+    i, depth, in_sq, in_dq, word_start = start, 1, False, False, True
+    case_depth, in_case_pat = 0, False
+    while i < len(s):
+        ch = s[i]
+        if in_sq:
+            if ch == "'":
+                in_sq = False
+            i += 1
+            continue
+        if in_dq:
+            if ch == "\\" and i + 1 < len(s):
+                i += 2
+                continue
+            if ch == '"':
+                in_dq = False
+                i += 1
+                continue
+            if ch == "$" and i + 1 < len(s) and s[i + 1] == "(":
+                _, i = _scan_dollar_paren(s, i + 2)
+                continue
+            if ch == "`":
+                _, i = _scan_backtick(s, i + 1, True)
+                continue
+            i += 1
+            continue
+        if ch == "\\" and i + 1 < len(s):
+            i += 2
+            word_start = False
+            continue
+        if ch == "#" and word_start:
+            while i < len(s) and s[i] != "\n":
+                i += 1
+            word_start = True
+            continue
+        if ch == "$" and i + 1 < len(s) and s[i + 1] == "'":
+            i += 2
+            while i < len(s):
+                if s[i] == "\\" and i + 1 < len(s):
+                    i += 2
+                    continue
+                if s[i] == "'":
+                    i += 1
+                    break
+                i += 1
+            word_start = False
+            continue
+        if ch == "'":
+            in_sq, word_start = True, False
+            i += 1
+            continue
+        if ch == '"':
+            in_dq, word_start = True, False
+            i += 1
+            continue
+        if ch == "`":
+            _, i = _scan_backtick(s, i + 1, False)
+            word_start = False
+            continue
+        if ch == ";" and i + 1 < len(s) and s[i + 1] == ";":
+            if case_depth > 0:
+                in_case_pat = True
+            i += 2
+            word_start = True
+            continue
+        if word_start and ch.isalpha():
+            m = re.match(r"[A-Za-z_][A-Za-z0-9_]*", s[i:])
+            if m and (i + len(m.group(0)) == len(s) or s[i + len(m.group(0))] in " \t\r\n;&|()"):
+                kw = m.group(0)
+                if kw == "case":
+                    case_depth += 1
+                elif kw == "in" and case_depth > 0:
+                    in_case_pat = True
+                elif kw == "esac" and case_depth > 0:
+                    case_depth -= 1
+                    in_case_pat = False
+                i += len(kw)
+                word_start = False
+                continue
+        if ch == "(":
+            depth += 1
+            word_start = True
+            i += 1
+            continue
+        if ch == ")":
+            if depth == 1 and case_depth > 0 and in_case_pat:
+                in_case_pat = False
+                word_start = True
+                i += 1
+                continue
+            depth -= 1
+            if depth == 0:
+                return s[start:i], i + 1
+            if depth == 1 and case_depth > 0 and in_case_pat:
+                in_case_pat = False
+            word_start = True
+            i += 1
+            continue
+        word_start = ch in " \t\r\n;&|<>"
+        i += 1
+    return s[start:i], i
+
+
+def _scan_backtick(s, start, in_dq):
+    out, i = [], start
+    while i < len(s):
+        ch = s[i]
+        if ch == "\\" and i + 1 < len(s):
+            nxt = s[i + 1]
+            if nxt == "\n":
+                i += 2
+                continue
+            if nxt in ("\\", "`", "$") or (in_dq and nxt == '"'):
+                out.append(nxt)
+                i += 2
+                continue
+            out.append("\\")
+            out.append(nxt)
+            i += 2
+            continue
+        if ch == "`":
+            return "".join(out), i + 1
+        out.append(ch)
+        i += 1
+    return "".join(out), i
+
+
+def _parse_shell_commands(script):
+    """Parse a POSIX/bash script into `(cmds, has_control_op)` where each command is
+    `{words, raw_words, redirs, heredocs, subs}`, handling single/double/`$'...'` quotes, `\\\n`
+    continuations, word-start-only `#` comments, redirections, here-strings, heredocs, command
+    substitutions, and process substitutions."""
+    cmds = []
+    has_control_op = False
+    cur = {"words": [], "raw_words": [], "redirs": [], "heredocs": [], "subs": []}
+    raw_buf, val_buf = [], []
+    word_started, word_quoted = False, False
+    expect_redir = None
+    pending_heredocs = []
+
+    def flush_word():
+        nonlocal word_started, word_quoted, expect_redir
+        if not word_started:
+            return
+        raw, val, quoted = "".join(raw_buf), "".join(val_buf), word_quoted
+        raw_buf.clear()
+        val_buf.clear()
+        word_started, word_quoted = False, False
+        if expect_redir is not None:
+            op, expect_redir = expect_redir, None
+            cur["redirs"].append((op, val))
+            if (op.endswith("<<") and not op.endswith("<<<")) or op.endswith("<<-"):
+                pending_heredocs.append((op.endswith("<<-"), quoted, val, cur))
+        else:
+            cur["words"].append(val)
+            cur["raw_words"].append(raw)
+
+    def finish_cmd():
+        nonlocal cur, expect_redir
+        flush_word()
+        if expect_redir is not None:
+            cur["redirs"].append((expect_redir, ""))
+            expect_redir = None
+        if cur["words"] or cur["redirs"] or cur["heredocs"] or cur["subs"]:
+            cmds.append(cur)
+            cur = {"words": [], "raw_words": [], "redirs": [], "heredocs": [], "subs": []}
+
+    i, n = 0, len(script)
+    while i < n:
+        ch = script[i]
+        if ch == "\\" and i + 1 < n and script[i + 1] == "\n":
+            i += 2
+            continue
+        if ch in " \t\r":
+            flush_word()
+            i += 1
+            continue
+        if ch == "#" and not word_started:
+            while i < n and script[i] != "\n":
+                i += 1
+            continue
+        if ch == "\n":
+            finish_cmd()
+            i += 1
+            while pending_heredocs:
+                strip_tabs, _quoted, delim, target_cmd = pending_heredocs.pop(0)
+                body = []
+                while i < n:
+                    nl = script.find("\n", i)
+                    line = script[i:] if nl < 0 else script[i:nl]
+                    i = n if nl < 0 else nl + 1
+                    cmp_line = line.rstrip("\r")
+                    if strip_tabs:
+                        cmp_line = cmp_line.lstrip("\t")
+                    if cmp_line == delim:
+                        break
+                    body.append(cmp_line)
+                target_cmd["heredocs"].append("\n".join(body))
+            continue
+        if ch in "<>" and i + 1 < n and script[i + 1] == "(":
+            inner, end_i = _scan_dollar_paren(script, i + 2)
+            cur["subs"].append(inner)
+            word_started = True
+            raw_buf.append(script[i:end_i])
+            val_buf.append(script[i:end_i])
+            i = end_i
+            continue
+        if ch == "&" and i + 1 < n and script[i + 1] == ">":
+            flush_word()
+            op = "&>>" if i + 2 < n and script[i + 2] == ">" else "&>"
+            expect_redir = op
+            i += len(op)
+            continue
+        if ch in "<>":
+            raw_so_far = "".join(raw_buf)
+            if word_started and not word_quoted and (
+                raw_so_far.isdigit() or re.fullmatch(r"\{[A-Za-z_][A-Za-z0-9_]*\}", raw_so_far)
+            ):
+                prefix = raw_so_far
+                raw_buf.clear()
+                val_buf.clear()
+                word_started, word_quoted = False, False
+            else:
+                flush_word()
+                prefix = ""
+            for op in ("<<-", "<<<", "<<", ">>", ">|", "<>", "<&", ">&", "<", ">"):
+                if script.startswith(op, i):
+                    expect_redir = prefix + op
+                    i += len(op)
+                    break
+            continue
+        if ch in ";&|()":
+            has_control_op = True
+            finish_cmd()
+            for op in (";;&", ";;", ";&", "&&", "||", "|&", ";", "&", "|", "(", ")"):
+                if script.startswith(op, i):
+                    i += len(op)
+                    break
+            continue
+        if ch == "$" and i + 1 < n and script[i + 1] == "'":
+            word_started, word_quoted = True, True
+            start_i = i
+            i += 2
+            inner_chars = []
+            while i < n:
+                if script[i] == "\\" and i + 1 < n:
+                    inner_chars.append(script[i:i + 2])
+                    i += 2
+                    continue
+                if script[i] == "'":
+                    i += 1
+                    break
+                inner_chars.append(script[i])
+                i += 1
+            raw_buf.append(script[start_i:i])
+            val_buf.append(_decode_ansi_c("".join(inner_chars)))
+            continue
+        if ch == "$" and i + 1 < n and script[i + 1] == '"':
+            i += 1
+            continue
+        if ch == "'":
+            word_started, word_quoted = True, True
+            raw_buf.append("'")
+            i += 1
+            while i < n and script[i] != "'":
+                raw_buf.append(script[i])
+                val_buf.append(script[i])
+                i += 1
+            if i < n:
+                raw_buf.append("'")
+                i += 1
+            continue
+        if ch == '"':
+            word_started, word_quoted = True, True
+            raw_buf.append('"')
+            i += 1
+            while i < n and script[i] != '"':
+                c = script[i]
+                if c == "\\" and i + 1 < n:
+                    nxt = script[i + 1]
+                    if nxt == "\n":
+                        i += 2
+                        continue
+                    raw_buf.append(script[i:i + 2])
+                    val_buf.append(nxt if nxt in ('\\', '"', '$', '`') else script[i:i + 2])
+                    i += 2
+                    continue
+                if c == "$" and i + 1 < n and script[i + 1] == "(":
+                    inner, end_i = _scan_dollar_paren(script, i + 2)
+                    cur["subs"].append(inner)
+                    raw_buf.append(script[i:end_i])
+                    val_buf.append(script[i:end_i])
+                    i = end_i
+                    continue
+                if c == "`":
+                    inner, end_i = _scan_backtick(script, i + 1, True)
+                    cur["subs"].append(inner)
+                    raw_buf.append(script[i:end_i])
+                    val_buf.append(script[i:end_i])
+                    i = end_i
+                    continue
+                raw_buf.append(c)
+                val_buf.append(c)
+                i += 1
+            if i < n:
+                raw_buf.append('"')
+                i += 1
+            continue
+        if ch == "$" and i + 1 < n and script[i + 1] == "(":
+            inner, end_i = _scan_dollar_paren(script, i + 2)
+            cur["subs"].append(inner)
+            word_started = True
+            raw_buf.append(script[i:end_i])
+            val_buf.append(script[i:end_i])
+            i = end_i
+            continue
+        if ch == "`":
+            inner, end_i = _scan_backtick(script, i + 1, False)
+            cur["subs"].append(inner)
+            word_started = True
+            raw_buf.append(script[i:end_i])
+            val_buf.append(script[i:end_i])
+            i = end_i
+            continue
+        if ch == "\\" and i + 1 < n:
+            word_started, word_quoted = True, True
+            raw_buf.append(script[i:i + 2])
+            val_buf.append(script[i + 1])
+            i += 2
+            continue
+        word_started = True
+        raw_buf.append(ch)
+        val_buf.append(ch)
+        i += 1
+    finish_cmd()
+    return cmds, has_control_op
+
+
+_SUITE_FORBIDDEN_LEAD_KEYWORDS = frozenset({
+    "if", "then", "elif", "else", "fi", "do", "done", "while", "until", "case", "esac", "in",
+    "!", "{", "}", "function", "coproc",
+})
+
+
+def _suite_run_index(words):
+    """Return index of `run` when `words` directly invokes `road/suite.py run ...` with ONLY safe
+    0-arg Python flags (`-[BuEsSOIP]+`) and no shell control keywords, else None."""
+    i = 0
+    while i < len(words) and (words[i] == "env" or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", words[i])):
+        i += 1
+    if i < len(words) and os.path.basename(words[i]).startswith("python"):
+        i += 1
+        while i < len(words) and re.fullmatch(r"-[BuEsSOIP]+", words[i]):
+            i += 1
+    if i + 1 < len(words) and words[i] == "road/suite.py" and words[i + 1] == "run":
+        return i + 1
+    return None
+
+
+def _step_has_other_suite_py_use(cmds):
+    """True if a non-`suite run` step mentions `road/suite.py` or `road.suite` in anything other than
+    a direct `road/suite.py image` invocation (blocks `python3 -m road.suite`, `bash -c`, `sh -c`,
+    `eval`, `python3 -c` hiding a run)."""
+    for cmd in cmds:
+        all_pieces = list(cmd["words"]) + [t for _, t in cmd["redirs"]] + list(cmd["heredocs"]) + list(cmd["subs"])
+        if not any("suite.py" in p or "road.suite" in p for p in all_pieces):
+            continue
+        # Only allow the exact `docker pull "$(python3 road/suite.py image --tree .)"` image helper shape.
+        if cmd["heredocs"] or cmd["redirs"]:
+            return True
+        if cmd["words"] and os.path.basename(cmd["words"][0]) in ("sh", "bash", "dash", "zsh", "eval", "exec"):
+            return True
+        if any(("suite.py" in w or "road.suite" in w) and not ("image" in w and "run" not in w) for w in cmd["words"]):
+            return True
+        for sub in cmd["subs"]:
+            sub_cmds, sub_ctrl = _parse_shell_commands(sub)
+            if sub_ctrl or len(sub_cmds) != 1:
+                return True
+            sw = sub_cmds[0]["words"]
+            j = 0
+            if j < len(sw) and os.path.basename(sw[j]).startswith("python"):
+                j += 1
+                while j < len(sw) and re.fullmatch(r"-[BuEsSOIP]+", sw[j]):
+                    j += 1
+            if not (j + 1 < len(sw) and sw[j] == "road/suite.py" and sw[j + 1] == "image"):
+                return True
+    return False
+
+
+def suite_is_database_only(text):
+    """Whether checks.yml's `suite` job invokes `road/suite.py run` with `--database-only`.
+    Uses `load_workflow` so YAML `>` folded scalars and `|` literal blocks are read accurately,
+    and requires a single unconditional top-level `road/suite.py run` simple command with no
+    redirections, heredocs, command/process substitutions, dead-branch/wrapper commands, unsafe
+    python flags, or hidden `road/suite.py` invocations in any other step."""
+    tree = load_workflow(text)
+    suite_job = (tree.get("jobs") or {}).get("suite")
+    if not isinstance(suite_job, dict):
+        raise AssertionError("workflow has no `suite` job")
+    run_entries = []
+    other_step_cmds = []
+    for step in suite_job.get("steps") or []:
+        script = step.get("run") if isinstance(step, dict) else None
+        if not script:
+            continue
+        cmds, has_control_op = _parse_shell_commands(script)
+        step_runs = []
+        for cmd in cmds:
+            run_idx = _suite_run_index(cmd["words"])
+            if run_idx is not None:
+                step_runs.append((cmd, run_idx))
+        if step_runs:
+            unconditional = (
+                step.get("if") is None
+                and len(cmds) == 1
+                and not has_control_op
+                and not any(w in _SUITE_FORBIDDEN_LEAD_KEYWORDS for w in cmds[0]["words"])
+            )
+            for cmd, run_idx in step_runs:
+                run_entries.append((cmd, run_idx, unconditional))
+        else:
+            other_step_cmds.append(cmds)
+    if len(run_entries) != 1:
+        raise AssertionError(f"expected exactly one `road/suite.py run` command in suite, found {len(run_entries)}")
+    cmd, run_idx, unconditional = run_entries[0]
+    if not unconditional:
+        return False
+    if any(_step_has_other_suite_py_use(cmds) for cmds in other_step_cmds):
+        return False
+    if cmd["redirs"] or cmd["heredocs"] or cmd["subs"]:
+        return False
+    if any("`" in tok or "$(" in tok for tok in cmd["raw_words"]):
+        return False
+    words = cmd["words"]
+    arg_idx = run_idx + 1
+    has_db_only = False
+    while arg_idx < len(words):
+        w = words[arg_idx]
+        if w == "--":
+            break
+        if w in ("--tree", "--job", "--workers"):
+            arg_idx += 2
+            continue
+        if w == "--database-only":
+            has_db_only = True
+        arg_idx += 1
+    return has_db_only
+
+
 ACTIONS = {"actions/checkout": "11d5960a326750d5838078e36cf38b85af677262",
            "actions/setup-python": "a26af69be951a213d495a4c3e4e4022e16d87065",
            "actions/setup-node": "49933ea5288caeca8642d1e84afbd3f7d6820020"}
@@ -2946,7 +3510,8 @@ class Workflows(Tmp):
             self.assertEqual(len(used), text.count("uses:") - text.count("statuses:"), name)  # none was passed over
 
     def test_no_expression_is_written_into_a_script_and_the_workflows_own_token_is_none(self):
-        for name, scripts in (("road.yml", 7), ("checks.yml", 14)):
+        checks_scripts = 13 if suite_is_database_only(workflow("checks.yml")) else 14
+        for name, scripts in (("road.yml", 7), ("checks.yml", checks_scripts)):
             text = workflow(name)
             runs = [run_of(step) for step in steps(text)]
             self.assertEqual(sum(1 for r in runs if r), scripts, name)
@@ -2955,6 +3520,237 @@ class Workflows(Tmp):
             self.assertEqual(len(re.findall(r"^permissions: \{\}$", text, re.M)), 1, name)
             for script in runs:  # a shell variable is always inside double quotes
                 self.assertNotIn("$", re.sub(r'"[^"]*"', "", script), script)
+
+    def test_post_patch_checks_workflow_with_database_only_concurrency_and_caches_keeps_every_invariant(self):
+        """Verify the post-patch checks.yml (top-level PR concurrency, hash-pinned pip/npm caches, and
+        `suite --database-only` without Node/`npm ci`) parses through `load_workflow()` and satisfies every
+        workflow invariant — and that comment spoofing or mismatched script counts fail closed."""
+        base = workflow("checks.yml")
+        if suite_is_database_only(base):
+            post = base
+        else:
+            post = base
+            replacements = (
+                (
+                    "on:\n  pull_request:\n    branches: [ main ]\n  merge_group:\n  push:\n    branches: [ main ]\n\npermissions: {}\n",
+                    "on:\n  pull_request:\n    branches: [ main ]\n  merge_group:\n  push:\n    branches: [ main ]\n\n"
+                    "concurrency:\n"
+                    "  group: checks-${{ github.event.pull_request.number || github.run_id }}\n"
+                    "  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n\n"
+                    "permissions: {}\n",
+                ),
+                (
+                    "      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0\n"
+                    "        with:\n"
+                    '          python-version: "3.14"\n'
+                    "      - name: Install toolchain\n"
+                    "        run: python -m pip install --quiet -r road/requirements.txt\n"
+                    "        working-directory: tree\n"
+                    "      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0\n"
+                    "        with:\n"
+                    '          node-version: "26"\n',
+                    "      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0\n"
+                    "        with:\n"
+                    '          python-version: "3.14"\n'
+                    "          cache: pip\n"
+                    "          cache-dependency-path: tree/road/requirements.txt\n"
+                    "      - name: Install toolchain\n"
+                    "        run: python -m pip install --quiet -r road/requirements.txt\n"
+                    "        working-directory: tree\n"
+                    "      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0\n"
+                    "        with:\n"
+                    '          node-version: "26"\n'
+                    "          cache: npm\n"
+                    "          cache-dependency-path: tree/web/package-lock.json\n",
+                ),
+                (
+                    "      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0\n"
+                    "        with:\n"
+                    '          python-version: "3.14"\n'
+                    "      - name: Install toolchain\n"
+                    "        run: python -m pip install --quiet -r road/requirements.txt\n"
+                    "      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0\n"
+                    "        with:\n"
+                    '          node-version: "26"\n'
+                    "      - name: Install the console syntax toolchain\n"
+                    "        run: npm ci\n"
+                    "        working-directory: web\n",
+                    "      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0\n"
+                    "        with:\n"
+                    '          python-version: "3.14"\n'
+                    "          cache: pip\n"
+                    "          cache-dependency-path: road/requirements.txt\n"
+                    "      - name: Install toolchain\n"
+                    "        run: python -m pip install --quiet -r road/requirements.txt\n",
+                ),
+                (
+                    '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2\n',
+                    '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 --database-only\n',
+                ),
+                (
+                    "      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0\n"
+                    "        with:\n"
+                    '          python-version: "3.14"\n'
+                    "      - name: Install toolchain\n"
+                    "        run: python -m pip install --quiet -r road/requirements.txt\n"
+                    "      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0\n"
+                    "        with:\n"
+                    '          node-version: "26"\n'
+                    "      - name: Install the console's dependencies\n",
+                    "      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0\n"
+                    "        with:\n"
+                    '          python-version: "3.14"\n'
+                    "          cache: pip\n"
+                    "          cache-dependency-path: road/requirements.txt\n"
+                    "      - name: Install toolchain\n"
+                    "        run: python -m pip install --quiet -r road/requirements.txt\n"
+                    "      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0\n"
+                    "        with:\n"
+                    '          node-version: "26"\n'
+                    "          cache: npm\n"
+                    "          cache-dependency-path: web/package-lock.json\n"
+                    "      - name: Install the console's dependencies\n",
+                ),
+            )
+            for old, new in replacements:
+                self.assertEqual(post.count(old), 1, old)
+                post = post.replace(old, new, 1)
+
+        tree = load_workflow(post)
+        self.assertEqual(tree["concurrency"], {
+            "group": "checks-${{ github.event.pull_request.number || github.run_id }}",
+            "cancel-in-progress": "${{ github.event_name == 'pull_request' }}",
+        })
+        self.assertEqual(tree["on"], {"pull_request": {"branches": ["main"]}, "merge_group": None,
+                                      "push": {"branches": ["main"]}})
+        self.assertEqual(tree["permissions"], {})
+        self.assertTrue(suite_is_database_only(post))
+
+        # Every YAML style construct used in post-patch checks.yml is in SCALARS (W41).
+        read_styles = {style for style, _, reader, _ in SCALARS if reader is not REFUSED}
+        for n, line in enumerate(post.split("\n"), 1):
+            if line.lstrip().startswith("#"):
+                continue
+            used_styles = re.findall(r":\s+([|>]\S*)\s*(?:#.*)?$", line) + re.findall(r":\s+(['\"])", line)
+            used_styles += ["flow"] * bool(re.search(r":\s+\[", line))
+            for style in used_styles:
+                self.assertIn(style, read_styles, (n, line))
+
+        # Exact script count (13), no expressions in run:, no unquoted $, permissions: {}, actions SHA-pinned, 7 checkouts.
+        runs = [run_of(step) for step in steps(post)]
+        self.assertEqual(sum(1 for r in runs if r), 13)
+        self.assertEqual([r for r in runs if "${{" in r], [])
+        for script in runs:
+            self.assertNotIn("$", re.sub(r'"[^"]*"', "", script), script)
+        self.assertEqual(len(re.findall(r"^permissions: \{\}$", post, re.M)), 1)
+        used = [line.split("uses:", 1)[1].strip() for line in post.split("\n") if re.match(r"\s*(- )?uses:", line)]
+        for use in used:
+            found = re.fullmatch(r"([\w./-]+)@([0-9a-f]{40})  # v\d+\.\d+\.\d+", use)
+            self.assertTrue(found, use)
+            self.assertEqual(ACTIONS.get(found.group(1)), found.group(2), use)
+        checkouts = [step for step in steps(post) if any("uses: actions/checkout@" in line for line in step)]
+        self.assertEqual(len(checkouts), 7)
+        self.assertNotIn("==", "\n".join(l for l in post.split("\n")
+                                         if "github.event_name ==" not in l and "outputs.run_" not in l))
+
+        # Hash-pinned caches in fast/suite/fixed and zero setup-node / npm ci in suite.
+        fast_steps = tree["jobs"]["fast"]["steps"]
+        suite_steps = tree["jobs"]["suite"]["steps"]
+        fixed_steps = tree["jobs"]["fixed"]["steps"]
+        self.assertIn({"python-version": "3.14", "cache": "pip", "cache-dependency-path": "tree/road/requirements.txt"},
+                      [s.get("with") for s in fast_steps])
+        self.assertIn({"node-version": "26", "cache": "npm", "cache-dependency-path": "tree/web/package-lock.json"},
+                      [s.get("with") for s in fast_steps])
+        self.assertIn({"python-version": "3.14", "cache": "pip", "cache-dependency-path": "road/requirements.txt"},
+                      [s.get("with") for s in suite_steps])
+        self.assertFalse(any("setup-node" in s.get("uses", "") for s in suite_steps))
+        self.assertFalse(any("npm ci" in s.get("run", "") for s in suite_steps))
+        self.assertIn({"python-version": "3.14", "cache": "pip", "cache-dependency-path": "road/requirements.txt"},
+                      [s.get("with") for s in fixed_steps])
+        self.assertIn({"node-version": "26", "cache": "npm", "cache-dependency-path": "web/package-lock.json"},
+                      [s.get("with") for s in fixed_steps])
+
+        # Comment spoofing and chained shell commands must not fool suite_is_database_only().
+        spoofed = post.replace(
+            '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 --database-only\n',
+            '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2  # --database-only\n',
+        )
+        self.assertFalse(suite_is_database_only(spoofed))
+        for chained in (
+            '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 && echo --database-only\n',
+            '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2; echo --database-only\n',
+            '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 $(echo --database-only)\n',
+            '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 -- --database-only\n',
+            '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 > --database-only\n',
+            '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 >--database-only\n',
+            '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 2> --database-only\n',
+            '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 1> --database-only\n',
+            '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 0< --database-only\n',
+            '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 < --database-only\n',
+            '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 >> --database-only\n',
+            '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 <> --database-only\n',
+            '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 << --database-only\n',
+            '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 <<- --database-only\n',
+            '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 <<< --database-only\n',
+            '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 &> --database-only\n',
+            '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 &>> --database-only\n',
+            '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 >| --database-only\n',
+            '        run: |\n          > --database-only python3 road/suite.py run --tree . --job "$GROUP" --workers 2\n',
+            '        run: python3 road/suite.py run --tree --database-only --job "$GROUP" --workers 2\n',
+            # P0-1a: python3 -c with dash-prefixed code must not spoof road/suite.py run --database-only
+            '        run: |\n          python3 -c "-1;import sys;sys.exit(0)" road/suite.py run --database-only\n',
+            # P0-1b: dead-branch --database-only + hidden bash -c full run must fail closed
+            '        run: |\n          false && python3 road/suite.py run --tree . --job "$GROUP" --workers 2 --database-only\n          bash -c \'python3 road/suite.py run --tree . --job "$GROUP" --workers 2\'\n',
+            '        run: |\n          if false; then python3 road/suite.py run --tree . --job "$GROUP" --workers 2 --database-only; fi\n',
+            # P0-1c: ANSI-C $'...' quote desync with escaped quote + real comment `#`
+            "        run: |\n          python3 road/suite.py run --tree . --job \"$GROUP\" --workers 2 $'\\'' # ' --database-only\n",
+        ):
+            with self.subTest(chained=chained):
+                try:
+                    result = suite_is_database_only(post.replace(
+                        '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 --database-only\n',
+                        chained,
+                    ))
+                except AssertionError:
+                    result = False
+                self.assertFalse(result)
+
+        # P0-1b sibling: separate step wrapping road/suite.py run in bash -c alongside valid --database-only must fail closed
+        for extra_step in (
+            "      - name: Hidden full run\n"
+            "        run: |\n"
+            "          bash -c 'python3 road/suite.py run --tree . --job \"$GROUP\" --workers 2'\n",
+            "      - name: Hidden module run\n"
+            "        run: python3 -m road.suite run --tree . --job \"$GROUP\" --workers 2\n",
+            "      - name: Hidden bash module run\n"
+            "        run: |\n"
+            "          bash -c 'python3 -m road.suite run --tree . --job \"$GROUP\" --workers 2'\n",
+        ):
+            with self.subTest(extra_step=extra_step):
+                hidden_step = post.replace(
+                    "      - name: Pull the test database's image\n",
+                    extra_step + "      - name: Pull the test database's image\n",
+                    1,
+                )
+                self.assertFalse(suite_is_database_only(hidden_step))
+
+        # R4-P0-2: YAML step `if:` guard on the `road/suite.py run` step must fail closed
+        conditional_step = post.replace(
+            "      - name: One job of the suite\n",
+            "      - name: One job of the suite\n        if: false\n",
+            1,
+        )
+        self.assertFalse(suite_is_database_only(conditional_step))
+
+        # Valid YAML folded scalar (`run: >`) spanning multiple lines must be read as `--database-only`.
+        folded = post.replace(
+            '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 --database-only\n',
+            '        run: >\n'
+            '          python3 road/suite.py run --tree .\n'
+            '          --job "$GROUP" --workers 2\n'
+            '          --database-only\n',
+        )
+        self.assertTrue(suite_is_database_only(folded))
 
     def test_the_approval_job_of_road_yml_is_the_attack_jobs_twin_and_runs_no_code_of_the_change(self):
         """#959: the pins of road.yml as it now is: four jobs; the new one has exactly the attack job's permissions and

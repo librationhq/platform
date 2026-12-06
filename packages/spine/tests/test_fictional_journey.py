@@ -1,5 +1,5 @@
 """One report through the fictional campus served by the development harness."""
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 import io
 import os
 from pathlib import Path
@@ -74,6 +74,7 @@ class JourneyDockerSelection(unittest.TestCase):
             raise subprocess.CalledProcessError(1, "docker run")
 
         with patch.dict(os.environ, {"DOCKER_HOST": host}), \
+                patch.object(journey.shutil, "which", return_value="/fictional/tool"), \
                 patch.object(subprocess, "run", side_effect=observe_start), \
                 patch.object(sys, "argv", ["fictional_journey"]), patch("signal.signal"):
             self.assertEqual(journey.main(), 1)
@@ -101,10 +102,61 @@ class JourneyDockerSelection(unittest.TestCase):
                           {"DOCKER_HOST": "unix://" + str(missing)},
                           {"DOCKER_CONTEXT": "fictional-tcp"},
                           {"DOCKER_CONTEXT": "fictional-missing"}):
+            err = io.StringIO()
             with self.subTest(selection=selection), patch.dict(os.environ, selection), \
+                    patch.object(journey.shutil, "which", return_value="/fictional/tool"), \
                     patch.object(subprocess, "run", side_effect=metadata_only), \
-                    patch.object(sys, "argv", ["fictional_journey"]), patch("signal.signal"):
+                    patch.object(sys, "argv", ["fictional_journey"]), patch("signal.signal"), \
+                    redirect_stderr(err):
                 self.assertEqual(journey.main(), 1)
+            self.assertIn("fictional journey failed (RuntimeError)", err.getvalue())
+            self.assertNotIn("requires ", err.getvalue())
+
+    def test_launcher_and_host_rejection_work_without_node_or_npm_on_path(self):
+        from tools import fictional_journey as journey
+
+        sock = self.enterContext(socket.socket(socket.AF_UNIX))
+        sock_path = self.config / "engine-no-node.sock"
+        sock.bind(str(sock_path))
+        host = "unix://" + str(sock_path)
+        missing = self.config / "missing.sock"
+        starts = []
+
+        def fake_run(command, **kwargs):
+            if command[:3] == ["docker", "context", "inspect"]:
+                env = kwargs.get("env") or {}
+                selected = env.get("DOCKER_HOST", "")
+                if not selected:
+                    return subprocess.CompletedProcess(command, 1, stdout="", stderr="no context")
+                return subprocess.CompletedProcess(command, 0, stdout=selected + "\n", stderr="")
+            if command[0] == "npm":
+                return subprocess.CompletedProcess(command, 0)
+            if command[5] == "ps":
+                return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
+            starts.append(command[:6])
+            raise subprocess.CalledProcessError(1, "docker run")
+
+        # Empty PATH: neither node, npm, nor npx exists on PATH; launcher still reaches docker run & rejects bad hosts.
+        with patch.dict(os.environ, {"PATH": "", "DOCKER_HOST": host}), \
+                patch.object(journey.shutil, "which", return_value="/fictional/tool"), \
+                patch.object(subprocess, "run", side_effect=fake_run), \
+                patch.object(sys, "argv", ["fictional_journey"]), patch("signal.signal"):
+            self.assertEqual(journey.main(), 1)
+        self.assertEqual(len(starts), 1)
+        self.assertEqual(starts[0][:2], ["docker", "--config"])
+        self.assertEqual(starts[0][3:], ["--host", host, "run"])
+
+        for selection in ({"DOCKER_HOST": "tcp://127.0.0.1:1"},
+                          {"DOCKER_HOST": "unix://" + str(missing)}):
+            err = io.StringIO()
+            with self.subTest(selection=selection), patch.dict(os.environ, {"PATH": "", **selection}), \
+                    patch.object(journey.shutil, "which", return_value="/fictional/tool"), \
+                    patch.object(subprocess, "run", side_effect=fake_run), \
+                    patch.object(sys, "argv", ["fictional_journey"]), patch("signal.signal"), \
+                    redirect_stderr(err):
+                self.assertEqual(journey.main(), 1)
+            self.assertIn("fictional journey failed (RuntimeError)", err.getvalue())
+            self.assertNotIn("requires ", err.getvalue())
 
 
 class JourneyShutdown(unittest.TestCase):
