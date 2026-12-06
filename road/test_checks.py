@@ -2,7 +2,7 @@
 """road/test_checks.py: tests of road/check-fast, road/suite.py, road/scan.py, road/codeowners.py,
 road/attack_status.py, road/decide.py, road/clone-for-agents, and of the workflow files as text. No network;
 small git repositories and small trees in a temporary folder.     python3 road/test_checks.py"""
-import contextlib, importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile, textwrap, tomllib, types, unittest
+import contextlib, importlib.machinery, importlib.util, io, json, os, re, shlex, shutil, subprocess, sys, tempfile, textwrap, tomllib, types, unittest
 from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -216,6 +216,75 @@ class Suite(Tmp):
             jobs = [suite.job_groups(modules, weights, k, n, workers) for k in range(1, n + 1)]  # as cmd_run takes them
             self.assertEqual(sorted(m for j in jobs for g in j for m in g), modules, (n, workers))
             self.assertTrue(all(len(j) == workers for j in jobs))
+
+    def test_database_only_excludes_no_database_partitions_db_modules_once_and_refuses_bad_flags(self):
+        tree = self.make(
+            db_util="def start_db(): pass\n",
+            helper="from packages.spine.tests import db_util\n",
+            test_db_direct="""
+                import unittest
+                from packages.spine.tests import db_util
+                class A(unittest.TestCase):
+                    def test_ok(self): self.assertTrue(callable(db_util.start_db))
+                """,
+            test_db_helper="""
+                import unittest
+                from packages.spine.tests import helper
+                class B(unittest.TestCase):
+                    def test_ok(self): self.assertIsNotNone(helper)
+                """,
+            test_clean="""
+                import unittest
+                class C(unittest.TestCase):
+                    def test_no_db_must_not_run(self): self.fail('no-database module ran')
+                """)
+        self.assertEqual(suite.no_database(tree), ["test_clean"])
+        self.assertEqual(suite.database_only(tree), ["test_db_direct", "test_db_helper"])
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(suite.main(["list", "--tree", tree, "--database-only"]), 0)
+        self.assertEqual(out.getvalue().splitlines(), ["test_db_direct", "test_db_helper"])
+
+        real, suite.WEIGHTS = suite.WEIGHTS, put(self.dir, "w.tsv", "test_db_direct\t5.0\ntest_db_helper\t3.0\ntest_clean\t1.0\n")
+        self.addCleanup(setattr, suite, "WEIGHTS", real)
+        listed = []
+        for k in (1, 2):
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(suite.main(["list", "--tree", tree, "--database-only", "--job", f"{k}/2"]), 0)
+            listed.append(out.getvalue().splitlines())
+        self.assertEqual(listed, [["test_db_direct"], ["test_db_helper"]])
+
+        # Public CLI `run --database-only` skips test_clean (which fails if run) and passes; default `run` still runs it and fails.
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(suite.main(["run", "--tree", tree, "--job", "1/1", "--workers", "1", "--database-only"]), 0)
+        self.assertIn("2 modules: test_db_direct test_db_helper", out.getvalue())
+        self.assertNotIn("test_clean", out.getvalue())
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(suite.main(["run", "--tree", tree, "--job", "1/1", "--workers", "1"]), 1)
+        self.assertIn("test_clean", out.getvalue())
+        self.assertRaises(SystemExit, suite.cmd_run, tree, "3/3", 1, True)
+
+        # Conflicting or invalid verb/flag combinations fail closed with argparse error (SystemExit != 0).
+        for bad in (["list", "--tree", tree, "--no-database", "--database-only"],
+                    ["run", "--tree", tree, "--no-database"],
+                    ["run", "--tree", tree, "--no-database", "--database-only"],
+                    ["fixed", "--tree", tree, "--database-only"],
+                    ["image", "--tree", tree, "--database-only"],
+                    ["weights", "--database-only"]):
+            with self.subTest(bad=bad), contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as caught:
+                    suite.main(bad)
+                self.assertNotEqual(caught.exception.code, 0)
+
+        # Real tree: disjoint complement of no_database, dealt cleanly with 1-each exact coverage across jobs x workers.
+        all_mods, no_db, db_mods = suite.discover(ROOT), suite.no_database(ROOT), suite.database_only(ROOT)
+        self.assertEqual(set(no_db) & set(db_mods), set())
+        self.assertEqual(sorted(no_db + db_mods), all_mods)
+        self.assertEqual(db_mods, sorted(db_mods))
+        real_weights = suite.read_weights()
+        for n, workers in ((8, 2), (8, 1), (3, 4)):
+            jobs = [suite.job_groups(db_mods, real_weights, k, n, workers) for k in range(1, n + 1)]
+            self.assertEqual(sorted(m for j in jobs for g in j for m in g), db_mods, (n, workers))
+            self.assertTrue(all(len(j) == workers and all(g for g in j) for j in jobs), (n, workers))
 
     def test_the_database_image_is_read_from_the_test_helper(self):
         actual = suite.image(ROOT)
@@ -2506,6 +2575,26 @@ def job_block(lines, key):
     return out
 
 
+def suite_is_database_only(text):
+    """Whether checks.yml's `suite` job invokes `road/suite.py run` with `--database-only` (parsed as shell tokens,
+    never from comments)."""
+    suite_lines = jobs_of(text).get("suite")
+    if suite_lines is None:
+        raise AssertionError("workflow has no `suite` job")
+    run_cmds = []
+    for step in steps("\n".join(suite_lines)):
+        script = run_of(step)
+        if not script:
+            continue
+        for raw_line in script.splitlines():
+            tokens = shlex.split(raw_line, comments=True)
+            if "road/suite.py" in tokens and "run" in tokens:
+                run_cmds.append(tokens)
+    if len(run_cmds) != 1:
+        raise AssertionError(f"expected exactly one `road/suite.py run` command in suite, found {len(run_cmds)}")
+    return "--database-only" in run_cmds[0]
+
+
 ACTIONS = {"actions/checkout": "11d5960a326750d5838078e36cf38b85af677262",
            "actions/setup-python": "a26af69be951a213d495a4c3e4e4022e16d87065",
            "actions/setup-node": "49933ea5288caeca8642d1e84afbd3f7d6820020"}
@@ -2946,7 +3035,8 @@ class Workflows(Tmp):
             self.assertEqual(len(used), text.count("uses:") - text.count("statuses:"), name)  # none was passed over
 
     def test_no_expression_is_written_into_a_script_and_the_workflows_own_token_is_none(self):
-        for name, scripts in (("road.yml", 7), ("checks.yml", 14)):
+        checks_scripts = 13 if suite_is_database_only(workflow("checks.yml")) else 14
+        for name, scripts in (("road.yml", 7), ("checks.yml", checks_scripts)):
             text = workflow(name)
             runs = [run_of(step) for step in steps(text)]
             self.assertEqual(sum(1 for r in runs if r), scripts, name)
@@ -2955,6 +3045,162 @@ class Workflows(Tmp):
             self.assertEqual(len(re.findall(r"^permissions: \{\}$", text, re.M)), 1, name)
             for script in runs:  # a shell variable is always inside double quotes
                 self.assertNotIn("$", re.sub(r'"[^"]*"', "", script), script)
+
+    def test_post_patch_checks_workflow_with_database_only_concurrency_and_caches_keeps_every_invariant(self):
+        """Verify the post-patch checks.yml (top-level PR concurrency, hash-pinned pip/npm caches, and
+        `suite --database-only` without Node/`npm ci`) parses through `load_workflow()` and satisfies every
+        workflow invariant — and that comment spoofing or mismatched script counts fail closed."""
+        base = workflow("checks.yml")
+        if suite_is_database_only(base):
+            post = base
+        else:
+            post = base
+            replacements = (
+                (
+                    "on:\n  pull_request:\n    branches: [ main ]\n  merge_group:\n  push:\n    branches: [ main ]\n\npermissions: {}\n",
+                    "on:\n  pull_request:\n    branches: [ main ]\n  merge_group:\n  push:\n    branches: [ main ]\n\n"
+                    "concurrency:\n"
+                    "  group: checks-${{ github.event.pull_request.number || github.run_id }}\n"
+                    "  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n\n"
+                    "permissions: {}\n",
+                ),
+                (
+                    "      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0\n"
+                    "        with:\n"
+                    '          python-version: "3.14"\n'
+                    "      - name: Install toolchain\n"
+                    "        run: python -m pip install --quiet -r road/requirements.txt\n"
+                    "        working-directory: tree\n"
+                    "      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0\n"
+                    "        with:\n"
+                    '          node-version: "26"\n',
+                    "      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0\n"
+                    "        with:\n"
+                    '          python-version: "3.14"\n'
+                    "          cache: pip\n"
+                    "          cache-dependency-path: tree/road/requirements.txt\n"
+                    "      - name: Install toolchain\n"
+                    "        run: python -m pip install --quiet -r road/requirements.txt\n"
+                    "        working-directory: tree\n"
+                    "      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0\n"
+                    "        with:\n"
+                    '          node-version: "26"\n'
+                    "          cache: npm\n"
+                    "          cache-dependency-path: tree/web/package-lock.json\n",
+                ),
+                (
+                    "      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0\n"
+                    "        with:\n"
+                    '          python-version: "3.14"\n'
+                    "      - name: Install toolchain\n"
+                    "        run: python -m pip install --quiet -r road/requirements.txt\n"
+                    "      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0\n"
+                    "        with:\n"
+                    '          node-version: "26"\n'
+                    "      - name: Install the console syntax toolchain\n"
+                    "        run: npm ci\n"
+                    "        working-directory: web\n",
+                    "      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0\n"
+                    "        with:\n"
+                    '          python-version: "3.14"\n'
+                    "          cache: pip\n"
+                    "          cache-dependency-path: road/requirements.txt\n"
+                    "      - name: Install toolchain\n"
+                    "        run: python -m pip install --quiet -r road/requirements.txt\n",
+                ),
+                (
+                    '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2\n',
+                    '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 --database-only\n',
+                ),
+                (
+                    "      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0\n"
+                    "        with:\n"
+                    '          python-version: "3.14"\n'
+                    "      - name: Install toolchain\n"
+                    "        run: python -m pip install --quiet -r road/requirements.txt\n"
+                    "      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0\n"
+                    "        with:\n"
+                    '          node-version: "26"\n'
+                    "      - name: Install the console's dependencies\n",
+                    "      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0\n"
+                    "        with:\n"
+                    '          python-version: "3.14"\n'
+                    "          cache: pip\n"
+                    "          cache-dependency-path: road/requirements.txt\n"
+                    "      - name: Install toolchain\n"
+                    "        run: python -m pip install --quiet -r road/requirements.txt\n"
+                    "      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0\n"
+                    "        with:\n"
+                    '          node-version: "26"\n'
+                    "          cache: npm\n"
+                    "          cache-dependency-path: web/package-lock.json\n"
+                    "      - name: Install the console's dependencies\n",
+                ),
+            )
+            for old, new in replacements:
+                self.assertEqual(post.count(old), 1, old)
+                post = post.replace(old, new, 1)
+
+        tree = load_workflow(post)
+        self.assertEqual(tree["concurrency"], {
+            "group": "checks-${{ github.event.pull_request.number || github.run_id }}",
+            "cancel-in-progress": "${{ github.event_name == 'pull_request' }}",
+        })
+        self.assertEqual(tree["on"], {"pull_request": {"branches": ["main"]}, "merge_group": None,
+                                      "push": {"branches": ["main"]}})
+        self.assertEqual(tree["permissions"], {})
+        self.assertTrue(suite_is_database_only(post))
+
+        # Every YAML style construct used in post-patch checks.yml is in SCALARS (W41).
+        read_styles = {style for style, _, reader, _ in SCALARS if reader is not REFUSED}
+        for n, line in enumerate(post.split("\n"), 1):
+            if line.lstrip().startswith("#"):
+                continue
+            used_styles = re.findall(r":\s+([|>]\S*)\s*(?:#.*)?$", line) + re.findall(r":\s+(['\"])", line)
+            used_styles += ["flow"] * bool(re.search(r":\s+\[", line))
+            for style in used_styles:
+                self.assertIn(style, read_styles, (n, line))
+
+        # Exact script count (13), no expressions in run:, no unquoted $, permissions: {}, actions SHA-pinned, 7 checkouts.
+        runs = [run_of(step) for step in steps(post)]
+        self.assertEqual(sum(1 for r in runs if r), 13)
+        self.assertEqual([r for r in runs if "${{" in r], [])
+        for script in runs:
+            self.assertNotIn("$", re.sub(r'"[^"]*"', "", script), script)
+        self.assertEqual(len(re.findall(r"^permissions: \{\}$", post, re.M)), 1)
+        used = [line.split("uses:", 1)[1].strip() for line in post.split("\n") if re.match(r"\s*(- )?uses:", line)]
+        for use in used:
+            found = re.fullmatch(r"([\w./-]+)@([0-9a-f]{40})  # v\d+\.\d+\.\d+", use)
+            self.assertTrue(found, use)
+            self.assertEqual(ACTIONS.get(found.group(1)), found.group(2), use)
+        checkouts = [step for step in steps(post) if any("uses: actions/checkout@" in line for line in step)]
+        self.assertEqual(len(checkouts), 7)
+        self.assertNotIn("==", "\n".join(l for l in post.split("\n")
+                                         if "github.event_name ==" not in l and "outputs.run_" not in l))
+
+        # Hash-pinned caches in fast/suite/fixed and zero setup-node / npm ci in suite.
+        fast_steps = tree["jobs"]["fast"]["steps"]
+        suite_steps = tree["jobs"]["suite"]["steps"]
+        fixed_steps = tree["jobs"]["fixed"]["steps"]
+        self.assertIn({"python-version": "3.14", "cache": "pip", "cache-dependency-path": "tree/road/requirements.txt"},
+                      [s.get("with") for s in fast_steps])
+        self.assertIn({"node-version": "26", "cache": "npm", "cache-dependency-path": "tree/web/package-lock.json"},
+                      [s.get("with") for s in fast_steps])
+        self.assertIn({"python-version": "3.14", "cache": "pip", "cache-dependency-path": "road/requirements.txt"},
+                      [s.get("with") for s in suite_steps])
+        self.assertFalse(any("setup-node" in s.get("uses", "") for s in suite_steps))
+        self.assertFalse(any("npm ci" in s.get("run", "") for s in suite_steps))
+        self.assertIn({"python-version": "3.14", "cache": "pip", "cache-dependency-path": "road/requirements.txt"},
+                      [s.get("with") for s in fixed_steps])
+        self.assertIn({"node-version": "26", "cache": "npm", "cache-dependency-path": "web/package-lock.json"},
+                      [s.get("with") for s in fixed_steps])
+
+        # Comment spoofing must not fool suite_is_database_only().
+        spoofed = post.replace(
+            '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 --database-only\n',
+            '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2  # --database-only\n',
+        )
+        self.assertFalse(suite_is_database_only(spoofed))
 
     def test_the_approval_job_of_road_yml_is_the_attack_jobs_twin_and_runs_no_code_of_the_change(self):
         """#959: the pins of road.yml as it now is: four jobs; the new one has exactly the attack job's permissions and
