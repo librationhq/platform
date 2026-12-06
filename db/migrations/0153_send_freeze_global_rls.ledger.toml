@@ -1,0 +1,10 @@
+# Issue #2174 (Floor-2 P0, Option B): prevent non-owner, non-superuser roles
+# (such as spine_app) from inserting global rows (tenant_id IS NULL or
+# scope = 'global') into spine.send_freeze_episodes.
+# 0153 adds one ENABLE ALWAYS BEFORE INSERT row trigger
+# (freeze_episodes_global_requires_owner) backed by a SECURITY INVOKER function
+# with pinned search_path = pg_catalog, spine. It drops, alters, replaces and
+# widens nothing, and adds no new RLS table.
+weakenings = []
+always_triggers = 1
+enable_rls = 0
