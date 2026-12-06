@@ -2,7 +2,7 @@
 """road/test_checks.py: tests of road/check-fast, road/suite.py, road/scan.py, road/codeowners.py,
 road/attack_status.py, road/decide.py, road/clone-for-agents, and of the workflow files as text. No network;
 small git repositories and small trees in a temporary folder.     python3 road/test_checks.py"""
-import contextlib, importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile, textwrap, tomllib, types, unittest
+import contextlib, hashlib, importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile, textwrap, tomllib, types, unittest
 from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -2173,9 +2173,87 @@ class Fast(Tmp):
                 self.assertEqual(checks["dependency locks"], "FAIL")
                 self.assertEqual(code, 1)
 
+    def test_the_fast_canary_watch_refuses_changed_bytes_without_echoing_the_match(self):
+        tree = self.made_tree()
+        canary = "01234567-4567-4000-8abc-0123456789ab"
+        fingerprint = hashlib.sha256(canary.encode()).hexdigest()
+        before = put(tree, "old.txt", canary)
+        git(tree, "add", "old.txt")
+        git(tree, "commit", "-qm", "fixture baseline")
+        git(tree, "update-ref", "refs/remotes/origin/main", "HEAD")
+        with patch.dict(os.environ, {"TWIN_CANARY_SHA256": fingerprint}):
+            self.assertEqual(self.run_fast(tree)[1]["twin canary"], "ok")
+            leaked = put(tree, "changed.txt")
+            with open(leaked, "wb") as fh:
+                fh.write(b"\xff" + canary.upper().encode() + b"\x00")
+            stdout = io.StringIO()
+            with contextlib.redirect_stdout(stdout):
+                self.assertEqual(fast.main(["--tree", tree]), 1)
+            output = stdout.getvalue()
+            self.assertIn("twin canary: configured canary found in a changed file", output)
+            for hidden in (canary, canary.upper(), fingerprint, "changed.txt"):
+                self.assertNotIn(hidden, output)
+            self.assertNotIn("road/test_road.py", output)
+            os.remove(leaked)
+            name = put(tree, canary + ".txt")
+            with contextlib.redirect_stdout(io.StringIO()) as named:
+                self.assertEqual(fast.main(["--tree", tree]), 1)
+            self.assertIn("found in a changed file name", named.getvalue())
+            self.assertNotIn(canary, named.getvalue())
+            os.remove(name)
+            link = os.path.join(tree, "link")
+            os.symlink(canary, link)
+            self.assertEqual(self.run_fast(tree)[1]["twin canary"], "FAIL")
+            os.remove(link)
+            # A removed copy does not leak new file bytes.
+            os.remove(before)
+            self.assertEqual(self.run_fast(tree)[1]["twin canary"], "ok")
+
+    def test_the_fast_canary_watch_names_missing_and_invalid_evidence(self):
+        tree = self.made_tree()
+        with patch.dict(os.environ):
+            os.environ.pop("TWIN_CANARY_SHA256", None)
+            self.assertEqual(self.run_fast(tree)[1]["twin canary"], "note")
+        with patch.dict(os.environ, {"TWIN_CANARY_SHA256": "fictional-invalid-setting"}):
+            code, checks, _ = self.run_fast(tree)
+        self.assertEqual((code, checks), (1, {"twin canary": "FAIL"}))
+        # A classified founder path must never be opened by the watch.
+        fingerprint = hashlib.sha256(b"01234567-4567-4000-8abc-0123456789ab").hexdigest()
+        with patch.dict(os.environ, {"TWIN_CANARY_SHA256": fingerprint}):
+            found = ("base", [("A", "sheets/fictional.json")], [])
+            self.assertEqual(fast.check_twin_canary(tree, found),
+                             ("note", "no match in inspected changes; evidence unavailable for founder paths"))
+
+    def test_the_fast_canary_watch_stops_before_name_conflicts_and_non_portable_paths_fail_closed(self):
+        tree = self.made_tree()
+        canary = "01234567-4567-4000-8abc-0123456789ab"
+        fingerprint = hashlib.sha256(canary.encode()).hexdigest()
+        # Non-portable path raises PortableNameError in tier.classify: fail closed without echoing the path.
+        bad_name = f"bad\u0378/{canary}.txt"
+        with patch.dict(os.environ, {"TWIN_CANARY_SHA256": fingerprint}):
+            verdict, words = fast.check_twin_canary(tree, ("base", [("A", bad_name)], []))
+            self.assertEqual((verdict, words), ("FAIL", "changed file evidence unavailable"))
+            self.assertNotIn(canary, words)
+            self.assertNotIn(bad_name, words)
+        # Canary in a filename that also collides with an existing case-twin fails on twin canary before scan/name_conflicts.
+        put(tree, canary.upper() + ".txt", "ok\n")
+        git(tree, "add", canary.upper() + ".txt")
+        git(tree, "commit", "-qm", "baseline upper")
+        git(tree, "update-ref", "refs/remotes/origin/main", "HEAD")
+        with patch.dict(os.environ, {"TWIN_CANARY_SHA256": fingerprint}):
+            fake_found = ("HEAD", [("A", canary + ".txt")], [])
+            with patch.object(fast, "change", return_value=fake_found), contextlib.redirect_stdout(io.StringIO()) as out:
+                code = fast.main(["--tree", tree])
+            output = out.getvalue()
+            self.assertEqual(code, 1)
+            self.assertIn("twin canary: configured canary found in a changed file name", output)
+            self.assertNotIn("scan:", output)
+            for hidden in (canary, canary.upper(), fingerprint):
+                self.assertNotIn(hidden, output)
+
     def test_check_fast_itself_exits_1_when_a_line_fails_or_a_check_cannot_run(self):
         tree = self.made_tree()
-        every = ["tier", "scan", "expected failures", "road/test_checks.py", "road/test_road.py", "card", "pins", "pii-lint", "entry files",
+        every = ["twin canary", "tier", "scan", "expected failures", "road/test_checks.py", "road/test_road.py", "card", "pins", "pii-lint", "entry files",
                  "size caps", "code owners", "dependency locks", "tests"]
         code, checks, last = self.run_fast(tree)
         self.assertEqual((code, list(checks)), (0, every))        # every line is run, the scan among them
