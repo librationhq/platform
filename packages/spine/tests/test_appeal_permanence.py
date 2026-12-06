@@ -1,4 +1,4 @@
-"""E5.3 FLOOR 3, SECOND HALF, MADE REAL — "none can remove the human appeal."
+"""FLOOR 3 (3_Engineering.md, section 7), SECOND HALF, MADE REAL — "none can remove the human appeal."
 
 Until migration 0112, that sentence was enforced against ONE route only: a
 hollow seal (the `answered_is_sealed` CHECK, driven by the apply harness's

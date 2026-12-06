@@ -1071,8 +1071,7 @@ class FictionalRegisterTest(unittest.TestCase):
         # property `ROOT.glob("*.md")` failed to have.
         self.assertTrue(
             [f for f in scanned if "/" not in f and not f.endswith(".md")],
-            "the root half of the walk reaches only `.md` files again — "
-            "`Dockerfile` and `loop.sh` are back outside the scan")
+            "the scan must include a root-level file whose name does not end in .md")
         # **NO NUMBER. THE WITNESS IS A SET DIFFERENCE, AND ITS OTHER SIDE
         # IS NOT `_trees()`.** Every count floor this witness has worn has
         # failed the same way: `> 20` let half the tree vanish, `> 90` let
