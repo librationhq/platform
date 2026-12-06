@@ -216,7 +216,14 @@ class HeldNoticeEndedUnitTest(unittest.TestCase):
             sql,
         )
         self.assertIn("NOT cn.harm_correction", rr._WITHDRAWN_UNSENT)
-        self.assertIn(rr._NOTICE_ENDED, rr._WITHDRAWN_UNSENT)
+        self.assertIn("NOT cn.safety_adjacent", rr._WITHDRAWN_UNSENT)
+        self.assertIn("cn.urgency IS NOT NULL", rr._WITHDRAWN_UNSENT)
+        self.assertIn("NOT (cn.urgency = ANY(%(overrides)s))",
+                      rr._WITHDRAWN_UNSENT)
+        self.assertIn("cn.state IN ('notice_resolved', 'expired')",
+                      rr._WITHDRAWN_UNSENT)
+        self.assertIn("overrides", params)
+        self.assertEqual(params["overrides"], sorted(rr.OVERRIDES_QUIET))
         self.assertIn(rr._WITHDRAWN_BY_ITS_END, rr._WITHDRAWN_UNSENT)
         self.assertIn("NOT " + rr._RESEND_SEALED, rr._WITHDRAWN_UNSENT)
         self.assertTrue(
@@ -296,6 +303,282 @@ class HeldNoticeEndedUnitTest(unittest.TestCase):
         with self.assertRaises(rr.UnknownSuppressionReason):
             rr._obligation_survives(
                 ["notice resolved: never sent — done", "unruled_word"], "rr-g")
+
+    # ── F6 · DD-045: quiet-holdable class only & disjoint from no-phone ──
+    @staticmethod
+    def _eval_sql_bool(expr, *, cn, d, params, resend_sealed=False):
+        """Faithful 3-valued PostgreSQL boolean evaluator for the notice/row
+        clauses inside `_WITHDRAWN_UNSENT` and `_NO_PHONE_AT_THE_SEND`."""
+        def _not3(v):
+            return None if v is None else (not v)
+
+        def _and3(a, b):
+            if a is False or b is False:
+                return False
+            if a is True and b is True:
+                return True
+            return None
+
+        def _or3(a, b):
+            if a is True or b is True:
+                return True
+            if a is False and b is False:
+                return False
+            return None
+
+        def _eq_any(val, arr):
+            if val is None:
+                return None
+            return val in arr
+
+        def _like(val, pat):
+            if val is None:
+                return None
+            regex = "^" + ".*".join(re.escape(p) for p in pat.split("%")) + "$"
+            return re.match(regex, val) is not None
+
+        text = expr.replace(rr._RESEND_SEALED,
+                            "TRUE" if resend_sealed else "FALSE")
+        tokens = re.findall(
+            r"%\(\w+\)s|\(|\)|'[^']*'|<=|>=|<>|=|,|[A-Za-z_][A-Za-z0-9_.]*",
+            text,
+        )
+        pos = 0
+
+        def peek():
+            return tokens[pos] if pos < len(tokens) else None
+
+        def take(expected=None):
+            nonlocal pos
+            tok = tokens[pos]
+            if expected is not None and tok != expected:
+                raise AssertionError(f"expected {expected!r}, got {tok!r}")
+            pos += 1
+            return tok
+
+        def parse_value():
+            tok = take()
+            if tok == "TRUE":
+                return True
+            if tok == "FALSE":
+                return False
+            if tok.startswith("'") and tok.endswith("'"):
+                return tok[1:-1]
+            if tok.startswith("%(") and tok.endswith(")s"):
+                return params[tok[2:-2]]
+            if tok == "coalesce":
+                take("(")
+                left = parse_value()
+                take(",")
+                right = parse_value()
+                take(")")
+                return right if left is None else left
+            if tok.startswith("cn."):
+                return cn[tok[3:]]
+            if tok.startswith("d."):
+                return d[tok[2:]]
+            raise AssertionError(f"unsupported SQL value token: {tok!r}")
+
+        def parse_atom():
+            if peek() == "(":
+                take("(")
+                val = parse_or()
+                take(")")
+                return val
+            left = parse_value()
+            nxt = peek()
+            if nxt == "IS":
+                take("IS")
+                if peek() == "NOT":
+                    take("NOT")
+                    take("NULL")
+                    return left is not None
+                take("NULL")
+                return left is None
+            if nxt == "NOT" and pos + 1 < len(tokens) and tokens[pos + 1] == "IN":
+                take("NOT")
+                take("IN")
+                take("(")
+                items = [parse_value()]
+                while peek() == ",":
+                    take(",")
+                    items.append(parse_value())
+                take(")")
+                return None if left is None else (left not in items)
+            if nxt == "IN":
+                take("IN")
+                take("(")
+                items = [parse_value()]
+                while peek() == ",":
+                    take(",")
+                    items.append(parse_value())
+                take(")")
+                return None if left is None else (left in items)
+            if nxt == "LIKE":
+                take("LIKE")
+                return _like(left, parse_value())
+            if nxt == "=":
+                take("=")
+                if peek() == "ANY":
+                    take("ANY")
+                    take("(")
+                    arr = parse_value()
+                    take(")")
+                    return _eq_any(left, arr)
+                right = parse_value()
+                if left is None or right is None:
+                    return None
+                return left == right
+            return left
+
+        def parse_not():
+            if peek() == "NOT":
+                take("NOT")
+                return _not3(parse_not())
+            return parse_atom()
+
+        def parse_and():
+            val = parse_not()
+            while peek() == "AND":
+                take("AND")
+                val = _and3(val, parse_not())
+            return val
+
+        def parse_or():
+            val = parse_and()
+            while peek() == "OR":
+                take("OR")
+                val = _or3(val, parse_and())
+            return val
+
+        result = parse_or()
+        if pos != len(tokens):
+            raise AssertionError(f"unparsed SQL tail: {tokens[pos:]}")
+        return result
+
+    def test_F6_dd045_quiet_holdable_class_only_and_disjoint_from_no_phone(
+            self):
+        """DD-045: `_WITHDRAWN_UNSENT` holds ONLY for quiet-hours-holdable
+        ended notices (`not harm_correction`, `not safety_adjacent`,
+        `urgency is not None` and not in `OVERRIDES_QUIET`, and `state` in
+        `('notice_resolved', 'expired')`), and can NEVER hold on the same
+        notice as `_NO_PHONE_AT_THE_SEND`."""
+        params = {
+            "overrides": sorted(rr.OVERRIDES_QUIET),
+            "its_end": f"%{rr._ENDING_MARKS[0]}%",
+        }
+        withdrawn_email = {
+            "channel": "email",
+            "state": "endpoint_suppressed",
+            "detail": "held for quiet hours — notice resolved: never sent "
+                      "— cleared",
+        }
+        no_phone_sms = {
+            "channel": "sms",
+            "state": "endpoint_suppressed",
+            "detail": "no_endpoint",
+        }
+        all_states = (
+            "draft", "pending_approval", "approved", "withdrawn", "rejected",
+            "dispatching", "notice_active", "dispatch_expired",
+            "notice_resolved", "expired",
+        )
+        all_urgencies = (None, "routine", "elevated", "urgent", "critical")
+        for harm in (False, True):
+            for safety in (False, True):
+                for urgency in all_urgencies:
+                    for state in all_states:
+                        cn = {
+                            "harm_correction": harm,
+                            "safety_adjacent": safety,
+                            "urgency": urgency,
+                            "state": state,
+                        }
+                        w = self._eval_sql_bool(
+                            rr._WITHDRAWN_UNSENT, cn=cn, d=withdrawn_email,
+                            params=params)
+                        np = self._eval_sql_bool(
+                            rr._NO_PHONE_AT_THE_SEND, cn=cn, d=no_phone_sms,
+                            params=params)
+                        want_w = (
+                            not harm
+                            and not safety
+                            and urgency is not None
+                            and urgency not in rr.OVERRIDES_QUIET
+                            and state in ("notice_resolved", "expired")
+                        )
+                        self.assertIs(
+                            w, want_w,
+                            f"_WITHDRAWN_UNSENT mismatch for {cn}: got {w!r}")
+                        # DD-045 disjointness: both predicates cannot hold for
+                        # one notice.
+                        self.assertFalse(
+                            bool(w) and bool(np),
+                            f"DD-045 violation: both _WITHDRAWN_UNSENT and "
+                            f"_NO_PHONE_AT_THE_SEND held for {cn}")
+
+        # Drive `derive_unreached` directly for each DD-045 boundary case on a
+        # high-need person with no phone and a withdrawn email leg.
+        boundary_cases = [
+            # All 4 overriding classes -> MUST still be tasked!
+            ({"harm_correction": False, "safety_adjacent": False,
+              "urgency": "elevated", "state": "notice_resolved"}, True),
+            ({"harm_correction": False, "safety_adjacent": False,
+              "urgency": "urgent", "state": "notice_resolved"}, True),
+            ({"harm_correction": False, "safety_adjacent": False,
+              "urgency": "critical", "state": "notice_resolved"}, True),
+            ({"harm_correction": False, "safety_adjacent": True,
+              "urgency": "routine", "state": "notice_resolved"}, True),
+            # Unclassified urgency (NULL) -> MUST still be tasked!
+            ({"harm_correction": False, "safety_adjacent": False,
+              "urgency": None, "state": "notice_resolved"}, True),
+            # Pre-dispatch states -> MUST still be tasked!
+            ({"harm_correction": False, "safety_adjacent": False,
+              "urgency": "routine", "state": "draft"}, True),
+            ({"harm_correction": False, "safety_adjacent": False,
+              "urgency": "routine", "state": "pending_approval"}, True),
+            ({"harm_correction": False, "safety_adjacent": False,
+              "urgency": "routine", "state": "approved"}, True),
+            ({"harm_correction": False, "safety_adjacent": False,
+              "urgency": "routine", "state": "withdrawn"}, True),
+            ({"harm_correction": False, "safety_adjacent": False,
+              "urgency": "routine", "state": "rejected"}, True),
+            # Positive controls (#904 / O3): routine ended -> NOBODY tasked!
+            ({"harm_correction": False, "safety_adjacent": False,
+              "urgency": "routine", "state": "notice_resolved"}, False),
+            ({"harm_correction": False, "safety_adjacent": False,
+              "urgency": "routine", "state": "expired"}, False),
+        ]
+        for cn, expect_task in boundary_cases:
+            with self.subTest(cn=cn):
+                w = bool(self._eval_sql_bool(
+                    rr._WITHDRAWN_UNSENT, cn=cn, d=withdrawn_email,
+                    params=params))
+                np = bool(self._eval_sql_bool(
+                    rr._NO_PHONE_AT_THE_SEND, cn=cn, d=no_phone_sms,
+                    params=params))
+                conn = _FakeConn(
+                    aggregate_rows=[
+                        _agg_row(
+                            NOTICE_ID, "rr-hana",
+                            suppressions=[
+                                withdrawn_email["detail"], "no_endpoint"],
+                            no_phone=np,
+                            withdrawn_unsent=w),
+                    ],
+                    high_need_by_notice={NOTICE_ID: [("rr-hana", True)]},
+                )
+                got = rr.derive_unreached(conn, tenant_id=TENANT_ID,
+                                          notice_id=NOTICE_ID)
+                if expect_task:
+                    self.assertEqual(got, [{
+                        "notice_id": NOTICE_ID, "member_ref": "rr-hana",
+                        "reason": "endpoint_suppressed", "high_need": True,
+                        "refused": None,
+                    }], f"dropped high-need no-phone person for {cn}")
+                else:
+                    self.assertEqual(got, [],
+                                     f"tasked held-routine ended person for {cn}")
 
 
 if __name__ == "__main__":

@@ -570,23 +570,31 @@ _LIVE = ("NOT (cn.harm_correction OR d.state = 'endpoint_suppressed' "
 #: (`send.py::record_dlr`: f"cancelled: {channel} delivered first"); read
 #: anchored by `_SIBLING_CANCELLED`.
 _SIBLING_CANCEL_MARK = "cancelled: sms delivered first"
-#: **A HELD NOTICE ENDED BEFORE ANYTHING WAS ATTEMPTED FOR HER (#904).**
-#: On a non-confession notice that has ended (`notice_resolved` / `expired`;
-#: `dispatch_expired` is decided above from the signed audience), a person
-#: whose sendable leg was withdrawn unsent by that end (`_WITHDRAWN_BY_ITS_END`
-#: with no resend seal) and who had NO attempted leg on any channel (every row
-#: of hers is an unresent `endpoint_suppressed`, never `_SIBLING_CANCELLED`)
-#: was never sent anything — her neighbour with two sendable channels is
-#: untasked (#868's M5), and her missing or opted-out alternate channel
-#: (`no_endpoint`, `opted_out`) must not outlive an end that withdrew her only
-#: sendable leg. A person with NO sendable leg on any channel (`no_endpoint` /
-#: `opted_out` alone, nothing withdrawn by the end) is untouched; a confession
-#: (`cn.harm_correction`) keeps R1 / ruling 183 untouched; a person with any
-#: attempted leg (`outcome_ambiguous`, `failed`, `dispatched`, or a sealed
-#: resend carrying `_RESEND_SEALED`) is untouched.
+#: **A HELD NOTICE ENDED BEFORE ANYTHING WAS ATTEMPTED FOR HER (#904, DD-045).**
+#: On a quiet-hours-holdable notice (`NOT cn.harm_correction`,
+#: `NOT cn.safety_adjacent`, `cn.urgency IS NOT NULL`, and
+#: `NOT (cn.urgency = ANY(%(overrides)s))`) that has reached an active-ending
+#: state (`cn.state IN ('notice_resolved', 'expired')`; `dispatch_expired` is
+#: decided above from the signed audience and pre-dispatch states are excluded),
+#: a person whose sendable leg was withdrawn unsent by that end
+#: (`_WITHDRAWN_BY_ITS_END` with no resend seal) and who had NO attempted leg
+#: on any channel (every row of hers is an unresent `endpoint_suppressed`,
+#: never `_SIBLING_CANCELLED`) was never sent anything — her neighbour with two
+#: sendable channels is untasked (#868's M5), and her missing or opted-out
+#: alternate channel (`no_endpoint`, `opted_out`) must not outlive an end that
+#: withdrew her only sendable leg. By DD-045 this notice class is strictly
+#: disjoint from `_NO_PHONE_AT_THE_SEND` (safety-adjacent or in
+#: `OVERRIDES_QUIET`), so the founder's no-phone road of 24 November 2026 stays
+#: whole; an unclassified notice (`urgency IS NULL`), a person with NO sendable
+#: leg on any channel (`no_endpoint` / `opted_out` alone), a confession
+#: (`cn.harm_correction`), and any attempted leg (`outcome_ambiguous`,
+#: `failed`, `dispatched`, or a sealed resend carrying `_RESEND_SEALED`) are
+#: all untouched.
 _WITHDRAWN_UNSENT = (
-    "(NOT cn.harm_correction AND " + _NOTICE_ENDED
-    + " AND " + _WITHDRAWN_BY_ITS_END
+    "(NOT cn.harm_correction AND NOT cn.safety_adjacent "
+    "AND cn.urgency IS NOT NULL AND NOT (cn.urgency = ANY(%(overrides)s)) "
+    "AND cn.state IN ('notice_resolved', 'expired') "
+    "AND " + _WITHDRAWN_BY_ITS_END
     + " AND NOT " + _RESEND_SEALED + ")"
 )
 _NO_ATTEMPT_ROW = (
@@ -667,11 +675,12 @@ def _obligation_survives(details, member_ref) -> bool:
 def _suppression_opens_task(*, survives: bool, high_need: bool, live: bool,
                             withdrawn_unsent: bool) -> bool:
     """Whether a person's surviving suppression opens an `endpoint_suppressed`
-    task: never when an ended non-confession notice withdrew her sendable leg
-    unsent before anything was attempted for her (#904); beside a live channel
-    only for the high-need person whose missing phone is the lapse (the
-    founder, 24 Nov); otherwise only when nothing of hers is live (#512, round
-    one's F1)."""
+    task: never when a quiet-hours-holdable notice ended (`notice_resolved` /
+    `expired`) and withdrew her sendable leg unsent before anything was
+    attempted for her (#904, DD-045); beside a live channel only for the
+    high-need person whose missing phone is the lapse (the founder, 24 Nov —
+    disjoint by notice class under DD-045); otherwise only when nothing of
+    hers is live (#512, round one's F1)."""
     return survives and (high_need or not live) and not withdrawn_unsent
 
 
