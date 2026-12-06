@@ -2363,6 +2363,35 @@ def _collect_own_scope_node_ids(
                     nested_nonlocal.update(sub.names)
                 elif isinstance(sub, ast.Global):
                     global_or_nonlocal.update(sub.names)
+                elif isinstance(
+                    sub,
+                    (
+                        ast.Assign,
+                        ast.AnnAssign,
+                        ast.AugAssign,
+                        ast.Delete,
+                        ast.For,
+                        ast.AsyncFor,
+                        ast.With,
+                        ast.AsyncWith,
+                        ast.comprehension,
+                        ast.NamedExpr,
+                    ),
+                ):
+                    for tgt in _iter_all_mutation_targets(sub):
+                        if isinstance(tgt, ast.Subscript):
+                            cur_ns: ast.AST = tgt.value
+                            while isinstance(cur_ns, ast.Subscript):
+                                cur_ns = cur_ns.value
+                            if isinstance(cur_ns, ast.Name):
+                                nested_nonlocal.add(cur_ns.id)
+                elif isinstance(sub, ast.Call):
+                    if isinstance(sub.func, ast.Attribute) and sub.func.attr in _MUTATING_CONTAINER_METHODS:
+                        cur_nc: ast.AST = sub.func.value
+                        while isinstance(cur_nc, ast.Subscript):
+                            cur_nc = cur_nc.value
+                        if isinstance(cur_nc, ast.Name):
+                            nested_nonlocal.add(cur_nc.id)
 
     def _walk_comp_walrus(comp_node: ast.AST) -> None:
         """Walrus (`:=`) targets inside comprehensions bind in the enclosing function scope (PEP 572)."""
@@ -2492,6 +2521,7 @@ def _build_callable_syntax(tree: ast.AST) -> _ParsedCallableSyntax:
     assign_stmt_nodes: list[ast.Assign | ast.AnnAssign | ast.AugAssign] = []
     delete_stmt_nodes: list[ast.Delete] = []
     extra_target_nodes: list[ast.AST] = []
+    has_wildcard_import = False
     referenced_root_names: set[str] = set()
     has_attr_nodes = False
     param_ann_node_ids: set[int] = set()
@@ -2537,6 +2567,13 @@ def _build_callable_syntax(tree: ast.AST) -> _ParsedCallableSyntax:
         elif isinstance(node, (ast.Import, ast.ImportFrom)):
             if in_own_scope:
                 imports.append(node)
+                for alias in node.names:
+                    if alias.name == "*":
+                        has_wildcard_import = True
+                    else:
+                        bound = alias.asname or alias.name.split(".", 1)[0]
+                        assign_counts[bound] = assign_counts.get(bound, 0) + 1
+                        local_bound_names.add(bound)
             else:
                 nested_imports.append(node)
         elif isinstance(node, ast.Assign):
@@ -2559,9 +2596,12 @@ def _build_callable_syntax(tree: ast.AST) -> _ParsedCallableSyntax:
                             if in_own_scope:
                                 mutated_names.add(sub_tgt.id)
                             unpaired_names.append(sub_tgt.id)
-                    elif isinstance(sub_tgt, ast.Subscript) and isinstance(sub_tgt.value, ast.Name):
-                        if in_own_scope:
-                            mutated_names.add(sub_tgt.value.id)
+                    elif isinstance(sub_tgt, ast.Subscript):
+                        cur_s = sub_tgt.value
+                        while isinstance(cur_s, ast.Subscript):
+                            cur_s = cur_s.value
+                        if in_own_scope and isinstance(cur_s, ast.Name):
+                            mutated_names.add(cur_s.id)
                 if unpaired_names:
                     unpaired_unpacks.append((unpaired_names, node.value))
         elif isinstance(node, ast.AnnAssign):
@@ -2575,17 +2615,24 @@ def _build_callable_syntax(tree: ast.AST) -> _ParsedCallableSyntax:
                         raw_assignments.append((node.target.id, node.value))
                     else:
                         nested_assignments.append((node.target.id, node.value))
-                elif isinstance(node.target, ast.Subscript) and isinstance(node.target.value, ast.Name):
-                    if in_own_scope:
-                        mutated_names.add(node.target.value.id)
+                elif isinstance(node.target, ast.Subscript):
+                    cur_s = node.target.value
+                    while isinstance(cur_s, ast.Subscript):
+                        cur_s = cur_s.value
+                    if in_own_scope and isinstance(cur_s, ast.Name):
+                        mutated_names.add(cur_s.id)
         elif isinstance(node, ast.AugAssign):
             assign_stmt_nodes.append(node)
             if in_own_scope:
                 if isinstance(node.target, ast.Name):
                     mutated_names.add(node.target.id)
                     local_bound_names.add(node.target.id)
-                elif isinstance(node.target, ast.Subscript) and isinstance(node.target.value, ast.Name):
-                    mutated_names.add(node.target.value.id)
+                elif isinstance(node.target, ast.Subscript):
+                    cur_s = node.target.value
+                    while isinstance(cur_s, ast.Subscript):
+                        cur_s = cur_s.value
+                    if isinstance(cur_s, ast.Name):
+                        mutated_names.add(cur_s.id)
         elif isinstance(node, ast.NamedExpr):
             if isinstance(node.target, ast.Name):
                 all_taint_assignments.append((node.target.id, node.value))
@@ -2670,8 +2717,12 @@ def _build_callable_syntax(tree: ast.AST) -> _ParsedCallableSyntax:
                     if isinstance(tgt, ast.Name):
                         mutated_names.add(tgt.id)
                         local_bound_names.add(tgt.id)
-                    elif isinstance(tgt, ast.Subscript) and isinstance(tgt.value, ast.Name):
-                        mutated_names.add(tgt.value.id)
+                    elif isinstance(tgt, ast.Subscript):
+                        cur_s = tgt.value
+                        while isinstance(cur_s, ast.Subscript):
+                            cur_s = cur_s.value
+                        if isinstance(cur_s, ast.Name):
+                            mutated_names.add(cur_s.id)
         elif isinstance(node, ast.Call):
             call_nodes.append(node)
             call_func_node_ids.add(id(node.func))
@@ -2689,9 +2740,12 @@ def _build_callable_syntax(tree: ast.AST) -> _ParsedCallableSyntax:
                 in_own_scope
                 and isinstance(node.func, ast.Attribute)
                 and node.func.attr in _CONTAINER_MUTATION_METHODS
-                and isinstance(node.func.value, ast.Name)
             ):
-                mutated_names.add(node.func.value.id)
+                cur_c: ast.AST = node.func.value
+                while isinstance(cur_c, ast.Subscript):
+                    cur_c = cur_c.value
+                if isinstance(cur_c, ast.Name):
+                    mutated_names.add(cur_c.id)
         elif isinstance(node, ast.Match):
             for case in node.cases:
                 for pat in ast.walk(case.pattern):
@@ -2801,7 +2855,7 @@ def _build_callable_syntax(tree: ast.AST) -> _ParsedCallableSyntax:
                         mutator_alias_names.add(name)
                         changed = True
 
-    has_static_header_mutation = False
+    has_static_header_mutation = has_wildcard_import
     for ref_node in name_and_attr_nodes:
         if isinstance(ref_node, ast.Attribute) and ref_node.attr in {"__dict__", "init_headers"}:
             has_static_header_mutation = True
@@ -2953,14 +3007,16 @@ def _build_callable_syntax(tree: ast.AST) -> _ParsedCallableSyntax:
                 has_forbidden_setattr_attr = True
             attr_refs_list.append((ref_node, ref_node.attr, is_val, is_recv, is_sup_init))
 
-    # Propagate in-place mutations backwards through local aliases (`a = h; a["k"] = v` -> `h` mutated).
+    # Propagate in-place mutations backwards through local aliases (including compound RHS like `h or {}`, `IfExp`, `[h]`).
     mut_alias_changed = True
     while mut_alias_changed:
         mut_alias_changed = False
         for lhs_name, rhs_expr in raw_assignments:
-            if lhs_name in mutated_names and isinstance(rhs_expr, ast.Name) and rhs_expr.id not in mutated_names:
-                mutated_names.add(rhs_expr.id)
-                mut_alias_changed = True
+            if lhs_name in mutated_names:
+                for sub_n in ast.walk(rhs_expr):
+                    if isinstance(sub_n, ast.Name) and sub_n.id not in mutated_names:
+                        mutated_names.add(sub_n.id)
+                        mut_alias_changed = True
 
     invalidated_names = frozenset(mutated_names) | frozenset(n for n, c in assign_counts.items() if c > 1)
     assigned_names = frozenset(lhs for lhs, _ in raw_assignments)
@@ -3111,30 +3167,6 @@ def _cached_module_mutated_globals(filename: str, mtime_ns: int, size: int) -> f
                     cur = cur.value
                 if isinstance(cur, ast.Name):
                     mutated.add(cur.id)
-    # Propagate backing-container mutations forward into module-level `MappingProxyType(backing)` wrappers.
-    proxy_edges: list[tuple[str, str]] = []
-    for stmt in mod_tree.body:
-        if isinstance(stmt, ast.Assign):
-            rhs = stmt.value
-            if (
-                isinstance(rhs, ast.Call)
-                and (
-                    (isinstance(rhs.func, ast.Name) and rhs.func.id == "MappingProxyType")
-                    or (isinstance(rhs.func, ast.Attribute) and rhs.func.attr == "MappingProxyType")
-                )
-                and rhs.args
-                and isinstance(rhs.args[0], ast.Name)
-            ):
-                for lhs in stmt.targets:
-                    if isinstance(lhs, ast.Name):
-                        proxy_edges.append((lhs.id, rhs.args[0].id))
-    changed_m = True
-    while changed_m:
-        changed_m = False
-        for dst_n, src_n in proxy_edges:
-            if src_n in mutated and dst_n not in mutated:
-                mutated.add(dst_n)
-                changed_m = True
     return frozenset(mutated)
 
 
@@ -3885,6 +3917,8 @@ def _collect_symbol_env(
         for local_name in syntax.local_bound_names:
             if bound_self is not None and local_name == syntax.first_pos_param:
                 continue
+            if local_name in local_import_names and local_name not in invalidated:
+                continue
             alias_env[local_name] = _LOCAL_SHADOW_SENTINEL
     else:
         alias_env = env
@@ -3942,7 +3976,7 @@ def _collect_symbol_env(
     for local_name in syntax.local_bound_names:
         if bound_self is not None and local_name == syntax.first_pos_param:
             continue
-        if local_name not in local_ast_bindings:
+        if local_name not in local_ast_bindings and local_name not in local_import_names:
             outer_val = _get_initial(local_name)
             if (
                 outer_val is not _MISSING
@@ -4115,7 +4149,7 @@ def _runtime_headers_imply_html(
             ):
                 return True
         return False
-    if val_type is types.MappingProxyType or (allow_mutable and val_type is dict):
+    if allow_mutable and val_type is dict:
         for k, v in val.items():
             if type(k) is not str:
                 return True
@@ -19214,16 +19248,12 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
         for label, mt, body in d5_payloads:
             bad_routes.append((label, APIRoute(f"/api/_r3_c_{label}", _make_d5_ep(body, mt), methods=["GET"])))
 
-        # Zero-FP controls: immutable tuple headers + immutable MappingProxyType headers + pure SVG/MathML/Atom.
+        # Zero-FP controls: immutable tuple headers + pure SVG/MathML/Atom.
         def ep_safe_tuple_hdrs():
             return Response('{"ok": true}', media_type="application/json", headers=_XML_IMMUTABLE_TUPLE_HDRS)
 
-        def ep_safe_proxy_hdrs():
-            return Response('{"ok": true}', media_type="application/json", headers=_XML_IMMUTABLE_SAFE_HDRS)
-
         safe_routes = [
             ("safe_tuple_hdrs", APIRoute("/api/_r3_c_safe_tuple_hdrs", ep_safe_tuple_hdrs, methods=["GET"])),
-            ("safe_proxy_hdrs", APIRoute("/api/_r3_c_safe_proxy_hdrs", ep_safe_proxy_hdrs, methods=["GET"])),
         ]
 
         with _restored_routes(api.app):
@@ -19357,6 +19387,152 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
                 self.assertTrue(any("ext_link/hidden.html" in v for v in vi), f"D7 symlinked subdir escaped: {vi}")
             (td_dist / "assets" / "ext_link").unlink()
 
+    def test_xml_local_attacker_r2_3_p0_bypasses(self):
+        """Regression tests for the 3 Local Attacker R2 P0 bypasses (MappingProxyType, own-scope import rebind, compound/nested local header mutation)."""
+        xhtml_doc = (
+            '<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml">'
+            '<body><form><textarea name="d"></textarea></form></body></html>'
+        )
+        pure_xml = _XML_IMMUTABLE_PURE
+
+        # P0-1: MappingProxyType is a live view over a mutable backing dict -> must fail closed under `allow_mutable=False`.
+        def ep_proxy_hdrs():
+            return Response(xhtml_doc, media_type="application/octet-stream", headers=_XML_R4_PROXY_HDRS)
+
+        # P0-3: Local header container mutated via compound alias RHS (`or`, `IfExp`, `[h]`) or nested closure.
+        def ep_alias_or():
+            h = {"X-Ok": "1"}
+            a = h or {}
+            a["Content-Type"] = "text/html"
+            return Response(xhtml_doc, media_type="application/octet-stream", headers=h)
+
+        def ep_alias_ifexp():
+            h = {"X-Ok": "1"}
+            a = h if True else {}
+            a["Content-Type"] = "application/xml"
+            return Response(xhtml_doc, media_type="application/octet-stream", headers=h)
+
+        def ep_alias_list_box():
+            h = {"X-Ok": "1"}
+            box = [h]
+            box[0]["Content-Type"] = "text/html"
+            return Response(xhtml_doc, media_type="application/octet-stream", headers=h)
+
+        def ep_nested_sub_mut():
+            h = {"X-Ok": "1"}
+            def inner():
+                h["Content-Type"] = "text/html"
+            inner()
+            return Response(xhtml_doc, media_type="application/octet-stream", headers=h)
+
+        def ep_nested_upd_mut():
+            h = {"X-Ok": "1"}
+            def inner():
+                h.update({"Content-Type": "application/xml"})
+            inner()
+            return Response(xhtml_doc, media_type="application/octet-stream", headers=h)
+
+        # Safe control: truly immutable tuple of (str, str) pairs stays clean.
+        def ep_safe_tuple():
+            return Response('{"ok": true}', media_type="application/json", headers=_XML_IMMUTABLE_TUPLE_HDRS)
+
+        bad_routes: list[tuple[str, APIRoute]] = [
+            ("p0_1_mapping_proxy", APIRoute("/api/_r4_proxy_hdrs", ep_proxy_hdrs, methods=["GET"])),
+            ("p0_3_alias_or", APIRoute("/api/_r4_alias_or", ep_alias_or, methods=["GET"])),
+            ("p0_3_alias_ifexp", APIRoute("/api/_r4_alias_ifexp", ep_alias_ifexp, methods=["GET"])),
+            ("p0_3_alias_box", APIRoute("/api/_r4_alias_box", ep_alias_list_box, methods=["GET"])),
+            ("p0_3_nested_sub", APIRoute("/api/_r4_nested_sub", ep_nested_sub_mut, methods=["GET"])),
+            ("p0_3_nested_upd", APIRoute("/api/_r4_nested_upd", ep_nested_upd_mut, methods=["GET"])),
+        ]
+        safe_route = APIRoute("/api/_r4_safe_tuple", ep_safe_tuple, methods=["GET"])
+
+        with _restored_routes(api.app):
+            for _label, route_obj in (*bad_routes, ("safe_tuple", safe_route)):
+                _insert_before_catchall(api.app, route_obj)
+            obs, viol = html_route_inventory(api.app)
+
+        for label, route_obj in bad_routes:
+            with self.subTest(local_r2=label):
+                self.assertTrue(
+                    ("GET", route_obj.path) in obs or any(route_obj.path in v for v in viol),
+                    f"Local Attacker R2 P0 probe {label} escaped: obs={obs} viol={viol}",
+                )
+        self.assertNotIn(("GET", safe_route.path), obs)
+        self.assertFalse(any(safe_route.path in v for v in viol), viol)
+
+        # P0-2: Own-scope `from ... import ... as doc` / `as mt` rebinding on `text/xml`, `application/xml`, `media_type`.
+        with tempfile.TemporaryDirectory(prefix="spine-census-r4-imp-") as td_imp:
+            idir = pathlib.Path(td_imp)
+            uid = uuid.uuid4().hex[:8]
+            m_src_name = f"_r4_src_{uid}"
+            m_ep_name = f"_r4_ep_{uid}"
+            (idir / f"{m_src_name}.py").write_text(
+                "XHTML = '<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\"><body><form/></body></html>'\n"
+                "HTML_MT = 'text/html'\n",
+                encoding="utf-8",
+            )
+            (idir / f"{m_ep_name}.py").write_text(
+                "from fastapi.responses import Response\n"
+                f"PURE_XML = {pure_xml!r}\n"
+                "def ep_rebind_text_xml():\n"
+                "    doc = PURE_XML\n"
+                "    if True:\n"
+                f"        from {m_src_name} import XHTML as doc\n"
+                "    return Response(doc, media_type='text/xml')\n"
+                "def ep_rebind_app_xml():\n"
+                "    doc = PURE_XML\n"
+                "    if True:\n"
+                f"        from {m_src_name} import XHTML as doc\n"
+                "    return Response(doc, media_type='application/xml')\n"
+                "def ep_rebind_mt():\n"
+                "    mt = 'application/json'\n"
+                "    if True:\n"
+                f"        from {m_src_name} import HTML_MT as mt\n"
+                "    return Response('<h1>rebind</h1>', media_type=mt)\n"
+                "def ep_safe_single_import():\n"
+                "    from fastapi.responses import JSONResponse as JR\n"
+                "    return JR({'ok': True})\n",
+                encoding="utf-8",
+            )
+            spec_s = importlib.util.spec_from_file_location(m_src_name, idir / f"{m_src_name}.py")
+            assert spec_s is not None and spec_s.loader is not None
+            mod_s = importlib.util.module_from_spec(spec_s)
+            sys.modules[m_src_name] = mod_s
+            try:
+                spec_s.loader.exec_module(mod_s)
+                spec_e = importlib.util.spec_from_file_location(m_ep_name, idir / f"{m_ep_name}.py")
+                assert spec_e is not None and spec_e.loader is not None
+                mod_e = importlib.util.module_from_spec(spec_e)
+                sys.modules[m_ep_name] = mod_e
+                try:
+                    spec_e.loader.exec_module(mod_e)
+                    imp_bad = [
+                        ("p0_2_rebind_text_xml", APIRoute("/api/_r4_imp_text_xml", mod_e.ep_rebind_text_xml, methods=["GET"])),
+                        ("p0_2_rebind_app_xml", APIRoute("/api/_r4_imp_app_xml", mod_e.ep_rebind_app_xml, methods=["GET"])),
+                        ("p0_2_rebind_mt", APIRoute("/api/_r4_imp_mt", mod_e.ep_rebind_mt, methods=["GET"])),
+                    ]
+                    imp_safe = APIRoute("/api/_r4_imp_safe", mod_e.ep_safe_single_import, methods=["GET"])
+                    with _restored_routes(api.app):
+                        for _lbl, r_obj in (*imp_bad, ("safe", imp_safe)):
+                            _insert_before_catchall(api.app, r_obj)
+                        obs_i, viol_i = html_route_inventory(api.app)
+                    for lbl, r_obj in imp_bad:
+                        with self.subTest(local_r2=lbl):
+                            self.assertTrue(
+                                ("GET", r_obj.path) in obs_i or any(r_obj.path in v for v in viol_i),
+                                f"Own-scope import rebinding {lbl} escaped: obs={obs_i} viol={viol_i}",
+                            )
+                    self.assertNotIn(("GET", imp_safe.path), obs_i)
+                    self.assertFalse(any(imp_safe.path in v for v in viol_i), viol_i)
+                finally:
+                    sys.modules.pop(m_ep_name, None)
+            finally:
+                sys.modules.pop(m_src_name, None)
+
+
+_XML_R4_BACKING_HDRS: dict[str, str] = {"X-Safe": "1"}
+_XML_R4_PROXY_HDRS: types.MappingProxyType[str, str] = types.MappingProxyType(_XML_R4_BACKING_HDRS)
+
 
 _XML_MUTABLE_GLOBAL_BODY: str = '<?xml version="1.0"?><feed/>'
 _XML_IMMUTABLE_PURE: str = '<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>Ok</title></feed>'
@@ -19370,7 +19546,7 @@ _XML_SHARED_BODY: str = _XML_IMMUTABLE_PURE
 _XML_SHARED_MT: str = "application/json"
 _XML_CROSS_HDRS_SUB: dict[str, str] = {"X-Safe": "1"}
 _XML_CROSS_HDRS_UPD: dict[str, str] = {"X-Safe": "1"}
-_XML_IMMUTABLE_SAFE_HDRS: types.MappingProxyType[str, str] = types.MappingProxyType({"X-Safe": "1"})
+_XML_IMMUTABLE_SAFE_HDRS: tuple[tuple[str, str], ...] = (("X-Safe", "1"),)
 _XML_IMMUTABLE_TUPLE_HDRS: tuple[tuple[str, str], ...] = (("X-Safe", "1"),)
 _XML_R3_ALIASED_HDRS: dict[str, str] = {"X-Safe": "1"}
 _XML_R3_ATTR: str = "status_code"
