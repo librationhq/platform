@@ -210,13 +210,19 @@ class HeldNoticeEndedUnitTest(unittest.TestCase):
         self.assertTrue(placeholders.issubset(params.keys()),
                         f"unbound SQL params: {placeholders - params.keys()}")
         # Exact predicates guarding confessions, attempts, resends, cancels.
-        self.assertIn(rr._WITHDRAWN_UNSENT, sql)
-        self.assertIn(rr._NO_ATTEMPT_ROW, sql)
+        self.assertIn(
+            f"(bool_or({rr._WITHDRAWN_UNSENT}) AND "
+            f"bool_and({rr._NO_ATTEMPT_ROW}))",
+            sql,
+        )
         self.assertIn("NOT cn.harm_correction", rr._WITHDRAWN_UNSENT)
         self.assertIn(rr._NOTICE_ENDED, rr._WITHDRAWN_UNSENT)
         self.assertIn(rr._WITHDRAWN_BY_ITS_END, rr._WITHDRAWN_UNSENT)
         self.assertIn("NOT " + rr._RESEND_SEALED, rr._WITHDRAWN_UNSENT)
-        self.assertIn("d.state = 'endpoint_suppressed'", rr._NO_ATTEMPT_ROW)
+        self.assertTrue(
+            rr._NO_ATTEMPT_ROW.startswith("(d.state = 'endpoint_suppressed' "),
+            rr._NO_ATTEMPT_ROW,
+        )
         self.assertIn("NOT " + rr._RESEND_SEALED, rr._NO_ATTEMPT_ROW)
         self.assertIn("NOT " + rr._SIBLING_CANCELLED, rr._NO_ATTEMPT_ROW)
 
