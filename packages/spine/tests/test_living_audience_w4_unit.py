@@ -358,7 +358,24 @@ def _nowait_wrapper():
     return nowait
 
 
-def _run_w4(extra_patches=(), *, lock_timeout: str = "60ms"):
+def _delay_pass_3(fn, delay_s: float = 0.06):
+    """Delay worker 1's 3rd `_observe` call before its pre-lock reads so that
+    a broken `hold` that does not wait for pass 3 commits before those reads
+    run (killing `Mut-B1` deterministically instead of passing by speed)."""
+    lock = threading.Lock()
+    per_pid = {}
+
+    def wrapped(conn, **kwargs):
+        with lock:
+            n = per_pid.get(conn._pid, 0) + 1
+            per_pid[conn._pid] = n
+        if n == 3:
+            time.sleep(delay_s)
+        return fn(conn, **kwargs)
+    return wrapped
+
+
+def _run_w4(extra_patches=(), *, lock_timeout: str = "1s"):
     """Run the real W4 witness method in-process with zero DB."""
     db = _FakeDB(place=witnessed.LivingAudienceEdges.PLACES["b"])
     case = witnessed.LivingAudienceEdges(
@@ -418,10 +435,12 @@ class W4PassThreeConcurrencyWitness(unittest.TestCase):
 
     def test_u2_read_before_nowait_lock_is_W4_FAIL_never_CannotJudge(self):
         """#933: once-only guard read before lock + NOWAIT lock (zero wait)
-        must FAIL W4 at 'recorded one delta twice'."""
+        must FAIL W4 at 'recorded one delta twice', even when pass 3's
+        pre-lock read is delayed so worker 0 must stay held until pass 3
+        reaches `lock_notice_parent`."""
         kind, text, db = _run_w4((
             mock.patch.object(living_audience, "_observe",
-                              _build_read_early(inside_tx=False)),
+                              _delay_pass_3(_build_read_early(inside_tx=False))),
             mock.patch.object(living_audience, "lock_notice_parent",
                               _nowait_wrapper()),
         ))
@@ -441,48 +460,69 @@ class W4PassThreeConcurrencyWitness(unittest.TestCase):
         self.assertEqual(len(db.seals), 1)
 
     def test_u4_read_before_lock_with_slow_open_task_is_W4_FAIL(self):
-        """Blocking lock + slow open_task (pass 1 yields, pass 2 overlaps):
-        still FAILs W4 at 'recorded one delta twice'."""
+        """Blocking lock + slow open_task held until pass 1 yields (pass 2
+        overlaps): still FAILs W4 at 'recorded one delta twice'."""
         real_open = living_audience.open_task
+        real_mark = witnessed._Steps.mark
+        pass1_ended = threading.Event()
         held_once = []
+
+        def track_mark(steps_self, step, value=True):
+            real_mark(steps_self, step, value)
+            if step == "ended-1-1":
+                pass1_ended.set()
 
         def slow_open(cur, **kwargs):
             if not held_once:
                 held_once.append(1)
-                time.sleep(0.15)
+                self.assertTrue(
+                    pass1_ended.wait(timeout=2.0),
+                    "worker 1 pass 1 never ended with LockNotAvailable")
             return real_open(cur, **kwargs)
 
         kind, text, db = _run_w4((
+            mock.patch.object(witnessed._Steps, "mark", track_mark),
             mock.patch.object(living_audience, "_observe",
                               _build_read_early(inside_tx=False)),
             mock.patch.object(living_audience, "open_task", slow_open),
-        ), lock_timeout="40ms")
+        ), lock_timeout="250ms")
         self.assertEqual(kind, "fail", f"expected product FAIL, got {kind}: {text}")
         self.assertIn("recorded one delta twice", text)
         self.assertEqual(len(db.seals), 2)
 
     def test_u5_sound_product_with_slow_open_task_passes_on_pass_2(self):
         real_open = living_audience.open_task
+        real_mark = witnessed._Steps.mark
+        pass1_ended = threading.Event()
         held_once = []
+
+        def track_mark(steps_self, step, value=True):
+            real_mark(steps_self, step, value)
+            if step == "ended-1-1":
+                pass1_ended.set()
 
         def slow_open(cur, **kwargs):
             if not held_once:
                 held_once.append(1)
-                time.sleep(0.15)
+                self.assertTrue(
+                    pass1_ended.wait(timeout=2.0),
+                    "worker 1 pass 1 never ended with LockNotAvailable")
             return real_open(cur, **kwargs)
 
         kind, text, db = _run_w4((
+            mock.patch.object(witnessed._Steps, "mark", track_mark),
             mock.patch.object(living_audience, "open_task", slow_open),
-        ), lock_timeout="40ms")
+        ), lock_timeout="250ms")
         self.assertEqual(kind, "ok", text)
         self.assertEqual(len(db.seals), 1)
 
     def test_u6_read_inside_tx_before_nowait_lock_is_W4_FAIL(self):
         """A once-only guard read inside the record transaction, after
-        set_config but before lock_notice_parent, is also caught by pass 3."""
+        set_config but before lock_notice_parent, is also caught by pass 3,
+        even when pass 3's pre-lock read is delayed."""
         kind, text, db = _run_w4((
             mock.patch.object(living_audience, "_observe",
-                              _build_read_early(inside_tx=True)),
+                              _delay_pass_3(_build_read_early(inside_tx=True))),
             mock.patch.object(living_audience, "lock_notice_parent",
                               _nowait_wrapper()),
         ))
@@ -491,27 +531,47 @@ class W4PassThreeConcurrencyWitness(unittest.TestCase):
         self.assertEqual(len(db.seals), 2)
 
     def test_u7_pass_3_error_before_lock_never_deadlocks_worker_0(self):
-        """If worker 1's pass 3 fails before reaching lock_notice_parent,
-        worker 0 wakes on ended-1-3 and finishes cleanly (no SLOW_BOUND hang)."""
+        """If worker 1's pass 3 fails before reaching lock_notice_parent AFTER
+        worker 0 has actually entered bounded('at-lock-1-3', 'ended-1-3',
+        'contender-done'), worker 0 wakes immediately and never hangs."""
         lock = threading.Lock()
         per_pid = {}
         real_observe = living_audience._observe
+        real_until = witnessed._Steps.until
+        entered_pass3_wait = threading.Event()
+        woke_pass3_wait = threading.Event()
+
+        def tracked_until(steps_self, *names, every=False, bound=None):
+            if "at-lock-1-3" in names:
+                entered_pass3_wait.set()
+                out = real_until(steps_self, *names, every=every, bound=bound)
+                woke_pass3_wait.set()
+                return out
+            return real_until(steps_self, *names, every=every, bound=bound)
 
         def fail_on_pass_3(conn, **kwargs):
             with lock:
                 n = per_pid.get(conn._pid, 0) + 1
                 per_pid[conn._pid] = n
             if n == 3:
+                self.assertTrue(
+                    entered_pass3_wait.wait(timeout=2.0),
+                    "worker 0 never entered bounded('at-lock-1-3', ...) wait")
                 raise RuntimeError("fictional pre-lock failure on pass 3")
             return real_observe(conn, **kwargs)
 
         started = time.monotonic()
         kind, text, _db = _run_w4((
+            mock.patch.object(witnessed._Steps, "until", tracked_until),
             mock.patch.object(living_audience, "_observe", fail_on_pass_3),
             mock.patch.object(living_audience, "lock_notice_parent",
                               _nowait_wrapper()),
         ))
         elapsed = time.monotonic() - started
+        self.assertTrue(entered_pass3_wait.is_set(),
+                        "worker 0 never entered pass-3 wait")
+        self.assertTrue(woke_pass3_wait.is_set(),
+                        "worker 0 never woke from pass-3 wait")
         self.assertLess(elapsed, 2.0, "worker 0 hung waiting for pass 3")
         self.assertEqual(kind, "fail", f"expected product FAIL, got {kind}: {text}")
         self.assertIn("RuntimeError", text)
