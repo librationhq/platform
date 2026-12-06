@@ -2981,18 +2981,19 @@ def _suite_run_index(words):
 
 
 def _step_has_other_suite_py_use(cmds):
-    """True if a non-`suite run` step mentions `road/suite.py` in anything other than a direct
-    `road/suite.py image` invocation (blocks `bash -c`, `sh -c`, `eval`, `python3 -c` hiding a run)."""
+    """True if a non-`suite run` step mentions `road/suite.py` or `road.suite` in anything other than
+    a direct `road/suite.py image` invocation (blocks `python3 -m road.suite`, `bash -c`, `sh -c`,
+    `eval`, `python3 -c` hiding a run)."""
     for cmd in cmds:
         all_pieces = list(cmd["words"]) + [t for _, t in cmd["redirs"]] + list(cmd["heredocs"]) + list(cmd["subs"])
-        if not any("suite.py" in p for p in all_pieces):
+        if not any("suite.py" in p or "road.suite" in p for p in all_pieces):
             continue
         # Only allow the exact `docker pull "$(python3 road/suite.py image --tree .)"` image helper shape.
         if cmd["heredocs"] or cmd["redirs"]:
             return True
         if cmd["words"] and os.path.basename(cmd["words"][0]) in ("sh", "bash", "dash", "zsh", "eval", "exec"):
             return True
-        if any("suite.py" in w and not ("image" in w and "run" not in w) for w in cmd["words"]):
+        if any(("suite.py" in w or "road.suite" in w) and not ("image" in w and "run" not in w) for w in cmd["words"]):
             return True
         for sub in cmd["subs"]:
             sub_cmds, sub_ctrl = _parse_shell_commands(sub)
@@ -3033,7 +3034,8 @@ def suite_is_database_only(text):
                 step_runs.append((cmd, run_idx))
         if step_runs:
             unconditional = (
-                len(cmds) == 1
+                step.get("if") is None
+                and len(cmds) == 1
                 and not has_control_op
                 and not any(w in _SUITE_FORBIDDEN_LEAD_KEYWORDS for w in cmds[0]["words"])
             )
@@ -3714,15 +3716,31 @@ class Workflows(Tmp):
                 self.assertFalse(result)
 
         # P0-1b sibling: separate step wrapping road/suite.py run in bash -c alongside valid --database-only must fail closed
-        hidden_step = post.replace(
-            "      - name: Pull the test database's image\n",
+        for extra_step in (
             "      - name: Hidden full run\n"
             "        run: |\n"
-            "          bash -c 'python3 road/suite.py run --tree . --job \"$GROUP\" --workers 2'\n"
-            "      - name: Pull the test database's image\n",
+            "          bash -c 'python3 road/suite.py run --tree . --job \"$GROUP\" --workers 2'\n",
+            "      - name: Hidden module run\n"
+            "        run: python3 -m road.suite run --tree . --job \"$GROUP\" --workers 2\n",
+            "      - name: Hidden bash module run\n"
+            "        run: |\n"
+            "          bash -c 'python3 -m road.suite run --tree . --job \"$GROUP\" --workers 2'\n",
+        ):
+            with self.subTest(extra_step=extra_step):
+                hidden_step = post.replace(
+                    "      - name: Pull the test database's image\n",
+                    extra_step + "      - name: Pull the test database's image\n",
+                    1,
+                )
+                self.assertFalse(suite_is_database_only(hidden_step))
+
+        # R4-P0-2: YAML step `if:` guard on the `road/suite.py run` step must fail closed
+        conditional_step = post.replace(
+            "      - name: One job of the suite\n",
+            "      - name: One job of the suite\n        if: false\n",
             1,
         )
-        self.assertFalse(suite_is_database_only(hidden_step))
+        self.assertFalse(suite_is_database_only(conditional_step))
 
         # Valid YAML folded scalar (`run: >`) spanning multiple lines must be read as `--database-only`.
         folded = post.replace(

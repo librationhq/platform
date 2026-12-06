@@ -289,6 +289,11 @@ def _eval_expr(
                 new_s = _eval_expr(node.args[1], env, cls_env, self_cls, helper_returns, depth + 1)
                 if isinstance(base_s, str) and isinstance(old_s, str) and isinstance(new_s, str):
                     return base_s.replace(old_s, new_s)
+            owner = _dotted_name(node.func.value)
+            if owner:
+                key = (self_cls, attr) if owner in ("self", "cls") and self_cls is not None else (owner, attr)
+                if key in cls_env:
+                    return cls_env[key]
         elif isinstance(node.func, ast.Name):
             fname = node.func.id
             if fname in ("str", "Path", "PurePath", "PurePosixPath") and len(node.args) == 1:
@@ -334,6 +339,7 @@ def _extract_module_constants(tree: ast.Module) -> tuple[dict, dict, set[str], s
     raw_cls: dict[tuple[str, str], ast.AST] = {}
     cls_bases: dict[str, list[str]] = {}
     func_defs: list[ast.FunctionDef | ast.AsyncFunctionDef] = []
+    cls_methods: list[tuple[str, ast.FunctionDef | ast.AsyncFunctionDef]] = []
     for stmt in tree.body:
         if isinstance(stmt, ast.Assign):
             for tgt in stmt.targets:
@@ -352,10 +358,40 @@ def _extract_module_constants(tree: ast.Module) -> tuple[dict, dict, set[str], s
                             raw_cls[(stmt.name, tgt.id)] = cstmt.value
                 elif isinstance(cstmt, ast.AnnAssign) and isinstance(cstmt.target, ast.Name) and cstmt.value is not None:
                     raw_cls[(stmt.name, cstmt.target.id)] = cstmt.value
+                elif isinstance(cstmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    cls_methods.append((stmt.name, cstmt))
 
     mod_vals: dict = {}
     cls_vals: dict = {}
     helper_returns: dict = {}
+
+    def _eval_fn_return(fn: ast.FunctionDef | ast.AsyncFunctionDef, self_cls: str | None = None):
+        fn_env = dict(mod_vals)
+        for sub in ast.walk(fn):
+            if isinstance(sub, ast.Assign):
+                for tgt in sub.targets:
+                    if isinstance(tgt, ast.Name):
+                        val = _eval_expr(sub.value, fn_env, cls_vals, self_cls=self_cls, helper_returns=helper_returns)
+                        if val is not _UNKNOWN:
+                            fn_env[tgt.id] = val
+            elif isinstance(sub, ast.AnnAssign) and isinstance(sub.target, ast.Name) and sub.value is not None:
+                val = _eval_expr(sub.value, fn_env, cls_vals, self_cls=self_cls, helper_returns=helper_returns)
+                if val is not _UNKNOWN:
+                    fn_env[sub.target.id] = val
+        node_ret = None
+        any_ret = None
+        for sub in ast.walk(fn):
+            if isinstance(sub, ast.Return) and sub.value is not None:
+                val = _eval_expr(sub.value, fn_env, cls_vals, self_cls=self_cls, helper_returns=helper_returns)
+                if val is not _UNKNOWN:
+                    if any_ret is None:
+                        any_ret = val
+                    hb, hs = _value_mentions_node(val)
+                    if hb or hs:
+                        node_ret = val
+                        break
+        return node_ret if node_ret is not None else any_ret
+
     for _ in range(4):
         progressed = False
         for name, expr in raw_mod.items():
@@ -368,7 +404,13 @@ def _extract_module_constants(tree: ast.Module) -> tuple[dict, dict, set[str], s
             if val is not _UNKNOWN and cls_vals.get((cname, aname), _UNKNOWN) != val:
                 cls_vals[(cname, aname)] = val
                 progressed = True
-        # Propagate class attributes from base classes to subclasses (`class Sub(Base)`).
+        # Evaluate class methods (`@staticmethod`/`@classmethod`/instance methods returning commands).
+        for cname, fn in cls_methods:
+            chosen = _eval_fn_return(fn, self_cls=cname)
+            if chosen is not None and cls_vals.get((cname, fn.name), _UNKNOWN) != chosen:
+                cls_vals[(cname, fn.name)] = chosen
+                progressed = True
+        # Propagate class attributes & methods from base classes to subclasses (`class Sub(Base)`).
         for sub_name, bases in cls_bases.items():
             for base_name in bases:
                 for (cname, aname), val in list(cls_vals.items()):
@@ -377,31 +419,7 @@ def _extract_module_constants(tree: ast.Module) -> tuple[dict, dict, set[str], s
                         progressed = True
         # Evaluate local assignments and ALL return statements of each top-level helper function.
         for fn in func_defs:
-            fn_env = dict(mod_vals)
-            for sub in ast.walk(fn):
-                if isinstance(sub, ast.Assign):
-                    for tgt in sub.targets:
-                        if isinstance(tgt, ast.Name):
-                            val = _eval_expr(sub.value, fn_env, cls_vals, helper_returns=helper_returns)
-                            if val is not _UNKNOWN:
-                                fn_env[tgt.id] = val
-                elif isinstance(sub, ast.AnnAssign) and isinstance(sub.target, ast.Name) and sub.value is not None:
-                    val = _eval_expr(sub.value, fn_env, cls_vals, helper_returns=helper_returns)
-                    if val is not _UNKNOWN:
-                        fn_env[sub.target.id] = val
-            node_ret = None
-            any_ret = None
-            for sub in ast.walk(fn):
-                if isinstance(sub, ast.Return) and sub.value is not None:
-                    val = _eval_expr(sub.value, fn_env, cls_vals, helper_returns=helper_returns)
-                    if val is not _UNKNOWN:
-                        if any_ret is None:
-                            any_ret = val
-                        hb, hs = _value_mentions_node(val)
-                        if hb or hs:
-                            node_ret = val
-                            break
-            chosen = node_ret if node_ret is not None else any_ret
+            chosen = _eval_fn_return(fn)
             if chosen is not None and helper_returns.get(fn.name, _UNKNOWN) != chosen:
                 helper_returns[fn.name] = chosen
                 progressed = True
@@ -644,7 +662,7 @@ def _scope_node_boundaries(
                 if arg0 is not None:
                     val = _eval_expr(arg0, local_env, cls_vals, self_cls, helper_returns)
                     if isinstance(val, str):
-                        if _script_invokes_node_or_npm(val):
+                        if _script_invokes_node_or_npm(val, fail_on_dynamic_cmd=bool(_NODE_SHELL_CMD_RE.search(val))):
                             direct_tags.add(btag)
                         if "__DYN__" in val:
                             dyn_exec_tags.add(btag)
@@ -670,7 +688,7 @@ def _scope_node_boundaries(
                         if any(x == "__DYN__" for x in argv):
                             dyn_exec_tags.add(btag)
                     elif isinstance(val, str):
-                        if _script_invokes_node_or_npm(val):
+                        if _script_invokes_node_or_npm(val, fail_on_dynamic_cmd=bool(_NODE_SHELL_CMD_RE.search(val))):
                             direct_tags.add(btag)
                         if "__DYN__" in val:
                             dyn_exec_tags.add(btag)
@@ -934,10 +952,12 @@ def _with_item_patches(
     func_aliases: dict[str, tuple[str, str]],
     target_mod_dotted: str | None = None,
     target_mod_aliases: set[str] | None = None,
+    local_exec_aliases: set[str] | None = None,
 ) -> set[str]:
     """Identify the EXACT isolating external boundary callable(s) mocked by a `with patch...` item.
-    Refuses non-isolating patches (`wraps=`, `create=True`, or `side_effect=` pointing at a real
-    stdlib exec/which callable) and rejects patches targeting unrelated modules."""
+    Refuses non-isolating patches (`wraps=`, `create=True`, positional/kw `new`, `new_callable`, or
+    `side_effect` referencing a real stdlib exec/which callable or local alias) and rejects patches
+    targeting unrelated modules."""
     expr = item.context_expr
     if not isinstance(expr, ast.Call):
         return set()
@@ -946,13 +966,36 @@ def _with_item_patches(
     if name not in ("patch", "object"):
         return set()
 
+    exec_names = set(local_exec_aliases or ()) | set(func_aliases)
+    exec_mods = {k for k, v in mod_aliases.items() if v in _STDLIB_EXEC_MAP} | set(_STDLIB_EXEC_MAP)
+
+    def _expr_refs_real_exec(node: ast.AST) -> bool:
+        for sub in ast.walk(node):
+            if _resolve_stdlib_callable_expr(sub, mod_aliases, func_aliases, {}, {}) is not None:
+                return True
+            if isinstance(sub, ast.Name) and (sub.id in exec_names or sub.id in exec_mods):
+                return True
+        return False
+
+    # Inspect positional `new` (`patch(target, new)` or `patch.object(obj, attr, new)`).
+    pos_new_idx = 2 if name == "object" else 1
+    if len(expr.args) > pos_new_idx:
+        pos_new = expr.args[pos_new_idx]
+        if not (isinstance(pos_new, ast.Constant) and pos_new.value is None):
+            if _expr_refs_real_exec(pos_new) or isinstance(pos_new, ast.Lambda):
+                return set()
+
     for kw in expr.keywords:
         if kw.arg == "wraps" and not (isinstance(kw.value, ast.Constant) and kw.value.value is None):
             return set()
         if kw.arg == "create" and isinstance(kw.value, ast.Constant) and bool(kw.value.value):
             return set()
-        if kw.arg == "side_effect":
-            if _resolve_stdlib_callable_expr(kw.value, mod_aliases, func_aliases, {}, {}) is not None:
+        if kw.arg in ("new", "new_callable", "side_effect"):
+            if isinstance(kw.value, ast.Constant) and kw.value.value is None:
+                continue
+            if _expr_refs_real_exec(kw.value):
+                return set()
+            if kw.arg == "new_callable" and isinstance(kw.value, ast.Lambda):
                 return set()
 
     allowed_prefixes = set(target_mod_aliases or ())
@@ -1000,6 +1043,15 @@ def _scope_has_unmocked_ref(
     eff_mod_targets: dict[str, set[str]] = {k: set(v) for k, v in mod_targets.items()}
     eff_direct: set[str] = set(direct_names)
     target_aliases = set(eff_mod_targets)
+    local_exec_aliases: set[str] = set()
+    for sub in ast.walk(scope_ast):
+        if isinstance(sub, ast.Assign):
+            if _resolve_stdlib_callable_expr(sub.value, mod_aliases, func_aliases, {}, {}) is not None or (
+                isinstance(sub.value, ast.Name) and sub.value.id in local_exec_aliases
+            ):
+                for tgt in sub.targets:
+                    if isinstance(tgt, ast.Name):
+                        local_exec_aliases.add(tgt.id)
 
     def _is_target_ref(expr: ast.AST) -> bool:
         if isinstance(expr, ast.Name) and isinstance(expr.ctx, ast.Load) and expr.id in eff_direct:
@@ -1031,7 +1083,9 @@ def _scope_has_unmocked_ref(
             for item in node.items:
                 added |= _with_item_patches(
                     item, mod_aliases, func_aliases,
-                    target_mod_dotted=target_mod_dotted, target_mod_aliases=target_aliases,
+                    target_mod_dotted=target_mod_dotted,
+                    target_mod_aliases=target_aliases,
+                    local_exec_aliases=local_exec_aliases,
                 )
             for item in node.items:
                 visit(item.context_expr, mocked)
@@ -1987,18 +2041,18 @@ def _suite_run_index(words: list[str]) -> int | None:
 
 
 def _step_has_other_suite_py_use(cmds: list[_ShellCmd]) -> bool:
-    """True if a non-`suite run` step mentions `suite.py` in anything other than a direct
-    `road/suite.py image` invocation."""
+    """True if a non-`suite run` step mentions `suite.py` or `road.suite` in anything other than a
+    direct `road/suite.py image` invocation."""
     for cmd in cmds:
         words = [w.value for w in cmd.words]
         all_pieces = words + [t.value for _, t in cmd.redirs] + [b for _, b in cmd.heredocs] + list(cmd.subs)
-        if not any("suite.py" in p for p in all_pieces):
+        if not any("suite.py" in p or "road.suite" in p for p in all_pieces):
             continue
         if cmd.heredocs or cmd.redirs:
             return True
         if words and os.path.basename(words[0]) in ("sh", "bash", "dash", "zsh", "eval", "exec"):
             return True
-        if any("suite.py" in w and not ("image" in w and "run" not in w) for w in words):
+        if any(("suite.py" in w or "road.suite" in w) and not ("image" in w and "run" not in w) for w in words):
             return True
         for sub in cmd.subs:
             sub_pipes, sub_ctrl = _parse_shell_pipelines_ex(sub)
@@ -2018,9 +2072,9 @@ def _step_has_other_suite_py_use(cmds: list[_ShellCmd]) -> bool:
 
 def _suite_runs_database_only(suite_block: str) -> bool:
     """Whether `suite` invokes `road/suite.py run` with `--database-only` as a single unconditional
-    top-level simple command with no redirections, heredocs, command/process substitutions, dead-branch
-    or wrapper runs, unsafe python flags, `--` end-of-options, option-value spoofs, or hidden
-    `road/suite.py` uses in other steps."""
+    top-level simple command with no YAML `if:`, redirections, heredocs, command/process substitutions,
+    dead-branch or wrapper runs, unsafe python flags, `--` end-of-options, option-value spoofs, or
+    hidden `road/suite.py`/`road.suite` uses in other steps."""
     run_entries: list[tuple[_ShellCmd, int, bool]] = []
     other_step_cmds: list[list[_ShellCmd]] = []
     for step in _parse_job_steps(suite_block):
@@ -2036,7 +2090,8 @@ def _suite_runs_database_only(suite_block: str) -> bool:
                 step_runs.append((cmd, run_idx))
         if step_runs:
             unconditional = (
-                len(cmds) == 1
+                step.get("if") is None
+                and len(cmds) == 1
                 and not has_control_op
                 and not any(w.value in _SUITE_FORBIDDEN_LEAD_KEYWORDS for w in cmds[0].words)
             )
@@ -2269,39 +2324,44 @@ def _argv_invokes_node_or_npm(
             i = j
             continue
         if base in ("exec", "command", "builtin", "time", "nice", "nohup", "timeout", "stdbuf", "setsid", "sudo"):
+            _WRAPPER_SHORT_VAL_FLAGS = {
+                "exec": "a", "nice": "n", "timeout": "sk", "stdbuf": "ioe", "sudo": "ugCDhprtTU",
+            }
+            _WRAPPER_LONG_VAL_FLAGS = {
+                "nice": ("--adjustment",),
+                "timeout": ("--signal", "--kill-after"),
+                "stdbuf": ("--input", "--output", "--error"),
+                "sudo": ("--user", "--group", "--close-from", "--chdir", "--host", "--prompt", "--role", "--type", "--other-user"),
+            }
+            short_v = _WRAPPER_SHORT_VAL_FLAGS.get(base, "")
+            long_v = _WRAPPER_LONG_VAL_FLAGS.get(base, ())
             j = i + 1
             while j < len(words):
                 arg = words[j]
                 if arg == "--":
                     j += 1
                     break
-                if base == "exec" and arg.startswith("-") and not arg.startswith("--") and len(arg) > 1:
-                    flags = arg[1:]
-                    if "a" in flags:
-                        a_pos = flags.index("a")
-                        if a_pos + 1 < len(flags):
-                            j += 1  # attached `-afake` or `-cafake`
-                        elif j + 1 < len(words):
-                            j += 2  # `-a fake` or `-ca fake`
-                        else:
-                            j += 1
+                if arg.startswith("--"):
+                    if "=" not in arg and arg in long_v and j + 1 < len(words):
+                        j += 2
                         continue
                     j += 1
                     continue
-                if base == "nice" and arg in ("-n", "--adjustment") and j + 1 < len(words):
-                    j += 2
-                    continue
-                if base == "timeout" and arg in ("-s", "-k", "--signal", "--kill-after") and j + 1 < len(words):
-                    j += 2
-                    continue
-                if base == "stdbuf" and arg in ("-i", "-o", "-e", "--input", "--output", "--error") and j + 1 < len(words):
-                    j += 2
-                    continue
-                if base == "sudo" and arg in ("-u", "-g", "-C", "-D", "-h", "-p", "-r", "-t", "-T", "-U") and j + 1 < len(words):
-                    j += 2
-                    continue
-                if arg.startswith("-"):
-                    j += 1
+                if arg.startswith("-") and len(arg) > 1:
+                    flags = arg[1:]
+                    consumed = False
+                    for idx_f, f in enumerate(flags):
+                        if f in short_v:
+                            if idx_f + 1 < len(flags):
+                                j += 1
+                            elif j + 1 < len(words):
+                                j += 2
+                            else:
+                                j += 1
+                            consumed = True
+                            break
+                    if not consumed:
+                        j += 1
                     continue
                 break
             if base == "timeout" and j < len(words):
@@ -2310,12 +2370,21 @@ def _argv_invokes_node_or_npm(
             continue
         if base == "xargs":
             j = i + 1
+            repl: str | None = None
             while j < len(words):
                 arg = words[j]
                 if arg == "--":
                     j += 1
                     break
                 if arg.startswith("--"):
+                    if arg.startswith("--replace="):
+                        repl = arg.split("=", 1)[1] or "{}"
+                        j += 1
+                        continue
+                    if arg == "--replace":
+                        repl = words[j + 1] if j + 1 < len(words) else "{}"
+                        j += 2 if j + 1 < len(words) else 1
+                        continue
                     if "=" in arg:
                         j += 1
                         continue
@@ -2328,6 +2397,18 @@ def _argv_invokes_node_or_npm(
                     flags = arg[1:]
                     consumed = False
                     for idx_f, f in enumerate(flags):
+                        if f in ("I", "i"):
+                            if idx_f + 1 < len(flags):
+                                repl = flags[idx_f + 1:]
+                                j += 1
+                            elif f == "I" and j + 1 < len(words):
+                                repl = words[j + 1]
+                                j += 2
+                            else:
+                                repl = "{}"
+                                j += 1
+                            consumed = True
+                            break
                         if f in _XARGS_SHORT_ARG_FLAGS:
                             if idx_f + 1 < len(flags):
                                 j += 1
@@ -2342,6 +2423,13 @@ def _argv_invokes_node_or_npm(
                     continue
                 break
             if j < len(words):
+                if repl and any(repl in w for w in words[j:]):
+                    if fail_on_dynamic_cmd:
+                        return True
+                    if upstream is not None:
+                        up_text = " ".join([w.value for w in upstream.words] + [b for _, b in upstream.heredocs])
+                        if _NODE_SHELL_CMD_RE.search(up_text):
+                            return True
                 i = j
                 continue
             return False
@@ -2701,17 +2789,33 @@ class ShippingRuntimes(unittest.TestCase):
             with self.subTest(fake_flag=fake_flag), self.assertRaises(AssertionError):
                 self._assert_workflow_runtimes(post_patch.replace(run_db, fake_flag, 1))
 
-        # Separate step invoking road/suite.py run via bash -c alongside valid --database-only must FAIL.
-        hidden_suite_run = post_patch.replace(
-            "      - name: Pull the test database's image\n",
+        # Separate step invoking road/suite.py run via bash -c or `python3 -m road.suite` alongside valid --database-only must FAIL.
+        for extra_step in (
             "      - name: Hidden full run\n"
             "        run: |\n"
-            "          bash -c 'python3 road/suite.py run --tree . --job \"$GROUP\" --workers 2'\n"
-            "      - name: Pull the test database's image\n",
+            "          bash -c 'python3 road/suite.py run --tree . --job \"$GROUP\" --workers 2'\n",
+            "      - name: Hidden module run\n"
+            "        run: python3 -m road.suite run --tree . --job \"$GROUP\" --workers 2\n",
+            "      - name: Hidden bash module run\n"
+            "        run: |\n"
+            "          bash -c 'python3 -m road.suite run --tree . --job \"$GROUP\" --workers 2'\n",
+        ):
+            with self.subTest(extra_step=extra_step), self.assertRaises(AssertionError):
+                hidden_suite_run = post_patch.replace(
+                    "      - name: Pull the test database's image\n",
+                    extra_step + "      - name: Pull the test database's image\n",
+                    1,
+                )
+                self._assert_workflow_runtimes(hidden_suite_run)
+
+        # R4-P0-2: YAML step `if:` on the `road/suite.py run` step without Node must FAIL.
+        conditional_suite_run = post_patch.replace(
+            "      - name: One job of the suite\n",
+            "      - name: One job of the suite\n        if: false\n",
             1,
         )
         with self.assertRaises(AssertionError):
-            self._assert_workflow_runtimes(hidden_suite_run)
+            self._assert_workflow_runtimes(conditional_suite_run)
 
         # Valid YAML folded scalar (`run: >`) with --database-only must PASS.
         folded_db = (
@@ -2823,6 +2927,10 @@ class ShippingRuntimes(unittest.TestCase):
             "        run: |\n          ${CMD:-npm} --version\n",
             "        run: |\n          CMD=xnpm\n          ${CMD:1} --version\n",
             "        run: |\n          A=npm; P=A\n          ${!P} --version\n",
+            # R4-P0-3: xargs -I{} placeholder into sh -c, combined short-flag clusters on timeout/sudo
+            '        run: echo npm | xargs -I{} sh -c "{} --version"\n',
+            "        run: timeout -vk 5 10 npm --version\n",
+            "        run: sudo -Eu root npm --version\n",
         ):
             with self.subTest(bad_run=bad_run):
                 injected = post_patch.replace(
@@ -3093,146 +3201,6 @@ class ShippingRuntimes(unittest.TestCase):
 
             self.assertEqual(_db_modules_requiring_node(root), sorted(cases))
 
-    def test_node_detector_catches_p0_3_aliased_stdlib_mock_escapes_folding_and_multihop_reexports(self):
-        """Regression witnesses for local-Attacker P0-3 (all aliased stdlib, dynamic getattr/importlib,
-        non-isolating mocks, nested def/container escapes, constant folding, all-returns, inheritance,
-        and multi-hop re-exports)."""
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            tests = root / "packages" / "spine" / "tests"
-            tools = root / "tools"
-            for d in (tests, tools):
-                d.mkdir(parents=True, exist_ok=True)
-            for p in (root / "packages", root / "packages" / "spine", tests, tools):
-                (p / "__init__.py").write_text("", encoding="utf-8")
-            (tests / "db_util.py").write_text("TENANT = '00000000-0000-4000-8000-000000000001'\n", encoding="utf-8")
-
-            (tools / "m.py").write_text(
-                "import subprocess\n"
-                "def go(): return subprocess.run(['node', '-v'])\n"
-                "def safe(): return 1\n",
-                encoding="utf-8",
-            )
-            # 2-hop function re-export: m -> reexport_a -> reexport_b
-            (tools / "reexport_a.py").write_text("from tools.m import go\n", encoding="utf-8")
-            (tools / "reexport_b.py").write_text("from tools.reexport_a import go\n", encoding="utf-8")
-            # 2-hop constant re-export (no literal 'node' in consts_raw!)
-            (tools / "consts_raw.py").write_text("CMD = ['no' + 'de', '-v']\n", encoding="utf-8")
-            (tools / "creexport_a.py").write_text("from tools.consts_raw import CMD\n", encoding="utf-8")
-            (tools / "creexport_b.py").write_text("from tools.creexport_a import CMD\n", encoding="utf-8")
-            # Multiple returns (second return is Node!) + local vars inside helper
-            (tools / "multi_ret.py").write_text(
-                "import subprocess\n"
-                "def pick(flag):\n"
-                "    if flag:\n"
-                "        return ['echo', 'ok']\n"
-                "    part = 'no'\n"
-                "    return [part + 'de', '-v']\n"
-                "def go(flag): return subprocess.run(pick(flag))\n",
-                encoding="utf-8",
-            )
-            # Subclass inheriting class attr + @classmethod / @staticmethod
-            (tools / "inherit_mod.py").write_text(
-                "import subprocess\n"
-                "class Base:\n"
-                "    BIN = 'no' + 'de'\n"
-                "class Sub(Base):\n"
-                "    @classmethod\n"
-                "    def run_cls(cls): return subprocess.run([cls.BIN, '-v'])\n"
-                "    @staticmethod\n"
-                "    def run_static(): return subprocess.run([Base.BIN, '-v'])\n",
-                encoding="utf-8",
-            )
-
-            cases = {
-                # Aliased stdlib from-imports & local bindings & getattr
-                "test_db_alias_run": "from subprocess import run as r\nclass T(unittest.TestCase):\n    def test_x(self): r(['no' + 'de', '-v'])\n",
-                "test_db_alias_which": "from shutil import which as w\nclass T(unittest.TestCase):\n    def test_x(self): w('no' + 'de')\n",
-                "test_db_alias_system": "from os import system as s\nclass T(unittest.TestCase):\n    def test_x(self): s('no' + 'de -v')\n",
-                "test_db_alias_popen": "from os import popen as p\nclass T(unittest.TestCase):\n    def test_x(self): p('n' + 'pm -v')\n",
-                "test_db_alias_async": "from asyncio import create_subprocess_exec as cse\nclass T(unittest.TestCase):\n    async def test_x(self): await cse('no' + 'de', '-v')\n",
-                "test_db_local_bind": "import subprocess\nclass T(unittest.TestCase):\n    def test_x(self):\n        fn = subprocess.run\n        fn(['no' + 'de', '-v'])\n",
-                "test_db_getattr_stdlib": "import subprocess\nclass T(unittest.TestCase):\n    def test_x(self): getattr(subprocess, 'run')(['no' + 'de', '-v'])\n",
-                "test_db_importlib_mod": "import importlib\nclass T(unittest.TestCase):\n    def test_x(self):\n        mod = importlib.import_module('tools.m')\n        mod.go()\n",
-                "test_db_dunder_import": "class T(unittest.TestCase):\n    def test_x(self):\n        mod = __import__('tools.m', fromlist=['go'])\n        mod.go()\n",
-                "test_db_importlib_stdlib_subprocess": "import importlib\nclass T(unittest.TestCase):\n    def test_x(self):\n        sp = importlib.import_module('sub' + 'process')\n        sp.run(['no' + 'de', '-v'])\n",
-                "test_db_importlib_local_var": "import importlib\nclass T(unittest.TestCase):\n    def test_x(self):\n        name = 'tools.' + 'm'\n        mod = importlib.import_module(name)\n        mod.go()\n",
-                # Non-isolating patches (wraps=, side_effect=subprocess.run, wrong-module create=True)
-                "test_db_patch_wraps": (
-                    "import subprocess\nfrom unittest.mock import patch\nfrom tools import m\n"
-                    "class T(unittest.TestCase):\n    def test_x(self):\n"
-                    "        with patch('subprocess.run', wraps=subprocess.run):\n            m.go()\n"
-                ),
-                "test_db_patch_real_side_effect": (
-                    "import subprocess\nfrom unittest.mock import patch\nfrom tools import m\n"
-                    "class T(unittest.TestCase):\n    def test_x(self):\n"
-                    "        with patch('subprocess.run', side_effect=subprocess.run):\n            m.go()\n"
-                ),
-                "test_db_patch_wrong_module_create": (
-                    "from unittest.mock import patch\nfrom tools import m\n"
-                    "class T(unittest.TestCase):\n    def test_x(self):\n"
-                    "        with patch('packages.spine.tests.db_util.subprocess.run', create=True):\n            m.go()\n"
-                ),
-                # Mock escapes: nested def, lambda, container, self.fn, partial inside with
-                "test_db_escape_nested_def": (
-                    "from unittest.mock import patch\nfrom tools import m\n"
-                    "class T(unittest.TestCase):\n    def test_x(self):\n"
-                    "        with patch('subprocess.run'):\n            def later(): return m.go()\n        later()\n"
-                ),
-                "test_db_escape_lambda": (
-                    "from unittest.mock import patch\nfrom tools import m\n"
-                    "class T(unittest.TestCase):\n    def test_x(self):\n"
-                    "        with patch('subprocess.run'):\n            f = lambda: m.go()\n        f()\n"
-                ),
-                "test_db_escape_container": (
-                    "from unittest.mock import patch\nfrom tools import m\n"
-                    "class T(unittest.TestCase):\n    def test_x(self):\n"
-                    "        with patch('subprocess.run'):\n            box = [m.go]\n        box[0]()\n"
-                ),
-                "test_db_escape_self_attr": (
-                    "from unittest.mock import patch\nfrom tools import m\n"
-                    "class T(unittest.TestCase):\n    def test_x(self):\n"
-                    "        with patch('subprocess.run'):\n            self.fn = m.go\n        self.fn()\n"
-                ),
-                "test_db_escape_partial": (
-                    "import functools\nfrom unittest.mock import patch\nfrom tools import m\n"
-                    "class T(unittest.TestCase):\n    def test_x(self):\n"
-                    "        with patch('subprocess.run'):\n            p = functools.partial(m.go)\n        p()\n"
-                ),
-                # Constant folding without raw literal 'node' / 'npm'
-                "test_db_fold_concat": "import subprocess\nclass T(unittest.TestCase):\n    def test_x(self): subprocess.run(['no' + 'de', '-v'])\n",
-                "test_db_fold_fstring": "import subprocess\nclass T(unittest.TestCase):\n    def test_x(self): subprocess.run([f\"{'no'}{'de'}\", '-v'])\n",
-                "test_db_fold_join": "import subprocess\nclass T(unittest.TestCase):\n    def test_x(self): subprocess.run([''.join(['n', 'o', 'd', 'e']), '-v'])\n",
-                "test_db_fold_path_div": "from pathlib import Path\nimport subprocess\nclass T(unittest.TestCase):\n    def test_x(self): subprocess.run([str(Path('/usr/bin') / ('no' + 'de')), '-v'])\n",
-                "test_db_fold_env_default": "import os, subprocess\nclass T(unittest.TestCase):\n    def test_x(self): subprocess.run([os.environ.get('NODE_BIN', 'no' + 'de'), '-v'])\n",
-                "test_db_fold_listcomp": "import subprocess\nclass T(unittest.TestCase):\n    def test_x(self): subprocess.run([''.join([c for c in ['n', 'o', 'd', 'e']]), '-v'])\n",
-                # Multi-return helper, inheritance, 2-hop re-exports
-                "test_db_multi_return": "from tools import multi_ret\nclass T(unittest.TestCase):\n    def test_x(self): multi_ret.go(False)\n",
-                "test_db_inherit_cls": "from tools import inherit_mod\nclass T(unittest.TestCase):\n    def test_x(self): inherit_mod.Sub.run_cls()\n",
-                "test_db_inherit_static": "from tools import inherit_mod\nclass T(unittest.TestCase):\n    def test_x(self): inherit_mod.Sub.run_static()\n",
-                "test_db_reexport_2hop_fn": "from tools.reexport_b import go\nclass T(unittest.TestCase):\n    def test_x(self): go()\n",
-                "test_db_reexport_2hop_const": "import subprocess\nfrom tools.creexport_b import CMD\nclass T(unittest.TestCase):\n    def test_x(self): subprocess.run(CMD)\n",
-            }
-            for name, body in cases.items():
-                (tests / f"{name}.py").write_text(
-                    "import unittest\nfrom packages.spine.tests import db_util\n" + body,
-                    encoding="utf-8",
-                )
-
-            # Negative control: clean global patch of subprocess.run with immediate call stays allowed.
-            (tests / "test_db_clean_mock_call.py").write_text(
-                "import unittest\nfrom unittest.mock import patch\n"
-                "from packages.spine.tests import db_util\n"
-                "from tools import m\n"
-                "class T(unittest.TestCase):\n"
-                "    def test_x(self):\n"
-                "        with patch('subprocess.run'):\n"
-                "            m.go()\n",
-                encoding="utf-8",
-            )
-
-            self.assertEqual(_db_modules_requiring_node(root), sorted(cases))
-
     def test_node_detector_catches_r2_constants_imports_indirect_mocks_os_exec_and_hardened_shell(self):
         """Regression witnesses for Side-Kick R2 Finding 3 (all 14+ non-walled DB test AST bypass shapes)."""
         with tempfile.TemporaryDirectory() as tmp:
@@ -3432,16 +3400,22 @@ class ShippingRuntimes(unittest.TestCase):
                 "def go(flag): return subprocess.run(pick(flag))\n",
                 encoding="utf-8",
             )
-            # Subclass inheriting class attr + @classmethod / @staticmethod
+            # Subclass inheriting class attr + @classmethod / @staticmethod (including returning commands!)
             (tools / "inherit_mod.py").write_text(
                 "import subprocess\n"
                 "class Base:\n"
                 "    BIN = 'no' + 'de'\n"
+                "    @staticmethod\n"
+                "    def cmd(): return ['no' + 'de', '-v']\n"
+                "    @classmethod\n"
+                "    def ccmd(cls): return [cls.BIN, '-v']\n"
                 "class Sub(Base):\n"
                 "    @classmethod\n"
                 "    def run_cls(cls): return subprocess.run([cls.BIN, '-v'])\n"
                 "    @staticmethod\n"
-                "    def run_static(): return subprocess.run([Base.BIN, '-v'])\n",
+                "    def run_static(): return subprocess.run([Base.BIN, '-v'])\n"
+                "def go_static_ret(): return subprocess.run(Base.cmd())\n"
+                "def go_cls_ret(): return subprocess.run(Sub.ccmd())\n",
                 encoding="utf-8",
             )
 
@@ -3513,6 +3487,40 @@ class ShippingRuntimes(unittest.TestCase):
                 "test_db_inherit_static": "from tools import inherit_mod\nclass T(unittest.TestCase):\n    def test_x(self): inherit_mod.Sub.run_static()\n",
                 "test_db_reexport_2hop_fn": "from tools.reexport_b import go\nclass T(unittest.TestCase):\n    def test_x(self): go()\n",
                 "test_db_reexport_2hop_const": "import subprocess\nfrom tools.creexport_b import CMD\nclass T(unittest.TestCase):\n    def test_x(self): subprocess.run(CMD)\n",
+                # R4-P0-1: class static/classmethod returning Node commands & non-isolating patch new/positional/new_callable/lambda
+                "test_db_r4_static_method_ret": "from tools import inherit_mod\nclass T(unittest.TestCase):\n    def test_x(self): inherit_mod.go_static_ret()\n",
+                "test_db_r4_cls_method_ret": "from tools import inherit_mod\nclass T(unittest.TestCase):\n    def test_x(self): inherit_mod.go_cls_ret()\n",
+                "test_db_r4_patch_new_kw": (
+                    "import subprocess\nfrom unittest.mock import patch\nfrom tools import m\n"
+                    "class T(unittest.TestCase):\n    def test_x(self):\n"
+                    "        with patch('subprocess.run', new=subprocess.run):\n            m.go()\n"
+                ),
+                "test_db_r4_patch_pos_new": (
+                    "import subprocess\nfrom unittest.mock import patch\nfrom tools import m\n"
+                    "class T(unittest.TestCase):\n    def test_x(self):\n"
+                    "        with patch('subprocess.run', subprocess.run):\n            m.go()\n"
+                ),
+                "test_db_r4_patch_obj_pos_new": (
+                    "import subprocess\nfrom unittest.mock import patch\nfrom tools import m\n"
+                    "class T(unittest.TestCase):\n    def test_x(self):\n"
+                    "        with patch.object(subprocess, 'run', subprocess.run):\n            m.go()\n"
+                ),
+                "test_db_r4_patch_new_callable": (
+                    "import subprocess\nfrom unittest.mock import patch\nfrom tools import m\n"
+                    "class T(unittest.TestCase):\n    def test_x(self):\n"
+                    "        with patch('subprocess.run', new_callable=lambda: subprocess.run):\n            m.go()\n"
+                ),
+                "test_db_r4_patch_lambda_orig": (
+                    "import subprocess\nfrom unittest.mock import patch\nfrom tools import m\n"
+                    "class T(unittest.TestCase):\n    def test_x(self):\n"
+                    "        orig = subprocess.run\n"
+                    "        with patch('subprocess.run', side_effect=lambda *a, **k: orig(*a, **k)):\n            m.go()\n"
+                ),
+                # R4-P0-3: shell=True with dynamic command words & xargs -I{}
+                "test_db_r4_shell_for_loop": "import subprocess\nclass T(unittest.TestCase):\n    def test_x(self): subprocess.run('for x in npm; do $x --version; done', shell=True)\n",
+                "test_db_r4_shell_set_argv": "import subprocess\nclass T(unittest.TestCase):\n    def test_x(self): subprocess.run('set -- npm; \"$@\" --version', shell=True)\n",
+                "test_db_r4_shell_which_sub": "import subprocess\nclass T(unittest.TestCase):\n    def test_x(self): subprocess.run('$(which node) -v', shell=True)\n",
+                "test_db_r4_shell_xargs_repl": "import subprocess\nclass T(unittest.TestCase):\n    def test_x(self): subprocess.run('echo npm | xargs -I{} sh -c \"{} --version\"', shell=True)\n",
             }
             for name, body in cases.items():
                 (tests / f"{name}.py").write_text(
