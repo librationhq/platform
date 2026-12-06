@@ -46,7 +46,7 @@ one notice: for each channel, now, later, or not at all — and why.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, time, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone, tzinfo
 from zoneinfo import ZoneInfo
 
 #: The founder's ruled channel order (the channel pivot): SMS first, email
@@ -103,27 +103,117 @@ class ChannelPlan:
     refused: bool = False
 
 
-def _in_quiet_hours(local: datetime, quiet: dict) -> bool:
+def _first_instant_at_or_after(d: date, target: time, tz: tzinfo) -> datetime:
+    """Return the earliest instant in ``tz`` whose local wall clock is
+    ``>= (d, target)``.
+
+    When ``(d, target)`` exists on the campus clock, ``fold=0`` selects its
+    first occurrence (including on a fall-back night). When ``(d, target)``
+    falls inside a spring-forward gap, binary-search the UTC timeline to the
+    exact first second where the campus clock reaches or passes ``(d, target)``.
+    """
+    cand0 = datetime(d.year, d.month, d.day, target.hour, target.minute,
+                     target.second, target.microsecond, tzinfo=tz, fold=0)
+    rt = cand0.astimezone(timezone.utc).astimezone(tz)
+    if (rt.date(), rt.time()) == (d, target):
+        return rt
+
+    t_lo = cand0.replace(fold=1).astimezone(timezone.utc).replace(microsecond=0)
+    t_hi = cand0.astimezone(timezone.utc)
+    if t_hi.microsecond:
+        t_hi = t_hi.replace(microsecond=0) + timedelta(seconds=1)
+    if t_lo >= t_hi:
+        t_lo = t_hi - timedelta(hours=2)
+
+    def _at_or_after(utc_dt: datetime) -> bool:
+        loc = utc_dt.astimezone(tz)
+        return (loc.date(), loc.time()) >= (d, target)
+
+    step = timedelta(hours=1)
+    while _at_or_after(t_lo):
+        t_lo -= step
+        step *= 2
+    step = timedelta(hours=1)
+    while not _at_or_after(t_hi):
+        t_hi += step
+        step *= 2
+
+    lo = 0
+    hi = int((t_hi - t_lo).total_seconds())
+    while lo + 1 < hi:
+        mid = (lo + hi) // 2
+        if _at_or_after(t_lo + timedelta(seconds=mid)):
+            hi = mid
+        else:
+            lo = mid
+    return (t_lo + timedelta(seconds=hi)).astimezone(tz)
+
+
+def _containing_window_end(local: datetime, quiet: dict) -> datetime | None:
+    """If tz-aware ``local`` lies inside an active ``[s, e)`` quiet window on
+    the UTC timeline, return that window's release instant in ``local.tzinfo``.
+    """
+    tz = local.tzinfo
+    if tz is None or local.utcoffset() is None:
+        return None
     start = time.fromisoformat(quiet["start"])
     end = time.fromisoformat(quiet["end"])
-    at = local.time()
-    if start <= end:
-        return start <= at < end
-    # The window wraps midnight, which is the normal case for 21:00–08:00.
+    if start == end:
+        return None
+    today = local.date()
+    now_utc = local.astimezone(timezone.utc)
     # The boundary belongs to the QUIET side at the start and to the loud
-    # side at the end: 21:00 exactly is held, 08:00 exactly is not. The
-    # alternative sends at the very moment the campus asked not to be
-    # disturbed.
-    return at >= start or at < end
+    # side at the end: [s, e) in UTC preserves that across DST transitions.
+    for offset in (-1, 0, 1):
+        d = today + timedelta(days=offset)
+        s = _first_instant_at_or_after(d, start, tz)
+        end_date = d if start < end else d + timedelta(days=1)
+        e = _first_instant_at_or_after(end_date, end, tz)
+        if s.astimezone(timezone.utc) <= now_utc < e.astimezone(timezone.utc):
+            return e
+    return None
+
+
+def _in_quiet_hours(local: datetime, quiet: dict) -> bool:
+    if local.tzinfo is None or local.utcoffset() is None:
+        start = time.fromisoformat(quiet["start"])
+        end = time.fromisoformat(quiet["end"])
+        at = local.time()
+        if start <= end:
+            return start <= at < end
+        # The window wraps midnight, which is the normal case for 21:00–08:00.
+        # The boundary belongs to the QUIET side at the start and to the loud
+        # side at the end: 21:00 exactly is held, 08:00 exactly is not. The
+        # alternative sends at the very moment the campus asked not to be
+        # disturbed.
+        return at >= start or at < end
+    return _containing_window_end(local, quiet) is not None
 
 
 def _next_window_end(local: datetime, quiet: dict) -> datetime:
+    tz = local.tzinfo
+    if tz is None or local.utcoffset() is None:
+        end = time.fromisoformat(quiet["end"])
+        release = local.replace(hour=end.hour, minute=end.minute,
+                                second=end.second, microsecond=end.microsecond)
+        if release <= local:
+            release += timedelta(days=1)
+        return release
+    active_end = _containing_window_end(local, quiet)
+    if active_end is not None:
+        return active_end
     end = time.fromisoformat(quiet["end"])
-    release = local.replace(hour=end.hour, minute=end.minute, second=0,
-                            microsecond=0)
-    if release <= local:
-        release += timedelta(days=1)
-    return release
+    today = local.date()
+    now_utc = local.astimezone(timezone.utc)
+    candidates = []
+    for offset in (-1, 0, 1):
+        candidate = _first_instant_at_or_after(
+            today + timedelta(days=offset), end, tz)
+        if candidate.astimezone(timezone.utc) > now_utc:
+            candidates.append(candidate)
+    if candidates:
+        return min(candidates, key=lambda dt: dt.astimezone(timezone.utc))
+    return _first_instant_at_or_after(today + timedelta(days=2), end, tz)
 
 
 def plan_channels(*, urgency: str | None, safety_adjacent: bool,
