@@ -19,10 +19,10 @@ block is the mechanism). **The sentence above stands as history; the 824 and
 any other paid run remain held on his word.** (This event was first spliced
 into the MIDDLE of that sentence, severing the half that says the spend is
 his call — a door refused it, and both sibling homes had done it right.)
-SCOPE, disclosed: this runner grades `expect_model` + `route` + the declared
-abstention's own legs (violated, cause, and kind). **`corpus_harness.
-disagreements` carries THIRTEEN disagreement classes; this runner implements
-EIGHT.** The five it does not, enumerated rather than counted:
+SCOPE, disclosed: this runner grades `expect_model` + `constraints` + `route` +
+the declared abstention's own legs (violated, cause, and kind).
+**`corpus_harness.disagreements` carries FOURTEEN disagreement classes; this
+runner implements NINE.** The five it does not, enumerated rather than counted:
 
   · `degraded` mismatch — VERDICT-CHANGING. ⟢ NO LONGER REACHABLE
     2026-08-30 (THE STRIKE): the parenthetical here read "reachable today
