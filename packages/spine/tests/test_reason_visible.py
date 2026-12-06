@@ -209,6 +209,7 @@ function localConstants(component, names) {
   // Direct declarations only. Another declaration of the same name
   // anywhere in the component makes this spelling ambiguous.
   const constants = new Map()
+  if (!ts.isBlock(component.body)) return constants
   for (const statement of component.body.statements) {
     if (!ts.isVariableStatement(statement) || !(statement.declarationList.flags & ts.NodeFlags.Const)) continue
     for (const declaration of statement.declarationList.declarations) {
@@ -325,9 +326,44 @@ function collectAssignmentTargets(node, checker, out) {
   }
 }
 
+function staticStringValue(node) {
+  node = unwrapExpr(node)
+  if (!node) return null
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text
+  if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+    const left = staticStringValue(node.left)
+    const right = staticStringValue(node.right)
+    if (left !== null && right !== null) return left + right
+  }
+  return null
+}
+
+function propKeyName(nameNode) {
+  if (!nameNode) return null
+  if (ts.isIdentifier(nameNode)) return nameNode.text
+  if (ts.isStringLiteral(nameNode) || ts.isNoSubstitutionTemplateLiteral(nameNode)) return nameNode.text
+  if (ts.isComputedPropertyName(nameNode)) return staticStringValue(nameNode.expression)
+  return null
+}
+
+function rootIdentifierSymbol(node, symbolAt) {
+  node = unwrapExpr(node)
+  while (node && (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node))) {
+    node = unwrapExpr(node.expression)
+  }
+  return node && ts.isIdentifier(node) ? symbolAt(node) : null
+}
+
+function isTimerScheduleCall(node) {
+  node = unwrapExpr(node)
+  if (!node || !ts.isCallExpression(node)) return false
+  const callee = unwrapExpr(node.expression)
+  return ts.isIdentifier(callee) && (callee.text === 'setTimeout' || callee.text === 'setInterval')
+}
+
 function assignedSymbols(component, checker) {
   const assigned = new Set()
-  visit(component.body, node => {
+  const scan = node => {
     if (ts.isBinaryExpression(node) && isAssignmentOperator(node.operatorToken.kind)) {
       collectAssignmentTargets(node.left, checker, assigned)
     } else if ((ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node))
@@ -337,7 +373,9 @@ function assignedSymbols(component, checker) {
         && !ts.isVariableDeclarationList(node.initializer)) {
       collectAssignmentTargets(node.initializer, checker, assigned)
     }
-  })
+  }
+  for (const parameter of component.parameters) visit(parameter, scan)
+  visit(component.body, scan)
   return assigned
 }
 
@@ -351,9 +389,15 @@ function alwaysExits(stmt) {
   return false
 }
 
-const DISABLEABLE_TAGS = new Set([
-  'button', 'input', 'select', 'textarea', 'fieldset', 'optgroup', 'option',
-])
+const DISABLEABLE_TAGS = new Set(['button', 'input', 'select', 'textarea'])
+
+function isCreateElementCall(node) {
+  if (!ts.isCallExpression(node) || !node.arguments.length) return false
+  const callee = unwrapExpr(node.expression)
+  if (ts.isIdentifier(callee) && callee.text === 'createElement') return true
+  if (ts.isPropertyAccessExpression(callee) && callee.name.text === 'createElement') return true
+  return false
+}
 
 function jsxControls(component) {
   const controls = []
@@ -427,6 +471,50 @@ function jsxControls(component) {
         renderGuards: guards.slice(),
         inNestedFn,
       })
+    } else if (isCreateElementCall(node)) {
+      const tagArg = unwrapExpr(node.arguments[0])
+      const tagStr = staticStringValue(tagArg)
+      const isNative = tagStr !== null && /^[a-z]/.test(tagStr)
+      const tagText = tagStr ?? (tagArg ? tagArg.getText() : '<unknown>')
+      const attributes = new Map()
+      const allAttrExprs = []
+      const spreadExprs = []
+      const propsArg = node.arguments[1] ? unwrapExpr(node.arguments[1]) : null
+      if (propsArg && propsArg.kind !== ts.SyntaxKind.NullKeyword
+          && !(ts.isIdentifier(propsArg) && propsArg.text === 'undefined')) {
+        if (ts.isObjectLiteralExpression(propsArg)) {
+          for (const prop of propsArg.properties) {
+            if (ts.isSpreadAssignment(prop)) {
+              attributes.clear()
+              spreadExprs.push(prop.expression)
+            } else if (ts.isShorthandPropertyAssignment(prop)) {
+              attributes.set(prop.name.text, prop.name)
+              allAttrExprs.push([prop.name.text, prop])
+            } else if (ts.isPropertyAssignment(prop)) {
+              const key = propKeyName(prop.name)
+              if (key) {
+                attributes.set(key, prop.initializer)
+                allAttrExprs.push([key, prop.initializer])
+              } else {
+                spreadExprs.push(prop.initializer)
+              }
+            }
+          }
+        } else {
+          spreadExprs.push(propsArg)
+        }
+      }
+      controls.push({
+        node,
+        tag: tagArg,
+        tagText,
+        isNative,
+        attributes,
+        allAttrExprs,
+        spreadExprs,
+        renderGuards: guards.slice(),
+        inNestedFn,
+      })
     }
     ts.forEachChild(node, child => collect(child, guards, inNestedFn))
   }
@@ -472,9 +560,13 @@ function collectBindingSymbols(bindingName, symbolAt, out) {
   }
 }
 
+const MUTATING_METHODS = new Set(['push', 'unshift', 'splice', 'fill', 'add', 'set'])
+
 function localDefsAndCallables(component, symbolAt, checker) {
   const defs = new Map()
   const callableBodies = new Map()
+  const statePairs = []
+  const effectCalls = []
   const addDef = (sym, node) => {
     if (!sym || !node) return
     if (!defs.has(sym)) defs.set(sym, [])
@@ -489,6 +581,14 @@ function localDefsAndCallables(component, symbolAt, checker) {
       return unwrapCallback(expr.arguments[0])
     }
     return null
+  }
+  function isHookNamed(expr, hookNames) {
+    expr = unwrapExpr(expr)
+    if (!expr || !ts.isCallExpression(expr) || expr.questionDotToken) return false
+    const callee = unwrapExpr(expr.expression)
+    if (ts.isIdentifier(callee) && hookNames.includes(callee.text)) return true
+    if (ts.isPropertyAccessExpression(callee) && hookNames.includes(callee.name.text)) return true
+    return false
   }
   // Collect component-scope bindings (do not descend into nested functions
   // for declarations, so inner response locals like `const r = await fetch()`
@@ -509,6 +609,16 @@ function localDefsAndCallables(component, symbolAt, checker) {
         if (!defs.has(sym)) defs.set(sym, [])
         if (node.initializer) addDef(sym, node.initializer)
       }
+      if (ts.isArrayBindingPattern(node.name) && node.name.elements.length >= 2 && node.initializer
+          && isHookNamed(node.initializer, ['useState', 'useReducer', 'useDraft'])) {
+        const [valEl, setEl] = node.name.elements
+        if (valEl && ts.isBindingElement(valEl) && ts.isIdentifier(valEl.name)
+            && setEl && ts.isBindingElement(setEl) && ts.isIdentifier(setEl.name)) {
+          const valSym = symbolAt(valEl.name)
+          const setSym = symbolAt(setEl.name)
+          if (valSym && setSym) statePairs.push([valSym, setSym])
+        }
+      }
       if (ts.isIdentifier(node.name) && node.initializer) {
         const sym = symbolAt(node.name)
         const isConst = !!(node.parent && ts.isVariableDeclarationList(node.parent)
@@ -518,10 +628,17 @@ function localDefsAndCallables(component, symbolAt, checker) {
       }
       return
     }
+    if (ts.isCallExpression(node) && isHookNamed(node, ['useEffect', 'useLayoutEffect'])
+        && node.arguments.length >= 1) {
+      effectCalls.push(node)
+    }
     ts.forEachChild(node, collectDecls)
   }
   collectDecls(component.body)
-  // Also record assignments anywhere in the component body to component-scope symbols.
+  // Also record assignments (including property/element mutations like
+  // `commitRef.current = commit`, `box.go = commit`, `fns[0] = commit`) and
+  // mutating container calls (`fns.push(commit)`, `Object.assign(box, ...)`)
+  // anywhere in the component body to component-scope symbols.
   visit(component.body, node => {
     if (ts.isBinaryExpression(node) && isAssignmentOperator(node.operatorToken.kind)) {
       const targets = new Set()
@@ -529,13 +646,41 @@ function localDefsAndCallables(component, symbolAt, checker) {
       for (const sym of targets) {
         if (defs.has(sym)) addDef(sym, node.right)
       }
+      const lhs = unwrapExpr(node.left)
+      if (lhs && (ts.isPropertyAccessExpression(lhs) || ts.isElementAccessExpression(lhs))
+          && !isTimerScheduleCall(node.right)) {
+        const rootSym = rootIdentifierSymbol(lhs, symbolAt)
+        if (rootSym && defs.has(rootSym)) addDef(rootSym, node.right)
+      }
+    } else if (ts.isCallExpression(node) && node.arguments.length >= 1) {
+      const callee = unwrapExpr(node.expression)
+      if (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee)) {
+        const method = ts.isPropertyAccessExpression(callee)
+          ? callee.name.text : staticStringValue(callee.argumentExpression)
+        if (method && MUTATING_METHODS.has(method)) {
+          const rootSym = rootIdentifierSymbol(callee.expression, symbolAt)
+          if (rootSym && defs.has(rootSym)) {
+            for (const arg of node.arguments) addDef(rootSym, arg)
+          }
+        } else if (ts.isIdentifier(callee.expression)
+            && ((callee.expression.text === 'Object'
+                 && (method === 'assign' || method === 'defineProperty' || method === 'defineProperties'))
+                || (callee.expression.text === 'Reflect' && method === 'set'))
+            && node.arguments.length >= 2) {
+          const rootSym = rootIdentifierSymbol(node.arguments[0], symbolAt)
+          if (rootSym && defs.has(rootSym)) {
+            for (const arg of node.arguments.slice(1)) addDef(rootSym, arg)
+          }
+        }
+      }
     }
   })
-  return { defs, callableBodies }
+  return { defs, callableBodies, statePairs, effectCalls }
 }
 
 function booleanFalseLatches(component, names, symbolAt, assigned) {
   const latches = new Map()
+  if (!ts.isBlock(component.body)) return latches
   for (const stmt of component.body.statements) {
     if (!ts.isVariableStatement(stmt) || !(stmt.declarationList.flags & ts.NodeFlags.Const)) continue
     for (const decl of stmt.declarationList.declarations) {
@@ -567,6 +712,8 @@ function isValueIdentifierReference(node) {
   if (ts.isPropertyAssignment(parent) && parent.name === node) return false
   if (ts.isShorthandPropertyAssignment(parent) && parent.name === node) return false
   if (ts.isJsxAttribute(parent) && parent.name === node) return false
+  if ((ts.isJsxOpeningElement(parent) || ts.isJsxSelfClosingElement(parent)
+       || ts.isJsxClosingElement(parent)) && parent.tagName === node) return false
   if (ts.isTypeReferenceNode(parent) || ts.isTypeQueryNode(parent)) return false
   if ((ts.isVariableDeclaration(parent) || ts.isFunctionDeclaration(parent)
        || ts.isBindingElement(parent) || ts.isParameter(parent)
@@ -578,50 +725,116 @@ function isValueIdentifierReference(node) {
   return true
 }
 
-function isReasonObjectLiteral(node) {
-  if (!ts.isObjectLiteralExpression(node)) return false
-  for (const prop of node.properties) {
-    if (ts.isShorthandPropertyAssignment(prop) && prop.name.text === 'reason') return true
-    if (ts.isPropertyAssignment(prop)) {
-      if ((ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name)) && prop.name.text === 'reason') {
-        return true
-      }
+function containsReasonKey(node) {
+  let found = false
+  function walk(n) {
+    if (found || !n) return
+    if (staticStringValue(n) === 'reason') {
+      found = true
+      return
     }
+    ts.forEachChild(n, walk)
+  }
+  walk(node)
+  return found
+}
+
+function isReasonObjectLiteral(node) {
+  if (ts.isObjectLiteralExpression(node)) {
+    for (const prop of node.properties) {
+      if (ts.isShorthandPropertyAssignment(prop) && prop.name.text === 'reason') return true
+      if (ts.isPropertyAssignment(prop) && propKeyName(prop.name) === 'reason') return true
+    }
+    return false
+  }
+  if (ts.isCallExpression(node) && node.arguments.length >= 1) {
+    const callee = unwrapExpr(node.expression)
+    if ((ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee))
+        && ts.isIdentifier(callee.expression) && callee.expression.text === 'Object') {
+      const method = ts.isPropertyAccessExpression(callee)
+        ? callee.name.text : staticStringValue(callee.argumentExpression)
+      if (method === 'fromEntries' && containsReasonKey(node.arguments[0])) return true
+    }
+  }
+  return false
+}
+
+function isGlobalObject(node, symbolAt) {
+  node = unwrapExpr(node)
+  return node && ts.isIdentifier(node)
+    && (node.text === 'window' || node.text === 'globalThis' || node.text === 'self')
+    && !symbolAt(node)?.declarations?.length
+}
+
+function isNavigatorObject(node, symbolAt) {
+  node = unwrapExpr(node)
+  if (!node) return false
+  if (ts.isIdentifier(node) && node.text === 'navigator' && !symbolAt(node)?.declarations?.length) return true
+  if (ts.isPropertyAccessExpression(node) && node.name.text === 'navigator'
+      && isGlobalObject(node.expression, symbolAt)) return true
+  if (ts.isElementAccessExpression(node) && staticStringValue(node.argumentExpression) === 'navigator'
+      && isGlobalObject(node.expression, symbolAt)) return true
+  return false
+}
+
+function isNetworkFnRef(node, symbolAt) {
+  node = unwrapExpr(node)
+  if (!node) return false
+  if (ts.isIdentifier(node) && node.text === 'fetch' && !symbolAt(node)?.declarations?.length) return true
+  if (ts.isPropertyAccessExpression(node)) {
+    if (node.name.text === 'fetch' && isGlobalObject(node.expression, symbolAt)) return true
+    if (node.name.text === 'sendBeacon' && isNavigatorObject(node.expression, symbolAt)) return true
+    if ((node.name.text === 'call' || node.name.text === 'apply' || node.name.text === 'bind')
+        && isNetworkFnRef(node.expression, symbolAt)) return true
+  }
+  if (ts.isElementAccessExpression(node)) {
+    const key = staticStringValue(node.argumentExpression)
+    if (key === 'fetch' && isGlobalObject(node.expression, symbolAt)) return true
+    if (key === 'sendBeacon' && isNavigatorObject(node.expression, symbolAt)) return true
+    if ((key === 'call' || key === 'apply' || key === 'bind')
+        && isNetworkFnRef(node.expression, symbolAt)) return true
   }
   return false
 }
 
 function isDirectNetworkCall(node, symbolAt) {
   if (ts.isCallExpression(node)) {
-    const callee = unwrapExpr(node.expression)
-    if (ts.isIdentifier(callee) && callee.text === 'fetch' && !symbolAt(callee)?.declarations?.length) {
-      return true
-    }
-    if (ts.isPropertyAccessExpression(callee)) {
-      if (callee.name.text === 'fetch' && ts.isIdentifier(callee.expression)
-          && (callee.expression.text === 'window' || callee.expression.text === 'globalThis')) {
-        return true
-      }
-      if (callee.name.text === 'sendBeacon' && ts.isIdentifier(callee.expression)
-          && callee.expression.text === 'navigator') {
-        return true
-      }
-    }
+    if (isNetworkFnRef(node.expression, symbolAt)) return true
   }
   if (ts.isNewExpression(node)) {
     const callee = unwrapExpr(node.expression)
-    if (ts.isIdentifier(callee) && callee.text === 'XMLHttpRequest') return true
+    if (ts.isIdentifier(callee) && callee.text === 'XMLHttpRequest'
+        && !symbolAt(callee)?.declarations?.length) return true
+    if (ts.isPropertyAccessExpression(callee) && callee.name.text === 'XMLHttpRequest'
+        && isGlobalObject(callee.expression, symbolAt)) return true
+    if (ts.isElementAccessExpression(callee) && staticStringValue(callee.argumentExpression) === 'XMLHttpRequest'
+        && isGlobalObject(callee.expression, symbolAt)) return true
   }
   return false
 }
 
-function hasDirectCommitSink(node, symbolAt) {
+function hasDirectCommitSink(node, symbolAt, moduleHelpers = null, checker = null) {
   let found = false
   function walk(n) {
     if (found || !n) return
     if (isReasonObjectLiteral(n) || isDirectNetworkCall(n, symbolAt)) {
       found = true
       return
+    }
+    if (moduleHelpers && moduleHelpers.size) {
+      if (ts.isShorthandPropertyAssignment(n) && checker) {
+        const sym = checker.getShorthandAssignmentValueSymbol(n)
+        if (sym && moduleHelpers.has(sym)) {
+          found = true
+          return
+        }
+      } else if (ts.isIdentifier(n) && isValueIdentifierReference(n)) {
+        const sym = symbolAt(n)
+        if (sym && moduleHelpers.has(sym)) {
+          found = true
+          return
+        }
+      }
     }
     ts.forEachChild(n, walk)
   }
@@ -653,7 +866,8 @@ function referencesAnySymbol(node, symbols, checker, symbolAt) {
   return found
 }
 
-function computeReachingSymbols(defs, seedSymbols, includeDirectSinks, checker, symbolAt) {
+function computeReachingSymbols(defs, seedSymbols, includeDirectSinks, checker, symbolAt,
+                                moduleHelpers = null, statePairs = [], effectCalls = []) {
   const reaching = new Set(seedSymbols)
   let changed = true
   while (changed) {
@@ -661,11 +875,28 @@ function computeReachingSymbols(defs, seedSymbols, includeDirectSinks, checker, 
     for (const [sym, nodes] of defs) {
       if (reaching.has(sym)) continue
       for (const n of nodes) {
-        if ((includeDirectSinks && hasDirectCommitSink(n, symbolAt))
+        if ((includeDirectSinks && hasDirectCommitSink(n, symbolAt, moduleHelpers, checker))
             || referencesAnySymbol(n, reaching, checker, symbolAt)) {
           reaching.add(sym)
           changed = true
           break
+        }
+      }
+    }
+    for (const eff of effectCalls) {
+      const effFn = eff.arguments[0]
+      if (!effFn) continue
+      const effCommits = (includeDirectSinks && hasDirectCommitSink(effFn, symbolAt, moduleHelpers, checker))
+        || referencesAnySymbol(effFn, reaching, checker, symbolAt)
+      if (!effCommits) continue
+      const deps = eff.arguments[1]
+      for (const [valSym, setSym] of statePairs) {
+        if (reaching.has(setSym)) continue
+        const valSet = new Set([valSym])
+        if (referencesAnySymbol(effFn, valSet, checker, symbolAt)
+            || (deps && referencesAnySymbol(deps, valSet, checker, symbolAt))) {
+          reaching.add(setSym)
+          changed = true
         }
       }
     }
@@ -704,13 +935,14 @@ function directArmTree(control, evalCond, resolvePositiveLatch = null) {
   return conjoin([...guards, enabled])
 }
 
-function exprInControl(node, controls) {
+function isEventHandlerAttr(name) {
+  return /^on[A-Z]/.test(name)
+}
+
+function exprInEventAttrOfControl(node, controls) {
   for (const control of controls) {
-    for (const [, expr] of control.allAttrExprs) {
-      if (node.pos >= expr.pos && node.end <= expr.end) return control
-    }
-    for (const expr of control.spreadExprs) {
-      if (node.pos >= expr.pos && node.end <= expr.end) return control
+    for (const [attrName, expr] of control.allAttrExprs) {
+      if (isEventHandlerAttr(attrName) && node.pos >= expr.pos && node.end <= expr.end) return control
     }
   }
   return null
@@ -801,7 +1033,7 @@ function computeLatchTree(setterSym, comp, evalCond, evalDirectArm, checker, sym
 
     let callerTree = ['atom', 'true', null]
     if (fn && fn !== comp.node) {
-      const directControl = exprInControl(fn, comp.controls)
+      const directControl = exprInEventAttrOfControl(fn, comp.controls)
       if (directControl) {
         callerTree = evalDirectArm(directControl)
       } else {
@@ -815,8 +1047,8 @@ function computeLatchTree(setterSym, comp, evalCond, evalDirectArm, checker, sym
           const reachingFn = computeReachingSymbols(comp.defs, new Set([fnSym]), false, checker, symbolAt)
           const callerControls = []
           for (const control of comp.controls) {
-            const reaches = control.allAttrExprs.some(([, e]) => referencesAnySymbol(e, reachingFn, checker, symbolAt))
-              || control.spreadExprs.some(e => referencesAnySymbol(e, reachingFn, checker, symbolAt))
+            const reaches = control.allAttrExprs.some(
+              ([attrName, e]) => isEventHandlerAttr(attrName) && referencesAnySymbol(e, reachingFn, checker, symbolAt))
             if (reaches) callerControls.push(evalDirectArm(control))
           }
           let nonControlUse = false
@@ -825,7 +1057,7 @@ function computeLatchTree(setterSym, comp, evalCond, evalDirectArm, checker, sym
             if (!ts.isIdentifier(n) || !isValueIdentifierReference(n)) return
             const s = symbolAt(n)
             if (!s || !reachingFn.has(s)) return
-            if (exprInControl(n, comp.controls)) return
+            if (exprInEventAttrOfControl(n, comp.controls)) return
             let cur = n.parent
             let insideDef = false
             while (cur && cur !== comp.node) {
@@ -852,13 +1084,22 @@ function computeLatchTree(setterSym, comp, evalCond, evalDirectArm, checker, sym
   return disjoin(callTrees)
 }
 
-function handlerCommitGuard(exprs, committing, seedSymbols, callableBodies, includeDirectSinks, evalCond, checker, symbolAt) {
+function handlerCommitGuard(exprs, committing, seedSymbols, callableBodies, includeDirectSinks,
+                            evalCond, checker, symbolAt, moduleHelpers = null) {
   const paths = []
   function walk(node, guards, visited) {
     if (!node) return
     if (includeDirectSinks && (isReasonObjectLiteral(node) || isDirectNetworkCall(node, symbolAt))) {
       paths.push(conjoin(evalGuards(guards, evalCond)))
       return
+    }
+    if (includeDirectSinks && moduleHelpers && moduleHelpers.size
+        && ts.isIdentifier(node) && isValueIdentifierReference(node)) {
+      const sym = symbolAt(node)
+      if (sym && moduleHelpers.has(sym)) {
+        paths.push(conjoin(evalGuards(guards, evalCond)))
+        return
+      }
     }
     if (ts.isBlock(node)) {
       const blockGuards = guards.slice()
@@ -971,17 +1212,23 @@ function panelArming(filename, text) {
     && namedImport(node, symbolAt, './reason', 'hasVisibleCharacter')
   const components = new Map()
   const childComponents = new Map()
+  const moduleDefs = new Map()
+  function addModuleDef(sym, node) {
+    if (!sym || !node) return
+    if (!moduleDefs.has(sym)) moduleDefs.set(sym, [])
+    moduleDefs.get(sym).push(node)
+  }
   function component(name, node, stable = true) {
-    if (!node.body || !ts.isBlock(node.body)) return
+    if (!node.body) return
     const names = localNames(node)
     const assigned = assignedSymbols(node, checker)
     const controls = jsxControls(node)
     const { props, propsByName, hasRest } = parameterProps(node, names, symbolAt, assigned)
-    const { defs, callableBodies } = localDefsAndCallables(node, symbolAt, checker)
+    const { defs, callableBodies, statePairs, effectCalls } = localDefsAndCallables(node, symbolAt, checker)
     const latches = booleanFalseLatches(node, names, symbolAt, assigned)
     const info = {
       node, name: name?.text ?? '<default function>', names, assigned,
-      controls, props, propsByName, hasRest, defs, callableBodies, latches,
+      controls, props, propsByName, hasRest, defs, callableBodies, statePairs, effectCalls, latches,
     }
     components.set(node, info)
     const symbol = name && symbolAt(name)
@@ -990,9 +1237,11 @@ function panelArming(filename, text) {
   for (const statement of source.statements) {
     if (ts.isFunctionDeclaration(statement)) {
       component(statement.name, statement)
+      if (statement.name && statement.body) addModuleDef(symbolAt(statement.name), statement.body)
     } else if (ts.isVariableStatement(statement)) {
       for (const declaration of statement.declarationList.declarations) {
         if (!ts.isIdentifier(declaration.name) || !declaration.initializer) continue
+        addModuleDef(symbolAt(declaration.name), declaration.initializer)
         let value = declaration.initializer
         if (ts.isCallExpression(value) && !value.questionDotToken
             && value.arguments.length && reactMemo(value.expression, symbolAt)) {
@@ -1000,6 +1249,41 @@ function panelArming(filename, text) {
         }
         if (ts.isArrowFunction(value) || ts.isFunctionExpression(value)) {
           component(declaration.name, value, !!(statement.declarationList.flags & ts.NodeFlags.Const))
+        }
+      }
+    }
+  }
+  // Module-level helper functions/values (excluding JSX-rendering components
+  // that are analyzed via `childComponents`) that transitively reach a direct
+  // network call or `{ reason }` payload.
+  const helperDefs = new Map()
+  for (const [sym, nodes] of moduleDefs) {
+    const child = childComponents.get(sym)
+    if (child && child.controls.length) continue
+    helperDefs.set(sym, nodes)
+  }
+  const moduleCommitHelpers = computeReachingSymbols(helperDefs, new Set(), true, checker, symbolAt)
+
+  // Same-file child components that transitively reach a direct commit sink
+  // (e.g. `<QuickSubmit route={route} reason={reason} />` calling `fetch`).
+  const componentsWithDirectSinks = new Set()
+  for (const child of childComponents.values()) {
+    if (hasDirectCommitSink(child.node.body, symbolAt, moduleCommitHelpers, checker)) {
+      componentsWithDirectSinks.add(child)
+    }
+  }
+  let sinkChanged = true
+  while (sinkChanged) {
+    sinkChanged = false
+    for (const child of childComponents.values()) {
+      if (componentsWithDirectSinks.has(child)) continue
+      for (const control of child.controls) {
+        if (control.isNative || !control.tag || !ts.isIdentifier(control.tag)) continue
+        const target = childComponents.get(symbolAt(control.tag))
+        if (target && componentsWithDirectSinks.has(target)) {
+          componentsWithDirectSinks.add(child)
+          sinkChanged = true
+          break
         }
       }
     }
@@ -1050,8 +1334,26 @@ function panelArming(filename, text) {
 
     function collectCommittingEdges(targetComp, seedSymbols, includeDirectSinks, scope, parentGuards, prefix, visitedChildren) {
       const evalCond = expr => condition(expr, scope)
-      const committing = computeReachingSymbols(targetComp.defs, seedSymbols, includeDirectSinks, checker, symbolAt)
-      const exprCommits = expr => (includeDirectSinks && hasDirectCommitSink(expr, symbolAt))
+      const effectiveSeeds = new Set(seedSymbols)
+      // Any prop callback already invoked with a commit sink in this component
+      // (such as `act(..., { reason }, ...)` in RecordRequests) is itself a commit sink.
+      if (includeDirectSinks && targetComp.props.size) {
+        visit(targetComp.node.body, n => {
+          if (!ts.isCallExpression(n)) return
+          const callee = unwrapExpr(n.expression)
+          if (!ts.isIdentifier(callee)) return
+          const sym = symbolAt(callee)
+          if (!sym || !targetComp.props.has(sym)) return
+          if (n.arguments.some(arg => hasDirectCommitSink(arg, symbolAt, moduleCommitHelpers, checker))) {
+            effectiveSeeds.add(sym)
+          }
+        })
+      }
+      const committing = computeReachingSymbols(
+        targetComp.defs, effectiveSeeds, includeDirectSinks, checker, symbolAt,
+        moduleCommitHelpers, targetComp.statePairs, targetComp.effectCalls,
+      )
+      const exprCommits = expr => (includeDirectSinks && hasDirectCommitSink(expr, symbolAt, moduleCommitHelpers, checker))
         || referencesAnySymbol(expr, committing, checker, symbolAt)
 
       const resolvingLatches = new Set()
@@ -1081,7 +1383,14 @@ function panelArming(filename, text) {
       for (const control of targetComp.controls) {
         const committingAttrs = control.allAttrExprs.filter(([, expr]) => exprCommits(expr))
         const committingSpreads = control.spreadExprs.filter(expr => exprCommits(expr))
-        if (!committingAttrs.length && !committingSpreads.length) continue
+        const tagSym = !control.isNative && control.tag && ts.isIdentifier(control.tag)
+          ? symbolAt(control.tag) : null
+        const child = tagSym ? childComponents.get(tagSym) : null
+        const childHasDirectSinks = !!(
+          (child && componentsWithDirectSinks.has(child))
+          || (tagSym && moduleCommitHelpers.has(tagSym))
+        )
+        if (!committingAttrs.length && !committingSpreads.length && !childHasDirectSinks) continue
 
         if (control.isNative) {
           const disabledExpr = DISABLEABLE_TAGS.has(control.tagText) ? control.attributes.get('disabled') : null
@@ -1097,8 +1406,8 @@ function panelArming(filename, text) {
             const latched = parentGuards.length ? conjoin([...parentGuards, latchedBase]) : latchedBase
             const commitExprs = [...committingAttrs.map(([, e]) => e), ...committingSpreads]
             const handler = handlerCommitGuard(
-              commitExprs, committing, seedSymbols, targetComp.callableBodies,
-              includeDirectSinks, evalCond, checker, symbolAt,
+              commitExprs, committing, effectiveSeeds, targetComp.callableBodies,
+              includeDirectSinks, evalCond, checker, symbolAt, moduleCommitHelpers,
             )
             edges.push([label, direct, latched, handler])
           } else {
@@ -1107,7 +1416,6 @@ function panelArming(filename, text) {
           continue
         }
 
-        const child = ts.isIdentifier(control.tag) ? childComponents.get(symbolAt(control.tag)) : null
         if (!child || visitedChildren.has(child) || committingSpreads.length || child.hasRest) {
           edges.push([`${prefix}<${control.tagText}> (unreadable component)`, ['atom', control.tagText, null], null, null])
           continue
@@ -1142,7 +1450,7 @@ function panelArming(filename, text) {
         const nextVisited = new Set(visitedChildren)
         nextVisited.add(child)
         collectCommittingEdges(
-          child, childSeeds, false, childScope, nextParentGuards,
+          child, childSeeds, true, childScope, nextParentGuards,
           `${prefix}${control.tagText} `, nextVisited,
         )
       }
@@ -1581,6 +1889,18 @@ class ConsoleGateParser(unittest.TestCase):
                     ("  { ready, label, small, weightId, onCommit, children }:\n",
                      "  { ready = true, label, small, weightId, onCommit, children }:\n"),
                 )
+        with self.subTest("sibling parameter initializer reassigning ready (P1 #1)"):
+            with self.assertRaisesRegex(AssertionError, "PassAct.*is NOT gated"):
+                self.check_edits(
+                    "RecordRequests.tsx",
+                    ("  { ready, label, small, weight, records, named, onCommit }:\n",
+                     "  { ready, label, small, weight, records = (ready = true, undefined), named, onCommit }:\n"),
+                )
+        with self.subTest("postfix/prefix increment on hold prop (M10)"):
+            for op in ("  let n = ready as unknown as number; void n; (ready as unknown as number)++\n",
+                       "  ++(ready as unknown as number)\n"):
+                with self.assertRaisesRegex(AssertionError, "ReleaseAct.*is NOT gated"):
+                    self.check_edits("Holds.tsx", (anchor, op + anchor))
         with self.subTest("positive control: unrelated local assignment still passes"):
             self.check_edits("Holds.tsx", (anchor, "  let count = 0\n  count += 1\n  void count\n" + anchor))
 
@@ -1611,6 +1931,9 @@ class ConsoleGateParser(unittest.TestCase):
             "non-disableable div with fake disabled": (
                 '        <div role="button" disabled={!ready} onClick={commit}>Now</div>\n'
             ),
+            "non-disableable fieldset with fake disabled (P1 #2)": (
+                '        <fieldset disabled={!ready} onClick={commit}><legend>Now</legend></fieldset>\n'
+            ),
             "ungated button calling start despite handler guard": (
                 '        <button type="button" disabled={sending} onClick={start}>Now</button>\n'
             ),
@@ -1620,11 +1943,28 @@ class ConsoleGateParser(unittest.TestCase):
             "unknown custom component receiving commit": (
                 '        <UnknownButton onClick={commit} />\n'
             ),
+            "window bracket fetch without reason key (P1 #5c)": (
+                '        <button type="button" onClick={() => window["fetch"](route, { method: "POST" })}>Now</button>\n'
+            ),
+            "navigator.sendBeacon without reason key (M13)": (
+                '        <button type="button" onClick={() => navigator.sendBeacon(route, reason)}>Now</button>\n'
+            ),
+            "React.createElement carrying commit (P1 #5c)": (
+                '        {React.createElement("button", { type: "button", disabled: sending, onClick: commit }, "Now")}\n'
+            ),
         }
         for name, extra in ungated_controls.items():
             with self.subTest(name):
                 with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
                     self.check_edits("Quarantine.tsx", (anchor, anchor + extra))
+
+        with self.subTest("trailing spread after disabled={!ready} clears disabled gate (M3)"):
+            with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                self.check_edits(
+                    "Quarantine.tsx",
+                    ("          disabled={!ready}\n",
+                     "          disabled={!ready}\n          {...{ className: 'override' }}\n"),
+                )
 
         with self.subTest("input onKeyDown committing without gate"):
             self.check_edits("Quarantine.tsx")
@@ -1729,6 +2069,179 @@ class ConsoleGateParser(unittest.TestCase):
                     "Quarantine.tsx",
                     (gate, gate + trick),
                     (anchor, anchor + '        <button type="button" disabled={blocked} onClick={commit}>Trick</button>\n'),
+                )
+
+    def test_container_mutations_direct_child_sinks_effects_helpers_and_latch_hardening(self):
+        q_gate = "  const ready = hasVisibleCharacter(reason) && !sending\n"
+        q_anchor = (
+            '          <span className="holdring" data-safety-motion aria-hidden="true" />\n'
+            '        </button>\n'
+        )
+        # P1 #3: property/element mutations and container methods in acts and HoldToSign
+        container_cases = {
+            "useRef.current = commit": (
+                "  const commitRef = useRef<(() => Promise<void>) | null>(null)\n"
+                "  commitRef.current = commit\n",
+                '        <button type="button" disabled={sending} onClick={() => { void commitRef.current?.() }}>Ref</button>\n',
+            ),
+            "box.go = commit": (
+                "  const box: { go?: () => Promise<void> } = {}\n"
+                "  box.go = commit\n",
+                '        <button type="button" disabled={sending} onClick={() => { void box.go?.() }}>Box</button>\n',
+            ),
+            "fns[0] = commit": (
+                "  const fns: Array<() => Promise<void>> = []\n"
+                "  fns[0] = commit\n",
+                '        <button type="button" disabled={sending} onClick={() => { void fns[0]?.() }}>Idx</button>\n',
+            ),
+            "fns.push(commit)": (
+                "  const fns: Array<() => Promise<void>> = []\n"
+                "  fns.push(commit)\n",
+                '        <button type="button" disabled={sending} onClick={() => { void fns[0]?.() }}>Push</button>\n',
+            ),
+            "Object.assign(box, { go: commit })": (
+                "  const box: { go?: () => Promise<void> } = {}\n"
+                "  Object.assign(box, { go: commit })\n",
+                '        <button type="button" disabled={sending} onClick={() => { void box.go?.() }}>Assign</button>\n',
+            ),
+        }
+        for name, (setup, btn) in container_cases.items():
+            with self.subTest(f"Quarantine {name}"):
+                with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                    self.check_edits("Quarantine.tsx", (q_gate, q_gate + setup), (q_anchor, q_anchor + btn))
+
+        with self.subTest("HoldToSign useRef.current = onCommit (P1 #3)"):
+            h_anchor = (
+                '        <span className="holdring" data-safety-motion aria-hidden="true" />\n'
+                '      </button>\n'
+            )
+            with self.assertRaisesRegex(AssertionError, "ReleaseAct.*is NOT gated"):
+                self.check_edits(
+                    "Holds.tsx",
+                    ("  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)\n",
+                     "  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)\n"
+                     "  const ref = useRef<(() => void) | null>(null)\n"
+                     "  ref.current = onCommit\n"),
+                    (h_anchor, h_anchor + '      <button type="button" onClick={() => ref.current?.()}>Skip</button>\n'),
+                )
+
+        # P1 #4: same-file child component with direct commit sink + direct fetch in HoldToSign
+        with self.subTest("same-file QuickSubmit child with direct fetch (P1 #4)"):
+            quick = (
+                "function QuickSubmit({ route, reason }: { route: string; reason: string }) {\n"
+                "  return (\n"
+                "    <button type=\"button\" onClick={() => fetch(route, { method: 'POST', "
+                "body: JSON.stringify({ reason }) })}>Quick</button>\n"
+                "  )\n"
+                "}\n\n"
+            )
+            with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                self.check_edits(
+                    "Quarantine.tsx",
+                    ("function ReadmitAct(\n", quick + "function ReadmitAct(\n"),
+                    (q_anchor, q_anchor + "        <QuickSubmit route={route} reason={reason} />\n"),
+                )
+
+        with self.subTest("direct fetch inside HoldToSign (P1 #4)"):
+            h_anchor = (
+                '        <span className="holdring" data-safety-motion aria-hidden="true" />\n'
+                '      </button>\n'
+            )
+            with self.assertRaisesRegex(AssertionError, "ReleaseAct.*is NOT gated"):
+                self.check_edits(
+                    "Holds.tsx",
+                    (h_anchor, h_anchor
+                     + '      <button type="button" onClick={() => fetch("/api/bypass", { method: "POST" })}>Direct</button>\n'),
+                )
+
+        # P1 #5a: useState + useEffect commit trigger
+        with self.subTest("useState + useEffect commit trigger (P1 #5a)"):
+            effect_trigger = (
+                "  const [armed, setArmed] = useState(false)\n"
+                "  useEffect(() => { if (armed) void commit() }, [armed])\n"
+            )
+            with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                self.check_edits(
+                    "Quarantine.tsx",
+                    (q_gate, q_gate + effect_trigger),
+                    (q_anchor, q_anchor + '        <button type="button" disabled={sending} onClick={() => setArmed(true)}>Via effect</button>\n'),
+                )
+
+        # P1 #5b: module-level helper reaching fetch
+        with self.subTest("module-level helper postReason (P1 #5b)"):
+            helper = (
+                "function postReason(url: string, text: string) {\n"
+                "  return fetch(url, { method: 'POST', body: JSON.stringify({ text }) })\n"
+                "}\n\n"
+            )
+            with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                self.check_edits(
+                    "Quarantine.tsx",
+                    ("function ReadmitAct(\n", helper + "function ReadmitAct(\n"),
+                    (q_anchor, q_anchor + '        <button type="button" disabled={sending} onClick={() => { void postReason(route, reason) }}>Helper</button>\n'),
+                )
+
+        # P1 #5c: computed ['reason'] key on prop callback act()
+        with self.subTest("computed ['reason'] key via act() in PassAct (P1 #5c)"):
+            rr_anchor = "      onCommit={() => act(\n        `/api/console/record-requests/${r.request_id}/pass`,\n        { reason }, `Request ${r.reference} passed to the backup.`, answer)} /></div>"
+            extra = (
+                "\n    <button type=\"button\" onClick={() => { void act("
+                "`/api/console/record-requests/${r.request_id}/pass`, "
+                "{ ['reason']: reason }, 'passed', answer) }}>Direct</button></div>"
+            )
+            with self.assertRaisesRegex(AssertionError, "PassAct.*is NOT gated"):
+                self.check_edits("RecordRequests.tsx", (rr_anchor, rr_anchor[:-len("</div>")] + extra))
+
+        # P2 #6: ref callback on disabled hold button opening confirm latch
+        with self.subTest("ref callback on disabled button cannot be credited as gated opener (P2 #6)"):
+            with self.assertRaisesRegex(AssertionError, "PassAct.*is NOT gated"):
+                self.check_edits(
+                    "RecordRequests.tsx",
+                    ("    <button type=\"button\" ref={control} id={named.act}\n",
+                     "    <button type=\"button\" ref={(el) => { control.current = el; if (el) setConfirming(true) }} id={named.act}\n"),
+                )
+
+        # M8: negated latch guard {!confirming && <button onClick={commit}>}
+        with self.subTest("negated latch guard {!latch && ...} is refused (M8)"):
+            latch_setup = (
+                "  const [opened, setOpened] = useState(false)\n"
+                "  function open() { if (!ready) return; setOpened(true) }\n"
+                "  void open\n"
+            )
+            with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                self.check_edits(
+                    "Quarantine.tsx",
+                    (q_gate, q_gate + latch_setup),
+                    (q_anchor, q_anchor + '        {!opened && <button type="button" onClick={commit}>Negated latch</button>}\n'),
+                )
+
+        # M9: child component with rest parameter
+        with self.subTest("hold component with ...rest parameter is refused (M9)"):
+            with self.assertRaisesRegex(AssertionError, "ReleaseAct.*is NOT gated"):
+                self.check_edits(
+                    "Holds.tsx",
+                    ("  { ready, label, small, weightId, onCommit, children }:\n",
+                     "  { ready, label, small, weightId, onCommit, ...rest }:\n"),
+                    ("      {children}\n", "      {rest.children}\n"),
+                )
+
+        # M11: nonControlUse of openStep (useEffect calling openStep when openStep lacks ready guard)
+        with self.subTest("useEffect calling ungated openStep fails nonControlUse (M11)"):
+            with self.assertRaisesRegex(AssertionError, "PassAct.*is NOT gated"):
+                self.check_edits(
+                    "RecordRequests.tsx",
+                    ("  function openStep() {\n    if (!ready || confirming || inFlight.current) return\n    setConfirming(true)\n  }\n",
+                     "  function openStep() {\n    if (confirming || inFlight.current) return\n    setConfirming(true)\n  }\n"
+                     "  useEffect(() => { openStep() }, [])\n"),
+                )
+
+        # M12: escaped latch setter (const leak = setConfirming)
+        with self.subTest("escaped latch setter fails computeLatchTree (M12)"):
+            with self.assertRaisesRegex(AssertionError, "PassAct.*is NOT gated"):
+                self.check_edits(
+                    "RecordRequests.tsx",
+                    ("  const [confirming, setConfirming] = useState(false)\n",
+                     "  const [confirming, setConfirming] = useState(false)\n  const leak = setConfirming\n  void leak\n"),
                 )
 
 
