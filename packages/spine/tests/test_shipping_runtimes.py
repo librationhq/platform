@@ -30,6 +30,7 @@ class ShippingRuntimes(unittest.TestCase):
         for step in job_dict.get("steps") or []:
             uses = step.get("uses") if isinstance(step, dict) else None
             if isinstance(uses, str) and uses.startswith(prefix):
+                self.assertNotIn("if", step, f"{job} setup-{image} step must not be conditional")
                 with_map = step.get("with") if isinstance(step.get("with"), dict) else {}
                 version = with_map.get(f"{image}-version")
                 self.assertIsNotNone(version, f"{job} must set {image}-version")
@@ -92,15 +93,33 @@ class ShippingRuntimes(unittest.TestCase):
         self._assert_workflow_runtimes(pre)
         self._assert_workflow_runtimes(post)
 
+        def mutate_suite(text, old, new):
+            head, sep, tail = text.partition("\n  suite:\n")
+            self.assertTrue(sep and old in tail, f"suite target missing: {old!r}")
+            return head + sep + tail.replace(old, new, 1)
+
         for label, bad in (
-            ("no_node_without_db_only", pre.replace(node_block, "", 1)),
-            ("node_with_db_only", pre.replace(run_plain, run_db, 1)),
-            ("extra_step", post.replace("      - name: Pull the test", "      - name: Extra\n        run: npm ci\n      - name: Pull the test", 1)),
-            ("step_shell_override", post.replace(run_db, "        shell: node {0}\n" + run_db, 1)),
-            ("step_if_false", post.replace("      - name: One job of the suite\n", "      - name: One job of the suite\n        if: false\n", 1)),
-            ("job_defaults", post.replace("    runs-on: ubuntu-latest\n    timeout-minutes: 30\n",
-                                          "    runs-on: ubuntu-latest\n    timeout-minutes: 30\n    defaults:\n      run:\n        shell: sh\n", 1)),
-            ("redir_spoof", post.replace(run_db, run_plain.rstrip("\n") + " > --database-only\n", 1)),
+            ("no_node_without_db_only", mutate_suite(pre, node_block, "")),
+            ("node_with_db_only", mutate_suite(pre, run_plain, run_db)),
+            ("extra_step", mutate_suite(post, "      - name: Pull the test", "      - name: Extra\n        run: npm ci\n      - name: Pull the test")),
+            ("step_shell_override", mutate_suite(post, run_db, "        shell: node {0}\n" + run_db)),
+            ("step_if_false", mutate_suite(post, "      - name: One job of the suite\n", "      - name: One job of the suite\n        if: false\n")),
+            ("job_defaults", mutate_suite(post, "    runs-on: ubuntu-latest\n    timeout-minutes: 30\n",
+                                          "    runs-on: ubuntu-latest\n    timeout-minutes: 30\n    defaults:\n      run:\n        shell: sh\n")),
+            ("redir_spoof", mutate_suite(post, run_db, run_plain.rstrip("\n") + " > --database-only\n")),
+            ("top_env_bash_env", post.replace("env:\n  ROAD_MODE: NO-QUEUE\n", "env:\n  ROAD_MODE: NO-QUEUE\n  BASH_ENV: /tmp/x\n", 1)),
+            ("job_if_false", mutate_suite(post, "    if: needs.tier.outputs.run_suite == 'true'\n", "    if: false\n")),
+            ("legacy_setup_node_if_false", mutate_suite(
+                pre,
+                "      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0\n",
+                "      - if: false\n        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0\n")),
+            ("fast_setup_node_if_false", pre.replace(
+                "      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0\n        with:\n          node-version: \"26\"\n      - name: Install the console syntax toolchain\n        run: npm ci\n        working-directory: tree/web\n",
+                "      - if: false\n        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0\n        with:\n          node-version: \"26\"\n      - name: Install the console syntax toolchain\n        run: npm ci\n        working-directory: tree/web\n", 1)),
+            ("checkout_extra_with", mutate_suite(
+                post,
+                "          persist-credentials: false\n      - uses: actions/setup-python@",
+                "          persist-credentials: false\n          ref: evil\n      - uses: actions/setup-python@")),
         ):
             with self.subTest(label=label), self.assertRaises(AssertionError):
                 self._assert_workflow_runtimes(bad)

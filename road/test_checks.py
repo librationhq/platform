@@ -262,8 +262,13 @@ class Suite(Tmp):
                 self.assertRaises(SystemExit, suite.main, bad_argv)
 
         # Runtime Node/npm refusal inside `suite.py run --database-only` workers:
-        # normal Python subprocess passes, while bare `node`, absolute node path, and `os.system("node -v")` all fail loudly.
-        real_node = shutil.which("node") or "/usr/bin/node"
+        # normal Python subprocess passes, while bare `node`, absolute node path, wrappers, and env/flag bypasses all fail loudly.
+        real_node = shutil.which("node")
+        if not real_node:
+            real_node = put(self.dir, "fake_bin/node", "#!/bin/sh\necho fake-node\n")
+            os.chmod(real_node, 0o755)
+        real_node_js = json.dumps(real_node)
+        real_node_dir = os.path.dirname(real_node)
         real_weights, suite.WEIGHTS = suite.WEIGHTS, put(self.dir, "w_db.tsv", "")
         self.addCleanup(setattr, suite, "WEIGHTS", real_weights)
 
@@ -284,12 +289,24 @@ class Suite(Tmp):
             ("os_system", "os.system('node -v')"),
             ("shell_node", "subprocess.run('node -v', shell=True, check=True)"),
             ("env_node", "subprocess.run(['env', 'node', '-v'], check=True)"),
+            ("env_split_node", f"subprocess.run(['env', '-S', '{real_node} -v'], check=True)"),
+            ("env_py_flag_I", "subprocess.run(['env', sys.executable, '-I', '-c', 'pass'], check=True)"),
+            ("find_exec_node", f"subprocess.run(['find', '.', '-maxdepth', '0', '-exec', {real_node!r}, '-v', ';'], check=True)"),
+            ("py_flag_I", f"subprocess.run([sys.executable, '-I', '-c', 'import subprocess; subprocess.run([{real_node_js}, \"-v\"], check=True)'], check=True)"),
+            ("py_flag_S", f"subprocess.run([sys.executable, '-S', '-c', 'import subprocess; subprocess.run([{real_node_js}, \"-v\"], check=True)'], check=True)"),
+            ("py_flag_E", f"subprocess.run([sys.executable, '-E', '-c', 'import subprocess; subprocess.run([{real_node_js}, \"-v\"], check=True)'], check=True)"),
+            ("py_flag_uE", f"subprocess.run([sys.executable, '-uE', '-c', 'import subprocess; subprocess.run([{real_node_js}, \"-v\"], check=True)'], check=True)"),
+            ("py_env_strip_path", f"subprocess.run([sys.executable, '-c', 'import subprocess; subprocess.run([\"node\", \"-v\"], check=True)'], env={{'PATH': {real_node_dir!r}}}, check=True)"),
+            ("py_env_prepend_real_node", f"subprocess.run([sys.executable, '-c', 'import subprocess; subprocess.run([\"node\", \"-v\"], check=True)'], env={{'PATH': {real_node_dir!r} + os.pathsep + os.environ['PATH']}}, check=True)"),
+            ("py_env_no_pypath_abs_node", f"subprocess.run([sys.executable, '-c', 'import subprocess; subprocess.run([{real_node_js}, \"-v\"], check=True)'], env={{'PATH': os.environ['PATH']}}, check=True)"),
+            ("posix_spawn_no_pypath", "os.posix_spawn(sys.executable, [sys.executable, '-c', 'pass'], {'PATH': os.environ['PATH']})"),
+            ("sh_env_strip_path", f"subprocess.run(['sh', '-c', 'echo hi'], env={{'PATH': {real_node_dir!r}}}, check=True)"),
         ):
             with self.subTest(label=label):
                 bad_tree = self.make(
                     db_util="",
                     test_ok=(
-                        "import os, subprocess, unittest\nfrom packages.spine.tests import db_util\n"
+                        "import os, subprocess, sys, unittest\nfrom packages.spine.tests import db_util\n"
                         f"class T(unittest.TestCase):\n    def test_x(self): {body}\n"
                     ),
                 )
@@ -297,6 +314,22 @@ class Suite(Tmp):
                     code = suite.cmd_run(bad_tree, "1/1", workers=1, db_only=True)
                 self.assertEqual(code, 1, out.getvalue())
                 self.assertIn("Node/npm is forbidden", out.getvalue())
+
+        # Positive control: clean child Python with `env={'PATH': os.environ['PATH']}` (no PYTHONPATH)
+        # and shell with custom non-Node dir prepended to PATH must still PASS.
+        compat_tree = self.make(
+            db_util="",
+            test_ok=(
+                "import os, subprocess, sys, tempfile, unittest\nfrom packages.spine.tests import db_util\n"
+                "class T(unittest.TestCase):\n"
+                "    def test_clean_child_env(self):\n"
+                "        subprocess.run([sys.executable, '-c', 'print(1)'], env={'PATH': os.environ['PATH']}, check=True)\n"
+                "        with tempfile.TemporaryDirectory() as d:\n"
+                "            subprocess.run(['sh', '-c', 'true'], env={'PATH': d + os.pathsep + os.environ['PATH']}, check=True)\n"
+            ),
+        )
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(suite.cmd_run(compat_tree, "1/1", workers=1, db_only=True), 0, out.getvalue())
 
 
 class Scan(Tmp):
@@ -2581,12 +2614,22 @@ def suite_is_database_only(text, *, python_version=None):
     tree = load_workflow(text)
     if "defaults" in tree:
         raise AssertionError("workflow must not define top-level `defaults:`")
+    top_env = tree.get("env")
+    if top_env is not None and (not isinstance(top_env, dict) or not (set(top_env) <= {"ROAD_MODE"})):
+        raise AssertionError(f"workflow top-level env must contain only ROAD_MODE: {top_env!r}")
     suite_job = (tree.get("jobs") or {}).get("suite")
     if not isinstance(suite_job, dict):
         raise AssertionError("workflow has no `suite` job")
+    if suite_job.get("if") != "needs.tier.outputs.run_suite == 'true'":
+        raise AssertionError(f"jobs.suite must keep its tier gate if:, got {suite_job.get('if')!r}")
     steps_list = suite_job.get("steps")
     if not isinstance(steps_list, list) or not all(isinstance(s, dict) for s in steps_list):
         raise AssertionError("jobs.suite.steps must be a sequence of mappings")
+    for s in steps_list:
+        uses = s.get("uses")
+        if isinstance(uses, str) and (uses.startswith("actions/setup-node@") or uses.startswith("actions/setup-python@")):
+            if "if" in s:
+                raise AssertionError(f"jobs.suite setup step must not be conditional: {s!r}")
 
     has_setup_node = any(
         isinstance(s.get("uses"), str) and s["uses"].startswith("actions/setup-node@")
@@ -2604,8 +2647,11 @@ def suite_is_database_only(text, *, python_version=None):
         raise AssertionError(f"suite --database-only must have exactly 5 steps, found {len(steps_list)}")
 
     s1, s2, s3, s4, s5 = steps_list
+    w1 = s1.get("with")
     if not (set(s1) <= {"name", "uses", "with"} and isinstance(s1.get("uses"), str)
-            and re.fullmatch(r"actions/checkout@[0-9a-f]{40}", s1["uses"])):
+            and re.fullmatch(r"actions/checkout@[0-9a-f]{40}", s1["uses"])
+            and isinstance(w1, dict)
+            and set(w1) <= {"sparse-checkout", "sparse-checkout-cone-mode", "persist-credentials"}):
         raise AssertionError(f"step 1 must be a closed actions/checkout step: {s1!r}")
     w2 = s2.get("with")
     if not (set(s2) <= {"name", "uses", "with"} and isinstance(s2.get("uses"), str)
@@ -3108,20 +3154,35 @@ class Workflows(Tmp):
         )
         self.assertTrue(suite_is_database_only(post_cached))
 
+        def mutate_suite(text, old, new):
+            head, sep, tail = text.partition("\n  suite:\n")
+            self.assertTrue(sep and old in tail, f"suite target missing: {old!r}")
+            return head + sep + tail.replace(old, new, 1)
+
         # Every deviation from the closed 5-step allowlist fails closed.
         for label, bad in (
-            ("setup_node_with_db_only", pre.replace(run_plain, run_db, 1)),
-            ("missing_db_only", post.replace(run_db, run_plain, 1)),
-            ("extra_step", post.replace("      - name: Pull the test", "      - name: Extra\n        run: npm ci\n      - name: Pull the test", 1)),
-            ("step_shell_echo", post.replace(run_db, "        shell: echo {0}\n" + run_db, 1)),
-            ("step_shell_node", post.replace(run_db, "        shell: node {0}\n" + run_db, 1)),
-            ("step_if_false", post.replace("      - name: One job of the suite\n", "      - name: One job of the suite\n        if: false\n", 1)),
-            ("job_defaults", post.replace("    runs-on: ubuntu-latest\n    timeout-minutes: 30\n",
-                                          "    runs-on: ubuntu-latest\n    timeout-minutes: 30\n    defaults:\n      run:\n        shell: sh\n", 1)),
+            ("setup_node_with_db_only", mutate_suite(pre, run_plain, run_db)),
+            ("missing_db_only", mutate_suite(post, run_db, run_plain)),
+            ("extra_step", mutate_suite(post, "      - name: Pull the test", "      - name: Extra\n        run: npm ci\n      - name: Pull the test")),
+            ("step_shell_echo", mutate_suite(post, run_db, "        shell: echo {0}\n" + run_db)),
+            ("step_shell_node", mutate_suite(post, run_db, "        shell: node {0}\n" + run_db)),
+            ("step_if_false", mutate_suite(post, "      - name: One job of the suite\n", "      - name: One job of the suite\n        if: false\n")),
+            ("job_defaults", mutate_suite(post, "    runs-on: ubuntu-latest\n    timeout-minutes: 30\n",
+                                          "    runs-on: ubuntu-latest\n    timeout-minutes: 30\n    defaults:\n      run:\n        shell: sh\n")),
             ("top_defaults", "defaults:\n  run:\n    shell: sh\n" + post),
-            ("modified_run_redir", post.replace(run_db, run_plain.rstrip("\n") + " > --database-only\n", 1)),
-            ("extra_env", post.replace("          GROUP: ${{ matrix.group }}/${{ strategy.job-total }}\n",
-                                       "          GROUP: ${{ matrix.group }}/${{ strategy.job-total }}\n          EXTRA: ok\n", 1)),
+            ("modified_run_redir", mutate_suite(post, run_db, run_plain.rstrip("\n") + " > --database-only\n")),
+            ("extra_env", mutate_suite(post, "          GROUP: ${{ matrix.group }}/${{ strategy.job-total }}\n",
+                                       "          GROUP: ${{ matrix.group }}/${{ strategy.job-total }}\n          EXTRA: ok\n")),
+            ("top_env_bash_env", post.replace("env:\n  ROAD_MODE: NO-QUEUE\n", "env:\n  ROAD_MODE: NO-QUEUE\n  BASH_ENV: /tmp/x\n", 1)),
+            ("job_if_false", mutate_suite(post, "    if: needs.tier.outputs.run_suite == 'true'\n", "    if: false\n")),
+            ("legacy_setup_node_if_false", mutate_suite(
+                pre,
+                "      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0\n",
+                "      - if: false\n        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0\n")),
+            ("checkout_extra_with", mutate_suite(
+                post,
+                "          persist-credentials: false\n      - uses: actions/setup-python@",
+                "          persist-credentials: false\n          ref: evil\n      - uses: actions/setup-python@")),
         ):
             with self.subTest(label=label), self.assertRaises(AssertionError):
                 suite_is_database_only(bad)

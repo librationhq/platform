@@ -135,7 +135,7 @@ _NODE_SHIM = (
     'echo "road/suite.py --database-only: Node/npm is forbidden in DB-only suite workers (run in fast/fixed instead)" >&2\n'
     "exit 127\n"
 )
-_NODE_AUDIT_SITE = r"""import os, re, sys
+_NODE_AUDIT_SITE = r"""import os, re, subprocess as _sp, sys
 _here = os.path.dirname(os.path.abspath(__file__))
 for _p in [p for p in sys.path if os.path.abspath(p) != _here]:
     _cand = os.path.join(_p, "sitecustomize.py")
@@ -144,7 +144,11 @@ for _p in [p for p in sys.path if os.path.abspath(p) != _here]:
             exec(compile(_fh.read(), _cand, "exec"), {"__file__": _cand, "__name__": "sitecustomize"})
         break
 _BINS = frozenset({"node", "npm", "npx", "yarn", "pnpm", "corepack"})
-_WRAPPERS = frozenset({"env", "exec", "time", "nice", "nohup", "timeout", "xargs"})
+_SHELLS = frozenset({"sh", "bash", "dash", "zsh"})
+_WRAPPERS = frozenset({
+    "env", "exec", "time", "nice", "nohup", "timeout", "xargs", "find",
+    "sudo", "setsid", "stdbuf", "command", "builtin",
+})
 _MSG = "road/suite.py --database-only: Node/npm is forbidden in DB-only suite workers"
 _SHELL_RE = re.compile(r"(?:^|[;&|({\s/!`'\x22])(?:node|npm|npx|yarn|pnpm|corepack)(?:$|[;&|)}\s`'\x22])")
 def _base(x):
@@ -154,21 +158,111 @@ def _base(x):
         return os.path.basename(os.fsdecode(x))
     except TypeError:
         return ""
+def _is_python(eb):
+    return eb.startswith(("python", "pypy")) or eb == os.path.basename(sys.executable)
+def _has_isolated_py_flag(argv):
+    skip_next = False
+    for raw in argv[1:]:
+        a = os.fsdecode(raw)
+        if skip_next:
+            skip_next = False
+            continue
+        if a == "--" or not a.startswith("-") or a == "-":
+            break
+        if a == "--check-hash-based-pycs":
+            skip_next = True
+            continue
+        if a.startswith("--"):
+            continue
+        if a in ("-c", "-m"):
+            break
+        if a in ("-W", "-X", "-Q"):
+            skip_next = True
+            continue
+        for ch in a[1:]:
+            if ch in ("c", "m"):
+                return False
+            if ch in ("I", "S", "E"):
+                return True
+            if ch in ("W", "X", "Q"):
+                break
+    return False
+def _env_get(env, key):
+    if hasattr(env, "items"):
+        for k, v in env.items():
+            if os.fsdecode(k) == key:
+                return os.fsdecode(v)
+        return None
+    if isinstance(env, (list, tuple)):
+        prefix = key + "="
+        for item in env:
+            s = os.fsdecode(item)
+            if s.startswith(prefix):
+                return s[len(prefix):]
+    return None
+def _path_blocks_node(path_str):
+    paths = path_str.split(os.pathsep) if path_str else []
+    if _bin_dir not in paths:
+        return False
+    for d in paths[:paths.index(_bin_dir)]:
+        dd = d or "."
+        if any(os.path.isfile(os.path.join(dd, b)) and os.access(os.path.join(dd, b), os.X_OK) for b in _BINS):
+            return False
+    return True
+_orig_popen = _sp.Popen.__init__
+def _with_site_pypath(env):
+    out = dict(env)
+    is_bytes = any(isinstance(k, bytes) for k in out)
+    py_key = next((k for k in out if os.fsdecode(k) == "PYTHONPATH"), b"PYTHONPATH" if is_bytes else "PYTHONPATH")
+    cur = os.fsdecode(out[py_key]) if py_key in out else ""
+    if _here not in cur.split(os.pathsep):
+        val = f"{_here}{os.pathsep}{cur}" if cur else _here
+        out[py_key] = os.fsencode(val) if isinstance(py_key, bytes) else val
+    return out
+def _patched_popen(self, *a, **kw):
+    env = kw.get("env") if "env" in kw else (a[10] if len(a) > 10 else None)
+    if env is not None and hasattr(env, "items"):
+        new_env = _with_site_pypath(env)
+        if "env" in kw:
+            kw["env"] = new_env
+        else:
+            a = a[:10] + (new_env,) + a[11:]
+    return _orig_popen(self, *a, **kw)
+_sp.Popen.__init__ = _patched_popen
 def _block_node(event, args):
     if event in ("subprocess.Popen", "os.exec", "os.posix_spawn"):
-        exe, argv = args[0], args[1]
+        exe, argv, env = args[0], args[1], args[-1]
         eb = _base(exe)
         if eb in _BINS:
             raise RuntimeError(_MSG)
-        if isinstance(argv, (list, tuple)) and argv:
-            if _base(argv[0]) in _BINS:
+        argv_list = argv if isinstance(argv, (list, tuple)) else ()
+        if argv_list and _base(argv_list[0]) in _BINS:
+            raise RuntimeError(_MSG)
+        if eb in _WRAPPERS:
+            if any(_base(a) in _BINS for a in argv_list[1:]):
                 raise RuntimeError(_MSG)
-            if eb in _WRAPPERS and any(_base(a) in _BINS for a in argv[1:]):
+            for i, a in enumerate(argv_list[1:], 1):
+                if _is_python(_base(a)) and _has_isolated_py_flag(argv_list[i:]):
+                    raise RuntimeError(_MSG)
+            if eb == "env" and any(
+                _SHELL_RE.search(s) or s == "-i" or s.startswith(("-u", "--unset", "--ignore-environment", "PATH=", "PYTHONPATH="))
+                for s in (os.fsdecode(a) for a in argv_list[1:])
+            ):
                 raise RuntimeError(_MSG)
-            if eb in ("sh", "bash", "dash", "zsh") and any(_SHELL_RE.search(os.fsdecode(a)) for a in argv[1:]):
+        if eb in _SHELLS and any(_SHELL_RE.search(os.fsdecode(a)) for a in argv_list[1:]):
+            raise RuntimeError(_MSG)
+        if _is_python(eb) and _has_isolated_py_flag(argv_list):
+            raise RuntimeError(_MSG)
+        if _is_python(eb) or eb in _SHELLS or eb in _WRAPPERS:
+            eff_env = os.environ if env is None else env
+            if not _path_blocks_node(_env_get(eff_env, "PATH") or ""):
+                raise RuntimeError(_MSG)
+            if _here not in (_env_get(eff_env, "PYTHONPATH") or "").split(os.pathsep):
                 raise RuntimeError(_MSG)
     elif event == "os.system" and args:
         if _SHELL_RE.search(os.fsdecode(args[0])):
+            raise RuntimeError(_MSG)
+        if not _path_blocks_node(os.environ.get("PATH", "")) or _here not in os.environ.get("PYTHONPATH", "").split(os.pathsep):
             raise RuntimeError(_MSG)
 sys.addaudithook(_block_node)
 """
@@ -178,8 +272,8 @@ sys.addaudithook(_block_node)
 def _no_node_worker_env():
     """Refuse Node/npm inside `--database-only` workers via both PATH shims and a Python audit hook."""
     with tempfile.TemporaryDirectory(prefix="road-suite-no-node-") as tmp:
-        bin_dir = os.path.join(tmp, "bin")
-        site_dir = os.path.join(tmp, "site")
+        bin_dir = os.path.abspath(os.path.join(tmp, "bin"))
+        site_dir = os.path.abspath(os.path.join(tmp, "site"))
         os.makedirs(bin_dir)
         os.makedirs(site_dir)
         for name in _NODE_BINS:
@@ -188,7 +282,7 @@ def _no_node_worker_env():
                 fh.write(_NODE_SHIM)
             os.chmod(shim, 0o755)
         with open(os.path.join(site_dir, "sitecustomize.py"), "w", encoding="utf-8") as fh:
-            fh.write(_NODE_AUDIT_SITE)
+            fh.write(f"_bin_dir = {bin_dir!r}\n" + _NODE_AUDIT_SITE)
         prev_path = os.environ.get("PATH", "")
         prev_pypath = os.environ.get("PYTHONPATH", "")
         yield {
