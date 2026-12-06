@@ -626,6 +626,57 @@ def _contested_sql(card: str, since: str, seq: str) -> str:
         f"AND (r.resolved_at < {since} OR r.resolved_at > clock_timestamp())")
 
 
+def _acted_after_appeal_sql(card: str, since: str, seq: str,
+                            appeal: str) -> str:
+    """ANY SEAT ACT ON HER REPORT'S CARD AFTER APPEAL `appeal` OPENED
+    (issue #809), as SQL over `%(t)s` and `%(non_contested)s`.
+
+    Reads the same four sources of a seat's act as `_contested_sql` for
+    acts NOT before this appeal opened (`NOT _before_her_sql`, excluding a
+    human take-over of this same open appeal itself). When such an act
+    exists, a new contest of her report must not fold into `appeal`:
+    folding would drop her words about the new act and leave the acting
+    seat uncontested on `appeal`."""
+    seq_or_zero = f"COALESCE({seq}, 0)"
+    not_before = "NOT " + _before_her_sql("s.created_at", "s.staging_seq",
+                                          since, seq_or_zero)
+    return (
+        "SELECT 1 FROM spine.event_staging s WHERE s.tenant_id = %(t)s "
+        f"AND s.card_id = {card} "
+        f"AND {not_before} "
+        "AND s.payload->'_actor'->>'type' = 'human' "
+        "AND s.payload->'_actor'->>'ref' IS NOT NULL "
+        "AND s.literal <> ALL(%(non_contested)s) "
+        f"AND NOT (s.literal = 'appeal.routed' "
+        f"AND s.payload->>'appeal_id' = {appeal}) "
+        "AND NOT EXISTS (SELECT 1 FROM spine.staging_quarantine q "
+        "  WHERE q.tenant_id = %(t)s "
+        "  AND q.staging_row->>'staging_id' = s.staging_id::text) "
+        "UNION ALL SELECT 1 FROM spine.event_staging s "
+        f"WHERE s.tenant_id = %(t)s AND s.card_id = {card} "
+        "AND s.literal = 'assign.assigned' "
+        "AND s.payload->>'assignee' IS NOT NULL "
+        f"AND {not_before} "
+        "AND NOT EXISTS (SELECT 1 FROM spine.staging_quarantine q "
+        "  WHERE q.tenant_id = %(t)s "
+        "  AND q.staging_row->>'staging_id' = s.staging_id::text) "
+        "UNION ALL SELECT 1 FROM spine.assignment_states x "
+        "CROSS JOIN LATERAL (VALUES (x.assignee_ref, x.assigned_at), "
+        "  (x.assigned_by, x.assigned_at), "
+        "  (x.acknowledged_by, x.acknowledged_at)) v(ref, at) "
+        f"WHERE x.tenant_id = %(t)s AND x.card_id = {card} "
+        "AND v.ref IS NOT NULL "
+        f"AND v.at >= {since} AND v.at <= clock_timestamp() "
+        "AND NOT EXISTS (SELECT 1 FROM spine.event_staging es "
+        "  WHERE es.tenant_id = %(t)s AND es.card_id = x.card_id "
+        "  AND es.literal = 'assign.assigned' "
+        "  AND es.payload->>'assignment_id' = x.assignment_id::text) "
+        "UNION ALL SELECT 1 FROM spine.escalation_tasks r "
+        f"WHERE r.tenant_id = %(t)s AND r.card_id = {card} "
+        "AND r.resolved_by IS NOT NULL "
+        f"AND r.resolved_at >= {since} AND r.resolved_at <= clock_timestamp()")
+
+
 def _contests(cur, tenant_id, card_id, since, seat,
               appeal_id=None) -> bool:
     """Whether `seat` is a seat she contests on `card_id` as of appeal
@@ -866,20 +917,29 @@ def _same_words(cur, tenant_id, key, report_id=None, hit=False,
     # (round four's E4: ~~a.routed_to~~ the holder rule, `_HOLDER_SQL`:
     # the door's reply to a folded contest says a named human holds it only
     # while that seat is active, as her page does)
+    # (issue #809: an anchored contest never folds into an earlier open
+    # appeal after which a seat acted on her report's card)
     cur.execute(
         "SELECT a.appeal_id, a.card_id, " + _HOLDER_SQL + ", a.concerns, "
         "c.overlay, a.opened_by "
         "FROM spine.appeals a JOIN spine.cards c "
         "ON c.tenant_id = a.tenant_id AND c.card_id = a.card_id "
-        "WHERE a.tenant_id = %s AND a.state <> 'answered' "
-        "AND a.concerns->>'report_id' IS NOT DISTINCT FROM %s "
-        "AND a.created_at > now() - make_interval(secs => %s) "
+        "WHERE a.tenant_id = %(t)s AND a.state <> 'answered' "
+        "AND a.concerns->>'report_id' IS NOT DISTINCT FROM %(report)s "
+        "AND a.created_at > now() - make_interval(secs => %(window)s) "
+        "AND (NOT (a.concerns ? 'report_id') OR NOT EXISTS ("
+        + _acted_after_appeal_sql("a.card_id", "a.created_at",
+                                  _opened_seq_sql("a.appeal_id::text"),
+                                  "a.appeal_id::text")
+        + ")) "
         "ORDER BY a.created_at, a.appeal_id"
         # #669: a seat's answer not yet committed is waited for, and an
         # appeal it answered drops out when the row is re-read
         + (" FOR SHARE OF a" if anchored_hit else ""),
-        (tenant_id, str(report_id) if report_id else None,
-         APPEAL_BURST["window_seconds"]))
+        {"t": tenant_id,
+         "report": str(report_id) if report_id else None,
+         "window": APPEAL_BURST["window_seconds"],
+         "non_contested": _NON_CONTESTED_ACTS})
     rows = cur.fetchall()
     # #669: an anchored hit folds into the newest true act (see above)
     for appeal_id, card, held_by, concerns, overlay, opened_by in (
@@ -904,16 +964,22 @@ def _same_words(cur, tenant_id, key, report_id=None, hit=False,
 
 
 #: THE IDENTITY LEG's match (`open_appeal`): an open, unanswered appeal on
-#: the same anchor, opened by the same identity, inside the burst. Spelled
-#: once, so the fold and her receipt's page (`folds_her_next_contest`,
-#: issue 1048) cannot drift apart. Parameters: tenant, report id or None,
-#: identity, window in seconds.
+#: the same anchor, opened by the same identity, inside the burst, and
+#: (issue #809, for an anchored contest) with no subsequent seat act on her
+#: report's card. Spelled once, so the fold and her receipt's page
+#: (`folds_her_next_contest`, issue 1048) cannot drift apart. Named
+#: parameters: `t`, `report`, `by`, `window`, `non_contested`.
 _SAME_IDENTITY_OPEN = (
     "FROM spine.appeals a "
-    "WHERE a.tenant_id = %s AND a.state <> 'answered' "
-    "AND a.concerns->>'report_id' IS NOT DISTINCT FROM %s "
-    "AND a.opened_by = %s "
-    "AND a.created_at > now() - make_interval(secs => %s) ")
+    "WHERE a.tenant_id = %(t)s AND a.state <> 'answered' "
+    "AND a.concerns->>'report_id' IS NOT DISTINCT FROM %(report)s "
+    "AND a.opened_by = %(by)s "
+    "AND a.created_at > now() - make_interval(secs => %(window)s) "
+    "AND (NOT (a.concerns ? 'report_id') OR NOT EXISTS ("
+    + _acted_after_appeal_sql("a.card_id", "a.created_at",
+                              _opened_seq_sql("a.appeal_id::text"),
+                              "a.appeal_id::text")
+    + ")) ")
 
 
 def folds_her_next_contest(cur, *, tenant_id: str, report_id: str) -> bool:
@@ -924,8 +990,10 @@ def folds_her_next_contest(cur, *, tenant_id: str, report_id: str) -> bool:
     database's clock, as the fold's own. A contest whose words trip the
     wire steps the identity leg aside, so this says nothing of one."""
     cur.execute("SELECT EXISTS (SELECT 1 " + _SAME_IDENTITY_OPEN + ")",
-                (tenant_id, str(report_id), f"reporter-of:{report_id}",
-                 APPEAL_BURST["window_seconds"]))
+                {"t": tenant_id, "report": str(report_id),
+                 "by": f"reporter-of:{report_id}",
+                 "window": APPEAL_BURST["window_seconds"],
+                 "non_contested": _NON_CONTESTED_ACTS})
     return cur.fetchone()[0]
 
 
@@ -971,8 +1039,11 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                 "SELECT a.appeal_id, a.card_id, " + _HOLDER_SQL + ", "
                 "a.concerns->>'report_id' " + _SAME_IDENTITY_OPEN
                 + "ORDER BY a.created_at LIMIT 1",
-                (tenant_id, str(report_id) if report_id else None, by,
-                 APPEAL_BURST["window_seconds"]))
+                {"t": tenant_id,
+                 "report": str(report_id) if report_id else None,
+                 "by": by,
+                 "window": APPEAL_BURST["window_seconds"],
+                 "non_contested": _NON_CONTESTED_ACTS})
             held = cur.fetchone()
             if held is not None:
                 # the same identity: canon's collapse into her open appeal

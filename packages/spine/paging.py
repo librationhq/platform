@@ -429,6 +429,59 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
     return _finish()
 
 
+def _appeal_page_recipient(cur, *, tenant_id: str, appeal_id: str,
+                           card_id, anchored: bool,
+                           routed_to: str | None, created_at,
+                           fallback: str) -> str:
+    """THE SEAT TO PAGE FOR AN UNANSWERED APPEAL (issue #730).
+
+    Selects the first active, non-shield, non-contested seat of this campus
+    in priority order: the campus's on-call contact (0120), the appeal's
+    current holder (`routed_to`), the current on-call roster's backup
+    (0134), the registry's campus-wide seats (`roles.CAMPUS_WIDE_SEATS`),
+    then any other active seat in `spine.operators` (by handle). Falls back
+    to `fallback` (the campus's configured on-call contact) only when no
+    eligible active seat exists on the campus, preserving fail-closed
+    paging rather than silently dropping the page or paging a shield seat.
+    """
+    from packages.spine.appeal import (
+        _NON_CONTESTED_ACTS, _contested_sql, _opened_seq_sql)
+    from packages.spine.roles import CAMPUS_WIDE_SEATS, SHIELD_SEATS
+
+    cur.execute(
+        "WITH contested AS ("
+        + _contested_sql("%(contested_card)s", "%(since)s",
+                         _opened_seq_sql("%(appeal)s"))
+        + "), candidate AS ("
+        "  SELECT 0 AS step, 0 AS rank, c.contact_ref AS ref "
+        "  FROM spine.oncall_contacts c WHERE c.tenant_id = %(t)s "
+        "  UNION ALL SELECT 1, 0, %(routed_to)s::text "
+        "  WHERE %(routed_to)s::text IS NOT NULL "
+        "  UNION ALL SELECT 2, 0, b.seat_ref FROM spine.oncall_roster b "
+        "  WHERE b.tenant_id = %(t)s AND b.slot = 'backup' "
+        "  AND b.revision = (SELECT max(m.revision) FROM spine.oncall_roster m "
+        "    WHERE m.tenant_id = %(t)s) "
+        "  UNION ALL SELECT 3, w.rank, w.handle FROM ("
+        + CAMPUS_WIDE_SEATS + ") w "
+        "  UNION ALL SELECT 4, 0, op.handle FROM spine.operators op "
+        "  WHERE op.tenant_id = %(t)s AND op.active) "
+        "SELECT o.handle FROM candidate "
+        "JOIN spine.operators o "
+        "  ON o.tenant_id = %(t)s AND o.handle = candidate.ref AND o.active "
+        "WHERE NOT EXISTS (SELECT 1 FROM contested k "
+        "  WHERE k.handle = o.handle) "
+        "AND o.handle NOT IN (" + SHIELD_SEATS + ") "
+        "ORDER BY candidate.step, candidate.rank, o.handle LIMIT 1",
+        {"t": tenant_id,
+         "contested_card": card_id if anchored else None,
+         "since": created_at,
+         "appeal": str(appeal_id),
+         "routed_to": routed_to,
+         "non_contested": _NON_CONTESTED_ACTS})
+    row = cur.fetchone()
+    return row[0] if row is not None else fallback
+
+
 def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
           contact_ref, channel, ack_minutes, extra,
           mark_quarantine=False, request_id=None,
@@ -449,16 +502,29 @@ def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
     seal, as her answer (the appeal's row, then its seal) and the sweep's
     re-check (the appeal's row, then the clock and its seal) take them;
     none of the three takes the appeal's row after another lock it holds.
+    Issue #730: under that same lock, the recipient is chosen from active,
+    non-shield, non-contested seats so an unanswered appeal is never paged
+    only to a seat she contests when an eligible seat exists.
     Other subjects are untouched.)"""
     with conn.transaction():
         with conn.cursor() as cur:
             if subject_kind == APPEAL_KIND:
                 cur.execute(
-                    "SELECT 1 FROM spine.appeals WHERE tenant_id = %s "
-                    "AND appeal_id = %s AND state <> 'answered' FOR SHARE",
+                    "SELECT a.card_id, a.concerns ? 'report_id', a.routed_to, "
+                    "a.created_at FROM spine.appeals a "
+                    "WHERE a.tenant_id = %s AND a.appeal_id = %s "
+                    "AND a.state <> 'answered' FOR SHARE",
                     (tenant_id, subject_id))
-                if cur.fetchone() is None:
+                appeal_row = cur.fetchone()
+                if appeal_row is None:
                     return 0   # answered since the arm's read: no page
+                appeal_card_id, anchored, routed_to, appeal_created_at = (
+                    appeal_row)
+                contact_ref = _appeal_page_recipient(
+                    cur, tenant_id=tenant_id, appeal_id=subject_id,
+                    card_id=appeal_card_id, anchored=anchored,
+                    routed_to=routed_to, created_at=appeal_created_at,
+                    fallback=contact_ref)
             elif subject_kind in (RECORD_KIND, FLOOD_KIND):
                 # (issue #528) the appeal's rule for a record request: an
                 # answer (`record_requests.answer`, FOR UPDATE) or a closed

@@ -160,19 +160,14 @@ class Unheld(_WithAFifthSeat):
         self.assertEqual(self._stale_for(aid), [],
                          "the holder's answer did not end her escalation")
 
-    @unittest.expectedFailure
+    # (issue #730: ~~@unittest.expectedFailure~~ and the mark's two lines
+    # below removed: `paging._appeal_page_recipient` selects an active,
+    # non-shield, non-contested seat so an unanswered contest is never paged
+    # only to a seat she contests when an eligible seat exists)
     def test_R4_2_the_human_paged_for_her_unheld_contest_may_act_on_it(self):
-        """OPEN, filed already as #730 (round one of #806): with the
-        appeal clock, the page for an unanswered appeal goes to the on-call
-        contact whoever holds the appeal, including when the on-call is the
-        seat she contests and can do nothing with it. The walk's own case
-        is exactly this: walk-oncall is the on-call contact and acted on
-        card B, so the page for her unheld contest of B would reach the one
-        seat the product tells "another seat must". The paged human is told
-        why and what to do (the refusal's sentence), and the contest stays
-        listed for every seat, so it is OPEN, not blocking.
-        EXPECTED_FAILURE: #730, the page for her unanswered contest reaches a seat that may take it over or answer it, never only a seat she contests
-        EXPECTED_FAILURE_PATH: packages/spine/paging.py
+        """With the appeal clock, the page for an unanswered contest reaches
+        a seat that may take it over or answer it, never only a seat she
+        contests when an eligible seat exists on the campus.
         """
         mine, contest = self._every_seat_in_the_order_contested("r4-paged")
         aid = contest["appeal_id"]
@@ -184,6 +179,39 @@ class Unheld(_WithAFifthSeat):
                         f"her unheld contest was paged to "
                         f"{paged['contact_ref']}, a seat she contests: "
                         f"{told}")
+
+    def test_R4_2b_unanswered_contest_page_skips_contested_on_call_and_falls_back_when_no_eligible_seat_exists(self):  # noqa: E501
+        """Issue #730 regressions: (a) when the on-call is contested and the
+        appeal is held by an eligible seat, the page reaches that holder
+        (may_answer=True); (b) when every non-shield seat on the campus is
+        contested, paging falls back to the configured on-call rather than
+        dropping the page or paging a shield seat."""
+        with self.subTest(case="contested_on_call_pages_eligible_holder"):
+            self._on_call(OPS)
+            mine = self._report("r4-2b-holder")
+            self._not_campus(OPS, mine["card_id"])
+            aid = self._contest(mine)["appeal_id"]
+            self.assertEqual(self._row(aid)[:2], ("routed", OKAFOR))
+            self._clock_runs_out_after_hours(aid)
+            [paged] = self._pages_for(aid)
+            self.assertEqual(paged["contact_ref"], OKAFOR)
+            told = self._listed(paged["contact_ref"], aid)["this_seat"]
+            self.assertTrue(told["may_answer"], told)
+
+        with self.subTest(case="all_ordinary_seats_contested_fallback"):
+            self._on_call(OPS)
+            mine = self._report("r4-2b-fallback")
+            self._not_campus(OPS, mine["card_id"])
+            for seat in (OKAFOR, DEAN, SECOND):
+                self._stage_act(mine["card_id"], "notice.approved",
+                                {"notice_id": str(uuid.uuid4())},
+                                {"type": "human", "ref": seat})
+            aid = self._contest(mine)["appeal_id"]
+            self.assertEqual(self._row(aid)[:2], ("opened", None))
+            self._clock_runs_out_after_hours(aid)
+            [paged] = self._pages_for(aid)
+            self.assertEqual(paged["contact_ref"], OPS)
+            self.assertNotIn(paged["contact_ref"], base.SHIELDS)
 
 
 class AnySeatTakesOver(_WithAFifthSeat):
