@@ -180,7 +180,9 @@ def snapshot_live_catalog(cur) -> SchemaSnapshot:
         "  AND n.nspname NOT LIKE 'pg_temp%' "
         "ORDER BY n.nspname, p.proname"
     )
-    bad_proc_oids: list[int] = []
+    from psycopg.types.numeric import Oid
+
+    bad_proc_oids: list[Oid] = []
     for (
         poid,
         fschema,
@@ -201,13 +203,16 @@ def snapshot_live_catalog(cur) -> SchemaSnapshot:
                 body_tokens,
                 intake_meta_tables=im_tables,
                 intake_meta_in_search_path=im_in_sp,
+                scan_string_literals=True,
             )
         ):
             snap.intake_meta_functions.add((fschema, fname))
-            bad_proc_oids.append(poid)
+            bad_proc_oids.append(Oid(poid))
 
     # 4b. Views & materialized views depending (directly, transitively, or via
-    #     an `intake_meta`-reading function) on `intake_meta`
+    #     an `intake_meta`-owned or `intake_meta`-reading function) on `intake_meta`.
+    #     `bad_proc_oids` holds `psycopg.types.numeric.Oid` elements so psycopg 3
+    #     binds them natively as PG `oid[]` (OID 1028), never `smallint[]`.
     cur.execute(
         "WITH RECURSIVE seed AS ("
         "  SELECT rw.ev_class AS view_oid "
@@ -219,6 +224,15 @@ def snapshot_live_catalog(cur) -> SchemaSnapshot:
         "    AND d.refclassid = 'pg_catalog.pg_class'::regclass "
         "    AND n_ref.nspname = 'intake_meta' "
         "    AND rw.ev_class <> c_ref.oid "
+        "  UNION "
+        "  SELECT rw.ev_class AS view_oid "
+        "  FROM pg_catalog.pg_depend d "
+        "  JOIN pg_catalog.pg_rewrite rw ON rw.oid = d.objid "
+        "  JOIN pg_catalog.pg_proc p_ref ON p_ref.oid = d.refobjid "
+        "  JOIN pg_catalog.pg_namespace np_ref ON np_ref.oid = p_ref.pronamespace "
+        "  WHERE d.classid = 'pg_catalog.pg_rewrite'::regclass "
+        "    AND d.refclassid = 'pg_catalog.pg_proc'::regclass "
+        "    AND np_ref.nspname = 'intake_meta' "
         "  UNION "
         "  SELECT rw.ev_class AS view_oid "
         "  FROM pg_catalog.pg_depend d "
@@ -445,6 +459,17 @@ class NoPersonLocationInLiveSchema(unittest.TestCase):
                     "CREATE VIEW spine.v_peek AS SELECT * FROM spine.peek_meta()",
                 ),
                 "[D-intake-meta-view]",
+            ),
+            (
+                "intake_meta_plpgsql_execute_var",
+                (
+                    "CREATE FUNCTION spine.var_peek() RETURNS TABLE (device_meta jsonb) "
+                    "LANGUAGE plpgsql AS $$ "
+                    "DECLARE q text := 'SELECT device_meta FROM intake_meta.report_meta "
+                    "WHERE tenant_id = spine.current_tenant()'; "
+                    "BEGIN RETURN QUERY EXECUTE q; END $$",
+                ),
+                "[D-intake-meta-func]",
             ),
             (
                 "dynamic_execute_in_do_block",

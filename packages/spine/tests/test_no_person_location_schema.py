@@ -174,6 +174,7 @@ FORBIDDEN_SINGLE_TOKENS: frozenset[str] = frozenset({
     "bssid",
     "ssid",
     "wifi",
+    "rssi",
     "bluetooth",
     "ble",
     "beacon",
@@ -761,11 +762,33 @@ def _collect_array_string_elements(
     return [], start_idx
 
 
+def _extract_jsonpath_keys(path_str: str) -> list[str]:
+    """Extract object member keys from a PostgreSQL SQL/JSON path expression
+    (e.g. `$.gps.latitude`, `$."Last_Seen_Location"`, `$.** ? (@.client_ip != null)`)."""
+    keys: list[str] = []
+    # `.ident` or `."quoted_ident"` (ignoring method calls followed by `(`)
+    for m in re.finditer(
+        r'\.\s*(?:"([^"\\]*(?:\\.[^"\\]*)*)"|([A-Za-z_][A-Za-z0-9_$]*))(?!\s*\()',
+        path_str,
+    ):
+        key = m.group(1) if m.group(1) is not None else m.group(2)
+        if key:
+            keys.append(key.replace('\\"', '"'))
+    # Bracketed string keys `['key']` / `["key"]`
+    for m in re.finditer(r"""\[\s*(?:'([^']+)'|"([^"]+)")\s*\]""", path_str):
+        key = m.group(1) if m.group(1) is not None else m.group(2)
+        if key:
+            keys.append(key)
+    return keys
+
+
 def _extract_keys_from_tokens(toks: list[tuple[str, str]]) -> list[str]:
     """Token-based JSONB key extractor covering JSON literals (single-quoted
-    and dollar-quoted), `->`/`->>`/`?`/`?|`/`?&`/`#>`/`#>>`, `ARRAY[...]`,
-    `jsonb_build_object`/`json_build_object`, `jsonb_extract_path*`,
-    `jsonb_exists*`, and `jsonb_set`/`jsonb_insert` recursively."""
+    and dollar-quoted), `->`/`->>`/`?`/`?|`/`?&`/`#>`/`#>>`/`@?`/`@@`,
+    `ARRAY[...]`, `jsonb_build_object`/`json_build_object`,
+    `jsonb_extract_path*`, `jsonb_exists*`, `jsonb_set`/`jsonb_insert`, and
+    SQL/JSON path functions (`jsonb_path_exists`, `jsonb_path_match`,
+    `jsonb_path_query*`) recursively."""
     found: list[str] = []
     i = 0
     n = len(toks)
@@ -791,6 +814,14 @@ def _extract_keys_from_tokens(toks: list[tuple[str, str]]) -> list[str]:
             if k_idx < n and toks[k_idx][0] in ("string", "dollar_str"):
                 found.append(toks[k_idx][1])
 
+        # 2b. JSONPath operators: @?, @@
+        if kind == "op" and val in ("@?", "@@") and i + 1 < n:
+            k_idx = i + 1
+            while k_idx < n and toks[k_idx] == ("punct", "("):
+                k_idx += 1
+            if k_idx < n and toks[k_idx][0] in ("string", "dollar_str"):
+                found.extend(_extract_jsonpath_keys(toks[k_idx][1]))
+
         # 3. Array/path operators: ?|, ?&, #>, #>>
         if kind == "op" and val in ("?|", "?&", "#>", "#>>") and i + 1 < n:
             elems, _ = _collect_array_string_elements(toks, i + 1)
@@ -811,6 +842,11 @@ def _extract_keys_from_tokens(toks: list[tuple[str, str]]) -> list[str]:
                 "jsonb_exists_all",
                 "jsonb_set",
                 "jsonb_insert",
+                "jsonb_path_exists",
+                "jsonb_path_match",
+                "jsonb_path_query",
+                "jsonb_path_query_array",
+                "jsonb_path_query_first",
             ):
                 depth = 1
                 j = i + 2
@@ -841,6 +877,18 @@ def _extract_keys_from_tokens(toks: list[tuple[str, str]]) -> list[str]:
                 elif fn in ("jsonb_exists_any", "jsonb_exists_all", "jsonb_set", "jsonb_insert") and len(args) >= 2:
                     elems, _ = _collect_array_string_elements(args[1], 0)
                     found.extend(elems)
+                elif fn in (
+                    "jsonb_path_exists",
+                    "jsonb_path_match",
+                    "jsonb_path_query",
+                    "jsonb_path_query_array",
+                    "jsonb_path_query_first",
+                ) and len(args) >= 2:
+                    p_idx = 0
+                    while p_idx < len(args[1]) and args[1][p_idx] == ("punct", "("):
+                        p_idx += 1
+                    if p_idx < len(args[1]) and args[1][p_idx][0] in ("string", "dollar_str"):
+                        found.extend(_extract_jsonpath_keys(args[1][p_idx][1]))
                 # Recurse into all arguments so nested calls are inspected too
                 for arg in args:
                     found.extend(_extract_keys_from_tokens(arg))
@@ -872,6 +920,8 @@ class SchemaSnapshot:
     view_intake_meta_refs: set[tuple[str, str]] = field(default_factory=set)
     # (schema, func_name) outside `intake_meta` referencing `intake_meta`
     intake_meta_functions: set[tuple[str, str]] = field(default_factory=set)
+    # function/procedure names defined INSIDE `intake_meta` (for search_path calls)
+    intake_meta_owned_functions: set[str] = field(default_factory=set)
     # installed / created extension names (lowercase)
     extensions: set[str] = field(default_factory=set)
     # custom types, domains & ranges: (schema, type_name) -> (kind, base_type, attrs)
@@ -1152,7 +1202,7 @@ def tokenize_sql(text: str) -> list[tuple[str, str]]:
             if text[i:i + 3] in ("->>", "#>>"):
                 tokens.append(("op", text[i:i + 3]))
                 i += 3
-            elif text[i:i + 2] in ("->", "#>", "?|", "?&", "::", "<>", "!=", "<=", ">="):
+            elif text[i:i + 2] in ("->", "#>", "?|", "?&", "@?", "@@", "::", "<>", "!=", "<=", ">="):
                 tokens.append(("op", text[i:i + 2]))
                 i += 2
             else:
@@ -1440,7 +1490,22 @@ def _extract_view_columns(
                 continue
             break
 
-    # 2. Locate the outer SELECT
+    # 2. Handle `TABLE [ONLY] <rel>` shorthand (e.g. `CREATE VIEW v AS TABLE spine.memberships`)
+    if i < n and _tok_upper(query_toks[i]) == "TABLE" and snap is not None:
+        t_idx = i + 1
+        if t_idx < n and _tok_upper(query_toks[t_idx]) == "ONLY":
+            t_idx += 1
+        if t_idx < n and query_toks[t_idx][0] in ("ident", "qident"):
+            sc, rel, _ = _parse_qualified(
+                query_toks, t_idx, default_schema=default_schema
+            )
+            if (sc, rel) in snap.tables:
+                return dict(snap.tables[(sc, rel)])
+            if (sc, rel) in snap.views:
+                return dict(snap.views[(sc, rel)])
+            return {}
+
+    # 2b. Locate the outer SELECT
     sel_idx = None
     for idx in range(i, n):
         if _tok_upper(query_toks[idx]) == "SELECT":
@@ -1484,11 +1549,21 @@ def _extract_view_columns(
             for rel_cols in aliases.values():
                 cols.update(rel_cols)
             continue
-        # Handle `alias.*`
-        if len(item) == 3 and item[1] == ("punct", ".") and item[2] == ("op", "*"):
-            al = _tok_name(item[0]) or ""
+        # Handle `alias.*` and schema-qualified `schema.table.*`
+        if len(item) >= 3 and item[-2] == ("punct", ".") and item[-1] == ("op", "*"):
+            al = _tok_name(item[-3]) or ""
             if al in aliases:
                 cols.update(aliases[al])
+            elif (
+                snap is not None
+                and len(item) >= 5
+                and item[-4] == ("punct", ".")
+            ):
+                sc = (_tok_name(item[-5]) or "").lower()
+                if (sc, al) in snap.tables:
+                    cols.update(snap.tables[(sc, al)])
+                elif (sc, al) in snap.views:
+                    cols.update(snap.views[(sc, al)])
             continue
         # Look for top-level `AS <alias>`
         alias = None
@@ -1515,11 +1590,13 @@ def _statement_references_intake_meta(
     intake_meta_tables: set[str] | None = None,
     intake_meta_in_search_path: bool = False,
     intake_meta_functions: set[tuple[str, str]] | None = None,
+    intake_meta_owned_functions: set[str] | None = None,
     default_schema: str = "public",
+    scan_string_literals: bool = False,
 ) -> bool:
     """True when `toks` references `intake_meta.<obj>`, or references an
-    unqualified `intake_meta` table while `intake_meta` is on `search_path`,
-    or calls a function known to read `intake_meta`."""
+    unqualified `intake_meta` table/function while `intake_meta` is on
+    `search_path`, or calls a function known to read `intake_meta`."""
     n = len(toks)
     for idx in range(n):
         # 1. Qualified `intake_meta.<obj>`
@@ -1536,6 +1613,16 @@ def _statement_references_intake_meta(
             and intake_meta_tables
             and toks[idx][0] in ("ident", "qident")
             and (_tok_name(toks[idx]) or "") in intake_meta_tables
+        ):
+            return True
+        # 2b. Unqualified call to a function owned by `intake_meta` when on search_path
+        if (
+            intake_meta_in_search_path
+            and intake_meta_owned_functions
+            and toks[idx][0] in ("ident", "qident")
+            and idx + 1 < n
+            and toks[idx + 1] == ("punct", "(")
+            and (_tok_name(toks[idx]) or "") in intake_meta_owned_functions
         ):
             return True
         # 3. Call to a known `intake_meta`-reading function
@@ -1556,7 +1643,28 @@ def _statement_references_intake_meta(
                     f == fn for _s, f in intake_meta_functions
                 ):
                     return True
-        # 4. Static `EXECUTE '...'` inside PL/pgSQL functions
+        # 4. String literals inside PL/pgSQL functions (e.g. `q := 'SELECT ... FROM intake_meta.report_meta'; EXECUTE q;`)
+        if (
+            scan_string_literals
+            and toks[idx][0] in ("string", "dollar_str")
+        ):
+            low = toks[idx][1].lower()
+            should_scan = "intake_meta." in low or (
+                intake_meta_in_search_path
+                and bool(intake_meta_tables)
+                and any(t in low for t in intake_meta_tables)
+            )
+            if should_scan and _statement_references_intake_meta(
+                tokenize_sql(toks[idx][1]),
+                intake_meta_tables=intake_meta_tables,
+                intake_meta_in_search_path=intake_meta_in_search_path,
+                intake_meta_functions=intake_meta_functions,
+                intake_meta_owned_functions=intake_meta_owned_functions,
+                default_schema=default_schema,
+                scan_string_literals=False,
+            ):
+                return True
+        # 5. Direct `EXECUTE '...'`
         if (
             _tok_upper(toks[idx]) == "EXECUTE"
             and idx + 1 < n
@@ -1567,7 +1675,9 @@ def _statement_references_intake_meta(
                 intake_meta_tables=intake_meta_tables,
                 intake_meta_in_search_path=intake_meta_in_search_path,
                 intake_meta_functions=intake_meta_functions,
+                intake_meta_owned_functions=intake_meta_owned_functions,
                 default_schema=default_schema,
+                scan_string_literals=False,
             ):
                 return True
     return False
@@ -1843,6 +1953,7 @@ def apply_sql_to_snapshot(
                     intake_meta_tables=im_tables,
                     intake_meta_in_search_path=("intake_meta" in active_sp),
                     intake_meta_functions=snap.intake_meta_functions,
+                    intake_meta_owned_functions=snap.intake_meta_owned_functions,
                     default_schema=def_sc,
                 ):
                     snap.view_intake_meta_refs.add((schema, vname))
@@ -1855,6 +1966,9 @@ def apply_sql_to_snapshot(
                     continue
                 fsc, fname, i = _parse_qualified(stmt, i, default_schema=def_sc)
                 rest = stmt[i:]
+                if fsc == "intake_meta":
+                    snap.intake_meta_owned_functions.add(fname)
+                    continue
                 # Inspect header/signature and function-level `SET search_path`
                 fn_sp = list(active_sp)
                 for idx in range(len(rest) - 2):
@@ -1867,6 +1981,7 @@ def apply_sql_to_snapshot(
                     intake_meta_tables=im_tables,
                     intake_meta_in_search_path=("intake_meta" in fn_sp),
                     intake_meta_functions=snap.intake_meta_functions,
+                    intake_meta_owned_functions=snap.intake_meta_owned_functions,
                     default_schema=_default_schema(fn_sp),
                 )
                 # Also tokenize any dollar-quoted or single-quoted body string
@@ -1881,15 +1996,16 @@ def apply_sql_to_snapshot(
                                 intake_meta_tables=im_tables,
                                 intake_meta_in_search_path=("intake_meta" in fn_sp),
                                 intake_meta_functions=snap.intake_meta_functions,
+                                intake_meta_owned_functions=snap.intake_meta_owned_functions,
                                 default_schema=_default_schema(fn_sp),
+                                scan_string_literals=True,
                             ):
                                 refs_im = True
                                 break
-                if fsc != "intake_meta":
-                    if refs_im:
-                        snap.intake_meta_functions.add((fsc, fname))
-                    else:
-                        snap.intake_meta_functions.discard((fsc, fname))
+                if refs_im:
+                    snap.intake_meta_functions.add((fsc, fname))
+                else:
+                    snap.intake_meta_functions.discard((fsc, fname))
 
             elif kind == "TYPE":
                 i += 1
@@ -2220,6 +2336,8 @@ def apply_sql_to_snapshot(
             elif kind in ("FUNCTION", "PROCEDURE"):
                 sc, fn, _ = _parse_qualified(stmt, i, default_schema=def_sc)
                 snap.intake_meta_functions.discard((sc, fn))
+                if sc == "intake_meta":
+                    snap.intake_meta_owned_functions.discard(fn)
 
 
 def parse_migrations(
@@ -2673,6 +2791,82 @@ class NoPersonLocationSelfTest(unittest.TestCase):
         self.assertEqual(
             hits, [],
             f"lawful non-location migration or comment false-fired: {hits}",
+        )
+
+    def test_r2_findings_2_to_5_regression(self) -> None:
+        """Regression tests for Round-2 attacker findings 2, 3, 4, and 5."""
+        # R2-FINDING-2: PL/pgSQL string-variable `EXECUTE q` referencing intake_meta
+        r2_f2 = self._audit_with_planted(
+            "CREATE FUNCTION spine.var_peek() RETURNS TABLE (device_meta jsonb) "
+            "LANGUAGE plpgsql AS $$ "
+            "DECLARE q text := 'SELECT device_meta FROM intake_meta.report_meta "
+            "WHERE tenant_id = spine.current_tenant()'; "
+            "BEGIN RETURN QUERY EXECUTE q; END $$;"
+        )
+        self.assertTrue(
+            any("[D-intake-meta-func]" in h and "var_peek" in h for h in r2_f2),
+            r2_f2,
+        )
+
+        # R2-FINDING-3: JSONPath operators (`@?`/`@@`) and all 5 JSONPath functions
+        for label, expr in (
+            ("op_at_q", "provenance @? '$.gps.latitude'"),
+            ("op_at_at", "provenance @@ '$.client_ip == \"0.0.0.0\"'"),
+            ("fn_exists", "jsonb_path_exists(provenance, '$.gps.latitude')"),
+            ("fn_match", "jsonb_path_match(provenance, '$.\"Last_Seen_Location\" != null')"),
+            ("fn_query", "jsonb_path_query(provenance, '$.gps_coords') IS NOT NULL"),
+            ("fn_query_arr", "jsonb_path_query_array(provenance, '$.longitude') IS NOT NULL"),
+            ("fn_query_first", "jsonb_path_query_first(provenance, '$.rssi') IS NOT NULL"),
+        ):
+            with self.subTest(jsonpath=label):
+                hits = self._audit_with_planted(
+                    f"ALTER TABLE spine.reports ADD CONSTRAINT c_{label} CHECK ({expr});"
+                )
+                self.assertTrue(
+                    any("[B-jsonb-ddl]" in h for h in hits),
+                    f"{label}: expected [B-jsonb-ddl], got {hits}",
+                )
+
+        # R2-FINDING-4a: schema-qualified star `spine.memberships.*`
+        star_hits = self._audit_with_planted(
+            "CREATE VIEW spine.v_star AS "
+            "SELECT spine.memberships.* FROM spine.memberships "
+            "WHERE tenant_id = spine.current_tenant();"
+        )
+        self.assertTrue(
+            any("[C-person-place]" in h and "v_star" in h for h in star_hits),
+            star_hits,
+        )
+
+        # R2-FINDING-4b: `CREATE VIEW ... AS TABLE <rel>` shorthand
+        tbl_hits = self._audit_with_planted(
+            "CREATE VIEW spine.v_tbl AS TABLE spine.memberships;"
+        )
+        self.assertTrue(
+            any("[C-person-place]" in h and "v_tbl" in h for h in tbl_hits),
+            tbl_hits,
+        )
+
+        # R2-FINDING-4c: `intake_meta`-schema function called via search_path from a spine view
+        owned_hits = self._audit_with_planted(
+            "CREATE FUNCTION intake_meta.peek() RETURNS SETOF intake_meta.report_meta "
+            "LANGUAGE sql AS $$ SELECT * FROM intake_meta.report_meta "
+            "WHERE tenant_id = spine.current_tenant() $$;\n"
+            "SET search_path TO intake_meta, spine, public;\n"
+            "CREATE VIEW spine.v_sp_peek AS SELECT * FROM peek();"
+        )
+        self.assertTrue(
+            any("[D-intake-meta-view]" in h and "v_sp_peek" in h for h in owned_hits),
+            owned_hits,
+        )
+
+        # R2-FINDING-5: `rssi` forbidden token
+        rssi_hits = self._audit_with_planted(
+            "ALTER TABLE spine.cards ADD COLUMN rssi integer;"
+        )
+        self.assertTrue(
+            any("[B-col-name]" in h and "rssi" in h for h in rssi_hits),
+            rssi_hits,
         )
 
 
