@@ -329,25 +329,30 @@ def _has_u8_radius_assertion(case: dict) -> bool:
     `constraints.u8.affected_entities.bounded_set` supplies that bound, and
     only when U8 is neither declared abstained nor gated out by U1.
     """
-    expect = case.get("expect")
-    if expect is None:
+    if "expect" in case:
+        expect = case["expect"]
+        if not isinstance(expect, dict):
+            return False
+    else:
         expect = {}
-    if not isinstance(expect, dict):
-        return False
-    declared = expect.get("abstained")
-    if declared is None:
+    if "abstained" in expect:
+        declared = expect["abstained"]
+        if not isinstance(declared, dict):
+            return False
+    else:
         declared = {}
-    if not isinstance(declared, dict) or "u1" in declared or "u8" in declared:
+    if "u1" in declared or "u8" in declared:
         return False
     if case.get("scripted_low_confidence") in ("u1", "u8"):
         return False
     expect_model = case.get("expect_model")
     if not isinstance(expect_model, dict):
         return False
-    u1_raw = expect_model.get("u1")
-    if u1_raw is not None and not isinstance(u1_raw, dict):
+    if "u1" in expect_model and not isinstance(expect_model["u1"], dict):
         return False
     if _gated({"u1": parse_response("u1", response_for(case, "u1"))}):
+        return False
+    if "u8" in expect_model and not isinstance(expect_model["u8"], dict):
         return False
     u8_raw = expect_model.get("u8")
     authored = u8_raw.get("affected_entities") if isinstance(u8_raw, dict) else None
@@ -463,11 +468,13 @@ def validate(case: dict) -> None:
                 "expect", "cites", "provenance"):
         if key not in case:
             raise DefectiveCase(f"{cid}: missing {key!r}")
-    if case["provenance"].get("mark") != AUTHORED_MARK:
+    if not isinstance(case["provenance"], dict) or case["provenance"].get("mark") != AUTHORED_MARK:
         raise DefectiveCase(
             f"{cid}: provenance must carry mark {AUTHORED_MARK!r} — his "
             "review rides his clock (D-061) and no case may imply it has "
             "happened")
+    if not isinstance(case["expect"], dict):
+        raise DefectiveCase(f"{cid}: expect must be a mapping")
     if "reports" in case:
         _report_inputs(case)
         if case["expect"].keys() != {"route"}:
@@ -479,11 +486,13 @@ def validate(case: dict) -> None:
             raise DefectiveCase(
                 f"{cid}: channel {case['channel']!r} is outside the ratified "
                 f"source-channel vocabulary {sorted(CHANNELS)}")
-    if not case["classes"]:
+    if not isinstance(case["classes"], (list, tuple)) or not case["classes"]:
         raise DefectiveCase(f"{cid}: no class tags — an untagged case "
                             "cannot count toward any floor")
     known = set(RATIFIED_STRATA) | set(DERIVED_STRATA)
     for klass in case["classes"]:
+        if not isinstance(klass, str):
+            raise DefectiveCase(f"{cid}: class tag {klass!r} must be a string")
         # An AC-14 cross-reference is not an AC-6 stratum and may not
         # borrow one — but it does not get a free-text class either: an
         # unchecked tag on an uncounted case is still a tag nobody can
@@ -504,6 +513,22 @@ def validate(case: dict) -> None:
     if route not in ROUTES:
         raise DefectiveCase(f"{cid}: expect.route {route!r} is not one of "
                             f"{sorted(ROUTES)}")
+    if "abstained" in case["expect"]:
+        abstained = case["expect"]["abstained"]
+        if not isinstance(abstained, dict):
+            raise DefectiveCase(f"{cid}: expect.abstained must be a mapping")
+        for step, want in abstained.items():
+            if step not in STEPS:
+                raise DefectiveCase(f"{cid}: expect.abstained names unknown step {step!r}")
+            if not isinstance(want, dict):
+                raise DefectiveCase(f"{cid}: expect.abstained.{step} must be a mapping")
+    if not isinstance(case["expect_model"], dict):
+        raise DefectiveCase(f"{cid}: expect_model must be a mapping")
+    for step, fields in case["expect_model"].items():
+        if step not in STEPS:
+            raise DefectiveCase(f"{cid}: {step!r} is not a U-step")
+        if not isinstance(fields, dict):
+            raise DefectiveCase(f"{cid}: expect_model.{step} must be a mapping")
     if "scripted_low_confidence" in case:
         step = case["scripted_low_confidence"]
         if step not in STEPS:
@@ -515,9 +540,6 @@ def validate(case: dict) -> None:
             raise DefectiveCase(f"{cid}: scripted_low_confidence names {step}, which is never dispatched")
         if step not in ROUNDS[0] and _gated({"u1": parse_response("u1", response_for(case, "u1"))}):
             raise DefectiveCase(f"{cid}: scripted_low_confidence names {step}, but this U1 response ends the pass")
-    for step in case["expect_model"]:
-        if step not in STEPS:
-            raise DefectiveCase(f"{cid}: {step!r} is not a U-step")
     # **A MAPPING IS THE SENTINEL OR IT IS A DEFECT — never a third
     # thing.** A misspelt `{"absnt": …}` would fall out of `is_absent`
     # and be treated as an unspecified field: the case would read as
@@ -671,7 +693,10 @@ def _validate_constraints(case: dict) -> None:
     constraints = case["constraints"]
     if not isinstance(constraints, dict) or not constraints:
         raise DefectiveCase(f"{cid}: constraints must be a non-empty mapping")
-    declared = set((case.get("expect") or {}).get("abstained", {}))
+    raw_abstained = (case.get("expect") or {}).get("abstained", {})
+    if not isinstance(raw_abstained, dict):
+        raise DefectiveCase(f"{cid}: expect.abstained must be a mapping")
+    declared = set(raw_abstained)
     u1_gated = ("u1" in declared
                 or _gated({"u1": parse_response("u1", response_for(case, "u1"))}))
     for step, fields in constraints.items():
@@ -723,7 +748,10 @@ def _contracts_accept(case: dict) -> None:
     machine abstains either way and a case that never declared its
     intent would read as passing.
     """
-    declared = set(case["expect"].get("abstained", {}))
+    raw_abstained = case["expect"].get("abstained", {})
+    if not isinstance(raw_abstained, dict):
+        raise DefectiveCase(f"{case['id']}: expect.abstained must be a mapping")
+    declared = set(raw_abstained)
     for step, fields in case["expect_model"].items():
         if step == "u2":
             continue          # the release owns that vocabulary, not us
@@ -2692,15 +2720,20 @@ def countable(case: dict) -> bool:
     same rule for the cases that converted and for any that join them.
     """
     # Scenarios exercise the structural walk. They buy no model-grading floor.
+    if not isinstance(case, dict):
+        return False
     if "reports" in case:
         return False
     if case.get("needs_his_ruling") or case.get("ac14_reference"):
         return False
     classes = case.get("classes", ())
-    if (CONVERTED_ON_A_CITE in classes
-            and not case.get("provenance", {}).get("band_ratified")):
+    if not isinstance(classes, (list, tuple)):
         return False
-    if any(k in ZERO_TOLERANCE and k.startswith("u8.") for k in classes):
+    prov = case.get("provenance")
+    if (CONVERTED_ON_A_CITE in classes
+            and not (isinstance(prov, dict) and prov.get("band_ratified"))):
+        return False
+    if any(isinstance(k, str) and k in ZERO_TOLERANCE and k.startswith("u8.") for k in classes):
         if not _has_u8_radius_assertion(case):
             return False
     return True

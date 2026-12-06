@@ -8,9 +8,17 @@ from __future__ import annotations
 
 import copy
 import importlib.util
+import io
+import json
+import os
 import pathlib
+import tempfile
+import types
 import unittest
+from contextlib import redirect_stdout
+from unittest import mock
 
+from packages.spine import walk as spine_walk
 from packages.spine.tests import corpus_harness as H
 from packages.spine.understand.contracts import Abstained, CLAIM_TYPES
 
@@ -554,6 +562,179 @@ class BoundedSetFailClosedBehavior(unittest.TestCase):
         resp = H.response_for(with_bounds, "u8")
         resp["affected_entities"].append("campus-meridian")
         self.assertEqual(with_bounds, snapshot)
+
+    def test_countable_hardened_against_none_and_non_mapping_fields(self):
+        valid_bounds = {"u8": {"affected_entities": {"bounded_set": ["entr-aspen-west"]}}}
+        malformed_cases = [
+            ("expect_model.u1 is None", _base_case(expect_model={"u1": None}, constraints=valid_bounds)),
+            ("expect_model.u1 is str", _base_case(expect_model={"u1": "bad"}, constraints=valid_bounds)),
+            ("expect_model.u8 is None", _base_case(expect_model={"u8": None}, constraints=valid_bounds)),
+            ("expect_model is None", _base_case(expect_model=None, constraints=valid_bounds)),
+            ("expect is None", _base_case(expect=None, constraints=valid_bounds)),
+            ("expect.abstained is None", _base_case(
+                expect={"route": "continue", "abstained": None}, constraints=valid_bounds)),
+            ("expect.abstained is bare string", _base_case(
+                expect={"route": "continue", "abstained": "u8"}, constraints=valid_bounds)),
+            ("expect.abstained is list", _base_case(
+                expect={"route": "continue", "abstained": ["u8"]}, constraints=valid_bounds)),
+            ("classes is bare string", _base_case(classes="u8.over_inclusive", constraints=valid_bounds)),
+        ]
+        for label, case in malformed_cases:
+            with self.subTest(label=label):
+                self.assertFalse(H.countable(case))
+
+    def test_validate_hardened_against_none_and_bare_string_fields(self):
+        valid_bounds = {"u8": {"affected_entities": {"bounded_set": ["entr-aspen-west"]}}}
+        bad_cases = [
+            ("expect.abstained is None (no constraints)", _base_case(
+                expect={"route": "continue", "abstained": None})),
+            ("expect.abstained is None (with constraints)", _base_case(
+                expect={"route": "continue", "abstained": None}, constraints=valid_bounds)),
+            ("expect.abstained is bare string (no constraints)", _base_case(
+                expect={"route": "continue", "abstained": "u8"})),
+            ("expect.abstained is bare string (with constraints)", _base_case(
+                expect={"route": "continue", "abstained": "u8"}, constraints=valid_bounds)),
+            ("expect.abstained is list", _base_case(
+                expect={"route": "continue", "abstained": ["u8"]}, constraints=valid_bounds)),
+            ("expect.abstained has unknown step", _base_case(
+                expect={"route": "continue", "abstained": {"u9": {"cause": "low_confidence"}}})),
+            ("expect.abstained entry is None", _base_case(
+                expect={"route": "continue", "abstained": {"u8": None}})),
+            ("expect_model.u1 is None", _base_case(expect_model={"u1": None}, constraints=valid_bounds)),
+            ("expect_model is None", _base_case(expect_model=None)),
+            ("expect is None", _base_case(expect=None)),
+            ("classes is bare string", _base_case(classes="u8.over_inclusive")),
+        ]
+        for label, case in bad_cases:
+            with self.subTest(label=label):
+                with self.assertRaises(H.DefectiveCase):
+                    H.validate(case)
+
+    def test_malformed_constraints_parity_between_harness_and_run_tranche(self):
+        runner = _load_runner()
+        bad_constraints = [
+            ("none", None),
+            ("list", ["entr-aspen-west"]),
+            ("empty dict", {}),
+            ("unknown step", {"u9": {"affected_entities": {"bounded_set": ["entr-aspen-west"]}}}),
+            ("empty step dict", {"u8": {}}),
+            ("none step value", {"u8": None}),
+            ("unknown field", {"u8": {"not_a_field": {"bounded_set": ["entr-aspen-west"]}}}),
+            ("empty rule dict", {"u8": {"affected_entities": {}}}),
+            ("unknown rule key", {"u8": {"affected_entities": {"subset_of": ["entr-aspen-west"]}}}),
+            ("extra rule key", {"u8": {"affected_entities": {"bounded_set": ["entr-aspen-west"], "extra": 1}}}),
+            ("non-list-str field scalar", {"u1": {"campus_relevant": {"bounded_set": ["true"]}}}),
+            ("non-list-str field structured", {"u3": {"candidates": {"bounded_set": ["entr-aspen-west"]}}}),
+            ("bounded_set string", {"u8": {"affected_entities": {"bounded_set": "entr-aspen-west"}}}),
+            ("bounded_set none", {"u8": {"affected_entities": {"bounded_set": None}}}),
+            ("bounded_set int item", {"u8": {"affected_entities": {"bounded_set": [123]}}}),
+            ("bounded_set empty string", {"u8": {"affected_entities": {"bounded_set": [""]}}}),
+            ("bounded_set blank string", {"u8": {"affected_entities": {"bounded_set": ["   "]}}}),
+            ("bounded_set duplicates", {"u8": {"affected_entities": {"bounded_set": ["bldg-aspen", "bldg-aspen"]}}}),
+        ]
+        for label, constraints in bad_constraints:
+            with self.subTest(label=label):
+                case = _base_case(constraints=constraints)
+                out = _pipeline_out(_base_case(), u8_affected=[])
+                harness_misses = H.disagreements(case, out)
+                fields_by_step = {
+                    step: runner.claim_fields(claim)
+                    for step, claim in out["claims"].items()
+                }
+                runner_misses, _ = runner.grade_case_model(case, fields_by_step)
+                self.assertTrue(harness_misses, f"harness silently passed {label}")
+                self.assertTrue(runner_misses, f"runner silently passed {label} (harness had {harness_misses})")
+
+
+class TrancheRunnerConfidentUnlandedU8Bounds(unittest.TestCase):
+    """P0-1: `run_tranche.main()` must pass constraint steps into `claim_steps_for_grading`."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.by_id = {c["id"]: c for c in H.load()}
+
+    def _run_main_confident_unlanded(self, case: dict, u8_affected: list[str]) -> tuple[dict, dict]:
+        runner = _load_runner()
+        out = _pipeline_out(case, u8_affected=u8_affected)
+        pipeline_result = {
+            "route": "continue",
+            "landed": False,
+            "claims": out["claims"],
+            "runs": {"u2": "run-u2-fixture"},
+        }
+        walked_records: list[dict] = []
+
+        def real_walk_with_mocked_io(conn, **kw):
+            with mock.patch.object(spine_walk, "run_pipeline", return_value=pipeline_result), \
+                    mock.patch.object(spine_walk, "_advance_to_triaged"), \
+                    mock.patch.object(spine_walk, "route_card", return_value={"routed": True}):
+                result = spine_walk.understand_and_route(conn, **kw)
+            walked_records.append(result)
+            return result
+
+        conn = mock.MagicMock()
+        conn.__enter__.return_value = conn
+        conn.cursor.return_value.__enter__.return_value.fetchone.return_value = ("tenant-fixture",)
+        understanding = types.SimpleNamespace(
+            call=mock.Mock(side_effect=AssertionError("fixture never calls a provider")),
+            prompts_for=mock.Mock(),
+            model_for=mock.Mock(),
+            taxonomy_release="fixture-tax",
+            window_at=lambda now: "business_hours",
+            health=None,
+            provider="fixture",
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            cases_path = pathlib.Path(folder, "cases.json")
+            out_path = pathlib.Path(folder, "out.json").resolve()
+            cases_path.write_text(json.dumps({"cases": [case]}), encoding="utf-8")
+            env = {
+                "SPINE_DATABASE_URL": "fictional-db",
+                "TRANCHE_FILES": str(cases_path),
+                "TRANCHE_OUT": str(out_path),
+            }
+            with mock.patch.dict(os.environ, env), \
+                    redirect_stdout(io.StringIO()), \
+                    mock.patch.object(runner.psycopg, "connect", return_value=conn), \
+                    mock.patch.object(runner, "route_in_force",
+                                      return_value=types.SimpleNamespace(provider="fixture", model_id="fixture")), \
+                    mock.patch.object(runner.worker, "assemble_understanding", return_value=understanding), \
+                    mock.patch.object(runner.spend, "spend_this_month_usd", return_value=0.01), \
+                    mock.patch.object(runner, "wait_out_open_breaker"), \
+                    mock.patch.object(runner, "seat_the_case"), \
+                    mock.patch.object(runner, "graph_release_in_force", return_value="meridian-ridge-graph/v0"), \
+                    mock.patch.object(runner, "capture_report", return_value={"billed_usd": 0.01}), \
+                    mock.patch.object(runner, "understand_and_route", side_effect=real_walk_with_mocked_io):
+                rc = runner.main()
+            self.assertEqual(rc, 0)
+            summary = json.loads(out_path.read_text(encoding="utf-8"))
+        self.assertEqual(len(walked_records), 1)
+        return summary, walked_records[0]
+
+    def test_both_zero_tolerance_u8_cases_grade_u8_on_confident_unlanded_runs(self):
+        scenarios = (
+            ("wc.u8.over_inclusive.opener.01", ["entr-aspen-west"], True),
+            ("wc.u8.over_inclusive.opener.01", [], True),
+            ("wc.u8.over_inclusive.opener.01", ["entr-aspen-west", "zone-north"], False),
+            ("wc.u8.bounded.lamp.01", ["route-quad-crossing"], True),
+            ("wc.u8.bounded.lamp.01", [], True),
+            ("wc.u8.bounded.lamp.01", ["route-quad-crossing", "bldg-aspen"], False),
+        )
+        for case_id, u8_affected, expect_pass in scenarios:
+            with self.subTest(case_id=case_id, u8_affected=u8_affected):
+                case = self.by_id[case_id]
+                summary, walked = self._run_main_confident_unlanded(case, u8_affected)
+                self.assertEqual((walked["route"], walked["landed"]), ("continue", False))
+                self.assertIn("u8", walked.get("claims", {}), "walk.py dropped u8 because claim_steps omitted constraints")
+                (row,) = summary["results"]
+                self.assertIs(row["passed"], expect_pass, row["disagreements"])
+                if expect_pass:
+                    self.assertEqual(row["disagreements"], [])
+                else:
+                    self.assertTrue(
+                        any("u8.affected_entities" in d for d in row["disagreements"]),
+                        row["disagreements"],
+                    )
 
 
 if __name__ == "__main__":
