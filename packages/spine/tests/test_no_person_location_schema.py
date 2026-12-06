@@ -1448,7 +1448,49 @@ def _extract_keys_from_tokens(toks: list[tuple[str, str]]) -> list[str]:
 
     # 5. If expression invokes `jsonb_each[_text]` / `json_each[_text]` /
     #    `jsonb_object_keys` / `json_object_keys`, extract string literals
-    #    compared via `=` / `!=` / `<>` / `LIKE` / `IN (...)` / `ANY(...)`.
+    #    compared via `=` / `!=` / `<>` / `LIKE` / `[NOT] IN (...)` / `ANY(...)`.
+    def _trailing_string_before(idx: int) -> str | None:
+        """Walk backward from `toks[idx]` past grouping `)` and `:: <type>` /
+        `CAST(... AS <type>)` casts to extract a LHS string literal."""
+        j = idx
+        grouping_prev_kw = frozenset({
+            "WHERE", "AND", "OR", "NOT", "ON", "HAVING", "WHEN", "THEN",
+            "ELSE", "CASE", "SELECT", "CHECK", "USING", "VALUES", "IN",
+        })
+        while j >= 0:
+            if toks[j] == ("punct", ")"):
+                # Locate matching `(`; only step inside grouping parens or `CAST(...)`
+                d = 1
+                m = j - 1
+                while m >= 0 and d > 0:
+                    if toks[m] == ("punct", ")"):
+                        d += 1
+                    elif toks[m] == ("punct", "("):
+                        d -= 1
+                    m -= 1
+                if d != 0:
+                    return None
+                # `m` is the token immediately preceding the matching `(` (or -1)
+                if m < 0 or toks[m][0] not in ("ident", "qident") or _tok_upper(toks[m]) in grouping_prev_kw or _tok_upper(toks[m]) == "CAST":
+                    j -= 1
+                    continue
+                return None
+            if toks[j][0] in ("ident", "qident") or toks[j] in (("punct", "]"), ("punct", "[")):
+                m = j
+                while m >= 0 and (
+                    toks[m][0] in ("ident", "qident")
+                    or toks[m] in (("punct", "."), ("punct", "["), ("punct", "]"))
+                ):
+                    m -= 1
+                if m >= 0 and (toks[m] == ("op", "::") or _tok_upper(toks[m]) == "AS"):
+                    j = m - 1
+                    continue
+                return None
+            if toks[j][0] in ("string", "dollar_str"):
+                return toks[j][1]
+            return None
+        return None
+
     has_key_iter = any(
         toks[idx][0] in ("ident", "qident")
         and idx + 1 < n
@@ -1473,9 +1515,14 @@ def _extract_keys_from_tokens(toks: list[tuple[str, str]]) -> list[str]:
                     sval, _ = _leading_string_at(toks, k + 1)
                     if sval is not None:
                         found.append(sval)
-                if k > 0 and toks[k - 1][0] in ("string", "dollar_str"):
-                    found.append(toks[k - 1][1])
+                lhs_s = _trailing_string_before(k - 1)
+                if lhs_s is not None:
+                    found.append(lhs_s)
             elif uk == "IN" and k + 1 < n and toks[k + 1] == ("punct", "("):
+                lhs_idx = k - 2 if (k >= 2 and _tok_upper(toks[k - 1]) == "NOT") else k - 1
+                lhs_s = _trailing_string_before(lhs_idx)
+                if lhs_s is not None:
+                    found.append(lhs_s)
                 end_in = _skip_parens(toks, k + 1)
                 for part in _split_top_level_commas(toks[k + 2:end_in - 1]):
                     sval = _leading_string(part)
@@ -6878,6 +6925,50 @@ class NoPersonLocationSelfTest(unittest.TestCase):
                 "WHERE r.tenant_id = spine.current_tenant() "
                 "AND EXISTS (SELECT 1 FROM jsonb_object_keys(r.provenance) k WHERE k IN ('longitude', 'other'));",
                 "longitude",
+            ),
+            (
+                "jsonb_minus_text_array",
+                "ALTER TABLE spine.reports ADD CONSTRAINT c_minus_arr "
+                "CHECK ((provenance - ARRAY['latitude'::text]) IS NOT NULL);",
+                "latitude",
+            ),
+            (
+                "jsonb_delete_text_array_overload",
+                "ALTER TABLE spine.reports ADD CONSTRAINT c_del_arr_ov "
+                "CHECK (jsonb_delete(provenance, ARRAY['latitude']::text[]) IS NOT NULL);",
+                "latitude",
+            ),
+            (
+                "lhs_literal_in_jsonb_object_keys",
+                "CREATE VIEW spine.v_lhs_in AS SELECT r.card_id "
+                "FROM spine.reports r "
+                "WHERE r.tenant_id = spine.current_tenant() "
+                "AND 'latitude' IN (SELECT jsonb_object_keys(r.provenance));",
+                "latitude",
+            ),
+            (
+                "lhs_literal_not_in_jsonb_object_keys",
+                "CREATE VIEW spine.v_lhs_notin AS SELECT r.card_id "
+                "FROM spine.reports r "
+                "WHERE r.tenant_id = spine.current_tenant() "
+                "AND 'longitude' NOT IN (SELECT jsonb_object_keys(r.provenance));",
+                "longitude",
+            ),
+            (
+                "lhs_cast_literal_eq_jsonb_each_key",
+                "CREATE VIEW spine.v_lhs_cast AS SELECT r.card_id, e.value AS v "
+                "FROM spine.reports r, LATERAL jsonb_each_text(r.provenance) e "
+                "WHERE r.tenant_id = spine.current_tenant() "
+                "AND ('latitude'::text = e.key);",
+                "latitude",
+            ),
+            (
+                "lhs_paren_cast_literal_eq_jsonb_each_key",
+                "CREATE VIEW spine.v_lhs_pcast AS SELECT r.card_id, e.value AS v "
+                "FROM spine.reports r, LATERAL jsonb_each_text(r.provenance) e "
+                "WHERE r.tenant_id = spine.current_tenant() "
+                "AND (('client_ip'::text) = e.key);",
+                "client_ip",
             ),
         ):
             with self.subTest(r3_f3=label):

@@ -1611,7 +1611,15 @@ class NoPersonLocationInLiveSchema(unittest.TestCase):
                 "r3_jsonb_delete_array_check",
                 (
                     "ALTER TABLE spine.reports ADD CONSTRAINT c_del_arr "
-                    "CHECK (jsonb_delete_array(provenance, ARRAY['latitude'::text]) IS NOT NULL)",
+                    "CHECK ((provenance - ARRAY['latitude']::text[]) IS NOT NULL)",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            (
+                "r3_jsonb_delete_text_array_overload",
+                (
+                    "ALTER TABLE spine.reports ADD CONSTRAINT c_del_arr_fn "
+                    "CHECK (jsonb_delete(provenance, ARRAY['latitude']::text[]) IS NOT NULL)",
                 ),
                 "[B-jsonb-ddl]",
             ),
@@ -1622,6 +1630,28 @@ class NoPersonLocationInLiveSchema(unittest.TestCase):
                     "SELECT r.report_id AS id_a, e.value AS val_a "
                     "FROM spine.reports r, LATERAL jsonb_each_text(r.provenance) AS e(key, value) "
                     "WHERE r.tenant_id = spine.current_tenant() AND e.key = 'latitude'",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            (
+                "r3_lhs_literal_in_jsonb_object_keys_view",
+                (
+                    "CREATE VIEW spine.v_lhs_in_keys AS "
+                    "SELECT r.report_id AS id_a "
+                    "FROM spine.reports r "
+                    "WHERE r.tenant_id = spine.current_tenant() "
+                    "  AND 'latitude' IN (SELECT jsonb_object_keys(r.provenance))",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            (
+                "r3_lhs_cast_literal_eq_jsonb_each_view",
+                (
+                    "CREATE VIEW spine.v_lhs_cast_each AS "
+                    "SELECT r.report_id AS id_a, e.value AS val_a "
+                    "FROM spine.reports r, LATERAL jsonb_each_text(r.provenance) AS e(key, value) "
+                    "WHERE r.tenant_id = spine.current_tenant() "
+                    "  AND ('latitude'::text = e.key)",
                 ),
                 "[B-jsonb-ddl]",
             ),
