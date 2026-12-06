@@ -147,10 +147,15 @@ def _head_pin_from_export(export_obj: dict) -> tuple[str, dict]:
 def _run_standalone_verifier(
     bundle_path: str, ca_path: str, head_arg: str
 ) -> subprocess.CompletedProcess:
-    """Invoke the zero-producer published CLI verifier as a subprocess."""
+    """Invoke the zero-producer published CLI verifier in isolated mode (`-I`)
+    outside the repository root with PYTHONPATH stripped."""
+    isolated_env = {
+        k: v for k, v in os.environ.items() if k != "PYTHONPATH"
+    }
     return subprocess.run(
         [
             sys.executable,
+            "-I",
             VERIFIER_CLI,
             bundle_path,
             "--ca",
@@ -158,6 +163,8 @@ def _run_standalone_verifier(
             "--head",
             head_arg,
         ],
+        cwd=os.path.dirname(os.path.abspath(bundle_path)),
+        env=isolated_env,
         capture_output=True,
         text=True,
         timeout=120,
@@ -313,8 +320,11 @@ class DeletionDrillLivePg(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
+        cls.addClassCleanup(db_util.stop_db)
         cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        cls.addClassCleanup(cls.conn.close)
         cls.tsa_dir = tempfile.mkdtemp(prefix="libration-dd-tsa-")
+        cls.addClassCleanup(shutil.rmtree, cls.tsa_dir, True)
         _generate_local_tsa(cls.tsa_dir, name="Deletion Drill TSA")
         cls.ca_path = os.path.join(cls.tsa_dir, "ca.crt")
         cls.ca_pem = pathlib.Path(cls.ca_path).read_bytes()
@@ -365,14 +375,6 @@ class DeletionDrillLivePg(unittest.TestCase):
                 "'{\"source_document\":\"fictional-floorplan.pdf\"}')",
                 (DRILL_TENANT, DRILL_RELEASE, cls.ontology, DRILL_SPACE_NODE),
             )
-
-    @classmethod
-    def tearDownClass(cls):
-        try:
-            cls.conn.close()
-        finally:
-            db_util.stop_db()
-            shutil.rmtree(cls.tsa_dir, ignore_errors=True)
 
     def _set_tenant(self, tenant_id: str) -> None:
         with self.conn.cursor() as cur:
@@ -454,6 +456,18 @@ class DeletionDrillLivePg(unittest.TestCase):
                 "     OR convert_from(canonical_bytes, 'UTF8') LIKE %s)",
                 tenant_id,
                 like,
+                like,
+            )[0][0],
+            "spine.event_staging": self._q(
+                "SELECT count(*) FROM spine.event_staging "
+                "WHERE tenant_id = %s AND payload::text LIKE %s",
+                tenant_id,
+                like,
+            )[0][0],
+            "spine.staging_quarantine": self._q(
+                "SELECT count(*) FROM spine.staging_quarantine "
+                "WHERE tenant_id = %s AND staging_row::text LIKE %s",
+                tenant_id,
                 like,
             )[0][0],
             "spine.notices": self._q(
@@ -646,9 +660,12 @@ class DeletionDrillLivePg(unittest.TestCase):
         pre_counts_a = self._count_canary_matches(DRILL_TENANT, CANARY_A)
         self.assertEqual(pre_counts_a["spine.reports"], 1)
         self.assertEqual(pre_counts_a["spine.ai_prose"], 1)
-        # Canary A MUST NEVER appear in proof-spine events, immutable ai_runs,
-        # notices, dek_registry, or the sealed proof export file.
+        # Canary A MUST NEVER appear in proof-spine events, event staging,
+        # staging quarantine, immutable ai_runs, notices, dek_registry, or the
+        # sealed proof export file.
         self.assertEqual(pre_counts_a["spine.events"], 0)
+        self.assertEqual(pre_counts_a["spine.event_staging"], 0)
+        self.assertEqual(pre_counts_a["spine.staging_quarantine"], 0)
         self.assertEqual(pre_counts_a["spine.ai_runs"], 0)
         self.assertEqual(pre_counts_a["spine.notices"], 0)
         self.assertEqual(pre_counts_a["spine.dek_registry"], 0)
@@ -962,9 +979,11 @@ class DeletionDrillLivePg(unittest.TestCase):
         )[0][0]
         self.assertNotIn("_prose_commitment", post_run_out)
         self.assertIn("rationale", post_run_out.get("_prose_withheld", []))
+        after_post_run = self._count_canary_matches(DRILL_TENANT, CANARY_A)
         self.assertEqual(
-            self._count_canary_matches(DRILL_TENANT, CANARY_A)["spine.ai_prose"],
-            0,
+            after_post_run,
+            {k: 0 for k in after_post_run},
+            f"Canary A leaked after post-shred record_step: {after_post_run}",
         )
 
     def test_same_card_sibling_isolation_and_post_shred_re_shred_idempotency(
@@ -1057,6 +1076,44 @@ class DeletionDrillLivePg(unittest.TestCase):
         dek_a_prose = envs_a_pre["ai_prose"][0]
         salt_b_prose = envs_b_pre["ai_prose"][1]
 
+        # Confirm pre-shred content_text and prose exist for both people.
+        self.assertEqual(
+            self._q(
+                "SELECT content_text FROM spine.reports "
+                "WHERE tenant_id = %s AND report_id = %s::uuid",
+                SIBLING_TENANT,
+                rep_a,
+            ),
+            [(text_a,)],
+        )
+        self.assertEqual(
+            self._q(
+                "SELECT prose->>'rationale' FROM spine.ai_prose "
+                "WHERE tenant_id = %s AND run_id = %s::uuid",
+                SIBLING_TENANT,
+                run_a,
+            ),
+            [(prose_a,)],
+        )
+        self.assertEqual(
+            self._q(
+                "SELECT content_text FROM spine.reports "
+                "WHERE tenant_id = %s AND report_id = %s::uuid",
+                SIBLING_TENANT,
+                rep_b,
+            ),
+            [(text_b,)],
+        )
+        self.assertEqual(
+            self._q(
+                "SELECT prose->>'rationale' FROM spine.ai_prose "
+                "WHERE tenant_id = %s AND run_id = %s::uuid",
+                SIBLING_TENANT,
+                run_b,
+            ),
+            [(prose_b,)],
+        )
+
         # Shred Person A via ai_prose dek_id (reverse direction) and re-shred.
         shred_envelope(self.conn, tenant_id=SIBLING_TENANT, dek_id=dek_a_prose)
         shred_envelope(self.conn, tenant_id=SIBLING_TENANT, dek_id=dek_a_prose)
@@ -1110,15 +1167,41 @@ class DeletionDrillLivePg(unittest.TestCase):
             [(prose_b,)],
         )
 
+        # Console reads on shared_card succeed cleanly after partial-card shred,
+        # mark the card shredded, withhold card evidence, and never leak Canary A.
+        shared_q = {
+            r.card_id: r
+            for r in read_queue(self.conn, tenant_id=SIBLING_TENANT).rows
+        }
+        self.assertIn(shared_card, shared_q)
+        self.assertEqual(shared_q[shared_card].report_count, 2)
+        self.assertTrue(shared_q[shared_card].content_shredded)
+        self.assertNotIn(CANARY_A, shared_q[shared_card].content_text or "")
+
+        shared_ev = read_evidence(
+            self.conn, tenant_id=SIBLING_TENANT, card_id=shared_card
+        )
+        self.assertEqual(len(shared_ev), 2)
+        for ev_row in shared_ev:
+            self.assertTrue(ev_row.evidence_withheld)
+            self.assertIsNone(ev_row.claim)
+            self.assertIsNone(ev_row.prompt_hash)
+
+        sibling_counts_a = self._count_canary_matches(SIBLING_TENANT, CANARY_A)
+        self.assertEqual(
+            sibling_counts_a,
+            {k: 0 for k in sibling_counts_a},
+            f"Canary A survived in SIBLING_TENANT: {sibling_counts_a}",
+        )
+
         post_export = export_card(
             self.conn, tenant_id=SIBLING_TENANT, card_id=shared_card
         )
         post_path = os.path.join(workdir, "shared_post.json")
         write_export(post_path, post_export)
-        self.assertEqual(
-            pathlib.Path(post_path).read_bytes(),
-            pathlib.Path(pre_path).read_bytes(),
-        )
+        post_bytes = pathlib.Path(post_path).read_bytes()
+        self.assertEqual(post_bytes, pathlib.Path(pre_path).read_bytes())
+        self.assertNotIn(CANARY_A.encode("utf-8"), post_bytes)
         cli_res = _run_standalone_verifier(post_path, self.ca_path, head_arg)
         self.assertEqual(
             cli_res.returncode,
@@ -1126,6 +1209,8 @@ class DeletionDrillLivePg(unittest.TestCase):
             f"shared-card post-shred CLI verify failed: "
             f"{cli_res.stdout}{cli_res.stderr}",
         )
+        self.assertIn("GREEN:", cli_res.stdout)
+        self.assertIn("head pinned and reached", cli_res.stdout)
 
     def test_record_request_retention_scrub_destroys_words_and_salt_while_proof_stays_green(
         self,
@@ -1178,8 +1263,22 @@ class DeletionDrillLivePg(unittest.TestCase):
         )
         checkpoint_tenant(self.conn, tenant_id=REQUEST_TENANT, sign=sign)
 
-        # Pre-scrub: words + salt are present, HMAC tie matches sealed event,
-        # and canary never entered spine.events or the proof export.
+        # Pre-scrub: words + salt are present in spine.record_requests,
+        # HMAC tie matches sealed event, and canary never entered spine.events,
+        # spine.event_staging, or the proof export.
+        pre_row = self._q(
+            "SELECT words, words_key, seal_salt, words_scrubbed_at "
+            "FROM spine.record_requests "
+            "WHERE tenant_id = %s AND request_id = %s::uuid",
+            REQUEST_TENANT,
+            req_id,
+        )[0]
+        self.assertEqual(pre_row[0], ask_words)
+        self.assertIn(CANARY_ASK, pre_row[0])
+        self.assertIsNotNone(pre_row[1])
+        self.assertEqual(len(bytes(pre_row[2])), 32)
+        self.assertIsNone(pre_row[3])
+
         pre_state = record_requests.her_state(
             self.conn, tenant_id=REQUEST_TENANT, token=token, with_tie=True
         )
@@ -1196,6 +1295,13 @@ class DeletionDrillLivePg(unittest.TestCase):
         head_arg, _ = _head_pin_from_export(pre_export)
         self.assertNotIn(CANARY_ASK.encode("utf-8"), pre_bytes)
 
+        pre_ask_counts = self._count_canary_matches(REQUEST_TENANT, CANARY_ASK)
+        self.assertEqual(
+            pre_ask_counts,
+            {k: 0 for k in pre_ask_counts},
+            f"CANARY_ASK leaked into spine tables pre-scrub: {pre_ask_counts}",
+        )
+
         door_event = next(
             e
             for e in pre_export["events"]
@@ -1209,13 +1315,16 @@ class DeletionDrillLivePg(unittest.TestCase):
             0,
             f"pre-scrub ask CLI verify failed: {pre_cli.stdout}{pre_cli.stderr}",
         )
+        self.assertIn("GREEN:", pre_cli.stdout)
+        self.assertIn("head pinned and reached", pre_cli.stdout)
+        self.assertIn("anchored: tenant chain", pre_cli.stdout)
 
         # Premature scrub protection: sweep does nothing before 30-day retention,
         # and a direct premature scrub UPDATE is refused by 0147's trigger.
         self.assertEqual(
             record_requests.sweep(self.conn, tenant_id=REQUEST_TENANT), {}
         )
-        with self.assertRaises(psycopg.errors.CheckViolation):
+        with self.assertRaises(psycopg.errors.CheckViolation) as caught:
             with self.conn.cursor() as cur:
                 cur.execute(
                     "UPDATE spine.record_requests "
@@ -1224,6 +1333,7 @@ class DeletionDrillLivePg(unittest.TestCase):
                     "WHERE tenant_id = %s AND request_id = %s::uuid",
                     (REQUEST_TENANT, req_id),
                 )
+        self.assertIn("not before", str(caught.exception).lower())
 
         # Age past 30-day post-answer retention (trigger admits moving earlier)
         # and execute production sweep.
@@ -1265,6 +1375,12 @@ class DeletionDrillLivePg(unittest.TestCase):
             )[0][0],
             0,
         )
+        post_ask_counts = self._count_canary_matches(REQUEST_TENANT, CANARY_ASK)
+        self.assertEqual(
+            post_ask_counts,
+            {k: 0 for k in post_ask_counts},
+            f"CANARY_ASK leaked into spine tables post-scrub: {post_ask_counts}",
+        )
 
         # Post-scrub proof export is byte-identical and verifies exit 0 via CLI.
         post_export = export_card(
@@ -1285,6 +1401,7 @@ class DeletionDrillLivePg(unittest.TestCase):
         )
         self.assertIn("GREEN:", post_cli.stdout)
         self.assertIn("head pinned and reached", post_cli.stdout)
+        self.assertIn("anchored: tenant chain", post_cli.stdout)
 
 
 if __name__ == "__main__":
