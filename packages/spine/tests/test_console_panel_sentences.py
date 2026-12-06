@@ -907,9 +907,15 @@ function stripTsxComments(src, withMask) {
   let out = '';
   let masked = '';
   let cur = 0;
+  let inJsxBlockComment = false;
+  let inJsxLineComment = false;
+  const jsxDelims = '()[]{}\'"`';
   for (const [lo, hi, kind] of events) {
     if (lo < cur) continue;
     const prefix = src.slice(cur, lo);
+    if (inJsxLineComment && (prefix.includes('\n') || prefix.includes('\r'))) {
+      inJsxLineComment = false;
+    }
     out += prefix;
     masked += prefix;
     const seg = src.slice(lo, hi);
@@ -919,7 +925,41 @@ function stripTsxComments(src, withMask) {
       masked += blank;
     } else {
       out += seg;
-      masked += seg.replace(/\/\*[\s\S]*?(?:\*\/|$)|\/\/[^\r\n]*/gu, m => m.replace(/[^\r\n]/gu, ' '));
+      let m = '';
+      for (let k = 0; k < seg.length; k++) {
+        const ch = seg[k];
+        if (ch === '\n' || ch === '\r') {
+          inJsxLineComment = false;
+          m += ch;
+        } else if (inJsxBlockComment) {
+          if (ch === '*' && k + 1 < seg.length && seg[k + 1] === '/') {
+            m += '  ';
+            k++;
+            inJsxBlockComment = false;
+          } else {
+            const code = seg.charCodeAt(k);
+            if (code >= 0xd800 && code <= 0xdbff && k + 1 < seg.length) k++;
+            m += ' ';
+          }
+        } else if (inJsxLineComment) {
+          const code = seg.charCodeAt(k);
+          if (code >= 0xd800 && code <= 0xdbff && k + 1 < seg.length) k++;
+          m += ' ';
+        } else if (ch === '/' && k + 1 < seg.length && seg[k + 1] === '*') {
+          inJsxBlockComment = true;
+          m += '  ';
+          k++;
+        } else if (ch === '/' && k + 1 < seg.length && seg[k + 1] === '/') {
+          inJsxLineComment = true;
+          m += '  ';
+          k++;
+        } else if (jsxDelims.includes(ch)) {
+          m += ' ';
+        } else {
+          m += ch;
+        }
+      }
+      masked += m;
     }
     cur = hi;
   }
@@ -1034,11 +1074,11 @@ def _strip_tsx_with_mask_cached(text: str) -> tuple[str, str]:
 
 
 def _strip_tsx_with_mask(text: str) -> tuple[str, str]:
-    """Return `(comment_stripped, jsx_text_comment_masked)` with identical
+    """Return `(comment_stripped, jsx_text_delimiter_masked)` with identical
     code-point lengths and 1-to-1 indices so `rendered()` / `_arrow_block()`
-    ignore delimiters inside comment-shaped `JsxText` (`/* ) */`, `// )`,
-    `/* ; */`, `/* ] */`) while returning intact `JsxText`."""
-    if "//" not in text and "/*" not in text:
+    ignore `()[]{};'"` in `JsxText` (including comment shapes split across
+    multiple `JsxText` nodes) while returning intact `JsxText`."""
+    if "//" not in text and "/*" not in text and "<" not in text:
         return text, text
     return _strip_tsx_with_mask_cached(text)
 
@@ -3022,6 +3062,11 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
             ("_setRefused(...)", f'\nfunction NonLoosenE(_setRefused: (s: string) => void) {{ _setRefused("{planted_claim}") }}\n'),
             ("_return (...)", f"\nfunction NonLoosenF(_return: (x: unknown) => void) {{ _return (<p>{planted_claim}</p>) }}\n"),
             ("_aria-label=...", f'\nfunction NonLoosenG() {{ return <div _aria-label="{planted_claim}" /> }}\n'),
+            # Split-node JsxText comment shapes (`/* ` in one node, `)` / `;` in another)
+            ("split JsxText /* ) */", f"\nfunction NonLoosenH() {{ return (<div><p>/* </p><p>) */</p><p>{planted_claim}</p></div>) }}\n"),
+            ("split JsxText /* <span>)</span> */", f"\nfunction NonLoosenI() {{ return (<div><p>/* </p><span>)</span><p>*/</p><p>{planted_claim}</p></div>) }}\n"),
+            ("split arrow JsxText /* ; */", f"\nconst NonLoosenJ = () => <div><p>/* </p><p>; */</p><p>{planted_claim}</p></div>\n"),
+            ("split arrow JsxText // ;", f"\nconst NonLoosenK = () => <div><p>// </p><p>;</p><p>{planted_claim}</p></div>\n"),
         )
         surfaces = (QUARANTINE, ESCALATIONS, CASEROOM, SHELL, "LateDisposition.tsx")
         originals = {name: source(name) for name in surfaces}
