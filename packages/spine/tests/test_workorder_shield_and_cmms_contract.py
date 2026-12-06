@@ -14,6 +14,8 @@ from collections import deque
 from dataclasses import asdict, dataclass
 from unittest import mock
 
+import psycopg
+
 from packages.spine.workorder.contract import (
     CONFLICT_MATRIX,
     CONTRACT_VERSION,
@@ -730,6 +732,50 @@ class StoreZeroDbContractBoundaryTest(unittest.TestCase):
             ["workorder.drafted", "workorder.pushed", "workorder.linked"],
         )
         self.assertEqual(ok_conn.state["seals"][2][3]["their_ref"], "CMMS-501")
+        draft_updates = [params for sql, params in ok_conn.state["queries"] if "state = ANY(%s)" in sql]
+        self.assertEqual(len(draft_updates), 1)
+        self.assertEqual(draft_updates[0][3], ["draft"])
+
+        # 3b. CAS loss between pushed and linked (`rowcount == 0`) refuses loudly without sealing linked.
+        def pushed_cas_loss(sql, _params):
+            if "SELECT count(*)" in sql:
+                return (0,)
+            if "INSERT INTO spine.work_orders" in sql:
+                return (WO_ID,)
+            if "SET state = 'linked'" in sql:
+                return ("__rowcount__", 0)
+            if "UPDATE spine.work_orders" in sql:
+                return ("__rowcount__", 1)
+            return None
+
+        cas_draft_conn = _FakeConn(pushed_cas_loss)
+        with mock.patch("packages.spine.workorder.store.compose_packet", return_value=pkt):
+            with self.assertRaises(ValueError) as ctx:
+                draft_work_order(cas_draft_conn, tenant_id=TENANT_ID, card_id=CARD_ID, port=_GoodPort())
+        self.assertIn("left 'pushed'", str(ctx.exception))
+        self.assertEqual([lit for _, _, lit, _ in cas_draft_conn.state["seals"]], ["workorder.drafted", "workorder.pushed"])
+
+        # 4. UniqueViolation on draft INSERT (per-card lease held) -> typed Refused(in_flight)
+        # without calling port.create or sealing workorder.drafted.
+        def unique_violation_handler(sql, _params):
+            if "SELECT count(*)" in sql:
+                return (3,)
+            if "INSERT INTO spine.work_orders" in sql:
+                raise psycopg.errors.UniqueViolation("duplicate key violates lease")
+            return None
+
+        class _FailIfCalledPort:
+            def create(self, _request):
+                raise AssertionError("port.create must not be called when lease is held")
+
+        uv_conn = _FakeConn(unique_violation_handler)
+        with mock.patch("packages.spine.workorder.store.compose_packet", return_value=pkt):
+            uv_outcome = draft_work_order(uv_conn, tenant_id=TENANT_ID, card_id=CARD_ID, port=_FailIfCalledPort())
+        self.assertEqual(
+            uv_outcome,
+            Refused(cause="in_flight", idempotency_key=idempotency_key(TENANT_ID, CARD_ID, generation=3)),
+        )
+        self.assertEqual(uv_conn.state["seals"], [])
 
     def test_record_poll_pre_db_guards_never_echo_untrusted_text(self):
         secret_status = "Rowan Hale private status 555-0142"
@@ -759,21 +805,26 @@ class StoreZeroDbContractBoundaryTest(unittest.TestCase):
                 self.assertNotIn("Rowan", str(ctx.exception))
 
     def test_record_poll_state_guards_divergence_cadence_and_resolve_walk(self):
-        # Missing row, uncrossed row, and non-pollable states refuse cleanly.
-        with self.assertRaises(ValueError):
+        resolve_start = ("resolve_start", {"expect_base": "active", "expect_resolve": "acknowledged"})
+        resolve_work_done = ("resolve_work_done", {"expect_base": "active", "expect_resolve": "in_progress"})
+
+        # Missing row, single-fault uncrossed row, and non-pollable states refuse cleanly.
+        with self.assertRaises(ValueError) as ctx:
             record_poll(
                 _FakeConn(lambda _sql, _p: None),
                 tenant_id=TENANT_ID,
                 wo_id=WO_ID,
                 result=PollResult(their_ref="CMMS-1", status="in_progress"),
             )
-        with self.assertRaises(ValueError):
+        self.assertIn("no work order", str(ctx.exception))
+        with self.assertRaises(ValueError) as ctx:
             record_poll(
-                _FakeConn(lambda _sql, _p: (CARD_ID, "push_failed", None)),
+                _FakeConn(lambda _sql, _p: (CARD_ID, "linked", None)),
                 tenant_id=TENANT_ID,
                 wo_id=WO_ID,
                 result=PollResult(their_ref="CMMS-1", status="in_progress"),
             )
+        self.assertIn("has not crossed", str(ctx.exception))
         for non_pollable in ("closed", "draft", "pushed", "push_failed"):
             with self.subTest(non_pollable=non_pollable):
                 with self.assertRaises(ValueError) as ctx:
@@ -823,9 +874,53 @@ class StoreZeroDbContractBoundaryTest(unittest.TestCase):
         )
         self.assertEqual(unchanged_conn.state["seals"], [])
 
-        # Sync in_progress advances resolve_start ONLY from ("active", "acknowledged").
-        for tracks, expect_actions in (
-            (("active", "acknowledged"), ["resolve_start"]),
+        # Single-field negative controls for `_already_recorded`: differing on ONE of
+        # (wo_id, their_status, their_assignee) must NOT return "unchanged" and must seal.
+        for label, prior_seal, poll_res, expected_out, expected_lit in (
+            (
+                "different_wo_id",
+                {"wo_id": "other-wo-id", "their_status": "in_progress", "their_assignee": "seat-a"},
+                PollResult(their_ref="CMMS-1", status="in_progress", assignee="seat-a"),
+                "status_synced",
+                "workorder.status_changed",
+            ),
+            (
+                "different_status",
+                {"wo_id": WO_ID, "their_status": "in_progress", "their_assignee": "seat-a"},
+                PollResult(their_ref="CMMS-1", status="closed", assignee="seat-a"),
+                "closed",
+                "workorder.closed",
+            ),
+            (
+                "different_assignee",
+                {"wo_id": WO_ID, "their_status": "in_progress", "their_assignee": "seat-a"},
+                PollResult(their_ref="CMMS-1", status="in_progress", assignee="seat-b"),
+                "status_synced",
+                "workorder.status_changed",
+            ),
+        ):
+            with self.subTest(cadence_negative=label):
+                def neg_handler(sql, _params, prior=prior_seal):
+                    if "FROM spine.work_orders" in sql:
+                        return (CARD_ID, "status_synced", "CMMS-1")
+                    if "FROM spine.event_staging" in sql:
+                        return (prior,)
+                    if "FROM spine.cards" in sql:
+                        return ("active", "owner_assigned")
+                    if "UPDATE spine.work_orders" in sql:
+                        return ("__rowcount__", 1)
+                    return None
+
+                neg_conn = _FakeConn(neg_handler)
+                with mock.patch("packages.spine.workorder.store.commit_action"):
+                    out = record_poll(neg_conn, tenant_id=TENANT_ID, wo_id=WO_ID, result=poll_res)
+                self.assertEqual(out, expected_out)
+                self.assertEqual([lit for _, _, lit, _ in neg_conn.state["seals"]], [expected_lit])
+
+        # Sync in_progress advances resolve_start ONLY from ("active", "acknowledged")
+        # and passes exact single-element CAS source set [state] to `_move`.
+        for tracks, expect_calls in (
+            (("active", "acknowledged"), [resolve_start]),
             (("active", "owner_assigned"), []),
             (("active", "in_progress"), []),
             (("triaged", "acknowledged"), []),
@@ -852,12 +947,16 @@ class StoreZeroDbContractBoundaryTest(unittest.TestCase):
                     )
                 self.assertEqual(out, "status_synced")
                 self.assertEqual([lit for _, _, lit, _ in conn.state["seals"]], ["workorder.status_changed"])
-                self.assertEqual([c.args[3] for c in commit_mock.call_args_list], expect_actions)
+                updates = [params for sql, params in conn.state["queries"] if "UPDATE spine.work_orders" in sql]
+                self.assertEqual(len(updates), 1)
+                self.assertEqual(updates[0][3], ["linked"])
+                self.assertEqual([(c.args[3], c.kwargs) for c in commit_mock.call_args_list], expect_calls)
 
-        # Foreign close walks resolve track for acknowledged/in_progress only, never verified.
-        for tracks, expect_actions in (
-            (("active", "acknowledged"), ["resolve_start", "resolve_work_done"]),
-            (("active", "in_progress"), ["resolve_work_done"]),
+        # Foreign close walks resolve track for acknowledged/in_progress only, never verified,
+        # and passes exact single-element CAS source set [state] to `_move`.
+        for tracks, expect_calls in (
+            (("active", "acknowledged"), [resolve_start, resolve_work_done]),
+            (("active", "in_progress"), [resolve_work_done]),
             (("active", "owner_assigned"), []),
             (("triaged", "in_progress"), []),
         ):
@@ -884,7 +983,35 @@ class StoreZeroDbContractBoundaryTest(unittest.TestCase):
                 self.assertEqual(out, "closed")
                 self.assertEqual([lit for _, _, lit, _ in conn.state["seals"]], ["workorder.closed"])
                 self.assertIn("reason", conn.state["seals"][0][3])
-                self.assertEqual([c.args[3] for c in commit_mock.call_args_list], expect_actions)
+                updates = [params for sql, params in conn.state["queries"] if "UPDATE spine.work_orders" in sql]
+                self.assertEqual(len(updates), 1)
+                self.assertEqual(updates[0][3], ["status_synced"])
+                self.assertEqual([(c.args[3], c.kwargs) for c in commit_mock.call_args_list], expect_calls)
+
+        # `_move` CAS refusal (`rowcount == 0`) raises ValueError without sealing or walking.
+        def cas_miss_handler(sql, _params):
+            if "FROM spine.work_orders" in sql:
+                return (CARD_ID, "linked", "CMMS-1")
+            if "FROM spine.event_staging" in sql:
+                return None
+            if "FROM spine.cards" in sql:
+                return ("active", "acknowledged")
+            if "UPDATE spine.work_orders" in sql:
+                return ("__rowcount__", 0)
+            return None
+
+        cas_conn = _FakeConn(cas_miss_handler)
+        with mock.patch("packages.spine.workorder.store.commit_action") as commit_mock:
+            with self.assertRaises(ValueError) as ctx:
+                record_poll(
+                    cas_conn,
+                    tenant_id=TENANT_ID,
+                    wo_id=WO_ID,
+                    result=PollResult(their_ref="CMMS-1", status="in_progress"),
+                )
+        self.assertIn("was not in", str(ctx.exception))
+        self.assertEqual(cas_conn.state["seals"], [])
+        self.assertEqual(commit_mock.call_args_list, [])
 
     def test_close_work_order_cause_actor_and_resolve_walk_boundaries(self):
         # Untrusted cause is refused before touching DB and NOT echoed.
@@ -910,35 +1037,55 @@ class StoreZeroDbContractBoundaryTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             close_work_order(_FakeConn(lambda _sql, _p: None), tenant_id=TENANT_ID, wo_id=WO_ID, cause="done")
 
-        def make_close_conn():
+        def make_close_conn(update_rowcount=1):
             def handler(sql, _params):
                 if "FROM spine.work_orders" in sql:
                     return (CARD_ID,)
                 if "FROM spine.cards" in sql:
                     return ("active", "acknowledged")
                 if "UPDATE spine.work_orders" in sql:
-                    return ("__rowcount__", 1)
+                    return ("__rowcount__", update_rowcount)
                 return None
 
             return _FakeConn(handler)
 
-        # Machine done close: seals human_asserted=False and walks resolve track.
+        expected_walk = [
+            ("resolve_start", {"expect_base": "active", "expect_resolve": "acknowledged"}),
+            ("resolve_work_done", {"expect_base": "active", "expect_resolve": "in_progress"}),
+        ]
+
+        # Machine done close: seals human_asserted=False, checks CAS source set, walks resolve track.
         m_conn = make_close_conn()
         with mock.patch("packages.spine.workorder.store.commit_action") as commit_mock:
             close_work_order(m_conn, tenant_id=TENANT_ID, wo_id=WO_ID, cause="done", reason="fixed")
         seal = m_conn.state["seals"][0][3]
         self.assertIs(seal["human_asserted"], False)
         self.assertEqual(seal["_actor"], {"type": "system_job", "ref": "workorder.close"})
-        self.assertEqual([c.args[3] for c in commit_mock.call_args_list], ["resolve_start", "resolve_work_done"])
+        m_updates = [params for sql, params in m_conn.state["queries"] if "UPDATE spine.work_orders" in sql]
+        self.assertEqual(len(m_updates), 1)
+        self.assertEqual(m_updates[0][3], ["linked", "status_synced"])
+        self.assertEqual([(c.args[3], c.kwargs) for c in commit_mock.call_args_list], expected_walk)
 
-        # Human done close: seals human actor, omits human_asserted, walks resolve track.
+        # Human done close: seals human actor, omits human_asserted, checks CAS source set, walks resolve track.
         h_conn = make_close_conn()
         with mock.patch("packages.spine.workorder.store.commit_action") as commit_mock:
             close_work_order(h_conn, tenant_id=TENANT_ID, wo_id=WO_ID, cause="done", actor_ref="ops.kim")
         seal = h_conn.state["seals"][0][3]
         self.assertNotIn("human_asserted", seal)
         self.assertEqual(seal["_actor"], {"type": "human", "ref": "ops.kim"})
-        self.assertEqual([c.args[3] for c in commit_mock.call_args_list], ["resolve_start", "resolve_work_done"])
+        h_updates = [params for sql, params in h_conn.state["queries"] if "UPDATE spine.work_orders" in sql]
+        self.assertEqual(len(h_updates), 1)
+        self.assertEqual(h_updates[0][3], ["linked", "status_synced"])
+        self.assertEqual([(c.args[3], c.kwargs) for c in commit_mock.call_args_list], expected_walk)
+
+        # `_move` CAS refusal (`rowcount == 0`) on close_work_order raises ValueError without sealing or walking.
+        cas_fail_conn = make_close_conn(update_rowcount=0)
+        with mock.patch("packages.spine.workorder.store.commit_action") as commit_mock:
+            with self.assertRaises(ValueError) as ctx:
+                close_work_order(cas_fail_conn, tenant_id=TENANT_ID, wo_id=WO_ID, cause="done", actor_ref="ops.kim")
+        self.assertIn("was not in", str(ctx.exception))
+        self.assertEqual(cas_fail_conn.state["seals"], [])
+        self.assertEqual(commit_mock.call_args_list, [])
 
         # released / cancelled NEVER walk resolve track.
         for non_done in ("released", "cancelled"):
