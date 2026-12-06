@@ -744,15 +744,26 @@ def _is_implicated_ref(seat: str | None,
     return False
 
 
-def _card_elevated_sql(tenant_expr: str, card_expr: str) -> str:
+_CARD_ELEVATED_SQL = {
+    "c": (
+        "EXISTS (SELECT 1 FROM spine.reports er "
+        "WHERE er.tenant_id = c.tenant_id "
+        "AND er.card_id = c.card_id "
+        "AND er.shield_level = 'elevated')"
+    ),
+    "ic": (
+        "EXISTS (SELECT 1 FROM spine.reports er "
+        "WHERE er.tenant_id = ic.tenant_id "
+        "AND er.card_id = ic.card_id "
+        "AND er.shield_level = 'elevated')"
+    ),
+}
+
+
+def _card_elevated_sql(card_alias: str) -> str:
     """Whether a card carries any report with `shield_level = 'elevated'`
     (card-scoped, matching 0038 and `route/apply.py::_card_is_elevated`)."""
-    return (
-        "EXISTS (SELECT 1 FROM spine.reports er "
-        f"WHERE er.tenant_id = {tenant_expr} "
-        f"AND er.card_id = {card_expr} "
-        "AND er.shield_level = 'elevated')"
-    )
+    return _CARD_ELEVATED_SQL[card_alias]
 
 
 def _seat_implicated_sql(card_alias: str, seat_expr: str) -> str:
@@ -764,7 +775,7 @@ def _seat_implicated_sql(card_alias: str, seat_expr: str) -> str:
     return (
         f"COALESCE({card_alias}.implicated_refs IS NOT NULL "
         f"AND lower(btrim({seat_expr}, {_REF_WS})) <> '' "
-        f"AND {_card_elevated_sql(f'{card_alias}.tenant_id', f'{card_alias}.card_id')} "
+        f"AND {_card_elevated_sql(card_alias)} "
         f"AND EXISTS (SELECT 1 FROM unnest({card_alias}.implicated_refs) ir(ref) "
         f"WHERE lower(btrim(ir.ref, {_REF_WS})) = lower(btrim({seat_expr}, {_REF_WS}))), "
         "false)"
@@ -1193,7 +1204,7 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             # emergency inherits both in the same transaction)
             cur.execute(
                 f"SELECT {_CAN_ENGAGE}, {_HELD_NOW}, "
-                + _card_elevated_sql("c.tenant_id", "c.card_id") + ", "
+                + _card_elevated_sql("c") + ", "
                 "c.implicated_refs FROM spine.cards c "
                 "WHERE c.tenant_id = %s AND c.card_id = %s "
                 "FOR NO KEY UPDATE OF c",
@@ -2179,7 +2190,7 @@ def open_appeals(conn, *, tenant_id: str, seat: str | None = None
             + ") k WHERE k.handle = %(seat)s), "
             "EXISTS (SELECT 1 FROM (" + SHIELD_SEATS
             + ") z WHERE z.handle = %(seat)s), e.hit, "
-            + _card_elevated_sql("c.tenant_id", "c.card_id") + " "
+            + _card_elevated_sql("c") + " "
             "FROM spine.appeals a JOIN spine.cards c "
             "ON c.tenant_id = a.tenant_id AND c.card_id = a.card_id "
             "CROSS JOIN LATERAL (SELECT EXISTS (SELECT 1 "
