@@ -502,6 +502,99 @@ class Scan(Tmp):
         self.assertEqual(scan.shown(f"{ci_root}platform/../../{account}/secret"), "[redacted home-directory path]")
         self.assertEqual(scan.shown(f'{ci_frame} and ' + "/".join(("", "Users", account, "x"))), "[redacted home-directory path]")
 
+    def test_round4_shell_token_boundaries_spoofing_and_linear_scaling(self):
+        """#1072 Round-4 edge cases: anti-spoofed [ci-workspace]/ check, nested/escaped/unclosed quotes,
+        file:// host/port/userinfo authorities, dot-prefixed parent traversals, and O(N) scaling."""
+        import time
+        runner = "/".join(("", "Users", "libration-ci"))
+        ci_root = "/".join(("", "home", "runner", "work", ""))
+        account = "fictional-user-r4"
+        bs = chr(92)
+        home_seg = "/".join(("", "home", account, "x.py"))
+        users_seg = "/".join(("", "Users", account, "x.py"))
+
+        # Spoofed literal [ci-workspace]/home/... must still redact (even alongside a real CI workspace path).
+        for spoof in (
+            "[ci-workspace]" + home_seg,
+            "[ci-workspace]" + users_seg,
+            f'File "{ci_root}repo/a.py" and [ci-workspace]' + home_seg,
+        ):
+            with self.subTest(spoof=spoof):
+                self.assertEqual(scan.shown(spoof, ""), "[redacted home-directory path]")
+
+        # Genuine CI workspace checkouts starting with home/ or users/ remain readable.
+        for folder in ("home", "users", "Users"):
+            frame = f'File "{ci_root}{folder}/app/test.py", line 1'
+            self.assertEqual(scan.shown(frame, ""), f'File "[ci-workspace]/{folder}/app/test.py", line 1')
+
+        # Non-file IPv6 bracketed URLs and safe quoted CI workspace controls stay intact.
+        ipv6_url = "https://[2001:db8::1]" + ci_root + "guide"
+        self.assertEqual(scan.shown(ipv6_url, ""), ipv6_url)
+        self.assertEqual(scan.shown(f'cp "{ci_root}a" ../other', ""), 'cp "[ci-workspace]/a" ../other')
+
+        # Non-canonical CI workspace prefixes and cross-quote / immediate-dotdot CI traversals stay redacted.
+        for bad_ci in (
+            "file://workstation.local" + ci_root + "repo/x.py",
+            "file://" + ci_root * 3,
+            "/".join((".", "..")) + ci_root + "repo/x.py",
+            ci_root + "..",
+            f'"{ci_root}.."',
+            f'"{ci_root}a \'{ci_root}b" /../../{account}/secret\'',
+            f"'{ci_root}a \"{ci_root}b' /../../{account}/secret\"",
+        ):
+            with self.subTest(bad_ci=bad_ci):
+                self.assertEqual(scan.shown(bad_ci, ""), "[redacted home-directory path]")
+
+        # Additional shell-escaping, split-quote dotdot, JSON-escaped quote, unclosed quote, and file:// edge cases.
+        must_reject = (
+            f"{runner}/a/'.'./{account}",
+            f'{runner}/a/".""."/{account}',
+            f"{runner}/a/.{bs}./{account}",
+            f'"{runner}/a{bs}" /../{account}/secret"',
+            f'{runner}/a{bs}{bs}" /../{account}"',
+            f'"{runner}/a{bs}{bs}""/../{account}"',
+            f'({runner}/..)',
+            f'"{runner}/my folder/../{account}',
+            f'{{"cmd": "cat {bs}"{runner}/my folder/../{account}{bs}""}}',
+            "file://user@workstation.example.edu:8080" + users_seg,
+            "file://workstation.local" + "/".join(("", "C:", "Users", account, "x.txt")),
+            "file://" + "/".join(("C|", "Users", account, "x.txt")),
+            "/".join((".", ".", "..", "Users", account, "x.txt")),
+            "/".join((".", "..", ".", "home", account, "x.txt")),
+        )
+        for sample in must_reject:
+            with self.subTest(reject=sample):
+                self.assertTrue(scan.has_home_path(sample), sample)
+                self.assertEqual(scan.shown(sample), "[redacted home-directory path]")
+
+        # Safe controls (unclosed/trailing-backslash/JSON-escaped/split-filename without `..`).
+        must_allow = (
+            f'"{runner}/a',
+            f"{runner}/a{bs}",
+            f"{runner}/foo..bar",
+            f"{runner}/.../{account}",
+            f"{runner}/..hidden/{account}",
+            f'{{"cmd": "cp {bs}"{runner}/a{bs}" ../other"}}',
+            "/".join((".", ".", "Users", account, "x.txt")),
+            bs.join((".", "Users", account, "x.txt")),
+        )
+        for sample in must_allow:
+            with self.subTest(allow=sample):
+                self.assertFalse(scan.has_home_path(sample), sample)
+
+        # Strictly linear O(N) timing on 180k-char CI_WORK and unclosed-quote payloads.
+        stress = (
+            ("shown_ci_work_180k", lambda s: scan.shown(s, ""), ci_root * 10_000),
+            ("shown_unclosed_quote_180k", lambda s: scan.shown(s, ""), '"' + (ci_root + " ") * 9_470),
+            ("has_home_unclosed_quote_180k", scan.has_home_path, '"' + (runner + "/a ") * 8_180),
+        )
+        for label, fn, payload in stress:
+            with self.subTest(stress=label):
+                t0 = time.perf_counter()
+                fn(payload)
+                elapsed = time.perf_counter() - t0
+                self.assertLess(elapsed, 0.25, f"{label} took {elapsed:.4f}s")
+
 
 class CodeOwners(Tmp):
     def test_each_glob_form_of_the_map_has_its_pattern(self):
