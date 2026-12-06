@@ -317,7 +317,7 @@ class BeatAlarm(BaseModel):
     the pass's own gate order: no on-call seat set, held by a standing send
     freeze, or not yet delivered (no pass has reached it; a missing seam is not
     a database fact, so it reads the same). An already-acknowledged page with
-    no attempt leaves `delivery` as `None` rather than attributing current
+    no attempt reports `"no_delivery_attempt"` rather than attributing current
     roster or freeze state to a closed page.
     `handed_to_wire` means the (fake) wire took it, never that anyone read
     it (ruling 302)."""
@@ -328,7 +328,7 @@ class BeatAlarm(BaseModel):
     raised_at: datetime | None = None
     delivery: Literal["handed_to_wire", "refused", "unknown", "in_flight",
                       "held_by_send_freeze", "no_seat_set",
-                      "not_yet_delivered"] | None = None
+                      "not_yet_delivered", "no_delivery_attempt"] | None = None
     seat_ref: str | None = None
     hold_scope: Literal["platform", "campus"] | None = None
     acknowledged_by: str | None = None
@@ -388,4 +388,6 @@ def read_beat_alarm(conn, *, tenant_id: str) -> BeatAlarm:
                     update["hold_scope"] = "platform" if frozen_globally else "campus"
                 else:
                     update["delivery"] = "not_yet_delivered"
+            else:
+                update["delivery"] = "no_delivery_attempt"
     return alarm.model_copy(update=update)

@@ -4,8 +4,9 @@ Covers:
   - P1-1: `read_beat_alarm` executes in a single `REPEATABLE READ, READ ONLY`
     snapshot (before `assert_session_tenant`) so concurrent delivery + freeze
     mutations cannot produce torn `held_by_send_freeze` / `not_yet_delivered`
-    states, and acknowledged pages without an attempt row do not report live
-    freeze/roster fallback states.
+    states, and acknowledged pages without an attempt row report
+    `no_delivery_attempt` instead of `None` or live freeze/roster fallback
+    states.
   - P1-2: `beat_watch.alarm` stamps `observer_looked_at` and
     `observer_look_again_by` with `clock_timestamp()` post-lock rather than
     `now()`, and `paging._observer_silent_arm` compares
@@ -186,9 +187,10 @@ class StoppedBeatAlarmSnapshotCure(StoppedBeatAlarmFixture, unittest.TestCase):
         self.assertEqual(after2.delivery, "handed_to_wire")
         self.assertEqual(after2.seat_ref, ONCALL)
 
-    def test_read_beat_alarm_acknowledged_page_without_attempt_leaves_delivery_none(self):
-        """P1-1: an acknowledged stopped_beat page with no delivery attempt
-        never attributes live freeze/roster fallback states to a closed page."""
+    def test_read_beat_alarm_acknowledged_page_without_attempt_reports_no_delivery_attempt(self):
+        """P1-1 / R3: an acknowledged stopped_beat page with no delivery attempt
+        reports 'no_delivery_attempt' rather than None or live freeze/roster
+        fallback states."""
         self.campus(tenant_id(0x82))
         conn = self.session()
         self.assertEqual(paging.page_stopped_beat(
@@ -199,19 +201,19 @@ class StoppedBeatAlarmSnapshotCure(StoppedBeatAlarmFixture, unittest.TestCase):
         [(page_id, *_)] = self.pages()
         paging.acknowledge_page(conn, tenant_id=self.tenant, page_id=page_id, actor_ref=ONCALL)
 
-        # Sends open, no attempt: delivery must stay None (not not_yet_delivered).
+        # Sends open, no attempt: delivery must be no_delivery_attempt (not None or not_yet_delivered).
         alarm_open = read_beat_alarm(conn, tenant_id=self.tenant)
         self.assertEqual(alarm_open.page_id, page_id)
         self.assertEqual(alarm_open.acknowledged_by, ONCALL)
         self.assertIsNotNone(alarm_open.acknowledged_at)
-        self.assertIsNone(alarm_open.delivery)
+        self.assertEqual(alarm_open.delivery, "no_delivery_attempt")
         self.assertIsNone(alarm_open.hold_scope)
         self.assertIsNone(alarm_open.seat_ref)
 
-        # Throw a campus freeze later: must STILL stay None (not held_by_send_freeze).
+        # Throw a campus freeze later: must STILL be no_delivery_attempt (not held_by_send_freeze).
         set_freeze(conn, actor_ref=SEAT, reason="later freeze", frozen=True, tenant_id=self.tenant)
         alarm_frozen = read_beat_alarm(conn, tenant_id=self.tenant)
-        self.assertIsNone(alarm_frozen.delivery)
+        self.assertEqual(alarm_frozen.delivery, "no_delivery_attempt")
         self.assertIsNone(alarm_frozen.hold_scope)
 
         # Control: an acknowledged page WITH an attempt still reports that attempt.

@@ -482,8 +482,9 @@ function since(iso: string | null): string {
 // THE STOPPED-BEAT ALARM (0153), as `posture.py::BeatAlarm` serves it from
 // the gated `/api/console/beat-alarm`: facts the observer and the page lane
 // wrote. The rail decides no staleness and computes no threshold: the
-// observer decided the stop when it wrote the page. It reads once at mount
-// while a seat stands (ruling 213, issue 534), as `Last beat` does.
+// observer decided the stop when it wrote the page. It reads at mount while
+// a seat stands (ruling 213, issue 534) and re-reads when the freeze switch
+// moves, so `held_by_send_freeze` never goes stale beside `Sends`.
 type BeatAlarm = {
   page_id: string | null
   raised_at: string | null
@@ -503,13 +504,18 @@ const ALARM_DELIVERY: Record<string, (seat: string | null) => string> = {
   held_by_send_freeze: () => 'held by the send freeze',
   no_seat_set: () => 'not sent: no on-call seat is set',
   not_yet_delivered: () => 'not sent yet: no delivery pass has reached it, or no seam is set',
+  no_delivery_attempt: () => 'no delivery attempt recorded',
 }
 
 /** DRAFT (A6) operator sentence for the alarm page, built only from its row
  *  and its newest attempt. */
 function alarmSentence(a: BeatAlarm): string {
   const said = a.delivery && ALARM_DELIVERY[a.delivery]
-  const delivery = said ? said(a.seat_ref) : 'delivery not read'
+  const delivery = said
+    ? said(a.seat_ref)
+    : a.delivery == null && a.acknowledged_by
+      ? 'no delivery attempt recorded'
+      : 'delivery not read'
   const ack = a.acknowledged_by
     ? `acknowledged by ${a.acknowledged_by}`
     : 'not yet acknowledged'
@@ -520,7 +526,9 @@ function alarmSentence(a: BeatAlarm): string {
  *  `Sends` row's own form (DON'T 6): "no alarm row" must only ever mean the
  *  read answered and no page exists. Gated by `reading` + `useConsoleRead()`
  *  per ruling 213 (issue 534). */
-function BeatAlarmRows({ reading }: { reading: boolean }) {
+function BeatAlarmRows({ reading, refreshKey }: {
+  reading: boolean; refreshKey?: string
+}) {
   const [alarm, setAlarm] = useState<BeatAlarm | null>(null)
   const [unread, setUnread] = useState(false)
   const read = useConsoleRead()
@@ -531,12 +539,16 @@ function BeatAlarmRows({ reading }: { reading: boolean }) {
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.statusText))))
       .then((a) => {
         if (!live) return
-        if (a) setAlarm(a as BeatAlarm)
-        else setUnread(true)
+        if (a) {
+          setUnread(false)
+          setAlarm(a as BeatAlarm)
+        } else {
+          setUnread(true)
+        }
       })
       .catch(() => { if (live) setUnread(true) })
     return () => { live = false }
-  }, [reading, read])
+  }, [reading, read, refreshKey])
   if (unread) {
     return (
       <div className="kv">
@@ -985,7 +997,10 @@ function ThisSeat(
                   )
                 : <span className="v">no heartbeat recorded</span>}
             </div>
-            <BeatAlarmRows reading={reading} />
+            <BeatAlarmRows
+              reading={reading}
+              refreshKey={`${posture.sends_open}:${posture.frozen_for_campus}:${posture.campus_episode ?? ''}:${posture.at ?? ''}`}
+            />
             {/* THE ACT ON THE ROW ABOVE (R2, §5.8). It stands under the
                 readouts, because the `Sends` row is where §5.8 says the
                 switch is reached from — and the strip it flips is in the

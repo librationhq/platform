@@ -2362,6 +2362,69 @@ describe('the stopped-beat alarm (0153) — a DRAFT sentence from the page row, 
       'not sent yet: no delivery pass has reached it, or no seam is set')
   })
 
+  it('says NO DELIVERY ATTEMPT RECORDED for an acknowledged page with no attempt '
+     + '(and never "delivery not read", including defensive null delivery)', async () => {
+    const acknowledgedAt = new Date(Date.now() - 2 * 60000).toISOString()
+    await withAlarm(alarm({
+      delivery: 'no_delivery_attempt', seat_ref: null,
+      acknowledged_by: 'alex', acknowledged_at: acknowledgedAt,
+    }))
+    const explicit = await said('Beat alarm')
+    expect(explicit.textContent).toBe('Stopped-beat page raised 4m ago; '
+      + 'no delivery attempt recorded; acknowledged by alex.')
+    expect(explicit.textContent).not.toContain('delivery not read')
+
+    cleanup()
+    vi.restoreAllMocks()
+
+    await withAlarm(alarm({
+      delivery: null, seat_ref: null,
+      acknowledged_by: 'alex', acknowledged_at: acknowledgedAt,
+    }))
+    const defensive = await said('Beat alarm')
+    expect(defensive.textContent).toBe('Stopped-beat page raised 4m ago; '
+      + 'no delivery attempt recorded; acknowledged by alex.')
+    expect(defensive.textContent).not.toContain('delivery not read')
+  })
+
+  it('re-reads /api/console/beat-alarm when FreezeSwitch moves and updates the sentence',
+     async () => {
+    let beatAlarmReads = 0
+    const replies = [
+      alarm({ delivery: 'held_by_send_freeze', seat_ref: null, hold_scope: 'campus' }),
+      alarm({ delivery: 'not_yet_delivered', seat_ref: null, hold_scope: null }),
+    ]
+    mockConsole({ posture: FROZEN_POSTURE })
+    const spy = vi.mocked(globalThis.fetch)
+    const base = spy.getMockImplementation()!
+    spy.mockImplementation((input, init) => {
+      const url = typeof input === 'string' ? input
+        : input instanceof URL ? input.href : input.url
+      if (url.includes('/beat-alarm')) {
+        const next = replies[Math.min(beatAlarmReads, replies.length - 1)]
+        beatAlarmReads += 1
+        return Promise.resolve(jsonResponse(next))
+      }
+      if (url.includes('/send-posture/freeze/lift')) {
+        return Promise.resolve(jsonResponse(OPEN_POSTURE, 200))
+      }
+      return base(input, init)
+    })
+    const { container } = await at('/console')
+    expect((await said('Beat alarm')).textContent).toContain('held by the send freeze')
+    expect(beatAlarmReads).toBe(1)
+
+    const btn = uncover(container)
+    fireEvent.change(container.querySelector('.reasonin')!,
+                     { target: { value: 'campus line cleared' } })
+    fireEvent.pointerDown(btn)
+    await waitFor(() => {
+      expect(beatAlarmReads).toBe(2)
+      expect(screen.getByText('Beat alarm').closest('.kv')!.querySelector('.v')!.textContent)
+        .toContain('not sent yet: no delivery pass has reached it, or no seam is set')
+    }, { timeout: FREEZE_HOLD_MS * 3 })
+  }, 20000)
+
   // D17: "no alarm row" must only ever mean the read answered. The sibling
   // `Sends` row's form, in the same two cases its own tests name.
   async function withFailedAlarm(answer: () => Response) {

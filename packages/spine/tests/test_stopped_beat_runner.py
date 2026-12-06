@@ -350,3 +350,49 @@ class StoppedBeatRunner(unittest.TestCase):
             apply_harness.probe_stopped_beat_pages()
         self.assertIn("appeal_unanswered", inserted_kinds)
         self.assertEqual(len(inserted_kinds), 8)
+
+    def test_read_beat_alarm_acknowledged_page_without_attempt_reports_no_delivery_attempt(self):
+        """R3 P1 cure: an acknowledged stopped_beat page with 0 delivery attempts
+        reports delivery='no_delivery_attempt' (never None) and never reads live
+        roster/freeze fallback state."""
+        from packages.spine.console import posture
+
+        looked_at = datetime(2026, 11, 4, 0, 5, tzinfo=timezone.utc)
+        sent_at = datetime(2026, 11, 4, 0, 1, tzinfo=timezone.utc)
+        acked_at = datetime(2026, 11, 4, 0, 3, tzinfo=timezone.utc)
+        page_id = "cccccccc-0000-4000-8000-000000000099"
+
+        sqls = []
+        cur = MagicMock()
+        cur.__enter__.return_value = cur
+
+        def execute(sql, params=None):
+            sqls.append(sql)
+            if "SELECT observer_looked_at" in sql:
+                cur.fetchone.return_value = (looked_at,)
+            elif "FROM spine.pages" in sql:
+                cur.fetchone.return_value = (page_id, sent_at, "alex", acked_at)
+            elif "FROM spine.page_delivery_attempts" in sql:
+                cur.fetchone.return_value = None
+            else:
+                cur.fetchone.return_value = None
+
+        cur.execute.side_effect = execute
+        conn = MagicMock()
+        conn.transaction.return_value.__enter__.return_value = None
+        conn.cursor.return_value = cur
+
+        with patch.object(posture, "assert_session_tenant"):
+            alarm = posture.read_beat_alarm(conn, tenant_id=FICTIONAL_TENANT)
+
+        self.assertEqual(alarm.page_id, page_id)
+        self.assertEqual(alarm.delivery, "no_delivery_attempt")
+        self.assertEqual(alarm.acknowledged_by, "alex")
+        self.assertEqual(alarm.acknowledged_at, acked_at)
+        self.assertIsNone(alarm.hold_scope)
+        self.assertIsNone(alarm.seat_ref)
+        self.assertEqual(len(sqls), 4, sqls)
+        self.assertFalse(any("SELECT 1 FROM spine.oncall_roster" in s for s in sqls), sqls)
+        self.assertFalse(any("sends_frozen" in s for s in sqls), sqls)
+        validated = posture.BeatAlarm.model_validate(alarm.model_dump())
+        self.assertEqual(validated.delivery, "no_delivery_attempt")
