@@ -1599,18 +1599,131 @@ class DependencyLocks(Tmp):
         put(self.dir, f"{suite.TESTS}/db_util.py", self.service)
         import dependencies
         self.dependencies = dependencies
-        put(self.dir, "road/requirements.txt", self.options + self.pin)
+        for name in dependencies.LOCKS:
+            put(self.dir, name, self.options + self.pin)
         self.images = "FROM node:26-slim@sha256:" + "a" * 64 + " AS console\nFROM python:3.14-slim@sha256:" + "b" * 64 + "\n"
         put(self.dir, "Dockerfile", self.images)
 
     def test_every_python_pin_requires_a_hash(self):
         self.assertEqual(self.dependencies.check_locks(self.dir)[0], "ok")
-        path = "road/requirements.txt"
-        put(self.dir, path, self.options + self.pin + "another-example==2.0\n")
-        verdict, message = self.dependencies.check_locks(self.dir)
-        self.assertEqual(verdict, "FAIL")
-        self.assertIn(path, message)
-        self.assertIn("hash", message)
+        for path in self.dependencies.LOCKS:
+            with self.subTest(path=path):
+                put(self.dir, path, self.options + self.pin + "another-example==2.0\n")
+                verdict, message = self.dependencies.check_locks(self.dir)
+                put(self.dir, path, self.options + self.pin)
+                self.assertEqual(verdict, "FAIL")
+                self.assertIn(path, message)
+                self.assertIn("hash", message)
+
+    def test_actual_image_inventory_must_match_the_runtime_lock(self):
+        import shipping_image
+        expected = {"example": "1.0", "test-pkg": "2"}
+        installed = [["Example", "1.0"], ["Test_Pkg", "2"], ["pip", "26"]]
+        shipping_image.check_inventory(expected, installed)
+        for wrong in (installed[1:], installed + [["httpx", "1"]], [["Example", "9"], *installed[1:]],
+                      [*installed, ["example", "1.0"]]):
+            with self.subTest(wrong=wrong), self.assertRaises(shipping_image.PackageMismatch):
+                shipping_image.check_inventory(expected, wrong)
+
+    def test_image_wheel_receipts_require_each_exact_locked_artifact(self):
+        import shipping_image
+        wheel = "a" * 64
+        expected = {"example": ("1", {wheel})}
+        shipping_image.check_receipt(expected, [["Example", "1", wheel]])
+        for receipt in (None, [], [["example", "2", wheel]], [["example", "1", "b" * 64]],
+                        [["example", "1", wheel], ["example", "1", wheel]]):
+            with self.subTest(receipt=receipt), self.assertRaises(ValueError):
+                shipping_image.check_receipt(expected, receipt)
+
+    def test_exported_image_and_external_bases_are_bound_by_build_provenance(self):
+        import shipping_image
+
+        image = "sha256:" + "d" * 64
+        sources = self.dependencies.external_images(self.images)
+        materials = [
+            {"uri": "pkg:docker/node@26-slim?platform=linux%2Famd64", "digest": {"sha256": "a" * 64}},
+            {"uri": "pkg:docker/docker.io/library/python@3.14-slim", "digest": {"sha256": "b" * 64}},
+        ]
+        predicate = {"buildType": "https://mobyproject.org/buildkit@v1", "materials": materials}
+        metadata = {"containerimage.config.digest": image, "buildx.build.provenance": predicate}
+        shipping_image.check_build_bases(sources, image, metadata)
+        definition = {
+            "buildType": "https://github.com/moby/buildkit/blob/master/docs/attestations/slsa-definitions.md",
+            "resolvedDependencies": materials,
+        }
+        shipping_image.check_build_bases(sources, image, {
+            "containerimage.config.digest": image,
+            "buildx.build.provenance/linux/amd64": {"buildDefinition": definition},
+        })
+        mismatched = {**materials[1], "digest": {"sha256": "e" * 64}}
+        for reason, wrong in (
+            ("provenance", {"containerimage.config.digest": image}),
+            ("provenance", {**metadata, "buildx.build.provenance": {}}),
+            ("base", {**metadata, "buildx.build.provenance": {**predicate, "materials": materials[:1]}}),
+            ("base", {**metadata, "buildx.build.provenance": {**predicate, "materials": [materials[0], mismatched]}}),
+            ("image ID", {**metadata, "containerimage.config.digest": "sha256:" + "e" * 64}),
+        ):
+            with self.subTest(reason=reason), self.assertRaisesRegex(ValueError, reason):
+                shipping_image.check_build_bases(sources, image, wrong)
+
+    def test_manifest_export_requires_an_immutable_local_image_before_runtime_proof(self):
+        import shipping_image
+
+        export = "sha256:" + "d" * 64
+        loaded = "sha256:" + "e" * 64
+        control = "sha256:" + "f" * 64
+        materials = [
+            {"uri": "pkg:docker/node@26-slim?platform=linux%2Famd64", "digest": {"sha256": "a" * 64}},
+            {"uri": "pkg:docker/python@3.14-slim?platform=linux%2Famd64", "digest": {"sha256": "b" * 64}},
+        ]
+        receipt = {
+            "containerimage.digest": export,
+            "containerimage.descriptor": {"digest": export},
+            "buildx.build.provenance": {"buildType": shipping_image.BUILDKIT_V02, "materials": materials},
+        }
+        installed = ([("example", "1.0")], [("example", "1.0", "a" * 64)])
+        for link in ("descriptor", "digest reference", "unresolved"):
+            release_tag = None
+
+            def docker(*args, **kwargs):
+                nonlocal release_tag
+                if args[:2] == ("buildx", "build"):
+                    self.assertIn("--load", args)
+                    release_tag = args[args.index("-t") + 1]
+                    put(self.dir, args[args.index("--iidfile") + 1], export + "\n")
+                    put(self.dir, args[args.index("--metadata-file") + 1], json.dumps(receipt))
+                elif args[0] == "build":
+                    put(self.dir, args[args.index("--iidfile") + 1], control + "\n")
+                elif args[:2] == ("image", "inspect"):
+                    fmt, ref = args[3:]
+                    if (fmt, ref) == ("{{.Id}}", release_tag):
+                        return subprocess.CompletedProcess(args, 0, loaded + "\n")
+                    if link == "descriptor" and (fmt, ref) == ("{{.Descriptor.Digest}}", loaded):
+                        return subprocess.CompletedProcess(args, 0, export + "\n")
+                    qualified = release_tag.rsplit(":", 1)[0] + "@" + export
+                    if link == "digest reference" and (fmt, ref) == ("{{.Id}}", qualified):
+                        return subprocess.CompletedProcess(args, 0, loaded + "\n")
+                    raise subprocess.CalledProcessError(1, args)
+                else:
+                    self.assertIn(args[:2], (("image", "rm"), ("network", "create"), ("network", "rm")))
+                return subprocess.CompletedProcess(args, 0)
+
+            with (self.subTest(link=link), patch.object(shipping_image, "docker", side_effect=docker),
+                  patch.object(shipping_image, "installed", side_effect=[([], None)] + [installed] * 4) as inventory,
+                  patch.object(shipping_image, "serves", side_effect=[(False, "exited", 0)] * 2
+                               + [(True, "running", 0)] * 2) as health,
+                  contextlib.redirect_stdout(io.StringIO()) as transcript):
+                if link == "unresolved":
+                    with self.assertRaisesRegex(ValueError, "not bound to the locally loaded image"):
+                        shipping_image.verify(self.dir)
+                    inventory.assert_not_called()
+                    health.assert_not_called()
+                    self.assertNotIn("PASS release base provenance", transcript.getvalue())
+                else:
+                    shipping_image.verify(self.dir)
+                    inventory.assert_called_with(loaded)
+                    self.assertEqual(health.call_args.args[:2], (loaded, loaded))
+                    self.assertIn("PASS release base provenance " + export, transcript.getvalue())
 
     def test_each_base_image_needs_a_digest(self):
         for digest in ("a" * 64, "b" * 64):
@@ -1637,23 +1750,680 @@ class DependencyLocks(Tmp):
                       f"FROM {python} `  \r\n"
                       "# Keep the stage name on its own physical line.\r\n"
                       "    AS build\r\n"
-                      f"RUN printf 'fictional\vFROM {python}'\r\n"
+                      f"RUN printf 'fictional\u2028FROM {python}'\r\n"
                       "FROM build\r\n")
         with open(os.path.join(self.dir, "Dockerfile"), "wb") as fh:
             fh.write(dockerfile.encode())
         self.assertEqual(self.dependencies.external_images(dockerfile), [python])
         self.assertEqual(self.dependencies.check_locks(self.dir)[0], "ok")
 
+    def test_declared_bases_support_spacing_and_stage_names(self):
+        node, python = self.dependencies.external_images(self.images)
+        dockerfile = f"  FrOm\t{node} AS console\n\tFROM {python}\nFROM console AS final\n"
+        self.assertEqual(self.dependencies.external_images(dockerfile), [node, python])
+        put(self.dir, "Dockerfile", dockerfile)
+        self.assertEqual(self.dependencies.check_locks(self.dir)[0], "ok")
+
+    def test_dockerfile_requires_ordinary_indentation(self):
+        put(self.dir, "Dockerfile", self.images + "\N{EM SPACE}RUN echo example\n")
+        status, detail = self.dependencies.check_locks(self.dir)
+        self.assertEqual(status, "FAIL")
+        self.assertIn("indentation", detail)
+
     def test_dockerfile_refuses_unsupported_instruction_forms(self):
         for instruction, expected in (
             ("RUN <<EOF\nprintf 'fixture text'\nEOF\n", "here-documents"),
             ("COPY fixture.txt c:" + "\\" * 2 + "\n", "repeated escape"),
+            ("ONBUILD COPY --from=example/base:latest /a /b\n", "ONBUILD"),
         ):
             with self.subTest(expected=expected):
                 put(self.dir, "Dockerfile", self.images + instruction)
                 status, detail = self.dependencies.check_locks(self.dir)
                 self.assertEqual(status, "FAIL")
                 self.assertIn(expected, detail)
+
+    def test_dockerfile_catches_all_external_oci_vectors_and_variable_expansion(self):
+        pin = "a" * 64
+        pin2 = "b" * 64
+        pin3 = "d" * 64
+        syntax_pin = f"docker/dockerfile:1@sha256:{pin3}"
+        ext_pin = f"example/tool:1@sha256:{pin3}"
+
+        # All 5 unpinned / variable-expanded external OCI bypass vectors must fail closed.
+        for label, dockerfile in (
+            ("unpinned syntax directive", f"# syntax=docker/dockerfile:1\n{self.images}"),
+            ("variable syntax directive", f"# syntax=${{SYNTAX}}@sha256:{pin3}\n{self.images}"),
+            ("unpinned COPY --from", f"{self.images}COPY --from=example/tool:1 /bin/tool /usr/local/bin/tool\n"),
+            ("unpinned ADD --from", f"{self.images}ADD --from=example/tool:1 /bin/tool /usr/local/bin/tool\n"),
+            ("out-of-range stage index COPY --from", f"{self.images}COPY --from=1 /a /b\n"),
+            ("variable COPY --from", f"ARG TOOL=example/tool:1\n{self.images}COPY --from=${{TOOL}}@sha256:{pin3} /a /b\n"),
+            ("unpinned RUN --mount bind",
+             f"{self.images}RUN --mount=type=bind,from=example/tool:1,source=/a,target=/b echo ok\n"),
+            ("unpinned RUN --mount bind continued",
+             f"{self.images}RUN \\\n    --mount=type=bind,from=example/tool:1,source=/a,target=/b \\\n    echo ok\n"),
+            ("unpinned RUN --mount bind quoted",
+             f'{self.images}RUN --mount="type=bind,from=example/tool:1,target=/b" echo ok\n'),
+            ("unpinned RUN --mount cache",
+             f"{self.images}RUN --mount=type=cache,from=example/cache:1,target=/cache echo ok\n"),
+            ("variable RUN --mount from",
+             f"ARG TOOL=example/tool:1\n{self.images}RUN --mount=type=bind,from=${{TOOL}}@sha256:{pin3},target=/b echo ok\n"),
+            ("ARG braced variable FROM",
+             f"ARG BASE=example/base:1\nFROM ${{BASE}}@sha256:{pin}\n"),
+            ("ARG bare variable FROM",
+             f"ARG BASE=example/base:1\nFROM $BASE@sha256:{pin}\n"),
+        ):
+            with self.subTest(label=label):
+                put(self.dir, "Dockerfile", dockerfile)
+                verdict, detail = self.dependencies.check_locks(self.dir)
+                self.assertEqual(verdict, "FAIL", f"{label} unexpectedly passed: {detail}")
+
+        # Valid multi-stage COPY/RUN mounts (named case-insensitively or by prior index) and digest-pinned externals pass.
+        valid_dockerfile = (
+            f"# syntax={syntax_pin}\n"
+            f"FROM node:26-slim@sha256:{pin} AS builder\n"
+            f"FROM python:3.14-slim@sha256:{pin2}\n"
+            "COPY --from=builder /web/dist ./web/dist\n"
+            "COPY --from=BUILDER /web/dist ./web/dist2\n"
+            "COPY --from=0 /web/dist ./web/dist3\n"
+            f"COPY --from={ext_pin} /bin/tool /usr/local/bin/tool\n"
+            "RUN --mount=type=bind,from=builder,source=/web,target=/mnt echo ok\n"
+            "RUN --mount=type=cache,from=0,target=/cache echo ok\n"
+            f"RUN --mount=type=bind,from={ext_pin},source=/a,target=/b echo ok\n"
+        )
+        put(self.dir, "Dockerfile", valid_dockerfile)
+        self.assertEqual(self.dependencies.check_locks(self.dir)[0], "ok")
+        self.assertEqual(
+            self.dependencies.external_images(valid_dockerfile),
+            [
+                syntax_pin,
+                f"node:26-slim@sha256:{pin}",
+                f"python:3.14-slim@sha256:{pin2}",
+                ext_pin,
+                ext_pin,
+            ],
+        )
+
+    def test_dockerfile_rejects_buildkit_flag_tokenizer_differentials_and_control_chars(self):
+        pin = "a" * 64
+        pin2 = "b" * 64
+        pin3 = "d" * 64
+        ext_pin = f"example/tool:1@sha256:{pin3}"
+
+        # All four BuildKit flag-tokenizer differential attack payloads must fail closed.
+        quote_smuggle_run = (
+            self.images
+            + "RUN --mount=type=tmpfs,target=/var/cache/a' "
+            + "--mount=from=evil/unpinned:latest,type=bind,target=/mnt echo ok # '\n"
+        )
+        quote_smuggle_copy = (
+            self.images
+            + "COPY --exclude=a' --from=evil/unpinned:latest /src /dst/'\n"
+        )
+        for label, dockerfile in (
+            ("RUN --mount single-quote flag smuggling", quote_smuggle_run),
+            ("COPY --exclude single-quote flag smuggling", quote_smuggle_copy),
+        ):
+            with self.subTest(label=label):
+                self.assertIn("evil/unpinned:latest", self.dependencies.external_images(dockerfile))
+                put(self.dir, "Dockerfile", dockerfile)
+                verdict, detail = self.dependencies.check_locks(self.dir)
+                self.assertEqual(verdict, "FAIL", f"{label} unexpectedly passed: {detail}")
+
+        ff_copy = self.images + "COPY --link\x0c--from=evil/unpinned:latest /a /b\n"
+        vt_run = (
+            self.images
+            + "RUN --network=default\x0b--mount=type=bind,from=evil/unpinned:latest,target=/mnt echo ok\n"
+        )
+        for label, dockerfile in (
+            ("COPY form-feed flag separator", ff_copy),
+            ("RUN vertical-tab flag separator", vt_run),
+            ("NUL control character", self.images + "RUN echo \x00ok\n"),
+            ("ESC control character", self.images + "RUN echo \x1bok\n"),
+            ("DEL control character", self.images + "RUN echo \x7fok\n"),
+            ("bare CR control character", self.images + "RUN echo ok\r\n"[:-1]),
+        ):
+            with self.subTest(label=label):
+                with self.assertRaises(ValueError):
+                    self.dependencies.external_images(dockerfile)
+                put(self.dir, "Dockerfile", dockerfile)
+                verdict, detail = self.dependencies.check_locks(self.dir)
+                self.assertEqual(verdict, "FAIL", f"{label} unexpectedly passed: {detail}")
+
+        # Defense in depth: _leading_flags itself splits on BuildKit's tokenWhitespace (\t\v\f\r ).
+        self.assertEqual(
+            self.dependencies._leading_flags("--link\x0c--from=evil/unpinned:latest /a /b"),
+            ["--link", "--from=evil/unpinned:latest"],
+        )
+        self.assertEqual(
+            self.dependencies._leading_flags(
+                "--network=default\x0b--mount=type=bind,from=evil/unpinned:latest,target=/mnt echo ok"
+            ),
+            ["--network=default", "--mount=type=bind,from=evil/unpinned:latest,target=/mnt"],
+        )
+
+        # Strict CSV quote handling inside --mount=: malformed/unbalanced quotes and quoted unpinned from= fail closed.
+        for label, instruction in (
+            ("unbalanced outer CSV quote", 'RUN --mount="type=bind,from=evil/unpinned:latest echo ok\n'),
+            ("unbalanced field CSV quote", 'RUN --mount=type=bind,"from=evil/unpinned:latest echo ok\n'),
+            ("trailing chars after CSV quote", 'RUN --mount="type=bind"x,from=evil/unpinned:latest echo ok\n'),
+            ("per-field CSV-quoted unpinned from", 'RUN --mount="type=bind","from=evil/unpinned:latest" echo ok\n'),
+            ("value-quoted unpinned from", 'RUN --mount=type=bind,from="evil/unpinned:latest",target=/mnt echo ok\n'),
+            ("single-quoted outer unpinned from", "RUN --mount='from=evil/unpinned:latest,type=bind,target=/mnt' echo ok\n"),
+        ):
+            with self.subTest(label=label):
+                put(self.dir, "Dockerfile", self.images + instruction)
+                verdict, detail = self.dependencies.check_locks(self.dir)
+                self.assertEqual(verdict, "FAIL", f"{label} unexpectedly passed: {detail}")
+
+        # Strict CSV quote handling: unbalanced quotes in values and double-wrapped triple quotes fail closed.
+        for label, mount_spec, instruction in (
+            ("unbalanced quote in target value", 'target="/a',
+             'RUN --mount=target="/a echo ok\n'),
+            ("unbalanced quote in middle field", 'type=bind,target="/a',
+             'RUN --mount=type=bind,target="/a echo ok\n'),
+            ("triple-quoted double unwrap", '"""type=bind,from=evil:latest"""',
+             'RUN --mount="""type=bind,from=evil:latest""" echo ok\n'),
+            ("single-wrapped double-quoted mount", '\'"type=bind,from=evil:latest"\'',
+             'RUN --mount=\'"type=bind,from=evil:latest"\' echo ok\n'),
+        ):
+            with self.subTest(label=label):
+                with self.assertRaises(ValueError):
+                    self.dependencies._mount_from_sources(mount_spec)
+                with self.assertRaises(ValueError):
+                    self.dependencies.external_images(self.images + instruction)
+                put(self.dir, "Dockerfile", self.images + instruction)
+                verdict, detail = self.dependencies.check_locks(self.dir)
+                self.assertEqual(verdict, "FAIL", f"{label} unexpectedly passed: {detail}")
+
+        # Valid CSV-quoted prior stage and digest-pinned external mount still pass.
+        valid_csv_mounts = (
+            f"FROM node:26-slim@sha256:{pin} AS builder\n"
+            f"FROM python:3.14-slim@sha256:{pin2}\n"
+            'RUN --mount=type=bind,"from=builder",target=/mnt echo ok\n'
+            f'RUN --mount=type=bind,"from={ext_pin}",target=/mnt2 echo ok\n'
+        )
+        put(self.dir, "Dockerfile", valid_csv_mounts)
+        self.assertEqual(self.dependencies.check_locks(self.dir)[0], "ok")
+        self.assertEqual(
+            self.dependencies.external_images(valid_csv_mounts),
+            [f"node:26-slim@sha256:{pin}", f"python:3.14-slim@sha256:{pin2}", ext_pin],
+        )
+
+    def test_locked_wheels_rejects_pep263_cookies_non_ascii_boms_controls_and_continued_comments(self):
+        from pathlib import Path
+
+        valid_bytes = (self.options + self.pin).encode("ascii")
+        cases = (
+            ("PEP-263 line 1 utf-7", b"# coding: utf-7\n" + valid_bytes),
+            ("PEP-263 line 2 utf-7", b"# lock header\n# coding: utf-7\n" + valid_bytes),
+            ("PEP-263 fileencoding=utf-7", b"# vim: set fileencoding=utf-7 :\n" + valid_bytes),
+            ("PEP-263 unicode_escape", b"# -*- coding: unicode_escape -*-\n" + valid_bytes),
+            ("UTF-8 BOM", b"\xef\xbb\xbf" + valid_bytes),
+            ("UTF-16-LE BOM", b"\xff\xfe" + valid_bytes),
+            ("bare CR", b"# header\r" + valid_bytes),
+            ("CRLF", valid_bytes.replace(b"\n", b"\r\n")),
+            ("non-ASCII byte", b"# note \xc3\xa9\n" + valid_bytes),
+            ("ASCII control char", b"# note \x00\n" + valid_bytes),
+            ("comment ending with backslash", b"# comment \\\n" + valid_bytes),
+            ("comment ending with backslash and spaces", b"# comment \\  \n" + valid_bytes),
+        )
+        lock_rel = self.dependencies.LOCKS[0]
+        lock_path = Path(self.dir) / lock_rel
+        for label, payload in cases:
+            with self.subTest(label=label):
+                lock_path.write_bytes(payload)
+                with self.assertRaises(ValueError):
+                    self.dependencies.locked_wheels(lock_path)
+                verdict, detail = self.dependencies.check_locks(self.dir)
+                self.assertEqual(verdict, "FAIL", f"{label} unexpectedly passed: {detail}")
+        lock_path.write_bytes(valid_bytes)
+        self.assertEqual(self.dependencies.check_locks(self.dir)[0], "ok")
+
+    def test_dockerfile_rejects_buildkit_detectsyntax_bypasses_and_unknown_verbs(self):
+        cases = (
+            ("shebang + # syntax=", f"#!/usr/bin/env sh\n# syntax=evil/frontend:latest\n{self.images}"),
+            ("bare #! + # syntax=", f"#!\n# syntax=evil/frontend:latest\n{self.images}"),
+            ("C-style // syntax=", f"// syntax=evil/frontend:latest\n{self.images}"),
+            ("shebang + // syntax=", f"#!/usr/bin/env sh\n// syntax=evil/frontend:latest\n{self.images}"),
+            ("# syntax= after blank line", f"\n# syntax=evil/frontend:latest\n{self.images}"),
+            ("# syntax= after comment line", f"# header comment\n# syntax=evil/frontend:latest\n{self.images}"),
+            ("# escape= after comment line", f"# header comment\n# escape=`\n{self.images}"),
+            ("unknown instruction verb", f"{self.images}CUSTOMVERB arg1 arg2\n"),
+        )
+        for label, dockerfile in cases:
+            with self.subTest(label=label):
+                with self.assertRaises(ValueError):
+                    self.dependencies.external_images(dockerfile)
+                put(self.dir, "Dockerfile", dockerfile)
+                verdict, detail = self.dependencies.check_locks(self.dir)
+                self.assertEqual(verdict, "FAIL", f"{label} unexpectedly passed: {detail}")
+
+    def test_locked_wheels_enforces_pep508_distribution_and_extra_names(self):
+        from pathlib import Path
+        h = "--hash=sha256:" + "a" * 64
+        lock_path = Path(self.dir) / self.dependencies.LOCKS[0]
+        for label, bad in (
+            ("empty extras", f"example[]==1.0 {h}\n"),
+            ("leading-dash extra", f"example[-bad]==1.0 {h}\n"),
+            ("trailing-dot extra", f"example[bad.]==1.0 {h}\n"),
+            ("empty comma extra", f"example[a,,b]==1.0 {h}\n"),
+            ("trailing-underscore name", f"bad_==1.0 {h}\n"),
+        ):
+            with self.subTest(label=label):
+                lock_path.write_text(self.options + self.pin + bad, encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    self.dependencies.locked_wheels(lock_path)
+        lock_path.write_text(self.options + self.pin + f"pkg[extra-1,extra_2]==1.0 {h}\n", encoding="utf-8")
+        self.assertIn("pkg", self.dependencies.locked_wheels(lock_path))
+
+    def test_locked_wheels_enforces_strict_pep440_public_versions(self):
+        from pathlib import Path
+        h = "--hash=sha256:" + "a" * 64
+        lock_path = Path(self.dir) / self.dependencies.LOCKS[0]
+        for label, bad in (
+            ("zip archive", f"evil==0.zip {h}\n"),
+            ("tar.gz archive", f"evil==0.tar.gz {h}\n"),
+            ("whl archive", f"evil==0.whl {h}\n"),
+            ("PEP 440 local version", f"evil==1.0+local {h}\n"),
+            ("zero epoch", f"evil==0!1.0 {h}\n"),
+            ("double epoch", f"evil==1!!2 {h}\n"),
+            ("double dash", f"evil==1--2 {h}\n"),
+            ("arbitrary text suffix", f"evil==1.0.invalid {h}\n"),
+            ("bare pre-release tag", f"evil==1.0rc {h}\n"),
+            ("dev before post", f"evil==1.0.dev1.post1 {h}\n"),
+        ):
+            with self.subTest(label=label):
+                lock_path.write_text(self.options + self.pin + bad, encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    self.dependencies.locked_wheels(lock_path)
+        lock_path.write_text(
+            self.options + self.pin
+            + f"pkg-a==2.3.4rc1 {h}\n"
+            + f"pkg-b==1!2.0.post1.dev2 {h}\n"
+            + f"pkg-c==0.1.0a0 {h}\n",
+            encoding="utf-8",
+        )
+        wheels = self.dependencies.locked_wheels(lock_path)
+        self.assertEqual(wheels["pkg-a"][0], "2.3.4rc1")
+        self.assertEqual(wheels["pkg-b"][0], "1!2.0.post1.dev2")
+        self.assertEqual(wheels["pkg-c"][0], "0.1.0a0")
+
+    def test_dockerfile_bare_cr_rejected_by_shipping_image_and_advisories(self):
+        from pathlib import Path
+        import advisories, shipping_image
+        bare_cr = self.images.replace("\n", "\r").encode("utf-8")
+        (Path(self.dir) / "Dockerfile").write_bytes(bare_cr)
+        with self.assertRaisesRegex(ValueError, "LF or CRLF"):
+            shipping_image.verify(self.dir)
+        notes = advisories.image_advisories(Path(self.dir))
+        self.assertTrue(any("UNKNOWN OCI Dockerfile" in n for n in notes), notes)
+        verdict, detail = advisories.watch_offline(self.dir)
+        self.assertEqual(verdict, "note")
+        self.assertIn("UNKNOWN OCI Dockerfile", detail)
+
+
+class AdvisoryWatch(Tmp):
+    def test_debian_image_watch_reports_only_matched_configuration_platform_and_packages(self):
+        from pathlib import Path
+        import advisories as dep
+        digest, config = "sha256:" + "a" * 64, "sha256:" + "b" * 64
+        reference = "node:26-slim@" + digest
+        put(self.dir, "Dockerfile", "FROM " + reference + "\n")
+        remote = (
+            f"$ docker pull node@{digest}\n### `node:26-slim` - linux; amd64\n"
+            f"-\tImage ID: `{config}`\nRUN # debian.sh --arch 'amd64' out/ 'trixie' '@123'\n"
+        )
+        local = (
+            f"- Image ID: `{config}`\n- Arch: `linux`/`amd64`\n"
+            "## `dpkg` (`.deb`-based packages)\n### `dpkg` source package: `example=1:2.0-1`\n"
+        )
+        hit = {"vulns": [{"id": "DEBIAN-CVE-2026-12345"}]}
+        for change, record, status in (
+            ("matched", hit, "WARN OSV"), ("no matches", {}, "0 OSV matches"),
+            ("wrong index", hit, "UNKNOWN OCI"), ("wrong config", hit, "UNKNOWN OCI"),
+            ("other architecture", hit, "UNKNOWN OCI"), ("missing package heading", hit, "UNKNOWN OCI"),
+            ("missing result", None, "UNKNOWN OCI"), ("unrecognized row", {"error": "busy"}, "UNKNOWN OCI"),
+            ("more pages", {**hit, "next_page_token": "more"}, "UNKNOWN OCI"),
+        ):
+            calls = []
+            def read(request):
+                url = request.full_url
+                if "/remote/" in url:
+                    return (remote.replace(digest, config) if change == "wrong index" else remote).encode()
+                if "/local/" in url:
+                    text = (local.replace(config, digest) if change == "wrong config" else local)
+                    if change == "other architecture":
+                        text = text.replace("amd64", "arm64")
+                    if change == "missing package heading":
+                        text += "### unrecognized package syntax\n"
+                    return text.encode()
+                self.assertEqual(url, "https://api.osv.dev/v1/querybatch")
+                calls.extend(json.loads(request.data)["queries"])
+                return json.dumps({"results": [record] if record is not None else []}).encode()
+            with self.subTest(change=change), patch.object(dep.debian_images, "read", side_effect=read):
+                report = "\n".join(dep.image_advisories(Path(self.dir)))
+                self.assertIn(status, report)
+                self.assertIn("linux/arm64", report)
+                if change != "no matches":
+                    self.assertNotIn("0 OSV matches", report)
+                if change in {"matched", "more pages"}:
+                    self.assertIn("DEBIAN-CVE-2026-12345", report)
+                    self.assertIn("example==1:2.0-1", report)
+                if change in {"wrong index", "wrong config", "other architecture", "missing package heading"}:
+                    self.assertEqual(calls, [])
+                else:
+                    self.assertEqual(calls, [{"package": {"ecosystem": "Debian:13", "name": "example"},
+                                              "version": "1:2.0-1"}])
+
+    def test_npm_subprocess_only_receives_public_coordinates_and_anonymous_routing(self):
+        import advisories as a
+        from pathlib import Path
+        route = {"HTTPS_PROXY": "http://127.0.0.1:9", "http_proxy": "http://fixture@example.edu",
+                 "NPM_CONFIG_REGISTRY": "https://example.edu", "PRIVATE_FIXTURE": "discard"}
+        pairs = {"public-example": "1.0.0"}
+        with (patch.dict(os.environ, route), patch.object(a.subprocess, "run") as call,
+              tempfile.TemporaryDirectory() as folder):
+            report = {"metadata": {"dependencies": {"total": 1}, "vulnerabilities": {"total": 0}}, "vulnerabilities": {}}
+            call.return_value = subprocess.CompletedProcess([], 0, json.dumps(report).encode(), b"")
+            self.assertEqual(a.npm_audit(pairs, Path(folder)), report)
+            arguments, kwargs = call.call_args
+            self.assertIn("--ignore-scripts", arguments[0])
+            self.assertIn("--registry=https://registry.npmjs.org", arguments[0])
+            self.assertEqual(kwargs["env"]["HTTPS_PROXY"], route["HTTPS_PROXY"])
+            self.assertFalse({"PRIVATE_FIXTURE", "NPM_CONFIG_REGISTRY", "http_proxy"} & kwargs["env"].keys())
+            snapshot = json.loads((Path(folder) / "package-lock.json").read_text())["packages"]
+            self.assertEqual(snapshot[""]["dependencies"], pairs)
+            self.assertEqual(snapshot["node_modules/public-example"], {"version": "1.0.0"})
+
+    def test_unknown_dependencies_remain_local(self):
+        import advisories
+        known = {("published-example", "1.0")}
+        requested = known | {("local-only", "2.0"), ("published-example", "1.0.0-preview")}
+        with patch.object(advisories, "public_json", return_value={"info": {"name": "published-example"}, "releases": {"1.0": []}}) as read:
+            self.assertEqual(advisories.qualified("PyPI", requested, known), known)
+        self.assertEqual([call.args[0] for call in read.call_args_list], ["https://pypi.org/pypi/published-example/json"])
+
+    def test_npm_audit_accepts_only_exact_public_pairs_and_maps_findings_to_nodes(self):
+        import advisories
+        from pathlib import Path
+        lock = {"name": "fictional-private-project", "lockfileVersion": 3, "packages": {"": {},
+            "node_modules/public-example": {"version": "1.0.0",
+                "resolved": "https://registry.npmjs.org/public-example/-/public-example-1.0.0.tgz"},
+            "node_modules/local-only": {"version": "2.0.0", "resolved": "file:fictional-only"}}}
+        put(self.dir, "web/package-lock.json", json.dumps(lock))
+        def audit(pairs, folder):
+            self.assertEqual(pairs, {"public-example": "1.0.0"})
+            return {"metadata": {"dependencies": {"total": 1}, "vulnerabilities": {"total": 1}},
+                    "vulnerabilities": {"public-example": {"name": "public-example", "nodes": ["node_modules/public-example"],
+                                            "via": [{"source": 12345}]}}}
+        with (patch.object(advisories, "public_pairs", return_value={("public-example", "1.0.0")}),
+              patch.object(advisories, "npm_audit", side_effect=audit)):
+            notes = "\n".join(advisories.node_advisories(Path(self.dir)))
+        self.assertIn("public-example==1.0.0", notes)
+        self.assertIn("node_modules/public-example", notes)
+        self.assertIn("12345", notes)
+        self.assertIn("UNKNOWN", notes)
+        self.assertNotIn("local-only", notes)
+        self.assertNotIn("fictional-private-project", notes)
+    def test_incomplete_npm_count_retains_mapped_findings_without_a_clean_total(self):
+        import advisories as a
+        from pathlib import Path
+        data = {"metadata": {"dependencies": {"total": 0}, "vulnerabilities": {"total": 1}},
+                "vulnerabilities": {"public-example": {"name": "public-example", "nodes": ["node_modules/public-example"],
+                                                       "via": [{"source": 12345}]}}}
+        dep = {"version": "1.0.0", "resolved": "https://registry.npmjs.org/public-example/-/public-example-1.0.0.tgz"}
+        put(self.dir, "web/package-lock.json", json.dumps({"lockfileVersion": 3, "packages": {"": {}, "node_modules/public-example": dep}}))
+        with (patch.object(a, "public_pairs", return_value={("public-example", "1.0.0")}),
+              patch.object(a, "npm_audit", return_value=data)):
+            result = "\n".join(a.node_advisories(Path(self.dir)))
+        self.assertIn("WARN npm public-example==1.0.0", result)
+        self.assertIn("UNKNOWN npm", result)
+        self.assertNotIn("0 affected", result)
+
+    def test_public_http_refuses_all_redirects_fail_closed(self):
+        import email.message
+        import urllib.request
+        import urllib.response
+        import advisory_http
+
+        for code in (301, 302, 303, 307, 308):
+            calls = []
+
+            def fake_https_open(handler_self, req):
+                calls.append(req.full_url)
+                headers = email.message.Message()
+                headers["Location"] = "https://example.edu/redirected"
+                resp = urllib.response.addinfourl(io.BytesIO(b""), headers, req.full_url, code=code)
+                resp.msg = "Redirect"
+                return resp
+
+            req = urllib.request.Request("https://pypi.org/pypi/example/json")
+            with self.subTest(code=code), patch.object(urllib.request.HTTPSHandler, "https_open", fake_https_open):
+                with self.assertRaisesRegex(ValueError, f"redirect refused \\(HTTP {code}\\)"):
+                    advisory_http.read_public(req, 1024)
+            self.assertEqual(calls, ["https://pypi.org/pypi/example/json"])
+
+    def test_public_http_enforces_url_allowlist_minimal_opener_and_200_status(self):
+        import email.message
+        import urllib.request
+        import urllib.response
+        import advisory_http
+
+        opener = advisory_http._public_opener({})
+        handler_types = {type(h) for h in opener.handlers}
+        proxied_types = {type(h) for h in advisory_http._public_opener({"https": "http://127.0.0.1:9"}).handlers}
+        for forbidden in (
+            urllib.request.FileHandler,
+            urllib.request.DataHandler,
+            urllib.request.FTPHandler,
+            urllib.request.HTTPHandler,
+            urllib.request.UnknownHandler,
+        ):
+            self.assertNotIn(forbidden, handler_types)
+            self.assertNotIn(forbidden, proxied_types)
+        self.assertEqual(
+            handler_types,
+            {
+                urllib.request.HTTPSHandler,
+                advisory_http.NoRedirectHandler,
+                urllib.request.HTTPDefaultErrorHandler,
+                urllib.request.HTTPErrorProcessor,
+            },
+        )
+        self.assertIn(urllib.request.ProxyHandler, proxied_types)
+
+        bad_urls = (
+            "file:///etc/hosts",
+            "data:text/plain,hello",
+            "http://127.0.0.1/status",
+            "ftp://api.osv.dev/v1/querybatch",
+            "HTTPS://api.osv.dev/v1/querybatch",
+            "https://evil.example/v1/querybatch",
+            "https://u:p" + "@api.osv.dev/v1/querybatch",
+            "https://" + "@api.osv.dev/v1/querybatch",
+            "https://api.osv.dev:8443/v1/querybatch",
+            "https://api.osv.dev/v1/querybatch#frag",
+            "https://api.osv.dev/v1/querybatch#",
+            "https://api.osv.dev/v1/querybatch\nfoo",
+            "https://api.osv.dev/v1/query batch",
+        )
+        with patch.object(advisory_http, "_public_opener", side_effect=AssertionError("must refuse before opening")):
+            for url in bad_urls:
+                with self.subTest(url=url), self.assertRaises(ValueError):
+                    advisory_http.read_public(urllib.request.Request(url), 1024)
+            with self.subTest(url="raw-trailing-newline"), self.assertRaises(ValueError):
+                advisory_http.read_public("https://api.osv.dev/v1/querybatch\n", 1024)
+
+        for status_code in (204, 206):
+            def fake_non_200(handler_self, req, _code=status_code):
+                resp = urllib.response.addinfourl(io.BytesIO(b"partial"), email.message.Message(), req.full_url, code=_code)
+                resp.msg = "Non-200"
+                return resp
+
+            req = urllib.request.Request("https://api.osv.dev/v1/querybatch")
+            with self.subTest(status_code=status_code), patch.object(urllib.request.HTTPSHandler, "https_open", fake_non_200):
+                with self.assertRaisesRegex(ValueError, f"unexpected HTTP status {status_code}"):
+                    advisory_http.read_public(req, 1024)
+
+        for valid_url in (
+            "https://pypi.org/pypi/example/json",
+            "https://registry.npmjs.org/example",
+            "https://api.github.com/repos/docker-library/repo-info/contents/repos",
+            "https://api.osv.dev/v1/querybatch",
+            "https://api.osv.dev:443/v1/querybatch",
+        ):
+            def fake_ok(handler_self, req):
+                resp = urllib.response.addinfourl(io.BytesIO(b'{"ok":true}'), email.message.Message(), req.full_url, code=200)
+                resp.msg = "OK"
+                return resp
+
+            req = urllib.request.Request(valid_url)
+            with self.subTest(valid_url=valid_url), patch.object(urllib.request.HTTPSHandler, "https_open", fake_ok):
+                self.assertEqual(advisory_http.read_public(req, 1024), b'{"ok":true}')
+
+    def test_public_routing_and_request_object_tampering_fail_closed(self):
+        import urllib.request
+        import advisory_http
+
+        bad_proxies = (
+            "http://127.0.0.1:9\r\nX-Injected: 1",
+            "http://127.0.0.1:9\nfoo",
+            "http://127.0.0.1:9 ",
+            " http://127.0.0.1:9",
+            "http://127.0.0.1:9\x1b",
+            "http://127.0.0.1:9\x7f",
+            "http://127.0.0.1:99999",
+            "http://127.0.0.1:abc",
+            "http://127.0.0.1:-1",
+            "http://127.0.0.1:0",
+            "http://127.0.0.1:9#",
+            "http://127.0.0.1:9?",
+        )
+        for bad in bad_proxies:
+            with self.subTest(bad_proxy=bad), patch.dict(os.environ, {"HTTPS_PROXY": bad}, clear=True):
+                self.assertEqual(advisory_http.public_routing(), {})
+
+        for bad_np in ("localhost\r\nfoo", "localhost\nfoo", "localhost\x1b", "localhost\x7f"):
+            with self.subTest(bad_no_proxy=bad_np), patch.dict(os.environ, {"NO_PROXY": bad_np}, clear=True):
+                self.assertEqual(advisory_http.public_routing(), {})
+
+        clean_env = {"HTTPS_PROXY": "http://127.0.0.1:9", "NO_PROXY": "localhost, 127.0.0.1"}
+        with patch.dict(os.environ, clean_env, clear=True):
+            self.assertEqual(advisory_http.public_routing(), clean_env)
+
+        dual_case_env = {
+            "HTTPS_PROXY": "http://127.0.0.1:9999",
+            "https_proxy": "http://127.0.0.1:8888",
+            "ALL_PROXY": "http://127.0.0.1:7777",
+            "all_proxy": "http://127.0.0.1:6666",
+            "HTTP_PROXY": "http://127.0.0.1:5555",
+            "http_proxy": "http://127.0.0.1:4444",
+            "NO_PROXY": "upper.example",
+            "no_proxy": "lower.example",
+        }
+        with patch.dict(os.environ, dual_case_env, clear=True):
+            folded = {k.lower(): v for k, v in advisory_http.public_routing().items()}
+            self.assertEqual(folded["https_proxy"], "http://127.0.0.1:8888")
+            self.assertEqual(folded["all_proxy"], "http://127.0.0.1:6666")
+            self.assertEqual(folded["http_proxy"], "http://127.0.0.1:4444")
+            self.assertEqual(folded["no_proxy"], "lower.example")
+
+            seen_proxies = []
+
+            class FakeResponse:
+                status = 200
+
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *args):
+                    return False
+
+                def read(self, n):
+                    return b'{"ok":true}'
+
+            class FakeOpener:
+                def open(self, req, timeout=8):
+                    return FakeResponse()
+
+            def capture_opener(proxies):
+                seen_proxies.append(proxies)
+                return FakeOpener()
+
+            with patch.object(advisory_http, "_public_opener", side_effect=capture_opener):
+                self.assertEqual(
+                    advisory_http.read_public("https://pypi.org/pypi/example/json", 1024),
+                    b'{"ok":true}',
+                )
+            self.assertEqual(seen_proxies, [{"https": "http://127.0.0.1:8888"}])
+
+        with patch.dict(
+            os.environ,
+            {"ALL_PROXY": "http://127.0.0.1:7777", "all_proxy": "http://127.0.0.1:6666"},
+            clear=True,
+        ):
+            seen_proxies = []
+            with patch.object(advisory_http, "_public_opener", side_effect=capture_opener):
+                advisory_http.read_public("https://pypi.org/pypi/example/json", 1024)
+            self.assertEqual(seen_proxies, [{"https": "http://127.0.0.1:6666"}])
+
+        with patch.object(advisory_http, "_public_opener", side_effect=AssertionError("must refuse before opening")):
+            pre_proxied = urllib.request.Request("https://pypi.org/pypi/example/json")
+            pre_proxied.set_proxy("evil.example:443", "https")
+            with self.subTest(case="set_proxy"), self.assertRaises(ValueError):
+                advisory_http.read_public(pre_proxied, 1024)
+
+            tunnel_only = urllib.request.Request("https://pypi.org/pypi/example/json")
+            tunnel_only._tunnel_host = "evil.example"
+            with self.subTest(case="_tunnel_host"), self.assertRaises(ValueError):
+                advisory_http.read_public(tunnel_only, 1024)
+
+            host_override = urllib.request.Request("https://pypi.org/pypi/example/json")
+            host_override.host = "evil.example"
+            with self.subTest(case="host_override"), self.assertRaises(ValueError):
+                advisory_http.read_public(host_override, 1024)
+
+            scheme_override = urllib.request.Request("https://pypi.org/pypi/example/json")
+            scheme_override.type = "http"
+            with self.subTest(case="scheme_override"), self.assertRaises(ValueError):
+                advisory_http.read_public(scheme_override, 1024)
+
+    def test_public_names_and_baselines_match_repo_locks(self):
+        import hashlib
+        from pathlib import Path
+        import advisories as a
+        import advisory_names
+        import dependencies
+
+        root = Path(ROOT)
+        self.assertIn("bcrypt", advisory_names.PUBLIC_NAMES["PyPI"])
+        pypi_locked = set()
+        for lock_path in dependencies.LOCKS:
+            pypi_locked.update(dependencies.locked_packages(root / lock_path))
+        self.assertEqual(pypi_locked - advisory_names.PUBLIC_NAMES["PyPI"], set())
+
+        nodes, unknown = a.npm_nodes((root / a.NPM_LOCK).read_bytes())
+        self.assertEqual(unknown, 0)
+        self.assertEqual({name for name, _ in nodes} - advisory_names.PUBLIC_NAMES["npm"], set())
+
+        for ecosystem, (rel_path, _blob, digest) in a.BASELINES.items():
+            with self.subTest(ecosystem=ecosystem):
+                self.assertEqual(hashlib.sha256((root / rel_path).read_bytes()).hexdigest(), digest)
+
+        pypi_pairs = a.public_pairs(root, "PyPI")
+        self.assertIn(("bcrypt", "5.0.0"), pypi_pairs)
+        self.assertEqual(pypi_pairs, set(dependencies.locked_packages(root / dependencies.LOCKS[0]).items()))
+        self.assertEqual(a.public_pairs(root, "npm"), set(nodes))
+
+        with (patch.object(a, "read_public", side_effect=AssertionError("offline watch must not make HTTP calls")),
+              patch.object(a, "npm_audit", side_effect=AssertionError("offline watch must not run npm"))):
+            verdict, detail = a.watch_offline(root)
+        self.assertEqual(verdict, "note")
+        self.assertIn("offline mode", detail)
+        self.assertIn("PyPI offline:", detail)
+        self.assertIn("npm offline:", detail)
+        self.assertIn("OCI offline:", detail)
+        self.assertNotIn("UNKNOWN", detail)
 
 
 class PortablePathAdoption(Tmp):
@@ -1817,6 +2587,11 @@ class PortablePathAdoption(Tmp):
 
 
 class Fast(Tmp):
+    def setUp(self):
+        super().setUp()
+        self.enterContext(patch.dict(os.environ, {}, clear=False))
+        os.environ.pop("ROAD_LIVE_ADVISORIES", None)
+
     def repo(self):
         git(self.dir, "init", "-q", "-b", "main")
         put(self.dir, "kept.md", "a\n"); put(self.dir, "gone.md", "a\n"); put(self.dir, "AGENTS.md", "x\n" * 3)
@@ -2115,7 +2890,8 @@ class Fast(Tmp):
         with open(os.path.join(HERE, "path_map.toml"), encoding="utf-8") as fh:
             put(tree, "road/path_map.toml", fh.read())
         put(tree, ".github/CODEOWNERS", codeowners.render(tier.load_map()))
-        put(tree, "road/requirements.txt", DependencyLocks.options + DependencyLocks.pin)
+        for path in ("road/requirements.txt", "packages/spine/requirements-runtime.txt"):
+            put(tree, path, DependencyLocks.options + DependencyLocks.pin)
         put(tree, f"{suite.TESTS}/db_util.py", DependencyLocks.service)
         put(tree, "Dockerfile", "FROM node:26-slim@sha256:" + "a" * 64 + "\n"
             + "FROM python:3.14-slim@sha256:" + "b" * 64 + "\n")
@@ -2173,10 +2949,49 @@ class Fast(Tmp):
                 self.assertEqual(checks["dependency locks"], "FAIL")
                 self.assertEqual(code, 1)
 
+    def test_fast_defaults_to_strictly_offline_dependency_watch(self):
+        tree = self.made_tree()
+        forbidden = AssertionError("live advisory network query must not run by default")
+        with (patch.object(fast.advisories, "watch", side_effect=forbidden),
+              patch.object(fast.advisories, "read_public", side_effect=forbidden),
+              patch.object(fast.advisories.debian_images, "read", side_effect=forbidden),
+              patch.object(fast.advisories, "npm_audit", side_effect=forbidden),
+              contextlib.redirect_stdout(io.StringIO()) as output):
+            code = fast.main(["--tree", tree])
+        text = output.getvalue()
+        self.assertEqual(code, 0)
+        self.assertIn("dependency watch: offline mode", text)
+        self.assertIn("check-fast: PASS", text)
+
+    def test_fast_reports_qualified_advisory_and_unavailable_coverage_as_notes(self):
+        tree = self.made_tree()
+        def release(url, *unused):
+            self.assertIn("pypi.org/pypi/example/1.0/json", url)
+            return {"info": {"name": "example", "version": "1.0"},
+                    "vulnerabilities": [{"id": "PYSEC-2026-123"}]}
+        for mode, argv, env in (
+            ("flag", ["--tree", tree, "--live-advisories"], {}),
+            ("env", ["--tree", tree], {"ROAD_LIVE_ADVISORIES": "1"}),
+        ):
+            with (self.subTest(mode=mode),
+                  patch.dict(os.environ, env, clear=False),
+                  patch.object(fast.advisories, "public_pairs", return_value={("example", "1.0")}),
+                  patch.object(fast.advisories, "public_json", side_effect=release),
+                  patch.object(fast.advisories.debian_images, "read", side_effect=OSError("offline")),
+                  contextlib.redirect_stdout(io.StringIO()) as output):
+                code = fast.main(argv)
+            text = output.getvalue()
+            self.assertEqual(code, 0)
+            self.assertIn("WARN PyPI example==1.0", text)
+            self.assertIn("PYSEC-2026-123", text)
+            self.assertIn("UNKNOWN npm", text)
+            self.assertIn("UNKNOWN OCI", text)
+            self.assertIn("check-fast: PASS", text)
+
     def test_check_fast_itself_exits_1_when_a_line_fails_or_a_check_cannot_run(self):
         tree = self.made_tree()
         every = ["tier", "scan", "expected failures", "road/test_checks.py", "road/test_road.py", "card", "pins", "pii-lint", "entry files",
-                 "size caps", "code owners", "dependency locks", "tests"]
+                 "size caps", "code owners", "dependency locks", "dependency watch", "tests"]
         code, checks, last = self.run_fast(tree)
         self.assertEqual((code, list(checks)), (0, every))        # every line is run, the scan among them
         self.assertEqual(sorted(set(checks.values())), ["note", "ok"]); self.assertIn("check-fast: PASS", last)

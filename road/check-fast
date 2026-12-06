@@ -2,7 +2,7 @@
 """road/check-fast: the fast checks, one command. What an agent runs before it opens a pull request, and what the
 `fast` job of the required workflow checks.yml runs.
 
-    road/check-fast [--tree DIR] [--base COMMIT] [--history REPO] [--base-tests REPO]
+    road/check-fast [--tree DIR] [--base COMMIT] [--history REPO] [--base-tests REPO] [--live-advisories]
 
 DIR is the tree under check (default: the tree this file is in). The change is everything from the merge base of
 COMMIT (default, and the fall-back when COMMIT is no commit here: origin/main) and HEAD up to the files as they
@@ -24,7 +24,8 @@ One line per check with its seconds; exit 0 when none failed, else 1.
   entry files     AGENTS.md and CLAUDE.md byte-equal
   size caps       an entry file 80 lines, 3_Engineering.md 300, REVIEW.md 120
   code owners     .github/CODEOWNERS is what road/codeowners.py prints from the tree's map
-  dependency locks  CI wheel hashes and the digests of the base and test database images
+  dependency watch  offline baseline qualification by default; live advisory queries with --live-advisories
+  dependency locks  CI and runtime wheel hashes and the digests of the base and test database images
   tests           every test module that reaches no database (road/suite.py finds them), dealt over the CPUs
 
 `entry files` and `size caps` BIND ONCE MAIN MEETS THEM: where main's own copy (the file at the commit the
@@ -36,7 +37,7 @@ import argparse, concurrent.futures, json, os, shlex, subprocess, sys, tempfile,
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import codeowners, dependencies, expected_failures, scan, suite  # noqa: E402
+import advisories, codeowners, dependencies, expected_failures, scan, suite  # noqa: E402
 from codeowners import tier  # noqa: E402
 
 CAPS = {"AGENTS.md": 80, "CLAUDE.md": 80, "3_Engineering.md": 300, "REVIEW.md": 120}
@@ -350,6 +351,8 @@ def main(argv=None):
     ap.add_argument("--tree", default=os.path.dirname(HERE)); ap.add_argument("--base", default="origin/main")
     ap.add_argument("--history")
     ap.add_argument("--base-tests")
+    ap.add_argument("--live-advisories", action="store_true",
+                    help="run live network advisory queries (off by default; offline baseline validation only)")
     a = ap.parse_args(argv)
     tree, began, failed = os.path.abspath(a.tree), time.monotonic(), 0
 
@@ -395,6 +398,9 @@ def main(argv=None):
         line("size caps", lambda: check_caps(tree, start, a.history))
         line("code owners", lambda: check_owners(tree))
         line("dependency locks", lambda: dependencies.check_locks(tree))
+        live_advisories = a.live_advisories or os.environ.get("ROAD_LIVE_ADVISORIES") == "1"
+        line("dependency watch",
+             lambda: advisories.watch(tree) if live_advisories else advisories.watch_offline(tree))
         line("tests", running.result, tests_began)
     print(f"check-fast: {'FAIL' if failed else 'PASS'} in {time.monotonic() - began:.0f} s ({failed} failed)")
     return 1 if failed else 0

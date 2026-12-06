@@ -46,12 +46,14 @@ packages.spine.tests.test_health_seam -v`. It is auto-discovered by
 with no edit to `evals/`.
 """
 import inspect
+import json
 import os
 import pathlib
 import re
 import shutil
 import sys
 import tempfile
+import tomllib
 import unittest
 from datetime import datetime, timedelta, timezone
 
@@ -787,37 +789,609 @@ class DockerfileDeclaration(unittest.TestCase):
     """The image's pins, held to the declaration they mirror.
 
     §III.1 asks for *"the four pinned deps from
-    `packages/spine/pyproject.toml`"*, and the Dockerfile spells them again
-    because pip cannot read that file without a build backend — the same
-    duplication `.github/workflows/ai-code-gates.yml` already carries. A
-    duplicated pin drifts silently and is discovered in production, so it is
-    held here instead. No database, no docker daemon: this reads two files.
+    `packages/spine/pyproject.toml`"*, and the Dockerfile installs them via the
+    hash-locked runtime requirements file (`packages/spine/requirements-runtime.txt`).
+    A duplicated pin drifts silently and is discovered in production, so both
+    the Dockerfile's install directives and the runtime lock are held here
+    against `pyproject.toml`. No database, no docker daemon: this reads the
+    checked-in files directly.
     """
+
+    # Closed positive allowlists for Dockerfile instructions, environment
+    # variables, COPY targets, and RUN forms. No open-ended shell parsing,
+    # shlex emulation, or denylisting: every Dockerfile instruction and every
+    # RUN command must match an explicitly permitted canonical form.
+    _ALLOWED_DOCKERFILE_VERBS = frozenset({
+        "from", "workdir", "copy", "run", "env", "user", "expose", "cmd",
+    })
+    _ALLOWED_PIP_ENV_VARS = frozenset()
+    _ALLOWED_ENV_VARS = frozenset({
+        "PYTHONUNBUFFERED",
+        "PYTHONDONTWRITEBYTECODE",
+    })
+    _ALLOWED_WORKDIRS = frozenset({"/web", "/app"})
+    _ALLOWED_RUN_FLAGS = frozenset({
+        "--mount=type=cache,target=/root/.cache/pip",
+    })
+    _ALLOWED_NON_PIP_RUN_COMMANDS = frozenset({
+        ("npm", "ci"),
+        ("npm", "run", "build"),
+        ("useradd", "--create-home", "--shell", "/usr/sbin/nologin", "spine"),
+    })
+    _ALLOWED_PIP_LAUNCHERS = frozenset({
+        ("pip", "install"),
+        ("pip3", "install"),
+        ("python", "-m", "pip", "install"),
+        ("python3", "-m", "pip", "install"),
+    })
+    _ALLOWED_PIP_BOOL_FLAGS = frozenset({
+        "--no-cache-dir",
+        "--require-hashes",
+        "--only-binary=:all:",
+    })
+    _ALLOWED_STATIC_COPY_SPECS = frozenset({
+        ("web/package.json", "web/package-lock.json", "./"),
+        ("web/", "./"),
+        ("packages/", "./packages/"),
+        ("--from=console", "/web/dist", "./web/dist"),
+    })
+    _EXPECTED_REPORT_PATH = "/usr/local/share/spine-runtime-install.json"
+    _DEFAULT_REQ_DEST = "/tmp/spine-requirements.txt"
+    _EXPECTED_CMD = [
+        "uvicorn", "packages.spine.api.app:app",
+        "--host", "0.0.0.0", "--port", "8000",
+    ]
+    _SAFE_REQ_DEST_RE = re.compile(r"/tmp/[A-Za-z0-9_.-]+")
+    _SAFE_RUN_TOKEN_RE = re.compile(r"[A-Za-z0-9_./:=+-]+")
+    _SAFE_SHELL_RUN_RE = re.compile(r"[A-Za-z0-9_./:=+ \t-]+")
+    _SAFE_ENV_LINE_RE = re.compile(r"[A-Za-z0-9_= \t]+")
+    _SAFE_COPY_LINE_RE = re.compile(r"[A-Za-z0-9_./= \t-]+")
+    _FROM_REST_RE = re.compile(
+        r"(?:--platform=[A-Za-z0-9_./-]+[ \t]+)?[A-Za-z0-9_./:@-]+"
+        r"(?:[ \t]+[Aa][Ss][ \t]+[a-z][a-z0-9_.-]*)?"
+    )
+    _DIRECTIVE_LIKE_RE = re.compile(r"(?:syntax|escape|check)\s*=", re.I)
+    _FORBIDDEN_PIP_CONFIG_PARTS = ("pip.conf", "pip.ini", ".config/pip", ".pip")
 
     def _pins(self, text):
         return set(re.findall(r'"([A-Za-z0-9_.\[\]-]+==[0-9][^"]*)"', text))
+
+    def _logical_dockerfile_lines(self, image):
+        text = image.removeprefix("\ufeff").replace("\r\n", "\n")
+        self.assertNotIn("\r", text, "Dockerfile must use LF or CRLF line endings")
+        self.assertFalse(
+            any((ord(ch) < 0x20 and ch not in ("\t", "\n")) or ord(ch) == 0x7F for ch in text),
+            "Dockerfile must not contain ASCII control characters",
+        )
+        lines = text.split("\n")
+        for line in lines:
+            self.assertEqual(
+                line.lstrip(), line.lstrip(" \t"),
+                "Dockerfile must use only spaces or tabs for indentation",
+            )
+            stripped = line.lstrip(" \t")
+            self.assertFalse(
+                stripped.startswith("#!"),
+                "Dockerfile must not contain shebang lines",
+            )
+            self.assertFalse(
+                stripped.startswith("//"),
+                "Dockerfile must not contain C-style comment directives",
+            )
+            if stripped.startswith("#"):
+                self.assertIsNone(
+                    self._DIRECTIVE_LIKE_RE.search(stripped),
+                    f"Dockerfile parser directives are forbidden: {stripped!r}",
+                )
+        instructions = "\n".join(
+            line for line in lines
+            if line.strip() and not line.lstrip(" \t").startswith("#")
+        )
+        self.assertIsNone(
+            re.search(r"\\{2,}[ \t]*(?:\n|\Z)", instructions),
+            "Dockerfile must not end a line with repeated escapes",
+        )
+        logical = re.sub(r"\\[ \t]*\n", "", instructions)
+        self.assertNotIn("<<", logical, "Dockerfile must not use here-documents")
+        return [line for line in logical.split("\n") if line.strip()]
+
+    def _validate_env_instruction(self, rest):
+        self.assertIsNotNone(
+            self._SAFE_ENV_LINE_RE.fullmatch(rest),
+            f"Dockerfile ENV instruction outside closed allowlist: {rest!r}",
+        )
+        tokens = rest.split()
+        self.assertTrue(tokens, "empty Dockerfile ENV instruction")
+        for tok in tokens:
+            self.assertIn(
+                "=", tok,
+                f"Dockerfile ENV must use KEY=VALUE form: {tok!r}",
+            )
+            key, _, val = tok.partition("=")
+            if key.upper().startswith("PIP_") and key.upper() not in self._ALLOWED_PIP_ENV_VARS:
+                self.fail(
+                    f"Dockerfile ENV must not set pip environment variable "
+                    f"{key!r} (allowlist: {sorted(self._ALLOWED_PIP_ENV_VARS)})"
+                )
+            self.assertIn(
+                key, self._ALLOWED_ENV_VARS,
+                f"Dockerfile ENV key {key!r} is outside closed allowlist "
+                f"{sorted(self._ALLOWED_ENV_VARS)}",
+            )
+            self.assertEqual(
+                val, "1",
+                f"Dockerfile ENV {key!r} must have value '1', got {val!r}",
+            )
+
+    def _validate_copy_instruction(self, rest, req_dest, seen_copies):
+        self.assertIsNotNone(
+            self._SAFE_COPY_LINE_RE.fullmatch(rest),
+            f"Dockerfile COPY instruction outside closed allowlist: {rest!r}",
+        )
+        toks = tuple(rest.split())
+        self.assertGreaterEqual(len(toks), 2, f"malformed Dockerfile COPY: {rest!r}")
+        dest_lower = toks[-1].lower()
+        for forbidden in self._FORBIDDEN_PIP_CONFIG_PARTS:
+            self.assertNotIn(
+                forbidden, dest_lower,
+                f"Dockerfile COPY must not write pip configuration path {toks[-1]!r}",
+            )
+        target_req_dest = req_dest if req_dest is not None else self._DEFAULT_REQ_DEST
+        self.assertIsNotNone(
+            self._SAFE_REQ_DEST_RE.fullmatch(target_req_dest),
+            f"unsafe requirements COPY destination: {target_req_dest!r}",
+        )
+        self.assertNotIn(
+            "..", target_req_dest,
+            f"unsafe requirements COPY destination: {target_req_dest!r}",
+        )
+        for forbidden in self._FORBIDDEN_PIP_CONFIG_PARTS:
+            self.assertNotIn(
+                forbidden, target_req_dest.lower(),
+                f"requirements COPY destination must not be pip config: {target_req_dest!r}",
+            )
+        req_copy_spec = ("packages/spine/requirements-runtime.txt", target_req_dest)
+        allowed = self._ALLOWED_STATIC_COPY_SPECS | {req_copy_spec}
+        self.assertIn(
+            toks, allowed,
+            f"Dockerfile COPY {toks!r} is outside closed allowlist",
+        )
+        self.assertNotIn(
+            toks, seen_copies,
+            f"Dockerfile repeats COPY {toks!r}",
+        )
+        seen_copies.add(toks)
+        return toks == req_copy_spec
+
+    def _split_run_flags(self, rest):
+        flags = []
+        i, n = 0, len(rest)
+        while i < n:
+            while i < n and rest[i] in " \t":
+                i += 1
+            if not rest.startswith("--", i):
+                break
+            start = i
+            while i < n and rest[i] not in " \t":
+                i += 1
+            flag = rest[start:i]
+            self.assertIn(
+                flag, self._ALLOWED_RUN_FLAGS,
+                f"Dockerfile RUN flag {flag!r} is outside closed allowlist "
+                f"{sorted(self._ALLOWED_RUN_FLAGS)}",
+            )
+            flags.append(flag)
+        cmd = rest[i:].strip(" \t")
+        self.assertTrue(cmd, f"empty command in Dockerfile RUN: {rest!r}")
+        return tuple(flags), cmd
+
+    def _parse_run_argv(self, cmd):
+        if cmd.startswith("["):
+            try:
+                parsed = json.loads(cmd)
+            except json.JSONDecodeError as exc:
+                self.fail(f"invalid JSON exec-form Dockerfile RUN: {exc}")
+            self.assertIsInstance(parsed, list, "Dockerfile RUN exec form must be a JSON array")
+            self.assertTrue(parsed, "Dockerfile RUN exec form must not be empty")
+            for tok in parsed:
+                self.assertIsInstance(tok, str, f"Dockerfile RUN exec token must be str: {tok!r}")
+                self.assertIsNotNone(
+                    self._SAFE_RUN_TOKEN_RE.fullmatch(tok),
+                    f"Dockerfile RUN exec token {tok!r} contains forbidden characters",
+                )
+            return tuple(parsed)
+        self.assertIsNotNone(
+            self._SAFE_SHELL_RUN_RE.fullmatch(cmd),
+            f"Dockerfile RUN shell form contains forbidden shell syntax or metacharacters: {cmd!r}",
+        )
+        argv = tuple(cmd.split())
+        self.assertTrue(argv, "empty Dockerfile RUN command")
+        return argv
+
+    def _parse_pip_install(self, tokens):
+        idx = 1 if tokens and tokens[0] == "RUN" else 0
+        self.assertLess(idx, len(tokens), "empty pip install invocation")
+        if tuple(tokens[idx:idx + 2]) in self._ALLOWED_PIP_LAUNCHERS:
+            idx += 2
+        elif tuple(tokens[idx:idx + 4]) in self._ALLOWED_PIP_LAUNCHERS:
+            idx += 4
+        else:
+            self.fail(
+                f"unexpected pip install invocation prefix outside closed allowlist: {tokens!r}"
+            )
+        self.assertIn(
+            "--require-hashes", tokens[idx:],
+            "the Dockerfile's pip install must enforce --require-hashes",
+        )
+        req_files, report_files = [], []
+        seen_bool_flags = set()
+        while idx < len(tokens):
+            tok = tokens[idx]
+            if tok == "-r":
+                self.assertLess(idx + 1, len(tokens), "missing path after -r")
+                self.assertFalse(
+                    tokens[idx + 1].startswith("-"),
+                    f"unexpected flag after -r: {tokens[idx + 1]!r}",
+                )
+                req_files.append(tokens[idx + 1])
+                idx += 2
+            elif tok == "--report":
+                self.assertLess(idx + 1, len(tokens), "missing path after --report")
+                self.assertFalse(
+                    tokens[idx + 1].startswith("-"),
+                    f"unexpected flag after --report: {tokens[idx + 1]!r}",
+                )
+                report_files.append(tokens[idx + 1])
+                idx += 2
+            elif tok in self._ALLOWED_PIP_BOOL_FLAGS:
+                self.assertNotIn(
+                    tok, seen_bool_flags,
+                    f"duplicate pip install flag: {tok!r}",
+                )
+                seen_bool_flags.add(tok)
+                idx += 1
+            else:
+                self.fail(
+                    f"unexpected pip install flag or argument outside the "
+                    f"allowlisted runtime lock install: {tok!r}"
+                )
+        return req_files, report_files
+
+    def _validate_dockerfile_instructions(self, image, req_dest=None):
+        pip_invocations = []
+        seen_copies = set()
+        seen_non_pip_runs = set()
+        saw_req_copy = False
+        for line in self._logical_dockerfile_lines(image):
+            parts = line.split(None, 1)
+            self.assertEqual(len(parts), 2, f"malformed Dockerfile instruction: {line!r}")
+            verb = parts[0].lower()
+            rest = parts[1].strip(" \t")
+            self.assertTrue(rest, f"empty Dockerfile instruction: {line!r}")
+            if verb == "shell":
+                self.fail("Dockerfile SHELL instruction is unconditionally forbidden")
+            if verb == "arg":
+                self.fail("Dockerfile ARG instruction is unconditionally forbidden")
+            self.assertIn(
+                verb, self._ALLOWED_DOCKERFILE_VERBS,
+                f"Dockerfile instruction {parts[0]!r} is outside closed allowlist "
+                f"{sorted(self._ALLOWED_DOCKERFILE_VERBS)}",
+            )
+            if verb == "env":
+                self._validate_env_instruction(rest)
+            elif verb == "workdir":
+                self.assertIn(
+                    rest, self._ALLOWED_WORKDIRS,
+                    f"Dockerfile WORKDIR {rest!r} is outside closed allowlist "
+                    f"{sorted(self._ALLOWED_WORKDIRS)}",
+                )
+            elif verb == "copy":
+                if self._validate_copy_instruction(rest, req_dest, seen_copies):
+                    self.assertFalse(
+                        pip_invocations,
+                        "requirements COPY must appear before RUN pip install",
+                    )
+                    saw_req_copy = True
+            elif verb == "from":
+                self.assertIsNotNone(
+                    self._FROM_REST_RE.fullmatch(rest),
+                    f"Dockerfile FROM instruction outside closed allowlist: {rest!r}",
+                )
+            elif verb == "user":
+                self.assertEqual(
+                    rest, "spine",
+                    f"Dockerfile USER must be 'spine', got {rest!r}",
+                )
+            elif verb == "expose":
+                self.assertEqual(
+                    rest, "8000",
+                    f"Dockerfile EXPOSE must be '8000', got {rest!r}",
+                )
+            elif verb == "cmd":
+                try:
+                    parsed_cmd = json.loads(rest)
+                except json.JSONDecodeError as exc:
+                    self.fail(f"Dockerfile CMD must be JSON exec form: {exc}")
+                self.assertEqual(
+                    parsed_cmd, self._EXPECTED_CMD,
+                    f"Dockerfile CMD outside closed allowlist: {parsed_cmd!r}",
+                )
+            elif verb == "run":
+                flags, cmd = self._split_run_flags(rest)
+                argv = self._parse_run_argv(cmd)
+                if argv in self._ALLOWED_NON_PIP_RUN_COMMANDS:
+                    self.assertEqual(
+                        flags, (),
+                        f"Dockerfile non-pip RUN {argv!r} must not carry flags {flags!r}",
+                    )
+                    self.assertNotIn(
+                        argv, seen_non_pip_runs,
+                        f"Dockerfile repeats non-pip RUN {argv!r}",
+                    )
+                    seen_non_pip_runs.add(argv)
+                else:
+                    self._parse_pip_install(list(argv))
+                    pip_invocations.append(list(argv))
+        if seen_copies:
+            self.assertTrue(
+                saw_req_copy,
+                "Dockerfile with COPY instructions must copy packages/spine/requirements-runtime.txt",
+            )
+        return pip_invocations
+
+    def _pip_install_invocations(self, image):
+        return self._validate_dockerfile_instructions(image)
+
+    def _validate_dockerfile_pip_installs(self, image, req_dest):
+        invocations = self._validate_dockerfile_instructions(image, req_dest=req_dest)
+        parsed = [self._parse_pip_install(inv) for inv in invocations]
+        self.assertEqual(
+            len(parsed), 1,
+            "the Dockerfile must have exactly one RUN pip install invocation",
+        )
+        req_files, report_files = parsed[0]
+        self.assertEqual(
+            req_files, [req_dest],
+            "the Dockerfile's pip install must install only the copied runtime lock",
+        )
+        self.assertEqual(
+            report_files, [self._EXPECTED_REPORT_PATH],
+            "the Dockerfile's pip install must write only the expected install receipt",
+        )
+        return req_files, report_files
+
+    def test_pip_install_flag_parser_rejects_unknown_and_attached_flags(self):
+        base = [
+            "RUN", "pip", "install",
+            "--no-cache-dir", "--require-hashes",
+            "--report", "/usr/local/share/spine-runtime-install.json",
+            "-r", "/tmp/spine-requirements.txt",
+        ]
+        req_files, report_files = self._parse_pip_install(base)
+        self.assertEqual(req_files, ["/tmp/spine-requirements.txt"])
+        self.assertEqual(report_files, ["/usr/local/share/spine-runtime-install.json"])
+        for extra in (
+            ["-r/tmp/extra.txt"],
+            ["--requirement=/tmp/extra.txt"],
+            ["--requirement", "/tmp/extra.txt"],
+            ["--extra-index-url=https://example.invalid/simple"],
+            ["--extra-index-url", "https://example.invalid/simple"],
+            ["--index-url=https://example.invalid/simple"],
+            ["--find-links=/tmp/wheels"],
+            ["--no-deps"],
+            ["--report=/tmp/other.json"],
+            ["httpx==0.28.1"],
+        ):
+            with self.subTest(extra=extra), self.assertRaises(AssertionError):
+                self._parse_pip_install(base + extra)
+
+    def test_pip_install_scanner_catches_all_run_forms_and_chained_segments(self):
+        good_args = (
+            "--no-cache-dir --require-hashes "
+            "--report /usr/local/share/spine-runtime-install.json "
+            "-r /tmp/spine-requirements.txt"
+        )
+        for label, dockerfile in (
+            ("pip3 valid", f"RUN pip3 install {good_args}\n"),
+            ("python -m pip valid", f"RUN python -m pip install {good_args}\n"),
+            ("python3 -m pip valid", f"RUN python3 -m pip install {good_args}\n"),
+            ("mount flag valid",
+             f"RUN --mount=type=cache,target=/root/.cache/pip pip install {good_args}\n"),
+            ("exec form valid",
+             'RUN ["python3", "-m", "pip", "install", "--no-cache-dir", '
+             '"--require-hashes", "--report", '
+             '"/usr/local/share/spine-runtime-install.json", '
+             '"-r", "/tmp/spine-requirements.txt"]\n'),
+        ):
+            with self.subTest(valid=label):
+                self._validate_dockerfile_pip_installs(
+                    dockerfile, "/tmp/spine-requirements.txt")
+
+        base_valid = f"RUN pip install {good_args}\n"
+        for label, bad_dockerfile in (
+            ("extra pip3 install",
+             base_valid + "RUN pip3 install httpx==0.28.1\n"),
+            ("extra python -m pip install",
+             base_valid + "RUN python -m pip install httpx==0.28.1\n"),
+            ("extra python3 -m pip install",
+             base_valid + "RUN python3 -m pip install httpx==0.28.1\n"),
+            ("mount flag bad pip install",
+             "RUN --mount=type=cache,target=/root/.cache/pip pip install httpx==0.28.1\n"),
+            ("mount flag extra arg",
+             f"RUN --mount=type=cache,target=/root/.cache/pip pip install {good_args} httpx==0.28.1\n"),
+            ("chained && pip3",
+             f"RUN echo ok && pip3 install {good_args} httpx==0.28.1\n"),
+            ("chained || python3 -m pip",
+             f"RUN pip install {good_args} || python3 -m pip install httpx==0.28.1\n"),
+            ("chained ; pip",
+             f"RUN pip install {good_args}; pip install httpx==0.28.1\n"),
+            ("newline inside sh -c",
+             'RUN ["sh", "-c", "pip install ' + good_args + '\\npip3 install httpx==0.28.1"]\n'),
+            ("env var prefix on pip install",
+             f"RUN PIP_EXTRA_INDEX_URL=https://example.invalid/simple pip install {good_args}\n"),
+            ("duplicate valid pip3 install",
+             base_valid + f"RUN pip3 install {good_args}\n"),
+            ("shell form sh -c pip install",
+             base_valid + 'RUN sh -c "pip install httpx==0.28.1"\n'),
+            ("shell form bash -ec pip install",
+             base_valid + 'RUN bash -ec "pip install httpx==0.28.1"\n'),
+            ("exec form sh -ec pip install",
+             base_valid + 'RUN ["sh", "-ec", "pip install httpx==0.28.1"]\n'),
+            ("exec form bash -ce pip install",
+             base_valid + 'RUN ["bash", "-ce", "pip install httpx==0.28.1"]\n'),
+            ("exec form sh -xc pip install",
+             base_valid + 'RUN ["sh", "-xc", "pip install httpx==0.28.1"]\n'),
+            ("python3 -Im pip install",
+             base_valid + "RUN python3 -Im pip install httpx==0.28.1\n"),
+            ("python3 -uIm pip install",
+             base_valid + "RUN python3 -uIm pip install httpx==0.28.1\n"),
+            ("python3 -BIm pip install",
+             base_valid + "RUN python3 -BIm pip install httpx==0.28.1\n"),
+            ("python3 -W ignore -m pip install",
+             base_valid + "RUN python3 -W ignore -m pip install httpx==0.28.1\n"),
+            ("python3 -m pip.__main__ install",
+             base_valid + "RUN python3 -m pip.__main__ install httpx==0.28.1\n"),
+            ("env -i pip install",
+             base_valid + "RUN env -i pip install httpx==0.28.1\n"),
+            ("env flags before pip install",
+             base_valid + "RUN env -u FOO --unset=BAR --ignore-environment pip install httpx==0.28.1\n"),
+            ("env -S pip install",
+             base_valid + 'RUN env -S "pip install httpx==0.28.1"\n'),
+            ("brace group pip install",
+             base_valid + "RUN { pip install httpx==0.28.1; }\n"),
+            ("subshell group pip install",
+             base_valid + "RUN ( pip install httpx==0.28.1 )\n"),
+            ("ENV PIP_EXTRA_INDEX_URL equals form",
+             "ENV PIP_EXTRA_INDEX_URL=https://example.invalid/simple\n" + base_valid),
+            ("ENV PIP_EXTRA_INDEX_URL space form",
+             "ENV PIP_EXTRA_INDEX_URL https://example.invalid/simple\n" + base_valid),
+            ("ENV PIP_REQUIRE_HASHES=0",
+             "ENV PIP_REQUIRE_HASHES=0\n" + base_valid),
+            ("ENV lowercase pip_index_url",
+             "ENV pip_index_url=https://example.invalid/simple\n" + base_valid),
+            ("ENV PIP_FIND_LINKS multi-pair",
+             "ENV PYTHONUNBUFFERED=1 PIP_FIND_LINKS=/tmp/wheels\n" + base_valid),
+            ("ENV PIP_TRUSTED_HOST",
+             "ENV PIP_TRUSTED_HOST=example.invalid\n" + base_valid),
+            ("ARG PIP_EXTRA_INDEX_URL",
+             "ARG PIP_EXTRA_INDEX_URL=https://example.invalid/simple\n" + base_valid),
+            ("ENV PIP_REQUIREMENT",
+             "ENV PIP_REQUIREMENT=/app/extra.txt\n" + base_valid),
+            ("ARG PIP_REQUIREMENT",
+             "ARG PIP_REQUIREMENT=/app/extra.txt\n" + base_valid),
+            ("ENV PIP_NO_BINARY",
+             "ENV PIP_NO_BINARY=:all:\n" + base_valid),
+            ("ENV PIP_CONSTRAINT",
+             "ENV PIP_CONSTRAINT=/app/constraints.txt\n" + base_valid),
+            ("ENV PIP_NO_DEPS",
+             "ENV PIP_NO_DEPS=1\n" + base_valid),
+            ("ENV PIP_PRE",
+             "ENV PIP_PRE=1\n" + base_valid),
+            ("ENV PIP_NO_REQUIRE_HASHES",
+             "ENV PIP_NO_REQUIRE_HASHES=1\n" + base_valid),
+            ("RUN export PIP_EXTRA_INDEX_URL",
+             f"RUN export PIP_EXTRA_INDEX_URL=https://example.invalid/simple && pip install {good_args}\n"),
+            ("RUN export PIP_REQUIRE_HASHES",
+             f"RUN export PIP_REQUIRE_HASHES=0 && pip install {good_args}\n"),
+            ("RUN declare -x PIP_NO_DEPS",
+             f"RUN declare -x PIP_NO_DEPS=1 && pip install {good_args}\n"),
+            ("RUN if/then pip install",
+             base_valid + "RUN if true; then pip install httpx==0.28.1; fi\n"),
+            ("RUN for/do pip install",
+             base_valid + "RUN for x in 1; do pip install httpx==0.28.1; done\n"),
+            ("RUN while/do pip install",
+             base_valid + "RUN while false; do pip install httpx==0.28.1; done\n"),
+            ("RUN negated ! pip install",
+             base_valid + "RUN ! pip install httpx==0.28.1\n"),
+            ("RUN time -p pip install",
+             base_valid + "RUN time -p pip install httpx==0.28.1\n"),
+            ("RUN nohup pip install",
+             base_valid + "RUN nohup pip install httpx==0.28.1\n"),
+            ("RUN python3 -BW ignore -m pip install",
+             base_valid + "RUN python3 -BW ignore -m pip install httpx==0.28.1\n"),
+            ("RUN python3 -BX utf8 -m pip install",
+             base_valid + "RUN python3 -BX utf8 -m pip install httpx==0.28.1\n"),
+            ("RUN if/then env -S pip install",
+             base_valid + 'RUN if true; then env -S "pip install httpx==0.28.1"; fi\n'),
+            ("SHELL pip install",
+             base_valid + 'SHELL ["pip", "install"]\nRUN httpx==0.28.1\n'),
+            ("SHELL env PIP_EXTRA_INDEX_URL",
+             'SHELL ["/usr/bin/env", "PIP_EXTRA_INDEX_URL=https://example.invalid/simple", "/bin/sh", "-c"]\n' + base_valid),
+            ("mid-word # hides extra pip install",
+             base_valid + "RUN echo a#b && pip install httpx==0.28.1\n"),
+            ("leading stdout redirection",
+             base_valid + "RUN >/dev/null pip install httpx==0.28.1\n"),
+            ("leading fd redirection",
+             base_valid + "RUN 2>&1 pip install httpx==0.28.1\n"),
+            ("backtick command substitution",
+             base_valid + "RUN `pip install httpx==0.28.1`\n"),
+            ("double-quoted $() substitution",
+             base_valid + 'RUN echo "$(pip install httpx==0.28.1)"\n'),
+            ("eval pip install",
+             base_valid + 'RUN eval "pip install httpx==0.28.1"\n'),
+            ("python3 -m runpy pip install",
+             base_valid + "RUN python3 -m runpy pip install httpx==0.28.1\n"),
+            ("python3 /usr/local/bin/pip install",
+             base_valid + "RUN python3 /usr/local/bin/pip install httpx==0.28.1\n"),
+            ("COPY pip.conf",
+             "COPY evil/pip.conf /etc/pip.conf\n" + base_valid),
+            ("COPY .config/pip",
+             "COPY evil/pip.conf /root/.config/pip/pip.conf\n" + base_valid),
+            ("COPY pip.ini",
+             "COPY evil/pip.ini /root/.pip/pip.ini\n" + base_valid),
+            ("ADD instruction forbidden",
+             "ADD evil.tar.gz /tmp/\n" + base_valid),
+            ("ENV PYTHONPATH override",
+             "ENV PYTHONPATH=/tmp/evil\n" + base_valid),
+            ("ENV PATH override",
+             "ENV PATH=/tmp/evil:/usr/local/bin\n" + base_valid),
+            ("ENV LD_PRELOAD override",
+             "ENV LD_PRELOAD=/tmp/evil.so\n" + base_valid),
+            ("ENV UV_EXTRA_INDEX_URL override",
+             "ENV UV_EXTRA_INDEX_URL=https://example.invalid/simple\n" + base_valid),
+            ("WORKDIR outside allowlist",
+             "WORKDIR /etc\n" + base_valid),
+            ("arbitrary unallowlisted RUN command",
+             base_valid + "RUN true\n"),
+        ):
+            with self.subTest(bad=label), self.assertRaises(AssertionError):
+                self._validate_dockerfile_pip_installs(
+                    bad_dockerfile, "/tmp/spine-requirements.txt")
 
     def test_the_Dockerfiles_pins_MATCH_the_declared_dependencies(self):
         pyproject = (REPO / "packages" / "spine" / "pyproject.toml"
                      ).read_text(encoding="utf-8")
         # `[project] dependencies` only — the `test` extra is deliberately
         # absent from the runtime image.
-        # Split on "\n]" and not on "]" — the first `]` in this block is
-        # inside `psycopg[binary]`, which truncated the parse to nothing and
-        # made this witness pass a set of zero pins against a set of zero
-        # pins. It was caught on the first run; it is written down because a
-        # parser that reads NOTHING is the failure mode a drift witness dies
-        # of, and this one nearly shipped that way.
-        declared = self._pins(
-            pyproject.split("dependencies = [")[1].split("\n]")[0])
+        project = tomllib.loads(pyproject)["project"]
+        declared = set(project["dependencies"])
         self.assertEqual(len(declared), 4, f"expected 4 runtime deps: "
                                            f"{sorted(declared)}")
-        image = self._pins((REPO / "Dockerfile").read_text(encoding="utf-8"))
         self.assertEqual(
-            image, declared,
-            "the Dockerfile's pins and pyproject.toml's have drifted — the "
-            "deployed image would run a different spine than every witness "
-            "did. Move both, in one commit, or neither.")
+            {item.partition("==")[0] for item in declared},
+            {"psycopg[binary]", "fastapi", "uvicorn", "procrastinate"})
+        image = (REPO / "Dockerfile").read_bytes().decode("utf-8")
+        copy = re.search(
+            r"(?m)^COPY\s+packages/spine/requirements-runtime\.txt\s+(\S+)\s*$",
+            image)
+        self.assertIsNotNone(
+            copy,
+            "the Dockerfile must COPY packages/spine/requirements-runtime.txt "
+            "so runtime pins stay bound to pyproject.toml")
+        req_dest = copy.group(1)
+        self._validate_dockerfile_pip_installs(image, req_dest)
+        lock = (REPO / "packages" / "spine" / "requirements-runtime.txt"
+                ).read_bytes().decode("utf-8").replace("\r\n", "\n")
+        logical_lock = "\n".join(
+            "" if line.lstrip(" \t").startswith("#") else line
+            for line in lock.split("\n")
+        ).replace("\\\n", "")
+        locked = set(re.findall(r"(?m)^([A-Za-z0-9_.\[\]-]+==\S+)", logical_lock))
+        self.assertLessEqual(
+            declared, locked,
+            "the Dockerfile's runtime lock pins and pyproject.toml's have "
+            "drifted — the deployed image would run a different spine than "
+            "every witness did. Move both, in one commit, or neither.")
 
     def test_the_test_only_dep_is_NOT_INSTALLED_in_the_image(self):
         """Asserted on the INSTALLED PINS, not on the file's text: the
@@ -831,25 +1405,45 @@ class DockerfileDeclaration(unittest.TestCase):
         `pip install ... httpx==0.28.1` written unquoted — which pip
         installs exactly the same — left the set unchanged. DRIVEN: the
         unquoted install returned **OK**, with httpx really in the image.
-        The scope was the fix, not the regex: the ban is now read off the
-        `RUN pip install` BLOCK, where the comment above it cannot reach and
-        no quoting convention can hide a dep.
+        The scope was the fix, not the regex: the ban is now read off EVERY
+        `RUN` pip-install invocation (comments stripped), where no quoting
+        convention or alternative launcher (`pip3`, `python3 -m pip`,
+        `RUN --mount=...`) can hide a dep, and ALSO off the runtime lock
+        file that block installs.
         """
-        image = (REPO / "Dockerfile").read_text(encoding="utf-8")
-        installed = self._pins(image)
+        image = (REPO / "Dockerfile").read_bytes().decode("utf-8")
+        logical_image = "\n".join(self._logical_dockerfile_lines(image))
+        installed = self._pins(logical_image)
         self.assertFalse(
             [p for p in installed if p.startswith("httpx")],
             "`httpx` is `[project.optional-dependencies].test`; nothing in "
             "packages/ imports it at runtime, and a production image carrying "
             "its test tooling is attack surface wearing convenience's clothes")
-        # The install block: everything from the RUN to the blank line that
-        # ends its backslash continuations. The explanatory comment sits
-        # ABOVE the RUN, so it is outside this slice by construction.
-        block = image.split("RUN pip install", 1)[1].split("\n\n", 1)[0]
+        invocations = self._pip_install_invocations(image)
+        self.assertTrue(invocations, "the Dockerfile declares no pip install")
+        for inv in invocations:
+            self.assertNotIn(
+                "httpx", " ".join(inv).lower(),
+                "`httpx` is installed by the runtime image's pip line — quoted "
+                "or not, pinned or not, it is in the deployed image")
+        lock_path = REPO / "packages" / "spine" / "requirements-runtime.txt"
+        raw_lock = lock_path.read_bytes().decode("utf-8")
+        self.assertNotIn("\r", raw_lock.replace("\r\n", "\n"),
+                         "requirements-runtime.txt must use LF or CRLF line endings")
+        lock_lines = raw_lock.replace("\r\n", "\n").split("\n")
+        logical_lock = "\n".join(
+            "" if line.lstrip(" \t").startswith("#") else line
+            for line in lock_lines
+        ).replace("\\\n", "")
+        uncommented_lock = re.sub(r"(?m)(?:^|\s+)#.*$", "", logical_lock)
+        self.assertNotRegex(uncommented_lock, r"(?mi)^\s*httpx(?:\[.*?\])?\s*==")
         self.assertNotIn(
-            "httpx", block,
-            "`httpx` is installed by the runtime image's pip line — quoted "
-            "or not, pinned or not, it is in the deployed image")
+            "httpx", uncommented_lock.lower(),
+            "`httpx` must not appear in the runtime requirements lock")
+        from road import dependencies as _deps
+        self.assertNotIn(
+            "httpx", _deps.locked_wheels(lock_path),
+            "`httpx` must not appear in locked_wheels() for the runtime lock")
 
     def test_the_image_runs_as_NON_ROOT(self):
         """§III.1, verbatim: *"runs as non-root"*. Asserted on the file
@@ -866,7 +1460,7 @@ class DockerfileDeclaration(unittest.TestCase):
         green. The witness now reads the USER instructions IN ORDER and
         holds the effective one, which is the only one the runtime obeys.
         """
-        image = (REPO / "Dockerfile").read_text(encoding="utf-8")
+        image = (REPO / "Dockerfile").read_bytes().decode("utf-8")
         users = list(re.finditer(r"(?m)^USER\s+(\S+)\s*$", image))
         self.assertTrue(users, "the image declares no USER at all, so every "
                                "process in it runs as root")
@@ -898,7 +1492,7 @@ class DockerfileDeclaration(unittest.TestCase):
         docstring says so rather than letting three identical-looking
         assertions imply three identical-strength checks.
         """
-        image = (REPO / "Dockerfile").read_text(encoding="utf-8")
+        image = (REPO / "Dockerfile").read_bytes().decode("utf-8")
         cmd = re.search(r"(?m)^CMD .*$", image)
         self.assertIsNotNone(cmd, "the image declares no CMD")
         self.assertIn(
