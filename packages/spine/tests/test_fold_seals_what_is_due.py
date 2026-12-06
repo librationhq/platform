@@ -2622,20 +2622,27 @@ class _TxState:
                 return
 
 
-_SAFE_DDL_PREFIXES = frozenset({
-    (("IDENT", "alter"), ("IDENT", "table")),
-    (("IDENT", "create"), ("IDENT", "trigger")),
-    (("IDENT", "create"), ("IDENT", "policy")),
-    (("IDENT", "comment"), ("IDENT", "on")),
-})
-_FORBIDDEN_ALLOWLIST_WORDS = frozenset({
-    "set_config", "search_path", "eh_episode_guard",
-    "function", "procedure", "routine", "schema", "execute", "do",
-})
+_SAFE_ALTER_SPINE_TRIGGER_TOKENS = [
+    ("IDENT", "alter"), ("IDENT", "table"), ("IDENT", "spine"), ("DOT", "."),
+    ("OTHER", "%"), ("IDENT", "i"),
+    ("IDENT", "enable"), ("IDENT", "always"), ("IDENT", "trigger"),
+    ("OTHER", "%"), ("IDENT", "i"),
+]
+_SAFE_ALTER_QUAL_TRIGGER_TOKENS = [
+    ("IDENT", "alter"), ("IDENT", "table"),
+    ("OTHER", "%"), ("IDENT", "i"), ("DOT", "."), ("OTHER", "%"), ("IDENT", "i"),
+    ("IDENT", "enable"), ("IDENT", "always"), ("IDENT", "trigger"),
+    ("OTHER", "%"), ("IDENT", "i"),
+]
+_SAFE_ALTER_ACTIONS_0135_TOKENS = [
+    ("IDENT", "alter"), ("IDENT", "table"),
+    ("OTHER", "%"), ("IDENT", "i"), ("DOT", "."), ("OTHER", "%"), ("IDENT", "i"),
+    ("OTHER", "%"), ("IDENT", "s"),
+]
 _ROUTINE_OPT_KEYWORDS = frozenset({
     "as", "language", "immutable", "stable", "volatile", "strict", "called",
     "returns", "security", "parallel", "cost", "rows", "support", "leakproof",
-    "not", "set", "begin", "return", "window", "transform", "external",
+    "not", "set", "reset", "begin", "return", "window", "transform", "external",
 })
 
 
@@ -2698,9 +2705,15 @@ _SAFE_TRIGGER_ACTION_TOKENS = [
 ]
 
 
-def _stmt_sets_spine_search_path_attr(tokens: list[tuple[str, str]]) -> bool:
-    """Whether `tokens` contains a routine option `SET search_path (=|TO) ...`
-    that includes schema `spine`."""
+def _stmt_search_path_attr_info(
+    tokens: list[tuple[str, str]], *, current_spine: bool = False
+) -> tuple[bool, bool, set[str]]:
+    """Inspect routine options in `tokens` for `SET search_path (=|TO) ...`,
+    `SET search_path FROM CURRENT`, and `RESET (search_path|ALL)`. Returns
+    `(sets_spine, resets_search_path, non_spine_schemas)`."""
+    sets_spine = False
+    resets_sp = False
+    non_spine_schemas: set[str] = set()
     depth = 0
     n = len(tokens)
     k = 0
@@ -2713,7 +2726,24 @@ def _stmt_sets_spine_search_path_attr(tokens: list[tuple[str, str]]) -> bool:
             depth = max(0, depth - 1)
             k += 1
             continue
-        if (depth == 0 and tokens[k] == ("IDENT", "set") and k + 2 < n
+        if depth > 0:
+            k += 1
+            continue
+        if (tokens[k] == ("IDENT", "reset") and k + 1 < n
+                and (_is_name(tokens[k + 1], "search_path")
+                     or tokens[k + 1] == ("IDENT", "all"))):
+            resets_sp = True
+            k += 2
+            continue
+        if (tokens[k] == ("IDENT", "set") and k + 3 < n
+                and _is_name(tokens[k + 1], "search_path")
+                and tokens[k + 2] == ("IDENT", "from")
+                and tokens[k + 3] == ("IDENT", "current")):
+            if current_spine:
+                sets_spine = True
+            k += 4
+            continue
+        if (tokens[k] == ("IDENT", "set") and k + 2 < n
                 and _is_name(tokens[k + 1], "search_path")
                 and tokens[k + 2] in (("EQ", "="), ("IDENT", "to"))):
             j = k + 3
@@ -2722,15 +2752,22 @@ def _stmt_sets_spine_search_path_attr(tokens: list[tuple[str, str]]) -> bool:
                     break
                 if tokens[j][0] == "IDENT" and tokens[j][1] in _ROUTINE_OPT_KEYWORDS:
                     break
-                if ((tokens[j][0] in ("IDENT", "QIDENT") and tokens[j][1] == "spine")
-                        or (tokens[j][0] == "STRING"
-                            and _search_path_includes_spine(tokens[j][1]))):
-                    return True
+                if tokens[j][0] in ("IDENT", "QIDENT"):
+                    if tokens[j][1] == "spine":
+                        sets_spine = True
+                    elif tokens[j][1] not in ("$user", "default"):
+                        non_spine_schemas.add(tokens[j][1])
+                elif tokens[j][0] == "STRING":
+                    if _search_path_includes_spine(tokens[j][1]):
+                        sets_spine = True
+                    non_spine_schemas.update(
+                        _search_path_all_schemas(tokens[j][1])
+                    )
                 j += 1
             k = j
             continue
         k += 1
-    return False
+    return sets_spine, resets_sp, non_spine_schemas
 
 
 def _is_safe_trigger_action_rhs(
@@ -2915,60 +2952,54 @@ def _is_allowlisted_safe_execute(
     fmt_tokens = _sql_tokens(fmt_str)
     if not fmt_tokens or any(t == ("SEMI", ";") for t in fmt_tokens):
         return False
-    for kind, val in fmt_tokens:
-        if kind in ("IDENT", "QIDENT") and val.translate(_ASCII_LOWER) in _FORBIDDEN_ALLOWLIST_WORDS:
-            return False
-        if kind == "STRING":
-            low = val.translate(_ASCII_LOWER)
-            if any(w in low for w in ("set_config", "search_path", "eh_episode_guard")):
-                return False
     specs = _parse_format_specs(fmt_str)
     if specs is None:
         return False
     fmt_args = raw_args[1:]
 
-    is_safe_ddl = (
-        (len(fmt_tokens) >= 2 and tuple(fmt_tokens[:2]) in _SAFE_DDL_PREFIXES)
-        or fmt_tokens[0] in (("IDENT", "grant"), ("IDENT", "revoke"))
-    )
-    if is_safe_ddl:
-        for sp, arg_idx in specs:
-            if sp in ("I", "L"):
-                continue
-            if (sp == "s" and 0 <= arg_idx < len(fmt_args)
-                    and len(fmt_args[arg_idx]) == 1
-                    and fmt_args[arg_idx][0][0] in ("IDENT", "QIDENT")
-                    and fmt_args[arg_idx][0][1] in safe_vars):
-                continue
-            return False
-        return True
+    # Closed allowlist of the exact 4 dynamic EXECUTE format(...) templates
+    # used across the real migration corpus (0034/0035/0046, 0047/0129, 0135,
+    # and 0109). No arbitrary DDL or %I/%L expression injection is permitted.
+    if fmt_tokens == _SAFE_ALTER_SPINE_TRIGGER_TOKENS:
+        return specs == [("I", 0), ("I", 1)] and len(fmt_args) == 2
+
+    if fmt_tokens == _SAFE_ALTER_QUAL_TRIGGER_TOKENS:
+        return specs == [("I", 0), ("I", 1), ("I", 2)] and len(fmt_args) == 3
+
+    if fmt_tokens == _SAFE_ALTER_ACTIONS_0135_TOKENS:
+        return (
+            specs == [("I", 0), ("I", 1), ("s", 2)]
+            and len(fmt_args) == 3
+            and len(fmt_args[2]) == 1
+            and fmt_args[2][0][0] in ("IDENT", "QIDENT")
+            and fmt_args[2][0][1] in safe_vars
+        )
 
     if fmt_tokens == _SAFE_SELECT_0109_TOKENS:
-        for sp, arg_idx in specs:
-            if sp in ("I", "L"):
-                continue
-            if sp == "s" and 0 <= arg_idx < len(fmt_args):
-                arg = fmt_args[arg_idx]
-                if (len(arg) == 3 and arg[0][0] in ("IDENT", "QIDENT")
-                        and arg[1] == ("DOT", ".")
-                        and arg[2][0] in ("IDENT", "QIDENT")
-                        and f"{arg[0][1]}.{arg[2][1]}" in regclass_fields):
-                    continue
-            return False
-        return True
+        return (
+            specs == [("s", 0), ("I", 1), ("I", 2)]
+            and len(fmt_args) == 3
+            and len(fmt_args[0]) == 3
+            and fmt_args[0][0][0] in ("IDENT", "QIDENT")
+            and fmt_args[0][1] == ("DOT", ".")
+            and fmt_args[0][2][0] in ("IDENT", "QIDENT")
+            and f"{fmt_args[0][0][1]}.{fmt_args[0][2][1]}" in regclass_fields
+        )
 
     return False
 
 
 def _extract_routine_details(
-    stmt: list[tuple[str, str]]
-) -> tuple[bool, bool, bool, str | None, int | None, int | None]:
+    stmt: list[tuple[str, str]], *, current_spine: bool = False
+) -> tuple[bool, bool, bool, bool, set[str], str | None, int | None, int | None]:
     """Inspect a `CREATE [OR REPLACE] FUNCTION|PROCEDURE` statement and return
-    `(is_plpgsql, has_set_sp_attr, attr_has_spine, as_body_sql,
-    open_atomic_idx, return_expr_idx)`."""
-    is_plpgsql = False
+    `(is_plpgsql, is_unsafe_language, has_set_sp_attr, attr_has_spine,
+    attr_schemas, as_body_sql, open_atomic_idx, return_expr_idx)`."""
+    lang: str | None = None
+    is_two_string_as = False
     has_set_sp_attr = False
     attr_has_spine = False
+    attr_schemas: set[str] = set()
     as_body_sql: str | None = None
     open_atomic_idx: int | None = None
     return_expr_idx: int | None = None
@@ -2990,9 +3021,18 @@ def _extract_routine_details(
             continue
         if tok == ("IDENT", "language") and k + 1 < n:
             if stmt[k + 1][0] in ("IDENT", "QIDENT", "STRING"):
-                is_plpgsql = stmt[k + 1][1].translate(_ASCII_LOWER) == "plpgsql"
+                lang = stmt[k + 1][1].translate(_ASCII_LOWER)
                 k += 2
                 continue
+        if (tok == ("IDENT", "set") and k + 3 < n
+                and _is_name(stmt[k + 1], "search_path")
+                and stmt[k + 2] == ("IDENT", "from")
+                and stmt[k + 3] == ("IDENT", "current")):
+            has_set_sp_attr = True
+            if current_spine:
+                attr_has_spine = True
+            k += 4
+            continue
         if (tok == ("IDENT", "set") and k + 2 < n
                 and _is_name(stmt[k + 1], "search_path")
                 and stmt[k + 2] in (("EQ", "="), ("IDENT", "to"))):
@@ -3003,19 +3043,26 @@ def _extract_routine_details(
                     break
                 if stmt[j][0] == "IDENT" and stmt[j][1] in _ROUTINE_OPT_KEYWORDS:
                     break
-                if ((stmt[j][0] in ("IDENT", "QIDENT") and stmt[j][1] == "spine")
-                        or (stmt[j][0] == "STRING"
-                            and _search_path_includes_spine(stmt[j][1]))):
-                    attr_has_spine = True
+                if stmt[j][0] in ("IDENT", "QIDENT"):
+                    if stmt[j][1] == "spine":
+                        attr_has_spine = True
+                    elif stmt[j][1] not in ("$user", "default"):
+                        attr_schemas.add(stmt[j][1])
+                elif stmt[j][0] == "STRING":
+                    if _search_path_includes_spine(stmt[j][1]):
+                        attr_has_spine = True
+                    attr_schemas.update(_search_path_all_schemas(stmt[j][1]))
                 j += 1
             k = j
             continue
         if (tok == ("IDENT", "as") and k + 1 < n and stmt[k + 1][0] == "STRING"
                 and as_body_sql is None):
-            # Skip C shared-library bindings: AS 'obj_file', 'link_symbol'
-            if not (k + 3 < n and stmt[k + 2] == ("COMMA", ",")
+            if (k + 3 < n and stmt[k + 2] == ("COMMA", ",")
                     and stmt[k + 3][0] == "STRING"):
-                as_body_sql = stmt[k + 1][1]
+                is_two_string_as = True
+                k += 4
+                continue
+            as_body_sql = stmt[k + 1][1]
             k += 2
             continue
         if (tok == ("IDENT", "begin") and k + 1 < n
@@ -3027,8 +3074,12 @@ def _extract_routine_details(
             return_expr_idx = k + 1
             break
         k += 1
-    return (is_plpgsql, has_set_sp_attr, attr_has_spine,
-            as_body_sql, open_atomic_idx, return_expr_idx)
+    is_plpgsql = lang == "plpgsql"
+    is_unsafe_language = (
+        is_two_string_as or (lang is not None and lang not in ("sql", "plpgsql"))
+    )
+    return (is_plpgsql, is_unsafe_language, has_set_sp_attr, attr_has_spine,
+            attr_schemas, as_body_sql, open_atomic_idx, return_expr_idx)
 
 
 def _scan_dynamic_execute(
@@ -3125,8 +3176,15 @@ def _scan_token_stmts(
         if atomic_states:
             if stmt[0] == ("IDENT", "end"):
                 body_state, is_pinned, unqual_flag = atomic_states.pop()
-                if unqual_flag[0] and _stmt_sets_spine_search_path_attr(stmt[1:]):
+                sets_spine, _, attr_schemas = _stmt_search_path_attr_info(
+                    stmt[1:], current_spine=state.spine_on_path
+                )
+                if attr_schemas:
+                    state.may_active_schemas.update(attr_schemas)
+                if unqual_flag[0] and sets_spine:
                     count += 1
+                if unqual_flag[0] and attr_schemas:
+                    state.guard_schemas.update(attr_schemas)
                 if body_state.routine_unqual_guard or unqual_flag[0]:
                     state.routine_unqual_guard = True
                 if not is_pinned and (
@@ -3459,23 +3517,27 @@ def _scan_token_stmts(
 
         if first == ("IDENT", "do"):
             body = _extract_do_body(stmt)
-            if body is not None:
-                body_tokens = _sql_tokens(body)
-                has_early_exit = any(
-                    tok in (("IDENT", "exception"), ("IDENT", "return"))
-                    for tok in body_tokens
-                )
-                started_tx = not state.in_tx
-                if started_tx:
-                    state.begin()
-                count += _scan_token_stmts(
-                    _split_statements(body_tokens), state,
-                    in_do=True, implicit_tx=started_tx,
-                    allow_clear=can_clear and not has_early_exit,
-                    depth=depth + 1,
-                )
-                if started_tx:
-                    state.commit()
+            if body is None:
+                if any(t == ("IDENT", "language") for t in stmt[1:]):
+                    state.set_path(True, is_local=False)
+                    count += 1
+                continue
+            body_tokens = _sql_tokens(body)
+            has_early_exit = any(
+                tok in (("IDENT", "exception"), ("IDENT", "return"))
+                for tok in body_tokens
+            )
+            started_tx = not state.in_tx
+            if started_tx:
+                state.begin()
+            count += _scan_token_stmts(
+                _split_statements(body_tokens), state,
+                in_do=True, implicit_tx=started_tx,
+                allow_clear=can_clear and not has_early_exit,
+                depth=depth + 1,
+            )
+            if started_tx:
+                state.commit()
             continue
 
         if in_do and first == ("IDENT", "execute"):
@@ -3559,10 +3621,17 @@ def _scan_token_stmts(
                             True, is_local=False, allow_clear=False,
                             schemas=schemas,
                         )
-                (is_plpgsql, has_set_sp_attr, attr_has_spine,
-                 as_body_sql, open_atomic_idx, return_expr_idx) = (
-                    _extract_routine_details(stmt)
+                (is_plpgsql, is_unsafe_language, has_set_sp_attr,
+                 attr_has_spine, attr_schemas, as_body_sql,
+                 open_atomic_idx, return_expr_idx) = (
+                    _extract_routine_details(stmt, current_spine=spine_on_path)
                 )
+                if attr_schemas:
+                    state.may_active_schemas.update(attr_schemas)
+                if is_unsafe_language:
+                    state.set_path(True, is_local=False)
+                    count += 1
+                    continue
                 body_state = (
                     state.fork_for_routine(attr_has_spine=attr_has_spine)
                     if has_set_sp_attr else state
@@ -3671,9 +3740,22 @@ def _scan_token_stmts(
                             count += 1
                         elif stmt[idx + 2][0] in ("IDENT", "QIDENT"):
                             state.guard_schemas.add(stmt[idx + 2][1])
-                    elif (state.routine_unqual_guard
-                          and _stmt_sets_spine_search_path_attr(stmt[idx:])):
-                        count += 1
+                    else:
+                        sets_spine, resets_sp, attr_schemas = (
+                            _stmt_search_path_attr_info(
+                                stmt[idx:], current_spine=spine_on_path
+                            )
+                        )
+                        if attr_schemas:
+                            state.may_active_schemas.update(attr_schemas)
+                            if state.routine_unqual_guard:
+                                state.guard_schemas.update(attr_schemas)
+                        if state.routine_unqual_guard and sets_spine:
+                            count += 1
+                        if state.routine_unqual_guard and resets_sp:
+                            state.unpinned_routine_unqual_guard = True
+                            if spine_on_path:
+                                count += 1
             elif (len(stmt) >= 6 and stmt[1] == ("IDENT", "schema")
                   and stmt[2][0] in ("IDENT", "QIDENT")
                   and stmt[3] == ("IDENT", "rename")
@@ -4533,6 +4615,60 @@ class TheRestatedGuard(unittest.TestCase):
              "SET search_path = spine; "
              "CREATE VIEW _v AS SELECT set_config('search_path', 'public', false); "
              "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body),
+            # PR #2194 Side-Kick R1 witnesses (F1: V2_1/V2_2, F2: V2_4/V2_5, F3: V2_10)
+            ("v2_r1_f1_v2_1_format_alter_table_add_column_default_pct_i_l",
+             "CREATE TEMP TABLE v2_t_fmt (id int); INSERT INTO v2_t_fmt VALUES (1); "
+             "DO $$ DECLARE fn text := substr('Xset_config', 2); "
+             "k text := substr('Xsearch_path', 2); v text := substr('Xspine', 2); "
+             "BEGIN EXECUTE format("
+             "'ALTER TABLE v2_t_fmt ADD COLUMN z text DEFAULT pg_catalog.%I(%L, %L, false)', "
+             "fn, k, v); END $$; "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body),
+            ("v2_r1_f1_v2_2_format_alter_table_add_constraint_check_pct_i_l",
+             "CREATE TEMP TABLE v2_t_chk (id int); INSERT INTO v2_t_chk VALUES (1); "
+             "DO $$ DECLARE fn text := substr('Xset_config', 2); "
+             "k text := substr('Xsearch_path', 2); v text := substr('Xspine', 2); "
+             "BEGIN EXECUTE format("
+             "'ALTER TABLE v2_t_chk ADD CONSTRAINT c1 CHECK (pg_catalog.%I(%L, %L, false) IS NOT NULL)', "
+             "fn, k, v); END $$; "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body),
+            ("v2_r1_f2_v2_4_alter_function_set_search_path_from_current",
+             "CREATE FUNCTION public.v2_from_cur() RETURNS void LANGUAGE plpgsql "
+             "SET search_path = public AS $f$ BEGIN "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard() RETURNS trigger "
+             "LANGUAGE plpgsql AS $g$ BEGIN RETURN NEW; END $g$; END $f$; "
+             "SET search_path = spine; "
+             "ALTER FUNCTION public.v2_from_cur() SET search_path FROM CURRENT; "
+             "RESET search_path; SELECT public.v2_from_cur();"),
+            ("v2_r1_f2_v2_5_alter_function_reset_search_path",
+             "CREATE FUNCTION public.v2_reset_sp() RETURNS void LANGUAGE plpgsql "
+             "SET search_path = public AS $f$ BEGIN "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard() RETURNS trigger "
+             "LANGUAGE plpgsql AS $g$ BEGIN RETURN NEW; END $g$; END $f$; "
+             "ALTER FUNCTION public.v2_reset_sp() RESET search_path; "
+             "SET search_path = spine; SELECT public.v2_reset_sp();"),
+            ("v2_r1_f2_v2_5b_alter_routine_reset_all_while_spine_active",
+             "CREATE FUNCTION public.v2_reset_all() RETURNS void LANGUAGE plpgsql "
+             "SET search_path = public AS $f$ BEGIN "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard() RETURNS trigger "
+             "LANGUAGE plpgsql AS $g$ BEGIN RETURN NEW; END $g$; END $f$; "
+             "SET search_path = spine; "
+             "ALTER ROUTINE public.v2_reset_all() RESET ALL; "
+             "SELECT public.v2_reset_all();"),
+            ("v2_r1_f2_routine_set_search_path_non_spine_then_alter_schema_rename",
+             "CREATE FUNCTION public.v2_ren() RETURNS void LANGUAGE plpgsql "
+             "SET search_path = spine_stage AS $f$ BEGIN "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard() RETURNS trigger "
+             "LANGUAGE plpgsql AS $g$ BEGIN RETURN NEW; END $g$; END $f$; "
+             "ALTER SCHEMA spine_stage RENAME TO spine;"),
+            ("v2_r1_f3_v2_10_language_internal_set_config_alias",
+             "CREATE FUNCTION pg_temp.v2_sc(text, text, bool) RETURNS text "
+             "LANGUAGE internal STRICT AS 'set_config_by_name'; "
+             "SELECT pg_temp.v2_sc('search_path', 'spine', false); "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body),
+            ("v2_r1_f3_language_c_two_string_as_fails_closed",
+             "CREATE FUNCTION pg_temp.v2_c() RETURNS void "
+             "LANGUAGE c AS '$libdir/example', 'sym';"),
         ]
         for label, sql in positives:
             with self.subTest(case=label):
@@ -4909,6 +5045,42 @@ class TheRestatedGuard(unittest.TestCase):
              "ALTER TABLE _t ADD CONSTRAINT ck "
              "CHECK (set_config('search_path', 'spine', false) IS NOT NULL) NOT VALID;\n"
              "ALTER TABLE _t VALIDATE CONSTRAINT ck;\n"
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body),
+            ("v2_r1_f1_v2_1_format_alter_table_add_col",
+             "CREATE TEMP TABLE v2_t_fmt (id int); INSERT INTO v2_t_fmt VALUES (1);\n"
+             "DO $$ DECLARE fn text := substr('Xset_config', 2); "
+             "k text := substr('Xsearch_path', 2); v text := substr('Xspine', 2); "
+             "BEGIN EXECUTE format("
+             "'ALTER TABLE v2_t_fmt ADD COLUMN z text DEFAULT pg_catalog.%I(%L, %L, false)', "
+             "fn, k, v); END $$;\n"
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body),
+            ("v2_r1_f1_v2_2_format_alter_table_add_chk",
+             "CREATE TEMP TABLE v2_t_chk (id int); INSERT INTO v2_t_chk VALUES (1);\n"
+             "DO $$ DECLARE fn text := substr('Xset_config', 2); "
+             "k text := substr('Xsearch_path', 2); v text := substr('Xspine', 2); "
+             "BEGIN EXECUTE format("
+             "'ALTER TABLE v2_t_chk ADD CONSTRAINT c1 CHECK (pg_catalog.%I(%L, %L, false) IS NOT NULL)', "
+             "fn, k, v); END $$;\n"
+             "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body),
+            ("v2_r1_f2_v2_4_set_search_path_from_current",
+             "CREATE FUNCTION public.v2_from_cur() RETURNS void LANGUAGE plpgsql "
+             "SET search_path = public AS $f$ BEGIN "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard() RETURNS trigger "
+             "LANGUAGE plpgsql AS $g$ BEGIN RETURN NEW; END $g$; END $f$;\n"
+             "SET search_path = spine;\n"
+             "ALTER FUNCTION public.v2_from_cur() SET search_path FROM CURRENT;\n"
+             "RESET search_path; SELECT public.v2_from_cur();\n"),
+            ("v2_r1_f2_v2_5_reset_search_path",
+             "CREATE FUNCTION public.v2_reset_sp() RETURNS void LANGUAGE plpgsql "
+             "SET search_path = public AS $f$ BEGIN "
+             "CREATE OR REPLACE FUNCTION eh_episode_guard() RETURNS trigger "
+             "LANGUAGE plpgsql AS $g$ BEGIN RETURN NEW; END $g$; END $f$;\n"
+             "ALTER FUNCTION public.v2_reset_sp() RESET search_path;\n"
+             "SET search_path = spine; SELECT public.v2_reset_sp();\n"),
+            ("v2_r1_f3_v2_10_language_internal",
+             "CREATE FUNCTION pg_temp.v2_sc(text, text, bool) RETURNS text "
+             "LANGUAGE internal STRICT AS 'set_config_by_name';\n"
+             "SELECT pg_temp.v2_sc('search_path', 'spine', false);\n"
              "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body),
         ]
         for label, sql in attacks:
