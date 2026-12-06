@@ -1,0 +1,4068 @@
+# Machine-readable field-purpose manifest (3_Engineering.md §7).
+#
+# Promise kept: "We know only what helping requires"
+# Every base-table column across `spine` and `intake_meta` must declare:
+#   - purpose: concrete domain reason why helping requires this column
+#   - data_class: structural | condition | campus_staff | member_contact | member_content | audit_proof
+#   - retention_basis: permanent_proof | case_lifecycle | ephemeral_operational |
+#                      campus_configuration | member_record_redacted_on_deletion
+#
+# Enforced 100% bijectively by packages/spine/tests/test_field_purpose_manifest.py
+# against both db/migrations/*.sql (zero-DB) and live PostgreSQL information_schema.
+
+# ── intake_meta.content_keys ─────────────────────────────────────────
+[intake_meta.content_keys.tenant_id]
+purpose = "Campus tenant boundary for FORCE-RLS isolation of burst-throttle keys."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[intake_meta.content_keys.source_channel]
+purpose = "Intake channel name scoping duplicate-report burst detection."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[intake_meta.content_keys.content_key]
+purpose = "HMAC-SHA256 digest of normalized report text used to throttle burst duplicates without storing plaintext."
+data_class = "member_content"
+retention_basis = "ephemeral_operational"
+
+[intake_meta.content_keys.seen_count]
+purpose = "Number of matching submissions observed in the active burst window to trigger overflow deferral."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[intake_meta.content_keys.first_seen_at]
+purpose = "Timestamp when this content key first appeared in the current burst window."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[intake_meta.content_keys.expires_at]
+purpose = "Expiry timestamp after which the short-lived burst-throttle key is purged."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+# ── intake_meta.report_meta ─────────────────────────────────────────
+[intake_meta.report_meta.report_id]
+purpose = "Foreign key linking short-lived intake device metadata to its parent report."
+data_class = "structural"
+retention_basis = "member_record_redacted_on_deletion"
+
+[intake_meta.report_meta.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on intake metadata."
+data_class = "structural"
+retention_basis = "member_record_redacted_on_deletion"
+
+[intake_meta.report_meta.device_meta]
+purpose = "Short-lived client and network metadata retained briefly for abuse and spam triage, never stored in proof."
+data_class = "member_content"
+retention_basis = "member_record_redacted_on_deletion"
+
+[intake_meta.report_meta.expires_at]
+purpose = "Short retention deadline after which device metadata must be purged."
+data_class = "structural"
+retention_basis = "member_record_redacted_on_deletion"
+
+[intake_meta.report_meta.created_at]
+purpose = "Timestamp when the intake device metadata row was captured."
+data_class = "structural"
+retention_basis = "member_record_redacted_on_deletion"
+
+# ── spine.ai_model_prices ─────────────────────────────────────────
+[spine.ai_model_prices.price_id]
+purpose = "Surrogate primary key identifying a ratified AI model pricing row."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.ai_model_prices.provider]
+purpose = "AI provider identifier whose token pricing is recorded for spend-ceiling accounting."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.ai_model_prices.model_id]
+purpose = "Model identifier whose token rates are governed by this pricing row."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.ai_model_prices.usd_per_mtok_in]
+purpose = "Ratified input price in USD per million tokens used to meter model spend against the ceiling."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.ai_model_prices.usd_per_mtok_cached_in]
+purpose = "Ratified cached-input price in USD per million tokens for accurate spend metering."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.ai_model_prices.usd_per_mtok_out]
+purpose = "Ratified output price in USD per million tokens used to meter model spend."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.ai_model_prices.authority]
+purpose = "Ratification tier distinguishing founder-ratified prices from unratified build candidates."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.ai_model_prices.cite]
+purpose = "Citation pointing to the ruling or published pricing sheet that authorized this rate."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.ai_model_prices.ratified_at]
+purpose = "Date on which this model price row was ratified for spend accounting."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.ai_model_prices.source]
+purpose = "Reference naming the vendor pricing source from which these token rates were recorded."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+# ── spine.ai_model_routing ─────────────────────────────────────────
+[spine.ai_model_routing.routing_id]
+purpose = "Surrogate primary key identifying a ratified per-step AI model routing row."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.ai_model_routing.step]
+purpose = "Pipeline step name (or NULL wildcard) governed by this model routing entry."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.ai_model_routing.rank]
+purpose = "Fallback preference rank ordering candidate models for a pipeline step."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.ai_model_routing.provider]
+purpose = "AI provider key selected by the router for this pipeline step."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.ai_model_routing.model_id]
+purpose = "Model identifier selected for this pipeline step."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.ai_model_routing.model_version]
+purpose = "Pinned model version string paired with model_id for reproducible AI routing."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.ai_model_routing.authority]
+purpose = "Ratification tier ensuring only founder-ratified model routes run in production."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.ai_model_routing.cite]
+purpose = "Citation to the decision or ruling authorizing this model route."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.ai_model_routing.ratified_at]
+purpose = "Date on which this model routing entry was ratified."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.ai_model_routing.note]
+purpose = "Short governance note explaining why this route or fallback rank was chosen."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+# ── spine.ai_prose ─────────────────────────────────────────
+[spine.ai_prose.run_id]
+purpose = "Primary key linking shreddable model paraphrase prose to its parent AI run."
+data_class = "structural"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.ai_prose.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on shreddable AI prose."
+data_class = "structural"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.ai_prose.card_id]
+purpose = "Card identifier tying the AI paraphrase to its case for retention and deletion."
+data_class = "structural"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.ai_prose.person_ref]
+purpose = "Optional member reference allowing cryptographic shredding or deletion by person."
+data_class = "member_contact"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.ai_prose.prose]
+purpose = "Model-generated paraphrase JSON kept in a mutable table so retention shredding can erase it while ai_runs proof stays."
+data_class = "member_content"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.ai_prose.created_at]
+purpose = "Timestamp when the shreddable AI prose row was recorded."
+data_class = "structural"
+retention_basis = "member_record_redacted_on_deletion"
+
+# ── spine.ai_runs ─────────────────────────────────────────
+[spine.ai_runs.run_id]
+purpose = "Unique identifier for one AI pipeline invocation sealed for auditability."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.ai_runs.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on AI run records."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.ai_runs.card_id]
+purpose = "Card identifier linking this AI run to the physical-world condition being triaged."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.ai_runs.step]
+purpose = "Pipeline stage name identifying which understanding or synthesis step ran."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.ai_runs.model_id]
+purpose = "Configured model identifier requested for this AI invocation."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+[spine.ai_runs.model_version]
+purpose = "Configured model version string pinned at invocation time."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+[spine.ai_runs.prompt_hash]
+purpose = "SHA-256 commitment to the rendered prompt proving which instructions produced the output."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+[spine.ai_runs.input_refs]
+purpose = "Structured references to the inputs passed to the model without duplicating raw member text."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+[spine.ai_runs.output]
+purpose = "Structured classification and reasoning output returned by the model (shreddable prose lives in ai_prose)."
+data_class = "condition"
+retention_basis = "case_lifecycle"
+
+[spine.ai_runs.confidence]
+purpose = "Model-reported confidence score used to gate human review and triage priority."
+data_class = "condition"
+retention_basis = "case_lifecycle"
+
+[spine.ai_runs.tokens_in]
+purpose = "Input token count metered for spend-ceiling enforcement and operational diagnostics."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.ai_runs.tokens_out]
+purpose = "Output token count metered for spend-ceiling enforcement and operational diagnostics."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.ai_runs.latency_ms]
+purpose = "Measured model call duration in milliseconds for reliability monitoring."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.ai_runs.source_refs]
+purpose = "References to grounding evidence cited by the model output."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+[spine.ai_runs.created_at]
+purpose = "Timestamp when the AI run completed and was recorded."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.ai_runs.provider]
+purpose = "Router provider key recorded beside model_id to prove which provider served the call."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+[spine.ai_runs.model_served]
+purpose = "Model identifier echoed back by the provider response to detect silent model substitution."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+[spine.ai_runs.tokens_estimated]
+purpose = "Boolean flag marking whether token counts were conservatively estimated when provider usage was absent."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+# ── spine.anchor_supersessions ─────────────────────────────────────────
+[spine.anchor_supersessions.supersession_id]
+purpose = "Primary key identifying an external timestamp-anchor supersession record."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.anchor_supersessions.tenant_id]
+purpose = "Campus tenant boundary isolating anchor supersession proofs."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.anchor_supersessions.orphaned_ref]
+purpose = "Reference to the prior external anchor whose chain was superseded."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.anchor_supersessions.superseded_by]
+purpose = "Checkpoint identifier that supersedes the orphaned anchor reference."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.anchor_supersessions.declared_gap]
+purpose = "Explicit timestamp range documenting any declared gap between external anchors."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.anchor_supersessions.created_at]
+purpose = "Timestamp when the anchor supersession record was sealed."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+# ── spine.appeal_clocks ─────────────────────────────────────────
+[spine.appeal_clocks.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on appeal escalation clocks."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.appeal_clocks.appeal_id]
+purpose = "Appeal identifier whose unanswered-appeal escalation deadline is tracked."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.appeal_clocks.started_at]
+purpose = "Timestamp when the appeal clock began ticking toward escalation."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.appeal_clocks.escalated_at]
+purpose = "Timestamp when an unanswered appeal crossed its clock and triggered escalation."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+[spine.appeal_clocks.clock_minutes]
+purpose = "Ratified escalation window in minutes frozen from policy when the clock started."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+[spine.appeal_clocks.clock_version]
+purpose = "Policy version of the appeal escalation clock captured for auditability."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+# ── spine.appeals ─────────────────────────────────────────
+[spine.appeals.appeal_id]
+purpose = "Permanent primary key identifying a member or reporter appeal."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.appeals.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on appeals."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.appeals.card_id]
+purpose = "Optional card identifier when an appeal challenges a specific condition or handling."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.appeals.opened_by]
+purpose = "Reference to the person who opened the appeal so they can receive the answer."
+data_class = "member_contact"
+retention_basis = "permanent_proof"
+
+[spine.appeals.concerns]
+purpose = "Structured statement of what the appellant contests so a named human can review it."
+data_class = "member_content"
+retention_basis = "permanent_proof"
+
+[spine.appeals.state]
+purpose = "Lifecycle state tracking whether the appeal is open, routed, or answered."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.appeals.routed_to]
+purpose = "Named campus staff seat responsible for answering the appeal."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.appeals.answer_class]
+purpose = "Closed classification of the appeal verdict delivered to the appellant."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.appeals.answered_by]
+purpose = "Named human who issued the appeal answer for permanent accountability."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.appeals.created_at]
+purpose = "Timestamp when the appeal was opened and permanently preserved."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+# ── spine.approval_tokens ─────────────────────────────────────────
+[spine.approval_tokens.token_id]
+purpose = "Primary key identifying a cryptographic authorization token minted from an approval."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.approval_tokens.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on approval tokens."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.approval_tokens.approval_id]
+purpose = "Foreign key to the human approval that authorized this token."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.approval_tokens.kind]
+purpose = "Action class that this approval token is permitted to authorize."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.approval_tokens.digest]
+purpose = "Cryptographic digest binding the token to the exact approved payload and audience."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.approval_tokens.policy]
+purpose = "Snapshot of policy parameters in force when the approval token was minted."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.approval_tokens.revoked_at]
+purpose = "Timestamp when the token was revoked before use, blocking downstream execution."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.approval_tokens.created_at]
+purpose = "Timestamp when the approval token was minted."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+# ── spine.approvals ─────────────────────────────────────────
+[spine.approvals.approval_id]
+purpose = "Primary key identifying a human approval act in the permanent record."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.approvals.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on human approvals."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.approvals.card_id]
+purpose = "Card identifier for the condition whose action this human approved."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.approvals.approver_ref]
+purpose = "Named campus staff seat who signed the approval for accountability."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.approvals.reason]
+purpose = "Visible human-written rationale explaining why this action was approved."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.approvals.approved_at]
+purpose = "Timestamp when the approver ratified the action."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.approvals.rendering_hash]
+purpose = "Cryptographic hash of the rendered notice or packet exactly as shown to the approver."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.approvals.artifact]
+purpose = "Structured approval artifact capturing what the human reviewed and authorized."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.approvals.snapshot_digest]
+purpose = "Digest binding the approval to the specific impact snapshot and recipient set."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+# ── spine.assertion_ratifications ─────────────────────────────────────────
+[spine.assertion_ratifications.ratification_id]
+purpose = "Primary key identifying a sealed human ratification of epistemic assertions."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.assertion_ratifications.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on assertion ratifications."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.assertion_ratifications.approval_id]
+purpose = "Approval identifier under which these assertions were ratified."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.assertion_ratifications.assertion_refs]
+purpose = "JSON list of claim or graph assertion identifiers explicitly ratified by the human."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.assertion_ratifications.ratified_by]
+purpose = "Named campus staff seat who took responsibility for the ratified assertions."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.assertion_ratifications.sealed_at]
+purpose = "Timestamp when the assertion ratification was sealed."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+# ── spine.assignment_states ─────────────────────────────────────────
+[spine.assignment_states.assignment_id]
+purpose = "Primary key identifying the card's current assignment state record."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.assignment_states.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on card assignments."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.assignment_states.card_id]
+purpose = "Card identifier whose operational ownership assignment is tracked."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.assignment_states.state]
+purpose = "Assignment sub-machine state (unassigned, assigned, assignee_acknowledged)."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.assignment_states.assignee_ref]
+purpose = "Duty seat currently assigned to handle the card within live card context."
+data_class = "campus_staff"
+retention_basis = "case_lifecycle"
+
+[spine.assignment_states.ack_deadline]
+purpose = "Deadline by which the assigned duty seat must acknowledge before escalation."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.assignment_states.mirrored_from_cmms]
+purpose = "Flag indicating whether assignment state was mirrored from the campus CMMS."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.assignment_states.updated_at]
+purpose = "Timestamp of the latest assignment state transition."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.assignment_states.assigned_by]
+purpose = "Named dispatcher who assigned the card, held for per-card accountability."
+data_class = "campus_staff"
+retention_basis = "case_lifecycle"
+
+[spine.assignment_states.assigned_at]
+purpose = "Timestamp when the dispatcher assigned the card to the duty seat."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.assignment_states.acknowledged_at]
+purpose = "Timestamp when the assigned seat acknowledged ownership of the card."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.assignment_states.escalated_at]
+purpose = "Timestamp when an unacknowledged assignment was escalated."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.assignment_states.acknowledged_by]
+purpose = "Named operator seat that recorded acknowledgement of the assignment."
+data_class = "campus_staff"
+retention_basis = "case_lifecycle"
+
+# ── spine.audiences ─────────────────────────────────────────
+[spine.audiences.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on card audiences."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.audiences.card_id]
+purpose = "Card identifier whose affected-people audience partition is tracked."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.audiences.audience_idx]
+purpose = "Ordinal index distinguishing multiple audiences served under one card."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.audiences.status]
+purpose = "Audience lifecycle status tracking whether people still need protection or were discharged."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.audiences.discharge_reason]
+purpose = "Visible human-stated reason justifying why this audience was discharged without notice."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+[spine.audiences.discharged_by]
+purpose = "Named campus staff seat who discharged this audience."
+data_class = "campus_staff"
+retention_basis = "case_lifecycle"
+
+[spine.audiences.created_at]
+purpose = "Timestamp when this audience record was opened."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+# ── spine.card_merkle ─────────────────────────────────────────
+[spine.card_merkle.tenant_id]
+purpose = "Campus tenant boundary isolating per-card Merkle leaves."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.card_merkle.card_id]
+purpose = "Card identifier grouping Merkle leaves into one per-card proof tree."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.card_merkle.event_id]
+purpose = "Event identifier whose sealed row is committed by this Merkle leaf."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.card_merkle.leaf_hash]
+purpose = "Cryptographic leaf hash enabling independent per-card inclusion proofs."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+# ── spine.cards ─────────────────────────────────────────
+[spine.cards.card_id]
+purpose = "Primary key identifying one physical-world condition card from intake through closure."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.cards.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on condition cards."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.cards.base]
+purpose = "Base lifecycle state tracking triage, verification, and terminal status of the card."
+data_class = "condition"
+retention_basis = "case_lifecycle"
+
+[spine.cards.resolve]
+purpose = "Resolve-track state tracking repair ownership, work order progress, and verification."
+data_class = "condition"
+retention_basis = "case_lifecycle"
+
+[spine.cards.protect]
+purpose = "Protect-track state tracking whether affected people have been warned and protected."
+data_class = "condition"
+retention_basis = "case_lifecycle"
+
+[spine.cards.overlay]
+purpose = "Overlay state capturing special holds, elevation, or conflict-of-interest handling."
+data_class = "condition"
+retention_basis = "case_lifecycle"
+
+[spine.cards.prior_terminal]
+purpose = "Previous terminal base state preserved when a card is reopened after a negative ride-back."
+data_class = "condition"
+retention_basis = "case_lifecycle"
+
+[spine.cards.stale_pending]
+purpose = "Flag marking a card whose acknowledgment or response clock has gone stale."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.cards.created_at]
+purpose = "Timestamp when the condition card was created."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.cards.implicated_refs]
+purpose = "Duty seats presumptively implicated on an elevated card so conflict-of-interest queues hide it from them."
+data_class = "campus_staff"
+retention_basis = "case_lifecycle"
+
+# ── spine.chain_state ─────────────────────────────────────────
+[spine.chain_state.tenant_id]
+purpose = "Primary key identifying the campus tenant whose tamper-evident event chain head is tracked."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.chain_state.head_seq]
+purpose = "Highest committed sequence number in the tenant's append-only event hash chain."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.chain_state.head_hash]
+purpose = "Hash of the latest sealed event linking the next event into the tamper-evident chain."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+# ── spine.channel_suppressions ─────────────────────────────────────────
+[spine.channel_suppressions.suppression_id]
+purpose = "Primary key identifying an endpoint-level channel opt-out or hard-bounce suppression."
+data_class = "structural"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.channel_suppressions.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on channel suppressions."
+data_class = "structural"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.channel_suppressions.channel]
+purpose = "Delivery channel (sms or email) on which the endpoint must not be contacted."
+data_class = "member_contact"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.channel_suppressions.endpoint]
+purpose = "Contact endpoint suppressed by carrier STOP or hard bounce even before member lookup."
+data_class = "member_contact"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.channel_suppressions.suppressed]
+purpose = "Boolean stating whether delivery to this endpoint is currently suppressed or restored."
+data_class = "member_contact"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.channel_suppressions.source]
+purpose = "Provenance naming the webhook, carrier STOP, or operator act that recorded the suppression."
+data_class = "audit_proof"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.channel_suppressions.as_of]
+purpose = "Source timestamp declaring when this suppression status took effect."
+data_class = "structural"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.channel_suppressions.superseded_at]
+purpose = "Timestamp when a newer suppression row superseded this historical belief."
+data_class = "structural"
+retention_basis = "member_record_redacted_on_deletion"
+
+# ── spine.checkpoints ─────────────────────────────────────────
+[spine.checkpoints.checkpoint_id]
+purpose = "Primary key identifying a periodic Merkle root checkpoint over the event chain."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.checkpoints.tenant_id]
+purpose = "Campus tenant boundary isolating event chain checkpoints."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.checkpoints.seq_from]
+purpose = "First event sequence number covered by this Merkle checkpoint."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.checkpoints.seq_to]
+purpose = "Last event sequence number covered by this Merkle checkpoint."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.checkpoints.root_hash]
+purpose = "Cryptographic Merkle root committing to all sealed events in the checkpoint range."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.checkpoints.issued_at]
+purpose = "Timestamp when this checkpoint was computed and sealed."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.checkpoints.institution_push_ref]
+purpose = "Reference receipt proving the checkpoint root was pushed to the institution's independent store."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.checkpoints.tsa1_ref]
+purpose = "First independent timestamp-authority receipt anchoring the checkpoint root."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.checkpoints.tsa2_ref]
+purpose = "Second independent timestamp-authority receipt providing redundant external anchoring."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+# ── spine.coherence_tasks ─────────────────────────────────────────
+[spine.coherence_tasks.task_id]
+purpose = "Primary key identifying a human review task for conflicting notices to the same recipient."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.coherence_tasks.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on coherence tasks."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.coherence_tasks.recipient_ref]
+purpose = "Affected member reference who would otherwise receive contradictory guidance."
+data_class = "member_contact"
+retention_basis = "case_lifecycle"
+
+[spine.coherence_tasks.conflicting_notice_refs]
+purpose = "JSON array of notice identifiers carrying conflicting instructions for this recipient."
+data_class = "condition"
+retention_basis = "case_lifecycle"
+
+[spine.coherence_tasks.involves_harm_correction]
+purpose = "Flag elevating priority when one of the conflicting notices is a harm correction."
+data_class = "condition"
+retention_basis = "case_lifecycle"
+
+[spine.coherence_tasks.opened_at]
+purpose = "Timestamp when the notice coherence conflict was detected."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.coherence_tasks.resolved_at]
+purpose = "Timestamp when a human resolved the conflicting guidance."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+# ── spine.declared_dependencies ─────────────────────────────────────────
+[spine.declared_dependencies.dep_id]
+purpose = "Primary key identifying a member's self-declared reliance on a campus place, asset, or route."
+data_class = "structural"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.declared_dependencies.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on declared dependencies."
+data_class = "structural"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.declared_dependencies.member_ref]
+purpose = "Member reference holding this standing dependency declaration."
+data_class = "member_contact"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.declared_dependencies.target_ref]
+purpose = "Campus graph entity identifier the member depends on (never a medical diagnosis)."
+data_class = "condition"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.declared_dependencies.relation]
+purpose = "Minimal dependency relation linking the member to the campus entity for impact expansion."
+data_class = "condition"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.declared_dependencies.placed_at]
+purpose = "Timestamp when the member placed the dependency declaration."
+data_class = "structural"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.declared_dependencies.revoked_at]
+purpose = "Timestamp when the member withdrew the dependency declaration."
+data_class = "structural"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.declared_dependencies.target_kind]
+purpose = "Entity class (asset, route, space, or service) scoping how impact expansion matches the target."
+data_class = "condition"
+retention_basis = "member_record_redacted_on_deletion"
+
+# ── spine.dek_registry ─────────────────────────────────────────
+[spine.dek_registry.dek_id]
+purpose = "Primary key identifying a per-person data encryption key envelope for crypto-shredding."
+data_class = "structural"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.dek_registry.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on key envelopes."
+data_class = "structural"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.dek_registry.person_ref]
+purpose = "Member reference whose shreddable content is protected by this data encryption key."
+data_class = "member_contact"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.dek_registry.data_class]
+purpose = "Retention data class governed by this key envelope."
+data_class = "audit_proof"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.dek_registry.card_id]
+purpose = "Optional card scope narrowing key shredding to one case when applicable."
+data_class = "structural"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.dek_registry.wrapped_dek]
+purpose = "KMS-wrapped data encryption key material destroyed on retention expiry to shred content."
+data_class = "audit_proof"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.dek_registry.salt_commitment]
+purpose = "Cryptographic commitment to the per-person pseudonymization salt for proof verification."
+data_class = "audit_proof"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.dek_registry.hold_scoped_rewrap]
+purpose = "Flag marking whether the key was rewrapped under a scoped legal hold."
+data_class = "audit_proof"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.dek_registry.created_at]
+purpose = "Timestamp when the key envelope was minted."
+data_class = "structural"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.dek_registry.shredded_at]
+purpose = "Timestamp when key destruction completed, proving the encrypted content is unrecoverable."
+data_class = "audit_proof"
+retention_basis = "member_record_redacted_on_deletion"
+
+# ── spine.delivery_projections ─────────────────────────────────────────
+[spine.delivery_projections.delivery_id]
+purpose = "Primary key identifying one per-person per-channel notice delivery record."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.delivery_projections.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on notice deliveries."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.delivery_projections.notice_id]
+purpose = "Notice identifier whose message is being delivered to this recipient."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.delivery_projections.recipient_ref]
+purpose = "Affected member reference owed this notice."
+data_class = "member_contact"
+retention_basis = "permanent_proof"
+
+[spine.delivery_projections.channel]
+purpose = "Delivery channel (sms, email, in_app, push, voice) used for this delivery row."
+data_class = "member_contact"
+retention_basis = "permanent_proof"
+
+[spine.delivery_projections.state]
+purpose = "Honest delivery state tracking pre-wire queueing, gateway accept, carrier delivery, or first-party read."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.delivery_projections.receipt_ref]
+purpose = "Provider message or webhook receipt identifier proving gateway hand-off."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.delivery_projections.updated_at]
+purpose = "Timestamp of the most recent delivery state transition."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.delivery_projections.endpoint]
+purpose = "Contact endpoint attempted on this channel so retries and suppression checks target the exact address."
+data_class = "member_contact"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.delivery_projections.detail]
+purpose = "Diagnostic failure or provider detail explaining delivery refusal or ambiguity."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+[spine.delivery_projections.attempt_count]
+purpose = "Count of wire dispatch attempts made for this notice delivery."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.delivery_projections.created_at]
+purpose = "Timestamp when the delivery projection row was created for dispatch."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.delivery_projections.page_token]
+purpose = "Unguessable capability token giving the member a direct link to read their notice without login."
+data_class = "member_contact"
+retention_basis = "case_lifecycle"
+
+[spine.delivery_projections.first_fetched_at]
+purpose = "Timestamp when the member's notice link was first fetched (never claiming eyes read it)."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.delivery_projections.fetch_count]
+purpose = "Count of fetches against the notice page link for honest reach diagnostics."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.delivery_projections.deferred_until]
+purpose = "Quiet-hours deferral timestamp delaying non-urgent delivery until campus waking hours."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.delivery_projections.accepted_at]
+purpose = "Immutable timestamp when the delivery gateway accepted the message, anchoring timeout clocks."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+# ── spine.derivation_rules ─────────────────────────────────────────
+[spine.derivation_rules.tenant_id]
+purpose = "Campus tenant boundary scoping ratified graph derivation rules."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.derivation_rules.rule_id]
+purpose = "Identifier of a founder-ratified derivation rule required before any derived_fact enters the graph."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.derivation_rules.description]
+purpose = "Human-readable definition of what the ratified derivation rule is allowed to infer."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.derivation_rules.ratified_by]
+purpose = "Named authority who ratified this graph derivation rule."
+data_class = "campus_staff"
+retention_basis = "campus_configuration"
+
+[spine.derivation_rules.ratified_at]
+purpose = "Date on which this graph derivation rule was ratified."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+# ── spine.emergency_handoff_artifacts ─────────────────────────────────────────
+[spine.emergency_handoff_artifacts.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on emergency handoff artifacts."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.emergency_handoff_artifacts.artifact_id]
+purpose = "Primary key identifying one ratified emergency handoff contact-ladder artifact."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.emergency_handoff_artifacts.request_id]
+purpose = "Idempotency request identifier binding artifact ratification to its originating request."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.emergency_handoff_artifacts.request_snapshot]
+purpose = "Canonical JSON snapshot of the ratification request preserved for audit verification."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_artifacts.request_canonical_hex]
+purpose = "Hex-encoded canonical bytes of the ratification request used for exact replay checks."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_artifacts.artifact_snapshot]
+purpose = "Ratified emergency handoff ladder configuration including ordered contacts and rules."
+data_class = "campus_staff"
+retention_basis = "campus_configuration"
+
+[spine.emergency_handoff_artifacts.artifact_canonical_hex]
+purpose = "Hex-encoded canonical bytes of the artifact snapshot hashed by artifact_sha256."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_artifacts.artifact_sha256]
+purpose = "SHA-256 digest committing immutably to the ratified emergency handoff artifact."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_artifacts.ratification_proof]
+purpose = "Structured proof record binding the ratifier's act to this emergency handoff artifact."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_artifacts.revision]
+purpose = "Monotonically increasing revision number ordering artifact updates for the campus."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.emergency_handoff_artifacts.replaces_artifact_id]
+purpose = "Identifier of the prior emergency handoff artifact superseded by this revision."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.emergency_handoff_artifacts.mode]
+purpose = "Operating mode (live or shadow) governing whether the artifact drives real handoff attempts."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.emergency_handoff_artifacts.ratifier_operator_id]
+purpose = "Operator UUID of the named campus authority who ratified the artifact."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_artifacts.ratified_by]
+purpose = "Operator handle of the named campus authority who ratified the artifact."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_artifacts.owner_operator_id]
+purpose = "Operator UUID of the named human responsible for owning this handoff ladder."
+data_class = "campus_staff"
+retention_basis = "campus_configuration"
+
+[spine.emergency_handoff_artifacts.owner_handle]
+purpose = "Operator handle of the named human responsible for owning this handoff ladder."
+data_class = "campus_staff"
+retention_basis = "campus_configuration"
+
+[spine.emergency_handoff_artifacts.graph_release_ref]
+purpose = "Campus graph release identifier bound to this emergency handoff artifact."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.emergency_handoff_artifacts.settings_version]
+purpose = "Version of emergency handoff settings under which this artifact was ratified."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.emergency_handoff_artifacts.valid_from]
+purpose = "Timestamp when this ratified emergency handoff artifact becomes active."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.emergency_handoff_artifacts.expires_at]
+purpose = "Expiry timestamp forcing periodic human re-ratification of the emergency ladder."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+# ── spine.emergency_handoff_attempts ─────────────────────────────────────────
+[spine.emergency_handoff_attempts.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on emergency handoff attempts."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_attempts.attempt_id]
+purpose = "Primary key identifying one prepared or observed emergency handoff call attempt."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_attempts.episode_id]
+purpose = "Foreign key to the parent emergency handoff episode."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_attempts.contact_index]
+purpose = "Zero-based index selecting which rung of the four-contact ladder was attempted."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_attempts.expected_store_uuid]
+purpose = "Expected backend store UUID guarding against cross-store replay or drift."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_attempts.prepared_xid]
+purpose = "PostgreSQL transaction ID capturing exact commit ordering when the attempt was prepared."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_attempts.request_canonical_hex]
+purpose = "Canonical serialized outbound handoff request bytes for deterministic idempotency."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_attempts.lookup_observations]
+purpose = "JSON log of reconciliation lookup responses observed when resolving ambiguous attempts."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_attempts.observation_xid]
+purpose = "PostgreSQL transaction ID when the attempt outcome was observed and sealed."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_attempts.uncertainty_cause]
+purpose = "Recorded reason why an attempt entered reconciliation or remained uncertain."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_attempts.receipt_snapshot]
+purpose = "Provider receipt payload returned when the emergency handoff adapter responded."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_attempts.receipt_canonical_hex]
+purpose = "Canonical serialized bytes of the provider receipt hashed by receipt_sha256."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_attempts.result_provenance]
+purpose = "Provenance tagging whether the outcome came from direct reply or reconciliation lookup."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_attempts.actual_result_kind]
+purpose = "Declared adapter outcome classification distinguishing accept, refusal, and conflict."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_attempts.transition_snapshot]
+purpose = "Structured state-transition audit snapshot captured during attempt mutation."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_attempts.request_snapshot]
+purpose = "Structured outbound request payload prepared before contacting the emergency rung."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_attempts.request_sha256]
+purpose = "SHA-256 digest committing to request_snapshot before bytes leave the database."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_attempts.status]
+purpose = "Attempt status (prepared or observed) enforcing write-ahead honesty before wire calls."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_attempts.entry_at]
+purpose = "Timestamp when the worker entered the wire call under its permit."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_attempts.observed_at]
+purpose = "Timestamp when the attempt outcome was observed and recorded."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_attempts.outcome]
+purpose = "Terminal outcome (accepted, refused, or unknown) of the emergency handoff attempt."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_attempts.receipt_sha256]
+purpose = "SHA-256 digest committing to the observed provider receipt."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+# ── spine.emergency_handoff_heads ─────────────────────────────────────────
+[spine.emergency_handoff_heads.tenant_id]
+purpose = "Primary key identifying the campus whose active emergency handoff artifact head is pinned."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.emergency_handoff_heads.artifact_id]
+purpose = "Currently active ratified emergency handoff artifact identifier for this campus."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.emergency_handoff_heads.revision]
+purpose = "Revision number of the active emergency handoff artifact head."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+# ── spine.emergency_handoff_outbox ─────────────────────────────────────────
+[spine.emergency_handoff_outbox.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on emergency handoff outbox leases."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.emergency_handoff_outbox.attempt_id]
+purpose = "Primary key pairing each outbox lease with its prepared emergency handoff attempt."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.emergency_handoff_outbox.state]
+purpose = "Outbox delivery state (pending, claimed, reconcile, observed, cancelled)."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.emergency_handoff_outbox.claimant]
+purpose = "Worker identity holding the current lease to execute or reconcile this attempt."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.emergency_handoff_outbox.lease_generation]
+purpose = "Monotonic fencing counter preventing stale workers from double-calling a rung."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.emergency_handoff_outbox.lease_expires_at]
+purpose = "Lease expiry timestamp after which another worker may reclaim a stalled attempt."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.emergency_handoff_outbox.pinned_epoch]
+purpose = "Authorization epoch pinned when claiming the attempt to detect mid-flight revocation."
+data_class = "audit_proof"
+retention_basis = "ephemeral_operational"
+
+[spine.emergency_handoff_outbox.settled_generation]
+purpose = "Lease generation that settled reconciliation back to pending."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.emergency_handoff_outbox.settled_lookup_index]
+purpose = "Index of the lookup observation that settled reconciliation."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.emergency_handoff_outbox.settled_revision]
+purpose = "Episode revision observed when reconciliation settled."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.emergency_handoff_outbox.transition_snapshot]
+purpose = "Audit snapshot recording the latest outbox state transition."
+data_class = "audit_proof"
+retention_basis = "ephemeral_operational"
+
+# ── spine.emergency_handoff_permits ─────────────────────────────────────────
+[spine.emergency_handoff_permits.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on emergency handoff call permits."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_permits.permit_id]
+purpose = "Primary key identifying one time-bounded wire-entry permit for an attempt."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_permits.attempt_id]
+purpose = "Attempt identifier authorized to cross the wire under this permit."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_permits.generation]
+purpose = "Outbox lease generation matching this permit to prevent stale retries."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_permits.issued_xid]
+purpose = "PostgreSQL transaction ID when the wire-entry permit was reserved."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_permits.authorization_epoch]
+purpose = "Snapshot of active artifact, freeze, and policy epoch verified before permit issuance."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_permits.cap_version]
+purpose = "Version of the rate-cap counter checked when reserving this permit."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_permits.cap_value]
+purpose = "Numeric cap limit enforced when issuing this permit."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_permits.settings_sha256]
+purpose = "SHA-256 digest of emergency handoff settings active when the permit was issued."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_permits.transition_snapshot]
+purpose = "Audit snapshot of the permit reservation transition."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_permits.settings_version]
+purpose = "Version of emergency handoff settings governing this permit's window."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_permits.reserved_at]
+purpose = "Timestamp when the wire-entry permit was reserved."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_permits.enter_before]
+purpose = "Strict deadline (reserved_at + 10s) after which the worker must not dial the wire."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+# ── spine.emergency_handoff_revocations ─────────────────────────────────────────
+[spine.emergency_handoff_revocations.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on artifact revocations."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_revocations.artifact_id]
+purpose = "Emergency handoff artifact identifier revoked by this record."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_revocations.request_id]
+purpose = "Idempotency identifier of the revocation request."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_revocations.request_snapshot]
+purpose = "Canonical JSON snapshot of the revocation request for auditability."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_revocations.replacement_artifact_id]
+purpose = "Optional replacement artifact identifier ratified alongside revocation."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_revocations.revoked_by]
+purpose = "Operator handle of the named campus authority who revoked the artifact."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_revocations.revoker_operator_id]
+purpose = "Operator UUID of the named campus authority who revoked the artifact."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_revocations.reason]
+purpose = "Visible human-stated reason explaining why the emergency handoff artifact was revoked."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoff_revocations.revoked_at]
+purpose = "Timestamp when the emergency handoff artifact was revoked."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+# ── spine.emergency_handoff_settings ─────────────────────────────────────────
+[spine.emergency_handoff_settings.version]
+purpose = "Primary key version number of the emergency handoff settings record."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.emergency_handoff_settings.provisional]
+purpose = "Flag marking whether these emergency handoff settings are provisional pending founder lock."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.emergency_handoff_settings.settings]
+purpose = "JSON parameters governing emergency handoff timeouts, caps, and ladder rules."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+# ── spine.emergency_handoffs ─────────────────────────────────────────
+[spine.emergency_handoffs.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on emergency handoff episodes."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoffs.episode_id]
+purpose = "Primary key identifying one emergency handoff escalation episode for a card."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoffs.card_id]
+purpose = "Condition card whose emergency handoff to campus authorities is being coordinated."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoffs.predecessor]
+purpose = "Snapshot of the preceding sealed event that triggered this emergency handoff episode."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoffs.predecessor_seq]
+purpose = "Event chain sequence number of the triggering predecessor event."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoffs.origin_at]
+purpose = "Timestamp establishing when the emergency handoff urgency clock started."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoffs.origin_basis]
+purpose = "Classification stating whether origin_at came from callback stage or discovery only."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoffs.first_due_at]
+purpose = "Initial 60-second deadline for the first emergency contact attempt."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoffs.phase]
+purpose = "Episode state machine phase (waiting_proof, queued, awaiting_human, manual_required, human_confirmed)."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoffs.manual_reason]
+purpose = "Closed reason code explaining why the episode fell back to manual human intervention."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoffs.artifact_id]
+purpose = "Ratified emergency handoff artifact pinned to govern this episode's contact ladder."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoffs.artifact_sha256]
+purpose = "SHA-256 digest verifying the exact emergency handoff artifact used by this episode."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoffs.contact_index]
+purpose = "Current rung index (0 to 3) along the four-contact emergency ladder."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoffs.next_due_at]
+purpose = "Scheduled timestamp for advancing to the next rung or manual fallback."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoffs.owner_operator_id]
+purpose = "Named campus staff operator UUID assigned to oversee this emergency handoff."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoffs.page_id]
+purpose = "Optional page identifier sent to alert the owner operator about this episode."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoffs.page_status]
+purpose = "Tracking state of the accompanying operator page (not_due, recorded_seam, acknowledged_seam)."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoffs.first_attempt_at]
+purpose = "Timestamp when the first rung attempt entered the wire."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoffs.first_deadline_missed_at]
+purpose = "Timestamp recorded if the initial 60-second emergency deadline was missed."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoffs.last_observed_at]
+purpose = "Timestamp when episode progress was last observed by the coordinator."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoffs.recovery_pending]
+purpose = "Flag indicating crash-recovery reconciliation is pending on this episode."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoffs.revision]
+purpose = "Monotonic optimistic-concurrency revision counter for episode updates."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoffs.claim_requests]
+purpose = "Map of idempotent operator claim requests recorded against this episode."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoffs.claim_request]
+purpose = "Latest active claim request payload recorded for operator handoff confirmation."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoffs.attempt_ids]
+purpose = "Pre-allocated four-UUID array reserving deterministic attempt identifiers for each ladder rung."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.emergency_handoffs.transition_snapshot]
+purpose = "Audit snapshot capturing the latest episode state transition."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+# ── spine.endpoint_suppressions ─────────────────────────────────────────
+[spine.endpoint_suppressions.suppression_id]
+purpose = "Primary key identifying a member-linked endpoint suppression record."
+data_class = "structural"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.endpoint_suppressions.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on member endpoint suppressions."
+data_class = "structural"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.endpoint_suppressions.member_ref]
+purpose = "Member reference whose unreachable or opted-out contact handle is suppressed."
+data_class = "member_contact"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.endpoint_suppressions.handle_ref]
+purpose = "Contact handle reference suppressed from automated delivery."
+data_class = "member_contact"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.endpoint_suppressions.reason]
+purpose = "Reason code (hard bounce, opt-out, invalid) explaining why this handle is suppressed."
+data_class = "audit_proof"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.endpoint_suppressions.suppressed_at]
+purpose = "Timestamp when delivery suppression was recorded for this handle."
+data_class = "structural"
+retention_basis = "member_record_redacted_on_deletion"
+
+# ── spine.escalation_tasks ─────────────────────────────────────────
+[spine.escalation_tasks.task_id]
+purpose = "Primary key identifying a human escalation task raised when a clock or guard trips."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.escalation_tasks.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on escalation tasks."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.escalation_tasks.card_id]
+purpose = "Optional condition card associated with this escalation task."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.escalation_tasks.kind]
+purpose = "Escalation category specifying which overdue clock or failure condition needs human action."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.escalation_tasks.opened_at]
+purpose = "Timestamp when the escalation task was opened."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.escalation_tasks.resolved_at]
+purpose = "Timestamp when a named human resolved the escalation task."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.escalation_tasks.resolved_by]
+purpose = "Named campus staff seat who resolved the escalation task."
+data_class = "campus_staff"
+retention_basis = "case_lifecycle"
+
+[spine.escalation_tasks.resolution_note]
+purpose = "Visible human-written note explaining how the escalation was resolved."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+# ── spine.event_literals ─────────────────────────────────────────
+[spine.event_literals.literal]
+purpose = "Closed-vocabulary event name authorized to be appended to the sealed event log."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.event_literals.namespace]
+purpose = "Domain namespace grouping related event literals (intake, triage, notice, page, appeal)."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.event_literals.added_version]
+purpose = "Schema or release version identifier that admitted this event literal."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.event_literals.note]
+purpose = "Governance note describing the semantics and provenance of this event literal."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+# ── spine.event_staging ─────────────────────────────────────────
+[spine.event_staging.staging_id]
+purpose = "Primary key identifying a staged event waiting to be folded into the hash chain."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.event_staging.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on staged events."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.event_staging.card_id]
+purpose = "Optional card identifier for card-scoped events awaiting chain folding."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.event_staging.literal]
+purpose = "Event literal naming the act to be sealed by the chain folder."
+data_class = "audit_proof"
+retention_basis = "ephemeral_operational"
+
+[spine.event_staging.payload]
+purpose = "Structured event payload staged for canonical serialization into spine.events."
+data_class = "audit_proof"
+retention_basis = "ephemeral_operational"
+
+[spine.event_staging.created_at]
+purpose = "Timestamp when the event was staged."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.event_staging.folded]
+purpose = "Flag marking whether the chain folder has committed this staged row to spine.events."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.event_staging.staging_seq]
+purpose = "Monotonic sequence number giving deterministic FIFO fold ordering when timestamps tie."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+# ── spine.events ─────────────────────────────────────────
+[spine.events.event_id]
+purpose = "Primary key identifying one immutable, hash-chained audit event."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.events.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on the append-only proof ledger."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.events.seq]
+purpose = "Strict per-tenant monotonic sequence number ordering every sealed event."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.events.card_id]
+purpose = "Optional card identifier scoping card-bound events (NULL only for ratified card-free acts)."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.events.literal]
+purpose = "Closed-vocabulary event literal naming the exact system or human act sealed."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.events.actor_type]
+purpose = "Actor category (system, human, member) distinguishing who performed the act."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.events.actor_ref]
+purpose = "Identifier of the system component, staff seat, or pseudonymous actor that acted."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.events.payload]
+purpose = "Structured non-PII event body committing to the facts of what happened."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.events.canonical_bytes]
+purpose = "Deterministic canonical byte serialization hashed to produce row_hash."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.events.prev_hash]
+purpose = "Row hash of the immediately preceding event in the tenant chain."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.events.row_hash]
+purpose = "Cryptographic SHA-256 hash chaining this event tamper-evidently to the ledger."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.events.recorded_at]
+purpose = "Timestamp when the folder sealed this event into the ledger."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+# ── spine.graph_edges ─────────────────────────────────────────
+[spine.graph_edges.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on campus graph edges."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.graph_edges.release_id]
+purpose = "Graph release identifier versioning this campus topology snapshot."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.graph_edges.ontology_release]
+purpose = "Ontology release identifier constraining valid edge types for this graph."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.graph_edges.edge_kind]
+purpose = "Generated constant discriminator ('edge') enforcing composite FK into ontology_types."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.graph_edges.edge_type]
+purpose = "Ontology-governed relationship type connecting source and destination campus entities."
+data_class = "condition"
+retention_basis = "campus_configuration"
+
+[spine.graph_edges.src_node]
+purpose = "Source campus graph node identifier for this dependency or containment edge."
+data_class = "condition"
+retention_basis = "campus_configuration"
+
+[spine.graph_edges.dst_node]
+purpose = "Destination campus graph node identifier for this dependency or containment edge."
+data_class = "condition"
+retention_basis = "campus_configuration"
+
+[spine.graph_edges.epistemic_class]
+purpose = "Epistemic provenance tier (asserted, mirrored, derived_fact) gating impact expansion."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.graph_edges.provenance]
+purpose = "Structured provenance citing the campus source that established this edge."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.graph_edges.attrs]
+purpose = "Typed edge attributes (such as direction or weight) used in impact propagation."
+data_class = "condition"
+retention_basis = "campus_configuration"
+
+[spine.graph_edges.derivation_rule]
+purpose = "Ratified derivation rule identifier required whenever epistemic_class is derived_fact."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.graph_edges.method_model]
+purpose = "Model or algorithm identifier recorded when an edge was derived."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.graph_edges.confidence]
+purpose = "Numeric confidence bound required for derived edges under epistemic rules."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.graph_edges.expiry]
+purpose = "Expiry timestamp forcing re-verification of time-bounded derived edges."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+# ── spine.graph_nodes ─────────────────────────────────────────
+[spine.graph_nodes.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on campus graph nodes."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.graph_nodes.release_id]
+purpose = "Graph release identifier versioning this campus entity snapshot."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.graph_nodes.ontology_release]
+purpose = "Ontology release identifier constraining valid node types for this graph."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.graph_nodes.node_kind]
+purpose = "Generated constant discriminator ('node') enforcing composite FK into ontology_types."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.graph_nodes.node_id]
+purpose = "Stable identifier of a physical campus building, space, asset, route, or service."
+data_class = "condition"
+retention_basis = "campus_configuration"
+
+[spine.graph_nodes.node_type]
+purpose = "Ontology-governed node category classifying this campus entity."
+data_class = "condition"
+retention_basis = "campus_configuration"
+
+[spine.graph_nodes.label]
+purpose = "Human-readable campus place or asset name rendered into member notice slots."
+data_class = "condition"
+retention_basis = "campus_configuration"
+
+[spine.graph_nodes.epistemic_class]
+purpose = "Epistemic provenance tier (asserted, mirrored, derived_fact) governing node trust."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.graph_nodes.provenance]
+purpose = "Structured provenance citing the campus directory or blueprint source for this node."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.graph_nodes.attrs]
+purpose = "Structured physical or operational metadata (zone, floor, accessibility) for routing and impact."
+data_class = "condition"
+retention_basis = "campus_configuration"
+
+[spine.graph_nodes.derivation_rule]
+purpose = "Ratified derivation rule identifier required whenever epistemic_class is derived_fact."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.graph_nodes.method_model]
+purpose = "Model or algorithm identifier recorded when a node was derived."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.graph_nodes.confidence]
+purpose = "Numeric confidence bound required for derived nodes under epistemic rules."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.graph_nodes.expiry]
+purpose = "Expiry timestamp forcing re-verification of time-bounded derived nodes."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+# ── spine.graph_releases ─────────────────────────────────────────
+[spine.graph_releases.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on campus graph releases."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.graph_releases.release_id]
+purpose = "Graph release identifier linking to spine.releases."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.graph_releases.ontology_release]
+purpose = "Ontology release identifier governing node and edge vocabularies in this graph."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.graph_releases.compiled_from]
+purpose = "Structured provenance listing the source datasets compiled into this graph release."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+# ── spine.impact_deltas ─────────────────────────────────────────
+[spine.impact_deltas.delta_id]
+purpose = "Primary key identifying a detected change in a card's affected audience."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.impact_deltas.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on audience impact deltas."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.impact_deltas.card_id]
+purpose = "Card identifier whose living audience changed after initial assessment."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.impact_deltas.kind]
+purpose = "Delta classification distinguishing membership changes, graph updates, or magnitude anomalies."
+data_class = "condition"
+retention_basis = "case_lifecycle"
+
+[spine.impact_deltas.direction]
+purpose = "Direction (expand or shrink) indicating whether people were added to or removed from impact."
+data_class = "condition"
+retention_basis = "case_lifecycle"
+
+[spine.impact_deltas.delta]
+purpose = "Structured summary of added or removed recipient counts and causes for human review."
+data_class = "condition"
+retention_basis = "case_lifecycle"
+
+[spine.impact_deltas.cause]
+purpose = "Explanation of the upstream event or data refresh that produced the audience delta."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+[spine.impact_deltas.ratified_by]
+purpose = "Named campus staff seat who reviewed and ratified the audience delta."
+data_class = "campus_staff"
+retention_basis = "case_lifecycle"
+
+[spine.impact_deltas.created_at]
+purpose = "Timestamp when the audience impact delta was detected."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+# ── spine.impact_snapshots ─────────────────────────────────────────
+[spine.impact_snapshots.snapshot_id]
+purpose = "Primary key identifying one immutable audience impact assessment snapshot."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.impact_snapshots.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on impact snapshots."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.impact_snapshots.card_id]
+purpose = "Card identifier whose affected people were assessed by this snapshot."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.impact_snapshots.criteria_version]
+purpose = "Identifier of the impact criteria ruleset version used to compute this audience."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.impact_snapshots.graph_release_ref]
+purpose = "Campus graph release identifier frozen into this impact assessment."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.impact_snapshots.memberships_digest]
+purpose = "Cryptographic digest committing to the exact membership and declared-dependency evidence used."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.impact_snapshots.threshold_versions]
+purpose = "JSON record of ratified freshness and expansion thresholds applied during assessment."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.impact_snapshots.recipient_count]
+purpose = "Deduplicated count of unique people included in the snapshot for magnitude-anomaly guards."
+data_class = "condition"
+retention_basis = "permanent_proof"
+
+[spine.impact_snapshots.inclusion_traces]
+purpose = "Structured trace recording why each included person matched the impact criteria."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+[spine.impact_snapshots.created_at]
+purpose = "Timestamp when the impact snapshot was sealed."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.impact_snapshots.harm_correction]
+purpose = "Flag distinguishing harm-correction confession snapshots from standard condition assessments."
+data_class = "condition"
+retention_basis = "permanent_proof"
+
+[spine.impact_snapshots.seeds]
+purpose = "Initial campus graph entity IDs from which impact expansion started for living-audience recomputation."
+data_class = "condition"
+retention_basis = "permanent_proof"
+
+# ── spine.intake_overflow ─────────────────────────────────────────
+[spine.intake_overflow.overflow_id]
+purpose = "Primary key identifying a deferred intake submission held in overflow."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.intake_overflow.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on intake overflow."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.intake_overflow.payload]
+purpose = "Deferred intake submission payload held until burst throttling or backpressure drains it."
+data_class = "member_content"
+retention_basis = "ephemeral_operational"
+
+[spine.intake_overflow.priority]
+purpose = "Overflow queue priority tier ensuring safety-critical submissions drain ahead of routine bursts."
+data_class = "condition"
+retention_basis = "ephemeral_operational"
+
+[spine.intake_overflow.enqueued_at]
+purpose = "Timestamp when the submission entered intake overflow."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.intake_overflow.drained_at]
+purpose = "Timestamp when the intake worker drained the overflow item into normal processing."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.intake_overflow.source_channel]
+purpose = "Generated column extracting the validated source channel from payload for throttling metrics."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.intake_overflow.not_before]
+purpose = "Earliest timestamp when a burst-throttled overflow item becomes eligible to drain."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+# ── spine.last_inch_holders ─────────────────────────────────────────
+[spine.last_inch_holders.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on last-inch follow-up holdings."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.last_inch_holders.holding_id]
+purpose = "Primary key identifying one seat's holding of a last-inch reach follow-up."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.last_inch_holders.task_id]
+purpose = "Foreign key to the restore_reach_tasks follow-up held by this seat."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.last_inch_holders.holder_ref]
+purpose = "Named campus console seat responsible for completing manual outreach to an unreached person."
+data_class = "campus_staff"
+retention_basis = "case_lifecycle"
+
+[spine.last_inch_holders.basis]
+purpose = "Selection rationale explaining why this seat was named (assignee, owner, on-call, backup, fallback)."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+[spine.last_inch_holders.assigned_at]
+purpose = "Timestamp when this seat was named to hold the last-inch follow-up."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.last_inch_holders.ack_window_minutes]
+purpose = "Ratified acknowledgement window in minutes governing this holding's deadline."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+[spine.last_inch_holders.window_source]
+purpose = "Source identifying whether the ack window came from policy or campus default."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+[spine.last_inch_holders.window_policy]
+purpose = "Policy key and version reference that supplied ack_window_minutes."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+[spine.last_inch_holders.ack_deadline]
+purpose = "Immutable acknowledgement deadline never extended by subsequent hand-offs."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.last_inch_holders.acked_at]
+purpose = "Timestamp when the named holder acknowledged responsibility for the follow-up."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.last_inch_holders.acked_by]
+purpose = "Named operator seat that recorded acknowledgement of this holding."
+data_class = "campus_staff"
+retention_basis = "case_lifecycle"
+
+[spine.last_inch_holders.ended_at]
+purpose = "Timestamp when this holding ended through resolution or hand-off."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.last_inch_holders.ended_reason]
+purpose = "Reason explaining why this holding closed or transferred to another seat."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+[spine.last_inch_holders.from_holding]
+purpose = "Link to the preceding holding row when follow-up responsibility transferred."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+# ── spine.legal_holds ─────────────────────────────────────────
+[spine.legal_holds.hold_id]
+purpose = "Primary key identifying a legal preservation hold pausing retention clocks."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.legal_holds.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on legal holds."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.legal_holds.scope]
+purpose = "Structured scope defining which cards, people, or data classes are preserved under the hold."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.legal_holds.placed_by]
+purpose = "Named campus authority who placed the legal hold."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.legal_holds.two_person_review]
+purpose = "Dual-control sign-off record proving two authorized humans approved lifting or scoping."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.legal_holds.placed_at]
+purpose = "Timestamp when the legal hold took effect."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.legal_holds.lifted_at]
+purpose = "Timestamp when the legal hold was lifted, allowing paused retention clocks to resume."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+# ── spine.member_contacts ─────────────────────────────────────────
+[spine.member_contacts.contact_id]
+purpose = "Primary key identifying one bitemporal mirrored member contact record."
+data_class = "structural"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.member_contacts.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on member contact endpoints."
+data_class = "structural"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.member_contacts.member_ref]
+purpose = "Campus member reference whose reachable contact endpoint is mirrored."
+data_class = "member_contact"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.member_contacts.channel]
+purpose = "Delivery channel (sms or email) for this contact endpoint."
+data_class = "member_contact"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.member_contacts.endpoint]
+purpose = "Mirrored phone number or email address needed solely to deliver safety notices and sign-in codes."
+data_class = "member_contact"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.member_contacts.opted_out]
+purpose = "Member opt-out flag respected by non-emergency notice dispatch."
+data_class = "member_contact"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.member_contacts.source]
+purpose = "Campus directory or SIS source that provided this contact belief."
+data_class = "audit_proof"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.member_contacts.as_of]
+purpose = "Source currency timestamp used to compute freshness and inclusion bias."
+data_class = "structural"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.member_contacts.mirrored_at]
+purpose = "Timestamp when the platform mirrored this contact row from the campus source."
+data_class = "structural"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.member_contacts.superseded_at]
+purpose = "Timestamp when a newer mirrored contact row superseded this belief without in-place overwrite."
+data_class = "structural"
+retention_basis = "member_record_redacted_on_deletion"
+
+# ── spine.member_sign_ins ─────────────────────────────────────────
+[spine.member_sign_ins.sign_in_id]
+purpose = "Primary key identifying one member SMS code challenge or opened member session."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.member_sign_ins.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on member sign-in records."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.member_sign_ins.kind]
+purpose = "Discriminator distinguishing one-time verification code rows from active member session rows."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.member_sign_ins.channel]
+purpose = "Verification channel (sms or email) used for this sign-in challenge or session."
+data_class = "member_contact"
+retention_basis = "ephemeral_operational"
+
+[spine.member_sign_ins.challenge_hash]
+purpose = "SHA-256 hash of the browser challenge cookie binding code entry to the requesting browser."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.member_sign_ins.handle_mac]
+purpose = "Keyed HMAC of the submitted contact handle used for throttling without storing raw numbers."
+data_class = "member_contact"
+retention_basis = "ephemeral_operational"
+
+[spine.member_sign_ins.contact_ids]
+purpose = "Candidate contact_ids matched at request time and scrubbed once dispatch completes."
+data_class = "member_contact"
+retention_basis = "ephemeral_operational"
+
+[spine.member_sign_ins.requested_at]
+purpose = "Timestamp when the member requested a sign-in verification code."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.member_sign_ins.state]
+purpose = "Worker dispatch state (queued, sending, done) for delivering the verification code."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.member_sign_ins.outcome]
+purpose = "Closed dispatch outcome recording why a code was sent, throttled, suppressed, or withheld."
+data_class = "audit_proof"
+retention_basis = "ephemeral_operational"
+
+[spine.member_sign_ins.code_mac]
+purpose = "Keyed HMAC of the six-digit verification code so plaintext codes are never stored at rest."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.member_sign_ins.sent_at]
+purpose = "Timestamp when the verification code dispatch completed."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.member_sign_ins.expires_at]
+purpose = "Short expiry timestamp after which the verification code can no longer be redeemed."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.member_sign_ins.tries]
+purpose = "Counter of verification attempts enforcing strict brute-force limits on a code row."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.member_sign_ins.consumed_at]
+purpose = "Timestamp when a valid verification code was redeemed to open a session."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.member_sign_ins.consumed_as]
+purpose = "Result marking whether the code opened a fresh session or matched an expired check."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.member_sign_ins.token_hash]
+purpose = "SHA-256 hash of the member session bearer token (raw token never stored at rest)."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.member_sign_ins.member_ref]
+purpose = "Member reference authenticated by this stored member session."
+data_class = "member_contact"
+retention_basis = "ephemeral_operational"
+
+[spine.member_sign_ins.contact_id]
+purpose = "Contact row UUID that verified this session (scrubbable without breaking FK constraints)."
+data_class = "member_contact"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.member_sign_ins.proof]
+purpose = "Authentication proof method (code_sms) recorded on the session row."
+data_class = "audit_proof"
+retention_basis = "ephemeral_operational"
+
+[spine.member_sign_ins.started_at]
+purpose = "Timestamp when the member session began."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.member_sign_ins.ends_at]
+purpose = "Maximum session lifetime deadline enforcing automatic expiry."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.member_sign_ins.ended_at]
+purpose = "Timestamp when the session ended early via sign-out or eligibility revocation."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.member_sign_ins.ended_why]
+purpose = "Closed reason (signed_out or eligibility) explaining why a member session ended early."
+data_class = "audit_proof"
+retention_basis = "ephemeral_operational"
+
+# ── spine.memberships ─────────────────────────────────────────
+[spine.memberships.membership_id]
+purpose = "Primary key identifying one bitemporal mirrored campus membership row."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.memberships.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on mirrored memberships."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.memberships.member_ref]
+purpose = "Member reference linked to a campus building, course, housing unit, or service."
+data_class = "member_contact"
+retention_basis = "campus_configuration"
+
+[spine.memberships.entity_ref]
+purpose = "Campus graph node identifier that this member belongs to or uses."
+data_class = "condition"
+retention_basis = "campus_configuration"
+
+[spine.memberships.relation]
+purpose = "Membership role (resident, student, worker) determining notice eligibility during impact expansion."
+data_class = "condition"
+retention_basis = "campus_configuration"
+
+[spine.memberships.valid_from]
+purpose = "World-time start when this campus membership became true."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.memberships.valid_to]
+purpose = "World-time end when this campus membership expired (NULL while ongoing)."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.memberships.source]
+purpose = "Campus SIS or HR directory source that attested this membership."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.memberships.as_of]
+purpose = "Source currency timestamp used to evaluate staleness during impact expansion."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.memberships.mirrored_at]
+purpose = "Belief-time timestamp when the platform mirrored this membership row."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.memberships.superseded_at]
+purpose = "Belief-time timestamp when a later mirror superseded this row so historical snapshots stay verifiable."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+# ── spine.notice_templates ─────────────────────────────────────────
+[spine.notice_templates.release_id]
+purpose = "Template release identifier pinning immutable founder-ratified member notice wording."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.notice_templates.template_id]
+purpose = "Unique template key within the release selecting one ratified notice sentence."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.notice_templates.urgency_key]
+purpose = "Urgency selector (routine, elevated, urgent, critical, unclassified) matching notice severity."
+data_class = "condition"
+retention_basis = "campus_configuration"
+
+[spine.notice_templates.harm_correction]
+purpose = "Boolean selector separating harm-correction confession wording from standard notices."
+data_class = "condition"
+retention_basis = "campus_configuration"
+
+[spine.notice_templates.slots]
+purpose = "Declared placeholder slot names allowed in body, enforced equal to template braces."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.notice_templates.body]
+purpose = "Ratified member-facing notice text rendered verbatim with resolved slot values."
+data_class = "condition"
+retention_basis = "campus_configuration"
+
+[spine.notice_templates.authority]
+purpose = "Ratification gate ensuring only FOUNDER_RATIFIED templates can ever reach members."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.notice_templates.cite]
+purpose = "Citation referencing the founder ratification record for this notice wording."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+# ── spine.notices ─────────────────────────────────────────
+[spine.notices.notice_id]
+purpose = "Primary key identifying one protective or corrective notice to an affected audience."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.notices.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on notices."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.notices.card_id]
+purpose = "Condition card whose affected people this notice informs and protects."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.notices.audience_idx]
+purpose = "Audience partition index linking this notice to its target audience on the card."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.notices.state]
+purpose = "Notice lifecycle state from draft and approval through dispatch, active, expired, or resolved."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.notices.owner_ref]
+purpose = "Named campus staff seat responsible for authoring and seeing this notice through."
+data_class = "campus_staff"
+retention_basis = "case_lifecycle"
+
+[spine.notices.approval_id]
+purpose = "Human approval identifier authorizing dispatch of this notice."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+[spine.notices.expiry]
+purpose = "Timestamp after which this notice expires and ceases active dispatch."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.notices.created_at]
+purpose = "Timestamp when the notice draft was created."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.notices.urgency]
+purpose = "Urgency tier (routine, elevated, urgent, critical) controlling quiet hours and template choice."
+data_class = "condition"
+retention_basis = "case_lifecycle"
+
+[spine.notices.safety_adjacent]
+purpose = "Flag marking safety-adjacent notices that bypass routine quiet-hours deferral."
+data_class = "condition"
+retention_basis = "case_lifecycle"
+
+[spine.notices.harm_correction]
+purpose = "Flag identifying a harm-correction notice confessing and correcting prior wrong guidance."
+data_class = "condition"
+retention_basis = "case_lifecycle"
+
+[spine.notices.correction_event_id]
+purpose = "Sealed correction event identifier binding a harm-correction notice to one confession."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+[spine.notices.template_release]
+purpose = "Immutable notice_templates release frozen onto the notice at draft time."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+[spine.notices.template_id]
+purpose = "Ratified template identifier frozen onto the notice at draft time."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+[spine.notices.template_slots]
+purpose = "Resolved campus and place slot values frozen at draft so approved words never shift."
+data_class = "condition"
+retention_basis = "case_lifecycle"
+
+[spine.notices.instruction]
+purpose = "Operator-typed protective instruction rendered into the ratified template slot."
+data_class = "condition"
+retention_basis = "case_lifecycle"
+
+[spine.notices.living_delta_digest]
+purpose = "SHA-256 digest of the latest compared living-audience delta for anomaly deduplication."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+[spine.notices.living_delta_parked]
+purpose = "Flag recording whether the current living-audience delta triggered a human review park."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+# ── spine.oncall_contacts ─────────────────────────────────────────
+[spine.oncall_contacts.tenant_id]
+purpose = "Primary key identifying the campus whose legacy on-call paging contact is configured."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.oncall_contacts.contact_ref]
+purpose = "Campus on-call staff seat or paging handle notified when urgent clocks trip."
+data_class = "campus_staff"
+retention_basis = "campus_configuration"
+
+[spine.oncall_contacts.channel]
+purpose = "Paging channel configured for legacy campus on-call notifications."
+data_class = "campus_staff"
+retention_basis = "campus_configuration"
+
+[spine.oncall_contacts.created_at]
+purpose = "Timestamp when the campus on-call contact entry was configured."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+# ── spine.oncall_roster ─────────────────────────────────────────
+[spine.oncall_roster.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on the append-only on-call roster."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.oncall_roster.revision]
+purpose = "Monotonic roster revision number ensuring roster changes are append-only history."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.oncall_roster.slot]
+purpose = "Roster position (primary or backup) governing page delivery and escalation cascade."
+data_class = "campus_staff"
+retention_basis = "campus_configuration"
+
+[spine.oncall_roster.seat_ref]
+purpose = "Named campus operator duty seat occupying this on-call slot."
+data_class = "campus_staff"
+retention_basis = "campus_configuration"
+
+[spine.oncall_roster.endpoint]
+purpose = "Staff paging endpoint dialed when an urgent page targets this on-call slot."
+data_class = "campus_staff"
+retention_basis = "campus_configuration"
+
+[spine.oncall_roster.set_by]
+purpose = "Named operator who published this on-call roster revision."
+data_class = "campus_staff"
+retention_basis = "campus_configuration"
+
+[spine.oncall_roster.set_at]
+purpose = "Timestamp when this on-call roster revision was recorded."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+# ── spine.ontology_types ─────────────────────────────────────────
+[spine.ontology_types.release_id]
+purpose = "Ontology release identifier pinning valid campus graph node and edge types."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.ontology_types.kind]
+purpose = "Discriminator ('node' or 'edge') separating vertex types from relationship types."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.ontology_types.name]
+purpose = "Ratified ontology type name enforced by composite foreign keys on graph tables."
+data_class = "condition"
+retention_basis = "campus_configuration"
+
+[spine.ontology_types.meta]
+purpose = "Structured ontology type metadata describing allowed attributes and semantics."
+data_class = "condition"
+retention_basis = "campus_configuration"
+
+# ── spine.operator_roles ─────────────────────────────────────────
+[spine.operator_roles.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on operator role grants."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.operator_roles.handle]
+purpose = "Operator handle receiving this campus role grant."
+data_class = "campus_staff"
+retention_basis = "campus_configuration"
+
+[spine.operator_roles.role]
+purpose = "Closed campus authority role (operator, approver, shield_officer, shield_backup)."
+data_class = "campus_staff"
+retention_basis = "campus_configuration"
+
+[spine.operator_roles.zone]
+purpose = "Optional campus graph zone node scoping an approver's authority (NULL means campus-wide)."
+data_class = "campus_staff"
+retention_basis = "campus_configuration"
+
+[spine.operator_roles.granted_at]
+purpose = "Timestamp when this role was granted to the operator seat."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.operator_roles.granted_by]
+purpose = "Named authority who granted this role for governance auditability."
+data_class = "campus_staff"
+retention_basis = "campus_configuration"
+
+# ── spine.operator_session_ends ─────────────────────────────────────────
+[spine.operator_session_ends.tenant_id]
+purpose = "Campus tenant boundary isolating revoked operator session IDs."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.operator_session_ends.session_id]
+purpose = "Random session UUID permanently revoked upon operator sign-out to block token replay."
+data_class = "campus_staff"
+retention_basis = "ephemeral_operational"
+
+[spine.operator_session_ends.valid_until]
+purpose = "Original token expiry timestamp recording how long the revocation entry remains relevant."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+# ── spine.operators ─────────────────────────────────────────
+[spine.operators.operator_id]
+purpose = "Primary key UUID identifying a named campus staff seat in the operator directory."
+data_class = "campus_staff"
+retention_basis = "campus_configuration"
+
+[spine.operators.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on campus operators."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.operators.handle]
+purpose = "Short unique handle identifying the campus staff seat in logs, approvals, and console."
+data_class = "campus_staff"
+retention_basis = "campus_configuration"
+
+[spine.operators.display_name]
+purpose = "Human-readable display name shown on console assignments and audit views."
+data_class = "campus_staff"
+retention_basis = "campus_configuration"
+
+[spine.operators.password_hash]
+purpose = "Salted password hash for sandbox/local console authentication (never plaintext)."
+data_class = "campus_staff"
+retention_basis = "campus_configuration"
+
+[spine.operators.active]
+purpose = "Flag indicating whether this operator seat is currently active or deactivated."
+data_class = "campus_staff"
+retention_basis = "campus_configuration"
+
+[spine.operators.created_at]
+purpose = "Timestamp when this operator seat was added to the campus directory."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.operators.oidc_subject]
+purpose = "Campus identity-provider OIDC subject claim mapping SSO sign-ins to this operator seat."
+data_class = "campus_staff"
+retention_basis = "campus_configuration"
+
+# ── spine.outbox ─────────────────────────────────────────
+[spine.outbox.outbox_id]
+purpose = "Primary key identifying a transactional side-effect work item in the durable outbox."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.outbox.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on outbox jobs."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.outbox.side_effect_type]
+purpose = "Job type routing the outbox item to the appropriate downstream worker."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.outbox.payload_ref]
+purpose = "Structured reference payload telling the worker which record to process without duplicating PII."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.outbox.claimed_epoch]
+purpose = "Epoch snapshot captured when a worker claimed the item for stale-work detection."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.outbox.state]
+purpose = "Outbox item state (pending, claimed, completed, dead_lettered)."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.outbox.claimant]
+purpose = "Worker identity currently holding the lease on this outbox item."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.outbox.claimed_at]
+purpose = "Timestamp when the current worker claimed the outbox item."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.outbox.lease_expires_at]
+purpose = "Lease expiry timestamp enabling safe reclamation if a worker crashes."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.outbox.attempt_count]
+purpose = "Count of processing attempts used to enforce retry caps before dead-lettering."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.outbox.dead_lettered_at]
+purpose = "Timestamp when an exhausted outbox item moved to dead-letter inspection."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.outbox.created_at]
+purpose = "Timestamp when the outbox item was enqueued."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+# ── spine.page_deliveries ─────────────────────────────────────────
+[spine.page_deliveries.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on page escalation cascades."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.page_deliveries.page_id]
+purpose = "Primary key pairing this escalation state row with its unacknowledged page."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.page_deliveries.sealed_cascade]
+purpose = "Cascade target recorded from the stale seal (backup or none_configured)."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+[spine.page_deliveries.roster_revision]
+purpose = "Pinned on-call roster revision used to resolve the backup seat."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+[spine.page_deliveries.backup_slot]
+purpose = "Roster slot ('backup') dialed during escalation when configured."
+data_class = "campus_staff"
+retention_basis = "case_lifecycle"
+
+[spine.page_deliveries.phase]
+purpose = "Escalation phase tracking whether backup paging is active or manual fallback is required."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.page_deliveries.escalated_at]
+purpose = "Timestamp when the unacknowledged primary page escalated."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+[spine.page_deliveries.backup_deadline]
+purpose = "Deadline by which the backup seat must acknowledge before manual fallback triggers."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.page_deliveries.manual_required_at]
+purpose = "Timestamp when manual-path intervention became required."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+[spine.page_deliveries.ack_minutes]
+purpose = "Ratified backup acknowledgement window in minutes frozen from send_policy."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+[spine.page_deliveries.ack_policy_version]
+purpose = "Version of send_policy that supplied ack_minutes for auditability."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+# ── spine.page_delivery_attempts ─────────────────────────────────────────
+[spine.page_delivery_attempts.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on page delivery attempts."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.page_delivery_attempts.attempt_id]
+purpose = "Primary key identifying one crash-safe SMS delivery attempt for an on-call page."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.page_delivery_attempts.page_id]
+purpose = "Page identifier being delivered to the named on-call seat."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.page_delivery_attempts.slot]
+purpose = "On-call roster slot (primary or backup) targeted by this attempt."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.page_delivery_attempts.try_no]
+purpose = "Attempt sequence number for this page and roster slot."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.page_delivery_attempts.roster_revision]
+purpose = "Pinned on-call roster revision whose endpoint was used for this attempt."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.page_delivery_attempts.client_ref]
+purpose = "Idempotency UUID sent to the SMS wire to prevent duplicate pages on retry."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.page_delivery_attempts.wire]
+purpose = "Declared adapter wire name proving whether a real provider or fake handled the attempt."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.page_delivery_attempts.state]
+purpose = "Attempt state tracking prepared, leased, accepted, refused, or ambiguous outcomes."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.page_delivery_attempts.lease_token]
+purpose = "Fencing token ensuring only the active worker records the wire outcome."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.page_delivery_attempts.lease_until]
+purpose = "Lease expiration timestamp allowing crash recovery of stalled attempts."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.page_delivery_attempts.created_at]
+purpose = "Timestamp when the page delivery attempt row was prepared."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.page_delivery_attempts.observed_at]
+purpose = "Timestamp when the wire outcome of the page attempt was observed."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.page_delivery_attempts.provider_ref]
+purpose = "Provider message receipt reference proving the wire accepted the page attempt."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+# ── spine.page_manual_fallbacks ─────────────────────────────────────────
+[spine.page_manual_fallbacks.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on manual-path fallback records."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.page_manual_fallbacks.action_id]
+purpose = "Primary key identifying one immutable human record of manual-path outreach."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.page_manual_fallbacks.page_id]
+purpose = "Unacknowledged page for which the campus manual path was executed."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.page_manual_fallbacks.actor_ref]
+purpose = "Witnessed campus staff seat who performed and recorded the manual fallback."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.page_manual_fallbacks.outcome]
+purpose = "Closed outcome classification stating what the campus manual path achieved."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.page_manual_fallbacks.reached_ref]
+purpose = "Optional reference to the campus staff seat reached via the manual path."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.page_manual_fallbacks.recorded_at]
+purpose = "Timestamp when the manual fallback outcome was sealed."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+# ── spine.pages ─────────────────────────────────────────
+[spine.pages.page_id]
+purpose = "Primary key identifying one urgent page sent to a campus on-call staff seat."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.pages.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on urgent staff pages."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.pages.subject_kind]
+purpose = "Closed category of urgent condition that triggered the page (unreached high-need, quarantine, appeal, record request)."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.pages.subject_id]
+purpose = "Identifier (or salted commitment for record requests) of the record needing urgent human attention."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.pages.card_id]
+purpose = "Optional condition card associated with this urgent page."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.pages.contact_ref]
+purpose = "Campus staff seat or contact handle targeted by the page."
+data_class = "campus_staff"
+retention_basis = "case_lifecycle"
+
+[spine.pages.channel]
+purpose = "Paging channel through which the staff seat was alerted."
+data_class = "campus_staff"
+retention_basis = "case_lifecycle"
+
+[spine.pages.sent_at]
+purpose = "Timestamp when the page was emitted and its acknowledgement clock began."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+[spine.pages.ack_deadline]
+purpose = "Deadline by which a staff human must acknowledge the page before stale escalation."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.pages.acked_at]
+purpose = "Timestamp when a named staff human acknowledged the page."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+[spine.pages.acked_by]
+purpose = "Named campus staff seat who acknowledged the page."
+data_class = "campus_staff"
+retention_basis = "case_lifecycle"
+
+[spine.pages.stale_sealed_at]
+purpose = "Timestamp when an unacknowledged page was sealed as stale and escalated."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+# ── spine.pipeline_claims ─────────────────────────────────────────
+[spine.pipeline_claims.claim_id]
+purpose = "Primary key identifying one epistemic claim emitted by an intake or understanding step."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.pipeline_claims.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on pipeline claims."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.pipeline_claims.card_id]
+purpose = "Card identifier whose physical condition this claim describes."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.pipeline_claims.step]
+purpose = "Pipeline stage that produced this structured claim."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.pipeline_claims.claim]
+purpose = "Structured condition assertion (location, hazard class, urgency) proposed by the pipeline."
+data_class = "condition"
+retention_basis = "case_lifecycle"
+
+[spine.pipeline_claims.epistemic]
+purpose = "Epistemic status distinguishing unverified model proposals from human-ratified facts."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+[spine.pipeline_claims.created_at]
+purpose = "Timestamp when the pipeline claim was recorded."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+# ── spine.provider_health ─────────────────────────────────────────
+[spine.provider_health.provider]
+purpose = "Primary key naming an external delivery or AI provider monitored by the circuit breaker."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.provider_health.outcomes]
+purpose = "Sliding window of recent provider call outcomes used to trip or close the circuit breaker."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.provider_health.opened_at]
+purpose = "Timestamp when the circuit breaker opened to stop hammering a failing provider."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.provider_health.probing]
+purpose = "Flag indicating a single half-open probe call is currently testing provider recovery."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.provider_health.updated_at]
+purpose = "Timestamp when provider health state was last updated."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+# ── spine.record_requests ─────────────────────────────────────────
+[spine.record_requests.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on personal record access requests."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.record_requests.request_id]
+purpose = "Primary key identifying one question submitted to the campus shield officer at /ask."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.record_requests.token_hash]
+purpose = "SHA-256 hash of the requester's secret status-link token (raw link never stored)."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.record_requests.words]
+purpose = "Requester's free-text question held only until the scheduled scrub window, then nulled."
+data_class = "member_content"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.record_requests.words_key]
+purpose = "Damper content key grouping duplicate open questions, scrubbed alongside words."
+data_class = "member_content"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.record_requests.tripwire]
+purpose = "Flag noting whether the question matched safety tripwire vocabulary (recorded, never auto-filed)."
+data_class = "condition"
+retention_basis = "permanent_proof"
+
+[spine.record_requests.created_at]
+purpose = "Timestamp when the record request was submitted, anchoring escalation and scrub clocks."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.record_requests.routed_to]
+purpose = "Shield seat (shield_officer or shield_backup) currently responsible for answering."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.record_requests.escalated_at]
+purpose = "Timestamp when an unanswered record request crossed its clock and paged the shield seat."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.record_requests.clock_minutes]
+purpose = "Ratified escalation clock duration in minutes frozen when the request opened."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.record_requests.clock_version]
+purpose = "Policy version of the record-request escalation clock captured at submission."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.record_requests.passed_at]
+purpose = "Timestamp when the shield officer formally passed the request to the backup seat."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.record_requests.passed_by]
+purpose = "Named shield officer handle who passed the request to backup."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.record_requests.pass_reason]
+purpose = "Visible human-stated reason explaining why the request was passed to backup."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.record_requests.interim_class]
+purpose = "Closed classification of any interim status answer issued before final resolution."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.record_requests.interim_by]
+purpose = "Named shield seat who issued the interim answer."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.record_requests.interim_at]
+purpose = "Timestamp when the interim answer was issued."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.record_requests.final_class]
+purpose = "Closed classification of the final answer given to the requester."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.record_requests.final_by]
+purpose = "Named shield seat who issued the final answer."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.record_requests.final_at]
+purpose = "Timestamp when the final answer was sealed, starting the 30-day scrub countdown."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.record_requests.folded_into]
+purpose = "Optional parent request_id grouping identical open questions in the shield officer's list."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.record_requests.flood_of]
+purpose = "Optional anchor request_id linking requests that belong to the same flood episode."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.record_requests.flood_opens]
+purpose = "Flag marking the request that opened a flood-rate alert episode."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.record_requests.flood_closed_at]
+purpose = "Timestamp when a shield seat closed the flood alert episode."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.record_requests.flood_closed_by]
+purpose = "Named shield seat who closed the flood alert episode."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.record_requests.words_scrubbed_at]
+purpose = "Timestamp proving requester words, content key, and seal salt were scrubbed."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.record_requests.seal_salt]
+purpose = "Random 32-byte salt used to commit to this request in seals/pages, scrubbed with words."
+data_class = "audit_proof"
+retention_basis = "member_record_redacted_on_deletion"
+
+# ── spine.releases ─────────────────────────────────────────
+[spine.releases.release_id]
+purpose = "Primary key identifying an immutable ratified taxonomy, ontology, graph, or template release."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.releases.kind]
+purpose = "Release domain category (taxonomy, ontology, verification, graph, notice_templates)."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.releases.ratified_by]
+purpose = "Named authority who ratified this immutable release."
+data_class = "campus_staff"
+retention_basis = "campus_configuration"
+
+[spine.releases.ratified_at]
+purpose = "Date on which this release was ratified."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.releases.note]
+purpose = "Governance note describing the scope and purpose of this release."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+# ── spine.report_media ─────────────────────────────────────────
+[spine.report_media.media_id]
+purpose = "Primary key identifying one media attachment uploaded with a condition report."
+data_class = "structural"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.report_media.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on report media."
+data_class = "structural"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.report_media.report_id]
+purpose = "Foreign key linking the uploaded media attachment to its parent report."
+data_class = "structural"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.report_media.content_ref]
+purpose = "Encrypted blob storage reference pointing to the uploaded photo or file."
+data_class = "member_content"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.report_media.commitment]
+purpose = "Cryptographic hash committing to the exact media bytes for tamper detection."
+data_class = "audit_proof"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.report_media.scan_state]
+purpose = "Malware and safety scan state gating whether staff consoles may render the attachment."
+data_class = "structural"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.report_media.created_at]
+purpose = "Timestamp when the report media attachment was uploaded."
+data_class = "structural"
+retention_basis = "member_record_redacted_on_deletion"
+
+# ── spine.reports ─────────────────────────────────────────
+[spine.reports.report_id]
+purpose = "Primary key identifying one submitted physical-world condition report."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.reports.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on member condition reports."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.reports.card_id]
+purpose = "Card identifier grouping this report with the condition it describes."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.reports.source_channel]
+purpose = "Intake door (member_web, sms, email, operator_console, coordinator_relay) through which the report arrived."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.reports.reporter_ref]
+purpose = "Optional reporter contact or member reference enabling follow-up or ride-back verification."
+data_class = "member_contact"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.reports.verification_tier]
+purpose = "Trust tier describing how the reporter's identity or channel was corroborated."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+[spine.reports.shield_level]
+purpose = "Privacy shield tier restricting who on campus may view reporter details."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+[spine.reports.content_text]
+purpose = "Member-written description of the condition, held in a shreddable column for retention deletion."
+data_class = "member_content"
+retention_basis = "member_record_redacted_on_deletion"
+
+[spine.reports.occurred_at]
+purpose = "Optional time reported for when the physical-world condition occurred."
+data_class = "condition"
+retention_basis = "case_lifecycle"
+
+[spine.reports.received_at]
+purpose = "Timestamp when the platform received and accepted the report."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.reports.provenance]
+purpose = "Structured intake provenance metadata (without raw device IP) for triage context."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+[spine.reports.intake_priority]
+purpose = "Model-free triage priority (tripwire_lexicon, lep_low_confidence, normal) computed once at submit."
+data_class = "condition"
+retention_basis = "case_lifecycle"
+
+# ── spine.restore_reach_tasks ─────────────────────────────────────────
+[spine.restore_reach_tasks.task_id]
+purpose = "Primary key identifying one last-inch follow-up owed to an unreached person."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.restore_reach_tasks.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on restore-reach tasks."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.restore_reach_tasks.member_ref]
+purpose = "Unreached member reference who is still owed protective notice delivery."
+data_class = "member_contact"
+retention_basis = "case_lifecycle"
+
+[spine.restore_reach_tasks.opened_at]
+purpose = "Timestamp when automated delivery failed or timed out and last-inch work opened."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.restore_reach_tasks.resolved_at]
+purpose = "Timestamp when a named human confirmed last-inch outreach completed or closed."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+[spine.restore_reach_tasks.notice_id]
+purpose = "Notice identifier that failed to reach this person through automated channels."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.restore_reach_tasks.reason]
+purpose = "Closed reason code explaining why this person became last-inch work (timeout, suppressed, failed, unknown, expired)."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+[spine.restore_reach_tasks.high_need]
+purpose = "Flag marking a high-need person whose unreached status immediately pages a named human."
+data_class = "condition"
+retention_basis = "case_lifecycle"
+
+[spine.restore_reach_tasks.resolved_by]
+purpose = "Named campus staff seat who closed this last-inch follow-up."
+data_class = "campus_staff"
+retention_basis = "case_lifecycle"
+
+[spine.restore_reach_tasks.resolved_reason]
+purpose = "Visible human-written explanation of how the unreached person was finally reached or closed."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+# ── spine.retention_clocks ─────────────────────────────────────────
+[spine.retention_clocks.clock_id]
+purpose = "Primary key identifying one scheduled retention-expiry clock."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.retention_clocks.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on retention clocks."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.retention_clocks.subject_ref]
+purpose = "Identifier of the card, report, or person record governed by this retention clock."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.retention_clocks.data_class]
+purpose = "Data class naming which shreddable records this retention clock governs."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+[spine.retention_clocks.policy_ref]
+purpose = "Ratified retention policy reference specifying the retention duration."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+[spine.retention_clocks.expires_at]
+purpose = "Scheduled timestamp when the governed shreddable records must be destroyed."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.retention_clocks.state]
+purpose = "Clock state tracking active, paused, or shredded execution status."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+# ── spine.retention_pauses ─────────────────────────────────────────
+[spine.retention_pauses.pause_id]
+purpose = "Primary key identifying a pause interval halting a retention clock."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.retention_pauses.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on retention clock pauses."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.retention_pauses.clock_id]
+purpose = "Foreign key to the retention clock paused by a legal hold or open appeal."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.retention_pauses.cause]
+purpose = "Closed cause code (legal_hold, open_appeal) justifying why deletion was paused."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.retention_pauses.paused_at]
+purpose = "Timestamp when deletion was paused."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.retention_pauses.resumed_at]
+purpose = "Timestamp when the pause lifted and the retention clock resumed counting."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+# ── spine.ride_back_asks ─────────────────────────────────────────
+[spine.ride_back_asks.ask_id]
+purpose = "Primary key identifying one post-fix confirmation question sent to the reporter."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.ride_back_asks.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on ride-back asks."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.ride_back_asks.card_id]
+purpose = "Condition card whose claimed repair is being verified with the reporter."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.ride_back_asks.report_id]
+purpose = "Originating report identifying which reporter is asked whether the fix held."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.ride_back_asks.approval_id]
+purpose = "Human approval identifier authorizing this ride-back ask to be sent."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.ride_back_asks.leaf]
+purpose = "Taxonomy leaf classifying the condition being verified."
+data_class = "condition"
+retention_basis = "permanent_proof"
+
+[spine.ride_back_asks.channel]
+purpose = "Delivery channel ('sms') used to send the ride-back confirmation link."
+data_class = "member_contact"
+retention_basis = "permanent_proof"
+
+[spine.ride_back_asks.page_token]
+purpose = "Unguessable capability token allowing the reporter to answer yes or no without logging in."
+data_class = "member_contact"
+retention_basis = "case_lifecycle"
+
+[spine.ride_back_asks.state]
+purpose = "Lifecycle state tracking approved, sending, sent, ambiguous, answered, lapsed, withdrawn, or failed."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.ride_back_asks.claimant]
+purpose = "Worker identity holding the send lease while the ask is in sending state."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.ride_back_asks.sending_at]
+purpose = "Timestamp when the worker claimed the ride-back ask for wire dispatch."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.ride_back_asks.provider_ref]
+purpose = "Provider message receipt reference proving the SMS wire accepted the ask."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.ride_back_asks.wire]
+purpose = "Declared adapter wire name recording whether a real or fake SMS transport sent the ask."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.ride_back_asks.window_ends_at]
+purpose = "Deadline after which an unanswered ride-back ask lapses cleanly."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.ride_back_asks.answer]
+purpose = "Reporter's binary confirmation ('yes' fix held or 'no' reopen work)."
+data_class = "member_content"
+retention_basis = "permanent_proof"
+
+[spine.ride_back_asks.answered_at]
+purpose = "Timestamp when the reporter submitted their yes/no ride-back answer."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.ride_back_asks.unsure_at]
+purpose = "Timestamp recorded if the reporter tapped 'I cannot tell from here' on a live ask."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.ride_back_asks.why]
+purpose = "Visible reason required when a ride-back ask ends suppressed, failed, or withdrawn."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.ride_back_asks.created_at]
+purpose = "Timestamp when the approved ride-back ask row was created."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+# ── spine.routing_records ─────────────────────────────────────────
+[spine.routing_records.routing_id]
+purpose = "Primary key identifying one deterministic routing decision for a condition card."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.routing_records.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on routing records."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.routing_records.card_id]
+purpose = "Condition card routed to a campus owner seat."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.routing_records.release_ref]
+purpose = "Graph and taxonomy release reference under which routing ran."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+[spine.routing_records.rule_path]
+purpose = "Structured trace of routing rules evaluated to choose the owner seat."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+[spine.routing_records.owner_ref]
+purpose = "Resolved campus duty seat assigned ownership of the card."
+data_class = "campus_staff"
+retention_basis = "case_lifecycle"
+
+[spine.routing_records.accepted_sla]
+purpose = "Service-level interval governing expected acknowledgement time for this owner."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.routing_records.ack_deadline]
+purpose = "Computed deadline by which the routed owner must acknowledge the card."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.routing_records.override_reason]
+purpose = "Visible human-written rationale when an operator overrides deterministic routing."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+[spine.routing_records.created_at]
+purpose = "Timestamp when this routing decision was recorded."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+# ── spine.schema_migrations ─────────────────────────────────────────
+[spine.schema_migrations.version]
+purpose = "Four-digit migration sequence number identifying one applied database migration."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.schema_migrations.file_sha256]
+purpose = "SHA-256 digest of the applied migration file verifying schema immutability."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.schema_migrations.applied_at]
+purpose = "Timestamp when this migration was applied to the database."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+# ── spine.send_classes ─────────────────────────────────────────
+[spine.send_classes.class]
+purpose = "Primary key naming one of the six founder-ratified outbound send classes."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.send_classes.summary]
+purpose = "Concise definition of what messages belong to this ratified send class."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.send_classes.ratified_by]
+purpose = "Named authority who ratified the send class taxonomy."
+data_class = "campus_staff"
+retention_basis = "campus_configuration"
+
+[spine.send_classes.ratified_at]
+purpose = "Date on which the send class definition was ratified."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+# ── spine.send_freeze_episodes ─────────────────────────────────────────
+[spine.send_freeze_episodes.episode_id]
+purpose = "Primary key identifying one immutable global or per-campus send-freeze throw or lift."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.send_freeze_episodes.scope]
+purpose = "Freeze scope ('global' or 'tenant') specifying whether all campuses or one campus was frozen."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.send_freeze_episodes.tenant_id]
+purpose = "Target campus tenant UUID for tenant-scoped freezes (NULL for global freezes)."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.send_freeze_episodes.action]
+purpose = "Action taken ('freeze' or 'lift') recording the exact posture transition."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.send_freeze_episodes.actor_ref]
+purpose = "Named human who threw or lifted the send-freeze kill switch."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.send_freeze_episodes.reason]
+purpose = "Visible human-written justification required for every freeze throw or lift."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.send_freeze_episodes.at]
+purpose = "Timestamp when the send-freeze switch was thrown or lifted."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.send_freeze_episodes.episode_seq]
+purpose = "Monotonic sequence number breaking timestamp ties to prove exact freeze history order."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+# ── spine.send_policy ─────────────────────────────────────────
+[spine.send_policy.policy_key]
+purpose = "Primary key naming a ratified operational policy setting (freeze, caps, clocks, budgets)."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.send_policy.value]
+purpose = "Typed JSON policy value validated by database CHECK constraints per policy_key."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.send_policy.version]
+purpose = "Monotonic version counter pinned into permits and clocks whenever policy is read."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.send_policy.ratified_by]
+purpose = "Named authority who ratified the current policy value."
+data_class = "campus_staff"
+retention_basis = "campus_configuration"
+
+[spine.send_policy.ratified_at]
+purpose = "Date on which the current policy value was ratified."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.send_policy.updated_at]
+purpose = "Timestamp when this policy row was last updated."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+# ── spine.staging_quarantine ─────────────────────────────────────────
+[spine.staging_quarantine.quarantine_id]
+purpose = "Primary key identifying a poisoned staging or intake row isolated instead of dropped."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.staging_quarantine.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on quarantined records."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.staging_quarantine.staging_row]
+purpose = "Snapshot of the unprocessable staging or intake row preserved for human inspection and readmission."
+data_class = "member_content"
+retention_basis = "ephemeral_operational"
+
+[spine.staging_quarantine.reason]
+purpose = "Machine diagnostic explaining why the row could not be processed normally."
+data_class = "audit_proof"
+retention_basis = "ephemeral_operational"
+
+[spine.staging_quarantine.paged_at]
+purpose = "Timestamp when an on-call human was paged about this quarantined record."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.staging_quarantine.reconciled_at]
+purpose = "Timestamp when a named human readmitted or reconciled the quarantined row."
+data_class = "audit_proof"
+retention_basis = "ephemeral_operational"
+
+[spine.staging_quarantine.created_at]
+purpose = "Timestamp when the row was isolated into quarantine."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.staging_quarantine.reconciled_by]
+purpose = "Named campus staff seat who readmitted or resolved the quarantined row."
+data_class = "campus_staff"
+retention_basis = "ephemeral_operational"
+
+[spine.staging_quarantine.reconciled_reason]
+purpose = "Visible human-written explanation recorded when reconciling the quarantined row."
+data_class = "audit_proof"
+retention_basis = "ephemeral_operational"
+
+# ── spine.taxonomy_leaves ─────────────────────────────────────────
+[spine.taxonomy_leaves.release_id]
+purpose = "Taxonomy release identifier pinning this closed condition leaf."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.taxonomy_leaves.leaf]
+purpose = "Specific physical-world condition leaf code used by triage, routing, and verification."
+data_class = "condition"
+retention_basis = "campus_configuration"
+
+[spine.taxonomy_leaves.family]
+purpose = "Parent condition family grouping related taxonomy leaves."
+data_class = "condition"
+retention_basis = "campus_configuration"
+
+[spine.taxonomy_leaves.routing]
+purpose = "Flag indicating whether this leaf participates in deterministic campus routing."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+# ── spine.taxonomy_vocab ─────────────────────────────────────────
+[spine.taxonomy_vocab.release_id]
+purpose = "Taxonomy release identifier pinning this closed vocabulary entry."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.taxonomy_vocab.kind]
+purpose = "Vocabulary category (severity, hazard, shield, or intake classification axis)."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.taxonomy_vocab.value]
+purpose = "Allowed closed-vocabulary token value within that category."
+data_class = "condition"
+retention_basis = "campus_configuration"
+
+# ── spine.tenant_send_freeze ─────────────────────────────────────────
+[spine.tenant_send_freeze.tenant_id]
+purpose = "Primary key identifying the campus whose outbound send-freeze posture is stored."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.tenant_send_freeze.frozen]
+purpose = "Boolean kill switch halting all non-exempt outbound sends for this campus when true."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.tenant_send_freeze.version]
+purpose = "Monotonic version counter checked by dispatch fences to detect mid-flight freezes."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.tenant_send_freeze.reason]
+purpose = "Visible human-stated reason explaining the campus's current freeze or lift posture."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.tenant_send_freeze.updated_at]
+purpose = "Timestamp when the campus freeze switch was last toggled."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.tenant_send_freeze.thrown_by]
+purpose = "Named human who last threw or lifted the campus send-freeze switch."
+data_class = "campus_staff"
+retention_basis = "campus_configuration"
+
+# ── spine.tenants ─────────────────────────────────────────
+[spine.tenants.tenant_id]
+purpose = "Primary key UUID isolating each campus tenant across FORCE-RLS policies."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.tenants.slug]
+purpose = "URL-safe unique campus slug used in routing and operator configuration."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.tenants.display_name]
+purpose = "Official campus display name rendered into member notices and console headers."
+data_class = "condition"
+retention_basis = "campus_configuration"
+
+[spine.tenants.synthetic]
+purpose = "Safety guard flag distinguishing fictional test campuses from real campuses."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.tenants.activated_at]
+purpose = "Timestamp when the campus tenant was formally activated."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.tenants.created_at]
+purpose = "Timestamp when the campus tenant row was provisioned."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.tenants.timezone]
+purpose = "IANA timezone identifier governing campus quiet hours and local notice scheduling."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.tenants.last_beat_at]
+purpose = "Heartbeat timestamp recording the worker's latest completed sweep for this campus."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+# ── spine.verification_map ─────────────────────────────────────────
+[spine.verification_map.release_id]
+purpose = "Verification release identifier pinning default verification classes per condition leaf."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.verification_map.leaf]
+purpose = "Taxonomy condition leaf mapped to a default verification class."
+data_class = "condition"
+retention_basis = "campus_configuration"
+
+[spine.verification_map.default_class]
+purpose = "Default verification strength required before closing a repair on this condition leaf."
+data_class = "condition"
+retention_basis = "campus_configuration"
+
+# ── spine.verification_params ─────────────────────────────────────────
+[spine.verification_params.release_id]
+purpose = "Verification release identifier pinning operational verification thresholds."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.verification_params.kind]
+purpose = "Parameter category (window, threshold, or class setting)."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.verification_params.key]
+purpose = "Parameter name within the verification release."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.verification_params.value]
+purpose = "Ratified parameter value governing verification timers or thresholds."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+# ── spine.witness_acks ─────────────────────────────────────────
+[spine.witness_acks.ack_id]
+purpose = "Primary key identifying a witness acknowledgement of a harm-correction notice."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.witness_acks.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on witness acknowledgements."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.witness_acks.correction_ref]
+purpose = "Reference to the harm-correction notice or confession being witnessed."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.witness_acks.witness_ref]
+purpose = "Named campus witness seat attesting to the harm-correction summary."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.witness_acks.summary_hash]
+purpose = "Cryptographic hash of the correction summary acknowledged by the witness."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.witness_acks.channel_ref]
+purpose = "Channel reference through which the witness acknowledgement was recorded."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.witness_acks.acked_at]
+purpose = "Timestamp when the witness sealed their acknowledgement."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+# ── spine.work_orders ─────────────────────────────────────────
+[spine.work_orders.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on work orders."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.work_orders.wo_id]
+purpose = "Primary key identifying one repair work order sub-object for a condition card."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.work_orders.card_id]
+purpose = "Condition card whose physical repair this work order tracks."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.work_orders.state]
+purpose = "Work order lifecycle state (draft, pushed, linked, status_synced, closed, push_failed)."
+data_class = "condition"
+retention_basis = "case_lifecycle"
+
+[spine.work_orders.their_ref]
+purpose = "Campus CMMS ticket identifier returned by the port or entered manually by staff."
+data_class = "condition"
+retention_basis = "case_lifecycle"
+
+[spine.work_orders.idempotency_key]
+purpose = "Deterministic key preventing duplicate CMMS work order creation on retry."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.work_orders.packet_sha256]
+purpose = "SHA-256 digest committing to the formatted work order packet handed to the CMMS."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+[spine.work_orders.created_at]
+purpose = "Timestamp when the work order draft was created."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.work_orders.updated_at]
+purpose = "Timestamp of the latest work order state transition."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.work_orders.abandoned]
+purpose = "Flag marking a draft released without ever crossing to a CMMS port."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.work_orders.manually_entered]
+purpose = "Flag distinguishing human-keyed manual CMMS entry from automated wire creation."
+data_class = "audit_proof"
+retention_basis = "case_lifecycle"
+
+[spine.work_orders.entered_by]
+purpose = "Named campus staff seat who manually keyed the work order into the CMMS."
+data_class = "campus_staff"
+retention_basis = "case_lifecycle"
+
+# ── spine.workorder_create_leases ─────────────────────────────────────────
+[spine.workorder_create_leases.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on work-order creation leases."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.workorder_create_leases.card_id]
+purpose = "Card identifier locked so only one worker creates a CMMS work order at a time."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.workorder_create_leases.claimed_by]
+purpose = "Worker identity holding the creation lease."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.workorder_create_leases.claimed_at]
+purpose = "Timestamp when the creation lease was acquired."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.workorder_create_leases.expires_at]
+purpose = "Lease expiration timestamp enabling safe recovery after worker crashes."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+# ── spine.workorder_projections ─────────────────────────────────────────
+[spine.workorder_projections.projection_id]
+purpose = "Primary key identifying a legacy work-order projection row linked to a card."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.workorder_projections.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on work-order projections."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.workorder_projections.card_id]
+purpose = "Condition card associated with this projected external work order."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.workorder_projections.state]
+purpose = "Projected work order status synchronized with external facilities tracking."
+data_class = "condition"
+retention_basis = "case_lifecycle"
+
+[spine.workorder_projections.external_ref]
+purpose = "External CMMS work-order reference identifier."
+data_class = "condition"
+retention_basis = "case_lifecycle"
+
+[spine.workorder_projections.idempotency_key]
+purpose = "Idempotency key preventing duplicate external work-order creation."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.workorder_projections.created_at]
+purpose = "Timestamp when the work-order projection was created."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
+[spine.workorder_projections.updated_at]
+purpose = "Timestamp when the work-order projection was last updated."
+data_class = "structural"
+retention_basis = "case_lifecycle"
