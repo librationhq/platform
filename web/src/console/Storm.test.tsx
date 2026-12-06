@@ -221,6 +221,65 @@ describe('the queue, drawn whole in the ceremony\'s grammar', () => {
   })
 })
 
+describe('operator journey seam 3 — Storm rows render and link card_id', () => {
+  const AT = '2026-11-30T11:00:00.000Z'
+
+  it('renders each row card_id in monospace <code> and links to /console?card=<id>',
+    async () => {
+      const cardA = 'eeeeeeee-0000-4000-8000-000000000001'
+      const cardB = 'eeeeeeee-0000-4000-8000-000000000002'
+      const cardSpecial = 'card/with space&1=2'
+      serve(page({
+        rows: [
+          row({ card_id: cardA, received_at: AT, card_created_at: AT }),
+          row({ card_id: cardB, received_at: AT, card_created_at: AT }),
+          row({ card_id: cardSpecial, received_at: AT, card_created_at: AT }),
+        ],
+        total: 3,
+      }))
+      const { getAllByRole } = render(<Storm />)
+      const links = await waitFor(() => {
+        const found = getAllByRole('link')
+        expect(found).toHaveLength(3)
+        return found
+      })
+
+      expect(links.map((a) => a.getAttribute('href'))).toEqual([
+        `/console?card=${encodeURIComponent(cardA)}`,
+        `/console?card=${encodeURIComponent(cardB)}`,
+        `/console?card=${encodeURIComponent(cardSpecial)}`,
+      ])
+
+      const names = links.map((a) => (a.getAttribute('aria-label') || a.textContent || '').trim())
+      expect(new Set(names).size).toBe(3)
+      for (const [idx, expectedId] of [cardA, cardB, cardSpecial].entries()) {
+        const code = links[idx].querySelector('code.mono')
+        expect(code).not.toBeNull()
+        expect(code!.textContent).toBe(expectedId)
+        expect(names[idx]).toContain(expectedId)
+      }
+    })
+
+  it('omits CardLink when card_id is empty or whitespace-only', async () => {
+    serve(page({
+      rows: [
+        row({ card_id: '', received_at: AT, card_created_at: AT }),
+        row({ card_id: '   ', received_at: AT, card_created_at: AT }),
+      ],
+      total: 2,
+    }))
+    const { container, queryAllByRole } = render(<Storm />)
+    await waitFor(() => {
+      expect(container.querySelectorAll('.esc')).toHaveLength(2)
+    })
+    expect(queryAllByRole('link')).toHaveLength(0)
+    expect(container.querySelectorAll('code.mono')).toHaveLength(0)
+    for (const meta of container.querySelectorAll('.escmeta')) {
+      expect(meta.textContent!.trim().startsWith('·')).toBe(false)
+    }
+  })
+})
+
 // ── W-1 · a LIST-shaped `detail` is no sentence (doors 4466 A5, 4472 A1) ────
 //
 // A validation 422's `detail` is a LIST (`[{type, loc, msg}]`, U2f/U2g), and a

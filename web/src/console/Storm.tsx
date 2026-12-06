@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type MouseEvent } from 'react'
+import { useRouter } from '@tanstack/react-router'
 import { useConsoleRead } from './session'
 
 /** Screen 2 · STORM — the operator queue, drawn whole.
@@ -121,6 +122,23 @@ function words(r: QueueRow): string | null {
   return r.content_text
 }
 
+function CardLink({ cardId }: { cardId: string }) {
+  const router = useRouter({ warn: false })
+  if (!cardId || !cardId.trim()) return null
+  const href = `/console?card=${encodeURIComponent(cardId)}`
+  function open(e: MouseEvent<HTMLAnchorElement>) {
+    if (!router || e.defaultPrevented || e.button !== 0
+        || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    e.preventDefault()
+    void router.navigate({ href })
+  }
+  return (
+    <a className="ghost" href={href} onClick={open}>
+      <code className="mono">{cardId}</code>
+    </a>
+  )
+}
+
 function Row({ r }: { r: QueueRow }) {
   return (
     // `.card.esccard` is the PROVEN GROUND (the R-4 re-door's B1): the
@@ -148,6 +166,12 @@ function Row({ r }: { r: QueueRow }) {
       <div className="escwho">{r.base} · {r.assist_state}</div>
       <div className="escwhy">{words(r)}</div>
       <div className="escmeta">
+        {r.card_id && r.card_id.trim() && (
+          <>
+            <CardLink cardId={r.card_id} />
+            {' · '}
+          </>
+        )}
         <span className="mono">{r.source_channel}</span>
         {r.report_count > 1 && (
           <>

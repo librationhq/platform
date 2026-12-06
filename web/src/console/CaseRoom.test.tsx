@@ -1259,3 +1259,79 @@ describe('an act answered 401 asks the session seam', () => {
     expect(container.querySelector(`${scope}.refused`)).toBeTruthy()
   })
 })
+
+describe('operator journey seam 3 — CaseRoom displays card_id in monospace <code>', () => {
+  it('shows card_id in <code class="mono"> when notices are loaded', async () => {
+    const { container } = await withNotices(notices([approved()]))
+    await waitFor(() => expect(container.querySelector('.casenote')).toBeTruthy())
+    const code = container.querySelector('.caseroom code.mono')
+    expect(code).not.toBeNull()
+    expect(code!.textContent).toBe(CARD)
+  })
+
+  it('shows card_id in <code class="mono"> when the card has no notices yet', async () => {
+    const { container } = await withNotices(notices([]))
+    await waitFor(() =>
+      expect(container.textContent).toContain('No notice has been drafted'))
+    const code = container.querySelector('.caseroom code.mono')
+    expect(code).not.toBeNull()
+    expect(code!.textContent).toBe(CARD)
+  })
+
+  it('shows card_id in <code class="mono"> when the read is refused', async () => {
+    const { container } = await withNotices({ detail: 'not readable' }, 404)
+    await waitFor(() => expect(container.textContent).toContain('not readable'))
+    const code = container.querySelector('.caseroom code.mono')
+    expect(code).not.toBeNull()
+    expect(code!.textContent).toBe(CARD)
+  })
+
+  it('encodes cardId in the notices fetch URL, refuses malformed 200 payloads, and falls back to cardId when payload omits card_id', async () => {
+    const rawCard = '../escalations#'
+    const spy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ escalations: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+    const { container, unmount } = render(
+      <main className="console"><CaseRoom cardId={rawCard} /></main>,
+    )
+    await waitFor(() =>
+      expect(container.textContent).toContain('the read answered with no record'))
+    expect(spy).toHaveBeenCalledWith(
+      `/api/console/cards/${encodeURIComponent(rawCard)}/notices`,
+    )
+    expect(container.querySelector('.caseroom code.mono')?.textContent).toBe(rawCard)
+    unmount()
+
+    vi.restoreAllMocks()
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ card_id: '', notices: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+    const view2 = render(
+      <main className="console"><CaseRoom cardId={CARD} /></main>,
+    )
+    await waitFor(() =>
+      expect(view2.container.textContent).toContain('No notice has been drafted'))
+    expect(view2.container.querySelector('.caseroom code.mono')?.textContent).toBe(CARD)
+    view2.unmount()
+
+    vi.restoreAllMocks()
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ card_id: '   ', notices: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+    const view3 = render(
+      <main className="console"><CaseRoom cardId={CARD} /></main>,
+    )
+    await waitFor(() =>
+      expect(view3.container.textContent).toContain('No notice has been drafted'))
+    expect(view3.container.querySelector('.caseroom code.mono')?.textContent).toBe(CARD)
+  })
+})

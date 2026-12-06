@@ -1,6 +1,8 @@
 import {
-  Fragment, useCallback, useEffect, useRef, useState, type ReactNode,
+  Fragment, useCallback, useEffect, useRef, useState, useSyncExternalStore,
+  type ReactNode,
 } from 'react'
+import { useRouter } from '@tanstack/react-router'
 
 import './console-tokens.css'
 import './console-shell.css'
@@ -934,17 +936,52 @@ function ThisSeat(
 // exists. When it is absent, §7.1 applies exactly: nothing to show is
 // nothing shown — no empty-state card, no "select a card" prompt.
 //
-// Read off `window.location` rather than the router's search, deliberately:
-// `validateSearch` lives in `router.tsx`, which is not this arc's file to
-// edit. The one consequence, stated because it is real: under
-// `createMemoryHistory` (the render harness) the two diverge, so a test that
-// wants a card sets `window.history.replaceState` rather than a route param.
-function askedCard(): string | null {
-  return new URLSearchParams(window.location.search).get('card')
+// Read `?card=` reactively from the router location when inside a
+// RouterProvider, falling back safely to `window.location.search` (plus
+// `popstate`) when mounted outside a router or under a memory-history test
+// harness that seeded `window.history.replaceState` without a route query.
+function cardFromSearch(search: string): string | null {
+  const card = new URLSearchParams(search).get('card')?.trim()
+  return card || null
+}
+
+function useAskedCard(): string | null {
+  const router = useRouter({ warn: false })
+  const initialHref = useRef<string | null>(router ? router.state.location.href : null)
+  const routerNavigated = useRef(false)
+  const subscribe = useCallback((onStoreChange: () => void) => {
+    const onRouterChange = () => {
+      if (router && initialHref.current !== null
+          && router.state.location.href !== initialHref.current) {
+        routerNavigated.current = true
+      }
+      onStoreChange()
+    }
+    const unsubResolved = router ? router.subscribe('onResolved', onRouterChange) : null
+    const unsubHistory = router ? router.history.subscribe(onRouterChange) : null
+    window.addEventListener('popstate', onStoreChange)
+    return () => {
+      unsubResolved?.()
+      unsubHistory?.()
+      window.removeEventListener('popstate', onStoreChange)
+    }
+  }, [router])
+  const getSnapshot = useCallback((): string | null => {
+    if (router) {
+      const loc = router.state.location
+      const fromRouter = cardFromSearch(loc.searchStr)
+      if (fromRouter !== null || routerNavigated.current
+          || (initialHref.current !== null && loc.href !== initialHref.current)) {
+        return fromRouter
+      }
+    }
+    return cardFromSearch(window.location.search)
+  }, [router])
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 }
 
 export function ConsoleShell() {
-  const card = askedCard()
+  const card = useAskedCard()
   const { seat, refresh, recheck } = useSeat()
   // What a refused read or act asks: the seam, about the seat on screen when
   // it was made (a read keeps the function of the render it was made under).
@@ -956,6 +993,28 @@ export function ConsoleShell() {
     ? JSON.stringify([seat.who.tenant_id, seat.who.operator_id, seat.who.handle])
     : null
   const roomKey = typist === null ? seat.at : typist
+  // Shell-scoped, prototype-safe, seat-scoped settlement counters per card so
+  // a CaseRoom or Holds remounted after switching A -> B -> A reloads when an
+  // in-flight act started on the earlier mount settles 200 OK, without
+  // prototype-key collisions or cross-seat refetches.
+  const [settledCards, setSettledCards] = useState(() => new Map<string, number>())
+  const bumpSettled = useCallback((key: string) => {
+    setSettledCards((prev) => {
+      const next = new Map(prev)
+      next.set(key, (prev.get(key) || 0) + 1)
+      return next
+    })
+  }, [])
+  const noteCaseSettled = useCallback((settledCardId: string) => {
+    if (!typist) return
+    bumpSettled(`${typist}|caseroom|${settledCardId}`)
+  }, [bumpSettled, typist])
+  const noteHoldsSettled = useCallback((settledCardId: string) => {
+    if (!typist) return
+    bumpSettled(`${typist}|holds|${settledCardId}`)
+  }, [bumpSettled, typist])
+  const caseSettled = typist && card ? settledCards.get(`${typist}|caseroom|${card}`) || 0 : 0
+  const holdsSettled = typist && card ? settledCards.get(`${typist}|holds|${card}`) || 0 : 0
   // A SEAT CHANGE UNDER HER (another tab's seat, found by a look) remounts
   // the room, and the box she was typing in goes with it: focus would fall
   // to the page body, and a screen reader would be left nowhere. Focus goes
@@ -1212,8 +1271,11 @@ export function ConsoleShell() {
               signed cookie, never from this prop. */}
           {reading && card && (
             <CaseRoom
+              key={card}
               cardId={card}
               seat={who}
+              settled={caseSettled}
+              onSettled={noteCaseSettled}
             />
           )}
           {/* THE SEAT TRAVELS INTO THE LEDGER SINCE C2-3, and for a reason
@@ -1251,7 +1313,12 @@ export function ConsoleShell() {
               rather than a row~~ it mounts while a seat stands, ruling 213.)
               */}
           {reading && card && <SessionRead session={seat} cardId={card}>
-            <Holds cardId={card} seat={who} />
+            <Holds
+              cardId={card}
+              seat={who}
+              settled={holdsSettled}
+              onSettled={noteHoldsSettled}
+            />
           </SessionRead>}
           {reading && card && <LateDisposition cardId={card} session={seat} />}
           {reading && card && <SessionRead session={seat} cardId={card}>
