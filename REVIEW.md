@@ -53,8 +53,12 @@ real past finding):
 - The verdict is yours. The maker or the orchestrator may send a finding back once with a reason: answer it.
   A dispute that stands is the founder's.
 - If you found none: say what you attacked, what you ran and what you did not run, in ten lines.
-- In every verdict, name the served model as reported by the harness. If the model is missing or differs from
-  the model the brief requested, record `CANNOT JUDGE` and give that reason.
+- In every verdict, name the served model attested deterministically from the harness transcript
+  (`road/verify_reviewer_model.py`), never claimed in prose alone. If the attested model is missing, mixed, or
+  differs from the model the brief requested, record `CANNOT JUDGE` and give that reason. For a bounded change
+  touching no walled path, no floor or promise path, no migration and no life-safety path, an independent
+  reviewer who built none of the change in another session qualifies equivalently when its served model is
+  attested this way; walled, floor, promise, migration and life-safety changes still require another model family.
 - If you could not run or could not decide: say `CANNOT JUDGE` and why. The change then waits; it is not a pass.
   After that verdict, the orchestrator assigns one independent reviewer on another harness to the same commit.
   Use that harness's most capable model at extra-high or maximum reasoning effort. The reviewer works under
@@ -76,6 +80,11 @@ edit is what makes `road` judge again. For a BLOCK do it yourself, at once; for 
 The same reviewer returns for the cure: round two reads only what changed since round one and runs your own
 tests again; say of each earlier defect whether it is cured. After round three, stop: write one paragraph on why
 the change does not converge, and recommend splitting it or one decision for the founder.
+
+When a change already holds a clean `PASS` on its prior reviewed head and is updated solely to merge or rebase
+onto newer `main` or mechanically re-key a migration, with zero semantic diff in `git range-diff` against that
+prior verdict's head, the reviewer may confirm the mechanical delta and post the new head's verdict instead of
+repeating a full review. Any non-mechanical delta requires a full review.
 
 ## The sweeper
 
