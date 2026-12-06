@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useId } from 'react'
 
 import { hasVisibleCharacter } from './reason'
 import {
   useAct, useConsoleRead, useDraft, useInFlight,
 } from './session'
+import { useHoldConfirm } from './useHoldConfirm'
 
 // THE DISPATCHER LANE — the console surface where a named human sees and
 // ANSWERS the pages and the assignments (founder ruling, 2026-08-29 council:
@@ -232,12 +234,17 @@ const assignmentNamed = (id: string, act: string): Named => ({
  *  fill face, the `.fill small` accountability line naming the human, the
  *  weight-note beside it. One local component so a second dialect of the
  *  hold is impossible on this surface by construction. */
+const CONFIRM = (label: string) => `Confirm: ${label.replace(/^Hold to /, '')}`
+const CANCEL = 'Cancel'
+
 function HoldToSign(
-  { ready, label, small, weightId, named, onCommit, children }:
-  { ready: boolean; label: string; small: string; weightId: string
-    named?: Named; onCommit: () => void; children: React.ReactNode },
+  { ready, sending, label, small, weightId, named, onCommit, children }:
+  { ready: boolean; sending: boolean; label: string; small: string; weightId: string
+    named?: Named; onCommit: () => Promise<unknown> | void; children: React.ReactNode },
 ) {
+  const fallbackId = useId()
   const [holding, setHolding] = useState(false)
+  const inFlight = useRef(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const stop = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current)
@@ -245,39 +252,59 @@ function HoldToSign(
     setHolding(false)
   }, [])
   useEffect(() => stop, [stop])
+  const step = useHoldConfirm({ ready, sending, stop })
   const commit = () => {
+    step.markHoldCommitted()
     stop()
-    onCommit()
+    void onCommit()
   }
   function start() {
-    if (!ready || timer.current !== null) return
+    if (!ready || sending || inFlight.current || timer.current !== null) return
     setHolding(true)
     timer.current = setTimeout(commit, HOLD_MS)
   }
+  async function confirm() {
+    step.clearPointer()
+    if (!ready || sending || inFlight.current) return
+    inFlight.current = true
+    step.setSubmitting(true)
+    try {
+      await onCommit()
+    } finally {
+      inFlight.current = false
+      step.setSubmitting(false)
+      step.close(true)
+    }
+  }
+  const confirmId = named ? `${named.act}-confirm` : `confirm-${fallbackId}`
+  const labelledBy = named ? `${named.name} ${confirmId}` : confirmId
+  const describedBy = named ? named.description : undefined
+  const busy = sending || step.submitting
   return (
     <div className="actrow">
       <button
         type="button"
+        ref={step.control}
         // a row's hold names its row first (issue 1090); the assign form,
         // which is no row, passes no `named` and stays as it was
         id={named && named.act}
         className={`fill signhold${holding ? ' holding' : ''}`}
-        disabled={!ready}
+        disabled={!ready || sending}
         aria-labelledby={named && `${named.name} ${named.act}`}
         aria-describedby={named ? `${named.description} ${weightId}` : weightId}
-        // POINTER-HOLD OR SPACE-HOLD, NEVER ENTER (§7.5's keyboard law):
-        // an act on the record must not land on a keypress that happens to
-        // be where the focus was. Enter is swallowed.
-        onPointerDown={start}
-        onPointerUp={stop}
-        onPointerLeave={stop}
-        onPointerCancel={stop}
+        // POINTER-HOLD OR SPACE-HOLD, plus the issue 961 two-press confirm route
+        // on click or Enter (never commits on a single press).
+        onPointerDown={() => { step.markPointerStart(); start() }}
+        onPointerUp={() => { step.markPointerEnd(); stop() }}
+        onPointerLeave={() => { step.markPointerCancel(); stop() }}
+        onPointerCancel={() => { step.markPointerCancel(); stop() }}
+        onClick={step.onHoldClick}
         onKeyDown={(ev) => {
-          if (ev.key === 'Enter') ev.preventDefault()
+          step.onHoldEnter(ev)
           if (ev.key === ' ' && !ev.repeat) { ev.preventDefault(); start() }
         }}
         onKeyUp={(ev) => { if (ev.key === ' ') stop() }}
-        onBlur={stop}
+        onBlur={() => { step.markPointerEnd(); stop() }}
       >
         {label}
         {/* the accountability line, never optional — Round 1's unification:
@@ -294,6 +321,40 @@ function HoldToSign(
       {/* §5.2's law — the consequence beside the button, and what the
           record will and will not say. ⚑ build-authored, per act. */}
       {children}
+      {step.confirming && (
+        <div
+          role="group"
+          aria-labelledby={labelledBy}
+          aria-describedby={describedBy}
+          tabIndex={-1}
+          ref={step.stepRef}
+          className="confirmstep"
+          onPointerDown={step.onStepPointerDown}
+          onMouseDown={step.onStepMouseDown}
+          onKeyDown={step.onStepKeyDown}
+          onBlur={step.onStepBlur}
+        >
+          <small>{small}</small>{' '}
+          <button
+            type="button"
+            id={confirmId}
+            aria-labelledby={named ? labelledBy : undefined}
+            aria-describedby={describedBy}
+            disabled={!ready}
+            aria-disabled={busy ? 'true' : undefined}
+            onClick={() => { void confirm() }}
+          >
+            {CONFIRM(label)}
+          </button>{' '}
+          <button
+            type="button"
+            aria-disabled={busy ? 'true' : undefined}
+            onClick={step.onCancel}
+          >
+            {CANCEL}
+          </button>
+        </div>
+      )}
     </div>
   )
 }
@@ -366,7 +427,8 @@ function AckPageAct(
   return (
     <div className="escact">
       <HoldToSign
-        ready={!sending}
+        ready
+        sending={sending}
         label="Hold to acknowledge the page"
         small={`acknowledged by ${seat.display_name} · sealed`}
         weightId={`weight-p-${p.page_id}`}
@@ -411,7 +473,7 @@ function ManualFallbackAct(
   // in flight is the seat's, not this mount's (issue 941, slice 0)
   const [sending, once] = useInFlight(url)
   const [refused, setRefused] = useState<string | null>(null)
-  const ready = outcome !== '' && !sending &&
+  const ready = outcome !== '' &&
     (outcome !== 'reached' || /^[!-~]{1,64}$/.test(reachedRef))
   // issue 1090: each box and the hold are named by this page's row
   const row = pageNamed(p.page_id, `manual-hold-${p.page_id}`)
@@ -488,6 +550,7 @@ function ManualFallbackAct(
           <HoldToSign
             key={`${outcome}:${reachedRef}`}
             ready={ready}
+            sending={sending}
             label="Hold to record manual path"
             small={`Record as ${seat.display_name}`}
             weightId={`manual-weight-${p.page_id}`}
@@ -521,7 +584,7 @@ function OnBehalfAct(
   // in flight is the seat's, not this mount's (issue 941, slice 0)
   const [sending, once] = useInFlight(url)
   const [refused, setRefused] = useState<string | null>(null)
-  const ready = hasVisibleCharacter(reason) && !sending
+  const ready = hasVisibleCharacter(reason)
   // issue 1090: the box and the hold are named by this assignment's row
   const row = assignmentNamed(a.assignment_id, `behalf-hold-${a.assignment_id}`)
   const commit = () => once(close)
@@ -562,6 +625,7 @@ function OnBehalfAct(
       />
       <HoldToSign
         ready={ready}
+        sending={sending}
         label="Hold to close on their behalf"
         small={`closed on behalf by ${seat.display_name} · reason `
           + 'required · sealed'}
@@ -609,7 +673,7 @@ function ReassignAct(
   const mins = Number.parseInt(minutes, 10)
   const ready = hasVisibleCharacter(reason)
     && hasVisibleCharacter(assignee)
-    && Number.isInteger(mins) && mins > 0 && !sending
+    && Number.isInteger(mins) && mins > 0
   // issue 1090: the three boxes and the hold are named by this assignment's row
   const row = assignmentNamed(a.assignment_id, `reassign-hold-${a.assignment_id}`)
   const commit = () => once(reassign)
@@ -673,6 +737,7 @@ function ReassignAct(
       />
       <HoldToSign
         ready={ready}
+        sending={sending}
         label="Hold to reassign"
         small={`reassigned by ${seat.display_name} · reason required `
           + '· sealed'}
@@ -730,7 +795,8 @@ function AckAssignmentAct(
   return (
     <div className="escact">
       <HoldToSign
-        ready={!sending}
+        ready
+        sending={sending}
         label="Hold to acknowledge the assignment"
         small={`acknowledged by ${seat.display_name} · sealed`}
         weightId={`weight-a-${a.assignment_id}`}
@@ -783,7 +849,7 @@ function AssignAct(
     .test(card.trim())
   const ready = hasVisibleCharacter(card) && cardShaped
     && hasVisibleCharacter(assignee)
-    && Number.isInteger(mins) && mins > 0 && !sending
+    && Number.isInteger(mins) && mins > 0
   const commit = () => once(assign)
   async function assign() {
     setRefused(null)
@@ -841,6 +907,7 @@ function AssignAct(
           />
           <HoldToSign
             ready={ready}
+            sending={sending}
             label="Hold to assign the case"
             small={`assigned by ${seat.display_name} · sealed`}
             weightId="weight-assign"
