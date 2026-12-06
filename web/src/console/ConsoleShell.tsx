@@ -456,6 +456,7 @@ type SendPosture = {
   frozen_for_campus: boolean
   scope?: 'global' | 'tenant' | null
   thrown_by: string | null
+  campus_thrown_by?: string | null
   reason: string | null
   at: string | null
   last_beat_at: string | null
@@ -574,9 +575,13 @@ function FreezeSwitch(
   const episodeRef = useRef(posture.campus_episode)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
+  const campusThrower = posture.campus_thrown_by !== undefined
+    ? posture.campus_thrown_by
+    : (posture.scope === 'global' ? null : posture.thrown_by)
   const needsReview = posture.frozen_for_campus
     && seat !== null
-    && seat.handle === posture.thrown_by
+    && campusThrower !== null
+    && seat.handle === campusThrower
     && Boolean(posture.situation_changed)
     && posture.reason_confirmation_pending !== false
 
