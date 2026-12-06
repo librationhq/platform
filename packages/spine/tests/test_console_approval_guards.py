@@ -9,8 +9,12 @@ Kill table (each failure mode driven through the public entry point):
   - FM-493-2: stale `words_sha256` after instruction cleared -> 409, nothing written.
   - FM-493-3: malformed `words_sha256` (wrong length, non-hex, blank) -> 422 before DB.
   - FM-493-4: fresh `words_sha256` (lower or upper hex) -> 200, sealed.
-  - FM-493-5: `rendering_artifact` runs INSIDE `conn.transaction()` AFTER `lock_notice_parent`
-              (no TOCTOU race with concurrent `/instruction` updates).
+  - FM-493-5: `rendering_artifact` stays before `lock_notice_parent` (preserving
+              `test_A_FAILED_CEREMONY_SEALS_NO_APPROVAL`'s pre-lock seam without
+              deadlocking), while `render_body` re-verifies the words INSIDE
+              `conn.transaction()` AFTER `lock_notice_parent` so a concurrent
+              `/instruction` edit is refused on digest mismatch and never seals
+              stale words.
   - FM-493-6: legacy callers sending `{"reason": ...}` alone still succeed (200);
               smuggling `approver_ref` is still 422 (`extra="forbid"`).
   - FM-493-7: `NoticeWords.words_sha256` equals `words_digest(body)` when body is present
@@ -31,6 +35,7 @@ from __future__ import annotations
 
 import contextlib
 import hashlib
+import json
 import os
 import pathlib
 import sys
@@ -314,7 +319,8 @@ class StaleWordsAndLockOrderTests(unittest.TestCase):
 
     def _run_record_approval(self, *, body: str, expected_words_sha256: str | None = None,
                              enforce_approval_right: bool = False,
-                             may_approve: bool = True):
+                             may_approve: bool = True,
+                             locked_body: str | None = None):
         conn = MagicMock()
         cur = conn.cursor.return_value.__enter__.return_value
         cur.fetchone.side_effect = [
@@ -329,19 +335,28 @@ class StaleWordsAndLockOrderTests(unittest.TestCase):
             state="draft", approval_id=None, base="active", protect="guiding",
         )
         events: list[str] = []
+        render_calls = 0
 
         def fake_lock(*args, **kwargs):
             events.append("lock_notice_parent")
             return locked
 
         def fake_render(*args, **kwargs):
+            nonlocal render_calls
+            render_calls += 1
             events.append("rendering_artifact")
-            return {"rendered_body": body}
+            current = body if render_calls == 1 else (locked_body or body)
+            return {"rendered_body": current, "instruction": None}
+
+        def fake_render_body(*args, **kwargs):
+            events.append("render_body")
+            return body if locked_body is None else locked_body
 
         with (
             patch.object(compose, "assert_session_tenant"),
             patch.object(compose, "lock_notice_parent", side_effect=fake_lock),
             patch.object(compose, "rendering_artifact", side_effect=fake_render),
+            patch.object(compose, "render_body", side_effect=fake_render_body),
             patch.object(compose, "artifact_hash", return_value=b"\x01" * 32),
             patch.object(compose, "snapshot_commitment", return_value=b"\x02" * 32),
             patch.object(roles, "may_approve_notice", return_value=may_approve),
@@ -361,13 +376,112 @@ class StaleWordsAndLockOrderTests(unittest.TestCase):
         self.assertEqual(compose.words_digest(OLD_BODY), _sha(OLD_BODY))
         self.assertNotEqual(compose.words_digest(OLD_BODY), compose.words_digest(NEW_BODY))
 
-    def test_rendering_artifact_runs_after_lock_notice_parent_inside_transaction(self):
+    def test_rendering_artifact_runs_before_lock_notice_parent_for_pre_lock_ceremony_race(self):
+        """`rendering_artifact` runs BEFORE `lock_notice_parent` (matching
+        `test_A_FAILED_CEREMONY_SEALS_NO_APPROVAL`'s pre-lock seam without
+        self-deadlocking), while `render_body` re-checks words AFTER the lock."""
         out, _cur, conn, events = self._run_record_approval(
             body=NEW_BODY, expected_words_sha256=_sha(NEW_BODY),
         )
         self.assertEqual(out, APPROVAL)
-        self.assertEqual(events, ["lock_notice_parent", "rendering_artifact"])
+        self.assertEqual(
+            events,
+            ["rendering_artifact", "lock_notice_parent", "render_body"],
+        )
         self.assertTrue(conn.transaction.called)
+
+        # Pre-lock racing withdrawal during `rendering_artifact` fails cleanly
+        # at `lock_notice_parent` with "moved out of draft" and seals nothing.
+        conn2 = MagicMock()
+        cur2 = conn2.cursor.return_value.__enter__.return_value
+        cur2.fetchone.side_effect = [
+            (CARD, 0, "draft", False, None),
+            (SNAPSHOT,),
+        ]
+        race_events: list[str] = []
+
+        def steal_before_lock(*args, **kwargs):
+            race_events.append("rendering_artifact")
+            return {"rendered_body": OLD_BODY}
+
+        def locked_withdrawn(*args, **kwargs):
+            race_events.append("lock_notice_parent")
+            return SimpleNamespace(
+                card_id=CARD, audience_idx=0, harm_correction=False,
+                state="withdrawn", approval_id=None, base="active",
+                protect="guiding",
+            )
+
+        with (
+            patch.object(compose, "assert_session_tenant"),
+            patch.object(compose, "rendering_artifact", side_effect=steal_before_lock),
+            patch.object(compose, "lock_notice_parent", side_effect=locked_withdrawn),
+            patch.object(compose, "render_body") as rb_mock,
+        ):
+            with self.assertRaises(ValueError) as caught:
+                compose.record_approval(
+                    conn2, tenant_id=TENANT, notice_id=NOTICE,
+                    approver_ref="dean-rivera", reason="a reason",
+                )
+        self.assertIn("moved out of draft", str(caught.exception))
+        self.assertEqual(race_events, ["rendering_artifact", "lock_notice_parent"])
+        rb_mock.assert_not_called()
+
+    def test_concurrent_instruction_edit_between_artifact_and_lock_is_refused_and_never_seals_stale(self):
+        """A concurrent `/instruction` edit between pre-lock `rendering_artifact`
+        and `lock_notice_parent` is caught by `render_body` under the lock:
+        (a) with `expected_words_sha256` matching the old body -> refused
+        with ValueError and nothing written; (b) with no expected digest ->
+        refreshes the artifact under the lock so stale words are never sealed."""
+        # (a) Expected digest matches pre-lock OLD_BODY, but locked row now renders NEW_BODY.
+        conn = MagicMock()
+        cur = conn.cursor.return_value.__enter__.return_value
+        cur.fetchone.side_effect = [
+            (CARD, 0, "draft", False, None),
+            (SNAPSHOT,),
+            ("unserved",),
+        ]
+        locked = SimpleNamespace(
+            card_id=CARD, audience_idx=0, harm_correction=False,
+            state="draft", approval_id=None, base="active", protect="guiding",
+        )
+        with (
+            patch.object(compose, "assert_session_tenant"),
+            patch.object(compose, "rendering_artifact",
+                         return_value={"rendered_body": OLD_BODY}),
+            patch.object(compose, "lock_notice_parent", return_value=locked),
+            patch.object(compose, "render_body", return_value=NEW_BODY),
+        ):
+            with self.assertRaises(ValueError) as caught:
+                compose.record_approval(
+                    conn, tenant_id=TENANT, notice_id=NOTICE,
+                    approver_ref="dean-rivera", reason="reviewed old words",
+                    expected_words_sha256=_sha(OLD_BODY),
+                )
+        self.assertIn("changed", str(caught.exception).lower())
+        sqls = [c.args[0] for c in cur.execute.call_args_list]
+        self.assertFalse(
+            any(s.lstrip().upper().startswith(("INSERT", "UPDATE")) for s in sqls),
+            f"a refused concurrent edit executed a write: {sqls}",
+        )
+
+        # (b) Legacy caller (no expected digest): pre-lock artifact had OLD_BODY,
+        # locked row renders NEW_BODY -> refreshes artifact so NEW_BODY is sealed.
+        out, cur2, _conn2, events = self._run_record_approval(
+            body=OLD_BODY, locked_body=NEW_BODY,
+        )
+        self.assertEqual(out, APPROVAL)
+        self.assertEqual(
+            events,
+            ["rendering_artifact", "lock_notice_parent", "render_body",
+             "rendering_artifact"],
+        )
+        [insert_call] = [
+            c for c in cur2.execute.call_args_list
+            if c.args[0].startswith("INSERT INTO spine.approvals ")
+        ]
+        sealed_artifact = json.loads(insert_call.args[1][5])
+        self.assertEqual(sealed_artifact["rendered_body"], NEW_BODY)
 
     def test_matching_words_sha256_accepts_upper_or_lower_hex(self):
         for digest in (_sha(NEW_BODY), _sha(NEW_BODY).upper()):
@@ -393,6 +507,7 @@ class StaleWordsAndLockOrderTests(unittest.TestCase):
             patch.object(compose, "lock_notice_parent", return_value=locked),
             patch.object(compose, "rendering_artifact",
                          return_value={"rendered_body": NEW_BODY}),
+            patch.object(compose, "render_body", return_value=NEW_BODY),
             patch.object(compose, "artifact_hash", return_value=b"\x01" * 32),
             patch.object(compose, "snapshot_commitment", return_value=b"\x02" * 32),
         ):
@@ -530,7 +645,9 @@ class StaleWordsAndLockOrderTests(unittest.TestCase):
             patch.object(roles, "assert_session_tenant"),
             patch.object(compose, "lock_notice_parent", return_value=locked),
             patch.object(compose, "rendering_artifact",
-                         return_value={"rendered_body": NEW_BODY}) as render_mock,
+                         return_value={"rendered_body": NEW_BODY}),
+            patch.object(compose, "render_body",
+                         return_value=NEW_BODY) as render_body_mock,
             patch.object(compose, "artifact_hash", return_value=b"\x01" * 32),
             patch.object(compose, "snapshot_commitment", return_value=b"\x02" * 32),
         ):
@@ -543,7 +660,7 @@ class StaleWordsAndLockOrderTests(unittest.TestCase):
                     reason="reviewed SNAP1 before SNAP2 landed",
                     enforce_approval_right=True,
                 )
-        render_mock.assert_not_called()
+        render_body_mock.assert_not_called()
         self.assertFalse(
             any(s.lstrip().upper().startswith(("INSERT", "UPDATE"))
                 for s in executed_sqls),
