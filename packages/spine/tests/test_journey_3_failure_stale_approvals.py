@@ -189,6 +189,16 @@ class StaleApprovals(unittest.TestCase):
         # ── A · TWO LIVE SESSIONS, TWO APPROVALS (refuses D1). Card A is
         # approved with SEAT's session AFTER OTHER_SEAT has signed in, so
         # the request's session is not the latest sign-in.
+        # `living-loop/v1` carries no building/zone above `space-loop-hall`,
+        # so grant `OTHER_SEAT` (`ops-lead`) the approver role on this test's
+        # fixture space (#636) before any snapshots are taken.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute(
+                "INSERT INTO spine.operator_roles (tenant_id, handle, role, "
+                "zone, granted_by) VALUES (%s, %s, 'approver', %s, "
+                "'j3-stale-fixture') ON CONFLICT DO NOTHING",
+                (T1, OTHER_SEAT, loop.HALL))
         card_a = self._report("The north stair of Loop Hall is dark.")
         card_b = self._report("The Loop Hall laundry room is flooding.")
         beat()

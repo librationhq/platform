@@ -93,6 +93,14 @@ class ApproveRoute(unittest.TestCase):
                 "'space-approve-1','space','Cadwell Commons','asserted_fact',"
                 "'{\"source_document\":\"plan.pdf\"}') ON CONFLICT DO NOTHING",
                 (T1, RELEASE, cls.ontology))
+            # Fixture space has no ancestor zone/building in its graph release;
+            # grant OTHER_SEAT (`ops-lead`) the approver role on this fixture
+            # space so #636's zoned approval guard admits its second-seat test.
+            cur.execute(
+                "INSERT INTO spine.operator_roles (tenant_id, handle, role, "
+                "zone, granted_by) VALUES (%s,%s,'approver','space-approve-1',"
+                "'test-console-approve') ON CONFLICT DO NOTHING",
+                (T1, OTHER_SEAT))
 
     @classmethod
     def tearDownClass(cls):
@@ -274,6 +282,50 @@ class ApproveRoute(unittest.TestCase):
         r = self._approve(str(uuid.uuid4()), reason="ghost")
         self.assertEqual(r.status_code, 404, r.text)
         self.assertIn("does not say which", r.json()["detail"])
+
+    def test_a_seat_WITHOUT_THE_APPROVAL_RIGHT_is_REFUSED_403_and_WRITES_NOTHING(self):
+        """#636: `r-okafor` holds `on_call` only (0137), and `shield-officer`
+        holds `shield_officer` only — neither holds `approver`, so both are
+        refused 403 and leave the draft untouched."""
+        card, notice, _ = self._drafted()
+        for seat in ("r-okafor", "shield-officer", "shield-backup"):
+            self.assertEqual(self._sign_in(handle=seat).status_code, 200)
+            r = self._approve(notice, reason="no approval right")
+            self.assertEqual(r.status_code, 403, f"{seat}: {r.text}")
+            self.assertEqual(self._notice_row(notice)[0], "draft")
+            self.assertEqual(self._seals(card), [])
+
+    def test_a_STALE_WORDS_DIGEST_is_REFUSED_409_and_fresh_digest_SUCCEEDS(self):
+        """#493: editing the instruction invalidates an approval carrying the
+        earlier `words_sha256` (409, nothing written); re-reading and sending
+        the new digest succeeds (200)."""
+        card, notice, _ = self._drafted()
+        self.assertEqual(self._sign_in().status_code, 200)
+        before = self.client.get(
+            f"/api/console/cards/{card}/notices").json()["notices"][0]["words"]
+        stale_sha = before["words_sha256"]
+        self.assertEqual(len(stale_sha), 64)
+
+        edited = self.client.post(
+            f"/api/console/notices/{notice}/instruction",
+            json={"line": "Use the east door until repairs finish."})
+        self.assertEqual(edited.status_code, 200, edited.text)
+
+        refused = self._approve(notice, reason="reviewed before edit",
+                                words_sha256=stale_sha)
+        self.assertEqual(refused.status_code, 409, refused.text)
+        self.assertEqual(self._notice_row(notice)[0], "draft")
+        self.assertEqual(self._seals(card), [])
+
+        after = self.client.get(
+            f"/api/console/cards/{card}/notices").json()["notices"][0]["words"]
+        fresh_sha = after["words_sha256"]
+        self.assertNotEqual(fresh_sha, stale_sha)
+        ok = self._approve(notice, reason="reviewed after edit",
+                           words_sha256=fresh_sha)
+        self.assertEqual(ok.status_code, 200, ok.text)
+        self.assertEqual(self._notice_row(notice)[0], "approved")
+        self.assertEqual(len(self._seals(card)), 1)
 
     # ── 3 · SHOWN == BOUND ──────────────────────────────────────────────────
     def test_the_SHOWN_count_is_the_count_the_approval_BINDS(self):

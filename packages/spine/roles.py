@@ -108,3 +108,73 @@ def holders(conn, *, tenant_id: str, role: str,
                     + " ORDER BY r.handle",
                     {"t": tenant_id, "r": role, "z": zone})
         return [handle for (handle,) in cur.fetchall()]
+
+
+#: Maximum ancestor hops walked when resolving a notice's graph seed to its
+#: enclosing building/zone nodes (`may_approve_notice`, #636).
+_MAX_SCOPE_HOPS = 16
+
+
+def _ancestors(cur, *, tenant_id: str, release_id: str,
+               seed: str) -> frozenset[str]:
+    """`seed` plus every enclosing ancestor reached via `contains` (parent ->
+    child) or `part_of`/`located_in` (child -> parent) in `release_id`."""
+    seen = {seed}
+    frontier = [seed]
+    for _ in range(_MAX_SCOPE_HOPS):
+        if not frontier:
+            break
+        cur.execute(
+            "SELECT CASE WHEN edge_type = 'contains' THEN src_node "
+            "ELSE dst_node END "
+            "FROM spine.graph_edges "
+            "WHERE tenant_id = %s AND release_id = %s AND ("
+            "(edge_type = 'contains' AND dst_node = ANY(%s)) OR "
+            "(edge_type IN ('part_of', 'located_in') AND src_node = ANY(%s)))",
+            (tenant_id, release_id, frontier, frontier))
+        nxt = [node for (node,) in cur.fetchall() if node not in seen]
+        seen.update(nxt)
+        frontier = nxt
+    return frozenset(seen)
+
+
+def may_approve_notice(conn, *, tenant_id: str, handle: str,
+                       card_id: str, harm_correction: bool) -> bool:
+    """True iff active seat `handle` holds the `approver` right covering this
+    notice (#636).
+
+    A campus-wide `approver` grant (`zone IS NULL`) answers for every notice,
+    including confessions and unzoned spaces. A zoned `approver` grant answers
+    only when the notice's newest lineage snapshot records graph seeds and
+    every seed's ancestor chain (`self`, `located_in`, `part_of`, `contains`)
+    meets at least one granted zone; otherwise fails closed (`False`).
+    """
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT r.zone "
+            "FROM spine.operator_roles r JOIN spine.operators o "
+            "ON o.tenant_id = r.tenant_id AND o.handle = r.handle "
+            "WHERE r.tenant_id = %s AND o.tenant_id = %s "
+            "AND r.handle = %s AND r.role = 'approver' AND o.active",
+            (tenant_id, tenant_id, handle))
+        granted = [row[0] for row in cur.fetchall()]
+        if not granted:
+            return False
+        if any(z is None for z in granted):
+            return True
+        granted_zones = frozenset(granted)
+        cur.execute(
+            "SELECT graph_release_ref, seeds FROM spine.impact_snapshots "
+            "WHERE tenant_id = %s AND card_id = %s AND harm_correction = %s "
+            "ORDER BY created_at DESC, snapshot_id DESC LIMIT 1",
+            (tenant_id, card_id, bool(harm_correction)))
+        snap = cur.fetchone()
+        if snap is None or not snap[1]:
+            return False
+        release_id, seeds = snap
+        for seed in seeds:
+            if _ancestors(cur, tenant_id=tenant_id, release_id=release_id,
+                          seed=seed).isdisjoint(granted_zones):
+                return False
+        return True

@@ -84,6 +84,9 @@ export type NoticeWords = {
   body: string | null
   refusal: string | null
   instruction: string | null
+  /** Lowercase SHA-256 hex digest of `body` (`compose.words_digest`, issue 493),
+   *  sent back on approval so changed words invalidate a stale review. */
+  words_sha256?: string | null
 }
 export type CardNotice = {
   notice_id: string
@@ -455,10 +458,14 @@ function SignPanel(
       const r = answer(await fetch(`/api/console/notices/${n.notice_id}/approve`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        // THE BODY CARRIES A REASON AND NOTHING ELSE. There is no approver
-        // field here and the server FORBIDS one (`ApproveIn`, extra=forbid) —
-        // the name comes from the session or the request is refused.
-        body: JSON.stringify({ reason }),
+        // THE BODY CARRIES A REASON AND (when present) THE REVIEWED WORDS
+        // DIGEST (issue 493). There is no approver field here and the server
+        // FORBIDS one (`ApproveIn`, extra=forbid) — the name comes from the
+        // session or the request is refused.
+        body: JSON.stringify({
+          reason,
+          ...(n.words.words_sha256 ? { words_sha256: n.words.words_sha256 } : {}),
+        }),
       }))
       if (!r.ok) {
         const body = await r.json().catch(() => null)

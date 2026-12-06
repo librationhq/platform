@@ -98,7 +98,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from packages.spine.notify.compose import NEWEST_SNAPSHOT
+from packages.spine.notify.compose import NEWEST_SNAPSHOT, words_digest
 from packages.spine.notify.send import (NO_SIGNED_WORDS, Unsendable,
                                         check_sendable, signed_words)
 from packages.spine.notify.templates import render_body
@@ -261,6 +261,11 @@ class NoticeWords(BaseModel):
     #: `{instruction}` slot; it rides separately so the field that writes it
     #: can show what is there now without parsing a rendered sentence.
     instruction: str | None
+    #: Lowercase SHA-256 hex digest of `body` (`compose.words_digest`, #493),
+    #: or `None` when `body` is `None`. The console submits this digest on
+    #: `POST /api/console/notices/{id}/approve` so an approval made stale by
+    #: changed words is refused before anything is written.
+    words_sha256: str | None = None
 
 
 class CardNotice(BaseModel):
@@ -384,24 +389,27 @@ def _words(conn, *, tenant_id: str, row: dict) -> NoticeWords:
             source="signed_artifact", body=body,
             refusal=None if body is not None
             else f"notice {nid!r}{NO_SIGNED_WORDS}",
-            instruction=row["instruction"])
+            instruction=row["instruction"],
+            words_sha256=None if body is None else words_digest(body))
     # UNSIGNED — there is no artifact to read, so the words come from the
     # notice's own frozen columns through the one guarded reader. Its
     # refusals are the signature's own refusals arriving early (a notice the
     # machine cannot lawfully word is a notice nobody can approve), and each
     # is carried in the raiser's words rather than re-worded here.
     try:
+        rendered = render_body(conn, tenant_id=tenant_id, notice_id=nid)
         return NoticeWords(source="notice_columns",
-                           body=render_body(conn, tenant_id=tenant_id,
-                                            notice_id=nid),
-                           refusal=None, instruction=row["instruction"])
+                           body=rendered,
+                           refusal=None, instruction=row["instruction"],
+                           words_sha256=words_digest(rendered))
     except ValueError as e:
         # `NoLawfulTemplate`, `UnratifiedTemplate` and `PersonDataInNotice`
         # are all ValueError (`notify/templates.py`), as is the no-such-
         # notice raise. A read that let any of them out would blank a whole
         # card's case room over one unwordable draft.
         return NoticeWords(source="notice_columns", body=None,
-                           refusal=str(e), instruction=row["instruction"])
+                           refusal=str(e), instruction=row["instruction"],
+                           words_sha256=None)
 
 
 def read_notices(conn, *, tenant_id: str, card_id: str) -> CardNotices:

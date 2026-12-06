@@ -1,0 +1,534 @@
+"""ZERO-DB CONTRACT WITNESSES — Console Approval Guards (#493 and #636).
+
+Written RED-first before the production changes in `packages/spine/roles.py`,
+`packages/spine/notify/compose.py`, `packages/spine/console/notice_read.py`,
+and `packages/spine/api/console_api.py`.
+
+Kill table (each failure mode driven through the public entry point):
+  - FM-493-1: stale `words_sha256` after instruction added -> 409, nothing written.
+  - FM-493-2: stale `words_sha256` after instruction cleared -> 409, nothing written.
+  - FM-493-3: malformed `words_sha256` (wrong length, non-hex, blank) -> 422 before DB.
+  - FM-493-4: fresh `words_sha256` (lower or upper hex) -> 200, sealed.
+  - FM-493-5: `rendering_artifact` runs INSIDE `conn.transaction()` AFTER `lock_notice_parent`
+              (no TOCTOU race with concurrent `/instruction` updates).
+  - FM-493-6: legacy callers sending `{"reason": ...}` alone still succeed (200);
+              smuggling `approver_ref` is still 422 (`extra="forbid"`).
+  - FM-493-7: `NoticeWords.words_sha256` equals `words_digest(body)` when body is present
+              and is `None` when body is `None`.
+  - FM-636-1: seat with no `approver` role (`r-okafor`, `shield-officer`, `shield-backup`,
+              ungranted seat) -> 403, nothing written.
+  - FM-636-2: zoned `approver` for another building (`bldg-cedar`) on `asset-opener-aspen-w`
+              (in `bldg-aspen` -> `zone-north`) -> 403, nothing written.
+  - FM-636-3: zoned `approver` on unzoned space, confession (`seeds=None`), or multi-seed
+              notice with an uncovered seed -> 403 (fail closed), nothing written.
+  - FM-636-4: authorized zoned `approver` (`ops-lead` with `bldg-aspen`) on
+              `asset-opener-aspen-w` -> 200.
+  - FM-636-5: authorized campus-wide `approver` (`dean-rivera`, `zone=None`) -> 200.
+  - FM-636-6: cyclic graph edges terminate safely without infinite loop.
+  - FM-636-7: missing/cross-tenant notice -> flat 404 before role/state checks.
+"""
+from __future__ import annotations
+
+import contextlib
+import hashlib
+import os
+import pathlib
+import sys
+import unittest
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from packages.spine import roles  # noqa: E402
+from packages.spine.api import app as api_app  # noqa: E402
+from packages.spine.api import console_api  # noqa: E402
+from packages.spine.api.session import (  # noqa: E402
+    WitnessedOperator, require_operator)
+from packages.spine.console import notice_read  # noqa: E402
+from packages.spine.notify import compose  # noqa: E402
+
+TENANT = "00000000-0000-4000-8000-000000000001"
+CARD = "00000000-0000-4000-8000-00000000c001"
+NOTICE = "00000000-0000-4000-8000-00000000b001"
+APPROVAL = "00000000-0000-4000-8000-00000000a001"
+SNAPSHOT = "00000000-0000-4000-8000-00000000d001"
+
+OLD_BODY = (
+    "Campus notice about Aspen west door opener. This is degrading someone's day, "
+    "and it will get worse if it waits. Open the link in this message for what is "
+    "known. — Meridian Ridge University"
+)
+NEW_BODY = (
+    "Campus notice about Aspen west door opener. This is degrading someone's day, "
+    "and it will get worse if it waits. Use the east entrance until the opener is "
+    "fixed. Open the link in this message for what is known. — Meridian Ridge University"
+)
+
+
+def _sha(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _seat(handle: str) -> WitnessedOperator:
+    return WitnessedOperator(
+        operator_id="00000000-0000-4000-8000-00000000e001",
+        handle=handle,
+        display_name=f"Seat {handle}",
+        tenant_id=TENANT,
+        campus="Meridian Ridge University",
+    )
+
+
+def _graph_cursor(edges: list[tuple[str, str, str]], *,
+                  granted_zones: list[str | None],
+                  snapshot_row: tuple | None):
+    """Fake psycopg cursor answering `may_approve_notice`'s exact queries."""
+    cur = MagicMock()
+    last_rows: list[tuple] = []
+
+    def execute(sql, params=None):
+        nonlocal last_rows
+        q = " ".join(sql.split())
+        if "FROM spine.operator_roles" in q:
+            last_rows = [(z,) for z in granted_zones]
+        elif "FROM spine.impact_snapshots" in q:
+            last_rows = [snapshot_row] if snapshot_row is not None else []
+        elif "FROM spine.graph_edges" in q:
+            # params = (tenant_id, release_id, frontier, frontier)
+            frontier = set(params[2])
+            found = []
+            for edge_type, src, dst in edges:
+                if edge_type == "contains" and dst in frontier:
+                    found.append((src,))
+                elif edge_type in ("part_of", "located_in") and src in frontier:
+                    found.append((dst,))
+            last_rows = found
+        else:
+            raise AssertionError(f"unexpected SQL in graph cursor: {q}")
+
+    cur.execute.side_effect = execute
+    cur.fetchall.side_effect = lambda: list(last_rows)
+    cur.fetchone.side_effect = lambda: (last_rows[0] if last_rows else None)
+    conn = MagicMock()
+    conn.cursor.return_value.__enter__.return_value = cur
+    return conn, cur
+
+
+class ApprovalRightScopeTests(unittest.TestCase):
+    """#636: `roles.may_approve_notice` resolves zones via graph ancestors and fails closed."""
+
+    EDGES = [
+        ("contains", "campus-meridian", "zone-north"),
+        ("contains", "zone-north", "bldg-aspen"),
+        ("contains", "zone-north", "bldg-cedar"),
+        ("contains", "bldg-aspen", "floor-aspen-2"),
+        ("contains", "floor-aspen-2", "space-aspen-lobby"),
+        ("part_of", "entr-aspen-west", "bldg-aspen"),
+        ("located_in", "asset-opener-aspen-w", "entr-aspen-west"),
+    ]
+
+    def _ask(self, *, granted_zones, snapshot_row, edges=None, handle="seat"):
+        conn, _ = _graph_cursor(
+            self.EDGES if edges is None else edges,
+            granted_zones=granted_zones,
+            snapshot_row=snapshot_row,
+        )
+        with patch.object(roles, "assert_session_tenant") as guard:
+            ans = roles.may_approve_notice(
+                conn, tenant_id=TENANT, handle=handle,
+                card_id=CARD, harm_correction=False,
+            )
+        self.assertTrue(guard.called, "tenancy guard was not called")
+        return ans
+
+    def test_campus_wide_approver_allowed_everywhere_including_unzoned_and_confession(self):
+        for snap in (
+            ("meridian-ridge-graph/v0", ["asset-opener-aspen-w"]),
+            ("living-loop/v1", ["space-loop-hall"]),
+            ("meridian-ridge-graph/v0", None),
+            None,
+        ):
+            self.assertTrue(
+                self._ask(granted_zones=[None], snapshot_row=snap, handle="dean-rivera"),
+                f"campus-wide approver refused for {snap!r}",
+            )
+
+    def test_no_approver_role_is_refused(self):
+        for handle in ("r-okafor", "shield-officer", "shield-backup", "walk-second-look"):
+            self.assertFalse(
+                self._ask(
+                    granted_zones=[],
+                    snapshot_row=("meridian-ridge-graph/v0", ["asset-opener-aspen-w"]),
+                    handle=handle,
+                ),
+                f"{handle} with no approver role was allowed",
+            )
+
+    def test_zoned_approver_allowed_via_located_in_part_of_contains_ancestors(self):
+        self.assertTrue(
+            self._ask(
+                granted_zones=["bldg-aspen"],
+                snapshot_row=("meridian-ridge-graph/v0", ["asset-opener-aspen-w"]),
+                handle="ops-lead",
+            )
+        )
+        self.assertTrue(
+            self._ask(
+                granted_zones=["zone-north"],
+                snapshot_row=("meridian-ridge-graph/v0", ["space-aspen-lobby"]),
+                handle="ops-lead",
+            )
+        )
+
+    def test_wrong_zone_approver_is_refused(self):
+        self.assertFalse(
+            self._ask(
+                granted_zones=["bldg-cedar"],
+                snapshot_row=("meridian-ridge-graph/v0", ["asset-opener-aspen-w"]),
+                handle="cedar-approver",
+            )
+        )
+
+    def test_zoned_approver_fails_closed_on_unzoned_confession_or_partial_multi_seed(self):
+        # Unzoned space (e.g. living-loop/v1)
+        self.assertFalse(
+            self._ask(
+                granted_zones=["bldg-aspen", "zone-north"],
+                snapshot_row=("living-loop/v1", ["space-loop-hall"]),
+                edges=[],
+                handle="ops-lead",
+            )
+        )
+        # Confession (seeds is None)
+        self.assertFalse(
+            self._ask(
+                granted_zones=["bldg-aspen", "zone-north"],
+                snapshot_row=("meridian-ridge-graph/v0", None),
+                handle="ops-lead",
+            )
+        )
+        # Multi-seed where only one seed is in approver's zone
+        self.assertFalse(
+            self._ask(
+                granted_zones=["bldg-aspen"],
+                snapshot_row=("meridian-ridge-graph/v0",
+                              ["asset-opener-aspen-w", "bldg-cedar"]),
+                handle="aspen-only",
+            )
+        )
+
+    def test_cyclic_graph_edges_terminate_safely(self):
+        cyclic = [("contains", "node-a", "node-b"), ("contains", "node-b", "node-a")]
+        self.assertFalse(
+            self._ask(
+                granted_zones=["bldg-cedar"],
+                snapshot_row=("cyclic/v0", ["node-a"]),
+                edges=cyclic,
+                handle="cedar-only",
+            )
+        )
+
+
+class StaleWordsAndLockOrderTests(unittest.TestCase):
+    """#493: `words_digest`, `NoticeWords.words_sha256`, and locked check in `record_approval`."""
+
+    def _run_record_approval(self, *, body: str, expected_words_sha256: str | None = None,
+                             enforce_approval_right: bool = False,
+                             may_approve: bool = True):
+        conn = MagicMock()
+        cur = conn.cursor.return_value.__enter__.return_value
+        cur.fetchone.side_effect = [
+            (CARD, 0, "draft", False, None),
+            (SNAPSHOT,),
+            ("unserved",),
+            (APPROVAL,),
+        ]
+        cur.rowcount = 1
+        locked = SimpleNamespace(
+            card_id=CARD, audience_idx=0, harm_correction=False,
+            state="draft", approval_id=None, base="active", protect="guiding",
+        )
+        events: list[str] = []
+
+        def fake_lock(*args, **kwargs):
+            events.append("lock_notice_parent")
+            return locked
+
+        def fake_render(*args, **kwargs):
+            events.append("rendering_artifact")
+            return {"rendered_body": body}
+
+        with (
+            patch.object(compose, "assert_session_tenant"),
+            patch.object(compose, "lock_notice_parent", side_effect=fake_lock),
+            patch.object(compose, "rendering_artifact", side_effect=fake_render),
+            patch.object(compose, "artifact_hash", return_value=b"\x01" * 32),
+            patch.object(compose, "snapshot_commitment", return_value=b"\x02" * 32),
+            patch.object(roles, "may_approve_notice", return_value=may_approve),
+        ):
+            out = compose.record_approval(
+                conn,
+                tenant_id=TENANT,
+                notice_id=NOTICE,
+                approver_ref="dean-rivera",
+                reason="reviewed and approved",
+                expected_words_sha256=expected_words_sha256,
+                enforce_approval_right=enforce_approval_right,
+            )
+        return out, cur, conn, events
+
+    def test_words_digest_is_lowercase_sha256_of_utf8_body(self):
+        self.assertEqual(compose.words_digest(OLD_BODY), _sha(OLD_BODY))
+        self.assertNotEqual(compose.words_digest(OLD_BODY), compose.words_digest(NEW_BODY))
+
+    def test_rendering_artifact_runs_after_lock_notice_parent_inside_transaction(self):
+        out, _cur, conn, events = self._run_record_approval(
+            body=NEW_BODY, expected_words_sha256=_sha(NEW_BODY),
+        )
+        self.assertEqual(out, APPROVAL)
+        self.assertEqual(events, ["lock_notice_parent", "rendering_artifact"])
+        self.assertTrue(conn.transaction.called)
+
+    def test_matching_words_sha256_accepts_upper_or_lower_hex(self):
+        for digest in (_sha(NEW_BODY), _sha(NEW_BODY).upper()):
+            out, _cur, _conn, _events = self._run_record_approval(
+                body=NEW_BODY, expected_words_sha256=digest,
+            )
+            self.assertEqual(out, APPROVAL)
+
+    def test_stale_words_sha256_refuses_and_writes_nothing(self):
+        conn = MagicMock()
+        cur = conn.cursor.return_value.__enter__.return_value
+        cur.fetchone.side_effect = [
+            (CARD, 0, "draft", False, None),
+            (SNAPSHOT,),
+            ("unserved",),
+        ]
+        locked = SimpleNamespace(
+            card_id=CARD, audience_idx=0, harm_correction=False,
+            state="draft", approval_id=None, base="active", protect="guiding",
+        )
+        with (
+            patch.object(compose, "assert_session_tenant"),
+            patch.object(compose, "lock_notice_parent", return_value=locked),
+            patch.object(compose, "rendering_artifact",
+                         return_value={"rendered_body": NEW_BODY}),
+            patch.object(compose, "artifact_hash", return_value=b"\x01" * 32),
+            patch.object(compose, "snapshot_commitment", return_value=b"\x02" * 32),
+        ):
+            with self.assertRaises(ValueError) as caught:
+                compose.record_approval(
+                    conn,
+                    tenant_id=TENANT,
+                    notice_id=NOTICE,
+                    approver_ref="dean-rivera",
+                    reason="reviewed and approved",
+                    expected_words_sha256=_sha(OLD_BODY),
+                )
+        self.assertIn("changed", str(caught.exception).lower())
+        sqls = [c.args[0] for c in cur.execute.call_args_list]
+        self.assertFalse(
+            any(s.lstrip().upper().startswith(("INSERT", "UPDATE")) for s in sqls),
+            f"a refused stale approval executed a write: {sqls}",
+        )
+
+    def test_approval_right_refused_before_any_write(self):
+        conn = MagicMock()
+        cur = conn.cursor.return_value.__enter__.return_value
+        cur.fetchone.side_effect = [(CARD, 0, "draft", False, None)]
+        with (
+            patch.object(compose, "assert_session_tenant"),
+            patch.object(roles, "may_approve_notice", return_value=False),
+        ):
+            with self.assertRaises(compose.ApprovalRightRefused):
+                compose.record_approval(
+                    conn,
+                    tenant_id=TENANT,
+                    notice_id=NOTICE,
+                    approver_ref="r-okafor",
+                    reason="approving from the assignee's seat",
+                    enforce_approval_right=True,
+                )
+        sqls = [c.args[0] for c in cur.execute.call_args_list]
+        self.assertFalse(
+            any(s.lstrip().upper().startswith(("INSERT", "UPDATE")) for s in sqls),
+            f"an unauthorized seat executed a write: {sqls}",
+        )
+
+    def test_approval_right_checked_before_stale_words_and_state(self):
+        conn = MagicMock()
+        cur = conn.cursor.return_value.__enter__.return_value
+        cur.fetchone.side_effect = [(CARD, 0, "approved", False, APPROVAL)]
+        with (
+            patch.object(compose, "assert_session_tenant"),
+            patch.object(roles, "may_approve_notice", return_value=False),
+        ):
+            with self.assertRaises(compose.ApprovalRightRefused):
+                compose.record_approval(
+                    conn,
+                    tenant_id=TENANT,
+                    notice_id=NOTICE,
+                    approver_ref="r-okafor",
+                    reason="unauthorized on approved notice",
+                    expected_words_sha256=_sha(OLD_BODY),
+                    enforce_approval_right=True,
+                )
+
+    def test_notice_words_carries_words_sha256_when_body_present_and_none_when_absent(self):
+        conn = MagicMock()
+        # Signed artifact with body
+        row_signed = {
+            "notice_id": NOTICE,
+            "approver_ref": "dean-rivera",
+            "artifact": {"rendered_body": NEW_BODY},
+            "instruction": "Use the east entrance.",
+        }
+        w_signed = notice_read._words(conn, tenant_id=TENANT, row=row_signed)
+        self.assertEqual(w_signed.words_sha256, _sha(NEW_BODY))
+
+        # Unsigned draft with rendered body
+        row_draft = {
+            "notice_id": NOTICE,
+            "approver_ref": None,
+            "artifact": None,
+            "instruction": None,
+        }
+        with patch.object(notice_read, "render_body", return_value=OLD_BODY):
+            w_draft = notice_read._words(conn, tenant_id=TENANT, row=row_draft)
+        self.assertEqual(w_draft.words_sha256, _sha(OLD_BODY))
+
+        # Unwordable draft -> body is None, words_sha256 is None
+        with patch.object(notice_read, "render_body",
+                          side_effect=ValueError("unwordable")):
+            w_bad = notice_read._words(conn, tenant_id=TENANT, row=row_draft)
+        self.assertIsNone(w_bad.body)
+        self.assertIsNone(w_bad.words_sha256)
+
+
+class ConsoleApproveRouteGuardTests(unittest.TestCase):
+    """Public HTTP entry point `POST /api/console/notices/{id}/approve`."""
+
+    def setUp(self):
+        self._prev_tenant = os.environ.get("SPINE_TENANT_ID")
+        os.environ["SPINE_TENANT_ID"] = TENANT
+        self.client = TestClient(api_app.app)
+
+    def tearDown(self):
+        api_app.app.dependency_overrides.clear()
+        self.client.close()
+        if self._prev_tenant is None:
+            os.environ.pop("SPINE_TENANT_ID", None)
+        else:
+            os.environ["SPINE_TENANT_ID"] = self._prev_tenant
+
+    def _as(self, handle: str):
+        api_app.app.dependency_overrides[require_operator] = lambda: _seat(handle)
+
+    @contextlib.contextmanager
+    def _fake_db(self, notice_exists: bool = True):
+        conn = MagicMock()
+        cur = conn.cursor.return_value.__enter__.return_value
+        cur.fetchone.return_value = (1,) if notice_exists else None
+
+        @contextlib.contextmanager
+        def fake_conn():
+            yield conn
+
+        with patch.object(console_api, "_conn", fake_conn):
+            yield conn
+
+    def test_route_returns_403_when_seat_lacks_approval_right(self):
+        self._as("r-okafor")
+        with (
+            self._fake_db(notice_exists=True),
+            patch.object(
+                console_api, "record_approval",
+                side_effect=compose.ApprovalRightRefused(
+                    "seat 'r-okafor' does not hold the approval right"
+                ),
+            ) as rec,
+        ):
+            r = self.client.post(
+                f"/api/console/notices/{NOTICE}/approve",
+                json={"reason": "approving from the assignee's seat"},
+            )
+        self.assertEqual(r.status_code, 403, r.text)
+        self.assertIn("approval right", r.json()["detail"].lower())
+        self.assertTrue(rec.call_args.kwargs.get("enforce_approval_right"))
+
+    def test_route_returns_409_when_words_sha256_is_stale(self):
+        self._as("dean-rivera")
+        with (
+            self._fake_db(notice_exists=True),
+            patch.object(
+                console_api, "record_approval",
+                side_effect=ValueError(
+                    "the notice words changed after they were reviewed"
+                ),
+            ) as rec,
+        ):
+            r = self.client.post(
+                f"/api/console/notices/{NOTICE}/approve",
+                json={"reason": "reviewed and approved",
+                      "words_sha256": _sha(OLD_BODY)},
+            )
+        self.assertEqual(r.status_code, 409, r.text)
+        self.assertEqual(rec.call_args.kwargs.get("expected_words_sha256"),
+                         _sha(OLD_BODY))
+
+    def test_route_returns_422_on_malformed_words_sha256_before_opening_db(self):
+        self._as("dean-rivera")
+        for bad in ("", "   ", "abc", "g" * 64, _sha(OLD_BODY) + "0"):
+            with patch.object(console_api, "_conn") as db:
+                r = self.client.post(
+                    f"/api/console/notices/{NOTICE}/approve",
+                    json={"reason": "reviewed and approved",
+                          "words_sha256": bad},
+                )
+            self.assertEqual(r.status_code, 422, f"accepted bad digest {bad!r}: {r.text}")
+            self.assertNotEqual(r.json()["detail"][0]["type"], "extra_forbidden")
+            self.assertFalse(db.called, f"opened DB for malformed digest {bad!r}")
+
+    def test_route_accepts_matching_words_sha256_and_legacy_reason_only(self):
+        self._as("dean-rivera")
+        with (
+            self._fake_db(notice_exists=True),
+            patch.object(console_api, "record_approval", return_value=APPROVAL) as rec,
+        ):
+            r1 = self.client.post(
+                f"/api/console/notices/{NOTICE}/approve",
+                json={"reason": "reviewed", "words_sha256": _sha(NEW_BODY)},
+            )
+            self.assertEqual(r1.status_code, 200, r1.text)
+            self.assertEqual(rec.call_args.kwargs.get("expected_words_sha256"),
+                             _sha(NEW_BODY))
+            r2 = self.client.post(
+                f"/api/console/notices/{NOTICE}/approve",
+                json={"reason": "legacy caller"},
+            )
+            self.assertEqual(r2.status_code, 200, r2.text)
+            self.assertNotIn("expected_words_sha256", rec.call_args.kwargs)
+
+    def test_route_still_refuses_smuggled_approver_422_and_missing_notice_404(self):
+        self._as("dean-rivera")
+        r = self.client.post(
+            f"/api/console/notices/{NOTICE}/approve",
+            json={"reason": "ok", "approver_ref": "other-seat"},
+        )
+        self.assertEqual(r.status_code, 422, r.text)
+
+        self._as("r-okafor")
+        with self._fake_db(notice_exists=False):
+            r404 = self.client.post(
+                f"/api/console/notices/{NOTICE}/approve",
+                json={"reason": "probe"},
+            )
+        self.assertEqual(r404.status_code, 404, r404.text)
+        self.assertIn("does not say which", r404.json()["detail"])
+
+
+if __name__ == "__main__":
+    unittest.main()

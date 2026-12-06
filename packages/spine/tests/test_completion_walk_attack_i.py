@@ -72,7 +72,9 @@ class EveryStepAnotherBreakFirstRun(Breaks, unittest.TestCase):
     #: ordinary step, on the read's own assertion)
     #: (#461: ~~"F"~~: no longer marked; its break here fails it as an
     #: ordinary step, on the floors' file count)
-    MARKED = {"1.3", "R4", "R3", "1.5b", "4c"}
+    #: (#493, #636: ~~"R3", "1.5b"~~: no longer marked; their breaks here fail
+    #: them as ordinary steps)
+    MARKED = {"1.3", "R4", "4c"}
     SPREAD = {
         # 4b's break: the first answer by a seat she contests was answered
         # and never written, so the step stops before any seat takes her

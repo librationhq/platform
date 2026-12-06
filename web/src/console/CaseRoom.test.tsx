@@ -692,6 +692,25 @@ describe('§7.5 — the hold IS the ceremony', () => {
     expect(JSON.stringify(body)).not.toContain(SEAT.handle)
   })
 
+  it('sends words_sha256 when NoticeWords carries it (issue 493), still naming no approver',
+     async () => {
+    const digest = 'a'.repeat(64)
+    const d = draft()
+    d.words = { ...d.words, words_sha256: digest }
+    const { container, calls } = await withAct(d)
+    fireEvent.change(container.querySelector('.reasonin')!,
+                     { target: { value: 'reviewed exact words' } })
+    fireEvent.pointerDown(container.querySelector('.signhold')!)
+    const post = await waitFor(() => {
+      const c = calls.find((x) => x.url.includes('/approve'))
+      expect(c).toBeTruthy()
+      return c!
+    }, { timeout: HOLD_MS * 3 })
+    const body = JSON.parse(String(post.init!.body))
+    expect(body).toEqual({ reason: 'reviewed exact words', words_sha256: digest })
+    expect(Object.keys(body)).not.toContain('approver_ref')
+  })
+
   it('never signs on Enter — pointer-hold or Space-hold only', async () => {
     const { container, calls } = await withAct(draft())
     fireEvent.change(container.querySelector('.reasonin')!,
