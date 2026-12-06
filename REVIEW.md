@@ -53,12 +53,13 @@ real past finding):
 - The verdict is yours. The maker or the orchestrator may send a finding back once with a reason: answer it.
   A dispute that stands is the founder's.
 - If you found none: say what you attacked, what you ran and what you did not run, in ten lines.
-- In every verdict, name the served model attested deterministically from the harness transcript
-  (`road/verify_reviewer_model.py`), never claimed in prose alone. If the attested model is missing, mixed, or
-  differs from the model the brief requested, record `CANNOT JUDGE` and give that reason. For a bounded change
-  touching no walled path, no floor or promise path, no migration and no life-safety path, an independent
-  reviewer who built none of the change in another session qualifies equivalently when its served model is
-  attested this way; walled, floor, promise, migration and life-safety changes still require another model family.
+- In every verdict, name the served model attested deterministically from the single-model reviewer transcript
+  (`road/verify_reviewer_model.py`; in a split-model session, attest the reviewer's own transcript), never claimed
+  in prose alone. If the attested model is missing, mixed, or differs from what the brief requested, record
+  `CANNOT JUDGE` and give that reason. For a bounded change touching no walled path, no floor or promise path, no
+  migration, and no product code governing promises, floors, holds, freezes, caps, sends, warnings, or life safety,
+  an independent reviewer who built none of the change in another session qualifies equivalently when attested this
+  way; all other changes still require another model family. When in doubt, require another model family.
 - If you could not run or could not decide: say `CANNOT JUDGE` and why. The change then waits; it is not a pass.
   After that verdict, the orchestrator assigns one independent reviewer on another harness to the same commit.
   Use that harness's most capable model at extra-high or maximum reasoning effort. The reviewer works under
@@ -81,10 +82,13 @@ The same reviewer returns for the cure: round two reads only what changed since 
 tests again; say of each earlier defect whether it is cured. After round three, stop: write one paragraph on why
 the change does not converge, and recommend splitting it or one decision for the founder.
 
-When a change already holds a clean `PASS` on its prior reviewed head and is updated solely to merge or rebase
-onto newer `main` or mechanically re-key a migration, with zero semantic diff in `git range-diff` against that
-prior verdict's head, the reviewer may confirm the mechanical delta and post the new head's verdict instead of
-repeating a full review. Any non-mechanical delta requires a full review.
+When a change already holds a clean `PASS` on its prior reviewed head and is updated solely by a linear rebase
+(never a merge commit) onto newer `main` or by mechanically re-keying a migration, with zero semantic diff in
+`git range-diff` against that prior verdict's head, a tier-qualified reviewer may confirm the mechanical delta and
+post the new head's attested verdict instead of repeating a full review—provided fresh checks and tests are green
+on the new integrated head and intervening `main` commits neither alter shared schema objects or contracts nor
+touch an expected-failure mark on the change's paths (a re-keyed migration sharing schema objects with an
+intervening migration needs a full review). Any non-mechanical delta requires a full review.
 
 ## The sweeper
 

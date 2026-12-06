@@ -1,0 +1,7 @@
+# Founder-owned model lineage mapping for road/verify_reviewer_model.py.
+# Classified WALL-RULE by road/path_map.toml (road/**).
+
+[lineages]
+anthropic = ["claude-", "claude.", "anthropic.claude", "us.anthropic.claude", "eu.anthropic.claude", "global.anthropic.claude"]
+google = ["gemini-", "gemini."]
+openai = ["gpt-", "gpt.", "o1", "o3", "o4", "codex-", "chatgpt-"]

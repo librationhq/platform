@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Tests of road/verify_reviewer_model.py: deterministic served-model attestation from harness transcripts.
+"""Tests of road/verify_reviewer_model.py and road/model_lineages.toml.
 
     python3 -I -B road/test_verify_reviewer_model.py
     python3 -m unittest road.test_verify_reviewer_model
 
-Fictional identifiers only (`model-alpha-1`, `model-beta-2`, `orion-*`, `vega-*`). No network, no database."""
+No network, no database."""
 import contextlib
 import io
 import json
@@ -22,9 +22,11 @@ if HERE not in sys.path:
 import verify_reviewer_model as vrm  # noqa: E402
 
 
-def _write_lines(folder, name, lines):
+def _write_lines(folder, name, lines, *, bom=False):
     path = os.path.join(folder, name)
     with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        if bom:
+            fh.write("\ufeff")
         for line in lines:
             if isinstance(line, str):
                 fh.write(line + "\n")
@@ -40,17 +42,26 @@ def _run_cli(argv):
     return code, out.getvalue(), err.getvalue()
 
 
-class TestModelIdAndFamily(unittest.TestCase):
+class TestModelIdAndLineages(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = self.tmp.name
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
     def test_valid_model_ids(self):
         for model_id in (
             "model-alpha-1",
             "model-beta-2.5",
             "provider-a/orion-3-pro:latest",
-            "us.cloud.fict-sonnet-4-5-v1:0",
+            "us.anthropic.claude-sonnet-4-5-v1:0",
+            "claude-sonnet-4-5@20250929",
+            "model-alpha-1@v2-rc1",
             "alpha.1",
             "alpha.2.5-pro",
             "vega_2026_01",
-            "m3-mini",
+            "o3",
             "a1",
             "a" * 128,
         ):
@@ -80,13 +91,23 @@ class TestModelIdAndFamily(unittest.TestCase):
             "a/:",
             "alpha-1:tag/---",
             "alpha-1:tag/beta-2",
+            "alpha-1:tag-",
+            "alpha-1:tag.",
+            "alpha-1:tag_",
             "provider/123",
             "provider/.",
             "alpha-1:",
             "alpha-1::latest",
             "alpha-1:a:b",
+            "alpha-1@",
+            "alpha-1@20250929-",
+            "alpha-1@20250929_",
+            "alpha-1@a@b",
+            "alpha-1:tag@20250929",
+            "alpha-1@20250929:tag",
             "reviewer@example.edu",
             "`model-alpha-1`",
+            "<synthetic>",
             "a" * 129,
             None,
             123,
@@ -97,66 +118,108 @@ class TestModelIdAndFamily(unittest.TestCase):
             with self.subTest(bad=bad):
                 self.assertFalse(vrm.is_valid_model_id(bad))
 
-    def test_same_family_detection(self):
-        pairs = (
-            ("model-alpha-1", "model-alpha-1"),
-            ("model-alpha-1", "model-alpha-2"),
-            ("model-alpha-1-pro", "model-alpha-2-mini"),
-            ("model-alpha-fast-1", "model-alpha-max-2"),
-            ("provider-a/model-alpha-1", "provider-b/model-alpha-2:high"),
-            ("orion-pro-20260101", "orion-mini-20260201"),
-            ("orion-v1", "orion-v2-turbo"),
-            ("orion_r1", "orion_r2"),
-            ("orion:latest", "orion:high"),
-            ("orion:latest", "orion"),
-            ("orion-flash-lite", "orion-pro"),
-            ("orion-pro2", "orion-mini"),
-            ("orion-coder-2", "orion-2-coder"),
-            ("alpha-pro-vision", "alpha-2.5-pro"),
-            ("alpha.1", "alpha-1"),
-            ("alpha.2.5-pro", "alpha-2.5-pro"),
-            ("fict-opus-4-6", "fict-sonnet-4-6"),
-            ("fict-opus-4-6", "fict-3-5-sonnet-20241022"),
-            ("fict-haiku-4-5", "fict-sonnet-4-6"),
-            ("us.cloud.fict-sonnet-4-5-v1:0", "fict-sonnet-4-5"),
-            ("provider.alpha-4-5", "alpha-4-6"),
-            ("us.cloud.alpha.2.5-pro", "alpha-2.5-pro"),
-            ("alpha1", "alpha2"),
-            ("alpha2-pro", "alpha1"),
-            ("MODEL-ALPHA-1", "model-alpha-2"),
-            ("m3-mini", "m3-pro"),
+    def test_default_founder_lineages_config_same_and_distinct_families(self):
+        lineages = vrm.load_lineages()
+        same_pairs = (
+            ("gpt-5.4", "o3"),
+            ("gpt-5.4", "o3:latest"),
+            ("gpt-5.4", "o3@20250929"),
+            ("gpt-5.4", "o4-mini"),
+            ("gpt-5.3-codex", "codex-mini"),
+            ("claude-sonnet-4-5", "us.anthropic.claude.sonnet-4-5"),
+            ("claude-sonnet-4-5", "us.anthropic.claude-sonnet-4-5-v1:0"),
+            ("claude-sonnet-4-5@20250929", "claude-opus-4-6"),
+            ("provider/claude-sonnet-4-5", "claude-opus-4-6"),
+            ("gemini-4-neon-xhigh", "gemini-neon-xhigh"),
+            ("claude-opus-4-6", "claude-opus-extra-high"),
         )
-        for left, right in pairs:
+        for left, right in same_pairs:
             with self.subTest(left=left, right=right):
-                self.assertEqual(vrm.model_family(left), vrm.model_family(right))
+                self.assertEqual(
+                    vrm.resolve_lineage(left, lineages),
+                    vrm.resolve_lineage(right, lineages),
+                )
 
-    def test_distinct_family_detection(self):
-        pairs = (
-            ("model-alpha-1", "model-beta-2"),
-            ("model-alpha-1", "model-beta-1"),
-            ("orion-pro-2", "vega-pro-2"),
-            ("provider-a/model-alpha-1", "provider-a/model-beta-1"),
-            ("alpha-1", "beta-1"),
-            ("fict-sonnet-4-6", "vega-pro-2"),
-            ("m3-mini", "m4-mini"),
+        distinct_pairs = (
+            ("claude-opus-4-6", "gpt-5.4"),
+            ("gemini-4-neon-xhigh", "claude-sonnet-4-5"),
+            ("o3", "gemini-4-neon-xhigh"),
         )
-        for left, right in pairs:
+        for left, right in distinct_pairs:
             with self.subTest(left=left, right=right):
-                self.assertNotEqual(vrm.model_family(left), vrm.model_family(right))
+                self.assertNotEqual(
+                    vrm.resolve_lineage(left, lineages),
+                    vrm.resolve_lineage(right, lineages),
+                )
 
-    def test_model_family_rejects_invalid_id_and_handles_leading_digits(self):
-        with self.assertRaises(ValueError):
-            vrm.model_family("not a model id")
-        with self.assertRaises(ValueError):
-            vrm.model_family("provider/---")
-        self.assertEqual(vrm.model_family("1.2-alpha-3"), "1-2-alpha")
+    def test_boundary_matching_and_unknown_or_ambiguous_lineages_fail_closed(self):
+        lineages = vrm.load_lineages()
+        for unknown in ("orion-3", "o300-fast", "provider.alpha.pro-1", "provider.beta.pro-1"):
+            with self.subTest(unknown=unknown):
+                with self.assertRaises(vrm.AttestationError) as ctx:
+                    vrm.resolve_lineage(unknown, lineages)
+                self.assertEqual(ctx.exception.code, "unknown_model_lineage")
+
+        ambiguous_toml = _write_lines(self.dir, "ambiguous.toml", [
+            "[lineages]",
+            'lin_a = ["orion-"]',
+            'lin_b = ["orion-pro-"]',
+        ])
+        ambiguous = vrm.load_lineages(ambiguous_toml)
+        with self.assertRaises(vrm.AttestationError) as ctx:
+            vrm.resolve_lineage("orion-pro-1", ambiguous)
+        self.assertEqual(ctx.exception.code, "unknown_model_lineage")
+
+    def test_custom_fictional_lineages_and_invalid_lineage_configs(self):
+        custom = _write_lines(self.dir, "custom.toml", [
+            "[lineages]",
+            'orion = ["orion-", "orion."]',
+            'vega = ["vega-", "v1"]',
+        ], bom=True)
+        lineages = vrm.load_lineages(custom)
+        self.assertEqual(vrm.resolve_lineage("orion-1", lineages), "orion")
+        self.assertEqual(vrm.resolve_lineage("vega-2", lineages), "vega")
+        self.assertEqual(vrm.resolve_lineage("v1", lineages), "vega")
+        self.assertEqual(vrm.resolve_lineage("v1-mini", lineages), "vega")
+
+        missing = os.path.join(self.dir, "missing.toml")
+        with self.assertRaises(vrm.AttestationError) as ctx:
+            vrm.load_lineages(missing)
+        self.assertEqual(ctx.exception.code, "invalid_lineages_config")
+
+        link = os.path.join(self.dir, "link.toml")
+        os.symlink(custom, link)
+        with self.assertRaises(vrm.AttestationError) as ctx:
+            vrm.load_lineages(link)
+        self.assertEqual(ctx.exception.code, "invalid_lineages_config")
+
+        for label, lines in (
+            ("bad_toml", ["not = [valid"]),
+            ("extra_top_key", ["[lineages]", 'a = ["a-"]', "[other]", 'x = 1']),
+            ("empty_lineages", ["[lineages]"]),
+            ("empty_prefix_list", ["[lineages]", "a = []"]),
+            ("bad_prefix_slash", ["[lineages]", 'a = ["org/a-"]']),
+            ("non_list_prefixes", ["[lineages]", 'a = "a-"']),
+        ):
+            with self.subTest(label=label):
+                path = _write_lines(self.dir, f"bad_{label}.toml", lines)
+                with self.assertRaises(vrm.AttestationError) as ctx:
+                    vrm.load_lineages(path)
+                self.assertEqual(ctx.exception.code, "invalid_lineages_config")
+
+    def test_verifier_source_contains_no_hardcoded_vendor_or_model_names(self):
+        with open(os.path.join(HERE, "verify_reviewer_model.py"), encoding="utf-8") as fh:
+            source = fh.read().lower()
+        for token in ("anthropic", "openai", "google", "claude", "gemini", "gpt-", "codex", "opus", "sonnet", "haiku"):
+            self.assertNotIn(token, source)
 
 
 class TestVerdictParsing(unittest.TestCase):
     def test_valid_verdict_headers_and_model_lines(self):
         cases = (
-            ("VERDICT: PASS\nServed model: model-alpha-1\nAttacked endpoints.\n", "PASS", "model-alpha-1"),
-            ("  VERDICT: PASS  \nServed model: model-alpha-1\n", "PASS", "model-alpha-1"),
+            ("VERDICT: PASS\nServed model: model-alpha-1\n\nAttacked endpoints.\n", "PASS", "model-alpha-1"),
+            ("  VERDICT: PASS\t\nCommit: abcdef12\nServed model: model-alpha-1\n", "PASS", "model-alpha-1"),
+            ("\ufeffVERDICT: PASS\nServed model: model-alpha-1\n", "PASS", "model-alpha-1"),
             ("VERDICT: BLOCK\nServed-Model: `model-beta-2`\nFINDING: edge case\n", "BLOCK", "model-beta-2"),
             (
                 "VERDICT: BLOCK\nServed model: model-alpha-1\n\nFINDING: mismatch\n```\nServed model: model-beta-2\n```\n",
@@ -168,22 +231,53 @@ class TestVerdictParsing(unittest.TestCase):
                 "BLOCK",
                 "model-alpha-1",
             ),
-            ("VERDICT: CANNOT JUDGE\r\n  SERVED_MODEL: provider-a/orion-2:latest  \r\n", "CANNOT JUDGE", "provider-a/orion-2:latest"),
+            (
+                "VERDICT: CANNOT JUDGE\r\nTranscript lacked model metadata\r\nSERVED_MODEL: provider-a/orion-2:latest  \r\n",
+                "CANNOT JUDGE",
+                "provider-a/orion-2:latest",
+            ),
+            (
+                "VERDICT: CANNOT JUDGE\nServed model: model-alpha-1\n",
+                "CANNOT JUDGE",
+                "model-alpha-1",
+            ),
+            (
+                "VERDICT: CANNOT JUDGE\nServed model missing from transcript\n",
+                "CANNOT JUDGE",
+                None,
+            ),
+            (
+                "VERDICT: CANNOT JUDGE\n```\nServed model: model-alpha-1\n```\n",
+                "CANNOT JUDGE",
+                None,
+            ),
         )
         for text, exp_verdict, exp_model in cases:
-            with self.subTest(exp_verdict=exp_verdict, text=text[:30]):
+            with self.subTest(exp_verdict=exp_verdict, text=text[:40]):
                 self.assertEqual(vrm.parse_verdict_text(text), (exp_verdict, exp_model))
 
-    def test_verdict_missing_or_invalid_header_refused(self):
+    def test_verdict_missing_or_invalid_header_and_control_whitespace_refused(self):
         for bad in (
+            "",
             "Served model: model-alpha-1\n",
             "VERDICT: MAYBE\nServed model: model-alpha-1\n",
             "\nVERDICT: PASS\nServed model: model-alpha-1\n",
+            "\x0bVERDICT: PASS\nServed model: model-alpha-1\n",
+            "VERDICT: PASS\x0c\nServed model: model-alpha-1\n",
         ):
             with self.subTest(bad=bad):
                 with self.assertRaises(vrm.AttestationError) as ctx:
                     vrm.parse_verdict_text(bad)
                 self.assertEqual(ctx.exception.code, "verdict_missing_header")
+
+    def test_verdict_block_requires_at_least_one_finding_line(self):
+        with self.assertRaises(vrm.AttestationError) as ctx:
+            vrm.parse_verdict_text("VERDICT: BLOCK\nServed model: model-alpha-1\nNo finding line here.\n")
+        self.assertEqual(ctx.exception.code, "verdict_block_missing_finding")
+
+        with self.assertRaises(vrm.AttestationError) as ctx:
+            vrm.parse_verdict_text("VERDICT: BLOCK\nServed model: model-alpha-1\nNote\u2028FINDING: hidden\n")
+        self.assertEqual(ctx.exception.code, "verdict_block_missing_finding")
 
     def test_verdict_missing_multiple_or_invalid_served_model_refused(self):
         for body_only in (
@@ -192,6 +286,10 @@ class TestVerdictParsing(unittest.TestCase):
             "VERDICT: PASS\n~~~\nServed model: model-alpha-1\n~~~\n",
             "VERDICT: PASS\n\nServed model: model-alpha-1\n",
             "VERDICT: PASS\n## Notes\nServed model: model-alpha-1\n",
+            "VERDICT: PASS\n<!-- comment -->\nServed model: model-alpha-1\n",
+            "VERDICT: PASS\n    Served model: model-alpha-1\n",
+            "VERDICT: PASS\n\tServed model: model-alpha-1\n",
+            "VERDICT: PASS\nArbitrary prose line\nServed model: model-alpha-1\n",
             "VERDICT: BLOCK\nFINDING: no header\nServed model: model-alpha-1\n",
         ):
             with self.subTest(body_only=body_only):
@@ -228,6 +326,11 @@ class TestTranscriptVerification(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = self.tmp.name
+        self.custom_lineages = _write_lines(self.dir, "lineages.toml", [
+            "[lineages]",
+            'alpha = ["model-alpha-"]',
+            'beta = ["model-beta-"]',
+        ])
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -251,26 +354,77 @@ class TestTranscriptVerification(unittest.TestCase):
             ("response_payload_assistant_message", [
                 {"type": "response", "payload": {"type": "message", "role": "assistant", "model": "model-alpha-1"}},
             ]),
+            ("response_payload_assistant_role", [
+                {"type": "response", "payload": {"role": "assistant", "model": "model-alpha-1"}},
+            ]),
+            ("response_payload_trusted_type", [
+                {"type": "response", "payload": {"type": "response_metadata", "model": "model-alpha-1"}},
+            ]),
             ("response_turn_metadata", [
                 {"type": "response_metadata", "turn_metadata": {"model": "model-alpha-1"}},
             ]),
             ("bare_assistant_role", [
                 {"role": "assistant", "served_model": "model-alpha-1", "content": "ok"},
             ]),
+            ("planner_response_model_source", [
+                {"type": "PLANNER_RESPONSE", "source": "MODEL", "model": "model-alpha-1", "payload": {"model": "model-beta-2"}},
+            ]),
+            ("response_item_assistant_message", [
+                {"type": "response_item", "payload": {"type": "message", "role": "assistant", "model": "model-alpha-1"}},
+            ]),
         )
         for label, records in shapes:
             with self.subTest(label=label):
                 path = _write_lines(self.dir, f"{label}.jsonl", records)
-                res = vrm.verify_transcript(path, expected_model="model-alpha-1", maker_model="model-beta-2")
+                res = vrm.verify_transcript(
+                    path,
+                    expected_model="model-alpha-1",
+                    maker_model="model-beta-2",
+                    lineages_path=self.custom_lineages,
+                )
                 self.assertTrue(res.ok, res.reason)
                 self.assertEqual(res.served_model, "model-alpha-1")
                 self.assertEqual(res.served_models, ["model-alpha-1"])
-                self.assertEqual(res.model_family, "model-alpha")
-                self.assertEqual(res.maker_family, "model-beta")
+                self.assertEqual(res.model_family, "alpha")
+                self.assertEqual(res.maker_family, "beta")
                 self.assertTrue(res.cross_family)
                 self.assertEqual(res.attested_records, 1)
                 self.assertEqual(res.total_records, len(records))
                 self.assertIsNone(res.error_code)
+
+    def test_synthetic_api_error_session_meta_null_and_utf8_bom_handled_cleanly(self):
+        path = _write_lines(self.dir, "bom_and_skips.jsonl", [
+            {"type": "session_meta", "payload": {"model": None}},
+            {"type": "assistant", "isApiErrorMessage": True, "message": {"role": "assistant", "model": "<synthetic>"}},
+            {"type": "assistant", "message": {"role": "assistant", "model": "model-alpha-1", "content": "Review ok"}},
+        ], bom=True)
+        res = vrm.verify_transcript(path)
+        self.assertTrue(res.ok, res.reason)
+        self.assertEqual(res.served_model, "model-alpha-1")
+        self.assertEqual(res.attested_records, 1)
+        self.assertEqual(res.total_records, 3)
+
+        only_synth = _write_lines(self.dir, "only_synth.jsonl", [
+            {"type": "assistant", "isApiErrorMessage": True, "message": {"role": "assistant", "model": "<synthetic>"}},
+        ])
+        res = vrm.verify_transcript(only_synth)
+        self.assertFalse(res.ok)
+        self.assertEqual(res.error_code, "no_attested_model")
+
+        for label, rec in (
+            ("missing_flag", {"type": "assistant", "message": {"role": "assistant", "model": "<synthetic>"}}),
+            ("false_flag", {"type": "assistant", "isApiErrorMessage": False, "message": {"role": "assistant", "model": "<synthetic>"}}),
+            ("string_flag", {"type": "assistant", "isApiErrorMessage": "true", "message": {"role": "assistant", "model": "<synthetic>"}}),
+            ("extra_top_model", {"type": "assistant", "isApiErrorMessage": True, "model": "model-alpha-1", "message": {"role": "assistant", "model": "<synthetic>"}}),
+            ("extra_served_model", {"type": "assistant", "isApiErrorMessage": True, "message": {"role": "assistant", "model": "<synthetic>", "served_model": "model-alpha-1"}}),
+            ("turn_context_null", {"type": "turn_context", "payload": {"model": None}}),
+            ("session_meta_served_null", {"type": "session_meta", "payload": {"served_model": None}}),
+        ):
+            with self.subTest(label=label):
+                bad_path = _write_lines(self.dir, f"bad_skip_{label}.jsonl", [rec])
+                res = vrm.verify_transcript(bad_path)
+                self.assertFalse(res.ok)
+                self.assertEqual(res.error_code, "invalid_model_value")
 
     def test_blank_lines_and_multiple_matching_turns_counted_accurately(self):
         path = _write_lines(self.dir, "multi.jsonl", [
@@ -287,7 +441,7 @@ class TestTranscriptVerification(unittest.TestCase):
         self.assertEqual(res.attested_records, 3)
         self.assertEqual(res.total_records, 4)
 
-    def test_missing_empty_directory_symlink_oversize_and_bad_utf8_fail_closed(self):
+    def test_missing_empty_directory_fifo_symlink_oversize_and_bad_utf8_fail_closed(self):
         missing = os.path.join(self.dir, "does-not-exist.jsonl")
         res = vrm.verify_transcript(missing)
         self.assertFalse(res.ok)
@@ -337,7 +491,6 @@ class TestTranscriptVerification(unittest.TestCase):
         self.assertFalse(res.ok)
         self.assertEqual(res.error_code, "file_too_large")
 
-        # Growing file: fstat reports 0 bytes, but actual read exceeds max_bytes (M38)
         fake_stat = mock.MagicMock(st_mode=stat.S_IFREG | 0o600, st_size=0)
         with mock.patch("os.fstat", return_value=fake_stat):
             res = vrm.verify_transcript(real, max_transcript_bytes=exact_size - 1)
@@ -350,7 +503,6 @@ class TestTranscriptVerification(unittest.TestCase):
                 self.assertFalse(res.ok)
                 self.assertEqual(res.error_code, "invalid_argument")
 
-        # Multi-chunk (> 64 KiB) transcript and CRLF line endings
         big = os.path.join(self.dir, "big_crlf.jsonl")
         line = json.dumps({
             "type": "assistant",
@@ -371,7 +523,7 @@ class TestTranscriptVerification(unittest.TestCase):
         self.assertFalse(res.ok)
         self.assertEqual(res.error_code, "invalid_utf8")
 
-    def test_malformed_json_non_object_duplicate_keys_and_non_finite_constants_fail_closed(self):
+    def test_malformed_json_non_object_duplicate_keys_and_recursion_error_fail_closed(self):
         malformed = _write_lines(self.dir, "bad_json.jsonl", [
             {"type": "assistant", "message": {"role": "assistant", "model": "model-alpha-1"}},
             '{"type": "assistant", "broken": ',
@@ -415,7 +567,6 @@ class TestTranscriptVerification(unittest.TestCase):
         self.assertFalse(res.ok)
         self.assertIn(res.error_code, ("malformed_json", "no_attested_model"))
 
-        # Deterministic RecursionError probe across all Python versions / C-stack sizes
         with mock.patch.object(vrm.json, "loads", side_effect=RecursionError("maximum recursion depth exceeded")):
             code, out, err = _run_cli(["--transcript", deep, "--json"])
         self.assertEqual(code, 2)
@@ -425,7 +576,7 @@ class TestTranscriptVerification(unittest.TestCase):
         self.assertEqual(payload["error_code"], "malformed_json")
         self.assertIn("line 1", payload["reason"])
 
-    def test_prose_spoofing_and_untrusted_record_types_cannot_attest_model(self):
+    def test_prose_spoofing_and_untrusted_records_or_containers_cannot_attest_model(self):
         spoofs = (
             ("prose_string", [
                 {"type": "assistant", "message": {"role": "assistant", "content": "Served model: model-alpha-1"}},
@@ -469,6 +620,27 @@ class TestTranscriptVerification(unittest.TestCase):
             ("response_harness_metadata_system_role", [
                 {"type": "response", "harness_metadata": {"role": "system", "served_model": "model-alpha-1"}},
             ]),
+            ("response_message_tool_result_type", [
+                {"type": "response", "message": {"type": "tool_result", "model": "model-alpha-1"}},
+            ]),
+            ("response_metadata_tool_result_type", [
+                {"type": "response", "metadata": {"type": "tool_result", "served_model": "model-alpha-1"}},
+            ]),
+            ("response_turn_metadata_user_type", [
+                {"type": "response", "turn_metadata": {"type": "user", "model": "model-alpha-1"}},
+            ]),
+            ("response_harness_metadata_system_type", [
+                {"type": "response", "harness_metadata": {"type": "system", "served_model": "model-alpha-1"}},
+            ]),
+            ("response_message_type_without_role", [
+                {"type": "response", "message": {"type": "message", "model": "model-alpha-1"}},
+            ]),
+            ("response_bare_payload_no_type_no_role", [
+                {"type": "response", "payload": {"model": "model-alpha-1"}},
+            ]),
+            ("model_response_bare_payload_no_type_no_role", [
+                {"type": "model_response", "payload": {"model": "model-alpha-1"}},
+            ]),
             ("response_payload_tool_result_type", [
                 {"type": "response", "payload": {"type": "tool_result", "model": "model-alpha-1"}},
             ]),
@@ -483,6 +655,27 @@ class TestTranscriptVerification(unittest.TestCase):
             ]),
             ("bare_user_role", [
                 {"role": "user", "model": "model-alpha-1"},
+            ]),
+            ("planner_response_missing_source", [
+                {"type": "PLANNER_RESPONSE", "model": "model-alpha-1"},
+            ]),
+            ("planner_response_wrong_source", [
+                {"type": "PLANNER_RESPONSE", "source": "USER", "model": "model-alpha-1"},
+            ]),
+            ("planner_response_nested_only", [
+                {"type": "PLANNER_RESPONSE", "source": "MODEL", "message": {"model": "model-alpha-1"}, "payload": {"model": "model-alpha-1"}},
+            ]),
+            ("planner_response_non_assistant_role", [
+                {"type": "PLANNER_RESPONSE", "source": "MODEL", "role": "user", "model": "model-alpha-1"},
+            ]),
+            ("response_item_user_message", [
+                {"type": "response_item", "payload": {"type": "message", "role": "user", "model": "model-alpha-1"}},
+            ]),
+            ("response_item_function_call_output", [
+                {"type": "response_item", "payload": {"type": "function_call_output", "role": "assistant", "model": "model-alpha-1"}},
+            ]),
+            ("response_item_top_level_model_without_assistant_message", [
+                {"type": "response_item", "model": "model-alpha-1", "payload": {"type": "reasoning"}},
             ]),
             ("non_string_type_ignored", [
                 {"type": 123, "role": "assistant", "model": "model-alpha-1"},
@@ -505,6 +698,8 @@ class TestTranscriptVerification(unittest.TestCase):
             ("assistant_type_user_role", {"type": "assistant", "message": {"role": "user", "model": "model-alpha-1"}}),
             ("assistant_top_level_user_role", {"type": "assistant", "role": "user", "model": "model-alpha-1"}),
             ("assistant_metadata_user_role", {"type": "assistant", "metadata": {"role": "user", "model": "model-alpha-1"}}),
+            ("assistant_message_tool_result_type", {"type": "assistant", "message": {"type": "tool_result", "model": "model-alpha-1"}}),
+            ("assistant_metadata_message_without_role", {"type": "assistant", "metadata": {"type": "message", "model": "model-alpha-1"}}),
             ("assistant_payload_tool_result_type", {"type": "assistant", "payload": {"type": "tool_result", "model": "model-alpha-1"}}),
             ("assistant_non_dict_message", {"type": "assistant", "message": "not-a-dict", "model": "model-alpha-1"}),
             ("response_non_dict_metadata", {"type": "response", "metadata": ["bad"], "model": "model-alpha-1"}),
@@ -543,6 +738,13 @@ class TestTranscriptVerification(unittest.TestCase):
         self.assertFalse(res.ok)
         self.assertEqual(res.error_code, "conflicting_record_models")
 
+        planner_conflict = _write_lines(self.dir, "planner_conflict.jsonl", [
+            {"type": "PLANNER_RESPONSE", "source": "MODEL", "model": "model-alpha-1", "served_model": "model-beta-2"},
+        ])
+        res = vrm.verify_transcript(planner_conflict)
+        self.assertFalse(res.ok)
+        self.assertEqual(res.error_code, "conflicting_record_models")
+
     def test_mixed_or_switched_served_models_mid_session_rejected(self):
         mixed = _write_lines(self.dir, "mixed.jsonl", [
             {"type": "turn_context", "payload": {"model": "model-beta-2"}},
@@ -562,6 +764,7 @@ class TestTranscriptVerification(unittest.TestCase):
         good_verdict = _write_lines(self.dir, "verdict_ok.txt", [
             "VERDICT: PASS",
             "Served model: model-alpha-1",
+            "",
             "Attacked all boundaries.",
         ])
         wrong_verdict = _write_lines(self.dir, "verdict_wrong.txt", [
@@ -569,16 +772,57 @@ class TestTranscriptVerification(unittest.TestCase):
             "Served model: model-beta-2",
         ])
 
+        # Without --maker-model, unknown fictional model still attests cleanly
+        res = vrm.verify_transcript(transcript, expected_model="model-alpha-1", verdict_path=good_verdict)
+        self.assertTrue(res.ok, res.reason)
+        self.assertEqual(res.verdict, "PASS")
+        self.assertEqual(res.verdict_model, "model-alpha-1")
+        self.assertIsNone(res.model_family)
+        self.assertIsNone(res.cross_family)
+
+        # With --maker-model and custom lineages config
         res = vrm.verify_transcript(
             transcript,
             expected_model="model-alpha-1",
             verdict_path=good_verdict,
             maker_model="model-beta-2",
+            lineages_path=self.custom_lineages,
         )
         self.assertTrue(res.ok, res.reason)
-        self.assertEqual(res.verdict, "PASS")
-        self.assertEqual(res.verdict_model, "model-alpha-1")
         self.assertTrue(res.cross_family)
+        self.assertEqual(res.model_family, "alpha")
+        self.assertEqual(res.maker_family, "beta")
+
+        # Unknown model with --maker-model fails closed (never false-collapses)
+        res = vrm.verify_transcript(transcript, maker_model="model-beta-2")
+        self.assertFalse(res.ok)
+        self.assertEqual(res.error_code, "unknown_model_lineage")
+
+        # Same lineage fails closed
+        res = vrm.verify_transcript(
+            transcript,
+            maker_model="model-alpha-2",
+            lineages_path=self.custom_lineages,
+        )
+        self.assertFalse(res.ok)
+        self.assertEqual(res.error_code, "same_model_family")
+        self.assertFalse(res.cross_family)
+
+        # Default founder lineages live cross-family & same-family checks
+        oai_tx = _write_lines(self.dir, "oai.jsonl", [
+            {"type": "response_item", "payload": {"type": "message", "role": "assistant", "model": "gpt-5.4"}},
+        ])
+        self.assertEqual(vrm.verify_transcript(oai_tx, maker_model="o3").error_code, "same_model_family")
+        self.assertEqual(vrm.verify_transcript(oai_tx, maker_model="o4-mini").error_code, "same_model_family")
+        self.assertTrue(vrm.verify_transcript(oai_tx, maker_model="claude-opus-4-6").ok)
+        # Both unknown-reviewer and unknown-maker directions fail closed
+        self.assertEqual(vrm.verify_transcript(oai_tx, maker_model="provider.beta.pro-1").error_code, "unknown_model_lineage")
+        self.assertEqual(vrm.verify_transcript(transcript, maker_model="claude-opus-4-6").error_code, "unknown_model_lineage")
+        # Explicit bad lineages_path fails closed even without maker_model
+        self.assertEqual(
+            vrm.verify_transcript(transcript, lineages_path=os.path.join(self.dir, "missing.toml")).error_code,
+            "invalid_lineages_config",
+        )
 
         res = vrm.verify_transcript(transcript, expected_model="model-beta-2")
         self.assertFalse(res.ok)
@@ -589,11 +833,6 @@ class TestTranscriptVerification(unittest.TestCase):
         self.assertEqual(res.error_code, "verdict_model_mismatch")
         self.assertEqual(res.verdict_model, "model-beta-2")
 
-        res = vrm.verify_transcript(transcript, maker_model="model-alpha-2")
-        self.assertFalse(res.ok)
-        self.assertEqual(res.error_code, "same_model_family")
-        self.assertFalse(res.cross_family)
-
         res = vrm.verify_transcript(transcript, expected_model="bad model")
         self.assertFalse(res.ok)
         self.assertEqual(res.error_code, "invalid_expected_model")
@@ -601,14 +840,6 @@ class TestTranscriptVerification(unittest.TestCase):
         res = vrm.verify_transcript(transcript, maker_model="bad model")
         self.assertFalse(res.ok)
         self.assertEqual(res.error_code, "invalid_maker_model")
-
-        with mock.patch.object(vrm, "model_family", side_effect=ValueError("synthetic")):
-            res = vrm.verify_transcript(transcript, maker_model="model-beta-2")
-            self.assertFalse(res.ok)
-            self.assertEqual(res.error_code, "invalid_maker_model")
-            res = vrm.verify_transcript(transcript)
-            self.assertFalse(res.ok)
-            self.assertEqual(res.error_code, "invalid_model_value")
 
         verdict_link = os.path.join(self.dir, "verdict_link.txt")
         os.symlink(good_verdict, verdict_link)
@@ -619,6 +850,14 @@ class TestTranscriptVerification(unittest.TestCase):
         res = vrm.verify_transcript(transcript, verdict_path=good_verdict, verdict_text="VERDICT: PASS\nServed model: model-alpha-1\n")
         self.assertFalse(res.ok)
         self.assertEqual(res.error_code, "invalid_argument")
+
+        res = vrm.verify_transcript(transcript, verdict_text=12345)  # type: ignore[arg-type]
+        self.assertFalse(res.ok)
+        self.assertEqual(res.error_code, "invalid_argument")
+
+        res = vrm.verify_transcript(transcript, verdict_text="VERDICT: PASS\nServed model: model-alpha-1\n", max_verdict_bytes=10)
+        self.assertFalse(res.ok)
+        self.assertEqual(res.error_code, "file_too_large")
 
         res = vrm.verify_transcript(transcript, verdict_path=os.path.join(self.dir, "missing_verdict.txt"))
         self.assertFalse(res.ok)
@@ -632,16 +871,20 @@ class TestTranscriptVerification(unittest.TestCase):
         self.assertFalse(res.ok)
         self.assertEqual(res.error_code, "verdict_missing_header")
 
-        for verdict_label in ("BLOCK", "CANNOT JUDGE"):
-            res = vrm.verify_transcript(
-                transcript,
-                verdict_text=f"VERDICT: {verdict_label}\nServed model: model-alpha-1\n",
-            )
-            self.assertTrue(res.ok, res.reason)
-            self.assertEqual(res.verdict, verdict_label)
+        res = vrm.verify_transcript(transcript, verdict_text="VERDICT: BLOCK\nServed model: model-alpha-1\nFINDING: fault\n")
+        self.assertTrue(res.ok, res.reason)
+        self.assertEqual(res.verdict, "BLOCK")
+
+        res = vrm.verify_transcript(transcript, verdict_text="VERDICT: CANNOT JUDGE\nHost unavailable\n")
+        self.assertTrue(res.ok, res.reason)
+        self.assertEqual(res.verdict, "CANNOT JUDGE")
+        self.assertIsNone(res.verdict_model)
+
+        res = vrm.verify_transcript(transcript, verdict_text="VERDICT: CANNOT JUDGE\nHost unavailable\nServed model: model-beta-2\n")
+        self.assertFalse(res.ok)
+        self.assertEqual(res.error_code, "verdict_model_mismatch")
 
     def test_unicode_line_separator_does_not_split_jsonl_or_verdict_lines(self):
-        # U+2028 inside JSON string must stay one JSON line, not split into invalid fragments
         path = _write_lines(self.dir, "u2028.jsonl", [
             '{"type": "assistant", "message": {"role": "assistant", "model": "model-alpha-1", "content": "a\\u2028b"}}',
         ])
@@ -649,7 +892,6 @@ class TestTranscriptVerification(unittest.TestCase):
         self.assertTrue(res.ok, res.reason)
         self.assertEqual(res.total_records, 1)
 
-        # Raw U+2028 inside a verdict line must NOT split a spoofed Served model line into its own header
         verdict = "VERDICT: PASS\nNote: text\u2028Served model: model-alpha-1\n"
         res = vrm.verify_transcript(path, verdict_text=verdict)
         self.assertFalse(res.ok)
@@ -665,6 +907,11 @@ class TestCliAndNoLeakage(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_cli_json_and_text_outputs_and_exit_codes(self):
+        lineages_file = _write_lines(self.dir, "lineages.toml", [
+            "[lineages]",
+            'alpha = ["model-alpha-"]',
+            'beta = ["model-beta-"]',
+        ])
         transcript = _write_lines(self.dir, "session.jsonl", [
             {"type": "assistant", "message": {"role": "assistant", "model": "model-alpha-1", "content": "OK"}},
         ])
@@ -678,6 +925,7 @@ class TestCliAndNoLeakage(unittest.TestCase):
             "--expected-model", "model-alpha-1",
             "--verdict-file", verdict,
             "--maker-model", "model-beta-2",
+            "--lineages-file", lineages_file,
             "--json",
         ])
         self.assertEqual(code, 0)
@@ -702,6 +950,19 @@ class TestCliAndNoLeakage(unittest.TestCase):
         self.assertFalse(data["ok"])
         self.assertEqual(data["error_code"], "expected_model_mismatch")
 
+        code, out, err = _run_cli(["--transcript", transcript, "--maker-model", "model-beta-2", "--json"])
+        self.assertEqual(code, 1)
+        self.assertEqual(json.loads(out)["error_code"], "unknown_model_lineage")
+
+        code, out, err = _run_cli([
+            "--transcript", transcript,
+            "--maker-model", "model-beta-2",
+            "--lineages-file", os.path.join(self.dir, "missing.toml"),
+            "--json",
+        ])
+        self.assertEqual(code, 2)
+        self.assertEqual(json.loads(out)["error_code"], "invalid_lineages_config")
+
         code, out, err = _run_cli(["--transcript", os.path.join(self.dir, "nope.jsonl")])
         self.assertEqual(code, 2)
         self.assertIn("FAIL [missing_file]:", out)
@@ -722,6 +983,7 @@ class TestCliAndNoLeakage(unittest.TestCase):
         verdict = _write_lines(self.dir, "verdict.txt", [
             "VERDICT: PASS",
             "Served model: model-beta-2",
+            "",
             sentinel_c,
         ])
         bad_json = _write_lines(self.dir, "bad.jsonl", [
@@ -741,7 +1003,6 @@ class TestCliAndNoLeakage(unittest.TestCase):
             for sentinel in (sentinel_a, sentinel_b, sentinel_c):
                 self.assertNotIn(sentinel, combined)
 
-        # Unvalidated CLI expected_model/maker_model must never echo into early-error JSON or text output
         poison_a = "bad\n::error::LEAK-A"
         poison_b = "bad\n::error::LEAK-B"
         for argv in (
@@ -772,12 +1033,21 @@ class TestCliAndNoLeakage(unittest.TestCase):
 
     def test_subprocess_public_entrypoint(self):
         transcript = _write_lines(self.dir, "sub.jsonl", [
-            {"type": "turn_context", "payload": {"model": "model-alpha-1"}},
-            {"type": "assistant", "message": {"role": "assistant", "model": "model-alpha-1", "content": "Clean"}},
+            {"type": "PLANNER_RESPONSE", "source": "MODEL", "model": "claude-opus-4-6"},
         ])
         script = os.path.join(HERE, "verify_reviewer_model.py")
         proc = subprocess.run(
-            [sys.executable, script, "--transcript", transcript, "--expected-model", "model-alpha-1", "--json"],
+            [
+                sys.executable,
+                script,
+                "--transcript",
+                transcript,
+                "--expected-model",
+                "claude-opus-4-6",
+                "--maker-model",
+                "gpt-5.4",
+                "--json",
+            ],
             capture_output=True,
             text=True,
             check=False,
@@ -785,7 +1055,10 @@ class TestCliAndNoLeakage(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         payload = json.loads(proc.stdout)
         self.assertTrue(payload["ok"])
-        self.assertEqual(payload["served_model"], "model-alpha-1")
+        self.assertEqual(payload["served_model"], "claude-opus-4-6")
+        self.assertEqual(payload["model_family"], "anthropic")
+        self.assertEqual(payload["maker_family"], "openai")
+        self.assertTrue(payload["cross_family"])
 
 
 if __name__ == "__main__":

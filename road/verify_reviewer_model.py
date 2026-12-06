@@ -3,19 +3,18 @@
 
     verify_reviewer_model.py --transcript FILE [--expected-model MODEL]
                              [--verdict-file FILE] [--maker-model MODEL]
-                             [--max-bytes N] [--json]
+                             [--lineages-file FILE] [--max-bytes N] [--json]
 
 Reads a JSONL harness transcript strictly (fail-closed) and extracts served-model identifiers ONLY from
-structured harness metadata fields on assistant/response/session records — never from untrusted user,
-tool, or assistant prose text. Fails closed on missing, unreadable, symlinked, oversize, non-UTF-8,
-empty, malformed, non-object, duplicate-key, unattested, conflicting, or mixed-model transcripts, and on
-any mismatch against `--expected-model`, `--verdict-file`, or cross-family separation against
-`--maker-model`. Never prints raw transcript or verdict body content.
+structured harness metadata fields on allowlisted assistant/response/session records — never from untrusted
+user, tool, or assistant prose text. Cross-family separation reads its lineage mapping from a founder-owned
+TOML file (`road/model_lineages.toml` by default) and fails closed on unknown or ambiguous lineages.
+Never prints raw transcript or verdict body content.
 
 Exit codes:
     0  served-model attestation verified
-    1  attestation or policy verification failed (missing/mixed model, mismatch, same family, verdict error)
-    2  usage, I/O, or transcript format/parse error
+    1  attestation or policy verification failed (missing/mixed model, mismatch, unknown/same lineage, verdict error)
+    2  usage, I/O, lineage-config, or transcript format/parse error
 
 Standard library only; runs on Python 3.12+."""
 from __future__ import annotations
@@ -28,10 +27,14 @@ import os
 import re
 import stat
 import sys
+import tomllib
 from typing import Iterable
 
 MAX_TRANSCRIPT_BYTES = 64 * 1024 * 1024
 MAX_VERDICT_BYTES = 1 * 1024 * 1024
+MAX_LINEAGES_BYTES = 1 * 1024 * 1024
+
+DEFAULT_LINEAGES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "model_lineages.toml")
 
 EXIT_OK = 0
 EXIT_VERIFICATION_FAILED = 1
@@ -49,62 +52,25 @@ TRUSTED_RECORD_TYPES = frozenset({
 METADATA_CONTAINERS = ("message", "metadata", "turn_metadata", "harness_metadata")
 MODEL_KEYS = ("served_model", "model")
 
-_MODEL_ID_RE = re.compile(r"\A[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}\Z", re.ASCII)
+_MODEL_ID_RE = re.compile(r"\A[A-Za-z0-9][A-Za-z0-9._:/@-]{0,127}\Z", re.ASCII)
 _SEGMENT_RE = re.compile(r"\A[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?\Z", re.ASCII)
-_TAG_RE = re.compile(r"\A[A-Za-z0-9][A-Za-z0-9._-]*\Z", re.ASCII)
+_TAG_RE = re.compile(r"\A[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?\Z", re.ASCII)
+_REVISION_RE = re.compile(r"\A[A-Za-z0-9](?:[A-Za-z0-9_-]*[A-Za-z0-9])?\Z", re.ASCII)
 _ASCII_LETTER_RE = re.compile(r"[A-Za-z]", re.ASCII)
-_VERSION_TOKEN_RE = re.compile(r"\A(?:\d|[vr]\d)", re.ASCII)
-_TRAILING_VERSION_RE = re.compile(r"\d+(?:\.\d+)*\Z", re.ASCII)
-_VERDICT_MODEL_LINE_RE = re.compile(r"\A[ \t]*served[-_ ]model[ \t]*:[ \t]*(.*)\Z", re.IGNORECASE | re.ASCII)
-_VERDICT_BOUNDARY_RE = re.compile(r"\A(?:```|~~~|#|FINDING\b)", re.ASCII)
 
-_TIER_TOKENS = frozenset({
-    "mini",
-    "nano",
-    "micro",
-    "small",
-    "medium",
-    "large",
-    "max",
-    "pro",
-    "plus",
-    "ultra",
-    "lite",
-    "light",
-    "fast",
-    "turbo",
-    "flash",
-    "base",
-    "chat",
-    "instruct",
-    "preview",
-    "latest",
-    "exp",
-    "experimental",
-    "thinking",
-    "reasoning",
-    "high",
-    "xhigh",
-    "low",
-    "opus",
-    "sonnet",
-    "haiku",
-    "coder",
-    "codex",
-    "vision",
-    "instant",
-    "realtime",
-    "audio",
-    "embed",
-    "distill",
-    "air",
-    "spark",
-})
+_LINEAGE_NAME_RE = re.compile(r"\A[a-z0-9][a-z0-9_-]{0,63}\Z", re.ASCII)
+_LINEAGE_PREFIX_RE = re.compile(r"\A[a-z0-9][a-z0-9._-]{0,127}\Z", re.ASCII)
+
+_HEADER_KV_RE = re.compile(r"\A[A-Za-z][A-Za-z0-9 _-]{0,40}:[ \t]+", re.ASCII)
+_VERDICT_MODEL_LINE_RE = re.compile(r"\Aserved[-_ ]model:[ \t]*(.*)\Z", re.IGNORECASE | re.ASCII)
+_FINDING_LINE_RE = re.compile(r"\AFINDING\b", re.ASCII)
+_NON_REASON_PREFIX_RE = re.compile(r"\A(?:```|~~~|#|<!--|FINDING\b)", re.ASCII)
 
 _IO_ERROR_CODES = frozenset({
     "invalid_argument",
     "invalid_expected_model",
     "invalid_maker_model",
+    "invalid_lineages_config",
     "missing_file",
     "symlink_refused",
     "non_regular_file",
@@ -178,6 +144,10 @@ def is_valid_model_id(value: object) -> bool:
         head, tag = value.split(":", 1)
         if not _TAG_RE.fullmatch(tag):
             return False
+    elif "@" in value:
+        head, revision = value.split("@", 1)
+        if not _REVISION_RE.fullmatch(revision):
+            return False
     else:
         head = value
     segments = head.split("/")
@@ -186,50 +156,8 @@ def is_valid_model_id(value: object) -> bool:
     return bool(_ASCII_LETTER_RE.search(segments[-1]))
 
 
-def model_family(model_id: str) -> str:
-    """Derive a deterministic model family identifier from `model_id`."""
-    if not is_valid_model_id(model_id):
-        raise ValueError("invalid model identifier")
-    normalized = model_id.lower()
-    if ":" in normalized:
-        normalized = normalized.split(":", 1)[0]
-    if "/" in normalized:
-        normalized = normalized.rsplit("/", 1)[1]
-    parts = re.split(r"([-_])", normalized, maxsplit=1)
-    head = parts[0]
-    tail = "".join(parts[1:])
-    if "." in head:
-        dot_parts = head.split(".")
-        prefix_end = len(dot_parts)
-        for idx, part in enumerate(dot_parts):
-            if _VERSION_TOKEN_RE.match(part):
-                prefix_end = idx
-                break
-        if prefix_end >= 2:
-            head = ".".join(dot_parts[prefix_end - 1:])
-            normalized = head + tail
-    tokens = [tok for tok in re.split(r"[-_.]+", normalized) if tok]
-    if not tokens:
-        raise ValueError("cannot derive model family")
-    seen_alpha = bool(_ASCII_LETTER_RE.search(tokens[0]))
-    for idx in range(1, len(tokens)):
-        if seen_alpha and _VERSION_TOKEN_RE.match(tokens[idx]):
-            tokens = tokens[:idx]
-            break
-        if _ASCII_LETTER_RE.search(tokens[idx]):
-            seen_alpha = True
-    while True:
-        stripped = _TRAILING_VERSION_RE.sub("", tokens[-1])
-        if stripped != tokens[-1] and sum(ch.isalpha() for ch in stripped) >= 2:
-            tokens[-1] = stripped
-        if len(tokens) > 1 and tokens[-1] in _TIER_TOKENS:
-            tokens.pop()
-            continue
-        break
-    family = "-".join(tokens)
-    if not _ASCII_LETTER_RE.search(family):
-        raise ValueError("cannot derive model family")
-    return family
+def _strip_leading_bom(text: str) -> str:
+    return text[1:] if text.startswith("\ufeff") else text
 
 
 def _split_lines_strict(text: str) -> list[str]:
@@ -256,7 +184,7 @@ def _reject_json_constant(token: str) -> object:
 
 
 def _read_regular_utf8_file(path: str | os.PathLike[str], max_bytes: int) -> str:
-    """Open a regular non-symlink file atomically, enforce a strict byte bound, and decode strict UTF-8."""
+    """Open a regular non-symlink file non-blockingly, enforce a strict byte bound, and decode strict UTF-8."""
     if type(max_bytes) is not int or max_bytes <= 0:
         raise AttestationError("invalid_argument", "max_bytes must be a positive integer", EXIT_IO_ERROR)
     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
@@ -298,17 +226,111 @@ def _read_regular_utf8_file(path: str | os.PathLike[str], max_bytes: int) -> str
         os.close(fd)
 
     try:
-        return b"".join(chunks).decode("utf-8")
+        return _strip_leading_bom(b"".join(chunks).decode("utf-8"))
     except UnicodeDecodeError:
         raise AttestationError("invalid_utf8", "input file is not valid UTF-8", EXIT_IO_ERROR) from None
 
 
-def parse_verdict_text(text: str) -> tuple[str, str]:
+def load_lineages(path: str | os.PathLike[str] | None = None) -> dict[str, tuple[str, ...]]:
+    """Load and strictly validate a founder-owned `[lineages]` TOML mapping."""
+    target = DEFAULT_LINEAGES_PATH if path is None else path
+    try:
+        text = _read_regular_utf8_file(target, MAX_LINEAGES_BYTES)
+    except AttestationError as exc:
+        raise AttestationError(
+            "invalid_lineages_config",
+            f"cannot load lineages config ({exc.code})",
+            EXIT_IO_ERROR,
+        ) from None
+    try:
+        raw = tomllib.loads(text)
+    except tomllib.TOMLDecodeError:
+        raise AttestationError(
+            "invalid_lineages_config",
+            "lineages config is not valid TOML",
+            EXIT_IO_ERROR,
+        ) from None
+    if set(raw) != {"lineages"} or not isinstance(raw["lineages"], dict) or not raw["lineages"]:
+        raise AttestationError(
+            "invalid_lineages_config",
+            "lineages config must contain only a non-empty [lineages] table",
+            EXIT_IO_ERROR,
+        )
+    out: dict[str, tuple[str, ...]] = {}
+    for name, prefixes in raw["lineages"].items():
+        if type(name) is not str or not _LINEAGE_NAME_RE.fullmatch(name):
+            raise AttestationError(
+                "invalid_lineages_config",
+                "lineages config contains an invalid lineage name",
+                EXIT_IO_ERROR,
+            )
+        if not isinstance(prefixes, list) or not prefixes:
+            raise AttestationError(
+                "invalid_lineages_config",
+                f"lineage {name} must declare a non-empty list of prefixes",
+                EXIT_IO_ERROR,
+            )
+        cleaned: list[str] = []
+        for pref in prefixes:
+            if type(pref) is not str or not _LINEAGE_PREFIX_RE.fullmatch(pref.lower()):
+                raise AttestationError(
+                    "invalid_lineages_config",
+                    f"lineage {name} contains an invalid prefix entry",
+                    EXIT_IO_ERROR,
+                )
+            cleaned.append(pref.lower())
+        out[name] = tuple(cleaned)
+    return out
+
+
+def _prefix_matches_candidate(candidate: str, prefix: str) -> bool:
+    if prefix.endswith(("-", ".")):
+        return candidate.startswith(prefix)
+    if candidate == prefix:
+        return True
+    return candidate.startswith(prefix) and candidate[len(prefix)] in ("-", ".", "_")
+
+
+def resolve_lineage(model_id: str, lineages: dict[str, tuple[str, ...]]) -> str:
+    """Resolve `model_id` to its sole canonical lineage or fail closed with `unknown_model_lineage`."""
+    if not is_valid_model_id(model_id):
+        raise ValueError("invalid model identifier")
+    normalized = model_id.lower()
+    for sep in (":", "@"):
+        if sep in normalized:
+            normalized = normalized.split(sep, 1)[0]
+    candidates = [normalized]
+    if "/" in normalized:
+        tail = normalized.rsplit("/", 1)[1]
+        if tail != normalized:
+            candidates.append(tail)
+
+    matched: set[str] = set()
+    for lineage_name, prefixes in lineages.items():
+        if any(_prefix_matches_candidate(cand, pref) for cand in candidates for pref in prefixes):
+            matched.add(lineage_name)
+
+    if len(matched) == 0:
+        raise AttestationError(
+            "unknown_model_lineage",
+            f"model {model_id} matches no configured lineage",
+            EXIT_VERIFICATION_FAILED,
+        )
+    if len(matched) > 1:
+        raise AttestationError(
+            "unknown_model_lineage",
+            f"model {model_id} ambiguously matches multiple lineages: {', '.join(sorted(matched))}",
+            EXIT_VERIFICATION_FAILED,
+        )
+    return next(iter(matched))
+
+
+def parse_verdict_text(text: str) -> tuple[str, str | None]:
     """Extract `(verdict, declared_served_model)` strictly from a findings/verdict document."""
-    lines = _split_lines_strict(text)
+    lines = _split_lines_strict(_strip_leading_bom(text))
     if not lines:
         raise AttestationError("verdict_missing_header", "verdict file is empty", EXIT_VERIFICATION_FAILED)
-    first = lines[0].strip()
+    first = lines[0].strip(" \t")
     if not first.startswith("VERDICT: ") or first[9:] not in VERDICTS:
         raise AttestationError(
             "verdict_missing_header",
@@ -316,15 +338,35 @@ def parse_verdict_text(text: str) -> tuple[str, str]:
             EXIT_VERIFICATION_FAILED,
         )
     verdict = first[9:]
+    if verdict == "BLOCK" and not any(_FINDING_LINE_RE.match(line) for line in lines[1:]):
+        raise AttestationError(
+            "verdict_block_missing_finding",
+            "a BLOCK verdict must contain at least one line starting with FINDING",
+            EXIT_VERIFICATION_FAILED,
+        )
+
+    start_idx = 1
+    if verdict == "CANNOT JUDGE" and len(lines) > 1:
+        second = lines[1]
+        if (
+            second.strip(" \t")
+            and second[0] not in " \t"
+            and not _NON_REASON_PREFIX_RE.match(second)
+            and not _HEADER_KV_RE.match(second)
+        ):
+            start_idx = 2
+
     matches: list[str] = []
-    for line in lines[1:]:
-        stripped = line.strip()
-        if not stripped or _VERDICT_BOUNDARY_RE.match(stripped):
+    for line in lines[start_idx:]:
+        if _FINDING_LINE_RE.match(line) or not _HEADER_KV_RE.match(line):
             break
         m = _VERDICT_MODEL_LINE_RE.match(line)
         if m is not None:
             matches.append(m.group(1))
+
     if not matches:
+        if verdict == "CANNOT JUDGE":
+            return verdict, None
         raise AttestationError(
             "verdict_missing_served_model",
             "verdict declares no `Served model:` header line",
@@ -346,6 +388,62 @@ def parse_verdict_text(text: str) -> tuple[str, str]:
             EXIT_VERIFICATION_FAILED,
         )
     return verdict, raw_value
+
+
+def _is_synthetic_api_error_record(record: dict[str, object]) -> bool:
+    """Return True strictly for synthetic API error assistant stubs carrying no other model metadata."""
+    if record.get("type") != "assistant" or record.get("isApiErrorMessage") is not True:
+        return False
+    if "role" in record and record["role"] != "assistant":
+        return False
+    msg = record.get("message")
+    if not isinstance(msg, dict) or msg.get("model") != "<synthetic>":
+        return False
+    if "role" in msg and msg["role"] != "assistant":
+        return False
+    if "served_model" in msg:
+        return False
+    if any(k in record for k in MODEL_KEYS):
+        return False
+    for container_key in ("metadata", "turn_metadata", "harness_metadata", "payload"):
+        sub = record.get(container_key)
+        if isinstance(sub, dict) and any(k in sub for k in MODEL_KEYS):
+            return False
+    return True
+
+
+def _extract_models_from_containers(
+    containers: list[tuple[str, dict[str, object]]],
+    *,
+    lineno: int,
+    rec_type: str | None,
+) -> set[str]:
+    record_models: set[str] = set()
+    for container_name, obj in containers:
+        for model_key in MODEL_KEYS:
+            if model_key in obj:
+                val = obj[model_key]
+                if (
+                    rec_type == "session_meta"
+                    and container_name == "payload"
+                    and model_key == "model"
+                    and val is None
+                ):
+                    continue
+                if not is_valid_model_id(val):
+                    raise AttestationError(
+                        "invalid_model_value",
+                        f"invalid {model_key} value in {container_name} at line {lineno}",
+                        EXIT_IO_ERROR,
+                    )
+                record_models.add(val)
+    if len(record_models) > 1:
+        raise AttestationError(
+            "conflicting_record_models",
+            f"conflicting served-model fields at line {lineno}",
+            EXIT_IO_ERROR,
+        )
+    return record_models
 
 
 def parse_transcript_lines(lines: Iterable[str]) -> tuple[list[str], int, int]:
@@ -386,12 +484,39 @@ def parse_transcript_lines(lines: Iterable[str]) -> tuple[list[str], int, int]:
 
         has_type = "type" in record
         rec_type = record.get("type")
+
+        if has_type and rec_type == "PLANNER_RESPONSE":
+            if record.get("source") != "MODEL":
+                continue
+            if "role" in record and record["role"] != "assistant":
+                continue
+            record_models = _extract_models_from_containers([("record", record)], lineno=lineno, rec_type=rec_type)
+            if len(record_models) == 1:
+                observed.update(record_models)
+                attested_records += 1
+            continue
+
+        if has_type and rec_type == "response_item":
+            if "role" in record and record["role"] != "assistant":
+                continue
+            payload = record.get("payload")
+            if not isinstance(payload, dict) or payload.get("type") != "message" or payload.get("role") != "assistant":
+                continue
+            record_models = _extract_models_from_containers([("payload", payload)], lineno=lineno, rec_type=rec_type)
+            if len(record_models) == 1:
+                observed.update(record_models)
+                attested_records += 1
+            continue
+
         if has_type:
             if not isinstance(rec_type, str) or rec_type not in TRUSTED_RECORD_TYPES:
                 continue
         else:
             if record.get("role") != "assistant":
                 continue
+
+        if _is_synthetic_api_error_record(record):
+            continue
 
         containers: list[tuple[str, dict[str, object]]] = [("record", record)]
         for key in METADATA_CONTAINERS:
@@ -418,54 +543,43 @@ def parse_transcript_lines(lines: Iterable[str]) -> tuple[list[str], int, int]:
                     EXIT_IO_ERROR,
                 )
 
-        if payload_obj is not None and "type" in payload_obj:
-            p_type = payload_obj["type"]
-            allowed_payload = (
-                (isinstance(p_type, str) and p_type in TRUSTED_RECORD_TYPES)
-                or (p_type == "message" and payload_obj.get("role") == "assistant")
-            )
-            if not allowed_payload:
-                if rec_type == "assistant":
-                    raise AttestationError(
-                        "invalid_record_structure",
-                        f"untrusted payload type in assistant record at line {lineno}",
-                        EXIT_IO_ERROR,
-                    )
-                continue
-
-        non_assistant_role = False
-        for _name, obj in containers:
+        untrusted_container = False
+        for name, obj in containers:
             if "role" in obj and obj["role"] != "assistant":
-                non_assistant_role = True
+                untrusted_container = True
                 break
-        if non_assistant_role:
+            if name != "record" and "type" in obj:
+                c_type = obj["type"]
+                allowed_type = (
+                    (isinstance(c_type, str) and c_type in TRUSTED_RECORD_TYPES)
+                    or (c_type == "message" and obj.get("role") == "assistant")
+                )
+                if not allowed_type:
+                    untrusted_container = True
+                    break
+
+        if untrusted_container:
             if rec_type == "assistant":
                 raise AttestationError(
                     "invalid_record_structure",
-                    f"non-assistant role in assistant record at line {lineno}",
+                    f"untrusted nested container in assistant record at line {lineno}",
                     EXIT_IO_ERROR,
                 )
             continue
 
-        record_models: set[str] = set()
-        for container_name, obj in containers:
-            for model_key in MODEL_KEYS:
-                if model_key in obj:
-                    val = obj[model_key]
-                    if not is_valid_model_id(val):
-                        raise AttestationError(
-                            "invalid_model_value",
-                            f"invalid {model_key} value in {container_name} at line {lineno}",
-                            EXIT_IO_ERROR,
-                        )
-                    record_models.add(val)
+        if (
+            rec_type in ("response", "model_response")
+            and payload_obj is not None
+            and "type" not in payload_obj
+            and payload_obj.get("role") != "assistant"
+        ):
+            containers = [(name, obj) for name, obj in containers if name != "payload"]
 
-        if len(record_models) > 1:
-            raise AttestationError(
-                "conflicting_record_models",
-                f"conflicting served-model fields at line {lineno}",
-                EXIT_IO_ERROR,
-            )
+        record_models = _extract_models_from_containers(
+            containers,
+            lineno=lineno,
+            rec_type=rec_type if isinstance(rec_type, str) else None,
+        )
         if len(record_models) == 1:
             observed.update(record_models)
             attested_records += 1
@@ -516,6 +630,7 @@ def verify_transcript(
     verdict_path: str | os.PathLike[str] | None = None,
     verdict_text: str | None = None,
     maker_model: str | None = None,
+    lineages_path: str | os.PathLike[str] | None = None,
     max_transcript_bytes: int = MAX_TRANSCRIPT_BYTES,
     max_verdict_bytes: int = MAX_VERDICT_BYTES,
 ) -> VerificationResult:
@@ -525,26 +640,57 @@ def verify_transcript(
             error_code="invalid_argument",
             reason="verdict_path and verdict_text are mutually exclusive",
         )
+    if verdict_text is not None:
+        if type(verdict_text) is not str:
+            return _failure_result(
+                error_code="invalid_argument",
+                reason="verdict_text must be a string",
+            )
+        if type(max_verdict_bytes) is not int or max_verdict_bytes <= 0:
+            return _failure_result(
+                error_code="invalid_argument",
+                reason="max_verdict_bytes must be a positive integer",
+            )
+        if len(verdict_text.encode("utf-8")) > max_verdict_bytes:
+            return _failure_result(
+                error_code="file_too_large",
+                reason=f"verdict_text exceeds {max_verdict_bytes} byte limit",
+            )
     if expected_model is not None and not is_valid_model_id(expected_model):
         return _failure_result(
             error_code="invalid_expected_model",
             reason="expected_model is not a valid model identifier",
         )
+    if maker_model is not None and not is_valid_model_id(maker_model):
+        return _failure_result(
+            error_code="invalid_maker_model",
+            reason="maker_model is not a valid model identifier",
+            expected_model=expected_model,
+        )
+
+    lineages: dict[str, tuple[str, ...]] | None = None
+    if maker_model is not None or lineages_path is not None:
+        try:
+            lineages = load_lineages(lineages_path)
+        except AttestationError as exc:
+            return _failure_result(
+                error_code=exc.code,
+                reason=str(exc),
+                expected_model=expected_model,
+                maker_model=maker_model,
+            )
+
     maker_fam: str | None = None
     if maker_model is not None:
-        if not is_valid_model_id(maker_model):
-            return _failure_result(
-                error_code="invalid_maker_model",
-                reason="maker_model is not a valid model identifier",
-                expected_model=expected_model,
-            )
+        assert lineages is not None
         try:
-            maker_fam = model_family(maker_model)
-        except ValueError:
+            maker_fam = resolve_lineage(maker_model, lineages)
+        except AttestationError as exc:
             return _failure_result(
-                error_code="invalid_maker_model",
-                reason="cannot derive model family for maker_model",
+                error_code=exc.code,
+                reason=str(exc),
                 expected_model=expected_model,
+                maker_model=maker_model,
             )
 
     try:
@@ -586,19 +732,35 @@ def verify_transcript(
         )
 
     sole_model = served_models[0]
-    try:
-        sole_family = model_family(sole_model)
-    except ValueError:
-        return _failure_result(
-            error_code="invalid_model_value",
-            reason="cannot derive model family for attested served_model",
-            served_models=served_models,
-            attested_records=attested_records,
-            total_records=total_records,
-            expected_model=expected_model,
-            maker_model=maker_model,
-            maker_fam=maker_fam,
-        )
+    sole_family: str | None = None
+    if maker_model is not None:
+        assert lineages is not None
+        try:
+            sole_family = resolve_lineage(sole_model, lineages)
+        except AttestationError as exc:
+            return _failure_result(
+                error_code=exc.code,
+                reason=str(exc),
+                served_model=sole_model,
+                served_models=served_models,
+                attested_records=attested_records,
+                total_records=total_records,
+                expected_model=expected_model,
+                maker_model=maker_model,
+                maker_fam=maker_fam,
+            )
+    else:
+        optional_lineages = lineages
+        if optional_lineages is None:
+            try:
+                optional_lineages = load_lineages(None)
+            except AttestationError:
+                optional_lineages = None
+        if optional_lineages is not None:
+            try:
+                sole_family = resolve_lineage(sole_model, optional_lineages)
+            except AttestationError:
+                sole_family = None
 
     verdict: str | None = None
     verdict_model: str | None = None
@@ -620,7 +782,7 @@ def verify_transcript(
                 maker_model=maker_model,
                 maker_fam=maker_fam,
             )
-        if verdict_model != sole_model:
+        if verdict_model is not None and verdict_model != sole_model:
             return _failure_result(
                 error_code="verdict_model_mismatch",
                 reason=f"verdict declares {verdict_model} but transcript attests {sole_model}",
@@ -658,7 +820,7 @@ def verify_transcript(
         if not cross_family:
             return _failure_result(
                 error_code="same_model_family",
-                reason=f"reviewer family {sole_family} matches maker family {maker_fam}",
+                reason=f"reviewer lineage {sole_family} matches maker lineage {maker_fam}",
                 served_model=sole_model,
                 served_models=served_models,
                 model_fam=sole_family,
@@ -672,6 +834,7 @@ def verify_transcript(
                 cross_family=False,
             )
 
+    family_part = f" family={sole_family}" if sole_family is not None else ""
     return VerificationResult(
         ok=True,
         served_model=sole_model,
@@ -686,7 +849,7 @@ def verify_transcript(
         maker_family=maker_fam,
         cross_family=cross_family,
         error_code=None,
-        reason=f"verified served_model={sole_model} family={sole_family} attested_records={attested_records}",
+        reason=f"verified served_model={sole_model}{family_part} attested_records={attested_records}",
     )
 
 
@@ -711,7 +874,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--transcript", required=True, help="path to JSONL harness transcript")
     parser.add_argument("--expected-model", default=None, help="expected served model requested by the brief")
     parser.add_argument("--verdict-file", default=None, help="path to reviewer findings/verdict file")
-    parser.add_argument("--maker-model", default=None, help="maker served model (enforces distinct model family)")
+    parser.add_argument("--maker-model", default=None, help="maker served model (enforces distinct lineage)")
+    parser.add_argument(
+        "--lineages-file",
+        default=None,
+        help="path to TOML lineage config (default: road/model_lineages.toml)",
+    )
     parser.add_argument(
         "--max-bytes",
         type=int,
@@ -726,6 +894,7 @@ def main(argv: list[str] | None = None) -> int:
         expected_model=args.expected_model,
         verdict_path=args.verdict_file,
         maker_model=args.maker_model,
+        lineages_path=args.lineages_file,
         max_transcript_bytes=args.max_bytes,
     )
     if args.as_json:
