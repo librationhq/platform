@@ -77,10 +77,15 @@ class OpenAICompatAdapter(unittest.TestCase):
         self.assertEqual(openai_error_of(json.dumps({"error": "boom"})),
                          ("error", ""))
 
-    def test_content_filter_is_a_policy_error_never_a_completion(self):
-        kind, _ = openai_error_of(_j(choices=[
-            {"delta": {}, "finish_reason": "content_filter"}]))
-        self.assertEqual(kind, "content_filter")
+    def test_content_filter_and_refusal_are_factory_refusals_not_transport_errors(self):
+        """#2080: `finish_reason` of `content_filter` or `refusal` is a
+        native safety refusal handled by the provider factory after `[DONE]`
+        (so trailing usage survives and the refusal engages §5.1a(iii)
+        without tripping the circuit breaker), never a `ProviderStreamError`."""
+        for reason in ("content_filter", "refusal"):
+            frame = _j(choices=[{"delta": {}, "finish_reason": reason}])
+            self.assertIsNone(openai_error_of(frame))
+            self.assertTrue(openai_is_progress(frame))
 
     def test_length_is_the_factorys_concern_not_the_transports(self):
         self.assertIsNone(openai_error_of(_j(choices=[
