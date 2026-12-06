@@ -4,6 +4,7 @@ Description=Libration private rootless Docker engine
 [Service]
 Type=notify
 NotifyAccess=all
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 Environment=DOCKERD_ROOTLESS_ROOTLESSKIT_NET=slirp4netns
 # RootlessKit maps daemon GID 0 to the job's guest GID 1000.
 ExecStart=/usr/bin/dockerd-rootless.sh --host=unix:///run/user/1000/docker.sock --group=0 --data-root=/var/lib/libration-job/docker --feature=containerd-snapshotter=true --exec-opt=native.cgroupdriver=systemd

@@ -148,7 +148,7 @@ class ImageRecipeTests(unittest.TestCase):
         recipe.filesystem_preflight(self.folder)
         self.assertEqual(list(self.folder.iterdir()), [])
 
-    def test_libatomic_is_requested_only_for_the_node_workload(self):
+    def test_image_roots_request_their_runtime_packages(self):
         for kind in ("guest", "workload"):
             with self.subTest(kind=kind):
                 bootstrap = Mock()
@@ -156,7 +156,10 @@ class ImageRecipeTests(unittest.TestCase):
                                   {"kernel_release": "1.0-arm64"}, bootstrap)
                 include, = [arg.removeprefix("--include=") for arg in bootstrap.call_args.args
                             if isinstance(arg, str) and arg.startswith("--include=")]
-                self.assertEqual("libatomic1" in include.split(","), kind == "workload")
+                packages = include.split(",")
+                self.assertIn("git", packages)
+                self.assertIn("procps", packages)
+                self.assertEqual("libatomic1" in packages, kind == "workload")
 
     def test_only_the_guest_tar_producer_marks_paths_as_bytes(self):
         for kind in ("workload", "guest"):
@@ -297,6 +300,7 @@ class ImageRecipeTests(unittest.TestCase):
         recipe.stage_boot(target)
         boot = (target / "etc/systemd/system/libration-job.service").read_text()
         engine = (target / "etc/systemd/user/libration-docker.service").read_text()
+        self.assertIn("Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", engine.splitlines())
         permissions = (target / "etc/udev/rules.d/99-libration-block.rules").read_text()
         self.assertIn("OnFailure=poweroff.target", boot)
         self.assertIn("Wants=systemd-logind.service", boot)
