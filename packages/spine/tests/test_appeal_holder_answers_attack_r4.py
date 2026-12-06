@@ -350,5 +350,68 @@ class AnySeatTakesOver(_WithAFifthSeat):
                       self._her_page(mine["receipt"]))
 
 
+class AppealPageClockSafety(unittest.TestCase):
+    """Zero-DB contract test: `_page` and `_appeal_page_recipient` never
+    fetch `spine.appeals.created_at` into Python, so appeals carrying
+    non-Python-representable timestamps (BC dates, `-infinity`) never crash
+    psycopg's datetime deserialization and silence the campus."""
+
+    def test_page_and_appeal_recipient_keep_created_at_strictly_inside_sql(
+            self):
+        from datetime import datetime, timezone
+        from packages.spine import paging
+        from packages.spine.escalation import APPEAL_KIND
+
+        tenant = "00000000-0000-4000-8000-000000000001"
+        appeal_id = str(uuid.uuid4())
+        card_id = str(uuid.uuid4())
+        page_id = uuid.uuid4()
+        deadline = datetime(2026, 12, 6, 1, 0, tzinfo=timezone.utc)
+
+        class _Conn:
+            def __init__(self, rows):
+                self._rows = list(rows)
+                self.queries = []
+
+            def transaction(self):
+                return self
+
+            def cursor(self):
+                return self
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def execute(self, sql, params=None):
+                self.queries.append((sql, params))
+
+            def fetchone(self):
+                return self._rows.pop(0)
+
+        conn = _Conn([
+            (1,),
+            (SECOND,),
+            (page_id, deadline),
+        ])
+        sent = paging._page(
+            conn, tenant_id=tenant, subject_kind=APPEAL_KIND,
+            subject_id=appeal_id, card_id=card_id, contact_ref=OPS,
+            channel="seam", ack_minutes=15, extra={"kind": APPEAL_KIND})
+        self.assertEqual(sent, 1)
+        lock_sql, _ = conn.queries[0]
+        recipient_sql, recipient_params = conn.queries[1]
+        self.assertNotIn("created_at", lock_sql,
+                         "_page must never select created_at into Python")
+        self.assertIn("FOR SHARE", lock_sql)
+        self.assertIn(") SELECT o.handle FROM candidate ", recipient_sql)
+        self.assertIn("ap.created_at", recipient_sql)
+        self.assertEqual(set(recipient_params),
+                         {"t", "appeal", "non_contested"})
+        self.assertEqual(conn.queries[2][1][4], SECOND)
+
+
 if __name__ == "__main__":
     unittest.main()
