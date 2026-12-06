@@ -518,15 +518,52 @@ def run_shard(worker: int, modules: list[str], receipt_dir: pathlib.Path | objec
             if receipt_errors:
                 returncode = returncode or 1
                 err = "\n".join(receipt_errors)
-            elif returncode:
+            else:
                 try:
                     pinned.verify()
+                    result_count = 0
+                    exit_count = 0
+                    result_ok = False
+                    saw_failure = False
                     with unittest_receipt.open_regular(
                         receipt_leaf, "rb", dir_fd=pinned.dir_fd, expected_identity=receipt_identity,
                     ) as stream:
-                        tail = deque(unittest_receipt.log_lines(stream, failures_only=True), maxlen=25)
-                    err = "\n".join(tail) if tail else "No outer failure was recorded before the worker exited."
+                        for raw_line in stream:
+                            if not raw_line.endswith(b"\n"):
+                                receipt_errors.append("ERROR: malformed receipt record")
+                                break
+                            row = unittest_receipt._parse_event(raw_line)
+                            if row is None:
+                                receipt_errors.append("ERROR: malformed receipt record")
+                                break
+                            kind = row["event"]
+                            if kind == "failure":
+                                saw_failure = True
+                            elif kind == "result":
+                                result_count += 1
+                                result_ok = row["success"] and row["tests"] > 0
+                            elif kind == "exit":
+                                exit_count += 1
+                        if receipt_errors:
+                            returncode = returncode or 1
+                            err = "\n".join(receipt_errors)
+                        elif (returncode != 0 or result_count != 1 or exit_count != 1
+                              or not result_ok or saw_failure or count <= 0):
+                            returncode = returncode or 1
+                            stream.seek(0)
+                            tail = deque(unittest_receipt.log_lines(stream, failures_only=True), maxlen=25)
+                            if tail:
+                                err = "\n".join(tail)
+                            elif result_count == 0:
+                                err = "No outer result was recorded before the worker exited."
+                            elif result_count > 1 or exit_count != 1:
+                                err = "ERROR: malformed receipt record"
+                            elif count <= 0:
+                                err = "No tests were recorded before the worker exited."
+                            else:
+                                err = "No outer failure was recorded before the worker exited."
                 except (OSError, ValueError):
+                    returncode = returncode or 1
                     err = "ERROR: receipt rejected (not a regular file or unreadable)"
         done = subprocess.CompletedProcess(proc.args, returncode, out, err)
         return worker, modules, done, seconds, count

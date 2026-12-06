@@ -21,9 +21,10 @@ import time
 import zlib
 
 try:
-    from . import tier
+    from . import tier, unittest_receipt
 except ImportError:
     import tier
+    import unittest_receipt
 
 
 TRANSPORT_TITLE = "Road suite receipt v1"
@@ -36,7 +37,7 @@ CHUNK_SIZE = 4000
 MAX_CHUNKS = 9
 MAX_RECEIPT = 2 * 1024 * 1024
 MAX_API_INPUT = 1024 * 1024
-MAX_EVENT = 8192
+MAX_EVENT = 256 * 1024
 MAX_SPOOL = 2 * 1024 * 1024
 MAX_WORKERS = 16
 MAX_NUMBER = 2**31 - 1
@@ -116,14 +117,13 @@ def lane_catalog(entries, allowed):
     return lanes
 
 
-def snapshot(stack, path):
+def snapshot(stack, path, *, dir_fd=None):
     # Open every expected worker and freeze its length before replay. A child
     # surviving a stopped supervisor can then append without changing this read.
     try:
-        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        stream = stack.enter_context(unittest_receipt.open_regular(path, "rb", dir_fd=dir_fd))
     except FileNotFoundError:
         return None, 0
-    stream = stack.enter_context(os.fdopen(fd, "rb"))
     metadata = os.fstat(stream.fileno())
     require(stat.S_ISREG(metadata.st_mode))
     return stream, metadata.st_size
@@ -249,14 +249,16 @@ def observe_lane(worker, modules, stream, size, allowed):
     return lane
 
 
-def read_plan(folder):
-    require(not folder.is_symlink())
+def read_plan(folder, *, pinned=None):
     with ExitStack() as stack:
-        stream, size = snapshot(stack, folder / "lanes.json")
+        if pinned is None:
+            pinned = stack.enter_context(unittest_receipt.pin_directory(folder))
+        stream, size = snapshot(stack, "lanes.json", dir_fd=pinned.dir_fd)
         if stream is None:
             raise FileNotFoundError
         require(size <= 128 * 1024)
         plan = json.loads(stream.read(size))
+        pinned.verify()
     require(type(plan) is dict and set(plan) == {"started_at", "lanes"}
             and number(plan["started_at"], 1, 2**53 - 1))
     return plan
@@ -264,16 +266,20 @@ def read_plan(folder):
 
 def collect(tree, folder, commit, entries):
     allowed = sources(tree, commit)
-    expected = lane_catalog(read_plan(folder)["lanes"] if entries is None else entries, allowed)
-    require(not folder.is_symlink())
     lanes = []
     with ExitStack() as stack:
+        pinned = stack.enter_context(unittest_receipt.pin_directory(folder))
+        expected = lane_catalog(
+            read_plan(folder, pinned=pinned)["lanes"] if entries is None else entries,
+            allowed,
+        )
         snapshots = {}
         for worker in sorted(expected):
             try:
-                snapshots[worker] = snapshot(stack, folder / f"worker-{worker}.jsonl")
+                snapshots[worker] = snapshot(stack, f"worker-{worker}.jsonl", dir_fd=pinned.dir_fd)
             except (OSError, ValueError):
                 snapshots[worker] = None
+        pinned.verify()
         observed_at = int(time.time())
         for worker, view in snapshots.items():
             if view is None:
