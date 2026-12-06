@@ -2575,24 +2575,58 @@ def job_block(lines, key):
     return out
 
 
+def _shell_commands(script):
+    """Split a POSIX shell script into simple commands (lists of tokens), splitting on `;`, `&&`, `||`, `|`, `&`,
+    `(`, `)`, and newlines, stripping `#` comments and handling `\\\n` continuations."""
+    lex = shlex.shlex(script.replace("\\\n", " "), posix=True, punctuation_chars=";&|()\n")
+    lex.whitespace = " \t\r"
+    cmds, cur = [], []
+    for tok in lex:
+        if tok and all(c in ";&|()\n" for c in tok):
+            if cur:
+                cmds.append(cur)
+                cur = []
+        else:
+            cur.append(tok)
+    if cur:
+        cmds.append(cur)
+    return cmds
+
+
+def _is_suite_run_command(cmd):
+    """True when `cmd` directly invokes `road/suite.py run ...` (optionally after env/python)."""
+    i = 0
+    while i < len(cmd) and (cmd[i] == "env" or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", cmd[i])):
+        i += 1
+    if i < len(cmd) and os.path.basename(cmd[i]).startswith("python"):
+        i += 1
+        while i < len(cmd) and cmd[i].startswith("-") and cmd[i] != "--":
+            i += 1
+    return i + 1 < len(cmd) and cmd[i] == "road/suite.py" and cmd[i + 1] == "run"
+
+
 def suite_is_database_only(text):
-    """Whether checks.yml's `suite` job invokes `road/suite.py run` with `--database-only` (parsed as shell tokens,
-    never from comments)."""
-    suite_lines = jobs_of(text).get("suite")
-    if suite_lines is None:
+    """Whether checks.yml's `suite` job invokes `road/suite.py run` with `--database-only`.
+    Uses `load_workflow` so YAML `>` folded scalars and `|` literal blocks are read accurately,
+    and splits shell pipelines/lists so chained commands (`&& echo --database-only`) cannot spoof it."""
+    tree = load_workflow(text)
+    suite_job = (tree.get("jobs") or {}).get("suite")
+    if not isinstance(suite_job, dict):
         raise AssertionError("workflow has no `suite` job")
     run_cmds = []
-    for step in steps("\n".join(suite_lines)):
-        script = run_of(step)
+    for step in suite_job.get("steps") or []:
+        script = step.get("run") if isinstance(step, dict) else None
         if not script:
             continue
-        for raw_line in script.splitlines():
-            tokens = shlex.split(raw_line, comments=True)
-            if "road/suite.py" in tokens and "run" in tokens:
-                run_cmds.append(tokens)
+        for cmd in _shell_commands(script):
+            if _is_suite_run_command(cmd):
+                run_cmds.append(cmd)
     if len(run_cmds) != 1:
         raise AssertionError(f"expected exactly one `road/suite.py run` command in suite, found {len(run_cmds)}")
-    return "--database-only" in run_cmds[0]
+    cmd = run_cmds[0]
+    if any("`" in tok or "$(" in tok for tok in cmd):
+        return False
+    return "--database-only" in cmd
 
 
 ACTIONS = {"actions/checkout": "11d5960a326750d5838078e36cf38b85af677262",
@@ -3195,12 +3229,32 @@ class Workflows(Tmp):
         self.assertIn({"node-version": "26", "cache": "npm", "cache-dependency-path": "web/package-lock.json"},
                       [s.get("with") for s in fixed_steps])
 
-        # Comment spoofing must not fool suite_is_database_only().
+        # Comment spoofing and chained shell commands must not fool suite_is_database_only().
         spoofed = post.replace(
             '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 --database-only\n',
             '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2  # --database-only\n',
         )
         self.assertFalse(suite_is_database_only(spoofed))
+        for chained in (
+            '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 && echo --database-only\n',
+            '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2; echo --database-only\n',
+            '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 $(echo --database-only)\n',
+        ):
+            with self.subTest(chained=chained):
+                self.assertFalse(suite_is_database_only(post.replace(
+                    '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 --database-only\n',
+                    chained,
+                )))
+
+        # Valid YAML folded scalar (`run: >`) spanning multiple lines must be read as `--database-only`.
+        folded = post.replace(
+            '        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2 --database-only\n',
+            '        run: >\n'
+            '          python3 road/suite.py run --tree .\n'
+            '          --job "$GROUP" --workers 2\n'
+            '          --database-only\n',
+        )
+        self.assertTrue(suite_is_database_only(folded))
 
     def test_the_approval_job_of_road_yml_is_the_attack_jobs_twin_and_runs_no_code_of_the_change(self):
         """#959: the pins of road.yml as it now is: four jobs; the new one has exactly the attack job's permissions and

@@ -3,9 +3,11 @@ import ast
 import contextlib
 import functools
 import importlib.util
+import os
 from pathlib import Path
 import re
 import shlex
+import tempfile
 import tomllib
 import unittest
 from unittest.mock import patch
@@ -15,10 +17,15 @@ ROOT = Path(__file__).resolve().parents[3]
 PRODUCT_JOBS = ("fast", "suite", "fixed")
 NODE_REQUIRED_JOBS = ("fast", "fixed")
 _NODE_BINARIES = frozenset({"node", "npm", "npx"})
+_NODE_SHELL_BINS = frozenset({"node", "npm", "npx", "corepack", "yarn", "pnpm"})
+_SHELL_WRAPPERS = frozenset({"env", "exec", "command", "time", "nice", "nohup"})
+_SH_BINS = frozenset({"sh", "bash", "dash", "zsh"})
+_LOCAL_TOP_PKGS = frozenset({"packages", "tools", "evals", "road"})
 _NODE_MODULE_MARKERS = ("require('./node_modules/", 'require("./node_modules/',
                         "require('typescript')", 'require("typescript")',
                         "node_modules/typescript", "node_modules/vite",
                         "vitest_collect")
+_NODE_SHELL_CMD_RE = re.compile(r"(?:^|[;&|(\s/])(?:node|npm|npx)(?:\s|$)")
 
 
 def _load_road_suite():
@@ -39,63 +46,296 @@ def _docstrings_in(tree):
     return docs
 
 
-def _ast_imports_and_node_use(path: Path, stems: set[str]) -> tuple[set[str], bool]:
-    """Single-pass AST scan: local test-folder imports and direct Node/web/node_modules usage."""
-    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-    docs = _docstrings_in(tree)
-    imports = set()
-    uses_node = False
-    for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom):
-            imports |= {(node.module or "").split(".")[-1]} | {a.name for a in node.names}
-        elif isinstance(node, ast.Import):
-            imports |= {a.name.split(".")[-1] for a in node.names}
+def _scope_requires_node(scope_node: ast.AST, docs: set) -> bool:
+    """Whether an AST scope invokes Node/npm/npx (literal, loop/variable, shell=True) or loads web/node_modules."""
+    has_node_bin_const = False
+    has_node_shell_const = False
+    has_dynamic_which = False
+    has_dynamic_exec = False
+
+    # Equality-guard literals (e.g. `if command[0] == "npm": return CompletedProcess(...)` in a subprocess mock)
+    # test for an intercepted command rather than constructing one to execute.
+    eq_consts = set()
+    for node in ast.walk(scope_node):
+        if isinstance(node, ast.Compare) and all(isinstance(op, (ast.Eq, ast.NotEq)) for op in node.ops):
+            for operand in (node.left, *node.comparators):
+                if isinstance(operand, ast.Constant) and isinstance(operand.value, str):
+                    eq_consts.add(operand)
+
+    for node in ast.walk(scope_node):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str) and node not in docs:
+            val = node.value
+            if any(marker in val for marker in _NODE_MODULE_MARKERS):
+                return True
+            if node not in eq_consts:
+                if val in _NODE_BINARIES:
+                    has_node_bin_const = True
+                if _NODE_SHELL_CMD_RE.search(val):
+                    has_node_shell_const = True
+        elif isinstance(node, ast.Attribute) and node.attr == "vitest_collect":
+            return True
         elif isinstance(node, ast.Call):
             func_name = node.func.attr if isinstance(node.func, ast.Attribute) else (
                 node.func.id if isinstance(node.func, ast.Name) else ""
             )
             if func_name == "which" and node.args:
                 arg0 = node.args[0]
-                if isinstance(arg0, ast.Constant) and arg0.value in _NODE_BINARIES:
-                    uses_node = True
-            if func_name in ("run", "Popen", "check_output", "check_call") and node.args:
+                if isinstance(arg0, ast.Constant):
+                    if arg0.value in _NODE_BINARIES:
+                        return True
+                else:
+                    has_dynamic_which = True
+            elif func_name in ("run", "Popen", "check_output", "check_call", "system") and node.args:
                 arg0 = node.args[0]
                 if isinstance(arg0, (ast.List, ast.Tuple)) and arg0.elts:
                     first = arg0.elts[0]
-                    if isinstance(first, ast.Constant) and first.value in _NODE_BINARIES:
-                        uses_node = True
-        elif isinstance(node, ast.Constant) and isinstance(node.value, str) and node not in docs:
-            if any(marker in node.value for marker in _NODE_MODULE_MARKERS):
-                uses_node = True
-        elif isinstance(node, ast.Attribute) and node.attr == "vitest_collect":
-            uses_node = True
-    return imports & stems, uses_node
+                    if isinstance(first, ast.Constant) and isinstance(first.value, str):
+                        if os.path.basename(first.value) in _NODE_BINARIES:
+                            return True
+                    else:
+                        has_dynamic_exec = True
+                elif isinstance(arg0, ast.Constant) and isinstance(arg0.value, str):
+                    if _NODE_SHELL_CMD_RE.search(arg0.value):
+                        return True
+                else:
+                    has_dynamic_exec = True
+
+    if has_dynamic_which and has_node_bin_const:
+        return True
+    if has_dynamic_exec and (has_node_bin_const or has_node_shell_const):
+        return True
+    return False
 
 
-@functools.lru_cache(maxsize=4)
+def _module_node_scopes(tree: ast.Module) -> set[str]:
+    """Return names of top-level functions/classes (or '<module>') that directly require Node/npm/npx."""
+    docs = _docstrings_in(tree)
+    scopes = set()
+    module_level_nodes = []
+    for stmt in tree.body:
+        if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            if _scope_requires_node(stmt, docs):
+                scopes.add(stmt.name)
+        else:
+            module_level_nodes.append(stmt)
+    if module_level_nodes and _scope_requires_node(ast.Module(body=module_level_nodes, type_ignores=[]), docs):
+        scopes.add("<module>")
+    return scopes
+
+
+def _resolve_repo_module(tree_root: Path, dotted: str) -> Path | None:
+    parts = [p for p in dotted.split(".") if p]
+    if not parts or parts[0] not in _LOCAL_TOP_PKGS:
+        return None
+    py = tree_root.joinpath(*parts).with_suffix(".py")
+    if py.is_file():
+        return py
+    pkg = tree_root.joinpath(*parts, "__init__.py")
+    if pkg.is_file():
+        return pkg
+    return None
+
+
+def _file_local_imports(tree_root: Path, path: Path, ast_tree: ast.Module) -> list[tuple[Path, str | None, str]]:
+    """Return [(target_py_path, imported_symbol_or_None_for_module, local_binding_name)] for local repo imports."""
+    rel = path.relative_to(tree_root)
+    pkg_parts = list(rel.parts[:-1])
+    out = []
+    for node in ast.walk(ast_tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                target = _resolve_repo_module(tree_root, alias.name)
+                if target is not None:
+                    out.append((target, None, alias.asname or alias.name.split(".")[0]))
+        elif isinstance(node, ast.ImportFrom):
+            if node.level:
+                base_parts = pkg_parts[:len(pkg_parts) - node.level + 1]
+                mod_parts = base_parts + ([p for p in (node.module or "").split(".") if p])
+                mod_dotted = ".".join(mod_parts)
+            else:
+                mod_dotted = node.module or ""
+            mod_target = _resolve_repo_module(tree_root, mod_dotted)
+            for alias in node.names:
+                if alias.name == "*":
+                    if mod_target is not None:
+                        out.append((mod_target, None, "*"))
+                    continue
+                sub_dotted = f"{mod_dotted}.{alias.name}" if mod_dotted else alias.name
+                sub_target = _resolve_repo_module(tree_root, sub_dotted)
+                if sub_target is not None:
+                    out.append((sub_target, None, alias.asname or alias.name))
+                elif mod_target is not None:
+                    out.append((mod_target, alias.name, alias.asname or alias.name))
+    return out
+
+
+def _with_item_patches(item: ast.withitem) -> set[str]:
+    """Identify which external boundaries ('which', 'subprocess') a `with patch...` context item mocks."""
+    expr = item.context_expr
+    if not isinstance(expr, ast.Call):
+        return set()
+    func = expr.func
+    name = func.attr if isinstance(func, ast.Attribute) else (func.id if isinstance(func, ast.Name) else "")
+    if name == "object" and len(expr.args) >= 2:
+        attr = expr.args[1]
+        if isinstance(attr, ast.Constant) and isinstance(attr.value, str):
+            if attr.value == "which":
+                return {"which"}
+            if attr.value in ("run", "Popen", "check_output", "check_call"):
+                return {"subprocess"}
+    elif name == "patch" and expr.args:
+        target = expr.args[0]
+        if isinstance(target, ast.Constant) and isinstance(target.value, str):
+            if target.value.endswith(".which") or target.value == "shutil.which":
+                return {"which"}
+            if any(target.value.endswith(f".{m}") for m in ("run", "Popen", "check_output", "check_call")):
+                return {"subprocess"}
+    return set()
+
+
+def _test_has_unmocked_call_to(ast_tree: ast.Module, module_aliases: set[str],
+                               direct_names: set[str], target_funcs: set[str]) -> bool:
+    """True if `ast_tree` calls any function in `target_funcs` (via `alias.func(...)` or `func(...)`)
+    outside a `with` stack that patches BOTH `which` and `subprocess`."""
+    found_unmocked = False
+
+    def visit(node: ast.AST, mocked: set[str]):
+        nonlocal found_unmocked
+        if found_unmocked:
+            return
+        if isinstance(node, ast.With):
+            added = set()
+            for item in node.items:
+                added |= _with_item_patches(item)
+            for child in node.body:
+                visit(child, mocked | added)
+            return
+        if isinstance(node, ast.Call):
+            hit = False
+            if isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Name):
+                if node.func.value.id in module_aliases and node.func.attr in target_funcs:
+                    hit = True
+            elif isinstance(node.func, ast.Name) and node.func.id in direct_names:
+                hit = True
+            if hit and not ({"which", "subprocess"} <= mocked):
+                found_unmocked = True
+                return
+        for child in ast.iter_child_nodes(node):
+            visit(child, mocked)
+
+    visit(ast_tree, set())
+    return found_unmocked
+
+
+@functools.lru_cache(maxsize=8)
 def _scan_test_graph(tree_root: Path = ROOT) -> tuple[list[str], set[str], set[str]]:
-    """-> (discovered test modules, db-reaching test stems, node-requiring stems)."""
+    """-> (discovered test modules, db-reaching test stems, node-requiring test stems).
+    Follows local imports across `packages/spine/tests/`, `tools/`, `packages/`, `evals/`, and `road/`."""
     road_suite = _load_road_suite()
     discovered = road_suite.discover(str(tree_root))
     folder = tree_root / road_suite.TESTS
     stems = {p.stem for p in folder.glob("*.py")}
-    direct_imports = {}
-    direct_node = set()
-    for stem in stems:
-        imps, uses_node = _ast_imports_and_node_use(folder / f"{stem}.py", stems)
-        direct_imports[stem] = imps
-        if uses_node:
-            direct_node.add(stem)
 
-    def reaches(stem: str, targets: set[str], seen: set[str]) -> bool:
-        if stem in targets:
+    ast_cache: dict[Path, ast.Module] = {}
+    imports_cache: dict[Path, list[tuple[Path, str | None, str]]] = {}
+    node_scopes_cache: dict[Path, set[str]] = {}
+
+    def get_ast(path: Path) -> ast.Module:
+        if path not in ast_cache:
+            ast_cache[path] = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        return ast_cache[path]
+
+    def get_imports(path: Path) -> list[tuple[Path, str | None, str]]:
+        if path not in imports_cache:
+            imports_cache[path] = _file_local_imports(tree_root, path, get_ast(path))
+        return imports_cache[path]
+
+    def get_node_scopes(path: Path) -> set[str]:
+        if path not in node_scopes_cache:
+            node_scopes_cache[path] = _module_node_scopes(get_ast(path))
+        return node_scopes_cache[path]
+
+    # 1. Exact db_util reachability inside packages/spine/tests (matches road/suite.py::no_database).
+    direct_test_imports = {}
+    for stem in stems:
+        p = folder / f"{stem}.py"
+        direct_test_imports[stem] = road_suite._imports(str(p), stems)
+
+    def reaches_db(stem: str, seen: set[str]) -> bool:
+        if stem == road_suite.HELPER:
             return True
         seen.add(stem)
-        return any(reaches(dep, targets, seen) for dep in direct_imports[stem] - seen)
+        return any(reaches_db(dep, seen) for dep in direct_test_imports[stem] - seen)
 
-    db_target = {road_suite.HELPER}
-    db_stems = {m for m in discovered if reaches(m, db_target, set())}
-    node_stems = {s for s in stems if reaches(s, direct_node, set())}
+    db_stems = {m for m in discovered if reaches_db(m, set())}
+
+    # 2. Transitive Node/npm/npx reachability across packages/spine/tests AND local repo modules (tools/, packages/, ...).
+    # Collect the non-test repo module graph once and compute fixed-point propagation in linear time.
+    repo_scopes_memo: dict[Path, set[str]] = {}
+    in_progress: set[Path] = set()
+
+    def repo_module_node_scopes(path: Path) -> set[str]:
+        if path in repo_scopes_memo:
+            return repo_scopes_memo[path]
+        if path in in_progress:
+            return set(get_node_scopes(path))
+        in_progress.add(path)
+        scopes = set(get_node_scopes(path))
+        for target, sym, _binding in get_imports(path):
+            if target == path or target.parent == folder:
+                continue
+            target_scopes = repo_module_node_scopes(target)
+            if not target_scopes:
+                continue
+            if "<module>" in target_scopes or sym is None or sym in target_scopes:
+                scopes.add("<module>")
+        in_progress.remove(path)
+        repo_scopes_memo[path] = scopes
+        return scopes
+
+    direct_test_node = set()
+    for stem in stems:
+        p = folder / f"{stem}.py"
+        tree = get_ast(p)
+        if get_node_scopes(p):
+            direct_test_node.add(stem)
+            continue
+        # Check imports into non-test repo modules (e.g. tools/, packages/spine/).
+        by_target: dict[Path, tuple[set[str], set[str], set[str]]] = {}
+        for target, sym, binding in get_imports(p):
+            if target.parent == folder:
+                continue
+            mod_aliases, direct_syms, direct_bindings = by_target.setdefault(target, (set(), set(), set()))
+            if sym is None:
+                mod_aliases.add(binding)
+            else:
+                direct_syms.add(sym)
+                direct_bindings.add(binding)
+        for target, (mod_aliases, direct_syms, direct_bindings) in by_target.items():
+            t_scopes = repo_module_node_scopes(target)
+            if not t_scopes:
+                continue
+            if "<module>" in t_scopes:
+                direct_test_node.add(stem)
+                break
+            hit_direct_bindings = set()
+            for t2, sym2, bind2 in get_imports(p):
+                if t2 == target and sym2 in t_scopes:
+                    hit_direct_bindings.add(bind2)
+            if hit_direct_bindings and _test_has_unmocked_call_to(tree, mod_aliases, hit_direct_bindings, t_scopes):
+                direct_test_node.add(stem)
+                break
+            if mod_aliases and _test_has_unmocked_call_to(tree, mod_aliases, set(), t_scopes):
+                direct_test_node.add(stem)
+                break
+
+    def reaches_test_node(stem: str, seen: set[str]) -> bool:
+        if stem in direct_test_node:
+            return True
+        seen.add(stem)
+        return any(reaches_test_node(dep, seen) for dep in direct_test_imports[stem] - seen)
+
+    node_stems = {s for s in stems if reaches_test_node(s, set())}
     return discovered, db_stems, node_stems
 
 
@@ -108,42 +348,124 @@ def _db_modules_requiring_node(tree_root: Path = ROOT) -> list[str]:
     return [m for m in discovered if m in db_stems and m in node_stems]
 
 
-def _step_run_lines(step: str) -> list[str]:
+def _step_run_script(step: str) -> str:
+    """Read a step's `run:` scalar (single-line, `|` literal block, or `>` folded block)."""
     lines = step.splitlines()
     for i, line in enumerate(lines):
         m = re.match(r"^(?:        )?run: *(.*)$", line)
         if not m:
             continue
         rest = m.group(1).strip()
-        if rest not in ("|", ">", "|-", ">-"):
-            return [rest] if rest else []
-        out = []
-        for sub in lines[i + 1:]:
-            if sub.strip() and not sub.startswith("          "):
-                break
-            out.append(sub.strip())
-        return out
-    return []
+        if rest in ("|", "|-", "|+", ">", ">-", ">+"):
+            block = []
+            for sub in lines[i + 1:]:
+                if sub.strip() and not sub.startswith("          "):
+                    break
+                block.append(sub)
+            non_empty = [b for b in block if b.strip()]
+            if not non_empty:
+                return ""
+            indent = len(non_empty[0]) - len(non_empty[0].lstrip(" "))
+            stripped = [b[indent:] if len(b) >= indent else "" for b in block]
+            while stripped and not stripped[-1].strip():
+                stripped.pop()
+            if rest.startswith(">"):
+                parts, para = [], []
+                for s in stripped:
+                    if not s.strip():
+                        if para:
+                            parts.append(" ".join(para))
+                            para = []
+                    else:
+                        para.append(s.strip())
+                if para:
+                    parts.append(" ".join(para))
+                return "\n".join(parts)
+            return "\n".join(stripped)
+        if len(rest) >= 2 and rest[0] == rest[-1] and rest[0] in ('"', "'"):
+            return rest[1:-1]
+        return rest
+    return ""
+
+
+def _shell_commands(script: str) -> list[list[str]]:
+    """Split a POSIX shell script into simple commands (lists of tokens), splitting on `;`, `&&`, `||`, `|`, `&`,
+    `(`, `)`, and newlines, stripping `#` comments and handling `\\\n` continuations."""
+    lex = shlex.shlex(script.replace("\\\n", " "), posix=True, punctuation_chars=";&|()\n")
+    lex.whitespace = " \t\r"
+    cmds, cur = [], []
+    for tok in lex:
+        if tok and all(c in ";&|()\n" for c in tok):
+            if cur:
+                cmds.append(cur)
+                cur = []
+        else:
+            cur.append(tok)
+    if cur:
+        cmds.append(cur)
+    return cmds
+
+
+def _is_suite_run_command(cmd: list[str]) -> bool:
+    i = 0
+    while i < len(cmd) and (cmd[i] == "env" or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", cmd[i])):
+        i += 1
+    if i < len(cmd) and os.path.basename(cmd[i]).startswith("python"):
+        i += 1
+        while i < len(cmd) and cmd[i].startswith("-") and cmd[i] != "--":
+            i += 1
+    return i + 1 < len(cmd) and cmd[i] == "road/suite.py" and cmd[i + 1] == "run"
 
 
 def _suite_runs_database_only(suite_block: str) -> bool:
-    """Whether `suite` invokes `road/suite.py run` with `--database-only` (parsed as shell tokens)."""
+    """Whether `suite` invokes `road/suite.py run` with `--database-only` (parsed as shell commands)."""
     cmds = []
     for step in re.split(r"^      - ", suite_block, flags=re.M)[1:]:
-        for line in _step_run_lines(step):
-            tokens = shlex.split(line, comments=True)
-            if "road/suite.py" in tokens and "run" in tokens:
-                cmds.append(tokens)
+        script = _step_run_script(step)
+        if not script:
+            continue
+        for cmd in _shell_commands(script):
+            if _is_suite_run_command(cmd):
+                cmds.append(cmd)
     if len(cmds) != 1:
         raise AssertionError(f"suite must have exactly one `road/suite.py run` command, found {len(cmds)}")
-    return "--database-only" in cmds[0]
+    cmd = cmds[0]
+    if any("`" in tok or "$(" in tok for tok in cmd):
+        return False
+    return "--database-only" in cmd
 
 
-def _suite_runs_npm_ci(suite_block: str) -> bool:
+def _command_invokes_node_or_npm(cmd: list[str]) -> bool:
+    i = 0
+    while i < len(cmd):
+        tok = cmd[i]
+        base = os.path.basename(tok)
+        if re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", tok) or base in _SHELL_WRAPPERS:
+            i += 1
+            continue
+        if base in _NODE_SHELL_BINS:
+            return True
+        if base in _SH_BINS:
+            for j in range(i + 1, len(cmd) - 1):
+                if cmd[j] in ("-c", "-ec", "-ce"):
+                    if any(_command_invokes_node_or_npm(sub) for sub in _shell_commands(cmd[j + 1])):
+                        return True
+        for arg in cmd[i:]:
+            for inner in re.findall(r"\$\(([^)]*)\)|`([^`]*)`", arg):
+                snippet = inner[0] or inner[1]
+                if any(_command_invokes_node_or_npm(sub) for sub in _shell_commands(snippet)):
+                    return True
+        return False
+    return False
+
+
+def _suite_runs_node_or_npm(suite_block: str) -> bool:
     for step in re.split(r"^      - ", suite_block, flags=re.M)[1:]:
-        for line in _step_run_lines(step):
-            tokens = shlex.split(line, comments=True)
-            if len(tokens) >= 2 and tokens[0] == "npm" and tokens[1] == "ci":
+        script = _step_run_script(step)
+        if not script:
+            continue
+        for cmd in _shell_commands(script):
+            if _command_invokes_node_or_npm(cmd):
                 return True
     return False
 
@@ -188,8 +510,8 @@ class ShippingRuntimes(unittest.TestCase):
             if _suite_runs_database_only(jobs["suite"]):
                 self.assertEqual(node_versions, [],
                                  "suite --database-only must not install actions/setup-node")
-                self.assertFalse(_suite_runs_npm_ci(jobs["suite"]),
-                                 "suite --database-only must not run npm ci")
+                self.assertFalse(_suite_runs_node_or_npm(jobs["suite"]),
+                                 "suite --database-only must not invoke node/npm/npx")
                 self.assertEqual(_db_modules_requiring_node(), [],
                                  "suite --database-only has no Node, so no DB test module may require Node")
             else:
@@ -240,27 +562,156 @@ class ShippingRuntimes(unittest.TestCase):
         with self.assertRaises(AssertionError):
             self._assert_workflow_runtimes(pre_patch.replace(node_block, "", 1))
 
-        # Comment-spoofed --database-only without Node must FAIL.
-        spoofed = post_patch.replace(run_db, run_plain.rstrip("\n") + "  # --database-only\n", 1)
-        with self.assertRaises(AssertionError):
-            self._assert_workflow_runtimes(spoofed)
+        # Comment-spoofed or shell-chained --database-only without Node must FAIL.
+        for fake_flag in (
+            run_plain.rstrip("\n") + "  # --database-only\n",
+            run_plain.rstrip("\n") + " && echo --database-only\n",
+            run_plain.rstrip("\n") + "; echo --database-only\n",
+            run_plain.rstrip("\n") + " $(echo --database-only)\n",
+        ):
+            with self.subTest(fake_flag=fake_flag), self.assertRaises(AssertionError):
+                self._assert_workflow_runtimes(post_patch.replace(run_db, fake_flag, 1))
 
-        # Post-patch that leaves setup-node or npm ci in suite must FAIL.
+        # Valid YAML folded scalar (`run: >`) with --database-only must PASS.
+        folded_db = (
+            "        run: >\n"
+            "          python3 road/suite.py run --tree .\n"
+            '          --job "$GROUP" --workers 2\n'
+            "          --database-only\n"
+        )
+        self._assert_workflow_runtimes(post_patch.replace(run_db, folded_db, 1))
+
+        # Post-patch that leaves setup-node or ANY npm/npx/node command in suite must FAIL.
         with self.assertRaises(AssertionError):
             self._assert_workflow_runtimes(pre_patch.replace(run_plain, run_db, 1))
-        npm_only = post_patch.replace(
-            "      - name: Pull the test database's image\n",
-            "      - name: Install the console syntax toolchain\n        run: npm ci\n        working-directory: web\n"
-            "      - name: Pull the test database's image\n",
-            1,
-        )
-        with self.assertRaises(AssertionError):
-            self._assert_workflow_runtimes(npm_only)
+        for bad_run in (
+            "        run: npm ci\n        working-directory: web\n",
+            "        run: npm --prefix web ci\n",
+            "        run: cd web && npm ci\n",
+            '        run: bash -c "cd web && npm ci"\n',
+            "        run: npx vitest --version\n",
+            "        run: node -e 'process.exit(0)'\n",
+        ):
+            with self.subTest(bad_run=bad_run):
+                injected = post_patch.replace(
+                    "      - name: Pull the test database's image\n",
+                    "      - name: Sneaky node step\n" + bad_run
+                    + "      - name: Pull the test database's image\n",
+                    1,
+                )
+                with self.assertRaises(AssertionError):
+                    self._assert_workflow_runtimes(injected)
 
         # Post-patch when a DB module requires Node must FAIL.
         with patch(f"{__name__}._db_modules_requiring_node", return_value=["test_hypothetical_db_node"]):
             with self.assertRaises(AssertionError):
                 self._assert_workflow_runtimes(post_patch)
+
+    def test_node_detector_catches_transitive_tools_loops_variables_and_unmocked_calls(self):
+        """Regression guard for Finding 1: `_db_modules_requiring_node()` must follow local imports into
+        `tools/` and `packages/spine/`, detect loop/variable `which` & `subprocess` Node/npm calls (and
+        `shell=True`), flag calls that fail to mock both `which` and `subprocess`, and allow cleanly mocked
+        calls."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            tests = root / "packages" / "spine" / "tests"
+            tools = root / "tools"
+            tests.mkdir(parents=True)
+            tools.mkdir(parents=True)
+            (root / "packages" / "__init__.py").write_text("", encoding="utf-8")
+            (root / "packages" / "spine" / "__init__.py").write_text("", encoding="utf-8")
+            (tests / "__init__.py").write_text("", encoding="utf-8")
+            (tools / "__init__.py").write_text("", encoding="utf-8")
+            (tests / "db_util.py").write_text("TENANT = '00000000-0000-4000-8000-000000000001'\n", encoding="utf-8")
+
+            # 1. Helper with loop-based shutil.which over ("docker", "npm", "openssl") and subprocess.run(["npm", ...]).
+            (tools / "launcher.py").write_text(
+                "import shutil, subprocess\n"
+                "def main():\n"
+                "    for command in ('docker', 'npm', 'openssl'):\n"
+                "        if shutil.which(command) is None:\n"
+                "            return 1\n"
+                "    subprocess.run(['npm', 'run', 'build'], check=True)\n"
+                "    return 0\n"
+                "def safe_helper():\n"
+                "    return 42\n",
+                encoding="utf-8",
+            )
+            # 2. Helper with variable command list passed to subprocess.run.
+            (root / "packages" / "spine" / "var_runner.py").write_text(
+                "import subprocess\n"
+                "def build():\n"
+                "    cmd = ['npm', 'ci']\n"
+                "    return subprocess.run(cmd)\n",
+                encoding="utf-8",
+            )
+            # 3. Helper with shell=True string command.
+            (tools / "shell_runner.py").write_text(
+                "import subprocess\n"
+                "def run_web():\n"
+                "    return subprocess.run('cd web && npm ci', shell=True)\n",
+                encoding="utf-8",
+            )
+
+            # DB tests exercising each shape:
+            # - unmocked loop/which helper (ONLY subprocess mocked, missing shutil.which mock!) -> CAUGHT
+            (tests / "test_db_missing_which_mock.py").write_text(
+                "import subprocess, unittest\n"
+                "from unittest.mock import patch\n"
+                "from packages.spine.tests import db_util\n"
+                "class T(unittest.TestCase):\n"
+                "    def test_x(self):\n"
+                "        from tools import launcher\n"
+                "        with patch.object(subprocess, 'run'):\n"
+                "            launcher.main()\n",
+                encoding="utf-8",
+            )
+            # - variable subprocess list in packages/spine -> CAUGHT
+            (tests / "test_db_var_runner.py").write_text(
+                "import unittest\n"
+                "from packages.spine.tests import db_util\n"
+                "from packages.spine import var_runner\n"
+                "class T(unittest.TestCase):\n"
+                "    def test_x(self): var_runner.build()\n",
+                encoding="utf-8",
+            )
+            # - shell=True in tools/ -> CAUGHT
+            (tests / "test_db_shell_runner.py").write_text(
+                "import unittest\n"
+                "from packages.spine.tests import db_util\n"
+                "from tools.shell_runner import run_web\n"
+                "class T(unittest.TestCase):\n"
+                "    def test_x(self): run_web()\n",
+                encoding="utf-8",
+            )
+            # - cleanly mocked (BOTH which and subprocess mocked) -> ALLOWED
+            (tests / "test_db_both_mocked.py").write_text(
+                "import subprocess, unittest\n"
+                "from unittest.mock import patch\n"
+                "from packages.spine.tests import db_util\n"
+                "class T(unittest.TestCase):\n"
+                "    def test_x(self):\n"
+                "        from tools import launcher\n"
+                "        with patch.object(launcher.shutil, 'which', return_value='/fictional/tool'), \\\n"
+                "                patch.object(subprocess, 'run'):\n"
+                "            launcher.main()\n",
+                encoding="utf-8",
+            )
+            # - only imports safe_helper (not launcher.main) -> ALLOWED
+            (tests / "test_db_safe_symbol.py").write_text(
+                "import unittest\n"
+                "from packages.spine.tests import db_util\n"
+                "from tools.launcher import safe_helper\n"
+                "class T(unittest.TestCase):\n"
+                "    def test_x(self): safe_helper()\n",
+                encoding="utf-8",
+            )
+
+            _scan_test_graph.cache_clear()
+            self.assertEqual(
+                _db_modules_requiring_node(root),
+                ["test_db_missing_which_mock", "test_db_shell_runner", "test_db_var_runner"],
+            )
 
     def test_the_package_floor_matches_the_images_python_minor(self):
         image_minor = ".".join(self.image_version("python").split(".")[:2])
