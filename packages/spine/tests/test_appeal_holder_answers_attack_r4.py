@@ -409,7 +409,7 @@ class Unheld(_WithAFifthSeat):
                 aid = self._contest(mine)["appeal_id"]
                 self.assertEqual(self._row(aid)[:2], ("routed", OPS))
                 wire1 = self._clock_runs_out_after_hours(aid)
-                [paged] = self._pages_for(aid)
+                [paged] = self._pages_for(aid, seat=OPS)
                 self.assertEqual(
                     [m[0] for m in wire1.sent if paged["page_id"] in m[1]],
                     [base.EP_PRIMARY])
