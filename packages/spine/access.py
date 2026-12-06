@@ -200,7 +200,7 @@ _NONE = {
     "POST /api/console/send-posture/freeze/lift":
         f"SendPosture, as the read ({_C}:2412)",
     "POST /api/console/send-posture/freeze/reason":
-        f"SendPosture, as the read ({_C}:2740)",
+        f"SendPosture, as the read ({_C}:2829)",
     "POST /api/console/cards/{card_id}/corrections":
         f"a flag and the seat ({_C}:2639)",
     "POST /api/console/cards/{card_id}/confessions":

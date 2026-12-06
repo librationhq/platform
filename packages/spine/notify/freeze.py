@@ -29,8 +29,14 @@ unfreezing is a new episode, never an erasure.
 from __future__ import annotations
 from datetime import datetime
 import json
+import re
 
 from packages.spine.reasons import has_visible_character
+
+# Same control + bidi override/isolate class as console_api._CONTROL and
+# migration 0109's spine.is_visible_text(text).
+_CONTROL = re.compile(
+    r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]")
 
 
 class StaleFreezeLift(Exception):
@@ -113,6 +119,13 @@ def set_freeze(conn, *, actor_ref: str, reason: str, frozen: bool,
                          "the gravest switch is never anonymous")
     with conn.transaction(), conn.cursor() as cur:
         if tenant_id is not None:
+            # Per-tenant transaction-scoped advisory lock serializes campus
+            # throws and lifts even before a campus has its first row in
+            # spine.tenant_send_freeze (eliminating first-freeze TOCTOU).
+            cur.execute(
+                "SELECT pg_advisory_xact_lock("
+                "hashtextextended('send_freeze:' || %s, 0))",
+                (tenant_id,))
             if not frozen and expected_episode_id is not None:
                 # Issue #1180 (lift half): lock the campus switch row and check
                 # the standing freeze episode atomically before moving it.
@@ -126,7 +139,8 @@ def set_freeze(conn, *, actor_ref: str, reason: str, frozen: bool,
                     raise FreezeAlreadyAtState(frozen=False)
                 cur.execute(
                     "SELECT e.episode_id::text, e.actor_ref, "
-                    "       COALESCE(CASE WHEN r.decision = 'replaced' "
+                    "       COALESCE(CASE WHEN e.situation_changed "
+                    "                     AND r.decision = 'replaced' "
                     "                     THEN r.reason END, e.reason), "
                     "       e.at "
                     "FROM spine.send_freeze_episodes e "
@@ -223,10 +237,19 @@ def review_freeze_reason(conn, *, tenant_id: str, actor_ref: str,
         raise ValueError("a freeze reason review needs a named human")
     if decision not in ("confirmed", "replaced"):
         raise ValueError(f"unknown freeze reason review decision: {decision!r}")
-    if decision == "replaced" and (reason is None
-                                   or not has_visible_character(reason)):
-        raise ValueError("replacing a freeze reason needs a stated reason")
+    if decision == "replaced":
+        if (reason is None
+                or not has_visible_character(reason)
+                or len(reason) > 512
+                or _CONTROL.search(reason)):
+            raise ValueError(
+                "replacing a freeze reason needs one line of visible plain "
+                "text (1..512 chars, no control or bidi override characters)")
     with conn.transaction(), conn.cursor() as cur:
+        cur.execute(
+            "SELECT pg_advisory_xact_lock("
+            "hashtextextended('send_freeze:' || %s, 0))",
+            (tenant_id,))
         cur.execute(
             "SELECT frozen FROM spine.tenant_send_freeze "
             "WHERE tenant_id = %s FOR UPDATE",

@@ -57,7 +57,7 @@ from packages.spine.api.session import require_operator  # noqa: E402
 from packages.spine.console.posture import read_send_posture  # noqa: E402
 from packages.spine.notify.dispatch import EpochStale  # noqa: E402
 from packages.spine.notify.freeze import (  # noqa: E402
-    StaleFreezeLift, set_freeze)
+    StaleFreezeLift, review_freeze_reason, set_freeze)
 from packages.spine.notify.send import _move  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 
@@ -720,10 +720,10 @@ class FreezeRoute(unittest.TestCase):
         self.assertFalse(cbody["reason_confirmation_pending"])
         self.assertIsNone(cbody["situation_notice"])
         self.assertEqual(cbody["reason"], "original stale reason one")
-        # Second confirm/replace is refused 409
-        self.assertEqual(
-            self._review_reason(freeze_episode=ep1, decision="confirmed")
-            .status_code, 409)
+        # Second confirm/replace is refused 409 AND carries refreshed posture
+        dup_conf = self._review_reason(freeze_episode=ep1, decision="confirmed")
+        self.assertEqual(dup_conf.status_code, 409)
+        self.assertFalse(dup_conf.json()["posture"]["reason_confirmation_pending"])
         # Immutability triggers refuse UPDATE, DELETE, TRUNCATE on review table
         for sql in (
             "UPDATE spine.send_freeze_reason_reviews SET reason = 'edited'",
@@ -735,21 +735,38 @@ class FreezeRoute(unittest.TestCase):
                 with self.conn.cursor() as cur:
                     cur.execute(sql)
 
-        # Lift freeze #1, then trigger stale stop #2 -> replace
+        # Lift freeze #1 -> reviewing an already-lifted freeze returns 409 WITH posture
         self.assertEqual(
             self._lift(reason="clearing stop one", freeze_episode=ep1)
             .status_code, 200)
+        lifted_review = self._review_reason(freeze_episode=ep1,
+                                            decision="confirmed")
+        self.assertEqual(lifted_review.status_code, 409)
+        self.assertTrue(lifted_review.json()["posture"]["sends_open"])
+        self.assertFalse(
+            lifted_review.json()["posture"]["reason_confirmation_pending"])
         stale2 = self._throw(reason="original stale reason two",
                              seen_episode=str(uuid.uuid4())).json()
         ep2 = stale2["campus_episode"]
         self.assertTrue(stale2["reason_confirmation_pending"])
-        # Blank or control-char replacement is 422
-        self.assertEqual(
-            self._review_reason(freeze_episode=ep2, decision="replaced",
-                                reason="   ").status_code, 422)
-        self.assertEqual(
-            self._review_reason(freeze_episode=ep2, decision="replaced",
-                                reason="line1\nline2").status_code, 422)
+        # Blank, control-char, zero-width, or bidi-override replacement is 422
+        for bad in ("   ", "line1\nline2", "\u200B", "safe\u202eoverride"):
+            self.assertEqual(
+                self._review_reason(freeze_episode=ep2, decision="replaced",
+                                    reason=bad).status_code, 422, bad)
+            with self.assertRaises(ValueError):
+                review_freeze_reason(self.conn, tenant_id=T1, actor_ref=SEAT,
+                                     episode_id=ep2, decision="replaced",
+                                     reason=bad)
+        # DB CHECK (spine.is_visible_text) rejects zero-width & bidi directly
+        for bad in ("\u200B", "safe\u202eoverride"):
+            with self.assertRaises(psycopg.errors.CheckViolation):
+                with self.conn.cursor() as cur:
+                    cur.execute(
+                        "INSERT INTO spine.send_freeze_reason_reviews "
+                        "(tenant_id, episode_id, decision, actor_ref, reason) "
+                        "VALUES (%s, %s, 'replaced', %s, %s)",
+                        (T1, ep2, SEAT, bad))
         # Lawful replace
         rep = self._review_reason(
             freeze_episode=ep2, decision="replaced",
@@ -775,6 +792,34 @@ class FreezeRoute(unittest.TestCase):
         self.assertEqual(stale_lift.status_code, 409)
         self.assertIn("confirmed new outage after earlier thaw",
                       stale_lift.json()["detail"])
+        # Double-throw 409 ALSO quotes the effective replaced reason!
+        self.assertEqual(self._sign_in(handle=OTHER_SEAT).status_code, 200)
+        dbl = self._throw(reason="second throw after replace")
+        self.assertEqual(dbl.status_code, 409)
+        self.assertIn("confirmed new outage after earlier thaw",
+                      dbl.json()["detail"])
+        self.assertNotIn("original stale reason two", dbl.json()["detail"])
+
+    def test_DB_trigger_refuses_review_targeting_non_stale_or_unfrozen_episode(self):
+        self.assertEqual(self._sign_in().status_code, 200)
+        mounted = self.client.get("/api/console/send-posture").json()
+        fresh = self._throw(reason="fresh non-stale stop",
+                            seen_episode=mounted["campus_episode"]).json()
+        fresh_ep = fresh["campus_episode"]
+        self.assertFalse(fresh["situation_changed"])
+        lifted = self._lift(reason="lift fresh stop",
+                            freeze_episode=fresh_ep).json()
+        unfrozen_ep = lifted["campus_episode"]
+        for target_ep in (fresh_ep, unfrozen_ep):
+            with self.assertRaisesRegex(
+                    psycopg.errors.CheckViolation,
+                    "situation_changed = true"):
+                with self.conn.cursor() as cur:
+                    cur.execute(
+                        "INSERT INTO spine.send_freeze_reason_reviews "
+                        "(tenant_id, episode_id, decision, actor_ref, reason) "
+                        "VALUES (%s, %s, 'replaced', %s, 'forged review')",
+                        (T1, target_ep, SEAT))
 
     def test_CONCURRENT_lift_race_serialized_under_row_lock(self):
         """Real two-connection PostgreSQL concurrency test: conn1 holds FOR

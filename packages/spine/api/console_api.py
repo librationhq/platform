@@ -2531,8 +2531,32 @@ def _campus_switch(cur, tenant_id: str):
     the AFTER seat mints the episode FROM the row, so "the row and its episode
     cannot name two different humans for one throw".
     """
-    cur.execute("SELECT frozen, thrown_by, reason, updated_at FROM "
-                "spine.tenant_send_freeze WHERE tenant_id = %s", (tenant_id,))
+    cur.execute(
+        "SELECT f.frozen, f.thrown_by, "
+        "       COALESCE("
+        "           (SELECT r.reason "
+        "            FROM spine.send_freeze_episodes e "
+        "            JOIN spine.send_freeze_reason_reviews r "
+        "              ON r.tenant_id = e.tenant_id "
+        "             AND r.episode_id = e.episode_id "
+        "            WHERE f.frozen "
+        "              AND e.scope = 'tenant' "
+        "              AND e.tenant_id = f.tenant_id "
+        "              AND e.action = 'frozen' "
+        "              AND e.situation_changed "
+        "              AND r.decision = 'replaced' "
+        "              AND e.episode_id = ("
+        "                  SELECT e2.episode_id "
+        "                  FROM spine.send_freeze_episodes e2 "
+        "                  WHERE e2.scope = 'tenant' "
+        "                    AND e2.tenant_id = f.tenant_id "
+        "                    AND e2.action = 'frozen' "
+        "                  ORDER BY e2.episode_seq DESC LIMIT 1) "
+        "            LIMIT 1), "
+        "           f.reason), "
+        "       f.updated_at "
+        "FROM spine.tenant_send_freeze f WHERE f.tenant_id = %s",
+        (tenant_id,))
     return cur.fetchone()
 
 
@@ -2844,23 +2868,27 @@ def console_review_freeze_reason(
                 reason=body.reason,
             )
         except FreezeReasonReviewError as exc:
+            posture = read_send_posture(conn, tenant_id=tenant_id)
+            content: dict = {
+                "detail": exc.detail,
+                "posture": posture.model_dump(mode="json"),
+            }
             if exc.standing_freeze is not None:
-                posture = read_send_posture(conn, tenant_id=tenant_id)
-                return JSONResponse(
-                    status_code=409,
-                    content={
-                        "detail": exc.detail,
-                        "standing_freeze": exc.standing_freeze,
-                        "posture": posture.model_dump(mode="json"),
-                    },
-                )
-            raise HTTPException(status_code=409, detail=exc.detail) from None
+                content["standing_freeze"] = exc.standing_freeze
+            return JSONResponse(status_code=409, content=content)
         except psycopg.errors.UniqueViolation:
-            raise HTTPException(
+            posture = read_send_posture(conn, tenant_id=tenant_id)
+            return JSONResponse(
                 status_code=409,
-                detail="the standing freeze's reason has already been "
-                       "confirmed or replaced. Nothing changed and sending "
-                       "stays stopped.") from None
+                content={
+                    "detail": (
+                        "the standing freeze's reason has already been "
+                        "confirmed or replaced. Nothing changed and sending "
+                        "stays stopped."
+                    ),
+                    "posture": posture.model_dump(mode="json"),
+                },
+            )
         return read_send_posture(conn, tenant_id=tenant_id)
 
 

@@ -122,7 +122,8 @@ _FENCE = (
 #: answer.
 _EPISODE = """
 SELECT e.actor_ref,
-       CASE WHEN e.scope = 'tenant' AND r.decision = 'replaced'
+       CASE WHEN e.scope = 'tenant' AND e.situation_changed
+                 AND r.decision = 'replaced'
             THEN r.reason ELSE e.reason END,
        e.at
 FROM spine.send_freeze_episodes e

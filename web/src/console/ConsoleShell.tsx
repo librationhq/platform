@@ -476,6 +476,7 @@ function freezeReviewCopy() {
     confirming: 'Confirming…',
     replacing: 'Replacing…',
     staleLift: 'Another freeze now stands; sending stays stopped.',
+    alreadyOpen: 'Sends are already open; nothing to lift.',
   }
 }
 
@@ -657,10 +658,14 @@ function FreezeSwitch(
           ) {
             onMoved(fresh)
             setUncovered(false)
-            const msg = fresh.frozen_for_campus && fresh.thrown_by && fresh.reason
-              ? `${copy.staleLift} ${fresh.thrown_by}: ${fresh.reason}`
-              : copy.staleLift
-            setRefused(msg)
+            if (!fresh.frozen_for_campus) {
+              setRefused(copy.alreadyOpen)
+            } else {
+              const msg = fresh.thrown_by && fresh.reason
+                ? `${copy.staleLift} ${fresh.thrown_by}: ${fresh.reason}`
+                : copy.staleLift
+              setRefused(msg)
+            }
             return
           }
         }

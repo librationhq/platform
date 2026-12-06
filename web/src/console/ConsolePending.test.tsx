@@ -1106,6 +1106,27 @@ describe('issue 941 slice 0b — P11: a freeze reason belongs to the episode it 
       .toContain(FREEZE_TWO.reason!))
   }, 30000)
 
+  it('on one mount, if a colleague already lifted the freeze, holding the lift says sends '
+     + 'are already open and never claims another freeze stands', async () => {
+    const w = world()
+    w.reads.posture = FREEZE_ONE
+    w.answer = (url) => url.endsWith('/freeze/lift') ? [OPEN_AFTER_HER_LIFT, 200] : [{}, 200]
+    const c = await open()
+    fill(c, lifting)
+    // a colleague already lifted freeze one before she completes her hold
+    w.reads.posture = OPEN_AFTER_HER_LIFT
+    fireEvent.pointerDown(lifting.button(c))
+    await act(async () => { await outlast(FREEZE_HOLD_MS) })
+    expect(sent(w, lifting),
+      'her lift was sent even though sends were already open').toBe(0)
+    await waitFor(() => expect(c.querySelector('.freezebox .refused')?.textContent)
+      .toContain('already open'))
+    const refused = c.querySelector('.freezebox .refused')!.textContent!
+    expect(refused).not.toContain('Another freeze now stands')
+    expect(refused).not.toContain('sending stays stopped')
+    expect(c.querySelector('.rail')!.textContent).toContain('open')
+  }, 30000)
+
   it('on a raced lift, a server 409 naming freeze two refreshes the rail and shows the newer '
      + 'freeze and its reason', async () => {
     const w = world()

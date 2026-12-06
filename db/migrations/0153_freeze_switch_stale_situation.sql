@@ -17,8 +17,11 @@
 --   (3) spine.send_freeze_reason_reviews: append-only record of an operator's
 --       post-stop confirmation or replacement of a stale-situation freeze's
 --       reason, without ever unfreezing. FORCE RLS (`tenant_isolation`),
---       at most one review per `(tenant_id, episode_id)`, and two ENABLE
---       ALWAYS immutability triggers refusing UPDATE, DELETE, and TRUNCATE.
+--       at most one review per `(tenant_id, episode_id)`, `spine.is_visible_text`
+--       on `reason`, one ENABLE ALWAYS BEFORE INSERT guard verifying the
+--       target episode is a tenant `frozen` episode with
+--       `situation_changed = true`, and two ENABLE ALWAYS immutability
+--       triggers refusing UPDATE, DELETE, and TRUNCATE.
 --       Staff handles and operational freeze reasons only — never member data.
 --       No GRANT is written: spine_app reaches the table and sequence through
 --       0116's default privileges.
@@ -64,10 +67,12 @@ CREATE TABLE spine.send_freeze_reason_reviews (
     episode_id  uuid NOT NULL,
     decision    text NOT NULL CHECK (decision IN ('confirmed', 'replaced')),
     actor_ref   text NOT NULL CHECK (actor_ref ~ '^[!-~]{1,64}$'),
-    -- two comparisons, never BETWEEN (test_hardener_names_its_catalogs)
+    -- two comparisons, never BETWEEN (test_hardener_names_its_catalogs),
+    -- plus spine.is_visible_text (0107/0109) rejecting zero-width and bidi chars
     reason      text NOT NULL CHECK (
                     length(reason) >= 1 AND length(reason) <= 512
-                    AND btrim(reason) <> '' AND reason !~ '[[:cntrl:]]'),
+                    AND btrim(reason) <> '' AND reason !~ '[[:cntrl:]]'
+                    AND spine.is_visible_text(reason)),
     at          timestamptz NOT NULL DEFAULT now(),
     review_seq  bigserial NOT NULL,
     CONSTRAINT send_freeze_reason_reviews_one_per_episode
@@ -89,6 +94,32 @@ ALTER TABLE spine.send_freeze_reason_reviews FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON spine.send_freeze_reason_reviews
     USING (tenant_id = spine.current_tenant())
     WITH CHECK (tenant_id = spine.current_tenant());
+
+CREATE FUNCTION spine.a_freeze_reason_review_targets_stale_stop()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM spine.send_freeze_episodes e
+        WHERE e.tenant_id = NEW.tenant_id
+          AND e.episode_id = NEW.episode_id
+          AND e.scope = 'tenant'
+          AND e.action = 'frozen'
+          AND e.situation_changed = true
+    ) THEN
+        RAISE EXCEPTION USING ERRCODE = 'check_violation',
+            MESSAGE = 'a freeze reason review must target a tenant frozen '
+                      'episode recorded with situation_changed = true';
+    END IF;
+    RETURN NEW;
+END $$;
+
+CREATE TRIGGER freeze_reason_reviews_targets_stale_stop
+    BEFORE INSERT ON spine.send_freeze_reason_reviews
+    FOR EACH ROW
+    EXECUTE FUNCTION spine.a_freeze_reason_review_targets_stale_stop();
+ALTER TABLE spine.send_freeze_reason_reviews
+    ENABLE ALWAYS TRIGGER freeze_reason_reviews_targets_stale_stop;
 
 CREATE FUNCTION spine.a_freeze_reason_review_is_history()
 RETURNS trigger LANGUAGE plpgsql AS $$
