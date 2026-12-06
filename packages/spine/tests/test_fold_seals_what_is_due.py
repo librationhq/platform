@@ -1791,7 +1791,10 @@ def _eval_int_literal(
 
 
 def _eval_format_arg(
-    expr: list[tuple[str, str]], env: dict[str, str] | None = None
+    expr: list[tuple[str, str]],
+    env: dict[str, str] | None = None,
+    *,
+    allow_unqualified_builtins: bool = True,
 ) -> object | None:
     """Evaluate a static `format()` / `concat()` argument (string, SQL `NULL`,
     integer, or boolean). Returns `_SQL_NULL` for SQL `NULL`, `None` if
@@ -1801,7 +1804,9 @@ def _eval_format_arg(
         return None
     if unwrapped == [("IDENT", "null")]:
         return _SQL_NULL
-    s = _eval_string_expr(expr, env=env)
+    s = _eval_string_expr(
+        expr, env=env, allow_unqualified_builtins=allow_unqualified_builtins
+    )
     if s is not None:
         return s
     if len(unwrapped) == 1 and unwrapped[0][0] == "IDENT":
@@ -1857,7 +1862,10 @@ def _parse_pg_array_literal(raw: str) -> list[object] | None:
 
 
 def _expand_variadic_args(
-    raw_args: list[list[tuple[str, str]]], env: dict[str, str] | None = None
+    raw_args: list[list[tuple[str, str]]],
+    env: dict[str, str] | None = None,
+    *,
+    allow_unqualified_builtins: bool = True,
 ) -> list[object] | None:
     vals: list[object] = []
     for a in raw_args:
@@ -1871,19 +1879,28 @@ def _expand_variadic_args(
                 for el in elems:
                     if not el:
                         continue
-                    v = _eval_format_arg(el, env=env)
+                    v = _eval_format_arg(
+                        el, env=env,
+                        allow_unqualified_builtins=allow_unqualified_builtins,
+                    )
                     if v is None:
                         return None
                     vals.append(v)
                 continue
-            arr_s = _eval_string_expr(rest, env=env)
+            arr_s = _eval_string_expr(
+                rest, env=env,
+                allow_unqualified_builtins=allow_unqualified_builtins,
+            )
             if arr_s is not None:
                 parsed_arr = _parse_pg_array_literal(arr_s)
                 if parsed_arr is not None:
                     vals.extend(parsed_arr)
                     continue
             return None
-        v = _eval_format_arg(a, env=env)
+        v = _eval_format_arg(
+            a, env=env,
+            allow_unqualified_builtins=allow_unqualified_builtins,
+        )
         if v is None:
             return None
         vals.append(v)
@@ -1891,7 +1908,10 @@ def _expand_variadic_args(
 
 
 def _eval_string_expr(
-    expr: list[tuple[str, str]], env: dict[str, str] | None = None
+    expr: list[tuple[str, str]],
+    env: dict[str, str] | None = None,
+    *,
+    allow_unqualified_builtins: bool = True,
 ) -> str | None:
     """Evaluate a static PostgreSQL string expression (literals, `DECLARE`
     variables, casts, `COLLATE`, parentheses, scalar subqueries `(SELECT ...)`,
@@ -1904,7 +1924,10 @@ def _eval_string_expr(
     if len(parts) > 1:
         evaluated: list[str] = []
         for p in parts:
-            v = _eval_string_expr(p, env=env)
+            v = _eval_string_expr(
+                p, env=env,
+                allow_unqualified_builtins=allow_unqualified_builtins,
+            )
             if v is None:
                 return None
             evaluated.append(v)
@@ -1918,7 +1941,10 @@ def _eval_string_expr(
         if env and unwrapped[0][0] in ("IDENT", "QIDENT") and unwrapped[0][1] in env:
             return env[unwrapped[0][1]]
     if len(_split_top_level(unwrapped, ("CONCAT", "||"))) > 1:
-        return _eval_string_expr(unwrapped, env=env)
+        return _eval_string_expr(
+            unwrapped, env=env,
+            allow_unqualified_builtins=allow_unqualified_builtins,
+        )
     # Scalar subquery: (SELECT <expr> [AS alias] [FROM ...]) or (VALUES (<expr>))
     if unwrapped[0] == ("IDENT", "select") and len(unwrapped) >= 2:
         depth = 0
@@ -1939,10 +1965,16 @@ def _eval_string_expr(
             ):
                 stop_idx = k
                 break
-        return _eval_string_expr(unwrapped[1:stop_idx], env=env)
+        return _eval_string_expr(
+            unwrapped[1:stop_idx], env=env,
+            allow_unqualified_builtins=allow_unqualified_builtins,
+        )
     if (unwrapped[0] == ("IDENT", "values") and len(unwrapped) >= 4
             and unwrapped[1] == ("LPAREN", "(") and unwrapped[-1] == ("RPAREN", ")")):
-        return _eval_string_expr(unwrapped[2:-1], env=env)
+        return _eval_string_expr(
+            unwrapped[2:-1], env=env,
+            allow_unqualified_builtins=allow_unqualified_builtins,
+        )
     # Static [[catalog.]pg_catalog.]<func>(...)
     parsed = _parse_qualified_name(unwrapped, 0)
     if (parsed is not None
@@ -1953,41 +1985,73 @@ def _eval_string_expr(
         fn_name = parsed[1]
         raw_args = _split_top_level_brackets(
             unwrapped[parsed[2] + 1:-1], ("COMMA", ","))
-        if fn_name == "format" and raw_args:
-            fmt_str = _eval_string_expr(raw_args[0], env=env)
-            if fmt_str is None:
-                return None
-            vals = _expand_variadic_args(raw_args[1:], env=env)
-            if vals is None:
-                return None
-            return _eval_pg_format(fmt_str, vals)
-        if fn_name == "concat":
-            vals = _expand_variadic_args(raw_args, env=env)
-            if vals is None:
-                return None
-            return "".join("" if v is _SQL_NULL else str(v) for v in vals)
-        if fn_name == "concat_ws" and raw_args:
-            sep = _eval_string_expr(raw_args[0], env=env)
-            if sep is None:
-                return None
-            vals = _expand_variadic_args(raw_args[1:], env=env)
-            if vals is None:
-                return None
-            return sep.join(str(v) for v in vals if v is not _SQL_NULL)
-        if fn_name == "replace" and len(raw_args) == 3:
-            s0 = _eval_string_expr(raw_args[0], env=env)
-            s1 = _eval_string_expr(raw_args[1], env=env)
-            s2 = _eval_string_expr(raw_args[2], env=env)
-            if s0 is not None and s1 is not None and s2 is not None:
-                return s0.replace(s1, s2)
         if fn_name == "coalesce" and raw_args:
             for a in raw_args:
                 if _unwrap_cast(a) == [("IDENT", "null")]:
                     continue
-                return _eval_string_expr(a, env=env)
+                return _eval_string_expr(
+                    a, env=env,
+                    allow_unqualified_builtins=allow_unqualified_builtins,
+                )
             return None
+        if not allow_unqualified_builtins and parsed[0] is None:
+            return None
+        if fn_name == "format" and raw_args:
+            fmt_str = _eval_string_expr(
+                raw_args[0], env=env,
+                allow_unqualified_builtins=allow_unqualified_builtins,
+            )
+            if fmt_str is None:
+                return None
+            vals = _expand_variadic_args(
+                raw_args[1:], env=env,
+                allow_unqualified_builtins=allow_unqualified_builtins,
+            )
+            if vals is None:
+                return None
+            return _eval_pg_format(fmt_str, vals)
+        if fn_name == "concat":
+            vals = _expand_variadic_args(
+                raw_args, env=env,
+                allow_unqualified_builtins=allow_unqualified_builtins,
+            )
+            if vals is None:
+                return None
+            return "".join("" if v is _SQL_NULL else str(v) for v in vals)
+        if fn_name == "concat_ws" and raw_args:
+            sep = _eval_string_expr(
+                raw_args[0], env=env,
+                allow_unqualified_builtins=allow_unqualified_builtins,
+            )
+            if sep is None:
+                return None
+            vals = _expand_variadic_args(
+                raw_args[1:], env=env,
+                allow_unqualified_builtins=allow_unqualified_builtins,
+            )
+            if vals is None:
+                return None
+            return sep.join(str(v) for v in vals if v is not _SQL_NULL)
+        if fn_name == "replace" and len(raw_args) == 3:
+            s0 = _eval_string_expr(
+                raw_args[0], env=env,
+                allow_unqualified_builtins=allow_unqualified_builtins,
+            )
+            s1 = _eval_string_expr(
+                raw_args[1], env=env,
+                allow_unqualified_builtins=allow_unqualified_builtins,
+            )
+            s2 = _eval_string_expr(
+                raw_args[2], env=env,
+                allow_unqualified_builtins=allow_unqualified_builtins,
+            )
+            if s0 is not None and s1 is not None and s2 is not None:
+                return s0.replace(s1, s2)
         if fn_name in ("lower", "upper", "btrim", "quote_ident", "quote_literal") and len(raw_args) == 1:
-            s0 = _eval_string_expr(raw_args[0], env=env)
+            s0 = _eval_string_expr(
+                raw_args[0], env=env,
+                allow_unqualified_builtins=allow_unqualified_builtins,
+            )
             if s0 is None:
                 return None
             if fn_name == "lower":
@@ -2007,7 +2071,10 @@ def _eval_string_expr(
 
 
 def _eval_bool_expr_opt(
-    expr: list[tuple[str, str]], env: dict[str, str] | None = None
+    expr: list[tuple[str, str]],
+    env: dict[str, str] | None = None,
+    *,
+    allow_unqualified_builtins: bool = True,
 ) -> bool | None:
     """Evaluate a static PostgreSQL boolean expression, supporting `AND`/`OR`,
     `NOT`, `IS [NOT] NULL`, `IS [NOT] TRUE|FALSE`, simple comparisons (`=`,
@@ -2019,11 +2086,23 @@ def _eval_bool_expr_opt(
         return None
     or_parts = _split_top_level(expr, ("IDENT", "or"))
     if len(or_parts) > 1:
-        vals = [_eval_bool_expr_opt(p, env=env) for p in or_parts]
+        vals = [
+            _eval_bool_expr_opt(
+                p, env=env,
+                allow_unqualified_builtins=allow_unqualified_builtins,
+            )
+            for p in or_parts
+        ]
         return None if any(v is None for v in vals) else any(vals)
     and_parts = _split_top_level(expr, ("IDENT", "and"))
     if len(and_parts) > 1:
-        vals = [_eval_bool_expr_opt(p, env=env) for p in and_parts]
+        vals = [
+            _eval_bool_expr_opt(
+                p, env=env,
+                allow_unqualified_builtins=allow_unqualified_builtins,
+            )
+            for p in and_parts
+        ]
         return None if any(v is None for v in vals) else all(vals)
     # Trailing top-level IS [NOT] NULL
     if (len(expr) >= 4 and expr[-3] == ("IDENT", "is")
@@ -2032,8 +2111,14 @@ def _eval_bool_expr_opt(
         if _unwrap_cast(lhs) == [("IDENT", "null")]:
             return False
         if (_eval_int_literal(lhs, env=env) is not None
-                or _eval_string_expr(lhs, env=env) is not None
-                or _eval_bool_expr_opt(lhs, env=env) is not None):
+                or _eval_string_expr(
+                    lhs, env=env,
+                    allow_unqualified_builtins=allow_unqualified_builtins,
+                ) is not None
+                or _eval_bool_expr_opt(
+                    lhs, env=env,
+                    allow_unqualified_builtins=allow_unqualified_builtins,
+                ) is not None):
             return True
     if (len(expr) >= 3 and expr[-2] == ("IDENT", "is")
             and expr[-1] == ("IDENT", "null")):
@@ -2041,25 +2126,40 @@ def _eval_bool_expr_opt(
         if _unwrap_cast(lhs) == [("IDENT", "null")]:
             return True
         if (_eval_int_literal(lhs, env=env) is not None
-                or _eval_string_expr(lhs, env=env) is not None
-                or _eval_bool_expr_opt(lhs, env=env) is not None):
+                or _eval_string_expr(
+                    lhs, env=env,
+                    allow_unqualified_builtins=allow_unqualified_builtins,
+                ) is not None
+                or _eval_bool_expr_opt(
+                    lhs, env=env,
+                    allow_unqualified_builtins=allow_unqualified_builtins,
+                ) is not None):
             return False
     # Trailing top-level IS [NOT] TRUE|FALSE
     if (len(expr) >= 4 and expr[-3] == ("IDENT", "is")
             and expr[-2] == ("IDENT", "not")
             and expr[-1] in (("IDENT", "true"), ("IDENT", "false"))):
-        inner = _eval_bool_expr_opt(expr[:-3], env=env)
+        inner = _eval_bool_expr_opt(
+            expr[:-3], env=env,
+            allow_unqualified_builtins=allow_unqualified_builtins,
+        )
         if inner is not None:
             target = expr[-1][1] == "true"
             return inner is not target
     if (len(expr) >= 3 and expr[-2] == ("IDENT", "is")
             and expr[-1] in (("IDENT", "true"), ("IDENT", "false"))):
-        inner = _eval_bool_expr_opt(expr[:-2], env=env)
+        inner = _eval_bool_expr_opt(
+            expr[:-2], env=env,
+            allow_unqualified_builtins=allow_unqualified_builtins,
+        )
         if inner is not None:
             target = expr[-1][1] == "true"
             return inner is target
     if expr[0] == ("IDENT", "not") and len(expr) >= 2:
-        inner = _eval_bool_expr_opt(expr[1:], env=env)
+        inner = _eval_bool_expr_opt(
+            expr[1:], env=env,
+            allow_unqualified_builtins=allow_unqualified_builtins,
+        )
         return None if inner is None else not inner
     # Top-level static comparison (=, !=, <>, <=, >=, <, >)
     depth = 0
@@ -2104,13 +2204,27 @@ def _eval_bool_expr_opt(
                 "=": li == ri, "!=": li != ri,
                 "<": li < ri, ">": li > ri, "<=": li <= ri, ">=": li >= ri,
             }[op]
-        ls, rs = _eval_string_expr(lhs_toks, env=env), _eval_string_expr(rhs_toks, env=env)
+        ls = _eval_string_expr(
+            lhs_toks, env=env,
+            allow_unqualified_builtins=allow_unqualified_builtins,
+        )
+        rs = _eval_string_expr(
+            rhs_toks, env=env,
+            allow_unqualified_builtins=allow_unqualified_builtins,
+        )
         if ls is not None and rs is not None:
             return {
                 "=": ls == rs, "!=": ls != rs,
                 "<": ls < rs, ">": ls > rs, "<=": ls <= rs, ">=": ls >= rs,
             }[op]
-        lb, rb = _eval_bool_expr_opt(lhs_toks, env=env), _eval_bool_expr_opt(rhs_toks, env=env)
+        lb = _eval_bool_expr_opt(
+            lhs_toks, env=env,
+            allow_unqualified_builtins=allow_unqualified_builtins,
+        )
+        rb = _eval_bool_expr_opt(
+            rhs_toks, env=env,
+            allow_unqualified_builtins=allow_unqualified_builtins,
+        )
         if lb is not None and rb is not None and op in ("=", "!="):
             return (lb == rb) if op == "=" else (lb != rb)
         return None
@@ -2118,28 +2232,41 @@ def _eval_bool_expr_opt(
     if not unwrapped:
         return None
     if unwrapped != expr:
-        return _eval_bool_expr_opt(unwrapped, env=env)
+        return _eval_bool_expr_opt(
+            unwrapped, env=env,
+            allow_unqualified_builtins=allow_unqualified_builtins,
+        )
     parsed = _parse_qualified_name(unwrapped, 0)
     if (parsed is not None
             and parsed[0] in (None, "pg_catalog")
             and parsed[2] + 1 < len(unwrapped)
             and unwrapped[parsed[2]] == ("LPAREN", "(")
             and unwrapped[-1] == ("RPAREN", ")")):
-        if parsed[1] in ("bool", "boolean"):
-            return _eval_bool_expr_opt(unwrapped[parsed[2] + 1:-1], env=env)
         if parsed[1] == "coalesce":
             raw_args = _split_top_level(unwrapped[parsed[2] + 1:-1], ("COMMA", ","))
             for a in raw_args:
                 if _unwrap_cast(a) == [("IDENT", "null")]:
                     continue
-                return _eval_bool_expr_opt(a, env=env)
+                return _eval_bool_expr_opt(
+                    a, env=env,
+                    allow_unqualified_builtins=allow_unqualified_builtins,
+                )
             return None
+        if (parsed[1] in ("bool", "boolean")
+                and (allow_unqualified_builtins or parsed[0] == "pg_catalog")):
+            return _eval_bool_expr_opt(
+                unwrapped[parsed[2] + 1:-1], env=env,
+                allow_unqualified_builtins=allow_unqualified_builtins,
+            )
     if len(unwrapped) == 1 and unwrapped[0][0] == "IDENT":
         if unwrapped[0][1] == "true":
             return True
         if unwrapped[0][1] == "false":
             return False
-    s = _eval_string_expr(unwrapped, env=env)
+    s = _eval_string_expr(
+        unwrapped, env=env,
+        allow_unqualified_builtins=allow_unqualified_builtins,
+    )
     if s is not None:
         norm = s.strip().translate(_ASCII_LOWER)
         if norm in _PG_BOOL_TRUE:
@@ -2153,16 +2280,21 @@ def _eval_bool_expr_opt(
 
 
 def _eval_bool_expr(
-    expr: list[tuple[str, str]], env: dict[str, str] | None = None
+    expr: list[tuple[str, str]],
+    env: dict[str, str] | None = None,
+    *,
+    allow_unqualified_builtins: bool = True,
 ) -> bool:
-    val = _eval_bool_expr_opt(expr, env=env)
+    val = _eval_bool_expr_opt(
+        expr, env=env, allow_unqualified_builtins=allow_unqualified_builtins
+    )
     return bool(val) if val is not None else False
 
 
-def _search_path_all_schemas(raw: str) -> set[str]:
-    """Return all concrete non-`$user`, non-`spine` schema names from a
-    PostgreSQL `search_path` string."""
-    schemas: set[str] = set()
+def _search_path_ordered_schemas(raw: str) -> list[str]:
+    """Return all schema names in order from a PostgreSQL `search_path`
+    string."""
+    ordered: list[str] = []
     i, n = 0, len(raw)
     while i < n:
         while i < n and raw[i] in " \t\n\r\f\v":
@@ -2171,8 +2303,8 @@ def _search_path_all_schemas(raw: str) -> set[str]:
             break
         if raw[i] == '"':
             val, i = _read_double_quoted(raw, i)
-            if val and val not in ("$user", "spine"):
-                schemas.add(val)
+            if val:
+                ordered.append(val)
             while i < n and raw[i] != ",":
                 i += 1
             if i < n and raw[i] == ",":
@@ -2182,24 +2314,52 @@ def _search_path_all_schemas(raw: str) -> set[str]:
             while j < n and raw[j] != ",":
                 j += 1
             part = raw[i:j].strip().translate(_ASCII_LOWER)
-            if part and part not in ("$user", "spine"):
-                schemas.add(part)
+            if part:
+                ordered.append(part)
             i = j + 1
-    return schemas
+    return ordered
+
+
+def _search_path_shadows_pg_catalog(ordered: list[str]) -> bool:
+    """Whether an ordered `search_path` list places any schema before
+    `pg_catalog` or explicitly names `pg_temp` without `pg_catalog` preceding
+    it."""
+    saw_pg_catalog = False
+    for idx, sch in enumerate(ordered):
+        if sch == "pg_catalog":
+            if idx > 0:
+                return True
+            saw_pg_catalog = True
+        elif sch == "pg_temp" or sch.startswith("pg_temp_"):
+            if not saw_pg_catalog:
+                return True
+    return False
+
+
+def _search_path_all_schemas(raw: str) -> set[str]:
+    """Return all concrete non-`$user`, non-`spine` schema names from a
+    PostgreSQL `search_path` string."""
+    return {
+        s for s in _search_path_ordered_schemas(raw)
+        if s not in ("$user", "spine")
+    }
 
 
 def _extract_set_config_calls(
-    stmt: list[tuple[str, str]], env: dict[str, str] | None = None
-) -> list[tuple[bool, bool, bool, set[str]]]:
+    stmt: list[tuple[str, str]],
+    env: dict[str, str] | None = None,
+    *,
+    allow_unqualified_builtins: bool = True,
+) -> list[tuple[bool, bool, bool, set[str], bool]]:
     """Find all `[pg_catalog.]set_config(...)` calls anywhere inside `stmt`
     whose setting name evaluates to `'search_path'` (or is dynamic with a
     dynamic/spine value), supporting casts, variables, and positional/named
     (`=>`, `:=`) arguments. Returns
-    `(has_spine, is_local, can_clear_query, schemas)` tuples in source
-    order. Fails closed when `is_local` cannot be evaluated: clearing defaults
-    to `is_local=True` (never wipes `session_spine`); setting `spine` defaults
-    to `is_local=False`."""
-    calls: list[tuple[bool, bool, bool, set[str]]] = []
+    `(has_spine, is_local, can_clear_query, schemas, shadows_pg_catalog)`
+    tuples in source order. Fails closed when `is_local` cannot be evaluated:
+    clearing defaults to `is_local=True` (never wipes `session_spine`);
+    setting `spine` defaults to `is_local=False`."""
+    calls: list[tuple[bool, bool, bool, set[str], bool]] = []
     n = len(stmt)
     unconditional_head = bool(
         stmt and stmt[0] in (
@@ -2235,23 +2395,41 @@ def _extract_set_config_calls(
             elif pos < len(pos_names):
                 by_name[pos_names[pos]] = arg
                 pos += 1
-        setting = _eval_string_expr(by_name.get("setting_name", []), env=env)
+        setting = _eval_string_expr(
+            by_name.get("setting_name", []), env=env,
+            allow_unqualified_builtins=allow_unqualified_builtins,
+        )
         if setting is not None and setting.translate(_ASCII_LOWER) != "search_path":
             continue
-        new_val = _eval_string_expr(by_name.get("new_value", []), env=env)
-        is_local_opt = _eval_bool_expr_opt(by_name.get("is_local", []), env=env)
+        new_val = _eval_string_expr(
+            by_name.get("new_value", []), env=env,
+            allow_unqualified_builtins=allow_unqualified_builtins,
+        )
+        is_local_opt = _eval_bool_expr_opt(
+            by_name.get("is_local", []), env=env,
+            allow_unqualified_builtins=allow_unqualified_builtins,
+        )
         if setting is None:
-            if new_val is not None and not _search_path_includes_spine(new_val):
+            if new_val is not None:
+                ordered = _search_path_ordered_schemas(new_val)
+                has_spine = _search_path_includes_spine(new_val)
+                shadows = _search_path_shadows_pg_catalog(ordered)
+                if not has_spine and not shadows:
+                    continue
+                is_local = False if is_local_opt is None else is_local_opt
+                calls.append((has_spine, is_local, False, set(), shadows))
                 continue
             is_local = False if is_local_opt is None else is_local_opt
-            calls.append((True, is_local, False, set()))
+            calls.append((True, is_local, False, set(), True))
             continue
         if new_val is None:
             is_local = False if is_local_opt is None else is_local_opt
-            calls.append((True, is_local, False, set()))
+            calls.append((True, is_local, False, set(), True))
             continue
+        ordered = _search_path_ordered_schemas(new_val)
         has_spine = _search_path_includes_spine(new_val)
-        schemas = _search_path_all_schemas(new_val)
+        schemas = {s for s in ordered if s not in ("$user", "spine")}
+        shadows = _search_path_shadows_pg_catalog(ordered)
         if is_local_opt is None:
             is_local = not has_spine
         else:
@@ -2260,7 +2438,7 @@ def _extract_set_config_calls(
         can_clear_query = unconditional_head and not any(
             tok in _CONDITIONAL_QUERY_KEYWORDS for tok in outside
         )
-        calls.append((has_spine, is_local, can_clear_query, schemas))
+        calls.append((has_spine, is_local, can_clear_query, schemas, shadows))
     return calls
 
 
@@ -2520,14 +2698,17 @@ class _TxState:
     """Conservative may-contain-`spine` lattice tracking `search_path` (session
     and `LOCAL`), transactions, `AND CHAIN`, `SAVEPOINT`/`RELEASE`/`ROLLBACK
     TO`, prepared statements, conservative `may_active_schemas`, routine-body
-    unqualified guard flags, and non-`spine` schemas defining
-    `eh_episode_guard` (for `ALTER SCHEMA ... RENAME TO spine`)."""
+    unqualified guard flags, `pg_catalog`/`regclass` shadowing flags, and
+    non-`spine` schemas defining `eh_episode_guard` (for `ALTER SCHEMA ...
+    RENAME TO spine`)."""
 
     __slots__ = ("session_spine", "saved_session_spine", "in_tx",
                  "local_spine", "savepoints",
                  "prepared", "guard_schemas", "may_active_schemas",
                  "routine_unqual_guard", "unpinned_routine_unqual_guard",
-                 "retroactive_guard_hits")
+                 "routine_unqual_exec", "routine_unqual_regclass_exec",
+                 "retroactive_guard_hits",
+                 "pg_catalog_shadowed", "regclass_shadowed")
 
     def __init__(self) -> None:
         self.session_spine: bool = False
@@ -2540,14 +2721,33 @@ class _TxState:
         self.may_active_schemas: set[str] = {"public"}
         self.routine_unqual_guard: bool = False
         self.unpinned_routine_unqual_guard: bool = False
+        self.routine_unqual_exec: bool = False
+        self.routine_unqual_regclass_exec: bool = False
         self.retroactive_guard_hits: int = 0
+        self.pg_catalog_shadowed: bool = False
+        self.regclass_shadowed: bool = False
+
+    def mark_pg_catalog_shadowed(self) -> None:
+        self.pg_catalog_shadowed = True
+        if self.routine_unqual_exec or self.routine_unqual_regclass_exec:
+            self.routine_unqual_exec = False
+            self.routine_unqual_regclass_exec = False
+            self.retroactive_guard_hits += 1
+
+    def mark_regclass_shadowed(self) -> None:
+        self.regclass_shadowed = True
+        if self.routine_unqual_regclass_exec:
+            self.routine_unqual_regclass_exec = False
+            self.retroactive_guard_hits += 1
 
     @property
     def spine_on_path(self) -> bool:
         return (self.session_spine if self.local_spine is None
                 else self.local_spine)
 
-    def fork_for_routine(self, *, attr_has_spine: bool) -> "_TxState":
+    def fork_for_routine(
+        self, *, attr_has_spine: bool, attr_shadows_pg_catalog: bool = False
+    ) -> "_TxState":
         child = _TxState()
         child.session_spine = attr_has_spine
         child.saved_session_spine = attr_has_spine
@@ -2555,6 +2755,10 @@ class _TxState:
         child.prepared = self.prepared
         child.guard_schemas = self.guard_schemas
         child.may_active_schemas = self.may_active_schemas
+        child.pg_catalog_shadowed = (
+            self.pg_catalog_shadowed or attr_shadows_pg_catalog
+        )
+        child.regclass_shadowed = self.regclass_shadowed
         return child
 
     def set_path(
@@ -2564,7 +2768,10 @@ class _TxState:
         is_local: bool,
         allow_clear: bool = True,
         schemas: set[str] | None = None,
+        shadows_pg_catalog: bool = False,
     ) -> None:
+        if shadows_pg_catalog:
+            self.mark_pg_catalog_shadowed()
         if schemas:
             self.may_active_schemas.update(
                 s for s in schemas if s and s not in ("$user", "spine")
@@ -2705,15 +2912,62 @@ _SAFE_TRIGGER_ACTION_TOKENS = [
 ]
 
 
+def _defines_or_renames_regclass(stmt: list[tuple[str, str]]) -> bool:
+    """Whether a `CREATE` or `ALTER` statement defines or renames an object
+    (domain, type, table, view, materialized view) to `regclass`, which can
+    shadow `pg_catalog.regclass` (especially in `pg_temp`)."""
+    if len(stmt) < 3:
+        return False
+    if stmt[0] == ("IDENT", "create"):
+        idx = 1
+        if (idx + 1 < len(stmt) and stmt[idx] == ("IDENT", "or")
+                and stmt[idx + 1] == ("IDENT", "replace")):
+            idx += 2
+        while idx < len(stmt) and stmt[idx] in (
+            ("IDENT", "global"), ("IDENT", "local"),
+            ("IDENT", "temp"), ("IDENT", "temporary"),
+            ("IDENT", "unlogged"), ("IDENT", "recursive"),
+        ):
+            idx += 1
+        if (idx + 1 < len(stmt) and stmt[idx] == ("IDENT", "materialized")
+                and stmt[idx + 1] == ("IDENT", "view")):
+            idx += 2
+        elif idx < len(stmt) and stmt[idx] in (
+            ("IDENT", "domain"), ("IDENT", "type"),
+            ("IDENT", "table"), ("IDENT", "view"),
+        ):
+            idx += 1
+        else:
+            return False
+        if (idx + 2 < len(stmt) and stmt[idx] == ("IDENT", "if")
+                and stmt[idx + 1] == ("IDENT", "not")
+                and stmt[idx + 2] == ("IDENT", "exists")):
+            idx += 3
+        parsed = _parse_qualified_name(stmt, idx)
+        return parsed is not None and parsed[1] == "regclass"
+    if stmt[0] == ("IDENT", "alter"):
+        if (len(stmt) >= 6
+                and (stmt[1] in (("IDENT", "domain"), ("IDENT", "type"),
+                                 ("IDENT", "table"), ("IDENT", "view"))
+                     or (stmt[1] == ("IDENT", "materialized")
+                         and stmt[2] == ("IDENT", "view")))):
+            if (stmt[-3] == ("IDENT", "rename")
+                    and stmt[-2] == ("IDENT", "to")
+                    and _is_name(stmt[-1], "regclass")):
+                return True
+    return False
+
+
 def _stmt_search_path_attr_info(
     tokens: list[tuple[str, str]], *, current_spine: bool = False
-) -> tuple[bool, bool, set[str]]:
+) -> tuple[bool, bool, set[str], bool]:
     """Inspect routine options in `tokens` for `SET search_path (=|TO) ...`,
     `SET search_path FROM CURRENT`, and `RESET (search_path|ALL)`. Returns
-    `(sets_spine, resets_search_path, non_spine_schemas)`."""
+    `(sets_spine, resets_search_path, non_spine_schemas, shadows_pg_catalog)`."""
     sets_spine = False
     resets_sp = False
     non_spine_schemas: set[str] = set()
+    shadows_pg_catalog = False
     depth = 0
     n = len(tokens)
     k = 0
@@ -2746,6 +3000,7 @@ def _stmt_search_path_attr_info(
         if (tokens[k] == ("IDENT", "set") and k + 2 < n
                 and _is_name(tokens[k + 1], "search_path")
                 and tokens[k + 2] in (("EQ", "="), ("IDENT", "to"))):
+            ordered: list[str] = []
             j = k + 3
             while j < n:
                 if tokens[j] == ("LPAREN", "("):
@@ -2753,25 +3008,33 @@ def _stmt_search_path_attr_info(
                 if tokens[j][0] == "IDENT" and tokens[j][1] in _ROUTINE_OPT_KEYWORDS:
                     break
                 if tokens[j][0] in ("IDENT", "QIDENT"):
+                    ordered.append(tokens[j][1])
                     if tokens[j][1] == "spine":
                         sets_spine = True
                     elif tokens[j][1] not in ("$user", "default"):
                         non_spine_schemas.add(tokens[j][1])
                 elif tokens[j][0] == "STRING":
+                    str_ord = _search_path_ordered_schemas(tokens[j][1])
+                    ordered.extend(str_ord)
                     if _search_path_includes_spine(tokens[j][1]):
                         sets_spine = True
                     non_spine_schemas.update(
-                        _search_path_all_schemas(tokens[j][1])
+                        s for s in str_ord if s not in ("$user", "spine")
                     )
                 j += 1
+            if _search_path_shadows_pg_catalog(ordered):
+                shadows_pg_catalog = True
             k = j
             continue
         k += 1
-    return sets_spine, resets_sp, non_spine_schemas
+    return sets_spine, resets_sp, non_spine_schemas, shadows_pg_catalog
 
 
 def _is_safe_trigger_action_rhs(
-    rhs: list[tuple[str, str]], var_name: str
+    rhs: list[tuple[str, str]],
+    var_name: str,
+    *,
+    allow_unqualified_builtins: bool = True,
 ) -> bool:
     """Whether `rhs` only builds comma-separated `ENABLE ALWAYS TRIGGER %I`
     clauses (as in migration 0135's `actions` variable)."""
@@ -2790,6 +3053,7 @@ def _is_safe_trigger_action_rhs(
         parsed = _parse_qualified_name(unwrapped, 0)
         if (parsed is not None
                 and parsed[0] in (None, "pg_catalog")
+                and (allow_unqualified_builtins or parsed[0] == "pg_catalog")
                 and parsed[1] == "format"
                 and parsed[2] + 1 < len(unwrapped)
                 and unwrapped[parsed[2]] == ("LPAREN", "(")
@@ -2798,7 +3062,10 @@ def _is_safe_trigger_action_rhs(
                 unwrapped[parsed[2] + 1:-1], ("COMMA", ","))
             if not raw_args:
                 return False
-            fmt_str = _eval_string_expr(raw_args[0])
+            fmt_str = _eval_string_expr(
+                raw_args[0],
+                allow_unqualified_builtins=allow_unqualified_builtins,
+            )
             if fmt_str is None:
                 return False
             if _sql_tokens(fmt_str) != _SAFE_TRIGGER_ACTION_TOKENS:
@@ -2812,24 +3079,32 @@ def _is_safe_trigger_action_rhs(
 
 
 def _collect_block_proven_vars(
-    stmts: list[list[tuple[str, str]]]
-) -> tuple[set[str], set[str]]:
-    """Collect (safe_action_vars, regclass_fields) provably safe for `%s`
-    substitution inside allowlisted `EXECUTE format(...)` calls."""
+    stmts: list[list[tuple[str, str]]],
+) -> tuple[set[str], set[str], set[str], set[str]]:
+    """Collect `(qual_safe_vars, unqual_safe_vars, qual_regclass_fields,
+    unqual_regclass_fields)` provably safe for `%s` substitution inside
+    allowlisted `EXECUTE format(...)` calls."""
     declared_vars: set[str] = set()
-    safe_candidates: dict[str, bool] = {}
-    disqualified: set[str] = set()
-    regclass_fields: set[str] = set()
+    qual_safe_candidates: dict[str, bool] = {}
+    qual_disqualified: set[str] = set()
+    unqual_safe_candidates: dict[str, bool] = {}
+    unqual_disqualified: set[str] = set()
+    qual_regclass_fields: set[str] = set()
+    unqual_regclass_fields: set[str] = set()
     for_rec_counts: dict[str, int] = {}
     disqualified_records: set[str] = set()
     in_declare = False
 
     def record_assign(var: str, rhs: list[tuple[str, str]]) -> None:
         disqualified_records.add(var)
-        if _is_safe_trigger_action_rhs(rhs, var):
-            safe_candidates.setdefault(var, True)
+        if _is_safe_trigger_action_rhs(rhs, var, allow_unqualified_builtins=False):
+            qual_safe_candidates.setdefault(var, True)
         else:
-            disqualified.add(var)
+            qual_disqualified.add(var)
+        if _is_safe_trigger_action_rhs(rhs, var, allow_unqualified_builtins=True):
+            unqual_safe_candidates.setdefault(var, True)
+        else:
+            unqual_disqualified.add(var)
 
     for raw_stmt in stmts:
         if not raw_stmt:
@@ -2841,7 +3116,8 @@ def _collect_block_proven_vars(
             if len(hdr) >= 2 and hdr[0][0] in ("IDENT", "QIDENT") and hdr[1] == ("IDENT", "in"):
                 rec_name = hdr[0][1]
                 for_rec_counts[rec_name] = for_rec_counts.get(rec_name, 0) + 1
-                disqualified.add(rec_name)
+                qual_disqualified.add(rec_name)
+                unqual_disqualified.add(rec_name)
                 if len(hdr) >= 4 and hdr[2] == ("IDENT", "select"):
                     depth = 0
                     from_idx = len(hdr)
@@ -2854,12 +3130,20 @@ def _collect_block_proven_vars(
                             from_idx = k
                             break
                     for item in _split_top_level(hdr[3:from_idx], ("COMMA", ",")):
-                        if (len(item) >= 5
+                        if (len(item) >= 7
+                                and item[-6] == ("CAST", "::")
+                                and _is_name(item[-5], "pg_catalog")
+                                and item[-4] == ("DOT", ".")
+                                and _is_name(item[-3], "regclass")
+                                and item[-2] == ("IDENT", "as")
+                                and item[-1][0] in ("IDENT", "QIDENT")):
+                            qual_regclass_fields.add(f"{rec_name}.{item[-1][1]}")
+                        elif (len(item) >= 5
                                 and item[-4] == ("CAST", "::")
                                 and item[-3] == ("IDENT", "regclass")
                                 and item[-2] == ("IDENT", "as")
                                 and item[-1][0] in ("IDENT", "QIDENT")):
-                            regclass_fields.add(f"{rec_name}.{item[-1][1]}")
+                            unqual_regclass_fields.add(f"{rec_name}.{item[-1][1]}")
         if not stmt:
             continue
         if stmt[0] == ("IDENT", "declare") and len(stmt) >= 2:
@@ -2900,21 +3184,29 @@ def _collect_block_proven_vars(
             elif sdepth == 0 and tok == ("IDENT", "into"):
                 for t in stmt[k + 1:]:
                     if t[0] in ("IDENT", "QIDENT"):
-                        disqualified.add(t[1])
+                        qual_disqualified.add(t[1])
+                        unqual_disqualified.add(t[1])
                         disqualified_records.add(t[1])
                 break
 
-    safe_vars = {
-        v for v, ok in safe_candidates.items()
-        if ok and v in declared_vars and v not in disqualified
+    qual_safe_vars = {
+        v for v, ok in qual_safe_candidates.items()
+        if ok and v in declared_vars and v not in qual_disqualified
+    }
+    unqual_safe_vars = {
+        v for v, ok in unqual_safe_candidates.items()
+        if ok and v in declared_vars and v not in unqual_disqualified
     }
     bad_records = disqualified_records | {
         r for r, c in for_rec_counts.items() if c > 1
     }
-    proven_regclass = {
-        rf for rf in regclass_fields if rf.split(".", 1)[0] not in bad_records
+    proven_qual = {
+        rf for rf in qual_regclass_fields if rf.split(".", 1)[0] not in bad_records
     }
-    return safe_vars, proven_regclass
+    proven_unqual = {
+        rf for rf in unqual_regclass_fields if rf.split(".", 1)[0] not in bad_records
+    }
+    return qual_safe_vars, unqual_safe_vars, proven_qual, proven_unqual
 
 
 def _is_allowlisted_safe_execute(
@@ -2923,20 +3215,20 @@ def _is_allowlisted_safe_execute(
     do_env: dict[str, str],
     safe_vars: set[str],
     regclass_fields: set[str],
+    allow_unqualified_builtins: bool = True,
 ) -> bool:
     """Strict allowlist for dynamic `EXECUTE [pg_catalog.]format(...)` that
-    cannot be resolved statically. Permits ONLY single-statement (no `;`)
-    non-function/non-path DDL (`ALTER TABLE`, `CREATE TRIGGER`,
-    `CREATE POLICY`, `GRANT`, `REVOKE`, `COMMENT ON`) or migration 0109's
-    exact read-only `SELECT 1 FROM %s WHERE %I IS NOT NULL AND NOT
-    spine.is_visible_text(%I)` whose placeholders are `%I`/`%L` (or `%s`
-    strictly bound to a proven-safe variable or `::regclass` field)."""
+    cannot be resolved statically. Permits ONLY the 4 exact closed token
+    sequences used across the real migration corpus (`0034`/`0035`/`0046`,
+    `0047`/`0129`, `0135`, and `0109`). Rejects unqualified `format(...)`
+    whenever `pg_catalog` is shadowed."""
     unwrapped = _unwrap_cast(expr_tokens)
     if not unwrapped:
         return False
     parsed = _parse_qualified_name(unwrapped, 0)
     if (parsed is None
             or parsed[0] not in (None, "pg_catalog")
+            or (not allow_unqualified_builtins and parsed[0] is None)
             or parsed[1] != "format"
             or parsed[2] + 1 >= len(unwrapped)
             or unwrapped[parsed[2]] != ("LPAREN", "(")
@@ -2946,7 +3238,10 @@ def _is_allowlisted_safe_execute(
         unwrapped[parsed[2] + 1:-1], ("COMMA", ","))
     if not raw_args:
         return False
-    fmt_str = _eval_string_expr(raw_args[0], env=do_env)
+    fmt_str = _eval_string_expr(
+        raw_args[0], env=do_env,
+        allow_unqualified_builtins=allow_unqualified_builtins,
+    )
     if fmt_str is None:
         return False
     fmt_tokens = _sql_tokens(fmt_str)
@@ -2991,14 +3286,16 @@ def _is_allowlisted_safe_execute(
 
 def _extract_routine_details(
     stmt: list[tuple[str, str]], *, current_spine: bool = False
-) -> tuple[bool, bool, bool, bool, set[str], str | None, int | None, int | None]:
+) -> tuple[bool, bool, bool, bool, bool, set[str], str | None, int | None, int | None]:
     """Inspect a `CREATE [OR REPLACE] FUNCTION|PROCEDURE` statement and return
     `(is_plpgsql, is_unsafe_language, has_set_sp_attr, attr_has_spine,
-    attr_schemas, as_body_sql, open_atomic_idx, return_expr_idx)`."""
+    attr_shadows_pg_catalog, attr_schemas, as_body_sql, open_atomic_idx,
+    return_expr_idx)`."""
     lang: str | None = None
     is_two_string_as = False
     has_set_sp_attr = False
     attr_has_spine = False
+    attr_shadows_pg_catalog = False
     attr_schemas: set[str] = set()
     as_body_sql: str | None = None
     open_atomic_idx: int | None = None
@@ -3037,6 +3334,7 @@ def _extract_routine_details(
                 and _is_name(stmt[k + 1], "search_path")
                 and stmt[k + 2] in (("EQ", "="), ("IDENT", "to"))):
             has_set_sp_attr = True
+            ordered: list[str] = []
             j = k + 3
             while j < n:
                 if stmt[j] == ("LPAREN", "("):
@@ -3044,15 +3342,22 @@ def _extract_routine_details(
                 if stmt[j][0] == "IDENT" and stmt[j][1] in _ROUTINE_OPT_KEYWORDS:
                     break
                 if stmt[j][0] in ("IDENT", "QIDENT"):
+                    ordered.append(stmt[j][1])
                     if stmt[j][1] == "spine":
                         attr_has_spine = True
                     elif stmt[j][1] not in ("$user", "default"):
                         attr_schemas.add(stmt[j][1])
                 elif stmt[j][0] == "STRING":
+                    str_ord = _search_path_ordered_schemas(stmt[j][1])
+                    ordered.extend(str_ord)
                     if _search_path_includes_spine(stmt[j][1]):
                         attr_has_spine = True
-                    attr_schemas.update(_search_path_all_schemas(stmt[j][1]))
+                    attr_schemas.update(
+                        s for s in str_ord if s not in ("$user", "spine")
+                    )
                 j += 1
+            if _search_path_shadows_pg_catalog(ordered):
+                attr_shadows_pg_catalog = True
             k = j
             continue
         if (tok == ("IDENT", "as") and k + 1 < n and stmt[k + 1][0] == "STRING"
@@ -3079,7 +3384,8 @@ def _extract_routine_details(
         is_two_string_as or (lang is not None and lang not in ("sql", "plpgsql"))
     )
     return (is_plpgsql, is_unsafe_language, has_set_sp_attr, attr_has_spine,
-            attr_schemas, as_body_sql, open_atomic_idx, return_expr_idx)
+            attr_shadows_pg_catalog, attr_schemas, as_body_sql,
+            open_atomic_idx, return_expr_idx)
 
 
 def _scan_dynamic_execute(
@@ -3087,8 +3393,11 @@ def _scan_dynamic_execute(
     state: _TxState,
     *,
     do_env: dict[str, str],
-    safe_vars: set[str],
-    regclass_fields: set[str],
+    qual_safe_vars: set[str],
+    unqual_safe_vars: set[str],
+    qual_regclass_fields: set[str],
+    unqual_regclass_fields: set[str],
+    in_routine: bool = False,
     allow_clear: bool,
     depth: int,
 ) -> int:
@@ -3096,6 +3405,15 @@ def _scan_dynamic_execute(
     clause. Fails closed unconditionally (`count += 1` and `session_spine =
     True`) whenever dynamic SQL cannot be resolved statically, except for
     explicitly allowlisted single-statement `format(...)` patterns."""
+    allow_unqual = not state.pg_catalog_shadowed
+    safe_vars = (
+        qual_safe_vars if state.pg_catalog_shadowed else unqual_safe_vars
+    )
+    regclass_fields = (
+        qual_regclass_fields
+        if (state.regclass_shadowed or state.pg_catalog_shadowed)
+        else (qual_regclass_fields | unqual_regclass_fields)
+    )
     end_expr = len(stmt_tail)
     using_idx: int | None = None
     using_end = len(stmt_tail)
@@ -3112,25 +3430,34 @@ def _scan_dynamic_execute(
                 using_idx = k + 1
             elif using_idx is not None and using_end == len(stmt_tail):
                 using_end = k
-    for has_spine, is_local, _, schemas in _extract_set_config_calls(
-        stmt_tail, env=do_env
+    for has_spine, is_local, _, schemas, shadows in _extract_set_config_calls(
+        stmt_tail, env=do_env, allow_unqualified_builtins=allow_unqual
     ):
         state.set_path(
             has_spine, is_local=is_local, allow_clear=False,
-            schemas=schemas,
+            schemas=schemas, shadows_pg_catalog=shadows,
         )
     using_args: list[list[tuple[str, str]]] = []
     if using_idx is not None:
         raw_using = _split_top_level(stmt_tail[using_idx:using_end], ("COMMA", ","))
         for ua in raw_using:
-            sv = _eval_string_expr(ua, env=do_env)
+            sv = _eval_string_expr(
+                ua, env=do_env, allow_unqualified_builtins=allow_unqual
+            )
             if sv is not None:
                 using_args.append([("STRING", sv)])
             else:
                 using_args.append(ua)
     expr_tokens = stmt_tail[:end_expr]
-    dyn_sql = _eval_string_expr(expr_tokens, env=do_env)
+    dyn_sql = _eval_string_expr(
+        expr_tokens, env=do_env, allow_unqualified_builtins=allow_unqual
+    )
     if dyn_sql is not None:
+        if in_routine and allow_unqual:
+            if _eval_string_expr(
+                expr_tokens, env=do_env, allow_unqualified_builtins=False
+            ) is None:
+                state.routine_unqual_exec = True
         dyn_tokens = _subst_dollar_params(_sql_tokens(dyn_sql), using_args)
         return _scan_token_stmts(
             _split_statements(dyn_tokens), state,
@@ -3139,7 +3466,21 @@ def _scan_dynamic_execute(
     if _is_allowlisted_safe_execute(
         expr_tokens, do_env=do_env,
         safe_vars=safe_vars, regclass_fields=regclass_fields,
+        allow_unqualified_builtins=allow_unqual,
     ):
+        if in_routine:
+            if not _is_allowlisted_safe_execute(
+                expr_tokens, do_env=do_env,
+                safe_vars=qual_safe_vars, regclass_fields=qual_regclass_fields,
+                allow_unqualified_builtins=False,
+            ):
+                state.routine_unqual_exec = True
+            if not _is_allowlisted_safe_execute(
+                expr_tokens, do_env=do_env,
+                safe_vars=safe_vars, regclass_fields=qual_regclass_fields,
+                allow_unqualified_builtins=allow_unqual,
+            ):
+                state.routine_unqual_regclass_exec = True
         return 0
     # Unconditional fail-closed on unresolved dynamic EXECUTE
     state.set_path(True, is_local=False)
@@ -3167,18 +3508,28 @@ def _scan_token_stmts(
     seen_body = False
     do_env: dict[str, str] = {}
     atomic_states: list[tuple[_TxState, bool, list[bool]]] = []
-    safe_vars, regclass_fields = (
-        _collect_block_proven_vars(stmts) if in_do else (set(), set())
+    qual_safe_vars, unqual_safe_vars, qual_regclass_fields, unqual_regclass_fields = (
+        _collect_block_proven_vars(stmts)
+        if in_do else (set(), set(), set(), set())
     )
     for stmt in stmts:
         if not stmt:
             continue
+        allow_unqual = not state.pg_catalog_shadowed
         if atomic_states:
             if stmt[0] == ("IDENT", "end"):
                 body_state, is_pinned, unqual_flag = atomic_states.pop()
-                sets_spine, _, attr_schemas = _stmt_search_path_attr_info(
+                sets_spine, _, attr_schemas, shadows = _stmt_search_path_attr_info(
                     stmt[1:], current_spine=state.spine_on_path
                 )
+                if body_state.routine_unqual_exec:
+                    state.routine_unqual_exec = True
+                if body_state.routine_unqual_regclass_exec:
+                    state.routine_unqual_regclass_exec = True
+                if body_state.regclass_shadowed:
+                    state.mark_regclass_shadowed()
+                if shadows:
+                    state.mark_pg_catalog_shadowed()
                 if attr_schemas:
                     state.may_active_schemas.update(attr_schemas)
                 if unqual_flag[0] and sets_spine:
@@ -3209,12 +3560,12 @@ def _scan_token_stmts(
                 seen_body = True
             cond_depth += opened_cond
             for hdr in headers:
-                for has_spine, is_local, _, schemas in _extract_set_config_calls(
-                    hdr, env=do_env
+                for has_spine, is_local, _, schemas, shadows in _extract_set_config_calls(
+                    hdr, env=do_env, allow_unqualified_builtins=allow_unqual
                 ):
                     state.set_path(
                         has_spine, is_local=is_local, allow_clear=False,
-                        schemas=schemas,
+                        schemas=schemas, shadows_pg_catalog=shadows,
                     )
                 hdepth = 0
                 for k in range(len(hdr) - 1):
@@ -3227,8 +3578,11 @@ def _scan_token_stmts(
                         count += _scan_dynamic_execute(
                             hdr[k + 2:], state,
                             do_env=do_env,
-                            safe_vars=safe_vars,
-                            regclass_fields=regclass_fields,
+                            qual_safe_vars=qual_safe_vars,
+                            unqual_safe_vars=unqual_safe_vars,
+                            qual_regclass_fields=qual_regclass_fields,
+                            unqual_regclass_fields=unqual_regclass_fields,
+                            in_routine=in_routine,
                             allow_clear=False, depth=depth,
                         )
                         break
@@ -3251,16 +3605,19 @@ def _scan_token_stmts(
                         for k in range(1, len(decl_stmt)):
                             if decl_stmt[k] in (("ASSIGN", ":="), ("EQ", "="),
                                                 ("IDENT", "default")):
-                                val = _eval_string_expr(decl_stmt[k + 1:], env=do_env)
+                                val = _eval_string_expr(
+                                    decl_stmt[k + 1:], env=do_env,
+                                    allow_unqualified_builtins=allow_unqual,
+                                )
                                 if val is not None:
                                     do_env[var_name] = val
                                 break
-                for has_spine, is_local, _, schemas in _extract_set_config_calls(
-                    stmt, env=do_env
+                for has_spine, is_local, _, schemas, shadows in _extract_set_config_calls(
+                    stmt, env=do_env, allow_unqualified_builtins=allow_unqual
                 ):
                     state.set_path(
                         has_spine, is_local=is_local, allow_clear=False,
-                        schemas=schemas,
+                        schemas=schemas, shadows_pg_catalog=shadows,
                     )
                 continue
             if in_declare and stmt[0][0] in ("IDENT", "QIDENT"):
@@ -3271,16 +3628,19 @@ def _scan_token_stmts(
                     for k in range(1, len(stmt)):
                         if stmt[k] in (("ASSIGN", ":="), ("EQ", "="),
                                        ("IDENT", "default")):
-                            val = _eval_string_expr(stmt[k + 1:], env=do_env)
+                            val = _eval_string_expr(
+                                stmt[k + 1:], env=do_env,
+                                allow_unqualified_builtins=allow_unqual,
+                            )
                             if val is not None:
                                 do_env[var_name] = val
                             break
-                for has_spine, is_local, _, schemas in _extract_set_config_calls(
-                    stmt, env=do_env
+                for has_spine, is_local, _, schemas, shadows in _extract_set_config_calls(
+                    stmt, env=do_env, allow_unqualified_builtins=allow_unqual
                 ):
                     state.set_path(
                         has_spine, is_local=is_local, allow_clear=False,
-                        schemas=schemas,
+                        schemas=schemas, shadows_pg_catalog=shadows,
                     )
                 continue
             if (len(stmt) >= 3 and stmt[0][0] in ("IDENT", "QIDENT")
@@ -3289,7 +3649,10 @@ def _scan_token_stmts(
                 if cond_depth > 0:
                     do_env.pop(var_name, None)
                 else:
-                    val = _eval_string_expr(stmt[2:], env=do_env)
+                    val = _eval_string_expr(
+                        stmt[2:], env=do_env,
+                        allow_unqualified_builtins=allow_unqual,
+                    )
                     if val is not None:
                         do_env[var_name] = val
                     else:
@@ -3321,7 +3684,10 @@ def _scan_token_stmts(
                         if cond_depth > 0 or has_multi:
                             do_env.pop(var_name, None)
                         else:
-                            val = _eval_string_expr(stmt[1:into_idx], env=do_env)
+                            val = _eval_string_expr(
+                                stmt[1:into_idx], env=do_env,
+                                allow_unqualified_builtins=allow_unqual,
+                            )
                             if val is not None:
                                 do_env[var_name] = val
                             else:
@@ -3355,10 +3721,12 @@ def _scan_token_stmts(
                     state.release(stmt[r_idx][1])
                 continue
             if first == ("IDENT", "declare"):
-                for has_spine, is_local, _, schemas in _extract_set_config_calls(stmt):
+                for has_spine, is_local, _, schemas, shadows in _extract_set_config_calls(
+                    stmt, allow_unqualified_builtins=allow_unqual
+                ):
                     state.set_path(
                         has_spine, is_local=is_local, allow_clear=False,
-                        schemas=schemas,
+                        schemas=schemas, shadows_pg_catalog=shadows,
                     )
                 continue
             if first == ("IDENT", "deallocate"):
@@ -3418,12 +3786,13 @@ def _scan_token_stmts(
                     in_do=False, allow_clear=False, depth=depth + 1,
                 )
                 continue
-            for has_spine, is_local, _, schemas in _extract_set_config_calls(
-                stmt, env=do_env if in_do else None
+            for has_spine, is_local, _, schemas, shadows in _extract_set_config_calls(
+                stmt, env=do_env if in_do else None,
+                allow_unqualified_builtins=allow_unqual,
             ):
                 state.set_path(
                     has_spine, is_local=is_local, allow_clear=False,
-                    schemas=schemas,
+                    schemas=schemas, shadows_pg_catalog=shadows,
                 )
             continue
 
@@ -3477,6 +3846,7 @@ def _scan_token_stmts(
                     and stmt[idx + 1] in (("EQ", "="), ("IDENT", "to"))):
                 rhs = stmt[idx + 2:]
                 schemas: set[str] = set()
+                ordered: list[str] = []
                 if rhs == [("IDENT", "default")]:
                     has_spine = False
                     schemas.add("public")
@@ -3488,23 +3858,35 @@ def _scan_token_stmts(
                         for tok in rhs
                     )
                     for tok in rhs:
-                        if tok[0] in ("IDENT", "QIDENT") and tok[1] not in ("$user", "spine"):
-                            schemas.add(tok[1])
+                        if tok[0] in ("IDENT", "QIDENT"):
+                            ordered.append(tok[1])
+                            if tok[1] not in ("$user", "spine"):
+                                schemas.add(tok[1])
                         elif tok[0] == "STRING":
-                            schemas.update(_search_path_all_schemas(tok[1]))
+                            str_ord = _search_path_ordered_schemas(tok[1])
+                            ordered.extend(str_ord)
+                            schemas.update(
+                                s for s in str_ord if s not in ("$user", "spine")
+                            )
                 state.set_path(
                     has_spine, is_local=is_local, allow_clear=can_clear,
                     schemas=schemas,
+                    shadows_pg_catalog=_search_path_shadows_pg_catalog(ordered),
                 )
                 continue
             if idx + 1 < len(stmt) and stmt[idx] == ("IDENT", "schema"):
                 target = stmt[idx + 1]
                 schemas = set()
+                ordered = []
                 if target[0] == "STRING":
                     has_spine = _search_path_includes_spine(target[1])
-                    schemas.update(_search_path_all_schemas(target[1]))
+                    ordered = _search_path_ordered_schemas(target[1])
+                    schemas.update(
+                        s for s in ordered if s not in ("$user", "spine")
+                    )
                 elif target[0] in ("IDENT", "QIDENT"):
                     has_spine = target[1] == "spine"
+                    ordered = [target[1]]
                     if target[1] not in ("$user", "spine"):
                         schemas.add(target[1])
                 else:
@@ -3512,6 +3894,7 @@ def _scan_token_stmts(
                 state.set_path(
                     has_spine, is_local=is_local, allow_clear=can_clear,
                     schemas=schemas,
+                    shadows_pg_catalog=_search_path_shadows_pg_catalog(ordered),
                 )
                 continue
 
@@ -3544,8 +3927,11 @@ def _scan_token_stmts(
             count += _scan_dynamic_execute(
                 stmt[1:], state,
                 do_env=do_env,
-                safe_vars=safe_vars,
-                regclass_fields=regclass_fields,
+                qual_safe_vars=qual_safe_vars,
+                unqual_safe_vars=unqual_safe_vars,
+                qual_regclass_fields=qual_regclass_fields,
+                unqual_regclass_fields=unqual_regclass_fields,
+                in_routine=in_routine,
                 allow_clear=can_clear, depth=depth,
             )
             continue
@@ -3561,21 +3947,27 @@ def _scan_token_stmts(
                     count += _scan_dynamic_execute(
                         stmt[for_idx + 2:], state,
                         do_env=do_env,
-                        safe_vars=safe_vars,
-                        regclass_fields=regclass_fields,
+                        qual_safe_vars=qual_safe_vars,
+                        unqual_safe_vars=unqual_safe_vars,
+                        qual_regclass_fields=qual_regclass_fields,
+                        unqual_regclass_fields=unqual_regclass_fields,
+                        in_routine=in_routine,
                         allow_clear=False, depth=depth,
                     )
                 else:
-                    for has_spine, is_local, _, schemas in _extract_set_config_calls(
-                        stmt[for_idx + 1:], env=do_env
+                    for has_spine, is_local, _, schemas, shadows in _extract_set_config_calls(
+                        stmt[for_idx + 1:], env=do_env,
+                        allow_unqualified_builtins=allow_unqual,
                     ):
                         state.set_path(
                             has_spine, is_local=is_local, allow_clear=False,
-                            schemas=schemas,
+                            schemas=schemas, shadows_pg_catalog=shadows,
                         )
             continue
 
         if first == ("IDENT", "create"):
+            if _defines_or_renames_regclass(stmt):
+                state.mark_regclass_shadowed()
             is_routine_create = (
                 (len(stmt) > 3 and stmt[1] == ("IDENT", "or")
                  and stmt[2] == ("IDENT", "replace")
@@ -3613,17 +4005,18 @@ def _scan_token_stmts(
                                 if atomic_unqual_flag is not None:
                                     atomic_unqual_flag[0] = True
             if is_routine_create:
-                for has_spine, _, _, schemas in _extract_set_config_calls(
-                    stmt, env=do_env if in_do else None
+                for has_spine, _, _, schemas, shadows in _extract_set_config_calls(
+                    stmt, env=do_env if in_do else None,
+                    allow_unqualified_builtins=allow_unqual,
                 ):
-                    if has_spine:
+                    if has_spine or shadows:
                         state.set_path(
-                            True, is_local=False, allow_clear=False,
-                            schemas=schemas,
+                            has_spine, is_local=False, allow_clear=False,
+                            schemas=schemas, shadows_pg_catalog=shadows,
                         )
                 (is_plpgsql, is_unsafe_language, has_set_sp_attr,
-                 attr_has_spine, attr_schemas, as_body_sql,
-                 open_atomic_idx, return_expr_idx) = (
+                 attr_has_spine, attr_shadows_pg_catalog, attr_schemas,
+                 as_body_sql, open_atomic_idx, return_expr_idx) = (
                     _extract_routine_details(stmt, current_spine=spine_on_path)
                 )
                 if attr_schemas:
@@ -3633,7 +4026,10 @@ def _scan_token_stmts(
                     count += 1
                     continue
                 body_state = (
-                    state.fork_for_routine(attr_has_spine=attr_has_spine)
+                    state.fork_for_routine(
+                        attr_has_spine=attr_has_spine,
+                        attr_shadows_pg_catalog=attr_shadows_pg_catalog,
+                    )
                     if has_set_sp_attr else state
                 )
                 if as_body_sql is not None:
@@ -3646,6 +4042,12 @@ def _scan_token_stmts(
                     )
                     if body_state.routine_unqual_guard:
                         state.routine_unqual_guard = True
+                    if body_state.routine_unqual_exec:
+                        state.routine_unqual_exec = True
+                    if body_state.routine_unqual_regclass_exec:
+                        state.routine_unqual_regclass_exec = True
+                    if body_state.regclass_shadowed:
+                        state.mark_regclass_shadowed()
                 elif open_atomic_idx is not None:
                     unqual_flag = [False]
                     atomic_states.append(
@@ -3662,12 +4064,13 @@ def _scan_token_stmts(
                             depth=depth + 1,
                         )
                 elif return_expr_idx is not None:
-                    for has_spine, is_local, _, schemas in _extract_set_config_calls(
-                        stmt[return_expr_idx:]
+                    for has_spine, is_local, _, schemas, shadows in _extract_set_config_calls(
+                        stmt[return_expr_idx:],
+                        allow_unqualified_builtins=not body_state.pg_catalog_shadowed,
                     ):
                         body_state.set_path(
                             has_spine, is_local=is_local, allow_clear=False,
-                            schemas=schemas,
+                            schemas=schemas, shadows_pg_catalog=shadows,
                         )
             else:
                 as_query = _extract_create_as_query(stmt)
@@ -3678,28 +4081,32 @@ def _scan_token_stmts(
                             in_do=False, allow_clear=can_clear, depth=depth + 1,
                         )
                     else:
-                        for has_spine, is_local, can_clear_q, schemas in (
+                        for has_spine, is_local, can_clear_q, schemas, shadows in (
                             _extract_set_config_calls(
-                                as_query, env=do_env if in_do else None
+                                as_query, env=do_env if in_do else None,
+                                allow_unqualified_builtins=allow_unqual,
                             )
                         ):
                             state.set_path(
                                 has_spine, is_local=is_local,
                                 allow_clear=can_clear and can_clear_q,
-                                schemas=schemas,
+                                schemas=schemas, shadows_pg_catalog=shadows,
                             )
                 else:
-                    for has_spine, _, _, schemas in _extract_set_config_calls(
-                        stmt, env=do_env if in_do else None
+                    for has_spine, _, _, schemas, shadows in _extract_set_config_calls(
+                        stmt, env=do_env if in_do else None,
+                        allow_unqualified_builtins=allow_unqual,
                     ):
-                        if has_spine:
+                        if has_spine or shadows:
                             state.set_path(
-                                True, is_local=False, allow_clear=False,
-                                schemas=schemas,
+                                has_spine, is_local=False, allow_clear=False,
+                                schemas=schemas, shadows_pg_catalog=shadows,
                             )
             continue
 
         if first == ("IDENT", "alter"):
+            if _defines_or_renames_regclass(stmt):
+                state.mark_regclass_shadowed()
             if (len(stmt) > 3
                     and stmt[1] in (("IDENT", "function"),
                                     ("IDENT", "procedure"),
@@ -3741,11 +4148,13 @@ def _scan_token_stmts(
                         elif stmt[idx + 2][0] in ("IDENT", "QIDENT"):
                             state.guard_schemas.add(stmt[idx + 2][1])
                     else:
-                        sets_spine, resets_sp, attr_schemas = (
+                        sets_spine, resets_sp, attr_schemas, shadows = (
                             _stmt_search_path_attr_info(
                                 stmt[idx:], current_spine=spine_on_path
                             )
                         )
+                        if shadows:
+                            state.mark_pg_catalog_shadowed()
                         if attr_schemas:
                             state.may_active_schemas.update(attr_schemas)
                             if state.routine_unqual_guard:
@@ -3770,23 +4179,25 @@ def _scan_token_stmts(
                     else:
                         state.guard_schemas.add(new_schema)
             else:
-                for has_spine, _, _, schemas in _extract_set_config_calls(
-                    stmt, env=do_env if in_do else None
+                for has_spine, _, _, schemas, shadows in _extract_set_config_calls(
+                    stmt, env=do_env if in_do else None,
+                    allow_unqualified_builtins=allow_unqual,
                 ):
-                    if has_spine:
+                    if has_spine or shadows:
                         state.set_path(
-                            True, is_local=False, allow_clear=False,
-                            schemas=schemas,
+                            has_spine, is_local=False, allow_clear=False,
+                            schemas=schemas, shadows_pg_catalog=shadows,
                         )
             continue
 
-        for has_spine, is_local, can_clear_q, schemas in _extract_set_config_calls(
-            stmt, env=do_env if in_do else None
+        for has_spine, is_local, can_clear_q, schemas, shadows in _extract_set_config_calls(
+            stmt, env=do_env if in_do else None,
+            allow_unqualified_builtins=allow_unqual,
         ):
             state.set_path(
                 has_spine, is_local=is_local,
                 allow_clear=can_clear and can_clear_q,
-                schemas=schemas,
+                schemas=schemas, shadows_pg_catalog=shadows,
             )
 
     return count
@@ -4669,6 +5080,59 @@ class TheRestatedGuard(unittest.TestCase):
             ("v2_r1_f3_language_c_two_string_as_fails_closed",
              "CREATE FUNCTION pg_temp.v2_c() RETURNS void "
              "LANGUAGE c AS '$libdir/example', 'sym';"),
+            # PR #2194 pre-R2 pg_catalog / pg_temp.regclass shadowing witnesses (S1..S4)
+            ("v2_r2_s1a_pg_temp_regclass_domain_without_set_search_path",
+             "CREATE DOMAIN pg_temp.regclass AS text; "
+             "DO $$ DECLARE r record; BEGIN "
+             "FOR r IN SELECT 'pg_class'::regclass AS rel LOOP "
+             "EXECUTE format('SELECT 1 FROM %s WHERE %I IS NOT NULL "
+             "AND NOT spine.is_visible_text(%I)', r.rel, 'c', 'c'); "
+             "END LOOP; END $$;"),
+            ("v2_r2_s1b_pg_temp_regclass_domain_with_set_search_path",
+             "CREATE DOMAIN pg_temp.regclass AS text; "
+             "SET search_path = pg_temp, pg_catalog; "
+             "DO $$ DECLARE r record; BEGIN "
+             "FOR r IN SELECT 'pg_class'::regclass AS rel LOOP "
+             "EXECUTE format('SELECT 1 FROM %s WHERE %I IS NOT NULL "
+             "AND NOT spine.is_visible_text(%I)', r.rel, 'c', 'c'); "
+             "END LOOP; END $$;"),
+            ("v2_r2_s2_pg_temp_format_shadowing_static_execute",
+             "CREATE FUNCTION pg_temp.format(text) RETURNS text LANGUAGE sql AS "
+             "$$ SELECT 'SELECT 1' $$; "
+             "SET search_path = pg_temp, pg_catalog; "
+             "DO $$ BEGIN EXECUTE format('SELECT 1'); END $$;"),
+            ("v2_r2_s3_pg_temp_format_shadowing_allowlisted_alter_table",
+             "CREATE FUNCTION pg_temp.format(text, text, text) RETURNS text LANGUAGE sql AS "
+             "$$ SELECT 'SELECT 1' $$; "
+             "SET search_path = pg_temp, pg_catalog; "
+             "DO $$ DECLARE t record; BEGIN "
+             "EXECUTE format('ALTER TABLE spine.%I ENABLE ALWAYS TRIGGER %I', t.tbl, t.trg); "
+             "END $$;"),
+            ("v2_r2_s4_pg_temp_concat_shadowing_static_execute",
+             "CREATE FUNCTION pg_temp.concat(text, text) RETURNS text LANGUAGE sql AS "
+             "$$ SELECT 'SELECT 1' $$; "
+             "SET search_path = pg_temp, pg_catalog; "
+             "DO $$ BEGIN EXECUTE concat('SELECT ', '1'); END $$;"),
+            ("v2_r2_s5_mid_do_set_search_path_shadows_actions_var",
+             "DO $$ DECLARE actions text := ''; BEGIN "
+             "SET search_path = pg_temp, pg_catalog; "
+             "actions := format('ENABLE ALWAYS TRIGGER %I', 't'); "
+             "EXECUTE pg_catalog.format('ALTER TABLE %I.%I %s', 'spine', 'x', actions); "
+             "END $$;"),
+            ("v2_r2_s6_retroactive_alter_function_set_search_path_shadows_format",
+             "CREATE FUNCTION pg_temp.h() RETURNS void LANGUAGE plpgsql AS $$ "
+             "DECLARE t record; BEGIN "
+             "EXECUTE format('ALTER TABLE spine.%I ENABLE ALWAYS TRIGGER %I', t.tbl, t.trg); "
+             "END $$; "
+             "ALTER FUNCTION pg_temp.h() SET search_path = pg_temp, pg_catalog;"),
+            ("v2_r2_s7_retroactive_create_domain_regclass_after_function",
+             "CREATE FUNCTION pg_temp.h() RETURNS void LANGUAGE plpgsql AS $$ "
+             "DECLARE r record; BEGIN "
+             "FOR r IN SELECT 'pg_class'::regclass AS rel LOOP "
+             "EXECUTE format('SELECT 1 FROM %s WHERE %I IS NOT NULL "
+             "AND NOT spine.is_visible_text(%I)', r.rel, 'c', 'c'); "
+             "END LOOP; END $$; "
+             "CREATE DOMAIN pg_temp.regclass AS text;"),
         ]
         for label, sql in positives:
             with self.subTest(case=label):
@@ -5082,6 +5546,18 @@ class TheRestatedGuard(unittest.TestCase):
              "LANGUAGE internal STRICT AS 'set_config_by_name';\n"
              "SELECT pg_temp.v2_sc('search_path', 'spine', false);\n"
              "CREATE OR REPLACE FUNCTION eh_episode_guard()" + body),
+            ("v2_r2_s1_pg_temp_regclass_shadowing",
+             "CREATE DOMAIN pg_temp.regclass AS text;\n"
+             "DO $$ DECLARE r record; BEGIN "
+             "FOR r IN SELECT 'pg_class'::regclass AS rel LOOP "
+             "EXECUTE format('SELECT 1 FROM %s WHERE %I IS NOT NULL "
+             "AND NOT spine.is_visible_text(%I)', r.rel, 'c', 'c'); "
+             "END LOOP; END $$;\n"),
+            ("v2_r2_s2_s3_s4_pg_temp_format_concat_shadowing",
+             "SET search_path = pg_temp, pg_catalog;\n"
+             "DO $$ DECLARE t record; BEGIN "
+             "EXECUTE format('ALTER TABLE spine.%I ENABLE ALWAYS TRIGGER %I', t.tbl, t.trg); "
+             "END $$;\n"),
         ]
         for label, sql in attacks:
             with self.subTest(attack=label):
