@@ -1011,12 +1011,66 @@ const TRACKED_HOOK_NAMES = new Set([
 function collectGlobalAliases(rootNodes, symbolAt, checker) {
   const globalSyms = new Set()
   const navigatorSyms = new Set()
+  const globalContainerSyms = new Set()
+  const navigatorContainerSyms = new Set()
 
-  function isGlobalExpr(node) {
+  function returnMatches(fnNode, pred, seen) {
+    if (!fnNode || !fnNode.body) return false
+    if (!ts.isBlock(fnNode.body)) return pred(fnNode.body, seen)
+    let found = false
+    function scanBody(n) {
+      if (found || !n || (n !== fnNode.body && ts.isFunctionLike(n))) return
+      if (ts.isReturnStatement(n) && n.expression) {
+        if (pred(n.expression, seen)) found = true
+        return
+      }
+      ts.forEachChild(n, scanBody)
+    }
+    scanBody(fnNode.body)
+    return found
+  }
+
+  function containerHas(expr, pred, containerSet, seen) {
+    expr = unwrapExpr(expr)
+    if (!expr) return false
+    if (ts.isObjectLiteralExpression(expr)) {
+      for (const prop of expr.properties) {
+        if (ts.isPropertyAssignment(prop) && pred(prop.initializer, seen)) return true
+        if (ts.isShorthandPropertyAssignment(prop)) {
+          const sym = checker.getShorthandAssignmentValueSymbol(prop)
+          if (sym && ((pred === isGlobalExpr && globalSyms.has(sym))
+              || (pred === isNavigatorExpr && navigatorSyms.has(sym)))) return true
+          if (pred(prop.name, seen)) return true
+        }
+        if (ts.isSpreadAssignment(prop)) {
+          const rSym = rootIdentifierSymbol(prop.expression, symbolAt)
+          if (rSym && containerSet.has(rSym)) return true
+          if (containerHas(prop.expression, pred, containerSet, seen)) return true
+        }
+      }
+    } else if (ts.isArrayLiteralExpression(expr)) {
+      for (const el of expr.elements) {
+        const inner = ts.isSpreadElement(el) ? el.expression : el
+        if (pred(inner, seen)) return true
+        if (containerHas(inner, pred, containerSet, seen)) return true
+      }
+    }
+    return false
+  }
+
+  function isGlobalExpr(node, seen = new Set()) {
     node = unwrapExpr(node)
     if (!node) return false
-    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.CommaToken) {
-      return isGlobalExpr(node.right)
+    if (ts.isBinaryExpression(node)) {
+      const op = node.operatorToken.kind
+      if (op === ts.SyntaxKind.CommaToken) return isGlobalExpr(node.right, seen)
+      if (op === ts.SyntaxKind.BarBarToken || op === ts.SyntaxKind.AmpersandAmpersandToken
+          || op === ts.SyntaxKind.QuestionQuestionToken) {
+        return isGlobalExpr(node.left, seen) || isGlobalExpr(node.right, seen)
+      }
+    }
+    if (ts.isConditionalExpression(node)) {
+      return isGlobalExpr(node.whenTrue, seen) || isGlobalExpr(node.whenFalse, seen)
     }
     if (ts.isIdentifier(node)) {
       const sym = symbolAt(node)
@@ -1027,16 +1081,47 @@ function collectGlobalAliases(rootNodes, symbolAt, checker) {
     if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) {
       const prop = ts.isPropertyAccessExpression(node)
         ? node.name.text : staticStringValue(node.argumentExpression)
-      if (prop && GLOBAL_CHAIN_PROPS.has(prop) && isGlobalExpr(node.expression)) return true
+      if (prop && GLOBAL_CHAIN_PROPS.has(prop) && isGlobalExpr(node.expression, seen)) return true
+      const base = unwrapExpr(node.expression)
+      if (base && (ts.isArrayLiteralExpression(base) || ts.isObjectLiteralExpression(base))) {
+        if (containerHas(base, isGlobalExpr, globalContainerSyms, seen)) return true
+      }
+      const rootSym = rootIdentifierSymbol(base, symbolAt)
+      if (rootSym && globalContainerSyms.has(rootSym)) return true
+    }
+    if (ts.isCallExpression(node)) {
+      const callee = unwrapExpr(node.expression)
+      if (callee && (ts.isArrowFunction(callee) || ts.isFunctionExpression(callee))) {
+        return returnMatches(callee, isGlobalExpr, seen)
+      }
+      if (callee && ts.isIdentifier(callee)) {
+        const cSym = symbolAt(callee)
+        if (cSym && !seen.has(cSym)) {
+          seen.add(cSym)
+          for (const decl of cSym.declarations ?? []) {
+            const fn = ts.isFunctionDeclaration(decl) ? decl
+              : (ts.isVariableDeclaration(decl) && decl.initializer ? unwrapExpr(decl.initializer) : null)
+            if (fn && ts.isFunctionLike(fn) && returnMatches(fn, isGlobalExpr, seen)) return true
+          }
+        }
+      }
     }
     return false
   }
 
-  function isNavigatorExpr(node) {
+  function isNavigatorExpr(node, seen = new Set()) {
     node = unwrapExpr(node)
     if (!node) return false
-    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.CommaToken) {
-      return isNavigatorExpr(node.right)
+    if (ts.isBinaryExpression(node)) {
+      const op = node.operatorToken.kind
+      if (op === ts.SyntaxKind.CommaToken) return isNavigatorExpr(node.right, seen)
+      if (op === ts.SyntaxKind.BarBarToken || op === ts.SyntaxKind.AmpersandAmpersandToken
+          || op === ts.SyntaxKind.QuestionQuestionToken) {
+        return isNavigatorExpr(node.left, seen) || isNavigatorExpr(node.right, seen)
+      }
+    }
+    if (ts.isConditionalExpression(node)) {
+      return isNavigatorExpr(node.whenTrue, seen) || isNavigatorExpr(node.whenFalse, seen)
     }
     if (ts.isIdentifier(node)) {
       const sym = symbolAt(node)
@@ -1046,7 +1131,30 @@ function collectGlobalAliases(rootNodes, symbolAt, checker) {
     if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) {
       const prop = ts.isPropertyAccessExpression(node)
         ? node.name.text : staticStringValue(node.argumentExpression)
-      if (prop === 'navigator' && isGlobalExpr(node.expression)) return true
+      if (prop === 'navigator' && isGlobalExpr(node.expression, seen)) return true
+      const base = unwrapExpr(node.expression)
+      if (base && (ts.isArrayLiteralExpression(base) || ts.isObjectLiteralExpression(base))) {
+        if (containerHas(base, isNavigatorExpr, navigatorContainerSyms, seen)) return true
+      }
+      const rootSym = rootIdentifierSymbol(base, symbolAt)
+      if (rootSym && navigatorContainerSyms.has(rootSym)) return true
+    }
+    if (ts.isCallExpression(node)) {
+      const callee = unwrapExpr(node.expression)
+      if (callee && (ts.isArrowFunction(callee) || ts.isFunctionExpression(callee))) {
+        return returnMatches(callee, isNavigatorExpr, seen)
+      }
+      if (callee && ts.isIdentifier(callee)) {
+        const cSym = symbolAt(callee)
+        if (cSym && !seen.has(cSym)) {
+          seen.add(cSym)
+          for (const decl of cSym.declarations ?? []) {
+            const fn = ts.isFunctionDeclaration(decl) ? decl
+              : (ts.isVariableDeclaration(decl) && decl.initializer ? unwrapExpr(decl.initializer) : null)
+            if (fn && ts.isFunctionLike(fn) && returnMatches(fn, isNavigatorExpr, seen)) return true
+          }
+        }
+      }
     }
     return false
   }
@@ -1059,11 +1167,22 @@ function collectGlobalAliases(rootNodes, symbolAt, checker) {
       visit(root, node => {
         if (ts.isVariableDeclaration(node) && node.initializer) {
           const init = unwrapExpr(node.initializer)
+          const initRoot = rootIdentifierSymbol(init, symbolAt)
           if (ts.isIdentifier(node.name)) {
             const sym = symbolAt(node.name)
             if (sym) {
               if (isGlobalExpr(init) && !globalSyms.has(sym)) { globalSyms.add(sym); changed = true }
               if (isNavigatorExpr(init) && !navigatorSyms.has(sym)) { navigatorSyms.add(sym); changed = true }
+              if ((containerHas(init, isGlobalExpr, globalContainerSyms, new Set())
+                   || (initRoot && globalContainerSyms.has(initRoot)))
+                  && !globalContainerSyms.has(sym)) {
+                globalContainerSyms.add(sym); changed = true
+              }
+              if ((containerHas(init, isNavigatorExpr, navigatorContainerSyms, new Set())
+                   || (initRoot && navigatorContainerSyms.has(initRoot)))
+                  && !navigatorContainerSyms.has(sym)) {
+                navigatorContainerSyms.add(sym); changed = true
+              }
             }
           } else if (ts.isObjectBindingPattern(node.name)) {
             const initGlob = isGlobalExpr(init)
@@ -1084,20 +1203,36 @@ function collectGlobalAliases(rootNodes, symbolAt, checker) {
                   if (isGlobalExpr(val) && !globalSyms.has(sym)) { globalSyms.add(sym); changed = true }
                   if (isNavigatorExpr(val) && !navigatorSyms.has(sym)) { navigatorSyms.add(sym); changed = true }
                 }
+              } else if (initRoot) {
+                if (globalContainerSyms.has(initRoot) && !globalSyms.has(sym)) { globalSyms.add(sym); changed = true }
+                if (navigatorContainerSyms.has(initRoot) && !navigatorSyms.has(sym)) { navigatorSyms.add(sym); changed = true }
               }
             }
-          } else if (ts.isArrayBindingPattern(node.name) && init && ts.isArrayLiteralExpression(init)) {
-            node.name.elements.forEach((el, idx) => {
-              if (ts.isBindingElement(el) && ts.isIdentifier(el.name) && idx < init.elements.length) {
+          } else if (ts.isArrayBindingPattern(node.name) && init) {
+            if (ts.isArrayLiteralExpression(init)) {
+              node.name.elements.forEach((el, idx) => {
+                if (ts.isBindingElement(el) && ts.isIdentifier(el.name) && idx < init.elements.length) {
+                  const sym = symbolAt(el.name)
+                  if (sym && isGlobalExpr(init.elements[idx]) && !globalSyms.has(sym)) {
+                    globalSyms.add(sym); changed = true
+                  }
+                  if (sym && isNavigatorExpr(init.elements[idx]) && !navigatorSyms.has(sym)) {
+                    navigatorSyms.add(sym); changed = true
+                  }
+                }
+              })
+            } else if (initRoot) {
+              for (const el of node.name.elements) {
+                if (!ts.isBindingElement(el) || !ts.isIdentifier(el.name)) continue
                 const sym = symbolAt(el.name)
-                if (sym && isGlobalExpr(init.elements[idx]) && !globalSyms.has(sym)) {
+                if (sym && globalContainerSyms.has(initRoot) && !globalSyms.has(sym)) {
                   globalSyms.add(sym); changed = true
                 }
-                if (sym && isNavigatorExpr(init.elements[idx]) && !navigatorSyms.has(sym)) {
+                if (sym && navigatorContainerSyms.has(initRoot) && !navigatorSyms.has(sym)) {
                   navigatorSyms.add(sym); changed = true
                 }
               }
-            })
+            }
           }
         } else if (ts.isBinaryExpression(node) && isAssignmentOperator(node.operatorToken.kind)) {
           const rhsGlob = isGlobalExpr(node.right)
@@ -1108,6 +1243,12 @@ function collectGlobalAliases(rootNodes, symbolAt, checker) {
             for (const sym of targets) {
               if (rhsGlob && !globalSyms.has(sym)) { globalSyms.add(sym); changed = true }
               if (rhsNav && !navigatorSyms.has(sym)) { navigatorSyms.add(sym); changed = true }
+            }
+            const lhs = unwrapExpr(node.left)
+            if (lhs && (ts.isPropertyAccessExpression(lhs) || ts.isElementAccessExpression(lhs))) {
+              const rootSym = rootIdentifierSymbol(lhs, symbolAt)
+              if (rootSym && rhsGlob && !globalContainerSyms.has(rootSym)) { globalContainerSyms.add(rootSym); changed = true }
+              if (rootSym && rhsNav && !navigatorContainerSyms.has(rootSym)) { navigatorContainerSyms.add(rootSym); changed = true }
             }
           }
         }
@@ -1531,6 +1672,10 @@ function localDefsAndCallables(component, symbolAt, checker, baseModuleDefs = nu
       }
       return
     }
+    if (ts.isGetAccessorDeclaration(node)) {
+      renderCalls.push([node, renderGuards.slice()])
+      return
+    }
     if (node !== component && ts.isFunctionLike(node)) return
     if (ts.isBlock(node)) {
       const blockGuards = renderGuards.slice()
@@ -1609,6 +1754,7 @@ function localDefsAndCallables(component, symbolAt, checker, baseModuleDefs = nu
       if (isHookNamed(node, ['useEffect', 'useLayoutEffect', 'useInsertionEffect', 'useMemo'])
           && node.arguments.length >= 1) {
         effectCalls.push(node)
+        for (const arg of node.arguments.slice(1)) collectDecls(arg, renderGuards)
         return
       }
       if (isHookNamed(node, ['useCallback'])) {
@@ -1619,7 +1765,7 @@ function localDefsAndCallables(component, symbolAt, checker, baseModuleDefs = nu
       if (!(factories && factories.callKind(node)) && !isDirectJsxHelperCall(node)) {
         renderCalls.push([node, renderGuards.slice()])
       }
-    } else if (ts.isNewExpression(node)) {
+    } else if (ts.isNewExpression(node) || ts.isTaggedTemplateExpression(node)) {
       renderCalls.push([node, renderGuards.slice()])
     }
     ts.forEachChild(node, child => collectDecls(child, renderGuards))
@@ -1782,7 +1928,7 @@ function isKnownFunctionArg(expr, symbolAt) {
     const decls = symbolAt(expr)?.declarations
     if (!decls || !decls.length) return false
     return decls.some(d => {
-      if (ts.isFunctionDeclaration(d) || ts.isParameter(d)) return true
+      if (ts.isFunctionDeclaration(d) || (ts.isParameter(d) && d.type && ts.isFunctionTypeNode(d.type))) return true
       if (ts.isVariableDeclaration(d) && d.initializer) {
         const u = unwrapExpr(d.initializer)
         return !!(u && (ts.isArrowFunction(u) || ts.isFunctionExpression(u)
@@ -2804,6 +2950,12 @@ function panelArming(filename, text) {
         if (!directSinkSymbols.has(sym)) { directSinkSymbols.add(sym); sinkChanged = true }
         continue
       }
+      if (hasDirectCommitSink(child.node.body, symbolAt, moduleCommitHelpers, checker, directSinkSymbols, fileGlobalAliases)) {
+        componentsWithDirectSinks.add(child)
+        directSinkSymbols.add(sym)
+        sinkChanged = true
+        continue
+      }
       for (const control of child.controls) {
         if (control.isNative || !control.tag) continue
         const res = resolveTagComponent(control.tag, child)
@@ -2925,20 +3077,24 @@ function panelArming(filename, text) {
         edges.push([`${prefix}effect (${eff.expression.getText()})`, tree, null, null])
       }
 
-      // Emit an edge directly for any committing render-phase call (guarded or unguarded, including IIFEs/switch).
+      // Emit an edge directly for any committing render-phase call (guarded or unguarded, including IIFEs/switch/getters/tagged templates).
       for (const [callNode, callGuards] of targetComp.renderCalls) {
         if (!exprCommits(callNode)) continue
         const gTrees = [...parentGuards, ...evalGuards(callGuards, evalCond)]
-        const callee = unwrapExpr(callNode.expression)
-        if (ts.isCallExpression(callNode) && callee
-            && (ts.isArrowFunction(callee) || ts.isFunctionExpression(callee))) {
-          const iifeGuard = handlerCommitGuard(
-            [callee], committing, effectiveSeeds, targetComp.callableBodies,
-            includeDirectSinks, evalCond, checker, symbolAt, moduleCommitHelpers, fileGlobalAliases,
-          )
-          gTrees.push(iifeGuard)
+        if (ts.isCallExpression(callNode)) {
+          const callee = unwrapExpr(callNode.expression)
+          if (callee && (ts.isArrowFunction(callee) || ts.isFunctionExpression(callee))) {
+            const iifeGuard = handlerCommitGuard(
+              [callee], committing, effectiveSeeds, targetComp.callableBodies,
+              includeDirectSinks, evalCond, checker, symbolAt, moduleCommitHelpers, fileGlobalAliases,
+            )
+            gTrees.push(iifeGuard)
+          }
         }
-        edges.push([`${prefix}render call (${callNode.expression.getText()})`, conjoin(gTrees), null, null])
+        const callLabel = ts.isGetAccessorDeclaration(callNode) ? `get ${callNode.name.getText()}`
+          : ts.isTaggedTemplateExpression(callNode) ? callNode.tag.getText()
+          : callNode.expression.getText()
+        edges.push([`${prefix}render call (${callLabel})`, conjoin(gTrees), null, null])
       }
 
       const resolvingLatches = new Set()
@@ -4516,6 +4672,95 @@ class ConsoleGateParser(unittest.TestCase):
                 self.check_edits(
                     "Holds.tsx",
                     (h_anchor, "  const g = window.globalThis\n  const k = 'eval'\n  ;(g as unknown as Record<string, (s: string) => void>)[k]('ready = true')\n" + h_anchor),
+                )
+
+    def test_delta_r2_4_findings_all_refused(self):
+        """Fail-first witnesses for all 4 delta findings from local attacker audit of f9707781."""
+        q_import = "import { useCallback, useEffect, useRef, useState } from 'react'\n"
+        q_gate = "  const ready = hasVisibleCharacter(reason) && !sending\n"
+        q_anchor = (
+            '          <span className="holdring" data-safety-motion aria-hidden="true" />\n'
+            '        </button>\n'
+        )
+
+        # DELTA-P1-1: effectCalls / useMemo dependency array executing commit
+        with self.subTest("DELTA-P1-1 useEffect deps array [void commit()]"):
+            with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                self.check_edits(
+                    "Quarantine.tsx",
+                    (q_gate, q_gate + "  useEffect(() => {}, [void commit()])\n"),
+                )
+
+        with self.subTest("DELTA-P1-1 useMemo deps array [void commit()]"):
+            with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                self.check_edits(
+                    "Quarantine.tsx",
+                    (q_import, "import { useCallback, useEffect, useMemo, useRef, useState } from 'react'\n"),
+                    (q_gate, q_gate + "  const _m = useMemo(() => null, [void commit()])\n  void _m\n"),
+                )
+
+        # DELTA-P1-2: local alias of direct-sink JSX helper inside wrapper child component
+        with self.subTest("DELTA-P1-2 wrapper child locally aliasing direct-sink JSX helper"):
+            helpers = (
+                "function renderQuick(url: string, text: string) {\n"
+                "  return <button type=\"button\" onClick={() => fetch(url, { method: 'POST', body: text })}>Quick</button>\n"
+                "}\n"
+                "function QuickWrap({ route, reason }: { route: string; reason: string }) {\n"
+                "  const f = renderQuick\n"
+                "  return f(route, reason)\n"
+                "}\n\n"
+            )
+            with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                self.check_edits(
+                    "Quarantine.tsx",
+                    ("function ReadmitAct(\n", helpers + "function ReadmitAct(\n"),
+                    (q_anchor, q_anchor + "        <QuickWrap route={route} reason={reason} />\n"),
+                )
+
+        # DELTA-P1-3: collectGlobalAliases conditional, container, inline array, IIFE
+        p1_3_cases = {
+            "conditional (true ? globalThis : window)[k]": (
+                "  const k = 'fetch' as const\n",
+                '        <button type="button" disabled={sending} onClick={() => { void ((true ? globalThis : window) as unknown as Record<string, typeof fetch>)[k](route, { method: "POST" }) }}>CondGlob</button>\n',
+            ),
+            "container object bag.w[k]": (
+                "  const bag = { w: globalThis }\n  const k = 'fetch' as const\n",
+                '        <button type="button" disabled={sending} onClick={() => { void (bag.w as unknown as Record<string, typeof fetch>)[k](route, { method: "POST" }) }}>BagGlob</button>\n',
+            ),
+            "inline array [globalThis][0][k]": (
+                "  const k = 'fetch' as const\n",
+                '        <button type="button" disabled={sending} onClick={() => { void ([globalThis][0] as unknown as Record<string, typeof fetch>)[k](route, { method: "POST" }) }}>ArrGlob</button>\n',
+            ),
+            "IIFE (() => globalThis)()[k]": (
+                "  const k = 'fetch' as const\n",
+                '        <button type="button" disabled={sending} onClick={() => { void ((() => globalThis)() as unknown as Record<string, typeof fetch>)[k](route, { method: "POST" }) }}>IifeGlob</button>\n',
+            ),
+        }
+        for name, (setup, extra) in p1_3_cases.items():
+            with self.subTest(f"DELTA-P1-3 {name}"):
+                with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                    self.check_edits("Quarantine.tsx", (q_gate, q_gate + setup), (q_anchor, q_anchor + extra))
+
+        # DELTA-P2-1: render-phase getter, tagged template, setTimeout(param: string)
+        with self.subTest("DELTA-P2-1 render-phase getter executing commit"):
+            with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                self.check_edits(
+                    "Quarantine.tsx",
+                    (q_gate, q_gate + "  const _g = ({ get go() { void commit(); return 1 } }).go\n  void _g\n"),
+                )
+
+        with self.subTest("DELTA-P2-1 render-phase tagged template executing commit"):
+            with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                self.check_edits(
+                    "Quarantine.tsx",
+                    (q_gate, q_gate + "  function tag(_s: TemplateStringsArray) { void commit() }\n  tag`go`\n"),
+                )
+
+        with self.subTest("DELTA-P2-1 setTimeout(code: string) parameter"):
+            with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                self.check_edits(
+                    "Quarantine.tsx",
+                    (q_gate, q_gate + "  function runStr(code: string) { setTimeout(code, 0) }\n  void runStr\n"),
                 )
 
 
