@@ -75,8 +75,8 @@ class FieldPurposeLiveSchema(unittest.TestCase):
 
     @staticmethod
     def _live_no_delete_tables(cur) -> set[tuple[str, str]]:
-        """Every non-system relation carrying an unconditional `ENABLE ALWAYS`
-        `BEFORE DELETE` trigger whose function forbids deletion."""
+        """Every non-system relation carrying an unconditional active (`ALWAYS`
+        or `ORIGIN`) `BEFORE DELETE` trigger whose function forbids deletion."""
         cur.execute(
             """
             SELECT n.nspname, c.relname, t.tgname, p.prosrc
@@ -85,7 +85,7 @@ class FieldPurposeLiveSchema(unittest.TestCase):
             JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
             JOIN pg_catalog.pg_proc p ON p.oid = t.tgfoid
             WHERE NOT t.tgisinternal
-              AND t.tgenabled = 'A'
+              AND t.tgenabled IN ('A', 'O')
               AND t.tgqual IS NULL
               AND (t.tgtype & 2) <> 0
               AND (t.tgtype & 8) <> 0

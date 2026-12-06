@@ -209,10 +209,39 @@ def is_system_schema(schema: str) -> bool:
     )
 
 
+def _strip_sql_comments(sql: str) -> str:
+    """Strip `--` line comments and nested `/* ... */` block comments."""
+    out: list[str] = []
+    i = 0
+    n = len(sql)
+    while i < n:
+        if sql[i] == "-" and i + 1 < n and sql[i + 1] == "-":
+            i += 2
+            while i < n and sql[i] not in ("\n", "\r"):
+                i += 1
+        elif sql[i] == "/" and i + 1 < n and sql[i + 1] == "*":
+            depth = 1
+            i += 2
+            while i < n and depth > 0:
+                if sql[i] == "/" and i + 1 < n and sql[i + 1] == "*":
+                    depth += 1
+                    i += 2
+                elif sql[i] == "*" and i + 1 < n and sql[i + 1] == "/":
+                    depth -= 1
+                    i += 2
+                else:
+                    i += 1
+            out.append(" ")
+        else:
+            out.append(sql[i])
+            i += 1
+    return "".join(out)
+
+
 def forbids_delete_unconditionally(prosrc: str) -> bool:
     """True when a `BEFORE DELETE` trigger function (with no `WHEN` clause)
     unconditionally raises instead of returning `OLD`."""
-    cleaned = re.sub(r"--[^\r\n]*", "", prosrc)
+    cleaned = _strip_sql_comments(prosrc)
     collapsed = " ".join(cleaned.split())
     if re.search(r"(?i)\bBEGIN\s+RAISE\s+EXCEPTION\b", collapsed):
         return True
@@ -306,18 +335,52 @@ def _decode_unicode_escapes(raw: str, esc: str = "\\") -> str:
     return "".join(out)
 
 
-def _read_optional_uescape(sql: str, idx: int, *, strict: bool) -> tuple[str, int]:
-    """Read optional `UESCAPE '<char>'` right after a `U&'...'` or `U&"..."`."""
+def _skip_ws_and_comments(
+    sql: str, idx: int, *, strict: bool,
+) -> tuple[int, bool]:
+    """Skip whitespace, `--` line comments, and nested `/* ... */` block
+    comments starting at `idx`. Returns `(new_idx, saw_newline)`."""
     n = len(sql)
-    j = idx
-    while j < n and sql[j].isspace():
-        j += 1
+    saw_nl = False
+    while idx < n:
+        if sql[idx].isspace():
+            if sql[idx] in ("\n", "\r"):
+                saw_nl = True
+            idx += 1
+        elif sql[idx] == "-" and idx + 1 < n and sql[idx + 1] == "-":
+            idx += 2
+            while idx < n and sql[idx] not in ("\n", "\r"):
+                idx += 1
+        elif sql[idx] == "/" and idx + 1 < n and sql[idx + 1] == "*":
+            depth = 1
+            idx += 2
+            while idx < n and depth > 0:
+                if sql[idx] == "/" and idx + 1 < n and sql[idx + 1] == "*":
+                    depth += 1
+                    idx += 2
+                elif sql[idx] == "*" and idx + 1 < n and sql[idx + 1] == "/":
+                    depth -= 1
+                    idx += 2
+                else:
+                    if sql[idx] in ("\n", "\r"):
+                        saw_nl = True
+                    idx += 1
+            if depth != 0 and strict:
+                raise ValueError("unterminated block comment in SQL")
+        else:
+            break
+    return idx, saw_nl
+
+
+def _read_optional_uescape(sql: str, idx: int, *, strict: bool) -> tuple[str, int]:
+    """Read optional `UESCAPE '<char>'` right after a `U&'...'` or `U&"..."`,
+    skipping intervening whitespace and SQL comments."""
+    n = len(sql)
+    j, _ = _skip_ws_and_comments(sql, idx, strict=strict)
     if j + 7 <= n and sql[j:j + 7].lower() == "uescape" and (
         j + 7 == n or not (sql[j + 7].isalnum() or sql[j + 7] == "_")
     ):
-        k = j + 7
-        while k < n and sql[k].isspace():
-            k += 1
+        k, _ = _skip_ws_and_comments(sql, j + 7, strict=strict)
         if k < n and sql[k] == "'":
             k += 1
             buf: list[str] = []
@@ -347,17 +410,18 @@ def tokenize_sql(sql: str, *, strict: bool = True) -> list[tuple[str, str]]:
     """Lex PostgreSQL SQL into typed tokens: WORD, QIDENT, STRING, NUM, SYM.
 
     Handles `--` line comments (terminated by `\\n` OR `\\r`), nested
-    `/* ... */` block comments, `E'...'` escape literals (fully decoded),
-    `U&'...'` and `U&"..."` Unicode literals/identifiers (with `UESCAPE`),
-    SQL multiline string literal continuation (`'a'\\n'b'`), `B`/`X`/`N`
-    prefixed literals, `$tag$...$tag$` dollar-quoted literals, and `"..."`
-    double-quoted identifiers.
+    `/* ... */` block comments, `E'...'` escape literals (fully decoded,
+    including multiline continuation chunks), `U&'...'` and `U&"..."` Unicode
+    literals/identifiers (with comments before `UESCAPE`), SQL multiline
+    string literal continuation (`'a'\\n'b'`), `B`/`X`/`N` prefixed literals,
+    `$tag$...$tag$` dollar-quoted literals, and `"..."` double-quoted
+    identifiers.
     """
     tokens: list[tuple[str, str]] = []
     # Track whether the previous token was a single-quoted string eligible for
     # PostgreSQL newline-separated string literal continuation (`'a'\n'b'`).
     prev_joinable_str = False
-    prev_was_unicode_str = False
+    prev_was_escape_str = False
     saw_newline = False
     i = 0
     n = len(sql)
@@ -413,7 +477,7 @@ def tokenize_sql(sql: str, *, strict: bool = True) -> list[tuple[str, str]]:
                     break
                 tokens.append(("STRING", sql[start:end]))
                 prev_joinable_str = False
-                prev_was_unicode_str = False
+                prev_was_escape_str = False
                 saw_newline = False
                 i = end + len(tag)
                 continue
@@ -439,7 +503,7 @@ def tokenize_sql(sql: str, *, strict: bool = True) -> list[tuple[str, str]]:
             esc, i = _read_optional_uescape(sql, i, strict=strict)
             tokens.append(("QIDENT", _decode_unicode_escapes("".join(buf), esc)))
             prev_joinable_str = False
-            prev_was_unicode_str = False
+            prev_was_escape_str = False
             saw_newline = False
             continue
         # E'...' escape string literal
@@ -471,7 +535,7 @@ def tokenize_sql(sql: str, *, strict: bool = True) -> list[tuple[str, str]]:
             else:
                 tokens.append(("STRING", decoded))
             prev_joinable_str = True
-            prev_was_unicode_str = False
+            prev_was_escape_str = True
             saw_newline = False
             continue
         # U&'...' Unicode escape string literal (supports multiline continuation + UESCAPE)
@@ -497,19 +561,7 @@ def tokenize_sql(sql: str, *, strict: bool = True) -> list[tuple[str, str]]:
                     raise ValueError("unterminated U&'...' string literal")
                 raw_parts.append("".join(part_buf))
                 # Check for newline-separated continuation `'...'` before UESCAPE
-                k = i
-                nl = False
-                while k < n:
-                    if sql[k].isspace():
-                        if sql[k] in ("\n", "\r"):
-                            nl = True
-                        k += 1
-                    elif sql[k] == "-" and k + 1 < n and sql[k + 1] == "-":
-                        k += 2
-                        while k < n and sql[k] not in ("\n", "\r"):
-                            k += 1
-                    else:
-                        break
+                k, nl = _skip_ws_and_comments(sql, i, strict=strict)
                 if nl and k < n and sql[k] == "'":
                     i = k + 1
                     continue
@@ -521,7 +573,7 @@ def tokenize_sql(sql: str, *, strict: bool = True) -> list[tuple[str, str]]:
             else:
                 tokens.append(("STRING", decoded))
             prev_joinable_str = True
-            prev_was_unicode_str = True
+            prev_was_escape_str = False
             saw_newline = False
             continue
         # B'...', X'...', N'...' prefixed string literals
@@ -549,16 +601,22 @@ def tokenize_sql(sql: str, *, strict: bool = True) -> list[tuple[str, str]]:
             else:
                 tokens.append(("STRING", val))
             prev_joinable_str = True
-            prev_was_unicode_str = False
+            prev_was_escape_str = False
             saw_newline = False
             continue
-        # Plain single-quoted string literal (supports multiline continuation)
+        # Plain single-quoted string literal (supports multiline continuation,
+        # including backslash-escape decoding when continuing an E'...' literal)
         if ch == "'":
             i += 1
+            is_escape_cont = prev_was_escape_str and saw_newline and bool(tokens)
             buf = []
             closed = False
             while i < n:
-                if sql[i] == "'":
+                if is_escape_cont and sql[i] == "\\" and i + 1 < n:
+                    buf.append("\\")
+                    buf.append(sql[i + 1])
+                    i += 2
+                elif sql[i] == "'":
                     if i + 1 < n and sql[i + 1] == "'":
                         buf.append("'")
                         i += 2
@@ -571,13 +629,14 @@ def tokenize_sql(sql: str, *, strict: bool = True) -> list[tuple[str, str]]:
                     i += 1
             if not closed and strict:
                 raise ValueError("unterminated string literal")
-            val = "".join(buf)
+            raw_val = "".join(buf)
+            val = _decode_escape_string(raw_val) if is_escape_cont else raw_val
             if prev_joinable_str and saw_newline and tokens:
                 tokens[-1] = ("STRING", tokens[-1][1] + val)
             else:
                 tokens.append(("STRING", val))
             prev_joinable_str = True
-            prev_was_unicode_str = False
+            prev_was_escape_str = is_escape_cont
             saw_newline = False
             continue
         # Double-quoted identifier (preserves case)
@@ -601,7 +660,7 @@ def tokenize_sql(sql: str, *, strict: bool = True) -> list[tuple[str, str]]:
                 raise ValueError("unterminated double-quoted identifier")
             tokens.append(("QIDENT", "".join(buf)))
             prev_joinable_str = False
-            prev_was_unicode_str = False
+            prev_was_escape_str = False
             saw_newline = False
             continue
         # Unquoted identifier / keyword (PostgreSQL folds unquoted names to lower)
@@ -611,7 +670,7 @@ def tokenize_sql(sql: str, *, strict: bool = True) -> list[tuple[str, str]]:
                 j += 1
             tokens.append(("WORD", sql[i:j].lower()))
             prev_joinable_str = False
-            prev_was_unicode_str = False
+            prev_was_escape_str = False
             saw_newline = False
             i = j
             continue
@@ -622,17 +681,16 @@ def tokenize_sql(sql: str, *, strict: bool = True) -> list[tuple[str, str]]:
                 j += 1
             tokens.append(("NUM", sql[i:j]))
             prev_joinable_str = False
-            prev_was_unicode_str = False
+            prev_was_escape_str = False
             saw_newline = False
             i = j
             continue
         # Punctuation / operator symbol
         tokens.append(("SYM", ch))
         prev_joinable_str = False
-        prev_was_unicode_str = False
+        prev_was_escape_str = False
         saw_newline = False
         i += 1
-    _ = prev_was_unicode_str
     return tokens
 
 
@@ -789,17 +847,20 @@ def _has_select_into(stmt: list[tuple[str, str]]) -> bool:
         if tok == ("SYM", "("):
             depth += 1
         elif tok == ("SYM", ")"):
-            depth = max(0, depth - 1)
+            if depth == 0:
+                break
+            depth -= 1
         elif depth == 0 and _is_word(tok, "into"):
             return True
     return False
 
 
 def _has_set_config_search_path(tokens: list[tuple[str, str]]) -> str | None:
-    """Detect `set_config('search_path', ...)` or dynamic `set_config(<non-literal>, ...)`."""
+    """Detect `set_config('search_path', ...)` (including quoted `"set_config"`)
+    or dynamic `set_config(<non-literal>, ...)`."""
     n = len(tokens)
     for i, tok in enumerate(tokens):
-        if _is_word(tok, "set_config") and i + 1 < n and tokens[i + 1] == ("SYM", "("):
+        if _is_ident(tok) and tok[1] == "set_config" and i + 1 < n and tokens[i + 1] == ("SYM", "("):
             end = _skip_parens(tokens, i + 1)
             args = _split_top_level_commas(tokens[i + 2:end - 1])
             if not args:
@@ -870,13 +931,47 @@ def _consume_relname_or_format(tokens: list[tuple[str, str]], idx: int) -> int:
     return idx
 
 
+_FORMAT_S_RE = re.compile(r"%(?:\d+\$)?[-+]?(?:\d+|\*)?s")
+
+
+def _is_safe_select_from_format_s(
+    inner: list[tuple[str, str]],
+) -> bool:
+    """Admit unquoted `%s` in `EXECUTE format(...)` ONLY when `inner` is a
+    single `SELECT` statement (no `;`, no `INTO`, no `set_config`) and `%s`
+    appears strictly after the top-level `FROM` keyword (matching 0109:144)."""
+    if not inner or not _is_word(inner[0], "select"):
+        return False
+    if any(tok == ("SYM", ";") for tok in inner):
+        return False
+    if _has_select_into(inner) or _has_set_config_search_path(inner) is not None:
+        return False
+    from_idx = None
+    depth = 0
+    for idx, tok in enumerate(inner):
+        if tok == ("SYM", "("):
+            depth += 1
+        elif tok == ("SYM", ")"):
+            depth = max(0, depth - 1)
+        elif depth == 0 and _is_word(tok, "from"):
+            from_idx = idx
+            break
+    if from_idx is None:
+        return False
+    # Refuse any format specifier before FROM
+    if any(tok == ("SYM", "%") for tok in inner[:from_idx]):
+        return False
+    return True
+
+
 def _inspect_execute_expr(expr: list[tuple[str, str]], depth: int) -> str | None:
     """Validate an `EXECUTE <expr>` inside a `DO` block or function body.
 
     Admits ONLY:
     - `EXECUTE <single STRING literal>` (whose tokenized SQL is safe), OR
     - `EXECUTE [pg_catalog.]format(<single STRING literal>, ...)` (whose format
-      string's tokenized SQL is safe and has no `%s` in DDL action position).
+      string's tokenized SQL is safe and contains no unquoted `%s` specifier
+      outside a single `SELECT ... FROM %s` statement).
     Refuses ALL concatenations (`'A' || 'B'`), variables, and opaque builders.
     """
     if not expr:
@@ -904,6 +999,9 @@ def _inspect_execute_expr(expr: list[tuple[str, str]], depth: int) -> str | None
             if args and len(args[0]) == 1 and args[0][0][0] == "STRING":
                 fmt_str = args[0][0][1]
                 inner = tokenize_sql(fmt_str, strict=False)
+                if _FORMAT_S_RE.search(fmt_str.replace("%%", "")):
+                    if not _is_safe_select_from_format_s(inner):
+                        return "format() with unquoted %s outside single SELECT...FROM"
                 return _find_ddl_in_block_tokens(inner, depth=depth + 1)
     return "opaque dynamic EXECUTE expression"
 
@@ -1020,12 +1118,13 @@ def _find_ddl_in_block_tokens(
                 hit = _alter_actions_mutate_schema(tokens[k:end_stmt])
                 if hit is not None:
                     return f"{hit} inside block"
-        # SELECT ... INTO / WITH ... SELECT ... INTO
+        # SELECT ... INTO / WITH ... SELECT ... INTO (including parenthesized `(SELECT ... INTO ...)`)
         elif _is_word(tok, "select") or _is_word(tok, "with"):
             prev = tokens[i - 1] if i > 0 else None
             at_stmt_start = (
                 prev is None
                 or prev == ("SYM", ";")
+                or prev == ("SYM", "(")
                 or (
                     prev[0] == "WORD"
                     and prev[1] in ("begin", "then", "else", "loop", "atomic")
@@ -1172,7 +1271,6 @@ def derive_tables_from_sql(
                                     f"{source_name}: refused DDL/EXECUTE in "
                                     f"CREATE {stmt[j_fn][1].upper()} ({hit})"
                                 )
-                            break
                         if (
                             _is_word(stmt[k], "begin")
                             and k + 1 < len(stmt)
@@ -1604,23 +1702,29 @@ def _validate_purpose(fq: str, purpose: object) -> list[str]:
     if not isinstance(purpose, str):
         return [f"{fq}: purpose must be a string"]
     if any(
-        unicodedata.category(ch) in ("Cc", "Cf", "Zl", "Zp")
+        unicodedata.category(ch) in ("Cc", "Cf", "Zl", "Zp", "Cn", "Cs", "Co")
         for ch in purpose
     ) or _FORBIDDEN_PURPOSE_RE.search(purpose):
         return [
-            f"{fq}: purpose contains forbidden control, format, separator, or "
-            "default-ignorable filler characters"
+            f"{fq}: purpose contains forbidden control, format, separator, "
+            "unassigned, or default-ignorable filler characters"
         ]
     if not has_visible_character(purpose):
         return [f"{fq}: purpose has no visible character"]
 
-    # Strip all combining marks (Mn/Me/Mc) so combining-mark padding cannot
-    # inflate length or split banned filler tokens like "TBD" / "placeholder".
+    # Strip all combining marks (Mn/Me/Mc), apply NFKC compatibility
+    # normalization (folding fullwidth/math-italic confusables like "ＴＢＤ"
+    # and "𝑝𝑙𝑎𝑐𝑒ℎ𝑜𝑙𝑑𝑒𝑟"), and re-strip combining marks NFKC may have emitted.
     base_text = "".join(
         ch for ch in purpose
         if unicodedata.category(ch) not in ("Mn", "Me", "Mc")
     )
-    collapsed = " ".join(base_text.split())
+    normalized = unicodedata.normalize("NFKC", base_text)
+    normalized = "".join(
+        ch for ch in normalized
+        if unicodedata.category(ch) not in ("Mn", "Me", "Mc")
+    )
+    collapsed = " ".join(normalized.split())
     errs: list[str] = []
     if len(collapsed) < MIN_PURPOSE_LEN:
         errs.append(
@@ -1760,7 +1864,7 @@ def validate_permanent_member_data_ratchet(
         for col, entry in cmap.items()
         if isinstance(entry, dict)
         and entry.get("data_class") in ("member_contact", "member_content")
-        and entry.get("retention_basis") == "permanent_proof"
+        and entry.get("retention_basis") in IMMUTABLE_RETENTION_BASES
     }
     errors: list[str] = []
     for s, t, c in sorted(observed - pinned):
@@ -2016,20 +2120,60 @@ class FieldPurposeManifestSelfTest(unittest.TestCase):
                 "CREATE OR REPLACE FUNCTION spine.harden_graph_ri() RETURNS void LANGUAGE plpgsql AS "
                 "$$ BEGIN EXECUTE pg_catalog.format('ALTER TABLE %I.%I %s', 'spine', 'cards', 'ADD COLUMN x text'); END $$;",
             ),
+            # Attacker R2 regression cases (P0-1, P1-1, P1-2)
+            (
+                "r2_p0_do_execute_format_bare_pct_s",
+                "DO $$ BEGIN EXECUTE format('%s', 'ALTER TABLE spine.reports ADD COLUMN fmt_s text'); END $$;",
+            ),
+            (
+                "r2_p0_do_execute_format_select_semicolon_pct_s",
+                "DO $$ BEGIN EXECUTE format('SELECT 1; %s', 'ALTER TABLE spine.reports ADD COLUMN fmt_s2 text'); END $$;",
+            ),
+            (
+                "r2_p0_fn_execute_format_bare_pct_s",
+                "CREATE FUNCTION spine.fmt_leak() RETURNS void LANGUAGE plpgsql AS "
+                "$$ BEGIN EXECUTE format('%s', 'ALTER TABLE spine.reports ADD COLUMN fmt_fn text'); END $$;",
+            ),
+            (
+                "r2_p1_quoted_set_config_qualified",
+                'SELECT pg_catalog."set_config"(\'search_path\', \'public\', false);',
+            ),
+            (
+                "r2_p1_quoted_set_config_bare",
+                'SELECT "set_config"(\'search_path\', \'public\', false);',
+            ),
+            (
+                "r2_01_E_multiline_continuation",
+                "DO E'BEGIN '\n'\\x41LTER TABLE spine.reports ADD COLUMN e_cont text; END';",
+            ),
+            (
+                "r2_02_U_comment_before_uescape",
+                "DO U&'BEGIN !0041LTER TABLE spine.reports ADD COLUMN u_cmt text; END' /* c */ UESCAPE '!';",
+            ),
+            (
+                "r2_15_fn_language_before_as_quoted_body",
+                "CREATE FUNCTION spine.q_fn() RETURNS void LANGUAGE plpgsql AS "
+                "'BEGIN ALTER TABLE spine.reports ADD COLUMN q_body text; END';",
+            ),
+            (
+                "r2_22_do_nested_parens_select_into",
+                "DO $$ BEGIN (SELECT 1 INTO spine.p_leak); END $$;",
+            ),
         ]
         for label, sql in refused_cases:
             with self.subTest(bypass=label):
                 with self.assertRaises(ValueError, msg=f"bypass {label} was not refused"):
                     derive_tables_from_sql([("9999_bypass.sql", sql)])
 
-        # Bypass #8: Unicode quoted identifier U&"..." is decoded and tracked accurately
+        # Bypass #8 & R2 #03: Unicode quoted identifier U&"..." (with comment before UESCAPE)
         uident_sql = (
             "CREATE TABLE spine.u_tbl (id uuid PRIMARY KEY);\n"
-            r'ALTER TABLE spine.u_tbl ADD COLUMN U&"sec\0072et" text;'
+            r'ALTER TABLE spine.u_tbl ADD COLUMN U&"sec\0072et" text;' + "\n"
+            'ALTER TABLE spine.u_tbl ADD COLUMN U&"!0061lpha" /* c */ UESCAPE \'!\' text;'
         )
         self.assertEqual(
             derive_tables_from_sql([("9999_uident.sql", uident_sql)]),
-            {("spine", "u_tbl"): ["id", "secret"]},
+            {("spine", "u_tbl"): ["id", "secret", "alpha"]},
         )
 
     def test_fails_closed_on_materialized_view_foreign_table_and_select_into(self):
@@ -2170,6 +2314,10 @@ class FieldPurposeManifestSelfTest(unittest.TestCase):
             "T\u0301BD place\u0301holder",
             "Valid purpose text\u2028with line separator",
             "Valid purpose text\u2029with paragraph separator",
+            # Attacker R2 P1-4 repros: NFKC fullwidth, math-italic (real U+210E), & unassigned U+1D455
+            "\uff34\uff22\uff24 \uff50\uff4c\uff41\uff43\uff45\uff48\uff4f\uff4c\uff44\uff45\uff52",
+            "\U0001d45d\U0001d459\U0001d44e\U0001d450\U0001d452\u210e\U0001d45c\U0001d459\U0001d451\U0001d452\U0001d45f \U0001d461\U0001d452\U0001d465\U0001d461",
+            "\U0001d45d\U0001d459\U0001d44e\U0001d450\U0001d452\U0001d455\U0001d45c\U0001d459\U0001d451\U0001d452\U0001d45f \U0001d461\U0001d452\U0001d465\U0001d461",
             "Valid purpose text\u202e with bidi override",
             "Valid purpose text\u3164 with hangul filler",
             "Valid purpose text\u2800 with braille blank",
@@ -2203,13 +2351,27 @@ class FieldPurposeManifestSelfTest(unittest.TestCase):
         real_manifest = load_manifest(MANIFEST_PATH)
         self.assertEqual(validate_permanent_member_data_ratchet(real_manifest), [])
 
-        # Expansion: marking an existing deletable member column permanent must fail
-        expanded = copy.deepcopy(real_manifest)
-        expanded["spine"]["reports"]["content_text"]["retention_basis"] = "permanent_proof"
-        exp_errs = validate_permanent_member_data_ratchet(expanded)
+        # Expansion via permanent_proof AND via campus_configuration (R2 P1-3)
+        for imm_basis in ("permanent_proof", "campus_configuration"):
+            with self.subTest(retention_basis=imm_basis):
+                expanded = copy.deepcopy(real_manifest)
+                expanded["spine"]["reports"]["content_text"]["retention_basis"] = imm_basis
+                exp_errs = validate_permanent_member_data_ratchet(expanded)
+                self.assertTrue(
+                    any("ratchet expanded by spine.reports.content_text" in e for e in exp_errs),
+                    f"expected ratchet expansion error for {imm_basis}, got: {exp_errs}",
+                )
+
+        # Trigger block-comment stripping (R2 P2-1)
         self.assertTrue(
-            any("ratchet expanded by spine.reports.content_text" in e for e in exp_errs),
-            f"expected ratchet expansion error, got: {exp_errs}",
+            forbids_delete_unconditionally(
+                "BEGIN /* block comment */ RAISE EXCEPTION 'kept'; END"
+            )
+        )
+        self.assertTrue(
+            forbids_delete_unconditionally(
+                "BEGIN /* RETURN OLD; */ RAISE EXCEPTION 'kept'; END"
+            )
         )
 
         # Shrink: making a pinned column shreddable must require lowering the ceiling
