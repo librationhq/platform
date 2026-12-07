@@ -1096,7 +1096,7 @@ class ShreddedReportsUnderstandLivePg(unittest.TestCase):
         )
 
         step_tenant = T1.replace("-", "")
-        step_card = "  {" + card_id.replace("-", "").upper() + "}  "
+        step_card = "{" + card_id.replace("-", "").upper() + "}"
         shred_tenant = "{" + T1.upper() + "}"
 
         conn_step = psycopg.connect(
