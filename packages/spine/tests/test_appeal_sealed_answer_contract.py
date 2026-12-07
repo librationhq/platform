@@ -187,8 +187,11 @@ class SealedAppealAnswerContract(unittest.TestCase):
             "REVOKE ALL ON FUNCTION spine.an_appeal_answer_requires_sealed_event() FROM PUBLIC",
             "pg_catalog.isfinite(_ans.created_at)",
             "_ans.created_at <= pg_catalog.clock_timestamp()",
+            "_prior.card_id IS NOT DISTINCT FROM NEW.card_id",
+            "_prior.literal IN ('appeal.opened', 'appeal.routed', 'report.stale_escalated')",
+            "NOT _prior.folded",
+            "_prior.created_at <= pg_catalog.clock_timestamp() + interval '2 days'",
             "_prior.staging_seq < _ans.staging_seq",
-            "_prior.literal <> 'appeal.answered'",
             "_ans.created_at = _prior.created_at",
             "((_ans.payload->'_actor') - 'type' - 'ref') = '{}'::jsonb",
             "(_ans.card_id IS NOT NULL OR (_ans.payload ? 'scope'))",
@@ -199,8 +202,10 @@ class SealedAppealAnswerContract(unittest.TestCase):
             "_ans_ev.payload->>'policy' = _ans.payload->>'policy'",
         ):
             self.assertIn(needle, stripped, f"0153 missing: {needle}")
-        self.assertNotIn("clock_timestamp() + interval", stripped,
-                         "0153 must not carry arbitrary future-interval slack")
+        self.assertNotIn(
+            "_ans.created_at <= pg_catalog.clock_timestamp() + interval",
+            stripped,
+            "0153 must not carry arbitrary future-interval slack on _ans.created_at")
 
     def test_answer_appeal_stages_sealed_act_BEFORE_marking_row_answered(self):
         """`appeal.answer_appeal` writes the sealed `appeal.answered` event
@@ -245,6 +250,67 @@ class SealedAppealAnswerContract(unittest.TestCase):
         self.assertEqual(payload["appeal_id"], APPEAL_ID)
         self.assertEqual(payload["outcome"], "covered")
         self.assertEqual(payload["_actor"], {"type": "human", "ref": SEAT})
+        self.assertNotIn("scope", payload)
+
+    def test_cardless_answer_and_take_over_include_tenant_scope(self):
+        """F2: Legacy card-less appeals (`card_id IS NULL`) must carry
+        `"scope": "tenant"` in staged `appeal.answered` and `appeal.routed`
+        payloads so 0153 and `card_scope` admit and fold them."""
+        now = datetime(2026, 12, 7, 12, 0, tzinfo=timezone.utc)
+        cur = _RecordingCursor(ones=[
+            ("routed", SEAT, None, False, now, SEAT),  # _locked (card_id=None)
+            (False,),                                  # _shield
+            (now,),                                    # clock_timestamp()
+            (now,),                                    # INSERT RETURNING
+            (None,),                                   # UPDATE RETURNING card_id
+        ])
+        with mock.patch.object(appeal, "_settle", return_value=(None, False)), \
+                mock.patch.object(appeal, "assert_session_tenant"):
+            out = appeal.answer_appeal(
+                _RecordingConn(cur), tenant_id=T1, appeal_id=APPEAL_ID,
+                by=SEAT, outcome="covered",
+                reason="Fictional: answered card-less appeal.",
+                checked_cards=[])
+        self.assertEqual(out["appeal_id"], APPEAL_ID)
+        stage_params = next(
+            p for s, p in cur.calls if "INSERT INTO spine.event_staging" in s)
+        self.assertIsNone(stage_params[1])
+        payload = json.loads(stage_params[3])
+        self.assertEqual(payload.get("scope"), "tenant")
+        self.assertEqual(payload["checked_cards"], [])
+
+        tcur = _RecordingCursor(ones=[
+            ("routed", "other-seat", None, False, now, "other-seat"),  # _locked
+            (False,),                                                  # _shield
+            (now,),                                                    # clock
+            (now,),                                                    # INSERT
+        ])
+        with mock.patch.object(appeal, "_settle", return_value=(None, False)), \
+                mock.patch.object(appeal, "assert_session_tenant"):
+            tout = appeal.take_over_appeal(
+                _RecordingConn(tcur), tenant_id=T1, appeal_id=APPEAL_ID,
+                by=SEAT, reason="Fictional: take over card-less appeal.")
+        self.assertEqual(tout["appeal_id"], APPEAL_ID)
+        tstage_params = next(
+            p for s, p in tcur.calls if "INSERT INTO spine.event_staging" in s)
+        self.assertIsNone(tstage_params[1])
+        tpayload = json.loads(tstage_params[3])
+        self.assertEqual(tpayload.get("scope"), "tenant")
+
+    def test_answer_appeal_refuses_invisible_record_expired_policy_with_value_error(self):  # noqa: E501
+        """F4: `answer_appeal` pre-validates `has_visible_character(policy)`
+        for `outcome == 'record_expired'` before touching the DB, raising
+        `ValueError` (HTTP 409) instead of tripping 0153 CheckViolation
+        (HTTP 500)."""
+        for bad_policy in ("", "   ", "\u200b", "\t\n"):
+            empty_cur = _RecordingCursor()
+            with self.subTest(policy=bad_policy), \
+                    self.assertRaises(ValueError):
+                appeal.answer_appeal(
+                    _RecordingConn(empty_cur), tenant_id=T1,
+                    appeal_id=APPEAL_ID, by=SEAT, outcome="record_expired",
+                    reason="Fictional: expired.", policy=bad_policy)
+            self.assertEqual(empty_cur.calls, [])
 
     def test_answer_and_take_over_canonicalize_uuid_appeal_id_and_reject_malformed(self):  # noqa: E501
         """D4: Non-canonical UUID `appeal_id` (uppercase / unhyphenated /

@@ -514,6 +514,143 @@ class AppealSealedAnswerLive(clock._Walks):
         self.assertIn(appeal.HELD, page)
         self.assertNotIn("Answered:", page)
 
+    def test_decoy_and_far_future_prior_staging_rows_cannot_bypass_0153(self):
+        """F1: Side-Kick L1 decoy (`card_id=NULL`, `literal='appeal.routed'`,
+        `folded=true`, `created_at='294276-01-01 00:00:00+00'`) and every
+        other invalid `_prior` drag row (wrong card, folded, non-appeal
+        literal, or `> clock_timestamp() + interval '2 days'`) are strictly
+        refused by 0153 with CheckViolation."""
+        app = self._app_login()
+        decoy_cases = (
+            # Side-Kick L1 verbatim exploit
+            ("l1_folded_null_card_294276", None, "appeal.routed", True,
+             "'294276-01-01 00:00:00+00'::timestamptz"),
+            # Far-future unfolded row on same card (> 2 days)
+            ("unfolded_far_future_10_days", "same", "appeal.routed", False,
+             "clock_timestamp() + interval '10 days'"),
+            # Folded row on same card within 2 days
+            ("folded_same_card_1_hour", "same", "appeal.routed", True,
+             "clock_timestamp() + interval '1 hour'"),
+            # Wrong card (card_id=NULL) unfolded within 2 days
+            ("wrong_card_unfolded_1_hour", None, "appeal.routed", False,
+             "clock_timestamp() + interval '1 hour'"),
+            # Non-appeal literal on same card unfolded within 2 days
+            ("non_appeal_literal_1_hour", "same", "report.received", False,
+             "clock_timestamp() + interval '1 hour'"),
+        )
+        for label, card_mode, prior_lit, prior_folded, ts_expr in decoy_cases:
+            with self.subTest(case=label):
+                mine, contest, _ = self._escalated(f"f1-{label}")
+                appeal_id = contest["appeal_id"]
+                prior_card = mine["card_id"] if card_mode == "same" else None
+                prior_payload = {"appeal_id": appeal_id}
+                if prior_card is None:
+                    prior_payload["scope"] = "tenant"
+                [(dragged_ts,)] = app.execute(
+                    "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                    "literal, payload, folded, created_at) "
+                    f"VALUES (%s, %s, %s, %s::jsonb, %s, {ts_expr}) "
+                    "RETURNING created_at::text",
+                    (T1, prior_card, prior_lit, json.dumps(prior_payload),
+                     prior_folded)).fetchall()
+                app.execute(
+                    "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                    "literal, payload, created_at) "
+                    "VALUES (%s, %s, 'appeal.answered', %s::jsonb, "
+                    "%s::timestamptz)",
+                    (T1, mine["card_id"], json.dumps({
+                        "appeal_id": appeal_id, "outcome": "covered",
+                        "reason": f"Fictional: decoy drag ({label}).",
+                        "_actor": {"type": "human", "ref": clock.ONCALL},
+                    }), dragged_ts))
+                with self.assertRaises(
+                        psycopg.errors.CheckViolation) as refused:
+                    app.execute(
+                        "UPDATE spine.appeals SET state = 'answered', "
+                        "answer_class = 'covered', answered_by = %s "
+                        "WHERE tenant_id = %s AND appeal_id = %s",
+                        (clock.ONCALL, T1, appeal_id))
+                self.assertIn("appeal_answered_requires_sealed_event",
+                              str(refused.exception),
+                              f"{label}: 0153 failed to refuse decoy drag")
+                [(state,)] = self._q(
+                    "SELECT state FROM spine.appeals "
+                    "WHERE tenant_id = %s AND appeal_id = %s", T1, appeal_id)
+                self.assertEqual(state, "routed")
+                self.assertEqual(len(self._mine(appeal_id)), 1)
+
+    def test_cardless_escalated_appeal_can_be_taken_over_answered_and_folded(self):  # noqa: E501
+        """F2: A legacy card-less appeal (`card_id IS NULL`) that escalates
+        can be taken over via `take_over_appeal`, answered via `answer_appeal`
+        with `checked_cards=[]` (carrying `"scope": "tenant"`), admitted by
+        0153, closed in `read_stale_tasks`, and folded onto `spine.events`."""
+        [(cardless_id,)] = self._q(
+            "INSERT INTO spine.appeals (tenant_id, card_id, opened_by, "
+            "concerns, state, routed_to, created_at) VALUES (%s, NULL, "
+            "'fictional-cardless-f2@example.edu', "
+            "'{\"uncovered_claim\": {\"description\": \"Fictional.\"}}'::jsonb, "
+            "'routed', %s, now() - interval '6 hours') "
+            "RETURNING appeal_id::text",
+            T1, clock.ONCALL)
+        out = self._beat()
+        self.assertEqual(out["errors"], {}, out)
+        self.assertEqual(len(self._mine(cardless_id)), 1)
+
+        with psycopg.connect(db_util.DSN, autocommit=True) as conn:
+            conn.execute(
+                "SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            taken = appeal.take_over_appeal(
+                conn, tenant_id=T1, appeal_id=cardless_id, by=clock.SEAT,
+                reason="Fictional: taking over card-less appeal.")
+            self.assertEqual(taken["held_by"], clock.SEAT)
+            ans = appeal.answer_appeal(
+                conn, tenant_id=T1, appeal_id=cardless_id, by=clock.SEAT,
+                outcome="covered",
+                reason="Fictional: answered card-less appeal.",
+                checked_cards=[])
+            self.assertEqual(ans["appeal_id"], cardless_id)
+
+        self.assertEqual(self._mine(cardless_id), [])
+        beat2 = self._beat()
+        self.assertEqual(beat2["errors"], {}, beat2)
+        self.assertEqual(self._mine(cardless_id), [])
+        events = self._q(
+            "SELECT literal, payload->>'scope' FROM spine.events "
+            "WHERE tenant_id = %s AND card_id IS NULL "
+            "AND payload->>'appeal_id' = %s ORDER BY seq",
+            T1, cardless_id)
+        self.assertEqual(
+            events,
+            [("appeal.routed", "tenant"), ("appeal.answered", "tenant")])
+
+    def test_invisible_record_expired_policy_refused_with_value_error_not_500(self):  # noqa: E501
+        """F4: Even if `spine.retention_clocks` holds an invisible or
+        bidi-control `policy_ref`, `answer_appeal(..., outcome='record_expired')`
+        refuses cleanly with `ValueError` (HTTP 409) instead of tripping
+        0153's `CheckViolation` (HTTP 500)."""
+        mine, contest, _ = self._escalated("f4-invisible-policy")
+        appeal_id = contest["appeal_id"]
+        for bad_policy in ("\u200b", "90-day\u202e"):
+            self._q(
+                "INSERT INTO spine.retention_clocks (tenant_id, subject_ref, "
+                "data_class, policy_ref, expires_at) VALUES (%s, %s, "
+                "'notice_delivery', %s, now() + interval '1 day')",
+                T1, f"fictional-f4-{uuid.uuid4()}", bad_policy)
+            with psycopg.connect(db_util.DSN, autocommit=True) as conn:
+                conn.execute(
+                    "SELECT set_config('app.tenant_id', %s, false)", (T1,))
+                with self.assertRaises(ValueError):
+                    appeal.answer_appeal(
+                        conn, tenant_id=T1, appeal_id=appeal_id,
+                        by=clock.ONCALL, outcome="record_expired",
+                        reason="Fictional: expired under bad policy.",
+                        policy=bad_policy)
+        [(state,)] = self._q(
+            "SELECT state FROM spine.appeals "
+            "WHERE tenant_id = %s AND appeal_id = %s", T1, appeal_id)
+        self.assertEqual(state, "routed")
+        self.assertEqual(len(self._mine(appeal_id)), 1)
+
     def test_non_canonical_uuid_appeal_id_closes_escalation_and_renders_receipt(self):  # noqa: E501
         """D4: Calling `appeal.answer_appeal` with a non-canonical UUID
         representation (`{UPPERCASE}`) canonicalizes `appeal_id` so 0153

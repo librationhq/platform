@@ -1770,6 +1770,9 @@ def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
         raise ValueError(
             "record-expired cites the retention policy the record lawfully "
             "expired under, and no other answer cites one")
+    if policy is not None and not has_visible_character(policy):
+        raise ValueError(
+            "record-expired cites a visible retention policy name")
     appeal_id = _canonical_appeal_id(appeal_id)
     card_id, anchored = _settle(conn, tenant_id, appeal_id)
     with conn.transaction(), conn.cursor() as cur:
@@ -1812,7 +1815,8 @@ def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
         if policy is not None:
             cur.execute(
                 "SELECT 1 FROM spine.retention_clocks WHERE tenant_id = %s "
-                "AND policy_ref = %s LIMIT 1", (tenant_id, policy))
+                "AND policy_ref = %s AND spine.is_visible_text(policy_ref) "
+                "LIMIT 1", (tenant_id, policy))
             if cur.fetchone() is None:
                 raise ValueError("this campus runs no retention policy by "
                                  "that name, so no record expired under it")
@@ -1827,6 +1831,7 @@ def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
         _stage_under_the_lock(
             cur, tenant_id, card_id, "appeal.answered",
             {"appeal_id": appeal_id, "outcome": outcome, "reason": reason,
+             **({"scope": "tenant"} if card_id is None else {}),
              **({"policy": policy} if policy is not None else {}),
              **({"checked_cards": cards} if cards is not None else {})},
             {"type": "human", "ref": by})
@@ -1886,7 +1891,8 @@ def take_over_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
         _stage_under_the_lock(
             cur, tenant_id, card_id, "appeal.routed",
             {"appeal_id": appeal_id, "to": by, "from": routed_to,
-             "reason": reason},
+             "reason": reason,
+             **({"scope": "tenant"} if card_id is None else {})},
             {"type": "human", "ref": by})
     # (round three's D3: ~~held_by~~ the seat the row was routed to, which
     # may since have left: the record names who held it)

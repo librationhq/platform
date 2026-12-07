@@ -29,12 +29,17 @@
 --        event exists in `spine.event_staging` for `(NEW.tenant_id,
 --        NEW.appeal_id::text)` matching `NEW.card_id`, `NEW.answer_class`,
 --        exact `_actor` keys `{"type", "ref"}` with `type = 'human'` and
---        visible `ref = NEW.answered_by`, finite `created_at <=
---        clock_timestamp() + interval '1 minute'` (admitting 0143's bounded
---        monotonic drag while blocking `'infinity'` and far-future poisoning;
---        read-side `escalation.sealed_appeal_answer_sql` keeps strict
---        `<= clock_timestamp()` so no future-dated row closes escalation,
---        silences paging, or renders on her receipt until it is due to fold),
+--        visible `ref = NEW.answered_by`, finite `created_at` that is either
+--        due (`<= clock_timestamp()`) or inherited verbatim via 0143's
+--        monotonic drag from a prior non-quarantined, unfolded staging row on
+--        the same appeal and card (`card_id IS NOT DISTINCT FROM NEW.card_id`,
+--        `literal IN ('appeal.opened', 'appeal.routed',
+--        'report.stale_escalated')`, `NOT folded`, `staging_seq <
+--        _ans.staging_seq`, finite `created_at <= clock_timestamp() +
+--        interval '2 days'`; read-side `escalation.sealed_appeal_answer_sql`
+--        still keeps strict `<= clock_timestamp()` so no future-dated row
+--        closes escalation, silences paging, or renders on her receipt until
+--        it is due to fold),
 --        `(card_id IS NOT NULL OR payload ? 'scope')`, visible `reason`, and
 --        (for `record_expired`) visible `policy`;
 --     3. if that staging row already has `folded = true`, a matching sealed
@@ -72,10 +77,13 @@ BEGIN
                           SELECT 1
                           FROM spine.event_staging _prior
                           WHERE _prior.tenant_id = _ans.tenant_id
+                            AND _prior.card_id IS NOT DISTINCT FROM NEW.card_id
                             AND _prior.payload->>'appeal_id' = NEW.appeal_id::text
                             AND _prior.staging_seq < _ans.staging_seq
-                            AND _prior.literal <> 'appeal.answered'
+                            AND _prior.literal IN ('appeal.opened', 'appeal.routed', 'report.stale_escalated')
+                            AND NOT _prior.folded
                             AND pg_catalog.isfinite(_prior.created_at)
+                            AND _prior.created_at <= pg_catalog.clock_timestamp() + interval '2 days'
                             AND _ans.created_at = _prior.created_at
                             AND NOT EXISTS (
                                 SELECT 1
