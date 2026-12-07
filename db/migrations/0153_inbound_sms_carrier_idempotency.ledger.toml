@@ -1,0 +1,10 @@
+# Issue #486 (D-09; F1-005, F4-033): inbound SMS carrier message idempotency.
+# 0153 adds spine.sms_inbound_deliveries keyed by (tenant_id,
+# carrier_message_id), its ENABLE and FORCE ROW LEVEL SECURITY with its
+# tenant_isolation policy on spine.current_tenant() (one enable_rls), and its
+# own guard spine.an_sms_inbound_delivery_is_guarded() as a row trigger and a
+# TRUNCATE trigger, each ENABLE ALWAYS (two always_triggers). It drops,
+# replaces, and widens nothing, so weakenings is empty.
+weakenings = []
+always_triggers = 2
+enable_rls = 1
