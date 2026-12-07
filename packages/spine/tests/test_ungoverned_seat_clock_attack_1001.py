@@ -580,17 +580,11 @@ class HalfNamedPolicyOpenTest(unittest.TestCase):
     def tearDownClass(cls):
         cls.conn.close()
 
-    @unittest.expectedFailure
     def test_a_half_named_policy_never_LOOSENS_its_own_named_acknowledgment(self):
-        """EXPECTED_FAILURE: #1194, waits for `_clocks` to keep a named acknowledgment that is tighter than the fallback when the policy names no resolution clock for the urgency; reachable only on a campus whose policy names an acknowledgment under 5 minutes without a resolution clock for that urgency, which the fictional campus does not have (its tightest named acknowledgment is 5 minutes).
-        EXPECTED_FAILURE_PATH: packages/spine/route/resolve.py
-
-        Fault: resolve.py:405-411 falls back on BOTH numbers when either is
-        missing, so a policy that says "acknowledge a critical report in 2
-        minutes" and names no resolution clock gets 5 minutes, against the
-        function's own rule ("not a reason to invent a generous clock ...
-        the tightest"). The person who reported waits more than twice as
-        long as her seat's own policy says before anyone is told."""
+        """Regression for #1194 (cured with #2242): `_clocks` keeps a named
+        acknowledgment that is tighter than the fallback when the policy names
+        no resolution clock for the urgency, rather than loosening 2 minutes to
+        the 5-minute ungoverned fallback."""
         with self.conn.cursor() as cur:
             cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
                         "(%s, 'triaged') RETURNING card_id", (T1,))

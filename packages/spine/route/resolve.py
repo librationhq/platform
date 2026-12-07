@@ -203,11 +203,18 @@ def resolve(cur, *, tenant_id: str, issue_class: str,
             release_id=release_id, unknown_entities=tuple(unknown))
 
     backups = _chain(cur, release_id, owner, "backup_to", walkable, path)
-    policy = _one_hop(cur, release_id, owner, "governed_by", walkable, path)
-    ack, sla = _clocks(cur, release_id, policy, urgency)
+    policies = _one_hop(cur, release_id, owner, "governed_by", walkable, path)
+    ack, sla = _tightest_clocks(cur, release_id, policies, urgency)
+    try:
+        ack_deadline = now + ack
+    except OverflowError:
+        try:
+            ack_deadline = now + _UNGOVERNED_ACK
+        except OverflowError:
+            ack_deadline = datetime.max.replace(tzinfo=now.tzinfo)
     return Assignment(
         owner_ref=owner, backups=tuple(backups), accepted_sla=sla,
-        ack_deadline=now + ack, release_id=release_id,
+        ack_deadline=ack_deadline, release_id=release_id,
         rule_path=tuple(path), reached=tuple(reached),
         unknown_entities=tuple(unknown))
 
@@ -362,17 +369,19 @@ def _chain(cur, release_id, start, edge_type, walkable, path):
 
 
 def _one_hop(cur, release_id, start, edge_type, walkable, path):
+    """Return every outgoing `edge_type` destination one hop from `start` in
+    deterministic `dst_node` order, recording each traversed edge on `path`.
+    Empty tuple when `edge_type` is not walkable or no edge exists."""
     if edge_type not in walkable:
-        return None
+        return ()
     cur.execute(
         "SELECT dst_node FROM graph.edges WHERE release_id = %s "
-        "AND src_node = %s AND edge_type = %s ORDER BY dst_node LIMIT 1",
+        "AND src_node = %s AND edge_type = %s ORDER BY dst_node",
         (release_id, start, edge_type))
-    row = cur.fetchone()
-    if row is None:
-        return None
-    path.append((start, edge_type, row[0]))
-    return row[0]
+    dsts = tuple(row[0] for row in cur.fetchall())
+    for dst in dsts:
+        path.append((start, edge_type, dst))
+    return dsts
 
 
 #: The floor a seat with no governing policy falls back to. Named, not
@@ -390,6 +399,41 @@ _UNGOVERNED_ACK = timedelta(minutes=5)
 _UNGOVERNED_SLA = timedelta(minutes=30)
 
 
+#: Hard upper bound on any policy clock in whole minutes (1 year, matching
+#: `console_api.py`; safely below PostgreSQL `INT4` max and `datetime.max`
+#: overflow). Any value outside `[1, _MAX_POLICY_MINUTES]` fails tight.
+_MAX_POLICY_MINUTES = 525_600
+
+
+def _positive_minutes(value) -> int | None:
+    """An exact whole positive integer number of minutes in
+    `[1, _MAX_POLICY_MINUTES]`, matching `owed._named`'s whole-minute
+    discipline and rejecting booleans, floats, strings, zero, negatives,
+    and overflow/INT4-exceeding values."""
+    if type(value) is not int or value < 1 or value > _MAX_POLICY_MINUTES:
+        return None
+    return value
+
+
+def _tightest_clocks(cur, release_id, policies, urgency):
+    """Compute the tightest (minimum) positive `(ack, sla)` across every
+    governing policy edge on the seat. When multiple `governed_by` policies
+    apply, each clock axis takes its minimum across all of them so a looser
+    policy can never hide a tighter safety clock regardless of `dst_node`
+    order."""
+    if policies is None:
+        policy_list: tuple[str, ...] = ()
+    elif isinstance(policies, str):
+        policy_list = (policies,)
+    else:
+        policy_list = tuple(policies)
+    if not policy_list:
+        return _clocks(cur, release_id, None, urgency)
+    pairs = [_clocks(cur, release_id, policy, urgency)
+             for policy in policy_list]
+    return min(ack for ack, _ in pairs), min(sla for _, sla in pairs)
+
+
 def _clocks(cur, release_id, policy, urgency):
     # `calendar_window` was a parameter here and never read — **my own
     # law ("an accepted-and-ignored parameter is a lie in a signature"),
@@ -401,12 +445,22 @@ def _clocks(cur, release_id, policy, urgency):
     cur.execute("SELECT attrs FROM graph.nodes WHERE release_id = %s "
                 "AND node_id = %s", (release_id, policy))
     row = cur.fetchone()
-    attrs = row[0] if row else {}
-    ack = (attrs.get("ack_minutes") or {}).get(urgency)
-    sla = (attrs.get("sla_minutes") or {}).get(urgency)
+    attrs = row[0] if row and isinstance(row[0], dict) else {}
+    ack_map = attrs.get("ack_minutes")
+    sla_map = attrs.get("sla_minutes")
+    ack = _positive_minutes(
+        ack_map.get(urgency) if isinstance(ack_map, dict) else None)
+    sla = _positive_minutes(
+        sla_map.get(urgency) if isinstance(sla_map, dict) else None)
     if ack is None or sla is None:
-        # An urgency the policy does not name is not a reason to invent a
-        # generous clock. FAIL TOWARD THE SAFE DIRECTION and say which
-        # way: the tightest.
-        return _UNGOVERNED_ACK, _UNGOVERNED_SLA
-    return timedelta(minutes=ack), timedelta(minutes=sla)
+        # An urgency the policy omits on either axis is not a reason to invent
+        # a generous clock or loosen a tighter named one (#1194). FAIL TOWARD
+        # THE SAFE DIRECTION on each axis while keeping `sla >= ack`.
+        ack_td = (_UNGOVERNED_ACK if ack is None
+                  else min(timedelta(minutes=ack), _UNGOVERNED_ACK))
+        sla_td = (_UNGOVERNED_SLA if sla is None
+                  else min(timedelta(minutes=sla), _UNGOVERNED_SLA))
+        return min(ack_td, sla_td), sla_td
+    ack_td = timedelta(minutes=ack)
+    sla_td = timedelta(minutes=sla)
+    return min(ack_td, sla_td), sla_td

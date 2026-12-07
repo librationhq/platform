@@ -19,11 +19,12 @@ campus and never a shield seat (`roles.SHIELD_SEATS`). Nobody resolves: the
 row is still written, holder NULL, basis `none`, and a later beat names one.
 
 **THE WINDOW (`ack_window`)** is the routing policy's own, in whole minutes:
-the `governed_by` policy of the notice's owner in the graph release in force
-at the moment of naming. For urgency class u it is the minimum, over u and
-every less urgent class, of the policy's named `ack_minutes` for that class,
-else routing's `_UNGOVERNED_ACK`. So a more urgent notice never gets a longer
-window, and no number is invented. Anything unreadable gives the fallback.
+the tightest `governed_by` policy of the notice's owner in the graph release in
+force at the moment of naming. For urgency class u it is the minimum, over every
+governing policy and over u and every less urgent class, of the policy's named
+`ack_minutes` for that class, else routing's `_UNGOVERNED_ACK`. So a more
+urgent notice never gets a longer window, a looser policy never hides a tighter
+one, and no number is invented. Anything unreadable gives the fallback.
 
 **THE DEADLINE** is the earlier of the follow-up's opening plus the window and
 every earlier holding's deadline: a later naming never extends the clock.
@@ -111,8 +112,11 @@ def _named(value) -> int | None:
 def ack_window(conn, cur, *, tenant_id: str, owner_ref: str | None,
                urgency: str | None) -> tuple[int, str, str | None]:
     """`(minutes, window_source, window_policy)` for a notice owned by
-    `owner_ref` at `urgency`, from the release in force now. The graph is
-    read inside its own savepoint, so a failure reading it gives the
+    `owner_ref` at `urgency`, from the release in force now. When multiple
+    `governed_by` policies govern `owner_ref`, the tightest (minimum) window
+    across all of them wins (ties prefer an explicit policy over the
+    ungoverned fallback, then lexicographically smallest policy id). The
+    graph is read inside its own savepoint, so a failure reading it gives the
     fallback and leaves the caller's transaction usable."""
     fallback = (_FALLBACK_MINUTES, "ungoverned", None)
     if urgency not in URGENCY_ORDER or owner_ref is None:
@@ -121,26 +125,42 @@ def ack_window(conn, cur, *, tenant_id: str, owner_ref: str | None,
         with conn.transaction():
             release_id, ontology = _release_in_force(cur, tenant_id)
             walkable = routing_edge_types(cur, ontology)
-            policy = _one_hop(cur, release_id, owner_ref, "governed_by",
-                              walkable, [])
-            if policy is None:
+            policies = _one_hop(cur, release_id, owner_ref, "governed_by",
+                                walkable, [])
+            if not policies:
                 return fallback
-            cur.execute("SELECT attrs FROM graph.nodes WHERE release_id = %s "
-                        "AND node_id = %s", (release_id, policy))
-            row = cur.fetchone()
+            policy_list = ((policies,) if isinstance(policies, str)
+                           else tuple(policies))
+            cur.execute(
+                "SELECT node_id, attrs FROM graph.nodes "
+                "WHERE tenant_id = %s AND release_id = %s "
+                "AND node_id = ANY(%s) ORDER BY node_id",
+                (tenant_id, release_id, list(policy_list)))
+            rows = cur.fetchall()
     except Exception:  # noqa: BLE001 — the window falls back, never fails
         _LOG.warning("last-inch window: the graph could not be read; the "
                      "fallback window applies")
         return fallback
-    attrs = row[0] if row and isinstance(row[0], dict) else {}
-    minutes = attrs.get("ack_minutes")
-    minutes = minutes if isinstance(minutes, dict) else {}
     classes = URGENCY_ORDER[:URGENCY_ORDER.index(urgency) + 1]
-    named = [_named(minutes.get(c)) for c in classes]
-    window = min(_FALLBACK_MINUTES if n is None else n for n in named)
-    if window in named:
-        return window, "policy", policy
-    return fallback
+    attrs_by_id = {node_id: attrs for node_id, attrs in rows}
+    best: tuple[int, str, str | None] | None = None
+    best_key: tuple[int, int, str] | None = None
+    for policy in sorted(policy_list):
+        raw = attrs_by_id.get(policy)
+        attrs = raw if isinstance(raw, dict) else {}
+        minutes = attrs.get("ack_minutes")
+        minutes = minutes if isinstance(minutes, dict) else {}
+        named = [_named(minutes.get(c)) for c in classes]
+        window = min(_FALLBACK_MINUTES if n is None else n for n in named)
+        if window in named:
+            cand = (window, "policy", policy)
+            key = (window, 0, policy)
+        else:
+            cand = fallback
+            key = (window, 1, "")
+        if best_key is None or key < best_key:
+            best, best_key = cand, key
+    return best if best is not None else fallback
 
 
 _INSERT = (
