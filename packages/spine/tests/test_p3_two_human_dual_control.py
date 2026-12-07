@@ -1363,6 +1363,317 @@ class DualControlUnitTest(unittest.TestCase):
             if isinstance(node, ast.Attribute) and node.attr in {"now", "utcnow", "time", "monotonic"}:
                 self.fail(f"dual_control.py must pass clocks in, never read wall clock (.{node.attr})")
 
+    # ── 12. Surgical cure tests (P0 #1, P0 #2, P1 #3, P1 #4) ────────────
+
+    def test_zone_is_bound_into_action_commitment_and_over_cap_payload(self):
+        """P0 #1: zone=None vs zone='zone-north' for identical over_cap_send
+        fields MUST produce distinct commitments and reject cross-zone countersign."""
+        t_none, p_none = dc.build_over_cap_send_payload(
+            notice_id=NOTICE_1,
+            recipient_count=200,
+            artifact_hash=HASH_A,
+            zone=None,
+        )
+        t_north, p_north = dc.build_over_cap_send_payload(
+            notice_id=NOTICE_1,
+            recipient_count=200,
+            artifact_hash=HASH_A,
+            zone="zone-north",
+        )
+        self.assertEqual(t_none, t_north)
+        self.assertIsNone(p_none["zone"])
+        self.assertEqual(p_north["zone"], "zone-north")
+
+        c_none = dc.compute_action_commitment(
+            tenant_id=T1,
+            power_kind="over_cap_send",
+            target_ref=t_none,
+            action_payload=p_none,
+            zone=None,
+        )
+        c_north = dc.compute_action_commitment(
+            tenant_id=T1,
+            power_kind="over_cap_send",
+            target_ref=t_north,
+            action_payload=p_north,
+            zone="zone-north",
+        )
+        self.assertNotEqual(c_none, c_north)
+
+        # Even with identical payload dicts, compute_action_commitment separates zone
+        same_payload = {"notice_id": NOTICE_1, "recipient_count": 200, "artifact_hash": HASH_A.hex()}
+        c_raw_none = dc.compute_action_commitment(
+            tenant_id=T1,
+            power_kind="over_cap_send",
+            target_ref=NOTICE_1,
+            action_payload=same_payload,
+            zone=None,
+        )
+        c_raw_north = dc.compute_action_commitment(
+            tenant_id=T1,
+            power_kind="over_cap_send",
+            target_ref=NOTICE_1,
+            action_payload=same_payload,
+            zone="zone-north",
+        )
+        self.assertNotEqual(c_raw_none, c_raw_north)
+
+        # Initiating with zone='zone-north' cannot be countersigned using zone=None commitment
+        req = dc.initiate_over_cap_send(
+            self.conn,
+            tenant_id=T1,
+            notice_id=NOTICE_1,
+            recipient_count=200,
+            artifact_hash=HASH_A,
+            first_actor_ref="ops-lead",
+            reason="Zone-bound over-cap send",
+            ttl_seconds=600,
+            now=BASE_NOW,
+            zone="zone-north",
+        )
+        self.assertEqual(req.action_commitment, c_north)
+        with self.assertRaises(ValueError):
+            dc.countersign_dual_control(
+                self.conn,
+                tenant_id=T1,
+                request_id=req.request_id,
+                expected_commitment=c_none,
+                second_actor_ref="dean-rivera",
+                reason="Attempting cross-zone commitment countersign",
+                now=BASE_NOW + timedelta(seconds=10),
+            )
+
+    def test_causal_timestamp_ordering_enforced_across_all_transitions(self):
+        """P0 #2: now < created_at fails on countersign (pending + idempotent retry),
+        refuse, and consume; now < countersigned_at fails on require/consume."""
+        req = dc.initiate_structural_graph_edit(
+            self.conn,
+            tenant_id=T1,
+            graph_id="campus-graph-causal",
+            release_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="Causal clock ordering probe",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        # Countersign before created_at -> ValueError
+        with self.assertRaises(ValueError):
+            dc.countersign_dual_control(
+                self.conn,
+                tenant_id=T1,
+                request_id=req.request_id,
+                expected_commitment=req.action_commitment,
+                second_actor_ref="provost-chen",
+                reason="Backdated countersign",
+                now=BASE_NOW - timedelta(seconds=1),
+            )
+        # Refuse before created_at -> ValueError
+        with self.assertRaises(ValueError):
+            dc.refuse_dual_control(
+                self.conn,
+                tenant_id=T1,
+                request_id=req.request_id,
+                refused_by_ref="provost-chen",
+                reason="Backdated refusal",
+                now=BASE_NOW - timedelta(seconds=1),
+            )
+        # Lawful countersign at +30s
+        dc.countersign_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=req.request_id,
+            expected_commitment=req.action_commitment,
+            second_actor_ref="provost-chen",
+            reason="Lawful countersign",
+            now=BASE_NOW + timedelta(seconds=30),
+        )
+        # Idempotent retry before created_at -> ValueError
+        with self.assertRaises(ValueError):
+            dc.countersign_dual_control(
+                self.conn,
+                tenant_id=T1,
+                request_id=req.request_id,
+                expected_commitment=req.action_commitment,
+                second_actor_ref="provost-chen",
+                reason="Backdated idempotent retry",
+                now=BASE_NOW - timedelta(seconds=5),
+            )
+        # Consume before created_at -> ValueError
+        with self.assertRaises(ValueError):
+            dc.authorize_structural_graph_edit(
+                self.conn,
+                tenant_id=T1,
+                request_id=req.request_id,
+                graph_id="campus-graph-causal",
+                release_hash=HASH_A,
+                executed_by_ref="dean-rivera",
+                now=BASE_NOW - timedelta(seconds=1),
+            )
+        # Require & consume before countersigned_at (+29s < +30s) -> ValueError
+        with self.assertRaises(ValueError):
+            dc.authorize_structural_graph_edit(
+                self.conn,
+                tenant_id=T1,
+                request_id=req.request_id,
+                graph_id="campus-graph-causal",
+                release_hash=HASH_A,
+                executed_by_ref="dean-rivera",
+                now=BASE_NOW + timedelta(seconds=29),
+                consume=False,
+            )
+        with self.assertRaises(ValueError):
+            dc.authorize_structural_graph_edit(
+                self.conn,
+                tenant_id=T1,
+                request_id=req.request_id,
+                graph_id="campus-graph-causal",
+                release_hash=HASH_A,
+                executed_by_ref="dean-rivera",
+                now=BASE_NOW + timedelta(seconds=29),
+                consume=True,
+            )
+        # Exactly at countersigned_at (+30s) succeeds
+        consumed = dc.authorize_structural_graph_edit(
+            self.conn,
+            tenant_id=T1,
+            request_id=req.request_id,
+            graph_id="campus-graph-causal",
+            release_hash=HASH_A,
+            executed_by_ref="dean-rivera",
+            now=BASE_NOW + timedelta(seconds=30),
+            consume=True,
+        )
+        self.assertEqual(consumed.state, "consumed")
+
+    def test_deep_payload_nesting_and_mongolian_fvs_rejected(self):
+        """P1 #3: 1500-level nested payload raises ValueError (never RecursionError);
+        Mongolian Free Variation Selectors U+180B..U+180D and U+180F are rejected."""
+        nested: dict = {"leaf": 1}
+        for _ in range(1500):
+            nested = {"k": nested}
+        with self.assertRaises(ValueError):
+            dc.canonical_payload_json(nested)
+
+        # Exactly at MAX_PAYLOAD_DEPTH succeeds; one deeper fails with ValueError
+        at_limit: dict = {"v": 1}
+        for _ in range(dc.MAX_PAYLOAD_DEPTH - 1):
+            at_limit = {"k": at_limit}
+        self.assertIsInstance(dc.canonical_payload_json(at_limit), str)
+        over_limit = {"k": at_limit}
+        with self.assertRaises(ValueError):
+            dc.canonical_payload_json(over_limit)
+
+        for fvs in ("\u180b", "\u180c", "\u180d", "\u180f"):
+            with self.subTest(char=f"U+{ord(fvs):04X}"):
+                with self.assertRaises(ValueError):
+                    dc.canonicalize_actor_ref(f"dean-rivera{fvs}")
+                with self.assertRaises(ValueError):
+                    dc.validate_visible_reason(fvs)
+                with self.assertRaises(ValueError):
+                    dc.validate_visible_reason(f"Reason with{fvs}selector")
+
+    def test_ambiguous_case_colliding_handles_and_initiator_revocation_on_retry(self):
+        """P1 #4: case-colliding operator handles fail closed as ambiguous;
+        deactivated or re-keyed initiator is refused even on idempotent retry."""
+        # Seed two distinct seats differing only by case
+        self.db.add_operator(T1, "Alice-Ops", active=True)
+        self.db.add_operator(T1, "alice-ops", active=True)
+        self.db.add_role(T1, "Alice-Ops", "approver", None)
+        self.db.add_role(T1, "alice-ops", "approver", None)
+
+        with self.assertRaises(PermissionError) as caught:
+            dc.initiate_structural_graph_edit(
+                self.conn,
+                tenant_id=T1,
+                graph_id="campus-graph-ambig",
+                release_hash=HASH_A,
+                first_actor_ref="alice-ops",
+                reason="Ambiguous handle probe",
+                ttl_seconds=600,
+                now=BASE_NOW,
+            )
+        self.assertIn("ambiguous", str(caught.exception).lower())
+
+        # Deactivating initiator AFTER countersign must refuse idempotent retry too
+        req = dc.initiate_structural_graph_edit(
+            self.conn,
+            tenant_id=T1,
+            graph_id="campus-graph-init-revoke",
+            release_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="Initiator revocation probe",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        dc.countersign_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=req.request_id,
+            expected_commitment=req.action_commitment,
+            second_actor_ref="provost-chen",
+            reason="Initial co-sign before initiator deactivation",
+            now=BASE_NOW + timedelta(seconds=10),
+        )
+        # Deactivate initiator -> idempotent retry MUST fail closed
+        self.db.set_active(T1, "dean-rivera", False)
+        with self.assertRaises(PermissionError):
+            dc.countersign_dual_control(
+                self.conn,
+                tenant_id=T1,
+                request_id=req.request_id,
+                expected_commitment=req.action_commitment,
+                second_actor_ref="provost-chen",
+                reason="Idempotent retry after initiator deactivated",
+                now=BASE_NOW + timedelta(seconds=15),
+            )
+
+        # Re-activate initiator with a DIFFERENT operator_id (handle recycled) ->
+        # both pending countersign and idempotent retry MUST refuse UUID mismatch!
+        self.db.add_operator(
+            T1,
+            "dean-rivera",
+            active=True,
+            operator_id="99999999-9999-4999-8999-999999999999",
+        )
+        with self.assertRaises(PermissionError):
+            dc.countersign_dual_control(
+                self.conn,
+                tenant_id=T1,
+                request_id=req.request_id,
+                expected_commitment=req.action_commitment,
+                second_actor_ref="provost-chen",
+                reason="Idempotent retry after initiator handle re-issued",
+                now=BASE_NOW + timedelta(seconds=20),
+            )
+
+        # Also verify pending countersign refuses recycled initiator UUID
+        req2 = dc.initiate_structural_graph_edit(
+            self.conn,
+            tenant_id=T1,
+            graph_id="campus-graph-init-uuid",
+            release_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="Pending initiator UUID binding probe",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        self.db.add_operator(
+            T1,
+            "dean-rivera",
+            active=True,
+            operator_id="88888888-8888-4888-8888-888888888888",
+        )
+        with self.assertRaises(PermissionError):
+            dc.countersign_dual_control(
+                self.conn,
+                tenant_id=T1,
+                request_id=req2.request_id,
+                expected_commitment=req2.action_commitment,
+                second_actor_ref="provost-chen",
+                reason="Pending co-sign after initiator UUID changed",
+                now=BASE_NOW + timedelta(seconds=25),
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

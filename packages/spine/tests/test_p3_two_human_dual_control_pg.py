@@ -641,6 +641,150 @@ class DualControlPGTest(unittest.TestCase):
                     self.assertIn("a_dual_control_request_is_kept", str(caught.exception))
                 c.rollback()
 
+    # ── 7. Surgical cure PG18 witnesses (zone binding, causal clocks, DB CHECKs) ─
+
+    def test_zone_binding_causal_ordering_and_db_checks_under_spine_app(self):
+        conn = self._app_conn(T1)
+
+        # P0 #1: zone-north vs campus-wide None commitments differ; cross-zone countersign refuses
+        req_z = dc.initiate_over_cap_send(
+            conn,
+            tenant_id=T1,
+            notice_id=NOTICE_2,
+            recipient_count=240,
+            artifact_hash=HASH_B,
+            first_actor_ref="ops-lead",
+            reason="Zone-north over-cap advisory",
+            ttl_seconds=600,
+            now=BASE_NOW,
+            zone="zone-north",
+        )
+        t_none, p_none = dc.build_over_cap_send_payload(
+            notice_id=NOTICE_2,
+            recipient_count=240,
+            artifact_hash=HASH_B,
+            zone=None,
+        )
+        c_none = dc.compute_action_commitment(
+            tenant_id=T1,
+            power_kind="over_cap_send",
+            target_ref=t_none,
+            action_payload=p_none,
+            zone=None,
+        )
+        self.assertNotEqual(req_z.action_commitment, c_none)
+        with self.assertRaises(ValueError):
+            dc.countersign_dual_control(
+                conn,
+                tenant_id=T1,
+                request_id=req_z.request_id,
+                expected_commitment=c_none,
+                second_actor_ref="dean-rivera",
+                reason="Cross-zone commitment mismatch",
+                now=BASE_NOW + timedelta(seconds=10),
+            )
+
+        # P0 #1 DB CHECK: campus-wide power with non-NULL zone refused by CHECK
+        with psycopg.connect(db_util.DSN) as c:
+            with c.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+                with self.assertRaises(psycopg.errors.CheckViolation) as caught:
+                    cur.execute(
+                        "INSERT INTO spine.dual_control_requests ("
+                        "tenant_id, power_kind, target_ref, action_commitment, "
+                        "action_payload, zone, state, first_actor_ref, first_operator_id, "
+                        "reason, created_at, ttl_seconds, expires_at"
+                        ") SELECT %s, 'structural_graph_edit', 'zoned-graph', %s, '{}'::jsonb, "
+                        "'zone-north', 'pending', 'dean-rivera', o.operator_id, 'bad zone', "
+                        "%s, 60, %s FROM spine.operators o "
+                        "WHERE o.tenant_id = %s AND o.handle = 'dean-rivera'",
+                        (T1, HASH_A, BASE_NOW, BASE_NOW + timedelta(seconds=60), T1),
+                    )
+                self.assertIn("dual_control_campus_wide_has_no_zone", str(caught.exception))
+            c.rollback()
+
+        # P0 #2: causal timestamp ordering on countersign, refuse, and consume
+        req_c = dc.initiate_structural_graph_edit(
+            conn,
+            tenant_id=T1,
+            graph_id="meridian-graph-causal-pg",
+            release_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="PG causal ordering witness",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        with self.assertRaises(ValueError):
+            dc.countersign_dual_control(
+                conn,
+                tenant_id=T1,
+                request_id=req_c.request_id,
+                expected_commitment=req_c.action_commitment,
+                second_actor_ref="provost-chen",
+                reason="Backdated countersign",
+                now=BASE_NOW - timedelta(seconds=1),
+            )
+        with self.assertRaises(ValueError):
+            dc.refuse_dual_control(
+                conn,
+                tenant_id=T1,
+                request_id=req_c.request_id,
+                refused_by_ref="provost-chen",
+                reason="Backdated refusal",
+                now=BASE_NOW - timedelta(seconds=1),
+            )
+        dc.countersign_dual_control(
+            conn,
+            tenant_id=T1,
+            request_id=req_c.request_id,
+            expected_commitment=req_c.action_commitment,
+            second_actor_ref="provost-chen",
+            reason="Lawful co-sign at +30s",
+            now=BASE_NOW + timedelta(seconds=30),
+        )
+        with self.assertRaises(ValueError):
+            dc.authorize_structural_graph_edit(
+                conn,
+                tenant_id=T1,
+                request_id=req_c.request_id,
+                graph_id="meridian-graph-causal-pg",
+                release_hash=HASH_A,
+                executed_by_ref="dean-rivera",
+                now=BASE_NOW + timedelta(seconds=29),
+            )
+        # DB trigger directly refuses backdated consumed_at < countersigned_at
+        with psycopg.connect(db_util.DSN) as c:
+            with c.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+                with self.assertRaises(psycopg.errors.CheckViolation) as caught:
+                    cur.execute(
+                        "UPDATE spine.dual_control_requests "
+                        "SET state = 'consumed', consumed_at = %s, consumed_by_ref = 'dean-rivera' "
+                        "WHERE tenant_id = %s AND request_id = %s",
+                        (BASE_NOW + timedelta(seconds=29), T1, req_c.request_id),
+                    )
+                self.assertIn("a_dual_control_request_is_kept", str(caught.exception))
+            c.rollback()
+
+        # DB CHECK directly refuses expires_at != created_at + ttl_seconds * 1s
+        with psycopg.connect(db_util.DSN) as c:
+            with c.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+                with self.assertRaises(psycopg.errors.CheckViolation) as caught:
+                    cur.execute(
+                        "INSERT INTO spine.dual_control_requests ("
+                        "tenant_id, power_kind, target_ref, action_commitment, "
+                        "action_payload, state, first_actor_ref, first_operator_id, "
+                        "reason, created_at, ttl_seconds, expires_at"
+                        ") SELECT %s, 'structural_graph_edit', 'bad-exp', %s, '{}'::jsonb, "
+                        "'pending', 'dean-rivera', o.operator_id, 'inflated expiry', "
+                        "%s, 60, %s FROM spine.operators o "
+                        "WHERE o.tenant_id = %s AND o.handle = 'dean-rivera'",
+                        (T1, HASH_A, BASE_NOW, BASE_NOW + timedelta(seconds=120), T1),
+                    )
+                self.assertIn("dual_control_expiry_after_creation", str(caught.exception))
+            c.rollback()
+
 
 if __name__ == "__main__":
     unittest.main()

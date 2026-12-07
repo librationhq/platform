@@ -90,21 +90,23 @@ CREATE TABLE spine.dual_control_requests (
         length(btrim(target_ref)) >= 1 AND length(target_ref) <= 256),
     CONSTRAINT dual_control_zone_is_a_name CHECK (
         zone IS NULL OR zone ~ '^[!-~]{1,64}$'),
+    CONSTRAINT dual_control_campus_wide_has_no_zone CHECK (
+        zone IS NULL OR power_kind IN ('over_cap_send', 'privileged_capability_grant')),
     CONSTRAINT dual_control_reason_present CHECK (
         length(btrim(reason)) >= 1 AND length(reason) <= 1024),
     -- two comparisons, never BETWEEN (test_hardener_names_its_catalogs)
     CONSTRAINT dual_control_ttl_in_bounds CHECK (
         ttl_seconds >= 1 AND ttl_seconds <= 86400),
     CONSTRAINT dual_control_expiry_after_creation CHECK (
-        expires_at > created_at),
+        expires_at = created_at + (ttl_seconds * interval '1 second')),
     CONSTRAINT dual_control_distinct_countersigner CHECK (
         second_actor_ref IS NULL
-        OR (second_actor_ref <> first_actor_ref
+        OR (lower(second_actor_ref) <> lower(first_actor_ref)
             AND second_operator_id IS NOT NULL
             AND second_operator_id <> first_operator_id)),
     CONSTRAINT dual_control_distinct_refuser CHECK (
         refused_by_ref IS NULL
-        OR (refused_by_ref <> first_actor_ref
+        OR (lower(refused_by_ref) <> lower(first_actor_ref)
             AND refused_operator_id IS NOT NULL
             AND refused_operator_id <> first_operator_id)),
     CONSTRAINT dual_control_pending_shape CHECK (
@@ -193,23 +195,25 @@ BEGIN
         RAISE EXCEPTION USING ERRCODE = 'check_violation',
             MESSAGE = 'dual-control initiation fields are immutable once recorded';
     END IF;
-    -- Transition 1: pending -> countersigned (strictly before expiry)
+    -- Transition 1: pending -> countersigned (causal & strictly before expiry)
     IF OLD.state = 'pending' AND NEW.state = 'countersigned' THEN
-        IF NEW.countersigned_at >= OLD.expires_at THEN
+        IF NEW.countersigned_at < OLD.created_at
+           OR NEW.countersigned_at >= OLD.expires_at THEN
             RAISE EXCEPTION USING ERRCODE = 'check_violation',
-                MESSAGE = 'cannot countersign an expired dual-control request';
+                MESSAGE = 'countersignature timestamp must lie within [created_at, expires_at)';
         END IF;
         RETURN NEW;
     END IF;
-    -- Transition 2: pending -> refused (strictly before expiry)
+    -- Transition 2: pending -> refused (causal & strictly before expiry)
     IF OLD.state = 'pending' AND NEW.state = 'refused' THEN
-        IF NEW.refused_at >= OLD.expires_at THEN
+        IF NEW.refused_at < OLD.created_at
+           OR NEW.refused_at >= OLD.expires_at THEN
             RAISE EXCEPTION USING ERRCODE = 'check_violation',
-                MESSAGE = 'cannot refuse an expired dual-control request';
+                MESSAGE = 'refusal timestamp must lie within [created_at, expires_at)';
         END IF;
         RETURN NEW;
     END IF;
-    -- Transition 3: countersigned -> consumed (strictly before expiry, co-sign immutable)
+    -- Transition 3: countersigned -> consumed (causal, strictly before expiry, co-sign immutable)
     IF OLD.state = 'countersigned' AND NEW.state = 'consumed' THEN
         IF NEW.second_actor_ref IS DISTINCT FROM OLD.second_actor_ref
            OR NEW.second_operator_id IS DISTINCT FROM OLD.second_operator_id
@@ -218,9 +222,11 @@ BEGIN
             RAISE EXCEPTION USING ERRCODE = 'check_violation',
                 MESSAGE = 'dual-control countersignature is immutable once recorded';
         END IF;
-        IF NEW.consumed_at >= OLD.expires_at THEN
+        IF NEW.consumed_at < OLD.countersigned_at
+           OR NEW.consumed_at < OLD.created_at
+           OR NEW.consumed_at >= OLD.expires_at THEN
             RAISE EXCEPTION USING ERRCODE = 'check_violation',
-                MESSAGE = 'cannot consume an expired dual-control request';
+                MESSAGE = 'consumption timestamp must lie within [countersigned_at, expires_at)';
         END IF;
         RETURN NEW;
     END IF;

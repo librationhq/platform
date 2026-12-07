@@ -78,6 +78,7 @@ MIN_TTL_SECONDS = 1
 MAX_TTL_SECONDS = 86400
 MAX_REASON_LENGTH = 1024
 MAX_TARGET_REF_LENGTH = 256
+MAX_PAYLOAD_DEPTH = 32
 
 _ZONE_RE = re.compile(r"^[!-~]{1,64}$")
 _CAPABILITY_RE = re.compile(r"^[a-z0-9_.:-]{1,64}$")
@@ -97,7 +98,11 @@ _FORBIDDEN_CODEPOINTS: frozenset[int] = frozenset({
     0x1160,  # HANGUL JUNGSEONG FILLER (Lo)
     0x17B4,  # KHMER VOWEL INHERENT AQ (Mn)
     0x17B5,  # KHMER VOWEL INHERENT AA (Mn)
+    0x180B,  # MONGOLIAN FREE VARIATION SELECTOR ONE (Mn)
+    0x180C,  # MONGOLIAN FREE VARIATION SELECTOR TWO (Mn)
+    0x180D,  # MONGOLIAN FREE VARIATION SELECTOR THREE (Mn)
     0x180E,  # MONGOLIAN VOWEL SEPARATOR (Cf)
+    0x180F,  # MONGOLIAN FREE VARIATION SELECTOR FOUR (Mn)
     0x2800,  # BRAILLE PATTERN BLANK (So)
     0x3164,  # HANGUL FILLER (Lo)
     0xFFA0,  # HALFWIDTH HANGUL FILLER (Lo)
@@ -289,7 +294,11 @@ def _normalize_digest_bytes(value: bytes | bytearray | memoryview | str, *, fiel
     raise ValueError(f"{field_name} must be 32 bytes or 64 hex characters")
 
 
-def _validate_json_value(value: Any) -> Any:
+def _validate_json_value(value: Any, *, _depth: int = 0) -> Any:
+    if _depth > MAX_PAYLOAD_DEPTH:
+        raise ValueError(
+            f"action_payload nesting depth exceeds maximum ({MAX_PAYLOAD_DEPTH})"
+        )
     if value is None or isinstance(value, (bool, int)):
         return value
     if isinstance(value, float):
@@ -300,14 +309,14 @@ def _validate_json_value(value: Any) -> Any:
         _assert_no_forbidden_chars(value, field_name="action_payload")
         return value
     if isinstance(value, (list, tuple)):
-        return [_validate_json_value(item) for item in value]
+        return [_validate_json_value(item, _depth=_depth + 1) for item in value]
     if isinstance(value, Mapping):
         out: dict[str, Any] = {}
         for k, v in value.items():
             if not isinstance(k, str):
                 raise ValueError("action_payload keys must be strings")
             _assert_no_forbidden_chars(k, field_name="action_payload")
-            out[k] = _validate_json_value(v)
+            out[k] = _validate_json_value(v, _depth=_depth + 1)
         return out
     raise ValueError(
         f"action_payload contains unsupported type {type(value).__name__}"
@@ -318,7 +327,7 @@ def canonical_payload_json(action_payload: Mapping[str, Any]) -> str:
     """Serialize an action payload to deterministic sorted-key compact JSON."""
     if not isinstance(action_payload, Mapping):
         raise ValueError("action_payload must be a mapping")
-    cleaned = _validate_json_value(action_payload)
+    cleaned = _validate_json_value(action_payload, _depth=0)
     return json.dumps(
         cleaned,
         sort_keys=True,
@@ -334,22 +343,31 @@ def compute_action_commitment(
     power_kind: str,
     target_ref: str,
     action_payload: Mapping[str, Any],
+    zone: str | None = None,
 ) -> bytes:
     """Deterministic 32-byte SHA-256 commitment over the exact proposed action.
 
     Uses length-prefixed framing with a fixed domain tag over
-    `(tenant_id, power_kind, target_ref, canonical_payload_json)` so field
-    boundary collisions and cross-tenant/cross-power replays are impossible.
+    `(tenant_id, power_kind, target_ref, zone_binding, canonical_payload_json)`
+    so field boundary collisions and cross-tenant/cross-power/cross-zone replays
+    are impossible.
     """
     tenant_id = validate_tenant_id(tenant_id)
     power_kind = validate_power_kind(power_kind)
     target_ref = validate_target_ref(target_ref)
+    validated_zone = _check_zone_for_power(power_kind, zone)
+    zone_part = (
+        b"zone:" + validated_zone.encode("utf-8")
+        if validated_zone is not None
+        else b"campus"
+    )
     payload_bytes = canonical_payload_json(action_payload).encode("utf-8")
     parts = (
         COMMITMENT_DOMAIN.encode("utf-8"),
         tenant_id.encode("utf-8"),
         power_kind.encode("utf-8"),
         target_ref.encode("utf-8"),
+        zone_part,
         payload_bytes,
     )
     digest = hashlib.sha256()
@@ -462,11 +480,13 @@ def _resolve_authorized_operator(
                 "WHERE tenant_id = %s AND lower(handle) = %s",
                 (tenant_id, canonical_ref),
             )
-        row = cur.fetchone()
+        rows = cur.fetchall()
 
-    if row is None:
+    if not rows:
         raise PermissionError("operator seat is not registered in this tenant")
-    operator_id, handle, active = row
+    if len(rows) > 1:
+        raise PermissionError("ambiguous operator reference matches multiple seats")
+    operator_id, handle, active = rows[0]
     if not active:
         raise PermissionError("operator seat is inactive and cannot exercise dual-control authority")
 
@@ -540,6 +560,12 @@ def _verify_countersigned_record(
     if record.state != "countersigned":
         raise PermissionError("dual-control request is not in countersigned state")
 
+    if record.countersigned_at is None:
+        raise ValueError("dual-control request is missing countersignature timestamp")
+    if now_utc < record.created_at:
+        raise ValueError("dual-control verification timestamp precedes request creation")
+    if now_utc < record.countersigned_at:
+        raise ValueError("dual-control verification timestamp precedes countersignature")
     if now_utc >= record.expires_at:
         raise PermissionError("dual-control request has expired")
     if record.second_actor_ref is None or record.second_operator_id is None:
@@ -614,6 +640,7 @@ def initiate_dual_control(
         power_kind=power_kind,
         target_ref=target_ref,
         action_payload=action_payload,
+        zone=zone,
     )
     expires_at = now_utc + timedelta(seconds=ttl_seconds)
 
@@ -718,6 +745,8 @@ def countersign_dual_control(
             raise PermissionError("dual-control request was explicitly refused")
         if record.state == "consumed":
             raise PermissionError("dual-control request has already been consumed")
+        if now_utc < record.created_at:
+            raise ValueError("dual-control countersign timestamp precedes request creation")
         if record.state == "countersigned":
             same_second = (
                 record.second_operator_id is not None
@@ -730,6 +759,20 @@ def countersign_dual_control(
             if same_second:
                 if now_utc >= record.expires_at:
                     raise PermissionError("dual-control request has expired")
+                first_op_id, _first_handle = _resolve_authorized_operator(
+                    conn,
+                    tenant_id=tenant_id,
+                    actor_ref=record.first_actor_ref,
+                    power_kind=record.power_kind,
+                    zone=record.zone,
+                    field_name="first_actor_ref",
+                )
+                if validate_request_id(first_op_id) != validate_request_id(
+                    record.first_operator_id
+                ):
+                    raise PermissionError(
+                        "initiating operator identity changed after initiation"
+                    )
                 return record
             raise ValueError(
                 "dual-control request has already been countersigned by another operator"
@@ -740,8 +783,8 @@ def countersign_dual_control(
         if now_utc >= record.expires_at:
             raise PermissionError("dual-control request has expired")
 
-        # Re-verify initiating operator is still active and authorized.
-        _resolve_authorized_operator(
+        # Re-verify initiating operator is still active, authorized, and unchanged.
+        first_op_id, _first_handle = _resolve_authorized_operator(
             conn,
             tenant_id=tenant_id,
             actor_ref=record.first_actor_ref,
@@ -749,6 +792,12 @@ def countersign_dual_control(
             zone=record.zone,
             field_name="first_actor_ref",
         )
+        if validate_request_id(first_op_id) != validate_request_id(
+            record.first_operator_id
+        ):
+            raise PermissionError(
+                "initiating operator identity changed after initiation"
+            )
 
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
@@ -822,6 +871,9 @@ def refuse_dual_control(
             act_name="refuse",
         )
 
+        if now_utc < record.created_at:
+            raise ValueError("dual-control refusal timestamp precedes request creation")
+
         if record.state == "refused":
             same_refuser = (
                 record.refused_operator_id is not None
@@ -885,6 +937,7 @@ def require_dual_control(
         power_kind=power_kind,
         target_ref=target_ref,
         action_payload=action_payload,
+        zone=zone,
     )
 
     with conn.cursor() as cur:
@@ -936,6 +989,7 @@ def consume_dual_control(
         power_kind=power_kind,
         target_ref=target_ref,
         action_payload=action_payload,
+        zone=zone,
     )
 
     with conn.transaction():
@@ -983,18 +1037,21 @@ def build_over_cap_send_payload(
     notice_id: str,
     recipient_count: int,
     artifact_hash: bytes | bytearray | memoryview | str,
+    zone: str | None = None,
 ) -> tuple[str, dict[str, Any]]:
-    """Build canonical `(target_ref, payload)` bound to `(notice_id, recipient_count, artifact_hash)`."""
+    """Build canonical `(target_ref, payload)` bound to `(notice_id, recipient_count, artifact_hash, zone)`."""
     target_ref = validate_request_id(notice_id)
     if type(recipient_count) is not int or recipient_count <= 0:
         raise ValueError("recipient_count must be a positive integer")
     artifact_hex = _normalize_digest_bytes(artifact_hash, field_name="artifact_hash").hex()
+    validated_zone = validate_zone(zone)
     return (
         target_ref,
         {
             "notice_id": target_ref,
             "recipient_count": recipient_count,
             "artifact_hash": artifact_hex,
+            "zone": validated_zone,
         },
     )
 
@@ -1016,6 +1073,7 @@ def initiate_over_cap_send(
         notice_id=notice_id,
         recipient_count=recipient_count,
         artifact_hash=artifact_hash,
+        zone=zone,
     )
     return initiate_dual_control(
         conn,
@@ -1048,6 +1106,7 @@ def authorize_over_cap_send(
         notice_id=notice_id,
         recipient_count=recipient_count,
         artifact_hash=artifact_hash,
+        zone=zone,
     )
     if consume:
         return consume_dual_control(
