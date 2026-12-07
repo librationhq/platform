@@ -1,0 +1,9 @@
+# Phase 3 [P0] Two-Human Dual Control for Gravest Powers (3_Engineering.md
+# section 7 & section 8; Ruling 184). 0153 adds spine.dual_control_requests
+# (one row per dual-control authorization request), its row guard and TRUNCATE
+# guard (two ENABLE ALWAYS triggers with pinned search_path), and its
+# row-level security (one ENABLE). It removes, replaces, and grants no
+# privilege on anything, so it declares no weakening and no widening.
+weakenings = []
+always_triggers = 2
+enable_rls = 1
