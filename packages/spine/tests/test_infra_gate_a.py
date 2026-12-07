@@ -394,7 +394,7 @@ class TestMigrateSafePsqlEnv(unittest.TestCase):
 
     def test_dsn_env_parses_uris_and_conninfo(self):
         env = self.migrate.dsn_env(
-            'postgresql://spine_owner:s%40cr%3At%2Fp@rds.internal:5432/spine'
+            'postgresql://spine_owner:s%40cr%3At%2Fp@rds.example.edu:5432/spine'
             '?sslmode=verify-full&application_name=release-1'
         )
         self.assertEqual(
@@ -402,7 +402,7 @@ class TestMigrateSafePsqlEnv(unittest.TestCase):
             {
                 'PGUSER': 'spine_owner',
                 'PGPASSWORD': 's@cr:t/p',
-                'PGHOST': 'rds.internal',
+                'PGHOST': 'rds.example.edu',
                 'PGPORT': '5432',
                 'PGDATABASE': 'spine',
                 'PGSSLMODE': 'verify-full',
@@ -420,34 +420,34 @@ class TestMigrateSafePsqlEnv(unittest.TestCase):
         ipv6_env = self.migrate.dsn_env('postgresql://owner@[::1]:5432/spine')
         self.assertEqual(ipv6_env, {'PGUSER': 'owner', 'PGHOST': '::1', 'PGPORT': '5432', 'PGDATABASE': 'spine'})
 
-        multi_env = self.migrate.dsn_env('postgresql://owner@h1.internal:5432,h2.internal:5433/spine')
+        multi_env = self.migrate.dsn_env('postgresql://owner@h1.example.edu:5432,h2.example.edu:5433/spine')
         self.assertEqual(
             multi_env,
-            {'PGUSER': 'owner', 'PGHOST': 'h1.internal,h2.internal', 'PGPORT': '5432,5433', 'PGDATABASE': 'spine'},
+            {'PGUSER': 'owner', 'PGHOST': 'h1.example.edu,h2.example.edu', 'PGPORT': '5432,5433', 'PGDATABASE': 'spine'},
         )
 
         # [P1-1] Multi-host IPv6 + bracketed password characters in userinfo.
-        multi_v6 = self.migrate.dsn_env('postgresql://owner@h1.internal:5432,[::1]:5433/spine')
+        multi_v6 = self.migrate.dsn_env('postgresql://owner@h1.example.edu:5432,[::1]:5433/spine')
         self.assertEqual(
             multi_v6,
-            {'PGUSER': 'owner', 'PGHOST': 'h1.internal,::1', 'PGPORT': '5432,5433', 'PGDATABASE': 'spine'},
+            {'PGUSER': 'owner', 'PGHOST': 'h1.example.edu,::1', 'PGPORT': '5432,5433', 'PGDATABASE': 'spine'},
         )
-        bracket_pw = self.migrate.dsn_env('postgresql://owner:p[topsecret]@rds.internal/spine')
+        bracket_pw = self.migrate.dsn_env('postgresql://owner:p[topsecret]@rds.example.edu/spine')
         self.assertEqual(
             bracket_pw,
-            {'PGUSER': 'owner', 'PGPASSWORD': 'p[topsecret]', 'PGHOST': 'rds.internal', 'PGDATABASE': 'spine'},
+            {'PGUSER': 'owner', 'PGPASSWORD': 'p[topsecret]', 'PGHOST': 'rds.example.edu', 'PGDATABASE': 'spine'},
         )
 
         # [P1-3] RFC 3986 query decoding preserves literal '+' verbatim (never unquote_plus).
         plus_env = self.migrate.dsn_env(
-            'postgresql://owner@rds.internal/spine'
+            'postgresql://owner@rds.example.edu/spine'
             '?password=a+b%2Bc&application_name=rel+1%20gate&options=-c%20statement_timeout%3D5000+extra'
         )
         self.assertEqual(
             plus_env,
             {
                 'PGUSER': 'owner',
-                'PGHOST': 'rds.internal',
+                'PGHOST': 'rds.example.edu',
                 'PGDATABASE': 'spine',
                 'PGPASSWORD': 'a+b+c',
                 'PGAPPNAME': 'rel+1 gate',
@@ -456,12 +456,12 @@ class TestMigrateSafePsqlEnv(unittest.TestCase):
         )
 
         kv_env = self.migrate.dsn_env(
-            "host=rds.internal port=5432 user=owner password='p w\\'\\\\x' dbname=spine sslmode=verify-full"
+            "host=rds.example.edu port=5432 user=owner password='p w\\'\\\\x' dbname=spine sslmode=verify-full"
         )
         self.assertEqual(
             kv_env,
             {
-                'PGHOST': 'rds.internal',
+                'PGHOST': 'rds.example.edu',
                 'PGPORT': '5432',
                 'PGUSER': 'owner',
                 'PGPASSWORD': "p w'\\x",
@@ -529,7 +529,7 @@ class TestMigrateSafePsqlEnv(unittest.TestCase):
                 f"VALUES ('0001', '{self.migrate.PLACEHOLDER}');\nCOMMIT;\n",
                 encoding='utf-8',
             )
-            secret_dsn = 'postgresql://owner:super_secret_pw@rds.internal:5432/spine?sslmode=verify-full'
+            secret_dsn = 'postgresql://owner:super_secret_pw@rds.example.edu:5432/spine?sslmode=verify-full'
             captured: dict[str, object] = {}
 
             def fake_execvp(file, args):
@@ -560,12 +560,12 @@ class TestMigrateSafePsqlEnv(unittest.TestCase):
                 captured['args'],
                 ['psql', '-X', '-w', '-v', 'ON_ERROR_STOP=1', '-qtA', '-f', '-'],
             )
-            self.assertFalse(any('super_secret_pw' in a or 'rds.internal' in a for a in captured['args']))
+            self.assertFalse(any('super_secret_pw' in a or 'rds.example.edu' in a for a in captured['args']))
             child_env = captured['env']
             self.assertNotIn('SPINE_MIGRATE_DATABASE_URL', child_env)
             self.assertEqual(child_env['PGUSER'], 'owner')
             self.assertEqual(child_env['PGPASSWORD'], 'super_secret_pw')
-            self.assertEqual(child_env['PGHOST'], 'rds.internal')
+            self.assertEqual(child_env['PGHOST'], 'rds.example.edu')
             self.assertEqual(child_env['PGPORT'], '5432')
             self.assertEqual(child_env['PGDATABASE'], 'spine')
             self.assertEqual(child_env['PGSSLMODE'], 'verify-full')
