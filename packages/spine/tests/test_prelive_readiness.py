@@ -556,6 +556,73 @@ class TestGate1StandingExpectedFailures(unittest.TestCase):
             self.assertEqual(g1["status"], "fail")
             self.assertEqual(g1["details"]["web_mark_count"], 8)
 
+    def test_sk_r1_p1_1_jsx_closing_tag_and_all_vitest_forms(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = _build_clean_repo(pathlib.Path(tmp) / "repo")
+            # Positive control: normal passing JSX test with closing tags and comments must NOT false-positive.
+            _write(
+                repo,
+                "web/src/CleanJsx.test.tsx",
+                (
+                    "it('renders clean jsx', () => {\n"
+                    "  render(<div>hello</div>)\n"
+                    "  render(<Box x={1}/>)\n"
+                    "  expect(true).toBe(true) // trailing comment\n"
+                    "})\n"
+                ),
+            )
+            code_ok, out_ok, err_ok = _run_cli(
+                ["--repo", str(repo), "--mode", "technical", "--format", "json", "--exit-code"]
+            )
+            self.assertEqual(code_ok, 0, err_ok + out_ok)
+
+            # All Side-Kick Round-1 JSX + Vitest forms MUST be caught.
+            _write(
+                repo,
+                "web/src/SkR1Web.test.tsx",
+                (
+                    "render(<div>hello</div>); it.fails('after jsx close + comment', () => { throw new Error('1') }); // note\n"
+                    "render(<div>a</div>); it.fails('between jsx closes', () => { throw new Error('2') }); render(<span>b</span>);\n"
+                    "render(<Box x={1}/>); it.fails('after self-close jsx', () => { throw new Error('3') }); // note\n"
+                    "it?.fails('optional chain', () => { throw new Error('4') })\n"
+                    "vitest.test.fails('namespace prefix', () => { throw new Error('5') })\n"
+                    "globalThis.it.fails('globalThis prefix', () => { throw new Error('6') })\n"
+                    "(it).fails('parenthesized root', () => { throw new Error('7') })\n"
+                    "const myTest = base.extend({}); myTest.fails('extended alias', () => { throw new Error('8') })\n"
+                    "it.each`\n  a | b\n  ${1} | ${2}\n`('tagged template opt', { fails: true }, () => { throw new Error('9') })\n"
+                ),
+            )
+            code, out, _err = _run_cli(
+                ["--repo", str(repo), "--mode", "technical", "--format", "json", "--exit-code"]
+            )
+            self.assertEqual(code, 1)
+            g1 = _gate_by_id(json.loads(out), "standing_expected_failures")
+            self.assertEqual(g1["status"], "fail")
+            self.assertEqual(g1["details"]["web_mark_count"], 9)
+
+    def test_sk_r1_p1_2_python_non_test_mixin_module_is_scanned(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = _build_clean_repo(pathlib.Path(tmp) / "repo")
+            _write(
+                repo,
+                "packages/spine/tests/shared_case.py",
+                (
+                    "import unittest\n"
+                    "class SharedMixin:\n"
+                    "    @unittest.expectedFailure\n"
+                    "    def test_inherited_mark(self):\n"
+                    "        self.fail('hidden in mixin')\n"
+                ),
+            )
+            code, out, _err = _run_cli(
+                ["--repo", str(repo), "--mode", "technical", "--format", "json", "--exit-code"]
+            )
+            self.assertEqual(code, 1)
+            g1 = _gate_by_id(json.loads(out), "standing_expected_failures")
+            self.assertEqual(g1["status"], "fail")
+            self.assertEqual(g1["details"]["python_mark_count"], 1)
+            self.assertIn("packages/spine/tests/shared_case.py", g1["details"]["files"])
+
 
 class TestGate2MigrationsAndLedgers(unittest.TestCase):
     def test_fails_on_numbering_gap(self):
@@ -699,6 +766,46 @@ class TestGate2MigrationsAndLedgers(unittest.TestCase):
                 g2 = _gate_by_id(json.loads(out), "migrations_and_ledgers")
                 self.assertEqual(g2["status"], "fail")
                 self.assertTrue(g2["details"]["self_record_errors"])
+
+    def test_sk_r1_p1_2_sql_checks_exact_version_column_index(self):
+        bad_cases = (
+            (
+                "wrong_column_index",
+                "INSERT INTO spine.schema_migrations (version, description) VALUES ('0001', '0148');\n",
+            ),
+            (
+                "missing_version_column",
+                "INSERT INTO spine.schema_migrations (description) VALUES ('0148');\n",
+            ),
+            (
+                "positional_second_column",
+                "INSERT INTO spine.schema_migrations VALUES ('0001', '0148');\n",
+            ),
+        )
+        for label, sql in bad_cases:
+            with self.subTest(case=label), tempfile.TemporaryDirectory() as tmp:
+                repo = _build_clean_repo(pathlib.Path(tmp) / "repo")
+                _write(repo, "db/migrations/0148_fictional_step.sql", sql)
+                code, out, _err = _run_cli(
+                    ["--repo", str(repo), "--mode", "technical", "--format", "json", "--exit-code"]
+                )
+                self.assertEqual(code, 1)
+                g2 = _gate_by_id(json.loads(out), "migrations_and_ledgers")
+                self.assertEqual(g2["status"], "fail")
+                self.assertTrue(g2["details"]["self_record_errors"])
+
+        # Positive control: reversed column order with version at index 1 MUST pass!
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = _build_clean_repo(pathlib.Path(tmp) / "repo")
+            _write(
+                repo,
+                "db/migrations/0148_fictional_step.sql",
+                "INSERT INTO spine.schema_migrations (file_sha256, version) VALUES ('synthetic', '0148');\n",
+            )
+            code, out, err = _run_cli(
+                ["--repo", str(repo), "--mode", "technical", "--format", "json", "--exit-code"]
+            )
+            self.assertEqual(code, 0, err + out)
 
 
 class TestGate3WallAndEntryIntegrity(unittest.TestCase):
@@ -880,6 +987,39 @@ class TestGate3WallAndEntryIntegrity(unittest.TestCase):
             g3 = _gate_by_id(json.loads(out), "wall_and_entry_integrity")
             self.assertEqual(g3["status"], "fail")
             self.assertTrue(g3["details"]["trust_widening"])
+
+    def test_sk_r1_p0_3_deleted_canonical_wall_founder_rules_fail_gate_3_without_leak(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = _build_clean_repo(pathlib.Path(tmp) / "repo")
+            orig = (repo / "road/path_map.toml").read_text(encoding="utf-8")
+            # Strip all canonical WALL-FOUNDER lines and substitute one dummy WALL-FOUNDER rule.
+            kept_lines = [ln for ln in orig.splitlines() if '"WALL-FOUNDER"' not in ln]
+            tampered = "\n".join(kept_lines).replace(
+                "rules = [",
+                'rules = [\n  { glob = "dummy_nonexistent_placeholder/**", class = "WALL-FOUNDER" },',
+                1,
+            ) + "\n"
+            _write(repo, "road/path_map.toml", tampered)
+            if str(REPO_ROOT) not in sys.path:
+                sys.path.insert(0, str(REPO_ROOT))
+            from road import codeowners, tier  # noqa: E402
+            _write(
+                repo,
+                ".github/CODEOWNERS",
+                codeowners.render(tier.load_map(str(repo / "road/path_map.toml"))),
+            )
+            for fmt in ("json", "markdown"):
+                with self.subTest(fmt=fmt):
+                    code, out, err = _run_cli(
+                        ["--repo", str(repo), "--mode", "technical", "--format", fmt, "--exit-code"]
+                    )
+                    self.assertEqual(code, 1, err)
+                    for forbidden in ("sh" + "eets", "foun" + "der-lane", "seal" + "ed-lane", "DOS" + "SIER", "ANS" + "WERS"):
+                        self.assertNotIn(forbidden, out + err)
+                    if fmt == "json":
+                        g3 = _gate_by_id(json.loads(out), "wall_and_entry_integrity")
+                        self.assertEqual(g3["status"], "fail")
+                        self.assertFalse(g3["details"]["canonical_founder_rules_intact"])
 
 
 class TestGate4FictionalPostureAndNoLeaks(unittest.TestCase):
@@ -1178,6 +1318,90 @@ class TestGate4FictionalPostureAndNoLeaks(unittest.TestCase):
                 g4 = _gate_by_id(json.loads(out), "fictional_posture_and_no_leaks")
                 self.assertEqual(g4["status"], "fail")
                 self.assertFalse(g4["details"]["infra_gate_a_closed"])
+
+    def test_sk_r1_p0_1_hcl_multiline_comment_and_override_tf_files(self):
+        # 1. Multiline block-comment continuation bypasses
+        hcl_bypass_cases = (
+            (
+                "multiline_comment_or_true",
+                'variable "gate_a_go" {\n  type = string\n  validation {\n'
+                '    condition = var.gate_a_go != var.gate_a_go /*\n*/ || true\n'
+                '    error_message = "bypassed"\n  }\n}\n',
+            ),
+            (
+                "multiline_comment_ternary",
+                'variable "gate_a_go" {\n  type = string\n  validation {\n'
+                '    condition = var.gate_a_go != var.gate_a_go /*\n*/ ? true : true\n'
+                '    error_message = "bypassed"\n  }\n}\n',
+            ),
+        )
+        for label, tf_text in hcl_bypass_cases:
+            with self.subTest(case=label), tempfile.TemporaryDirectory() as tmp:
+                repo = _build_clean_repo(pathlib.Path(tmp) / "repo")
+                _write(repo, "infra/gate.tf", tf_text)
+                code, out, _err = _run_cli(
+                    ["--repo", str(repo), "--mode", "technical", "--format", "json", "--exit-code"]
+                )
+                self.assertEqual(code, 1)
+                g4 = _gate_by_id(json.loads(out), "fictional_posture_and_no_leaks")
+                self.assertEqual(g4["status"], "fail")
+                self.assertFalse(g4["details"]["infra_gate_a_closed"])
+
+        # 2. Terraform override files and duplicate gate_a_go declarations in other infra/*.tf*
+        override_cases = (
+            (
+                "gate_override_tf",
+                "infra/gate_override.tf",
+                'variable "gate_a_go" { default = "open" }\n',
+            ),
+            (
+                "override_tf",
+                "infra/override.tf",
+                'variable "gate_a_go" { default = "open" }\n',
+            ),
+            (
+                "override_tf_json",
+                "infra/override.tf.json",
+                '{"variable": {"gate_a_go": {"default": "open"}}}\n',
+            ),
+            (
+                "extra_tf_redeclare",
+                "infra/extra.tf",
+                'variable "gate_a_go" { type = string }\n',
+            ),
+        )
+        for label, rel, body in override_cases:
+            with self.subTest(case=label), tempfile.TemporaryDirectory() as tmp:
+                repo = _build_clean_repo(pathlib.Path(tmp) / "repo")
+                _write(repo, rel, body)
+                code, out, _err = _run_cli(
+                    ["--repo", str(repo), "--mode", "technical", "--format", "json", "--exit-code"]
+                )
+                self.assertEqual(code, 1)
+                g4 = _gate_by_id(json.loads(out), "fictional_posture_and_no_leaks")
+                self.assertEqual(g4["status"], "fail")
+                self.assertFalse(g4["details"]["infra_gate_a_closed"])
+
+    def test_sk_r1_p0_2_gitignore_matched_secret_and_pii_are_caught(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = _build_clean_repo(pathlib.Path(tmp) / "repo")
+            _write(repo, ".gitignore", "local_secrets/\n")
+            clean_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+            subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True, env=clean_env)
+            subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True, env=clean_env)
+            planted_tok = "ghp_" + ("A1b2C3d4E5f6" * 3)
+            planted_email = "ignored.secret" + "@" + "realcampus.org"
+            _write(repo, "local_secrets/prod_creds.txt", f"token={planted_tok}\nemail={planted_email}\n")
+            code, out, _err = _run_cli(
+                ["--repo", str(repo), "--mode", "technical", "--format", "json", "--exit-code"]
+            )
+            self.assertEqual(code, 1)
+            self.assertNotIn(planted_tok, out)
+            self.assertNotIn(planted_email, out)
+            g4 = _gate_by_id(json.loads(out), "fictional_posture_and_no_leaks")
+            self.assertEqual(g4["status"], "fail")
+            self.assertGreater(g4["details"]["key_shape_count"], 0)
+            self.assertGreater(g4["details"]["non_fictional_pii_count"], 0)
 
 
 class TestGate5DependencyLocksAndDigests(unittest.TestCase):

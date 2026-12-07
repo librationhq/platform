@@ -24,7 +24,6 @@ import pathlib
 import re
 import runpy
 import stat
-import subprocess
 import sys
 import tomllib
 from typing import Any
@@ -90,7 +89,6 @@ _SQL_NAME_RE = re.compile(r"([0-9]{4})_[a-z0-9_]+\.sql\Z")
 _LEDGER_NAME_RE = re.compile(r"([0-9]{4})_[a-z0-9_]+\.ledger\.toml\Z")
 _LEDGER_KEYS = frozenset({"weakenings", "always_triggers", "enable_rls", "widening"})
 _FOUR_DIGITS_RE = re.compile(r"[0-9]{4}\Z")
-_PG_INSERT_MIG_RE = re.compile(r"\bINSERT\s+INTO\s+spine\.schema_migrations\b", re.IGNORECASE)
 _DOLLAR_TAG_RE = re.compile(r"\$([A-Za-z_][A-Za-z0-9_]*)?\$")
 
 _VENDOR_DIRS = frozenset({
@@ -168,7 +166,6 @@ _VITEST_MODIFIERS = frozenset({
     "fails", "only", "skip", "todo", "concurrent", "sequential",
     "shuffle", "each", "for", "skipIf", "runIf", "extend",
 })
-_VITEST_ROOT_RE = re.compile(r"(?<![A-Za-z0-9_$.])(it|test)\b")
 _IDENT_RE = re.compile(r"[A-Za-z_$][A-Za-z0-9_$]*")
 _HEX_40_PLUS_RE = re.compile(r"(?<![0-9A-Za-z])[0-9a-fA-F]{40,}(?![0-9A-Za-z])")
 _DIGITS_10_PLUS_RE = re.compile(r"(?<![0-9A-Fa-f])\d{10,}(?![0-9A-Fa-f])")
@@ -653,24 +650,29 @@ def _read_method_docstring_mark(
     return expected_failures.Mark(conditions[0], paths), None
 
 
-def _strip_js_comments_and_strings(source: str) -> tuple[str, str, list[int]]:
+def _strip_js_comments_and_strings(source: str) -> tuple[str, str, list[int], dict[int, int]]:
     """Lex JS/TS source, preserving line numbers and indices.
 
     Returns:
       - stripped_code: comments, strings, templates (outside ${}), and regex literals replaced with spaces
       - no_comments: ONLY comments replaced with spaces (strings preserved for options-key parsing)
       - comment_mark_lines: 1-based line numbers of solo-line `// EXPECTED_FAILURE:` comments
+      - template_end_map: maps opening backtick index -> index right after matching closing backtick
     """
     stripped: list[str] = []
     no_comments: list[str] = []
     comment_mark_lines: list[int] = []
+    template_end_map: dict[int, int] = {}
+    template_start_stack: list[int] = []
     i = 0
     n = len(source)
     line_no = 1
     at_line_start = True
     template_expr_braces: list[int] = []
-    # Track whether a `/` at this position can start a JS regex literal.
+    # Track whether `/` can start a regex literal, distinguishing strict expr-operator positions
+    # (where `/>/` could be a regex) from block-close `}` positions (where `/>` is JSX self-close).
     expect_regex = True
+    expect_regex_strict = True
     prev_word = ""
     paren_is_ctrl: list[bool] = []
 
@@ -693,7 +695,7 @@ def _strip_js_comments_and_strings(source: str) -> tuple[str, str, list[int]]:
         no_comments.append(blanked if is_comment else raw_seg)
 
     def _consume_template_body(start_idx: int) -> int:
-        nonlocal expect_regex, at_line_start
+        nonlocal expect_regex, expect_regex_strict, at_line_start
         j = start_idx
         while j < n:
             c = source[j]
@@ -705,13 +707,19 @@ def _strip_js_comments_and_strings(source: str) -> tuple[str, str, list[int]]:
                 _emit_blank("${", is_comment=False)
                 template_expr_braces.append(1)
                 expect_regex = True
+                expect_regex_strict = True
                 at_line_start = False
                 return j + 2
             _emit_blank(c, is_comment=False)
             j += 1
             if c == "`":
+                if template_start_stack:
+                    template_end_map[template_start_stack.pop()] = j
                 expect_regex = False
+                expect_regex_strict = False
                 return j
+        if template_start_stack:
+            template_end_map[template_start_stack.pop()] = j
         return j
 
     while i < n:
@@ -741,6 +749,26 @@ def _strip_js_comments_and_strings(source: str) -> tuple[str, str, list[int]]:
                 j += 1
             _emit_blank(source[i:j], is_comment=True)
             i = j
+            continue
+
+        # JSX closing tag `</` must NEVER enter JS regex literal mode
+        if ch == "<" and nxt == "/":
+            _emit_both("</")
+            at_line_start = False
+            expect_regex = False
+            expect_regex_strict = False
+            prev_word = ""
+            i += 2
+            continue
+
+        # JSX self-closing tag `/>` (outside strict expression-start positions like `= />/`)
+        if ch == "/" and nxt == ">" and not expect_regex_strict:
+            _emit_both("/>")
+            at_line_start = False
+            expect_regex = False
+            expect_regex_strict = False
+            prev_word = ""
+            i += 2
             continue
 
         # JS/TS Regex literal `/.../flags` (with [...] char classes and \ escapes)
@@ -774,6 +802,7 @@ def _strip_js_comments_and_strings(source: str) -> tuple[str, str, list[int]]:
                 _emit_blank(source[i:j], is_comment=False)
                 at_line_start = False
                 expect_regex = False
+                expect_regex_strict = False
                 prev_word = ""
                 i = j
                 continue
@@ -795,12 +824,14 @@ def _strip_js_comments_and_strings(source: str) -> tuple[str, str, list[int]]:
             _emit_blank(source[i:j], is_comment=False)
             at_line_start = False
             expect_regex = False
+            expect_regex_strict = False
             prev_word = ""
             i = j
             continue
 
         # Template literal
         if ch == "`":
+            template_start_stack.append(i)
             _emit_blank("`", is_comment=False)
             at_line_start = False
             prev_word = ""
@@ -828,6 +859,7 @@ def _strip_js_comments_and_strings(source: str) -> tuple[str, str, list[int]]:
             _emit_both(word)
             at_line_start = False
             expect_regex = word in _JS_REGEX_PRECEDING_WORDS
+            expect_regex_strict = expect_regex
             prev_word = word
             i = m_id.end()
             continue
@@ -837,6 +869,7 @@ def _strip_js_comments_and_strings(source: str) -> tuple[str, str, list[int]]:
             _emit_both("=>")
             at_line_start = False
             expect_regex = True
+            expect_regex_strict = True
             prev_word = ""
             i += 2
             continue
@@ -852,19 +885,24 @@ def _strip_js_comments_and_strings(source: str) -> tuple[str, str, list[int]]:
             if ch == "(":
                 paren_is_ctrl.append(prev_word in ("if", "while", "for", "with"))
                 expect_regex = True
+                expect_regex_strict = True
             elif ch == ")":
                 was_ctrl = paren_is_ctrl.pop() if paren_is_ctrl else False
                 expect_regex = was_ctrl
+                expect_regex_strict = was_ctrl
             elif ch == "}":
                 expect_regex = True
+                expect_regex_strict = False
             elif ch in _JS_REGEX_PRECEDING_CHARS:
                 expect_regex = True
+                expect_regex_strict = True
             elif ch == "]" or ch.isdigit():
                 expect_regex = False
+                expect_regex_strict = False
             prev_word = ""
         i += 1
 
-    return "".join(stripped), "".join(no_comments), comment_mark_lines
+    return "".join(stripped), "".join(no_comments), comment_mark_lines, template_end_map
 
 
 def _skip_ws(text: str, pos: int) -> int:
@@ -994,25 +1032,70 @@ def _options_object_has_fails_true(raw_obj: str, stripped_obj: str) -> bool:
     return False
 
 
+_EXTEND_ALIAS_RE = re.compile(
+    r"\b(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*"
+    r"[A-Za-z_$][A-Za-z0-9_$.]*\s*\.\s*extend\s*\("
+)
+
+
 def _scan_web_expected_failures(source: str) -> tuple[list[int], list[int]]:
     """Return (active_fails_lines, orphan_comment_mark_lines) for a JS/TS test file."""
-    stripped, no_comments, comment_mark_lines = _strip_js_comments_and_strings(source)
+    stripped, no_comments, comment_mark_lines, template_end_map = _strip_js_comments_and_strings(source)
     fails_lines: list[int] = []
     n = len(stripped)
 
-    for m in _VITEST_ROOT_RE.finditer(stripped):
+    # Recognize `it`, `test`, and any local `const myTest = base.extend(...)` aliases.
+    roots = {"it", "test"}
+    for m_ext in _EXTEND_ALIAS_RE.finditer(stripped):
+        roots.add(m_ext.group(1))
+    root_alt = "|".join(re.escape(r) for r in sorted(roots, key=len, reverse=True))
+    # Allow property prefixes (`vitest.test`, `globalThis.it`) and parenthesized roots (`(it)`).
+    root_re = re.compile(rf"(?<![A-Za-z0-9_$])(?:{root_alt})\b")
+
+    for m in root_re.finditer(stripped):
         pos = _skip_ws(stripped, m.end())
+        # Step past closing `)` when root is parenthesized like `(it).fails(...)` or `((it)).fails(...)`.
+        left_ws = m.start() - 1
+        while True:
+            while left_ws >= 0 and stripped[left_ws] in " \t\r\n":
+                left_ws -= 1
+            if left_ws >= 0 and stripped[left_ws] == "(" and pos < n and stripped[pos] == ")":
+                left_ws -= 1
+                pos = _skip_ws(stripped, pos + 1)
+                continue
+            break
+
         has_fails_mod = False
-        # Parse chained `.modifier` and `['modifier']` segments (with optional generics & args).
-        while pos < n and stripped[pos] in (".", "["):
-            if stripped[pos] == ".":
+        # Parse chained `.mod`, `?.mod`, `['mod']`, `?.['mod']` segments (with generics & args/templates).
+        while pos < n:
+            if stripped[pos : pos + 2] == "?.":
+                pos = _skip_ws(stripped, pos + 2)
+                if pos >= n:
+                    break
+                if stripped[pos] == "[":
+                    end_br = _scan_balanced(stripped, pos, "[", "]")
+                    if end_br is None:
+                        break
+                    inner_key = no_comments[pos + 1 : end_br - 1].strip()
+                    if len(inner_key) >= 2 and inner_key[0] == inner_key[-1] and inner_key[0] in ("'", '"', "`"):
+                        mod = inner_key[1:-1]
+                    else:
+                        break
+                    next_pos = end_br
+                else:
+                    m_mod = _IDENT_RE.match(stripped, pos)
+                    if not m_mod:
+                        break
+                    mod = m_mod.group(0)
+                    next_pos = m_mod.end()
+            elif stripped[pos] == ".":
                 pos = _skip_ws(stripped, pos + 1)
                 m_mod = _IDENT_RE.match(stripped, pos)
                 if not m_mod:
                     break
                 mod = m_mod.group(0)
                 next_pos = m_mod.end()
-            else:
+            elif stripped[pos] == "[":
                 end_br = _scan_balanced(stripped, pos, "[", "]")
                 if end_br is None:
                     break
@@ -1022,23 +1105,33 @@ def _scan_web_expected_failures(source: str) -> tuple[list[int], list[int]]:
                 else:
                     break
                 next_pos = end_br
+            else:
+                break
+
             if mod not in _VITEST_MODIFIERS:
                 has_fails_mod = False
                 break
             if mod == "fails":
                 has_fails_mod = True
+            raw_after = next_pos
             pos = _skip_ws(stripped, next_pos)
             # Optional TypeScript generic arguments `<...>`
             if pos < n and stripped[pos] == "<":
                 end_gen = _scan_balanced(stripped, pos, "<", ">")
                 if end_gen is not None:
+                    raw_after = end_gen
                     pos = _skip_ws(stripped, end_gen)
             # Parameterized modifier calls like `.each([...])`, `.for([...])`, `.skipIf(cond)`
-            if mod in ("each", "for", "skipIf", "runIf", "extend") and pos < n and stripped[pos] == "(":
-                end_arg = _scan_balanced(stripped, pos, "(", ")")
-                if end_arg is None:
-                    break
-                pos = _skip_ws(stripped, end_arg)
+            # OR tagged template tables like `.each\`a | b\n...\``
+            if mod in ("each", "for", "skipIf", "runIf", "extend"):
+                raw_pos = _skip_ws(no_comments, raw_after)
+                if raw_pos < n and mod in ("each", "for") and raw_pos in template_end_map:
+                    pos = _skip_ws(stripped, template_end_map[raw_pos])
+                elif pos < n and stripped[pos] == "(":
+                    end_arg = _scan_balanced(stripped, pos, "(", ")")
+                    if end_arg is None:
+                        break
+                    pos = _skip_ws(stripped, end_arg)
 
         # Optional generic directly before final call (e.g. `it<Ctx>(...)` or `test.fails<Ctx>(...)`)
         if pos < n and stripped[pos] == "<":
@@ -1054,7 +1147,7 @@ def _scan_web_expected_failures(source: str) -> tuple[list[int], list[int]]:
             fails_lines.append(stripped.count("\n", 0, m.start()) + 1)
             continue
 
-        # Direct call form `it(...)` / `test.concurrent(...)` -> check object-literal options arg
+        # Direct call form `it(...)` / `test.concurrent(...)` / `it.each`...`(...)` -> check options arg
         if stripped[pos] == "(":
             end_call = _scan_balanced(stripped, pos, "(", ")")
             if end_call is None:
@@ -1292,8 +1385,7 @@ def check_gate_1_expected_failures(repo_root: pathlib.Path, guard: WallGuard) ->
     py_all_files, py_protected = _walk_safe_files(repo_root, tests_dir, guard)
     protected_skipped += py_protected
     for rel in py_all_files:
-        base = rel.rsplit("/", 1)[-1]
-        if not (base.startswith("test") and base.endswith(".py")):
+        if not rel.endswith(".py"):
             continue
         source = safe_read_text(repo_root, rel)
         py_files_scanned += 1
@@ -1503,28 +1595,65 @@ def _pg_split_top_level_statements(sql: str) -> list[tuple[str, list[str]]]:
 
 
 _PG_ANCHORED_INSERT_MIG_RE = re.compile(
-    r"\A\s*INSERT\s+INTO\s+(?:spine|\"spine\")\s*\.\s*(?:schema_migrations|\"schema_migrations\")\b(?P<rest>.*)\Z",
+    r"\A\s*INSERT\s+INTO\s+(?:spine|\"spine\")\s*\.\s*(?:schema_migrations|\"schema_migrations\")\s*(?P<rest>.*)\Z",
     re.IGNORECASE | re.DOTALL,
 )
-_PG_VALUES_RE = re.compile(r"\bVALUES\s*\(", re.IGNORECASE)
-_STR_TOKEN_RE = re.compile(r"__STR_(\d+)__")
+_PG_VALUES_LEAD_RE = re.compile(
+    r"\A\s*(?:OVERRIDING\s+(?:SYSTEM|USER)\s+VALUE\s+)?VALUES\s*",
+    re.IGNORECASE,
+)
+_STR_EXACT_RE = re.compile(r"\A__STR_(\d+)__(?:\s*::\s*[A-Za-z_][A-Za-z0-9_ ()]*)?\Z")
 
 
 def _sql_has_migration_self_record(sql: str, version: str) -> bool:
-    """Verify an actual top-level INSERT INTO spine.schema_migrations ... VALUES (... '<version>' ...)."""
+    """Verify an actual top-level INSERT INTO spine.schema_migrations targeting the `version` column."""
     for code_only, literals in _pg_split_top_level_statements(sql):
         m_ins = _PG_ANCHORED_INSERT_MIG_RE.match(code_only)
         if not m_ins:
             continue
         rest = m_ins.group("rest")
-        m_val = _PG_VALUES_RE.search(rest)
+        version_idx = 0
+        if rest.startswith("("):
+            col_end = _scan_balanced(rest, 0, "(", ")")
+            if col_end is None:
+                continue
+            cols = [
+                c.strip().strip('"').lower()
+                for c in rest[1 : col_end - 1].split(",")
+            ]
+            if "version" not in cols:
+                continue
+            version_idx = cols.index("version")
+            rest = rest[col_end:]
+        m_val = _PG_VALUES_LEAD_RE.match(rest)
         if not m_val:
             continue
-        values_tail = rest[m_val.end() :]
-        for m_tok in _STR_TOKEN_RE.finditer(values_tail):
-            lit_idx = int(m_tok.group(1))
-            if 0 <= lit_idx < len(literals) and literals[lit_idx] == version:
-                return True
+        pos = _skip_ws(rest, m_val.end())
+        while pos < len(rest) and rest[pos] == "(":
+            tup_end = _scan_balanced(rest, pos, "(", ")")
+            if tup_end is None:
+                break
+            tup_inner = rest[pos + 1 : tup_end - 1]
+            elem_spans = _split_top_level_args(tup_inner, 0)
+            if version_idx < len(elem_spans):
+                e_start, e_end = elem_spans[version_idx]
+                elem = tup_inner[e_start:e_end].strip()
+                while (
+                    elem.startswith("(")
+                    and elem.endswith(")")
+                    and _scan_balanced(elem, 0, "(", ")") == len(elem)
+                ):
+                    elem = elem[1:-1].strip()
+                m_tok = _STR_EXACT_RE.fullmatch(elem)
+                if m_tok:
+                    lit_idx = int(m_tok.group(1))
+                    if 0 <= lit_idx < len(literals) and literals[lit_idx] == version:
+                        return True
+            pos = _skip_ws(rest, tup_end)
+            if pos < len(rest) and rest[pos] == ",":
+                pos = _skip_ws(rest, pos + 1)
+            else:
+                break
     return False
 
 
@@ -1751,16 +1880,6 @@ def check_gate_2_migrations_and_ledgers(repo_root: pathlib.Path, guard: WallGuar
 # Gate 3: Wall & Entry-File Integrity
 # ---------------------------------------------------------------------------
 
-def _target_binds_name(target: ast.AST, wanted: str) -> bool:
-    if isinstance(target, ast.Name):
-        return target.id == wanted
-    if isinstance(target, ast.Starred):
-        return _target_binds_name(target.value, wanted)
-    if isinstance(target, (ast.Tuple, ast.List)):
-        return any(_target_binds_name(elt, wanted) for elt in target.elts)
-    return False
-
-
 def _extract_card_sha_static(repo_root: pathlib.Path) -> tuple[str | None, str | None]:
     """Require a single unique static 64-hex CARD_SHA256 binding via database_image.database_ref."""
     try:
@@ -1779,7 +1898,10 @@ def _extract_card_sha_static(repo_root: pathlib.Path) -> tuple[str | None, str |
     return val, None
 
 
-def check_gate_3_wall_and_entry_integrity(repo_root: pathlib.Path) -> GateResult:
+def check_gate_3_wall_and_entry_integrity(
+    repo_root: pathlib.Path,
+    canonical_map: dict[str, Any],
+) -> GateResult:
     file_bytes: dict[str, bytes | None] = {}
     line_counts: dict[str, int | None] = {}
     missing_files: list[str] = []
@@ -1843,8 +1965,15 @@ def check_gate_3_wall_and_entry_integrity(repo_root: pathlib.Path) -> GateResult
     missing_wall_classes: list[str] = list(REQUIRED_WALL_CLASSES)
     misclassified_critical_paths: list[str] = []
     retired_wall_rule_count = 0
+    canonical_founder_rules_intact = False
     trust_widening: bool | None = None
     codeowners_matches: bool | None = None
+
+    canonical_founder_globs = {
+        r["glob"]
+        for r in canonical_map["rules"]
+        if r["class"] == "WALL-FOUNDER" and not r["retired"]
+    }
 
     try:
         pm_bytes = safe_read_bytes(repo_root, "road/path_map.toml")
@@ -1863,6 +1992,15 @@ def check_gate_3_wall_and_entry_integrity(repo_root: pathlib.Path) -> GateResult
             retired_wall_rule_count = sum(
                 1 for r in target_map["rules"]
                 if r["retired"] and r["class"] in REQUIRED_WALL_CLASSES
+            )
+            target_founder_globs = {
+                r["glob"]
+                for r in target_map["rules"]
+                if r["class"] == "WALL-FOUNDER" and not r["retired"]
+            }
+            canonical_founder_rules_intact = (
+                bool(canonical_founder_globs)
+                and canonical_founder_globs.issubset(target_founder_globs)
             )
             for crit_path, want_class in CRITICAL_PATH_CLASSES:
                 got_class = tier.classify(crit_path, target_map)[0]
@@ -1890,6 +2028,7 @@ def check_gate_3_wall_and_entry_integrity(repo_root: pathlib.Path) -> GateResult
         and card_hash_ok is True
         and path_map_valid
         and not missing_wall_classes
+        and canonical_founder_rules_intact is True
         and not misclassified_critical_paths
         and retired_wall_rule_count == 0
         and trust_widening is False
@@ -1919,6 +2058,8 @@ def check_gate_3_wall_and_entry_integrity(repo_root: pathlib.Path) -> GateResult
             reasons.append(path_map_error or "road/path_map.toml invalid")
         if missing_wall_classes:
             reasons.append(f"missing required wall classes: {', '.join(missing_wall_classes)}")
+        if path_map_valid and not canonical_founder_rules_intact:
+            reasons.append("road/path_map.toml is missing required WALL-FOUNDER protections")
         if misclassified_critical_paths:
             reasons.append(f"{len(misclassified_critical_paths)} critical path(s) misclassified")
         if retired_wall_rule_count > 0:
@@ -1950,6 +2091,7 @@ def check_gate_3_wall_and_entry_integrity(repo_root: pathlib.Path) -> GateResult
             "path_map_error": path_map_error,
             "class_counts": class_counts,
             "missing_wall_classes": missing_wall_classes,
+            "canonical_founder_rules_intact": canonical_founder_rules_intact,
             "misclassified_critical_paths": misclassified_critical_paths,
             "retired_wall_rule_count": retired_wall_rule_count,
             "trust_widening": trust_widening,
@@ -2029,15 +2171,13 @@ def _lex_hcl_strip_comments_strings_heredocs(text: str) -> tuple[str, dict[str, 
             i = j
             continue
 
-        # Block comment `/* ... */`
+        # Block comment `/* ... */` -> collapse to a single space (never split an expression line!)
         if ch == "/" and nxt == "*":
             j = i + 2
             while j < n:
                 if text[j] == "*" and j + 1 < n and text[j + 1] == "/":
                     j += 2
                     break
-                if text[j] == "\n":
-                    out.append("\n")
                 j += 1
             out.append(" ")
             i = j
@@ -2048,27 +2188,84 @@ def _lex_hcl_strip_comments_strings_heredocs(text: str) -> tuple[str, dict[str, 
     return "".join(out), string_map
 
 
+_HCL_VALIDATION_BODY_RE = re.compile(
+    r"\A\s*(?:"
+    r"condition\s*=\s*var\.gate_a_go\s*!=\s*var\.gate_a_go"
+    r"\s+error_message\s*=\s*(?:\"__HCL_STR_\d+__\"|__HCL_HEREDOC__)"
+    r"|"
+    r"error_message\s*=\s*(?:\"__HCL_STR_\d+__\"|__HCL_HEREDOC__)"
+    r"\s+condition\s*=\s*var\.gate_a_go\s*!=\s*var\.gate_a_go"
+    r")\s*\Z",
+    re.DOTALL,
+)
+
+
 def _check_infra_gate_a_closed(repo_root: pathlib.Path) -> bool | None:
-    """Verify infra/gate.tf structural Gate A guard (comments/strings/heredocs stripped, no default).
+    """Verify infra/ Gate A structural guard across ALL infra/*.tf and infra/*.tf.json files.
 
     Returns:
       None  if infra/ directory does not exist in target repo
-      True  if infra/gate.tf exists with active standalone `condition = var.gate_a_go != var.gate_a_go`
-            and NO `default` on `variable "gate_a_go"`
-      False if infra/ exists but infra/gate.tf is missing, commented out, defaulted, or altered
+      True  if infra/gate.tf defines the sole `variable "gate_a_go"` with NO `default`,
+            an intact `validation { condition = var.gate_a_go != var.gate_a_go; error_message = ... }`
+            block (no trailing operators/continuations), and NO override or duplicate declarations
+      False otherwise
     """
     st_infra = safe_lstat_rel(repo_root, "infra")
     if st_infra is None:
         return None
     if stat.S_ISLNK(st_infra.st_mode) or not stat.S_ISDIR(st_infra.st_mode):
         raise UnsafeFileError("infra is not a real directory")
-    try:
-        raw_tf = safe_read_text(repo_root, "infra/gate.tf")
-    except FileNotFoundError:
+
+    entries = safe_listdir(repo_root, "infra")
+    has_gate_tf = False
+    for name in entries:
+        low = name.lower()
+        rel = f"infra/{name}"
+        if not (low.endswith(".tf") or low.endswith(".tf.json")):
+            continue
+        st_ent = safe_lstat_rel(repo_root, rel)
+        if st_ent is None:
+            continue
+        if stat.S_ISLNK(st_ent.st_mode) or not stat.S_ISREG(st_ent.st_mode):
+            raise UnsafeFileError(f"infra/{name} is not a regular file")
+        # Any Terraform override file fails Gate A closed.
+        if (
+            low in ("override.tf", "override.tf.json")
+            or low.endswith("_override.tf")
+            or low.endswith("_override.tf.json")
+        ):
+            return False
+        if low.endswith(".tf.json"):
+            try:
+                parsed = json.loads(safe_read_text(repo_root, rel))
+            except (ValueError, ReadinessError):
+                return False
+            if isinstance(parsed, dict):
+                var_section = parsed.get("variable")
+                if isinstance(var_section, dict) and "gate_a_go" in var_section:
+                    return False
+                if isinstance(var_section, list) and any(
+                    isinstance(item, dict) and "gate_a_go" in item for item in var_section
+                ):
+                    return False
+            continue
+        if low == "gate.tf":
+            has_gate_tf = True
+            continue
+        # Any other *.tf file declaring variable "gate_a_go" fails closed.
+        other_hcl, other_strings = _lex_hcl_strip_comments_strings_heredocs(
+            safe_read_text(repo_root, rel)
+        )
+        for m_other in re.finditer(r'\bvariable\s+"(__HCL_STR_\d+__)"\s*\{', other_hcl):
+            if other_strings.get(m_other.group(1)) == "gate_a_go":
+                return False
+
+    if not has_gate_tf:
         return False
 
+    raw_tf = safe_read_text(repo_root, "infra/gate.tf")
     hcl, string_map = _lex_hcl_strip_comments_strings_heredocs(raw_tf)
-    var_body: str | None = None
+    gate_var_bodies: list[str] = []
     for m_var in re.finditer(r'\bvariable\s+"(__HCL_STR_\d+__)"\s*\{', hcl):
         if string_map.get(m_var.group(1)) != "gate_a_go":
             continue
@@ -2076,31 +2273,23 @@ def _check_infra_gate_a_closed(repo_root: pathlib.Path) -> bool | None:
         brace_end = _scan_balanced(hcl, brace_start, "{", "}")
         if brace_end is None:
             return False
-        var_body = hcl[brace_start + 1 : brace_end - 1]
-        break
-    if var_body is None:
+        gate_var_bodies.append(hcl[brace_start + 1 : brace_end - 1])
+    if len(gate_var_bodies) != 1:
         return False
+    var_body = gate_var_bodies[0]
 
     # Must NOT have an active `default = ...` attribute.
     if re.search(r"\bdefault\s*=", var_body):
         return False
 
-    # Must contain an active `validation { ... }` block with exactly ONE standalone
-    # `condition = var.gate_a_go != var.gate_a_go` line (no `|| true` or trailing expr).
+    # Validate the ENTIRE `validation { ... }` body (immune to multiline `/*\n*/ || true`).
     for m_val in re.finditer(r"\bvalidation\s*\{", var_body):
         v_start = m_val.end() - 1
         v_end = _scan_balanced(var_body, v_start, "{", "}")
         if v_end is None:
             continue
         val_body = var_body[v_start + 1 : v_end - 1]
-        cond_lines = [
-            line for line in val_body.splitlines()
-            if re.search(r"\bcondition\s*=", line)
-        ]
-        if (
-            len(cond_lines) == 1
-            and re.fullmatch(r"\s*condition\s*=\s*var\.gate_a_go\s*!=\s*var\.gate_a_go\s*", cond_lines[0])
-        ):
+        if _HCL_VALIDATION_BODY_RE.fullmatch(val_body):
             return True
     return False
 
@@ -2195,63 +2384,14 @@ def _validate_git_entry(repo_root: pathlib.Path) -> pathlib.Path | None:
 def _list_repo_files_for_scan(repo_root: pathlib.Path, guard: WallGuard) -> tuple[list[str], int, str]:
     """Return (repo_relative_files, protected_skipped, source_kind).
 
-    When .git is a valid in-repo git directory, scans BOTH git-tracked files
-    AND untracked non-ignored files with system/global config and hooks disabled.
+    Validates .git strictly (refusing symlinks, external gitdir:, unsafe index,
+    and external core.worktree), then scans the working tree via `_walk_safe_files`
+    (filtering strictly by `_VENDOR_DIRS` and canonical `WallGuard` — NEVER using
+    `.gitignore` / `--exclude-standard` as a security filter).
     """
-    git_dir = _validate_git_entry(repo_root)
-    if git_dir is not None:
-        clean_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-        clean_env["GIT_TERMINAL_PROMPT"] = "0"
-        clean_env["GIT_NO_LAZY_FETCH"] = "1"
-        clean_env["GIT_CONFIG_NOSYSTEM"] = "1"
-        clean_env["GIT_CONFIG_GLOBAL"] = "/dev/null"
-        git_base = [
-            "git",
-            "-C", str(repo_root),
-            f"--git-dir={git_dir}",
-            f"--work-tree={repo_root}",
-            "-c", "core.fsmonitor=false",
-            "-c", "core.hooksPath=/dev/null",
-            "-c", "core.untrackedCache=false",
-        ]
-        tracked = subprocess.run(
-            [*git_base, "ls-files", "-z"],
-            capture_output=True,
-            check=False,
-            env=clean_env,
-        )
-        untracked = subprocess.run(
-            [*git_base, "ls-files", "--others", "--exclude-standard", "-z"],
-            capture_output=True,
-            check=False,
-            env=clean_env,
-        )
-        if tracked.returncode == 0 and untracked.returncode == 0:
-            raw_set = {
-                os.fsdecode(p)
-                for blob in (tracked.stdout, untracked.stdout)
-                for p in blob.split(b"\0")
-                if p
-            }
-            files: list[str] = []
-            protected_skipped = 0
-            for rel in sorted(raw_set):
-                tier.require_portable_name(rel)
-                if guard.is_founder_path(rel):
-                    protected_skipped += 1
-                    continue
-                parts = rel.split("/")
-                if _VENDOR_DIRS.intersection(parts):
-                    continue
-                st = safe_lstat_rel(repo_root, rel)
-                if st is None:
-                    continue
-                if stat.S_ISLNK(st.st_mode) or not stat.S_ISREG(st.st_mode):
-                    raise UnsafeFileError("refused symlink or non-regular file in repository")
-                files.append(rel)
-            return files, protected_skipped, "git_index_and_untracked"
+    _validate_git_entry(repo_root)
     files, protected_skipped = _walk_safe_files(repo_root, "", guard)
-    return files, protected_skipped, "filesystem_walk"
+    return files, protected_skipped, "working_tree_walk"
 
 
 def check_gate_4_fictional_posture(repo_root: pathlib.Path, guard: WallGuard) -> GateResult:
@@ -2607,7 +2747,7 @@ def evaluate_repository(repo_root: pathlib.Path, *, mode: str) -> dict[str, Any]
 
     gate1 = check_gate_1_expected_failures(repo_root, guard)
     gate2 = check_gate_2_migrations_and_ledgers(repo_root, guard)
-    gate3 = check_gate_3_wall_and_entry_integrity(repo_root)
+    gate3 = check_gate_3_wall_and_entry_integrity(repo_root, canonical_map)
     gate4 = check_gate_4_fictional_posture(repo_root, guard)
     gate5 = check_gate_5_dependency_locks(repo_root)
     gate6 = check_gate_6_security_surfaces(repo_root)
