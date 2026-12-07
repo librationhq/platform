@@ -10,23 +10,78 @@
 # checkout at all — and if a developer's stale build DID leak into the
 # context it would sit in the runtime stage's layer cache beside the one the
 # node stage just built. The image's console is built by the image, always.
+#
+# NOTE: `web/src/**/*.test.*` is deliberately NOT excluded because stage 1
+# (`console`) runs `tsc -b` across `web/src`. `packages/spine/requirements-runtime.txt`
+# is likewise retained for runtime dependency installation.
 
 .git
 .github
-.claude
+**/.claude
+**/.codex
+**/.cursor
+**/.devin
+**/.windsurf
+**/.gemini
+**/.agents
+**/.mcp.json
 **/__pycache__
 **/*.pyc
 web/node_modules
 web/dist
 web/tsconfig.tsbuildinfo
 
-# The governance corpus — read by humans and by the oracle, never by a
-# running process.
-*.md
+# WALL-FOUNDER families, secrets, and credentials — case-insensitive via Go
+# filepath.Match character classes and recursive via `**/` (0+ directories) so
+# none can enter a Linux Docker build context or image layer at any depth.
+**/.[Ee][Nn][Vv]*
+**/*.[Ee][Nn][Vv]
+**/*.[Ee][Nn][Vv].*
+**/*.[Pp][Ee][Mm]
+**/*.[Kk][Ee][Yy]
+**/*.[Pp]12
+**/*.[Pp][Ff][Xx]
+**/*.[Jj][Kk][Ss]
+**/*.[Ss][Qq][Ll][Ii][Tt][Ee]*
+**/*.[Dd][Bb]
+**/.npmrc
+**/.pypirc
+**/id_rsa*
+**/id_ed25519*
+**/[Ss][Hh][Ee][Ee][Tt][Ss]
+**/[Ee][Xx][Cc][Hh][Aa][Nn][Gg][Ee]
+**/*[Dd][Oo][Ss][Ss][Ii][Ee][Rr]*
+**/[Cc][Rr][Uu][Cc][Ii][Bb][Ll][Ee]
+
+# Test suites — zero runtime imports; keeps production image free of test
+# fixtures, fakes, and golden artifacts at any package depth.
+packages/**/tests
+
+# Local caches, virtualenvs, compiled bytecode, and OS/loop artifacts.
+**/.venv*
+**/venv
+**/.pytest_cache
+web/.cache
+**/*.pyo
+**/*.pyd
+**/.DS_Store
+.loop_done
+
+# The governance corpus and non-runtime repository trees — read by humans,
+# migrations, infra, or evals, never by a running image process.
+**/*.[Mm][Dd]
 briefs
+db
 design
 evals
-exchange
+evidence
+infra
 research
+road
+scripts
+session
 specs
+tools
+verifier
+work
 loop.sh
