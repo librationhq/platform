@@ -666,6 +666,8 @@ class StoreZeroDbContractBoundaryTest(unittest.TestCase):
 
         def make_draft_conn(generation=0):
             def handler(sql, _params):
+                if "SELECT spine.current_tenant()" in sql:
+                    return (TENANT_ID,)
                 if "SELECT count(*)" in sql:
                     return (generation,)
                 if "INSERT INTO spine.work_orders" in sql:
@@ -738,6 +740,8 @@ class StoreZeroDbContractBoundaryTest(unittest.TestCase):
 
         # 3b. CAS loss between pushed and linked (`rowcount == 0`) refuses loudly without sealing linked.
         def pushed_cas_loss(sql, _params):
+            if "SELECT spine.current_tenant()" in sql:
+                return (TENANT_ID,)
             if "SELECT count(*)" in sql:
                 return (0,)
             if "INSERT INTO spine.work_orders" in sql:
@@ -758,6 +762,8 @@ class StoreZeroDbContractBoundaryTest(unittest.TestCase):
         # 4. UniqueViolation on draft INSERT (per-card lease held) -> typed Refused(in_flight)
         # without calling port.create or sealing workorder.drafted.
         def unique_violation_handler(sql, _params):
+            if "SELECT spine.current_tenant()" in sql:
+                return (TENANT_ID,)
             if "SELECT count(*)" in sql:
                 return (3,)
             if "INSERT INTO spine.work_orders" in sql:
