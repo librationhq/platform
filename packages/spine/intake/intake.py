@@ -213,13 +213,26 @@ def intake_report(conn, *, tenant_id: str, source_channel: str,
                 "intake_priority) "
                 "VALUES (COALESCE(%s::uuid, gen_random_uuid()), "
                 "%s, %s, %s, %s, %s, %s, %s, %s, %s) "
-                "RETURNING report_id",
+                "RETURNING report_id, received_at",
                 (report_id, tenant_id, card_id, source_channel, reporter_ref,
                  verification_tier, content_text, occurred_at,
                  json.dumps(provenance), intake_priority))
-            report_id = cur.fetchone()[0]
+            report_id, received_at = cur.fetchone()
             cur.execute(
                 "INSERT INTO spine.event_staging (tenant_id, card_id, "
                 "literal, payload) VALUES (%s, %s, 'report.received', %s)",
                 (tenant_id, card_id, json.dumps(payload)))
+        if content_text:
+            # #854: attach the campus's active institutional retention schedule
+            # in the same atomic transaction (no-op when unconfigured).
+            from packages.spine.retention import attach_report_clock
+            clock_start = (
+                arrived_at
+                if isinstance(arrived_at, datetime)
+                and arrived_at.utcoffset() is not None
+                else received_at
+            )
+            attach_report_clock(
+                conn, tenant_id=tenant_id, report_id=str(report_id),
+                started_at=clock_start)
     return {"card_id": str(card_id), "report_id": str(report_id)}
