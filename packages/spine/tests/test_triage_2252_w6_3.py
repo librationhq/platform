@@ -245,18 +245,12 @@ class TestTriageW63StaticContract(unittest.TestCase):
         self.assertIn("OPERATOR(pg_catalog.~)", sql)
         self.assertIn("OPERATOR(pg_catalog.=)", sql)
         self.assertIn("::pg_catalog.uuid::pg_catalog.text", sql)
+        self.assertNotIn("U&'", sql, "0153 must avoid U& literals for standard_conforming_strings=off immunity")
+        self.assertNotIn("\\", sql, "0153 must avoid backslash escapes for standard_conforming_strings=off immunity")
         for ch in ALL_29_ISSPACE:
-            esc = f"\\{ord(ch):04x}"
-            self.assertIn(esc, sql.lower())
-        for cf_marker in (
-            "\\u00AD",
-            "\\u200B-\\u200F",
-            "\\u202A-\\u202E",
-            "\\u2060-\\u2064",
-            "\\u2066-\\u206F",
-            "\\uFEFF",
-        ):
-            self.assertIn(cf_marker, sql)
+            self.assertIn(f"pg_catalog.chr({ord(ch)})", sql)
+        for cf_cp in (0x00AD, 0x200B, 0x200F, 0x202A, 0x202E, 0x2060, 0x2064, 0x2066, 0x206F, 0xFEFF, 0xE007F):
+            self.assertIn(f"pg_catalog.chr({cf_cp})", sql)
 
         # View replacement preserves 0022/0113/0133 logic + owner + reloptions + W6-3.
         self.assertRegex(
