@@ -287,8 +287,10 @@ class TheMap(unittest.TestCase):
                 text = fh.read()
             self.assertEqual(re.findall(r"sys\.path\.\w+\([^)]*\)", text), ["sys.path.insert(0, HERE)"] if "sys.path" in text else [], name)
         with open(os.path.join(os.path.dirname(HERE), ".github", "workflows", "road.yml"), encoding="utf-8") as fh:
-            runs = re.findall(r"\bpython3?(?:\.\d+)? +(\S+)", fh.read())
-        self.assertEqual((len(runs), set(runs)), (4, {"road/decide.py"}))
+            road_text = fh.read()
+        runs = re.findall(r"\bpython3?(?:\.\d+)? +(\S+)", road_text)
+        has_mq = bool(re.search(r"(?m)^  merge_group:\s*$", road_text))
+        self.assertEqual((len(runs), set(runs)), (6 if has_mq else 4, {"road/decide.py"}))
 
     def test_no_path_is_lighter_than_on_main_but_by_the_handover(self):
         """The standing guard. Every tracked path, and families of names made from both maps' globs and the attacks'
