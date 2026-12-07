@@ -75,11 +75,7 @@ class WordsInACommentShapeStillShow(unittest.TestCase):
     def test_control_the_teeth_pass_on_the_unchanged_sources(self):
         self.assertEqual([], red())
 
-    @unittest.expectedFailure
     def test_OPEN_words_written_as_a_comment_inside_JSX_text_are_seen(self):
-        """EXPECTED_FAILURE: #447, the floor strikes JavaScript comments inside JSX text, where they are shown words; waits for a scan that strikes comments only in code and in `{/* */}` containers
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_console_panel_sentences.py
-        """
         accepted = [label for label, (surface, text) in CASES if not red(surface, text)]
         self.assertEqual([], accepted)
 
