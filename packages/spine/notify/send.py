@@ -122,6 +122,7 @@ human are the founder's.
 from __future__ import annotations
 
 import base64
+from collections.abc import Mapping
 import hashlib
 import hmac
 import json
@@ -714,7 +715,9 @@ def _enclosure(conn, *, tenant_id, adapters) -> None:
 
 def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
              adapter, email_adapter=None,
-             send_clock: datetime | None = None, budget=None) -> dict:
+             send_clock: datetime | None = None, budget=None,
+             dual_control_request_id: str | None = None,
+             dual_control_now: datetime | None = None) -> dict:
     """Drive one authorized outbox item to per-person, PER-CHANNEL
     outcomes. Returns `{notice_id, accepted, failed, ambiguous, deferred,
     unroutable, suppressed, withdrawn, withheld}`.
@@ -744,10 +747,20 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
     _declared_wires({"sms": adapter, "email": email_adapter})
     _enclosure(conn, tenant_id=tenant_id,
                adapters={"sms": adapter, "email": email_adapter})
-    claim_for_send(conn, tenant_id=tenant_id, outbox_id=outbox_id,
-                   claimant=claimant, lease_seconds=60)
-    proceed_to_wire(conn, tenant_id=tenant_id, outbox_id=outbox_id,
-                    claimant=claimant)
+    if dual_control_request_id is not None:
+        claim_for_send(conn, tenant_id=tenant_id, outbox_id=outbox_id,
+                       claimant=claimant, lease_seconds=60,
+                       dual_control_request_id=dual_control_request_id,
+                       dual_control_now=dual_control_now)
+        proceed_to_wire(conn, tenant_id=tenant_id, outbox_id=outbox_id,
+                        claimant=claimant,
+                        dual_control_request_id=dual_control_request_id,
+                        dual_control_now=dual_control_now)
+    else:
+        claim_for_send(conn, tenant_id=tenant_id, outbox_id=outbox_id,
+                       claimant=claimant, lease_seconds=60)
+        proceed_to_wire(conn, tenant_id=tenant_id, outbox_id=outbox_id,
+                        claimant=claimant)
 
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
@@ -1566,7 +1579,9 @@ def _activate(conn, *, tenant_id, notice_id) -> None:
 
 def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
                 email_adapter=None,
-                send_clock: datetime | None = None, budget=None) -> dict:
+                send_clock: datetime | None = None, budget=None,
+                dual_control_request_id: str | None = None,
+                dual_control_now: datetime | None = None) -> dict:
     """Crash schedule (i)/(ii)'s recovery: a `dispatching` notice's queued
     rows are driven to outcomes and activation completes. Refuses any
     other state loudly — an `approved` notice goes through the FENCE (a
@@ -1595,7 +1610,12 @@ def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
     # whose fence ran long ago — same hold, same gap, same law.** A
     # single-notice operator act refuses LOUDLY rather than in a return
     # value; the rows stay queued and recoverable.
-    verify_hold_epoch(conn, tenant_id=tenant_id, notice_id=notice_id)
+    if dual_control_request_id is not None:
+        verify_hold_epoch(conn, tenant_id=tenant_id, notice_id=notice_id,
+                          dual_control_request_id=dual_control_request_id,
+                          dual_control_now=dual_control_now)
+    else:
+        verify_hold_epoch(conn, tenant_id=tenant_id, notice_id=notice_id)
     counts = _drive_queued(conn, tenant_id=tenant_id, card_id=str(card_id),
                            notice_id=notice_id,
                            adapters={"sms": adapter,
@@ -1622,7 +1642,10 @@ def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
 def release_deferred(conn, *, tenant_id: str, adapter,
                      email_adapter=None,
                      send_clock: datetime | None = None,
-                     budget=None) -> list[dict]:
+                     budget=None,
+                     dual_control_request_id: str | None = None,
+                     dual_control_request_ids: Mapping[str, str] | None = None,
+                     dual_control_now: datetime | None = None) -> list[dict]:
     """Drive every delivery whose HOLD HAS ELAPSED — the other half of the
     quiet-hours law, and the reason the first half is not a trap.
 
@@ -1698,9 +1721,20 @@ def release_deferred(conn, *, tenant_id: str, adapter,
         # and continue: one notice's stop order must not silence another
         # notice's morning release, and the rows stay queued because an
         # epoch refusal is recoverable, never an ending.
+        dc_req_id = (
+            dual_control_request_ids.get(str(notice_id))
+            if dual_control_request_ids is not None
+            else None
+        ) or dual_control_request_id
         try:
-            verify_hold_epoch(conn, tenant_id=tenant_id,
-                              notice_id=str(notice_id))
+            if dc_req_id is not None:
+                verify_hold_epoch(conn, tenant_id=tenant_id,
+                                  notice_id=str(notice_id),
+                                  dual_control_request_id=dc_req_id,
+                                  dual_control_now=dual_control_now)
+            else:
+                verify_hold_epoch(conn, tenant_id=tenant_id,
+                                  notice_id=str(notice_id))
             # #873: the epoch FIRST, then the words. A notice whose words
             # waiting never cures is recorded once on its rows and passed:
             # one notice that cannot be sent never keeps another from being

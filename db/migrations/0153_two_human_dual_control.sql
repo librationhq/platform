@@ -108,16 +108,34 @@ CREATE TABLE spine.dual_control_requests (
     CONSTRAINT dual_control_payload_is_object CHECK (
         jsonb_typeof(action_payload) = 'object'),
     CONSTRAINT dual_control_target_ref_present CHECK (
-        spine.is_visible_text(target_ref) AND length(target_ref) <= 256),
+        spine.is_visible_text(target_ref)
+        AND target_ref !~ '\s'
+        AND length(target_ref) <= 256),
     CONSTRAINT dual_control_zone_is_a_name CHECK (
         zone IS NULL OR zone ~ '^[!-~]{1,64}$'),
     CONSTRAINT dual_control_campus_wide_has_no_zone CHECK (
-        zone IS NULL OR power_kind IN ('over_cap_send', 'privileged_capability_grant')),
+        zone IS NULL OR power_kind = 'privileged_capability_grant'),
     CONSTRAINT dual_control_reason_present CHECK (
         spine.is_visible_text(reason) AND length(reason) <= 1024),
+    CONSTRAINT dual_control_no_invisible_fillers CHECK (
+        target_ref !~ '[\u034F\u115F\u1160\u17B4\u17B5\u180B-\u180F\u2800\u3164\uFE00-\uFE0F\uFFA0\U000E0100-\U000E01EF]'
+        AND reason !~ '[\u034F\u115F\u1160\u17B4\u17B5\u180B-\u180F\u2800\u3164\uFE00-\uFE0F\uFFA0\U000E0100-\U000E01EF]'
+        AND (second_reason IS NULL OR second_reason !~ '[\u034F\u115F\u1160\u17B4\u17B5\u180B-\u180F\u2800\u3164\uFE00-\uFE0F\uFFA0\U000E0100-\U000E01EF]')
+        AND (refusal_reason IS NULL OR refusal_reason !~ '[\u034F\u115F\u1160\u17B4\u17B5\u180B-\u180F\u2800\u3164\uFE00-\uFE0F\uFFA0\U000E0100-\U000E01EF]')
+        AND (revoked_reason IS NULL OR revoked_reason !~ '[\u034F\u115F\u1160\u17B4\u17B5\u180B-\u180F\u2800\u3164\uFE00-\uFE0F\uFFA0\U000E0100-\U000E01EF]')
+        AND (consumed_by_ref IS NULL OR consumed_by_ref !~ '[\u034F\u115F\u1160\u17B4\u17B5\u180B-\u180F\u2800\u3164\uFE00-\uFE0F\uFFA0\U000E0100-\U000E01EF]')
+    ),
     -- two comparisons, never BETWEEN (test_hardener_names_its_catalogs)
     CONSTRAINT dual_control_ttl_in_bounds CHECK (
         ttl_seconds >= 1 AND ttl_seconds <= 86400),
+    CONSTRAINT dual_control_timestamps_finite CHECK (
+        isfinite(created_at)
+        AND isfinite(expires_at)
+        AND (countersigned_at IS NULL OR isfinite(countersigned_at))
+        AND (refused_at IS NULL OR isfinite(refused_at))
+        AND (revoked_at IS NULL OR isfinite(revoked_at))
+        AND (consumed_at IS NULL OR isfinite(consumed_at))
+    ),
     CONSTRAINT dual_control_expiry_after_creation CHECK (
         expires_at = created_at + (ttl_seconds * interval '1 second')),
     CONSTRAINT dual_control_distinct_countersigner CHECK (
@@ -288,8 +306,15 @@ BEGIN
         END IF;
         RETURN NEW;
     END IF;
-    -- Transition 3: pending -> revoked (retraction: causal, strictly before expiry, operator-bound)
+    -- Transition 3: pending -> revoked (retraction: causal, strictly before expiry, operator-bound, no fabricated co-sign)
     IF OLD.state = 'pending' AND NEW.state = 'revoked' THEN
+        IF NEW.second_actor_ref IS NOT NULL
+           OR NEW.second_operator_id IS NOT NULL
+           OR NEW.second_reason IS NOT NULL
+           OR NEW.countersigned_at IS NOT NULL THEN
+            RAISE EXCEPTION USING ERRCODE = 'check_violation',
+                MESSAGE = 'revoking a pending dual-control request cannot fabricate countersignature fields';
+        END IF;
         IF NOT EXISTS (
             SELECT 1 FROM spine.operators o
             WHERE o.tenant_id = NEW.tenant_id

@@ -250,6 +250,14 @@ HUMAN_ACT_LITERALS = frozenset({
     # no machine half, so a seal with nobody in it quarantines rather than
     # sealing an export no person is accountable for.
     "access.export_generated",
+    # dual_control.py (Phase 3 P0, 2026-12-07): two-human dual-control
+    # lifecycle seals (`initiated`, `countersigned`, `refused`, `revoked`,
+    # `consumed`). Seated here on `appeal.routed`/`redirect.contact_attempted`'s
+    # ground: every writer declares its actor explicitly (human seat or explicit
+    # `system_job` worker on consume, which still folds cleanly per P-5), so an
+    # omitted or blank/ZWSP human `_actor` quarantines instead of sealing as an
+    # unattributed machine act.
+    "access.holder_registered",
 })
 
 

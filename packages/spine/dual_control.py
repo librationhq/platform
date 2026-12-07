@@ -7,12 +7,20 @@ fail-closed state machine persisted in `spine.dual_control_requests` (0153).
 
 Key security invariants:
   1. Closed set of four gravest powers (`GRAVEST_POWERS`).
+     - Live Phase 3A doors wired in this release: `over_cap_send`
+       (`packages/spine/notify/dispatch.py` and `packages/spine/notify/send.py`,
+       campus-wide `zone=None`), `bulk_person_export`
+       (`packages/spine/proof/export.py`), and global/tenant freeze lifts
+       (`packages/spine/notify/freeze.py`).
+     - Hardened foundation primitives whose console UI and route wiring land
+       in Phase 3B: `structural_graph_edit` and `privileged_capability_grant`.
   2. Deterministic SHA-256 `action_commitment` over domain tag +
      `(tenant_id, power_kind, target_ref, canonical_payload)` with length
      prefixes so boundary collisions and parameter tampering are impossible.
-  3. Strict distinct-actor enforcement: both refs are NFKC-normalized, stripped,
-     validated against invisible/control/format/bidi/Braille-blank/filler
-     characters, casefolded, and resolved against `spine.operators` so neither
+  3. Strict distinct-actor enforcement: both refs are NFKC-normalized,
+     validated against leading/trailing/internal whitespace and
+     invisible/control/format/bidi/Braille-blank/filler characters,
+     casefolded, and resolved against `spine.operators` so neither
      casing, fullwidth Unicode, nor handle-vs-UUID tricks allow self-signing.
   4. Both actors must be `active = true` in the same tenant AND hold the
      required authority in `spine.operator_roles` (via `packages.spine.roles`),
@@ -80,7 +88,7 @@ GRAVEST_POWERS: frozenset[str] = frozenset({
 #: Campus-wide powers (`allow_zone_scope=False`) refuse a non-None zone and
 #: require a campus-wide role grant (`zone IS NULL` in `spine.operator_roles`).
 _POWER_AUTHORITY: dict[str, tuple[tuple[str, ...], bool]] = {
-    POWER_OVER_CAP_SEND: (("approver",), True),
+    POWER_OVER_CAP_SEND: (("approver",), False),
     POWER_STRUCTURAL_GRAPH_EDIT: (("approver",), False),
     POWER_BULK_PERSON_EXPORT: (("approver", "shield_officer"), False),
     POWER_PRIVILEGED_CAPABILITY_GRANT: (("approver",), True),
@@ -192,18 +200,21 @@ def canonicalize_actor_ref(actor_ref: str, *, field_name: str = "actor_ref") -> 
     """Canonicalize an operator reference for strict identity comparison.
 
     Rejects control, format, bidi, Braille-blank, Hangul-filler, variation
-    selector, and internal whitespace characters before AND after NFKC
-    normalization, requires at least one visible character, and casefolds.
+    selector, and ANY leading, trailing, or internal whitespace characters
+    before AND after NFKC normalization, requires at least one visible
+    character, and casefolds.
     """
     if not isinstance(actor_ref, str):
         raise ValueError(f"{field_name} must be a non-empty string")
     _assert_no_forbidden_chars(actor_ref, field_name=field_name)
-    normalized = unicodedata.normalize("NFKC", actor_ref).strip()
+    if any(ch.isspace() for ch in actor_ref):
+        raise ValueError(f"{field_name} must not contain whitespace")
+    normalized = unicodedata.normalize("NFKC", actor_ref)
     _assert_no_forbidden_chars(normalized, field_name=field_name)
-    if not has_visible_character(normalized):
-        raise ValueError(f"{field_name} must contain a visible character")
     if any(ch.isspace() for ch in normalized):
         raise ValueError(f"{field_name} must not contain whitespace")
+    if not has_visible_character(normalized):
+        raise ValueError(f"{field_name} must contain a visible character")
     if len(normalized) > MAX_TARGET_REF_LENGTH:
         raise ValueError(f"{field_name} exceeds maximum length")
     return normalized.casefold()
@@ -260,14 +271,13 @@ def validate_target_ref(target_ref: str) -> str:
     if not isinstance(target_ref, str):
         raise ValueError("target_ref must be a non-empty string")
     _assert_no_forbidden_chars(target_ref, field_name="target_ref")
-    stripped = target_ref.strip()
-    if not has_visible_character(stripped):
-        raise ValueError("target_ref must contain a visible character")
-    if any(ch.isspace() for ch in stripped):
+    if any(ch.isspace() for ch in target_ref):
         raise ValueError("target_ref must not contain whitespace")
-    if len(stripped) > MAX_TARGET_REF_LENGTH:
+    if not has_visible_character(target_ref):
+        raise ValueError("target_ref must contain a visible character")
+    if len(target_ref) > MAX_TARGET_REF_LENGTH:
         raise ValueError("target_ref exceeds maximum length")
-    return stripped
+    return target_ref
 
 
 def validate_zone(zone: str | None) -> str | None:
@@ -486,9 +496,13 @@ def _stage_dual_control_event(
 def _resolve_executor_actor(conn, *, tenant_id: str, executor: str) -> tuple[str, str]:
     """Return `(actor_type, actor_ref)` for a dual-control consumer.
 
-    If `executor` uniquely matches an active operator seat in `spine.operators`,
-    attributes the seal to that human seat; otherwise records it honestly as a
-    `system_job` (e.g. `dispatch-worker`, `export-worker`).
+    - If `executor` matches an active operator seat in `spine.operators`,
+      attributes the seal and `consumed_by_ref` to that seat's canonical handle.
+    - If `executor` matches an INACTIVE operator seat or is AMBIGUOUS across
+      multiple seats, fails closed with `PermissionError` (never silently
+      downgrades a deactivated operator to `system_job`).
+    - If `executor` matches no operator seat, records it honestly as a
+      `system_job` (e.g. `dispatch-fence`, `dispatch-hold`, `export-worker`).
     """
     canonical_ref = canonicalize_actor_ref(executor, field_name="executed_by_ref")
     as_uuid = _parse_optional_uuid(canonical_ref)
@@ -507,7 +521,13 @@ def _resolve_executor_actor(conn, *, tenant_id: str, executor: str) -> tuple[str
                 (tenant_id, canonical_ref),
             )
         rows = cur.fetchall()
-    if len(rows) == 1 and rows[0][2]:
+    if len(rows) > 1:
+        raise PermissionError("ambiguous executed_by_ref matches multiple operator seats")
+    if len(rows) == 1:
+        if not rows[0][2]:
+            raise PermissionError(
+                "executed_by_ref seat is inactive and cannot execute a dual-control authorization"
+            )
         return (_HUMAN_ACTOR_TYPE, str(rows[0][1]))
     return (_SYSTEM_ACTOR_TYPE, executor)
 
@@ -991,6 +1011,12 @@ def countersign_dual_control(
             second_operator_id=second_operator_id,
             act_name="countersign",
         )
+
+        # R2-P2-8(a): Re-validate persisted target_ref and reason before
+        # countersigning so forged rows carrying Braille-blank/invisible/bidi
+        # text can never be countersigned.
+        validate_target_ref(record.target_ref)
+        validate_visible_reason(record.reason, field_name="reason")
 
         # R2-F2: Verify persisted action_payload hashes to persisted
         # action_commitment (closes split-brain decoy-payload bypass).
@@ -1494,7 +1520,7 @@ def _consume_dual_control_in_tx(
             "SET state = 'consumed', consumed_at = %s, consumed_by_ref = %s "
             "WHERE tenant_id = %s AND request_id = %s AND state = 'countersigned' "
             "RETURNING " + _SELECT_COLUMNS,
-            (now_utc, executor, tenant_id, request_id),
+            (now_utc, actor_ref, tenant_id, request_id),
         )
         updated = cur.fetchone()
         if updated is None:
@@ -1567,12 +1593,17 @@ def build_over_cap_send_payload(
     artifact_hash: bytes | bytearray | memoryview | str,
     zone: str | None = None,
 ) -> tuple[str, dict[str, Any]]:
-    """Build canonical `(target_ref, payload)` bound to `(notice_id, recipient_count, artifact_hash, zone)`."""
+    """Build canonical `(target_ref, payload)` bound to `(notice_id, recipient_count, artifact_hash)`.
+
+    `over_cap_send` is strictly campus-wide (`zone=None`) so caller-chosen
+    zones can never let zoned-only approvers authorize a send outside their
+    scope.
+    """
     target_ref = validate_request_id(notice_id)
     if type(recipient_count) is not int or recipient_count <= 0:
         raise ValueError("recipient_count must be a positive integer")
     artifact_hex = _normalize_digest_bytes(artifact_hash, field_name="artifact_hash").hex()
-    validated_zone = validate_zone(zone)
+    validated_zone = _check_zone_for_power(POWER_OVER_CAP_SEND, zone)
     return (
         target_ref,
         {
@@ -1582,6 +1613,129 @@ def build_over_cap_send_payload(
             "zone": validated_zone,
         },
     )
+
+
+def verify_consumed_over_cap_send(
+    conn,
+    *,
+    tenant_id: str,
+    request_id: str,
+    notice_id: str,
+    recipient_count: int,
+    artifact_hash: bytes | bytearray | memoryview | str,
+    now: datetime,
+) -> DualControlRequest:
+    """Verify an already-consumed campus-wide `over_cap_send` grant bound to
+    this exact `(tenant_id, notice_id, recipient_count, artifact_hash)` whose
+    TTL has not expired and whose two distinct campus-wide approvers are STILL
+    active and authorized right now.
+
+    Used by `dispatch.verify_hold_epoch` on same-notice retry/re-evaluation
+    after initial single-use consumption so an unconsumed grant can never be
+    replayed indefinitely while a legitimately consumed same-notice hold
+    release still re-checks signer liveness and exact notice binding.
+    """
+    tenant_id = validate_tenant_id(tenant_id)
+    request_id = validate_request_id(request_id)
+    now_utc = validate_clock(now)
+    target_ref, payload = build_over_cap_send_payload(
+        notice_id=notice_id,
+        recipient_count=recipient_count,
+        artifact_hash=artifact_hash,
+        zone=None,
+    )
+    expected_commitment = compute_action_commitment(
+        tenant_id=tenant_id,
+        power_kind=POWER_OVER_CAP_SEND,
+        target_ref=target_ref,
+        action_payload=payload,
+        zone=None,
+    )
+    _assert_connection_contract(conn)
+
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT " + _SELECT_COLUMNS + " FROM spine.dual_control_requests "
+            "WHERE tenant_id = %s AND request_id = %s",
+            (tenant_id, request_id),
+        )
+        row = cur.fetchone()
+    if row is None:
+        raise ValueError("dual-control request not found in this tenant")
+    record = _row_to_request(row)
+
+    validate_target_ref(record.target_ref)
+    validate_visible_reason(record.reason, field_name="reason")
+    if record.power_kind != POWER_OVER_CAP_SEND:
+        raise ValueError("dual-control request power_kind is not over_cap_send")
+    if record.target_ref != target_ref:
+        raise ValueError("dual-control request target_ref does not match notice")
+    if record.zone is not None:
+        raise ValueError("over_cap_send dual-control request must be campus-wide")
+    persisted_commitment = compute_action_commitment(
+        tenant_id=record.tenant_id,
+        power_kind=record.power_kind,
+        target_ref=record.target_ref,
+        action_payload=record.action_payload,
+        zone=record.zone,
+    )
+    if not hmac.compare_digest(record.action_commitment, persisted_commitment):
+        raise ValueError(
+            "dual-control persisted action_payload does not match action_commitment"
+        )
+    if not hmac.compare_digest(record.action_commitment, expected_commitment):
+        raise ValueError("dual-control action_commitment mismatch")
+    if record.state != "consumed":
+        raise PermissionError("dual-control request is not in consumed state")
+    if record.second_reason is None:
+        raise ValueError("dual-control request is missing countersignature reason")
+    validate_visible_reason(record.second_reason, field_name="second_reason")
+    if record.countersigned_at is None or record.consumed_at is None:
+        raise ValueError("dual-control consumed request is missing timestamps")
+    if now_utc < record.consumed_at or now_utc < record.countersigned_at:
+        raise ValueError("dual-control verification timestamp precedes consumption")
+    if now_utc >= record.expires_at:
+        raise PermissionError("dual-control request has expired")
+    if record.second_actor_ref is None or record.second_operator_id is None:
+        raise PermissionError("dual-control request is missing countersigner identity")
+
+    _assert_distinct_actors(
+        first_actor_ref=record.first_actor_ref,
+        first_operator_id=record.first_operator_id,
+        second_actor_ref=record.second_actor_ref,
+        second_operator_id=record.second_operator_id,
+        act_name="authorize",
+    )
+    first_op_id, first_handle = _resolve_authorized_operator(
+        conn,
+        tenant_id=tenant_id,
+        actor_ref=record.first_actor_ref,
+        power_kind=POWER_OVER_CAP_SEND,
+        zone=None,
+        field_name="first_actor_ref",
+    )
+    second_op_id, second_handle = _resolve_authorized_operator(
+        conn,
+        tenant_id=tenant_id,
+        actor_ref=record.second_actor_ref,
+        power_kind=POWER_OVER_CAP_SEND,
+        zone=None,
+        field_name="second_actor_ref",
+    )
+    if (
+        validate_request_id(first_op_id) != validate_request_id(record.first_operator_id)
+        or validate_request_id(second_op_id) != validate_request_id(record.second_operator_id)
+    ):
+        raise PermissionError("operator directory identity changed after signing")
+    _assert_distinct_actors(
+        first_actor_ref=first_handle,
+        first_operator_id=first_op_id,
+        second_actor_ref=second_handle,
+        second_operator_id=second_op_id,
+        act_name="authorize",
+    )
+    return record
 
 
 def initiate_over_cap_send(

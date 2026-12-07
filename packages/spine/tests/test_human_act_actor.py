@@ -228,12 +228,6 @@ MIXED_ACTOR_LITERALS = frozenset({
     # 4b/4c re-seat with their producer and evidence. Both words now sit
     # in the refusing set (`fold.py`) and are named below by a witness
     # tooth one cannot grow.**
-    # Phase 3 [P0] dual_control.py (2026-12-07): two-human dual-control
-    # lifecycle acts (`initiated`, `countersigned`, `refused`, `revoked`) seal
-    # with the acting seat (`human`); single-use `consumed` seals `human` when
-    # executed by an active seat and `system_job` when executed by a worker
-    # (`dispatch-fence` / `export-worker`). Card-free under 0136's card_scope.
-    "access.holder_registered",
 })
 
 #: **`notify/lifecycle.py`'S LITERALS ARE DERIVED FROM `_ACTS` ITSELF, NEVER
@@ -432,9 +426,10 @@ HUMAN_ACTOR_SITES = {
     # HUMAN (`fold.py`), the member view MIXED (above).
     "access.py": (2, ("access.export_generated", "access.member_view")),
     # Phase 3 [P0] dual_control.py (2026-12-07): ONE mention (`_HUMAN_ACTOR_TYPE`),
-    # sealing `access.holder_registered` (card-free under 0136's `card_scope`,
-    # MIXED above: human on initiate/countersign/refuse/revoke, human or
-    # system_job on consume).
+    # sealing `access.holder_registered` (seated in `fold.py::HUMAN_ACT_LITERALS`
+    # on `appeal.routed`/`redirect.contact_attempted`'s ground: every writer
+    # declares its actor explicitly, so omitted or blank human `_actor`
+    # quarantines while explicit `system_job` worker seals fold per P-5).
     "dual_control.py": (1, ("access.holder_registered",)),
     # `api/console_api.py` is ABSENT on purpose: its only mention is inside
     # a DOCSTRING, and an AST scan reads the docstring as one constant whose
@@ -613,6 +608,19 @@ _HUMAN_ACT_PAYLOADS = {
         "seat": "dean-rivera", "subjects": {}, "count": 0,
         "at": "2026-10-31T00:00:00+00:00", "tenant": "t", "events": 1,
         "as_of": "k-1"},
+    # Phase 3 [P0] dual_control.py (2026-12-07): two-human dual-control
+    # authorization lifecycle record (`access.holder_registered`).
+    "access.holder_registered": {
+        "scope": "dual_control",
+        "phase": "initiated",
+        "request_id": "00000000-0000-4000-8000-000000000dc1",
+        "power_kind": "structural_graph_edit",
+        "target_ref": "campus-graph-v1",
+        "action_commitment": "0" * 64,
+        "zone": None,
+        "first_actor_ref": "dean-rivera",
+        "second_actor_ref": None,
+        "at": "2026-12-07T00:00:00+00:00"},
 }
 
 

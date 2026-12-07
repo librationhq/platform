@@ -63,8 +63,12 @@ class _FakeDB:
         self.requests: dict[str, dict] = {}
         self.staged_events: list[dict] = []
         self.global_frozen: bool = False
+        self.tenant_frozen: dict[str, bool] = {}
         self.freeze_episodes: list[dict] = []
         self.fail_next_freeze_update: Exception | None = None
+        self.fake_card_events: dict[str, list[tuple]] = {}
+        self.fake_card_recipients: dict[tuple[str, str], int] = {}
+        self.blast_radius_cap: int = 150
         self._seed_default()
 
     def _seed_default(self) -> None:
@@ -130,12 +134,16 @@ class _FakeDB:
         *,
         autocommit: bool = True,
         isolation_level: str = "read committed",
+        db_user: str = "postgres",
+        is_super: bool = True,
     ) -> "_FakeConn":
         return _FakeConn(
             self,
             tenant_id,
             autocommit=autocommit,
             isolation_level=isolation_level,
+            db_user=db_user,
+            is_super=is_super,
         )
 
 
@@ -167,6 +175,7 @@ class _FakeTransaction:
                 self._snapshot = {k: dict(v) for k, v in self._conn.db.requests.items()}
                 self._staged_len = len(self._conn.db.staged_events)
                 self._frozen_before = self._conn.db.global_frozen
+                self._tenant_frozen_before = dict(self._conn.db.tenant_frozen)
                 self._episodes_len = len(self._conn.db.freeze_episodes)
         self._conn._tx_depth += 1
         return self
@@ -180,6 +189,7 @@ class _FakeTransaction:
                         self._conn.db.requests = self._snapshot
                         del self._conn.db.staged_events[self._staged_len:]
                         self._conn.db.global_frozen = self._frozen_before
+                        self._conn.db.tenant_frozen = self._tenant_frozen_before
                         del self._conn.db.freeze_episodes[self._episodes_len:]
             finally:
                 for lk in reversed(self._conn._held_locks):
@@ -196,11 +206,15 @@ class _FakeConn:
         *,
         autocommit: bool = True,
         isolation_level: str = "read committed",
+        db_user: str = "postgres",
+        is_super: bool = True,
     ) -> None:
         self.db = db
         self.session_tenant = session_tenant
         self.autocommit = autocommit
         self.isolation_level = isolation_level
+        self.db_user = db_user
+        self.is_super = is_super
         self._tx_depth = 0
         self._in_implicit_tx = False
         self._held_locks: list[threading.Lock] = []
@@ -293,6 +307,10 @@ class _FakeCursor:
             self._rows = [(self.conn.session_tenant,)]
             return
 
+        if "SELECT current_user" in norm and "rolsuper" in norm:
+            self._rows = [(self.conn.db_user, self.conn.is_super)]
+            return
+
         if norm.startswith("SELECT set_config('app.freeze_actor'"):
             self._freeze_gucs = params
             self._rows = [(params[0], params[1])]
@@ -300,6 +318,27 @@ class _FakeCursor:
 
         if "FROM spine.send_policy" in norm and "global_send_freeze" in norm and norm.startswith("SELECT"):
             self._rows = [(self.conn.db.global_frozen,)]
+            return
+
+        if "FROM spine.send_policy" in norm and "blast_radius_cap" in norm and norm.startswith("SELECT"):
+            self._rows = [({"cap": self.conn.db.blast_radius_cap},)]
+            return
+
+        if "FROM spine.tenant_send_freeze" in norm and norm.startswith("SELECT"):
+            t_id = params[0]
+            if t_id in self.conn.db.tenant_frozen:
+                self._rows = [(self.conn.db.tenant_frozen[t_id],)]
+            else:
+                self._rows = []
+            return
+
+        if norm.startswith("INSERT INTO spine.tenant_send_freeze"):
+            t_id, frozen, actor, why = params
+            cur_val = self.conn.db.tenant_frozen.get(t_id, False)
+            if bool(frozen) is cur_val:
+                raise ValueError("this switch is already where you are putting it")
+            self.conn.db.tenant_frozen[t_id] = bool(frozen)
+            self.rowcount = 1
             return
 
         if norm.startswith("UPDATE spine.send_policy SET value = %s WHERE policy_key = 'global_send_freeze'"):
@@ -315,8 +354,26 @@ class _FakeCursor:
             self.rowcount = 1
             return
 
+        if "COALESCE(MAX(recipient_count), 0)" in norm and "FROM spine.impact_snapshots" in norm:
+            t_id, c_id = params
+            self._rows = [(self.conn.db.fake_card_recipients.get((t_id, c_id), 0),)]
+            return
+
         if "FROM spine.events WHERE tenant_id = %s" in norm:
+            t_id = params[0]
+            self._rows = list(self.conn.db.fake_card_events.get(t_id, []))
+            return
+
+        if "FROM spine.card_merkle WHERE tenant_id = %s" in norm:
             self._rows = []
+            return
+
+        if "FROM spine.checkpoints WHERE tenant_id = %s" in norm:
+            t_id = params[0]
+            if self.conn.db.fake_card_events.get(t_id):
+                self._rows = [("00000000-0000-4000-8000-00000000c001", b"\x01" * 32, "tsa", 1, len(self.conn.db.fake_card_events[t_id]))]
+            else:
+                self._rows = []
             return
 
         if norm.startswith("INSERT INTO spine.event_staging"):
@@ -588,15 +645,15 @@ class DualControlUnitTest(unittest.TestCase):
             notice_id=NOTICE_1,
             recipient_count=220,
             artifact_hash=HASH_A,
-            first_actor_ref="ops-lead",
+            first_actor_ref="dean-rivera",
             reason="Campus-wide water main outage exceeds 150-recipient cap",
             ttl_seconds=600,
             now=BASE_NOW,
-            zone="zone-north",
+            zone=None,
         )
         self.assertEqual(req.state, "pending")
         self.assertEqual(req.power_kind, "over_cap_send")
-        self.assertEqual(req.first_actor_ref, "ops-lead")
+        self.assertEqual(req.first_actor_ref, "dean-rivera")
 
         # Cannot authorize while pending
         with self.assertRaises(PermissionError):
@@ -609,7 +666,7 @@ class DualControlUnitTest(unittest.TestCase):
                 artifact_hash=HASH_A,
                 executed_by_ref="dispatch-worker",
                 now=BASE_NOW + timedelta(seconds=10),
-                zone="zone-north",
+                zone=None,
             )
 
         signed = dc.countersign_dual_control(
@@ -617,12 +674,12 @@ class DualControlUnitTest(unittest.TestCase):
             tenant_id=T1,
             request_id=req.request_id,
             expected_commitment=req.action_commitment,
-            second_actor_ref="dean-rivera",
+            second_actor_ref="provost-chen",
             reason="Verified outage boundaries and recipient sample",
             now=BASE_NOW + timedelta(seconds=30),
         )
         self.assertEqual(signed.state, "countersigned")
-        self.assertEqual(signed.second_actor_ref, "dean-rivera")
+        self.assertEqual(signed.second_actor_ref, "provost-chen")
 
         # Read-only verification succeeds without consuming
         verified = dc.authorize_over_cap_send(
@@ -634,7 +691,7 @@ class DualControlUnitTest(unittest.TestCase):
             artifact_hash=HASH_A,
             executed_by_ref="dispatch-worker",
             now=BASE_NOW + timedelta(seconds=40),
-            zone="zone-north",
+            zone=None,
             consume=False,
         )
         self.assertEqual(verified.state, "countersigned")
@@ -650,7 +707,7 @@ class DualControlUnitTest(unittest.TestCase):
                 artifact_hash=HASH_A,
                 executed_by_ref="dispatch-worker",
                 now=BASE_NOW + timedelta(seconds=45),
-                zone="zone-north",
+                zone=None,
             )
         with self.assertRaises(ValueError):
             dc.authorize_over_cap_send(
@@ -662,7 +719,7 @@ class DualControlUnitTest(unittest.TestCase):
                 artifact_hash=HASH_B,
                 executed_by_ref="dispatch-worker",
                 now=BASE_NOW + timedelta(seconds=45),
-                zone="zone-north",
+                zone=None,
             )
         with self.assertRaises(ValueError):
             dc.authorize_over_cap_send(
@@ -674,7 +731,7 @@ class DualControlUnitTest(unittest.TestCase):
                 artifact_hash=HASH_A,
                 executed_by_ref="dispatch-worker",
                 now=BASE_NOW + timedelta(seconds=45),
-                zone="zone-north",
+                zone=None,
             )
 
         # Single-use consumption succeeds once
@@ -687,7 +744,7 @@ class DualControlUnitTest(unittest.TestCase):
             artifact_hash=HASH_A,
             executed_by_ref="dispatch-worker",
             now=BASE_NOW + timedelta(seconds=50),
-            zone="zone-north",
+            zone=None,
             consume=True,
         )
         self.assertEqual(consumed.state, "consumed")
@@ -704,7 +761,7 @@ class DualControlUnitTest(unittest.TestCase):
                 artifact_hash=HASH_A,
                 executed_by_ref="dispatch-worker",
                 now=BASE_NOW + timedelta(seconds=55),
-                zone="zone-north",
+                zone=None,
                 consume=True,
             )
 
@@ -907,13 +964,12 @@ class DualControlUnitTest(unittest.TestCase):
             ttl_seconds=600,
             now=BASE_NOW,
         )
-        # Direct, uppercase, mixed case, whitespace-padded, NFKC fullwidth,
+        # Direct, uppercase, mixed case, NFKC fullwidth,
         # handle-vs-UUID (lowercase and uppercase)
         self_attempts = [
             "dean-rivera",
             "DEAN-RIVERA",
             "Dean-Rivera",
-            "  dean-rivera  ",
             "\uff44\uff45\uff41\uff4e\uff0d\uff52\uff49\uff56\uff45\uff52\uff41",  # fullwidth NFKC
             dean_uuid,
             dean_uuid.upper(),
@@ -930,6 +986,17 @@ class DualControlUnitTest(unittest.TestCase):
                         reason="Attempted self countersign",
                         now=BASE_NOW + timedelta(seconds=5),
                     )
+        # Whitespace-padded actor refs are rejected up front with ValueError (R2-P2-8(b))
+        with self.assertRaises(ValueError):
+            dc.countersign_dual_control(
+                self.conn,
+                tenant_id=T1,
+                request_id=req.request_id,
+                expected_commitment=req.action_commitment,
+                second_actor_ref="  dean-rivera  ",
+                reason="Whitespace-padded self countersign",
+                now=BASE_NOW + timedelta(seconds=5),
+            )
 
         # Reverse direction: initiate by UUID, attempt countersign by handle
         req_by_uuid = dc.initiate_structural_graph_edit(
@@ -1005,7 +1072,7 @@ class DualControlUnitTest(unittest.TestCase):
                 reason="On-call trying to initiate over-cap send",
                 ttl_seconds=300,
                 now=BASE_NOW,
-                zone="zone-north",
+                zone=None,
             )
         # former-dean has active=False -> refused even though role exists
         with self.assertRaises(PermissionError):
@@ -1392,11 +1459,11 @@ class DualControlUnitTest(unittest.TestCase):
             notice_id=NOTICE_1,
             recipient_count=180,
             artifact_hash=HASH_A,
-            first_actor_ref="ops-lead",
+            first_actor_ref="dean-rivera",
             reason="Commitment mismatch probe",
             ttl_seconds=600,
             now=BASE_NOW,
-            zone="zone-north",
+            zone=None,
         )
         # Wrong commitment on countersign refuses
         with self.assertRaises(ValueError):
@@ -1405,7 +1472,7 @@ class DualControlUnitTest(unittest.TestCase):
                 tenant_id=T1,
                 request_id=req.request_id,
                 expected_commitment=HASH_B,
-                second_actor_ref="dean-rivera",
+                second_actor_ref="provost-chen",
                 reason="Attempting to sign wrong commitment",
                 now=BASE_NOW + timedelta(seconds=10),
             )
@@ -1498,34 +1565,39 @@ class DualControlUnitTest(unittest.TestCase):
     # ── 12. Surgical cure tests (P0 #1, P0 #2, P1 #3, P1 #4) ────────────
 
     def test_zone_is_bound_into_action_commitment_and_over_cap_payload(self):
-        """P0 #1: zone=None vs zone='zone-north' for identical over_cap_send
-        fields MUST produce distinct commitments and reject cross-zone countersign."""
-        t_none, p_none = dc.build_over_cap_send_payload(
-            notice_id=NOTICE_1,
-            recipient_count=200,
-            artifact_hash=HASH_A,
+        """P0 #1 & R2-P0-2: zone=None vs zone='zone-north' for identical
+        privileged_capability_grant fields MUST produce distinct commitments and
+        reject cross-zone countersign; over_cap_send is strictly campus-wide."""
+        with self.assertRaises(ValueError):
+            dc.build_over_cap_send_payload(
+                notice_id=NOTICE_1,
+                recipient_count=200,
+                artifact_hash=HASH_A,
+                zone="zone-north",
+            )
+        t_none, p_none = dc.build_privileged_capability_grant_payload(
+            grantee_ref="r-okafor",
+            capability_name="approver",
             zone=None,
         )
-        t_north, p_north = dc.build_over_cap_send_payload(
-            notice_id=NOTICE_1,
-            recipient_count=200,
-            artifact_hash=HASH_A,
+        t_north, p_north = dc.build_privileged_capability_grant_payload(
+            grantee_ref="r-okafor",
+            capability_name="approver",
             zone="zone-north",
         )
-        self.assertEqual(t_none, t_north)
         self.assertIsNone(p_none["zone"])
         self.assertEqual(p_north["zone"], "zone-north")
 
         c_none = dc.compute_action_commitment(
             tenant_id=T1,
-            power_kind="over_cap_send",
+            power_kind="privileged_capability_grant",
             target_ref=t_none,
             action_payload=p_none,
             zone=None,
         )
         c_north = dc.compute_action_commitment(
             tenant_id=T1,
-            power_kind="over_cap_send",
+            power_kind="privileged_capability_grant",
             target_ref=t_north,
             action_payload=p_north,
             zone="zone-north",
@@ -1533,35 +1605,34 @@ class DualControlUnitTest(unittest.TestCase):
         self.assertNotEqual(c_none, c_north)
 
         # Even with identical payload dicts, compute_action_commitment separates zone
-        same_payload = {"notice_id": NOTICE_1, "recipient_count": 200, "artifact_hash": HASH_A.hex()}
+        same_payload = {"grantee_ref": "r-okafor", "capability_name": "approver", "zone": None}
         c_raw_none = dc.compute_action_commitment(
             tenant_id=T1,
-            power_kind="over_cap_send",
-            target_ref=NOTICE_1,
+            power_kind="privileged_capability_grant",
+            target_ref=t_none,
             action_payload=same_payload,
             zone=None,
         )
         c_raw_north = dc.compute_action_commitment(
             tenant_id=T1,
-            power_kind="over_cap_send",
-            target_ref=NOTICE_1,
+            power_kind="privileged_capability_grant",
+            target_ref=t_none,
             action_payload=same_payload,
             zone="zone-north",
         )
         self.assertNotEqual(c_raw_none, c_raw_north)
 
         # Initiating with zone='zone-north' cannot be countersigned using zone=None commitment
-        req = dc.initiate_over_cap_send(
+        req = dc.initiate_privileged_capability_grant(
             self.conn,
             tenant_id=T1,
-            notice_id=NOTICE_1,
-            recipient_count=200,
-            artifact_hash=HASH_A,
+            grantee_ref="r-okafor",
+            capability_name="approver",
+            zone="zone-north",
             first_actor_ref="ops-lead",
-            reason="Zone-bound over-cap send",
+            reason="Zone-bound capability grant",
             ttl_seconds=600,
             now=BASE_NOW,
-            zone="zone-north",
         )
         self.assertEqual(req.action_commitment, c_north)
         with self.assertRaises(ValueError):
@@ -2125,7 +2196,7 @@ class DualControlUnitTest(unittest.TestCase):
         exp_req = dc.initiate_bulk_person_export(
             self.conn,
             tenant_id=T1,
-            export_scope="exit-bulk-d4",
+            export_scope=f"card:{NOTICE_1}",
             subject_count=200,
             query_hash=HASH_A,
             first_actor_ref="dean-rivera",
@@ -2139,7 +2210,7 @@ class DualControlUnitTest(unittest.TestCase):
                 tenant_id=T1,
                 card_id=NOTICE_1,
                 request_id=exp_req.request_id,
-                export_scope="exit-bulk-d4",
+                export_scope=f"card:{NOTICE_1}",
                 subject_count=200,
                 query_hash=HASH_A,
                 executed_by_ref="export-worker",
@@ -3077,6 +3148,485 @@ class DualControlUnitTest(unittest.TestCase):
                 now=BASE_NOW + timedelta(seconds=20),
                 zone="zone-north",
             )
+
+    # ── 14. Round 3 Final Hardening Witnesses (R2-P0-1..4, R2-P1-5..7, R2-P2-8) ─
+
+    def test_r3_p0_1_access_holder_registered_in_fold_human_act_literals(self):
+        from packages.spine.store import fold
+        from packages.spine.tests import test_human_act_actor as haa
+        self.assertIn("access.holder_registered", fold.HUMAN_ACT_LITERALS)
+        self.assertNotIn("access.holder_registered", haa.MIXED_ACTOR_LITERALS)
+        self.assertIn("access.holder_registered", haa._HUMAN_ACT_PAYLOADS)
+
+    def test_r3_p0_2_over_cap_send_is_campus_wide_only(self):
+        # Zoned over_cap_send MUST be refused at build, initiate, authorize, and dispatch
+        with self.assertRaises(ValueError):
+            dc.build_over_cap_send_payload(
+                notice_id=NOTICE_1,
+                recipient_count=200,
+                artifact_hash=HASH_A,
+                zone="zone-north",
+            )
+        with self.assertRaises(ValueError):
+            dc.initiate_over_cap_send(
+                self.conn,
+                tenant_id=T1,
+                notice_id=NOTICE_1,
+                recipient_count=200,
+                artifact_hash=HASH_A,
+                first_actor_ref="ops-lead",
+                reason="Zoned over-cap escalation attempt",
+                ttl_seconds=600,
+                now=BASE_NOW,
+                zone="zone-north",
+            )
+        # Zoned-only approver (ops-lead) cannot initiate campus-wide over_cap_send
+        with self.assertRaises(PermissionError):
+            dc.initiate_over_cap_send(
+                self.conn,
+                tenant_id=T1,
+                notice_id=NOTICE_1,
+                recipient_count=200,
+                artifact_hash=HASH_A,
+                first_actor_ref="ops-lead",
+                reason="Zoned approver trying campus-wide over-cap",
+                ttl_seconds=600,
+                now=BASE_NOW,
+                zone=None,
+            )
+        # dispatch refuses caller-chosen dual_control_zone
+        with self.assertRaises(ValueError):
+            dispatch_mod.current_epoch(
+                self.conn,
+                tenant_id=T1,
+                notice_id=NOTICE_1,
+                dual_control_request_id=NOTICE_2,
+                dual_control_zone="zone-north",
+            )
+        # 0153 SQL CHECK permits non-NULL zone ONLY for privileged_capability_grant
+        sql = (
+            pathlib.Path(__file__).resolve().parents[3]
+            / "db" / "migrations" / "0153_two_human_dual_control.sql"
+        ).read_text(encoding="utf-8")
+        self.assertIn("zone IS NULL OR power_kind = 'privileged_capability_grant'", sql)
+
+    def test_r3_p0_3_freeze_blocks_spine_app_platform_hijack_and_single_actor_lift(self):
+        self.db.global_frozen = True
+        app_conn = self.db.open_session(T1, db_user="spine_app", is_super=False)
+
+        # (a) spine_app CANNOT initiate or lift platform-wide global_send_freeze
+        with self.assertRaises(PermissionError):
+            freeze_mod.initiate_global_freeze_change(
+                app_conn,
+                tenant_id=T1,
+                frozen=False,
+                first_actor_ref="dean-rivera",
+                reason="Rival tenant spine_app hijack attempt",
+                ttl_seconds=600,
+                now=BASE_NOW,
+            )
+        with self.assertRaises(PermissionError):
+            freeze_mod.set_freeze(
+                app_conn,
+                actor_ref="single-bypasser",
+                reason="Single-actor global lift bypass under spine_app",
+                frozen=False,
+                tenant_id=None,
+            )
+        with self.assertRaises(PermissionError):
+            freeze_mod.set_freeze(
+                app_conn,
+                actor_ref="single-bypasser",
+                reason="Global throw under spine_app",
+                frozen=True,
+                tenant_id=None,
+            )
+        self.assertTrue(self.db.global_frozen)
+
+        # (b) Under spine_app, tenant freeze throw is single-actor (safety brake),
+        #     but tenant freeze LIFT without dual control is refused!
+        freeze_mod.set_freeze(
+            app_conn,
+            actor_ref="dean-rivera",
+            reason="Campus safety brake",
+            frozen=True,
+            tenant_id=T1,
+        )
+        self.assertTrue(self.db.tenant_frozen[T1])
+        with self.assertRaises(PermissionError):
+            freeze_mod.set_freeze(
+                app_conn,
+                actor_ref="single-bypasser",
+                reason="Single-actor tenant lift bypass",
+                frozen=False,
+                tenant_id=T1,
+            )
+        self.assertTrue(self.db.tenant_frozen[T1])
+
+        # Lawful tenant freeze lift under spine_app WITH two-human dual control succeeds!
+        t_req = freeze_mod.initiate_tenant_freeze_change(
+            app_conn,
+            tenant_id=T1,
+            frozen=False,
+            first_actor_ref="dean-rivera",
+            reason="Campus audit complete; lift tenant freeze",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        dc.countersign_dual_control(
+            app_conn,
+            tenant_id=T1,
+            request_id=t_req.request_id,
+            expected_commitment=t_req.action_commitment,
+            second_actor_ref="provost-chen",
+            reason="Confirmed safe to lift campus freeze",
+            now=BASE_NOW + timedelta(seconds=10),
+        )
+        lifted_t = freeze_mod.lift_tenant_freeze(
+            app_conn,
+            tenant_id=T1,
+            request_id=t_req.request_id,
+            actor_ref="dean-rivera",
+            reason="Lifting tenant freeze under dual control",
+            now=BASE_NOW + timedelta(seconds=15),
+        )
+        self.assertEqual(lifted_t.state, "consumed")
+        self.assertFalse(self.db.tenant_frozen[T1])
+
+    def test_r3_p0_4_export_bulk_binds_card_id_scope_subject_count_and_gates_raw_export(self):
+        card_a = NOTICE_1
+        card_b = NOTICE_2
+        # Seed 5 fake events in T1 (with card_a & card_b) and 200 recipients on card_b
+        self.db.fake_card_events[T1] = [
+            (f"00000000-0000-4000-8000-000000000e0{i}", T1, i, card_b if i == 1 else card_a,
+             "notice.drafted", "system_job", "worker", {}, b"{}", None if i == 1 else b"\x00" * 32, b"\x01" * 32)
+            for i in range(1, 6)
+        ]
+        self.db.fake_card_recipients[(T1, card_b)] = 200
+
+        # (a) Raw export_card refuses bulk (>150 recipients) card_b!
+        with self.assertRaises(PermissionError):
+            proof_export.export_card(self.conn, tenant_id=T1, card_id=card_b)
+
+        # (b) Grant bound to card_a CANNOT export card_b!
+        req_a = dc.initiate_bulk_person_export(
+            self.conn,
+            tenant_id=T1,
+            export_scope=f"card:{card_a}",
+            subject_count=200,
+            query_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="Bulk export for card A only",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        dc.countersign_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=req_a.request_id,
+            expected_commitment=req_a.action_commitment,
+            second_actor_ref="shield-officer",
+            reason="Shield verified card A export",
+            now=BASE_NOW + timedelta(seconds=10),
+        )
+        with self.assertRaises(ValueError):
+            proof_export.export_bulk_with_dual_control(
+                self.conn,
+                tenant_id=T1,
+                card_id=card_b,
+                request_id=req_a.request_id,
+                export_scope=f"card:{card_a}",
+                subject_count=200,
+                query_hash=HASH_A,
+                executed_by_ref="export-worker",
+                now=BASE_NOW + timedelta(seconds=15),
+            )
+        self.assertEqual(self.db.requests[req_a.request_id]["state"], "countersigned")
+
+        # (c) Under-declared subject_count (1 < 200) fails AND rolls back consumption!
+        req_small = dc.initiate_bulk_person_export(
+            self.conn,
+            tenant_id=T1,
+            export_scope=f"card:{card_b}",
+            subject_count=1,
+            query_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="Under-declared subject count probe",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        dc.countersign_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=req_small.request_id,
+            expected_commitment=req_small.action_commitment,
+            second_actor_ref="shield-officer",
+            reason="Co-signed small count",
+            now=BASE_NOW + timedelta(seconds=10),
+        )
+        staged_before = len(self.db.staged_events)
+        with self.assertRaises(ValueError):
+            proof_export.export_bulk_with_dual_control(
+                self.conn,
+                tenant_id=T1,
+                card_id=card_b,
+                request_id=req_small.request_id,
+                export_scope=f"card:{card_b}",
+                subject_count=1,
+                query_hash=HASH_A,
+                executed_by_ref="export-worker",
+                now=BASE_NOW + timedelta(seconds=15),
+            )
+        self.assertEqual(self.db.requests[req_small.request_id]["state"], "countersigned")
+        self.assertEqual(len(self.db.staged_events), staged_before)
+
+        # (d) Properly bound grant (export_scope == f"card:{card_b}", subject_count=200) SUCCEEDS!
+        req_ok = dc.initiate_bulk_person_export(
+            self.conn,
+            tenant_id=T1,
+            export_scope=f"card:{card_b}",
+            subject_count=200,
+            query_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="Bound bulk export for card B",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        dc.countersign_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=req_ok.request_id,
+            expected_commitment=req_ok.action_commitment,
+            second_actor_ref="shield-officer",
+            reason="Verified 200-subject card B export",
+            now=BASE_NOW + timedelta(seconds=10),
+        )
+        bundle = proof_export.export_bulk_with_dual_control(
+            self.conn,
+            tenant_id=T1,
+            card_id=card_b,
+            request_id=req_ok.request_id,
+            export_scope=f"card:{card_b}",
+            subject_count=200,
+            query_hash=HASH_A,
+            executed_by_ref="export-worker",
+            now=BASE_NOW + timedelta(seconds=15),
+        )
+        self.assertEqual(len(bundle["events"]), 5)
+        self.assertEqual(self.db.requests[req_ok.request_id]["state"], "consumed")
+
+    def test_r3_p1_5_0153_pending_to_revoked_forbids_second_fields(self):
+        sql = (
+            pathlib.Path(__file__).resolve().parents[3]
+            / "db" / "migrations" / "0153_two_human_dual_control.sql"
+        ).read_text(encoding="utf-8")
+        self.assertIn("revoking a pending dual-control request cannot fabricate countersignature fields", sql)
+
+    def test_r3_p1_6_inactive_operator_refused_and_canonical_handle_stored(self):
+        req = dc.initiate_structural_graph_edit(
+            self.conn,
+            tenant_id=T1,
+            graph_id="graph-r3-p1-6",
+            release_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="Inactive executor refusal witness",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        dc.countersign_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=req.request_id,
+            expected_commitment=req.action_commitment,
+            second_actor_ref="provost-chen",
+            reason="Co-signed for P1-6",
+            now=BASE_NOW + timedelta(seconds=10),
+        )
+        # Deactivated operator MUST raise PermissionError (NEVER fall back to system_job!)
+        with self.assertRaises(PermissionError):
+            dc.authorize_structural_graph_edit(
+                self.conn,
+                tenant_id=T1,
+                request_id=req.request_id,
+                graph_id="graph-r3-p1-6",
+                release_hash=HASH_A,
+                executed_by_ref="former-dean",
+                now=BASE_NOW + timedelta(seconds=15),
+            )
+        self.assertEqual(self.db.requests[req.request_id]["state"], "countersigned")
+
+        # Active operator passed by UUID stores canonical HANDLE in BOTH consumed_by_ref AND _actor['ref']!
+        dean_uuid = self.db.operators[(T1, "dean-rivera")]["operator_id"]
+        consumed = dc.authorize_structural_graph_edit(
+            self.conn,
+            tenant_id=T1,
+            request_id=req.request_id,
+            graph_id="graph-r3-p1-6",
+            release_hash=HASH_A,
+            executed_by_ref=dean_uuid,
+            now=BASE_NOW + timedelta(seconds=20),
+        )
+        self.assertEqual(consumed.consumed_by_ref, "dean-rivera")
+        self.assertEqual(
+            self.db.staged_events[-1]["payload"]["_actor"],
+            {"type": "human", "ref": "dean-rivera"},
+        )
+
+        # Inactive operator cannot execute freeze.lift_global_freeze either
+        self.db.global_frozen = True
+        frz_req = freeze_mod.initiate_global_freeze_change(
+            self.conn,
+            tenant_id=T1,
+            frozen=False,
+            first_actor_ref="dean-rivera",
+            reason="P1-6 freeze inactive executor witness",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        dc.countersign_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=frz_req.request_id,
+            expected_commitment=frz_req.action_commitment,
+            second_actor_ref="provost-chen",
+            reason="Co-signed for freeze P1-6",
+            now=BASE_NOW + timedelta(seconds=10),
+        )
+        with self.assertRaises(PermissionError):
+            freeze_mod.lift_global_freeze(
+                self.conn,
+                tenant_id=T1,
+                request_id=frz_req.request_id,
+                actor_ref="former-dean",
+                reason="Inactive operator attempting freeze lift",
+                now=BASE_NOW + timedelta(seconds=15),
+            )
+        self.assertTrue(self.db.global_frozen)
+
+    def test_r3_p1_7_verify_hold_epoch_consumes_and_send_accepts_dual_control(self):
+        import inspect
+        from packages.spine.notify import send as send_mod
+
+        # send.py public entry points accept optional dual_control_request_id
+        for fn in (send_mod.run_send, send_mod.resume_send, send_mod.release_deferred):
+            sig = inspect.signature(fn)
+            self.assertIn(
+                "dual_control_request_id",
+                sig.parameters,
+                f"{fn.__name__} must accept optional dual_control_request_id",
+            )
+
+        # verify_hold_epoch consumes a countersigned grant on first release and
+        # prevents reusing it on another notice
+        req = dc.initiate_over_cap_send(
+            self.conn,
+            tenant_id=T1,
+            notice_id=NOTICE_1,
+            recipient_count=200,
+            artifact_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="Hold release single-use witness",
+            ttl_seconds=600,
+            now=BASE_NOW,
+            zone=None,
+        )
+        dc.countersign_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=req.request_id,
+            expected_commitment=req.action_commitment,
+            second_actor_ref="provost-chen",
+            reason="Co-signed for hold release",
+            now=BASE_NOW + timedelta(seconds=10),
+        )
+        # verify_consumed_for_hold helper verifies already-consumed grant for same notice,
+        # refuses different notice, and refuses deactivated signer
+        dc.authorize_over_cap_send(
+            self.conn,
+            tenant_id=T1,
+            request_id=req.request_id,
+            notice_id=NOTICE_1,
+            recipient_count=200,
+            artifact_hash=HASH_A,
+            executed_by_ref="dispatch-hold",
+            now=BASE_NOW + timedelta(seconds=15),
+            zone=None,
+            consume=True,
+        )
+        verified = dc.verify_consumed_over_cap_send(
+            self.conn,
+            tenant_id=T1,
+            request_id=req.request_id,
+            notice_id=NOTICE_1,
+            recipient_count=200,
+            artifact_hash=HASH_A,
+            now=BASE_NOW + timedelta(seconds=20),
+        )
+        self.assertEqual(verified.state, "consumed")
+        with self.assertRaises(ValueError):
+            dc.verify_consumed_over_cap_send(
+                self.conn,
+                tenant_id=T1,
+                request_id=req.request_id,
+                notice_id=NOTICE_2,
+                recipient_count=200,
+                artifact_hash=HASH_A,
+                now=BASE_NOW + timedelta(seconds=20),
+            )
+        self.db.set_active(T1, "provost-chen", False)
+        with self.assertRaises(PermissionError):
+            dc.verify_consumed_over_cap_send(
+                self.conn,
+                tenant_id=T1,
+                request_id=req.request_id,
+                notice_id=NOTICE_1,
+                recipient_count=200,
+                artifact_hash=HASH_A,
+                now=BASE_NOW + timedelta(seconds=25),
+            )
+        self.db.set_active(T1, "provost-chen", True)
+
+    def test_r3_p2_8_braille_whitespace_isfinite_and_docstring(self):
+        sql = (
+            pathlib.Path(__file__).resolve().parents[3]
+            / "db" / "migrations" / "0153_two_human_dual_control.sql"
+        ).read_text(encoding="utf-8")
+        # (a) 0153 guards against Braille Blank (U+2800) / Mongolian FVS / VS Supplement
+        self.assertIn("\\u2800", sql)
+        # (c) 0153 enforces isfinite() on all 6 timestamp columns
+        for col in ("created_at", "expires_at", "countersigned_at", "refused_at", "revoked_at", "consumed_at"):
+            self.assertIn(f"isfinite({col})", sql)
+        # (b) Leading/trailing whitespace is REJECTED (no silent .strip())
+        for padded in (" dean-rivera", "dean-rivera ", "  dean-rivera  ", "\tdean-rivera"):
+            with self.subTest(padded=repr(padded)):
+                with self.assertRaises(ValueError):
+                    dc.canonicalize_actor_ref(padded)
+                with self.assertRaises(ValueError):
+                    dc.validate_target_ref(padded)
+        # (a) countersign_dual_control rejects forged pending row carrying U+2800 in reason
+        req = dc.initiate_structural_graph_edit(
+            self.conn,
+            tenant_id=T1,
+            graph_id="graph-r3-p2-8",
+            release_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="Valid initial reason",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        self.db.requests[req.request_id]["reason"] = "\u2800"
+        with self.assertRaises(ValueError):
+            dc.countersign_dual_control(
+                self.conn,
+                tenant_id=T1,
+                request_id=req.request_id,
+                expected_commitment=req.action_commitment,
+                second_actor_ref="provost-chen",
+                reason="Attempting to countersign forged Braille reason",
+                now=BASE_NOW + timedelta(seconds=10),
+            )
+        # (d) Docstring discloses Phase 3B wiring scope for structural_graph_edit & privileged_capability_grant
+        self.assertIn("Phase 3B", dc.__doc__ or "")
 
 
 if __name__ == "__main__":

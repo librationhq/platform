@@ -32,9 +32,33 @@ import json
 
 from packages.spine import dual_control as _dual_control
 from packages.spine.reasons import has_visible_character
+from packages.spine.tenancy import assert_session_tenant
 
 #: Canonical `target_ref` for platform-wide `global_send_freeze` dual-control requests.
 GLOBAL_FREEZE_TARGET_REF = "policy:global_send_freeze"
+
+
+def _is_platform_role(conn) -> bool:
+    """True only when the DB session runs as a platform superuser role (never
+    tenant-scoped `spine_app`)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT current_user, "
+            "COALESCE((SELECT r.rolsuper FROM pg_roles r WHERE r.rolname = current_user), false)"
+        )
+        row = cur.fetchone()
+    if row is None:
+        return False
+    db_user, is_super = row[0], bool(row[1])
+    return bool(is_super) and str(db_user) != "spine_app"
+
+
+def _require_platform_role(conn, *, action: str) -> None:
+    if not _is_platform_role(conn):
+        raise PermissionError(
+            f"{action} affects platform-wide global_send_freeze and cannot be "
+            "executed by tenant-scoped role spine_app"
+        )
 
 
 def build_global_freeze_change_payload(*, frozen: bool) -> tuple[str, dict]:
@@ -44,6 +68,17 @@ def build_global_freeze_change_payload(*, frozen: bool) -> tuple[str, dict]:
     return (
         GLOBAL_FREEZE_TARGET_REF,
         {"policy_key": "global_send_freeze", "frozen": frozen},
+    )
+
+
+def build_tenant_freeze_change_payload(*, tenant_id: str, frozen: bool) -> tuple[str, dict]:
+    """Build canonical `(target_ref, payload)` bound to a tenant send-freeze state change."""
+    canonical_tenant = _dual_control.validate_tenant_id(tenant_id)
+    if not isinstance(frozen, bool):
+        raise ValueError("frozen must be a boolean")
+    return (
+        f"policy:tenant_send_freeze:{canonical_tenant}",
+        {"policy_key": "tenant_send_freeze", "tenant_id": canonical_tenant, "frozen": frozen},
     )
 
 
@@ -57,8 +92,10 @@ def initiate_global_freeze_change(
     ttl_seconds: int,
     now: datetime,
 ) -> _dual_control.DualControlRequest:
-    """Initiate a campus-wide two-human dual-control request to change `global_send_freeze`."""
+    """Initiate a platform-role two-human dual-control request to change `global_send_freeze`."""
     target_ref, payload = build_global_freeze_change_payload(frozen=frozen)
+    _dual_control._assert_connection_contract(conn)
+    _require_platform_role(conn, action="initiate_global_freeze_change")
     return _dual_control.initiate_dual_control(
         conn,
         tenant_id=tenant_id,
@@ -83,8 +120,77 @@ def authorize_global_freeze_change(
     now: datetime,
     consume: bool = True,
 ) -> _dual_control.DualControlRequest:
-    """Verify (and optionally consume) a countersigned dual-control grant for `global_send_freeze`."""
+    """Verify (and optionally consume) a platform-role countersigned dual-control grant for `global_send_freeze`."""
     target_ref, payload = build_global_freeze_change_payload(frozen=frozen)
+    validated_executor = _dual_control.validate_target_ref(executed_by_ref)
+    _dual_control._assert_connection_contract(conn)
+    _require_platform_role(conn, action="authorize_global_freeze_change")
+    if consume:
+        return _dual_control.consume_dual_control(
+            conn,
+            tenant_id=tenant_id,
+            request_id=request_id,
+            power_kind=_dual_control.POWER_OVER_CAP_SEND,
+            target_ref=target_ref,
+            action_payload=payload,
+            executed_by_ref=validated_executor,
+            now=now,
+            zone=None,
+        )
+    return _dual_control.require_dual_control(
+        conn,
+        tenant_id=tenant_id,
+        request_id=request_id,
+        power_kind=_dual_control.POWER_OVER_CAP_SEND,
+        target_ref=target_ref,
+        action_payload=payload,
+        now=now,
+        zone=None,
+    )
+
+
+def initiate_tenant_freeze_change(
+    conn,
+    *,
+    tenant_id: str,
+    frozen: bool,
+    first_actor_ref: str,
+    reason: str,
+    ttl_seconds: int,
+    now: datetime,
+) -> _dual_control.DualControlRequest:
+    """Initiate a campus-wide two-human dual-control request to change this tenant's send freeze."""
+    target_ref, payload = build_tenant_freeze_change_payload(
+        tenant_id=tenant_id, frozen=frozen
+    )
+    return _dual_control.initiate_dual_control(
+        conn,
+        tenant_id=tenant_id,
+        power_kind=_dual_control.POWER_OVER_CAP_SEND,
+        target_ref=target_ref,
+        action_payload=payload,
+        first_actor_ref=first_actor_ref,
+        reason=reason,
+        ttl_seconds=ttl_seconds,
+        now=now,
+        zone=None,
+    )
+
+
+def authorize_tenant_freeze_change(
+    conn,
+    *,
+    tenant_id: str,
+    request_id: str,
+    frozen: bool,
+    executed_by_ref: str,
+    now: datetime,
+    consume: bool = True,
+) -> _dual_control.DualControlRequest:
+    """Verify (and optionally consume) a countersigned dual-control grant for this tenant's send freeze."""
+    target_ref, payload = build_tenant_freeze_change_payload(
+        tenant_id=tenant_id, frozen=frozen
+    )
     validated_executor = _dual_control.validate_target_ref(executed_by_ref)
     if consume:
         return _dual_control.consume_dual_control(
@@ -124,10 +230,12 @@ def _apply_global_freeze_with_dual_control(
     in ONE PostgreSQL transaction.
 
     Enforces `_dual_control._assert_connection_contract(conn)` BEFORE any SQL so
-    a non-autocommit connection is never stranded in `INTRANS`, locks
-    `spine.send_policy` (`FOR UPDATE`) to refuse no-ops before consumption, and
-    rolls back BOTH `state='consumed'` and `spine.event_staging` if the freeze
-    UPDATE or its `0083`/`0107`/`0109` triggers fail.
+    a non-autocommit connection is never stranded in `INTRANS`, requires a
+    platform role (never tenant-scoped `spine_app`), requires `actor_ref` to be
+    an active operator seat, locks `spine.send_policy` (`FOR UPDATE`) to refuse
+    no-ops before consumption, and rolls back BOTH `state='consumed'` and
+    `spine.event_staging` if the freeze UPDATE or its `0083`/`0107`/`0109`
+    triggers fail.
     """
     if not (has_visible_character(actor_ref) and has_visible_character(reason)):
         raise ValueError("a freeze needs a named human and a reason — "
@@ -135,6 +243,7 @@ def _apply_global_freeze_with_dual_control(
     target_ref, payload = build_global_freeze_change_payload(frozen=frozen)
     validated_executor = _dual_control.validate_target_ref(actor_ref)
     _dual_control._assert_connection_contract(conn)
+    _require_platform_role(conn, action="lift_global_freeze")
 
     dc_now = now
     if dc_now is None:
@@ -143,6 +252,12 @@ def _apply_global_freeze_with_dual_control(
             dc_now = cur.fetchone()[0]
 
     with conn.transaction():
+        _op_id, canonical_handle = _dual_control._resolve_active_operator(
+            conn,
+            tenant_id=tenant_id,
+            actor_ref=validated_executor,
+            field_name="actor_ref",
+        )
         with conn.cursor() as cur:
             cur.execute(
                 "SELECT (p.value->>'frozen')::boolean "
@@ -167,7 +282,7 @@ def _apply_global_freeze_with_dual_control(
             power_kind=_dual_control.POWER_OVER_CAP_SEND,
             target_ref=target_ref,
             action_payload=payload,
-            executed_by_ref=validated_executor,
+            executed_by_ref=canonical_handle,
             now=dc_now,
             zone=None,
         )
@@ -175,7 +290,7 @@ def _apply_global_freeze_with_dual_control(
             cur.execute(
                 "SELECT set_config('app.freeze_actor', %s, true),"
                 " set_config('app.freeze_reason', %s, true)",
-                (actor_ref, reason),
+                (canonical_handle, reason),
             )
             cur.execute(
                 "UPDATE spine.send_policy SET value = %s "
@@ -190,6 +305,81 @@ def _apply_global_freeze_with_dual_control(
     return consumed
 
 
+def _apply_tenant_freeze_with_dual_control(
+    conn,
+    *,
+    tenant_id: str,
+    request_id: str,
+    frozen: bool,
+    actor_ref: str,
+    reason: str,
+    now: datetime | None,
+) -> _dual_control.DualControlRequest:
+    """Atomically verify, consume a dual-control grant, and flip this tenant's
+    `spine.tenant_send_freeze` row in ONE PostgreSQL transaction."""
+    if not (has_visible_character(actor_ref) and has_visible_character(reason)):
+        raise ValueError("a freeze needs a named human and a reason — "
+                         "the gravest switch is never anonymous")
+    target_ref, payload = build_tenant_freeze_change_payload(
+        tenant_id=tenant_id, frozen=frozen
+    )
+    validated_executor = _dual_control.validate_target_ref(actor_ref)
+    _dual_control._assert_connection_contract(conn)
+
+    dc_now = now
+    if dc_now is None:
+        with conn.cursor() as cur:
+            cur.execute("SELECT now()")
+            dc_now = cur.fetchone()[0]
+
+    with conn.transaction():
+        _op_id, canonical_handle = _dual_control._resolve_active_operator(
+            conn,
+            tenant_id=tenant_id,
+            actor_ref=validated_executor,
+            field_name="actor_ref",
+        )
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            cur.execute(
+                "SELECT f.frozen FROM spine.tenant_send_freeze f "
+                "WHERE f.tenant_id = %s FOR UPDATE",
+                (tenant_id,),
+            )
+            trow = cur.fetchone()
+        currently_frozen = bool(trow[0]) if trow is not None else False
+        if currently_frozen is bool(frozen):
+            raise ValueError(
+                "this switch is already where you are putting it — refusing "
+                "to consume a dual-control grant on a no-op"
+            )
+        consumed = _dual_control._consume_dual_control_in_tx(
+            conn,
+            tenant_id=tenant_id,
+            request_id=request_id,
+            power_kind=_dual_control.POWER_OVER_CAP_SEND,
+            target_ref=target_ref,
+            action_payload=payload,
+            executed_by_ref=canonical_handle,
+            now=dc_now,
+            zone=None,
+        )
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            cur.execute(
+                "SELECT set_config('app.freeze_actor', %s, true),"
+                " set_config('app.freeze_reason', %s, true)",
+                (canonical_handle, reason),
+            )
+            cur.execute(
+                "INSERT INTO spine.tenant_send_freeze (tenant_id, frozen,"
+                " thrown_by, reason) VALUES (%s, %s, %s, %s) ON CONFLICT "
+                "(tenant_id) DO UPDATE SET frozen = EXCLUDED.frozen",
+                (tenant_id, bool(frozen), canonical_handle, reason),
+            )
+    return consumed
+
+
 def lift_global_freeze(
     conn,
     *,
@@ -199,13 +389,35 @@ def lift_global_freeze(
     reason: str,
     now: datetime,
 ) -> _dual_control.DualControlRequest:
-    """Lift `global_send_freeze` (`frozen=False`) under a countersigned two-human dual-control grant.
+    """Lift `global_send_freeze` (`frozen=False`) under a platform-role countersigned two-human dual-control grant.
 
-    Enforces the dual-control connection contract before any SQL, then locks
-    `spine.send_policy`, consumes the single-use grant, and flips
-    `global_send_freeze` atomically in one transaction.
+    Enforces the dual-control connection contract and platform-role guard
+    before any SQL, then locks `spine.send_policy`, consumes the single-use
+    grant, and flips `global_send_freeze` atomically in one transaction.
     """
     return _apply_global_freeze_with_dual_control(
+        conn,
+        tenant_id=tenant_id,
+        request_id=request_id,
+        frozen=False,
+        actor_ref=actor_ref,
+        reason=reason,
+        now=now,
+    )
+
+
+def lift_tenant_freeze(
+    conn,
+    *,
+    tenant_id: str,
+    request_id: str,
+    actor_ref: str,
+    reason: str,
+    now: datetime,
+) -> _dual_control.DualControlRequest:
+    """Lift this tenant's `spine.tenant_send_freeze` (`frozen=False`) under a
+    countersigned two-human dual-control grant in ONE atomic transaction."""
+    return _apply_tenant_freeze_with_dual_control(
         conn,
         tenant_id=tenant_id,
         request_id=request_id,
@@ -256,10 +468,16 @@ def set_freeze(conn, *, actor_ref: str, reason: str, frozen: bool,
                          "the gravest switch is never anonymous")
     if dual_control_request_id is not None:
         if tenant_id is not None:
-            raise ValueError(
-                "dual_control_request_id on set_freeze is scoped to platform "
-                "global_send_freeze (tenant_id=None)"
+            _apply_tenant_freeze_with_dual_control(
+                conn,
+                tenant_id=tenant_id,
+                request_id=dual_control_request_id,
+                frozen=bool(frozen),
+                actor_ref=actor_ref,
+                reason=reason,
+                now=dual_control_now,
             )
+            return
         if dual_control_tenant_id is None:
             raise ValueError(
                 "dual_control_tenant_id is required when dual_control_request_id is provided"
@@ -275,6 +493,20 @@ def set_freeze(conn, *, actor_ref: str, reason: str, frozen: bool,
         )
         return
     with conn.transaction(), conn.cursor() as cur:
+        if tenant_id is None:
+            # R2-P0-3: Tenant-scoped role `spine_app` cannot throw or lift
+            # platform-wide `global_send_freeze`.
+            _require_platform_role(conn, action="set_freeze(tenant_id=None)")
+        elif not frozen and not _is_platform_role(conn):
+            # R2-P0-3: Under tenant-scoped `spine_app`, lifting a campus send
+            # freeze requires a countersigned two-human dual-control grant
+            # (`lift_tenant_freeze` or `dual_control_request_id`). Throwing a
+            # freeze (`frozen=True`) remains single-actor as an emergency brake.
+            raise PermissionError(
+                "lifting a tenant send freeze under spine_app requires a "
+                "countersigned two-human dual-control grant (use lift_tenant_freeze "
+                "or pass dual_control_request_id)"
+            )
         # LOCAL: the name governs this flip and dies with the
         # transaction, so the next statement on this connection cannot
         # ride a name it never gave.
