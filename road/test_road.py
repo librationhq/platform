@@ -595,6 +595,30 @@ class OnePath(unittest.TestCase):
         (".gitmodules", SA, "UNKNOWN"),                           # measured: no effect on what a clone writes
         (".mailmap", SA, "UNKNOWN"),                              # measured: no effect on what a clone writes
         ("docs/gitattributes.md", NONE, "PROSE"),                 # a document about it is a document
+        # #721: a path that runs THROUGH a wall file's name (a folder where the file was), or a file, link or
+        # submodule named like a folder that holds a wall (in its place), is that wall, in any letter case or
+        # Unicode form a file system may fold; it carries its own class's needs too
+        ("claude.md/notes.md", F, "WALL-LAW"),
+        ("CLAUDE.md/notes.md", F, "WALL-LAW"),
+        (T + "test_appeals.py.", SA, "FLOOR"),      # a floor's place: off trust's ladder, though PRODUCT asks as much
+        ("docs/Agents.md/x.ts", SAF, "WALL-LAW"),   # its own class (UNKNOWN) asks the suite and the attack
+        ("review.md/a.md", SAF, "WALL-RULE"),
+        ("product_rulings.md/a.md", SP, "WALL-WORDS"),
+        ("db/apply_harness.PY/x.md", SAP, "FLOOR-TEST"),
+        ("ROAD", SAF, "WALL-RULE"),
+        ("road", SAF, "WALL-RULE"),
+        (".GitHub", SAFP, "WALL-RULE"),              # holds both WALL-RULE (.github/workflows/**) and WALL-CHECKS (.github/**)
+        ("x/.Claude", SAF, "WALL-RULE"),
+        ("DB", SAP, "FLOOR-TEST"),
+        ("Session", SAF, "WALL-LAW"),                # its own class (UNKNOWN) asks the suite and the attack
+        ("Docs/notes.md", NONE, "PROSE"),            # its files join docs/ and stand in no wall: the SCAN refuses the twin
+        ("\u017fheets/a.md", F, "WALL-FOUNDER"),     # the long s: this machine reads it as sheets
+        ("GOAL.md.", SAF, "WALL-LAW"),               # a trailing dot: Windows reads it as GOAL.md
+        ("CLAU\u200cDE.md", F, "WALL-LAW"),          # a zero-width character: some file systems ignore it
+        ("\uff23LAUDE.md", F, "WALL-LAW"),           # a fullwidth letter: folded, to be stricter than any file system
+        ("se\u017fsion/harne\u00df", SAF, "WALL-LAW"),  # the long and the sharp s: this machine reads them as s and ss
+        ("CLAUDE\u0301.md", NONE, "PROSE"),          # an accent is a letter of its own: no file system reads it away
+        ("evidence/CLAUDE/x.md", NONE, "PROSE"),     # ...nor a name that only begins like the wall's
         # a control character in a name: never a light class, and still a wall under a wall
         ("evidence/a\nb.md", SA, "UNKNOWN"),
         ("evidence/a\tb.md", SA, "UNKNOWN"),
@@ -1415,6 +1439,48 @@ class TheRealTree(unittest.TestCase):
         self.assertGreater(len(classes.get("WALL-CHECKS", [])), 0)
         for p in classes.get("TEST", []):  # nothing but a test module (or a web test) is TEST
             self.assertTrue(os.path.basename(p).startswith("test_") and p.endswith(".py") or ".test." in p, p)
+
+    def test_no_tracked_path_is_weighed_through_a_twin_and_no_two_tracked_names_are_one(self):
+        """#721. The tier weighs a path through the wall its name shadows; no tracked path shadows one (each keeps
+        the class and the needs of the first rule that names it), and the tracked tree holds no two nodes that a
+        folding file system reads as one: the scan's rule binds main as it stands."""
+        top = os.path.dirname(HERE)
+        try:
+            out = subprocess.run(["git", "-C", top, "ls-files", "-z"], capture_output=True, check=True).stdout
+        except (OSError, subprocess.CalledProcessError):
+            self.skipTest("not in a git checkout")
+        paths = [os.fsdecode(p) for p in out.split(b"\0") if p]
+        self.assertGreater(len(paths), 100)
+        for p in paths:
+            own = next((r for r in M["rules"] if r["re"].fullmatch(tier._norm(p))), None)
+            klass = own["class"] if own else "UNKNOWN"
+            self.assertEqual((tier.classify(p, M)[0], needs_of([("M", p)])),
+                             (klass, tuple(f for f in tier.FLAGS if f in tier.NEEDS[klass])), p)
+        self.assertEqual(tier.twins(paths), [])
+
+    def test_the_fold_reads_as_one_every_spelling_a_folding_file_system_reads_as_one(self):
+        """FAILURE-MODES F4: the pairs this machine's file system (APFS) was measured to read as one name, those
+        other file systems are documented to (a trailing dot or space: NTFS; an ignorable character: HFS+ and
+        Linux casefold), and compatibility forms no file system measured folds (stricter is safe). Apart: what no
+        file system reads as one."""
+        one = [("CLAUDE.md", "claude.md"), ("caf\u00e9.md", "cafe\u0301.md"), ("CAF\u00c9.md", "caf\u00e9.md"),
+               ("sheets", "\u017fheets"), ("k.md", "\u212a.md"), ("ss.md", "\u00df.md"), ("ss.md", "\u1e9e.md"),
+               ("fi.md", "\ufb01.md"), ("\u03c3.md", "\u03c2.md"), ("\u03c3.md", "\u03a3.md"), ("\u03bc.md", "\u00b5.md"),
+               ("\u00c5.md", "\u212b.md"), ("\u03a9.md", "\u2126.md"), ("\u0410.md", "\u0430.md"),
+               ("CLAUDE.md", "CLAUDE.md."), ("CLAUDE.md", "CLAUDE.md "), ("CLAUDE.md", "CLAUDE.md. ."),
+               ("CLAUDE.md", "CLAU\u200bDE.md"), ("CLAUDE.md", "CLAU\u200cDE.md"), ("CLAUDE.md", "CLAU\u200dDE.md"),
+               ("CLAUDE.md", "\ufeffCLAUDE.md"), ("CLAUDE.md", "CLAU\u00adDE.md"), ("CLAUDE.md", "CLAUDE\ufe0f.md"),
+               ("CLAUDE.md", "CLAUDE\u034f.md"), ("CLAUDE.md", "CLAUDE.md\u200f"), ("CLAUDE.md", "CLAU\u2060DE.md"),
+               ("CLAUDE.md", "CLAUDE\U000e0041.md"), ("A.md", "\uff21.md"), ("A.md", "\uff41.md"), ("2.md", "\u00b2.md"),
+               ("Road/CLAUDE.md", "road/claude.md"), ("a/b", "A./B ")]
+        apart = [("caf\u00e9.md", "cafe.md"), ("i.md", "\u0131.md"), ("I.md", "\u0130.md"), ("a.md", "\u0430.md"),
+                 ("CLAUDE.md", "CLAUDEmd"), ("CLAUDE.md", "CLAUDE\u0301.md"), ("a/b", "a/c"), ("a/b", "ab")]
+        for a, b in one:
+            self.assertEqual(tier.fold(a), tier.fold(b), ascii((a, b)))
+        for a, b in apart:
+            self.assertNotEqual(tier.fold(a), tier.fold(b), ascii((a, b)))
+        self.assertEqual(tier.twins(["CLAUDE.md", "claude.md/notes.md", "x/a.md", "X/b.md", "k/n.md", "k/N.md", "e/f", "e"]),
+                         [["CLAUDE.md", "claude.md"], ["X", "x"], ["e", "e/"], ["k/N.md", "k/n.md"]])
 
     def test_two_thousand_changed_paths_against_the_real_tests(self):
         """--tree on a large change (the reform's own landing removes about 1,900 documents): seconds, not minutes."""
