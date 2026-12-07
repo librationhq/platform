@@ -3105,6 +3105,53 @@ class Round3PrePushAttackerFixesTests(unittest.TestCase):
                     known_third_party_refs=("bob.smith",),
                 )
 
+    def test_delta_p0_cross_card_reporter_of_uuid_redacted_and_verified_fail_closed(self):
+        requester = _alice_identity()
+        # Cross-card third-party report UUID NOT present in raw_bundle or known_third_party_refs!
+        cross_card_bob_rid = "0c091ac6-2aaa-4a87-9995-001b33cb421d"
+        raw = {
+            "tenant_id": T1,
+            "reports": [{
+                "report_id": REP_ALICE,
+                "card_id": CARD_1,
+                "reporter_ref": ALICE_EMAIL,
+                "verification_tier": "authenticated_member",
+                "content_text": (
+                    f"Own ref reporter-of:{REP_ALICE} stays. "
+                    f"Filed by reporter-of:{cross_card_bob_rid}. "
+                    f"Also ref:reporter-of:{cross_card_bob_rid} "
+                    f"and dash reporter\u2013of:{cross_card_bob_rid} "
+                    f"and pct reporter-of%3A{cross_card_bob_rid} "
+                    f"and html reporter-of&#58;{cross_card_bob_rid} "
+                    f"and zwsp repo\u200brter-of:{cross_card_bob_rid} "
+                    f"and htmlzwsp reporter-of&col&#x200b;on;{cross_card_bob_rid}."
+                ),
+            }],
+            "notices": [],
+            "appeals": [],
+            "timeline": [],
+        }
+        out = sa.redact_subject_access_bundle(raw, requester=requester)
+        text = out["reports"][0]["content_text"]
+        self.assertIn(f"reporter-of:{REP_ALICE}", text)
+        self.assertNotIn(cross_card_bob_rid, text.lower())
+        self.assertNotIn("reporter-of&#58;", text.lower())
+        self.assertNotIn("reporter-of%3a", text.lower())
+
+        # verify_bundle_clean MUST fail closed on ANY surviving third-party reporter-of:<uuid>
+        for variant in (
+            f"Filed by reporter-of:{cross_card_bob_rid}",
+            f"ref:reporter-of:{cross_card_bob_rid}",
+            f"reporter_of : {cross_card_bob_rid.upper()}",
+            f"reporter-of%3A{cross_card_bob_rid}",
+            f"reporter-of&#58;{cross_card_bob_rid}",
+            f"reporter-of&col&#x200b;on;{cross_card_bob_rid}",
+        ):
+            tampered = copy.deepcopy(out)
+            tampered["reports"][0]["content_text"] = variant
+            with self.assertRaises(sa.RedactionVerificationError, msg=f"Failed to reject {variant!r}"):
+                sa.verify_bundle_clean(tampered, requester=requester)
+
 
 if __name__ == "__main__":
     unittest.main()

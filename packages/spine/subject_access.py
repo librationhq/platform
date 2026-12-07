@@ -499,6 +499,9 @@ _SAFE_TOKEN_RE = re.compile(
     r"|(?<![0-9A-Za-z])[0-9a-fA-F]{32,}(?![0-9A-Za-z])"
     r"|(?<!\d)\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?(?!\d)"
 )
+_REPORTER_OF_UUID_RE = re.compile(
+    r"(?i)(?<![A-Za-z0-9_])reporter[-_]?of\s*:\s*([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?![A-Za-z0-9_])"
+)
 
 # Phone patterns ordered longest / most-specific FIRST so compound international
 # or area-coded numbers are matched whole before shorter sub-patterns can carve
@@ -1328,6 +1331,38 @@ def _own_requester_spans(text: str, requester: RequesterIdentity) -> tuple[tuple
     return tuple(merged)
 
 
+def _redact_reporter_of_refs_on_text(
+    text: str,
+    *,
+    requester: RequesterIdentity,
+    counts: dict[str, int],
+) -> str:
+    """Redact any `reporter-of:<uuid>` handle whose UUID does NOT belong to `requester`
+    (even when the referenced report lives on another campus card and was never harvested)."""
+    parts = text.split(REDACTION_MARKER) if REDACTION_MARKER in text else [text]
+    new_parts: list[str] = []
+    for part in parts:
+        scan_text = _fold_unicode_dashes(part)
+        hit_spans: list[tuple[int, int]] = []
+        for m in _REPORTER_OF_UUID_RE.finditer(scan_text):
+            if requester.matches(f"reporter-of:{m.group(1).lower()}"):
+                continue
+            hit_spans.append((m.start(), m.end()))
+        if not hit_spans:
+            new_parts.append(part)
+            continue
+        chunks: list[str] = []
+        cursor = 0
+        for s, e in hit_spans:
+            chunks.append(part[cursor:s])
+            counts["known_third_party_refs_redacted"] += 1
+            chunks.append(REDACTION_MARKER)
+            cursor = e
+        chunks.append(part[cursor:])
+        new_parts.append("".join(chunks))
+    return REDACTION_MARKER.join(new_parts)
+
+
 def _redact_known_refs_on_text(
     text: str,
     *,
@@ -1450,6 +1485,15 @@ def _redact_decoded_layer(
         _collect_decoded(_HANDLE_RE, match_kind="handle", count_key="handles_redacted")
 
         folded_dec = _fold_unicode_dashes(decoded)
+        for m in _REPORTER_OF_UUID_RE.finditer(folded_dec):
+            ds, de = m.start(), m.end()
+            if de > len(span_map):
+                continue
+            if requester.matches(f"reporter-of:{m.group(1).lower()}"):
+                continue
+            os_i, oe_i = span_map[ds][0], span_map[de - 1][1]
+            if os_i < oe_i:
+                orig_hits.append((os_i, oe_i, "known_third_party_refs_redacted"))
         for ref in known_refs:
             pat = _known_ref_regex(ref)
             for m in pat.finditer(folded_dec):
@@ -1658,7 +1702,14 @@ def _redact_text(
         counts=counts,
     )
 
-    # 6. Known third-party refs (identifier-bounded, Unicode-dash-aware, skipping requester's own spans)
+    # 6a. Cross-card / unknown `reporter-of:<uuid>` handles (even when not harvested)
+    out = _redact_reporter_of_refs_on_text(
+        out,
+        requester=requester,
+        counts=counts,
+    )
+
+    # 6b. Known third-party refs (identifier-bounded, Unicode-dash-aware, skipping requester's own spans)
     out = _redact_known_refs_on_text(
         out,
         requester=requester,
@@ -2312,6 +2363,10 @@ def _detect_surviving_on_single_view(
     #    requester's own email/handle never DoS-crash clean handovers AND Unicode-
     #    dash / punctuation-adjacent third-party refs are always caught.
     residual_no_markers = _fold_unicode_dashes(residual.replace(REDACTION_MARKER, " "))
+    for m in _REPORTER_OF_UUID_RE.finditer(residual_no_markers):
+        if not requester.matches(f"reporter-of:{m.group(1).lower()}"):
+            kinds.add("third_party_reporter_ref")
+            break
     for ref in known_refs:
         pat = _known_ref_regex(ref)
         if any(not requester.matches(m.group(0)) for m in pat.finditer(residual_no_markers)):
