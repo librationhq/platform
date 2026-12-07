@@ -1070,11 +1070,14 @@ function extractHumanCandidates(src) {
             if (m[1]) jsxFound.push([m[1], null]);
           }
           if (/(?<!=)>/.test(preambleText) && (preambleText.includes('/*') || preambleText.includes('//'))) {
-            for (const stmt of n.body.statements) {
-              if (stmt.getStart(sf) < preambleEnd && !hasJsx(stmt)) {
-                collectAllStringsIn(stmt, propFound);
+            (function collectPreambleStrings(node) {
+              if (node.getStart(sf) >= preambleEnd) return;
+              if (isStringOrTemplate(node)) {
+                if (node.end <= preambleEnd) pushLitNode(node, propFound);
+                return;
               }
-            }
+              ts.forEachChild(node, collectPreambleStrings);
+            })(n.body);
           }
           barriers.push([bodyStart, preambleEnd]);
           ts.forEachChild(n.body, collectBarriers);
@@ -3466,6 +3469,10 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
             ('block callback preamble ternary after >', f"\nfunction R3P06a(xs: number[]) {{ return (<div>{{xs.map((x) => {{ const msg = x > 0 ? '{planted_claim}' : ''; return <span>{{msg}}</span> }})}}</div>) }}\n"),
             ('block callback nested helper return after >', f"\nfunction R3P06b(xs: number[]) {{ return (<div>{{xs.map((x) => {{ const helper = () => {{ if (x > 0) return '{planted_claim}'; return '' }}; return <span>{{helper()}}</span> }})}}</div>) }}\n"),
             ('block callback preamble > with comment-shaped <', f"\nfunction R3P06c(xs: number[]) {{ return (<div>{{xs.map((x) => {{ const msg = x > 0 ? '/* < */ {planted_claim}' : ''; return <span>{{msg}}</span> }})}}</div>) }}\n"),
+            # Delta Attacker R3 P0-6b: preamble comment-shaped < inside IfStatement containing JSX
+            ('block callback if-block renders s after comment <', f"\nfunction R3P06d(xs: number[]) {{ return (<div>{{xs.map((x) => {{ let s = ''; if (x > 0) {{ s = '/* < */ {planted_claim}'; return <span>{{s}}</span> }} return <span /> }})}}</div>) }}\n"),
+            ('block callback if-no-brace else-jsx after comment <', f"\nfunction R3P06e(xs: number[]) {{ return (<div>{{xs.map((x) => {{ let s = ''; if (x > 0) s = '/* < */ {planted_claim}'; else return <span />; return <span>{{s}}</span> }})}}</div>) }}\n"),
+            ('block callback if-block else-jsx after comment <', f"\nfunction R3P06f(xs: number[]) {{ return (<div>{{xs.map((x) => {{ let s = ''; if (x > 0) {{ s = '/* < */ {planted_claim}'; }} else {{ return <span />; }} return <span>{{s}}</span> }})}}</div>) }}\n"),
         )
         # Differential Attacker R3 P0-3 (template-interpolation identifier parity with main)
         template_id_cases = (
