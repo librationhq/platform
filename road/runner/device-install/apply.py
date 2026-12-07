@@ -243,15 +243,152 @@ def copy_verified(src, dest, expected, max_size=8 * 1024**3):
         os.fsync(output.fileno())
 
 
+def _read_exact(fileobj, count):
+    chunks = []
+    remaining = count
+    while remaining > 0:
+        chunk = fileobj.read(remaining)
+        if not chunk:
+            raise ValueError("unexpected EOF in extended tar header")
+        chunks.append(chunk)
+        remaining -= len(chunk)
+    return b"".join(chunks)
+
+
+class _PrefixReader:
+    def __init__(self, prefix, underlying):
+        self._prefix = memoryview(prefix)
+        self._pos = 0
+        self._underlying = underlying
+
+    def read(self, size=-1):
+        rem = len(self._prefix) - self._pos
+        if rem <= 0:
+            return self._underlying.read(size)
+        if size is None or size < 0:
+            head = self._prefix[self._pos:].tobytes()
+            self._pos = len(self._prefix)
+            return head + self._underlying.read(size)
+        take = min(size, rem)
+        head = self._prefix[self._pos:self._pos + take].tobytes()
+        self._pos += take
+        if take < size:
+            return head + self._underlying.read(size - take)
+        return head
+
+    def tell(self):
+        return self._underlying.tell() - (len(self._prefix) - self._pos)
+
+    def __getattr__(self, name):
+        return getattr(self._underlying, name)
+
+
+def _validate_pax_raw(raw, size):
+    if not (0 < size <= 1024 * 1024) or any(raw[size:]):
+        raise ValueError("malformed PAX header size or padding")
+    payload = raw[:size]
+    pos = 0
+    seen_keys = set()
+    while pos < size:
+        space = payload.find(b" ", pos)
+        if space <= pos:
+            raise ValueError("malformed PAX header record length")
+        len_bytes = payload[pos:space]
+        if not len_bytes.isdigit() or (len(len_bytes) > 1 and len_bytes[0] == ord("0")):
+            raise ValueError("malformed PAX header record length")
+        rec_len = int(len_bytes)
+        if rec_len < 5 or pos + rec_len > size or payload[pos + rec_len - 1] != 0x0A:
+            raise ValueError("malformed PAX header record framing")
+        kv = payload[space + 1:pos + rec_len - 1]
+        key, sep, val = kv.partition(b"=")
+        if not key or sep != b"=" or b"\x00" in key:
+            raise ValueError("malformed PAX header key")
+        if key in {b"path", b"linkpath", b"size", b"hdrcharset"} and b"\x00" in val:
+            raise ValueError("embedded NUL in PAX header value")
+        if key in seen_keys:
+            raise ValueError("duplicate PAX header key")
+        seen_keys.add(key)
+        pos += rec_len
+    if pos != size:
+        raise ValueError("truncated PAX header payload")
+
+
+def _validate_gnulong_raw(raw, size):
+    if not (0 < size <= 65536) or any(raw[size:]):
+        raise ValueError("malformed GNU long header size or padding")
+    payload = raw[:size]
+    if not payload.rstrip(b"\x00") or b"\x00" in payload[:-1]:
+        raise ValueError("malformed GNU long header payload")
+
+
+class _StrictTarInfo(tarfile.TarInfo):
+    def _proc_pax(self, tarfile_obj):
+        if self.type in (tarfile.XGLTYPE, tarfile.SOLARIS_XHDTYPE):
+            raise ValueError("unexpected global or Solaris PAX tar header")
+        if getattr(tarfile_obj, "_strict_pax_seen", False) or getattr(tarfile_obj, "_strict_gnu_seen", set()):
+            raise ValueError("unexpected stacked or mixed extended tar header")
+        if not (0 < self.size <= 1024 * 1024):
+            raise ValueError("malformed PAX header size")
+        raw = _read_exact(tarfile_obj.fileobj, self._block(self.size))
+        _validate_pax_raw(raw, self.size)
+        underlying = tarfile_obj.fileobj
+        tarfile_obj.fileobj = _PrefixReader(raw, underlying)
+        tarfile_obj._strict_pax_seen = True
+        try:
+            member = super()._proc_pax(tarfile_obj)
+        finally:
+            tarfile_obj._strict_pax_seen = False
+            tarfile_obj.fileobj = underlying
+        headers = member.pax_headers
+        if "path" in headers:
+            pax_path = headers["path"]
+            valid_path = bool(pax_path) and (
+                pax_path == member.name or (member.isdir() and bool(member.name) and pax_path == member.name + "/")
+            )
+            if not valid_path:
+                raise ValueError("unexpected PAX path header")
+        if "linkpath" in headers and (not headers["linkpath"] or headers["linkpath"] != member.linkname):
+            raise ValueError("unexpected PAX linkpath header")
+        if "size" in headers and (not re.fullmatch(r"[0-9]+", headers["size"]) or int(headers["size"]) != member.size):
+            raise ValueError("unexpected PAX size header")
+        if any(key.startswith("GNU.sparse.") for key in headers):
+            raise ValueError("unexpected sparse vendor archive entry")
+        return member
+
+    def _proc_gnulong(self, tarfile_obj):
+        seen = getattr(tarfile_obj, "_strict_gnu_seen", set())
+        if getattr(tarfile_obj, "_strict_pax_seen", False) or self.type in seen:
+            raise ValueError("unexpected mixed or duplicate extended tar header")
+        if not (0 < self.size <= 65536):
+            raise ValueError("malformed GNU long header size")
+        raw = _read_exact(tarfile_obj.fileobj, self._block(self.size))
+        _validate_gnulong_raw(raw, self.size)
+        underlying = tarfile_obj.fileobj
+        tarfile_obj.fileobj = _PrefixReader(raw, underlying)
+        tarfile_obj._strict_gnu_seen = seen | {self.type}
+        try:
+            return super()._proc_gnulong(tarfile_obj)
+        finally:
+            tarfile_obj._strict_gnu_seen = seen
+            tarfile_obj.fileobj = underlying
+
+    def _proc_sparse(self, tarfile_obj):
+        raise ValueError("unexpected sparse vendor archive entry")
+
+
 def unpack_vendor(archive, destination, root):
     # Apple Python 3.9 has no tar extraction filter. Validate the complete metadata
-    # before bsdtar sees a destination. The Python archive omits directory entries.
+    # before bsdtar sees a destination, then re-verify the extracted tree on disk.
     entries = {}
+    file_hashes = {}
     total = 0
-    with tarfile.open(archive, "r:gz") as source:
+    with tarfile.open(archive, "r:gz", tarinfo=_StrictTarInfo) as source:
+        require(not source.pax_headers, "unexpected global PAX tar header")
         for member in source:
+            require(not source.pax_headers, "unexpected global PAX tar header")
             name = member.name.removeprefix("./").rstrip("/")
             if root == "app" and name in {"", "."} and member.isdir():
+                require(member.size == 0, "unexpected vendor directory size")
                 continue
             require(path_safe(name), "unexpected vendor archive entry")
             if root == "app":
@@ -262,12 +399,18 @@ def unpack_vendor(archive, destination, root):
             require((name.startswith(root + "/") or (name == root and member.isdir())) and name not in entries,
                     "unexpected vendor archive entry")
             if member.isdir():
+                require(member.size == 0, "unexpected vendor directory size")
                 entries[name] = ["directory"]
             elif member.isfile():
+                extracted = source.extractfile(member)
+                require(extracted is not None, "unexpected vendor archive entry")
+                with extracted:
+                    file_hashes[name] = (member.size, file_digest(extracted))
                 entries[name] = ["file"]
             else:
-                require(member.issym(), "unexpected vendor archive entry type")
+                require(member.issym() and member.size == 0, "unexpected vendor archive entry type")
                 entries[name] = ["symlink", member.linkname]
+        require(not source.pax_headers, "unexpected global PAX tar header")
     for name in list(entries):
         for parent in PurePosixPath(name).parents:
             if parent.parts:
@@ -275,9 +418,44 @@ def unpack_vendor(archive, destination, root):
                 require(len(entries) <= 25000, "release archive inventory exceeds its bound")
     validate_layout(entries, (root,))
     destination.mkdir(mode=0o700)
-    subprocess.run(["/usr/bin/bsdtar", "-xf", archive, "-C", destination, "--no-same-owner", "--no-same-permissions",
-                    "--no-acls", "--no-xattrs", "--no-fflags", "--no-mac-metadata"],
-                   env={"LC_ALL": "C"}, check=True, timeout=180)
+    try:
+        subprocess.run(["/usr/bin/bsdtar", "-xf", archive, "-C", destination, "--no-same-owner", "--no-same-permissions",
+                        "--no-acls", "--no-xattrs", "--no-fflags", "--no-mac-metadata"],
+                       env={"LC_ALL": "C"}, check=True, timeout=180)
+        expected_keys = set(entries) - ({"app"} if root == "app" else set())
+        seen = set()
+        extracted_total = 0
+        for folder, directories, files in os.walk(destination, followlinks=False):
+            for item in directories + files:
+                path = Path(folder, item)
+                rel = path.relative_to(destination).as_posix()
+                key = ("app/" + rel) if root == "app" else rel
+                require(path_safe(key) and key.lower() not in RESERVED and key in expected_keys and key not in seen,
+                        "extracted vendor tree differs from validated archive")
+                seen.add(key)
+                info = path.lstat()
+                expected = entries[key]
+                if expected[0] == "directory":
+                    require(stat.S_ISDIR(info.st_mode), "extracted vendor directory differs")
+                elif expected[0] == "symlink":
+                    require(stat.S_ISLNK(info.st_mode) and os.readlink(path) == expected[1],
+                            "extracted vendor symlink differs")
+                else:
+                    expected_size, expected_sha = file_hashes[key]
+                    require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and info.st_size == expected_size,
+                            "extracted vendor file differs")
+                    extracted_total += info.st_size
+                    require(extracted_total <= 1024**3, "extracted vendor inventory exceeds its bound")
+                    fd = os.open(path, FLAGS)
+                    with os.fdopen(fd, "rb") as data:
+                        record = os.fstat(data.fileno())
+                        require(stat.S_ISREG(record.st_mode) and record.st_nlink == 1 and
+                                record.st_size == expected_size and file_digest(data) == expected_sha,
+                                "extracted vendor file differs")
+        require(seen == expected_keys and extracted_total == total, "extracted vendor tree is incomplete")
+    except Exception:
+        shutil.rmtree(destination, ignore_errors=True)
+        raise
 
 
 def unpack_python(archive, destination):

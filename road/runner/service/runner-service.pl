@@ -13,6 +13,8 @@ my $home = "/Users/$account";
 my $archive_sha = '25a065af409ffa317ab4d5a3b614dd15fc9c40f2172bc1b35a1b1258e919a388';
 my @private_dirs = qw(_diag _work _tmp);
 my @registration = qw(.runner .credentials .credentials_rsaparams);
+my %reserved_top = map { lc($_) => 1 } (@private_dirs, @registration,
+    qw(.env .path .runner_migrated .credentials_migrated .service));
 
 sub refuse {
     print STDERR "runner-service: $_[0]\n";
@@ -67,6 +69,13 @@ sub json_object {
     return $data;
 }
 
+sub valid_broker_url {
+    my ($url) = @_;
+    return 0 unless defined($url) && !ref($url);
+    return 0 if $url =~ m{(?:/|\A)\.\.(?:/|\z)};
+    return $url =~ m{\Ahttps://[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.actions\.githubusercontent\.com(?:/[A-Za-z0-9._~/-]*)?\z}i ? 1 : 0;
+}
+
 sub check_runner_settings {
     my ($path) = @_;
     my $bytes = json_bytes($path);
@@ -94,10 +103,14 @@ sub check_runner_settings {
     my $monitor = $settings->{monitorSocketAddress};
     my $monitor_disabled = !exists($settings->{monitorSocketAddress}) ||
         (defined($monitor) && !ref($monitor) && $monitor eq '');
+    my $has_broker = exists($settings->{serverUrl}) || exists($settings->{serverUrlV2});
+    my $server_ok = !exists($settings->{serverUrl}) || valid_broker_url($settings->{serverUrl});
+    my $server_v2_ok = !exists($settings->{serverUrlV2}) || valid_broker_url($settings->{serverUrlV2});
     ($settings->{gitHubUrl} // '') eq 'https://github.com/librationhq' &&
         ($settings->{poolName} // '') eq 'platform-isolated' && ($settings->{agentName} // '') eq 'platform-mac-01' &&
         ($settings->{workFolder} // '') eq '_work' && JSON::PP::is_bool($settings->{disableUpdate}) &&
-        $settings->{disableUpdate} && $persistent_runner && $hosted_server && $monitor_disabled
+        $settings->{disableUpdate} && $persistent_runner && $hosted_server && $monitor_disabled &&
+        $has_broker && $server_ok && $server_v2_ok
         or refuse('registered settings differ from the approved slot');
 }
 
@@ -147,8 +160,11 @@ sub inventory {
         } elsif ($kind eq 'symlink') {
             my $target = readlink($path);
             my $resolved = abs_path($path);
-            defined($target) && $target !~ m{^/} && defined($resolved) &&
-                ($resolved eq $app || index($resolved, "$app/") == 0) or refuse('unsafe installed symlink');
+            defined($target) && $target !~ m{^/} && defined($resolved) && -e $resolved &&
+                index($resolved, "$app/") == 0 or refuse('unsafe installed symlink');
+            my $rel = substr($resolved, length($app) + 1);
+            my ($top) = split('/', $rel, 2);
+            defined($top) && length($top) && !$reserved_top{lc($top)} or refuse('unsafe installed symlink');
             push @$entry, $target;
         }
         $files{$name} = $entry;

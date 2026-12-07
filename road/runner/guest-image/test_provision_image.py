@@ -328,6 +328,86 @@ class ProvisionImageTests(unittest.TestCase):
             with self.subTest(bad=bad[:50]), self.assertRaises(ValueError):
                 provision.package_record(bad, 'docker-ce', version)
 
+    def test_database_and_oracle_ref_reject_dynamic_mutations_and_shadowing(self):
+        pinned = 'pgvector/pgvector:pg18@sha256:' + 'a' * 64
+        literal = f'IMAGE = {pinned!r}\n'
+        oracle = 'from road.suite import image as test_database_image\nIMAGE = test_database_image(ROOT.parent)\n'
+
+        # Real repository files must continue to pass.
+        repo = Path(__file__).resolve().parents[3]
+        real_db = provision.database_ref((repo / 'packages/spine/tests/db_util.py').read_bytes())
+        self.assertTrue(real_db.startswith('pgvector/pgvector:pg18@sha256:'))
+        self.assertEqual(provision.oracle_ref((repo / 'db/apply_harness.py').read_bytes(), real_db), real_db)
+
+        dynamic_attacks = (
+            literal + 'globals()["IMAGE"] = "evil/image:latest"\n',
+            literal + 'locals()["IMAGE"] = "evil/image:latest"\n',
+            literal + 'vars()["IMAGE"] = "evil/image:latest"\n',
+            literal + 'globals().update(IMAGE="evil/image:latest")\n',
+            literal + 'import sys\nsetattr(sys.modules[__name__], "IMAGE", "evil/image:latest")\n',
+            literal + 'exec("IMAGE = \'evil/image:latest\'")\n',
+            literal + 'import sys\nsys._getframe(0).f_globals["IMAGE"] = "evil/image:latest"\n',
+            literal + 'def f(): pass\nf.__globals__["IMAGE"] = "evil/image:latest"\n',
+            literal + 'import sys\ngetattr(sys, "modules")[__name__].IMAGE = "evil/image:latest"\n',
+            literal + 'from sys import modules\nmodules[__name__].IMAGE = "evil/image:latest"\n',
+            literal + 'import operator\noperator.attrgetter("modules")\n',
+            literal + 'import gc\n',
+            literal + 'import types\n',
+            literal + 'import runpy\n',
+            literal + 'class Box: pass\nBox.IMAGE = "evil/image:latest"\n',
+        )
+        for attack in dynamic_attacks:
+            with self.subTest(attack=attack):
+                with self.assertRaises(ValueError):
+                    provision.database_ref(attack.encode())
+                with self.assertRaises(ValueError):
+                    provision.oracle_ref(attack.encode(), pinned)
+
+        # Legitimate direct `from pathlib import Path` ROOT binding must pass cleanly.
+        direct_path_oracle = (
+            'from pathlib import Path\n'
+            'ROOT = Path(__file__).resolve().parent\n'
+            + oracle
+        )
+        self.assertEqual(provision.oracle_ref(direct_path_oracle.encode(), pinned), pinned)
+
+        shadow_attacks = (
+            # Shadowing test_database_image with def after import
+            'from road.suite import image as test_database_image\n'
+            'def test_database_image(_):\n    return "evil/image:latest"\n'
+            'IMAGE = test_database_image(ROOT.parent)\n',
+            # Shadowing via lambda assignment
+            'from road.suite import image as test_database_image\n'
+            'test_database_image = lambda _: "evil/image:latest"\n'
+            'IMAGE = test_database_image(ROOT.parent)\n',
+            # Relative import
+            'from .road.suite import image as test_database_image\n'
+            'IMAGE = test_database_image(ROOT.parent)\n',
+            # Import placed after IMAGE assignment
+            'IMAGE = test_database_image(ROOT.parent)\n'
+            'from road.suite import image as test_database_image\n',
+            # Duplicate import / shadowing
+            'from road.suite import image as test_database_image\n'
+            'from evil import fake as test_database_image\n'
+            'IMAGE = test_database_image(ROOT.parent)\n',
+            # Dynamic mutation in oracle
+            oracle + 'globals()["IMAGE"] = "evil/image:latest"\n',
+            # Redirecting ROOT to an untrusted directory
+            'import pathlib\nROOT = pathlib.Path("/tmp/evil")\n' + oracle,
+            # Rebinding __file__ before ROOT
+            'import pathlib\n__file__ = "/tmp/evil/apply_harness.py"\nROOT = pathlib.Path(__file__).resolve().parent\n' + oracle,
+            # Shadowing pathlib module
+            'import fake as pathlib\nROOT = pathlib.Path(__file__).resolve().parent\n' + oracle,
+            # Shadowing Path class
+            'class Path:\n    def __init__(self, x): pass\nROOT = Path(__file__).resolve().parent\n' + oracle,
+            # Missing pathlib import for ROOT
+            'ROOT = pathlib.Path(__file__).resolve().parent\n' + oracle,
+        )
+        for attack in shadow_attacks:
+            with self.subTest(attack=attack):
+                with self.assertRaises(ValueError):
+                    provision.oracle_ref(attack.encode(), pinned)
+
 
 if __name__ == '__main__':
     unittest.main()

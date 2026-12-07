@@ -1,5 +1,6 @@
 """Exercise the image admission and boot wiring without assembling or booting Linux."""
 
+import base64
 import hashlib
 import gzip
 import io
@@ -81,12 +82,31 @@ class ImageRecipeTests(unittest.TestCase):
                     recipe.populate_ext4(path, self.folder / "ordinary.ext4", execute)
                 execute.assert_not_called()
 
-    def test_import_accepts_raw_ustar_link_targets(self):
-        path = self.folder / "ordinary.tar"
-        with tarfile.open(path, "w", format=tarfile.USTAR_FORMAT, encoding="utf-8") as archive:
-            for kind, name in ((tarfile.SYMTYPE, "symbolic"), (tarfile.LNKTYPE, "hard")):
+    def test_import_refuses_unmarked_non_ascii_ustar_paths_and_link_targets(self):
+        for kind, name, linkname in (
+            (tarfile.REGTYPE, "caf\u00e9", ""),
+            (tarfile.SYMTYPE, "symbolic", "cafe\u0301"),
+            (tarfile.LNKTYPE, "hard", "cafe\u0301"),
+        ):
+            with self.subTest(kind=kind, name=name, linkname=linkname):
+                path = self.folder / "ordinary-ustar.tar"
+                with tarfile.open(path, "w", format=tarfile.USTAR_FORMAT, encoding="utf-8") as archive:
+                    member = tarfile.TarInfo(name)
+                    member.type, member.linkname = kind, linkname
+                    archive.addfile(member)
+                execute = Mock()
+                with self.assertRaisesRegex(ValueError, "PAX"):
+                    recipe.populate_ext4(path, self.folder / "ordinary.ext4", execute)
+                execute.assert_not_called()
+
+        # Non-ASCII paths and link targets WITH per-member binary PAX headers are accepted.
+        path = self.folder / "binary-pax.tar"
+        with tarfile.open(path, "w", format=tarfile.PAX_FORMAT, encoding="utf-8") as archive:
+            for kind, name, linkname in ((tarfile.SYMTYPE, "symbolic", "cafe\u0301"),
+                                         (tarfile.LNKTYPE, "hard", "cafe\u0301")):
                 member = tarfile.TarInfo(name)
-                member.type, member.linkname = kind, "cafe\u0301"
+                member.type, member.linkname = kind, linkname
+                member.pax_headers["hdrcharset"] = "BINARY"
                 archive.addfile(member)
         execute = Mock()
         recipe.populate_ext4(path, self.folder / "ordinary.ext4", execute)
@@ -95,7 +115,7 @@ class ImageRecipeTests(unittest.TestCase):
     def test_guest_archive_member_scope_and_single_volume_end(self):
         path = self.folder / "ordinary.tar"
         with tarfile.open(path, "w", format=tarfile.USTAR_FORMAT, encoding="utf-8") as archive:
-            member = tarfile.TarInfo("caf\u00e9")
+            member = tarfile.TarInfo("plain.txt")
             member.uid, member.gid, member.mode = 1000, 1000, 0o640
             archive.addfile(member)
 
@@ -370,6 +390,410 @@ class ImageRecipeTests(unittest.TestCase):
         driver = target / "workload/opt/libration/road/runner/guest-workload/workload.py"
         self.assertEqual(driver.read_bytes(), b"approved fictional runtime file\n")
         self.assertFalse(list(target.rglob("excluded-fixture")))
+
+    @staticmethod
+    def _pax_record(headers):
+        out = b""
+        for key, value in headers.items():
+            body = f"{key}={value}\n".encode("utf-8")
+            length = len(body) + 2
+            while len(f"{length} ".encode("ascii") + body) != length:
+                length = len(f"{length} ".encode("ascii") + body)
+            out += f"{length} ".encode("ascii") + body
+        return out
+
+    @staticmethod
+    def _pad_block(data):
+        rem = len(data) % tarfile.BLOCKSIZE
+        return data + (b"\0" * (tarfile.BLOCKSIZE - rem) if rem else b"")
+
+    def _raw_pax_tar(self, header_type, pax_headers, raw_name, payload=b"fictional\n"):
+        buf = io.BytesIO()
+        pax_bytes = self._pax_record(pax_headers)
+        hdr = tarfile.TarInfo("pax_header")
+        hdr.type = header_type
+        hdr.size = len(pax_bytes)
+        buf.write(hdr.tobuf(tarfile.USTAR_FORMAT))
+        if pax_bytes:
+            buf.write(self._pad_block(pax_bytes))
+        member = tarfile.TarInfo(raw_name)
+        member.size = len(payload)
+        buf.write(member.tobuf(tarfile.USTAR_FORMAT))
+        buf.write(self._pad_block(payload))
+        buf.write(b"\0" * (2 * tarfile.BLOCKSIZE))
+        return buf.getvalue()
+
+    def test_tar_verifiers_reject_pax_global_and_malformed_extended_headers(self):
+        for label, htype, pax, raw_name in (
+            ("global_path", tarfile.XGLTYPE, {"path": "usr/local/bin/tool"}, "evil.txt"),
+            ("global_empty", tarfile.XGLTYPE, {}, "usr/local/bin/tool"),
+            ("solaris_x", tarfile.SOLARIS_XHDTYPE, {"path": "usr/local/bin/tool"}, "evil.txt"),
+            ("empty_x_path", tarfile.XHDTYPE, {"path": ""}, "usr/local/bin/tool"),
+        ):
+            with self.subTest(case=label):
+                raw = self._raw_pax_tar(htype, pax, raw_name)
+                gz_path = self.folder / f"pax-{label}.tar.gz"
+                gz_path.write_bytes(gzip.compress(raw))
+                with self.assertRaises(ValueError):
+                    recipe.verify_payload(gz_path, "prefix")
+                tar_path = self.folder / f"pax-{label}.tar"
+                tar_path.write_bytes(raw)
+                with self.assertRaises(ValueError):
+                    recipe.populate_ext4(tar_path, self.folder / "out.ext4", Mock())
+
+        # [P0-A] PAX directory with trailing slash in PAX path= (e.g. >100-char dir from bsdtar/GNU tar) passes cleanly.
+        long_rel = "usr/local/" + ("segment_" + "a" * 55) + "/" + ("segment_" + "b" * 55)
+        dir_buf = io.BytesIO()
+        dir_pax = self._pax_record({"path": long_rel + "/"})
+        dh = tarfile.TarInfo("pax_dir")
+        dh.type = tarfile.XHDTYPE
+        dh.size = len(dir_pax)
+        dir_buf.write(dh.tobuf(tarfile.USTAR_FORMAT))
+        dir_buf.write(self._pad_block(dir_pax))
+        dm = tarfile.TarInfo("usr/local/truncated")
+        dm.type = tarfile.DIRTYPE
+        dm.mode = 0o755
+        dir_buf.write(dm.tobuf(tarfile.USTAR_FORMAT))
+        dir_buf.write(b"\0" * (2 * tarfile.BLOCKSIZE))
+        raw_dir_tar = dir_buf.getvalue()
+        dir_gz = self.folder / "pax-trailing-slash-dir.tar.gz"
+        dir_gz.write_bytes(gzip.compress(raw_dir_tar))
+        recipe.verify_payload(dir_gz, "prefix")
+        dir_tar = self.folder / "pax-trailing-slash-dir.tar"
+        dir_tar.write_bytes(raw_dir_tar)
+        exec_dir = Mock()
+        recipe.populate_ext4(dir_tar, self.folder / "dir.ext4", exec_dir)
+        exec_dir.assert_called_once()
+
+        # Also exercise real /usr/bin/bsdtar --format pax when available on this host.
+        if Path("/usr/bin/bsdtar").is_file():
+            src = self.folder / "pax-long-prefix"
+            long_dir = src / "usr/local" / ("segment_" + "a" * 55) / ("segment_" + "b" * 55)
+            long_dir.mkdir(parents=True)
+            (long_dir / "tool").write_bytes(b"ok\n")
+            pax_gz = self.folder / "bsdtar-pax-prefix.tar.gz"
+            subprocess.run(
+                ["/usr/bin/bsdtar", "-czf", str(pax_gz), "--format", "pax", "--no-mac-metadata", "--no-xattrs",
+                 "-C", str(src), "usr/local"],
+                env={"COPYFILE_DISABLE": "1", "LC_ALL": "C"},
+                check=True,
+            )
+            recipe.verify_payload(pax_gz, "prefix")
+            pax_tar = self.folder / "bsdtar-pax-guest.tar"
+            subprocess.run(
+                ["/usr/bin/bsdtar", "-cf", str(pax_tar), "--format", "pax", "--no-mac-metadata", "--no-xattrs",
+                 "-C", str(src), "usr/local"],
+                env={"COPYFILE_DISABLE": "1", "LC_ALL": "C"},
+                check=True,
+            )
+            execute = Mock()
+            recipe.populate_ext4(pax_tar, self.folder / "long.ext4", execute)
+            execute.assert_called_once()
+
+        # [P0-A] GNU sparse 1.0 member in populate_ext4 (GNU tar order: wrapper path/size before
+        # GNU.sparse.name/realsize) passes cleanly; reversed order that confuses tarfile vs libarchive refuses.
+        def build_sparse_10(pax_dict):
+            sbuf = io.BytesIO()
+            smap = b"1\n0\n4\n".ljust(tarfile.BLOCKSIZE, b"\0")
+            sdata = b"abcd".ljust(tarfile.BLOCKSIZE, b"\0")
+            sbody = smap + sdata
+            spax = self._pax_record(pax_dict)
+            xh = tarfile.TarInfo("pax_sparse")
+            xh.type = tarfile.XHDTYPE
+            xh.size = len(spax)
+            sbuf.write(xh.tobuf(tarfile.USTAR_FORMAT))
+            sbuf.write(self._pad_block(spax))
+            sm = tarfile.TarInfo("GNUSparseFile.0/sparse.bin")
+            sm.size = len(sbody)
+            sbuf.write(sm.tobuf(tarfile.USTAR_FORMAT))
+            sbuf.write(sbody)
+            sbuf.write(b"\0" * (2 * tarfile.BLOCKSIZE))
+            return sbuf.getvalue()
+
+        sparse_tar = self.folder / "gnu-sparse-10.tar"
+        sparse_tar.write_bytes(build_sparse_10({
+            "path": "GNUSparseFile.0/sparse.bin",
+            "GNU.sparse.major": "1",
+            "GNU.sparse.minor": "0",
+            "GNU.sparse.name": "usr/share/sparse.bin",
+            "GNU.sparse.realsize": "4096",
+        }))
+        execute_sparse = Mock()
+        recipe.populate_ext4(sparse_tar, self.folder / "sparse.ext4", execute_sparse)
+        execute_sparse.assert_called_once()
+
+        bad_order_tar = self.folder / "gnu-sparse-10-reordered.tar"
+        bad_order_tar.write_bytes(build_sparse_10({
+            "GNU.sparse.major": "1",
+            "GNU.sparse.minor": "0",
+            "GNU.sparse.name": "usr/share/sparse.bin",
+            "GNU.sparse.realsize": "4096",
+            "path": "GNUSparseFile.0/sparse.bin",
+        }))
+        with self.assertRaises(ValueError):
+            recipe.populate_ext4(bad_order_tar, self.folder / "sparse-bad.ext4", Mock())
+
+        # [P0-B] PAX x padding overread, embedded NUL, and duplicate hdrcharset key are refused.
+        rec = self._pax_record({"path": "usr/local/bin/tool"})
+        dup = self._pax_record({"hdrcharset": "BINARY"}) + self._pax_record({"hdrcharset": "UTF-8"})
+        for label, payload, pad_byte in (
+            ("pax_nonzero_pad", rec, b"Z"),
+            ("pax_embedded_nul", rec + b"\x00" + self._pax_record({"comment": "x"}), b"\0"),
+            ("pax_dup_hdrcharset", dup, b"\0"),
+        ):
+            with self.subTest(case=label):
+                buf = io.BytesIO()
+                hdr = tarfile.TarInfo("pax_x")
+                hdr.type = tarfile.XHDTYPE
+                hdr.size = len(payload)
+                buf.write(hdr.tobuf(tarfile.USTAR_FORMAT))
+                block_len = ((hdr.size + tarfile.BLOCKSIZE - 1) // tarfile.BLOCKSIZE) * tarfile.BLOCKSIZE
+                buf.write((payload + pad_byte * (block_len - len(payload)))[:block_len])
+                m = tarfile.TarInfo("usr/local/bin/tool")
+                m.size = 0
+                buf.write(m.tobuf(tarfile.USTAR_FORMAT))
+                buf.write(b"\0" * (2 * tarfile.BLOCKSIZE))
+                raw = buf.getvalue()
+                p_gz = self.folder / f"{label}.tar.gz"
+                p_gz.write_bytes(gzip.compress(raw))
+                with self.assertRaises(ValueError):
+                    recipe.verify_payload(p_gz, "prefix")
+                p_tar = self.folder / f"{label}.tar"
+                p_tar.write_bytes(raw)
+                with self.assertRaises(ValueError):
+                    recipe.populate_ext4(p_tar, self.folder / "out.ext4", Mock())
+
+        # [P0-C] GNU L header with non-zero padding or embedded NUL is refused.
+        for label, payload, size_override, pad_tail in (
+            ("gnu_nonzero_pad", b"usr/local/a", 11, b"/../../evil\x00"),
+            ("gnu_embedded_nul", b"usr/local/a\x00evil\x00", 17, b""),
+        ):
+            with self.subTest(case=label):
+                buf = io.BytesIO()
+                hdr = tarfile.TarInfo("././@LongLink")
+                hdr.type = tarfile.GNUTYPE_LONGNAME
+                hdr.size = size_override
+                buf.write(hdr.tobuf(tarfile.USTAR_FORMAT))
+                block_len = ((size_override + tarfile.BLOCKSIZE - 1) // tarfile.BLOCKSIZE) * tarfile.BLOCKSIZE
+                buf.write((payload + pad_tail).ljust(block_len, b"\0")[:block_len])
+                m = tarfile.TarInfo("ustar_ignored")
+                m.size = 0
+                buf.write(m.tobuf(tarfile.USTAR_FORMAT))
+                buf.write(b"\0" * (2 * tarfile.BLOCKSIZE))
+                p_gz = self.folder / f"{label}.tar.gz"
+                p_gz.write_bytes(gzip.compress(buf.getvalue()))
+                with self.assertRaises(ValueError):
+                    recipe.verify_payload(p_gz, "prefix")
+
+    def test_database_seed_rejects_duplicate_layer_blob_bypass(self):
+        config = json_bytes({"os": "linux", "architecture": "arm64"})
+        layer = b"fictional valid layer bytes"
+        malicious = b"fictional evil unverified!"
+        child = json_bytes({
+            "schemaVersion": 2,
+            "config": {"digest": digest(config), "size": len(config),
+                       "mediaType": "application/vnd.oci.image.config.v1+json"},
+            "layers": [{"digest": digest(layer), "size": len(layer),
+                        "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip"}],
+        })
+        index = json_bytes({
+            "schemaVersion": 2,
+            "mediaType": "application/vnd.oci.image.index.v1+json",
+            "manifests": [{"digest": digest(child), "size": len(child),
+                           "platform": {"os": "linux", "architecture": "arm64"}}],
+        })
+        pins = {"index": digest(index), "arm64": digest(child), "id": digest(config)}
+        tag = "docker.io/" + recipe.DATABASE
+        oci_layout = json_bytes({"imageLayoutVersion": "1.0.0"})
+        outer = json_bytes({"schemaVersion": 2, "manifests": [{
+            "digest": pins["index"], "size": len(index),
+            "mediaType": "application/vnd.oci.image.index.v1+json",
+            "annotations": {"org.opencontainers.image.ref.name": tag, "io.containerd.image.name": tag},
+        }]})
+
+        # Craft a tar that omits "blobs" dir and duplicates the layer blob: evil first, valid second.
+        seed_path = self.folder / "dup-seed.tar"
+        with tarfile.open(seed_path, "w") as archive:
+            d = tarfile.TarInfo("blobs/sha256")
+            d.type = tarfile.DIRTYPE
+            archive.addfile(d)
+            entries = [
+                ("oci-layout", oci_layout),
+                ("index.json", outer),
+                ("blobs/sha256/" + pins["index"][7:], index),
+                ("blobs/sha256/" + pins["arm64"][7:], child),
+                ("blobs/sha256/" + pins["id"][7:], config),
+                ("blobs/sha256/" + digest(layer)[7:], malicious),
+                ("blobs/sha256/" + digest(layer)[7:], layer),
+            ]
+            for name, data in entries:
+                info = tarfile.TarInfo(name)
+                info.size = len(data)
+                archive.addfile(info, io.BytesIO(data))
+        with self.assertRaises(ValueError):
+            recipe.verify_database_seed(seed_path, index, child, pins)
+
+    def test_ci_lock_rejects_comment_continuation_env_var_and_non_pep440_pins(self):
+        h = b"1" * 64
+        valid = b"--require-hashes\n--only-binary=:all:\nhttpx==0.28.1 --hash=sha256:" + h + b"\n"
+        recipe.verify_ci_lock(valid, valid)
+        # Real repository requirements.txt must also validate cleanly.
+        real_lock = (HERE.parents[2] / "road/requirements.txt").read_bytes()
+        recipe.verify_ci_lock(real_lock, real_lock)
+        bad_cases = (
+            # Comment line ending with backslash must NOT swallow the next directive.
+            b"# innocent comment \\\n--extra-index-url https://evil.example/simple\n" + valid,
+            # Inline '#' without leading whitespace is NOT a comment in pip.
+            b"--require-hashes\n--only-binary=:all:\nhttpx==0.28.1#egg=evil --hash=sha256:" + h + b"\n",
+            # Environment variable expansion syntax.
+            b"--require-hashes\n--only-binary=:all:\nhttpx==${EVIL_VER} --hash=sha256:" + h + b"\n",
+            b"--require-hashes\n--only-binary=:all:\nhttpx==0.28.${PATCH} --hash=sha256:" + h + b"\n",
+            # Local version identifier (+local) is forbidden by public-only PEP 440.
+            b"--require-hashes\n--only-binary=:all:\nhttpx==0.28.1+local --hash=sha256:" + h + b"\n",
+            # Non-PEP440 version string.
+            b"--require-hashes\n--only-binary=:all:\nhttpx==notaversion --hash=sha256:" + h + b"\n",
+            # [P2-2] Unicode NBSP whitespace separator must be refused.
+            ("--require-hashes\n--only-binary=:all:\nhttpx==0.28.1\u00a0--hash=sha256:" + "1" * 64 + "\n").encode("utf-8"),
+        )
+        for bad in bad_cases:
+            with self.subTest(bad=bad[:60]), self.assertRaises(ValueError):
+                recipe.verify_ci_lock(bad, bad)
+
+    @staticmethod
+    def _synthetic_pgp_key(seed_byte, *, extra_primary=False, corrupt_crc=False):
+        def make_v4_pkt(sb):
+            body = bytes([4, 0x67, 0x00, 0x00, sb, 1]) + b"\x00\x08\x01\x00\x08\x03"
+            pkt = b"\x99" + len(body).to_bytes(2, "big") + body
+            fpr = hashlib.sha1(pkt).hexdigest().upper()
+            return pkt, fpr
+
+        pkt1, fpr1 = make_v4_pkt(seed_byte)
+        raw = pkt1 + (make_v4_pkt(seed_byte ^ 0xFF)[0] if extra_primary else b"")
+        crc = recipe._crc24(raw)
+        if corrupt_crc:
+            crc ^= 1
+        b64 = base64.b64encode(raw).decode("ascii")
+        crc_b64 = "=" + base64.b64encode(crc.to_bytes(3, "big")).decode("ascii")
+        block = (
+            "Signed-By:\n"
+            " -----BEGIN PGP PUBLIC KEY BLOCK-----\n"
+            " .\n"
+            f" {b64}\n"
+            f" {crc_b64}\n"
+            " -----END PGP PUBLIC KEY BLOCK-----\n"
+        )
+        return block, fpr1
+
+    def test_apt_sources_requires_strict_deb822_stanzas_and_forbids_insecurity_flags(self):
+        snapshot = "20261123T000000Z"
+        pins = {"apt_snapshot": snapshot}
+        debian_key, debian_fpr = self._synthetic_pgp_key(0x11)
+        docker_key, docker_fpr = self._synthetic_pgp_key(0x22)
+        fprs = {"debian": debian_fpr, "docker": docker_fpr}
+        valid = (
+            f"Types: deb\nURIs: https://snapshot.debian.org/archive/debian/{snapshot}/\n"
+            "Suites: trixie\nComponents: main\nArchitectures: arm64\nCheck-Valid-Until: no\n" + debian_key + "\n"
+            "Types: deb\nURIs: https://download.docker.com/linux/debian\n"
+            "Suites: trixie\nComponents: stable\nArchitectures: arm64\n" + docker_key
+        )
+        recipe.verify_apt_sources(valid, pins, fingerprints=fprs)
+        # Default selection.json fingerprints MUST reject synthetic non-matching keys.
+        with self.assertRaises(ValueError):
+            recipe.verify_apt_sources(valid, pins)
+
+        # Swapped keys, concatenated dual primary keys, corrupted CRC, inline Signed-By value
+        dual_key, _ = self._synthetic_pgp_key(0x11, extra_primary=True)
+        bad_crc_key, _ = self._synthetic_pgp_key(0x11, corrupt_crc=True)
+        swapped = valid.replace(debian_key, docker_key, 1)
+        dual = valid.replace(debian_key, dual_key, 1)
+        bad_crc = valid.replace(debian_key, bad_crc_key, 1)
+        nonempty_signed_by = valid.replace("Signed-By:\n", "Signed-By: inline\n", 1)
+        # Control characters and whitespace-only separator lines ([P1-B])
+        with_bel = valid + "# \x07\n"
+        with_ws_sep = valid.replace("\n\nTypes: deb\nURIs: https://download.docker.com", "\n   \nTypes: deb\nURIs: https://download.docker.com")
+        # Comment-only spoofing + malicious URI
+        spoofed_comments = (
+            f"# https://snapshot.debian.org/archive/debian/{snapshot}/\n"
+            "# https://download.docker.com/linux/debian\n"
+            "# Signed-By:\n"
+            "Types: deb\nURIs: http://evil.example/debian\nSuites: trixie\nComponents: main\n"
+        )
+        # Extra third-party stanza
+        extra_stanza = valid + "\nTypes: deb\nURIs: https://evil.example/debian\nSuites: trixie\nComponents: main\nArchitectures: arm64\n" + docker_key
+        # Multi-URI injection on one field
+        multi_uri = valid.replace(
+            "URIs: https://download.docker.com/linux/debian",
+            "URIs: https://download.docker.com/linux/debian https://evil.example/debian",
+        )
+        # Plaintext HTTP downgrade
+        http_uri = valid.replace("https://snapshot.debian.org", "http://snapshot.debian.org")
+        # Insecurity fields with non-"yes" values and folded continuations
+        bad_flags = (
+            valid + "Trusted: true\n",
+            valid + "Trusted: 1\n",
+            valid + "Trusted:\n yes\n",
+            valid + "Allow-Insecure: true\n",
+            valid + "Allow-Weak: 1\n",
+            valid + "Allow-Downgrade-To-Insecure: true\n",
+            valid + "Trusted: no\n",
+        )
+        # Unpinned or empty Signed-By
+        bad_key_path = valid.replace(debian_key, "Signed-By: /tmp/attacker.gpg\n", 1)
+        empty_key = valid.replace(debian_key, "Signed-By:\n", 1)
+        for bad in (
+            swapped, dual, bad_crc, nonempty_signed_by, with_bel, with_ws_sep,
+            spoofed_comments, extra_stanza, multi_uri, http_uri, bad_key_path, empty_key, *bad_flags,
+        ):
+            with self.subTest(bad=bad[-80:]), self.assertRaises(ValueError):
+                recipe.verify_apt_sources(bad, pins, fingerprints=fprs)
+
+    def test_verify_root_transfer_removed_normalizes_absolute_and_dotdot_paths(self):
+        for bad_name in (
+            "/var/tmp/libration-transfer/secret",
+            "//var/tmp/libration-transfer/secret",
+            "var/tmp/other/../libration-transfer/secret",
+            "../var/tmp/libration-transfer/secret",
+            "etc/../../var/tmp/libration-transfer/secret",
+            "etc/../outside",
+        ):
+            with self.subTest(name=bad_name):
+                buf = io.BytesIO()
+                with tarfile.open(fileobj=buf, mode="w") as archive:
+                    archive.addfile(tarfile.TarInfo(bad_name))
+                buf.seek(0)
+                with tarfile.open(fileobj=buf, mode="r:") as archive:
+                    with self.assertRaises(ValueError):
+                        recipe.verify_root_transfer_removed(archive)
+
+        # [P2-1] Symlinks and hardlinks targeting the transfer directory (and unsafe hardlinks) are refused,
+        # while legitimate Debian rootfs symlinks (/run, ../run) remain accepted.
+        for kind, name, target in (
+            (tarfile.SYMTYPE, "etc/leak", "/var/tmp/libration-transfer/secret"),
+            (tarfile.SYMTYPE, "var/tmp/leak", "libration-transfer/secret"),
+            (tarfile.LNKTYPE, "etc/hardleak", "var/tmp/libration-transfer/secret"),
+            (tarfile.LNKTYPE, "etc/hardabs", "/etc/passwd"),
+            (tarfile.LNKTYPE, "etc/harddotdot", "../etc/passwd"),
+        ):
+            with self.subTest(kind=kind, name=name, target=target):
+                buf = io.BytesIO()
+                with tarfile.open(fileobj=buf, mode="w") as archive:
+                    info = tarfile.TarInfo(name)
+                    info.type, info.linkname = kind, target
+                    archive.addfile(info)
+                buf.seek(0)
+                with tarfile.open(fileobj=buf, mode="r:") as archive:
+                    with self.assertRaises(ValueError):
+                        recipe.verify_root_transfer_removed(archive)
+
+        ok_buf = io.BytesIO()
+        with tarfile.open(fileobj=ok_buf, mode="w") as archive:
+            for name, target in (("var/run", "/run"), ("usr/lib/alias", "../share/tool")):
+                info = tarfile.TarInfo(name)
+                info.type, info.linkname = tarfile.SYMTYPE, target
+                archive.addfile(info)
+        ok_buf.seek(0)
+        with tarfile.open(fileobj=ok_buf, mode="r:") as archive:
+            recipe.verify_root_transfer_removed(archive)
 
 
 if __name__ == "__main__":

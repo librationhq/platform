@@ -1,6 +1,7 @@
 """Build the protected one-job ARM64 Linux image from approved input bytes."""
 
 import argparse
+import base64
 import gzip
 import hashlib
 import io
@@ -44,6 +45,184 @@ GIT_ENV = {**BUILD_ENV, "GIT_NO_LAZY_FETCH": "1", "GIT_TERMINAL_PROMPT": "0",
            "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_NO_REPLACE_OBJECTS": "1"}
 COMMON = ("ca-certificates,libbz2-1.0,libexpat1,libffi8,libgdbm6t64,libgdbm-compat4t64,liblzma5,libreadline8t64,"
           "libsqlite3-0,libssl3t64,libuuid1,libzstd1,zlib1g")
+PEP440_PUBLIC = (
+    r"(?:[0-9]+!)?"
+    r"[0-9]+(?:\.[0-9]+)*"
+    r"(?:[-_.]?(?:a|b|c|rc|alpha|beta|pre|preview)[-_.]?[0-9]+)?"
+    r"(?:(?:-[0-9]+)|(?:[-_.]?(?:post|rev|r)[-_.]?[0-9]+))?"
+    r"(?:[-_.]?dev[0-9]+)?"
+)
+CI_PIN = re.compile(
+    rf"([A-Za-z0-9](?:[A-Za-z0-9_.-]*[A-Za-z0-9])?)"
+    rf"(?:\[[A-Za-z0-9](?:[A-Za-z0-9_.-]*[A-Za-z0-9])?"
+    rf"(?:,[A-Za-z0-9](?:[A-Za-z0-9_.-]*[A-Za-z0-9])?)*\])?"
+    rf"==({PEP440_PUBLIC})",
+    re.ASCII | re.IGNORECASE,
+)
+CI_HASH = re.compile(rf"--hash=sha256:{SHA}", re.ASCII)
+FORBIDDEN_APT_FIELDS = frozenset({"trusted", "allow-insecure", "allow-weak", "allow-downgrade-to-insecure"})
+CRC24_INIT = 0xB704CE
+CRC24_POLY = 0x1864CFB
+PGP_PUBLIC_TAGS = frozenset({2, 6, 13, 14, 17})
+
+
+def _read_exact(fileobj, count):
+    chunks = []
+    remaining = count
+    while remaining > 0:
+        chunk = fileobj.read(remaining)
+        if not chunk:
+            raise ValueError("unexpected EOF in extended tar header")
+        chunks.append(chunk)
+        remaining -= len(chunk)
+    return b"".join(chunks)
+
+
+class _PrefixReader:
+    def __init__(self, prefix, underlying):
+        self._prefix = memoryview(prefix)
+        self._pos = 0
+        self._underlying = underlying
+
+    def read(self, size=-1):
+        rem = len(self._prefix) - self._pos
+        if rem <= 0:
+            return self._underlying.read(size)
+        if size is None or size < 0:
+            head = self._prefix[self._pos:].tobytes()
+            self._pos = len(self._prefix)
+            return head + self._underlying.read(size)
+        take = min(size, rem)
+        head = self._prefix[self._pos:self._pos + take].tobytes()
+        self._pos += take
+        if take < size:
+            return head + self._underlying.read(size - take)
+        return head
+
+    def tell(self):
+        return self._underlying.tell() - (len(self._prefix) - self._pos)
+
+    def __getattr__(self, name):
+        return getattr(self._underlying, name)
+
+
+def _validate_pax_raw(raw, size):
+    if not (0 < size <= 1024 * 1024) or any(raw[size:]):
+        raise ValueError("malformed PAX header size or padding")
+    payload = raw[:size]
+    pos = 0
+    seen_keys = set()
+    while pos < size:
+        space = payload.find(b" ", pos)
+        if space <= pos:
+            raise ValueError("malformed PAX header record length")
+        len_bytes = payload[pos:space]
+        if not len_bytes.isdigit() or (len(len_bytes) > 1 and len_bytes[0] == ord("0")):
+            raise ValueError("malformed PAX header record length")
+        rec_len = int(len_bytes)
+        if rec_len < 5 or pos + rec_len > size or payload[pos + rec_len - 1] != 0x0A:
+            raise ValueError("malformed PAX header record framing")
+        kv = payload[space + 1:pos + rec_len - 1]
+        key, sep, val = kv.partition(b"=")
+        if not key or sep != b"=" or b"\x00" in key:
+            raise ValueError("malformed PAX header key")
+        if key in {b"path", b"linkpath", b"size", b"hdrcharset", b"GNU.sparse.name", b"GNU.sparse.realsize"} and b"\x00" in val:
+            raise ValueError("embedded NUL in PAX header value")
+        if key in seen_keys:
+            raise ValueError("duplicate PAX header key")
+        seen_keys.add(key)
+        pos += rec_len
+    if pos != size:
+        raise ValueError("truncated PAX header payload")
+
+
+def _validate_gnulong_raw(raw, size):
+    if not (0 < size <= 65536) or any(raw[size:]):
+        raise ValueError("malformed GNU long header size or padding")
+    payload = raw[:size]
+    if not payload.rstrip(b"\x00") or b"\x00" in payload[:-1]:
+        raise ValueError("malformed GNU long header payload")
+
+
+class _GuestTarInfo(tarfile.TarInfo):
+    allow_sparse = True
+
+    def _proc_pax(self, tarfile_obj):
+        if self.type in (tarfile.XGLTYPE, tarfile.SOLARIS_XHDTYPE):
+            raise ValueError("unexpected global or Solaris PAX tar header")
+        if getattr(tarfile_obj, "_strict_pax_seen", False) or getattr(tarfile_obj, "_strict_gnu_seen", set()):
+            raise ValueError("unexpected stacked or mixed extended tar header")
+        if not (0 < self.size <= 1024 * 1024):
+            raise ValueError("malformed PAX header size")
+        raw = _read_exact(tarfile_obj.fileobj, self._block(self.size))
+        _validate_pax_raw(raw, self.size)
+        underlying = tarfile_obj.fileobj
+        tarfile_obj.fileobj = _PrefixReader(raw, underlying)
+        tarfile_obj._strict_pax_seen = True
+        try:
+            member = super()._proc_pax(tarfile_obj)
+        finally:
+            tarfile_obj._strict_pax_seen = False
+            tarfile_obj.fileobj = underlying
+        headers = member.pax_headers
+        if not self.allow_sparse and any(key.startswith("GNU.sparse.") for key in headers):
+            raise ValueError("unexpected sparse archive entry")
+        sparse_name = headers.get("GNU.sparse.name") if self.allow_sparse else None
+        if sparse_name is not None:
+            valid_sparse = bool(sparse_name) and (
+                sparse_name == member.name or (member.isdir() and bool(member.name) and sparse_name == member.name + "/")
+            )
+            if not valid_sparse:
+                raise ValueError("unexpected PAX sparse name header")
+        if "path" in headers:
+            pax_path = headers["path"]
+            if sparse_name is not None:
+                if not pax_path:
+                    raise ValueError("unexpected PAX path header")
+            else:
+                valid_path = bool(pax_path) and (
+                    pax_path == member.name or (member.isdir() and bool(member.name) and pax_path == member.name + "/")
+                )
+                if not valid_path:
+                    raise ValueError("unexpected PAX path header")
+        if "linkpath" in headers and (not headers["linkpath"] or headers["linkpath"] != member.linkname):
+            raise ValueError("unexpected PAX linkpath header")
+        sparse_realsize = headers.get("GNU.sparse.realsize") if self.allow_sparse else None
+        if sparse_realsize is not None:
+            if not re.fullmatch(r"[0-9]+", sparse_realsize) or int(sparse_realsize) != member.size:
+                raise ValueError("unexpected PAX sparse realsize header")
+        if "size" in headers:
+            if not re.fullmatch(r"[0-9]+", headers["size"]):
+                raise ValueError("unexpected PAX size header")
+            if sparse_realsize is None and int(headers["size"]) != member.size:
+                raise ValueError("unexpected PAX size header")
+        return member
+
+    def _proc_gnulong(self, tarfile_obj):
+        seen = getattr(tarfile_obj, "_strict_gnu_seen", set())
+        if getattr(tarfile_obj, "_strict_pax_seen", False) or self.type in seen:
+            raise ValueError("unexpected mixed or duplicate extended tar header")
+        if not (0 < self.size <= 65536):
+            raise ValueError("malformed GNU long header size")
+        raw = _read_exact(tarfile_obj.fileobj, self._block(self.size))
+        _validate_gnulong_raw(raw, self.size)
+        underlying = tarfile_obj.fileobj
+        tarfile_obj.fileobj = _PrefixReader(raw, underlying)
+        tarfile_obj._strict_gnu_seen = seen | {self.type}
+        try:
+            return super()._proc_gnulong(tarfile_obj)
+        finally:
+            tarfile_obj._strict_gnu_seen = seen
+            tarfile_obj.fileobj = underlying
+
+    def _proc_sparse(self, tarfile_obj):
+        if not self.allow_sparse:
+            raise ValueError("unexpected sparse archive entry")
+        return super()._proc_sparse(tarfile_obj)
+
+
+class _StrictTarInfo(_GuestTarInfo):
+    allow_sparse = False
 
 
 def sha(file):
@@ -97,8 +276,10 @@ def tar_member(archive, name, maximum):
 
 
 def archive_id(path, tag):
-    with tarfile.open(path, "r:*") as archive:
+    with tarfile.open(path, "r:*", tarinfo=_StrictTarInfo) as archive:
+        checked(not archive.pax_headers, "unexpected global PAX tar header")
         members = json.loads(tar_member(archive, "manifest.json", 1024 * 1024))
+        checked(not archive.pax_headers, "unexpected global PAX tar header")
         checked(len(members) == 1, "expected one Docker archive image")
         entry = members[0]
         tags = entry["RepoTags"]
@@ -138,6 +319,203 @@ def read_pins(file, expected):
     return pins
 
 
+def parse_deb822_stanzas(text):
+    checked(isinstance(text, str) and text.isascii(), "APT sources must be ASCII DEB822 text")
+    text = text.replace("\r\n", "\n")
+    checked(not any((ord(ch) < 32 and ch not in ("\t", "\n")) or ord(ch) == 127 for ch in text),
+            "APT sources contain forbidden control characters")
+    stanzas = []
+    current = {}
+    active_key = None
+    for line in text.split("\n"):
+        if line == "":
+            if current:
+                stanzas.append(current)
+                current = {}
+                active_key = None
+            continue
+        checked(line.strip() != "", "APT sources contain whitespace-only separator line")
+        if line.startswith("#"):
+            continue
+        if line[0] in (" ", "\t"):
+            checked(active_key is not None, "unexpected continuation line in APT sources")
+            current[active_key][1].append(line)
+            continue
+        match = re.fullmatch(r"([A-Za-z][A-Za-z0-9-]*):(.*)", line)
+        checked(match, "malformed DEB822 line in APT sources")
+        key = match[1].lower()
+        checked(key not in current, "duplicate DEB822 field in APT sources")
+        current[key] = [match[2].strip(), []]
+        active_key = key
+    if current:
+        stanzas.append(current)
+    return stanzas
+
+
+def _crc24(data):
+    crc = CRC24_INIT
+    for byte in data:
+        crc ^= byte << 16
+        for _ in range(8):
+            crc <<= 1
+            if crc & 0x1000000:
+                crc ^= CRC24_POLY
+    return crc & 0xFFFFFF
+
+
+def _pgp_primary_v4_fingerprint(field):
+    first, cont_lines = field
+    if first != "" or len(cont_lines) < 4:
+        return None
+    if any(not line.startswith(" ") for line in cont_lines):
+        return None
+    armor = ["" if line[1:] == "." else line[1:] for line in cont_lines]
+    if armor[0] != "-----BEGIN PGP PUBLIC KEY BLOCK-----" or armor[-1] != "-----END PGP PUBLIC KEY BLOCK-----":
+        return None
+    inner = armor[1:-1]
+    if any("-----BEGIN " in line or "-----END " in line for line in inner):
+        return None
+    try:
+        blank = inner.index("")
+    except ValueError:
+        return None
+    for header_line in inner[:blank]:
+        if not re.fullmatch(r"[A-Za-z][A-Za-z0-9-]*:\s*[^\x00-\x1f\x7f]*", header_line):
+            return None
+    body_lines = inner[blank + 1:]
+    if len(body_lines) < 2 or not re.fullmatch(r"=[A-Za-z0-9+/]{4}", body_lines[-1]):
+        return None
+    data_lines = body_lines[:-1]
+    crc_line = body_lines[-1]
+    if any(not re.fullmatch(r"[A-Za-z0-9+/=]+", line) for line in data_lines):
+        return None
+    try:
+        binary = base64.b64decode("".join(data_lines), validate=True)
+        expected_crc = int.from_bytes(base64.b64decode(crc_line[1:], validate=True), "big")
+    except (ValueError, TypeError):
+        return None
+    if not binary or _crc24(binary) != expected_crc:
+        return None
+    pos = 0
+    primary_bodies = []
+    first_tag = None
+    while pos < len(binary):
+        hdr = binary[pos]
+        if not (hdr & 0x80):
+            return None
+        pos += 1
+        if hdr & 0x40:
+            tag = hdr & 0x3F
+            if pos >= len(binary):
+                return None
+            l0 = binary[pos]
+            pos += 1
+            if l0 < 192:
+                pkt_len = l0
+            elif l0 <= 223:
+                if pos >= len(binary):
+                    return None
+                pkt_len = ((l0 - 192) << 8) + binary[pos] + 192
+                pos += 1
+            elif l0 == 255:
+                if pos + 4 > len(binary):
+                    return None
+                pkt_len = int.from_bytes(binary[pos:pos + 4], "big")
+                pos += 4
+            else:
+                return None
+        else:
+            tag = (hdr >> 2) & 0x0F
+            len_type = hdr & 0x03
+            if len_type == 0:
+                if pos >= len(binary):
+                    return None
+                pkt_len = binary[pos]
+                pos += 1
+            elif len_type == 1:
+                if pos + 2 > len(binary):
+                    return None
+                pkt_len = int.from_bytes(binary[pos:pos + 2], "big")
+                pos += 2
+            elif len_type == 2:
+                if pos + 4 > len(binary):
+                    return None
+                pkt_len = int.from_bytes(binary[pos:pos + 4], "big")
+                pos += 4
+            else:
+                return None
+        if tag not in PGP_PUBLIC_TAGS or pos + pkt_len > len(binary):
+            return None
+        pkt_body = binary[pos:pos + pkt_len]
+        pos += pkt_len
+        if first_tag is None:
+            first_tag = tag
+        if tag == 6:
+            primary_bodies.append(pkt_body)
+    if first_tag != 6 or len(primary_bodies) != 1:
+        return None
+    key_body = primary_bodies[0]
+    if len(key_body) < 6 or key_body[0] != 4 or len(key_body) > 0xFFFF:
+        return None
+    return hashlib.sha1(b"\x99" + len(key_body).to_bytes(2, "big") + key_body).hexdigest().upper()
+
+
+def _expected_apt_key_fingerprints():
+    selection = json.loads((HERE / "selection.json").read_bytes())
+    result = {
+        "debian": selection["debian_key_fingerprint"],
+        "docker": selection["docker_key_fingerprint"],
+    }
+    checked(all(isinstance(v, str) and re.fullmatch(r"[0-9A-F]{40}", v) for v in result.values()),
+            "invalid pinned APT key fingerprints")
+    return result
+
+
+def verify_apt_sources(source, pins, fingerprints=None):
+    stanzas = parse_deb822_stanzas(source)
+    error = "expected authenticated Debian snapshot and Docker package sources"
+    checked(len(stanzas) == 2, error)
+    expected_fprs = _expected_apt_key_fingerprints() if fingerprints is None else fingerprints
+    debian_uri = f"https://snapshot.debian.org/archive/debian/{pins['apt_snapshot']}/"
+    docker_uri = "https://download.docker.com/linux/debian"
+
+    def single_line_tokens(stanza, key):
+        entry = stanza.get(key)
+        checked(entry is not None and not entry[1] and entry[0], error)
+        return entry[0].split()
+
+    seen = set()
+    for stanza in stanzas:
+        checked(not FORBIDDEN_APT_FIELDS.intersection(stanza), error)
+        uris = single_line_tokens(stanza, "uris")
+        checked(len(uris) == 1, error)
+        uri = uris[0]
+        checked(uri not in seen, error)
+        if uri == debian_uri:
+            allowed_keys = {"types", "uris", "suites", "components", "architectures", "signed-by", "check-valid-until"}
+            checked(set(stanza) <= allowed_keys and "signed-by" in stanza, error)
+            checked(single_line_tokens(stanza, "types") == ["deb"] and
+                    single_line_tokens(stanza, "suites") == ["trixie"] and
+                    single_line_tokens(stanza, "components") == ["main"] and
+                    single_line_tokens(stanza, "architectures") == ["arm64"] and
+                    ("check-valid-until" not in stanza or single_line_tokens(stanza, "check-valid-until") == ["no"]) and
+                    _pgp_primary_v4_fingerprint(stanza["signed-by"]) == expected_fprs["debian"],
+                    error)
+        elif uri == docker_uri:
+            allowed_keys = {"types", "uris", "suites", "components", "architectures", "signed-by"}
+            checked(set(stanza) == allowed_keys, error)
+            checked(single_line_tokens(stanza, "types") == ["deb"] and
+                    single_line_tokens(stanza, "suites") == ["trixie"] and
+                    single_line_tokens(stanza, "components") == ["stable"] and
+                    single_line_tokens(stanza, "architectures") == ["arm64"] and
+                    _pgp_primary_v4_fingerprint(stanza["signed-by"]) == expected_fprs["docker"],
+                    error)
+        else:
+            raise ValueError(error)
+        seen.add(uri)
+    checked(seen == {debian_uri, docker_uri}, error)
+
+
 def verify_assets(folder, pins, workload_cli=None):
     total = 0
     for name, wanted in sorted(pins["assets"].items()):
@@ -151,11 +529,8 @@ def verify_assets(folder, pins, workload_cli=None):
         verify_payload(folder / name, kind)
     for name, image in pins["images"].items():
         verify_oci((folder / f"{name}.index.json").read_bytes(), (folder / f"{name}.arm64.json").read_bytes(), image)
-    source = (folder / "apt.sources").read_text()
-    checked(f"snapshot.debian.org/archive/debian/{pins['apt_snapshot']}/" in source and
-            "https://download.docker.com/linux/debian" in source and "Signed-By:" in source and
-            not re.search(r"(?im)^\s*(?:Trusted|Allow-Insecure|Allow-Weak|Allow-Downgrade-To-Insecure):\s*yes", source),
-            "expected authenticated Debian snapshot and Docker package sources")
+    source = (folder / "apt.sources").read_text(encoding="ascii")
+    verify_apt_sources(source, pins)
     verify_apt_debs(folder, pins["apt_packages"], workload_cli)
     verify_database_seed(folder / "postgres.tar", (folder / "postgres.index.json").read_bytes(),
                          (folder / "postgres.arm64.json").read_bytes(), pins["images"]["postgres"])
@@ -177,31 +552,54 @@ def verify_database_seed(path, index, child, pins):
     verify_oci(index, child, pins)
     manifest = json.loads(child)
     config = manifest["config"]
-    checked(0 < config["size"] <= 1024**2 and 0 < len(manifest["layers"]) <= 32, "unsupported database image shape")
+    checked(type(config["size"]) is int and 0 < config["size"] <= 1024**2 and 0 < len(manifest["layers"]) <= 32,
+            "unsupported database image shape")
     expected = {"blobs/sha256/" + pins["index"][7:]: len(index), "blobs/sha256/" + pins["arm64"][7:]: len(child)}
     for item in (config, *manifest["layers"]):
         checked(re.fullmatch(DIGEST, item["digest"]) and type(item["size"]) is int and 0 < item["size"] <= GIB,
                 "invalid database image descriptor")
-        expected["blobs/sha256/" + item["digest"][7:]] = item["size"]
-    with tarfile.open(path, "r:") as archive:
+        blob_name = "blobs/sha256/" + item["digest"][7:]
+        checked(blob_name not in expected or expected[blob_name] == item["size"],
+                "conflicting database image descriptor size")
+        expected[blob_name] = item["size"]
+    with tarfile.open(path, "r:", tarinfo=_StrictTarInfo) as archive:
+        checked(not archive.pax_headers, "unexpected global PAX tar header")
         members = archive.getmembers()
-        files = {member.name for member in members if member.isfile()}
-        checked(files == {*expected, "oci-layout", "index.json"} and len(members) == len(files) + 2 and
-                all(member.isfile() or member.isdir() and member.name in {"blobs", "blobs/sha256"} for member in members),
+        checked(not archive.pax_headers, "unexpected global PAX tar header")
+        by_name = {}
+        dirs = set()
+        files = set()
+        for member in members:
+            checked(member.name not in by_name, "duplicate database OCI archive member")
+            by_name[member.name] = member
+            if member.isfile():
+                files.add(member.name)
+            elif member.isdir():
+                dirs.add(member.name)
+            else:
+                raise ValueError("unexpected database OCI archive layout")
+        checked(dirs == {"blobs", "blobs/sha256"} and files == {*expected, "oci-layout", "index.json"},
                 "unexpected database OCI archive layout")
-        layout = json.loads(tar_member(archive, "oci-layout", 1024))
-        outer = json.loads(tar_member(archive, "index.json", 8192))
+
+        def read_entry(name, maximum):
+            member = by_name[name]
+            checked(member.isfile() and 0 < member.size <= maximum, "expected one bounded regular archive member")
+            with archive.extractfile(member) as reader:
+                return reader.read()
+
+        layout = json.loads(read_entry("oci-layout", 1024))
+        outer = json.loads(read_entry("index.json", 8192))
         tag = "docker.io/" + DATABASE
         checked(layout == {"imageLayoutVersion": "1.0.0"} and outer == {"schemaVersion": 2, "manifests": [{
             "digest": pins["index"], "size": len(index), "mediaType": json.loads(index)["mediaType"],
             "annotations": {"org.opencontainers.image.ref.name": tag, "io.containerd.image.name": tag}}]},
             "database seed does not name the original tagged index")
         for name, size in expected.items():
-            member = archive.getmember(name)
+            member = by_name[name]
             with archive.extractfile(member) as reader:
                 checked(member.size == size and hashlib.file_digest(reader, "sha256").hexdigest() == name.rsplit("/", 1)[1],
                         "database seed blob differs from the approved descriptor")
-        metadata = json.loads(tar_member(archive, "blobs/sha256/" + pins["id"][7:], 1024**2))
+        metadata = json.loads(read_entry("blobs/sha256/" + pins["id"][7:], 1024**2))
         checked((metadata["os"], metadata["architecture"]) == ("linux", "arm64"), "database config is not Linux ARM64")
 
 
@@ -209,8 +607,10 @@ def verify_apt_debs(folder, packages, workload_cli=None):
     records = json.loads((folder / "apt-packages.json").read_bytes())
     checked(set_keys(records, packages), "expected the signed package records")
     remaining = {name + ".deb": name for name in packages}
-    with tarfile.open(folder / "apt-debs.tar.gz", "r|gz") as archive:
+    with tarfile.open(folder / "apt-debs.tar.gz", "r|gz", tarinfo=_StrictTarInfo) as archive:
+        checked(not archive.pax_headers, "unexpected global PAX tar header")
         for member in archive:
+            checked(not archive.pax_headers, "unexpected global PAX tar header")
             checked(member.name in remaining and member.isfile() and 0 < member.size <= GIB,
                     "unexpected signed package archive member")
             name = remaining.pop(member.name)
@@ -225,13 +625,16 @@ def verify_apt_debs(folder, packages, workload_cli=None):
                 else:
                     actual = hashlib.file_digest(file, "sha256").hexdigest()
                 checked(actual == record["sha256"], "signed package payload digest differs")
+        checked(not archive.pax_headers, "unexpected global PAX tar header")
     checked(not remaining, "signed package archive is incomplete")
 
 
 def verify_payload(file, kind):
     names, links = set(), set()
-    with tarfile.open(file, "r|gz") as archive:
+    with tarfile.open(file, "r|gz", tarinfo=_StrictTarInfo) as archive:
+        checked(not archive.pax_headers, "unexpected global PAX tar header")
         for member in archive:
+            checked(not archive.pax_headers, "unexpected global PAX tar header")
             path = PurePosixPath(member.name)
             if not path.parts and member.isdir():
                 continue
@@ -252,6 +655,7 @@ def verify_payload(file, kind):
                 checked(len(path.parts) == 1 and path.suffix == ".whl" and member.isfile(), "expected loose wheel files")
             checked(member.isdir() or member.isfile() or path in links, "unsupported staged archive member type")
             names.add(path)
+        checked(not archive.pax_headers, "unexpected global PAX tar header")
     checked(names and not any(any(parent in links for parent in path.parents) for path in names),
             "staged archive writes through a symlink or is empty")
 
@@ -262,28 +666,55 @@ def canonical_package(name):
 
 def verify_ci_lock(direct, lock):
     def requirements(contents):
-        joined = contents.decode().replace("\\\n", " ")
-        return [line.split("#", 1)[0].strip() for line in joined.splitlines() if line.split("#", 1)[0].strip()]
-
-    def pinned(line):
-        match = re.fullmatch(r"([a-zA-Z0-9_.-]+)(?:\[[a-zA-Z0-9_,.-]+\])?==([^\s;]+)(.*)", line)
-        checked(match, "expected exact CI dependency versions")
-        return canonical_package(match[1]), match[2], match[3].strip()
+        text = contents.decode("utf-8").replace("\r\n", "\n")
+        checked(not any(ch in text for ch in ("\r", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029")),
+                "unexpected line separator in CI dependency input")
+        logical = []
+        current = []
+        for raw_line in text.split("\n"):
+            if raw_line.lstrip().startswith("#"):
+                # Real pip never continues a comment across '\' and ends any active continuation.
+                if current:
+                    logical.append("".join(current))
+                    current = []
+                continue
+            if raw_line.endswith("\\"):
+                checked(not raw_line.endswith("\\\\"), "ambiguous backslash continuation in CI dependency input")
+                checked(not re.search(r"(?:^|\s+)#", raw_line), "inline comment cannot continue across backslash")
+                current.append(raw_line[:-1])
+                continue
+            current.append(raw_line)
+            logical.append("".join(current))
+            current = []
+        checked(not current, "dangling backslash continuation in CI dependency input")
+        result = []
+        for line in logical:
+            cleaned = re.sub(r"(?:^|[ \t]+)#.*$", "", line).strip(" \t")
+            if not cleaned:
+                continue
+            checked(cleaned.isascii() and "$" not in cleaned,
+                    "non-ASCII or environment variable syntax is forbidden in CI dependency input")
+            result.append(cleaned)
+        return result
 
     allowed_options = {"--require-hashes", "--only-binary=:all:"}
 
     def read(contents):
         entries, options = {}, set()
         for line in requirements(contents):
-            if line.startswith("--"):
-                checked(line in allowed_options and line not in options, "unexpected CI lock option")
-                options.add(line)
+            words = re.split(r"[ \t]+", line)
+            if words[0].startswith("-"):
+                checked(len(words) == 1 and words[0] in allowed_options and words[0] not in options,
+                        "unexpected CI lock option")
+                options.add(words[0])
                 continue
-            name, version, raw = pinned(line)
+            match = CI_PIN.fullmatch(words[0])
+            checked(match, "expected exact CI dependency versions")
+            name, version = canonical_package(match[1]), match[2]
             checked(name not in entries, "duplicate CI dependency")
-            checked(not raw or re.fullmatch(rf"--hash=sha256:{SHA}(?:\s+--hash=sha256:{SHA})*", raw),
+            checked(all(CI_HASH.fullmatch(word) for word in words[1:]),
                     "expected one version and wheel hashes for every locked CI dependency")
-            entries[name] = (version, frozenset(raw.split()))
+            entries[name] = (version, frozenset(words[1:]))
         checked(entries, "CI dependency input is empty")
         return entries, options
 
@@ -366,16 +797,20 @@ def run(*args, **kwargs):
 
 
 def populate_ext4(archive_path, disk, execute, *options):
-    # libarchive may normalize a PAX name or link target while converting from UTF-8.
-    # Require the producer's per-member binary marker before importing those bytes.
-    with tarfile.open(archive_path, "r:") as archive:
+    # libarchive may normalize a PAX or USTAR/GNU name or link target while converting from UTF-8.
+    # Require the producer's per-member binary marker before importing any non-ASCII bytes.
+    with tarfile.open(archive_path, "r:", tarinfo=_GuestTarInfo) as archive:
+        checked(not archive.pax_headers, "global PAX headers are forbidden in guest archives")
         for member in archive:
+            checked(not archive.pax_headers, "global PAX headers are forbidden in guest archives")
             checked(member.isreg() or member.isdir() or member.islnk() or member.issym() or member.isdev(),
                     "unsupported guest archive member type")
             headers = member.pax_headers
-            if any(not headers.get(key, "").isascii() for key in ("path", "linkpath", "GNU.sparse.name")):
+            if (not member.name.isascii() or not member.linkname.isascii() or
+                    any(not headers.get(key, "").isascii() for key in ("path", "linkpath", "GNU.sparse.name"))):
                 checked(headers.get("hdrcharset") == "BINARY" and "hdrcharset" not in archive.pax_headers,
                         "non-ASCII guest path or link target lacks a per-member binary PAX header")
+        checked(not archive.pax_headers, "global PAX headers are forbidden in guest archives")
         # The pinned GNU tar and Python preflight writer terminate with two zero blocks, then
         # pad to a 20-block record. Read one extra block to detect an overlong tail in bounded I/O.
         archive.fileobj.seek(archive.offset)
@@ -449,10 +884,12 @@ def build_root(kind, stage, inputs, output, pins, execute):
 def add_workload_mount_target(layer):
     # mmdebstrap cleans /run after customization. Add the empty bind target to
     # the finished tar, before hashing the layer, without retaining runtime state.
-    with tarfile.open(layer, "a:") as archive:
+    with tarfile.open(layer, "a:", tarinfo=_StrictTarInfo) as archive:
+        checked(not archive.pax_headers, "unexpected global PAX tar header")
         seen = set()
         error = "expected clean workload directories for the private-socket mount target"
         for member in archive.getmembers():
+            checked(not archive.pax_headers, "unexpected global PAX tar header")
             path = PurePosixPath(member.name)
             checked(not path.is_absolute() and ".." not in path.parts, error)
             name = path.as_posix()
@@ -509,15 +946,39 @@ def kernel_image(contents):
 
 
 def verify_root_transfer_removed(archive):
-    checked(not any(PurePosixPath(member.name).is_relative_to("var/tmp/libration-transfer")
-                    for member in archive.getmembers()), "image retains the temporary transfer directory")
+    checked(not archive.pax_headers, "unexpected global PAX tar header")
+    for member in archive.getmembers():
+        raw = member.name
+        normalized = posixpath.normpath("/" + raw.lstrip("/")).lstrip("/")
+        checked(not PurePosixPath(normalized).is_relative_to("var/tmp/libration-transfer"),
+                "image retains the temporary transfer directory")
+        path = PurePosixPath(raw)
+        checked(not path.is_absolute() and ".." not in path.parts,
+                "image archive contains unsafe absolute or traversal path")
+        if member.islnk():
+            link_raw = member.linkname
+            link_norm = posixpath.normpath("/" + link_raw.lstrip("/")).lstrip("/")
+            checked(not PurePosixPath(link_norm).is_relative_to("var/tmp/libration-transfer"),
+                    "image retains the temporary transfer directory")
+            link_path = PurePosixPath(link_raw)
+            checked(not link_path.is_absolute() and ".." not in link_path.parts,
+                    "image archive contains unsafe hardlink target")
+        elif member.issym():
+            if member.linkname.startswith("/"):
+                sym_norm = posixpath.normpath("/" + member.linkname.lstrip("/")).lstrip("/")
+            else:
+                parent = PurePosixPath(normalized).parent.as_posix()
+                joined = member.linkname if parent == "." else posixpath.join(parent, member.linkname)
+                sym_norm = posixpath.normpath("/" + joined.lstrip("/")).lstrip("/")
+            checked(not PurePosixPath(sym_norm).is_relative_to("var/tmp/libration-transfer"),
+                    "image retains the temporary transfer directory")
 
 
 def artifact(stage, inputs, output, pins, dependencies, lock, execute):
     workload = stage / "workload.tar"
     guest = stage / "guest.tar"
     build_root("workload", stage, inputs, workload, pins, execute)
-    with tarfile.open(workload) as archive:
+    with tarfile.open(workload, tarinfo=_StrictTarInfo) as archive:
         verify_root_transfer_removed(archive)
         workload_versions = json.loads(tar_member(archive, "opt/libration/build-evidence.json", 1024 * 1024))
     (stage / "seed").mkdir()
@@ -530,7 +991,7 @@ def artifact(stage, inputs, output, pins, dependencies, lock, execute):
                                              "database_image": pins["images"]["postgres"]["id"]})
     build_root("guest", stage, inputs, guest, pins, execute)
     release = pins["kernel_release"]
-    with tarfile.open(guest) as archive:
+    with tarfile.open(guest, tarinfo=_GuestTarInfo) as archive:
         verify_root_transfer_removed(archive)
         kernel = kernel_image(tar_member(archive, "boot/vmlinuz-" + release, 256 * 1024**2))
         initrd = tar_member(archive, "boot/libration-initrd.img", 256 * 1024**2)

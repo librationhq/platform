@@ -4,7 +4,25 @@ import ast
 
 
 SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)
-NAMED_BINDINGS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.ExceptHandler, ast.MatchAs, ast.MatchStar)
+NAMED_BINDINGS = tuple(
+    getattr(ast, attr)
+    for attr in ("FunctionDef", "AsyncFunctionDef", "ClassDef", "ExceptHandler", "MatchAs", "MatchStar")
+    if hasattr(ast, attr)
+)
+MATCH_MAPPING = (ast.MatchMapping,) if hasattr(ast, "MatchMapping") else ()
+FORBIDDEN_NAMES = frozenset({
+    "globals", "locals", "vars", "exec", "eval", "setattr", "delattr", "getattr",
+    "compile", "__import__", "builtins", "__builtins__",
+})
+FORBIDDEN_IMPORTS = frozenset({
+    "builtins", "importlib", "inspect", "ctypes",
+    "operator", "gc", "types", "runpy", "pkgutil", "code", "pdb", "bdb", "traceback",
+})
+FORBIDDEN_ATTRS = frozenset({
+    "modules", "__dict__", "__setattr__", "__delattr__", "__globals__",
+    "__builtins__", "__subclasses__", "__loader__", "__spec__", "f_locals",
+})
+FORBIDDEN_IMPORT_SYMBOLS = FORBIDDEN_NAMES | FORBIDDEN_ATTRS
 
 
 def module_nodes(node):
@@ -22,16 +40,56 @@ def binds(node, name):
         return node.id == name and isinstance(node.ctx, (ast.Store, ast.Del))
     if isinstance(node, ast.alias):
         return node.name == "*" or (node.asname or node.name.split(".")[0]) == name
-    if isinstance(node, ast.MatchMapping):
+    if MATCH_MAPPING and isinstance(node, MATCH_MAPPING):
         return node.rest == name
     return isinstance(node, NAMED_BINDINGS) and node.name == name
+
+
+def module_bindings(tree, name):
+    bindings = [node for node in module_nodes(tree) if binds(node, name)]
+    has_global = any(isinstance(node, ast.Global) and name in node.names for node in ast.walk(tree))
+    return bindings, has_global
+
+
+def reject_dynamic_bindings(tree):
+    parent = {}
+    for node in ast.walk(tree):
+        for child in ast.iter_child_nodes(node):
+            parent[child] = node
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and node.id in FORBIDDEN_NAMES:
+            raise ValueError("dynamic namespace mutation or evaluation is forbidden")
+        if isinstance(node, ast.alias) and node.name.split(".")[0] in FORBIDDEN_IMPORTS:
+            raise ValueError("dynamic namespace import is forbidden")
+        if isinstance(node, ast.ImportFrom):
+            if node.module and node.module.split(".")[0] in FORBIDDEN_IMPORTS:
+                raise ValueError("dynamic namespace import is forbidden")
+            if any(alias.name in FORBIDDEN_IMPORT_SYMBOLS for alias in node.names):
+                raise ValueError("dynamic namespace symbol import is forbidden")
+        if isinstance(node, ast.Attribute):
+            if node.attr in FORBIDDEN_ATTRS:
+                raise ValueError("dynamic namespace attribute access is forbidden")
+            if node.attr == "f_globals":
+                attr_parent = parent.get(node)
+                call_parent = parent.get(attr_parent)
+                allowed_read = (
+                    isinstance(attr_parent, ast.Attribute) and attr_parent.attr == "get" and
+                    isinstance(call_parent, ast.Call) and call_parent.func is attr_parent and
+                    not call_parent.keywords and len(call_parent.args) == 1 and
+                    isinstance(call_parent.args[0], ast.Constant) and call_parent.args[0].value == "__name__"
+                )
+                if not allowed_read:
+                    raise ValueError("dynamic frame globals access is forbidden")
 
 
 def image_assignment(contents, name="IMAGE"):
     """Read one direct binding, allowing ordinary names local to functions and classes."""
     tree = ast.parse(contents)
-    bindings = [node for node in module_nodes(tree) if binds(node, name)]
-    globals_ = any(isinstance(node, ast.Global) and name in node.names for node in ast.walk(tree))
+    reject_dynamic_bindings(tree)
+    if any(isinstance(node, ast.Attribute) and node.attr == name and isinstance(node.ctx, (ast.Store, ast.Del))
+           for node in ast.walk(tree)):
+        raise ValueError(f"dynamic attribute mutation of {name} is forbidden")
+    bindings, globals_ = module_bindings(tree, name)
     message = f"expected one module-level {name} assignment"
     if len(bindings) != 1 or globals_:
         raise ValueError(message)

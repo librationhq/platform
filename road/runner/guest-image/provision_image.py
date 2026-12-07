@@ -18,7 +18,7 @@ from urllib.parse import urlsplit
 
 import recipe
 from artifact_metadata import REPOSITORY, WORKFLOW
-from database_image import database_ref, image_assignment
+from database_image import database_ref, image_assignment, module_bindings
 from recipe import GIT_ENV, checked, digest, git, sha, write_json
 
 
@@ -113,9 +113,66 @@ def oracle_ref(contents, shared):
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         return node.value
     call = ast.parse('test_database_image(ROOT.parent)', mode='eval').body
-    checked(ast.dump(node) == ast.dump(call) and any(isinstance(stmt, ast.ImportFrom) and stmt.module == 'road.suite' and
-            any(item.name == 'image' and item.asname == 'test_database_image' for item in stmt.names) for stmt in tree.body),
+    checked(ast.dump(node) == ast.dump(call),
             'expected the oracle to use the shared database reference reader')
+    assign_index = next(
+        i for i, stmt in enumerate(tree.body)
+        if (isinstance(stmt, ast.Assign) and stmt.value is node) or
+           (isinstance(stmt, ast.AnnAssign) and stmt.value is node)
+    )
+    helper_bindings, helper_global = module_bindings(tree, 'test_database_image')
+    checked(len(helper_bindings) == 1 and not helper_global,
+            'expected one unshadowed shared database reference reader import')
+    alias, = helper_bindings
+    import_index = next(
+        (i for i, stmt in enumerate(tree.body)
+         if isinstance(stmt, ast.ImportFrom) and stmt.level == 0 and stmt.module == 'road.suite' and
+         alias in stmt.names and alias.name == 'image' and alias.asname == 'test_database_image'),
+        None,
+    )
+    checked(import_index is not None and import_index < assign_index,
+            'expected the oracle to use the shared database reference reader')
+    root_bindings, root_global = module_bindings(tree, 'ROOT')
+    checked(not root_global and len(root_bindings) <= 1, 'unexpected ROOT rebinding in oracle')
+    if root_bindings:
+        checked(module_bindings(tree, '__file__') == ([], False), 'unexpected __file__ rebinding in oracle')
+        root_target, = root_bindings
+        qualified_root = ast.dump(ast.parse('pathlib.Path(__file__).resolve().parent', mode='eval').body)
+        direct_root = ast.dump(ast.parse('Path(__file__).resolve().parent', mode='eval').body)
+        root_match = next(
+            ((i, ast.dump(stmt.value)) for i, stmt in enumerate(tree.body)
+             if ((isinstance(stmt, ast.Assign) and stmt.targets == [root_target]) or
+                 (isinstance(stmt, ast.AnnAssign) and stmt.target is root_target and stmt.value is not None))
+             and ast.dump(stmt.value) in {qualified_root, direct_root}),
+            None,
+        )
+        checked(root_match is not None and root_match[0] < assign_index,
+                'expected ROOT to be bound to the oracle file parent before IMAGE')
+        root_index, root_expr = root_match
+        if root_expr == qualified_root:
+            mod_bindings, mod_global = module_bindings(tree, 'pathlib')
+            checked(len(mod_bindings) == 1 and not mod_global, 'unexpected pathlib rebinding in oracle')
+            mod_alias, = mod_bindings
+            mod_index = next(
+                (i for i, stmt in enumerate(tree.body)
+                 if isinstance(stmt, ast.Import) and mod_alias in stmt.names and
+                 mod_alias.name == 'pathlib' and mod_alias.asname is None),
+                None,
+            )
+            checked(mod_index is not None and mod_index < root_index,
+                    'expected unshadowed import pathlib before ROOT')
+        else:
+            path_bindings, path_global = module_bindings(tree, 'Path')
+            checked(len(path_bindings) == 1 and not path_global, 'unexpected Path rebinding in oracle')
+            path_alias, = path_bindings
+            path_index = next(
+                (i for i, stmt in enumerate(tree.body)
+                 if isinstance(stmt, ast.ImportFrom) and stmt.level == 0 and stmt.module == 'pathlib' and
+                 path_alias in stmt.names and path_alias.name == 'Path' and path_alias.asname is None),
+                None,
+            )
+            checked(path_index is not None and path_index < root_index,
+                    'expected unshadowed from pathlib import Path before ROOT')
     return shared
 
 

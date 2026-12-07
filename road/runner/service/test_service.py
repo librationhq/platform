@@ -72,7 +72,7 @@ class ServiceTests(unittest.TestCase):
     def upstream_settings():
         return {
             "agentId": 123, "agentName": "platform-mac-01", "poolId": 45, "poolName": "platform-isolated",
-            "disableUpdate": True, "serverUrl": "https://fictional.example.edu/",
+            "disableUpdate": True, "serverUrl": "https://pipelines.actions.githubusercontent.com/fictional-slot/",
             "gitHubUrl": "https://github.com/librationhq", "workFolder": "_work", "isHostedServer": True,
             "useRunnerAdminFlow": True,
         }
@@ -220,6 +220,211 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(inventory["bin"], ["directory"])
         self.assertEqual(inventory["bin/Runner.Listener"], ["file", hashlib.sha256(data).hexdigest()])
         self.assertEqual(set(self.folder.iterdir()), before)
+
+    def test_symlink_into_writable_private_dir_or_registration_is_refused(self):
+        # 1. runner-service.pl refuses symlinks resolving to _work, _work/..., _tmp, _diag, or registration records.
+        (self.app / "_work/payload").write_bytes(b"writable payload")
+        for target in ("../_work", "../_work/payload", "../_work/future-file", "../_tmp", "../_diag"):
+            with self.subTest(target=target):
+                link = self.app / "bin/relative.link"
+                link.unlink()
+                link.symlink_to(target)
+                manifest = json.loads(self.manifest.read_bytes())
+                manifest["app"]["bin/relative.link"] = ["symlink", target]
+                self.manifest.write_bytes(json.dumps(manifest).encode())
+                result = self.check()
+                self.assertEqual(result.returncode, 78, result.stdout)
+                self.assertIn("unsafe installed symlink", result.stderr)
+
+        # 2. service/prepare.py archive_inventory also refuses archive symlinks into _work or reserved paths,
+        # including intermediate traversal (`../_work/../bin/Runner.Listener`) or traversal through a symlink.
+        for target in ("../_work", "../_work/payload", "../_work/../bin/Runner.Listener",
+                       "../_tmp", "../.runner", "alias/../Runner.Listener"):
+            with self.subTest(archive_target=target):
+                stream = io.BytesIO()
+                with tarfile.open(fileobj=stream, mode="w:gz") as archive:
+                    for name in ("config.sh", "bin/Runner.Listener", "bin/Runner.Worker",
+                                 "bin/RunnerService.js", "externals/node24/bin/node"):
+                        item = tarfile.TarInfo(name)
+                        item.size = 1
+                        archive.addfile(item, io.BytesIO(b"x"))
+                    alias = tarfile.TarInfo("bin/alias")
+                    alias.type, alias.linkname = tarfile.SYMTYPE, "."
+                    archive.addfile(alias)
+                    sym = tarfile.TarInfo("bin/leak")
+                    sym.type = tarfile.SYMTYPE
+                    sym.linkname = target
+                    archive.addfile(sym)
+                stream.seek(0)
+                with self.assertRaisesRegex(ValueError, "unsafe runner archive symlink"):
+                    archive_inventory(stream)
+
+        # Non-ASCII or DEL archive member path is refused.
+        for bad_name in ("bin/caf\u00e9", "bin/bad\x7fname"):
+            with self.subTest(bad_name=bad_name):
+                stream = io.BytesIO()
+                with tarfile.open(fileobj=stream, mode="w:gz") as archive:
+                    item = tarfile.TarInfo(bad_name)
+                    item.size = 1
+                    archive.addfile(item, io.BytesIO(b"x"))
+                stream.seek(0)
+                with self.assertRaisesRegex(ValueError, "unexpected runner archive path"):
+                    archive_inventory(stream)
+
+    def test_registered_guard_validates_broker_server_urls(self):
+        # Valid serverUrlV2 alongside serverUrl is accepted.
+        valid_v2 = {**self.upstream_settings(), "serverUrlV2": "https://broker.actions.githubusercontent.com/"}
+        result = self.check_registered(json.dumps(valid_v2).encode())
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+        bad_urls = (
+            "https://fictional.example.edu/",
+            "http://pipelines.actions.githubusercontent.com/fictional-slot/",
+            "https://pipelines.actions.githubusercontent.com.example.edu/",
+            "https://user@pipelines.actions.githubusercontent.com/",
+            "https://pipelines.actions.githubusercontent.com:8443/",
+            "https://pipelines.actions.githubusercontent.com/?x=1",
+            "",
+            None,
+        )
+        for field in ("serverUrl", "serverUrlV2"):
+            for url in bad_urls:
+                with self.subTest(field=field, url=url):
+                    settings = {**self.upstream_settings(), field: url}
+                    result = self.check_registered(json.dumps(settings).encode())
+                    self.assertEqual(result.returncode, 78, result.stdout)
+                    self.assertIn("registered settings differ from the approved slot", result.stderr)
+
+        # Missing both serverUrl and serverUrlV2 must be refused.
+        missing = {k: v for k, v in self.upstream_settings().items() if k != "serverUrl"}
+        result = self.check_registered(json.dumps(missing).encode())
+        self.assertEqual(result.returncode, 78, result.stdout)
+        self.assertIn("registered settings differ from the approved slot", result.stderr)
+
+    def test_archive_inventory_rejects_pax_global_and_malformed_extended_headers(self):
+        import gzip
+
+        def pax_record(headers):
+            out = b""
+            for k, v in headers.items():
+                body = f"{k}={v}\n".encode("utf-8")
+                n = len(body) + 2
+                while len(f"{n} ".encode("ascii") + body) != n:
+                    n = len(f"{n} ".encode("ascii") + body)
+                out += f"{n} ".encode("ascii") + body
+            return out
+
+        def pad(data):
+            rem = len(data) % tarfile.BLOCKSIZE
+            return data + (b"\0" * (tarfile.BLOCKSIZE - rem) if rem else b"")
+
+        for label, htype, headers, raw_name in (
+            ("global_path", tarfile.XGLTYPE, {"path": "config.sh"}, ".runner"),
+            ("global_empty", tarfile.XGLTYPE, {}, "config.sh"),
+            ("solaris_x", tarfile.SOLARIS_XHDTYPE, {"path": "config.sh"}, ".runner"),
+            ("empty_x_path", tarfile.XHDTYPE, {"path": ""}, "config.sh"),
+        ):
+            with self.subTest(case=label):
+                buf = io.BytesIO()
+                pb = pax_record(headers)
+                hdr = tarfile.TarInfo("pax_header")
+                hdr.type = htype
+                hdr.size = len(pb)
+                buf.write(hdr.tobuf(tarfile.USTAR_FORMAT))
+                if pb:
+                    buf.write(pad(pb))
+                m = tarfile.TarInfo(raw_name)
+                m.size = 1
+                buf.write(m.tobuf(tarfile.USTAR_FORMAT))
+                buf.write(pad(b"x"))
+                buf.write(b"\0" * (2 * tarfile.BLOCKSIZE))
+                stream = io.BytesIO(gzip.compress(buf.getvalue()))
+                with self.assertRaises(ValueError):
+                    archive_inventory(stream)
+
+        # [P0-A] PAX directory with trailing slash in PAX path= passes cleanly (plus live bsdtar when present).
+        long_dir_rel = ("segment_" + "a" * 55) + "/" + ("segment_" + "b" * 55)
+        buf = io.BytesIO()
+        for rel in ("config.sh", "bin/Runner.Listener", "bin/Runner.Worker",
+                    "bin/RunnerService.js", "externals/node24/bin/node"):
+            item = tarfile.TarInfo(rel)
+            item.size = 1
+            buf.write(item.tobuf(tarfile.USTAR_FORMAT))
+            buf.write(pad(b"x"))
+        pb_dir = pax_record({"path": long_dir_rel + "/"})
+        dh = tarfile.TarInfo("pax_dir")
+        dh.type = tarfile.XHDTYPE
+        dh.size = len(pb_dir)
+        buf.write(dh.tobuf(tarfile.USTAR_FORMAT))
+        buf.write(pad(pb_dir))
+        dm = tarfile.TarInfo("truncated_dir")
+        dm.type = tarfile.DIRTYPE
+        buf.write(dm.tobuf(tarfile.USTAR_FORMAT))
+        buf.write(b"\0" * (2 * tarfile.BLOCKSIZE))
+        inv = archive_inventory(io.BytesIO(gzip.compress(buf.getvalue())))
+        self.assertEqual(inv[long_dir_rel], ["directory"])
+
+        if Path("/usr/bin/bsdtar").is_file():
+            src = self.folder / "pax-runner-src"
+            for rel in ("config.sh", "bin/Runner.Listener", "bin/Runner.Worker",
+                        "bin/RunnerService.js", "externals/node24/bin/node"):
+                p = src / rel
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_bytes(b"ok\n")
+            long_dir = src / ("segment_" + "a" * 55) / ("segment_" + "b" * 55)
+            long_dir.mkdir(parents=True)
+            (long_dir / "data.txt").write_bytes(b"ok\n")
+            pax_gz = self.folder / "runner-pax-long.tar.gz"
+            subprocess.run(
+                ["/usr/bin/bsdtar", "-czf", str(pax_gz), "--format", "pax", "--no-mac-metadata", "--no-xattrs",
+                 "-C", str(src), "."],
+                env={"COPYFILE_DISABLE": "1", "LC_ALL": "C"},
+                check=True,
+            )
+            with pax_gz.open("rb") as fh:
+                inv = archive_inventory(fh)
+            self.assertIn(long_dir_rel + "/data.txt", inv)
+
+        # [P0-B] PAX x padding overread and duplicate key are refused.
+        rec = pax_record({"path": "config.sh"})
+        for label, payload, pad_byte in (
+            ("pax_nonzero_pad", rec, b"X"),
+            ("pax_dup_key", rec + rec, b"\0"),
+        ):
+            with self.subTest(case=label):
+                buf = io.BytesIO()
+                hdr = tarfile.TarInfo("pax_x")
+                hdr.type = tarfile.XHDTYPE
+                hdr.size = len(payload)
+                buf.write(hdr.tobuf(tarfile.USTAR_FORMAT))
+                block_len = ((hdr.size + tarfile.BLOCKSIZE - 1) // tarfile.BLOCKSIZE) * tarfile.BLOCKSIZE
+                buf.write((payload + pad_byte * (block_len - len(payload)))[:block_len])
+                m = tarfile.TarInfo("config.sh")
+                m.size = 0
+                buf.write(m.tobuf(tarfile.USTAR_FORMAT))
+                buf.write(b"\0" * (2 * tarfile.BLOCKSIZE))
+                with self.assertRaises(ValueError):
+                    archive_inventory(io.BytesIO(gzip.compress(buf.getvalue())))
+
+        # [P0-C] GNU L non-zero padding and embedded NUL are refused.
+        for label, payload, size_override, pad_tail in (
+            ("gnu_nonzero_pad", b"bin/tool", 8, b"/../../evil\x00"),
+            ("gnu_embedded_nul", b"bin/tool\x00evil\x00", 14, b""),
+        ):
+            with self.subTest(case=label):
+                buf = io.BytesIO()
+                hdr = tarfile.TarInfo("././@LongLink")
+                hdr.type = tarfile.GNUTYPE_LONGNAME
+                hdr.size = size_override
+                buf.write(hdr.tobuf(tarfile.USTAR_FORMAT))
+                block_len = ((size_override + tarfile.BLOCKSIZE - 1) // tarfile.BLOCKSIZE) * tarfile.BLOCKSIZE
+                buf.write((payload + pad_tail).ljust(block_len, b"\0")[:block_len])
+                m = tarfile.TarInfo("ustar_ignored")
+                m.size = 0
+                buf.write(m.tobuf(tarfile.USTAR_FORMAT))
+                buf.write(b"\0" * (2 * tarfile.BLOCKSIZE))
+                with self.assertRaises(ValueError):
+                    archive_inventory(io.BytesIO(gzip.compress(buf.getvalue())))
 
 
 if __name__ == "__main__":
