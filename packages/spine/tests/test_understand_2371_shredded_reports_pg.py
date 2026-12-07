@@ -575,7 +575,7 @@ class ShreddedReportsUnderstandLivePg(unittest.TestCase):
             emergency_like=False,
             person_implicating=False,
         )
-        u4_claim = C.U4Severity(
+        u4_claim = C.U4Urgency(
             rationale="U4 paraphrase racing shred_envelope on two-row slice",
             confidence=0.87,
             urgency="elevated",
