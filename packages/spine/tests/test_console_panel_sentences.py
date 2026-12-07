@@ -799,18 +799,23 @@ def design_row(tag: str) -> str:
 # now enters the scan WHOLE, beside `Escalations.tsx`, `Quarantine.tsx` and
 # the `ConsoleShell.tsx` exception named in the module docstring.
 
-# Real TypeScript/JSX-aware comment stripper powered by the installed
-# `web/node_modules/typescript` compiler API (`ts.createSourceFile(..., TSX)`):
-# strips `//` and `/* ... */` ONLY in JavaScript/TypeScript code trivia, inside
-# JSX tags, and inside comment-only `{/* ... */}` JSX expression containers,
-# preserving exact length and line numbers. Literal `//` and `/* ... */` inside
-# JSX text nodes, string literals, template literals, and regex literals remain
-# intact. Served over one persistent Node worker to avoid per-call startup cost.
+# Real TypeScript/JSX-aware comment stripper and AST-exact candidate extractor
+# powered by the installed `web/node_modules/typescript` compiler API
+# (`ts.createSourceFile(..., TSX)`):
+# - `strip`: strips `//` and `/* ... */` ONLY in JS/TS code trivia, inside JSX
+#   tags, and inside comment-only `{/* ... */}` JSX expression containers,
+#   preserving exact length and line numbers while leaving literal `//` and
+#   `/* ... */` inside JSX text, strings, templates, and regexes intact.
+# - `extract`: extracts human-readable candidate spans directly from the TS AST
+#   (JSX text/expression regions partitioned strictly at AST JSX tag boundaries,
+#   `new Error(...)`, `*setRefused(...)`, `*aria-label=...`, `said=...`, and
+#   `tier=...`) so regex/comment-stripping impedance mismatches cannot occur.
+# Served over one persistent Node worker to avoid per-call startup cost.
 _TSX_WORKER_SCRIPT = r"""
 const readline = require('node:readline');
 const ts = require('typescript');
 
-function stripTsxComments(src, withMask) {
+function parseAndStripTsxComments(src) {
   let sf = ts.createSourceFile('input.tsx', src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   let offset = 0;
   let text = src;
@@ -824,7 +829,6 @@ function stripTsxComments(src, withMask) {
     }
   }
   const ranges = [];
-  const jsxTextRanges = [];
   function scanTriviaComments(start, end) {
     if (end <= start) return false;
     const slice = text.slice(start, end);
@@ -842,10 +846,7 @@ function stripTsxComments(src, withMask) {
     return found;
   }
   function walk(node) {
-    if (node.kind === ts.SyntaxKind.JsxText) {
-      if (withMask) jsxTextRanges.push([node.pos, node.end]);
-      return;
-    }
+    if (node.kind === ts.SyntaxKind.JsxText) return;
     if (node.kind === ts.SyntaxKind.JsxExpression && !node.expression) {
       let hasComment = false;
       for (const child of node.getChildren(sf)) {
@@ -868,8 +869,8 @@ function stripTsxComments(src, withMask) {
     for (const child of children) walk(child);
   }
   walk(sf);
-  if (ranges.length === 0 && (!withMask || jsxTextRanges.length === 0)) {
-    return withMask ? [src, src] : src;
+  if (ranges.length === 0) {
+    return { sf, offset, out: src };
   }
   const clipped = [];
   for (const [a, b] of ranges) {
@@ -886,76 +887,346 @@ function stripTsxComments(src, withMask) {
       merged.push([lo, hi]);
     }
   }
-  if (!withMask) {
-    let out = '';
-    let cur = 0;
-    for (const [lo, hi] of merged) {
-      out += src.slice(cur, lo);
-      out += src.slice(lo, hi).replace(/[^\r\n]/gu, ' ');
-      cur = hi;
-    }
-    out += src.slice(cur);
-    return out;
-  }
-  const events = merged.map(([lo, hi]) => [lo, hi, 0]);
-  for (const [a, b] of jsxTextRanges) {
-    const lo = Math.max(0, a - offset);
-    const hi = Math.min(src.length, b - offset);
-    if (hi > lo) events.push([lo, hi, 1]);
-  }
-  events.sort((x, y) => x[0] - y[0] || x[2] - y[2] || x[1] - y[1]);
-  const mainRe = /\{\/\*[\s\S]*?\*\/\}|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g;
-  const mainRanges = [];
-  let mainMatch;
-  while ((mainMatch = mainRe.exec(src)) !== null) {
-    mainRanges.push([mainMatch.index, mainMatch.index + mainMatch[0].length]);
-  }
   let out = '';
-  let masked = '';
   let cur = 0;
-  let mrIdx = 0;
-  const jsxDelims = '()[]{}\'"`';
-  for (const [lo, hi, kind] of events) {
-    if (lo < cur) continue;
-    const prefix = src.slice(cur, lo);
-    out += prefix;
-    masked += prefix;
-    const seg = src.slice(lo, hi);
-    if (kind === 0) {
-      const blank = seg.replace(/[^\r\n]/gu, ' ');
-      out += blank;
-      masked += blank;
-    } else {
-      out += seg;
-      let m = '';
-      for (let k = 0; k < seg.length; k++) {
-        const absPos = lo + k;
-        while (mrIdx < mainRanges.length && mainRanges[mrIdx][1] <= absPos) mrIdx++;
-        const inMainComment = mrIdx < mainRanges.length && mainRanges[mrIdx][0] <= absPos;
-        const ch = seg[k];
-        if (ch === '\n' || ch === '\r') {
-          m += ch;
-        } else if (inMainComment) {
-          const code = seg.charCodeAt(k);
-          if (code >= 0xd800 && code <= 0xdbff && k + 1 < seg.length) {
-            const next = seg.charCodeAt(k + 1);
-            if (next >= 0xdc00 && next <= 0xdfff) k++;
-          }
-          m += ' ';
-        } else if (jsxDelims.includes(ch)) {
-          m += ' ';
-        } else {
-          m += ch;
-        }
-      }
-      masked += m;
-    }
+  for (const [lo, hi] of merged) {
+    out += src.slice(cur, lo);
+    out += src.slice(lo, hi).replace(/[^\r\n]/gu, ' ');
     cur = hi;
   }
-  const tail = src.slice(cur);
-  out += tail;
-  masked += tail;
-  return [out, masked];
+  out += src.slice(cur);
+  return { sf, offset, out };
+}
+
+function isJsxNode(n) {
+  return n && (
+    n.kind === ts.SyntaxKind.JsxElement ||
+    n.kind === ts.SyntaxKind.JsxSelfClosingElement ||
+    n.kind === ts.SyntaxKind.JsxFragment
+  );
+}
+
+function isJsxTag(n) {
+  return n && (
+    n.kind === ts.SyntaxKind.JsxOpeningElement ||
+    n.kind === ts.SyntaxKind.JsxClosingElement ||
+    n.kind === ts.SyntaxKind.JsxSelfClosingElement ||
+    n.kind === ts.SyntaxKind.JsxOpeningFragment ||
+    n.kind === ts.SyntaxKind.JsxClosingFragment
+  );
+}
+
+function getJsxAttrName(attr) {
+  if (!attr.name) return '';
+  if (ts.isIdentifier(attr.name)) return attr.name.text;
+  if (ts.isJsxNamespacedName(attr.name)) return attr.name.namespace.text + ':' + attr.name.name.text;
+  return '';
+}
+
+function unwrapExpr(n) {
+  while (n && (
+    n.kind === ts.SyntaxKind.ParenthesizedExpression ||
+    n.kind === ts.SyntaxKind.AsExpression ||
+    n.kind === ts.SyntaxKind.TypeAssertionExpression ||
+    n.kind === ts.SyntaxKind.SatisfiesExpression ||
+    n.kind === ts.SyntaxKind.NonNullExpression
+  )) {
+    n = n.expression;
+  }
+  return n;
+}
+
+function extractHumanCandidates(src) {
+  const { sf, offset, out } = parseAndStripTsxComments(src);
+  function sliceNode(lo, hi) {
+    const a = Math.max(0, lo - offset);
+    const b = Math.min(out.length, hi - offset);
+    return b > a ? out.slice(a, b) : '';
+  }
+  function firstJsxTagStart(n) {
+    let best = -1;
+    function w(c) {
+      if (best !== -1) return;
+      if (isJsxTag(c)) { best = c.getStart(sf); return; }
+      ts.forEachChild(c, w);
+    }
+    w(n);
+    return best;
+  }
+  function hasJsx(n) {
+    return firstJsxTagStart(n) !== -1;
+  }
+
+  const jsxFound = [];
+  const litFound = [];
+  const propFound = [];
+  const coveredRanges = [];
+  const attrCoveredRanges = [];
+  const pendingAttrNodes = [];
+
+  function isCoveredIn(ranges, s, e) {
+    return ranges.some(([a, b]) => s >= a && e <= b);
+  }
+
+  function extractRegionsFromSubtree(rootNode, spanLo, spanHi, stopAtShallowJsxSemi) {
+    const barriers = [];
+    function collectBarriers(n) {
+      if (isJsxTag(n)) {
+        const s = n.getStart(sf);
+        const e = n.end;
+        if (s >= spanLo && e <= spanHi) {
+          barriers.push([s, e]);
+          if (n.attributes) pendingAttrNodes.push(n.attributes);
+        }
+        return;
+      }
+      // Block-bodied callback inside JSX returning JSX (e.g. `fates.map((d) => { ... return (<li/>) })`):
+      // skip only the callback's JS-statement preamble up to its first JSX tag while keeping
+      // all JSX inside it and all sibling prose outside it.
+      if ((n.kind === ts.SyntaxKind.ArrowFunction || n.kind === ts.SyntaxKind.FunctionExpression) &&
+          n.body && n.body.kind === ts.SyntaxKind.Block) {
+        const s = n.getStart(sf);
+        const tagStart = firstJsxTagStart(n.body);
+        if (tagStart !== -1 && s >= spanLo && tagStart <= spanHi) {
+          barriers.push([s, tagStart]);
+          ts.forEachChild(n.body, collectBarriers);
+          return;
+        }
+      }
+      ts.forEachChild(n, collectBarriers);
+    }
+    if (Array.isArray(rootNode)) {
+      for (const r of rootNode) collectBarriers(r);
+    } else {
+      collectBarriers(rootNode);
+    }
+    barriers.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const merged = [];
+    for (const [s, e] of barriers) {
+      if (merged.length && s <= merged[merged.length - 1][1]) {
+        if (e > merged[merged.length - 1][1]) merged[merged.length - 1][1] = e;
+      } else {
+        merged.push([s, e]);
+      }
+    }
+    // Only for already-covered redundant inner arrow re-scans (outer block already
+    // emitted the full uncovered subtree with zero truncation).
+    let effectiveHi = spanHi;
+    if (stopAtShallowJsxSemi && !Array.isArray(rootNode)) {
+      function findShallowSemi(n, exprDepth) {
+        if (effectiveHi < spanHi) return;
+        if (n.kind === ts.SyntaxKind.JsxExpression) exprDepth += 1;
+        if (n.kind === ts.SyntaxKind.JsxText && exprDepth === 0) {
+          const s = n.getStart(sf);
+          const txt = sliceNode(s, n.end);
+          const semi = txt.indexOf(';');
+          if (semi !== -1 && !txt.includes('/*') && !txt.includes('//')) {
+            effectiveHi = Math.min(effectiveHi, s + semi);
+            return;
+          }
+        }
+        ts.forEachChild(n, c => findShallowSemi(c, exprDepth));
+      }
+      findShallowSemi(rootNode, 0);
+    }
+    const regions = [];
+    for (let i = 0; i + 1 < merged.length; i++) {
+      const e1 = merged[i][1];
+      const s2 = merged[i + 1][0];
+      if (e1 >= effectiveHi) break;
+      if (s2 > effectiveHi) break;
+      if (s2 > e1) {
+        const seg = sliceNode(e1, s2);
+        if (seg) regions.push([seg, null]);
+      }
+    }
+    return regions;
+  }
+
+  // Pass 1: ReturnStatement with ParenthesizedExpression containing JSX.
+  function walkReturnParen(n) {
+    if (n.kind === ts.SyntaxKind.ReturnStatement && n.expression && n.expression.kind === ts.SyntaxKind.ParenthesizedExpression) {
+      const s = n.expression.getStart(sf);
+      const e = n.expression.end;
+      if (!isCoveredIn(coveredRanges, s, e) && hasJsx(n.expression)) {
+        jsxFound.push(...extractRegionsFromSubtree(n.expression, s, e, false));
+        coveredRanges.push([s, e]);
+        return;
+      }
+    }
+    ts.forEachChild(n, walkReturnParen);
+  }
+
+  // Pass 2: Unparenthesized `return <JSX>` and arrow `=> <JSX>` bodies.
+  function walkArrowJsx(n) {
+    if (n.kind === ts.SyntaxKind.ReturnStatement && n.expression && isJsxNode(n.expression)) {
+      const startPos = n.expression.getStart(sf);
+      let endPos = n.expression.end;
+      let nodes = [n.expression];
+      let stmt = n;
+      while (stmt.parent && stmt.parent.kind === ts.SyntaxKind.IfStatement) {
+        stmt = stmt.parent;
+      }
+      if (stmt.parent && stmt.parent.kind === ts.SyntaxKind.Block) {
+        const stmts = stmt.parent.statements;
+        const idx = stmts.indexOf(stmt);
+        if (idx !== -1 && idx + 1 < stmts.length) {
+          const firstEndText = sliceNode(stmts[idx].getStart(sf), stmts[idx].end).trimEnd();
+          const firstGap = sliceNode(stmts[idx].end, stmts[idx + 1].getStart(sf));
+          const firstHasSemi = firstEndText.endsWith(';') || firstGap.includes(';');
+          const secondText = sliceNode(stmts[idx + 1].getStart(sf), stmts[idx + 1].end);
+          if (!firstHasSemi || /^\s*(?:const\b|return\s*<)/.test(secondText)) {
+            nodes = [];
+            for (let k = idx; k < stmts.length; k++) {
+              nodes.push(stmts[k]);
+              endPos = stmts[k].end;
+              if (k + 1 < stmts.length) {
+                const kEndText = sliceNode(stmts[k].getStart(sf), stmts[k].end).trimEnd();
+                const gap = sliceNode(stmts[k].end, stmts[k + 1].getStart(sf));
+                const nextText = sliceNode(stmts[k + 1].getStart(sf), stmts[k + 1].end);
+                if ((kEndText.endsWith(';') || gap.includes(';')) && !/^\s*(?:const\b|return\s*<)/.test(nextText)) {
+                  break;
+                }
+              }
+            }
+          }
+        }
+      }
+      jsxFound.push(...extractRegionsFromSubtree(nodes, startPos, endPos, false));
+      coveredRanges.push([startPos, endPos]);
+    } else if (n.kind === ts.SyntaxKind.ArrowFunction && n.body && isJsxNode(n.body)) {
+      const startPos = n.body.getStart(sf);
+      const endPos = n.body.end;
+      const alreadyCovered = isCoveredIn(coveredRanges, startPos, endPos);
+      jsxFound.push(...extractRegionsFromSubtree(n.body, startPos, endPos, alreadyCovered));
+      if (!alreadyCovered) coveredRanges.push([startPos, endPos]);
+    }
+    ts.forEachChild(n, walkArrowJsx);
+  }
+
+  // Pass 3: Any other JSX node not covered above (e.g. `_return (<p>...</p>)`,
+  // standalone JSX, conditional `return ok && <p>...</p>`, or JSX inside props).
+  function walkOtherJsx(n, ranges) {
+    if (isJsxNode(n)) {
+      const s = n.getStart(sf);
+      const e = n.end;
+      if (!isCoveredIn(ranges, s, e)) {
+        jsxFound.push(...extractRegionsFromSubtree(n, s, e, false));
+        ranges.push([s, e]);
+        return;
+      }
+    }
+    ts.forEachChild(n, c => walkOtherJsx(c, ranges));
+  }
+
+  walkReturnParen(sf);
+  walkArrowJsx(sf);
+  walkOtherJsx(sf, coveredRanges);
+  while (pendingAttrNodes.length > 0) {
+    const attrs = pendingAttrNodes.shift();
+    walkOtherJsx(attrs, attrCoveredRanges);
+  }
+
+  // Pass 4: AST-exact literals (`new Error(...)`, `*setRefused(...)`, `*aria-label=...`)
+  // and JSX attributes (`said=...`, `tier=...`).
+  function isStringOrTemplate(n) {
+    return n && (
+      n.kind === ts.SyntaxKind.StringLiteral ||
+      n.kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral ||
+      n.kind === ts.SyntaxKind.TemplateExpression
+    );
+  }
+  function templateLiteralOnlyText(node) {
+    const parts = [];
+    parts.push(sliceNode(node.head.getStart(sf) + 1, node.head.end - 2));
+    for (const span of node.templateSpans) {
+      const lit = span.literal;
+      const lStart = lit.getStart(sf);
+      if (lit.kind === ts.SyntaxKind.TemplateMiddle) {
+        parts.push(sliceNode(lStart + 1, lit.end - 2));
+      } else {
+        parts.push(sliceNode(lStart + 1, lit.end - 1));
+      }
+    }
+    return parts.join(' ');
+  }
+  function pushLitNode(node, dest) {
+    const raw = sliceNode(node.getStart(sf) + 1, node.end - 1);
+    if (node.kind === ts.SyntaxKind.TemplateExpression) {
+      dest.push([raw, templateLiteralOnlyText(node)]);
+    } else {
+      dest.push([raw, raw]);
+    }
+  }
+  function collectAllStringsIn(n, dest) {
+    if (isStringOrTemplate(n)) {
+      pushLitNode(n, dest);
+      if (n.kind === ts.SyntaxKind.TemplateExpression) {
+        for (const span of n.templateSpans) collectAllStringsIn(span.expression, dest);
+      }
+      return;
+    }
+    ts.forEachChild(n, c => collectAllStringsIn(c, dest));
+  }
+  function extractCallFirstArg(arg0, dest) {
+    const u = unwrapExpr(arg0);
+    if (!u) return;
+    if (isStringOrTemplate(u)) {
+      pushLitNode(u, dest);
+      if (u.kind === ts.SyntaxKind.TemplateExpression) {
+        for (const span of u.templateSpans) collectAllStringsIn(span.expression, dest);
+      }
+      return;
+    }
+    if (u.kind === ts.SyntaxKind.BinaryExpression && u.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+      let cur = u;
+      while (cur.kind === ts.SyntaxKind.BinaryExpression && cur.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+        cur = unwrapExpr(cur.left);
+      }
+      if (isStringOrTemplate(cur)) {
+        const all = [];
+        collectAllStringsIn(u, all);
+        if (all.some(([raw]) => raw.includes('/*') || raw.includes('//'))) {
+          dest.push(...all);
+        } else {
+          pushLitNode(cur, dest);
+        }
+      }
+    }
+  }
+
+  function walkLiteralsAndProps(n) {
+    if (n.kind === ts.SyntaxKind.NewExpression && ts.isIdentifier(n.expression) && n.expression.text === 'Error' && n.arguments && n.arguments.length > 0) {
+      extractCallFirstArg(n.arguments[0], litFound);
+    } else if (n.kind === ts.SyntaxKind.CallExpression && n.arguments && n.arguments.length > 0) {
+      let calleeName = '';
+      if (ts.isIdentifier(n.expression)) calleeName = n.expression.text;
+      else if (ts.isPropertyAccessExpression(n.expression)) calleeName = n.expression.name.text;
+      if (calleeName.endsWith('setRefused')) {
+        extractCallFirstArg(n.arguments[0], litFound);
+      }
+    } else if (n.kind === ts.SyntaxKind.JsxAttribute && n.initializer) {
+      const name = getJsxAttrName(n);
+      if (name.endsWith('aria-label')) {
+        if (n.initializer.kind === ts.SyntaxKind.StringLiteral) {
+          pushLitNode(n.initializer, litFound);
+        } else if (n.initializer.kind === ts.SyntaxKind.JsxExpression && n.initializer.expression) {
+          collectAllStringsIn(n.initializer.expression, litFound);
+        }
+      }
+      if (name === 'said' || name === 'tier') {
+        if (n.initializer.kind === ts.SyntaxKind.StringLiteral) {
+          pushLitNode(n.initializer, propFound);
+        } else if (n.initializer.kind === ts.SyntaxKind.JsxExpression && n.initializer.expression) {
+          collectAllStringsIn(n.initializer.expression, propFound);
+        }
+      }
+    }
+    ts.forEachChild(n, walkLiteralsAndProps);
+  }
+  walkLiteralsAndProps(sf);
+
+  return jsxFound.concat(litFound, propFound);
 }
 
 function decodeStringLiteral(source) {
@@ -972,9 +1243,14 @@ rl.on('line', line => {
   if (!line) return;
   try {
     const req = JSON.parse(line);
-    const out = req.op === 'literal'
-      ? decodeStringLiteral(req.text)
-      : stripTsxComments(req.text, req.op === 'strip_and_mask');
+    let out;
+    if (req.op === 'literal') {
+      out = decodeStringLiteral(req.text);
+    } else if (req.op === 'extract') {
+      out = extractHumanCandidates(req.text);
+    } else {
+      out = parseAndStripTsxComments(req.text).out;
+    }
     process.stdout.write(JSON.stringify({ ok: true, out }) + '\n');
   } catch (err) {
     process.stdout.write(JSON.stringify({ ok: false, error: err && err.message ? err.message : String(err) }) + '\n');
@@ -1051,25 +1327,14 @@ def _tsx_worker_call(op: str, text: str) -> str:
     return resp["out"]
 
 
-@lru_cache(maxsize=64)
+@lru_cache(maxsize=512)
 def _strip_tsx_comments_cached(text: str) -> str:
     return _tsx_worker_call("strip", text)
 
 
-@lru_cache(maxsize=64)
-def _strip_tsx_with_mask_cached(text: str) -> tuple[str, str]:
-    out, masked = _tsx_worker_call("strip_and_mask", text)
-    return out, masked
-
-
-def _strip_tsx_with_mask(text: str) -> tuple[str, str]:
-    """Return `(comment_stripped, jsx_text_delimiter_masked)` with identical
-    code-point lengths and 1-to-1 indices so `rendered()` / `_arrow_block()`
-    ignore `()[]{};'"` in `JsxText` (including comment shapes split across
-    multiple `JsxText` nodes) while returning intact `JsxText`."""
-    if "//" not in text and "/*" not in text and "<" not in text:
-        return text, text
-    return _strip_tsx_with_mask_cached(text)
+@lru_cache(maxsize=512)
+def _extract_tsx_candidates_cached(text: str) -> tuple[tuple[str, str | None], ...]:
+    return tuple((raw, bare) for raw, bare in _tsx_worker_call("extract", text))
 
 
 def strip_tsx_comments(text: str) -> str:
@@ -1085,31 +1350,9 @@ def strip_tsx_comments(text: str) -> str:
     return _strip_tsx_comments_cached(text)
 
 
-#: A JSX text region: everything between a `>` and the next `<`. Deliberately
-#: NOT `[^<>{}]+` — three of the ratified sentences live inside expression
-#: containers (a ternary, a template literal), and a scan that skipped braces
-#: would be blind to exactly the shapes a new sentence is likeliest to arrive
-#: in. **`(?<!=)` is load-bearing and it was MEASURED, not guessed:** without
-#: it an arrow function's `=>` opens a "text region" that runs to the next
-#: generic, and the scan reports `useState` calls as prose — a guard crying
-#: about the machinery is one whose next reader loosens it.
+#: Used by `_scan_pieces` (ratified-fragment normaliser) and `routine_docket_view`.
 _JSX_TEXT = re.compile(r"(?<!=)>([^<>]+)<", re.S)
-#: The literal forms the sheets named, plus `aria-label` — the first of the
-#: THREE attributes that carry prose on these surfaces (`said` and `tier`
-#: joined it at A44, through `_PROP` below).
-_LITERAL = re.compile(r"""new\s+Error\s*\(\s*(['"`])(.+?)\1"""
-                      r"""|setRefused\s*\(\s*(['"`])(.+?)\3"""
-                      r"""|aria-label\s*=\s*(")(.+?)\5""", re.S)
-#: **THE JSX-ATTRIBUTE ARM (A44).** `<Entry>` carries prose in its `said` and
-#: `tier` props — a plain string on the withheld variant, template literals
-#: (one of them a TERNARY holding two) on the delivery rungs. Row 1 of the
-#: A44 sheet lives entirely in these two props, so without this arm the most
-#: carefully measured row on that sheet would have ratified UNGUARDED, which
-#: is the exact failure tooth 4 exists to prevent. The value region tolerates
-#: one level of brace nesting, because `${…}` interpolations are exactly that.
-_PROP = re.compile(r"\b(?:said|tier)\s*=\s*(?:\{(?:[^{}]|\{[^{}]*\})*\}|\"[^\"]*\")",
-                   re.S)
-#: Every string or template literal inside such a region.
+#: Every string or template literal inside a ratified fragment / routine slot.
 _PROP_LITERAL = re.compile(r"(['\"`])(.+?)\1", re.S)
 #: An expression container with no string in it is machinery, never prose:
 #: `{seat.display_name}`, `{n.notice_id}`, `{age(q.quarantined_at)}`.
@@ -1127,127 +1370,43 @@ _PUNCT_LITERAL = re.compile(r"(['\"`])[^A-Za-z'\"`]*\1")
 #: would be this file claiming a sentence that does not live on its surface
 #: (§0.3 of the A44 sheet: lexicon-owned strings are not candidates).
 _LEXICON_CALL = re.compile(r"sentence\(`[^`]*`\)")
-#: The two ends of a text region that are not text at all: the CLOSE of the
-#: expression before it (`)} …`) and the OPEN of the one after it (`… {queued
-#: && (`). Both are quote-free by construction — a `{` that holds a string is
-#: a sentence in an expression container, which is precisely what three of
-#: the ratified rows are, so the classes exclude quotes and those survive.
+#: The two ends of a JSX text region that are not text at all: the CLOSE of
+#: the expression before it (`)} …`) and the OPEN of the one after it
+#: (`… {queued && (`). Both are quote-free by construction — a `{` that holds a
+#: string is a sentence in an expression container, which is precisely what
+#: three of the ratified rows are, so the classes exclude quotes and those
+#: survive.
 _TRAILING_CLOSE = re.compile(r"^[^{}'\"`]*\}")
 _LEADING_OPEN = re.compile(r"\{[^{}'\"`]*$")
 
 
-#: **THE SECOND PLACE JSX RENDERS, AND THE SCAN WAS BLIND TO IT** (the
-#: re-door's WAVE-4 F-4). `rendered()` found `return ( … )` and nothing
-#: else, so `const Aside = () => <p>a sentence nobody ruled</p>` — an
-#: arrow component, or any paren-less `return <…>` — put words on a ruled
-#: surface INVISIBLY. This matches the `=>` or `return` that is followed
-#: directly by a JSX tag; `_arrow_block` below finds where that expression
-#: ends. Nothing on this tree renders that way today (measured: zero new
-#: strings across all four surfaces), which is precisely why the arm has
-#: to exist before something does.
-_ARROW_JSX = re.compile(r"(?:=>|\breturn)\s*(?=<(?:[A-Za-z]|\s*>))")
-
-
-def _arrow_block(body: str, at: int, scan_mask: str | None = None) -> str:
-    """From `at` (a `<` opening a JSX expression) to where that expression
-    ends: the closer of whatever construct holds it, or a `;` at its own
-    nesting level. String literals and `JsxText` delimiters are skipped, so a
-    bracket or semicolon inside rendered prose cannot end the block early.
-    Bounded by construction — an unbalanced closer or a statement end always
-    arrives — so this can never swallow the file the way an unbounded `>`…`<`
-    scan does.
-    """
-    mask = body if scan_mask is None else scan_mask
-    j, depth, quote = at, 0, ""
-    while j < len(mask):
-        ch = mask[j]
-        if quote:
-            if ch == "\\":
-                j += 1
-            elif ch == quote:
-                quote = ""
-        elif ch in "'\"`":
-            quote = ch
-        elif ch in "({[":
-            depth += 1
-        elif ch in ")}]":
-            if not depth:
-                break
-            depth -= 1
-        elif ch == ";" and not depth:
-            if not re.match(r"\s*(?:const\b|return\s+<)", mask[j + 1:]):
-                break
-        j += 1
-    return body[at:j]
-
-
-_RETURN_PAREN = re.compile(r"return\s*\(")
-
-
-def rendered(body: str, scan_mask: str | None = None) -> list[str]:
-    """The `return ( … )` blocks and the arrow/paren-less JSX bodies — the
-    places JSX renders.
-
-    **THE BOUND IS ON THE SCAN'S DOMAIN AND IT COSTS NOTHING IT WANTED.** A
-    `>`…`<` scan over a whole `.tsx` reads TypeScript as prose: `useState<T>`
-    and `) => void` between them open a region that swallows the file's
-    machinery, and a guard that reds on `const [reason, setReason]` is one
-    the next reader loosens rather than obeys. Parens are counted with string
-    literals and `JsxText` delimiters skipped, so a `(` or `)` inside rendered
-    prose cannot end the block early.
-    """
-    mask = body if scan_mask is None else scan_mask
-    out, i = [], 0
-    for match in _RETURN_PAREN.finditer(mask):
-        at = match.start()
-        if at < i:
-            continue
-        j, depth, quote = match.end(), 1, ""
-        while j < len(mask) and depth:
-            ch = mask[j]
-            if quote:
-                if ch == "\\":
-                    j += 1
-                elif ch == quote:
-                    quote = ""
-            elif ch in "'\"`":
-                quote = ch
-            elif ch == "(":
-                depth += 1
-            elif ch == ")":
-                depth -= 1
-            j += 1
-        out.append(body[at:j])
-        i = j
-    out += [_arrow_block(body, m.end(), mask) for m in _ARROW_JSX.finditer(mask)]
-    return out
-
-
 def human_strings(text: str) -> list[str]:
-    """Every human-readable string a reader could meet in `text`."""
-    body, scan_mask = _strip_tsx_with_mask(text)
-    found = [m.group(1) for block in rendered(body, scan_mask)
-             for m in _JSX_TEXT.finditer(block)]
-    # The literal forms are read over the WHOLE body: `new Error(…)` and
-    # `setRefused(…)` live in the async handlers, never inside a render.
-    found += [m.group(2) or m.group(4) or m.group(6)
-              for m in _LITERAL.finditer(body)]
-    # …and the prose that rides a JSX ATTRIBUTE rather than a text node.
-    found += [lit.group(2) for prop in _PROP.finditer(body)
-              for lit in _PROP_LITERAL.finditer(prop.group(0))]
+    """Every human-readable string a reader could meet in `text`.
+
+    Extracted directly from the TypeScript TSX AST inside `_TSX_WORKER_SCRIPT`
+    so real JS/TS comments are ignored structurally while literal comment shapes,
+    escaped quotes, braces, `<`/`>`, template expressions, and regex literals
+    never desync or truncate JSX regions, error/refusal literals, or ruled props.
+    """
     out = []
-    for raw in found:
-        said = _LEADING_OPEN.sub("", _TRAILING_CLOSE.sub("", flat(raw))).strip()
-        if not said:
-            continue
-        # Strike the joining punctuation, then the lexicon's own words, then
-        # the machinery — and ask whether any WORD is left. `{' '}` answers
-        # no; `{loud ? 'emergency lane · destroyed' : 'destroyed'}` answers
-        # yes. The strikes are for the QUESTION only: what is stored is the
-        # string as the file writes it, so the row it is checked against is
-        # the row a reader would go and find.
-        bare = _MACHINERY.sub(
-            "", _LEXICON_CALL.sub("", _PUNCT_LITERAL.sub("", said)))
+    for raw, bare_override in _extract_tsx_candidates_cached(text):
+        if bare_override is None:
+            said = _LEADING_OPEN.sub("", _TRAILING_CLOSE.sub("", flat(raw))).strip()
+            if not said:
+                continue
+            # Strike the joining punctuation, then the lexicon's own words, then
+            # the machinery — and ask whether any WORD is left. `{' '}` answers
+            # no; `{loud ? 'emergency lane · destroyed' : 'destroyed'}` answers
+            # yes. The strikes are for the QUESTION only: what is stored is the
+            # string as the file writes it, so the row it is checked against is
+            # the row a reader would go and find.
+            bare = _MACHINERY.sub(
+                "", _LEXICON_CALL.sub("", _PUNCT_LITERAL.sub("", said)))
+        else:
+            said = flat(raw).strip()
+            if not said:
+                continue
+            bare = flat(bare_override)
         if re.search(r"[A-Za-z]{3,}", bare):
             out.append(said)
     return out
@@ -3059,6 +3218,36 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
             # Attribute/string `/*` paired with JsxText `; */` (D18 / D19)
             ('attr title="/*" + JsxText ; */', f'\nconst NonLoosenL = () => <div title="/*"><p>; */</p><p>{planted_claim}</p></div>\n'),
             ('expr {"/*"} + JsxText ; */', f'\nconst NonLoosenM = () => <div>{{"/*"}}<p>; */</p><p>{planted_claim}</p></div>\n'),
+            # Side-Kick R2 P0 #1: "return(", `return\n(`, my_return(...), obj.return(...)
+            ('str "return(" before return (...)', f'\nfunction R2P01a() {{ const s = "return("; return (<div>{{")"}}<p>{planted_claim}</p></div>) }}\n'),
+            ('tpl `return\\n(` before return (...)', f'\nfunction R2P01b() {{ const s = `return\n(`; return (<div>{{`)`}}<p>{planted_claim}</p></div>) }}\n'),
+            ('my_return(/"/) before return (...)', f'\nfunction R2P01c(my_return: (x: RegExp) => void) {{ my_return(/"/); return (<div>{{")"}}<p>{planted_claim}</p></div>) }}\n'),
+            ('obj.return(/"/) before return (...)', f'\nfunction R2P01d(obj: {{ return: (x: RegExp) => void }}) {{ obj.return(/"/); return (<div>{{")"}}<p>{planted_claim}</p></div>) }}\n'),
+            # Side-Kick R2 P0 #2: TemplateExpression and RegularExpressionLiteral in JSX
+            ('TemplateExpression /* ) */ in return (...)', f'\nfunction R2P02a() {{ return (<div>{{`${{`/* ) */`}}`}}<p>{planted_claim}</p></div>) }}\n'),
+            ('RegularExpressionLiteral /[/* ) */]/ in return (...)', f'\nfunction R2P02b() {{ return (<div>{{/[/* ) */]/}}<p>{planted_claim}</p></div>) }}\n'),
+            ('TemplateExpression /* ; */ in arrow JSX', f'\nconst R2P02c = () => <div>{{`${{`/* ; */`}}`}}<p>{planted_claim}</p></div>\n'),
+            ('RegularExpressionLiteral /[/* ; */]/ in arrow JSX', f'\nconst R2P02d = () => <div>{{/[/* ; */]/}}<p>{planted_claim}</p></div>\n'),
+            # Side-Kick R2 P0 #3: escaped quotes in comment-shaped new Error / setRefused
+            ('new Error("/* \\" */ ...")', f'\nfunction R2P03a() {{ throw new Error("/* \\" */ {planted_claim}") }}\n'),
+            ("new Error('/* \\' */ ...')", f"\nfunction R2P03b() {{ throw new Error('/* \\' */ {planted_claim}') }}\n"),
+            ('setRefused(`/* \\` */ ...`)', f'\nfunction R2P03c(setRefused: (s: string) => void) {{ setRefused(`/* \\` */ {planted_claim}`) }}\n'),
+            ('setRefused("/* \\" */ ...")', f'\nfunction R2P03d(setRefused: (s: string) => void) {{ setRefused("/* \\" */ {planted_claim}") }}\n'),
+            # Side-Kick R2 P0 #4: {, }, \" inside comment-shaped said/tier props
+            ('said={"/* } */ ..."}', f'\nfunction R2P04a() {{ return <Entry said={{"/* }} */ {planted_claim}"}} /> }}\n'),
+            ('tier={"... /* } */"}', f'\nfunction R2P04b() {{ return <Entry tier={{"{planted_claim} /* }} */"}} /> }}\n'),
+            ('said={"/* {{ */ ... /* }} */"}', f'\nfunction R2P04c() {{ return <Entry said={{"/* {{{{ */ {planted_claim} /* }}}} */"}} /> }}\n'),
+            ('tier={"/* \\" */ ..."}', f'\nfunction R2P04d() {{ return <Entry tier={{"/* \\" */ {planted_claim}"}} /> }}\n'),
+            # Side-Kick R2 P0 #5: visible JSX prose adjacent to < / > in comment-shaped JSX expressions
+            ('JSX expr {"/* < */"} + prose', f'\nfunction R2P05a() {{ return (<p>{{"/* < */"}} {planted_claim}</p>) }}\n'),
+            ('JSX prose + expr {"/* > */"}', f'\nfunction R2P05b() {{ return (<p>{planted_claim} {{"/* > */"}}</p>) }}\n'),
+            ('JSX expr {"/* > */"} + prose', f'\nfunction R2P05c() {{ return (<p>{{"/* > */"}} {planted_claim}</p>) }}\n'),
+            # Additional AST-exact regressions: JSX in prop, braces in Error, + concat, arrow prose
+            ('JSX embedded in JSX prop', f'\nfunction R2AstA() {{ return <Outer slot={{<p>{planted_claim}</p>}} /> }}\n'),
+            ('new Error("/* { */ ... /* } */")', f'\nfunction R2AstB() {{ throw new Error("/* {{ */ {planted_claim} /* }} */") }}\n'),
+            ('new Error("/* " + " */ ...")', f'\nfunction R2AstC() {{ throw new Error("/* " + " */ {planted_claim}") }}\n'),
+            ('JSX prose before block-bodied arrow callback', f'\nfunction R2AstD(xs: number[]) {{ return (<p>{planted_claim} {{xs.map((x) => {{ const k = x; return <span key={{k}} /> }})}}</p>) }}\n'),
+            ('JSX prose after simple arrow expression', f'\nfunction R2AstE() {{ return (<p>{{[1].map(x => x)}} {planted_claim}</p>) }}\n'),
         )
         surfaces = (QUARANTINE, ESCALATIONS, CASEROOM, SHELL, "LateDisposition.tsx")
         originals = {name: source(name) for name in surfaces}
