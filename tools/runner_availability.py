@@ -190,7 +190,7 @@ def diagnostic(policy, evidence, run_id, attempt, evaluated_at):
     deadline = max(admission[3], min(records[suite][2] for suite in SUITES)) + TEN_MINUTES
     if jobs_at < deadline:
         return None
-    state = runner_state(policy, evidence["inventory"], deadline, jobs_at, evaluated_at)
+    state = runner_state(policy, evidence.get("inventory"), deadline, jobs_at, evaluated_at)
     return f"No runner had taken the suite at the observation after at least ten minutes, and {state}."
 
 

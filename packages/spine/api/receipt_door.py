@@ -539,3 +539,13 @@ def refused_page() -> str:
 def unavailable_page() -> str:
     """The page when the database cannot answer."""
     return _page(_p(UNAVAILABLE))
+
+
+def browser_error_page(title: str, *, report_form: bool, unavailable: bool = False) -> str:
+    """The ordinary browser fallback with the existing receipt-page guidance."""
+    safety = html.escape(ride_back.SAFETY).replace("911", '<a href="tel:911">911</a>', 1)
+    return ride_back._html(
+        title, f"<p>{safety}</p>", f"<h1>{html.escape(title)}</h1>",
+        _p(UNAVAILABLE) if unavailable else "",
+        '<p><a href="/">Go to the report form</a></p>' if report_form else "",
+    )

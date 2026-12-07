@@ -22,6 +22,10 @@ WORD = r"[A-Za-z0-9_]{1,120}"
 CASE = rf"packages\.spine\.tests\.{MODULE}\.{WORD}(?:\.{WORD}){{1,4}}"
 DETAIL = rf"(?:failures|errors|skipped|expected failures|unexpected successes)={NUM}"
 COLOR = re.compile(r"\x1b\[[0-9;]*m")
+VITEST_FIELDS = {
+    "Test Files": "passed|failed|skipped|todo",
+    "Tests": "passed|failed|expected fail|skipped|todo",
+}
 
 
 class Refusal(Exception):
@@ -122,6 +126,33 @@ def suite(lines, status, group, reader):
     return evidence
 
 
+def vitest_counts(lines, label, status):
+    """Parse one reporter row and reconcile it to the ordinary process exit."""
+    number = r"[1-9][0-9]{0,8}"
+    candidates = []
+    for line in lines:
+        row = line.strip()
+        if not row.startswith(label):
+            continue
+        summary = row[len(label):]
+        if not summary or summary[0].isspace():
+            candidates.append(summary.strip())
+    require(len(candidates) == 1, "Vitest result count is missing or ambiguous")
+    fields, separator, total = candidates[0].rpartition(" (")
+    require(separator and total.endswith(")"), f"invalid Vitest {label} summary")
+    total = total[:-1]
+    field = re.compile(rf"({number}) ({VITEST_FIELDS[label]})")
+    counts = {}
+    for item in fields.split(" | "):
+        match = field.fullmatch(item)
+        require(match and match[2] not in counts, f"invalid Vitest {label} count")
+        counts[match[2]] = int(match[1])
+    require(re.fullmatch(number, total) and sum(counts.values()) == int(total)
+            and bool(counts.get("failed")) == bool(status) and (status == 1 or counts.get("passed", 0) > 0),
+            "Vitest counts do not reconcile with its exit")
+    return counts
+
+
 def fixed(phase, status, lines):
     if phase == "oracle":
         label = "ok   " if status == 0 else "FAIL "
@@ -135,17 +166,10 @@ def fixed(phase, status, lines):
             return ["db-apply: GREEN — command completed", rows[0]]
         return rows
     records = []
-    field = rf"({NUM}) (passed|failed|skipped|todo)"
-    for label in ("Test Files", "Tests"):
-        matches = [re.fullmatch(rf"\s*{label}\s+({field}(?: \| {field}){{0,3}}) \(({NUM})\)\s*", line) for line in lines]
-        matches = [match for match in matches if match]
-        require(len(matches) == 1, "Vitest result count is missing or ambiguous")
-        match = matches[0]
-        counts = {name: int(number) for number, name in re.findall(field, match[1])}
-        require(len(counts) == len(match[1].split(" | ")) and all(counts.values()) and sum(counts.values()) == int(match[6])
-                and bool(counts.get("failed")) == bool(status) and (status == 1 or counts.get("passed", 0) > 0),
-                "Vitest counts do not reconcile with its exit")
-        records.append(f" {label}  {match[1]} ({match[6]})")
+    for label in VITEST_FIELDS:
+        counts = vitest_counts(lines, label, status)
+        fields = " | ".join(f"{amount} {name}" for name, amount in counts.items())
+        records.append(f" {label}  {fields} ({sum(counts.values())})")
     return records
 
 

@@ -399,10 +399,10 @@ class Seal(_Door):
         seat its human actor, `request_ref`, no `proofed_ref`; it folds."""
         from packages.spine.store.fold import fold_staging
         _token, rid, _ = self._asked(f"{WORDS} (sealed)")
+        tie = self._tie(rid)
         fold_staging(self.conn, tenant_id=T1)
         self.assertEqual(self._answer(rid, "proofing_needed").status_code,
                          200)
-        tie = self._tie(rid)
         sealed = [s for s in self._staged_answers()
                   if s[1].get("request_ref") == tie]
         self.assertEqual(len(sealed), 1, "the seat's answer was not sealed")

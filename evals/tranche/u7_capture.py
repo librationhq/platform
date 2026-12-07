@@ -1,8 +1,9 @@
-"""Acquire one source field on explicitly enrolled fictional tranche cards."""
+"""Acquire bounded U7 evidence on explicitly enrolled fictional tranche cards."""
 import hashlib
 import re
 from datetime import datetime
 
+from evals.tranche import u7_packet
 from packages.spine.pii import non_fictional_pii
 from packages.spine.understand.client import CallResult
 from packages.spine.understand.prompts import prompts_for, render_report
@@ -50,9 +51,10 @@ def _field(output, channels):
 
 
 class SourceCapture:
-    def __init__(self, call, channels):
+    def __init__(self, call, channels, authored=None):
         self.call = call
         self.channels = channels
+        self.authored = authored if isinstance(authored, dict) else {}
         self.observations = []
         self.bound_prompt = None
         self.bound_report = None
@@ -87,28 +89,46 @@ class SourceCapture:
         if step == "u7" and isinstance(prompt, Prompt):
             report = self.bound_report if prompt is self.bound_prompt else None
             output = result.output if isinstance(result, CallResult) else result
-            self.observations.append((prompt_hash(prompt), report, _field(output, self.channels)))
+            self.observations.append((prompt_hash(prompt), report, _field(output, self.channels),
+                                      u7_packet.observe(output, self.authored)))
         return result
 
     def attributed(self, conn, tenant, card_id):
+        source, _ = self.attributed_evidence(conn, tenant, card_id)
+        return source
+
+    def attributed_evidence(self, conn, tenant, card_id):
+        """Bind both observations to the same report, run and dispatched prompt."""
         rows = conn.execute(
             "SELECT r.report_id, r.source_channel, r.received_at, a.run_id, a.prompt_hash, "
-            "a.output->>'abstained' FROM spine.reports r "
+            "a.output->>'abstained', a.output->>'cause' FROM spine.reports r "
             "JOIN spine.ai_runs a USING (tenant_id, card_id) "
             "JOIN spine.tenants t ON t.tenant_id = r.tenant_id AND t.synthetic "
             "WHERE r.tenant_id = %s AND r.card_id = %s AND a.step = 'u7'",
             (tenant, card_id)).fetchall()
         if not rows:
-            return unavailable("no_accepted_u7")
+            return unavailable("no_accepted_u7"), unavailable("no_matching_report_and_run")
         if len(rows) != 1 or len(self.observations) > 1:
-            return unavailable("ambiguous_report_or_run")
-        report, channel, received, run, sealed_hash, abstained = rows[0]
-        if abstained == "true" or not self.observations:
-            return unavailable("no_accepted_u7")
-        observed_hash, bound_report, field = self.observations[0]
+            return unavailable("ambiguous_report_or_run"), unavailable("ambiguous_report_or_run")
+        report, channel, received, run, sealed_hash, abstained, cause = rows[0]
+        if not self.observations:
+            return unavailable("no_accepted_u7"), unavailable("no_observed_reply")
+        observed_hash, bound_report, field, packet = self.observations[0]
         rendered = render_report(received=received, channel=channel, verification="", words="")
         received_line = rendered.split("\n", 2)[1]
         if observed_hash != sealed_hash or bound_report != (report, channel, received_line):
-            return unavailable("ambiguous_header")
-        return {"report_id": str(report), "run_id": str(run), "channel": channel,
-                "received": received_line.removeprefix("  received: "), **field}
+            source_reason = "no_accepted_u7" if abstained == "true" else "ambiguous_header"
+            return unavailable(source_reason), unavailable("ambiguous_header")
+        identity = {"report_id": str(report), "run_id": str(run)}
+        if abstained == "true":
+            # Only these causes come from consuming the U7 reply. A late
+            # reply can coincide with a timeout seal carrying this prompt hash.
+            if cause == "invalid_output":
+                details = {**identity, "status": "rejected", "cause": cause, **packet}
+            elif cause == "low_confidence":
+                details = {**identity, "status": "abstained", "cause": cause}
+            else:
+                details = unavailable("no_consumed_packet")
+            return unavailable("no_accepted_u7"), details
+        source = {**identity, "channel": channel, "received": received_line.removeprefix("  received: "), **field}
+        return source, {**identity, "status": "accepted", **packet}

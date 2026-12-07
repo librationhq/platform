@@ -27,6 +27,12 @@ from __future__ import annotations
 class SendRefused(Exception):
     """The provider refused before accepting — the send FAILED, cleanly."""
 
+    #: (#946) True only where the adapter that classified the answer declares it A DEFINITE REFUSAL FOR ONE
+    #: RECIPIENT (that one number is no good), set on the instance (`twilio_shape.ONE_RECIPIENT_CODES`). Every
+    #: other refusal, and every refusal of a seam that declares nothing, keeps this default. Page delivery reads it:
+    #: a refusal for one recipient is a "no" and stops none of the round's other pages.
+    for_one_recipient = False
+
 
 class SendAmbiguous(Exception):
     """The transport died after the bytes left — the outcome is UNKNOWN."""

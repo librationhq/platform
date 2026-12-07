@@ -205,7 +205,9 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Callable
 
+from psycopg import Cursor
 from psycopg.pq import TransactionStatus
 
 from packages.spine.notify import owed
@@ -568,6 +570,38 @@ _LIVE = ("NOT (cn.harm_correction OR d.state = 'endpoint_suppressed' "
 #: (`send.py::record_dlr`: f"cancelled: {channel} delivered first"); read
 #: anchored by `_SIBLING_CANCELLED`.
 _SIBLING_CANCEL_MARK = "cancelled: sms delivered first"
+#: **A HELD NOTICE ENDED BEFORE ANYTHING WAS ATTEMPTED FOR HER (#904, DD-045).**
+#: On a quiet-hours-holdable notice (`NOT cn.harm_correction`,
+#: `NOT cn.safety_adjacent`, `cn.urgency IS NOT NULL`, and
+#: `NOT (cn.urgency = ANY(%(overrides)s))`) that has reached an active-ending
+#: state (`cn.state IN ('notice_resolved', 'expired')`; `dispatch_expired` is
+#: decided above from the signed audience and pre-dispatch states are excluded),
+#: a person whose sendable leg was withdrawn unsent by that end
+#: (`_WITHDRAWN_BY_ITS_END` with no resend seal) and who had NO attempted leg
+#: on any channel (every row of hers is an unresent `endpoint_suppressed`,
+#: never `_SIBLING_CANCELLED`) was never sent anything — her neighbour with two
+#: sendable channels is untasked (#868's M5), and her missing or opted-out
+#: alternate channel (`no_endpoint`, `opted_out`) must not outlive an end that
+#: withdrew her only sendable leg. By DD-045 this notice class is strictly
+#: disjoint from `_NO_PHONE_AT_THE_SEND` (safety-adjacent or in
+#: `OVERRIDES_QUIET`), so the founder's no-phone road of 24 November 2026 stays
+#: whole; an unclassified notice (`urgency IS NULL`), a person with NO sendable
+#: leg on any channel (`no_endpoint` / `opted_out` alone), a confession
+#: (`cn.harm_correction`), and any attempted leg (`outcome_ambiguous`,
+#: `failed`, `dispatched`, or a sealed resend carrying `_RESEND_SEALED`) are
+#: all untouched.
+_WITHDRAWN_UNSENT = (
+    "(NOT cn.harm_correction AND NOT cn.safety_adjacent "
+    "AND cn.urgency IS NOT NULL AND NOT (cn.urgency = ANY(%(overrides)s)) "
+    "AND cn.state IN ('notice_resolved', 'expired') "
+    "AND " + _WITHDRAWN_BY_ITS_END
+    + " AND NOT " + _RESEND_SEALED + ")"
+)
+_NO_ATTEMPT_ROW = (
+    "(d.state = 'endpoint_suppressed' "
+    "AND NOT " + _RESEND_SEALED + " "
+    "AND NOT " + _SIBLING_CANCELLED + ")"
+)
 
 
 def _policy(cur) -> dict[str, int]:
@@ -636,6 +670,18 @@ def _obligation_survives(details, member_ref) -> bool:
                 "chases a person a human may have lawfully closed, and "
                 "treating it as closed drops a safety obligation")
     return survives
+
+
+def _suppression_opens_task(*, survives: bool, high_need: bool, live: bool,
+                            withdrawn_unsent: bool) -> bool:
+    """Whether a person's surviving suppression opens an `endpoint_suppressed`
+    task: never when a quiet-hours-holdable notice ended (`notice_resolved` /
+    `expired`) and withdrew her sendable leg unsent before anything was
+    attempted for her (#904, DD-045); beside a live channel only for the
+    high-need person whose missing phone is the lapse (the founder, 24 Nov —
+    disjoint by notice class under DD-045); otherwise only when nothing of
+    hers is live (#512, round one's F1)."""
+    return survives and (high_need or not live) and not withdrawn_unsent
 
 
 def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
@@ -725,7 +771,10 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
             + "), "
             # …and whether her missing phone is itself the lapse, which
             # tasks a HIGH-NEED person at the send (the founder, 24 Nov).
-            f"  bool_or({_NO_PHONE_AT_THE_SEND}) "
+            f"  bool_or({_NO_PHONE_AT_THE_SEND}), "
+            # …and whether an ended non-confession notice withdrew her
+            # sendable leg unsent before anything was attempted for her (#904).
+            f"  (bool_or({_WITHDRAWN_UNSENT}) AND bool_and({_NO_ATTEMPT_ROW})) "
             "FROM spine.delivery_projections d "
             "JOIN spine.notices cn ON cn.tenant_id = d.tenant_id "
             "  AND cn.notice_id = d.notice_id "
@@ -824,11 +873,12 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
         suppression_by_person = {
             (str(nid), member_ref): suppressions
             for (nid, member_ref, _, _, _, _, _, suppressions, _, _live,
-                 _no_phone) in rows
+                 _no_phone, _withdrawn_unsent) in rows
         }
         candidates = []
         for (nid, member_ref, reached, any_closed, all_closed, any_dead,
-             any_unknown, suppressions, unknown, live, no_phone) in rows:
+             any_unknown, suppressions, unknown, live, no_phone,
+             withdrawn_unsent) in rows:
             if str(nid) in terminal_unreadable or \
                     (str(nid), member_ref) in terminal_withdrawn:
                 continue
@@ -864,12 +914,12 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
                 continue
             candidates.append((str(nid), member_ref, any_closed, all_closed,
                                any_dead, any_unknown, suppressions, live,
-                               False))
+                               False, withdrawn_unsent))
         # a clock-ended notice's people (#483) carry no live channel: the
         # notice has ended, and design A owes each of them now
         candidates.extend(
             (nid, ref, False, False, False, False,
-             suppression_by_person.get((nid, ref)), False, True)
+             suppression_by_person.get((nid, ref)), False, True, False)
             for nid, ref in sorted(terminal_set))
         if not candidates:
             return []
@@ -882,7 +932,7 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
         # direct/named-notice call still raises the typed ValueError below.
         suppression_survives: dict[tuple[str, str], bool] = {}
         suppression_bad = set()
-        for (nid, member_ref, _, _, _, _, suppressions, _, _) in candidates:
+        for (nid, member_ref, _, _, _, _, suppressions, _, _, _) in candidates:
             if not suppressions:
                 continue
             try:
@@ -978,7 +1028,7 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
                     f"({type(exc).__name__}); no task was opened")
     unreached = []
     for (nid, member_ref, any_closed, all_closed, any_dead, any_unknown,
-         suppressions, live, dispatch_ended) in candidates:
+         suppressions, live, dispatch_ended, withdrawn_unsent) in candidates:
         if nid in refused:
             # **THE REFUSAL SURFACES ITS PEOPLE, AND ALL OF THEM.** Not the
             # named ghost alone: with `_high_need` refused there is no
@@ -1013,11 +1063,16 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
             reason = ("channel_failed" if any_dead else
                       "outcome_unknown" if any_unknown else
                       "unreached_timeout")
-        elif (suppressions and (mark or not live)
-              and suppression_survives[(nid, member_ref)]):
+        elif (suppressions
+              and _suppression_opens_task(
+                  survives=suppression_survives[(nid, member_ref)],
+                  high_need=mark, live=live,
+                  withdrawn_unsent=withdrawn_unsent)):
             # beside a live channel only for the high-need person whose
-            # missing phone is the lapse (the founder, 24 Nov); otherwise
-            # only when nothing of hers is live (#512, round one's F1)
+            # missing phone is the lapse (the founder, 24 Nov); never when an
+            # ended non-confession notice withdrew her sendable leg unsent
+            # before anything was attempted for her (#904); otherwise only when
+            # nothing of hers is live (#512, round one's F1)
             reason = "endpoint_suppressed"
         else:
             continue
@@ -1290,8 +1345,9 @@ def open_restore_reach_tasks(conn, *, tenant_id: str,
     return opened
 
 
-def resolve_restore_reach_task(conn, *, tenant_id: str, task_id: str,
-                               resolver_ref: str, reason: str) -> dict:
+def resolve_restore_reach_task(
+        conn, *, tenant_id: str, task_id: str, resolver_ref: str, reason: str,
+        record_read: Callable[[Cursor, dict], None] | None = None) -> dict:
     """**THE RESOLVE ACT — A NAMED HUMAN CLOSES THE LAST INCH** (founder
     ruling R4a, frontier council 2026-08-12: *"the RESOLVE act behind
     require_operator — named human closes the last inch, reasoned,
@@ -1462,7 +1518,10 @@ def resolve_restore_reach_task(conn, *, tenant_id: str, task_id: str,
                     # `system_job` and not a string a client supplied.
                     "_actor": {"type": "human", "ref": resolver_ref.strip()},
                 })))
-    return {"task_id": str(task_id), "notice_id": str(notice_id),
-            "member_ref": member_ref, "reason": opened_reason,
-            "high_need": high_need, "resolved_by": resolver_ref.strip(),
-            "resolved_at": resolved_at.isoformat()}
+            served = {"task_id": str(task_id), "notice_id": str(notice_id),
+                      "member_ref": member_ref, "reason": opened_reason,
+                      "high_need": high_need, "resolved_by": resolver_ref.strip(),
+                      "resolved_at": resolved_at.isoformat()}
+            if record_read is not None:
+                record_read(cur, served)
+    return served

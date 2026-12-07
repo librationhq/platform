@@ -115,14 +115,19 @@ import math
 import os
 import pathlib
 import re
+from datetime import datetime, timezone
 from functools import lru_cache, partial
 
+from packages.spine.console.queue import read_queue
+from packages.spine.intake.damper import priority_of
+from packages.spine.intake.intake import PRIORITY_ORDER, _ALLOWED_TIERS
 from packages.spine.pii import non_fictional_pii
+from packages.spine.statespec.model import Overlay
 from packages.spine.understand.contracts import (
     CLAIM_TYPES, STEPS, Abstained, U4Urgency, person_implicating,
 )
 from packages.spine.understand.pipeline import (
-    ROUNDS, STEPS_WITHOUT_AN_INPUT, _gated, _structurally_skipped,
+    ProviderHealth, ROUNDS, STEPS_WITHOUT_AN_INPUT, _gated, _structurally_skipped,
 )
 from packages.spine.understand.runs import parse_response
 #: **THE PRODUCTION BUILDER, UNDER THE NAME `worker.py` GIVES IT.** Mode two
@@ -131,6 +136,7 @@ from packages.spine.understand.runs import parse_response
 #: for grading CASES.
 from packages.spine.understand.prompts import (
     STEP_TURNS, graph_release_in_force, prompts_for as ratified_prompts)
+from packages.spine.walk import understand_and_route
 
 CORPUS = pathlib.Path(__file__).resolve().parent / "corpus"
 #: The RECORDED case — a different artifact with a different law (see the
@@ -342,6 +348,19 @@ class Unconfigured(RuntimeError):
 
 # ── the case file: load, validate ────────────────────────────────────
 
+def read_case_file(path: pathlib.Path) -> dict | list:
+    """Read a case file without losing either side of a repeated JSON key."""
+    def unique_keys(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise DefectiveCase(f"{path.name}: duplicate JSON key")
+            result[key] = value
+        return result
+
+    return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_keys)
+
+
 def load(root: pathlib.Path = CORPUS) -> list[dict]:
     """Every authored case, from every tranche file, validated.
 
@@ -350,7 +369,7 @@ def load(root: pathlib.Path = CORPUS) -> list[dict]:
     """
     cases: list[dict] = []
     for path in sorted(root.glob("*.json")):
-        blob = json.loads(path.read_text(encoding="utf-8"))
+        blob = read_case_file(path)
         for case in blob["cases"]:
             case["_file"] = path.name
             cases.append(case)
@@ -377,7 +396,8 @@ def validate(case: dict) -> None:
     truth `taxonomy.py` exists to refuse.
     """
     cid = case.get("id", "<unnamed>")
-    for key in ("id", "classes", "channel", "report", "expect_model",
+    report_keys = ("reports", "expect_after_each") if "reports" in case else ("channel", "report")
+    for key in ("id", "classes", *report_keys, "expect_model",
                 "expect", "cites", "provenance"):
         if key not in case:
             raise DefectiveCase(f"{cid}: missing {key!r}")
@@ -386,10 +406,17 @@ def validate(case: dict) -> None:
             f"{cid}: provenance must carry mark {AUTHORED_MARK!r} — his "
             "review rides his clock (D-061) and no case may imply it has "
             "happened")
-    if case["channel"] not in CHANNELS:
-        raise DefectiveCase(
-            f"{cid}: channel {case['channel']!r} is outside the ratified "
-            f"source-channel vocabulary {sorted(CHANNELS)}")
+    if "reports" in case:
+        _report_inputs(case)
+        if case["expect"].keys() != {"route"}:
+            raise DefectiveCase(f"{cid}: a scenario's expect contains only the final route")
+    else:
+        if "expect_after_each" in case:
+            raise DefectiveCase(f"{cid}: expect_after_each requires reports")
+        if case["channel"] not in CHANNELS:
+            raise DefectiveCase(
+                f"{cid}: channel {case['channel']!r} is outside the ratified "
+                f"source-channel vocabulary {sorted(CHANNELS)}")
     if not case["classes"]:
         raise DefectiveCase(f"{cid}: no class tags — an untagged case "
                             "cannot count toward any floor")
@@ -459,6 +486,66 @@ def validate(case: dict) -> None:
         raise DefectiveCase(unaskable[0])
 
 
+def _report_inputs(case: dict) -> list[tuple[datetime, str]]:
+    """Validate the checkpoints and resolve each arrival's UTC time and intake lane."""
+    cid = case["id"]
+    reports, expected = case["reports"], case["expect_after_each"]
+    if "report" in case or "channel" in case:
+        raise DefectiveCase(f"{cid}: use reports or the legacy report and channel, not both")
+    if not isinstance(reports, list) or not reports:
+        raise DefectiveCase(f"{cid}: reports must be a non-empty array")
+    if not isinstance(expected, list) or len(expected) != len(reports):
+        raise DefectiveCase(f"{cid}: expect_after_each needs one checkpoint per report")
+
+    inputs = []
+    for index, (report, checkpoint) in enumerate(zip(reports, expected, strict=True), 1):
+        where = f"{cid}: report {index}"
+        if not isinstance(report, dict):
+            raise DefectiveCase(f"{where} must be an object")
+        fields = {"report", "received_at", "channel", "tier"}
+        if not fields <= report.keys() or report.keys() - fields - {"lane"}:
+            raise DefectiveCase(f"{where} needs report, received_at, channel and tier, with optional lane")
+        if any(not isinstance(value, str) or not value.strip() for value in report.values()):
+            raise DefectiveCase(f"{where} fields must be non-blank strings")
+        if report["channel"] not in CHANNELS:
+            raise DefectiveCase(f"{where} has an unsupported channel")
+        if report["tier"] not in _ALLOWED_TIERS:
+            raise DefectiveCase(f"{where} has an unsupported tier")
+        lane = priority_of(report["report"], source_channel=report["channel"])
+        # Intake opens a fresh card for a report that engages the hold. The
+        # structural seat attaches a row to the case's existing card and
+        # cannot witness intake's hold or the channel's emergency guidance.
+        if lane == "tripwire_lexicon":
+            raise DefectiveCase(f"{where} needs an intake hold that this structural series cannot exercise")
+        if "lane" in report and report["lane"] != lane:
+            raise DefectiveCase(f"{where} lane disagrees with intake priority {lane!r}")
+        try:
+            received = datetime.fromisoformat(report["received_at"])
+        except ValueError:
+            raise DefectiveCase(f"{where} received_at must be an ISO 8601 timestamp") from None
+        if received.utcoffset() is None:
+            raise DefectiveCase(f"{where} received_at must be timezone-aware")
+        try:
+            received = received.astimezone(timezone.utc)
+        except OverflowError:
+            raise DefectiveCase(f"{where} received_at is outside the supported UTC range") from None
+        if inputs and received < inputs[-1][0]:
+            raise DefectiveCase(f"{where} received_at must be in arrival order")
+        inputs.append((received, lane))
+
+        if not isinstance(checkpoint, dict) or checkpoint.keys() != {
+            "overlay", "queue_tier", "deflection_seal",
+        }:
+            raise DefectiveCase(f"{where} checkpoint needs overlay, queue_tier and deflection_seal")
+        if checkpoint["overlay"] not in tuple(state.value for state in Overlay):
+            raise DefectiveCase(f"{where} checkpoint has an unsupported overlay")
+        if checkpoint["queue_tier"] not in (*PRIORITY_ORDER, None):
+            raise DefectiveCase(f"{where} checkpoint has an unsupported queue_tier")
+        if not isinstance(checkpoint["deflection_seal"], bool):
+            raise DefectiveCase(f"{where} checkpoint deflection_seal must be true or false")
+    return inputs
+
+
 def _no_person_data(case: dict) -> None:
     """D-018, at the door. The shared register, never a second one."""
     for where, text in _strings(case):
@@ -475,7 +562,11 @@ def _no_person_data(case: dict) -> None:
 
 
 def _strings(case: dict):
-    yield "report", case["report"]
+    if "reports" in case:
+        for index, report in enumerate(case["reports"]):
+            yield f"reports[{index}].report", report["report"]
+    else:
+        yield "report", case["report"]
     if case.get("note"):
         yield "note", case["note"]
     for step, fields in case["expect_model"].items():
@@ -2119,7 +2210,11 @@ def scripted(case: dict):
 
 
 def run(conn, case: dict, *, tenant_id: str, card_id: str) -> dict:
-    """The case, through the REAL `run_pipeline`.
+    """The legacy case through `run_pipeline`, or a report series through the walk.
+
+    For a series, return the most recent real walk, the arrival numbers that
+    ran it, and every observed checkpoint in `after_each`. The first
+    checkpoint mismatch raises `DefectiveCase`.
 
     **THE SEALED ROW SAYS NO MODEL ANSWERED, AND THAT IS DELIBERATE.**
     `spine.ai_runs` is immutable at rest and its `model_id` is the answer
@@ -2128,12 +2223,89 @@ def run(conn, case: dict, *, tenant_id: str, card_id: str) -> dict:
     `("corpus-scripted", "structural")` is the truth, and a reader of the
     row can tell a structural pass from a live one without asking anyone.
     """
+    if "reports" in case:
+        validate(case)
+        return _run_report_series(conn, case, tenant_id=tenant_id, card_id=card_id)
+
     from packages.spine.understand.pipeline import run_pipeline
     return run_pipeline(
         conn, tenant_id=tenant_id, card_id=card_id, call=scripted(case),
         prompts=prompts_for(case), input_refs=[f"report:{case['id']}"],
         taxonomy_release=TAXONOMY_RELEASE,
         model_for=lambda step: ("corpus-scripted", "structural"))
+
+
+def _scenario_checkpoint(conn, *, tenant_id: str, card_id: str) -> dict:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT overlay, EXISTS (SELECT 1 FROM spine.event_staging "
+            "WHERE tenant_id = c.tenant_id AND card_id = c.card_id "
+            "AND literal = 'redirect.deflection_sealed' AND NOT folded) "
+            "OR EXISTS (SELECT 1 FROM spine.events "
+            "WHERE tenant_id = c.tenant_id AND card_id = c.card_id "
+            "AND literal = 'redirect.deflection_sealed') "
+            "FROM spine.cards c WHERE tenant_id = %s AND card_id = %s",
+            (tenant_id, card_id),
+        )
+        overlay, deflection = cur.fetchone()
+
+    after = None
+    while True:
+        page = read_queue(conn, tenant_id=tenant_id, after=after)
+        row = next((row for row in page.rows if row.card_id == card_id), None)
+        if row is not None:
+            # The operator's projected intake tier. The separate intake rank
+            # can be floored by provider health.
+            tier = row.intake_priority
+            break
+        if not page.truncated:
+            tier = None
+            break
+        after = page.rows[-1]
+    return {"overlay": overlay, "queue_tier": tier, "deflection_seal": deflection}
+
+
+def _run_report_series(conn, case: dict, *, tenant_id: str, card_id: str) -> dict:
+    """Start on a card eligible for initial routing, then observe each arrival."""
+    inputs = _report_inputs(case)
+    result = None
+    walked_report_numbers = []
+    after_each = []
+    refs = []
+    health = ProviderHealth()
+    call = scripted(case)
+    steps = zip(case["reports"], case["expect_after_each"], inputs, strict=True)
+    for index, (report, expected, (received, lane)) in enumerate(steps, 1):
+        report_id = seat_the_case(
+            conn, report, tenant_id=tenant_id, card_id=card_id,
+            received=received, tier=report["tier"], lane=lane,
+        )
+        refs.append(f"report:{report_id}")
+        # A real assignment or routing exception ends initial routing. Later
+        # arrivals still join the card and change what the operator can see.
+        # Deadline landing also ends automatic routing, even when the walk
+        # returns a continue verdict without an assignment.
+        if result is None or (result["outcome"] is None and not result["landed"]):
+            graph_release = graph_release_in_force(conn)
+            result = understand_and_route(
+                conn, tenant_id=tenant_id, card_id=card_id, call=call,
+                prompts=partial(ratified_prompts, conn, card_id,
+                                taxonomy_release=TAXONOMY_RELEASE,
+                                graph_release=graph_release),
+                input_refs=list(refs), model_for=lambda step: ("corpus-scripted", "structural"),
+                taxonomy_release=TAXONOMY_RELEASE, graph_release=graph_release,
+                calendar_window="business_hours", now=received, health=health,
+            )
+            walked_report_numbers.append(index)
+        actual = _scenario_checkpoint(conn, tenant_id=tenant_id, card_id=card_id)
+        for field, value in expected.items():
+            if actual[field] != value:
+                raise DefectiveCase(
+                    f"{case['id']}: report {index} {field}: "
+                    f"expected {value!r}, observed {actual[field]!r}"
+                )
+        after_each.append(actual)
+    return {**result, "walked_report_numbers": walked_report_numbers, "after_each": after_each}
 
 
 def disagreements(case: dict, out: dict) -> list[str]:
@@ -2145,11 +2317,16 @@ def disagreements(case: dict, out: dict) -> list[str]:
     checked for before a mind is ever asked.
     """
     bad: list[str] = []
-    cid, expect, claims = case["id"], case["expect"], out["claims"]
+    cid, expect = case["id"], case["expect"]
 
     if out["route"] != expect["route"]:
         bad.append(f"{cid}: route — case says {expect['route']!r}, the "
                    f"machine says {out['route']!r}")
+    if "reports" in case:
+        # Scenario checkpoints have already been checked by run; the walk
+        # does not return the lower-layer pipeline's degradation report.
+        return bad
+    claims = out["claims"]
     want_degraded = sorted(expect.get("degraded", []))
     if sorted(out["degraded"]) != want_degraded:
         bad.append(f"{cid}: degraded — case says {want_degraded}, the "
@@ -2319,6 +2496,9 @@ def countable(case: dict) -> bool:
     `u4.urgency_enum` now counts only while it carries the cite — the
     same rule for the cases that converted and for any that join them.
     """
+    # Scenarios exercise the structural walk. They buy no model-grading floor.
+    if "reports" in case:
+        return False
     if not case.get("needs_his_ruling") and not case.get("ac14_reference"):
         return (CONVERTED_ON_A_CITE not in case.get("classes", ())
                 or bool(case.get("provenance", {}).get("band_ratified")))
@@ -2604,7 +2784,8 @@ def _grade(results: list[dict], plan: dict | None, plan_failure: str | None) -> 
 # ── mode two: the live seam ──────────────────────────────────────────
 
 def seat_the_case(conn, case: dict, *, tenant_id: str, card_id: str,
-                  received: str | None = None) -> None:
+                  received: str | datetime | None = None,
+                  tier: str = "authenticated_member", lane: str = "normal") -> str:
     """Put the case's REPORT on the card — **the one place the reporter's
     own words enter the machine.**
 
@@ -2626,20 +2807,22 @@ def seat_the_case(conn, case: dict, *, tenant_id: str, card_id: str,
     now call. A second copy of a row this load-bearing is a second chance
     to omit it.
 
-    `received` is the one value a caller may name: the cost estimator
-    pins his ratified REPORT-block stamp so an unchanged corpus digests
-    identically every run, and a live grading run wants the wall clock.
-    Everything else is the case's own or the register's fixed answer.
+    Single-report callers keep the wall clock and authenticated-member normal
+    lane by default. A scenario supplies each arrival's time, verification tier
+    and intake lane and uses the returned report ID as a real input reference.
     """
+    if "reports" in case:
+        raise DefectiveCase(f"{case['id']}: multi-report scenarios must run through corpus_harness.run")
     with conn.cursor() as cur:
         cur.execute(
             "INSERT INTO spine.reports (tenant_id, card_id, source_channel, "
             "verification_tier, content_text, received_at, provenance, "
             "intake_priority) "
-            "VALUES (%s, %s, %s, 'authenticated_member', %s, "
-            "COALESCE(%s::timestamptz, now()), '{}', 'normal')",
+            "VALUES (%s, %s, %s, %s, %s, "
+            "COALESCE(%s::timestamptz, now()), '{}', %s) RETURNING report_id",
             (tenant_id, card_id, case.get("channel", "member_web"),
-             case["report"], received))
+             tier, case["report"], received, lane))
+        return str(cur.fetchone()[0])
 
 
 def grade_live(cases: list[dict], conn, *, call=None, prompts=ratified_prompts,
@@ -2862,7 +3045,11 @@ def dry_run_cost(conn, cases: list[dict], *, tenant_id: str, new_card) -> dict:
     usd_month, rate_in, rate_out = priced
 
     rows: list[dict] = []
+    structural_only = []
     for case in cases:
+        if "reports" in case:
+            structural_only.append(case["id"])
+            continue
         card_id = new_card(case)
         built: dict[str, object] = {}
         dispatched: list[str] = []
@@ -2930,6 +3117,7 @@ def dry_run_cost(conn, cases: list[dict], *, tenant_id: str, new_card) -> dict:
         "max_tokens_per_step": MAX_TOKENS_PER_STEP,
         "steps": len(STEPS),
         "cases": rows,
+        "structural_only": structural_only,
         "dispatches_real": sum(len(r["dispatched"]) for r in rows),
         "dispatches_ceiling": len(rows) * len(STEPS),
         "gated_cases": sum(1 for r in rows if r["gated"]),
@@ -2971,6 +3159,14 @@ def cost_report(cost: dict) -> str:
     lines = [
         "",
         "AC-6 CORPUS — WHAT ONE GRADING RUN WOULD COST (DRY RUN, NO WIRE)",
+    ]
+    if cost.get("structural_only"):
+        lines.append("  Structural-only scenarios excluded from the estimate: "
+                     + ", ".join(cost["structural_only"]))
+    if not rows:
+        lines.append("  No model cases to estimate. Estimated dispatches: 0.")
+        return "\n".join(lines)
+    lines += [
         f"  cases                     : {len(rows)}",
         f"  dispatches, realistic     : {cost['dispatches_real']}"
         f"   (U5 never dispatched; {cost['gated_cases']} card(s) gated at U1)",
@@ -3020,18 +3216,19 @@ def cost_report(cost: dict) -> str:
 
     dearest = max(rows, key=lambda row: case_usd(row, cost, CHARS_PER_TOKEN))
     cheapest_ungated = min((row for row in rows if not row["gated"]),
-                           key=lambda row: case_usd(row, cost, CHARS_PER_TOKEN))
-    lines += [
-        "",
-        "  THE CHEAPEST POSSIBLE FIRST LIVE ACT — ONE CASE:",
-        f"    cheapest UNGATED case   : {cheapest_ungated['id']} "
-        f"(${case_usd(cheapest_ungated, cost, lo):.4f} at the high-token "
-        "end) — seven real calls",
-        f"    dearest case            : {dearest['id']} "
-        f"(${case_usd(dearest, cost, lo):.4f} at the high-token end)",
-        "    ('cheapest any' above is a U1-GATED card: ONE call, and it "
-        "proves only the gate.)",
-    ]
+                           key=lambda row: case_usd(row, cost, CHARS_PER_TOKEN), default=None)
+    lines += ["", "  THE CHEAPEST POSSIBLE FIRST LIVE ACT — ONE CASE:"]
+    if cheapest_ungated is None:
+        lines.append("    no ungated case in this estimate")
+    else:
+        lines.append(f"    cheapest UNGATED case   : {cheapest_ungated['id']} "
+                     f"(${case_usd(cheapest_ungated, cost, lo):.4f} at the high-token "
+                     "end) — seven real calls")
+    lines.append(f"    dearest case            : {dearest['id']} "
+                 f"(${case_usd(dearest, cost, lo):.4f} at the high-token end)")
+    if cost["gated_cases"]:
+        lines.append("    ('cheapest any' above is a U1-GATED card: ONE call, and it "
+                     "proves only the gate.)")
     assumed = sorted({s for row in rows for s in row["built_at_empty_card"]})
     if assumed:
         lines.append(

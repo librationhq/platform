@@ -13,6 +13,7 @@ For a landing with tested squash SHA `$sha`, use these paths under a private evi
 <sha>/hosted/{run,jobs}.json
 <sha>/shadow/{run,jobs}.json
 <sha>/deciding/{run,jobs}.json    # only when the hosted comparison was a supplement
+<sha>/hosted/logs-<run>-<attempt>.zip  # original supplement attempt archive
 ```
 
 Save the unmodified ordinary REST JSON for the merged PR and the exact attempts. `gh` represents the authorized App wrapper in an agent session. `run` and `attempt` refer to one of the workflows above, and `folder` to its corresponding side. The current selected workflows fit one page of jobs. An expansion beyond that limit requires a complete export to satisfy the recorded `total_count`.
@@ -49,6 +50,8 @@ python3 tools/runner_observation.py "$evidence" --repo-tree "$clone" \
   --shadow-label "$runner_label" --shadow-prefix "$shadow_prefix" \
   --shadow-admission-job "$shadow_admission" > observation.json
 ```
+
+An ordinary observation uses the two pinned operator files `runner_observation.py` and `runner_shadow.py`. For a supplemental comparison, also retain the matching reviewed `runner_shadow_supplement.py` with the two files. Supply `--supplement-workflow-id` from GitHub’s published `runner-shadow-hosted.yml` workflow record and `--supplement-workflow-blob` from the independently reviewed Git blob for that file. Preserve the hosted supplement’s original exact-attempt ZIP alongside its run and job records. The numbered admission step must bind the completed normal deciding run, attempt and landing SHA before the hosted heavy jobs begin. If the supplement caller ran on a later protected commit than the end of the measurement window, also supply `--supplement-protected-tip` from a verified later protected main ref. The calculator checks first-parent continuity through that caller. An unavailable or older supplemental reader, missing pins, or missing archive or admission proof leaves the supplemental landing unmatched. Normal hosted comparisons require none of these additional inputs. [Exact-attempt collection](runner_shadow_supplement.md)
 
 Omit `--shadow-admission-job` if the approved workflow has none. `--shadow-runner` can be repeated for independently verified slots. For a successfully calculated report, use its `eligible` field. A successful process exit also covers a report whose streak is too short or has gaps.
 

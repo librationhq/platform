@@ -28,9 +28,26 @@ def read_record(path):
     return read_publication(path)[1]
 
 
+def _reject_constant(token):
+    raise ValueError(f"checkpoint contains non-standard JSON constant {token!r}")
+
+
+def _unique_object(pairs):
+    obj = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError(f"checkpoint contains duplicate JSON key {key!r}")
+        obj[key] = value
+    return obj
+
+
 def read_publication(path):
     contents = path.read_bytes()
-    record = json.loads(contents.decode("utf-8"))
+    record = json.loads(
+        contents.decode("utf-8"),
+        parse_constant=_reject_constant,
+        object_pairs_hook=_unique_object,
+    )
     if not isinstance(record, dict) or not isinstance(record.get("results"), list):
         raise ValueError("checkpoint must contain a results list")
     recorded = record.get("recorded_results", [])
