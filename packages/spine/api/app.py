@@ -672,11 +672,22 @@ def _seal_deflection(tenant_id: str, report_id: uuid.UUID) -> DeflectionSealOut:
     callback's render capability or the receipt page's admitted emergency
     contest. This private function is not a public route."""
     with _conn() as conn:
-        with conn.cursor() as cur:
-            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
-                        (tenant_id,))
         with conn.transaction():
             with conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (tenant_id,))
+                try:
+                    assert_session_tenant(cur, tenant_id)
+                except ValueError as exc:
+                    if (
+                        isinstance(exc.__cause__, psycopg.Error)
+                        and not isinstance(
+                            exc.__cause__,
+                            psycopg.errors.InvalidTextRepresentation,
+                        )
+                    ):
+                        raise exc.__cause__ from None
+                    raise
                 cur.execute(
                     "SELECT r.card_id, c.overlay, r.source_channel "
                     "FROM spine.reports r "
@@ -1938,11 +1949,32 @@ _WITHHELD_CLASS = {LegacySeal: "legacy", BrokenSeal: "seal",
 
 def _notice_words(conn, tenant_id: str, delivery_id, notice_state,
                   approved: bool) -> _Said:
-    """What the page may show of the notice's words. NEVER RAISES: the page
-    outranks the read (`notice_page`'s own rule for the fetch record), so a
-    failure withholds the words and says so, and the failure is logged by
-    class and notice id, with no value and no person."""
+    """What the page may show of the notice's words. Fails closed with
+    `ValueError` when the session's `app.tenant_id` does not match
+    `tenant_id` (`assert_session_tenant`). For all other read or seal
+    failures the page outranks the read (`notice_page`'s own rule for the
+    fetch record), so a failure withholds the words and says so, and the
+    failure is logged by class and notice id, with no value and no person."""
     log = logging.getLogger(__name__)
+    try:
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+    except ValueError as exc:
+        if (
+            isinstance(exc.__cause__, psycopg.Error)
+            and not isinstance(
+                exc.__cause__,
+                psycopg.errors.InvalidTextRepresentation,
+            )
+        ):
+            log.error("notice page: the words of notice %s were withheld "
+                      "(read)", f"(of delivery {delivery_id})")
+            return _Said(withheld="cannot", fictional=False)
+        raise
+    except psycopg.Error:
+        log.error("notice page: the words of notice %s were withheld "
+                  "(read)", f"(of delivery {delivery_id})")
+        return _Said(withheld="cannot", fictional=False)
     try:
         with conn.cursor() as cur:
             cur.execute("SELECT synthetic FROM spine.tenants WHERE "
@@ -1964,8 +1996,13 @@ def _notice_words(conn, tenant_id: str, delivery_id, notice_state,
     try:
         with conn.cursor() as cur:
             cur.execute(_NOTICE_WORDS, (tenant_id, delivery_id))
-            (notice_id, correction, artifact, rendering_hash,
-             *own, corrections) = cur.fetchone()
+            row = cur.fetchone()
+        if row is None:
+            log.error("notice page: the words of notice %s were withheld "
+                      "(missing)", f"(of delivery {delivery_id})")
+            return _Said(withheld="cannot", fictional=fictional)
+        (notice_id, correction, artifact, rendering_hash,
+         *own, corrections) = row
         if corrections:
             return _Said(withheld="corrected", fictional=fictional,
                          correction=correction, corrections=corrections)
