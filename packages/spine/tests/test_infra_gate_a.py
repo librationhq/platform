@@ -420,6 +420,12 @@ class TestMigrateSafePsqlEnv(unittest.TestCase):
         ipv6_env = self.migrate.dsn_env('postgresql://owner@[::1]:5432/spine')
         self.assertEqual(ipv6_env, {'PGUSER': 'owner', 'PGHOST': '::1', 'PGPORT': '5432', 'PGDATABASE': 'spine'})
 
+        ipv6_zone_env = self.migrate.dsn_env('postgresql://owner@[fe80::1%25eth0]:5432/spine')
+        self.assertEqual(
+            ipv6_zone_env,
+            {'PGUSER': 'owner', 'PGHOST': 'fe80::1%eth0', 'PGPORT': '5432', 'PGDATABASE': 'spine'},
+        )
+
         multi_env = self.migrate.dsn_env('postgresql://owner@h1.example.edu:5432,h2.example.edu:5433/spine')
         self.assertEqual(
             multi_env,
@@ -456,12 +462,13 @@ class TestMigrateSafePsqlEnv(unittest.TestCase):
         )
 
         kv_env = self.migrate.dsn_env(
-            "host=rds.example.edu port=5432 user=owner password='p w\\'\\\\x' dbname=spine sslmode=verify-full"
+            "host=rds.example.edu hostaddr=192.0.2.10 port=5432 user=owner password='p w\\'\\\\x' dbname=spine sslmode=verify-full"
         )
         self.assertEqual(
             kv_env,
             {
                 'PGHOST': 'rds.example.edu',
+                'PGHOSTADDR': '192.0.2.10',
                 'PGPORT': '5432',
                 'PGUSER': 'owner',
                 'PGPASSWORD': "p w'\\x",
@@ -469,6 +476,8 @@ class TestMigrateSafePsqlEnv(unittest.TestCase):
                 'PGSSLMODE': 'verify-full',
             },
         )
+        addr_v6 = self.migrate.dsn_env('hostaddr=fe80::1%eth0 dbname=spine')
+        self.assertEqual(addr_v6, {'PGHOSTADDR': 'fe80::1%eth0', 'PGDATABASE': 'spine'})
 
     def test_dsn_env_rejects_flag_injection_and_malformed_inputs_without_leaking_secret(self):
         bad_dsns = [
@@ -482,9 +491,45 @@ class TestMigrateSafePsqlEnv(unittest.TestCase):
             'postgresql://owner:topsecret@h/d ',
             'spine_db_bare_name',
             'postgresql://',
+            'postgresql://@',
+            'postgresql://:@',
+            'postgresql://owner@',
+            'postgresql://,/spine',
+            'postgresql://h1.example.edu,/spine',
+            'postgresql://,h1.example.edu/spine',
+            'postgresql://h1.example.edu,,h2.example.edu/spine',
+            'host=',
+            'dbname=',
+            "dbname='   '",
+            "host=rds.example.edu dbname='   '",
+            'hostaddr=,',
+            'hostaddr=,,, port=5432,5433,5434,5435',
+            'hostaddr=127.0.0.1, dbname=spine',
+            'hostaddr=not-an-ip dbname=spine',
+            'host=h1.example.edu,h2.example.edu hostaddr=127.0.0.1 dbname=spine',
+            'host=h1.example.edu hostaddr=127.0.0.1,192.0.2.1 dbname=spine',
             'postgresql://[user:topsecret]/db',
             'postgresql://owner:topsecret@[]/db',
-            'postgresql://owner:topsecret@h1:5432:6432/db',
+            'postgresql://owner:topsecret@[::1%eth0]/spine',
+            'postgresql://owner:topsecret@[::1%25]/spine',
+            'postgresql://owner:topsecret@[::1%25%2Cevil.example.edu]/spine',
+            'postgresql://owner:topsecret@h1.example.edu%2Cevil.example.edu/spine',
+            'postgresql://owner:topsecret@rds.example.edu evil/spine',
+            'postgresql://owner:topsecret@rds.example.edu%20evil/spine',
+            'postgresql://owner:topsecret@h1.example.edu:5432:6432/db',
+            'postgresql://owner:topsecret@rds.example.edu:notaport/spine?port=5432',
+            'postgresql://owner:topsecret@rds.example.edu:5432%2C6432/spine',
+            'postgresql://owner:topsecret@rds.example.edu:/spine',
+            'postgresql://owner:topsecret@[::1]:/spine',
+            'postgresql://owner:topsecret@rds.example.edu/spine?port=,,,',
+            'postgresql://owner:topsecret@rds.example.edu/spine?port=5432,6432',
+            'postgresql://owner:topsecret@rds.example.edu:' + ('9' * 5000) + '/spine',
+            'postgresql://owner:topsecret@rds.example.edu/spine?port=' + ('9' * 5000),
+            'postgresql://owner:topsecret%ff@rds.example.edu/spine',
+            'postgresql://owner:topsecret%2G@rds.example.edu/spine',
+            'postgresql://owner:topsecret%2@rds.example.edu/spine',
+            'postgresql://owner:topsecret%@rds.example.edu/spine',
+            'postgresql://owner:topsecret@rds.example.edu/spine?application_name=bad%ff',
             'postgresql://owner:topsecret@h/d#',
             'postgresql://owner:topsecret@h/d#fragment',
             'postgresql://owner:topsecret@h/d?sslmode',
@@ -541,7 +586,7 @@ class TestMigrateSafePsqlEnv(unittest.TestCase):
             env = {
                 'RUN_GATED_MIGRATE': 'I-AM-THE-GATED-RELEASE-STEP',
                 'SPINE_MIGRATE_DATABASE_URL': secret_dsn,
-                'PGHOST': 'stale.other.host',
+                'PGHOST': 'stale.other.example.edu',
                 'PGDATABASE': 'stale_other_db',
                 'PGCLIENTENCODING': 'LATIN1',
                 'PGSSLROOTCERT': '/etc/ssl/rds-ca.pem',
@@ -571,6 +616,102 @@ class TestMigrateSafePsqlEnv(unittest.TestCase):
             self.assertEqual(child_env['PGSSLMODE'], 'verify-full')
             self.assertEqual(child_env['PGCLIENTENCODING'], 'UTF8')
             self.assertEqual(child_env['PGSSLROOTCERT'], '/etc/ssl/rds-ca.pem')
+
+    def test_main_scrubs_all_ambient_pg_vars_and_preserves_only_strict_tls(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            mig_dir = Path(tmp)
+            (mig_dir / '0001_fixture.sql').write_text(
+                "BEGIN;\nSELECT 1;\nINSERT INTO spine.schema_migrations (version, file_sha256) "
+                f"VALUES ('0001', '{self.migrate.PLACEHOLDER}');\nCOMMIT;\n",
+                encoding='utf-8',
+            )
+            dsn_no_ssl = 'postgresql://owner:super_secret_pw@rds.example.edu:5432/spine'
+
+            def run_with_env(env):
+                captured: dict[str, object] = {}
+
+                def fake_execvp(file, args):
+                    captured['env'] = dict(os.environ)
+                    raise RuntimeError('execvp_intercepted')
+
+                with (
+                    mock.patch.dict(os.environ, env, clear=True),
+                    mock.patch.object(sys, 'argv', ['migrate.py', str(mig_dir)]),
+                    mock.patch.object(os, 'execvp', side_effect=fake_execvp),
+                    mock.patch.object(os, 'dup2'),
+                ):
+                    with self.assertRaisesRegex(RuntimeError, 'execvp_intercepted'):
+                        self.migrate.main()
+                return captured['env']
+
+            # Strictly TLS-strengthening ambient vars survive when DSN omits them;
+            # every other ambient PG* var is scrubbed fail-closed.
+            scrubbed_vars = {
+                'PGPASSFILE': '/tmp/evil.pgpass',
+                'PGSERVICEFILE': '/tmp/evil.pg_service.conf',
+                'PGSYSCONFDIR': '/tmp/evil-pgconf',
+                'PGSSLMAXPROTOCOLVERSION': 'TLSv1.0',
+                'PGSSLCERT': '/tmp/evil.crt',
+                'PGSSLKEY': '/tmp/evil.key',
+                'PGSSLCRL': '/tmp/evil.crl',
+                'PGSSLCRLDIR': '/tmp/evil-crldir',
+                'PGSSLSNI': '0',
+                'PGSSLCOMPRESSION': '1',
+                'PGREQUIREPEER': 'evil',
+                'PGKRBSRVNAME': 'evil',
+                'PGGSSLIB': 'evil',
+                'PGGSSDELEGATION': '1',
+                'PGSERVICE': 'evil_svc',
+                'PGOPTIONS': '-c search_path=evil',
+                'PGHOSTADDR': '192.0.2.1',
+                'PGAPPNAME': 'evil_app',
+                'PGCLIENTENCODING': 'LATIN1',
+                'PGCUSTOM_UNKNOWN': 'evil',
+            }
+            strict_tls = {
+                'PGSSLMODE': 'verify-full',
+                'PGSSLROOTCERT': '/etc/ssl/rds-ca.pem',
+                'PGCHANNELBINDING': 'require',
+                'PGREQUIREAUTH': 'scram-sha-256',
+                'PGSSLMINPROTOCOLVERSION': 'TLSv1.3',
+            }
+            child_env = run_with_env({
+                'RUN_GATED_MIGRATE': 'I-AM-THE-GATED-RELEASE-STEP',
+                'SPINE_MIGRATE_DATABASE_URL': dsn_no_ssl,
+                **scrubbed_vars,
+                **strict_tls,
+            })
+            for k, v in strict_tls.items():
+                self.assertEqual(child_env.get(k), v, f'expected strict ambient TLS var {k} preserved')
+            for k in scrubbed_vars:
+                if k == 'PGCLIENTENCODING':
+                    self.assertEqual(child_env[k], 'UTF8')
+                else:
+                    self.assertNotIn(k, child_env, f'expected ambient {k} scrubbed')
+
+            # Weak ambient sslmode / channel_binding / TLS version / require_auth
+            # (downgrade risk) MUST be scrubbed.
+            for weak_mode, weak_tls, weak_auth in (
+                ('disable', 'TLSv1', 'none'),
+                ('allow', 'TLSv1.1', 'password'),
+                ('prefer', 'TLSv1.1', 'md5'),
+                ('prefer', 'TLSv1', '!scram-sha-256'),
+            ):
+                with self.subTest(weak_sslmode=weak_mode, weak_tls=weak_tls, weak_auth=weak_auth):
+                    weak_env = run_with_env({
+                        'RUN_GATED_MIGRATE': 'I-AM-THE-GATED-RELEASE-STEP',
+                        'SPINE_MIGRATE_DATABASE_URL': dsn_no_ssl,
+                        'PGSSLMODE': weak_mode,
+                        'PGCHANNELBINDING': 'disable',
+                        'PGSSLMINPROTOCOLVERSION': weak_tls,
+                        'PGREQUIREAUTH': weak_auth,
+                        'PGPASSFILE': '/tmp/evil.pgpass',
+                    })
+                    self.assertNotIn('PGSSLMODE', weak_env)
+                    self.assertNotIn('PGCHANNELBINDING', weak_env)
+                    self.assertNotIn('PGSSLMINPROTOCOLVERSION', weak_env)
+                    self.assertNotIn('PGREQUIREAUTH', weak_env)
+                    self.assertNotIn('PGPASSFILE', weak_env)
 
     def test_main_refuses_flag_injection_before_execvp(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -224,6 +224,20 @@ Before an authorized release act, the host needs:
   do not put secret values in this document or release logs. The runner uses
   `psql -w` (never prompt for a password) and `-X` (ignore psqlrc), so required
   connection/authentication settings cannot depend on a prompt or psqlrc.
+  `infra/migrate.py` validates the DSN and passes only supported libpq `PG*`
+  environment variables to `psql` (`host`, `hostaddr`, `port`, `dbname`,
+  `user`, `password`, `passfile`, `require_auth`, `channel_binding`, `service`,
+  `options`, `application_name`, `ssl*`, `gss*`, `krbsrvname`, `requirepeer`,
+  `connect_timeout`, `client_encoding`, `target_session_attrs`,
+  `load_balance_hosts`), never placing credentials in `psql` `argv`. Libpq
+  parameters with no `PG*` environment variable (for example TCP keepalive
+  options such as `keepalives*` or `tcp_user_timeout`) are intentionally
+  refused rather than silently dropped. Before `execvp`, all ambient `PG*`
+  variables are scrubbed fail-closed except strictly TLS-strengthening ambient
+  settings (`PGSSLMODE` in `{require, verify-ca, verify-full}`,
+  `PGSSLROOTCERT`, `PGCHANNELBINDING=require`, `PGREQUIREAUTH` in
+  `{scram-sha-256, gss, sspi}`, `PGSSLMINPROTOCOLVERSION` in
+  `{TLSv1.2, TLSv1.3}`) when omitted from the DSN.
 - **The explicit release gate:** only for the authorized act, the runner
   requires `RUN_GATED_MIGRATE=I-AM-THE-GATED-RELEASE-STEP`. It is a separate
   release step, never an app or worker boot step; the word does not replace

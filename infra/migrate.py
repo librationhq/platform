@@ -21,7 +21,6 @@ from pathlib import Path
 import re
 import sys
 import tempfile
-from urllib.parse import unquote
 
 PLACEHOLDER = '(computed by the apply harness at apply time)'
 # Stable, database-local, two-int advisory key; every release uses this key.
@@ -450,26 +449,98 @@ _DSN_PARAM_TO_ENV = {
     'sslnegotiation': 'PGSSLNEGOTIATION',
 }
 
-# Target-routing PG* vars cleared before applying the parsed DSN so ambient
-# shell variables cannot silently redirect or override the migration target.
-_CLEAR_PG_ENV = (
-    'PGHOST', 'PGHOSTADDR', 'PGPORT', 'PGDATABASE', 'PGUSER', 'PGPASSWORD',
-    'PGSERVICE', 'PGAPPNAME', 'PGOPTIONS', 'PGSSLMODE', 'PGTARGETSESSIONATTRS',
-    'PGCHANNELBINDING', 'PGREQUIREAUTH', 'PGCONNECT_TIMEOUT', 'PGGSSENCMODE',
-    'PGLOADBALANCEHOSTS', 'PGSSLNEGOTIATION',
-)
+# Strictly TLS-strengthening ambient allowlists allowed to survive PG* scrubbing.
+_STRICT_AMBIENT_SSLMODES = frozenset({'require', 'verify-ca', 'verify-full'})
+_STRICT_AMBIENT_TLS_VERSIONS = frozenset({'TLSv1.2', 'TLSv1.3'})
+_STRICT_AMBIENT_REQUIREAUTH = frozenset({'scram-sha-256', 'gss', 'sspi'})
+_HEX_DIGITS = frozenset('0123456789abcdefABCDEF')
+_IPV6_ZONE_RE = re.compile(r'^[A-Za-z0-9._-]+$')
 
 
-def _validate_port(raw: str) -> None:
-    for part in raw.split(','):
-        if part == '':
-            continue
-        if not part.isascii() or not part.isdigit() or not (1 <= int(part) <= 65535):
+def _strict_unquote(raw: str) -> str:
+    """Strict RFC 3986 percent-decoding with UTF-8 errors='strict' and no secret echo."""
+    if '%' not in raw:
+        return raw
+    out = bytearray()
+    i, n = 0, len(raw)
+    while i < n:
+        ch = raw[i]
+        if ch == '%':
+            if i + 2 >= n or raw[i + 1] not in _HEX_DIGITS or raw[i + 2] not in _HEX_DIGITS:
+                raise ValueError('SPINE_MIGRATE_DATABASE_URL has an invalid percent-escape')
+            out.append(int(raw[i + 1:i + 3], 16))
+            i += 3
+        else:
+            try:
+                out.extend(ch.encode('utf-8'))
+            except UnicodeEncodeError:
+                raise ValueError('SPINE_MIGRATE_DATABASE_URL has invalid UTF-8 encoding') from None
+            i += 1
+    try:
+        return out.decode('utf-8', errors='strict')
+    except UnicodeDecodeError:
+        raise ValueError('SPINE_MIGRATE_DATABASE_URL has invalid UTF-8 percent-encoding') from None
+
+
+def _validate_single_port(port_str: str) -> None:
+    if not (1 <= len(port_str) <= 5) or not port_str.isascii() or not port_str.isdigit():
+        raise ValueError('SPINE_MIGRATE_DATABASE_URL contains an invalid port')
+    if not (1 <= int(port_str) <= 65535):
+        raise ValueError('SPINE_MIGRATE_DATABASE_URL contains an invalid port')
+
+
+def _validate_port_param(raw: str, host_count: int) -> None:
+    parts = raw.split(',')
+    if not any(parts):
+        raise ValueError('SPINE_MIGRATE_DATABASE_URL contains an invalid port')
+    if host_count <= 1:
+        if len(parts) != 1:
             raise ValueError('SPINE_MIGRATE_DATABASE_URL contains an invalid port')
+        _validate_single_port(parts[0])
+        return
+    if len(parts) not in (1, host_count):
+        raise ValueError('SPINE_MIGRATE_DATABASE_URL contains an invalid port')
+    for part in parts:
+        if part != '':
+            _validate_single_port(part)
 
 
 def _has_ascii_control(text: str, *, allow_tab: bool = False) -> bool:
     return any((ord(ch) < 32 and not (allow_tab and ch == '\t')) or ord(ch) == 127 for ch in text)
+
+
+def _validate_hostaddr_entry(entry: str) -> None:
+    if not entry:
+        raise ValueError('SPINE_MIGRATE_DATABASE_URL contains an invalid hostaddr')
+    if '%' in entry:
+        addr, zone = entry.split('%', 1)
+        if not zone or not _IPV6_ZONE_RE.fullmatch(zone):
+            raise ValueError('SPINE_MIGRATE_DATABASE_URL contains an invalid hostaddr')
+        try:
+            ipaddress.IPv6Address(addr)
+        except ValueError:
+            raise ValueError('SPINE_MIGRATE_DATABASE_URL contains an invalid hostaddr') from None
+    else:
+        try:
+            ipaddress.ip_address(entry)
+        except ValueError:
+            raise ValueError('SPINE_MIGRATE_DATABASE_URL contains an invalid hostaddr') from None
+
+
+def _snapshot_ambient_tls(environ: dict[str, str]) -> dict[str, str]:
+    """Capture only strictly TLS-strengthening ambient PG* settings before scrubbing."""
+    preserved: dict[str, str] = {}
+    if environ.get('PGSSLMODE') in _STRICT_AMBIENT_SSLMODES:
+        preserved['PGSSLMODE'] = environ['PGSSLMODE']
+    if environ.get('PGSSLROOTCERT'):
+        preserved['PGSSLROOTCERT'] = environ['PGSSLROOTCERT']
+    if environ.get('PGCHANNELBINDING') == 'require':
+        preserved['PGCHANNELBINDING'] = 'require'
+    if environ.get('PGREQUIREAUTH') in _STRICT_AMBIENT_REQUIREAUTH:
+        preserved['PGREQUIREAUTH'] = environ['PGREQUIREAUTH']
+    if environ.get('PGSSLMINPROTOCOLVERSION') in _STRICT_AMBIENT_TLS_VERSIONS:
+        preserved['PGSSLMINPROTOCOLVERSION'] = environ['PGSSLMINPROTOCOLVERSION']
+    return preserved
 
 
 def dsn_env(dsn: str) -> dict[str, str]:
@@ -505,15 +576,17 @@ def dsn_env(dsn: str) -> dict[str, str]:
             userinfo, hostport = netloc.rsplit('@', 1)
             if ':' in userinfo:
                 user, password = userinfo.split(':', 1)
-                params['user'] = unquote(user)
-                params['password'] = unquote(password)
+                params['user'] = _strict_unquote(user)
+                params['password'] = _strict_unquote(password)
             else:
-                params['user'] = unquote(userinfo)
+                params['user'] = _strict_unquote(userinfo)
         else:
             hostport = netloc
         if hostport:
             hosts, ports = [], []
             for entry in hostport.split(','):
+                if not entry:
+                    raise ValueError('SPINE_MIGRATE_DATABASE_URL has an empty host entry')
                 if entry.startswith('['):
                     end = entry.find(']')
                     if end < 0:
@@ -521,17 +594,34 @@ def dsn_env(dsn: str) -> dict[str, str]:
                     raw_host = entry[1:end]
                     if not raw_host:
                         raise ValueError('SPINE_MIGRATE_DATABASE_URL has an empty IPv6 host')
-                    host = unquote(raw_host)
-                    addr = host.split('%', 1)[0]
-                    try:
-                        ipaddress.IPv6Address(addr)
-                    except ValueError:
-                        raise ValueError('SPINE_MIGRATE_DATABASE_URL has an invalid IPv6 host') from None
+                    if '%' in raw_host:
+                        pct = raw_host.find('%')
+                        if raw_host[pct:pct + 3] != '%25':
+                            raise ValueError('SPINE_MIGRATE_DATABASE_URL has an invalid IPv6 zone escape')
+                        raw_addr = raw_host[:pct]
+                        raw_zone = raw_host[pct + 3:]
+                        if not raw_zone:
+                            raise ValueError('SPINE_MIGRATE_DATABASE_URL has an empty IPv6 zone')
+                        try:
+                            ipaddress.IPv6Address(raw_addr)
+                        except ValueError:
+                            raise ValueError('SPINE_MIGRATE_DATABASE_URL has an invalid IPv6 host') from None
+                        zone = _strict_unquote(raw_zone)
+                        if not _IPV6_ZONE_RE.fullmatch(zone):
+                            raise ValueError('SPINE_MIGRATE_DATABASE_URL has an invalid IPv6 zone')
+                        host = f'{raw_addr}%{zone}'
+                    else:
+                        try:
+                            ipaddress.IPv6Address(raw_host)
+                        except ValueError:
+                            raise ValueError('SPINE_MIGRATE_DATABASE_URL has an invalid IPv6 host') from None
+                        host = raw_host
                     rest_hp = entry[end + 1:]
-                    if rest_hp.startswith(':'):
-                        port = unquote(rest_hp[1:])
-                    elif rest_hp == '':
+                    if rest_hp == '':
                         port = ''
+                    elif rest_hp.startswith(':'):
+                        port = _strict_unquote(rest_hp[1:])
+                        _validate_single_port(port)
                     else:
                         raise ValueError('SPINE_MIGRATE_DATABASE_URL has an invalid IPv6 host:port')
                 else:
@@ -542,9 +632,14 @@ def dsn_env(dsn: str) -> dict[str, str]:
                         raise ValueError('SPINE_MIGRATE_DATABASE_URL has an invalid host:port')
                     if colon_count == 1:
                         raw_host, raw_port = entry.split(':', 1)
-                        host, port = unquote(raw_host), unquote(raw_port)
+                        host = _strict_unquote(raw_host)
+                        port = _strict_unquote(raw_port)
+                        _validate_single_port(port)
                     else:
-                        host, port = unquote(entry), ''
+                        host = _strict_unquote(entry)
+                        port = ''
+                    if ',' in host or any(ch.isspace() for ch in host):
+                        raise ValueError('SPINE_MIGRATE_DATABASE_URL has an invalid host')
                 hosts.append(host)
                 ports.append(port)
             if any(hosts):
@@ -552,13 +647,13 @@ def dsn_env(dsn: str) -> dict[str, str]:
             if any(ports):
                 params['port'] = ','.join(ports)
         if raw_path:
-            params['dbname'] = unquote(raw_path)
+            params['dbname'] = _strict_unquote(raw_path)
         if query:
             for pair in query.split('&'):
                 if not pair or '=' not in pair:
                     raise ValueError('SPINE_MIGRATE_DATABASE_URL has a malformed URI query')
                 raw_key, raw_val = pair.split('=', 1)
-                params[unquote(raw_key)] = unquote(raw_val)
+                params[_strict_unquote(raw_key)] = _strict_unquote(raw_val)
     elif '=' in dsn:
         i, n = 0, len(dsn)
         while i < n:
@@ -621,8 +716,25 @@ def dsn_env(dsn: str) -> dict[str, str]:
 
     if not params:
         raise ValueError('SPINE_MIGRATE_DATABASE_URL must include connection parameters')
+    if 'dbname' in params and params['dbname'] and not params['dbname'].strip():
+        raise ValueError('SPINE_MIGRATE_DATABASE_URL contains an invalid dbname')
+    if not (params.get('host') or params.get('hostaddr') or params.get('dbname', '').strip()):
+        raise ValueError('SPINE_MIGRATE_DATABASE_URL must specify a non-empty host or dbname')
+    host_parts: list[str] = []
+    if 'host' in params and params['host']:
+        host_parts = params['host'].split(',')
+        if any(not h or any(ch.isspace() for ch in h) for h in host_parts):
+            raise ValueError('SPINE_MIGRATE_DATABASE_URL has an invalid host')
+    hostaddr_parts: list[str] = []
+    if 'hostaddr' in params and params['hostaddr']:
+        hostaddr_parts = params['hostaddr'].split(',')
+        for addr_entry in hostaddr_parts:
+            _validate_hostaddr_entry(addr_entry)
+    if host_parts and hostaddr_parts and len(host_parts) != len(hostaddr_parts):
+        raise ValueError('SPINE_MIGRATE_DATABASE_URL has mismatched host and hostaddr counts')
+    host_count = len(host_parts) or len(hostaddr_parts) or 1
     if 'port' in params:
-        _validate_port(params['port'])
+        _validate_port_param(params['port'], host_count)
 
     env: dict[str, str] = {}
     for key, value in params.items():
@@ -651,9 +763,16 @@ def main() -> int:
     payload = script(migrations)
     # Pass connection parameters strictly via libpq PG* environment variables
     # (never via psql argv) so credentials never appear in process listings and
-    # DSN values can never be parsed as psql CLI flags.
-    for key in _CLEAR_PG_ENV:
-        os.environ.pop(key, None)
+    # DSN values can never be parsed as psql CLI flags. Scrub all ambient PG*
+    # variables fail-closed, preserving only strictly TLS-strengthening ambient
+    # settings when the DSN omits them.
+    ambient_tls = _snapshot_ambient_tls(os.environ)
+    for key in list(os.environ):
+        if key.startswith('PG'):
+            os.environ.pop(key, None)
+    for key, value in ambient_tls.items():
+        if key not in pg_env:
+            os.environ[key] = value
     os.environ.update(pg_env)
     os.environ.pop('SPINE_MIGRATE_DATABASE_URL', None)
     # Also bind psql's startup encoding; the ASCII-only SQL preamble explicitly
