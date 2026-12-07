@@ -1,29 +1,34 @@
 """Regression tests for `.dockerignore` build-context hardening.
 
-Implements Docker/BuildKit `patternmatcher` semantics (root-anchored globs,
-`**` multi-segment matching, `*`/`?`/`[...]` single-segment wildcards, `#`
-comments, `!` negation, and parent-directory exclusion inheritance) and
+Implements Docker/BuildKit `moby/patternmatcher` semantics (UTF-8 BOM stripping,
+root-anchored globs, `**` multi-segment matching, `*`/`?`/`[...]`/`[^...]`
+single-segment Go `filepath.Match` wildcards, `#` comments, `!` negation,
+POSIX `.`/`..` normalization, and parent-directory exclusion inheritance) and
 verifies:
-  1. Secrets, credentials, walled governance paths, test suites, caches,
-     virtualenvs, and non-runtime repository trees are excluded.
-  2. Every runtime and stage-1 console build input (including `Dockerfile`,
-     `.dockerignore`, `packages/spine/requirements-runtime.txt`, and
-     `web/src/**/*.test.*` required by `tsc -b`) remains included.
-  3. Zero non-test Python modules under `packages/` import `packages.spine.tests`
-     or relative `.tests` (AST-verified).
+  1. All five `WALL-FOUNDER` families (case-insensitive & recursive), secrets,
+     credentials, agent harness configs, test suites, caches, virtualenvs, and
+     non-runtime repository trees are excluded.
+  2. Every active rule line in `.dockerignore` is non-redundant (100% single-
+     line deletion mutation kill rate).
+  3. Every tracked runtime and stage-1 console build input (`git ls-files -z --
+     packages web`, excluding `packages/**/tests` and `*.md`) plus `Dockerfile`,
+     `.dockerignore`, and `packages/spine/requirements-runtime.txt` remains
+     included.
+  4. Zero tracked non-test Python modules under `packages/` import
+     `packages.spine.tests` or relative `.tests` (AST-verified).
 """
 from __future__ import annotations
 
 import ast
 from dataclasses import dataclass
 from pathlib import Path
+import posixpath
 import re
+import subprocess
 import unittest
 
 ROOT = Path(__file__).resolve().parents[3]
 DOCKERIGNORE = ROOT / '.dockerignore'
-PACKAGES = ROOT / 'packages'
-WEB = ROOT / 'web'
 
 
 @dataclass(frozen=True)
@@ -53,7 +58,7 @@ def _translate_segment(segment: str) -> str:
             i += 1
         elif ch == '[':
             j = i + 1
-            if j < n and segment[j] in ('!', '^'):
+            if j < n and segment[j] == '^':
                 j += 1
             if j < n and segment[j] == ']':
                 j += 1
@@ -67,8 +72,6 @@ def _translate_segment(segment: str) -> str:
                 i += 1
             else:
                 inner = segment[i + 1:j]
-                if inner.startswith('!'):
-                    inner = '^' + inner[1:]
                 out.append(f'(?!/)[{inner}]')
                 i = j + 1
         else:
@@ -109,15 +112,18 @@ def _compile_docker_pattern(pattern: str) -> re.Pattern[str]:
 
 def _clean_pattern(raw_pattern: str) -> str:
     p = raw_pattern.strip()
-    p = re.sub(r'/+', '/', p)
-    p = p.lstrip('/').rstrip('/')
-    while p.startswith('./'):
-        p = p[2:]
+    if not p:
+        return ''
+    p = posixpath.normpath(p).lstrip('/')
+    if p == '.':
+        return ''
     return p
 
 
 def parse_dockerignore(text: str) -> list[IgnoreRule]:
     """Parse `.dockerignore` text into ordered IgnoreRule entries."""
+    if text.startswith('\ufeff'):
+        text = text[1:]
     rules: list[IgnoreRule] = []
     for line in text.splitlines():
         if not line.strip() or line.startswith('#'):
@@ -129,7 +135,7 @@ def parse_dockerignore(text: str) -> list[IgnoreRule]:
         else:
             exclusion = True
             cleaned = _clean_pattern(stripped)
-        if not cleaned or cleaned == '.':
+        if not cleaned:
             continue
         rules.append(
             IgnoreRule(
@@ -144,6 +150,8 @@ def parse_dockerignore(text: str) -> list[IgnoreRule]:
 
 def _path_prefixes(rel_path: str) -> tuple[str, ...]:
     cleaned = _clean_pattern(rel_path)
+    if not cleaned:
+        return ()
     parts = cleaned.split('/')
     return tuple('/'.join(parts[:k]) for k in range(1, len(parts) + 1))
 
@@ -158,32 +166,48 @@ def is_excluded(rules: list[IgnoreRule], rel_path: str) -> bool:
     return excluded
 
 
-class TestDockerignoreMatcherSemantics(unittest.TestCase):
-    """Self-tests verifying the matcher obeys Docker/BuildKit patternmatcher semantics."""
+def _tracked_files(*prefixes: str) -> list[str]:
+    """Return tracked POSIX paths under `prefixes` from git's index (ruling 88)."""
+    res = subprocess.run(
+        ['git', '-C', str(ROOT), 'ls-files', '-z', '--', *prefixes],
+        capture_output=True,
+        check=True,
+    )
+    return [entry.decode('utf-8') for entry in res.stdout.split(b'\x00') if entry]
 
-    def test_root_anchoring_vs_doublestar_and_negation(self):
+
+class TestDockerignoreMatcherSemantics(unittest.TestCase):
+    """Self-tests verifying the matcher obeys Go `moby/patternmatcher` semantics."""
+
+    def test_root_anchoring_bom_normpath_charclass_doublestar_and_negation(self):
         rules = parse_dockerignore(
-            '# comment line\n'
+            '\ufeff# comment line with leading UTF-8 BOM\n'
             '\n'
             '*DOSSIER*\n'
-            'build/\n'
+            './build/sub/../\n'
             '!build/keep.txt\n'
             'logs/app?.log\n'
+            'chars/[^a].txt\n'
             '**/*.secret\n'
         )
         # Root-anchored wildcard matches root only, NOT nested paths.
         self.assertTrue(is_excluded(rules, 'FOUNDER_DOSSIER.txt'))
         self.assertFalse(is_excluded(rules, 'nested/MY_DOSSIER.json'))
 
-        # Directory pattern excludes directory and all descendants; negation overrides match.
+        # Normalized directory pattern excludes directory and descendants; negation overrides.
         self.assertTrue(is_excluded(rules, 'build'))
-        self.assertTrue(is_excluded(rules, 'build/out.bin'))
+        self.assertTrue(is_excluded(rules, './build/a/../out.bin'))
         self.assertFalse(is_excluded(rules, 'build/keep.txt'))
 
         # Single-char '?' wildcard stays within one segment.
         self.assertTrue(is_excluded(rules, 'logs/app1.log'))
         self.assertFalse(is_excluded(rules, 'logs/app12.log'))
         self.assertFalse(is_excluded(rules, 'logs/app/.log'))
+
+        # Go filepath.Match negated character class '[^a]' excludes 'a' and '/'.
+        self.assertTrue(is_excluded(rules, 'chars/b.txt'))
+        self.assertFalse(is_excluded(rules, 'chars/a.txt'))
+        self.assertFalse(is_excluded(rules, 'chars//.txt'))
 
         # '**/' matches zero or more leading directories.
         self.assertTrue(is_excluded(rules, 'root.secret'))
@@ -199,99 +223,150 @@ class TestDockerignoreMatcherSemantics(unittest.TestCase):
 
 
 class TestDockerignoreHardening(unittest.TestCase):
-    """Verifies `.dockerignore` excludes secrets, tests, and non-runtime trees while preserving runtime inputs."""
+    """Verifies `.dockerignore` excludes all walled/secret/test/non-runtime paths with 100% rule utility."""
+
+    MUST_EXCLUDE: tuple[str, ...] = (
+        # VCS, CI, & agent harness configs (root & nested)
+        '.git/HEAD',
+        '.github/workflows/road.yml',
+        '.claude/settings.json',
+        'packages/spine/.claude/settings.json',
+        'packages/spine/.codex/config.toml',
+        '.cursor/rules.json',
+        'packages/spine/.cursor/settings.json',
+        '.devin/config.yaml',
+        'packages/spine/.devin/config.yaml',
+        '.windsurf/rules.json',
+        'packages/spine/.windsurf/rules.json',
+        '.gemini/settings.json',
+        'packages/spine/.gemini/settings.json',
+        '.agents/skills.json',
+        'packages/spine/.agents/skills.json',
+        '.mcp.json',
+        'web/.mcp.json',
+        # Bytecode & web build caches (split so __pycache__ and .pyc do not mask each other)
+        'packages/spine/__pycache__/x.txt',
+        'packages/spine/orphan.pyc',
+        'packages/spine/orphan.pyo',
+        'packages/spine/orphan.pyd',
+        'web/node_modules/pkg/index.js',
+        'web/dist/index.html',
+        'web/tsconfig.tsbuildinfo',
+        # WALL-FOUNDER family 1: .env* / *.env / *.env.* (root, nested, suffix, uppercase)
+        '.env',
+        '.env.local',
+        '.envrc',
+        'prod.env',
+        'PROD.ENV',
+        'app.env.local',
+        'packages/spine/.env',
+        'packages/spine/.env.production',
+        'packages/spine/.env_local',
+        'packages/spine/.ENV',
+        'web/.env-prod',
+        'web/local.env',
+        'web/prod.ENV.bak',
+        # Private keys, certificates, keystores, local DBs, package-registry & SSH creds
+        'certs/server.pem',
+        'packages/spine/SERVER.PEM',
+        'packages/spine/private.key',
+        'packages/spine/PRIVATE.KEY',
+        'web/dev.p12',
+        'web/DEV.P12',
+        'packages/spine/ca.pfx',
+        'web/CA.PFX',
+        'packages/spine/keystore.jks',
+        'web/TRUST.JKS',
+        'packages/spine/local.sqlite',
+        'packages/spine/local.sqlite3',
+        'web/DEV.SQLITE3',
+        'packages/spine/local.db',
+        'web/LOCAL.DB',
+        '.npmrc',
+        'web/.npmrc',
+        '.pypirc',
+        'packages/spine/.pypirc',
+        'id_rsa',
+        'packages/spine/id_rsa.pub',
+        'id_ed25519',
+        'packages/spine/id_ed25519.pub',
+        # WALL-FOUNDER family 2: sheets (root, nested, mixed case)
+        'sheets/roster.csv',
+        'nested/sheets/roster.csv',
+        'packages/spine/Sheets/roster.csv',
+        # WALL-FOUNDER family 3: exchange (founder-lane / sealed-lane, root, nested, mixed case)
+        'exchange/founder-lane/x.txt',
+        'Exchange/sealed-lane/x.txt',
+        'packages/spine/Exchange/founder-lane/note.txt',
+        # WALL-FOUNDER family 4: **DOSSIER** (root, nested, mixed case)
+        'FOUNDER_DOSSIER.txt',
+        'nested/MY_DOSSIER.json',
+        'packages/spine/founder_dossier.txt',
+        # WALL-FOUNDER family 5: crucible (non-markdown, root, nested, mixed case)
+        'crucible/ANSWERS.json',
+        'Crucible/ANSWERS.json',
+        'web/Crucible/answers.txt',
+        # Test suites under packages/**/tests (top-level & nested subpackage)
+        'packages/spine/tests/test_health_seam.py',
+        'packages/spine/tests/fixtures/foo.json',
+        'packages/spine/subpkg/tests/test_unit.py',
+        # Local caches, virtualenvs, OS & loop artifacts
+        '.venv/bin/python',
+        '.venv-py314/bin/python',
+        'packages/spine/.venv/bin/python',
+        'venv/bin/python',
+        'packages/spine/venv/bin/python',
+        '.pytest_cache/v',
+        'packages/spine/.pytest_cache/v',
+        'web/.cache/x',
+        '.DS_Store',
+        'packages/spine/.DS_Store',
+        '.loop_done',
+        # Markdown docs & non-runtime repository trees
+        'README.md',
+        'README.MD',
+        'packages/spine/proof/TSA_CHARTER.md',
+        'packages/spine/statespec/TRANSITIONS.generated.md',
+        'briefs/x.txt',
+        'db/migrations/0001.sql',
+        'design/x.html',
+        'evals/run_evals.py',
+        'evidence/x.json',
+        'infra/fargate.tf',
+        'research/x.txt',
+        'road/scan.py',
+        'scripts/x.sh',
+        'session/x.txt',
+        'specs/x.txt',
+        'tools/x.py',
+        'verifier/x.py',
+        'work/tmp.txt',
+        'loop.sh',
+    )
 
     @classmethod
     def setUpClass(cls):
         cls.rules = parse_dockerignore(DOCKERIGNORE.read_text(encoding='utf-8'))
 
-    def test_excludes_tests_secrets_walled_paths_caches_and_non_runtime_trees(self):
-        must_exclude = [
-            # Test suite under packages/*/tests
-            'packages/spine/tests/test_health_seam.py',
-            'packages/spine/tests/fixtures/foo.json',
-            'packages/spine/tests/golden/proof_export_v1_ca.pem',
-            # Environment & secret files (root, nested, suffix variants, and uppercase)
-            '.env',
-            '.env.local',
-            '.envrc',
-            'prod.env',
-            'PROD.ENV',
-            'packages/spine/.env',
-            'packages/spine/.env.production',
-            'packages/spine/.env_local',
-            'packages/spine/.ENV',
-            'web/.env-prod',
-            'web/local.env',
-            # Private keys & certificates (case-insensitive)
-            'certs/server.pem',
-            'packages/spine/SERVER.PEM',
-            'packages/spine/private.key',
-            'packages/spine/PRIVATE.KEY',
-            'web/dev.p12',
-            'web/DEV.P12',
-            'infra/ca.pfx',
-            'infra/CA.PFX',
-            # Walled governance paths (root, nested, and case variants)
-            'sheets/roster.csv',
-            'nested/sheets/roster.csv',
-            'packages/spine/Sheets/roster.csv',
-            'FOUNDER_DOSSIER.txt',
-            'nested/MY_DOSSIER.json',
-            'packages/spine/founder_dossier.txt',
-            # Agent harness configs & non-runtime repository trees
-            '.git/HEAD',
-            '.github/workflows/road.yml',
-            '.claude/settings.json',
-            'packages/spine/.claude/settings.json',
-            'packages/spine/.codex/config.toml',
-            'web/.mcp.json',
-            'briefs/x.txt',
-            'design/x.html',
-            'evals/run_evals.py',
-            'exchange/x.txt',
-            'research/x.txt',
-            'specs/x.txt',
-            'loop.sh',
-            'db/migrations/0001.sql',
-            'road/scan.py',
-            'infra/fargate.tf',
-            'tools/x.py',
-            'crucible/ANSWERS.md',
-            'verifier/x.py',
-            'work/tmp.txt',
-            'evidence/x.json',
-            'scripts/x.sh',
-            'session/x.txt',
-            # Local caches, virtualenvs, compiled bytecode, OS/loop artifacts (root & nested)
-            '.venv/bin/python',
-            '.venv-py314/bin/python',
-            'packages/spine/.venv/bin/python',
-            'venv/bin/python',
-            'packages/spine/venv/bin/python',
-            '.pytest_cache/v',
-            'packages/spine/.pytest_cache/v',
-            'web/.cache/x',
-            'web/dist/index.html',
-            'web/node_modules/pkg/index.js',
-            'web/tsconfig.tsbuildinfo',
-            'packages/spine/__pycache__/x.pyc',
-            'packages/spine/x.pyo',
-            'packages/spine/x.pyd',
-            '.DS_Store',
-            'packages/spine/.DS_Store',
-            '.loop_done',
-            # Markdown documentation (root, nested, and uppercase)
-            'README.md',
-            'README.MD',
-            'packages/spine/proof/TSA_CHARTER.md',
-            'packages/spine/statespec/TRANSITIONS.generated.md',
-        ]
-        for path in must_exclude:
+    def test_excludes_all_walled_secret_test_cache_and_non_runtime_paths(self):
+        for path in self.MUST_EXCLUDE:
             with self.subTest(excluded_path=path):
                 self.assertTrue(
                     is_excluded(self.rules, path),
                     f'expected .dockerignore to exclude {path!r}',
+                )
+
+    def test_every_rule_is_non_redundant_by_single_line_deletion_mutation(self):
+        """Deleting any single active rule in `.dockerignore` must uncover at least one MUST_EXCLUDE path."""
+        self.assertGreater(len(self.rules), 40, 'expected full hardened rule set')
+        for idx, rule in enumerate(self.rules):
+            mutated = self.rules[:idx] + self.rules[idx + 1:]
+            uncovered = [p for p in self.MUST_EXCLUDE if not is_excluded(mutated, p)]
+            with self.subTest(deleted_rule=rule.raw):
+                self.assertTrue(
+                    uncovered,
+                    f'1-line deletion mutation survived for rule {rule.raw!r}: '
+                    f'rule is redundant or lacks an unmasked exclusion fixture',
                 )
 
     def test_retains_all_runtime_and_console_build_inputs(self):
@@ -319,65 +394,61 @@ class TestDockerignoreHardening(unittest.TestCase):
                     f'expected .dockerignore to include {path!r}',
                 )
 
-    def test_real_packages_and_web_runtime_trees_have_zero_accidental_drops(self):
-        """Walk every real non-test, non-.md file under packages/ and web/ to verify none is excluded."""
-        ignored_dirs = {'__pycache__', 'node_modules', 'dist', '.cache', '.pytest_cache', 'venv'}
-        ignored_names = {'tsconfig.tsbuildinfo', '.DS_Store'}
-        ignored_suffixes = {'.pyc', '.pyo', '.pyd', '.md'}
-
+    def test_real_tracked_packages_and_web_runtime_trees_have_zero_accidental_drops(self):
+        """Walk every tracked non-test, non-.md file under packages/ and web/ (`git ls-files -z`)."""
+        tracked = _tracked_files('packages', 'web')
         checked_packages = 0
         checked_web = 0
         accidentally_excluded: list[str] = []
 
-        for tree, is_packages in ((PACKAGES, True), (WEB, False)):
-            for path in sorted(tree.rglob('*')):
-                if not path.is_file():
-                    continue
-                rel = path.relative_to(ROOT)
-                parts = rel.parts
-                if any(part in ignored_dirs or part.startswith('.venv') for part in parts[:-1]):
-                    continue
-                if is_packages and len(parts) >= 3 and parts[2] == 'tests':
-                    continue
-                if path.name in ignored_names or path.suffix.lower() in ignored_suffixes:
-                    continue
-                rel_posix = rel.as_posix()
-                if is_packages:
-                    checked_packages += 1
-                else:
-                    checked_web += 1
-                if is_excluded(self.rules, rel_posix):
-                    accidentally_excluded.append(rel_posix)
+        for rel_posix in tracked:
+            parts = rel_posix.split('/')
+            is_packages = parts[0] == 'packages'
+            if is_packages and 'tests' in parts[1:-1]:
+                continue
+            if Path(rel_posix).suffix.lower() == '.md':
+                continue
+            if is_packages:
+                checked_packages += 1
+            else:
+                checked_web += 1
+            if is_excluded(self.rules, rel_posix):
+                accidentally_excluded.append(rel_posix)
 
-        self.assertGreater(checked_packages, 50, 'packages/ walk should inspect real runtime files')
-        self.assertGreater(checked_web, 20, 'web/ walk should inspect real console files')
+        self.assertGreater(checked_packages, 50, 'packages/ tracked walk should inspect real runtime files')
+        self.assertGreater(checked_web, 20, 'web/ tracked walk should inspect real console files')
         self.assertEqual(
             accidentally_excluded,
             [],
-            f'real runtime/console files accidentally excluded by .dockerignore: {accidentally_excluded}',
+            f'tracked runtime/console files accidentally excluded by .dockerignore: {accidentally_excluded}',
         )
 
-    def test_no_production_python_module_imports_tests_package(self):
-        """AST-verify that excluding `packages/*/tests` cannot break any runtime import."""
+    def test_no_tracked_production_python_module_imports_tests_package(self):
+        """AST-verify across `git ls-files -z -- packages` that no runtime module imports tests."""
         offenders: list[tuple[str, str]] = []
-        for py_file in sorted(PACKAGES.rglob('*.py')):
-            rel_parts = py_file.relative_to(PACKAGES).parts
-            if 'tests' in rel_parts:
+        checked = 0
+        for rel_posix in _tracked_files('packages'):
+            if not rel_posix.endswith('.py'):
                 continue
+            parts = rel_posix.split('/')
+            if 'tests' in parts[1:-1]:
+                continue
+            checked += 1
+            py_file = ROOT / rel_posix
             source = py_file.read_text(encoding='utf-8')
             tree = ast.parse(source, filename=str(py_file))
-            rel_str = py_file.relative_to(ROOT).as_posix()
             for node in ast.walk(tree):
                 if isinstance(node, ast.Import):
                     for alias in node.names:
                         if 'tests' in alias.name.split('.'):
-                            offenders.append((rel_str, f'import {alias.name}'))
+                            offenders.append((rel_posix, f'import {alias.name}'))
                 elif isinstance(node, ast.ImportFrom):
                     mod = node.module or ''
                     if 'tests' in mod.split('.') or any(alias.name == 'tests' for alias in node.names):
                         dots = '.' * node.level
                         names = ', '.join(alias.name for alias in node.names)
-                        offenders.append((rel_str, f'from {dots}{mod} import {names}'))
+                        offenders.append((rel_posix, f'from {dots}{mod} import {names}'))
+        self.assertGreater(checked, 50, 'should inspect tracked production Python modules')
         self.assertEqual(offenders, [], f'production modules must not import tests: {offenders}')
 
 

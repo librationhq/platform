@@ -19,6 +19,11 @@
 .github
 **/.claude
 **/.codex
+**/.cursor
+**/.devin
+**/.windsurf
+**/.gemini
+**/.agents
 **/.mcp.json
 **/__pycache__
 **/*.pyc
@@ -26,21 +31,31 @@ web/node_modules
 web/dist
 web/tsconfig.tsbuildinfo
 
-# Secrets, credentials, and walled governance paths — case-insensitive via
-# Go filepath.Match character classes and recursive via `**/` (0+ directories)
-# so none can enter a Linux Docker build context or image layer at any depth.
+# WALL-FOUNDER families, secrets, and credentials — case-insensitive via Go
+# filepath.Match character classes and recursive via `**/` (0+ directories) so
+# none can enter a Linux Docker build context or image layer at any depth.
 **/.[Ee][Nn][Vv]*
 **/*.[Ee][Nn][Vv]
+**/*.[Ee][Nn][Vv].*
 **/*.[Pp][Ee][Mm]
 **/*.[Kk][Ee][Yy]
 **/*.[Pp]12
 **/*.[Pp][Ff][Xx]
+**/*.[Jj][Kk][Ss]
+**/*.[Ss][Qq][Ll][Ii][Tt][Ee]*
+**/*.[Dd][Bb]
+**/.npmrc
+**/.pypirc
+**/id_rsa*
+**/id_ed25519*
 **/[Ss][Hh][Ee][Ee][Tt][Ss]
+**/[Ee][Xx][Cc][Hh][Aa][Nn][Gg][Ee]
 **/*[Dd][Oo][Ss][Ss][Ii][Ee][Rr]*
+**/[Cc][Rr][Uu][Cc][Ii][Bb][Ll][Ee]
 
-# Test suite — zero runtime imports; keeps production image free of test
-# fixtures, fakes, and golden artifacts.
-packages/*/tests
+# Test suites — zero runtime imports; keeps production image free of test
+# fixtures, fakes, and golden artifacts at any package depth.
+packages/**/tests
 
 # Local caches, virtualenvs, compiled bytecode, and OS/loop artifacts.
 **/.venv*
@@ -56,12 +71,10 @@ web/.cache
 # migrations, infra, or evals, never by a running image process.
 **/*.[Mm][Dd]
 briefs
-crucible
 db
 design
 evals
 evidence
-exchange
 infra
 research
 road
