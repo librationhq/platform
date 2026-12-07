@@ -61,6 +61,8 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 
+import psycopg
+
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 
@@ -268,12 +270,15 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
             (tenant_id,))
         unacked = cur.fetchall()
     for card_id, assignment_id, assignee, deadline in unacked:
+        cid, aid = str(card_id), str(assignment_id)
         opened_acks += _open(
-            conn, tenant_id=tenant_id, card_id=str(card_id),
+            conn, tenant_id=tenant_id, card_id=cid,
             kind="assignment_ack", literal="assign.stale_escalated",
-            payload={"assignment_id": str(assignment_id),
+            payload={"assignment_id": aid,
                      "assignee": assignee,
-                     "ack_deadline": deadline.isoformat()})
+                     "ack_deadline": deadline.isoformat()},
+            still_due=lambda cur, _c=cid, _a=aid: _ack_still_due(
+                cur, tenant_id, _c, _a))
     # ── the ROUTED-UNASSIGNED clock: a card at (active, owner_assigned)
     # that no dispatcher assigns — Journey 2's G2, FOUNDER RULING 74 of
     # 2026-09-24 (`exchange/RULINGS_2026-09-24.md`; design
@@ -439,25 +444,78 @@ def open_task(cur, *, tenant_id: str, card_id: str, kind: str) -> str | None:
     return str(row[0])
 
 
-def _open(conn, *, tenant_id, card_id, kind, literal, payload) -> int:
+class _NotStillDue(Exception):
+    """Rolls back `_open`'s transaction when its lock-protected re-check
+    shows the condition cleared before the task could land (issue #850)."""
+
+
+def _ack_still_due(cur, tenant_id: str, card_id: str,
+                   assignment_id: str) -> bool:
+    """Re-checks the named assignment row AFTER `open_task` holds the card's
+    `FOR NO KEY UPDATE` lock (via `UPDATE spine.cards`), under a fresh
+    `READ COMMITTED` snapshot (issue #850).
+
+    Lock-order discipline: `open_task` writes `spine.escalation_tasks`
+    first and `spine.cards` second (matching `resolve_stale_task`'s own
+    order), and this plain `SELECT` takes no lock on
+    `spine.assignment_states`. Every assignment writer in `assign/store.py`
+    opens with a lock on `spine.cards` (`FOR SHARE` or `FOR UPDATE`), so
+    once `open_task` holds `FOR NO KEY UPDATE` on the card every in-flight
+    assignment write has committed or rolled back and no new one can start
+    until this transaction ends."""
+    cur.execute(
+        "SELECT 1 FROM spine.assignment_states a "
+        "JOIN spine.cards c ON c.tenant_id = a.tenant_id "
+        "  AND c.card_id = a.card_id "
+        "WHERE a.tenant_id = %s AND a.card_id = %s "
+        "  AND a.assignment_id = %s "
+        "  AND a.state = 'assigned' "
+        "  AND a.ack_deadline < now() "
+        "  AND c.base NOT IN ('resolved','closed_unverified',"
+        "'closed_not_campus','merged')",
+        (tenant_id, card_id, assignment_id))
+    return cur.fetchone() is not None
+
+
+def _open(conn, *, tenant_id, card_id, kind, literal, payload,
+          still_due=None) -> int:
     """Q-18's three writes, one transaction: the task, the seal, the
     axis. Returns 1 if a task was OPENED, 0 if one was already open (the
     seal and the axis then stay untouched — an open task means the campus
     was already told, and telling it again every beat would bury the
-    telling that mattered). The task and the axis are `open_task`'s."""
-    with conn.transaction():
-        with conn.cursor() as cur:
-            task_id = open_task(cur, tenant_id=tenant_id, card_id=card_id,
-                                kind=kind)
-            if task_id is None:
-                return 0
-            cur.execute(
-                "INSERT INTO spine.event_staging (tenant_id, card_id, "
-                "literal, payload) VALUES (%s, %s, %s, %s)",
-                (tenant_id, card_id, literal, json.dumps({
-                    **payload, "kind": kind, "task_id": task_id,
-                    "_actor": {"type": "system_job",
-                               "ref": "escalation.sweep"}})))
+    telling that mattered). The task and the axis are `open_task`'s.
+
+    When `still_due` is supplied (issue #850), it runs inside this
+    transaction after `open_task` has locked the card via `UPDATE
+    spine.cards`; if the condition cleared (or the card moved to a terminal
+    base and tripped `stale_blocks_terminals`), the transaction rolls back
+    whole and returns 0."""
+    try:
+        with conn.transaction():
+            with conn.cursor() as cur:
+                try:
+                    task_id = open_task(cur, tenant_id=tenant_id,
+                                        card_id=card_id, kind=kind)
+                except psycopg.errors.CheckViolation as exc:
+                    if (still_due is not None
+                            and getattr(getattr(exc, "diag", None),
+                                        "constraint_name", None)
+                            == "stale_blocks_terminals"):
+                        raise _NotStillDue() from None
+                    raise
+                if task_id is None:
+                    return 0
+                if still_due is not None and not still_due(cur):
+                    raise _NotStillDue()
+                cur.execute(
+                    "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                    "literal, payload) VALUES (%s, %s, %s, %s)",
+                    (tenant_id, card_id, literal, json.dumps({
+                        **payload, "kind": kind, "task_id": task_id,
+                        "_actor": {"type": "system_job",
+                                   "ref": "escalation.sweep"}})))
+    except _NotStillDue:
+        return 0
     return 1
 
 
