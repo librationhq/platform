@@ -106,11 +106,123 @@ def _ack_minutes(cur) -> int:
     return row[0]["minutes"]
 
 
-def _appeal_seat_eligible_sql(seat_expr: str, appeal_id_expr: str) -> str:
+#: All 170 Unicode 16.0 General Category `Cf` (format) code points, stripped
+#: globally BEFORE NFKC when canonicalizing W6-3 `implicated_refs` (issue #2230).
+_UNICODE_16_CF_REGEX_SQL = (
+    r"E'[\u00AD\u0600-\u0605\u061C\u06DD\u070F\u0890-\u0891\u08E2\u180E"
+    r"\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u206F\uFEFF\uFFF9-\uFFFB"
+    r"\U000110BD\U000110CD\U00013430-\U0001343F\U0001BCA0-\U0001BCA3"
+    r"\U0001D173-\U0001D17A\U000E0001\U000E0020-\U000E007F]'"
+)
+
+#: Leading/trailing ASCII (`\\s` in PG `E'...'`) and Unicode whitespace trim.
+_UNICODE_WS_TRIM_REGEX_SQL = (
+    r"E'^[\\s\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000]+|"
+    r"[\\s\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000]+$'"
+)
+
+
+def _canonical_operator_ref_sql(expr: str) -> str:
+    """Pure-SQL W6-3 operator-ref canonicalizer using only `pg_catalog.` calls
+    and zero bind parameters (issue #2230):
+      1. Strip all 170 Unicode 16.0 `Cf` code points BEFORE NFKC.
+      2. Apply `pg_catalog.normalize(..., 'NFKC')`, PG18 `pg_catalog.casefold`
+         under `pg_unicode_fast` coerced back to `default`, and trim ASCII +
+         Unicode whitespace.
+      3. Unwrap UUID encodings to a bounded fixed point (`WITH RECURSIVE`,
+         `depth < 16`): balanced `{...}`, repeated `^(urn:|uuid:)+`, and
+         re-trim whitespace, then format dashless 32-hex `^[0-9a-f]{32}$` to
+         `8-4-4-4-12` via `OPERATOR(pg_catalog.~)`."""
+    base_norm = (
+        "pg_catalog.regexp_replace("
+        "pg_catalog.casefold("
+        "pg_catalog.normalize("
+        "pg_catalog.regexp_replace("
+        f"({expr})::pg_catalog.text, "
+        + _UNICODE_16_CF_REGEX_SQL + ", '', 'g'), "
+        "'NFKC') COLLATE pg_catalog.\"pg_unicode_fast\""
+        ") COLLATE pg_catalog.\"default\", "
+        + _UNICODE_WS_TRIM_REGEX_SQL + ", '', 'g')"
+    )
+    unwrap_step = (
+        "pg_catalog.regexp_replace("
+        "pg_catalog.regexp_replace("
+        "CASE WHEN pg_catalog.left(u.v, 1) = '{' "
+        "AND pg_catalog.right(u.v, 1) = '}' "
+        "AND pg_catalog.length(u.v) >= 2 "
+        "THEN pg_catalog.substring(u.v, 2, pg_catalog.length(u.v) - 2) "
+        "ELSE u.v END, "
+        "'^(urn:|uuid:)+', ''), "
+        + _UNICODE_WS_TRIM_REGEX_SQL + ", '', 'g')"
+    )
+    return (
+        "(WITH RECURSIVE u(v, depth) AS ("
+        f"SELECT {base_norm}, 0 "
+        "UNION ALL "
+        f"SELECT {unwrap_step}, u.depth + 1 FROM u "
+        f"WHERE u.depth < 16 AND ({unwrap_step}) IS DISTINCT FROM u.v"
+        ") SELECT CASE "
+        "WHEN u.v OPERATOR(pg_catalog.~) '^[0-9a-f]{32}$' "
+        "THEN pg_catalog.concat("
+        "pg_catalog.substring(u.v, 1, 8), '-', "
+        "pg_catalog.substring(u.v, 9, 4), '-', "
+        "pg_catalog.substring(u.v, 13, 4), '-', "
+        "pg_catalog.substring(u.v, 17, 4), '-', "
+        "pg_catalog.substring(u.v, 21, 12)) "
+        "ELSE u.v END FROM u ORDER BY u.depth DESC LIMIT 1)"
+    )
+
+
+def _appeal_implicated_sql(seat_expr: str, appeal_id_expr: str,
+                           card_id_expr: str | None = None) -> str:
+    """SQL boolean predicate over `%(t)s`: True iff `seat_expr` (matched by
+    canonical handle OR `operator_id` UUID via `_canonical_operator_ref_sql`)
+    is named in `spine.cards.implicated_refs` on an elevated card for appeal
+    `appeal_id_expr` or (when supplied) `card_id_expr` (W6-3 / 0038, issue
+    #2230). Re-checks `shield_level = 'elevated'` so ordinary cards are never
+    affected."""
+    card_ids_sql = (
+        "SELECT ap_imp.card_id AS cid FROM spine.appeals ap_imp "
+        f"WHERE ap_imp.tenant_id = %(t)s AND ap_imp.appeal_id = {appeal_id_expr} "
+        "AND ap_imp.card_id IS NOT NULL"
+    )
+    if card_id_expr is not None:
+        card_ids_sql += (
+            f" UNION SELECT ({card_id_expr})::pg_catalog.uuid AS cid "
+            f"WHERE ({card_id_expr}) IS NOT NULL"
+        )
+    canon_ref = _canonical_operator_ref_sql("ref_imp.raw_ref")
+    canon_seat = _canonical_operator_ref_sql(
+        f"COALESCE(o_imp.handle, ({seat_expr})::pg_catalog.text)")
+    return (
+        "EXISTS (SELECT 1 FROM spine.cards c_imp "
+        "WHERE c_imp.tenant_id = %(t)s "
+        f"AND c_imp.card_id IN ({card_ids_sql}) "
+        "AND c_imp.implicated_refs IS NOT NULL "
+        "AND EXISTS (SELECT 1 FROM spine.reports e_imp "
+        "  WHERE e_imp.tenant_id = %(t)s "
+        "    AND e_imp.card_id = c_imp.card_id "
+        "    AND e_imp.shield_level = 'elevated') "
+        "AND EXISTS (SELECT 1 "
+        "  FROM pg_catalog.unnest(c_imp.implicated_refs) AS ref_imp(raw_ref) "
+        "  LEFT JOIN spine.operators o_imp "
+        f"   ON o_imp.tenant_id = %(t)s "
+        f"  AND o_imp.handle = ({seat_expr})::pg_catalog.text "
+        f" CROSS JOIN LATERAL (SELECT {canon_ref} AS canon_ref) cr_imp "
+        "  WHERE ref_imp.raw_ref IS NOT NULL "
+        f"   AND (cr_imp.canon_ref = {canon_seat} "
+        "    OR (o_imp.operator_id IS NOT NULL "
+        "        AND cr_imp.canon_ref = o_imp.operator_id::pg_catalog.text))))"
+    )
+
+
+def _appeal_seat_eligible_sql(seat_expr: str, appeal_id_expr: str, *,
+                              card_id_expr: str | None = None) -> str:
     """SQL boolean predicate over `%(t)s` and `%(non_contested)s`: True iff
     `seat_expr` is an active, non-shield operator of this campus who is not
-    contested on appeal `appeal_id_expr` (issue #730). Keeps
-    `spine.appeals.created_at` strictly inside SQL."""
+    contested on appeal `appeal_id_expr` (issue #730) and not W6-3 implicated
+    on an elevated card for that appeal (or `card_id_expr`, issue #2230).
+    Keeps `spine.appeals.created_at` strictly inside SQL."""
     from packages.spine.appeal import _contested_sql, _opened_seq_sql
     from packages.spine.roles import SHIELD_SEATS
 
@@ -124,7 +236,9 @@ def _appeal_seat_eligible_sql(seat_expr: str, appeal_id_expr: str) -> str:
         "AND EXISTS (SELECT 1 FROM ("
         + _contested_sql("ap.card_id", "ap.created_at",
                          _opened_seq_sql("ap.appeal_id::text"))
-        + f") k WHERE k.handle = {seat_expr}))"
+        + f") k WHERE k.handle = {seat_expr})) "
+        "AND NOT " + _appeal_implicated_sql(seat_expr, appeal_id_expr,
+                                            card_id_expr=card_id_expr)
     )
 
 
@@ -141,11 +255,17 @@ def _cascade(cur, tenant_id: str, *, subject_kind: str | None = None,
     if subject_kind == APPEAL_KIND and subject_id is not None:
         from packages.spine.appeal import _NON_CONTESTED_ACTS
 
-        already_backup_sql = ""
         params: dict = {"t": tenant_id, "appeal": str(subject_id),
                         "non_contested": _NON_CONTESTED_ACTS}
         if page_id is not None:
             params["page_id"] = page_id
+            from_clause = (
+                "SELECT 1 FROM spine.oncall_roster r "
+                "LEFT JOIN spine.pages p "
+                "  ON p.tenant_id = %(t)s AND p.page_id = %(page_id)s "
+                "WHERE r.tenant_id = %(t)s "
+            )
+            card_id_expr = "p.card_id"
             already_backup_sql = (
                 "  AND NOT EXISTS (SELECT 1 FROM spine.page_delivery_attempts a "
                 "    WHERE a.tenant_id = %(t)s AND a.page_id = %(page_id)s "
@@ -154,12 +274,19 @@ def _cascade(cur, tenant_id: str, *, subject_kind: str | None = None,
                 "    WHERE p.tenant_id = %(t)s AND p.page_id = %(page_id)s "
                 "      AND p.contact_ref = r.seat_ref)"
             )
+        else:
+            from_clause = (
+                "SELECT 1 FROM spine.oncall_roster r "
+                "WHERE r.tenant_id = %(t)s "
+            )
+            card_id_expr = None
+            already_backup_sql = ""
         cur.execute(
-            "SELECT 1 FROM spine.oncall_roster r WHERE r.tenant_id = %(t)s "
-            "  AND r.slot = 'backup' AND r.revision = (SELECT max(m.revision) "
+            from_clause
+            + "  AND r.slot = 'backup' AND r.revision = (SELECT max(m.revision) "
             "    FROM spine.oncall_roster m WHERE m.tenant_id = %(t)s) "
-            "  AND " + _appeal_seat_eligible_sql("r.seat_ref",
-                                                 "%(appeal)s::uuid")
+            "  AND " + _appeal_seat_eligible_sql(
+                "r.seat_ref", "%(appeal)s::uuid", card_id_expr=card_id_expr)
             + already_backup_sql,
             params)
         return "backup" if cur.fetchone() is not None else "none_configured"
@@ -178,6 +305,12 @@ class PageLanePartial(Exception):
     def __init__(self, report: dict, sentence: str):
         super().__init__(sentence)
         self.report = report
+
+
+class AppealPageSeatIneligibleError(ValueError):
+    """Raised by `acknowledge_page` when a seat is not eligible/addressed for
+    an unanswered-appeal page (`APPEAL_KIND`), including on TOCTOU races after
+    `page_addressed_to` (issue #2230)."""
 
 
 def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
@@ -538,7 +671,9 @@ def _appeal_page_recipient(cur, *, tenant_id: str, appeal_id: str,
         "JOIN spine.operators o "
         "  ON o.tenant_id = %(t)s AND o.handle = candidate.ref AND o.active "
         "WHERE o.handle NOT IN (" + SHIELD_SEATS + ") "
-        "ORDER BY EXISTS (SELECT 1 FROM contested k WHERE k.handle = o.handle),"
+        "ORDER BY (EXISTS (SELECT 1 FROM contested k WHERE k.handle = o.handle) "
+        "  OR EXISTS (SELECT 1 FROM ap WHERE "
+        + _appeal_implicated_sql("o.handle", "ap.appeal_id") + ")),"
         "  candidate.step, candidate.rank, o.handle LIMIT 1",
         {"t": tenant_id,
          "appeal": str(appeal_id),
@@ -638,6 +773,56 @@ def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
     return 1
 
 
+def _page_addressed_to_cur(cur, *, tenant_id: str, page_id: str,
+                           seat: str) -> bool:
+    """Cursor-level implementation of `page_addressed_to` (caller must have
+    verified `assert_session_tenant(cur, tenant_id)`).
+
+    Issue #730 / #2230: for an unanswered-appeal page (`APPEAL_KIND`), ALL
+    three legs — Leg 1 (`p.contact_ref`), Leg 2 (`page_delivery_attempts`),
+    and Leg 3 (`page_deliveries` backup slot) — require the seat to satisfy
+    `_appeal_seat_eligible_sql` (active campus operator, non-shield,
+    non-contested on the appeal, and not W6-3 implicated on an elevated
+    card). There is no `p.contact_ref` exemption, so a contested, shield, or
+    implicated fallback seat written into `spine.pages.contact_ref` can never
+    acknowledge and silence the page."""
+    from packages.spine.appeal import _NON_CONTESTED_ACTS
+
+    not_blocked_appeal_seat = (
+        "(p.subject_kind <> %(appeal_kind)s OR ("
+        + _appeal_seat_eligible_sql("%(seat)s", "p.subject_id",
+                                    card_id_expr="p.card_id") + "))")
+
+    cur.execute(
+        "SELECT EXISTS (SELECT 1 FROM spine.pages p "
+        "  WHERE p.tenant_id = %(t)s AND p.page_id = %(page_id)s "
+        "    AND p.contact_ref = %(seat)s "
+        "    AND " + not_blocked_appeal_seat + ") "
+        "OR EXISTS (SELECT 1 FROM spine.page_delivery_attempts a "
+        "  JOIN spine.pages p ON p.tenant_id = a.tenant_id "
+        "    AND p.page_id = a.page_id "
+        "  JOIN spine.oncall_roster r ON r.tenant_id = a.tenant_id "
+        "    AND r.revision = a.roster_revision AND r.slot = a.slot "
+        "  WHERE a.tenant_id = %(t)s AND p.tenant_id = %(t)s "
+        "    AND r.tenant_id = %(t)s "
+        "    AND a.page_id = %(page_id)s AND r.seat_ref = %(seat)s "
+        "    AND " + not_blocked_appeal_seat + ") "
+        "OR EXISTS (SELECT 1 FROM spine.page_deliveries d "
+        "  JOIN spine.pages p ON p.tenant_id = d.tenant_id "
+        "    AND p.page_id = d.page_id "
+        "  JOIN spine.oncall_roster r ON r.tenant_id = d.tenant_id "
+        "    AND r.revision = d.roster_revision "
+        "    AND r.slot = d.backup_slot "
+        "  WHERE d.tenant_id = %(t)s AND p.tenant_id = %(t)s "
+        "    AND r.tenant_id = %(t)s "
+        "    AND d.page_id = %(page_id)s AND r.seat_ref = %(seat)s "
+        "    AND " + not_blocked_appeal_seat + ")",
+        {"t": tenant_id, "page_id": page_id, "seat": seat,
+         "appeal_kind": APPEAL_KIND,
+         "non_contested": _NON_CONTESTED_ACTS})
+    return cur.fetchone()[0] is True
+
+
 def page_addressed_to(conn, *, tenant_id: str, page_id: str,
                       seat: str) -> bool:
     """Was this page sent to `seat`? A read, for the console's
@@ -652,55 +837,16 @@ def page_addressed_to(conn, *, tenant_id: str, page_id: str,
     included. No code in this tree removes these rows or rewrites the
     columns compared here, so a seat addressed stays addressed.
 
-    Issue #730: for an unanswered-appeal page whose `contact_ref` skipped
-    `seat` (`p.contact_ref <> seat`), delivery-attempt and escalation legs
-    do not admit a seat that is contested on that appeal (or a shield
-    seat), so a contested primary on a primary-only roster cannot
-    acknowledge and silence the page."""
-    from packages.spine.appeal import (
-        _NON_CONTESTED_ACTS, _contested_sql, _opened_seq_sql)
-    from packages.spine.roles import SHIELD_SEATS
-
-    not_blocked_appeal_seat = (
-        "NOT (p.subject_kind = %(appeal_kind)s AND p.contact_ref <> %(seat)s "
-        "AND (%(seat)s IN (" + SHIELD_SEATS + ") "
-        "OR EXISTS (SELECT 1 FROM spine.appeals ap "
-        "  WHERE ap.tenant_id = %(t)s AND ap.appeal_id = p.subject_id "
-        "    AND ap.concerns ? 'report_id' "
-        "    AND EXISTS (SELECT 1 FROM ("
-        + _contested_sql("ap.card_id", "ap.created_at",
-                         _opened_seq_sql("ap.appeal_id::text"))
-        + ") k WHERE k.handle = %(seat)s))))")
-
+    Issue #730 / #2230: for an unanswered-appeal page (`APPEAL_KIND`), ALL
+    three legs (including `p.contact_ref`) require the seat to be an active,
+    non-shield operator of this campus who is neither contested on that
+    appeal nor W6-3 implicated on an elevated card, so a contested or shield
+    fallback seat written into `contact_ref` cannot acknowledge and silence
+    the page."""
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
-        cur.execute(
-            "SELECT EXISTS (SELECT 1 FROM spine.pages p "
-            "  WHERE p.tenant_id = %(t)s AND p.page_id = %(page_id)s "
-            "    AND p.contact_ref = %(seat)s) "
-            "OR EXISTS (SELECT 1 FROM spine.page_delivery_attempts a "
-            "  JOIN spine.pages p ON p.tenant_id = a.tenant_id "
-            "    AND p.page_id = a.page_id "
-            "  JOIN spine.oncall_roster r ON r.tenant_id = a.tenant_id "
-            "    AND r.revision = a.roster_revision AND r.slot = a.slot "
-            "  WHERE a.tenant_id = %(t)s AND p.tenant_id = %(t)s "
-            "    AND r.tenant_id = %(t)s "
-            "    AND a.page_id = %(page_id)s AND r.seat_ref = %(seat)s "
-            "    AND " + not_blocked_appeal_seat + ") "
-            "OR EXISTS (SELECT 1 FROM spine.page_deliveries d "
-            "  JOIN spine.pages p ON p.tenant_id = d.tenant_id "
-            "    AND p.page_id = d.page_id "
-            "  JOIN spine.oncall_roster r ON r.tenant_id = d.tenant_id "
-            "    AND r.revision = d.roster_revision "
-            "    AND r.slot = d.backup_slot "
-            "  WHERE d.tenant_id = %(t)s AND p.tenant_id = %(t)s "
-            "    AND r.tenant_id = %(t)s "
-            "    AND d.page_id = %(page_id)s AND r.seat_ref = %(seat)s "
-            "    AND " + not_blocked_appeal_seat + ")",
-            {"t": tenant_id, "page_id": page_id, "seat": seat,
-             "appeal_kind": APPEAL_KIND,
-             "non_contested": _NON_CONTESTED_ACTS})
-        return cur.fetchone()[0] is True
+        return _page_addressed_to_cur(
+            cur, tenant_id=tenant_id, page_id=page_id, seat=seat)
 
 
 def acknowledge_page(conn, *, tenant_id: str, page_id: str,
@@ -710,7 +856,14 @@ def acknowledge_page(conn, *, tenant_id: str, page_id: str,
     Mirrors `escalation.resolve_stale_task`'s edge: an unnamed
     acknowledgment is the anonymous gravity the console refuses, and a
     page that is already answered (or never existed) refuses loudly
-    rather than double-sealing."""
+    rather than double-sealing.
+
+    Issue #2230: for an unanswered-appeal page (`APPEAL_KIND`), the guard
+    runs atomically inside this transaction under canonical lock order
+    (`cards -> operators -> appeals -> pages`) so neither a direct caller
+    nor a TOCTOU race between `page_addressed_to` and `acknowledge_page`
+    can let a contested, shield, inactive, W6-3-implicated, or unaddressed
+    seat acknowledge and silence the page."""
     if not has_visible_character(actor_ref):
         raise ValueError(
             "acknowledging a page needs a named human — an unnamed "
@@ -718,6 +871,48 @@ def acknowledge_page(conn, *, tenant_id: str, page_id: str,
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
+            cur.execute(
+                "SELECT p.subject_kind, p.subject_id, p.card_id, ap.card_id "
+                "FROM spine.pages p "
+                "LEFT JOIN spine.appeals ap "
+                "  ON ap.tenant_id = p.tenant_id "
+                "  AND p.subject_kind = %s "
+                "  AND ap.appeal_id = p.subject_id "
+                "WHERE p.tenant_id = %s AND p.page_id = %s",
+                (APPEAL_KIND, tenant_id, page_id))
+            meta = cur.fetchone()
+            if meta is None:
+                raise ValueError(
+                    f"no UNACKED page {page_id!r} in this campus — it may "
+                    "be already acknowledged, or not exist. Nothing was "
+                    "written")
+            meta_kind, meta_subject_id, page_card_id, appeal_card_id = meta
+            if meta_kind == APPEAL_KIND:
+                # Canonical lock order: cards (sorted) -> operators -> appeals -> pages
+                card_ids = sorted({
+                    str(cid) for cid in (page_card_id, appeal_card_id)
+                    if cid is not None
+                })
+                if card_ids:
+                    cur.execute(
+                        "SELECT 1 FROM spine.cards "
+                        "WHERE tenant_id = %s AND card_id = ANY(%s::uuid[]) "
+                        "ORDER BY card_id FOR SHARE",
+                        (tenant_id, card_ids))
+                cur.execute(
+                    "SELECT 1 FROM spine.operators "
+                    "WHERE tenant_id = %s AND handle = %s FOR SHARE",
+                    (tenant_id, actor_ref))
+                cur.execute(
+                    "SELECT 1 FROM spine.appeals "
+                    "WHERE tenant_id = %s AND appeal_id = %s FOR SHARE",
+                    (tenant_id, meta_subject_id))
+                if not _page_addressed_to_cur(
+                        cur, tenant_id=tenant_id, page_id=page_id,
+                        seat=actor_ref):
+                    raise AppealPageSeatIneligibleError(
+                        "this seat is not eligible to acknowledge this "
+                        "unanswered-appeal page; nothing was written")
             cur.execute(
                 "UPDATE spine.pages SET acked_at = now(), acked_by = %s "
                 "WHERE tenant_id = %s AND page_id = %s "
