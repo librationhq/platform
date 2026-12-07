@@ -97,7 +97,7 @@ class TestTrancheFreshDraft(TestCase):
         self.assertEqual(record["strata"]["u6.fresh_draft"]["pass"], int(row["passed"]))
         self.assertEqual(set(row), {"id", "classes", "adversarial", "language", "passed",
                                     "disagreements", "carried", "route", "secs", "spend_total_usd",
-                                    "report_spend_evidence"})
+                                    "report_spend_evidence", "u7_source_enrolled"})
         return row
 
     def test_a_readable_draft_before_the_card_clock_earns_credit(self):
