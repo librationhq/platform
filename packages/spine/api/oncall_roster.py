@@ -63,8 +63,13 @@ from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 from packages.spine.api.console_api import _FLAT_MISS_PAGE
 from packages.spine.api.session import (
     WitnessedOperator, _conn, require_operator)
+from packages.spine.appeal import _NON_CONTESTED_ACTS
+from packages.spine.escalation import APPEAL_KIND
 from packages.spine.page_delivery import (
-    ManualFallbackRefused, record_manual_fallback as record)
+    ManualFallbackHidden, ManualFallbackRefused, ManualFallbackSeatRefused,
+    _CF_POSIX_RE, _TRIM_CHARS, _canonical_ref_sql,
+    record_manual_fallback as record)
+from packages.spine.paging import _appeal_seat_eligible_sql
 from packages.spine.notify.twilio_shape import is_dialable_fictional_number
 from packages.spine.pii import ALLOWED_PHONE, addresses_a_person
 from packages.spine.reasons import has_visible_character
@@ -226,6 +231,10 @@ MANUAL_FALLBACK_NOT_WAITING = ("This page is not waiting for a manual-path "
                                "record: it is still with a pager, already "
                                "acknowledged, or already recorded. Nothing "
                                "was written.")
+# Routine error inside approved behaviour (#730 / #2153): names no person
+# and no seat.
+MANUAL_FALLBACK_SEAT_REFUSED = ("This seat may not record the manual path for "
+                                "this page; nothing was written.")
 
 
 class ManualFallbackIn(BaseModel):
@@ -263,16 +272,39 @@ def manual_required(operator: WitnessedOperator = Depends(require_operator)):
             "FROM spine.page_deliveries d "
             "JOIN spine.pages p ON p.tenant_id = d.tenant_id "
             "  AND p.page_id = d.page_id "
-            "WHERE d.tenant_id = %s AND p.tenant_id = %s "
+            "LEFT JOIN spine.appeals a ON a.tenant_id = p.tenant_id "
+            "  AND p.subject_kind = %(appeal_kind)s "
+            "  AND a.appeal_id = p.subject_id "
+            "WHERE d.tenant_id = %(t)s AND p.tenant_id = %(t)s "
             "  AND (d.phase = 'manual_required' OR "
             "       (d.phase = 'backup' "
             "        AND d.backup_deadline <= clock_timestamp())) "
             "  AND p.acked_at IS NULL "
             "  AND NOT EXISTS (SELECT 1 FROM spine.page_manual_fallbacks f "
-            "    WHERE f.tenant_id = %s AND f.page_id = d.page_id) "
+            "    WHERE f.tenant_id = %(t)s AND f.page_id = d.page_id) "
+            "  AND NOT EXISTS (SELECT 1 FROM spine.cards c "
+            "    WHERE c.tenant_id = %(t)s "
+            "      AND c.card_id IN (p.card_id, a.card_id) "
+            "      AND c.implicated_refs IS NOT NULL "
+            "      AND EXISTS (SELECT 1 FROM spine.reports e "
+            "        WHERE e.tenant_id = %(t)s AND e.card_id = c.card_id "
+            "          AND e.shield_level = 'elevated') "
+            "      AND EXISTS (SELECT 1 FROM pg_catalog.unnest(c.implicated_refs) AS _ir(ref) "
+            "        WHERE " + _canonical_ref_sql("_ir.ref") + " IN ("
+            + _canonical_ref_sql("%(actor_handle)s::text") + ", "
+            + _canonical_ref_sql("%(actor_operator_id)s::text") + "))) "
+            "  AND (p.subject_kind <> %(appeal_kind)s OR ("
+            + _appeal_seat_eligible_sql("%(actor_handle)s::text",
+                                        "p.subject_id")
+            + ")) "
             "ORDER BY COALESCE(d.manual_required_at, d.backup_deadline), "
             "d.page_id",
-            (tenant_id, tenant_id, tenant_id))
+            {"t": tenant_id, "appeal_kind": APPEAL_KIND,
+             "actor_handle": operator.handle,
+             "actor_operator_id": operator.operator_id,
+             "trim_chars": _TRIM_CHARS,
+             "cf_re": _CF_POSIX_RE,
+             "non_contested": _NON_CONTESTED_ACTS})
         pages = [{"page_id": page_id, "subject_kind": kind,
                   "escalated_at": escalated.isoformat(),
                   "manual_required_at": manual.isoformat(),
@@ -298,6 +330,11 @@ def record_manual_fallback(
             record(conn, tenant_id=tenant_id, page_id=str(page_id),
                    actor_ref=operator.handle, outcome=body.outcome,
                    reached_ref=body.reached_ref)
+        except ManualFallbackHidden:
+            raise HTTPException(404, detail=_FLAT_MISS_PAGE) from None
+        except ManualFallbackSeatRefused:
+            raise HTTPException(403, detail=MANUAL_FALLBACK_SEAT_REFUSED) \
+                from None
         except ManualFallbackRefused:
             raise HTTPException(409, detail=MANUAL_FALLBACK_NOT_WAITING) \
                 from None
