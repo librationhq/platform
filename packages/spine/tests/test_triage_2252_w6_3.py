@@ -225,9 +225,10 @@ class TestTriageW63StaticContract(unittest.TestCase):
             sql,
             re.compile(r"SET\s+search_path\s*=\s*pg_catalog\s*,\s*pg_temp\b", re.I),
         )
-        self.assertRegex(
+        self.assertNotRegex(
             sql,
-            re.compile(r"SET\s+standard_conforming_strings\s*=\s*on\b", re.I),
+            re.compile(r"\bSET\s+standard_conforming_strings\b", re.I),
+            "top-level SET standard_conforming_strings violates infra/migrate.py PARSING_CONTROLS",
         )
         self.assertNotIn("pg_catalog.boolean", sql.lower())
         self.assertIn("WITH RECURSIVE", sql.upper())
