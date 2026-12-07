@@ -25,7 +25,15 @@ Failure modes killed (kill table):
   K9  batching on campus T1 suppresses a due batch on campus T2, or a wrong
       session tenant is silently read instead of refused;
   K10 a single due request loses its exact `page_subject` / payload contract,
-      or a page payload leaks a request id, 8-hex ref, or salt.
+      or a page payload leaks a request id, 8-hex ref, or salt;
+  K11 (P0 #1) regime switch active -> no_shield_seat starves pre-existing
+      interim (`proofing_needed`) and waiting requests whose timestamps
+      predate an earlier after-hours `escalated` page;
+  K12 (P0 #2) MVCC delayed-commit (`created_at < sent_at`) or equal-timestamp
+      (`due_at == sent_at`) requests committing after beat 1's snapshot are
+      permanently silenced on beat 2+;
+  K13 (P1 #3) top-to-bottom console triage answering `R_N` down to `R_2`
+      collapses batch coverage and re-pages on every beat.
 
 Every campus id, handle, and request here is fictional.
 """
@@ -110,10 +118,16 @@ class FakeStore:
     operators: dict[str, dict[str, dict]] = field(default_factory=dict)
     requests: list[RequestRow] = field(default_factory=list)
     pages: list[PageRow] = field(default_factory=list)
+    # (tenant_id, request_id, regime) -> covered_at
+    coverage: dict[tuple[str, str, str], datetime] = field(
+        default_factory=dict)
+    advisory_locks: list[tuple[str, str]] = field(default_factory=list)
     staged: list[tuple[str, str | None, str, dict]] = field(
         default_factory=list)
     # Optional hook fired right before `_page`'s `FOR SHARE` check
     on_for_share: object = None
+    # Optional hook fired right before `_page` checks coverage under lock
+    on_lock_acquired: object = None
 
     def set_campus(self, tenant_id: str, contact_ref: str, *,
                    officer_active: bool = True,
@@ -240,6 +254,42 @@ class _FakeCursor:
             self._rows = []
             return
 
+        # Campus+regime advisory lock inside `_page`
+        if "pg_advisory_xact_lock(" in norm:
+            tid, regime = params
+            self.store.advisory_locks.append((tid, regime))
+            if self.store.on_lock_acquired is not None:
+                self.store.on_lock_acquired(tid, regime)
+            self._rows = [(None,)]
+            return
+
+        # Coverage table reads inside `_page` / `_record_arms`
+        if "FROM spine.record_request_page_coverage" in norm:
+            if "request_id = ANY(" in norm:
+                tid, regime, rids = params
+                want = set(rids)
+                self._rows = [
+                    (rid,) for (t, rid, reg) in self.store.coverage
+                    if t == tid and reg == regime and rid in want]
+                return
+            if "request_id = %s" in norm:
+                tid, rid, regime = params
+                self._rows = (
+                    [(1,)] if (tid, rid, regime) in self.store.coverage
+                    else [])
+                return
+
+        # Coverage table append-only INSERT inside `_page`
+        if norm.startswith("INSERT INTO spine.record_request_page_coverage"):
+            tid, rids, regime = params
+            now_ts = self.store.clock.current
+            for rid in rids:
+                if self.store.request_by_id(tid, rid) is None:
+                    raise AssertionError(
+                        f"FK violation: missing request_id {rid} on {tid}")
+                self.store.coverage.setdefault((tid, rid, regime), now_ts)
+            return
+
         # `_page` FOR SHARE re-check for record requests / floods
         if ("SELECT 1 FROM spine.record_requests" in norm
                 and "FOR SHARE" in norm):
@@ -261,11 +311,9 @@ class _FakeCursor:
         # `_record_arms` read of due record requests / open floods
         if ("FROM spine.record_requests r" in norm
                 and "r.seal_salt IS NOT NULL" in norm):
-            (tid,) = params
-            by_id = {r.request_id: r for r in self.store.requests
-                     if r.tenant_id == tid}
             is_flood_q = "r.flood_opens AND r.flood_closed_at IS NULL" in norm
             if is_flood_q:
+                (tid,) = params
                 matched = [
                     r for r in self.store.requests
                     if r.tenant_id == tid and r.seal_salt is not None
@@ -276,6 +324,14 @@ class _FakeCursor:
                 self._rows = [(r.request_id, r.seal_salt) for r in matched]
                 return
 
+            uses_coverage = "spine.record_request_page_coverage" in norm
+            if uses_coverage:
+                tid, regime = params
+            else:
+                (tid,) = params
+                regime = None
+            by_id = {r.request_id: r for r in self.store.requests
+                     if r.tenant_id == tid}
             no_seat_q = "r.escalated_at IS NOT NULL" not in norm
             has_due_at = "GREATEST(" in norm
             matched = []
@@ -291,6 +347,9 @@ class _FakeCursor:
                         continue
                 opener = by_id.get(r.flood_of) if r.flood_of else None
                 if opener is not None and opener.flood_closed_at is None:
+                    continue
+                if (uses_coverage
+                        and (tid, r.request_id, regime) in self.store.coverage):
                     continue
                 if no_seat_q:
                     candidates = [r.created_at]
@@ -315,6 +374,12 @@ class _FakeCursor:
                     reverse=True)
                 self._rows = [(r.request_id, r.seal_salt, due_at)
                               for r, due_at in matched]
+            elif uses_coverage:
+                matched.sort(
+                    key=lambda item: (item[0].created_at, item[0].request_id),
+                    reverse=True)
+                self._rows = [(r.request_id, r.seal_salt)
+                              for r, _due_at in matched]
             else:
                 matched.sort(key=lambda item: (
                     item[0].escalated_at
@@ -665,6 +730,34 @@ class RecordRequestBatchPagesTest(unittest.TestCase):
             page_subject(r_a.seal_salt, T1, RECORD_KIND, r_a.request_id),
             {p.subject_id for p in self.store.record_pages(T1, RECORD_KIND)})
 
+        # Concurrent worker covers the batch while we wait on the advisory
+        # lock: under-lock recheck sees coverage and stops with 0 extra pages.
+        self.store.clock.advance(30)
+        r_c = self.store.add_request(
+            T1, escalated_at=self.store.clock.advance(1))
+        r_d = self.store.add_request(
+            T1, escalated_at=self.store.clock.advance(1))
+        lock_calls = []
+
+        def other_worker_covers(tid, regime):
+            lock_calls.append((tid, regime))
+            now_ts = self.store.clock.current
+            self.store.coverage[(tid, r_c.request_id, regime)] = now_ts
+            self.store.coverage[(tid, r_d.request_id, regime)] = now_ts
+
+        self.store.on_for_share = None
+        self.store.on_lock_acquired = other_worker_covers
+        out_cov_race = self._sweep(window_at=AFTER_HOURS)
+        self.store.on_lock_acquired = None
+        self.assertEqual(out_cov_race["pages_sent"], 0)
+        self.assertEqual(lock_calls, [(T1, "escalated")])
+        self.assertNotIn(
+            page_subject(r_c.seal_salt, T1, RECORD_KIND, r_c.request_id),
+            {p.subject_id for p in self.store.record_pages(T1, RECORD_KIND)})
+        self.assertNotIn(
+            page_subject(r_d.seal_salt, T1, RECORD_KIND, r_d.request_id),
+            {p.subject_id for p in self.store.record_pages(T1, RECORD_KIND)})
+
     # ── K9: cross-tenant isolation and tenancy guard refusal ───────────────
     def test_cross_tenant_isolation_and_wrong_session_tenant_refusal(self):
         for _ in range(5):
@@ -725,6 +818,133 @@ class RecordRequestBatchPagesTest(unittest.TestCase):
         self.assertEqual(payload["scope"], "system")
         self.assertNotIn("batch_count", payload)
         self._assert_no_secret_leak(T1)
+
+    # ── K11 (P0 #1): regime switch active -> no_shield_seat never starves ─
+    def test_regime_switch_to_no_shield_seat_pages_preexisting_interim_and_waiting(self):  # noqa: E501
+        """Attacker P0 #1: R_wait and R_interim (proofing_needed) exist BEFORE
+        R_old is paged after hours while shield seats are active. Later both
+        shield seats leave (regime switches from 'escalated' to
+        'no_shield_seat'). Even though R_wait and R_interim predate R_old's
+        sent_at, they have NO 'no_shield_seat' coverage and MUST be paged
+        immediately (batched once), with zero duplicates on repeat beats."""
+        r_wait = self.store.add_request(T1)
+        r_interim = self.store.add_request(
+            T1, interim_class="proofing_needed",
+            interim_at=self.store.clock.advance(1))
+        r_old = self.store.add_request(
+            T1, escalated_at=self.store.clock.advance(5))
+
+        # After-hours beat while shield seats are active pages R_old only.
+        out_esc = self._sweep(window_at=AFTER_HOURS)
+        self.assertEqual(out_esc["pages_sent"], 1)
+        self.assertEqual(len(self.store.record_pages(T1, RECORD_KIND)), 1)
+        old_sent_at = self.store.record_pages(T1, RECORD_KIND)[0].sent_at
+        self.assertLess(r_wait.created_at, old_sent_at)
+        self.assertLess(r_interim.interim_at, old_sent_at)
+        self.assertEqual(
+            self.store.record_pages(T1, RECORD_KIND)[0].subject_id,
+            page_subject(r_old.seal_salt, T1, RECORD_KIND, r_old.request_id))
+
+        # Both shield seats leave; R_old is still open alongside R_wait and
+        # R_interim. Business-hours beat MUST page R_wait + R_interim once!
+        self.store.set_seat_active(T1, OFFICER, False)
+        self.store.set_seat_active(T1, BACKUP, False)
+        out_no_seat = self._sweep(window_at=BUSINESS_HOURS)
+        self.assertEqual(
+            out_no_seat["pages_sent"], 1,
+            "pre-existing interim + waiting requests were starved after "
+            "regime switch to no_shield_seat")
+        self.assertEqual(len(self.store.record_pages(T1, RECORD_KIND)), 2)
+        self.assertEqual(self.store.staged[-1][3]["batch_count"], 2)
+
+        # Repeat beat in no_shield_seat regime: zero duplicate pages.
+        self.store.clock.advance(30)
+        self.assertEqual(
+            self._sweep(window_at=BUSINESS_HOURS)["pages_sent"], 0)
+        self._assert_no_secret_leak(T1)
+
+    # ── K12 (P0 #2): MVCC delayed commit & equal-timestamp never starved ───
+    def test_mvcc_delayed_commit_and_equal_timestamp_requests_are_paged_on_next_beat(self):  # noqa: E501
+        """Attacker P0 #2:
+        (a) A filing tx starts at t_early BEFORE beat 1's sent_at, is unseen by
+            beat 1's snapshot, and commits after beat 1 finishes. Beat 2 MUST
+            page it because it has no coverage row.
+        (b) A request whose due timestamp equals beat 1's exact sent_at (and
+            committed after beat 1's snapshot) MUST also be paged on beat 2."""
+        self.store.set_seat_active(T1, OFFICER, False)
+        self.store.set_seat_active(T1, BACKUP, False)
+
+        # Capture a pre-beat timestamp for the delayed-commit transaction.
+        t_early = self.store.clock.advance(1)
+        for _ in range(3):
+            self.store.add_request(T1)
+
+        out1 = self._sweep(window_at=BUSINESS_HOURS)
+        self.assertEqual(out1["pages_sent"], 1)
+        beat1_sent_at = self.store.record_pages(T1, RECORD_KIND)[0].sent_at
+        self.assertLess(t_early, beat1_sent_at)
+
+        # (a) Delayed-commit request finally becomes visible with created_at <
+        # beat1_sent_at.
+        r_delayed = self.store.add_request(T1, created_at=t_early)
+        out2 = self._sweep(window_at=BUSINESS_HOURS)
+        self.assertEqual(
+            out2["pages_sent"], 1,
+            "MVCC delayed-commit request (created_at < sent_at) was "
+            "permanently starved on beat 2")
+        self.assertEqual(
+            self.store.record_pages(T1, RECORD_KIND)[-1].subject_id,
+            page_subject(r_delayed.seal_salt, T1, RECORD_KIND,
+                         r_delayed.request_id))
+
+        # (b) Equal-timestamp request committing after beat 2's snapshot with
+        # created_at == beat2_sent_at.
+        beat2_sent_at = self.store.record_pages(T1, RECORD_KIND)[-1].sent_at
+        r_equal = self.store.add_request(T1, created_at=beat2_sent_at)
+        out3 = self._sweep(window_at=BUSINESS_HOURS)
+        self.assertEqual(
+            out3["pages_sent"], 1,
+            "equal-timestamp request (created_at == sent_at) was permanently "
+            "starved on beat 3")
+        self.assertEqual(
+            self.store.record_pages(T1, RECORD_KIND)[-1].subject_id,
+            page_subject(r_equal.seal_salt, T1, RECORD_KIND,
+                         r_equal.request_id))
+
+        # Repeat beat with nothing new: zero duplicate pages.
+        self.store.clock.advance(30)
+        self.assertEqual(
+            self._sweep(window_at=BUSINESS_HOURS)["pages_sent"], 0)
+
+    # ── K13 (P1 #3): top-to-bottom console triage emits zero re-pages ─────
+    def test_top_to_bottom_triage_answering_newest_first_emits_zero_repages(self):  # noqa: E501
+        """Attacker P1 #3: Ten escalated closed-flood requests R_1..R_10 are
+        batched into 1 page on beat 1 (representative R_10). As a shield seat
+        triages newest-first (answering R_10, then R_9, ..., down to R_2)
+        across subsequent beats, every beat emits ZERO re-pages."""
+        opener = self.store.add_request(T1, flood_opens=True)
+        reqs = [
+            self.store.add_request(T1, flood_of=opener.request_id)
+            for _ in range(10)]
+        opener.flood_closed_at = self.store.clock.advance(5)
+        for r in reqs:
+            r.escalated_at = self.store.clock.advance(1)
+
+        out1 = self._sweep(window_at=AFTER_HOURS)
+        self.assertEqual(out1["pages_sent"], 1)
+        self.assertEqual(len(self.store.record_pages(T1, RECORD_KIND)), 1)
+
+        # Triage top-to-bottom from R_10 down to R_2, running a beat after
+        # every single answer.
+        for idx in range(9, 0, -1):
+            reqs[idx].final_class = "not_a_record_request"
+            self.store.clock.advance(30)
+            out_n = self._sweep(window_at=AFTER_HOURS)
+            self.assertEqual(
+                out_n["pages_sent"], 0,
+                f"answering R_{idx + 1} during top-to-bottom triage caused a "
+                f"spurious re-page ({out_n['pages_sent']})")
+        self.assertEqual(len(self.store.record_pages(T1, RECORD_KIND)), 1)
 
 
 if __name__ == "__main__":

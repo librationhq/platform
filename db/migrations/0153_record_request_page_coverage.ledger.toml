@@ -1,0 +1,10 @@
+# Issue #1522 (record_request_page_coverage): explicit per-request, per-regime
+# batch coverage for record-request pages. Adds one new table,
+# spine.record_request_page_coverage, keyed (tenant_id, request_id, regime),
+# tenant-scoped with ROW LEVEL SECURITY enabled and forced (one ENABLE ROW
+# LEVEL SECURITY), and two ENABLE ALWAYS append-only guards (row UPDATE/DELETE
+# and statement TRUNCATE). It drops, replaces, and widens nothing, and grants
+# no privilege.
+weakenings = []
+always_triggers = 2
+enable_rls = 1

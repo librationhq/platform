@@ -27,9 +27,10 @@ unchanged.)*
 *(Corrected 2026-12-07, issue #1522: `record_request_unanswered` pages batch
 to at most one page per beat per campus — after hours for escalated requests
 including those released by a closed flood, and at any hour when no active
-shield seat exists — carrying `batch_count` when more than one newly-due
-request is batched, and emitting zero duplicate pages on repeat beats while no
-new request becomes due.)*
+shield seat exists — backed by explicit per-request, per-regime coverage in
+`spine.record_request_page_coverage` (`escalated` vs `no_shield_seat`),
+carrying `batch_count` when more than one uncovered request is batched, and
+emitting zero duplicate pages on repeat beats or during top-to-bottom triage.)*
 
 The charter, from the ruling itself: after hours the machine does ALL
 the work and holds NONE of the authority; urgent breaches page the
@@ -361,72 +362,72 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
         # answer included: she was told to call and give her number, and
         # nobody at the campus can read her request now. Otherwise, a
         # request with no answer of any kind whose clock ran out.
+        regime = "no_shield_seat" if no_shield_seat else "escalated"
         if no_shield_seat:
             due_now = "r.final_class IS NULL "
-            due_at_expr = (
-                "GREATEST(r.created_at, "
-                "COALESCE(r.escalated_at, r.created_at), "
-                "COALESCE(r.interim_at, r.created_at), "
-                "COALESCE(o.flood_closed_at, r.created_at))")
         else:
             due_now = ("r.escalated_at IS NOT NULL AND r.final_class IS NULL "
                        "AND r.interim_class IS NULL ")
-            due_at_expr = (
-                "GREATEST(r.escalated_at, "
-                "COALESCE(o.flood_closed_at, r.escalated_at))")
 
-        # (#1522) One-page-per-beat batching for `RECORD_KIND`: pick the
-        # newest newly-due unpaged request as the beat's representative,
-        # skipping requests already due at or before the latest currently-due
-        # `RECORD_KIND` page's `sent_at` so repeat beats emit zero duplicates.
+        # (#1522) One-page-per-beat batching for `RECORD_KIND`, backed by
+        # explicit per-request, per-regime coverage
+        # (`spine.record_request_page_coverage`) rather than timestamp
+        # inference: regime switches, MVCC delayed commits, equal timestamps,
+        # and top-to-bottom console triage all stay exact.
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT r.request_id, r.seal_salt, " + due_at_expr + " "
+                "SELECT r.request_id, r.seal_salt "
                 "FROM spine.record_requests r "
-                "LEFT JOIN spine.record_requests o "
-                "  ON o.tenant_id = r.tenant_id AND o.request_id = r.flood_of "
                 "WHERE r.tenant_id = %s AND " + due_now + " "
-                "AND (r.flood_of IS NULL OR o.flood_closed_at IS NOT NULL) "
+                "AND NOT EXISTS (SELECT 1 FROM spine.record_requests o "
+                "  WHERE o.tenant_id = r.tenant_id "
+                "    AND o.request_id = r.flood_of "
+                "    AND o.flood_closed_at IS NULL) "
+                "AND NOT EXISTS (SELECT 1 "
+                "  FROM spine.record_request_page_coverage c "
+                "  WHERE c.tenant_id = r.tenant_id "
+                "    AND c.request_id = r.request_id "
+                "    AND c.regime = %s) "
                 "AND r.seal_salt IS NOT NULL "
-                "ORDER BY " + due_at_expr + " DESC, r.created_at DESC, "
-                "r.request_id DESC",
-                (tenant_id,))
+                "ORDER BY r.created_at DESC, r.request_id DESC",
+                (tenant_id, regime))
             due = [(str(rid),
-                    page_subject(bytes(salt), tenant_id, RECORD_KIND, rid),
-                    due_at)
-                   for rid, salt, due_at in cur.fetchall()]
+                    page_subject(bytes(salt), tenant_id, RECORD_KIND, rid))
+                   for rid, salt in cur.fetchall()]
             if due:
                 cur.execute(
-                    "SELECT subject_id::text, sent_at FROM spine.pages "
+                    "SELECT subject_id::text FROM spine.pages "
                     "WHERE tenant_id = %s AND subject_kind = %s "
                     "AND subject_id = ANY(%s::uuid[])",
-                    (tenant_id, RECORD_KIND, [s for _r, s, _d in due]))
-                paged_rows = cur.fetchall()
+                    (tenant_id, RECORD_KIND, [s for _r, s in due]))
+                paged = {s for (s,) in cur.fetchall()}
             else:
-                paged_rows = []
-        paged = {s for s, _sent in paged_rows}
-        last_sent_at = max((sent for _s, sent in paged_rows), default=None)
-        pending = [
-            (rid, subject)
-            for rid, subject, due_at in due
-            if subject not in paged
-            and (last_sent_at is None or due_at > last_sent_at)
-        ]
+                paged = set()
+        pending = [(rid, subject) for rid, subject in due
+                   if subject not in paged]
         for idx, (request_id, subject) in enumerate(pending):
-            batch_count = len(pending) - idx
+            batch_ids = [rid for rid, _s in pending[idx:]]
             extra: dict = {"kind": RECORD_KIND}
-            if batch_count > 1:
-                extra["batch_count"] = batch_count
+            if len(batch_ids) > 1:
+                extra["batch_count"] = len(batch_ids)
             sent = _page(
                 conn, tenant_id=tenant_id, subject_kind=RECORD_KIND,
                 subject_id=subject, card_id=None,
                 contact_ref=contact_ref, channel=channel,
                 ack_minutes=ack_minutes, extra=extra,
-                request_id=request_id, interim_too=no_shield_seat)
+                request_id=request_id, interim_too=no_shield_seat,
+                batch_request_ids=batch_ids, coverage_regime=regime)
             if sent:
                 out["pages_sent"] += sent
                 break
             with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT 1 FROM spine.record_request_page_coverage "
+                    "WHERE tenant_id = %s AND request_id = %s "
+                    "AND regime = %s",
+                    (tenant_id, request_id, regime))
+                if cur.fetchone() is not None:
+                    break   # another worker already covered this batch
                 cur.execute(
                     "SELECT 1 FROM spine.pages WHERE tenant_id = %s "
                     "AND subject_kind = %s AND subject_id = %s",
@@ -628,7 +629,8 @@ def _appeal_page_recipient(cur, *, tenant_id: str, appeal_id: str,
 def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
           contact_ref, channel, ack_minutes, extra,
           mark_quarantine=False, request_id=None,
-          interim_too=False) -> int:
+          interim_too=False, batch_request_ids=None,
+          coverage_regime=None) -> int:
     """One page: the row, the seal, and (for a quarantine subject) the
     reserved `paged_at` mark — one transaction, mirroring
     `escalation._open`'s three-writes shape. Returns 1 if a page was
@@ -651,6 +653,7 @@ def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
     Other subjects are untouched.)"""
     with conn.transaction():
         with conn.cursor() as cur:
+            to_cover: list[str] | None = None
             if subject_kind == APPEAL_KIND:
                 cur.execute(
                     "SELECT 1 FROM spine.appeals WHERE tenant_id = %s "
@@ -669,6 +672,32 @@ def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
                 # commitment, never the request's id.
                 # `interim_too`: the no-shield-seat arm pages a request with
                 # an interim answer too (round three, decision B).
+                # (#1522) Serialize per-(campus, regime) batch paging under an
+                # advisory transaction lock so concurrent workers emit one
+                # page and atomically record coverage for the exact snapshot.
+                if subject_kind == RECORD_KIND and coverage_regime is not None:
+                    cur.execute(
+                        "SELECT pg_advisory_xact_lock(hashtextextended("
+                        "'record_request_page:' || %s || ':' || %s, 0))",
+                        (tenant_id, coverage_regime))
+                    candidate_ids = (
+                        list(batch_request_ids)
+                        if batch_request_ids is not None
+                        else [request_id])
+                    cur.execute(
+                        "SELECT request_id::text "
+                        "FROM spine.record_request_page_coverage "
+                        "WHERE tenant_id = %s AND regime = %s "
+                        "AND request_id = ANY(%s::uuid[])",
+                        (tenant_id, coverage_regime, candidate_ids))
+                    covered = {r for (r,) in cur.fetchall()}
+                    if request_id in covered:
+                        return 0
+                    to_cover = [r for r in candidate_ids if r not in covered]
+                    extra = {k: v for k, v in extra.items()
+                             if k != "batch_count"}
+                    if len(to_cover) > 1:
+                        extra["batch_count"] = len(to_cover)
                 cur.execute(
                     "SELECT 1 FROM spine.record_requests WHERE tenant_id = %s "
                     "AND request_id = %s AND CASE WHEN %s THEN "
@@ -713,6 +742,13 @@ def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
                     "WHERE tenant_id = %s AND quarantine_id = %s "
                     "  AND paged_at IS NULL",
                     (tenant_id, subject_id))
+            if to_cover and coverage_regime is not None:
+                cur.execute(
+                    "INSERT INTO spine.record_request_page_coverage "
+                    "(tenant_id, request_id, regime) "
+                    "SELECT %s, unnest(%s::uuid[]), %s "
+                    "ON CONFLICT DO NOTHING",
+                    (tenant_id, to_cover, coverage_regime))
     return 1
 
 
