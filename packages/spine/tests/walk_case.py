@@ -13,6 +13,7 @@ the restart of the walk's own database container (and, for the attack
 module only, its crash), and the tables the module prints. The test results are
 the source of truth for the tables; this file only renders them.
 """
+import atexit
 import json
 import os
 import pathlib
@@ -134,149 +135,1362 @@ READER_ROLE = "spine_console_reader"
 QUEUE_VIEW = "console.queue"
 
 
-# ── what a screen calls, parsed (never a substring of its text) ─────────────
-_LEADS_AN_EXPRESSION = set("(,=:?[{!&|+;")
+# ── what a screen calls, parsed via TypeScript AST (sound, fail-closed) ─────
+_SCREEN_CALLS_JS = r"""
+const ts = require('./node_modules/typescript')
+
+const UNVERIFIABLE = 'UNVERIFIABLE'
+const UNVERIFIABLE_PREFIX = '/__0s_unverifiable__/'
+const REACT_WRAPPERS = new Set(['memo', 'forwardRef'])
+const REACT_DEPS_HOOKS = new Set(['useEffect', 'useLayoutEffect', 'useCallback', 'useMemo'])
+const GLOBAL_HOSTS = new Set(['window', 'globalThis', 'self', 'top', 'parent', 'frames'])
+
+const isWrap = n => !!(n && (ts.isParenthesizedExpression(n) || ts.isAsExpression(n)
+  || ts.isTypeAssertionExpression(n) || ts.isNonNullExpression(n) || ts.isSatisfiesExpression(n)))
+const unwrap = n => { while (isWrap(n)) n = n.expression; return n }
+const unwrapUp = n => { while (isWrap(n.parent)) n = n.parent; return n }
+const isExported = n => (ts.getCombinedModifierFlags(n) & ts.ModifierFlags.Export) !== 0
+const isAssignOp = k => k >= ts.SyntaxKind.FirstAssignment && k <= ts.SyntaxKind.LastAssignment
+const propKey = n => (n && (ts.isIdentifier(n) || ts.isStringLiteral(n) || ts.isNumericLiteral(n)) ? n.text : null)
+
+function isTypeOnly(n) {
+  for (let c = n; c; c = c.parent) {
+    if (ts.isTypeNode(c) || ts.isInterfaceDeclaration(c) || ts.isTypeAliasDeclaration(c)
+        || ts.isTypeParameterDeclaration(c)) return true
+    if (ts.isHeritageClause(c) && c.token === ts.SyntaxKind.ImplementsKeyword) return true
+    if ((ts.isImportClause(c) || ts.isImportSpecifier(c) || ts.isExportSpecifier(c)
+        || ts.isExportDeclaration(c)) && c.isTypeOnly) return true
+    if (ts.isImportDeclaration(c) && c.importClause?.isTypeOnly) return true
+  }
+  return false
+}
+
+function isVoidOrTypeofIdent(id) {
+  const c = unwrapUp(id)
+  return !!(c.parent && ((ts.isVoidExpression(c.parent) || ts.isTypeOfExpression(c.parent))
+      && c.parent.expression === c))
+}
+
+function unwrapCompFn(expr) {
+  let c = unwrap(expr)
+  while (c && ts.isCallExpression(c) && !c.questionDotToken && c.arguments.length >= 1) {
+    const f = unwrap(c.expression)
+    const ok = (ts.isIdentifier(f) && REACT_WRAPPERS.has(f.text))
+      || (ts.isPropertyAccessExpression(f) && ts.isIdentifier(f.expression)
+          && f.expression.text === 'React' && REACT_WRAPPERS.has(f.name.text))
+    if (!ok) break
+    c = unwrap(c.arguments[0])
+  }
+  return c
+}
+
+function staticPrim(expr, isAmbient) {
+  const n = unwrap(expr)
+  if (!n) return null
+  if (n.kind === ts.SyntaxKind.TrueKeyword) return { val: true }
+  if (n.kind === ts.SyntaxKind.FalseKeyword) return { val: false }
+  if (n.kind === ts.SyntaxKind.NullKeyword) return { val: null }
+  if (ts.isIdentifier(n) && n.text === 'undefined' && isAmbient(n)) return { val: undefined }
+  if (ts.isNumericLiteral(n)) return { val: Number(n.text) }
+  if (ts.isBigIntLiteral(n)) return { val: BigInt(n.text.slice(0, -1)) }
+  if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) return { val: n.text }
+  return null
+}
+
+function staticBool(expr, isAmbient) {
+  const n = unwrap(expr)
+  if (!n) return null
+  const p = staticPrim(n, isAmbient)
+  if (p) return Boolean(p.val)
+  if (ts.isPrefixUnaryExpression(n) && n.operator === ts.SyntaxKind.ExclamationToken) {
+    const v = staticBool(n.operand, isAmbient); return v === null ? null : !v
+  }
+  if (ts.isBinaryExpression(n)) {
+    const op = n.operatorToken.kind
+    if (op === ts.SyntaxKind.AmpersandAmpersandToken) {
+      const l = staticBool(n.left, isAmbient)
+      return l === false ? false : l === true ? staticBool(n.right, isAmbient) : null
+    }
+    if (op === ts.SyntaxKind.BarBarToken) {
+      const l = staticBool(n.left, isAmbient)
+      return l === true ? true : l === false ? staticBool(n.right, isAmbient) : null
+    }
+  }
+  return null
+}
+
+function isPureNonNullishLiteral(expr) {
+  const n = unwrap(expr)
+  if (!n) return false
+  return n.kind === ts.SyntaxKind.TrueKeyword || n.kind === ts.SyntaxKind.FalseKeyword
+    || ts.isNumericLiteral(n) || ts.isBigIntLiteral(n)
+    || ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)
+    || ts.isObjectLiteralExpression(n) || ts.isArrayLiteralExpression(n)
+    || ts.isFunctionExpression(n) || ts.isArrowFunction(n)
+}
+
+function isTerminator(stmt, isAmbient) {
+  if (!stmt) return false
+  if (ts.isReturnStatement(stmt) || ts.isThrowStatement(stmt)
+      || ts.isBreakStatement(stmt) || ts.isContinueStatement(stmt)) return true
+  if (ts.isBlock(stmt)) return stmt.statements.some(s => isTerminator(s, isAmbient))
+  if (ts.isIfStatement(stmt)) {
+    const c = staticBool(stmt.expression, isAmbient)
+    if (c === true) return isTerminator(stmt.thenStatement, isAmbient)
+    if (c === false) return !!stmt.elseStatement && isTerminator(stmt.elseStatement, isAmbient)
+    return !!stmt.elseStatement && isTerminator(stmt.thenStatement, isAmbient) && isTerminator(stmt.elseStatement, isAmbient)
+  }
+  if (ts.isTryStatement(stmt)) {
+    return !!(stmt.finallyBlock && isTerminator(stmt.finallyBlock, isAmbient))
+      || (isTerminator(stmt.tryBlock, isAmbient) && (!stmt.catchClause || isTerminator(stmt.catchClause.block, isAmbient)))
+  }
+  return false
+}
+
+function isInsideParamDefault(node) {
+  for (let c = node; c; c = c.parent) {
+    if (c.parent && (ts.isParameter(c.parent) || ts.isBindingElement(c.parent)) && c.parent.initializer === c) {
+      for (let p = c.parent; p; p = p.parent) {
+        if (ts.isParameter(p)) return true
+        if (ts.isVariableDeclaration(p) || ts.isFunctionLike(p)) break
+      }
+    }
+  }
+  return false
+}
+
+function isConditionalVar(decl) {
+  const list = decl.parent
+  if (!list || !ts.isVariableDeclarationList(list) || (list.flags & (ts.NodeFlags.Const | ts.NodeFlags.Let))) return false
+  for (let c = list.parent; c; c = c.parent) {
+    if (ts.isFunctionLike(c) || ts.isSourceFile(c) || ts.isClassStaticBlockDeclaration(c)) return false
+    if (ts.isIfStatement(c) || ts.isForStatement(c) || ts.isForInStatement(c) || ts.isForOfStatement(c)
+        || ts.isWhileStatement(c) || ts.isDoStatement(c) || ts.isSwitchStatement(c)
+        || ts.isTryStatement(c) || ts.isCatchClause(c) || ts.isConditionalExpression(c)) return true
+  }
+  return false
+}
+
+function rootIdent(node) {
+  let c = unwrap(node)
+  while (c && (ts.isPropertyAccessExpression(c) || ts.isElementAccessExpression(c))) c = unwrap(c.expression)
+  return c && ts.isIdentifier(c) ? c : null
+}
+
+function collectWrites(lhs, checker, reassigned, mutated) {
+  const n = unwrap(lhs)
+  if (!n) return
+  if (ts.isIdentifier(n)) { const s = checker.getSymbolAtLocation(n); if (s) reassigned.add(s); return }
+  if (ts.isPropertyAccessExpression(n) || ts.isElementAccessExpression(n)) {
+    const r = rootIdent(n); if (r) { const s = checker.getSymbolAtLocation(r); if (s) mutated.add(s) }; return
+  }
+  if (ts.isArrayLiteralExpression(n)) {
+    for (const el of n.elements) {
+      const t = ts.isSpreadElement(el) ? el.expression
+        : (ts.isBinaryExpression(el) && el.operatorToken.kind === ts.SyntaxKind.EqualsToken ? el.left : el)
+      collectWrites(t, checker, reassigned, mutated)
+    }
+  } else if (ts.isObjectLiteralExpression(n)) {
+    for (const p of n.properties) {
+      if (ts.isShorthandPropertyAssignment(p)) { const s = checker.getShorthandAssignmentValueSymbol(p); if (s) reassigned.add(s) }
+      else if (ts.isPropertyAssignment(p)) {
+        const v = p.initializer
+        collectWrites(ts.isBinaryExpression(v) && v.operatorToken.kind === ts.SyntaxKind.EqualsToken ? v.left : v, checker, reassigned, mutated)
+      } else if (ts.isSpreadAssignment(p)) collectWrites(p.expression, checker, reassigned, mutated)
+    }
+  }
+}
+
+function enclosingFnsOf(node) {
+  const out = []
+  for (let c = node.parent; c; c = c.parent) if (ts.isFunctionLike(c)) out.push(c)
+  return out
+}
+
+function analyzeScreen(text, isTsx) {
+  const filename = isTsx ? 'screen.tsx' : 'screen.ts'
+  const source = ts.createSourceFile(filename, text, ts.ScriptTarget.Latest, true,
+    isTsx ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
+  // TS2657 ("JSX expressions must have one parent element") still parses all sibling JSX nodes intact.
+  if (source.parseDiagnostics?.some(d => d.code !== 2657)) {
+    return [[UNVERIFIABLE, `${UNVERIFIABLE_PREFIX}parse-error`]]
+  }
+  const options = { noLib: true, noResolve: true, jsx: ts.JsxEmit.Preserve }
+  const host = {
+    getSourceFile: name => (name === filename ? source : undefined),
+    getDefaultLibFileName: () => 'lib.d.ts', writeFile: () => {}, getCurrentDirectory: () => '',
+    getCanonicalFileName: s => s, useCaseSensitiveFileNames: () => true, getNewLine: () => '\n',
+    fileExists: name => name === filename, readFile: () => '',
+  }
+  const checker = ts.createProgram([filename], options, host).getTypeChecker()
+  const symbolAt = n => checker.getSymbolAtLocation(n)
+  // Synthetic TS globals (globalThis, undefined) have a symbol with no declarations.
+  const isAmbient = id => !(symbolAt(id)?.declarations?.length)
+
+  // 1. Index declarations and defer non-exported functions / arrows / classes / unused containers
+  const deferredFn = new Map(), deferredClass = new Map(), deferredContainerBySym = new Map()
+  const deferredContainerNodes = new Set()
+  const redeclaredFns = new Map(), symInfo = new Map(), exportedSyms = new Set()
+  const violations = [], seenViol = new Set()
+  const addViolation = r => { if (!seenViol.has(r)) { seenViol.add(r); violations.push([UNVERIFIABLE, `${UNVERIFIABLE_PREFIX}${r}`]) } }
+
+  function register(sym, decl, kind, objLit) {
+    if (!sym) return
+    const redeclared = (sym.declarations?.length ?? 0) > 1, condVar = isConditionalVar(decl)
+    const prev = symInfo.get(sym)
+    if (prev) { prev.redeclared = true; prev.condVar ||= condVar; prev.objLit = null; return }
+    symInfo.set(sym, { kind, decl, redeclared, condVar, objLit })
+  }
+  function declBindingSyms(nameNode, out = []) {
+    if (!nameNode) return out
+    if (ts.isIdentifier(nameNode)) { const s = symbolAt(nameNode); if (s) out.push(s); return out }
+    if (ts.isObjectBindingPattern(nameNode) || ts.isArrayBindingPattern(nameNode)) {
+      for (const el of nameNode.elements) if (ts.isBindingElement(el)) declBindingSyms(el.name, out)
+    }
+    return out
+  }
+  function collectContainerDeferred(expr, fns, classes) {
+    const n = unwrap(expr)
+    if (!n || isTypeOnly(n)) return
+    if (ts.isFunctionExpression(n) || ts.isArrowFunction(n)) { fns.push(n); return }
+    if (ts.isClassExpression(n)) { classes.push(n); return }
+    if (ts.isObjectLiteralExpression(n)) {
+      for (const p of n.properties) {
+        if (ts.isPropertyAssignment(p)) collectContainerDeferred(p.initializer, fns, classes)
+        else if (ts.isSpreadAssignment(p)) collectContainerDeferred(p.expression, fns, classes)
+        else if (ts.isMethodDeclaration(p)) fns.push(p)
+      }
+      return
+    }
+    if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.CommaToken) {
+      collectContainerDeferred(n.right, fns, classes); return
+    }
+    if (ts.isArrayLiteralExpression(n)) {
+      for (const el of n.elements) collectContainerDeferred(ts.isSpreadElement(el) ? el.expression : el, fns, classes)
+      return
+    }
+    if (ts.isConditionalExpression(n)) {
+      collectContainerDeferred(n.whenTrue, fns, classes); collectContainerDeferred(n.whenFalse, fns, classes); return
+    }
+    if (ts.isJsxElement(n) || ts.isJsxFragment(n)) {
+      if (ts.isJsxElement(n)) for (const a of n.openingElement.attributes.properties) {
+        if (ts.isJsxAttribute(a) && a.initializer && ts.isJsxExpression(a.initializer)) collectContainerDeferred(a.initializer.expression, fns, classes)
+      }
+      for (const ch of n.children) collectContainerDeferred(ts.isJsxExpression(ch) ? ch.expression : ch, fns, classes)
+      return
+    }
+    if (ts.isJsxSelfClosingElement(n)) {
+      for (const a of n.attributes.properties) {
+        if (ts.isJsxAttribute(a) && a.initializer && ts.isJsxExpression(a.initializer)) collectContainerDeferred(a.initializer.expression, fns, classes)
+      }
+    }
+  }
+  ;(function index(n) {
+    if (ts.isGetAccessorDeclaration(n) || ts.isSetAccessorDeclaration(n)) {
+      addViolation('accessor-declaration')
+    }
+    if (ts.isFunctionDeclaration(n) && n.name && n.body) {
+      const s = symbolAt(n.name); register(s, n, 'function', null)
+      if (s) {
+        if (isExported(n)) exportedSyms.add(s)
+        if ((s.declarations?.length ?? 0) > 1) {
+          const arr = redeclaredFns.get(s) ?? []; arr.push(n); redeclaredFns.set(s, arr)
+          if (isExported(n)) addViolation('redeclared-function')
+        } else if (!isExported(n)) deferredFn.set(s, n)
+      }
+    } else if (ts.isClassDeclaration(n) && n.name) {
+      const s = symbolAt(n.name); register(s, n, 'class', null)
+      if (s && isExported(n)) exportedSyms.add(s)
+      if (s && !isExported(n) && (s.declarations?.length ?? 0) === 1) deferredClass.set(s, n)
+    } else if (ts.isVariableDeclaration(n)) {
+      const list = n.parent
+      const isConst = !!(list && ts.isVariableDeclarationList(list) && (list.flags & ts.NodeFlags.Const))
+      const isLet = !!(list && ts.isVariableDeclarationList(list) && (list.flags & ts.NodeFlags.Let))
+      const stmt = list?.parent, exp = !!(stmt && ts.isVariableStatement(stmt) && isExported(stmt))
+      const init = n.initializer ? unwrap(n.initializer) : null
+      let deferredSingle = false
+      if (ts.isIdentifier(n.name)) {
+        const s = symbolAt(n.name)
+        register(s, n, isConst ? 'const' : isLet ? 'let' : 'var',
+          isConst && init && ts.isObjectLiteralExpression(init) ? init : null)
+        if (s && exp) exportedSyms.add(s)
+        if (s && init && (s.declarations?.length ?? 0) === 1 && !exp) {
+          const comp = unwrapCompFn(init)
+          if (ts.isFunctionExpression(comp) || ts.isArrowFunction(comp)) { deferredFn.set(s, comp); deferredSingle = true }
+          else if (ts.isClassExpression(init)) { deferredClass.set(s, init); deferredSingle = true }
+        }
+      } else {
+        for (const bs of declBindingSyms(n.name)) {
+          register(bs, n, isConst ? 'const' : isLet ? 'let' : 'var', null)
+          if (exp) exportedSyms.add(bs)
+        }
+      }
+      if (!deferredSingle && init && !exp) {
+        const bsyms = declBindingSyms(n.name)
+        if (bsyms.length > 0) {
+          const fns = [], classes = []
+          collectContainerDeferred(init, fns, classes)
+          if (fns.length || classes.length) {
+            const entry = { decl: n, fns, classes }
+            for (const f of fns) deferredContainerNodes.add(f)
+            for (const c of classes) deferredContainerNodes.add(c)
+            for (const bs of bsyms) {
+              const arr = deferredContainerBySym.get(bs) ?? []; arr.push(entry); deferredContainerBySym.set(bs, arr)
+            }
+          }
+        }
+      }
+    }
+    ts.forEachChild(n, index)
+  })(source)
+
+  // 2. Unified dead-code-pruned walker + worklist reachability
+  const deferredNodes = new Set([...deferredFn.values(), ...deferredClass.values(), ...deferredContainerNodes])
+  const activated = new Set(), activatedContainers = new Set(), referencedSyms = new Set(), worklist = [], reachableBodies = []
+  const activate = sym => {
+    if (!sym) return
+    referencedSyms.add(sym)
+    if (redeclaredFns.has(sym)) { addViolation('redeclared-function'); return }
+    if (activated.has(sym)) return
+    activated.add(sym)
+    if (deferredFn.has(sym)) worklist.push({ kind: 'fn', node: deferredFn.get(sym) })
+    else if (deferredClass.has(sym)) worklist.push({ kind: 'class', node: deferredClass.get(sym) })
+    for (const entry of deferredContainerBySym.get(sym) ?? []) {
+      if (activatedContainers.has(entry.decl)) continue
+      activatedContainers.add(entry.decl)
+      for (const f of entry.fns) worklist.push({ kind: 'fn', node: f })
+      for (const c of entry.classes) worklist.push({ kind: 'class', node: c })
+    }
+  }
+  function walkStmts(stmts, cb, skipSet) {
+    for (const s of stmts) {
+      if (ts.isFunctionDeclaration(s) && s.name) {
+        const fs = symbolAt(s.name)
+        if (deferredFn.get(fs) === s || redeclaredFns.has(fs)) continue
+      }
+      walkNode(s, cb, skipSet)
+      if (isTerminator(s, isAmbient)) break
+    }
+  }
+  function walkClass(cls, imm, cb, skipSet) {
+    if (imm) {
+      for (const cl of cls.heritageClauses ?? [])
+        if (cl.token === ts.SyntaxKind.ExtendsKeyword) for (const t of cl.types) walkNode(t.expression, cb, skipSet)
+    }
+    for (const m of cls.members) {
+      const isStatic = !!(ts.getCombinedModifierFlags(m) & ts.ModifierFlags.Static)
+      if (imm) {
+        if (m.name && ts.isComputedPropertyName(m.name)) walkNode(m.name.expression, cb, skipSet)
+        if (ts.isClassStaticBlockDeclaration(m)) walkStmts(m.body.statements, cb, skipSet)
+        else if (ts.isPropertyDeclaration(m) && isStatic && m.initializer) walkNode(m.initializer, cb, skipSet)
+      } else if (!ts.isClassStaticBlockDeclaration(m) && !(ts.isPropertyDeclaration(m) && isStatic)) {
+        if (ts.isConstructorDeclaration(m) || ts.isMethodDeclaration(m)
+            || ts.isGetAccessorDeclaration(m) || ts.isSetAccessorDeclaration(m)) walkFn(m, cb, skipSet)
+        else if (ts.isPropertyDeclaration(m) && m.initializer) walkNode(m.initializer, cb, skipSet)
+      }
+    }
+  }
+  function walkFn(fn, cb, skipSet) {
+    if (skipSet?.has(fn)) { cb(fn); return }
+    cb(fn)
+    for (const p of fn.parameters) walkNode(p, cb, skipSet)
+    if (!fn.body) return
+    if (ts.isBlock(fn.body)) walkStmts(fn.body.statements, cb, skipSet)
+    else walkNode(fn.body, cb, skipSet)
+  }
+  function walkVoidOperand(expr, cb, skipSet) {
+    const e = unwrap(expr)
+    if (!e) return
+    if (ts.isBinaryExpression(e) && e.operatorToken.kind === ts.SyntaxKind.CommaToken) {
+      walkNode(e.left, cb, skipSet); walkVoidOperand(e.right, cb, skipSet); return
+    }
+    if (ts.isIdentifier(e) || ts.isFunctionExpression(e) || ts.isArrowFunction(e)) return
+    if (ts.isClassExpression(e)) { walkClass(e, true, cb, skipSet); return }
+    walkNode(e, cb, skipSet)
+  }
+  function walkSwitch(sw, cb, skipSet) {
+    const disc = staticPrim(sw.expression, isAmbient)
+    if (!disc) {
+      walkNode(sw.expression, cb, skipSet)
+      for (const cl of sw.caseBlock.clauses) walkNode(cl, cb, skipSet)
+      return
+    }
+    const clauses = sw.caseBlock.clauses
+    let matchIdx = -1, defaultIdx = -1, allStaticBefore = true
+    for (let i = 0; i < clauses.length; i++) {
+      const cl = clauses[i]
+      if (ts.isDefaultClause(cl)) { defaultIdx = i; continue }
+      const cv = staticPrim(cl.expression, isAmbient)
+      if (!cv) { allStaticBefore = false; break }
+      if (cv.val === disc.val) { matchIdx = i; break }
+    }
+    if (!allStaticBefore) {
+      for (const cl of clauses) walkNode(cl, cb, skipSet)
+      return
+    }
+    const start = matchIdx >= 0 ? matchIdx : defaultIdx
+    if (start < 0) return
+    for (let i = start; i < clauses.length; i++) {
+      walkStmts(clauses[i].statements, cb, skipSet)
+      if (clauses[i].statements.some(s => isTerminator(s, isAmbient))) break
+    }
+  }
+  function walkNode(n, cb, skipSet) {
+    if (!n || isTypeOnly(n)) return
+    if (skipSet?.has(n)) { cb(n); return }
+    cb(n)
+    if (ts.isBlock(n)) { walkStmts(n.statements, cb, skipSet); return }
+    if (ts.isIfStatement(n)) {
+      const c = staticBool(n.expression, isAmbient)
+      if (c === true) { walkNode(n.thenStatement, cb, skipSet); return }
+      if (c === false) { if (n.elseStatement) walkNode(n.elseStatement, cb, skipSet); return }
+      walkNode(n.expression, cb, skipSet); walkNode(n.thenStatement, cb, skipSet)
+      if (n.elseStatement) walkNode(n.elseStatement, cb, skipSet); return
+    }
+    if (ts.isWhileStatement(n)) {
+      if (staticBool(n.expression, isAmbient) === false) return
+      walkNode(n.expression, cb, skipSet); walkNode(n.statement, cb, skipSet); return
+    }
+    if (ts.isForStatement(n)) {
+      if (n.initializer) walkNode(n.initializer, cb, skipSet)
+      if (n.condition && staticBool(n.condition, isAmbient) === false) return
+      if (n.condition) walkNode(n.condition, cb, skipSet)
+      if (n.incrementor) walkNode(n.incrementor, cb, skipSet)
+      walkNode(n.statement, cb, skipSet); return
+    }
+    if (ts.isExpressionStatement(n)) {
+      const e = unwrap(n.expression)
+      if (e && (ts.isFunctionExpression(e) || ts.isArrowFunction(e))) return
+      if (e && ts.isClassExpression(e)) { walkClass(e, true, cb, skipSet); return }
+    }
+    if (ts.isForOfStatement(n)) {
+      const e = unwrap(n.expression)
+      if (e && ts.isArrayLiteralExpression(e) && e.elements.length === 0) return
+    }
+    if (ts.isSwitchStatement(n)) { walkSwitch(n, cb, skipSet); return }
+    if (ts.isConditionalExpression(n)) {
+      const c = staticBool(n.condition, isAmbient)
+      if (c === true) { walkNode(n.whenTrue, cb, skipSet); return }
+      if (c === false) { walkNode(n.whenFalse, cb, skipSet); return }
+      walkNode(n.condition, cb, skipSet); walkNode(n.whenTrue, cb, skipSet); walkNode(n.whenFalse, cb, skipSet); return
+    }
+    if (ts.isBinaryExpression(n)) {
+      const op = n.operatorToken.kind
+      if (op === ts.SyntaxKind.AmpersandAmpersandToken && staticBool(n.left, isAmbient) === false) return
+      if (op === ts.SyntaxKind.BarBarToken && staticBool(n.left, isAmbient) === true) return
+      if (op === ts.SyntaxKind.QuestionQuestionToken) {
+        if (isPureNonNullishLiteral(n.left)) { walkNode(n.left, cb, skipSet); return }
+        const lp = staticPrim(n.left, isAmbient)
+        if (lp && (lp.val === null || lp.val === undefined)) { walkNode(n.right, cb, skipSet); return }
+      }
+    }
+    if (ts.isCaseClause(n) || ts.isDefaultClause(n)) {
+      if (ts.isCaseClause(n)) walkNode(n.expression, cb, skipSet)
+      walkStmts(n.statements, cb, skipSet); return
+    }
+    if (ts.isFunctionDeclaration(n)) {
+      const fs = n.name ? symbolAt(n.name) : null
+      if (!(fs && (deferredFn.get(fs) === n || redeclaredFns.has(fs)))) walkFn(n, cb, skipSet)
+      return
+    }
+    if (ts.isClassDeclaration(n)) {
+      walkClass(n, true, cb, skipSet)
+      if (!(n.name && deferredClass.get(symbolAt(n.name)) === n)) walkClass(n, false, cb, skipSet); return
+    }
+    if (ts.isVariableDeclaration(n)) {
+      const s = ts.isIdentifier(n.name) ? symbolAt(n.name) : null
+      if (n.initializer) {
+        const init = unwrap(n.initializer), comp = unwrapCompFn(init)
+        if (s && deferredFn.get(s) === comp) return
+        if (s && deferredClass.get(s) === init) { walkClass(init, true, cb, skipSet); return }
+        walkNode(n.initializer, cb, skipSet)
+      }
+      if (!ts.isIdentifier(n.name)) walkNode(n.name, cb, skipSet); return
+    }
+    if ((ts.isMethodDeclaration(n) || ts.isGetAccessorDeclaration(n) || ts.isSetAccessorDeclaration(n))
+        && n.parent && ts.isObjectLiteralExpression(n.parent)) {
+      if (!deferredNodes.has(n)) walkFn(n, cb, skipSet); return
+    }
+    if (ts.isFunctionExpression(n) || ts.isArrowFunction(n)) { if (!deferredNodes.has(n)) walkFn(n, cb, skipSet); return }
+    if (ts.isClassExpression(n)) { walkClass(n, true, cb, skipSet); if (!deferredNodes.has(n)) walkClass(n, false, cb, skipSet); return }
+    if (ts.isVoidExpression(n)) { walkVoidOperand(n.expression, cb, skipSet); return }
+    if (ts.isTypeOfExpression(n) && ts.isIdentifier(unwrap(n.expression))) return
+    ts.forEachChild(n, ch => walkNode(ch, cb, skipSet))
+  }
+  function isValueRef(n) {
+    if (!ts.isIdentifier(n) || isTypeOnly(n) || isVoidOrTypeofIdent(n)) return false
+    const p = n.parent
+    if (!p) return false
+    if ((ts.isVariableDeclaration(p) || ts.isFunctionDeclaration(p) || ts.isClassDeclaration(p)
+        || ts.isParameter(p) || ts.isBindingElement(p) || ts.isImportClause(p)
+        || ts.isImportSpecifier(p) || ts.isNamespaceImport(p)) && p.name === n) return false
+    if ((ts.isPropertyAccessExpression(p) || ts.isPropertyAssignment(p) || ts.isJsxAttribute(p)) && p.name === n) return false
+    if (ts.isJsxClosingElement(p) && p.tagName === n) return false
+    if ((ts.isLabeledStatement(p) || ts.isBreakStatement(p) || ts.isContinueStatement(p)) && p.label === n) return false
+    return true
+  }
+  const noteRef = n => {
+    if (ts.isShorthandPropertyAssignment(n)) activate(checker.getShorthandAssignmentValueSymbol(n))
+    else if (isValueRef(n)) activate(symbolAt(n))
+  }
+  for (const stmt of source.statements) {
+    if (ts.isExportDeclaration(stmt) && !stmt.moduleSpecifier && !stmt.isTypeOnly
+        && stmt.exportClause && ts.isNamedExports(stmt.exportClause)) {
+      for (const spec of stmt.exportClause.elements) if (!spec.isTypeOnly) {
+        const es = checker.getExportSpecifierLocalTargetSymbol(spec) ?? symbolAt(spec.propertyName ?? spec.name)
+        if (es) { exportedSyms.add(es); activate(es) }
+      }
+      continue
+    }
+    if (ts.isExportAssignment(stmt)) {
+      const ue = unwrap(stmt.expression)
+      if (ue && ts.isIdentifier(ue)) { const es = symbolAt(ue); if (es) exportedSyms.add(es) }
+      reachableBodies.push({ kind: 'node', node: stmt.expression }); walkNode(stmt.expression, noteRef); continue
+    }
+    if (ts.isFunctionDeclaration(stmt) && stmt.name) {
+      const fs = symbolAt(stmt.name)
+      if (deferredFn.get(fs) === stmt || redeclaredFns.has(fs)) continue
+    }
+    reachableBodies.push({ kind: 'node', node: stmt }); walkNode(stmt, noteRef)
+  }
+  while (worklist.length > 0) {
+    const item = worklist.pop(); reachableBodies.push(item)
+    if (item.kind === 'fn') walkFn(item.node, noteRef)
+    else if (item.kind === 'class') walkClass(item.node, false, noteRef)
+    else ts.forEachChild(item.node, ch => walkNode(ch, noteRef))
+  }
+  const visitReachable = (cb, skipSet) => {
+    for (const item of reachableBodies) {
+      if (item.kind === 'node') walkNode(item.node, cb, skipSet)
+      else if (item.kind === 'fn') walkFn(item.node, cb, skipSet)
+      else if (item.kind === 'class') walkClass(item.node, false, cb, skipSet)
+      else ts.forEachChild(item.node, ch => walkNode(ch, cb, skipSet))
+    }
+  }
+
+  // 3. Mutation, reassignment, shadowing, and object-escape scan
+  const reassigned = new Set(), mutated = new Set(), escapedObj = new Set()
+  const isConsoleReadImport = s => {
+    if (!s || s.declarations?.length !== 1) return false
+    const d = s.declarations[0]
+    return ts.isImportSpecifier(d) && !d.isTypeOnly && !d.parent?.parent?.isTypeOnly && (d.propertyName ?? d.name).text === 'useConsoleRead'
+  }
+  const isConsoleReadDef = s => !!(s && s.declarations?.length === 1
+    && ts.isFunctionDeclaration(s.declarations[0]) && isExported(s.declarations[0]) && s.declarations[0].name?.text === 'useConsoleRead')
+  const isReactImport = (s, names) => {
+    if (!s || s.declarations?.length !== 1) return false
+    const d = s.declarations[0]
+    if (!ts.isImportSpecifier(d) || d.isTypeOnly) return false
+    const clause = d.parent?.parent
+    return !!(clause && !clause.isTypeOnly && clause.parent?.moduleSpecifier?.text === 'react'
+      && names.has((d.propertyName ?? d.name).text))
+  }
+  const isReactHook = (expr, names) => {
+    const n = unwrap(expr)
+    if (!n) return false
+    if (ts.isIdentifier(n) && names.has(n.text)) return isAmbient(n) || isReactImport(symbolAt(n), names)
+    if (ts.isPropertyAccessExpression(n) && names.has(n.name.text) && ts.isIdentifier(n.expression)) {
+      const s = symbolAt(n.expression)
+      if (!s?.declarations?.length) return n.expression.text === 'React'
+      if (s.declarations.length !== 1) return false
+      const d = s.declarations[0], cl = ts.isNamespaceImport(d) ? d.parent : d
+      return ts.isImportClause(cl) && !cl.isTypeOnly && cl.parent?.moduleSpecifier?.text === 'react'
+    }
+    return false
+  }
+  function isGlobalHost(expr) {
+    const n = unwrap(expr)
+    if (!n) return false
+    if (ts.isIdentifier(n)) return GLOBAL_HOSTS.has(n.text) && isAmbient(n)
+    if (ts.isPropertyAccessExpression(n) && GLOBAL_HOSTS.has(n.name.text)) return isGlobalHost(n.expression)
+    if (ts.isElementAccessExpression(n) && ts.isStringLiteral(n.argumentExpression)
+        && GLOBAL_HOSTS.has(n.argumentExpression.text)) return isGlobalHost(n.expression)
+    return false
+  }
+  function isSafeObjUse(id) {
+    const c = unwrapUp(id), p = c.parent
+    if (!p) return false
+    if (ts.isJsxSpreadAttribute(p) && p.expression === c) return true
+    if ((ts.isPropertyAccessExpression(p) || ts.isElementAccessExpression(p)) && p.expression === c) {
+      const pu = unwrapUp(p), gp = pu.parent
+      return !gp || !((ts.isCallExpression(gp) && gp.expression === pu)
+        || (ts.isTaggedTemplateExpression(gp) && gp.tag === pu)
+        || (ts.isDeleteExpression(gp) && gp.expression === pu)
+        || ((ts.isPrefixUnaryExpression(gp) || ts.isPostfixUnaryExpression(gp))
+            && (gp.operator === ts.SyntaxKind.PlusPlusToken || gp.operator === ts.SyntaxKind.MinusMinusToken))
+        || (ts.isBinaryExpression(gp) && isAssignOp(gp.operatorToken.kind) && gp.left === pu))
+    }
+    return false
+  }
+  for (const [s, info] of symInfo) {
+    if (info.objLit?.properties.some(p => (!ts.isPropertyAssignment(p) && !ts.isShorthandPropertyAssignment(p))
+        || (p.name && ts.isComputedPropertyName(p.name)))) escapedObj.add(s)
+  }
+  visitReachable(n => {
+    if (ts.isBinaryExpression(n) && isAssignOp(n.operatorToken.kind)) {
+      const lhs = unwrap(n.left)
+      if (lhs && (ts.isPropertyAccessExpression(lhs) || ts.isElementAccessExpression(lhs))) {
+        const key = ts.isPropertyAccessExpression(lhs) ? lhs.name.text
+          : (ts.isStringLiteral(lhs.argumentExpression) ? lhs.argumentExpression.text : null)
+        if (isGlobalHost(lhs.expression) && key === 'fetch') addViolation('mutated-fetch')
+      }
+      collectWrites(n.left, checker, reassigned, mutated)
+    } else if ((ts.isPrefixUnaryExpression(n) || ts.isPostfixUnaryExpression(n))
+        && (n.operator === ts.SyntaxKind.PlusPlusToken || n.operator === ts.SyntaxKind.MinusMinusToken)) {
+      collectWrites(n.operand, checker, reassigned, mutated)
+    } else if (ts.isDeleteExpression(n)) {
+      const r = rootIdent(n.expression); if (r) { const s = symbolAt(r); if (s) mutated.add(s) }
+    } else if ((ts.isForInStatement(n) || ts.isForOfStatement(n)) && !ts.isVariableDeclarationList(n.initializer)) {
+      collectWrites(n.initializer, checker, reassigned, mutated)
+    } else if (ts.isShorthandPropertyAssignment(n)) {
+      const s = checker.getShorthandAssignmentValueSymbol(n); if (s && symInfo.get(s)?.objLit) escapedObj.add(s)
+    } else if (isValueRef(n)) {
+      const s = symbolAt(n)
+      if (n.text === 'fetch' && !isAmbient(n)) addViolation('shadowed-fetch')
+      if (n.text === 'useConsoleRead' && !isAmbient(n) && !isConsoleReadImport(s) && !isConsoleReadDef(s)) addViolation('shadowed-useConsoleRead')
+      if (s && (symInfo.get(s)?.objLit || s.declarations?.some(d => ts.isParameter(d))) && !isSafeObjUse(n)) escapedObj.add(s)
+    }
+  })
+
+  const isCleanSym = s => { const i = symInfo.get(s); return !!(i && !i.redeclared && !i.condVar && !reassigned.has(s)) }
+  const isCleanObj = s => isCleanSym(s) && !!symInfo.get(s)?.objLit && !mutated.has(s) && !escapedObj.has(s)
+  function isGlobalFetch(expr) {
+    const n = unwrap(expr)
+    if (!n) return false
+    if (ts.isIdentifier(n) && n.text === 'fetch' && isAmbient(n)) return true
+    if ((ts.isPropertyAccessExpression(n) && n.name.text === 'fetch')
+        || (ts.isElementAccessExpression(n) && ts.isStringLiteral(n.argumentExpression) && n.argumentExpression.text === 'fetch')) {
+      return isGlobalHost(n.expression)
+    }
+    return false
+  }
+  function isConsoleReadCallee(expr) {
+    const n = unwrap(expr)
+    if (!n) return false
+    if (ts.isIdentifier(n)) { const s = symbolAt(n); return !isAmbient(n) ? isConsoleReadImport(s) : n.text === 'useConsoleRead' }
+    if (ts.isPropertyAccessExpression(n) && n.name.text === 'useConsoleRead' && ts.isIdentifier(n.expression)) {
+      const s = symbolAt(n.expression); return !!(s?.declarations?.length === 1 && ts.isNamespaceImport(s.declarations[0]))
+    }
+    return false
+  }
+  function readObjProp(objLit, key) {
+    let found = null
+    for (const p of objLit.properties) {
+      if (ts.isSpreadAssignment(p)) {
+        const sp = unwrap(p.expression)
+        if (ts.isIdentifier(sp) && isCleanObj(symbolAt(sp))) {
+          const inner = readObjProp(symInfo.get(symbolAt(sp)).objLit, key)
+          if (inner.tainted) return { expr: null, tainted: true }
+          if (inner.expr) found = inner.expr
+          continue
+        }
+        return { expr: null, tainted: true }
+      }
+      if (p.name && ts.isComputedPropertyName(p.name)) return { expr: null, tainted: true }
+      if (propKey(p.name) !== key) continue
+      if (ts.isPropertyAssignment(p)) found = p.initializer
+      else if (ts.isShorthandPropertyAssignment(p)) found = p
+      else return { expr: null, tainted: true }
+    }
+    return { expr: found, tainted: false }
+  }
+  function resolveSymStrings(s, visiting) {
+    if (!s || !s.declarations?.length) return { values: [], unverifiable: 'unresolved-identifier' }
+    if (visiting.has(s)) return { values: [], unverifiable: 'cyclic-binding' }
+    const info = symInfo.get(s)
+    if (!info) return { values: [], unverifiable: 'dynamic-identifier' }
+    if (info.redeclared || info.condVar || reassigned.has(s) || mutated.has(s)) return { values: [], unverifiable: 'reassigned-binding' }
+    if (ts.isVariableDeclaration(info.decl) && info.decl.initializer) {
+      const next = new Set(visiting); next.add(s); return resolveStrings(info.decl.initializer, next)
+    }
+    return { values: [], unverifiable: 'dynamic-identifier' }
+  }
+  function resolveStrings(expr, visiting = new Set()) {
+    const n = unwrap(expr)
+    if (!n) return { values: [], unverifiable: 'missing-expression' }
+    if (ts.isShorthandPropertyAssignment(n)) return resolveSymStrings(checker.getShorthandAssignmentValueSymbol(n), visiting)
+    if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) return { values: [n.text], unverifiable: null }
+    if (ts.isTemplateExpression(n)) {
+      let acc = [n.head.text]
+      for (let i = 0; i < n.templateSpans.length; i++) {
+        const sp = n.templateSpans[i], sr = resolveStrings(sp.expression, visiting)
+        if (i === 0 && n.head.text === '') {
+          if (sr.unverifiable || !sr.values.length) return { values: [], unverifiable: 'dynamic-url-prefix' }
+          acc = sr.values.map(v => v + sp.literal.text)
+        } else if (!sr.unverifiable && sr.values.length > 0) {
+          if (acc.length * sr.values.length > 16) return { values: [], unverifiable: 'url-explosion' }
+          acc = acc.flatMap(p => sr.values.map(v => p + v + sp.literal.text))
+        } else {
+          const se = unwrap(sp.expression)
+          if (se && ((ts.isBinaryExpression(se) && se.operatorToken.kind === ts.SyntaxKind.PlusToken)
+              || ts.isTemplateExpression(se) || ts.isConditionalExpression(se))) {
+            return { values: [], unverifiable: 'dynamic-path-segment' }
+          }
+          acc = acc.map(p => p + '{}' + sp.literal.text)
+        }
+      }
+      return { values: acc, unverifiable: null }
+    }
+    if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+      const l = resolveStrings(n.left, visiting), r = resolveStrings(n.right, visiting)
+      if (l.unverifiable || r.unverifiable) return { values: [], unverifiable: l.unverifiable || r.unverifiable }
+      if (l.values.length * r.values.length > 16) return { values: [], unverifiable: 'url-explosion' }
+      return { values: l.values.flatMap(a => r.values.map(b => a + b)), unverifiable: null }
+    }
+    if (ts.isConditionalExpression(n)) {
+      const c = staticBool(n.condition, isAmbient)
+      if (c === true) return resolveStrings(n.whenTrue, visiting)
+      if (c === false) return resolveStrings(n.whenFalse, visiting)
+      const a = resolveStrings(n.whenTrue, visiting), b = resolveStrings(n.whenFalse, visiting)
+      if (a.unverifiable || b.unverifiable) return { values: [], unverifiable: a.unverifiable || b.unverifiable }
+      return { values: [...a.values, ...b.values], unverifiable: null }
+    }
+    if (ts.isIdentifier(n)) return resolveSymStrings(symbolAt(n), visiting)
+    if (ts.isPropertyAccessExpression(n) && ts.isIdentifier(unwrap(n.expression))) {
+      const s = symbolAt(unwrap(n.expression))
+      if (!isCleanObj(s)) return { values: [], unverifiable: 'mutated-or-dynamic-object' }
+      const { expr: pe, tainted } = readObjProp(symInfo.get(s).objLit, n.name.text)
+      if (tainted) return { values: [], unverifiable: 'mutated-or-dynamic-object' }
+      return pe ? resolveStrings(pe, visiting) : { values: [], unverifiable: 'missing-object-prop' }
+    }
+    return { values: [], unverifiable: 'dynamic-expression' }
+  }
+  function resolveMethods(opts) {
+    if (!opts) return { methods: ['GET'], unverifiable: null }
+    const n = unwrap(opts)
+    if (!n || n.kind === ts.SyntaxKind.NullKeyword
+        || (ts.isIdentifier(n) && n.text === 'undefined' && isAmbient(n))) return { methods: ['GET'], unverifiable: null }
+    if (ts.isConditionalExpression(n)) {
+      const c = staticBool(n.condition, isAmbient)
+      if (c === true) return resolveMethods(n.whenTrue)
+      if (c === false) return resolveMethods(n.whenFalse)
+      const a = resolveMethods(n.whenTrue), b = resolveMethods(n.whenFalse)
+      if (a.unverifiable || b.unverifiable) return { methods: [], unverifiable: a.unverifiable || b.unverifiable }
+      return { methods: [...new Set([...a.methods, ...b.methods])], unverifiable: null }
+    }
+    const objLit = ts.isObjectLiteralExpression(n) ? n
+      : (ts.isIdentifier(n) && isCleanObj(symbolAt(n)) ? symInfo.get(symbolAt(n)).objLit : null)
+    if (!objLit) return { methods: [], unverifiable: 'dynamic-fetch-options' }
+    const { expr: mExpr, tainted } = readObjProp(objLit, 'method')
+    if (tainted) return { methods: [], unverifiable: 'dynamic-fetch-options' }
+    if (!mExpr) return { methods: ['GET'], unverifiable: null }
+    const um = unwrap(mExpr)
+    if (ts.isIdentifier(um) && um.text === 'undefined' && isAmbient(um)) return { methods: ['GET'], unverifiable: null }
+    const res = resolveStrings(mExpr)
+    if (res.unverifiable || !res.values.length) return { methods: [], unverifiable: 'dynamic-method' }
+    const methods = []
+    for (const v of res.values) {
+      const u = v.toUpperCase()
+      if (!/^[A-Z]+$/.test(u)) return { methods: [], unverifiable: 'invalid-method' }
+      if (!methods.includes(u)) methods.push(u)
+    }
+    return { methods, unverifiable: null }
+  }
+
+  // 4. Fixed-point summary for aliases, tainted callables, helpers, and components
+  const fetchAliases = new Set(), readHooks = new Set(), taintedCallables = new Set(), fetchesAny = new Set()
+  const helperInfo = new Map(), compHelperProps = new Map(), skippedTaintedFns = new Set()
+  const paramBindingCache = new WeakMap()
+
+  const symOfFn = fn => {
+    if (ts.isFunctionDeclaration(fn) && fn.name) return symbolAt(fn.name)
+    let c = fn
+    while (c.parent && (ts.isParenthesizedExpression(c.parent) || ts.isCallExpression(c.parent))) {
+      if (ts.isCallExpression(c.parent) && unwrapCompFn(c.parent) !== fn) break
+      c = c.parent
+    }
+    return c.parent && ts.isVariableDeclaration(c.parent) && ts.isIdentifier(c.parent.name) ? symbolAt(c.parent.name) : null
+  }
+  const isConsoleReadCallbackFn = fn => {
+    const up = unwrapUp(fn)
+    if (!up.parent || !ts.isCallExpression(up.parent) || up.parent.arguments[0] !== up) return false
+    if (!isReactHook(up.parent.expression, new Set(['useCallback']))) return false
+    const callUp = unwrapUp(up.parent)
+    if (!callUp.parent || !ts.isReturnStatement(callUp.parent) || callUp.parent.expression !== callUp) return false
+    return enclosingFnsOf(up.parent).some(ef => ts.isFunctionDeclaration(ef) && isExported(ef) && ef.name?.text === 'useConsoleRead')
+  }
+  const isIifeFn = fn => {
+    const up = unwrapUp(fn)
+    return !!(up.parent && ts.isCallExpression(up.parent) && up.parent.expression === up)
+  }
+  const isParameterizableFn = fn => {
+    if (isConsoleReadCallbackFn(fn) || isIifeFn(fn)) return true
+    const s = symOfFn(fn)
+    if (!s || exportedSyms.has(s) || !isCleanSym(s)) return false
+    return !(ts.isFunctionDeclaration(fn) && isExported(fn))
+  }
+  function paramBindingOf(fn) {
+    if (paramBindingCache.has(fn)) return paramBindingCache.get(fn)
+    const positional = new Map(), props = new Map()
+    let propsObjSym = null
+    fn.parameters.forEach((p, idx) => {
+      if (p.dotDotDotToken) return
+      if (ts.isIdentifier(p.name)) {
+        const s = symbolAt(p.name)
+        if (s && !reassigned.has(s) && !mutated.has(s)) {
+          positional.set(s, { index: idx, defaultExpr: p.initializer ?? null })
+          if (idx === 0 && !escapedObj.has(s)) propsObjSym = s
+        }
+      } else if (idx === 0 && ts.isObjectBindingPattern(p.name)) {
+        for (const el of p.name.elements) {
+          if (el.dotDotDotToken || !ts.isIdentifier(el.name)) continue
+          const pn = propKey(el.propertyName ?? el.name), s = symbolAt(el.name)
+          if (pn && s && !reassigned.has(s) && !mutated.has(s)) props.set(s, { propName: pn, defaultExpr: el.initializer ?? null })
+        }
+      }
+    })
+    const res = { positional, props, propsObjSym }
+    paramBindingCache.set(fn, res); return res
+  }
+  function compAcceptsHelperProp(targetFn, attrName) {
+    if (!targetFn || !targetFn.parameters.length) return false
+    const p0 = targetFn.parameters[0]
+    if (p0.dotDotDotToken || !ts.isObjectBindingPattern(p0.name)) return false
+    if (p0.name.elements.some(el => el.dotDotDotToken)) return false
+    for (const el of p0.name.elements) {
+      if (!ts.isIdentifier(el.name) || el.initializer) continue
+      if (propKey(el.propertyName ?? el.name) !== attrName) continue
+      const s = symbolAt(el.name)
+      return !!(s && !reassigned.has(s) && !mutated.has(s))
+    }
+    return false
+  }
+  function matchEnclosingParam(expr, node) {
+    const n = unwrap(expr)
+    if (!n) return null
+    for (const fn of enclosingFnsOf(node)) {
+      if (!isParameterizableFn(fn) || skippedTaintedFns.has(fn)) continue
+      const fnSym = symOfFn(fn), b = paramBindingOf(fn)
+      if (ts.isIdentifier(n)) {
+        const s = symbolAt(n)
+        if (s && b.positional.has(s)) return { fn, fnSym, kind: 'param', ...b.positional.get(s) }
+        if (s && b.props.has(s)) return { fn, fnSym, kind: 'prop', ...b.props.get(s) }
+      } else if (ts.isPropertyAccessExpression(n) && b.propsObjSym) {
+        const base = unwrap(n.expression)
+        if (ts.isIdentifier(base) && symbolAt(base) === b.propsObjSym) return { fn, fnSym, kind: 'prop', propName: n.name.text, defaultExpr: null }
+      }
+    }
+    return null
+  }
+  function findHelperProp(calleeExpr, node) {
+    const c = unwrap(calleeExpr)
+    if (!c || !ts.isIdentifier(c)) return null
+    const s = symbolAt(c)
+    if (!s) return null
+    for (const fn of enclosingFnsOf(node)) {
+      const m = compHelperProps.get(fn)
+      if (!m) continue
+      const bp = paramBindingOf(fn).props.get(s)
+      if (bp) return m.get(bp.propName) ?? null
+    }
+    return null
+  }
+  function resolveCompFn(sym) {
+    if (!sym) return null
+    if (deferredFn.has(sym)) return deferredFn.get(sym)
+    const info = symInfo.get(sym)
+    if (!info || !isCleanSym(sym)) return null
+    if (ts.isFunctionDeclaration(info.decl)) return info.decl
+    if (ts.isVariableDeclaration(info.decl) && info.decl.initializer) {
+      const c = unwrapCompFn(info.decl.initializer)
+      if (ts.isFunctionExpression(c) || ts.isArrowFunction(c)) return c
+    }
+    return null
+  }
+  function astHasFetch(root) {
+    let found = false
+    ;(function scan(n) {
+      if (found || !n || isTypeOnly(n)) return
+      if (ts.isCallExpression(n)) {
+        const c = unwrap(n.expression), s = ts.isIdentifier(c) ? symbolAt(c) : null
+        if (isGlobalFetch(c) || isConsoleReadCallee(c)
+            || (s && (fetchAliases.has(s) || readHooks.has(s) || helperInfo.has(s) || taintedCallables.has(s) || fetchesAny.has(s)))) {
+          found = true; return
+        }
+      }
+      if ((ts.isJsxOpeningElement(n) || ts.isJsxSelfClosingElement(n)) && ts.isIdentifier(n.tagName)) {
+        const s = symbolAt(n.tagName)
+        if (n.tagName.text === 'a' || (s && (helperInfo.get(s)?.propFetches?.length || fetchesAny.has(s) || taintedCallables.has(s)))) {
+          found = true; return
+        }
+      }
+      if (ts.isShorthandPropertyAssignment(n)) {
+        const sv = checker.getShorthandAssignmentValueSymbol(n)
+        if (sv && (fetchAliases.has(sv) || readHooks.has(sv) || helperInfo.has(sv) || taintedCallables.has(sv) || fetchesAny.has(sv))) {
+          found = true; return
+        }
+      }
+      if (isValueRef(n)) {
+        const s = symbolAt(n)
+        if (s && (fetchAliases.has(s) || readHooks.has(s) || helperInfo.has(s) || taintedCallables.has(s) || fetchesAny.has(s))) {
+          found = true; return
+        }
+      }
+      ts.forEachChild(n, scan)
+    })(root)
+    return found
+  }
+  function mentionsCallable(expr) {
+    const n = unwrap(expr)
+    if (!n) return false
+    if (isGlobalFetch(n) || isConsoleReadCallee(n) || (ts.isCallExpression(n) && isConsoleReadCallee(n.expression))) return true
+    if (ts.isIdentifier(n)) {
+      const s = symbolAt(n)
+      return !!(s && (fetchAliases.has(s) || readHooks.has(s) || helperInfo.has(s) || taintedCallables.has(s) || fetchesAny.has(s)))
+    }
+    return (ts.isFunctionExpression(n) || ts.isArrowFunction(n)) && astHasFetch(n)
+  }
+
+  function mergeList(list, keyFn, item) {
+    const k = keyFn(item), prev = list.find(e => keyFn(e) === k)
+    if (!prev) { list.push({ ...item, methods: [...item.methods] }); return true }
+    let ch = false
+    for (const m of item.methods) if (!prev.methods.includes(m)) { prev.methods.push(m); ch = true }
+    return ch
+  }
+
+  let converged = false
+  for (let iter = 0; iter < 8; iter++) {
+    let changed = false
+    // Transitive fetchesAny + taint any reassigned/redeclared function or component touching fetch (#5, #6, R2-2)
+    for (const [s, info] of symInfo) {
+      const dirty = reassigned.has(s) || info.redeclared || info.condVar
+      for (const d of s.declarations ?? []) {
+        let fnNode = null, hits = false
+        if (ts.isFunctionDeclaration(d)) { fnNode = d; hits = astHasFetch(d) }
+        else if (ts.isVariableDeclaration(d) && d.initializer) {
+          const init = unwrap(d.initializer), c = unwrapCompFn(init)
+          if (ts.isFunctionExpression(c) || ts.isArrowFunction(c)) { fnNode = c; hits = astHasFetch(c) }
+          else hits = mentionsCallable(init) || astHasFetch(init)
+        }
+        if (hits) {
+          if (!fetchesAny.has(s)) { fetchesAny.add(s); changed = true }
+          if (dirty) {
+            if (!taintedCallables.has(s)) { taintedCallables.add(s); changed = true }
+            if (fnNode && !skippedTaintedFns.has(fnNode)) { skippedTaintedFns.add(fnNode); changed = true }
+          }
+        }
+      }
+    }
+    const recordFlow = (match, methods) => {
+      if (!match || !methods.length) return
+      const key = match.fnSym ?? match.fn, entry = helperInfo.get(key) ?? { urlParams: [], propFetches: [] }
+      const ch = match.kind === 'param'
+        ? mergeList(entry.urlParams, e => e.index, { index: match.index, methods, defaultExpr: match.defaultExpr })
+        : mergeList(entry.propFetches, e => e.propName, { propName: match.propName, methods, defaultExpr: match.defaultExpr })
+      if (ch) { helperInfo.set(key, entry); changed = true }
+    }
+    visitReachable(n => {
+      if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer) {
+        const s = symbolAt(n.name), init = unwrap(n.initializer)
+        if (!s || !symInfo.has(s)) return
+        const clean = isCleanSym(s), mark = set => { if (!set.has(s)) { set.add(s); changed = true } }
+        if (isGlobalFetch(init) || (ts.isIdentifier(init) && fetchAliases.has(symbolAt(init)))) mark(clean ? fetchAliases : taintedCallables)
+        else if ((ts.isCallExpression(init) && isConsoleReadCallee(init.expression))
+            || (ts.isIdentifier(init) && readHooks.has(symbolAt(init)))) {
+          mark(clean && symInfo.get(s).kind === 'const' ? readHooks : taintedCallables)
+        } else if (ts.isIdentifier(init) && helperInfo.has(symbolAt(init))) {
+          if (clean) { if (!helperInfo.has(s)) { helperInfo.set(s, helperInfo.get(symbolAt(init))); changed = true } }
+          else mark(taintedCallables)
+        } else if (!clean && mentionsCallable(init)) {
+          mark(taintedCallables)
+          if (ts.isFunctionExpression(init) || ts.isArrowFunction(init)) skippedTaintedFns.add(init)
+        }
+      } else if (ts.isBinaryExpression(n) && isAssignOp(n.operatorToken.kind)) {
+        const lhs = unwrap(n.left), s = ts.isIdentifier(lhs) ? symbolAt(lhs) : null
+        if (s && (mentionsCallable(n.right) || fetchAliases.has(s) || readHooks.has(s) || helperInfo.has(s))) {
+          if (!taintedCallables.has(s)) { taintedCallables.add(s); changed = true }
+          const rhs = unwrap(n.right)
+          if (rhs && (ts.isFunctionExpression(rhs) || ts.isArrowFunction(rhs))) skippedTaintedFns.add(rhs)
+        }
+      } else if (ts.isCallExpression(n)) {
+        const c = unwrap(n.expression), cs = ts.isIdentifier(c) ? symbolAt(c) : null
+        if (isGlobalFetch(c) || (cs && fetchAliases.has(cs))) {
+          const meth = resolveMethods(n.arguments[1])
+          if (!meth.unverifiable) recordFlow(matchEnclosingParam(n.arguments[0], n), meth.methods)
+        } else if (cs && readHooks.has(cs)) recordFlow(matchEnclosingParam(n.arguments[0], n), ['GET'])
+        else if (cs && helperInfo.has(cs)) {
+          for (const up of helperInfo.get(cs).urlParams) recordFlow(matchEnclosingParam(n.arguments[up.index], n), up.methods)
+        } else {
+          const ph = findHelperProp(c, n)
+          if (ph && ph !== 'tainted') recordFlow(matchEnclosingParam(n.arguments[ph.index], n), ph.methods)
+        }
+      } else if ((ts.isJsxOpeningElement(n) || ts.isJsxSelfClosingElement(n)) && ts.isIdentifier(n.tagName)) {
+        if (n.tagName.text === 'a') {
+          for (const a of n.attributes.properties)
+            if (ts.isJsxAttribute(a) && a.name.text === 'href' && a.initializer && ts.isJsxExpression(a.initializer))
+              recordFlow(matchEnclosingParam(a.initializer.expression, n), ['GET'])
+        } else {
+          const cs = symbolAt(n.tagName), targetFn = resolveCompFn(cs), hi = cs ? helperInfo.get(cs) : null
+          const hasSpread = n.attributes.properties.some(a => ts.isJsxSpreadAttribute(a))
+          if (hasSpread && targetFn && compHelperProps.has(targetFn)) {
+            const m = compHelperProps.get(targetFn)
+            for (const [k, v] of m) if (v !== 'tainted') { m.set(k, 'tainted'); changed = true }
+          }
+          for (const a of n.attributes.properties) {
+            if (!ts.isJsxAttribute(a) || !a.initializer || !ts.isJsxExpression(a.initializer)) continue
+            const expr = a.initializer.expression
+            if (hi?.propFetches?.length) {
+              const pf = hi.propFetches.find(p => p.propName === a.name.text)
+              if (pf) recordFlow(matchEnclosingParam(expr, n), pf.methods)
+            }
+            if (targetFn && /^[A-Z]/.test(n.tagName.text) && compAcceptsHelperProp(targetFn, a.name.text)) {
+              const ue = unwrap(expr), es = ue && ts.isIdentifier(ue) ? symbolAt(ue) : null
+              const ehi = es ? helperInfo.get(es) : null
+              // Only clean readHook or single-urlParam helper with zero propFetches may pass as a JSX prop (R2-1).
+              let sum = es && taintedCallables.has(es) ? 'tainted'
+                : es && readHooks.has(es) ? { methods: ['GET'], index: 0 }
+                : ehi && ehi.urlParams.length === 1 && ehi.propFetches.length === 0
+                  ? { methods: ehi.urlParams[0].methods, index: ehi.urlParams[0].index }
+                : findHelperProp(ue, n)
+              if (!sum) {
+                const m = compHelperProps.get(targetFn)
+                if (m?.has(a.name.text) && m.get(a.name.text) !== 'tainted') { m.set(a.name.text, 'tainted'); changed = true }
+              } else {
+                let m = compHelperProps.get(targetFn); if (!m) { m = new Map(); compHelperProps.set(targetFn, m) }
+                const prev = m.get(a.name.text)
+                if (!prev) { m.set(a.name.text, sum); changed = true }
+                else if (prev !== 'tainted' && (sum === 'tainted' || prev.index !== sum.index
+                    || prev.methods.join(',') !== sum.methods.join(','))) { m.set(a.name.text, 'tainted'); changed = true }
+              }
+            }
+          }
+        }
+      }
+    }, skippedTaintedFns)
+    if (!changed) { converged = true; break }
+  }
+  if (!converged) addViolation('helper-chain-depth')
+
+  // 5. Extract calls and fail-closed violations across all reachable code
+  const calls = []
+  function emitUrls(methods, res, node, allowExt = false, slashOnly = false) {
+    if (isInsideParamDefault(node)) { addViolation('fetch-in-param-default'); return }
+    if (res.unverifiable) { addViolation(res.unverifiable); return }
+    for (const raw of res.values) {
+      const clean = raw.split(/[?#]/)[0]
+      if (slashOnly) { if (raw.startsWith('/')) for (const m of methods) calls.push([m, clean]); continue }
+      if (allowExt && /^https?:\/\//i.test(raw)) continue
+      for (const m of methods) calls.push([m, clean])
+    }
+  }
+  function isUnrenderedJsx(n) {
+    let cur = unwrapUp(ts.isJsxOpeningElement(n) ? n.parent : n)
+    while (cur.parent) {
+      const p = cur.parent
+      if ((ts.isExpressionStatement(p) || ts.isVoidExpression(p)) && p.expression === cur) return true
+      if (ts.isVariableDeclaration(p) && p.initializer === cur) {
+        const bsyms = declBindingSyms(p.name)
+        return bsyms.length > 0 && bsyms.every(s => !exportedSyms.has(s) && !referencedSyms.has(s))
+      }
+      if (ts.isArrayLiteralExpression(p) || ts.isObjectLiteralExpression(p) || ts.isPropertyAssignment(p)
+          || ts.isJsxFragment(p) || ts.isJsxElement(p) || ts.isJsxExpression(p) || isWrap(p)) {
+        cur = unwrapUp(p); continue
+      }
+      break
+    }
+    return false
+  }
+  function isAllowedCallableUse(node, isRawFetch, isHelperProp = false, canPassJsxProp = false) {
+    const c = unwrapUp(node), p = c.parent
+    if (!p) return false
+    if (ts.isCallExpression(p) && p.expression === c) return true
+    if ((ts.isJsxOpeningElement(p) || ts.isJsxSelfClosingElement(p)) && p.tagName === c) return true
+    if (!isHelperProp && ts.isVariableDeclaration(p) && p.initializer === c && ts.isIdentifier(p.name)) return true
+    if (ts.isBinaryExpression(p) && isAssignOp(p.operatorToken.kind) && p.left === c && ts.isIdentifier(c)) return true
+    if (ts.isArrayLiteralExpression(p) && p.parent && ts.isCallExpression(p.parent) && p.parent.arguments[1] === p) {
+      if (isReactHook(p.parent.expression, REACT_DEPS_HOOKS)) return true
+    }
+    if (!isRawFetch && canPassJsxProp && ts.isJsxExpression(p) && p.parent && ts.isJsxAttribute(p.parent)) {
+      const jsx = p.parent.parent?.parent
+      if (jsx && (ts.isJsxOpeningElement(jsx) || ts.isJsxSelfClosingElement(jsx)) && ts.isIdentifier(jsx.tagName)) {
+        const targetFn = resolveCompFn(symbolAt(jsx.tagName))
+        if (compAcceptsHelperProp(targetFn, p.parent.name.text)) return true
+      }
+    }
+    return false
+  }
+  function readJsxProp(attrs, propName) {
+    let expr = null, tainted = false
+    for (const a of attrs.properties) {
+      if (ts.isJsxSpreadAttribute(a)) {
+        const sp = unwrap(a.expression)
+        if (ts.isIdentifier(sp) && isCleanObj(symbolAt(sp))) {
+          const r = readObjProp(symInfo.get(symbolAt(sp)).objLit, propName)
+          if (r.tainted) { tainted = true; expr = null }
+          else if (r.expr) { expr = r.expr; tainted = false }
+        } else { tainted = true; expr = null }
+      } else if (ts.isJsxAttribute(a) && a.name.text === propName) {
+        tainted = false
+        expr = a.initializer ? (ts.isStringLiteral(a.initializer) ? a.initializer
+          : (ts.isJsxExpression(a.initializer) ? a.initializer.expression : null)) : null
+      }
+    }
+    return { expr, tainted }
+  }
+  function emitPropFetchesFromArg0(propFetches, arg0, callNode) {
+    if (isInsideParamDefault(callNode)) { addViolation('fetch-in-param-default'); return }
+    for (const pf of propFetches) {
+      if (!arg0) {
+        if (pf.defaultExpr) emitUrls(pf.methods, resolveStrings(pf.defaultExpr), callNode, true)
+        else addViolation('missing-helper-url')
+        continue
+      }
+      const u = unwrap(arg0)
+      const objLit = u && ts.isObjectLiteralExpression(u) ? u
+        : (u && ts.isIdentifier(u) && isCleanObj(symbolAt(u)) ? symInfo.get(symbolAt(u)).objLit : null)
+      if (!objLit) { addViolation('dynamic-helper-props'); continue }
+      const { expr, tainted } = readObjProp(objLit, pf.propName)
+      if (tainted) addViolation('tainted-helper-props')
+      else if (expr) { if (!matchEnclosingParam(expr, callNode)) emitUrls(pf.methods, resolveStrings(expr), callNode, true) }
+      else if (pf.defaultExpr) emitUrls(pf.methods, resolveStrings(pf.defaultExpr), callNode, true)
+      else addViolation('missing-helper-url')
+    }
+  }
+  function checkGlobalHostUse(node) {
+    const up = unwrapUp(node), p = up.parent
+    if (!p) { addViolation('escaped-global-host'); return }
+    if (ts.isPropertyAccessExpression(p) && p.expression === up) {
+      if (p.name.text === 'eval' || p.name.text === 'Function') addViolation('dynamic-eval')
+      return
+    }
+    if (ts.isElementAccessExpression(p) && p.expression === up && ts.isStringLiteral(p.argumentExpression)) {
+      if (p.argumentExpression.text === 'eval' || p.argumentExpression.text === 'Function') addViolation('dynamic-eval')
+      return
+    }
+    addViolation('escaped-global-host')
+  }
+
+  visitReachable(n => {
+    if (skippedTaintedFns.has(n)) { addViolation('reassigned-callable'); return }
+    if (ts.isCallExpression(n)) {
+      const c = unwrap(n.expression), cs = ts.isIdentifier(c) ? symbolAt(c) : null
+      if (isConsoleReadCallee(c)) {
+        const up = unwrapUp(n), p = up.parent
+        const directCall = !!(p && ts.isCallExpression(p) && p.expression === up)
+        const cleanBind = !!(p && ts.isVariableDeclaration(p) && p.initializer === up && ts.isIdentifier(p.name)
+          && isCleanSym(symbolAt(p.name)) && symInfo.get(symbolAt(p.name))?.kind === 'const')
+        if (!directCall && !cleanBind) addViolation('escaped-useConsoleRead')
+      }
+      if (cs && taintedCallables.has(cs)) { addViolation('reassigned-callable'); return }
+      if (isGlobalFetch(c) || (cs && fetchAliases.has(cs))) {
+        const meth = resolveMethods(n.arguments[1])
+        if (meth.unverifiable) addViolation(meth.unverifiable)
+        else if (!n.arguments[0]) addViolation('missing-fetch-url')
+        else if (!matchEnclosingParam(n.arguments[0], n)) emitUrls(meth.methods, resolveStrings(n.arguments[0]), n, true)
+      } else if ((cs && readHooks.has(cs)) || (ts.isCallExpression(c) && isConsoleReadCallee(c.expression))) {
+        if (!n.arguments[0]) addViolation('missing-read-url')
+        else if (!matchEnclosingParam(n.arguments[0], n)) emitUrls(['GET'], resolveStrings(n.arguments[0]), n, true)
+      } else if (cs && helperInfo.has(cs)) {
+        const hi = helperInfo.get(cs)
+        for (const up of hi.urlParams) {
+          const arg = n.arguments[up.index] ?? up.defaultExpr
+          if (!arg) addViolation('missing-helper-url')
+          else if (!matchEnclosingParam(arg, n)) emitUrls(up.methods, resolveStrings(arg), n, true)
+        }
+        if (hi.propFetches.length) emitPropFetchesFromArg0(hi.propFetches, n.arguments[0], n)
+      } else if (ts.isFunctionExpression(c) || ts.isArrowFunction(c)) {
+        const hi = helperInfo.get(c)
+        if (hi) {
+          for (const up of hi.urlParams) {
+            const arg = n.arguments[up.index] ?? up.defaultExpr
+            if (!arg) addViolation('missing-helper-url')
+            else if (!matchEnclosingParam(arg, n)) emitUrls(up.methods, resolveStrings(arg), n, true)
+          }
+          if (hi.propFetches.length) emitPropFetchesFromArg0(hi.propFetches, n.arguments[0], n)
+        }
+      } else {
+        const ph = findHelperProp(c, n)
+        if (ph === 'tainted') addViolation('tainted-helper-prop')
+        else if (ph) {
+          const arg = n.arguments[ph.index]
+          if (!arg) addViolation('missing-helper-url')
+          else if (!matchEnclosingParam(arg, n)) emitUrls(ph.methods, resolveStrings(arg), n, true)
+        }
+      }
+    } else if (ts.isTaggedTemplateExpression(n)) {
+      const t = unwrap(n.tag), tsSym = ts.isIdentifier(t) ? symbolAt(t) : null
+      if (isGlobalFetch(t) || (tsSym && (fetchAliases.has(tsSym) || readHooks.has(tsSym)
+          || helperInfo.has(tsSym) || taintedCallables.has(tsSym)))) addViolation('tagged-template-call')
+    } else if ((ts.isPropertyAccessExpression(n) && n.name.text === 'constructor')
+        || (ts.isElementAccessExpression(n) && resolveStrings(n.argumentExpression).values.includes('constructor'))) {
+      addViolation('dynamic-eval')
+    } else if ((ts.isPropertyAccessExpression(n) || ts.isElementAccessExpression(n)) && isGlobalFetch(n)) {
+      if (!isAllowedCallableUse(n, true)) addViolation('escaped-callable')
+    } else if (ts.isPropertyAccessExpression(n) && isConsoleReadCallee(n)) {
+      const up = unwrapUp(n)
+      if (!(up.parent && ts.isCallExpression(up.parent) && up.parent.expression === up)) addViolation('escaped-callable')
+    } else if ((ts.isPropertyAccessExpression(n) || ts.isElementAccessExpression(n)) && isGlobalHost(n)) {
+      checkGlobalHostUse(n)
+    } else if (ts.isShorthandPropertyAssignment(n)) {
+      const sv = checker.getShorthandAssignmentValueSymbol(n), nm = n.name.text
+      const amb = !sv?.declarations?.length
+      if ((nm === 'eval' || nm === 'Function') && amb) addViolation('dynamic-eval')
+      if (GLOBAL_HOSTS.has(nm) && amb) addViolation('escaped-global-host')
+      const hi = sv ? helperInfo.get(sv) : null
+      const propTracked = sv && enclosingFnsOf(n).some(fn => {
+        const m = compHelperProps.get(fn), bp = paramBindingOf(fn).props.get(sv)
+        return !!(m && bp && m.has(bp.propName))
+      })
+      if ((nm === 'fetch' && amb) || isConsoleReadImport(sv) || (nm === 'useConsoleRead' && amb) || propTracked
+          || (sv && (fetchAliases.has(sv) || readHooks.has(sv) || taintedCallables.has(sv)
+              || (hi && (hi.urlParams.length > 0 || hi.propFetches.length > 0))))) {
+        addViolation('escaped-callable')
+      }
+    } else if (isValueRef(n)) {
+      const s = symbolAt(n)
+      if ((n.text === 'eval' || n.text === 'Function') && isAmbient(n)) addViolation('dynamic-eval')
+      if (n.text === 'arguments' && isAmbient(n) && enclosingFnsOf(n).some(ef => compHelperProps.has(ef))) addViolation('escaped-callable')
+      if (GLOBAL_HOSTS.has(n.text) && isAmbient(n)) checkGlobalHostUse(n)
+      if (isConsoleReadCallee(n)) {
+        const up = unwrapUp(n)
+        if (!(up.parent && ts.isCallExpression(up.parent) && up.parent.expression === up)) addViolation('escaped-callable')
+      }
+      const isRawFetch = (n.text === 'fetch' && isAmbient(n)) || (s && fetchAliases.has(s))
+      const hi = s ? helperInfo.get(s) : null
+      const ph = findHelperProp(n, n)
+      const tracked = isRawFetch || !!ph
+        || (s && (readHooks.has(s) || (hi && (hi.urlParams.length > 0 || hi.propFetches.length > 0))))
+      const canPassJsxProp = !!ph || !!(s && (readHooks.has(s) || (hi && hi.urlParams.length === 1 && hi.propFetches.length === 0)))
+      if (tracked && !isAllowedCallableUse(n, isRawFetch, !!ph, canPassJsxProp)) addViolation('escaped-callable')
+    } else if ((ts.isJsxOpeningElement(n) || ts.isJsxSelfClosingElement(n)) && ts.isIdentifier(n.tagName)) {
+      if (isUnrenderedJsx(n)) return
+      if (n.tagName.text === 'a') {
+        const { expr, tainted } = readJsxProp(n.attributes, 'href')
+        if (tainted) addViolation('tainted-spread-anchor')
+        else if (expr && !matchEnclosingParam(expr, n)) emitUrls(['GET'], resolveStrings(expr), n, false, true)
+      } else {
+        const tagSym = symbolAt(n.tagName)
+        if (tagSym && taintedCallables.has(tagSym)) addViolation('reassigned-component')
+        for (const pf of helperInfo.get(tagSym)?.propFetches ?? []) {
+          const { expr, tainted } = readJsxProp(n.attributes, pf.propName)
+          if (tainted) addViolation('tainted-spread-props')
+          else if (expr) { if (!matchEnclosingParam(expr, n)) emitUrls(pf.methods, resolveStrings(expr), n, true) }
+          else if (pf.defaultExpr) emitUrls(pf.methods, resolveStrings(pf.defaultExpr), n, true)
+          else addViolation('missing-url-prop')
+        }
+      }
+    }
+  }, skippedTaintedFns)
+
+  return [...calls, ...violations]
+}
+
+let buf = ''
+process.stdin.setEncoding('utf8')
+process.stdin.on('data', chunk => {
+  buf += chunk
+  for (let nl; (nl = buf.indexOf('\n')) !== -1;) {
+    const line = buf.slice(0, nl); buf = buf.slice(nl + 1)
+    if (!line.trim()) continue
+    try {
+      const req = JSON.parse(line)
+      process.stdout.write(JSON.stringify({ calls: analyzeScreen(req.text, req.is_tsx !== false) }) + '\n')
+    } catch (err) {
+      process.stdout.write(JSON.stringify({ error: String(err?.stack || err) }) + '\n')
+    }
+  }
+})
+"""
+
+_TS_WORKER = None
+_TS_WORKER_LOCK = threading.Lock()
 
 
-def _scan(text):
-    """The source with every comment blanked, and every string and template
-    literal: (start, end, value), a template's `${...}` parts replaced by
-    `{}`. A quote opens a literal only where an expression may start (after
-    one of `(,=:?[{!&|+;`, or `return`), so an apostrophe in JSX text is
-    text."""
-    code, lits = list(text), []
-    i, n = 0, len(text)
-
-    def lead(at):
-        j = at - 1
-        while j >= 0 and text[j] in " \t\r\n":
-            j -= 1
-        return j < 0 or text[j] in _LEADS_AN_EXPRESSION or \
-            text[max(0, j - 5):j + 1] == "return"
-
-    def blank(a, b):
-        for k in range(a, b):
-            if code[k] not in "\r\n":
-                code[k] = " "
-
-    while i < n:
-        c = text[i]
-        if c == "/" and text[i:i + 2] == "//":
-            j = text.find("\n", i)
-            j = n if j < 0 else j
-            blank(i, j)
-            i = j
-        elif c == "/" and text[i:i + 2] == "/*":
-            j = text.find("*/", i + 2)
-            j = n if j < 0 else j + 2
-            blank(i, j)
-            i = j
-        elif c in "'\"" and lead(i):
-            j = i + 1
-            while j < n and text[j] != c and text[j] != "\n":
-                j += 2 if text[j] == "\\" else 1
-            lits.append((i, j + 1, text[i + 1:j]))
-            i = j + 1
-        elif c == "`" and lead(i):
-            j, out, depth = i + 1, [], 0
-            while j < n:
-                if text[j] == "\\":
-                    out.append(text[j:j + 2])
-                    j += 2
-                elif text[j] == "`" and depth == 0:
-                    break
-                elif text[j:j + 2] == "${" and depth == 0:
-                    depth, j = 1, j + 2
-                    out.append("{}")
-                elif depth:
-                    depth += {"{": 1, "}": -1}.get(text[j], 0)
-                    j += 1
-                else:
-                    out.append(text[j])
-                    j += 1
-            lits.append((i, j + 1, "".join(out)))
-            i = j + 1
-        else:
-            i += 1
-    return "".join(code), lits
+def _close_ts_worker():
+    """Shut down the persistent TypeScript AST worker and close all three
+    standard streams so `-W error::ResourceWarning` emits zero warnings."""
+    global _TS_WORKER
+    with _TS_WORKER_LOCK:
+        proc = _TS_WORKER
+        _TS_WORKER = None
+    if proc is None:
+        return
+    try:
+        if proc.stdin is not None and not proc.stdin.closed:
+            try:
+                proc.stdin.close()
+            except OSError:
+                pass
+        try:
+            proc.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait(timeout=2)
+    finally:
+        for stream in (proc.stdin, proc.stdout, proc.stderr):
+            if stream is not None and not stream.closed:
+                try:
+                    stream.close()
+                except OSError:
+                    pass
 
 
-def screen_calls(text):
-    """What a screen's source CALLS: [(method, url template)], read from its
-    code with comments removed. A literal is a call only where it is one:
-    the first argument of `fetch(`, `fetch(\\n` or of a function of the file
-    that itself fetches its `url` parameter (its method read from that
-    fetch); a `url={...}` prop passed to such a function's caller; an
-    `href={...}` link (GET); or a literal assigned to a name the file then
-    fetches. A fetch's method is its options' `method: '...'`, else GET.
-    Anything else (a literal in a comment, a constant never fetched) is no
-    call."""
-    code, lits = _scan(text)
+atexit.register(_close_ts_worker)
 
-    def method_after(at):
-        """The method of the fetch whose first argument ends at `at`."""
-        depth, j = 0, at
-        while j < len(code):
-            ch = code[j]
-            if ch in "([{":
-                depth += 1
-            elif ch in ")]}":
-                if depth == 0:
-                    break
-                depth -= 1
-            j += 1
-        m = re.search(r"method\s*:\s*['\"]([A-Z]+)['\"]", code[at:j])
-        return m.group(1) if m else "GET"
 
-    # functions of the file that fetch their own `url` parameter
-    helpers = {}
-    for m in re.finditer(r"function\s+(\w+)\s*\(\s*url\b", code):
-        body = code[m.end():m.end() + 1500]
-        f = re.search(r"fetch\(\s*url\s*,", body)
-        if f:
-            helpers[m.group(1)] = method_after(m.end() + f.end())
-        elif re.search(r"fetch\(\s*url\s*\)", body):
-            helpers[m.group(1)] = "GET"
-    prop_method = None
-    for name, method in helpers.items():
-        if re.search(rf"\b{name}\(\s*url\b", code):
-            prop_method = method
-    # A name the file binds to the console's read hook
-    # (`web/src/console/session.ts::useConsoleRead`, ruling 213, #534) is a
-    # fetch of its one argument, GET: since every console read needs the
-    # seat, each screen's reads go through it so a 401 ends the session.
-    reads = {m.group(1) for m in re.finditer(
-        r"\bconst\s+(\w+)\s*=\s*useConsoleRead\(\s*\)", code)}
-    fetching = "|".join(["fetch", *sorted(reads)])
-    fetched_names = {}
-    for m in re.finditer(rf"\b(?:{fetching})\(\s*([A-Za-z_]\w*)\s*([,)])",
-                         code):
-        fetched_names[m.group(1)] = (method_after(m.end() - 1)
-                                     if m.group(2) == "," else "GET")
-    calls = []
-    for start, end, value in lits:
-        if not value.startswith("/"):
-            continue
-        before = code[:start].rstrip()
-        method = None
-        if before.endswith("fetch("):
-            method = method_after(end)
-        elif m := re.search(r"\b(\w+)\($", before):
-            method = "GET" if m.group(1) in reads else helpers.get(m.group(1))
-        elif before.endswith("url={") and prop_method:
-            method = prop_method
-        elif before.endswith("href={"):
-            method = "GET"
-        else:
-            # the nearest assignment before it, within the same statement
-            found = list(re.finditer(r"\b(?:const|let|var)\s+(\w+)\s*=",
-                                     before))
-            if found and len(before) - found[-1].end() < 300 and \
-                    found[-1].group(1) in fetched_names:
-                method = fetched_names[found[-1].group(1)]
-        if method:
-            calls.append((method, value.split("?")[0]))
-    return calls
+def _start_ts_worker():
+    return subprocess.Popen(
+        ["node", "-e", _SCREEN_CALLS_JS],
+        cwd=str(REPO / "web"),
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+    )
+
+
+def screen_calls(text, is_tsx=True):
+    """What a screen's source CALLS: [(method, url template)], parsed via the
+    TypeScript compiler AST under a sound, fail-closed contract (#812).
+
+    Credits a `(method, url)` ONLY for cleanly wired, single-assignment,
+    unshadowed, unmutated, unescaped direct `fetch(...)`, `useConsoleRead()`
+    bindings, same-file fetch helpers, `<a href=...>`, and resolved same-file
+    fetching components (`<Comp url={...} />` / `<Comp {...props} />`).
+    On syntax errors or any reassigned/redeclared/mutated/escaped/dynamic
+    callable, URL, method, or spread-props object in reachable code, refuses
+    to credit that site AND emits `("UNVERIFIABLE", "/__0s_unverifiable__/...")`
+    so step 0s fails closed in both directions."""
+    global _TS_WORKER
+    payload = json.dumps({"text": text, "is_tsx": bool(is_tsx)}) + "\n"
+    for attempt in range(2):
+        with _TS_WORKER_LOCK:
+            if _TS_WORKER is None or _TS_WORKER.poll() is not None:
+                old = _TS_WORKER
+                _TS_WORKER = None
+                if old is not None:
+                    for stream in (old.stdin, old.stdout, old.stderr):
+                        if stream is not None and not stream.closed:
+                            try:
+                                stream.close()
+                            except OSError:
+                                pass
+                _TS_WORKER = _start_ts_worker()
+            proc = _TS_WORKER
+            try:
+                proc.stdin.write(payload)
+                proc.stdin.flush()
+                line = proc.stdout.readline()
+            except OSError:
+                line = ""
+        if line:
+            reply = json.loads(line)
+            if "error" in reply:
+                raise RuntimeError(f"screen_calls AST worker error: {reply['error']}")
+            return [(m, u) for m, u in reply["calls"]]
+        # Worker exited unexpectedly; capture stderr on final attempt.
+        err_text = ""
+        if proc.stderr is not None and not proc.stderr.closed:
+            try:
+                err_text = proc.stderr.read()
+            except OSError:
+                pass
+        _close_ts_worker()
+        if attempt == 1:
+            raise RuntimeError(f"screen_calls AST worker failed: {err_text}")
+    raise RuntimeError("screen_calls AST worker unreachable")
 
 
 def route_of(method, template, app):
