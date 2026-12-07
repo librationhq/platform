@@ -745,10 +745,9 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
     _enclosure(conn, tenant_id=tenant_id,
                adapters={"sms": adapter, "email": email_adapter})
     claim_for_send(conn, tenant_id=tenant_id, outbox_id=outbox_id,
-                   claimant=claimant, lease_seconds=60,
-                   window_clock=send_clock)
+                   claimant=claimant, lease_seconds=60)
     proceed_to_wire(conn, tenant_id=tenant_id, outbox_id=outbox_id,
-                    claimant=claimant, window_clock=send_clock)
+                    claimant=claimant)
 
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
@@ -1596,8 +1595,7 @@ def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
     # whose fence ran long ago — same hold, same gap, same law.** A
     # single-notice operator act refuses LOUDLY rather than in a return
     # value; the rows stay queued and recoverable.
-    verify_hold_epoch(conn, tenant_id=tenant_id, notice_id=notice_id,
-                      window_clock=send_clock)
+    verify_hold_epoch(conn, tenant_id=tenant_id, notice_id=notice_id)
     counts = _drive_queued(conn, tenant_id=tenant_id, card_id=str(card_id),
                            notice_id=notice_id,
                            adapters={"sms": adapter,
@@ -1702,8 +1700,7 @@ def release_deferred(conn, *, tenant_id: str, adapter,
         # epoch refusal is recoverable, never an ending.
         try:
             verify_hold_epoch(conn, tenant_id=tenant_id,
-                              notice_id=str(notice_id),
-                              window_clock=send_clock)
+                              notice_id=str(notice_id))
             # #873: the epoch FIRST, then the words. A notice whose words
             # waiting never cures is recorded once on its rows and passed:
             # one notice that cannot be sent never keeps another from being

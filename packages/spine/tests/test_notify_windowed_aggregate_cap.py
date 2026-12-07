@@ -16,16 +16,22 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 from packages.spine.notify.aggregate_cap import (  # noqa: E402
     AggregateCapExceeded,
     DEFAULT_AGGREGATE_CAP_WINDOW_SECONDS,
+    DELIVERY_COUNTED_STATES,
+    DELIVERY_STATES_0070,
+    DELIVERY_WIRE_STATES,
     InFlightDispatch,
     MAX_AGGREGATE_CAP_WINDOW_SECONDS,
     PriorDispatch,
+    canonical_notice_id,
     canonical_tenant_id,
+    effective_window_clock,
     evaluate_windowed_aggregate_cap,
     is_two_human_approval,
     parse_cap_policy,
     stamp_aggregate_cap_hold,
+    stamp_notice_thaw,
 )
-from packages.spine.notify.dispatch import EpochStale  # noqa: E402
+from packages.spine.notify.dispatch import EpochStale, _notice_of  # noqa: E402
 
 T_CAMPUS_A = "00000000-0000-4000-8000-0000000000a1"
 T_CAMPUS_B = "00000000-0000-4000-8000-0000000000b2"
@@ -527,10 +533,12 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
                 self.assertEqual(decision.prior_distinct, 0)
                 self.assertEqual(decision.combined_distinct, 12)
 
-    def test_stamp_aggregate_cap_hold_guards_state_against_executed_rows(self):
-        # Verify both SQL paths (outbox_id and notice_id) require
-        # `state IN ('pending', 'claimed')` and canonicalize tenant_id.
-        executed_sql: list[tuple[str, tuple]] = []
+    def test_stamp_aggregate_cap_hold_guards_state_claimant_lease_and_approval_id(self):
+        # Verify SQL paths enforce pending/claimed+lease ownership, record
+        # approval_id, and canonicalize uppercase tenant_id & notice_id.
+        import json
+
+        executed_sql: list[tuple[str, object]] = []
 
         class RecordingCursor:
             def execute(self, sql, params=None):
@@ -555,26 +563,229 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
             ],
         )
         hyphenless = T_CAMPUS_A.replace("-", "")
+        approval_upper = "00000000-0000-4000-8000-0000000000AA"
+        outbox_upper = "00000000-0000-4000-8000-000000000001"
+        notice_upper = "00000000-0000-4000-8000-000000000002"
+
+        # 1) Pending outbox stamp (claim_for_send path)
         stamp_aggregate_cap_hold(
             RecordingCursor(),
             tenant_id=hyphenless,
-            outbox_id="00000000-0000-4000-8000-000000000001",
+            outbox_id=outbox_upper,
             decision=decision,
             held_at=NOW,
+            approval_id=approval_upper,
+            expected_state="pending",
         )
+        # 2) Claimed outbox stamp (proceed_to_wire path: claimant + live lease)
         stamp_aggregate_cap_hold(
             RecordingCursor(),
             tenant_id=hyphenless,
-            notice_id="00000000-0000-4000-8000-000000000002",
+            outbox_id=outbox_upper,
             decision=decision,
             held_at=NOW,
+            approval_id=approval_upper,
+            claimant="w-lease-owner",
         )
+        # 3) Notice-id stamp with uppercase UUID
+        stamp_aggregate_cap_hold(
+            RecordingCursor(),
+            tenant_id=hyphenless,
+            notice_id=notice_upper,
+            decision=decision,
+            held_at=NOW,
+            approval_id=approval_upper,
+        )
+
         updates = [(sql, params) for sql, params in executed_sql
                    if sql.lstrip().upper().startswith("UPDATE")]
-        self.assertEqual(len(updates), 2)
-        for sql, params in updates:
-            self.assertIn("state IN ('pending', 'claimed')", sql)
-            self.assertEqual(params[1], T_CAMPUS_A)
+        self.assertEqual(len(updates), 3)
+
+        sql_pending, params_pending = updates[0]
+        self.assertIn("o.state = 'pending'", sql_pending)
+        self.assertEqual(params_pending["t"], T_CAMPUS_A)
+        self.assertEqual(params_pending["o"], outbox_upper.lower())
+        hold_body = json.loads(params_pending["hold"])
+        self.assertEqual(hold_body["approval_id"], approval_upper.lower())
+
+        sql_claimed, params_claimed = updates[1]
+        self.assertIn("o.state = 'claimed'", sql_claimed)
+        self.assertIn("o.claimant = %(claimant)s", sql_claimed)
+        self.assertIn("o.lease_expires_at > clock_timestamp()", sql_claimed)
+        self.assertEqual(params_claimed["claimant"], "w-lease-owner")
+
+        sql_notice, params_notice = updates[2]
+        self.assertIn("::uuid", sql_notice)
+        self.assertEqual(params_notice["n"], notice_upper.lower())
+        self.assertIn("o.lease_expires_at > clock_timestamp()", sql_notice)
+
+    def test_invisible_unicode_and_malformed_second_approval_fail_closed(self):
+        # Side-Kick P1: U+E0100, U+180B, U+17B4, U+2800, U+2028, U+2029,
+        # U+3000, U+00A0 must never spoof a distinct second human.
+        spoof_chars = (
+            "\U000e0100",
+            "\u180b",
+            "\u17b4",
+            "\u2800",
+            "\u2028",
+            "\u2029",
+            "\u3000",
+            "\u00a0",
+        )
+        for ch in spoof_chars:
+            with self.subTest(cp=f"U+{ord(ch):04X}"):
+                self.assertFalse(
+                    is_two_human_approval(
+                        "dean-rivera",
+                        {"second_approval": {"approver_ref": f"dean-rivera{ch}"}},
+                    )
+                )
+                self.assertFalse(
+                    is_two_human_approval(
+                        "dean-rivera",
+                        {"second_approval": {"approver_ref": ch}},
+                    )
+                )
+                self.assertFalse(
+                    is_two_human_approval(
+                        f"dean-rivera{ch}",
+                        {"second_approval": {"approver_ref": "provost-chen"}},
+                    )
+                )
+
+        # Malformed second_approval payloads must NEVER evaluate truthy or
+        # fall through to second_approver_ref.
+        malformed_artifacts = [
+            {"second_approval": "provost-chen"},
+            {"second_approval": ["provost-chen"]},
+            {"second_approval": None, "second_approver_ref": "provost-chen"},
+            {"second_approval": {}, "second_approver_ref": "provost-chen"},
+            {"second_approval": {"approver_ref": 123}, "second_approver_ref": "provost-chen"},
+            {"second_approval": {"approver_ref": True}},
+            {"second_approval": {"approver_ref": "provost-chen", "revoked_at": "2026-08-06T14:00:00Z"}},
+            {"second_approval": {"approver_ref": "provost-chen", "approved": False}},
+            {"second_approval": {"approver_ref": "provost-chen", "status": "revoked"}},
+            {"second_approval": {"approver_ref": "provost-chen", "status": "rejected"}},
+            {"second_approval": {"approver_ref": "dean-rivera"}, "second_approver_ref": "provost-chen"},
+            {"second_approval": {"approver_ref": "provost-chen"}, "second_approver_ref": "dean-rivera"},
+        ]
+        for art in malformed_artifacts:
+            with self.subTest(artifact=art):
+                self.assertFalse(is_two_human_approval("dean-rivera", art))
+
+        # Matching valid dual fields still pass when genuinely two distinct humans.
+        self.assertTrue(
+            is_two_human_approval(
+                "dean-rivera",
+                {
+                    "second_approval": {"approver_ref": "provost-chen", "approved": True},
+                    "second_approver_ref": "PROVOST-CHEN",
+                },
+            )
+        )
+
+    def test_delivery_states_strictly_match_migration_0070_enum(self):
+        self.assertNotIn("withdrawn", DELIVERY_STATES_0070)
+        self.assertNotIn("withdrawn", DELIVERY_COUNTED_STATES)
+        self.assertNotIn("endpoint_suppressed", DELIVERY_COUNTED_STATES)
+        self.assertTrue(set(DELIVERY_COUNTED_STATES).issubset(DELIVERY_STATES_0070))
+        self.assertTrue(set(DELIVERY_WIRE_STATES).issubset(set(DELIVERY_COUNTED_STATES)))
+
+    def test_canonical_notice_id_and_dispatch_notice_of_normalize_case(self):
+        lower = "550e8400-e29b-41d4-a716-446655440000"
+        upper = lower.upper()
+        hyphenless_upper = lower.replace("-", "").upper()
+        self.assertEqual(canonical_notice_id(upper), lower)
+        self.assertEqual(canonical_notice_id(f"  {hyphenless_upper}  "), lower)
+        self.assertEqual(_notice_of({"notice_id": upper}, "outbox-1"), lower)
+        self.assertEqual(_notice_of({"notice_id": hyphenless_upper}, "outbox-1"), lower)
+        for bad in (None, "", 123, "not-a-uuid"):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                canonical_notice_id(bad)
+
+    def test_candidate_two_human_is_honored_even_past_single_sig_cap_or_hold(self):
+        prior = PriorDispatch(
+            tenant_id=T_CAMPUS_A,
+            notice_id="n-prior-150",
+            dispatched_at=NOW - timedelta(minutes=2),
+            recipients=_people("p", 150),
+        )
+        decision = evaluate_windowed_aggregate_cap(
+            tenant_id=T_CAMPUS_A,
+            cap=150,
+            window_seconds=WINDOW_SECONDS,
+            now=NOW,
+            candidate_members=_people("twoh-cand", 80),
+            prior_dispatches=[prior],
+            prior_hold={"held": True, "cap": 150, "combined_distinct": 160},
+            candidate_two_human=True,
+        )
+        self.assertTrue(decision.allowed)
+        self.assertFalse(decision.held_prior)
+
+    def test_live_db_clock_mode_counts_skewed_concurrent_worker_and_reads_clock_timestamp(self):
+        # Side-Kick P0 wall-clock race: Worker A commits at T+1ms (80 people)
+        # while Worker B evaluates at T (80 people). With enforce_upper_bound=False
+        # (live DB clock mode), Worker B MUST still count Worker A -> 160 > 150!
+        prior_a = PriorDispatch(
+            tenant_id=T_CAMPUS_A,
+            notice_id="n-worker-a",
+            dispatched_at=NOW + timedelta(milliseconds=1),
+            recipients=_people("skew-a", 80),
+        )
+        decision = evaluate_windowed_aggregate_cap(
+            tenant_id=T_CAMPUS_A,
+            cap=150,
+            window_seconds=WINDOW_SECONDS,
+            now=NOW,
+            candidate_members=_people("skew-b", 80),
+            prior_dispatches=[prior_a],
+            enforce_upper_bound=False,
+        )
+        self.assertFalse(decision.allowed)
+        self.assertEqual(decision.combined_distinct, 160)
+
+        # effective_window_clock(cur, None) must read clock_timestamp() (post-lock
+        # monotonic PostgreSQL clock), NOT transaction_timestamp()/now().
+        queries: list[str] = []
+
+        class ClockCursor:
+            def execute(self, sql, params=None):
+                queries.append(sql)
+
+            def fetchone(self):
+                return (NOW,)
+
+        got = effective_window_clock(ClockCursor(), None)
+        self.assertEqual(got, NOW)
+        self.assertEqual(queries, ["SELECT clock_timestamp()"])
+
+    def test_stamp_notice_thaw_canonicalizes_ids_and_guards_queued_rows(self):
+        executed: list[tuple[str, object]] = []
+
+        class RecordingCursor:
+            def execute(self, sql, params=None):
+                executed.append((sql, params))
+
+            def fetchone(self):
+                return (T_CAMPUS_A,)
+
+        upper_notice = "550E8400-E29B-41D4-A716-446655440099"
+        stamp_notice_thaw(
+            RecordingCursor(),
+            tenant_id=T_CAMPUS_A.upper(),
+            notice_id=upper_notice,
+            thawed_at=NOW,
+        )
+        updates = [(sql, params) for sql, params in executed
+                   if sql.lstrip().upper().startswith("UPDATE")]
+        self.assertEqual(len(updates), 1)
+        sql, params = updates[0]
+        self.assertIn("thaw_at", sql)
+        self.assertIn("o.state IN ('executed', 'acknowledged')", sql)
+        self.assertIn("d.state = 'queued'", sql)
+        self.assertEqual(params["t"], T_CAMPUS_A)
+        self.assertEqual(params["n"], upper_notice.lower())
 
 
 if __name__ == "__main__":
