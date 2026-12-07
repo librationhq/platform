@@ -337,9 +337,9 @@ QUEUE_ROW = ["assist_state", "base", "card_created_at", "card_id",
 EVIDENCE_ROW = ["claim", "confidence", "created_at", "evidence_withheld",
                 "latency_ms", "model_id", "model_version", "prompt_hash",
                 "step"]
-NOTICE = ["approval", "confession", "deliveries", "expiry", "harm_correction",
-          "notice_id", "owner_ref", "recipient_count", "state", "urgency",
-          "words"]
+NOTICE = ["approvable", "approval", "confession", "deliveries", "expiry",
+          "harm_correction", "notice_id", "owner_ref", "recipient_count",
+          "state", "urgency", "words"]
 
 
 class _PageTexts(HTMLParser):
