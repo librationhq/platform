@@ -364,8 +364,11 @@ class WhatLands(Lands):
         tip = self.main_at(cut, {"docs/e.md": "e\n"}, "the same change landed (#5)")
         r = self.judge(head)
         self.holds(r, tip, T.git(self.work, "rev-parse", f"{tip}^{{tree}}"))
-        self.assertEqual(r.jobs["tier"][1], dict.fromkeys(("suite", "attack", "founder", "approval", "attack_after_merge",
-                                                           "run_attack", "run_approval"), "false"))
+        expected = dict.fromkeys(("suite", "attack", "founder", "approval", "attack_after_merge",
+                                  "run_attack", "run_approval"), "false")
+        if T.road_has_merge_group():
+            expected.update(head=head, author="the-maker")
+        self.assertEqual(r.jobs["tier"][1], expected)
 
     def test_W21_main_adding_a_file_beside_the_branchs_holds(self):
         cut = self.tip()
@@ -417,6 +420,16 @@ class WhatLands(Lands):
 
 BEFORE = os.path.join(HERE, "before_1114", "decide.py.txt")  # main's road/decide.py before this change, byte for byte
 BEFORE_BLOB = "f727c3a4d321e38b618f4c6b6deb8880ae423482"
+
+
+def before_text():
+    """road.yml less the merge-group options main's program before #1114 has no word for (no-op before founder paste)."""
+    text = T.workflow("road.yml")
+    if not T.road_has_merge_group(text):
+        return text
+    text = text.replace(' --for road --base HEAD --head "$CHANGE_SHA" --bound-head "$BOUND_HEAD"',
+                        ' --base HEAD --head "$CHANGE_SHA"')
+    return text.replace(' --author "$AUTHOR" --event "$EVENT"\n', ' --author "$AUTHOR"\n')
 # Line C's pull-request cases (13), each a change cut where the fixture cuts it (before main changed a file it does not
 # touch), with the records it is served: (name, its files, the login that opened it, its head's statuses by kind).
 CASES = (("a product change, nothing recorded", None, "the-maker", ()),
@@ -457,10 +470,11 @@ class TheDifferential(Lands):
         self.serve(head, login=login, statuses={head: self.statuses(head, kinds)})
         attack, approval = T.IDENTITIES[mode]
         runs = []
-        for program in (BEFORE, DECIDE):
+        for program, text in ((BEFORE, before_text()), (DECIDE, None)):
             with open(program, encoding="utf-8") as fh:
                 self.overlay = {"road/decide.py": fh.read(), "road/attack_identity.toml": attack, "road/approval_identity.toml": approval}
-            runs.append(self.road("pull_request_target", self.pr(head, login)))
+            event = self.pr(head, login)
+            runs.append(T.through(text, self, "pull_request_target", event) if text is not None else self.road("pull_request_target", event))
         self.overlay = {}
         return runs
 
