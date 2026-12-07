@@ -175,6 +175,48 @@ class ScreenCallsParserTests(unittest.TestCase):
         """
         self.assertEqual(case.screen_calls(src), [])
 
+    def test_member_access_with_whitespace_and_newlines_is_rejected(self):
+        probes = [
+            ("logger. post(...)", _HOLDS_PREAMBLE + """
+            export function P({ cardId }: { cardId: string }) {
+              logger. post(`/api/console/cards/${cardId}/handoff-confirmed`)
+              return null
+            }"""),
+            ("logger.\\n  post(...)", _HOLDS_PREAMBLE + """
+            export function P({ cardId }: { cardId: string }) {
+              logger.
+                post(`/api/console/cards/${cardId}/handoff-confirmed`)
+              return null
+            }"""),
+            ("logger?. post(...)", _HOLDS_PREAMBLE + """
+            export function P({ cardId }: { cardId: string }) {
+              logger?. post(`/api/console/cards/${cardId}/handoff-confirmed`)
+              return null
+            }"""),
+            ("cache. fetch(...)", """
+            export function P({ cardId }: { cardId: string }) {
+              cache. fetch(`/api/console/cards/${cardId}/handoff-confirmed`, { method: 'POST' })
+              return null
+            }"""),
+            ("CopyText with cache. fetch(url, ...)", """
+            function CopyText({ url }: { url: string }) {
+              cache. fetch(url, { method: 'POST' })
+              return <code>{url}</code>
+            }
+            export function S({ cardId }: { cardId: string }) {
+              return <CopyText url={`/api/console/cards/${cardId}/handoff-confirmed`} />
+            }"""),
+            ("CopyText with logger. post(url)", _HOLDS_PREAMBLE.replace(
+                "function CopyText({ url }: { url: string }) { return <code>{url}</code> }",
+                "function CopyText({ url }: { url: string }) {\n  logger. post(url)\n  return <code>{url}</code>\n}") + """
+            export function S({ cardId }: { cardId: string }) {
+              return <CopyText url={`/api/console/cards/${cardId}/handoff-confirmed`} />
+            }"""),
+        ]
+        for label, src in probes:
+            with self.subTest(label=label):
+                self.assertEqual(case.screen_calls(src), [], label)
+
     def test_rhs_non_value_positions_are_not_counted(self):
         cases = [
             ("comparison rhs", """
@@ -187,6 +229,31 @@ class ScreenCallsParserTests(unittest.TestCase):
               const url = '/api/fake' === shown ? '/api/real1' : '/api/real2'
               fetch(url, { method: 'POST' })
             }""", [("POST", "/api/real1"), ("POST", "/api/real2")]),
+            ("parenthesized comparison lhs", """
+            function S(shown: string) {
+              const url = ('/api/fake') === shown ? '/api/real1' : '/api/real2'
+              fetch(url, { method: 'POST' })
+            }""", [("POST", "/api/real1"), ("POST", "/api/real2")]),
+            ("parenthesized logical ternary test", """
+            function S(a: boolean) {
+              const url = (a && '/api/fake') ? '/api/real1' : '/api/real2'
+              fetch(url, { method: 'POST' })
+            }""", [("POST", "/api/real1"), ("POST", "/api/real2")]),
+            ("parenthesized member call before &&", """
+            function S(x: string) {
+              const url = (x || '/api/fake').slice(0) && '/api/real'
+              fetch(url, { method: 'POST' })
+            }""", [("POST", "/api/real")]),
+            ("truthy literal lhs of &&", """
+            function S() {
+              const url = '/api/fake' && '/api/real'
+              fetch(url, { method: 'POST' })
+            }""", [("POST", "/api/real")]),
+            ("parenthesized comma expr keeps final value only", """
+            function S() {
+              const url = (('/api/fake'), '/api/real')
+              fetch(url, { method: 'POST' })
+            }""", [("POST", "/api/real")]),
             ("computed property key", """
             function S(table: Record<string, string>) {
               const url = table['/api/fake'] ?? '/api/real'
@@ -196,7 +263,7 @@ class ScreenCallsParserTests(unittest.TestCase):
             function S(tag: string) {
               const url = (log(tag, '/api/fake'), '/api/real')
               fetch(url, { method: 'POST' })
-            }""", []),
+            }""", [("POST", "/api/real")]),
             ("object literal value in logical expr", """
             function S() {
               const url = ({ display: '/api/fake' } && '/api/real')
@@ -206,7 +273,7 @@ class ScreenCallsParserTests(unittest.TestCase):
             function S() {
               const url = (void <CopyText>{'/api/fake'}</CopyText>, '/api/real')
               fetch(url, { method: 'POST' })
-            }""", []),
+            }""", [("POST", "/api/real")]),
         ]
         for label, src, want in cases:
             with self.subTest(label=label):

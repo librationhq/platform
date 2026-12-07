@@ -695,13 +695,28 @@ def _local_var_decls(masked):
     return decls
 
 
+def _is_member_access(text, ident_start, *, allow_global=False):
+    """True iff the identifier at `ident_start` in `text` is accessed as a
+    member via `.` or `?.` (including across whitespace/newlines). When
+    `allow_global` is True, bare `window.fetch` / `globalThis.fetch` (with
+    optional whitespace around `.`) is allowed and returns False."""
+    prefix = text[:ident_start]
+    if not re.search(r"(?:\?\.|\.)\s*$", prefix):
+        return False
+    if allow_global and re.search(
+            r"(?:^|[^.\w])(?:window|globalThis)\s*\.\s*$", prefix):
+        return False
+    return True
+
+
 def _rhs_value_position(masked, eq_pos, start, end):
     """True iff the literal at `[start, end)` sits in a value-producing
     position of the RHS starting right after `=` at `eq_pos`: at grouping
     level (never inside `[...]`, `{...}`, or a call `fn(...)`), preceded by
-    `=`, `?`, `:` (matching a `?`), `||`, `&&`, or `??`, and not consumed as
-    the left operand of a comparison, member/index/call, ternary `?`, or
-    comma."""
+    `=`, `?`, `:` (matching a `?`), `||`, `&&`, `??`, or `,` inside grouping
+    parens, and not consumed (either directly or after any enclosing grouping
+    `)`) as the left operand of a comparison, `&&`, member/index/call,
+    ternary `?`, or comma."""
     gap = masked[eq_pos + 1:start]
     stack = []
     ternary = [0]
@@ -755,18 +770,42 @@ def _rhs_value_position(masked, eq_pos, start, end):
             pass
         elif tail.endswith(":"):
             pass
+        elif tail.endswith(",") and stack:
+            # Final item of a grouping comma expression `(a, '/api/real')`;
+            # earlier items are rejected by `_consumed_after` seeing `,`.
+            pass
         else:
             return False
-    after = masked[end:].lstrip()
-    if not after:
-        return True
-    if after.startswith(("===", "!==", "==", "!=", "<=", ">=", "<", ">",
-                         ".", "?.", "[", "(", ",")):
+
+    def consumed_after(rest):
+        if not rest:
+            return False
+        if rest.startswith(("===", "!==", "==", "!=", "<=", ">=", "<", ">",
+                            "&&", ".", "?.", "[", "(", ",")):
+            return True
+        if rest.startswith("?") and not rest.startswith("??"):
+            return True
+        return bool(re.match(r"(?:in|instanceof)\b", rest))
+
+    if consumed_after(masked[end:].lstrip()):
         return False
-    if after.startswith("?") and not after.startswith("??"):
-        return False
-    if re.match(r"(?:in|instanceof)\b", after):
-        return False
+    pos, n = end, len(masked)
+    for _ in range(len(stack)):
+        depth = 0
+        while pos < n:
+            ch = masked[pos]
+            if ch in "([{":
+                depth += 1
+            elif ch in ")]}":
+                if depth == 0:
+                    break
+                depth -= 1
+            pos += 1
+        if pos >= n or masked[pos] != ")":
+            return False
+        pos += 1
+        if consumed_after(masked[pos:].lstrip()):
+            return False
     return True
 
 
@@ -917,17 +956,15 @@ def screen_calls(text):
         body = body_without_shadow(scope_start, scope_end, var_for_shadow,
                                    ignore_decl_at=ignore_decl_at)
         pat = re.escape(expr)
-        f = re.search(
-            rf"(?<![.\w])(?:(?:window|globalThis)\.)?fetch\(\s*{pat}\s*,",
-            body)
-        if f:
-            return method_after(scope_start + f.end())
-        if re.search(
-                rf"(?<![.\w])(?:(?:window|globalThis)\.)?fetch\(\s*{pat}\s*\)",
-                body):
-            return "GET"
-        for m in re.finditer(
-                rf"(?<![.\w])([A-Za-z_]\w*)\(\s*{pat}\s*[,)]", body):
+        for f in re.finditer(rf"\bfetch\(\s*{pat}\s*,", body):
+            if not _is_member_access(body, f.start(), allow_global=True):
+                return method_after(scope_start + f.end())
+        for f in re.finditer(rf"\bfetch\(\s*{pat}\s*\)", body):
+            if not _is_member_access(body, f.start(), allow_global=True):
+                return "GET"
+        for m in re.finditer(rf"\b([A-Za-z_]\w*)\(\s*{pat}\s*[,)]", body):
+            if _is_member_access(body, m.start(1), allow_global=False):
+                continue
             call_pos = scope_start + m.start(1)
             callee = m.group(1)
             if callee in reads_at(call_pos):
@@ -982,26 +1019,23 @@ def screen_calls(text):
             continue
         before = masked[:start].rstrip()
         method = None
-        if re.search(r"(?<![.\w])(?:(?:window|globalThis)\.)?fetch\($",
-                     before):
-            method = method_after(end)
-        elif m := re.search(r"(?<![.\w])([A-Za-z_]\w*)\($", before):
-            # Direct argument of an unqualified function call: count only when
-            # that callee is a read hook or fetching helper in scope (never
-            # fall through).
-            callee = m.group(1)
-            call_pos = m.start(1)
-            if callee in reads_at(call_pos):
-                method = "GET"
-            else:
-                fn_id = resolve_fn(callee, call_pos)
-                if fn_id is not None:
-                    method = helpers.get(fn_id)
-        elif re.search(r"(?:\?\.|\.)\s*[A-Za-z_]\w*\($", before):
-            # Direct argument of a property/method call (`logger.post(...)`,
-            # `clipboard.read(...)`, `logger.fetch(...)`): never a bare
-            # helper or read hook, and never falls through.
-            method = None
+        if m := re.search(r"\b([A-Za-z_]\w*)\($", before):
+            # Direct argument of a function or method call: check member
+            # access across whitespace/newlines first so `logger. post(...)`,
+            # `logger.\n  post(...)`, `logger?. post(...)`, and
+            # `cache. fetch(...)` never hijack bare helpers/fetch and never
+            # fall through to JSX or `const`/`let`/`var`.
+            callee, call_pos = m.group(1), m.start(1)
+            if callee == "fetch" and not _is_member_access(
+                    before, call_pos, allow_global=True):
+                method = method_after(end)
+            elif not _is_member_access(before, call_pos, allow_global=False):
+                if callee in reads_at(call_pos):
+                    method = "GET"
+                else:
+                    fn_id = resolve_fn(callee, call_pos)
+                    if fn_id is not None:
+                        method = helpers.get(fn_id)
         else:
             jm = re.search(r"\b(\w+)\s*=\s*\{?$", before)
             tag = (_enclosing_jsx_tag(code, masked, jm.start(1))
