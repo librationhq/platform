@@ -1472,13 +1472,35 @@ def _appeal_clock(conn, *, tenant_id: str) -> dict:
 
 def _page_lane(conn, *, tenant_id: str, window_at, now=None) -> dict:
     """The page organ: `sweep_pages`, whose arms are each guarded (round two
-    of #528), with its partial report kept beside the arms' errors."""
+    of #528), with its partial report kept beside the arms' errors. When the
+    campus has no `oncall_contacts` row, harm-risk triggers still evaluate so
+    unconfigured harm-risk episodes are recorded durably rather than dropped."""
     from packages.spine.paging import PageLanePartial  # ponytail: local; the import block is a hot file
+    from packages.spine.harm_risk_paging import sweep_harm_risk_pages
+    report, lane_error = None, None
     try:
-        return sweep_pages(conn, tenant_id=tenant_id, window_at=window_at,
-                           now=now)
+        report = sweep_pages(conn, tenant_id=tenant_id, window_at=window_at,
+                             now=now)
     except PageLanePartial as exc:
-        raise _Partial(exc.report, str(exc)) from exc
+        report, lane_error = exc.report, str(exc)
+    if report is not None and report.get("unconfigured") == "oncall_contact":
+        moment = now if now is not None else datetime.now(timezone.utc)
+        try:
+            hr = sweep_harm_risk_pages(conn, tenant_id=tenant_id, now=moment)
+            if hr["harm_risk_unpaged"]:
+                report["harm_risk_unpaged"] = hr["harm_risk_unpaged"]
+            if hr["harm_risk_resolved"]:
+                report["harm_risk_resolved"] = hr["harm_risk_resolved"]
+            if hr["detector_errors"]:
+                hr_err = "harm risk: " + "; ".join(
+                    f"{k}: {v}" for k, v in sorted(hr["detector_errors"].items()))
+                lane_error = hr_err if lane_error is None else f"{lane_error}; {hr_err}"
+        except Exception as exc:  # noqa: BLE001 — isolated harm-risk sweep
+            hr_err = f"harm risk: {type(exc).__name__}: {exc}"
+            lane_error = hr_err if lane_error is None else f"{lane_error}; {hr_err}"
+    if lane_error is not None:
+        raise _Partial(report, lane_error)
+    return report
 
 
 def _record_request_clock(conn, *, tenant_id: str) -> dict:

@@ -395,9 +395,31 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
             _record_arms(no_shield_seat=True)
     _guarded('record requests, no shield seat', _no_seat_arm)
 
-    # ── the WINDOW gate: arms 1–2 run after hours only (arm 3 above is
-    # ANY-HOUR by his ruling) ─────────────────────────────────────────
+    # ── the WINDOW gate: arms 1–2 run after hours only (arm 3 and harm-risk
+    # triggers above/here are ANY-HOUR) ────────────────────────────────────
     moment = now if now is not None else datetime.now(timezone.utc)
+
+    def _harm_risk_arm():
+        from packages.spine.harm_risk_paging import sweep_harm_risk_pages
+        hr = sweep_harm_risk_pages(
+            conn, tenant_id=tenant_id, now=moment,
+            contact=(contact_ref, channel), ack_minutes=ack_minutes)
+        if hr["harm_risk_pages"]:
+            out["harm_risk_pages"] = hr["harm_risk_pages"]
+        if hr["harm_risk_resolved"]:
+            out["harm_risk_resolved"] = hr["harm_risk_resolved"]
+        if hr["harm_risk_unpaged"]:
+            out["harm_risk_unpaged"] = hr["harm_risk_unpaged"]
+        if hr["harm_risk_suppressed"]:
+            out["harm_risk_suppressed"] = hr["harm_risk_suppressed"]
+        if hr["harm_risk_roster_unconfigured"]:
+            out["harm_risk_roster_unconfigured"] = True
+        if hr["detector_errors"]:
+            raise RuntimeError("; ".join(
+                f"{k}: {v}" for k, v in sorted(hr["detector_errors"].items())))
+
+    _guarded('harm risk', _harm_risk_arm)
+
     if window_at(moment) == "business_hours":
         out["reason"] = "window_open"
         return _finish()

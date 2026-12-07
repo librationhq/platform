@@ -1,0 +1,931 @@
+"""Phase 3 [P1] Automatic Harm-Risk Paging Triggers — zero-DB unit & wiring witnesses.
+
+Drives `packages.spine.harm_risk_paging` through its public entry points and
+verifies every failure mode from the kill table without requiring a live
+PostgreSQL server:
+  1. Class A signals: circuit-breaker open (`breaker_open`) and sustained model
+     confidence collapse (`model_confidence_collapse`), including min-sample
+     floor, U5 structural skip exclusion, and window bounds.
+  2. Class B signals: active global/campus send freeze (`notify_send_freeze`,
+     fail-closed on missing/malformed global policy), blast-radius cap /
+     aggregate hold anomaly (`notify_cap_anomaly`, fail-closed on missing or
+     malformed cap), and dead-letter / stranded-delivery surge
+     (`notify_dead_letter_surge`).
+  3. Idempotence, ongoing-episode deduplication, distinct-condition concurrency,
+     resolved-then-reopened immediate re-paging, and per-signal storm bounding.
+  4. Strict explicit UTC `now` clock enforcement (no naive datetimes, AST scan
+     verifying zero hidden `datetime.now()` / `time.time()` calls).
+  5. Strict zero-PII enforcement on metrics and page payloads.
+  6. Per-detector failure isolation (one failing detector never suppresses
+     sibling detectors and never falsely resolves open episodes).
+  7. Unconfigured on-call contact and unconfigured on-call roster explicit
+     recording (never silent drop) + automatic catch-up page once configured.
+  8. Tenant isolation across two fictional campuses and non-canonical UUIDs.
+  9. End-to-end wiring through `paging.sweep_pages` (any-hour, window-blind
+     for harm-risk) and `worker.beat(...)` -> `page_delivery.beat(...)`.
+"""
+from __future__ import annotations
+
+import ast
+import json
+import pathlib
+import sys
+import unittest
+import uuid
+from datetime import datetime, timedelta, timezone
+from unittest.mock import DEFAULT, MagicMock, patch
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+from packages.spine import harm_risk_paging as hrp  # noqa: E402
+from packages.spine import page_delivery, paging, worker  # noqa: E402
+
+T1 = "00000000-0000-4000-8000-0000000001a1"
+T1_UPPER = "00000000-0000-4000-8000-0000000001A1"
+T2 = "00000000-0000-4000-8000-0000000002b2"
+NOW = datetime(2026, 12, 7, 14, 0, 0, tzinfo=timezone.utc)
+ONCALL_CONTACT = ("warden-kofi", "seam")
+AFTER_HOURS = lambda _now: "after_hours"  # noqa: E731
+BUSINESS_HOURS = lambda _now: "business_hours"  # noqa: E731
+
+
+class _InMemoryHarmRiskDB:
+    """In-memory multi-tenant state backing a fake psycopg connection for
+    zero-DB end-to-end testing of `harm_risk_paging` + `paging` + `worker`."""
+
+    def __init__(self, *, session_tenant: str = T1):
+        self.closed = False
+        self.autocommit = True
+        self.session_tenant = session_tenant
+        # Global tables
+        self.provider_health: list[tuple[str, datetime | None, list]] = []
+        self.send_policy: dict[str, tuple[object, datetime]] = {
+            "global_send_freeze": ({"frozen": False}, NOW - timedelta(hours=2)),
+            "blast_radius_cap": ({"cap": 150}, NOW - timedelta(hours=2)),
+            "oncall_page_ack": ({"minutes": 15}, NOW - timedelta(hours=2)),
+        }
+        # Tenant-scoped tables keyed by canonical tenant_id
+        self.ai_runs: dict[str, list[dict]] = {}
+        self.tenant_freeze: dict[str, tuple[bool, datetime]] = {}
+        self.cap_anomalies: dict[str, tuple[int, int, int]] = {}
+        self.outbox_stats: dict[str, tuple[int, int, int]] = {}
+        self.delivery_stats: dict[str, tuple[int, int, int]] = {}
+        self.oncall_contacts: dict[str, tuple[str, str]] = {T1: ONCALL_CONTACT}
+        self.oncall_roster: dict[str, list[tuple[int, str, str, str]]] = {
+            T1: [(1, "primary", "warden-kofi", "+12015550171")],
+        }
+        # Mutable durable ledgers
+        self.episodes: list[dict] = []
+        self.pages: list[dict] = []
+        self.event_staging: list[dict] = []
+        self.fail_on_query_substring: str | None = None
+
+    def transaction(self):
+        return _NoopCtx()
+
+    def cursor(self):
+        return _FakeCursor(self)
+
+
+class _NoopCtx:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+
+class _FakeCursor:
+    def __init__(self, db: _InMemoryHarmRiskDB):
+        self.db = db
+        self._rows: list[tuple] = []
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+    def fetchone(self):
+        return self._rows.pop(0) if self._rows else None
+
+    def fetchall(self):
+        rows, self._rows = list(self._rows), []
+        return rows
+
+    def execute(self, sql: str, params=None):
+        sql_norm = " ".join(sql.split())
+        if (self.db.fail_on_query_substring
+                and self.db.fail_on_query_substring in sql_norm):
+            raise RuntimeError(
+                f"simulated detector failure on {self.db.fail_on_query_substring}")
+
+        if sql_norm == "SELECT spine.current_tenant()":
+            self._rows = [(self.db.session_tenant,)]
+            return
+
+        if "FROM spine.send_policy WHERE policy_key = 'oncall_page_ack'" in sql_norm:
+            entry = self.db.send_policy.get("oncall_page_ack")
+            self._rows = [(entry[0],)] if entry is not None else []
+            return
+
+        if "FROM spine.oncall_contacts WHERE tenant_id = %s" in sql_norm:
+            tid = str(params[0]).lower()
+            c = self.db.oncall_contacts.get(tid)
+            self._rows = [c] if c is not None else []
+            return
+
+        if "FROM spine.oncall_roster" in sql_norm and "slot = 'primary'" in sql_norm:
+            tid = str(params[0]).lower()
+            rows = [r for r in self.db.oncall_roster.get(tid, []) if r[1] == "primary"]
+            rows.sort(key=lambda r: r[0], reverse=True)
+            self._rows = [(rows[0][0],)] if rows else []
+            return
+
+        if "FROM spine.provider_health" in sql_norm:
+            self._rows = sorted(self.db.provider_health, key=lambda r: r[0])
+            return
+
+        if "FROM spine.ai_runs" in sql_norm:
+            tid = str(params["t"]).lower()
+            since = params["since"]
+            now = params["now"]
+            floor = params["floor"]
+            runs = [
+                r for r in self.db.ai_runs.get(tid, [])
+                if since <= r["created_at"] <= now
+                and r.get("failure_kind", "") != "no_recall_producer"
+            ]
+            total = len(runs)
+            low = sum(
+                1 for r in runs
+                if r.get("confidence") is None or r["confidence"] < floor
+            )
+            abstained = sum(1 for r in runs if bool(r.get("abstained", False)))
+            collapsed = sum(
+                1 for r in runs
+                if r.get("confidence") is None
+                or r["confidence"] < floor
+                or bool(r.get("abstained", False))
+            )
+            confs = [r["confidence"] for r in runs if r.get("confidence") is not None]
+            min_conf = min(confs) if confs else None
+            self._rows = [(total, low, abstained, collapsed, min_conf)]
+            return
+
+        if "FROM spine.send_policy WHERE policy_key = 'global_send_freeze'" in sql_norm:
+            entry = self.db.send_policy.get("global_send_freeze")
+            self._rows = [entry] if entry is not None else []
+            return
+
+        if "FROM spine.tenant_send_freeze" in sql_norm:
+            tid = str(params[0]).lower()
+            entry = self.db.tenant_freeze.get(tid)
+            self._rows = [entry] if entry is not None else []
+            return
+
+        if "FROM spine.send_policy WHERE policy_key = 'blast_radius_cap'" in sql_norm:
+            entry = self.db.send_policy.get("blast_radius_cap")
+            self._rows = [(entry[0],)] if entry is not None else []
+            return
+
+        if "FROM spine.notices n" in sql_norm and "impact_snapshots" in sql_norm:
+            tid = str(params["t"]).lower()
+            self._rows = [self.db.cap_anomalies.get(tid, (0, 0, 0))]
+            return
+
+        if "FROM spine.outbox" in sql_norm:
+            tid = str(params["t"]).lower()
+            self._rows = [self.db.outbox_stats.get(tid, (0, 0, 0))]
+            return
+
+        if "FROM spine.delivery_projections" in sql_norm:
+            tid = str(params["t"]).lower()
+            self._rows = [self.db.delivery_stats.get(tid, (0, 0, 0))]
+            return
+
+        if ("SELECT episode_id, signal_class, signal_kind, dedup_key, "
+                "opened_at, page_id, suppression_reason, observation_count "
+                "FROM spine.harm_risk_episodes") in sql_norm:
+            tid = str(params["t"]).lower()
+            kinds = set(params["kinds"])
+            self._rows = [
+                (
+                    e["episode_id"],
+                    e["signal_class"],
+                    e["signal_kind"],
+                    e["dedup_key"],
+                    e["opened_at"],
+                    e["page_id"],
+                    e["suppression_reason"],
+                    e["observation_count"],
+                )
+                for e in self.db.episodes
+                if e["tenant_id"] == tid
+                and e["resolved_at"] is None
+                and e["signal_kind"] in kinds
+            ]
+            return
+
+        if "SELECT count(*) FROM spine.harm_risk_episodes" in sql_norm:
+            tid = str(params["t"]).lower()
+            kind = params["kind"]
+            since = params["since"]
+            now = params["now"]
+            cnt = sum(
+                1 for e in self.db.episodes
+                if e["tenant_id"] == tid
+                and e["signal_kind"] == kind
+                and e["page_id"] is not None
+                and since <= e["opened_at"] <= now
+            )
+            self._rows = [(cnt,)]
+            return
+
+        if sql_norm.startswith("INSERT INTO spine.harm_risk_episodes"):
+            tid = str(params["t"]).lower()
+            for e in self.db.episodes:
+                if (e["tenant_id"] == tid
+                        and e["signal_kind"] == params["signal_kind"]
+                        and e["dedup_key"] == params["dedup_key"]
+                        and e["resolved_at"] is None):
+                    self._rows = []
+                    return
+            eid = str(uuid.uuid4())
+            self.db.episodes.append({
+                "episode_id": eid,
+                "tenant_id": tid,
+                "signal_class": params["signal_class"],
+                "signal_kind": params["signal_kind"],
+                "dedup_key": params["dedup_key"],
+                "opened_at": params["now"],
+                "last_observed_at": params["now"],
+                "resolved_at": None,
+                "observation_count": 1,
+                "page_id": None,
+                "suppression_reason": params["suppression_reason"],
+                "metrics": json.loads(params["metrics"]),
+            })
+            self._rows = [(eid,)]
+            return
+
+        if sql_norm.startswith("UPDATE spine.harm_risk_episodes SET resolved_at ="):
+            tid = str(params["t"]).lower()
+            eid = str(params["episode_id"])
+            for e in self.db.episodes:
+                if (e["tenant_id"] == tid
+                        and e["episode_id"] == eid
+                        and e["resolved_at"] is None):
+                    e["resolved_at"] = params["now"]
+                    self._rows = [(eid,)]
+                    return
+            self._rows = []
+            return
+
+        if sql_norm.startswith("UPDATE spine.harm_risk_episodes SET last_observed_at ="):
+            tid = str(params["t"]).lower()
+            eid = str(params["episode_id"])
+            for e in self.db.episodes:
+                if (e["tenant_id"] == tid
+                        and e["episode_id"] == eid
+                        and e["resolved_at"] is None):
+                    e["last_observed_at"] = params["now"]
+                    e["observation_count"] += 1
+                    e["metrics"] = json.loads(params["metrics"])
+                    if "suppression_reason" in params:
+                        e["suppression_reason"] = params["suppression_reason"]
+                    self._rows = [(eid,)]
+                    return
+            self._rows = []
+            return
+
+        if sql_norm.startswith("UPDATE spine.harm_risk_episodes SET page_id ="):
+            tid = str(params["t"]).lower()
+            eid = str(params["episode_id"])
+            for e in self.db.episodes:
+                if (e["tenant_id"] == tid
+                        and e["episode_id"] == eid
+                        and e["page_id"] is None):
+                    e["page_id"] = str(params["page_id"])
+                    e["suppression_reason"] = params["suppression_reason"]
+                    self._rows = [(eid,)]
+                    return
+            self._rows = []
+            return
+
+        if sql_norm.startswith("INSERT INTO spine.pages"):
+            tid, skind, sid, card_id, contact_ref, channel, ack_minutes = params
+            tid = str(tid).lower()
+            sid = str(sid)
+            for p in self.db.pages:
+                if (p["tenant_id"] == tid
+                        and p["subject_kind"] == skind
+                        and p["subject_id"] == sid):
+                    self._rows = []
+                    return
+            pid = str(uuid.uuid4())
+            deadline = NOW + timedelta(minutes=ack_minutes)
+            self.db.pages.append({
+                "page_id": pid,
+                "tenant_id": tid,
+                "subject_kind": skind,
+                "subject_id": sid,
+                "card_id": card_id,
+                "contact_ref": contact_ref,
+                "channel": channel,
+                "ack_deadline": deadline,
+                "acked_at": None,
+                "stale_sealed_at": None,
+            })
+            self._rows = [(pid, deadline)]
+            return
+
+        if sql_norm.startswith("INSERT INTO spine.event_staging"):
+            tid, card_id, literal, payload_json = params
+            self.db.event_staging.append({
+                "tenant_id": str(tid).lower(),
+                "card_id": card_id,
+                "literal": literal,
+                "payload": json.loads(payload_json),
+            })
+            self._rows = []
+            return
+
+        # Empty answers for other sweep_pages arms when driving paging.sweep_pages
+        if "FROM spine.operator_roles" in sql_norm:
+            self._rows = [("shield-officer",)]
+            return
+
+        if ("FROM spine.pages WHERE tenant_id = %s AND acked_at IS NULL" in sql_norm
+                or "FROM spine.restore_reach_tasks" in sql_norm
+                or "FROM spine.escalation_tasks" in sql_norm
+                or "FROM spine.appeal_clocks" in sql_norm
+                or "FROM spine.staging_quarantine" in sql_norm
+                or "FROM spine.record_requests" in sql_norm
+                or "FROM spine.operators" in sql_norm):
+            self._rows = []
+            return
+
+        raise AssertionError(f"Unhandled SQL in _FakeCursor: {sql_norm}")
+
+
+class PureHarmRiskEvaluatorsTest(unittest.TestCase):
+    """Pure deterministic signal evaluation & PII/clock law witnesses."""
+
+    def test_fm1_breaker_open_triggers_model_signal_and_closed_does_not(self):
+        policy = hrp.HarmRiskPolicy()
+        sig = hrp.evaluate_breaker_open(
+            provider="anthropic",
+            opened_at=NOW - timedelta(seconds=45),
+            outcomes=[[False, 25000], [False, 22000], [False, 21000], [True, 900]],
+            now=NOW,
+            policy=policy,
+        )
+        self.assertIsNotNone(sig)
+        self.assertEqual(sig.signal_class, "model")
+        self.assertEqual(sig.signal_kind, hrp.BREAKER_OPEN)
+        self.assertEqual(sig.dedup_key, "provider:anthropic")
+        self.assertEqual(sig.metrics["provider"], "anthropic")
+        self.assertEqual(sig.metrics["open_seconds"], 45)
+        self.assertEqual(sig.metrics["sample_count"], 4)
+        self.assertEqual(sig.metrics["failed_or_slow_count"], 3)
+
+        closed = hrp.evaluate_breaker_open(
+            provider="anthropic",
+            opened_at=None,
+            outcomes=[[True, 500]],
+            now=NOW,
+            policy=policy,
+        )
+        self.assertIsNone(closed)
+
+    def test_fm2_model_confidence_collapse_respects_floor_and_rate(self):
+        policy = hrp.HarmRiskPolicy(
+            confidence_min_samples=5,
+            confidence_floor=0.4,
+            confidence_collapse_rate=0.5,
+        )
+        window_start = NOW - timedelta(seconds=policy.confidence_window_seconds)
+
+        # Below min_samples -> NO trigger even at 100% collapsed
+        below_min = hrp.evaluate_model_confidence_collapse(
+            total_runs=4,
+            low_confidence_runs=4,
+            abstained_runs=2,
+            collapsed_runs=4,
+            min_confidence_observed=0.1,
+            window_start=window_start,
+            now=NOW,
+            policy=policy,
+        )
+        self.assertIsNone(below_min)
+
+        # Below collapse rate (2/5 = 0.4 < 0.5) -> NO trigger
+        below_rate = hrp.evaluate_model_confidence_collapse(
+            total_runs=5,
+            low_confidence_runs=2,
+            abstained_runs=0,
+            collapsed_runs=2,
+            min_confidence_observed=0.25,
+            window_start=window_start,
+            now=NOW,
+            policy=policy,
+        )
+        self.assertIsNone(below_rate)
+
+        # At threshold (3/5 = 0.6 >= 0.5) -> TRIGGERS
+        triggered = hrp.evaluate_model_confidence_collapse(
+            total_runs=5,
+            low_confidence_runs=2,
+            abstained_runs=1,
+            collapsed_runs=3,
+            min_confidence_observed=0.12,
+            window_start=window_start,
+            now=NOW,
+            policy=policy,
+        )
+        self.assertIsNotNone(triggered)
+        self.assertEqual(triggered.signal_class, "model")
+        self.assertEqual(triggered.signal_kind, hrp.MODEL_CONFIDENCE_COLLAPSE)
+        self.assertEqual(triggered.metrics["total_runs"], 5)
+        self.assertEqual(triggered.metrics["collapsed_runs"], 3)
+        self.assertAlmostEqual(triggered.metrics["collapse_rate"], 0.6)
+
+        # Malformed counts (collapsed > total) -> fails loud as TelemetryMalformedError
+        with self.assertRaises(hrp.TelemetryMalformedError):
+            hrp.evaluate_model_confidence_collapse(
+                total_runs=3,
+                low_confidence_runs=4,
+                abstained_runs=0,
+                collapsed_runs=4,
+                min_confidence_observed=0.1,
+                window_start=window_start,
+                now=NOW,
+                policy=policy,
+            )
+
+    def test_fm3_notify_send_freeze_global_campus_and_missing_policy_fail_closed(self):
+        policy = hrp.HarmRiskPolicy(freeze_grace_seconds=0)
+
+        # Unfrozen -> empty
+        self.assertEqual(
+            hrp.evaluate_notify_send_freeze(
+                global_frozen=False,
+                campus_frozen=False,
+                global_policy_missing=False,
+                global_since=None,
+                campus_since=None,
+                now=NOW,
+                policy=policy,
+            ),
+            [],
+        )
+
+        # Both global and campus frozen -> two distinct dedup keys
+        both = hrp.evaluate_notify_send_freeze(
+            global_frozen=True,
+            campus_frozen=True,
+            global_policy_missing=False,
+            global_since=NOW - timedelta(seconds=120),
+            campus_since=NOW - timedelta(seconds=30),
+            now=NOW,
+            policy=policy,
+        )
+        self.assertEqual([s.dedup_key for s in both], ["freeze:global", "freeze:campus"])
+        self.assertTrue(all(s.signal_class == "notify" for s in both))
+        self.assertTrue(all(s.signal_kind == hrp.NOTIFY_SEND_FREEZE for s in both))
+
+        # Missing global policy row -> fail-closed global freeze trigger!
+        missing = hrp.evaluate_notify_send_freeze(
+            global_frozen=False,
+            campus_frozen=False,
+            global_policy_missing=True,
+            global_since=None,
+            campus_since=None,
+            now=NOW,
+            policy=policy,
+        )
+        self.assertEqual(len(missing), 1)
+        self.assertEqual(missing[0].dedup_key, "freeze:global")
+        self.assertTrue(missing[0].metrics["missing_policy"])
+
+    def test_fm4_notify_cap_anomaly_over_cap_hold_and_malformed_fail_closed(self):
+        policy = hrp.HarmRiskPolicy(cap_retry_threshold=1)
+
+        # Healthy -> None
+        self.assertIsNone(
+            hrp.evaluate_notify_cap_anomaly(
+                blast_radius_cap=150,
+                cap_malformed=False,
+                over_cap_urgent_notices=0,
+                aggregate_hold_urgent_notices=0,
+                max_blocked_audience=0,
+                now=NOW,
+                policy=policy,
+            )
+        )
+
+        # Urgent/safety notice exceeding cap -> triggers
+        over = hrp.evaluate_notify_cap_anomaly(
+            blast_radius_cap=150,
+            cap_malformed=False,
+            over_cap_urgent_notices=1,
+            aggregate_hold_urgent_notices=0,
+            max_blocked_audience=320,
+            now=NOW,
+            policy=policy,
+        )
+        self.assertIsNotNone(over)
+        self.assertEqual(over.signal_kind, hrp.NOTIFY_CAP_ANOMALY)
+        self.assertEqual(over.dedup_key, "cap:urgent_blocked")
+        self.assertEqual(over.metrics["max_blocked_audience"], 320)
+
+        # Malformed/missing cap policy -> fail-closed!
+        bad_cap = hrp.evaluate_notify_cap_anomaly(
+            blast_radius_cap=None,
+            cap_malformed=True,
+            over_cap_urgent_notices=0,
+            aggregate_hold_urgent_notices=0,
+            max_blocked_audience=0,
+            now=NOW,
+            policy=policy,
+        )
+        self.assertIsNotNone(bad_cap)
+        self.assertEqual(bad_cap.dedup_key, "cap:policy_invalid")
+        self.assertTrue(bad_cap.metrics["policy_invalid"])
+
+    def test_fm5_notify_dead_letter_surge_threshold_and_breakdown(self):
+        policy = hrp.HarmRiskPolicy(dead_letter_threshold=3)
+        window_start = NOW - timedelta(seconds=policy.dead_letter_window_seconds)
+
+        below = hrp.evaluate_notify_dead_letter_surge(
+            dead_letter_outbox=1,
+            stranded_claims=0,
+            retry_surge_outbox=0,
+            failed_deliveries=1,
+            ambiguous_deliveries=0,
+            stranded_sending=0,
+            window_start=window_start,
+            now=NOW,
+            policy=policy,
+        )
+        self.assertIsNone(below)
+
+        surge = hrp.evaluate_notify_dead_letter_surge(
+            dead_letter_outbox=1,
+            stranded_claims=1,
+            retry_surge_outbox=0,
+            failed_deliveries=1,
+            ambiguous_deliveries=0,
+            stranded_sending=0,
+            window_start=window_start,
+            now=NOW,
+            policy=policy,
+        )
+        self.assertIsNotNone(surge)
+        self.assertEqual(surge.signal_class, "notify")
+        self.assertEqual(surge.signal_kind, hrp.NOTIFY_DEAD_LETTER_SURGE)
+        self.assertEqual(surge.metrics["total_anomalies"], 3)
+
+    def test_fm9_naive_clock_refused_and_no_hidden_wall_clock_in_module(self):
+        naive = datetime(2026, 12, 7, 14, 0, 0)
+        with self.assertRaises(ValueError):
+            hrp.evaluate_breaker_open(
+                provider="anthropic",
+                opened_at=NOW,
+                outcomes=[],
+                now=naive,
+                policy=hrp.HarmRiskPolicy(),
+            )
+        db = _InMemoryHarmRiskDB()
+        with self.assertRaises(ValueError):
+            hrp.sweep_harm_risk_pages(db, tenant_id=T1, now=naive)
+
+        # AST pin: harm_risk_paging.py must NEVER call datetime.now / utcnow / time.time
+        src = pathlib.Path(hrp.__file__).read_text(encoding="utf-8")
+        tree = ast.parse(src, filename=str(hrp.__file__))
+        forbidden_calls = []
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+                if node.func.attr in ("now", "utcnow", "today", "time"):
+                    forbidden_calls.append(
+                        f"line {node.lineno}: .{node.func.attr}()")
+        self.assertEqual(
+            forbidden_calls, [],
+            f"harm_risk_paging.py must take an explicit UTC clock, never call wall clock: {forbidden_calls}")
+
+    def test_fm11_pii_sanitizer_refuses_person_data_and_banned_keys(self):
+        with self.assertRaises(ValueError):
+            hrp.sanitize_harm_risk_metrics({"member_ref": "student-42"})
+        with self.assertRaises(ValueError):
+            hrp.sanitize_harm_risk_metrics({"reason": "Call alex@example.edu"})
+        with self.assertRaises(ValueError):
+            hrp.sanitize_harm_risk_metrics({"provider": "student@example.edu"})
+        with self.assertRaises(ValueError):
+            hrp.sanitize_harm_risk_metrics({"provider": "+12015550171"})
+
+        clean = hrp.sanitize_harm_risk_metrics({
+            "provider": "anthropic",
+            "open_seconds": 45,
+            "collapse_rate": 0.75,
+            "window_start": NOW.isoformat(),
+            "missing_policy": False,
+        })
+        self.assertEqual(clean["provider"], "anthropic")
+        self.assertEqual(clean["open_seconds"], 45)
+
+
+class HarmRiskPagingEngineTest(unittest.TestCase):
+    """End-to-end stateful engine tests (dedup, reopen, storm, isolation, unconfigured)."""
+
+    def test_fm6_and_fm7_dedup_ongoing_reopen_immediate_and_distinct_concurrent(self):
+        db = _InMemoryHarmRiskDB(session_tenant=T1)
+        db.provider_health = [("anthropic", NOW - timedelta(seconds=20), [[False, 25000]] * 4)]
+
+        # Beat 1: breaker opens -> raises 1 model harm-risk page
+        r1 = hrp.sweep_harm_risk_pages(db, tenant_id=T1, now=NOW)
+        self.assertEqual(r1["harm_risk_pages"], 1, r1)
+        self.assertEqual(len(db.pages), 1)
+        self.assertEqual(db.pages[0]["subject_kind"], hrp.MODEL_SUBJECT_KIND)
+        self.assertEqual(len(db.event_staging), 1)
+        self.assertEqual(db.event_staging[0]["literal"], "page.sent")
+        self.assertEqual(db.event_staging[0]["payload"]["scope"], "system")
+        self.assertEqual(db.event_staging[0]["payload"]["signal_kind"], hrp.BREAKER_OPEN)
+
+        # Beat 2 (1 min later): breaker STILL open (even re-stamped) -> 0 new pages!
+        t2 = NOW + timedelta(minutes=1)
+        db.provider_health = [("anthropic", t2 - timedelta(seconds=5), [[False, 25000]] * 4)]
+        r2 = hrp.sweep_harm_risk_pages(db, tenant_id=T1, now=t2)
+        self.assertEqual(r2["harm_risk_pages"], 0, r2)
+        self.assertEqual(len(db.pages), 1)
+        self.assertEqual(db.episodes[0]["observation_count"], 2)
+
+        # Beat 3 (2 min later): a DISTINCT notify anomaly arrives concurrently -> pages immediately!
+        t3 = NOW + timedelta(minutes=2)
+        db.outbox_stats[T1] = (3, 0, 0)
+        r3 = hrp.sweep_harm_risk_pages(db, tenant_id=T1, now=t3)
+        self.assertEqual(r3["harm_risk_pages"], 1, r3)
+        self.assertEqual(len(db.pages), 2)
+        self.assertEqual(db.pages[1]["subject_kind"], hrp.NOTIFY_SUBJECT_KIND)
+
+        # Beat 4 (3 min later): breaker CLOSES -> episode resolves cleanly
+        t4 = NOW + timedelta(minutes=3)
+        db.provider_health = [("anthropic", None, [[True, 400]] * 4)]
+        r4 = hrp.sweep_harm_risk_pages(db, tenant_id=T1, now=t4)
+        self.assertEqual(r4["harm_risk_resolved"], 1, r4)
+        self.assertIsNotNone(db.episodes[0]["resolved_at"])
+
+        # Beat 5 (4 min later): breaker REOPENS -> brand-new episode & immediate page!
+        t5 = NOW + timedelta(minutes=4)
+        db.provider_health = [("anthropic", t5 - timedelta(seconds=2), [[False, 25000]] * 4)]
+        r5 = hrp.sweep_harm_risk_pages(db, tenant_id=T1, now=t5)
+        self.assertEqual(r5["harm_risk_pages"], 1, r5)
+        self.assertEqual(len(db.pages), 3)
+        self.assertNotEqual(db.pages[0]["subject_id"], db.pages[2]["subject_id"])
+
+    def test_fm6_storm_bound_caps_flapping_signal_without_starving_sibling_signal(self):
+        policy = hrp.HarmRiskPolicy(max_pages_per_signal_window=2, storm_window_seconds=3600)
+        db = _InMemoryHarmRiskDB(session_tenant=T1)
+
+        # Flap breaker_open 3 times within 10 minutes
+        for i in range(3):
+            t_open = NOW + timedelta(minutes=2 * i)
+            db.provider_health = [("anthropic", t_open, [[False, 25000]] * 4)]
+            res = hrp.sweep_harm_risk_pages(db, tenant_id=T1, now=t_open, policy=policy)
+            if i < 2:
+                self.assertEqual(res["harm_risk_pages"], 1, (i, res))
+            else:
+                # 3rd flap hits storm bound: episode recorded with suppression_reason, NOT paged!
+                self.assertEqual(res["harm_risk_pages"], 0, (i, res))
+                self.assertEqual(res["harm_risk_suppressed"], 1, (i, res))
+            t_close = t_open + timedelta(minutes=1)
+            db.provider_health = [("anthropic", None, [[True, 400]] * 4)]
+            hrp.sweep_harm_risk_pages(db, tenant_id=T1, now=t_close, policy=policy)
+
+        storm_ep = [e for e in db.episodes if e["suppression_reason"] == "storm_bound"]
+        self.assertEqual(len(storm_ep), 1)
+
+        # Distinct notify signal STILL pages immediately (not starved by breaker_open storm!)
+        t_notify = NOW + timedelta(minutes=10)
+        db.tenant_freeze[T1] = (True, t_notify - timedelta(seconds=5))
+        r_notify = hrp.sweep_harm_risk_pages(db, tenant_id=T1, now=t_notify, policy=policy)
+        self.assertEqual(r_notify["harm_risk_pages"], 1, r_notify)
+
+    def test_fm10_tenant_isolation_and_uppercase_uuid_canonicalization(self):
+        db = _InMemoryHarmRiskDB(session_tenant=T1)
+        # Put confidence collapse + dead-letter surge ONLY in T2!
+        db.ai_runs[T2] = [
+            {"created_at": NOW - timedelta(seconds=30), "confidence": 0.1, "abstained": True}
+            for _ in range(6)
+        ]
+        db.outbox_stats[T2] = (5, 0, 0)
+        db.tenant_freeze[T2] = (True, NOW - timedelta(seconds=10))
+        db.cap_anomalies[T2] = (2, 0, 500)
+
+        # T1 (passed as uppercase non-canonical UUID) MUST see ZERO pages!
+        res_t1 = hrp.sweep_harm_risk_pages(db, tenant_id=T1_UPPER, now=NOW)
+        self.assertEqual(res_t1["harm_risk_pages"], 0, res_t1)
+        self.assertEqual(db.pages, [])
+
+        # Session mismatch (session=T1, asked=T2) -> refuses loudly via assert_session_tenant
+        with self.assertRaises(ValueError):
+            hrp.sweep_harm_risk_pages(db, tenant_id=T2, now=NOW)
+
+    def test_fm12_one_detector_error_never_suppresses_others_or_resolves_open_episode(self):
+        db = _InMemoryHarmRiskDB(session_tenant=T1)
+        # Open an episode for model_confidence_collapse on beat 1
+        db.ai_runs[T1] = [
+            {"created_at": NOW - timedelta(seconds=30), "confidence": 0.1, "abstained": True}
+            for _ in range(5)
+        ]
+        r1 = hrp.sweep_harm_risk_pages(db, tenant_id=T1, now=NOW)
+        self.assertEqual(r1["harm_risk_pages"], 1)
+
+        # On beat 2: ai_runs detector fails, AND notify dead-letter surge arrives!
+        db.fail_on_query_substring = "FROM spine.ai_runs"
+        db.outbox_stats[T1] = (4, 0, 0)
+        r2 = hrp.sweep_harm_risk_pages(db, tenant_id=T1, now=NOW + timedelta(minutes=1))
+        self.assertIn(hrp.MODEL_CONFIDENCE_COLLAPSE, r2["detector_errors"])
+        # Sibling detector STILL fired!
+        self.assertEqual(r2["harm_risk_pages"], 1, r2)
+        # Open confidence-collapse episode was NOT falsely resolved!
+        conf_ep = [e for e in db.episodes if e["signal_kind"] == hrp.MODEL_CONFIDENCE_COLLAPSE][0]
+        self.assertIsNone(conf_ep["resolved_at"])
+
+    def test_fm13_unconfigured_contact_and_roster_recorded_and_caught_up(self):
+        db = _InMemoryHarmRiskDB(session_tenant=T1)
+        db.oncall_contacts.clear()
+        db.oncall_roster.clear()
+        db.provider_health = [("anthropic", NOW - timedelta(seconds=10), [[False, 25000]] * 4)]
+
+        # Beat 1: no oncall_contact -> episode recorded durably as unconfigured:oncall_contact
+        r1 = hrp.sweep_harm_risk_pages(db, tenant_id=T1, now=NOW)
+        self.assertEqual(r1["harm_risk_pages"], 0, r1)
+        self.assertEqual(r1["harm_risk_unpaged"], 1, r1)
+        self.assertEqual(r1["unconfigured"], "oncall_contact")
+        self.assertEqual(len(db.episodes), 1)
+        self.assertIsNone(db.episodes[0]["page_id"])
+        self.assertEqual(db.episodes[0]["suppression_reason"], "unconfigured:oncall_contact")
+
+        # Beat 2: oncall_contact configured (still no roster) -> catches up and pages, flagging roster gap!
+        db.oncall_contacts[T1] = ONCALL_CONTACT
+        r2 = hrp.sweep_harm_risk_pages(db, tenant_id=T1, now=NOW + timedelta(minutes=1))
+        self.assertEqual(r2["harm_risk_pages"], 1, r2)
+        self.assertTrue(r2["harm_risk_roster_unconfigured"])
+        self.assertIsNotNone(db.episodes[0]["page_id"])
+        self.assertEqual(db.episodes[0]["suppression_reason"], "unconfigured:oncall_roster")
+
+    def test_fm8_and_fm14_wiring_through_sweep_pages_and_worker_beat_any_hour(self):
+        db = _InMemoryHarmRiskDB(session_tenant=T1)
+        db.provider_health = [("anthropic", NOW - timedelta(seconds=15), [[False, 25000]] * 4)]
+
+        # Direct paging.sweep_pages during BUSINESS_HOURS STILL fires harm-risk!
+        out = paging.sweep_pages(db, tenant_id=T1, window_at=BUSINESS_HOURS, now=NOW)
+        self.assertEqual(out["reason"], "window_open")
+        self.assertEqual(out["harm_risk_pages"], 1, out)
+        self.assertEqual(len(db.pages), 1)
+
+        # Quiet campus returns exact legacy key shape (no spurious harm_risk keys!)
+        quiet_db = _InMemoryHarmRiskDB(session_tenant=T1)
+        quiet = paging.sweep_pages(
+            quiet_db, tenant_id=T1, window_at=BUSINESS_HOURS, now=NOW)
+        self.assertEqual(
+            quiet,
+            {"stale_pages": 0, "pages_sent": 0, "quarantine_pages": 0,
+             "high_need_pages": 0, "reason": "window_open"},
+        )
+
+        # End-to-end worker.beat(...) wires page -> harm_risk -> page_delivery!
+        beat_db = _InMemoryHarmRiskDB(session_tenant=T1)
+        beat_db.outbox_stats[T1] = (4, 0, 0)
+        delivered_pages: list[str] = []
+
+        def fake_deliver(conn, *, tenant_id, wire, now=None, judgment=None):
+            for p in conn.pages:
+                if p["page_id"] not in delivered_pages:
+                    delivered_pages.append(p["page_id"])
+            return {"sent": len(delivered_pages), "accepted": len(delivered_pages),
+                    "refused": 0, "unknown": 0, "escalated": 0, "manual": 0,
+                    "failed": {}}
+
+        with patch.multiple(
+            worker,
+            _handoff=DEFAULT,
+            _expire=DEFAULT,
+            _sweep=DEFAULT,
+            _seal=DEFAULT,
+            _route_ratified=DEFAULT,
+            _draft_work_orders=DEFAULT,
+            sweep_stale=DEFAULT,
+            _appeal_clock=DEFAULT,
+            _record_request_clock=DEFAULT,
+            _mark_beat=DEFAULT,
+            _member_code=DEFAULT,
+        ), patch.object(page_delivery, "beat", side_effect=fake_deliver):
+            report = worker.beat(
+                beat_db,
+                tenant_id=T1,
+                window_at=BUSINESS_HOURS,
+                now=NOW,
+            )
+
+        self.assertEqual(report["errors"], {}, report)
+        self.assertEqual(report["page"]["harm_risk_pages"], 1, report["page"])
+        self.assertEqual(len(beat_db.pages), 1)
+        self.assertEqual(delivered_pages, [beat_db.pages[0]["page_id"]])
+
+    def test_worker_beat_records_unpaged_episode_when_oncall_contact_unconfigured(self):
+        beat_db = _InMemoryHarmRiskDB(session_tenant=T1)
+        beat_db.oncall_contacts.clear()
+        beat_db.provider_health = [
+            ("anthropic", NOW - timedelta(seconds=15), [[False, 25000]] * 4)
+        ]
+
+        with patch.multiple(
+            worker,
+            _handoff=DEFAULT,
+            _expire=DEFAULT,
+            _sweep=DEFAULT,
+            _seal=DEFAULT,
+            _route_ratified=DEFAULT,
+            _draft_work_orders=DEFAULT,
+            sweep_stale=DEFAULT,
+            _appeal_clock=DEFAULT,
+            _record_request_clock=DEFAULT,
+            _mark_beat=DEFAULT,
+            _member_code=DEFAULT,
+        ), patch.object(page_delivery, "beat", return_value={"unconfigured": "oncall_roster"}):
+            report = worker.beat(
+                beat_db,
+                tenant_id=T1,
+                window_at=BUSINESS_HOURS,
+                now=NOW,
+            )
+
+        self.assertEqual(report["errors"], {}, report)
+        self.assertEqual(report["page"]["unconfigured"], "oncall_contact")
+        self.assertEqual(report["page"]["harm_risk_unpaged"], 1)
+        self.assertEqual(len(beat_db.episodes), 1)
+        self.assertEqual(
+            beat_db.episodes[0]["suppression_reason"], "unconfigured:oncall_contact"
+        )
+
+    def test_u5_structural_skip_and_out_of_window_runs_do_not_trigger_collapse(self):
+        db = _InMemoryHarmRiskDB(session_tenant=T1)
+        # 6 U5 structural skips + 6 stale out-of-window low-confidence runs
+        db.ai_runs[T1] = [
+            {
+                "created_at": NOW - timedelta(seconds=30),
+                "confidence": None,
+                "abstained": True,
+                "failure_kind": "no_recall_producer",
+            }
+            for _ in range(6)
+        ] + [
+            {
+                "created_at": NOW - timedelta(hours=2),
+                "confidence": 0.05,
+                "abstained": True,
+            }
+            for _ in range(6)
+        ]
+        res = hrp.sweep_harm_risk_pages(db, tenant_id=T1, now=NOW)
+        self.assertEqual(res["harm_risk_pages"], 0, res)
+        self.assertEqual(db.episodes, [])
+
+    def test_policy_validation_and_freeze_grace_window(self):
+        with self.assertRaises(ValueError):
+            hrp.HarmRiskPolicy(confidence_min_samples=0)
+        with self.assertRaises(ValueError):
+            hrp.HarmRiskPolicy(confidence_floor=0.0)
+        with self.assertRaises(ValueError):
+            hrp.HarmRiskPolicy(max_pages_per_signal_window=0)
+
+        grace_policy = hrp.HarmRiskPolicy(freeze_grace_seconds=300)
+        # 60s elapsed < 300s grace -> no trigger yet
+        early = hrp.evaluate_notify_send_freeze(
+            global_frozen=False,
+            campus_frozen=True,
+            global_policy_missing=False,
+            global_since=None,
+            campus_since=NOW - timedelta(seconds=60),
+            now=NOW,
+            policy=grace_policy,
+        )
+        self.assertEqual(early, [])
+        # 300s elapsed >= 300s grace -> triggers
+        sustained = hrp.evaluate_notify_send_freeze(
+            global_frozen=False,
+            campus_frozen=True,
+            global_policy_missing=False,
+            global_since=None,
+            campus_since=NOW - timedelta(seconds=300),
+            now=NOW,
+            policy=grace_policy,
+        )
+        self.assertEqual(len(sustained), 1)
+        self.assertEqual(sustained[0].dedup_key, "freeze:campus")
+
+
+if __name__ == "__main__":
+    unittest.main()
