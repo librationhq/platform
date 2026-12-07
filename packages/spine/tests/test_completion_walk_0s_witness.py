@@ -764,9 +764,9 @@ class ScreenCallsAstTests(unittest.TestCase):
               return <code>{url}</code>
             }
             export function S() { return <CopyText url="/api/fake" /> }"""),
-            ("hoisted var with init in same fn reassigns param", """
+            ("hoisted var with unconditional init in same fn reassigns param", """
             function CopyText({ url }: { url: string }) {
-              if (cond) { var url = other() }
+              var url = other()
               fetch(url, { method: 'POST' })
               return <code>{url}</code>
             }
@@ -859,6 +859,405 @@ class ScreenCallsAstTests(unittest.TestCase):
                 self._assert_holds_survived_without_confirm(
                     case.screen_calls(src), label
                 )
+
+    # ── Round-2 P1 cures (E1–E7 + post-call callable reassignment) ───────
+    def test_round2_e2_e7_destructured_session_reassignment_and_forward_ref(self):
+        # E2: reassigned destructured useConsoleRead must NOT count as a read
+        e2_reassigned = """
+        import * as session from './session'
+        export function S() {
+          let { useConsoleRead: useRead } = session
+          useRead = (() => () => {}) as any
+          const r = useRead()
+          r('/api/fake')
+          return null
+        }
+        """
+        self.assertEqual(case.screen_calls(e2_reassigned), [])
+
+        # E2: same-scope TDZ before destructuring must NOT count
+        e2_tdz = """
+        import * as session from './session'
+        export function S() {
+          const r = useRead()
+          r('/api/fake')
+          const { useConsoleRead: useRead } = session
+          return null
+        }
+        """
+        self.assertEqual(case.screen_calls(e2_tdz), [])
+
+        # E2: reassignment AFTER live useRead() call must preserve the live read
+        e2_after = """
+        import * as session from './session'
+        export function S() {
+          let { useConsoleRead: useRead } = session
+          const r = useRead()
+          useRead = (() => () => {}) as any
+          r('/api/console/does-not-exist')
+          return null
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(e2_after),
+            [("GET", "/api/console/does-not-exist")],
+        )
+
+        # E7: forward-referenced destructured useConsoleRead across closure
+        e7_forward = """
+        import * as session from './session'
+        export function S() {
+          function load() {
+            const r = useRead()
+            r('/api/console/does-not-exist')
+          }
+          const { useConsoleRead: useRead } = session
+          return <button onClick={load}>load</button>
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(e7_forward),
+            [("GET", "/api/console/does-not-exist")],
+        )
+
+        # Real Holds.tsx non-vacuous witnesses for E2 (FP) & E7 (FN)
+        base = self._holds_without_confirm().replace(
+            "import {\n  useAct, useConsoleRead, useDraft, useInFlight,\n} from './session'",
+            "import * as session from './session'\n"
+            "import { useAct, useConsoleRead, useDraft, useInFlight } from './session'",
+            1,
+        )
+        holds_e2 = base.replace(
+            _HOLDS_STMT_ANCHOR,
+            "let { useConsoleRead: useRead } = session\n"
+            "  useRead = (() => () => {}) as any\n"
+            "  const fakeRead = useRead()\n"
+            "  fakeRead(`/api/console/cards/${cardId}/handoff-confirmed`)\n"
+            f"  {_HOLDS_STMT_ANCHOR}",
+            1,
+        )
+        self._assert_holds_survived_without_confirm(
+            case.screen_calls(holds_e2), "Holds.tsx E2 reassigned destructured useRead"
+        )
+
+        holds_e7 = self._holds_source().replace(
+            "import {\n  useAct, useConsoleRead, useDraft, useInFlight,\n} from './session'",
+            "import * as session from './session'\n"
+            "import { useAct, useConsoleRead, useDraft, useInFlight } from './session'",
+            1,
+        ).replace(
+            _HOLDS_STMT_ANCHOR,
+            "function loadBad() {\n"
+            "    const r = useReadLate()\n"
+            "    r('/api/console/does-not-exist')\n"
+            "  }\n"
+            "  const { useConsoleRead: useReadLate } = session\n"
+            "  void loadBad\n"
+            f"  {_HOLDS_STMT_ANCHOR}",
+            1,
+        )
+        e7_calls = case.screen_calls(holds_e7)
+        for expected in (*_HOLDS_SURVIVING, _HOLDS_CONFIRM):
+            self.assertIn(expected, e7_calls)
+        self.assertIn(("GET", "/api/console/does-not-exist"), e7_calls)
+
+    def test_round2_e3_e4_e5_false_kill_dominance_cures(self):
+        # E3: empty for-of / for-in never executes body -> must NOT kill badUrl
+        for label, loop in (
+            ("E3: empty for-of", "for (badUrl of []) {}"),
+            ("E3: empty for-in", "for (badUrl in {}) {}"),
+        ):
+            src = _HOLDS_PREAMBLE + f"""
+            export function S() {{
+              let badUrl = '/api/console/does-not-exist'
+              {loop}
+              post(badUrl, {{}})
+              return null
+            }}
+            """
+            with self.subTest(label=label):
+                self.assertEqual(
+                    case.screen_calls(src),
+                    [("POST", "/api/console/does-not-exist")],
+                    label,
+                )
+
+        # E4: labeled block with early break must NOT kill badUrl
+        e4_src = _HOLDS_PREAMBLE + """
+        export function S(overlay: boolean) {
+          let badUrl = '/api/console/does-not-exist'
+          blk: {
+            if (overlay) break blk
+            badUrl = '/api/console/queue'
+          }
+          post(badUrl, {})
+          return null
+        }
+        """
+        e4_got = case.screen_calls(e4_src)
+        self.assertIn(("POST", "/api/console/does-not-exist"), e4_got)
+        self.assertIn(("POST", "/api/console/queue"), e4_got)
+
+        # E4 sibling: do { if (overlay) break; ... } while (false)
+        e4_do = _HOLDS_PREAMBLE + """
+        export function S(overlay: boolean) {
+          let badUrl = '/api/console/does-not-exist'
+          do {
+            if (overlay) break
+            badUrl = '/api/console/queue'
+          } while (false)
+          post(badUrl, {})
+          return null
+        }
+        """
+        self.assertIn(("POST", "/api/console/does-not-exist"), case.screen_calls(e4_do))
+
+        # E5a: hoisted call to FunctionDeclaration before later overwrite
+        e5_hoisted = _HOLDS_PREAMBLE + """
+        export function S() {
+          let badUrl = '/api/console/does-not-exist'
+          go()
+          function go() { post(badUrl, {}) }
+          badUrl = '/api/console/queue'
+          return null
+        }
+        """
+        self.assertIn(
+            ("POST", "/api/console/does-not-exist"),
+            case.screen_calls(e5_hoisted),
+        )
+
+        # E5b: same-statement (go(), badUrl = ...) after closure decl
+        e5_comma = _HOLDS_PREAMBLE + """
+        export function S() {
+          let badUrl = '/api/console/does-not-exist'
+          const go = () => post(badUrl, {})
+          ;(go(), badUrl = '/api/console/queue')
+          return null
+        }
+        """
+        self.assertIn(
+            ("POST", "/api/console/does-not-exist"),
+            case.screen_calls(e5_comma),
+        )
+
+        # Real Holds.tsx non-vacuous FN witnesses for E3, E4, E5
+        holds = self._holds_source()
+        holds_fn_injections = [
+            ("Holds.tsx E3 empty for-of",
+             "let badUrl = '/api/console/does-not-exist'\n"
+             "  for (badUrl of [] as string[]) {}\n"
+             "  post(badUrl, {}, '', (r) => r)\n"),
+            ("Holds.tsx E4 labeled block break",
+             "let badUrl = '/api/console/does-not-exist'\n"
+             "  blk: { if (overlay) break blk; badUrl = '/api/console/queue' }\n"
+             "  post(badUrl, {}, '', (r) => r)\n"),
+            ("Holds.tsx E5 hoisted fn call",
+             "let badUrl = '/api/console/does-not-exist'\n"
+             "  goBad()\n"
+             "  function goBad() { post(badUrl, {}, '', (r) => r) }\n"
+             "  badUrl = '/api/console/queue'\n"),
+            ("Holds.tsx E5 comma call+write",
+             "let badUrl = '/api/console/does-not-exist'\n"
+             "  const goBad = () => post(badUrl, {}, '', (r) => r)\n"
+             "  ;(goBad(), badUrl = '/api/console/queue')\n"),
+        ]
+        for label, snippet in holds_fn_injections:
+            with self.subTest(label=label):
+                mutated = holds.replace(
+                    _HOLDS_STMT_ANCHOR,
+                    snippet + f"  {_HOLDS_STMT_ANCHOR}",
+                    1,
+                )
+                calls = case.screen_calls(mutated)
+                for expected in (*_HOLDS_SURVIVING, _HOLDS_CONFIRM):
+                    self.assertIn(expected, calls, f"{label}: lost {expected}")
+                self.assertIn(("POST", "/api/console/does-not-exist"), calls, label)
+
+    def test_round2_e6_param_defensive_fallback_and_post_call_reassignment(self):
+        # E6: defensive fallback on param preserves prop-fetch promotion on real Holds.tsx
+        holds = self._holds_source()
+        holds_e6 = holds.replace(
+            "async function release() {",
+            "if (!url) url = ''\n  async function release() {",
+            1,
+        )
+        e6_calls = case.screen_calls(holds_e6)
+        for expected in (*_HOLDS_SURVIVING, _HOLDS_CONFIRM):
+            self.assertIn(
+                expected,
+                e6_calls,
+                f"Holds.tsx E6 defensive fallback wiped {expected}; got {e6_calls}",
+            )
+
+        # E6 unit: post-fetch param write and defensive fallback on props.url
+        post_fetch_param = """
+        function RealAct({ url }: { url: string }) {
+          fetch(url, { method: 'POST' })
+          url = ''
+          return null
+        }
+        export function S() { return <RealAct url="/api/real" /> }
+        """
+        self.assertEqual(case.screen_calls(post_fetch_param), [("POST", "/api/real")])
+
+        props_fallback = """
+        function RealAct(props: { url: string }) {
+          if (!props.url) props.url = ''
+          fetch(props.url, { method: 'POST' })
+          return null
+        }
+        export function S() { return <RealAct url="/api/real" /> }
+        """
+        self.assertEqual(case.screen_calls(props_fallback), [("POST", "/api/real")])
+
+        # Post-call reassignment of fn / read must NOT drop prior live call
+        post_call_fn = """
+        export function S() {
+          let send = (url: string) => fetch(url, { method: 'POST' })
+          send('/api/console/does-not-exist')
+          send = (() => {}) as any
+          return null
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(post_call_fn),
+            [("POST", "/api/console/does-not-exist")],
+        )
+
+        post_call_read = """
+        export function S() {
+          let read = useConsoleRead()
+          read('/api/console/does-not-exist')
+          read = (() => {}) as any
+          return null
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(post_call_read),
+            [("GET", "/api/console/does-not-exist")],
+        )
+
+        # Real Holds.tsx post-call helper reassignment FN witness
+        holds_post_call = holds.replace(
+            _HOLDS_STMT_ANCHOR,
+            "let sendBad = (u: string) => post(u, {}, '', (r) => r)\n"
+            "  sendBad('/api/console/does-not-exist')\n"
+            "  sendBad = (() => {}) as any\n"
+            f"  {_HOLDS_STMT_ANCHOR}",
+            1,
+        )
+        pc_calls = case.screen_calls(holds_post_call)
+        for expected in (*_HOLDS_SURVIVING, _HOLDS_CONFIRM):
+            self.assertIn(expected, pc_calls)
+        self.assertIn(("POST", "/api/console/does-not-exist"), pc_calls)
+
+    def test_round2_e1_switch_case_mutual_exclusion(self):
+        # E1: separate switch clauses terminated by break/return/throw/block-break
+        e1_fp_cases = [
+            ("E1: switch break between cases", """
+            function S(x: string) {
+              let url = ''
+              switch (x) {
+                case 'a':
+                  url = '/api/fake'
+                  break
+                case 'b':
+                  fetch(url, { method: 'POST' })
+                  break
+              }
+            }"""),
+            ("E1: switch block ending in break", """
+            function S(x: string) {
+              let url = ''
+              switch (x) {
+                case 'a': {
+                  url = '/api/fake'
+                  break
+                }
+                case 'b':
+                  fetch(url, { method: 'POST' })
+                  break
+              }
+            }"""),
+            ("E1: switch return between cases", """
+            function S(x: string) {
+              let url = ''
+              switch (x) {
+                case 'a':
+                  url = '/api/fake'
+                  return null
+                case 'b':
+                  fetch(url, { method: 'POST' })
+                  break
+              }
+            }"""),
+            ("E1: switch throw between cases", """
+            function S(x: string) {
+              let url = ''
+              switch (x) {
+                case 'a':
+                  url = '/api/fake'
+                  throw new Error('stop')
+                case 'b':
+                  fetch(url, { method: 'POST' })
+                  break
+              }
+            }"""),
+            ("E1: switch later case write does not reach earlier case", """
+            function S(x: string) {
+              let url = ''
+              switch (x) {
+                case 'a':
+                  fetch(url, { method: 'POST' })
+                  break
+                case 'b':
+                  url = '/api/fake'
+                  break
+              }
+            }"""),
+        ]
+        for label, src in e1_fp_cases:
+            with self.subTest(label=label):
+                self.assertEqual(case.screen_calls(src), [], label)
+
+        # Genuine fallthrough (no break) MUST still emit!
+        fallthrough = """
+        function S(x: string) {
+          let url = ''
+          switch (x) {
+            case 'a':
+              url = '/api/console/does-not-exist'
+            case 'b':
+              fetch(url, { method: 'POST' })
+              break
+          }
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(fallthrough),
+            [("POST", "/api/console/does-not-exist")],
+        )
+
+        # Real Holds.tsx non-vacuous E1 FP witness
+        base = self._holds_without_confirm()
+        holds_e1 = base.replace(
+            _HOLDS_STMT_ANCHOR,
+            "let swUrl = ''\n"
+            "  switch (overlay) {\n"
+            "    case 'engaged':\n"
+            "      swUrl = `/api/console/cards/${cardId}/handoff-confirmed`\n"
+            "      break\n"
+            "    default:\n"
+            "      post(swUrl, {}, '', (r) => r)\n"
+            "      break\n"
+            "  }\n"
+            f"  {_HOLDS_STMT_ANCHOR}",
+            1,
+        )
+        self._assert_holds_survived_without_confirm(
+            case.screen_calls(holds_e1), "Holds.tsx E1 switch break mutual exclusion"
+        )
 
     def test_all_production_web_src_ts_and_tsx_parity(self):
         expected = {
