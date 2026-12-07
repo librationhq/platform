@@ -98,11 +98,12 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from packages.spine.notify.compose import NEWEST_SNAPSHOT
+from packages.spine.notify.compose import NEWEST_SNAPSHOT, OFF_SPAN
 from packages.spine.notify.send import (NO_SIGNED_WORDS, Unsendable,
                                         check_sendable, signed_words)
 from packages.spine.notify.templates import render_body
 from packages.spine.notify.withheld import Why, withheld_why
+from packages.spine.statespec.model import Aud, Base, Protect
 from packages.spine.tenancy import assert_session_tenant
 
 #: The one delivery state that IS a read. The 0006 CHECK guarantees it can
@@ -120,6 +121,63 @@ _DID_NOT_GO = frozenset({"endpoint_suppressed", "failed"})
 #: other state has ended, or never began, its sending.
 _STILL_SENDING = frozenset({"draft", "pending_approval", "approved",
                             "dispatching", "notice_active"})
+
+#: The notice states `compose.record_approval()` will move from.
+_APPROVABLE_STATES = frozenset({"draft", "pending_approval"})
+
+UnapprovableReason = Literal[
+    "not_draft",
+    "harm_correction",
+    "card_off_span",
+    "protect_complete",
+    "reopened_ordinary_draft",
+    "audience_discharged",
+    "no_sealed_assessment",
+    "no_recipients",
+    "unwordable",
+]
+
+
+def console_approvability(
+    *,
+    state: str,
+    harm_correction: bool,
+    card_base: str,
+    card_protect: str,
+    audience_status: str,
+    recipient_count: int | None,
+    words_body: str | None,
+) -> tuple[bool, UnapprovableReason | None]:
+    """Whether `POST /api/console/notices/{id}/approve` can lawfully approve
+    this notice, mirroring `compose.record_approval()`'s exact preconditions.
+
+    Returns `(True, None)` iff the console approve route can approve this
+    notice from its current notice/card/audience state; otherwise `(False,
+    reason)` with a closed reason code. Ordering follows `compose.py:830-885`
+    so the read and the approval writer cannot disagree on why a draft rests.
+    """
+    if state not in _APPROVABLE_STATES:
+        return False, "not_draft"
+    if card_base in OFF_SPAN:
+        return False, "card_off_span"
+    reopened = card_base == Base.REOPENED_FOR_CORRECTION.value
+    if reopened and not harm_correction:
+        return False, "reopened_ordinary_draft"
+    if (card_base, card_protect) == (
+        Base.ACTIVE.value, Protect.PROTECT_COMPLETE.value
+    ):
+        return False, "protect_complete"
+    if audience_status == Aud.DISCHARGED.value and not reopened:
+        return False, "audience_discharged"
+    if harm_correction:
+        return False, "harm_correction"
+    if recipient_count is None:
+        return False, "no_sealed_assessment"
+    if recipient_count <= 0:
+        return False, "no_recipients"
+    if words_body is None:
+        return False, "unwordable"
+    return True, None
 
 
 def _classify(state: str) -> tuple[str, bool]:
@@ -306,6 +364,13 @@ class CardNotice(BaseModel):
     #: every notice has one of the two sources, and which one it is is part
     #: of the answer.
     words: NoticeWords
+    #: Issue #2369: whether `POST /api/console/notices/{id}/approve` can
+    #: lawfully approve this notice from its current notice/card/audience
+    #: state, matching `compose.record_approval()`'s preconditions.
+    approvable: bool
+    #: Closed reason code when `approvable` is False; `None` iff `approvable`
+    #: is True.
+    unapprovable_reason: UnapprovableReason | None = None
 
 
 class CardNotices(BaseModel):
@@ -319,8 +384,15 @@ _NOTICES = """
 SELECT n.notice_id, n.state, n.owner_ref, n.urgency, n.harm_correction,
        n.expiry, n.correction_event_id, n.instruction,
        a.approver_ref, a.reason, a.approved_at, a.artifact,
-       ce.literal AS corrected_literal, ce.recorded_at AS corrected_at
+       ce.literal AS corrected_literal, ce.recorded_at AS corrected_at,
+       c.base AS card_base, c.protect AS card_protect,
+       aud.status AS audience_status
 FROM spine.notices n
+JOIN spine.cards c
+       ON c.tenant_id = n.tenant_id AND c.card_id = n.card_id
+JOIN spine.audiences aud
+       ON aud.tenant_id = n.tenant_id AND aud.card_id = n.card_id
+      AND aud.audience_idx = n.audience_idx
 LEFT JOIN spine.approvals a
        ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id
 LEFT JOIN spine.events ce
@@ -504,20 +576,33 @@ def read_notices(conn, *, tenant_id: str, card_id: str) -> CardNotices:
                 correction_event_id=str(r["correction_event_id"]),
                 corrected_literal=r["corrected_literal"],
                 corrected_at=r["corrected_at"])
+        recipient_count = counts[bool(r["harm_correction"])]
+        # OUTSIDE the cursor block above, deliberately: the unsigned
+        # branch calls `render_body`, which opens its own cursor on this
+        # connection. One extra pair of statements per UNSIGNED notice on
+        # the card — signed notices cost nothing, because their bytes came
+        # back with the row.
+        # ponytail: N+1 on drafts, and a card carries a handful. Batch it
+        # the day a card's notice list is long enough to measure.
+        words = _words(conn, tenant_id=tenant_id, row=r)
+        approvable, unapprovable_reason = console_approvability(
+            state=r["state"],
+            harm_correction=bool(r["harm_correction"]),
+            card_base=r["card_base"],
+            card_protect=r["card_protect"],
+            audience_status=r["audience_status"],
+            recipient_count=recipient_count,
+            words_body=words.body,
+        )
         notices.append(CardNotice(
             notice_id=nid, state=r["state"], owner_ref=r["owner_ref"],
             urgency=r["urgency"], harm_correction=r["harm_correction"],
             expiry=r["expiry"], approval=approval,
-            recipient_count=counts[bool(r["harm_correction"])],
+            recipient_count=recipient_count,
             deliveries=by_notice.get(nid, []), confession=confession,
-            # OUTSIDE the cursor block above, deliberately: the unsigned
-            # branch calls `render_body`, which opens its own cursor on this
-            # connection. One extra pair of statements per UNSIGNED notice on
-            # the card — signed notices cost nothing, because their bytes came
-            # back with the row.
-            # ponytail: N+1 on drafts, and a card carries a handful. Batch it
-            # the day a card's notice list is long enough to measure.
-            words=_words(conn, tenant_id=tenant_id, row=r)))
+            words=words,
+            approvable=approvable,
+            unapprovable_reason=unapprovable_reason))
 
     # THE CANONICAL FORM, not the caller's spelling — the same reason
     # `ledger.py` echoes the normalised id: the surface builds links from it.

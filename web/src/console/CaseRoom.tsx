@@ -101,6 +101,11 @@ export type CardNotice = {
   deliveries: DeliveryRung[]
   confession: Confession | null
   words: NoticeWords
+  /** Issue 2369: server-computed approvability matching
+   *  `compose.record_approval()`'s preconditions (`false` when the approve
+   *  route will unconditionally refuse 409). Optional for legacy fixtures. */
+  approvable?: boolean
+  unapprovable_reason?: string | null
 }
 export type CardNotices = { card_id: string; notices: CardNotice[] }
 
@@ -402,6 +407,26 @@ export const HOLD_MS = 900
  *  ceremony that did not happen, and the server refuses it 409 regardless. */
 const APPROVABLE = ['draft', 'pending_approval']
 
+/** Whether `<SignPanel>` should mount for this notice (issue 2369).
+ *  `POST /api/console/notices/{id}/approve` unconditionally refuses 409 on
+ *  `harm_correction` notices and on resting drafts whose card/slot state
+ *  forbids approval (`OFF_SPAN`, `(active, protect_complete)`, reopened
+ *  ordinary drafts, discharged audience slots). Mounting `<SignPanel>` over
+ *  those states would arm "N phones will ring" over a guaranteed 409.
+ *  When `approvable === false` solely because there is no sealed assessment
+ *  or no lawful words, `<SignPanel>` still renders its ratified diagnostic
+ *  without arming Hold-to-Sign (`canArm` below). */
+function canOfferSign(n: CardNotice): boolean {
+  if (!APPROVABLE.includes(n.state)) return false
+  if (n.harm_correction) return false
+  if (n.recipient_count !== null && n.recipient_count <= 0) return false
+  if (n.approvable === false) {
+    return n.unapprovable_reason === 'no_sealed_assessment'
+      || n.unapprovable_reason === 'unwordable'
+  }
+  return true
+}
+
 /** **THE ACT PANEL — §5.6's `.fill` + hold, and §5.2's action-row LAW.**
  *
  *  The law it exists to keep: *"every send act states its human consequence in
@@ -486,7 +511,11 @@ function SignPanel(
   // A notice whose lineage carries no sealed assessment has no consequence to
   // state, so §5.2's law cannot be kept and no signature is offered. The
   // server refuses the same case (409, "no sealed assessment … to bind").
+  // Likewise never arm Hold-to-Sign over an unwordable, zero-recipient,
+  // harm-correction, or server-marked unapprovable notice (issue 2369).
   const people = n.recipient_count
+  const canArm = people !== null && people > 0 && n.words.body !== null
+    && !n.harm_correction && n.approvable !== false
 
   return (
     <div className="theact">
@@ -589,7 +618,7 @@ function SignPanel(
         cap · channel order withheld from this read — not yet on the wire
       </p>
 
-      {people !== null && (seat ? (
+      {canArm && (seat ? (
         <>
           {/* A43 ask:sign · A43-RAT 2026-08-15 */}
           <label className="reasonlabel" htmlFor={`why-${n.notice_id}`}>
@@ -965,9 +994,9 @@ export function CaseRoom(
           {n.confession && <ConfessionLine c={n.confession} />}
           {/* THE ACT SITS BELOW THE EVIDENCE, and only on a notice that can
               lawfully be signed. An approved / withdrawn / dispatched / active
-              notice shows NO signature affordance — the record already has its
-              ceremony and a second one would be a false one. */}
-          {APPROVABLE.includes(n.state) && (
+              notice — or a resting draft `compose.record_approval()` refuses
+              409 (issue 2369) — shows NO signature affordance. */}
+          {canOfferSign(n) && (
             <SignPanel n={n} seat={seat} onSigned={reload} />
           )}
           {/* THE SECOND EXIT, BELOW THE FIRST (D-078). §5.6's gravity folds
