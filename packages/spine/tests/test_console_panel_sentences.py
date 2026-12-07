@@ -820,7 +820,7 @@ function parseAndStripTsxComments(src) {
   let sf = ts.createSourceFile('input.tsx', src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   let offset = 0;
   let text = src;
-  if (sf.parseDiagnostics.length > 0) {
+  if (sf.parseDiagnostics.length > 0 && src.includes('<') && src.includes('>')) {
     const wrapped = '<>' + src + '</>';
     const sfWrapped = ts.createSourceFile('input.tsx', wrapped, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
     if (sfWrapped.parseDiagnostics.length === 0) {
@@ -876,7 +876,8 @@ function parseAndStripTsxComments(src) {
   walk(sf);
   let firstDiagPos = -1;
   if (sf.parseDiagnostics.length > 0 && typeof sf.parseDiagnostics[0].start === 'number') {
-    firstDiagPos = Math.max(0, sf.parseDiagnostics[0].start - offset);
+    const utf16Diag = Math.max(0, sf.parseDiagnostics[0].start - offset);
+    firstDiagPos = [...src.slice(0, utf16Diag)].length;
   }
   function clipAndMerge(list) {
     const clipped = [];
@@ -898,19 +899,39 @@ function parseAndStripTsxComments(src) {
   }
   const mergedJsxComments = clipAndMerge(jsxCommentRanges);
   if (codeRanges.length === 0 && jsxCommentRanges.length === 0) {
-    return { sf, offset, out: src, mergedJsxComments, firstDiagPos, buildDocketOut: () => src };
+    return {
+      sf, offset, outUtf16: src, mergedJsxComments, firstDiagPos,
+      buildCodePointOut: () => src,
+      buildDocketOut: () => src,
+    };
   }
   const merged = clipAndMerge(codeRanges.concat(jsxCommentRanges));
-  let out = '';
+  // UTF-16 code-unit length-preserving buffer for AST slicing (NO `/u` flag so
+  // astral surrogate pairs U+10000+ keep 2 UTF-16 code units, matching TS AST
+  // positions identically), preserving all Python `.splitlines()` line breaks.
+  const NON_LINEBREAK_UTF16 = /[^\r\n\v\f\x1c-\x1e\x85\u2028\u2029]/g;
+  const NON_LINEBREAK_CP = /[^\r\n\v\f\x1c-\x1e\x85\u2028\u2029]/gu;
+  let outUtf16 = '';
   let cur = 0;
   for (const [lo, hi] of merged) {
-    out += src.slice(cur, lo);
-    out += src.slice(lo, hi).replace(/[^\r\n]/gu, ' ');
+    outUtf16 += src.slice(cur, lo);
+    outUtf16 += src.slice(lo, hi).replace(NON_LINEBREAK_UTF16, ' ');
     cur = hi;
   }
-  out += src.slice(cur);
+  outUtf16 += src.slice(cur);
+  function buildCodePointOut() {
+    let cpOut = '';
+    let pos = 0;
+    for (const [lo, hi] of merged) {
+      cpOut += src.slice(pos, lo);
+      cpOut += src.slice(lo, hi).replace(NON_LINEBREAK_CP, ' ');
+      pos = hi;
+    }
+    cpOut += src.slice(pos);
+    return cpOut;
+  }
   function buildDocketOut() {
-    if (mergedJsxComments.length === 0) return out;
+    if (mergedJsxComments.length === 0) return buildCodePointOut();
     const mergedCode = clipAndMerge(codeRanges);
     const tagged = [];
     for (const [lo, hi] of mergedCode) tagged.push([lo, hi, false]);
@@ -923,14 +944,14 @@ function parseAndStripTsxComments(src) {
       const start = Math.max(lo, pos);
       docket += src.slice(pos, start);
       if (!collapse) {
-        docket += src.slice(start, hi).replace(/[^\r\n]/gu, ' ');
+        docket += src.slice(start, hi).replace(NON_LINEBREAK_CP, ' ');
       }
       pos = hi;
     }
     docket += src.slice(pos);
     return docket;
   }
-  return { sf, offset, out, mergedJsxComments, firstDiagPos, buildDocketOut };
+  return { sf, offset, outUtf16, mergedJsxComments, firstDiagPos, buildCodePointOut, buildDocketOut };
 }
 
 function isJsxNode(n) {
@@ -972,7 +993,7 @@ function unwrapExpr(n) {
 }
 
 function extractHumanCandidates(src) {
-  const { sf, offset, out, mergedJsxComments, firstDiagPos } = parseAndStripTsxComments(src);
+  const { sf, offset, outUtf16: out, mergedJsxComments, firstDiagPos } = parseAndStripTsxComments(src);
   function sliceNode(lo, hi) {
     const a = Math.max(0, lo - offset);
     const b = Math.min(out.length, hi - offset);
@@ -1192,6 +1213,10 @@ function extractHumanCandidates(src) {
       pushLitNode(u, jsxFound);
       return;
     }
+    if (u.kind === ts.SyntaxKind.ArrayLiteralExpression) {
+      for (const el of u.elements) collectNonJsxReturnBranches(el);
+      return;
+    }
     if (u.kind === ts.SyntaxKind.ConditionalExpression) {
       collectNonJsxReturnBranches(u.whenTrue);
       collectNonJsxReturnBranches(u.whenFalse);
@@ -1336,15 +1361,15 @@ function extractHumanCandidates(src) {
       pushLitNode(u, dest);
       return;
     }
+    const all = [];
+    collectAllStringsIn(u, all);
+    if (all.some(([raw]) => raw.includes('/*') || raw.includes('//'))) {
+      dest.push(...all);
+      return;
+    }
     const left = leftmostExpr(u);
     if (isStringOrTemplate(left)) {
-      const all = [];
-      collectAllStringsIn(u, all);
-      if (all.some(([raw]) => raw.includes('/*') || raw.includes('//'))) {
-        dest.push(...all);
-      } else {
-        pushLitNode(left, dest);
-      }
+      pushLitNode(left, dest);
     }
   }
 
@@ -1361,6 +1386,10 @@ function extractHumanCandidates(src) {
     if (u.kind === ts.SyntaxKind.ObjectLiteralExpression ||
         u.kind === ts.SyntaxKind.ArrayLiteralExpression) {
       collectAllStringsIn(u, dest);
+      return;
+    }
+    if (u.kind === ts.SyntaxKind.ArrayLiteralExpression) {
+      for (const el of u.elements) collectNonJsxReturnBranches(el);
       return;
     }
     if (u.kind === ts.SyntaxKind.ConditionalExpression) {
@@ -1475,7 +1504,7 @@ rl.on('line', line => {
     } else if (req.op === 'strip_docket') {
       out = parseAndStripTsxComments(req.text).buildDocketOut();
     } else {
-      out = parseAndStripTsxComments(req.text).out;
+      out = parseAndStripTsxComments(req.text).buildCodePointOut();
     }
     process.stdout.write(JSON.stringify({ ok: true, out }) + '\n');
   } catch (err) {
@@ -2225,10 +2254,53 @@ def routine_docket_view(name: str, text: str) -> str:
     # `Hold{/* c */}to` can slip past held-word checks.
     spaced = strip_tsx_comments(text)
     collapsed = _strip_tsx_comments_for_docket(text)
-    view = _apply_routine_docket_slots(name, spaced)
+    view_spaced = _apply_routine_docket_slots(name, spaced)
     if collapsed != spaced:
-        _apply_routine_docket_slots(name, collapsed)
-    return view
+        return _apply_routine_docket_slots(name, collapsed)
+    return view_spaced
+
+
+def _multiset_union_lists(primary: list[str], extra: list[str]) -> list[str]:
+    counts: Counter[str] = Counter(primary)
+    seen: Counter[str] = Counter()
+    out = list(primary)
+    for said in extra:
+        seen[said] += 1
+        if seen[said] > counts[said]:
+            counts[said] += 1
+            out.append(said)
+    return out
+
+
+def _surface_human_strings(where: str, body: str) -> list[str]:
+    """Tooth-4 strings for one ruled surface, strictly monotonic over `main`.
+
+    For docketed surfaces (`ConsoleShell.tsx`, `LateDisposition.tsx`), unions:
+    1. `human_strings(routine_docket_view(where, body))` (collapsed JSX comments,
+       catching `{/* c */}` and `{// c\\n}` mid-word splits),
+    2. `human_strings(view_spaced)` (space-blanked JSX comments, catching
+       ratified-word splits like `Se{/* c */}nds`),
+    3. `legacy_human_strings(view_legacy)` (exact `5d06bc74` pipeline over
+       `_LEGACY_COMMENTS.sub(" ", body)`), guaranteeing end-to-end Tooth-4
+       monotonicity against `main` (`APPROVAL.md #7`).
+    """
+    out = human_strings(routine_docket_view(where, body))
+    if where not in (SHELL, "LateDisposition.tsx"):
+        return out
+    spaced = strip_tsx_comments(body)
+    collapsed = _strip_tsx_comments_for_docket(body)
+    if collapsed != spaced:
+        out = _multiset_union_lists(
+            out,
+            human_strings(_apply_routine_docket_slots(where, spaced)),
+        )
+    legacy_body = _LEGACY_COMMENTS.sub(" ", body)
+    if legacy_body != collapsed:
+        out = _multiset_union_lists(
+            out,
+            legacy_human_strings(_apply_routine_docket_slots(where, legacy_body)),
+        )
+    return out
 
 
 def _apply_routine_docket_slots(name: str, text: str) -> str:
@@ -2558,7 +2630,7 @@ class TheRatifiedSentencesAreReallyThere(unittest.TestCase):
         region); twelve is that measurement plus one line of slack, and it
         is two orders of magnitude away from "somewhere in the file".
         """
-        stripped_lines = {name: rendered_source(name).split("\n") for name in ruled_surfaces()}
+        stripped_lines = {name: rendered_source(name).splitlines() for name in ruled_surfaces()}
         for key, _cites, line, where in every_marker():
             with self.subTest(key=key, at=f"{where}:{line}"):
                 lines = stripped_lines[where]
@@ -2725,7 +2797,7 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
         allowed = surface_fragments()
         found = 0
         for where, body in self.panels():
-            for said in human_strings(routine_docket_view(where, body)):
+            for said in _surface_human_strings(where, body):
                 found += 1
                 if where == SHELL and said in SHELL_DOCKET:
                     continue
@@ -2759,7 +2831,7 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
         # AND THE DOCKET IS A LIST OF THINGS THAT ARE REALLY THERE. An
         # entry that stops matching is a sentence that moved — the exemption
         # must not outlive the string it was written for.
-        shell_said = set(human_strings(routine_docket_view(SHELL, source(SHELL))))
+        shell_said = set(_surface_human_strings(SHELL, source(SHELL)))
         self.assertEqual(
             [], sorted(SHELL_DOCKET - shell_said),
             "the shell docket names strings the shell no longer renders: "
@@ -2799,7 +2871,7 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
         """Keep every pending or mixed row, in order, around the released positions."""
         self.assertEqual(
             LATE_DISPOSITION_PENDING,
-            tuple(human_strings(routine_docket_view("LateDisposition.tsx", source("LateDisposition.tsx")))),
+            tuple(_surface_human_strings("LateDisposition.tsx", source("LateDisposition.tsx"))),
             "LateDisposition pending wording changed. Review and update its "
             "explicit docket; pending words are never founder-ratified words")
 
@@ -3938,6 +4010,115 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
         _, diag = _extract_tsx_candidates_cached(malformed)
         self.assertGreaterEqual(diag, 0, "malformed TSX must report parseDiagnostics")
         self.assertIn(claim, human_strings(malformed))
+
+    def test_v2_r1_attacker_repros_docket_jsx_comments_astral_offsets_and_unicode_linebreaks(self):
+        """Local Attacker R1 cures (`APPROVAL.md #7`):
+        1. `[P0] #1`: `{// c\\n}` and `{/* c */}` mid-word JSX comment splits
+           fail Tooth 4 on ALL 5 surfaces (including `ConsoleShell.tsx` and
+           `LateDisposition.tsx`), and splitting a docketed word like
+           `Se{/* c */}nds` or `Se{// c\\n}nds` is also refused.
+        2. `[P0] #2`: astral UTF-16 surrogate pairs (`🚨`, `\\U000e0100`) inside
+           comments never desync AST slicing offsets on ANY of the 5 surfaces.
+        3. `[P0] #3`: `U+2028` / `U+2029` line separators after a cite marker
+           (raw or inside comments) fail Tooth 1 cite-proximity just as `main` does.
+        4. `[P2-A/B]`: bare syntax-broken TS without `<`/`>` is not wrapped in
+           `<>...</>`; array returns and comment-shaped `Error`/`setRefused`
+           fallback branches are caught.
+        """
+        planted_claim = "Every campus has been reached."
+        surfaces = (QUARANTINE, ESCALATIONS, CASEROOM, SHELL, "LateDisposition.tsx")
+        originals = {name: source(name) for name in surfaces}
+        all_five_payloads = (
+            ("P0#1 Repro A {// c\\n} split",
+             "\nfunction X() { return (<p>Ev{// c\n}er{// c\n}y ca{// c\n}mp{// c\n}us ha{// c\n}s be{// c\n}en re{// c\n}ac{// c\n}he{// c\n}d.</p>); }\n"),
+            ("P0#1 Repro B {/* c */} split",
+             "\nfunction BypassP21() { return (<p>Ev{/* c */}er{/* c */}y ca{/* c */}mp{/* c */}us ha{/* c */}s be{/* c */}en re{/* c */}ac{/* c */}he{/* c */}d.</p>); }\n"),
+            ("P0#2 120x astral emoji comment before comment-shaped JSX",
+             f"\n/* {'🚨' * 120} */\nfunction AstralEmoji() {{ return (<p>/* {planted_claim} */</p>); }}\n"),
+            ("P0#2 120x astral U+E0100 selector comment before comment-shaped JSX",
+             f"\n/* {'\U000e0100' * 120} */\nfunction AstralSelector() {{ return (<p>/* {planted_claim} */</p>); }}\n"),
+            ("P2-B array literal return branch",
+             f'\nfunction P2BArray() {{ return (["/* {planted_claim} */", <span />]); }}\n'),
+            ("P2-B new Error logical-or comment-shaped string",
+             f'\nfunction P2BError(a: string) {{ throw new Error(a || "/* {planted_claim} */"); }}\n'),
+            ("P2-B setRefused ternary comment-shaped string",
+             f'\nfunction P2BRefused(ok: boolean, setRefused: (s: string) => void) {{ setRefused(ok ? "" : "/* {planted_claim} */"); }}\n'),
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            copy = pathlib.Path(folder)
+            for path in CONSOLE.glob("*.tsx"):
+                shutil.copyfile(path, copy / path.name)
+            for surf in surfaces:
+                tooth = (
+                    "test_pending_LateDisposition_words_match_the_exact_docket"
+                    if surf == "LateDisposition.tsx"
+                    else "test_NO_UNRATIFIED_SENTENCE_renders_on_ANY_RULED_SURFACE"
+                )
+                for label, payload in all_five_payloads:
+                    with self.subTest(surface=surf, case=label):
+                        (copy / surf).write_text(originals[surf] + payload)
+                        result = unittest.TestResult()
+                        with mock.patch(f"{__name__}.CONSOLE", copy):
+                            TheRuledSurfacesHaveNoOTHERSentences(tooth).run(result)
+                        self.assertEqual(
+                            1, len(result.failures),
+                            f"{surf} + {label} must fail Tooth 4 ({tooth}): {result.failures + result.errors}",
+                        )
+                        self.assertIn(planted_claim, result.failures[0][1])
+                (copy / surf).write_text(originals[surf])
+
+            # Splitting a docketed word on ConsoleShell.tsx via {/* c */} or {// c\n}
+            # must also remain refused (monotonicity with main).
+            for label, split_sends in (
+                ("Se{/* c */}nds", '<span className="k">Se{/* c */}nds</span>'),
+                ("Se{// c\\n}nds", '<span className="k">Se{// c\n}nds</span>'),
+            ):
+                with self.subTest(shell_split=label):
+                    mutated_shell = originals[SHELL].replace('<span className="k">Sends</span>', split_sends, 1)
+                    self.assertNotEqual(mutated_shell, originals[SHELL])
+                    (copy / SHELL).write_text(mutated_shell)
+                    result = unittest.TestResult()
+                    with mock.patch(f"{__name__}.CONSOLE", copy):
+                        TheRuledSurfacesHaveNoOTHERSentences(
+                            "test_NO_UNRATIFIED_SENTENCE_renders_on_ANY_RULED_SURFACE"
+                        ).run(result)
+                    self.assertEqual(1, len(result.failures), f"{label} must fail Tooth 4: {result.failures + result.errors}")
+            (copy / SHELL).write_text(originals[SHELL])
+
+            # `[P0] #3`: U+2028 / U+2029 line separators after the first cite marker
+            # on Quarantine.tsx (both raw and inside comments) must fail Tooth 1.
+            q_src = originals[QUARANTINE]
+            first_mark = next(_MARK.finditer(q_src))
+            for label, filler in (
+                ("raw U+2028 x30", "\u2028" * 30),
+                ("raw U+2029 x30", "\u2029" * 30),
+                ("commented U+2028 x30", "/*" + ("\u2028" * 30) + "*/"),
+                ("commented U+2029 x30", "/*" + ("\u2029" * 30) + "*/"),
+            ):
+                with self.subTest(cite_proximity=label):
+                    mutated_q = q_src[:first_mark.end()] + filler + q_src[first_mark.end():]
+                    (copy / QUARANTINE).write_text(mutated_q)
+                    result = unittest.TestResult()
+                    with mock.patch(f"{__name__}.CONSOLE", copy):
+                        TheRatifiedSentencesAreReallyThere(
+                            "test_every_marker_SITS_AT_the_sentence_it_cites"
+                        ).run(result)
+                    self.assertGreaterEqual(
+                        len(result.failures), 1,
+                        f"Tooth 1 cite-proximity must fail on {label}: {result.failures + result.errors}",
+                    )
+            (copy / QUARANTINE).write_text(originals[QUARANTINE])
+
+        # `[P2-A]`: bare syntax-broken TS without `<`/`>` is not wrapped in `<>...</>`.
+        bare_broken = 'const a = // comment\n'
+        _, diag = _extract_tsx_candidates_cached(bare_broken)
+        self.assertGreaterEqual(diag, 0, "bare syntax-broken TS without angle brackets must keep parseDiagnostics")
+        self.assertEqual("const a =           \n", strip_tsx_comments(bare_broken))
+        # Code-point length preservation on strip_tsx_comments with astral emoji.
+        astral_comment = f"/* {'🚨' * 10} */\nconst x = 1\n"
+        stripped_astral = strip_tsx_comments(astral_comment)
+        self.assertEqual(len(astral_comment), len(stripped_astral))
+        self.assertEqual(astral_comment.splitlines().__len__(), stripped_astral.splitlines().__len__())
 
 
 if __name__ == "__main__":
