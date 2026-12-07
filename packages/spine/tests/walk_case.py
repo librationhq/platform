@@ -1319,6 +1319,68 @@ function analyze(source, isTsx = true) {
     return null;
   }
 
+  function findClosureOuterKill(writes, closureAnchor, declFn) {
+    if (!closureAnchor) {
+      return { killBeforeStart: -1, killingWrite: null };
+    }
+    const preKill = findKillCutoff(
+      writes,
+      closureAnchor,
+      closureAnchor.getStart(sf),
+      declFn,
+    );
+    let killBeforeStart = preKill.killBeforeStart;
+    let killingWrite = preKill.killingWrite;
+
+    // If closureAnchor is a function/var declaration and an unconditional write in the
+    // same statement block follows it before any reference to that declaration, that
+    // overwrite also kills earlier writes in declFn.
+    const info = findClosureStatementInfo(closureAnchor);
+    if (info && info.stmt.parent) {
+      const container = info.stmt.parent;
+      const stmts =
+        ts.isBlock(container) || ts.isSourceFile(container) || ts.isModuleBlock(container)
+          ? container.statements
+          : null;
+      if (stmts) {
+        const idx = stmts.indexOf(info.stmt);
+        if (idx >= 0) {
+          let calledBefore = false;
+          if (ts.isFunctionDeclaration(closureAnchor)) {
+            for (let i = 0; i < idx; i++) {
+              if (identifierMentionedIn(stmts[i], info.name)) {
+                calledBefore = true;
+                break;
+              }
+            }
+          }
+          for (let i = idx + 1; i < stmts.length; i++) {
+            const s = stmts[i];
+            if (identifierMentionedIn(s, info.name)) {
+              calledBefore = true;
+            }
+            if (calledBefore) break;
+            for (const w of writes) {
+              if (
+                w.fnEnv === declFn &&
+                (w.op === '=' || w.op === 'unknown' || w.op === '&&=') &&
+                w.start >= s.getStart(sf) &&
+                w.end <= s.getEnd() &&
+                isUnconditionalUpTo(w.node, container)
+              ) {
+                if (w.start > killBeforeStart) {
+                  killBeforeStart = w.start;
+                  killingWrite = w;
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    return { killBeforeStart, killingWrite };
+  }
+
   function resolveReachingWrites(b, useNode, useEnv, usePos) {
     const writes = b.writes;
     if (!writes || writes.length === 0) return [];
@@ -1376,65 +1438,10 @@ function analyze(source, isTsx = true) {
     // No dominating write in useFn: combine outer writes in declFn (allowing forward refs)
     // with any non-dominating writes inside useFn.
     const closureAnchor = findClosureAnchorInFn(useNode, declFn);
-    let outerKillBefore = -1;
-    let outerKillingWrite = null;
-    if (closureAnchor) {
-      const preKill = findKillCutoff(
-        writes,
-        closureAnchor,
-        closureAnchor.getStart(sf),
-        declFn,
-      );
-      outerKillBefore = preKill.killBeforeStart;
-      outerKillingWrite = preKill.killingWrite;
-
-      // If closureAnchor is a function/var declaration and an unconditional write in the
-      // same statement block follows it before any reference to that declaration, that
-      // overwrite also kills earlier writes in declFn.
-      const info = findClosureStatementInfo(closureAnchor);
-      if (info && info.stmt.parent) {
-        const container = info.stmt.parent;
-        const stmts =
-          ts.isBlock(container) || ts.isSourceFile(container) || ts.isModuleBlock(container)
-            ? container.statements
-            : null;
-        if (stmts) {
-          const idx = stmts.indexOf(info.stmt);
-          if (idx >= 0) {
-            let calledBefore = false;
-            if (ts.isFunctionDeclaration(closureAnchor)) {
-              for (let i = 0; i < idx; i++) {
-                if (identifierMentionedIn(stmts[i], info.name)) {
-                  calledBefore = true;
-                  break;
-                }
-              }
-            }
-            for (let i = idx + 1; i < stmts.length; i++) {
-              const s = stmts[i];
-              if (identifierMentionedIn(s, info.name)) {
-                calledBefore = true;
-              }
-              if (calledBefore) break;
-              for (const w of writes) {
-                if (
-                  w.fnEnv === declFn &&
-                  (w.op === '=' || w.op === 'unknown' || w.op === '&&=') &&
-                  w.start >= s.getStart(sf) &&
-                  w.end <= s.getEnd() &&
-                  isUnconditionalUpTo(w.node, container)
-                ) {
-                  if (w.start > outerKillBefore) {
-                    outerKillBefore = w.start;
-                    outerKillingWrite = w;
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    }
+    const {
+      killBeforeStart: outerKillBefore,
+      killingWrite: outerKillingWrite,
+    } = findClosureOuterKill(writes, closureAnchor, declFn);
 
     const out = [];
     for (const w of writes) {
@@ -1545,13 +1552,8 @@ function analyze(source, isTsx = true) {
     }
     if (useFn !== paramFn) {
       const closureAnchor = findClosureAnchorInFn(useNode, paramFn);
-      if (closureAnchor) {
-        if (
-          findKillCutoff(writes, closureAnchor, closureAnchor.getStart(sf), paramFn)
-            .killBeforeStart >= 0
-        ) {
-          return true;
-        }
+      if (findClosureOuterKill(writes, closureAnchor, paramFn).killBeforeStart >= 0) {
+        return true;
       }
     }
     return false;
@@ -1680,7 +1682,8 @@ function analyze(source, isTsx = true) {
           ) {
             method = helperMethod.get(b.node) || null;
           }
-        } else if (b && b.kind === 'var') {
+        }
+        if (!method && b && (b.kind === 'var' || b.kind === 'fn')) {
           const reaching = resolveReachingWrites(b, node, env, usePos);
           for (const w of reaching) {
             if (

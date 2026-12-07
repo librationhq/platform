@@ -1259,6 +1259,121 @@ class ScreenCallsAstTests(unittest.TestCase):
             case.screen_calls(holds_e1), "Holds.tsx E1 switch break mutual exclusion"
         )
 
+    def test_round3_d1_d2_d11_post_closure_param_kill_and_fn_to_read(self):
+        # D1: unconditional overwrite of destructured param AFTER closure decl before return
+        d1_src = _HOLDS_PREAMBLE + """
+        function FakeAct({ url }: { url: string }) {
+          async function release() { await post(url, {}) }
+          url = '/api/other'
+          return <button onClick={release}>go</button>
+        }
+        export function S() {
+          return <FakeAct url="/api/fake" />
+        }
+        """
+        d1_got = case.screen_calls(d1_src)
+        self.assertNotIn(("POST", "/api/fake"), d1_got)
+        self.assertEqual(d1_got, [("POST", "/api/other")])
+
+        # D2: unconditional overwrite of props.url AFTER closure decl before return
+        d2_src = _HOLDS_PREAMBLE + """
+        function FakePropsAct(props: { url: string }) {
+          async function release() { await post(props.url, {}) }
+          props.url = '/api/other'
+          return <button onClick={release}>go</button>
+        }
+        export function S() {
+          return <FakePropsAct url="/api/fake" />
+        }
+        """
+        d2_got = case.screen_calls(d2_src)
+        self.assertNotIn(("POST", "/api/fake"), d2_got)
+        self.assertEqual(d2_got, [("POST", "/api/other")])
+
+        # Real Holds.tsx non-vacuous witnesses for D1 & D2
+        base = self._holds_without_confirm()
+        holds_d1 = base.replace(
+            "function ReleaseAct(",
+            "function FakeAct({ url }: { url: string }) {\n"
+            "  async function release() { await post(url, {}, '', (r) => r) }\n"
+            "  url = '/api/other'\n"
+            "  return <button onClick={release}>go</button>\n"
+            "}\nfunction ReleaseAct(",
+            1,
+        ).replace(
+            _HOLDS_JSX_ANCHOR,
+            "<FakeAct url={`/api/console/cards/${cardId}/handoff-confirmed`} />\n"
+            f"      {_HOLDS_JSX_ANCHOR}",
+            1,
+        )
+        self._assert_holds_survived_without_confirm(
+            case.screen_calls(holds_d1), "Holds.tsx D1 post-closure param overwrite"
+        )
+
+        holds_d2 = base.replace(
+            "function ReleaseAct(",
+            "function FakePropsAct(props: { url: string }) {\n"
+            "  async function release() { await post(props.url, {}, '', (r) => r) }\n"
+            "  props.url = '/api/other'\n"
+            "  return <button onClick={release}>go</button>\n"
+            "}\nfunction ReleaseAct(",
+            1,
+        ).replace(
+            _HOLDS_JSX_ANCHOR,
+            "<FakePropsAct url={`/api/console/cards/${cardId}/handoff-confirmed`} />\n"
+            f"      {_HOLDS_JSX_ANCHOR}",
+            1,
+        )
+        self._assert_holds_survived_without_confirm(
+            case.screen_calls(holds_d2), "Holds.tsx D2 post-closure props.url overwrite"
+        )
+
+        # D11: let fn reassigned to useConsoleRead() inside branch
+        d11_src = """
+        export function S(cond: boolean) {
+          let r: any = (u: string) => u
+          if (cond) {
+            r = useConsoleRead()
+            r('/api/console/does-not-exist')
+          }
+          return null
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(d11_src),
+            [("GET", "/api/console/does-not-exist")],
+        )
+
+        # D11 FP guard: reassigned to useConsoleRead() then overwritten again
+        d11_overwritten = """
+        export function S(cond: boolean) {
+          let r: any = (u: string) => u
+          if (cond) {
+            r = useConsoleRead()
+            r = logger.log
+            r('/api/fake')
+          }
+          return null
+        }
+        """
+        self.assertEqual(case.screen_calls(d11_overwritten), [])
+
+        # Real Holds.tsx non-vacuous witness for D11
+        holds_d11 = self._holds_source().replace(
+            _HOLDS_STMT_ANCHOR,
+            "let r: any = (u: string) => u\n"
+            "  if (overlay) {\n"
+            "    r = useConsoleRead()\n"
+            "    r('/api/console/does-not-exist')\n"
+            "  }\n"
+            f"  {_HOLDS_STMT_ANCHOR}",
+            1,
+        )
+        d11_calls = case.screen_calls(holds_d11)
+        for expected in (*_HOLDS_SURVIVING, _HOLDS_CONFIRM):
+            self.assertIn(expected, d11_calls)
+        self.assertIn(("GET", "/api/console/does-not-exist"), d11_calls)
+
     def test_all_production_web_src_ts_and_tsx_parity(self):
         expected = {
             "web/src/EmergencyHelp.tsx": [],
