@@ -171,7 +171,10 @@ class Breaks(ReadsTheResult):
     #: (#640 with #651: ~~"4b": "NOT BUILT #651"~~: with #651 built, 4b
     #: walks, and 4b.2 after it.)
     SOUND = {
-        "1.3": "NOT BUILT #464", "R4": "NOT BUILT #486",
+        "1.3": "NOT BUILT #464",
+        # (#486: ~~"R4": "NOT BUILT #486"~~: inbound SMS deduplicates by
+        # carrier message id within the retention window, so a sound walk
+        # walks R4, which is no longer marked)
         "R5": "NOT BUILT #619", "R3": "NOT BUILT #493",
         "1.5b": "NOT BUILT #636", "4c": "NOT BUILT #635",
         # (#483, EX1's cure: ~~"5.2": "NOT BUILT #483"~~: an expired
