@@ -1,0 +1,10 @@
+# Issue #841 (attack on #826, round one, R5): index waiting tripwire
+# anchored-appeal rows on spine.intake_overflow by (tenant_id,
+# contested_report_id) via a GENERATED ALWAYS STORED uuid column so
+# _ALARM_WAITS_SQL reads only rows naming the card's reports under spine_app
+# RLS. Additive only: one generated column and one partial index; drops,
+# replaces, widens and grants nothing; adds no ENABLE ALWAYS TRIGGER and no
+# ENABLE ROW LEVEL SECURITY.
+weakenings = []
+always_triggers = 0
+enable_rls = 0
