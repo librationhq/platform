@@ -288,9 +288,9 @@ from packages.spine.notify.correction import (BACK_TO_TRIAGE, DISPATCHED,
                                               correction_holds)
 from packages.spine.notify.restore_reach import open_restore_reach_tasks
 from packages.spine.notify.send import (SEND_UNKNOWN_SECONDS, NotFictional,
-                                        Unsendable, _enclosure,
-                                        check_sendable, mark_ambiguous,
-                                        reconcile_ambiguous,
+                                        Unsendable, _any_fictional_only,
+                                        _enclosure, check_sendable,
+                                        mark_ambiguous, reconcile_ambiguous,
                                         record_unsendable, release_deferred,
                                         resume_send, run_send, wall_clock)
 from packages.spine.proof.export import export_card, read_export, write_export
@@ -933,6 +933,8 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
                            claimant=claimant, adapter=adapter,
                            email_adapter=email_adapter,
                            send_clock=send_clock, budget=budget)
+        except NotFictional:
+            return {"enclosure": "not_fictional"}
         except EpochStale as exc:
             # THE FENCE REFUSED — a freeze, a revocation, a lowered cap, a
             # lost claim. It is a refusal to send, never an ending: the
@@ -963,6 +965,8 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
                                    unsendable=unsendable,
                                    epoch_refused=epoch_refused,
                                    budget=budget)
+    except NotFictional:
+        return {"enclosure": "not_fictional"}
     except Exception as exc:  # noqa: BLE001 — the resume, never the release
         resumed = {"error": f"{type(exc).__name__}: {exc}"}
     try:
@@ -980,6 +984,8 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
                                          adapter=adapter,
                                          email_adapter=email_adapter,
                                          now=send_clock)
+    except NotFictional:
+        return {"enclosure": "not_fictional"}
     except Exception as exc:  # noqa: BLE001 — the reconcile, never the release
         reconciled = {"error": f"{type(exc).__name__}: {exc}"}
     # THE HELD ROWS. `release_deferred` re-verifies the epoch per notice
@@ -989,9 +995,12 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     # In this worker it is also the only door to a CASCADING notice's
     # email leg: `run_send` mints it held behind SMS, and this drives it
     # once due.
-    released = release_deferred(conn, tenant_id=tenant_id, adapter=adapter,
-                                email_adapter=email_adapter,
-                                send_clock=send_clock, budget=budget)
+    try:
+        released = release_deferred(conn, tenant_id=tenant_id, adapter=adapter,
+                                    email_adapter=email_adapter,
+                                    send_clock=send_clock, budget=budget)
+    except NotFictional:
+        return {"enclosure": "not_fictional"}
     # THE RIDE-BACK ASK'S SEND (2026-09-30; plan v3 §1.5c), after the
     # notices and in its own catch: at most `RATIFIED_PER_BEAT` approved
     # asks, each isolated, reported under `ride_back` only when non-zero.
@@ -1075,6 +1084,8 @@ def _resume_stranded(conn, *, tenant_id: str, adapter,
             "ORDER BY n.notice_id",
             (tenant_id, send_clock, SEND_UNKNOWN_SECONDS))
         stranded = [str(n) for (n,) in cur.fetchall()]
+    fictional_only = _any_fictional_only(
+        {"sms": adapter, "email": email_adapter})
     out = {"resumed": 0, "refused": 0}
     for notice_id in stranded:
         # #873: THE RELEASE'S ORDER — the epoch first, then the words. An
@@ -1096,7 +1107,8 @@ def _resume_stranded(conn, *, tenant_id: str, adapter,
             continue
         except Unsendable as refused:
             record_unsendable(conn, tenant_id=tenant_id,
-                              notice_id=notice_id, refused=refused)
+                              notice_id=notice_id, refused=refused,
+                              fictional_only=fictional_only)
             if unsendable is not None:
                 unsendable.setdefault(notice_id, refused.kind)
             out["refused"] += 1

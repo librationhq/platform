@@ -141,7 +141,8 @@ from packages.spine.notify.cascade import plan_channels
 from packages.spine.notify.compose import artifact_hash
 from packages.spine.notify.dispatch import (
     NOTICE_IN_FORCE, NOTICE_OPEN_FOR_HANDOFF, NOTICE_UNEXPIRED, EpochStale,
-    claim_for_send, proceed_to_wire, verify_hold_epoch)
+    NotFictional, _NOT_FICTIONAL, _require_fictional, claim_for_send,
+    proceed_to_wire, verify_hold_epoch)
 from packages.spine.notify.locking import lock_notice_parent
 from packages.spine.notify.provider import SendNotAttempted, opened
 from packages.spine.notify.sms import SendAmbiguous, SendRefused
@@ -298,11 +299,13 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
                     cur, tenant_id=tenant_id, notice_id=notice_id)
                 if parent.card_id != str(card_id):
                     raise ValueError("delivery and locked notice disagree on card")
-            if to == "sending" and fictional_only:
+            if fictional_only and (to == "sending"
+                                   or expect == "outcome_ambiguous"):
                 # #2299: lock spine.tenants FOR SHARE strictly after
                 # lock_notice_parent() (`cards -> notices -> tenants`) so a
                 # concurrent synthetic -> live cutover cannot race a
-                # fictional_only wire into `sending` / wire dispatch.
+                # fictional_only wire into `sending`, wire dispatch, or
+                # ambiguity reconciliation.
                 _require_fictional(cur, tenant_id=tenant_id, lock=True)
             cur.execute(
                 # kept one literal so the tenancy census sees tenant_id in it
@@ -692,50 +695,21 @@ def _turn_is_open(conn, *, tenant_id, notice_id) -> None:
             raise EpochStale(HANDOFF_CLOSED)
 
 
-class NotFictional(ValueError):
-    """A wire that may carry only fictional data, on a campus that is not
-    synthetic (#502). Raised before anything is claimed, moved or sealed."""
-
-
-_NOT_FICTIONAL = (
-    "the wire may carry only fictional data and this campus is not "
-    "synthetic: refusing before anything is claimed, moved or sealed")
-
-
 def _is_fictional_only(seam) -> bool:
-    """True when `seam` declares `fictional_only = True` on its class or
-    instance (#502, #2299). Uses `is True` so test doubles that answer
-    every attribute (such as `MagicMock`) are never misclassified, and
-    checks the class first so an instance attribute cannot weaken a
-    class-level declaration."""
+    """True when `seam` declares `fictional_only = True` anywhere in its
+    class MRO or on the instance (#502, #2299). Inspecting the full MRO
+    prevents a subclass of a fictional-only wire (such as `TwilioShapedSms`)
+    from bypassing the enclosure by overriding `fictional_only = False`;
+    using `is True` prevents `MagicMock` and non-bool truthy attributes from
+    being misclassified."""
     return (seam is not None
-            and (getattr(type(seam), "fictional_only", False) is True
+            and (any(cls.__dict__.get("fictional_only") is True
+                     for cls in type(seam).__mro__)
                  or getattr(seam, "fictional_only", False) is True))
 
 
 def _any_fictional_only(adapters) -> bool:
     return any(_is_fictional_only(seam) for seam in adapters.values())
-
-
-def _require_fictional(cur, *, tenant_id: str, lock: bool = False) -> None:
-    """Refuse with `NotFictional` unless `spine.tenants.synthetic IS TRUE`.
-
-    When `lock=True`, acquires `FOR SHARE` on `spine.tenants` inside the
-    caller's transaction (strictly after `lock_notice_parent()`, keeping the
-    canonical acyclic lock order `cards -> notices -> tenants`). `FOR SHARE`
-    (never `FOR KEY SHARE`, which does not conflict with `UPDATE spine.tenants
-    SET synthetic = false`'s `FOR NO KEY UPDATE` lock) serializes against a
-    concurrent synthetic -> live campus cutover (#2299)."""
-    assert_session_tenant(cur, tenant_id)
-    if lock:
-        cur.execute("SELECT synthetic FROM spine.tenants "
-                    "WHERE tenant_id = %s FOR SHARE", (tenant_id,))
-    else:
-        cur.execute("SELECT synthetic FROM spine.tenants "
-                    "WHERE tenant_id = %s", (tenant_id,))
-    row = cur.fetchone()
-    if row is None or row[0] is not True:
-        raise NotFictional(_NOT_FICTIONAL)
 
 
 def _enclosure(conn, *, tenant_id, adapters) -> None:
@@ -785,9 +759,10 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
     _declared_wires(adapters)
     _enclosure(conn, tenant_id=tenant_id, adapters=adapters)
     claim_for_send(conn, tenant_id=tenant_id, outbox_id=outbox_id,
-                   claimant=claimant, lease_seconds=60)
+                   claimant=claimant, lease_seconds=60,
+                   fictional_only=fictional_only)
     proceed_to_wire(conn, tenant_id=tenant_id, outbox_id=outbox_id,
-                    claimant=claimant)
+                    claimant=claimant, fictional_only=fictional_only)
 
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
@@ -1268,7 +1243,8 @@ def check_sendable(conn, *, tenant_id: str, notice_id: str) -> None:
 
 
 def record_unsendable(conn, *, tenant_id: str, notice_id: str,
-                      refused: Unsendable) -> bool:
+                      refused: Unsendable,
+                      fictional_only: bool = False) -> bool:
     """Write the refusal onto the notice's queued rows, ONCE (#873).
 
     `detail` is the wire's own sentence after `release refused: `, the
@@ -1279,6 +1255,17 @@ def record_unsendable(conn, *, tenant_id: str, notice_id: str,
     refusal (0079), and widening it is the founder's (#873, decision 3).
     Returns whether a row was written."""
     detail = f"release refused: {refused}"
+    if fictional_only:
+        with conn.transaction(), conn.cursor() as cur:
+            lock_notice_parent(cur, tenant_id=tenant_id,
+                               notice_id=str(notice_id))
+            _require_fictional(cur, tenant_id=tenant_id, lock=True)
+            cur.execute(
+                "UPDATE spine.delivery_projections SET detail = %s "
+                "WHERE tenant_id = %s AND notice_id = %s AND state = 'queued' "
+                "AND detail IS DISTINCT FROM %s",
+                (detail, tenant_id, str(notice_id), detail))
+            return cur.rowcount > 0
     with conn.cursor() as cur:
         cur.execute(
             "UPDATE spine.delivery_projections SET detail = %s "
@@ -1735,6 +1722,7 @@ def release_deferred(conn, *, tenant_id: str, adapter,
     """
     send_clock = send_clock or wall_clock()
     adapters = {"sms": adapter, "email": email_adapter}
+    fictional_only = _any_fictional_only(adapters)
     # N2c (door 4457 A2): the seams first, before the scan — an epoch
     # refusal below writes and seals, and a bare seam must not reach it.
     _declared_wires(adapters)
@@ -1788,7 +1776,8 @@ def release_deferred(conn, *, tenant_id: str, adapter,
                                notice_id=str(notice_id))
             except Unsendable as refused:
                 record_unsendable(conn, tenant_id=tenant_id,
-                                  notice_id=str(notice_id), refused=refused)
+                                  notice_id=str(notice_id), refused=refused,
+                                  fictional_only=fictional_only)
                 released.append({"notice_id": str(notice_id),
                                  "words_refused": refused.kind})
                 continue
@@ -1807,6 +1796,13 @@ def release_deferred(conn, *, tenant_id: str, adapter,
             # must not be byte-identical to one merely pending. The
             # sealed word for this fact awaits ratification (Q-34).
             with conn.transaction(), conn.cursor() as cur:
+                if fictional_only:
+                    parent = lock_notice_parent(
+                        cur, tenant_id=tenant_id, notice_id=str(notice_id))
+                    if parent.card_id != str(card_id):
+                        raise ValueError(
+                            "delivery and locked notice disagree on card")
+                    _require_fictional(cur, tenant_id=tenant_id, lock=True)
                 cur.execute(
                     "UPDATE spine.delivery_projections SET detail = %s "
                     "WHERE tenant_id = %s AND notice_id = %s "
@@ -2553,6 +2549,8 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
     retry_cutoff = now.astimezone(timezone.utc) - RECONCILIATION_WINDOW
     seams = {"sms": adapter, "email": email_adapter}
     wires = _declared_wires(seams)
+    fictional_only = _any_fictional_only(seams)
+    _enclosure(conn, tenant_id=tenant_id, adapters=seams)
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
@@ -2567,6 +2565,8 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
     counts = dict.fromkeys(("reconciled", "resent", "waiting", "exhausted",
                             "raced", "ended", "refused", "refused_other"), 0)
     for delivery_id, card_id, notice_id, channel, since, attempts in rows:
+        if fictional_only:
+            _enclosure(conn, tenant_id=tenant_id, adapters=seams)
         lookup = getattr(seams.get(channel), "lookup", None)
         try:
             ref = lookup(client_ref=str(delivery_id)) if lookup else None
@@ -2589,7 +2589,8 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
                       to=_ACCEPT_STATE[channel], provider_ref=ref,
                       detail="reconciled: the provider's message list holds "
                              "this send", wire=wires[channel], channel=channel,
-                      send_clock=now, notice_id=str(notice_id))
+                      send_clock=now, notice_id=str(notice_id),
+                      fictional_only=fictional_only)
                 counts["reconciled"] += 1
             elif since > retry_cutoff:
                 counts["waiting"] += 1
@@ -2602,7 +2603,8 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
                     conn, tenant_id=tenant_id, card_id=str(card_id),
                     notice_id=str(notice_id), delivery_id=delivery_id,
                     channel=channel, read_attempts=attempts,
-                    read_since=since, send_clock=now)] += 1
+                    read_since=since, send_clock=now,
+                    fictional_only=fictional_only)] += 1
         except EpochStale:
             counts["raced"] += 1
         except (CheckViolation, RaiseException) as exc:
@@ -2656,7 +2658,7 @@ _RESEND_GUARDS = ("delivery_resend_is_live", "delivery_resend_is_once")
 
 def _resend_on_ambiguity(conn, *, tenant_id, card_id, notice_id, delivery_id,
                          channel, read_attempts, read_since,
-                         send_clock) -> str:
+                         send_clock, fictional_only: bool = False) -> str:
     """`outcome_ambiguous → queued` and BOTH its seals in ONE transaction
     (§5.7's atomicity law): the state move every move seals, staged here,
     and the ratified word for why this one happened,
@@ -2686,6 +2688,10 @@ def _resend_on_ambiguity(conn, *, tenant_id, card_id, notice_id, delivery_id,
                     "spine.notices n WHERE n.tenant_id = %s "
                     "AND n.notice_id = %s FOR SHARE", (tenant_id, notice_id))
         notice = cur.fetchone()
+        if fictional_only:
+            # #2299: lock `notices FOR SHARE -> tenants FOR SHARE` so a
+            # concurrent cutover refuses before requeueing under a fake wire.
+            _require_fictional(cur, tenant_id=tenant_id, lock=True)
         if notice is None or notice[0] not in ("dispatching",
                                                "notice_active"):
             return "ended"

@@ -50,19 +50,31 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 from psycopg.pq import TransactionStatus  # noqa: E402
 
+from packages.spine import worker as worker_mod  # noqa: E402
+from packages.spine.notify import dispatch as dispatch_mod  # noqa: E402
 from packages.spine.notify import send as send_mod  # noqa: E402
 from packages.spine.notify.compose import artifact_hash, record_approval  # noqa: E402
+from packages.spine.notify.dispatch import (  # noqa: E402
+    EpochStale,
+    claim_for_send,
+    proceed_to_wire,
+)
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.provider import SendNotAttempted  # noqa: E402
 from packages.spine.notify.send import (  # noqa: E402
     NOT_ATTEMPTED_BOUND,
+    RECONCILIATION_WINDOW,
+    LegacySeal,
     NotFictional,
     _drive_queued,
     _move,
+    reconcile_ambiguous,
+    record_unsendable,
     release_deferred,
     resume_send,
     run_send,
 )
+from packages.spine.notify.twilio_shape import TwilioShapedSms  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 
 T = db_util.TENANT
@@ -204,15 +216,44 @@ class _RealOnePhaseAdapter:
         return f"LIVE-{client_ref[:8]}"
 
 
+class _FictionalLookupAdapter:
+    wire = "fake"
+    fictional_only = True
+
+    def __init__(self, *, lookup_result=None, on_lookup=None):
+        self.lookup_result = lookup_result
+        self.on_lookup = on_lookup
+        self.lookup_calls: list[str] = []
+
+    def lookup(self, *, client_ref):
+        self.lookup_calls.append(client_ref)
+        if self.on_lookup is not None:
+            self.on_lookup(client_ref)
+        return self.lookup_result
+
+    def send(self, *, endpoint, body, client_ref):
+        return f"SM-{client_ref[:8]}"
+
+
 class _SendLockStore:
     """In-memory connection/cursor double recording transaction boundaries,
     `spine.cards` / `spine.notices` / `spine.tenants` lock order, SQL, and writes."""
 
     def __init__(self, *, synthetic: bool = True, notice_state: str = "dispatching",
                  deliveries: list[dict] | None = None, on_tenant_lock=None,
-                 on_notice_lock=None):
+                 on_notice_lock=None, outbox_state: str = "pending",
+                 outbox_claimant: str | None = None,
+                 outbox_epoch: dict | None = None):
         self.synthetic = synthetic
         self.notice_state = notice_state
+        self.outbox_state = outbox_state
+        self.outbox_claimant = outbox_claimant
+        self.outbox_epoch = outbox_epoch or {
+            "approval": {"approval_id": APPROVAL, "live_tokens": [], "signed_snapshot_id": SNAPSHOT},
+            "freeze_state": {"global": False, "tenant": False},
+            "policy_cap": {"cap": 1000},
+            "graph_release": RELEASE,
+        }
         self.on_tenant_lock = on_tenant_lock
         self.on_notice_lock = on_notice_lock
         self.artifact, self.rendering_hash = _signed_artifact()
@@ -237,6 +278,7 @@ class _SendLockStore:
         self.writes: list[str] = []
         self.rows: list[tuple] = []
         self.rowcount = 0
+        self.autocommit = True
         self.info = SimpleNamespace(transaction_status=TransactionStatus.IDLE)
         self._tx_snapshot: dict | None = None
 
@@ -251,6 +293,8 @@ class _SendLockStore:
         self.info.transaction_status = TransactionStatus.INTRANS
         self._tx_snapshot = {
             "notice_state": self.notice_state,
+            "outbox_state": self.outbox_state,
+            "outbox_claimant": self.outbox_claimant,
             "deliveries": {k: dict(v) for k, v in self.deliveries.items()},
             "writes_len": len(self.writes),
         }
@@ -260,6 +304,8 @@ class _SendLockStore:
         except BaseException:
             # Mirror PostgreSQL transaction rollback cleanly.
             self.notice_state = self._tx_snapshot["notice_state"]
+            self.outbox_state = self._tx_snapshot["outbox_state"]
+            self.outbox_claimant = self._tx_snapshot["outbox_claimant"]
             self.deliveries = self._tx_snapshot["deliveries"]
             del self.writes[self._tx_snapshot["writes_len"]:]
             self.order.append("rollback")
@@ -278,6 +324,8 @@ class _SendLockStore:
 
         if sql == "SELECT spine.current_tenant()":
             self.rows = [(T,)]
+        elif sql == "SHOW transaction_isolation":
+            self.rows = [("read committed",)]
         elif sql.startswith("SELECT synthetic FROM spine.tenants"):
             assert "FOR KEY SHARE" not in sql, (
                 "FOR KEY SHARE does not conflict with UPDATE spine.tenants SET "
@@ -325,10 +373,57 @@ class _SendLockStore:
                 self.writes.append(f"delivery:{did}:{expect}->{to}")
                 self.order.append(f"write delivery:{to}")
         elif sql.startswith("UPDATE spine.delivery_projections SET detail = %s"):
-            assert in_tx
             self.writes.append(f"delivery_detail:{args[2]}")
             self.order.append("write detail")
             self.rowcount = 1
+        elif sql.startswith("UPDATE spine.delivery_projections SET state = 'queued'"):
+            assert in_tx
+            did = str(args[3])
+            row = self.deliveries.get(did)
+            if row is not None and row["state"] == "outcome_ambiguous":
+                row["state"] = "queued"
+                self.writes.append(f"delivery:{did}:outcome_ambiguous->queued")
+                self.order.append("write delivery:queued")
+                self.rowcount = 1
+        elif sql.startswith("SELECT n.state,") and sql.endswith("FOR SHARE"):
+            assert in_tx
+            self.order.append("notice share lock")
+            self.rows = [(self.notice_state, True)]
+        elif sql.startswith("SELECT d.delivery_id, n.card_id, d.notice_id, d.channel"):
+            self.rows = [
+                (
+                    d["delivery_id"],
+                    CARD,
+                    d["notice_id"],
+                    d["channel"],
+                    d["due_since"],
+                    d.get("attempt_count", 1),
+                )
+                for d in self.deliveries.values()
+                if d["state"] == "outcome_ambiguous"
+            ]
+        elif sql.startswith("SELECT payload_ref, claimed_epoch, state, claimant FROM spine.outbox"):
+            self.rows = [({"notice_id": NOTICE}, self.outbox_epoch, self.outbox_state, self.outbox_claimant)]
+        elif sql.startswith("UPDATE spine.outbox SET state = 'claimed'"):
+            if self.outbox_state == "pending":
+                self.outbox_state = "claimed"
+                self.outbox_claimant = args[0]
+                self.writes.append("outbox:pending->claimed")
+                self.order.append("write outbox:claimed")
+                self.rowcount = 1
+        elif sql.startswith("UPDATE spine.outbox o SET state = 'executed'"):
+            if self.outbox_state == "claimed" and self.outbox_claimant == args["c"]:
+                self.outbox_state = "executed"
+                self.writes.append("outbox:claimed->executed")
+                self.order.append("write outbox:executed")
+                self.rowcount = 1
+        elif sql.startswith("UPDATE spine.outbox SET state = 'pending'"):
+            if self.outbox_state == "claimed" and self.outbox_claimant == args[2]:
+                self.outbox_state = "pending"
+                self.outbox_claimant = None
+                self.writes.append("outbox:claimed->pending")
+                self.order.append("release outbox:pending")
+                self.rowcount = 1
         elif sql.startswith("INSERT INTO spine.event_staging"):
             assert in_tx
             self.writes.append(f"event:{args[2]}")
@@ -785,11 +880,316 @@ class NotifySendSyntheticToctouContract(unittest.TestCase):
             wire = "live_sms"
             fictional_only = False
 
+        class SubclassBypass(ClassFictional):
+            fictional_only = False  # [P2]: MRO check must block subclass override
+
+        class TwilioSubclassBypass(TwilioShapedSms):
+            fictional_only = False
+
         self.assertTrue(send_mod._any_fictional_only({"sms": ClassFictional()}))
         self.assertTrue(send_mod._any_fictional_only({"sms": ShadowedAttempt()}))
+        self.assertTrue(send_mod._any_fictional_only({"sms": SubclassBypass()}))
+        self.assertTrue(send_mod._any_fictional_only(
+            {"sms": object.__new__(TwilioSubclassBypass)}
+        ))
         self.assertTrue(send_mod._any_fictional_only({"email": InstanceFictional()}))
         self.assertFalse(send_mod._any_fictional_only({"sms": RealWire(), "email": None}))
         self.assertFalse(send_mod._any_fictional_only({"sms": MagicMock()}))
+
+    def test_claim_for_send_and_proceed_to_wire_lock_tenant_for_share_and_release_to_pending_on_cutover(self):
+        def flip_off(s):
+            s.synthetic = False
+
+        # 1. claim_for_send(fictional_only=True) locks spine.tenants FOR SHARE inside tx and rolls back to pending.
+        store_claim = _SendLockStore(
+            synthetic=True, notice_state="approved", outbox_state="pending",
+            on_tenant_lock=flip_off,
+        )
+        with patch.object(dispatch_mod, "current_epoch", return_value=store_claim.outbox_epoch):
+            with self.assertRaises(NotFictional):
+                claim_for_send(
+                    store_claim, tenant_id=T, outbox_id=OUTBOX, claimant="w-p0-1",
+                    lease_seconds=60, fictional_only=True,
+                )
+        self.assertEqual(store_claim.outbox_state, "pending")
+        self.assertIsNone(store_claim.outbox_claimant)
+        self.assertEqual(store_claim.writes, [])
+        self.assertEqual(
+            store_claim.locked_tenant_reads,
+            ["SELECT synthetic FROM spine.tenants WHERE tenant_id = %s FOR SHARE"],
+        )
+        self.assertEqual(store_claim.order[-4:], ["begin", "write outbox:claimed", "tenant lock", "rollback"])
+
+        # 2. proceed_to_wire(fictional_only=True) rolls back 'executed', durably releases 'claimed' -> 'pending'.
+        store_proc = _SendLockStore(
+            synthetic=True, notice_state="approved", outbox_state="claimed",
+            outbox_claimant="w-p0-1", on_tenant_lock=flip_off,
+        )
+        with patch.object(dispatch_mod, "current_epoch", return_value=store_proc.outbox_epoch):
+            with self.assertRaises(NotFictional):
+                proceed_to_wire(
+                    store_proc, tenant_id=T, outbox_id=OUTBOX, claimant="w-p0-1",
+                    fictional_only=True,
+                )
+        self.assertEqual(store_proc.outbox_state, "pending")
+        self.assertIsNone(store_proc.outbox_claimant)
+        self.assertEqual(store_proc.writes, ["outbox:claimed->pending"])
+        self.assertEqual(
+            store_proc.locked_tenant_reads,
+            ["SELECT synthetic FROM spine.tenants WHERE tenant_id = %s FOR SHARE"],
+        )
+        self.assertEqual(
+            store_proc.order[-5:],
+            ["begin", "write outbox:executed", "tenant lock", "rollback", "release outbox:pending"],
+        )
+
+        # 3. run_send() forwards fictional_only=True into both claim_for_send and proceed_to_wire.
+        seen_kwargs: list[tuple[str, bool]] = []
+
+        def fake_claim(*_a, **kw):
+            seen_kwargs.append(("claim", kw.get("fictional_only")))
+            return {}
+
+        def fake_proceed(*_a, **kw):
+            seen_kwargs.append(("proceed", kw.get("fictional_only")))
+            raise NotFictional("stopped in proceed")
+
+        store_fwd = _SendLockStore(synthetic=True, notice_state="approved")
+        with (patch.object(send_mod, "claim_for_send", side_effect=fake_claim),
+              patch.object(send_mod, "proceed_to_wire", side_effect=fake_proceed)):
+            with self.assertRaises(NotFictional):
+                run_send(
+                    store_fwd, tenant_id=T, outbox_id=OUTBOX, claimant="w-p0-1",
+                    adapter=_FictionalTwoPhaseAdapter(), send_clock=FIXED_NOW,
+                )
+        self.assertEqual(seen_kwargs, [("claim", True), ("proceed", True)])
+
+    def test_reconcile_ambiguous_and_resend_on_ambiguity_lock_tenant_for_share_on_cutover(self):
+        amb_row = {
+            "delivery_id": DELIV_1,
+            "notice_id": NOTICE,
+            "recipient_ref": "m-2299-1",
+            "channel": "sms",
+            "endpoint": PHONE_1,
+            "page_token": TOKEN_1,
+            "state": "outcome_ambiguous",
+            "due_since": FIXED_NOW - RECONCILIATION_WINDOW - timedelta(minutes=1),
+            "attempt_count": 1,
+        }
+
+        # Subcase A: non-synthetic campus refuses BEFORE lookup() is ever called.
+        store_non = _SendLockStore(synthetic=False, deliveries=[amb_row])
+        adapter_non = _FictionalLookupAdapter(lookup_result="SM-found")
+        with self.assertRaises(NotFictional):
+            reconcile_ambiguous(store_non, tenant_id=T, adapter=adapter_non, now=FIXED_NOW)
+        self.assertEqual(adapter_non.lookup_calls, [])
+        self.assertEqual(store_non.writes, [])
+
+        # Subcase B: lookup returns ref, cutover flips before _move(..., expect='outcome_ambiguous').
+        def flip_off(s):
+            s.synthetic = False
+
+        store_rec = _SendLockStore(synthetic=True, deliveries=[amb_row], on_tenant_lock=flip_off)
+        adapter_rec = _FictionalLookupAdapter(lookup_result="SM-found")
+        with self.assertRaises(NotFictional):
+            reconcile_ambiguous(store_rec, tenant_id=T, adapter=adapter_rec, now=FIXED_NOW)
+        self.assertEqual(store_rec.deliveries[DELIV_1]["state"], "outcome_ambiguous")
+        self.assertEqual(store_rec.writes, [])
+        self.assertEqual(
+            store_rec.locked_tenant_reads,
+            ["SELECT synthetic FROM spine.tenants WHERE tenant_id = %s FOR SHARE"],
+        )
+        self.assertEqual(
+            store_rec.order[-5:],
+            ["begin", "card lock", "notice lock", "tenant lock", "rollback"],
+        )
+
+        # Subcase C: no lookup ref past window -> _resend_on_ambiguity locks notices FOR SHARE -> tenants FOR SHARE.
+        store_res = _SendLockStore(synthetic=True, deliveries=[amb_row], on_tenant_lock=flip_off)
+        adapter_res = _FictionalLookupAdapter(lookup_result=None)
+        with self.assertRaises(NotFictional):
+            reconcile_ambiguous(store_res, tenant_id=T, adapter=adapter_res, now=FIXED_NOW)
+        self.assertEqual(store_res.deliveries[DELIV_1]["state"], "outcome_ambiguous")
+        self.assertEqual(store_res.writes, [])
+        self.assertEqual(
+            store_res.locked_tenant_reads,
+            ["SELECT synthetic FROM spine.tenants WHERE tenant_id = %s FOR SHARE"],
+        )
+        self.assertEqual(
+            store_res.order[-4:],
+            ["begin", "notice share lock", "tenant lock", "rollback"],
+        )
+
+    def test_release_deferred_refusal_paths_and_record_unsendable_lock_tenant_for_share_on_cutover(self):
+        def flip_off(s):
+            s.synthetic = False
+
+        # Subcase A: release_deferred EpochStale arm locks cards -> notices -> tenants FOR SHARE before writing/sealing.
+        store_ep = _SendLockStore(
+            synthetic=True, notice_state="notice_active",
+            deliveries=self._two_queued_deliveries()[:1], on_tenant_lock=flip_off,
+        )
+        with patch.object(send_mod, "verify_hold_epoch", side_effect=EpochStale("frozen")):
+            with self.assertRaises(NotFictional):
+                release_deferred(
+                    store_ep, tenant_id=T, adapter=_FictionalTwoPhaseAdapter(),
+                    send_clock=FIXED_NOW,
+                )
+        self.assertEqual(store_ep.writes, [], "cutover refusal must not write release refused detail or seal")
+        self.assertEqual(
+            store_ep.locked_tenant_reads,
+            ["SELECT synthetic FROM spine.tenants WHERE tenant_id = %s FOR SHARE"],
+        )
+        self.assertEqual(
+            store_ep.order[-5:],
+            ["begin", "card lock", "notice lock", "tenant lock", "rollback"],
+        )
+
+        # Subcase B: release_deferred Unsendable arm -> record_unsendable(fictional_only=True) locks FOR SHARE.
+        store_uns = _SendLockStore(
+            synthetic=True, notice_state="notice_active",
+            deliveries=self._two_queued_deliveries()[:1], on_tenant_lock=flip_off,
+        )
+        with (patch.object(send_mod, "verify_hold_epoch"),
+              patch.object(send_mod, "check_sendable", side_effect=LegacySeal("no signed words"))):
+            with self.assertRaises(NotFictional):
+                release_deferred(
+                    store_uns, tenant_id=T, adapter=_FictionalTwoPhaseAdapter(),
+                    send_clock=FIXED_NOW,
+                )
+        self.assertEqual(store_uns.writes, [], "cutover refusal must not write unsendable detail")
+        self.assertEqual(
+            store_uns.locked_tenant_reads,
+            ["SELECT synthetic FROM spine.tenants WHERE tenant_id = %s FOR SHARE"],
+        )
+        self.assertEqual(
+            store_uns.order[-5:],
+            ["begin", "card lock", "notice lock", "tenant lock", "rollback"],
+        )
+
+        # Direct record_unsendable(fictional_only=True) enforces the same lock.
+        store_dir = _SendLockStore(synthetic=True, on_tenant_lock=flip_off)
+        with self.assertRaises(NotFictional):
+            record_unsendable(
+                store_dir, tenant_id=T, notice_id=NOTICE,
+                refused=LegacySeal("legacy"), fictional_only=True,
+            )
+        self.assertEqual(store_dir.writes, [])
+
+    def test_worker_dispatch_aborts_on_not_fictional_without_swallowing_or_continuing(self):
+        wire = _FictionalTwoPhaseAdapter()
+
+        # Subcase A: NotFictional during run_send item #1 aborts beat before item #2 or later phases.
+        store_a = _SendLockStore(synthetic=True)
+        run_calls: list[str] = []
+
+        def fake_run_send(_conn, *, outbox_id, **_kw):
+            run_calls.append(outbox_id)
+            raise NotFictional("cutover mid-run_send")
+
+        with (patch.object(worker_mod, "_enclosure"),
+              patch.object(worker_mod, "_arm_approved", return_value=0),
+              patch.object(worker_mod, "_pending_items", return_value=[OUTBOX, "ob-2"]),
+              patch.object(worker_mod, "run_send", side_effect=fake_run_send),
+              patch.object(worker_mod, "_resume_stranded") as m_res,
+              patch.object(worker_mod, "mark_ambiguous") as m_amb,
+              patch.object(worker_mod, "reconcile_ambiguous") as m_rec,
+              patch.object(worker_mod, "release_deferred") as m_rel,
+              patch.object(worker_mod.ride_back, "send_due") as m_rb):
+            out = worker_mod._dispatch(
+                store_a, tenant_id=T, adapter=wire, claimant="w-p1-2", send_clock=FIXED_NOW,
+            )
+        self.assertEqual(out, {"enclosure": "not_fictional"})
+        self.assertEqual(run_calls, [OUTBOX])
+        for m in (m_res, m_amb, m_rec, m_rel, m_rb):
+            m.assert_not_called()
+
+        # Subcase B: NotFictional during _resume_stranded aborts immediately.
+        with (patch.object(worker_mod, "_enclosure"),
+              patch.object(worker_mod, "_arm_approved", return_value=0),
+              patch.object(worker_mod, "_pending_items", return_value=[]),
+              patch.object(worker_mod, "_resume_stranded", side_effect=NotFictional("cutover")),
+              patch.object(worker_mod, "mark_ambiguous") as m_amb,
+              patch.object(worker_mod, "reconcile_ambiguous") as m_rec,
+              patch.object(worker_mod, "release_deferred") as m_rel,
+              patch.object(worker_mod.ride_back, "send_due") as m_rb):
+            out_b = worker_mod._dispatch(
+                store_a, tenant_id=T, adapter=wire, claimant="w-p1-2", send_clock=FIXED_NOW,
+            )
+        self.assertEqual(out_b, {"enclosure": "not_fictional"})
+        for m in (m_amb, m_rec, m_rel, m_rb):
+            m.assert_not_called()
+
+        # Subcase C: NotFictional during reconcile_ambiguous aborts immediately.
+        with (patch.object(worker_mod, "_enclosure"),
+              patch.object(worker_mod, "_arm_approved", return_value=0),
+              patch.object(worker_mod, "_pending_items", return_value=[]),
+              patch.object(worker_mod, "_resume_stranded", return_value={}),
+              patch.object(worker_mod, "mark_ambiguous", return_value=0),
+              patch.object(worker_mod, "reconcile_ambiguous", side_effect=NotFictional("cutover")),
+              patch.object(worker_mod, "release_deferred") as m_rel,
+              patch.object(worker_mod.ride_back, "send_due") as m_rb):
+            out_c = worker_mod._dispatch(
+                store_a, tenant_id=T, adapter=wire, claimant="w-p1-2", send_clock=FIXED_NOW,
+            )
+        self.assertEqual(out_c, {"enclosure": "not_fictional"})
+        for m in (m_rel, m_rb):
+            m.assert_not_called()
+
+        # Subcase D: NotFictional during release_deferred aborts immediately.
+        with (patch.object(worker_mod, "_enclosure"),
+              patch.object(worker_mod, "_arm_approved", return_value=0),
+              patch.object(worker_mod, "_pending_items", return_value=[]),
+              patch.object(worker_mod, "_resume_stranded", return_value={}),
+              patch.object(worker_mod, "mark_ambiguous", return_value=0),
+              patch.object(worker_mod, "reconcile_ambiguous", return_value={}),
+              patch.object(worker_mod, "release_deferred", side_effect=NotFictional("cutover")),
+              patch.object(worker_mod.ride_back, "send_due") as m_rb):
+            out_d = worker_mod._dispatch(
+                store_a, tenant_id=T, adapter=wire, claimant="w-p1-2", send_clock=FIXED_NOW,
+            )
+        self.assertEqual(out_d, {"enclosure": "not_fictional"})
+        m_rb.assert_not_called()
+
+        # Subcase E: _resume_stranded passes fictional_only=True into record_unsendable().
+        def flip_off(s):
+            s.synthetic = False
+
+        store_e = _SendLockStore(synthetic=True, on_tenant_lock=flip_off)
+
+        class _StrandedCursor:
+            def __init__(self, inner):
+                self._inner = inner
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def execute(self, sql, args=()):
+                if sql.startswith("SELECT n.notice_id FROM spine.notices n"):
+                    self._rows = [(NOTICE,)]
+                else:
+                    self._inner.execute(sql, args)
+                    self._rows = self._inner.rows
+
+            def fetchall(self):
+                return list(self._rows)
+
+            def fetchone(self):
+                return self._rows[0] if self._rows else None
+
+        orig_cursor = store_e.cursor
+        store_e.cursor = lambda: _StrandedCursor(store_e)
+        with (patch.object(worker_mod, "verify_hold_epoch"),
+              patch.object(worker_mod, "check_sendable", side_effect=LegacySeal("legacy"))):
+            with self.assertRaises(NotFictional):
+                worker_mod._resume_stranded(
+                    store_e, tenant_id=T, adapter=wire, send_clock=FIXED_NOW,
+                )
+        store_e.cursor = orig_cursor
+        self.assertEqual(store_e.writes, [])
 
 
 class NotifySendSyntheticToctouLivePG(unittest.TestCase):
@@ -820,7 +1220,8 @@ class NotifySendSyntheticToctouLivePG(unittest.TestCase):
                 "VALUES (%s, %s, %s, '{\"source\":\"synthetic fixture\",\"ingestion_run\":\"n2299\"}')",
                 (T, RELEASE, cls.ontology),
             )
-            for sfx in ("mint", "fan", "res", "rel", "dead", "ctrl_live", "ctrl_syn"):
+            for sfx in ("mint", "proc", "fan", "res", "rel", "rel_ep", "rec_lk",
+                        "rec_rs", "wdisp1", "wdisp2", "dead", "ctrl_live", "ctrl_syn"):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, ontology_release, "
                     "node_id, node_type, label, epistemic_class, provenance) "
@@ -950,6 +1351,12 @@ class NotifySendSyntheticToctouLivePG(unittest.TestCase):
                 T, notice,
             )
             self.assertEqual(nstate, "approved")
+            [(ostate, oclaimant)] = self._q(
+                "SELECT state, claimant FROM spine.outbox WHERE tenant_id = %s AND outbox_id = %s",
+                T, outbox,
+            )
+            self.assertEqual((ostate, oclaimant), ("pending", None),
+                             "outbox row must remain pending, never stranded claimed/executed")
             [(dcount,)] = self._q(
                 "SELECT count(*) FROM spine.delivery_projections "
                 "WHERE tenant_id = %s AND notice_id = %s",
@@ -1104,7 +1511,7 @@ class NotifySendSyntheticToctouLivePG(unittest.TestCase):
                 "(tenant_id, notice_id, recipient_ref, channel, endpoint, state, "
                 "deferred_until, created_at, updated_at) "
                 "VALUES (%s, %s, %s, 'sms', %s, 'queued', %s, %s, %s)",
-                (T, notice, refs[0], phones[0], FIXED_NOW - timedelta(minutes=1),
+                (T, notice, refs[0], phones[0], FIXED_NOW - timedelta(minutes=5),
                  FIXED_NOW - timedelta(hours=1), FIXED_NOW - timedelta(hours=1)),
             )
         app_conn = self._app_conn()
@@ -1247,6 +1654,268 @@ class NotifySendSyntheticToctouLivePG(unittest.TestCase):
             )
             self.assertEqual(s2, "dispatched")
         finally:
+            app_conn.close()
+            self._set_synthetic(True)
+
+    def test_live_proceed_to_wire_releases_claimed_outbox_to_pending_on_cutover_under_spine_app(self):
+        self.addCleanup(self._set_synthetic, True)
+        self._set_synthetic(True)
+        _card, notice, outbox, refs, phones = self._authorized_notice("proc", people=1, phone_base=75)
+        app_conn = self._app_conn()
+        cutover = psycopg.connect(db_util.DSN, autocommit=False)
+        result: dict = {}
+        try:
+            claim_for_send(
+                app_conn, tenant_id=T, outbox_id=outbox, claimant="w-2299-proc",
+                lease_seconds=60, fictional_only=True,
+            )
+            with cutover.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T,))
+                cur.execute("UPDATE spine.tenants SET synthetic = false WHERE tenant_id = %s", (T,))
+
+            def run_proceed():
+                try:
+                    result["value"] = proceed_to_wire(
+                        app_conn, tenant_id=T, outbox_id=outbox, claimant="w-2299-proc",
+                        fictional_only=True,
+                    )
+                except BaseException as exc:  # noqa: BLE001
+                    result["error"] = exc
+
+            t = threading.Thread(target=run_proceed)
+            t.start()
+            waited = self._wait_for_lock(t, app_conn.info.backend_pid)
+            cutover.commit()
+            t.join(15)
+
+            self.assertTrue(waited, "proceed_to_wire did not block on spine.tenants FOR SHARE")
+            self.assertIsInstance(result.get("error"), NotFictional, result)
+            [(ostate, oclaimant)] = self._q(
+                "SELECT state, claimant FROM spine.outbox WHERE tenant_id = %s AND outbox_id = %s",
+                T, outbox,
+            )
+            self.assertEqual((ostate, oclaimant), ("pending", None),
+                             "proceed_to_wire must roll back executed and durably release to pending")
+
+            # Live wire can now dispatch the exact same pending outbox item on the live campus.
+            live_wire = _RealOnePhaseAdapter()
+            out_live = run_send(
+                app_conn, tenant_id=T, outbox_id=outbox, claimant="w-2299-proc-live",
+                adapter=live_wire, send_clock=FIXED_NOW,
+            )
+            self.assertEqual(out_live["accepted"], 1, out_live)
+            self.assertEqual([ep for ep, _ in live_wire.sent], [phones[0]])
+            [(dstate,)] = self._q(
+                "SELECT state FROM spine.delivery_projections "
+                "WHERE tenant_id = %s AND notice_id = %s AND recipient_ref = %s",
+                T, notice, refs[0],
+            )
+            self.assertEqual(dstate, "dispatched")
+        finally:
+            cutover.close()
+            app_conn.close()
+            self._set_synthetic(True)
+
+    def test_live_reconcile_ambiguous_serializes_against_cutover_under_spine_app(self):
+        self.addCleanup(self._set_synthetic, True)
+        self._set_synthetic(True)
+        for idx, (sfx, lookup_result, phone_base) in enumerate(
+            (("rec_lk", "SM-reconciled-1", 78), ("rec_rs", None, 79))
+        ):
+            with self.subTest(sfx=sfx):
+                self._set_synthetic(True)
+                card, notice, _outbox, refs, phones = self._authorized_notice(
+                    sfx, people=1, phone_base=phone_base,
+                )
+                # Ensure each subtest's own row sorts first by `d.updated_at`.
+                old_ts = FIXED_NOW - RECONCILIATION_WINDOW - timedelta(minutes=2 + idx)
+                with self.conn.cursor() as cur:
+                    cur.execute(
+                        "UPDATE spine.notices SET state = 'dispatching', "
+                        "expiry = now() + interval '7 days' WHERE tenant_id = %s AND notice_id = %s",
+                        (T, notice),
+                    )
+                    cur.execute(
+                        "UPDATE spine.notices SET state = 'notice_active' "
+                        "WHERE tenant_id = %s AND notice_id = %s",
+                        (T, notice),
+                    )
+                    cur.execute(
+                        "INSERT INTO spine.delivery_projections "
+                        "(tenant_id, notice_id, recipient_ref, channel, endpoint, state, "
+                        "attempt_count, created_at, updated_at) "
+                        "VALUES (%s, %s, %s, 'sms', %s, 'outcome_ambiguous', 1, %s, %s)",
+                        (T, notice, refs[0], phones[0], old_ts, old_ts),
+                    )
+                app_conn = self._app_conn()
+                cutover = psycopg.connect(db_util.DSN, autocommit=False)
+                adapter = _FictionalLookupAdapter(lookup_result=lookup_result)
+                result: dict = {}
+                try:
+                    with cutover.cursor() as cur:
+                        cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T,))
+                        cur.execute("UPDATE spine.tenants SET synthetic = false WHERE tenant_id = %s",
+                                    (T,))
+
+                    def run_reconcile():
+                        try:
+                            result["value"] = reconcile_ambiguous(
+                                app_conn, tenant_id=T, adapter=adapter, now=FIXED_NOW,
+                            )
+                        except BaseException as exc:  # noqa: BLE001
+                            result["error"] = exc
+
+                    t = threading.Thread(target=run_reconcile)
+                    t.start()
+                    waited = self._wait_for_lock(t, app_conn.info.backend_pid)
+                    cutover.commit()
+                    t.join(15)
+
+                    self.assertTrue(waited, f"reconcile_ambiguous({sfx}) did not block on FOR SHARE")
+                    self.assertIsInstance(result.get("error"), NotFictional, result)
+                    [(dstate,)] = self._q(
+                        "SELECT state FROM spine.delivery_projections "
+                        "WHERE tenant_id = %s AND notice_id = %s",
+                        T, notice,
+                    )
+                    self.assertEqual(dstate, "outcome_ambiguous")
+                    [(seals,)] = self._q(
+                        "SELECT count(*) FROM spine.event_staging "
+                        "WHERE tenant_id = %s AND card_id = %s "
+                        "AND literal IN ('delivery.state_changed', 'delivery.resent_on_ambiguity')",
+                        T, card,
+                    )
+                    self.assertEqual(seals, 0)
+                finally:
+                    cutover.close()
+                    app_conn.close()
+                    self._set_synthetic(True)
+
+    def test_live_release_deferred_epoch_refusal_serializes_against_cutover_under_spine_app(self):
+        self.addCleanup(self._set_synthetic, True)
+        self._set_synthetic(True)
+        card, notice, _outbox, refs, phones = self._authorized_notice("rel_ep", people=1, phone_base=82)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.freeze_actor', 'test-2299', false), "
+                        "set_config('app.freeze_reason', 'test epoch refusal cutover race', false)")
+            cur.execute(
+                "UPDATE spine.notices SET state = 'dispatching', "
+                "expiry = now() + interval '7 days' WHERE tenant_id = %s AND notice_id = %s",
+                (T, notice),
+            )
+            cur.execute(
+                "UPDATE spine.notices SET state = 'notice_active' "
+                "WHERE tenant_id = %s AND notice_id = %s",
+                (T, notice),
+            )
+            cur.execute(
+                "INSERT INTO spine.delivery_projections "
+                "(tenant_id, notice_id, recipient_ref, channel, endpoint, state, "
+                "deferred_until, created_at, updated_at) "
+                "VALUES (%s, %s, %s, 'sms', %s, 'queued', %s, %s, %s)",
+                (T, notice, refs[0], phones[0], FIXED_NOW - timedelta(minutes=5),
+                 FIXED_NOW - timedelta(hours=1), FIXED_NOW - timedelta(hours=1)),
+            )
+            cur.execute("UPDATE spine.tenant_send_freeze SET frozen = true, "
+                        "reason = 'test-2299' WHERE tenant_id = %s AND NOT frozen", (T,))
+            if cur.rowcount == 0:
+                cur.execute(
+                    "INSERT INTO spine.tenant_send_freeze (tenant_id, frozen, reason) "
+                    "VALUES (%s, true, 'test-2299') ON CONFLICT (tenant_id) DO NOTHING", (T,),
+                )
+        app_conn = self._app_conn()
+        cutover = psycopg.connect(db_util.DSN, autocommit=False)
+        wire = _FictionalTwoPhaseAdapter()
+        result: dict = {}
+        try:
+            with cutover.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T,))
+                cur.execute("UPDATE spine.tenants SET synthetic = false WHERE tenant_id = %s", (T,))
+
+            def run_rel():
+                try:
+                    result["value"] = release_deferred(
+                        app_conn, tenant_id=T, adapter=wire, send_clock=FIXED_NOW,
+                    )
+                except BaseException as exc:  # noqa: BLE001
+                    result["error"] = exc
+
+            t = threading.Thread(target=run_rel)
+            t.start()
+            waited = self._wait_for_lock(t, app_conn.info.backend_pid)
+            cutover.commit()
+            t.join(15)
+
+            self.assertTrue(waited, "release_deferred EpochStale arm did not block on FOR SHARE")
+            self.assertIsInstance(result.get("error"), NotFictional, result)
+            [(dstate, detail)] = self._q(
+                "SELECT state, detail FROM spine.delivery_projections "
+                "WHERE tenant_id = %s AND notice_id = %s",
+                T, notice,
+            )
+            self.assertEqual((dstate, detail), ("queued", None))
+            [(refused_seals,)] = self._q(
+                "SELECT count(*) FROM spine.event_staging "
+                "WHERE tenant_id = %s AND card_id = %s AND literal = 'delivery.release_refused'",
+                T, card,
+            )
+            self.assertEqual(refused_seals, 0)
+        finally:
+            cutover.close()
+            app_conn.close()
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.freeze_actor', 'test-2299', false), "
+                            "set_config('app.freeze_reason', 'cleanup', false)")
+                cur.execute("UPDATE spine.tenant_send_freeze SET frozen = false "
+                            "WHERE tenant_id = %s AND frozen", (T,))
+            self._set_synthetic(True)
+
+    def test_live_worker_dispatch_cutover_returns_enclosure_and_leaves_outbox_pending_under_spine_app(self):
+        self.addCleanup(self._set_synthetic, True)
+        self._set_synthetic(True)
+        _c1, n1, ob1, _r1, _p1 = self._authorized_notice("wdisp1", people=1, phone_base=85)
+        _c2, n2, ob2, _r2, _p2 = self._authorized_notice("wdisp2", people=1, phone_base=86)
+        app_conn = self._app_conn()
+        cutover = psycopg.connect(db_util.DSN, autocommit=False)
+        wire = _FictionalTwoPhaseAdapter()
+        result: dict = {}
+        try:
+            with cutover.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T,))
+                cur.execute("UPDATE spine.tenants SET synthetic = false WHERE tenant_id = %s", (T,))
+
+            def run_disp():
+                try:
+                    result["value"] = worker_mod._dispatch(
+                        app_conn, tenant_id=T, adapter=wire, claimant="w-2299-disp",
+                        send_clock=FIXED_NOW,
+                    )
+                except BaseException as exc:  # noqa: BLE001
+                    result["error"] = exc
+
+            t = threading.Thread(target=run_disp)
+            t.start()
+            waited = self._wait_for_lock(t, app_conn.info.backend_pid)
+            cutover.commit()
+            t.join(15)
+
+            self.assertTrue(waited, "worker._dispatch did not block on spine.tenants FOR SHARE")
+            self.assertNotIn("error", result, result)
+            self.assertEqual(result["value"], {"enclosure": "not_fictional"})
+            self.assertEqual(wire.sent, [])
+            for ob, nid in ((ob1, n1), (ob2, n2)):
+                [(ostate,)] = self._q(
+                    "SELECT state FROM spine.outbox WHERE tenant_id = %s AND outbox_id = %s",
+                    T, ob,
+                )
+                self.assertEqual(ostate, "pending")
+                [(nstate,)] = self._q(
+                    "SELECT state FROM spine.notices WHERE tenant_id = %s AND notice_id = %s",
+                    T, nid,
+                )
+                self.assertEqual(nstate, "approved")
+        finally:
+            cutover.close()
             app_conn.close()
             self._set_synthetic(True)
 
