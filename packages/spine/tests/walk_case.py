@@ -13,6 +13,7 @@ the restart of the walk's own database container (and, for the attack
 module only, its crash), and the tables the module prints. The test results are
 the source of truth for the tables; this file only renders them.
 """
+import html as html_lib
 import json
 import os
 import pathlib
@@ -124,6 +125,135 @@ DRAFT_ABOUT_A_NOTICE = (
 #: The ride-back page's whole-page mark (`ride_back.py` DRAFT_MARK), the
 #: walk's copy, read off served pages for the result's DRAFT list.
 RIDE_BACK_MARK = "DRAFT, not locked"
+#: What the refused page may show (`api/receipt_door.py` TITLE, REFUSED,
+#: `ride_back.py` SAFETY and DRAFT_MARK), held by the walk itself so a
+#: refusal that carries her report's status or any other words is never
+#: compared only with the product's own refused page (#812).
+REFUSED_TITLE = "Report status"
+REFUSED_BODY = ("This link does not open a report here. Check that the whole "
+                "link was copied. To tell the campus about a problem, make a "
+                "new report.")
+REFUSED_WORDS = [SAFETY_LINE, REFUSED_TITLE, REFUSED_BODY, RIDE_BACK_MARK]
+REFUSED_BODY_STYLE = (
+    "font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem;"
+    "overflow-wrap:anywhere")
+
+#: Canonical structural event stream of the minimal refusal HTML shell
+#: (`api/receipt_door.py::refused_page` / `ride_back.py::_html`): balanced,
+#: non-duplicate tags, exact attributes, and exact text runs (#812).
+_EXPECTED_REFUSED_EVENTS = [
+    ("decl", "doctype html"),
+    ("start", "html", frozenset({("lang", "en")})),
+    ("start", "meta", frozenset({("charset", "utf-8")})),
+    ("start", "meta", frozenset({
+        ("name", "viewport"),
+        ("content", "width=device-width,initial-scale=1"),
+    })),
+    ("start", "title", frozenset()),
+    ("data", REFUSED_TITLE),
+    ("end", "title"),
+    ("start", "body", frozenset({("style", REFUSED_BODY_STYLE)})),
+    ("start", "p", frozenset()),
+    ("data", SAFETY_LINE),
+    ("end", "p"),
+    ("start", "h1", frozenset()),
+    ("data", REFUSED_TITLE),
+    ("end", "h1"),
+    ("start", "p", frozenset()),
+    ("data", REFUSED_BODY),
+    ("end", "p"),
+    ("start", "p", frozenset()),
+    ("start", "small", frozenset()),
+    ("data", RIDE_BACK_MARK),
+    ("end", "small"),
+    ("end", "p"),
+    ("end", "body"),
+    ("end", "html"),
+]
+_REFUSED_NO_ATTR_TAGS = frozenset({"title", "p", "h1", "small"})
+
+
+def check_refused_page(html_text, *, secrets=()):
+    """Strict structural & content validator for the refused page (#812).
+
+    Returns a list of violation descriptions (empty when `html_text` matches
+    the minimal refusal shell with no extra markup, end-tag payload, unclosed
+    EOF fragment, comment, duplicate/stray tag, or leaked secret)."""
+    from html.parser import HTMLParser
+
+    violations = []
+    if "<!--" in html_text:
+        violations.append("HTML comment marker present")
+    if "<?" in html_text:
+        violations.append("processing instruction marker present")
+    for m in re.finditer(r"</[^>]*>?", html_text):
+        raw_end = m.group(0)
+        if not re.fullmatch(r"</[a-z0-9]+>", raw_end):
+            violations.append(f"malformed closing tag: {raw_end!r}")
+
+    class _Parser(HTMLParser):
+        def __init__(self):
+            super().__init__(convert_charrefs=True)
+            self.events = []
+
+        def handle_decl(self, decl):
+            self.events.append(("decl", " ".join(decl.lower().split())))
+
+        def handle_comment(self, data):
+            violations.append(f"HTML comment present: {data!r}")
+
+        def handle_pi(self, data):
+            violations.append(f"processing instruction present: {data!r}")
+
+        def unknown_decl(self, data):
+            violations.append(f"unknown declaration: {data!r}")
+
+        def handle_starttag(self, tag, attrs):
+            tag_l = tag.lower()
+            norm = frozenset((k.lower(), v) for k, v in attrs)
+            if len(norm) != len(attrs):
+                violations.append(f"duplicate attributes on <{tag_l}>: {attrs!r}")
+            raw_start = self.get_starttag_text() or ""
+            if tag_l in _REFUSED_NO_ATTR_TAGS and not re.fullmatch(
+                    rf"<{tag_l}>", raw_start, flags=re.IGNORECASE):
+                violations.append(
+                    f"unexpected raw start tag for <{tag_l}>: {raw_start!r}")
+            self.events.append(("start", tag_l, norm))
+
+        def handle_startendtag(self, tag, attrs):
+            violations.append(
+                f"unexpected self-closing tag <{tag.lower()}/>: {attrs!r}")
+            self.events.append(("startend", tag.lower(),
+                                frozenset((k.lower(), v) for k, v in attrs)))
+
+        def handle_endtag(self, tag):
+            self.events.append(("end", tag.lower()))
+
+        def handle_data(self, data):
+            text = " ".join(data.split())
+            if text:
+                if self.events and self.events[-1][0] == "data":
+                    self.events[-1] = ("data", self.events[-1][1] + " " + text)
+                else:
+                    self.events.append(("data", text))
+
+    parser = _Parser()
+    parser.feed(html_text)
+    if parser.rawdata:
+        violations.append(
+            f"unclosed trailing HTML at EOF: {parser.rawdata!r}")
+    parser.close()
+    if parser.rawdata:
+        violations.append(
+            f"unparsed trailing HTML after close: {parser.rawdata!r}")
+    if parser.events != _EXPECTED_REFUSED_EVENTS:
+        violations.append(
+            f"structural mismatch: got {parser.events!r}")
+    unescaped = html_lib.unescape(html_text)
+    for secret in secrets:
+        if secret and (secret in html_text or secret in unescaped):
+            violations.append(f"refused page carries secret: {secret!r}")
+    return violations
 
 # ── names the walk holds for what it tests (never the product's constants) ──
 #: The console's reduced reader (`db/migrations/0015_console_read_path.sql`
