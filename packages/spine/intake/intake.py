@@ -10,6 +10,7 @@ from typing import Any
 from packages.spine.intake.tripwire import (
     RESERVED_WORD_VERSION, TRIPWIRE_VERSION, reserved_word_hit, tripwire_hit)
 from packages.spine.reasons import has_visible_character
+from packages.spine.refusal import assert_tenant_not_refused_db
 from packages.spine.store.envelope import content_commitment, ensure_envelope
 
 _ALLOWED_CHANNELS = {
@@ -190,6 +191,11 @@ def intake_report(conn, *, tenant_id: str, source_channel: str,
 
     import json
     with conn.transaction():
+        # Gate 7 hard-stop inside the write transaction: refuse report
+        # admission for any refused tenant/campus with zero TOCTOU window
+        # before writing any card, report, or staged event (911 deflection
+        # stays intact at the API/safety-posture boundary per Floor 1).
+        assert_tenant_not_refused_db(conn, tenant_id=tenant_id)
         with conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.cards (tenant_id, overlay) "

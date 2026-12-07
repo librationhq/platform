@@ -280,6 +280,7 @@ from packages.spine.notify.budget import SEND_BUDGET_SECONDS, SendBudget
 from packages.spine.notify.wires import assemble_wires
 from packages.spine.notify.compose import OFF_SPAN
 from packages.spine.notify.dispatch import EpochStale, verify_hold_epoch
+from packages.spine.refusal import RefusedUseError
 from packages.spine.notify.draft import assess_and_draft
 from packages.spine.notify.living_audience import observe_standing_notices
 from packages.spine.notify.lifecycle import (complete_recalls,
@@ -933,10 +934,11 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
                            claimant=claimant, adapter=adapter,
                            email_adapter=email_adapter,
                            send_clock=send_clock, budget=budget)
-        except EpochStale as exc:
-            # THE FENCE REFUSED — a freeze, a revocation, a lowered cap, a
-            # lost claim. It is a refusal to send, never an ending: the
-            # item is back on `pending` and the next beat re-validates it.
+        except (EpochStale, RefusedUseError) as exc:
+            # THE FENCE REFUSED — a freeze, a Gate 7 refusal, a revocation, a
+            # lowered cap, a lost claim. It is a refusal to send, never an
+            # ending: the item is back on `pending` and the next beat
+            # re-validates it.
             refused.append({"outbox_id": outbox_id, "refused": str(exc)})
             continue
         except Exception as exc:  # noqa: BLE001 — one item, never the beat
@@ -1087,7 +1089,7 @@ def _resume_stranded(conn, *, tenant_id: str, adapter,
         try:
             verify_hold_epoch(conn, tenant_id=tenant_id, notice_id=notice_id)
             check_sendable(conn, tenant_id=tenant_id, notice_id=notice_id)
-        except EpochStale:
+        except (EpochStale, RefusedUseError):
             out["refused"] += 1
             # named for the organ, which asks its words, writing nothing
             # (#898 round one, finding 1)
@@ -1105,7 +1107,7 @@ def _resume_stranded(conn, *, tenant_id: str, adapter,
             resume_send(conn, tenant_id=tenant_id, notice_id=notice_id,
                         adapter=adapter, email_adapter=email_adapter,
                         send_clock=send_clock, budget=budget)
-        except EpochStale:
+        except (EpochStale, RefusedUseError):
             out["refused"] += 1
             continue
         except ValueError as exc:

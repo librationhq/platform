@@ -78,6 +78,7 @@ import psycopg
 
 from packages.spine.intake.intake import PRIORITY_ORDER, engages, intake_report
 from packages.spine.reasons import has_visible_character
+from packages.spine.refusal import assert_tenant_not_refused_db
 from packages.spine.tenancy import assert_session_tenant
 
 # Registry seeds — founder-ratifiable values, named here so his number
@@ -931,6 +932,10 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
     # makes the decision serial without a lock table.
     cap = ADMISSION["unverified_per_window"]
     with conn.transaction():
+        # Gate 7 hard-stop BEFORE any intake_meta / intake_overflow / card
+        # writes: cap or burst saturation must never store data for a refused
+        # tenant/campus.
+        assert_tenant_not_refused_db(conn, tenant_id=tenant_id)
         with conn.cursor() as cur:
             cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
                         (f"{tenant_id}:{source_channel}",))

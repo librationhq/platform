@@ -72,6 +72,8 @@ from packages.spine.notify.templates import PersonDataInNotice, _place
 from packages.spine.notify.token import commit_fields
 from packages.spine.pii import non_fictional_pii
 from packages.spine.reasons import has_visible_character
+from packages.spine.refusal import (
+    RefusedUseError, assert_tenant_not_refused_cur)
 from packages.spine.route.apply import ActionRefused, commit_action
 from packages.spine.statespec.model import OVERLAY_LIVE
 from packages.spine.tenancy import assert_session_tenant
@@ -601,6 +603,10 @@ def send_due(conn, *, tenant_id: str, adapter, claimant: str,
         raise ValueError("the SMS seam declares no visible `wire`")
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        try:
+            assert_tenant_not_refused_cur(cur, tenant_id=tenant_id)
+        except RefusedUseError:
+            return {"refused": 1}
         cur.execute("SELECT a.ask_id FROM spine.ride_back_asks a WHERE "
                     "a.tenant_id = %s AND a.state = 'approved' "
                     "ORDER BY a.created_at, a.ask_id LIMIT %s",
@@ -615,6 +621,9 @@ def send_due(conn, *, tenant_id: str, adapter, claimant: str,
         try:
             _tally(report, _send_one(conn, tenant_id, ask_id, adapter,
                                      claimant))
+        except RefusedUseError:
+            _tally(report, "refused")
+            break
         except Exception as exc:  # noqa: BLE001 — one ask, never the organ
             _failed(report, "send", exc)
     return report
@@ -709,10 +718,22 @@ def _send_open(conn, tenant_id: str, ask_id: str, adapter, claimant: str,
             ask, again, number = checked
             if (again, number) != (text, endpoint):
                 return "contended"  # moved under the open wire: next beat
-            cur.execute("UPDATE spine.ride_back_asks SET state = 'sending', "
-                        "claimant = %s, sending_at = now() "
-                        "WHERE tenant_id = %s AND ask_id = %s",
-                        (claimant, tenant_id, ask_id))
+            cur.execute(
+                "UPDATE spine.ride_back_asks SET state = 'sending', "
+                "claimant = %s, sending_at = now() "
+                "WHERE tenant_id = %s AND ask_id = %s "
+                "AND NOT EXISTS (SELECT 1 FROM spine.refusal_log r "
+                "WHERE r.tenant_id = %s "
+                "AND ((r.subject_kind = 'tenant' "
+                "AND r.subject_ref = %s::uuid::text) "
+                "OR EXISTS (SELECT 1 FROM spine.tenants t "
+                "WHERE t.tenant_id = %s "
+                "AND r.subject_kind IN ('customer', 'institution', 'government') "
+                "AND lower(btrim(r.subject_ref)) = lower(btrim(t.slug)))))",
+                (claimant, tenant_id, ask_id, tenant_id, tenant_id, tenant_id))
+            if cur.rowcount == 0:
+                assert_tenant_not_refused_cur(cur, tenant_id=tenant_id)
+                return "contended"
             hours = _window_hours(cur)
     wire = adapter.wire
     try:

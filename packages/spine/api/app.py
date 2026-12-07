@@ -56,6 +56,7 @@ from packages.spine.notify.send import (BrokenSeal, ForeignSeal, LegacySeal,
                                         stop_email_by_link,
                                         verified_signed_words)
 from packages.spine.reasons import has_visible_character
+from packages.spine.refusal import RefusedUseError
 from packages.spine.tenancy import assert_session_tenant, session_tenant
 from packages.spine.understand.health_store import (
     DbProviderHealth, health_provider)
@@ -895,6 +896,15 @@ def _contest_from_page(receipt: str, why: str) -> HTMLResponse:
                         provenance=_server_provenance(), receipt=receipt)
                 except appeal.NotYours:
                     return refused
+                except RefusedUseError:
+                    # Gate 7 hard-stop: admission/storage is refused (0 rows
+                    # written), while Floor 1 preserves existing ratified 911
+                    # deflection HTML when words trip the wire.
+                    page = (receipt_door.deflection_page(queued=False)
+                            if tripwire_hit(body.content_text)
+                            else receipt_door.unavailable_page())
+                    return HTMLResponse(page, status_code=403,
+                                        headers=dict(_PAGE_HEADERS))
                 except ValueError:   # the damper's `_validate`
                     body = None
             st = receipt_door.status(conn, tenant_id, report_id)
@@ -1065,11 +1075,26 @@ def create_report(body: ReportIn) -> ReportOut:
     if body.appeal is not None:
         return _appeal(body)
     tenant_id = os.environ["SPINE_TENANT_ID"]
-    with _conn() as conn:
-        outcome = _receive_ordinary_web_report(
-            conn, tenant_id=tenant_id,
-            content_text=body.content_text, reporter_ref=body.reporter_ref,
-            occurred_at=body.occurred_at, safety_line_elevated=False)
+    try:
+        with _conn() as conn:
+            outcome = _receive_ordinary_web_report(
+                conn, tenant_id=tenant_id,
+                content_text=body.content_text, reporter_ref=body.reporter_ref,
+                occurred_at=body.occurred_at, safety_line_elevated=False)
+    except RefusedUseError:
+        # Gate 7 hard-stop: admission/storage is refused (0 rows written),
+        # while Floor 1 preserves immediate 911 emergency deflection using
+        # only the existing ratified safety line.
+        return JSONResponse(
+            status_code=403,
+            content={
+                "detail": "Service unavailable for this deployment.",
+                "refused": True,
+                "emergency_redirect": bool(tripwire_hit(body.content_text)),
+                "safety_line_elevated": True,
+                "safety_line": SMS_SAFETY_LINE,
+            },
+        )
     # §5.1a(iii): read the durable breaker after the admission transaction
     # commits so no secondary connection opens while holding the intake
     # transaction or tenant advisory lock.
@@ -1222,6 +1247,20 @@ def _appeal(body: ReportIn) -> ReportOut:
         except appeal.NotYours:
             return HTMLResponse(receipt_door.refused_page(), status_code=404,
                                 headers=dict(_PAGE_HEADERS))
+        except RefusedUseError:
+            # Gate 7 hard-stop: admission/storage is refused (0 rows written),
+            # while Floor 1 preserves immediate 911 emergency deflection using
+            # only the existing ratified safety line.
+            return JSONResponse(
+                status_code=403,
+                content={
+                    "detail": "Service unavailable for this deployment.",
+                    "refused": True,
+                    "emergency_redirect": bool(tripwire_hit(body.content_text)),
+                    "safety_line_elevated": True,
+                    "safety_line": SMS_SAFETY_LINE,
+                },
+            )
         except ValueError:
             # the damper's `_validate` (door 5050's B1): the route's one
             # fixed refusal, nothing written and nothing echoed. (The REPORT
@@ -1445,61 +1484,75 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
     # emergency lane, not the normal one; the keyword mark still rides
     # provenance, and the HELP reply is still the one returned for it.)
 
-    with _conn() as conn:
-        with conn.cursor() as cur:
-            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
-                        (tenant_id,))
-            # the structural lint's own law, and it caught this line's
-            # first version: a set computed from a tenant-scoped table
-            # without asserting the session tenant reads EMPTY under an
-            # unset GUC, and "no match" would be silently false.
-            assert_session_tenant(cur, tenant_id)
-            # the phone-match FACT — provenance, never a tier. EXISTS
-            # only: the report carries no member_ref, because the match
-            # is a claim about the ENDPOINT and minimization says the
-            # minimum that makes it true.
-            cur.execute(
-                "SELECT EXISTS(SELECT 1 FROM spine.member_contacts "
-                "WHERE tenant_id = %s AND channel = 'sms' AND "
-                "endpoint = %s AND superseded_at IS NULL)",
-                (tenant_id, body.from_number))
-            matched = cur.fetchone()[0]
-            # ponytail: function-local because RP-1 may edit only this
-            # handler; stream L may hoist it to the import block at re-cut.
-            from packages.spine import reply_thread
-            threads = reply_thread.thread(cur, tenant_id=tenant_id,
-                                          endpoint=body.from_number,
-                                          channel="sms")
-        out = submit_report(
-            conn, tenant_id=tenant_id,
-            source_channel=SMS_CHANNEL,
-            reporter_ref=body.from_number,
-            verification_tier=_witnessed_tier(),
-            content_text=body.body,
-            occurred_at=None,
-            provenance={**_server_provenance(),
-                        "source": SMS_CHANNEL,
-                        # a relay channel records its OWN chain: this
-                        # message came carrier→Twilio→webhook, and sealing
-                        # it 'direct' (the typed-web-form word) on the one
-                        # channel where sender identity is unverified would
-                        # be a false provenance.
-                        "chain": "relay",
-                        "endpoint_matched": bool(matched),
-                        **reply_thread.provenance(threads, channel="sms"),
-                        **({"sms_keyword": "HELP"}
-                           if keyword == "HELP" else {})})
-        spanish = False
-        # #1068 (DD-012): a held text with a Spanish cry as its own word
-        # gets the same Spanish DRAFT as a Spanish danger word.
-        if spanish_entry_hit(body.body) or spanish_cry_hit(body.body):
-            try:
-                with conn.cursor() as cur:
-                    spanish = ride_back._fictional(cur, tenant_id)
-            except psycopg.Error as exc:
-                logging.getLogger(__name__).warning(
-                    "sms: the campus flag could not be read (%s); the reply "
-                    "stays English", type(exc).__name__)
+    try:
+        with _conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (tenant_id,))
+                # the structural lint's own law, and it caught this line's
+                # first version: a set computed from a tenant-scoped table
+                # without asserting the session tenant reads EMPTY under an
+                # unset GUC, and "no match" would be silently false.
+                assert_session_tenant(cur, tenant_id)
+                # the phone-match FACT — provenance, never a tier. EXISTS
+                # only: the report carries no member_ref, because the match
+                # is a claim about the ENDPOINT and minimization says the
+                # minimum that makes it true.
+                cur.execute(
+                    "SELECT EXISTS(SELECT 1 FROM spine.member_contacts "
+                    "WHERE tenant_id = %s AND channel = 'sms' AND "
+                    "endpoint = %s AND superseded_at IS NULL)",
+                    (tenant_id, body.from_number))
+                matched = cur.fetchone()[0]
+                # ponytail: function-local because RP-1 may edit only this
+                # handler; stream L may hoist it to the import block at re-cut.
+                from packages.spine import reply_thread
+                threads = reply_thread.thread(cur, tenant_id=tenant_id,
+                                              endpoint=body.from_number,
+                                              channel="sms")
+            out = submit_report(
+                conn, tenant_id=tenant_id,
+                source_channel=SMS_CHANNEL,
+                reporter_ref=body.from_number,
+                verification_tier=_witnessed_tier(),
+                content_text=body.body,
+                occurred_at=None,
+                provenance={**_server_provenance(),
+                            "source": SMS_CHANNEL,
+                            # a relay channel records its OWN chain: this
+                            # message came carrier→Twilio→webhook, and sealing
+                            # it 'direct' (the typed-web-form word) on the one
+                            # channel where sender identity is unverified would
+                            # be a false provenance.
+                            "chain": "relay",
+                            "endpoint_matched": bool(matched),
+                            **reply_thread.provenance(threads, channel="sms"),
+                            **({"sms_keyword": "HELP"}
+                               if keyword == "HELP" else {})})
+            spanish = False
+            # #1068 (DD-012): a held text with a Spanish cry as its own word
+            # gets the same Spanish DRAFT as a Spanish danger word.
+            if spanish_entry_hit(body.body) or spanish_cry_hit(body.body):
+                try:
+                    with conn.cursor() as cur:
+                        spanish = ride_back._fictional(cur, tenant_id)
+                except psycopg.Error as exc:
+                    logging.getLogger(__name__).warning(
+                        "sms: the campus flag could not be read (%s); the reply "
+                        "stays English", type(exc).__name__)
+    except RefusedUseError:
+        # Gate 7 hard-stop: admission/storage is refused (0 rows written),
+        # while Floor 1 preserves the existing ratified 911 safety line.
+        redirect = engages(body.body, SMS_CHANNEL)
+        return JSONResponse(
+            status_code=403,
+            content={
+                "reply": SMS_SAFETY_LINE,
+                "disposition": "refused",
+                "emergency_redirect": bool(redirect),
+                "refused": True,
+            },
+        )
     disposition = ("admitted" if out["disposition"] == "admitted"
                    else "queued")
     if keyword == "HELP":

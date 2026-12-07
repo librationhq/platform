@@ -462,9 +462,12 @@ class TenantCoherenceTest(unittest.TestCase):
         # exactly the pre-cure list would have passed the floor added
         # to make that visible.
         self.assertEqual(
-            len(triggers), 536,
+            len(triggers), 540,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(520 → 536 on 2026-12-01, measured on the merge of main "
+            "(536 → 540 on 2026-12-07, for Gate 7's 0153_gate7_refusal_log: "
+            "one FK, refusal_log→tenants, ×4 = +4, each RI ENABLE ALWAYS like "
+            "all; the governed-edge count stays at 64. Before: "
+            "520 → 536 on 2026-12-01, measured on the merge of main "
             "2045cc62 for issues #1041/#560's "
             "a_follow_up_names_the_seat_that_holds_it: four FKs ×4 = +16 — "
             "last_inch_holders→tenants and its three composite edges (the "

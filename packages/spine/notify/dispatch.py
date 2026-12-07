@@ -141,6 +141,8 @@ import uuid
 
 import psycopg
 
+from packages.spine.refusal import (
+    RefusedUseError, assert_tenant_not_refused_db)
 from packages.spine.statespec.model import NOTICE_TERMINAL
 from packages.spine.tenancy import assert_session_tenant
 
@@ -283,6 +285,8 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str) -> dict:
     _assert_connection_contract(conn)
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+    assert_tenant_not_refused_db(conn, tenant_id=tenant_id)
+    with conn.cursor() as cur:
         cur.execute(
             # **THE EXPIRY IS READ WITH THE STATE, AND COMPARED AGAINST THE
             # DATABASE'S OWN `now()`** — one clock for a fact about time,
@@ -552,6 +556,8 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str) -> None:
     _assert_connection_contract(conn)
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+    assert_tenant_not_refused_db(conn, tenant_id=tenant_id)
+    with conn.cursor() as cur:
         cur.execute(
             "SELECT n.state, n.approval_id, a.artifact->>'snapshot_id', "
             "       n.expiry, "
@@ -811,7 +817,7 @@ def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
     try:
         now_epoch = current_epoch(conn, tenant_id=tenant_id,
                                   notice_id=payload["notice_id"])
-    except EpochStale:
+    except (EpochStale, RefusedUseError):
         _release(conn, tenant_id, outbox_id, claimant)
         raise
     if _canonical(now_epoch) != _canonical(pinned):
@@ -1051,11 +1057,27 @@ def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
             # "single-claimant leases WITH EXPIRY", and nothing read
             # `lease_expires_at` — a door claimed with a negative lease,
             # confirmed it had expired, and reached the wire.
-            "  AND o.lease_expires_at > now()",
+            "  AND o.lease_expires_at > now() "
+            # Gate 7 hard-stop inside the atomic wire fence: a refusal
+            # recorded between current_epoch and this UPDATE still blocks
+            # execution with zero TOCTOU window.
+            "  AND NOT EXISTS (SELECT 1 FROM spine.refusal_log r "
+            "                  WHERE r.tenant_id = o.tenant_id "
+            "                    AND ((r.subject_kind = 'tenant' "
+            "                          AND r.subject_ref = o.tenant_id::text) "
+            "                         OR EXISTS ("
+            "                             SELECT 1 FROM spine.tenants t "
+            "                             WHERE t.tenant_id = o.tenant_id "
+            "                               AND r.subject_kind IN ("
+            "                                   'customer', 'institution', "
+            "                                   'government') "
+            "                               AND lower(btrim(r.subject_ref)) = "
+            "                                   lower(btrim(t.slug)))))",
             {"t": tenant_id, "o": outbox_id, "c": claimant,
              "n": payload["notice_id"]})
         if cur.rowcount != 1:
             _release(conn, tenant_id, outbox_id, claimant)
+            assert_tenant_not_refused_db(conn, tenant_id=tenant_id)
             raise EpochStale(
                 f"outbox {outbox_id!r} failed the compare-and-proceed "
                 f"INSIDE the claim: the authorization moved at some "
