@@ -38,7 +38,12 @@
 --      - UPDATE: freezes `(media_id, tenant_id, report_id, content_ref,
 --        commitment, created_at)`; permits `scan_state` to move once from
 --        `'pending'` to `'cleared'` or `'quarantined'`.
---      - DELETE / TRUNCATE: refused unconditionally.
+--      - DELETE: refused unconditionally for every role.
+--      - TRUNCATE: refused unconditionally for every non-superuser role
+--        and whenever row security is active or any `spine.report_media`
+--        row exists (preserving `TRUNCATE spine.reports CASCADE` on an
+--        empty table per 0128's precedent while ensuring zero media rows
+--        can ever be truncated, including under replica mode).
 --
 --   3. `spine.intake_overflow`:
 --      - INSERT: `payload` is a jsonb object; `enqueued_at`, `not_before`,
@@ -185,10 +190,28 @@ CREATE FUNCTION spine.guard_report_media() RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = pg_catalog, pg_temp
 AS $$
+DECLARE
+    is_super boolean;
 BEGIN
-    IF TG_OP IN ('DELETE', 'TRUNCATE') THEN
+    IF TG_OP = 'DELETE' THEN
         RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
-            MESSAGE = TG_NAME || ': spine.report_media rows are never deleted or truncated (issue #2338)';
+            MESSAGE = TG_NAME || ': spine.report_media rows are never deleted (issue #2338)';
+    END IF;
+
+    IF TG_OP = 'TRUNCATE' THEN
+        is_super := COALESCE(
+            (SELECT r.rolsuper
+             FROM pg_catalog.pg_roles AS r
+             WHERE r.rolname = CURRENT_USER),
+            false
+        );
+        IF NOT is_super
+           OR pg_catalog.row_security_active('spine.report_media'::pg_catalog.regclass)
+           OR EXISTS (SELECT 1 FROM spine.report_media) THEN
+            RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
+                MESSAGE = TG_NAME || ': spine.report_media rows are never truncated (issue #2338)';
+        END IF;
+        RETURN NULL;
     END IF;
 
     IF TG_OP = 'INSERT' THEN

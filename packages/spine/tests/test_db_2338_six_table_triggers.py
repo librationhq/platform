@@ -21,7 +21,10 @@ Kill table (every claim verified RED before migration 0153, GREEN after):
        (`quarantined -> cleared`, `cleared -> quarantined`, `* -> pending`)
        -> refused (`23514`).
      - Lawful one-way `pending -> cleared` and `pending -> quarantined` -> allowed.
-     - DELETE / TRUNCATE -> refused.
+     - DELETE refused unconditionally; TRUNCATE refused for all non-superuser
+       roles (even when empty) and for superuser whenever >= 1 row exists
+       (including under `session_replication_role = replica`), while superuser
+       `TRUNCATE spine.reports CASCADE` succeeds on an empty `report_media`.
   3. `spine.intake_overflow`:
      - Non-finite timestamps (`not_before = 'infinity'`, `enqueued_at`,
        `drained_at`), non-object `payload`, or pre-drained `INSERT` under
@@ -363,6 +366,12 @@ class SixTableTriggersLivePG(unittest.TestCase):
         good_hash = hashlib.sha256(b"fictional-photo-bytes").digest()
         other_hash = hashlib.sha256(b"other-bytes").digest()
         with self._txn("spine_app") as cur:
+            # (a) non-superuser (spine_app) TRUNCATE refused even when empty
+            self._refused(
+                cur,
+                "TRUNCATE spine.report_media",
+                sqlstate="42501",
+            )
             _card, report_id = self._make_card_and_report(cur)
 
             # Orphan report_id with short commitment still fails on FK by name (apply_harness contract)
@@ -471,6 +480,23 @@ class SixTableTriggersLivePG(unittest.TestCase):
                 constraint="report_media_guard",
             )
 
+        # (a') non-superuser explicitly granted TRUNCATE is still refused by trigger even when empty
+        with self._txn("owner") as cur:
+            cur.execute("CREATE ROLE test_2338_media_nosuper NOLOGIN NOSUPERUSER NOBYPASSRLS")
+            cur.execute("GRANT spine_app TO test_2338_media_nosuper")
+            cur.execute("GRANT TRUNCATE ON spine.report_media TO test_2338_media_nosuper")
+            cur.execute("SET LOCAL ROLE test_2338_media_nosuper")
+            self._refused(
+                cur,
+                "TRUNCATE spine.report_media",
+                constraint="report_media_no_truncate",
+            )
+
+        # (c) superuser TRUNCATE spine.reports CASCADE succeeds when report_media is empty
+        with self._txn("owner") as cur:
+            cur.execute("TRUNCATE spine.reports CASCADE")
+
+        # (b) superuser DELETE and TRUNCATE (direct + CASCADE, normal + replica mode) refused when >= 1 row exists
         with self._txn("owner") as cur:
             _card, report_id = self._make_card_and_report(cur)
             cur.execute(
@@ -488,6 +514,22 @@ class SixTableTriggersLivePG(unittest.TestCase):
             self._refused(
                 cur,
                 "TRUNCATE spine.report_media",
+                constraint="report_media_no_truncate",
+            )
+            self._refused(
+                cur,
+                "TRUNCATE spine.reports CASCADE",
+                constraint="report_media_no_truncate",
+            )
+            cur.execute("SET LOCAL session_replication_role = replica")
+            self._refused(
+                cur,
+                "TRUNCATE spine.report_media",
+                constraint="report_media_no_truncate",
+            )
+            self._refused(
+                cur,
+                "TRUNCATE spine.reports CASCADE",
                 constraint="report_media_no_truncate",
             )
 
