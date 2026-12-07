@@ -288,9 +288,9 @@ class AppealSealedAnswerLive(clock._Walks):
              "appeal.answered",
              lambda aid, _cid: {
                  "appeal_id": aid, "outcome": "covered",
-                 "reason": "Fictional: future created_at not due.",
+                 "reason": "Fictional: far-future created_at not due.",
                  "_actor": {"type": "human", "ref": clock.ONCALL},
-             }, None, "future_hour", False, False, None),
+             }, None, "future_ten_minutes", False, False, None),
             ("quarantined_answer", "covered", clock.ONCALL, "appeal.answered",
              lambda aid, _cid: {
                  "appeal_id": aid, "outcome": "covered",
@@ -358,12 +358,12 @@ class AppealSealedAnswerLive(clock._Walks):
                         "RETURNING staging_id::text",
                         (T1, card_id, literal, json.dumps(payload),
                          mark_folded)).fetchall()
-                elif created_mode == "future_hour":
+                elif created_mode == "future_ten_minutes":
                     [(sid,)] = app.execute(
                         "INSERT INTO spine.event_staging (tenant_id, card_id, "
                         "literal, payload, folded, created_at) "
                         "VALUES (%s, %s, %s, %s::jsonb, %s, "
-                        "clock_timestamp() + interval '1 hour') "
+                        "clock_timestamp() + interval '10 minutes') "
                         "RETURNING staging_id::text",
                         (T1, card_id, literal, json.dumps(payload),
                          mark_folded)).fetchall()
@@ -459,6 +459,36 @@ class AppealSealedAnswerLive(clock._Walks):
         page = self._her_page(mine["receipt"])
         self.assertIn(appeal.UNHELD, page)
         self.assertNotIn(appeal.HELD, page)
+        self.assertNotIn("Answered:", page)
+
+    def test_bounded_future_skew_stays_open_in_escalation_and_receipt_until_due(self):  # noqa: E501
+        """D2 + 0143 drag: a staged `appeal.answered` dated 20s ahead (inside
+        0153's 1-minute skew allowance for 0143 monotonic drag) is admitted by
+        0153, while `escalation.sealed_appeal_answer_sql` and `appeal.contests`
+        keep STRICT `<= clock_timestamp()` so it does NOT close escalation or
+        render on her receipt until `clock_timestamp()` passes `created_at`."""
+        app = self._app_login()
+        mine, contest, _ = self._escalated("bounded-future-skew")
+        appeal_id = contest["appeal_id"]
+        app.execute(
+            "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+            "payload, created_at) VALUES (%s, %s, 'appeal.answered', "
+            "%s::jsonb, clock_timestamp() + interval '20 seconds')",
+            (T1, mine["card_id"], json.dumps({
+                "appeal_id": appeal_id, "outcome": "covered",
+                "reason": "Fictional: dragged 20s ahead by 0143.",
+                "_actor": {"type": "human", "ref": clock.ONCALL},
+            })))
+        app.execute(
+            "UPDATE spine.appeals SET state = 'answered', "
+            "answer_class = 'covered', answered_by = %s "
+            "WHERE tenant_id = %s AND appeal_id = %s",
+            (clock.ONCALL, T1, appeal_id))
+        # Strict read-side <= clock_timestamp() keeps escalation open and
+        # withholds "Answered:" while created_at is still in the future.
+        self.assertEqual(len(self._mine(appeal_id)), 1)
+        page = self._her_page(mine["receipt"])
+        self.assertIn(appeal.HELD, page)
         self.assertNotIn("Answered:", page)
 
     def test_non_canonical_uuid_appeal_id_closes_escalation_and_renders_receipt(self):  # noqa: E501

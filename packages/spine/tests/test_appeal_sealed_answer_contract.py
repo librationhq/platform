@@ -144,6 +144,12 @@ class SealedAppealAnswerContract(unittest.TestCase):
         ):
             self.assertIn(needle, row_pred,
                           f"row predicate missing binding: {needle}")
+        self.assertIn("isfinite(_ans.created_at)", pred)
+        self.assertIn("_ans.created_at <= clock_timestamp()", pred)
+        self.assertNotIn("clock_timestamp() + interval", pred,
+                         "escalation.py must keep STRICT <= clock_timestamp()")
+        self.assertNotIn("clock_timestamp() + interval", row_pred,
+                         "receipt/contests must keep STRICT <= clock_timestamp()")
         # Non-default alias rewriting keeps quarantine/events aliases distinct.
         custom = escalation._sealed_answer_row_sql("ap", "s")
         self.assertIn("s.tenant_id = ap.tenant_id", custom)
@@ -180,7 +186,7 @@ class SealedAppealAnswerContract(unittest.TestCase):
             "ENABLE ALWAYS TRIGGER appeal_answered_requires_sealed_event",
             "REVOKE ALL ON FUNCTION spine.an_appeal_answer_requires_sealed_event() FROM PUBLIC",
             "pg_catalog.isfinite(_ans.created_at)",
-            "_ans.created_at <= pg_catalog.clock_timestamp()",
+            "_ans.created_at <= pg_catalog.clock_timestamp() + interval '1 minute'",
             "(_ans.payload->'_actor' - 'type' - 'ref') = '{}'::jsonb",
             "(_ans.card_id IS NOT NULL OR (_ans.payload ? 'scope'))",
             "spine.is_visible_text(_ans.payload->>'policy')",

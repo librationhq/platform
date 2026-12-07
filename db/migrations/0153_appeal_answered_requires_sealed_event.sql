@@ -30,8 +30,13 @@
 --        NEW.appeal_id::text)` matching `NEW.card_id`, `NEW.answer_class`,
 --        exact `_actor` keys `{"type", "ref"}` with `type = 'human'` and
 --        visible `ref = NEW.answered_by`, finite `created_at <=
---        clock_timestamp()`, `(card_id IS NOT NULL OR payload ? 'scope')`,
---        visible `reason`, and (for `record_expired`) visible `policy`;
+--        clock_timestamp() + interval '1 minute'` (admitting 0143's bounded
+--        monotonic drag while blocking `'infinity'` and far-future poisoning;
+--        read-side `escalation.sealed_appeal_answer_sql` keeps strict
+--        `<= clock_timestamp()` so no future-dated row closes escalation,
+--        silences paging, or renders on her receipt until it is due to fold),
+--        `(card_id IS NOT NULL OR payload ? 'scope')`, visible `reason`, and
+--        (for `record_expired`) visible `policy`;
 --     3. if that staging row already has `folded = true`, a matching sealed
 --        human `appeal.answered` row exists in `spine.events` bound to the
 --        same `reason` and (for `record_expired`) visible `policy`.
@@ -62,7 +67,7 @@ BEGIN
                  AND _ans.card_id IS NOT DISTINCT FROM NEW.card_id
                  AND _ans.literal = 'appeal.answered'
                  AND pg_catalog.isfinite(_ans.created_at)
-                 AND _ans.created_at <= pg_catalog.clock_timestamp()
+                 AND _ans.created_at <= pg_catalog.clock_timestamp() + interval '1 minute'
                  AND (_ans.card_id IS NOT NULL OR (_ans.payload ? 'scope'))
                  AND pg_catalog.jsonb_typeof(_ans.payload->'appeal_id') = 'string'
                  AND _ans.payload->>'appeal_id' = NEW.appeal_id::text
