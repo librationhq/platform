@@ -413,10 +413,15 @@ class ResolvePeople(unittest.TestCase):
                                freshness_threshold=FRESH)
             # THE ANCHOR for the missing half: no access/anomaly surface
             # exists, so this witness is not quietly standing in for one.
+            # Exclusion (#504, 0153): `subject_access_direct_fulfillments` is
+            # the append-only handover audit trail for Libration-direct
+            # subject-access requests (commitments and counts only, zero PII),
+            # not a §7.4 person-membership read/anomaly surface.
             cur.execute(
                 "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON "
                 "n.oid = c.relnamespace WHERE n.nspname = 'spine' AND "
-                "c.relkind = 'r' AND (c.relname LIKE '%%access%%' OR "
+                "c.relkind = 'r' AND c.relname <> 'subject_access_direct_fulfillments' "
+                "AND (c.relname LIKE '%%access%%' OR "
                 "c.relname LIKE '%%anomal%%' OR c.relname LIKE '%%audit%%')")
             self.assertEqual(
                 cur.fetchone()[0], 0,
