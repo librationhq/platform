@@ -1330,7 +1330,8 @@ class CompletionWalk(unittest.TestCase):
             if ".test." not in path.name and ".fixture." not in path.name:
                 calls[str(path.relative_to(case.REPO))] = {
                     f"{m} {t}" for m, t in case.screen_calls(
-                        path.read_text(encoding="utf-8"))}
+                        path.read_text(encoding="utf-8"),
+                        is_tsx=path.suffix.lower() in (".tsx", ".jsx"))}
         named = {e[2] for entries in SCREENS.values() for e in entries
                  if e[0] == "web"}
         # a screen the walk names calls no route the app does not have
