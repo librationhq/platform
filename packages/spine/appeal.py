@@ -279,7 +279,8 @@ from datetime import datetime
 
 import psycopg
 
-from packages.spine.escalation import start_appeal_clock
+from packages.spine.escalation import (
+    _sealed_answer_row_sql, start_appeal_clock)
 from packages.spine.intake import damper
 from packages.spine.intake.damper import content_key
 from packages.spine.intake.intake import intake_report
@@ -1808,17 +1809,21 @@ def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
         if checked_cards is not None:
             cards = [str(c) for c in checked_cards]
             _named_cards(cur, tenant_id, cards, since, by, appeal_id)
-        cur.execute(
-            "UPDATE spine.appeals SET state = 'answered', answer_class = %s, "
-            "answered_by = %s WHERE tenant_id = %s AND appeal_id = %s "
-            "RETURNING card_id", (outcome, by, tenant_id, appeal_id))
-        card_id = cur.fetchone()[0]
+        # Issue #696: stage the sealed human `appeal.answered` act BEFORE
+        # marking the `spine.appeals` row answered, in the same transaction
+        # under the appeal's FOR UPDATE row lock (`card_id` is immutable,
+        # 0112, and was locked by `_locked` above).
         _stage_under_the_lock(
             cur, tenant_id, card_id, "appeal.answered",
             {"appeal_id": appeal_id, "outcome": outcome, "reason": reason,
              **({"policy": policy} if policy is not None else {}),
              **({"checked_cards": cards} if cards is not None else {})},
             {"type": "human", "ref": by})
+        cur.execute(
+            "UPDATE spine.appeals SET state = 'answered', answer_class = %s, "
+            "answered_by = %s WHERE tenant_id = %s AND appeal_id = %s "
+            "RETURNING card_id", (outcome, by, tenant_id, appeal_id))
+        cur.fetchone()
     return {"appeal_id": appeal_id, "outcome": outcome, "answered_by": by}
 
 
@@ -1885,11 +1890,16 @@ def receipt(cur, *, tenant_id: str, appeal_id: str) -> str | None:
     appeal anchored on her report"~~: her report's contests are read by
     `contests`, every one; this read is the un-anchored appeal's alone.)"""
     cur.execute(
-        "SELECT " + _HOLDER_SQL + ", a.answer_class, s.payload "
-        "FROM spine.appeals a LEFT JOIN spine.event_staging s "
-        "  ON s.tenant_id = a.tenant_id AND s.card_id = a.card_id "
-        "  AND s.literal = 'appeal.answered' "
-        "  AND s.payload->>'appeal_id' = a.appeal_id::text "
+        "SELECT " + _HOLDER_SQL + ", "
+        "CASE WHEN a.state = 'answered' AND s.payload IS NOT NULL "
+        "AND EXISTS (SELECT 1 FROM spine.operators _ans_op "
+        "  WHERE _ans_op.tenant_id = a.tenant_id "
+        "  AND _ans_op.handle = a.answered_by) "
+        "THEN a.answer_class END, s.payload "
+        "FROM spine.appeals a LEFT JOIN LATERAL ("
+        "  SELECT s.payload FROM spine.event_staging s "
+        "  WHERE " + _sealed_answer_row_sql("a", "s") + " "
+        "  ORDER BY s.created_at, s.staging_seq LIMIT 1) s ON true "
         "WHERE a.tenant_id = %s AND a.appeal_id = %s "
         "AND a.concerns ? 'uncovered_claim'",
         (tenant_id, appeal_id))
@@ -1922,13 +1932,16 @@ def contests(cur, *, tenant_id: str, report_id: str) -> tuple[str, ...]:
     after it is numbered one higher than before. The seat's list keeps
     `created_at`."""
     cur.execute(
-        "SELECT " + _HOLDER_SQL + ", a.answer_class, s.payload, o.sent, "
+        "SELECT " + _HOLDER_SQL + ", "
+        "CASE WHEN a.state = 'answered' AND s.payload IS NOT NULL "
+        "AND EXISTS (SELECT 1 FROM spine.operators _ans_op "
+        "  WHERE _ans_op.tenant_id = a.tenant_id "
+        "  AND _ans_op.handle = a.answered_by) "
+        "THEN a.answer_class END, s.payload, o.sent, "
         "a.created_at "
         "FROM spine.appeals a LEFT JOIN LATERAL ("
         "  SELECT s.payload FROM spine.event_staging s "
-        "  WHERE s.tenant_id = a.tenant_id AND s.card_id = a.card_id "
-        "  AND s.literal = 'appeal.answered' "
-        "  AND s.payload->>'appeal_id' = a.appeal_id::text "
+        "  WHERE " + _sealed_answer_row_sql("a", "s") + " "
         "  ORDER BY s.created_at, s.staging_seq LIMIT 1) s ON true "
         "LEFT JOIN LATERAL ("
         "  SELECT o.payload->'provenance'->>'time' AS sent "
@@ -1960,7 +1973,7 @@ def _said(held_by, outcome, answer) -> str:
     record-expired one citing its policy, never a date of the record — and
     that outcome's own why-not sentence (ruling 263), never another's."""
     said = HELD if held_by else UNHELD
-    if outcome is None:
+    if outcome is None or not isinstance(answer, dict):
         return said
     told = OUTCOME_WORDS[outcome].format(policy=answer.get("policy"))
     return said + " " + ANSWERED.format(outcome=told) + " " + WHY_NOT[outcome]

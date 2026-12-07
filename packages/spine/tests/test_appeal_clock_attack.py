@@ -249,21 +249,15 @@ class StartInTheFuture(_Attack):
 
 
 class AnswerWrittenByTheRole(_Attack):
-    @unittest.expectedFailure
     def test_OPEN_her_escalation_closes_only_under_a_named_human_s_SEALED_answer(self):  # noqa: E501
-        """OPEN (declared by the change; owned by #696). "Open" is computed
-        as escalated AND unanswered (`read_stale_tasks`, the page arm), and
-        the application's role may still write an appeal's answer columns
-        itself (0112 admits opened/routed -> answered with a class and a
-        name). One such write ends her escalation, with no
-        `appeal.answered` sealed and no human's act through the seat's
-        route: she drops out of the seat's open clocks and the page lane,
-        unanswered in fact. OPEN, not blocking: the write was the
-        application role's on main before this change; the change only
-        gives it this consequence, and says so.
-        EXPECTED_FAILURE: #696, an appeal is marked answered only together with its sealed appeal.answered by a named human (the seat's route), so no row write ends her escalation
-        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
-        EXPECTED_FAILURE_PATH: packages/spine/escalation.py
+        """Cured (#696). "Open" is computed as escalated AND without a
+        matching sealed human `appeal.answered` (`read_stale_tasks`,
+        `sweep_appeal_clocks`, the page arm). Even if the application's role
+        writes an appeal's answer columns directly (0112 admits
+        opened/routed -> answered with a class and a name), no unsealed row
+        write ends her escalation: she stays listed in the seat's open clocks
+        and paged until a named human seals `appeal.answered` through the
+        seat's route.
         """
         app = self._app_login()
         mine, contest, _ = self._escalated("forged-answer")

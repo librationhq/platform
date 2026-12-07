@@ -589,7 +589,7 @@ def read_stale_tasks(conn, *, tenant_id: str) -> list[dict]:
             "LEFT JOIN spine.operators o ON o.tenant_id = a.tenant_id "
             "  AND o.handle = a.routed_to AND o.active "
             "WHERE k.tenant_id = %s AND k.escalated_at IS NOT NULL "
-            "  AND a.state <> 'answered' "
+            f"  AND {appeal_unanswered_sql('a')} "
             "ORDER BY k.escalated_at, a.appeal_id",
             (*APPEAL_INSTANTS, *APPEAL_INSTANTS, tenant_id))
         rows += [(o, {"task_id": None, "card_id": str(c) if c else None,
@@ -637,6 +637,68 @@ APPEAL_CLOCK_BOUNDS = (1, 1440)
 #: How many of the appeals a beat could not escalate its sentence names;
 #: the report names them all.
 _NAMED_IN_SENTENCE = 10
+
+
+def _sealed_answer_row_sql(appeal_alias: str = "a",
+                           stage_alias: str = "_ans") -> str:
+    """WHERE predicate tying a staged `appeal.answered` row (`stage_alias`)
+    to `spine.appeals` (`appeal_alias`) as a valid, non-quarantined human
+    answer (issue #696). Shared by `sealed_appeal_answer_sql` and the member
+    receipt readers (`appeal.receipt`, `appeal.contests`)."""
+    a, s = appeal_alias, stage_alias
+    q = f"{s}_q"
+    return (
+        f"{s}.tenant_id = {a}.tenant_id "
+        f"AND {s}.card_id IS NOT DISTINCT FROM {a}.card_id "
+        f"AND {s}.literal = 'appeal.answered' "
+        f"AND jsonb_typeof({s}.payload->'appeal_id') = 'string' "
+        f"AND {s}.payload->>'appeal_id' = {a}.appeal_id::text "
+        f"AND jsonb_typeof({s}.payload->'outcome') = 'string' "
+        f"AND {s}.payload->>'outcome' = {a}.answer_class "
+        f"AND jsonb_typeof({s}.payload->'_actor') = 'object' "
+        f"AND jsonb_typeof({s}.payload->'_actor'->'type') = 'string' "
+        f"AND {s}.payload->'_actor'->>'type' = 'human' "
+        f"AND jsonb_typeof({s}.payload->'_actor'->'ref') = 'string' "
+        f"AND {s}.payload->'_actor'->>'ref' = {a}.answered_by "
+        f"AND spine.is_visible_text({s}.payload->'_actor'->>'ref') "
+        f"AND jsonb_typeof({s}.payload->'reason') = 'string' "
+        f"AND spine.is_visible_text({s}.payload->>'reason') "
+        f"AND ({a}.answer_class <> 'record_expired' "
+        f"  OR (jsonb_typeof({s}.payload->'policy') = 'string' "
+        f"      AND spine.is_visible_text({s}.payload->>'policy'))) "
+        f"AND NOT EXISTS (SELECT 1 FROM spine.staging_quarantine {q} "
+        f"  WHERE {q}.tenant_id = {s}.tenant_id "
+        f"  AND {q}.staging_row->>'staging_id' = {s}.staging_id::text)"
+    )
+
+
+def sealed_appeal_answer_sql(alias: str = "a") -> str:
+    """SQL boolean predicate over a `spine.appeals` row aliased `alias`
+    (issue #696): True iff the appeal is marked `'answered'` together with a
+    matching, non-quarantined sealed human `appeal.answered` event in
+    `spine.event_staging` by a named seat of this campus.
+
+    A bare row write (`UPDATE spine.appeals SET state = 'answered', ...`)
+    without its sealed human `appeal.answered` act evaluates False, so no
+    unsealed row write ends her escalation, silences the appeal clock, drops
+    her from the page lane, or shows a forged answer on her receipt page."""
+    a = alias
+    return (
+        f"({a}.state = 'answered' "
+        f"AND {a}.answer_class IS NOT NULL "
+        f"AND {a}.answered_by IS NOT NULL "
+        f"AND EXISTS (SELECT 1 FROM spine.operators _ans_op "
+        f"  WHERE _ans_op.tenant_id = {a}.tenant_id "
+        f"  AND _ans_op.handle = {a}.answered_by) "
+        f"AND EXISTS (SELECT 1 FROM spine.event_staging _ans "
+        f"  WHERE {_sealed_answer_row_sql(a, '_ans')}))"
+    )
+
+
+def appeal_unanswered_sql(alias: str = "a") -> str:
+    """SQL boolean predicate (issue #696): True iff appeal `alias` has NO
+    sealed human `appeal.answered` act (`NOT sealed_appeal_answer_sql`)."""
+    return f"(NOT {sealed_appeal_answer_sql(alias)})"
 
 
 class AppealClockPartial(Exception):
@@ -742,7 +804,7 @@ def sweep_appeal_clocks(conn, *, tenant_id: str, now=None) -> dict:
             "SELECT a.appeal_id, a.card_id "
             "FROM spine.appeals a LEFT JOIN spine.appeal_clocks k "
             "  ON k.tenant_id = a.tenant_id AND k.appeal_id = a.appeal_id "
-            "WHERE a.tenant_id = %s AND a.state <> 'answered' "
+            f"WHERE a.tenant_id = %s AND {appeal_unanswered_sql('a')} "
             "  AND k.escalated_at IS NULL "
             "  AND LEAST(k.started_at, a.created_at) "
             "      <= now() - make_interval(mins => %s::integer) "
@@ -756,8 +818,9 @@ def sweep_appeal_clocks(conn, *, tenant_id: str, now=None) -> dict:
                 # her answer takes this row FOR UPDATE: under this share
                 # lock an answer either committed before (no row) or waits
                 cur.execute(
-                    "SELECT routed_to FROM spine.appeals WHERE tenant_id = %s "
-                    "AND appeal_id = %s AND state <> 'answered' FOR SHARE",
+                    "SELECT a.routed_to FROM spine.appeals a "
+                    "WHERE a.tenant_id = %s AND a.appeal_id = %s "
+                    f"AND {appeal_unanswered_sql('a')} FOR SHARE OF a",
                     (tenant_id, appeal_id))
                 held = cur.fetchone()
                 if held is None:

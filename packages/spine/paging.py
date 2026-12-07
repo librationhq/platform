@@ -85,7 +85,7 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 
-from packages.spine.escalation import APPEAL_KIND
+from packages.spine.escalation import APPEAL_KIND, appeal_unanswered_sql
 from packages.spine.record_requests import (
     FLOOD_KIND, UNANSWERED_KIND as RECORD_KIND, anyone_can_read, page_subject)
 from packages.spine.reasons import has_visible_character
@@ -442,7 +442,7 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
                 "LEFT JOIN spine.pages p ON p.tenant_id = k.tenant_id "
                 "  AND p.subject_kind = %s AND p.subject_id = k.appeal_id "
                 "WHERE k.tenant_id = %s AND k.escalated_at IS NOT NULL "
-                "  AND a.state <> 'answered' AND p.page_id IS NULL "
+                f"  AND {appeal_unanswered_sql('a')} AND p.page_id IS NULL "
                 "ORDER BY k.escalated_at, k.appeal_id",
                 (APPEAL_KIND, tenant_id))
             unanswered = cur.fetchall()
@@ -575,8 +575,9 @@ def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
         with conn.cursor() as cur:
             if subject_kind == APPEAL_KIND:
                 cur.execute(
-                    "SELECT 1 FROM spine.appeals WHERE tenant_id = %s "
-                    "AND appeal_id = %s AND state <> 'answered' FOR SHARE",
+                    "SELECT 1 FROM spine.appeals a WHERE a.tenant_id = %s "
+                    f"AND a.appeal_id = %s AND {appeal_unanswered_sql('a')} "
+                    "FOR SHARE OF a",
                     (tenant_id, subject_id))
                 if cur.fetchone() is None:
                     return 0   # answered since the arm's read: no page
