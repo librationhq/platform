@@ -703,18 +703,21 @@ def _find_innermost_brace(s):
             i = j + 1
             continue
         if c == "{":
-            stack.append([i, False])
+            stack.append([i, False, False])
         elif c == ",":
             if stack:
                 stack[-1][1] = True
         elif c == "}":
             if stack:
-                open_idx, has_comma = stack.pop()
-                if has_comma or _BRACE_RANGE_RE.fullmatch(s, open_idx + 1, i) is not None:
-                    if _brace_body_has_hint(s[open_idx + 1 : i]):
-                        return open_idx, i, has_comma
-                    if first_found is None:
-                        first_found = (open_idx, i, has_comma)
+                open_idx, has_comma, has_child = stack.pop()
+                if has_comma or (not has_child and _BRACE_RANGE_RE.fullmatch(s, open_idx + 1, i) is not None):
+                    if stack:
+                        stack[-1][2] = True
+                    if not has_child:
+                        if _brace_body_has_hint(s[open_idx + 1 : i]):
+                            return open_idx, i, has_comma
+                        if first_found is None:
+                            first_found = (open_idx, i, has_comma)
         i += 1
     return first_found
 
@@ -800,8 +803,8 @@ def _expand_shell_braces(tok):
     if "{" not in tok or "}" not in tok:
         return [tok]
     max_cands = 32
-    byte_budget = max(4096, 4 * len(tok))
-    work_budget = max(32_768, 8 * len(tok))
+    byte_budget = max(8192, 2 * len(tok))
+    work_budget = max(65_536, 4 * len(tok))
     total_work = 0
     cands = [tok]
     for _ in range(16):
@@ -849,7 +852,7 @@ def _expand_shell_braces(tok):
                 total_work += len(nc)
             if len(next_cands) >= max_cands or total_bytes >= byte_budget or total_work >= work_budget:
                 break
-        if not changed:
+        if not changed or not next_cands:
             break
         cands = next_cands
         if total_work >= work_budget:
@@ -1047,13 +1050,38 @@ def _parse_glob_bracket(seg, i):
     return ("cls", chars, negated), j
 
 
-def _parse_glob_tokens(seg, allow_ext=True):
+def _split_extglob_alts(body):
+    alts = []
+    start = 0
+    depth = 0
+    in_cls = False
+    for idx, ch in enumerate(body):
+        if in_cls:
+            if ch == "]":
+                in_cls = False
+            continue
+        if ch == "[":
+            in_cls = True
+        elif ch == "(":
+            depth += 1
+        elif ch == ")" and depth > 0:
+            depth -= 1
+        elif ch == "|" and depth == 0:
+            alts.append(body[start:idx])
+            start = idx + 1
+            if len(alts) >= 15:
+                break
+    alts.append(body[start:])
+    return alts
+
+
+def _parse_glob_tokens(seg, ext_depth=3):
     tokens = []
     i = 0
     n = len(seg)
     while i < n:
         c = seg[i]
-        if allow_ext and c in "?*@+!" and i + 1 < n and seg[i + 1] == "(":
+        if ext_depth > 0 and c in "?*@+!" and i + 1 < n and seg[i + 1] == "(":
             depth = 1
             j = i + 2
             while j < n and depth > 0:
@@ -1066,8 +1094,8 @@ def _parse_glob_tokens(seg, allow_ext=True):
                 return None
             body = seg[i + 2 : j - 1]
             alts = []
-            for raw_alt in body.split("|")[:16]:
-                alt_toks = _parse_glob_tokens(raw_alt, allow_ext=False)
+            for raw_alt in _split_extglob_alts(body):
+                alt_toks = _parse_glob_tokens(raw_alt, ext_depth - 1)
                 if alt_toks is not None:
                     alts.append(alt_toks)
             if not alts:
@@ -1091,129 +1119,92 @@ def _parse_glob_tokens(seg, allow_ext=True):
     return tokens
 
 
-def _match_simple_tokens_at(tokens, target, start):
-    """Match a simple (non-extglob) token list against target[start:], returning
-    (end_pos, constrained_chars) or None."""
-    tlen = len(tokens)
-    end = start + tlen
-    if end > len(target):
-        return None
-    constrained = 0
-    for k in range(tlen):
-        tok = tokens[k]
-        ch = target[start + k]
+def _match_tokens_sub(tokens, target, start):
+    """Match `tokens` starting at `target[start:]`, returning `{end_pos: max_constrained}`
+    for every prefix of `target[start:]` matched by `tokens`. Bounded because `len(target) <= 8`."""
+    n = len(target)
+    states = {start: 0}
+    for tok in tokens:
+        if not states:
+            break
         kind = tok[0]
+        nxt = {}
         if kind == "lit":
-            if ch != tok[1]:
-                return None
-            constrained += 1
+            ch = tok[1]
+            for pos, con in states.items():
+                if pos < n and target[pos] == ch:
+                    nc = con + 1
+                    if nc > nxt.get(pos + 1, -1):
+                        nxt[pos + 1] = nc
         elif kind == "cls":
             _, chars, negated = tok
-            if (ch in chars) == negated:
-                return None
-            if not negated and len(chars) <= 2:
-                constrained += 1
+            bonus = 1 if (not negated and len(chars) <= 2) else 0
+            for pos, con in states.items():
+                if pos < n and (target[pos] in chars) != negated:
+                    nc = con + bonus
+                    if nc > nxt.get(pos + 1, -1):
+                        nxt[pos + 1] = nc
         elif kind == "qmark":
-            pass
-        else:
-            return None
-    return end, constrained
+            for pos, con in states.items():
+                if pos < n and con > nxt.get(pos + 1, -1):
+                    nxt[pos + 1] = con
+        else:  # ("ext", op, alts)
+            _, op, alts = tok
+            if op == "@":
+                for pos, con in states.items():
+                    for alt in alts:
+                        for ep, ac in _match_tokens_sub(alt, target, pos).items():
+                            nc = con + ac
+                            if nc > nxt.get(ep, -1):
+                                nxt[ep] = nc
+            elif op == "?":
+                for pos, con in states.items():
+                    if con > nxt.get(pos, -1):
+                        nxt[pos] = con
+                    for alt in alts:
+                        for ep, ac in _match_tokens_sub(alt, target, pos).items():
+                            nc = con + ac
+                            if nc > nxt.get(ep, -1):
+                                nxt[ep] = nc
+            elif op == "+" or op == "*":
+                for pos, con in states.items():
+                    reach = {pos: 0}
+                    frontier = [pos]
+                    allow_empty = False
+                    while frontier:
+                        p = frontier.pop()
+                        c0 = reach[p]
+                        for alt in alts:
+                            for ep, ac in _match_tokens_sub(alt, target, p).items():
+                                if ep == p:
+                                    allow_empty = True
+                                    continue
+                                nc = c0 + ac
+                                if nc > reach.get(ep, -1):
+                                    reach[ep] = nc
+                                    frontier.append(ep)
+                    for ep, ac in reach.items():
+                        if op == "+" and ep == pos and not allow_empty:
+                            continue
+                        nc = con + ac
+                        if nc > nxt.get(ep, -1):
+                            nxt[ep] = nc
+            elif op == "!":
+                for pos, con in states.items():
+                    excl = set()
+                    for alt in alts:
+                        excl.update(_match_tokens_sub(alt, target, pos).keys())
+                    for ep in range(pos, n + 1):
+                        if ep not in excl and con > nxt.get(ep, -1):
+                            nxt[ep] = con
+        states = nxt
+    return states
 
 
 def _match_glob_tokens_target(tokens, target):
     """Bounded DP over short root-directory names (len <= 8), returning max constrained
     character count if `tokens` matches `target`, else -1."""
-    nt = len(tokens)
-    n = len(target)
-    memo = {}
-
-    def dp(ti, pos):
-        key = (ti, pos)
-        if key in memo:
-            return memo[key]
-        if ti == nt:
-            res = 0 if pos == n else -1
-            memo[key] = res
-            return res
-        tok = tokens[ti]
-        kind = tok[0]
-        best = -1
-        if kind == "lit":
-            if pos < n and target[pos] == tok[1]:
-                sub = dp(ti + 1, pos + 1)
-                if sub >= 0:
-                    best = sub + 1
-        elif kind == "cls":
-            _, chars, negated = tok
-            if pos < n and (target[pos] in chars) != negated:
-                sub = dp(ti + 1, pos + 1)
-                if sub >= 0:
-                    best = sub + (1 if (not negated and len(chars) <= 2) else 0)
-        elif kind == "qmark":
-            if pos < n:
-                sub = dp(ti + 1, pos + 1)
-                if sub >= 0:
-                    best = sub
-        else:  # ("ext", op, alts)
-            _, op, alts = tok
-            if op == "@":
-                for alt in alts:
-                    res = _match_simple_tokens_at(alt, target, pos)
-                    if res is not None:
-                        end_p, con = res
-                        sub = dp(ti + 1, end_p)
-                        if sub >= 0 and sub + con > best:
-                            best = sub + con
-            elif op == "?":
-                sub0 = dp(ti + 1, pos)
-                if sub0 > best:
-                    best = sub0
-                for alt in alts:
-                    res = _match_simple_tokens_at(alt, target, pos)
-                    if res is not None:
-                        end_p, con = res
-                        sub = dp(ti + 1, end_p)
-                        if sub >= 0 and sub + con > best:
-                            best = sub + con
-            elif op == "+" or op == "*":
-                # Reachable (end_pos -> max constrained) via 0/1+ repetitions within target[pos:].
-                reach = {pos: 0}
-                frontier = [pos]
-                while frontier:
-                    p = frontier.pop()
-                    c0 = reach[p]
-                    for alt in alts:
-                        if not alt:
-                            continue
-                        res = _match_simple_tokens_at(alt, target, p)
-                        if res is not None:
-                            ep, con = res
-                            nc = c0 + con
-                            if nc > reach.get(ep, -1):
-                                reach[ep] = nc
-                                frontier.append(ep)
-                for ep, con in reach.items():
-                    if op == "+" and ep == pos and not any(len(a) == 0 for a in alts):
-                        continue
-                    sub = dp(ti + 1, ep)
-                    if sub >= 0 and sub + con > best:
-                        best = sub + con
-            elif op == "!":
-                for ep in range(pos, n + 1):
-                    excluded = False
-                    for alt in alts:
-                        res = _match_simple_tokens_at(alt, target, pos)
-                        if res is not None and res[0] == ep:
-                            excluded = True
-                            break
-                    if not excluded:
-                        sub = dp(ti + 1, ep)
-                        if sub >= 0 and sub > best:
-                            best = sub
-        memo[key] = best
-        return best
-
-    return dp(0, 0)
+    return _match_tokens_sub(tokens, target, 0).get(len(target), -1)
 
 
 def _match_root_glob_or_extglob(seg):
