@@ -208,7 +208,7 @@ def _seal(cur, tenant_id, card_id, literal, payload):
 def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
           detail=None, provider_ref=None, wire=None, channel=None,
           observed_attempt: tuple[datetime, int] | None = None, send_clock=None,
-          notice_id=None):
+          notice_id=None, fictional_only: bool = False):
     """One honest state move + its seal, in ONE transaction; refuses when
     the row is not where the caller believed (the CAS discipline).
 
@@ -298,6 +298,12 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
                     cur, tenant_id=tenant_id, notice_id=notice_id)
                 if parent.card_id != str(card_id):
                     raise ValueError("delivery and locked notice disagree on card")
+            if to == "sending" and fictional_only:
+                # #2299: lock spine.tenants FOR SHARE strictly after
+                # lock_notice_parent() (`cards -> notices -> tenants`) so a
+                # concurrent synthetic -> live cutover cannot race a
+                # fictional_only wire into `sending` / wire dispatch.
+                _require_fictional(cur, tenant_id=tenant_id, lock=True)
             cur.execute(
                 # kept one literal so the tenancy census sees tenant_id in it
                 ("UPDATE spine.delivery_projections SET state = %(to)s, "
@@ -691,6 +697,47 @@ class NotFictional(ValueError):
     synthetic (#502). Raised before anything is claimed, moved or sealed."""
 
 
+_NOT_FICTIONAL = (
+    "the wire may carry only fictional data and this campus is not "
+    "synthetic: refusing before anything is claimed, moved or sealed")
+
+
+def _is_fictional_only(seam) -> bool:
+    """True when `seam` declares `fictional_only = True` on its class or
+    instance (#502, #2299). Uses `is True` so test doubles that answer
+    every attribute (such as `MagicMock`) are never misclassified, and
+    checks the class first so an instance attribute cannot weaken a
+    class-level declaration."""
+    return (seam is not None
+            and (getattr(type(seam), "fictional_only", False) is True
+                 or getattr(seam, "fictional_only", False) is True))
+
+
+def _any_fictional_only(adapters) -> bool:
+    return any(_is_fictional_only(seam) for seam in adapters.values())
+
+
+def _require_fictional(cur, *, tenant_id: str, lock: bool = False) -> None:
+    """Refuse with `NotFictional` unless `spine.tenants.synthetic IS TRUE`.
+
+    When `lock=True`, acquires `FOR SHARE` on `spine.tenants` inside the
+    caller's transaction (strictly after `lock_notice_parent()`, keeping the
+    canonical acyclic lock order `cards -> notices -> tenants`). `FOR SHARE`
+    (never `FOR KEY SHARE`, which does not conflict with `UPDATE spine.tenants
+    SET synthetic = false`'s `FOR NO KEY UPDATE` lock) serializes against a
+    concurrent synthetic -> live campus cutover (#2299)."""
+    assert_session_tenant(cur, tenant_id)
+    if lock:
+        cur.execute("SELECT synthetic FROM spine.tenants "
+                    "WHERE tenant_id = %s FOR SHARE", (tenant_id,))
+    else:
+        cur.execute("SELECT synthetic FROM spine.tenants "
+                    "WHERE tenant_id = %s", (tenant_id,))
+    row = cur.fetchone()
+    if row is None or row[0] is not True:
+        raise NotFictional(_NOT_FICTIONAL)
+
+
 def _enclosure(conn, *, tenant_id, adapters) -> None:
     """THE NOTICE DRIVE'S FICTIONAL-TENANT GATE (#502 slice 2), the one page
     delivery and the ride-back already keep: while a seam is a wire that may
@@ -698,18 +745,10 @@ def _enclosure(conn, *, tenant_id, adapters) -> None:
     the loopback adapter does), the campus must be synthetic, or nothing is
     claimed, minted, moved or sealed. A seam that declares nothing (every
     in-process fake) is not asked about, and no database read is made."""
-    if not any(getattr(type(seam), "fictional_only", False) is True
-               for seam in adapters.values() if seam is not None):
+    if not _any_fictional_only(adapters):
         return
     with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        cur.execute("SELECT synthetic FROM spine.tenants "
-                    "WHERE tenant_id = %s", (tenant_id,))
-        row = cur.fetchone()
-    if row is None or row[0] is not True:
-        raise NotFictional(
-            "the wire may carry only fictional data and this campus is not "
-            "synthetic: refusing before anything is claimed, moved or sealed")
+        _require_fictional(cur, tenant_id=tenant_id, lock=False)
 
 
 def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
@@ -738,12 +777,13 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
     read it, and a direct caller that passes none gets `wall_clock()`
     once."""
     send_clock = send_clock or wall_clock()
+    adapters = {"sms": adapter, "email": email_adapter}
+    fictional_only = _any_fictional_only(adapters)
     # N2c (door 4457 A2): the seams answer BEFORE the fence — a refused
     # pass leaves the item `pending`, the notice `approved`, no row
     # minted and nothing sealed.
-    _declared_wires({"sms": adapter, "email": email_adapter})
-    _enclosure(conn, tenant_id=tenant_id,
-               adapters={"sms": adapter, "email": email_adapter})
+    _declared_wires(adapters)
+    _enclosure(conn, tenant_id=tenant_id, adapters=adapters)
     claim_for_send(conn, tenant_id=tenant_id, outbox_id=outbox_id,
                    claimant=claimant, lease_seconds=60)
     proceed_to_wire(conn, tenant_id=tenant_id, outbox_id=outbox_id,
@@ -888,6 +928,16 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
     # ② the lawful notice move + its seal, one transaction.
     with conn.transaction():
         with conn.cursor() as cur:
+            if fictional_only:
+                # #2299: lock `cards -> notices -> tenants FOR SHARE` before
+                # moving the notice to `dispatching` or minting rows so a
+                # concurrent synthetic -> live cutover aborts cleanly here.
+                parent = lock_notice_parent(
+                    cur, tenant_id=tenant_id, notice_id=notice_id)
+                if parent.card_id != str(card_id):
+                    raise ValueError(
+                        "notice and locked parent disagree on card")
+                _require_fictional(cur, tenant_id=tenant_id, lock=True)
             # §5.6's triad: an in-flight notice CARRIES its expiry
             # (the schema's expiry_in_flight CHECK). Nothing upstream
             # sets one yet, so the dispatch move SUPPLIES IT VISIBLY —
@@ -974,9 +1024,7 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
 
     # ④b the wire — the shared loop `resume_send` re-enters.
     counts = _drive_queued(conn, tenant_id=tenant_id, card_id=card_id,
-                           notice_id=notice_id,
-                           adapters={"sms": adapter,
-                                     "email": email_adapter},
+                           notice_id=notice_id, adapters=adapters,
                            send_clock=send_clock, budget=budget)
     with conn.cursor() as cur:
         # **THE BELT, RE-CUT FOR CHANNEL MULTIPLICITY.** The old line
@@ -1005,7 +1053,8 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
             (tenant_id, notice_id, send_clock))
         counts["deferred"] = cur.fetchone()[0]
     counts["withdrawn"] = len(withdrawn)
-    _activate(conn, tenant_id=tenant_id, notice_id=notice_id)
+    _activate(conn, tenant_id=tenant_id, notice_id=notice_id,
+              fictional_only=fictional_only)
     return {"notice_id": str(notice_id), **counts}
 
 
@@ -1315,6 +1364,7 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
     passes; a direct caller that passes none gets `wall_clock()` once."""
     send_clock = send_clock or wall_clock()
     wires = _declared_wires(adapters)
+    fictional_only = _any_fictional_only(adapters)
     _enclosure(conn, tenant_id=tenant_id, adapters=adapters)
     # The head's refusals live in `_signed_head` since #873, which the
     # release, the resume and the console's notices read ask too. The wire
@@ -1399,6 +1449,13 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
             # never touched, and a row something else moved refuses as
             # `_move` does, which `release_deferred` records per notice.
             with conn.transaction(), conn.cursor() as cur:
+                if fictional_only:
+                    parent = lock_notice_parent(
+                        cur, tenant_id=tenant_id, notice_id=notice_id)
+                    if parent.card_id != str(card_id):
+                        raise ValueError(
+                            "delivery and locked notice disagree on card")
+                    _require_fictional(cur, tenant_id=tenant_id, lock=True)
                 cur.execute(
                     "UPDATE spine.delivery_projections SET "
                     "state = 'endpoint_suppressed', detail = %s, "
@@ -1447,6 +1504,12 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
         # notice again under its parent lock. Every path that hands a row to
         # a wire (`run_send`, `resume_send`, `release_deferred`, and the
         # bound's own move below) comes through here.
+        # #2299: re-check the enclosure before opening a wire for this row so a
+        # cutover that already committed during an earlier recipient stops
+        # before any socket opens; `_move(..., to='sending')` enforces the
+        # authoritative `FOR SHARE` lock under `lock_notice_parent()`.
+        if fictional_only:
+            _enclosure(conn, tenant_id=tenant_id, adapters=adapters)
         _turn_is_open(conn, tenant_id=tenant_id, notice_id=notice_id)
         # **ASK THE WIRE FIRST, THEN MOVE THE ROW (#502).** The schema has no
         # way back out of `sending` (0144), so a send that provably never
@@ -1471,10 +1534,11 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
                 # follow-up open for as long as it waits (restore_reach.py),
                 # so a wire that stays unreachable fails it, by the edges the
                 # schema has, and her human is asked at once (R6).
-                counts["failed"] += 1
                 _move(conn, tenant_id=tenant_id, card_id=card_id,
                       delivery_id=delivery_id, expect="queued", to="sending",
-                      notice_id=notice_id, send_clock=send_clock, **said)
+                      notice_id=notice_id, send_clock=send_clock,
+                      fictional_only=fictional_only, **said)
+                counts["failed"] += 1
                 _move(conn, tenant_id=tenant_id, card_id=card_id,
                       delivery_id=delivery_id, expect="sending", to="failed",
                       detail=NOT_ATTEMPTED_PAST_BOUND, notice_id=notice_id,
@@ -1484,6 +1548,13 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
             # (`detail` is mutable; a same-state write is lawful) and stays
             # owed: the next pass tries it again.
             with conn.transaction(), conn.cursor() as cur:
+                if fictional_only:
+                    parent = lock_notice_parent(
+                        cur, tenant_id=tenant_id, notice_id=notice_id)
+                    if parent.card_id != str(card_id):
+                        raise ValueError(
+                            "delivery and locked notice disagree on card")
+                    _require_fictional(cur, tenant_id=tenant_id, lock=True)
                 cur.execute(
                     "UPDATE spine.delivery_projections SET detail = %s "
                     "WHERE tenant_id = %s AND delivery_id = %s "
@@ -1494,7 +1565,8 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
         try:
             _move(conn, tenant_id=tenant_id, card_id=card_id,
                   delivery_id=delivery_id, expect="queued", to="sending",
-                  notice_id=notice_id, send_clock=send_clock, **said)
+                  notice_id=notice_id, send_clock=send_clock,
+                  fictional_only=fictional_only, **said)
         except BaseException:
             if wire_open is not None:
                 wire_open.close()  # the row could not move: nothing is written
@@ -1530,7 +1602,8 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
     return counts
 
 
-def _activate(conn, *, tenant_id, notice_id) -> None:
+def _activate(conn, *, tenant_id, notice_id,
+              fictional_only: bool = False) -> None:
     """dispatching → notice_active — the computed consequence (the
     module docstring's stated choice). Rowcount 0 is lawful ONLY when the
     notice is already active; anything else refuses (the door's F6).
@@ -1547,6 +1620,8 @@ def _activate(conn, *, tenant_id, notice_id) -> None:
     reason.**"""
     with conn.transaction(), conn.cursor() as cur:
         lock_notice_parent(cur, tenant_id=tenant_id, notice_id=notice_id)
+        if fictional_only:
+            _require_fictional(cur, tenant_id=tenant_id, lock=True)
         cur.execute(
             "UPDATE spine.notices n SET state = 'notice_active' "
             "WHERE n.tenant_id = %s AND n.notice_id = %s "
@@ -1573,10 +1648,11 @@ def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
     fresh outbox item), never around it. The drive runs on `send_clock`,
     or on `wall_clock()` read once when a direct caller passes none."""
     send_clock = send_clock or wall_clock()
+    adapters = {"sms": adapter, "email": email_adapter}
+    fictional_only = _any_fictional_only(adapters)
     # N2c (door 4457 A2): the seams first, before anything is read.
-    _declared_wires({"sms": adapter, "email": email_adapter})
-    _enclosure(conn, tenant_id=tenant_id,
-               adapters={"sms": adapter, "email": email_adapter})
+    _declared_wires(adapters)
+    _enclosure(conn, tenant_id=tenant_id, adapters=adapters)
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute("SELECT state, card_id FROM spine.notices WHERE "
@@ -1597,11 +1673,10 @@ def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
     # value; the rows stay queued and recoverable.
     verify_hold_epoch(conn, tenant_id=tenant_id, notice_id=notice_id)
     counts = _drive_queued(conn, tenant_id=tenant_id, card_id=str(card_id),
-                           notice_id=notice_id,
-                           adapters={"sms": adapter,
-                                     "email": email_adapter},
+                           notice_id=notice_id, adapters=adapters,
                            send_clock=send_clock, budget=budget)
-    _activate(conn, tenant_id=tenant_id, notice_id=notice_id)
+    _activate(conn, tenant_id=tenant_id, notice_id=notice_id,
+              fictional_only=fictional_only)
     # **NO FALSE ZEROS (the door's P3).** ~~A resumer never re-computes
     # suppression — the dispatch transaction already recorded it per
     # person — so it OMITS those keys~~ — AMENDED 2026-09-02 (D-24 /
@@ -1659,11 +1734,11 @@ def release_deferred(conn, *, tenant_id: str, adapter,
     `wall_clock()` read once when a direct caller passes none.
     """
     send_clock = send_clock or wall_clock()
+    adapters = {"sms": adapter, "email": email_adapter}
     # N2c (door 4457 A2): the seams first, before the scan — an epoch
     # refusal below writes and seals, and a bare seam must not reach it.
-    _declared_wires({"sms": adapter, "email": email_adapter})
-    _enclosure(conn, tenant_id=tenant_id,
-               adapters={"sms": adapter, "email": email_adapter})
+    _declared_wires(adapters)
+    _enclosure(conn, tenant_id=tenant_id, adapters=adapters)
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         # Due rows only, and their notices' identities — one statement, so
@@ -1692,6 +1767,9 @@ def release_deferred(conn, *, tenant_id: str, adapter,
         due = [(n, c) for n, c, _ in cur.fetchall()]
     released = []
     for notice_id, card_id in due:
+        # #2299: re-check enclosure between notices so a cutover after an
+        # earlier notice aborts before epoch/words refusal writes or wire opens.
+        _enclosure(conn, tenant_id=tenant_id, adapters=adapters)
         # **Q-33: THE EPOCH MUST SURVIVE THE HOLD.** The fence ran hours
         # ago; the world may have moved — a revocation, a lowered cap, a
         # thrown freeze. Re-verify per notice, refuse LOUDLY-IN-THE-RETURN
@@ -1717,8 +1795,7 @@ def release_deferred(conn, *, tenant_id: str, adapter,
             counts = _drive_queued(conn, tenant_id=tenant_id,
                                    card_id=str(card_id),
                                    notice_id=str(notice_id),
-                                   adapters={"sms": adapter,
-                                             "email": email_adapter},
+                                   adapters=adapters,
                                    send_clock=send_clock, budget=budget)
         except EpochStale as exc:
             # The refusal — whether at the head or raised by `_move`
