@@ -1064,7 +1064,19 @@ function extractHumanCandidates(src) {
             ts.forEachChild(stmtNode, walkBodyReturns);
           }
           ts.forEachChild(n.body, walkBodyReturns);
-          barriers.push([bodyStart, Math.min(tagStart, firstJsxReturnExprStart)]);
+          const preambleEnd = Math.min(tagStart, firstJsxReturnExprStart);
+          const preambleText = sliceNode(bodyStart, preambleEnd);
+          for (const m of (preambleText + '<').matchAll(/(?<!=)>([^<>]+)</g)) {
+            if (m[1]) jsxFound.push([m[1], null]);
+          }
+          if (/(?<!=)>/.test(preambleText) && (preambleText.includes('/*') || preambleText.includes('//'))) {
+            for (const stmt of n.body.statements) {
+              if (stmt.getStart(sf) < preambleEnd && !hasJsx(stmt)) {
+                collectAllStringsIn(stmt, propFound);
+              }
+            }
+          }
+          barriers.push([bodyStart, preambleEnd]);
           ts.forEachChild(n.body, collectBarriers);
           return;
         }
@@ -3450,6 +3462,10 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
             ('ns:tier attribute', f'\nfunction R3P05d() {{ return (<Entry ns:tier="{planted_claim}" />) }}\n'),
             # Fail-closed parse diagnostics / unclosed block comment
             ('unclosed block comment before JSX', f'\n/* unclosed block comment\nfunction R3FailClosed() {{ return (<p>{planted_claim}</p>) }}\n'),
+            # Delta Attacker R3 P0-6: preamble `>` expressions & nested helper returns in block-bodied JSX callbacks
+            ('block callback preamble ternary after >', f"\nfunction R3P06a(xs: number[]) {{ return (<div>{{xs.map((x) => {{ const msg = x > 0 ? '{planted_claim}' : ''; return <span>{{msg}}</span> }})}}</div>) }}\n"),
+            ('block callback nested helper return after >', f"\nfunction R3P06b(xs: number[]) {{ return (<div>{{xs.map((x) => {{ const helper = () => {{ if (x > 0) return '{planted_claim}'; return '' }}; return <span>{{helper()}}</span> }})}}</div>) }}\n"),
+            ('block callback preamble > with comment-shaped <', f"\nfunction R3P06c(xs: number[]) {{ return (<div>{{xs.map((x) => {{ const msg = x > 0 ? '/* < */ {planted_claim}' : ''; return <span>{{msg}}</span> }})}}</div>) }}\n"),
         )
         # Differential Attacker R3 P0-3 (template-interpolation identifier parity with main)
         template_id_cases = (
