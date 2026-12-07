@@ -313,6 +313,26 @@ def page_words(html):
     return reader.texts
 
 
+class _AllText(HTMLParser):
+    """Every visible text run in a served HTML document (title included)."""
+
+    def __init__(self):
+        super().__init__()
+        self.parts = []
+
+    def handle_data(self, data):
+        text = " ".join(data.split())
+        if text:
+            self.parts.append(text)
+
+
+def document_text(html):
+    reader = _AllText()
+    reader.feed(html)
+    reader.close()
+    return " ".join(reader.parts)
+
+
 def _chain(exc):
     """An error, the errors it groups, and their causes, in order."""
     seen, todo = [], [exc]
@@ -374,7 +394,8 @@ STEPS = {
         "other failure of the read fails the step"),
     "test_15_a_stranger_cannot_reach_her_report": (
         "R1", "refusal: a stranger with no receipt, and with another "
-        "campus's receipt over her report, gets the one refused page and "
+        "campus's receipt over her report, gets the one refused page "
+        "(carrying only what the walk holds a refusal may show) and "
         "writes no contest; another report's receipt opens that report's "
         "page, never hers"),
     "test_16_no_session_a_forged_session_and_another_campus_are_refused": (
@@ -1457,6 +1478,24 @@ class CompletionWalk(unittest.TestCase):
         self.addCleanup(stranger.close)
         nowhere = stranger.get("/r/" + "A" * 43)
         self.assertEqual(nowhere.status_code, 404)
+        # the walk holds in its own words what a refused page may show (#812),
+        # so a refusal carrying her report's status (in text, comments,
+        # attributes, end-tag payloads, unclosed EOF tags, extra tags, or HTML
+        # entities) is never compared only with the product's own refused page
+        violations = case.check_refused_page(
+            nowhere.text,
+            secrets=(report, receipt, case.PLACE, case.AFTER_HOURS_ROLE,
+                     case.MEMBER))
+        self.assertEqual(violations, [],
+                         "the refused page carries markup or words outside "
+                         f"what a refusal may show: {violations}")
+        self.assertEqual(page_words(nowhere.text), case.REFUSED_WORDS,
+                         "the refused page shows words outside what a "
+                         "refusal may show")
+        self.assertEqual(document_text(nowhere.text),
+                         " ".join([case.REFUSED_TITLE, *case.REFUSED_WORDS]),
+                         "the refused page carries text outside what a "
+                         "refusal may show")
         self.drafted(nowhere.text)
         for guess in (report, door.token(case.OTHER_TENANT, report)):
             r = stranger.get(f"/r/{guess}")
