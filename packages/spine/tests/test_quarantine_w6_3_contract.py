@@ -1365,7 +1365,15 @@ class QuarantineW63Contract(unittest.TestCase):
             if "from spine.intake_overflow" in low and "count(*)" in low:
                 return [(len(pending_rows),)]
             if "from spine.intake_overflow" in low and "for update skip locked" in low:
+                if isinstance(params, tuple) and len(params) == 3:
+                    n = params[2]
+                    batch = pending_rows[:n]
+                    del pending_rows[:n]
+                    return batch
                 return [pending_rows.pop(0)] if pending_rows else []
+            if "from spine.staging_quarantine" in low and "for update" in low:
+                events_log.append(f"lock_q:{params[1]}")
+                return [(1,)]
             if "from spine.cards" in low and "for share" in low:
                 cids = (params or {}).get("card_ids", [])
                 events_log.append(f"lock_cards:{cids}")
@@ -1396,7 +1404,13 @@ class QuarantineW63Contract(unittest.TestCase):
             "commit:1", events_log[idx_high:idx_low],
             f"[P1-1] O1's top-level tx MUST commit before O2 locks C_low: {events_log}")
 
-        # Inside an already-open caller transaction (`INTRANS`), cap to limit=1
+        # Inside an already-open caller transaction (`INTRANS`, e.g.
+        # `POST /api/reports`'s `_receive_ordinary_web_report`), preserve full
+        # `_DRAIN_BATCH` (3) rows per arrival while pre-locking ALL batch
+        # `staging_quarantine` rows (ASC) and `spine.cards` rows (`[C_low, C_high]`
+        # ASC) BEFORE landing row 1 so AB-BA deadlocks remain impossible.
+        q_low = "00000000-0000-4000-8000-000000000501"
+        q_high = "00000000-0000-4000-8000-000000000502"
         pending_rows[:] = [
             (str(uuid.uuid4()), {
                 "source_channel": "member_web",
@@ -1406,7 +1420,8 @@ class QuarantineW63Contract(unittest.TestCase):
                 "provenance": {"source": "member_web", "chain": "direct"},
                 damper._W6_3_SHIELD_KEY: {
                     "implicated_refs": [], "any_elevated": False,
-                    "linked_card_ids": [c_high]},
+                    "linked_card_ids": [c_high],
+                    "source_quarantine_ids": [q_high]},
             }, "normal", FIXED_NOW),
             (str(uuid.uuid4()), {
                 "source_channel": "member_web",
@@ -1416,7 +1431,8 @@ class QuarantineW63Contract(unittest.TestCase):
                 "provenance": {"source": "member_web", "chain": "direct"},
                 damper._W6_3_SHIELD_KEY: {
                     "implicated_refs": [], "any_elevated": False,
-                    "linked_card_ids": [c_low]},
+                    "linked_card_ids": [c_low],
+                    "source_quarantine_ids": [q_low]},
             }, "normal", FIXED_NOW),
         ]
         events_log.clear()
@@ -1435,8 +1451,19 @@ class QuarantineW63Contract(unittest.TestCase):
                 provenance={"source": "member_web", "chain": "direct"},
                 _drain=True)
         self.assertEqual(
-            len(pending_rows), 1,
-            "[P1-1] nested caller-owned tx must drain at most 1 row")
+            len(pending_rows), 0,
+            "[P1-1] INTRANS submit_report must still drain full _DRAIN_BATCH (both rows)")
+        first_q_lock = next(e for e in events_log if e.startswith("lock_q:"))
+        first_c_lock = next(e for e in events_log if e.startswith("lock_cards:"))
+        self.assertEqual(
+            first_q_lock, f"lock_q:['{q_low}', '{q_high}']",
+            f"[P1-1] INTRANS batch must pre-lock [Q_low, Q_high] ASC first: {events_log}")
+        self.assertEqual(
+            first_c_lock, f"lock_cards:['{c_low}', '{c_high}']",
+            f"[P1-1] INTRANS batch must pre-lock [C_low, C_high] ASC first: {events_log}")
+        self.assertLess(
+            events_log.index(first_q_lock), events_log.index(first_c_lock),
+            f"[P1-1] batch staging_quarantine lock must precede spine.cards lock: {events_log}")
 
         # ── [P1-2] subjects.notice / task / page / assignment / episode ──
         notice_id = str(uuid.uuid4())
@@ -1791,7 +1818,9 @@ class QuarantineW63Contract(unittest.TestCase):
             quarantine_read._OPEN,
             "[P2-1a] quarantine_read._OPEN must guard and check _w6_3_shield.implicated_refs directly")
 
-        # (4) [P2-1b] drain_overflow inside an INTRANS caller caps to 1 row
+        # (4) [P2-1b] drain_overflow inside an INTRANS caller drains full batch
+        # while pre-locking [Q_low, Q_high] ASC then [C_low, C_high] ASC BEFORE
+        # landing row 1.
         import psycopg as _psycopg
 
         class _IntransConn(_RecordingConn):
@@ -1801,6 +1830,8 @@ class QuarantineW63Contract(unittest.TestCase):
                     transaction_status = _psycopg.pq.TransactionStatus.INTRANS
                 return _Info()
 
+        c_low_in = "00000000-0000-4000-8000-000000000601"
+        c_high_in = "00000000-0000-4000-8000-000000000602"
         rows_in = [
             (str(uuid.uuid4()), {
                 "source_channel": "member_web",
@@ -1808,6 +1839,10 @@ class QuarantineW63Contract(unittest.TestCase):
                 "verification_tier": "unverified",
                 "content_text": "Fictional intrans 1.",
                 "provenance": {"source": "member_web", "chain": "direct"},
+                damper._W6_3_SHIELD_KEY: {
+                    "implicated_refs": [], "any_elevated": False,
+                    "linked_card_ids": [c_high_in],
+                    "source_quarantine_ids": [q2_id]},
             }, "normal", FIXED_NOW),
             (str(uuid.uuid4()), {
                 "source_channel": "member_web",
@@ -1815,13 +1850,27 @@ class QuarantineW63Contract(unittest.TestCase):
                 "verification_tier": "unverified",
                 "content_text": "Fictional intrans 2.",
                 "provenance": {"source": "member_web", "chain": "direct"},
+                damper._W6_3_SHIELD_KEY: {
+                    "implicated_refs": [], "any_elevated": False,
+                    "linked_card_ids": [c_low_in],
+                    "source_quarantine_ids": [q1_id]},
             }, "normal", FIXED_NOW),
         ]
+        in_locks: list[tuple[str, object]] = []
 
         def intrans_handler(sql, params):
             low = sql.lower()
             if "from spine.intake_overflow" in low and "for update skip locked" in low:
-                return [rows_in.pop(0)] if rows_in else []
+                n = params[2] if isinstance(params, tuple) and len(params) == 3 else 1
+                batch = rows_in[:n]
+                del rows_in[:n]
+                return batch
+            if "from spine.staging_quarantine" in low and "for update" in low:
+                in_locks.append(("q", params[1]))
+                return [(1,)]
+            if "from spine.cards" in low and "for share" in low:
+                in_locks.append(("c", (params or {}).get("card_ids", [])))
+                return []
             if low.strip().startswith("update spine.intake_overflow"):
                 return [(params[1],)]
             return []
@@ -1834,9 +1883,13 @@ class QuarantineW63Contract(unittest.TestCase):
         ):
             drained_in = damper.drain_overflow(
                 iconn, tenant_id=T1, source_channel="member_web", limit=10)
-        self.assertEqual(len(drained_in), 1,
-                         "[P2-1b] drain_overflow inside caller INTRANS tx must drain at most 1 row")
-        self.assertEqual(len(rows_in), 1)
+        self.assertEqual(len(drained_in), 2,
+                         "[P2-1b] drain_overflow inside INTRANS must drain full batch")
+        self.assertEqual(len(rows_in), 0)
+        self.assertEqual(
+            in_locks[:2],
+            [("q", [q1_id, q2_id]), ("c", [c_low_in, c_high_in])],
+            f"[P2-1b] INTRANS batch must pre-lock [Q1, Q2] ASC then [C_low, C_high] ASC: {in_locks}")
 
 
 if __name__ == "__main__":

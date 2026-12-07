@@ -1664,39 +1664,13 @@ class QuarantineW63Live(unittest.TestCase):
         C_high) then O2 (linked to C_low < C_high) concurrently with
         `readmit_quarantined` on a multi-card `access.member_view` row
         referencing `[C_low, C_high]` must NEVER hit `DeadlockDetected`
-        (`SQLSTATE 40P01`) because opportunistic drain commits each row in its
-        own top-level transaction, releasing `C_high FOR SHARE` before
-        claiming `O2`."""
+        (`SQLSTATE 40P01`) in EITHER idle mode (per-row top-level txs) OR
+        `INTRANS` mode (`POST /api/reports`'s enclosing tx, pre-locking
+        `[C_low, C_high]` ascending BEFORE landing O1), while still draining
+        BOTH O1 and O2 in one arrival."""
         c1, _ = self._seed_card(implicated_refs=None, shield_level="default")
         c2, _ = self._seed_card(implicated_refs=None, shield_level="default")
         c_low, c_high = (c1, c2) if c1 < c2 else (c2, c1)
-
-        # Queue O1 (earlier enqueued_at, linked to C_high) then O2 (linked to C_low)
-        self._own(
-            "INSERT INTO spine.intake_overflow "
-            "(tenant_id, payload, priority, enqueued_at) "
-            "VALUES (%s, %s::jsonb, 'normal', now() - interval '10 seconds'), "
-            "(%s, %s::jsonb, 'normal', now() - interval '5 seconds')",
-            T1, json.dumps({
-                "source_channel": "member_web",
-                "reporter_ref": "p11-o1@example.edu",
-                "verification_tier": "unverified",
-                "content_text": f"Fictional p11 O1 {uuid.uuid4().hex}.",
-                "provenance": {"source": "member_web", "chain": "direct"},
-                damper._W6_3_SHIELD_KEY: {
-                    "implicated_refs": [], "any_elevated": False,
-                    "linked_card_ids": [c_high]},
-            }),
-            T1, json.dumps({
-                "source_channel": "member_web",
-                "reporter_ref": "p11-o2@example.edu",
-                "verification_tier": "unverified",
-                "content_text": f"Fictional p11 O2 {uuid.uuid4().hex}.",
-                "provenance": {"source": "member_web", "chain": "direct"},
-                damper._W6_3_SHIELD_KEY: {
-                    "implicated_refs": [], "any_elevated": False,
-                    "linked_card_ids": [c_low]},
-            }))
         q_mv = self._insert_quarantine({
             "staging_id": str(uuid.uuid4()),
             "card_id": None,
@@ -1704,78 +1678,132 @@ class QuarantineW63Live(unittest.TestCase):
             "payload": {"subjects": {"card": [c_low, c_high]}},
         })
 
-        o1_locked_c_high = threading.Event()
-        readmit_started = threading.Event()
-        real_intake = damper.intake_report
-        o1_seen = []
+        for mode in ("idle", "intrans"):
+            with self.subTest(mode=mode):
+                tag = uuid.uuid4().hex
+                # Queue O1 (earlier enqueued_at, linked to C_high) then O2 (linked to C_low)
+                self._own(
+                    "INSERT INTO spine.intake_overflow "
+                    "(tenant_id, payload, priority, enqueued_at) "
+                    "VALUES (%s, %s::jsonb, 'normal', now() - interval '10 seconds'), "
+                    "(%s, %s::jsonb, 'normal', now() - interval '5 seconds')",
+                    T1, json.dumps({
+                        "source_channel": "member_web",
+                        "reporter_ref": f"p11-{mode}-o1@example.edu",
+                        "verification_tier": "unverified",
+                        "content_text": f"Fictional p11 {mode} O1 {tag}.",
+                        "provenance": {"source": "member_web", "chain": "direct"},
+                        damper._W6_3_SHIELD_KEY: {
+                            "implicated_refs": [], "any_elevated": False,
+                            "linked_card_ids": [c_high]},
+                    }),
+                    T1, json.dumps({
+                        "source_channel": "member_web",
+                        "reporter_ref": f"p11-{mode}-o2@example.edu",
+                        "verification_tier": "unverified",
+                        "content_text": f"Fictional p11 {mode} O2 {tag}.",
+                        "provenance": {"source": "member_web", "chain": "direct"},
+                        damper._W6_3_SHIELD_KEY: {
+                            "implicated_refs": [], "any_elevated": False,
+                            "linked_card_ids": [c_low]},
+                    }))
 
-        def synchronized_intake(conn, **kw):
-            res = real_intake(conn, **kw)
-            if not o1_seen and "p11 O1" in (kw.get("content_text") or ""):
-                o1_seen.append(True)
-                # O1 now holds `C_high FOR SHARE`. Wake Thread B (multi-card
-                # readmit) and wait until Thread B has either acquired `C_low`
-                # and is waiting on `C_high` (AB-BA trigger if O1 didn't commit!)
-                # or already finished.
-                o1_locked_c_high.set()
-                readmit_started.wait(timeout=3.0)
-                time.sleep(0.25)
-            return res
+                o1_locked_c_high = threading.Event()
+                readmit_started = threading.Event()
+                real_intake = damper.intake_report
+                o1_seen = []
 
-        conn_a = psycopg.connect(self.app_dsn, autocommit=True)
-        conn_b = psycopg.connect(self.app_dsn, autocommit=True)
-        conn_a.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
-        conn_b.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
-        errors_a: list[BaseException] = []
-        errors_b: list[BaseException] = []
+                def synchronized_intake(conn, _seen=o1_seen, _t=tag,
+                                        _ev1=o1_locked_c_high,
+                                        _ev2=readmit_started, **kw):
+                    res = real_intake(conn, **kw)
+                    if not _seen and f"O1 {_t}" in (kw.get("content_text") or ""):
+                        _seen.append(True)
+                        _ev1.set()
+                        _ev2.wait(timeout=3.0)
+                        time.sleep(0.25)
+                    return res
 
-        def run_submit():
-            try:
-                damper.submit_report(
-                    conn_a, tenant_id=T1, source_channel="member_web",
-                    reporter_ref="p11-arriver@example.edu",
-                    verification_tier="unverified",
-                    content_text=f"Fictional p11 arrival {uuid.uuid4().hex}.",
-                    provenance={"source": "member_web", "chain": "direct"},
-                    _drain=True)
-            except BaseException as exc:
-                errors_a.append(exc)
+                conn_a = psycopg.connect(self.app_dsn, autocommit=True)
+                conn_b = psycopg.connect(self.app_dsn, autocommit=True)
+                conn_a.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+                conn_b.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+                errors_a: list[BaseException] = []
+                errors_b: list[BaseException] = []
 
-        def run_readmit():
-            try:
-                if not o1_locked_c_high.wait(timeout=5.0):
-                    return
-                readmit_started.set()
+                def run_submit(_m=mode, _ca=conn_a, _ea=errors_a, _t=tag):
+                    try:
+                        if _m == "intrans":
+                            with _ca.transaction():
+                                damper.submit_report(
+                                    _ca, tenant_id=T1,
+                                    source_channel="member_web",
+                                    reporter_ref="p11-arriver@example.edu",
+                                    verification_tier="unverified",
+                                    content_text=f"Fictional p11 {_m} arrival {_t}.",
+                                    provenance={"source": "member_web",
+                                                "chain": "direct"},
+                                    _drain=True)
+                        else:
+                            damper.submit_report(
+                                _ca, tenant_id=T1, source_channel="member_web",
+                                reporter_ref="p11-arriver@example.edu",
+                                verification_tier="unverified",
+                                content_text=f"Fictional p11 {_m} arrival {_t}.",
+                                provenance={"source": "member_web",
+                                            "chain": "direct"},
+                                _drain=True)
+                    except BaseException as exc:
+                        _ea.append(exc)
+
+                def run_readmit(_cb=conn_b, _eb=errors_b,
+                                _ev1=o1_locked_c_high, _ev2=readmit_started):
+                    try:
+                        if not _ev1.wait(timeout=5.0):
+                            return
+                        _ev2.set()
+                        try:
+                            readmit_quarantined(
+                                _cb, tenant_id=T1, quarantine_id=q_mv,
+                                operator_ref=BYSTANDER_SEAT,
+                                reason="p11 multi-card readmit")
+                        except ValueError:
+                            pass
+                    except BaseException as exc:
+                        _eb.append(exc)
+
                 try:
-                    readmit_quarantined(
-                        conn_b, tenant_id=T1, quarantine_id=q_mv,
-                        operator_ref=BYSTANDER_SEAT,
-                        reason="p11 multi-card readmit")
-                except ValueError:
-                    # Expected: non-intake access.member_view row is 409/ValueError
-                    pass
-            except BaseException as exc:
-                errors_b.append(exc)
+                    with (
+                        mock.patch.dict(damper.ADMISSION,
+                                        {"unverified_per_window": 10_000}),
+                        mock.patch.object(damper, "intake_report",
+                                          side_effect=synchronized_intake),
+                    ):
+                        ta = threading.Thread(target=run_submit, daemon=True)
+                        tb = threading.Thread(target=run_readmit, daemon=True)
+                        ta.start()
+                        tb.start()
+                        ta.join(timeout=10.0)
+                        tb.join(timeout=10.0)
+                        self.assertFalse(
+                            ta.is_alive() or tb.is_alive(),
+                            f"{mode}: threads hung during concurrent drain/readmit")
+                finally:
+                    conn_a.close()
+                    conn_b.close()
 
-        try:
-            with (
-                mock.patch.dict(damper.ADMISSION, {"unverified_per_window": 10_000}),
-                mock.patch.object(damper, "intake_report", side_effect=synchronized_intake),
-            ):
-                ta = threading.Thread(target=run_submit, daemon=True)
-                tb = threading.Thread(target=run_readmit, daemon=True)
-                ta.start()
-                tb.start()
-                ta.join(timeout=10.0)
-                tb.join(timeout=10.0)
-                self.assertFalse(ta.is_alive() or tb.is_alive(),
-                                 "threads hung during concurrent drain/readmit")
-        finally:
-            conn_a.close()
-            conn_b.close()
-
-        self.assertEqual(errors_a, [], f"[P1-1] submit_report failed/deadlocked: {errors_a}")
-        self.assertEqual(errors_b, [], f"[P1-1] readmit_quarantined failed/deadlocked: {errors_b}")
+                self.assertEqual(
+                    errors_a, [],
+                    f"[P1-1] {mode} submit_report failed/deadlocked: {errors_a}")
+                self.assertEqual(
+                    errors_b, [],
+                    f"[P1-1] {mode} readmit_quarantined failed/deadlocked: {errors_b}")
+                [(remaining,)] = self._own(
+                    "SELECT count(*) FROM spine.intake_overflow "
+                    "WHERE tenant_id = %s AND drained_at IS NULL", T1)
+                self.assertEqual(
+                    remaining, 0,
+                    f"[P1-1] {mode}: both O1 and O2 must drain in one arrival")
 
     def test_pr2233_r2_real_escalations_and_resolve_member_view_w6_3_shielded(
             self):

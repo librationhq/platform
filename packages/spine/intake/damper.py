@@ -599,6 +599,13 @@ _CLAIM_SQL = (
     "ARRAY['tripwire_lexicon','lep_low_confidence','normal']::text[], "
     "priority), enqueued_at LIMIT 1 FOR UPDATE SKIP LOCKED")
 
+# Batch twin of `_CLAIM_SQL` used when `_drain_locked` runs inside an already-
+# open caller transaction (`INTRANS`, e.g. `POST /api/reports`'s
+# `_receive_ordinary_web_report`): claims up to `limit` rows in the exact same
+# index-backed law order so all batch `staging_quarantine` and `spine.cards`
+# locks can be pre-acquired in strict ascending order before landing any row.
+_CLAIM_BATCH_SQL = _CLAIM_SQL.replace("LIMIT 1 ", "LIMIT %s ")
+
 
 # The backlog read, BOUNDED (door P2-1). The first version of this
 # counted the tenant's whole queue and the migration excused it as an
@@ -979,9 +986,12 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
                 "pg_catalog.hashtext(%s))",
                 (f"{tenant_id}:{source_channel}",))
 
-        # Nested caller-owned transaction fallback: drain at most 1 row so
-        # no single transaction can hold `spine.cards FOR SHARE` locks
-        # across two overflow rows in descending `card_id` order.
+        # Nested caller-owned transaction path (e.g. `POST /api/reports`'s
+        # `_receive_ordinary_web_report`): still drains up to
+        # `min(_DRAIN_BATCH, headroom)` rows, using `_drain_batch_in_tx` to
+        # pre-lock all batch `staging_quarantine` rows (ASC) and `spine.cards`
+        # rows (ASC) BEFORE landing row 1 so AB-BA deadlocks (`40P01`) remain
+        # impossible.
         if _drain and not drained_top_level:
             landed, _queued = window_counts(conn, tenant_id=tenant_id,
                                             source_channel=source_channel)
@@ -990,7 +1000,7 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
                 try:
                     _drain_locked(conn, tenant_id=tenant_id,
                                   source_channel=source_channel,
-                                  limit=1)
+                                  limit=min(_DRAIN_BATCH, headroom))
                 except MISSING_RIGHT as exc:
                     _log.warning(
                         "intake: the opportunistic drain on %s was refused by "
@@ -1159,15 +1169,8 @@ def drain_overflow(conn, *, tenant_id: str, source_channel: str,
     is not active (`ACTIVE`), and old done rows are removed by a
     maintenance role, never the runtime (ruling 172, #516).
     """
-    # When called on an idle connection, `_drain_locked` runs each row in its
-    # own top-level transaction (`_drain_one_locked`), committing and releasing
-    # all `spine.cards FOR SHARE` locks before claiming the next row. When
-    # nested inside an enclosing caller-managed transaction (`INTRANS`), cap to
-    # at most 1 row so two overflow rows never retain card locks together in
-    # descending `card_id` order.
-    effective_limit = limit if _conn_is_idle(conn) else min(limit, 1)
     return _drain_locked(conn, tenant_id=tenant_id,
-                         source_channel=source_channel, limit=effective_limit)
+                         source_channel=source_channel, limit=limit)
 
 
 def _conn_is_idle(conn) -> bool:
@@ -1334,8 +1337,170 @@ def _drain_one_locked(conn, *, tenant_id: str,
     return "drained", item
 
 
+def _land_claimed_row(conn, *, tenant_id: str, overflow_id, payload,
+                      priority, queued_at,
+                      prelocked: bool = False) -> tuple[str, dict | None]:
+    """Land one already-claimed `intake_overflow` row inside its own
+    savepoint/transaction, dead-lettering poison rows cleanly."""
+    claimed_payload = payload
+    item: dict | None = None
+    try:
+        with conn.transaction():
+            # Strip internal W6-3 inheritance metadata before landing so it
+            # never leaks into `reports.provenance`, `cards`, or `events`,
+            # while keeping `claimed_payload` intact if the row later
+            # dead-letters into `staging_quarantine`.
+            shield_meta = None
+            source_quarantine_ids: list[str] = []
+            if isinstance(payload, dict) and _W6_3_SHIELD_KEY in payload:
+                payload = dict(payload)
+                shield_meta = payload.pop(_W6_3_SHIELD_KEY)
+                source_quarantine_ids = _extract_source_quarantine_ids(
+                    shield_meta)
+            if source_quarantine_ids and not prelocked:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        "SELECT 1 FROM spine.staging_quarantine "
+                        "WHERE tenant_id = %s "
+                        "  AND quarantine_id = ANY (%s::uuid[]) "
+                        "ORDER BY quarantine_id "
+                        "FOR UPDATE",
+                        (tenant_id, source_quarantine_ids))
+            drain_refs: list[str] = []
+            drain_elevated = False
+            if shield_meta is not None:
+                with conn.cursor() as cur:
+                    drain_refs, drain_elevated = (
+                        _resolve_drain_w6_3_shield(
+                            cur, tenant_id=tenant_id,
+                            shield_meta=shield_meta))
+            if "appeal" in payload:
+                out = _open_queued_appeal(conn, tenant_id, payload, queued_at)
+            else:
+                out = intake_report(
+                    conn, tenant_id=tenant_id,
+                    source_channel=payload["source_channel"],
+                    reporter_ref=payload.get("reporter_ref"),
+                    verification_tier=payload["verification_tier"],
+                    content_text=payload["content_text"],
+                    provenance=payload["provenance"],
+                    occurred_at=payload.get("occurred_at"),
+                    arrived_at=queued_at,
+                    intake_priority=priority,
+                    report_id=payload.get("queued_report_id"))
+            with conn.cursor() as cur:
+                if drain_refs or drain_elevated:
+                    _propagate_w6_3_shield(
+                        cur, tenant_id=tenant_id,
+                        card_id=out.get("card_id"),
+                        report_id=out.get("report_id"),
+                        implicated_refs=drain_refs,
+                        elevate=drain_elevated)
+                if source_quarantine_ids and out.get("card_id"):
+                    for src_qid in source_quarantine_ids:
+                        cur.execute(
+                            "UPDATE spine.staging_quarantine "
+                            "SET staging_row = staging_row "
+                            "|| pg_catalog.jsonb_build_object("
+                            "'readmitted_card_id'::text, %s::text) "
+                            "WHERE tenant_id = %s AND quarantine_id = %s",
+                            (str(out["card_id"]), tenant_id, src_qid))
+                if not _finish_queued_row(cur, tenant_id=tenant_id,
+                                          overflow_id=overflow_id):
+                    raise RuntimeError(
+                        f"queue row {overflow_id} was finished by "
+                        "another transaction while this one held "
+                        "its claim")
+            item = {"priority": priority,
+                    "overflow_id": str(overflow_id),
+                    **out}
+    except Exception as exc:  # the row is poison, not the queue
+        if isinstance(exc, NOT_THE_ROW):
+            raise
+        with conn.transaction():
+            with conn.cursor() as cur:
+                if _finish_queued_row(cur, tenant_id=tenant_id,
+                                      overflow_id=overflow_id):
+                    cur.execute(
+                        "INSERT INTO spine.staging_quarantine "
+                        "(tenant_id, staging_row, reason) "
+                        "VALUES (%s, %s, %s)",
+                        (tenant_id, json.dumps(
+                            {"source": INTAKE_SOURCE,
+                             "overflow_id": str(overflow_id),
+                             "payload": claimed_payload}),
+                         f"undrainable intake_overflow row: "
+                         f"{type(exc).__name__}"))
+        return "poison", None
+    return "drained", item
+
+
+def _drain_batch_in_tx(conn, *, tenant_id: str, source_channel: str,
+                       limit: int) -> list[dict]:
+    """Drain up to `limit` rows inside an enclosing caller transaction
+    (`INTRANS`) while preserving the strict global acyclic lock order:
+    `advisory_lock(T:channel) -> intake_overflow (SKIP LOCKED) ->
+    staging_quarantine (ASC FOR UPDATE) -> spine.cards (ASC FOR SHARE)`.
+
+    Claim + batch pre-locking run inside a savepoint so a role-level refusal
+    (`MISSING_RIGHT`, SQLSTATE 42501) rolls back cleanly without aborting the
+    enclosing arrival transaction.
+    """
+    with conn.transaction():
+        with conn.cursor() as cur:
+            cur.execute(_CLAIM_BATCH_SQL, (tenant_id, source_channel, limit))
+            rows = cur.fetchall()
+        if not rows:
+            return []
+        all_src_qids: set[str] = set()
+        all_linked_cids: set[str] = set()
+        for _oid, raw_payload, _prio, _qat in rows:
+            if (isinstance(raw_payload, dict)
+                    and _W6_3_SHIELD_KEY in raw_payload):
+                meta = raw_payload.get(_W6_3_SHIELD_KEY)
+                all_src_qids.update(_extract_source_quarantine_ids(meta))
+                if isinstance(meta, dict):
+                    raw_cards = meta.get("linked_card_ids")
+                    if isinstance(raw_cards, list):
+                        for item in raw_cards:
+                            if isinstance(item, str):
+                                canon = _canonical_uuid(item)
+                                if canon is not None:
+                                    all_linked_cids.add(canon)
+        if all_src_qids:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT 1 FROM spine.staging_quarantine "
+                    "WHERE tenant_id = %s "
+                    "  AND quarantine_id = ANY (%s::uuid[]) "
+                    "ORDER BY quarantine_id "
+                    "FOR UPDATE",
+                    (tenant_id, sorted(all_src_qids)))
+        if all_linked_cids:
+            with conn.cursor() as cur:
+                cur.execute(
+                    _RECHECK_LINKED_CARDS_SQL,
+                    {"t": tenant_id, "card_ids": sorted(all_linked_cids)})
+                cur.fetchall()
+    drained = []
+    for overflow_id, payload, priority, queued_at in rows:
+        _status, item = _land_claimed_row(
+            conn, tenant_id=tenant_id, overflow_id=overflow_id,
+            payload=payload, priority=priority, queued_at=queued_at,
+            prelocked=True)
+        if item is not None:
+            drained.append(item)
+    return drained
+
+
 def _drain_locked(conn, *, tenant_id: str, source_channel: str,
                   limit: int) -> list[dict]:
+    if limit <= 0:
+        return []
+    if not _conn_is_idle(conn) and limit > 1:
+        return _drain_batch_in_tx(
+            conn, tenant_id=tenant_id, source_channel=source_channel,
+            limit=limit)
     drained = []
     for _ in range(limit):
         status, item = _drain_one_locked(
