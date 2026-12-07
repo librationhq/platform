@@ -1159,11 +1159,12 @@ def _confirm_shown_never_called(self, *args, **kwargs):
     text = _read_text(self, *args, **kwargs)
     if walk.RUNNING["step"] == "0s" and self.name == "Holds.tsx":
         old = "url={`/api/console/cards/${cardId}/handoff-confirmed`}"
-        if old in text:
+        anchor = "{attemptable && (seat"
+        if old in text and anchor in text:
             _APPLIED3.add("0s")
             text = text.replace(
                 old, "url={`/api/console/cards/${cardId}/contact-attempted`}")
             text = text.replace(
-                "<ReleaseAct", "<CopyText url={`/api/console/cards/"
-                "${cardId}/handoff-confirmed`} />\n          <ReleaseAct", 1)
+                anchor, "<CopyText url={`/api/console/cards/"
+                "${cardId}/handoff-confirmed`} />\n      " + anchor, 1)
     return text

@@ -80,6 +80,9 @@ class TheCureAttackedRoundThree(unittest.TestCase):
         self.assertRed("0s", "the confirm form posts to the contact route; "
                        "the confirm route is only a display prop nothing "
                        "fetches, and the parse counts it as a call")
+        self.assertIn("handoff-confirmed", self.run_.tb.get("0s", ""),
+                      "step 0s failed for another reason than the uncalled "
+                      "confirm route")
 
 
 if __name__ == "__main__":

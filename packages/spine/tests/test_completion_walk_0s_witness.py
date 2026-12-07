@@ -1374,6 +1374,462 @@ class ScreenCallsAstTests(unittest.TestCase):
             self.assertIn(expected, d11_calls)
         self.assertIn(("GET", "/api/console/does-not-exist"), d11_calls)
 
+    def test_sidekick_r1_p0_1_attack_break_parses_cleanly_and_is_non_vacuous(self):
+        import json
+        import subprocess
+        from packages.spine.tests import test_completion_walk as walk
+        from packages.spine.tests import walk_attack_case as attack
+
+        holds_path = case.REPO / "web" / "src" / "console" / "Holds.tsx"
+        prev_step = walk.RUNNING["step"]
+        attack._APPLIED3.discard("0s")
+        walk.RUNNING["step"] = "0s"
+        try:
+            mutated = attack._confirm_shown_never_called(holds_path, encoding="utf-8")
+        finally:
+            walk.RUNNING["step"] = prev_step
+
+        self.assertIn("0s", attack._APPLIED3, "_confirm_shown_never_called did not apply")
+        # Verify zero TS parse diagnostics on the mutated Holds.tsx (no TS2657!)
+        diag_js = (
+            "const ts = require('typescript');"
+            "const src = JSON.parse(process.argv[1]);"
+            "const sf = ts.createSourceFile('Holds.tsx', src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);"
+            "console.log(JSON.stringify(sf.parseDiagnostics.map(d => d.code)));"
+        )
+        diags = json.loads(
+            subprocess.check_output(
+                ["node", "-e", diag_js, json.dumps(mutated)],
+                cwd=case.REPO / "web",
+                text=True,
+            )
+        )
+        self.assertEqual(diags, [], f"_confirm_shown_never_called produced TS parse errors: {diags}")
+        self._assert_holds_survived_without_confirm(
+            case.screen_calls(mutated),
+            "walk_attack_case._confirm_shown_never_called on real Holds.tsx",
+        )
+
+    def test_sidekick_r1_p0_2_jsx_spread_and_duplicate_attrs_last_wins(self):
+        cases = [
+            ("trailing unknown spread clears earlier url", _HOLDS_PREAMBLE + """
+            export function S(override: any) {
+              return <ReleaseAct url="/api/fake" {...override} />
+            }""", []),
+            ("duplicate url keeps last only", _HOLDS_PREAMBLE + """
+            export function S() {
+              return <ReleaseAct url="/api/fake" url="/api/real" />
+            }""", [("POST", "/api/real")]),
+            ("trailing object-literal spread overrides earlier url", _HOLDS_PREAMBLE + """
+            export function S() {
+              return <ReleaseAct url="/api/fake" {...{ url: '/api/real' }} />
+            }""", [("POST", "/api/real")]),
+            ("object-literal spread supplies url", _HOLDS_PREAMBLE + """
+            export function S() {
+              return <ReleaseAct {...{ url: '/api/console/does-not-exist' }} />
+            }""", [("POST", "/api/console/does-not-exist")]),
+            ("leading unknown spread overridden by trailing url", _HOLDS_PREAMBLE + """
+            export function S(defaults: any) {
+              return <ReleaseAct {...defaults} url="/api/real" />
+            }""", [("POST", "/api/real")]),
+            ("trailing spread clears anchor href", """
+            export function S(override: any) {
+              return <a href={'/api/fake'} {...override}>go</a>
+            }""", []),
+            ("duplicate anchor href keeps last string literal (non-API)", """
+            export function S() {
+              return <a href={'/api/fake'} href="/static">go</a>
+            }""", []),
+        ]
+        for label, src, want in cases:
+            with self.subTest(label=label):
+                got = case.screen_calls(src)
+                self.assertNotIn("/api/fake", [u for _m, u in got], f"{label}: got {got}")
+                self.assertEqual(got, want, label)
+
+    def test_sidekick_r1_p0_3_lowercase_intrinsic_elements_not_resolved_as_components(self):
+        src = _HOLDS_PREAMBLE + """
+        function code({ url }: { url: string }) {
+          post(url, {})
+          return <span>{url}</span>
+        }
+        function div({ url }: { url: string }) {
+          post(url, {})
+          return <span>{url}</span>
+        }
+        export function S() {
+          return (
+            <div>
+              <code url="/api/fake" />
+              <div url="/api/fake2" />
+            </div>
+          )
+        }
+        """
+        self.assertEqual(case.screen_calls(src), [])
+
+    def test_sidekick_r1_p0_4_closure_write_ordering_hoisted_swap_and_fn_init_write(self):
+        cases = [
+            ("later non-hoisted closure write cannot reach earlier call", _HOLDS_PREAMBLE + """
+            export function S() {
+              let url = ''
+              post(url, {})
+              const later = () => { url = '/api/fake' }
+              void later
+              return null
+            }"""),
+            ("hoisted function declaration disarms helper before call", """
+            export function S() {
+              let send = (url: string) => fetch(url, { method: 'POST' })
+              disarm()
+              send('/api/fake')
+              function disarm() { send = (() => {}) as any }
+              return null
+            }"""),
+            ("hoisted function declaration swaps component before JSX", _HOLDS_PREAMBLE + """
+            export function S() {
+              let Act: any = ReleaseAct
+              swap()
+              return <Act url="/api/fake" />
+              function swap() { Act = CopyText }
+            }"""),
+            ("let fn init write kills earlier uncalled closure write to useConsoleRead", """
+            export function S() {
+              const dead = () => { r = useConsoleRead() }
+              let r: any = (u: string) => u
+              r('/api/fake')
+              void dead
+              return null
+            }"""),
+            ("var fn init write kills earlier uncalled closure write to useConsoleRead", """
+            export function S() {
+              const dead = () => { r = useConsoleRead() }
+              var r: any = (u: string) => u
+              r('/api/fake')
+              void dead
+              return null
+            }"""),
+        ]
+        for label, src in cases:
+            with self.subTest(label=label):
+                self.assertEqual(case.screen_calls(src), [], label)
+
+    def test_sidekick_r1_p1_5_find_closure_outer_kill_five_react_ts_patterns(self):
+        cases = [
+            ("5a: useCallback closure killed by later overwrite", _HOLDS_PREAMBLE + """
+            function FakeAct({ url }: { url: string }) {
+              const release = useCallback(() => post(url, {}), [])
+              url = other()
+              return <button onClick={release}>go</button>
+            }
+            export function S() { return <FakeAct url="/api/fake" /> }"""),
+            ("5b: if/else overwrite after closure kills param", _HOLDS_PREAMBLE + """
+            function FakeAct({ url }: { url: string }) {
+              async function release() { await post(url, {}) }
+              if (cond) { url = other1() } else { url = other2() }
+              return <button onClick={release}>go</button>
+            }
+            export function S() { return <FakeAct url="/api/fake" /> }"""),
+            ("5c: multi-declarator const a = 1, release = ... killed by later overwrite", _HOLDS_PREAMBLE + """
+            function FakeAct({ url }: { url: string }) {
+              const a = 1, release = () => post(url, {})
+              url = other()
+              void a
+              return <button onClick={release}>go</button>
+            }
+            export function S() { return <FakeAct url="/api/fake" /> }"""),
+            ("5d: separate let release; release = ... killed by later overwrite", _HOLDS_PREAMBLE + """
+            function FakeAct({ url }: { url: string }) {
+              let release: any
+              release = () => post(url, {})
+              url = other()
+              return <button onClick={release}>go</button>
+            }
+            export function S() { return <FakeAct url="/api/fake" /> }"""),
+            ("5e: property-key collision { release: false } does not block outer kill", _HOLDS_PREAMBLE + """
+            function FakeAct({ url }: { url: string }) {
+              async function release() { await post(url, {}) }
+              const flags = { release: false }
+              url = other()
+              void flags
+              return <button onClick={release}>go</button>
+            }
+            export function S() { return <FakeAct url="/api/fake" /> }"""),
+        ]
+        for label, src in cases:
+            with self.subTest(label=label):
+                self.assertEqual(case.screen_calls(src), [], label)
+
+    def test_sidekick_r1_p1_6_dominance_short_circuit_props_var_mutex_and_try_switch(self):
+        # Unsound false-kill fixes (must STILL emit /api/console/does-not-exist)
+        fn_cases = [
+            ("6a: instance PropertyDeclaration in unused class does not kill outer var", """
+            export function S() {
+              let u = '/api/console/does-not-exist'
+              class Unused { x = (u = '/api/other') }
+              void Unused
+              fetch(u, { method: 'POST' })
+              return null
+            }"""),
+            ("6b: destructuring assign default does not kill outer var", """
+            export function S() {
+              let u = '/api/console/does-not-exist'
+              let a = 0
+              ;[a = (u = '/api/other')] = [1]
+              void a
+              fetch(u, { method: 'POST' })
+              return null
+            }"""),
+            ("6c: optional-chain call arg does not kill outer var", """
+            export function S(obj: any) {
+              let u = '/api/console/does-not-exist'
+              obj?.fn(u = '/api/other')
+              fetch(u, { method: 'POST' })
+              return null
+            }"""),
+            ("6d: for-of initializer does not kill its own RHS expression", """
+            export function S() {
+              let u = '/api/console/does-not-exist'
+              for (u of (fetch(u, { method: 'POST' }), [] as string[])) {}
+              return null
+            }"""),
+        ]
+        for label, src in fn_cases:
+            with self.subTest(label=label):
+                self.assertIn(
+                    ("POST", "/api/console/does-not-exist"),
+                    case.screen_calls(src),
+                    label,
+                )
+
+        # Dead short-circuit branches, props confusion, var mutex, switch try/return (must NOT emit /api/fake)
+        fp_cases = [
+            ("6e: truthy LHS || discards RHS", """
+            export function S() {
+              fetch('/api/real' || '/api/fake', { method: 'POST' })
+            }""", [("POST", "/api/real")]),
+            ("6e: truthy LHS ||= is dead", """
+            export function S() {
+              let u = '/api/real'
+              u ||= '/api/fake'
+              fetch(u, { method: 'POST' })
+            }""", [("POST", "/api/real")]),
+            ("6e: non-nullish LHS ?? discards RHS", """
+            export function S() {
+              fetch('' ?? '/api/fake', { method: 'POST' })
+            }""", []),
+            ("6e: falsy LHS false && discards RHS", """
+            export function S() {
+              fetch((false && '/api/fake') as any, { method: 'POST' })
+            }""", []),
+            ("6e: falsy LHS '' &&= is dead", """
+            export function S() {
+              let u = ''
+              u &&= '/api/fake'
+              fetch(u, { method: 'POST' })
+            }""", []),
+            ("6f: whole-object props = '/api/fake' must not leak as props.url", """
+            export function Comp(props: any) {
+              props.url = '/api/real'
+              props = '/api/fake'
+              fetch(props.url, { method: 'POST' })
+              return null
+            }""", []),
+            ("6g: var fn declared in then-branch does not leak to else-branch", """
+            export function S(c: boolean) {
+              if (c) {
+                var send = (u: string) => fetch(u, { method: 'POST' })
+                void send
+              } else {
+                send('/api/fake')
+              }
+            }""", []),
+            ("6h: switch case try/return + catch/return blocks fallthrough", """
+            export function S(x: number) {
+              let u = ''
+              switch (x) {
+                case 1:
+                  try { u = '/api/fake'; return null } catch { return null }
+                case 2:
+                  fetch(u, { method: 'POST' })
+                  break
+              }
+              return null
+            }""", []),
+        ]
+        for label, src, want in fp_cases:
+            with self.subTest(label=label):
+                got = case.screen_calls(src)
+                self.assertNotIn("/api/fake", [u for _m, u in got], f"{label}: got {got}")
+                self.assertEqual(got, want, label)
+
+    def test_sidekick_r1_p1_7_method_405_and_real_react_ts_call_shapes(self):
+        # 7a: fetch method options must never mask wrong-method 405s as GET or stale POST
+        method_cases = [
+            ("shorthand { method } unknown -> UNKNOWN (not GET)", """
+            export function S(method: string) {
+              fetch('/api/console/notices/x/approve', { method })
+            }""", [("UNKNOWN", "/api/console/notices/x/approve")]),
+            ("shorthand { method } local const PUT -> PUT", """
+            export function S() {
+              const method = 'PUT'
+              fetch('/api/console/notices/x/approve', { method })
+            }""", [("PUT", "/api/console/notices/x/approve")]),
+            ("unknown opts variable -> UNKNOWN (not GET)", """
+            export function S(opts: RequestInit) {
+              fetch('/api/console/notices/x/approve', opts)
+            }""", [("UNKNOWN", "/api/console/notices/x/approve")]),
+            ("duplicate { method: 'POST', method: bad } -> UNKNOWN (not stale POST)", """
+            export function S(bad: string) {
+              fetch('/api/console/notices/x/approve', { method: 'POST', method: bad })
+            }""", [("UNKNOWN", "/api/console/notices/x/approve")]),
+            ("spread { method: 'POST', ...bad } -> UNKNOWN (not stale POST)", """
+            export function S(bad: RequestInit) {
+              fetch('/api/console/notices/x/approve', { method: 'POST', ...bad })
+            }""", [("UNKNOWN", "/api/console/notices/x/approve")]),
+            ("object-literal spread { method: 'POST', ...{ method: 'GET' } } -> GET", """
+            export function S() {
+              fetch('/api/console/notices/x/approve', { method: 'POST', ...{ method: 'GET' } })
+            }""", [("GET", "/api/console/notices/x/approve")]),
+            ("object-literal spread { method: 'POST', ...{ headers: {} } } -> POST", """
+            export function S() {
+              fetch('/api/console/notices/x/approve', { method: 'POST', ...{ headers: {} } })
+            }""", [("POST", "/api/console/notices/x/approve")]),
+        ]
+        for label, src, want in method_cases:
+            with self.subTest(label=label):
+                self.assertEqual(case.screen_calls(src), want, label)
+
+        # 7b: component using url in BOTH <a href={url}> and POST fetch emits BOTH
+        dual_use = _HOLDS_PREAMBLE + """
+        function Dual({ url }: { url: string }) {
+          async function go() { await post(url, {}) }
+          return <div><a href={url}>view</a><button onClick={go}>go</button></div>
+        }
+        export function S() {
+          return <Dual url="/api/console/does-not-exist" />
+        }
+        """
+        dual_got = case.screen_calls(dual_use)
+        self.assertIn(("GET", "/api/console/does-not-exist"), dual_got)
+        self.assertIn(("POST", "/api/console/does-not-exist"), dual_got)
+
+        # 7c: param defaults & param-to-param transfer & props destructuring / index / template
+        param_cases = [
+            ("param default calls fetch with earlier param", """
+            function Comp({ url, run = () => fetch(url, { method: 'POST' }) }: any) {
+              return <button onClick={run}>go</button>
+            }
+            export function S() { return <Comp url="/api/console/does-not-exist" /> }""",
+             [("POST", "/api/console/does-not-exist")]),
+            ("default URL param value { url = '/api/bad' }", """
+            export function Comp({ url = '/api/console/does-not-exist' }: { url?: string }) {
+              fetch(url, { method: 'POST' })
+              return null
+            }""", [("POST", "/api/console/does-not-exist")]),
+            ("param-to-param transfer other = url; fetch(other)", """
+            function send(url: string, other?: string) {
+              other = url
+              fetch(other, { method: 'POST' })
+            }
+            export function S() { send('/api/console/does-not-exist') }""",
+             [("POST", "/api/console/does-not-exist")]),
+            ("const { url } = props inside component", """
+            function Act(props: { url: string }) {
+              const { url } = props
+              fetch(url, { method: 'POST' })
+              return null
+            }
+            export function S() { return <Act url="/api/console/does-not-exist" /> }""",
+             [("POST", "/api/console/does-not-exist")]),
+            ("props['url'] inside component", """
+            function Act(props: { url: string }) {
+              fetch(props['url'], { method: 'POST' })
+              return null
+            }
+            export function S() { return <Act url="/api/console/does-not-exist" /> }""",
+             [("POST", "/api/console/does-not-exist")]),
+            ("template literal fetch(`${url}`)", """
+            function send(url: string) {
+              fetch(`${url}`, { method: 'POST' })
+            }
+            export function S() { send('/api/console/does-not-exist') }""",
+             [("POST", "/api/console/does-not-exist")]),
+        ]
+        for label, src, want in param_cases:
+            with self.subTest(label=label):
+                self.assertEqual(case.screen_calls(src), want, label)
+
+        # 7d: all 10 real React/TS call shapes
+        react_ts_cases = [
+            ("useCallback helper", """
+            export function S() {
+              const send = useCallback((u: string) => fetch(u, { method: 'POST' }), [])
+              send('/api/console/does-not-exist')
+              return null
+            }""", [("POST", "/api/console/does-not-exist")]),
+            ("React.memo component", """
+            const MemoAct = React.memo(({ url }: { url: string }) => {
+              fetch(url, { method: 'POST' })
+              return null
+            })
+            export function S() { return <MemoAct url="/api/console/does-not-exist" /> }""",
+             [("POST", "/api/console/does-not-exist")]),
+            ("React.forwardRef component", """
+            const RefAct = React.forwardRef(({ url }: { url: string }, _ref: any) => {
+              fetch(url, { method: 'POST' })
+              return null
+            })
+            export function S() { return <RefAct url="/api/console/does-not-exist" /> }""",
+             [("POST", "/api/console/does-not-exist")]),
+            ("conditional read reassignment still emits", """
+            export function S(cond: boolean) {
+              let read: any = useConsoleRead()
+              if (cond) { read = () => {} }
+              read('/api/console/does-not-exist')
+              return null
+            }""", [("GET", "/api/console/does-not-exist")]),
+            ("conditional send reassignment still emits", """
+            export function S(cond: boolean) {
+              let send: any = (u: string) => fetch(u, { method: 'POST' })
+              if (cond) { send = () => {} }
+              send('/api/console/does-not-exist')
+              return null
+            }""", [("POST", "/api/console/does-not-exist")]),
+            ("reassignment to fetching arrow", """
+            export function S() {
+              let send: any = () => {}
+              send = (u: string) => fetch(u, { method: 'POST' })
+              send('/api/console/does-not-exist')
+              return null
+            }""", [("POST", "/api/console/does-not-exist")]),
+            ("window?.fetch and fetch?.", """
+            export function S() {
+              window?.fetch('/api/console/does-not-exist-1', { method: 'POST' })
+              fetch?.('/api/console/does-not-exist-2', { method: 'POST' })
+              return null
+            }""", [
+                ("POST", "/api/console/does-not-exist-1"),
+                ("POST", "/api/console/does-not-exist-2"),
+            ]),
+            ("const useRead = session.useConsoleRead", """
+            import * as session from './session'
+            export function S() {
+              const useRead = session.useConsoleRead
+              const r = useRead()
+              r('/api/console/does-not-exist')
+              return null
+            }""", [("GET", "/api/console/does-not-exist")]),
+            ("class extends expression with fetch", """
+            class Base {}
+            class C extends (fetch('/api/console/does-not-exist', { method: 'POST' }), Base) {}
+            export { C }
+            """, [("POST", "/api/console/does-not-exist")]),
+        ]
+        for label, src, want in react_ts_cases:
+            with self.subTest(label=label):
+                self.assertEqual(case.screen_calls(src), want, label)
+
     def test_all_production_web_src_ts_and_tsx_parity(self):
         expected = {
             "web/src/EmergencyHelp.tsx": [],
