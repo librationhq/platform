@@ -1726,6 +1726,16 @@ def _handling_answerable(cur, tenant_id, card_id, anchored, outcome):
         raise ValueError(HANDLING_CORRECTED)
 
 
+def _canonical_appeal_id(appeal_id: str) -> str:
+    """Canonical lowercase hyphenated UUID text matching PostgreSQL
+    `uuid::text` (issue #696). Raises `LookupError` when `appeal_id` is not a
+    valid UUID (consistent with an unknown appeal id)."""
+    try:
+        return str(uuid.UUID(str(appeal_id)))
+    except (ValueError, AttributeError, TypeError):
+        raise LookupError("no appeal with that id in this campus") from None
+
+
 def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
                   outcome: str, reason: str, policy: str | None = None,
                   checked_cards: list[str] | None = None) -> dict:
@@ -1760,6 +1770,7 @@ def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
         raise ValueError(
             "record-expired cites the retention policy the record lawfully "
             "expired under, and no other answer cites one")
+    appeal_id = _canonical_appeal_id(appeal_id)
     card_id, anchored = _settle(conn, tenant_id, appeal_id)
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
@@ -1823,7 +1834,9 @@ def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
             "UPDATE spine.appeals SET state = 'answered', answer_class = %s, "
             "answered_by = %s WHERE tenant_id = %s AND appeal_id = %s "
             "RETURNING card_id", (outcome, by, tenant_id, appeal_id))
-        cur.fetchone()
+        row = cur.fetchone()
+        if row is None:
+            raise LookupError("no appeal with that id in this campus")
     return {"appeal_id": appeal_id, "outcome": outcome, "answered_by": by}
 
 
@@ -1849,6 +1862,7 @@ def take_over_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
         raise ValueError("a take-over is a named human's act")
     if not has_visible_character(reason):
         raise ValueError("a take-over carries its reason")
+    appeal_id = _canonical_appeal_id(appeal_id)
     card_id, anchored = _settle(conn, tenant_id, appeal_id)
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
@@ -1992,7 +2006,11 @@ def _said(held_by, outcome, answer) -> str:
     said = HELD if held_by else UNHELD
     if outcome is None or not isinstance(answer, dict):
         return said
-    told = OUTCOME_WORDS[outcome].format(policy=answer.get("policy"))
+    policy = answer.get("policy")
+    if outcome == "record_expired" and (
+            not isinstance(policy, str) or not has_visible_character(policy)):
+        return said
+    told = OUTCOME_WORDS[outcome].format(policy=policy)
     return said + " " + ANSWERED.format(outcome=told) + " " + WHY_NOT[outcome]
 
 

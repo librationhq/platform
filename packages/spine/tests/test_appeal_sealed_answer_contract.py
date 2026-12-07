@@ -19,12 +19,16 @@ Every identity, campus and id here is fictional.
 from __future__ import annotations
 
 import json
+import pathlib
+import re
 import unittest
 from contextlib import nullcontext
 from datetime import datetime, timezone
 from unittest import mock
 
 from packages.spine import appeal, escalation, paging
+
+REPO = pathlib.Path(__file__).resolve().parents[3]
 
 T1 = "00000000-0000-4000-8000-000000000001"
 APPEAL_ID = "00000000-0000-4000-8000-000000000696"
@@ -102,6 +106,10 @@ class SealedAppealAnswerContract(unittest.TestCase):
             "spine.is_visible_text(_ans.payload->'_actor'->>'ref')",
             "jsonb_typeof(_ans.payload->'reason') = 'string'",
             "spine.is_visible_text(_ans.payload->>'reason')",
+            "isfinite(_ans.created_at)",
+            "_ans.created_at <= clock_timestamp()",
+            "(_ans.payload->'_actor' - 'type' - 'ref') = '{}'::jsonb",
+            "(_ans.card_id IS NOT NULL OR (_ans.payload ? 'scope'))",
             "a.answer_class <> 'record_expired'",
             "spine.is_visible_text(_ans.payload->>'policy')",
             "spine.staging_quarantine _ans_q",
@@ -115,14 +123,73 @@ class SealedAppealAnswerContract(unittest.TestCase):
             "_ans_ev.payload->>'appeal_id' = a.appeal_id::text",
             "_ans_ev.payload->>'outcome' = a.answer_class",
             "spine.is_visible_text(_ans_ev.payload->>'reason')",
+            "_ans_ev.payload->>'reason' = _ans.payload->>'reason'",
+            "jsonb_typeof(_ans_ev.payload->'policy') = 'string'",
+            "spine.is_visible_text(_ans_ev.payload->>'policy')",
+            "_ans_ev.payload->>'policy' = _ans.payload->>'policy'",
         ):
             self.assertIn(needle, pred, f"predicate missing binding: {needle}")
+        # D2 & D5 bindings must ALSO live in `_SEALED_ANSWER_ROW_SQL` (used by
+        # `appeal.receipt` and `appeal.contests`).
+        row_pred = escalation._sealed_answer_row_sql("a", "_ans")
+        for needle in (
+            "isfinite(_ans.created_at)",
+            "_ans.created_at <= clock_timestamp()",
+            "(_ans.payload->'_actor' - 'type' - 'ref') = '{}'::jsonb",
+            "(_ans.card_id IS NOT NULL OR (_ans.payload ? 'scope'))",
+            "_ans_ev.payload->>'reason' = _ans.payload->>'reason'",
+            "jsonb_typeof(_ans_ev.payload->'policy') = 'string'",
+            "spine.is_visible_text(_ans_ev.payload->>'policy')",
+            "_ans_ev.payload->>'policy' = _ans.payload->>'policy'",
+        ):
+            self.assertIn(needle, row_pred,
+                          f"row predicate missing binding: {needle}")
         # Non-default alias rewriting keeps quarantine/events aliases distinct.
         custom = escalation._sealed_answer_row_sql("ap", "s")
         self.assertIn("s.tenant_id = ap.tenant_id", custom)
+        self.assertIn("isfinite(s.created_at)", custom)
+        self.assertIn("s.created_at <= clock_timestamp()", custom)
+        self.assertIn("(s.card_id IS NOT NULL OR (s.payload ? 'scope'))", custom)
+        self.assertIn("s_ev.payload->>'reason' = s.payload->>'reason'", custom)
+        self.assertIn("s_ev.payload->>'policy' = s.payload->>'policy'", custom)
         self.assertIn("FROM spine.staging_quarantine s_q", custom)
         self.assertIn("FROM spine.events s_ev", custom)
         self.assertNotIn("_ans", custom)
+
+    def test_migration_0153_enforces_sealed_answer_at_schema_layer(self):
+        """D1: Migration 0153 adds an ENABLE ALWAYS AFTER INSERT OR UPDATE
+        trigger on `spine.appeals` with pinned search_path, zero `btrim()`,
+        zero `BETWEEN`, zero `SELECT ... INTO`, and mirrors every sealed-answer
+        foldability/due-ness/chain-binding predicate."""
+        sql_path = (REPO / "db" / "migrations" /
+                    "0153_appeal_answered_requires_sealed_event.sql")
+        ledger_path = (REPO / "db" / "migrations" /
+                       "0153_appeal_answered_requires_sealed_event.ledger.toml")
+        self.assertTrue(sql_path.exists(), f"missing migration: {sql_path}")
+        self.assertTrue(ledger_path.exists(), f"missing ledger: {ledger_path}")
+        text = sql_path.read_text(encoding="utf-8")
+        # Strip SQL comments before checking forbidden constructs.
+        stripped = re.sub(r"--[^\n]*", "", text)
+        self.assertNotRegex(stripped, r"\bbtrim\s*\(", "0153 must not use btrim")
+        self.assertNotRegex(stripped, r"\bBETWEEN\b", "0153 must not use BETWEEN")
+        self.assertNotRegex(stripped, r"\bSELECT\b[^;]*\bINTO\s+[a-z_\"]",
+                            "0153 must not use SELECT ... INTO")
+        for needle in (
+            "SET search_path = pg_catalog, pg_temp",
+            "AFTER INSERT OR UPDATE ON spine.appeals",
+            "ENABLE ALWAYS TRIGGER appeal_answered_requires_sealed_event",
+            "REVOKE ALL ON FUNCTION spine.an_appeal_answer_requires_sealed_event() FROM PUBLIC",
+            "pg_catalog.isfinite(_ans.created_at)",
+            "_ans.created_at <= pg_catalog.clock_timestamp()",
+            "(_ans.payload->'_actor' - 'type' - 'ref') = '{}'::jsonb",
+            "(_ans.card_id IS NOT NULL OR (_ans.payload ? 'scope'))",
+            "spine.is_visible_text(_ans.payload->>'policy')",
+            "spine.staging_quarantine _ans_q",
+            "spine.events _ans_ev",
+            "_ans_ev.payload->>'reason' = _ans.payload->>'reason'",
+            "_ans_ev.payload->>'policy' = _ans.payload->>'policy'",
+        ):
+            self.assertIn(needle, stripped, f"0153 missing: {needle}")
 
     def test_answer_appeal_stages_sealed_act_BEFORE_marking_row_answered(self):
         """`appeal.answer_appeal` writes the sealed `appeal.answered` event
@@ -167,6 +234,107 @@ class SealedAppealAnswerContract(unittest.TestCase):
         self.assertEqual(payload["appeal_id"], APPEAL_ID)
         self.assertEqual(payload["outcome"], "covered")
         self.assertEqual(payload["_actor"], {"type": "human", "ref": SEAT})
+
+    def test_answer_and_take_over_canonicalize_uuid_appeal_id_and_reject_malformed(self):  # noqa: E501
+        """D4: Non-canonical UUID `appeal_id` (uppercase / unhyphenated /
+        braced) is canonicalized to lowercase hyphenated UUID before staging
+        and querying; malformed UUID raises `LookupError`."""
+        now = datetime(2026, 12, 7, 12, 0, tzinfo=timezone.utc)
+        upper_id = "00000000-0000-4000-8000-000000000696".upper()
+        # Use a UUID with hex letters A-F so `.upper()` actually differs!
+        canonical_hex = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"
+        non_canonical = canonical_hex.upper()
+        self.assertNotEqual(non_canonical, canonical_hex)
+
+        # answer_appeal canonicalizes uppercase UUID
+        cur = _RecordingCursor(ones=[
+            ("1s",),
+            ("routed", SEAT, CARD_ID, True, now, SEAT),
+            (False,),
+            (False,),
+            (now,),
+            (now,),
+            (CARD_ID,),
+        ])
+        conn = _RecordingConn(cur)
+        with mock.patch.object(appeal, "_settle",
+                               return_value=(CARD_ID, True)) as settle_mock, \
+                mock.patch.object(appeal, "assert_session_tenant"):
+            out = appeal.answer_appeal(
+                conn, tenant_id=T1, appeal_id=non_canonical, by=SEAT,
+                outcome="covered",
+                reason="Fictional: canonicalized uppercase UUID.")
+        self.assertEqual(out["appeal_id"], canonical_hex)
+        self.assertEqual(settle_mock.call_args.args[2], canonical_hex)
+        stage_params = next(
+            p for s, p in cur.calls if "INSERT INTO spine.event_staging" in s)
+        self.assertEqual(json.loads(stage_params[3])["appeal_id"],
+                         canonical_hex)
+        update_params = next(
+            p for s, p in cur.calls
+            if "UPDATE spine.appeals SET state = 'answered'" in s)
+        self.assertEqual(update_params[3], canonical_hex)
+
+        # take_over_appeal canonicalizes uppercase UUID too
+        tcur = _RecordingCursor(ones=[
+            ("1s",),
+            ("routed", "other-seat", CARD_ID, True, now, "other-seat"),
+            (False,),
+            (False,),
+            (now,),
+            (now,),
+        ])
+        tconn = _RecordingConn(tcur)
+        with mock.patch.object(appeal, "_settle",
+                               return_value=(CARD_ID, True)) as tsettle, \
+                mock.patch.object(appeal, "assert_session_tenant"):
+            tout = appeal.take_over_appeal(
+                tconn, tenant_id=T1, appeal_id=non_canonical, by=SEAT,
+                reason="Fictional: taking over with uppercase UUID.")
+        self.assertEqual(tout["appeal_id"], canonical_hex)
+        self.assertEqual(tsettle.call_args.args[2], canonical_hex)
+        tstage_params = next(
+            p for s, p in tcur.calls if "INSERT INTO spine.event_staging" in s)
+        self.assertEqual(json.loads(tstage_params[3])["appeal_id"],
+                         canonical_hex)
+
+        # Malformed UUID raises LookupError before touching the database
+        empty_cur = _RecordingCursor()
+        with self.assertRaises(LookupError):
+            appeal.answer_appeal(
+                _RecordingConn(empty_cur), tenant_id=T1,
+                appeal_id="not-a-uuid", by=SEAT, outcome="covered",
+                reason="Fictional: bad id.")
+        with self.assertRaises(LookupError):
+            appeal.take_over_appeal(
+                _RecordingConn(empty_cur), tenant_id=T1,
+                appeal_id="not-a-uuid", by=SEAT,
+                reason="Fictional: bad id.")
+        self.assertEqual(empty_cur.calls, [])
+        del upper_id
+
+    def test_answer_appeal_raises_when_update_returns_no_row(self):
+        """D6: `answer_appeal` refuses if `UPDATE spine.appeals ... RETURNING
+        card_id` matches zero rows, rolling back the staged event."""
+        now = datetime(2026, 12, 7, 12, 0, tzinfo=timezone.utc)
+        cur = _RecordingCursor(ones=[
+            ("1s",),
+            ("routed", SEAT, CARD_ID, True, now, SEAT),
+            (False,),
+            (False,),
+            (now,),
+            (now,),
+            None,  # UPDATE RETURNING card_id matched 0 rows
+        ])
+        conn = _RecordingConn(cur)
+        with mock.patch.object(appeal, "_settle",
+                               return_value=(CARD_ID, True)), \
+                mock.patch.object(appeal, "assert_session_tenant"):
+            with self.assertRaises(LookupError):
+                appeal.answer_appeal(
+                    conn, tenant_id=T1, appeal_id=APPEAL_ID, by=SEAT,
+                    outcome="covered",
+                    reason="Fictional: missing row on update.")
 
     def test_read_stale_tasks_uses_sealed_answer_predicate(self):
         """`escalation.read_stale_tasks` requires a sealed human answer to
@@ -281,9 +449,25 @@ class SealedAppealAnswerContract(unittest.TestCase):
         """A bare unsealed row write never crashes `appeal._said` with
         `AttributeError` and both `appeal.receipt` and `appeal.contests`
         require a valid, non-quarantined sealed human `appeal.answered`."""
-        # Direct defense-in-depth on `_said` when answer payload is missing.
+        # Direct defense-in-depth on `_said` when answer payload is missing,
+        # or when `record_expired` policy is missing/non-string/invisible (D6).
         self.assertEqual(appeal._said(SEAT, "covered", None), appeal.HELD)
         self.assertEqual(appeal._said(None, "covered", None), appeal.UNHELD)
+        for bad_answer in (
+            {},
+            {"policy": None},
+            {"policy": ""},
+            {"policy": "   "},
+            {"policy": "\u200b"},
+            {"policy": 123},
+            {"policy": ["90-day-retention"]},
+        ):
+            self.assertEqual(
+                appeal._said(SEAT, "record_expired", bad_answer),
+                appeal.HELD,
+                f"record_expired with {bad_answer!r} must fail closed")
+            self.assertNotIn(
+                "None", appeal._said(SEAT, "record_expired", bad_answer))
         self.assertEqual(
             appeal._said(SEAT, "record_expired", {"policy": "90-day-retention"}),
             f"{appeal.HELD} Answered: the record has expired under "

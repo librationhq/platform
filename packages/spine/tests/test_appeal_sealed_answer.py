@@ -5,24 +5,39 @@ Drives every bypass vector as `spine_app` (the application's own non-superuser
 role) through the public entries (`POST /api/reports`, `worker.beat`,
 `GET /api/console/stale`, `GET /r/{receipt}`, `POST /api/console/appeals/{id}/
 answer`):
-  - bare row write (`UPDATE spine.appeals SET state = 'answered', ...`)
-    BEFORE her clock runs out still escalates, lists, pages, and keeps her
-    receipt page 200 without claiming she was answered;
-  - bare row write AFTER daylight escalation still pages her at night;
-  - forged or mismatched `event_staging` rows (wrong literal, wrong card,
-    wrong appeal_id, mismatched outcome, system_job actor, mismatched actor
-    ref, non-operator handle, invisible or non-string reason, record_expired
-    omitting policy, quarantined staging row) never close her escalation and
-    never show a forged answer on her receipt page;
-  - a legitimate seat answer through `/api/console/appeals/{id}/answer`
-    stages `appeal.answered` together with the row update, closes her
-    escalation cleanly (including after `fold_staging`), and renders her
+  - D1: bare row write (`UPDATE spine.appeals SET state = 'answered', ...` or
+    `INSERT ... state = 'answered'`) is REFUSED AT THE SCHEMA LAYER by 0153
+    (`appeal_answered_requires_sealed_event`, ENABLE ALWAYS including replica
+    mode), leaving the appeal un-zombied so it still escalates, lists, pages,
+    keeps her receipt honest, AND can still be lawfully answered via `/answer`;
+  - D2 & D5: forged, non-due, non-foldable, or mismatched `event_staging` /
+    `spine.events` rows (wrong literal, wrong card, wrong appeal_id,
+    mismatched outcome, system_job actor, mismatched actor ref, unknown
+    operator, invisible or non-string reason, record_expired omitting policy,
+    quarantined staging row, folded without chain event, future `created_at`
+    / `'infinity'`, poison `_actor` extra key, card-less missing `scope`, and
+    folded `spine.events` missing/mismatched `policy` or mismatched `reason`)
+    are refused by 0153 at write time;
+  - Defense-in-depth: even if a staged answer is subsequently hidden via
+    0131's `folded = true` ceiling (or paired with a tampered `spine.events`
+    row), `sealed_appeal_answer_sql` and `_RECEIPT_HOLDER_SQL` keep her
+    escalation open, report `UNHELD` for an inactive holder, and withhold any
+    unverified answer from her receipt page;
+  - D4: non-canonical UUID `appeal_id` (uppercase / braced) passed to
+    `appeal.answer_appeal` and `appeal.take_over_appeal` canonicalizes cleanly
+    so 0153 admits it, escalation closes, `fold_staging` seals it, and her
+    receipt renders the answer;
+  - Two-sided positive proof: a legitimate seat answer through
+    `/api/console/appeals/{id}/answer` stages `appeal.answered` before
+    updating `spine.appeals`, closes her escalation cleanly (including under
+    concurrent `paging._page` and after `fold_staging`), and renders her
     answer on her receipt page.
 
 Every identity, campus, seat and endpoint here is fictional.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import threading
 import unittest
@@ -47,40 +62,97 @@ class AppealSealedAnswerLive(clock._Walks):
         db_util.start_db()
         clock._open_campus(cls)
 
-    def test_forged_row_write_before_clock_expiry_still_escalates_lists_pages_and_keeps_her_page_honest(self):  # noqa: E501
-        """A bare row write by `spine_app` BEFORE the appeal's clock expires
-        cannot prevent escalation, listing, or after-hours paging, and never
-        crashes or forges her receipt page."""
+    def _insert_chain_event(self, *, card_id, actor_ref, payload):
+        """Insert a sealed human `appeal.answered` row directly into
+        `spine.events` (valid hash chain head) for D5 chain-binding probes."""
+        with self.conn.transaction(), self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.chain_state (tenant_id) VALUES (%s) "
+                "ON CONFLICT (tenant_id) DO NOTHING", (T1,))
+            cur.execute(
+                "SELECT head_seq, head_hash FROM spine.chain_state "
+                "WHERE tenant_id = %s FOR UPDATE", (T1,))
+            head_seq, head_hash = cur.fetchone()
+            prev = bytes(head_hash) if head_hash is not None else b""
+            seq = head_seq + 1
+            canonical = json.dumps({
+                "tenant_id": T1, "seq": seq,
+                "card_id": str(card_id) if card_id else None,
+                "literal": "appeal.answered",
+                "actor": {"type": "human", "ref": actor_ref},
+                "payload": payload,
+            }, sort_keys=True, separators=(",", ":"),
+                ensure_ascii=True).encode()
+            row_hash = hashlib.sha256(prev + canonical).digest()
+            cur.execute(
+                "INSERT INTO spine.events (event_id, tenant_id, seq, card_id, "
+                "literal, actor_type, actor_ref, payload, canonical_bytes, "
+                "prev_hash, row_hash) VALUES (gen_random_uuid(), %s, %s, %s, "
+                "'appeal.answered', 'human', %s, %s::jsonb, %s, %s, %s)",
+                (T1, seq, card_id, actor_ref, json.dumps(payload), canonical,
+                 prev if prev else None, row_hash))
+            cur.execute(
+                "UPDATE spine.chain_state SET head_seq = %s, head_hash = %s "
+                "WHERE tenant_id = %s", (seq, row_hash, T1))
+
+    def test_forged_row_write_before_clock_expiry_refused_by_schema_and_still_answerable(self):  # noqa: E501
+        """D1: A bare row write (`UPDATE` or `INSERT`) by `spine_app` BEFORE
+        the appeal's clock expires is refused by 0153's schema trigger rather
+        than trapping the appeal as a zombie; the appeal stays `routed`, still
+        escalates, lists, pages, keeps her receipt honest, and can still be
+        lawfully answered via `/api/console/appeals/{id}/answer`."""
         app = self._app_login()
         mine = self._report("forged-pre-clock")
         contest = self._contest(
             mine, "Fictionally, nobody answered my pre-clock contest.")
         appeal_id = contest["appeal_id"]
-        app.execute(
-            "UPDATE spine.appeals SET state = 'answered', "
-            "answer_class = 'covered', answered_by = %s "
-            "WHERE tenant_id = %s AND appeal_id = %s",
-            (clock.ONCALL, T1, appeal_id))
+
+        with self.assertRaises(psycopg.errors.CheckViolation) as refused:
+            app.execute(
+                "UPDATE spine.appeals SET state = 'answered', "
+                "answer_class = 'covered', answered_by = %s "
+                "WHERE tenant_id = %s AND appeal_id = %s",
+                (clock.ONCALL, T1, appeal_id))
+        self.assertIn("appeal_answered_requires_sealed_event",
+                      str(refused.exception))
+
+        # Direct INSERT with state='answered' is also refused by 0153.
+        with self.assertRaises(psycopg.errors.CheckViolation) as ins_refused:
+            app.execute(
+                "INSERT INTO spine.appeals (tenant_id, card_id, opened_by, "
+                "concerns, state, routed_to, answer_class, answered_by) "
+                "VALUES (%s, %s, 'fictional-ins@example.edu', "
+                "'{\"uncovered_claim\": {}}'::jsonb, 'answered', %s, "
+                "'covered', %s)",
+                (T1, mine["card_id"], clock.ONCALL, clock.ONCALL))
+        self.assertIn("appeal_answered_requires_sealed_event",
+                      str(ins_refused.exception))
+
+        # Row was NOT zombie-locked: state is still routed, clock still runs.
+        [(state,)] = self._q(
+            "SELECT state FROM spine.appeals "
+            "WHERE tenant_id = %s AND appeal_id = %s", T1, appeal_id)
+        self.assertEqual(state, "routed")
         self._age(appeal_id)
         wire = clock.FakeWire()
         out = self._beat(wire)
         self.assertEqual(out["errors"], {}, out)
-        self.assertEqual(
-            len(self._mine(appeal_id)), 1,
-            "a bare row write before clock expiry prevented escalation or "
-            "hid her from GET /api/console/stale")
+        self.assertEqual(len(self._mine(appeal_id)), 1)
         self.assertEqual(len(self._seals(appeal_id)), 1)
-        self.assertEqual(
-            len(self._pages(appeal_id)), 1,
-            "a bare row write before clock expiry silenced the page lane")
+        self.assertEqual(len(self._pages(appeal_id)), 1)
         page = self._her_page(mine["receipt"])
         self.assertIn(appeal.HELD, page)
         self.assertNotIn("Answered:", page)
 
-    def test_forged_row_write_in_daylight_still_pages_at_night(self):
-        """An appeal escalated during business hours and then hit with a bare
-        row write by `spine_app` before nightfall still stays listed AND gets
-        paged after hours."""
+        # Because 0153 prevented the zombie write, `/answer` still succeeds!
+        r = self._answer(appeal_id, outcome="covered")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self._mine(appeal_id), [])
+
+    def test_forged_row_write_in_daylight_refused_by_schema_and_still_pages_at_night(self):  # noqa: E501
+        """D1: A bare row write by `spine_app` after daylight escalation is
+        refused by 0153, so the appeal stays listed, gets paged at night, and
+        remains lawfully answerable."""
         app = self._app_login()
         daylight = lambda _now: "business_hours"  # noqa: E731
         mine = self._report("forged-daylight")
@@ -92,24 +164,46 @@ class AppealSealedAnswerLive(clock._Walks):
         self.assertEqual(len(self._mine(appeal_id)), 1)
         self.assertEqual(self._pages(appeal_id), [])
 
-        app.execute(
-            "UPDATE spine.appeals SET state = 'answered', "
-            "answer_class = 'covered', answered_by = %s "
-            "WHERE tenant_id = %s AND appeal_id = %s",
-            (clock.ONCALL, T1, appeal_id))
+        with self.assertRaises(psycopg.errors.CheckViolation) as refused:
+            app.execute(
+                "UPDATE spine.appeals SET state = 'answered', "
+                "answer_class = 'covered', answered_by = %s "
+                "WHERE tenant_id = %s AND appeal_id = %s",
+                (clock.ONCALL, T1, appeal_id))
+        self.assertIn("appeal_answered_requires_sealed_event",
+                      str(refused.exception))
+
         wire = clock.FakeWire()
         out = self._beat(wire)
         self.assertEqual(out["errors"], {}, out)
         self.assertEqual(len(self._mine(appeal_id)), 1)
-        self.assertEqual(
-            len(self._pages(appeal_id)), 1,
-            "a bare row write after daylight escalation silenced night paging")
+        self.assertEqual(len(self._pages(appeal_id)), 1)
 
-    def test_bogus_or_mismatched_staged_events_never_close_her_escalation(self):  # noqa: E501
-        """Forged `spine.event_staging` rows that break any binding (literal,
-        card, appeal_id, outcome, actor type/ref, campus operator membership,
-        visible reason, record_expired policy, or quarantine) never close her
-        escalation and never forge an answer on her receipt page."""
+    def test_replica_mode_does_not_bypass_0153_trigger(self):
+        """D1: `ENABLE ALWAYS` keeps 0153 active even under
+        `session_replication_role = replica`."""
+        mine, contest, _ = self._escalated("forged-replica-mode")
+        appeal_id = contest["appeal_id"]
+        with psycopg.connect(db_util.DSN) as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT set_config('app.tenant_id', %s, true)", (T1,))
+                cur.execute("SET LOCAL session_replication_role = replica")
+                with self.assertRaises(
+                        psycopg.errors.CheckViolation) as refused:
+                    cur.execute(
+                        "UPDATE spine.appeals SET state = 'answered', "
+                        "answer_class = 'covered', answered_by = %s "
+                        "WHERE tenant_id = %s AND appeal_id = %s",
+                        (clock.ONCALL, T1, appeal_id))
+                self.assertIn("appeal_answered_requires_sealed_event",
+                              str(refused.exception))
+            conn.rollback()
+
+    def test_bogus_or_mismatched_staged_events_are_refused_by_0153(self):
+        """D1/D2/D5: Forged, non-due, non-foldable, or mismatched
+        `event_staging` / `spine.events` rows are refused at the schema layer
+        by 0153 and never close her escalation or forge her receipt."""
         app = self._app_login()
         other_card = self._report("forged-other-card")["card_id"]
 
@@ -119,90 +213,167 @@ class AppealSealedAnswerLive(clock._Walks):
                  "appeal_id": aid, "outcome": "covered",
                  "reason": "Fictional: wrong literal.",
                  "_actor": {"type": "human", "ref": clock.ONCALL},
-             }, None, False, False),
+             }, None, None, False, False, None),
             ("wrong_card", "covered", clock.ONCALL, "appeal.answered",
              lambda aid, _cid: {
                  "appeal_id": aid, "outcome": "covered",
                  "reason": "Fictional: wrong card.",
                  "_actor": {"type": "human", "ref": clock.ONCALL},
-             }, other_card, False, False),
+             }, other_card, None, False, False, None),
             ("wrong_appeal_id", "covered", clock.ONCALL, "appeal.answered",
              lambda _aid, _cid: {
                  "appeal_id": str(uuid.uuid4()), "outcome": "covered",
                  "reason": "Fictional: wrong appeal id.",
                  "_actor": {"type": "human", "ref": clock.ONCALL},
-             }, None, False, False),
+             }, None, None, False, False, None),
             ("mismatched_outcome", "covered", clock.ONCALL, "appeal.answered",
              lambda aid, _cid: {
                  "appeal_id": aid, "outcome": "should_have_been",
                  "reason": "Fictional: outcome disagrees with row.",
                  "_actor": {"type": "human", "ref": clock.ONCALL},
-             }, None, False, False),
+             }, None, None, False, False, None),
             ("system_job_actor", "covered", clock.ONCALL, "appeal.answered",
              lambda aid, _cid: {
                  "appeal_id": aid, "outcome": "covered",
                  "reason": "Fictional: machine actor.",
                  "_actor": {"type": "system_job", "ref": clock.ONCALL},
-             }, None, False, False),
-            ("mismatched_actor_ref", "covered", clock.ONCALL, "appeal.answered",
+             }, None, None, False, False, None),
+            ("poison_actor_extra_key", "covered", clock.ONCALL,
+             "appeal.answered",
+             lambda aid, _cid: {
+                 "appeal_id": aid, "outcome": "covered",
+                 "reason": "Fictional: extra key in _actor poisons fold.",
+                 "_actor": {"type": "human", "ref": clock.ONCALL, "extra": 1},
+             }, None, None, False, False, None),
+            ("mismatched_actor_ref", "covered", clock.ONCALL,
+             "appeal.answered",
              lambda aid, _cid: {
                  "appeal_id": aid, "outcome": "covered",
                  "reason": "Fictional: different actor ref.",
                  "_actor": {"type": "human", "ref": clock.SEAT},
-             }, None, False, False),
+             }, None, None, False, False, None),
             ("unknown_operator", "covered", "ghost-seat", "appeal.answered",
              lambda aid, _cid: {
                  "appeal_id": aid, "outcome": "covered",
                  "reason": "Fictional: not a seat in spine.operators.",
                  "_actor": {"type": "human", "ref": "ghost-seat"},
-             }, None, False, False),
+             }, None, None, False, False, None),
             ("invisible_reason", "covered", clock.ONCALL, "appeal.answered",
              lambda aid, _cid: {
                  "appeal_id": aid, "outcome": "covered",
                  "reason": "\u200b",
                  "_actor": {"type": "human", "ref": clock.ONCALL},
-             }, None, False, False),
+             }, None, None, False, False, None),
             ("non_string_reason", "covered", clock.ONCALL, "appeal.answered",
              lambda aid, _cid: {
                  "appeal_id": aid, "outcome": "covered",
                  "reason": ["not-a-string"],
                  "_actor": {"type": "human", "ref": clock.ONCALL},
-             }, None, False, False),
+             }, None, None, False, False, None),
             ("record_expired_without_policy", "record_expired", clock.ONCALL,
              "appeal.answered",
              lambda aid, _cid: {
                  "appeal_id": aid, "outcome": "record_expired",
                  "reason": "Fictional: missing retention policy.",
                  "_actor": {"type": "human", "ref": clock.ONCALL},
-             }, None, False, False),
+             }, None, None, False, False, None),
+            ("future_created_at_infinity", "covered", clock.ONCALL,
+             "appeal.answered",
+             lambda aid, _cid: {
+                 "appeal_id": aid, "outcome": "covered",
+                 "reason": "Fictional: infinite created_at never folds.",
+                 "_actor": {"type": "human", "ref": clock.ONCALL},
+             }, None, "infinity", False, False, None),
+            ("future_created_at_ahead", "covered", clock.ONCALL,
+             "appeal.answered",
+             lambda aid, _cid: {
+                 "appeal_id": aid, "outcome": "covered",
+                 "reason": "Fictional: future created_at not due.",
+                 "_actor": {"type": "human", "ref": clock.ONCALL},
+             }, None, "future_hour", False, False, None),
             ("quarantined_answer", "covered", clock.ONCALL, "appeal.answered",
              lambda aid, _cid: {
                  "appeal_id": aid, "outcome": "covered",
                  "reason": "Fictional: quarantined by fold.",
                  "_actor": {"type": "human", "ref": clock.ONCALL},
-             }, None, True, False),
+             }, None, None, True, False, None),
             ("folded_without_chain_event", "covered", clock.ONCALL,
              "appeal.answered",
              lambda aid, _cid: {
                  "appeal_id": aid, "outcome": "covered",
                  "reason": "Fictional: marked folded without chain event.",
                  "_actor": {"type": "human", "ref": clock.ONCALL},
-             }, None, False, True),
+             }, None, None, False, True, None),
+            ("folded_chain_mismatched_reason", "covered", clock.ONCALL,
+             "appeal.answered",
+             lambda aid, _cid: {
+                 "appeal_id": aid, "outcome": "covered",
+                 "reason": "Fictional: staged reason A.",
+                 "_actor": {"type": "human", "ref": clock.ONCALL},
+             }, None, None, False, True,
+             lambda aid: {
+                 "appeal_id": aid, "outcome": "covered",
+                 "reason": "Fictional: different chain reason B.",
+             }),
+            ("folded_record_expired_chain_missing_policy", "record_expired",
+             clock.ONCALL, "appeal.answered",
+             lambda aid, _cid: {
+                 "appeal_id": aid, "outcome": "record_expired",
+                 "reason": "Fictional: expired under policy.",
+                 "policy": "90-day-retention",
+                 "_actor": {"type": "human", "ref": clock.ONCALL},
+             }, None, None, False, True,
+             lambda aid: {
+                 "appeal_id": aid, "outcome": "record_expired",
+                 "reason": "Fictional: expired under policy.",
+             }),
+            ("folded_record_expired_chain_mismatched_policy", "record_expired",
+             clock.ONCALL, "appeal.answered",
+             lambda aid, _cid: {
+                 "appeal_id": aid, "outcome": "record_expired",
+                 "reason": "Fictional: expired under policy.",
+                 "policy": "90-day-retention",
+                 "_actor": {"type": "human", "ref": clock.ONCALL},
+             }, None, None, False, True,
+             lambda aid: {
+                 "appeal_id": aid, "outcome": "record_expired",
+                 "reason": "Fictional: expired under policy.",
+                 "policy": "30-day-retention",
+             }),
         )
 
         for (label, answer_class, answered_by, literal, make_payload,
-             override_card, quarantine, mark_folded) in cases:
+             override_card, created_mode, quarantine, mark_folded,
+             make_chain_payload) in cases:
             with self.subTest(case=label):
                 mine, contest, _ = self._escalated(f"forged-{label}")
                 appeal_id = contest["appeal_id"]
                 card_id = override_card or mine["card_id"]
                 payload = make_payload(appeal_id, card_id)
-                [(sid,)] = app.execute(
-                    "INSERT INTO spine.event_staging (tenant_id, card_id, "
-                    "literal, payload, folded) VALUES (%s, %s, %s, %s::jsonb, "
-                    "%s) RETURNING staging_id::text",
-                    (T1, card_id, literal, json.dumps(payload),
-                     mark_folded)).fetchall()
+                if created_mode == "infinity":
+                    [(sid,)] = app.execute(
+                        "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                        "literal, payload, folded, created_at) "
+                        "VALUES (%s, %s, %s, %s::jsonb, %s, 'infinity') "
+                        "RETURNING staging_id::text",
+                        (T1, card_id, literal, json.dumps(payload),
+                         mark_folded)).fetchall()
+                elif created_mode == "future_hour":
+                    [(sid,)] = app.execute(
+                        "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                        "literal, payload, folded, created_at) "
+                        "VALUES (%s, %s, %s, %s::jsonb, %s, "
+                        "clock_timestamp() + interval '1 hour') "
+                        "RETURNING staging_id::text",
+                        (T1, card_id, literal, json.dumps(payload),
+                         mark_folded)).fetchall()
+                else:
+                    [(sid,)] = app.execute(
+                        "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                        "literal, payload, folded) VALUES (%s, %s, %s, "
+                        "%s::jsonb, %s) RETURNING staging_id::text",
+                        (T1, card_id, literal, json.dumps(payload),
+                         mark_folded)).fetchall()
                 if quarantine:
                     self._q(
                         "INSERT INTO spine.staging_quarantine "
@@ -210,28 +381,65 @@ class AppealSealedAnswerLive(clock._Walks):
                         "VALUES (%s, %s::jsonb, %s)",
                         T1, json.dumps({"staging_id": sid}),
                         "Fictional: quarantined answer witness.")
-                app.execute(
-                    "UPDATE spine.appeals SET state = 'answered', "
-                    "answer_class = %s, answered_by = %s "
-                    "WHERE tenant_id = %s AND appeal_id = %s",
-                    (answer_class, answered_by, T1, appeal_id))
-                self.assertEqual(
-                    len(self._mine(appeal_id)), 1,
-                    f"{label}: forged staging row closed her escalation")
+                if make_chain_payload is not None:
+                    self._insert_chain_event(
+                        card_id=card_id, actor_ref=answered_by,
+                        payload=make_chain_payload(appeal_id))
+                with self.assertRaises(
+                        psycopg.errors.CheckViolation) as refused:
+                    app.execute(
+                        "UPDATE spine.appeals SET state = 'answered', "
+                        "answer_class = %s, answered_by = %s "
+                        "WHERE tenant_id = %s AND appeal_id = %s",
+                        (answer_class, answered_by, T1, appeal_id))
+                self.assertIn("appeal_answered_requires_sealed_event",
+                              str(refused.exception),
+                              f"{label}: 0153 did not refuse forged write")
+                self.assertEqual(len(self._mine(appeal_id)), 1)
                 page = self._her_page(mine["receipt"])
                 self.assertIn(appeal.HELD, page)
-                self.assertNotIn(
-                    "Answered:", page,
-                    f"{label}: forged staging row appeared on her receipt")
+                self.assertNotIn("Answered:", page)
 
-    def test_inactive_holder_with_forged_row_write_shows_unheld_on_her_receipt(self):  # noqa: E501
-        """If the routed seat is deactivated (`active = false`) and `spine_app`
-        writes a bare unsealed `state = 'answered'` row, her receipt page must
-        say `UNHELD` (matching `read_stale_tasks`'s `held_by = None`) rather
-        than falsely claiming a named human holds it."""
+        # D2: card-less appeal with staged event omitting `scope` (unfoldable
+        # under `card_scope`) is also refused by 0153.
+        [(cardless_id,)] = self._q(
+            "INSERT INTO spine.appeals (tenant_id, card_id, opened_by, "
+            "concerns, state, routed_to) VALUES (%s, NULL, "
+            "'fictional-cardless@example.edu', "
+            "'{\"uncovered_claim\": {\"description\": \"Fictional.\"}}'::jsonb, "
+            "'routed', %s) RETURNING appeal_id::text",
+            T1, clock.ONCALL)
+        app.execute(
+            "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+            "payload) VALUES (%s, NULL, 'appeal.answered', %s::jsonb)",
+            (T1, json.dumps({
+                "appeal_id": cardless_id, "outcome": "covered",
+                "reason": "Fictional: card-less missing scope.",
+                "_actor": {"type": "human", "ref": clock.ONCALL},
+            })))
+        with self.assertRaises(psycopg.errors.CheckViolation) as cardless_ref:
+            app.execute(
+                "UPDATE spine.appeals SET state = 'answered', "
+                "answer_class = 'covered', answered_by = %s "
+                "WHERE tenant_id = %s AND appeal_id = %s",
+                (clock.ONCALL, T1, cardless_id))
+        self.assertIn("appeal_answered_requires_sealed_event",
+                      str(cardless_ref.exception))
+
+    def test_post_commit_folded_hide_and_inactive_holder_keep_escalation_open_and_receipt_unheld(self):  # noqa: E501
+        """Defense-in-depth on `sealed_appeal_answer_sql` and
+        `_RECEIPT_HOLDER_SQL`: even after a lawful answer commits (`0153`
+        admits it), if `spine_app` exercises 0131's `folded = true` ceiling
+        without folding onto `spine.events` and the holder is deactivated,
+        her escalation re-opens (`held_by = None`) and her receipt shows
+        `UNHELD` with no `"Answered:"`."""
         app = self._app_login()
-        mine, contest, _ = self._escalated("forged-inactive-holder")
+        mine, contest, _ = self._escalated("post-commit-hide-inactive")
         appeal_id = contest["appeal_id"]
+        r = self._answer(appeal_id, outcome="covered")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self._mine(appeal_id), [])
+
         self.addCleanup(
             self._q,
             "UPDATE spine.operators SET active = true "
@@ -239,17 +447,44 @@ class AppealSealedAnswerLive(clock._Walks):
         self._q(
             "UPDATE spine.operators SET active = false "
             "WHERE tenant_id = %s AND handle = %s", T1, clock.ONCALL)
+        # Exercise 0131 ceiling: flip folded=true without folding into events.
         app.execute(
-            "UPDATE spine.appeals SET state = 'answered', "
-            "answer_class = 'covered', answered_by = %s "
-            "WHERE tenant_id = %s AND appeal_id = %s",
-            (clock.ONCALL, T1, appeal_id))
+            "UPDATE spine.event_staging SET folded = true "
+            "WHERE tenant_id = %s AND literal = 'appeal.answered' "
+            "AND payload->>'appeal_id' = %s AND NOT folded",
+            (T1, appeal_id))
+
         [task] = self._mine(appeal_id)
         self.assertIsNone(task["held_by"])
         page = self._her_page(mine["receipt"])
         self.assertIn(appeal.UNHELD, page)
         self.assertNotIn(appeal.HELD, page)
         self.assertNotIn("Answered:", page)
+
+    def test_non_canonical_uuid_appeal_id_closes_escalation_and_renders_receipt(self):  # noqa: E501
+        """D4: Calling `appeal.answer_appeal` with a non-canonical UUID
+        representation (`{UPPERCASE}`) canonicalizes `appeal_id` so 0153
+        admits the answer, escalation closes, `fold_staging` seals it, and
+        her receipt renders the answer."""
+        mine, contest, _ = self._escalated("non-canonical-uuid")
+        appeal_id = contest["appeal_id"]
+        non_canonical = "{" + appeal_id.upper() + "}"
+        self.assertNotEqual(non_canonical, appeal_id)
+
+        with psycopg.connect(db_util.DSN, autocommit=True) as conn:
+            conn.execute(
+                "SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            out = appeal.answer_appeal(
+                conn, tenant_id=T1, appeal_id=non_canonical, by=clock.ONCALL,
+                outcome="covered",
+                reason="Fictional: answered via non-canonical UUID.")
+        self.assertEqual(out["appeal_id"], appeal_id)
+        self.assertEqual(self._mine(appeal_id), [])
+        beat = self._beat()
+        self.assertEqual(beat["errors"], {}, beat)
+        self.assertEqual(self._mine(appeal_id), [])
+        page = self._her_page(mine["receipt"])
+        self.assertIn("Answered: you were covered.", page)
 
     def test_answer_appeal_racing_paging_page_writes_no_page_after_answer_commits(self):  # noqa: E501
         """PG18 READ COMMITTED EvalPlanQual witness (#696): when `paging._page`
