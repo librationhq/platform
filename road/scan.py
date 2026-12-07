@@ -589,7 +589,13 @@ def _mask_ci_workspace(text):
     return "".join(display_out), "".join(check_out)
 
 
+_FAST_HOME_HINT = re.compile(r"[/\\~%]")
+_RAW_HOME_HINT = re.compile(r"~|users|home", re.IGNORECASE)
+
+
 def _has_home_path_raw(text):
+    if not _RAW_HOME_HINT.search(text):
+        return False
     ctx = None
     for match in PATH_START.finditer(text):
         kind = match.lastgroup
@@ -1475,6 +1481,8 @@ def _has_home_path_in_json(text, depth=0, tried_json=False):
 
 
 def has_home_path(text):
+    if not _FAST_HOME_HINT.search(text):
+        return False
     s = text.strip()
     tried_json = False
     if len(s) >= 2 and (s[0], s[-1]) in (("{", "}"), ("[", "]")):
