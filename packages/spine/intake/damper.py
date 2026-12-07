@@ -1448,7 +1448,8 @@ def _drain_batch_in_tx(conn, *, tenant_id: str, source_channel: str,
     """
     with conn.transaction():
         with conn.cursor() as cur:
-            cur.execute(_CLAIM_BATCH_SQL, (tenant_id, source_channel, limit))
+            cur.execute(_CLAIM_SQL.replace("LIMIT 1 ", "LIMIT %s "),
+                        (tenant_id, source_channel, limit))
             rows = cur.fetchall()
         if not rows:
             return []
