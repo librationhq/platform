@@ -13,6 +13,8 @@ my $home = "/Users/$account";
 my $archive_sha = '25a065af409ffa317ab4d5a3b614dd15fc9c40f2172bc1b35a1b1258e919a388';
 my @private_dirs = qw(_diag _work _tmp);
 my @registration = qw(.runner .credentials .credentials_rsaparams);
+my %reserved_top = map { lc($_) => 1 } (@private_dirs, @registration,
+    qw(.env .path .runner_migrated .credentials_migrated .service));
 
 sub refuse {
     print STDERR "runner-service: $_[0]\n";
@@ -38,8 +40,8 @@ sub no_extra_acl {
         my @batch = splice(@paths, 0, 64);
         open(my $listing, '-|', '/bin/ls', '-lde', @batch) or refuse('cannot check installed ACLs');
         while (my $line = <$listing>) {
-            next unless $line =~ /^\s*\d+:/;
-            next if $allow_deny_delete && $line =~ /^\s*\d+: group:everyone deny delete\s*$/;
+            next unless $line =~ /^\s*\d+:/aa;
+            next if $allow_deny_delete && $line =~ /^\s*\d+: group:everyone deny delete\s*$/aa;
             refuse('unexpected installed ACL');
         }
         close($listing) or refuse('cannot check installed ACLs');
@@ -65,6 +67,14 @@ sub json_object {
     my $data = eval { decode_json($bytes) };
     ref($data) eq 'HASH' or refuse('invalid installed JSON');
     return $data;
+}
+
+sub valid_broker_url {
+    my ($url) = @_;
+    return 0 unless defined($url) && !ref($url);
+    return 0 if $url =~ /[^\x21-\x7e]/;
+    return 0 if $url =~ m{(?:/|\A)\.\.(?:/|\z)}aa;
+    return $url =~ m{\Ahttps://[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.actions\.githubusercontent\.com(?:/[A-Za-z0-9._~/-]*)?\z}iaa ? 1 : 0;
 }
 
 sub check_runner_settings {
@@ -94,10 +104,14 @@ sub check_runner_settings {
     my $monitor = $settings->{monitorSocketAddress};
     my $monitor_disabled = !exists($settings->{monitorSocketAddress}) ||
         (defined($monitor) && !ref($monitor) && $monitor eq '');
+    my $has_broker = exists($settings->{serverUrl}) || exists($settings->{serverUrlV2});
+    my $server_ok = !exists($settings->{serverUrl}) || valid_broker_url($settings->{serverUrl});
+    my $server_v2_ok = !exists($settings->{serverUrlV2}) || valid_broker_url($settings->{serverUrlV2});
     ($settings->{gitHubUrl} // '') eq 'https://github.com/librationhq' &&
         ($settings->{poolName} // '') eq 'platform-isolated' && ($settings->{agentName} // '') eq 'platform-mac-01' &&
         ($settings->{workFolder} // '') eq '_work' && JSON::PP::is_bool($settings->{disableUpdate}) &&
-        $settings->{disableUpdate} && $persistent_runner && $hosted_server && $monitor_disabled
+        $settings->{disableUpdate} && $persistent_runner && $hosted_server && $monitor_disabled &&
+        $has_broker && $server_ok && $server_v2_ok
         or refuse('registered settings differ from the approved slot');
 }
 
@@ -147,8 +161,54 @@ sub inventory {
         } elsif ($kind eq 'symlink') {
             my $target = readlink($path);
             my $resolved = abs_path($path);
-            defined($target) && $target !~ m{^/} && defined($resolved) &&
-                ($resolved eq $app || index($resolved, "$app/") == 0) or refuse('unsafe installed symlink');
+            defined($target) && length($target) && $target !~ m{^/} && $target !~ /[^\x20-\x7e]/ &&
+                defined($resolved) && -e $resolved && index($resolved, "$app/") == 0
+                or refuse('unsafe installed symlink');
+            my $rel = substr($resolved, length($app) + 1);
+            my ($top) = split('/', $rel, 2);
+            defined($top) && length($top) && !$reserved_top{lc($top)} or refuse('unsafe installed symlink');
+
+            # Iterative on-disk POSIX namei resolution from the symlink's parent inside $app.
+            my @cur = split('/', $name);
+            pop @cur;
+            my $must_be_dir = ($target =~ m{/\z}) ? 1 : 0;
+            my @queue = grep { length && $_ ne '.' } split('/', $target);
+            @queue or refuse('unsafe installed symlink');
+            my $hops = 0;
+            while (@queue) {
+                my $part = shift @queue;
+                if ($part eq '..') {
+                    @cur or refuse('unsafe installed symlink');
+                    pop @cur;
+                    next;
+                }
+                push @cur, $part;
+                !$reserved_top{lc($cur[0])} or refuse('unsafe installed symlink');
+                my $probe = "$app/" . join('/', @cur);
+                my @st = lstat($probe);
+                @st && $st[4] == $owner or refuse('unsafe installed symlink');
+                if (S_ISLNK($st[2])) {
+                    ++$hops <= 16 or refuse('unsafe installed symlink');
+                    my $next_target = readlink($probe);
+                    defined($next_target) && length($next_target) && $next_target !~ m{^/} &&
+                        $next_target !~ /[^\x20-\x7e]/ or refuse('unsafe installed symlink');
+                    $must_be_dir = 1 if !@queue && $next_target =~ m{/\z};
+                    pop @cur;
+                    my @next_parts = grep { length && $_ ne '.' } split('/', $next_target);
+                    @next_parts or refuse('unsafe installed symlink');
+                    unshift @queue, @next_parts;
+                } elsif (@queue) {
+                    (S_ISDIR($st[2]) && ($st[2] & 07022) == 0) or refuse('unsafe installed symlink');
+                } else {
+                    ((S_ISDIR($st[2]) || S_ISREG($st[2])) && ($st[2] & 07022) == 0)
+                        or refuse('unsafe installed symlink');
+                }
+            }
+            @cur && !$reserved_top{lc($cur[0])} && join('/', @cur) eq $rel or refuse('unsafe installed symlink');
+            my @final_st = lstat("$app/" . join('/', @cur));
+            @final_st && $final_st[4] == $owner && (S_ISDIR($final_st[2]) || S_ISREG($final_st[2])) &&
+                ($final_st[2] & 07022) == 0 && (!$must_be_dir || S_ISDIR($final_st[2]))
+                or refuse('unsafe installed symlink');
             push @$entry, $target;
         }
         $files{$name} = $entry;
