@@ -21,7 +21,7 @@ class CascadeElapsed(unittest.TestCase):
         self.cur.fetchone.side_effect = [
             (TENANT,), ({"notice_id": fixture.NOTICE},),
             (fixture.NOTICE, ["fictional trace"], "elevated", False, False),
-            ("America/Los_Angeles",), (0,), (1,),
+            ("America/Los_Angeles",), (TENANT,), None, (0,), (1,),
         ]
         self.cur.fetchall.side_effect = [
             [("quiet_hours", {"start": "21:00", "end": "08:00"}),

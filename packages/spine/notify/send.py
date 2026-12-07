@@ -820,8 +820,28 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
             quiet_hours=policy["quiet_hours"],
             cascade_window_minutes=int(
                 policy["fallback_cascade_window"]["minutes"]))
-        plan = {pl.channel: pl for pl in plan_channels(
-            channels=channels, now=send_clock, **planning)}
+        from packages.spine.notify.serious_event import (
+            _active_mode_for_notice_on_cursor, plan_channels_under_mode)
+        live_se_mode = _active_mode_for_notice_on_cursor(
+            cur, tenant_id=tenant_id, notice_id=notice_id,
+            now_utc=send_clock.astimezone(timezone.utc))
+        se_audit = None
+        if live_se_mode is not None:
+            # D4: E9.2 blast_radius_cap is already enforced by `proceed_to_wire`
+            # against live `spine.send_policy`; pass `recipient_count=None` so a
+            # ratified cap above 150 can never strand an outbox row post-fence.
+            # D3: `_active_mode_for_notice_on_cursor` already proved spatial
+            # containment, so pass `notice_zone=live_se_mode.scope_zone`.
+            se_plan = plan_channels_under_mode(
+                channels=channels, now=send_clock, mode=live_se_mode,
+                tenant_id=tenant_id, notice_zone=live_se_mode.scope_zone,
+                recipient_count=None, **planning)
+            plan = {pl.channel: pl for pl in se_plan.channels}
+            if se_plan.mode_applied:
+                se_audit = se_plan.audit_metadata
+        else:
+            plan = {pl.channel: pl for pl in plan_channels(
+                channels=channels, now=send_clock, **planning)}
         if any(pl.refused for pl in plan.values()):
             # **Q-31'S RUNTIME BACKSTOP, LOUD ON PURPOSE.** The founder
             # ruled the campus clock an ACTIVATION constraint, so a live
@@ -923,6 +943,8 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                    "withdrawn_count": len(withdrawn),
                    "expiry": moved[0][0].isoformat(),
                    **({"first_channel_she_has": rebased} if rebased
+                      else {}),
+                   **({"serious_event_mode": se_audit} if se_audit
                       else {})})
             # ④a queued/suppressed rows, in the same transaction as the
             # act they belong to.

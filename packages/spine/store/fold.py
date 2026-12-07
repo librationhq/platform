@@ -250,6 +250,16 @@ HUMAN_ACT_LITERALS = frozenset({
     # no machine half, so a seal with nobody in it quarantines rather than
     # sealing an export no person is accountable for.
     "access.export_generated",
+    # notify/serious_event.py (Phase 3 [P1], ARCHITECTURE.md:1444, 1455):
+    # serious-event mode transitions are two-handed like `appeal.routed` and
+    # `redirect.contact_attempted`: a human's activation, renewal, or early
+    # stand-down declares `{"type": "human", "ref": actor}`, and automatic TTL
+    # expiry declares explicit `{"type": "system_job", "ref": "notify.serious_event"}`
+    # (which still folds faithfully under P-5). Omitting `_actor` or passing a
+    # blank/invisible human ref quarantines rather than attributing a human
+    # serious-event transition to `system_job/unattributed`.
+    "degrade.entered",
+    "degrade.exited",
 })
 
 

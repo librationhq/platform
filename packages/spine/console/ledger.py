@@ -152,6 +152,7 @@ SEAT_ACT_LITERALS = frozenset({
     "appeal.answered", "assign.acknowledged", "assign.acknowledged_on_behalf",
     "assign.assigned", "assign.reassigned", "card.reopened",
     "claim.ratified", "claim.reratified", "correction.issued",
+    "degrade.entered", "degrade.exited",
     "emergency_handoff.artifact_ratified",
     "emergency_handoff.artifact_revoked", "notice.approved",
     "notice.rejected", "notice.resolved", "notice.withdrawn",
