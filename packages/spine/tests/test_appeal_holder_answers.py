@@ -660,7 +660,7 @@ class Contested(_Campus):
             (len(HUMAN_ACT_LITERALS), len(census.MIXED_ACTOR_LITERALS),
              len(census._CARD_FREE_HUMAN_ACTS), len(MEMBER_ACT_LITERALS),
              len(READ_ACCESS_ACTS), len(kinds), len(ROW_ONLY_SEAT_ACTS)),
-            (31, 6, 3, 3, 2, 29, 2), "the census moved: count it again")
+            (31, 8, 3, 3, 2, 31, 2), "the census moved: count it again")
         self.assertEqual([t for t, _c, _m in ROW_ONLY_SEAT_ACTS],
                          ["spine.escalation_tasks", "spine.assignment_states"])
         self._on_call(OPS)

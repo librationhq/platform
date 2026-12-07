@@ -31,6 +31,8 @@ class WorkerNoticeClock(unittest.TestCase):
             _appeal_clock=DEFAULT,
             # issue #528: the record request's clock organ, the same
             _record_request_clock=DEFAULT,
+            # Phase 3 [P1]: serious-event TTL expiry organ, the same
+            _expire_serious_event_modes=DEFAULT,
             # issue #504 slice 1.1: the member's code lane, the same
             _member_code=DEFAULT,
             _arm_approved=DEFAULT, _pending_items=DEFAULT, run_send=DEFAULT,
@@ -39,10 +41,14 @@ class WorkerNoticeClock(unittest.TestCase):
             # #873: the resume asks the epoch, then the words, before it
             # resumes; both are dispatch boundaries, stubbed like their siblings
             verify_hold_epoch=DEFAULT, check_sendable=DEFAULT,
-            record_unsendable=DEFAULT))
+            record_unsendable=DEFAULT,
+            # Phase 3 [P1]: serious-event dispatch batch prioritization boundary
+            prioritize_pending_dispatches=DEFAULT))
         for name, value in {
             "_arm_approved": 1, "_pending_items": [OUTBOX], "run_send": {"accepted": 1},
             "mark_ambiguous": 1, "reconcile_ambiguous": {"waiting": 1}, "release_deferred": [],
+            "prioritize_pending_dispatches": SimpleNamespace(
+                mode_applied=False, scheduled=(), deferred_ordinary=()),
         }.items():
             self.organs[name].return_value = value
         self.enterContext(patch.object(worker.ride_back, "send_due", return_value={}))

@@ -279,7 +279,11 @@ from packages.spine.paging import sweep_pages
 from packages.spine.notify.budget import SEND_BUDGET_SECONDS, SendBudget
 from packages.spine.notify.wires import assemble_wires
 from packages.spine.notify.compose import OFF_SPAN
-from packages.spine.notify.dispatch import EpochStale, verify_hold_epoch
+from packages.spine.notify.dispatch import (
+    EpochStale,
+    prioritize_pending_dispatches,
+    verify_hold_epoch,
+)
 from packages.spine.notify.draft import assess_and_draft
 from packages.spine.notify.living_audience import observe_standing_notices
 from packages.spine.notify.lifecycle import (complete_recalls,
@@ -932,7 +936,6 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     except NotFictional:
         return {"enclosure": "not_fictional"}
     armed = _arm_approved(conn, tenant_id=tenant_id)
-    from packages.spine.notify.dispatch import prioritize_pending_dispatches
     se_batch = prioritize_pending_dispatches(
         conn, tenant_id=tenant_id, now=send_clock)
     if se_batch.mode_applied:
@@ -2231,10 +2234,7 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     # beat). Not a separate `organ()` because the organ list is bound.
     if not _stop_requested():
         try:
-            from packages.spine.notify.serious_event import (
-                expire_serious_event_modes,
-            )
-            expired_se = expire_serious_event_modes(
+            expired_se = _expire_serious_event_modes(
                 conn, tenant_id=tenant_id, now=now)
             if expired_se:
                 out["serious_event_expired"] = len(expired_se)
@@ -2366,6 +2366,12 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     except Exception as exc:  # noqa: BLE001 — the mark, never the beat
         out["errors"]["last_beat"] = f"{type(exc).__name__}: {exc}"
     return out
+
+
+def _expire_serious_event_modes(conn, *, tenant_id: str, now: datetime) -> list:
+    """Auto-expire past-TTL serious-event episodes (Phase 3 [P1], R2-4)."""
+    from packages.spine.notify.serious_event import expire_serious_event_modes
+    return expire_serious_event_modes(conn, tenant_id=tenant_id, now=now)
 
 
 def _member_code(conn, *, tenant_id: str, adapter, budget=None) -> dict:
