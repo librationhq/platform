@@ -32,6 +32,8 @@ on:
   pull_request_target:
     types: [opened, synchronize, reopened, edited]
     branches: [ main ]
+  # The merge queue's candidate: `road` must report on it or nothing merges. One pull request a group.
+  merge_group:
 
 permissions: {}
 
@@ -42,6 +44,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+      pull-requests: read
     outputs:
       suite: ${{ steps.plan.outputs.suite }}
       attack: ${{ steps.plan.outputs.attack }}
@@ -50,30 +53,58 @@ jobs:
       attack_after_merge: ${{ steps.plan.outputs.attack_after_merge }}
       run_attack: ${{ steps.plan.outputs.run_attack }}
       run_approval: ${{ steps.plan.outputs.run_approval }}
+      head: ${{ steps.group.outputs.head || github.event.pull_request.head.sha }}
+      author: ${{ steps.group.outputs.author || github.event.pull_request.user.login }}
     steps:
       # No ref: under this trigger that is main, at its tip. Trust is read from main's history, so the history
       # is fetched whole (a shallow one would read as "attack on every change"), and without file contents.
       - name: Main's programs and main's history, names only
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
+          ref: ${{ github.event.merge_group.base_sha }}
           fetch-depth: 0
           filter: blob:none
           sparse-checkout: road
-      - name: The pull request's commits, as objects (nothing of them is checked out)
+      - name: The change's commits and main's tip, as objects (nothing of them is checked out)
         env:
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: git fetch --no-tags --filter=blob:none origin "$HEAD_SHA"
+          CHANGE_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
+        run: git fetch --no-tags --filter=blob:none origin +refs/heads/main:refs/remotes/origin/main "$CHANGE_SHA"
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
         with:
           python-version: "3.12"
       # The base is HEAD, the checkout itself: main's tip as GitHub gave it to this run. The change is read from
       # where the pull request left main; trust is read at the tip, so a change cut from an old commit of main
       # does not carry that old commit's trust.
+      - name: The merge group's pull request, from the queue's branch name
+        id: number
+        if: github.event_name == 'merge_group'
+        env:
+          GROUP_REF: ${{ github.event.merge_group.head_ref }}
+        run: python3 road/decide.py number --ref "$GROUP_REF"
+      - name: That pull request, as GitHub has it now
+        if: github.event_name == 'merge_group'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ steps.number.outputs.number }}
+        run: gh api "repos/$REPO/pulls/$NUMBER" > "$RUNNER_TEMP/pull.json" || rm -f "$RUNNER_TEMP/pull.json"
+      - name: Is the candidate that pull request's head, squashed onto main's tip?
+        id: group
+        if: github.event_name == 'merge_group'
+        env:
+          GROUP_REF: ${{ github.event.merge_group.head_ref }}
+          BASE_SHA: ${{ github.event.merge_group.base_sha }}
+          GROUP_SHA: ${{ github.event.merge_group.head_sha }}
+        run: >
+          python3 road/decide.py group --ref "$GROUP_REF" --pull "$RUNNER_TEMP/pull.json"
+          --base "$BASE_SHA" --head "$GROUP_SHA"
       - name: What this change needs
         id: plan
         env:
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: python3 road/decide.py plan --event pull_request_target --base HEAD --head "$HEAD_SHA"
+          EVENT: ${{ github.event_name }}
+          CHANGE_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
+          BOUND_HEAD: ${{ steps.group.outputs.head }}
+        run: python3 road/decide.py plan --event "$EVENT" --for road --base HEAD --head "$CHANGE_SHA" --bound-head "$BOUND_HEAD"
 
   attack:
     name: attack
@@ -88,6 +119,7 @@ jobs:
       - name: Main's programs
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
+          ref: ${{ github.event.merge_group.base_sha }}
           sparse-checkout: road
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
@@ -97,17 +129,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_SHA: ${{ needs.tier.outputs.head }}
         run: gh api "repos/$REPO/commits/$HEAD_SHA/statuses?per_page=100" > "$RUNNER_TEMP/statuses.json"
       - name: Has the attack passed?
         env:
           ATTACK: ${{ needs.tier.outputs.attack }}
           AFTER: ${{ needs.tier.outputs.attack_after_merge }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          AUTHOR: ${{ github.event.pull_request.user.login }}
+          HEAD_SHA: ${{ needs.tier.outputs.head }}
+          AUTHOR: ${{ needs.tier.outputs.author }}
+          EVENT: ${{ github.event_name }}
         run: >
           python3 road/decide.py attack --attack "$ATTACK" --after "$AFTER"
-          --statuses "$RUNNER_TEMP/statuses.json" --head "$HEAD_SHA" --author "$AUTHOR"
+          --statuses "$RUNNER_TEMP/statuses.json" --head "$HEAD_SHA" --author "$AUTHOR" --event "$EVENT"
 
   approval:
     name: approval
@@ -122,6 +155,7 @@ jobs:
       - name: Main's programs
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
+          ref: ${{ github.event.merge_group.base_sha }}
           sparse-checkout: road
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
@@ -131,16 +165,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_SHA: ${{ needs.tier.outputs.head }}
         run: gh api "repos/$REPO/commits/$HEAD_SHA/statuses?per_page=100" > "$RUNNER_TEMP/statuses.json"
       - name: Has an approver approved this very commit?
         env:
           APPROVAL: ${{ needs.tier.outputs.approval }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          AUTHOR: ${{ github.event.pull_request.user.login }}
+          HEAD_SHA: ${{ needs.tier.outputs.head }}
+          AUTHOR: ${{ needs.tier.outputs.author }}
+          EVENT: ${{ github.event_name }}
         run: >
           python3 road/decide.py approval --approval "$APPROVAL"
-          --statuses "$RUNNER_TEMP/statuses.json" --head "$HEAD_SHA" --author "$AUTHOR"
+          --statuses "$RUNNER_TEMP/statuses.json" --head "$HEAD_SHA" --author "$AUTHOR" --event "$EVENT"
 
   road:
     name: road
@@ -154,6 +189,7 @@ jobs:
       - name: Main's programs
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
+          ref: ${{ github.event.merge_group.base_sha }}
           sparse-checkout: road
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
