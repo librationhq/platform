@@ -11,8 +11,21 @@
 # wrap mode is that slice's declared work, not a drift.
 import hashlib
 import secrets
+import uuid
 
 from packages.spine.tenancy import assert_session_tenant
+
+
+def slice_lock_key(tenant_id: str, card_id: str) -> str:
+    """Canonical UUID-normalized advisory-lock key for a card's DEK slice.
+
+    Shared by `retention.sweep_retention` and `understand.runs.record_step` so
+    concurrent shredding and `ai_prose` creation serialize on the exact same
+    transaction-scoped advisory lock regardless of UUID casing or padding.
+    """
+    tid = str(uuid.UUID(str(tenant_id).strip()))
+    cid = str(uuid.UUID(str(card_id).strip()))
+    return f"slice:{tid}:{cid}"
 
 
 def ensure_envelope(conn, *, tenant_id: str, person_ref: str,

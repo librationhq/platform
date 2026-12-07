@@ -396,6 +396,11 @@ class RetentionExecutionContractTest(unittest.TestCase):
     def _base_handlers(self, *, tenant=T1):
         return [
             (lambda sql, _p: "spine.current_tenant()" in sql, [(tenant,)]),
+            (lambda sql, _p: "pg_try_advisory_xact_lock" in sql, [(True,)]),
+            (
+                lambda sql, _p: "FROM spine.cards" in sql and "FOR SHARE SKIP LOCKED" in sql,
+                [("received", "none")],
+            ),
             (lambda sql, _p: "SELECT dek_id FROM spine.dek_registry" in sql, [(DEK_1,)]),
         ]
 
@@ -767,7 +772,7 @@ class RetentionExecutionContractTest(unittest.TestCase):
                         [(PAUSE_1, "hold", paused_at, None)],
                     ),
                     (
-                        lambda sql, _p: "FROM spine.event_staging" in sql,
+                        lambda sql, _p: "payload->>'managed_by'" in sql and "FROM spine.event_staging" in sql,
                         [(retention.WORKER_ACTOR_REF,)],
                     ),
                     (lambda sql, _p: "FROM spine.legal_holds" in sql, []),
@@ -779,13 +784,13 @@ class RetentionExecutionContractTest(unittest.TestCase):
                 ]
             )
 
-        # (a) Simulated crash inside shred_envelope rolls back the clock transaction
+        # (a) Simulated WORLD crash inside shred_envelope rolls back the clock transaction
         conn_crash = make_conn()
         with patch(
             "packages.spine.retention.shred_envelope",
-            side_effect=RuntimeError("simulated crash"),
+            side_effect=OSError("simulated crash"),
         ):
-            with self.assertRaises(RuntimeError):
+            with self.assertRaises(OSError):
                 retention.sweep_retention(conn_crash, tenant_id=T1, now=due_t)
         self.assertEqual(conn_crash.tx_rolled_back, 1)
 
@@ -914,7 +919,7 @@ class RetentionExecutionContractTest(unittest.TestCase):
                 ),
                 (lambda sql, _p: "FROM spine.retention_pauses" in sql, pauses_for),
                 (
-                    lambda sql, _p: "FROM spine.event_staging" in sql,
+                    lambda sql, _p: "payload->>'managed_by'" in sql and "FROM spine.event_staging" in sql,
                     [(retention.WORKER_ACTOR_REF,)],
                 ),
                 (lambda sql, _p: "FROM spine.legal_holds" in sql, []),
@@ -1294,7 +1299,7 @@ class RetentionExecutionContractTest(unittest.TestCase):
                     [(PAUSE_1, "hold", paused_at, None)],
                 ),
                 (
-                    lambda sql, _p: "FROM spine.event_staging" in sql,
+                    lambda sql, _p: "payload->>'managed_by'" in sql and "FROM spine.event_staging" in sql,
                     [(retention.WORKER_ACTOR_REF,)],
                 ),
                 (lambda sql, _p: "FROM spine.legal_holds" in sql, []),
@@ -1316,6 +1321,415 @@ class RetentionExecutionContractTest(unittest.TestCase):
             "worker_pause_after_clock_now",
             res["held_details"][0]["reasons"],
         )
+
+    def test_w1_canonical_locks_skip_contended_hold_appeal_card_and_refuse_shredded_hold(self):
+        """[P0 W1] sweep_retention takes non-blocking canonical locks (legal_hold, appeal, slice,
+        cards FOR SHARE SKIP LOCKED); place_legal_hold takes EXCL lock and refuses already-shredded targets."""
+        due_t = FIXED_T0 + timedelta(days=1)
+
+        def make_due_handlers(overrides):
+            return (
+                overrides
+                + self._base_handlers()
+                + [
+                    (lambda sql, _p: "FROM spine.retention_policies" in sql, []),
+                    (
+                        lambda sql, _p: "SELECT DISTINCT r.card_id" in sql,
+                        [(CARD_1, "member-a@example.edu")],
+                    ),
+                    (
+                        lambda sql, _p: "FROM spine.dek_registry" in sql and "FOR UPDATE SKIP LOCKED" in sql,
+                        [(DEK_1, "report_content", None)],
+                    ),
+                    (
+                        lambda sql, _p: "FROM spine.reports r JOIN spine.cards" in sql,
+                        [(REP_1, "report words", "received", "none")],
+                    ),
+                    (
+                        lambda sql, _p: "SELECT clock_id FROM spine.retention_clocks" in sql,
+                        [(CLK_1,)],
+                    ),
+                    (
+                        lambda sql, _p: "FROM spine.retention_clocks" in sql and "FOR UPDATE SKIP LOCKED" in sql,
+                        [(CLK_1, f"report:{REP_1}", "report_content", "pol-7d", FIXED_T0, "running")],
+                    ),
+                    (lambda sql, _p: "FROM spine.retention_pauses" in sql, []),
+                    (lambda sql, _p: "FROM spine.legal_holds" in sql, []),
+                    (lambda sql, _p: "FROM spine.appeals" in sql, []),
+                ]
+            )
+
+        # (a) Contended legal-hold lock -> skipped_locked == 1, NO shred
+        conn_lh = _ScriptedConn(
+            make_due_handlers([
+                (
+                    lambda sql, p: "pg_try_advisory_xact_lock_shared" in sql and p and "legal_hold" in str(p[0]),
+                    [(False,)],
+                ),
+            ])
+        )
+        with patch("packages.spine.retention.shred_envelope") as m_lh:
+            res_lh = retention.sweep_retention(conn_lh, tenant_id=T1, now=due_t)
+        m_lh.assert_not_called()
+        self.assertEqual(res_lh, {"skipped_locked": 1})
+
+        # (b) Contended appeal lock -> skipped_locked == 1, NO shred
+        conn_ap = _ScriptedConn(
+            make_due_handlers([
+                (
+                    lambda sql, p: "pg_try_advisory_xact_lock_shared" in sql and p and ":appeal" in str(p[0]),
+                    [(False,)],
+                ),
+            ])
+        )
+        with patch("packages.spine.retention.shred_envelope") as m_ap:
+            res_ap = retention.sweep_retention(conn_ap, tenant_id=T1, now=due_t)
+        m_ap.assert_not_called()
+        self.assertEqual(res_ap, {"skipped_locked": 1})
+
+        # (c) Contended spine.cards FOR SHARE SKIP LOCKED -> skipped_locked == 1, NO shred
+        conn_card = _ScriptedConn(
+            make_due_handlers([
+                (
+                    lambda sql, _p: "FROM spine.cards" in sql and "FOR SHARE SKIP LOCKED" in sql,
+                    [],
+                ),
+            ])
+        )
+        with patch("packages.spine.retention.shred_envelope") as m_card:
+            res_card = retention.sweep_retention(conn_card, tenant_id=T1, now=due_t)
+        m_card.assert_not_called()
+        self.assertEqual(res_card, {"skipped_locked": 1})
+
+        # (d) place_legal_hold acquires canonical EXCL advisory lock and refuses already-shredded card/report
+        conn_hold_shred = _ScriptedConn(
+            self._base_handlers()
+            + [
+                (lambda sql, _p: "SELECT card_id FROM spine.cards" in sql, [(CARD_1,)]),
+                (
+                    lambda sql, _p: "FROM spine.dek_registry" in sql and "FILTER" in sql,
+                    [(1, 0)],
+                ),
+            ]
+        )
+        with patch("packages.spine.retention.holds_role", return_value=True):
+            with self.assertRaisesRegex(ValueError, "already shredded"):
+                retention.place_legal_hold(
+                    conn_hold_shred,
+                    tenant_id=T1.upper(),
+                    scope={"kind": "card", "card_id": CARD_1},
+                    placed_by="shield-officer",
+                    reason="Fictional hold after shred.",
+                    now=due_t,
+                )
+        lock_calls = [
+            (s, p) for s, p in conn_hold_shred.executed if "pg_advisory_xact_lock(" in s
+        ]
+        self.assertEqual(len(lock_calls), 1)
+        self.assertIn(T1, str(lock_calls[0][1]))
+
+    def test_w2_understanding_hold_partial_shred_recovery_and_slice_lock_key(self):
+        """[P0 W2] Holds base='understanding', discovers partially-shredded slices across ALL DEK classes,
+        shreds surviving ai_prose when report_content already shredded, and canonicalizes slice_lock_key."""
+        due_t = FIXED_T0 + timedelta(days=1)
+        dek_prose = "00000000-0000-4000-8000-000000000d02"
+
+        # (a) Canonical slice_lock_key shared between retention and understand.runs
+        self.assertEqual(
+            envelope.slice_lock_key(T1.upper(), f" {CARD_1.upper()} "),
+            envelope.slice_lock_key(T1, CARD_1),
+        )
+
+        # (b) base='understanding' holds the slice with reason 'active_understanding'
+        conn_u = _ScriptedConn(
+            self._base_handlers()
+            + [
+                (lambda sql, _p: "FROM spine.retention_policies" in sql, []),
+                (
+                    lambda sql, _p: "SELECT DISTINCT r.card_id" in sql,
+                    [(CARD_1, "member-a@example.edu")],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.dek_registry" in sql and "FOR UPDATE SKIP LOCKED" in sql,
+                    [(DEK_1, "report_content", None)],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.reports r JOIN spine.cards" in sql,
+                    [(REP_1, "report words", "understanding", "none")],
+                ),
+                (
+                    lambda sql, _p: "SELECT clock_id FROM spine.retention_clocks" in sql,
+                    [(CLK_1,)],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.retention_clocks" in sql and "FOR UPDATE SKIP LOCKED" in sql,
+                    [(CLK_1, f"report:{REP_1}", "report_content", "pol-7d", FIXED_T0, "running")],
+                ),
+                (lambda sql, _p: "FROM spine.retention_pauses" in sql, []),
+                (lambda sql, _p: "FROM spine.legal_holds" in sql, []),
+                (lambda sql, _p: "FROM spine.appeals" in sql, []),
+                (lambda sql, _p: "INSERT INTO spine.retention_pauses" in sql, [(PAUSE_1,)]),
+            ]
+        )
+        with patch("packages.spine.retention.shred_envelope") as mock_u:
+            res_u = retention.sweep_retention(conn_u, tenant_id=T1, now=due_t)
+        mock_u.assert_not_called()
+        self.assertEqual(res_u.get("held"), 1)
+        self.assertIn("active_understanding", res_u["held_details"][0]["reasons"])
+
+        # (c) Partial shred (report_content shredded, ai_prose still live) -> MUST NOT skip!
+        conn_part = _ScriptedConn(
+            [
+                (
+                    lambda sql, _p: "SELECT dek_id FROM spine.dek_registry" in sql,
+                    [(dek_prose,), (DEK_1,)],
+                ),
+            ]
+            + self._base_handlers()
+            + [
+                (lambda sql, _p: "FROM spine.retention_policies" in sql, []),
+                (
+                    lambda sql, _p: "SELECT DISTINCT r.card_id" in sql,
+                    [(CARD_1, "member-a@example.edu")],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.dek_registry" in sql and "FOR UPDATE SKIP LOCKED" in sql,
+                    [(dek_prose, "ai_prose", None), (DEK_1, "report_content", FIXED_T0)],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.reports r JOIN spine.cards" in sql,
+                    [(REP_1, "", "received", "none")],
+                ),
+                (
+                    lambda sql, _p: "SELECT clock_id FROM spine.retention_clocks" in sql,
+                    [(CLK_1,)],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.retention_clocks" in sql and "FOR UPDATE SKIP LOCKED" in sql,
+                    [(CLK_1, f"report:{REP_1}", "report_content", "pol-7d", FIXED_T0, "running")],
+                ),
+                (lambda sql, _p: "FROM spine.retention_pauses" in sql, []),
+                (lambda sql, _p: "FROM spine.legal_holds" in sql, []),
+                (lambda sql, _p: "FROM spine.appeals" in sql, []),
+            ]
+        )
+        with patch("packages.spine.retention.shred_envelope") as mock_part:
+            res_part = retention.sweep_retention(conn_part, tenant_id=T1, now=due_t)
+        mock_part.assert_called_once()
+        self.assertEqual(res_part.get("shredded"), 1)
+        cand_sql = next(
+            s for s, _ in conn_part.executed if "SELECT DISTINCT r.card_id" in s
+        )
+        self.assertIn("EXISTS (", cand_sql)
+        self.assertIn("FROM spine.dek_registry d", cand_sql)
+        self.assertNotIn("d.data_class = k.data_class", cand_sql)
+
+    def test_w3_unconfessed_harm_correction_holds_non_reopened_active_card(self):
+        """[P0 W3] Unconfessed correction.issued or in-flight harm_correction notice holds active card."""
+        due_t = FIXED_T0 + timedelta(days=1)
+        conn = _ScriptedConn(
+            self._base_handlers()
+            + [
+                (lambda sql, _p: "FROM spine.retention_policies" in sql, []),
+                (
+                    lambda sql, _p: "SELECT DISTINCT r.card_id" in sql,
+                    [(CARD_1, "member-a@example.edu")],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.dek_registry" in sql and "FOR UPDATE SKIP LOCKED" in sql,
+                    [(DEK_1, "report_content", None)],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.reports r JOIN spine.cards" in sql,
+                    [(REP_1, "active card report words", "active", "none")],
+                ),
+                (
+                    lambda sql, _p: "SELECT clock_id FROM spine.retention_clocks" in sql,
+                    [(CLK_1,)],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.retention_clocks" in sql and "FOR UPDATE SKIP LOCKED" in sql,
+                    [(CLK_1, f"report:{REP_1}", "report_content", "pol-7d", FIXED_T0, "running")],
+                ),
+                (lambda sql, _p: "FROM spine.retention_pauses" in sql, []),
+                (lambda sql, _p: "FROM spine.legal_holds" in sql, []),
+                (lambda sql, _p: "FROM spine.appeals" in sql, []),
+                (
+                    lambda sql, _p: "correction.issued" in sql and "harm_correction" in sql,
+                    [(True,)],
+                ),
+                (lambda sql, _p: "INSERT INTO spine.retention_pauses" in sql, [(PAUSE_1,)]),
+            ]
+        )
+        with patch("packages.spine.retention.shred_envelope") as mock_shred:
+            res = retention.sweep_retention(conn, tenant_id=T1, now=due_t)
+        mock_shred.assert_not_called()
+        self.assertEqual(res.get("held"), 1)
+        self.assertIn("active_harm_correction", res["held_details"][0]["reasons"])
+
+    def test_w4_poisoned_slice_isolated_with_zero_pii_and_world_propagates(self):
+        """[P1 W4] Non-WORLD slice error rolls back only that slice, emits zero-PII summary,
+        and shreds subsequent healthy due slices; WORLD errors still propagate."""
+        due_t = FIXED_T0 + timedelta(days=1)
+        dek_2 = "00000000-0000-4000-8000-000000000d02"
+        clk_2 = "00000000-0000-4000-8000-000000000e02"
+
+        conn = _ScriptedConn(
+            [
+                (
+                    lambda sql, p: "SELECT dek_id FROM spine.dek_registry" in sql,
+                    lambda _s, p: [(DEK_1,)] if p[2] == CARD_1 else [(dek_2,)],
+                ),
+                (
+                    lambda sql, p: "FROM spine.dek_registry" in sql and "FOR UPDATE SKIP LOCKED" in sql,
+                    lambda _s, p: [(DEK_1, "report_content", None)]
+                    if p[2] == CARD_1
+                    else [(dek_2, "report_content", None)],
+                ),
+                (
+                    lambda sql, p: "FROM spine.reports r JOIN spine.cards" in sql,
+                    lambda _s, p: [(REP_1, "poisoned", "received", "none")]
+                    if p[1] == CARD_1
+                    else [(REP_2, "healthy", "received", "none")],
+                ),
+                (
+                    lambda sql, p: "SELECT clock_id FROM spine.retention_clocks" in sql,
+                    lambda _s, p: [(CLK_1,)] if f"report:{REP_1}" in p[2] else [(clk_2,)],
+                ),
+                (
+                    lambda sql, p: "FROM spine.retention_clocks" in sql and "FOR UPDATE SKIP LOCKED" in sql,
+                    lambda _s, p: [(CLK_1, f"report:{REP_1}", "report_content", "pol-7d", FIXED_T0, "running")]
+                    if f"report:{REP_1}" in p[2]
+                    else [(clk_2, f"report:{REP_2}", "report_content", "pol-7d", FIXED_T0, "running")],
+                ),
+            ]
+            + self._base_handlers()
+            + [
+                (lambda sql, _p: "FROM spine.retention_policies" in sql, []),
+                (
+                    lambda sql, _p: "SELECT DISTINCT r.card_id" in sql,
+                    [
+                        (CARD_1, "poison-person@example.edu"),
+                        (CARD_2, "healthy-person@example.edu"),
+                    ],
+                ),
+                (lambda sql, _p: "FROM spine.retention_pauses" in sql, []),
+                (lambda sql, _p: "FROM spine.legal_holds" in sql, []),
+                (lambda sql, _p: "FROM spine.appeals" in sql, []),
+            ]
+        )
+
+        def flaky_shred(_conn, *, tenant_id: str, dek_id: str) -> None:
+            if dek_id == DEK_1:
+                raise ValueError("poison-person@example.edu raw text must not leak")
+
+        with patch("packages.spine.retention.shred_envelope", side_effect=flaky_shred):
+            res = retention.sweep_retention(conn, tenant_id=T1, now=due_t)
+
+        self.assertEqual(res.get("shredded"), 1)
+        self.assertEqual(res.get("failed_slices"), 1)
+        self.assertEqual(
+            res.get("slice_errors"),
+            [{"card_id": CARD_1, "error_type": "ValueError"}],
+        )
+        self.assertNotIn("poison-person@example.edu", json.dumps(res))
+        self.assertEqual(conn.tx_rolled_back, 1)
+
+        # WORLD errors MUST propagate (never swallowed)
+        conn_world = _ScriptedConn(
+            self._base_handlers()
+            + [
+                (lambda sql, _p: "FROM spine.retention_policies" in sql, []),
+                (
+                    lambda sql, _p: "SELECT DISTINCT r.card_id" in sql,
+                    [(CARD_1, "member-a@example.edu")],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.dek_registry" in sql and "FOR UPDATE SKIP LOCKED" in sql,
+                    [(DEK_1, "report_content", None)],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.reports r JOIN spine.cards" in sql,
+                    [(REP_1, "report", "received", "none")],
+                ),
+                (
+                    lambda sql, _p: "SELECT clock_id FROM spine.retention_clocks" in sql,
+                    [(CLK_1,)],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.retention_clocks" in sql and "FOR UPDATE SKIP LOCKED" in sql,
+                    [(CLK_1, f"report:{REP_1}", "report_content", "pol-7d", FIXED_T0, "running")],
+                ),
+                (lambda sql, _p: "FROM spine.retention_pauses" in sql, []),
+                (lambda sql, _p: "FROM spine.legal_holds" in sql, []),
+                (lambda sql, _p: "FROM spine.appeals" in sql, []),
+            ]
+        )
+        with patch(
+            "packages.spine.retention.shred_envelope",
+            side_effect=OSError("simulated DB link drop"),
+        ):
+            with self.assertRaises(OSError):
+                retention.sweep_retention(conn_world, tenant_id=T1, now=due_t)
+
+    def test_w5_constant_unknown_scope_reason_two_person_review_validation_and_backfill_alignment(self):
+        """[P2 W5] Constant fail-closed reason (never interpolates kind), non-dict two_person_review
+        rejected, and backfill clock start aligned with provenance.time / arrived_at."""
+        # (a) Constant detail for unknown scope kind (no interpolation!)
+        matched, detail = retention.legal_hold_matches(
+            {"kind": "sensitive-user@example.edu"},
+            card_id=CARD_1,
+            report_id=REP_1,
+            person_ref="member-a@example.edu",
+        )
+        self.assertTrue(matched)
+        self.assertEqual(detail, "unknown_scope_kind_fail_closed")
+        self.assertNotIn("sensitive-user", detail)
+
+        # (b) Reject non-dict two_person_review before touching DB
+        conn_unused = _ScriptedConn(self._base_handlers())
+        for bad_tpr in ("string", ["list"], 42, True):
+            with self.assertRaises(ValueError, msg=f"must reject {bad_tpr!r}"):
+                retention.place_legal_hold(
+                    conn_unused,
+                    tenant_id=T1,
+                    scope={"kind": "tenant"},
+                    placed_by="shield-officer",
+                    reason="Fictional hold with bad review field.",
+                    two_person_review=bad_tpr,  # type: ignore[arg-type]
+                    now=FIXED_T0,
+                )
+        self.assertEqual(conn_unused.executed, [])
+
+        # (c) Backfill aligns clock start with valid aware provenance.time (arrived_at),
+        #     falling back safely to received_at on missing/naive/malformed/out-of-range values.
+        arrived = FIXED_T0
+        wall_received = FIXED_T0 + timedelta(days=30)
+        inserted_expires: list[datetime] = []
+        conn_bf = _ScriptedConn(
+            self._base_handlers()
+            + [
+                (
+                    lambda sql, _p: "FROM spine.retention_policies" in sql,
+                    [("pol-7d", 7 * 86400)],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.reports r JOIN spine.dek_registry" in sql,
+                    [
+                        (REP_1, wall_received, arrived.isoformat()),
+                        (REP_2, wall_received, "not-a-timestamp"),
+                    ],
+                ),
+                (
+                    lambda sql, _p: "INSERT INTO spine.retention_clocks" in sql,
+                    lambda _s, p: inserted_expires.append(p[4]) or [(CLK_1,)],
+                ),
+            ]
+        )
+        attached = retention._backfill_missing_clocks(conn_bf, tenant_id=T1)
+        self.assertEqual(attached, 2)
+        self.assertEqual(inserted_expires[0], arrived + timedelta(days=7))
+        self.assertEqual(inserted_expires[1], wall_received + timedelta(days=7))
 
 
 if __name__ == "__main__":

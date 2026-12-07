@@ -38,6 +38,7 @@ import pathlib
 import shutil
 import sys
 import tempfile
+import threading
 import unittest
 from unittest import mock
 
@@ -50,6 +51,7 @@ from packages.spine.console.ledger import read_ledger  # noqa: E402
 from packages.spine.console.queue import read_evidence, read_queue  # noqa: E402
 from packages.spine.intake.damper import submit_report  # noqa: E402
 from packages.spine.intake.intake import intake_report  # noqa: E402
+from packages.spine.notify import correction  # noqa: E402
 from packages.spine.proof.export import (  # noqa: E402
     export_card, read_export, write_export,
 )
@@ -301,12 +303,15 @@ class Retention854LivePgWitness(unittest.TestCase):
         self.assertEqual(beat1["retention"].get("attached"), 1)
         pre_clk = self._q(
             app,
-            "SELECT policy_ref, state FROM spine.retention_clocks "
+            "SELECT policy_ref, state, expires_at FROM spine.retention_clocks "
             "WHERE tenant_id = %s AND subject_ref = %s",
             T1,
             retention.report_subject_ref(pre_out["report_id"]),
         )
-        self.assertEqual(pre_clk, [("meridian-content-7d", "running")])
+        self.assertEqual(
+            pre_clk,
+            [("meridian-content-7d", "running", T0 + timedelta(days=7))],
+        )
 
         # Second beat attaches nothing more (idempotent).
         beat2 = worker.beat(app, tenant_id=T1, sign=self.sign, now=T0 + timedelta(hours=2))
@@ -828,9 +833,13 @@ class Retention854LivePgWitness(unittest.TestCase):
         def flaky_shred(conn, *, tenant_id: str, dek_id: str) -> None:
             calls["n"] += 1
             if calls["n"] == 2:
-                # Execute real shred inside savepoint, then crash before outer commit!
+                # Execute real shred inside savepoint, then raise a WORLD error
+                # before outer commit so slice 2 rolls back cleanly while worker.beat
+                # records the organ error (W4: non-WORLD errors isolate per slice).
                 real_shred(conn, tenant_id=tenant_id, dek_id=dek_id)
-                raise RuntimeError("simulated worker crash mid-transaction on second")
+                raise psycopg.OperationalError(
+                    "simulated worker crash mid-transaction on second"
+                )
             real_shred(conn, tenant_id=tenant_id, dek_id=dek_id)
 
         with mock.patch("packages.spine.retention.shred_envelope", side_effect=flaky_shred):
@@ -1140,6 +1149,651 @@ class Retention854LivePgWitness(unittest.TestCase):
         self.assertEqual(
             res_ov["effective_expires_at"], ov_start + timedelta(days=16)
         )
+
+    def _seed_campus(self, tenant_id: str, slug: str, shield_handle: str) -> None:
+        with self.admin.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.tenants (tenant_id, slug, display_name, "
+                "synthetic) VALUES (%s, %s, %s, true) "
+                "ON CONFLICT (tenant_id) DO NOTHING",
+                (tenant_id, slug, f"{slug} (synthetic)"),
+            )
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant_id,))
+            cur.execute(
+                "INSERT INTO spine.operators (tenant_id, handle, display_name, "
+                "password_hash) VALUES (%s, %s, 'Campus Shield (fictional)', "
+                "crypt('meridian-sandbox', gen_salt('bf'))) "
+                "ON CONFLICT DO NOTHING",
+                (tenant_id, shield_handle),
+            )
+            cur.execute(
+                "INSERT INTO spine.operator_roles (tenant_id, handle, role, "
+                "zone, granted_by) VALUES "
+                "(%s, %s, 'shield_officer', NULL, 'test:854-r2'), "
+                "(%s, %s, 'approver', NULL, 'test:854-r2') "
+                "ON CONFLICT DO NOTHING",
+                (tenant_id, shield_handle, tenant_id, shield_handle),
+            )
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+
+    def test_pg_w1_concurrent_legal_hold_emergency_appeal_and_reopen_no_spoliation(self):
+        """[P0 W1] Live PG18 concurrency witnesses for PG-W1a, PG-W1b, PG-W1c."""
+        t4 = "00000000-0000-4000-8000-000000000856"
+        self._seed_campus(t4, "retention-854-w1", "w1-shield")
+        conn_actor = self._app_conn(t4)
+        conn_worker = self._app_conn(t4)
+
+        retention.establish_retention_policy(
+            conn_actor,
+            tenant_id=t4,
+            policy_ref="w1-60s",
+            retention_seconds=60,
+            established_by="w1-shield",
+            now=T0,
+        )
+        due = T0 + timedelta(minutes=10)
+
+        # --- PG-W1a (forward): uncommitted place_legal_hold holds EXCL lock -> worker skips ---
+        r_w1a = intake_report(
+            conn_actor,
+            tenant_id=t4,
+            source_channel="member_web",
+            reporter_ref="member-w1a@example.edu",
+            verification_tier="authenticated_member",
+            content_text="W1a evidence report subject to concurrent legal hold.",
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=T0,
+        )
+        with conn_actor.transaction():
+            retention.place_legal_hold(
+                conn_actor,
+                tenant_id=t4,
+                scope={"kind": "card", "card_id": r_w1a["card_id"]},
+                placed_by="w1-shield",
+                reason="Fictional concurrent legal hold W1a.",
+                now=T0 + timedelta(seconds=30),
+            )
+            # While hold transaction is open & uncommitted, worker MUST skip (zero spoliation)
+            res_mid = retention.sweep_retention(conn_worker, tenant_id=t4, now=due)
+            self.assertEqual(res_mid.get("shredded", 0), 0)
+            self.assertGreaterEqual(res_mid.get("skipped_locked", 0), 1)
+        # After commit, worker sees committed legal hold and holds cleanly
+        res_after = retention.sweep_retention(conn_worker, tenant_id=t4, now=due)
+        self.assertEqual(res_after.get("shredded", 0), 0)
+        self.assertGreaterEqual(res_after.get("held", 0), 1)
+        self.assertEqual(
+            self._queue_row(t4, r_w1a["card_id"]).content_text,
+            "W1a evidence report subject to concurrent legal hold.",
+        )
+
+        # --- PG-W1a (reverse): worker mid-shred holds SHARED lock -> place_legal_hold waits then refuses ---
+        r_w1a_rev = intake_report(
+            conn_actor,
+            tenant_id=t4,
+            source_channel="member_web",
+            reporter_ref="member-w1a-rev@example.edu",
+            verification_tier="authenticated_member",
+            content_text="W1a reverse-race report already shredding.",
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=T0,
+        )
+        shred_entered = threading.Event()
+        allow_shred_finish = threading.Event()
+        hold_outcome: dict[str, object] = {}
+        real_shred = envelope.shred_envelope
+
+        def gated_shred(conn, *, tenant_id: str, dek_id: str) -> None:
+            real_shred(conn, tenant_id=tenant_id, dek_id=dek_id)
+            shred_entered.set()
+            allow_shred_finish.wait(timeout=10)
+
+        def worker_runner():
+            with mock.patch("packages.spine.retention.shred_envelope", side_effect=gated_shred):
+                retention.sweep_retention(conn_worker, tenant_id=t4, now=due)
+
+        def hold_runner():
+            shred_entered.wait(timeout=10)
+            try:
+                retention.place_legal_hold(
+                    conn_actor,
+                    tenant_id=t4,
+                    scope={"kind": "report", "report_id": r_w1a_rev["report_id"]},
+                    placed_by="w1-shield",
+                    reason="Fictional late hold during shred.",
+                    now=due,
+                )
+                hold_outcome["ok"] = True
+            except Exception as exc:  # noqa: BLE001
+                hold_outcome["error"] = exc
+
+        wt = threading.Thread(target=worker_runner)
+        ht = threading.Thread(target=hold_runner)
+        wt.start()
+        ht.start()
+        self.assertTrue(shred_entered.wait(timeout=10))
+        # Wait until conn_actor is genuinely queued on the PG18 advisory lock
+        waited_on_lock = False
+        for _ in range(100):
+            waiting = self._q(
+                self.admin,
+                "SELECT count(*) FROM pg_locks "
+                "WHERE locktype = 'advisory' AND NOT granted",
+            )[0][0]
+            if waiting >= 1:
+                waited_on_lock = True
+                break
+            threading.Event().wait(0.02)
+        allow_shred_finish.set()
+        wt.join(timeout=10)
+        ht.join(timeout=10)
+        self.assertTrue(waited_on_lock, "place_legal_hold must serialize on advisory lock")
+        self.assertIsInstance(hold_outcome.get("error"), ValueError)
+        self.assertIn("already shredded", str(hold_outcome["error"]))
+
+        # --- PG-W1b: concurrent open_appeal() emergency hold uncommitted -> worker skips ---
+        r_w1b = intake_report(
+            conn_actor,
+            tenant_id=t4,
+            source_channel="member_web",
+            reporter_ref="member-w1b@example.edu",
+            verification_tier="authenticated_member",
+            content_text="W1b ordinary report later escalated by emergency appeal.",
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=T0,
+        )
+        with conn_actor.transaction():
+            appeal.open_appeal(
+                conn_actor,
+                tenant_id=t4,
+                by=None,
+                words="There is smoke in the stairwell and someone is trapped.",
+                report_id=r_w1b["report_id"],
+                provenance={
+                    "source": "member_web",
+                    "chain": "direct",
+                    "time": (T0 + timedelta(seconds=45)).isoformat(),
+                },
+            )
+            res_w1b_mid = retention.sweep_retention(conn_worker, tenant_id=t4, now=due)
+            self.assertEqual(res_w1b_mid.get("shredded", 0), 0)
+            self.assertGreaterEqual(res_w1b_mid.get("skipped_locked", 0), 1)
+        res_w1b_after = retention.sweep_retention(conn_worker, tenant_id=t4, now=due)
+        self.assertEqual(res_w1b_after.get("shredded", 0), 0)
+        self.assertFalse(self._queue_row(t4, r_w1b["card_id"]).content_shredded)
+
+        # --- PG-W1c: concurrent reopen_for_correction() uncommitted -> worker skips ---
+        r_w1c = intake_report(
+            conn_actor,
+            tenant_id=t4,
+            source_channel="member_web",
+            reporter_ref="member-w1c@example.edu",
+            verification_tier="authenticated_member",
+            content_text="W1c closed report reopened concurrently for harm correction.",
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=T0,
+        )
+        with conn_actor.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.cards SET base = 'closed_not_campus' "
+                "WHERE tenant_id = %s AND card_id = %s::uuid",
+                (t4, r_w1c["card_id"]),
+            )
+        with conn_actor.transaction():
+            correction.reopen_for_correction(
+                conn_actor,
+                tenant_id=t4,
+                card_id=r_w1c["card_id"],
+                actor_ref="w1-shield",
+                reason="Fictional concurrent reopen for harm correction W1c.",
+            )
+            res_w1c_mid = retention.sweep_retention(conn_worker, tenant_id=t4, now=due)
+            self.assertEqual(res_w1c_mid.get("shredded", 0), 0)
+            self.assertGreaterEqual(res_w1c_mid.get("skipped_locked", 0), 1)
+        res_w1c_after = retention.sweep_retention(conn_worker, tenant_id=t4, now=due)
+        self.assertEqual(res_w1c_after.get("shredded", 0), 0)
+        self.assertFalse(self._queue_row(t4, r_w1c["card_id"]).content_shredded)
+
+    def test_pg_w2_ai_prose_concurrency_understanding_hold_and_partial_shred_recovery(self):
+        """[P0 W2] Live PG18 witness: base='understanding' held, concurrent record_step serialized,
+        post-shred record_step withholds, and partially-shredded ai_prose is swept & erased."""
+        t5 = "00000000-0000-4000-8000-000000000857"
+        self._seed_campus(t5, "retention-854-w2", "w2-shield")
+        conn_actor = self._app_conn(t5)
+        conn_worker = self._app_conn(t5)
+
+        retention.establish_retention_policy(
+            conn_actor,
+            tenant_id=t5,
+            policy_ref="w2-60s",
+            retention_seconds=60,
+            established_by="w2-shield",
+            now=T0,
+        )
+        due = T0 + timedelta(minutes=10)
+
+        # (a) Active understanding (`base = 'understanding'`) MUST hold past expiry
+        r_und = intake_report(
+            conn_actor,
+            tenant_id=t5,
+            source_channel="member_web",
+            reporter_ref="member-w2-u@example.edu",
+            verification_tier="authenticated_member",
+            content_text="W2 report actively in understanding.",
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=T0,
+        )
+        with conn_actor.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.cards SET base = 'understanding' "
+                "WHERE tenant_id = %s AND card_id = %s::uuid",
+                (t5, r_und["card_id"]),
+            )
+        res_u = retention.sweep_retention(conn_worker, tenant_id=t5, now=due)
+        self.assertEqual(res_u.get("shredded", 0), 0)
+        self.assertFalse(self._queue_row(t5, r_und["card_id"]).content_shredded)
+        self.assertTrue(
+            any("active_understanding" in d["reasons"] for d in res_u.get("held_details", []))
+        )
+
+        # (b) Concurrent record_step uncommitted -> sweep skips; after commit -> BOTH DEKs shred
+        r_conc = intake_report(
+            conn_actor,
+            tenant_id=t5,
+            source_channel="member_web",
+            reporter_ref="member-w2-conc@example.edu",
+            verification_tier="authenticated_member",
+            content_text="W2 concurrent record_step report.",
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=T0,
+        )
+        with conn_actor.transaction():
+            self._record_prose(
+                conn_actor,
+                tenant_id=t5,
+                card_id=r_conc["card_id"],
+                report_id=r_conc["report_id"],
+                rationale="Concurrent paraphrase must not survive shred.",
+            )
+            res_mid = retention.sweep_retention(conn_worker, tenant_id=t5, now=due)
+            self.assertEqual(res_mid.get("shredded", 0), 0)
+            self.assertGreaterEqual(res_mid.get("skipped_locked", 0), 1)
+        res_both = retention.sweep_retention(conn_worker, tenant_id=t5, now=due)
+        self.assertEqual(res_both.get("shredded"), 1)
+        live_deks_conc = self._q(
+            conn_worker,
+            "SELECT count(*) FROM spine.dek_registry "
+            "WHERE tenant_id = %s AND card_id = %s::uuid AND shredded_at IS NULL",
+            t5,
+            r_conc["card_id"],
+        )[0][0]
+        self.assertEqual(live_deks_conc, 0)
+        self.assertEqual(
+            self._q(
+                conn_worker,
+                "SELECT prose FROM spine.ai_prose "
+                "WHERE tenant_id = %s AND card_id = %s::uuid",
+                t5,
+                r_conc["card_id"],
+            ),
+            [({},)],
+        )
+
+        # (c) Late record_step AFTER report_content shredded before any U-step -> MUST WITHHOLD
+        r_late = intake_report(
+            conn_actor,
+            tenant_id=t5,
+            source_channel="member_web",
+            reporter_ref="member-w2-late@example.edu",
+            verification_tier="authenticated_member",
+            content_text="W2 report shredded before any U-step ran.",
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=T0,
+        )
+        res_late_shred = retention.sweep_retention(conn_worker, tenant_id=t5, now=due)
+        self.assertEqual(res_late_shred.get("shredded"), 1)
+        self._record_prose(
+            conn_actor,
+            tenant_id=t5,
+            card_id=r_late["card_id"],
+            report_id=r_late["report_id"],
+            rationale="Late paraphrase must be withheld once report_content is shredded.",
+        )
+        self.assertEqual(
+            self._q(
+                conn_worker,
+                "SELECT count(*) FROM spine.ai_prose "
+                "WHERE tenant_id = %s AND card_id = %s::uuid",
+                t5,
+                r_late["card_id"],
+            )[0][0],
+            0,
+        )
+        self.assertEqual(
+            self._q(
+                conn_worker,
+                "SELECT count(*) FROM spine.dek_registry "
+                "WHERE tenant_id = %s AND card_id = %s::uuid AND shredded_at IS NULL",
+                t5,
+                r_late["card_id"],
+            )[0][0],
+            0,
+        )
+
+        # (d) Partially-shredded recovery: report_content shredded while ai_prose still live -> swept!
+        r_part = intake_report(
+            conn_actor,
+            tenant_id=t5,
+            source_channel="member_web",
+            reporter_ref="member-w2-part@example.edu",
+            verification_tier="authenticated_member",
+            content_text="W2 partially-shredded recovery report.",
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=T0,
+        )
+        self._record_prose(
+            conn_actor,
+            tenant_id=t5,
+            card_id=r_part["card_id"],
+            report_id=r_part["report_id"],
+            rationale="Surviving paraphrase on partially-shredded slice.",
+        )
+        # Simulate pre-fix partial state: report_content marked shredded while ai_prose remains live
+        with conn_actor.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.dek_registry SET wrapped_dek = %s, shredded_at = now() "
+                "WHERE tenant_id = %s AND card_id = %s::uuid "
+                "AND data_class = 'report_content'",
+                (b"", t5, r_part["card_id"]),
+            )
+            cur.execute(
+                "UPDATE spine.reports SET content_text = '' "
+                "WHERE tenant_id = %s AND report_id = %s::uuid",
+                (t5, r_part["report_id"]),
+            )
+        res_rec = retention.sweep_retention(conn_worker, tenant_id=t5, now=due)
+        self.assertEqual(res_rec.get("shredded"), 1)
+        self.assertEqual(
+            self._q(
+                conn_worker,
+                "SELECT count(*) FROM spine.dek_registry "
+                "WHERE tenant_id = %s AND card_id = %s::uuid AND shredded_at IS NULL",
+                t5,
+                r_part["card_id"],
+            )[0][0],
+            0,
+        )
+        self.assertEqual(
+            self._q(
+                conn_worker,
+                "SELECT prose FROM spine.ai_prose "
+                "WHERE tenant_id = %s AND card_id = %s::uuid",
+                t5,
+                r_part["card_id"],
+            ),
+            [({},)],
+        )
+
+    def test_pg_w3_unconfessed_harm_correction_and_inflight_notice_hold_active_card(self):
+        """[P0 W3] Live PG18 witness: unconfessed correction.issued (staged or sealed) and
+        in-flight harm_correction notice hold non-reopened active cards."""
+        t6 = "00000000-0000-4000-8000-000000000858"
+        self._seed_campus(t6, "retention-854-w3", "w3-shield")
+        app6 = self._app_conn(t6)
+
+        retention.establish_retention_policy(
+            app6,
+            tenant_id=t6,
+            policy_ref="w3-60s",
+            retention_seconds=60,
+            established_by="w3-shield",
+            now=T0,
+        )
+        due = T0 + timedelta(minutes=10)
+
+        # (a) Active card with STAGED unconfessed harm correction -> MUST HOLD
+        r_hc = intake_report(
+            app6,
+            tenant_id=t6,
+            source_channel="member_web",
+            reporter_ref="member-w3-hc@example.edu",
+            verification_tier="authenticated_member",
+            content_text="W3 active card report with unconfessed harm correction.",
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=T0,
+        )
+        # Fold report.received first so issue_correction has a real event_id to point at
+        b_fold = worker.beat(app6, tenant_id=t6, sign=self.sign, now=T0 + timedelta(seconds=10))
+        self.assertEqual(b_fold["errors"], {}, b_fold)
+        ev_id = str(
+            self._q(
+                app6,
+                "SELECT event_id FROM spine.events "
+                "WHERE tenant_id = %s AND card_id = %s::uuid "
+                "AND literal = 'report.received'",
+                t6,
+                r_hc["card_id"],
+            )[0][0]
+        )
+        with app6.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.cards SET base = 'active' "
+                "WHERE tenant_id = %s AND card_id = %s::uuid",
+                (t6, r_hc["card_id"]),
+            )
+        is_harm = correction.issue_correction(
+            app6,
+            tenant_id=t6,
+            card_id=r_hc["card_id"],
+            corrects_event_id=ev_id,
+            reason="Fictional harm correction on active card.",
+            actor_ref="w3-shield",
+            harmed_recipients=["member-harmed-w3@example.edu"],
+        )
+        self.assertTrue(is_harm)
+
+        # Before fold (staged correction.issued): sweep MUST HOLD
+        res_staged = retention.sweep_retention(app6, tenant_id=t6, now=due)
+        self.assertEqual(res_staged.get("shredded", 0), 0)
+        self.assertFalse(self._queue_row(t6, r_hc["card_id"]).content_shredded)
+        self.assertTrue(
+            any("active_harm_correction" in d["reasons"] for d in res_staged.get("held_details", []))
+        )
+
+        # After fold (sealed unconfessed correction.issued on active card): beat MUST STILL HOLD
+        b_sealed = worker.beat(app6, tenant_id=t6, sign=self.sign, now=due + timedelta(minutes=1))
+        self.assertEqual(b_sealed["errors"], {}, b_sealed)
+        self.assertEqual(b_sealed["retention"].get("shredded", 0), 0)
+        self.assertFalse(self._queue_row(t6, r_hc["card_id"]).content_shredded)
+
+        # (b) Active card with in-flight harm_correction notice -> MUST HOLD
+        r_notice = intake_report(
+            app6,
+            tenant_id=t6,
+            source_channel="member_web",
+            reporter_ref="member-w3-notice@example.edu",
+            verification_tier="authenticated_member",
+            content_text="W3 active card with in-flight harm_correction notice.",
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=T0,
+        )
+        with app6.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.cards SET base = 'active' "
+                "WHERE tenant_id = %s AND card_id = %s::uuid",
+                (t6, r_notice["card_id"]),
+            )
+            cur.execute(
+                "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx, status) "
+                "VALUES (%s, %s::uuid, 0, 'unserved')",
+                (t6, r_notice["card_id"]),
+            )
+            cur.execute(
+                "INSERT INTO spine.notices (tenant_id, card_id, audience_idx, state, "
+                "owner_ref, harm_correction) VALUES (%s, %s::uuid, 0, 'draft', "
+                "'w3-shield', true)",
+                (t6, r_notice["card_id"]),
+            )
+        res_notice = retention.sweep_retention(app6, tenant_id=t6, now=due + timedelta(minutes=2))
+        self.assertEqual(res_notice.get("shredded", 0), 0)
+        self.assertFalse(self._queue_row(t6, r_notice["card_id"]).content_shredded)
+
+    def test_pg_w4_poisoned_slice_isolated_healthy_slices_shred_same_beat(self):
+        """[P1 W4] Live PG18 witness: a non-WORLD ValueError on slice 1 rolls back slice 1,
+        emits zero-PII slice_errors, and shreds subsequent healthy slice 2 on the same beat."""
+        t7 = "00000000-0000-4000-8000-000000000859"
+        self._seed_campus(t7, "retention-854-w4", "w4-shield")
+        app7 = self._app_conn(t7)
+
+        retention.establish_retention_policy(
+            app7,
+            tenant_id=t7,
+            policy_ref="w4-60s",
+            retention_seconds=60,
+            established_by="w4-shield",
+            now=T0,
+        )
+        due = T0 + timedelta(minutes=10)
+
+        r1 = intake_report(
+            app7,
+            tenant_id=t7,
+            source_channel="member_web",
+            reporter_ref="member-w4-poison@example.edu",
+            verification_tier="authenticated_member",
+            content_text="W4 first report on campus.",
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=T0,
+        )
+        r2 = intake_report(
+            app7,
+            tenant_id=t7,
+            source_channel="member_web",
+            reporter_ref="member-w4-healthy@example.edu",
+            verification_tier="authenticated_member",
+            content_text="W4 second report on campus.",
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=T0,
+        )
+        first_r, second_r = sorted([r1, r2], key=lambda x: x["card_id"])
+        first_dek = str(
+            self._q(
+                app7,
+                "SELECT dek_id FROM spine.dek_registry "
+                "WHERE tenant_id = %s AND card_id = %s::uuid",
+                t7,
+                first_r["card_id"],
+            )[0][0]
+        )
+        real_shred = envelope.shred_envelope
+
+        def poison_first(conn, *, tenant_id: str, dek_id: str) -> None:
+            if dek_id == first_dek:
+                real_shred(conn, tenant_id=tenant_id, dek_id=dek_id)
+                raise ValueError("member-w4-poison@example.edu secret failure detail")
+            real_shred(conn, tenant_id=tenant_id, dek_id=dek_id)
+
+        with mock.patch("packages.spine.retention.shred_envelope", side_effect=poison_first):
+            b_w4 = worker.beat(app7, tenant_id=t7, sign=self.sign, now=due)
+
+        self.assertEqual(b_w4["errors"], {}, b_w4)
+        self.assertEqual(b_w4["retention"].get("failed_slices"), 1)
+        self.assertEqual(
+            b_w4["retention"].get("slice_errors"),
+            [{"card_id": first_r["card_id"], "error_type": "ValueError"}],
+        )
+        self.assertNotIn("member-w4-poison", json.dumps(b_w4["retention"]))
+        self.assertEqual(b_w4["retention"].get("shredded"), 1)
+        # First rolled back (still readable); second shredded cleanly on the SAME beat!
+        self.assertFalse(self._queue_row(t7, first_r["card_id"]).content_shredded)
+        self.assertTrue(self._queue_row(t7, second_r["card_id"]).content_shredded)
+
+    def test_pg_w5_untrusted_scope_kind_two_person_review_and_backfill_alignment(self):
+        """[P2 W5] Live PG18 witness: untrusted scope->>'kind' never interpolated into spine.events,
+        non-dict two_person_review rejected, and backfill aligns clock start with arrived_at."""
+        t8 = "00000000-0000-4000-8000-000000000860"
+        self._seed_campus(t8, "retention-854-w5", "w5-shield")
+        app8 = self._app_conn(t8)
+
+        # (a) Non-dict two_person_review refused
+        with self.assertRaises(ValueError):
+            retention.place_legal_hold(
+                app8,
+                tenant_id=t8,
+                scope={"kind": "tenant"},
+                placed_by="w5-shield",
+                reason="Fictional hold with bad review payload.",
+                two_person_review=["not", "a", "dict"],  # type: ignore[arg-type]
+                now=T0,
+            )
+
+        # (b) Pre-policy report with explicit arrived_at=T0 -> backfilled clock aligns with T0
+        pre_r = intake_report(
+            app8,
+            tenant_id=t8,
+            source_channel="member_web",
+            reporter_ref="member-w5@example.edu",
+            verification_tier="authenticated_member",
+            content_text="W5 pre-policy report testing backfill and constant hold reason.",
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=T0,
+        )
+        retention.establish_retention_policy(
+            app8,
+            tenant_id=t8,
+            policy_ref="w5-7d",
+            retention_seconds=7 * 86400,
+            established_by="w5-shield",
+            now=T0,
+        )
+        # Insert an untrusted unknown-kind legal hold row directly
+        with app8.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.legal_holds (tenant_id, scope, placed_by, placed_at) "
+                "VALUES (%s, %s, 'w5-shield', %s)",
+                (t8, json.dumps({"kind": "attacker-pii@example.edu"}), T0),
+            )
+        b_w5 = worker.beat(
+            app8, tenant_id=t8, sign=self.sign, now=T0 + timedelta(days=8)
+        )
+        self.assertEqual(b_w5["errors"], {}, b_w5)
+        self.assertEqual(b_w5["retention"].get("attached"), 1)
+        self.assertEqual(b_w5["retention"].get("shredded", 0), 0)
+        self.assertEqual(b_w5["retention"].get("held"), 1)
+
+        # Backfilled clock aligned with arrived_at (T0 + 7d), not wall-clock received_at
+        exp = self._q(
+            app8,
+            "SELECT expires_at FROM spine.retention_clocks "
+            "WHERE tenant_id = %s AND subject_ref = %s",
+            t8,
+            retention.report_subject_ref(pre_r["report_id"]),
+        )[0][0]
+        self.assertEqual(exp, T0 + timedelta(days=7))
+
+        # Sealed retention.clock_paused uses constant reason and NEVER leaks untrusted kind
+        paused_payload = self._q(
+            app8,
+            "SELECT payload FROM spine.events "
+            "WHERE tenant_id = %s AND card_id = %s::uuid "
+            "AND literal = 'retention.clock_paused'",
+            t8,
+            pre_r["card_id"],
+        )[0][0]
+        self.assertIn("legal_hold:unknown_scope_kind_fail_closed", paused_payload["reasons"])
+        self.assertNotIn("attacker-pii@example.edu", json.dumps(paused_payload))
 
 
 if __name__ == "__main__":

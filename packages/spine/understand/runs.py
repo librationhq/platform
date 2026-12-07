@@ -66,7 +66,9 @@ from typing import Any, NamedTuple
 
 from pydantic import ValidationError
 
-from packages.spine.store.envelope import content_commitment, ensure_envelope
+from packages.spine.store.envelope import (
+    content_commitment, ensure_envelope, slice_lock_key,
+)
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.understand.contracts import (
     Abstained, CLAIM_TYPES, MODEL_DECLINABLE_CAUSES, STEPS,
@@ -490,60 +492,17 @@ def parse_response(step: str, response: Any,
 
 def _slice_already_shredded(conn, tenant_id: str, person_ref: str,
                             card_id: str) -> bool:
-    """Has this person's `ai_prose` envelope on this card ALREADY been
-    erased? Then there is no shreddable home left and `record_step`
-    withholds, exactly as it does for an ancestry it cannot resolve.
-
-    **A DOOR PROVED THE ALTERNATIVE LIVE, AND IT IS NOT A CRASH THIS
-    LANDING MAY LEAVE BEHIND.** `ensure_envelope` looks a slice up with
-    `AND shredded_at IS NULL` (`envelope.py:29`, pre-existing), so after
-    an erasure it finds nothing and INSERTs — into `dek_envelope_unique`,
-    `UNIQUE NULLS NOT DISTINCT (tenant_id, person_ref, data_class,
-    card_id)` (`0007:166-167`), which does NOT exclude shredded rows. The
-    door drove it: `UniqueViolation: duplicate key value violates unique
-    constraint "dek_envelope_unique"`. Both ingredients are pre-existing
-    and byte-identical at `eb18e29`; what 0124 adds is the PATH — before
-    it `record_step` never called `ensure_envelope` at all, and
-    `shred_envelope` marked only the envelope it was handed. After it, a
-    member's own erasure is what guarantees the `ai_prose` envelope is
-    shredded, and the next automated U-step is what trips the constraint
-    — FOREVER, because the shredded row never goes away. It fails closed
-    (`pipeline.py`'s `except BaseException` lands the card for a human
-    and re-raises), but it fails closed PERMANENTLY, on a path with no
-    human in it: `worker.py::_pending_cards` carries no shredded-card
-    exclusion.
-
-    **WHY THE CURE IS HERE AND NOT IN THE CONSTRAINT OR IN
-    `ensure_envelope`.** Widening that lookup, or making the constraint
-    partial, changes a shared primitive `intake.py:155` also depends on,
-    and a destructive one's neighbourhood at that — the founder's to
-    rule, not a maker's. Withholding is this module's OWN existing law
-    (`_prose_slice`: *"`None` is an ANSWER, not an error"*), and it is
-    right on the merits where it bites: a new paraphrase is not re-stored
-    under a dead envelope whose salt no longer exists.
-
-    **ITS SCOPE IS THE `ai_prose` CLASS ON THIS CARD, AND A THIRD DOOR
-    MEASURED THE GAP THAT LEAVES.** An erasure landing BEFORE the first
-    U-step marks no `ai_prose` envelope shredded, because none exists
-    yet — the slice at shred time is `report_content` alone — so a later
-    U-step mints a fresh one and stores. That prose stays ERASABLE:
-    `shred_envelope`'s slice query carries no `shredded_at` filter, so a
-    re-shred of her report envelope reaches it. It is not the P0's
-    shape, which is a paraphrase surviving the act that erased its
-    source. Closing it means keying on ANY shredded envelope in the
-    (person x card) slice — a behaviour change to the withholding rule,
-    and the founder's to weigh rather than a maker's, for the same
-    reason the paragraph above gives.
-
-    `fetchone`, not `fetchall` — this looks ONE thing up and is not a
-    set-computing reader; the tenant predicate is its own belt and
-    `_prose_slice`'s guard has already refused a session that cannot see
-    this campus, in this same transaction.
+    """Has ANY envelope in this person's `(tenant_id, person_ref, card_id)`
+    slice ALREADY been erased? Then there is no shreddable home left and
+    `record_step` withholds, preventing a late U-step from minting a zombie
+    live `ai_prose` DEK after `report_content` has already been shredded (#854
+    W2), while still scoping strictly to `(person_ref, card_id)` so another
+    reporter's slice on the same card stays writable.
     """
     with conn.cursor() as cur:
         cur.execute(
             "SELECT 1 FROM spine.dek_registry WHERE tenant_id = %s "
-            "AND person_ref = %s AND data_class = 'ai_prose' "
+            "AND person_ref = %s "
             "AND card_id = %s AND shredded_at IS NOT NULL",
             (tenant_id, person_ref, card_id))
         return cur.fetchone() is not None
@@ -627,6 +586,16 @@ def record_step(conn, *, tenant_id: str, card_id: str, step: str,
         stored = None
         if prose:
             slice_ = _prose_slice(conn, tenant_id, refs)
+            if slice_ is not None:
+                # Serialize with `retention.sweep_retention` on the canonical
+                # `(tenant_id, card_id)` slice advisory lock BEFORE inspecting
+                # `_slice_already_shredded` or creating an `ai_prose` envelope
+                # (#854 W2).
+                with conn.cursor() as cur:
+                    cur.execute(
+                        "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                        (slice_lock_key(tenant_id, str(slice_[0])),),
+                    )
             if slice_ is not None and _slice_already_shredded(
                     conn, tenant_id, slice_[1] or "anonymous",
                     str(slice_[0])):
