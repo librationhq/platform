@@ -40,12 +40,24 @@ data "aws_iam_policy_document" "deploy_trust" {
       values   = ["sts.amazonaws.com"]
     }
 
-    # Only THIS repo, only main — the manual-dispatch workflow runs on the
-    # ref it was dispatched on, and deploys dispatch from main only.
+    # Only THIS repo, ONLY main, ONLY deploy-gate-a.yml, ONLY workflow_dispatch.
+    # AWS STS AssumeRoleWithWebIdentity only exposes standard OIDC claims
+    # (sub, aud, oaud, amr) as IAM condition keys — standalone keys such as
+    # token.actions.githubusercontent.com:job_workflow_ref or :event_name are
+    # not populated by STS and would always deny. Binding job_workflow_ref and
+    # event_name inside the customized GitHub OIDC `sub` claim fails closed
+    # against every other workflow/trigger on main and works natively in STS
+    # once the §IV-A hand runs the one-time repository OIDC sub customization:
+    #   gh api -X PUT /repos/librationhq/platform/actions/oidc/customization/sub \
+    #     -F use_default=false \
+    #     -f 'include_claim_keys[]=repo' -f 'include_claim_keys[]=ref' \
+    #     -f 'include_claim_keys[]=job_workflow_ref' -f 'include_claim_keys[]=event_name'
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repository}:ref:refs/heads/main"]
+      values = [
+        "repo:${var.github_repository}:ref:refs/heads/main:job_workflow_ref:${var.github_repository}/.github/workflows/deploy-gate-a.yml@refs/heads/main:event_name:workflow_dispatch",
+      ]
     }
   }
 }
@@ -83,28 +95,58 @@ data "aws_iam_policy_document" "deploy_permissions" {
   # Roll the two services forward (and back: §IV-B — "redeploy the previous
   # ECR tag … One command each").
   statement {
+    sid       = "AppRunnerListServices"
+    actions   = ["apprunner:ListServices"]
+    resources = ["*"] # AWS App Runner ListServices does not support resource-level ARN scoping
+  }
+  statement {
     sid       = "AppRunnerDeploy"
     actions   = ["apprunner:UpdateService", "apprunner:DescribeService", "apprunner:ListOperations"]
     resources = [aws_apprunner_service.api.arn]
   }
   statement {
     sid       = "EcsDeploy"
-    actions   = ["ecs:UpdateService", "ecs:DescribeServices", "ecs:RegisterTaskDefinition", "ecs:DescribeTaskDefinition"]
-    resources = ["*"] # RegisterTaskDefinition accepts no resource scope; the pass-role below is the real fence
+    actions   = ["ecs:UpdateService", "ecs:DescribeServices"]
+    resources = [aws_ecs_service.heartbeat.arn]
+  }
+  statement {
+    sid       = "EcsTaskDefinitionRegister"
+    actions   = ["ecs:RegisterTaskDefinition", "ecs:DescribeTaskDefinition"]
+    resources = ["*"] # AWS ECS does not support resource-level ARN scoping for task-definition actions; iam:PassRole below is the fence
   }
   statement {
     sid       = "PassOnlyTheTaskRoles"
     actions   = ["iam:PassRole"]
     resources = [aws_iam_role.task_execution.arn, aws_iam_role.heartbeat_task.arn]
+
+    condition {
+      test     = "StringEquals"
+      variable = "iam:PassedToService"
+      values   = ["ecs-tasks.amazonaws.com"]
+    }
+  }
+  statement {
+    sid       = "PassOnlyTheAppRunnerEcrAccessRole"
+    actions   = ["iam:PassRole"]
+    resources = [aws_iam_role.apprunner_ecr_access.arn]
+
+    # App Runner's UpdateService control plane evaluates iam:PassedToService
+    # against apprunner.amazonaws.com while the role's trust policy remains
+    # pinned to build.apprunner.amazonaws.com.
+    condition {
+      test     = "StringEquals"
+      variable = "iam:PassedToService"
+      values   = ["apprunner.amazonaws.com", "build.apprunner.amazonaws.com"]
+    }
   }
 
-  # The migrate step's credential: READ exactly one secret - the DSN.
-  # (THE Q8 SEAM again: what this secret CONTAINS decides what the migration
-  # runs as; see infra/migrate.sh's role guard.)
+  # The migrate step's credential: READ only the separate schema-owner secret
+  # (SPINE_MIGRATE_DATABASE_URL), never the runtime app secret SPINE_DATABASE_URL
+  # (THE Q8 SEAM; see infra/migrate.sh's role guard).
   statement {
     sid       = "MigrateReadsTheDsn"
     actions   = ["secretsmanager:GetSecretValue"]
-    resources = [aws_secretsmanager_secret.database_url.arn]
+    resources = [aws_secretsmanager_secret.migrate_database_url.arn]
   }
 }
 

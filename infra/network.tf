@@ -7,15 +7,19 @@
 #
 # The smallest network that satisfies the runbook's sentence about the
 # database (§III.2): "not publicly routable — reachable from the app services
-# only". One VPC; two PRIVATE subnets (RDS demands a subnet group spanning
-# two AZs even single-AZ); one PUBLIC subnet for the outbound-only Fargate
-# task.
+# only", while keeping App Runner and Fargate outbound HTTPS alive. One VPC;
+# two PRIVATE subnets (RDS demands a subnet group spanning two AZs even
+# single-AZ; App Runner's VPC connector and the Fargate heartbeat task also
+# run privately here); one PUBLIC subnet hosting ONLY the single-AZ NAT
+# Gateway + Elastic IP (map_public_ip_on_launch = false).
 #
-# ponytail: no NAT gateway, deliberately — ~$32/mo against C4-2's ruled
-# ~$57–65/mo pilot floor. The heartbeat task instead runs in the public
-# subnet with a public IP and a security group that allows NOTHING inbound
-# (outbound-only is enforced by the SG, not by private placement). Upgrade
-# path when the budget word changes: private subnet + NAT, one edit here.
+# Why NAT is required at Gate A: aws_apprunner_service.api sets
+# egress_type = "VPC" so it can reach private RDS, and AWS App Runner routes
+# 100% of a VPC-egress service's outbound traffic (Fireworks LLM API, campus
+# OIDC/JWKS, providers) through the VPC connector's subnets. Private subnets
+# without a 0.0.0.0/0 -> NAT Gateway route blackhole all outbound HTTPS.
+# Single-AZ NAT (~$32/mo) is the minimum working Gate A posture; multi-AZ NAT
+# is the HA upgrade path when Gate B opens.
 
 resource "aws_vpc" "spine" {
   # **`10.61.0.0/16` IS A BUILD GUESS, not a ruled number** — any RFC-1918
@@ -31,6 +35,7 @@ resource "aws_vpc" "spine" {
 
 resource "aws_internet_gateway" "spine" {
   vpc_id = aws_vpc.spine.id
+  tags   = { Name = "spine-igw" }
 }
 
 # Two AZ letters, never full AZ names hardcoded: suffixing the ruled region
@@ -53,12 +58,14 @@ resource "aws_subnet" "public_a" {
   vpc_id                  = aws_vpc.spine.id
   cidr_block              = "10.61.10.0/24"
   availability_zone       = "${var.aws_region}a"
-  map_public_ip_on_launch = true
+  map_public_ip_on_launch = false
   tags                    = { Name = "spine-public-a" }
 }
 
 resource "aws_route_table" "public" {
   vpc_id = aws_vpc.spine.id
+  tags   = { Name = "spine-public" }
+
   route {
     cidr_block = "0.0.0.0/0"
     gateway_id = aws_internet_gateway.spine.id
@@ -70,8 +77,44 @@ resource "aws_route_table_association" "public_a" {
   route_table_id = aws_route_table.public.id
 }
 
-# The private subnets keep the VPC's default (local-only) route table: no
-# route out, none needed — the database talks to nobody it did not answer.
+resource "aws_eip" "nat" {
+  domain = "vpc"
+  tags   = { Name = "spine-nat-eip" }
+
+  depends_on = [aws_internet_gateway.spine]
+}
+
+resource "aws_nat_gateway" "spine" {
+  allocation_id = aws_eip.nat.id
+  subnet_id     = aws_subnet.public_a.id
+  tags          = { Name = "spine-nat-a" }
+
+  depends_on = [aws_internet_gateway.spine]
+}
+
+# Private subnets route outbound internet traffic through the NAT Gateway so
+# App Runner (egress_type = "VPC") and Fargate tasks reach external HTTPS APIs
+# without public IPs or inbound internet reachability. RDS stays unreachable
+# from the internet (publicly_accessible = false) and has zero egress rules.
+resource "aws_route_table" "private" {
+  vpc_id = aws_vpc.spine.id
+  tags   = { Name = "spine-private" }
+
+  route {
+    cidr_block     = "0.0.0.0/0"
+    nat_gateway_id = aws_nat_gateway.spine.id
+  }
+}
+
+resource "aws_route_table_association" "private_a" {
+  subnet_id      = aws_subnet.private_a.id
+  route_table_id = aws_route_table.private.id
+}
+
+resource "aws_route_table_association" "private_b" {
+  subnet_id      = aws_subnet.private_b.id
+  route_table_id = aws_route_table.private.id
+}
 
 # ── security groups: who may speak to whom, exhaustively ────────────────────
 
@@ -99,15 +142,16 @@ resource "aws_security_group" "rds" {
   }
 }
 
-# App Runner's VPC connector: egress only (it exists so the API can reach
-# RDS; the public side of App Runner is AWS-managed and not in this VPC).
+# App Runner's VPC connector: egress only (routes VPC-local RDS traffic and
+# outbound HTTPS via the private route table's NAT Gateway; public ingress is
+# AWS-managed outside this VPC).
 resource "aws_security_group" "apprunner_connector" {
   name        = "spine-apprunner-connector"
-  description = "App Runner egress into the VPC (RDS only)"
+  description = "App Runner egress into the VPC (RDS + NAT outbound HTTPS)"
   vpc_id      = aws_vpc.spine.id
 
   egress {
-    description = "all egress (RDS + AWS endpoints)"
+    description = "all egress (RDS + NAT outbound HTTPS)"
     from_port   = 0
     to_port     = 0
     protocol    = "-1"
