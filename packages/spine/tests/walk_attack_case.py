@@ -1144,12 +1144,13 @@ _R4_DELIVERIES: dict = {}
 
 
 def _second_delivery_answered_queued(conn, **kwargs):
-    """R4 (class D): the second delivery of one text is filed as a report,
-    and its reply says it is queued and not yet processed."""
+    """R4 (class D): the delivery of a texted report is filed as a report,
+    and its reply says it is queued and not yet processed (which #486 also
+    records and replays on the duplicate delivery)."""
     out = _submit_r4(conn, **kwargs)
     key = kwargs.get("content_text")
     _R4_DELIVERIES[key] = _R4_DELIVERIES.get(key, 0) + 1
-    if _R4_DELIVERIES[key] == 2 and out.get("disposition") == "admitted":
+    if _R4_DELIVERIES[key] == 1 and out.get("disposition") == "admitted":
         _APPLIED3.add("R4")
         return {**out, "disposition": "overflowed"}
     return out

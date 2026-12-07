@@ -2234,7 +2234,8 @@ class CompletionWalk(unittest.TestCase):
 
     def test_81_a_carrier_message_delivered_twice_makes_one_report(self):
         """#486: one carrier message delivered twice within its retention
-        window makes one report and repeats its recorded outcome."""
+        window makes one report and repeats its recorded outcome; the reply
+        honestly matches what was filed (#812)."""
         text = "The Aspen west door opener is jammed half open."
         msg_id = "SM-walk-r4-0001"
         count = ("SELECT count(*) FROM spine.reports WHERE tenant_id = %s "
@@ -2247,6 +2248,12 @@ class CompletionWalk(unittest.TestCase):
         self.assertEqual(made_first, 1, "the first delivery of a texted "
                          f"report did not make exactly one report: it made "
                          f"{made_first} ({first.text})")
+        self.assertEqual(first.json().get("disposition"), "admitted",
+                         f"the filed delivery did not answer admitted: "
+                         f"{first.text}")
+        self.assertNotIn("not yet processed", first.json().get("reply", ""),
+                         f"the filed delivery answered queued / not yet "
+                         f"processed: {first.text}")
         again = self.carrier.text_in(self.wire, from_number=case.TEXTER,
                                      body=text, message_id=msg_id)
         self.assertEqual(again.status_code, 200, again.text)

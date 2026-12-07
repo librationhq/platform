@@ -15,17 +15,19 @@
 --   (2) spine.sms_inbound_deliveries_expiry index on (tenant_id, expires_at)
 --       for bounded expiry reads.
 --   (3) its own guard function spine.an_sms_inbound_delivery_is_guarded()
---       with row (BEFORE INSERT OR UPDATE OR DELETE) and statement
---       (BEFORE TRUNCATE) triggers, each ENABLE ALWAYS:
---       - on INSERT (and on renewal of an expired row), expires_at must be
---         strictly after recorded_at;
+--       (SET search_path = pg_catalog, pg_temp) with row
+--       (BEFORE INSERT OR UPDATE OR DELETE) and statement (BEFORE TRUNCATE)
+--       triggers, each ENABLE ALWAYS:
+--       - recorded_at and expires_at must be finite with expires_at >
+--         recorded_at (enforced by both CHECK and trigger);
 --       - never re-keyed (tenant_id, carrier_message_id immutable);
---       - while active (OLD.expires_at > pg_catalog.now()), its recorded
---         outcome (reply, disposition, emergency_redirect) is immutable and
---         recorded_at / expires_at may only move earlier (allowing expiry
---         tests without wall-clock sleeps, the 0142/0151 pattern);
+--       - while active (OLD.expires_at > pg_catalog.now()), spine_app may
+--         not UPDATE the row at all (closing the two-step tamper/delete
+--         bypass); non-spine_app owners may only move (recorded_at,
+--         expires_at) earlier together while keeping expires_at > recorded_at
+--         and outcome columns immutable (the 0142/0151 test-expiry pattern);
 --       - once expired (OLD.expires_at <= pg_catalog.now()), renewal with a
---         fresh outcome and future expiry is permitted;
+--         fresh outcome and finite future expiry is permitted;
 --       - never deleted while active and never truncated.
 -- No GRANT: spine_app reaches the table through 0116's default privileges
 -- (SELECT, INSERT, UPDATE on spine.*). No existing table, column, trigger,
@@ -48,7 +50,11 @@ CREATE TABLE spine.sms_inbound_deliveries (
         AND pg_catalog.char_length(carrier_message_id) <= 256
         AND carrier_message_id !~ '[[:space:][:cntrl:]]'),
     CONSTRAINT sms_inbound_deliveries_disposition_is_known CHECK (
-        disposition IN ('admitted', 'queued', 'consent', 'help'))
+        disposition IN ('admitted', 'queued', 'consent', 'help')),
+    CONSTRAINT sms_inbound_deliveries_window_is_finite_and_ordered CHECK (
+        pg_catalog.isfinite(recorded_at)
+        AND pg_catalog.isfinite(expires_at)
+        AND expires_at > recorded_at)
 );
 
 COMMENT ON TABLE spine.sms_inbound_deliveries IS
@@ -69,7 +75,9 @@ CREATE POLICY tenant_isolation ON spine.sms_inbound_deliveries
 
 -- (3)
 CREATE FUNCTION spine.an_sms_inbound_delivery_is_guarded()
-RETURNS trigger LANGUAGE plpgsql AS $$
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
     IF TG_OP = 'TRUNCATE' THEN
         RAISE EXCEPTION USING ERRCODE = 'check_violation',
@@ -86,10 +94,12 @@ BEGIN
         RETURN OLD;
     END IF;
     IF TG_OP = 'INSERT' THEN
-        IF NEW.expires_at <= NEW.recorded_at THEN
+        IF NOT pg_catalog.isfinite(NEW.recorded_at)
+           OR NOT pg_catalog.isfinite(NEW.expires_at)
+           OR NEW.expires_at <= NEW.recorded_at THEN
             RAISE EXCEPTION USING ERRCODE = 'check_violation',
-                MESSAGE = 'an inbound SMS delivery record must expire after '
-                          'it is recorded (issue #486)';
+                MESSAGE = 'an inbound SMS delivery record must have finite '
+                          'timestamps with expiry after record (issue #486)';
         END IF;
         RETURN NEW;
     END IF;
@@ -100,7 +110,20 @@ BEGIN
             MESSAGE = 'an inbound SMS delivery record is not re-keyed '
                       '(issue #486)';
     END IF;
+    IF NOT pg_catalog.isfinite(NEW.recorded_at)
+       OR NOT pg_catalog.isfinite(NEW.expires_at)
+       OR NEW.expires_at <= NEW.recorded_at THEN
+        RAISE EXCEPTION USING ERRCODE = 'check_violation',
+            MESSAGE = 'an inbound SMS delivery record must have finite '
+                      'timestamps with expiry after record (issue #486)';
+    END IF;
     IF OLD.expires_at > pg_catalog.now() THEN
+        IF CURRENT_USER = 'spine_app' THEN
+            RAISE EXCEPTION USING ERRCODE = 'check_violation',
+                MESSAGE = 'spine_app may not update an active inbound SMS '
+                          'delivery record within its retention window '
+                          '(issue #486)';
+        END IF;
         IF NEW.reply IS DISTINCT FROM OLD.reply
            OR NEW.disposition IS DISTINCT FROM OLD.disposition
            OR NEW.emergency_redirect IS DISTINCT FROM OLD.emergency_redirect THEN
@@ -113,12 +136,6 @@ BEGIN
             RAISE EXCEPTION USING ERRCODE = 'check_violation',
                 MESSAGE = 'an active inbound SMS delivery retention clock '
                           'only moves earlier (issue #486)';
-        END IF;
-    ELSE
-        IF NEW.expires_at <= NEW.recorded_at THEN
-            RAISE EXCEPTION USING ERRCODE = 'check_violation',
-                MESSAGE = 'a renewed inbound SMS delivery record must expire '
-                          'after it is recorded (issue #486)';
         END IF;
     END IF;
     RETURN NEW;

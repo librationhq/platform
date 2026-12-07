@@ -612,6 +612,11 @@ class SmsInbound486ContractTest(unittest.TestCase):
         self.assertIn("ALTER TABLE spine.sms_inbound_deliveries FORCE ROW LEVEL SECURITY;", sql)
         self.assertIn("USING (tenant_id = spine.current_tenant())", sql)
         self.assertIn("WITH CHECK (tenant_id = spine.current_tenant())", sql)
+        self.assertIn("SET search_path = pg_catalog, pg_temp", sql)
+        self.assertIn("pg_catalog.isfinite(recorded_at)", sql)
+        self.assertIn("pg_catalog.isfinite(expires_at)", sql)
+        self.assertIn("expires_at > recorded_at", sql)
+        self.assertIn("CURRENT_USER = 'spine_app'", sql)
         self.assertEqual(len(re.findall(r"ENABLE ALWAYS TRIGGER", sql)), 2)
         self.assertIn("VALUES ('0153', '(computed by the apply harness at apply time)')", sql)
         self.assertNotIn("standard_conforming_strings", sql)
@@ -908,6 +913,53 @@ class SmsInbound486LivePg18Test(unittest.TestCase):
         self.assertEqual(r1.status_code, 200, r1.text)
         self.assertEqual(self._report_count(T_A, num), 1)
 
+        # (a) spine_app cannot UPDATE an active row at all — blocking both
+        # 1-step outcome tampering and the 2-step clock-backdate + overwrite
+        # bypass.
+        with psycopg.connect(db_util.DSN) as c:
+            with c.cursor() as cur:
+                for bad_app_sql in (
+                    "UPDATE spine.sms_inbound_deliveries SET reply = 'tampered' "
+                    "WHERE tenant_id = %s AND carrier_message_id = %s",
+                    "UPDATE spine.sms_inbound_deliveries "
+                    "SET expires_at = now() - interval '1 second' "
+                    "WHERE tenant_id = %s AND carrier_message_id = %s",
+                    "UPDATE spine.sms_inbound_deliveries "
+                    "SET recorded_at = now() - interval '73 hours', "
+                    "expires_at = now() - interval '1 second' "
+                    "WHERE tenant_id = %s AND carrier_message_id = %s",
+                ):
+                    cur.execute("SET LOCAL ROLE spine_app")
+                    cur.execute("SELECT set_config('app.tenant_id', %s, true)", (T_A,))
+                    with self.assertRaises(psycopg.errors.CheckViolation):
+                        cur.execute(bad_app_sql, (T_A, msg_id))
+                    c.rollback()
+
+        # (b) Infinite timestamps and non-ordered windows (expires_at <= recorded_at)
+        # are refused on INSERT and UPDATE.
+        with psycopg.connect(db_util.DSN) as c:
+            with c.cursor() as cur:
+                for bad_window_sql, params in (
+                    ("INSERT INTO spine.sms_inbound_deliveries "
+                     "(tenant_id, carrier_message_id, reply, disposition, "
+                     "emergency_redirect, recorded_at, expires_at) "
+                     "VALUES (%s, 'SM-486-inf-1', 'ok', 'admitted', false, "
+                     "now(), 'infinity'::timestamptz)", (T_A,)),
+                    ("INSERT INTO spine.sms_inbound_deliveries "
+                     "(tenant_id, carrier_message_id, reply, disposition, "
+                     "emergency_redirect, recorded_at, expires_at) "
+                     "VALUES (%s, 'SM-486-rev-1', 'ok', 'admitted', false, "
+                     "now(), now() - interval '1 second')", (T_A,)),
+                    ("UPDATE spine.sms_inbound_deliveries "
+                     "SET expires_at = now() - interval '1 second' "
+                     "WHERE tenant_id = %s AND carrier_message_id = %s",
+                     (T_A, msg_id)),
+                ):
+                    cur.execute("SELECT set_config('app.tenant_id', %s, true)", (T_A,))
+                    with self.assertRaises(psycopg.errors.CheckViolation):
+                        cur.execute(bad_window_sql, params)
+                    c.rollback()
+
         # While active, guard trigger refuses outcome rewrite, clock extension,
         # active DELETE, and TRUNCATE (even under session_replication_role=replica).
         for replica in (False, True):
@@ -935,12 +987,14 @@ class SmsInbound486LivePg18Test(unittest.TestCase):
                         cur.execute("TRUNCATE spine.sms_inbound_deliveries")
                     c.rollback()
 
-        # Move expires_at earlier into the past (allowed by guard trigger)
+        # (c) Owner test fixture shifts both recorded_at and expires_at earlier
+        # together (keeping expires_at > recorded_at) to reach post-expiry renewal.
         with self.conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T_A,))
             cur.execute(
                 "UPDATE spine.sms_inbound_deliveries "
-                "SET expires_at = now() - interval '1 second' "
+                "SET recorded_at = now() - interval '73 hours', "
+                "expires_at = now() - interval '1 second' "
                 "WHERE tenant_id = %s AND carrier_message_id = %s",
                 (T_A, msg_id))
 
