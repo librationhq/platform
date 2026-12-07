@@ -1090,7 +1090,10 @@ def create_report(body: ReportIn) -> ReportOut:
     # §5.1a(iii): read the durable breaker after the admission transaction
     # commits so no secondary connection opens while holding the intake
     # transaction or tenant advisory lock.
-    elevated = _safety_line_elevated()
+    # Read the durable breaker on the caller's existing connection inside a
+    # savepoint so no nested/secondary DB connection opens while holding the
+    # inbound transaction or advisory lock.
+    elevated = _safety_line_elevated_on(conn)
     return outcome.response.model_copy(
         update={"safety_line_elevated": elevated})
 
@@ -1379,6 +1382,20 @@ NOTICE_DRAFTS = {
 }
 
 
+class _ActiveDeliveryConflict(Exception):
+    """Raised inside the inbound SMS dedup savepoint when a concurrent active
+    delivery row already owns `(tenant_id, carrier_message_id)`."""
+
+
+def _canonical_tenant_id(tenant_id: str) -> str:
+    """Canonical lowercase RFC 4122 UUID text so distinct textual spellings
+    (uppercase, 32-hex) of one tenant hash to the same advisory lock key."""
+    try:
+        return str(uuid.UUID(str(tenant_id)))
+    except (ValueError, AttributeError, TypeError):
+        return str(tenant_id)
+
+
 @app.post("/webhooks/sms/inbound", response_model=SmsInboundOut, responses={
     400: {"model": Refusal, "description": "Invalid inbound message."}})
 def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
@@ -1435,53 +1452,82 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
     adapter lands at the wire gate). That is a gap, named, not closed.
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
+    canonical_tenant_id = _canonical_tenant_id(tenant_id)
     keyword = body.body.strip().upper()
     if body.message_id is not None:
         with _conn() as conn:
             with conn.transaction():
                 with conn.cursor() as cur:
                     cur.execute("SELECT set_config('app.tenant_id', %s, false)",
-                                (tenant_id,))
-                    assert_session_tenant(cur, tenant_id)
+                                (canonical_tenant_id,))
+                    assert_session_tenant(cur, canonical_tenant_id)
                     cur.execute(
                         "SELECT pg_catalog.pg_advisory_xact_lock("
                         "pg_catalog.hashtextextended("
                         "'sms_inbound:' || %s || ':' || %s, 0))",
-                        (tenant_id, body.message_id))
+                        (canonical_tenant_id, body.message_id))
                     cur.execute(
                         "SELECT reply, disposition, emergency_redirect "
                         "FROM spine.sms_inbound_deliveries "
                         "WHERE tenant_id = %s AND carrier_message_id = %s "
                         "AND expires_at > pg_catalog.now()",
-                        (tenant_id, body.message_id))
+                        (canonical_tenant_id, body.message_id))
                     recorded = cur.fetchone()
                     if recorded is not None:
                         return SmsInboundOut(
                             reply=recorded[0],
                             disposition=recorded[1],
                             emergency_redirect=bool(recorded[2]))
-                outcome = _execute_sms_inbound_in_tx(
-                    conn, tenant_id=tenant_id, body=body, keyword=keyword)
-                with conn.cursor() as cur:
-                    cur.execute(
-                        "INSERT INTO spine.sms_inbound_deliveries "
-                        "(tenant_id, carrier_message_id, reply, disposition, "
-                        "emergency_redirect, recorded_at, expires_at) "
-                        "VALUES (%s, %s, %s, %s, %s, pg_catalog.now(), "
-                        "pg_catalog.now() + %s) "
-                        "ON CONFLICT (tenant_id, carrier_message_id) "
-                        "DO UPDATE SET "
-                        "reply = EXCLUDED.reply, "
-                        "disposition = EXCLUDED.disposition, "
-                        "emergency_redirect = EXCLUDED.emergency_redirect, "
-                        "recorded_at = EXCLUDED.recorded_at, "
-                        "expires_at = EXCLUDED.expires_at "
-                        "WHERE spine.sms_inbound_deliveries.expires_at "
-                        "<= pg_catalog.now()",
-                        (tenant_id, body.message_id, outcome.reply,
-                         outcome.disposition, outcome.emergency_redirect,
-                         SMS_INBOUND_IDEMPOTENCY_RETENTION))
-                return outcome
+                try:
+                    # Inner savepoint: if a concurrent active row won the key
+                    # (rowcount == 0 / RETURNING empty), roll back the side
+                    # effects cleanly and replay the winning recorded outcome.
+                    with conn.transaction():
+                        outcome = _execute_sms_inbound_in_tx(
+                            conn, tenant_id=canonical_tenant_id, body=body,
+                            keyword=keyword)
+                        with conn.cursor() as cur:
+                            cur.execute(
+                                "INSERT INTO spine.sms_inbound_deliveries "
+                                "(tenant_id, carrier_message_id, reply, "
+                                "disposition, emergency_redirect, "
+                                "recorded_at, expires_at) "
+                                "VALUES (%s, %s, %s, %s, %s, pg_catalog.now(), "
+                                "pg_catalog.now() + %s) "
+                                "ON CONFLICT (tenant_id, carrier_message_id) "
+                                "DO UPDATE SET "
+                                "reply = EXCLUDED.reply, "
+                                "disposition = EXCLUDED.disposition, "
+                                "emergency_redirect = EXCLUDED.emergency_redirect, "
+                                "recorded_at = EXCLUDED.recorded_at, "
+                                "expires_at = EXCLUDED.expires_at "
+                                "WHERE spine.sms_inbound_deliveries.expires_at "
+                                "<= pg_catalog.now() "
+                                "RETURNING 1",
+                                (canonical_tenant_id, body.message_id,
+                                 outcome.reply, outcome.disposition,
+                                 outcome.emergency_redirect,
+                                 SMS_INBOUND_IDEMPOTENCY_RETENTION))
+                            if cur.rowcount == 0 or cur.fetchone() is None:
+                                raise _ActiveDeliveryConflict()
+                    return outcome
+                except _ActiveDeliveryConflict:
+                    with conn.cursor() as cur:
+                        cur.execute(
+                            "SELECT reply, disposition, emergency_redirect "
+                            "FROM spine.sms_inbound_deliveries "
+                            "WHERE tenant_id = %s AND carrier_message_id = %s "
+                            "AND expires_at > pg_catalog.now()",
+                            (canonical_tenant_id, body.message_id))
+                        recorded = cur.fetchone()
+                        if recorded is None:
+                            raise RuntimeError(
+                                "active inbound SMS delivery disappeared "
+                                "after conflict")
+                        return SmsInboundOut(
+                            reply=recorded[0],
+                            disposition=recorded[1],
+                            emergency_redirect=bool(recorded[2]))
 
     # Backward-compatible path when no carrier message_id is supplied.
     # STOP ALL (issue 532): never when the tripwire or a reserved word
@@ -1610,7 +1656,10 @@ def _execute_sms_report_in_tx(conn, *, tenant_id: str, body: SmsInboundIn,
         return SmsInboundOut(reply=SMS_HELP_REPLY, disposition=disposition,
                              emergency_redirect=engages(body.body,
                                                         SMS_CHANNEL))
-    elevated = _safety_line_elevated()
+    # Read the durable breaker on the caller's existing connection inside a
+    # savepoint so no nested/secondary DB connection opens while holding the
+    # inbound transaction or advisory lock.
+    elevated = _safety_line_elevated_on(conn)
     received = ("Your report was received."
                 if disposition == "admitted" else
                 "Your report was received and is queued — not yet "

@@ -42,6 +42,7 @@ T1 = db_util.TENANT
 T2 = "00000000-0000-4000-8000-000000000002"
 T_A = "00000000-0000-4000-8000-000000000486"
 T_B = "00000000-0000-4000-8000-000000000487"
+T_RACE = "0000abcd-0000-4000-8000-000000000486"
 BASE_NOW = datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc)
 
 
@@ -52,6 +53,7 @@ class _FakeDeliveriesDB:
     def __init__(self, now: datetime):
         self.now = now
         self.deliveries: dict[tuple[str, str], dict] = {}
+        self.external_deliveries: dict[tuple[str, str], dict] = {}
         self.synthetic_tenants: set[str] = {T1, T2}
         self.contacts: list[dict] = []
         self.suppressions: list[dict] = []
@@ -119,7 +121,8 @@ class _FakeCursor:
         if "FROM spine.sms_inbound_deliveries" in q:
             tenant_id, msg_id = str(params[0]), str(params[1])
             assert self.connection.tenant_guc == tenant_id, "RLS tenant mismatch"
-            row = db.deliveries.get((tenant_id, msg_id))
+            row = (db.deliveries.get((tenant_id, msg_id))
+                   or db.external_deliveries.get((tenant_id, msg_id)))
             if row is not None and row["expires_at"] > db.now:
                 self._rows = [(
                     row["reply"],
@@ -135,7 +138,7 @@ class _FakeCursor:
             tenant_id = str(tenant_id)
             assert self.connection.tenant_guc == tenant_id, "RLS tenant mismatch"
             key = (tenant_id, str(msg_id))
-            existing = db.deliveries.get(key)
+            existing = db.deliveries.get(key) or db.external_deliveries.get(key)
             if existing is None or existing["expires_at"] <= db.now:
                 db.deliveries[key] = {
                     "tenant_id": tenant_id,
@@ -147,6 +150,10 @@ class _FakeCursor:
                     "expires_at": db.now + delta,
                 }
                 self.rowcount = 1
+                self._rows = [(1,)]
+            else:
+                self.rowcount = 0
+                self._rows = []
             return
 
         if q.startswith("SELECT synthetic FROM spine.tenants"):
@@ -375,8 +382,11 @@ class SmsInbound486ContractTest(unittest.TestCase):
                 raise psycopg.OperationalError("injected fictional read failure")
             return real_fictional(cur, tenant_id, lock=lock)
 
+        conn_opens = [0]
+
         @contextmanager
         def fake_conn():
+            conn_opens[0] += 1
             yield _FakeConn(db)
 
         client = TestClient(api.app, raise_server_exceptions=False)
@@ -384,8 +394,8 @@ class SmsInbound486ContractTest(unittest.TestCase):
         with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": T1}), \
                 mock.patch.object(api, "_conn", fake_conn), \
                 mock.patch.object(api, "submit_report", fake_submit), \
-                mock.patch.object(api, "_safety_line_elevated",
-                                  lambda: elevated_flag[0]), \
+                mock.patch.object(api, "_safety_line_elevated_on",
+                                  lambda _conn: elevated_flag[0]), \
                 mock.patch.object(api, "record_endpoint_suppression",
                                   fake_suppression), \
                 mock.patch.object(api.consent_commands, "record_endpoint_suppression",
@@ -393,17 +403,84 @@ class SmsInbound486ContractTest(unittest.TestCase):
                 mock.patch.object(api.ride_back, "_fictional", fake_fictional):
 
             # 1. Same message_id twice within retention -> 1 intake, identical outcome
-            #    even after breaker flips and body changes on retry.
+            #    even after breaker flips and body changes on retry; only 1 DB
+            #    connection opened per request (no nested _conn()).
+            opens_before = conn_opens[0]
             r1 = client.post("/webhooks/sms/inbound", json={
                 "from_number": "+12015550174",
                 "body": "Aspen west door is jammed",
                 "message_id": "SM-486-zero-1",
             })
             self.assertEqual(r1.status_code, 200, r1.text)
+            self.assertEqual(conn_opens[0] - opens_before, 1,
+                             "sms_inbound opened a nested DB connection")
             self.assertEqual(len(submitted), 1)
             self.assertGreaterEqual(submitted_tx_depths[-1], 1,
                                     "idempotent intake must run inside outer transaction")
             self.assertIn((T1, "SM-486-zero-1"), db.locks_taken)
+
+            # 1b. Non-canonical UUID forms (uppercase & 32-hex) canonicalize to
+            #     the same advisory lock key and hit the same dedup row.
+            with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": T_RACE.upper()}):
+                rc1 = client.post("/webhooks/sms/inbound", json={
+                    "from_number": "+12015550174",
+                    "body": "Canonical lock test message",
+                    "message_id": "SM-486-canon-1",
+                })
+                self.assertEqual(rc1.status_code, 200, rc1.text)
+            with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": T_RACE.replace("-", "")}):
+                rc2 = client.post("/webhooks/sms/inbound", json={
+                    "from_number": "+12015550174",
+                    "body": "Canonical lock test message",
+                    "message_id": "SM-486-canon-1",
+                })
+                self.assertEqual(rc2.status_code, 200, rc2.text)
+            self.assertEqual(rc2.json(), rc1.json())
+            self.assertEqual(
+                [k for k in db.locks_taken if k[1] == "SM-486-canon-1"],
+                [(T_RACE, "SM-486-canon-1"), (T_RACE, "SM-486-canon-1")],
+            )
+            self.assertEqual(len(submitted), 2)
+
+            # 1c. Concurrent active-row conflict (rowcount == 0 on INSERT)
+            #     rolls back the inner savepoint and returns the winning row.
+            winning_outcome = {
+                "tenant_id": T1,
+                "carrier_message_id": "SM-486-conflict-1",
+                "reply": "Winning recorded reply.",
+                "disposition": "queued",
+                "emergency_redirect": True,
+                "recorded_at": db.now,
+                "expires_at": db.now + timedelta(hours=72),
+            }
+            orig_fake_submit = fake_submit
+
+            def submit_with_concurrent_winner(conn, **kwargs):
+                res = orig_fake_submit(conn, **kwargs)
+                # Write a local side effect inside the savepoint to prove it rolls back,
+                # and commit a competing active row from another connection.
+                db.suppressions.append({"marker": "should-roll-back"})
+                db.external_deliveries[(T1, "SM-486-conflict-1")] = dict(winning_outcome)
+                return res
+
+            sup_before_conflict = len(db.suppressions)
+            with mock.patch.object(api, "submit_report", submit_with_concurrent_winner):
+                r_conflict = client.post("/webhooks/sms/inbound", json={
+                    "from_number": "+12015550174",
+                    "body": "Race loser text",
+                    "message_id": "SM-486-conflict-1",
+                })
+            self.assertEqual(r_conflict.status_code, 200, r_conflict.text)
+            self.assertEqual(len(db.suppressions), sup_before_conflict,
+                             "conflict savepoint did not roll back duplicate side effect")
+            self.assertEqual(r_conflict.json(), {
+                "reply": "Winning recorded reply.",
+                "disposition": "queued",
+                "emergency_redirect": True,
+            })
+            # Remove helper call count from submitted so downstream counts match
+            submitted.pop()
+            submitted.pop()
 
             elevated_flag[0] = True
             r1_retry = client.post("/webhooks/sms/inbound", json={
@@ -613,10 +690,13 @@ class SmsInbound486ContractTest(unittest.TestCase):
         self.assertIn("USING (tenant_id = spine.current_tenant())", sql)
         self.assertIn("WITH CHECK (tenant_id = spine.current_tenant())", sql)
         self.assertIn("SET search_path = pg_catalog, pg_temp", sql)
+        self.assertIn("spine.is_visible_text(carrier_message_id)", sql)
         self.assertIn("pg_catalog.isfinite(recorded_at)", sql)
         self.assertIn("pg_catalog.isfinite(expires_at)", sql)
         self.assertIn("expires_at > recorded_at", sql)
-        self.assertIn("CURRENT_USER = 'spine_app'", sql)
+        self.assertIn("pg_catalog.pg_roles", sql)
+        self.assertIn("rolsuper", sql)
+        self.assertNotIn("CURRENT_USER = 'spine_app'", sql)
         self.assertEqual(len(re.findall(r"ENABLE ALWAYS TRIGGER", sql)), 2)
         self.assertIn("VALUES ('0153', '(computed by the apply harness at apply time)')", sql)
         self.assertNotIn("standard_conforming_strings", sql)
@@ -646,6 +726,7 @@ class SmsInbound486LivePg18Test(unittest.TestCase):
             for tid, slug, name in (
                 (T_A, "fictional-north-486", "Fictional North 486"),
                 (T_B, "fictional-west-486", "Fictional West 486"),
+                (T_RACE, "fictional-race-486", "Fictional Race 486"),
             ):
                 cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tid,))
                 cur.execute(
@@ -729,7 +810,7 @@ class SmsInbound486LivePg18Test(unittest.TestCase):
         self.assertEqual(staged_before, 1)
 
         # Retry with same message_id even after breaker flips open and body alters
-        with mock.patch.object(api, "_safety_line_elevated", return_value=True):
+        with mock.patch.object(api, "_safety_line_elevated_on", return_value=True):
             again = self._post(num, "there is a fire in the south gate", msg_id)
         self.assertEqual(again.status_code, 200, again.text)
         self.assertEqual(again.json(), first.json())
@@ -913,9 +994,9 @@ class SmsInbound486LivePg18Test(unittest.TestCase):
         self.assertEqual(r1.status_code, 200, r1.text)
         self.assertEqual(self._report_count(T_A, num), 1)
 
-        # (a) spine_app cannot UPDATE an active row at all — blocking both
-        # 1-step outcome tampering and the 2-step clock-backdate + overwrite
-        # bypass.
+        # (a) Non-superuser roles (spine_app and any inherited NOSUPERUSER role)
+        # cannot UPDATE an active row at all — blocking both 1-step outcome
+        # tampering and the 2-step clock-backdate + overwrite bypass.
         with psycopg.connect(db_util.DSN) as c:
             with c.cursor() as cur:
                 for bad_app_sql in (
@@ -934,9 +1015,22 @@ class SmsInbound486LivePg18Test(unittest.TestCase):
                     with self.assertRaises(psycopg.errors.CheckViolation):
                         cur.execute(bad_app_sql, (T_A, msg_id))
                     c.rollback()
+                # Inherited NOSUPERUSER role (not named spine_app) is also refused.
+                cur.execute("CREATE ROLE probe_486_nosuper NOLOGIN NOSUPERUSER "
+                            "NOBYPASSRLS IN ROLE spine_app")
+                cur.execute("SET LOCAL ROLE probe_486_nosuper")
+                cur.execute("SELECT set_config('app.tenant_id', %s, true)", (T_A,))
+                with self.assertRaises(psycopg.errors.CheckViolation):
+                    cur.execute(
+                        "UPDATE spine.sms_inbound_deliveries "
+                        "SET recorded_at = now() - interval '73 hours', "
+                        "expires_at = now() - interval '1 second' "
+                        "WHERE tenant_id = %s AND carrier_message_id = %s",
+                        (T_A, msg_id))
+                c.rollback()
 
-        # (b) Infinite timestamps and non-ordered windows (expires_at <= recorded_at)
-        # are refused on INSERT and UPDATE.
+        # (b) Infinite timestamps, non-ordered windows (expires_at <= recorded_at),
+        # and invisible/bidi carrier_message_ids are refused at SQL CHECK boundary.
         with psycopg.connect(db_util.DSN) as c:
             with c.cursor() as cur:
                 for bad_window_sql, params in (
@@ -950,6 +1044,16 @@ class SmsInbound486LivePg18Test(unittest.TestCase):
                      "emergency_redirect, recorded_at, expires_at) "
                      "VALUES (%s, 'SM-486-rev-1', 'ok', 'admitted', false, "
                      "now(), now() - interval '1 second')", (T_A,)),
+                    ("INSERT INTO spine.sms_inbound_deliveries "
+                     "(tenant_id, carrier_message_id, reply, disposition, "
+                     "emergency_redirect, recorded_at, expires_at) "
+                     "VALUES (%s, %s, 'ok', 'admitted', false, "
+                     "now(), now() + interval '1 hour')", (T_A, "\u200b")),
+                    ("INSERT INTO spine.sms_inbound_deliveries "
+                     "(tenant_id, carrier_message_id, reply, disposition, "
+                     "emergency_redirect, recorded_at, expires_at) "
+                     "VALUES (%s, %s, 'ok', 'admitted', false, "
+                     "now(), now() + interval '1 hour')", (T_A, "SM\u202e486")),
                     ("UPDATE spine.sms_inbound_deliveries "
                      "SET expires_at = now() - interval '1 second' "
                      "WHERE tenant_id = %s AND carrier_message_id = %s",
@@ -1040,6 +1144,57 @@ class SmsInbound486LivePg18Test(unittest.TestCase):
         self.assertEqual(results[1].status_code, 200, results[1].text)
         self.assertEqual(results[0].json(), results[1].json())
         self.assertEqual(self._report_count(T_A, num), 1)
+
+    def test_concurrent_retry_race_across_noncanonical_uuid_formats_creates_one_report(self):
+        """Two concurrent threads presenting different UUID spellings of the
+        same tenant (uppercase hyphenated vs 32-hex) + identical message_id
+        must serialize on the same canonical advisory lock and commit 1 report."""
+        num = "+12015550181"
+        msg_id = "SM-486-live-race-uuid-01"
+        body = "Concurrent carrier retry with mixed UUID spellings."
+        variants = (T_RACE.upper(), T_RACE.replace("-", ""))
+        self.assertNotEqual(variants[0], T_RACE)
+        self.assertNotEqual(variants[1], T_RACE)
+        barrier = threading.Barrier(2)
+        results: list = [None, None]
+        errors: list = []
+        tls = threading.local()
+        real_environ = api.os.environ
+
+        class _ThreadLocalTenantEnv:
+            def __getitem__(self, key):
+                if key == "SPINE_TENANT_ID":
+                    return getattr(tls, "tenant_id", real_environ[key])
+                return real_environ[key]
+
+            def get(self, key, default=None):
+                if key == "SPINE_TENANT_ID":
+                    return getattr(tls, "tenant_id", real_environ.get(key, default))
+                return real_environ.get(key, default)
+
+        def worker(idx: int):
+            try:
+                tls.tenant_id = variants[idx]
+                client = TestClient(api.app, raise_server_exceptions=False)
+                barrier.wait(timeout=10)
+                results[idx] = client.post("/webhooks/sms/inbound", json={
+                    "from_number": num, "body": body, "message_id": msg_id,
+                })
+            except Exception as exc:  # noqa: BLE001
+                errors.append(exc)
+
+        with mock.patch.object(api.os, "environ", _ThreadLocalTenantEnv()):
+            t1 = threading.Thread(target=worker, args=(0,))
+            t2 = threading.Thread(target=worker, args=(1,))
+            t1.start()
+            t2.start()
+            t1.join(timeout=30)
+            t2.join(timeout=30)
+        self.assertEqual(errors, [])
+        self.assertEqual(results[0].status_code, 200, results[0].text)
+        self.assertEqual(results[1].status_code, 200, results[1].text)
+        self.assertEqual(results[0].json(), results[1].json())
+        self.assertEqual(self._report_count(T_RACE, num), 1)
 
     def test_failure_rollback_leaves_no_stale_idempotency_record(self):
         # Case A: submit_report fails mid-transaction -> nothing committed, retry succeeds.

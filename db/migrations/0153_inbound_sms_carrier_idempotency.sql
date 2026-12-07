@@ -21,11 +21,13 @@
 --       - recorded_at and expires_at must be finite with expires_at >
 --         recorded_at (enforced by both CHECK and trigger);
 --       - never re-keyed (tenant_id, carrier_message_id immutable);
---       - while active (OLD.expires_at > pg_catalog.now()), spine_app may
---         not UPDATE the row at all (closing the two-step tamper/delete
---         bypass); non-spine_app owners may only move (recorded_at,
---         expires_at) earlier together while keeping expires_at > recorded_at
---         and outcome columns immutable (the 0142/0151 test-expiry pattern);
+--       - while active (OLD.expires_at > pg_catalog.now()), any non-superuser
+--         role (including spine_app and inherited NOSUPERUSER login roles)
+--         may not UPDATE the row at all (closing the two-step tamper/delete
+--         bypass); superuser table-owner test fixtures may only move
+--         (recorded_at, expires_at) earlier together while keeping
+--         expires_at > recorded_at and outcome columns immutable (the
+--         0142/0151 test-expiry pattern);
 --       - once expired (OLD.expires_at <= pg_catalog.now()), renewal with a
 --         fresh outcome and finite future expiry is permitted;
 --       - never deleted while active and never truncated.
@@ -48,6 +50,7 @@ CREATE TABLE spine.sms_inbound_deliveries (
     CONSTRAINT sms_inbound_deliveries_message_id_shape CHECK (
         pg_catalog.char_length(carrier_message_id) >= 1
         AND pg_catalog.char_length(carrier_message_id) <= 256
+        AND spine.is_visible_text(carrier_message_id)
         AND carrier_message_id !~ '[[:space:][:cntrl:]]'),
     CONSTRAINT sms_inbound_deliveries_disposition_is_known CHECK (
         disposition IN ('admitted', 'queued', 'consent', 'help')),
@@ -118,11 +121,14 @@ BEGIN
                       'timestamps with expiry after record (issue #486)';
     END IF;
     IF OLD.expires_at > pg_catalog.now() THEN
-        IF CURRENT_USER = 'spine_app' THEN
+        IF NOT COALESCE(
+            (SELECT rolsuper FROM pg_catalog.pg_roles
+             WHERE rolname = CURRENT_USER),
+            false) THEN
             RAISE EXCEPTION USING ERRCODE = 'check_violation',
-                MESSAGE = 'spine_app may not update an active inbound SMS '
-                          'delivery record within its retention window '
-                          '(issue #486)';
+                MESSAGE = 'a non-superuser role may not update an active '
+                          'inbound SMS delivery record within its retention '
+                          'window (issue #486)';
         END IF;
         IF NEW.reply IS DISTINCT FROM OLD.reply
            OR NEW.disposition IS DISTINCT FROM OLD.disposition
