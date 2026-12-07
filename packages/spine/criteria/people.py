@@ -321,6 +321,7 @@ def parse_relation_law(definition: str) -> tuple[str, ...]:
             "silent zero. Teach it the new shape deliberately")
     items = [i.strip() for i in shape.group("items").split(",")]
     classes = []
+    seen: dict[str, str] = {}
     for item in items:
         one = re.fullmatch(r"'([^']*)'::text", item)
         if one is None:
@@ -328,7 +329,20 @@ def parse_relation_law(definition: str) -> tuple[str, ...]:
                 f"a member of the relation law is not a plain literal: "
                 f"{item!r}. Dropping it would make `coverage_gap` silent "
                 "about that class")
-        classes.append(one.group(1))
+        token = one.group(1)
+        if not has_visible_character(token) or any(ch.isspace() for ch in token):
+            raise ValueError(
+                f"a member of the relation law is empty or contains "
+                f"whitespace: {item!r}. Accepting a blank class token would "
+                "corrupt `coverage_gap`")
+        key = token.casefold()
+        if key in seen:
+            raise ValueError(
+                f"the relation law repeats class {token!r} "
+                f"(conflicts with {seen[key]!r}): duplicate relation tokens "
+                "would duplicate `coverage_gap` entries")
+        seen[key] = token
+        classes.append(token)
     if not classes:
         raise ValueError("the relation law ratifies no class at all")
     return tuple(sorted(classes))
@@ -432,16 +446,29 @@ def resolve_people(cur, *, tenant_id: str, card_id: str, expansion,
         skewed = {r[0].lower() for r in cur.fetchall()}
         case_skew = tuple(e for e in missing if e.lower() in skewed)
 
-    # §5.5's coverage gap: a ratified class whose mirror is unpopulated
-    # can never compute as a silent zero.
+    # §5.5's coverage gap: a ratified class whose mirror has no live,
+    # in-window rows can never compute as a silent zero. Applying the
+    # same half-open validity [valid_from, valid_to) × closed window
+    # [window_start, window_end] predicate used for recipients ensures
+    # expired prior-term or pre-loaded future-term rows cannot disguise
+    # missing current-term coverage, and scopes `mirroring_began` to
+    # live in-window rows of ratified classes.
     classes = _relation_classes(cur)
     cur.execute(
-        "SELECT DISTINCT relation FROM spine.memberships "
-        "WHERE tenant_id = %s AND superseded_at IS NULL", (tenant_id,))
-    populated = {r[0] for r in cur.fetchall()}
-    cur.execute("SELECT min(mirrored_at) FROM spine.memberships "
-                "WHERE tenant_id = %s", (tenant_id,))
-    mirroring_began = cur.fetchone()[0]
+        "SELECT relation, min(mirrored_at) FROM spine.memberships "
+        "WHERE tenant_id = %s "
+        "  AND superseded_at IS NULL "
+        "  AND relation = ANY(%s) "
+        "  AND valid_from <= %s "
+        "  AND (valid_to IS NULL OR valid_to > %s) "
+        "GROUP BY relation "
+        "ORDER BY relation",
+        (tenant_id, list(classes), window_end, window_start))
+    class_mirror_start = {rel: since for rel, since in cur.fetchall()}
+    populated = set(class_mirror_start)
+    mirroring_began = min(
+        (since for since in class_mirror_start.values() if since is not None),
+        default=None)
     return Audience(
         recipients=tuple(recipients),
         coverage_gap=tuple((c, mirroring_began) for c in classes
