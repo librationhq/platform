@@ -1198,6 +1198,7 @@ class NotifySendSyntheticToctouLivePG(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
+        cls.live_now = datetime.now(timezone.utc)
         cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
         cls.addClassCleanup(cls.conn.close)
         with cls.conn.cursor() as cur:
@@ -1283,18 +1284,18 @@ class NotifySendSyntheticToctouLivePG(unittest.TestCase):
                     "INSERT INTO spine.memberships (tenant_id, member_ref, entity_ref, "
                     "relation, valid_from, source, as_of, mirrored_at) "
                     "VALUES (%s, %s, %s, 'residence', %s, 'sis.housing', %s, %s)",
-                    (T, ref, space, FIXED_NOW - timedelta(days=30),
-                     FIXED_NOW - timedelta(hours=1), FIXED_NOW),
+                    (T, ref, space, self.live_now - timedelta(days=30),
+                     self.live_now - timedelta(hours=1), self.live_now),
                 )
                 cur.execute(
                     "INSERT INTO spine.member_contacts (tenant_id, member_ref, channel, "
                     "endpoint, source, as_of, mirrored_at) "
                     "VALUES (%s, %s, 'sms', %s, 'sis.contacts', %s, %s)",
-                    (T, ref, phone, FIXED_NOW - timedelta(hours=1), FIXED_NOW),
+                    (T, ref, phone, self.live_now - timedelta(hours=1), self.live_now),
                 )
         drafted = assess_and_draft(
             self.conn, tenant_id=T, card_id=card, entities=[space],
-            owner_ref="ops-lead", now=FIXED_NOW,
+            owner_ref="ops-lead", now=self.live_now,
         )
         notice = drafted["notice_id"]
         record_approval(
@@ -1330,7 +1331,7 @@ class NotifySendSyntheticToctouLivePG(unittest.TestCase):
                 try:
                     result["value"] = run_send(
                         app_conn, tenant_id=T, outbox_id=outbox, claimant="w-2299-mint",
-                        adapter=wire, send_clock=FIXED_NOW,
+                        adapter=wire, send_clock=self.live_now,
                     )
                 except BaseException as exc:  # noqa: BLE001
                     result["error"] = exc
@@ -1400,7 +1401,7 @@ class NotifySendSyntheticToctouLivePG(unittest.TestCase):
                 try:
                     result["value"] = run_send(
                         app_conn, tenant_id=T, outbox_id=outbox, claimant="w-2299-fan",
-                        adapter=wire, send_clock=FIXED_NOW,
+                        adapter=wire, send_clock=self.live_now,
                     )
                 except BaseException as exc:  # noqa: BLE001
                     result["error"] = exc
@@ -1446,7 +1447,7 @@ class NotifySendSyntheticToctouLivePG(unittest.TestCase):
                 "INSERT INTO spine.delivery_projections "
                 "(tenant_id, notice_id, recipient_ref, channel, endpoint, state, created_at, updated_at) "
                 "VALUES (%s, %s, %s, 'sms', %s, 'queued', %s, %s)",
-                (T, notice, refs[0], phones[0], FIXED_NOW, FIXED_NOW),
+                (T, notice, refs[0], phones[0], self.live_now, self.live_now),
             )
         app_conn = self._app_conn()
         cutover = psycopg.connect(db_util.DSN, autocommit=False)
@@ -1461,7 +1462,7 @@ class NotifySendSyntheticToctouLivePG(unittest.TestCase):
                 try:
                     result["value"] = resume_send(
                         app_conn, tenant_id=T, notice_id=notice, adapter=wire,
-                        send_clock=FIXED_NOW,
+                        send_clock=self.live_now,
                     )
                 except BaseException as exc:  # noqa: BLE001
                     result["error"] = exc
@@ -1511,8 +1512,8 @@ class NotifySendSyntheticToctouLivePG(unittest.TestCase):
                 "(tenant_id, notice_id, recipient_ref, channel, endpoint, state, "
                 "deferred_until, created_at, updated_at) "
                 "VALUES (%s, %s, %s, 'sms', %s, 'queued', %s, %s, %s)",
-                (T, notice, refs[0], phones[0], FIXED_NOW - timedelta(minutes=5),
-                 FIXED_NOW - timedelta(hours=1), FIXED_NOW - timedelta(hours=1)),
+                (T, notice, refs[0], phones[0], self.live_now - timedelta(minutes=5),
+                 self.live_now - timedelta(hours=1), self.live_now - timedelta(hours=1)),
             )
         app_conn = self._app_conn()
         cutover = psycopg.connect(db_util.DSN, autocommit=False)
@@ -1526,7 +1527,7 @@ class NotifySendSyntheticToctouLivePG(unittest.TestCase):
             def worker_run():
                 try:
                     result["value"] = release_deferred(
-                        app_conn, tenant_id=T, adapter=wire, send_clock=FIXED_NOW,
+                        app_conn, tenant_id=T, adapter=wire, send_clock=self.live_now,
                     )
                 except BaseException as exc:  # noqa: BLE001
                     result["error"] = exc
@@ -1571,7 +1572,7 @@ class NotifySendSyntheticToctouLivePG(unittest.TestCase):
                 "INSERT INTO spine.delivery_projections "
                 "(tenant_id, notice_id, recipient_ref, channel, endpoint, state, created_at, updated_at) "
                 "VALUES (%s, %s, %s, 'sms', %s, 'queued', %s, %s)",
-                (T, notice, refs[0], phones[0], FIXED_NOW, FIXED_NOW),
+                (T, notice, refs[0], phones[0], self.live_now, self.live_now),
             )
         holder = psycopg.connect(db_util.DSN, autocommit=False)
         app_conn = self._app_conn()
@@ -1590,7 +1591,7 @@ class NotifySendSyntheticToctouLivePG(unittest.TestCase):
                 try:
                     result["value"] = resume_send(
                         app_conn, tenant_id=T, notice_id=notice, adapter=wire,
-                        send_clock=FIXED_NOW,
+                        send_clock=self.live_now,
                     )
                 except BaseException as exc:  # noqa: BLE001
                     result["error"] = exc
@@ -1626,7 +1627,7 @@ class NotifySendSyntheticToctouLivePG(unittest.TestCase):
             syn_wire = _FictionalTwoPhaseAdapter()
             out_syn = run_send(
                 app_conn, tenant_id=T, outbox_id=ob1, claimant="w-2299-ctrl-syn",
-                adapter=syn_wire, send_clock=FIXED_NOW,
+                adapter=syn_wire, send_clock=self.live_now,
             )
             self.assertEqual(out_syn["accepted"], 1, out_syn)
             self.assertEqual([ep for ep, _ in syn_wire.sent], [p1[0]])
@@ -1643,7 +1644,7 @@ class NotifySendSyntheticToctouLivePG(unittest.TestCase):
             live_wire = _RealOnePhaseAdapter()
             out_live = run_send(
                 app_conn, tenant_id=T, outbox_id=ob2, claimant="w-2299-ctrl-live",
-                adapter=live_wire, send_clock=FIXED_NOW,
+                adapter=live_wire, send_clock=self.live_now,
             )
             self.assertEqual(out_live["accepted"], 1, out_live)
             self.assertEqual([ep for ep, _ in live_wire.sent], [p2[0]])
@@ -1701,7 +1702,7 @@ class NotifySendSyntheticToctouLivePG(unittest.TestCase):
             live_wire = _RealOnePhaseAdapter()
             out_live = run_send(
                 app_conn, tenant_id=T, outbox_id=outbox, claimant="w-2299-proc-live",
-                adapter=live_wire, send_clock=FIXED_NOW,
+                adapter=live_wire, send_clock=self.live_now,
             )
             self.assertEqual(out_live["accepted"], 1, out_live)
             self.assertEqual([ep for ep, _ in live_wire.sent], [phones[0]])
@@ -1728,7 +1729,7 @@ class NotifySendSyntheticToctouLivePG(unittest.TestCase):
                     sfx, people=1, phone_base=phone_base,
                 )
                 # Ensure each subtest's own row sorts first by `d.updated_at`.
-                old_ts = FIXED_NOW - RECONCILIATION_WINDOW - timedelta(minutes=2 + idx)
+                old_ts = self.live_now - RECONCILIATION_WINDOW - timedelta(minutes=2 + idx)
                 with self.conn.cursor() as cur:
                     cur.execute(
                         "UPDATE spine.notices SET state = 'dispatching', "
@@ -1760,7 +1761,7 @@ class NotifySendSyntheticToctouLivePG(unittest.TestCase):
                     def run_reconcile():
                         try:
                             result["value"] = reconcile_ambiguous(
-                                app_conn, tenant_id=T, adapter=adapter, now=FIXED_NOW,
+                                app_conn, tenant_id=T, adapter=adapter, now=self.live_now,
                             )
                         except BaseException as exc:  # noqa: BLE001
                             result["error"] = exc
@@ -1813,8 +1814,8 @@ class NotifySendSyntheticToctouLivePG(unittest.TestCase):
                 "(tenant_id, notice_id, recipient_ref, channel, endpoint, state, "
                 "deferred_until, created_at, updated_at) "
                 "VALUES (%s, %s, %s, 'sms', %s, 'queued', %s, %s, %s)",
-                (T, notice, refs[0], phones[0], FIXED_NOW - timedelta(minutes=5),
-                 FIXED_NOW - timedelta(hours=1), FIXED_NOW - timedelta(hours=1)),
+                (T, notice, refs[0], phones[0], self.live_now - timedelta(minutes=5),
+                 self.live_now - timedelta(hours=1), self.live_now - timedelta(hours=1)),
             )
             cur.execute("UPDATE spine.tenant_send_freeze SET frozen = true, "
                         "reason = 'test-2299' WHERE tenant_id = %s AND NOT frozen", (T,))
@@ -1835,7 +1836,7 @@ class NotifySendSyntheticToctouLivePG(unittest.TestCase):
             def run_rel():
                 try:
                     result["value"] = release_deferred(
-                        app_conn, tenant_id=T, adapter=wire, send_clock=FIXED_NOW,
+                        app_conn, tenant_id=T, adapter=wire, send_clock=self.live_now,
                     )
                 except BaseException as exc:  # noqa: BLE001
                     result["error"] = exc
@@ -1888,7 +1889,7 @@ class NotifySendSyntheticToctouLivePG(unittest.TestCase):
                 try:
                     result["value"] = worker_mod._dispatch(
                         app_conn, tenant_id=T, adapter=wire, claimant="w-2299-disp",
-                        send_clock=FIXED_NOW,
+                        send_clock=self.live_now,
                     )
                 except BaseException as exc:  # noqa: BLE001
                     result["error"] = exc
