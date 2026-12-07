@@ -1404,6 +1404,8 @@ def sweep_retention(
     spoliation, and mutual sibling pause deadlocks.
     """
     tid = _canonical_uuid(tenant_id, "tenant_id")
+    raw_tid = tenant_id.strip() if isinstance(tenant_id, str) else str(tenant_id)
+    lock_tids = tuple(dict.fromkeys((tid, tid.upper(), raw_tid)))
     at = _require_aware_utc(now, "now")
     _assert_sweep_connection_contract(conn)
 
@@ -1456,9 +1458,11 @@ def sweep_retention(
 
                     # 0. Canonical non-blocking lock acquisition (W1, W2, F1):
                     #    (a) tenant legal-hold shared lock (pairs with place_legal_hold EXCL)
-                    #    (b) tenant appeal shared lock (pairs with appeal.open_appeal EXCL)
-                    #    (c) tenant member_web shared lock (pairs with appeal.submit_appeal /
-                    #        damper overflow queue EXCL)
+                    #    (b) tenant appeal shared lock across canonical lowercase,
+                    #        uppercase, and caller raw UUID spellings (pairs with
+                    #        appeal.open_appeal EXCL on raw tenant_id — #854 R3-1)
+                    #    (c) tenant member_web shared lock across the same spellings
+                    #        (pairs with appeal.submit_appeal / damper EXCL — #854 R3-1)
                     #    (d) slice exclusive lock (pairs with understand.runs.record_step &
                     #        envelope.shred_envelope EXCL)
                     #    (e) spine.cards FOR SHARE SKIP LOCKED (pairs with open_appeal /
@@ -1472,21 +1476,31 @@ def sweep_retention(
                         skipped_locked += 1
                         continue
 
-                    cur.execute(
-                        "SELECT pg_try_advisory_xact_lock_shared(hashtext(%s))",
-                        (f"{tid}:appeal",),
-                    )
-                    ap_row = cur.fetchone()
-                    if not (ap_row and ap_row[0]):
+                    appeal_locked = True
+                    for lock_tid in lock_tids:
+                        cur.execute(
+                            "SELECT pg_try_advisory_xact_lock_shared(hashtext(%s))",
+                            (f"{lock_tid}:appeal",),
+                        )
+                        ap_row = cur.fetchone()
+                        if not (ap_row and ap_row[0]):
+                            appeal_locked = False
+                            break
+                    if not appeal_locked:
                         skipped_locked += 1
                         continue
 
-                    cur.execute(
-                        "SELECT pg_try_advisory_xact_lock_shared(hashtext(%s))",
-                        (f"{tid}:member_web",),
-                    )
-                    web_row = cur.fetchone()
-                    if not (web_row and web_row[0]):
+                    member_web_locked = True
+                    for lock_tid in lock_tids:
+                        cur.execute(
+                            "SELECT pg_try_advisory_xact_lock_shared(hashtext(%s))",
+                            (f"{lock_tid}:member_web",),
+                        )
+                        web_row = cur.fetchone()
+                        if not (web_row and web_row[0]):
+                            member_web_locked = False
+                            break
+                    if not member_web_locked:
                         skipped_locked += 1
                         continue
 

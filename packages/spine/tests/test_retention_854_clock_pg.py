@@ -47,8 +47,10 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine import appeal, retention, worker  # noqa: E402
+from packages.spine.api import receipt_door  # noqa: E402
 from packages.spine.console.ledger import read_ledger  # noqa: E402
 from packages.spine.console.queue import read_evidence, read_queue  # noqa: E402
+from packages.spine.intake import damper  # noqa: E402
 from packages.spine.intake.damper import submit_report  # noqa: E402
 from packages.spine.intake.intake import intake_report  # noqa: E402
 from packages.spine.notify import compose, correction  # noqa: E402
@@ -2053,7 +2055,7 @@ class Retention854LivePgWitness(unittest.TestCase):
             [(r_ext_recv + timedelta(seconds=60),)],
         )
 
-        # --- PG-F4A: open_appeal serializes cleanly with sweep_retention ---
+        # --- PG-F4A: open_appeal (uppercase hex tenant_id) serializes cleanly with sweep_retention ---
         r_f4a = intake_report(
             conn_actor,
             tenant_id=t11,
@@ -2068,7 +2070,7 @@ class Retention854LivePgWitness(unittest.TestCase):
         with conn_actor.transaction():
             appeal.open_appeal(
                 conn_actor,
-                tenant_id=t11,
+                tenant_id=t11.upper(),
                 by=None,
                 words="Routine calm question contesting this report.",
                 report_id=r_f4a["report_id"],
@@ -2586,6 +2588,209 @@ class Retention854LivePgWitness(unittest.TestCase):
         ht.join(timeout=10)
         self.assertIsInstance(hold_outcome.get("error"), ValueError)
         self.assertIn("already shredded", str(hold_outcome["error"]))
+
+    def test_pg_r3_1_uppercase_and_mixed_case_appeal_and_member_web_lock_parity(self):
+        """[P0 R3-1] Live PG18 (`spine_app` + `FORCE RLS`) witnesses for consistent
+        uppercase and mixed-case `SPINE_TENANT_ID` advisory-lock parity on both
+        `{tenant_id}:member_web` (`appeal.submit_appeal`) and `{tenant_id}:appeal`
+        (`appeal.open_appeal`)."""
+        due = T0 + timedelta(minutes=10)
+        prov_at_30s = {
+            "source": "member_web",
+            "chain": "direct",
+            "time": (T0 + timedelta(seconds=30)).isoformat(),
+        }
+
+        # --- PG-R3-5a: consistent uppercase SPINE_TENANT_ID + appeal.submit_appeal queued emergency ---
+        t_upper_a = "B2C3D4E5-F6A7-4000-8000-00000000A866"
+        self._seed_campus(t_upper_a.lower(), "retention-854-r3-5a", "r3a-shield")
+        c_actor_a = self._app_conn(t_upper_a)
+        c_worker_a = self._app_conn(t_upper_a)
+        retention.establish_retention_policy(
+            c_actor_a,
+            tenant_id=t_upper_a,
+            policy_ref="r3-5a-60s",
+            retention_seconds=60,
+            established_by="r3a-shield",
+            now=T0,
+        )
+        rep_5a = intake_report(
+            c_actor_a,
+            tenant_id=t_upper_a,
+            source_channel="member_web",
+            reporter_ref="member-r3-5a@example.edu",
+            verification_tier="authenticated_member",
+            content_text="R3-5a uppercase tenant report contested by queued emergency alarm.",
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=T0,
+        )
+        tok_5a = receipt_door.token(t_upper_a, rep_5a["report_id"])
+        with mock.patch.dict(damper.ADMISSION, {"unverified_per_window": 0}):
+            with c_actor_a.transaction():
+                out_5a = appeal.submit_appeal(
+                    c_actor_a,
+                    tenant_id=t_upper_a,
+                    by=None,
+                    words="There is smoke in the stairwell and someone is trapped.",
+                    provenance=prov_at_30s,
+                    receipt=tok_5a,
+                )
+                self.assertEqual(out_5a, {"disposition": "queued"})
+                res_5a = retention.sweep_retention(c_worker_a, tenant_id=t_upper_a, now=due)
+                self.assertEqual(res_5a.get("shredded", 0), 0)
+                self.assertEqual(res_5a.get("skipped_locked"), 1)
+        self.assertFalse(self._queue_row(t_upper_a, rep_5a["card_id"]).content_shredded)
+        self.assertEqual(
+            self._q(
+                c_worker_a,
+                "SELECT content_text FROM spine.reports "
+                "WHERE tenant_id = %s AND report_id = %s::uuid",
+                t_upper_a,
+                rep_5a["report_id"],
+            ),
+            [("R3-5a uppercase tenant report contested by queued emergency alarm.",)],
+        )
+        res_5a_post = retention.sweep_retention(c_worker_a, tenant_id=t_upper_a, now=due)
+        self.assertEqual(res_5a_post.get("shredded", 0), 0)
+        self.assertEqual(res_5a_post.get("held"), 1)
+        self.assertIn("waiting_alarm", res_5a_post["held_details"][0]["reasons"])
+
+        # --- PG-R3-5b: consistent uppercase SPINE_TENANT_ID + appeal.open_appeal calm contest ---
+        t_upper_b = "C3D4E5F6-A7B8-4000-8000-00000000B867"
+        self._seed_campus(t_upper_b.lower(), "retention-854-r3-5b", "r3b-shield")
+        c_actor_b = self._app_conn(t_upper_b)
+        c_worker_b = self._app_conn(t_upper_b)
+        retention.establish_retention_policy(
+            c_actor_b,
+            tenant_id=t_upper_b,
+            policy_ref="r3-5b-60s",
+            retention_seconds=60,
+            established_by="r3b-shield",
+            now=T0,
+        )
+        rep_5b = intake_report(
+            c_actor_b,
+            tenant_id=t_upper_b,
+            source_channel="member_web",
+            reporter_ref="member-r3-5b@example.edu",
+            verification_tier="authenticated_member",
+            content_text="R3-5b uppercase tenant report contested via open_appeal.",
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=T0,
+        )
+        with c_actor_b.transaction():
+            appeal.open_appeal(
+                c_actor_b,
+                tenant_id=t_upper_b,
+                by=None,
+                words="Routine calm question contesting this uppercase tenant report.",
+                report_id=rep_5b["report_id"],
+                provenance=prov_at_30s,
+            )
+            res_5b = retention.sweep_retention(c_worker_b, tenant_id=t_upper_b, now=due)
+            self.assertEqual(res_5b.get("shredded", 0), 0)
+            self.assertEqual(res_5b.get("skipped_locked"), 1)
+        self.assertFalse(self._queue_row(t_upper_b, rep_5b["card_id"]).content_shredded)
+        self.assertEqual(
+            self._q(
+                c_worker_b,
+                "SELECT content_text FROM spine.reports "
+                "WHERE tenant_id = %s AND report_id = %s::uuid",
+                t_upper_b,
+                rep_5b["report_id"],
+            ),
+            [("R3-5b uppercase tenant report contested via open_appeal.",)],
+        )
+
+        # --- Mixed-case witness: consistent mixed-case SPINE_TENANT_ID on BOTH :appeal & :member_web ---
+        t_mixed_ap = "D4e5F6a7-B8c9-4000-8000-00000000c868"
+        self._seed_campus(t_mixed_ap.lower(), "retention-854-r3-mix-ap", "r3ma-shield")
+        c_actor_ma = self._app_conn(t_mixed_ap)
+        c_worker_ma = self._app_conn(t_mixed_ap)
+        retention.establish_retention_policy(
+            c_actor_ma,
+            tenant_id=t_mixed_ap,
+            policy_ref="r3-mix-ap-60s",
+            retention_seconds=60,
+            established_by="r3ma-shield",
+            now=T0,
+        )
+        rep_ma = intake_report(
+            c_actor_ma,
+            tenant_id=t_mixed_ap,
+            source_channel="member_web",
+            reporter_ref="member-r3-mix-ap@example.edu",
+            verification_tier="authenticated_member",
+            content_text="R3 mixed-case report contested via open_appeal.",
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=T0,
+        )
+        with c_actor_ma.transaction():
+            appeal.open_appeal(
+                c_actor_ma,
+                tenant_id=t_mixed_ap,
+                by=None,
+                words="Routine calm question contesting this mixed-case report.",
+                report_id=rep_ma["report_id"],
+                provenance=prov_at_30s,
+            )
+            res_ma = retention.sweep_retention(c_worker_ma, tenant_id=t_mixed_ap, now=due)
+            self.assertEqual(res_ma.get("shredded", 0), 0)
+            self.assertEqual(res_ma.get("skipped_locked"), 1)
+        self.assertFalse(self._queue_row(t_mixed_ap, rep_ma["card_id"]).content_shredded)
+
+        t_mixed_web = "E5f6A7b8-C9d0-4000-8000-00000000d869"
+        self._seed_campus(t_mixed_web.lower(), "retention-854-r3-mix-web", "r3mw-shield")
+        c_actor_mw = self._app_conn(t_mixed_web)
+        c_worker_mw = self._app_conn(t_mixed_web)
+        retention.establish_retention_policy(
+            c_actor_mw,
+            tenant_id=t_mixed_web,
+            policy_ref="r3-mix-web-60s",
+            retention_seconds=60,
+            established_by="r3mw-shield",
+            now=T0,
+        )
+        rep_mw = intake_report(
+            c_actor_mw,
+            tenant_id=t_mixed_web,
+            source_channel="member_web",
+            reporter_ref="member-r3-mix-web@example.edu",
+            verification_tier="authenticated_member",
+            content_text="R3 mixed-case report contested by queued emergency alarm.",
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=T0,
+        )
+        tok_mw = receipt_door.token(t_mixed_web, rep_mw["report_id"])
+        with mock.patch.dict(damper.ADMISSION, {"unverified_per_window": 0}):
+            with c_actor_mw.transaction():
+                out_mw = appeal.submit_appeal(
+                    c_actor_mw,
+                    tenant_id=t_mixed_web,
+                    by=None,
+                    words="There is smoke in the stairwell and someone is trapped.",
+                    provenance=prov_at_30s,
+                    receipt=tok_mw,
+                )
+                self.assertEqual(out_mw, {"disposition": "queued"})
+                res_mw = retention.sweep_retention(c_worker_mw, tenant_id=t_mixed_web, now=due)
+                self.assertEqual(res_mw.get("shredded", 0), 0)
+                self.assertEqual(res_mw.get("skipped_locked"), 1)
+        self.assertFalse(self._queue_row(t_mixed_web, rep_mw["card_id"]).content_shredded)
+        self.assertEqual(
+            self._q(
+                c_worker_mw,
+                "SELECT content_text FROM spine.reports "
+                "WHERE tenant_id = %s AND report_id = %s::uuid",
+                t_mixed_web,
+                rep_mw["report_id"],
+            ),
+            [("R3 mixed-case report contested by queued emergency alarm.",)],
+        )
 
 
 if __name__ == "__main__":

@@ -2304,6 +2304,142 @@ class RetentionExecutionContractTest(unittest.TestCase):
             )
             self.assertLess(adv_locks[1][0], card_share_idx)
 
+    def test_r3_1_sweep_probes_all_tenant_case_variants_for_appeal_and_member_web_locks(self):
+        """[P0 R3-1] sweep_retention probes pg_try_advisory_xact_lock_shared for all
+        deterministic tenant-id case variants (tid, tid.upper(), raw_tid) on both
+        :appeal and :member_web, and skips the slice if ANY variant is held."""
+        due_t = FIXED_T0 + timedelta(days=1)
+        t_lower = "a1b2c3d4-e5f6-4000-8000-000000000854"
+        t_upper = t_lower.upper()
+        t_mixed = "A1b2C3d4-E5f6-4000-8000-000000000854"
+
+        # (a) Canonicalization parity for legal_hold & slice locks across all casings
+        for variant in (t_lower, t_upper, t_mixed, f"  {t_upper}  "):
+            self.assertEqual(
+                retention._legal_hold_lock_key(variant),
+                f"retention:legal_hold:{t_lower}",
+            )
+            self.assertEqual(
+                envelope._slice_lock_key(variant, CARD_1.upper()),
+                f"slice:{t_lower}:{CARD_1}",
+            )
+
+        def _slice_handlers(tenant_ctx: str, blocked_key: str | None = None):
+            handlers = [
+                (lambda sql, _p: "SHOW transaction_isolation" in sql, [("read committed",)]),
+                (lambda sql, _p: "spine.current_tenant()" in sql, [(tenant_ctx,)]),
+                (
+                    lambda sql, p, bk=blocked_key: (
+                        "pg_try_advisory_xact_lock_shared" in sql
+                        and bk is not None
+                        and p == (bk,)
+                    ),
+                    [(False,)],
+                ),
+                (lambda sql, _p: "pg_try_advisory_xact_lock" in sql, [(True,)]),
+                (
+                    lambda sql, _p: "FROM spine.cards" in sql and "FOR SHARE SKIP LOCKED" in sql,
+                    [("received", "none")],
+                ),
+                (lambda sql, _p: "SELECT dek_id FROM spine.dek_registry" in sql, [(DEK_1,)]),
+                (lambda sql, _p: "FROM spine.retention_policies" in sql, []),
+                (
+                    lambda sql, _p: "SELECT DISTINCT r.card_id" in sql,
+                    [(CARD_1, "member-r3@example.edu")],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.dek_registry" in sql and "FOR UPDATE SKIP LOCKED" in sql,
+                    [(DEK_1, "report_content", None)],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.reports r JOIN spine.cards" in sql,
+                    [(REP_1, "R3-1 report words.", "received", "none")],
+                ),
+                (
+                    lambda sql, _p: "SELECT clock_id FROM spine.retention_clocks" in sql,
+                    [(CLK_1,)],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.retention_clocks" in sql and "FOR UPDATE SKIP LOCKED" in sql,
+                    [(CLK_1, f"report:{REP_1}", "report_content", "pol-7d", FIXED_T0, "running")],
+                ),
+                (lambda sql, _p: "FROM spine.retention_pauses" in sql, []),
+                (lambda sql, _p: "FROM spine.legal_holds" in sql, []),
+                (lambda sql, _p: "FROM spine.appeals" in sql, []),
+                (lambda sql, _p: "FROM spine.intake_overflow" in sql, [(False,)]),
+            ]
+            return handlers
+
+        # (b) Mixed-case caller probes all 3 ordered variants for :appeal and :member_web
+        conn_mixed = _ScriptedConn(_slice_handlers(t_mixed))
+        with patch("packages.spine.retention.shred_envelope") as m_shred:
+            res_mixed = retention.sweep_retention(conn_mixed, tenant_id=t_mixed, now=due_t)
+        self.assertEqual(res_mixed.get("shredded"), 1)
+        m_shred.assert_called_once()
+        shared_keys_mixed = [
+            p[0]
+            for s, p in conn_mixed.executed
+            if "pg_try_advisory_xact_lock_shared" in s and p
+        ]
+        self.assertEqual(
+            shared_keys_mixed,
+            [
+                f"retention:legal_hold:{t_lower}",
+                f"{t_lower}:appeal",
+                f"{t_upper}:appeal",
+                f"{t_mixed}:appeal",
+                f"{t_lower}:member_web",
+                f"{t_upper}:member_web",
+                f"{t_mixed}:member_web",
+            ],
+        )
+
+        # (c) Uppercase caller deduplicates lock_tids to (t_lower, t_upper)
+        conn_upper = _ScriptedConn(_slice_handlers(t_upper))
+        with patch("packages.spine.retention.shred_envelope") as m_shred:
+            res_upper = retention.sweep_retention(conn_upper, tenant_id=t_upper, now=due_t)
+        self.assertEqual(res_upper.get("shredded"), 1)
+        m_shred.assert_called_once()
+        shared_keys_upper = [
+            p[0]
+            for s, p in conn_upper.executed
+            if "pg_try_advisory_xact_lock_shared" in s and p
+        ]
+        self.assertEqual(
+            shared_keys_upper,
+            [
+                f"retention:legal_hold:{t_lower}",
+                f"{t_lower}:appeal",
+                f"{t_upper}:appeal",
+                f"{t_lower}:member_web",
+                f"{t_upper}:member_web",
+            ],
+        )
+
+        # (d) Contention on ANY variant (lowercase, uppercase, or mixed-case) on
+        #     EITHER :appeal OR :member_web MUST skip the slice (zero spoliation)
+        for caller_tid in (t_lower, t_upper, t_mixed):
+            expected_variants = tuple(dict.fromkeys((t_lower, t_upper, caller_tid)))
+            for suffix in (":appeal", ":member_web"):
+                for held_tid in expected_variants:
+                    blocked_key = f"{held_tid}{suffix}"
+                    conn_blk = _ScriptedConn(_slice_handlers(caller_tid, blocked_key=blocked_key))
+                    with patch("packages.spine.retention.shred_envelope") as m_shred:
+                        res_blk = retention.sweep_retention(
+                            conn_blk, tenant_id=caller_tid, now=due_t
+                        )
+                    m_shred.assert_not_called()
+                    self.assertEqual(
+                        res_blk.get("shredded", 0),
+                        0,
+                        f"must not shred when {blocked_key!r} is held (caller={caller_tid!r})",
+                    )
+                    self.assertEqual(
+                        res_blk.get("skipped_locked"),
+                        1,
+                        f"must skip locked slice when {blocked_key!r} is held (caller={caller_tid!r})",
+                    )
+
 
 if __name__ == "__main__":
     unittest.main()
