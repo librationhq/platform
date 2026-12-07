@@ -421,8 +421,8 @@ function canOfferSign(n: CardNotice): boolean {
   if (n.harm_correction) return false
   if (n.recipient_count !== null && n.recipient_count <= 0) return false
   if (n.approvable === false) {
-    return n.unapprovable_reason === 'no_sealed_assessment'
-      || n.unapprovable_reason === 'unwordable'
+    return (n.unapprovable_reason === 'no_sealed_assessment' && n.recipient_count === null)
+      || (n.unapprovable_reason === 'unwordable' && n.words.body === null)
   }
   return true
 }

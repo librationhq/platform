@@ -147,6 +147,18 @@ describe('Issue 2369 — SignPanel never arms over the 5 guaranteed-409 states',
     }
   })
 
+  it('does not mount a headless SignPanel on a prior-approval_id unwordable draft with signed body', async () => {
+    const { container, unmount } = await mountCase(baseDraft({
+      approvable: false,
+      unapprovable_reason: 'unwordable',
+      recipient_count: 143,
+      words: { source: 'signed_artifact', body: 'Prior signed body.', refusal: null },
+    }))
+    expect(container.querySelector('.theact:not(.refuseact)')).toBeNull()
+    expect(container.querySelector('.refuseact .signhold')).toBeTruthy()
+    unmount()
+  })
+
   it('arms SignPanel normally on an approvable ordinary draft and pending_approval', async () => {
     for (const state of ['draft', 'pending_approval'] as const) {
       const { container, unmount } = await mountCase(baseDraft({

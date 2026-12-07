@@ -106,9 +106,10 @@ K_THRESHOLD = 5
 #: statement, for the reason `URGENCY_FLOOR` is one: ONE reading, never a copy
 #: to keep true. **The lineage filter is load-bearing** (0086) — dropping it
 #: restores P1-1 from the read side.
-#: `recipient_count` rides along unused by `record_approval` (it re-reads the
-#: whole snapshot through `rendering_artifact`); selecting it here is what lets
-#: the console read the SAME row rather than a second one.
+#: `recipient_count` rides along for the console read and for
+#: `record_approval(..., require_recipients=True)` (direct callers with
+#: `require_recipients=False` tolerate a 1-tuple stub); selecting it here is
+#: what lets the console read the SAME row rather than a second one.
 NEWEST_SNAPSHOT = (
     "SELECT snapshot_id, recipient_count FROM spine.impact_snapshots "
     "WHERE tenant_id = %s AND card_id = %s AND harm_correction = %s "
