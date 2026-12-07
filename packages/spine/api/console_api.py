@@ -3319,6 +3319,11 @@ def console_acknowledge_page(
         # addressed, so a seat this read admits cannot have been taken back.
         if not page_addressed_to(conn, tenant_id=tenant_id,
                                  page_id=str(page_id), seat=operator.handle):
+            if page_implicates_seat(conn, tenant_id=tenant_id,
+                                    page_id=str(page_id),
+                                    seat=operator.handle):
+                raise HTTPException(status_code=404,
+                                    detail=_FLAT_MISS_PAGE) from None
             raise HTTPException(
                 status_code=403,
                 detail=PAGE_NOT_ADDRESSED_TO_THIS_SEAT) from None

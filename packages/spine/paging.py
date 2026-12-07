@@ -163,7 +163,7 @@ def _canonical_operator_ref_sql(expr: str) -> str:
     )
     return (
         "(WITH RECURSIVE u(v, base, depth) AS ("
-        f"SELECT b.val, b.val, 0 FROM (SELECT {base_norm} AS val) b "
+        f"SELECT {base_norm}, {base_norm}, 0 "
         "UNION ALL "
         f"SELECT {unwrap_step}, u.base, u.depth + 1 FROM u "
         f"WHERE u.depth < 16 AND ({unwrap_step}) IS DISTINCT FROM u.v"
@@ -179,6 +179,38 @@ def _canonical_operator_ref_sql(expr: str) -> str:
         "'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' "
         "THEN u.v "
         "ELSE u.base END FROM u ORDER BY u.depth DESC LIMIT 1)"
+    )
+
+
+def _cards_implicate_seat_sql(seat_expr: str, card_ids_sql: str) -> str:
+    """SQL boolean predicate over `%(t)s`: True iff any card in `card_ids_sql`
+    is elevated (`spine.reports.shield_level = 'elevated'`) and names
+    `seat_expr` (matched by canonical handle OR `operator_id` UUID via
+    `_canonical_operator_ref_sql`) in `spine.cards.implicated_refs` (W6-3 /
+    0038, issue #2230). Re-checks `shield_level = 'elevated'` so ordinary cards
+    are never affected."""
+    canon_ref = _canonical_operator_ref_sql("ref_imp.raw_ref")
+    canon_seat = _canonical_operator_ref_sql(
+        f"COALESCE(o_imp.handle, ({seat_expr})::pg_catalog.text)")
+    return (
+        "EXISTS (SELECT 1 FROM spine.cards c_imp "
+        "WHERE c_imp.tenant_id = %(t)s "
+        f"AND c_imp.card_id IN ({card_ids_sql}) "
+        "AND c_imp.implicated_refs IS NOT NULL "
+        "AND EXISTS (SELECT 1 FROM spine.reports e_imp "
+        "  WHERE e_imp.tenant_id = %(t)s "
+        "    AND e_imp.card_id = c_imp.card_id "
+        "    AND e_imp.shield_level = 'elevated') "
+        "AND EXISTS (SELECT 1 "
+        "  FROM pg_catalog.unnest(c_imp.implicated_refs) AS ref_imp(raw_ref) "
+        "  LEFT JOIN spine.operators o_imp "
+        "    ON o_imp.tenant_id = %(t)s "
+        f"   AND o_imp.handle = ({seat_expr})::pg_catalog.text "
+        f"  CROSS JOIN LATERAL (SELECT {canon_ref} AS canon_ref) cr_imp "
+        "  WHERE ref_imp.raw_ref IS NOT NULL "
+        f"    AND (cr_imp.canon_ref = {canon_seat} "
+        "      OR (o_imp.operator_id IS NOT NULL "
+        "          AND cr_imp.canon_ref = o_imp.operator_id::pg_catalog.text))))"
     )
 
 
@@ -200,29 +232,7 @@ def _appeal_implicated_sql(seat_expr: str, appeal_id_expr: str,
             f" UNION SELECT ({card_id_expr})::pg_catalog.uuid AS cid "
             f"WHERE ({card_id_expr}) IS NOT NULL"
         )
-    canon_ref = _canonical_operator_ref_sql("ref_imp.raw_ref")
-    canon_seat = _canonical_operator_ref_sql(
-        f"COALESCE(o_imp.handle, ({seat_expr})::pg_catalog.text)")
-    return (
-        "EXISTS (SELECT 1 FROM spine.cards c_imp "
-        "WHERE c_imp.tenant_id = %(t)s "
-        f"AND c_imp.card_id IN ({card_ids_sql}) "
-        "AND c_imp.implicated_refs IS NOT NULL "
-        "AND EXISTS (SELECT 1 FROM spine.reports e_imp "
-        "  WHERE e_imp.tenant_id = %(t)s "
-        "    AND e_imp.card_id = c_imp.card_id "
-        "    AND e_imp.shield_level = 'elevated') "
-        "AND EXISTS (SELECT 1 "
-        "  FROM pg_catalog.unnest(c_imp.implicated_refs) AS ref_imp(raw_ref) "
-        "  LEFT JOIN spine.operators o_imp "
-        f"   ON o_imp.tenant_id = %(t)s "
-        f"  AND o_imp.handle = ({seat_expr})::pg_catalog.text "
-        f" CROSS JOIN LATERAL (SELECT {canon_ref} AS canon_ref) cr_imp "
-        "  WHERE ref_imp.raw_ref IS NOT NULL "
-        f"   AND (cr_imp.canon_ref = {canon_seat} "
-        "    OR (o_imp.operator_id IS NOT NULL "
-        "        AND cr_imp.canon_ref = o_imp.operator_id::pg_catalog.text))))"
-    )
+    return _cards_implicate_seat_sql(seat_expr, card_ids_sql)
 
 
 def _appeal_seat_eligible_sql(seat_expr: str, appeal_id_expr: str, *,
@@ -791,17 +801,23 @@ def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
 
 def _page_implicates_seat_cur(cur, *, tenant_id: str, page_id: str,
                               seat: str) -> bool:
-    """True iff `page_id` is an unanswered-appeal page (`APPEAL_KIND`) whose
-    appeal card or page card is elevated and W6-3 implicates `seat` (issue
-    #2230, Side-Kick R1 [P0-1]). Caller must have verified
-    `assert_session_tenant(cur, tenant_id)`."""
+    """True iff `page_id`'s card (`p.card_id`, for ANY `subject_kind`) or its
+    appeal's card (`ap.card_id`, when `p.subject_kind = APPEAL_KIND`) is
+    elevated and W6-3 implicates `seat` (issue #2230). Caller must have
+    verified `assert_session_tenant(cur, tenant_id)`."""
+    card_ids_sql = (
+        "SELECT p.card_id AS cid WHERE p.card_id IS NOT NULL "
+        "UNION "
+        "SELECT ap_imp.card_id AS cid FROM spine.appeals ap_imp "
+        "WHERE ap_imp.tenant_id = %(t)s "
+        "  AND p.subject_kind = %(appeal_kind)s "
+        "  AND ap_imp.appeal_id = p.subject_id "
+        "  AND ap_imp.card_id IS NOT NULL"
+    )
     cur.execute(
         "SELECT EXISTS (SELECT 1 FROM spine.pages p "
         "  WHERE p.tenant_id = %(t)s AND p.page_id = %(page_id)s "
-        "    AND p.subject_kind = %(appeal_kind)s "
-        "    AND "
-        + _appeal_implicated_sql("%(seat)s", "p.subject_id",
-                                 card_id_expr="p.card_id") + ")",
+        "    AND " + _cards_implicate_seat_sql("%(seat)s", card_ids_sql) + ")",
         {"t": tenant_id, "page_id": page_id, "seat": seat,
          "appeal_kind": APPEAL_KIND})
     return cur.fetchone()[0] is True
@@ -809,10 +825,11 @@ def _page_implicates_seat_cur(cur, *, tenant_id: str, page_id: str,
 
 def page_implicates_seat(conn, *, tenant_id: str, page_id: str,
                          seat: str) -> bool:
-    """Is `seat` W6-3 implicated on an elevated card for this appeal page?
-    Used by `console_acknowledge_page` to return byte-identical flat 404
+    """Is `seat` W6-3 implicated on an elevated card for this page (any
+    `subject_kind`, plus `ap.card_id` for `APPEAL_KIND`)? Used by
+    `console_acknowledge_page` to return byte-identical flat 404
     (`_FLAT_MISS_PAGE`) rather than 403, closing the W6-3 existence oracle
-    (issue #2230, Side-Kick R1 [P0-1])."""
+    (issue #2230)."""
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         return _page_implicates_seat_cur(
@@ -829,13 +846,17 @@ def _page_addressed_to_cur(cur, *, tenant_id: str, page_id: str,
     and Leg 3 (`page_deliveries` backup slot) — require the seat to satisfy
     `_appeal_seat_eligible_sql` (active campus operator, non-shield,
     non-contested on the appeal, and not W6-3 implicated on an elevated
-    card). There is no `p.contact_ref` exemption, so a contested, shield, or
-    implicated fallback seat written into `spine.pages.contact_ref` can never
-    acknowledge and silence the page."""
+    card). Non-appeal pages also refuse W6-3 implicated seats on elevated
+    cards (`p.card_id`). There is no `p.contact_ref` exemption, so a
+    contested, shield, or implicated fallback seat written into
+    `spine.pages.contact_ref` can never acknowledge and silence the page."""
     from packages.spine.appeal import _NON_CONTESTED_ACTS
 
     not_blocked_appeal_seat = (
-        "(p.subject_kind <> %(appeal_kind)s OR ("
+        "((p.subject_kind <> %(appeal_kind)s AND NOT "
+        + _cards_implicate_seat_sql(
+            "%(seat)s", "SELECT p.card_id AS cid WHERE p.card_id IS NOT NULL")
+        + ") OR ("
         + _appeal_seat_eligible_sql("%(seat)s", "p.subject_id",
                                     card_id_expr="p.card_id") + "))")
 
@@ -933,12 +954,16 @@ def acknowledge_page(conn, *, tenant_id: str, page_id: str,
                     "be already acknowledged, or not exist. Nothing was "
                     "written")
             meta_kind, meta_subject_id, page_card_id, appeal_card_id = meta
+            card_ids = sorted({
+                str(cid) for cid in (
+                    (page_card_id, appeal_card_id)
+                    if meta_kind == APPEAL_KIND
+                    else (page_card_id,)
+                )
+                if cid is not None
+            })
             if meta_kind == APPEAL_KIND:
                 # Canonical lock order: cards (sorted) -> operators -> appeals -> pages
-                card_ids = sorted({
-                    str(cid) for cid in (page_card_id, appeal_card_id)
-                    if cid is not None
-                })
                 if card_ids:
                     cur.execute(
                         "SELECT 1 FROM spine.cards "
@@ -965,6 +990,24 @@ def acknowledge_page(conn, *, tenant_id: str, page_id: str,
                     raise AppealPageSeatIneligibleError(
                         "this seat is not eligible to acknowledge this "
                         "unanswered-appeal page; nothing was written")
+            elif card_ids:
+                # Non-appeal page with a card: enforce W6-3 guard under
+                # canonical lock order cards (sorted) -> operators -> pages.
+                cur.execute(
+                    "SELECT 1 FROM spine.cards "
+                    "WHERE tenant_id = %s AND card_id = ANY(%s::uuid[]) "
+                    "ORDER BY card_id FOR SHARE",
+                    (tenant_id, card_ids))
+                cur.execute(
+                    "SELECT 1 FROM spine.operators "
+                    "WHERE tenant_id = %s AND handle = %s FOR SHARE",
+                    (tenant_id, actor_ref))
+                if _page_implicates_seat_cur(
+                        cur, tenant_id=tenant_id, page_id=page_id,
+                        seat=actor_ref):
+                    raise AppealPageSeatImplicatedError(
+                        "this seat is not eligible to acknowledge this "
+                        "page; nothing was written")
             cur.execute(
                 "UPDATE spine.pages SET acked_at = now(), acked_by = %s "
                 "WHERE tenant_id = %s AND page_id = %s "
