@@ -13,8 +13,8 @@ the mark. The result never says so: a marked step that passes prints FAILED,
 "passed without its issue's change: find out why", because a pass the walk
 did not expect may have another cause (a login that can become the owner
 passes #464's step, and passed #510's before it landed). A step that fails with no owning issue is
-not marked. Three marks cannot
-flip on their issue's landing alone (R4 #486, R5 #619, 4c #635):
+not marked. Two marks cannot
+flip on their issue's landing alone (R4 #486, R5 #619; 4c #635 now walks):
 each says so in its mark and its row, and names what the change that lands
 its issue must update in the step.
 
@@ -529,11 +529,9 @@ STEPS = {
         "step FAILED"),
     "test_87_the_answer_to_her_contest_is_true_of_what_she_contested": (
         "4c", "appeal: the seat the product routed her contest to answers it "
-        "(today's only answers speak of a notice); her page, as served, "
-        "shows an answer, and the answer says nothing about a notice she "
-        "never contested. This step cannot flip on #635's landing alone: "
-        "the change that lands #635 must have it give one of the answers "
-        "#635 defines for a contested handling"),
+        "with a handling answer (handling_stands, #635); her page, as served, "
+        "shows that answer, and the answer says nothing about a notice she "
+        "never contested"),
     "test_88_a_second_contest_is_filed_and_listed": (
         "4b.1", "appeal: the witness contests card B's handling through her "
         "receipt page; every seat the routing order names, and the "
@@ -2373,24 +2371,24 @@ class CompletionWalk(unittest.TestCase):
                      f"a seat with no approval right approved: "
                      f"{signed.status_code}, the notice is {state}")
 
-    @unittest.expectedFailure
     def test_87_the_answer_to_her_contest_is_true_of_what_she_contested(self):
-        """EXPECTED_FAILURE: #635 the answer to a contested handling is true of it; this step cannot flip on #635's landing alone: the change that lands #635 must have this step give one of the answers #635 defines for a contested handling and remove this mark.
-        (Pins today's answer route and today's word `covered`, given by the
-        seat the product routed her contest to; #635 names the answers a
-        seat may give to a contested handling, and its change gives one of
-        them here. Before the promise, her page must show that an answer was
-        given: that is checked loudly, outside the mark.)
-        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
-        EXPECTED_FAILURE_PATH: packages/spine/api/console_api.py
+        """#635: the seat the product routed her contest to answers it with
+        `handling_stands` (card A is closed verified, not reopened), and her
+        page shows that handling answer with nothing about a notice she never
+        contested. ~~EXPECTED_FAILURE~~ kept since #635's landing, so no
+        longer marked.
         """
         receipt, appeal_id, holder = self.need("a_receipt", "a_appeal",
                                                "a_holder")
         answer = self.seat(holder).post(
             f"/api/console/appeals/{appeal_id}/answer",
-            json={"outcome": "covered",
-                  "reason": "the desk reopened the work at the west door"})
+            json={"outcome": "handling_stands",
+                  "reason": "the desk checked the verified fix at the west "
+                            "door and confirmed the handling stood"})
         self.assertEqual(answer.status_code, 200, answer.text)
+        self.assertEqual(answer.json(), {"appeal_id": appeal_id,
+                                         "outcome": "handling_stands",
+                                         "answered_by": holder})
         said = self.page(receipt)
         [contest] = [p for p in said if p.startswith(case.DRAFT_HELD)]
         self.assertIn(case.DRAFT_ANSWERED_LEAD, contest,
@@ -2398,9 +2396,16 @@ class CompletionWalk(unittest.TestCase):
         about_a_notice = [s for s in case.DRAFT_ABOUT_A_NOTICE
                           if s in contest] + (
             ["the word 'notice'"] if "notice" in contest.lower() else [])
-        self.promise("#635", not about_a_notice,
-                     f"her contest was of the close of her report; the "
-                     f"answer on her page speaks of a notice: {contest!r}")
+        # ~~self.promise("#635", …)~~: the promise is kept, so it is an
+        # ordinary assertion now (`promise` answers only a marked step)
+        self.assertEqual(about_a_notice, [],
+                         f"her contest was of the close of her report; the "
+                         f"answer on her page speaks of a notice: {contest!r}")
+        shown = (f"{case.DRAFT_HELD} {case.DRAFT_ANSWERED_HANDLING_STANDS} "
+                 f"{case.DRAFT_WHY_HANDLING_STANDS} {case.DRAFT_MARK}")
+        self.assertEqual(contest, shown,
+                         "her page does not show the handling answer the "
+                         "seat gave")
 
     def appeals_as(self, seat):
         """The open appeals as `seat`'s own signed-in session reads them
