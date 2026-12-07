@@ -4,17 +4,21 @@
 
 Kill table (every claim verified RED before migration 0153, GREEN after):
   1. `spine.ai_prose`:
-     - Detached `card_id` on INSERT (neither `ai_runs.card_id` nor an ancestor
-       report's card in `ai_runs.source_refs`) -> refused (`23514`).
-     - Non-object `prose` or non-finite `created_at` on INSERT -> refused.
+     - AFTER INSERT (`ai_prose_after_insert_guard`, lowercase so it fires after
+       `RI_ConstraintTrigger_c_*` with no wCTE `NOT EXISTS` escape hatch):
+       detached `card_id` or mismatched `person_ref` (both direct INSERT and
+       single-statement wCTE), non-object `prose`, or non-finite `created_at`
+       -> refused (`23514`).
      - Rewriting live `prose` to non-empty JSON, re-keying identity columns,
        or resurrecting erased prose after shred -> refused (`23514`).
      - Lawful one-way erasure to `'{}'::jsonb` and idempotent re-shred -> allowed.
      - DELETE / TRUNCATE -> refused (`42501` for `spine_app`, `23514` for owner).
   2. `spine.report_media`:
-     - Non-`pending` `scan_state` (e.g. `'cleared'`), wrong-length `commitment`,
-       invisible `content_ref` (spaces, `\t\n`, `\u200b`), or non-finite
-       `created_at` on INSERT for an existing report -> refused (`23514`).
+     - AFTER INSERT (`report_media_after_insert_guard`, lowercase so it fires
+       after `RI_ConstraintTrigger_c_*` with no wCTE escape hatch): non-`pending`
+       `scan_state`, wrong-length `commitment`, invisible `content_ref`
+       (spaces, `\t\n`, `\u200b`), or non-finite `created_at` (both direct
+       INSERT and single-statement wCTE) -> refused (`23514`).
      - Orphan `report_id` still refused by `report_media_tenant_report_fkey`
        (`23503`, preserving apply_harness witness).
      - Overwriting immutable columns or illegal `scan_state` transitions
@@ -30,10 +34,12 @@ Kill table (every claim verified RED before migration 0153, GREEN after):
        `drained_at`), non-object `payload`, or pre-drained `INSERT` under
        `spine_app` (`drained_at IS NOT NULL`) -> refused (`23514`).
      - Priority downgrade, `not_before` tampering, identity/enqueued_at rewrite,
-       waiting-row `payload` mutation, payload key injection or JSONB array
+       mutating any non-`_w6_3_shield` key on a waiting row, setting
+       `_w6_3_shield` to a non-object, payload key injection or JSONB array
        amplification (`["a"] -> ["a","a","a"]`) during drain, or un-stamping /
        mutating after `drained_at` under `spine_app` -> refused.
-     - Lawful drain (`damper._FINISH_SQL`) under `spine_app` -> allowed.
+     - Lawful active-row `_w6_3_shield` object update (PR #2233) and lawful
+       drain (`damper._FINISH_SQL`) under `spine_app` -> allowed.
      - DELETE / TRUNCATE refused for non-superuser roles.
   4. `spine.oncall_contacts`:
      - Malformed `contact_ref` (empty, spaces, control chars, >64 chars) or
@@ -42,22 +48,28 @@ Kill table (every claim verified RED before migration 0153, GREEN after):
      - Lawful `contact_ref` rotation (`oncall_roster.py` UPSERT) -> allowed.
      - TRUNCATE unconditionally refused; DELETE refused for non-superuser roles.
   5. `spine.workorder_projections`:
-     - Invisible `idempotency_key`/`external_ref` (`\t\n`, `\u200b`), unbound
-       `linked`/`status_synced` (`external_ref IS NULL`), non-finite clocks, or
-       `updated_at < created_at` on INSERT -> refused (`23514`).
-     - Identity re-keying, regressing state back to `'draft'`, unbound
-       `linked`/`status_synced`, changing bound `external_ref`, clock
-       regression, or unlocking terminal `'closed'` state -> refused (`23514`).
-     - Lawful progression `draft -> pushed -> linked -> closed` -> allowed.
+     - Direct `'closed'` INSERT, `'draft'` with `external_ref IS NOT NULL`,
+       invisible `idempotency_key`/`external_ref` (`\t\n`, `\u200b`), unbound
+       `linked`/`status_synced`/`sync_degraded` (`external_ref IS NULL`),
+       non-finite clocks, or `updated_at < created_at` -> refused (`23514`).
+     - Identity re-keying, illegal regressions (`status_synced -> pushed`,
+       `linked -> pushed`, `* -> draft`), `'draft'` with `external_ref`,
+       unbound `linked`/`status_synced`/`sync_degraded`, changing bound
+       `external_ref`, clock regression, or unlocking terminal `'closed'` state
+       -> refused (`23514`).
+     - Lawful lifecycle `draft -> pushed -> linked -> status_synced ->
+       sync_degraded -> status_synced -> closed` -> allowed.
      - DELETE / TRUNCATE -> refused.
   6. `spine.workorder_create_leases`:
-     - Invisible `claimed_by` (`\t\n`, `\u200b`), non-finite timestamps, or
-       `expires_at <= claimed_at` on INSERT / UPDATE -> refused (`23514`).
+     - Invisible `claimed_by` (`\t\n`, `\u200b`), non-finite timestamps,
+       `expires_at <= claimed_at`, far-future `claimed_at`, pre-expired INSERT
+       or expired-to-expired takeover under `spine_app` -> refused (`23514`).
      - Identity re-keying, `claimed_at` mutation while active, shortening
        active `expires_at` (2-step hijack), or stealing an unexpired lease ->
        refused (`23514`).
      - Lawful renewal by same claimant and lawful re-acquisition after expiry
-       by either a new claimant or the same claimant -> allowed.
+       (with `expires_at > now()`) by either a new claimant or the same
+       claimant -> allowed.
      - DELETE / TRUNCATE -> refused.
 """
 import contextlib
@@ -83,13 +95,21 @@ MIGRATION_STEM = "0153_guard_six_untriggered_tenant_tables"
 MIGRATION_SQL = REPO / "db" / "migrations" / f"{MIGRATION_STEM}.sql"
 MIGRATION_LEDGER = REPO / "db" / "migrations" / f"{MIGRATION_STEM}.ledger.toml"
 
-GUARDED_TABLES = (
-    ("spine.ai_prose", "ai_prose_guard", "ai_prose_no_truncate", "guard_ai_prose"),
-    ("spine.report_media", "report_media_guard", "report_media_no_truncate", "guard_report_media"),
-    ("spine.intake_overflow", "intake_overflow_guard", "intake_overflow_no_truncate", "guard_intake_overflow"),
-    ("spine.oncall_contacts", "oncall_contacts_guard", "oncall_contacts_no_truncate", "guard_oncall_contacts"),
-    ("spine.workorder_projections", "workorder_projections_guard", "workorder_projections_no_truncate", "guard_workorder_projections"),
-    ("spine.workorder_create_leases", "workorder_create_leases_guard", "workorder_create_leases_no_truncate", "guard_workorder_create_leases"),
+GUARDED_TRIGGERS = (
+    ("spine.ai_prose", "ai_prose_after_insert_guard", "guard_ai_prose_insert"),
+    ("spine.ai_prose", "ai_prose_guard", "guard_ai_prose"),
+    ("spine.ai_prose", "ai_prose_no_truncate", "guard_ai_prose"),
+    ("spine.report_media", "report_media_after_insert_guard", "guard_report_media_insert"),
+    ("spine.report_media", "report_media_guard", "guard_report_media"),
+    ("spine.report_media", "report_media_no_truncate", "guard_report_media"),
+    ("spine.intake_overflow", "intake_overflow_guard", "guard_intake_overflow"),
+    ("spine.intake_overflow", "intake_overflow_no_truncate", "guard_intake_overflow"),
+    ("spine.oncall_contacts", "oncall_contacts_guard", "guard_oncall_contacts"),
+    ("spine.oncall_contacts", "oncall_contacts_no_truncate", "guard_oncall_contacts"),
+    ("spine.workorder_projections", "workorder_projections_guard", "guard_workorder_projections"),
+    ("spine.workorder_projections", "workorder_projections_no_truncate", "guard_workorder_projections"),
+    ("spine.workorder_create_leases", "workorder_create_leases_guard", "guard_workorder_create_leases"),
+    ("spine.workorder_create_leases", "workorder_create_leases_no_truncate", "guard_workorder_create_leases"),
 )
 
 
@@ -124,6 +144,9 @@ class SixTableTriggersOfflineContract(unittest.TestCase):
         self.assertGreaterEqual(sql.count("spine.is_visible_text("), 5)
         self.assertIn("pg_catalog.jsonb_each(NEW.payload)", sql)
         self.assertIn("'pending'::pg_catalog.text", sql)
+        # AFTER INSERT guards must be lowercase so they run after RI_ConstraintTrigger_c_*
+        self.assertRegex(sql, re.compile(r"CREATE\s+TRIGGER\s+ai_prose_after_insert_guard\s+AFTER\s+INSERT\s+ON\s+spine\.ai_prose", re.I))
+        self.assertRegex(sql, re.compile(r"CREATE\s+TRIGGER\s+report_media_after_insert_guard\s+AFTER\s+INSERT\s+ON\s+spine\.report_media", re.I))
 
         # Every CREATE FUNCTION must pin search_path = pg_catalog, pg_temp
         fn_blocks = re.findall(
@@ -131,30 +154,25 @@ class SixTableTriggersOfflineContract(unittest.TestCase):
             sql,
             flags=re.I | re.S,
         )
-        self.assertEqual(
-            set(fn_blocks),
-            {fn for _tbl, _row, _trunc, fn in GUARDED_TABLES},
-        )
+        expected_fns = {fn for _tbl, _trg, fn in GUARDED_TRIGGERS}
+        self.assertEqual(set(fn_blocks), expected_fns)
         pinned = re.findall(
             r"CREATE\s+FUNCTION\s+spine\.([a-z0-9_]+)\(\)\s+RETURNS\s+trigger\s+"
             r"LANGUAGE\s+plpgsql\s+SET\s+search_path\s*=\s*pg_catalog\s*,\s*pg_temp\s+AS\s+\$\$",
             sql,
             flags=re.I | re.S,
         )
-        self.assertEqual(set(pinned), set(fn_blocks))
+        self.assertEqual(set(pinned), expected_fns)
 
-        # Exactly 12 ENABLE ALWAYS TRIGGER statements (row + truncate per table)
+        # Exactly 14 ENABLE ALWAYS TRIGGER statements across the 6 tables
         always_rx = re.compile(
             r"ALTER\s+TABLE\s+([a-z_0-9.]+)\s+ENABLE\s+ALWAYS\s+TRIGGER\s+([a-z_0-9]+)",
             re.I,
         )
         found_pairs = set(always_rx.findall(sql))
-        expected_pairs = set()
-        for tbl, row_trg, trunc_trg, _fn in GUARDED_TABLES:
-            expected_pairs.add((tbl, row_trg))
-            expected_pairs.add((tbl, trunc_trg))
+        expected_pairs = {(tbl, trg) for tbl, trg, _fn in GUARDED_TRIGGERS}
         self.assertEqual(found_pairs, expected_pairs)
-        self.assertEqual(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", sql, re.I)), 12)
+        self.assertEqual(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", sql, re.I)), 14)
         self.assertIn("INSERT INTO spine.schema_migrations", sql)
         self.assertIn("'0153'", sql)
 
@@ -163,7 +181,7 @@ class SixTableTriggersOfflineContract(unittest.TestCase):
         data = tomllib.loads(text)
         self.assertEqual(set(data), {"weakenings", "always_triggers", "enable_rls"})
         self.assertEqual(data["weakenings"], [])
-        self.assertEqual(data["always_triggers"], 12)
+        self.assertEqual(data["always_triggers"], 14)
         self.assertEqual(data["enable_rls"], 0)
         # No stray named= probe citations in comments
         self.assertNotRegex(text, re.compile(r'named=["\']'))
@@ -235,6 +253,7 @@ class SixTableTriggersLivePG(unittest.TestCase):
         return cur.fetchone()[0]
 
     def test_01_ai_prose_guards_under_spine_app(self):
+        prompt_digest = hashlib.sha256(b"prompt").digest()
         with self._txn("spine_app") as cur:
             card_a, report_a = self._make_card_and_report(cur)
             card_b, report_b = self._make_card_and_report(cur)
@@ -249,7 +268,15 @@ class SixTableTriggersLivePG(unittest.TestCase):
                 "INSERT INTO spine.ai_prose (run_id, tenant_id, card_id, person_ref, prose) "
                 "VALUES (%s, %s, %s, %s, '{\"rationale\":\"x\"}'::jsonb)",
                 (run_same, T1, card_decoy, "fictional-2338@example.edu"),
-                constraint="ai_prose_guard",
+                constraint="ai_prose_after_insert_guard",
+            )
+            # Forged person_ref mismatched from ancestor report refused
+            self._refused(
+                cur,
+                "INSERT INTO spine.ai_prose (run_id, tenant_id, card_id, person_ref, prose) "
+                "VALUES (%s, %s, %s, %s, '{\"rationale\":\"x\"}'::jsonb)",
+                (run_same, T1, card_a, "decoy@example.edu"),
+                constraint="ai_prose_after_insert_guard",
             )
             # Non-object prose on INSERT refused
             self._refused(
@@ -257,7 +284,7 @@ class SixTableTriggersLivePG(unittest.TestCase):
                 "INSERT INTO spine.ai_prose (run_id, tenant_id, card_id, person_ref, prose) "
                 "VALUES (%s, %s, %s, %s, '[\"bad\"]'::jsonb)",
                 (run_same, T1, card_a, "fictional-2338@example.edu"),
-                constraint="ai_prose_guard",
+                constraint="ai_prose_after_insert_guard",
             )
             # Non-finite created_at on INSERT refused
             self._refused(
@@ -265,7 +292,41 @@ class SixTableTriggersLivePG(unittest.TestCase):
                 "INSERT INTO spine.ai_prose (run_id, tenant_id, card_id, person_ref, prose, created_at) "
                 "VALUES (%s, %s, %s, %s, '{\"rationale\":\"x\"}'::jsonb, 'infinity')",
                 (run_same, T1, card_a, "fictional-2338@example.edu"),
-                constraint="ai_prose_guard",
+                constraint="ai_prose_after_insert_guard",
+            )
+
+            # Single-statement wCTE detaching ai_prose onto card_decoy or wrong person_ref refused
+            wcte_prose_sql = (
+                "WITH r AS ("
+                "  INSERT INTO spine.reports (tenant_id, card_id, source_channel, "
+                "  verification_tier, content_text, provenance, reporter_ref, intake_priority) "
+                "  VALUES (%s, %s, 'member_web', 'unverified', 'fictional wcte leak', "
+                "  '{}'::jsonb, 'victim@example.edu', 'normal') RETURNING report_id"
+                "), ar AS ("
+                "  INSERT INTO spine.ai_runs (tenant_id, card_id, step, model_id, "
+                "  model_version, prompt_hash, input_refs, output, source_refs) "
+                "  SELECT %s, %s, 'u1', 'fictional-model', '1', %s, '[]'::jsonb, '{}'::jsonb, "
+                "  jsonb_build_array('report:' || r.report_id::text) FROM r RETURNING run_id"
+                ") "
+                "INSERT INTO spine.ai_prose (run_id, tenant_id, card_id, person_ref, prose) "
+                "SELECT ar.run_id, %s, %s, %s, '{\"rationale\":\"wcte note\"}'::jsonb FROM ar"
+            )
+            self._refused(
+                cur,
+                wcte_prose_sql,
+                (T1, card_a, T1, card_a, prompt_digest, T1, card_decoy, "victim@example.edu"),
+                constraint="ai_prose_after_insert_guard",
+            )
+            self._refused(
+                cur,
+                wcte_prose_sql,
+                (T1, card_a, T1, card_a, prompt_digest, T1, card_a, "wrong@example.edu"),
+                constraint="ai_prose_after_insert_guard",
+            )
+            # Lawful single-statement wCTE matching (card_a, 'victim@example.edu') succeeds
+            cur.execute(
+                wcte_prose_sql,
+                (T1, card_a, T1, card_a, prompt_digest, T1, card_a, "victim@example.edu"),
             )
 
             # Lawful INSERT on run's own card AND on cross-card ancestor report's card
@@ -372,7 +433,7 @@ class SixTableTriggersLivePG(unittest.TestCase):
                 "TRUNCATE spine.report_media",
                 sqlstate="42501",
             )
-            _card, report_id = self._make_card_and_report(cur)
+            card_id, report_id = self._make_card_and_report(cur)
 
             # Orphan report_id with short commitment still fails on FK by name (apply_harness contract)
             self._refused(
@@ -383,6 +444,37 @@ class SixTableTriggersLivePG(unittest.TestCase):
                 constraint="report_media_tenant_report_fkey",
                 sqlstate="23503",
             )
+            # Single-statement wCTE bypass attempts (cleared / 1B hash / invisible ref / infinity) refused
+            wcte_media_sql = (
+                "WITH r AS ("
+                "  INSERT INTO spine.reports (tenant_id, card_id, source_channel, "
+                "  verification_tier, content_text, provenance, reporter_ref, intake_priority) "
+                "  VALUES (%s, %s, 'member_web', 'unverified', 'fictional wcte media', "
+                "  '{}'::jsonb, 'fictional-2338@example.edu', 'normal') RETURNING report_id"
+                ") "
+                "INSERT INTO spine.report_media (tenant_id, report_id, content_ref, "
+                "commitment, scan_state, created_at) "
+                "SELECT %s, r.report_id, %s, %s, %s, %s FROM r"
+            )
+            for ref, com, state, ts in (
+                ("\u200b", b"\x00", "cleared", "infinity"),
+                ("s3://fictional/wcte-cleared", good_hash, "cleared", "2026-01-01T00:00:00Z"),
+                ("s3://fictional/wcte-short", b"\x00", "pending", "2026-01-01T00:00:00Z"),
+                ("\u200b", good_hash, "pending", "2026-01-01T00:00:00Z"),
+                ("s3://fictional/wcte-inf", good_hash, "pending", "infinity"),
+            ):
+                self._refused(
+                    cur,
+                    wcte_media_sql,
+                    (T1, card_id, T1, ref, com, state, ts),
+                    constraint="report_media_after_insert_guard",
+                )
+            # Valid single-statement wCTE succeeds
+            cur.execute(
+                wcte_media_sql,
+                (T1, card_id, T1, "s3://fictional/wcte-ok", good_hash, "pending", "2026-01-01T00:00:00Z"),
+            )
+
             # Existing report with wrong scan_state / commitment length / invisible ref / non-finite clock refused
             for bad_state in ("cleared", "quarantined"):
                 self._refused(
@@ -390,14 +482,14 @@ class SixTableTriggersLivePG(unittest.TestCase):
                     "INSERT INTO spine.report_media (tenant_id, report_id, content_ref, commitment, scan_state) "
                     "VALUES (%s, %s, 's3://fictional/obj-bypass', %s, %s)",
                     (T1, report_id, good_hash, bad_state),
-                    constraint="report_media_guard",
+                    constraint="report_media_after_insert_guard",
                 )
             self._refused(
                 cur,
                 "INSERT INTO spine.report_media (tenant_id, report_id, content_ref, commitment) "
                 "VALUES (%s, %s, 's3://fictional/obj-1', %s)",
                 (T1, report_id, b"\x00" * 31),
-                constraint="report_media_guard",
+                constraint="report_media_after_insert_guard",
             )
             for bad_ref in ("   ", "\t\n", "\u200b"):
                 self._refused(
@@ -405,14 +497,14 @@ class SixTableTriggersLivePG(unittest.TestCase):
                     "INSERT INTO spine.report_media (tenant_id, report_id, content_ref, commitment) "
                     "VALUES (%s, %s, %s, %s)",
                     (T1, report_id, bad_ref, good_hash),
-                    constraint="report_media_guard",
+                    constraint="report_media_after_insert_guard",
                 )
             self._refused(
                 cur,
                 "INSERT INTO spine.report_media (tenant_id, report_id, content_ref, commitment, created_at) "
                 "VALUES (%s, %s, 's3://fictional/obj-1', %s, 'infinity')",
                 (T1, report_id, good_hash),
-                constraint="report_media_guard",
+                constraint="report_media_after_insert_guard",
             )
 
             # Lawful INSERTs for quarantine & clear paths
@@ -579,6 +671,41 @@ class SixTableTriggersLivePG(unittest.TestCase):
             )
             oid = cur.fetchone()[0]
 
+            # Lawful PR #2233 active-row `_w6_3_shield` JSON object update succeeds
+            cur.execute(
+                "UPDATE spine.intake_overflow "
+                "SET payload = payload || pg_catalog.jsonb_build_object('_w6_3_shield'::text, %s::jsonb) "
+                "WHERE tenant_id = %s AND overflow_id = %s AND drained_at IS NULL",
+                (json.dumps({"verdict": "hold", "version": 1}), T1, oid),
+            )
+            self.assertEqual(cur.rowcount, 1)
+
+            # Active-row update with non-object `_w6_3_shield`, extra key, or mutated sibling key refused
+            self._refused(
+                cur,
+                "UPDATE spine.intake_overflow "
+                "SET payload = payload || pg_catalog.jsonb_build_object('_w6_3_shield'::text, '\"bad\"'::jsonb) "
+                "WHERE tenant_id = %s AND overflow_id = %s",
+                (T1, oid),
+                constraint="intake_overflow_guard",
+            )
+            self._refused(
+                cur,
+                "UPDATE spine.intake_overflow "
+                "SET payload = payload || '{\"_w6_3_shield\":{\"ok\":true},\"extra\":1}'::jsonb "
+                "WHERE tenant_id = %s AND overflow_id = %s",
+                (T1, oid),
+                constraint="intake_overflow_guard",
+            )
+            self._refused(
+                cur,
+                "UPDATE spine.intake_overflow "
+                "SET payload = payload || '{\"_w6_3_shield\":{\"ok\":true},\"content_text\":\"tampered\"}'::jsonb "
+                "WHERE tenant_id = %s AND overflow_id = %s",
+                (T1, oid),
+                constraint="intake_overflow_guard",
+            )
+
             # Priority downgrade refused
             self._refused(
                 cur,
@@ -644,7 +771,7 @@ class SixTableTriggersLivePG(unittest.TestCase):
                 constraint="intake_overflow_guard",
             )
 
-            # Lawful drain (`damper._FINISH_SQL`) succeeds
+            # Lawful drain (`damper._FINISH_SQL`) succeeds even after `_w6_3_shield` was added
             cur.execute(
                 "UPDATE spine.intake_overflow SET drained_at = now(), "
                 "payload = CASE WHEN source_channel IS NULL THEN '{}'::jsonb "
@@ -790,7 +917,21 @@ class SixTableTriggersLivePG(unittest.TestCase):
             card_id, _ = self._make_card_and_report(cur)
             card_other, _ = self._make_card_and_report(cur)
 
-            # Invalid INSERTs refused (invisible text, unbound linked/status_synced, bad clocks)
+            # Invalid INSERTs refused: direct closed, draft+external_ref, invisible text, unbound linked/status_synced/sync_degraded, bad clocks
+            self._refused(
+                cur,
+                "INSERT INTO spine.workorder_projections (tenant_id, card_id, idempotency_key, state, external_ref) "
+                "VALUES (%s, %s, 'k-closed', 'closed', 'WO-CLOSED')",
+                (T1, card_id),
+                constraint="workorder_projections_guard",
+            )
+            self._refused(
+                cur,
+                "INSERT INTO spine.workorder_projections (tenant_id, card_id, idempotency_key, state, external_ref) "
+                "VALUES (%s, %s, 'k-draft-ext', 'draft', 'WO-EARLY')",
+                (T1, card_id),
+                constraint="workorder_projections_guard",
+            )
             for bad_text in ("   ", "\t\n", "\u200b"):
                 self._refused(
                     cur,
@@ -801,12 +942,12 @@ class SixTableTriggersLivePG(unittest.TestCase):
                 )
                 self._refused(
                     cur,
-                    "INSERT INTO spine.workorder_projections (tenant_id, card_id, idempotency_key, external_ref) "
-                    "VALUES (%s, %s, 'k-bad-ext', %s)",
+                    "INSERT INTO spine.workorder_projections (tenant_id, card_id, idempotency_key, state, external_ref) "
+                    "VALUES (%s, %s, 'k-bad-ext', 'pushed', %s)",
                     (T1, card_id, bad_text),
                     constraint="workorder_projections_guard",
                 )
-            for bound_state in ("linked", "status_synced"):
+            for bound_state in ("linked", "status_synced", "sync_degraded"):
                 self._refused(
                     cur,
                     "INSERT INTO spine.workorder_projections (tenant_id, card_id, idempotency_key, state) "
@@ -829,15 +970,39 @@ class SixTableTriggersLivePG(unittest.TestCase):
                 constraint="workorder_projections_guard",
             )
 
-            # Lawful INSERT and progression
+            # Lawful INSERT in draft
             cur.execute(
                 "INSERT INTO spine.workorder_projections (tenant_id, card_id, idempotency_key) "
                 "VALUES (%s, %s, 'idem-2338-1') RETURNING projection_id",
                 (T1, card_id),
             )
             pid = cur.fetchone()[0]
-            # Unbound linked / status_synced and invisible external_ref on UPDATE refused
-            for bound_state in ("linked", "status_synced"):
+            # Setting external_ref while remaining in draft refused
+            self._refused(
+                cur,
+                "UPDATE spine.workorder_projections SET external_ref = 'WO-DRAFT', "
+                "updated_at = updated_at + interval '1 second' "
+                "WHERE tenant_id = %s AND projection_id = %s",
+                (T1, pid),
+                constraint="workorder_projections_guard",
+            )
+            # Lawful draft -> pushed
+            cur.execute(
+                "UPDATE spine.workorder_projections SET state = 'pushed', "
+                "updated_at = updated_at + interval '1 second' "
+                "WHERE tenant_id = %s AND projection_id = %s",
+                (T1, pid),
+            )
+            # Regressing pushed -> draft, unbound linked / status_synced / sync_degraded, invisible external_ref refused
+            self._refused(
+                cur,
+                "UPDATE spine.workorder_projections SET state = 'draft', "
+                "updated_at = updated_at + interval '1 second' "
+                "WHERE tenant_id = %s AND projection_id = %s",
+                (T1, pid),
+                constraint="workorder_projections_guard",
+            )
+            for bound_state in ("linked", "status_synced", "sync_degraded"):
                 self._refused(
                     cur,
                     "UPDATE spine.workorder_projections SET state = %s, "
@@ -855,24 +1020,46 @@ class SixTableTriggersLivePG(unittest.TestCase):
                     (bad_ext, T1, pid),
                     constraint="workorder_projections_guard",
                 )
+            # Lawful pushed -> linked -> status_synced -> sync_degraded -> status_synced
             cur.execute(
-                "UPDATE spine.workorder_projections SET state = 'pushed', "
-                "updated_at = updated_at + interval '1 second' "
+                "UPDATE spine.workorder_projections SET state = 'linked', "
+                "external_ref = 'WO-2338', updated_at = updated_at + interval '1 second' "
                 "WHERE tenant_id = %s AND projection_id = %s",
                 (T1, pid),
             )
-            # Regressing back to draft once past draft refused
             self._refused(
                 cur,
-                "UPDATE spine.workorder_projections SET state = 'draft', "
+                "UPDATE spine.workorder_projections SET state = 'pushed', "
                 "updated_at = updated_at + interval '1 second' "
                 "WHERE tenant_id = %s AND projection_id = %s",
                 (T1, pid),
                 constraint="workorder_projections_guard",
             )
             cur.execute(
-                "UPDATE spine.workorder_projections SET state = 'linked', "
-                "external_ref = 'WO-2338', updated_at = updated_at + interval '1 second' "
+                "UPDATE spine.workorder_projections SET state = 'status_synced', "
+                "updated_at = updated_at + interval '1 second' "
+                "WHERE tenant_id = %s AND projection_id = %s",
+                (T1, pid),
+            )
+            # Regressing status_synced -> pushed or linked refused
+            for bad_back in ("draft", "pushed", "push_failed", "linked"):
+                self._refused(
+                    cur,
+                    "UPDATE spine.workorder_projections SET state = %s, "
+                    "updated_at = updated_at + interval '1 second' "
+                    "WHERE tenant_id = %s AND projection_id = %s",
+                    (bad_back, T1, pid),
+                    constraint="workorder_projections_guard",
+                )
+            cur.execute(
+                "UPDATE spine.workorder_projections SET state = 'sync_degraded', "
+                "updated_at = updated_at + interval '1 second' "
+                "WHERE tenant_id = %s AND projection_id = %s",
+                (T1, pid),
+            )
+            cur.execute(
+                "UPDATE spine.workorder_projections SET state = 'status_synced', "
+                "updated_at = updated_at + interval '1 second' "
                 "WHERE tenant_id = %s AND projection_id = %s",
                 (T1, pid),
             )
@@ -923,7 +1110,7 @@ class SixTableTriggersLivePG(unittest.TestCase):
             )
             self._refused(
                 cur,
-                "UPDATE spine.workorder_projections SET state = 'draft', "
+                "UPDATE spine.workorder_projections SET state = 'status_synced', "
                 "updated_at = updated_at + interval '1 second' "
                 "WHERE tenant_id = %s AND projection_id = %s",
                 (T1, pid),
@@ -951,12 +1138,24 @@ class SixTableTriggersLivePG(unittest.TestCase):
             )
 
     def test_06_workorder_create_leases_guards_under_spine_app(self):
-        with self._txn("spine_app") as cur:
+        # Seed pre-expired fixture rows as superuser, then drop privileges to spine_app in same txn
+        with self._txn("owner") as cur:
             card_active, _ = self._make_card_and_report(cur)
             card_expired, _ = self._make_card_and_report(cur)
             card_reacquire, _ = self._make_card_and_report(cur)
+            cur.execute(
+                "INSERT INTO spine.workorder_create_leases (tenant_id, card_id, claimed_by, claimed_at, expires_at) "
+                "VALUES (%s, %s, 'worker-old', now() - interval '10 minutes', now() - interval '1 minute')",
+                (T1, card_expired),
+            )
+            cur.execute(
+                "INSERT INTO spine.workorder_create_leases (tenant_id, card_id, claimed_by, claimed_at, expires_at) "
+                "VALUES (%s, %s, 'worker-a', now() - interval '10 minutes', now() - interval '1 minute')",
+                (T1, card_reacquire),
+            )
+            cur.execute("SET LOCAL ROLE spine_app")
 
-            # Invalid INSERTs refused
+            # Invalid INSERTs refused (infinity, zero/negative duration, pre-expired, far-future claimed_at, invisible claimed_by)
             self._refused(
                 cur,
                 "INSERT INTO spine.workorder_create_leases (tenant_id, card_id, claimed_by, expires_at) "
@@ -974,7 +1173,14 @@ class SixTableTriggersLivePG(unittest.TestCase):
             self._refused(
                 cur,
                 "INSERT INTO spine.workorder_create_leases (tenant_id, card_id, claimed_by, claimed_at, expires_at) "
-                "VALUES (%s, %s, 'w-1', now(), now() - interval '1 second')",
+                "VALUES (%s, %s, 'w-1', now() - interval '5 minutes', now() - interval '1 minute')",
+                (T1, card_active),
+                constraint="workorder_create_leases_guard",
+            )
+            self._refused(
+                cur,
+                "INSERT INTO spine.workorder_create_leases (tenant_id, card_id, claimed_by, claimed_at, expires_at) "
+                "VALUES (%s, %s, 'w-1', now() + interval '1 hour', now() + interval '2 hours')",
                 (T1, card_active),
                 constraint="workorder_create_leases_guard",
             )
@@ -1014,7 +1220,6 @@ class SixTableTriggersLivePG(unittest.TestCase):
                 (T1, card_active),
                 constraint="workorder_create_leases_guard",
             )
-            # 2-step active lease hijack via shortening expires_at refused
             self._refused(
                 cur,
                 "UPDATE spine.workorder_create_leases SET expires_at = now() + interval '1 second' "
@@ -1038,13 +1243,7 @@ class SixTableTriggersLivePG(unittest.TestCase):
                 constraint="workorder_create_leases_guard",
             )
 
-            # Lawful takeover after lease expiry by a different claimant succeeds
-            cur.execute(
-                "INSERT INTO spine.workorder_create_leases (tenant_id, card_id, claimed_by, claimed_at, expires_at) "
-                "VALUES (%s, %s, 'worker-old', now() - interval '10 minutes', now() - interval '1 minute')",
-                (T1, card_expired),
-            )
-            # Backdated claimed_at < OLD.expires_at refused
+            # Backdated claimed_at, expired-to-expired takeover, far-future claimed_at, and invisible claimed_by refused
             self._refused(
                 cur,
                 "UPDATE spine.workorder_create_leases SET claimed_by = 'worker-new', "
@@ -1053,7 +1252,22 @@ class SixTableTriggersLivePG(unittest.TestCase):
                 (T1, card_expired),
                 constraint="workorder_create_leases_guard",
             )
-            # Invisible claimed_by on expired-lease takeover refused
+            self._refused(
+                cur,
+                "UPDATE spine.workorder_create_leases SET claimed_by = 'worker-new', "
+                "claimed_at = now() - interval '30 seconds', expires_at = now() - interval '10 seconds' "
+                "WHERE tenant_id = %s AND card_id = %s",
+                (T1, card_expired),
+                constraint="workorder_create_leases_guard",
+            )
+            self._refused(
+                cur,
+                "UPDATE spine.workorder_create_leases SET claimed_by = 'worker-new', "
+                "claimed_at = now() + interval '1 hour', expires_at = now() + interval '2 hours' "
+                "WHERE tenant_id = %s AND card_id = %s",
+                (T1, card_expired),
+                constraint="workorder_create_leases_guard",
+            )
             for bad_by in ("\t\n", "\u200b"):
                 self._refused(
                     cur,
@@ -1063,19 +1277,14 @@ class SixTableTriggersLivePG(unittest.TestCase):
                     (bad_by, T1, card_expired),
                     constraint="workorder_create_leases_guard",
                 )
+            # Lawful takeover after lease expiry by a different claimant succeeds
             cur.execute(
                 "UPDATE spine.workorder_create_leases SET claimed_by = 'worker-new', "
                 "claimed_at = now(), expires_at = now() + interval '5 minutes' "
                 "WHERE tenant_id = %s AND card_id = %s",
                 (T1, card_expired),
             )
-
             # Lawful re-acquisition of own expired lease by same claimant ('worker-a') succeeds
-            cur.execute(
-                "INSERT INTO spine.workorder_create_leases (tenant_id, card_id, claimed_by, claimed_at, expires_at) "
-                "VALUES (%s, %s, 'worker-a', now() - interval '10 minutes', now() - interval '1 minute')",
-                (T1, card_reacquire),
-            )
             cur.execute(
                 "UPDATE spine.workorder_create_leases SET claimed_by = 'worker-a', "
                 "claimed_at = now(), expires_at = now() + interval '5 minutes' "
@@ -1102,9 +1311,9 @@ class SixTableTriggersLivePG(unittest.TestCase):
                 constraint="workorder_create_leases_no_truncate",
             )
 
-    def test_07_all_twelve_triggers_are_enable_always_and_search_path_pinned(self):
+    def test_07_all_fourteen_triggers_are_enable_always_and_search_path_pinned(self):
         with self._txn("owner") as cur:
-            for tbl, row_trg, trunc_trg, fn in GUARDED_TABLES:
+            for tbl, trg, fn in GUARDED_TRIGGERS:
                 schema, rel = tbl.split(".")
                 cur.execute(
                     "SELECT t.tgname, t.tgenabled, p.proname, p.prosecdef, p.proconfig "
@@ -1113,24 +1322,20 @@ class SixTableTriggersLivePG(unittest.TestCase):
                     "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
                     "JOIN pg_catalog.pg_proc p ON p.oid = t.tgfoid "
                     "WHERE NOT t.tgisinternal AND n.nspname = %s AND c.relname = %s "
-                    "AND t.tgname IN (%s, %s) ORDER BY t.tgname",
-                    (schema, rel, row_trg, trunc_trg),
+                    "AND t.tgname = %s",
+                    (schema, rel, trg),
                 )
                 rows = cur.fetchall()
-                self.assertEqual(
-                    {r[0] for r in rows},
-                    {row_trg, trunc_trg},
-                    f"missing triggers on {tbl}: {rows}",
+                self.assertEqual(len(rows), 1, f"missing trigger {tbl}.{trg}: {rows}")
+                tgname, tgenabled, proname, prosecdef, proconfig = rows[0]
+                self.assertEqual(tgenabled, "A", f"{tbl}.{tgname} is not ENABLE ALWAYS")
+                self.assertEqual(proname, fn)
+                self.assertFalse(prosecdef, f"{fn} must not be SECURITY DEFINER")
+                self.assertIn(
+                    "search_path=pg_catalog, pg_temp",
+                    proconfig or [],
+                    f"{fn} missing pinned search_path: {proconfig}",
                 )
-                for tgname, tgenabled, proname, prosecdef, proconfig in rows:
-                    self.assertEqual(tgenabled, "A", f"{tbl}.{tgname} is not ENABLE ALWAYS")
-                    self.assertEqual(proname, fn)
-                    self.assertFalse(prosecdef, f"{fn} must not be SECURITY DEFINER")
-                    self.assertIn(
-                        "search_path=pg_catalog, pg_temp",
-                        proconfig or [],
-                        f"{fn} missing pinned search_path: {proconfig}",
-                    )
 
 
 if __name__ == "__main__":
