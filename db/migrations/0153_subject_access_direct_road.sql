@@ -86,9 +86,11 @@ LANGUAGE plpgsql
 SET search_path = pg_catalog, pg_temp
 AS $$
 DECLARE
+    req_row             spine.record_requests;
     req_created         timestamptz;
     req_interim         text;
     req_final           text;
+    req_final_at        timestamptz;
     tenant_synth        boolean;
     policy_mins         integer;
     active_shield_seats integer;
@@ -103,6 +105,10 @@ BEGIN
                       'fulfillment record (issue #504)';
     END IF;
     IF TG_OP = 'INSERT' THEN
+        -- Canonical lock order: spine.tenants (FOR SHARE) -> spine.record_requests (FOR SHARE)
+        PERFORM 1 FROM spine.tenants t
+        WHERE t.tenant_id = NEW.tenant_id
+        FOR SHARE;
         tenant_synth := (
             SELECT t.synthetic
             FROM spine.tenants t
@@ -126,32 +132,26 @@ BEGIN
                           'requested_at (issue #504)';
         END IF;
 
-        req_created := (
-            SELECT r.created_at
+        PERFORM 1 FROM spine.record_requests r
+        WHERE r.tenant_id = NEW.tenant_id
+          AND r.request_id = NEW.request_id
+        FOR SHARE;
+        req_row := (
+            SELECT r
             FROM spine.record_requests r
             WHERE r.tenant_id = NEW.tenant_id
               AND r.request_id = NEW.request_id
         );
+        req_created := req_row.created_at;
+        req_interim := req_row.interim_class;
+        req_final := req_row.final_class;
+        req_final_at := req_row.final_at;
 
         IF req_created IS NULL THEN
             RAISE EXCEPTION USING ERRCODE = 'foreign_key_violation',
                 MESSAGE = 'direct subject-access fulfillment requires an '
                           'existing record request on the same campus (issue #504)';
         END IF;
-
-        req_interim := (
-            SELECT r.interim_class
-            FROM spine.record_requests r
-            WHERE r.tenant_id = NEW.tenant_id
-              AND r.request_id = NEW.request_id
-        );
-
-        req_final := (
-            SELECT r.final_class
-            FROM spine.record_requests r
-            WHERE r.tenant_id = NEW.tenant_id
-              AND r.request_id = NEW.request_id
-        );
 
         IF req_final = 'answered_after_proof' THEN
             RAISE EXCEPTION USING ERRCODE = 'check_violation',
@@ -165,11 +165,17 @@ BEGIN
                           'the underlying record request created_at (issue #504)';
         END IF;
 
-        IF NEW.trigger_kind = 'institutional_refusal'
-           AND (req_final IS NULL OR req_final NOT IN ('not_proved', 'not_a_record_request')) THEN
-            RAISE EXCEPTION USING ERRCODE = 'check_violation',
-                MESSAGE = 'institutional_refusal requires record_requests.final_class '
-                          'in (not_proved, not_a_record_request) (issue #504)';
+        IF NEW.trigger_kind = 'institutional_refusal' THEN
+            IF req_final IS NULL OR req_final NOT IN ('not_proved', 'not_a_record_request') THEN
+                RAISE EXCEPTION USING ERRCODE = 'check_violation',
+                    MESSAGE = 'institutional_refusal requires record_requests.final_class '
+                              'in (not_proved, not_a_record_request) (issue #504)';
+            END IF;
+            IF req_final_at IS NULL OR NEW.fulfilled_at < req_final_at THEN
+                RAISE EXCEPTION USING ERRCODE = 'check_violation',
+                    MESSAGE = 'institutional_refusal fulfillment cannot predate '
+                              'record_requests.final_at (issue #504)';
+            END IF;
         END IF;
 
         IF NEW.trigger_kind = 'institution_unavailable' THEN

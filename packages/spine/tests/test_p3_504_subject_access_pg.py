@@ -25,8 +25,11 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
 
-from packages.spine import record_requests, subject_access as sa  # noqa: E402
+from packages.spine import appeal as spine_appeal, record_requests, subject_access as sa  # noqa: E402
+from packages.spine.notify import send as notify_send  # noqa: E402
 from packages.spine.notify.freeze import set_freeze  # noqa: E402
+from packages.spine.proof.export import export_card  # noqa: E402
+from packages.spine.store.anchor import checkpoint_tenant  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 
@@ -1042,6 +1045,7 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
             ("fabricated_unavailable_active_campus", req_open, "institution_unavailable", open_created, now_db, None, "{}"),
             ("proofing_needed_below_30d", req_proofing, "institutional_deadline_elapsed", proofing_created, now_db, 240, "{}"),
             ("requested_at_mismatch", req_probe, "institutional_refusal", probe_created - timedelta(seconds=5), now_db, None, "{}"),
+            ("refusal_predates_final_at", req_probe, "institutional_refusal", probe_created, probe_created + timedelta(seconds=1), None, "{}"),
             ("future_fulfilled_at_2099", req_probe, "institutional_refusal", probe_created, datetime(2099, 1, 1, tzinfo=timezone.utc), None, "{}"),
             ("deadline_below_policy", req_open, "institutional_deadline_elapsed", open_created, now_db, 1, "{}"),
             ("summary_pii_string", req_probe, "institutional_refusal", probe_created, now_db, None, json.dumps({"total_redactions": ALICE_EMAIL})),
@@ -1166,6 +1170,588 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
         self.assertNotIn("LATER_REPORT_AFTER_FULFILL", replay_json)
         self.assertNotIn("carrier_delivered", replay_json)
         self.assertNotIn("post-fulfill-dlr-504", replay_json)
+
+        # Finding 7: replay timestamp predating record.fulfilled_at MUST be refused
+        with self.assertRaises(sa.CausalTimestampError):
+            sa.fulfill_direct_subject_access(
+                app_t1,
+                tenant_id=T1,
+                request_id=req_b,
+                fulfilled_by=DIRECT_ACTOR,
+                commitment_key=COMMITMENT_KEY,
+                now=first.record.fulfilled_at - timedelta(seconds=1),
+                session_token=self.alice_session,
+                request_token=token_b,
+            )
+
+    def _seed_isolated_member(
+        self,
+        *,
+        member_ref: str,
+        email: str | None = None,
+        phone: str | None = None,
+        mirrored_at: datetime | None = None,
+    ) -> tuple[str, str]:
+        """Seed a live T1 member, contacts, and active session; return (session_token, primary_contact_id)."""
+        now_db = self._db_clock(self.owner)
+        mir = mirrored_at or (now_db - timedelta(hours=2))
+        sess_tok = f"sess-{member_ref}-{secrets.token_hex(12)}"
+        primary_cid = str(uuid.uuid4())
+        with self.owner.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute(
+                "INSERT INTO spine.memberships "
+                "(tenant_id, member_ref, entity_ref, relation, valid_from, valid_to, source, as_of, mirrored_at) "
+                "VALUES (%s, %s, 'space-loop-hall', 'residence', %s, NULL, 'sis.seed', %s, %s)",
+                (T1, member_ref, now_db - timedelta(days=30), mir, mir),
+            )
+            if phone is not None:
+                cur.execute(
+                    "INSERT INTO spine.member_contacts "
+                    "(contact_id, tenant_id, member_ref, channel, endpoint, source, as_of, mirrored_at) "
+                    "VALUES (%s, %s, %s, 'sms', %s, 'sis.seed', %s, %s)",
+                    (primary_cid, T1, member_ref, phone, mir, mir),
+                )
+                sess_ch = "sms"
+            else:
+                assert email is not None
+                cur.execute(
+                    "INSERT INTO spine.member_contacts "
+                    "(contact_id, tenant_id, member_ref, channel, endpoint, source, as_of, mirrored_at) "
+                    "VALUES (%s, %s, %s, 'email', %s, 'sis.seed', %s, %s)",
+                    (primary_cid, T1, member_ref, email, mir, mir),
+                )
+                sess_ch = "email"
+            if phone is not None and email is not None:
+                cur.execute(
+                    "INSERT INTO spine.member_contacts "
+                    "(tenant_id, member_ref, channel, endpoint, source, as_of, mirrored_at) "
+                    "VALUES (%s, %s, 'email', %s, 'sis.seed', %s, %s)",
+                    (T1, member_ref, email, mir, mir),
+                )
+            cur.execute(
+                "INSERT INTO spine.member_sign_ins "
+                "(tenant_id, kind, channel, token_hash, member_ref, contact_id, proof, started_at, ends_at) "
+                "VALUES (%s, 'session', %s, %s, %s, %s, %s, %s, %s)",
+                (
+                    T1,
+                    sess_ch,
+                    hashlib.sha256(sess_tok.encode("utf-8")).digest(),
+                    member_ref,
+                    primary_cid,
+                    "code_sms" if sess_ch == "sms" else "code_email",
+                    now_db - timedelta(hours=1),
+                    now_db + timedelta(days=60),
+                ),
+            )
+        return sess_tok, primary_cid
+
+    def test_07_r3_f1_export_card_non_linkability_across_two_cards_and_two_requests(self):
+        app = self._app(T1)
+        mref = "member-f1-alice-504pg"
+        m_email = "f1.alice.504pg@example.edu"
+        m_phone = "+12015550150"
+        sess, _ = self._seed_isolated_member(member_ref=mref, email=m_email, phone=m_phone)
+
+        with self.owner.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES (%s, 'active') RETURNING card_id", (T1,))
+            c1 = str(cur.fetchone()[0])
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES (%s, 'active') RETURNING card_id", (T1,))
+            c2 = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.reports "
+                "(tenant_id, card_id, source_channel, reporter_ref, verification_tier, "
+                "intake_priority, content_text, provenance) "
+                "VALUES (%s, %s, 'member_web', %s, 'authenticated_member', 'normal', 'Card 1 report', '{}'::jsonb) "
+                "RETURNING report_id",
+                (T1, c1, m_email),
+            )
+            r1 = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.reports "
+                "(tenant_id, card_id, source_channel, reporter_ref, verification_tier, "
+                "intake_priority, content_text, provenance) "
+                "VALUES (%s, %s, 'member_web', %s, 'authenticated_member', 'normal', 'Card 2 report', '{}'::jsonb) "
+                "RETURNING report_id",
+                (T1, c2, m_email),
+            )
+            r2 = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES "
+                "(%s, %s, 'report.received', %s::jsonb), (%s, %s, 'report.received', %s::jsonb)",
+                (
+                    T1, c1, json.dumps({"tier": "authenticated_member", "_actor": {"type": "human", "ref": m_email}}),
+                    T1, c2, json.dumps({"tier": "authenticated_member", "_actor": {"type": "human", "ref": m_email}}),
+                ),
+            )
+        fold_staging(self.owner, tenant_id=T1)
+
+        tok1, req1 = record_requests.file_request(app, tenant_id=T1, words="F1 req 1.", tripwire=False)
+        tok2, req2 = record_requests.file_request(app, tenant_id=T1, words="F1 req 2.", tripwire=False)
+        record_requests.answer(app, tenant_id=T1, request_id=req1, seat=SHIELD_SEAT, answer_class="not_proved")
+        record_requests.answer(app, tenant_id=T1, request_id=req2, seat=SHIELD_SEAT, answer_class="not_proved")
+
+        res1 = sa.fulfill_direct_subject_access(
+            app, tenant_id=T1, request_id=req1, fulfilled_by=DIRECT_ACTOR,
+            commitment_key=COMMITMENT_KEY, now=self._db_clock(app),
+            session_token=sess, request_token=tok1,
+        )
+        res2 = sa.fulfill_direct_subject_access(
+            app, tenant_id=T1, request_id=req2, fulfilled_by=DIRECT_ACTOR,
+            commitment_key=COMMITMENT_KEY, now=self._db_clock(app),
+            session_token=sess, request_token=tok2,
+        )
+        self.assertEqual(len(res1.bundle["reports"]), 2)
+        self.assertEqual(len(res2.bundle["reports"]), 2)
+
+        folded = fold_staging(self.owner, tenant_id=T1)
+        self.assertEqual(folded["quarantined"], 0)
+        checkpoint_tenant(self.owner, tenant_id=T1, sign=lambda _q: b"fake-tsa-token-f1")
+
+        exported = export_card(app, tenant_id=T1, card_id=c1)
+        direct_views = [
+            ev for ev in exported["events"]
+            if ev["literal"] == "access.member_view"
+            and isinstance(ev.get("payload"), dict)
+            and ev["payload"].get("scope") == "subject_access.direct"
+        ]
+        self.assertGreaterEqual(len(direct_views), 2)
+        # Inspect the two newest direct views (for req1 and req2)
+        recent_two = direct_views[-2:]
+        static_commit_hex = res1.record.requester_commitment.hex()
+        seen_ties = set()
+        for ev in recent_two:
+            self.assertIsNone(ev["card_id"])
+            subjects = ev["payload"]["subjects"]
+            self.assertEqual(set(subjects.keys()), {"record_request"})
+            self.assertEqual(len(subjects["record_request"]), 1)
+            seen_ties.add(subjects["record_request"][0])
+            ev_json = json.dumps(ev, sort_keys=True)
+            for forbidden in (c1, c2, r1, r2, req1, req2, static_commit_hex):
+                self.assertNotIn(forbidden, ev_json)
+        self.assertEqual(len(seen_ties), 2)
+
+    def test_08_r3_f2_real_unanchored_self_asserted_appeal_never_spoofs_handover(self):
+        app = self._app(T1)
+        mref = "member-f2-alice-504pg"
+        m_email = "f2.alice.504pg@example.edu"
+        m_phone = "+12015550151"
+        sess, _ = self._seed_isolated_member(member_ref=mref, email=m_email, phone=m_phone)
+
+        with self.owner.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES (%s, 'active') RETURNING card_id", (T1,))
+            own_card = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.reports "
+                "(tenant_id, card_id, source_channel, reporter_ref, verification_tier, "
+                "intake_priority, content_text, provenance) "
+                "VALUES (%s, %s, 'member_web', %s, 'authenticated_member', 'normal', "
+                "'F2_ALICE_OWN_REPORT_PRESERVED', '{}'::jsonb) RETURNING report_id",
+                (T1, own_card, m_email),
+            )
+            own_rep = str(cur.fetchone()[0])
+
+        # Stranger opens TWO real un-anchored appeals via real appeal.open_appeal(report_id=None, ...)
+        spoof_1 = spine_appeal.open_appeal(
+            app,
+            tenant_id=T1,
+            by=m_email,
+            words="STRANGER_REAL_OPEN_APPEAL_BY_EMAIL_SECRET",
+            report_id=None,
+        )
+        spoof_2 = spine_appeal.open_appeal(
+            app,
+            tenant_id=T1,
+            by=f"reporter-of:{own_rep}",
+            words="STRANGER_REAL_OPEN_APPEAL_BY_REPORTER_OF_SECRET",
+            report_id=None,
+        )
+
+        # Verify BEFORE fold_staging AND AFTER fold_staging!
+        for stage_label in ("pre_fold", "post_fold"):
+            if stage_label == "post_fold":
+                fold_staging(self.owner, tenant_id=T1)
+            tok, req_id = record_requests.file_request(
+                app, tenant_id=T1, words=f"F2 probe {stage_label}.", tripwire=False
+            )
+            record_requests.answer(app, tenant_id=T1, request_id=req_id, seat=SHIELD_SEAT, answer_class="not_proved")
+            res = sa.fulfill_direct_subject_access(
+                app, tenant_id=T1, request_id=req_id, fulfilled_by=DIRECT_ACTOR,
+                commitment_key=COMMITMENT_KEY, now=self._db_clock(app),
+                session_token=sess, request_token=tok,
+            )
+            out_json = json.dumps(res.bundle, sort_keys=True)
+            self.assertIn("F2_ALICE_OWN_REPORT_PRESERVED", out_json)
+            self.assertEqual(res.bundle["appeals"], [])
+            for secret in (
+                "STRANGER_REAL_OPEN_APPEAL_BY_EMAIL_SECRET",
+                "STRANGER_REAL_OPEN_APPEAL_BY_REPORTER_OF_SECRET",
+                spoof_1["appeal_id"],
+                spoof_1["card_id"],
+                spoof_2["appeal_id"],
+                spoof_2["card_id"],
+            ):
+                self.assertNotIn(secret, out_json)
+
+    def test_09_r3_f3_shared_card_isolates_deflection_pages_stale_appeal_and_ride_back_sent(self):
+        app = self._app(T1)
+        alice_ref = "member-f3-alice-504pg"
+        alice_email = "f3.alice.504pg@example.edu"
+        bob_ref = "member-f3-bob-504pg"
+        bob_email = "f3.bob.504pg@example.edu"
+        sess_alice, _ = self._seed_isolated_member(member_ref=alice_ref, email=alice_email, phone="+12015550152")
+        self._seed_isolated_member(member_ref=bob_ref, email=bob_email, phone="+12015550153")
+
+        with self.owner.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES (%s, 'active') RETURNING card_id", (T1,))
+            scard = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.reports "
+                "(tenant_id, card_id, source_channel, reporter_ref, verification_tier, "
+                "intake_priority, content_text, provenance) "
+                "VALUES (%s, %s, 'member_web', %s, 'authenticated_member', 'normal', 'F3 Alice report', '{}'::jsonb) "
+                "RETURNING report_id",
+                (T1, scard, alice_email),
+            )
+            a_rep = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.reports "
+                "(tenant_id, card_id, source_channel, reporter_ref, verification_tier, "
+                "intake_priority, content_text, provenance) "
+                "VALUES (%s, %s, 'member_web', %s, 'authenticated_member', 'normal', 'F3 Bob report', '{}'::jsonb) "
+                "RETURNING report_id",
+                (T1, scard, bob_email),
+            )
+            b_rep = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx, status) "
+                "VALUES (%s, %s, 0, 'served')",
+                (T1, scard),
+            )
+            cur.execute(
+                "INSERT INTO spine.notices (tenant_id, card_id, audience_idx, state, owner_ref) "
+                "VALUES (%s, %s, 0, 'draft', 'ops-lead') RETURNING notice_id",
+                (T1, scard),
+            )
+            f3_notice = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.restore_reach_tasks (tenant_id, notice_id, member_ref, reason, high_need) "
+                "VALUES (%s, %s, %s, 'unreached_timeout', true) RETURNING task_id",
+                (T1, f3_notice, bob_ref),
+            )
+            b_task = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.appeals (tenant_id, card_id, opened_by, concerns, state) "
+                "VALUES (%s, %s, %s, '{}'::jsonb, 'opened') RETURNING appeal_id",
+                (T1, scard, f"reporter-of:{b_rep}"),
+            )
+            b_appeal = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.approvals "
+                "(tenant_id, card_id, approver_ref, reason, rendering_hash, artifact) "
+                "VALUES (%s, %s, 'ops-lead', 'ride-back witness', %s, '{}'::jsonb) RETURNING approval_id",
+                (T1, scard, b"\x01" * 32),
+            )
+            b_appr = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.ride_back_asks "
+                "(tenant_id, card_id, report_id, approval_id, leaf, channel, state, window_ends_at) "
+                "VALUES (%s, %s, %s, %s, 'utility.lighting', 'sms', 'sent', now() + interval '1 day') "
+                "RETURNING ask_id",
+                (T1, scard, b_rep, b_appr),
+            )
+            b_ask = str(cur.fetchone()[0])
+            b_page_1 = str(uuid.uuid4())
+            b_page_2 = str(uuid.uuid4())
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES "
+                "(%s, %s, 'redirect.deflection_sealed', %s::jsonb), "
+                "(%s, %s, 'redirect.deflection_sealed', %s::jsonb), "
+                "(%s, %s, 'page.sent', %s::jsonb), "
+                "(%s, %s, 'page.acknowledged', %s::jsonb), "
+                "(%s, %s, 'page.stale_escalated', %s::jsonb), "
+                "(%s, %s, 'report.stale_escalated', %s::jsonb), "
+                "(%s, %s, 'verification.ride_back_sent', %s::jsonb)",
+                (
+                    T1, scard, json.dumps({"surface": "member_web", "report_ref": b_rep,
+                                           "_actor": {"type": "system_job", "ref": "member_web_surface"}}),
+                    T1, scard, json.dumps({"surface": "member_web", "report_ref": a_rep,
+                                           "_actor": {"type": "system_job", "ref": "member_web_surface"}}),
+                    T1, scard, json.dumps({"page_id": b_page_1, "subject_kind": "restore_reach_high_need",
+                                           "subject_id": b_task, "class": "high_need_unreached",
+                                           "_actor": {"type": "system_job", "ref": "paging.sweep"}}),
+                    T1, scard, json.dumps({"page_id": b_page_1, "subject_kind": "restore_reach_high_need",
+                                           "subject_id": b_task,
+                                           "_actor": {"type": "human", "ref": "ops-lead"}}),
+                    T1, scard, json.dumps({"page_id": b_page_2, "subject_kind": "appeal_unanswered",
+                                           "subject_id": b_appeal, "cascade": "backup",
+                                           "_actor": {"type": "system_job", "ref": "paging.sweep"}}),
+                    T1, scard, json.dumps({"kind": "appeal_unanswered", "appeal_id": b_appeal,
+                                           "clock_minutes": 240, "routed_to": "ops-lead",
+                                           "_actor": {"type": "system_job", "ref": "escalation.sweep"}}),
+                    T1, scard, json.dumps({"ask_id": b_ask, "approval_id": b_appr, "channel": "sms",
+                                           "outcome": "sent", "window_ends_at": "2026-12-09T00:00:00+00:00",
+                                           "_actor": {"type": "system_job", "ref": "worker.ride_back"}}),
+                ),
+            )
+        fold_staging(self.owner, tenant_id=T1)
+
+        tok, req_id = record_requests.file_request(app, tenant_id=T1, words="F3 timeline probe.", tripwire=False)
+        record_requests.answer(app, tenant_id=T1, request_id=req_id, seat=SHIELD_SEAT, answer_class="not_proved")
+        res = sa.fulfill_direct_subject_access(
+            app, tenant_id=T1, request_id=req_id, fulfilled_by=DIRECT_ACTOR,
+            commitment_key=COMMITMENT_KEY, now=self._db_clock(app),
+            session_token=sess_alice, request_token=tok,
+        )
+        out_json = json.dumps(res.bundle, sort_keys=True)
+        for secret in (b_rep, b_task, b_appeal, b_ask, b_page_1, b_page_2, "high_need_unreached", "2026-12-09T00:00:00+00:00"):
+            self.assertNotIn(secret, out_json)
+        # Alice's own deflection survives; all 6 third-party events are empty-payload stubs
+        unredacted = [ev for ev in res.bundle["timeline"] if not ev.get("third_party_event_redacted")]
+        self.assertEqual(len(unredacted), 1)
+        self.assertEqual(unredacted[0]["literal"], "redirect.deflection_sealed")
+        self.assertEqual(unredacted[0]["payload"]["report_ref"], a_rep)
+
+    def test_10_r3_f4_and_f5_delimiter_leaks_segment_collision_dos_and_cc_mn_encodings(self):
+        app = self._app(T1)
+        # Seed campus third parties whose member_refs collide with alice.jones@example.edu segments & delimiters
+        for tp_ref in ("jones", "bob.smith", "sso:bob", "member-bob-r2"):
+            self._seed_isolated_member(member_ref=tp_ref, email=f"{tp_ref.replace(':', '.')}@example.edu")
+        sess_aj, _ = self._seed_isolated_member(
+            member_ref="member-alice-jones-504pg",
+            email="alice.jones@example.edu",
+            phone="+12015550154",
+        )
+        # Runtime-assembled PG-legal Cc, Mn, HTML5, double-percent, paren-area, and 0-prefixed phone probes
+        cc_email = "b\x07ob@example.edu"
+        cc_phone = "555" + "\x01" + "-0188"
+        mn_email = "bo\u0301b@example.edu"
+        html5_email = "bob&commat;example&period;edu"
+        semi_less = "bob&#x40example.edu"
+        dbl_pct = "%252B" + "1" + "201" + "555" + "0188"
+        uk_paren = "+" + "44" + " (020) " + "7946 " + "0188"
+        uk_unsep = "07" + "700" + "900" + "188"
+        prose = (
+            "Reach alice.jones@example.edu please. "
+            f"Filed by reporter-of:{self.bob_report_id}. "
+            "Witness was bob.smith. bob.smith: confirmed. folder/bob.smith "
+            f"Account sso:bob. ref:reporter-of:{self.bob_report_id} "
+            "Also member\u2013bob\u2013r2 and witness jones. "
+            f"Smuggled: {cc_email} {cc_phone} {mn_email} {html5_email} {semi_less} {dbl_pct} {uk_paren} {uk_unsep}."
+        )
+        with self.owner.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES (%s, 'active') RETURNING card_id", (T1,))
+            aj_card = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.reports "
+                "(tenant_id, card_id, source_channel, reporter_ref, verification_tier, "
+                "intake_priority, content_text, provenance) "
+                "VALUES (%s, %s, 'member_web', 'alice.jones@example.edu', 'authenticated_member', "
+                "'normal', %s, '{}'::jsonb)",
+                (T1, aj_card, prose),
+            )
+
+        tok, req_id = record_requests.file_request(app, tenant_id=T1, words="F4/F5 probe.", tripwire=False)
+        record_requests.answer(app, tenant_id=T1, request_id=req_id, seat=SHIELD_SEAT, answer_class="not_proved")
+        res = sa.fulfill_direct_subject_access(
+            app, tenant_id=T1, request_id=req_id, fulfilled_by=DIRECT_ACTOR,
+            commitment_key=COMMITMENT_KEY, now=self._db_clock(app),
+            session_token=sess_aj, request_token=tok,
+        )
+        self.assertEqual(len(res.bundle["reports"]), 1)
+        out_text = res.bundle["reports"][0]["content_text"]
+        self.assertEqual(res.bundle["reports"][0]["reporter_ref"], "alice.jones@example.edu")
+        self.assertIn("alice.jones@example.edu", out_text)
+        for leaked in (
+            self.bob_report_id, "bob.smith", "sso:bob", "member\u2013bob", "witness jones",
+            "commat", "&#x40", "%252b", "7946", "900188", "0188",
+        ):
+            self.assertNotIn(leaked, out_text.lower())
+
+    def test_11_r3_f6_bitemporal_contact_reassignment_and_superseded_email(self):
+        app = self._app(T1)
+        now_db = self._db_clock(self.owner)
+        t0 = now_db - timedelta(days=10)
+        t_early_rep = now_db - timedelta(days=8)
+        t_switch = now_db - timedelta(days=5)
+        t_new_contact = now_db - timedelta(days=4)
+
+        reassigned_phone = "+12015550155"
+        old_email = "f6.alice.old@example.edu"
+        new_email = "f6.alice.new@example.edu"
+        b_ref = "member-f6-bob-504pg"
+        a_ref = "member-f6-alice-504pg"
+
+        # Seed Bob holding reassigned_phone at [t0, t_switch) and Alice holding old_email at [t0, t_switch)
+        self._seed_isolated_member(member_ref=b_ref, phone=reassigned_phone, mirrored_at=t0)
+        sess_a, _ = self._seed_isolated_member(member_ref=a_ref, email=old_email, mirrored_at=t0)
+
+        with self.owner.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES (%s, 'active') RETURNING card_id", (T1,))
+            bob_card = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.reports "
+                "(tenant_id, card_id, source_channel, reporter_ref, verification_tier, "
+                "intake_priority, content_text, received_at, provenance) "
+                "VALUES (%s, %s, 'sms', %s, 'authenticated_member', 'normal', "
+                "'BOB_REASSIGNED_PHONE_PRIOR_SECRET', %s, '{}'::jsonb)",
+                (T1, bob_card, reassigned_phone, t_early_rep),
+            )
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES (%s, 'active') RETURNING card_id", (T1,))
+            alice_old_card = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.reports "
+                "(tenant_id, card_id, source_channel, reporter_ref, verification_tier, "
+                "intake_priority, content_text, received_at, provenance) "
+                "VALUES (%s, %s, 'member_web', %s, 'authenticated_member', 'normal', "
+                "'ALICE_SUPERSEDED_EMAIL_HISTORY_PRESERVED', %s, '{}'::jsonb)",
+                (T1, alice_old_card, old_email, t_early_rep),
+            )
+            # Supersede Bob's phone & Alice's old email at t_switch; assign phone & new email to Alice at t_new_contact
+            cur.execute(
+                "UPDATE spine.member_contacts SET superseded_at = %s "
+                "WHERE tenant_id = %s AND member_ref = %s AND channel = 'sms' AND superseded_at IS NULL",
+                (t_switch, T1, b_ref),
+            )
+            cur.execute(
+                "UPDATE spine.member_contacts SET superseded_at = %s "
+                "WHERE tenant_id = %s AND member_ref = %s AND channel = 'email' AND superseded_at IS NULL",
+                (t_switch, T1, a_ref),
+            )
+            cur.execute(
+                "INSERT INTO spine.member_contacts "
+                "(tenant_id, member_ref, channel, endpoint, source, as_of, mirrored_at) VALUES "
+                "(%s, %s, 'sms', %s, 'sis.seed', %s, %s), "
+                "(%s, %s, 'email', %s, 'sis.seed', %s, %s)",
+                (T1, a_ref, reassigned_phone, t_new_contact, t_new_contact,
+                 T1, a_ref, new_email, t_new_contact, t_new_contact),
+            )
+
+        tok, req_id = record_requests.file_request(app, tenant_id=T1, words="F6 bitemporal probe.", tripwire=False)
+        record_requests.answer(app, tenant_id=T1, request_id=req_id, seat=SHIELD_SEAT, answer_class="not_proved")
+        res = sa.fulfill_direct_subject_access(
+            app, tenant_id=T1, request_id=req_id, fulfilled_by=DIRECT_ACTOR,
+            commitment_key=COMMITMENT_KEY, now=self._db_clock(app),
+            session_token=sess_a, request_token=tok,
+        )
+        out_json = json.dumps(res.bundle, sort_keys=True)
+        self.assertNotIn("BOB_REASSIGNED_PHONE_PRIOR_SECRET", out_json)
+        self.assertNotIn(bob_card, out_json)
+        self.assertIn("ALICE_SUPERSEDED_EMAIL_HISTORY_PRESERVED", out_json)
+        self.assertEqual(len(res.bundle["reports"]), 1)
+
+    def test_12_r3_f8_real_notify_send_preserves_receipt_ref_and_gates_post_as_of_accept(self):
+        app = self._app(T1)
+        a_ref = "member-f8-alice-504pg"
+        a_phone = "+12015550156"
+        sess_a, _ = self._seed_isolated_member(member_ref=a_ref, phone=a_phone)
+
+        with self.owner.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES (%s, 'active') RETURNING card_id", (T1,))
+            f8_card = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx, status) "
+                "VALUES (%s, %s, 0, 'served')",
+                (T1, f8_card),
+            )
+            cur.execute(
+                "INSERT INTO spine.approvals "
+                "(tenant_id, card_id, approver_ref, reason, rendering_hash, artifact) "
+                "VALUES (%s, %s, 'ops-lead', 'F8 notify send witness', %s, '{}'::jsonb) RETURNING approval_id",
+                (T1, f8_card, b"\x02" * 32),
+            )
+            appr_id = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.notices "
+                "(tenant_id, card_id, audience_idx, state, owner_ref, approval_id, expiry) "
+                "VALUES (%s, %s, 0, 'dispatching', 'ops-lead', %s, now() + interval '1 day') "
+                "RETURNING notice_id",
+                (T1, f8_card, appr_id),
+            )
+            n_before = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.notices "
+                "(tenant_id, card_id, audience_idx, state, owner_ref, approval_id, expiry) "
+                "VALUES (%s, %s, 0, 'dispatching', 'ops-lead', %s, now() + interval '1 day') "
+                "RETURNING notice_id",
+                (T1, f8_card, appr_id),
+            )
+            n_after = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.delivery_projections "
+                "(tenant_id, notice_id, recipient_ref, channel, state, endpoint) "
+                "VALUES (%s, %s, %s, 'sms', 'queued', %s) RETURNING delivery_id",
+                (T1, n_before, a_ref, a_phone),
+            )
+            del_before = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.delivery_projections "
+                "(tenant_id, notice_id, recipient_ref, channel, state, endpoint) "
+                "VALUES (%s, %s, %s, 'sms', 'queued', %s) RETURNING delivery_id",
+                (T1, n_after, a_ref, a_phone),
+            )
+            del_after = str(cur.fetchone()[0])
+
+        # Drive REAL notify/send.py delivery on del_before BEFORE fulfillment
+        t_send_1 = self._db_clock(app)
+        notify_send._move(
+            app, tenant_id=T1, card_id=f8_card, delivery_id=del_before,
+            expect="queued", to="sending", wire="fake", channel="sms",
+            send_clock=t_send_1, notice_id=n_before,
+        )
+        notify_send._move(
+            app, tenant_id=T1, card_id=f8_card, delivery_id=del_before,
+            expect="sending", to="gateway_accepted",
+            provider_ref="SM-fake-real-504-before", wire="fake", channel="sms",
+            send_clock=self._db_clock(app), notice_id=n_before,
+        )
+        fold_staging(self.owner, tenant_id=T1)
+
+        tok, req_id = record_requests.file_request(app, tenant_id=T1, words="F8 receipt_ref probe.", tripwire=False)
+        record_requests.answer(app, tenant_id=T1, request_id=req_id, seat=SHIELD_SEAT, answer_class="not_proved")
+        t_fulfill = self._db_clock(app)
+        first = sa.fulfill_direct_subject_access(
+            app, tenant_id=T1, request_id=req_id, fulfilled_by=DIRECT_ACTOR,
+            commitment_key=COMMITMENT_KEY, now=t_fulfill,
+            session_token=sess_a, request_token=tok,
+        )
+        by_del = {n["delivery_id"]: n for n in first.bundle["notices"]}
+        self.assertEqual(by_del[del_before]["receipt_ref"], "SM-fake-real-504-before")
+        self.assertIsNone(by_del[del_after]["receipt_ref"])
+
+        # Now drive REAL notify/send.py accept on del_after AFTER t_fulfill!
+        t_send_2 = self._db_clock(app)
+        notify_send._move(
+            app, tenant_id=T1, card_id=f8_card, delivery_id=del_after,
+            expect="queued", to="sending", wire="fake", channel="sms",
+            send_clock=t_send_2, notice_id=n_after,
+        )
+        notify_send._move(
+            app, tenant_id=T1, card_id=f8_card, delivery_id=del_after,
+            expect="sending", to="gateway_accepted",
+            provider_ref="SM-fake-real-504-after", wire="fake", channel="sms",
+            send_clock=self._db_clock(app), notice_id=n_after,
+        )
+        fold_staging(self.owner, tenant_id=T1)
+
+        # Replay MUST preserve del_before's receipt_ref, STILL withhold del_after's post-as_of receipt_ref,
+        # and match bundle_sha256 byte-for-byte!
+        replay = sa.fulfill_direct_subject_access(
+            app, tenant_id=T1, request_id=req_id, fulfilled_by=DIRECT_ACTOR,
+            commitment_key=COMMITMENT_KEY, now=self._db_clock(app),
+            session_token=sess_a, request_token=tok,
+        )
+        self.assertTrue(replay.idempotent_replay)
+        self.assertEqual(sa.canonical_bundle_sha256(replay.bundle), first.record.bundle_sha256)
+        replay_by_del = {n["delivery_id"]: n for n in replay.bundle["notices"]}
+        self.assertEqual(replay_by_del[del_before]["receipt_ref"], "SM-fake-real-504-before")
+        self.assertIsNone(replay_by_del[del_after]["receipt_ref"])
 
 
 if __name__ == "__main__":
