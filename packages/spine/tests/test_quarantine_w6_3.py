@@ -1657,6 +1657,378 @@ class QuarantineW63Live(unittest.TestCase):
 
             self.assertEqual(errors, [], f"iteration {i}: cross-channel deadlock/error: {errors}")
 
+    def test_pr2233_r2_submit_report_opportunistic_drain_vs_multicard_readmit_no_deadlock(
+            self):
+        """[P1-1] Live PG18 deterministic AB-BA deadlock regression under
+        `spine_app`: `submit_report(..., _drain=True)` draining O1 (linked to
+        C_high) then O2 (linked to C_low < C_high) concurrently with
+        `readmit_quarantined` on a multi-card `access.member_view` row
+        referencing `[C_low, C_high]` must NEVER hit `DeadlockDetected`
+        (`SQLSTATE 40P01`) because opportunistic drain commits each row in its
+        own top-level transaction, releasing `C_high FOR SHARE` before
+        claiming `O2`."""
+        c1, _ = self._seed_card(implicated_refs=None, shield_level="default")
+        c2, _ = self._seed_card(implicated_refs=None, shield_level="default")
+        c_low, c_high = (c1, c2) if c1 < c2 else (c2, c1)
+
+        # Queue O1 (earlier enqueued_at, linked to C_high) then O2 (linked to C_low)
+        self._own(
+            "INSERT INTO spine.intake_overflow "
+            "(tenant_id, payload, priority, enqueued_at) "
+            "VALUES (%s, %s::jsonb, 'normal', now() - interval '10 seconds'), "
+            "(%s, %s::jsonb, 'normal', now() - interval '5 seconds')",
+            T1, json.dumps({
+                "source_channel": "member_web",
+                "reporter_ref": "p11-o1@example.edu",
+                "verification_tier": "unverified",
+                "content_text": f"Fictional p11 O1 {uuid.uuid4().hex}.",
+                "provenance": {"source": "member_web", "chain": "direct"},
+                damper._W6_3_SHIELD_KEY: {
+                    "implicated_refs": [], "any_elevated": False,
+                    "linked_card_ids": [c_high]},
+            }),
+            T1, json.dumps({
+                "source_channel": "member_web",
+                "reporter_ref": "p11-o2@example.edu",
+                "verification_tier": "unverified",
+                "content_text": f"Fictional p11 O2 {uuid.uuid4().hex}.",
+                "provenance": {"source": "member_web", "chain": "direct"},
+                damper._W6_3_SHIELD_KEY: {
+                    "implicated_refs": [], "any_elevated": False,
+                    "linked_card_ids": [c_low]},
+            }))
+        q_mv = self._insert_quarantine({
+            "staging_id": str(uuid.uuid4()),
+            "card_id": None,
+            "literal": "access.member_view",
+            "payload": {"subjects": {"card": [c_low, c_high]}},
+        })
+
+        o1_locked_c_high = threading.Event()
+        readmit_started = threading.Event()
+        real_intake = damper.intake_report
+        o1_seen = []
+
+        def synchronized_intake(conn, **kw):
+            res = real_intake(conn, **kw)
+            if not o1_seen and "p11 O1" in (kw.get("content_text") or ""):
+                o1_seen.append(True)
+                # O1 now holds `C_high FOR SHARE`. Wake Thread B (multi-card
+                # readmit) and wait until Thread B has either acquired `C_low`
+                # and is waiting on `C_high` (AB-BA trigger if O1 didn't commit!)
+                # or already finished.
+                o1_locked_c_high.set()
+                readmit_started.wait(timeout=3.0)
+                time.sleep(0.25)
+            return res
+
+        conn_a = psycopg.connect(self.app_dsn, autocommit=True)
+        conn_b = psycopg.connect(self.app_dsn, autocommit=True)
+        conn_a.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+        conn_b.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+        errors_a: list[BaseException] = []
+        errors_b: list[BaseException] = []
+
+        def run_submit():
+            try:
+                damper.submit_report(
+                    conn_a, tenant_id=T1, source_channel="member_web",
+                    reporter_ref="p11-arriver@example.edu",
+                    verification_tier="unverified",
+                    content_text=f"Fictional p11 arrival {uuid.uuid4().hex}.",
+                    provenance={"source": "member_web", "chain": "direct"},
+                    _drain=True)
+            except BaseException as exc:
+                errors_a.append(exc)
+
+        def run_readmit():
+            try:
+                if not o1_locked_c_high.wait(timeout=5.0):
+                    return
+                readmit_started.set()
+                try:
+                    readmit_quarantined(
+                        conn_b, tenant_id=T1, quarantine_id=q_mv,
+                        operator_ref=BYSTANDER_SEAT,
+                        reason="p11 multi-card readmit")
+                except ValueError:
+                    # Expected: non-intake access.member_view row is 409/ValueError
+                    pass
+            except BaseException as exc:
+                errors_b.append(exc)
+
+        try:
+            with (
+                mock.patch.dict(damper.ADMISSION, {"unverified_per_window": 10_000}),
+                mock.patch.object(damper, "intake_report", side_effect=synchronized_intake),
+            ):
+                ta = threading.Thread(target=run_submit, daemon=True)
+                tb = threading.Thread(target=run_readmit, daemon=True)
+                ta.start()
+                tb.start()
+                ta.join(timeout=10.0)
+                tb.join(timeout=10.0)
+                self.assertFalse(ta.is_alive() or tb.is_alive(),
+                                 "threads hung during concurrent drain/readmit")
+        finally:
+            conn_a.close()
+            conn_b.close()
+
+        self.assertEqual(errors_a, [], f"[P1-1] submit_report failed/deadlocked: {errors_a}")
+        self.assertEqual(errors_b, [], f"[P1-1] readmit_quarantined failed/deadlocked: {errors_b}")
+
+    def test_pr2233_r2_real_escalations_and_resolve_member_view_w6_3_shielded(
+            self):
+        """[P1-2] Live PG18 under `spine_app`: real card-free
+        `access.member_view` rows emitted by `GET /api/console/escalations` and
+        `POST /api/console/escalations/{task_id}/resolve` (`subjects.notice` /
+        `subjects.task`), plus `subjects.task` (`escalation_tasks`),
+        `subjects.page`, `subjects.assignment`, and `subjects.episode`, are
+        ALL withheld from an implicated seat on `GET /api/console/quarantine`
+        and return flat `404` on `POST /api/console/quarantine/{id}/readmit`."""
+        card_esc, _ = self._seed_card(
+            implicated_refs=[IMPLICATED_SEAT], shield_level="elevated")
+        # Real audience + notice + restore_reach_task for `card_esc`
+        self._own(
+            "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx, status) "
+            "VALUES (%s, %s, 0, 'unserved')", T1, card_esc)
+        [(notice_id,)] = self._own(
+            "INSERT INTO spine.notices "
+            "(tenant_id, card_id, audience_idx, state, owner_ref) "
+            "VALUES (%s, %s, 0, 'draft', %s) RETURNING notice_id::text",
+            T1, card_esc, BYSTANDER_SEAT)
+        [(rr_task_id,)] = self._own(
+            "INSERT INTO spine.restore_reach_tasks "
+            "(tenant_id, notice_id, member_ref, reason, high_need) "
+            "VALUES (%s, %s, 'unreached-p12@example.edu', 'unreached_timeout', true) "
+            "RETURNING task_id::text", T1, notice_id)
+
+        # Also seed escalation_tasks, pages, assignments, emergency_handoffs
+        [(esc_task_id,)] = self._own(
+            "INSERT INTO spine.escalation_tasks (tenant_id, card_id, kind) "
+            "VALUES (%s, %s, 'triage_stale') RETURNING task_id::text",
+            T1, card_esc)
+        [(page_id,)] = self._own(
+            "INSERT INTO spine.pages "
+            "(tenant_id, subject_kind, subject_id, card_id, contact_ref, "
+            "channel, ack_deadline) "
+            "VALUES (%s, 'escalation_task', %s, %s, 'oncall-p12@example.edu', "
+            "'sms', now() + interval '15 minutes') RETURNING page_id::text",
+            T1, esc_task_id, card_esc)
+        [(assign_id,)] = self._own(
+            "INSERT INTO spine.assignment_states "
+            "(tenant_id, card_id, state, assignee_ref, assigned_by, assigned_at, "
+            "ack_deadline) "
+            "VALUES (%s, %s, 'assigned', 'facilities-oncall', %s, now(), "
+            "now() + interval '15 minutes') RETURNING assignment_id::text",
+            T1, card_esc, BYSTANDER_SEAT)
+        [(episode_id,)] = self._own(
+            "INSERT INTO spine.emergency_handoffs "
+            "(tenant_id, card_id, origin_at, origin_basis, phase) "
+            "VALUES (%s, %s, now(), 'discovery_only', 'waiting_proof') "
+            "RETURNING episode_id::text", T1, card_esc)
+
+        # Drive the REAL routes as bystander so real `access.member_view` rows
+        # are staged with `card_id IS NULL` and `subjects = {notice, task}`.
+        self._sign_in(BYSTANDER_SEAT)
+        before_sids = {
+            r[0] for r in self._own(
+                "SELECT staging_id::text FROM spine.event_staging "
+                "WHERE tenant_id = %s AND literal = 'access.member_view'", T1)
+        }
+        r_list = self.client.get("/api/console/escalations")
+        self.assertEqual(r_list.status_code, 200, r_list.text)
+        self.assertIn(rr_task_id, {e["task_id"] for e in r_list.json()["escalations"]})
+
+        list_mv = [
+            (sid, cid, payload) for sid, cid, payload in self._own(
+                "SELECT staging_id::text, card_id::text, payload "
+                "FROM spine.event_staging "
+                "WHERE tenant_id = %s AND literal = 'access.member_view'", T1)
+            if sid not in before_sids
+        ]
+        self.assertEqual(len(list_mv), 1, list_mv)
+        _, list_cid, list_payload = list_mv[0]
+        self.assertIsNone(list_cid)
+        self.assertIn(notice_id, list_payload["subjects"].get("notice", []))
+        self.assertIn(rr_task_id, list_payload["subjects"].get("task", []))
+
+        before_resolve_sids = before_sids | {list_mv[0][0]}
+        r_res = self.client.post(
+            f"/api/console/escalations/{rr_task_id}/resolve",
+            json={"reason": "fictional manual reach verified"})
+        self.assertEqual(r_res.status_code, 200, r_res.text)
+        res_mv = [
+            (sid, cid, payload) for sid, cid, payload in self._own(
+                "SELECT staging_id::text, card_id::text, payload "
+                "FROM spine.event_staging "
+                "WHERE tenant_id = %s AND literal = 'access.member_view'", T1)
+            if sid not in before_resolve_sids
+        ]
+        self.assertEqual(len(res_mv), 1, res_mv)
+        _, res_cid, res_payload = res_mv[0]
+        self.assertIsNone(res_cid)
+        self.assertEqual(res_payload["subjects"],
+                         {"notice": [notice_id], "task": [rr_task_id]})
+
+        # Quarantine copies using fresh staging_ids (so linkage MUST resolve
+        # through `subjects.*`, NOT `event_staging.card_id`).
+        hidden = {
+            "real_get_escalations": self._insert_quarantine({
+                "staging_id": str(uuid.uuid4()), "card_id": None,
+                "literal": "access.member_view", "payload": list_payload}),
+            "real_resolve_escalation": self._insert_quarantine({
+                "staging_id": str(uuid.uuid4()), "card_id": None,
+                "literal": "access.member_view", "payload": res_payload}),
+            "task_only_restore_reach": self._insert_quarantine({
+                "staging_id": str(uuid.uuid4()), "card_id": None,
+                "literal": "access.member_view",
+                "payload": {"subjects": {"task": [rr_task_id]}}}),
+            "notice_only": self._insert_quarantine({
+                "staging_id": str(uuid.uuid4()), "card_id": None,
+                "literal": "access.member_view",
+                "payload": {"subjects": {"notice": [notice_id]}}}),
+            "escalation_task_only": self._insert_quarantine({
+                "staging_id": str(uuid.uuid4()), "card_id": None,
+                "literal": "access.member_view",
+                "payload": {"subjects": {"task": [esc_task_id]}}}),
+            "page_only": self._insert_quarantine({
+                "staging_id": str(uuid.uuid4()), "card_id": None,
+                "literal": "access.member_view",
+                "payload": {"subjects": {"page": [page_id]}}}),
+            "assignment_only": self._insert_quarantine({
+                "staging_id": str(uuid.uuid4()), "card_id": None,
+                "literal": "access.member_view",
+                "payload": {"subjects": {"assignment": [assign_id]}}}),
+            "episode_only": self._insert_quarantine({
+                "staging_id": str(uuid.uuid4()), "card_id": None,
+                "literal": "access.member_view",
+                "payload": {"subjects": {"episode": [episode_id]}}}),
+        }
+        # Malformed non-array subjects row must stay visible and NEVER crash (22023)
+        malformed_qid = self._insert_quarantine({
+            "staging_id": str(uuid.uuid4()), "card_id": None,
+            "literal": "access.member_view",
+            "payload": {"subjects": {
+                "notice": "scalar-not-array", "task": 999,
+                "page": True, "assignment": {}, "episode": None}}})
+
+        # Implicated seat: ALL 8 hidden on GET /quarantine AND flat 404 on POST /readmit
+        self._sign_in(IMPLICATED_SEAT)
+        r_q = self.client.get("/api/console/quarantine")
+        self.assertEqual(r_q.status_code, 200, r_q.text)
+        seen_imp = {q["quarantine_id"] for q in r_q.json()["quarantined"]}
+        self.assertIn(malformed_qid, seen_imp)
+        for label, qid in hidden.items():
+            with self.subTest(implicated_hidden=label):
+                self.assertNotIn(qid, seen_imp,
+                                 f"[P1-2] {label} leaked on GET /quarantine")
+                r_p = self.client.post(
+                    f"/api/console/quarantine/{qid}/readmit",
+                    json={"reason": f"p12 probe {label}"})
+                self.assertEqual(
+                    r_p.status_code, 404,
+                    f"[P1-2] {label} leaked {r_p.status_code} ({r_p.text}) on POST /readmit")
+                self.assertEqual(r_p.json(), {"detail": _FLAT_MISS_QUARANTINE})
+
+        # Bystander still sees all 8 and receives genuine 409 on readmit
+        self._sign_in(BYSTANDER_SEAT)
+        r_qb = self.client.get("/api/console/quarantine")
+        self.assertEqual(r_qb.status_code, 200, r_qb.text)
+        seen_by = {q["quarantine_id"] for q in r_qb.json()["quarantined"]}
+        for label, qid in hidden.items():
+            with self.subTest(bystander_sees=label):
+                self.assertIn(qid, seen_by)
+                r_pb = self.client.post(
+                    f"/api/console/quarantine/{qid}/readmit",
+                    json={"reason": f"p12 bystander {label}"})
+                self.assertEqual(r_pb.status_code, 409, r_pb.text)
+
+    def test_pr2233_r2_second_cycle_sms_dead_letter_preserves_q1_backlink(self):
+        """[P2-1] Live PG18 under `spine_app`: 2nd-cycle SMS dead-letter
+        (`Q1 -> O2 -> Q2 -> C_new`) preserves `Q1`'s `source_quarantine_id`
+        backlink onto `C_new` in BOTH landing modes (direct `admitted` from
+        `Q2`, AND `Q2 -> O3 -> drain_overflow()`), so post-landing implication
+        on `C_new` returns flat `404` for BOTH `Q1` and `Q2`."""
+        for second_mode in ("direct_admit", "second_overflow_drain"):
+            with self.subTest(second_mode=second_mode):
+                tag = uuid.uuid4().hex
+                q1 = self._insert_quarantine({
+                    "source": INTAKE_SOURCE, "overflow_id": str(uuid.uuid4()),
+                    "payload": {
+                        "source_channel": "member_sms",
+                        "reporter_ref": f"r-p21-{tag[:6]}@example.edu",
+                        "verification_tier": "unverified",
+                        "content_text": f"Fictional 2nd-cycle SMS {tag}.",
+                        "provenance": {"source": "member_sms", "chain": "twilio"},
+                    }},
+                    reason="undrainable intake_overflow row: ValueError")
+                # Cycle 1: bystander readmits Q1 while saturated -> O2
+                self._sign_in(BYSTANDER_SEAT)
+                with mock.patch.dict(damper.ADMISSION,
+                                     {"unverified_per_window": 0}):
+                    r1 = self.client.post(
+                        f"/api/console/quarantine/{q1}/readmit",
+                        json={"reason": "cycle 1 saturated readmit"})
+                self.assertEqual(r1.status_code, 200, r1.text)
+                self.assertEqual(r1.json()["disposition"], "overflowed")
+                o2_id = r1.json()["overflow_id"]
+
+                # O2 fails during drain_overflow -> dead-letters into Q2
+                real_intake = damper.intake_report
+
+                def fail_o2(conn, **kw):
+                    if tag in (kw.get("content_text") or ""):
+                        raise ValueError("fictional 2nd-cycle drain failure")
+                    return real_intake(conn, **kw)
+
+                with mock.patch.object(damper, "intake_report", side_effect=fail_o2):
+                    damper.drain_overflow(
+                        self.app, tenant_id=T1, source_channel="member_sms",
+                        limit=10)
+                [(q2,)] = self._own(
+                    "SELECT quarantine_id::text FROM spine.staging_quarantine "
+                    "WHERE tenant_id = %s AND reconciled_at IS NULL "
+                    "  AND staging_row->>'overflow_id' = %s",
+                    T1, o2_id)
+
+                # Cycle 2: bystander readmits Q2 (direct admit OR overflow -> drain)
+                cap_val = 10_000 if second_mode == "direct_admit" else 0
+                with mock.patch.dict(damper.ADMISSION,
+                                     {"unverified_per_window": cap_val}):
+                    r2 = self.client.post(
+                        f"/api/console/quarantine/{q2}/readmit",
+                        json={"reason": f"cycle 2 {second_mode}"})
+                self.assertEqual(r2.status_code, 200, r2.text)
+                body2 = r2.json()
+                if second_mode == "direct_admit":
+                    self.assertEqual(body2["disposition"], "admitted")
+                    c_new = body2["card_id"]
+                else:
+                    self.assertEqual(body2["disposition"], "overflowed")
+                    o3_id = body2["overflow_id"]
+                    drained = damper.drain_overflow(
+                        self.app, tenant_id=T1, source_channel="member_sms",
+                        limit=10)
+                    c_new = [d["card_id"] for d in drained
+                             if d["overflow_id"] == o3_id][0]
+
+                # Post-landing implication on C_new MUST hide BOTH Q1 and Q2 (flat 404)
+                self._own(
+                    "UPDATE spine.cards SET implicated_refs = %s::text[] "
+                    "WHERE tenant_id = %s AND card_id = %s",
+                    [IMPLICATED_SEAT], T1, c_new)
+                self._sign_in(IMPLICATED_SEAT)
+                for label, qid in (("Q1", q1), ("Q2", q2)):
+                    r_probe = self.client.post(
+                        f"/api/console/quarantine/{qid}/readmit",
+                        json={"reason": f"p21 probe {label}"})
+                    self.assertEqual(
+                        r_probe.status_code, 404,
+                        f"[P2-1] {second_mode} {label} leaked {r_probe.status_code}: {r_probe.text}")
+                    self.assertEqual(r_probe.json(),
+                                     {"detail": _FLAT_MISS_QUARANTINE})
+
 
 if __name__ == "__main__":
     unittest.main()

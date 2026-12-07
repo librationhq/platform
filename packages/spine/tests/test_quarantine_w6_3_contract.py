@@ -1259,6 +1259,386 @@ class QuarantineW63Contract(unittest.TestCase):
                 cur, tenant_id=T1, operator_ref="{" + OP_UUID.upper() + "}")
         self.assertIn(OP_UUID.lower(), brefs)
 
+    def test_pr2233_r2_all_4_cures_contract(self):
+        """PR #2233 Round-2/3 contract witnessing ALL 4 Side-Kick findings:
+        - [P1-1] `submit_report(_drain=True)` runs each opportunistic drain
+                 row in its own top-level transaction (committing `FOR SHARE`
+                 card locks before claiming the next row), and caps nested
+                 caller-managed transactions to `limit=1`;
+        - [P1-2] `_extract_quarantine_links`, `quarantine_read._OPEN`, and
+                 `damper._LOCK_LINKED_CARDS_SQL` resolve `subjects.notice`,
+                 `subjects.task` (`restore_reach_tasks -> notices` and
+                 `escalation_tasks`), `subjects.page`, `subjects.assignment`,
+                 and `subjects.episode` with planner-safe `jsonb_typeof` guards
+                 and explicit `tenant_id = %(t)s` scoping;
+        - [P2-1] 2nd-cycle SMS dead-letter (`Q1 -> O2 -> Q2 -> C_new`, both
+                 direct `admitted` and `overflowed -> drain_overflow()`) carries
+                 `source_quarantine_ids` and backfills `readmitted_card_id` on
+                 ALL ancestor quarantine rows in ascending UUID order;
+        - [P2-2] Defense-in-depth `pg_catalog.` qualification on
+                 `current_setting`, `unnest`, `pg_advisory_xact_lock`,
+                 `hashtext`, and `jsonb_build_object` across touched SQL."""
+        import inspect as _inspect
+        import json as _json
+        import re as _re
+
+        # ── [P1-1] Per-row top-level transaction on opportunistic drain ──
+        c_low = "00000000-0000-4000-8000-000000000101"
+        c_high = "00000000-0000-4000-8000-000000000202"
+        o1_id = str(uuid.uuid4())
+        o2_id = str(uuid.uuid4())
+        pending_rows = [
+            (o1_id, {
+                "source_channel": "member_web",
+                "reporter_ref": "r1@example.edu",
+                "verification_tier": "unverified",
+                "content_text": "Fictional queued row 1.",
+                "provenance": {"source": "member_web", "chain": "direct"},
+                damper._W6_3_SHIELD_KEY: {
+                    "implicated_refs": [], "any_elevated": False,
+                    "linked_card_ids": [c_high],
+                },
+            }, "normal", FIXED_NOW),
+            (o2_id, {
+                "source_channel": "member_web",
+                "reporter_ref": "r2@example.edu",
+                "verification_tier": "unverified",
+                "content_text": "Fictional queued row 2.",
+                "provenance": {"source": "member_web", "chain": "direct"},
+                damper._W6_3_SHIELD_KEY: {
+                    "implicated_refs": [], "any_elevated": False,
+                    "linked_card_ids": [c_low],
+                },
+            }, "normal", FIXED_NOW),
+        ]
+        events_log: list[str] = []
+
+        class _DepthTrackingConn(_RecordingConn):
+            def __init__(self, handler, *, autocommit: bool = True,
+                         initial_depth: int = 0):
+                super().__init__(handler, autocommit=autocommit)
+                self._depth = initial_depth
+
+            @property
+            def info(self):
+                import psycopg as _psycopg
+
+                class _Info:
+                    transaction_status = (
+                        _psycopg.pq.TransactionStatus.IDLE
+                        if self._depth == 0
+                        else _psycopg.pq.TransactionStatus.INTRANS
+                    )
+                return _Info()
+
+            @contextlib.contextmanager
+            def transaction(self):
+                self._depth += 1
+                self.tx_started += 1
+                events_log.append(f"begin:{self._depth}")
+                try:
+                    yield
+                except BaseException:
+                    self.tx_rolled_back += 1
+                    events_log.append(f"rollback:{self._depth}")
+                    self._depth -= 1
+                    raise
+                else:
+                    self.tx_committed += 1
+                    events_log.append(f"commit:{self._depth}")
+                    self._depth -= 1
+
+        def opp_handler(sql, params):
+            low = sql.lower()
+            if "pg_advisory_xact_lock" in low:
+                return [(None,)]
+            if "from spine.reports" in low and "count(*)" in low:
+                return [(0,)]
+            if "from spine.appeals" in low and "count(*)" in low:
+                return [(0,)]
+            if "from spine.intake_overflow" in low and "count(*)" in low:
+                return [(len(pending_rows),)]
+            if "from spine.intake_overflow" in low and "for update skip locked" in low:
+                return [pending_rows.pop(0)] if pending_rows else []
+            if "from spine.cards" in low and "for share" in low:
+                cids = (params or {}).get("card_ids", [])
+                events_log.append(f"lock_cards:{cids}")
+                return []
+            if low.strip().startswith("update spine.intake_overflow"):
+                return [(params[1],)]
+            if "into intake_meta.content_keys" in low:
+                return [(1,)]
+            return []
+
+        dconn = _DepthTrackingConn(opp_handler, autocommit=True, initial_depth=0)
+        with mock.patch.object(
+            damper, "intake_report",
+            side_effect=lambda *a, **kw: {
+                "card_id": str(uuid.uuid4()), "report_id": str(uuid.uuid4())},
+        ):
+            out = damper.submit_report(
+                dconn, tenant_id=T1, source_channel="member_web",
+                reporter_ref="arriver@example.edu",
+                verification_tier="unverified",
+                content_text="Fictional fresh arrival.",
+                provenance={"source": "member_web", "chain": "direct"},
+                _drain=True)
+        self.assertEqual(out["disposition"], "admitted")
+        idx_high = events_log.index(f"lock_cards:['{c_high}']")
+        idx_low = events_log.index(f"lock_cards:['{c_low}']")
+        self.assertIn(
+            "commit:1", events_log[idx_high:idx_low],
+            f"[P1-1] O1's top-level tx MUST commit before O2 locks C_low: {events_log}")
+
+        # Inside an already-open caller transaction (`INTRANS`), cap to limit=1
+        pending_rows[:] = [
+            (str(uuid.uuid4()), {
+                "source_channel": "member_web",
+                "reporter_ref": "n1@example.edu",
+                "verification_tier": "unverified",
+                "content_text": "Fictional nested 1.",
+                "provenance": {"source": "member_web", "chain": "direct"},
+                damper._W6_3_SHIELD_KEY: {
+                    "implicated_refs": [], "any_elevated": False,
+                    "linked_card_ids": [c_high]},
+            }, "normal", FIXED_NOW),
+            (str(uuid.uuid4()), {
+                "source_channel": "member_web",
+                "reporter_ref": "n2@example.edu",
+                "verification_tier": "unverified",
+                "content_text": "Fictional nested 2.",
+                "provenance": {"source": "member_web", "chain": "direct"},
+                damper._W6_3_SHIELD_KEY: {
+                    "implicated_refs": [], "any_elevated": False,
+                    "linked_card_ids": [c_low]},
+            }, "normal", FIXED_NOW),
+        ]
+        events_log.clear()
+        nested_conn = _DepthTrackingConn(
+            opp_handler, autocommit=False, initial_depth=1)
+        with mock.patch.object(
+            damper, "intake_report",
+            side_effect=lambda *a, **kw: {
+                "card_id": str(uuid.uuid4()), "report_id": str(uuid.uuid4())},
+        ):
+            damper.submit_report(
+                nested_conn, tenant_id=T1, source_channel="member_web",
+                reporter_ref="nested-arriver@example.edu",
+                verification_tier="unverified",
+                content_text="Fictional nested arrival.",
+                provenance={"source": "member_web", "chain": "direct"},
+                _drain=True)
+        self.assertEqual(
+            len(pending_rows), 1,
+            "[P1-1] nested caller-owned tx must drain at most 1 row")
+
+        # ── [P1-2] subjects.notice / task / page / assignment / episode ──
+        notice_id = str(uuid.uuid4())
+        task_id = str(uuid.uuid4())
+        page_id = str(uuid.uuid4())
+        assign_id = str(uuid.uuid4())
+        episode_id = str(uuid.uuid4())
+        links = damper._extract_quarantine_links({
+            "card_id": None,
+            "literal": "access.member_view",
+            "payload": {
+                "subjects": {
+                    "notice": [f"{{{notice_id.upper()}}}", "bad"],
+                    "task": [f"urn:uuid:{task_id}"],
+                    "page": [page_id],
+                    "assignment": [assign_id],
+                    "episode": [episode_id],
+                },
+            },
+        })
+        self.assertEqual(links["notice_ids"], [notice_id])
+        self.assertEqual(links["task_ids"], [task_id])
+        self.assertEqual(links["page_ids"], [page_id])
+        self.assertEqual(links["assignment_ids"], [assign_id])
+        self.assertEqual(links["episode_ids"], [episode_id])
+
+        # Non-array subjects shapes must never raise
+        bad_links = damper._extract_quarantine_links({
+            "card_id": None,
+            "payload": {"subjects": {
+                "notice": "not-an-array", "task": 42,
+                "page": {}, "assignment": None, "episode": True}},
+        })
+        for key in ("notice_ids", "task_ids", "page_ids",
+                    "assignment_ids", "episode_ids"):
+            self.assertEqual(bad_links[key], [])
+
+        for tbl in ("spine.notices", "spine.restore_reach_tasks",
+                    "spine.escalation_tasks", "spine.pages",
+                    "spine.assignment_states", "spine.emergency_handoffs"):
+            self.assertIn(tbl, quarantine_read._OPEN,
+                          f"[P1-2] {tbl} missing from quarantine_read._OPEN")
+            self.assertIn(tbl, damper._LOCK_LINKED_CARDS_SQL,
+                          f"[P1-2] {tbl} missing from damper._LOCK_LINKED_CARDS_SQL")
+        for kind in ("notice", "task", "page", "assignment", "episode"):
+            self.assertIn(
+                f"pg_catalog.jsonb_typeof(q.staging_row->'payload'->'subjects'->'{kind}') = 'array'",
+                quarantine_read._OPEN,
+                f"[P1-2] planner-safe jsonb_typeof guard missing for subjects.{kind}")
+
+        # ── [P2-1] 2nd-cycle SMS dead-letter (Q1 -> O2 -> Q2 -> C_new) ──
+        q1_id = "00000000-0000-4000-8000-000000000301"
+        q2_id = "00000000-0000-4000-8000-000000000302"
+        # (a) Q2 overflowed -> O3 carries both Q1 and Q2 in source_quarantine_ids
+        def q2_handler(sql, params):
+            low = sql.lower()
+            if "spine.current_tenant()" in low:
+                return [(T1,)]
+            if "from spine.operators" in low:
+                return [("ops-lead", OTHER_UUID)]
+            if "pg_advisory_xact_lock" in low:
+                return [(None,)]
+            if "from spine.staging_quarantine" in low:
+                if "staging_row->>'source'" in low and "for update" not in low:
+                    return [(INTAKE_SOURCE, "member_sms")]
+                if "order by quarantine_id" in low and "for update" in low:
+                    return [(1,)]
+                return [(q2_id, {
+                    "source": INTAKE_SOURCE, "overflow_id": str(uuid.uuid4()),
+                    "payload": {
+                        "source_channel": "member_sms",
+                        "reporter_ref": "r-p21@example.edu",
+                        "verification_tier": "unverified",
+                        "content_text": "Fictional 2nd-cycle SMS.",
+                        "provenance": {"source": "member_sms", "chain": "twilio",
+                                       "time": FIXED_NOW.isoformat()},
+                        damper._W6_3_SHIELD_KEY: {
+                            "implicated_refs": [], "any_elevated": False,
+                            "linked_card_ids": [],
+                            "source_quarantine_id": q1_id,
+                            "source_quarantine_ids": [q1_id],
+                        },
+                    }},
+                    FIXED_NOW, "undrainable intake_overflow row: ValueError",
+                    None, None)]
+            if "from spine.cards" in low:
+                return []
+            if low.strip().startswith("update spine.staging_quarantine"):
+                return [(FIXED_NOW,)]
+            return []
+
+        q2_ovf_conn = _RecordingConn(q2_handler, autocommit=True)
+        with mock.patch.object(
+            damper, "submit_report",
+            return_value={"disposition": "overflowed", "overflow_id": str(uuid.uuid4())},
+        ):
+            readmit_quarantined(
+                q2_ovf_conn, tenant_id=T1, quarantine_id=q2_id,
+                operator_ref="ops-lead", reason="p2-1 overflow cycle")
+        o3_upds = [(s, p) for s, p in q2_ovf_conn.executed
+                   if s.lower().strip().startswith("update spine.intake_overflow")]
+        self.assertEqual(len(o3_upds), 1)
+        o3_meta = _json.loads(o3_upds[0][1][1])
+        self.assertEqual(
+            o3_meta.get("source_quarantine_ids"), [q1_id, q2_id],
+            f"[P2-1] O3 must carry both Q1 and Q2: {o3_meta}")
+
+        # (b) Q2 directly admitted -> C_new backfills readmitted_card_id on Q1
+        c_direct = str(uuid.uuid4())
+        q2_adm_conn = _RecordingConn(q2_handler, autocommit=True)
+        with mock.patch.object(
+            damper, "submit_report",
+            return_value={"disposition": "admitted", "card_id": c_direct,
+                          "report_id": str(uuid.uuid4())},
+        ):
+            readmit_quarantined(
+                q2_adm_conn, tenant_id=T1, quarantine_id=q2_id,
+                operator_ref="ops-lead", reason="p2-1 direct admit")
+        q1_backlinks = [
+            (s, p) for s, p in q2_adm_conn.executed
+            if s.lower().strip().startswith("update spine.staging_quarantine")
+            and "readmitted_card_id" in s
+        ]
+        self.assertEqual(len(q1_backlinks), 1,
+                         "[P2-1] direct admit of Q2 must backlink readmitted_card_id onto Q1")
+        self.assertEqual(q1_backlinks[0][1], (c_direct, T1, q1_id))
+
+        # (c) drain_overflow of O3 locks [Q1, Q2] in ascending order and backlinks both
+        o3_id = str(uuid.uuid4())
+        c_o3 = str(uuid.uuid4())
+        o3_rows = [(o3_id, {
+            "source_channel": "member_sms",
+            "reporter_ref": "r-p21@example.edu",
+            "verification_tier": "unverified",
+            "content_text": "Fictional 2nd-cycle SMS.",
+            "provenance": {"source": "member_sms", "chain": "twilio",
+                           "time": FIXED_NOW.isoformat()},
+            damper._W6_3_SHIELD_KEY: {
+                "implicated_refs": [], "any_elevated": False,
+                "linked_card_ids": [CARD_ID],
+                "source_quarantine_id": q2_id,
+                "source_quarantine_ids": [q2_id, q1_id],
+            },
+        }, "normal", FIXED_NOW)]
+
+        def o3_drain_handler(sql, params):
+            low = sql.lower()
+            if "from spine.intake_overflow" in low and "for update skip locked" in low:
+                return [o3_rows.pop(0)] if o3_rows else []
+            if low.strip().startswith("update spine.intake_overflow"):
+                return [(o3_id,)]
+            return []
+
+        o3_conn = _RecordingConn(o3_drain_handler, autocommit=True)
+        with mock.patch.object(
+            damper, "intake_report",
+            return_value={"card_id": c_o3, "report_id": str(uuid.uuid4())},
+        ):
+            damper.drain_overflow(
+                o3_conn, tenant_id=T1, source_channel="member_sms", limit=5)
+        lock_q_calls = [
+            (s, p) for s, p in o3_conn.executed
+            if "from spine.staging_quarantine" in s.lower()
+            and "for update" in s.lower()
+        ]
+        self.assertEqual(len(lock_q_calls), 1)
+        self.assertIn("order by quarantine_id", lock_q_calls[0][0].lower())
+        self.assertEqual(lock_q_calls[0][1], (T1, [q1_id, q2_id]))
+        o3_backlinks = [
+            (s, p) for s, p in o3_conn.executed
+            if s.lower().strip().startswith("update spine.staging_quarantine")
+            and "readmitted_card_id" in s
+        ]
+        self.assertEqual(
+            [p for _, p in o3_backlinks],
+            [(c_o3, T1, q1_id), (c_o3, T1, q2_id)],
+            "[P2-1] drain_overflow must backfill Q1 and Q2 in ascending UUID order")
+
+        # ── [P2-2] Defense-in-depth pg_catalog. qualification ──
+        qr_src = _inspect.getsource(quarantine_read.read_quarantine)
+        self.assertIn("pg_catalog.current_setting('app.reader_seat'", qr_src)
+        self.assertIsNone(
+            _re.search(r"(?<!pg_catalog\.)\bcurrent_setting\s*\(", qr_src),
+            "[P2-2] unqualified current_setting in quarantine_read.read_quarantine")
+
+        prop_src = _inspect.getsource(damper._propagate_w6_3_shield)
+        self.assertIn("pg_catalog.unnest(", prop_src)
+        self.assertIsNone(
+            _re.search(r"(?<!pg_catalog\.)\bunnest\s*\(", prop_src),
+            "[P2-2] unqualified unnest in damper._propagate_w6_3_shield")
+
+        for fn_name, fn in (
+            ("submit_report", damper.submit_report),
+            ("readmit_quarantined", damper.readmit_quarantined),
+        ):
+            src = _inspect.getsource(fn)
+            # Strip comments/docstrings before scanning SQL strings
+            code_only = "\n".join(
+                line for line in src.splitlines()
+                if not line.lstrip().startswith("#")
+            )
+            for pg_fn in ("pg_advisory_xact_lock", "hashtext",
+                          "jsonb_build_object"):
+                if f"{pg_fn}(" in code_only:
+                    self.assertIsNone(
+                        _re.search(rf"(?<!pg_catalog\.)\b{pg_fn}\s*\(", code_only),
+                        f"[P2-2] unqualified {pg_fn}() in damper.{fn_name}")
+
 
 if __name__ == "__main__":
     unittest.main()
