@@ -757,6 +757,54 @@ class Scan(Tmp):
             ("tilde 3-level dotdot", "/".join(("~", "a", "b", "..", "..", "..", account, "secret"))),
             # Multiline # single-quote comment desync
             ("multiline comment unclosed sq", f"# comment 'unclosed\ncat '--dir={runner}/my dir/../{account}/secret'"),
+            # R8 pre-screen P0-1: _ScanCtx parity inside "$(...)" / /* " */ / `"` / "a\"
+            ("dquote cmdsub nested dquote", f'echo "$(dd "if={runner}/my dir/../../{account}/secret")"'),
+            ("c block comment dquote", f'/* " */ const p = " {runner}/my dir/../../{account}/secret";'),
+            ("js template backtick dquote", f'const x = `"`; const p = ":{runner}/my dir/../../{account}/secret";'),
+            ("non-json escaped dquote parity", f'echo "a{bs}" " {runner}/my dir/../../{account}/secret"'),
+            ("cpp line comment dquote", f'// comment "unclosed\nconst p = " {runner}/my dir/../../{account}/secret";'),
+            # R8 pre-screen P0-2: bash extglob & zero-dot backtick pipelines / single-quoted backticks
+            ("extglob dot-at runner", f"{runner}/.@(.)/{account}/secret"),
+            ("extglob dot-plus runner", f"{runner}/.+(.)/{account}/secret"),
+            ("extglob dot-bang runner", f"{runner}/.!(a)/{account}/secret"),
+            ("extglob double-bang runner", f"{runner}/!(a)!(a)/{account}/secret"),
+            ("extglob quoted-bang runner", f'{runner}/a/""!(a)!(a)/{account}/secret'),
+            ("zero-dot backtick pipeline", f"cat `echo {runner}/XX/{account}/secret | awk '{{print}}'`"),
+            ("squote zero-dot backtick runner", f"cat 'x `{runner}/a` `printf %c%c 46 46` /{account}'"),
+            # R8 pre-screen P0-3: _TILDE_USER quoted/escaped segments and brace expansion
+            ("tilde single-quoted split dot", "/".join(("~", "'.''.'", account, "secret"))),
+            ("tilde double-quoted split dot", "/".join(("~", '".""."', account, "secret"))),
+            ("tilde seg trailing dquotes", "/".join(("~", 'a""', "..", "..", account, "secret"))),
+            ("tilde seg trailing squotes", "/".join(("~", "a''", "..", "..", account, "secret"))),
+            ("tilde seg escaped space", "/".join(("~", f"a{bs} b", "..", "..", account, "secret"))),
+            ("tilde seg escaped char", "/".join(("~", f"a{bs}b", "..", "..", account, "secret"))),
+            ("tilde brace traversal", "/".join(("~", f"{{a,../{account}/secret}}"))),
+            ("tilde sub brace traversal", "/".join(("~", "sub", f"{{a,../../{account}/secret}}"))),
+            # R8 pre-screen P0-4: log-prefixed / trailing-; / JSONL / 20k-deep JSON with \u002f
+            ("log-prefixed JSON \\u002f", f'INFO: {{"p": "{bs}u002fUsers{bs}u002f{account}{bs}u002fsecret"}}'),
+            ("trailing-semi JSON \\u002f", f'{{"p": "{bs}u002fUsers{bs}u002f{account}{bs}u002fsecret"}};'),
+            ("JSONL multi-obj \\u002f", f'{{"a": 1}}\n{{"p": "{bs}u002fUsers{bs}u002f{account}{bs}u002fsecret"}}'),
+            ("20k-deep JSON \\u002f", "[" * 20_000 + f'"{bs}u002fUsers{bs}u002f{account}{bs}u002fsecret"' + "]" * 20_000),
+            # R8 pre-screen P1-1: _NON_FILE_URL Markdown underscore & tilde adjacency
+            ("md single underscore URL", f"_https://example.edu_{users_path}"),
+            ("md double underscore URL", f"__https://example.edu__{users_path}"),
+            ("md path trailing underscore URL", f"https://example.edu/api_{users_path}"),
+            ("url tilde adjacency", f"https://example.edu~{account}/notes.txt"),
+            # R8 pre-screen P1-2: lone C1 controls, escaped 2-byte ESC, HTML5/overlong/Perl dots, %7c & wsl%2e
+            ("lone C1 SS2 split Users", "/U\x8esers/" + "/".join((account, "secret"))),
+            ("lone C1 SS3 split Users", "/U\x8fsers/" + "/".join((account, "secret"))),
+            ("lone C1 ST split Users", "/U\x9csers/" + "/".join((account, "secret"))),
+            ("escaped ESC G1 charset Users", f"/U{bs}x1b)B" + "/".join(("sers", account, "secret"))),
+            ("escaped ESC RI Users", f"/U{bs}x1bM" + "/".join(("sers", account, "secret"))),
+            ("caret ESC charset Users", f"/U^[(B" + "/".join(("sers", account, "secret"))),
+            ("caret ESC OSC BEL Users", f"/U^[]0;t^G" + "/".join(("sers", account, "secret"))),
+            ("html5 no-semi dec dot runner", f"{runner}/&#46&#46/{account}/secret"),
+            ("html5 no-semi hex dot runner", f"{runner}/&#x2e&#x2e/{account}/secret"),
+            ("overlong 3-byte utf8 dot runner", f"{runner}/%e0%80%ae%e0%80%ae/{account}/secret"),
+            ("double-pct overlong dot runner", f"{runner}/%25c0%25ae%25c0%25ae/{account}/secret"),
+            ("perl octal braced dot runner", f"{runner}/{bs}o{{56}}{bs}o{{56}}/{account}/secret"),
+            ("file URI %7c pipe drive Users", "file:///C%7C/" + "/".join(("Users", account, "secret"))),
+            ("file URI wsl%2elocalhost home", "file://wsl%2elocalhost/" + "/".join(("Ubuntu", "home", account, "secret"))),
         )
         for label, sample in must_reject:
             with self.subTest(reject=label):
@@ -772,6 +820,11 @@ class Scan(Tmp):
             ("CI zero-dot qmark", f"{ci_root}??/{account}/secret"),
             ("CI zero-dot var", f"{ci_root}$DOTDOT/{account}/secret"),
             ("CI multiline comment sq", f"# comment 'unclosed\ncat '--dir={ci_root}my dir/../../{account}/secret'"),
+            ("CI dquote cmdsub nested dquote", f'echo "$(dd "if={ci_root}my dir/../../../{account}/secret")"'),
+            ("CI extglob dot-at", f"{ci_root}.@(.)/.@(.)/{account}/secret"),
+            ("CI extglob double-bang", f"{ci_root}!(a)!(a)/{account}/secret"),
+            ("CI zero-dot backtick pipeline", f"cat `echo {ci_root}XX/{account}/secret | awk '{{print}}'`"),
+            ("CI squote zero-dot backtick", f"cat 'x `{ci_root}a` `printf %c%c 46 46` /{account}'"),
         ):
             with self.subTest(ci_reject=label):
                 self.assertEqual(scan.shown(ci_sample, ""), "[redacted home-directory path]", ci_sample)
@@ -781,6 +834,7 @@ class Scan(Tmp):
             f'exec /usr/bin/env -i PATH=/usr/bin:/bin HOME={runner} LC_ALL=C "$BRIDGE" "$@"',
             f"# clean comment\ncp \"{runner}/a\" ../other",
             "https://example.edu/~" + account + "/notes.txt",
+            "https://example.edu/my_dir" + home_path,
             "https://[2001:db8::1]" + home_path,
             "~/Work/repo/file.py",
         ):
@@ -793,8 +847,12 @@ class Scan(Tmp):
             ("raw_c1_dcs_100k", scan.has_home_path, "\x90" * 100_000),
             ("raw_esc_dcs_100k", scan.has_home_path, "\x1bP" * 50_000),
             ("esc_c1_osc_100k", scan.has_home_path, (bs + "x9d") * 25_000),
+            ("caret_osc_100k", scan.has_home_path, "^[]" * 33_000),
             ("tilde_repeat_100k", scan.has_home_path, "~/a/" * 25_000),
+            ("tilde_brace_100k", scan.has_home_path, "~/" + "{" * 50_000),
             ("nested_json_100k", scan.has_home_path, "[" * 50_000 + "]" * 50_000),
+            ("deep_json_esc_100k", scan.has_home_path, "[" * 45_000 + f'"{bs}u0061"' + "]" * 45_000),
+            ("url_underscores_100k", scan.has_home_path, "https://example.edu/" + "_" * 100_000),
         ):
             with self.subTest(perf=label):
                 t0 = time.perf_counter()
