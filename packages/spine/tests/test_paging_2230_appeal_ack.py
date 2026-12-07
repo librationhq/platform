@@ -850,13 +850,15 @@ class AppealPageAckLivePG18Test(unittest.TestCase):
         """Side-Kick R1 [P0-2] (live PG18): all 29 Python `str.isspace()` chars
         (including U+001C..U+001F and U+0085 NEL) are trimmed before and after
         wrapper unwrapping, blocking all 4 live bypass shapes."""
-        canon_expr = paging._canonical_operator_ref_sql("%s")
+        canon_expr = paging._canonical_operator_ref_sql("%(raw)s")
         all_ws = [cp for cp in range(0x110000) if chr(cp).isspace()]
         self.assertEqual(len(all_ws), 29)
         for cp in all_ws:
             ch = chr(cp)
             got = self.owner.execute(
-                f"SELECT {canon_expr}", (f"{ch}{SEAT_ALPHA}{ch}",)).fetchone()[0]
+                f"SELECT {canon_expr}",
+                {"raw": f"{ch}{SEAT_ALPHA}{ch}"},
+            ).fetchone()[0]
             self.assertEqual(got, SEAT_ALPHA, f"U+{cp:04X} not trimmed: {got!r}")
 
         attacks = (
@@ -933,8 +935,8 @@ class AppealPageAckLivePG18Test(unittest.TestCase):
         and `operator_id` UUID encodings (`urn:urn:uuid:`, `{...}`, 32-hex)."""
         # Direct PG18 SQL verification of non-ASCII casefold pairs ('AΣ'/'aς',
         # 'İ-seat'/'i\u0307-seat') where 0092 limits spine.operators.handle to ASCII.
-        canon_a = paging._canonical_operator_ref_sql("%s")
-        canon_b = paging._canonical_operator_ref_sql("%s")
+        canon_a = paging._canonical_operator_ref_sql("%(lhs)s")
+        canon_b = paging._canonical_operator_ref_sql("%(rhs)s")
         for lhs, rhs in (
             ("A\u03a3", "a\u03c2"),
             ("\u0130-seat", "i\u0307-SEAT"),
@@ -944,7 +946,9 @@ class AppealPageAckLivePG18Test(unittest.TestCase):
         ):
             with self.subTest(pg18_canon=(lhs, rhs)):
                 row = self.owner.execute(
-                    f"SELECT {canon_a}, {canon_b}", (lhs, rhs)).fetchone()
+                    f"SELECT {canon_a}, {canon_b}",
+                    {"lhs": lhs, "rhs": rhs},
+                ).fetchone()
                 self.assertEqual(row[0], row[1], row)
 
         # Full end-to-end HTTP + page_addressed_to + acknowledge_page witnesses
