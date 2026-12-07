@@ -328,6 +328,12 @@ class _FakeCursor:
 
         if "from spine.events" in ql and "union all" in ql and "from spine.event_staging" in ql:
             t_ev, lit_ev, scope_ev, t_st, lit_st, scope_st, limit = params
+            quarantined_ids = {
+                q["staging_row"].get("staging_id")
+                for q in self.store.quarantine
+                if q["tenant_id"] == t_st and self._rls_ok(q["tenant_id"])
+            }
+            include_staging_seq = "staging_seq" in ql
             found = []
             for e in self.store.events:
                 if (
@@ -337,10 +343,16 @@ class _FakeCursor:
                     and e["literal"] == lit_ev
                     and e["payload"].get("scope") == scope_ev
                 ):
-                    found.append((
-                        e["event_id"], e["seq"], True, e["recorded_at"],
-                        dict(e["payload"]),
-                    ))
+                    if include_staging_seq:
+                        found.append((
+                            e["event_id"], e["seq"], None, True,
+                            e["recorded_at"], dict(e["payload"]),
+                        ))
+                    else:
+                        found.append((
+                            e["event_id"], e["seq"], True,
+                            e["recorded_at"], dict(e["payload"]),
+                        ))
             for s in self.store.event_staging:
                 if (
                     s["tenant_id"] == t_st
@@ -349,19 +361,41 @@ class _FakeCursor:
                     and s["card_id"] is None
                     and s["literal"] == lit_st
                     and s["payload"].get("scope") == scope_st
+                    and (
+                        "staging_quarantine" not in ql
+                        or s["staging_id"] not in quarantined_ids
+                    )
                 ):
-                    found.append((
-                        s["staging_id"], None, False, s["created_at"],
-                        dict(s["payload"]),
-                    ))
-            found.sort(
-                key=lambda row: (
-                    row[3],
-                    1 if row[1] is None else 0,
-                    row[1] if row[1] is not None else 0,
-                ),
-                reverse=True,
-            )
+                    if include_staging_seq:
+                        found.append((
+                            s["staging_id"], None, s["staging_seq"], False,
+                            s["created_at"], dict(s["payload"]),
+                        ))
+                    else:
+                        found.append((
+                            s["staging_id"], None, False,
+                            s["created_at"], dict(s["payload"]),
+                        ))
+            if include_staging_seq:
+                found.sort(
+                    key=lambda row: (
+                        row[4],
+                        1 if row[1] is None else 0,
+                        row[1] if row[1] is not None else 0,
+                        row[2] if row[2] is not None else -1,
+                        row[0],
+                    ),
+                    reverse=True,
+                )
+            else:
+                found.sort(
+                    key=lambda row: (
+                        row[3],
+                        1 if row[1] is None else 0,
+                        row[1] if row[1] is not None else 0,
+                    ),
+                    reverse=True,
+                )
             self._rows = found[:limit]
             return
 
@@ -736,6 +770,189 @@ class DamperThrottleLogUnitTest(unittest.TestCase):
             if s["card_id"] == drained[0]["card_id"] and s["literal"] == "report.received"
         ][0]
         self.assertNotIn("throttle", staged_legacy)
+
+    def test_timestamp_normalizer_rejects_control_chars_week_dates_bad_separators_and_non_datetimes(self):
+        class _FakeIsoObj:
+            def isoformat(self):
+                return "2026-12-07T12:01:00+00:00\x00"
+
+        bad_timestamps = (
+            "2026-12-07T12:01:00+00:00\x00",
+            "2026-12-07T12:01:00+00:00\n",
+            "2026-12-07T12:01:00+00:00\r",
+            "2026-12-07T12:01:00+00:00\x1b",
+            "2026-W31-5",
+            "2026-12-07X12:01:00+00:00",
+            "2026-12-07T12:01:00",
+            datetime(2026, 12, 7, 12, 1, 0),  # naive datetime
+            12345,
+            _FakeIsoObj(),
+        )
+        base_intake = dict(
+            conn=self.conn,
+            tenant_id=T1,
+            source_channel="member_web",
+            reporter_ref="member-ts@example.edu",
+            verification_tier="unverified",
+            content_text="Ordinary campus bench needs paint.",
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+        )
+        oid = str(uuid.uuid4())
+        for bad in bad_timestamps:
+            for field in ("not_before", "throttled_at"):
+                with self.subTest(target="intake_report", field=field, bad=bad):
+                    with self.assertRaises(ValueError):
+                        intake.intake_report(
+                            **base_intake,
+                            throttle={
+                                "cause": "burst_collapse",
+                                "deferred": True,
+                                "deferral_seconds": 60,
+                                "overflow_id": oid,
+                                field: bad,
+                            },
+                        )
+                with self.subTest(target="damper_payload", field=field, bad=bad):
+                    with self.assertRaises(ValueError):
+                        damper._build_throttle_payload(
+                            cause="burst_collapse",
+                            channel="member_web",
+                            priority_lane="normal",
+                            deferred=True,
+                            deferral_seconds=60,
+                            window_seconds=60,
+                            overflow_id=oid,
+                            **{field: bad},
+                        )
+
+        # Space separator + Z suffix canonicalizes to parsed.isoformat() in both paths.
+        non_canonical = "2026-12-07 12:01:00Z"
+        expected_canonical = "2026-12-07T12:01:00+00:00"
+        built = damper._build_throttle_payload(
+            cause="burst_collapse",
+            channel="member_web",
+            priority_lane="normal",
+            deferred=True,
+            deferral_seconds=60,
+            window_seconds=60,
+            overflow_id=oid,
+            not_before=non_canonical,
+            throttled_at=non_canonical,
+        )
+        self.assertEqual(built["not_before"], expected_canonical)
+        self.assertEqual(built["throttled_at"], expected_canonical)
+
+        out = intake.intake_report(
+            **base_intake,
+            throttle={
+                "cause": "burst_collapse",
+                "deferred": True,
+                "deferral_seconds": 60,
+                "overflow_id": oid,
+                "not_before": non_canonical,
+                "throttled_at": non_canonical,
+            },
+        )
+        staged = [
+            s["payload"] for s in self.store.event_staging
+            if s["card_id"] == out["card_id"] and s["literal"] == "report.received"
+        ][0]
+        self.assertEqual(staged["throttle"]["not_before"], expected_canonical)
+        self.assertEqual(staged["throttle"]["throttled_at"], expected_canonical)
+
+    def test_deferral_contradictions_and_unbounded_deferral_seconds_refused(self):
+        oid = str(uuid.uuid4())
+        t_nb = datetime(2026, 12, 7, 12, 1, 0, tzinfo=timezone.utc)
+        max_secs = 86400 * 365
+        bad_cases = (
+            ("not_deferred_nonzero_secs", False, 999, None),
+            ("not_deferred_with_not_before", False, 0, t_nb),
+            ("deferred_zero_secs", True, 0, t_nb),
+            ("huge_deferral_seconds", True, 10 ** 5000, t_nb),
+            ("above_max_deferral_seconds", True, max_secs + 1, t_nb),
+        )
+        base_intake = dict(
+            conn=self.conn,
+            tenant_id=T1,
+            source_channel="member_web",
+            reporter_ref="member-def@example.edu",
+            verification_tier="unverified",
+            content_text="Ordinary campus sign is tilted.",
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+        )
+        for label, deferred, secs, nb in bad_cases:
+            with self.subTest(target="intake_report", case=label):
+                with self.assertRaises(ValueError):
+                    intake.intake_report(
+                        **base_intake,
+                        throttle={
+                            "cause": "burst_collapse",
+                            "deferred": deferred,
+                            "deferral_seconds": secs,
+                            "overflow_id": oid,
+                            "not_before": nb,
+                        },
+                    )
+            with self.subTest(target="damper_payload", case=label):
+                with self.assertRaises(ValueError):
+                    damper._build_throttle_payload(
+                        cause="burst_collapse",
+                        channel="member_web",
+                        priority_lane="normal",
+                        deferred=deferred,
+                        deferral_seconds=secs,
+                        window_seconds=60,
+                        overflow_id=oid,
+                        not_before=nb,
+                    )
+
+        # Upper boundary (exactly 365 days) is accepted cleanly.
+        ok = damper._build_throttle_payload(
+            cause="burst_collapse",
+            channel="member_web",
+            priority_lane="normal",
+            deferred=True,
+            deferral_seconds=max_secs,
+            window_seconds=60,
+            overflow_id=oid,
+            not_before=t_nb,
+        )
+        self.assertEqual(ok["deferral_seconds"], max_secs)
+
+    def test_read_throttle_log_bounds_limit_excludes_quarantined_and_orders_deterministically(self):
+        for bad_limit in (0, -1, 10001, True, False, "10"):
+            with self.subTest(bad_limit=bad_limit):
+                with self.assertRaises(ValueError):
+                    damper.read_throttle_log(self.conn, tenant_id=T1, limit=bad_limit)
+        # Upper boundary 10000 is allowed.
+        self.assertEqual(damper.read_throttle_log(self.conn, tenant_id=T1, limit=10000), [])
+
+        # Stage three throttles at the EXACT same timestamp (self.t0) to test tie-breaking
+        # and quarantine exclusion.
+        with mock.patch.dict(damper.ADMISSION, {"unverified_per_window": 0}):
+            o1 = self._submit("Tie-break report one.")
+            o2 = self._submit("Tie-break report two.")
+            o3 = self._submit("Tie-break report three.")
+
+        staged = [
+            s for s in self.store.event_staging
+            if s["literal"] == damper.THROTTLE_EVENT_LITERAL
+        ]
+        self.assertEqual(len(staged), 3)
+        # Quarantine the middle staged row; read_throttle_log must exclude it.
+        self.store.quarantine.append({
+            "tenant_id": T1,
+            "staging_row": {"staging_id": staged[1]["staging_id"]},
+            "reason": "fictional quarantine probe",
+        })
+        logs = damper.read_throttle_log(self.conn, tenant_id=T1, limit=10)
+        self.assertEqual(
+            [row["overflow_id"] for row in logs],
+            [o3["overflow_id"], o1["overflow_id"]],
+            "quarantined staged row must be excluded and ties ordered deterministically newest-first",
+        )
 
 
 if __name__ == "__main__":

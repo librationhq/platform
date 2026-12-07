@@ -76,7 +76,9 @@ from datetime import datetime
 
 import psycopg
 
-from packages.spine.intake.intake import PRIORITY_ORDER, engages, intake_report
+from packages.spine.intake.intake import (
+    PRIORITY_ORDER, _MAX_DEFERRAL_SECONDS, _iso_timestamp, engages,
+    intake_report)
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 
@@ -112,16 +114,17 @@ BURST = {
 #: Durable throttle log constants (founder ruling 165, 2026-09-30 — "every
 #: throttling is logged"; issue #2368). Rides the registered card-free system
 #: literal `degrade.entered` (0002; 0127 `card_scope`: `card_id IS NULL AND
-#: payload ? 'scope'`), so every damper throttle enters the insert-only,
-#: hash-chained, FORCE-RLS proof log (`spine.event_staging` -> `spine.events`)
-#: atomically with `spine.intake_overflow`, carries zero reporter PII or
-#: content words, and survives `_FINISH_SQL` scrubbing (ruling 160) and
-#: maintenance purge (ruling 172).
+#: payload ? 'scope'`), so every `submit_report()` damper throttle enters the
+#: insert-only, hash-chained, FORCE-RLS proof log (`spine.event_staging` ->
+#: `spine.events`) atomically with `spine.intake_overflow`, carries zero
+#: reporter PII or content words, and survives `_FINISH_SQL` scrubbing (ruling
+#: 160) and maintenance purge (ruling 172).
 THROTTLE_EVENT_LITERAL = "degrade.entered"
 THROTTLE_EVENT_SCOPE = "intake.damper"
 THROTTLE_CAUSE_BURST = "burst_collapse"
 THROTTLE_CAUSE_CAP = "channel_cap"
 THROTTLE_CAUSES = frozenset({THROTTLE_CAUSE_BURST, THROTTLE_CAUSE_CAP})
+_MAX_THROTTLE_LOG_LIMIT = 10000
 
 _PUNCT_EDGE = re.compile(r"^\W+|\W+$", re.UNICODE)
 _SPACE = re.compile(r"\s+")
@@ -901,11 +904,27 @@ def _build_throttle_payload(*, cause: str, channel: str, priority_lane: str,
     if not isinstance(deferred, bool):
         raise ValueError("deferred must be a bool")
     if (not isinstance(deferral_seconds, int)
-            or isinstance(deferral_seconds, bool) or deferral_seconds < 0):
-        raise ValueError("deferral_seconds must be a non-negative int")
+            or isinstance(deferral_seconds, bool)
+            or deferral_seconds < 0
+            or deferral_seconds > _MAX_DEFERRAL_SECONDS):
+        raise ValueError(
+            f"deferral_seconds must be an int in 0..{_MAX_DEFERRAL_SECONDS}"
+        )
+    if deferred and deferral_seconds <= 0:
+        raise ValueError(
+            "deferral_seconds must be strictly positive when deferred is True"
+        )
+    if not deferred and (deferral_seconds != 0 or not_before is not None):
+        raise ValueError(
+            "deferral_seconds must be 0 and not_before must be None when deferred is False"
+        )
     if (not isinstance(window_seconds, int)
-            or isinstance(window_seconds, bool) or window_seconds <= 0):
-        raise ValueError("window_seconds must be a positive int")
+            or isinstance(window_seconds, bool)
+            or window_seconds <= 0
+            or window_seconds > _MAX_DEFERRAL_SECONDS):
+        raise ValueError(
+            f"window_seconds must be an int in 1..{_MAX_DEFERRAL_SECONDS}"
+        )
     return {
         "scope": THROTTLE_EVENT_SCOPE,
         "window": window_seconds,
@@ -915,12 +934,10 @@ def _build_throttle_payload(*, cause: str, channel: str, priority_lane: str,
         "deferred": deferred,
         "deferral_seconds": deferral_seconds,
         "overflow_id": str(uuid.UUID(str(overflow_id))),
-        "not_before": (not_before.isoformat()
-                       if hasattr(not_before, "isoformat")
-                       else not_before),
-        "throttled_at": (throttled_at.isoformat()
-                         if hasattr(throttled_at, "isoformat")
-                         else throttled_at),
+        "not_before": (_iso_timestamp(not_before, field="not_before")
+                       if not_before is not None else None),
+        "throttled_at": (_iso_timestamp(throttled_at, field="throttled_at")
+                         if throttled_at is not None else None),
         "_actor": {"type": "system_job", "ref": THROTTLE_EVENT_SCOPE},
     }
 
@@ -929,26 +946,38 @@ def read_throttle_log(conn, *, tenant_id: str, limit: int = 100) -> list[dict]:
     """Read durable damper throttle log entries for `tenant_id` (Ruling 165, #2368).
 
     Reads both sealed (`spine.events`) and awaiting-fold (`spine.event_staging`
-    where `NOT folded`) card-free `degrade.entered` records whose `scope` is
-    `intake.damper`, newest first, with zero reporter PII. Fails closed if the
-    session's `app.tenant_id` does not match `tenant_id`.
+    where `NOT folded` and not quarantined) card-free `degrade.entered` records
+    whose `scope` is `intake.damper`, newest first with deterministic tie-breaks
+    and zero reporter PII. Fails closed if the session's `app.tenant_id` does
+    not match `tenant_id`.
     """
-    if not isinstance(limit, int) or isinstance(limit, bool) or limit < 1:
-        raise ValueError("limit must be a positive integer")
+    if (not isinstance(limit, int) or isinstance(limit, bool)
+            or limit < 1 or limit > _MAX_THROTTLE_LOG_LIMIT):
+        raise ValueError(
+            f"limit must be an integer in 1..{_MAX_THROTTLE_LOG_LIMIT}"
+        )
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
-            "SELECT event_id::text, seq, true AS sealed, recorded_at, payload "
-            "FROM spine.events "
-            "WHERE tenant_id = %s AND card_id IS NULL "
-            "AND literal = %s AND payload->>'scope' = %s "
+            "SELECT e.event_id::text AS id, e.seq, NULL::bigint AS staging_seq, "
+            "true AS sealed, e.recorded_at, e.payload "
+            "FROM spine.events e "
+            "WHERE e.tenant_id = %s AND e.card_id IS NULL "
+            "AND e.literal = %s AND e.payload->>'scope' = %s "
             "UNION ALL "
-            "SELECT staging_id::text, NULL::bigint AS seq, false AS sealed, "
-            "created_at AS recorded_at, payload "
-            "FROM spine.event_staging "
-            "WHERE tenant_id = %s AND NOT folded AND card_id IS NULL "
-            "AND literal = %s AND payload->>'scope' = %s "
-            "ORDER BY recorded_at DESC, seq DESC NULLS FIRST "
+            "SELECT s.staging_id::text AS id, NULL::bigint AS seq, "
+            "s.staging_seq, false AS sealed, s.created_at AS recorded_at, "
+            "s.payload "
+            "FROM spine.event_staging s "
+            "WHERE s.tenant_id = %s AND NOT s.folded AND s.card_id IS NULL "
+            "AND s.literal = %s AND s.payload->>'scope' = %s "
+            "AND NOT EXISTS ("
+            "SELECT 1 FROM spine.staging_quarantine q "
+            "WHERE q.tenant_id = s.tenant_id "
+            "AND q.staging_row->>'staging_id' = s.staging_id::text"
+            ") "
+            "ORDER BY recorded_at DESC, seq DESC NULLS FIRST, "
+            "staging_seq DESC NULLS LAST, id DESC "
             "LIMIT %s",
             (tenant_id, THROTTLE_EVENT_LITERAL, THROTTLE_EVENT_SCOPE,
              tenant_id, THROTTLE_EVENT_LITERAL, THROTTLE_EVENT_SCOPE,
@@ -956,7 +985,7 @@ def read_throttle_log(conn, *, tenant_id: str, limit: int = 100) -> list[dict]:
         )
         rows = cur.fetchall()
     out = []
-    for record_id, seq, sealed, recorded_at, payload in rows:
+    for record_id, seq, _staging_seq, sealed, recorded_at, payload in rows:
         body = payload if isinstance(payload, dict) else json.loads(payload)
         out.append({
             "id": record_id,
