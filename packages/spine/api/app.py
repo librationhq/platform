@@ -676,7 +676,18 @@ def _seal_deflection(tenant_id: str, report_id: uuid.UUID) -> DeflectionSealOut:
             with conn.cursor() as cur:
                 cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                             (tenant_id,))
-                assert_session_tenant(cur, tenant_id)
+                try:
+                    assert_session_tenant(cur, tenant_id)
+                except ValueError as exc:
+                    if (
+                        isinstance(exc.__cause__, psycopg.Error)
+                        and not isinstance(
+                            exc.__cause__,
+                            psycopg.errors.InvalidTextRepresentation,
+                        )
+                    ):
+                        raise exc.__cause__ from None
+                    raise
                 cur.execute(
                     "SELECT r.card_id, c.overlay, r.source_channel "
                     "FROM spine.reports r "
@@ -1946,8 +1957,25 @@ def _notice_words(conn, tenant_id: str, delivery_id, notice_state,
     fetch record), so a failure withholds the words and says so, and the
     failure is logged by class and notice id, with no value and no person."""
     log = logging.getLogger(__name__)
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
+    try:
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+    except ValueError as exc:
+        if (
+            isinstance(exc.__cause__, psycopg.Error)
+            and not isinstance(
+                exc.__cause__,
+                psycopg.errors.InvalidTextRepresentation,
+            )
+        ):
+            log.error("notice page: the words of notice %s were withheld "
+                      "(read)", f"(of delivery {delivery_id})")
+            return _Said(withheld="cannot", fictional=False)
+        raise
+    except psycopg.Error:
+        log.error("notice page: the words of notice %s were withheld "
+                  "(read)", f"(of delivery {delivery_id})")
+        return _Said(withheld="cannot", fictional=False)
     try:
         with conn.cursor() as cur:
             cur.execute("SELECT synthetic FROM spine.tenants WHERE "

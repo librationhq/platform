@@ -250,7 +250,24 @@ class MemberWordsPython(unittest.TestCase):
         client = TestClient(api.app, base_url="http://example.edu")
         path = "/n/" + TOKEN
         conn = MagicMock()
-        row = conn.cursor.return_value.__enter__.return_value.fetchone
+        cur = conn.cursor.return_value.__enter__.return_value
+        session_tenant = [None]
+        pending_rows = []
+        last_query = [""]
+
+        def execute(query, params=None):
+            q = " ".join(str(query).split())
+            last_query[0] = q
+            if q.startswith("SELECT set_config('app.tenant_id'") and params:
+                session_tenant[0] = params[0]
+
+        def fetchone():
+            if last_query[0] == "SELECT spine.current_tenant()":
+                return (session_tenant[0],)
+            return pending_rows.pop(0)
+
+        cur.execute.side_effect = execute
+        cur.fetchone.side_effect = fetchone
         # Each row names the notice state, expiry, validity and banner pins,
         # content, approver, and fetch result. None means no fetch is attempted.
         fixtures = {
@@ -298,7 +315,8 @@ class MemberWordsPython(unittest.TestCase):
                             TOKEN, False, artifact if approver else None, digest if approver else None,
                             *own_content, [correction_id] if content == "corrected" else [],
                         ))
-                    row.side_effect = rows
+                    session_tenant[0] = None
+                    pending_rows[:] = rows
                     record_fetch.reset_mock()
                     record_fetch.return_value = counted
                     response = client.get(path)
@@ -347,7 +365,23 @@ class MemberWordsPython(unittest.TestCase):
         words = WORDS["app"]
         client = TestClient(api.app, base_url="http://example.edu")
         conn = MagicMock()
-        conn.cursor.return_value.__enter__.return_value.fetchone.return_value = None
+        cur = conn.cursor.return_value.__enter__.return_value
+        session_tenant = [None]
+        last_query = [""]
+
+        def execute(query, params=None):
+            q = " ".join(str(query).split())
+            last_query[0] = q
+            if q.startswith("SELECT set_config('app.tenant_id'") and params:
+                session_tenant[0] = params[0]
+
+        def fetchone():
+            if last_query[0] == "SELECT spine.current_tenant()":
+                return (session_tenant[0],)
+            return None
+
+        cur.execute.side_effect = execute
+        cur.fetchone.side_effect = fetchone
         with (patch.dict(api.os.environ, SPINE_TENANT_ID=TENANT),
               patch.object(api, "_conn", return_value=connection_context(conn)),
               patch.object(ride_back, "page", return_value=None),
