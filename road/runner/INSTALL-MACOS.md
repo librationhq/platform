@@ -1,6 +1,14 @@
 # Stage the macOS runner
 
-This stage prepares an inert GitHub Actions runner package on the agents' Apple silicon Mac. The owner creates a local **Standard** account with short name `libration-ci` and home `/Users/libration-ci` in **System Settings → Users & Groups**. Keep that account dedicated to the runner and leave it signed out of online services. The orchestrator retrieves `road/runner/stage-macos.sh` from the protected squash recorded on #657 and supplies the exact file plus its SHA-256 in the handoff. The owner transfers just that file to the dedicated account as `/Users/libration-ci/stage-macos.sh`. The runner account needs no repository clone or GitHub sign-in. In the dedicated account's terminal, compare `/usr/bin/shasum -a 256 /Users/libration-ci/stage-macos.sh` with the handoff digest. When they match, run this command. [Runner issue](https://github.com/librationhq/platform/issues/657)
+This stage prepares an inert GitHub Actions runner package on the agents' Apple silicon Mac.
+The owner creates a local **Standard** account with short name `libration-ci` and home `/Users/libration-ci` in **System Settings → Users & Groups**.
+Keep that account dedicated to the runner and leave it signed out of online services.
+The orchestrator retrieves `road/runner/stage-macos.sh` from the protected squash recorded on #657 and supplies the exact file plus its SHA-256 in the handoff.
+The owner transfers just that file to the dedicated account as `/Users/libration-ci/stage-macos.sh`.
+The runner account needs no repository clone or GitHub sign-in.
+In the dedicated account's terminal, compare `/usr/bin/shasum -a 256 /Users/libration-ci/stage-macos.sh` with the handoff digest.
+When they match, run this command.
+[Runner issue](https://github.com/librationhq/platform/issues/657)
 
 ```sh
 /usr/bin/env -i /bin/sh "$HOME/stage-macos.sh"

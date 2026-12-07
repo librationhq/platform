@@ -26,18 +26,20 @@ KEYS = re.compile(r"AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|gh[pousr
 # Consume the route separator after a bracketed URL authority, where the closing bracket is URL syntax.
 # Exclude only the exact dedicated public CI runner service account under macOS `/Users/` (`/Users/libration-ci`)
 # when not traversing out of it via `..`. All quantifiers are linear/possessive to avoid ReDoS.
-_PSEP = r"(?:\\?/)++(?:\.(?:\\?/)++)*+"
+_EMPTY_Q = r"(?:\.|\"\"|''|\$''|\\\"\\\"|\\'\\')"
+_PSEP = rf"(?:\\?/)++(?:{_EMPTY_Q}(?:\\?/)++)*+"
 _WSEP = r"[\\/]++(?:\.[\\/]++)*+"
-_FILE_AUTH = r"(?i:file:(?:\\?/){2}(?:[^/\s\"'<>|`\\]*+))"
+_FILE_SCHEME = r"(?i:(?:[a-z0-9+.-]{1,15}-)?file:)"
+_FILE_AUTH = rf"(?:{_FILE_SCHEME}(?:\\?/){{2}}(?:[^/\s\"'<>|`\\]*+))"
 _POSIX_ROOT = (
     rf"(?:{_FILE_AUTH}{_PSEP}"
-    rf"|(?i:file:){_PSEP}"
-    rf"|(?<=:)(?:\\?/){{3,}}+(?:\.(?:\\?/)++)*+"
-    rf"|(?<!:)(?:\\?/){{2,}}+(?:\.(?:\\?/)++)*+"
-    rf"|\\?/(?:\.(?:\\?/)++)*+)"
+    rf"|{_FILE_SCHEME}{_PSEP}"
+    rf"|(?<=:)(?:\\?/){{3,}}+(?:\.(?:\\?/)++)*+(?:{_EMPTY_Q}(?:\\?/)++){{0,4}}+"
+    rf"|(?<!:)(?:\\?/){{2,}}+(?:\.(?:\\?/)++)*+(?:{_EMPTY_Q}(?:\\?/)++){{0,4}}+"
+    rf"|\\?/(?:\.(?:\\?/)++)*+(?:{_EMPTY_Q}(?:\\?/)++){{0,4}}+)"
 )
 _APFS_PREFIX = rf"(?i:System{_PSEP}Volumes{_PSEP}Data{_PSEP})"
-_WSL_PREFIX = rf"(?i:mnt{_PSEP}[a-z]{_PSEP})"
+_WSL_PREFIX = rf"(?i:(?:(?:mnt|cygdrive){_PSEP})?[a-z]{_PSEP})"
 _WIN_EXT = r"(?:[\\/]++(?:(?:\?{1,2}|\.)[\\/]++)?)?"
 _UNC_HOST = r"[A-Za-z0-9._-]++"
 _BRACE_USER = (
@@ -47,36 +49,42 @@ _BRACE_USER = (
     r")"
 )
 _GLOB_USER = r"\[(?:\[:[a-z]++:\]|[^\]\s/\\]|\\[^\r\n])++\]"
+_EXTGLOB_USER = r"[?*@+!]\([^)\r\n/\\]++\)"
+_USER_ATOM = rf"(?:[\w-]|%[0-9A-Fa-f]{{2}}|{_GLOB_USER}|{_EXTGLOB_USER}|[?*])"
+_QDOT_PREFIX = r"(?:\$?\\{0,2}\"\.++\\{0,2}\"|\$?'\.++')++"
 _USER = (
-    rf"(?:\.*+(?:[\w-]|%[0-9A-Fa-f]{{2}}|{_GLOB_USER})"
+    rf"(?:\.*+{_USER_ATOM}"
+    rf"|{_QDOT_PREFIX}(?:{_USER_ATOM}|{_BRACE_USER})"
     rf"|\.?\\{{1,2}}[\w-]"
-    rf"|\\{{1,2}}\.(?:[\w-]|%[0-9A-Fa-f]{{2}}|{_GLOB_USER})"
+    rf"|\\{{1,2}}\.{_USER_ATOM}"
     rf"|\$'(?:\\(?:x[0-9A-Fa-f]{{1,2}}|u[0-9A-Fa-f]{{4}}|U[0-9A-Fa-f]{{8}}|[0-7]{{1,3}}|[^\r\n.])|\.*+[\w-])"
-    rf"|\.?(?:\$?\\{{0,2}}[\"'])++(?:\.?\\{{1,2}}[\w-]|\.*+(?:[\w-]|%[0-9A-Fa-f]{{2}}|{_GLOB_USER})|{_BRACE_USER})"
+    rf"|\.?(?:\$?\\{{0,2}}[\"'])++(?:\.?\\{{1,2}}[\w-]|\.*+{_USER_ATOM}|{_BRACE_USER})"
     rf"|\.?{_BRACE_USER})"
 )
+_WSL2_DISTRO = r"[^\s\"'<>|`\\/]++(?: [^\s\"'<>|`\\/]++)*+"
 _WSL2_UNC = (
     r"(?:(?<!:)[\\/]++(?:\?{1,2}|\.)[\\/]++(?i:UNC)[\\/]++|(?<!:)[\\/]{2,}+|(?i:file:[\\/]{2,}+))"
-    rf"(?i:wsl(?:(?:\.|%2e)localhost|\$|%24)){_WSEP}[^\s\"'<>|`\\/]++{_WSEP}"
+    rf"(?i:wsl(?:(?:\.|%2e)localhost|\$|%24)){_WSEP}{_WSL2_DISTRO}{_WSEP}"
     rf"(?:(?:(?i:mnt{_WSEP}[a-z]{_WSEP})?(?i:users))|(?i:home)){_WSEP}{_USER}"
 )
 _WIN_UNC = (
     rf"(?:(?<!:)[\\/]++(?:\?{{1,2}}|\.)[\\/]++(?i:UNC)[\\/]++"
     rf"|(?i:file:[\\/]{{2,}}+)"
     rf"|(?<!:)[\\/]{{2,}}+)"
-    rf"{_UNC_HOST}{_WSEP}(?:(?i:[a-z]\$){_WSEP})?(?i:users|home){_WSEP}{_USER}"
+    rf"{_UNC_HOST}{_WSEP}(?:(?i:[a-z]\$){_WSEP})?(?i:users\$?|home){_WSEP}{_USER}"
 )
 _WIN_NT_DEV = (
     rf"(?:[\\/]++(?:(?:\?{{1,2}}|\.)[\\/]++)?(?:(?i:GLOBALROOT){_WSEP})?)"
-    rf"(?:(?i:Device){_WSEP}[A-Za-z0-9._-]++|(?i:Volume)\{{[0-9A-Fa-f-]++\}}){_WSEP}(?i:users){_WSEP}{_USER}"
+    rf"(?:(?i:Device){_WSEP}(?:(?i:Mup|LanmanRedirector){_WSEP}{_UNC_HOST}{_WSEP}(?:(?i:[a-z]\$){_WSEP})?|[A-Za-z0-9._-]++{_WSEP})"
+    rf"|(?i:Volume)\{{[0-9A-Fa-f-]++\}}{_WSEP})(?i:users\$?|home){_WSEP}{_USER}"
 )
 _FILE_URI_BODY = (
     rf"(?:(?:(?:\\?/){{2}}[^/\s\"'<>|`\\]*+{_PSEP}|{_PSEP})"
     rf"(?:{_APFS_PREFIX}(?i:users|home)|(?:{_WSL_PREFIX})?(?i:users)|(?i:home)){_PSEP}{_USER}"
     rf"|(?:(?:\\?/){{2}}[^/\s\"'<>|`\\]*+[\\/]++(?:(?:\?{{1,2}}|\.)[\\/]++)?|[\\/]*+)(?i:[a-z](?:[:|]|%3a|%7c)){_WSEP}(?i:users){_WSEP}{_USER}"
-    rf"|[\\/]{{2,}}+(?:(?:\?{{1,2}}|\.)[\\/]++(?i:UNC)[\\/]++)?(?i:wsl(?:(?:\.|%2e)localhost|\$|%24)){_WSEP}[^\s\"'<>|`\\/]++{_WSEP}"
+    rf"|[\\/]{{2,}}+(?:(?:\?{{1,2}}|\.)[\\/]++(?i:UNC)[\\/]++)?(?i:wsl(?:(?:\.|%2e)localhost|\$|%24)){_WSEP}{_WSL2_DISTRO}{_WSEP}"
     rf"(?:(?:(?i:mnt{_WSEP}[a-z]{_WSEP})?(?i:users))|(?i:home)){_WSEP}{_USER}"
-    rf"|[\\/]{{2,}}+(?:(?:\?{{1,2}}|\.)[\\/]++(?i:UNC)[\\/]++)?{_UNC_HOST}{_WSEP}(?:(?i:[a-z]\$){_WSEP})?(?i:users|home){_WSEP}{_USER})"
+    rf"|[\\/]{{2,}}+(?:(?:\?{{1,2}}|\.)[\\/]++(?i:UNC)[\\/]++)?{_UNC_HOST}{_WSEP}(?:(?i:[a-z]\$){_WSEP})?(?i:users\$?|home){_WSEP}{_USER})"
 )
 _TILDE_DOTDOT = (
     r"(?:"
@@ -84,6 +92,10 @@ _TILDE_DOTDOT = (
     r"|(?:\\{0,2}[\"']){0,2}\\?\.\\{1,2}\.(?:\\{0,2}[\"']){0,2}"
     r"|(?:\\{0,2}[\"']){0,2}\\{1,2}\.\\{0,2}\.(?:\\{0,2}[\"']){0,2}"
     r"|(?:\\{0,2}[\"']){0,2}\\?\.(?:\\{0,2}[\"']){1,2}\\?\.(?:\\{0,2}[\"']){0,2}"
+    r"|\.(?:\?|\[(?:\[:[a-z]++:\]|[^\]\s/\\~])++\]|[?*@+!]\([^)\r\n/\\~]*+\))"
+    r"|(?:[?*\[]|[?*@+!]\([^)\r\n/\\~]*+\))\."
+    r"|\$\([^\r\n)~]++\)"
+    r"|`[^\r\n`~]++`"
     r")"
 )
 _TILDE_SEG_ATOM = (
@@ -107,12 +119,13 @@ _TILDE_USER = (
     rf"(?:{_TILDE_DOTDOT}{_PSEP}(?:{_TILDE_DOTDOT}{_PSEP})*+{_USER}|{_TILDE_BRACE})"
     r")"
 )
+_FILE_STOP = r"(?i:file:(?:[\\/]|[a-z](?:[:|]|%3a|%7c)))"
 _NON_FILE_URL = (
-    r"(?i:(?!file:)[a-z][a-z0-9+.-]{0,15}+://)"
+    r"(?i:(?!file:|[a-z0-9+.-]{1,15}-file:)[a-z][a-z0-9+.-]{0,15}+://)"
     r"(?:[A-Za-z0-9._%+-]++(?::[A-Za-z0-9._%+-]*+)?@)?"
     r"(?:\[[0-9A-Fa-f:.]++(?:%[A-Za-z0-9._-]++)?\]|(?:[A-Za-z0-9.-]++|_(?=[A-Za-z0-9.-]))++)(?::\d++)?"
     r"(?!\\|:[\\/])"
-    r"(?:/(?!(?i:file:[\\/]))(?:~(?=[A-Za-z0-9._-]))?(?:(?![a-zA-Z]:[\\/]|(?i:file:[\\/]))(?:[A-Za-z0-9.%+@-]|_(?=[A-Za-z0-9.%+@-])))*+)*+"
+    rf"(?:/(?!{_FILE_STOP})(?:~(?=[A-Za-z0-9._-]))?(?:(?![a-zA-Z]:[\\/]|{_FILE_STOP})(?:[A-Za-z0-9.%+@-]|_(?=[A-Za-z0-9.%+@-])))*+)*+"
 )
 _ANSI_CSI_BODY = r"[\x30-\x3f]*+[\x20-\x2f]*+[\x40-\x7e]"
 _ANSI_ESC_PREFIX = r"(?:x1[bB]|u001[bB]|u\{0*+1[bB]\}|U0000001[bB]|0{0,2}33|[eE])"
@@ -154,9 +167,14 @@ _ANSI_ESC_PAT = (
 _ANSI_ESC = re.compile(_ANSI_ESC_PAT)
 _ANSI_RUN = re.compile(rf"(?:{_ANSI_ESC_PAT})++")
 _C1_CTRL = re.compile(r"[\x80-\x9f]")
+_INVIS_CTRL_CLS = r"\x00-\x08\x0b\x0c\x0e-\x1a\x1c-\x1f\x7f-\x84\x86-\x9f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff"
+_INVIS_CTRL = re.compile(rf"[{_INVIS_CTRL_CLS}]")
+_INVIS_NON_ANSI = re.compile(
+    r"[\x00-\x08\x0b\x0c\x0e-\x1a\x1c-\x1f\x7f-\x84\x86-\x8f\x91-\x97\x99\x9a\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]"
+)
 _PARENT_DOTDOT = rf"(?:\.\.{_WSEP}|(?:\\{{1,2}}\.\\{{0,2}}\.|\.\\{{1,2}}\.){_PSEP})"
 _ANSI_PATH_BOUNDARY = re.compile(
-    rf"(?:[\\/]{{2,}}|[\\/](?i:users|home|mnt|system|device|unc|volume)\b"
+    rf"(?:[\\/]{{2,}}|[\\/](?i:users|home|mnt|cygdrive|system|device|unc|volume)\b"
     rf"|[\\/]\?\?(?=[\\/])"
     rf"|(?i:System){_WSEP}(?i:Volumes){_WSEP}(?i:Data){_WSEP}"
     rf"|[\\/]\.[\\/]|~|[A-Za-z]:[\\/]|(?i:file:)|{_PARENT_DOTDOT})"
@@ -167,10 +185,14 @@ _JSON_WS_LB = (
     r"|(?<=\\\^@)"
     r"|(?<=\\x(?:0[0-9a-fA-F]|1[0-9a-fA-F]|20|7[fF]|85|[aA]0))"
     r"|(?<=\\u00(?:0[0-9a-fA-F]|1[0-9a-fA-F]|20|7[fF]|85|[aA]0))"
-    r"|(?<=\\u20(?:0[0-9aAbB]|2[89]))"
+    r"|(?<=\\u1680)"
+    r"|(?<=\\u20(?:0[0-9aAbB]|2[89fF]|5[fF]))"
+    r"|(?<=\\u3000)"
     r"|(?<=\\u[fF][eE][fF]{2})"
     r"|(?<=\\U000000(?:0[0-9a-fA-F]|1[0-9a-fA-F]|20|7[fF]|85|[aA]0))"
-    r"|(?<=\\U000020(?:0[0-9aAbB]|2[89])))"
+    r"|(?<=\\U00001680)"
+    r"|(?<=\\U000020(?:0[0-9aAbB]|2[89fF]|5[fF]))"
+    r"|(?<=\\U00003000))"
 )
 PATH_START = re.compile(
     rf"(?=[/\\~A-Za-z])(?<!\\)(?:(?<![\w./~])|(?<=_)|(?<=~~)|(?<=[\w]~)|(?<![/~])(?=~)|{_JSON_WS_LB})(?:"
@@ -178,7 +200,7 @@ PATH_START = re.compile(
     rf"|(?P<home>"
     rf"{_POSIX_ROOT}(?:{_APFS_PREFIX}(?i:users|home)|(?:{_WSL_PREFIX})?(?i:users)|(?i:home)){_PSEP}{_USER}"
     rf"|{_APFS_PREFIX}(?i:users|home){_PSEP}{_USER}"
-    rf"|(?:{_FILE_AUTH}[\\/]++(?:(?:\?{{1,2}}|\.)[\\/]++)?|(?i:file:[\\/]*+))(?i:[a-z](?:[:|]|%3a|%7c)){_WSEP}(?i:users){_WSEP}{_USER}"
+    rf"|(?:{_FILE_AUTH}[\\/]++(?:(?:\?{{1,2}}|\.)[\\/]++)?|{_FILE_SCHEME}[\\/]*+)(?i:[a-z](?:[:|]|%3a|%7c)){_WSEP}(?i:users){_WSEP}{_USER}"
     rf"|{_WIN_EXT}(?i:[a-z]:){_WSEP}(?i:users){_WSEP}{_USER}"
     rf"|{_WSL2_UNC}"
     rf"|{_WIN_UNC}"
@@ -203,8 +225,8 @@ _SEG_DOT = 1
 _SEG_DOTDOT = 2
 _SEG_OTHER = 3
 
-_UNQUOTED_PLAIN = re.compile(r'[^\s\x00-\x1f\x7f-\x9f"\'<>|`\\/.;()&\[\]}{,:$%?*]++')
-_UNQUOTED_PLAIN_FAST = re.compile(r'[^\s\x00-\x1f\x7f-\x9f"\'<>|`\\.;()&\[\]}{,:$%?*]++')
+_UNQUOTED_PLAIN = re.compile(rf'[^\s{_INVIS_CTRL_CLS}\x1b\x85"\'<>|`\\/.;()&\[\]}}{{,:$%?*]++')
+_UNQUOTED_PLAIN_FAST = re.compile(rf'[^\s{_INVIS_CTRL_CLS}\x1b\x85"\'<>|`\\.;()&\[\]}}{{,:$%?*]++')
 _NON_PLAIN = frozenset('"\'<>|`\\.;()&[]}{,:$%?*')
 
 _ESCAPED_DOT_RE = re.compile(
@@ -213,8 +235,8 @@ _ESCAPED_DOT_RE = re.compile(
     r"|&#(?:0*+46|x0*+2e)(?:;|\b)|&period;)"
 )
 _DOT_SPLIT_RE = re.compile(
-    r'\.[\\"\'`{}$(),^%!\[\]?*;|><&\x00-\x1f\x7f-\x9f]'
-    r'|[\\"\'{}$(),^%!\[\]?;|><&\x00-\x1f\x7f-\x9f]\.'
+    rf'\.[\\"\'`{{}}$(),^%!\[\]?*;|><&{_INVIS_CTRL_CLS}\x1b\x85]'
+    rf'|[\\"\'{{}}$(),^%!\[\]?;|><&{_INVIS_CTRL_CLS}\x1b\x85]\.'
     r'|`\.(?![ \t])|\s\.\s|(?<=[/.\"\'\\{},\]?])[?*\[]|[?*@+!]\('
 )
 _RISKY_BACKTICK_RE = re.compile(r"``|(?<![\s(])`(?!$|\s|[.,;:)\]]{1,2}(?:$|\s))")
@@ -225,13 +247,20 @@ _ESC_DECODE_RE = re.compile(
     r"|U000000([0-7][0-9A-Fa-f])"
     r"|x([0-7][0-9A-Fa-f])"
     r"|(/)"
-    r"|(u00[aA]0|u20(?:0[0-9aAbB]|2[89])|u[fF][eE][fF]{2})"
+    r"|([0-1][0-7]{2})"
+    r"|(u00[aA]0|u1680|u20(?:0[0-9aAbB]|2[89fF]|5[fF])|u3000|u[fF][eE][fF]{2}"
+    r"|U00001680|U000020(?:0[0-9aAbB]|2[89fF]|5[fF])|U00003000)"
     r")"
 )
+_SHELL_INLINE_Q_RE = re.compile(r'(?<=[/\\A-Za-z0-9_.])(?:"([A-Za-z0-9._-]++)"|\'([A-Za-z0-9._-]++)\')')
+_SHELL_DIR_BS_RE = re.compile(r"(?<=/)[A-Za-z\\]{4,10}(?=/)")
+_SHELL_BRACE_ROOT_RE = re.compile(r"(?<=[/\\])\{([^}\s/\\]++)\}(?=[/\\])")
+_QUAD_DQ_COMMENT_TAIL = re.compile(r"[ \t]*#[^\r\n\"']*\Z")
+_QUAD_DQ_PY_ASSIGN = re.compile(r"[ \t]+=[ \t]+\Z")
 _SCAN_OUTSIDE = re.compile(r'["\'{\\#/`]')
 _SCAN_DQUOTE = re.compile(r'["\\\n$`]')
 _SCAN_TRIPLE_DQUOTE = re.compile(r'["\\]')
-_SCAN_JSON_DQUOTE = re.compile(r'["\'\\\n$`]')
+_SCAN_JSON_DQUOTE = re.compile(r'["\'\\\n$`#/]')
 _SCAN_SQUOTE = re.compile(r"['\\\n]")
 _SCAN_TRIPLE_SQUOTE = re.compile(r"['\\]")
 
@@ -247,14 +276,68 @@ def _inner_opposite_quote(*_args, **_kwargs):
     return None
 
 
+def _has_py_ft_prefix(text, pos):
+    p = pos - 1
+    has_ft = False
+    while p >= 0 and text[p] in "rRuUbBfFtT":
+        if text[p] in "fFtT":
+            has_ft = True
+        p -= 1
+    return has_ft and (p < 0 or not (text[p].isalnum() or text[p] == "_"))
+
+
+def _scan_js_regex_slash(text, pos, lim, target, in_json=False):
+    if pos > 0 and (text[pos - 1].isalnum() or text[pos - 1] in "_."):
+        return False, pos + 1
+    j = pos + 1
+    in_cls = False
+    first_q = -1
+    while j < lim:
+        c = text[j]
+        if c == "\\":
+            if in_json and j + 1 < lim and text[j + 1] == '"':
+                if first_q == -1:
+                    first_q = j
+                j += 2
+                continue
+            j += 2
+            continue
+        if in_cls:
+            if c == "]":
+                in_cls = False
+            elif c in ('"', "'") and first_q == -1:
+                first_q = j
+            j += 1
+            continue
+        if c == "[":
+            in_cls = True
+            j += 1
+            continue
+        if c in ('"', "'"):
+            if first_q == -1:
+                first_q = j
+            j += 1
+            continue
+        if c == "/":
+            if first_q != -1:
+                return True, target
+            return False, j
+        j += 1
+    if first_q == -1:
+        return False, lim
+    if in_cls and text.find("/", first_q + 1, lim) != -1:
+        return True, target
+    return False, first_q
+
+
 class _ScanCtx:
     """Lazy, strictly O(N) per-text context with a forward-only 6-state fail-closed prefix cursor."""
 
     __slots__ = (
         "text", "n", "last_dot1", "last_dot_dd", "_next_dot_split",
-        "last_dollar", "last_backtick", "_next_risky_bt",
+        "last_dollar", "last_backtick", "_next_risky_bt", "_next_nl",
         "dot_escape", "first_dquote", "last_dquote",
-        "first_shell_squote", "last_close_squote", "checked_plain_until",
+        "first_squote", "last_squote", "checked_plain_until",
         "pos", "state", "seen_lbrace", "outside_since",
         "in_json_str", "json_esc_dq_open", "json_sq_open",
         "quad_dq_closed", "_json_obj_valid",
@@ -270,18 +353,14 @@ class _ScanCtx:
         self.last_dollar = text.rfind("$")
         self.last_backtick = text.rfind("`")
         self._next_risky_bt = self.n if self.last_backtick < 0 else -1
+        self._next_nl = -1
         self.dot_escape = bool(_ESCAPED_DOT_RE.search(text))
         fdq = text.find('"')
         self.first_dquote = fdq if fdq >= 0 else self.n
         self.last_dquote = text.rfind('"') if fdq >= 0 else -1
         fsq = text.find("'")
-        while fsq >= 0 and fsq > 0 and text[fsq - 1].isalpha():
-            fsq = text.find("'", fsq + 1)
-        self.first_shell_squote = fsq if fsq >= 0 else self.n
-        sq = text.rfind("'")
-        while sq > 0 and text[sq - 1].isalpha() and sq + 1 < self.n and text[sq + 1].isalpha():
-            sq = text.rfind("'", 0, sq)
-        self.last_close_squote = sq
+        self.first_squote = fsq if fsq >= 0 else self.n
+        self.last_squote = text.rfind("'") if fsq >= 0 else -1
         self.checked_plain_until = -1
         self.pos = 0
         self.state = _P_OUTSIDE
@@ -302,8 +381,8 @@ class _ScanCtx:
             if self.last_backtick > pos and (
                 self.text[pos] != "`"
                 or self.first_dquote < pos
-                or self.first_shell_squote < pos
-                or self.last_close_squote > pos
+                or self.first_squote < pos
+                or self.last_squote > pos
             ):
                 return True
             if self._next_risky_bt < pos:
@@ -384,7 +463,14 @@ class _ScanCtx:
                             break
                         pos = (nl + 1) if nl != -1 else target
                     else:
-                        pos += 1
+                        if self._next_nl < pos + 1:
+                            nl = text.find("\n", pos + 1)
+                            self._next_nl = nl if nl != -1 else n
+                        lim = self._next_nl if self._next_nl < target else target
+                        poison, pos = _scan_js_regex_slash(text, pos, lim, target)
+                        if poison:
+                            state = _P_POISONED
+                            break
                 elif ch == "`":
                     bt_end = text.find("`", pos + 1, target)
                     if bt_end == -1:
@@ -399,6 +485,10 @@ class _ScanCtx:
                 elif ch == "\\":
                     pos += 2 if pos + 1 < n else 1
                 elif ch == '"':
+                    if _has_py_ft_prefix(text, pos):
+                        state = _P_POISONED
+                        pos = target
+                        break
                     if text.startswith('"""', pos):
                         state = _P_IN_TRIPLE_DQUOTE
                         pos += 3
@@ -421,7 +511,7 @@ class _ScanCtx:
                         state = _P_IN_DQUOTE
                         pos += 1
                 else:
-                    if pos > 0 and text[pos - 1] == "$":
+                    if (pos > 0 and text[pos - 1] == "$") or _has_py_ft_prefix(text, pos):
                         state = _P_POISONED
                         pos = target
                         break
@@ -504,7 +594,7 @@ class _ScanCtx:
                         pos = target
                         break
                     if ch == "$":
-                        if pos + 1 < n and text[pos + 1] == "(":
+                        if pos + 1 < n and text[pos + 1] in ("(", "{"):
                             state = _P_POISONED
                             pos = target
                             break
@@ -520,16 +610,33 @@ class _ScanCtx:
                         break
                     pos = m.start()
                     ch = text[pos]
-                    if ch in ("\n", "`"):
+                    if ch in ("\n", "`", "#"):
                         state = _P_POISONED
                         pos = target
                         break
                     if ch == "$":
-                        if pos + 1 < n and text[pos + 1] == "(":
+                        if pos + 1 < n and text[pos + 1] in ("(", "{"):
                             state = _P_POISONED
                             pos = target
                             break
                         pos += 1
+                    elif ch == "/":
+                        if pos + 1 < n and text[pos + 1] == "*":
+                            state = _P_POISONED
+                            pos = target
+                            break
+                        if pos + 1 < n and text[pos + 1] == "/" and (pos == 0 or text[pos - 1] != ":"):
+                            state = _P_POISONED
+                            pos = target
+                            break
+                        if self._next_nl < pos + 1:
+                            nl = text.find("\n", pos + 1)
+                            self._next_nl = nl if nl != -1 else n
+                        lim = self._next_nl if self._next_nl < target else target
+                        poison, pos = _scan_js_regex_slash(text, pos, lim, target, in_json=True)
+                        if poison:
+                            state = _P_POISONED
+                            break
                     elif ch == '"':
                         state = _P_OUTSIDE
                         in_json_str = False
@@ -539,7 +646,7 @@ class _ScanCtx:
                         outside_since = pos
                     elif ch == "'":
                         if not json_esc_dq_open:
-                            if pos > 0 and text[pos - 1] == "$":
+                            if (pos > 0 and text[pos - 1] == "$") or _has_py_ft_prefix(text, pos):
                                 state = _P_POISONED
                                 pos = target
                                 break
@@ -551,11 +658,15 @@ class _ScanCtx:
                             pos = target
                             break
                         nxt = text[pos + 1]
-                        if nxt == "\\" or nxt in ("u", "U"):
+                        if nxt in ("\\", "u", "U", "n", "r"):
                             state = _P_POISONED
                             pos = target
                             break
                         if nxt == '"':
+                            if _has_py_ft_prefix(text, pos):
+                                state = _P_POISONED
+                                pos = target
+                                break
                             json_esc_dq_open = not json_esc_dq_open
                         pos += 2
 
@@ -597,7 +708,7 @@ def _has_parent_traversal(text, idx, after, initial_seg, ctx):
             m = _UNQUOTED_PLAIN_FAST.match(text, pos)
             pos = m.end()
             seg = _SEG_EMPTY if text[pos - 1] == "/" else _SEG_OTHER
-        elif ch in _NON_PLAIN or ch < " " or "\x7f" <= ch <= "\x9f" or ch.isspace():
+        elif ch in _NON_PLAIN or ch < " " or "\x7f" <= ch <= "\x9f" or ch.isspace() or _INVIS_CTRL.match(ch) is not None:
             break
         else:
             m = _UNQUOTED_PLAIN_FAST.match(text, pos)
@@ -616,7 +727,12 @@ def _has_parent_traversal(text, idx, after, initial_seg, ctx):
         return False
 
     ch_end = text[end]
-    if ch_end in "?*[($" or (ch_end < " " and ch_end not in "\t\n\r") or "\x7f" <= ch_end <= "\x9f":
+    if (
+        ch_end in "?*[($"
+        or (ch_end < " " and ch_end not in "\t\n\r")
+        or "\x7f" <= ch_end <= "\x9f"
+        or _INVIS_CTRL.match(ch_end) is not None
+    ):
         return True
 
     if seg == _SEG_DOT:
@@ -667,7 +783,14 @@ def _has_parent_traversal(text, idx, after, initial_seg, ctx):
             ):
                 st = ctx.advance_to(open_pos)
                 if qkind == '"':
-                    if st == _P_OUTSIDE and (not ctx.quad_dq_closed or ctx.last_dquote < close_end):
+                    if st == _P_OUTSIDE and (
+                        not ctx.quad_dq_closed
+                        or (
+                            ctx.last_dquote < close_end
+                            and _QUAD_DQ_COMMENT_TAIL.match(text, close_end) is not None
+                            and _QUAD_DQ_PY_ASSIGN.search(text, ctx.outside_since, open_pos) is not None
+                        )
+                    ):
                         if end > ctx.checked_plain_until:
                             ctx.checked_plain_until = end
                         return False
@@ -724,7 +847,7 @@ def _mask_ci_workspace(text):
     or parent-traversing home path requires redaction."""
     if _CI_WORK_PREFIX not in text:
         return text, text
-    if _ANSI_ESC.search(text) is not None or _C1_CTRL.search(text) is not None:
+    if _ANSI_ESC.search(text) is not None or _INVIS_CTRL.search(text) is not None or "\x85" in text:
         return None, None
     display_out, check_out = [], []
     pos = 0
@@ -815,34 +938,94 @@ def _decode_esc_match(m):
         return chr(int(hx, 16))
     if m.group(5) is not None:
         return "/"
+    oct_s = m.group(6)
+    if oct_s is not None:
+        val = int(oct_s, 8)
+        return chr(val) if 0x20 <= val <= 0x7E else m.group(0)
     return " "
 
 
-def _has_home_path_no_json(text):
+def _unwrap_dir_bs(m):
+    g = m.group(0)
+    if "\\" in g:
+        cleaned = g.replace("\\", "")
+        if cleaned.lower() in ("users", "home"):
+            return cleaned
+    return g
+
+
+def _unwrap_brace_root(m):
+    body = m.group(1)
+    if "," not in body:
+        return m.group(0)
+    for part in body.split(","):
+        if part.lower() in ("users", "home"):
+            return part
+    return m.group(0)
+
+
+def _unwrap_shell_tokens(text):
+    s = text
+    if '"' in s or "'" in s:
+        s = _SHELL_INLINE_Q_RE.sub(lambda m: m.group(1) or m.group(2), s)
+    if "\\" in s and "/" in s:
+        s = _SHELL_DIR_BS_RE.sub(_unwrap_dir_bs, s)
+    if "{" in s and ("/" in s or "\\" in s):
+        s = _SHELL_BRACE_ROOT_RE.sub(_unwrap_brace_root, s)
+    return s
+
+
+def _has_home_path_core(text):
     if _has_home_path_raw(text):
         return True
-    if _ANSI_ESC.search(text) is not None:
-        clean, clean_spaced = _build_ansi_clean_and_spaced(text)
-        if _has_home_path_raw(clean):
-            return True
-        if _has_home_path_raw(_ANSI_ESC.sub(" ", text)):
-            return True
-        if clean_spaced is not None and _has_home_path_raw(clean_spaced):
-            return True
-        if _C1_CTRL.search(clean) is not None:
-            if _has_home_path_raw(_C1_CTRL.sub("", clean)):
-                return True
-            if _has_home_path_raw(_C1_CTRL.sub(" ", clean)):
-                return True
-    elif _C1_CTRL.search(text) is not None:
-        if _has_home_path_raw(_C1_CTRL.sub("", text)):
-            return True
-        if _has_home_path_raw(_C1_CTRL.sub(" ", text)):
+    if '"' in text or "'" in text or "\\" in text or "{" in text:
+        unwrapped = _unwrap_shell_tokens(text)
+        if unwrapped != text and _has_home_path_raw(unwrapped):
             return True
     return False
 
 
-def _has_home_path_in_json(text):
+def _has_home_path_no_json(text):
+    if _has_home_path_core(text):
+        return True
+    work = text.replace("\x85", " ") if "\x85" in text else text
+    has_invis_pre = _INVIS_NON_ANSI.search(work) is not None
+    if has_invis_pre:
+        work_stripped = _INVIS_NON_ANSI.sub("", work)
+        if _has_home_path_core(work_stripped):
+            return True
+        work_spaced = _INVIS_NON_ANSI.sub(" ", work)
+        if _has_home_path_core(work_spaced):
+            return True
+        work = work_stripped
+    elif work is not text:
+        if _has_home_path_core(work):
+            return True
+    if _ANSI_ESC.search(work) is not None:
+        clean, clean_spaced = _build_ansi_clean_and_spaced(work)
+        if _has_home_path_core(clean):
+            return True
+        ansi_spaced = _ANSI_ESC.sub(" ", work)
+        if _has_home_path_core(ansi_spaced):
+            return True
+        if clean_spaced is not None and _has_home_path_core(clean_spaced):
+            return True
+        if _INVIS_CTRL.search(clean) is not None:
+            if _has_home_path_core(_INVIS_CTRL.sub("", clean)):
+                return True
+            if _has_home_path_core(_INVIS_CTRL.sub(" ", clean)):
+                return True
+            if _has_home_path_core(_INVIS_CTRL.sub("", ansi_spaced)):
+                return True
+    elif _INVIS_CTRL.search(work) is not None:
+        if _has_home_path_core(_INVIS_CTRL.sub("", work)):
+            return True
+        if _has_home_path_core(_INVIS_CTRL.sub(" ", work)):
+            return True
+    return False
+
+
+def _has_home_path_in_json(text, depth=0):
     if "\\" not in text:
         return False
     s = text.strip()
@@ -858,17 +1041,25 @@ def _has_home_path_in_json(text):
                 if isinstance(cur, str):
                     if _has_home_path_no_json(cur):
                         return True
+                    if depth < 3 and _has_home_path_in_json(cur, depth + 1):
+                        return True
                 elif isinstance(cur, dict):
                     for k, v in cur.items():
-                        if isinstance(k, str) and _has_home_path_no_json(k):
-                            return True
+                        if isinstance(k, str):
+                            if _has_home_path_no_json(k):
+                                return True
+                            if depth < 3 and _has_home_path_in_json(k, depth + 1):
+                                return True
                         if isinstance(v, (str, dict, list)):
                             stack.append(v)
                 elif isinstance(cur, list):
                     for v in cur:
                         if isinstance(v, (str, dict, list)):
                             stack.append(v)
-    if "\\u" in text or "\\U" in text or "\\x" in text or "\\/" in text:
+    if (
+        "\\u" in text or "\\U" in text or "\\x" in text or "\\/" in text
+        or "\\0" in text or "\\1" in text
+    ):
         decoded = _ESC_DECODE_RE.sub(_decode_esc_match, text)
         if decoded != text and _has_home_path_no_json(decoded):
             return True

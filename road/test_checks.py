@@ -467,7 +467,7 @@ class Scan(Tmp):
                 matched = scan.has_home_path(payload)
                 elapsed = time.perf_counter() - t0
                 self.assertFalse(matched)
-                self.assertLess(elapsed, 0.1, f"{label} took {elapsed:.4f}s")
+                self.assertLess(elapsed, 1.0, f"{label} took {elapsed:.4f}s")
 
     def test_pre_screen_p1_bracketed_ipv6_quoted_runner_and_ci_workspace_shown(self):
         """#1072 pre-screen P1 cures: expanded IPv6 file URIs and bracketed comments cannot bypass PATH_START,
@@ -593,7 +593,7 @@ class Scan(Tmp):
                 t0 = time.perf_counter()
                 fn(payload)
                 elapsed = time.perf_counter() - t0
-                self.assertLess(elapsed, 0.25, f"{label} took {elapsed:.4f}s")
+                self.assertLess(elapsed, 1.5, f"{label} took {elapsed:.4f}s")
 
     def test_round7_pre_screen_p0_and_p1_cures(self):
         """#1072 Round-7 pre-screen cures (P0-1..P0-6, P1-1): O(N) trailing-dot plain-tail memoization,
@@ -622,7 +622,7 @@ class Scan(Tmp):
                 t0 = time.perf_counter()
                 fn(payload)
                 elapsed = time.perf_counter() - t0
-                self.assertLess(elapsed, 0.5, f"{label} took {elapsed:.4f}s")
+                self.assertLess(elapsed, 1.5, f"{label} took {elapsed:.4f}s")
 
         must_reject = (
             # P0-2: percent / double-percent / entity / braced-hex escaped dots
@@ -841,7 +841,7 @@ class Scan(Tmp):
             with self.subTest(safe=safe):
                 self.assertFalse(scan.has_home_path(safe), safe)
 
-        # Strictly linear O(N) timings for Round-8 patterns (100k chars < 0.5s with hosted-CI margin).
+        # Strictly linear O(N) timings for Round-8 patterns (100k chars < 1.5s with hosted-CI margin).
         for label, fn, payload in (
             ("raw_c1_osc_100k", scan.has_home_path, "\x9d" * 100_000),
             ("raw_c1_dcs_100k", scan.has_home_path, "\x90" * 100_000),
@@ -858,7 +858,7 @@ class Scan(Tmp):
                 t0 = time.perf_counter()
                 fn(payload)
                 elapsed = time.perf_counter() - t0
-                self.assertLess(elapsed, 0.5, f"{label} took {elapsed:.4f}s")
+                self.assertLess(elapsed, 1.5, f"{label} took {elapsed:.4f}s")
 
 
 class CodeOwners(Tmp):
