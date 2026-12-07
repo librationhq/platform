@@ -26,6 +26,8 @@ WALLS = {
                   "docs/CODEOWNERS", "REVIEW.md", "**/.gitattributes", "**/.lfsconfig",
                   "road/scan.py", "road/trust.py",  # what the rule programs import: closed under import (below)
                   ".claude/**", "**/.claude/**", "**/.mcp.json", "**/.codex/**",  # a harness's settings (#959)
+                  "**/.agents/**", "**/GEMINI.md", "**/.gemini/**", "**/.cursorrules", "**/.vscode/mcp.json",
+                  "PLATFORM_UPDATE_FORMAT.md", "exchange/FLOOR-ENUMERATIONS.md",  # keeper-owned (#480/#672, #476/#676)
                   "road/runner/**",  # the protected runner's folder, named on its own line: his
                   "road/**",  # and everything else under road/: his, all of it (the second attack, A2.1 and C4)
                   ".github/workflows/**"],  # every workflow file (line B, B-1): until the organisation rule requires
@@ -37,15 +39,23 @@ WALLS = {
                  "session/harness", "session/harness/**",
                  "road/attack_identity.toml",  # the check paths that are not attacked: the founder alone
                  "road/approval_identity.toml", "APPROVAL.md"],
-    "WALL-WORDS": ["PROMPTS_RATIFICATION.md", "PRODUCT_RULINGS.md", "A35_RATIFICATION.md", "A43_PANEL_SENTENCES.md", "A44_PANEL_SENTENCES_2.md",
+    "WALL-WORDS": ["PROMPTS_RATIFICATION.md", "PRODUCT_RULINGS.md",
+                   "A35_RATIFICATION.md", "A43_PANEL_SENTENCES.md", "A44_PANEL_SENTENCES_2.md",
                    "A45_NOTICE_TEMPLATES.md", "design/console/DESIGN.md",
                    "design/console/variants/LOCK-CANDIDATE-the-quiet-cockpit.html",
                    "exchange/SEATED_SENTENCES_2026-09-24.md", "exchange/MERGED_FLOORS_PROPOSAL.md",
                    "exchange/ACTIVATION_SHEET.md", "WIRE_GATE_CHECKLIST.md", "exchange/MERGED_DRAFTS_PROPOSAL.md",
                    T + "test_prompts.py",
                    T + "test_notice_templates.py", T + "test_console_panel_sentences.py", T + "test_console_lexicon.py"],
-    "FLOOR-TEST": ["db/apply_harness.py"] + [T + n for n in ("test_appeal_permanence.py", "test_fictional_register.py",
-                                                             "test_policy_floors.py", "test_schema_immutability.py")],
+    "FLOOR-TEST": ["db/apply_harness.py", "web/src/review_response_words.json", "web/src/founder-browser-text-pins.test.tsx",
+                   "README.md",
+                   "exchange/DERIVED-FLOORS-PACKET-r2.md", "exchange/AC-14-DERIVED-SPECIFICATION-r3.md"] + [
+        T + n for n in ("test_appeal_permanence.py", "test_fictional_register.py",
+                        "test_policy_floors.py", "test_schema_immutability.py",
+                        "test_review_response_words.py",
+                        "member_word_expectations_python.json", "ratified_member_words_records.json",
+                        "test_founder_browser_design_text_pins.py", "test_member_words_python.py",
+                        "test_ratified_member_words_records.py")],
 }
 # THE FLOOR LIST, likewise: the tests that keep a product promise.
 FLOOR = ["web/src/ReportPage.test.tsx"] + [T + f"test_{n}.py" for n in (
@@ -131,7 +141,9 @@ web/vitest.config.ts web/VITEST.config.ts road/tier.py. road/tier.py\u200b road/
 road/tier.py \uff52\uff4f\uff41\uff44/tier.py road/\uff54\uff49\uff45\uff52.py \uff32\uff25\uff36\uff29\uff25\uff37.md
 .Claude/settings.json .CLAUDE/x x/.Claude/y .MCP.json x/.Codex/y .GitAttributes x/.LFSConfig
 road/runner/claude.md road/runner/agents.md road/runner/a/b/agents.override.md road/runner/.claude road/runner/x/.codex
-.github/actions/CLAUDE.md .github/actions/claude.md .github/actions/x/.claude .github/actions/x/.codex evals/CLAUDE.md""".split()
+.github/actions/CLAUDE.md .github/actions/claude.md .github/actions/x/.claude .github/actions/x/.codex evals/CLAUDE.md
+README.MD Readme.MD README.Md PLATFORM_UPDATE_FORMAT.MD platform_update_format.MD
+exchange/DERIVED-FLOORS-PACKET-r2.MD exchange/AC-14-DERIVED-SPECIFICATION-r3.MD exchange/FLOOR-ENUMERATIONS.MD""".split()
 HOSTILE = [h.encode().decode("unicode_escape") if "\\u" in h else h for h in HOSTILE]
 
 
@@ -175,9 +187,12 @@ HANDED_OVER = (".github/**", "evals/run_evals.py", "evals/check_pins.py", "evals
                T + "test_console_panel_sentences.py", T + "test_console_lexicon.py",
                "db/apply_harness.py", T + "test_appeal_permanence.py", T + "test_fictional_register.py",
                T + "test_policy_floors.py", T + "test_schema_immutability.py")
-NOT_HANDED_OVER = (".github/workflows/**", ".github/workflows", ".github/CODEOWNERS", "**/CLAUDE.md", "**/AGENTS.md",
-                   "**/CLAUDE.*.md", "**/AGENTS.*.md", "**/.claude/**", "**/.mcp.json", "**/.codex/**", "**/.gitattributes",
-                   "**/.lfsconfig", "**DOSSIER**", "**/.env*", "**/.env*/**", "**/.claude", "**/.codex")
+NOT_HANDED_OVER = (".github/workflows/**", ".github/workflows", ".github/CODEOWNERS",
+                   "**/CLAUDE.md", "**/AGENTS.md", "**/CLAUDE.*.md", "**/AGENTS.*.md",
+                   "**/.claude/**", "**/.mcp.json", "**/.codex/**",
+                   "**/.agents/**", "**/GEMINI.md", "**/.gemini/**", "**/.cursorrules", "**/.vscode/mcp.json",
+                   "**/.gitattributes", "**/.lfsconfig", "**DOSSIER**", "**/.env*", "**/.env*/**",
+                   "**/.claude", "**/.codex")
 # two files the founder keeps alone by design: they ask for him and nothing else
 FOUNDER_ALONE = ("road/approval_identity.toml", "APPROVAL.md")
 
@@ -252,7 +267,7 @@ class TheMap(unittest.TestCase):
                 self.assertTrue({"founder", "approval"} & set(tier.NEEDS[klass]), klass)
         self.assertEqual(set(WALLS), {k for k, v in tier.NEEDS.items() if "founder" in v or "approval" in v})
         self.assertEqual(sorted(r["glob"] for r in M["rules"] if r["class"] == "FLOOR"), sorted(FLOOR))
-        self.assertEqual((len(FLOOR), len(WALLS["FLOOR-TEST"])), (44, 5))
+        self.assertEqual((len(FLOOR), len(WALLS["FLOOR-TEST"])), (44, 16))
         self.assertFalse([r["glob"] for r in M["rules"] if r["retired"] and (r["class"] in WALLS or r["class"] == "FLOOR")])
 
     def test_the_files_that_say_who_must_approve_are_closed_under_import(self):
@@ -419,6 +434,17 @@ class OnePath(unittest.TestCase):
         (".github/.codex/config.toml", SAF, "WALL-RULE"),
         ("road/x/.claude/settings.json", SAF, "WALL-RULE"),
         ("docs/mcp.json", SA, "UNKNOWN"),  # a file that only looks like it: not a wall; unknown, so the full weight
+        # #567 (#993) harness settings stay founder-owned
+        (".agents/skills/run.md", SAF, "WALL-RULE"),
+        ("packages/spine/.agents/config.toml", SAF, "WALL-RULE"),
+        ("GEMINI.md", SAF, "WALL-RULE"),
+        ("packages/spine/gemini.md", SAF, "WALL-RULE"),
+        (".gemini/settings.json", SAF, "WALL-RULE"),
+        ("web/.gemini/policies.json", SAF, "WALL-RULE"),
+        (".cursorrules", SAF, "WALL-RULE"),
+        ("packages/spine/.cursorrules", SAF, "WALL-RULE"),
+        (".vscode/mcp.json", SAF, "WALL-RULE"),
+        ("web/.vscode/mcp.json", SAF, "WALL-RULE"),
         ("evals/run_evals.py", SAP, "WALL-CHECKS"),
         ("3_Engineering.md", F, "WALL-LAW"),
         ("GOAL.md", F, "WALL-LAW"),
@@ -428,6 +454,29 @@ class OnePath(unittest.TestCase):
         ("PRODUCT_RULINGS.md", SP, "WALL-WORDS"),  # the founder's product rulings, word for word
         ("product_rulings.md", SP, "WALL-WORDS"),
         ("docs/PRODUCT_RULINGS.md", (), "PROSE"),
+        ("PLATFORM_UPDATE_FORMAT.md", SAF, "WALL-RULE"),
+        ("PLATFORM_UPDATE_FORMAT.MD", SAF, "WALL-RULE"),
+        ("platform_update_format.MD", SAF, "WALL-RULE"),
+        ("README.md", SAP, "FLOOR-TEST"),
+        ("readme.md", SAP, "FLOOR-TEST"),
+        ("README.MD", SAP, "FLOOR-TEST"),
+        ("Readme.MD", SAP, "FLOOR-TEST"),
+        ("README.Md", SAP, "FLOOR-TEST"),
+        ("docs/README.md", NONE, "PROSE"),
+        ("exchange/DERIVED-FLOORS-PACKET-r2.md", SAP, "FLOOR-TEST"),
+        ("exchange/DERIVED-FLOORS-PACKET-r2.MD", SAP, "FLOOR-TEST"),
+        ("exchange/AC-14-DERIVED-SPECIFICATION-r3.md", SAP, "FLOOR-TEST"),
+        ("exchange/AC-14-DERIVED-SPECIFICATION-r3.MD", SAP, "FLOOR-TEST"),
+        ("exchange/FLOOR-ENUMERATIONS.md", SAF, "WALL-RULE"),
+        ("exchange/FLOOR-ENUMERATIONS.MD", SAF, "WALL-RULE"),
+        ("web/src/review_response_words.json", SAP, "FLOOR-TEST"),
+        ("web/src/founder-browser-text-pins.test.tsx", SAP, "FLOOR-TEST"),
+        (T + "test_review_response_words.py", SAP, "FLOOR-TEST"),
+        (T + "member_word_expectations_python.json", SAP, "FLOOR-TEST"),
+        (T + "ratified_member_words_records.json", SAP, "FLOOR-TEST"),
+        (T + "test_founder_browser_design_text_pins.py", SAP, "FLOOR-TEST"),
+        (T + "test_member_words_python.py", SAP, "FLOOR-TEST"),
+        (T + "test_ratified_member_words_records.py", SAP, "FLOOR-TEST"),
         # a file that replaces or adds to the entry file is the entry file's wall: at the root, at depth, in any case
         ("AGENTS.override.md", F, "WALL-LAW"),   # one harness reads it INSTEAD of AGENTS.md
         ("CLAUDE.local.md", F, "WALL-LAW"),      # the other loads it after CLAUDE.md
