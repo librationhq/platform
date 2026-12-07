@@ -1607,11 +1607,41 @@ def _split_top_level_args(stripped_slice: str, start_offset: int) -> list[tuple[
     return spans
 
 
-_TS_TRAILING_ASSERT_RE = re.compile(r"\s+(?:as|satisfies)\s+[A-Za-z0-9_$.<>|\[\]{}:?, \t]+$")
+_TS_ASSERT_KW_RE = re.compile(r"\s+(?:as|satisfies)\s+")
+
+
+def _find_top_level_ts_assert_start(s: str) -> int | None:
+    """Return start index of a top-level (depth-0) trailing `as ...` / `satisfies ...`, or None."""
+    p_d = b_d = c_d = 0
+    i = 0
+    n = len(s)
+    last_match: int | None = None
+    while i < n:
+        ch = s[i]
+        if ch == "(":
+            p_d += 1
+        elif ch == ")":
+            p_d = max(0, p_d - 1)
+        elif ch == "[":
+            b_d += 1
+        elif ch == "]":
+            b_d = max(0, b_d - 1)
+        elif ch == "{":
+            c_d += 1
+        elif ch == "}":
+            c_d = max(0, c_d - 1)
+        elif p_d == 0 and b_d == 0 and c_d == 0 and ch in " \t\r\n":
+            m_kw = _TS_ASSERT_KW_RE.match(s, i)
+            if m_kw and m_kw.end() < n:
+                last_match = i
+                i = m_kw.end()
+                continue
+        i += 1
+    return last_match
 
 
 def _unwrap_js_expr(raw_expr: str, stripped_expr: str) -> tuple[str, str]:
-    """Strip outer matching `(...)`, trailing `!`, and trailing `as ...` / `satisfies ...` in lockstep."""
+    """Strip outer matching `(...)`, trailing `!`, and depth-0 trailing `as ...` / `satisfies ...` in lockstep."""
     r = raw_expr
     s = stripped_expr
     while True:
@@ -1633,9 +1663,9 @@ def _unwrap_js_expr(raw_expr: str, stripped_expr: str) -> tuple[str, str]:
             s = s[:-1]
             r = r[:-1]
             continue
-        m_as = _TS_TRAILING_ASSERT_RE.search(s)
-        if m_as:
-            cut = len(s) - m_as.start()
+        assert_start = _find_top_level_ts_assert_start(s)
+        if assert_start is not None:
+            cut = len(s) - assert_start
             s = s[:-cut]
             r = r[:-cut]
             continue
