@@ -1830,6 +1830,239 @@ class ScreenCallsAstTests(unittest.TestCase):
             with self.subTest(label=label):
                 self.assertEqual(case.screen_calls(src), want, label)
 
+    def test_prepush_p0_1_mutated_opts_getter_method_and_conditional_opts(self):
+        cases = [
+            ("P0-1a: opts.method mutated after init -> UNKNOWN", """
+            export function S() {
+              const opts: any = { method: 'POST' }
+              opts.method = 'DELETE'
+              fetch('/api/console/notices/x/approve', opts)
+            }""", [("UNKNOWN", "/api/console/notices/x/approve")]),
+            ("P0-1a: opts['method'] mutated after init -> UNKNOWN", """
+            export function S() {
+              const opts: any = { method: 'POST' }
+              opts['method'] = 'PUT'
+              fetch('/api/console/notices/x/approve', opts)
+            }""", [("UNKNOWN", "/api/console/notices/x/approve")]),
+            ("P0-1a: mutated object spread { ...m } -> UNKNOWN", """
+            export function S() {
+              const m: any = { headers: {} }
+              m.method = 'PUT'
+              fetch('/api/console/notices/x/approve', { method: 'POST', ...m })
+            }""", [("UNKNOWN", "/api/console/notices/x/approve")]),
+            ("P0-1b: getter method() on options -> UNKNOWN", """
+            export function S() {
+              fetch('/api/console/notices/x/approve', { get method() { return 'PUT' } } as any)
+            }""", [("UNKNOWN", "/api/console/notices/x/approve")]),
+            ("P0-1b: dynamic computed getter [k]() on options -> UNKNOWN", """
+            export function S(k: string) {
+              fetch('/api/console/notices/x/approve', { method: 'POST', get [k]() { return 'PUT' } } as any)
+            }""", [("UNKNOWN", "/api/console/notices/x/approve")]),
+        ]
+        for label, src, want in cases:
+            with self.subTest(label=label):
+                self.assertEqual(case.screen_calls(src), want, label)
+
+        # P0-1c: conditionally initialized opts may be undefined -> includes GET alongside POST
+        cond_opts = """
+        export function S(c: boolean) {
+          let opts: RequestInit | undefined
+          if (c) opts = { method: 'POST' }
+          fetch('/api/console/notices/x/approve', opts)
+        }
+        """
+        cond_got = case.screen_calls(cond_opts)
+        self.assertIn(("POST", "/api/console/notices/x/approve"), cond_got)
+        self.assertIn(("GET", "/api/console/notices/x/approve"), cond_got)
+
+    def test_prepush_p0_2_and_p0_3_live_closure_poison_and_indirect_outer_kill(self):
+        # P0-2: closure defined before dominating write, invoked after -> MUST emit bad-404
+        p0_2_src = """
+        export function S() {
+          let url = '/api/good'
+          const poison = () => { url = '/api/bad-404' }
+          url = '/api/good'
+          poison()
+          fetch(url, { method: 'POST' })
+        }
+        """
+        p0_2_got = case.screen_calls(p0_2_src)
+        self.assertIn(("POST", "/api/bad-404"), p0_2_got)
+
+        # P0-3a: earlier runner calls later const closure before overwrite
+        p0_3a_src = """
+        export function S() {
+          let url = '/api/bad-404'
+          const runner = () => go()
+          const go = () => fetch(url, { method: 'POST' })
+          runner()
+          url = '/api/good'
+        }
+        """
+        self.assertIn(("POST", "/api/bad-404"), case.screen_calls(p0_3a_src))
+
+        # P0-3b: hoisted function after overwrite invokes closure before overwrite
+        p0_3b_src = """
+        export function S() {
+          let url = '/api/bad-404'
+          const go = () => fetch(url, { method: 'POST' })
+          runner()
+          url = '/api/good'
+          function runner() { return go() }
+        }
+        """
+        self.assertIn(("POST", "/api/bad-404"), case.screen_calls(p0_3b_src))
+
+        # P0-3c: shadowed local useCallback invokes closure immediately before overwrite
+        p0_3c_src = """
+        export function S() {
+          function useCallback(fn: any) { fn(); return fn }
+          let url = '/api/bad-404'
+          const go = useCallback(() => fetch(url, { method: 'POST' }))
+          url = '/api/good'
+          void go
+        }
+        """
+        self.assertIn(("POST", "/api/bad-404"), case.screen_calls(p0_3c_src))
+
+    def test_prepush_p1_1_to_p1_5_and_p2_1_to_p2_3(self):
+        # P1-1: if/else with terminating branch kills stale initializer
+        p1_1_if = """
+        export function S(cond: boolean) {
+          let url = '/api/fake'
+          if (cond) { url = '/api/real' } else { return null }
+          fetch(url, { method: 'POST' })
+          return null
+        }
+        """
+        self.assertEqual(case.screen_calls(p1_1_if), [("POST", "/api/real")])
+
+        p1_1_try = """
+        export function S() {
+          let url = '/api/fake'
+          try { url = '/api/real' } catch { return null }
+          fetch(url, { method: 'POST' })
+          return null
+        }
+        """
+        self.assertEqual(case.screen_calls(p1_1_try), [("POST", "/api/real")])
+
+        # P1-2: JSX spread with dynamic computed getter clears earlier url
+        p1_2_src = _HOLDS_PREAMBLE + """
+        export function S(k: string) {
+          return <ReleaseAct url="/api/fake" {...{ get [k]() { return '/api/other' } }} />
+        }
+        """
+        self.assertEqual(case.screen_calls(p1_2_src), [])
+
+        # P1-3: JSX spread of local const prop objects preserves/supplies url
+        p1_3_preserve = _HOLDS_PREAMBLE + """
+        export function S() {
+          const extra = { label: 'go' }
+          return <ReleaseAct url="/api/real" {...extra} />
+        }
+        """
+        self.assertEqual(case.screen_calls(p1_3_preserve), [("POST", "/api/real")])
+
+        p1_3_supply = _HOLDS_PREAMBLE + """
+        export function S() {
+          const p = { url: '/api/console/does-not-exist' }
+          return <ReleaseAct {...p} />
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(p1_3_supply),
+            [("POST", "/api/console/does-not-exist")],
+        )
+
+        # P1-3 FP guard: mutated local prop object clears earlier url
+        p1_3_mutated = _HOLDS_PREAMBLE + """
+        export function S() {
+          const extra: any = { label: 'go' }
+          extra.url = '/api/other'
+          return <ReleaseAct url="/api/fake" {...extra} />
+        }
+        """
+        self.assertEqual(case.screen_calls(p1_3_mutated), [])
+
+        # P1-4: dotted JSX component tag <Components.ReleaseAct url={...} />
+        p1_4_src = _HOLDS_PREAMBLE + """
+        const Components = { ReleaseAct }
+        export function S() {
+          return <Components.ReleaseAct url="/api/console/does-not-exist" />
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(p1_4_src),
+            [("POST", "/api/console/does-not-exist")],
+        )
+
+        # P1-5a: findClosureOuterKill inside same VariableDeclarationList
+        p1_5a_src = _HOLDS_PREAMBLE + """
+        function FakeAct({ url }: { url: string }) {
+          const release = () => post(url, {}), _ = (url = other())
+          void _
+          return <button onClick={release}>go</button>
+        }
+        export function S() { return <FakeAct url="/api/fake" /> }
+        """
+        self.assertEqual(case.screen_calls(p1_5a_src), [])
+
+        # P1-5b: findClosureOuterKill inside switch CaseClause
+        p1_5b_src = _HOLDS_PREAMBLE + """
+        function FakeAct({ url }: { url: string }) {
+          switch (1) {
+            case 1:
+              const release = () => post(url, {})
+              url = other()
+              return <button onClick={release}>go</button>
+          }
+          return null
+        }
+        export function S() { return <FakeAct url="/api/fake" /> }
+        """
+        self.assertEqual(case.screen_calls(p1_5b_src), [])
+
+        # P2-1: for (send of (send('/api/real'), [])) {}
+        p2_1_src = """
+        export function S() {
+          let send: any = (u: string) => fetch(u, { method: 'POST' })
+          for (send of (send('/api/real'), [] as any[])) {}
+          return null
+        }
+        """
+        self.assertEqual(case.screen_calls(p2_1_src), [("POST", "/api/real")])
+
+        # P2-2: staticTruthiness for !true, !false, -0, 0n, NaN
+        p2_2_cases = [
+            ("!true && '/api/fake'", "fetch((!true && '/api/fake') as any, { method: 'POST' })"),
+            ("!false || '/api/fake'", "fetch((!false || '/api/fake') as any, { method: 'POST' })"),
+            ("-0 && '/api/fake'", "fetch((-0 && '/api/fake') as any, { method: 'POST' })"),
+            ("0n && '/api/fake'", "fetch((0n && '/api/fake') as any, { method: 'POST' })"),
+            ("NaN && '/api/fake'", "fetch((NaN && '/api/fake') as any, { method: 'POST' })"),
+        ]
+        for label, body in p2_2_cases:
+            with self.subTest(label=label):
+                self.assertEqual(case.screen_calls(f"export function S() {{ {body} }}"), [], label)
+
+        # P2-3: computed method/accessor name in object literal & class
+        p2_3_src = """
+        export function S() {
+          const o = { [fetch('/api/console/does-not-exist-1', { method: 'POST' }) as any]() {} }
+          class C { get [fetch('/api/console/does-not-exist-2', { method: 'POST' }) as any]() { return 1 } }
+          void o
+          void C
+          return null
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(p2_3_src),
+            [
+                ("POST", "/api/console/does-not-exist-1"),
+                ("POST", "/api/console/does-not-exist-2"),
+            ],
+        )
+
     def test_all_production_web_src_ts_and_tsx_parity(self):
         expected = {
             "web/src/EmergencyHelp.tsx": [],

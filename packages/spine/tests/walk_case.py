@@ -338,6 +338,13 @@ function extractObjPropExpr(expr, propName) {
       else if (pname === propName) found = prop.initializer;
     } else if (ts.isShorthandPropertyAssignment(prop)) {
       if (prop.name.text === propName) found = prop.name;
+    } else if (ts.isMethodDeclaration(prop)) {
+      const pname = getStaticPropName(prop.name);
+      if (pname === null) found = null;
+      else if (pname === propName) found = prop;
+    } else {
+      const pname = getStaticPropName(prop.name);
+      if (pname === null || pname === propName) found = null;
     }
   }
   return found;
@@ -362,9 +369,46 @@ function staticTruthiness(expr, env) {
     const n = Number(inner.text);
     return { truthy: n !== 0 && !Number.isNaN(n), nullish: false };
   }
+  if (ts.isBigIntLiteral(inner)) {
+    const raw = inner.text.replace(/_/g, '').replace(/n$/i, '');
+    try {
+      const n = BigInt(raw);
+      return { truthy: n !== 0n, nullish: false };
+    } catch {
+      return null;
+    }
+  }
+  if (ts.isPrefixUnaryExpression(inner)) {
+    if (inner.operator === ts.SyntaxKind.ExclamationToken) {
+      const sub = staticTruthiness(inner.operand, env);
+      if (sub && sub.truthy !== null) {
+        return { truthy: !sub.truthy, nullish: false };
+      }
+      return { truthy: null, nullish: false };
+    }
+    if (inner.operator === ts.SyntaxKind.MinusToken || inner.operator === ts.SyntaxKind.PlusToken) {
+      const opInner = unwrapTypeExpr(inner.operand);
+      if (opInner && ts.isNumericLiteral(opInner)) {
+        const n = Number(opInner.text);
+        return { truthy: n !== 0 && !Number.isNaN(n), nullish: false };
+      }
+      if (opInner && ts.isBigIntLiteral(opInner)) {
+        const raw = opInner.text.replace(/_/g, '').replace(/n$/i, '');
+        try {
+          const n = BigInt(raw);
+          return { truthy: n !== 0n, nullish: false };
+        } catch {
+          return null;
+        }
+      }
+    }
+  }
   if (ts.isVoidExpression(inner)) return { truthy: false, nullish: true };
   if (ts.isIdentifier(inner) && inner.text === 'undefined' && lookup(env, 'undefined') === null) {
     return { truthy: false, nullish: true };
+  }
+  if (ts.isIdentifier(inner) && inner.text === 'NaN' && lookup(env, 'NaN') === null) {
+    return { truthy: false, nullish: false };
   }
   if (
     ts.isObjectLiteralExpression(inner) ||
@@ -581,7 +625,15 @@ function isLoopNode(node) {
 
 function hasCommonLoopInSameFn(writeNode, useNode) {
   const lca = lowestCommonAncestor(writeNode, useNode);
-  for (let cur = lca; cur; cur = cur.parent) {
+  let start = lca;
+  if (lca && (ts.isForInStatement(lca) || ts.isForOfStatement(lca))) {
+    const wChild = childUnder(writeNode, lca);
+    const uChild = childUnder(useNode, lca);
+    if (wChild === lca.initializer && uChild === lca.expression) {
+      start = lca.parent;
+    }
+  }
+  for (let cur = start; cur; cur = cur.parent) {
     if (isFunctionLike(cur) || ts.isModuleBlock(cur)) return false;
     if (isLoopNode(cur)) return true;
   }
@@ -591,6 +643,7 @@ function hasCommonLoopInSameFn(writeNode, useNode) {
 function isNonReferenceIdentifier(node) {
   const p = node.parent;
   if (!p) return false;
+  if (ts.isVariableDeclaration(p) && p.name === node) return true;
   if (ts.isPropertyAssignment(p) && p.name === node) return true;
   if (ts.isPropertyAccessExpression(p) && p.name === node) return true;
   if (
@@ -644,6 +697,7 @@ function analyze(source, isTsx = true) {
   const allCallSites = [];
   const fnStack = [];
   const fnEnvToNode = new Map();
+  const fnNodeToParentEnv = new Map();
 
   function recordSite(node, env) {
     const site = { node, env };
@@ -842,6 +896,8 @@ function analyze(source, isTsx = true) {
               pushWrite(b, writeNode, 'unknown', null, env);
             }
           }
+        } else if (b && (b.kind === 'var' || b.kind === 'fn')) {
+          b.propMutated = true;
         }
       }
       return;
@@ -1076,6 +1132,10 @@ function analyze(source, isTsx = true) {
 
   function walkFunctionLike(node, curEnv) {
     if (!node.body || isAmbient(node)) return;
+    if (node.name && ts.isComputedPropertyName(node.name)) {
+      walk(node.name.expression, curEnv);
+    }
+    fnNodeToParentEnv.set(node, curEnv);
     let parentEnv = curEnv;
     if (ts.isFunctionExpression(node) && node.name) {
       const nameEnv = makeEnv(parentEnv, false);
@@ -1367,6 +1427,29 @@ function analyze(source, isTsx = true) {
 
     if (ts.isCallExpression(node)) {
       recordSite(node, env);
+      const callee = unwrapTypeExpr(node.expression);
+      if (
+        callee &&
+        ts.isPropertyAccessExpression(callee) &&
+        (callee.name.text === 'assign' ||
+          callee.name.text === 'defineProperty' ||
+          callee.name.text === 'defineProperties')
+      ) {
+        const obj = unwrapTypeExpr(callee.expression);
+        if (
+          obj &&
+          ts.isIdentifier(obj) &&
+          obj.text === 'Object' &&
+          lookup(env, 'Object') === null &&
+          node.arguments.length >= 2
+        ) {
+          const target = unwrapTypeExpr(node.arguments[0]);
+          if (target && ts.isIdentifier(target)) {
+            const tb = lookup(env, target.text);
+            if (tb && (tb.kind === 'var' || tb.kind === 'fn')) tb.propMutated = true;
+          }
+        }
+      }
       walk(node.expression, env);
       for (const arg of node.arguments) walk(arg, env);
       return;
@@ -1389,6 +1472,15 @@ function analyze(source, isTsx = true) {
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       recordSite(node, env);
       walk(node.attributes, env);
+      return;
+    }
+
+    if (ts.isDeleteExpression(node)) {
+      const target = unwrapTypeExpr(node.expression);
+      if (target && (ts.isPropertyAccessExpression(target) || ts.isElementAccessExpression(target))) {
+        recordMutation(target, node, 'unknown', null, env);
+      }
+      walk(node.expression, env);
       return;
     }
 
@@ -1463,22 +1555,25 @@ function analyze(source, isTsx = true) {
     if (ts.isBlock(stmt)) {
       for (const s of stmt.statements) {
         if (stmtMustWrite(s, killSet)) return true;
+        if (stmtTerminates(s)) return false;
       }
       return false;
     }
     if (ts.isIfStatement(stmt)) {
-      return (
-        Boolean(stmt.elseStatement) &&
-        stmtMustWrite(stmt.thenStatement, killSet) &&
-        stmtMustWrite(stmt.elseStatement, killSet)
-      );
+      const tw = stmtMustWrite(stmt.thenStatement, killSet);
+      const tt = stmtTerminates(stmt.thenStatement);
+      const ew = stmt.elseStatement ? stmtMustWrite(stmt.elseStatement, killSet) : false;
+      const et = stmt.elseStatement ? stmtTerminates(stmt.elseStatement) : false;
+      return (tw || tt) && (ew || et) && (tw || ew);
     }
     if (ts.isTryStatement(stmt)) {
       if (stmt.finallyBlock && stmtMustWrite(stmt.finallyBlock, killSet)) return true;
-      return (
-        stmtMustWrite(stmt.tryBlock, killSet) &&
-        (!stmt.catchClause || stmtMustWrite(stmt.catchClause.block, killSet))
-      );
+      const tw = stmtMustWrite(stmt.tryBlock, killSet);
+      if (!stmt.catchClause) return tw;
+      const tt = stmtTerminates(stmt.tryBlock);
+      const cw = stmtMustWrite(stmt.catchClause.block, killSet);
+      const ct = stmtTerminates(stmt.catchClause.block);
+      return (tw || tt) && (cw || ct) && (tw || cw);
     }
     for (const w of killSet) {
       if (w.start >= stmt.getStart(sf) && w.end <= stmt.getEnd()) {
@@ -1543,7 +1638,7 @@ function analyze(source, isTsx = true) {
     return lastFn;
   }
 
-  function findClosureStatementInfo(closureNode) {
+  function findClosureStatementInfo(closureNode, env) {
     if (!closureNode) return null;
     if (ts.isFunctionDeclaration(closureNode) && closureNode.name) {
       return { stmt: closureNode, name: closureNode.name.text, declList: null, declIndex: -1 };
@@ -1563,18 +1658,12 @@ function analyze(source, isTsx = true) {
       if (
         ts.isCallExpression(cur.parent) &&
         cur.parent.arguments.length >= 1 &&
-        cur.parent.arguments[0] === cur
+        cur.parent.arguments[0] === cur &&
+        env &&
+        isReactWrapperCallee(env, cur.parent.expression)
       ) {
-        const callee = unwrapTypeExpr(cur.parent.expression);
-        const cname = callee && ts.isIdentifier(callee)
-          ? callee.text
-          : callee && ts.isPropertyAccessExpression(callee)
-            ? callee.name.text
-            : null;
-        if (cname === 'useCallback' || cname === 'memo' || cname === 'forwardRef') {
-          cur = cur.parent;
-          continue;
-        }
+        cur = cur.parent;
+        continue;
       }
       break;
     }
@@ -1622,6 +1711,65 @@ function analyze(source, isTsx = true) {
     return null;
   }
 
+  function isClosureUnreferencedBefore(wAnchor, useNode, usePos, useFn) {
+    if (!wAnchor || hasCommonLoopInSameFn(wAnchor, useNode)) return false;
+    const wEnv = fnNodeToParentEnv.get(wAnchor) || useFn;
+    const info = findClosureStatementInfo(wAnchor, wEnv);
+    if (!info || !info.stmt.parent) return false;
+    const container = info.stmt.parent;
+    const stmts =
+      ts.isBlock(container) ||
+      ts.isSourceFile(container) ||
+      ts.isModuleBlock(container) ||
+      ts.isCaseClause(container) ||
+      ts.isDefaultClause(container)
+        ? container.statements
+        : null;
+    if (!stmts) return false;
+    const idx = stmts.indexOf(info.stmt);
+    if (idx < 0) return false;
+    let cur = useNode;
+    let inContainer = false;
+    while (cur) {
+      if (cur === container) {
+        inContainer = true;
+        break;
+      }
+      cur = cur.parent;
+    }
+    if (!inContainer) return false;
+    if (!ts.isFunctionDeclaration(info.stmt) && !ts.isVariableStatement(info.stmt)) {
+      return false;
+    }
+    const useFnNode = fnEnvToNode.get(useFn);
+    if (
+      ts.isVariableStatement(info.stmt) &&
+      (info.stmt.declarationList.flags &
+        (ts.NodeFlags.Let | ts.NodeFlags.Const | ts.NodeFlags.Using)) === 0 &&
+      container !== useFnNode &&
+      !(useFnNode && useFnNode.body === container)
+    ) {
+      return false;
+    }
+    if (info.declList && info.declIndex >= 0) {
+      for (let d = 0; d < info.declList.declarations.length; d++) {
+        if (d === info.declIndex) continue;
+        const declD = info.declList.declarations[d];
+        if (declD.getStart(sf) <= usePos && identifierMentionedIn(declD, info.name)) {
+          return false;
+        }
+      }
+    }
+    for (let i = 0; i < stmts.length; i++) {
+      if (i === idx) continue;
+      const s = stmts[i];
+      if (s.getStart(sf) <= usePos || ts.isFunctionDeclaration(s)) {
+        if (identifierMentionedIn(s, info.name)) return false;
+      }
+    }
+    return true;
+  }
+
   function findClosureOuterKill(writes, closureAnchor, declFn) {
     if (!closureAnchor) {
       return { killBeforeStart: -1, killingWrite: null };
@@ -1638,28 +1786,31 @@ function analyze(source, isTsx = true) {
     // If closureAnchor is a function/var/assign statement and an unconditional write
     // (or must-write if/else or try/finally) in the same statement block follows it
     // before any reference to that declaration, that overwrite also kills earlier writes.
-    const info = findClosureStatementInfo(closureAnchor);
+    const closureEnv = fnNodeToParentEnv.get(closureAnchor) || declFn;
+    const info = findClosureStatementInfo(closureAnchor, closureEnv);
     if (info && info.stmt.parent) {
       const container = info.stmt.parent;
       const stmts =
-        ts.isBlock(container) || ts.isSourceFile(container) || ts.isModuleBlock(container)
+        ts.isBlock(container) ||
+        ts.isSourceFile(container) ||
+        ts.isModuleBlock(container) ||
+        ts.isCaseClause(container) ||
+        ts.isDefaultClause(container)
           ? container.statements
           : null;
       if (stmts) {
         const idx = stmts.indexOf(info.stmt);
         if (idx >= 0) {
           let calledBefore = false;
-          if (ts.isFunctionDeclaration(closureAnchor)) {
-            for (let i = 0; i < idx; i++) {
-              if (identifierMentionedIn(stmts[i], info.name)) {
-                calledBefore = true;
-                break;
-              }
+          for (let i = 0; i < idx; i++) {
+            if (identifierMentionedIn(stmts[i], info.name)) {
+              calledBefore = true;
+              break;
             }
           }
-          if (!calledBefore && info.declList && info.declIndex >= 0) {
-            for (let d = info.declIndex + 1; d < info.declList.declarations.length; d++) {
-              if (identifierMentionedIn(info.declList.declarations[d], info.name)) {
+          if (!calledBefore) {
+            for (let i = idx + 1; i < stmts.length; i++) {
+              if (ts.isFunctionDeclaration(stmts[i]) && identifierMentionedIn(stmts[i], info.name)) {
                 calledBefore = true;
                 break;
               }
@@ -1670,6 +1821,27 @@ function analyze(source, isTsx = true) {
               w.fnEnv === declFn &&
               (w.op === '=' || w.op === 'unknown' || w.op === '&&='),
           );
+          if (!calledBefore && info.declList && info.declIndex >= 0) {
+            for (let d = info.declIndex + 1; d < info.declList.declarations.length; d++) {
+              const declD = info.declList.declarations[d];
+              if (identifierMentionedIn(declD, info.name)) {
+                calledBefore = true;
+                break;
+              }
+              for (const w of killWrites) {
+                if (
+                  w.start >= declD.getStart(sf) &&
+                  w.end <= declD.getEnd() &&
+                  isUnconditionalUpTo(w.node, declD)
+                ) {
+                  if (w.start > killBeforeStart) {
+                    killBeforeStart = w.start;
+                    killingWrite = w;
+                  }
+                }
+              }
+            }
+          }
           for (let i = idx + 1; i < stmts.length; i++) {
             const s = stmts[i];
             if (identifierMentionedIn(s, info.name)) {
@@ -1741,7 +1913,9 @@ function analyze(source, isTsx = true) {
               continue;
             }
           }
-          if (killBeforeStart >= 0 && w.end <= killBeforeStart) continue;
+          if (wAnchor && isClosureUnreferencedBefore(wAnchor, useNode, usePos, useFn)) {
+            continue;
+          }
           out.push(w);
         }
       }
@@ -1981,7 +2155,7 @@ function analyze(source, isTsx = true) {
           }
         } else if (spreadTarget && ts.isIdentifier(spreadTarget)) {
           const sb = lookup(env, spreadTarget.text);
-          if (sb && sb.kind === 'var' && !visited.has(prop)) {
+          if (sb && sb.kind === 'var' && !sb.propMutated && !visited.has(prop)) {
             const reaching = resolveReachingWrites(sb, useNode, env, usePos);
             if (reaching.length === 0) {
               methods = ['UNKNOWN'];
@@ -1991,6 +2165,14 @@ function analyze(source, isTsx = true) {
               let ok = true;
               let anyExplicit = false;
               let allExplicit = true;
+              const useFn = nearestFunctionEnv(env);
+              const sbFn = nearestFunctionEnv(sb.declEnv);
+              if (
+                useFn === sbFn &&
+                findKillCutoff(sb.writes, useNode, usePos, useFn).killBeforeStart < 0
+              ) {
+                allExplicit = false;
+              }
               visited.add(prop);
               for (const w of reaching) {
                 const wObj = w.expr ? unwrapTypeExpr(w.expr) : null;
@@ -2042,6 +2224,12 @@ function analyze(source, isTsx = true) {
           methods = got || ['UNKNOWN'];
           hasExplicitMethod = true;
         }
+      } else {
+        const pname = getStaticPropName(prop.name);
+        if (pname === null || pname === 'method') {
+          methods = ['UNKNOWN'];
+          hasExplicitMethod = true;
+        }
       }
     }
     return { methods, hasExplicitMethod };
@@ -2060,12 +2248,34 @@ function analyze(source, isTsx = true) {
     if (ts.isIdentifier(obj)) {
       const b = lookup(env, obj.text);
       if (b && b.kind === 'var') {
+        if (b.propMutated) return ['UNKNOWN'];
         const reaching = resolveReachingWrites(b, useNode, env, usePos);
         if (reaching.length === 0) return ['UNKNOWN'];
         const out = new Set();
+        const useFn = nearestFunctionEnv(env);
+        const declFn = nearestFunctionEnv(b.declEnv);
+        if (useFn === declFn) {
+          if (findKillCutoff(b.writes, useNode, usePos, useFn).killBeforeStart < 0) {
+            out.add('GET');
+          }
+        } else {
+          const innerKill = findKillCutoff(b.writes, useNode, usePos, useFn).killBeforeStart;
+          const closureAnchor = findClosureAnchorInFn(useNode, declFn);
+          const outerKill = findClosureOuterKill(b.writes, closureAnchor, declFn).killBeforeStart;
+          if (innerKill < 0 && outerKill < 0) {
+            out.add('GET');
+          }
+        }
         for (const w of reaching) {
           const wObj = w.expr ? unwrapTypeExpr(w.expr) : null;
-          if (wObj && ts.isObjectLiteralExpression(wObj)) {
+          if (
+            wObj &&
+            ts.isIdentifier(wObj) &&
+            wObj.text === 'undefined' &&
+            lookup(w.env, 'undefined') === null
+          ) {
+            out.add('GET');
+          } else if (wObj && ts.isObjectLiteralExpression(wObj)) {
             for (const m of extractMethodsFromObjectLiteral(wObj, w.env, w.node, w.start, new Set()).methods) {
               out.add(m);
             }
@@ -2324,28 +2534,105 @@ function analyze(source, isTsx = true) {
     }
   }
 
-  function applySpreadProps(spreadExpr, effectiveAttrs) {
+  function applySpreadProps(spreadExpr, effectiveAttrs, env, useNode, usePos, visited = new Set()) {
     const spread = unwrapTypeExpr(spreadExpr);
-    if (!spread || !ts.isObjectLiteralExpression(spread)) {
+    if (!spread) {
+      effectiveAttrs.clear();
+      return;
+    }
+    if (ts.isIdentifier(spread)) {
+      const sb = lookup(env, spread.text);
+      if (sb && sb.kind === 'var' && !sb.propMutated && !visited.has(sb)) {
+        const reaching = resolveReachingWrites(sb, useNode, env, usePos);
+        const useFn = nearestFunctionEnv(env);
+        const declFn = nearestFunctionEnv(sb.declEnv);
+        const isDefinitelyInit =
+          useFn === declFn
+            ? findKillCutoff(sb.writes, useNode, usePos, useFn).killBeforeStart >= 0
+            : findKillCutoff(sb.writes, useNode, usePos, useFn).killBeforeStart >= 0 ||
+              findClosureOuterKill(sb.writes, findClosureAnchorInFn(useNode, declFn), declFn)
+                .killBeforeStart >= 0;
+        if (isDefinitelyInit && reaching.length === 1 && reaching[0].expr) {
+          const w = reaching[0];
+          const wObj = unwrapTypeExpr(w.expr);
+          if (wObj && ts.isObjectLiteralExpression(wObj)) {
+            visited.add(sb);
+            applySpreadProps(wObj, effectiveAttrs, w.env, w.node, w.start, visited);
+            visited.delete(sb);
+            return;
+          }
+        }
+      }
+      effectiveAttrs.clear();
+      return;
+    }
+    if (!ts.isObjectLiteralExpression(spread)) {
       effectiveAttrs.clear();
       return;
     }
     for (const prop of spread.properties) {
       if (ts.isSpreadAssignment(prop)) {
-        applySpreadProps(prop.expression, effectiveAttrs);
+        applySpreadProps(prop.expression, effectiveAttrs, env, useNode, usePos, visited);
       } else if (ts.isPropertyAssignment(prop)) {
         const pname = getStaticPropName(prop.name);
         if (pname === null) {
           effectiveAttrs.clear();
         } else {
-          effectiveAttrs.set(pname, { expr: prop.initializer, isStringLiteral: false });
+          effectiveAttrs.set(pname, {
+            expr: prop.initializer,
+            exprEnv: env,
+            exprNode: useNode,
+            exprPos: usePos,
+            isStringLiteral: false,
+          });
         }
       } else if (ts.isShorthandPropertyAssignment(prop)) {
-        effectiveAttrs.set(prop.name.text, { expr: prop.name, isStringLiteral: false });
+        effectiveAttrs.set(prop.name.text, {
+          expr: prop.name,
+          exprEnv: env,
+          exprNode: useNode,
+          exprPos: usePos,
+          isStringLiteral: false,
+        });
       } else {
         const pname = getStaticPropName(prop.name);
-        if (pname !== null) effectiveAttrs.delete(pname);
+        if (pname === null) effectiveAttrs.clear();
+        else effectiveAttrs.delete(pname);
       }
+    }
+  }
+
+  function resolveCompExprToProps(compExpr, exprEnv, exprNode, exprPos, compProps, visited = new Set()) {
+    const inner = unwrapReactWrapper(compExpr, exprEnv);
+    if (!inner) return;
+    if (
+      ts.isArrowFunction(inner) ||
+      ts.isFunctionExpression(inner) ||
+      ts.isMethodDeclaration(inner)
+    ) {
+      mergePropMaps(compProps, propMethod.get(inner));
+      return;
+    }
+    if (ts.isIdentifier(inner)) {
+      const tb = lookup(exprEnv, inner.text);
+      if (!tb || visited.has(tb)) return;
+      visited.add(tb);
+      if (
+        tb.kind === 'fn' &&
+        isDeclVisible(tb.declEnd, tb.declEnv, exprPos, exprEnv, tb.declNode, exprNode) &&
+        !isCallableReassignedAt(tb, exprNode, exprEnv, exprPos, null)
+      ) {
+        mergePropMaps(compProps, propMethod.get(tb.node));
+      }
+      if (tb.kind === 'var' || tb.kind === 'fn') {
+        const reaching = resolveReachingWrites(tb, exprNode, exprEnv, exprPos);
+        for (const w of reaching) {
+          if (!w.expr) continue;
+          if (isCallableReassignedAt(tb, exprNode, exprEnv, exprPos, w)) continue;
+          resolveCompExprToProps(w.expr, w.env, w.node, w.start, compProps, visited);
+        }
+      }
+      visited.delete(tb);
     }
   }
 
@@ -2426,55 +2713,90 @@ function analyze(source, isTsx = true) {
     }
 
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
-      if (!ts.isIdentifier(node.tagName)) return [];
-      const tag = node.tagName.text;
-      const isIntrinsic = /^[a-z]/.test(tag);
-      const compBinding = isIntrinsic ? null : lookup(env, tag);
+      let tag = null;
       const compProps = new Map();
-      if (compBinding) {
-        if (
-          compBinding.kind === 'fn' &&
-          isDeclVisible(compBinding.declEnd, compBinding.declEnv, usePos, env, compBinding.declNode, node) &&
-          !isCallableReassignedAt(compBinding, node, env, usePos, null)
-        ) {
-          mergePropMaps(compProps, propMethod.get(compBinding.node));
+      if (ts.isIdentifier(node.tagName)) {
+        tag = node.tagName.text;
+        const isIntrinsic = /^[a-z]/.test(tag);
+        if (!isIntrinsic) {
+          resolveCompExprToProps(node.tagName, env, node, usePos, compProps, new Set());
         }
-        if (compBinding.kind === 'var' || compBinding.kind === 'fn') {
-          const reaching = resolveReachingWrites(compBinding, node, env, usePos);
-          for (const w of reaching) {
-            if (!w.expr) continue;
-            if (isCallableReassignedAt(compBinding, node, env, usePos, w)) continue;
-            const compExpr = unwrapReactWrapper(w.expr, w.env);
-            if (compExpr && (ts.isArrowFunction(compExpr) || ts.isFunctionExpression(compExpr))) {
-              mergePropMaps(compProps, propMethod.get(compExpr));
-            } else if (compExpr && ts.isIdentifier(compExpr)) {
-              const tb = lookup(w.env, compExpr.text);
-              if (
-                tb &&
-                tb.kind === 'fn' &&
-                isDeclVisible(tb.declEnd, tb.declEnv, w.start, w.env, tb.declNode, w.node) &&
-                !isCallableReassignedAt(tb, w.node, w.env, w.start, null)
-              ) {
-                mergePropMaps(compProps, propMethod.get(tb.node));
+      } else if (ts.isPropertyAccessExpression(node.tagName)) {
+        const chain = [];
+        let root = node.tagName;
+        while (ts.isPropertyAccessExpression(root)) {
+          chain.unshift(root.name.text);
+          root = root.expression;
+        }
+        if (ts.isIdentifier(root)) {
+          const rootB = lookup(env, root.text);
+          if (rootB && rootB.kind === 'var' && !rootB.propMutated) {
+            const reaching = resolveReachingWrites(rootB, node, env, usePos);
+            for (const w of reaching) {
+              if (!w.expr) continue;
+              if (isCallableReassignedAt(rootB, node, env, usePos, w)) continue;
+              let curExpr = w.expr;
+              let curEnv = w.env;
+              let curNode = w.node;
+              let curPos = w.start;
+              const seenObj = new Set([rootB]);
+              for (const propName of chain) {
+                if (!curExpr) break;
+                let unwrapped = unwrapTypeExpr(curExpr);
+                while (unwrapped && ts.isIdentifier(unwrapped)) {
+                  const nb = lookup(curEnv, unwrapped.text);
+                  if (!nb || nb.kind !== 'var' || nb.propMutated || seenObj.has(nb)) {
+                    unwrapped = null;
+                    break;
+                  }
+                  seenObj.add(nb);
+                  const nReaching = resolveReachingWrites(nb, curNode, curEnv, curPos);
+                  if (nReaching.length !== 1 || !nReaching[0].expr) {
+                    unwrapped = null;
+                    break;
+                  }
+                  curEnv = nReaching[0].env;
+                  curNode = nReaching[0].node;
+                  curPos = nReaching[0].start;
+                  unwrapped = unwrapTypeExpr(nReaching[0].expr);
+                }
+                curExpr = unwrapped ? extractObjPropExpr(unwrapped, propName) : null;
+              }
+              if (curExpr) {
+                resolveCompExprToProps(curExpr, curEnv, curNode, curPos, compProps, new Set());
               }
             }
           }
         }
+      } else {
+        return [];
       }
 
       const effectiveAttrs = new Map();
       for (const attr of node.attributes.properties) {
         if (ts.isJsxSpreadAttribute(attr)) {
-          applySpreadProps(attr.expression, effectiveAttrs);
+          applySpreadProps(attr.expression, effectiveAttrs, env, node, usePos, new Set());
         } else if (ts.isJsxAttribute(attr) && ts.isIdentifier(attr.name)) {
           const propName = attr.name.text;
           const init = attr.initializer;
           if (!init) {
             effectiveAttrs.delete(propName);
           } else if (ts.isStringLiteral(init)) {
-            effectiveAttrs.set(propName, { expr: init, isStringLiteral: true });
+            effectiveAttrs.set(propName, {
+              expr: init,
+              exprEnv: env,
+              exprNode: node,
+              exprPos: usePos,
+              isStringLiteral: true,
+            });
           } else if (ts.isJsxExpression(init) && init.expression) {
-            effectiveAttrs.set(propName, { expr: init.expression, isStringLiteral: false });
+            effectiveAttrs.set(propName, {
+              expr: init.expression,
+              exprEnv: env,
+              exprNode: node,
+              exprPos: usePos,
+              isStringLiteral: false,
+            });
           } else {
             effectiveAttrs.delete(propName);
           }
@@ -2485,14 +2807,28 @@ function analyze(source, isTsx = true) {
       for (const [propName, entry] of effectiveAttrs.entries()) {
         if (tag === 'a' && propName === 'href') {
           if (!entry.isStringLiteral) {
-            const urls = evalUrls(entry.expr, env, node, usePos, targetParam, new Set());
+            const urls = evalUrls(
+              entry.expr,
+              entry.exprEnv,
+              entry.exprNode,
+              entry.exprPos,
+              targetParam,
+              new Set(),
+            );
             for (const u of urls) out.push({ method: 'GET', url: u.url, pos: u.pos });
           }
           continue;
         }
         const mSet = compProps.get(propName);
         if (!mSet || mSet.size === 0) continue;
-        const urls = evalUrls(entry.expr, env, node, usePos, targetParam, new Set());
+        const urls = evalUrls(
+          entry.expr,
+          entry.exprEnv,
+          entry.exprNode,
+          entry.exprPos,
+          targetParam,
+          new Set(),
+        );
         for (const m of mSet) {
           for (const u of urls) out.push({ method: m, url: u.url, pos: u.pos });
         }
