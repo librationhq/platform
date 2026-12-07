@@ -101,6 +101,11 @@ const CONSOLE_READS: Record<string, unknown> = {
     sends_open: true, frozen_for_campus: false, thrown_by: null,
     reason: null, at: null, last_beat_at: null,
   },
+  '/api/console/beat-alarm': {
+    page_id: null, raised_at: null, delivery: null, seat_ref: null,
+    hold_scope: null, acknowledged_by: null, acknowledged_at: null,
+    observer_looked_at: null,
+  },
   '/api/console/queue': {
     rows: [], total: 0, assist_banner: null,
     backlog: { waiting: 0, waiting_tripwire: 0, oldest_enqueued_at: null,

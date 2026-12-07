@@ -84,6 +84,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
+from uuid import UUID, uuid5
 
 from packages.spine.escalation import APPEAL_KIND
 from packages.spine.record_requests import (
@@ -184,7 +185,7 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
     """One pass of the page lane. Returns counts:
     `{"stale_pages": s, "pages_sent": n, "quarantine_pages": q,
     "high_need_pages": h}` plus a `reason`/`unconfigured` key where an
-    arm did not run.
+    arm did not run, and observer_silent_pages when a silent observer is paged.
 
     `window_at` is the campus-window seam (`window.assemble_window`) —
     the organ's own seam guard means this is never called without one.
@@ -395,6 +396,45 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
             _record_arms(no_shield_seat=True)
     _guarded('record requests, no shield seat', _no_seat_arm)
 
+    # The observer's deadline applies at any hour. Serialize with its
+    # mark (FOR NO KEY UPDATE, so open requests holding a FK key-share lock on
+    # spine.tenants do not block the page lane) so a concurrent look or clean
+    # exit cannot stale an old snapshot. Once a page exists for the run and a
+    # later look pushed the deadline past that first page (sent_at <
+    # observer_look_again_by), a later silence pages under
+    # uuid5(run_id, lapsed_deadline).
+    def _observer_silent_arm():
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT observer_run_id, observer_looked_at, observer_look_again_by "
+                    "FROM spine.tenants "
+                    "WHERE tenant_id = %s AND synthetic AND observer_run_id IS NOT NULL "
+                    "AND observer_look_again_by < now() FOR NO KEY UPDATE", (tenant_id,))
+                silent = cur.fetchone()
+                subject_id = None
+                if silent is not None:
+                    run_id, _looked_at, look_again_by = silent
+                    subject_id = str(run_id)
+                    cur.execute(
+                        "SELECT sent_at FROM spine.pages "
+                        "WHERE tenant_id = %s AND subject_kind = 'observer_silent' "
+                        "  AND subject_id = %s",
+                        (tenant_id, subject_id))
+                    first = cur.fetchone()
+                    if first is not None and look_again_by is not None and first[0] < look_again_by:
+                        deadline = look_again_by.astimezone(timezone.utc).isoformat()
+                        subject_id = str(uuid5(UUID(str(run_id)), deadline))
+            if silent is not None:
+                _run_id, _looked_at, look_again_by = silent
+                n = _page(conn, tenant_id=tenant_id, subject_kind="observer_silent",
+                          subject_id=subject_id, card_id=None, contact_ref=contact_ref,
+                          channel=channel, ack_minutes=ack_minutes,
+                          extra={"look_again_by": look_again_by.isoformat()})
+                if n:
+                    out["observer_silent_pages"] = n
+    _guarded('observer silent', _observer_silent_arm)
+
     # ── the WINDOW gate: arms 1–2 run after hours only (arm 3 above is
     # ANY-HOUR by his ruling) ─────────────────────────────────────────
     moment = now if now is not None else datetime.now(timezone.utc)
@@ -547,10 +587,35 @@ def _appeal_page_recipient(cur, *, tenant_id: str, appeal_id: str,
     return row[0] if row is not None else fallback
 
 
+def page_stopped_beat(conn, *, tenant_id: str, episode_id: str,
+                      reason: str, opened_at: str) -> dict:
+    """Raise one card-free page for this fictional stop through the normal lane."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute("SELECT synthetic FROM spine.tenants WHERE tenant_id = %s",
+                    (tenant_id,))
+        tenant = cur.fetchone()
+        if tenant is None or tenant[0] is not True:
+            return {"enclosure": "not_fictional"}
+        ack_minutes = _ack_minutes(cur)
+        cur.execute(
+            "SELECT contact_ref, channel FROM spine.oncall_contacts "
+            "WHERE tenant_id = %s", (tenant_id,))
+        contact = cur.fetchone()
+    if contact is None:
+        return {"unconfigured": "oncall_contact"}
+    contact_ref, channel = contact
+    return {"stopped_beat_pages": _page(
+        conn, tenant_id=tenant_id, subject_kind="stopped_beat", subject_id=episode_id,
+        card_id=None, contact_ref=contact_ref, channel=channel, ack_minutes=ack_minutes,
+        extra={"reason": reason, "episode_opened_at": opened_at},
+        actor_ref="beat_watch.observer")}
+
+
 def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
           contact_ref, channel, ack_minutes, extra,
           mark_quarantine=False, request_id=None,
-          interim_too=False) -> int:
+          interim_too=False, actor_ref="paging.sweep") -> int:
     """One page: the row, the seal, and (for a quarantine subject) the
     reserved `paged_at` mark — one transaction, mirroring
     `escalation._open`'s three-writes shape. Returns 1 if a page was
@@ -621,7 +686,7 @@ def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
                 "contact": contact_ref,
                 "channel": channel,
                 "ack_deadline": deadline.isoformat(),
-                "_actor": {"type": "system_job", "ref": "paging.sweep"}}
+                "_actor": {"type": "system_job", "ref": actor_ref}}
             if card_id is None:
                 # card_scope's card-free arm (0120): system-scoped.
                 payload["scope"] = "system"

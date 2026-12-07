@@ -479,6 +479,106 @@ function since(iso: string | null): string {
   return `${Math.floor(hours / 24)}d ago`
 }
 
+// THE STOPPED-BEAT ALARM (0153), as `posture.py::BeatAlarm` serves it from
+// the gated `/api/console/beat-alarm`: facts the observer and the page lane
+// wrote. The rail decides no staleness and computes no threshold: the
+// observer decided the stop when it wrote the page. It reads at mount while
+// a seat stands (ruling 213, issue 534) and re-reads when the freeze switch
+// moves, so `held_by_send_freeze` never goes stale beside `Sends`.
+type BeatAlarm = {
+  page_id: string | null
+  raised_at: string | null
+  delivery: string | null
+  seat_ref: string | null
+  acknowledged_by: string | null
+  acknowledged_at: string | null
+  observer_looked_at: string | null
+}
+
+// DRAFT (A6): operator words, unseated, listed for seating.
+const ALARM_DELIVERY: Record<string, (seat: string | null) => string> = {
+  handed_to_wire: (seat) => `handed to the wire for seat ${seat}`,
+  refused: (seat) => `the wire refused it for seat ${seat}`,
+  unknown: (seat) => `delivery to seat ${seat} is unknown`,
+  in_flight: (seat) => `being sent to seat ${seat}`,
+  held_by_send_freeze: () => 'held by the send freeze',
+  no_seat_set: () => 'not sent: no on-call seat is set',
+  not_yet_delivered: () => 'not sent yet: no delivery pass has reached it, or no seam is set',
+  no_delivery_attempt: () => 'no delivery attempt recorded',
+}
+
+/** DRAFT (A6) operator sentence for the alarm page, built only from its row
+ *  and its newest attempt. */
+function alarmSentence(a: BeatAlarm): string {
+  const said = a.delivery && ALARM_DELIVERY[a.delivery]
+  const delivery = said
+    ? said(a.seat_ref)
+    : a.delivery == null && a.acknowledged_by
+      ? 'no delivery attempt recorded'
+      : 'delivery not read'
+  const ack = a.acknowledged_by
+    ? `acknowledged by ${a.acknowledged_by}`
+    : 'not yet acknowledged'
+  return `Stopped-beat page raised ${since(a.raised_at)}; ${delivery}; ${ack}.`
+}
+
+/** A read that failed, was refused or answered a falsy body says so in the
+ *  `Sends` row's own form (DON'T 6): "no alarm row" must only ever mean the
+ *  read answered and no page exists. Gated by `reading` + `useConsoleRead()`
+ *  per ruling 213 (issue 534). */
+function BeatAlarmRows({ reading, refreshKey }: {
+  reading: boolean; refreshKey?: string
+}) {
+  const [alarm, setAlarm] = useState<BeatAlarm | null>(null)
+  const [unread, setUnread] = useState(false)
+  const read = useConsoleRead()
+  useEffect(() => {
+    if (!reading) return
+    let live = true
+    read('/api/console/beat-alarm')
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.statusText))))
+      .then((a) => {
+        if (!live) return
+        if (a) {
+          setUnread(false)
+          setAlarm(a as BeatAlarm)
+        } else {
+          setUnread(true)
+        }
+      })
+      .catch(() => { if (live) setUnread(true) })
+    return () => { live = false }
+  }, [reading, read, refreshKey])
+  if (unread) {
+    return (
+      <div className="kv">
+        {/* DRAFT (A6): the key word. */}
+        <span className="k">Beat alarm</span>
+        <span className="v warn">could not read</span>
+      </div>
+    )
+  }
+  if (!alarm) return null
+  return (
+    <>
+      {typeof alarm.page_id === 'string' && (
+        <div className="kv">
+          {/* DRAFT (A6): the key word. */}
+          <span className="k">Beat alarm</span>
+          <span className="v" title={alarm.acknowledged_at || alarm.raised_at || undefined}>{alarmSentence(alarm)}</span>
+        </div>
+      )}
+      {typeof alarm.observer_looked_at === 'string' && since(alarm.observer_looked_at) && (
+        <div className="kv">
+          {/* DRAFT (A6): the key word. */}
+          <span className="k">Observer looked</span>
+          <span className="v mono">{since(alarm.observer_looked_at)}</span>
+        </div>
+      )}
+    </>
+  )
+}
+
 /** THE HOLD THAT THROWS THE GRAVEST SWITCH (§5.8's motion, L504-507).
  *
  *  **3000ms, NOT THE 900ms SIGN-HOLD, AND THE DIFFERENCE IS THE DRAWING'S.**
@@ -818,6 +918,7 @@ function ThisSeat(
             <span className="v warn">could not read</span>
           </div>
         )}
+        {unread && <BeatAlarmRows reading={reading} />}
 
         {posture && (
           <>
@@ -896,6 +997,10 @@ function ThisSeat(
                   )
                 : <span className="v">no heartbeat recorded</span>}
             </div>
+            <BeatAlarmRows
+              reading={reading}
+              refreshKey={`${posture.sends_open}:${posture.frozen_for_campus}:${posture.campus_episode || ''}:${posture.at || ''}`}
+            />
             {/* THE ACT ON THE ROW ABOVE (R2, §5.8). It stands under the
                 readouts, because the `Sends` row is where §5.8 says the
                 switch is reached from — and the strip it flips is in the
