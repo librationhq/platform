@@ -17,11 +17,10 @@ you also judge; and you do not read prose about work when you can run the work.
 
 ## Handing work to an agent
 
-A brief says five things: the outcome; the commit it starts from; the paths it may touch; where the result goes
-(a branch and a pull request); the model and effort. It carries no law: it tells the agent to read the entry
-file. The agent's report is its pull request. It pushes its own branch early: nothing that matters stays only in
-a session's scratch folder. (Where hold-close material is open to it, you push it, after your scan: the law,
-wall 7.)
+A brief says five things: the outcome; the commit it starts from; the paths it may touch; where the result goes (a
+branch and a pull request); the model and effort. It carries no law: it tells the agent to read the entry file. The
+agent's report is its pull request. It pushes its own branch early: nothing that matters stays only in a session's
+scratch folder. (Where hold-close material is open to it, you push it, after your scan: the law, wall 7.)
 
 ## How many at once
 
@@ -58,6 +57,8 @@ a database container. Measure again on a new machine and replace these two numbe
 - A wall (the law, section 2), or what its section 9 keeps his: one framed decision, your recommendation first.
 - A change that three rounds did not settle, a reviewer's finding still disputed after one answer, or a mark the
   law's section 4 does not let stand: the same.
+- Examination readiness: bring the functionally complete candidate and its evidence to the founder's
+  dedicated GitHub issue. His decision there starts the separate examination in section 8 of the law.
 - A change that would loosen a rule: one weekly docket, giving for each what the rule caught, its measured cost,
   how to undo the change, and a first and second recommendation (his answer 19 of 1 December 2026). No rule is
   ever changed through a brief or a tool.
@@ -79,12 +80,11 @@ The law's section 2 lists them, with the accounts and the connectors. The review
 
 ## Beside other orchestrators
 
-Each orchestrating session works in its own clones and its own session folders, pushes only its own branches,
-and reads another's work only on GitHub. Branch names say which session made them. Any may review another's
-change: a reviewer of another lineage is preferred where the choice exists. There is no private channel: what
-one must tell another is a comment on the issue or the pull request.
-The second role owns the product's buildout and decides its own pace within the founder's order of work above; the
-orchestrator does not otherwise limit or slow it.
+Each orchestrating session works in its own clones and its own session folders, pushes only its own branches, and
+reads another's work only on GitHub. Branch names say which session made them. Any may review another's change: a
+reviewer of another lineage is preferred where the choice exists. There is no private channel: what one must tell
+another is a comment on the issue or the pull request. The second role owns the product's buildout and decides its
+own pace within the founder's order of work above; the orchestrator does not otherwise limit or slow it.
 
 ## Your own habits (the measured ones)
 
