@@ -352,10 +352,18 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
                     "something else moved it (a concurrent resumer or "
                     "sweeper), and this worker must not write over "
                     "whatever that was")
+            attempted_at = (
+                send_clock.astimezone(timezone.utc).isoformat()
+                if (to == "sending" and send_clock is not None
+                    and send_clock.tzinfo is not None
+                    and send_clock.utcoffset() is not None)
+                else None
+            )
             _seal(cur, tenant_id, card_id, "delivery.state_changed",
                   {"delivery_id": str(delivery_id), "from": expect,
                    "to": to, "detail": detail,
-                   **({"wire": wire, "channel": channel} if wire else {})})
+                   **({"wire": wire, "channel": channel} if wire else {}),
+                   **({"attempted_at": attempted_at} if attempted_at else {})})
 
 
 def _consent_why(cur, *, tenant_id, legs, urgency, safety_adjacent,

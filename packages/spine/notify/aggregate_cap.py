@@ -118,17 +118,29 @@ DELIVERY_WIRE_STATES = (
 )
 
 #: Lawful `0070` non-accept states that may carry `attempt_count > 0` after
-#: bytes have already left the wire: `outcome_ambiguous -> queued` via
-#: `reconcile_ambiguous`, `sending -> failed` (including a failed resend after
-#: ambiguity), or `queued -> endpoint_suppressed` (notice resolve/expire,
-#: opt-out/withdrawal, or sibling cancel after an ambiguous attempt).
+#: bytes have already left the wire (`outcome_ambiguous -> queued` via
+#: `reconcile_ambiguous`, `sending -> failed`, or `queued ->
+#: endpoint_suppressed` via notice resolve/expire, opt-out/withdrawal, or
+#: sibling cancel after an ambiguous attempt). Anchored strictly to the
+#: immutable `delivery.state_changed` (`to='sending'`) seal timestamp so
+#: non-wire mutations to mutable `d.updated_at` never resurrect aged-out rows.
 #: Post-accept passive receipt states (`dispatched`, `gateway_accepted`,
 #: `carrier_delivered`, `confirmed_read`) are NEVER included here and stay
 #: anchored strictly to immutable `0089` `d.accepted_at`.
-DELIVERY_WIRE_ATTEMPTED_FALLBACK_STATES = (
+DELIVERY_WIRE_SEALED_ATTEMPTED_STATES = (
     "queued",
     "failed",
     "endpoint_suppressed",
+)
+
+#: Subset of `DELIVERY_WIRE_SEALED_ATTEMPTED_STATES` admitted by the legacy
+#: no-seal `d.updated_at` fallback ONLY when no `delivery.state_changed`
+#: (`to='sending'`) seal exists for the delivery row (e.g. synthetic direct-SQL
+#: fixtures). `endpoint_suppressed` is deliberately EXCLUDED so a non-wire
+#: suppression can NEVER resurrect an aged-out row via mutable `d.updated_at`.
+DELIVERY_WIRE_ATTEMPTED_FALLBACK_STATES = (
+    "queued",
+    "failed",
 )
 
 #: Strict calendar-valid ISO-8601 timestamptz grammar enforced before casting
@@ -813,6 +825,46 @@ def _in_window_sql(
     return f"({col} > %({cutoff_param})s)"
 
 
+def _wire_attempt_lateral_sql(*, enforce_upper_bound: bool) -> str:
+    """Return a `LEFT JOIN LATERAL` reading immutable `delivery.state_changed`
+    (`to='sending'`) handoff timestamps for `d.delivery_id` on `n.card_id`.
+
+    Reads both `spine.event_staging` (retaining every staged row permanently,
+    indexed by `(tenant_id, literal, card_id)`) and `spine.events` (INSERT-only
+    sealed chain). Prefers the explicit `attempted_at` stamped by `send._move`
+    (validated by `_TIMESTAMPTZ_REGEX`) and falls back to `created_at` /
+    `recorded_at`. Non-wire mutations (`lifecycle.py`, `record_dlr`, drive-time
+    opt-out, `reconcile_ambiguous`) never emit a `to='sending'` seal, so
+    mutable `d.updated_at` can never resurrect an aged-out notice.
+    """
+    es_attempted = _safe_jsonb_timestamptz("es.payload->>'attempted_at'")
+    ev_attempted = _safe_jsonb_timestamptz("ev.payload->>'attempted_at'")
+    ts_in_win = _in_window_sql("ts", enforce_upper_bound=enforce_upper_bound)
+    return (
+        "LEFT JOIN LATERAL ("
+        "    SELECT max(ts) AS attempted_at, "
+        f"           max(ts) FILTER (WHERE {ts_in_win}) AS attempted_in_window_at "
+        "    FROM ("
+        f"        SELECT COALESCE({es_attempted}, es.created_at) AS ts "
+        "        FROM spine.event_staging es "
+        "        WHERE es.tenant_id = %(t)s "
+        "          AND es.literal = 'delivery.state_changed' "
+        "          AND es.card_id = n.card_id "
+        "          AND es.payload->>'to' = 'sending' "
+        "          AND es.payload->>'delivery_id' = d.delivery_id::text "
+        "        UNION ALL "
+        f"        SELECT COALESCE({ev_attempted}, ev.recorded_at) AS ts "
+        "        FROM spine.events ev "
+        "        WHERE ev.tenant_id = %(t)s "
+        "          AND ev.literal = 'delivery.state_changed' "
+        "          AND ev.card_id = n.card_id "
+        "          AND ev.payload->>'to' = 'sending' "
+        "          AND ev.payload->>'delivery_id' = d.delivery_id::text"
+        "    ) wa_src"
+        ") wa ON TRUE"
+    )
+
+
 def check_windowed_aggregate_cap(
     cur,
     *,
@@ -853,12 +905,25 @@ def check_windowed_aggregate_cap(
         f"(d.accepted_at IS NOT NULL AND "
         f"{_in_window_sql('d.accepted_at', enforce_upper_bound=enforce_upper_bound)})"
     )
+    wire_attempt_lateral = _wire_attempt_lateral_sql(
+        enforce_upper_bound=enforce_upper_bound
+    )
     wire_updated_in = (
         f"(d.accepted_at IS NULL "
-        f"AND (d.state = ANY(%(wire_states)s) "
-        f"     OR (d.state = ANY(%(wire_attempted_states)s) "
-        f"         AND d.attempt_count > 0)) "
-        f"AND {_in_window_sql('d.updated_at', enforce_upper_bound=enforce_upper_bound)})"
+        f"AND ("
+        f"  ((d.state = ANY(%(wire_states)s) "
+        f"    OR (d.state = ANY(%(wire_sealed_states)s) AND d.attempt_count > 0)) "
+        f"   AND wa.attempted_in_window_at IS NOT NULL) "
+        f"  OR (wa.attempted_at IS NULL "
+        f"      AND (d.state = ANY(%(wire_states)s) "
+        f"           OR (d.state = ANY(%(wire_attempted_states)s) "
+        f"               AND d.attempt_count > 0)) "
+        f"      AND {_in_window_sql('d.updated_at', enforce_upper_bound=enforce_upper_bound)})"
+        f"))"
+    )
+    wire_effective_ts = (
+        "(CASE WHEN wa.attempted_in_window_at IS NOT NULL "
+        "THEN wa.attempted_in_window_at ELSE d.updated_at END)"
     )
 
     cur.execute(
@@ -899,12 +964,16 @@ def check_windowed_aggregate_cap(
             f"            AND ({created_in} OR {accepted_in} OR {wire_updated_in}))) "
             f"         AS active_for_thaw "
             f"FROM spine.delivery_projections d "
+            f"JOIN spine.notices n "
+            f"  ON n.tenant_id = d.tenant_id AND n.notice_id = d.notice_id "
+            f"{wire_attempt_lateral} "
             f"WHERE d.tenant_id = %(t)s AND d.notice_id = %(n)s::uuid",
             {
                 "t": tenant_id,
                 "n": notice_id,
                 "counted_states": list(DELIVERY_COUNTED_STATES),
                 "wire_states": list(DELIVERY_WIRE_STATES),
+                "wire_sealed_states": list(DELIVERY_WIRE_SEALED_ATTEMPTED_STATES),
                 "wire_attempted_states": list(DELIVERY_WIRE_ATTEMPTED_FALLBACK_STATES),
                 "cutoff": cutoff_utc,
                 "now": now_utc,
@@ -1088,7 +1157,7 @@ def check_windowed_aggregate_cap(
         f"max(GREATEST("
         f"CASE WHEN {created_in} THEN d.created_at ELSE '-infinity'::timestamptz END, "
         f"CASE WHEN {accepted_in} THEN d.accepted_at ELSE '-infinity'::timestamptz END, "
-        f"CASE WHEN {wire_updated_in} THEN d.updated_at ELSE '-infinity'::timestamptz END"
+        f"CASE WHEN {wire_updated_in} THEN {wire_effective_ts} ELSE '-infinity'::timestamptz END"
         f"))"
     )
     outbox_hold_notice_uuid = _outbox_notice_uuid("o_hold")
@@ -1099,6 +1168,7 @@ def check_windowed_aggregate_cap(
         f"FROM spine.delivery_projections d "
         f"JOIN spine.notices n "
         f"  ON n.tenant_id = d.tenant_id AND n.notice_id = d.notice_id "
+        f"{wire_attempt_lateral} "
         f"LEFT JOIN spine.approvals a "
         f"  ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id "
         f"WHERE d.tenant_id = %(t)s "
@@ -1118,6 +1188,7 @@ def check_windowed_aggregate_cap(
             "n": notice_id,
             "counted_states": list(DELIVERY_COUNTED_STATES),
             "wire_states": list(DELIVERY_WIRE_STATES),
+            "wire_sealed_states": list(DELIVERY_WIRE_SEALED_ATTEMPTED_STATES),
             "wire_attempted_states": list(DELIVERY_WIRE_ATTEMPTED_FALLBACK_STATES),
             "cutoff": cutoff_utc,
             "now": now_utc,
@@ -1265,6 +1336,10 @@ def stamp_aggregate_cap_hold(
         "t": tenant_id,
         "claimant": claimant,
     }
+    canon_nid: str | None = None
+    if notice_id is not None:
+        canon_nid = canonical_notice_id(str(notice_id))
+        params["n"] = canon_nid
     if outbox_id is not None:
         params["o"] = _canonical_uuid(str(outbox_id), label="outbox_id")
         cur.execute(
@@ -1275,9 +1350,7 @@ def stamp_aggregate_cap_hold(
             f"  {state_clause}",
             params,
         )
-    elif notice_id is not None:
-        canon_nid = canonical_notice_id(str(notice_id))
-        params["n"] = canon_nid
+    elif canon_nid is not None:
         cur.execute(
             f"UPDATE spine.outbox o "
             f"SET payload_ref = o.payload_ref || "

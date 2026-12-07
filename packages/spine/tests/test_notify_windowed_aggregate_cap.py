@@ -1239,9 +1239,11 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
                 if "FROM spine.delivery_projections d" in s and "GROUP BY d.notice_id" in s]
         self.assertEqual(len(src2), 1)
         src2_sql, src2_params = src2[0]
-        self.assertIn("d.accepted_at IS NULL AND (d.state = ANY(%(wire_states)s)", src2_sql)
+        self.assertIn("d.accepted_at IS NULL", src2_sql)
+        self.assertIn("d.state = ANY(%(wire_states)s)", src2_sql)
         self.assertEqual(set(src2_params["wire_states"]), {"sending", "outcome_ambiguous"})
         for passive in ("dispatched", "gateway_accepted", "carrier_delivered", "confirmed_read"):
+            self.assertNotIn(passive, src2_params["wire_sealed_states"])
             self.assertNotIn(passive, src2_params["wire_attempted_states"])
 
     def test_f6_lone_cap_drop_never_stamps_sticky_hold_and_timestamps_are_regex_guarded(self):
@@ -2106,14 +2108,20 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
         # `confirmed_read`).
         from packages.spine.notify.aggregate_cap import (
             DELIVERY_WIRE_ATTEMPTED_FALLBACK_STATES,
+            DELIVERY_WIRE_SEALED_ATTEMPTED_STATES,
             _resolve_notice_recipients,
         )
 
         self.assertEqual(
-            set(DELIVERY_WIRE_ATTEMPTED_FALLBACK_STATES),
+            set(DELIVERY_WIRE_SEALED_ATTEMPTED_STATES),
             {"queued", "failed", "endpoint_suppressed"},
         )
+        self.assertEqual(
+            set(DELIVERY_WIRE_ATTEMPTED_FALLBACK_STATES),
+            {"queued", "failed"},
+        )
         for passive in ("dispatched", "gateway_accepted", "carrier_delivered", "confirmed_read"):
+            self.assertNotIn(passive, DELIVERY_WIRE_SEALED_ATTEMPTED_STATES)
             self.assertNotIn(passive, DELIVERY_WIRE_ATTEMPTED_FALLBACK_STATES)
 
         nid_held = "550e8400-e29b-41d4-a716-4466554400a1"
@@ -2205,8 +2213,12 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
         self.assertIn("d.attempt_count > 0", thaw_sql)
         self.assertIn("%(wire_attempted_states)s", thaw_sql)
         self.assertEqual(
-            set(thaw_params["wire_attempted_states"]),
+            set(thaw_params["wire_sealed_states"]),
             {"queued", "failed", "endpoint_suppressed"},
+        )
+        self.assertEqual(
+            set(thaw_params["wire_attempted_states"]),
+            {"queued", "failed"},
         )
 
         src1_q = [s for s, _ in cap_queries
@@ -2219,12 +2231,17 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
         self.assertEqual(len(src2_q), 1)
         src2_sql, src2_params = src2_q[0]
         self.assertIn("d.accepted_at IS NULL", src2_sql)
+        self.assertIn("d.state = ANY(%(wire_sealed_states)s)", src2_sql)
         self.assertIn("d.state = ANY(%(wire_attempted_states)s)", src2_sql)
         self.assertIn("d.state <> 'queued' OR d.attempt_count > 0 OR NOT EXISTS", src2_sql)
         self.assertIn("(d.state = ANY(%(counted_states)s) OR d.attempt_count > 0)", src2_sql)
         self.assertEqual(
-            set(src2_params["wire_attempted_states"]),
+            set(src2_params["wire_sealed_states"]),
             {"queued", "failed", "endpoint_suppressed"},
+        )
+        self.assertEqual(
+            set(src2_params["wire_attempted_states"]),
+            {"queued", "failed"},
         )
 
     def test_v2_renew_notice_thaw_cur_forwards_approval_id_to_aggregate_cap_hold(self):
@@ -2294,6 +2311,163 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
                     self.assertEqual(hold_body.get("approval_id"), expected_aid)
                 else:
                     self.assertNotIn("approval_id", hold_body)
+
+    def test_v2_p0_immutable_sending_seal_anchor_prevents_mutable_updated_at_resurrection(self):
+        # Local Attacker Finding 1 [P0]: Non-wire transitions (`expire_due_notices`,
+        # `resolve_notice`, late passive SMS DLR sibling cancel, drive-time opt-out
+        # withhold, delayed `reconcile_ambiguous`) overwrite mutable `d.updated_at`.
+        # Gate-6 MUST anchor wire-attempted rows to the immutable `delivery.state_changed`
+        # (`to='sending'`) seal timestamp (`attempted_at` / `created_at` / `recorded_at`)
+        # rather than mutable `d.updated_at`, and MUST NEVER resurrect
+        # `endpoint_suppressed` rows via `d.updated_at` fallback!
+        import inspect
+        from packages.spine.notify import send as send_mod
+        from packages.spine.notify.aggregate_cap import (
+            DELIVERY_WIRE_ATTEMPTED_FALLBACK_STATES,
+            DELIVERY_WIRE_SEALED_ATTEMPTED_STATES,
+        )
+
+        self.assertEqual(
+            set(DELIVERY_WIRE_SEALED_ATTEMPTED_STATES),
+            {"queued", "failed", "endpoint_suppressed"},
+        )
+        self.assertEqual(
+            set(DELIVERY_WIRE_ATTEMPTED_FALLBACK_STATES),
+            {"queued", "failed"},
+        )
+        self.assertNotIn("endpoint_suppressed", DELIVERY_WIRE_ATTEMPTED_FALLBACK_STATES)
+        for passive in ("dispatched", "gateway_accepted", "carrier_delivered", "confirmed_read"):
+            self.assertNotIn(passive, DELIVERY_WIRE_SEALED_ATTEMPTED_STATES)
+            self.assertNotIn(passive, DELIVERY_WIRE_ATTEMPTED_FALLBACK_STATES)
+
+        # send._move must stamp `attempted_at` on `to == "sending"` seals.
+        move_src = inspect.getsource(send_mod._move)
+        self.assertIn("attempted_at", move_src)
+
+        nid_cand = "550e8400-e29b-41d4-a716-4466554400f8"
+        queries: list[tuple[str, object]] = []
+
+        class SealAnchorCursor:
+            def __init__(self):
+                self.idx = 0
+
+            def execute(self, sql, params=None):
+                queries.append((sql, params))
+                self.idx += 1
+
+            def fetchone(self):
+                if self.idx == 1:
+                    return (T_CAMPUS_A,)
+                if self.idx == 2:
+                    return None
+                if self.idx == 3:
+                    return (None, "dean-rivera", {}, 0, [])
+                return (T_CAMPUS_A,)
+
+            def fetchall(self):
+                return []
+
+        check_windowed_aggregate_cap(
+            SealAnchorCursor(),
+            tenant_id=T_CAMPUS_A,
+            notice_id=nid_cand,
+            cap=150,
+            window_seconds=3600,
+            window_clock=NOW,
+            thaw_only=True,
+        )
+
+        thaw_q = [(s, p) for s, p in queries if "AS active_for_thaw" in s]
+        self.assertEqual(len(thaw_q), 1)
+        thaw_sql, thaw_params = thaw_q[0]
+        self.assertIn("spine.event_staging", thaw_sql)
+        self.assertIn("spine.events", thaw_sql)
+        self.assertIn("es.card_id = n.card_id", thaw_sql)
+        self.assertIn("ev.card_id = n.card_id", thaw_sql)
+        self.assertIn("delivery.state_changed", thaw_sql)
+        self.assertIn("wa.attempted_in_window_at IS NOT NULL", thaw_sql)
+        self.assertIn("wa.attempted_at IS NULL", thaw_sql)
+        self.assertEqual(
+            set(thaw_params["wire_sealed_states"]),
+            {"queued", "failed", "endpoint_suppressed"},
+        )
+        self.assertEqual(
+            set(thaw_params["wire_attempted_states"]),
+            {"queued", "failed"},
+        )
+
+        src2_q = [(s, p) for s, p in queries
+                  if "FROM spine.delivery_projections d" in s and "GROUP BY d.notice_id" in s]
+        self.assertEqual(len(src2_q), 1)
+        src2_sql, src2_params = src2_q[0]
+        self.assertIn("spine.event_staging", src2_sql)
+        self.assertIn("spine.events", src2_sql)
+        self.assertIn("es.card_id = n.card_id", src2_sql)
+        self.assertIn("ev.card_id = n.card_id", src2_sql)
+        self.assertIn("delivery.state_changed", src2_sql)
+        self.assertIn("wa.attempted_in_window_at IS NOT NULL", src2_sql)
+        self.assertIn("wa.attempted_at IS NULL", src2_sql)
+        self.assertIn("THEN wa.attempted_in_window_at", src2_sql)
+        self.assertEqual(
+            set(src2_params["wire_sealed_states"]),
+            {"queued", "failed", "endpoint_suppressed"},
+        )
+        self.assertEqual(
+            set(src2_params["wire_attempted_states"]),
+            {"queued", "failed"},
+        )
+
+    def test_v2_p2_stamp_aggregate_cap_hold_with_both_outbox_id_and_notice_id_populates_param_n(self):
+        # Local Attacker Finding 2 [P2]: Passing BOTH outbox_id and notice_id
+        # with expected_state="queued_hold" must populate params["n"] so SQL
+        # binding never fails with KeyError('n').
+        executed: list[tuple[str, dict]] = []
+
+        class BindingCheckCursor:
+            rowcount = 1
+
+            def execute(self, sql, params=None):
+                if isinstance(params, dict) and "%(n)s" in sql:
+                    # Simulate psycopg named-parameter lookup: raises KeyError('n') if missing!
+                    _ = params["n"]
+                executed.append((sql, params))
+
+            def fetchone(self):
+                return (T_CAMPUS_A,)
+
+        decision = evaluate_windowed_aggregate_cap(
+            tenant_id=T_CAMPUS_A,
+            cap=150,
+            window_seconds=WINDOW_SECONDS,
+            now=NOW,
+            candidate_members=_people("p2-b", 80),
+            prior_dispatches=[
+                PriorDispatch(
+                    tenant_id=T_CAMPUS_A,
+                    notice_id="n-p2-a",
+                    dispatched_at=NOW - timedelta(minutes=1),
+                    recipients=_people("p2-a", 80),
+                )
+            ],
+        )
+        outbox_upper = "550E8400-E29B-41D4-A716-446655440011"
+        notice_upper = "550E8400-E29B-41D4-A716-446655440022"
+        stamp_aggregate_cap_hold(
+            BindingCheckCursor(),
+            tenant_id=T_CAMPUS_A,
+            outbox_id=outbox_upper,
+            notice_id=notice_upper,
+            decision=decision,
+            held_at=NOW,
+            expected_state="queued_hold",
+        )
+        updates = [(s, p) for s, p in executed if s.lstrip().upper().startswith("UPDATE")]
+        self.assertEqual(len(updates), 1)
+        sql, params = updates[0]
+        self.assertIn("o.outbox_id = %(o)s::uuid", sql)
+        self.assertIn("d.notice_id = %(n)s::uuid", sql)
+        self.assertEqual(params["o"], outbox_upper.lower())
+        self.assertEqual(params["n"], notice_upper.lower())
 
 
 if __name__ == "__main__":
