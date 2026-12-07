@@ -161,11 +161,12 @@ class AppealPageAckContractTest(unittest.TestCase):
         card_a = "00000000-0000-4000-8000-0000000000a1"
         card_b = "00000000-0000-4000-8000-0000000000b2"
 
-        # (a) Blocked seat on APPEAL_KIND page with distinct p.card_id & ap.card_id
-        # -> locks BOTH cards sorted ascending in ONE query, raises
-        # AppealPageSeatIneligibleError (subclass of ValueError) before UPDATE.
+        # (a) Non-implicated blocked seat on APPEAL_KIND page with distinct p.card_id & ap.card_id
+        # -> locks BOTH cards sorted ascending in ONE query, checks implication,
+        # then raises AppealPageSeatIneligibleError (subclass of ValueError) before UPDATE.
         blocked_conn = _RecordingConn(ones=[
             (APPEAL_KIND, appeal_id, card_b, card_a),  # meta SELECT (unsorted)
+            (False,),                                  # _page_implicates_seat_cur -> False
             (False,),                                  # _page_addressed_to_cur -> False
         ])
         with mock.patch.object(paging, "assert_session_tenant"):
@@ -174,6 +175,7 @@ class AppealPageAckContractTest(unittest.TestCase):
                     blocked_conn, tenant_id=self.CAMPUS_ID,
                     page_id=page_id, actor_ref=SEAT_ALPHA)
         self.assertIsInstance(ctx.exception, ValueError)
+        self.assertNotIsInstance(ctx.exception, paging.AppealPageSeatImplicatedError)
 
         sqls = [sql for sql, _ in blocked_conn.calls]
         self.assertFalse(any("UPDATE spine.pages" in s for s in sqls), sqls)
@@ -189,15 +191,35 @@ class AppealPageAckContractTest(unittest.TestCase):
                        if "FROM spine.operators" in s and "FOR SHARE" in s)
         appeal_lock = next(i for i, s in enumerate(sqls)
                            if "FROM spine.appeals" in s and "FOR SHARE" in s)
+        implicated_idx = next(i for i, s in enumerate(sqls)
+                              if "p.subject_kind = %(appeal_kind)s" in s)
         guard_idx = next(i for i, s in enumerate(sqls)
                          if "p.contact_ref = %(seat)s" in s)
         self.assertLess(card_lock, op_lock)
         self.assertLess(op_lock, appeal_lock)
-        self.assertLess(appeal_lock, guard_idx)
+        self.assertLess(appeal_lock, implicated_idx)
+        self.assertLess(implicated_idx, guard_idx)
+
+        # (a2) W6-3 implicated seat on APPEAL_KIND page -> raises dedicated
+        # AppealPageSeatImplicatedError (subclass of AppealPageSeatIneligibleError)
+        # before UPDATE without running _page_addressed_to_cur.
+        implicated_conn = _RecordingConn(ones=[
+            (APPEAL_KIND, appeal_id, card_b, card_a),  # meta SELECT
+            (True,),                                   # _page_implicates_seat_cur -> True
+        ])
+        with mock.patch.object(paging, "assert_session_tenant"):
+            with self.assertRaises(paging.AppealPageSeatImplicatedError) as imp_ctx:
+                paging.acknowledge_page(
+                    implicated_conn, tenant_id=self.CAMPUS_ID,
+                    page_id=page_id, actor_ref=SEAT_ALPHA)
+        self.assertIsInstance(imp_ctx.exception, paging.AppealPageSeatIneligibleError)
+        imp_sqls = [sql for sql, _ in implicated_conn.calls]
+        self.assertFalse(any("UPDATE spine.pages" in s for s in imp_sqls), imp_sqls)
 
         # (b) Eligible seat on APPEAL_KIND page -> locks in order, then UPDATE + stage.
         ok_conn = _RecordingConn(ones=[
             (APPEAL_KIND, appeal_id, card_a, card_a),  # meta SELECT (deduped)
+            (False,),                                  # _page_implicates_seat_cur -> False
             (True,),                                   # _page_addressed_to_cur -> True
             (APPEAL_KIND, appeal_id, card_a),          # UPDATE spine.pages RETURNING
         ])
@@ -250,9 +272,22 @@ class AppealPageAckContractTest(unittest.TestCase):
         self.assertEqual(len(expected_cf), 170)
         self.assertEqual(matched_cf, expected_cf)
 
+        # Verify ALL 29 Python str.isspace() code points (including U+001C..U+001F
+        # and U+0085 NEL) are present in _UNICODE_WS_TRIM_CHARS_SQL.
+        ws_literal = paging._UNICODE_WS_TRIM_CHARS_SQL
+        self.assertTrue(ws_literal.startswith("U&'") and ws_literal.endswith("'"))
+        ws_chars = [
+            int(hx, 16) for hx in re.findall(r"\\([0-9A-Fa-f]{4})", ws_literal[3:-1])
+        ]
+        expected_ws = [cp for cp in range(0x110000) if chr(cp).isspace()]
+        self.assertEqual(len(expected_ws), 29)
+        self.assertEqual(sorted(set(ws_chars)), expected_ws)
+        for must_have in (0x001C, 0x001D, 0x001E, 0x001F, 0x0085):
+            self.assertIn(must_have, ws_chars)
+
         # Verify pg_catalog-qualified canonicalizer: Cf BEFORE NFKC, PG18 casefold,
-        # Unicode whitespace trim with escaped \\s, bounded recursive UUID unwrap,
-        # 32-hex formatting via OPERATOR(pg_catalog.~), zero bind params.
+        # 29-char btrim, bounded recursive UUID-only unwrap (falling back to u.base
+        # when unwrapped value is NOT a valid UUID), zero bind params.
         canon_sql = paging._canonical_operator_ref_sql("ref_imp.raw_ref")
         self.assertNotIn("%(", canon_sql)
         self.assertIn("pg_catalog.regexp_replace", canon_sql)
@@ -261,12 +296,16 @@ class AppealPageAckContractTest(unittest.TestCase):
         self.assertIn("pg_catalog.casefold(", canon_sql)
         self.assertIn('COLLATE pg_catalog."pg_unicode_fast"', canon_sql)
         self.assertIn('COLLATE pg_catalog."default"', canon_sql)
-        self.assertIn(r"\\s\u00A0", canon_sql)
-        self.assertIn("WITH RECURSIVE", canon_sql)
+        self.assertIn("pg_catalog.btrim(", canon_sql)
+        self.assertIn(ws_literal, canon_sql)
+        self.assertIn("WITH RECURSIVE u(v, base, depth)", canon_sql)
         self.assertIn("u.depth < 16", canon_sql)
         self.assertIn("^(urn:|uuid:)+", canon_sql)
         self.assertIn("OPERATOR(pg_catalog.~)", canon_sql)
         self.assertIn("^[0-9a-f]{32}$", canon_sql)
+        self.assertIn("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", canon_sql)
+        self.assertIn("ELSE u.base END FROM u ORDER BY u.depth DESC LIMIT 1", canon_sql)
+        self.assertNotIn("ELSE u.v END FROM u", canon_sql)
         # Cf strip must happen inside (before) normalize(..., 'NFKC').
         self.assertLess(
             canon_sql.index("pg_catalog.normalize("),
@@ -313,8 +352,8 @@ class AppealPageAckContractTest(unittest.TestCase):
         self.assertEqual(set(rec_params), {"t", "appeal", "non_contested"})
 
     def test_console_acknowledge_page_maps_toctou_ineligible_to_flat_403(self):
-        """Cure 3 (zero-DB): TOCTOU `AppealPageSeatIneligibleError` from
-        `acknowledge_page` MUST return flat HTTP 403
+        """Cure 3 (zero-DB): TOCTOU non-implicated `AppealPageSeatIneligibleError`
+        from `acknowledge_page` MUST return flat HTTP 403
         `PAGE_NOT_ADDRESSED_TO_THIS_SEAT`, never HTTP 409 and never reading
         `acked_by`."""
         page_uuid = uuid.uuid4()
@@ -328,6 +367,8 @@ class AppealPageAckContractTest(unittest.TestCase):
         conn = _RecordingConn(ones=[(1,)])  # SELECT 1 FROM spine.pages -> exists
         with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": self.CAMPUS_ID}), \
                 mock.patch.object(console_api, "_conn", return_value=conn), \
+                mock.patch.object(console_api, "page_implicates_seat",
+                                  return_value=False), \
                 mock.patch.object(console_api, "page_addressed_to",
                                   return_value=True), \
                 mock.patch.object(
@@ -346,6 +387,54 @@ class AppealPageAckContractTest(unittest.TestCase):
         # Only the initial existence SELECT ran; acked_by was never queried.
         self.assertEqual(len(conn.calls), 1)
         self.assertNotIn("acked_by", conn.calls[0][0])
+
+    def test_console_acknowledge_page_maps_w63_implicated_and_toctou_to_flat_404(self):
+        """Side-Kick R1 [P0-1] (zero-DB): W6-3 implicated seat receives byte-identical
+        flat HTTP 404 (`_FLAT_MISS_PAGE`) both on initial check AND on TOCTOU
+        `AppealPageSeatImplicatedError`, closing the 403/404 existence oracle."""
+        page_uuid = uuid.uuid4()
+        op = WitnessedOperator(
+            operator_id=str(uuid.uuid4()),
+            tenant_id=self.CAMPUS_ID,
+            handle=SEAT_ALPHA,
+            display_name="Seat Alpha",
+            campus="Fictional Campus",
+        )
+        # (a) Initial visibility check catches W6-3 implication -> 404 _FLAT_MISS_PAGE
+        conn_init = _RecordingConn(ones=[(1,)])
+        with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": self.CAMPUS_ID}), \
+                mock.patch.object(console_api, "_conn", return_value=conn_init), \
+                mock.patch.object(console_api, "page_implicates_seat",
+                                  return_value=True), \
+                mock.patch.object(console_api, "page_addressed_to") as pat_mock, \
+                mock.patch.object(console_api, "acknowledge_page") as ack_mock:
+            with self.assertRaises(HTTPException) as ctx_init:
+                console_api.console_acknowledge_page(
+                    page_id=page_uuid, body=console_api.AckIn(), operator=op)
+        self.assertEqual(ctx_init.exception.status_code, 404)
+        self.assertEqual(ctx_init.exception.detail, console_api._FLAT_MISS_PAGE)
+        pat_mock.assert_not_called()
+        ack_mock.assert_not_called()
+
+        # (b) TOCTOU AppealPageSeatImplicatedError -> 404 _FLAT_MISS_PAGE (never 403/409)
+        conn_toctou = _RecordingConn(ones=[(1,)])
+        with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": self.CAMPUS_ID}), \
+                mock.patch.object(console_api, "_conn", return_value=conn_toctou), \
+                mock.patch.object(console_api, "page_implicates_seat",
+                                  return_value=False), \
+                mock.patch.object(console_api, "page_addressed_to",
+                                  return_value=True), \
+                mock.patch.object(
+                    console_api, "acknowledge_page",
+                    side_effect=paging.AppealPageSeatImplicatedError(
+                        "internal reason must not leak")):
+            with self.assertRaises(HTTPException) as ctx_toctou:
+                console_api.console_acknowledge_page(
+                    page_id=page_uuid, body=console_api.AckIn(), operator=op)
+        self.assertEqual(ctx_toctou.exception.status_code, 404)
+        self.assertEqual(ctx_toctou.exception.detail, console_api._FLAT_MISS_PAGE)
+        self.assertEqual(len(conn_toctou.calls), 1)
+        self.assertNotIn("acked_by", conn_toctou.calls[0][0])
 
 
 class AppealPageAckLivePG18Test(unittest.TestCase):
@@ -575,7 +664,9 @@ class AppealPageAckLivePG18Test(unittest.TestCase):
 
     def test_w63_implicated_seat_on_elevated_card_cannot_ack_appeal_page(self):
         """W6-3 (`implicated_refs` on an elevated card): an implicated seat
-        written into `contact_ref` cannot acknowledge the appeal page."""
+        written into `contact_ref` receives byte-identical flat 404
+        (`_FLAT_MISS_PAGE`) on HTTP `/acknowledge` and `AppealPageSeatImplicatedError`
+        on direct `acknowledge_page`."""
         t = self._campus((SEAT_ALPHA,))
         machine = self._app_conn(t)
         self._roster(t, SEAT_ALPHA, SEAT_ALPHA)
@@ -586,14 +677,171 @@ class AppealPageAckLivePG18Test(unittest.TestCase):
 
         self.assertEqual(contact_ref, SEAT_ALPHA)
         self.assertEqual(wire.sent, [])
+        self.assertTrue(paging.page_implicates_seat(
+            machine, tenant_id=t, page_id=page_id, seat=SEAT_ALPHA))
         self.assertFalse(paging.page_addressed_to(
             machine, tenant_id=t, page_id=page_id, seat=SEAT_ALPHA))
+        miss = self._as(t, SEAT_ALPHA, "POST",
+                        f"/api/console/pages/{uuid.uuid4()}/acknowledge", {})
         r = self._as(t, SEAT_ALPHA, "POST",
                      f"/api/console/pages/{page_id}/acknowledge", {})
-        self.assertEqual(r.status_code, 403, r.text)
-        with self.assertRaises(ValueError):
+        self.assertEqual((r.status_code, r.content), (404, miss.content))
+        self.assertEqual(r.json()["detail"], console_api._FLAT_MISS_PAGE)
+        with self.assertRaises(paging.AppealPageSeatImplicatedError):
             paging.acknowledge_page(
                 machine, tenant_id=t, page_id=page_id, actor_ref=SEAT_ALPHA)
+
+    def test_w63_implicated_returns_byte_identical_404_before_ack_after_ack_and_on_toctou(self):
+        """Side-Kick R1 [P0-1] (live PG18): W6-3 implicated operator gets
+        byte-identical flat 404 (`_FLAT_MISS_PAGE`) before ack, after another
+        seat acks, and on concurrent TOCTOU implication."""
+        t = self._campus((SEAT_ALPHA, SEAT_BETA))
+        machine = self._app_conn(t)
+        self._roster(t, SEAT_BETA, SEAT_ALPHA, SEAT_BETA)
+        _mine, contest = self._report_and_contest(
+            t, "2230-w63-404", elevated_implicated=(SEAT_ALPHA,))
+        aid = contest["appeal_id"]
+        page_id, contact_ref, _wire = self._expire_and_page(t, machine, aid)
+        self.assertEqual(contact_ref, SEAT_BETA)
+
+        miss = self._as(t, SEAT_ALPHA, "POST",
+                        f"/api/console/pages/{uuid.uuid4()}/acknowledge", {})
+        self.assertEqual(miss.status_code, 404)
+
+        # (1) Before ack: flat 404 byte-identical to missing page_id
+        before = self._as(t, SEAT_ALPHA, "POST",
+                          f"/api/console/pages/{page_id}/acknowledge", {})
+        self.assertEqual((before.status_code, before.content), (404, miss.content))
+
+        # (2) After clean SEAT_BETA acks: STILL flat 404 byte-identical
+        acked = self._as(t, SEAT_BETA, "POST",
+                         f"/api/console/pages/{page_id}/acknowledge", {})
+        self.assertEqual(acked.status_code, 200, acked.text)
+        after = self._as(t, SEAT_ALPHA, "POST",
+                         f"/api/console/pages/{page_id}/acknowledge", {})
+        self.assertEqual((after.status_code, after.content), (404, miss.content))
+
+        # (3) TOCTOU: seat becomes W6-3 implicated after page_addressed_to
+        # returned True and before acknowledge_page executes -> flat 404!
+        t2 = self._campus((SEAT_ALPHA, SEAT_BETA))
+        m2 = self._app_conn(t2)
+        self._roster(t2, SEAT_BETA, SEAT_ALPHA, SEAT_BETA)
+        mine2, contest2 = self._report_and_contest(
+            t2, "2230-w63-toctou", contest_actors=(SEAT_ALPHA,))
+        aid2 = contest2["appeal_id"]
+        card2 = mine2["card_id"]
+        page2, _c2, _w2 = self._expire_and_page(t2, m2, aid2)
+        miss2 = self._as(t2, SEAT_BETA, "POST",
+                         f"/api/console/pages/{uuid.uuid4()}/acknowledge", {})
+
+        real_pat = console_api.page_addressed_to
+
+        def _race_implicate(conn, *, tenant_id, page_id, seat):
+            allowed = real_pat(conn, tenant_id=tenant_id, page_id=page_id, seat=seat)
+            self.owner.execute(
+                "SELECT set_config('app.tenant_id', %s, false)", (tenant_id,))
+            self.owner.execute(
+                "UPDATE spine.reports SET shield_level = 'elevated' "
+                "WHERE tenant_id = %s AND card_id = %s", (tenant_id, card2))
+            self.owner.execute(
+                "UPDATE spine.cards SET implicated_refs = %s "
+                "WHERE tenant_id = %s AND card_id = %s",
+                ([seat], tenant_id, card2))
+            return allowed
+
+        with mock.patch.object(console_api, "page_addressed_to",
+                               side_effect=_race_implicate):
+            r_toctou = self._as(t2, SEAT_BETA, "POST",
+                                f"/api/console/pages/{page2}/acknowledge", {})
+        self.assertEqual((r_toctou.status_code, r_toctou.content),
+                         (404, miss2.content))
+        self.assertEqual(
+            self.owner.execute(
+                "SELECT acked_at FROM spine.pages "
+                "WHERE tenant_id = %s AND page_id = %s",
+                (t2, page2)).fetchone(),
+            (None,))
+
+    def test_w63_all_29_python_isspace_chars_including_fs_gs_rs_us_nel_blocked(self):
+        """Side-Kick R1 [P0-2] (live PG18): all 29 Python `str.isspace()` chars
+        (including U+001C..U+001F and U+0085 NEL) are trimmed before and after
+        wrapper unwrapping, blocking all 4 live bypass shapes."""
+        canon_expr = paging._canonical_operator_ref_sql("%s")
+        all_ws = [cp for cp in range(0x110000) if chr(cp).isspace()]
+        self.assertEqual(len(all_ws), 29)
+        for cp in all_ws:
+            ch = chr(cp)
+            got = self.owner.execute(
+                f"SELECT {canon_expr}", (f"{ch}{SEAT_ALPHA}{ch}",)).fetchone()[0]
+            self.assertEqual(got, SEAT_ALPHA, f"U+{cp:04X} not trimmed: {got!r}")
+
+        attacks = (
+            ("nel_prefix", lambda _op_id: f"\x85{SEAT_ALPHA}"),
+            ("fs_uuid", lambda op_id: f"\x1c{op_id}"),
+            ("braced_nel_uuid", lambda op_id: f"{{\x85{op_id}}}"),
+            ("us_suffix", lambda _op_id: f"{SEAT_ALPHA}\x1f"),
+        )
+        for name, make_ref in attacks:
+            with self.subTest(attack=name):
+                t = self._campus((SEAT_ALPHA,))
+                machine = self._app_conn(t)
+                self._roster(t, SEAT_ALPHA, SEAT_ALPHA)
+                op_id = str(self.owner.execute(
+                    "SELECT operator_id FROM spine.operators "
+                    "WHERE tenant_id = %s AND handle = %s",
+                    (t, SEAT_ALPHA)).fetchone()[0])
+                _mine, contest = self._report_and_contest(
+                    t, f"2230-ws-{name}", elevated_implicated=(make_ref(op_id),))
+                aid = contest["appeal_id"]
+                page_id, _contact_ref, wire = self._expire_and_page(t, machine, aid)
+                self.assertEqual(wire.sent, [], f"attack {name} texted implicated seat")
+                self.assertFalse(paging.page_addressed_to(
+                    machine, tenant_id=t, page_id=page_id, seat=SEAT_ALPHA))
+                r = self._as(t, SEAT_ALPHA, "POST",
+                             f"/api/console/pages/{page_id}/acknowledge", {})
+                self.assertEqual(r.status_code, 404, r.text)
+                self.assertEqual(r.json()["detail"], console_api._FLAT_MISS_PAGE)
+                self.assertEqual(
+                    self.owner.execute(
+                        "SELECT acked_at FROM spine.pages "
+                        "WHERE tenant_id = %s AND page_id = %s",
+                        (t, page_id)).fetchone(),
+                    (None,))
+
+    def test_non_uuid_urn_prefix_implication_does_not_block_clean_seat(self):
+        """Side-Kick R1 [P1-3] (live PG18): wrapper unwrapping applies ONLY when
+        the unwrapped result is a valid UUID; implicating `'urn:ops-clean'`
+        blocks `'urn:ops-clean'` (404) without blocking clean `'ops-clean'` (200)."""
+        clean = "ops-clean"
+        prefixed = "urn:ops-clean"
+        t = self._campus((clean, prefixed))
+        machine = self._app_conn(t)
+        self._roster(t, clean, clean)
+        _mine, contest = self._report_and_contest(
+            t, "2230-urn-non-uuid",
+            elevated_implicated=(prefixed, "{ops-clean}", "uuid:ops-clean"))
+        aid = contest["appeal_id"]
+        page_id, contact_ref, wire = self._expire_and_page(t, machine, aid)
+
+        self.assertEqual(contact_ref, clean)
+        self.assertEqual(len(wire.sent), 1, wire.sent)
+        self.assertTrue(paging.page_implicates_seat(
+            machine, tenant_id=t, page_id=page_id, seat=prefixed))
+        self.assertFalse(paging.page_implicates_seat(
+            machine, tenant_id=t, page_id=page_id, seat=clean))
+        self.assertTrue(paging.page_addressed_to(
+            machine, tenant_id=t, page_id=page_id, seat=clean))
+
+        refused = self._as(t, prefixed, "POST",
+                           f"/api/console/pages/{page_id}/acknowledge", {})
+        self.assertEqual(refused.status_code, 404, refused.text)
+        self.assertEqual(refused.json()["detail"], console_api._FLAT_MISS_PAGE)
+
+        acked = self._as(t, clean, "POST",
+                         f"/api/console/pages/{page_id}/acknowledge", {})
+        self.assertEqual(acked.status_code, 200, acked.text)
+        self.assertEqual(
+            acked.json(), {"page_id": page_id, "acknowledged_by": clean})
 
     def test_w63_implicated_unicode_cf_nfkc_casefold_and_uuid_operator_id_blocked(self):
         """Cure 1 (live PG18): W6-3 canonicalization blocks obfuscated handles
@@ -645,11 +893,10 @@ class AppealPageAckLivePG18Test(unittest.TestCase):
                     machine, tenant_id=t, page_id=page_id, seat=handle))
                 r = self._as(t, handle, "POST",
                              f"/api/console/pages/{page_id}/acknowledge", {})
-                self.assertEqual(r.status_code, 403, r.text)
+                self.assertEqual(r.status_code, 404, r.text)
                 self.assertEqual(
-                    r.json()["detail"],
-                    console_api.PAGE_NOT_ADDRESSED_TO_THIS_SEAT)
-                with self.assertRaises(paging.AppealPageSeatIneligibleError):
+                    r.json()["detail"], console_api._FLAT_MISS_PAGE)
+                with self.assertRaises(paging.AppealPageSeatImplicatedError):
                     paging.acknowledge_page(
                         machine, tenant_id=t, page_id=page_id, actor_ref=handle)
 
@@ -708,11 +955,10 @@ class AppealPageAckLivePG18Test(unittest.TestCase):
                     machine, tenant_id=t, page_id=page_id, seat=SEAT_ALPHA))
                 r = self._as(t, SEAT_ALPHA, "POST",
                              f"/api/console/pages/{page_id}/acknowledge", {})
-                self.assertEqual(r.status_code, 403, r.text)
+                self.assertEqual(r.status_code, 404, r.text)
                 self.assertEqual(
-                    r.json()["detail"],
-                    console_api.PAGE_NOT_ADDRESSED_TO_THIS_SEAT)
-                with self.assertRaises(paging.AppealPageSeatIneligibleError):
+                    r.json()["detail"], console_api._FLAT_MISS_PAGE)
+                with self.assertRaises(paging.AppealPageSeatImplicatedError):
                     paging.acknowledge_page(
                         machine, tenant_id=t, page_id=page_id,
                         actor_ref=SEAT_ALPHA)

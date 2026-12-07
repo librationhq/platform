@@ -265,7 +265,8 @@ from packages.spine.notify.restore_reach import resolve_restore_reach_task
 from packages.spine.escalation import (
     read_stale_tasks, resolve_stale_task)
 from packages.spine.paging import (
-    AppealPageSeatIneligibleError, acknowledge_page, page_addressed_to)
+    AppealPageSeatImplicatedError, AppealPageSeatIneligibleError,
+    acknowledge_page, page_addressed_to, page_implicates_seat)
 from packages.spine.notify.templates import PersonDataInNotice, render_body
 from packages.spine.route.apply import override
 from packages.spine.triage.release import (
@@ -3310,6 +3311,10 @@ def console_acknowledge_page(
             if cur.fetchone() is None:
                 raise HTTPException(status_code=404,
                                     detail=_FLAT_MISS_PAGE) from None
+        if page_implicates_seat(conn, tenant_id=tenant_id,
+                                page_id=str(page_id), seat=operator.handle):
+            raise HTTPException(status_code=404,
+                                detail=_FLAT_MISS_PAGE) from None
         # Read outside the store's transaction: a seat once addressed stays
         # addressed, so a seat this read admits cannot have been taken back.
         if not page_addressed_to(conn, tenant_id=tenant_id,
@@ -3321,6 +3326,9 @@ def console_acknowledge_page(
             acknowledge_page(conn, tenant_id=tenant_id,
                              page_id=str(page_id),
                              actor_ref=operator.handle)
+        except AppealPageSeatImplicatedError:
+            raise HTTPException(status_code=404,
+                                detail=_FLAT_MISS_PAGE) from None
         except AppealPageSeatIneligibleError:
             raise HTTPException(
                 status_code=403,

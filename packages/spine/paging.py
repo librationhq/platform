@@ -115,10 +115,14 @@ _UNICODE_16_CF_REGEX_SQL = (
     r"\U0001D173-\U0001D17A\U000E0001\U000E0020-\U000E007F]'"
 )
 
-#: Leading/trailing ASCII (`\\s` in PG `E'...'`) and Unicode whitespace trim.
-_UNICODE_WS_TRIM_REGEX_SQL = (
-    r"E'^[\\s\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000]+|"
-    r"[\\s\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000]+$'"
+#: All 29 Python `str.isspace()` code points (U+0009..U+000D, U+001C..U+001F,
+#: U+0020, U+0085 NEL, U+00A0, U+1680, U+2000..U+200A, U+2028, U+2029, U+202F,
+#: U+205F, U+3000) trimmed with `pg_catalog.btrim` before and after UUID wrapper
+#: unwrapping (issue #2230, Side-Kick R1 [P0-2]).
+_UNICODE_WS_TRIM_CHARS_SQL = (
+    r"U&'\0009\000A\000B\000C\000D\001C\001D\001E\001F\0020\0085"
+    r"\00A0\1680\2000\2001\2002\2003\2004\2005\2006\2007\2008\2009\200A"
+    r"\2028\2029\202F\205F\3000'"
 )
 
 
@@ -127,14 +131,16 @@ def _canonical_operator_ref_sql(expr: str) -> str:
     and zero bind parameters (issue #2230):
       1. Strip all 170 Unicode 16.0 `Cf` code points BEFORE NFKC.
       2. Apply `pg_catalog.normalize(..., 'NFKC')`, PG18 `pg_catalog.casefold`
-         under `pg_unicode_fast` coerced back to `default`, and trim ASCII +
-         Unicode whitespace.
+         under `pg_unicode_fast` coerced back to `default`, and `pg_catalog.btrim`
+         all 29 Python `str.isspace()` code points.
       3. Unwrap UUID encodings to a bounded fixed point (`WITH RECURSIVE`,
          `depth < 16`): balanced `{...}`, repeated `^(urn:|uuid:)+`, and
-         re-trim whitespace, then format dashless 32-hex `^[0-9a-f]{32}$` to
-         `8-4-4-4-12` via `OPERATOR(pg_catalog.~)`."""
+         re-trim all 29 whitespace chars. Only return the unwrapped canonical
+         UUID when the result is a valid 32-hex or `8-4-4-4-12` UUID; otherwise
+         return the pre-wrapper `base` handle so non-UUID handles like
+         `'urn:ops-clean'` never collide with `'ops-clean'`."""
     base_norm = (
-        "pg_catalog.regexp_replace("
+        "pg_catalog.btrim("
         "pg_catalog.casefold("
         "pg_catalog.normalize("
         "pg_catalog.regexp_replace("
@@ -142,10 +148,10 @@ def _canonical_operator_ref_sql(expr: str) -> str:
         + _UNICODE_16_CF_REGEX_SQL + ", '', 'g'), "
         "'NFKC') COLLATE pg_catalog.\"pg_unicode_fast\""
         ") COLLATE pg_catalog.\"default\", "
-        + _UNICODE_WS_TRIM_REGEX_SQL + ", '', 'g')"
+        + _UNICODE_WS_TRIM_CHARS_SQL + ")"
     )
     unwrap_step = (
-        "pg_catalog.regexp_replace("
+        "pg_catalog.btrim("
         "pg_catalog.regexp_replace("
         "CASE WHEN pg_catalog.left(u.v, 1) = '{' "
         "AND pg_catalog.right(u.v, 1) = '}' "
@@ -153,13 +159,13 @@ def _canonical_operator_ref_sql(expr: str) -> str:
         "THEN pg_catalog.substring(u.v, 2, pg_catalog.length(u.v) - 2) "
         "ELSE u.v END, "
         "'^(urn:|uuid:)+', ''), "
-        + _UNICODE_WS_TRIM_REGEX_SQL + ", '', 'g')"
+        + _UNICODE_WS_TRIM_CHARS_SQL + ")"
     )
     return (
-        "(WITH RECURSIVE u(v, depth) AS ("
-        f"SELECT {base_norm}, 0 "
+        "(WITH RECURSIVE u(v, base, depth) AS ("
+        f"SELECT b.val, b.val, 0 FROM (SELECT {base_norm} AS val) b "
         "UNION ALL "
-        f"SELECT {unwrap_step}, u.depth + 1 FROM u "
+        f"SELECT {unwrap_step}, u.base, u.depth + 1 FROM u "
         f"WHERE u.depth < 16 AND ({unwrap_step}) IS DISTINCT FROM u.v"
         ") SELECT CASE "
         "WHEN u.v OPERATOR(pg_catalog.~) '^[0-9a-f]{32}$' "
@@ -169,7 +175,10 @@ def _canonical_operator_ref_sql(expr: str) -> str:
         "pg_catalog.substring(u.v, 13, 4), '-', "
         "pg_catalog.substring(u.v, 17, 4), '-', "
         "pg_catalog.substring(u.v, 21, 12)) "
-        "ELSE u.v END FROM u ORDER BY u.depth DESC LIMIT 1)"
+        "WHEN u.v OPERATOR(pg_catalog.~) "
+        "'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' "
+        "THEN u.v "
+        "ELSE u.base END FROM u ORDER BY u.depth DESC LIMIT 1)"
     )
 
 
@@ -311,6 +320,13 @@ class AppealPageSeatIneligibleError(ValueError):
     """Raised by `acknowledge_page` when a seat is not eligible/addressed for
     an unanswered-appeal page (`APPEAL_KIND`), including on TOCTOU races after
     `page_addressed_to` (issue #2230)."""
+
+
+class AppealPageSeatImplicatedError(AppealPageSeatIneligibleError):
+    """Raised by `acknowledge_page` when a seat is W6-3 implicated on an
+    elevated card of an unanswered-appeal page (`APPEAL_KIND`), so HTTP routes
+    return flat 404 (`_FLAT_MISS_PAGE`) without a 403/404 existence oracle
+    (issue #2230, Side-Kick R1 [P0-1])."""
 
 
 def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
@@ -773,6 +789,36 @@ def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
     return 1
 
 
+def _page_implicates_seat_cur(cur, *, tenant_id: str, page_id: str,
+                              seat: str) -> bool:
+    """True iff `page_id` is an unanswered-appeal page (`APPEAL_KIND`) whose
+    appeal card or page card is elevated and W6-3 implicates `seat` (issue
+    #2230, Side-Kick R1 [P0-1]). Caller must have verified
+    `assert_session_tenant(cur, tenant_id)`."""
+    cur.execute(
+        "SELECT EXISTS (SELECT 1 FROM spine.pages p "
+        "  WHERE p.tenant_id = %(t)s AND p.page_id = %(page_id)s "
+        "    AND p.subject_kind = %(appeal_kind)s "
+        "    AND "
+        + _appeal_implicated_sql("%(seat)s", "p.subject_id",
+                                 card_id_expr="p.card_id") + ")",
+        {"t": tenant_id, "page_id": page_id, "seat": seat,
+         "appeal_kind": APPEAL_KIND})
+    return cur.fetchone()[0] is True
+
+
+def page_implicates_seat(conn, *, tenant_id: str, page_id: str,
+                         seat: str) -> bool:
+    """Is `seat` W6-3 implicated on an elevated card for this appeal page?
+    Used by `console_acknowledge_page` to return byte-identical flat 404
+    (`_FLAT_MISS_PAGE`) rather than 403, closing the W6-3 existence oracle
+    (issue #2230, Side-Kick R1 [P0-1])."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        return _page_implicates_seat_cur(
+            cur, tenant_id=tenant_id, page_id=page_id, seat=seat)
+
+
 def _page_addressed_to_cur(cur, *, tenant_id: str, page_id: str,
                            seat: str) -> bool:
     """Cursor-level implementation of `page_addressed_to` (caller must have
@@ -907,6 +953,12 @@ def acknowledge_page(conn, *, tenant_id: str, page_id: str,
                     "SELECT 1 FROM spine.appeals "
                     "WHERE tenant_id = %s AND appeal_id = %s FOR SHARE",
                     (tenant_id, meta_subject_id))
+                if _page_implicates_seat_cur(
+                        cur, tenant_id=tenant_id, page_id=page_id,
+                        seat=actor_ref):
+                    raise AppealPageSeatImplicatedError(
+                        "this seat is not eligible to acknowledge this "
+                        "unanswered-appeal page; nothing was written")
                 if not _page_addressed_to_cur(
                         cur, tenant_id=tenant_id, page_id=page_id,
                         seat=actor_ref):
