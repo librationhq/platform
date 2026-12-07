@@ -667,6 +667,173 @@ class TestGate1StandingExpectedFailures(unittest.TestCase):
             self.assertEqual(g1["status"], "fail")
             self.assertEqual(g1["details"]["web_mark_count"], 10)
 
+    def test_sk_r2_p0_1_gate1_scans_python_expected_failure_outside_spine_tests(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = _build_clean_repo(pathlib.Path(tmp) / "repo")
+            _write(
+                repo,
+                "road/runner/test_demo_mark.py",
+                (
+                    "import unittest\n\n"
+                    "class RoadRunnerDemo(unittest.TestCase):\n"
+                    "    @unittest.expectedFailure\n"
+                    "    def test_road_mark(self):\n"
+                    "        self.fail('standing road mark')\n"
+                ),
+            )
+            _write(
+                repo,
+                "tools/test_helper_mark.py",
+                (
+                    "import unittest\n\n"
+                    "class ToolsDemo(unittest.TestCase):\n"
+                    "    @unittest.expectedFailure\n"
+                    "    def test_tools_mark(self):\n"
+                    "        self.fail('standing tools mark')\n"
+                ),
+            )
+            code, out, _err = _run_cli(
+                ["--repo", str(repo), "--mode", "technical", "--format", "json", "--exit-code"]
+            )
+            self.assertEqual(code, 1)
+            g1 = _gate_by_id(json.loads(out), "standing_expected_failures")
+            self.assertEqual(g1["status"], "fail")
+            self.assertEqual(g1["details"]["python_mark_count"], 2)
+            self.assertIn("road/runner/test_demo_mark.py", g1["details"]["files"])
+            self.assertIn("tools/test_helper_mark.py", g1["details"]["files"])
+
+    def test_sk_r2_p1_4_web_tsx_generics_tag_comments_multiline_attrs_and_vitest4_forms(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = _build_clean_repo(pathlib.Path(tmp) / "repo")
+            # Positive control: clean TSX constructs + normal describe/suite must NOT false-positive.
+            _write(
+                repo,
+                "web/src/CleanTsxR2.test.tsx",
+                (
+                    "const idExt = <T extends unknown>(x: T) => x\n"
+                    "const idDef = <T = string>(x: T) => x\n"
+                    "describe('clean suite', () => {\n"
+                    "  suite('nested clean', () => {\n"
+                    "    it('renders tricky jsx tags cleanly', () => {\n"
+                    "      render(<Div /* a > b */ />)\n"
+                    "      render(<Div // a > b\n        />)\n"
+                    '      render(<Div title="line1\n>line2" />)\n'
+                    "      render(<Table<string> data={[]} />)\n"
+                    "      expect(idExt(idDef('ok'))).toBe('ok')\n"
+                    "    })\n"
+                    "  })\n"
+                    "})\n"
+                ),
+            )
+            code_ok, out_ok, err_ok = _run_cli(
+                ["--repo", str(repo), "--mode", "technical", "--format", "json", "--exit-code"]
+            )
+            self.assertEqual(code_ok, 0, err_ok + out_ok)
+
+            # Every Side-Kick R2 TSX + Vitest 4.1.12 form MUST be caught.
+            _write(
+                repo,
+                "web/src/SkR2Web.test.tsx",
+                (
+                    "const g1 = <T extends unknown>(x: T) => x; it.fails('after generic extends', () => { throw new Error('1') })\n"
+                    "const g2 = <T = string>(x: T) => x; it.fails('after generic default', () => { throw new Error('2') })\n"
+                    'const g3 = <const T = "hello">(x: T) => x; it.fails(\'after const generic literal\', () => { throw new Error(\'2b\') })\n'
+                    "render(<Div /* a > b */ />); it.fails('after jsx block comment', () => { throw new Error('3') })\n"
+                    "render(<Div // a > b\n  />); it.fails('after jsx line comment', () => { throw new Error('4') })\n"
+                    'render(<Div title="line1\n>line2" />); it.fails(\'after multiline jsx attr\', () => { throw new Error(\'5\') })\n'
+                    "render(<Table<string> data={[]} />); it.fails('after generic jsx tag', () => { throw new Error('6') })\n"
+                    "describe('describe opts fails', { fails: true }, () => { it('inner', () => { throw new Error('7') }) })\n"
+                    "suite('suite opts fails', { fails: true }, () => { it('inner', () => { throw new Error('8') }) })\n"
+                    "const fAlias = it.fails; fAlias('alias of it.fails', () => { throw new Error('9') })\n"
+                    "const fConc = test.concurrent.fails; fConc('alias of test.concurrent.fails', () => { throw new Error('10') })\n"
+                    "const fParen = (vitest.test).concurrent.fails; fParen('paren alias', () => { throw new Error('10b') })\n"
+                    "const { fails } = it.concurrent; fails('destructured from it.concurrent', () => { throw new Error('11') })\n"
+                    "const { fails: seqFails } = test.sequential; seqFails('renamed destructured', () => { throw new Error('12') })\n"
+                    "const { concurrent: { fails: nestedFails } } = it; nestedFails('nested destructured', () => { throw new Error('12b') })\n"
+                    "it.fails.call(undefined, 'fails via call', () => { throw new Error('13') })\n"
+                    "it.fails.apply(undefined, ['fails via apply', () => { throw new Error('14') }])\n"
+                    "it.fails.bind(undefined)('fails via bind invoke', () => { throw new Error('15') })\n"
+                    "const boundFails = it.fails.bind(undefined); boundFails('fails via bound alias', () => { throw new Error('16') })\n"
+                    "it.call(undefined, 'opt fails via call', { fails: true }, () => { throw new Error('17') })\n"
+                    "describe.concurrent('concurrent describe opts', { fails: true }, () => {})\n"
+                ),
+            )
+            code, out, _err = _run_cli(
+                ["--repo", str(repo), "--mode", "technical", "--format", "json", "--exit-code"]
+            )
+            self.assertEqual(code, 1)
+            g1 = _gate_by_id(json.loads(out), "standing_expected_failures")
+            self.assertEqual(g1["status"], "fail")
+            self.assertEqual(g1["details"]["web_mark_count"], 21)
+
+    def test_sk_r2_p1_5_python_helper_alias_tuple_unpack_and_dunder_expecting_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = _build_clean_repo(pathlib.Path(tmp) / "repo")
+            # Positive control: explicitly setting __unittest_expecting_failure__ = False must NOT trigger.
+            _write(
+                repo,
+                "packages/spine/tests/test_false_flag_clean.py",
+                (
+                    "import unittest\n\n"
+                    "class CleanFlagCase(unittest.TestCase):\n"
+                    "    def test_not_failing(self):\n"
+                    "        self.assertTrue(True)\n"
+                    "    test_not_failing.__unittest_expecting_failure__ = False\n"
+                ),
+            )
+            code_ok, out_ok, err_ok = _run_cli(
+                ["--repo", str(repo), "--mode", "technical", "--format", "json", "--exit-code"]
+            )
+            self.assertEqual(code_ok, 0, err_ok + out_ok)
+
+            _write(
+                repo,
+                "packages/spine/tests/test_sk_r2_py.py",
+                (
+                    "import unittest\n\n"
+                    "@unittest.expectedFailure\n"
+                    "def _mod_helper(self):\n"
+                    "    self.fail('1')\n\n"
+                    "class SkR2PyCase(unittest.TestCase):\n"
+                    "    test_from_mod_helper = _mod_helper\n\n"
+                    "    @unittest.expectedFailure\n"
+                    "    def _cls_helper(self):\n"
+                    "        self.fail('2')\n"
+                    "    test_from_cls_helper = _cls_helper\n\n"
+                    "    def _raw_a(self):\n"
+                    "        self.fail('3')\n"
+                    "    def _raw_b(self):\n"
+                    "        self.assertTrue(True)\n"
+                    "    test_tup_a, test_tup_b = unittest.expectedFailure(_raw_a), _raw_b\n\n"
+                    "    def _raw_c(self):\n"
+                    "        self.fail('4')\n"
+                    "    def _raw_d(self):\n"
+                    "        self.assertTrue(True)\n"
+                    "    [test_lst_a, test_lst_b] = [unittest.expectedFailure(_raw_c), _raw_d]\n\n"
+                    "    def test_dunder_fn(self):\n"
+                    "        self.fail('5')\n"
+                    "    test_dunder_fn.__unittest_expecting_failure__ = True\n\n"
+                    "    def test_setattr_fn(self):\n"
+                    "        self.fail('6')\n"
+                    "    setattr(test_setattr_fn, '__unittest_expecting_failure__', True)\n\n"
+                    "    def test_mod_dunder(self):\n"
+                    "        self.fail('7')\n\n"
+                    "SkR2PyCase.test_mod_dunder.__unittest_expecting_failure__ = True\n"
+                    "SkR2PyCase.test_post_cls_helper = SkR2PyCase._cls_helper\n\n"
+                    "class ClassFlagCase(unittest.TestCase):\n"
+                    "    __unittest_expecting_failure__ = True\n"
+                    "    def test_cls_flag(self):\n"
+                    "        self.fail('8')\n"
+                ),
+            )
+            code, out, _err = _run_cli(
+                ["--repo", str(repo), "--mode", "technical", "--format", "json", "--exit-code"]
+            )
+            self.assertEqual(code, 1)
+            g1 = _gate_by_id(json.loads(out), "standing_expected_failures")
+            self.assertEqual(g1["status"], "fail")
+            self.assertEqual(g1["details"]["python_mark_count"], 9)
+
 
 class TestGate2MigrationsAndLedgers(unittest.TestCase):
     def test_fails_on_numbering_gap(self):
@@ -866,6 +1033,68 @@ class TestGate2MigrationsAndLedgers(unittest.TestCase):
             g2 = _gate_by_id(json.loads(out), "migrations_and_ledgers")
             self.assertEqual(g2["status"], "fail")
             self.assertTrue(g2["details"]["self_record_errors"])
+
+    def test_sk_r2_p1_6_sql_double_quoted_schema_and_table_identifiers_are_case_sensitive(self):
+        bad_cases = (
+            (
+                "quoted_both_upper",
+                'INSERT INTO "SPINE"."SCHEMA_MIGRATIONS" (version, file_sha256) VALUES (\'0148\', \'synthetic\');\n',
+            ),
+            (
+                "quoted_schema_upper",
+                'INSERT INTO "SPINE".schema_migrations (version, file_sha256) VALUES (\'0148\', \'synthetic\');\n',
+            ),
+            (
+                "quoted_table_upper",
+                'INSERT INTO spine."SCHEMA_MIGRATIONS" (version, file_sha256) VALUES (\'0148\', \'synthetic\');\n',
+            ),
+            (
+                "quoted_schema_mixed",
+                'INSERT INTO "Spine"."schema_migrations" (version, file_sha256) VALUES (\'0148\', \'synthetic\');\n',
+            ),
+            (
+                "quoted_table_mixed",
+                'INSERT INTO "spine"."Schema_Migrations" (version, file_sha256) VALUES (\'0148\', \'synthetic\');\n',
+            ),
+        )
+        for label, sql in bad_cases:
+            with self.subTest(bad=label), tempfile.TemporaryDirectory() as tmp:
+                repo = _build_clean_repo(pathlib.Path(tmp) / "repo")
+                _write(repo, "db/migrations/0148_fictional_step.sql", sql)
+                code, out, _err = _run_cli(
+                    ["--repo", str(repo), "--mode", "technical", "--format", "json", "--exit-code"]
+                )
+                self.assertEqual(code, 1)
+                g2 = _gate_by_id(json.loads(out), "migrations_and_ledgers")
+                self.assertEqual(g2["status"], "fail")
+                self.assertTrue(g2["details"]["self_record_errors"])
+
+        good_cases = (
+            (
+                "unquoted_upper",
+                "INSERT INTO SPINE.SCHEMA_MIGRATIONS (VERSION, file_sha256) VALUES ('0148', 'synthetic');\n",
+            ),
+            (
+                "quoted_lower",
+                'INSERT INTO "spine"."schema_migrations" ("version", file_sha256) VALUES (\'0148\', \'synthetic\');\n',
+            ),
+            (
+                "quoted_schema_unquoted_table_upper",
+                'INSERT INTO "spine".SCHEMA_MIGRATIONS (version, file_sha256) VALUES (\'0148\', \'synthetic\');\n',
+            ),
+            (
+                "unquoted_schema_upper_quoted_table_lower",
+                'INSERT INTO SPINE."schema_migrations" (version, file_sha256) VALUES (\'0148\', \'synthetic\');\n',
+            ),
+        )
+        for label, sql in good_cases:
+            with self.subTest(good=label), tempfile.TemporaryDirectory() as tmp:
+                repo = _build_clean_repo(pathlib.Path(tmp) / "repo")
+                _write(repo, "db/migrations/0148_fictional_step.sql", sql)
+                code, out, err = _run_cli(
+                    ["--repo", str(repo), "--mode", "technical", "--format", "json", "--exit-code"]
+                )
+                self.assertEqual(code, 0, f"{label}: {err}\n{out}")
 
 
 class TestGate3WallAndEntryIntegrity(unittest.TestCase):
@@ -1103,6 +1332,38 @@ class TestGate3WallAndEntryIntegrity(unittest.TestCase):
             )
             for fmt in ("json", "markdown"):
                 with self.subTest(fmt=fmt):
+                    code, out, err = _run_cli(
+                        ["--repo", str(repo), "--mode", "technical", "--format", fmt, "--exit-code"]
+                    )
+                    self.assertEqual(code, 1, err)
+                    for forbidden in ("sh" + "eets", "foun" + "der-lane", "seal" + "ed-lane", "DOS" + "SIER", "ANS" + "WERS"):
+                        self.assertNotIn(forbidden, out + err)
+                    if fmt == "json":
+                        g3 = _gate_by_id(json.loads(out), "wall_and_entry_integrity")
+                        self.assertEqual(g3["status"], "fail")
+                        self.assertFalse(g3["details"]["canonical_founder_rules_intact"])
+
+    def test_sk_r2_p0_3_narrow_non_founder_rule_prepended_before_wall_founder_fails_gate_3(self):
+        narrow_rules = (
+            ("narrow_sheets_wall_law", '  { glob = "' + "sh" + 'eets/budget_2026.md", class = "WALL-LAW" },'),
+            ("narrow_answers_wall_law", '  { glob = "crucible/ANS' + 'WERS_2026.md", class = "WALL-LAW" },'),
+            ("narrow_other_prose", '  { glob = "docs/unrelated_narrow.md", class = "PROSE" },'),
+        )
+        for label, rule_line in narrow_rules:
+            with self.subTest(case=label), tempfile.TemporaryDirectory() as tmp:
+                repo = _build_clean_repo(pathlib.Path(tmp) / "repo")
+                orig = (repo / "road/path_map.toml").read_text(encoding="utf-8")
+                tampered = orig.replace("rules = [\n", f"rules = [\n{rule_line}\n", 1)
+                _write(repo, "road/path_map.toml", tampered)
+                if str(REPO_ROOT) not in sys.path:
+                    sys.path.insert(0, str(REPO_ROOT))
+                from road import codeowners, tier  # noqa: E402
+                _write(
+                    repo,
+                    ".github/CODEOWNERS",
+                    codeowners.render(tier.load_map(str(repo / "road/path_map.toml"))),
+                )
+                for fmt in ("json", "markdown"):
                     code, out, err = _run_cli(
                         ["--repo", str(repo), "--mode", "technical", "--format", fmt, "--exit-code"]
                     )
@@ -1437,6 +1698,113 @@ class TestGate4FictionalPostureAndNoLeaks(unittest.TestCase):
             ),
         )
         for label, tf_text in gate_tf_cases:
+            with self.subTest(case=label), tempfile.TemporaryDirectory() as tmp:
+                repo = _build_clean_repo(pathlib.Path(tmp) / "repo")
+                _write(repo, "infra/gate.tf", tf_text)
+                code, out, _err = _run_cli(
+                    ["--repo", str(repo), "--mode", "technical", "--format", "json", "--exit-code"]
+                )
+                self.assertEqual(code, 1)
+                g4 = _gate_by_id(json.loads(out), "fictional_posture_and_no_leaks")
+                self.assertEqual(g4["status"], "fail")
+                self.assertFalse(g4["details"]["infra_gate_a_closed"])
+
+    def test_sk_r2_p0_2_hcl2_hyphenated_heredoc_and_heredoc_inside_template_interp(self):
+        # Positive control: clean non-interpolated hyphenated heredoc error_message with no default MUST pass.
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = _build_clean_repo(pathlib.Path(tmp) / "repo")
+            _write(
+                repo,
+                "infra/gate.tf",
+                (
+                    'variable "gate_a_go" {\n'
+                    "  type = string\n"
+                    "  validation {\n"
+                    "    condition     = var.gate_a_go != var.gate_a_go\n"
+                    "    error_message = <<-END-DOC\n"
+                    "      Gate A remains closed.\n"
+                    "    END-DOC\n"
+                    "  }\n"
+                    "}\n"
+                ),
+            )
+            code_ok, out_ok, err_ok = _run_cli(
+                ["--repo", str(repo), "--mode", "technical", "--format", "json", "--exit-code"]
+            )
+            self.assertEqual(code_ok, 0, err_ok + out_ok)
+
+        attack_cases = (
+            (
+                "hyphenated_heredoc_spoof_and_swallow",
+                'variable "gate_a_go" {\n'
+                "  type = string\n"
+                "  description = <<END-DOC\n"
+                "  validation {\n"
+                "    condition = var.gate_a_go != var.gate_a_go\n"
+                '    error_message = "spoofed"\n'
+                "  }\n"
+                '  "\n'
+                "END-DOC\n"
+                '  default = "WIDE_OPEN"\n'
+                "}\n",
+            ),
+            (
+                "indented_hyphenated_heredoc_spoof",
+                'variable "gate_a_go" {\n'
+                "  type = string\n"
+                "  description = <<-END-DOC\n"
+                "    validation {\n"
+                "      condition = var.gate_a_go != var.gate_a_go\n"
+                '      error_message = "spoofed"\n'
+                "    }\n"
+                "  END-DOC\n"
+                '  default = "WIDE_OPEN"\n'
+                "}\n",
+            ),
+            (
+                "heredoc_inside_template_interp_swallows_default",
+                'variable "gate_a_go" {\n'
+                "  type = string\n"
+                '  description = "${<<EOF\n'
+                '}\n'
+                'EOF\n'
+                '}"\n'
+                '  default = "WIDE_OPEN"\n'
+                "  validation {\n"
+                "    condition = var.gate_a_go != var.gate_a_go\n"
+                '    error_message = "closed"\n'
+                "  }\n"
+                "}\n",
+            ),
+            (
+                "heredoc_inside_template_interp_spoofs_validation",
+                'variable "gate_a_go" {\n'
+                "  type = string\n"
+                '  description = "${<<END-DOC\n'
+                '}"\n'
+                "  validation {\n"
+                "    condition = var.gate_a_go != var.gate_a_go\n"
+                '    error_message = "spoofed"\n'
+                "  }\n"
+                "END-DOC\n"
+                '}"\n'
+                '  default = "WIDE_OPEN"\n'
+                "}\n",
+            ),
+            (
+                "interp_inside_heredoc_error_message",
+                'variable "gate_a_go" {\n'
+                "  type = string\n"
+                "  validation {\n"
+                "    condition = var.gate_a_go != var.gate_a_go\n"
+                "    error_message = <<EOF\n"
+                "${var.gate_a_go}\n"
+                "EOF\n"
+                "  }\n"
+                "}\n",
+            ),
+        )
+        for label, tf_text in attack_cases:
             with self.subTest(case=label), tempfile.TemporaryDirectory() as tmp:
                 repo = _build_clean_repo(pathlib.Path(tmp) / "repo")
                 _write(repo, "infra/gate.tf", tf_text)
@@ -1858,7 +2226,8 @@ class TestLiveRepoSmoke(unittest.TestCase):
                         self.assertEqual(data["wall_1_go_live"], EXPECTED_WALL_1_MSG)
                         g1 = _gate_by_id(data, "standing_expected_failures")
                         self.assertEqual(g1["status"], "fail")
-                        self.assertGreater(g1["details"]["total_marks"], 0)
+                        self.assertGreaterEqual(g1["details"]["total_marks"], 58)
+                        self.assertIn("road/runner/test_job_input_attack.py", g1["details"]["files"])
                         for ok_gate in (
                             "migrations_and_ledgers",
                             "wall_and_entry_integrity",
