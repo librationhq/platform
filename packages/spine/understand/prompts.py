@@ -680,6 +680,9 @@ def prompts_for(conn, card_id: str, step: str, card_so_far: dict, *,
     # eight model calls under a 30s per-round backstop; cache per card in
     # the builder if a campus ever makes it matter.
     reports = _reports(conn, card_id)
+    if not reports:
+        raise ValueError(
+            f"card {card_id!r} has no unshredded report content to understand")
     nodes: list[tuple[str, str]] = []
     if step in ("u3", "u8"):
         nodes = campus_list(conn, graph_release)
@@ -751,10 +754,21 @@ def _reports(conn, card_id: str) -> list[str]:
         # predicate.
         tenant = session_tenant(cur)
         cur.execute(
-            "SELECT received_at, source_channel, verification_tier, "
-            "content_text FROM spine.reports WHERE tenant_id = %s "
-            "AND card_id = %s ORDER BY received_at, report_id",
+            "SELECT r.received_at, r.source_channel, r.verification_tier, "
+            "r.content_text FROM spine.reports r "
+            "WHERE r.tenant_id = %s AND r.card_id = %s "
+            "  AND btrim(r.content_text) <> '' "
+            "  AND NOT EXISTS ("
+            "    SELECT 1 FROM spine.dek_registry d "
+            "    WHERE d.tenant_id = r.tenant_id "
+            "      AND d.card_id = r.card_id "
+            "      AND d.data_class = 'report_content' "
+            "      AND d.person_ref = COALESCE("
+            "          NULLIF(r.reporter_ref, ''), 'anonymous') "
+            "      AND d.shredded_at IS NOT NULL"
+            "  ) "
+            "ORDER BY r.received_at, r.report_id",
             (tenant, card_id))
         rows = cur.fetchall()
     return [render_report(received=r, channel=ch, verification=v, words=w)
-            for r, ch, v, w in rows]
+            for r, ch, v, w in rows if w and w.strip()]

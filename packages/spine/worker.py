@@ -494,6 +494,21 @@ def _pending_cards(conn, *, tenant_id: str, limit: int) -> list[tuple]:
             # to a human) and TIMED by the waiting clock.
             "WHERE c.tenant_id = %s AND c.base IN ('received', "
             "'understanding') "
+            # #2371: exclude erased/blanked reports so a member who
+            # exercised erasure before Organ 1 runs does not burn metered
+            # LLM calls on blank input or seal empty-input classifications.
+            # Matches envelope._CONTENT_OF_CLASS's sentinel law for both
+            # named reporters and NULL/empty/literal 'anonymous'.
+            "  AND btrim(r.content_text) <> '' "
+            "  AND NOT EXISTS ("
+            "    SELECT 1 FROM spine.dek_registry d "
+            "    WHERE d.tenant_id = r.tenant_id "
+            "      AND d.card_id = r.card_id "
+            "      AND d.data_class = 'report_content' "
+            "      AND d.person_ref = COALESCE("
+            "          NULLIF(r.reporter_ref, ''), 'anonymous') "
+            "      AND d.shredded_at IS NOT NULL"
+            "  ) "
             "GROUP BY c.card_id, c.created_at "
             "ORDER BY c.created_at, c.card_id LIMIT %s",
             (tenant_id, limit))

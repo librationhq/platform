@@ -1,0 +1,336 @@
+"""Issue #2371 live PostgreSQL 18 witness under spine_app + FORCE RLS.
+
+Drives real `store/envelope.py::shred_envelope` on `data_class='report_content'`
+BEFORE Organ 1 (Understanding) runs, then exercises:
+  1. `worker._pending_cards`
+  2. `understand/prompts._reports` & `understand/prompts.prompts_for`
+  3. `understand/runs._slice_already_shredded` & `understand/runs.record_step`
+  4. `worker._understand` with a tripwire provider call (0 metered LLM calls)
+
+Every runtime assertion runs as `spine_app` (non-superuser, `rolbypassrls=false`,
+subject to `FORCE ROW LEVEL SECURITY`) with explicit fixed clocks and fictional
+data only (`@example.edu`).
+"""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+import json
+import pathlib
+import sys
+import unittest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+import psycopg  # noqa: E402
+from psycopg.conninfo import make_conninfo  # noqa: E402
+
+from packages.spine import worker  # noqa: E402
+from packages.spine.intake.intake import intake_report  # noqa: E402
+from packages.spine.store.envelope import ensure_envelope, shred_envelope  # noqa: E402
+from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.understand import contracts as C  # noqa: E402
+from packages.spine.understand import prompts as P  # noqa: E402
+from packages.spine.understand.pipeline import ProviderHealth  # noqa: E402
+from packages.spine.understand.runs import (  # noqa: E402
+    _slice_already_shredded,
+    record_step,
+    report_ref,
+)
+
+T1 = db_util.TENANT
+FIXED_NOW = datetime(2026, 9, 15, 15, 0, tzinfo=timezone.utc)
+PERSON_A = "member-2371-pg-a@example.edu"
+PERSON_B = "member-2371-pg-b@example.edu"
+
+
+class ShreddedReportsUnderstandLivePg(unittest.TestCase):
+    """Live PG18 + spine_app + FORCE RLS witness for issue #2371."""
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        cls.addClassCleanup(db_util.stop_db)
+        cls.conn = psycopg.connect(
+            make_conninfo(db_util.DSN, options="-c role=spine_app"),
+            autocommit=True,
+        )
+        cls.addClassCleanup(cls.conn.close)
+        with cls.conn.cursor() as cur:
+            cur.execute(
+                "SELECT current_user, r.rolsuper, r.rolbypassrls "
+                "FROM pg_roles r WHERE r.rolname = current_user"
+            )
+            who = cur.fetchone()
+            assert who == ("spine_app", False, False), f"expected spine_app, got {who}"
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+
+    def setUp(self):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+
+    def _q(self, sql: str, *params):
+        with self.conn.cursor() as cur:
+            cur.execute(sql, params)
+            return cur.fetchall() if cur.description else []
+
+    def _intake_and_dek(
+        self, *, reporter_ref: str | None, content_text: str
+    ) -> tuple[str, str, str]:
+        out = intake_report(
+            self.conn,
+            tenant_id=T1,
+            source_channel="member_web",
+            verification_tier="authenticated_member" if reporter_ref else "unverified",
+            content_text=content_text,
+            reporter_ref=reporter_ref,
+            provenance={
+                "source": "member_web",
+                "chain": "direct",
+                "time": FIXED_NOW.isoformat(),
+            },
+            intake_priority="normal",
+            arrived_at=FIXED_NOW,
+        )
+        card_id = str(out["card_id"])
+        rep_id = str(out["report_id"])
+        dek_id = str(
+            self._q(
+                "SELECT dek_id FROM spine.dek_registry "
+                "WHERE tenant_id = %s AND card_id = %s::uuid "
+                "AND person_ref = %s AND data_class = 'report_content'",
+                T1,
+                card_id,
+                reporter_ref or "anonymous",
+            )[0][0]
+        )
+        return card_id, rep_id, dek_id
+
+    def _attach_report(
+        self, *, card_id: str, reporter_ref: str | None, content_text: str
+    ) -> tuple[str, str]:
+        with self.conn.transaction():
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO spine.reports (tenant_id, card_id, "
+                    "source_channel, reporter_ref, verification_tier, "
+                    "content_text, provenance, intake_priority) VALUES "
+                    "(%s, %s::uuid, 'member_web', %s, %s, %s, %s, 'normal') "
+                    "RETURNING report_id",
+                    (
+                        T1,
+                        card_id,
+                        reporter_ref,
+                        "authenticated_member" if reporter_ref else "unverified",
+                        content_text,
+                        json.dumps(
+                            {
+                                "source": "member_web",
+                                "chain": "direct",
+                                "time": FIXED_NOW.isoformat(),
+                            }
+                        ),
+                    ),
+                )
+                rep_id = str(cur.fetchone()[0])
+            dek_id, _salt = ensure_envelope(
+                self.conn,
+                tenant_id=T1,
+                person_ref=reporter_ref or "anonymous",
+                data_class="report_content",
+                card_id=card_id,
+            )
+        return rep_id, dek_id
+
+    def test_pre_understand_shred_blocks_pending_prompts_llm_and_ai_prose_dek(self):
+        # 1. Named reporter submits report, then exercises erasure BEFORE Organ 1.
+        named_card, named_rep, named_dek = self._intake_and_dek(
+            reporter_ref=PERSON_A,
+            content_text="Broken latch on the south entrance door.",
+        )
+        # 2. Anonymous (NULL reporter_ref) submits report, then exercises erasure.
+        anon_card, anon_rep, anon_dek = self._intake_and_dek(
+            reporter_ref=None,
+            content_text="Water pooling near the north stairwell.",
+        )
+        # 3. Unshredded control card must stay selectable and understandable.
+        live_card, live_rep, _live_dek = self._intake_and_dek(
+            reporter_ref=PERSON_B,
+            content_text="West hallway overhead light is out.",
+        )
+
+        shred_envelope(self.conn, tenant_id=T1, dek_id=named_dek)
+        shred_envelope(self.conn, tenant_id=T1, dek_id=anon_dek)
+
+        # Precondition: both reports were blanked and report_content DEKs stamped.
+        for erased_card in (named_card, anon_card):
+            self.assertEqual(
+                self._q(
+                    "SELECT content_text FROM spine.reports "
+                    "WHERE tenant_id = %s AND card_id = %s::uuid",
+                    T1,
+                    erased_card,
+                ),
+                [("",)],
+            )
+            self.assertIsNotNone(
+                self._q(
+                    "SELECT shredded_at FROM spine.dek_registry "
+                    "WHERE tenant_id = %s AND card_id = %s::uuid "
+                    "AND data_class = 'report_content'",
+                    T1,
+                    erased_card,
+                )[0][0]
+            )
+
+        # Seam 1: worker._pending_cards excludes both erased cards, keeps live card.
+        pending = dict(worker._pending_cards(self.conn, tenant_id=T1, limit=1000))
+        self.assertNotIn(named_card, pending, "shredded named card still selected")
+        self.assertNotIn(anon_card, pending, "shredded anonymous card still selected")
+        self.assertEqual(pending.get(live_card), [report_ref(live_rep)])
+
+        # Seam 2: prompts._reports returns [] and prompts_for refuses to build.
+        for erased_card in (named_card, anon_card):
+            self.assertEqual(P._reports(self.conn, erased_card), [])
+            with self.assertRaises(ValueError):
+                P.prompts_for(
+                    self.conn,
+                    erased_card,
+                    "u1",
+                    {},
+                    taxonomy_release="issue-taxonomy/v0",
+                    graph_release=None,
+                )
+
+        # Seam 3: _slice_already_shredded is True for both named & anonymous,
+        # and record_step mints ZERO new ai_prose DEKs or spine.ai_prose rows.
+        self.assertTrue(_slice_already_shredded(self.conn, T1, PERSON_A, named_card))
+        self.assertTrue(_slice_already_shredded(self.conn, T1, "anonymous", anon_card))
+        self.assertTrue(_slice_already_shredded(self.conn, T1, None, anon_card))
+        self.assertFalse(_slice_already_shredded(self.conn, T1, PERSON_B, live_card))
+
+        claim = C.U1Relevance(
+            rationale="model paraphrase that must be withheld after erasure",
+            confidence=0.88,
+            campus_relevant=True,
+            emergency_like=False,
+            person_implicating=False,
+        )
+        for cid, rid in ((named_card, named_rep), (anon_card, anon_rep)):
+            run_id, _ = record_step(
+                self.conn,
+                tenant_id=T1,
+                card_id=cid,
+                step="u1",
+                model_id="m-fictional",
+                model_version="v1",
+                prompt="prompt-shredded",
+                input_refs=[report_ref(rid)],
+                source_refs=[report_ref(rid)],
+                response=claim,
+            )
+            ai_prose_deks = self._q(
+                "SELECT count(*) FROM spine.dek_registry "
+                "WHERE tenant_id = %s AND card_id = %s::uuid "
+                "AND data_class = 'ai_prose'",
+                T1,
+                cid,
+            )[0][0]
+            self.assertEqual(
+                ai_prose_deks,
+                0,
+                "record_step minted a fresh unshredded ai_prose DEK after "
+                "report_content erasure",
+            )
+            prose_rows = self._q(
+                "SELECT count(*) FROM spine.ai_prose "
+                "WHERE tenant_id = %s AND run_id = %s::uuid",
+                T1,
+                run_id,
+            )[0][0]
+            self.assertEqual(prose_rows, 0)
+            out = self._q(
+                "SELECT output FROM spine.ai_runs "
+                "WHERE tenant_id = %s AND run_id = %s::uuid",
+                T1,
+                run_id,
+            )[0][0]
+            self.assertNotIn("_prose_commitment", out)
+            self.assertIn("rationale", out.get("_prose_withheld", []))
+
+    def test_mixed_card_one_shredded_one_live_and_zero_llm_calls_on_erased_only(self):
+        # Mixed card: PERSON_A shredded, PERSON_B still live.
+        mixed_card, rep_a, dek_a = self._intake_and_dek(
+            reporter_ref=PERSON_A,
+            content_text="Member A private report words.",
+        )
+        rep_b, _dek_b = self._attach_report(
+            card_id=mixed_card,
+            reporter_ref=PERSON_B,
+            content_text="Member B report: Aspen elevator 3 stopped.",
+        )
+        shred_envelope(self.conn, tenant_id=T1, dek_id=dek_a)
+
+        pending = dict(worker._pending_cards(self.conn, tenant_id=T1, limit=1000))
+        self.assertEqual(
+            pending.get(mixed_card),
+            [report_ref(rep_b)],
+            "mixed card must only carry unshredded report_b in input_refs",
+        )
+
+        blocks = P._reports(self.conn, mixed_card)
+        self.assertEqual(len(blocks), 1)
+        self.assertIn("Aspen elevator 3 stopped.", blocks[0])
+        self.assertNotIn("Member A private report words.", blocks[0])
+        self.assertNotIn('"""\n  \n  """', blocks[0])
+
+        built = P.prompts_for(
+            self.conn,
+            mixed_card,
+            "u1",
+            {},
+            taxonomy_release="issue-taxonomy/v0",
+            graph_release=None,
+        )
+        self.assertIn("Aspen elevator 3 stopped.", built.user)
+        self.assertNotIn('"""\n  \n  """', built.user)
+
+        # Erased-only card: running worker._understand dispatches ZERO LLM calls
+        # for the erased card (isolate by closing all other received cards first).
+        erased_only_card, _er_rep, er_dek = self._intake_and_dek(
+            reporter_ref=PERSON_A,
+            content_text="Will be erased before worker beat.",
+        )
+        shred_envelope(self.conn, tenant_id=T1, dek_id=er_dek)
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.cards SET base = 'triaged' "
+                "WHERE tenant_id = %s AND card_id <> %s::uuid "
+                "AND base IN ('received', 'understanding')",
+                (T1, erased_only_card),
+            )
+
+        calls = []
+
+        def tripwire_call(step, prompt, on_progress):
+            calls.append((step, prompt))
+            raise AssertionError("metered LLM call dispatched for erased card")
+
+        mind = worker.Understanding(
+            call=tripwire_call,
+            prompts_for=P.prompts_for,
+            model_for=lambda step: ("m-fictional", "v1"),
+            taxonomy_release="issue-taxonomy/v0",
+            window_at=lambda dt: "business_hours",
+            health=ProviderHealth(),
+            provider=None,
+        )
+        summary = worker._understand(
+            self.conn, tenant_id=T1, understanding=mind, now=FIXED_NOW
+        )
+        self.assertEqual(calls, [], "erased card triggered a metered LLM call")
+        self.assertEqual(summary["understood"], 0)
+        self.assertEqual(summary["failures"], [])
+
+
+if __name__ == "__main__":
+    unittest.main()

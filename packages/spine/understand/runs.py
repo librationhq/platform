@@ -488,11 +488,12 @@ def parse_response(step: str, response: Any,
     return claim
 
 
-def _slice_already_shredded(conn, tenant_id: str, person_ref: str,
+def _slice_already_shredded(conn, tenant_id: str, person_ref: str | None,
                             card_id: str) -> bool:
-    """Has this person's `ai_prose` envelope on this card ALREADY been
-    erased? Then there is no shreddable home left and `record_step`
-    withholds, exactly as it does for an ancestry it cannot resolve.
+    """Has this person's `ai_prose` or `report_content` envelope on this card
+    ALREADY been erased? Then there is no shreddable home left and
+    `record_step` withholds, exactly as it does for an ancestry it cannot
+    resolve.
 
     **A DOOR PROVED THE ALTERNATIVE LIVE, AND IT IS NOT A CRASH THIS
     LANDING MAY LEAVE BEHIND.** `ensure_envelope` looks a slice up with
@@ -510,8 +511,7 @@ def _slice_already_shredded(conn, tenant_id: str, person_ref: str,
     — FOREVER, because the shredded row never goes away. It fails closed
     (`pipeline.py`'s `except BaseException` lands the card for a human
     and re-raises), but it fails closed PERMANENTLY, on a path with no
-    human in it: `worker.py::_pending_cards` carries no shredded-card
-    exclusion.
+    human in it.
 
     **WHY THE CURE IS HERE AND NOT IN THE CONSTRAINT OR IN
     `ensure_envelope`.** Widening that lookup, or making the constraint
@@ -522,30 +522,24 @@ def _slice_already_shredded(conn, tenant_id: str, person_ref: str,
     right on the merits where it bites: a new paraphrase is not re-stored
     under a dead envelope whose salt no longer exists.
 
-    **ITS SCOPE IS THE `ai_prose` CLASS ON THIS CARD, AND A THIRD DOOR
-    MEASURED THE GAP THAT LEAVES.** An erasure landing BEFORE the first
-    U-step marks no `ai_prose` envelope shredded, because none exists
-    yet — the slice at shred time is `report_content` alone — so a later
-    U-step mints a fresh one and stores. That prose stays ERASABLE:
-    `shred_envelope`'s slice query carries no `shredded_at` filter, so a
-    re-shred of her report envelope reaches it. It is not the P0's
-    shape, which is a paraphrase surviving the act that erased its
-    source. Closing it means keying on ANY shredded envelope in the
-    (person x card) slice — a behaviour change to the withholding rule,
-    and the founder's to weigh rather than a maker's, for the same
-    reason the paragraph above gives.
-
-    `fetchone`, not `fetchall` — this looks ONE thing up and is not a
-    set-computing reader; the tenant predicate is its own belt and
-    `_prose_slice`'s guard has already refused a session that cannot see
-    this campus, in this same transaction.
+    **SCOPE (#2371): BOTH `ai_prose` AND `report_content` ON THIS SLICE.**
+    An erasure landing BEFORE the first U-step marks `report_content`
+    shredded while no `ai_prose` envelope exists yet; checking only
+    `ai_prose` allowed a later `record_step` to mint a brand-new
+    unshredded `ai_prose` DEK after the member's erasure had already
+    completed. Checking `data_class IN ('ai_prose', 'report_content')`
+    scoped by `(tenant_id, person_ref, card_id)` closes that gap while
+    keeping another person's slice on the same card untouched.
     """
+    person = person_ref or "anonymous"
     with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
         cur.execute(
             "SELECT 1 FROM spine.dek_registry WHERE tenant_id = %s "
-            "AND person_ref = %s AND data_class = 'ai_prose' "
+            "AND person_ref = %s "
+            "AND data_class IN ('ai_prose', 'report_content') "
             "AND card_id = %s AND shredded_at IS NOT NULL",
-            (tenant_id, person_ref, card_id))
+            (tenant_id, person, card_id))
         return cur.fetchone() is not None
 
 
