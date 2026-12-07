@@ -503,13 +503,15 @@ class JourneyBExpiryReachHolderWitness(unittest.TestCase):
         dispatch across six mixed recipient fates:
           (a) pre-expiry carrier DLR (`gateway_accepted`) -> confirmed reach,
               ZERO follow-up task;
-          (b) provider accept only (`dispatched`) -> attempted send, NOT reach;
+          (b) provider accept only (`dispatched`) -> attempted send, NOT reach,
+              with a cascading email held behind SMS and withdrawn at expiry;
           (c) provider refusal (`failed`) -> did not go;
           (d) transport drop (`outcome_ambiguous`) -> attempted/unknown;
           (e) in-flight at expiry + late provider accept + late carrier DLR
               after expiry -> preserves `dispatch_expired` and stays owed;
-          (f) declared high-need resident with no phone + queued email
-              withdrawn at expiry -> high-need follow-up paged immediately.
+          (f) declared high-need resident with no phone + email (dispatched
+              first under Ruling 202, still unconfirmed reach at expiry) ->
+              high-need follow-up paged immediately.
 
         Verifies attempt-vs-reach honesty on `/notices` and `/n/{token}`,
         consistent `held_by` naming and departure handoff (`ONCALL_1` ->
@@ -528,7 +530,8 @@ class JourneyBExpiryReachHolderWitness(unittest.TestCase):
         high_need = f"{tag}-f-highneed"
 
         self._member(node, reached, sms=PHONE_REACHED)
-        self._member(node, dispatched, sms=PHONE_DISPATCHED)
+        self._member(node, dispatched, sms=PHONE_DISPATCHED,
+                     email=f"{dispatched}@example.edu")
         self._member(node, refused, sms=PHONE_REFUSED)
         self._member(node, ambiguous, sms=PHONE_AMBIGUOUS)
         self._member(node, flying, sms=PHONE_FLYING)
@@ -536,7 +539,8 @@ class JourneyBExpiryReachHolderWitness(unittest.TestCase):
                      declared=True)
 
         card = self._card()
-        notice = self._approved_notice(node, card, owner=DUTY, urgency="urgent")
+        notice = self._approved_notice(node, card, owner=DUTY,
+                                       urgency="elevated")
 
         # Beat 1: notice expires mid-flight during `flying`; high-need task
         # opens and is paged immediately, with page delivery try 1 ambiguous.

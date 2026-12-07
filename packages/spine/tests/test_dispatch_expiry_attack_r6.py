@@ -329,20 +329,21 @@ class DispatchExpiryAttackR6(unittest.TestCase):
     # ── C · a suppression beside a row still queued at the end ────────────
     def test_C_a_suppression_beside_a_row_still_queued_at_the_end_is_tasked_once_and_paged_once(
             self):
-        """Zed's text is in the provider's hands when the clock ends the
-        dispatch; Opal (her email opted out) and Hugh (high-need, no email
-        on file) sort after Zed, so each one's text is still queued. Before
-        the end (a second worker's whole beat inside Zed's call) neither is
-        tasked and nobody is paged: a queued text is live and a surviving
-        suppression is not her moment. At the end each is tasked once,
-        `dispatch_expired`; Hugh is paged once; a later beat adds nothing;
-        both queued texts were withdrawn, never sent."""
+        """Zed (high-need, sorting ahead of Hugh under Ruling 202) has his text
+        in the provider's hands when the clock ends the dispatch; Opal (her
+        email opted out) and Hugh (high-need, no email on file) sort after Zed,
+        so each one's text is still queued. Before the end (a second worker's
+        whole beat inside Zed's call) neither is tasked and nobody is paged: a
+        queued text is live and a surviving suppression is not her moment. At
+        the end each is tasked once, `dispatch_expired`; Zed and Hugh are each
+        paged once; a later beat adds nothing; both queued texts were
+        withdrawn, never sent."""
         self._oncall()
         tag = wf._letters()
         zed, opal, hugh = (f"wf-m-zed-{tag}", f"wf-q-opal-{tag}",
                            f"wf-r-hugh-{tag}")
         notice, phone = self._drafted("elevated", {
-            zed: {"email": False}, opal: {},
+            zed: {"email": False, "high_need": True}, opal: {},
             hugh: {"email": False, "high_need": True}})
         self._opted_out(opal, "email", f"{opal}@example.edu")
         self._approve(notice)
@@ -373,7 +374,7 @@ class DispatchExpiryAttackR6(unittest.TestCase):
         self.assertEqual({m: tasks.get(m) for m in (opal, hugh)},
                          {opal: [(REASON, False, True)],
                           hugh: [(REASON, True, True)]})
-        self.assertEqual(self._pages_for(notice), [hugh])
+        self.assertEqual(self._pages_for(notice), [zed, hugh])
         rows = self._rows(notice)
         for who in (opal, hugh):
             self.assertEqual(rows[(who, "sms")][0], "endpoint_suppressed")
