@@ -24,7 +24,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine.console.notice_read import read_notices  # noqa: E402
-from packages.spine.notify.draft import assess_and_draft  # noqa: E402
+from packages.spine.notify.draft import _assess, assess_and_draft  # noqa: E402
+from packages.spine.notify.send import NO_SIGNED_WORDS  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 
 T1 = "00000000-0000-4000-8000-000000002369"
@@ -330,6 +331,159 @@ class NoticeRead2369ApprovablePgTest(unittest.TestCase):
             json={"reason": "should refuse unwordable draft"},
         )
         self.assertEqual(approved.status_code, 409, approved.text)
+
+    def test_zero_recipient_snapshot_is_unapprovable_and_409(self):
+        for st in ("draft", "pending_approval"):
+            with self.subTest(state=st):
+                space = f"space-2369-zero-{st}"
+                with self.conn.cursor() as cur:
+                    cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+                    cur.execute(
+                        "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                        "ontology_release, node_id, node_type, label, "
+                        "epistemic_class, provenance) VALUES (%s,%s,%s,%s,"
+                        "'space','Cadwell Annex','asserted_fact',"
+                        "'{\"source_document\":\"plan.pdf\"}') ON CONFLICT DO NOTHING",
+                        (T1, RELEASE, self.ontology, space),
+                    )
+                    cur.execute(
+                        "INSERT INTO spine.cards (tenant_id, base, protect) "
+                        "VALUES (%s,'active','impact_estimated') RETURNING card_id",
+                        (T1,),
+                    )
+                    card_id = str(cur.fetchone()[0])
+                    cur.execute(
+                        "INSERT INTO spine.memberships (tenant_id, member_ref, "
+                        "entity_ref, relation, valid_from, source, as_of, "
+                        "mirrored_at) VALUES (%s,%s,%s,'residence',%s,"
+                        "'sis.housing',%s,%s) RETURNING membership_id",
+                        (T1, f"m2369-zero-{card_id[:8]}", space,
+                         NOW - timedelta(days=30), NOW - timedelta(hours=1), NOW),
+                    )
+                    mid = cur.fetchone()[0]
+                drafted = assess_and_draft(
+                    self.conn, tenant_id=T1, card_id=card_id,
+                    entities=[space], owner_ref="ops-lead", now=NOW,
+                )
+                notice_id = drafted["notice_id"]
+                with self.conn.cursor() as cur:
+                    cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+                    if st != "draft":
+                        cur.execute(
+                            "UPDATE spine.notices SET state = %s "
+                            "WHERE tenant_id = %s AND notice_id = %s",
+                            (st, T1, notice_id),
+                        )
+                    cur.execute(
+                        "UPDATE spine.memberships SET superseded_at = %s "
+                        "WHERE tenant_id = %s AND membership_id = %s",
+                        (NOW, T1, mid),
+                    )
+                empty = _assess(
+                    self.conn, tenant_id=T1, card_id=card_id,
+                    entities=[space], now=NOW,
+                )
+                self.assertEqual(empty["recipient_count"], 0)
+
+                app_conn = self._app_conn(T1)
+                n = read_notices(app_conn, tenant_id=T1, card_id=card_id).notices[0]
+                self.assertEqual(n.recipient_count, 0)
+                self.assertIsNotNone(n.words.body)
+                self.assertFalse(n.approvable)
+                self.assertEqual(n.unapprovable_reason, "no_recipients")
+
+                wire = self.client.get(f"/api/console/cards/{card_id}/notices")
+                self.assertEqual(wire.status_code, 200, wire.text)
+                wn = wire.json()["notices"][0]
+                self.assertEqual(wn["recipient_count"], 0)
+                self.assertIs(wn["approvable"], False)
+                self.assertEqual(wn["unapprovable_reason"], "no_recipients")
+
+                approved = self.client.post(
+                    f"/api/console/notices/{notice_id}/approve",
+                    json={"reason": "should refuse zero-recipient snapshot"},
+                )
+                self.assertEqual(approved.status_code, 409, approved.text)
+
+                rej = self.client.post(
+                    f"/api/console/notices/{notice_id}/reject",
+                    json={"reason": "audience emptied to zero"},
+                )
+                self.assertEqual(rej.status_code, 200, rej.text)
+
+    def test_legacy_approval_id_draft_without_rendered_body_matches_approve_parity(self):
+        for st in ("draft", "pending_approval"):
+            with self.subTest(state=st, renderable=True):
+                card_id, notice_id = self._draft_card(notice_state=st)
+                with self.conn.cursor() as cur:
+                    cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+                    cur.execute(
+                        "INSERT INTO spine.approvals (tenant_id, card_id, "
+                        "approver_ref, reason, rendering_hash, artifact) VALUES "
+                        "(%s,%s,%s,%s,%s,%s) RETURNING approval_id",
+                        (T1, card_id, APPROVER, "pre-piece-2 legacy seal",
+                         b"\x00" * 32, '{"recipient_count": 3}'),
+                    )
+                    legacy_id = cur.fetchone()[0]
+                    cur.execute(
+                        "UPDATE spine.notices SET approval_id = %s "
+                        "WHERE tenant_id = %s AND notice_id = %s",
+                        (legacy_id, T1, notice_id),
+                    )
+                app_conn = self._app_conn(T1)
+                n = read_notices(app_conn, tenant_id=T1, card_id=card_id).notices[0]
+                # D-086 piece 3 invariant stays intact on `words`.
+                self.assertEqual(n.words.source, "signed_artifact")
+                self.assertIsNone(n.words.body)
+                self.assertEqual(n.words.refusal, f"notice {notice_id!r}{NO_SIGNED_WORDS}")
+                # Parity: record_approval renders from notice_columns and succeeds 200.
+                self.assertTrue(n.approvable)
+                self.assertIsNone(n.unapprovable_reason)
+
+                wire = self.client.get(f"/api/console/cards/{card_id}/notices")
+                self.assertEqual(wire.status_code, 200, wire.text)
+                wn = wire.json()["notices"][0]
+                self.assertIs(wn["approvable"], True)
+                self.assertIsNone(wn["unapprovable_reason"])
+
+                ok = self.client.post(
+                    f"/api/console/notices/{notice_id}/approve",
+                    json={"reason": "re-signing legacy approval_id draft"},
+                )
+                self.assertEqual(ok.status_code, 200, ok.text)
+
+            with self.subTest(state=st, renderable=False):
+                # Converse: prior approval_id WITH rendered_body, yet notice columns unrenderable.
+                card_id, notice_id = self._draft_card(notice_state=st)
+                with self.conn.cursor() as cur:
+                    cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+                    cur.execute(
+                        "INSERT INTO spine.approvals (tenant_id, card_id, "
+                        "approver_ref, reason, rendering_hash, artifact) VALUES "
+                        "(%s,%s,%s,%s,%s,%s) RETURNING approval_id",
+                        (T1, card_id, APPROVER, "prior seal with body",
+                         b"\x00" * 32,
+                         '{"recipient_count": 3, "rendered_body": "Prior signed body."}'),
+                    )
+                    prior_id = cur.fetchone()[0]
+                    cur.execute(
+                        "UPDATE spine.notices SET approval_id = %s, "
+                        "template_release = 'notice-templates/v0' "
+                        "WHERE tenant_id = %s AND notice_id = %s",
+                        (prior_id, T1, notice_id),
+                    )
+                app_conn = self._app_conn(T1)
+                n = read_notices(app_conn, tenant_id=T1, card_id=card_id).notices[0]
+                self.assertEqual(n.words.source, "signed_artifact")
+                self.assertEqual(n.words.body, "Prior signed body.")
+                self.assertFalse(n.approvable)
+                self.assertEqual(n.unapprovable_reason, "unwordable")
+
+                approved = self.client.post(
+                    f"/api/console/notices/{notice_id}/approve",
+                    json={"reason": "should refuse unrenderable columns despite prior artifact"},
+                )
+                self.assertEqual(approved.status_code, 409, approved.text)
 
     def test_rls_and_tenant_guard_under_spine_app(self):
         foreign_card, _ = self._draft_card(tenant=T2)

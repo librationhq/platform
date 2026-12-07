@@ -102,8 +102,8 @@ export type CardNotice = {
   confession: Confession | null
   words: NoticeWords
   /** Issue 2369: server-computed approvability matching
-   *  `compose.record_approval()`'s preconditions (`false` when the approve
-   *  route will unconditionally refuse 409). Optional for legacy fixtures. */
+   *  `POST /api/console/notices/{id}/approve`'s preconditions (`false` iff
+   *  the console approve route refuses 409). Optional for legacy fixtures. */
   approvable?: boolean
   unapprovable_reason?: string | null
 }

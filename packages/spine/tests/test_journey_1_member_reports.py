@@ -339,7 +339,7 @@ EVIDENCE_ROW = ["claim", "confidence", "created_at", "evidence_withheld",
                 "step"]
 NOTICE = ["approvable", "approval", "confession", "deliveries", "expiry",
           "harm_correction", "notice_id", "owner_ref", "recipient_count",
-          "state", "urgency", "words"]
+          "state", "unapprovable_reason", "urgency", "words"]
 
 
 class _PageTexts(HTMLParser):

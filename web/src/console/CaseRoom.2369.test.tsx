@@ -91,7 +91,7 @@ describe('Issue 2369 — SignPanel never arms over the 5 guaranteed-409 states',
 
   for (const state of ['draft', 'pending_approval'] as const) {
     it.each(UNAPPROVABLE_STATES)(
-      'does NOT arm Hold-to-Sign on %s (%s) while keeping RefusePanel accessible',
+      `does NOT arm Hold-to-Sign on %s (${state}) while keeping RefusePanel accessible`,
       async (_label, over) => {
         const { container } = await mountCase(baseDraft({ state, ...over }))
 
@@ -135,14 +135,16 @@ describe('Issue 2369 — SignPanel never arms over the 5 guaranteed-409 states',
   })
 
   it('never arms "0 phones will ring" when recipient_count is 0', async () => {
-    const { container } = await mountCase(baseDraft({
-      recipient_count: 0,
-      approvable: undefined,
-      unapprovable_reason: undefined,
-    }))
-    expect(container.querySelector('.theact:not(.refuseact) .signhold')).toBeNull()
-    expect(container.textContent).not.toContain('0 phones will ring')
-    expect(container.querySelector('.refuseact .signhold')).toBeTruthy()
+    for (const over of [
+      { recipient_count: 0, approvable: false, unapprovable_reason: 'no_recipients' },
+      { recipient_count: 0, approvable: undefined, unapprovable_reason: undefined },
+    ]) {
+      const { container, unmount } = await mountCase(baseDraft(over))
+      expect(container.querySelector('.theact:not(.refuseact)')).toBeNull()
+      expect(container.textContent).not.toContain('0 phones will ring')
+      expect(container.querySelector('.refuseact .signhold')).toBeTruthy()
+      unmount()
+    }
   })
 
   it('arms SignPanel normally on an approvable ordinary draft and pending_approval', async () => {
