@@ -582,12 +582,14 @@ def fold_staging(conn, *, tenant_id: str) -> dict:
                         cur.execute(
                             "INSERT INTO spine.events (event_id, tenant_id, seq, "
                             "card_id, literal, actor_type, actor_ref, "
-                            "payload, canonical_bytes, prev_hash, row_hash) "
+                            "payload, canonical_bytes, prev_hash, row_hash, "
+                            "staging_id) "
                             "VALUES (COALESCE(%s, gen_random_uuid()), "
-                            "%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                            "%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
                             (event_id, tenant_id, seq, card_id, literal,
                              actor["type"], actor["ref"], json.dumps(sealed),
-                             canonical, prev if prev else None, row_hash))
+                             canonical, prev if prev else None, row_hash,
+                             staging_id))
                         cur.execute(
                             "UPDATE spine.event_staging SET folded = true "
                             "WHERE tenant_id = %s AND staging_id = %s",

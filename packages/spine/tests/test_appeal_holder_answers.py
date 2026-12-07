@@ -307,6 +307,18 @@ class _Campus(unittest.TestCase):
             conn.commit()
         return conn
 
+    def _app_connection(self, tenant=T1):
+        """A connection as the unprivileged application role (`spine_app`),
+        scoped to `tenant` on this class's database."""
+        self._q("ALTER ROLE spine_app LOGIN PASSWORD 'unsettled-seat-test'")
+        self.addCleanup(self._q, "ALTER ROLE spine_app NOLOGIN PASSWORD NULL")
+        app_dsn = (f"postgresql://spine_app:unsettled-seat-test@127.0.0.1:"
+                   f"{db_util.PORT}/postgres")
+        conn = psycopg.connect(app_dsn, autocommit=True)
+        self.addCleanup(conn.close)
+        conn.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant,))
+        return conn
+
     def _fold(self, tenant=T1):
         from packages.spine.store.fold import fold_staging
         with psycopg.connect(db_util.DSN, autocommit=True) as conn:
@@ -1607,7 +1619,6 @@ class Races(_Campus):
         self.assertEqual(self._row(aid)[:2], ("routed", OKAFOR))
         self._refused(self._take(OPS, aid), 403, "contested", OKAFOR, False)
 
-    @unittest.expectedFailure
     def test_L6_a_clock_answer_dated_ahead_whose_moment_has_passed_frees_its_seat(self):  # noqa: E501
         """THE RESIDUAL of round three's D2 for the acts recorded on a row
         alone, stated as a test. A row-only act carries only its moment, and
@@ -1618,8 +1629,6 @@ class Races(_Campus):
         her contest). Neither its moment nor anything else in the record
         says it came first, so ops-lead is not read as contested and takes
         her contest over.
-        EXPECTED_FAILURE: #813, a seat's act recorded on a row alone (the clock answered on her card) is read as before her contest when it was, whatever moment a clock that ran ahead gave it
-        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
         """
         from packages.spine import escalation
         self._on_call(OPS)
@@ -1864,7 +1873,6 @@ class Orders(_Campus):
             campus, card, campus, aid, tenant=campus)
         self.assertEqual(chain_before, before, "the chain's order")
 
-    @unittest.expectedFailure
     def test_O2_an_act_dated_before_her_contest_sealed_after_a_fold_that_sealed_her_contest(self):  # noqa: E501
         """THE ORDER OUTSIDE THE TABLE, stated as a test. The fold seals
         each batch in `created_at, staging_seq`, the reading's order; but it
@@ -1878,9 +1886,6 @@ class Orders(_Campus):
         a stranger reads puts the act after her contest. The chain keeps no
         link to the staged row (0131 names `events.staging_id` as a later
         unit), so the reading cannot follow the chain without a migration.
-        EXPECTED_FAILURE: #813, the order the reading counts and the chain's sealed order agree for an act dated before her contest that commits after a fold has sealed her contest's opening
-        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
-        EXPECTED_FAILURE_PATH: packages/spine/store/fold.py
         """
         self.addCleanup(os.environ.__setitem__, "SPINE_TENANT_ID", T1)
         os.environ["SPINE_TENANT_ID"] = SOLO
@@ -2167,6 +2172,367 @@ class Stranger(_Campus):
             ("appeal.answered", "human", OKAFOR,
              {"to": None, "from": None, "reason": REASON,
               "outcome": "should_have_been"})])
+
+
+class UnsettledBarred(_Campus):
+    """Issue #813 & Founder Sitting 3 (S3-B2-3 on #1277, 3 December 2026):
+    an unsettled seat is barred even on a 1-seat campus, and a staged or
+    row-only act's ordering stays bound to the sealed chain and to its
+    write-time clock and sequence once the database clock passes it."""
+
+    def _solo(self):
+        os.environ["SPINE_TENANT_ID"] = SOLO
+        self.addCleanup(os.environ.__setitem__, "SPINE_TENANT_ID", T1)
+        r = self._as(LONE, "PUT", "/api/console/oncall/roster",
+                     {"primary_ref": LONE, "primary_endpoint": EP_PRIMARY})
+        self.assertEqual(r.status_code, 200, r.text)
+        return SOLO
+
+    def _wait_past(self, moment):
+        deadline = time.monotonic() + BOUND
+        while not self._q("SELECT clock_timestamp() > %s", moment)[0][0]:
+            self.assertLess(time.monotonic(), deadline,
+                            "fixture: the database clock never passed moment")
+            time.sleep(0.1)
+
+    def _assert_unheld_clocked_and_paged(self, aid, mine, wire,
+                                         contest_number=None):
+        from packages.spine import worker
+        self.assertEqual(self._row(aid, SOLO)[:2], ("opened", None))
+        self.assertEqual(self._staged(aid, "appeal.routed", SOLO), [])
+        listed = self._listed(LONE, aid)
+        self.assertEqual(
+            (listed["held_by"], listed["this_seat"]["code"],
+             listed["this_seat"]["may_take_over"]),
+            (None, "contested", False))
+        page = self._her_page(mine["receipt"])
+        entry = page
+        if contest_number is not None:
+            prefix = f"<li><p>Contest {contest_number}: "
+            start = page.index(prefix)
+            entry = page[start:page.index("</li>", start)]
+        self.assertIn(UNHELD, entry)
+        self.assertNotIn(HELD, entry)
+        before = self._written(SOLO)
+        self._refused(self._answer(LONE, aid), 403, "contested", None, False)
+        self._refused(self._take(LONE, aid), 403, "contested", None, False)
+        self.assertEqual(self._written(SOLO), before)
+        self.assertEqual(self._her_page(mine["receipt"]), page)
+        self._q("UPDATE spine.appeal_clocks SET started_at = started_at - "
+                "interval '300 minutes' WHERE tenant_id = %s AND "
+                "appeal_id = %s", SOLO, aid, tenant=SOLO)
+        worker.beat(self.conn, tenant_id=SOLO, adapter=wire,
+                    window_at=lambda now: "after_hours")
+        [(escalated,)] = self._q(
+            "SELECT escalated_at FROM spine.appeal_clocks WHERE "
+            "tenant_id = %s AND appeal_id = %s", SOLO, aid, tenant=SOLO)
+        self.assertIsNotNone(escalated, "her clock did not escalate")
+        stale = self._as(LONE, "GET", "/api/console/stale")
+        self.assertEqual(stale.status_code, 200, stale.text)
+        self.assertEqual(
+            [t["held_by"] for t in stale.json()["tasks"]
+             if t.get("appeal_id") == aid],
+            [None])
+        [page_id] = [p for (p,) in self._q(
+            "SELECT page_id::text FROM spine.pages WHERE tenant_id = %s "
+            "AND subject_kind = 'appeal_unanswered' AND subject_id::text = %s",
+            SOLO, aid, tenant=SOLO)]
+        reached = [s for s in wire.sent if f"(ref {page_id})" in s[1]]
+        self.assertEqual([s[0] for s in reached], [EP_PRIMARY])
+
+    def test_U1_1_seat_campus_clock_answer_ahead_that_passed_bars_seat(self):  # noqa: E501
+        from packages.spine import escalation
+        self._solo()
+        mine = self._report("u1-solo-row")
+        with self.conn.transaction(), self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, true)",
+                        (SOLO,))
+            task = escalation.open_task(
+                cur, tenant_id=SOLO, card_id=mine["card_id"],
+                kind="card_waiting_owner_assigned")
+        r = self._as(LONE, "POST", f"/api/console/stale/{task}/resolve",
+                     {"reason": "Fictional: handled on the solo desk."})
+        self.assertEqual(r.status_code, 200, r.text)
+        aid = self._contest(mine)["appeal_id"]
+        self.assertEqual(self._row(aid, SOLO)[:2], ("opened", None))
+        self._q("UPDATE spine.escalation_tasks SET resolved_at = (SELECT "
+                "created_at FROM spine.appeals WHERE appeal_id = %s) + "
+                "interval '1 microsecond' WHERE tenant_id = %s AND "
+                "task_id = %s", aid, SOLO, task, tenant=SOLO)
+        [(resolved_at,)] = self._q(
+            "SELECT resolved_at FROM spine.escalation_tasks WHERE "
+            "tenant_id = %s AND task_id = %s", SOLO, task, tenant=SOLO)
+        self._wait_past(resolved_at)
+        self._assert_unheld_clocked_and_paged(aid, mine, FakeWire())
+        # Negative control: a post-contest resolution on 1-seat campus is
+        # NOT barred and may answer normally.
+        later = self._report("u1-after")
+        aid2 = self._contest(later)["appeal_id"]
+        self.assertEqual(self._row(aid2, SOLO)[:2], ("routed", LONE))
+        with self.conn.transaction(), self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, true)",
+                        (SOLO,))
+            task2 = escalation.open_task(
+                cur, tenant_id=SOLO, card_id=later["card_id"],
+                kind="card_waiting_owner_assigned")
+        self.assertEqual(
+            self._as(LONE, "POST", f"/api/console/stale/{task2}/resolve",
+                     {"reason": "Fictional: handled after contest."})
+            .status_code, 200)
+        self.assertEqual(self._answer(LONE, aid2).status_code, 200)
+
+    def test_U2_mirrored_assignment_ahead_passed_bars_on_1_seat_campus(self):  # noqa: E501
+        self._solo()
+        mine = self._report("u2-mirror")
+        self._q(
+            "INSERT INTO spine.assignment_states (tenant_id, card_id, "
+            "state, assignee_ref, assigned_by, assigned_at, ack_deadline, "
+            "acknowledged_at, acknowledged_by, mirrored_from_cmms) "
+            "VALUES (%s, %s, 'assignee_acknowledged', %s, %s, now(), "
+            "now() + interval '30 minutes', now(), %s, true)",
+            SOLO, mine["card_id"], LONE, LONE, LONE, tenant=SOLO)
+        aid = self._contest(mine)["appeal_id"]
+        self.assertEqual(self._row(aid, SOLO)[:2], ("opened", None))
+        self._q(
+            "UPDATE spine.assignment_states SET "
+            "assigned_at = (SELECT created_at FROM spine.appeals "
+            "  WHERE appeal_id = %s) + interval '1 microsecond', "
+            "acknowledged_at = (SELECT created_at FROM spine.appeals "
+            "  WHERE appeal_id = %s) + interval '1 microsecond' "
+            "WHERE tenant_id = %s AND card_id = %s",
+            aid, aid, SOLO, mine["card_id"], tenant=SOLO)
+        [(acked_at,)] = self._q(
+            "SELECT acknowledged_at FROM spine.assignment_states "
+            "WHERE tenant_id = %s AND card_id = %s",
+            SOLO, mine["card_id"], tenant=SOLO)
+        self._wait_past(acked_at)
+        self._assert_unheld_clocked_and_paged(aid, mine, FakeWire())
+        # Negative control: mirrored assignment recorded after contest opens.
+        fresh = self._report("u2-after")
+        aid2 = self._contest(fresh)["appeal_id"]
+        self.assertEqual(self._row(aid2, SOLO)[:2], ("routed", LONE))
+        self._q(
+            "INSERT INTO spine.assignment_states (tenant_id, card_id, "
+            "state, assignee_ref, assigned_by, assigned_at, ack_deadline, "
+            "mirrored_from_cmms) VALUES (%s, %s, 'assigned', %s, %s, now(), "
+            "now() + interval '30 minutes', true)",
+            SOLO, fresh["card_id"], LONE, LONE, tenant=SOLO)
+        self.assertEqual(self._answer(LONE, aid2).status_code, 200)
+
+    def test_U3_staged_ahead_passed_bars_1_seat_and_allows_later_act(self):  # noqa: E501
+        self._solo()
+        mine = self._report("u3-solo-k13")
+        card = mine["card_id"]
+        first = self._contest(mine, "First look missed it.")["appeal_id"]
+        self._q(
+            "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+            "payload, created_at) VALUES (%s, %s, 'report.stale_escalated', "
+            "%s, now() + interval '4 seconds')",
+            SOLO, card, json.dumps({
+                "kind": "appeal_unanswered", "appeal_id": first,
+                "clock_minutes": 60, "clock_version": "fictional",
+                "routed_to": LONE,
+                "_actor": {"type": "system_job",
+                           "ref": "escalation.sweep"}}), tenant=SOLO)
+        self.assertEqual(self._answer(LONE, first).status_code, 200)
+        [(ahead,)] = self._q(
+            "SELECT max(created_at) FROM spine.event_staging WHERE "
+            "tenant_id = %s AND payload->>'appeal_id' = %s AND "
+            "payload->'_actor'->>'ref' = %s", SOLO, first, LONE, tenant=SOLO)
+        self._fold(SOLO)
+        again = self._contest(mine, "Second look is also needed.")["appeal_id"]
+        [(opened_ahead,)] = self._q(
+            "SELECT created_at < %s FROM spine.appeals WHERE appeal_id = %s",
+            ahead, again, tenant=SOLO)
+        self.assertTrue(opened_ahead)
+        self.assertEqual(self._row(again, SOLO)[:2], ("opened", None))
+        self._wait_past(ahead)
+        self._fold(SOLO)
+        [(sealed_after,)] = self._q(
+            "SELECT x.seq > o.seq FROM spine.events x, spine.events o "
+            "WHERE x.tenant_id = %s AND x.literal = 'appeal.answered' "
+            "AND x.payload->>'appeal_id' = %s AND x.actor_ref = %s "
+            "AND o.tenant_id = %s AND o.literal = 'appeal.opened' "
+            "AND o.payload->>'appeal_id' = %s",
+            SOLO, first, LONE, SOLO, again, tenant=SOLO)
+        self.assertTrue(sealed_after)
+        self._assert_unheld_clocked_and_paged(
+            again, mine, FakeWire(), contest_number=2)
+        # Negative control on T1: an ahead-clock act staged AFTER her contest
+        # opened (`s.staging_seq > o.seq`) never bars that seat.
+        os.environ["SPINE_TENANT_ID"] = T1
+        self._on_call(OPS)
+        other = self._report("u3-after-open")
+        ocard = other["card_id"]
+        c_aid = self._contest(other)["appeal_id"]
+        self.assertEqual(self._row(c_aid)[:2], ("routed", OPS))
+        self._q(
+            "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+            "payload, created_at) VALUES (%s, %s, 'notice.approved', %s, "
+            "now() + interval '4 seconds')",
+            T1, ocard, json.dumps({
+                "notice_id": str(uuid.uuid4()),
+                "_actor": {"type": "human", "ref": DEAN}}))
+        [(dean_ahead,)] = self._q(
+            "SELECT max(created_at) FROM spine.event_staging WHERE "
+            "tenant_id = %s AND card_id = %s AND literal = 'notice.approved'",
+            T1, ocard)
+        self._wait_past(dean_ahead)
+        self._fold(T1)
+        self.assertEqual(self._take(DEAN, c_aid).status_code, 200)
+        self.assertEqual(self._answer(DEAN, c_aid).status_code, 200)
+
+    def test_U4_chain_order_matches_reading_before_second_fold_and_reverse(self):  # noqa: E501
+        self._solo()
+        mine = self._report("u4-before-fold2")
+        act = self._connection(autocommit=False)
+        act.execute("SELECT set_config('app.tenant_id', %s, false)", (SOLO,))
+        act.commit()
+        act.execute("SELECT now()")
+        aid = self._contest(mine)["appeal_id"]
+        self.assertEqual(self._row(aid, SOLO)[:2], ("routed", LONE))
+        self._fold(SOLO)
+        act.execute(
+            "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+            "payload) VALUES (%s, %s, 'notice.approved', %s)",
+            (SOLO, mine["card_id"], json.dumps({
+                "notice_id": str(uuid.uuid4()),
+                "_actor": {"type": "human", "ref": LONE}})))
+        act.commit()
+        # Even before the second fold, appeal.opened is already sealed so the
+        # newly committed act can only follow it on the chain.
+        self.assertIsNone(self._listed(LONE, aid)["this_seat"]["code"])
+        self.assertEqual(self._answer(LONE, aid).status_code, 200)
+        self._fold(SOLO)
+        [(chain_before,)] = self._q(
+            "SELECT x.seq < o.seq FROM spine.events x, spine.events o "
+            "WHERE x.tenant_id = %s AND x.card_id = %s "
+            "AND x.literal = 'notice.approved' AND o.tenant_id = %s "
+            "AND o.literal = 'appeal.opened' AND o.payload->>'appeal_id' = %s",
+            SOLO, mine["card_id"], SOLO, aid, tenant=SOLO)
+        self.assertFalse(chain_before)
+        # Reverse: act sealed BEFORE her contest bars LONE on 1-seat campus.
+        mine2 = self._report("u4-sealed-first")
+        self._stage_act(mine2["card_id"], "notice.approved",
+                        {"notice_id": str(uuid.uuid4())},
+                        {"type": "human", "ref": LONE}, tenant=SOLO)
+        self._fold(SOLO)
+        aid2 = self._contest(mine2)["appeal_id"]
+        self._assert_unheld_clocked_and_paged(aid2, mine2, FakeWire())
+
+    def test_U5_app_role_reads_and_writes_0153_columns_and_triggers(self):
+        from packages.spine import appeal, escalation
+        self._solo()
+        app_conn = self._app_connection(SOLO)
+        mine = self._report("u5-app-role")
+        with app_conn.transaction(), app_conn.cursor() as cur:
+            task = escalation.open_task(
+                cur, tenant_id=SOLO, card_id=mine["card_id"],
+                kind="card_waiting_owner_assigned")
+        escalation.resolve_stale_task(
+            app_conn, tenant_id=SOLO, task_id=task, actor_ref=LONE,
+            reason="Fictional: handled on the solo desk.")
+        [(seq_val, clock_val)] = self._q(
+            "SELECT resolved_seq, resolved_clock FROM spine.escalation_tasks "
+            "WHERE tenant_id = %s AND task_id = %s",
+            SOLO, task, tenant=SOLO)
+        self.assertIsNotNone(seq_val)
+        self.assertIsNotNone(clock_val)
+        aid = self._contest(mine)["appeal_id"]
+        listed = appeal.open_appeals(app_conn, tenant_id=SOLO, seat=LONE)
+        row = [a for a in listed if a["appeal_id"] == aid][0]
+        self.assertEqual(
+            (row["held_by"], row["this_seat"]["code"],
+             row["this_seat"]["may_take_over"]),
+            (None, "contested", False))
+        # App role can also stage and answer an uncontested appeal.
+        clear = self._report("u5-clear")
+        aid2 = self._contest(clear)["appeal_id"]
+        appeal.answer_appeal(
+            app_conn, tenant_id=SOLO, appeal_id=aid2, by=LONE,
+            outcome="covered", reason=REASON)
+        [(staged_clock,)] = self._q(
+            "SELECT staged_at FROM spine.event_staging WHERE tenant_id = %s "
+            "AND literal = 'appeal.answered' AND payload->>'appeal_id' = %s",
+            SOLO, aid2, tenant=SOLO)
+        self.assertIsNotNone(staged_clock)
+        self._fold(SOLO)
+        [(sealed_link,)] = self._q(
+            "SELECT e.staging_id = s.staging_id FROM spine.events e "
+            "JOIN spine.event_staging s ON s.tenant_id = e.tenant_id "
+            "AND s.literal = e.literal "
+            "AND s.payload->>'appeal_id' = e.payload->>'appeal_id' "
+            "WHERE e.tenant_id = %s AND e.literal = 'appeal.answered' "
+            "AND e.payload->>'appeal_id' = %s",
+            SOLO, aid2, tenant=SOLO)
+        self.assertTrue(sealed_link)
+
+    def test_U6_pre_0153_folded_rows_and_clock_step_back(self):
+        # Probe 1a: pre-0153 folded act (s.folded=true, no events.staging_id)
+        # followed by post-0153 appeal sealed into spine.events must stay
+        # contested even on a 1-seat campus.
+        self._solo()
+        mine_a = self._report("u6-pre-act")
+        self._stage_act(mine_a["card_id"], "notice.approved",
+                        {"notice_id": str(uuid.uuid4())},
+                        {"type": "human", "ref": LONE}, tenant=SOLO)
+        self._q(
+            "UPDATE spine.event_staging SET folded = true "
+            "WHERE tenant_id = %s AND card_id = %s "
+            "AND literal = 'notice.approved'",
+            SOLO, mine_a["card_id"], tenant=SOLO)
+        aid_a = self._contest(mine_a)["appeal_id"]
+        self.assertEqual(self._row(aid_a, SOLO)[:2], ("opened", None))
+        self._fold(SOLO)
+        self.assertEqual(self._listed(LONE, aid_a)["this_seat"]["code"],
+                         "contested")
+        self._refused(self._answer(LONE, aid_a), 403, "contested", None, False)
+        self._refused(self._take(LONE, aid_a), 403, "contested", None, False)
+
+        # Probe 2: host clock step-back after a staged act committed (both
+        # created_at and staged_at equal and ahead of o.clock) keeps the seat
+        # barred even after the clock catches up.
+        mine_c = self._report("u6-step-back")
+        self._q(
+            "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+            "payload, created_at, staged_at) VALUES (%s, %s, "
+            "'notice.approved', %s, now() + interval '4 seconds', "
+            "now() + interval '4 seconds')",
+            SOLO, mine_c["card_id"], json.dumps({
+                "notice_id": str(uuid.uuid4()),
+                "_actor": {"type": "human", "ref": LONE}}), tenant=SOLO)
+        [(ahead,)] = self._q(
+            "SELECT max(staged_at) FROM spine.event_staging "
+            "WHERE tenant_id = %s AND card_id = %s "
+            "AND literal = 'notice.approved'",
+            SOLO, mine_c["card_id"], tenant=SOLO)
+        aid_c = self._contest(mine_c)["appeal_id"]
+        self.assertEqual(self._row(aid_c, SOLO)[:2], ("opened", None))
+        self._wait_past(ahead)
+        self._assert_unheld_clocked_and_paged(aid_c, mine_c, FakeWire())
+        self._fold(SOLO)
+        self._refused(self._answer(LONE, aid_c), 403, "contested", None, False)
+
+        # Probe 1b: pre-0153 folded appeal (o.folded=true, no events.staging_id)
+        # followed by a post-0153 sealed act after the appeal opened must NOT
+        # falsely bar an uninvolved seat.
+        os.environ["SPINE_TENANT_ID"] = T1
+        self._on_call(OPS)
+        mine_b = self._report("u6-pre-appeal")
+        aid_b = self._contest(mine_b)["appeal_id"]
+        self.assertEqual(self._row(aid_b)[:2], ("routed", OPS))
+        self._q(
+            "UPDATE spine.event_staging SET folded = true "
+            "WHERE tenant_id = %s AND literal = 'appeal.opened' "
+            "AND payload->>'appeal_id' = %s", T1, aid_b)
+        self._stage_act(mine_b["card_id"], "notice.approved",
+                        {"notice_id": str(uuid.uuid4())},
+                        {"type": "human", "ref": DEAN})
+        self._fold(T1)
+        self.assertEqual(self._listed(DEAN, aid_b)["this_seat"]["code"],
+                         "not_yours")
+        self.assertEqual(self._take(DEAN, aid_b).status_code, 200)
+        self.assertEqual(self._answer(DEAN, aid_b).status_code, 200)
 
 
 if __name__ == "__main__":

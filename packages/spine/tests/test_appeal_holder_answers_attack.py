@@ -837,7 +837,6 @@ class RoundThree(base._Campus):
                             "another campus's open transaction refused her "
                             f"holder: {r.text}")
 
-    @unittest.expectedFailure
     def test_K13_a_staged_moment_ahead_that_the_clock_then_passes_frees_the_seat_that_answered_her_first_contest(self):  # noqa: E501
         """OPEN (under a condition nobody has said we support: a staged
         moment ahead of the database's clock, as a clock that ran ahead
@@ -854,8 +853,6 @@ class RoundThree(base._Campus):
         contest, the order of their moment, which the reading follows too;
         and dean-rivera, the seat that answered her first contest, takes her
         second over and answers it.
-        EXPECTED_FAILURE: #813, the seat that answered her first contest neither holds nor answers her second once the clock has passed a moment ahead that dated its acts
-        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
         """
         self._on_call(OPS)
         mine = self._report("k13-passed")
