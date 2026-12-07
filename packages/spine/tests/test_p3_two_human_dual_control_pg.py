@@ -944,10 +944,13 @@ class DualControlPGTest(unittest.TestCase):
             )
             ids = {h: str(oid) for h, oid in cur.fetchall()}
 
-        # 1. Forged operator UUID (does not exist in spine.operators) refused by FK under spine_app
+        # 1. Forged operator UUID (does not exist in spine.operators) refused under spine_app
+        #    (BEFORE trigger spine.a_dual_control_request_is_kept fires ahead of the composite FK)
         forged_uuid = "99999999-9999-4999-8999-999999999991"
         with conn.cursor() as cur:
-            with self.assertRaises(psycopg.errors.ForeignKeyViolation) as caught:
+            with self.assertRaises(
+                (psycopg.errors.ForeignKeyViolation, psycopg.errors.CheckViolation)
+            ) as caught:
                 cur.execute(
                     "INSERT INTO spine.dual_control_requests ("
                     "tenant_id, power_kind, target_ref, action_commitment, "
@@ -957,7 +960,12 @@ class DualControlPGTest(unittest.TestCase):
                     "'pending', 'dean-rivera', %s, 'forged operator uuid', %s, 60, %s)",
                     (T1, HASH_A, forged_uuid, BASE_NOW, BASE_NOW + timedelta(seconds=60)),
                 )
-            self.assertIn("dual_control_first_operator_seat", str(caught.exception))
+            msg = str(caught.exception)
+            self.assertTrue(
+                "dual_control_first_operator_seat" in msg
+                or "first_operator_id does not match first_actor_ref" in msg,
+                msg,
+            )
 
         # 2. Swapped (handle, operator_id) pair (both valid in spine.operators, but mismatched) refused by trigger!
         with conn.cursor() as cur:
@@ -1034,13 +1042,11 @@ class DualControlPGTest(unittest.TestCase):
                 cur.execute(
                     "INSERT INTO spine.memberships (tenant_id, member_ref, entity_ref, relation, "
                     "valid_from, source, as_of, mirrored_at) VALUES "
-                    "(%s, %s, 'space-dc-big', 'residence', %s, 'sis.housing', %s, %s)",
+                    "(%s, %s, 'space-dc-big', 'residence', now() - interval '30 days', "
+                    "'sis.housing', now() - interval '1 hour', now() - interval '1 minute')",
                     (
                         T3,
                         f"dc-big-{card_id[:8]}-{i:03d}",
-                        BASE_NOW - timedelta(days=30),
-                        BASE_NOW - timedelta(hours=1),
-                        BASE_NOW,
                     ),
                 )
 
@@ -1624,13 +1630,11 @@ class DualControlPGTest(unittest.TestCase):
                 cur.execute(
                     "INSERT INTO spine.memberships (tenant_id, member_ref, entity_ref, relation, "
                     "valid_from, source, as_of, mirrored_at) VALUES "
-                    "(%s, %s, 'space-dc-r2f1-big', 'residence', %s, 'sis.housing', %s, %s)",
+                    "(%s, %s, 'space-dc-r2f1-big', 'residence', now() - interval '30 days', "
+                    "'sis.housing', now() - interval '1 hour', now() - interval '1 minute')",
                     (
                         T3,
                         f"dc-r2f1-big-{big_card[:8]}-{i:03d}",
-                        BASE_NOW - timedelta(days=30),
-                        BASE_NOW - timedelta(hours=1),
-                        BASE_NOW,
                     ),
                 )
             cur.execute(
@@ -1642,13 +1646,11 @@ class DualControlPGTest(unittest.TestCase):
                 cur.execute(
                     "INSERT INTO spine.memberships (tenant_id, member_ref, entity_ref, relation, "
                     "valid_from, source, as_of, mirrored_at) VALUES "
-                    "(%s, %s, 'space-dc-r2f1-small', 'residence', %s, 'sis.housing', %s, %s)",
+                    "(%s, %s, 'space-dc-r2f1-small', 'residence', now() - interval '30 days', "
+                    "'sis.housing', now() - interval '1 hour', now() - interval '1 minute')",
                     (
                         T3,
                         f"dc-r2f1-sm-{small_card[:8]}-{i:03d}",
-                        BASE_NOW - timedelta(days=30),
-                        BASE_NOW - timedelta(hours=1),
-                        BASE_NOW,
                     ),
                 )
 
