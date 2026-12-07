@@ -598,6 +598,70 @@ class ProvisionImageTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     provision.oracle_ref(attack.encode(), pinned)
 
+    def test_closed_positive_builtin_and_attribute_allowlists_reject_unknowns_and_format_escapes(self):
+        pinned = 'pgvector/pgvector:pg18@sha256:' + 'a' * 64
+        literal = f'IMAGE = {pinned!r}\n'
+
+        # Positive checks: safe literal .format, safe sql.SQL literal .format, and 1-arg repr(e).
+        permitted = (
+            literal + 'def ok():\n    tpl = "SELECT {a} FROM {b}"\n    return tpl.format(a="1", b="2")\n',
+            literal + 'def ok(v):\n    from psycopg import sql\n    return sql.SQL("SELECT {}").format(sql.Literal(v))\n',
+            literal + 'def ok():\n    try:\n        return 1\n    except Exception as e:\n        return repr(e)\n',
+        )
+        for src in permitted:
+            with self.subTest(permitted=src):
+                self.assertEqual(provision.database_ref(src.encode()), pinned)
+                self.assertEqual(provision.oracle_ref(src.encode(), pinned), pinned)
+
+        blocked_both = (
+            # Banned / unknown builtins (load & shadow)
+            literal + 'def f():\n    help("math")\n',
+            literal + 'def f():\n    return license()\n',
+            literal + 'def f():\n    return credits()\n',
+            literal + 'def f():\n    return copyright()\n',
+            literal + 'def f():\n    return dir()\n',
+            literal + 'def f():\n    return format(1)\n',
+            literal + 'def f(x):\n    return hasattr(x, "name")\n',
+            literal + 'def f(x):\n    return id(x)\n',
+            literal + 'def f(x):\n    return next(iter(x))\n',
+            literal + 'def f(x):\n    return callable(x)\n',
+            literal + 'def f(x):\n    return ascii(x)\n',
+            literal + 'def f():\n    return unknown_global_symbol()\n',
+            literal + 'def f():\n    def help(x):\n        return x\n    return help(1)\n',
+            literal + 'def f():\n    help = 1\n    return help\n',
+            # Indirect repr() abuse
+            literal + 'def f():\n    r = repr\n    return r(1)\n',
+            literal + 'def f(xs):\n    return repr(*xs)\n',
+            # Unapproved attributes & attribute writes
+            literal + 'def f(err):\n    return err.obj\n',
+            literal + 'def f(d):\n    return "{x}".format_map(d)\n',
+            literal + 'def f(p):\n    return p.write_text("x")\n',
+            literal + 'def f(p):\n    return p.unlink()\n',
+            literal + 'def f(x):\n    return x.arbitrary_unknown_attr\n',
+            literal + 'def f(x):\n    return x.run\n',
+            literal + 'def f(x):\n    x.name = "mutated"\n',
+            # Unsafe .format() shapes
+            literal + 'def f():\n    return "{0.__globals__}".format(f)\n',
+            literal + 'def f(d):\n    return "{0[x]}".format(d)\n',
+            literal + 'def f():\n    return "{0:{1}}".format(1, "d")\n',
+            literal + 'def f():\n    return "{0!r}".format(1)\n',
+            literal + 'def f():\n    return str.format("{x}", x=1)\n',
+            literal + 'def f():\n    tpl = "{x}" + ""\n    return tpl.format(x=1)\n',
+            literal + 'def f(tpl):\n    return tpl.format(x=1)\n',
+            literal + 'def f():\n    m = "{x}".format\n    return m(x=1)\n',
+            literal + 'def f(d):\n    return "{x}".format(**d)\n',
+            literal + 'def f(q):\n    from psycopg import sql\n    return sql.SQL(q).format(sql.Literal("x"))\n',
+            literal + 'def f():\n    from psycopg import sql\n    return sql.SQL("{0.__globals__}").format(f)\n',
+            # Global declaration for unbound name
+            literal + 'def f():\n    global unbound_sym\n    unbound_sym = 1\n',
+        )
+        for attack in blocked_both:
+            with self.subTest(attack=attack):
+                with self.assertRaises(ValueError):
+                    provision.database_ref(attack.encode())
+                with self.assertRaises(ValueError):
+                    provision.oracle_ref(attack.encode(), pinned)
+
 
 if __name__ == '__main__':
     unittest.main()
