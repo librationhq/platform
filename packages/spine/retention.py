@@ -1,0 +1,1948 @@
+"""Institutional retention schedule, clocks, holds, and worker shredder (#854).
+
+Closes `3_Engineering.md` §7 l.244 ("We keep it only as long as helping
+requires — OWED: nothing produces a retention clock yet") without touching the
+Ruling 48 slice-scoped destruction primitive (`store/envelope.py::shred_envelope`).
+
+Who establishes institutional policy:
+  * Only an active campus operator (`spine.operators.active = true`) holding a
+    campus-wide governance role (`approver` with `zone IS NULL` or
+    `shield_officer`) in `spine.operator_roles` may establish or supersede an
+    institutional retention schedule (`spine.retention_policies`).
+  * A campus with no established policy receives no invented clock: intake and
+    the worker remain honestly unconfigured until an authorized seat sets one.
+
+Who places and releases holds / pauses:
+  * An active campus operator holding `shield_officer`, `shield_backup`, or
+    campus-wide `approver` (`zone IS NULL`) may place/lift a legal hold
+    (`spine.legal_holds`) or manually pause/resume a retention clock
+    (`spine.retention_pauses`).
+
+How the worker enforces expiry (`sweep_retention`):
+  * Phase 1 backfills any unshredded report missing a `report_content` clock
+    from the campus's active `spine.retention_policies` schedule (idempotent).
+  * Phase 2 groups due/paused unshredded clocks by Ruling 48 DEK slice
+    `(tenant_id, person_ref, card_id)` and processes each slice in its own
+    transaction, locking the slice's `dek_registry` rows in canonical
+    `ORDER BY data_class ASC FOR UPDATE SKIP LOCKED` (matching `shred_envelope`)
+    and all sibling `retention_clocks` in `ORDER BY clock_id ASC FOR UPDATE
+    SKIP LOCKED`, checking across EVERY sibling report in the slice:
+      (a) open manual `spine.retention_pauses` (never auto-resumed) and
+          fail-closed `state = 'paused'` without worker pauses,
+      (b) active `spine.legal_holds` (fail-closed on unrecognized/extra keys),
+      (c) active appeals / contests (`spine.appeals.state IN ('opened','routed')`,
+          including `concerns->'emergency'` references),
+      (d) active emergency overlays (`spine.cards.overlay IN
+          ('engaged','contact_attempted')` — life-safety hold),
+      (e) harm-correction reopen (`spine.cards.base = 'reopened_for_correction'`),
+      (f) any unclocked or not-yet-due sibling report in the shared slice.
+  * Overlapping pause intervals are coalesced so concurrent pauses never
+    double-count when computing effective expiry.
+  * Only when ALL sibling clocks in the slice have zero remaining holds and
+    merged effective expiry `<= now` does the worker resume all worker-paused
+    clocks in the slice together, invoke `envelope.shred_envelope(conn,
+    tenant_id=tenant_id, dek_id=dek_id)` ONCE, and stage `retention.shredded`
+    atomically in the same transaction.
+"""
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+import json
+import re
+from typing import Any, Sequence
+import uuid
+
+from packages.spine.intake.damper import WORLD
+from packages.spine.reasons import has_visible_character
+from packages.spine.roles import holds as holds_role
+from packages.spine.store.envelope import _slice_lock_key, shred_envelope
+from packages.spine.tenancy import assert_session_tenant
+
+REPORT_CONTENT_CLASS = "report_content"
+ALLOWED_DATA_CLASSES = frozenset({REPORT_CONTENT_CLASS})
+
+#: Whole-second bounds matching `0153_institutional_retention_schedule.sql`.
+MIN_RETENTION_SECONDS = 60
+MAX_RETENTION_SECONDS = 315_360_000  # 10 years
+
+PAUSE_CAUSES = frozenset({"hold", "discovery", "restore", "exit"})
+
+#: Live emergency overlays (`statespec/model.py::OVERLAY_LIVE`) that MUST hold
+#: report contents from erasure until an authorized human confirms handoff.
+ACTIVE_EMERGENCY_OVERLAYS = frozenset({"engaged", "contact_attempted"})
+
+#: Campus-wide roles (`zone=None`) authorized to establish institutional
+#: retention schedules, and to place/lift legal holds or manual clock pauses.
+POLICY_ESTABLISHER_ROLES = ("approver", "shield_officer")
+HOLD_OPERATOR_ROLES = ("shield_officer", "shield_backup", "approver")
+
+WORKER_ACTOR_REF = "worker.retention"
+
+_POLICY_REF_RE = re.compile(r"\A[!-~]{1,128}\Z")
+_INSTANT_MIN = datetime(2000, 1, 1, tzinfo=timezone.utc)
+_INSTANT_MAX = datetime(2100, 1, 1, tzinfo=timezone.utc)
+
+
+def _assert_read_committed_attr(conn, *, action: str) -> None:
+    """Reject non-READ COMMITTED psycopg isolation_level before issuing SQL (#854 F3)."""
+    import psycopg
+
+    if getattr(conn, "isolation_level", None) not in (
+        None,
+        psycopg.IsolationLevel.READ_COMMITTED,
+    ):
+        raise ValueError(
+            f"{action} requires READ COMMITTED isolation "
+            f"(got isolation_level={conn.isolation_level!r})"
+        )
+
+
+def _assert_read_committed_server(cur, *, action: str) -> None:
+    """Verify live server-side `SHOW transaction_isolation == 'read committed'` (#854 F3)."""
+    cur.execute("SHOW transaction_isolation")
+    row = cur.fetchone()
+    level = row[0] if row is not None else None
+    if level != "read committed":
+        raise ValueError(
+            f"{action} requires READ COMMITTED isolation "
+            f"(got transaction_isolation={level!r})"
+        )
+
+
+def _assert_sweep_connection_contract(conn) -> None:
+    """Enforce autocommit + IDLE + READ COMMITTED at entry to `sweep_retention` (#854 F3).
+
+    Mirrors `notify/dispatch.py::_assert_connection_contract` and
+    `triage/handoff.py`: without autocommit + IDLE, per-slice
+    `conn.transaction()` degrades to savepoints inside an implicit/caller
+    transaction (leaking advisory locks across slices and leaving writes
+    uncommitted); under REPEATABLE READ / SERIALIZABLE, pre-lock snapshots
+    hide concurrent holds, appeals, and reopens.
+    """
+    import psycopg
+
+    _assert_read_committed_attr(conn, action="sweep_retention")
+    status = conn.info.transaction_status
+    if not conn.autocommit or status != psycopg.pq.TransactionStatus.IDLE:
+        raise ValueError(
+            "sweep_retention requires an autocommit connection with no "
+            f"transaction open (autocommit={conn.autocommit}, "
+            f"status={status!r})"
+        )
+    with conn.cursor() as cur:
+        _assert_read_committed_server(cur, action="sweep_retention")
+
+
+def _legal_hold_lock_key(tenant_id: str) -> str:
+    """Canonical UUID-normalized advisory-lock key for tenant legal holds."""
+    return f"retention:legal_hold:{_canonical_uuid(tenant_id, 'tenant_id')}"
+
+
+def _backfill_clock_start(
+    received_at: datetime, provenance_time: Any
+) -> datetime:
+    """Align backfilled clock start with intake's `arrived_at` / `provenance.time`.
+
+    Uses `provenance.time` (server-stamped with `arrived_at` for queued reports
+    and injected-clock calls) when it is a valid timezone-aware instant in
+    `[2000-01-01Z, 2100-01-01Z]`, and falls back safely to `received_at`.
+    """
+    if isinstance(provenance_time, str):
+        try:
+            parsed = datetime.fromisoformat(provenance_time)
+            if parsed.utcoffset() is not None:
+                parsed_utc = parsed.astimezone(timezone.utc)
+                if _INSTANT_MIN <= parsed_utc < _INSTANT_MAX:
+                    return parsed_utc
+        except (TypeError, ValueError, OverflowError):
+            pass
+    return _require_aware_utc(received_at, "received_at")
+
+
+def _human_actor(ref: str) -> dict[str, str]:
+    return {"type": "human", "ref": ref}
+
+
+def _worker_actor() -> dict[str, str]:
+    return {"type": "system_job", "ref": WORKER_ACTOR_REF}
+
+
+def _canonical_uuid(value: Any, label: str) -> str:
+    if not isinstance(value, (str, uuid.UUID)):
+        raise ValueError(f"{label} must be a valid UUID, got {value!r}")
+    raw = str(value).strip()
+    try:
+        return str(uuid.UUID(raw))
+    except (ValueError, AttributeError, TypeError) as exc:
+        raise ValueError(f"{label} must be a valid UUID, got {value!r}") from exc
+
+
+def _require_aware_utc(dt: datetime | None, name: str) -> datetime:
+    if dt is None:
+        return datetime.now(timezone.utc)
+    if not isinstance(dt, datetime) or dt.utcoffset() is None:
+        raise ValueError(f"{name} must be a timezone-aware datetime")
+    return dt.astimezone(timezone.utc)
+
+
+def _validate_policy_ref(policy_ref: Any) -> str:
+    if not isinstance(policy_ref, str) or not _POLICY_REF_RE.fullmatch(policy_ref):
+        raise ValueError(
+            "policy_ref must be 1..128 printable ASCII non-whitespace "
+            f"characters, got {policy_ref!r}"
+        )
+    return policy_ref
+
+
+def _validate_retention_seconds(retention_seconds: Any) -> int:
+    if isinstance(retention_seconds, bool) or not isinstance(retention_seconds, int):
+        raise ValueError(
+            "retention_seconds must be an integer number of seconds, "
+            f"got {retention_seconds!r}"
+        )
+    if not (MIN_RETENTION_SECONDS <= retention_seconds <= MAX_RETENTION_SECONDS):
+        raise ValueError(
+            f"retention_seconds must be between {MIN_RETENTION_SECONDS} and "
+            f"{MAX_RETENTION_SECONDS}, got {retention_seconds}"
+        )
+    return retention_seconds
+
+
+def _validate_data_class(data_class: Any) -> str:
+    if data_class not in ALLOWED_DATA_CLASSES:
+        raise ValueError(
+            f"unsupported retention data_class {data_class!r}; expected one "
+            f"of {sorted(ALLOWED_DATA_CLASSES)}"
+        )
+    return str(data_class)
+
+
+def report_subject_ref(report_id: str) -> str:
+    """Canonical `spine.retention_clocks.subject_ref` for a report."""
+    return f"report:{_canonical_uuid(report_id, 'report_id')}"
+
+
+def parse_report_subject_ref(subject_ref: Any) -> str | None:
+    """Extract canonical report UUID from `'report:<uuid>'`, or None."""
+    if not isinstance(subject_ref, str):
+        return None
+    if not subject_ref.startswith("report:"):
+        return None
+    tail = subject_ref[7:]
+    if not tail or any(ch.isspace() for ch in tail):
+        return None
+    try:
+        return str(uuid.UUID(tail))
+    except (ValueError, AttributeError, TypeError):
+        return None
+
+
+def _merged_pause_span(
+    pauses: Sequence[tuple[datetime, datetime | None]],
+) -> timedelta:
+    """Return total duration of completed pause intervals with overlaps merged.
+
+    Negative/reversed pause intervals are ignored so a malformed timestamp can
+    never shorten a clock early; concurrent/overlapping intervals coalesce so
+    two simultaneous pauses never double-count.
+    """
+    spans: list[tuple[datetime, datetime]] = []
+    for paused_at, resumed_at in pauses:
+        if resumed_at is None:
+            continue
+        p_utc = _require_aware_utc(paused_at, "paused_at")
+        r_utc = _require_aware_utc(resumed_at, "resumed_at")
+        if r_utc > p_utc:
+            spans.append((p_utc, r_utc))
+    if not spans:
+        return timedelta(0)
+    spans.sort(key=lambda pair: (pair[0], pair[1]))
+    total = timedelta(0)
+    cur_start, cur_end = spans[0]
+    for start, end in spans[1:]:
+        if start <= cur_end:
+            if end > cur_end:
+                cur_end = end
+        else:
+            total += cur_end - cur_start
+            cur_start, cur_end = start, end
+    total += cur_end - cur_start
+    return total
+
+
+def _incremental_pause_delta(
+    completed: Sequence[tuple[datetime, datetime]],
+    newly_resumed: Sequence[tuple[datetime, datetime]],
+) -> timedelta:
+    """Exact non-overlapping duration added by resuming `newly_resumed` pauses."""
+    before = _merged_pause_span(completed)
+    after = _merged_pause_span(list(completed) + list(newly_resumed))
+    delta = after - before
+    return delta if delta > timedelta(0) else timedelta(0)
+
+
+def effective_expiry(
+    nominal_expires_at: datetime,
+    pauses: Sequence[tuple[datetime, datetime | None]],
+) -> datetime:
+    """Compute effective expiry = nominal expiry + merged completed pause span."""
+    eff = _require_aware_utc(nominal_expires_at, "nominal_expires_at")
+    return eff + _merged_pause_span(pauses)
+
+
+def validate_legal_hold_scope(scope: Any) -> dict[str, str]:
+    """Strict write-time validation for `spine.legal_holds.scope`."""
+    if not isinstance(scope, dict):
+        raise ValueError("legal hold scope must be a JSON object")
+    kind = scope.get("kind")
+    if kind == "tenant":
+        if set(scope) != {"kind"}:
+            raise ValueError("tenant legal hold scope accepts no extra keys")
+        return {"kind": "tenant"}
+    if kind == "card":
+        if set(scope) != {"kind", "card_id"}:
+            raise ValueError("card legal hold scope requires exact keys {kind, card_id}")
+        return {"kind": "card", "card_id": _canonical_uuid(scope["card_id"], "card_id")}
+    if kind == "report":
+        if set(scope) != {"kind", "report_id"}:
+            raise ValueError("report legal hold scope requires exact keys {kind, report_id}")
+        return {
+            "kind": "report",
+            "report_id": _canonical_uuid(scope["report_id"], "report_id"),
+        }
+    if kind == "person":
+        if set(scope) != {"kind", "person_ref"}:
+            raise ValueError("person legal hold scope requires exact keys {kind, person_ref}")
+        ref = scope["person_ref"]
+        if not isinstance(ref, str) or not has_visible_character(ref):
+            raise ValueError("person legal hold scope requires a non-blank person_ref")
+        return {"kind": "person", "person_ref": ref.strip()}
+    raise ValueError(
+        f"unsupported legal hold scope kind {kind!r}; expected one of "
+        "('card', 'report', 'person', 'tenant')"
+    )
+
+
+def _sealed_scope_summary(scope: Any) -> dict[str, Any]:
+    """Strict whitelisted scope summary for `spine.events` (never leaks raw
+    `person_ref` or unexpected extra fields into the sealed event log)."""
+    if not isinstance(scope, dict):
+        return {"kind": "unknown"}
+    kind = scope.get("kind")
+    if kind == "card" and isinstance(scope.get("card_id"), str):
+        try:
+            return {"kind": "card", "card_id": _canonical_uuid(scope["card_id"], "card_id")}
+        except ValueError:
+            return {"kind": "unknown"}
+    if kind == "report" and isinstance(scope.get("report_id"), str):
+        try:
+            return {"kind": "report", "report_id": _canonical_uuid(scope["report_id"], "report_id")}
+        except ValueError:
+            return {"kind": "unknown"}
+    if kind == "tenant":
+        return {"kind": "tenant"}
+    if kind == "person":
+        return {"kind": "person", "person_ref_redacted": True}
+    return {"kind": "unknown"}
+
+
+def legal_hold_matches(
+    scope: Any, *, card_id: str, report_id: str, person_ref: str
+) -> tuple[bool, str]:
+    """Return `(matched, detail)` for an active `spine.legal_holds.scope`.
+
+    FAIL-CLOSED: any unrecognized, missing-key, extra-key, or malformed scope
+    on an active legal hold row returns `(True, "..._fail_closed")` so
+    automation can never spoliate evidence behind a hold shape it does not
+    understand.
+    """
+    if not isinstance(scope, dict):
+        return True, "unrecognized_scope_fail_closed"
+    kind = scope.get("kind")
+    if kind == "tenant":
+        if set(scope) != {"kind"}:
+            return True, "malformed_tenant_scope_fail_closed"
+        return True, "tenant"
+    if kind == "card":
+        if set(scope) != {"kind", "card_id"}:
+            return True, "malformed_card_scope_fail_closed"
+        try:
+            target = _canonical_uuid(scope.get("card_id"), "card_id")
+        except ValueError:
+            return True, "malformed_card_scope_fail_closed"
+        return (target == _canonical_uuid(card_id, "card_id")), "card"
+    if kind == "report":
+        if set(scope) != {"kind", "report_id"}:
+            return True, "malformed_report_scope_fail_closed"
+        try:
+            target = _canonical_uuid(scope.get("report_id"), "report_id")
+        except ValueError:
+            return True, "malformed_report_scope_fail_closed"
+        return (target == _canonical_uuid(report_id, "report_id")), "report"
+    if kind == "person":
+        if set(scope) != {"kind", "person_ref"}:
+            return True, "malformed_person_scope_fail_closed"
+        raw = scope.get("person_ref")
+        if not isinstance(raw, str) or not has_visible_character(raw):
+            return True, "malformed_person_scope_fail_closed"
+        target = raw.strip()
+        return (target == person_ref), "person"
+    return True, "unknown_scope_kind_fail_closed"
+
+
+def _require_campus_role(
+    conn, *, tenant_id: str, handle: str, roles: tuple[str, ...], action: str
+) -> str:
+    if not isinstance(handle, str) or not has_visible_character(handle):
+        raise ValueError(f"{action} requires a named operator handle")
+    clean = handle.strip()
+    for role in roles:
+        if holds_role(conn, tenant_id=tenant_id, handle=clean, role=role, zone=None):
+            return clean
+    raise PermissionError(
+        f"operator {clean!r} is not authorized to {action} on tenant "
+        f"{tenant_id}: requires an active campus-wide seat in {roles}"
+    )
+
+
+def establish_retention_policy(
+    conn,
+    *,
+    tenant_id: str,
+    policy_ref: str,
+    retention_seconds: int,
+    established_by: str,
+    data_class: str = REPORT_CONTENT_CLASS,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Establish (or supersede) a campus's institutional retention schedule.
+
+    Requires an active campus-wide `approver` (`zone IS NULL`) or
+    `shield_officer` seat on `tenant_id`. Existing clocks attached under an
+    earlier policy retain their original policy and expiry; future reports and
+    worker backfills attach the newly active schedule.
+    """
+    tid = _canonical_uuid(tenant_id, "tenant_id")
+    cls = _validate_data_class(data_class)
+    ref = _validate_policy_ref(policy_ref)
+    secs = _validate_retention_seconds(retention_seconds)
+    at = _require_aware_utc(now, "now")
+    with conn.transaction():
+        actor = _require_campus_role(
+            conn,
+            tenant_id=tid,
+            handle=established_by,
+            roles=POLICY_ESTABLISHER_ROLES,
+            action="establish a retention policy",
+        )
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tid)
+            cur.execute(
+                "SELECT policy_id, policy_ref, established_at "
+                "FROM spine.retention_policies "
+                "WHERE tenant_id = %s AND data_class = %s "
+                "AND superseded_at IS NULL FOR UPDATE",
+                (tid, cls),
+            )
+            prior = cur.fetchone()
+            superseded_ref = None
+            if prior is not None:
+                prior_id, superseded_ref, prior_established_at = (
+                    prior[0], prior[1], prior[2]
+                )
+                if at < prior_established_at.astimezone(timezone.utc):
+                    raise ValueError(
+                        "supersession timestamp cannot precede the prior "
+                        "policy's established_at"
+                    )
+                cur.execute(
+                    "UPDATE spine.retention_policies "
+                    "SET superseded_at = %s, superseded_by = %s "
+                    "WHERE tenant_id = %s AND policy_id = %s",
+                    (at, actor, tid, prior_id),
+                )
+            cur.execute(
+                "INSERT INTO spine.retention_policies "
+                "(tenant_id, data_class, policy_ref, retention_seconds, "
+                " established_by, established_at) "
+                "VALUES (%s, %s, %s, %s, %s, %s) "
+                "RETURNING policy_id, established_at",
+                (tid, cls, ref, secs, actor, at),
+            )
+            policy_id, established_at = cur.fetchone()
+    return {
+        "policy_id": str(policy_id),
+        "tenant_id": tid,
+        "data_class": cls,
+        "policy_ref": ref,
+        "retention_seconds": secs,
+        "established_by": actor,
+        "established_at": established_at,
+        "superseded_policy_ref": superseded_ref,
+    }
+
+
+def active_retention_policy(
+    conn, *, tenant_id: str, data_class: str = REPORT_CONTENT_CLASS
+) -> dict[str, Any] | None:
+    """Read the campus's currently active retention schedule, or None."""
+    tid = _canonical_uuid(tenant_id, "tenant_id")
+    cls = _validate_data_class(data_class)
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tid)
+        cur.execute(
+            "SELECT policy_id, policy_ref, retention_seconds, "
+            "established_by, established_at "
+            "FROM spine.retention_policies "
+            "WHERE tenant_id = %s AND data_class = %s "
+            "AND superseded_at IS NULL",
+            (tid, cls),
+        )
+        row = cur.fetchone()
+    if row is None:
+        return None
+    return {
+        "policy_id": str(row[0]),
+        "tenant_id": tid,
+        "data_class": cls,
+        "policy_ref": row[1],
+        "retention_seconds": int(row[2]),
+        "established_by": row[3],
+        "established_at": row[4],
+    }
+
+
+def attach_report_clock(
+    conn,
+    *,
+    tenant_id: str,
+    report_id: str,
+    started_at: datetime,
+    data_class: str = REPORT_CONTENT_CLASS,
+) -> dict[str, Any] | None:
+    """Attach a `spine.retention_clocks` row for a report under the active policy.
+
+    Runs inside the caller's transaction (e.g. `intake_report`'s atomic block)
+    so the report and its clock commit together. Returns None without writing
+    if the campus has not established an active policy for `data_class`.
+    Idempotent on `(tenant_id, subject_ref, data_class)`.
+    """
+    tid = _canonical_uuid(tenant_id, "tenant_id")
+    rid = _canonical_uuid(report_id, "report_id")
+    cls = _validate_data_class(data_class)
+    start = _require_aware_utc(started_at, "started_at")
+    subject = report_subject_ref(rid)
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tid)
+        cur.execute(
+            "SELECT policy_ref, retention_seconds "
+            "FROM spine.retention_policies "
+            "WHERE tenant_id = %s AND data_class = %s "
+            "AND superseded_at IS NULL",
+            (tid, cls),
+        )
+        pol = cur.fetchone()
+        if pol is None:
+            return None
+        policy_ref, secs = pol[0], int(pol[1])
+        expires_at = start + timedelta(seconds=secs)
+        cur.execute(
+            "INSERT INTO spine.retention_clocks "
+            "(tenant_id, subject_ref, data_class, policy_ref, expires_at, state) "
+            "VALUES (%s, %s, %s, %s, %s, 'running') "
+            "ON CONFLICT (tenant_id, subject_ref, data_class) "
+            "WHERE data_class = 'report_content' DO NOTHING "
+            "RETURNING clock_id, expires_at, state",
+            (tid, subject, cls, policy_ref, expires_at),
+        )
+        inserted = cur.fetchone()
+        if inserted is not None:
+            return {
+                "clock_id": str(inserted[0]),
+                "tenant_id": tid,
+                "subject_ref": subject,
+                "data_class": cls,
+                "policy_ref": policy_ref,
+                "expires_at": inserted[1],
+                "state": inserted[2],
+                "created": True,
+            }
+        cur.execute(
+            "SELECT clock_id, policy_ref, expires_at, state "
+            "FROM spine.retention_clocks "
+            "WHERE tenant_id = %s AND subject_ref = %s AND data_class = %s",
+            (tid, subject, cls),
+        )
+        existing = cur.fetchone()
+    if existing is None:
+        return None
+    return {
+        "clock_id": str(existing[0]),
+        "tenant_id": tid,
+        "subject_ref": subject,
+        "data_class": cls,
+        "policy_ref": existing[1],
+        "expires_at": existing[2],
+        "state": existing[3],
+        "created": False,
+    }
+
+
+def _resolve_scope_cards(cur, tenant_id: str, scope: dict[str, Any]) -> list[str]:
+    """Resolve existing `card_id`s in `tenant_id` covered by a validated scope."""
+    kind = scope["kind"]
+    if kind == "card":
+        cid = scope["card_id"]
+        cur.execute(
+            "SELECT card_id FROM spine.cards "
+            "WHERE tenant_id = %s AND card_id = %s::uuid",
+            (tenant_id, cid),
+        )
+        row = cur.fetchone()
+        if row is None:
+            raise LookupError(f"no card {cid!r} in tenant {tenant_id}")
+        return [str(row[0])]
+    if kind == "report":
+        rid = scope["report_id"]
+        cur.execute(
+            "SELECT card_id FROM spine.reports "
+            "WHERE tenant_id = %s AND report_id = %s::uuid",
+            (tenant_id, rid),
+        )
+        row = cur.fetchone()
+        if row is None:
+            raise LookupError(f"no report {rid!r} in tenant {tenant_id}")
+        return [str(row[0])]
+    if kind == "person":
+        pref = scope["person_ref"]
+        cur.execute(
+            "SELECT DISTINCT card_id FROM spine.reports "
+            "WHERE tenant_id = %s "
+            "AND (reporter_ref = %s "
+            "     OR (%s = 'anonymous' AND reporter_ref IS NULL)) "
+            "ORDER BY card_id",
+            (tenant_id, pref, pref),
+        )
+        return [str(r[0]) for r in cur.fetchall()]
+    if kind == "tenant":
+        cur.execute(
+            "SELECT DISTINCT r.card_id FROM spine.reports r "
+            "WHERE r.tenant_id = %s ORDER BY r.card_id",
+            (tenant_id,),
+        )
+        return [str(r[0]) for r in cur.fetchall()]
+    raise ValueError(f"unsupported scope kind {kind!r}")
+
+
+def place_legal_hold(
+    conn,
+    *,
+    tenant_id: str,
+    scope: dict[str, Any],
+    placed_by: str,
+    reason: str,
+    two_person_review: dict[str, Any] | None = None,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Place an institutional legal hold and seal `retention.hold_placed`."""
+    tid = _canonical_uuid(tenant_id, "tenant_id")
+    clean_scope = validate_legal_hold_scope(scope)
+    if not isinstance(reason, str) or not has_visible_character(reason):
+        raise ValueError("placing a legal hold requires a non-blank reason")
+    if two_person_review is not None and not isinstance(two_person_review, dict):
+        raise ValueError(
+            "two_person_review must be a JSON object (dict) or None"
+        )
+    at = _require_aware_utc(now, "now")
+    _assert_read_committed_attr(conn, action="place_legal_hold")
+    with conn.transaction():
+        actor = _require_campus_role(
+            conn,
+            tenant_id=tid,
+            handle=placed_by,
+            roles=HOLD_OPERATOR_ROLES,
+            action="place a legal hold",
+        )
+        with conn.cursor() as cur:
+            _assert_read_committed_server(cur, action="place_legal_hold")
+            assert_session_tenant(cur, tid)
+            # Serialize with `sweep_retention()`'s shared tenant hold lock
+            # BEFORE checking shred state or inserting the hold (W1).
+            cur.execute(
+                "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                (_legal_hold_lock_key(tid),),
+            )
+            cards = _resolve_scope_cards(cur, tid, clean_scope)
+            # For card/report-targeted holds, serialize on the canonical slice
+            # advisory lock (`_slice_lock_key`) BEFORE `cards FOR SHARE` and
+            # `dek_registry` so direct `shred_envelope()` calls cannot race
+            # with `place_legal_hold()` (W1, R2-5).
+            if clean_scope["kind"] == "card":
+                target_card = clean_scope["card_id"]
+                cur.execute(
+                    "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                    (_slice_lock_key(tid, target_card),),
+                )
+                cur.execute(
+                    "SELECT 1 FROM spine.cards "
+                    "WHERE tenant_id = %s AND card_id = %s::uuid FOR SHARE",
+                    (tid, target_card),
+                )
+                cur.execute(
+                    "SELECT COUNT(*), COUNT(*) FILTER (WHERE shredded_at IS NULL) "
+                    "FROM spine.dek_registry "
+                    "WHERE tenant_id = %s AND card_id = %s::uuid",
+                    (tid, target_card),
+                )
+                dek_counts = cur.fetchone()
+                if dek_counts is not None and dek_counts[0] > 0 and dek_counts[1] == 0:
+                    raise ValueError(
+                        f"card {target_card!r} content is already shredded"
+                    )
+            elif clean_scope["kind"] == "report":
+                target_report = clean_scope["report_id"]
+                cur.execute(
+                    "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                    (_slice_lock_key(tid, cards[0]),),
+                )
+                cur.execute(
+                    "SELECT 1 FROM spine.cards "
+                    "WHERE tenant_id = %s AND card_id = %s::uuid FOR SHARE",
+                    (tid, cards[0]),
+                )
+                cur.execute(
+                    "SELECT COUNT(*), COUNT(*) FILTER (WHERE d.shredded_at IS NULL) "
+                    "FROM spine.reports r "
+                    "JOIN spine.dek_registry d "
+                    "  ON d.tenant_id = r.tenant_id "
+                    " AND d.card_id = r.card_id "
+                    " AND d.person_ref = COALESCE(r.reporter_ref, 'anonymous') "
+                    "WHERE r.tenant_id = %s AND r.report_id = %s::uuid",
+                    (tid, target_report),
+                )
+                dek_counts = cur.fetchone()
+                if dek_counts is not None and dek_counts[0] > 0 and dek_counts[1] == 0:
+                    raise ValueError(
+                        f"report {target_report!r} content is already shredded"
+                    )
+            cur.execute(
+                "INSERT INTO spine.legal_holds "
+                "(tenant_id, scope, placed_by, two_person_review, placed_at) "
+                "VALUES (%s, %s, %s, %s, %s) "
+                "RETURNING hold_id, placed_at",
+                (
+                    tid,
+                    json.dumps(clean_scope),
+                    actor,
+                    json.dumps(two_person_review) if two_person_review is not None else None,
+                    at,
+                ),
+            )
+            hold_id, placed_at = cur.fetchone()
+            hid = str(hold_id)
+            payload = {
+                "hold_id": hid,
+                "scope": _sealed_scope_summary(clean_scope),
+                "reason": reason.strip(),
+                "placed_by": actor,
+                "placed_at": placed_at.isoformat(),
+                "_actor": _human_actor(actor),
+            }
+            for cid in cards:
+                cur.execute(
+                    "INSERT INTO spine.event_staging "
+                    "(tenant_id, card_id, literal, payload) "
+                    "VALUES (%s, %s::uuid, 'retention.hold_placed', %s)",
+                    (tid, cid, json.dumps(payload)),
+                )
+    return {
+        "hold_id": hid,
+        "tenant_id": tid,
+        "scope": clean_scope,
+        "placed_by": actor,
+        "placed_at": placed_at,
+        "affected_cards": cards,
+    }
+
+
+def lift_legal_hold(
+    conn,
+    *,
+    tenant_id: str,
+    hold_id: str,
+    lifted_by: str,
+    reason: str,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Lift an active legal hold and seal `retention.hold_lifted`."""
+    tid = _canonical_uuid(tenant_id, "tenant_id")
+    hid = _canonical_uuid(hold_id, "hold_id")
+    if not isinstance(reason, str) or not has_visible_character(reason):
+        raise ValueError("lifting a legal hold requires a non-blank reason")
+    at = _require_aware_utc(now, "now")
+    with conn.transaction():
+        actor = _require_campus_role(
+            conn,
+            tenant_id=tid,
+            handle=lifted_by,
+            roles=HOLD_OPERATOR_ROLES,
+            action="lift a legal hold",
+        )
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tid)
+            cur.execute(
+                "SELECT scope, placed_at, lifted_at FROM spine.legal_holds "
+                "WHERE tenant_id = %s AND hold_id = %s::uuid FOR UPDATE",
+                (tid, hid),
+            )
+            row = cur.fetchone()
+            if row is None:
+                raise LookupError(f"no legal hold {hid!r} in tenant {tid}")
+            scope, placed_at, lifted_at = row[0], row[1], row[2]
+            if lifted_at is not None:
+                raise ValueError(f"legal hold {hid!r} is already lifted")
+            if at < placed_at.astimezone(timezone.utc):
+                raise ValueError(
+                    "legal hold lift timestamp cannot precede placed_at"
+                )
+            cur.execute(
+                "UPDATE spine.legal_holds SET lifted_at = %s "
+                "WHERE tenant_id = %s AND hold_id = %s::uuid",
+                (at, tid, hid),
+            )
+            cards: list[str] = []
+            try:
+                valid_scope = validate_legal_hold_scope(scope)
+            except ValueError:
+                valid_scope = None
+            if valid_scope is not None:
+                try:
+                    cards = _resolve_scope_cards(cur, tid, valid_scope)
+                except LookupError:
+                    cards = []
+            payload = {
+                "hold_id": hid,
+                "scope": _sealed_scope_summary(scope),
+                "reason": reason.strip(),
+                "lifted_by": actor,
+                "lifted_at": at.isoformat(),
+                "_actor": _human_actor(actor),
+            }
+            for cid in cards:
+                cur.execute(
+                    "INSERT INTO spine.event_staging "
+                    "(tenant_id, card_id, literal, payload) "
+                    "VALUES (%s, %s::uuid, 'retention.hold_lifted', %s)",
+                    (tid, cid, json.dumps(payload)),
+                )
+    return {
+        "hold_id": hid,
+        "tenant_id": tid,
+        "lifted_by": actor,
+        "lifted_at": at,
+        "affected_cards": cards,
+    }
+
+
+def pause_retention_clock(
+    conn,
+    *,
+    tenant_id: str,
+    clock_id: str,
+    cause: str,
+    paused_by: str,
+    reason: str,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Pause a report retention clock by an authorized seat and seal why."""
+    tid = _canonical_uuid(tenant_id, "tenant_id")
+    cid = _canonical_uuid(clock_id, "clock_id")
+    if cause not in PAUSE_CAUSES:
+        raise ValueError(
+            f"invalid pause cause {cause!r}; expected one of {sorted(PAUSE_CAUSES)}"
+        )
+    if not isinstance(reason, str) or not has_visible_character(reason):
+        raise ValueError("pausing a retention clock requires a non-blank reason")
+    at = _require_aware_utc(now, "now")
+    _assert_read_committed_attr(conn, action="pause_retention_clock")
+    with conn.transaction():
+        actor = _require_campus_role(
+            conn,
+            tenant_id=tid,
+            handle=paused_by,
+            roles=HOLD_OPERATOR_ROLES,
+            action="pause a retention clock",
+        )
+        with conn.cursor() as cur:
+            _assert_read_committed_server(cur, action="pause_retention_clock")
+            assert_session_tenant(cur, tid)
+            # Read-only lookup of clock -> report -> (card_id, person_ref)
+            # first so we acquire locks in the canonical order of
+            # `sweep_retention()` / `shred_envelope()` (R2-2, zero AB-BA):
+            #   1. slice:{tid}:{card_id} EXCL advisory xact lock
+            #   2. spine.dek_registry (all slice classes ORDER BY data_class ASC FOR SHARE)
+            #   3. spine.retention_clocks FOR UPDATE
+            cur.execute(
+                "SELECT subject_ref, data_class, policy_ref, expires_at, state "
+                "FROM spine.retention_clocks "
+                "WHERE tenant_id = %s AND clock_id = %s::uuid",
+                (tid, cid),
+            )
+            clk_probe = cur.fetchone()
+            if clk_probe is None:
+                raise LookupError(f"no retention clock {cid!r} in tenant {tid}")
+            rep_id = parse_report_subject_ref(clk_probe[0])
+            if rep_id is None:
+                raise ValueError(f"clock {cid!r} does not reference a report subject")
+            cur.execute(
+                "SELECT card_id, COALESCE(reporter_ref, 'anonymous') "
+                "FROM spine.reports "
+                "WHERE tenant_id = %s AND report_id = %s::uuid",
+                (tid, rep_id),
+            )
+            rep_probe = cur.fetchone()
+            if rep_probe is None:
+                raise LookupError(f"report {rep_id!r} for clock {cid!r} not found")
+            card_id, person_ref = str(rep_probe[0]), str(rep_probe[1])
+
+            cur.execute(
+                "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                (_slice_lock_key(tid, card_id),),
+            )
+            cur.execute(
+                "SELECT dek_id, shredded_at "
+                "FROM spine.dek_registry "
+                "WHERE tenant_id = %s AND person_ref = %s "
+                "AND card_id = %s::uuid "
+                "ORDER BY data_class ASC FOR SHARE",
+                (tid, person_ref, card_id),
+            )
+            dek_rows = cur.fetchall()
+            if dek_rows and all(sh_at is not None for _, sh_at in dek_rows):
+                raise ValueError(f"clock {cid!r} content is already shredded")
+
+            cur.execute(
+                "SELECT subject_ref, data_class, policy_ref, expires_at, state "
+                "FROM spine.retention_clocks "
+                "WHERE tenant_id = %s AND clock_id = %s::uuid FOR UPDATE",
+                (tid, cid),
+            )
+            clk = cur.fetchone()
+            if clk is None:
+                raise LookupError(f"no retention clock {cid!r} in tenant {tid}")
+            subject_ref, _data_class, policy_ref, _expires_at, _state = clk
+            cur.execute(
+                "INSERT INTO spine.retention_pauses "
+                "(tenant_id, clock_id, cause, paused_at) "
+                "VALUES (%s, %s::uuid, %s, %s) RETURNING pause_id, paused_at",
+                (tid, cid, cause, at),
+            )
+            pause_id, paused_at = cur.fetchone()
+            cur.execute(
+                "UPDATE spine.retention_clocks SET state = 'paused' "
+                "WHERE tenant_id = %s AND clock_id = %s::uuid",
+                (tid, cid),
+            )
+            payload = {
+                "clock_id": cid,
+                "pause_id": str(pause_id),
+                "subject_ref": subject_ref,
+                "policy_ref": policy_ref,
+                "cause": cause,
+                "reason": reason.strip(),
+                "paused_at": paused_at.isoformat(),
+                "_actor": _human_actor(actor),
+            }
+            cur.execute(
+                "INSERT INTO spine.event_staging "
+                "(tenant_id, card_id, literal, payload) "
+                "VALUES (%s, %s::uuid, 'retention.clock_paused', %s)",
+                (tid, card_id, json.dumps(payload)),
+            )
+    return {
+        "pause_id": str(pause_id),
+        "clock_id": cid,
+        "tenant_id": tid,
+        "cause": cause,
+        "paused_at": paused_at,
+        "state": "paused",
+    }
+
+
+def resume_retention_clock(
+    conn,
+    *,
+    tenant_id: str,
+    clock_id: str,
+    resumed_by: str,
+    reason: str,
+    pause_id: str | None = None,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Resume a paused report retention clock by an authorized seat and seal why."""
+    tid = _canonical_uuid(tenant_id, "tenant_id")
+    cid = _canonical_uuid(clock_id, "clock_id")
+    target_pid = _canonical_uuid(pause_id, "pause_id") if pause_id is not None else None
+    if not isinstance(reason, str) or not has_visible_character(reason):
+        raise ValueError("resuming a retention clock requires a non-blank reason")
+    at = _require_aware_utc(now, "now")
+    _assert_read_committed_attr(conn, action="resume_retention_clock")
+    with conn.transaction():
+        actor = _require_campus_role(
+            conn,
+            tenant_id=tid,
+            handle=resumed_by,
+            roles=HOLD_OPERATOR_ROLES,
+            action="resume a retention clock",
+        )
+        with conn.cursor() as cur:
+            _assert_read_committed_server(cur, action="resume_retention_clock")
+            assert_session_tenant(cur, tid)
+            # Canonical lock order matching `sweep_retention()` / `shred_envelope()`
+            # (R2-2, zero AB-BA):
+            #   1. slice:{tid}:{card_id} EXCL advisory xact lock
+            #   2. spine.dek_registry (all slice classes ORDER BY data_class ASC FOR SHARE)
+            #   3. spine.retention_clocks FOR UPDATE
+            #   4. spine.retention_pauses FOR UPDATE
+            cur.execute(
+                "SELECT subject_ref, data_class, policy_ref, expires_at, state "
+                "FROM spine.retention_clocks "
+                "WHERE tenant_id = %s AND clock_id = %s::uuid",
+                (tid, cid),
+            )
+            clk_probe = cur.fetchone()
+            if clk_probe is None:
+                raise LookupError(f"no retention clock {cid!r} in tenant {tid}")
+            rep_id = parse_report_subject_ref(clk_probe[0])
+            if rep_id is None:
+                raise ValueError(f"clock {cid!r} does not reference a report subject")
+            cur.execute(
+                "SELECT card_id, COALESCE(reporter_ref, 'anonymous') "
+                "FROM spine.reports "
+                "WHERE tenant_id = %s AND report_id = %s::uuid",
+                (tid, rep_id),
+            )
+            rep_probe = cur.fetchone()
+            if rep_probe is None:
+                raise LookupError(f"report {rep_id!r} for clock {cid!r} not found")
+            card_id, person_ref = str(rep_probe[0]), str(rep_probe[1])
+
+            cur.execute(
+                "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                (_slice_lock_key(tid, card_id),),
+            )
+            cur.execute(
+                "SELECT dek_id, shredded_at "
+                "FROM spine.dek_registry "
+                "WHERE tenant_id = %s AND person_ref = %s "
+                "AND card_id = %s::uuid "
+                "ORDER BY data_class ASC FOR SHARE",
+                (tid, person_ref, card_id),
+            )
+            dek_rows = cur.fetchall()
+            if dek_rows and all(sh_at is not None for _, sh_at in dek_rows):
+                raise ValueError(f"clock {cid!r} content is already shredded")
+
+            cur.execute(
+                "SELECT subject_ref, data_class, policy_ref, expires_at, state "
+                "FROM spine.retention_clocks "
+                "WHERE tenant_id = %s AND clock_id = %s::uuid FOR UPDATE",
+                (tid, cid),
+            )
+            clk = cur.fetchone()
+            if clk is None:
+                raise LookupError(f"no retention clock {cid!r} in tenant {tid}")
+            subject_ref, _data_class, policy_ref, expires_at, _state = clk
+            # Lock ALL pauses for this clock so overlapping completed/open
+            # intervals coalesce without double-counting.
+            cur.execute(
+                "SELECT pause_id, cause, paused_at, resumed_at "
+                "FROM spine.retention_pauses "
+                "WHERE tenant_id = %s AND clock_id = %s::uuid "
+                "ORDER BY paused_at, pause_id FOR UPDATE",
+                (tid, cid),
+            )
+            all_pauses = cur.fetchall()
+            completed: list[tuple[datetime, datetime]] = []
+            to_resume: list[tuple[str, str, datetime]] = []
+            remaining_open = 0
+            for pid, cause, paused_at, resumed_at in all_pauses:
+                pid_s = str(pid)
+                if resumed_at is not None:
+                    completed.append((paused_at, resumed_at))
+                elif target_pid is None or pid_s == target_pid:
+                    to_resume.append((pid_s, cause, paused_at))
+                else:
+                    remaining_open += 1
+            if not to_resume:
+                raise ValueError(f"no open retention pause to resume on clock {cid!r}")
+            for _pid_s, _cause, paused_at in to_resume:
+                if at < paused_at.astimezone(timezone.utc):
+                    raise ValueError(
+                        "retention clock resume timestamp cannot precede paused_at"
+                    )
+            resumed_ids = [pid_s for pid_s, _, _ in to_resume]
+            for pid_s in resumed_ids:
+                cur.execute(
+                    "UPDATE spine.retention_pauses SET resumed_at = %s "
+                    "WHERE tenant_id = %s AND pause_id = %s::uuid",
+                    (at, tid, pid_s),
+                )
+            delta = _incremental_pause_delta(
+                completed, [(paused_at, at) for _, _, paused_at in to_resume]
+            )
+            new_expires = expires_at + delta
+            new_state = "paused" if remaining_open > 0 else "running"
+            cur.execute(
+                "UPDATE spine.retention_clocks SET state = %s, expires_at = %s "
+                "WHERE tenant_id = %s AND clock_id = %s::uuid",
+                (new_state, new_expires, tid, cid),
+            )
+            for pid_s, cause, paused_at in to_resume:
+                payload = {
+                    "clock_id": cid,
+                    "pause_id": pid_s,
+                    "subject_ref": subject_ref,
+                    "policy_ref": policy_ref,
+                    "cause": cause,
+                    "reason": reason.strip(),
+                    "paused_at": paused_at.isoformat(),
+                    "resumed_at": at.isoformat(),
+                    "effective_expires_at": new_expires.isoformat(),
+                    "_actor": _human_actor(actor),
+                }
+                cur.execute(
+                    "INSERT INTO spine.event_staging "
+                    "(tenant_id, card_id, literal, payload) "
+                    "VALUES (%s, %s::uuid, 'retention.clock_resumed', %s)",
+                    (tid, card_id, json.dumps(payload)),
+                )
+    return {
+        "clock_id": cid,
+        "resumed_pause_ids": resumed_ids,
+        "state": new_state,
+        "effective_expires_at": new_expires,
+    }
+
+
+def _pause_event_info(cur, tenant_id: str, card_id: str, pause_id: str) -> tuple[bool, bool]:
+    """Return `(event_exists, managed_by_worker)` for `pause_id` on `card_id`."""
+    cur.execute(
+        "SELECT payload->>'managed_by' FROM spine.event_staging "
+        "WHERE tenant_id = %s AND card_id = %s::uuid "
+        "AND literal = 'retention.clock_paused' "
+        "AND payload->>'pause_id' = %s LIMIT 1",
+        (tenant_id, card_id, pause_id),
+    )
+    row = cur.fetchone()
+    if row is not None:
+        return True, row[0] == WORKER_ACTOR_REF
+    cur.execute(
+        "SELECT payload->>'managed_by' FROM spine.events "
+        "WHERE tenant_id = %s AND card_id = %s::uuid "
+        "AND literal = 'retention.clock_paused' "
+        "AND payload->>'pause_id' = %s LIMIT 1",
+        (tenant_id, card_id, pause_id),
+    )
+    row = cur.fetchone()
+    if row is not None:
+        return True, row[0] == WORKER_ACTOR_REF
+    return False, False
+
+
+def _backfill_missing_clocks(conn, *, tenant_id: str) -> int:
+    """Attach `report_content` clocks to unshredded reports missing one."""
+    attached = 0
+    with conn.transaction(), conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT policy_ref, retention_seconds "
+            "FROM spine.retention_policies "
+            "WHERE tenant_id = %s AND data_class = %s "
+            "AND superseded_at IS NULL",
+            (tenant_id, REPORT_CONTENT_CLASS),
+        )
+        pol = cur.fetchone()
+        if pol is None:
+            return 0
+        policy_ref, secs = pol[0], int(pol[1])
+        cur.execute(
+            "SELECT r.report_id, r.received_at, r.provenance->>'time' "
+            "FROM spine.reports r "
+            "WHERE r.tenant_id = %s "
+            "  AND EXISTS ("
+            "      SELECT 1 FROM spine.dek_registry d "
+            "      WHERE d.tenant_id = r.tenant_id "
+            "        AND d.card_id = r.card_id "
+            "        AND d.person_ref = COALESCE(r.reporter_ref, 'anonymous') "
+            "        AND d.shredded_at IS NULL"
+            "  ) "
+            "  AND NOT EXISTS ("
+            "      SELECT 1 FROM spine.retention_clocks k "
+            "      WHERE k.tenant_id = r.tenant_id "
+            "        AND k.data_class = %s "
+            "        AND k.subject_ref = 'report:' || r.report_id::text"
+            "  ) "
+            "ORDER BY r.received_at, r.report_id",
+            (tenant_id, REPORT_CONTENT_CLASS),
+        )
+        missing = cur.fetchall()
+        for report_id, received_at, provenance_time in missing:
+            subject = report_subject_ref(str(report_id))
+            clock_start = _backfill_clock_start(received_at, provenance_time)
+            expires_at = clock_start + timedelta(seconds=secs)
+            cur.execute(
+                "INSERT INTO spine.retention_clocks "
+                "(tenant_id, subject_ref, data_class, policy_ref, expires_at, state) "
+                "VALUES (%s, %s, %s, %s, %s, 'running') "
+                "ON CONFLICT (tenant_id, subject_ref, data_class) "
+                "WHERE data_class = 'report_content' DO NOTHING "
+                "RETURNING clock_id",
+                (tenant_id, subject, REPORT_CONTENT_CLASS, policy_ref, expires_at),
+            )
+            if cur.fetchone() is not None:
+                attached += 1
+    return attached
+
+
+def _collect_slice_external_holds(
+    cur,
+    *,
+    tenant_id: str,
+    card_id: str,
+    slice_report_ids: list[str],
+    person_ref: str,
+    card_base: str,
+    card_overlay: str,
+) -> tuple[list[str], list[str], list[str]]:
+    """Return `(reasons, hold_ids, appeal_ids)` across ALL reports in a slice."""
+    reasons: list[str] = []
+    hold_ids: list[str] = []
+    seen_holds: set[str] = set()
+    appeal_ids: list[str] = []
+
+    # 1. Active legal holds across EVERY sibling report in the slice (fail-closed)
+    cur.execute(
+        "SELECT hold_id, scope FROM spine.legal_holds "
+        "WHERE tenant_id = %s AND lifted_at IS NULL "
+        "ORDER BY placed_at, hold_id",
+        (tenant_id,),
+    )
+    for hid, scope in cur.fetchall():
+        hid_s = str(hid)
+        for rid in slice_report_ids:
+            matched, detail = legal_hold_matches(
+                scope, card_id=card_id, report_id=rid, person_ref=person_ref
+            )
+            if matched:
+                if hid_s not in seen_holds:
+                    seen_holds.add(hid_s)
+                    hold_ids.append(hid_s)
+                reasons.append(f"legal_hold:{detail}")
+                break
+
+    # 2. Active appeals / contests referencing the card or ANY report in slice
+    #    (including `concerns->'emergency'` nested references).
+    cur.execute(
+        "SELECT appeal_id FROM spine.appeals "
+        "WHERE tenant_id = %s AND state IN ('opened', 'routed') "
+        "AND (card_id = %s::uuid "
+        "     OR concerns->>'card_id' = %s "
+        "     OR concerns->'emergency'->>'card_id' = %s "
+        "     OR concerns->>'report_id' = ANY(%s) "
+        "     OR concerns->'emergency'->>'report_id' = ANY(%s)) "
+        "ORDER BY created_at, appeal_id",
+        (tenant_id, card_id, card_id, card_id, slice_report_ids, slice_report_ids),
+    )
+    for (aid,) in cur.fetchall():
+        appeal_ids.append(str(aid))
+    if appeal_ids:
+        reasons.append("active_appeal")
+
+    # 2b. Queued appeals / waiting alarms in `spine.intake_overflow` across
+    #     ANY report on this card (matching `route/apply.py::_ALARM_WAITS_SQL`
+    #     so a co-reporter's queued emergency appeal holds every slice on the
+    #     card — F1, R2-3).
+    cur.execute(
+        "SELECT EXISTS ("
+        "  SELECT 1 FROM spine.intake_overflow o "
+        "  JOIN spine.reports r "
+        "    ON r.tenant_id = o.tenant_id "
+        "   AND lower(r.report_id::text) = lower(o.payload->'appeal'->>'report_id') "
+        "  WHERE o.tenant_id = %s "
+        "    AND o.drained_at IS NULL "
+        "    AND o.payload ? 'appeal' "
+        "    AND r.card_id = %s::uuid"
+        ")",
+        (tenant_id, card_id),
+    )
+    ov_row = cur.fetchone()
+    if ov_row is not None and bool(ov_row[0]):
+        reasons.append("waiting_alarm")
+
+    # 3. Life-safety hold: active emergency overlay (`engaged` or
+    #    `contact_attempted`) must never be shredded by a short clock.
+    if card_overlay in ACTIVE_EMERGENCY_OVERLAYS:
+        reasons.append("active_emergency_overlay")
+
+    # 4. Active understanding pipeline (`base = 'understanding'`) must never
+    #    have report content shredded out from under U-steps (W2).
+    if card_base == "understanding":
+        reasons.append("active_understanding")
+
+    # 5. Harm-correction reopen (ARCHITECTURE §5.7 W7-1)
+    if card_base == "reopened_for_correction":
+        reasons.append("harm_correction_reopen")
+
+    # 6. Unconfessed harm-correction (`correction.issued` with non-empty or
+    #    unreadable `harmed_recipients`, staged, sealed without a completed
+    #    confession, or quarantined), any in-flight `harm_correction` notice,
+    #    any open `restore_reach_tasks` on a `harm_correction` notice, OR any
+    #    ended `harm_correction` notice whose `confession_told_first` still
+    #    holds unreached harmed people (W3, F2).
+    cur.execute(
+        "SELECT ("
+        "  EXISTS ("
+        "    SELECT 1 FROM spine.event_staging s "
+        "    WHERE s.tenant_id = %s AND s.card_id = %s::uuid "
+        "      AND s.literal = 'correction.issued' AND NOT s.folded "
+        "      AND CASE WHEN jsonb_typeof(s.payload->'harmed_recipients') = 'array' "
+        "               THEN jsonb_array_length(s.payload->'harmed_recipients') > 0 "
+        "               ELSE true END"
+        "  ) OR EXISTS ("
+        "    SELECT 1 FROM spine.events e "
+        "    WHERE e.tenant_id = %s AND e.card_id = %s::uuid "
+        "      AND e.literal = 'correction.issued' "
+        "      AND CASE WHEN jsonb_typeof(e.payload->'harmed_recipients') = 'array' "
+        "               THEN jsonb_array_length(e.payload->'harmed_recipients') > 0 "
+        "               ELSE true END "
+        "      AND NOT EXISTS ("
+        "        SELECT 1 FROM spine.notices n "
+        "        JOIN spine.events x "
+        "          ON x.tenant_id = e.tenant_id "
+        "         AND x.card_id = n.card_id "
+        "         AND x.literal IN ('notice.resolved', 'notice.expired') "
+        "         AND x.payload->>'notice_id' = n.notice_id::text "
+        "        WHERE n.tenant_id = e.tenant_id "
+        "          AND n.card_id = e.card_id "
+        "          AND n.harm_correction "
+        "          AND n.correction_event_id = e.event_id"
+        "      )"
+        "  ) OR EXISTS ("
+        "    SELECT 1 FROM spine.staging_quarantine q "
+        "    WHERE q.tenant_id = %s AND q.staging_row->>'card_id' = %s "
+        "      AND q.staging_row->>'literal' = 'correction.issued' "
+        "      AND CASE WHEN jsonb_typeof(q.staging_row->'payload'->'harmed_recipients') = 'array' "
+        "               THEN jsonb_array_length(q.staging_row->'payload'->'harmed_recipients') > 0 "
+        "               ELSE true END "
+        "      AND q.reconciled_at IS NULL"
+        "  ) OR EXISTS ("
+        "    SELECT 1 FROM spine.notices n "
+        "    WHERE n.tenant_id = %s AND n.card_id = %s::uuid "
+        "      AND n.harm_correction "
+        "      AND n.state NOT IN ('withdrawn', 'rejected', 'expired', "
+        "                          'dispatch_expired', 'notice_resolved')"
+        "  ) OR EXISTS ("
+        "    SELECT 1 FROM spine.restore_reach_tasks t "
+        "    JOIN spine.notices n "
+        "      ON n.tenant_id = t.tenant_id AND n.notice_id = t.notice_id "
+        "    WHERE t.tenant_id = %s AND n.card_id = %s::uuid "
+        "      AND n.harm_correction AND t.resolved_at IS NULL"
+        "  )"
+        ")",
+        (
+            tenant_id, card_id,
+            tenant_id, card_id,
+            tenant_id, card_id,
+            tenant_id, card_id,
+            tenant_id, card_id,
+        ),
+    )
+    hc_row = cur.fetchone()
+    if hc_row is not None and bool(hc_row[0]):
+        reasons.append("active_harm_correction")
+    else:
+        cur.execute(
+            "SELECT DISTINCT n.notice_id::text "
+            "FROM spine.notices n "
+            "WHERE n.tenant_id = %s AND n.card_id = %s::uuid "
+            "  AND n.harm_correction "
+            "  AND (n.state IN ('expired', 'dispatch_expired', 'notice_resolved') "
+            "       OR EXISTS ("
+            "           SELECT 1 FROM spine.events e "
+            "           WHERE e.tenant_id = n.tenant_id "
+            "             AND e.card_id = n.card_id "
+            "             AND e.literal IN ('notice.resolved', 'notice.expired') "
+            "             AND e.payload->>'notice_id' = n.notice_id::text"
+            "       ))",
+            (tenant_id, card_id),
+        )
+        ended_confessions = [str(r[0]) for r in cur.fetchall()]
+        if ended_confessions:
+            from packages.spine.notify.confession import confession_told_first
+
+            for notice_id in ended_confessions:
+                tf = confession_told_first(
+                    cur.connection, tenant_id=tenant_id, notice_id=notice_id
+                )
+                if not tf.get("told_first"):
+                    reasons.append("active_harm_correction")
+                    break
+
+    return sorted(set(reasons)), hold_ids, appeal_ids
+
+
+def sweep_retention(
+    conn, *, tenant_id: str, now: datetime | None = None
+) -> dict[str, Any]:
+    """One slice-atomic retention worker pass for `tenant_id` at clock `now`.
+
+    Groups due/paused unshredded clocks by Ruling 48 DEK slice
+    `(tenant_id, person_ref, card_id)`. Locks DEKs in canonical `ORDER BY
+    data_class ASC` (matching `envelope.shred_envelope`) and sibling clocks in
+    `ORDER BY clock_id ASC`, preventing AB-BA deadlocks, sibling-report
+    spoliation, and mutual sibling pause deadlocks.
+    """
+    tid = _canonical_uuid(tenant_id, "tenant_id")
+    at = _require_aware_utc(now, "now")
+    _assert_sweep_connection_contract(conn)
+
+    attached = _backfill_missing_clocks(conn, tenant_id=tid)
+
+    # Candidate discovery checks whether ANY DEK in the person×card slice is
+    # still live (`d.shredded_at IS NULL`) across ALL data classes (e.g. a
+    # surviving `ai_prose` DEK when `report_content` was already shredded — W2).
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tid)
+        cur.execute(
+            "SELECT DISTINCT r.card_id, COALESCE(r.reporter_ref, 'anonymous') AS person_ref "
+            "FROM spine.retention_clocks k "
+            "JOIN spine.reports r "
+            "  ON r.tenant_id = k.tenant_id "
+            " AND k.subject_ref = 'report:' || r.report_id::text "
+            "WHERE k.tenant_id = %s "
+            "  AND k.data_class = %s "
+            "  AND EXISTS ("
+            "      SELECT 1 FROM spine.dek_registry d "
+            "      WHERE d.tenant_id = r.tenant_id "
+            "        AND d.card_id = r.card_id "
+            "        AND d.person_ref = COALESCE(r.reporter_ref, 'anonymous') "
+            "        AND d.shredded_at IS NULL"
+            "  ) "
+            "  AND ((k.state = 'running' AND k.expires_at <= %s) "
+            "       OR k.state = 'paused') "
+            "ORDER BY r.card_id, person_ref",
+            (tid, REPORT_CONTENT_CLASS, at),
+        )
+        candidate_slices = [(str(r[0]), str(r[1])) for r in cur.fetchall()]
+
+    shredded = 0
+    held = 0
+    resumed = 0
+    already_shredded = 0
+    skipped_locked = 0
+    held_details: list[dict[str, Any]] = []
+    slice_errors: list[dict[str, str]] = []
+
+    for card_id, person_ref in candidate_slices:
+        slice_shredded = 0
+        slice_held = 0
+        slice_resumed = 0
+        slice_held_details: list[dict[str, Any]] = []
+        try:
+            with conn.transaction():
+                with conn.cursor() as cur:
+                    assert_session_tenant(cur, tid)
+
+                    # 0. Canonical non-blocking lock acquisition (W1, W2, F1):
+                    #    (a) tenant legal-hold shared lock (pairs with place_legal_hold EXCL)
+                    #    (b) tenant appeal shared lock (pairs with appeal.open_appeal EXCL)
+                    #    (c) tenant member_web shared lock (pairs with appeal.submit_appeal /
+                    #        damper overflow queue EXCL)
+                    #    (d) slice exclusive lock (pairs with understand.runs.record_step &
+                    #        envelope.shred_envelope EXCL)
+                    #    (e) spine.cards FOR SHARE SKIP LOCKED (pairs with open_appeal /
+                    #        reopen_for_correction / commit_action FOR NO KEY UPDATE)
+                    cur.execute(
+                        "SELECT pg_try_advisory_xact_lock_shared(hashtextextended(%s, 0))",
+                        (_legal_hold_lock_key(tid),),
+                    )
+                    lh_row = cur.fetchone()
+                    if not (lh_row and lh_row[0]):
+                        skipped_locked += 1
+                        continue
+
+                    cur.execute(
+                        "SELECT pg_try_advisory_xact_lock_shared(hashtext(%s))",
+                        (f"{tid}:appeal",),
+                    )
+                    ap_row = cur.fetchone()
+                    if not (ap_row and ap_row[0]):
+                        skipped_locked += 1
+                        continue
+
+                    cur.execute(
+                        "SELECT pg_try_advisory_xact_lock_shared(hashtext(%s))",
+                        (f"{tid}:member_web",),
+                    )
+                    web_row = cur.fetchone()
+                    if not (web_row and web_row[0]):
+                        skipped_locked += 1
+                        continue
+
+                    cur.execute(
+                        "SELECT pg_try_advisory_xact_lock(hashtextextended(%s, 0))",
+                        (_slice_lock_key(tid, card_id),),
+                    )
+                    sl_row = cur.fetchone()
+                    if not (sl_row and sl_row[0]):
+                        skipped_locked += 1
+                        continue
+
+                    cur.execute(
+                        "SELECT base, overlay FROM spine.cards "
+                        "WHERE tenant_id = %s AND card_id = %s::uuid "
+                        "FOR SHARE SKIP LOCKED",
+                        (tid, card_id),
+                    )
+                    if cur.fetchone() is None:
+                        skipped_locked += 1
+                        continue
+
+                    # 1. Lock ALL slice DEKs in canonical `ORDER BY data_class ASC`
+                    #    (exact same lock order as `envelope.shred_envelope`).
+                    cur.execute(
+                        "SELECT dek_id FROM spine.dek_registry "
+                        "WHERE tenant_id = %s AND person_ref = %s "
+                        "AND card_id = %s::uuid "
+                        "ORDER BY data_class ASC",
+                        (tid, person_ref, card_id),
+                    )
+                    expected_dek_ids = [str(r[0]) for r in cur.fetchall()]
+                    if not expected_dek_ids:
+                        continue
+
+                    cur.execute(
+                        "SELECT dek_id, data_class, shredded_at "
+                        "FROM spine.dek_registry "
+                        "WHERE tenant_id = %s AND person_ref = %s "
+                        "AND card_id = %s::uuid "
+                        "ORDER BY data_class ASC "
+                        "FOR UPDATE SKIP LOCKED",
+                        (tid, person_ref, card_id),
+                    )
+                    deks = cur.fetchall()
+                    if len(deks) < len(expected_dek_ids):
+                        skipped_locked += 1
+                        continue
+                    if all(sh_at is not None for _, _, sh_at in deks):
+                        already_shredded += 1
+                        continue
+                    report_dek_id = next(
+                        (str(d_id) for d_id, d_cls, _ in deks if d_cls == REPORT_CONTENT_CLASS),
+                        None,
+                    )
+                    if report_dek_id is None:
+                        report_dek_id = next(
+                            (str(d_id) for d_id, _, sh_at in deks if sh_at is None),
+                            None,
+                        )
+                    if report_dek_id is None:
+                        continue
+
+                    # 2. Load ALL reports + locked card state `(base, overlay)` in slice.
+                    cur.execute(
+                        "SELECT r.report_id, r.content_text, c.base, c.overlay "
+                        "FROM spine.reports r "
+                        "JOIN spine.cards c "
+                        "  ON c.tenant_id = r.tenant_id AND c.card_id = r.card_id "
+                        "WHERE r.tenant_id = %s AND r.card_id = %s::uuid "
+                        "  AND COALESCE(r.reporter_ref, 'anonymous') = %s "
+                        "ORDER BY r.report_id ASC",
+                        (tid, card_id, person_ref),
+                    )
+                    slice_reports = cur.fetchall()
+                    if not slice_reports:
+                        continue
+                    slice_report_ids = [str(r[0]) for r in slice_reports]
+                    non_empty_report_ids = {str(r[0]) for r in slice_reports if r[1]}
+                    card_base = slice_reports[0][2]
+                    card_overlay = slice_reports[0][3]
+                    subject_refs = [report_subject_ref(rid) for rid in slice_report_ids]
+
+                    # 3. Lock ALL sibling clocks in deterministic `ORDER BY clock_id ASC`.
+                    cur.execute(
+                        "SELECT clock_id FROM spine.retention_clocks "
+                        "WHERE tenant_id = %s AND data_class = %s "
+                        "AND subject_ref = ANY(%s) "
+                        "ORDER BY clock_id ASC",
+                        (tid, REPORT_CONTENT_CLASS, subject_refs),
+                    )
+                    expected_clock_ids = [str(r[0]) for r in cur.fetchall()]
+                    if not expected_clock_ids:
+                        continue
+
+                    cur.execute(
+                        "SELECT clock_id, subject_ref, data_class, policy_ref, "
+                        "expires_at, state "
+                        "FROM spine.retention_clocks "
+                        "WHERE tenant_id = %s AND data_class = %s "
+                        "AND subject_ref = ANY(%s) "
+                        "ORDER BY clock_id ASC "
+                        "FOR UPDATE SKIP LOCKED",
+                        (tid, REPORT_CONTENT_CLASS, subject_refs),
+                    )
+                    locked_rows = cur.fetchall()
+                    if len(locked_rows) < len(expected_clock_ids):
+                        skipped_locked += 1
+                        continue
+
+                    # 4. Inspect ALL pauses (completed + open) per clock under lock.
+                    clock_states: list[dict[str, Any]] = []
+                    clocked_report_ids: set[str] = set()
+                    for cid_raw, sub_ref, d_cls, pol_ref, exp_at, st in locked_rows:
+                        cid_s = str(cid_raw)
+                        rid_s = parse_report_subject_ref(sub_ref)
+                        if rid_s is None:
+                            continue
+                        clocked_report_ids.add(rid_s)
+                        cur.execute(
+                            "SELECT pause_id, cause, paused_at, resumed_at "
+                            "FROM spine.retention_pauses "
+                            "WHERE tenant_id = %s AND clock_id = %s::uuid "
+                            "ORDER BY paused_at, pause_id FOR UPDATE",
+                            (tid, cid_s),
+                        )
+                        all_pauses = cur.fetchall()
+                        completed_pauses: list[tuple[datetime, datetime]] = []
+                        worker_pauses: list[tuple[str, str, datetime]] = []
+                        manual_pauses: list[tuple[str, str, datetime, bool]] = []
+                        for pid, cause, paused_at, resumed_at in all_pauses:
+                            if resumed_at is not None:
+                                completed_pauses.append((paused_at, resumed_at))
+                                continue
+                            pid_s = str(pid)
+                            has_event, is_worker = _pause_event_info(
+                                cur, tid, card_id, pid_s
+                            )
+                            if is_worker:
+                                worker_pauses.append((pid_s, cause, paused_at))
+                            else:
+                                manual_pauses.append((pid_s, cause, paused_at, has_event))
+
+                        delta_if_resumed = (
+                            _incremental_pause_delta(
+                                completed_pauses,
+                                [(p_at, at) for _, _, p_at in worker_pauses],
+                            )
+                            if worker_pauses
+                            else timedelta(0)
+                        )
+                        projected_exp = exp_at + delta_if_resumed
+                        state_only_paused = (
+                            st == "paused" and not worker_pauses and not manual_pauses
+                        )
+                        future_worker_pause = any(
+                            p_at.astimezone(timezone.utc) > at
+                            for _, _, p_at in worker_pauses
+                        )
+                        clock_states.append({
+                            "clock_id": cid_s,
+                            "report_id": rid_s,
+                            "subject_ref": sub_ref,
+                            "data_class": d_cls,
+                            "policy_ref": pol_ref,
+                            "expires_at": exp_at,
+                            "state": st,
+                            "completed_pauses": completed_pauses,
+                            "worker_pauses": worker_pauses,
+                            "manual_pauses": manual_pauses,
+                            "state_only_paused": state_only_paused,
+                            "future_worker_pause": future_worker_pause,
+                            "projected_expires_at": projected_exp,
+                        })
+
+                    if not clock_states:
+                        continue
+
+                    # 5. Evaluate ALL external holds across EVERY report in the slice
+                    #    under our canonical locks in READ COMMITTED.
+                    ext_reasons, hold_ids, appeal_ids = _collect_slice_external_holds(
+                        cur,
+                        tenant_id=tid,
+                        card_id=card_id,
+                        slice_report_ids=slice_report_ids,
+                        person_ref=person_ref,
+                        card_base=card_base,
+                        card_overlay=card_overlay,
+                    )
+
+                    unclocked_sibling = bool(non_empty_report_ids - clocked_report_ids)
+                    any_manual_pause = any(
+                        cs["manual_pauses"] or cs["state_only_paused"]
+                        for cs in clock_states
+                    )
+                    any_not_yet_due = any(
+                        cs["projected_expires_at"] > at for cs in clock_states
+                    )
+                    any_future_worker_pause = any(
+                        cs["future_worker_pause"] for cs in clock_states
+                    )
+
+                    # 6. Branch A: ANY hold, manual pause, unclocked sibling,
+                    #    not-yet-due sibling, or future worker pause (`paused_at > now`)
+                    #    blocks shredding the shared slice.
+                    if (
+                        ext_reasons
+                        or any_manual_pause
+                        or unclocked_sibling
+                        or any_not_yet_due
+                        or any_future_worker_pause
+                    ):
+                        slice_block_reasons = list(ext_reasons)
+                        if unclocked_sibling or any_not_yet_due:
+                            slice_block_reasons.append("sibling_slice_report_not_due")
+                        if any_manual_pause:
+                            slice_block_reasons.append("sibling_slice_report_paused")
+                        if any_future_worker_pause:
+                            slice_block_reasons.append("worker_pause_after_clock_now")
+
+                        for cs in clock_states:
+                            cid_s = cs["clock_id"]
+                            rid_s = cs["report_id"]
+                            if cs["manual_pauses"]:
+                                if cs["state"] != "paused":
+                                    cur.execute(
+                                        "UPDATE spine.retention_clocks SET state = 'paused' "
+                                        "WHERE tenant_id = %s AND clock_id = %s::uuid",
+                                        (tid, cid_s),
+                                    )
+                                p_reasons = list(ext_reasons)
+                                for pid_s, cause, paused_at, has_event in cs["manual_pauses"]:
+                                    p_reasons.append(f"retention_pause:{cause}")
+                                    if not has_event:
+                                        payload = {
+                                            "clock_id": cid_s,
+                                            "pause_id": pid_s,
+                                            "subject_ref": cs["subject_ref"],
+                                            "policy_ref": cs["policy_ref"],
+                                            "cause": cause,
+                                            "reasons": sorted(set(p_reasons)),
+                                            "paused_at": paused_at.isoformat(),
+                                            "_actor": _worker_actor(),
+                                        }
+                                        cur.execute(
+                                            "INSERT INTO spine.event_staging "
+                                            "(tenant_id, card_id, literal, payload) "
+                                            "VALUES (%s, %s::uuid, 'retention.clock_paused', %s)",
+                                            (tid, card_id, json.dumps(payload)),
+                                        )
+                                slice_held += 1
+                                slice_held_details.append({
+                                    "clock_id": cid_s,
+                                    "report_id": rid_s,
+                                    "card_id": card_id,
+                                    "reasons": sorted(set(p_reasons)),
+                                })
+                            elif cs["state_only_paused"]:
+                                slice_held += 1
+                                slice_held_details.append({
+                                    "clock_id": cid_s,
+                                    "report_id": rid_s,
+                                    "card_id": card_id,
+                                    "reasons": ["clock_state_paused"],
+                                })
+                            elif (
+                                cs["worker_pauses"]
+                                and not ext_reasons
+                                and not any_manual_pause
+                                and not unclocked_sibling
+                                and not any_future_worker_pause
+                                and cs["projected_expires_at"] > at
+                            ):
+                                # External holds cleared and this clock still has
+                                # remaining time after resume -> resume to running
+                                # without shredding.
+                                new_exp = cs["projected_expires_at"]
+                                for pid_s, _cause, _paused_at in cs["worker_pauses"]:
+                                    cur.execute(
+                                        "UPDATE spine.retention_pauses SET resumed_at = %s "
+                                        "WHERE tenant_id = %s AND pause_id = %s::uuid",
+                                        (at, tid, pid_s),
+                                    )
+                                cur.execute(
+                                    "UPDATE spine.retention_clocks "
+                                    "SET state = 'running', expires_at = %s "
+                                    "WHERE tenant_id = %s AND clock_id = %s::uuid",
+                                    (new_exp, tid, cid_s),
+                                )
+                                for pid_s, cause, paused_at in cs["worker_pauses"]:
+                                    payload = {
+                                        "clock_id": cid_s,
+                                        "pause_id": pid_s,
+                                        "subject_ref": cs["subject_ref"],
+                                        "policy_ref": cs["policy_ref"],
+                                        "cause": cause,
+                                        "reason": "holds_cleared",
+                                        "managed_by": WORKER_ACTOR_REF,
+                                        "paused_at": paused_at.isoformat(),
+                                        "resumed_at": at.isoformat(),
+                                        "effective_expires_at": new_exp.isoformat(),
+                                        "_actor": _worker_actor(),
+                                    }
+                                    cur.execute(
+                                        "INSERT INTO spine.event_staging "
+                                        "(tenant_id, card_id, literal, payload) "
+                                        "VALUES (%s, %s::uuid, 'retention.clock_resumed', %s)",
+                                        (tid, card_id, json.dumps(payload)),
+                                    )
+                                slice_resumed += 1
+                            elif (
+                                cs["worker_pauses"]
+                                or (cs["state"] == "running" and cs["expires_at"] <= at)
+                            ):
+                                reasons_for_clk = sorted(set(slice_block_reasons))
+                                if not cs["worker_pauses"]:
+                                    cause = (
+                                        "discovery"
+                                        if set(reasons_for_clk) <= {
+                                            "harm_correction_reopen",
+                                            "active_harm_correction",
+                                        }
+                                        else "hold"
+                                    )
+                                    cur.execute(
+                                        "INSERT INTO spine.retention_pauses "
+                                        "(tenant_id, clock_id, cause, paused_at) "
+                                        "VALUES (%s, %s::uuid, %s, %s) RETURNING pause_id",
+                                        (tid, cid_s, cause, at),
+                                    )
+                                    pid_s = str(cur.fetchone()[0])
+                                    cur.execute(
+                                        "UPDATE spine.retention_clocks SET state = 'paused' "
+                                        "WHERE tenant_id = %s AND clock_id = %s::uuid",
+                                        (tid, cid_s),
+                                    )
+                                    payload = {
+                                        "clock_id": cid_s,
+                                        "pause_id": pid_s,
+                                        "subject_ref": cs["subject_ref"],
+                                        "policy_ref": cs["policy_ref"],
+                                        "cause": cause,
+                                        "reasons": reasons_for_clk,
+                                        "hold_ids": hold_ids,
+                                        "appeal_ids": appeal_ids,
+                                        "managed_by": WORKER_ACTOR_REF,
+                                        "paused_at": at.isoformat(),
+                                        "_actor": _worker_actor(),
+                                    }
+                                    cur.execute(
+                                        "INSERT INTO spine.event_staging "
+                                        "(tenant_id, card_id, literal, payload) "
+                                        "VALUES (%s, %s::uuid, 'retention.clock_paused', %s)",
+                                        (tid, card_id, json.dumps(payload)),
+                                    )
+                                slice_held += 1
+                                slice_held_details.append({
+                                    "clock_id": cid_s,
+                                    "report_id": rid_s,
+                                    "card_id": card_id,
+                                    "reasons": reasons_for_clk,
+                                })
+                    else:
+                        # 7. Branch B: EVERY clock in the slice has zero remaining
+                        #    holds/manual pauses and merged effective expiry <= `at`.
+                        #    Resume all worker-paused clocks in the slice together,
+                        #    shred the shared DEK ONCE, and seal `retention.shredded`
+                        #    for each clock atomically in the same transaction.
+                        for cs in clock_states:
+                            if not cs["worker_pauses"]:
+                                continue
+                            cid_s = cs["clock_id"]
+                            new_exp = cs["projected_expires_at"]
+                            for pid_s, _cause, _paused_at in cs["worker_pauses"]:
+                                cur.execute(
+                                    "UPDATE spine.retention_pauses SET resumed_at = %s "
+                                    "WHERE tenant_id = %s AND pause_id = %s::uuid",
+                                    (at, tid, pid_s),
+                                )
+                            cur.execute(
+                                "UPDATE spine.retention_clocks "
+                                "SET state = 'running', expires_at = %s "
+                                "WHERE tenant_id = %s AND clock_id = %s::uuid",
+                                (new_exp, tid, cid_s),
+                            )
+                            for pid_s, cause, paused_at in cs["worker_pauses"]:
+                                payload = {
+                                    "clock_id": cid_s,
+                                    "pause_id": pid_s,
+                                    "subject_ref": cs["subject_ref"],
+                                    "policy_ref": cs["policy_ref"],
+                                    "cause": cause,
+                                    "reason": "holds_cleared",
+                                    "managed_by": WORKER_ACTOR_REF,
+                                    "paused_at": paused_at.isoformat(),
+                                    "resumed_at": at.isoformat(),
+                                    "effective_expires_at": new_exp.isoformat(),
+                                    "_actor": _worker_actor(),
+                                }
+                                cur.execute(
+                                    "INSERT INTO spine.event_staging "
+                                    "(tenant_id, card_id, literal, payload) "
+                                    "VALUES (%s, %s::uuid, 'retention.clock_resumed', %s)",
+                                    (tid, card_id, json.dumps(payload)),
+                                )
+                            cs["expires_at"] = new_exp
+                            cs["state"] = "running"
+                            slice_resumed += 1
+
+                        shred_envelope(conn, tenant_id=tid, dek_id=report_dek_id)
+                        for cs in clock_states:
+                            shred_payload = {
+                                "clock": {
+                                    "clock_id": cs["clock_id"],
+                                    "subject_ref": cs["subject_ref"],
+                                    "data_class": cs["data_class"],
+                                    "effective_expires_at": cs["expires_at"].isoformat(),
+                                    "shredded_at": at.isoformat(),
+                                },
+                                "policy": cs["policy_ref"],
+                                "dek_ref": report_dek_id,
+                                "_actor": _worker_actor(),
+                            }
+                            cur.execute(
+                                "INSERT INTO spine.event_staging "
+                                "(tenant_id, card_id, literal, payload) "
+                                "VALUES (%s, %s::uuid, 'retention.shredded', %s)",
+                                (tid, card_id, json.dumps(shred_payload)),
+                            )
+                            slice_shredded += 1
+            # Commit buffered per-slice counters ONLY AFTER `conn.transaction()`
+            # committed cleanly (F5).
+            shredded += slice_shredded
+            held += slice_held
+            resumed += slice_resumed
+            held_details.extend(slice_held_details)
+        except WORLD:
+            raise
+        except Exception as exc:  # noqa: BLE001 — isolate poisoned slice; zero PII
+            slice_errors.append({
+                "card_id": card_id,
+                "error_type": type(exc).__name__,
+            })
+
+    return {
+        k: v
+        for k, v in (
+            ("attached", attached),
+            ("shredded", shredded),
+            ("held", held),
+            ("resumed", resumed),
+            ("already_shredded", already_shredded),
+            ("skipped_locked", skipped_locked),
+            ("held_details", held_details),
+            ("failed_slices", len(slice_errors)),
+            ("slice_errors", slice_errors),
+        )
+        if v
+    }

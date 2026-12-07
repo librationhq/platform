@@ -11,8 +11,23 @@
 # wrap mode is that slice's declared work, not a drift.
 import hashlib
 import secrets
+import uuid
 
 from packages.spine.tenancy import assert_session_tenant
+
+
+def _slice_lock_key(tenant_id: str, card_id: str) -> str:
+    """Canonical UUID-normalized advisory-lock key for a card's DEK slice.
+
+    Shared by `shred_envelope`, `retention.sweep_retention`, and
+    `understand.runs.record_step` so concurrent shredding and `ai_prose`
+    creation serialize on the exact same transaction-scoped advisory lock
+    regardless of UUID casing or padding. Leading underscore keeps Ruling 48's
+    public export surface on `envelope` strictly unchanged.
+    """
+    tid = str(uuid.UUID(str(tenant_id).strip()))
+    cid = str(uuid.UUID(str(card_id).strip()))
+    return f"slice:{tid}:{cid}"
 
 
 def ensure_envelope(conn, *, tenant_id: str, person_ref: str,
@@ -122,14 +137,23 @@ def shred_envelope(conn, *, tenant_id: str, dek_id: str) -> None:
             # a campus instead of checking the one the caller named: the
             # wrong half for a destructive seam.
             assert_session_tenant(cur, tenant_id)
+            # Read (person_ref, card_id) without locking dek_registry first so
+            # we can acquire the canonical slice advisory lock BEFORE any
+            # dek_registry row lock — matching `understand/runs.py::record_step`
+            # and `retention.py::sweep_retention` with zero AB-BA deadlock risk
+            # (re-entrant when called from `sweep_retention`, #854 F4B).
             cur.execute(
                 "SELECT person_ref, card_id FROM spine.dek_registry "
-                "WHERE tenant_id = %s AND dek_id = %s FOR UPDATE",
+                "WHERE tenant_id = %s AND dek_id = %s",
                 (tenant_id, dek_id))
             row = cur.fetchone()
             if row is None:
                 raise ValueError(f"no envelope {dek_id!r} in this tenant")
             person_ref, card_id = row
+            if card_id is not None:
+                cur.execute(
+                    "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                    (_slice_lock_key(tenant_id, str(card_id)),))
             # `IS NOT DISTINCT FROM` for the card, as `ensure_envelope`
             # has always used: S7-1's card-less slice (an un-anchored
             # appeal) is architecture-real and `= NULL` would match none

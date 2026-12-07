@@ -139,6 +139,8 @@ class FictionalTerminalEligibility(unittest.TestCase):
             ("_appeal_clock", {}),
             # issue #528: the record request's clock organ, the same
             ("_record_request_clock", {}),
+            # issue #854: the institutional retention organ, the same
+            ("_retention_clock", {}),
             ("complete_recalls", 0), ("_corrected", {}), ("_verdict_errors", []),
             ("rest_holds", []), ("_stop_requested", False),
         ):

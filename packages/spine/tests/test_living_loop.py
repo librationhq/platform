@@ -1349,7 +1349,10 @@ class LivingLoop(unittest.TestCase):
              # (below its old place, now named once: an organ that runs
              # twice is listed at its first pass).
              "page_delivery",
-             "understanding", "lifecycle", "dispatch", "last_inch", "chain",
+             "understanding", "lifecycle", "dispatch", "last_inch",
+             # issue #854: institutional retention clock & shredder — right
+             # before `chain`, and it honours a stop like every sibling.
+             "retention", "chain",
              # organ 10 (2026-09-24, D-7): the terminal — right after the
              # chain, and it honours a stop like every sibling.
              "terminal",

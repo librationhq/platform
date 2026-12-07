@@ -496,6 +496,15 @@ def compose_notice(conn, *, tenant_id: str, card_id: str, audience_idx: int,
             "nobody is a notice with no one answerable for the reach")
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        if harm_correction:
+            # Serialize with `retention.sweep_retention()`'s `spine.cards
+            # FOR SHARE SKIP LOCKED` so a due non-reopened card cannot be
+            # shredded while a harm_correction notice is in flight uncommitted
+            # (#854 R2-1).
+            cur.execute(
+                "SELECT 1 FROM spine.cards WHERE tenant_id = %s "
+                "AND card_id = %s FOR NO KEY UPDATE",
+                (tenant_id, card_id))
         # **THE `snapshot_id` PARAMETER IS GONE, AND ITS COMMENT HAD
         # OUTLIVED ITS OWN CAUSE.** It said the check existed because
         # "a notice composed against another card's audience would seal

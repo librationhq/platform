@@ -181,6 +181,11 @@ SEAT_ACT_LITERALS = frozenset({
     # list is the card's rows); the export, which carries the whole chain,
     # names the seat, as it names every seat's act.
     "access.door_answered",
+    # (issue #854) an authorized campus seat placing/lifting a legal hold or
+    # pausing/resuming a retention clock (`retention.py`). The worker's own
+    # pause/resume seals declare `system_job` and read as `machine` by type.
+    "retention.hold_placed", "retention.hold_lifted",
+    "retention.clock_paused", "retention.clock_resumed",
 })
 
 #: 0002's CHECK vocabulary for `spine.events.actor_type`, less the person:
