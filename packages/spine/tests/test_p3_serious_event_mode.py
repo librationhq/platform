@@ -1610,6 +1610,51 @@ class AuthorityAndStaticClockAuditTest(unittest.TestCase):
         self.assertNotIn(" between ", sql.lower())
         self.assertNotIn("select into", sql.lower())
 
+    def test_gate5_spatial_containment_queries_graph_edges_never_raw_base_table(self):
+        """Gate 5 epistemic quarantine: serious_event.py MUST traverse spatial
+        containment through the quarantined `graph.edges` view and NEVER touch
+        the raw `spine.graph_edges` base table (which holds `hypothesis` edges).
+        """
+        src = SERIOUS_EVENT_MOD.read_text(encoding="utf-8")
+        self.assertNotIn(
+            "spine.graph_edges",
+            src,
+            "serious_event.py must query quarantined graph.edges, never raw spine.graph_edges",
+        )
+        tree = ast.parse(src, filename=str(SERIOUS_EVENT_MOD))
+        funcs = {
+            node.name: node
+            for node in ast.walk(tree)
+            if isinstance(node, ast.FunctionDef)
+            and node.name in (
+                "_active_mode_for_notice_on_cursor",
+                "_resolve_notice_zones_on_cursor",
+            )
+        }
+        self.assertEqual(
+            set(funcs),
+            {"_active_mode_for_notice_on_cursor", "_resolve_notice_zones_on_cursor"},
+        )
+        for fname, fnode in funcs.items():
+            doc_id = (
+                id(fnode.body[0].value)
+                if fnode.body
+                and isinstance(fnode.body[0], ast.Expr)
+                and isinstance(fnode.body[0].value, ast.Constant)
+                and isinstance(fnode.body[0].value.value, str)
+                else None
+            )
+            sql_text = "".join(
+                n.value
+                for n in ast.walk(fnode)
+                if isinstance(n, ast.Constant)
+                and isinstance(n.value, str)
+                and id(n) != doc_id
+            )
+            with self.subTest(function=fname):
+                self.assertIn("JOIN graph.edges e", sql_text)
+                self.assertNotIn("spine.graph_edges", sql_text)
+
 
 if __name__ == "__main__":
     unittest.main()

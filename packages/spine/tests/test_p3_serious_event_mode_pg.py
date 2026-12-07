@@ -124,7 +124,7 @@ class SeriousEventModePGTest(unittest.TestCase):
             for sfx in (
                 "ord1", "ord2", "ord3", "urg1", "big1", "f5", "q38", "r1",
                 "aspen-ord1", "aspen-ord2", "aspen-ord3", "aspen-urg",
-                "cedar-ord1", "cedar-urg", "d4", "d5", "d6",
+                "cedar-ord1", "cedar-urg", "hyp-space", "d4", "d5", "d6",
             ):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
@@ -151,6 +151,18 @@ class SeriousEventModePGTest(unittest.TestCase):
                     "ON CONFLICT DO NOTHING",
                     (T1, RELEASE, cls.ontology, parent_bldg, child_space),
                 )
+            # Gate 5 epistemic quarantine witness edge: a `hypothesis` containment
+            # link from bldg-aspen to an unrelated asserted space MUST NEVER be
+            # traversed by serious_event spatial resolution (graph.edges hides it).
+            cur.execute(
+                "INSERT INTO spine.graph_edges (tenant_id, release_id, "
+                "ontology_release, edge_type, src_node, dst_node, "
+                "epistemic_class, provenance, attrs) VALUES "
+                "(%s, %s, %s, 'contains', 'bldg-aspen', 'space-p3-hyp-space', "
+                "'hypothesis', '{\"source_document\":\"conjecture.pdf\"}', '{}'::jsonb) "
+                "ON CONFLICT DO NOTHING",
+                (T1, RELEASE, cls.ontology),
+            )
             # Inactive operator seat holding approver role to test active-seat check
             cur.execute(
                 "INSERT INTO spine.operators (tenant_id, handle, display_name, "
@@ -1770,15 +1782,21 @@ class SeriousEventModePGTest(unittest.TestCase):
                 "       (%s, NULL, 'degrade.exited', %s), "
                 "       (%s, NULL, 'degrade.exited', %s)",
                 (
-                    T1, json.dumps({"mode": "serious_event", "mode_id": d1_bad_1}),
+                    T1, json.dumps({
+                        "mode": "serious_event",
+                        "mode_id": d1_bad_1,
+                        "scope": "campus",
+                    }),
                     T1, json.dumps({
                         "mode": "serious_event",
                         "mode_id": d1_bad_2,
+                        "scope": "campus",
                         "_actor": {"type": "human", "ref": "\u200b"},
                     }),
                     T1, json.dumps({
                         "mode": "serious_event",
                         "mode_id": d1_sys,
+                        "scope": "campus",
                         "_actor": {"type": "system_job", "ref": "notify.serious_event"},
                     }),
                 ),
@@ -1969,7 +1987,7 @@ class SeriousEventModePGTest(unittest.TestCase):
                     "SELECT state FROM spine.outbox WHERE tenant_id = %s AND outbox_id = %s",
                     (T1, d4_oid),
                 )
-                self.assertEqual(cur.fetchone()[0], "sent")
+                self.assertEqual(cur.fetchone()[0], "executed")
         finally:
             with self.conn.cursor() as cur:
                 cur.execute(
@@ -2279,6 +2297,101 @@ class SeriousEventModePGTest(unittest.TestCase):
                 actor_ref="t2-approver",
                 reason="D9 cleanup T2",
                 now=d9_clock + timedelta(minutes=1),
+            )
+
+    # ── 12. Gate 5 epistemic quarantine witness under spine_app ─────────────
+
+    def test_gate5_hypothesis_containment_edge_quarantined_under_spine_app(self):
+        """Gate 5 epistemic quarantine: a `hypothesis` containment edge from
+        `bldg-aspen` to `space-p3-hyp-space` exists in raw `spine.graph_edges`
+        but is hidden by `graph.edges`, so neither `evaluate_serious_event_posture`
+        (`_active_mode_for_notice_on_cursor`) nor `prioritize_pending_dispatches`
+        (`_resolve_notice_zones_on_cursor`) pulls `space-p3-hyp-space` into
+        `bldg-aspen`'s zoned serious-event mode under `spine_app`.
+        """
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute(
+                "SELECT epistemic_class FROM spine.graph_edges "
+                "WHERE tenant_id = %s AND release_id = %s "
+                "  AND edge_type = 'contains' "
+                "  AND src_node = 'bldg-aspen' AND dst_node = 'space-p3-hyp-space'",
+                (T1, RELEASE),
+            )
+            self.assertEqual(cur.fetchone(), ("hypothesis",))
+            cur.execute(
+                "UPDATE spine.outbox SET state = 'dead_letter' "
+                "WHERE tenant_id = %s AND state = 'pending' "
+                "  AND side_effect_type = 'notice.dispatch'",
+                (T1,),
+            )
+        with self.app.cursor() as cur:
+            cur.execute(
+                "SELECT count(*) FROM graph.edges "
+                "WHERE tenant_id = %s AND release_id = %s "
+                "  AND edge_type = 'contains' "
+                "  AND src_node = 'bldg-aspen' AND dst_node = 'space-p3-hyp-space'",
+                (T1, RELEASE),
+            )
+            self.assertEqual(cur.fetchone()[0], 0)
+
+        ep_aspen = se.activate_serious_event_mode(
+            self.app,
+            tenant_id=T1,
+            actor_ref="ops-lead",
+            reason="Gate 5 epistemic quarantine witness on Aspen Hall",
+            now=self.now,
+            ttl_minutes=60,
+            scope_zone="bldg-aspen",
+        )
+        hyp_clock = self.now + timedelta(minutes=5)
+        try:
+            hyp_urg, _ = self._approved_outbox_notice(
+                sfx="hyp-space",
+                people=1,
+                urgency="urgent",
+                safety_adjacent=True,
+                now=hyp_clock - timedelta(minutes=2),
+            )
+            aspen_urg, _ = self._approved_outbox_notice(
+                sfx="aspen-urg",
+                people=1,
+                urgency="urgent",
+                safety_adjacent=True,
+                now=hyp_clock - timedelta(minutes=1),
+            )
+
+            # 1) _active_mode_for_notice_on_cursor via evaluate_serious_event_posture
+            aspen_plan = dispatch.evaluate_serious_event_posture(
+                self.app, tenant_id=T1, notice_id=aspen_urg, now=hyp_clock
+            )
+            self.assertTrue(aspen_plan.mode_applied)
+            self.assertEqual(aspen_plan.serious_event_mode_id, ep_aspen.mode_id)
+
+            hyp_plan = dispatch.evaluate_serious_event_posture(
+                self.app, tenant_id=T1, notice_id=hyp_urg, now=hyp_clock
+            )
+            self.assertFalse(hyp_plan.mode_applied)
+            self.assertIsNone(hyp_plan.serious_event_mode_id)
+
+            # 2) _resolve_notice_zones_on_cursor via prioritize_pending_dispatches
+            batch = dispatch.prioritize_pending_dispatches(
+                self.app, tenant_id=T1, now=hyp_clock
+            )
+            by_nid = {item.notice_id: item for item in batch.scheduled}
+            self.assertIn(aspen_urg, by_nid)
+            self.assertIn(hyp_urg, by_nid)
+            self.assertEqual(by_nid[aspen_urg].notice_zone, "bldg-aspen")
+            self.assertIsNone(by_nid[hyp_urg].notice_zone)
+            self.assertEqual(batch.scheduled[0].notice_id, aspen_urg)
+        finally:
+            se.stand_down_serious_event_mode(
+                self.app,
+                tenant_id=T1,
+                mode_id=ep_aspen.mode_id,
+                actor_ref="ops-lead",
+                reason="Gate 5 epistemic quarantine witness complete",
+                now=hyp_clock + timedelta(minutes=1),
             )
 
 
