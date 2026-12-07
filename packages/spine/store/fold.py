@@ -250,6 +250,15 @@ HUMAN_ACT_LITERALS = frozenset({
     # no machine half, so a seal with nobody in it quarantines rather than
     # sealing an export no person is accountable for.
     "access.export_generated",
+    # retention.py (issue #854): legal holds are a named authorized human's
+    # act, and pause/resume carry explicit human or `worker.retention`
+    # `system_job` declarations (`appeal.routed`'s two-handed ground: an
+    # explicit machine declaration still folds faithfully; an omitted or
+    # nameless actor quarantines).
+    "retention.hold_placed",
+    "retention.hold_lifted",
+    "retention.clock_paused",
+    "retention.clock_resumed",
 })
 
 

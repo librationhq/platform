@@ -1,0 +1,10 @@
+# Issue #854: institutional retention schedule for ordinary report contents.
+# 0153 adds spine.retention_policies (per-campus institutional content
+# retention schedule), its row guard and TRUNCATE guard (two ENABLE ALWAYS
+# triggers, matching 0152's a_last_inch_holding_is_kept pair), its row-level
+# security (one ENABLE), and two expand-only indexes on spine.retention_clocks.
+# It removes, replaces and grants no privilege on anything, so it declares no
+# weakening and no widening.
+weakenings = []
+always_triggers = 2
+enable_rls = 1

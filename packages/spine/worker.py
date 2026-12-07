@@ -1489,6 +1489,14 @@ def _record_request_clock(conn, *, tenant_id: str) -> dict:
     return record_requests.sweep(conn, tenant_id=tenant_id)
 
 
+def _retention_clock(conn, *, tenant_id: str, now: datetime) -> dict:
+    """The institutional retention clock and shredder organ (issue #854):
+    `retention.sweep_retention`, a module-level seam like its siblings so the
+    beat's in-memory witnesses stub it by name."""
+    from packages.spine import retention  # ponytail: local; the import block is a hot file
+    return retention.sweep_retention(conn, tenant_id=tenant_id, now=now)
+
+
 def _seal(conn, *, tenant_id: str, sign) -> dict:
     """Fold, then anchor. Folding always runs; anchoring runs only when a
     TSA signer is configured (`anchor.py`: which authority is trusted is a
@@ -2205,6 +2213,11 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
           sms_adapter, "adapter (the SMS seam — no provider exists at T0)")
     organ("last_inch",
           lambda: _sweep(conn, tenant_id=tenant_id, now=now))
+    # ── institutional retention clock & shredder (issue #854) ── BEFORE
+    # `chain` so `retention.clock_paused`, `retention.clock_resumed`, and
+    # `retention.shredded` staged on this beat fold and anchor on this beat.
+    organ("retention",
+          lambda: _retention_clock(conn, tenant_id=tenant_id, now=now))
     organ("chain", lambda: _seal(conn, tenant_id=tenant_id, sign=sign))
     # ── organ 10: the terminal (D-7) ── RIGHT AFTER THE CHAIN, so the
     # tenant it exports is the one this beat just folded and anchored. Its

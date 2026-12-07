@@ -376,6 +376,14 @@ HUMAN_ACTOR_SITES = {
     # a shield seat's `access.door_answered`, card-less. Measured by this
     # sweep at #528's build: 1.
     "record_requests.py": (1, ("access.door_answered",)),
+    # (issue #854) ONE mention (`_human_actor`, reused by legal hold and manual
+    # pause/resume seals), FOUR literals: `retention.hold_placed`,
+    # `retention.hold_lifted`, `retention.clock_paused`, and
+    # `retention.clock_resumed`. All four sit in `HUMAN_ACT_LITERALS` so a
+    # missing/nameless actor quarantines while explicit `worker.retention`
+    # `system_job` pause/resume declarations fold faithfully.
+    "retention.py": (1, ("retention.hold_placed", "retention.hold_lifted",
+                         "retention.clock_paused", "retention.clock_resumed")),
     # ── NOT staging writers: the ENFORCER and a READ ──
     # (and, since PR-120, a SECOND read — `triage/handoff.py`, last below)
     # `store/fold.py` is the refusal itself — the one site that ASKS the
@@ -602,6 +610,39 @@ _HUMAN_ACT_PAYLOADS = {
         "seat": "dean-rivera", "subjects": {}, "count": 0,
         "at": "2026-10-31T00:00:00+00:00", "tenant": "t", "events": 1,
         "as_of": "k-1"},
+    # issue #854: legal hold and manual pause/resume seals from `retention.py`.
+    "retention.hold_placed": {
+        "hold_id": "00000000-0000-4000-8000-0000000000b1",
+        "scope": {"kind": "card",
+                  "card_id": "00000000-0000-4000-8000-0000000000c1"},
+        "reason": "Fictional litigation preservation notice.",
+        "placed_by": "shield-officer",
+        "placed_at": "2026-10-01T12:00:00+00:00"},
+    "retention.hold_lifted": {
+        "hold_id": "00000000-0000-4000-8000-0000000000b1",
+        "scope": {"kind": "card",
+                  "card_id": "00000000-0000-4000-8000-0000000000c1"},
+        "reason": "Fictional preservation review closed.",
+        "lifted_by": "shield-officer",
+        "lifted_at": "2026-10-10T12:00:00+00:00"},
+    "retention.clock_paused": {
+        "clock_id": "00000000-0000-4000-8000-0000000000e1",
+        "pause_id": "00000000-0000-4000-8000-0000000000f1",
+        "subject_ref": "report:00000000-0000-4000-8000-0000000000a1",
+        "policy_ref": "meridian-content-7d",
+        "cause": "hold",
+        "reason": "Fictional review hold.",
+        "paused_at": "2026-10-01T12:00:00+00:00"},
+    "retention.clock_resumed": {
+        "clock_id": "00000000-0000-4000-8000-0000000000e1",
+        "pause_id": "00000000-0000-4000-8000-0000000000f1",
+        "subject_ref": "report:00000000-0000-4000-8000-0000000000a1",
+        "policy_ref": "meridian-content-7d",
+        "cause": "hold",
+        "reason": "Fictional review closed.",
+        "paused_at": "2026-10-01T12:00:00+00:00",
+        "resumed_at": "2026-10-10T12:00:00+00:00",
+        "effective_expires_at": "2026-10-17T12:00:00+00:00"},
 }
 
 
