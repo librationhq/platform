@@ -150,7 +150,7 @@ def parse_report_subject_ref(subject_ref: Any) -> str | None:
     if not subject_ref.startswith("report:"):
         return None
     tail = subject_ref[7:]
-    if not tail or tail != tail.strip():
+    if not tail or any(ch.isspace() for ch in tail):
         return None
     try:
         return str(uuid.UUID(tail))
