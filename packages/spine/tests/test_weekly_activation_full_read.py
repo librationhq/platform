@@ -30,6 +30,8 @@ class ActivationFullRead(unittest.TestCase):
             "updatedAt": "2026-01-06T03:38:00Z", "headRefName": "fixture/schedule",
             "headRefOid": head, "mergeCommit": {"oid": merge},
             "commits": {"totalCount": 0, "nodes": []}, "reviews": {"nodes": []},
+            "additions": 0, "deletions": 0, "changedFiles": 0,
+            "files": {"nodes": [], "pageInfo": end},
         }
 
         def read(args, _description):
