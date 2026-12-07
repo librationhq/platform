@@ -1404,15 +1404,28 @@ def _draft_work_orders(conn, *, tenant_id: str) -> dict:
     port = OwnStore(conn, tenant_id)
     drafted = in_flight = push_failed = 0
     failures: list[dict] = []
+    import inspect
+    _draft_params = inspect.signature(draft_work_order).parameters
+    _draft_kwargs = (
+        {"refuse_elevated": True}
+        if ("refuse_elevated" in _draft_params
+            or any(p.kind is inspect.Parameter.VAR_KEYWORD
+                   for p in _draft_params.values()))
+        else {}
+    )
     for card_id in cards:
         try:
             if _card_is_elevated(conn, tenant_id, card_id):
-                withheld += 1  # elevated since the set read: the belt
+                withheld += 1  # elevated since the set read: fast-path belt
                 continue
             out = draft_work_order(conn, tenant_id=tenant_id,
-                                   card_id=card_id, port=port)
+                                   card_id=card_id, port=port,
+                                   **_draft_kwargs)
             if isinstance(out, Refused):
-                in_flight += 1
+                if out.cause == "elevated_withheld":
+                    withheld += 1
+                else:
+                    in_flight += 1
             elif isinstance(out[1], Refused):
                 push_failed += 1
             else:
