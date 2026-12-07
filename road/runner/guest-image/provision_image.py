@@ -114,6 +114,7 @@ def oracle_ref(contents, shared):
         allow_sys_path_insert=True,
         allow_caller_frame=False,
         allow_oracle_call=True,
+        allow_main_guard=True,
     )
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         return node.value

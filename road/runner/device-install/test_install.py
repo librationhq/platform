@@ -479,18 +479,27 @@ class Installation(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     self.app.unpack_python(p, self.folder / f"out-{label}")
 
-        # [P2-3] Non-zero size on directory member must be refused.
-        dir_buf = io.BytesIO()
-        d = tarfile.TarInfo("python/bin")
-        d.type = tarfile.DIRTYPE
-        d.size = 5
-        dir_buf.write(d.tobuf(tarfile.USTAR_FORMAT))
-        dir_buf.write(b"12345".ljust(tarfile.BLOCKSIZE, b"\0"))
-        dir_buf.write(b"\0" * (2 * tarfile.BLOCKSIZE))
-        p = self.folder / "dir-nonzero-size.tar.gz"
-        p.write_bytes(gzip.compress(dir_buf.getvalue()))
-        with self.assertRaises(ValueError):
-            self.app.unpack_python(p, self.folder / "out-dir-size")
+        # [P2-3] Non-zero size on directory/symlink or disallowed tar typeflags (CONTTYPE, VOLHDR, DUMPDIR) must be refused.
+        for label, mtype, linkname in (
+            ("dir_nonzero_size", tarfile.DIRTYPE, ""),
+            ("sym_nonzero_size", tarfile.SYMTYPE, "tool"),
+            ("conttype_member", tarfile.CONTTYPE, ""),
+            ("volhdr_member", b"V", ""),
+            ("dumpdir_member", b"D", ""),
+        ):
+            with self.subTest(case=label):
+                dir_buf = io.BytesIO()
+                d = tarfile.TarInfo("python/bin/item")
+                d.type = mtype
+                d.linkname = linkname
+                d.size = 5
+                dir_buf.write(d.tobuf(tarfile.GNU_FORMAT if mtype in (b"V", b"D") else tarfile.USTAR_FORMAT))
+                dir_buf.write(b"12345".ljust(tarfile.BLOCKSIZE, b"\0"))
+                dir_buf.write(b"\0" * (2 * tarfile.BLOCKSIZE))
+                p = self.folder / f"{label}.tar.gz"
+                p.write_bytes(gzip.compress(dir_buf.getvalue()))
+                with self.assertRaises(ValueError):
+                    self.app.unpack_python(p, self.folder / f"out-{label}")
 
 
 if __name__ == "__main__":

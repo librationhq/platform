@@ -490,8 +490,7 @@ class ImageRecipeTests(unittest.TestCase):
             recipe.populate_ext4(pax_tar, self.folder / "long.ext4", execute)
             execute.assert_called_once()
 
-        # [P0-A] GNU sparse 1.0 member in populate_ext4 (GNU tar order: wrapper path/size before
-        # GNU.sparse.name/realsize) passes cleanly; reversed order that confuses tarfile vs libarchive refuses.
+        # GNU sparse 1.0 headers are forbidden uniformly across all tar verifiers.
         def build_sparse_10(pax_dict):
             sbuf = io.BytesIO()
             smap = b"1\n0\n4\n".ljust(tarfile.BLOCKSIZE, b"\0")
@@ -510,28 +509,53 @@ class ImageRecipeTests(unittest.TestCase):
             sbuf.write(b"\0" * (2 * tarfile.BLOCKSIZE))
             return sbuf.getvalue()
 
-        sparse_tar = self.folder / "gnu-sparse-10.tar"
-        sparse_tar.write_bytes(build_sparse_10({
-            "path": "GNUSparseFile.0/sparse.bin",
-            "GNU.sparse.major": "1",
-            "GNU.sparse.minor": "0",
-            "GNU.sparse.name": "usr/share/sparse.bin",
-            "GNU.sparse.realsize": "4096",
-        }))
-        execute_sparse = Mock()
-        recipe.populate_ext4(sparse_tar, self.folder / "sparse.ext4", execute_sparse)
-        execute_sparse.assert_called_once()
+        for label, pax_dict in (
+            ("gnu_sparse_10", {
+                "path": "GNUSparseFile.0/sparse.bin",
+                "GNU.sparse.major": "1",
+                "GNU.sparse.minor": "0",
+                "GNU.sparse.name": "usr/share/sparse.bin",
+                "GNU.sparse.realsize": "4096",
+            }),
+            ("gnu_sparse_10_reordered", {
+                "GNU.sparse.major": "1",
+                "GNU.sparse.minor": "0",
+                "GNU.sparse.name": "usr/share/sparse.bin",
+                "GNU.sparse.realsize": "4096",
+                "path": "GNUSparseFile.0/sparse.bin",
+            }),
+        ):
+            with self.subTest(case=label):
+                sparse_tar = self.folder / f"{label}.tar"
+                sparse_tar.write_bytes(build_sparse_10(pax_dict))
+                with self.assertRaises(ValueError):
+                    recipe.populate_ext4(sparse_tar, self.folder / f"{label}.ext4", Mock())
 
-        bad_order_tar = self.folder / "gnu-sparse-10-reordered.tar"
-        bad_order_tar.write_bytes(build_sparse_10({
-            "GNU.sparse.major": "1",
-            "GNU.sparse.minor": "0",
-            "GNU.sparse.name": "usr/share/sparse.bin",
-            "GNU.sparse.realsize": "4096",
-            "path": "GNUSparseFile.0/sparse.bin",
-        }))
-        with self.assertRaises(ValueError):
-            recipe.populate_ext4(bad_order_tar, self.folder / "sparse-bad.ext4", Mock())
+        # Reverse non-regular size smuggling (DIRTYPE/SYMTYPE with non-zero raw or PAX size) is refused.
+        for label, mtype, use_pax in (
+            ("dir_raw_size", tarfile.DIRTYPE, False),
+            ("sym_raw_size", tarfile.SYMTYPE, False),
+            ("dir_pax_size", tarfile.DIRTYPE, True),
+        ):
+            with self.subTest(case=label):
+                rbuf = io.BytesIO()
+                if use_pax:
+                    pb = self._pax_record({"size": "512"})
+                    ph = tarfile.TarInfo("pax_sz")
+                    ph.type, ph.size = tarfile.XHDTYPE, len(pb)
+                    rbuf.write(ph.tobuf(tarfile.USTAR_FORMAT))
+                    rbuf.write(self._pad_block(pb))
+                mi = tarfile.TarInfo("usr/local/decoy")
+                mi.type = mtype
+                mi.linkname = "other" if mtype == tarfile.SYMTYPE else ""
+                mi.size = 0 if use_pax else 512
+                rbuf.write(mi.tobuf(tarfile.USTAR_FORMAT))
+                rbuf.write(b"\0" * tarfile.BLOCKSIZE)
+                rbuf.write(b"\0" * (2 * tarfile.BLOCKSIZE))
+                p_gz = self.folder / f"{label}.tar.gz"
+                p_gz.write_bytes(gzip.compress(rbuf.getvalue()))
+                with self.assertRaises(ValueError):
+                    recipe.verify_payload(p_gz, "prefix")
 
         # [P0-B] PAX x padding overread, embedded NUL, and duplicate hdrcharset key are refused.
         rec = self._pax_record({"path": "usr/local/bin/tool"})
@@ -699,6 +723,11 @@ class ImageRecipeTests(unittest.TestCase):
             b"--require-hashes\n--only-binary=:all:\nhttpx==notaversion --hash=sha256:" + h + b"\n",
             # [P2-2] Unicode NBSP whitespace separator must be refused.
             ("--require-hashes\n--only-binary=:all:\nhttpx==0.28.1\u00a0--hash=sha256:" + "1" * 64 + "\n").encode("utf-8"),
+            # BOMs, non-ASCII comments, and PEP 263 coding cookies are refused.
+            b"\xef\xbb\xbf" + valid,
+            b"# caf\xc3\xa9 comment\n" + valid,
+            b"# coding: utf-7\n" + valid,
+            b"\n# coding=latin-1\n" + valid,
         )
         for bad in bad_cases:
             with self.subTest(bad=bad[:60]), self.assertRaises(ValueError):
@@ -851,6 +880,11 @@ class ImageRecipeTests(unittest.TestCase):
                 ("a", tarfile.SYMTYPE, "var/tmp"),
                 ("a/b", tarfile.SYMTYPE, "libration-transfer/secret"),
             ]),
+            ("chained_canonical_symlink_to_transfer", [
+                ("a", tarfile.SYMTYPE, "var"),
+                ("a/b", tarfile.SYMTYPE, "tmp"),
+                ("a/b/libration-transfer/secret", tarfile.REGTYPE, ""),
+            ]),
         ):
             with self.subTest(case=case):
                 sbuf = io.BytesIO()
@@ -863,6 +897,21 @@ class ImageRecipeTests(unittest.TestCase):
                 with tarfile.open(fileobj=sbuf, mode="r:") as archive:
                     with self.assertRaisesRegex(ValueError, "transfer directory"):
                         recipe.verify_root_transfer_removed(archive)
+
+        # Positive tar typeflag allowlist rejects GNUTYPE_VOLHDR ('V'), GNUTYPE_DUMPDIR ('D'), GNUTYPE_MULTIVOL ('M').
+        for label, bad_type in (("volhdr", b"V"), ("dumpdir", b"D"), ("multivol", b"M")):
+            with self.subTest(disallowed_type=label):
+                payload = tarfile.TarInfo("var/tmp/libration-transfer/secret").tobuf(tarfile.USTAR_FORMAT)
+                vol = tarfile.TarInfo("vol-header")
+                vol.type = bad_type
+                vol.size = len(payload)
+                raw_tar = vol.tobuf(tarfile.GNU_FORMAT) + payload + b"\0" * (2 * tarfile.BLOCKSIZE)
+                with self.assertRaises(ValueError):
+                    with tarfile.open(fileobj=io.BytesIO(raw_tar), mode="r:", tarinfo=recipe._StrictTarInfo) as archive:
+                        recipe.verify_root_transfer_removed(archive)
+                with self.assertRaises(ValueError):
+                    with tarfile.open(fileobj=io.BytesIO(raw_tar), mode="r:", tarinfo=recipe._GuestTarInfo) as archive:
+                        archive.getmembers()
 
 
 if __name__ == "__main__":

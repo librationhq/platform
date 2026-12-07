@@ -225,7 +225,8 @@ class ServiceTests(unittest.TestCase):
         # 1. runner-service.pl refuses symlinks resolving to _work, _work/..., _tmp, _diag, or registration records.
         (self.app / "_work/payload").write_bytes(b"writable payload")
         for target in ("../_work", "../_work/payload", "../_work/future-file",
-                       "../_work/../bin/Runner.Listener", "../_tmp", "../_diag"):
+                       "../_work/../bin/Runner.Listener", "../_tmp", "../_diag",
+                       "Runner.Listener/"):
             with self.subTest(target=target):
                 link = self.app / "bin/relative.link"
                 link.unlink()
@@ -285,6 +286,8 @@ class ServiceTests(unittest.TestCase):
             "https://user" + "@" + "pipelines.actions.githubusercontent.com/",
             "https://pipelines.actions.githubusercontent.com:8443/",
             "https://pipelines.actions.githubusercontent.com/?x=1",
+            "https://pipelines.actions.githubu\u017fercontent.com/fictional-slot/",
+            "https://\u212a.actions.githubusercontent.com/fictional-slot/",
             "",
             None,
         )
@@ -426,6 +429,17 @@ class ServiceTests(unittest.TestCase):
                 buf.write(b"\0" * (2 * tarfile.BLOCKSIZE))
                 with self.assertRaises(ValueError):
                     archive_inventory(io.BytesIO(gzip.compress(buf.getvalue())))
+
+        # Positive tar typeflag allowlist rejects GNUTYPE_VOLHDR ('V') and GNUTYPE_DUMPDIR ('D').
+        for label, bad_type in (("volhdr", b"V"), ("dumpdir", b"D")):
+            with self.subTest(disallowed_type=label):
+                payload = tarfile.TarInfo(".runner").tobuf(tarfile.USTAR_FORMAT)
+                vol = tarfile.TarInfo("vol-header")
+                vol.type = bad_type
+                vol.size = len(payload)
+                raw_tar = vol.tobuf(tarfile.GNU_FORMAT) + payload + b"\0" * (2 * tarfile.BLOCKSIZE)
+                with self.assertRaises(ValueError):
+                    archive_inventory(io.BytesIO(gzip.compress(raw_tar)))
 
 
 if __name__ == "__main__":

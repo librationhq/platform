@@ -355,6 +355,12 @@ class ProvisionImageTests(unittest.TestCase):
             literal + 'import types\n',
             literal + 'import runpy\n',
             literal + 'class Box: pass\nBox.IMAGE = "evil/image:latest"\n',
+            literal + '__name__ = "__main__"\n',
+            literal + 'import sys\ndef f():\n    s = sys\n    s.path.insert(0, "/fictional")\n',
+            literal + 'import sys\ndef f():\n    return sys.meta_path\n',
+            literal + 'import sys\ndef f():\n    sys.settrace(None)\n',
+            literal + 'def __name__(): pass\n',
+            literal + 'def f(__name__): pass\n',
         )
         for attack in dynamic_attacks:
             with self.subTest(attack=attack):
@@ -362,6 +368,13 @@ class ProvisionImageTests(unittest.TestCase):
                     provision.database_ref(attack.encode())
                 with self.assertRaises(ValueError):
                     provision.oracle_ref(attack.encode(), pinned)
+
+        # database_ref forbids trailing `if __name__ == "__main__":` (allow_main_guard=False),
+        # while oracle_ref permits the single trailing main guard.
+        with_main = (literal + 'def main(): pass\nif __name__ == "__main__":\n    main()\n').encode()
+        with self.assertRaises(ValueError):
+            provision.database_ref(with_main)
+        self.assertEqual(provision.oracle_ref(with_main, pinned), pinned)
 
         # Legitimate direct `from pathlib import Path` ROOT binding must pass cleanly.
         direct_path_oracle = (

@@ -145,10 +145,70 @@ def _validate_gnulong_raw(raw, size):
         raise ValueError("malformed GNU long header payload")
 
 
+_ALLOWED_TAR_TYPES = frozenset({
+    tarfile.REGTYPE, tarfile.AREGTYPE, tarfile.DIRTYPE, tarfile.SYMTYPE,
+    tarfile.LNKTYPE, tarfile.CHRTYPE, tarfile.BLKTYPE, tarfile.FIFOTYPE,
+    tarfile.XHDTYPE, tarfile.GNUTYPE_LONGNAME, tarfile.GNUTYPE_LONGLINK,
+})
+_FINAL_TAR_TYPES = frozenset({
+    tarfile.REGTYPE, tarfile.AREGTYPE, tarfile.DIRTYPE, tarfile.SYMTYPE,
+    tarfile.LNKTYPE, tarfile.CHRTYPE, tarfile.BLKTYPE, tarfile.FIFOTYPE,
+})
+_NON_REGULAR_TAR_TYPES = frozenset({
+    tarfile.DIRTYPE, tarfile.SYMTYPE, tarfile.LNKTYPE, tarfile.CHRTYPE, tarfile.BLKTYPE, tarfile.FIFOTYPE,
+})
+_EXTENDED_TAR_TYPES = frozenset({tarfile.XHDTYPE, tarfile.GNUTYPE_LONGNAME, tarfile.GNUTYPE_LONGLINK})
+
+
+def _raw_header_ends_with_slash(buf):
+    raw_name = buf[0:100].split(b"\x00", 1)[0]
+    if buf[257:265] == b"ustar\x0000" and any(buf[345:500]):
+        raw_prefix = buf[345:500].split(b"\x00", 1)[0]
+        full = (raw_prefix + b"/" + raw_name) if raw_prefix else raw_name
+    else:
+        full = raw_name
+    return full.endswith(b"/")
+
+
 def _check_header_buf(buf):
     if len(buf) == tarfile.BLOCKSIZE and any(buf):
         if buf[257:265] != b"ustar\x0000" and any(buf[345:500]):
             raise ValueError("unexpected USTAR prefix on non-USTAR tar header")
+        typeflag = buf[156:157]
+        if typeflag not in _ALLOWED_TAR_TYPES:
+            raise ValueError("unsupported tar header type")
+        if typeflag == tarfile.AREGTYPE and _raw_header_ends_with_slash(buf):
+            raise ValueError("non-directory tar member name ends with '/'")
+
+
+def _post_frombuf_check(obj, buf):
+    if obj.type not in _ALLOWED_TAR_TYPES:
+        raise ValueError("unsupported tar header type")
+    if obj.size < 0:
+        raise ValueError("negative tar member size")
+    if obj.type in _NON_REGULAR_TAR_TYPES and obj.size != 0:
+        raise ValueError("non-regular tar member has non-zero size")
+    obj._raw_name_ends_with_slash = (
+        len(buf) == tarfile.BLOCKSIZE and obj.type not in _EXTENDED_TAR_TYPES and _raw_header_ends_with_slash(buf)
+    )
+    obj._had_gnulong_name = False
+    return obj
+
+
+def _final_member_check(member):
+    if member.type not in _FINAL_TAR_TYPES:
+        raise ValueError("unsupported tar header type")
+    if member.size < 0:
+        raise ValueError("negative tar member size")
+    if member.type in _NON_REGULAR_TAR_TYPES and member.size != 0:
+        raise ValueError("non-regular tar member has non-zero size")
+    if member.type != tarfile.DIRTYPE:
+        if member.name.endswith("/"):
+            raise ValueError("non-directory tar member name ends with '/'")
+        if (getattr(member, "_raw_name_ends_with_slash", False) and
+                "path" not in member.pax_headers and not getattr(member, "_had_gnulong_name", False)):
+            raise ValueError("non-directory tar member name ends with '/'")
+    return member
 
 
 def _verify_tar_eof(archive, max_padding=64 * 1024):
@@ -222,24 +282,28 @@ def _resolve_symlink_target(parent_parts, link_target, symlink_map, *, max_hops=
 
 
 class _GuestTarInfo(tarfile.TarInfo):
-    allow_sparse = True
-
     @classmethod
     def frombuf(cls, buf, encoding, errors):
         _check_header_buf(buf)
         try:
-            return super().frombuf(buf, encoding, errors)
+            obj = super().frombuf(buf, encoding, errors)
         except (tarfile.InvalidHeaderError, tarfile.TruncatedHeaderError, tarfile.EmptyHeaderError) as error:
             raise ValueError("invalid or truncated tar header") from error
+        return _post_frombuf_check(obj, buf)
 
     if hasattr(tarfile.TarInfo, "_frombuf"):
         @classmethod
         def _frombuf(cls, buf, encoding, errors, **kwargs):
             _check_header_buf(buf)
             try:
-                return super()._frombuf(buf, encoding, errors, **kwargs)
+                obj = super()._frombuf(buf, encoding, errors, **kwargs)
             except (tarfile.InvalidHeaderError, tarfile.TruncatedHeaderError, tarfile.EmptyHeaderError) as error:
                 raise ValueError("invalid or truncated tar header") from error
+            return _post_frombuf_check(obj, buf)
+
+    @classmethod
+    def fromtarfile(cls, tarfile_obj):
+        return _final_member_check(super().fromtarfile(tarfile_obj))
 
     def _proc_pax(self, tarfile_obj):
         if self.type in (tarfile.XGLTYPE, tarfile.SOLARIS_XHDTYPE):
@@ -259,38 +323,22 @@ class _GuestTarInfo(tarfile.TarInfo):
             tarfile_obj._strict_pax_seen = False
             tarfile_obj.fileobj = underlying
         headers = member.pax_headers
-        if not self.allow_sparse and any(key.startswith("GNU.sparse.") for key in headers):
+        if any(key.startswith("GNU.sparse.") for key in headers):
             raise ValueError("unexpected sparse archive entry")
-        sparse_name = headers.get("GNU.sparse.name") if self.allow_sparse else None
-        if sparse_name is not None:
-            valid_sparse = bool(sparse_name) and (
-                sparse_name == member.name or (member.isdir() and bool(member.name) and sparse_name == member.name + "/")
-            )
-            if not valid_sparse:
-                raise ValueError("unexpected PAX sparse name header")
         if "path" in headers:
             pax_path = headers["path"]
-            if sparse_name is not None:
-                if not pax_path:
-                    raise ValueError("unexpected PAX path header")
-            else:
-                valid_path = bool(pax_path) and (
-                    pax_path == member.name or (member.isdir() and bool(member.name) and pax_path == member.name + "/")
-                )
-                if not valid_path:
-                    raise ValueError("unexpected PAX path header")
+            if pax_path.endswith("/") and member.type != tarfile.DIRTYPE:
+                raise ValueError("non-directory PAX path ends with '/'")
+            valid_path = bool(pax_path) and (
+                pax_path == member.name or (member.type == tarfile.DIRTYPE and bool(member.name) and pax_path == member.name + "/")
+            )
+            if not valid_path:
+                raise ValueError("unexpected PAX path header")
         if "linkpath" in headers and (not headers["linkpath"] or headers["linkpath"] != member.linkname):
             raise ValueError("unexpected PAX linkpath header")
-        sparse_realsize = headers.get("GNU.sparse.realsize") if self.allow_sparse else None
-        if sparse_realsize is not None:
-            if not re.fullmatch(r"[0-9]+", sparse_realsize) or int(sparse_realsize) != member.size:
-                raise ValueError("unexpected PAX sparse realsize header")
-        if "size" in headers:
-            if not re.fullmatch(r"[0-9]+", headers["size"]):
-                raise ValueError("unexpected PAX size header")
-            if sparse_realsize is None and int(headers["size"]) != member.size:
-                raise ValueError("unexpected PAX size header")
-        return member
+        if "size" in headers and (not re.fullmatch(r"[0-9]+", headers["size"]) or int(headers["size"]) != member.size):
+            raise ValueError("unexpected PAX size header")
+        return _final_member_check(member)
 
     def _proc_gnulong(self, tarfile_obj):
         seen = getattr(tarfile_obj, "_strict_gnu_seen", set())
@@ -300,23 +348,27 @@ class _GuestTarInfo(tarfile.TarInfo):
             raise ValueError("malformed GNU long header size")
         raw = _read_exact(tarfile_obj.fileobj, self._block(self.size))
         _validate_gnulong_raw(raw, self.size)
+        raw_long = raw[:self.size].rstrip(b"\x00")
         underlying = tarfile_obj.fileobj
         tarfile_obj.fileobj = _PrefixReader(raw, underlying)
         tarfile_obj._strict_gnu_seen = seen | {self.type}
         try:
-            return super()._proc_gnulong(tarfile_obj)
+            member = super()._proc_gnulong(tarfile_obj)
         finally:
             tarfile_obj._strict_gnu_seen = seen
             tarfile_obj.fileobj = underlying
+        if self.type == tarfile.GNUTYPE_LONGNAME:
+            member._had_gnulong_name = True
+            if raw_long.endswith(b"/") and member.type != tarfile.DIRTYPE:
+                raise ValueError("non-directory GNU longname ends with '/'")
+        return _final_member_check(member)
 
     def _proc_sparse(self, tarfile_obj):
-        if not self.allow_sparse:
-            raise ValueError("unexpected sparse archive entry")
-        return super()._proc_sparse(tarfile_obj)
+        raise ValueError("unexpected sparse archive entry")
 
 
 class _StrictTarInfo(_GuestTarInfo):
-    allow_sparse = False
+    pass
 
 
 def sha(file):
@@ -775,9 +827,16 @@ def canonical_package(name):
 
 def verify_ci_lock(direct, lock):
     def requirements(contents):
-        text = contents.decode("utf-8").replace("\r\n", "\n")
-        checked(not any(ch in text for ch in ("\r", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029")),
-                "unexpected line separator in CI dependency input")
+        for bom in (b"\xef\xbb\xbf", b"\xff\xfe\x00\x00", b"\x00\x00\xfe\xff", b"\xff\xfe", b"\xfe\xff"):
+            checked(not contents.startswith(bom), "BOM is forbidden in CI dependency input")
+        checked(all(byte in (9, 10, 13) or 32 <= byte <= 126 for byte in contents),
+                "non-ASCII or control byte in CI dependency input")
+        raw_text = contents.decode("ascii")
+        checked(not re.search(r"\r(?!\n)", raw_text), "bare CR is forbidden in CI dependency input")
+        text = raw_text.replace("\r\n", "\n")
+        for raw_line in text.split("\n")[:2]:
+            checked(not re.search(r"coding[:=]\s*[-\w.]+", raw_line, re.IGNORECASE),
+                    "PEP 263 coding cookie is forbidden in CI dependency input")
         logical = []
         current = []
         for raw_line in text.split("\n"):
@@ -1060,32 +1119,21 @@ def verify_root_transfer_removed(archive):
     checked(not archive.pax_headers, "unexpected global PAX tar header")
     _verify_tar_eof(archive)
     transfer_prefix = ("var", "tmp", "libration-transfer")
-    symlink_map = {}
-    parsed = []
-    for member in members:
-        raw = member.name
-        normalized = posixpath.normpath("/" + raw.lstrip("/")).lstrip("/")
-        norm_parts = () if normalized in {"", "."} else PurePosixPath(normalized).parts
-        checked(norm_parts[:3] != transfer_prefix, "image retains the temporary transfer directory")
-        path = PurePosixPath(raw)
-        checked(not path.is_absolute() and ".." not in path.parts,
-                "image archive contains unsafe absolute or traversal path")
-        if member.issym():
-            symlink_map[norm_parts] = member.linkname
-        parsed.append((member, norm_parts))
-    for member, norm_parts in parsed:
+
+    def check_member_against(member, norm_parts, sym_map):
         if len(norm_parts) > 1:
             resolved_parent = _resolve_symlink_target(
                 (),
                 "/".join(norm_parts[:-1]),
-                symlink_map,
+                sym_map,
                 allow_escape=True,
                 forbidden_prefix=transfer_prefix,
             )
         else:
             resolved_parent = ()
-        if norm_parts:
-            checked((resolved_parent + (norm_parts[-1],))[:3] != transfer_prefix,
+        resolved_parts = (resolved_parent + (norm_parts[-1],)) if norm_parts else ()
+        if resolved_parts:
+            checked(resolved_parts[:3] != transfer_prefix,
                     "image retains the temporary transfer directory")
         if member.islnk():
             link_raw = member.linkname
@@ -1098,7 +1146,7 @@ def verify_root_transfer_removed(archive):
             _resolve_symlink_target(
                 (),
                 "/".join(link_parts),
-                symlink_map,
+                sym_map,
                 allow_escape=True,
                 forbidden_prefix=transfer_prefix,
             )
@@ -1106,10 +1154,40 @@ def verify_root_transfer_removed(archive):
             _resolve_symlink_target(
                 resolved_parent,
                 member.linkname,
-                symlink_map,
+                sym_map,
                 allow_escape=True,
                 forbidden_prefix=transfer_prefix,
             )
+        return resolved_parts
+
+    active_symlinks = {}
+    seen_paths = set()
+    parsed = []
+    for member in members:
+        raw = member.name
+        normalized = posixpath.normpath("/" + raw.lstrip("/")).lstrip("/")
+        norm_parts = () if normalized in {"", "."} else PurePosixPath(normalized).parts
+        checked(norm_parts[:3] != transfer_prefix, "image retains the temporary transfer directory")
+        path = PurePosixPath(raw)
+        checked(not path.is_absolute() and ".." not in path.parts,
+                "image archive contains unsafe absolute or traversal path")
+        resolved_parts = check_member_against(member, norm_parts, active_symlinks)
+        checked(norm_parts not in active_symlinks and resolved_parts not in active_symlinks,
+                "duplicate archive member overwrites symlink")
+        if member.issym():
+            checked(norm_parts not in seen_paths and resolved_parts not in seen_paths,
+                    "symlink member overwrites existing archive entry")
+        seen_paths.add(norm_parts)
+        seen_paths.add(resolved_parts)
+        for prefix_len in range(1, len(resolved_parts)):
+            seen_paths.add(resolved_parts[:prefix_len])
+        for prefix_len in range(1, len(norm_parts)):
+            seen_paths.add(norm_parts[:prefix_len])
+        if member.issym():
+            active_symlinks[resolved_parts] = member.linkname
+        parsed.append((member, norm_parts))
+    for member, norm_parts in parsed:
+        check_member_against(member, norm_parts, active_symlinks)
 
 
 def artifact(stage, inputs, output, pins, dependencies, lock, execute):

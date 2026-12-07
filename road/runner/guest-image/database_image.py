@@ -10,6 +10,7 @@ NAMED_BINDINGS = tuple(
     if hasattr(ast, attr)
 )
 MATCH_MAPPING = (ast.MatchMapping,) if hasattr(ast, "MatchMapping") else ()
+MATCH_AS_STAR = tuple(getattr(ast, attr) for attr in ("MatchAs", "MatchStar") if hasattr(ast, attr))
 
 ALLOWED_IMPORTS = frozenset({
     "atexit", "hashlib", "json", "math", "os", "pathlib", "psycopg", "subprocess", "sys", "time",
@@ -25,6 +26,10 @@ ALLOWED_FROM_IMPORTS = frozenset({
 FORBIDDEN_NAMES = frozenset({
     "globals", "locals", "vars", "exec", "eval", "setattr", "delattr", "getattr",
     "compile", "breakpoint", "open", "object",
+})
+FORBIDDEN_ATTRS = frozenset({
+    "path", "meta_path", "path_hooks", "path_importer_cache", "modules",
+    "_current_frames", "settrace", "setprofile", "addaudithook", "excepthook", "unraisablehook",
 })
 ALLOWED_DUNDER_NAMES = frozenset({"__name__", "__file__"})
 ALLOWED_TOP_BUILTINS = frozenset({"int", "str", "sorted", "Path"})
@@ -238,7 +243,8 @@ def _allowed_caller_frame_attr(node, parent):
     return False
 
 
-def reject_dynamic_bindings(tree, *, allow_sys_path_insert=False, allow_caller_frame=True, allow_oracle_call=False, name="IMAGE"):
+def reject_dynamic_bindings(tree, *, allow_sys_path_insert=False, allow_caller_frame=True,
+                            allow_oracle_call=False, allow_main_guard=False, name="IMAGE"):
     parent = {}
     for node in ast.walk(tree):
         for child in ast.iter_child_nodes(node):
@@ -279,7 +285,7 @@ def reject_dynamic_bindings(tree, *, allow_sys_path_insert=False, allow_caller_f
                 _validate_annotation(stmt.args.kwarg.annotation)
             _validate_annotation(stmt.returns)
             continue
-        if (idx == len(tree.body) - 1 and isinstance(stmt, ast.If) and not stmt.orelse and
+        if (allow_main_guard and idx == len(tree.body) - 1 and isinstance(stmt, ast.If) and not stmt.orelse and
                 ast.dump(stmt.test) == MAIN_GUARD_TEST_DUMP and len(stmt.body) == 1 and
                 ast.dump(stmt.body[0]) in {MAIN_RAISE_DUMP, MAIN_CALL_DUMP}):
             continue
@@ -320,23 +326,53 @@ def reject_dynamic_bindings(tree, *, allow_sys_path_insert=False, allow_caller_f
                 if alias.asname != expected_asname:
                     raise ValueError(f"disallowed import alias: {node.module}.{alias.name} as {alias.asname}")
         elif isinstance(node, ast.Name):
-            if node.id in FORBIDDEN_NAMES or (_is_dunder(node.id) and node.id not in ALLOWED_DUNDER_NAMES):
+            if node.id in FORBIDDEN_NAMES:
                 raise ValueError("dynamic namespace mutation or evaluation is forbidden")
+            if _is_dunder(node.id):
+                if node.id not in ALLOWED_DUNDER_NAMES or not isinstance(node.ctx, ast.Load):
+                    raise ValueError("dunder name mutation or disallowed dunder access is forbidden")
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            if _is_dunder(node.name) or node.name in FORBIDDEN_NAMES:
+                raise ValueError("dunder or forbidden definition name is forbidden")
+        elif isinstance(node, ast.ExceptHandler):
+            if node.name is not None and (_is_dunder(node.name) or node.name in FORBIDDEN_NAMES):
+                raise ValueError("dunder or forbidden exception binding name is forbidden")
+        elif isinstance(node, ast.arg):
+            if _is_dunder(node.arg) or node.arg in FORBIDDEN_NAMES:
+                raise ValueError("dunder or forbidden parameter name is forbidden")
+        elif isinstance(node, (ast.Global, ast.Nonlocal)):
+            if any(_is_dunder(ident) or ident in FORBIDDEN_NAMES for ident in node.names):
+                raise ValueError("dunder or forbidden scope declaration is forbidden")
+        elif MATCH_AS_STAR and isinstance(node, MATCH_AS_STAR):
+            if node.name is not None and (_is_dunder(node.name) or node.name in FORBIDDEN_NAMES):
+                raise ValueError("dunder or forbidden match binding name is forbidden")
+        elif MATCH_MAPPING and isinstance(node, MATCH_MAPPING):
+            if node.rest is not None and (_is_dunder(node.rest) or node.rest in FORBIDDEN_NAMES):
+                raise ValueError("dunder or forbidden match mapping binding name is forbidden")
         elif isinstance(node, ast.Attribute):
-            if _is_dunder(node.attr) or node.attr == "modules":
+            if _is_dunder(node.attr):
                 raise ValueError("dynamic namespace attribute access is forbidden")
             if node.attr == name and isinstance(node.ctx, (ast.Store, ast.Del)):
                 raise ValueError(f"dynamic attribute mutation of {name} is forbidden")
             if node.attr == "_getframe" or node.attr.startswith("f_"):
                 if not (allow_caller_frame and _allowed_caller_frame_attr(node, parent)):
                     raise ValueError("dynamic frame access is forbidden")
-            if isinstance(node.value, ast.Name) and node.value.id == "sys" and node.attr == "path":
-                call_node = parent.get(parent.get(node))
-                if not (allow_sys_path_insert and allowed_sys_path_expr is not None and call_node is allowed_sys_path_expr):
-                    raise ValueError("sys.path access or mutation is forbidden")
+            if node.attr in FORBIDDEN_ATTRS:
+                if node.attr == "path":
+                    call_node = parent.get(parent.get(node))
+                    allowed_sys_path = (
+                        allow_sys_path_insert and allowed_sys_path_expr is not None and
+                        isinstance(node.value, ast.Name) and node.value.id == "sys" and
+                        call_node is allowed_sys_path_expr
+                    )
+                    if not allowed_sys_path:
+                        raise ValueError("sys.path access or mutation is forbidden")
+                else:
+                    raise ValueError("dynamic runtime hook or namespace attribute access is forbidden")
 
 
-def image_assignment(contents, name="IMAGE", *, allow_sys_path_insert=False, allow_caller_frame=True, allow_oracle_call=False):
+def image_assignment(contents, name="IMAGE", *, allow_sys_path_insert=False, allow_caller_frame=True,
+                     allow_oracle_call=False, allow_main_guard=False):
     """Read one direct binding, allowing ordinary names local to functions."""
     tree = ast.parse(contents)
     reject_dynamic_bindings(
@@ -344,6 +380,7 @@ def image_assignment(contents, name="IMAGE", *, allow_sys_path_insert=False, all
         allow_sys_path_insert=allow_sys_path_insert,
         allow_caller_frame=allow_caller_frame,
         allow_oracle_call=allow_oracle_call,
+        allow_main_guard=allow_main_guard,
         name=name,
     )
     bindings, globals_ = module_bindings(tree, name)
@@ -360,7 +397,11 @@ def image_assignment(contents, name="IMAGE", *, allow_sys_path_insert=False, all
 
 
 def database_ref(contents, variable="IMAGE"):
-    node, _ = image_assignment(contents, variable, allow_sys_path_insert=False, allow_caller_frame=True, allow_oracle_call=False)
+    node, _ = image_assignment(
+        contents, variable,
+        allow_sys_path_insert=False, allow_caller_frame=True,
+        allow_oracle_call=False, allow_main_guard=False,
+    )
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         return node.value
     raise ValueError("expected a literal database reference")

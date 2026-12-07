@@ -99,10 +99,68 @@ def _validate_gnulong_raw(raw, size):
         raise ValueError("malformed GNU long header payload")
 
 
+_ALLOWED_TAR_TYPES = frozenset({
+    tarfile.REGTYPE, tarfile.AREGTYPE, tarfile.DIRTYPE, tarfile.SYMTYPE,
+    tarfile.XHDTYPE, tarfile.GNUTYPE_LONGNAME, tarfile.GNUTYPE_LONGLINK,
+})
+_FINAL_TAR_TYPES = frozenset({
+    tarfile.REGTYPE, tarfile.AREGTYPE, tarfile.DIRTYPE, tarfile.SYMTYPE,
+})
+_NON_REGULAR_TAR_TYPES = frozenset({
+    tarfile.DIRTYPE, tarfile.SYMTYPE, tarfile.LNKTYPE, tarfile.CHRTYPE, tarfile.BLKTYPE, tarfile.FIFOTYPE,
+})
+_EXTENDED_TAR_TYPES = frozenset({tarfile.XHDTYPE, tarfile.GNUTYPE_LONGNAME, tarfile.GNUTYPE_LONGLINK})
+
+
+def _raw_header_ends_with_slash(buf):
+    raw_name = buf[0:100].split(b"\x00", 1)[0]
+    if buf[257:265] == b"ustar\x0000" and any(buf[345:500]):
+        raw_prefix = buf[345:500].split(b"\x00", 1)[0]
+        full = (raw_prefix + b"/" + raw_name) if raw_prefix else raw_name
+    else:
+        full = raw_name
+    return full.endswith(b"/")
+
+
 def _check_header_buf(buf):
     if len(buf) == tarfile.BLOCKSIZE and any(buf):
         if buf[257:265] != b"ustar\x0000" and any(buf[345:500]):
             raise ValueError("unexpected USTAR prefix on non-USTAR tar header")
+        typeflag = buf[156:157]
+        if typeflag not in _ALLOWED_TAR_TYPES:
+            raise ValueError("unsupported tar header type")
+        if typeflag == tarfile.AREGTYPE and _raw_header_ends_with_slash(buf):
+            raise ValueError("non-directory tar member name ends with '/'")
+
+
+def _post_frombuf_check(obj, buf):
+    if obj.type not in _ALLOWED_TAR_TYPES:
+        raise ValueError("unsupported tar header type")
+    if obj.size < 0:
+        raise ValueError("negative tar member size")
+    if obj.type in _NON_REGULAR_TAR_TYPES and obj.size != 0:
+        raise ValueError("non-regular tar member has non-zero size")
+    obj._raw_name_ends_with_slash = (
+        len(buf) == tarfile.BLOCKSIZE and obj.type not in _EXTENDED_TAR_TYPES and _raw_header_ends_with_slash(buf)
+    )
+    obj._had_gnulong_name = False
+    return obj
+
+
+def _final_member_check(member):
+    if member.type not in _FINAL_TAR_TYPES:
+        raise ValueError("unsupported tar header type")
+    if member.size < 0:
+        raise ValueError("negative tar member size")
+    if member.type in _NON_REGULAR_TAR_TYPES and member.size != 0:
+        raise ValueError("non-regular tar member has non-zero size")
+    if member.type != tarfile.DIRTYPE:
+        if member.name.endswith("/"):
+            raise ValueError("non-directory tar member name ends with '/'")
+        if (getattr(member, "_raw_name_ends_with_slash", False) and
+                "path" not in member.pax_headers and not getattr(member, "_had_gnulong_name", False)):
+            raise ValueError("non-directory tar member name ends with '/'")
+    return member
 
 
 def _verify_tar_eof(archive, max_padding=64 * 1024):
@@ -121,18 +179,24 @@ class _StrictTarInfo(tarfile.TarInfo):
     def frombuf(cls, buf, encoding, errors):
         _check_header_buf(buf)
         try:
-            return super().frombuf(buf, encoding, errors)
+            obj = super().frombuf(buf, encoding, errors)
         except (tarfile.InvalidHeaderError, tarfile.TruncatedHeaderError, tarfile.EmptyHeaderError) as error:
             raise ValueError("invalid or truncated tar header") from error
+        return _post_frombuf_check(obj, buf)
 
     if hasattr(tarfile.TarInfo, "_frombuf"):
         @classmethod
         def _frombuf(cls, buf, encoding, errors, **kwargs):
             _check_header_buf(buf)
             try:
-                return super()._frombuf(buf, encoding, errors, **kwargs)
+                obj = super()._frombuf(buf, encoding, errors, **kwargs)
             except (tarfile.InvalidHeaderError, tarfile.TruncatedHeaderError, tarfile.EmptyHeaderError) as error:
                 raise ValueError("invalid or truncated tar header") from error
+            return _post_frombuf_check(obj, buf)
+
+    @classmethod
+    def fromtarfile(cls, tarfile_obj):
+        return _final_member_check(super().fromtarfile(tarfile_obj))
 
     def _proc_pax(self, tarfile_obj):
         if self.type in (tarfile.XGLTYPE, tarfile.SOLARIS_XHDTYPE):
@@ -152,10 +216,14 @@ class _StrictTarInfo(tarfile.TarInfo):
             tarfile_obj._strict_pax_seen = False
             tarfile_obj.fileobj = underlying
         headers = member.pax_headers
+        if any(key.startswith("GNU.sparse.") for key in headers):
+            raise ValueError("unexpected sparse runner archive entry")
         if "path" in headers:
             pax_path = headers["path"]
+            if pax_path.endswith("/") and member.type != tarfile.DIRTYPE:
+                raise ValueError("non-directory PAX path ends with '/'")
             valid_path = bool(pax_path) and (
-                pax_path == member.name or (member.isdir() and bool(member.name) and pax_path == member.name + "/")
+                pax_path == member.name or (member.type == tarfile.DIRTYPE and bool(member.name) and pax_path == member.name + "/")
             )
             if not valid_path:
                 raise ValueError("unexpected PAX path header")
@@ -163,9 +231,7 @@ class _StrictTarInfo(tarfile.TarInfo):
             raise ValueError("unexpected PAX linkpath header")
         if "size" in headers and (not re.fullmatch(r"[0-9]+", headers["size"]) or int(headers["size"]) != member.size):
             raise ValueError("unexpected PAX size header")
-        if any(key.startswith("GNU.sparse.") for key in headers):
-            raise ValueError("unexpected sparse runner archive entry")
-        return member
+        return _final_member_check(member)
 
     def _proc_gnulong(self, tarfile_obj):
         seen = getattr(tarfile_obj, "_strict_gnu_seen", set())
@@ -175,14 +241,20 @@ class _StrictTarInfo(tarfile.TarInfo):
             raise ValueError("malformed GNU long header size")
         raw = _read_exact(tarfile_obj.fileobj, self._block(self.size))
         _validate_gnulong_raw(raw, self.size)
+        raw_long = raw[:self.size].rstrip(b"\x00")
         underlying = tarfile_obj.fileobj
         tarfile_obj.fileobj = _PrefixReader(raw, underlying)
         tarfile_obj._strict_gnu_seen = seen | {self.type}
         try:
-            return super()._proc_gnulong(tarfile_obj)
+            member = super()._proc_gnulong(tarfile_obj)
         finally:
             tarfile_obj._strict_gnu_seen = seen
             tarfile_obj.fileobj = underlying
+        if self.type == tarfile.GNUTYPE_LONGNAME:
+            member._had_gnulong_name = True
+            if raw_long.endswith(b"/") and member.type != tarfile.DIRTYPE:
+                raise ValueError("non-directory GNU longname ends with '/'")
+        return _final_member_check(member)
 
     def _proc_sparse(self, tarfile_obj):
         raise ValueError("unexpected sparse runner archive entry")
