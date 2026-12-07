@@ -266,15 +266,16 @@ class ScanHomePathE2(unittest.TestCase):
             with open(os.path.join(tmp, "note.txt"), "w", encoding="utf-8") as fh:
                 fh.write(f"path = /{U}/{ACCT}/secret\n")
             os.symlink(f"/{U}/{ACCT}/link-secret", os.path.join(tmp, "bad.link"))
-            bad_name = f"dir/{U}/{ACCT}/x.txt"
+            bad_name = f"{TILDE}{ACCT}/x.txt"
             found = scan.scan_change(
                 tmp,
                 [("A", "note.txt"), ("A", "bad.link"), ("D", bad_name)],
                 [f"msg /{U}/{ACCT}/commit"],
             )
             joined = "\n".join(found)
-            self.assertEqual(len(found), 3, found)
+            self.assertEqual(len(found), 4, found)
             self.assertNotIn(ACCT, joined)
+            self.assertIn("changed path 3 of 3", joined)
 
     def test_linear_scaling_25k_to_200k(self):
         dq = chr(34)
@@ -289,6 +290,12 @@ class ScanHomePathE2(unittest.TestCase):
             ("braces_quotes", lambda n: "{" * (n // 2) + dq * (n // 2) + "/a"),
             ("volumes_spaces", lambda n: "/Volumes/" + "a " * (n // 2)),
             ("url_underscores", lambda n: "https://example.com/" + "a_" * (n // 2)),
+            ("bs_tilde_flood", lambda n: BS * n + TILDE),
+            ("bs_users_flood", lambda n: BS * n + U),
+            ("slash_home_flood", lambda n: "/" * n + H),
+            ("colon_home_flood", lambda n: ":" * n + "/" + H),
+            ("nested_ansi_csi", lambda n: "\x1b[" * (n // 4) + "31m" * (n // 4) + H),
+            ("pct_to_esc_flood", lambda n: "%5c" * (n // 3) + U),
         )
         for name, gen in probes:
             with self.subTest(probe=name):
