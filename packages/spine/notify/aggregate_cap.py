@@ -117,6 +117,20 @@ DELIVERY_WIRE_STATES = (
     "outcome_ambiguous",
 )
 
+#: Lawful `0070` non-accept states that may carry `attempt_count > 0` after
+#: bytes have already left the wire: `outcome_ambiguous -> queued` via
+#: `reconcile_ambiguous`, `sending -> failed` (including a failed resend after
+#: ambiguity), or `queued -> endpoint_suppressed` (notice resolve/expire,
+#: opt-out/withdrawal, or sibling cancel after an ambiguous attempt).
+#: Post-accept passive receipt states (`dispatched`, `gateway_accepted`,
+#: `carrier_delivered`, `confirmed_read`) are NEVER included here and stay
+#: anchored strictly to immutable `0089` `d.accepted_at`.
+DELIVERY_WIRE_ATTEMPTED_FALLBACK_STATES = (
+    "queued",
+    "failed",
+    "endpoint_suppressed",
+)
+
 #: Strict calendar-valid ISO-8601 timestamptz grammar enforced before casting
 #: JSONB strings to `::timestamptz` so malformed payload timestamps never crash
 #: PostgreSQL or `psycopg` (`InvalidDatetimeFormat`, `DatetimeFieldOverflow`,
@@ -691,12 +705,15 @@ def _resolve_notice_recipients(
     `declared_dependencies` + `recipient_count` ONLY before projections exist).
 
     Once any `spine.delivery_projections` row exists for the notice (post-mint),
-    counts strictly `DELIVERY_COUNTED_STATES` (excluding `endpoint_suppressed`)
-    without unioning snapshot traces or padding with `recipient_count`. When
-    `queued_only=True` (used for short thaw leases on aged-out notices), counts
-    only currently `queued` deliveries. When `exclude_queued=True` (used for
-    `aggregate_cap_hold`-held notices), counts only already-sent/wire-attempted
-    states (`DELIVERY_SENT_COUNTED_STATES`) with no snapshot fallback.
+    counts strictly `DELIVERY_COUNTED_STATES` plus any row with
+    `attempt_count > 0` (excluding never-sent `endpoint_suppressed` rows with
+    `attempt_count = 0`) without unioning snapshot traces or padding with
+    `recipient_count`. When `queued_only=True` (used for short thaw leases on
+    aged-out notices), counts only currently `queued` deliveries. When
+    `exclude_queued=True` (used for `aggregate_cap_hold`-held notices), counts
+    only already-sent/wire-attempted rows (`DELIVERY_SENT_COUNTED_STATES` or
+    `queued`/`endpoint_suppressed` rows carrying `attempt_count > 0`) with no
+    snapshot fallback.
     """
     tenant_id = canonical_tenant_id(tenant_id)
     notice_id = canonical_notice_id(notice_id)
@@ -708,7 +725,9 @@ def _resolve_notice_recipients(
         cur.execute(
             "SELECT DISTINCT recipient_ref FROM spine.delivery_projections "
             "WHERE tenant_id = %s AND notice_id = %s::uuid "
-            "  AND state = ANY(%s)",
+            "  AND (state = ANY(%s) "
+            "       OR (state IN ('queued', 'endpoint_suppressed') "
+            "           AND attempt_count > 0))",
             (tenant_id, notice_id, list(DELIVERY_SENT_COUNTED_STATES)),
         )
         for (ref,) in cur.fetchall():
@@ -729,7 +748,8 @@ def _resolve_notice_recipients(
         return tuple(sorted(resolved))
 
     cur.execute(
-        "SELECT DISTINCT recipient_ref, (state = ANY(%s)) AS counted "
+        "SELECT DISTINCT recipient_ref, "
+        "       (state = ANY(%s) OR attempt_count > 0) AS counted "
         "FROM spine.delivery_projections "
         "WHERE tenant_id = %s AND notice_id = %s::uuid",
         (list(DELIVERY_COUNTED_STATES), tenant_id, notice_id),
@@ -834,8 +854,11 @@ def check_windowed_aggregate_cap(
         f"{_in_window_sql('d.accepted_at', enforce_upper_bound=enforce_upper_bound)})"
     )
     wire_updated_in = (
-        f"(d.accepted_at IS NULL AND d.state = ANY(%(wire_states)s) AND "
-        f"{_in_window_sql('d.updated_at', enforce_upper_bound=enforce_upper_bound)})"
+        f"(d.accepted_at IS NULL "
+        f"AND (d.state = ANY(%(wire_states)s) "
+        f"     OR (d.state = ANY(%(wire_attempted_states)s) "
+        f"         AND d.attempt_count > 0)) "
+        f"AND {_in_window_sql('d.updated_at', enforce_upper_bound=enforce_upper_bound)})"
     )
 
     cur.execute(
@@ -872,7 +895,7 @@ def check_windowed_aggregate_cap(
         cur.execute(
             f"SELECT DISTINCT d.recipient_ref, "
             f"       (d.state = 'queued' "
-            f"        OR (d.state = ANY(%(counted_states)s) "
+            f"        OR ((d.state = ANY(%(counted_states)s) OR d.attempt_count > 0) "
             f"            AND ({created_in} OR {accepted_in} OR {wire_updated_in}))) "
             f"         AS active_for_thaw "
             f"FROM spine.delivery_projections d "
@@ -882,6 +905,7 @@ def check_windowed_aggregate_cap(
                 "n": notice_id,
                 "counted_states": list(DELIVERY_COUNTED_STATES),
                 "wire_states": list(DELIVERY_WIRE_STATES),
+                "wire_attempted_states": list(DELIVERY_WIRE_ATTEMPTED_FALLBACK_STATES),
                 "cutoff": cutoff_utc,
                 "now": now_utc,
             },
@@ -1049,14 +1073,17 @@ def check_windowed_aggregate_cap(
                 )
             )
 
-    # Source 2: notices with counted `0070` delivery projections whose mint
-    # (`created_at`), provider accept (`accepted_at`), or pre-accept active
-    # wire handoff (`accepted_at IS NULL AND state IN ('sending',
-    # 'outcome_ambiguous')` against `updated_at`) falls inside the rolling
+    # Source 2: notices with counted `0070` delivery projections (or any
+    # wire-attempted row carrying `attempt_count > 0`) whose mint (`created_at`),
+    # provider accept (`accepted_at`), or pre-accept wire handoff / resend
+    # (`accepted_at IS NULL` with `state IN ('sending', 'outcome_ambiguous')`
+    # or `(state IN ('queued', 'failed', 'endpoint_suppressed') AND
+    # attempt_count > 0)` against `updated_at`) falls inside the rolling
     # window. Post-accept passive DLRs (`record_dlr`) never resurrect expired
     # notices because immutable `0089` `d.accepted_at` is authoritative.
-    # Unsent `queued` rows on an `aggregate_cap_hold`-held notice are excluded
-    # so held-unsent notices never occupy cap slots blocking lawful notices.
+    # Only truly unsent `queued` rows (`attempt_count = 0`) on an
+    # `aggregate_cap_hold`-held notice are excluded so held-unsent notices
+    # never occupy cap slots while wire-attempted resent rows still count.
     effective_proj_ts = (
         f"max(GREATEST("
         f"CASE WHEN {created_in} THEN d.created_at ELSE '-infinity'::timestamptz END, "
@@ -1076,9 +1103,8 @@ def check_windowed_aggregate_cap(
         f"  ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id "
         f"WHERE d.tenant_id = %(t)s "
         f"  AND d.notice_id <> %(n)s::uuid "
-        f"  AND d.state = ANY(%(counted_states)s) "
-        f"  AND (d.state <> 'queued' "
-        f"       OR NOT EXISTS ("
+        f"  AND (d.state = ANY(%(counted_states)s) OR d.attempt_count > 0) "
+        f"  AND (d.state <> 'queued' OR d.attempt_count > 0 OR NOT EXISTS ("
         f"           SELECT 1 FROM spine.outbox o_hold "
         f"           WHERE o_hold.tenant_id = d.tenant_id "
         f"             AND o_hold.side_effect_type = 'notice.dispatch' "
@@ -1092,6 +1118,7 @@ def check_windowed_aggregate_cap(
             "n": notice_id,
             "counted_states": list(DELIVERY_COUNTED_STATES),
             "wire_states": list(DELIVERY_WIRE_STATES),
+            "wire_attempted_states": list(DELIVERY_WIRE_ATTEMPTED_FALLBACK_STATES),
             "cutoff": cutoff_utc,
             "now": now_utc,
         },
@@ -1535,12 +1562,20 @@ def renew_notice_thaw_cur(
     )
     if not agg_decision.allowed:
         if should_stamp_aggregate_cap_hold(agg_decision):
+            cur.execute(
+                "SELECT n.approval_id FROM spine.notices n "
+                "WHERE n.tenant_id = %s AND n.notice_id = %s::uuid",
+                (tenant_id, notice_id),
+            )
+            arow = cur.fetchone()
+            approval_id = str(arow[0]) if arow and arow[0] is not None else None
             stamp_aggregate_cap_hold(
                 cur,
                 tenant_id=tenant_id,
                 notice_id=notice_id,
                 decision=agg_decision,
                 held_at=effective_now,
+                approval_id=approval_id,
                 expected_state="queued_hold",
             )
         return AggregateCapExceeded(

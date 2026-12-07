@@ -1239,8 +1239,10 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
                 if "FROM spine.delivery_projections d" in s and "GROUP BY d.notice_id" in s]
         self.assertEqual(len(src2), 1)
         src2_sql, src2_params = src2[0]
-        self.assertIn("d.accepted_at IS NULL AND d.state = ANY(%(wire_states)s)", src2_sql)
+        self.assertIn("d.accepted_at IS NULL AND (d.state = ANY(%(wire_states)s)", src2_sql)
         self.assertEqual(set(src2_params["wire_states"]), {"sending", "outcome_ambiguous"})
+        for passive in ("dispatched", "gateway_accepted", "carrier_delivered", "confirmed_read"):
+            self.assertNotIn(passive, src2_params["wire_attempted_states"])
 
     def test_f6_lone_cap_drop_never_stamps_sticky_hold_and_timestamps_are_regex_guarded(self):
         # F6(a): Lone-notice cap-drop race (prior_distinct == 0) must NOT stamp
@@ -2089,6 +2091,209 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
                     FakeConn([(nid, card_id, NOW)]),
                     tenant_id=T_CAMPUS_A,
                     adapter=BrokenAdapter(), send_clock=NOW)
+
+    def test_v2_reconcile_ambiguous_queued_rows_with_attempt_count_stay_counted_in_all_predicates(self):
+        # Side-Kick #2391 R3 P0 + Full Seam Audit:
+        # Production reconcile_ambiguous() moves `outcome_ambiguous -> queued`
+        # preserving `attempt_count >= 1`, `accepted_at IS NULL`, `updated_at = now`.
+        # Subsequent lifecycle/consent suppression (`queued -> endpoint_suppressed`)
+        # or resend refusal (`sending -> failed`) ALSO preserves `attempt_count >= 1`
+        # and `accepted_at IS NULL`. Every Gate-6 rolling-window predicate MUST
+        # retain `attempt_count > 0` rows while excluding only truly unsent
+        # (`attempt_count = 0`) queued rows on held notices and never-sent
+        # (`attempt_count = 0`) suppressed rows — and NEVER resurrecting passive
+        # post-accept receipts (`dispatched`/`gateway_accepted`/`carrier_delivered`/
+        # `confirmed_read`).
+        from packages.spine.notify.aggregate_cap import (
+            DELIVERY_WIRE_ATTEMPTED_FALLBACK_STATES,
+            _resolve_notice_recipients,
+        )
+
+        self.assertEqual(
+            set(DELIVERY_WIRE_ATTEMPTED_FALLBACK_STATES),
+            {"queued", "failed", "endpoint_suppressed"},
+        )
+        for passive in ("dispatched", "gateway_accepted", "carrier_delivered", "confirmed_read"):
+            self.assertNotIn(passive, DELIVERY_WIRE_ATTEMPTED_FALLBACK_STATES)
+
+        nid_held = "550e8400-e29b-41d4-a716-4466554400a1"
+        nid_cand = "550e8400-e29b-41d4-a716-4466554400a2"
+
+        # (a) _resolve_notice_recipients(exclude_queued=True) retains attempt_count > 0
+        #     for both resent `queued` and post-wire `endpoint_suppressed` rows.
+        ex_queries: list[tuple[str, object]] = []
+
+        class InspectResolveCursor:
+            def __init__(self, sink):
+                self._sink = sink
+
+            def execute(self, sql, params=None):
+                self._sink.append((sql, params))
+
+            def fetchone(self):
+                return (T_CAMPUS_A,)
+
+            def fetchall(self):
+                return []
+
+        _resolve_notice_recipients(
+            InspectResolveCursor(ex_queries),
+            tenant_id=T_CAMPUS_A,
+            notice_id=nid_held,
+            recipient_count=80,
+            traces=[],
+            exclude_queued=True,
+        )
+        ex_sql = [s for s, _ in ex_queries if "FROM spine.delivery_projections" in s][0]
+        self.assertIn("attempt_count > 0", ex_sql)
+        self.assertIn("'queued'", ex_sql)
+        self.assertIn("'endpoint_suppressed'", ex_sql)
+
+        # (b) _resolve_notice_recipients default branch retains attempt_count > 0
+        #     (e.g., post-wire `endpoint_suppressed` after notice end/opt-out).
+        def_queries: list[tuple[str, object]] = []
+        _resolve_notice_recipients(
+            InspectResolveCursor(def_queries),
+            tenant_id=T_CAMPUS_A,
+            notice_id=nid_held,
+            recipient_count=80,
+            traces=[],
+        )
+        def_sql = [s for s, _ in def_queries if "AS counted" in s][0]
+        self.assertIn("attempt_count > 0", def_sql)
+
+        # (c) check_windowed_aggregate_cap (thaw_only=True AND Source 2):
+        #     wire_updated_in matches wire_states OR (wire_attempted_states AND
+        #     attempt_count > 0) with accepted_at IS NULL; Source 2 held-notice
+        #     filter excludes ONLY truly unsent queued rows (attempt_count = 0),
+        #     while Source 1 thaw_in still sees state = 'queued'.
+        cap_queries: list[tuple[str, object]] = []
+
+        class CapSqlInspectCursor:
+            def __init__(self):
+                self.idx = 0
+
+            def execute(self, sql, params=None):
+                cap_queries.append((sql, params))
+                self.idx += 1
+
+            def fetchone(self):
+                if self.idx == 1:
+                    return (T_CAMPUS_A,)
+                if self.idx == 2:
+                    return None
+                if self.idx == 3:
+                    return (None, "dean-rivera", {}, 0, [])
+                return (T_CAMPUS_A,)
+
+            def fetchall(self):
+                return []
+
+        check_windowed_aggregate_cap(
+            CapSqlInspectCursor(),
+            tenant_id=T_CAMPUS_A,
+            notice_id=nid_cand,
+            cap=150,
+            window_seconds=3600,
+            window_clock=NOW,
+            thaw_only=True,
+        )
+        thaw_q = [(s, p) for s, p in cap_queries if "AS active_for_thaw" in s]
+        self.assertEqual(len(thaw_q), 1)
+        thaw_sql, thaw_params = thaw_q[0]
+        self.assertIn("d.accepted_at IS NULL", thaw_sql)
+        self.assertIn("d.attempt_count > 0", thaw_sql)
+        self.assertIn("%(wire_attempted_states)s", thaw_sql)
+        self.assertEqual(
+            set(thaw_params["wire_attempted_states"]),
+            {"queued", "failed", "endpoint_suppressed"},
+        )
+
+        src1_q = [s for s, _ in cap_queries
+                  if "FROM spine.outbox o" in s and "o.state IN ('executed', 'acknowledged')" in s]
+        self.assertEqual(len(src1_q), 1)
+        self.assertIn("AND d.state = 'queued'", src1_q[0])
+
+        src2_q = [(s, p) for s, p in cap_queries
+                  if "FROM spine.delivery_projections d" in s and "GROUP BY d.notice_id" in s]
+        self.assertEqual(len(src2_q), 1)
+        src2_sql, src2_params = src2_q[0]
+        self.assertIn("d.accepted_at IS NULL", src2_sql)
+        self.assertIn("d.state = ANY(%(wire_attempted_states)s)", src2_sql)
+        self.assertIn("d.state <> 'queued' OR d.attempt_count > 0 OR NOT EXISTS", src2_sql)
+        self.assertIn("(d.state = ANY(%(counted_states)s) OR d.attempt_count > 0)", src2_sql)
+        self.assertEqual(
+            set(src2_params["wire_attempted_states"]),
+            {"queued", "failed", "endpoint_suppressed"},
+        )
+
+    def test_v2_renew_notice_thaw_cur_forwards_approval_id_to_aggregate_cap_hold(self):
+        # Side-Kick #2391 R3 P2: renew_notice_thaw_cur must read and forward
+        # `approval_id` to `stamp_aggregate_cap_hold(..., expected_state="queued_hold")`
+        # just like `verify_hold_epoch`, and remain clean when approval_id is None.
+        import json
+        from packages.spine.notify.aggregate_cap import renew_notice_thaw_cur
+
+        nid = "550e8400-e29b-41d4-a716-4466554400b1"
+        nid_other = "550e8400-e29b-41d4-a716-4466554400b2"
+        approval_id = "550e8400-e29b-41d4-a716-4466554400ab"
+
+        for expected_aid in (approval_id, None):
+            with self.subTest(approval_id=expected_aid):
+                updates: list[tuple[str, dict]] = []
+
+                class RenewHoldCursor:
+                    def __init__(self):
+                        self.sql = ""
+                        self.rowcount = 0
+
+                    def execute(self, sql, params=None):
+                        self.sql = sql
+                        if sql.lstrip().upper().startswith("UPDATE"):
+                            if "thaw_lease_id" in sql:
+                                self.rowcount = 0
+                            else:
+                                updates.append((sql, params))
+                                self.rowcount = 1
+                        else:
+                            self.rowcount = 1
+
+                    def fetchone(self):
+                        if "send_policy" in self.sql:
+                            return ({"cap": 150, "window_seconds": 3600}, 1)
+                        if "aggregate_cap_hold" in self.sql and "SELECT o.payload_ref" in self.sql:
+                            return None
+                        if "FROM spine.notices n" in self.sql:
+                            if "LEFT JOIN" in self.sql:
+                                return (expected_aid, "dean-rivera", {}, 100, [])
+                            return (expected_aid,)
+                        return (T_CAMPUS_A,)
+
+                    def fetchall(self):
+                        if "AS active_for_thaw" in self.sql:
+                            return [(f"rn1-{i:03d}", True) for i in range(100)]
+                        if "FROM spine.outbox o" in self.sql and "o.state IN" in self.sql:
+                            return [(nid_other, NOW - timedelta(seconds=5),
+                                     "dean-rivera", {}, 100, [], True, False)]
+                        if "AS counted" in self.sql:
+                            return [(f"rn2-{i:03d}", True) for i in range(100)]
+                        return []
+
+                refusal = renew_notice_thaw_cur(
+                    RenewHoldCursor(),
+                    tenant_id=T_CAMPUS_A,
+                    notice_id=nid,
+                    lease_id="lease-expired-p2",
+                    window_clock=NOW,
+                )
+                self.assertIsInstance(refusal, AggregateCapExceeded)
+                self.assertEqual(len(updates), 1)
+                hold_body = json.loads(updates[0][1]["hold"])
+                self.assertTrue(hold_body["held"])
+                if expected_aid is not None:
+                    self.assertEqual(hold_body.get("approval_id"), expected_aid)
+                else:
+                    self.assertNotIn("approval_id", hold_body)
 
 
 if __name__ == "__main__":

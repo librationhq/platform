@@ -48,7 +48,10 @@ from packages.spine.notify.dispatch import (  # noqa: E402
     verify_hold_epoch,
 )
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
+from packages.spine.notify.lifecycle import resolve_notice  # noqa: E402
+from packages.spine.notify.provider import SendAmbiguous  # noqa: E402
 from packages.spine.notify.send import (  # noqa: E402
+    reconcile_ambiguous,
     record_dlr,
     record_endpoint_suppression,
     release_deferred,
@@ -81,6 +84,19 @@ class FakeSmsAdapter:
         with self._lock:
             self.sent.append((endpoint, client_ref))
         return f"SM-{client_ref[:8]}"
+
+
+class AmbiguousSmsAdapter:
+    wire = "fake"
+
+    def __init__(self):
+        self.attempted: list[tuple[str, str]] = []
+        self._lock = threading.Lock()
+
+    def send(self, *, endpoint, body, client_ref):
+        with self._lock:
+            self.attempted.append((endpoint, client_ref))
+        raise SendAmbiguous("transport dropped after bytes left the wire")
 
 
 class WindowedAggregateCapPGTest(unittest.TestCase):
@@ -2812,6 +2828,399 @@ class WindowedAggregateCapPGTest(unittest.TestCase):
             c_dead, tenant_id=T1,
             notice_id="550e8400-e29b-41d4-a716-4466554400e3",
             lease_id="lease-on-closed-conn")
+
+    def _spine_app_conn(self, tenant_id: str):
+        """Open a dedicated autocommit connection bound to `spine_app` (0116,
+        NOSUPERUSER NOBYPASSRLS) with `FORCE RLS` verified on delivery/outbox."""
+        conn = psycopg.connect(db_util.DSN, autocommit=True)
+        try:
+            with conn.cursor() as cur:
+                cur.execute("SET ROLE spine_app")
+                cur.execute("SELECT current_user")
+                self.assertEqual(cur.fetchone()[0], "spine_app")
+                cur.execute(
+                    "SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity "
+                    "FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+                    "WHERE n.nspname = 'spine' "
+                    "  AND c.relname IN ('delivery_projections', 'outbox')"
+                )
+                rls_rows = cur.fetchall()
+                self.assertEqual(len(rls_rows), 2)
+                for relname, rls_on, force_rls in rls_rows:
+                    self.assertTrue(
+                        rls_on and force_rls,
+                        f"expected FORCE RLS on spine.{relname}",
+                    )
+                cur.execute(
+                    "SELECT set_config('app.tenant_id', %s, false)",
+                    (tenant_id,),
+                )
+            return conn
+        except BaseException:
+            conn.close()
+            raise
+
+    def test_v2_witness_a_reconcile_ambiguous_preserves_aged_out_wire_attempts_under_spine_app(self):
+        # Side-Kick #2391 R3 P0 Witness A (200 > 150 in 20m — NO cap drop):
+        # Aged-out quiet-hours notice N1 (100 people) -> release_deferred at
+        # T - 20m -> SendAmbiguous (state='outcome_ambiguous', attempt_count=1)
+        # -> real reconcile_ambiguous() at T (state='queued', attempt_count=1,
+        # accepted_at IS NULL) -> run_send for N2 (100 new people) MUST BE
+        # REFUSED (AggregateCapExceeded / EpochStale), NEVER letting 200 > 150
+        # hit the wire under `spine_app` + `FORCE RLS`.
+        # Also verifies the seam-audit follow-on: resolving N1 afterwards
+        # (moving those 100 wire-attempted queued rows to endpoint_suppressed
+        # with attempt_count=1) STILL keeps them in the rolling denominator!
+        tid = self._fresh_tenant("pg-v2-witness-a")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT clock_timestamp()")
+            now_db = cur.fetchone()[0]
+        old_ts = now_db - timedelta(hours=30)
+        t_thaw = now_db - timedelta(minutes=20)
+
+        m_n1 = [f"v2wa1-{i:03d}" for i in range(100)]
+        m_n2 = [f"v2wa2-{i:03d}" for i in range(100)]
+        m_n2b = [f"v2wa2b-{i:03d}" for i in range(100)]
+
+        _, n1, o1 = self._create_notice(
+            tenant_id=tid, tag="v2-wa-n1", members=m_n1,
+            with_contacts=True, urgent=False)
+        self._dispatch_fence(
+            tenant_id=tid, outbox_id=o1, claimant="w-v2-wa-n1", clock=old_ts)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tid,))
+            cur.execute(
+                "UPDATE spine.notices SET state = 'notice_active', "
+                "expiry = %s + interval '7 days' "
+                "WHERE tenant_id = %s AND notice_id = %s",
+                (now_db, tid, n1),
+            )
+            for idx, mref in enumerate(m_n1):
+                cur.execute(
+                    "INSERT INTO spine.delivery_projections "
+                    "(tenant_id, notice_id, recipient_ref, channel, endpoint, "
+                    "state, deferred_until, created_at, updated_at) VALUES "
+                    "(%s, %s, %s, 'sms', %s, 'queued', %s, %s, %s)",
+                    (tid, n1, mref, "+1201" + f"55501{idx % 100:02d}",
+                     old_ts + timedelta(hours=1), old_ts, old_ts),
+                )
+
+        _, _, o2 = self._create_notice(
+            tenant_id=tid, tag="v2-wa-n2", members=m_n2,
+            with_contacts=True, urgent=True)
+        _, _, o2b = self._create_notice(
+            tenant_id=tid, tag="v2-wa-n2b", members=m_n2b,
+            with_contacts=True, urgent=True)
+
+        app_conn = self._spine_app_conn(tid)
+        try:
+            ambig_adp = AmbiguousSmsAdapter()
+            rel = release_deferred(
+                app_conn, tenant_id=tid, adapter=ambig_adp, send_clock=t_thaw)
+            self.assertEqual(len(ambig_adp.attempted), 100)
+            self.assertEqual(
+                [r for r in rel if r["notice_id"] == n1][0]["ambiguous"], 100)
+
+            with app_conn.cursor() as cur:
+                cur.execute(
+                    "SELECT count(*) FROM spine.delivery_projections "
+                    "WHERE tenant_id = %s AND notice_id = %s "
+                    "  AND state = 'outcome_ambiguous' AND attempt_count = 1 "
+                    "  AND accepted_at IS NULL",
+                    (tid, n1),
+                )
+                self.assertEqual(cur.fetchone()[0], 100)
+
+            # 20m later (> 15m RECONCILIATION_WINDOW): real reconcile_ambiguous
+            # moves all 100 rows `outcome_ambiguous -> queued` (attempt_count=1).
+            rec = reconcile_ambiguous(
+                app_conn, tenant_id=tid, adapter=ambig_adp, now=now_db)
+            self.assertEqual(rec["resent"], 100)
+
+            with app_conn.cursor() as cur:
+                cur.execute(
+                    "SELECT count(*) FROM spine.delivery_projections "
+                    "WHERE tenant_id = %s AND notice_id = %s "
+                    "  AND state = 'queued' AND attempt_count = 1 "
+                    "  AND accepted_at IS NULL",
+                    (tid, n1),
+                )
+                self.assertEqual(cur.fetchone()[0], 100)
+
+            # Witness A: N2 (100 NEW people) MUST BE REFUSED (200 > 150)!
+            n2_adp = FakeSmsAdapter()
+            with self.assertRaises(AggregateCapExceeded) as refused:
+                run_send(
+                    app_conn, tenant_id=tid, outbox_id=o2,
+                    claimant="w-v2-wa-n2", adapter=n2_adp, send_clock=now_db)
+            self.assertIsInstance(refused.exception, EpochStale)
+            self.assertEqual(refused.exception.decision.prior_distinct, 100)
+            self.assertEqual(refused.exception.decision.combined_distinct, 200)
+            self.assertEqual(len(n2_adp.sent), 0)
+
+            # Seam-audit follow-on: resolving N1 withdraws those 100 resent
+            # `queued` (attempt_count=1) rows to `endpoint_suppressed`
+            # (attempt_count=1); N2b (100 NEW people) MUST STILL BE REFUSED!
+            resolve_notice(
+                app_conn, tenant_id=tid, notice_id=n1,
+                actor_ref=APPROVER, reason="incident cleared after thaw")
+            with app_conn.cursor() as cur:
+                cur.execute(
+                    "SELECT count(*) FROM spine.delivery_projections "
+                    "WHERE tenant_id = %s AND notice_id = %s "
+                    "  AND state = 'endpoint_suppressed' AND attempt_count = 1 "
+                    "  AND accepted_at IS NULL",
+                    (tid, n1),
+                )
+                self.assertEqual(cur.fetchone()[0], 100)
+
+            n2b_adp = FakeSmsAdapter()
+            with self.assertRaises(AggregateCapExceeded) as refused_after_end:
+                run_send(
+                    app_conn, tenant_id=tid, outbox_id=o2b,
+                    claimant="w-v2-wa-n2b", adapter=n2b_adp, send_clock=now_db)
+            self.assertEqual(refused_after_end.exception.decision.prior_distinct, 100)
+            self.assertEqual(refused_after_end.exception.decision.combined_distinct, 200)
+            self.assertEqual(len(n2b_adp.sent), 0)
+        finally:
+            app_conn.close()
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+
+    def test_v2_witness_b_reconcile_ambiguous_on_held_in_window_notice_blocks_n3_under_spine_app(self):
+        # Side-Kick #2391 R3 P0 Witness B (230 > 150 in 20m — held notice +
+        # reconcile_ambiguous):
+        # Part A (Source 1, in-window base_in=True held notice):
+        #   N1 (80 outcome_ambiguous + 20 deferred queued) + N2 (50 sent -> 130
+        #   on wire) + aggregate_cap_hold stamped on N1 -> real
+        #   reconcile_ambiguous() moves N1's 80 rows to state='queued'
+        #   (attempt_count=1) -> run_send for N3 (100 new people) MUST BE
+        #   REFUSED (prior_distinct=130, combined_distinct=230 > 150, 0 sent),
+        #   while lawful N4 (20 new people -> 130 + 20 = 150 <= 150) SUCCEEDS
+        #   (confirming N1's 20 truly unsent attempt_count=0 queued rows remain
+        #   excluded on the held notice).
+        # Part B (Source 2, aged-out base_in=False held notice):
+        #   Same 80 + 50 + 100 = 230 > 150 scenario when N1's outbox/mint is
+        #   30h old (`base_in=False`), proving Source 2's held-notice filter
+        #   also retains `state='queued' AND attempt_count > 0` under
+        #   `spine_app` + `FORCE RLS`.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT clock_timestamp()")
+            now_db = cur.fetchone()[0]
+        t_send = now_db - timedelta(minutes=20)
+        old_ts = now_db - timedelta(hours=30)
+
+        # ── Part A: In-window (`base_in=True`) held notice (Source 1 path) ──
+        tid_a = self._fresh_tenant("pg-v2-witness-b-inwin")
+        m_a1 = [f"v2wba1-{i:03d}" for i in range(100)]
+        m_a2 = [f"v2wba2-{i:03d}" for i in range(50)]
+        m_a3 = [f"v2wba3-{i:03d}" for i in range(100)]
+        m_a4 = [f"v2wba4-{i:03d}" for i in range(20)]
+
+        _, n_a1, o_a1 = self._create_notice(
+            tenant_id=tid_a, tag="v2-wba-n1", members=m_a1,
+            with_contacts=True, urgent=False)
+        self._dispatch_fence(
+            tenant_id=tid_a, outbox_id=o_a1, claimant="w-v2-wba-n1",
+            clock=t_send)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tid_a,))
+            cur.execute(
+                "UPDATE spine.notices SET state = 'notice_active', "
+                "expiry = %s + interval '7 days' "
+                "WHERE tenant_id = %s AND notice_id = %s",
+                (now_db, tid_a, n_a1),
+            )
+            for idx, mref in enumerate(m_a1):
+                # First 80 due at t_send; last 20 deferred to future.
+                due_at = (
+                    t_send - timedelta(minutes=1)
+                    if idx < 80
+                    else now_db + timedelta(hours=4)
+                )
+                cur.execute(
+                    "INSERT INTO spine.delivery_projections "
+                    "(tenant_id, notice_id, recipient_ref, channel, endpoint, "
+                    "state, deferred_until, created_at, updated_at) VALUES "
+                    "(%s, %s, %s, 'sms', %s, 'queued', %s, %s, %s)",
+                    (tid_a, n_a1, mref, "+1201" + f"55501{idx % 100:02d}",
+                     due_at, t_send, t_send),
+                )
+
+        _, _, o_a2 = self._create_notice(
+            tenant_id=tid_a, tag="v2-wba-n2", members=m_a2,
+            with_contacts=True, urgent=True)
+        _, _, o_a3 = self._create_notice(
+            tenant_id=tid_a, tag="v2-wba-n3", members=m_a3,
+            with_contacts=True, urgent=True)
+        _, _, o_a4 = self._create_notice(
+            tenant_id=tid_a, tag="v2-wba-n4", members=m_a4,
+            with_contacts=True, urgent=True)
+
+        app_a = self._spine_app_conn(tid_a)
+        try:
+            ambig_a = AmbiguousSmsAdapter()
+            release_deferred(
+                app_a, tenant_id=tid_a, adapter=ambig_a, send_clock=t_send)
+            self.assertEqual(len(ambig_a.attempted), 80)
+
+            n2_adp_a = FakeSmsAdapter()
+            run_send(
+                app_a, tenant_id=tid_a, outbox_id=o_a2,
+                claimant="w-v2-wba-n2", adapter=n2_adp_a, send_clock=t_send)
+            self.assertEqual(len(n2_adp_a.sent), 50)
+
+            # Stamp aggregate_cap_hold on N1 while 20 deferred rows stay queued.
+            hold_decision = AggregateCapDecision(
+                allowed=False,
+                held_prior=False,
+                cap=150,
+                window_seconds=86400,
+                prior_distinct=130,
+                candidate_distinct=20,
+                combined_distinct=151,
+                in_flight_distinct=151,
+                reason="witness b hold",
+            )
+            with app_a.transaction(), app_a.cursor() as cur:
+                stamp_aggregate_cap_hold(
+                    cur, tenant_id=tid_a, notice_id=n_a1,
+                    decision=hold_decision, held_at=t_send + timedelta(minutes=1),
+                    expected_state="queued_hold")
+            with app_a.cursor() as cur:
+                cur.execute(
+                    "SELECT payload_ref->'aggregate_cap_hold'->>'held' "
+                    "FROM spine.outbox WHERE outbox_id = %s",
+                    (o_a1,),
+                )
+                self.assertEqual(cur.fetchone()[0], "true")
+
+            # Real reconcile_ambiguous moves N1's 80 ambiguous rows -> queued (attempt_count=1).
+            rec_a = reconcile_ambiguous(
+                app_a, tenant_id=tid_a, adapter=ambig_a, now=now_db)
+            self.assertEqual(rec_a["resent"], 80)
+
+            with app_a.cursor() as cur:
+                cur.execute(
+                    "SELECT count(*) FILTER (WHERE state = 'queued' AND attempt_count = 1), "
+                    "       count(*) FILTER (WHERE state = 'queued' AND attempt_count = 0) "
+                    "FROM spine.delivery_projections "
+                    "WHERE tenant_id = %s AND notice_id = %s",
+                    (tid_a, n_a1),
+                )
+                self.assertEqual(cur.fetchone(), (80, 20))
+
+            # Witness B: N3 (100 NEW people) MUST BE REFUSED (130 + 100 = 230 > 150)!
+            n3_adp_a = FakeSmsAdapter()
+            with self.assertRaises(AggregateCapExceeded) as refused_a:
+                run_send(
+                    app_a, tenant_id=tid_a, outbox_id=o_a3,
+                    claimant="w-v2-wba-n3", adapter=n3_adp_a, send_clock=now_db)
+            self.assertIsInstance(refused_a.exception, EpochStale)
+            self.assertEqual(refused_a.exception.decision.prior_distinct, 130)
+            self.assertEqual(refused_a.exception.decision.combined_distinct, 230)
+            self.assertEqual(len(n3_adp_a.sent), 0)
+
+            # Precision: lawful N4 (20 NEW people: 130 + 20 = 150 <= 150) SUCCEEDS
+            # because N1's 20 truly unsent queued rows (attempt_count=0) stay excluded!
+            n4_adp_a = FakeSmsAdapter()
+            run_send(
+                app_a, tenant_id=tid_a, outbox_id=o_a4,
+                claimant="w-v2-wba-n4", adapter=n4_adp_a, send_clock=now_db)
+            self.assertEqual(len(n4_adp_a.sent), 20)
+        finally:
+            app_a.close()
+
+        # ── Part B: Aged-out (`base_in=False`) held notice (Source 2 path) ──
+        tid_b = self._fresh_tenant("pg-v2-witness-b-aged")
+        m_b1 = [f"v2wbb1-{i:03d}" for i in range(100)]
+        m_b2 = [f"v2wbb2-{i:03d}" for i in range(50)]
+        m_b3 = [f"v2wbb3-{i:03d}" for i in range(100)]
+
+        _, n_b1, o_b1 = self._create_notice(
+            tenant_id=tid_b, tag="v2-wbb-n1", members=m_b1,
+            with_contacts=True, urgent=False)
+        self._dispatch_fence(
+            tenant_id=tid_b, outbox_id=o_b1, claimant="w-v2-wbb-n1",
+            clock=old_ts)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tid_b,))
+            cur.execute(
+                "UPDATE spine.notices SET state = 'notice_active', "
+                "expiry = %s + interval '7 days' "
+                "WHERE tenant_id = %s AND notice_id = %s",
+                (now_db, tid_b, n_b1),
+            )
+            for idx, mref in enumerate(m_b1):
+                due_at = (
+                    old_ts + timedelta(hours=1)
+                    if idx < 80
+                    else now_db + timedelta(hours=4)
+                )
+                cur.execute(
+                    "INSERT INTO spine.delivery_projections "
+                    "(tenant_id, notice_id, recipient_ref, channel, endpoint, "
+                    "state, deferred_until, created_at, updated_at) VALUES "
+                    "(%s, %s, %s, 'sms', %s, 'queued', %s, %s, %s)",
+                    (tid_b, n_b1, mref, "+1201" + f"55501{idx % 100:02d}",
+                     due_at, old_ts, old_ts),
+                )
+
+        _, _, o_b2 = self._create_notice(
+            tenant_id=tid_b, tag="v2-wbb-n2", members=m_b2,
+            with_contacts=True, urgent=True)
+        _, _, o_b3 = self._create_notice(
+            tenant_id=tid_b, tag="v2-wbb-n3", members=m_b3,
+            with_contacts=True, urgent=True)
+
+        app_b = self._spine_app_conn(tid_b)
+        try:
+            ambig_b = AmbiguousSmsAdapter()
+            release_deferred(
+                app_b, tenant_id=tid_b, adapter=ambig_b, send_clock=t_send)
+            self.assertEqual(len(ambig_b.attempted), 80)
+
+            n2_adp_b = FakeSmsAdapter()
+            run_send(
+                app_b, tenant_id=tid_b, outbox_id=o_b2,
+                claimant="w-v2-wbb-n2", adapter=n2_adp_b, send_clock=t_send)
+            self.assertEqual(len(n2_adp_b.sent), 50)
+
+            hold_decision_b = AggregateCapDecision(
+                allowed=False,
+                held_prior=False,
+                cap=150,
+                window_seconds=86400,
+                prior_distinct=130,
+                candidate_distinct=20,
+                combined_distinct=151,
+                in_flight_distinct=151,
+                reason="witness b aged hold",
+            )
+            with app_b.transaction(), app_b.cursor() as cur:
+                stamp_aggregate_cap_hold(
+                    cur, tenant_id=tid_b, notice_id=n_b1,
+                    decision=hold_decision_b,
+                    held_at=t_send + timedelta(minutes=1),
+                    expected_state="queued_hold")
+
+            rec_b = reconcile_ambiguous(
+                app_b, tenant_id=tid_b, adapter=ambig_b, now=now_db)
+            self.assertEqual(rec_b["resent"], 80)
+
+            n3_adp_b = FakeSmsAdapter()
+            with self.assertRaises(AggregateCapExceeded) as refused_b:
+                run_send(
+                    app_b, tenant_id=tid_b, outbox_id=o_b3,
+                    claimant="w-v2-wbb-n3", adapter=n3_adp_b, send_clock=now_db)
+            self.assertIsInstance(refused_b.exception, EpochStale)
+            self.assertEqual(refused_b.exception.decision.prior_distinct, 130)
+            self.assertEqual(refused_b.exception.decision.combined_distinct, 230)
+            self.assertEqual(len(n3_adp_b.sent), 0)
+        finally:
+            app_b.close()
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
 
 
 if __name__ == "__main__":
