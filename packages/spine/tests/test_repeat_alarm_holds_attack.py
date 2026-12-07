@@ -96,7 +96,6 @@ class RepeatAlarmHoldsAttack(unittest.TestCase):
         return report, alarm, first["appeal_id"]
 
     # ── finding 1: her alarm on a held card waits behind its row lock ────
-    @unittest.expectedFailure
     def test_OPEN_her_alarm_on_a_held_card_and_the_campus_door_never_wait_on_its_row_lock(self):
         """OPEN (attack on #683, round one). Her card is already held by her
         first alarm. The handoff sweep works exactly such cards: each pass
@@ -123,8 +122,6 @@ class RepeatAlarmHoldsAttack(unittest.TestCase):
         provider not wired, or the fake on a stalled disk, which its own
         module says no budget preempts) or any transaction on her card that
         stays open.
-        EXPECTED_FAILURE: #690, an anchored alarm takes her card's row lock only where `_CAN_ENGAGE` can still change (overlay `none`), or bounds that wait, so a holder of a held card's row never stalls her 911 reply or the campus's web door
-        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
         """
         report, alarm, first = self._held()
         other, other_tag = self._report()

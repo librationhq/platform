@@ -285,7 +285,8 @@ from packages.spine.intake.damper import content_key
 from packages.spine.intake.intake import intake_report
 from packages.spine.intake.tripwire import TRIPWIRE_VERSION, tripwire_hit
 from packages.spine.reasons import has_visible_character
-from packages.spine.statespec.model import REOPENABLE
+from packages.spine.statespec.model import (
+    REOPENABLE, Base, CardState, Overlay, actions)
 from packages.spine.tenancy import assert_session_tenant
 
 #: Registry seed #19 (GROUNDWORK §7d, ratified wholesale D-048): the appeal
@@ -850,6 +851,37 @@ _CAN_ENGAGE = ("overlay = 'none' AND base NOT IN ('resolved', "
 _HELD_NOW = "overlay IN ('engaged', 'contact_attempted')"
 
 
+def _overlays_no_act_engages() -> frozenset:
+    """ISSUE 690 (the cure of mark 39): the overlay values on which no
+    statespec action that sets the overlay to `engaged` is admitted, on any
+    base. Computed from `statespec/model.py`'s own actions, as
+    `route/apply.py::_a_live_hold_would_refuse` computes its set from the
+    guards, never listed: today `engaged` and `contact_attempted` (a live
+    hold). `none` admits `overlay_engage` and `handoff_confirmed` admits
+    `overlay_reengage`, so neither is in it."""
+    acts = actions()
+    return frozenset(
+        overlay.value for overlay in Overlay
+        if not any(act.guard(state)
+                   and act.effect(state).overlay is Overlay.ENGAGED
+                   for state in (CardState(base=base, overlay=overlay)
+                                 for base in Base)
+                   if state.overlay is not Overlay.ENGAGED
+                   for act in acts))
+
+
+#: ISSUE 690: where her card's overlay, read with no lock, is one of these,
+#: her anchored alarm first tries its fold without the card's row lock
+#: (`_fold_on_a_live_hold`), when its caller's transaction ends with it
+#: (`open_appeal`'s `ends_its_transaction`). On such a card `_CAN_ENGAGE` is false, and
+#: the statespec admits no act that moves a live overlay back to `none`
+#: (the one value it admits), so a fold is decided with `can_engage` false
+#: whether or not an act on the card commits first: the lock decides
+#: nothing for the fold. Where no fold is found, main's locked read decides
+#: the rest (`open_appeal`).
+_FOLDS_WITHOUT_THE_CARD_LOCK = _overlays_no_act_engages()
+
+
 def _born_emergency(conn, tenant_id, *, words, tier, provenance,
                     appeal_id, report_id) -> dict:
     """ISSUE 1063 (delegated decision DD-009): an emergency typed into her
@@ -924,7 +956,15 @@ def _same_words(cur, tenant_id, key, report_id=None, hit=False,
     the contest she was just folded into, so her alarm rides an answered
     contest until her next alarm, which opens its own. Her card is the same
     either way: a held card stays held, and a card that cannot hold is not
-    held.)"""
+    held.)
+    (2026-12-01, issue 690: ~~"read by the caller under its row lock"~~:
+    under its row lock, but for a card whose overlay, read with no lock, is
+    a live hold (`_FOLDS_WITHOUT_THE_CARD_LOCK`) and whose alarm came through
+    the web door (`ends_its_transaction`). There the caller first
+    calls this with `can_engage` false and no lock on the card, in a
+    savepoint it rolls back whole when nothing folds
+    (`_fold_on_a_live_hold`), and then calls it once more after its locked
+    read, as before.)"""
     namespace = "appeal" if report_id is None else f"appeal:{report_id}"
     if damper.record_content_key(cur.connection, tenant_id=tenant_id,
                                  source_channel=namespace, key=key) < 2:
@@ -992,6 +1032,58 @@ def _same_words(cur, tenant_id, key, report_id=None, hit=False,
     return None
 
 
+def _folded(cur, tenant_id, report_id, same) -> dict:
+    """`open_appeal`'s reply for her contest folded into `same` (an
+    `_same_words` match on her receipt), with the emergency card the contest
+    it folds into was born on, if any (issue 1063)."""
+    cur.execute("SELECT concerns->'emergency' FROM spine.appeals "
+                "WHERE tenant_id = %s AND appeal_id = %s",
+                (tenant_id, same[0]))
+    return {"appeal_id": str(same[0]), "card_id": str(same[1]),
+            "report_id": str(report_id), "held_by": same[2],
+            "collapsed": True, "emergency": cur.fetchone()[0]}
+
+
+def _fold_on_a_live_hold(conn, cur, tenant_id, key, report_id, card_id):
+    """ISSUE 690 (the cure of mark 39): her anchored alarm's fold, tried
+    with no lock on her card's row, on a card whose overlay is one of
+    `_FOLDS_WITHOUT_THE_CARD_LOCK`. The caller holds the campus's appeal
+    lock (and, from the web door, its member-web lock) and keeps them.
+
+    The attempt runs in a savepoint and holds nothing but itself:
+    `_same_words` with `can_engage` false, exactly as the locked read would
+    call it on that card. Folded: her reply, as main's fold returns it, and
+    the savepoint's writes (the content key's count) stay. Not folded: the
+    savepoint is rolled back (psycopg's `Rollback`), so the share locks it
+    took on her open appeals and its count of the content key go with it,
+    and None is returned for main's path (the locked read, `_same_words`
+    once, the birth, the insert), and the content key counts each alarm
+    once. An error inside the attempt is raised, as on main.
+
+    THE LOCK ORDER. A fold keeps the share locks it took on her open
+    appeals until its transaction ends, and it took them before any lock on
+    her card, the other way round from a seat's answer or take-over (her
+    card FOR SHARE, `_hold_cards`, then her appeal FOR UPDATE, `_locked`).
+    So it is called only where the caller's transaction ends with this
+    appeal (`open_appeal`'s `ends_its_transaction`: the web door's
+    `submit_appeal`), and no statement after the fold in that transaction
+    waits for a card's row. A transaction that opens several appeals (the
+    drain, `damper._drain_locked`, up to three queued rows in the arriving
+    member's one transaction) never calls it: there a later row's locked
+    read of her card would wait behind the seat while the seat waits behind
+    the fold, a deadlock (the attack on this cure, round one). There her
+    fold takes main's locked read first, as on main. Where no fold is
+    found, the attempt holds nothing after its rollback: no session holds
+    an appeal's row while it waits for a card's row."""
+    with conn.transaction() as attempt:
+        same = _same_words(cur, tenant_id, key, report_id, True, card_id,
+                           False)
+        if same is None:
+            raise psycopg.Rollback(attempt)
+        return _folded(cur, tenant_id, report_id, same)
+    return None
+
+
 #: THE IDENTITY LEG's match (`open_appeal`): an open, unanswered appeal on
 #: the same anchor, opened by the same identity, inside the burst, and
 #: (issue #809, for an anchored contest) with no subsequent seat act on her
@@ -1030,7 +1122,8 @@ def folds_her_next_contest(cur, *, tenant_id: str, report_id: str) -> bool:
 def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                 report_id: str | None = None,
                 where: str | None = None, when: str | None = None,
-                provenance: dict | None = None) -> dict:
+                provenance: dict | None = None,
+                ends_its_transaction: bool = False) -> dict:
     """Open (or collapse into) this identity's appeal. Returns
     `{appeal_id, card_id, report_id, held_by, collapsed}` — of the open
     appeal when collapsed, so the receipt named is that contest's. Raises
@@ -1039,7 +1132,13 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
     takes `report_id` as read from her receipt by its callers — the door
     (`submit_appeal`) and the drain (a row the door wrote after that read);
     a caller holding a bare id is outside the door, and nothing here
-    re-reads a receipt."""
+    re-reads a receipt.
+    (2026-12-02, issue 690: `ends_its_transaction` is the caller's word that
+    its transaction commits or rolls back once this returns, with no other
+    statement in it after this one; only then is her fold on a live hold
+    tried without her card's row lock (`_fold_on_a_live_hold`, whose
+    docstring gives the lock order). The web door's `submit_appeal` gives
+    it; the drain does not, so a queued alarm takes main's locked read.)"""
     if report_id is None and not has_visible_character(by):
         raise ValueError("an appeal carries the identity that asks it")
     with conn.transaction(), conn.cursor() as cur:
@@ -1093,6 +1192,28 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             # them the other way round.
             # (2026-11-30, issue 1063: and whether a hold is live on it now,
             # in the same read under the same lock)
+            # (2026-12-01, issue 690: ~~"read under the card's row lock"~~
+            # for an alarm that carries a receipt through the web door
+            # (`ends_its_transaction`): first her card's overlay is read
+            # with no lock. On a live hold (`_FOLDS_WITHOUT_THE_CARD_LOCK`)
+            # her alarm's fold is tried without the card's lock, after the
+            # campus's lock and in a savepoint (`_fold_on_a_live_hold`), so
+            # a holder of the card's row (the handoff sweep across its
+            # provider call) never stalls her identical repeat or the
+            # campus's door behind her. Folded, she is answered as below.
+            # Not folded, the attempt is rolled back whole and this locked
+            # read, and all after it, run as before. Every other overlay,
+            # and every alarm the drain opens, takes this read first, as
+            # before.)
+            if ends_its_transaction:
+                cur.execute("SELECT overlay FROM spine.cards "
+                            "WHERE tenant_id = %s AND card_id = %s",
+                            (tenant_id, card_id))
+                if cur.fetchone()[0] in _FOLDS_WITHOUT_THE_CARD_LOCK:
+                    folded = _fold_on_a_live_hold(conn, cur, tenant_id, key,
+                                                  report_id, card_id)
+                    if folded is not None:
+                        return folded
             cur.execute(
                 f"SELECT {_CAN_ENGAGE}, {_HELD_NOW} FROM spine.cards "
                 "WHERE tenant_id = %s AND card_id = %s FOR NO KEY UPDATE",
@@ -1125,12 +1246,9 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             # (2026-11-30, issue 1063: and the emergency card the contest
             # it folds into was born on, if any, so the door seals the
             # render on that card: one emergency, one card, one page.)
-            cur.execute("SELECT concerns->'emergency' FROM spine.appeals "
-                        "WHERE tenant_id = %s AND appeal_id = %s",
-                        (tenant_id, same[0]))
-            return {"appeal_id": str(same[0]), "card_id": str(same[1]),
-                    "report_id": str(report_id), "held_by": same[2],
-                    "collapsed": True, "emergency": cur.fetchone()[0]}
+            # (2026-12-01, issue 690: spelled once, `_folded`, which the
+            # fold on a live hold returns too.)
+            return _folded(cur, tenant_id, report_id, same)
         if same is not None:
             # ANOTHER person, the same words (the hand's interim on doors
             # 5050 A6 and 5049 A2; his batch item 39 pending): her own
@@ -1253,6 +1371,20 @@ def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             _proved(cur, tenant_id, report_id)
+    # ISSUE 690, round three (the Side-Kick's audit of round two, finding
+    # 1): her fold on a live hold skips her card's row lock only where this
+    # call's transaction ends with her appeal (`_fold_on_a_live_hold`'s
+    # lock order). The block below is that transaction, committed as it
+    # ends, only on an autocommit connection with no transaction open: what
+    # both web doors give (`api/app.py`, `_conn`). Inside a caller's own
+    # transaction, and on a default connection (for her alarm on a
+    # receipt, `_proved` above has already opened one there), psycopg makes
+    # the block a savepoint and the caller's transaction goes on after it:
+    # there her alarm takes main's locked read, as an alarm the drain opens
+    # does. Read here, immediately before the block.
+    owns_its_transaction = (conn.autocommit
+                            and conn.info.transaction_status
+                            == psycopg.pq.TransactionStatus.IDLE)
     with conn.transaction():
         with conn.cursor() as cur:
             cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
@@ -1278,9 +1410,13 @@ def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             # cannot read its contest by id. A queued-row receipt is the
             # upgrade, for reports and appeals alike.
             return {"disposition": "queued"}
+        # (2026-12-02, issue 690: this transaction ends with her appeal)
+        # (2026-12-02, issue 690, round three: ~~"this transaction ends with
+        # her appeal"~~: where it does, `owns_its_transaction` above)
         return {"disposition": "appealed", **open_appeal(
             conn, tenant_id=tenant_id, by=by, words=words, where=where,
-            when=when, report_id=report_id, provenance=provenance)}
+            when=when, report_id=report_id, provenance=provenance,
+            ends_its_transaction=owns_its_transaction)}
 
 
 class NotThisSeat(PermissionError):
@@ -1604,7 +1740,14 @@ def _hold_cards(cur, tenant_id, cards) -> None:
     rows whose foreign keys take KEY SHARE on the card, which FOR SHARE
     admits), and `open_appeal` locks no existing appeal's row at all. So no
     cycle. The wait is bounded by `SETTLE_SECONDS` (`lock_timeout`, this
-    statement only), then `CardBusy`."""
+    statement only), then `CardBusy`.
+    (2026-12-02, issue 690, round three: ~~"and `open_appeal` locks no
+    existing appeal's row at all"~~: since #669 her alarm's fold reads her
+    open appeals FOR SHARE (`_same_words`). After main's locked read of her
+    card, that is this same order. Her fold on a live hold takes it with no
+    lock on her card, only where her appeal ends its transaction, so it
+    never waits for a card's row while holding it: `_fold_on_a_live_hold`'s
+    rule, given by `submit_appeal`.)"""
     if not cards:
         return
     cur.execute("SELECT current_setting('lock_timeout')")
