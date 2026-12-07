@@ -157,9 +157,11 @@ class SeriousEventModePGTest(unittest.TestCase):
             cur.execute(
                 "INSERT INTO spine.graph_edges (tenant_id, release_id, "
                 "ontology_release, edge_type, src_node, dst_node, "
-                "epistemic_class, provenance, attrs) VALUES "
+                "epistemic_class, provenance, attrs, "
+                "method_model, confidence, expiry) VALUES "
                 "(%s, %s, %s, 'contains', 'bldg-aspen', 'space-p3-hyp-space', "
-                "'hypothesis', '{\"source_document\":\"conjecture.pdf\"}', '{}'::jsonb) "
+                "'hypothesis', '{\"source_document\":\"conjecture.pdf\"}', '{}'::jsonb, "
+                "'fictional-conjecture-v0', 0.4, '2026-12-31T00:00:00Z'::timestamptz) "
                 "ON CONFLICT DO NOTHING",
                 (T1, RELEASE, cls.ontology),
             )
