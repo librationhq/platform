@@ -872,6 +872,11 @@ SQL_HUMAN_ACTOR_SITES = {
     # `redirect.handoff_progress`, which is pinned under 0127 above.
     "0146_a_callback_ahead_of_the_clock_is_handed_to_a_human.sql": (
         2, 0, frozenset()),
+    # (issue #696, 2026-12-03) the guard that an appeal is answered only
+    # with its sealed `appeal.answered` reads the staged act's actor type
+    # (`'"human"'::jsonb`) to judge that a named human answered; it stages
+    # and seals nothing, so no literal here.
+    "0153_an_appeal_is_answered_with_its_seal.sql": (1, 0, frozenset()),
 }
 SQL_HUMAN_LITERALS = frozenset().union(
     *(lits for _h, _s, lits in SQL_HUMAN_ACTOR_SITES.values()))

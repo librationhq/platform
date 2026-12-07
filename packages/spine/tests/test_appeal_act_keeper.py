@@ -288,14 +288,25 @@ class KeeperBounds(_Keeper):
     def test_K6_a_loader_s_supplied_moment_is_never_touched(self):
         mine, aid = self._held("k6-loader")
         other = str(uuid.uuid4())
-        [(moment,)] = self._q(
-            "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
-            "payload, created_at) VALUES (%s, %s, 'appeal.answered', %s, "
-            "now() - interval '3 days') RETURNING created_at",
-            T1, mine["card_id"], json.dumps({
-                "appeal_id": other, "outcome": "covered",
-                "reason": "Fictional: restored.",
-                "_actor": {"type": "human", "ref": DEAN}}))
+        # (#696: ~~the act alone~~: an `appeal.answered` commits only with
+        # the answered appeal it names, so the loader restores both, the
+        # appeal born answered and its act, in one transaction)
+        with self.conn.transaction():
+            self._q("INSERT INTO spine.appeals (appeal_id, tenant_id, "
+                    "card_id, opened_by, concerns, state, answer_class, "
+                    "answered_by) VALUES (%s, %s, %s, "
+                    "'k6-loader@example.edu', '{\"uncovered_claim\": {}}', "
+                    "'answered', 'covered', %s)",
+                    other, T1, mine["card_id"], DEAN)
+            [(moment,)] = self._q(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                "literal, payload, created_at) VALUES (%s, %s, "
+                "'appeal.answered', %s, now() - interval '3 days') "
+                "RETURNING created_at",
+                T1, mine["card_id"], json.dumps({
+                    "appeal_id": other, "outcome": "covered",
+                    "reason": "Fictional: restored.",
+                    "_actor": {"type": "human", "ref": DEAN}}))
         self.assertEqual(self._moments(other), [moment])
         self.assertLess(moment, self._clock() - timedelta(days=2),
                         "the loader's moment was re-dated")

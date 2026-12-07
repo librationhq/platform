@@ -488,12 +488,29 @@ def _answer_written_then_refused(conn, *, tenant_id, appeal_id, by, outcome,
     #651 the store refuses a seat she contests before it writes anything, so
     a break that asks the store writes nothing and breaks nothing. The break
     writes the answer itself, as the store's own statement writes it, past
-    the store's check of who may answer, then answers the refusal.)"""
+    the store's check of who may answer, then answers the refusal.)
+
+    (#696: ~~the row alone~~: the schema now refuses an appeal answered
+    without its `appeal.answered`, so the break writes what the store
+    writes, the row and its act under the writing seat, in one transaction,
+    past the store's seat check, then answers the refusal.)"""
+    reason, policy = kwargs.get("reason"), kwargs.get("policy")
+    cards = kwargs.get("checked_cards")
     with conn.transaction(), conn.cursor() as cur:
         cur.execute(
             "UPDATE spine.appeals SET state = 'answered', answer_class = %s, "
-            "answered_by = %s WHERE tenant_id = %s AND appeal_id = %s",
-            (outcome, by, tenant_id, appeal_id))
+            "answered_by = %s WHERE tenant_id = %s AND appeal_id = %s "
+            "RETURNING card_id", (outcome, by, tenant_id, appeal_id))
+        card_id = cur.fetchone()[0]
+        cur.execute(
+            "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+            "payload) VALUES (%s, %s, 'appeal.answered', %s)",
+            (tenant_id, card_id, json.dumps({
+                "appeal_id": appeal_id, "outcome": outcome, "reason": reason,
+                **({"policy": policy} if policy is not None else {}),
+                **({"checked_cards": [str(c) for c in cards]}
+                   if cards is not None else {}),
+                "_actor": {"type": "human", "ref": by}})))
     raise HTTPException(status_code=403, detail="this seat does not hold "
                         "this appeal")
 

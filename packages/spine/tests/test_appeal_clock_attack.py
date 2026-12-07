@@ -249,7 +249,6 @@ class StartInTheFuture(_Attack):
 
 
 class AnswerWrittenByTheRole(_Attack):
-    @unittest.expectedFailure
     def test_OPEN_her_escalation_closes_only_under_a_named_human_s_SEALED_answer(self):  # noqa: E501
         """OPEN (declared by the change; owned by #696). "Open" is computed
         as escalated AND unanswered (`read_stale_tasks`, the page arm), and
@@ -261,9 +260,6 @@ class AnswerWrittenByTheRole(_Attack):
         unanswered in fact. OPEN, not blocking: the write was the
         application role's on main before this change; the change only
         gives it this consequence, and says so.
-        EXPECTED_FAILURE: #696, an appeal is marked answered only together with its sealed appeal.answered by a named human (the seat's route), so no row write ends her escalation
-        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
-        EXPECTED_FAILURE_PATH: packages/spine/escalation.py
         """
         app = self._app_login()
         mine, contest, _ = self._escalated("forged-answer")
