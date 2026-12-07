@@ -985,7 +985,9 @@ def console_card_ledger(
     with _conn() as conn:
         try:
             served = read_ledger(conn, tenant_id=tenant_id,
-                                 card_id=str(card_id))
+                                 card_id=str(card_id),
+                                 reader_seat=operator.handle,
+                                 operator_id=operator.operator_id)
         except LookupError:
             raise HTTPException(status_code=404, detail=_FLAT_MISS) from None
         with conn.cursor() as cur:
@@ -1018,7 +1020,9 @@ def console_card_ledger_as_recorded(
     with _conn() as conn:
         try:
             served = read_ledger_as_recorded(conn, tenant_id=tenant_id,
-                                             card_id=card_id, recorded_before=cutoff)
+                                             card_id=card_id, recorded_before=cutoff,
+                                             reader_seat=operator.handle,
+                                             operator_id=operator.operator_id)
         except LookupError:
             raise HTTPException(status_code=404, detail=_FLAT_MISS) from None
         with conn.cursor() as cur:
