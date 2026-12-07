@@ -75,7 +75,7 @@ EP_BACKUP = "+12015550192"
 
 
 class _FakeWire:
-    wire = "fake-2230"
+    wire = "fake_2230"
 
     def __init__(self):
         self.sent = []
