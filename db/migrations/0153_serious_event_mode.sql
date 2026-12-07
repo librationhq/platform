@@ -96,6 +96,7 @@ CREATE TABLE spine.serious_event_modes (
                 ended_at >= activated_at
                 AND ended_at <= expires_at
                 AND (ended_reason <> 'expired' OR ended_at = expires_at)
+                AND (ended_reason <> 'renewed' OR ended_at > activated_at)
                 AND (ended_reason NOT IN ('stood_down', 'renewed') OR ended_at < expires_at)
             )
         ),
@@ -178,18 +179,40 @@ BEGIN
                 MESSAGE = 'shield seats (shield_officer, shield_backup) are '
                           'excluded from serious-event mode authority (Ruling 140)';
         END IF;
+        IF NOT EXISTS (
+            SELECT 1
+            FROM spine.operator_roles r
+            JOIN spine.operators o
+              ON o.tenant_id = r.tenant_id AND o.handle = r.handle
+            WHERE r.tenant_id = NEW.tenant_id
+              AND o.tenant_id = NEW.tenant_id
+              AND r.handle = NEW.activated_by
+              AND o.active IS TRUE
+              AND r.role = 'approver'
+              AND (
+                  r.zone IS NULL
+                  OR (NEW.scope_zone IS NOT NULL AND r.zone = NEW.scope_zone)
+              )
+        ) THEN
+            RAISE EXCEPTION USING ERRCODE = 'check_violation',
+                MESSAGE = 'activated_by must be an active campus seat holding '
+                          'approver authority for the requested scope_zone';
+        END IF;
         IF NEW.supersedes_mode_id IS NOT NULL THEN
             PERFORM 1
             FROM spine.serious_event_modes prev
             WHERE prev.tenant_id = NEW.tenant_id
               AND prev.mode_id = NEW.supersedes_mode_id
               AND prev.ended_reason = 'renewed'
+              AND prev.ended_at > prev.activated_at
+              AND NEW.activated_at = prev.ended_at
               AND COALESCE(prev.scope_zone, '') = COALESCE(NEW.scope_zone, '');
             IF NOT FOUND THEN
                 RAISE EXCEPTION USING ERRCODE = 'check_violation',
                     MESSAGE = 'supersedes_mode_id must reference a renewed '
                               'serious-event mode episode in the same tenant '
-                              'and scope_zone';
+                              'and scope_zone with prev.ended_at > prev.activated_at '
+                              'and NEW.activated_at = prev.ended_at';
             END IF;
         END IF;
         RETURN NEW;
@@ -225,6 +248,25 @@ BEGIN
         RAISE EXCEPTION USING ERRCODE = 'check_violation',
             MESSAGE = 'shield seats (shield_officer, shield_backup) are '
                       'excluded from serious-event mode authority (Ruling 140)';
+    END IF;
+    IF NEW.ended_by IS NOT NULL AND NOT EXISTS (
+        SELECT 1
+        FROM spine.operator_roles r
+        JOIN spine.operators o
+          ON o.tenant_id = r.tenant_id AND o.handle = r.handle
+        WHERE r.tenant_id = NEW.tenant_id
+          AND o.tenant_id = NEW.tenant_id
+          AND r.handle = NEW.ended_by
+          AND o.active IS TRUE
+          AND r.role = 'approver'
+          AND (
+              r.zone IS NULL
+              OR (OLD.scope_zone IS NOT NULL AND r.zone = OLD.scope_zone)
+          )
+    ) THEN
+        RAISE EXCEPTION USING ERRCODE = 'check_violation',
+            MESSAGE = 'ended_by must be an active campus seat holding '
+                      'approver authority for the episode scope_zone';
     END IF;
     RETURN NEW;
 END $$;

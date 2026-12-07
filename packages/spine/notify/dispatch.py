@@ -1160,6 +1160,28 @@ def verify_epoch_on_cursor(
             "not in a live dispatchable state with an active approval"
         )
 
+    # Mirror `verify_hold_epoch` (lines 595-626): an approval minted via
+    # `record_approval` without `issue_token` is NOT revoked; the revocation
+    # fact over `kind = 'case'` is `any_revoked AND NOT any_live` (so revoking
+    # the 'case' token refuses even when an 'addition_policy' token is live).
+    cur.execute(
+        "SELECT EXISTS("
+        "  SELECT 1 FROM spine.approval_tokens "
+        "  WHERE tenant_id = %s AND approval_id = %s "
+        "    AND kind = 'case' AND revoked_at IS NOT NULL"
+        "), EXISTS("
+        "  SELECT 1 FROM spine.approval_tokens "
+        "  WHERE tenant_id = %s AND approval_id = %s "
+        "    AND kind = 'case' AND revoked_at IS NULL"
+        ")",
+        (tenant_id, approval_id, tenant_id, approval_id),
+    )
+    any_revoked, any_live = cur.fetchone()
+    if any_revoked and not any_live:
+        raise EpochStale(
+            f"approval {approval_id!r} for notice {notice_id!r} has had its "
+            "'case' approval_tokens REVOKED (no live 'case' token remains)"
+        )
     cur.execute(
         "SELECT token_id FROM spine.approval_tokens "
         "WHERE tenant_id = %s AND approval_id = %s "
@@ -1168,11 +1190,6 @@ def verify_epoch_on_cursor(
         (tenant_id, approval_id),
     )
     live_tokens = [str(t[0]) for t in cur.fetchall()]
-    if not live_tokens:
-        raise EpochStale(
-            f"approval {approval_id!r} for notice {notice_id!r} has no live "
-            "(unrevoked) 'case' approval_tokens — refusing revoked or tokenless approval"
-        )
 
     if not isinstance(raw_signed_snapshot_id, str):
         raise EpochStale(
@@ -1247,13 +1264,8 @@ def verify_epoch_on_cursor(
         )
     cap_obj, capver = policy["blast_radius_cap"]
     cap_val = cap_obj.get("cap") if isinstance(cap_obj, dict) else None
-    if (
-        isinstance(cap_val, bool)
-        or not isinstance(cap_val, int)
-        or cap_val < 1
-        or cap_val > 150
-    ):
-        raise EpochStale("the blast_radius_cap value is malformed or out of E9.2 bounds")
+    if isinstance(cap_val, bool) or not isinstance(cap_val, int) or cap_val < 1:
+        raise EpochStale("the blast_radius_cap value is malformed or non-positive")
 
     fcw_obj, _ = policy["fallback_cascade_window"]
     fcw_minutes = fcw_obj.get("minutes") if isinstance(fcw_obj, dict) else None

@@ -4,9 +4,10 @@ Runs under the unprivileged runtime role `spine_app` (NOSUPERUSER, NOBYPASSRLS,
 FORCE RLS) against migrations 0001..0153.
 
 Covers:
-  1. Role-gated authorization (`roles.holds`: campus-wide `approver` and
-     `shield_officer` admitted; zoned-only `approver` scoped strictly to its
-     zone; `on_call`, `shield_backup`, inactive seats, unknown handles refused).
+  1. Role-gated authorization (`roles.holds`: campus-wide `approver` admitted;
+     zoned-only `approver` scoped strictly to its zone; `shield_officer`,
+     `shield_backup`, dual-roled shield seats, `on_call`, inactive seats, and
+     unknown handles refused per Founder Ruling 140).
   2. Full lifecycle (activate -> active window -> renew with audit chain ->
      early stand-down -> auto-expiry at `expires_at` -> re-activation after
      expiry), causal timestamp discipline, no silent overwrites.
@@ -47,7 +48,7 @@ import psycopg  # noqa: E402
 
 from packages.spine import worker  # noqa: E402
 from packages.spine.console.posture import read_serious_event_posture  # noqa: E402
-from packages.spine.notify import dispatch, serious_event as se  # noqa: E402
+from packages.spine.notify import dispatch, send, serious_event as se  # noqa: E402
 from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.freeze import set_freeze  # noqa: E402
@@ -108,7 +109,23 @@ class SeriousEventModePGTest(unittest.TestCase):
                     '{"source":"synthetic fixture","ingestion_run":"p3-se"}',
                 ),
             )
-            for sfx in ("ord1", "ord2", "ord3", "urg1", "big1", "f5", "q38", "r1"):
+            for bldg, label in (
+                ("bldg-aspen", "Aspen Hall (P3)"),
+                ("bldg-cedar", "Cedar Library (P3)"),
+            ):
+                cur.execute(
+                    "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                    "ontology_release, node_id, node_type, label, "
+                    "epistemic_class, provenance) VALUES "
+                    "(%s, %s, %s, %s, 'building', %s, 'asserted_fact', "
+                    "'{\"source_document\":\"plan.pdf\"}') ON CONFLICT DO NOTHING",
+                    (T1, RELEASE, cls.ontology, bldg, label),
+                )
+            for sfx in (
+                "ord1", "ord2", "ord3", "urg1", "big1", "f5", "q38", "r1",
+                "aspen-ord1", "aspen-ord2", "aspen-ord3", "aspen-urg",
+                "cedar-ord1", "cedar-urg", "d4", "d5", "d6",
+            ):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
@@ -116,6 +133,23 @@ class SeriousEventModePGTest(unittest.TestCase):
                     "(%s, %s, %s, %s, 'space', %s, 'asserted_fact', "
                     "'{\"source_document\":\"plan.pdf\"}') ON CONFLICT DO NOTHING",
                     (T1, RELEASE, cls.ontology, f"space-p3-{sfx}", f"P3 Hall {sfx}"),
+                )
+            for parent_bldg, child_space in (
+                ("bldg-aspen", "space-p3-aspen-ord1"),
+                ("bldg-aspen", "space-p3-aspen-ord2"),
+                ("bldg-aspen", "space-p3-aspen-ord3"),
+                ("bldg-aspen", "space-p3-aspen-urg"),
+                ("bldg-cedar", "space-p3-cedar-ord1"),
+                ("bldg-cedar", "space-p3-cedar-urg"),
+            ):
+                cur.execute(
+                    "INSERT INTO spine.graph_edges (tenant_id, release_id, "
+                    "ontology_release, edge_type, src_node, dst_node, "
+                    "epistemic_class, provenance, attrs) VALUES "
+                    "(%s, %s, %s, 'contains', %s, %s, 'asserted_fact', "
+                    "'{\"source_document\":\"plan.pdf\"}', '{}'::jsonb) "
+                    "ON CONFLICT DO NOTHING",
+                    (T1, RELEASE, cls.ontology, parent_bldg, child_space),
                 )
             # Inactive operator seat holding approver role to test active-seat check
             cur.execute(
@@ -149,6 +183,20 @@ class SeriousEventModePGTest(unittest.TestCase):
                     "ON CONFLICT (tenant_id, handle, role, zone) DO NOTHING",
                     (T2, dual_role),
                 )
+            # Active campus-wide approver on T2 for cross-campus D9 probes
+            cur.execute(
+                "INSERT INTO spine.operators (tenant_id, handle, display_name, "
+                "password_hash, active) VALUES (%s, 't2-approver', "
+                "'T2 Approver (fictional)', crypt('meridian-sandbox', gen_salt('bf')), "
+                "true) ON CONFLICT (tenant_id, handle) DO UPDATE SET active = true",
+                (T2,),
+            )
+            cur.execute(
+                "INSERT INTO spine.operator_roles (tenant_id, handle, role, zone, granted_by) "
+                "VALUES (%s, 't2-approver', 'approver', NULL, 'fixture:p3') "
+                "ON CONFLICT (tenant_id, handle, role, zone) DO NOTHING",
+                (T2,),
+            )
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
             # Create unprivileged runtime login granted spine_app
             cur.execute(f"DROP ROLE IF EXISTS {cls.login}")
@@ -837,8 +885,8 @@ class SeriousEventModePGTest(unittest.TestCase):
                     "VALUES (%s, 'dean-rivera', 'Fork attempt', %s, 30, %s, %s)",
                     (
                         T1,
-                        self.now + timedelta(minutes=50),
-                        self.now + timedelta(minutes=80),
+                        self.now + timedelta(minutes=10),
+                        self.now + timedelta(minutes=40),
                         root_ep_id,
                     ),
                 )
@@ -1229,15 +1277,16 @@ class SeriousEventModePGTest(unittest.TestCase):
                 self.app, tenant_id=T1, notice_id=n_exp, now=self.now
             )
 
-        # Bypass 3a: tokenless approval refused
+        # Bypass 3a & D2: real production-approved notice (zero approval_tokens rows)
+        # ADMITS in evaluate_serious_event_posture (mirroring verify_hold_epoch)!
         n_notok, _ = self._approved_outbox_notice(
             sfx="f5", people=1, urgency="urgent", safety_adjacent=True, now=self.now,
             with_case_token=False,
         )
-        with self.assertRaisesRegex(se.SeriousEventRefused, "approval_tokens"):
-            dispatch.evaluate_serious_event_posture(
-                self.app, tenant_id=T1, notice_id=n_notok, now=self.now
-            )
+        notok_plan = dispatch.evaluate_serious_event_posture(
+            self.app, tenant_id=T1, notice_id=n_notok, now=self.now
+        )
+        self.assertTrue(notok_plan.mode_applied)
 
         # Bypass 3b & R2-1: revoked 'case' token refused EVEN WHEN an 'addition_policy' token is live
         n_rev, _ = self._approved_outbox_notice(
@@ -1692,6 +1741,545 @@ class SeriousEventModePGTest(unittest.TestCase):
                         "WHERE tenant_id = %s AND handle = %s",
                         (orig_hash, T1, h),
                     )
+
+    # ── 11. Round 3 witnesses: D1, D3, D4, D5, D6, D7, D9 end-to-end ────────
+
+    def test_round3_d1_d3_d4_d5_d6_d7_d9_end_to_end_under_spine_app(self):
+        class _FakeSms:
+            wire = "fake"
+            fictional_only = True
+
+            def __init__(self):
+                self.sent = []
+
+            def send(self, *, endpoint: str, body: str, client_ref: str) -> str:
+                self.sent.append((endpoint, body, client_ref))
+                return f"fake-sms-{len(self.sent)}"
+
+        # ── D1: degrade.entered / degrade.exited enforce HUMAN_ACT_LITERALS ─
+        # Omitted _actor and invisible human ref MUST quarantine; explicit
+        # system_job (TTL expiry) folds cleanly.
+        d1_bad_1 = "00000000-0000-4000-8000-00000000d101"
+        d1_bad_2 = "00000000-0000-4000-8000-00000000d102"
+        d1_sys = "00000000-0000-4000-8000-00000000d103"
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) "
+                "VALUES (%s, NULL, 'degrade.entered', %s), "
+                "       (%s, NULL, 'degrade.exited', %s), "
+                "       (%s, NULL, 'degrade.exited', %s)",
+                (
+                    T1, json.dumps({"mode": "serious_event", "mode_id": d1_bad_1}),
+                    T1, json.dumps({
+                        "mode": "serious_event",
+                        "mode_id": d1_bad_2,
+                        "_actor": {"type": "human", "ref": "\u200b"},
+                    }),
+                    T1, json.dumps({
+                        "mode": "serious_event",
+                        "mode_id": d1_sys,
+                        "_actor": {"type": "system_job", "ref": "notify.serious_event"},
+                    }),
+                ),
+            )
+        d1_fold = fold_staging(self.conn, tenant_id=T1)
+        self.assertGreaterEqual(d1_fold["quarantined"], 2, d1_fold)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute(
+                "SELECT payload->>'mode_id', actor_type, actor_ref "
+                "FROM spine.events "
+                "WHERE tenant_id = %s AND payload->>'mode_id' IN (%s, %s, %s)",
+                (T1, d1_bad_1, d1_bad_2, d1_sys),
+            )
+            folded_rows = cur.fetchall()
+        self.assertEqual(folded_rows, [(d1_sys, "system_job", "notify.serious_event")])
+
+        # ── D3: Zoned serious-event mode wired end-to-end in worker._dispatch & send.run_send ─
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute(
+                "UPDATE spine.outbox SET state = 'dead_letter' "
+                "WHERE tenant_id = %s AND state = 'pending' "
+                "  AND side_effect_type = 'notice.dispatch'",
+                (T1,),
+            )
+        ep_aspen = se.activate_serious_event_mode(
+            self.app,
+            tenant_id=T1,
+            actor_ref="ops-lead",
+            reason="D3 zoned Aspen Hall emergency",
+            now=self.now,
+            ttl_minutes=60,
+            scope_zone="bldg-aspen",
+        )
+        d3_clock = self.now + timedelta(minutes=5)
+        future_expiry = datetime.now(timezone.utc) + timedelta(days=7)
+        aspen_ord1, _ = self._approved_outbox_notice(
+            sfx="aspen-ord1", people=1, urgency="routine", now=d3_clock - timedelta(minutes=6),
+            with_case_token=False,
+        )
+        aspen_ord2, _ = self._approved_outbox_notice(
+            sfx="aspen-ord2", people=1, urgency="routine", now=d3_clock - timedelta(minutes=5),
+            with_case_token=False,
+        )
+        aspen_ord3, _ = self._approved_outbox_notice(
+            sfx="aspen-ord3", people=1, urgency="routine", now=d3_clock - timedelta(minutes=4),
+            with_case_token=False,
+        )
+        cedar_ord1, _ = self._approved_outbox_notice(
+            sfx="cedar-ord1", people=1, urgency="routine", now=d3_clock - timedelta(minutes=3),
+            with_case_token=False,
+        )
+        aspen_urg, _ = self._approved_outbox_notice(
+            sfx="aspen-urg", people=1, urgency="urgent", safety_adjacent=True,
+            now=d3_clock - timedelta(minutes=1), with_case_token=False,
+        )
+        cedar_urg, _ = self._approved_outbox_notice(
+            sfx="cedar-urg", people=1, urgency="urgent", safety_adjacent=True,
+            now=d3_clock - timedelta(minutes=2), with_case_token=False,
+        )
+        d3_nids = [aspen_ord1, aspen_ord2, aspen_ord3, cedar_ord1, aspen_urg, cedar_urg]
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute(
+                "UPDATE spine.notices SET expiry = %s "
+                "WHERE tenant_id = %s AND notice_id = ANY(%s::uuid[])",
+                (future_expiry, T1, d3_nids),
+            )
+            cur.execute(
+                "INSERT INTO spine.member_contacts "
+                "(tenant_id, member_ref, channel, endpoint, opted_out, source, as_of, mirrored_at) "
+                "VALUES (%s, %s, 'sms', '+12015550163', false, 'sis.housing', %s, %s) "
+                "ON CONFLICT DO NOTHING",
+                (T1, f"p3-aspen-urg-{self._clock_day}-000", d3_clock, d3_clock),
+            )
+        # evaluate_serious_event_posture resolves zone automatically when notice_zone=None
+        aspen_posture = dispatch.evaluate_serious_event_posture(
+            self.app, tenant_id=T1, notice_id=aspen_urg, now=d3_clock
+        )
+        self.assertTrue(aspen_posture.mode_applied)
+        self.assertEqual(aspen_posture.serious_event_mode_id, ep_aspen.mode_id)
+        cedar_posture = dispatch.evaluate_serious_event_posture(
+            self.app, tenant_id=T1, notice_id=cedar_urg, now=d3_clock
+        )
+        self.assertFalse(cedar_posture.mode_applied)
+        self.assertIsNone(cedar_posture.serious_event_mode_id)
+
+        # worker._dispatch (ZERO manual notice_zones!) prioritizes Aspen urgent,
+        # defers 3rd Aspen ordinary, leaves Cedar ordinary unthrottled, and seals
+        # serious_event_mode on Aspen urgent's notice.dispatched ONLY!
+        d3_sms = _FakeSms()
+        d3_report = worker._dispatch(
+            self.conn,
+            tenant_id=T1,
+            adapter=d3_sms,
+            claimant="p3-d3-zoned-witness",
+            send_clock=d3_clock,
+        )
+        self.assertEqual(d3_report["serious_event_mode"]["mode_id"], ep_aspen.mode_id)
+        self.assertEqual(d3_report["serious_event_mode"]["deferred_ordinary"], 1)
+        d3_dispatched = [d["notice_id"] for d in d3_report["dispatched"]]
+        self.assertEqual(d3_dispatched[0], aspen_urg)
+        self.assertIn(cedar_ord1, d3_dispatched)
+        self.assertNotIn(aspen_ord3, d3_dispatched)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute(
+                "SELECT payload->'serious_event_mode'->>'serious_event_mode_id', "
+                "       payload->'serious_event_mode'->>'scope_zone' "
+                "FROM spine.event_staging "
+                "WHERE tenant_id = %s AND literal = 'notice.dispatched' "
+                "  AND payload->>'notice_id' = %s",
+                (T1, aspen_urg),
+            )
+            aspen_seal = cur.fetchone()
+            self.assertEqual(aspen_seal, (ep_aspen.mode_id, "bldg-aspen"))
+            cur.execute(
+                "SELECT payload->'serious_event_mode' "
+                "FROM spine.event_staging "
+                "WHERE tenant_id = %s AND literal = 'notice.dispatched' "
+                "  AND payload->>'notice_id' = %s",
+                (T1, cedar_urg),
+            )
+            cedar_seal = cur.fetchone()
+            self.assertIsNotNone(cedar_seal)
+            self.assertIsNone(cedar_seal[0])
+        se.stand_down_serious_event_mode(
+            self.app,
+            tenant_id=T1,
+            mode_id=ep_aspen.mode_id,
+            actor_ref="ops-lead",
+            reason="D3 zoned test complete",
+            now=d3_clock + timedelta(minutes=2),
+        )
+
+        # ── D4: Ratified blast_radius_cap > 150 (200) honored end-to-end in send.run_send ─
+        d4_clock = self.now + timedelta(minutes=15)
+        ep_d4 = se.activate_serious_event_mode(
+            self.app,
+            tenant_id=T1,
+            actor_ref="dean-rivera",
+            reason="D4 raised blast_radius_cap witness",
+            now=d4_clock,
+            ttl_minutes=60,
+        )
+        try:
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE spine.send_policy SET value = '{\"cap\": 200}'::jsonb "
+                    "WHERE policy_key = 'blast_radius_cap'"
+                )
+            d4_nid, d4_oid = self._approved_outbox_notice(
+                sfx="d4", people=155, urgency="urgent", safety_adjacent=True,
+                now=d4_clock, with_case_token=False,
+            )
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+                cur.execute(
+                    "UPDATE spine.notices SET expiry = %s WHERE tenant_id = %s AND notice_id = %s",
+                    (future_expiry, T1, d4_nid),
+                )
+                cur.execute(
+                    "INSERT INTO spine.member_contacts "
+                    "(tenant_id, member_ref, channel, endpoint, opted_out, source, as_of, mirrored_at) "
+                    "VALUES (%s, %s, 'sms', '+12015550164', false, 'sis.housing', %s, %s) "
+                    "ON CONFLICT DO NOTHING",
+                    (T1, f"p3-d4-{self._clock_day}-000", d4_clock, d4_clock),
+                )
+            d4_plan = dispatch.evaluate_serious_event_posture(
+                self.app, tenant_id=T1, notice_id=d4_nid, now=d4_clock
+            )
+            self.assertTrue(d4_plan.mode_applied)
+            d4_sms = _FakeSms()
+            d4_out = send.run_send(
+                self.conn,
+                tenant_id=T1,
+                outbox_id=d4_oid,
+                claimant="p3-d4-witness",
+                adapter=d4_sms,
+                send_clock=d4_clock,
+            )
+            self.assertEqual(d4_out["notice_id"], d4_nid)
+            self.assertEqual(len(d4_sms.sent), 1)
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+                cur.execute(
+                    "SELECT state FROM spine.outbox WHERE tenant_id = %s AND outbox_id = %s",
+                    (T1, d4_oid),
+                )
+                self.assertEqual(cur.fetchone()[0], "sent")
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE spine.send_policy SET value = '{\"cap\": 150}'::jsonb "
+                    "WHERE policy_key = 'blast_radius_cap'"
+                )
+            se.stand_down_serious_event_mode(
+                self.app,
+                tenant_id=T1,
+                mode_id=ep_d4.mode_id,
+                actor_ref="dean-rivera",
+                reason="D4 witness done",
+                now=d4_clock + timedelta(minutes=2),
+            )
+
+        # ── D5: Revoked declared_dependencies excluded & no_endpoint does not mask STOP ─
+        d5_clock = self.now + timedelta(minutes=25)
+        m_d5_0 = f"p3-d5-{self._clock_day}-000"
+        m_d5_1 = f"p3-d5-{self._clock_day}-001"
+        m_d5_rev = f"p3-d5-revoked-{self._clock_day}"
+        d5_nid, _ = self._approved_outbox_notice(
+            sfx="d5", people=2, urgency="routine", safety_adjacent=False,
+            now=d5_clock, with_case_token=False,
+        )
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute(
+                "INSERT INTO spine.member_contacts "
+                "(tenant_id, member_ref, channel, endpoint, opted_out, source, as_of, mirrored_at) "
+                "VALUES (%s, %s, 'sms', '+12015550165', true, 'sis.housing', %s, %s), "
+                "       (%s, %s, 'email', 'd5-000@example.edu', false, 'sis.housing', %s, %s), "
+                "       (%s, %s, 'email', 'd5-001@example.edu', false, 'sis.housing', %s, %s), "
+                "       (%s, %s, 'sms', '+12015550166', false, 'sis.housing', %s, %s) "
+                "ON CONFLICT DO NOTHING",
+                (
+                    T1, m_d5_0, d5_clock, d5_clock,
+                    T1, m_d5_0, d5_clock, d5_clock,
+                    T1, m_d5_1, d5_clock, d5_clock,
+                    T1, m_d5_rev, d5_clock, d5_clock,
+                ),
+            )
+            cur.execute(
+                "INSERT INTO spine.declared_dependencies "
+                "(tenant_id, member_ref, target_ref, target_kind, relation, placed_at, revoked_at) "
+                "VALUES (%s, %s, 'space-p3-d5', 'space', 'residence', %s, %s) "
+                "RETURNING dep_id",
+                (T1, m_d5_rev, d5_clock - timedelta(days=2), d5_clock - timedelta(minutes=5)),
+            )
+            revoked_dep_id = str(cur.fetchone()[0])
+            cur.execute(
+                "SELECT membership_id FROM spine.memberships "
+                "WHERE tenant_id = %s AND member_ref = %s AND entity_ref = 'space-p3-d5' LIMIT 1",
+                (T1, m_d5_0),
+            )
+            m0_mem_id = str(cur.fetchone()[0])
+            suppressed_with_revoked = se._read_suppressed_channels_on_cursor(
+                cur,
+                tenant_id=T1,
+                traces=[{"reason_refs": [m0_mem_id, revoked_dep_id]}],
+                channels=("sms", "email"),
+            )
+            self.assertEqual(suppressed_with_revoked, frozenset({"sms"}))
+        # Through public entry: m_d5_1 has no_endpoint on SMS -> MUST NOT mask m_d5_0's SMS STOP!
+        d5_plan = dispatch.evaluate_serious_event_posture(
+            self.app, tenant_id=T1, notice_id=d5_nid, now=d5_clock
+        )
+        d5_by_ch = {c.channel: c for c in d5_plan.channels}
+        self.assertTrue(d5_plan.consent_suppressed)
+        self.assertTrue(d5_by_ch["sms"].refused)
+        self.assertFalse(d5_by_ch["email"].refused)
+
+        # ── D6: Expired/non-approved outbox rows never starve quota; 32-hex UUID cannot bypass ─
+        d6_clock = self.now + timedelta(minutes=35)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute(
+                "UPDATE spine.outbox SET state = 'dead_letter' "
+                "WHERE tenant_id = %s AND state = 'pending' "
+                "  AND side_effect_type = 'notice.dispatch'",
+                (T1,),
+            )
+        ep_d6 = se.activate_serious_event_mode(
+            self.app,
+            tenant_id=T1,
+            actor_ref="dean-rivera",
+            reason="D6 outbox starvation and 32-hex UUID witness",
+            now=d6_clock,
+            ttl_minutes=60,
+        )
+        d6_expired, _ = self._approved_outbox_notice(
+            sfx="d6", people=1, urgency="routine", now=d6_clock - timedelta(minutes=10),
+            with_case_token=False,
+        )
+        d6_resolved, _ = self._approved_outbox_notice(
+            sfx="d6", people=1, urgency="routine", now=d6_clock - timedelta(minutes=9),
+            with_case_token=False,
+        )
+        d6_ok1, _ = self._approved_outbox_notice(
+            sfx="d6", people=1, urgency="routine", now=d6_clock - timedelta(minutes=5),
+            with_case_token=False,
+        )
+        d6_ok2, _ = self._approved_outbox_notice(
+            sfx="d6", people=1, urgency="routine", now=d6_clock - timedelta(minutes=4),
+            with_case_token=False,
+        )
+        d6_hex32, d6_hex32_out = self._approved_outbox_notice(
+            sfx="d6", people=1, urgency="routine", now=d6_clock - timedelta(minutes=3),
+            with_case_token=False,
+        )
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute(
+                "UPDATE spine.notices SET expiry = %s WHERE tenant_id = %s AND notice_id = %s",
+                (d6_clock - timedelta(minutes=1), T1, d6_expired),
+            )
+            cur.execute(
+                "UPDATE spine.notices SET state = 'notice_resolved' "
+                "WHERE tenant_id = %s AND notice_id = %s",
+                (T1, d6_resolved),
+            )
+            cur.execute(
+                "UPDATE spine.outbox SET payload_ref = %s "
+                "WHERE tenant_id = %s AND outbox_id = %s",
+                (json.dumps({"notice_id": d6_hex32.replace("-", "")}), T1, d6_hex32_out),
+            )
+        d6_batch = dispatch.prioritize_pending_dispatches(
+            self.app, tenant_id=T1, now=d6_clock, ordinary_max_per_beat=2
+        )
+        self.assertEqual([it.notice_id for it in d6_batch.scheduled], [d6_ok1, d6_ok2])
+        self.assertEqual([it.notice_id for it in d6_batch.deferred_ordinary], [d6_hex32])
+        se.stand_down_serious_event_mode(
+            self.app,
+            tenant_id=T1,
+            mode_id=ep_d6.mode_id,
+            actor_ref="dean-rivera",
+            reason="D6 witness complete",
+            now=d6_clock + timedelta(minutes=2),
+        )
+
+        # ── D7: Raw-SQL DB trigger enforces active approver, zone scope, and exact renewal time ─
+        d7_clock = self.now + timedelta(minutes=45)
+        with self.app.cursor() as cur:
+            for bad_actor, bad_zone in (
+                ("retired-approver", None),
+                ("r-okafor", None),
+                ("ops-lead", None),
+                ("ops-lead", "bldg-maple"),
+            ):
+                with self.subTest(d7_raw_insert=(bad_actor, bad_zone)):
+                    with self.assertRaises(psycopg.errors.CheckViolation):
+                        cur.execute(
+                            "INSERT INTO spine.serious_event_modes "
+                            "(tenant_id, activated_by, reason, scope_zone, activated_at, "
+                            " ttl_minutes, expires_at) "
+                            "VALUES (%s, %s, 'D7 unauthorized raw insert', %s, %s, 30, %s)",
+                            (T1, bad_actor, bad_zone, d7_clock, d7_clock + timedelta(minutes=30)),
+                        )
+        ep_d7 = se.activate_serious_event_mode(
+            self.app,
+            tenant_id=T1,
+            actor_ref="dean-rivera",
+            reason="D7 raw-SQL trigger witness",
+            now=d7_clock,
+            ttl_minutes=30,
+        )
+        with self.app.cursor() as cur:
+            for bad_ender in ("retired-approver", "r-okafor", "ops-lead"):
+                with self.subTest(d7_raw_end=bad_ender):
+                    with self.assertRaises(psycopg.errors.CheckViolation):
+                        cur.execute(
+                            "UPDATE spine.serious_event_modes "
+                            "SET ended_at = %s, ended_reason = 'stood_down', "
+                            "    ended_by = %s, end_reason_text = 'D7 unauthorized end' "
+                            "WHERE tenant_id = %s AND mode_id = %s",
+                            (d7_clock + timedelta(minutes=5), bad_ender, T1, ep_d7.mode_id),
+                        )
+            # Zero-elapsed renewed UPDATE refused
+            with self.assertRaises(psycopg.errors.CheckViolation):
+                cur.execute(
+                    "UPDATE spine.serious_event_modes "
+                    "SET ended_at = %s, ended_reason = 'renewed', "
+                    "    ended_by = 'dean-rivera', end_reason_text = 'Zero elapsed renew' "
+                    "WHERE tenant_id = %s AND mode_id = %s",
+                    (d7_clock, T1, ep_d7.mode_id),
+                )
+            # Lawful renewed UPDATE at +5 min, then misaligned renewal INSERT at +6 min refused
+            cur.execute(
+                "UPDATE spine.serious_event_modes "
+                "SET ended_at = %s, ended_reason = 'renewed', "
+                "    ended_by = 'dean-rivera', end_reason_text = 'Preparing D7 alignment check' "
+                "WHERE tenant_id = %s AND mode_id = %s",
+                (d7_clock + timedelta(minutes=5), T1, ep_d7.mode_id),
+            )
+            with self.assertRaises(psycopg.errors.CheckViolation):
+                cur.execute(
+                    "INSERT INTO spine.serious_event_modes "
+                    "(tenant_id, activated_by, reason, activated_at, ttl_minutes, "
+                    " expires_at, supersedes_mode_id) "
+                    "VALUES (%s, 'dean-rivera', 'Misaligned renewal time', %s, 30, %s, %s)",
+                    (
+                        T1,
+                        d7_clock + timedelta(minutes=6),
+                        d7_clock + timedelta(minutes=36),
+                        ep_d7.mode_id,
+                    ),
+                )
+
+        # ── D9: Console API flat 404 for nonexistent, cross-campus, and out-of-scope mode_id ─
+        from fastapi.testclient import TestClient
+        from packages.spine.api.app import app as fastapi_app
+
+        d9_clock = datetime.now(timezone.utc) - timedelta(minutes=5)
+        t1_campus_ep = se.activate_serious_event_mode(
+            self.app,
+            tenant_id=T1,
+            actor_ref="dean-rivera",
+            reason="D9 campus-wide episode outside ops-lead zone",
+            now=d9_clock,
+            ttl_minutes=60,
+        )
+        t2_app = self._app_conn(T2)
+        se.expire_serious_event_modes(t2_app, tenant_id=T2, now=d9_clock)
+        t2_ep = se.activate_serious_event_mode(
+            t2_app,
+            tenant_id=T2,
+            actor_ref="t2-approver",
+            reason="D9 cross-campus episode on T2",
+            now=d9_clock,
+            ttl_minutes=60,
+        )
+        saved_ops_hash = None
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute(
+                "SELECT password_hash FROM spine.operators "
+                "WHERE tenant_id = %s AND handle = 'ops-lead'",
+                (T1,),
+            )
+            saved_ops_hash = cur.fetchone()[0]
+            cur.execute(
+                "UPDATE spine.operators SET password_hash = crypt('p3-d9-pass', gen_salt('bf')) "
+                "WHERE tenant_id = %s AND handle = 'ops-lead'",
+                (T1,),
+            )
+        try:
+            with mock.patch.dict(
+                os.environ,
+                {
+                    "SPINE_DATABASE_URL": db_util.DSN,
+                    "SPINE_TENANT_ID": T1,
+                    "SPINE_SESSION_SECRET": "p3-serious-event-d9-secret",
+                },
+            ):
+                client = TestClient(fastapi_app)
+                self.assertEqual(
+                    client.post(
+                        "/api/console/session/login",
+                        json={"handle": "ops-lead", "password": "p3-d9-pass"},
+                    ).status_code,
+                    200,
+                )
+                probe_ids = (
+                    "00000000-0000-4000-8000-000000000991",
+                    t2_ep.mode_id,
+                    t1_campus_ep.mode_id,
+                )
+                details = []
+                for pid in probe_ids:
+                    r_ren = client.post(
+                        f"/api/console/send-posture/serious-event/{pid}/renew",
+                        json={"reason": "D9 flat-404 renew probe", "ttl_minutes": 30},
+                    )
+                    r_sd = client.post(
+                        f"/api/console/send-posture/serious-event/{pid}/stand-down",
+                        json={"reason": "D9 flat-404 stand-down probe"},
+                    )
+                    self.assertEqual(r_ren.status_code, 404, r_ren.text)
+                    self.assertEqual(r_sd.status_code, 404, r_sd.text)
+                    details.append(r_ren.json()["detail"])
+                    details.append(r_sd.json()["detail"])
+                # Every single 404 detail is byte-identical and leaks zero tenant_id or scope_zone!
+                self.assertEqual(len(set(details)), 1, details)
+                self.assertNotIn(T1, details[0])
+                self.assertNotIn(T2, details[0])
+                self.assertNotIn("campus-wide", details[0])
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+                if saved_ops_hash is not None:
+                    cur.execute(
+                        "UPDATE spine.operators SET password_hash = %s "
+                        "WHERE tenant_id = %s AND handle = 'ops-lead'",
+                        (saved_ops_hash, T1),
+                    )
+            se.stand_down_serious_event_mode(
+                self.app,
+                tenant_id=T1,
+                mode_id=t1_campus_ep.mode_id,
+                actor_ref="dean-rivera",
+                reason="D9 cleanup T1",
+                now=d9_clock + timedelta(minutes=1),
+            )
+            se.stand_down_serious_event_mode(
+                t2_app,
+                tenant_id=T2,
+                mode_id=t2_ep.mode_id,
+                actor_ref="t2-approver",
+                reason="D9 cleanup T2",
+                now=d9_clock + timedelta(minutes=1),
+            )
 
 
 if __name__ == "__main__":

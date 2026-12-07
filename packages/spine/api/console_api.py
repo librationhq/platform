@@ -263,9 +263,9 @@ from packages.spine.notify.correction import (
 from packages.spine.notify.freeze import set_freeze
 from packages.spine.notify.serious_event import (
     DEFAULT_TTL_MINUTES, MAX_TTL_MINUTES, MIN_TTL_MINUTES,
-    SeriousEventError, SeriousEventRefused, SeriousEventUnauthorized,
-    activate_serious_event_mode, renew_serious_event_mode,
-    stand_down_serious_event_mode)
+    SeriousEventError, SeriousEventNotFound, SeriousEventRefused,
+    SeriousEventUnauthorized, activate_serious_event_mode,
+    renew_serious_event_mode, stand_down_serious_event_mode)
 from packages.spine.notify.lifecycle import (
     reject_notice, resolve_notice, withdraw_from_approved_notice)
 from packages.spine.notify.restore_reach import resolve_restore_reach_task
@@ -2802,6 +2802,8 @@ def console_renew_serious_event(
             )
         except SeriousEventUnauthorized as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from None
+        except SeriousEventNotFound as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from None
         except SeriousEventRefused as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from None
         except SeriousEventError as exc:
@@ -2831,6 +2833,8 @@ def console_stand_down_serious_event(
             )
         except SeriousEventUnauthorized as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from None
+        except SeriousEventNotFound as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from None
         except SeriousEventRefused as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from None
         except SeriousEventError as exc:

@@ -2241,6 +2241,9 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
         except Exception as exc:  # noqa: BLE001 — never abort the beat
             out["errors"]["serious_event_expiry"] = (
                 f"{type(exc).__name__}: {exc}")
+        if getattr(conn, "closed", False):
+            raise psycopg.OperationalError(
+                "the connection closed during serious-event expiry")
     organ("understanding",
           lambda: _understand(conn, tenant_id=tenant_id,
                               understanding=understanding, now=now),

@@ -773,22 +773,26 @@ class ChannelPostureAndBoundsTest(unittest.TestCase):
         self.assertTrue(urg_plan.mode_applied)
         self.assertTrue(all(not c.refused and c.deferred_until is None for c in urg_plan.channels))
 
-        # Malformed inclusion_traces fail closed with SeriousEventRefused (never TypeError/ValueError)
+        # Malformed or untraceable inclusion_traces fail closed with SeriousEventRefused
         for bad_traces in (
             "not-a-list",
             [123],
             [{"reason_refs": "not-a-list"}],
             [{"reason_refs": [123]}],
             [{"reason_refs": ["not-a-uuid"]}],
+            [{"member_ref": "m-no-refs"}],
+            [{"reason_refs": []}],
         ):
             with self.subTest(bad_traces=bad_traces):
                 with self.assertRaises(se.SeriousEventRefused):
                     se._extract_trace_reason_refs(bad_traces)
 
     def test_invalid_caps_notice_zone_and_policy_inputs_are_refused(self):
-        """Cure #3 & #6: strict cap, cascade_window_minutes, quiet_hours, and notice_zone checks."""
+        """Cure #3, #6 & D4: strict cap (>=1, honoring ratified policy raises >150),
+        cascade_window_minutes, quiet_hours, and notice_zone checks.
+        """
         mode = _active_mode()
-        for bad_cap in (0, -1, True, False, 151, "150", None):
+        for bad_cap in (0, -1, True, False, "150", None):
             with self.subTest(bad_blast_radius_cap=bad_cap):
                 with self.assertRaises(se.SeriousEventError):
                     se.plan_channels_under_mode(
@@ -804,6 +808,35 @@ class ChannelPostureAndBoundsTest(unittest.TestCase):
                         recipient_count=1,
                         blast_radius_cap=bad_cap,
                     )
+        # D4: Ratified blast_radius_cap > 150 (e.g. 200) is honored, and >200 still refused
+        raised_plan = se.plan_channels_under_mode(
+            urgency="urgent",
+            safety_adjacent=True,
+            channels=("sms", "email"),
+            tenant_timezone=CAMPUS_TZ,
+            quiet_hours=QUIET_HOURS,
+            cascade_window_minutes=CASCADE_MIN,
+            now=QUIET_NOW,
+            mode=mode,
+            tenant_id=T_A,
+            recipient_count=155,
+            blast_radius_cap=200,
+        )
+        self.assertTrue(raised_plan.mode_applied)
+        with self.assertRaises(se.SeriousEventRefused):
+            se.plan_channels_under_mode(
+                urgency="urgent",
+                safety_adjacent=True,
+                channels=("sms", "email"),
+                tenant_timezone=CAMPUS_TZ,
+                quiet_hours=QUIET_HOURS,
+                cascade_window_minutes=CASCADE_MIN,
+                now=QUIET_NOW,
+                mode=mode,
+                tenant_id=T_A,
+                recipient_count=201,
+                blast_radius_cap=200,
+            )
         for bad_ord_cap in (-1, True, False, "10", None):
             with self.subTest(bad_ordinary_cap=bad_ord_cap):
                 with self.assertRaises(se.SeriousEventError):
@@ -1017,12 +1050,15 @@ class PrioritySchedulingAndOrdinaryRateBoundTest(unittest.TestCase):
         )
         items = [
             self._item("ord-aspen-1", 400, "routine", zone="bldg-aspen"),
+            self._item("ord-aspen-2", 380, "routine", zone="bldg-aspen"),
             self._item("ord-maple-1", 350, "routine", zone="bldg-maple"),
             self._item("ord-cedar-1", 300, "routine", zone="bldg-cedar"),
             self._item("ser-maple", 20, "urgent", zone="bldg-maple"),
             self._item("ser-aspen", 10, "critical", zone="bldg-aspen"),
         ]
-        # Two zoned episodes: both urgent notices prioritized; cedar ordinary NOT throttled
+        # D3: Two zoned episodes have INDEPENDENT per-zone ordinary quotas:
+        # Aspen keeps 1 and defers ord-aspen-2; Maple keeps its own ord-maple-1;
+        # Cedar (out of scope) is untouched!
         batch_zoned = se.schedule_pending_notices(
             items,
             mode=[ep_aspen, ep_maple],
@@ -1034,8 +1070,27 @@ class PrioritySchedulingAndOrdinaryRateBoundTest(unittest.TestCase):
             [it.notice_id for it in batch_zoned.scheduled[:2]],
             ["ser-maple", "ser-aspen"],
         )
-        self.assertIn("ord-cedar-1", [it.notice_id for it in batch_zoned.scheduled])
-        self.assertEqual([it.notice_id for it in batch_zoned.deferred_ordinary], ["ord-maple-1"])
+        scheduled_ids = [it.notice_id for it in batch_zoned.scheduled]
+        self.assertIn("ord-aspen-1", scheduled_ids)
+        self.assertIn("ord-maple-1", scheduled_ids)
+        self.assertIn("ord-cedar-1", scheduled_ids)
+        self.assertEqual([it.notice_id for it in batch_zoned.deferred_ordinary], ["ord-aspen-2"])
+
+        # D3: Maple-only batch attributes serious_event_mode_id to ep_maple (NEVER ep_aspen!)
+        batch_maple_only = se.schedule_pending_notices(
+            [
+                self._item("ord-maple-a", 300, "routine", zone="bldg-maple"),
+                self._item("ord-maple-b", 250, "routine", zone="bldg-maple"),
+                self._item("ser-maple-only", 10, "urgent", zone="bldg-maple"),
+            ],
+            mode=[ep_aspen, ep_maple],
+            tenant_id=T_A,
+            now=QUIET_NOW,
+            ordinary_max_per_beat=1,
+        )
+        self.assertTrue(batch_maple_only.mode_applied)
+        self.assertEqual(batch_maple_only.serious_event_mode_id, ep_maple.mode_id)
+        self.assertEqual([it.notice_id for it in batch_maple_only.deferred_ordinary], ["ord-maple-b"])
 
         # Campus-wide alongside zoned: campus-wide takes precedence on plan_channels_under_mode
         plan = se.plan_channels_under_mode(
@@ -1193,10 +1248,12 @@ class AuthorityAndStaticClockAuditTest(unittest.TestCase):
         """
         nid = "00000000-0000-4000-8000-000000000201"
         src = SERIOUS_EVENT_MOD.read_text(encoding="utf-8")
-        # Must use case-insensitive canonical UUID matching rather than raw ::uuid cast on untrusted JSONB
+        # Must use short-circuit canonical UUID matching rather than raw ::uuid cast on untrusted JSONB
         self.assertNotIn("a.artifact->>'snapshot_id')::uuid", src)
         self.assertNotIn("o.payload_ref->>'notice_id')::uuid", src)
-        self.assertIn("lower(n.notice_id::text) = lower(o.payload_ref->>'notice_id')", src)
+        self.assertIn("THEN n.notice_id = CAST(o.payload_ref->>'notice_id' AS uuid)", src)
+        self.assertIn("AND n.state = 'approved'", src)
+        self.assertIn("AND (n.expiry IS NULL OR n.expiry > %s)", src)
         self.assertIn("REPEATABLE READ, READ ONLY", src)
 
         class _FakeEpochStale(Exception):
@@ -1223,40 +1280,77 @@ class AuthorityAndStaticClockAuditTest(unittest.TestCase):
         self.assertTrue(any("REPEATABLE READ, READ ONLY" in s for s in executed_sql))
 
     def test_r2_1_and_r2_2_dispatch_verify_epoch_on_cursor_enforces_case_kind_and_lineage_and_newest_snapshot(self):
-        """R2-1 & R2-2: verify_epoch_on_cursor enforces kind='case' tokens,
+        """R2-1, R2-2 & D2: verify_epoch_on_cursor admits tokenless production
+        approvals (mirroring verify_hold_epoch), refuses revoked 'case' tokens,
         binds signed snapshot to (card_id, harm_correction), and fails closed
         when newest_snapshot_id is None for non-harm notices.
         """
         dispatch_src = (REPO / "packages" / "spine" / "notify" / "dispatch.py").read_text(encoding="utf-8")
         self.assertIn("AND kind = 'case' AND revoked_at IS NULL", dispatch_src)
+        self.assertIn("AND kind = 'case' AND revoked_at IS NOT NULL", dispatch_src)
         self.assertIn("AND card_id = %s AND harm_correction = %s", dispatch_src)
 
         try:
             from packages.spine.notify import dispatch as disp_mod
-            fake_loaded = False
         except ModuleNotFoundError:
             with mock.patch.dict(sys.modules, {"psycopg": mock.MagicMock()}):
                 from packages.spine.notify import dispatch as disp_mod
-            fake_loaded = True
             self.addCleanup(sys.modules.pop, "packages.spine.notify.dispatch", None)
 
         nid = "00000000-0000-4000-8000-000000000201"
         cid = "00000000-0000-4000-8000-000000000301"
         aid = "00000000-0000-4000-8000-000000000401"
         sid = "00000000-0000-4000-8000-000000000501"
-        tid_tok = "00000000-0000-4000-8000-000000000601"
 
-        cur = mock.MagicMock()
-        # 1) notice row; 2) live 'case' tokens (fetchall); 3) signed snapshot;
-        # 4) newest snapshot = None; 5) send_policy (fetchall); 6) tenant_send_freeze
-        cur.fetchone.side_effect = [
+        # Case 1 (D2): tokenless production approval (any_revoked=False, any_live=False)
+        # ADMITS and returns the verified epoch (does NOT refuse!).
+        cur_ok = mock.MagicMock()
+        cur_ok.fetchone.side_effect = [
             ("approved", cid, aid, "urgent", True, False, None, False, sid),
+            (False, False),  # any_revoked=False, any_live=False -> lawful tokenless approval
             (5, "rel/v1", []),
-            None,  # newest_snapshot_id is None -> MUST fail closed!
+            (sid, 5, "rel/v1"),
             (False, 0),
         ]
-        cur.fetchall.side_effect = [
-            [(tid_tok,)],
+        cur_ok.fetchall.side_effect = [
+            [],  # live_tokens = []
+            [
+                ("global_send_freeze", {"frozen": False}, 1),
+                ("blast_radius_cap", {"cap": 200}, 1),
+                ("fallback_cascade_window", {"minutes": 15}, 1),
+                ("quiet_hours", QUIET_HOURS, 1),
+            ],
+        ]
+        with mock.patch("packages.spine.notify.dispatch.assert_session_tenant"):
+            epoch = disp_mod.verify_epoch_on_cursor(
+                cur_ok, tenant_id=T_A, notice_id=nid, now_utc=QUIET_NOW
+            )
+        self.assertEqual(epoch["live_tokens"], [])
+        self.assertEqual(epoch["blast_radius_cap"], 200)
+
+        # Case 2 (D2 + R2-1): revoked 'case' token (any_revoked=True, any_live=False) REFUSES
+        cur_rev = mock.MagicMock()
+        cur_rev.fetchone.side_effect = [
+            ("approved", cid, aid, "urgent", True, False, None, False, sid),
+            (True, False),  # revoked 'case' token, no live 'case' token
+        ]
+        with mock.patch("packages.spine.notify.dispatch.assert_session_tenant"):
+            with self.assertRaisesRegex(disp_mod.EpochStale, "REVOKED"):
+                disp_mod.verify_epoch_on_cursor(
+                    cur_rev, tenant_id=T_A, notice_id=nid, now_utc=QUIET_NOW
+                )
+
+        # Case 3 (R2-2): newest_snapshot_id is None for non-harm -> MUST fail closed!
+        cur_none = mock.MagicMock()
+        cur_none.fetchone.side_effect = [
+            ("approved", cid, aid, "urgent", True, False, None, False, sid),
+            (False, False),
+            (5, "rel/v1", []),
+            None,
+            (False, 0),
+        ]
+        cur_none.fetchall.side_effect = [
+            [],
             [
                 ("global_send_freeze", {"frozen": False}, 1),
                 ("blast_radius_cap", {"cap": 150}, 1),
@@ -1267,7 +1361,7 @@ class AuthorityAndStaticClockAuditTest(unittest.TestCase):
         with mock.patch("packages.spine.notify.dispatch.assert_session_tenant"):
             with self.assertRaisesRegex(disp_mod.EpochStale, "newest impact snapshot"):
                 disp_mod.verify_epoch_on_cursor(
-                    cur, tenant_id=T_A, notice_id=nid, now_utc=QUIET_NOW
+                    cur_none, tenant_id=T_A, notice_id=nid, now_utc=QUIET_NOW
                 )
 
     def test_activate_checks_authority_inside_transaction_and_maps_unique_violation(self):
@@ -1378,6 +1472,143 @@ class AuthorityAndStaticClockAuditTest(unittest.TestCase):
                 and sql_clock.search(node.value)
             ):
                 self.fail(f"SQL clock read found in serious_event.py: {node.value!r}")
+
+    def test_d1_degrade_literals_seated_in_human_act_literals(self):
+        """D1: degrade.entered and degrade.exited are in fold.HUMAN_ACT_LITERALS."""
+        from packages.spine.store import fold
+
+        self.assertIn("degrade.entered", fold.HUMAN_ACT_LITERALS)
+        self.assertIn("degrade.exited", fold.HUMAN_ACT_LITERALS)
+
+    def test_d5_no_endpoint_member_does_not_mask_other_members_stop(self):
+        """D5: A member with no_endpoint on SMS (missing contact or NULL endpoint)
+        is excluded from SMS reachability so another member's SMS STOP still
+        marks SMS suppressed.
+        """
+        cur = mock.MagicMock()
+        # 1) members query; 2) member_contacts; 3) channel_suppressions
+        cur.fetchall.side_effect = [
+            [("m-stopped",), ("m-no-sms",), ("m-null-sms",)],
+            [
+                ("m-stopped", "sms", "+12015550101", True),
+                ("m-stopped", "email", "stopped@example.edu", False),
+                ("m-no-sms", "email", "nosms@example.edu", False),
+                ("m-null-sms", "sms", None, False),
+                ("m-null-sms", "email", "nullsms@example.edu", False),
+            ],
+            [],
+        ]
+        ref = "00000000-0000-4000-8000-000000000701"
+        suppressed = se._read_suppressed_channels_on_cursor(
+            cur,
+            tenant_id=T_A,
+            traces=[{"reason_refs": [ref]}],
+            channels=("sms", "email"),
+        )
+        self.assertEqual(suppressed, frozenset({"sms"}))
+
+    def test_d9_flat_miss_hides_scope_and_tenant_and_worker_beat_re_raises_closed_conn(self):
+        """D9: Out-of-scope and missing mode_id raise identical SeriousEventNotFound
+        with zero tenant_id/scope_zone leak; worker.beat re-raises OperationalError
+        if conn.closed becomes True during serious-event expiry.
+        """
+        missing_id = "00000000-0000-4000-8000-000000000998"
+        campus_row = (
+            T_A,
+            "00000000-0000-4000-8000-000000000997",
+            "dean-rivera",
+            "Campus emergency",
+            None,
+            QUIET_NOW - timedelta(minutes=10),
+            60,
+            QUIET_NOW + timedelta(minutes=50),
+            None,
+            None,
+            None,
+            None,
+            None,
+        )
+
+        # Missing mode_id -> SeriousEventNotFound
+        cur_miss = mock.MagicMock()
+        cur_miss.__enter__.return_value = cur_miss
+        cur_miss.fetchone.side_effect = [(True,), None]
+        conn_miss = mock.MagicMock()
+        conn_miss.transaction.return_value.__enter__.return_value = None
+        conn_miss.cursor.return_value = cur_miss
+
+        # Existing out-of-scope campus-wide mode_id -> IDENTICAL SeriousEventNotFound
+        cur_scope = mock.MagicMock()
+        cur_scope.__enter__.return_value = cur_scope
+        cur_scope.fetchone.side_effect = [(True,), campus_row]
+        conn_scope = mock.MagicMock()
+        conn_scope.transaction.return_value.__enter__.return_value = None
+        conn_scope.cursor.return_value = cur_scope
+
+        with mock.patch("packages.spine.notify.serious_event.assert_session_tenant"):
+            with self.assertRaises(se.SeriousEventNotFound) as miss_cm:
+                se.stand_down_serious_event_mode(
+                    conn_miss,
+                    tenant_id=T_A,
+                    mode_id=missing_id,
+                    actor_ref="ops-lead",
+                    reason="Stand down missing",
+                    now=QUIET_NOW,
+                )
+            with mock.patch(
+                "packages.spine.notify.serious_event.require_serious_event_authority",
+                side_effect=se.SeriousEventUnauthorized("outside scope"),
+            ):
+                with self.assertRaises(se.SeriousEventNotFound) as scope_cm:
+                    se.stand_down_serious_event_mode(
+                        conn_scope,
+                        tenant_id=T_A,
+                        mode_id=campus_row[1],
+                        actor_ref="ops-lead",
+                        reason="Stand down out-of-scope",
+                        now=QUIET_NOW,
+                    )
+        self.assertEqual(str(miss_cm.exception), str(scope_cm.exception))
+        self.assertNotIn(T_A, str(scope_cm.exception))
+        self.assertNotIn("campus-wide", str(scope_cm.exception))
+
+        # D9: worker.beat re-raises OperationalError if conn.closed during expiry
+        import psycopg
+        from packages.spine import worker
+
+        class _ClosingConn:
+            closed = False
+
+        conn = _ClosingConn()
+
+        def _fail_and_close(*_a, **_kw):
+            conn.closed = True
+            raise RuntimeError("socket dropped during expiry")
+
+        with mock.patch.object(worker, "_expire_serious_event_modes", side_effect=_fail_and_close), \
+             mock.patch.object(worker, "_stop_requested", return_value=False), \
+             mock.patch.object(worker, "_handoff", return_value={}), \
+             mock.patch("packages.spine.page_delivery.beat", return_value={"sent": 0}):
+            with self.assertRaises(psycopg.OperationalError):
+                worker.beat(
+                    conn,
+                    tenant_id=T_A,
+                    now=QUIET_NOW,
+                )
+
+    def test_d7_migration_0153_trigger_and_hygiene_guards(self):
+        """D7: 0153 SQL enforces active approver + zone coverage + exact renewal
+        continuity with zero btrim/BETWEEN/SELECT-INTO.
+        """
+        sql_path = REPO / "db" / "migrations" / "0153_serious_event_mode.sql"
+        sql = sql_path.read_text(encoding="utf-8")
+        self.assertIn("ended_reason <> 'renewed' OR ended_at > activated_at", sql)
+        self.assertIn("NEW.activated_at = prev.ended_at", sql)
+        self.assertIn("r.role = 'approver'", sql)
+        self.assertIn("o.active IS TRUE", sql)
+        self.assertNotIn("btrim(", sql.lower())
+        self.assertNotIn(" between ", sql.lower())
+        self.assertNotIn("select into", sql.lower())
 
 
 if __name__ == "__main__":

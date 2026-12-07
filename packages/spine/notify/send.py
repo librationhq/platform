@@ -821,16 +821,21 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
             cascade_window_minutes=int(
                 policy["fallback_cascade_window"]["minutes"]))
         from packages.spine.notify.serious_event import (
-            _active_mode_on_cursor, plan_channels_under_mode)
-        live_se_mode = _active_mode_on_cursor(
-            cur, tenant_id=tenant_id, now_utc=send_clock.astimezone(timezone.utc),
-            scope_zone=None)
+            _active_mode_for_notice_on_cursor, plan_channels_under_mode)
+        live_se_mode = _active_mode_for_notice_on_cursor(
+            cur, tenant_id=tenant_id, notice_id=notice_id,
+            now_utc=send_clock.astimezone(timezone.utc))
         se_audit = None
         if live_se_mode is not None:
+            # D4: E9.2 blast_radius_cap is already enforced by `proceed_to_wire`
+            # against live `spine.send_policy`; pass `recipient_count=None` so a
+            # ratified cap above 150 can never strand an outbox row post-fence.
+            # D3: `_active_mode_for_notice_on_cursor` already proved spatial
+            # containment, so pass `notice_zone=live_se_mode.scope_zone`.
             se_plan = plan_channels_under_mode(
                 channels=channels, now=send_clock, mode=live_se_mode,
-                tenant_id=tenant_id, recipient_count=len(signed_people),
-                **planning)
+                tenant_id=tenant_id, notice_zone=live_se_mode.scope_zone,
+                recipient_count=None, **planning)
             plan = {pl.channel: pl for pl in se_plan.channels}
             if se_plan.mode_applied:
                 se_audit = se_plan.audit_metadata

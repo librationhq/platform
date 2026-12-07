@@ -656,11 +656,17 @@ class Contested(_Campus):
             READ_ACCESS_ACTS,
             frozenset({"access.export_generated", "access.member_view"}),
             "READ_ACCESS_ACTS must contain only the two E10.2 read-only seals")
+        # RE-MEASURED 2026-12-07 (Phase 3 [P1] serious-event mode): 33 refusing
+        # (`degrade.entered` and `degrade.exited` seated in `HUMAN_ACT_LITERALS`
+        # under P-5 so omitted/blank `_actor` quarantines while explicit
+        # `system_job` on TTL expiry still folds), 6 mixed, and 5 card-free
+        # (`degrade.*` is strictly card-less by 0003/0136 `card_scope`);
+        # contested card-bearing kinds stay 29 (33 + 6 - 5 - 3 - 2).
         self.assertEqual(
             (len(HUMAN_ACT_LITERALS), len(census.MIXED_ACTOR_LITERALS),
              len(census._CARD_FREE_HUMAN_ACTS), len(MEMBER_ACT_LITERALS),
              len(READ_ACCESS_ACTS), len(kinds), len(ROW_ONLY_SEAT_ACTS)),
-            (31, 8, 3, 3, 2, 31, 2), "the census moved: count it again")
+            (33, 6, 5, 3, 2, 29, 2), "the census moved: count it again")
         self.assertEqual([t for t, _c, _m in ROW_ONLY_SEAT_ACTS],
                          ["spine.escalation_tasks", "spine.assignment_states"])
         self._on_call(OPS)
