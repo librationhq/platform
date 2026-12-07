@@ -137,6 +137,7 @@ import contextlib
 import json
 import re
 import time
+import unicodedata
 import uuid
 from datetime import timedelta
 
@@ -224,38 +225,60 @@ class ManualFallbackSeatRefused(PermissionError):
     operator, or contested/shield seat on an unanswered appeal, #730/#2153)."""
 
 
-#: All 29 Python `str.isspace()` code points + non-NUL ASCII control chars
-#: + invisible/zero-width chars (`\u200b-\u200f\u2060\ufeff`). Passed as
-#: `%(trim_chars)s` to PostgreSQL `btrim` so Python and SQL trim identically.
+#: Exact 21 contiguous ranges covering all 170 Unicode 16.0 `Cf` format
+#: code points (verified exhaustively across U+0000..U+10FFFF). Stripped
+#: globally BEFORE NFKC, whitespace trimming, casefold, and UUID unwrapping
+#: in both Python (`_CF_RE`) and PostgreSQL (`pg_catalog.regexp_replace(...,
+#: %(cf_re)s, '', 'g')`).
+_CF_POSIX_RE = (
+    "[\u00ad\u0600-\u0605\u061c\u06dd\u070f\u0890-\u0891\u08e2\u180e"
+    "\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff"
+    "\ufff9-\ufffb\U000110bd\U000110cd\U00013430-\U0001343f"
+    "\U0001bca0-\U0001bca3\U0001d173-\U0001d17a"
+    "\U000e0001\U000e0020-\U000e007f]"
+)
+_CF_RE = re.compile(_CF_POSIX_RE)
+
+#: All 29 Python `str.isspace()` code points + non-NUL ASCII control chars.
+#: Passed as `%(trim_chars)s` to PostgreSQL `pg_catalog.btrim` so Python and
+#: SQL trim identically after `Cf` stripping and NFKC normalization.
 _TRIM_CHARS = (
     "".join(chr(c) for c in range(0x01, 0x20))
     + " \x7f\x85\u00a0\u1680"
-    + "".join(chr(c) for c in range(0x2000, 0x2010))
-    + "\u2028\u2029\u202f\u205f\u2060\u3000\ufeff"
+    + "".join(chr(c) for c in range(0x2000, 0x200b))
+    + "\u2028\u2029\u202f\u205f\u3000"
 )
 _TRIM_EDGE_RE = re.compile(
     "^[" + re.escape(_TRIM_CHARS) + "]+|[" + re.escape(_TRIM_CHARS) + "]+$"
 )
 _HEX32_RE = re.compile(r"^[0-9a-f]{32}\Z")
-_UUID_PREFIX_RE = re.compile(r"^(?:urn:)?(?:uuid:)?")
+_UUID_PREFIX_RE = re.compile(r"^(?:urn:|uuid:)+")
+_UUID_UNWRAP_BOUND = 16
 
 
 def _canonical_ref(value: str | None) -> str | None:
     """Canonicalize an operator handle or UUID reference identically to
-    `_canonical_ref_sql`: trim all 29 Python `str.isspace()` code points,
-    ASCII control chars, and invisible/zero-width marks; lowercase; and
-    normalize UUID spellings (`{...}`, `urn:`, `uuid:`, dashless 32-hex) to
-    canonical lowercase dashed form while keeping non-UUID handles trimmed
-    and lowercased."""
+    `_canonical_ref_sql`:
+      1. Strip all 170 Unicode 16.0 `Cf` format code points globally;
+      2. NFKC-normalize (folding fullwidth ASCII & compatibility forms);
+      3. Trim all 29 Python `str.isspace()` code points + ASCII controls;
+      4. Unicode 16.0 `.casefold()`;
+      5. Unwrap balanced `{...}` and repeated `urn:`/`uuid:` prefixes to a
+         bounded fixed point and normalize strict 32-hex UUIDs to canonical
+         lowercase dashed form (keeping non-UUID handles at step 4's `norm`)."""
     if value is None:
         return None
-    norm = _TRIM_EDGE_RE.sub("", value).lower()
+    stripped = _CF_RE.sub("", value)
+    nfkc = unicodedata.normalize("NFKC", stripped)
+    norm = _TRIM_EDGE_RE.sub("", nfkc).casefold()
     cand = norm
-    if len(cand) >= 2 and cand[0] == "{" and cand[-1] == "}":
-        cand = _TRIM_EDGE_RE.sub("", cand[1:-1])
-    cand = _TRIM_EDGE_RE.sub("", _UUID_PREFIX_RE.sub("", cand))
-    if len(cand) >= 2 and cand[0] == "{" and cand[-1] == "}":
-        cand = _TRIM_EDGE_RE.sub("", cand[1:-1])
+    for _ in range(_UUID_UNWRAP_BOUND):
+        prev = cand
+        if len(cand) >= 2 and cand[0] == "{" and cand[-1] == "}":
+            cand = _TRIM_EDGE_RE.sub("", cand[1:-1])
+        cand = _TRIM_EDGE_RE.sub("", _UUID_PREFIX_RE.sub("", cand))
+        if cand == prev:
+            break
     hex_only = cand.replace("-", "")
     if _HEX32_RE.match(hex_only):
         return (f"{hex_only[0:8]}-{hex_only[8:12]}-{hex_only[12:16]}-"
@@ -264,24 +287,53 @@ def _canonical_ref(value: str | None) -> str | None:
 
 
 def _canonical_ref_sql(expr: str) -> str:
-    """SQL expression over `%(trim_chars)s` matching `_canonical_ref` byte for
-    byte without using bare `::uuid` casts (safe on NULL and non-UUID text)."""
+    """PG18 SQL expression over `%(cf_re)s` and `%(trim_chars)s` matching
+    `_canonical_ref` byte for byte (Unicode 16.0 `Cf` strip -> NFKC ->
+    `btrim` -> `pg_catalog.casefold(... COLLATE pg_catalog."pg_unicode_fast")`
+    -> bounded fixed-point `{...}`/`urn:`/`uuid:` unwrap, safe on NULL and
+    non-UUID text with no bare `::uuid` cast)."""
     return (
-        "(SELECT CASE WHEN _v.hex ~ '^[0-9a-f]{32}$' THEN "
-        "substr(_v.hex, 1, 8) || '-' || substr(_v.hex, 9, 4) || '-' || "
-        "substr(_v.hex, 13, 4) || '-' || substr(_v.hex, 17, 4) || '-' || "
-        "substr(_v.hex, 21, 12) ELSE _n.norm END "
-        f"FROM (SELECT lower(btrim({expr}, %(trim_chars)s)) AS norm) _n "
-        "CROSS JOIN LATERAL (SELECT btrim(regexp_replace("
-        "CASE WHEN length(_n.norm) >= 2 AND left(_n.norm, 1) = '{' "
-        "  AND right(_n.norm, 1) = '}' "
-        "THEN btrim(substr(_n.norm, 2, length(_n.norm) - 2), %(trim_chars)s) "
-        "ELSE _n.norm END, '^(urn:)?(uuid:)?', ''), %(trim_chars)s) AS u) _p "
-        "CROSS JOIN LATERAL (SELECT replace("
-        "CASE WHEN length(_p.u) >= 2 AND left(_p.u, 1) = '{' "
-        "  AND right(_p.u, 1) = '}' "
-        "THEN btrim(substr(_p.u, 2, length(_p.u) - 2), %(trim_chars)s) "
-        "ELSE _p.u END, '-', '') AS hex) _v)"
+        "(WITH RECURSIVE "
+        "_n(norm) AS ("
+        "SELECT pg_catalog.casefold("
+        "pg_catalog.btrim("
+        "pg_catalog.normalize("
+        f"pg_catalog.regexp_replace({expr}, %(cf_re)s, '', 'g'), "
+        "'NFKC'), "
+        "%(trim_chars)s) "
+        'COLLATE pg_catalog."pg_unicode_fast") '
+        'COLLATE pg_catalog."default"), '
+        "_u(val, depth) AS ("
+        "SELECT norm, 0 FROM _n "
+        "UNION ALL "
+        "SELECT pg_catalog.btrim("
+        "pg_catalog.regexp_replace("
+        "CASE WHEN pg_catalog.length(val) >= 2 "
+        "  AND pg_catalog.left(val, 1) = '{' "
+        "  AND pg_catalog.right(val, 1) = '}' "
+        "THEN pg_catalog.btrim("
+        "  pg_catalog.substr(val, 2, pg_catalog.length(val) - 2), "
+        "  %(trim_chars)s) "
+        "ELSE val END, "
+        "'^(urn:|uuid:)+', ''), "
+        "%(trim_chars)s), "
+        "depth + 1 "
+        "FROM _u "
+        f"WHERE depth < {_UUID_UNWRAP_BOUND} AND val IS NOT NULL "
+        "  AND ((pg_catalog.length(val) >= 2 "
+        "        AND pg_catalog.left(val, 1) = '{' "
+        "        AND pg_catalog.right(val, 1) = '}') "
+        "       OR val OPERATOR(pg_catalog.~) '^(urn:|uuid:)') "
+        ") "
+        "SELECT CASE WHEN _v.hex OPERATOR(pg_catalog.~) '^[0-9a-f]{32}$' "
+        "THEN pg_catalog.substr(_v.hex, 1, 8) || '-' || "
+        "pg_catalog.substr(_v.hex, 9, 4) || '-' || "
+        "pg_catalog.substr(_v.hex, 13, 4) || '-' || "
+        "pg_catalog.substr(_v.hex, 17, 4) || '-' || "
+        "pg_catalog.substr(_v.hex, 21, 12) "
+        "ELSE (SELECT norm FROM _n) END "
+        "FROM (SELECT pg_catalog.replace(_u.val, '-', '') AS hex "
+        "  FROM _u ORDER BY _u.depth DESC LIMIT 1) _v)"
     )
 
 _ACTOR = {"type": "system_job", "ref": "page_delivery.beat"}
@@ -451,8 +503,9 @@ def _escalate_one(cur, tenant_id, page_id):
         "  AND NOT EXISTS (SELECT 1 FROM spine.staging_quarantine q "
         "    WHERE q.tenant_id = %(t)s "
         "      AND " + _canonical_ref_sql("q.staging_row->>'staging_id'")
-        + " = lower(s.staging_id::text))",
-        {"t": tenant_id, "page_id": str(page_id), "trim_chars": _TRIM_CHARS})
+        + " = pg_catalog.lower(s.staging_id::text))",
+        {"t": tenant_id, "page_id": str(page_id), "trim_chars": _TRIM_CHARS,
+         "cf_re": _CF_POSIX_RE})
     seals = cur.fetchall()
     if len(seals) != 1:
         # Unreachable by construction: both writers (paging.py's sweep and
@@ -688,11 +741,17 @@ def record_manual_fallback(conn, *, tenant_id: str, page_id: str,
                            if c is not None})
 
         # 1. Lock BOTH p.card_id and a.card_id (when distinct) in deterministic
-        #    card_id order BEFORE any operator, appeal, or page lock.
+        #    card_id order BEFORE any operator, appeal, or page lock, and
+        #    canonicalize `implicated_refs` inside SQL with `_canonical_ref_sql`
+        #    so GET and POST use the exact same PG18 Unicode 16.0 canonicalizer.
         card_rows: list[tuple] = []
         if card_ids:
             cur.execute(
-                "SELECT c.card_id, c.implicated_refs, "
+                "SELECT c.card_id, "
+                "  CASE WHEN c.implicated_refs IS NOT NULL THEN ARRAY("
+                "    SELECT " + _canonical_ref_sql("_ir.ref")
+                + "    FROM pg_catalog.unnest(c.implicated_refs) AS _ir(ref)"
+                "  ) END, "
                 "  EXISTS (SELECT 1 FROM spine.reports e "
                 "    WHERE e.tenant_id = %(t)s AND e.card_id = c.card_id "
                 "      AND e.shield_level = 'elevated') "
@@ -700,7 +759,8 @@ def record_manual_fallback(conn, *, tenant_id: str, page_id: str,
                 "WHERE c.tenant_id = %(t)s "
                 "  AND c.card_id = ANY(%(card_ids)s::uuid[]) "
                 "ORDER BY c.card_id FOR SHARE",
-                {"t": tenant_id, "card_ids": card_ids})
+                {"t": tenant_id, "card_ids": card_ids,
+                 "trim_chars": _TRIM_CHARS, "cf_re": _CF_POSIX_RE})
             card_rows = cur.fetchall()
 
         # 2. Resolve and lock matching operator row(s) FOR SHARE (including
@@ -708,23 +768,26 @@ def record_manual_fallback(conn, *, tenant_id: str, page_id: str,
         #    gather ALL aliases {canonical_handle, canonical_operator_id}
         #    BEFORE W6-3 while serializing with concurrent deactivation.
         cur.execute(
-            "SELECT o.operator_id::text, o.handle, o.active "
+            "SELECT " + _canonical_ref_sql("o.operator_id::text") + ", "
+            + _canonical_ref_sql("o.handle") + ", "
+            "o.handle, o.active, "
+            + _canonical_ref_sql("%(actor_ref)s::text") + " "
             "FROM spine.operators o "
             "WHERE o.tenant_id = %(t)s "
             "  AND (" + _canonical_ref_sql("o.handle")
-            + " = %(actor_canon)s "
-            "       OR lower(o.operator_id::text) = %(actor_canon)s) "
+            + " = " + _canonical_ref_sql("%(actor_ref)s::text")
+            + " OR " + _canonical_ref_sql("o.operator_id::text")
+            + " = " + _canonical_ref_sql("%(actor_ref)s::text") + ") "
             "ORDER BY o.operator_id FOR SHARE",
-            {"t": tenant_id, "actor_canon": actor_canon,
-             "trim_chars": _TRIM_CHARS})
+            {"t": tenant_id, "actor_ref": actor_ref,
+             "trim_chars": _TRIM_CHARS, "cf_re": _CF_POSIX_RE})
         op_rows = cur.fetchall()
         actor_aliases = {actor_canon}
         active_exact = False
-        for op_id, op_handle, op_active in op_rows:
-            if op_id is not None:
-                actor_aliases.add(_canonical_ref(str(op_id)))
-            if op_handle is not None:
-                actor_aliases.add(_canonical_ref(op_handle))
+        for canon_op_id, canon_op_handle, op_handle, op_active, canon_arg in op_rows:
+            for item in (canon_op_id, canon_op_handle, canon_arg):
+                if item is not None:
+                    actor_aliases.add(_canonical_ref(str(item)))
             if op_active and op_handle == actor_ref:
                 active_exact = True
 

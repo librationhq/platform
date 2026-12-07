@@ -36,9 +36,11 @@ import contextlib
 import json
 import os
 import pathlib
+import re
 import sys
 import threading
 import time
+import unicodedata
 import unittest
 import uuid
 from datetime import datetime, timezone
@@ -83,6 +85,37 @@ def _implicated_variants(handle: str, operator_id: str) -> tuple[tuple[str, str]
         ("operator_id", operator_id),
         ("urn_uuid_operator_id", f"urn:uuid:{operator_id}"),
         ("braced_urn_uuid_operator_id", f"{{urn:uuid:{operator_id}}}"),
+    )
+
+
+def _to_fullwidth(text: str) -> str:
+    """Convert printable ASCII (0x21..0x7E) to fullwidth Unicode (FF01..FF5E)."""
+    return "".join(
+        chr(ord(ch) + 0xFEE0) if 0x21 <= ord(ch) <= 0x7E else ch
+        for ch in text
+    )
+
+
+def _sidekick_r1_variants(handle: str,
+                          operator_id: str) -> tuple[tuple[str, str], ...]:
+    """All 10 live PG18 bypass variants from Side-Kick Round 1 BLOCK on #2225:
+    6 Cf probes [P0-1], 3 fullwidth NFKC probes [P1-2], and nested urn:urn:uuid
+    wrapper [P2-4]."""
+    half = len(handle) // 2
+    uid_half = len(operator_id) // 2
+    return (
+        ("inner_zwsp_handle", f"{handle[:half]}\u200b{handle[half:]}"),
+        ("edge_rlo_handle", f"\u202e{handle}"),
+        ("edge_shy_handle", f"\u00ad{handle}"),
+        ("edge_lri_pdi_handle", f"\u2066{handle}\u2069"),
+        ("inner_zwsp_uuid",
+         f"{operator_id[:uid_half]}\u200b{operator_id[uid_half:]}"),
+        ("edge_rlo_uuid", f"\u202e{operator_id}"),
+        ("fullwidth_handle", _to_fullwidth(handle)),
+        ("fullwidth_uuid", _to_fullwidth(operator_id)),
+        ("fullwidth_urn_uuid", _to_fullwidth(f"urn:uuid:{operator_id}")),
+        ("nested_urn_urn_uuid", f"urn:urn:uuid:{operator_id}"),
+        ("nested_braced_urn_urn_uuid", f"{{{{urn:urn:uuid:{{{operator_id}}}}}}}"),
     )
 
 
@@ -208,7 +241,15 @@ class TestManualFallbackAndQuarantineZeroDB(unittest.TestCase):
             if "FROM spine.appeals a" in sql and "FOR SHARE" in sql:
                 return [(appeal_eligible,)]
             if "FROM spine.operators o" in sql and "FOR SHARE" in sql:
-                return [(op_id, handle, active)]
+                return [(
+                    page_delivery._canonical_ref(op_id),
+                    page_delivery._canonical_ref(handle),
+                    handle,
+                    active,
+                    page_delivery._canonical_ref(params["actor_ref"])
+                    if isinstance(params, dict) and "actor_ref" in params
+                    else page_delivery._canonical_ref(handle),
+                )]
             if "SELECT acked_at, stale_sealed_at FROM spine.pages" in sql:
                 return [(None, datetime(2026, 12, 1, tzinfo=timezone.utc))]
             if "FROM spine.page_deliveries" in sql and "FOR UPDATE" in sql:
@@ -252,6 +293,113 @@ class TestManualFallbackAndQuarantineZeroDB(unittest.TestCase):
         self.assertEqual(page_delivery._canonical_ref("not-a-uuid"),
                          "not-a-uuid")
         self.assertIsNone(page_delivery._canonical_ref(None))
+
+    def test_canonical_ref_strips_all_170_cf_globally_nfkc_casefold_and_nested_urn(self):  # noqa: E501
+        # [P0-1]: Exact 170/170 Unicode 16.0 Cf coverage in BOTH Python and
+        # SQL regex `_CF_POSIX_RE`, stripped globally (edges AND interior)
+        # BEFORE NFKC so `e\u200b\u0301` composes cleanly to `\u00e9`.
+        cf_points = [
+            cp for cp in range(0x110000)
+            if unicodedata.category(chr(cp)) == "Cf"
+        ]
+        self.assertEqual(len(cf_points), 170)
+        cf_re = re.compile(page_delivery._CF_POSIX_RE)
+        matched = [cp for cp in range(0x110000) if cf_re.match(chr(cp))]
+        self.assertEqual(matched, cf_points)
+        for cp in cf_points:
+            ch = chr(cp)
+            self.assertEqual(
+                page_delivery._canonical_ref(f"{ch}dean-{ch}rivera{ch}"),
+                "dean-rivera", f"Cf U+{cp:04X} not stripped globally")
+        self.assertEqual(
+            page_delivery._canonical_ref("e\u200b\u0301"), "\u00e9")
+
+        # [P1-2]: NFKC fullwidth ASCII handle, UUID, and urn:uuid:.
+        self.assertEqual(
+            page_delivery._canonical_ref(_to_fullwidth(DEAN)), DEAN)
+        self.assertEqual(
+            page_delivery._canonical_ref(_to_fullwidth(self.OPERATOR_ID)),
+            self.OPERATOR_ID)
+        self.assertEqual(
+            page_delivery._canonical_ref(
+                _to_fullwidth(f"urn:uuid:{self.OPERATOR_ID}")),
+            self.OPERATOR_ID)
+
+        # [P1-3]: Unicode 16.0 casefold parity (`AΣ == aσ == aς`,
+        # `İ-seat == i\u0307-seat != i-seat`, `ß-seat == ss-seat`).
+        self.assertEqual(
+            page_delivery._canonical_ref("A\u03a3"),
+            page_delivery._canonical_ref("a\u03c3"))
+        self.assertEqual(
+            page_delivery._canonical_ref("a\u03c2"),
+            page_delivery._canonical_ref("a\u03c3"))
+        self.assertEqual(
+            page_delivery._canonical_ref("\u0130-seat"), "i\u0307-seat")
+        self.assertNotEqual(
+            page_delivery._canonical_ref("\u0130-seat"),
+            page_delivery._canonical_ref("i-seat"))
+        self.assertEqual(
+            page_delivery._canonical_ref("\u00df-seat"),
+            page_delivery._canonical_ref("ss-seat"))
+
+        # [P2-4]: Nested UUID wrappers unwrapped to fixed point.
+        for nested in (
+                f"urn:urn:uuid:{self.OPERATOR_ID}",
+                f"urn:uuid:urn:uuid:{self.OPERATOR_ID}",
+                f"{{{{urn:urn:uuid:{{{self.OPERATOR_ID}}}}}}}"):
+            self.assertEqual(
+                page_delivery._canonical_ref(nested), self.OPERATOR_ID, nested)
+
+        # Verify SQL generator uses PG18 Unicode 16.0 primitives cleanly.
+        sql = page_delivery._canonical_ref_sql("x.ref")
+        for token in (
+                "pg_catalog.regexp_replace",
+                "%(cf_re)s",
+                "pg_catalog.normalize",
+                "'NFKC'",
+                "pg_catalog.btrim",
+                "pg_catalog.casefold",
+                'pg_catalog."pg_unicode_fast"',
+                'pg_catalog."default"',
+                "OPERATOR(pg_catalog.~)",
+                "WITH RECURSIVE"):
+            self.assertIn(token, sql)
+
+    def test_route_blocks_all_sidekick_r1_cf_nfkc_and_nested_urn_variants(self):
+        for label, ref in _sidekick_r1_variants(DEAN, self.OPERATOR_ID):
+            with self.subTest(variant=label):
+                client = self._client_for(DEAN, self.OPERATOR_ID)
+                fake = _RecordingConn(self._make_handler(
+                    handle=DEAN, operator_id=self.OPERATOR_ID,
+                    card_rows=[(self.CARD_ID, [ref], True)]))
+                with patch.object(oncall_roster, "_conn", return_value=fake):
+                    resp = client.post(
+                        f"/api/console/pages/{self.PAGE_ID}/manual-fallback",
+                        json={"outcome": "attempted"})
+                self.assertEqual(resp.status_code, 404, resp.text)
+                self.assertEqual(resp.json(), {"detail": _FLAT_MISS_PAGE})
+                self.assertEqual(self._writes(fake), [])
+
+        # Confirm POST SQL passes `cf_re` and evaluates `_canonical_ref_sql` on
+        # both `spine.cards` (`implicated_refs`) and `spine.operators`.
+        client = self._client_for(OKAFOR, self.OPERATOR_ID)
+        good = _RecordingConn(self._make_handler(handle=OKAFOR))
+        with patch.object(oncall_roster, "_conn", return_value=good):
+            resp = client.post(
+                f"/api/console/pages/{self.PAGE_ID}/manual-fallback",
+                json={"outcome": "attempted"})
+        self.assertEqual(resp.status_code, 200, resp.text)
+        card_calls = [(s, p) for s, p in good.cur.executed
+                      if "FROM spine.cards c" in s and "FOR SHARE" in s]
+        self.assertEqual(len(card_calls), 1)
+        self.assertIn("pg_catalog.casefold", card_calls[0][0])
+        self.assertIn("cf_re", card_calls[0][1])
+        op_calls = [(s, p) for s, p in good.cur.executed
+                    if "FROM spine.operators o" in s
+                    and "ORDER BY o.operator_id FOR SHARE" in s]
+        self.assertEqual(len(op_calls), 1)
+        self.assertIn("pg_catalog.casefold", op_calls[0][0])
+        self.assertIn("cf_re", op_calls[0][1])
 
     def test_route_maps_w6_3_implicated_all_variants_to_flat_404_never_consumes_slot(self):  # noqa: E501
         for label, ref in _implicated_variants(DEAN, self.OPERATOR_ID):
@@ -406,15 +554,19 @@ class TestManualFallbackAndQuarantineZeroDB(unittest.TestCase):
             resp = client.get("/api/console/pages/manual-required")
         self.assertEqual(resp.status_code, 200, resp.text)
         list_sql, list_params = fake.cur.executed[-1]
-        # [P0-1]: canonicalized unnest(implicated_refs) matched against BOTH
-        # handle and operator_id.
+        # [P0-1]/[P1-2]/[P1-3]: canonicalized unnest(implicated_refs) matched
+        # in SQL against BOTH canonicalized handle and operator_id using
+        # Unicode 16.0 Cf strip + NFKC + PG18 casefold.
         self.assertIn("unnest(c.implicated_refs)", list_sql)
         self.assertIn("shield_level = 'elevated'", list_sql)
-        self.assertIn("btrim(", list_sql)
+        self.assertIn("pg_catalog.btrim(", list_sql)
+        self.assertIn("pg_catalog.normalize(", list_sql)
+        self.assertIn("pg_catalog.casefold(", list_sql)
+        self.assertIn("pg_catalog.regexp_replace(", list_sql)
         self.assertIsInstance(list_params, dict)
-        self.assertEqual(
-            set(list_params["actor_aliases"]),
-            {DEAN, self.OPERATOR_ID})
+        self.assertEqual(list_params["actor_handle"], DEAN)
+        self.assertEqual(list_params["actor_operator_id"], self.OPERATOR_ID)
+        self.assertEqual(list_params["cf_re"], page_delivery._CF_POSIX_RE)
         # [P2-2]: checks both p.card_id and a.card_id.
         self.assertIn("c.card_id IN (p.card_id, a.card_id)", list_sql)
         # [P1]: #730 read/write parity on appeal_unanswered.
@@ -451,10 +603,12 @@ class TestManualFallbackAndQuarantineZeroDB(unittest.TestCase):
                 self.assertIn("spine.staging_quarantine", staging_sql)
                 self.assertIn("q.staging_row->>'staging_id'", staging_sql)
                 # [P2-1]: canonicalized without bare ::uuid cast.
-                self.assertIn("btrim(", staging_sql)
+                self.assertIn("pg_catalog.btrim(", staging_sql)
+                self.assertIn("pg_catalog.casefold(", staging_sql)
                 self.assertNotIn("(q.staging_row->>'staging_id')::uuid",
                                  staging_sql)
                 self.assertIn("trim_chars", staging_params)
+                self.assertIn("cf_re", staging_params)
 
 
 class TestManualFallbackAndQuarantineLivePG18(unittest.TestCase):
@@ -483,9 +637,14 @@ class TestManualFallbackAndQuarantineLivePG18(unittest.TestCase):
                 "(%s, %s, 'Fictional Revoked Seat', "
                 " crypt(%s, gen_salt('bf')), false), "
                 "(%s, %s, 'Fictional Race Seat', "
+                " crypt(%s, gen_salt('bf')), true), "
+                "(%s, 'i-seat', 'Fictional I Seat', "
+                " crypt(%s, gen_salt('bf')), true), "
+                "(%s, 'ss-seat', 'Fictional SS Seat', "
                 " crypt(%s, gen_salt('bf')), true) "
                 "ON CONFLICT (tenant_id, handle) DO NOTHING",
-                (TENANT, REVOKED, PW, TENANT, RACE_SEAT, PW))
+                (TENANT, REVOKED, PW, TENANT, RACE_SEAT, PW,
+                 TENANT, PW, TENANT, PW))
             cur.execute(
                 "SELECT operator_id::text FROM spine.operators "
                 "WHERE tenant_id = %s AND handle = %s",
@@ -751,6 +910,115 @@ class TestManualFallbackAndQuarantineLivePG18(unittest.TestCase):
             self.assertEqual(after.status_code, 404, after.text)
             self.assertEqual(after.json(), {"detail": _FLAT_MISS_PAGE})
 
+    def test_sidekick_r1_cf_nfkc_casefold_parity_and_nested_urn_live_pg18(self):  # noqa: E501
+        # 1. Verify PG18 `_canonical_ref_sql` == Python `_canonical_ref` byte
+        #    for byte across Cf, NFKC, Unicode 16.0 casefold, and nested UUIDs.
+        parity_samples = [
+            "A\u03a3",
+            "a\u03c3",
+            "a\u03c2",
+            "\u0130-seat",
+            "i\u0307-seat",
+            "i-seat",
+            "\u00df-seat",
+            "ss-seat",
+            "e\u200b\u0301",
+            *(val for _lbl, val in _sidekick_r1_variants(
+                DEAN, self.dean_operator_id)),
+        ]
+        with self._app_conn() as app_conn, app_conn.cursor() as cur:
+            for sample in parity_samples:
+                cur.execute(
+                    "SELECT " + page_delivery._canonical_ref_sql("%(s)s::text"),
+                    {"s": sample, "trim_chars": page_delivery._TRIM_CHARS,
+                     "cf_re": page_delivery._CF_POSIX_RE})
+                got_sql = cur.fetchone()[0]
+                got_py = page_delivery._canonical_ref(sample)
+                self.assertEqual(got_sql, got_py, f"divergence on {sample!r}")
+
+        # 2. All 11 Side-Kick Round-1 bypass variants (6 Cf + 3 fullwidth NFKC
+        #    + 2 nested urn:urn:uuid) hide on GET /manual-required, return flat
+        #    404 on POST /manual-fallback, and leave the slot open for OKAFOR.
+        page_id, card_id, _aid = self._create_manual_appeal_page("sk-r1")
+        with self.owner.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.reports SET shield_level = 'elevated' "
+                "WHERE tenant_id = %s AND card_id = %s",
+                (TENANT, card_id))
+        with patch.object(oncall_roster, "_conn", self._app_conn):
+            for label, ref in _sidekick_r1_variants(DEAN, self.dean_operator_id):
+                with self.subTest(variant=label):
+                    with self.owner.cursor() as cur:
+                        cur.execute(
+                            "UPDATE spine.cards "
+                            "SET implicated_refs = ARRAY[%s]::text[] "
+                            "WHERE tenant_id = %s AND card_id = %s",
+                            (ref, TENANT, card_id))
+                    self._login(DEAN)
+                    listed = self.client.get(
+                        "/api/console/pages/manual-required")
+                    self.assertEqual(listed.status_code, 200, listed.text)
+                    self.assertNotIn(
+                        page_id,
+                        [p["page_id"] for p in listed.json()["pages"]])
+                    hidden = self.client.post(
+                        f"/api/console/pages/{page_id}/manual-fallback",
+                        json={"outcome": "attempted"})
+                    self.assertEqual(hidden.status_code, 404, hidden.text)
+                    self.assertEqual(hidden.json(), {"detail": _FLAT_MISS_PAGE})
+                    self.assertEqual(self._fallback_rows(page_id), [])
+
+            # Legitimate seat still succeeds (200) after all 11 probes!
+            self._login(OKAFOR)
+            ok = self.client.post(
+                f"/api/console/pages/{page_id}/manual-fallback",
+                json={"outcome": "attempted"})
+            self.assertEqual(ok.status_code, 200, ok.text)
+            self.assertEqual(self._fallback_rows(page_id),
+                             [(OKAFOR, "attempted")])
+
+        # 3. [P1-3] Live PG18 GET-vs-POST casefold parity:
+        #    - `ss-seat` vs `implicated_refs=['ß-seat']`: BOTH GET & POST block!
+        #    - `i-seat` vs `implicated_refs=['İ-seat']`: BOTH GET & POST agree
+        #      (no split-brain: Unicode 16.0 casefold('İ-seat') == 'i\u0307-seat'
+        #      != 'i-seat', so both GET and POST admit `i-seat`).
+        page_cf, card_cf, _aid_cf = self._create_manual_appeal_page("sk-cf")
+        with self.owner.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.reports SET shield_level = 'elevated' "
+                "WHERE tenant_id = %s AND card_id = %s",
+                (TENANT, card_cf))
+            cur.execute(
+                "UPDATE spine.cards "
+                "SET implicated_refs = ARRAY[%s, %s]::text[] "
+                "WHERE tenant_id = %s AND card_id = %s",
+                ("\u00df-seat", "\u0130-seat", TENANT, card_cf))
+        with patch.object(oncall_roster, "_conn", self._app_conn):
+            # ss-seat matches ß-seat under PG18 casefold on BOTH GET & POST.
+            self._login("ss-seat")
+            ss_get = self.client.get("/api/console/pages/manual-required")
+            self.assertEqual(ss_get.status_code, 200, ss_get.text)
+            self.assertNotIn(
+                page_cf, [p["page_id"] for p in ss_get.json()["pages"]])
+            ss_post = self.client.post(
+                f"/api/console/pages/{page_cf}/manual-fallback",
+                json={"outcome": "attempted"})
+            self.assertEqual(ss_post.status_code, 404, ss_post.text)
+            self.assertEqual(ss_post.json(), {"detail": _FLAT_MISS_PAGE})
+
+            # i-seat vs İ-seat: GET and POST agree (no split-brain!).
+            self._login("i-seat")
+            i_get = self.client.get("/api/console/pages/manual-required")
+            self.assertEqual(i_get.status_code, 200, i_get.text)
+            i_listed = page_cf in [p["page_id"] for p in i_get.json()["pages"]]
+            self.assertTrue(i_listed)
+            i_post = self.client.post(
+                f"/api/console/pages/{page_cf}/manual-fallback",
+                json={"outcome": "attempted"})
+            self.assertEqual(i_post.status_code, 200, i_post.text)
+            self.assertEqual(self._fallback_rows(page_cf),
+                             [("i-seat", "attempted")])
+
     def test_distinct_page_card_and_appeal_card_both_checked_for_w6_3(self):
         # [P2-2]: p.card_id is a non-elevated card while a.card_id IS elevated
         # and implicates DEAN. Both GET /manual-required and POST
@@ -828,12 +1096,12 @@ class TestManualFallbackAndQuarantineLivePG18(unittest.TestCase):
             while not waited_on_card and time.monotonic() < deadline:
                 with self.owner.cursor() as cur:
                     cur.execute(
-                        "SELECT count(*) FROM pg_stat_activity "
-                        "WHERE pid <> %s AND pid <> pg_backend_pid() "
-                        "  AND wait_event_type = 'Lock' "
-                        "  AND query LIKE %s",
+                        "SELECT count(*) FROM pg_stat_activity a "
+                        "WHERE a.pid <> %s AND a.pid <> pg_backend_pid() "
+                        "  AND a.wait_event_type = 'Lock' "
+                        "  AND %s = ANY(pg_blocking_pids(a.pid))",
                         (handoff_holder.info.backend_pid,
-                         "%FROM spine.cards c%FOR SHARE%"))
+                         handoff_holder.info.backend_pid))
                     waited_on_card = cur.fetchone()[0] > 0
                 if not waited_on_card:
                     time.sleep(0.02)
@@ -889,12 +1157,12 @@ class TestManualFallbackAndQuarantineLivePG18(unittest.TestCase):
             while not waited and time.monotonic() < deadline:
                 with self.owner.cursor() as cur:
                     cur.execute(
-                        "SELECT count(*) FROM pg_stat_activity "
-                        "WHERE pid <> %s AND pid <> pg_backend_pid() "
-                        "  AND wait_event_type = 'Lock' "
-                        "  AND query LIKE %s",
+                        "SELECT count(*) FROM pg_stat_activity a "
+                        "WHERE a.pid <> %s AND a.pid <> pg_backend_pid() "
+                        "  AND a.wait_event_type = 'Lock' "
+                        "  AND %s = ANY(pg_blocking_pids(a.pid))",
                         (deactivator.info.backend_pid,
-                         "%FROM spine.operators o%FOR SHARE%"))
+                         deactivator.info.backend_pid))
                     waited = cur.fetchone()[0] > 0
                 if not waited:
                     time.sleep(0.02)

@@ -67,7 +67,7 @@ from packages.spine.appeal import _NON_CONTESTED_ACTS
 from packages.spine.escalation import APPEAL_KIND
 from packages.spine.page_delivery import (
     ManualFallbackHidden, ManualFallbackRefused, ManualFallbackSeatRefused,
-    _TRIM_CHARS, _canonical_ref, _canonical_ref_sql,
+    _CF_POSIX_RE, _TRIM_CHARS, _canonical_ref_sql,
     record_manual_fallback as record)
 from packages.spine.paging import _appeal_seat_eligible_sql
 from packages.spine.notify.twilio_shape import is_dialable_fictional_number
@@ -265,11 +265,6 @@ def manual_required(operator: WitnessedOperator = Depends(require_operator)):
         assert_session_tenant(cur, tenant_id)
         # DRAFT fixed clock: a missed worker beat cannot hide an already
         # owed human path; the stored backup deadline is its due time.
-        actor_aliases = sorted({
-            a for a in (_canonical_ref(operator.handle),
-                        _canonical_ref(operator.operator_id))
-            if a is not None
-        })
         cur.execute(
             "SELECT d.page_id::text, p.subject_kind, d.escalated_at, "
             "       COALESCE(d.manual_required_at, d.backup_deadline), "
@@ -294,9 +289,10 @@ def manual_required(operator: WitnessedOperator = Depends(require_operator)):
             "      AND EXISTS (SELECT 1 FROM spine.reports e "
             "        WHERE e.tenant_id = %(t)s AND e.card_id = c.card_id "
             "          AND e.shield_level = 'elevated') "
-            "      AND EXISTS (SELECT 1 FROM unnest(c.implicated_refs) AS _ir(ref) "
-            "        WHERE " + _canonical_ref_sql("_ir.ref")
-            + " = ANY(%(actor_aliases)s::text[]))) "
+            "      AND EXISTS (SELECT 1 FROM pg_catalog.unnest(c.implicated_refs) AS _ir(ref) "
+            "        WHERE " + _canonical_ref_sql("_ir.ref") + " IN ("
+            + _canonical_ref_sql("%(actor_handle)s::text") + ", "
+            + _canonical_ref_sql("%(actor_operator_id)s::text") + "))) "
             "  AND (p.subject_kind <> %(appeal_kind)s OR ("
             + _appeal_seat_eligible_sql("%(actor_handle)s::text",
                                         "p.subject_id")
@@ -305,8 +301,9 @@ def manual_required(operator: WitnessedOperator = Depends(require_operator)):
             "d.page_id",
             {"t": tenant_id, "appeal_kind": APPEAL_KIND,
              "actor_handle": operator.handle,
-             "actor_aliases": actor_aliases,
+             "actor_operator_id": operator.operator_id,
              "trim_chars": _TRIM_CHARS,
+             "cf_re": _CF_POSIX_RE,
              "non_contested": _NON_CONTESTED_ACTS})
         pages = [{"page_id": page_id, "subject_kind": kind,
                   "escalated_at": escalated.isoformat(),
