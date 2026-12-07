@@ -1,0 +1,300 @@
+#!/usr/bin/env python3
+"""road/test_scan_home_path.py: focused tests for the Founder Ruling E2 clean-slate home-path
+scanner in `road/scan.py` (Stages 1-5, safe controls, `shown()` redaction, `scan_change()`
+symlink/filename handling, and O(N) linear scaling).
+
+Fictional data only; standard library only; runs on Python 3.12+."""
+import os
+import sys
+import tempfile
+import time
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import decide  # noqa: E402
+import scan  # noqa: E402
+
+ACCT = "fictional-alice-e2"
+U = "Us" + "ers"
+H = "ho" + "me"
+F = "fi" + "le:"
+BS = chr(92)
+TILDE = "~"
+GHA_MAC = "/".join(("", "Users", "runner"))
+LIB_MAC = "/".join(("", "Users", "libration-ci"))
+CI_WORK = "/".join(("", "home", "runner", "work", ""))
+SHA = "a" * 40
+
+
+class ScanHomePathE2(unittest.TestCase):
+    def test_stage1_invisibles_and_ansi_stripping(self):
+        cases = (
+            ("ANSI CSI split", f"/U\x1b[31msers/{ACCT}/secret"),
+            ("ANSI CSI prefix+split", f"foo\x1b[31m/U\x1b[0msers/{ACCT}/secret"),
+            ("ANSI OSC BEL split", f"/U\x1b]0;title\x07sers/{ACCT}/secret"),
+            ("ANSI OSC ST split", f"/U\x1b]0;title\x1b\\sers/{ACCT}/secret"),
+            ("ANSI DCS split", f"/U\x1bPdcs\x1b\\sers/{ACCT}/secret"),
+            ("C1 CSI split", f"/U\x9b31msers/{ACCT}/secret"),
+            ("C1 OSC split", f"/U\x9d0;title\x9csers/{ACCT}/secret"),
+            ("C1 DCS split", f"/U\x90dcs\x9csers/{ACCT}/secret"),
+            ("U+180F MVS4", f"/U\u180fsers/{ACCT}/secret"),
+            ("U+17B4 Khmer", f"/U\u17b4sers/{ACCT}/secret"),
+            ("U+17B5 Khmer", f"/U\u17b5sers/{ACCT}/secret"),
+            ("U+180E MVS", f"/U\u180esers/{ACCT}/secret"),
+            ("U+200B ZWSP", f"/U\u200bsers/{ACCT}/secret"),
+            ("U+200F RLM", f"/U\u200fsers/{ACCT}/secret"),
+            ("U+202E RLO", f"/U\u202esers/{ACCT}/secret"),
+            ("U+2060 WJ", f"/U\u2060sers/{ACCT}/secret"),
+            ("U+206F", f"/U\u206fsers/{ACCT}/secret"),
+            ("U+FEFF BOM", f"/U\ufeffsers/{ACCT}/secret"),
+            ("U+FE00 VS1", f"/U\ufe00sers/{ACCT}/secret"),
+            ("U+FE0F VS16", f"/U\ufe0fsers/{ACCT}/secret"),
+            ("U+E0001 Tag", f"/U\U000e0001sers/{ACCT}/secret"),
+            ("U+E007F Tag", f"/U\U000e007fsers/{ACCT}/secret"),
+            ("U+E0100 VS17", f"/U\U000e0100sers/{ACCT}/secret"),
+            ("U+1BCA0 Shorthand", f"/U\U0001bca0sers/{ACCT}/secret"),
+            ("U+1BCA3 Shorthand", f"/U\U0001bca3sers/{ACCT}/secret"),
+            ("U+00AD Soft Hyphen", f"/U\u00adsers/{ACCT}/secret"),
+            ("U+034F CGJ", f"/U\u034fsers/{ACCT}/secret"),
+            ("C0 NUL split", f"/U\x00sers/{ACCT}/secret"),
+            ("C0 BEL prefix", f"err\x07/{U}/{ACCT}/secret"),
+            ("C1 NEL prefix", f"err\x85/{U}/{ACCT}/secret"),
+        )
+        for label, sample in cases:
+            with self.subTest(case=label):
+                self.assertTrue(scan.has_home_path(sample), sample)
+                self.assertEqual(scan.shown(sample), "[redacted home-directory path]")
+
+    def test_stage2_bounded_percent_and_escape_decoding(self):
+        cases = (
+            ("pct %55sers", f"{F}///%55sers/{ACCT}/secret"),
+            ("pct %2fUsers", f"%2f{U}%2f{ACCT}%2fsecret"),
+            ("double-pct %2555sers", f"{F}///%2555sers/{ACCT}/secret"),
+            ("double-pct %252e traversal", f"{GHA_MAC}/%252e%252e/{ACCT}/secret"),
+            ("double-pct %25%32%65 traversal", f"{GHA_MAC}/%25%32%65%25%32%65/{ACCT}/secret"),
+            ("UTF-8 pct %E2%80%8B ZWSP", f"/U%E2%80%8Bsers/{ACCT}/secret"),
+            ("double UTF-8 pct ZWSP", f"/U%25E2%2580%258Bsers/{ACCT}/secret"),
+            ("JSON \\u002f", f'{{"p": "{BS}u002f{U}{BS}u002f{ACCT}{BS}u002fsecret"}}'),
+            ("JS \\u{2f}", f'const p = "{BS}u{{2f}}{U}{BS}u{{2f}}{ACCT}";'),
+            ("Py \\U0000002f", f'p = "{BS}U0000002f{U}{BS}U0000002f{ACCT}"'),
+            ("Py \\x2f", f'p = "{BS}x2f{U}{BS}x2f{ACCT}"'),
+            ("Octal \\057", f'p = "{BS}057{U}{BS}057{ACCT}"'),
+            ("Octal \\57", f'p = "{BS}57{U}{BS}57{ACCT}"'),
+            ("Named \\N{SOLIDUS}", f'p = "{BS}N{{SOLIDUS}}{U}{BS}N{{SOLIDUS}}{ACCT}"'),
+            ("Named \\N{ZERO WIDTH SPACE}", f'p = "/U{BS}N{{ZERO WIDTH SPACE}}sers/{ACCT}/secret"'),
+            ("UTF-16 surrogate U+E0001", f'{{"p": "/U{BS}udb40{BS}udc01sers/{ACCT}/secret"}}'),
+            ("UTF-16 surrogate U+E0100", f'{{"p": "/U{BS}udb40{BS}udd00sers/{ACCT}/secret"}}'),
+            ("UTF-16 surrogate U+1BCA0", f'{{"p": "/U{BS}ud82f{BS}udca0sers/{ACCT}/secret"}}'),
+            ("Escaped ANSI \\x1b[31m", f'p = "/U{BS}x1b[31msers/{ACCT}/secret"'),
+            ("Escaped ANSI \\u001b[31m", f'p = "foo{BS}u001b[31m/{U}/{ACCT}/secret"'),
+            ("Double-encoded \\\\\\\\u002f", f'INFO: {BS * 4}u002f{U}{BS * 4}u002f{ACCT}'),
+            ("Escaped newline prefix", f'err{BS}n/{U}/{ACCT}/secret'),
+            ("Escape then pct", f'{BS}u00252f{U}{BS}u00252f{ACCT}'),
+        )
+        for label, sample in cases:
+            with self.subTest(case=label):
+                self.assertTrue(scan.has_home_path(sample), sample)
+                self.assertEqual(scan.shown(sample), "[redacted home-directory path]")
+
+        # Unknown \N{...} name must not raise or false-positive.
+        self.assertFalse(scan.has_home_path(f'p = "{BS}N{{NO SUCH UNICODE CHAR}}/docs/file.txt"'))
+
+    def test_stage3_all_home_path_families_and_safe_controls(self):
+        must_reject = (
+            ("POSIX Users", "/".join(("", U, ACCT, "secret.txt"))),
+            ("POSIX home", "/".join(("", H, ACCT, "secret.txt"))),
+            ("APFS Data Users", "/".join(("", "System", "Volumes", "Data", U, ACCT, "secret"))),
+            ("macOS Volumes Users", "/".join(("", "Volumes", "Data", U, ACCT, "secret"))),
+            ("macOS Volumes spaced", "/".join(("", "Volumes", "Macintosh HD", U, ACCT, "secret"))),
+            ("Windows C:\\Users", BS.join(("C:", U, ACCT, "secret.txt"))),
+            ("Windows C:/Users", "/".join(("C:", U, ACCT, "secret.txt"))),
+            ("Windows drive-relative", BS + BS.join((U, ACCT, "secret.txt"))),
+            ("UNC Users", BS * 2 + BS.join(("fileserver", U, ACCT, "secret"))),
+            ("UNC Users$", BS * 2 + BS.join(("fileserver", U + "$", ACCT, "secret"))),
+            ("UNC home$", BS * 2 + BS.join(("fileserver", H + "$", ACCT, "secret"))),
+            ("UNC homes", BS * 2 + BS.join(("fileserver", H + "s", ACCT, "secret"))),
+            ("UNC c$\\Users", BS * 2 + BS.join(("fileserver", "c$", U, ACCT, "secret"))),
+            ("UNC IPv6", BS * 2 + BS.join(("[::1]", U, ACCT, "secret"))),
+            ("NT \\??\\C:\\Users", BS + BS.join(("??", "C:", U, ACCT, "secret"))),
+            ("NT \\\\?\\C:\\Users", BS * 2 + BS.join(("?", "C:", U, ACCT, "secret"))),
+            ("NT \\\\?\\UNC", BS * 2 + BS.join(("?", "UNC", "host", U + "$", ACCT, "secret"))),
+            ("NT \\Device\\", BS + BS.join(("Device", "HarddiskVolume3", U, ACCT, "secret"))),
+            ("WSL2 /mnt/c/Users", "/".join(("", "mnt", "c", U, ACCT, "secret"))),
+            ("WSL2 UNC", BS * 2 + BS.join(("wsl.localhost", "Ubuntu", H, ACCT, "secret"))),
+            ("file:///Users", f"{F}///{U}/{ACCT}/secret"),
+            ("file://localhost/Users", f"{F}//localhost/{U}/{ACCT}/secret"),
+            ("file:///C:/Users", f"{F}///C:/{U}/{ACCT}/secret"),
+            ("file:///C:\\Users", f"{F}///C:{BS}{U}{BS}{ACCT}{BS}secret"),
+            ("file://host/Users$", f"{F}//fileserver/{U}$/{ACCT}/secret"),
+            ("file://host/homes", f"{F}//fileserver/{H}s/{ACCT}/secret"),
+            ("file://wsl.localhost", f"{F}//wsl.localhost/Ubuntu/{H}/{ACCT}/secret"),
+            ("tilde user file", f"{TILDE}{ACCT}/secret.txt"),
+            ("tilde user dotfile", f"{TILDE}{ACCT}/.ssh/id_rsa"),
+            ("tilde user plain", f"{TILDE}{ACCT}/secret"),
+            ("tilde parent traversal", f"{TILDE}/../{ACCT}/secret"),
+            ("tilde deep traversal", f"{TILDE}/a/b/../../../{ACCT}/secret"),
+            ("relative parent Users", f"../{U}/{ACCT}/secret"),
+        )
+        for label, sample in must_reject:
+            with self.subTest(reject=label):
+                self.assertTrue(scan.has_home_path(sample), sample)
+                self.assertEqual(scan.shown(sample), "[redacted home-directory path]")
+
+        must_allow = (
+            "https://example.com/foo_/users/bar",
+            "http://example.com/foo_/home/bar",
+            "https://example.com/a/b_/users/bar?x=1#frag",
+            f"https://[2001:db8::1]:8443/foo_/{H}/{ACCT}",
+            f"https://example.edu/{TILDE}{ACCT}/notes.txt",
+            "/".join(("docs", U, ACCT, "notes.txt")),
+            "/".join((".", U, ACCT, "notes.txt")),
+            f"{TILDE}/Work/repo/file.py",
+            f"/{U}/$USER/repo",
+            f'my $home = "/{U}/$account";',
+            "~~notify/confession.py",
+            "(~prompt/4 tokens)",
+            f'"{TILDE}a/"',
+        )
+        for sample in must_allow:
+            with self.subTest(allow=sample):
+                self.assertFalse(scan.has_home_path(sample), sample)
+
+    def test_stage4_strict_fail_closed_exemption(self):
+        allowed = (
+            f"{GHA_MAC}/work/repo/a.py",
+            f'File "{GHA_MAC}/work/repo/a.py", line 1',
+            f"{CI_WORK}repo/a.py",
+            f'File "{CI_WORK}repo/a.py", line 1',
+            f"HOME={LIB_MAC}",
+            f'HOME = Path("{LIB_MAC}")',
+            f"runner_stage_root={LIB_MAC}/.libration-runner",
+            f'exec /usr/bin/env -i PATH=/usr/bin:/bin HOME={LIB_MAC} LC_ALL=C "$BRIDGE" "$@"',
+        )
+        for sample in allowed:
+            with self.subTest(exempt=sample):
+                self.assertFalse(scan.has_home_path(sample), sample)
+
+        rejected = (
+            ("dotdot in runner", f"{GHA_MAC}/../{ACCT}/secret"),
+            ("dotdot in CI_WORK", f"{CI_WORK}../../{ACCT}/secret"),
+            ("dotdot elsewhere on line", f'cp "{GHA_MAC}/a" ../other'),
+            ("dot segment in runner", f"{GHA_MAC}/./a"),
+            ("dot segment trailing", f"{GHA_MAC}/."),
+            ("dot segment in CI_WORK", f"{CI_WORK}./repo/a.py"),
+            ("plus concat", f'p = "{GHA_MAC}/" + "a"'),
+            ("adjacent dquotes", f'echo "{GHA_MAC}/""a"'),
+            ("adjacent squotes", f"echo '{GHA_MAC}/''a'"),
+            ("adjacent mixed quotes", f'echo "{GHA_MAC}/"\'a\''),
+            ("quote-adjacent ident", f'echo "{GHA_MAC}/"a'),
+            ("backtick on GHA runner", f'echo `id` {GHA_MAC}/a'),
+            ("backtick wrapping GHA runner", f'`{GHA_MAC}/a`'),
+            ("backtick on CI_WORK", f'echo `id` {CI_WORK}a'),
+            ("backtick cmdsub on lib-ci", f'cat `echo {LIB_MAC}/a | sed s/a/b/`'),
+            ("cmdsub $()", f'echo $({GHA_MAC}/a)'),
+            ("param exp ${}", f'echo {GHA_MAC}/${{X}}'),
+            ("glob *", f'cat {GHA_MAC}/*'),
+            ("glob **", f'cat {GHA_MAC}/**'),
+            ("glob ?", f'cat {GHA_MAC}/?'),
+            ("brace {", f'cat {GHA_MAC}/{{a,b}}'),
+            ("non-exempt sibling runner2", f"{GHA_MAC}2/secret"),
+            ("non-exempt bare home runner", "/".join(("", H, "runner", "secret"))),
+            ("obfuscated ANSI runner", "/".join(("", "U\x1b[0msers", "runner", "a"))),
+            ("obfuscated ZWSP runner", "/".join(("", "U\u200bsers", "runner", "a"))),
+            ("obfuscated pct runner", "/".join(("", "%55sers", "runner", "a"))),
+            ("file URI runner", f"{F}//{GHA_MAC}/a"),
+            ("safe + personal on same line", f"{GHA_MAC}/a /{U}/{ACCT}/secret"),
+        )
+        for label, sample in rejected:
+            with self.subTest(reject=label):
+                self.assertTrue(scan.has_home_path(sample), sample)
+
+    def test_stage5_shown_masking_redaction_and_scan_change(self):
+        self.assertEqual(
+            scan.shown(f'File "{CI_WORK}repo/a.py", line 1', ""),
+            'File "[ci-workspace]/repo/a.py", line 1',
+        )
+        self.assertEqual(
+            scan.shown(f'File "{CI_WORK}{H}/{ACCT}/a.py", line 1', ""),
+            f'File "[ci-workspace]/{H}/{ACCT}/a.py", line 1',
+        )
+        self.assertEqual(
+            scan.shown(f'100% pass in {CI_WORK}repo/a.py', ""),
+            '100% pass in [ci-workspace]/repo/a.py',
+        )
+        self.assertEqual(
+            scan.shown(f'##[set-output name=x]{CI_WORK}a.py', ""),
+            '#\\x23[set-output name=x][ci-workspace]/a.py',
+        )
+        for bad in (
+            f'File "{CI_WORK}../../{ACCT}/secret", line 1',
+            f'File "{CI_WORK}./repo/a.py", line 1',
+            f'File "{CI_WORK}" + "repo/a.py"',
+            f'File "[ci-workspace]/{H}/{ACCT}/secret"',
+            f'File "{CI_WORK}%2e%2e/{ACCT}/secret"',
+            f'File "{CI_WORK}\x1b[0mrepo/a.py"',
+        ):
+            with self.subTest(redact=bad):
+                self.assertEqual(scan.shown(bad, ""), "[redacted home-directory path]")
+
+        # decide.attack() routes status descriptions through scan.shown().
+        st = [{
+            "context": "attack",
+            "state": "failure",
+            "description": f"failed at /{U}/{ACCT}/secret",
+            "creator": {"login": "reviewer-bot"},
+            "url": f"https://api.github.com/repos/o/r/statuses/{SHA}",
+        }]
+        _ok, summary = decide.attack(True, False, st, ("", True), SHA, "maker")
+        self.assertNotIn(ACCT, summary)
+        self.assertIn("[redacted home-directory path]", summary)
+
+        # scan_change catches file contents, filenames (masked), symlink targets (unfollowed), and commit msgs.
+        with tempfile.TemporaryDirectory() as tmp:
+            with open(os.path.join(tmp, "note.txt"), "w", encoding="utf-8") as fh:
+                fh.write(f"path = /{U}/{ACCT}/secret\n")
+            os.symlink(f"/{U}/{ACCT}/link-secret", os.path.join(tmp, "bad.link"))
+            bad_name = f"dir/{U}/{ACCT}/x.txt"
+            found = scan.scan_change(
+                tmp,
+                [("A", "note.txt"), ("A", "bad.link"), ("D", bad_name)],
+                [f"msg /{U}/{ACCT}/commit"],
+            )
+            joined = "\n".join(found)
+            self.assertEqual(len(found), 3, found)
+            self.assertNotIn(ACCT, joined)
+
+    def test_linear_scaling_25k_to_200k(self):
+        dq = chr(34)
+        probes = (
+            ("pct_nested", lambda n: "%25" * (n // 3)),
+            ("pct_utf8_zwsp", lambda n: "%E2%80%8B" * (n // 9)),
+            ("esc_u0061", lambda n: f"{BS}u0061" * (n // 6)),
+            ("esc_surrogate", lambda n: f"{BS}udb40{BS}udc01" * (n // 12)),
+            ("esc_named_open", lambda n: f"{BS}N{{" + "A" * n + "}"),
+            ("ansi_osc_unclosed", lambda n: "\x1b]" + "a" * n),
+            ("invis_cf_tags", lambda n: "\U000e0001\u180f\u17b4" * (n // 3)),
+            ("braces_quotes", lambda n: "{" * (n // 2) + dq * (n // 2) + "/a"),
+            ("volumes_spaces", lambda n: "/Volumes/" + "a " * (n // 2)),
+            ("url_underscores", lambda n: "https://example.com/" + "a_" * (n // 2)),
+        )
+        for name, gen in probes:
+            with self.subTest(probe=name):
+                s25, s100, s200 = gen(25_000), gen(100_000), gen(200_000)
+                t0 = time.perf_counter()
+                scan.has_home_path(s25)
+                dt25 = time.perf_counter() - t0
+                t0 = time.perf_counter()
+                scan.has_home_path(s100)
+                dt100 = time.perf_counter() - t0
+                t0 = time.perf_counter()
+                scan.has_home_path(s200)
+                dt200 = time.perf_counter() - t0
+                self.assertLess(dt200, 1.0, f"{name} 200KB took {dt200:.3f}s")
+                if dt200 > 0.02:
+                    self.assertLess(dt200 / max(dt25, 0.001), 16.0,
+                                    f"{name} superlinear: 25KB={dt25:.4f}s 100KB={dt100:.4f}s 200KB={dt200:.4f}s")
+
+
+if __name__ == "__main__":
+    unittest.main()

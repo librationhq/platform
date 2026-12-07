@@ -1,45 +1,369 @@
 #!/usr/bin/env python3
-"""road/scan.py: the scan of a change for key shapes (a fast check; called by road/check-fast), and how a text an
-author chose is printed.
+"""road/scan.py: fast O(N) change scan for key shapes and personal home-directory paths, and safe
+one-line output formatting (`shown`) called by `road/check-fast`, `road/decide.py`, and
+`road/approval_status.py`.
 
-The key and secret shapes (`KEYS`) are the landing tool's disclosure scan's (`tools/landing/scan.py`), which
-leaves the tree. Every changed path is scanned: its name, and its contents when it is a plain file in the tree
-(the net change, not each commit on the way to it). A path with a control character in its name is itself a
-finding and is not opened. A finding never shows a matched span: a key shape is named by file and line number.
+Threat-Model Boundary (Founder Ruling E2 & #762):
+  `road/scan.py` is a compact, auditable, strictly O(N) fast guard against accidental personal
+  home-directory leaks, standard encodings/URIs (RFC 3986 UTF-8 percent-encoding, JSON/JS/Python
+  string escapes including UTF-16 surrogate pairs and named `\\N{...}` escapes), and invisible
+  Unicode/ANSI tricks in repository files, symlink targets, commit messages, and CI summaries.
+  It is intentionally NOT a Turing-complete multi-language de-obfuscator for adversarial
+  Ruby/Perl/cmd/shell polyglots — those are stopped by exact-head independent review and isolated
+  execution runners. Safe CI/runner root exemptions fail closed with zero multi-language lexers.
 
-ONE kind of path is not opened and not tested: one the CALLER says is the founder's own (`his`; road/check-fast
-passes the path map's answer, class WALL-FOUNDER). Nothing here decides that from a name: a folder that only looks
-like one of his is scanned like any other.
-Standard library only; runs on Python 3.12."""
+The key and secret shapes (`KEYS`) are the landing tool's disclosure scan's (`tools/landing/scan.py`),
+which leaves the tree. A finding never prints a matched secret or personal path.
+
+ONE kind of path is not opened and not tested: one the CALLER says is the founder's own (`his`;
+`road/check-fast` passes the path map's answer, class `WALL-FOUNDER`). Nothing here decides that
+from a name: a folder that only looks like one of his is scanned like any other.
+Standard library only; runs on Python 3.12+."""
 import os
 import re
+import unicodedata
+from urllib.parse import unquote
 
-KEYS = re.compile(r"AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{30,}"
-                  r"|xox[abpr]-[A-Za-z0-9-]{10,}|sk-[A-Za-z0-9]{32,}|AIza[0-9A-Za-z_-]{35}")
+KEYS = re.compile(
+    r"AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{30,}"
+    r"|xox[abpr]-[A-Za-z0-9-]{10,}|sk-[A-Za-z0-9]{32,}|AIza[0-9A-Za-z_-]{35}"
+)
 CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+
+# Mathematically equivalent O(N) fast-path prefilters.
+_FAST_HINT = re.compile(r"[/\\~%]")
+_RAW_HINT = re.compile(r"~|users|home", re.IGNORECASE)
+
+# Stage 1: ANSI CSI/OSC/DCS/ESC sequences + C0/C1 controls + all Unicode Cf & Default-Ignorables
+# (U+17B4..U+17B5, U+180B..U+180F, U+200B..U+200F, U+202A..U+202E, U+2060..U+206F, U+FE00..U+FE0F,
+# U+FEFF, U+1BCA0..U+1BCA3, U+E0001..U+E007F, U+E0100..U+E01EF, and remaining Cf codepoints).
+_ANSI_CSI_BODY = r"[\x30-\x3f]*+[\x20-\x2f]*+[\x40-\x7e]"
+_ANSI_ESC_PAT = (
+    rf"(?:\x1b(?:\[{_ANSI_CSI_BODY}|\][^\x07\x1b\x9c\r\n]*+(?:\x07|\x1b\\|\x9c)"
+    rf"|[PX^_][^\x1b\x9c\r\n]*+(?:\x1b\\|\x9c)|[\x20-\x2f]*+[\x30-\x7e])"
+    rf"|\x9b{_ANSI_CSI_BODY}|\x9d[^\x07\x1b\x90\x98\x9b-\x9f\r\n]*+(?:\x9c|\x07|\x1b\\)"
+    rf"|[\x90\x98\x9e\x9f][^\x1b\x90\x98\x9b-\x9f\r\n]*+(?:\x9c|\x1b\\))"
+)
+_INVIS_CTRL_CLS = (
+    r"\x00-\x08\x0b\x0c\x0e-\x1a\x1c-\x1f\x7f-\x84\x86-\x9f"
+    r"\u00ad\u034f\u0600-\u0605\u061c\u06dd\u070f\u0890\u0891\u08e2"
+    r"\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u206f"
+    r"\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff9-\ufffb"
+    r"\U000110bd\U000110cd\U00013430-\U0001343f\U0001bca0-\U0001bca3\U0001d173-\U0001d17a"
+    r"\U000e0001-\U000e007f\U000e0100-\U000e01ef"
+)
+_STRIP_ANY = re.compile(rf"(?:{_ANSI_ESC_PAT}|[{_INVIS_CTRL_CLS}])")
+_STRIP_RUN = re.compile(rf"(?:{_ANSI_ESC_PAT}|[{_INVIS_CTRL_CLS}])++")
+_ANSI_BOUNDARY = re.compile(r"(?:[/\\]|~|[A-Za-z]:[/\\]|(?i:file:))")
+
+# Stage 2: RFC 3986 UTF-8 percent-encoding + unified JSON/JS/Python string escapes.
+_PCT_RE = re.compile(r"%[0-9A-Fa-f]{2}")
+_HAS_ESC_RE = re.compile(r"\\(?:[uUxN/abfnrtv0-7])")
+_ESC_RE = re.compile(
+    r"\\(?:u([dD][89abAB][0-9A-Fa-f]{2})\\u([dD][cdefCDEF][0-9A-Fa-f]{2})"
+    r"|u([0-9A-Fa-f]{4})|u\{0*+([0-9A-Fa-f]{1,6})\}|U([0-9A-Fa-f]{8})|x([0-9A-Fa-f]{2})"
+    r"|N\{([A-Za-z0-9 -]{1,80})\}|([/\\abfnrtv])|([0-3][0-7]{2}|[0-7]{1,2}))"
+)
+_ESC_SIMPLE = {
+    "/": "/", "\\": "\\", "a": "\x07", "b": "\x08",
+    "f": "\x0c", "n": "\n", "r": "\r", "t": "\t", "v": "\x0b",
+}
+
+# Stage 3: Clean O(N) home-path matcher (linear/possessive quantifiers throughout).
+_WSEP = r"[\\/]++"
+_USER = r"(?:[A-Za-z0-9][A-Za-z0-9._-]*+|\.[A-Za-z0-9][A-Za-z0-9._-]*+)"
+_APFS = r"(?i:System/+Volumes/+Data/+)"
+_VOLUMES = r"(?i:Volumes/+[^\s\"'<>|`\\/]++(?: [^\s\"'<>|`\\/]++)*+/+)"
+_WSL_MNT = r"(?i:(?:mnt|cygdrive)/+[a-z]/+)"
+_UNC_HOST = r"(?:\[[0-9A-Fa-f:.]++(?:%[A-Za-z0-9._-]++)?\]|[A-Za-z0-9._-]++)"
+_HOME_SHARE = r"(?i:users\$?|home[s\$]?)"
+_FILE_SCHEME = r"(?i:(?:[a-z0-9+.-]{1,15}-)?file:)"
+_NON_FILE_URL = (
+    r"(?i:(?!file:|[a-z0-9+.-]{1,15}-file:)[a-z][a-z0-9+.-]{0,15}+://)"
+    r"(?:[A-Za-z0-9._%+-]++(?::[A-Za-z0-9._%+-]*+)?@)?"
+    r"(?:\[[0-9A-Fa-f:.]++(?:%[A-Za-z0-9._-]++)?\]|[A-Za-z0-9._-]++)(?::\d++)?"
+    r"(?:/(?!file:|[a-z0-9+.-]{1,15}-file:)(?:(?![A-Za-z]:[\\/])[A-Za-z0-9._~%+@-])*+)*+"
+)
+_FILE_URI_BODY = (
+    rf"(?:[\\/]{{2}}(?i:wsl(?:\.localhost|\$)){_WSEP}[^\s\"'<>|`\\/]++{_WSEP}"
+    rf"(?:(?i:mnt{_WSEP}[a-z]{_WSEP})?(?i:users)|(?i:home)){_WSEP}{_USER}"
+    rf"|(?:[\\/]{{2}}[^/\s\"'<>|`\\]*+{_WSEP}|{_WSEP})"
+    rf"(?:(?:{_APFS}|{_VOLUMES}|{_WSL_MNT})?(?i:users|home){_WSEP}{_USER}"
+    rf"|(?:(?:\?{{1,2}}|\.)[\\/]++)?[A-Za-z][:|]{_WSEP}(?i:users){_WSEP}{_USER}"
+    rf"|(?:(?i:[a-z]\$){_WSEP})?{_HOME_SHARE}{_WSEP}{_USER}"
+    rf"|(?:(?:\?{{1,2}}|\.)[\\/]++(?i:UNC)[\\/]++)?{_UNC_HOST}{_WSEP}(?:(?i:[a-z]\$){_WSEP})?{_HOME_SHARE}{_WSEP}{_USER})"
+    rf"|[A-Za-z][:|]{_WSEP}(?i:users){_WSEP}{_USER})"
+)
+_TILDE_HOME = (
+    r"~(?:"
+    r"[A-Za-z][A-Za-z0-9._-]{0,31}+/(?:\.[A-Za-z0-9._-]|[A-Za-z0-9_-]++(?:\.[A-Za-z]|/[A-Za-z0-9._-])|[A-Za-z][A-Za-z0-9_-]{2,}+)"
+    rf"|/+(?:(?!\.\./)[^/\s\"'<>|`\\~]++/++)*+\.\./+(?:\.\./++)*+{_USER})"
+)
+_MACOS_RUNNER = "/".join(("", "Users", "libration-ci"))
+_GHA_MACOS_RUNNER = "/".join(("", "Users", "runner"))
+_CI_WORK_PREFIX = "/".join(("", "home", "runner", "work", ""))
+
+PATH_START = re.compile(
+    rf"(?=[/\\~A-Za-z.])(?:(?<![\w./~])(?:"
+    rf"(?P<safe>(?:{_MACOS_RUNNER}|{_GHA_MACOS_RUNNER})(?=$|[\s/\"'<>|`;)&\]}}:,])|{_CI_WORK_PREFIX})"
+    rf"|(?P<home>"
+    rf"(?:(?<=:)/{{3,}}+|(?<!:)/++)(?:{_APFS}|{_VOLUMES}|{_WSL_MNT})?(?i:users|home)/+{_USER}"
+    rf"|(?:[\\/]++(?:\?{{1,2}}|\.)[\\/]++)?[A-Za-z]:{_WSEP}(?i:users){_WSEP}{_USER}"
+    rf"|\\(?i:users){_WSEP}{_USER}"
+    rf"|(?:(?<!:)[\\/]++(?:\?{{1,2}}|\.)[\\/]++(?i:UNC)[\\/]++|(?<!:)[\\/]{{2,}}+)"
+    rf"(?:(?i:wsl(?:\.localhost|\$)){_WSEP}[^\s\"'<>|`\\/]++{_WSEP}(?:(?i:mnt{_WSEP}[a-z]{_WSEP})?(?i:users)|(?i:home))"
+    rf"|{_UNC_HOST}{_WSEP}(?:(?i:[a-z]\$){_WSEP})?{_HOME_SHARE}){_WSEP}{_USER}"
+    rf"|[\\/]++(?:(?:\?{{1,2}}|\.)[\\/]++)?(?:(?i:GLOBALROOT){_WSEP})?"
+    rf"(?:(?i:Device){_WSEP}[A-Za-z0-9._-]++{_WSEP}|(?i:Volume)\{{[0-9A-Fa-f-]++\}}{_WSEP}){_HOME_SHARE}{_WSEP}{_USER}"
+    rf"|{_TILDE_HOME})"
+    rf"|{_NON_FILE_URL})"
+    rf"|(?P<home_f>(?<![A-Za-z0-9_]){_FILE_SCHEME}{_FILE_URI_BODY})"
+    rf"|(?P<home_p>(?<![\w.~])\.\.{_WSEP}(?:{_APFS}|{_VOLUMES}|{_WSL_MNT})?(?i:users|home){_WSEP}{_USER}))"
+)
+
+# Stage 4: Strict fail-closed standalone-literal exemption rules.
+_SAFE_TAIL_RE = re.compile(r"[A-Za-z0-9._/@:-]*+")
+_SAFE_END_DELIM = frozenset(" \t\r\n\"'<>|`;)&]}:,")
+_SAFE_QUOTE_AFTER = frozenset(" \t\r\n,)]};:")
+_SAFE_QUOTE_BEFORE = frozenset(" \t\r\n([{=:,")
+_TRAVERSAL_SEG_RE = re.compile(r"(?:^|/)\.\.?(?:/|$)")
+_UNSAFE_EXEMPT_LINE_RE = re.compile(r'\.\.|\$\(|\$\{|\+|\?|\{|""|\'\'|"\'|\'"')
+_MD_BOLD_RE = re.compile(r"(?<!/)\*\*[A-Za-z][A-Za-z0-9 \u2192&-]*+\*\*(?!/)")
+_MD_CODE_SPAN_RE = re.compile(r"(?:^|(?<=[\s(]))`[A-Za-z0-9._/@: -]++`(?=$|[\s.,;:)])")
+_UNSAFE_MD_CHARS_RE = re.compile(r'["$|;&<>\\`%]')
+
+
+def _strip_variants(text):
+    """Stage 1: Return stripped variants when ANSI escapes, controls, NEL, or Unicode
+    Cf/Default-Ignorables appear; returns [] on clean text."""
+    work = text.replace("\x85", " ") if "\x85" in text else text
+    out = [work] if work is not text else []
+    if _STRIP_ANY.search(work) is None:
+        return out
+    clean_parts, offsets = [], []
+    pos = clean_len = 0
+    for m in _STRIP_RUN.finditer(work):
+        s, e = m.start(), m.end()
+        if s > pos:
+            clean_parts.append(work[pos:s])
+            clean_len += s - pos
+        offsets.append(clean_len)
+        pos = e
+    if pos < len(work):
+        clean_parts.append(work[pos:])
+    clean = "".join(clean_parts)
+    out.append(clean)
+    spaced = _STRIP_RUN.sub(" ", work)
+    if spaced != clean:
+        out.append(spaced)
+    b_parts, prev = [], 0
+    for off in offsets:
+        if prev < off < len(clean) and (clean[off - 1].isalnum() or clean[off - 1] in "_./\\~"):
+            if _ANSI_BOUNDARY.match(clean, off) is not None:
+                b_parts.extend((clean[prev:off], " "))
+                prev = off
+    if prev > 0:
+        b_parts.append(clean[prev:])
+        b_text = "".join(b_parts)
+        if b_text != clean and b_text != spaced:
+            out.append(b_text)
+    return out
+
+
+def _decode_pct(text):
+    """Stage 2a: Bounded RFC 3986 UTF-8 percent-decoding (up to 2 passes)."""
+    if "%" not in text or _PCT_RE.search(text) is None:
+        return []
+    out, cur = [], text
+    for _ in range(2):
+        dec = unquote(cur, errors="replace")
+        if dec == cur:
+            break
+        out.append(dec)
+        cur = dec
+        if "%" not in cur or _PCT_RE.search(cur) is None:
+            break
+    return out
+
+
+def _decode_esc_match(m):
+    if m.group(1) is not None:
+        hi, lo = int(m.group(1), 16), int(m.group(2), 16)
+        return chr(0x10000 + ((hi - 0xD800) << 10) + (lo - 0xDC00))
+    hx = m.group(3) or m.group(4) or m.group(5) or m.group(6)
+    if hx is not None:
+        cp = int(hx, 16)
+        return chr(cp) if cp <= 0x10FFFF and not (0xD800 <= cp <= 0xDFFF) else m.group(0)
+    if m.group(7) is not None:
+        try:
+            return unicodedata.lookup(m.group(7))
+        except KeyError:
+            return m.group(0)
+    if m.group(8) is not None:
+        return _ESC_SIMPLE[m.group(8)]
+    if m.group(9) is not None:
+        val = int(m.group(9), 8)
+        if val <= 0xFF:
+            return chr(val)
+    return m.group(0)
+
+
+def _decode_escapes(text):
+    """Stage 2b: Bounded JSON/JS/Python string-escape decoding (up to 3 passes)."""
+    if "\\" not in text or _HAS_ESC_RE.search(text) is None:
+        return []
+    out, cur = [], text
+    for _ in range(3):
+        dec = _ESC_RE.sub(_decode_esc_match, cur)
+        if dec == cur:
+            break
+        out.append(dec)
+        cur = dec
+        if "\\" not in cur or _HAS_ESC_RE.search(cur) is None:
+            break
+    return out
+
+
+def _is_safe_exempt(text, match):
+    """Stage 4: Fail-closed standalone-literal check for safe CI/runner roots."""
+    root = match.group("safe")
+    idx = match.start("safe")
+    end = _SAFE_TAIL_RE.match(text, match.end("safe")).end()
+    if end < len(text) and text[end] not in _SAFE_END_DELIM:
+        return False
+    if end < len(text) and text[end] in ('"', "'") and end + 1 < len(text) and text[end + 1] not in _SAFE_QUOTE_AFTER:
+        return False
+    if idx >= 2 and text[idx - 1] in ('"', "'") and text[idx - 2] not in _SAFE_QUOTE_BEFORE:
+        return False
+    subpath = text[match.end("safe") : end]
+    if subpath and _TRAVERSAL_SEG_RE.search(subpath) is not None:
+        return False
+    if _UNSAFE_EXEMPT_LINE_RE.search(text) is not None:
+        return False
+    no_bold = _MD_BOLD_RE.sub("", text) if "**" in text else text
+    if "*" in no_bold:
+        return False
+    if "`" in text:
+        # Command substitution is forbidden for hosted CI/runner roots; only allow plain
+        # Markdown inline-code spans wrapping the repo's documented macOS runner account.
+        if root != _MACOS_RUNNER:
+            return False
+        if not any(m.start() < idx and end < m.end() for m in _MD_CODE_SPAN_RE.finditer(text)):
+            return False
+        if _UNSAFE_MD_CHARS_RE.search(_MD_CODE_SPAN_RE.sub("", no_bold)) is not None:
+            return False
+    return True
+
+
+def _has_home_path_raw(text, allow_exempt=False):
+    if not _RAW_HINT.search(text):
+        return False
+    for match in PATH_START.finditer(text):
+        kind = match.lastgroup
+        if kind is None:
+            continue
+        if kind == "safe" and allow_exempt and _is_safe_exempt(text, match):
+            continue
+        return True
+    return False
+
+
+def _check_with_strips(text, allow_exempt=False):
+    if _has_home_path_raw(text, allow_exempt=allow_exempt):
+        return True
+    return any(_has_home_path_raw(v, allow_exempt=False) for v in _strip_variants(text))
+
+
+def has_home_path(text):
+    """Return True if `text` contains a personal home-directory path (or a non-standalone,
+    traversing, or obfuscated CI/runner path)."""
+    if not _FAST_HINT.search(text):
+        return False
+    if _check_with_strips(text, allow_exempt=True):
+        return True
+    for pct_dec in _decode_pct(text):
+        if _check_with_strips(pct_dec, allow_exempt=False):
+            return True
+    for esc_dec in _decode_escapes(text):
+        if _check_with_strips(esc_dec, allow_exempt=False):
+            return True
+        for pct_dec in _decode_pct(esc_dec):
+            if _check_with_strips(pct_dec, allow_exempt=False):
+                return True
+    return False
+
+
+def _mask_ci_workspace(text):
+    """Stage 5 helper: Mask clean standalone CI workspace prefixes in diagnostic output (`shown()`
+    only) to `[ci-workspace]/`, using `ci_workspace/` in the post-mask check text so nested repo
+    directories stay readable while spoofed literal prefixes still redact. Returns `(None, None)`
+    to fail closed."""
+    if _CI_WORK_PREFIX not in text:
+        return text, text
+    if _STRIP_ANY.search(text) is not None or "\x85" in text or "\\" in text or _PCT_RE.search(text) is not None:
+        return None, None
+    display_out, check_out = [], []
+    pos = 0
+    for match in PATH_START.finditer(text):
+        kind = match.lastgroup
+        if kind is None:
+            continue
+        if kind != "safe" or not _is_safe_exempt(text, match):
+            return None, None
+        if match.group("safe") != _CI_WORK_PREFIX:
+            continue
+        idx = match.start("safe")
+        if idx < pos:
+            continue
+        display_out.append(text[pos:idx])
+        check_out.append(text[pos:idx])
+        cur = idx
+        while text.startswith(_CI_WORK_PREFIX, cur):
+            display_out.append("[ci-workspace]/")
+            check_out.append("ci_workspace/")
+            cur += len(_CI_WORK_PREFIX)
+        pos = cur
+    if pos == 0:
+        return text, text
+    display_out.append(text[pos:])
+    check_out.append(text[pos:])
+    return "".join(display_out), "".join(check_out)
 
 
 def shown(text, also="\\|`"):
-    """An author-chosen text (a file name, a status's words) as it may be printed on one line of a job's output
-    or summary: a control or unprintable character and every character of `also` (a backslash, a pipe, a
-    backtick) become escapes, so the text can neither end its line, nor begin a line of its own with `::`, nor
-    close a table cell or a code span; an angle bracket is an escape too, so that no HTML of an author's renders in
-    a job's summary (#959, line B: `<a href=...>the founder</a>`). And it never holds `##[`: the runner reads its older command form
-    `##[name key=value;]data` ANYWHERE in a line, so the second `#` of those three characters becomes an escape."""
-    out = "".join(c if c.isprintable() and c not in also and c not in "<>" else
-                  f"\\x{ord(c):02x}" if ord(c) < 256 else f"\\u{ord(c):04x}" if ord(c) < 65536 else f"\\U{ord(c):08x}"
-                  for c in str(text))
+    """An author-chosen text (a file name, a status's words) as it may be printed on one line of a
+    job's output or summary. Personal home-directory paths are redacted; standalone CI workspace
+    roots are masked to `[ci-workspace]/`. Control/unprintable characters, every character of
+    `also`, and angle brackets become escapes, and `##[` is neutralized to `#\\x23[`."""
+    text = str(text)
+    display, check = _mask_ci_workspace(text)
+    if display is None or has_home_path(check):
+        return "[redacted home-directory path]"
+    if display.isprintable() and "<" not in display and ">" not in display and not any(ch in display for ch in also):
+        out = display
+    else:
+        out = "".join(
+            c if c.isprintable() and c not in also and c not in "<>" else
+            f"\\x{ord(c):02x}" if ord(c) < 256 else f"\\u{ord(c):04x}" if ord(c) < 65536 else f"\\U{ord(c):08x}"
+            for c in display
+        )
     return out.replace("##[", "#\\x23[")
 
 
 def scan_text(label, text):
-    """-> findings `key shape at <label>:<line>`; the span is never shown."""
-    return [f"key shape at {label}:{i}" for i, line in enumerate(text.split("\n"), 1) if KEYS.search(line)]
+    """Report each finding by class and line number without echoing the matched value."""
+    found = []
+    for i, line in enumerate(text.split("\n"), 1):
+        if KEYS.search(line):
+            found.append(f"key shape at {label}:{i}")
+        if has_home_path(line):
+            found.append(f"home-directory path at {label}:{i} (use a relative path or an environment variable)")
+    return found
 
 
 def scan_change(tree, changes, messages=(), his=lambda path: False):
-    """changes: (status, path) of the change; messages: its commit messages; his(path): the caller's word that a
-    path is the founder's own, the ONLY paths left unopened and untested. -> the findings, [] when clean."""
+    """changes: (status, path) of the change; messages: its commit messages; his(path): the caller's
+    word that a path is the founder's own, the ONLY paths left unopened and untested. -> findings."""
     found = []
     for k, (status, path) in enumerate(changes, 1):
         if his(path):
@@ -47,11 +371,29 @@ def scan_change(tree, changes, messages=(), his=lambda path: False):
         if CONTROL.search(path):
             found.append(f"control character in a path name (changed path {k} of {len(changes)})")
             continue
-        found += scan_text(f"the name of {path!r}", path)
+        file_label, name_label = path, repr(path)
+        if has_home_path(path):
+            file_label = name_label = f"changed path {k} of {len(changes)}"
+        found += scan_text(f"the name of {name_label}", path)
         full = os.path.join(tree, path)
-        if status[:1] != "D" and os.path.isfile(full) and not os.path.islink(full):
-            with open(full, encoding="utf-8", errors="replace") as fh:
-                found += scan_text(path, fh.read())
+        if status[:1] != "D":
+            if os.path.islink(full):
+                try:
+                    target = os.readlink(full)
+                except OSError:
+                    found.append(f"could not read link target (changed path {k} of {len(changes)})")
+                else:
+                    if CONTROL.search(target):
+                        found.append(f"control character in the link target of {name_label}")
+                    found += scan_text(f"the link target of {name_label}", target)
+            elif os.path.isfile(full):
+                try:
+                    with open(full, encoding="utf-8", errors="replace") as fh:
+                        contents = fh.read()
+                except OSError:
+                    found.append(f"could not read file contents (changed path {k} of {len(changes)})")
+                else:
+                    found += scan_text(file_label, contents)
     for k, message in enumerate(messages, 1):
         found += scan_text(f"commit message {k}", message)
     return found
