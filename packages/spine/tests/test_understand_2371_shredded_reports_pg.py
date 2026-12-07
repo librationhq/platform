@@ -20,6 +20,7 @@ import sys
 import threading
 import time
 import unittest
+import uuid
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -1078,6 +1079,168 @@ class ShreddedReportsUnderstandLivePg(unittest.TestCase):
                 )[0][0],
                 1,
             )
+
+    def test_concurrent_shred_and_record_step_serialize_across_noncanonical_uuid_forms(
+        self,
+    ):
+        """P0 UUID canonicalization witness under PG18 + spine_app + FORCE RLS:
+        When record_step passes hyphenless / braced / whitespace-padded / UUID
+        forms for tenant_id and card_id while shred_envelope passes another
+        valid PostgreSQL UUID spelling (e.g. braced uppercase tenant_id, PG
+        uuid.UUID card_id), both MUST take the exact same slice advisory lock,
+        block on locktype='advisory', and leave zero unshredded DEKs or
+        surviving plaintext spine.ai_prose."""
+        card_id, rep_id, report_dek = self._intake_and_dek(
+            reporter_ref=PERSON_A,
+            content_text="South stairwell handrail loose.",
+        )
+
+        step_tenant = T1.replace("-", "")
+        step_card = "  {" + card_id.replace("-", "").upper() + "}  "
+        shred_tenant = "{" + T1.upper() + "}"
+
+        conn_step = psycopg.connect(
+            make_conninfo(db_util.DSN, options="-c role=spine_app"),
+            autocommit=True,
+        )
+        self.addCleanup(conn_step.close)
+        conn_shred = psycopg.connect(
+            make_conninfo(db_util.DSN, options="-c role=spine_app"),
+            autocommit=True,
+        )
+        self.addCleanup(conn_shred.close)
+        for c in (conn_step, conn_shred):
+            with c.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+
+        with conn_shred.cursor() as cur:
+            cur.execute("SELECT pg_backend_pid()")
+            shred_pid = cur.fetchone()[0]
+
+        shred_err: list[BaseException] = []
+        shred_done = threading.Event()
+
+        def run_shred():
+            try:
+                shred_envelope(conn_shred, tenant_id=shred_tenant, dek_id=report_dek)
+            except BaseException as exc:  # noqa: BLE001
+                shred_err.append(exc)
+            finally:
+                shred_done.set()
+
+        thread_shred = threading.Thread(target=run_shred, daemon=True)
+        blocked_on_advisory = False
+        finished_while_held = False
+
+        try:
+            with conn_step.transaction():
+                # 1. Non-canonical hyphenless tenant + whitespace-padded braced card
+                self.assertFalse(
+                    _slice_already_shredded(conn_step, step_tenant, PERSON_A, step_card)
+                )
+                # 2. Mint uncommitted ai_prose DEK with uuid.UUID card form
+                ai_dek, ai_salt = ensure_envelope(
+                    conn_step,
+                    tenant_id=step_tenant,
+                    person_ref=PERSON_A,
+                    data_class="ai_prose",
+                    card_id=uuid.UUID(card_id),
+                )
+                # 3. Insert uncommitted ai_runs + plaintext spine.ai_prose
+                prose_body = {
+                    "rationale": "paraphrase under non-canonical UUID spelling"
+                }
+                body = {
+                    "campus_relevant": True,
+                    "emergency_like": False,
+                    "person_implicating": False,
+                    "confidence": 0.9,
+                    "_prose_withheld": ["rationale"],
+                    "_prose_commitment": {
+                        **content_commitment(
+                            ai_salt, json.dumps(prose_body, sort_keys=True)
+                        ),
+                        "dek_ref": ai_dek,
+                    },
+                }
+                ref_list = [report_ref(rep_id)]
+                with conn_step.cursor() as cur:
+                    cur.execute(
+                        "INSERT INTO spine.ai_runs (tenant_id, card_id, step, "
+                        "model_id, model_version, prompt_hash, input_refs, output, "
+                        "confidence, source_refs) "
+                        "VALUES (%s, %s::uuid, 'u1', 'm-fictional', 'v1', %s, %s, "
+                        "%s, 0.9, %s) RETURNING run_id",
+                        (
+                            T1,
+                            card_id,
+                            prompt_hash("prompt-uuid-canonical"),
+                            json.dumps(ref_list),
+                            json.dumps(body),
+                            json.dumps(ref_list),
+                        ),
+                    )
+                    run_id = cur.fetchone()[0]
+                    cur.execute(
+                        "INSERT INTO spine.ai_prose (run_id, tenant_id, card_id, "
+                        "person_ref, prose) VALUES (%s, %s, %s::uuid, %s, %s)",
+                        (run_id, T1, card_id, PERSON_A, json.dumps(prose_body)),
+                    )
+
+                thread_shred.start()
+
+                deadline = time.monotonic() + 5.0
+                while time.monotonic() < deadline:
+                    if shred_done.is_set():
+                        finished_while_held = True
+                        break
+                    row = self._q(
+                        "SELECT EXISTS ("
+                        "  SELECT 1 FROM pg_locks "
+                        "  WHERE pid = %s AND locktype = 'advisory' AND NOT granted"
+                        ")",
+                        shred_pid,
+                    )[0][0]
+                    if row:
+                        blocked_on_advisory = True
+                        break
+                    shred_done.wait(0.02)
+        finally:
+            if thread_shred.is_alive():
+                thread_shred.join(timeout=10.0)
+
+        self.assertFalse(thread_shred.is_alive(), "shred_envelope thread hung")
+        self.assertEqual(shred_err, [], f"shred_envelope raised: {shred_err!r}")
+        self.assertFalse(
+            finished_while_held,
+            "shred_envelope bypassed advisory lock across non-canonical UUID spellings",
+        )
+        self.assertTrue(
+            blocked_on_advisory,
+            "shred_envelope did not block on identical slice advisory lock "
+            "when tenant_id/card_id used different valid PostgreSQL UUID spellings",
+        )
+
+        dek_rows = self._q(
+            "SELECT data_class, shredded_at IS NOT NULL, wrapped_dek "
+            "FROM spine.dek_registry "
+            "WHERE tenant_id = %s AND card_id = %s::uuid "
+            "ORDER BY data_class",
+            T1,
+            card_id,
+        )
+        self.assertEqual(
+            [(cls, is_shred, bytes(w)) for cls, is_shred, w in dek_rows],
+            [("ai_prose", True, b""), ("report_content", True, b"")],
+        )
+        surviving_prose = self._q(
+            "SELECT count(*) FROM spine.ai_prose "
+            "WHERE tenant_id = %s AND card_id = %s::uuid "
+            "AND prose <> '{}'::jsonb",
+            T1,
+            card_id,
+        )[0][0]
+        self.assertEqual(surviving_prose, 0)
 
 
 if __name__ == "__main__":

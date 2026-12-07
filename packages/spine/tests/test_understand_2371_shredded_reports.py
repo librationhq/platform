@@ -1492,6 +1492,70 @@ class RunsPostErasureDekContract(unittest.TestCase):
         )
         self.assertNotEqual(conn_anon.advisory_locks[0], shred_lock_key)
 
+    def test_lock_slice_canonicalizes_all_pg_uuid_spellings(self):
+        """P0 UUID canonicalization contract: _lock_slice must compute the EXACT
+        same advisory lock key whether tenant_id / card_id arrive as canonical
+        hyphenated, uppercase, hyphenless, braced, whitespace-padded, or
+        uuid.UUID objects — matching PostgreSQL uuid and assert_session_tenant."""
+        card_uuid = uuid.uuid4()
+        card_str = str(card_uuid)
+        tenant_uuid = uuid.UUID(TENANT_A)
+
+        def lock_key_for(t_val, c_val):
+            keys: list[str] = []
+
+            class _CapCur:
+                def execute(self, sql, params=()):
+                    self.sql = sql
+                    keys.append(params[0])
+
+            E._lock_slice(
+                _CapCur(),
+                tenant_id=t_val,
+                person_ref=PERSON_A,
+                card_id=c_val,
+            )
+            return keys[0]
+
+        canonical_key = lock_key_for(TENANT_A, card_str)
+
+        tenant_variants = [
+            TENANT_A,
+            TENANT_A.upper(),
+            TENANT_A.replace("-", ""),
+            TENANT_A.replace("-", "").upper(),
+            "{" + TENANT_A + "}",
+            "  " + TENANT_A + "\t\n ",
+            "  {" + TENANT_A.replace("-", "").upper() + "}  ",
+            tenant_uuid,
+        ]
+        card_variants = [
+            card_str,
+            card_str.upper(),
+            card_str.replace("-", ""),
+            card_str.replace("-", "").upper(),
+            "{" + card_str + "}",
+            "  " + card_str + "\t\n ",
+            "  {" + card_str.replace("-", "").upper() + "}  ",
+            card_uuid,
+        ]
+
+        for t_var in tenant_variants:
+            for c_var in card_variants:
+                with self.subTest(tenant=t_var, card=c_var):
+                    self.assertEqual(
+                        lock_key_for(t_var, c_var),
+                        canonical_key,
+                        f"_lock_slice split advisory key for tenant={t_var!r}, card={c_var!r}",
+                    )
+
+        # None card_id (card-less slice) must remain distinct and canonicalize tenant_id.
+        cardless_key = lock_key_for(TENANT_A, None)
+        self.assertNotEqual(cardless_key, canonical_key)
+        for t_var in tenant_variants:
+            with self.subTest(tenant=t_var, card=None):
+                self.assertEqual(lock_key_for(t_var, None), cardless_key)
+
 
 class StaleClockShredExclusionContract(unittest.TestCase):
     """P1 stale-clock loop contract: escalation.sweep_stale excludes all-shredded

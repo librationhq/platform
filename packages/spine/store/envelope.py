@@ -12,8 +12,17 @@
 import hashlib
 import json
 import secrets
+import uuid
 
 from packages.spine.tenancy import assert_session_tenant
+
+
+def _canonical_uuid(value) -> str:
+    raw = str(value).strip()
+    try:
+        return str(uuid.UUID(raw))
+    except (ValueError, AttributeError, TypeError):
+        return raw.lower()
 
 
 def _lock_slice(cur, *, tenant_id: str, person_ref: str | None,
@@ -31,8 +40,9 @@ def _lock_slice(cur, *, tenant_id: str, person_ref: str | None,
     slice (and vice versa).
     """
     key = json.dumps(
-        ["spine.dek_slice", str(tenant_id).lower(), person_ref or "anonymous",
-         None if card_id is None else str(card_id).lower()],
+        ["spine.dek_slice", _canonical_uuid(tenant_id),
+         person_ref or "anonymous",
+         None if card_id is None else _canonical_uuid(card_id)],
         separators=(",", ":"))
     cur.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (key,))
 
