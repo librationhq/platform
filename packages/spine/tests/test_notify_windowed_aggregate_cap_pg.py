@@ -22,6 +22,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
 
+from packages.spine import worker as worker_mod  # noqa: E402
 from packages.spine.notify.aggregate_cap import (  # noqa: E402
     AggregateCapDecision,
     AggregateCapExceeded,
@@ -2656,6 +2657,161 @@ class WindowedAggregateCapPGTest(unittest.TestCase):
         finally:
             with self.conn.cursor() as cur:
                 cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+
+    def test_f_r3_1_concurrent_same_notice_thaw_refuses_lease_hijack(self):
+        # F-R3-1 (P0): A second worker calling verify_hold_epoch on the SAME
+        # notice while Worker A holds a live thaw lease MUST fail closed with
+        # transient EpochStale (NOT AggregateCapExceeded, NO sticky hold) and
+        # MUST leave Worker A's thaw_lease_id intact; takeover succeeds once
+        # the lease expires.
+        tid = self._fresh_tenant("pg-fr3-1-hijack")
+        now_db = self._fresh_clock()
+        old_ts = now_db - timedelta(hours=30)
+        members = [f"fr31-{i:03d}" for i in range(100)]
+        _, n1, o1 = self._create_notice(
+            tenant_id=tid, tag="fr31-n1", members=members,
+            with_contacts=True, urgent=False)
+        self._dispatch_fence(
+            tenant_id=tid, outbox_id=o1, claimant="w-fr31-n1", clock=old_ts)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tid,))
+            cur.execute(
+                "UPDATE spine.notices SET state = 'notice_active', "
+                "expiry = %s + interval '7 days' "
+                "WHERE tenant_id = %s AND notice_id = %s",
+                (now_db, tid, n1),
+            )
+            for idx, mref in enumerate(members):
+                cur.execute(
+                    "INSERT INTO spine.delivery_projections "
+                    "(tenant_id, notice_id, recipient_ref, channel, endpoint, "
+                    "state, deferred_until, created_at, updated_at) VALUES "
+                    "(%s, %s, %s, 'sms', %s, 'queued', %s, %s, %s)",
+                    (tid, n1, mref, "+1201" + f"55501{idx % 100:02d}",
+                     old_ts + timedelta(hours=1), old_ts, old_ts),
+                )
+        try:
+            lease_a = verify_hold_epoch(
+                self.conn, tenant_id=tid, notice_id=n1, window_clock=now_db)
+            self.assertIsNotNone(lease_a)
+
+            # Worker B arrives 5s later on the SAME notice -> transient EpochStale!
+            with self.assertRaises(EpochStale) as caught:
+                verify_hold_epoch(
+                    self.conn, tenant_id=tid, notice_id=n1,
+                    window_clock=now_db + timedelta(seconds=5))
+            self.assertNotIsInstance(caught.exception, AggregateCapExceeded)
+
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT payload_ref FROM spine.outbox "
+                            "WHERE outbox_id = %s", (o1,))
+                pref = cur.fetchone()[0]
+            self.assertEqual(pref.get("thaw_lease_id"), lease_a)
+            self.assertNotIn("aggregate_cap_hold", pref)
+
+            # Once Worker A's lease expires (> THAW_LEASE_SECONDS), takeover succeeds.
+            lease_b = verify_hold_epoch(
+                self.conn, tenant_id=tid, notice_id=n1,
+                window_clock=now_db + timedelta(seconds=THAW_LEASE_SECONDS + 5))
+            self.assertIsNotNone(lease_b)
+            self.assertNotEqual(lease_b, lease_a)
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+
+    def test_f_r3_2_worker_resume_stranded_leaks_zero_lease_and_resumes_without_self_refusal(self):
+        # F-R3-2 (P0): worker._resume_stranded pre-check passes stamp_thaw=False:
+        # (a) with email_adapter=None on 100 email rows -> leaks ZERO thaw_at /
+        #     thaw_lease_id so an urgent 60-person notice succeeds immediately;
+        # (b) with a live SMS adapter -> resumes cleanly without self-refusing
+        #     on F-R3-1 and clears its thaw lease on exit.
+        tid_a = self._fresh_tenant("pg-fr3-2-unrout")
+        now_db = self._base_clock
+        old_ts = now_db - timedelta(hours=30)
+        m_email = [f"fr32e-{i:03d}" for i in range(100)]
+        _, n_em, o_em = self._create_notice(
+            tenant_id=tid_a, tag="fr32-em", members=m_email, urgent=False)
+        self._dispatch_fence(
+            tenant_id=tid_a, outbox_id=o_em, claimant="w-fr32-em", clock=old_ts)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tid_a,))
+            cur.execute(
+                "UPDATE spine.notices SET state = 'dispatching', "
+                "expiry = clock_timestamp() + interval '7 days' "
+                "WHERE tenant_id = %s AND notice_id = %s",
+                (tid_a, n_em),
+            )
+            for idx, mref in enumerate(m_email):
+                cur.execute(
+                    "INSERT INTO spine.delivery_projections "
+                    "(tenant_id, notice_id, recipient_ref, channel, endpoint, "
+                    "state, deferred_until, created_at, updated_at) VALUES "
+                    "(%s, %s, %s, 'email', %s, 'queued', %s, %s, %s)",
+                    (tid_a, n_em, mref, f"fr32e-{idx:03d}@example.edu",
+                     old_ts + timedelta(hours=1), old_ts, old_ts),
+                )
+        try:
+            worker_mod._resume_stranded(
+                self.conn, tenant_id=tid_a, adapter=FakeSmsAdapter(),
+                email_adapter=None, send_clock=now_db)
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT payload_ref FROM spine.outbox "
+                            "WHERE outbox_id = %s", (o_em,))
+                pref = cur.fetchone()[0]
+            self.assertNotIn("thaw_at", pref)
+            self.assertNotIn("thaw_lease_id", pref)
+
+            # Part B: live SMS adapter resumes stranded dispatching notice cleanly
+            tid_b = self._fresh_tenant("pg-fr3-2-sms")
+            m_sms = [f"fr32s-{i:03d}" for i in range(10)]
+            _, n_sm, o_sm = self._create_notice(
+                tenant_id=tid_b, tag="fr32-sm", members=m_sms,
+                with_contacts=True, urgent=True)
+            self._dispatch_fence(
+                tenant_id=tid_b, outbox_id=o_sm, claimant="w-fr32-sm",
+                clock=old_ts)
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tid_b,))
+                cur.execute(
+                    "UPDATE spine.notices SET state = 'dispatching', "
+                    "expiry = clock_timestamp() + interval '7 days' "
+                    "WHERE tenant_id = %s AND notice_id = %s",
+                    (tid_b, n_sm),
+                )
+                for idx, mref in enumerate(m_sms):
+                    cur.execute(
+                        "INSERT INTO spine.delivery_projections "
+                        "(tenant_id, notice_id, recipient_ref, channel, endpoint, "
+                        "state, deferred_until, created_at, updated_at) VALUES "
+                        "(%s, %s, %s, 'sms', %s, 'queued', %s, %s, %s)",
+                        (tid_b, n_sm, mref, "+1201" + f"55501{idx % 100:02d}",
+                         old_ts + timedelta(hours=1), old_ts, old_ts),
+                    )
+            sms_adp = FakeSmsAdapter()
+            res = worker_mod._resume_stranded(
+                self.conn, tenant_id=tid_b, adapter=sms_adp,
+                send_clock=now_db)
+            self.assertEqual(res.get("resumed"), 1)
+            self.assertEqual(len(sms_adp.sent), 10)
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT payload_ref FROM spine.outbox "
+                            "WHERE outbox_id = %s", (o_sm,))
+                pref_b = cur.fetchone()[0]
+            self.assertNotIn("thaw_at", pref_b)
+            self.assertNotIn("thaw_lease_id", pref_b)
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+
+    def test_f_r3_3_clear_notice_thaw_is_noop_on_closed_connection(self):
+        # F-R3-3 (P1): clear_notice_thaw on a closed PG connection returns
+        # silently without raising ValueError so OperationalError propagates.
+        c_dead = psycopg.connect(db_util.DSN, autocommit=True)
+        c_dead.close()
+        clear_notice_thaw(
+            c_dead, tenant_id=T1,
+            notice_id="550e8400-e29b-41d4-a716-4466554400e3",
+            lease_id="lease-on-closed-conn")
 
 
 if __name__ == "__main__":

@@ -128,6 +128,7 @@ import json
 import logging
 import os
 import secrets
+import sys
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -1264,6 +1265,26 @@ def _has_drivable_due_rows(conn, *, tenant_id: str, notice_id: str,
         return bool(cur.fetchone()[0])
 
 
+def _release_thaw_lease(conn, *, tenant_id: str, notice_id: str,
+                        lease_id: str | None) -> None:
+    """Clear this worker's thaw lease in `finally:` without ever masking an
+    active unwinding exception (such as `psycopg.OperationalError` for the
+    worker's reconnect contract)."""
+    if lease_id is None:
+        return
+    if sys.exc_info()[0] is not None:
+        try:
+            clear_notice_thaw(conn, tenant_id=tenant_id,
+                              notice_id=notice_id, lease_id=lease_id)
+        except Exception as exc:  # noqa: BLE001 — never mask active unwind
+            _LOG.warning(
+                "thaw lease cleanup skipped during unwind for notice %s: %s",
+                notice_id, exc)
+    else:
+        clear_notice_thaw(conn, tenant_id=tenant_id,
+                          notice_id=notice_id, lease_id=lease_id)
+
+
 def _drive_queued(conn, *, tenant_id, card_id, notice_id,
                   adapters, send_clock: datetime | None = None,
                   budget=None, thaw_lease_id: str | None = None) -> dict:
@@ -1638,9 +1659,8 @@ def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
                                send_clock=send_clock, budget=budget,
                                thaw_lease_id=thaw_lease_id)
     finally:
-        if thaw_lease_id is not None:
-            clear_notice_thaw(conn, tenant_id=tenant_id,
-                              notice_id=notice_id, lease_id=thaw_lease_id)
+        _release_thaw_lease(conn, tenant_id=tenant_id,
+                            notice_id=notice_id, lease_id=thaw_lease_id)
     _activate(conn, tenant_id=tenant_id, notice_id=notice_id)
     # **NO FALSE ZEROS (the door's P3).** ~~A resumer never re-computes
     # suppression — the dispatch transaction already recorded it per
@@ -1804,10 +1824,9 @@ def release_deferred(conn, *, tenant_id: str, adapter,
                              "epoch_refused": str(exc)})
             continue
         finally:
-            if thaw_lease_id is not None:
-                clear_notice_thaw(conn, tenant_id=tenant_id,
-                                  notice_id=str(notice_id),
-                                  lease_id=thaw_lease_id)
+            _release_thaw_lease(conn, tenant_id=tenant_id,
+                                notice_id=str(notice_id),
+                                lease_id=thaw_lease_id)
         # Same no-false-zeros rule as `resume_send`: ~~suppression was
         # recorded per person in the dispatch transaction and is NOT
         # re-derived here~~ — AMENDED 2026-09-02 (D-24 / F-22): CONSENT

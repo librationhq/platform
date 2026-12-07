@@ -1308,18 +1308,22 @@ def stamp_notice_thaw(
     notice_id: str,
     thawed_at: datetime,
     lease_id: str | None = None,
+    window_seconds: int = DEFAULT_AGGREGATE_CAP_WINDOW_SECONDS,
 ) -> str | None:
-    """Record a fresh token-owned thaw reservation (`thaw_at` + `thaw_lease_id`)
-    on an executed/acknowledged notice's outbox row when it holds queued
-    deliveries about to be driven.
+    """Record a fresh exclusive token-owned thaw reservation (`thaw_at` +
+    `thaw_lease_id`) on an executed/acknowledged notice's outbox row when it
+    holds queued deliveries about to be driven.
 
     Called inside `verify_hold_epoch`'s (or `renew_notice_thaw_cur`'s)
     per-tenant advisory-lock transaction so concurrent thaw/send workers
     serialize and immediately see the thawing notice in the rolling window
     before a single provider call leaves the wire:
       * If zero `queued` deliveries exist, writes nothing and returns None.
-      * Always writes a fresh live `thaw_at` + `thaw_lease_id` (no lockout on
-        retry beats after budget exhaustion, unroutable skips, or crashes).
+      * Refuses with transient `EpochStale` if another worker already holds a
+        live unexpired `thaw_lease_id` on the same notice (never hijacks or
+        lets a second worker's `clear_notice_thaw` wipe an active drive).
+      * Always writes a fresh live `thaw_at` + `thaw_lease_id` once any prior
+        lease has expired or been cleared (no lockout on retry beats).
       * If a queued notice was minted without an outbox row, anchors a durable
         `executed` rail row carrying `dispatched_at`, `thaw_at`, and
         `thaw_lease_id` inside the lock so concurrent thaws still serialize.
@@ -1343,6 +1347,9 @@ def stamp_notice_thaw(
         return None
     _queued_cnt, min_crt = prow
     lease_token = lease_id or str(uuid.uuid4())
+    thaw_lease_seconds = min(window_seconds, THAW_LEASE_SECONDS)
+    thaw_cutoff_utc = thawed_utc - timedelta(seconds=thaw_lease_seconds)
+    thaw_ts = _safe_jsonb_timestamptz("o.payload_ref->>'thaw_at'")
 
     cur.execute(
         f"UPDATE spine.outbox o "
@@ -1353,6 +1360,12 @@ def stamp_notice_thaw(
         f"  AND o.side_effect_type = 'notice.dispatch' "
         f"  AND {_OUTBOX_NOTICE_UUID} = %(n)s::uuid "
         f"  AND o.state IN ('executed', 'acknowledged') "
+        f"  AND NOT ("
+        f"      {thaw_ts} IS NOT NULL "
+        f"      AND {thaw_ts} > %(thaw_cutoff)s "
+        f"      AND COALESCE(o.payload_ref->>'thaw_lease_id', '') <> '' "
+        f"      AND o.payload_ref->>'thaw_lease_id' <> %(lease_id)s"
+        f"  ) "
         f"  AND EXISTS ("
         f"      SELECT 1 FROM spine.delivery_projections d "
         f"      WHERE d.tenant_id = o.tenant_id "
@@ -1363,6 +1376,7 @@ def stamp_notice_thaw(
             "t": tenant_id,
             "n": notice_id,
             "thaw_at": thawed_utc.isoformat(),
+            "thaw_cutoff": thaw_cutoff_utc,
             "lease_id": lease_token,
         },
     )
@@ -1370,7 +1384,7 @@ def stamp_notice_thaw(
         return lease_token
 
     cur.execute(
-        f"SELECT o.state "
+        f"SELECT o.state, o.payload_ref->>'thaw_lease_id' "
         f"FROM spine.outbox o "
         f"WHERE o.tenant_id = %(t)s "
         f"  AND o.side_effect_type = 'notice.dispatch' "
@@ -1381,10 +1395,16 @@ def stamp_notice_thaw(
     orow = cur.fetchone()
     if orow is not None:
         o_state = orow[0]
+        holder_lease = orow[1] if len(orow) > 1 else None
         if o_state not in ("executed", "acknowledged"):
             raise EpochStale(
                 f"notice {notice_id!r} cannot thaw: its dispatch outbox row "
                 f"is {o_state!r}, not 'executed' or 'acknowledged'"
+            )
+        if holder_lease and holder_lease != lease_token:
+            raise EpochStale(
+                f"notice {notice_id!r} cannot thaw: another worker holds an "
+                "active thaw lease"
             )
         raise EpochStale(
             f"notice {notice_id!r} could not record a durable thaw reservation"
@@ -1534,5 +1554,6 @@ def renew_notice_thaw_cur(
         notice_id=notice_id,
         thawed_at=effective_now,
         lease_id=lease_id,
+        window_seconds=window_seconds,
     )
     return None

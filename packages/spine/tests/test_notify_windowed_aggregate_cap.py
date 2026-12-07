@@ -1780,8 +1780,9 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
         # send.py wiring: _drive_queued renews thaw lease, release_deferred &
         # resume_send clear thaw lease in finally.
         self.assertIn("renew_notice_thaw", inspect.getsource(send_mod._drive_queued))
-        self.assertIn("clear_notice_thaw", inspect.getsource(send_mod.release_deferred))
-        self.assertIn("clear_notice_thaw", inspect.getsource(send_mod.resume_send))
+        self.assertIn("_release_thaw_lease", inspect.getsource(send_mod.release_deferred))
+        self.assertIn("_release_thaw_lease", inspect.getsource(send_mod.resume_send))
+        self.assertIn("clear_notice_thaw", inspect.getsource(send_mod._release_thaw_lease))
 
     def test_r2_d3_zero_new_people_correction_and_empty_thaw_allowed_under_lowered_cap(self):
         # R2-D3 (P1): Counting law — 0 new people (candidate_set <= prior_set,
@@ -1948,6 +1949,146 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
         self.assertEqual(len(src2), 1)
         self.assertIn("d.state <> 'queued'", src2[0])
         self.assertIn("aggregate_cap_hold", src2[0])
+
+    def test_f_r3_1_stamp_notice_thaw_rejects_live_lease_hijack_with_transient_epoch_stale(self):
+        # F-R3-1 (P0): Concurrent same-notice stamp_notice_thaw MUST NOT hijack
+        # another worker's live unexpired thaw_lease_id; it must fail closed
+        # with transient EpochStale (NOT AggregateCapExceeded).
+        nid = "550e8400-e29b-41d4-a716-4466554400e1"
+        executed: list[tuple[str, object]] = []
+
+        class LiveLeaseHeldCursor:
+            def __init__(self):
+                self.step = 0
+                self.rowcount = 0
+
+            def execute(self, sql, params=None):
+                executed.append((sql, params))
+                self.step += 1
+                self.rowcount = 0 if sql.lstrip().upper().startswith("UPDATE") else 1
+
+            def fetchone(self):
+                if self.step == 1:
+                    return (T_CAMPUS_A,)
+                if self.step == 2:
+                    return (80, NOW - timedelta(hours=10))
+                # Executed outbox row already held by another live worker lease
+                return ("executed", "worker-a-live-lease")
+
+        with self.assertRaises(EpochStale) as caught:
+            stamp_notice_thaw(
+                LiveLeaseHeldCursor(),
+                tenant_id=T_CAMPUS_A,
+                notice_id=nid,
+                thawed_at=NOW,
+                window_seconds=3600,
+            )
+        self.assertNotIsInstance(caught.exception, AggregateCapExceeded)
+        self.assertIn("active thaw lease", str(caught.exception).lower())
+
+        updates = [(s, p) for s, p in executed if s.lstrip().upper().startswith("UPDATE")]
+        self.assertEqual(len(updates), 1)
+        usql, uparams = updates[0]
+        self.assertIn("thaw_cutoff", usql)
+        self.assertIn("thaw_lease_id", usql)
+        self.assertEqual(uparams["thaw_cutoff"], NOW - timedelta(seconds=120))
+
+    def test_f_r3_2_worker_resume_stranded_precheck_passes_stamp_thaw_false(self):
+        # F-R3-2 (P0): worker._resume_stranded's pre-check at worker.py:1088
+        # MUST pass stamp_thaw=False so it never leaks a discarded thaw_at /
+        # thaw_lease_id (regressing F3/R2-D4a) or self-refuses resume_send.
+        import inspect
+        from packages.spine import worker as worker_mod
+
+        src = inspect.getsource(worker_mod._resume_stranded)
+        self.assertIn("verify_hold_epoch", src)
+        self.assertIn("stamp_thaw=False", src)
+
+    def test_f_r3_3_clear_notice_thaw_and_finally_never_mask_operational_error(self):
+        # F-R3-3 (P1): clear_notice_thaw must return cleanly on closed /
+        # TransactionStatus.UNKNOWN connections, and send.py's finally blocks
+        # must NEVER mask an active psycopg.OperationalError with ValueError.
+        from unittest import mock
+        import psycopg
+        from packages.spine.notify import send as send_mod
+
+        nid = "550e8400-e29b-41d4-a716-4466554400e3"
+
+        class DeadConn:
+            def __init__(self, *, closed: bool, status):
+                self.closed = closed
+                self.autocommit = True
+                self.info = mock.Mock(transaction_status=status)
+
+        # (a) clear_notice_thaw returns cleanly without raising on closed or UNKNOWN
+        dispatch_mod.clear_notice_thaw(
+            DeadConn(closed=True, status=psycopg.pq.TransactionStatus.IDLE),
+            tenant_id=T_CAMPUS_A, notice_id=nid, lease_id="lease-dead-1")
+        dispatch_mod.clear_notice_thaw(
+            DeadConn(closed=False, status=psycopg.pq.TransactionStatus.UNKNOWN),
+            tenant_id=T_CAMPUS_A, notice_id=nid, lease_id="lease-dead-2")
+
+        # (b) resume_send & release_deferred preserve OperationalError even when
+        # clear_notice_thaw fails on a dead/broken connection during unwind!
+        class BrokenAdapter:
+            wire = "fake"
+
+        class FakeConn:
+            closed = False
+            autocommit = True
+            info = mock.Mock(transaction_status=psycopg.pq.TransactionStatus.IDLE)
+
+            def __init__(self, rows):
+                self._rows = rows
+
+            def cursor(self):
+                rows = self._rows
+
+                class _Cur:
+                    def __enter__(self_c):
+                        return self_c
+
+                    def __exit__(self_c, *a):
+                        return False
+
+                    def execute(self_c, sql, params=None):
+                        self_c._sql = sql
+
+                    def fetchone(self_c):
+                        if "current_tenant" in self_c._sql or "current_setting" in self_c._sql:
+                            return (T_CAMPUS_A,)
+                        return rows[0]
+
+                    def fetchall(self_c):
+                        return rows
+
+                return _Cur()
+
+        card_id = "550e8400-e29b-41d4-a716-4466554400c9"
+        with (
+            mock.patch.object(send_mod, "_enclosure"),
+            mock.patch.object(send_mod, "_has_drivable_due_rows", return_value=True),
+            mock.patch.object(send_mod, "verify_hold_epoch", return_value="lease-op-1"),
+            mock.patch.object(send_mod, "check_sendable"),
+            mock.patch.object(
+                send_mod, "_drive_queued",
+                side_effect=psycopg.OperationalError("connection lost mid-drive"),
+            ),
+            mock.patch.object(
+                send_mod, "clear_notice_thaw",
+                side_effect=ValueError("connection must be IDLE"),
+            ),
+        ):
+            with self.assertRaises(psycopg.OperationalError):
+                send_mod.resume_send(
+                    FakeConn([("dispatching", card_id)]),
+                    tenant_id=T_CAMPUS_A, notice_id=nid,
+                    adapter=BrokenAdapter(), send_clock=NOW)
+            with self.assertRaises(psycopg.OperationalError):
+                send_mod.release_deferred(
+                    FakeConn([(nid, card_id, NOW)]),
+                    tenant_id=T_CAMPUS_A,
+                    adapter=BrokenAdapter(), send_clock=NOW)
 
 
 if __name__ == "__main__":

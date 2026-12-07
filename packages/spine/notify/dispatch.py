@@ -805,6 +805,7 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
                 tenant_id=tenant_id,
                 notice_id=notice_id,
                 thawed_at=effective_now,
+                window_seconds=window_seconds,
             )
     if cap_refusal is not None:
         raise cap_refusal
@@ -837,8 +838,17 @@ def renew_notice_thaw(conn, *, tenant_id: str, notice_id: str, lease_id: str,
 
 def clear_notice_thaw(conn, *, tenant_id: str, notice_id: str,
                       lease_id: str | None) -> None:
-    """Release this worker's thaw lease token on drive exit (#655)."""
+    """Release this worker's thaw lease token on drive exit (#655).
+
+    Returns silently when the connection is already closed or in
+    `TransactionStatus.UNKNOWN` (the bounded `THAW_LEASE_SECONDS` lease
+    expires automatically) so cleanup never masks an `OperationalError`.
+    """
     if not lease_id:
+        return
+    if (getattr(conn, "closed", False)
+            or getattr(getattr(conn, "info", None), "transaction_status", None)
+            == psycopg.pq.TransactionStatus.UNKNOWN):
         return
     _assert_connection_contract(conn)
     try:
