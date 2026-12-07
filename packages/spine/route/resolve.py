@@ -32,6 +32,7 @@ finding, and the design named it as this slice's most likely defect.
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
@@ -203,8 +204,8 @@ def resolve(cur, *, tenant_id: str, issue_class: str,
             release_id=release_id, unknown_entities=tuple(unknown))
 
     backups = _chain(cur, release_id, owner, "backup_to", walkable, path)
-    policy = _one_hop(cur, release_id, owner, "governed_by", walkable, path)
-    ack, sla = _clocks(cur, release_id, policy, urgency)
+    policies = _one_hop(cur, release_id, owner, "governed_by", walkable, path)
+    ack, sla = _tightest_clocks(cur, release_id, policies, urgency)
     return Assignment(
         owner_ref=owner, backups=tuple(backups), accepted_sla=sla,
         ack_deadline=now + ack, release_id=release_id,
@@ -362,17 +363,19 @@ def _chain(cur, release_id, start, edge_type, walkable, path):
 
 
 def _one_hop(cur, release_id, start, edge_type, walkable, path):
+    """Return every outgoing `edge_type` destination one hop from `start` in
+    deterministic `dst_node` order, recording each traversed edge on `path`.
+    Empty tuple when `edge_type` is not walkable or no edge exists."""
     if edge_type not in walkable:
-        return None
+        return ()
     cur.execute(
         "SELECT dst_node FROM graph.edges WHERE release_id = %s "
-        "AND src_node = %s AND edge_type = %s ORDER BY dst_node LIMIT 1",
+        "AND src_node = %s AND edge_type = %s ORDER BY dst_node",
         (release_id, start, edge_type))
-    row = cur.fetchone()
-    if row is None:
-        return None
-    path.append((start, edge_type, row[0]))
-    return row[0]
+    dsts = tuple(row[0] for row in cur.fetchall())
+    for dst in dsts:
+        path.append((start, edge_type, dst))
+    return dsts
 
 
 #: The floor a seat with no governing policy falls back to. Named, not
@@ -390,6 +393,35 @@ _UNGOVERNED_ACK = timedelta(minutes=5)
 _UNGOVERNED_SLA = timedelta(minutes=30)
 
 
+def _positive_minutes(value) -> int | float | None:
+    """A positive finite number of minutes, rejecting booleans, strings,
+    zero, negatives, NaN/Inf, and anything else unreadable."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if not math.isfinite(value) or value <= 0:
+        return None
+    return value
+
+
+def _tightest_clocks(cur, release_id, policies, urgency):
+    """Compute the tightest (minimum) positive `(ack, sla)` across every
+    governing policy edge on the seat. When multiple `governed_by` policies
+    apply, each clock axis takes its minimum across all of them so a looser
+    policy can never hide a tighter safety clock regardless of `dst_node`
+    order."""
+    if policies is None:
+        policy_list: tuple[str, ...] = ()
+    elif isinstance(policies, str):
+        policy_list = (policies,)
+    else:
+        policy_list = tuple(policies)
+    if not policy_list:
+        return _clocks(cur, release_id, None, urgency)
+    pairs = [_clocks(cur, release_id, policy, urgency)
+             for policy in policy_list]
+    return min(ack for ack, _ in pairs), min(sla for _, sla in pairs)
+
+
 def _clocks(cur, release_id, policy, urgency):
     # `calendar_window` was a parameter here and never read — **my own
     # law ("an accepted-and-ignored parameter is a lie in a signature"),
@@ -401,12 +433,19 @@ def _clocks(cur, release_id, policy, urgency):
     cur.execute("SELECT attrs FROM graph.nodes WHERE release_id = %s "
                 "AND node_id = %s", (release_id, policy))
     row = cur.fetchone()
-    attrs = row[0] if row else {}
-    ack = (attrs.get("ack_minutes") or {}).get(urgency)
-    sla = (attrs.get("sla_minutes") or {}).get(urgency)
+    attrs = row[0] if row and isinstance(row[0], dict) else {}
+    ack_map = attrs.get("ack_minutes")
+    sla_map = attrs.get("sla_minutes")
+    ack = _positive_minutes(
+        ack_map.get(urgency) if isinstance(ack_map, dict) else None)
+    sla = _positive_minutes(
+        sla_map.get(urgency) if isinstance(sla_map, dict) else None)
     if ack is None or sla is None:
         # An urgency the policy does not name is not a reason to invent a
         # generous clock. FAIL TOWARD THE SAFE DIRECTION and say which
         # way: the tightest.
         return _UNGOVERNED_ACK, _UNGOVERNED_SLA
-    return timedelta(minutes=ack), timedelta(minutes=sla)
+    try:
+        return timedelta(minutes=ack), timedelta(minutes=sla)
+    except OverflowError:
+        return _UNGOVERNED_ACK, _UNGOVERNED_SLA
