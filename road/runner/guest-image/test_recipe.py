@@ -282,9 +282,11 @@ class ImageRecipeTests(unittest.TestCase):
 
     def test_ci_lock_must_keep_the_candidate_direct_versions_and_hashes(self):
         direct = b"psycopg[binary]==3.3.4\nhttpx==0.28.1\n"
-        pins = (b"--require-hashes\n--only-binary=:all:\npsycopg==3.3.4 --hash=sha256:" + b"1" * 64 +
+        pins = (b"--require-hashes\n--only-binary=:all:\npsycopg[binary]==3.3.4 --hash=sha256:" + b"1" * 64 +
                 b"\nhttpx==0.28.1 --hash=sha256:" + b"2" * 64)
         recipe.verify_ci_lock(direct, pins)
+        with self.assertRaisesRegex(ValueError, "candidate versions"):
+            recipe.verify_ci_lock(direct, pins.replace(b"psycopg[binary]==3.3.4", b"psycopg==3.3.4"))
         with self.assertRaisesRegex(ValueError, "candidate versions"):
             recipe.verify_ci_lock(direct, pins.replace(b"httpx==0.28.1", b"httpx==0.28.0"))
         with self.assertRaisesRegex(ValueError, "wheel hashes"):
@@ -1082,6 +1084,59 @@ class ImageRecipeTests(unittest.TestCase):
             self.assertEqual((rs_ext / "usr/local/bin/sparse").stat().st_size, 1024)
             with self.assertRaises(ValueError):
                 recipe.verify_payload(rs_arc, "prefix")
+
+        # Valid GNU K-then-L symlink with '/' at raw byte 100 is accepted by verify_payload.
+        kl_dir = "usr/local/" + "a" * 89
+        kl_target = kl_dir + "/target"
+        kl_link = kl_dir + "/mylink"
+        kl_link_tgt = "./" * 52 + "target"
+        self.assertTrue(kl_link.encode("ascii")[:100].endswith(b"/"))
+        kl_buf = io.BytesIO()
+        for kind, payload in ((tarfile.GNUTYPE_LONGNAME, (kl_target + "\x00").encode("ascii")),):
+            h = tarfile.TarInfo("././@LongLink")
+            h.type, h.size = kind, len(payload)
+            kl_buf.write(h.tobuf(tarfile.GNU_FORMAT) + pad(payload))
+        t_m = tarfile.TarInfo(kl_target[:100])
+        t_m.size = 3
+        kl_buf.write(t_m.tobuf(tarfile.GNU_FORMAT) + pad(b"ok\n"))
+        for kind, payload in (
+            (tarfile.GNUTYPE_LONGLINK, (kl_link_tgt + "\x00").encode("ascii")),
+            (tarfile.GNUTYPE_LONGNAME, (kl_link + "\x00").encode("ascii")),
+        ):
+            h = tarfile.TarInfo("././@LongLink")
+            h.type, h.size = kind, len(payload)
+            kl_buf.write(h.tobuf(tarfile.GNU_FORMAT) + pad(payload))
+        s_m = tarfile.TarInfo(kl_link[:100])
+        s_m.type, s_m.linkname = tarfile.SYMTYPE, kl_link_tgt[:100]
+        kl_buf.write(s_m.tobuf(tarfile.GNU_FORMAT) + b"\0" * (2 * tarfile.BLOCKSIZE))
+        kl_arc = self.folder / "gnu-k-then-l.tar.gz"
+        kl_arc.write_bytes(gzip.compress(kl_buf.getvalue()))
+        recipe.verify_payload(kl_arc, "prefix")
+
+        # Canonical duplicate a/./b rejected by tar_member.
+        dup_tar = self.folder / "canonical-dot-dup.tar"
+        with tarfile.open(dup_tar, "w:") as tw:
+            for name in ("opt/libration/build-evidence.json", "opt/./libration/build-evidence.json"):
+                ti = tarfile.TarInfo(name)
+                ti.size = 2
+                tw.addfile(ti, io.BytesIO(b"{}"))
+        with tarfile.open(dup_tar, "r:", tarinfo=recipe._StrictTarInfo) as tr:
+            with self.assertRaises(ValueError):
+                recipe.tar_member(tr, "opt/libration/build-evidence.json", 1024)
+
+        # PEP 503 extra normalization accepted; duplicate extras rejected; real road/requirements.txt accepted.
+        h = "b" * 64
+        recipe.verify_ci_lock(
+            f"--require-hashes\n--only-binary=:all:\npsycopg[BINARY]==3.3.4 --hash=sha256:{h}\n".encode(),
+            f"--require-hashes\n--only-binary=:all:\npsycopg[binary]==3.3.4 --hash=sha256:{h}\n".encode(),
+        )
+        with self.assertRaises(ValueError):
+            recipe.verify_ci_lock(
+                f"psycopg[binary,BINARY]==3.3.4 --hash=sha256:{h}\n".encode(),
+                f"psycopg[binary]==3.3.4 --hash=sha256:{h}\n".encode(),
+            )
+        real_reqs = (Path(__file__).resolve().parents[2] / "requirements.txt").read_bytes()
+        recipe.verify_ci_lock(real_reqs, real_reqs)
 
         # Dangling PAX x header directly before EOF zero blocks must raise ValueError.
         dangling_rec = pax_rec([("path", "usr/local/bin/dangling")])

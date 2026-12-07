@@ -592,6 +592,36 @@ class Installation(unittest.TestCase):
                 self.app.unpack_python(p_sparse, self.folder / "out-pax-sparse")
             extract.assert_not_called()
 
+        # Valid GNU K-then-L symlink whose raw 100-byte header name ends with '/' must be accepted.
+        prefix_dir = "python/" + "a" * 92
+        target_rel = prefix_dir + "/target.py"
+        link_rel = prefix_dir + "/link.py"
+        link_tgt = "./" * 52 + "target.py"
+        self.assertTrue(link_rel.encode("ascii")[:100].endswith(b"/"))
+        kl_buf = io.BytesIO()
+        gn_t = (target_rel + "\x00").encode("ascii")
+        h = tarfile.TarInfo("././@LongLink")
+        h.type, h.size = tarfile.GNUTYPE_LONGNAME, len(gn_t)
+        kl_buf.write(h.tobuf(tarfile.GNU_FORMAT) + gn_t.ljust(((len(gn_t) + 511) // 512) * 512, b"\0"))
+        tinfo = tarfile.TarInfo(target_rel[:100])
+        tinfo.size = 3
+        kl_buf.write(tinfo.tobuf(tarfile.GNU_FORMAT) + b"ok\n".ljust(512, b"\0"))
+        for kind, payload in (
+            (tarfile.GNUTYPE_LONGLINK, (link_tgt + "\x00").encode("ascii")),
+            (tarfile.GNUTYPE_LONGNAME, (link_rel + "\x00").encode("ascii")),
+        ):
+            h = tarfile.TarInfo("././@LongLink")
+            h.type, h.size = kind, len(payload)
+            kl_buf.write(h.tobuf(tarfile.GNU_FORMAT) + payload.ljust(((len(payload) + 511) // 512) * 512, b"\0"))
+        sinfo = tarfile.TarInfo(link_rel[:100])
+        sinfo.type, sinfo.linkname = tarfile.SYMTYPE, link_tgt[:100]
+        kl_buf.write(sinfo.tobuf(tarfile.GNU_FORMAT) + b"\0" * (2 * tarfile.BLOCKSIZE))
+        kl_arc = self.folder / "gnu-k-then-l.tar.gz"
+        kl_arc.write_bytes(gzip.compress(kl_buf.getvalue()))
+        with tarfile.open(kl_arc, "r:gz", tarinfo=self.app._StrictTarInfo) as tr:
+            kl_members = [(m.name, m.type, m.linkname) for m in tr]
+        self.assertEqual(kl_members, [(target_rel, tarfile.REGTYPE, ""), (link_rel, tarfile.SYMTYPE, link_tgt)])
+
 
 if __name__ == "__main__":
     unittest.main()

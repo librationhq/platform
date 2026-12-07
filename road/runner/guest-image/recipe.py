@@ -56,8 +56,8 @@ PEP440_PUBLIC = (
 )
 CI_PIN = re.compile(
     rf"([A-Za-z0-9](?:[A-Za-z0-9_.-]*[A-Za-z0-9])?)"
-    rf"(?:\[[A-Za-z0-9](?:[A-Za-z0-9_.-]*[A-Za-z0-9])?"
-    rf"(?:,[A-Za-z0-9](?:[A-Za-z0-9_.-]*[A-Za-z0-9])?)*\])?"
+    rf"(?:\[([A-Za-z0-9](?:[A-Za-z0-9_.-]*[A-Za-z0-9])?"
+    rf"(?:,[A-Za-z0-9](?:[A-Za-z0-9_.-]*[A-Za-z0-9])?)*)\])?"
     rf"==({PEP440_PUBLIC})",
     re.ASCII | re.IGNORECASE,
 )
@@ -354,6 +354,19 @@ def _resolve_symlink_target(parent_parts, link_target, symlink_map, *, max_hops=
     return current
 
 
+def _canonical_tar_path(name):
+    if not isinstance(name, str) or "\x00" in name or name.startswith("/"):
+        raise ValueError("unsafe archive path")
+    parts = []
+    for seg in name.split("/"):
+        if seg in {"", "."}:
+            continue
+        if seg == "..":
+            raise ValueError("unsafe archive path traversal")
+        parts.append(seg)
+    return "/".join(parts)
+
+
 class _GuestTarInfo(tarfile.TarInfo):
     allow_binary_charset = True
 
@@ -378,11 +391,28 @@ class _GuestTarInfo(tarfile.TarInfo):
 
     @classmethod
     def fromtarfile(cls, tarfile_obj):
+        depth = getattr(tarfile_obj, "_strict_fromtarfile_depth", 0)
+        if depth == 0:
+            tarfile_obj._strict_had_gnulong_name = False
+            tarfile_obj._strict_gnulong_name_ends_with_slash = False
+        tarfile_obj._strict_fromtarfile_depth = depth + 1
         try:
-            member = super().fromtarfile(tarfile_obj)
-        except _NON_EOF_TAR_ERRORS as error:
-            raise ValueError("invalid or truncated tar header") from error
-        return _final_member_check(member)
+            try:
+                member = super().fromtarfile(tarfile_obj)
+            except _NON_EOF_TAR_ERRORS as error:
+                raise ValueError("invalid or truncated tar header") from error
+            if depth == 0:
+                if getattr(tarfile_obj, "_strict_had_gnulong_name", False):
+                    member._had_gnulong_name = True
+                    if getattr(tarfile_obj, "_strict_gnulong_name_ends_with_slash", False) and member.type != tarfile.DIRTYPE:
+                        raise ValueError("non-directory GNU longname ends with '/'")
+                return _final_member_check(member)
+            return member
+        finally:
+            tarfile_obj._strict_fromtarfile_depth = depth
+            if depth == 0:
+                tarfile_obj._strict_had_gnulong_name = False
+                tarfile_obj._strict_gnulong_name_ends_with_slash = False
 
     def _proc_pax(self, tarfile_obj):
         if self.type in (tarfile.XGLTYPE, tarfile.SOLARIS_XHDTYPE):
@@ -441,7 +471,7 @@ class _GuestTarInfo(tarfile.TarInfo):
                 raise ValueError("unexpected PAX path header")
         if "linkpath" in headers and (not headers["linkpath"] or headers["linkpath"] != member.linkname):
             raise ValueError("unexpected PAX linkpath header")
-        return _final_member_check(member)
+        return member
 
     def _proc_gnulong(self, tarfile_obj):
         seen = getattr(tarfile_obj, "_strict_gnu_seen", set())
@@ -452,6 +482,9 @@ class _GuestTarInfo(tarfile.TarInfo):
         raw = _read_exact(tarfile_obj.fileobj, self._block(self.size))
         _validate_gnulong_raw(raw, self.size)
         raw_long = raw[:self.size].rstrip(b"\x00")
+        if self.type == tarfile.GNUTYPE_LONGNAME:
+            tarfile_obj._strict_had_gnulong_name = True
+            tarfile_obj._strict_gnulong_name_ends_with_slash = raw_long.endswith(b"/")
         underlying = tarfile_obj.fileobj
         tarfile_obj.fileobj = _PrefixReader(raw, underlying)
         tarfile_obj._strict_gnu_seen = seen | {self.type}
@@ -463,11 +496,7 @@ class _GuestTarInfo(tarfile.TarInfo):
         finally:
             tarfile_obj._strict_gnu_seen = seen
             tarfile_obj.fileobj = underlying
-        if self.type == tarfile.GNUTYPE_LONGNAME:
-            member._had_gnulong_name = True
-            if raw_long.endswith(b"/") and member.type != tarfile.DIRTYPE:
-                raise ValueError("non-directory GNU longname ends with '/'")
-        return _final_member_check(member)
+        return member
 
     def _proc_sparse(self, tarfile_obj):
         raise ValueError("unexpected sparse archive entry")
@@ -520,10 +549,21 @@ def verify_oci(index_bytes, child_bytes, pins):
 
 
 def tar_member(archive, name, maximum):
-    choices = [member for member in archive.getmembers() if member.name.removeprefix("./") == name]
-    checked(len(choices) == 1 and choices[0].isfile() and 0 < choices[0].size <= maximum,
-            "expected one bounded regular archive member")
-    with archive.extractfile(choices[0]) as reader:
+    target = _canonical_tar_path(name)
+    checked(bool(target), "expected non-empty archive member path")
+    seen = set()
+    matched = None
+    for member in archive.getmembers():
+        canonical = _canonical_tar_path(member.name)
+        if canonical:
+            checked(canonical not in seen, "duplicate canonical archive member path")
+            seen.add(canonical)
+        if canonical == target:
+            checked(matched is None and member.isfile() and 0 < member.size <= maximum,
+                    "expected one bounded regular archive member")
+            matched = member
+    checked(matched is not None, "expected one bounded regular archive member")
+    with archive.extractfile(matched) as reader:
         return reader.read()
 
 
@@ -536,9 +576,9 @@ def archive_id(path, tag):
         entry = members[0]
         tags = entry["RepoTags"]
         checked(tags in ([tag], ["docker.io/" + tag], ["docker.io/library/" + tag]), "Docker archive tag differs")
-        name = PurePosixPath(entry["Config"])
-        checked(not name.is_absolute() and ".." not in name.parts, "unsafe Docker config path")
-        raw = tar_member(archive, name.as_posix(), 1024 * 1024)
+        config_name = _canonical_tar_path(entry["Config"])
+        checked(bool(config_name), "unsafe Docker config path")
+        raw = tar_member(archive, config_name, 1024 * 1024)
         _verify_tar_eof(archive)
         config = json.loads(raw)
         checked((config["os"], config["architecture"]) == ("linux", "arm64"), "expected Linux ARM64 Docker archive")
@@ -935,7 +975,7 @@ def verify_ci_lock(direct, lock):
     def requirements(contents):
         for bom in (b"\xef\xbb\xbf", b"\xff\xfe\x00\x00", b"\x00\x00\xfe\xff", b"\xff\xfe", b"\xfe\xff"):
             checked(not contents.startswith(bom), "BOM is forbidden in CI dependency input")
-        checked(all(byte in (9, 10, 13) or 32 <= byte <= 126 for byte in contents),
+        checked(all(byte in (10, 13) or 32 <= byte <= 126 for byte in contents),
                 "non-ASCII or control byte in CI dependency input")
         raw_text = contents.decode("ascii")
         checked(not re.search(r"\r(?!\n)", raw_text), "bare CR is forbidden in CI dependency input")
@@ -946,7 +986,7 @@ def verify_ci_lock(direct, lock):
         logical = []
         current = []
         for raw_line in text.split("\n"):
-            if raw_line.lstrip().startswith("#"):
+            if raw_line.lstrip(" ").startswith("#"):
                 # Real pip never continues a comment across '\' and ends any active continuation.
                 if current:
                     logical.append("".join(current))
@@ -954,7 +994,7 @@ def verify_ci_lock(direct, lock):
                 continue
             if raw_line.endswith("\\"):
                 checked(not raw_line.endswith("\\\\"), "ambiguous backslash continuation in CI dependency input")
-                checked(not re.search(r"(?:^|\s+)#", raw_line), "inline comment cannot continue across backslash")
+                checked(not re.search(r"(?:^| +)#", raw_line), "inline comment cannot continue across backslash")
                 current.append(raw_line[:-1])
                 continue
             current.append(raw_line)
@@ -963,7 +1003,7 @@ def verify_ci_lock(direct, lock):
         checked(not current, "dangling backslash continuation in CI dependency input")
         result = []
         for line in logical:
-            cleaned = re.sub(r"(?:^|[ \t]+)#.*$", "", line).strip(" \t")
+            cleaned = re.sub(r"(?:^| +)#.*$", "", line).strip(" ")
             if not cleaned:
                 continue
             checked(cleaned.isascii() and "$" not in cleaned,
@@ -976,7 +1016,7 @@ def verify_ci_lock(direct, lock):
     def read(contents):
         entries, options = {}, set()
         for line in requirements(contents):
-            words = re.split(r"[ \t]+", line)
+            words = [word for word in line.split(" ") if word]
             if words[0].startswith("-"):
                 checked(len(words) == 1 and words[0] in allowed_options and words[0] not in options,
                         "unexpected CI lock option")
@@ -984,21 +1024,28 @@ def verify_ci_lock(direct, lock):
                 continue
             match = CI_PIN.fullmatch(words[0])
             checked(match, "expected exact CI dependency versions")
-            name, version = canonical_package(match[1]), match[2]
+            name, raw_extras, version = canonical_package(match[1]), match[2], match[3]
+            if raw_extras is not None:
+                norm_extras = [canonical_package(extra) for extra in raw_extras.split(",")]
+                checked(len(norm_extras) == len(set(norm_extras)), "duplicate CI dependency extra")
+                extras = frozenset(norm_extras)
+            else:
+                extras = frozenset()
             checked(name not in entries, "duplicate CI dependency")
             checked(all(CI_HASH.fullmatch(word) for word in words[1:]),
                     "expected one version and wheel hashes for every locked CI dependency")
-            entries[name] = (version, frozenset(words[1:]))
+            entries[name] = (extras, version, frozenset(words[1:]))
         checked(entries, "CI dependency input is empty")
         return entries, options
 
     selected, lock_options = read(lock)
     candidate, candidate_options = read(direct)
-    checked(all(hashes for _, hashes in selected.values()), "expected wheel hashes for every locked CI dependency")
-    if candidate_options or any(hashes for _, hashes in candidate.values()):
+    checked(all(hashes for _, _, hashes in selected.values()), "expected wheel hashes for every locked CI dependency")
+    if candidate_options or any(hashes for _, _, hashes in candidate.values()):
         checked(candidate == selected and candidate_options == lock_options, "CI lock changes candidate hashes or options")
     else:
-        checked(all(name in selected and selected[name][0] == version for name, (version, _) in candidate.items()),
+        checked(all(name in selected and selected[name][:2] == (extras, version)
+                    for name, (extras, version, _) in candidate.items()),
                 "CI lock changes the candidate versions")
 
 
@@ -1164,9 +1211,9 @@ def add_workload_mount_target(layer):
         error = "expected clean workload directories for the private-socket mount target"
         for member in archive.getmembers():
             checked(not archive.pax_headers, "unexpected global PAX tar header")
-            path = PurePosixPath(member.name)
-            checked(not path.is_absolute() and ".." not in path.parts, error)
-            name = path.as_posix()
+            canonical = _canonical_tar_path(member.name)
+            name = canonical or "."
+            path = PurePosixPath(name)
             if name in {".", "var"} or path.is_relative_to("run") or path.is_relative_to("var/run"):
                 checked(name not in seen, error)
                 seen.add(name)
@@ -1174,6 +1221,9 @@ def add_workload_mount_target(layer):
                     checked(member.issym() and member.linkname in {"/run", "../run"}, error)
                 else:
                     checked(name in {".", "var", "run", "run/lock"} and member.isdir(), error)
+        checked(not archive.pax_headers, "unexpected global PAX tar header")
+        _verify_tar_eof(archive)
+        archive.fileobj.seek(archive.offset)
         checked({"run", "var", "var/run"} <= seen, error)
         target = tarfile.TarInfo("run/docker.sock")
         target.uid = target.gid = 0

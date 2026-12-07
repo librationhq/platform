@@ -226,7 +226,8 @@ class ServiceTests(unittest.TestCase):
         (self.app / "_work/payload").write_bytes(b"writable payload")
         for target in ("../_work", "../_work/payload", "../_work/future-file",
                        "../_work/../bin/Runner.Listener", "../_tmp", "../_diag",
-                       "Runner.Listener/"):
+                       "Runner.Listener/", "Runner.Listener/.", "Runner.Listener/..",
+                       "Runner.Listener/./../bin/Runner.Listener"):
             with self.subTest(target=target):
                 link = self.app / "bin/relative.link"
                 link.unlink()

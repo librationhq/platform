@@ -246,6 +246,19 @@ def _verify_tar_eof(archive, max_padding=64 * 1024):
         raise ValueError("tar archive did not end with valid zero-block padding")
 
 
+def _canonical_tar_path(name):
+    if not isinstance(name, str) or "\x00" in name or name.startswith("/"):
+        raise ValueError("unsafe archive path")
+    parts = []
+    for seg in name.split("/"):
+        if seg in {"", "."}:
+            continue
+        if seg == "..":
+            raise ValueError("unsafe archive path traversal")
+        parts.append(seg)
+    return "/".join(parts)
+
+
 class _StrictTarInfo(tarfile.TarInfo):
     @classmethod
     def frombuf(cls, buf, encoding, errors):
@@ -268,11 +281,28 @@ class _StrictTarInfo(tarfile.TarInfo):
 
     @classmethod
     def fromtarfile(cls, tarfile_obj):
+        depth = getattr(tarfile_obj, "_strict_fromtarfile_depth", 0)
+        if depth == 0:
+            tarfile_obj._strict_had_gnulong_name = False
+            tarfile_obj._strict_gnulong_name_ends_with_slash = False
+        tarfile_obj._strict_fromtarfile_depth = depth + 1
         try:
-            member = super().fromtarfile(tarfile_obj)
-        except _NON_EOF_TAR_ERRORS as error:
-            raise ValueError("invalid or truncated tar header") from error
-        return _final_member_check(member)
+            try:
+                member = super().fromtarfile(tarfile_obj)
+            except _NON_EOF_TAR_ERRORS as error:
+                raise ValueError("invalid or truncated tar header") from error
+            if depth == 0:
+                if getattr(tarfile_obj, "_strict_had_gnulong_name", False):
+                    member._had_gnulong_name = True
+                    if getattr(tarfile_obj, "_strict_gnulong_name_ends_with_slash", False) and member.type != tarfile.DIRTYPE:
+                        raise ValueError("non-directory GNU longname ends with '/'")
+                return _final_member_check(member)
+            return member
+        finally:
+            tarfile_obj._strict_fromtarfile_depth = depth
+            if depth == 0:
+                tarfile_obj._strict_had_gnulong_name = False
+                tarfile_obj._strict_gnulong_name_ends_with_slash = False
 
     def _proc_pax(self, tarfile_obj):
         if self.type in (tarfile.XGLTYPE, tarfile.SOLARIS_XHDTYPE):
@@ -330,7 +360,7 @@ class _StrictTarInfo(tarfile.TarInfo):
                 raise ValueError("unexpected PAX path header")
         if "linkpath" in headers and (not headers["linkpath"] or headers["linkpath"] != member.linkname):
             raise ValueError("unexpected PAX linkpath header")
-        return _final_member_check(member)
+        return member
 
     def _proc_gnulong(self, tarfile_obj):
         seen = getattr(tarfile_obj, "_strict_gnu_seen", set())
@@ -341,6 +371,9 @@ class _StrictTarInfo(tarfile.TarInfo):
         raw = _read_exact(tarfile_obj.fileobj, self._block(self.size))
         _validate_gnulong_raw(raw, self.size)
         raw_long = raw[:self.size].rstrip(b"\x00")
+        if self.type == tarfile.GNUTYPE_LONGNAME:
+            tarfile_obj._strict_had_gnulong_name = True
+            tarfile_obj._strict_gnulong_name_ends_with_slash = raw_long.endswith(b"/")
         underlying = tarfile_obj.fileobj
         tarfile_obj.fileobj = _PrefixReader(raw, underlying)
         tarfile_obj._strict_gnu_seen = seen | {self.type}
@@ -352,11 +385,7 @@ class _StrictTarInfo(tarfile.TarInfo):
         finally:
             tarfile_obj._strict_gnu_seen = seen
             tarfile_obj.fileobj = underlying
-        if self.type == tarfile.GNUTYPE_LONGNAME:
-            member._had_gnulong_name = True
-            if raw_long.endswith(b"/") and member.type != tarfile.DIRTYPE:
-                raise ValueError("non-directory GNU longname ends with '/'")
-        return _final_member_check(member)
+        return member
 
     def _proc_sparse(self, tarfile_obj):
         raise ValueError("unexpected sparse runner archive entry")
@@ -370,13 +399,14 @@ def archive_inventory(archive):
         for member in tar:
             if tar.pax_headers:
                 raise ValueError("unexpected global PAX tar header")
-            path = PurePosixPath(member.name)
-            if path == PurePosixPath(".") and member.isdir():
+            canonical = _canonical_tar_path(member.name)
+            if canonical == "" and member.isdir():
                 if member.size != 0:
                     raise ValueError("unexpected runner directory size")
                 continue
-            name = path.as_posix()
-            if (not path.parts or path.is_absolute() or ".." in path.parts or not name.isascii() or
+            path = PurePosixPath(canonical)
+            name = canonical
+            if (not canonical or not path.parts or not name.isascii() or
                     any(ord(c) < 32 or ord(c) == 127 for c in name) or
                     path.parts[0].lower() in RESERVED or name in entries):
                 raise ValueError("unexpected runner archive path")

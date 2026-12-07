@@ -169,14 +169,19 @@ sub inventory {
             defined($top) && length($top) && !$reserved_top{lc($top)} or refuse('unsafe installed symlink');
 
             # Iterative on-disk POSIX namei resolution from the symlink's parent inside $app.
+            # Preserve '.' and '..' components and represent a trailing '/' as a final '.' so
+            # any non-directory preceding '/', '/.', or '/..' fails with ENOTDIR just like the kernel.
             my @cur = split('/', $name);
             pop @cur;
-            my $must_be_dir = ($target =~ m{/\z}) ? 1 : 0;
-            my @queue = grep { length && $_ ne '.' } split('/', $target);
+            my @queue = grep { length } split('/', $target);
+            push @queue, '.' if $target =~ m{/\z};
             @queue or refuse('unsafe installed symlink');
             my $hops = 0;
             while (@queue) {
                 my $part = shift @queue;
+                if ($part eq '.') {
+                    next;
+                }
                 if ($part eq '..') {
                     @cur or refuse('unsafe installed symlink');
                     pop @cur;
@@ -192,9 +197,9 @@ sub inventory {
                     my $next_target = readlink($probe);
                     defined($next_target) && length($next_target) && $next_target !~ m{^/} &&
                         $next_target !~ /[^\x20-\x7e]/ or refuse('unsafe installed symlink');
-                    $must_be_dir = 1 if !@queue && $next_target =~ m{/\z};
                     pop @cur;
-                    my @next_parts = grep { length && $_ ne '.' } split('/', $next_target);
+                    my @next_parts = grep { length } split('/', $next_target);
+                    push @next_parts, '.' if $next_target =~ m{/\z};
                     @next_parts or refuse('unsafe installed symlink');
                     unshift @queue, @next_parts;
                 } elsif (@queue) {
@@ -207,8 +212,7 @@ sub inventory {
             @cur && !$reserved_top{lc($cur[0])} && join('/', @cur) eq $rel or refuse('unsafe installed symlink');
             my @final_st = lstat("$app/" . join('/', @cur));
             @final_st && $final_st[4] == $owner && (S_ISDIR($final_st[2]) || S_ISREG($final_st[2])) &&
-                ($final_st[2] & 07022) == 0 && (!$must_be_dir || S_ISDIR($final_st[2]))
-                or refuse('unsafe installed symlink');
+                ($final_st[2] & 07022) == 0 or refuse('unsafe installed symlink');
             push @$entry, $target;
         }
         $files{$name} = $entry;
