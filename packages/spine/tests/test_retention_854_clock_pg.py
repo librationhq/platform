@@ -76,7 +76,7 @@ class Retention854LivePgWitness(unittest.TestCase):
         cls.tsa_dir = tempfile.mkdtemp(prefix="libration-tsa-854-")
         cls.addClassCleanup(shutil.rmtree, cls.tsa_dir, True)
         _generate_local_tsa(cls.tsa_dir)
-        cls.sign = local_tsa_signer(cls.tsa_dir)
+        cls.sign = staticmethod(local_tsa_signer(cls.tsa_dir))
         cls.ca_pem = pathlib.Path(cls.tsa_dir, "ca.crt").read_bytes()
 
         cls.admin = psycopg.connect(db_util.DSN, autocommit=True)

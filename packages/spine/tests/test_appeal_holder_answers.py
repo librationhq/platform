@@ -652,6 +652,11 @@ class Contested(_Campus):
         # `MIXED_ACTOR_LITERALS`); both are read-only access seals (`READ_ACCESS_ACTS`,
         # 2 literals) and never contest a seat, so the contested act kinds staged
         # on her card stay 29 (31 + 6 - 3 - 3 - 2).
+        # RE-MEASURED 2026-12-07 (issue #854): 35 refusing (`retention.hold_placed`,
+        # `retention.hold_lifted`, `retention.clock_paused`, `retention.clock_resumed`
+        # joined `HUMAN_ACT_LITERALS`), all 4 card-scoped substantive acts on her
+        # card, so the contested act kinds staged on her card move 29 -> 33
+        # (35 + 6 - 3 - 3 - 2).
         self.assertEqual(
             READ_ACCESS_ACTS,
             frozenset({"access.export_generated", "access.member_view"}),
@@ -660,7 +665,7 @@ class Contested(_Campus):
             (len(HUMAN_ACT_LITERALS), len(census.MIXED_ACTOR_LITERALS),
              len(census._CARD_FREE_HUMAN_ACTS), len(MEMBER_ACT_LITERALS),
              len(READ_ACCESS_ACTS), len(kinds), len(ROW_ONLY_SEAT_ACTS)),
-            (31, 6, 3, 3, 2, 29, 2), "the census moved: count it again")
+            (35, 6, 3, 3, 2, 33, 2), "the census moved: count it again")
         self.assertEqual([t for t, _c, _m in ROW_ONLY_SEAT_ACTS],
                          ["spine.escalation_tasks", "spine.assignment_states"])
         self._on_call(OPS)
