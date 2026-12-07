@@ -646,7 +646,9 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
         token_b, req_b = record_requests.file_request(
             app_t1, tenant_id=T1, words="Stable replay probe.", tripwire=False
         )
-        t_fulfill = self.db_now + timedelta(hours=3)
+        with self.owner.cursor() as cur:
+            cur.execute("SELECT now()")
+            (t_fulfill,) = cur.fetchone()
         first = sa.fulfill_direct_subject_access(
             app_t1,
             tenant_id=T1,
@@ -659,6 +661,7 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
             institution_refused=True,
         )
         # Insert a later report AFTER t_fulfill AND supersede/add a new email contact for Alice
+        # (superseded_at/mirrored_at use real DB now() > t_fulfill so the future-supersession trigger accepts them)
         with self.owner.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
             cur.execute(
@@ -670,15 +673,18 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
                  t_fulfill + timedelta(minutes=10)),
             )
             cur.execute(
-                "UPDATE spine.member_contacts SET superseded_at = %s "
-                "WHERE tenant_id = %s AND member_ref = %s AND channel = 'email' AND superseded_at IS NULL",
-                (t_fulfill + timedelta(minutes=1), T1, ALICE_REF),
+                "UPDATE spine.member_contacts SET superseded_at = now() "
+                "WHERE tenant_id = %s AND member_ref = %s AND channel = 'email' AND superseded_at IS NULL "
+                "RETURNING superseded_at",
+                (T1, ALICE_REF),
             )
+            (sup_at,) = cur.fetchone()
+            self.assertGreater(sup_at, t_fulfill)
             cur.execute(
                 "INSERT INTO spine.member_contacts "
                 "(tenant_id, member_ref, channel, endpoint, source, as_of, mirrored_at) "
-                "VALUES (%s, %s, 'email', 'aaa.new504@example.edu', 'sis.seed', %s, %s)",
-                (T1, ALICE_REF, self.db_now, t_fulfill + timedelta(minutes=1)),
+                "VALUES (%s, %s, 'email', 'aaa.new504@example.edu', 'sis.seed', now(), now())",
+                (T1, ALICE_REF),
             )
 
         # Even AFTER Alice's email contact is updated AND a later report arrives,
